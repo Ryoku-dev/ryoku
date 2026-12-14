@@ -42,23 +42,16 @@ ryoku_bootloader() {
 }
 
 ryoku_bootloader_own_esp() {
-  if chroot_has limine-mkinitcpio; then
-    log "building UKI via limine-mkinitcpio"
-    ryoku_boot_limine_conf branding_only
-    run arch-chroot /mnt limine-mkinitcpio
-    chroot_has limine-update && run arch-chroot /mnt limine-update
-  else
-    log "building initramfs via mkinitcpio -P"
-    ryoku_boot_limine_conf with_entry
-    run arch-chroot /mnt /usr/bin/mkinitcpio -P
-  fi
+  log "building initramfs via mkinitcpio -P"
+  ryoku_boot_limine_conf
+  run arch-chroot /mnt /usr/bin/mkinitcpio -P
   ryoku_windows_entry
   ryoku_dedicated_existing_entry
   ryoku_boot_install_efi
 }
 
 # finalize: runs after the AUR step, when the limine hooks may have landed.
-# WHOLE DISK: the hooks rebuilt /boot/limine.conf -- older limine-entry-tool
+# WHOLE DISK: limine-update rebuilds /boot/limine.conf -- older limine-entry-tool
 # writes a standalone /+Ryoku UKI tree (our flat placeholder is then clutter),
 # 1.37+ adopts the placeholder as the tree root and nests the "//<kernel>"
 # entries under it (nothing to drop). either way entry 1 becomes a directory,
@@ -73,10 +66,17 @@ ryoku_bootloader_finalize() {
   fi
   local conf=/mnt/boot/limine.conf
   if [[ -n ${RYOKU_DRYRUN:-} ]]; then
-    log 'DRYRUN: promote %s to the tool-managed menu (when the generated tree exists)' "$conf"
+    log 'DRYRUN: build the unified kernel images with limine-update, then promote %s to the tool-managed menu (when the generated tree exists)' "$conf"
     return 0
   fi
   [[ -f $conf ]] || return 0
+  # The kernel hooks are masked during the install, so nothing has built the
+  # unified kernel images yet. A failed build leaves the flat entry bootable.
+  if ! grep -Eq '^/\+|^[[:space:]]*//[^/]' "$conf" && chroot_has_pkg limine-mkinitcpio-hook; then
+    log "building the unified kernel images"
+    run arch-chroot /mnt limine-update \
+      || log "warning: limine-update failed; the plain kernel entry stays and 'ryoku doctor' finishes the menu later"
+  fi
   if grep -q '^/+' "$conf"; then
     log "limine-mkinitcpio-hook owns the menu: dropping the flat placeholder entry"
     ryoku_boot_limine_promote "$conf"
@@ -276,13 +276,6 @@ ryoku_boot_limine_repoint() {
   ryoku_limine_autoboot "$conf"
 }
 
-# chroot_has: does $1 exist inside the target? dry-run = false, so the flow
-# takes the plain mkinitcpio path (no AUR hook in the base).
-chroot_has() {
-  [[ -n ${RYOKU_DRYRUN:-} ]] && return 1
-  arch-chroot /mnt command -v "$1" >/dev/null 2>&1
-}
-
 # chroot_has_pkg: is pacman package $1 installed in the target? dry-run = false,
 # so an offline/base install takes the no-hooks path.
 chroot_has_pkg() {
@@ -388,11 +381,10 @@ ryoku_boot_default_limine() {
 
 # limine_conf: write /boot/limine.conf (the ESP root, which
 # limine-entry-tool manages). Branding comes from the repo, with a built-in
-# fallback. with_entry appends the selected default kernel and, for the optional
-# layer, the other kernel as a flat fallback. branding_only leaves entries to
-# the Limine hook.
+# fallback. Appends the selected default kernel and, for the optional layer, the
+# other kernel as a flat fallback.
 ryoku_boot_limine_conf() {
-  local mode=$1 kver fallback=
+  local kver fallback=
   kver=$(ryoku_boot_default_kernel)
   if [[ ${RYOKU_CACHYOS_LAYER_ACTIVE:-0} == 1 ]]; then
     [[ $kver == linux-cachyos ]] && fallback=linux || fallback=linux-cachyos
@@ -405,15 +397,12 @@ ryoku_boot_limine_conf() {
   else
     branding=$(ryoku_builtin_limine_branding)
   fi
-  if [[ $mode == with_entry ]]; then
-    branding=$(printf '%s\n' "$branding" | sed 's/^default_entry: 2$/default_entry: 1/')
-  fi
+  branding=$(printf '%s\n' "$branding" | sed 's/^default_entry: 2$/default_entry: 1/')
 
   ryoku_boot_limine_conflicts
   {
     printf '%s\n' "$branding"
-    if [[ $mode == with_entry ]]; then
-      cat <<EOF
+    cat <<EOF
 
 /Ryoku Linux
     protocol: linux
@@ -421,8 +410,8 @@ ryoku_boot_limine_conf() {
     cmdline: $CMDLINE quiet splash
     module_path: boot():/initramfs-$kver.img
 EOF
-      if [[ -n $fallback ]]; then
-        cat <<EOF
+    if [[ -n $fallback ]]; then
+      cat <<EOF
 
 /$(ryoku_boot_layer_secondary_title)
     protocol: linux
@@ -430,7 +419,6 @@ EOF
     cmdline: $CMDLINE quiet splash
     module_path: boot():/initramfs-$fallback.img
 EOF
-      fi
     fi
   } | write_file /mnt/boot/limine.conf
 }

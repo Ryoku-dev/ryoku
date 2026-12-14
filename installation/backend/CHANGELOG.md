@@ -1,6 +1,12 @@
 # Changelog: installation/backend/
 
 ## Unreleased
+- **Whole-disk installs boot the unified kernel image from the first start.** The
+  check for the Limine tools ran `command`, a shell builtin, through
+  `arch-chroot`, so it always failed and every install kept the plain kernel
+  entry until `ryoku doctor` converted it. The finalize step now builds the images
+  with `limine-update`, as alongside installs do; if that fails the plain entry
+  stays bootable (`lib/bootloader.sh`).
 - **An online install can lay the base system.** pacstrap ran with the live
   ISO's pacman configuration, which has only `[core]` and `[extra]`, so every
   base package from `[ryoku]` (the Limine hooks, the fonts, the controller

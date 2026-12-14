@@ -258,9 +258,8 @@ main() {
   ryoku_default_browser
   ryoku_default_file_manager
 
-  # the AUR step may have installed limine-mkinitcpio-hook, whose pacman
-  # hooks rebuilt the boot menu as the UKI tree: retire the flat placeholder
-  # entry and repoint the default at the tree's newest kernel.
+  # build the unified kernel images, retire the flat placeholder entry and
+  # repoint the default at the tree's newest kernel.
   ryoku_bootloader_finalize
 
   ryoku_snapshots

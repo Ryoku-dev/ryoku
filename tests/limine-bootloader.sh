@@ -27,33 +27,25 @@ export RYOKU_REPO="$repo"
 export RYOKU_DRYRUN=1
 CMDLINE="root=UUID=test-uuid rootflags=subvol=@ rw"
 
-# --- with_entry: flat menu, ESP-root path, bootable default ----------------
-out="$(ryoku_boot_limine_conf with_entry)"
+# --- flat menu, ESP-root path, bootable default ----------------
+out="$(ryoku_boot_limine_conf)"
 grep -qF 'DRYRUN: write /mnt/boot/limine.conf:' <<<"$out" \
-  || fail "with_entry must write /boot/limine.conf (the ESP root), nothing else"
+  || fail "the flat menu must write /boot/limine.conf (the ESP root), nothing else"
 grep -qF 'default_entry: 1' <<<"$out" \
   || fail "flat menu must default to entry 1 (there is no tree directory to skip)"
 grep -qF 'remember_last_entry: yes' <<<"$out" \
-  || fail "with_entry must ship remember_last_entry: yes"
+  || fail "the flat menu must ship remember_last_entry: yes"
 grep -qF 'default_entry: 2' <<<"$out" \
   && fail "flat menu left default_entry: 2 (would autoboot a second entry, e.g. Windows)"
-grep -qF '/Ryoku Linux' <<<"$out" || fail "with_entry missing the flat kernel entry"
+grep -qF '/Ryoku Linux' <<<"$out" || fail "the flat menu missing the flat kernel entry"
 grep -qF "cmdline: $CMDLINE quiet splash" <<<"$out" || fail "flat entry missing the real cmdline"
-grep -qF 'rm -f' <<<"$out" || fail "with_entry must remove the shadowing config candidates"
+grep -qF 'rm -f' <<<"$out" || fail "the flat menu must remove the shadowing config candidates"
 grep -qF '/mnt/boot/limine/limine.conf' <<<"$out" \
   || fail "the shadow candidate /boot/limine/limine.conf is not in the cleanup list"
 
-# --- branding_only: globals only; default + remember set, entries left to hook -
-out="$(ryoku_boot_limine_conf branding_only)"
-grep -qF 'default_entry: 1' <<<"$out" \
-  || fail "branding_only must ship default_entry: 1 (finalize repoints to the kernel path once the hook builds the tree)"
-grep -qF 'remember_last_entry: yes' <<<"$out" \
-  || fail "branding_only must ship remember_last_entry: yes"
-grep -qE '^/Ryoku Linux' <<<"$out" && fail "branding_only must not carry the placeholder entry"
-
 # --- selected kernel: layer defaults CachyOS and keeps Arch fallback --------
 out="$(RYOKU_VARIANT=plain RYOKU_CACHYOS_LAYER_ACTIVE=1 \
-  RYOKU_CACHYOS_DEFAULT_KERNEL=1 ryoku_boot_limine_conf with_entry)"
+  RYOKU_CACHYOS_DEFAULT_KERNEL=1 ryoku_boot_limine_conf)"
 grep -qxF '        | linux-cachyos' <<<"$out" \
   || fail "layer install did not record linux-cachyos as the default kernel"
 grep -qxF '        |     kernel_path: boot():/vmlinuz-linux-cachyos' <<<"$out" \
@@ -66,7 +58,7 @@ grep -qxF '        |     kernel_path: boot():/vmlinuz-linux' <<<"$out" \
 # An NVIDIA module failure leaves the layer installed but keeps stock linux as
 # default. The secondary entry then remains the CachyOS kernel.
 out="$(RYOKU_VARIANT=plain RYOKU_CACHYOS_LAYER_ACTIVE=1 \
-  RYOKU_CACHYOS_DEFAULT_KERNEL=0 ryoku_boot_limine_conf with_entry)"
+  RYOKU_CACHYOS_DEFAULT_KERNEL=0 ryoku_boot_limine_conf)"
 grep -qxF '        | linux' <<<"$out" \
   || fail "NVIDIA fallback did not record stock linux as the default kernel"
 grep -qxF '        |     kernel_path: boot():/vmlinuz-linux' <<<"$out" \
@@ -76,7 +68,7 @@ grep -qxF '        | /CachyOS Linux' <<<"$out" \
 
 # The full CachyOS edition uses the same selector but has no stock kernel entry.
 out="$(RYOKU_VARIANT=cachyos RYOKU_CACHYOS_LAYER_ACTIVE=0 \
-  RYOKU_CACHYOS_DEFAULT_KERNEL=0 ryoku_boot_limine_conf with_entry)"
+  RYOKU_CACHYOS_DEFAULT_KERNEL=0 ryoku_boot_limine_conf)"
 grep -qxF '        | linux-cachyos' <<<"$out" \
   || fail "CachyOS edition did not record linux-cachyos"
 grep -qxF '        | /Arch Linux (fallback)' <<<"$out" \
@@ -287,5 +279,37 @@ calls=$(
 )
 grep -qx 'dedicated' <<<"$calls" || fail "dedicated alongside did not use its own ESP path: $calls"
 ! grep -qx 'shared' <<<"$calls" || fail "dedicated alongside touched the shared-ESP path: $calls"
+
+# --- finalize: a whole-disk install turns the flat seed into the UKI tree -----
+fin="$tmp/fin"
+mkdir -p "$fin"
+sed "s|/mnt/boot|$fin|g" "$repo/installation/backend/lib/bootloader.sh" >"$tmp/bootloader.sh"
+finalize() { # $1 = how the stub limine-update ends
+  printf 'timeout: 3\ndefault_entry: 1\n\n/Ryoku Linux\n    protocol: linux\n    kernel_path: boot():/vmlinuz-linux\n' >"$fin/limine.conf"
+  (
+    unset RYOKU_DRYRUN
+    export RYOKU_DISK_STRATEGY=whole
+    outcome=$1
+    # shellcheck source=/dev/null
+    source "$tmp/bootloader.sh"
+    log() { :; }
+    chroot_has_pkg() { [[ $1 == limine-mkinitcpio-hook ]]; }
+    ryoku_windows_entry() { :; }
+    ryoku_dedicated_existing_entry() { :; }
+    run() {
+      [[ $* == *limine-update ]] || fail "finalize ran something else: $*"
+      [[ $outcome == ok ]] || return 1
+      printf '  //linux\n  protocol: efi\n  path: boot():/EFI/Linux/ryoku_linux.efi\n' >>"$fin/limine.conf"
+    }
+    ryoku_bootloader_finalize
+  )
+}
+finalize ok
+grep -qxF 'default_entry: Ryoku Linux/linux' "$fin/limine.conf" \
+  || fail "finalize did not boot the unified kernel image: $(cat "$fin/limine.conf")"
+! grep -qF 'vmlinuz-linux' "$fin/limine.conf" || fail "finalize left the plain kernel stanza"
+finalize broken
+{ grep -qxF 'default_entry: 1' "$fin/limine.conf" && grep -qF 'vmlinuz-linux' "$fin/limine.conf"; } \
+  || fail "a failed limine-update must leave the flat entry bootable"
 
 echo "limine-bootloader: all checks passed"
