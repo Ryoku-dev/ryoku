@@ -58,7 +58,7 @@ disk plan, credentials and erase confirmation.
 | Arch Linux | Linux or CachyOS | Arch with Arch repository priority. Choosing CachyOS keeps Linux as a fallback. |
 | CachyOS | CachyOS | CachyOS repositories, kernels, hooks and tuning. |
 | Void Linux | Linux or CachyOS | Void with runit. Choosing CachyOS enables third-party UniversalRepository updates and keeps the stock Void kernel as a boot option. |
-| NixOS | Default, Latest or Zen | The pinned Ryoku-on-NixOS installer and its matching nixpkgs revision. |
+| NixOS | Default, Latest or Zen | The newest Ryoku-on-NixOS version that passed a test install, with its matching nixpkgs revision. |
 
 For Void, the installer downloads the selected UniversalRepository archives
 and verifies their signatures and checksums before partitioning. This step
@@ -74,6 +74,23 @@ validates the configuration in a temporary compressed RAM store before
 partitioning. It leaves any existing swap devices alone and releases the
 store when the installer exits.
 The other targets retain their own partitioning and account options.
+
+The image asks `iso.ryoku.dev` which Ryoku-on-NixOS version to install, so a
+fix there also reaches images that are already on a USB stick. `nixos-pin.yml`
+installs each new `unstable-dev` commit in a VM from the newest universal
+image, boots the result, then signs and publishes
+`stable/nixos-testing-1.pin.asc`. A commit that fails is not published, and the
+CI channel gets a message. The image checks the signature against the Ryoku
+release key. Without a network answer, with a bad signature or with an older
+date, it installs the version in `online/nixos.pin`.
+
+- **Refresh the built-in version:** copy the published file's three lines into
+  `online/nixos.pin`. Images built from then on carry it.
+- **Change the arguments `online/nixos.sh` passes to the NixOS installer:** raise
+  the number in the file name there and in `nixos-pin.yml`. Older images keep
+  the last version that works with them.
+- **Try a version yourself:**
+  `installation/tests/install-vm-nixos.py --iso ISO --pin FILE --work DIR`.
 
 A testing build follows the testing package repositories and the NixOS
 `unstable-dev` track. A stable build follows the stable repositories and

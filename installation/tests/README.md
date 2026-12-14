@@ -52,6 +52,13 @@ demand); see `docs/updates.md` for the delivery contract they guard.
   `qemu-system-x86_64`, `qemu-img`, OVMF, OpenSSL, and Python `pexpect`; KVM is
   used when available.
 
+- `install-vm-nixos.py --iso <universal-iso> --pin <file> --work <dir>` installs
+  NixOS from the universal image with this checkout's NixOS steps and the
+  Ryoku-on-NixOS version named in the pin. It boots the target, logs in over the
+  serial console, and checks the locked versions and the graphical login.
+  `nixos-pin.yml` runs it before it publishes a version. It needs KVM, 12 GiB of
+  memory and about 25 GiB of disk; the live image downloads everything.
+
 - `iso-stage-check.sh` stages the ISO profile twice (`iso/build.sh --stage-only`
   into two throwaway dirs) and diffs the trees, proving the prebuilt binaries and
   the baked payload are byte-reproducible for a fixed commit (see

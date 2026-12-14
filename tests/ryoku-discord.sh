@@ -162,6 +162,9 @@ truthy '[.embeds[0].fields[] | select(.name == "Image")][0].value | contains("ht
 "$SCRIPT" iso --status failure --variant void --publish true --run https://example.com/run --dry-run >"$work/iso-fail.out"
 truthy '.embeds[0].title == "Void ISO build failed" and (.embeds[0] | has("description") | not)' "$work/iso-fail.out" \
   "a failed ISO says so without a download"
+"$SCRIPT" nixos-failed --sha "$tip" --run https://example.com/run --dry-run >"$work/nixos.out"
+truthy ".embeds[0].description | contains(\"Ryoku-dev/Ryoku-on-NixOS/commit/$tip\")" "$work/nixos.out" \
+  "a failed NixOS test links the commit in its own repo"
 
 echo "sending"
 stub="$work/bin"

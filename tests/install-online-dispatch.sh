@@ -8,7 +8,7 @@ export RYOKU_REPO=$work RYOKU_UNIVERSAL=1 RYOKU_ONLINE=1 RYOKU_DRYRUN=1
 export PATH="$work/bin:$PATH"
 entry=installation/iso/online/ryoku-install
 mkdir -p "$work"/{bin,installation/{iso/online,backend},void/iso/backend}
-cp installation/iso/online/nixos.sh "$work/installation/iso/online/"
+cp installation/iso/online/nixos.{sh,pin} "$work/installation/iso/online/"
 echo universal >"$work/variant"
 printf 'channel=testing\nmode=online\n' >"$work/.payload"
 for prefix in installation void/iso; do
@@ -34,6 +34,11 @@ echo '@@RYOKU_STEP configuration'
 echo '@@RYOKU_STEP install'
 echo '@@RYOKU_STEP finalize'
 exit "${FIXTURE_EXIT:-0}"
+SH
+cat >"$work/bin/curl" <<'SH'
+#!/usr/bin/env bash
+[[ ${!#} == https://iso.ryoku.dev/stable/nixos-testing-1.pin.asc ]] || exit 21
+exec cat "$RYOKU_REPO/published"
 SH
 chmod +x "$work/bin/"*
 reject() {
@@ -80,6 +85,37 @@ for kernel in default latest zen; do
   grep -Fxq '@@RYOKU_DONE' "$work/out"
   for step in mount pacstrap bootloader; do grep -Fxq "@@RYOKU_STEP $step" "$work/out"; done
 done
+
+# --- published NixOS version ------------------------------------------------
+keyring=$work/release/packages/ryoku-keyring/ryoku.gpg
+mkdir -p "${keyring%/*}" "$work"/{gpg,other}
+chmod 700 "$work"/{gpg,other}
+for home in gpg other; do
+  gpg --homedir "$work/$home" -q --batch --passphrase '' --quick-gen-key "$home@example.com" ed25519 sign never
+done
+gpg --homedir "$work/gpg" --export >"$keyring"
+baked=$(awk -F= '$1=="revision" {print substr($2, 1, 12)}' installation/iso/online/nixos.pin)
+installs() { # REVISION WHY
+  "$entry" >"$work/out" 2>&1
+  grep -Fq "Ryoku-on-NixOS $1, tested" "$work/out" || { echo "did not install $1: $2" >&2; exit 1; }
+}
+publish() { # SIGNER DATE [REVISION]
+  printf 'date=%s\nrevision=%s\nnixpkgs=%040d\n' "$2" "${3:-$(printf '%040d' 7)}" 8 |
+    gpg --homedir "$work/$1" -q --batch --clearsign >"$work/published"
+}
+installs "$baked" 'nothing is published'
+publish gpg 4000000000
+installs 000000000000 'a newer signed version was skipped'
+sed -i s/date=4/date=5/ "$work/published"
+installs "$baked" 'a changed file was trusted'
+publish other 4000000000
+installs "$baked" 'a foreign signature was trusted'
+publish gpg 1000000000
+installs "$baked" 'an older version replaced a newer one'
+publish gpg 4000000000 main
+installs "$baked" 'a branch name was accepted'
+for home in gpg other; do gpgconf --homedir "$work/$home" --kill all; done
+
 sed -i s/channel=testing/channel=stable/ "$work/.payload"
 reject
 grep -Fq 'not available in stable images' "$work/out"

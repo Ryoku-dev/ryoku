@@ -1,0 +1,158 @@
+name: Test and publish the NixOS version
+
+# The universal image installs the NixOS version named by a signed file on
+# iso.ryoku.dev. When Ryoku-on-NixOS moves, this installs its new commit in a
+# VM and publishes that file only if the result boots. A failure leaves the old
+# version in place and tells the CI channel. The schedule and the manual run
+# start working once this file is on the default branch; until then pushes do it.
+on:
+  push:
+    branches: [unstable-dev]
+  schedule:
+    - cron: '17 */4 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  actions: read
+
+concurrency:
+  group: nixos-pin
+  cancel-in-progress: false
+
+env:
+  PORT: Ryoku-dev/Ryoku-on-NixOS
+  # The image reads the same name: installation/iso/online/nixos.sh.
+  PIN: nixos-testing-1.pin.asc
+  FAILED: nixos-testing-1.failed
+
+jobs:
+  check:
+    name: Look for a new version
+    # Ryoku-on-NixOS receives a copy of this file and has nothing to publish.
+    if: github.repository == 'Ryoku-dev/ryoku'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    outputs:
+      revision: ${{ steps.find.outputs.revision }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Install rclone
+        run: curl -fsSL https://rclone.org/install.sh | sudo bash
+      - name: Compare with the published version
+        id: find
+        env:
+          R2_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
+          R2_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
+          R2_ENDPOINT: ${{ secrets.R2_ENDPOINT }}
+          R2_BUCKET: ${{ secrets.R2_BUCKET }}
+        run: |
+          set -euo pipefail
+          ./bin/ryoku-r2-config
+          revision=$(git ls-remote "https://github.com/$PORT" refs/heads/unstable-dev | cut -f1)
+          [[ $revision =~ ^[0-9a-f]{40}$ ]] || { echo "::error::Could not read the newest $PORT commit"; exit 1; }
+          # Cloudflare rejects hosted runners on the public URL.
+          if rclone cat "Ryoku:$R2_BUCKET/$PIN" | grep -Fxq "revision=$revision"; then
+            echo "::notice::$revision is already published"
+          elif [[ $GITHUB_EVENT_NAME == push && $(rclone cat "Ryoku:$R2_BUCKET/$FAILED" || true) == "$revision" ]]; then
+            echo "::notice::$revision already failed. Re-run that job to try it again."
+          else
+            echo "revision=$revision" >>"$GITHUB_OUTPUT"
+          fi
+
+  install:
+    name: Install it in a VM
+    needs: check
+    if: needs.check.outputs.revision != ''
+    runs-on: ubuntu-latest
+    timeout-minutes: 180
+    env:
+      REVISION: ${{ needs.check.outputs.revision }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Download the newest universal image
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          run=$(gh run list -R "$GITHUB_REPOSITORY" --workflow build-iso-online.yml --branch unstable-dev \
+            --status success --limit 1 --json databaseId --jq '.[0].databaseId')
+          # The 2 GB download is sometimes cut off.
+          for _ in 1 2 3; do
+            rm -rf "$RUNNER_TEMP/iso"
+            gh run download "$run" -R "$GITHUB_REPOSITORY" -n ryoku-online-iso -D "$RUNNER_TEMP/iso" && exit 0
+            sleep 30
+          done
+          echo "::error::Could not download the universal image. If it expired, run build-iso-online.yml on unstable-dev."
+          exit 1
+      - name: Write the version to test
+        run: |
+          set -euo pipefail
+          nixpkgs=$(curl -fsS --retry 3 "https://raw.githubusercontent.com/$PORT/$REVISION/flake.lock" |
+            jq -er '.nodes[.nodes[.root].inputs.nixpkgs].locked.rev')
+          printf 'date=%s\nrevision=%s\nnixpkgs=%s\n' "$(date +%s)" "$REVISION" "$nixpkgs" | tee "$RUNNER_TEMP/nixos.pin"
+      - name: Install NixOS and boot it
+        id: install
+        run: |
+          bash installation/tests/ci-boot.sh installation/tests/install-vm-nixos.py \
+            --iso "$RUNNER_TEMP"/iso/*.iso --pin "$RUNNER_TEMP/nixos.pin" --work "$RUNNER_TEMP/vm"
+      - name: Keep the log
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: nixos-install-log
+          path: |
+            ${{ runner.temp }}/vm/serial.log
+            ${{ runner.temp }}/vm/greeter.*
+          if-no-files-found: ignore
+      - name: Sign the version
+        env:
+          GPG_PRIVATE_KEY: ${{ secrets.GPG_PRIVATE_KEY }}
+          GPG_PASSPHRASE: ${{ secrets.GPG_PASSPHRASE }}
+        run: |
+          set -euo pipefail
+          GNUPGHOME=$(mktemp -d)
+          export GNUPGHOME
+          trap 'rm -rf "$GNUPGHOME"' EXIT
+          gpg --batch --import <<<"$GPG_PRIVATE_KEY"
+          gpg --batch --pinentry-mode loopback --passphrase-fd 3 --output "$RUNNER_TEMP/$PIN" \
+            --clearsign "$RUNNER_TEMP/nixos.pin" 3<<<"$GPG_PASSPHRASE"
+          # Check it the way the image does.
+          gpgv --keyring "$PWD/release/packages/ryoku-keyring/ryoku.gpg" --output - "$RUNNER_TEMP/$PIN" |
+            cmp - "$RUNNER_TEMP/nixos.pin"
+      - name: Publish it
+        env:
+          R2_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
+          R2_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
+          R2_ENDPOINT: ${{ secrets.R2_ENDPOINT }}
+          R2_BUCKET: ${{ secrets.R2_BUCKET }}
+        run: |
+          set -euo pipefail
+          curl -fsSL https://rclone.org/install.sh | sudo bash
+          ./bin/ryoku-r2-config
+          rclone copy "$RUNNER_TEMP/$PIN" "Ryoku:$R2_BUCKET/" --header-upload "Cache-Control: no-cache, must-revalidate"
+          echo "::notice::The universal image now installs $REVISION"
+      - name: Remember the failed version
+        if: failure() && steps.install.outcome == 'failure'
+        continue-on-error: true
+        env:
+          R2_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
+          R2_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
+          R2_ENDPOINT: ${{ secrets.R2_ENDPOINT }}
+          R2_BUCKET: ${{ secrets.R2_BUCKET }}
+        run: |
+          command -v rclone >/dev/null || curl -fsSL https://rclone.org/install.sh | sudo bash
+          ./bin/ryoku-r2-config
+          rclone rcat "Ryoku:$R2_BUCKET/$FAILED" <<<"$REVISION"
+      - name: Tell the CI channel
+        if: failure()
+        continue-on-error: true
+        env:
+          DISCORD_WEBHOOK: ${{ secrets.DISCORD_CI_WEBHOOK_URL }}
+        run: |
+          bin/ryoku-discord nixos-failed --sha "$REVISION" \
+            --run "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID"

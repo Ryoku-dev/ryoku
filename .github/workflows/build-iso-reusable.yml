@@ -494,7 +494,8 @@ jobs:
             installation/iso/out/*.sig
             installation/iso/out/*.sha256
             installation/iso/out/*.asc
-          retention-days: 14
+          # nixos-pin.yml installs from the newest universal image.
+          retention-days: ${{ inputs.variant == 'universal' && 90 || 14 }}
 
       - name: Install in a testing VM and boot the target
         if: github.ref == 'refs/heads/unstable-dev'

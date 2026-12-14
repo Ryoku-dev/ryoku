@@ -85,13 +85,13 @@ INSTALLED_CHECKS = [
 ]
 
 
-def qemu_cmd(work, iso=None, with_iso=False, monitor=False, offline=False):
+def qemu_cmd(work, iso=None, with_iso=False, monitor=False, offline=False, memory=4096):
     vars_copy = os.path.join(work, "OVMF_VARS.fd")
     if not os.path.exists(vars_copy):
         shutil.copy(OVMF_VARS, vars_copy)
     accel = ["-enable-kvm", "-cpu", "host"] if os.path.exists("/dev/kvm") else ["-cpu", "max"]
     cmd = [
-        "qemu-system-x86_64", "-machine", "q35", *accel, "-m", "4096", "-smp", "4",
+        "qemu-system-x86_64", "-machine", "q35", *accel, "-m", str(memory), "-smp", "4",
         "-drive", f"if=pflash,format=raw,readonly=on,file={OVMF_CODE}",
         "-drive", f"if=pflash,format=raw,file={vars_copy}",
         "-drive", f"file={os.path.join(work, 'target.qcow2')},if=virtio,format=qcow2",

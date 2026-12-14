@@ -15,15 +15,36 @@ case ${RYOKU_KERNEL:-} in default|latest|zen) ;; *) fail 'Select a supported Nix
   fail 'This NixOS installer supports one administrator and an unencrypted whole disk.'
 [[ -z ${RYOKU_XKB_VARIANT:-} ]] || fail 'Choose a base keyboard layout for NixOS.'
 
-# The lock input and the backend come from the same reviewed revision.
-source_ref=github:Ryoku-dev/Ryoku-on-NixOS/244f32f5a2b0694ed5b27e01555b55132a9db8c9
-export RYOKU_INSTALL_NIXPKGS_SOURCE=github:NixOS/nixpkgs/1c89083e451e891152365b799595cf7790a43325
 case $(awk -F= '$1=="channel" {print $2}' "$RYOKU_REPO/.payload") in
   testing) track=unstable-dev ;;
   # Offer stable here and in installation/tui/universal.go once main carries v2.
   stable) fail 'NixOS is not available in stable images yet.' ;;
   *) fail 'Unknown update channel.' ;;
 esac
+
+# The pin names the Ryoku-on-NixOS and nixpkgs commits to install. CI installs
+# each new one in a VM, signs it and publishes it, so a fix reaches images that
+# are already on a USB stick. This step erases a disk, so only a pin signed by
+# the Ryoku release key counts; otherwise use the one built into the image.
+# Raise the number when a pin stops working with the arguments used below.
+pin_url=https://iso.ryoku.dev/stable/nixos-testing-1.pin.asc
+read_pin() {
+  local format=$'^date=([1-9][0-9]{9})\nrevision=([0-9a-f]{40})\nnixpkgs=([0-9a-f]{40})$'
+  [[ $1 =~ $format ]]
+}
+read_pin "$(<"$RYOKU_REPO/installation/iso/online/nixos.pin")" || fail 'The image has no valid NixOS version. Download it again.'
+pin=("${BASH_REMATCH[@]:1}")
+if published=$(curl -fsS --proto '=https' --connect-timeout 5 --max-time 15 --retry 2 "$pin_url" |
+  gpgv -q --keyring "$RYOKU_REPO/release/packages/ryoku-keyring/ryoku.gpg" --output - - 2>/dev/null) &&
+  read_pin "$published"; then
+  ((BASH_REMATCH[1] <= pin[0])) || pin=("${BASH_REMATCH[@]:1}")
+else
+  echo 'Could not read the newest tested NixOS version. Using the one in this image.'
+fi
+printf 'Ryoku-on-NixOS %s, tested %(%F)T.\n' "${pin[1]:0:12}" "${pin[0]}"
+
+source_ref=github:Ryoku-dev/Ryoku-on-NixOS/${pin[1]}
+export RYOKU_INSTALL_NIXPKGS_SOURCE=github:NixOS/nixpkgs/${pin[2]}
 export RYOKU_INSTALL_TARGET_TRACK=github:Ryoku-dev/Ryoku-on-NixOS/$track
 export RYOKU_INSTALL_TARGET_SOURCE=$source_ref
 export NIX_REMOTE=local

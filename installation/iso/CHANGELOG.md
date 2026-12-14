@@ -3,6 +3,9 @@
 ## Unreleased
 
 ### Added
+- **The universal image installs the newest tested NixOS version.** It reads
+  the version from a signed file that CI publishes after a real test install,
+  so NixOS fixes no longer need a new image.
 - **Umbriel installs offline on Arch and CachyOS.** The ISO builds and
   checks its package list from the same desktop choices as the installer.
 - **The Arch and CachyOS ISOs boot into Shinkigen, a full-screen graphical

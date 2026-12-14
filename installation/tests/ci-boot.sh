@@ -6,6 +6,7 @@ set -euo pipefail
 
 df -h "${RUNNER_TEMP:?}"
 free -h
+sudo apt-get update -q -o Acquire::Retries=3
 sudo apt-get install -y --no-install-recommends qemu-system-x86 qemu-utils ovmf python3-pexpect acl
 [[ -c /dev/kvm ]] || { echo "::error::The installation test requires KVM"; exit 1; }
 
