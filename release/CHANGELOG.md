@@ -1,6 +1,9 @@
 # Release / Packaging Changelog
 
 ## Unreleased
+- **ryoku.dev can show how often Ryoku has been downloaded.** `download-count/`
+  adds up the images and install commands Cloudflare has served. Installed
+  systems still report nothing.
 - **`prowl-engine` packages Prowl for every edition.** Nothing depends on it:
   Ryoni carries a private copy. It replaces `prowl` and `prowl-bin` from v1.
 - **A publish no longer breaks updates that are still downloading.** The

@@ -1,0 +1,57 @@
+# Download count
+
+This Worker keeps the number of Ryoku downloads that ryoku.dev shows. It answers
+`https://downloads.ryoku.dev` with one number and nothing else:
+
+```json
+{"downloads":48079}
+```
+
+Ryoku has no telemetry, and this adds none. An installed system reports nothing.
+Nothing sits in front of the downloads either. Every ten minutes the Worker asks
+Cloudflare's analytics for three things: each image's path, how many bytes of it
+were sent, and how often the installer script was fetched. What
+comes back holds no addresses, countries or browsers.
+
+## What counts
+
+- **Images:** the bytes sent of an image, divided by its size. Two halves make one
+  download, so a download that stops and resumes is not counted twice.
+- **The install command:** `install.sh` fetched with curl or wget. Reading it in a
+  browser does not count.
+
+It counts downloads, not machines. One person can download twice, and the NixOS port
+and scripts fetched straight from GitHub are missing.
+
+## Where it starts
+
+`START_TOTAL` covers everything up to the end of `START_DAY`. The analytics reached
+back far enough to work it out, rounded down at each step:
+
+- Images since August 2026, taking 93% of the traffic of ryoku.dev as images. That was
+  the lowest share measured in a week where both could be compared.
+- The install command since it moved to shell.ryoku.dev in October 2026, less a tenth
+  for browsers and bots.
+
+Cloudflare keeps 31 days of requests. The Worker catches up after an outage shorter
+than that.
+
+## Deploying it
+
+It needs a KV namespace, whose id goes in `wrangler.jsonc`, and two secrets:
+
+- `ANALYTICS_TOKEN`: a Cloudflare API token that can only read the analytics of
+  ryoku.dev (Zone, Analytics, Read)
+- `ZONE_ID`: the zone id of ryoku.dev
+
+```sh
+npx wrangler secret put ANALYTICS_TOKEN
+npx wrangler secret put ZONE_ID
+npx wrangler deploy
+```
+
+Test it from the repository root:
+
+```sh
+node --test release/download-count/test/*.test.js
+```

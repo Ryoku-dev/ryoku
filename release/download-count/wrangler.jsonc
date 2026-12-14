@@ -1,0 +1,16 @@
+{
+  "$schema": "https://raw.githubusercontent.com/cloudflare/workers-sdk/main/packages/wrangler/config-schema.json",
+  "name": "ryoku-download-count",
+  "main": "src/index.js",
+  "compatibility_date": "2026-10-10",
+  "workers_dev": false,
+  "routes": [{ "pattern": "downloads.ryoku.dev", "custom_domain": true }],
+  "triggers": { "crons": ["*/10 * * * *"] },
+  // Secrets, never in this file: ANALYTICS_TOKEN (Analytics: Read on ryoku.dev only), ZONE_ID.
+  "kv_namespaces": [{ "binding": "COUNT", "id": "22a5fc3844b343ffb2f199bfa62e7935" }],
+  "vars": {
+    // everything up to the end of START_DAY (UTC); see README.md
+    "START_TOTAL": "48000",
+    "START_DAY": "2026-12-13"
+  }
+}

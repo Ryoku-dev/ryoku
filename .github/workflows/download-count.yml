@@ -1,0 +1,31 @@
+name: Download count
+
+on:
+  pull_request:
+    paths:
+      - 'release/download-count/**'
+      - '.github/workflows/download-count.yml'
+  push:
+    paths:
+      - 'release/download-count/**'
+      - '.github/workflows/download-count.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    name: Download count
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+
+      - name: Test
+        run: node --test release/download-count/test/*.test.js

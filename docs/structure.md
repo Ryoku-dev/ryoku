@@ -343,6 +343,9 @@ serves them with no release infrastructure.
   removes incomplete frozen uploads after 48 hours and preserves moving heads,
   current pointers, and protected objects. `plan.js` prints its exact delete
   list without changing the bucket.
+- `download-count/` is the scheduled Cloudflare Worker behind the number of
+  downloads on ryoku.dev. It reads totals from Cloudflare's analytics and
+  publishes one number.
 
 ## `void/` the Void Linux port
 
