@@ -54,7 +54,13 @@ Singleton {
         root.monitor = "" + (monitor || "");
         root.mode = "widgets";
     }
+    signal sectionRequested()
     function openSection(section) {
+        // Toolbar navigation can change the drawer without touching this route.
+        if (root.section === "" + section) {
+            root.sectionRequested();
+            return;
+        }
         root.section = "" + section;
     }
     function leave() {
@@ -66,6 +72,8 @@ Singleton {
         root.inspecting = "";
         root.inspectingBack = "widgets";
         root.depthPick = "";
+        root.sceneTab = "";
+        root.layerAction = "";
         root.xray = false;
         root.left();
     }

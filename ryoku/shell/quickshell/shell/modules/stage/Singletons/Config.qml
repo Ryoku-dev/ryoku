@@ -11,15 +11,15 @@ Singleton {
     property alias editGridSize: adapter.editGridSize
     property alias editGridSnap: adapter.editGridSnap
     readonly property var modes: ["off", "depth", "parallax", "spatial"]
+    readonly property var cutModelIds: ["u2netp", "silueta", "isnet-anime",
+        "birefnet-general-lite", "birefnet-general", "birefnet-portrait"]
 
     function cutModel(mode) {
         if (mode !== "depth" && mode !== "parallax")
             return "u2netp";
         const section = adapter[mode] || {};
         const cut = section.cut || {};
-        const known = ["u2netp", "silueta", "birefnet-general-lite",
-            "birefnet-general", "birefnet-portrait"];
-        return known.indexOf(cut.model) >= 0 ? cut.model : "u2netp";
+        return root.cutModelIds.indexOf(cut.model) >= 0 ? cut.model : "u2netp";
     }
     function cutMatting(mode) {
         if (mode !== "depth" && mode !== "parallax")
@@ -28,9 +28,7 @@ Singleton {
         return !!(section.cut && section.cut.matting === true);
     }
     function setCutModel(mode, id) {
-        const known = ["u2netp", "silueta", "birefnet-general-lite",
-            "birefnet-general", "birefnet-portrait"];
-        if ((mode !== "depth" && mode !== "parallax") || known.indexOf(id) < 0)
+        if ((mode !== "depth" && mode !== "parallax") || root.cutModelIds.indexOf(id) < 0)
             return;
         const src = adapter[mode] || {};
         const next = {};

@@ -5,7 +5,7 @@ import Lithic
 // What one scene mode does to this wallpaper, drawn from its real pictures:
 // Plain flat, Depth with a lit edge around the cut, Parallax with the cut
 // drifting off its ghost, Spatial tilted over its depth map. While `animate`
-// is on (the card is chosen or hovered) the miniature moves the way the mode
+// is on (the card is hovered) the miniature moves the way the mode
 // does; it holds still under reduced motion.
 StageClip {
     id: thumb
@@ -26,14 +26,14 @@ StageClip {
 
     SequentialAnimation on drift {
         running: thumb.moving && thumb.mode === "parallax"
-        loops: Animation.Infinite
+        loops: 1
         NumberAnimation { to: 1; duration: 1800; easing.type: Easing.InOutSine }
         NumberAnimation { to: -1; duration: 3600; easing.type: Easing.InOutSine }
         NumberAnimation { to: 0; duration: 1800; easing.type: Easing.InOutSine }
     }
     SequentialAnimation on swing {
         running: thumb.moving && thumb.mode === "spatial"
-        loops: Animation.Infinite
+        loops: 1
         NumberAnimation { to: 1; duration: 2200; easing.type: Easing.InOutSine }
         NumberAnimation { to: -1; duration: 4400; easing.type: Easing.InOutSine }
         NumberAnimation { to: 0; duration: 2200; easing.type: Easing.InOutSine }
@@ -69,7 +69,7 @@ StageClip {
         }
         Rectangle {
             anchors.fill: parent
-            color: "black"
+            color: Lithic.inkOn(Lithic.fg)
             opacity: thumb.mode === "depth" ? 0.42 : thumb.mode === "parallax" ? 0.22 : 0
         }
 

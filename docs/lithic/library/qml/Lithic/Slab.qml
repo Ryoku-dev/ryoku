@@ -40,6 +40,7 @@ Item {
             entry.row._foots = !below || below.y - entry.y - entry.row.height > 4;
         });
     }
+    function scheduleArrange() { arranger.restart(); }
     onContentImplicitHeightChanged: arranger.restart()
     // a Timer and not callLater: a page that leaves in the same turn takes the Timer with it, and
     // a late call would run in a dead context

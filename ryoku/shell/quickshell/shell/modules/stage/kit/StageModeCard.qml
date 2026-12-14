@@ -12,8 +12,7 @@ Item {
     property string line: ""
     property var status: ({ text: "", tone: "plain", glyph: "" })
     property bool selected: false
-    property bool compact: false
-    property real thumbHeight: card.compact ? 92 : 120
+    readonly property bool compact: width < 212
     property string wallUrl: ""
     property string subjectUrl: ""
     property string backgroundUrl: ""
@@ -26,11 +25,14 @@ Item {
     readonly property bool pressed: tap.pressed
 
     implicitWidth: 220
-    implicitHeight: body.implicitHeight + LithicTokens.space.s2 * 2
+    implicitHeight: 92
+    opacity: enabled ? 1 : Lithic.disabledOpacity
     activeFocusOnTab: true
     Accessible.role: Accessible.RadioButton
     Accessible.name: card.title
     Accessible.checked: card.selected
+    Accessible.description: card.line
+    Accessible.onPressAction: card.chosen()
     Keys.onPressed: event => {
         if (event.key === Qt.Key_Return || event.key === Qt.Key_Enter || event.key === Qt.Key_Space) {
             card.chosen();
@@ -65,61 +67,42 @@ Item {
         cut: LithicTokens.cut.mid
     }
 
-    Column {
-        id: body
-        x: LithicTokens.space.s2
-        y: LithicTokens.space.s2
-        width: card.width - LithicTokens.space.s2 * 2
-        spacing: LithicTokens.space.s2
-
-        StageModeThumb {
-            width: parent.width
-            height: card.thumbHeight
-            mode: card.mode
-            wallUrl: card.wallUrl
-            subjectUrl: card.subjectUrl
-            backgroundUrl: card.backgroundUrl
-            depthUrl: card.depthUrl
-            animate: card.selected || card.hovered
-        }
-        // The name and its state share a row while they fit; a long state
-        // ("Needs update") drops under the name instead of over it.
-        Item {
-            id: footer
-            readonly property bool stacked: mark.visible
-                && name.implicitWidth + mark.implicitWidth + LithicTokens.space.s3 > footer.width
-            width: parent.width
-            height: footer.stacked ? name.implicitHeight + LithicTokens.space.s1 + mark.implicitHeight
-                : Math.max(name.implicitHeight, mark.implicitHeight)
-            Label {
-                id: name
-                x: LithicTokens.space.s1
-                y: footer.stacked ? 0 : (footer.height - height) / 2
-                width: Math.min(implicitWidth, footer.width - LithicTokens.space.s1)
-                elide: Text.ElideRight
-                typeRole: "row"
-                font.weight: Font.DemiBold
-                text: card.title
-            }
-            StageChip {
-                id: mark
-                visible: card.status && card.status.text !== ""
-                x: footer.stacked ? LithicTokens.space.s1 : footer.width - width
-                y: footer.stacked ? name.implicitHeight + LithicTokens.space.s1 : (footer.height - height) / 2
-                text: card.status ? card.status.text : ""
-                tone: card.status ? card.status.tone : "plain"
-                glyph: card.status ? card.status.glyph : ""
-                solid: card.selected && card.status && card.status.tone === "gold"
-            }
-        }
-        Label {
-            visible: !card.compact && card.line !== ""
-            x: LithicTokens.space.s1
-            width: parent.width - LithicTokens.space.s1 * 2
-            typeRole: "detail"
-            wrapMode: Text.WordWrap
-            text: card.line
-        }
+    StageModeThumb {
+        id: image
+        anchors.left: parent.left
+        anchors.top: parent.top
+        anchors.bottom: card.compact ? name.top : parent.bottom
+        anchors.margins: LithicTokens.space.s2
+        width: card.compact ? card.width - LithicTokens.space.s2 * 2 : card.width * 0.40
+        mode: card.mode
+        wallUrl: card.wallUrl
+        subjectUrl: card.subjectUrl
+        backgroundUrl: card.backgroundUrl
+        depthUrl: card.depthUrl
+        animate: card.hovered
+    }
+    Label {
+        id: name
+        x: card.compact ? LithicTokens.space.s2 : image.x + image.width + LithicTokens.space.s3
+        width: Math.max(0, card.width - x - LithicTokens.space.s2)
+        y: card.compact ? card.height - height - LithicTokens.space.s2
+            : (card.height - height - (mark.visible ? mark.height + LithicTokens.space.s2 : 0)) / 2
+        horizontalAlignment: card.compact ? Text.AlignHCenter : Text.AlignLeft
+        typeRole: "row"
+        font.weight: Font.DemiBold
+        inkRole: card.selected ? "gold" : "fg"
+        elide: Text.ElideRight
+        text: card.title
+    }
+    StageChip {
+        id: mark
+        visible: !card.compact && text !== "" && implicitWidth <= name.width
+        x: name.x
+        y: name.y + name.height + LithicTokens.space.s2
+        text: card.status.text || ""
+        tone: card.status.tone || "plain"
+        glyph: card.status.glyph || ""
+        solid: card.selected && card.status.tone === "gold"
     }
 
     HoverHandler {

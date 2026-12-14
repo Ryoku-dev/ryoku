@@ -10,6 +10,7 @@ import (
 	"math"
 	"net"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -302,6 +303,39 @@ func TestStageClearKeepsManualLayersAndDepthMap(t *testing.T) {
 	}
 	if got := loadStageWalls().Walls[wall].Effect; got != stageEffectOff {
 		t.Fatalf("effect after clear = %q, want off", got)
+	}
+}
+
+func TestStageCutCatalogue(t *testing.T) {
+	stageHome(t)
+	// rembg can nest downloads under models/<session>/ inside its cache.
+	cache := filepath.Join(os.Getenv("XDG_STATE_HOME"), "ryoku", "ryostage", "models", "models", "isnet-anime")
+	if err := os.MkdirAll(cache, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	writeFile(t, filepath.Join(cache, "isnet-anime.onnx"), "cached")
+	out, err := exec.Command("../scripts/ryostage", "models", "--json").Output()
+	if err != nil {
+		t.Fatal(err)
+	}
+	var models []struct {
+		ID        string
+		Installed bool
+	}
+	if err := json.Unmarshal(out, &models); err != nil {
+		t.Fatal(err)
+	}
+	found := false
+	for _, model := range models {
+		if !validStageCutModel(model.ID) {
+			t.Errorf("daemon would silently replace %q with the default cut model", model.ID)
+		}
+		if model.ID == "isnet-anime" {
+			found = model.Installed
+		}
+	}
+	if !found {
+		t.Fatal("cached ISNet Anime is missing from the catalogue")
 	}
 }
 

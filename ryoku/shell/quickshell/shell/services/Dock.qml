@@ -12,11 +12,11 @@ import "lib/dock.js" as DockList
 Singleton {
     id: root
 
-    // The running design's stateful actions the Stage Editor's dock pages
-    // need beyond the shared store (the ii design's saved layouts and
-    // folders), published by that design's host while it is up; null
-    // otherwise.
+    // A dock with its own pins publishes this interface while mounted. Check
+    // the id too, since the old surface can outlive a design switch.
     property var designActions: null
+    readonly property var pinOwner: root.designActions?.designId === root.design
+        && typeof root.designActions.setPinnedApps === "function" ? root.designActions : null
     property int configRevision: 0
 
     // Icon resolution is not reactive on its own: iconFor() reads the desktop DB and
@@ -281,7 +281,11 @@ Singleton {
         root.writeCfg({ [designName + "." + key]: value });
     }
     function setPinned(array) {
-        root.writeCfg({ pinned: root.normalizedPins(array), pinnedConfigured: true });
+        const pins = root.normalizedPins(array);
+        if (root.pinOwner)
+            root.pinOwner.setPinnedApps(pins);
+        else
+            root.writeCfg({ pinned: pins, pinnedConfigured: true });
     }
     function movePinned(from, to) {
         const pins = root.pinnedOrStarter();
@@ -312,6 +316,8 @@ Singleton {
     // Starter pins are only a first-run fallback. Once the user has edited the
     // list, an empty list is deliberate and must survive a shell reload.
     function pinnedOrStarter() {
+        if (root.pinOwner)
+            return root.normalizedPins(root.pinOwner.pinnedApps);
         const p = root.normalizedPins(root.cfg("pinned", []));
         if (p.length || root.cfg("pinnedConfigured", false) === true)
             return p;

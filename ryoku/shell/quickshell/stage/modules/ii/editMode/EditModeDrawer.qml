@@ -99,7 +99,8 @@ Item {
         if (section === "bar")
             return page === "appearance" || page.startsWith("component:");
         if (section === "dock")
-            return page === "appearance" || page.startsWith("design:") || page === "widgets" || page.startsWith("apps:");
+            return page === "appearance" || (!PanelFamily.touchFirst && page === "settings")
+                || page.startsWith("design:") || page === "widgets" || page.startsWith("apps:");
         if (section === "wallpaper")
             return page.startsWith("wallpapers");
         return false;
@@ -156,7 +157,7 @@ Item {
     function goBack() {
         root.navDirection = -1;
         if (root.page !== "") {
-            GlobalStates.editDrawerPage = root.page.startsWith("design:") ? "appearance" : (root.parentPages[root.page] ?? "");
+            GlobalStates.editDrawerPage = root.page.startsWith("design:") ? "settings" : (root.parentPages[root.page] ?? "");
             return;
         }
         if (root.backSection !== "") {
@@ -734,8 +735,10 @@ Item {
             return BarComponentRegistry.getComponent(root.page.substring(10))?.title ?? Translation.tr("Widget");
         if (root.page === "appearance")
             return root.section === "dock"
-                ? (PanelFamily.touchFirst ? Translation.tr("Taskbar appearance & items") : Translation.tr("Dock design & settings"))
+                ? (PanelFamily.touchFirst ? Translation.tr("Taskbar appearance & items") : Translation.tr("Dock design"))
                 : Translation.tr("Bar appearance");
+        if (root.page === "settings")
+            return Translation.tr("Dock settings");
         if (root.page.startsWith("design:"))
             return Translation.tr("Widgets & buttons");
         if (root.page === "widgets")
@@ -939,7 +942,7 @@ Item {
                         ? Translation.tr("Drag a widget onto the bar to drop it where you want it, or open one to change how it looks.")
                         : (PanelFamily.touchFirst
                             ? Translation.tr("Configure taskbar appearance and items.")
-                            : Translation.tr("Pin apps, and choose how the dock itself is drawn."))
+                            : Translation.tr("Search for an app to pin it, or choose Pinned apps to change the order."))
                 font.family: Appearance.font.family.main
                 font.pixelSize: Appearance.font.pixelSize.small
                 font.weight: Font.Normal
@@ -1101,7 +1104,9 @@ Item {
                             return barRootPage;
                         }
                         if (root.page === "appearance")
-                            return PanelFamily.touchFirst ? tabletDockAppearancePage : dockAppearancePage;
+                            return PanelFamily.touchFirst ? tabletDockAppearancePage : dockDesignPage;
+                        if (root.page === "settings")
+                            return dockSettingsPage;
                         if (root.page.startsWith("design:"))
                             return dockDesignOptionsPage;
                         if (root.page === "widgets")
@@ -1683,8 +1688,7 @@ Item {
         }
     }
 
-    // The dock's root: how it is drawn, what it carries, and the three answers
-    // to "why is this app in the list".
+    // Search covers every group. The pinned group also handles reordering.
     Component {
         id: dockRootPage
 
@@ -1698,14 +1702,36 @@ Item {
                 width: dockRoot.width
                 spacing: 3
 
+                Repeater {
+                    model: root.dockGroups
+
+                    delegate: EditPanelRow {
+                        required property var modelData
+                        required property int index
+                        readonly property bool reorder: modelData.key === "pinned" && !PanelFamily.touchFirst
+                        staggerIndex: index
+                        Layout.fillWidth: true
+                        first: index === 0
+                        last: index === root.dockGroups.length - 1
+                        symbol: modelData.icon
+                        title: reorder ? Translation.tr("Pinned apps") : modelData.title
+                        valueText: `${modelData.items.length}`
+                        onActivated: root.openPage(reorder ? "widgets" : "apps:" + modelData.key)
+                    }
+                }
+
+                EditPanelSectionLabel {
+                    text: PanelFamily.touchFirst ? Translation.tr("Taskbar") : Translation.tr("Appearance")
+                }
+
                 EditPanelRow {
                     visible: !PanelFamily.touchFirst
                     Layout.fillWidth: true
                     first: true
                     last: false
                     symbol: "palette"
-                    title: Translation.tr("Dock design & settings")
-                    subtitle: Translation.tr("Design, placement, behaviour and design details")
+                    title: Translation.tr("Dock design")
+                    subtitle: Translation.tr("Choose a design or browse RyoStore")
                     onActivated: root.openPage("appearance")
                 }
 
@@ -1714,10 +1740,10 @@ Item {
                     Layout.fillWidth: true
                     first: false
                     last: true
-                    symbol: "keep"
-                    title: Translation.tr("Pinned apps & order")
-                    subtitle: Translation.tr("Remove pins or move them into place")
-                    onActivated: root.openPage("widgets")
+                    symbol: "tune"
+                    title: Translation.tr("Dock settings")
+                    subtitle: Translation.tr("Position, icon size, behaviour and design options")
+                    onActivated: root.openPage("settings")
                 }
 
                 EditPanelRow {
@@ -1744,27 +1770,6 @@ Item {
                         : Translation.tr("The pins and the order the shell ships with")
                     trailingKind: "none"
                     onActivated: root.resetRequested("dock")
-                }
-
-                EditPanelSectionLabel {
-                    text: Translation.tr("Apps")
-                }
-
-                Repeater {
-                    model: root.dockGroups
-
-                    delegate: EditPanelRow {
-                        required property var modelData
-                        required property int index
-                        staggerIndex: index
-                        Layout.fillWidth: true
-                        first: index === 0
-                        last: index === root.dockGroups.length - 1
-                        symbol: modelData.icon
-                        title: modelData.title
-                        valueText: `${modelData.items.length}`
-                        onActivated: root.openPage("apps:" + modelData.key)
-                    }
                 }
 
                 Item {
@@ -1814,7 +1819,15 @@ Item {
     }
 
     Component {
-        id: dockAppearancePage
+        id: dockDesignPage
+        EditDockDesignPicker {
+            currentValue: ShellServices.Dock.design
+            onSelected: value => ShellServices.Dock.setCfg("design", value)
+        }
+    }
+
+    Component {
+        id: dockSettingsPage
         EditDockAppearancePage {
             onPageRequested: page => root.openPage(page)
         }

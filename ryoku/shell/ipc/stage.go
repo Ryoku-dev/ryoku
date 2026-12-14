@@ -230,7 +230,7 @@ func loadStageIndex(source string) stageIndex {
 
 func validStageCutModel(id string) bool {
 	switch id {
-	case "u2netp", "silueta", "birefnet-general-lite", "birefnet-general", "birefnet-portrait":
+	case "u2netp", "silueta", "isnet-anime", "birefnet-general-lite", "birefnet-general", "birefnet-portrait":
 		return true
 	}
 	return false

@@ -12,6 +12,7 @@
 #   onnxruntime (via it)  MIT            https://github.com/microsoft/onnxruntime
 #   u2netp                Apache-2.0*    https://github.com/xuebinqin/U-2-Net
 #   silueta               MIT            https://github.com/xuebinqin/U-2-Net/issues/295
+#   isnet-anime           Apache-2.0     https://huggingface.co/skytnt/anime-seg
 #   birefnet-*            MIT            https://github.com/ZhengPeng7/BiRefNet
 #   depth-anything-v2-small         Apache-2.0     https://github.com/DepthAnything/Depth-Anything-V2
 #   depth-anything-v2-base/large    CC-BY-NC-4.0   https://github.com/DepthAnything/Depth-Anything-V2
@@ -40,7 +41,7 @@ export U2NET_HOME="$models" # older rembg reads this name
 # The curated catalogue: id, quality tier, UI label, download size, licence,
 # upstream. `models --json` renders it for the Stage tab so no tier is hardcoded
 # in QML.
-curated=(u2netp silueta birefnet-general-lite birefnet-general birefnet-portrait)
+curated=(u2netp silueta isnet-anime birefnet-general-lite birefnet-general birefnet-portrait)
 default_model="u2netp"
 
 # The Depth Anything V2 family as fixed ONNX exports, each pinned by digest so
@@ -78,6 +79,7 @@ model_meta() {
     case "$1" in
     u2netp) printf 'draft\tU2Net Portable\t4.6 MB\tApache-2.0 (mirrored weights)\thttps://github.com/xuebinqin/U-2-Net\n' ;;
     silueta) printf 'draft\tSilueta · Fast\t44.2 MB\tMIT\thttps://github.com/xuebinqin/U-2-Net/issues/295\n' ;;
+    isnet-anime) printf 'fine\tISNet Anime\t176 MB\tApache-2.0\thttps://huggingface.co/skytnt/anime-seg\n' ;;
     birefnet-general-lite) printf 'fine\tBiRefNet General Lite\t224 MB\tMIT\thttps://github.com/ZhengPeng7/BiRefNet\n' ;;
     birefnet-general) printf 'fine\tBiRefNet General · Best\t973 MB\tMIT\thttps://github.com/ZhengPeng7/BiRefNet\n' ;;
     birefnet-portrait) printf 'fine\tBiRefNet Portrait · People\t973 MB\tMIT\thttps://github.com/ZhengPeng7/BiRefNet\n' ;;
@@ -93,14 +95,12 @@ is_curated() {
 }
 
 rembg_python() {
-    if [[ -x "$venv/bin/python" ]] && "$venv/bin/python" -c "import rembg" 2>/dev/null; then
-        PY="$venv/bin/python"
-        return 0
-    fi
+    # A cold pymatting JIT can exceed the daemon's 30 s probe timeout.
+    # Import the real runtime, but leave compilation to the cut itself.
     local p
-    for p in python3.13 python3.12 python3.11 python3; do
+    for p in "$venv/bin/python" python3.13 python3.12 python3.11 python3; do
         command -v "$p" >/dev/null 2>&1 || continue
-        if "$p" -c "import rembg" 2>/dev/null; then
+        if NUMBA_DISABLE_JIT=1 "$p" -c "import rembg" 2>/dev/null; then
             PY="$p"
             return 0
         fi

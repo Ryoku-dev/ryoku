@@ -311,7 +311,7 @@ Scope {
             "signature": true,
             "badge": root.scene.mode === "off" || root.scene.video ? null : root.scene.status,
             "tooltip": I18n.tr("Bring the wallpaper to life: Depth, Parallax or Spatial"),
-            "intro": I18n.tr("Give this wallpaper depth. Cut its subject out so widgets sit behind it, let the cut drift, or turn the picture into a 3D scene."),
+            "intro": "",
             "page": depthPage
         },
         {

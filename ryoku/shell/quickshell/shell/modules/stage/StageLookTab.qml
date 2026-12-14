@@ -76,20 +76,6 @@ Column {
         }
 
         SettingRow {
-            visible: root.mode === "parallax"
-            width: parent.width
-            divider: true
-            label: I18n.tr("3D backdrop")
-            desc: I18n.tr("Use the Spatial depth map under the cut-outs when this wallpaper has one")
-            controlWidth: Tokens.s7 + Tokens.s2
-            Sw {
-                anchors.right: parent.right
-                on: root.cfg.depthBackdrop
-                onToggled: value => root.cfg.setDepthBackdrop(value)
-            }
-        }
-
-        SettingRow {
             width: parent.width
             divider: true
             label: I18n.tr("Reset look")

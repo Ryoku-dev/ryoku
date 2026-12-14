@@ -81,18 +81,11 @@ style or preset.
 The shortcut is shared, appears in Kit, and can be changed from the Keybinds
 page.
 
-Plain, Depth, Parallax, and Spatial are chosen from the Stage Editor's Depth
-catalogue:
-
-- Plain: `set-effect off`.
-- Depth: `set-effect depth`.
-- Parallax: `set-effect parallax`.
-- Spatial: `set-effect spatial`.
-
-Choosing a mode only records the choice. Processing never starts from a mode
-change, wallpaper wake, settings change, missing file, or failed job. The scene
-card shows what is ready and starts work only when the user presses Generate,
-Update, Redo, or a per-step Redo action. Depth needs `subject.png`. Parallax
+The Scene strip offers Plain, Depth, Parallax and Spatial. Each picture
+selects its mode with `set-effect` (`off`, `depth`, `parallax` or `spatial`).
+Choosing a mode only records the choice. The scene card starts processing
+when the user asks it to generate, update, retry or regenerate the effect.
+Depth needs `subject.png`. Parallax
 needs `subject.png` and `background.png`, plus `depth.png` when its 3D backdrop
 is on. Spatial needs only `depth.png`.
 
@@ -100,14 +93,14 @@ is on. Spatial needs only `depth.png`.
 
 The retired Settings routes remain useful as compatibility entry points.
 `ryoku-shell hub open desktop-scene` and `ryoku-shell hub open stage` open the
-Depth catalogue directly. The `desktop-scene-visualizer` and `visualizer`
+Scene directly. The `desktop-scene-visualizer` and `visualizer`
 routes open Visualizer; `desktop-scene-widgets` and `widgets` open Widgets. The
 desktop menu's
 **Settings** row opens Ryoku Settings normally. Ryoku Settings has no scene
 settings section and does not duplicate the editor's depth, visualizer, and
 widget controls.
 
-Each catalogue owns its complete workflow. Depth includes its picture and PNG
+Each catalogue owns its complete workflow. Scene includes its picture and PNG
 file pickers, Visualizer targets the selected visualizer instance, and Widgets
 opens the selected widget's settings inside the editor.
 
@@ -123,10 +116,8 @@ tokens.
 
 The toolbar, the drawer's frame, the stage strip, X-ray, the context bar and
 the Scene and Visualizer pages are drawn with the Lithic library, so they wear
-the style and colours chosen in Settings › Appearance › Style. The deeper tabs
-(Motion, Look, Layers, Front, Model, Camera, the widget inspector and the
-visualizer's controls) still use Ryoku.Ui: they follow the colours, but keep
-its rounded shapes.
+the style and colours chosen in Settings › Appearance › Style. The inspector
+uses the same style through Lithic and Ryoku.Ui controls.
 
 The toolbar is the display chip, then **Scene** | **Widgets** | **Wallpaper**
 | **Visualizer** | **Dock** | **Style**, then the **X-ray** switch, snap, undo,
@@ -138,18 +129,27 @@ tabs. Scene (section id `depth`) and Visualizer come from
 `StageWidgetProvider.extraSections`; the provider passes them to the island's
 `Config.extraSections`, with `lead: true` placing Scene first.
 
-Under the card, the **stage strip** (`StageStrip.qml`) lays the desktop out as
-its layers, nearest on the left: In front, the Subject, Behind it, the
-Backdrop, and More cut-outs (Near, Middle and Far in Spatial; Widgets alone on
-a flat wallpaper). More cut-outs lifts other parts of the picture above the
+Under the card, the **stage strip** reserves the same height across sections.
+Scene shows effects and a Layers button. Layers shows the nearest plane on the
+left, followed by the subject, widgets behind it, the backdrop and More cut-outs.
+Spatial groups widgets by Near, Middle and Far. On a flat wallpaper all widgets
+share one row. Effects takes you back to the mode choices.
+
+More cut-outs lifts other parts of the picture above the
 widgets: Box an area, From a picture, and From a PNG each open the Scene page's
 Layers tab, scrolled to the box picker or with the picture dialog already open.
 Every placed widget is a chip in its layer: a click selects
 it, a double click opens its settings, and dragging a chip between In front and
 Behind it lifts or drops it as one undo step. Chips a layer has no room for
-fold into a "+N more" that opens X-ray. The strip's band is reserved for the
-whole session (`Appearance.sizes.stageStripHeight`), so switching catalogues
-never rescales the card.
+fold into a "+N more" that opens X-ray.
+On desktop, **Dock** uses that space for the current design, a visibility
+switch and shortcuts to Apps, Pinned, Design and Settings. The right drawer
+groups built-in, installed and available designs. A design can provide an
+options page with `ownsPlacement` and publish its own `pinnedApps` and
+`setPinnedApps` on `Dock.designActions` under its `designId`. For example,
+the end-4-PC dock edits the same pins and placement it draws. Designs with
+their own windows must frame their real panels and input regions with the
+desktop card, including when installed as standalone parts.
 
 **X-ray** (`StageXray.qml`) explodes the card into its planes: the backdrop,
 the widgets behind the subject, the cut subject, and the widgets in front, or
@@ -313,44 +313,44 @@ face options, and other appearance settings stay global.
 
 ### Scene catalogue
 
-The Scene page (`StageDepthPage.qml`, section id `depth`) starts with the four
-modes as picture cards, each showing the wallpaper as that mode would:
-Plain, Depth (the cut subject with its gold rim), Parallax (the cut drifting
-over the filled backdrop), and Spatial (the picture tilting over its depth
-map). Each card names its own state (Flat, Cut ready, Map ready, Live, Needs
-model). Choosing a card switches the mode.
+The bottom strip (`StageEffectStrip.qml`) shows the current picture in each
+mode. On wide screens it also offers edge softness for Depth or movement
+strength for Parallax and Spatial. A miniature moves once on hover when
+motion is enabled. The preview keeps its scale when switching to Layers.
 
-Under the cards, the readiness card (`StageScene.qml`) says in one line what
-the wallpaper needs, lists the steps (the model, then each processing step)
-with their state, and offers one main action for where it stands: Bring to
-life, Update, Download and bring to life, Try again, Redo all, Cancel, or
-Force stop while a run is stopping. A
-missing model downloads first and the run starts by itself once it lands.
-**See it in X-ray** opens the exploded view.
+The right inspector (`StageDepthPage.qml`, section id `depth`) opens Models
+for a new effect. Its status card lists any downloads with sizes and licences
+before **Download & generate**. Use **Steps** to see the work involved. For
+Parallax with a 3D backdrop, one click installs both missing models in order.
+The backend verifies each installation against the local catalogue before
+starting generation. Closing the editor can leave that work running. Changing
+the wallpaper in the editor, switching effects or changing required models
+prevents a queued run from starting with different inputs. Cancel stops the
+download or job. Force stop is available during processing.
 
-The selected mode decides which tabs are shown:
+The live effect opens its editing controls. **Test motion** moves the actual
+Parallax or Spatial preview through a short sweep when pointer follow is on.
+Moving the pointer takes control back. Reduced motion disables the sweep.
 
-- **Plain** has no tabs. It explains that the wallpaper and widgets draw flat.
-- **Depth** has Look, Layers, Front, and Model.
-- **Parallax** has Motion, Look, Layers, Front, and Model.
-- **Spatial** has Camera and Model.
+- **Plain** explains each effect and offers a wallpaper shortcut.
+- **Depth** has Look, Layers and Models.
+- **Parallax** has Motion, Look, Layers and Models.
+- **Spatial** has Camera and Models.
 
-Look controls edge softness, shadow strength, and shadow direction. Parallax
-also has the 3D backdrop switch. Layers can draw a box around something in the
-wallpaper, cut a subject from another picture, add an existing PNG, arrange
-layers, and clear cut-outs. Distance is shown only for Parallax. Front chooses
-which widgets rise over the cut layers.
+Look controls edge softness, shadow strength and shadow direction. Layers
+groups Cut-outs and Widget order. Cut-outs can draw a box, cut another picture,
+import a PNG, arrange layers and clear cuts. The picture picker loads on demand.
+Widget order moves each placed widget in front of or behind the subject.
 
-Parallax Motion has the Soft, Cinematic, and Beat presets, pointer follow,
-idle motion, music response, backdrop drift, and a reset action. Spatial
-Camera has pointer follow, sensitivity, range, strength, widget shadow
-direction, and a reset action.
+Parallax Motion has Soft, Cinematic and Beat presets, pointer follow, idle
+motion, music response and backdrop drift. Spatial Camera controls pointer
+follow, sensitivity, range, strength and widget shadow direction.
 
-The Depth and Parallax Model tabs show the cut-out catalogue. Each mode keeps
-its own selected model and Refine edges choice. The Spatial Model tab shows
-Depth Anything V2 Small, Base, and Large. Model tabs download and remove
-models; the scene card owns every processing run. Picture and PNG selection
-stays inside the Stage page rather than opening a separate window.
+Depth and Parallax each keep their own cut-out model and Refine edges choice.
+The Parallax **3D backdrop** switch reveals Subject and Backdrop model lists.
+Backdrop shares the Spatial map model. Model rows explain their use, size
+and licence. Select one to download just that model or remove it from disk.
+The scene card can also repair a missing runtime and retry a failed step.
 
 ## The visualizer in the Stage Editor
 
@@ -424,6 +424,7 @@ model cards:
 |---|---|---|---:|---|---|
 | `u2netp` | U2Net Portable | Fast default | 4.6 MB | Apache-2.0 (mirrored weights) | [U-2-Net](https://github.com/xuebinqin/U-2-Net) |
 | `silueta` | Silueta · Fast | Fast general cut | 44.2 MB | MIT | [Silueta model](https://github.com/xuebinqin/U-2-Net/issues/295) |
+| `isnet-anime` | ISNet Anime | Anime characters and illustrations | 176 MB | Apache-2.0 | [Anime segmentation](https://huggingface.co/skytnt/anime-seg) |
 | `birefnet-general-lite` | BiRefNet General Lite | Fine general cut | 224 MB | MIT | [BiRefNet](https://github.com/ZhengPeng7/BiRefNet) |
 | `birefnet-general` | BiRefNet General · Best | Best general cut | 973 MB | MIT | [BiRefNet](https://github.com/ZhengPeng7/BiRefNet) |
 | `birefnet-portrait` | BiRefNet Portrait · People | Portrait cut | 973 MB | MIT | [BiRefNet](https://github.com/ZhengPeng7/BiRefNet) |

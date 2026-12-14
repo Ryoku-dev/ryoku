@@ -15,7 +15,8 @@ StyledFlickable {
     // Optional designs provide their own deeper pages.
     signal pageRequested(string page)
 
-    readonly property string design: String(ShellServices.Dock.cfg("design", "ryoku"))
+    readonly property string design: ShellServices.Dock.design
+    readonly property bool sharedPlacement: root.design !== "none" && optionsLoader.item?.ownsPlacement !== true
     function cfg(key, fallback) { return ShellServices.Dock.cfg(key, fallback) }
     function setCfg(key, value) { ShellServices.Dock.setCfg(key, value) }
     function designCfg(key, fallback) { return ShellServices.Dock.designCfg(root.design, key, fallback) }
@@ -33,29 +34,20 @@ StyledFlickable {
         width: root.width
         spacing: 4
 
-        EditDockDesignPicker {
-            currentValue: root.design
-            onSelected: value => root.setCfg("design", value)
-        }
-
-        EditPanelSectionLabel { text: Translation.tr("Shared placement") }
-
         EditPanelRow {
+            visible: root.design === "none"
             Layout.fillWidth: true
-            first: true
-            last: false
-            symbol: "dock"
-            title: Translation.tr("Show dock")
-            subtitle: Translation.tr("Uses this design on every monitor")
-            trailingKind: "switch"
-            switchChecked: root.cfg("enabled", false)
-            rowEnabled: root.design !== "none"
-            onActivated: root.setCfg("enabled", !root.cfg("enabled", false))
+            symbol: "palette"
+            title: Translation.tr("Choose a dock design")
+            subtitle: Translation.tr("Select a design to show the dock.")
+            onActivated: root.pageRequested("appearance")
         }
 
         EditOptionChips {
+            visible: root.sharedPlacement
             Layout.fillWidth: true
             label: Translation.tr("Screen edge")
+            compact: false
             currentValue: root.cfg("edge", "auto")
             options: [
                 { displayName: Translation.tr("Auto"), icon: "auto_awesome", value: "auto" },
@@ -68,8 +60,9 @@ StyledFlickable {
         }
 
         EditPanelRow {
+            visible: root.sharedPlacement
             Layout.fillWidth: true
-            first: false
+            first: true
             last: false
             symbol: "aspect_ratio"
             title: Translation.tr("Icon size")
@@ -82,6 +75,7 @@ StyledFlickable {
         }
 
         EditPanelRow {
+            visible: root.sharedPlacement
             Layout.fillWidth: true
             first: false
             last: false
@@ -96,9 +90,15 @@ StyledFlickable {
             onStepUp: root.setCfg("edgeGap", Math.min(64, Number(root.cfg("edgeGap", 0)) + 1))
         }
 
+        EditPanelSectionLabel {
+            visible: root.sharedPlacement
+            text: Translation.tr("Behaviour")
+        }
+
         EditPanelRow {
+            visible: root.sharedPlacement
             Layout.fillWidth: true
-            first: false
+            first: true
             last: false
             symbol: "visibility_off"
             title: Translation.tr("Automatically hide")
@@ -113,13 +113,14 @@ StyledFlickable {
             first: false
             last: false
             symbol: "desktop_windows"
-            title: Translation.tr("Stay visible on empty workspaces")
+            title: Translation.tr("Show on empty workspaces")
             trailingKind: "switch"
             switchChecked: root.cfg("revealOnEmpty", true)
             onActivated: root.setCfg("revealOnEmpty", !root.cfg("revealOnEmpty", true))
         }
 
         EditPanelRow {
+            visible: root.sharedPlacement
             Layout.fillWidth: true
             first: false
             last: true
@@ -205,7 +206,7 @@ StyledFlickable {
                 { key: "notch", title: Translation.tr("Melt into the screen edge"), symbol: "line_curve", fallback: true },
                 { key: "launcher", title: Translation.tr("Applications button"), symbol: "apps", fallback: true },
                 { key: "reserveSpace", title: Translation.tr("Reserve room for windows"), symbol: "crop_free", fallback: true },
-                { key: "revealOnEmpty", title: Translation.tr("Stay visible on empty workspaces"), symbol: "desktop_windows", fallback: true },
+                { key: "revealOnEmpty", title: Translation.tr("Show on empty workspaces"), symbol: "desktop_windows", fallback: true },
                 { key: "badges", title: Translation.tr("Notification badges"), symbol: "notifications", fallback: true }
             ] : []
             delegate: EditPanelRow {

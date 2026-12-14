@@ -126,9 +126,9 @@ T.AbstractButton {
             highlightedChanged();
     }
     Component.onDestruction: if (_slab) _slab._leave(root)
-    onVisibleChanged: if (_slab) Qt.callLater(_slab._arrange)
+    onVisibleChanged: if (_slab) _slab.scheduleArrange()
     // a column seats its rows after it says how tall it is
-    onYChanged: if (_slab) Qt.callLater(_slab._arrange)
+    onYChanged: if (_slab) _slab.scheduleArrange()
     function _findSlab() {
         for (let item = parent; item; item = item.parent)
             if (item.lithicSlab === true) {

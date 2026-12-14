@@ -16,23 +16,84 @@ Singleton {
         const d = Quickshell.env("RYOKU_SHELL_DIR");
         return (d && d.length > 0) ? d + "/scripts/ryostage" : "ryostage";
     }
-    property bool available: false
     property bool checked: false
     property bool installing: false
     property string installingModel: ""
     property bool removing: false
     property string removingModel: ""
     property var models: []
-    property string progress: ""
 
     property bool spatialInstalled: false
     property bool spatialChecking: false
     property bool spatialInstalling: false
+    property string spatialInstallingModel: ""
     property bool spatialRemoving: false
-    property string spatialProgress: ""
     property var spatialModels: []
     property string spatialInstalledModel: "small"
 
+    // An install succeeds only after its own catalogue has confirmed the file.
+    // Keep the controls busy across that gap, including between two downloads.
+    property bool verifyingCut: false
+    property bool verifyingSpatial: false
+    property string installError: ""
+    property string installErrorModel: ""
+
+    // The editor can close while weights are downloading. Only continue the
+    // exact request from the click, even across a subsequent editor session.
+    property var pending: null
+    function planKey(wall) {
+        const mode = root.effectFor(wall);
+        return JSON.stringify([wall, mode, Config.cutModel(mode), Config.cutMatting(mode),
+            mode === "parallax" && Config.depthBackdrop,
+            mode === "spatial" || mode === "parallax" && Config.depthBackdrop ? Config.spatialModel : "",
+            root.stepsFor(wall).map(s => [s.step, s.want, s.wantMatting])]);
+    }
+    function queueDownloads(wall, queue, refreshStep, total = queue.length) {
+        root.pending = { wall, queue, refreshStep, total, key: root.planKey(wall) };
+        root.downloadNext();
+    }
+    function downloadNext() {
+        const model = root.pending.queue[0];
+        if (model.kind === "spatial")
+            root.installSpatialModel(model.id);
+        else
+            root.install(model.id);
+    }
+    function advanceQueue(kind, id, success) {
+        const request = root.pending;
+        if (!request || kind !== request.queue[0].kind || id !== request.queue[0].id)
+            return;
+        root.pending = null;
+        if (!success || request.key !== root.planKey(request.wall) || root.busy)
+            return;
+        if (request.queue.length > 1) {
+            root.queueDownloads(request.wall, request.queue.slice(1), request.refreshStep, request.total);
+        } else if (request.refreshStep !== null) {
+            root.redo(request.refreshStep, request.wall);
+        } else {
+            root.generate(request.wall);
+        }
+    }
+
+    function finishInstall(spatial, success) {
+        const id = spatial ? root.spatialInstallingModel : root.installingModel;
+        if (!id)
+            return;
+        if (spatial) {
+            root.verifyingSpatial = false;
+            root.spatialInstallingModel = "";
+            root.spatialInstalling = false;
+        } else {
+            root.verifyingCut = false;
+            root.installingModel = "";
+            root.installing = false;
+        }
+        root.installErrorModel = success ? "" : id;
+        if (!success)
+            root.installError = I18n.tr("Could not install %1. Check your connection and free space, then try again.")
+                .arg(root.modelLabel(spatial ? "depth" : "cut", id));
+        root.advanceQueue(spatial ? "spatial" : "cut", id, success);
+    }
     function spatialModelById(id) {
         const models = root.spatialModels || [];
         for (var i = 0; i < models.length; i++)
@@ -42,9 +103,9 @@ Singleton {
     function installSpatialModel(model) {
         if (root.spatialInstalling || root.spatialRemoving) return;
         const id = model || "small";
-        root.spatialInstalledModel = id;
+        root.spatialInstallingModel = id;
+        root.installError = "";
         root.spatialInstalling = true;
-        root.spatialProgress = "";
         spatialInstallProc.command = ["setsid", root.bin, "depth-install", "--model", id];
         spatialInstallProc.running = false;
         spatialInstallProc.running = true;
@@ -52,13 +113,13 @@ Singleton {
     function removeSpatialModel(model) {
         if (root.spatialInstalling || root.spatialRemoving) return;
         root.spatialRemoving = true;
-        root.spatialProgress = "";
         spatialRemoveProc.command = [root.bin, "depth-remove", "--model", model || "small"];
         spatialRemoveProc.running = false;
         spatialRemoveProc.running = true;
     }
 
-    function recheck() { checkProc.running = false; checkProc.running = true; }
+    // Listing cached weights does not require importing the inference runtime.
+    function recheck() { modelsProc.running = true; }
     function recheckSpatial() {
         root.spatialChecking = true;
         spatialCheckProc.running = false;
@@ -74,34 +135,36 @@ Singleton {
         proc.running = false;
     }
     function cancelSpatialInstall() {
+        root.pending = null;
         if (!root.spatialInstalling) return;
-        root.stopGroup(spatialInstallProc);
+        root.verifyingSpatial = false;
+        root.spatialInstallingModel = "";
         root.spatialInstalling = false;
-        root.spatialProgress = "";
+        root.stopGroup(spatialInstallProc);
         root.recheckSpatial();
     }
     function install(model) {
         if (root.installing || !model || model.length === 0) return;
+        root.installError = "";
         root.installing = true;
         root.installingModel = model;
-        root.progress = "";
         installProc.command = ["setsid", root.bin, "install", model];
         installProc.running = false;
         installProc.running = true;
     }
     function cancelInstall() {
+        root.pending = null;
         if (!root.installing) return;
-        root.stopGroup(installProc);
-        root.installing = false;
+        root.verifyingCut = false;
         root.installingModel = "";
-        root.progress = "";
+        root.installing = false;
+        root.stopGroup(installProc);
         root.recheck();
     }
     function remove(model) {
         if (root.removing || root.installing || !model || model.length === 0) return;
         root.removing = true;
         root.removingModel = model;
-        root.progress = "";
         removeProc.command = [root.bin, "remove", model];
         removeProc.running = false;
         removeProc.running = true;
@@ -118,17 +181,6 @@ Singleton {
     }
 
     Process {
-        id: checkProc
-        command: [root.bin, "check"]
-        stdout: StdioCollector {
-            onStreamFinished: {
-                root.available = ("" + this.text).trim() === "available";
-                // Load the catalogue before any model is installed so the first download is available.
-                modelsProc.running = true;
-            }
-        }
-    }
-    Process {
         id: modelsProc
         command: [root.bin, "models", "--json"]
         stdout: StdioCollector {
@@ -140,23 +192,22 @@ Singleton {
                     root.models = [];
                 }
                 root.checked = true;
+                if (root.verifyingCut)
+                    root.finishInstall(false, root.cutModelInstalled(root.installingModel));
             }
         }
     }
     Process {
         id: installProc
-        stdout: SplitParser { onRead: line => root.progress = line }
-        stderr: SplitParser { onRead: line => root.progress = line }
-        onExited: {
-            root.installing = false;
-            root.installingModel = "";
+        onExited: code => {
+            if (!root.installing) return;
+            if (code !== 0) root.finishInstall(false, false);
+            else root.verifyingCut = true;
             root.recheck();
         }
     }
     Process {
         id: removeProc
-        stdout: SplitParser { onRead: line => root.progress = line }
-        stderr: SplitParser { onRead: line => root.progress = line }
         onExited: {
             root.removing = false;
             root.removingModel = "";
@@ -179,24 +230,25 @@ Singleton {
                     root.spatialInstalled = false;
                 }
                 root.spatialChecking = false;
+                if (root.verifyingSpatial)
+                    root.finishInstall(true, root.spatialInstalled && root.spatialInstalledModel === root.spatialInstallingModel
+                        || root.spatialModelById(root.spatialInstallingModel)?.installed === true);
             }
         }
     }
     Process {
         id: spatialInstallProc
         command: [root.bin, "depth-install"]
-        stdout: SplitParser { onRead: line => root.spatialProgress = line }
-        stderr: SplitParser { onRead: line => root.spatialProgress = line }
-        onExited: {
-            root.spatialInstalling = false;
+        onExited: code => {
+            if (!root.spatialInstalling) return;
+            if (code !== 0) root.finishInstall(true, false);
+            else root.verifyingSpatial = true;
             root.recheckSpatial();
         }
     }
     Process {
         id: spatialRemoveProc
         command: [root.bin, "depth-remove"]
-        stdout: SplitParser { onRead: line => root.spatialProgress = line }
-        stderr: SplitParser { onRead: line => root.spatialProgress = line }
         onExited: {
             root.spatialRemoving = false;
             root.recheckSpatial();
@@ -247,6 +299,8 @@ Singleton {
     function setCursor(name, nx, ny) {
         if (!name)
             return;
+        if (name === root.previewScreen)
+            root.previewScreen = "";
         const px = Math.max(-1, Math.min(1, nx));
         const py = Math.max(-1, Math.min(1, ny));
         const prev = root._cursor && root._cursor[name];
@@ -259,8 +313,21 @@ Singleton {
             : { nx: px, ny: py };
         root._cursor = next;
     }
-    function cursorNXFor(name) { const e = root._cursor && root._cursor[name]; return e ? e.nx : 0; }
-    function cursorNYFor(name) { const e = root._cursor && root._cursor[name]; return e ? e.ny : 0; }
+    // A short preview substitutes a pointer path on the edited output only.
+    // Return to the last real position and leave the user's motion settings alone.
+    property string previewScreen: ""
+    property real previewPhase: 0
+    readonly property real previewBlend: Math.sin(Math.PI * root.previewPhase)
+    function cursorNXFor(name) {
+        const x = root._cursor[name]?.nx ?? 0;
+        return name && name === root.previewScreen
+            ? x + (Math.sin(2 * Math.PI * root.previewPhase) - x) * root.previewBlend : x;
+    }
+    function cursorNYFor(name) {
+        const y = root._cursor[name]?.ny ?? 0;
+        return name && name === root.previewScreen
+            ? y + (0.6 * Math.cos(2 * Math.PI * root.previewPhase) - y) * root.previewBlend : y;
+    }
 
     // Per-screen spatial pivot published by StageSpatialScene when its mesh
     // loads: the focus distance its camera orbits at, also the radius the
@@ -375,7 +442,7 @@ Singleton {
         if (code === "model-missing")
             return I18n.tr("The %1 model is not downloaded.")
                 .arg(root.modelLabel(result.step, String(result.model || "")) || I18n.tr("selected"));
-        if (code === "runtime-missing") return I18n.tr("The cut-out runtime is not installed yet.");
+        if (code === "runtime-missing") return I18n.tr("The model runtime is missing or could not start.");
         if (code === "too-large") return I18n.tr("This wallpaper is too large for the depth model.");
         if (code === "input-missing") return I18n.tr("The picture could not be found.");
         return I18n.tr("The model stopped with an error.");

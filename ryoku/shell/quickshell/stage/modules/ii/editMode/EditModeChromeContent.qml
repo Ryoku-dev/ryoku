@@ -425,7 +425,18 @@ Item {
         Loader {
             anchors.fill: parent
             active: stripHost.wanted
-            sourceComponent: stripHost.provider ? stripHost.provider.stripComponent : null
+            sourceComponent: GlobalStates.editDrawerSection === "dock" && !PanelFamily.touchFirst
+                ? dockControls : stripHost.provider ? stripHost.provider.stripComponent : null
+        }
+        Component {
+            id: dockControls
+            EditDockStrip {
+                onPageRequested: page => {
+                    if (drawerLoader.item)
+                        drawerLoader.item.clearSearch();
+                    root.drawerPageRequested("dock", page);
+                }
+            }
         }
     }
 

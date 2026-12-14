@@ -10,7 +10,6 @@ Column {
     id: steps
 
     property var model: []
-    property real progress: 0
 
     spacing: 0
 
@@ -113,8 +112,7 @@ Column {
                     visible: row.state2 === "run"
                     width: parent.width
                     active: visible
-                    indeterminate: row.modelData.indeterminate === true
-                    value: steps.progress
+                    indeterminate: true
                 }
             }
         }

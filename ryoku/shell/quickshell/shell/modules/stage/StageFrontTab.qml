@@ -4,17 +4,13 @@ import QtQuick
 import Ryoku.Ui
 import Ryoku.Ui.Singletons
 import stage.modules.common as StageIsland
-import "Singletons" as StageCfg
 
 Column {
     id: root
 
-    required property string mode
-
     width: parent ? parent.width : 0
     spacing: Tokens.s4
 
-    readonly property var cfg: StageCfg.Config
     readonly property var provider: StageIsland.Config.widgetProvider
     readonly property var visibleRows: root.provider ? root.provider.placedIds : []
 
@@ -27,7 +23,7 @@ Column {
     SettingCard {
         visible: root.visibleRows.length > 0
         width: parent.width
-        title: I18n.tr("DESKTOP LAYERS")
+        title: I18n.tr("In front of subject")
         kana: "前面"
         summary: I18n.tr("%1 placed").arg(root.visibleRows.length)
         collapsible: false
@@ -40,20 +36,18 @@ Column {
 
                 required property string modelData
                 required property int index
-                readonly property string key: root.provider.liftId(frontRow.modelData)
+                readonly property bool front: root.provider.isFront(frontRow.modelData)
 
                 width: parent.width
                 divider: index > 0
                 label: root.provider.labelFor(modelData)
-                desc: modelData.indexOf("plugin:") === 0
-                    ? I18n.tr("Plugin tile keyed by %1").arg(frontRow.key)
-                    : I18n.tr("Placed desktop item")
+                desc: frontRow.front ? I18n.tr("In front") : I18n.tr("Behind the subject")
                 controlWidth: Tokens.s7 + Tokens.s2
 
                 Sw {
                     anchors.right: parent.right
-                    on: root.cfg.isFront(root.mode, frontRow.key)
-                    onToggled: value => root.cfg.setFront(root.mode, frontRow.key, value)
+                    on: frontRow.front
+                    onToggled: value => root.provider.setFront([frontRow.modelData], value)
                 }
             }
         }

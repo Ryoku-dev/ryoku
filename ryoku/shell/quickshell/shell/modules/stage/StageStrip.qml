@@ -10,8 +10,7 @@ import "kit"
 // The stage strip under the card: the desktop's layers in order, nearest on
 // the left. Every placed widget is a chip in the layer it sits in; a click
 // selects it on the card, and dragging it across the subject sends it behind
-// or brings it in front. A flat wallpaper shows the one step that would give
-// it depth.
+// or brings it in front. Effects and layer order share the same footprint.
 Item {
     id: strip
 
@@ -42,6 +41,14 @@ Item {
         StageCfg.StageSession.sceneTab = tab || "";
         StageCfg.StageSession.openSection("depth");
     }
+
+    readonly property bool canChoose: !!strip.scene && strip.wall !== "" && !strip.scene.video
+    readonly property bool preferEffects: GlobalStates.editDrawerSection === "depth"
+        || (strip.placed.length === 0 && !strip.cutMode && !strip.spatial)
+    property bool showLayers: false
+    readonly property bool showEffects: strip.canChoose && strip.preferEffects && !strip.showLayers
+    onPreferEffectsChanged: strip.showLayers = false
+    onModeChanged: strip.showLayers = false
 
     // ── Dragging a chip between layers ──
     property string dragId: ""
@@ -291,34 +298,58 @@ Item {
         }
     }
 
+    Loader {
+        anchors.fill: parent
+        anchors.margins: LithicTokens.space.s2
+        active: strip.showEffects
+        sourceComponent: Component {
+            StageEffectStrip {
+                scene: strip.scene
+                onSelected: mode => {
+                    strip.openScene("");
+                    strip.scene.setMode(mode);
+                }
+                onLayersRequested: {
+                    if (strip.cutMode)
+                        strip.openScene("layers");
+                    strip.showLayers = true;
+                }
+            }
+        }
+    }
+
     Row {
         id: layers
+        visible: !strip.showEffects
         anchors.fill: parent
         anchors.margins: LithicTokens.space.s2
         spacing: LithicTokens.space.s2
 
-        // The strip's name and the scene it shows.
         Column {
             id: stageColumn
-            width: Math.max(92, stageChip.visible ? stageChip.implicitWidth : 0)
+            width: Math.max(effectsButton.implicitWidth, stageChip.implicitWidth)
             anchors.verticalCenter: parent.verticalCenter
-            spacing: LithicTokens.space.s1
-            Glyph {
-                name: "stacks"
-                size: 20
-                ink: Lithic.gold
-            }
-            Label {
-                typeRole: "group"
-                text: I18n.tr("Stage")
-            }
+            spacing: LithicTokens.space.s2
             StageChip {
                 id: stageChip
-                visible: !!strip.scene && strip.scene.status.text !== ""
+                anchors.horizontalCenter: parent.horizontalCenter
+                visible: text !== ""
                 text: strip.scene ? strip.scene.status.text : ""
                 tone: strip.scene ? strip.scene.status.tone : "plain"
                 glyph: strip.scene ? strip.scene.status.glyph : ""
                 solid: !!strip.scene && strip.scene.live
+            }
+            Plaque {
+                id: effectsButton
+                small: true
+                kind: "line"
+                glyph: strip.canChoose ? "auto_awesome" : "wallpaper"
+                text: strip.canChoose ? I18n.tr("Effects") : I18n.tr("Wallpaper")
+                onClicked: {
+                    strip.showLayers = false;
+                    if (strip.canChoose) strip.openScene("");
+                    else StageCfg.StageSession.openSection("wallpaper");
+                }
             }
         }
 
@@ -327,8 +358,8 @@ Item {
             id: frontCard
             visible: strip.cutMode || strip.spatial
             zone: "front"
-            width: (layers.width - stageColumn.width - subjectCard.width - backdropCard.width
-                - (addCard.visible ? addCard.width : 0) - layers.spacing * 5) / 2
+            width: Math.max(0, (layers.width - stageColumn.width - subjectCard.width - backdropCard.width
+                - (addCard.visible ? addCard.width + layers.spacing : 0) - layers.spacing * 4) / 2)
             title: strip.spatial ? I18n.tr("Near") : I18n.tr("In front")
             note: strip.dragId !== "" && !strip.spatial ? I18n.tr("drop here") : ""
             ChipFlow {
@@ -344,10 +375,11 @@ Item {
             }
         }
 
-        // The cut itself, or the one step a flat wallpaper is missing.
+        // The cut or depth map.
         LayerCard {
             id: subjectCard
-            width: 176
+            visible: strip.cutMode || strip.spatial
+            width: layers.width < 900 ? 136 : 176
             lit: true
             zone: "subject"
             title: strip.spatial ? I18n.tr("Depth map") : I18n.tr("Subject")
@@ -367,14 +399,13 @@ Item {
                     inkRole: "fg2"
                     maximumLineCount: 1
                     elide: Text.ElideRight
-                    text: strip.mode === "off" ? I18n.tr("Widgets can go behind it.")
-                        : strip.scene ? strip.scene.headline : ""
+                    text: strip.scene ? strip.scene.headline : ""
                 }
                 Plaque {
                     kind: "gold"
                     small: true
                     glyph: "auto_awesome"
-                    text: strip.mode === "off" ? I18n.tr("Give it depth") : I18n.tr("Open Scene")
+                    text: I18n.tr("Scene")
                     onClicked: strip.openScene("")
                 }
             }
@@ -390,7 +421,7 @@ Item {
             id: behindCard
             zone: "behind"
             width: strip.cutMode || strip.spatial ? frontCard.width
-                : layers.width - stageColumn.width - subjectCard.width - backdropCard.width - layers.spacing * 3
+                : layers.width - stageColumn.width - backdropCard.width - layers.spacing * 2
             title: strip.cutMode ? I18n.tr("Behind it") : strip.spatial ? I18n.tr("Middle") : I18n.tr("Widgets")
             note: strip.dragId !== "" && strip.cutMode ? I18n.tr("drop here") : ""
             ChipFlow {
@@ -402,13 +433,14 @@ Item {
         // the far band riding the 3D mesh.
         LayerCard {
             id: backdropCard
-            width: 150
+            width: layers.width < 900 ? 108 : 150
             zone: "backdrop"
             title: strip.spatial ? I18n.tr("Far") : I18n.tr("Backdrop")
             note: strip.mode === "parallax" && strip.backend.backgroundFor(strip.wall) !== "" ? I18n.tr("filled") : ""
             Picture {
                 width: parent.width
                 height: parent.height
+                visible: !strip.spatial
                 url: strip.mode === "parallax" && strip.backend.backgroundUrlFor(strip.wall) !== ""
                     ? strip.backend.backgroundUrlFor(strip.wall)
                     : strip.wall === "" ? "" : "file://" + strip.wall
@@ -422,7 +454,7 @@ Item {
         // More layers for the cut modes.
         LayerCard {
             id: addCard
-            visible: strip.cutMode
+            visible: strip.cutMode && layers.width >= 850
             width: 150
             zone: "add"
             // Lifts more of the picture above the widgets: each row starts that

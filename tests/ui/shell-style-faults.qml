@@ -35,6 +35,7 @@ ShellRoot {
     id: probe
 
     readonly property var screen: Quickshell.screens[0]
+    readonly property string wallpaper: Quickshell.env("HOME") + "/Pictures/Screenshots/david-hand.jpg"
     readonly property string pictures: Quickshell.env("SHELL_STYLE_PICTURES") || ""
     readonly property var only: (Quickshell.env("SHELL_STYLE_ONLY") || "").split(",").filter(name => name !== "")
     property int at: -1
@@ -152,9 +153,15 @@ ShellRoot {
     Component { id: overview; ProbeWindow { Overviews.Overview { anchors.fill: parent; screenName: probe.screen.name; active: true; dataReady: true } } }
     component Edited: StageEditorHost {
         property string section: "widgets"
-        Component.onCompleted: StageSession.enterWidgets(probe.screen.name, section)
+        readonly property alias scene: provider.scene
+        Component.onCompleted: {
+            StageBackend.apply({});
+            StageSession.enterWidgets(probe.screen.name, section);
+        }
         StageWidgetProvider {
+            id: provider
             monitor: probe.screen.name
+            wallpaperPath: probe.wallpaper
             slotFor: () => null
             rows: [{ id: "clock", label: "Clock", icon: "schedule", enabled: true, group: "" },
                 { id: "weather", label: "Weather", icon: "partly_cloudy_day", enabled: false, group: "" }]
@@ -166,6 +173,7 @@ ShellRoot {
     Component { id: editVisualizer; Edited { section: "visualizer" } }
     Component { id: editDepth; Edited { section: "depth" } }
     Component { id: editDock; Edited { section: "dock/appearance" } }
+    Component { id: editDockSettings; Edited { section: "dock/settings" } }
     Component { id: editIcons; Edited { section: "widgets/desktopIcons" } }
     Component { id: editWidget; Edited { section: "widget"; Component.onCompleted: StageSession.inspecting = "clock" } }
 
@@ -201,11 +209,43 @@ ShellRoot {
         { name: "orpheus-settings", component: orpheusSettings },
         { name: "orpheus-settings-modules", component: orpheusModules },
         { name: "kairos-settings", component: kairosSettings },
-        { name: "edit-depth", component: editDepth }, { name: "edit-widget", component: editWidget },
-        { name: "edit-dock", component: editDock }, { name: "edit-icons", component: editIcons }
+        { name: "edit-depth", component: editDepth, effect: "depth", phase: "fresh" },
+        { name: "edit-parallax", component: editDepth, effect: "parallax", phase: "needModel" },
+        { name: "edit-spatial", component: editDepth, effect: "spatial", phase: "live" },
+        { name: "edit-widget", component: editWidget },
+        { name: "edit-dock", component: editDock, page: "EditDockDesignPicker" },
+        { name: "edit-dock-settings", component: editDockSettings, page: "EditDockAppearancePage" },
+        { name: "edit-icons", component: editIcons }
     ].filter(entry => probe.only.length === 0 || probe.only.indexOf(entry.name) >= 0)
 
     LazyLoader { id: stage; component: probe.at >= 0 && probe.at < probe.surfaces.length ? probe.surfaces[probe.at].component : null }
+
+    // Feed the real editor a daemon frame after its initial catalogue checks.
+    // The probe has no model files, so the same picture stands in for a ready map.
+    function poseScene(effect) {
+        const live = effect === "spatial";
+        const cut = { step: "cut", state: "missing", want: "u2netp", wantMatting: false };
+        const map = { step: "depth", state: live ? "ready" : "missing", want: "small" };
+        const steps = live ? [map] : effect === "depth" ? [cut] : [cut, { step: "fill", state: "missing" }, map];
+        StageBackend.models = [
+            { id: cut.want, label: "U2Net Portable", size: "4.6 MB", licence: "Apache-2.0 (mirrored weights)", installed: effect === "depth" },
+            { id: "isnet-anime", label: "ISNet Anime", size: "176 MB", licence: "Apache-2.0", installed: false }
+        ];
+        StageBackend.spatialModels = [
+            { id: map.want, label: "Depth Anything V2 Small", size: "99 MB", licence: "Apache-2.0", installed: live }
+        ];
+        StageBackend.checked = true;
+        StageBackend.apply({ current: probe.wallpaper,
+            walls: { [probe.wallpaper]: { effect, steps, depth: live ? probe.wallpaper : "" } } });
+    }
+
+    function drawnPart(item, name) {
+        if (!item.visible || item.opacity < 0.05)
+            return false;
+        if (String(item).startsWith(name))
+            return true;
+        return Array.from(item.children).some(child => probe.drawnPart(child, name));
+    }
 
     function turn(root, name, tab) {
         each(root, name, page => page.tab = tab);
@@ -272,7 +312,10 @@ ShellRoot {
         id: opened
         interval: 900
         onTriggered: {
-            const act = probe.surfaces[probe.at].act;
+            const entry = probe.surfaces[probe.at];
+            if (entry.effect)
+                probe.poseScene(entry.effect);
+            const act = entry.act;
             if (act)
                 Windows.open.forEach(window => act(window.page));
             settle.start();
@@ -285,6 +328,19 @@ ShellRoot {
         onTriggered: {
             const entry = probe.surfaces[probe.at];
             const fault = words => { probe.found++; console.log("STYLE-FAULT " + [Lithic.design, entry.name].concat(words).join(" | ")); };
+            // A toolbar alone has enough words to pass the ordinary minimum.
+            const parts = entry.effect ? ["StageEffectStrip", "StageSceneStatus",
+                entry.effect === "spatial" ? "StageCameraTab" : "StageModelPicker"]
+                : entry.page ? ["EditDockStrip", entry.page] : [];
+            for (const part of parts)
+                if (!Windows.open.some(window => window.visible && probe.drawnPart(window.page, part)))
+                    fault(["missing", part]);
+            if (entry.effect) {
+                const scene = stage.item.scene;
+                if (scene.mode !== entry.effect || scene.phase !== entry.phase
+                        || (entry.effect === "parallax" && scene.missing.length !== 2))
+                    fault(["unexpected scene", scene.mode, scene.phase, scene.missing.length + " downloads"]);
+            }
             let texts = 0, shots = 1, drawn = 0;
             Windows.open.filter(window => window.visible).forEach(window => {
                 const over = window.page.Overlay.overlay;

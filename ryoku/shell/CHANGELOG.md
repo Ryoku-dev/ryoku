@@ -1,6 +1,13 @@
 # Changelog: ryoku/shell/
 
 ## Unreleased
+- **Edit desktop** puts wallpaper effects below the preview and the current
+  effect's settings on the right. Check model sizes, download and generate in
+  one click, or test motion on a live scene. ISNet Anime is an optional cut-out
+  model for illustrations.
+- **Dock** keeps Apps, Pinned, Design and Settings within reach below the
+  preview. Updated end-4-PC docks share their actual placement and pins with
+  the editor.
 - **Kit's Bots tab works like a part of Ryoni.** Each bot has its portrait, its
   state and what it is doing now. Approvals, failed runs and finished work come
   first, with the buttons to answer them, and the rail counts them. A bot's page

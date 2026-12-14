@@ -79,7 +79,7 @@ grep -rlZ --include='*.qml' 'PanelWindow {' "$work/shell/modules" "$work/shell/s
     -e '0,/^import /s/^import /import Probe\nimport /'
 
 # No surface may reach the real daemon, sound or network from here.
-for tool in ryoku ryoku-hub ryoku-shell ryoku-kit ryogami ryostore nmcli bluetoothctl pactl; do
+for tool in ryoku ryoku-hub ryoku-shell ryoku-kit ryogami ryostore ryostage nmcli bluetoothctl pactl; do
     printf '#!/usr/bin/env bash\nexit 0\n' >"$work/bin/$tool"
     chmod +x "$work/bin/$tool"
 done
@@ -100,7 +100,7 @@ check() {
         --width=1440 --height=900 --idle-time=0 >"$run/weston.log" 2>&1 &
     weston=$!
     for _ in {1..50}; do [[ -S $run/run/probe ]] && break; sleep 0.1; done
-    env -u XDG_PICTURES_DIR -u HYPRLAND_INSTANCE_SIGNATURE -u NIRI_SOCKET -u DISPLAY \
+    env -u XDG_PICTURES_DIR -u HYPRLAND_INSTANCE_SIGNATURE -u NIRI_SOCKET -u DISPLAY -u RYOKU_SHELL_DIR \
     HOME="$run/home" PATH="$work/bin:$PATH" XDG_RUNTIME_DIR="$run/run" XDG_CONFIG_HOME="$run/config" \
     XDG_STATE_HOME="$run/state" XDG_CACHE_HOME="$run/cache" XDG_DATA_HOME="$run/data" \
     DBUS_SESSION_BUS_ADDRESS="unix:path=$run/no-bus" DBUS_SYSTEM_BUS_ADDRESS="unix:path=$run/no-bus" \

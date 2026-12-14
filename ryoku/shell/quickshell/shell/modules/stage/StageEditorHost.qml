@@ -35,6 +35,10 @@ Scope {
                 GlobalStates.editMode = false;
             }
         }
+        function onSectionRequested() {
+            if (StageCfg.StageSession.widgets)
+                root.showSection();
+        }
         function onSectionChanged() {
             if (StageCfg.StageSession.widgets)
                 root.showSection();

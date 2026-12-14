@@ -15,13 +15,15 @@ StageLayersTab StageLayersTab.qml
 StageMotionTab StageMotionTab.qml
 StageFrontTab StageFrontTab.qml
 StageCameraTab StageCameraTab.qml
-StageCutModelTab StageCutModelTab.qml
-StageSpatialModelTab StageSpatialModelTab.qml
+StageModelsTab StageModelsTab.qml
+StageModelPicker StageModelPicker.qml
+StageSceneStatus StageSceneStatus.qml
 StageRegionPicker StageRegionPicker.qml
 StageWidgetPage StageWidgetPage.qml
 StageDepthPick StageDepthPick.qml
 StageScene StageScene.qml
 StageStrip StageStrip.qml
+StageEffectStrip StageEffectStrip.qml
 StageXray StageXray.qml
 StageVisualizerShelf StageVisualizerShelf.qml
 StageLookGallery StageLookGallery.qml
