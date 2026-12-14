@@ -15,8 +15,7 @@ Item {
     required property var hub
     property string pendingRow: ""
 
-    readonly property var systemBind: Schema.rows.find(r => r.id === "whole-system").bind
-    readonly property bool systemFull: Changes.value(root.systemBind) === true
+    readonly property bool systemFull: Changes.value(Schema.rows.find(r => r.id === "whole-system").bind) === true
     readonly property bool known: Updates.lastChecked !== null
     readonly property bool building: Updates.buildState === "building"
     readonly property bool systemWaiting: Updates.packages.length > 0
@@ -129,10 +128,13 @@ Item {
         }
     }
 
-    function startUpdate() {
-        if (!root.pendingAction || root.building)
+    // what the last press asked for, so Retry asks for the same
+    property bool withSystem: false
+    function startUpdate(withSystem) {
+        if (root.building)
             return;
-        updateRun.start(root.systemFull);
+        root.withSystem = withSystem;
+        updateRun.start(withSystem);
     }
 
     function openTerminal(script, args) {
@@ -190,7 +192,7 @@ Item {
     readonly property string headline: !root.known ? I18n.tr("Checking for updates.")
         : root.frame.channelPinStale === true ? I18n.tr("Ryoku is not getting updates.")
         : Updates.available ? I18n.tr("An update is ready.")
-        : root.systemWaiting && root.systemFull ? I18n.tr("Ryoku is up to date. Your system has updates ready.")
+        : root.systemWaiting ? I18n.tr("Ryoku is up to date. Your system has updates ready.")
         : I18n.tr("Ryoku is up to date.")
 
     readonly property var proof: {
@@ -216,7 +218,7 @@ Item {
         var f = root.frame;
         if (Updates.buildState === "building")
             out.push({ tone: "attention",
-                text: I18n.tr("The next version is still being built, %1 so far. Update now waits until it is ready.").arg(updateRun.human(Updates.buildMinutes * 60000)),
+                text: I18n.tr("The next version is still being built, %1 so far. Updating waits until it is ready.").arg(updateRun.human(Updates.buildMinutes * 60000)),
                 action: Updates.buildRun !== "" ? I18n.tr("See progress") : "", act: "build" });
         else if (Updates.buildState === "failed")
             out.push({ tone: "note", text: I18n.tr("The newest version did not build. Updating takes the last version that did."),
@@ -237,10 +239,11 @@ Item {
             out.push({ tone: "note", text: String(f.repositoryNotice), action: "", act: "" });
         if (root.systemWaiting && !root.systemFull)
             out.push({ tone: "note",
-                text: Updates.packages.length === 1
-                    ? I18n.tr("Your distribution also has one update waiting. Update the whole system too installs it along with Ryoku's.")
-                    : I18n.tr("Your distribution also has %1 updates waiting. Update the whole system too installs them along with Ryoku's.").arg(Updates.packages.length),
-                action: I18n.tr("Turn on"), act: "system" });
+                text: (Updates.packages.length === 1
+                    ? I18n.tr("Your distribution has one update waiting.")
+                    : I18n.tr("Your distribution has %1 updates waiting.").arg(Updates.packages.length))
+                    + (Updates.available ? " " + I18n.tr("Update system installs Ryoku's update as well.") : ""),
+                action: "", act: "" });
         return out;
     }
 
@@ -254,9 +257,6 @@ Item {
             break;
         case "track":
             root.openTerminal("ryoku track \"$2\"", [notice.channel]);
-            break;
-        case "system":
-            Changes.set(root.systemBind, true, "Update the whole system too", "updates");
             break;
         }
     }
@@ -341,7 +341,7 @@ Item {
             Component.onCompleted: Qt.callLater(() => {
                 var f = statusSlab.Window.activeFocusItem;
                 if (f && (f === statusSlab || f === statusSlab.parent))
-                    (updateButton.visible ? updateButton : checkButton).forceActiveFocus(updateRun.handReason);
+                    (updateButton.visible ? updateButton : systemButton.visible ? systemButton : checkButton).forceActiveFocus(updateRun.handReason);
             })
             Column {
                 id: statusColumn
@@ -386,17 +386,9 @@ Item {
                             visible: notice.modelData.action !== ""
                             kind: "quiet"
                             small: true
-                            glyph: notice.modelData.act === "system" ? "" : "open_in_new"
+                            glyph: "open_in_new"
                             text: notice.modelData.action
-                            // "Turn on" hides its own notice, so keyboard focus moves on to the next button
-                            onClicked: {
-                                var moveOn = activeFocus && notice.modelData.act === "system";
-                                var keys = noticeAction.visualFocus;
-                                var next = updateButton.visible ? updateButton : checkButton;
-                                root.act(notice.modelData);
-                                if (moveOn)
-                                    next.forceActiveFocus(keys ? Qt.TabFocusReason : Qt.MouseFocusReason);
-                            }
+                            onClicked: root.act(notice.modelData)
                         }
                     }
                 }
@@ -412,11 +404,23 @@ Item {
                         visible: root.pendingAction
                         kind: "gold"
                         glyph: "system_update"
-                        text: I18n.tr("Update now")
+                        text: root.systemFull ? I18n.tr("Update now") : I18n.tr("Update Ryoku")
                         enabled: !root.building && !updateRun.starting
                         onClicked: {
                             updateRun.pressedBy(updateButton);
-                            root.startUpdate();
+                            root.startUpdate(root.systemFull);
+                        }
+                    }
+                    Plaque {
+                        id: systemButton
+                        visible: root.systemWaiting && !root.systemFull
+                        kind: updateButton.visible ? "tonal" : "gold"
+                        glyph: "computer"
+                        text: I18n.tr("Update system")
+                        enabled: !root.building && !updateRun.starting
+                        onClicked: {
+                            updateRun.pressedBy(systemButton);
+                            root.startUpdate(true);
                         }
                     }
                     // a running check keeps its plaque (and the keyboard focus) and ignores presses
@@ -504,14 +508,14 @@ Item {
                     Plaque {
                         id: startRetry
                         anchors.verticalCenter: parent.verticalCenter
-                        visible: root.pendingAction
+                        visible: root.pendingAction || root.systemWaiting
                         kind: "quiet"
                         small: true
                         glyph: "refresh"
                         text: I18n.tr("Retry")
                         onClicked: {
                             updateRun.pressedBy(startRetry);
-                            root.startUpdate();
+                            root.startUpdate(root.withSystem);
                         }
                     }
                 }

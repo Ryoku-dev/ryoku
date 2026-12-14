@@ -20,6 +20,12 @@ var rows = [
     { id: "update-now", section: "status", label: "Update now", template: true,
       detail: "Install the waiting update and follow it step by step",
       keywords: ["upgrade", "install", "ryoku update", "run", "log", "details", "stop", "password"] },
+    { id: "update-ryoku", section: "status", label: "Update Ryoku", template: true,
+      detail: "Install only Ryoku's own update and leave your distribution's packages alone",
+      keywords: ["ryoku only", "ryoku update", "desktop update"] },
+    { id: "update-system", section: "status", label: "Update system", template: true,
+      detail: "Install your distribution's updates, kernel included, with Ryoku's own",
+      keywords: ["pacman -Syu", "full upgrade", "distribution", "kernel", "system update"] },
     { id: "check-now", section: "status", label: "Check for updates", template: true,
       detail: "Look for a new version now",
       keywords: ["check again", "refresh", "look for updates", "ryoku status"] },
@@ -32,7 +38,7 @@ var rows = [
       keywords: ["changelog", "release notes", "changes", "commits", "history", "recent changes"] },
 
     { id: "whole-system", section: "system", label: "Update the whole system too",
-      detail: "Update now also installs your distribution's updates, kernel included",
+      detail: "One Update now button installs Ryoku's updates and your distribution's together, kernel included",
       keywords: ["system packages", "full upgrade", "distribution", "kernel", "pacman", "dnf", "xbps", "--system", "include system"],
       control: "toggle", bind: store("system", false), "default": false },
     { id: "system-packages", section: "system", label: "Waiting system updates", template: true,
@@ -48,7 +54,7 @@ var rows = [
       ], bind: store("interval", "daily"), "default": "daily" },
 
     { id: "update-notifications", section: "checks", label: "Update notifications",
-      detail: "Which waiting updates show in the bar. Only the indicator changes, not what Update now installs.",
+      detail: "Which waiting updates show in the bar. Only the indicator changes, not what an update installs.",
       keywords: ["notify", "indicator", "badge", "bar", "system packages", "ryoku only", "both", "dot"],
       control: "segmented", options: [
           { label: "Ryoku only", value: "ryoku" }, { label: "System only", value: "system" },

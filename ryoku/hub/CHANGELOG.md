@@ -6,6 +6,7 @@
 - The light that crosses a card is fainter and slower, and comes at uneven
   moments instead of every few seconds.
 - Displays > Brightness keys has **Turn the screen off at zero**.
+- Updates has two buttons: **Update Ryoku** and **Update system**. Turn on Update the whole system too for one button that does both (#519).
 - **Settings wears each style for real.** Material is now Material 3: pill buttons, grouped rows, tonal surfaces, ripples and spring motion, without Lithic's rulers, numbers and marks. Adwaita and Fluent have their own sizes, sidebars and lists too. Lithic looks as it did.
 - The VPN page switches Cloudflare WARP on or off while its client is installed (#65).
 - Pressing keys another shortcut uses offers Swap, so the two trade keys in one step.
