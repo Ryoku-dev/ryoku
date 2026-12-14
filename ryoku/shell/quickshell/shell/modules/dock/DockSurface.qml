@@ -38,10 +38,11 @@ PanelWindow {
     readonly property real peek: 3
     readonly property real depth: band.baseSize
     // Inner clearance for a magnified icon to rise into, plus room for the hover
-    // name label above it; both grow into the desktop, never off the screen edge.
-    // Zero when neither is on, so a plain dock reserves nothing extra.
+    // name label (above or below it on a top or bottom dock, beside it on a side
+    // dock, sized to the widest name); both grow into the desktop, never off the
+    // screen edge. Zero when neither is on, so a plain dock reserves nothing extra.
     readonly property real headroom: ((Dock.cfg("magnify", true) && !Perf.reduceMotion) ? 22 : 0)
-        + (Dock.cfg("labels", true) ? 30 : 0)
+        + band.labelRoom
 
     // The dock band's along-edge size and centre in screen coordinates (0 size
     // while the dock is off), so a neighbour -- the record island -- can park flush
@@ -116,7 +117,11 @@ PanelWindow {
     readonly property real slideDist: dock.depth + dock.edgeGap - dock.peek
     readonly property real perpRest: (dock.edge === "bottom" || dock.edge === "right") ? dock.headroom : dock.edgeGap
     readonly property int perpSign: (dock.edge === "bottom" || dock.edge === "right") ? 1 : -1
-    readonly property real perpPos: dock.perpRest + (dock.revealed ? 0 : dock.perpSign * dock.slideDist)
+    // Only the slide animates: perpRest follows the label room, which resizes the
+    // surface at once, so easing it would make a right dock jump inward.
+    property real perpSlide: dock.revealed ? 0 : dock.perpSign * dock.slideDist
+    Behavior on perpSlide { enabled: !Perf.reduceMotion; NumberAnimation { duration: Motion.menuSlide; easing.type: Motion.menuSlideCurve } }
+    readonly property real perpPos: dock.perpRest + dock.perpSlide
     // Draw the dock with the desktop when Stage shrinks this output.
 
     StageFramedLayer {
@@ -138,8 +143,8 @@ PanelWindow {
             // Centre along the band's own axis; slide along the perpendicular one.
             x: dock.horizontal ? Math.round((parent.width - band.implicitWidth) / 2) : dock.perpPos
             y: dock.horizontal ? dock.perpPos : Math.round((parent.height - band.implicitHeight) / 2)
-            Behavior on x { enabled: !Perf.reduceMotion; NumberAnimation { duration: Motion.menuSlide; easing.type: Motion.menuSlideCurve } }
-            Behavior on y { enabled: !Perf.reduceMotion; NumberAnimation { duration: Motion.menuSlide; easing.type: Motion.menuSlideCurve } }
+            Behavior on x { enabled: dock.horizontal && !Perf.reduceMotion; NumberAnimation { duration: Motion.menuSlide; easing.type: Motion.menuSlideCurve } }
+            Behavior on y { enabled: !dock.horizontal && !Perf.reduceMotion; NumberAnimation { duration: Motion.menuSlide; easing.type: Motion.menuSlideCurve } }
         }
 
         // The peek strip: a thin always-masked band at the very screen edge, so a
