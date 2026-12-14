@@ -30,6 +30,7 @@ var appThemeNames = map[string]string{
 	"tmux":      "tmux",
 	"sidra":     "Sidra",
 	"ryotunes":  "RyoTunes",
+	"zapfast":   "ZapFast",
 }
 
 var appThemeProbe = map[string]string{
@@ -51,6 +52,7 @@ var appThemeProbe = map[string]string{
 	"alacritty": "alacritty",
 	"tmux":      "tmux",
 	"ryotunes":  "ryotunes",
+	"zapfast":   "zapfast",
 }
 
 // matugenTemplates is the per-app roster in matugen.json; an app it does not name is themed, as the shell treats it.

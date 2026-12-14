@@ -171,6 +171,7 @@ func defaultMatugenConfig() matugenConfig {
 			"tmux":      true,
 			"sidra":     true,
 			"ryotunes":  true,
+			"zapfast":   true,
 		},
 	}
 }
