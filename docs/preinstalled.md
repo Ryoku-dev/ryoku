@@ -80,6 +80,12 @@ copy of [Prowl](https://github.com/neur0map/prowl-engine), the code search its
 agents use. To have the `prowl` command yourself, install **Prowl** from the
 same page; its package is `prowl-engine`.
 
+[Ryofiles](https://github.com/clem612/ryofiles), Clem's file manager, is on that
+page too, marked **experimental**. No edition installs it for you. It has not had
+a security review yet, so keep backups. Ryoku builds the `ryofiles` package from
+the [Ryoku-dev fork](https://github.com/Ryoku-dev/ryofiles), unchanged;
+`release/packages/ryofiles/make-source.sh` packs a newer commit.
+
 The desktop package also includes two ready-to-apply rices: **Default** and
 **NOC**. Each carries its own wallpaper, preview, shell look, and Fastfetch
 style.

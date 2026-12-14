@@ -72,7 +72,7 @@ func TestListOnPacmanUnstable(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if report.Schema != 1 || len(report.Apps) != 6 {
+	if report.Schema != 1 || len(report.Apps) != 7 {
 		t.Fatalf("report = %+v", report)
 	}
 	tunes := rowByID(t, report, "ryotunes")
@@ -89,6 +89,9 @@ func TestListOnPacmanUnstable(t *testing.T) {
 	ryoni := rowByID(t, report, "ryoni")
 	if ryoni.Installed || !ryoni.Removable || ryoni.Lane != LaneAppRelease || ryoni.Channel != "prerelease" || ryoni.DesktopID != "ryoku-ryoni.desktop" {
 		t.Fatalf("ryoni = %+v", ryoni)
+	}
+	if files := rowByID(t, report, "ryofiles"); files.Installed || files.Builtin || !files.Removable || files.Lane != LaneRepo || files.Name != "Ryofiles (experimental)" {
+		t.Fatalf("ryofiles = %+v", files)
 	}
 	if prowl := rowByID(t, report, "prowl"); prowl.Installed || prowl.Package != "prowl-engine" || prowl.Lane != LaneRepo || !prowl.Removable {
 		t.Fatalf("prowl = %+v", prowl)
@@ -170,7 +173,7 @@ func TestCatalogue(t *testing.T) {
 			t.Errorf("%s summary has an em-dash", app.ID)
 		}
 	}
-	for _, id := range []string{"ryotunes", "ryoport", "ryoni", "prowl", "ryomanager", "ryostore"} {
+	for _, id := range []string{"ryotunes", "ryoport", "ryoni", "ryofiles", "prowl", "ryomanager", "ryostore"} {
 		if _, ok := Lookup(id); !ok {
 			t.Errorf("%s missing", id)
 		}

@@ -1,6 +1,7 @@
 # Changelog: ryoku/hub/
 
 ## Unreleased
+- **Ryoku apps offers Ryofiles (experimental)**, a file manager in your Ryoku style. It is at an early stage, so nothing installs it for you.
 - Terminal > Greeting picture can use your Ryoku card, once you have saved it as
   a picture from your profile.
 - The light that crosses a card is fainter and slower, and comes at uneven

@@ -11,8 +11,8 @@ var sections = [
 // template rows feed search only; the page draws the apps itself
 var rows = [
     { id: "installed-ryoku-apps", section: "installed", label: "Installed Ryoku apps", template: true,
-      detail: "Ryotunes, Ryoport, Ryoni, Prowl, Ryomanager and Ryostore",
-      keywords: ["ryotunes", "ryoport", "ryoni", "prowl", "bots", "agents", "automation", "ryomanager", "ryostore", "music", "own apps"] },
+      detail: "Ryotunes, Ryoport, Ryoni, Ryofiles, Prowl, Ryomanager and Ryostore",
+      keywords: ["ryotunes", "ryoport", "ryoni", "ryofiles", "file manager", "prowl", "bots", "agents", "automation", "ryomanager", "ryostore", "music", "own apps"] },
     { id: "update-ryoku-app", section: "installed", label: "Update a Ryoku app", template: true,
       detail: "When a newer version is ready",
       keywords: ["upgrade", "new version", "preview", "prerelease"] },
@@ -21,7 +21,7 @@ var rows = [
       keywords: ["uninstall", "delete", "get rid of"] },
     { id: "install-ryoku-app", section: "available", label: "Install a Ryoku app", template: true,
       detail: "The ones this computer does not have yet",
-      keywords: ["add", "get", "download", "ryotunes", "ryoport", "ryoni", "prowl", "code search", "ryomanager"] }
+      keywords: ["add", "get", "download", "ryotunes", "ryoport", "ryoni", "ryofiles", "file manager", "prowl", "code search", "ryomanager"] }
 ];
 
 var related = ["installed-apps", "default-apps", "updates"];

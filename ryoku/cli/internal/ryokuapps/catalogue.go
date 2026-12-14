@@ -57,6 +57,11 @@ var catalogue = [...]App{
 		Release: &apprelease.Ryoni,
 	},
 	{
+		ID: "ryofiles", Name: "Ryofiles (experimental)", Package: "ryofiles",
+		Summary:   "A file manager in your Ryoku style. It is at an early stage and has not had a security review, so keep backups.",
+		DesktopID: "ryofiles.desktop", Homepage: "https://github.com/Ryoku-dev/ryofiles",
+	},
+	{
 		// A command, so it has no launcher entry. Ryoni carries its own copy.
 		ID: "prowl", Name: "Prowl", Package: "prowl-engine",
 		Summary:  "Code search for the terminal and coding agents. Ryoni already has its own copy.",

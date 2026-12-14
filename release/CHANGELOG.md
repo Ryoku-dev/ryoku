@@ -1,6 +1,10 @@
 # Release / Packaging Changelog
 
 ## Unreleased
+- **`ryofiles` packages Clem's file manager for Arch, Fedora and Void.** It is
+  experimental and nothing installs it by default. `ryofiles/make-source.sh`
+  packs a commit of the Ryoku-dev fork with its Go modules; the three recipes pin
+  that archive by SHA-256.
 - **ryoku.dev can show how often Ryoku has been downloaded.** `download-count/`
   adds up the images and install commands Cloudflare has served. Installed
   systems still report nothing.

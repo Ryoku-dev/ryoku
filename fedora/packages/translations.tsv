@@ -187,6 +187,7 @@ plasma-integration	plasma-integration	optional
 playerctl	playerctl	desktop	
 plymouth	plymouth	system	
 polkit	polkit	desktop	
+poppler	poppler-utils	optional	
 power-profiles-daemon	ppd-service	desktop	
 prowl-engine	prowl-engine	optional	Ryoku-owned RPM.
 python	python3	desktop,dev	
@@ -214,6 +215,7 @@ quickshell	quickshell	desktop	Ryoku-built package.
 ripgrep	ripgrep	desktop	
 rtkit	rtkit	desktop	
 rust	rust	desktop	
+ryofiles	ryofiles	optional	Ryoku-owned RPM.
 ryogami	ryogami	desktop	Ryoku-owned RPM.
 ryoku	ryoku	desktop	Ryoku-owned RPM.
 ryoku-blobs	ryoku-blobs	desktop	Ryoku-owned RPM.
@@ -241,6 +243,7 @@ scrcpy	scrcpy	optional	Provided by a restricted COPR.
 sdbus-cpp	sdbus-cpp	hyprland	
 sddm	sddm	desktop	
 shaderc	glslc	desktop	
+shared-mime-info	shared-mime-info	optional	
 skwd-paper-bin	skwd-paper-bin	desktop	Ryoku-owned RPM.
 slurp	slurp	desktop	
 snap-pac	-	system	DNF does not use pacman transaction hooks.
@@ -288,6 +291,7 @@ ttf-rubik-vf	google-rubik-fonts	desktop
 udev	systemd-udev	desktop	
 umbriel	umbriel-nightly	desktop	Terra nightly repository, enabled by the installer and the compositor switch.
 upower	upower	desktop	
+util-linux	util-linux	optional	
 util-linux-libs	-	hyprland	Fedora splits these libraries; RPM soname dependencies install the required providers.
 uv	uv	desktop	
 v4l2loopback-dkms	v4l2loopback v4l2loopback-dkms	optional	Provided by a restricted COPR.

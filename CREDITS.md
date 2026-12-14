@@ -490,6 +490,9 @@ The tags each item carries today are given after its licence.
   **Gio** (https://gioui.org, Unlicense or MIT, by Elias Naur and the Gio authors).
 - **Ryomanager**, https://github.com/Ryoku-dev/ryomanager, GPL-3.0-or-later. A
   **Tauri 2** app.
+- **Ryofiles**, https://github.com/clem612/ryofiles, by Clem. The optional,
+  experimental file manager, packaged unchanged from the Ryoku-dev fork. It does
+  not state a licence yet.
 - **RyoStore**, the store app in `ryoku/apps/ryostore/`, GPL-3.0.
 - **ryoku-discord**, https://github.com/niqqudim/ryoku-discord, MIT, by Ron
   (niqqudim). The default Vesktop and Equibop theme, shipped unmodified. It builds

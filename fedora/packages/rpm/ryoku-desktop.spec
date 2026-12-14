@@ -167,6 +167,7 @@ Suggests:       dolphin
 Suggests:       thunar
 Suggests:       ryotunes
 Suggests:       ryoport
+Suggests:       ryofiles
 Suggests:       prowl-engine
 Suggests:       waifu2x-ncnn-vulkan
 Suggests:       pavucontrol

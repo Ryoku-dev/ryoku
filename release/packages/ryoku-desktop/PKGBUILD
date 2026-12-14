@@ -244,6 +244,7 @@ optdepends=(
   'thunar: file manager the installer can pick instead of Nautilus'
   'ryotunes: the Ryoku music app the now-playing widget follows'
   'ryoport: Ryoport, the fleet dashboard behind Super+Shift+V'
+  'ryofiles: Ryofiles, an experimental file manager'
   'prowl-engine: Prowl, code search for coding agents (Ryoni has its own copy)'
   'waifu2x-ncnn-vulkan: AI upscale for ryoshot Beautify HD and ryowalls Enhance'
   'pavucontrol: GUI mixer behind the bar Open audio button'

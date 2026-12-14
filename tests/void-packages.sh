@@ -167,6 +167,8 @@ for code in ara chi_sim chi_tra deu fra hin ita jpn kor nld pol por rus spa tha 
 done
 # Theia installs its reading voice on demand
 add_lane espeak-ng optional
+# Ryofiles is optional and sandboxes the decoders these bring.
+for pkg in poppler shared-mime-info util-linux; do add_lane "$pkg" optional; done
 # Ryoport ships from its own repository, but it still installs and advises these
 # clients through ryoku-host, so their translations stay.
 for pkg in freerdp inetutils libisoburn picocom quickemu spice-gtk tigervnc; do

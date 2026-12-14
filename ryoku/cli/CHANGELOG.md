@@ -1,6 +1,7 @@
 # Ryoku CLI Changelog
 
 ## Unreleased
+- **Ryofiles (experimental) is one of Ryoku's apps.** `ryoku apps list` and **Apps → Ryoku apps** offer the file manager. It is never installed on its own.
 - `ryoku plugin share` is gone. It sent plugins to a list the Store no longer has. Push a plugin to a public git repository and others install it with `ryoku plugin add <git-url>`.
 - **Prowl can be installed on its own.** `ryoku apps list` and **Apps → Ryoku
   apps** offer it. Ryoni keeps its private copy, so neither needs the other.

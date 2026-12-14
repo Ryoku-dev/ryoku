@@ -191,6 +191,7 @@ plasma-integration	plasma-integration	optional
 playerctl	playerctl	desktop	
 plymouth	plymouth	system	
 polkit	polkit	desktop	
+poppler	poppler-utils	optional	
 power-profiles-daemon	power-profiles-daemon	desktop	
 prowl-engine	prowl-engine	optional	repo=ryoku
 python	python3	desktop,dev	
@@ -218,6 +219,7 @@ quickshell	quickshell	desktop
 ripgrep	ripgrep	desktop	
 rtkit	rtkit	desktop	
 rust	rust	desktop	
+ryofiles	ryofiles	optional	repo=ryoku
 ryogami	@repo	desktop	Ryoku-owned package built from the checkout.
 ryoku	@repo	desktop	Ryoku-owned package built from the checkout.
 ryoku-blobs	@repo	desktop	Ryoku-owned package built from the checkout.
@@ -245,6 +247,7 @@ scrcpy	scrcpy	optional
 sdbus-cpp	sdbus-c++	hyprland	
 sddm	sddm	desktop	
 shaderc	shaderc	desktop	
+shared-mime-info	shared-mime-info	optional	
 skwd-paper-bin	skwd-paper-bin	desktop	repo=ryoku
 slurp	slurp	desktop	
 snap-pac	-	system	XBPS has no transaction hooks; ryoku update creates snapshots itself.
@@ -293,6 +296,7 @@ ttf-rubik-vf	ttf-rubik-vf	desktop	repo=ryoku
 udev	eudev	desktop	
 umbriel	umbriel	desktop	repo=universal
 upower	upower	desktop	
+util-linux	util-linux	optional	
 util-linux-libs	-	hyprland	Hyprland is not packaged on Void.
 uv	uv	desktop	
 v4l2loopback-dkms	v4l2loopback	optional	
