@@ -460,19 +460,22 @@ jobs:
           # and .sig files it lists, SigLevel=Required installs fail with
           # "Maximum file size exceeded", because a missing .sig returns an HTML
           # 404 that overruns pacman's signature size cap. Push packages and
-          # signatures first, the db next, prune superseded versions, and write
-          # release.json last as the completion marker. Keep each db and its
+          # signatures first, the db next, prune, and write release.json last
+          # as the completion marker. The prune spares the packages of the db
+          # this one replaces, for boxes mid-download. Keep each db and its
           # .sig in one transfer: pacman fetches a db's sig even when the db is
           # unchanged (304), so a db and sig from different builds served at
           # once wedge a box on "invalid or corrupted database"; the client
           # heals it (ryoku update, doctor).
           publish() {
-            local src=$1 remote=$2
+            local src=$1 remote=$2 replaced
+            replaced=$(mktemp)
+            ./release/repo/prune-repo.sh names "$remote" > "$replaced"
             rclone copy "$src" "$remote" \
               --exclude 'ryoku.db*' --exclude 'ryoku.files*' --exclude 'release.json' -P
             rclone copy "$src" "$remote" \
               --filter '+ ryoku.db*' --filter '+ ryoku.files*' --filter '- *' -P
-            rclone sync "$src" "$remote" --exclude 'release.json' --exclude 'status.json' -P
+            ./release/repo/prune-repo.sh prune "$src" "$remote" "$replaced"
             rclone copyto "$src/release.json" "${remote%/}/release.json" -P
           }
           src="$GITHUB_WORKSPACE/release/repo/out/x86_64"

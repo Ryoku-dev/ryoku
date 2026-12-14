@@ -44,6 +44,12 @@ jobs:
       - name: Verify every edition stages the same payload
         run: bash tests/payload-parity.sh
 
+      - name: Verify the publish keeps the build it replaces
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq rclone libarchive-tools
+          bash tests/repo-prune.sh
+
       - name: Verify update delivery
         run: |
           set -euo pipefail

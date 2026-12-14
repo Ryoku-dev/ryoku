@@ -1,6 +1,11 @@
 # Release / Packaging Changelog
 
 ## Unreleased
+- **A publish no longer breaks updates that are still downloading.** The
+  `[ryoku]` publish deleted the previous build's packages at once, so a box
+  that had just synced the old db failed with "Exceeded the maximum allowed
+  file size (16384)" on the missing signature. `repo/prune-repo.sh` now keeps
+  the replaced build's packages until the next publish.
 - **Every app repository feeds the channels through the same two branches.**
   Stable takes releases built from an app's `main`, testing takes prereleases
   built from its `unstable-dev`, for RyoManager, Ryotunes, Ryoport, Ryoni and
