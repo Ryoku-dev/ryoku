@@ -36,7 +36,7 @@
     };
 
     ryoport = {
-      url = "github:Ryoku-dev/ryoport/v1.0.0";
+      url = "github:Ryoku-dev/ryoport/v2.0.1";
       inputs.nixpkgs.follows = "nixpkgs";
     };
   };

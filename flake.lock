@@ -119,16 +119,16 @@
         ]
       },
       "locked": {
-        "lastModified": 1794185021,
-        "narHash": "sha256-tvI9Axqd/H8lkOzG7z5EkbBEagvyjkv2GX1IEjjrux8=",
+        "lastModified": 1797218939,
+        "narHash": "sha256-o8xB1Ieszio3Ce0aoDutxhEKfwNJF689TwEVElo8Q3o=",
         "owner": "Ryoku-dev",
         "repo": "ryoport",
-        "rev": "3faac2be70c31a9760b6625dc78af4a12cf1368d",
+        "rev": "6d3e62f338e09ea1a6595387f59db60bf2b02cbc",
         "type": "github"
       },
       "original": {
         "owner": "Ryoku-dev",
-        "ref": "v1.0.0",
+        "ref": "v2.0.1",
         "repo": "ryoport",
         "type": "github"
       }
