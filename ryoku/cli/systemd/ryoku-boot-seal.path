@@ -1,0 +1,8 @@
+[Unit]
+Description=Watch the Limine menu on a Secure Boot machine
+
+[Path]
+PathChanged=/boot/limine.conf
+
+[Install]
+WantedBy=multi-user.target

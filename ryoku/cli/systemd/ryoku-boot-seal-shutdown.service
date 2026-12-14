@@ -1,0 +1,13 @@
+[Unit]
+# An edit followed at once by a reboot outruns ryoku-boot-seal.path, and Limine
+# then halts on the mismatch.
+Description=Reseal Limine before shutdown
+RequiresMountsFor=/boot
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+ExecStop=/usr/bin/ryoku secureboot seal
+
+[Install]
+WantedBy=multi-user.target

@@ -86,7 +86,7 @@ ryoku_preflight() {
   # system that then dies at a security violation on first boot.
   # RYOKU_ALLOW_SECUREBOOT=1 overrides (e.g. the user enrolled their own keys).
   if [[ ${RYOKU_ALLOW_SECUREBOOT:-} != 1 ]] && ryoku_secureboot_enabled; then
-    die "Secure Boot is enabled and Limine is unsigned, so the installed system will not boot. Disable Secure Boot in your firmware (UEFI) setup screen, then retry. Set RYOKU_ALLOW_SECUREBOOT=1 only if you have enrolled your own keys."
+    die "Secure Boot is enabled and Limine is unsigned, so the installed system will not boot. Disable Secure Boot in your firmware (UEFI) setup screen, then retry. \`ryoku secureboot enable\` sets it up after the install. Set RYOKU_ALLOW_SECUREBOOT=1 only if you have enrolled your own keys."
   fi
 
   # target disk has to exist and be a block device.

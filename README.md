@@ -186,7 +186,7 @@ bundle is available later in RyoStore ([`docs/kernels.md`](docs/kernels.md)).
 | RAM | 4 GB | 8 GB, 16 GB with the dev toolchains |
 | GPU | any card with working KMS and OpenGL/Vulkan | recent integrated or discrete |
 | Storage | 32 GB (installer floor) | 64 GB+ SSD |
-| Firmware | Arch/CachyOS ISO: UEFI; Void ISO: BIOS or UEFI; Secure Boot off | UEFI, Secure Boot off |
+| Firmware | Arch/CachyOS ISO: UEFI; Void ISO: BIOS or UEFI; Secure Boot off | UEFI, Secure Boot off to install; [on afterwards](docs/cli.md#secure-boot) |
 
 The shell is an accelerated Qt surface, so it wants a real GPU: AMD on Mesa,
 Intel from Broadwell on, NVIDIA on the open modules from Turing on and the

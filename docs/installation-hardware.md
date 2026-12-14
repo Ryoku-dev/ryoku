@@ -125,7 +125,8 @@ their own keys.
 
 **What the user must do.** Enter firmware setup, disable Secure Boot, reboot the
 installer. Set the override only if you have enrolled your own keys and know
-Limine will pass.
+Limine will pass. To turn Secure Boot back on afterwards, see
+[`ryoku secureboot`](cli.md#secure-boot).
 
 ## NVIDIA black or garbled screen
 

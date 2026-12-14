@@ -28,8 +28,11 @@ install)
 	install -Dm755 "$RYOKU_BUILD_DIR/ryoku" "$destdir/usr/bin/ryoku"
 	install -Dm755 "$RYOKU_BUILD_DIR/ryoku-host" "$destdir/usr/bin/ryoku-host"
 	if [ "$init" = systemd ]; then
-		install -Dm644 "$RYOKU_SRC/ryoku/cli/systemd/ryoku-boot-guard.service" \
-			"$destdir/usr/lib/systemd/system/ryoku-boot-guard.service"
+		for unit in ryoku-boot-guard.service ryoku-boot-seal.path \
+			ryoku-boot-seal.service ryoku-boot-seal-shutdown.service; do
+			install -Dm644 "$RYOKU_SRC/ryoku/cli/systemd/$unit" \
+				"$destdir/usr/lib/systemd/system/$unit"
+		done
 		install -Dm644 "$RYOKU_SRC/ryoku/cli/systemd/ryoku.tmpfiles.conf" \
 			"$destdir/usr/lib/tmpfiles.d/ryoku.conf"
 	else

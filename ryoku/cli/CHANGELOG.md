@@ -10,6 +10,11 @@
 - `ryoku doctor` records the desktop's own parts as dependencies, so they leave
   with the desktop instead of staying behind as packages you chose (#320).
 - `ryoku-host snapshots keep [2-100]` reads or sets how many numbered snapshots snapper keeps. `ryoku doctor` writes its own number only when the snapper config is missing.
+- **`ryoku secureboot` starts an installed Arch or CachyOS machine with Secure
+  Boot on.** `enable` makes the keys on the machine, signs its boot files and
+  seals Limine to its menu; `status` reports every link and `disable` removes
+  the seal. The `ryoku-boot-seal` units reseal after any menu edit
+  (`internal/secureboot/`, `docs/cli.md`).
 - **RyoManager is built in.** It updates with Ryoku and `ryoku-host apps ryoku`
   refuses to remove it.
 - Apps on the unstable channel follow their own `unstable-dev` branches, Ryoni

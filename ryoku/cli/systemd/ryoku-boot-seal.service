@@ -1,0 +1,7 @@
+[Unit]
+Description=Reseal Limine to its changed menu
+RequiresMountsFor=/boot
+
+[Service]
+Type=oneshot
+ExecStart=/usr/bin/ryoku secureboot seal

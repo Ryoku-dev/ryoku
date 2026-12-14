@@ -271,6 +271,9 @@ fi
 #    disarmed rather than counted.
 log "checking the boot guard"
 [[ -f /usr/lib/systemd/system/ryoku-boot-guard.service ]] || die "ryoku did not ship ryoku-boot-guard.service"
+for unit in ryoku-boot-seal.path ryoku-boot-seal.service ryoku-boot-seal-shutdown.service; do
+  [[ -f /usr/lib/systemd/system/$unit ]] || die "ryoku did not ship $unit"
+done
 [[ -f /usr/lib/tmpfiles.d/ryoku.conf ]] || die "ryoku did not ship its tmpfiles entry"
 systemd-tmpfiles --create /usr/lib/tmpfiles.d/ryoku.conf
 [[ -d /var/lib/ryoku/boot ]] || die "tmpfiles did not create /var/lib/ryoku/boot"

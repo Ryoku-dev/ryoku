@@ -582,6 +582,46 @@ it never runs anything, so a wrong answer can only mislead. It is opt-in and use
 fast); OpenRouter's free models work by overriding the URL and model. See the
 environment variables below.
 
+## Secure Boot
+
+`ryoku secureboot` lets an installed Arch or CachyOS machine start with Secure
+Boot on. The keys are made on the machine (by `sbctl`) and added to the firmware
+beside Microsoft's, so Windows and graphics cards keep working. The installer
+USB still needs Secure Boot off.
+
+```sh
+ryoku secureboot enable    # make keys, sign the boot files, enroll the keys
+ryoku secureboot status    # what the firmware and the boot files say now
+ryoku secureboot disable   # undo the seal, once Secure Boot is off again
+```
+
+**Turning it on.** Run `systemctl reboot --firmware-setup`, clear the Secure Boot
+keys (often called Setup Mode), boot Ryoku and run `ryoku secureboot enable`.
+Reboot, switch Secure Boot on, and check with `status`. If the machine has
+Windows with BitLocker, suspend BitLocker and save its recovery key first.
+
+**What is checked.** The firmware checks Limine, Limine checks its menu and every
+kernel image against checksums, and the firmware checks each kernel image again.
+Limine carries the checksum of `/boot/limine.conf` inside its signed file and
+halts when they differ, with Secure Boot on or off. Kernel, Limine and snapshot
+updates reseal it; `ryoku-boot-seal.path` and `ryoku-boot-seal-shutdown.service`
+do it after any other edit.
+
+**If Ryoku does not start.** "Checksum mismatch for config file" means the menu
+changed without a reseal. Turn Secure Boot off, pick the disk itself in the
+firmware's boot menu instead of "Ryoku", and run `ryoku secureboot seal`. That
+loader (`EFI/BOOT/BOOTX64.EFI`) is left unsigned and unsealed for this, so the
+firmware refuses it while Secure Boot is on. If you did not change anything
+yourself, look at `/boot/limine.conf` before you reseal.
+
+**Limits.**
+
+- Snapshots from before `enable` start only with Secure Boot off. Rolling back to
+  one drops the keys and the seal: clear the firmware keys and enable it again.
+- Without disk encryption, anyone holding the disk can copy the signing key.
+- An install sharing another system's boot partition, Void, Fedora and NixOS are
+  not covered.
+
 ## Plugins
 
 ### `ryoku plugin`
