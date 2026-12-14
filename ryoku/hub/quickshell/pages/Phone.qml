@@ -4,6 +4,7 @@ import Lithic
 import Ryoku.Ui.Singletons
 import "../Singletons"
 import "../components"
+import "../components/phone"
 import "../schema/phone.js" as Schema
 
 // the phone link: setup, what the phone brings here, and the phones paired with this computer
@@ -123,7 +124,7 @@ Item {
         related: Schema.related,
         rows: root.active
             ? Schema.rows.filter(r => root.alsoMet(r)).map(r => root.prepared(r))
-            : Schema.rows.filter(r => r.section === "link")
+            : Schema.rows.filter(r => r.section === "link" || r.section === "mobile")
     })
 
     // the row search should land on: a hidden row leads to the row it depends on
@@ -154,14 +155,13 @@ Item {
         }
         var row = Schema.row(rowId);
         if (!row) {
-            // a section: with the link off only its own section is drawn
-            if (!root.active && Schema.sections.some(s => s.id === rowId) && rowId !== "link")
+            if (!root.active && Schema.sections.some(s => s.id === rowId) && rowId !== "link" && rowId !== "mobile")
                 page.land("phone-link");
             else
                 page.focusRow(rowId);
             return;
         }
-        if (!root.active && row.section !== "link") {
+        if (!root.active && row.section !== "link" && row.section !== "mobile") {
             page.land("phone-link");
             return;
         }
@@ -463,8 +463,8 @@ Item {
         schema: root.schema
         stateLine: root.stateLine
         slabBodies: root.active
-            ? ({ link: linkBody, webcam: root.status.configured === false && root.statusKnown ? webcamBody : null, paired: pairedBody })
-            : ({ link: linkBody })
+            ? ({ mobile: mobileBody, link: linkBody, webcam: root.status.configured === false && root.statusKnown ? webcamBody : null, paired: pairedBody })
+            : ({ mobile: mobileBody, link: linkBody })
         moreBodies: root.active ? ({ notifications: alarmListsBody, mirroring: folderBody }) : ({})
         onLayoutChanged: {
             if (root.visible && root.pendingRow !== "") {
@@ -538,6 +538,16 @@ Item {
             return;
         var reason = from.visualFocus ? Qt.TabFocusReason : Qt.OtherFocusReason;
         Qt.callLater(() => item.forceActiveFocus(reason));
+    }
+
+    Component {
+        id: mobileBody
+        MobileLink {
+            id: mobile
+            hub: root.hub
+            highlighted: page.highlightId === "mobile-link"
+            Spot { rowId: "mobile-link"; target: mobile.settingRow }
+        }
     }
 
     Component {

@@ -379,7 +379,7 @@ EOF
     # enablement reaches accounts that do not exist when the package is installed.
     local unit
     for unit in ryoku-bootstrap.service ryoku-session.target ryoku-shell.service \
-      ryoku-idle.service ryoku-clamshell.service ryoku-profile-scope.service \
+      ryoku-idle.service ryoku-clamshell.service ryoku-profile-scope.service ryoku-hub-mobile.service \
       ryoku-profile-scope.path ryoku-profile-session.service; do
       install -Dm644 "$_repo/ryoku/shell/systemd/user/$unit" \
         "$pkgdir/usr/lib/systemd/user/$unit"

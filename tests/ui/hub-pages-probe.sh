@@ -75,3 +75,28 @@ esac
 EOF
 run_probe window-manager-flow-probe WM-FLOW-PASS
 echo "hub-pages-probe: Settings pages load, version labels match the build and window manager installs require confirmation"
+
+cat >"$work/bin/ryoku-hub" <<'EOF'
+#!/bin/bash
+cd "$XDG_RUNTIME_DIR" || exit 1
+case "$*" in
+  'svc --user enable --now ryoku-hub-mobile.service') touch serving ;;
+  'svc --user disable --now ryoku-hub-mobile.service') rm -f serving ;;
+  'svc --user is-enabled ryoku-hub-mobile.service') [[ -e serving ]] ;;
+  'mobile status')
+    running=false pairing=false clipboard=true
+    [[ -e serving ]] && running=true
+    [[ -e invite ]] && pairing=true
+    [[ -e denied ]] && clipboard=false
+    printf '{"running":%s,"pairing":%s,"clipboard":%s}\n' "$running" "$pairing" "$clipboard" ;;
+  'mobile allow clipboard off') touch denied ;;
+  'mobile pair')
+    touch invite
+    printf '{"uri":"test","expires":%s}\n' "$(( $(date +%s) + 120 ))" ;;
+  'mobile cancel') rm -f invite ;;
+esac
+EOF
+ln -s ryoku-hub "$work/bin/ryoku-host"
+run_probe mobile-link-probe MOBILE-LINK-PASS
+[[ ! -e "$work/run/serving" && ! -e "$work/run/invite" && -e "$work/run/denied" ]]
+echo "hub-pages-probe: phone sharing is opt-in, permissions apply and leaving cancels pairing"

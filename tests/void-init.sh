@@ -279,6 +279,7 @@ check_parity() {
 }
 
 check_parity "$ROOT/ryoku/shell/systemd/user/ryoku-shell.service" "$INIT/user/ryoku-shell"
+check_parity "$ROOT/ryoku/shell/systemd/user/ryoku-hub-mobile.service" "$INIT/user/ryoku-hub-mobile"
 check_parity "$ROOT/ryoku/shell/systemd/user/ryogami.service" "$INIT/user/ryogami"
 check_parity "$ROOT/ryoku/shell/systemd/user/ryoku-idle.service" "$INIT/user/ryoku-idle"
 check_parity "$ROOT/ryoku/shell/systemd/user/ryoku-clamshell.service" "$INIT/user/ryoku-clamshell"

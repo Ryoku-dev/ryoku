@@ -2,6 +2,7 @@
 # Columns: source, verdict, translation, notes (tab-separated).
 source	verdict	translation	notes
 ryoku/shell/systemd/user/ryoku-shell.service	translated	void/init/user/ryoku-shell	ExecStartPre/Post and ExecStop move into run/finish; StartLimitBurst is an accepted loss (doctor-side detection instead); KillMode=process is natural under runsv
+ryoku/shell/systemd/user/ryoku-hub-mobile.service	translated	void/init/user/ryoku-hub-mobile	On demand from Settings, wait for the graphical session
 ryoku/shell/systemd/user/ryogami.service	translated	void/init/user/ryogami	same StartLimitBurst loss; MALLOC_CONF exported in run
 ryoku/shell/systemd/user/ryoku-idle.service	translated	void/init/user/ryoku-idle	Restart=on-failure becomes a finish script (exit 0 parks, non-zero restarts)
 ryoku/shell/systemd/user/ryoku-clamshell.service	translated	void/init/user/ryoku-clamshell	same on-failure finish translation; TimeoutStopSec has no runit analogue (sv down waits for the run child)

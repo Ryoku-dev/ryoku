@@ -28,6 +28,7 @@ ryoku-profile-scope-path	user	session-global	ryoku-profile-scope.path	-	none
 ryoku-profile-session	user	session-global	ryoku-profile-session.service	-	none
 ryogami	user	session-global	ryogami.service	ryogami	none
 ryoku-shell	user	session-global	ryoku-shell.service	ryoku-shell	none
+ryoku-hub-mobile	user	on-demand	ryoku-hub-mobile.service	ryoku-hub-mobile	preserve
 ryoku-palette-bridge	user	on-demand	ryoku-palette-bridge.service	ryoku-palette-bridge	preserve
 ryoget	user	on-demand	ryoget.service	ryoget	preserve
 ryoseek	user	on-demand	ryoseek.service	ryoseek	preserve

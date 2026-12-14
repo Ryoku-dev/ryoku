@@ -1,0 +1,176 @@
+package mobile
+
+import (
+	"context"
+	"fmt"
+	"math"
+	"net/http"
+	"os"
+	"os/exec"
+	"path/filepath"
+	"strconv"
+	"strings"
+	"time"
+	"unicode/utf8"
+)
+
+const (
+	clipLimit = 256 << 10
+	audioSink = "@DEFAULT_AUDIO_SINK@"
+	players   = "--player=ryotunes,%any"
+)
+
+type Look struct {
+	Style  string `json:"style"`
+	Dark   bool   `json:"dark"`
+	Accent string `json:"accent"`
+}
+
+type snapshot struct {
+	permissions
+	Look
+	Name       string     `json:"name"`
+	Volume     int        `json:"volume"`
+	Muted      bool       `json:"muted"`
+	Battery    int        `json:"battery"`
+	NowPlaying string     `json:"nowPlaying"`
+	Artist     string     `json:"artist"`
+	Playing    bool       `json:"playing"`
+	Inbox      []transfer `json:"inbox"`
+}
+
+func battery() int {
+	paths, _ := filepath.Glob("/sys/class/power_supply/BAT*/capacity")
+	for _, path := range paths {
+		raw, err := os.ReadFile(path)
+		if err != nil {
+			continue
+		}
+		n, err := strconv.Atoi(strings.TrimSpace(string(raw)))
+		if err == nil && n >= 0 && n <= 100 {
+			return n
+		}
+	}
+	return -1
+}
+
+func (s Service) output(ctx context.Context, name string, args ...string) string {
+	ctx, cancel := context.WithTimeout(ctx, 2*time.Second)
+	defer cancel()
+	b, err := s.Output(exec.CommandContext(ctx, name, args...), 8192)
+	if err != nil {
+		return ""
+	}
+	return strings.TrimSpace(string(b))
+}
+
+func (s Service) unlocked(ctx context.Context) bool {
+	return s.output(ctx, "ryoku-shell", "lock", "status") == "unlocked"
+}
+
+func (s Service) status(w http.ResponseWriter, r *http.Request, st state, id string) {
+	ctx := r.Context()
+	result := snapshot{permissions: st.permissions, Name: hostname(), Look: s.Look(), Battery: battery(), Inbox: []transfer{}}
+	if !s.unlocked(ctx) {
+		result.permissions = permissions{}
+	}
+	if result.Files {
+		result.Inbox = s.pending(id)
+	}
+	if result.Controls {
+		audio := s.output(ctx, "wpctl", "get-volume", audioSink)
+		var level float64
+		if _, err := fmt.Sscanf(audio, "Volume: %f", &level); err == nil {
+			result.Volume = min(100, max(0, int(math.Round(level*100))))
+		}
+		result.Muted = strings.Contains(audio, "[MUTED]")
+		track := s.output(ctx, "playerctl", players, "metadata", "--format", "{{status}}\n{{title}}\n{{artist}}")
+		state, tail, _ := strings.Cut(track, "\n")
+		result.Playing = state == "Playing"
+		result.NowPlaying, result.Artist, _ = strings.Cut(tail, "\n")
+	}
+	send(w, 200, result)
+}
+
+func (s Service) readClip(w http.ResponseWriter, r *http.Request, _ state, _ string) {
+	ctx, cancel := context.WithTimeout(r.Context(), 3*time.Second)
+	defer cancel()
+	types := s.output(ctx, "wl-paste", "--list-types")
+	if strings.Contains(types, "x-kde-passwordManagerHint") || strings.Contains(types, "application/x-keepassxc") {
+		fail(w, 422, "Private clipboard content")
+		return
+	}
+	data, err := s.Output(exec.CommandContext(ctx, "wl-paste", "--no-newline", "--type", "text"), clipLimit)
+	if err != nil || !utf8.Valid(data) || strings.HasPrefix(strings.TrimSpace(string(data)), "ryokuhub://") {
+		fail(w, 422, "No shareable text on the desktop")
+		return
+	}
+	send(w, 200, map[string]string{"text": string(data)})
+}
+
+func (s Service) writeClip(w http.ResponseWriter, r *http.Request, _ state, _ string) {
+	var req struct{ Text *string }
+	if !decode(w, r, 2<<20, &req) {
+		return
+	}
+	if req.Text == nil || len(*req.Text) > clipLimit {
+		fail(w, 400, "Send up to 256 KiB of text")
+		return
+	}
+	ctx, cancel := context.WithTimeout(r.Context(), 3*time.Second)
+	defer cancel()
+	if !s.stillAllowed(r, clipboard) {
+		fail(w, 403, "Clipboard sharing unavailable")
+		return
+	}
+	cmd := exec.CommandContext(ctx, "wl-copy", "--type", "text/plain;charset=utf-8")
+	cmd.Stdin = strings.NewReader(*req.Text)
+	if cmd.Run() != nil {
+		fail(w, 503, "Desktop clipboard unavailable")
+		return
+	}
+	send(w, 200, struct{}{})
+}
+
+func (s Service) control(w http.ResponseWriter, r *http.Request, _ state, _ string) {
+	var req struct {
+		Action string
+		Value  *int
+	}
+	if !decode(w, r, 1024, &req) {
+		return
+	}
+	ctx, cancel := context.WithTimeout(r.Context(), 5*time.Second)
+	defer cancel()
+	var cmd *exec.Cmd
+	switch req.Action {
+	case "playPause":
+		cmd = exec.CommandContext(ctx, "playerctl", players, "play-pause")
+	case "next", "previous":
+		cmd = exec.CommandContext(ctx, "playerctl", players, req.Action)
+	case "mute":
+		cmd = exec.CommandContext(ctx, "wpctl", "set-mute", audioSink, "toggle")
+	case "volume":
+		if req.Value == nil || *req.Value < 0 || *req.Value > 100 {
+			fail(w, 400, "Choose a volume from 0 to 100")
+			return
+		}
+		cmd = exec.CommandContext(ctx, "wpctl", "set-volume", audioSink, strconv.Itoa(*req.Value)+"%")
+	case "lock":
+		cmd = exec.CommandContext(ctx, "ryoku-shell", "lock")
+	case "nextWallpaper":
+		cmd = exec.CommandContext(ctx, "ryogami", "wallpaper", "next")
+	default:
+		fail(w, 400, "Unknown control")
+		return
+	}
+	if !s.stillAllowed(r, controls) {
+		fail(w, 403, "Desktop control unavailable")
+		return
+	}
+	if cmd.Run() != nil {
+		fail(w, 503, "Desktop control unavailable")
+		return
+	}
+	send(w, 200, struct{}{})
+}

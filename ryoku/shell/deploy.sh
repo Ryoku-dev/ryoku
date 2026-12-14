@@ -1560,6 +1560,7 @@ if [ -d /run/systemd/system ]; then
   # forks it into user_edits, and that fork outlives the ~/.local/bin build it
   # names once the box is back on packages, so the shell never starts again.
   dev_bin_dropin ryoku-shell.service
+  dev_bin_dropin ryoku-hub-mobile.service
   dev_bin_dropin ryoku-idle.service
   dev_bin_dropin ryoku-clamshell.service
   dev_bin_dropin ryoku-profile-scope.service

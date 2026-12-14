@@ -1,9 +1,10 @@
 .pragma library
 
 var title = "Phone";
-var lead = "Link an Android phone to bring its notifications, screen, camera and microphone to this computer.";
+var lead = "Pair Ryoku Hub to share files and control this computer, or use Phone link for Android notifications and screen mirroring.";
 
 var sections = [
+    { id: "mobile", title: "Ryoku Hub" },
     { id: "link", title: "Phone link" },
     { id: "notifications", title: "Notifications" },
     { id: "mirroring", title: "Screen mirroring" },
@@ -22,6 +23,9 @@ function p(key) {
 
 // template rows feed search only; the page draws them itself
 var rows = [
+    { id: "mobile-link", section: "mobile", label: "Connect Ryoku Hub", template: true,
+      detail: "Pair the mobile app to share files, copy text and control music",
+      keywords: ["android", "mobile", "pair", "qr code", "clipboard", "share", "send", "remote", "ryotunes"] },
     { id: "phone-link", section: "link", label: "Phone link", template: true,
       detail: "Connect an Android phone to this computer; the first time, Ryoku installs the tools it needs",
       keywords: ["turn on", "enable", "install", "kde connect", "kdeconnect", "scrcpy", "adb", "android", "remove", "uninstall"] },

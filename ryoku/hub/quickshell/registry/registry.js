@@ -105,7 +105,7 @@ var pages = {
     "bluetooth": { title: "Bluetooth", category: "connections", file: "Bluetooth",
         keywords: ["bluetooth", "pair", "headphones", "devices"] },
     "phone": { title: "Phone", category: "connections", file: "Phone",
-        keywords: ["phone", "android", "kde connect", "scrcpy", "mirror", "webcam", "adb"] },
+        keywords: ["phone", "android", "ryoku hub", "mobile", "kde connect", "scrcpy", "mirror", "webcam", "adb"] },
 
     "ryoku-apps": { title: "Ryoku apps", category: "apps", file: "RyokuApps",
         keywords: ["ryoku apps", "own apps", "first-party", "install", "add", "remove", "uninstall", "update",

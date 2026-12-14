@@ -1,0 +1,265 @@
+package mobile
+
+import (
+	"crypto/ecdsa"
+	"crypto/elliptic"
+	"crypto/rand"
+	"crypto/tls"
+	"crypto/x509"
+	"crypto/x509/pkix"
+	"encoding/json"
+	"encoding/pem"
+	"errors"
+	"io"
+	"log"
+	"math/big"
+	"net"
+	"net/http"
+	"os"
+	"path/filepath"
+	"strings"
+	"time"
+	"unicode"
+)
+
+func (s Service) identity() (tls.Certificate, error) {
+	path := filepath.Join(s.Dir, "identity.pem")
+	if data, err := os.ReadFile(path); err == nil {
+		return tls.X509KeyPair(data, data)
+	} else if !errors.Is(err, os.ErrNotExist) {
+		return tls.Certificate{}, err
+	}
+	key, err := ecdsa.GenerateKey(elliptic.P256(), rand.Reader)
+	if err != nil {
+		return tls.Certificate{}, err
+	}
+	now := time.Now()
+	template := &x509.Certificate{
+		SerialNumber: big.NewInt(now.UnixNano()), Subject: pkix.Name{CommonName: "Ryoku Hub"},
+		NotBefore: now.Add(-24 * time.Hour), NotAfter: now.AddDate(10, 0, 0),
+		KeyUsage: x509.KeyUsageDigitalSignature, ExtKeyUsage: []x509.ExtKeyUsage{x509.ExtKeyUsageServerAuth},
+	}
+	der, err := x509.CreateCertificate(rand.Reader, template, template, &key.PublicKey, key)
+	if err != nil {
+		return tls.Certificate{}, err
+	}
+	private, err := x509.MarshalECPrivateKey(key)
+	if err != nil {
+		return tls.Certificate{}, err
+	}
+	data := pem.EncodeToMemory(&pem.Block{Type: "CERTIFICATE", Bytes: der})
+	data = append(data, pem.EncodeToMemory(&pem.Block{Type: "EC PRIVATE KEY", Bytes: private})...)
+	if err := s.Write(path, data, 0600); err != nil {
+		return tls.Certificate{}, err
+	}
+	return tls.X509KeyPair(data, data)
+}
+
+func (s Service) serve(address string) error {
+	lock, err := s.acquire()
+	if err != nil {
+		return err
+	}
+	defer lock.Close()
+	cert, err := s.identity()
+	if err != nil {
+		return err
+	}
+	listener, err := net.Listen("tcp4", address)
+	if err != nil {
+		return err
+	}
+	defer listener.Close()
+	err = s.change(func(st *state) error {
+		st.Invite, st.Expires = "", 0
+		st.Pin, st.Port = hash(string(cert.Certificate[0])), listener.Addr().(*net.TCPAddr).Port
+		return nil
+	})
+	if err != nil {
+		return err
+	}
+	srv := &http.Server{
+		Handler: s.handler(), ReadHeaderTimeout: 5 * time.Second, IdleTimeout: 30 * time.Second,
+		ReadTimeout: 10 * time.Minute, WriteTimeout: 10 * time.Minute, MaxHeaderBytes: 16 << 10,
+		TLSConfig: &tls.Config{Certificates: []tls.Certificate{cert}, MinVersion: tls.VersionTLS12},
+		ErrorLog:  log.New(io.Discard, "", 0),
+	}
+	return srv.ServeTLS(listener, "", "")
+}
+
+func localPeer(r *http.Request) bool {
+	client, _, err := net.SplitHostPort(r.RemoteAddr)
+	if err != nil {
+		return false
+	}
+	remote := net.ParseIP(client)
+	if remote.IsLoopback() {
+		return true
+	}
+	server, ok := r.Context().Value(http.LocalAddrContextKey).(*net.TCPAddr)
+	if !ok {
+		return false
+	}
+	addrs, _ := net.InterfaceAddrs()
+	for _, a := range addrs {
+		if n, ok := a.(*net.IPNet); ok && n.IP.Equal(server.IP) && n.Contains(remote) {
+			return true
+		}
+	}
+	return false
+}
+
+func send(w http.ResponseWriter, status int, data any) {
+	w.Header().Set("Content-Type", "application/json; charset=utf-8")
+	w.WriteHeader(status)
+	_ = json.NewEncoder(w).Encode(data)
+}
+
+func fail(w http.ResponseWriter, status int, message string) {
+	send(w, status, map[string]string{"error": message})
+}
+
+func decode(w http.ResponseWriter, r *http.Request, limit int64, dst any) bool {
+	decoder := json.NewDecoder(http.MaxBytesReader(w, r.Body, limit))
+	decoder.DisallowUnknownFields()
+	if decoder.Decode(dst) != nil || decoder.Decode(new(any)) != io.EOF {
+		fail(w, 400, "Invalid request")
+		return false
+	}
+	return true
+}
+
+func (st *state) authorized(r *http.Request) string {
+	token, ok := strings.CutPrefix(r.Header.Get("Authorization"), "Bearer ")
+	if ok && len(token) == 43 {
+		for id, digest := range st.Keys {
+			if validID(id) && match(token, digest) {
+				return id
+			}
+		}
+	}
+	return ""
+}
+
+type endpoint func(http.ResponseWriter, *http.Request, state, string)
+
+func (s Service) stillAllowed(r *http.Request, allowed func(permissions) bool) bool {
+	st, err := s.read()
+	return err == nil && st.authorized(r) != "" && allowed(st.permissions) && s.unlocked(r.Context())
+}
+
+func clipboard(p permissions) bool { return p.Clipboard }
+func files(p permissions) bool     { return p.Files }
+func controls(p permissions) bool  { return p.Controls }
+
+func (s Service) handler() http.Handler {
+	mux := http.NewServeMux()
+	mux.HandleFunc("POST /v1/pair", s.redeem)
+	secure := func(route string, allowed func(permissions) bool, fn endpoint) {
+		mux.HandleFunc(route, func(w http.ResponseWriter, r *http.Request) {
+			st, err := s.read()
+			if err != nil {
+				fail(w, 503, "Sharing unavailable")
+				return
+			}
+			id := st.authorized(r)
+			switch {
+			case id == "":
+				fail(w, 401, "Pair this phone again")
+			case !allowed(st.permissions):
+				fail(w, 403, "Sharing is off for this feature")
+			default:
+				fn(w, r, st, id)
+			}
+		})
+	}
+	unlocked := func(fn endpoint) endpoint {
+		return func(w http.ResponseWriter, r *http.Request, st state, id string) {
+			if !s.unlocked(r.Context()) {
+				fail(w, 403, "Unlock your desktop first")
+				return
+			}
+			fn(w, r, st, id)
+		}
+	}
+	all := func(permissions) bool { return true }
+	secure("GET /v1/status", all, s.status)
+	secure("DELETE /v1/pair", all, func(w http.ResponseWriter, _ *http.Request, _ state, id string) {
+		if s.revoke(id) != nil {
+			fail(w, 500, "Could not remove this phone")
+			return
+		}
+		send(w, 200, struct{}{})
+	})
+	secure("GET /v1/clipboard", clipboard, unlocked(s.readClip))
+	secure("POST /v1/clipboard", clipboard, s.writeClip)
+	secure("POST /v1/control", controls, s.control)
+	secure("POST /v1/files", files, unlocked(s.receive))
+	secure("GET /v1/files/{id}", files, unlocked(s.pickup))
+	secure("DELETE /v1/files/{id}", files, unlocked(s.pickup))
+	slots := make(chan struct{}, 8)
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Cache-Control", "no-store")
+		w.Header().Set("X-Content-Type-Options", "nosniff")
+		if r.Header.Get("Origin") != "" || !localPeer(r) {
+			fail(w, 403, "Local network only")
+			return
+		}
+		select {
+		case slots <- struct{}{}:
+			defer func() { <-slots }()
+		default:
+			fail(w, 429, "Desktop is busy")
+			return
+		}
+		if r.Method == http.MethodPost && r.URL.Path != "/v1/files" {
+			_ = http.NewResponseController(w).SetReadDeadline(time.Now().Add(10 * time.Second))
+		}
+		mux.ServeHTTP(w, r)
+	})
+}
+
+func (s Service) redeem(w http.ResponseWriter, r *http.Request) {
+	var req struct{ Code, Name string }
+	if !decode(w, r, 2048, &req) {
+		return
+	}
+	req.Name = strings.TrimSpace(req.Name)
+	if req.Name == "" || len(req.Name) > 128 || strings.ContainsAny(req.Name, "<>") ||
+		strings.IndexFunc(req.Name, func(c rune) bool { return !unicode.IsPrint(c) }) >= 0 {
+		fail(w, 400, "Choose a shorter phone name")
+		return
+	}
+	id, token := newID(), secret()
+	invalid := errors.New("pairing expired")
+	err := s.change(func(st *state) error {
+		if !st.pending() || !match(req.Code, st.Invite) {
+			return invalid
+		}
+		if !s.unlocked(r.Context()) {
+			return errors.New("desktop unavailable")
+		}
+		st.Invite, st.Expires = "", 0
+		if previous := st.authorized(r); previous != "" {
+			id = previous
+			for i := range st.Devices {
+				if st.Devices[i].ID == id {
+					st.Devices[i].Name = req.Name
+				}
+			}
+		} else {
+			st.Devices = append(st.Devices, device{ID: id, Name: req.Name})
+		}
+		st.Keys[id] = hash(token)
+		return nil
+	})
+	if err == invalid {
+		fail(w, 401, "Scan a new pairing code")
+		return
+	}
+	if err != nil {
+		fail(w, 503, "Could not save this phone")
+		return
+	}
+	send(w, 200, map[string]string{"name": hostname(), "token": token, "id": id})
+}

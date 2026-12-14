@@ -187,8 +187,10 @@ function pageSummary(id, ctx) {
             return ctx.tr("%1 devices connected").replace("%1", bt.connected.length);
         return ctx.tr("On, nothing connected");
     case "phone":
-        if (ctx.settings("phone.enabled") !== true)
-            return ctx.tr("Off");
+        if (ctx.settings("phone.enabled") !== true) {
+            var mobile = ctx.value({ store: "command", get: ["ryoku-hub", "mobile", "status"] });
+            return mobile && mobile.running ? ctx.tr("Ryoku Hub is on") : ctx.tr("Off");
+        }
         var st = ctx.value({ store: "command", get: ["ryoku-hub", "phone", "status"] });
         if (!st || typeof st !== "object")
             return ctx.tr("On");

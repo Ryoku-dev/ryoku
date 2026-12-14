@@ -1,0 +1,16 @@
+[Unit]
+Description=Ryoku Hub phone connection
+ConditionUser=!@system
+ConditionEnvironment=WAYLAND_DISPLAY
+PartOf=ryoku-session.target
+After=ryoku-session.target
+
+[Service]
+ExecStart=/usr/bin/ryoku-hub mobile serve
+UMask=0077
+NoNewPrivileges=yes
+Restart=on-failure
+RestartSec=3
+
+[Install]
+WantedBy=ryoku-session.target
