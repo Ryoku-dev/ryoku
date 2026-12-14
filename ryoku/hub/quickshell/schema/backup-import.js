@@ -33,7 +33,7 @@ var rows = [
       keywords: ["export", "backup", "save", "rice", "share", "copy settings", "transfer"],
       control: "custom", activatable: true },
     { id: "import-setup", section: "setup", label: "Use a saved setup",
-      detail: "Open a setup someone exported, or one of yours; your current setup is kept so you can put it back",
+      detail: "Choose a setup folder exported from Ryoku, yours or someone else's. It has a file named rice.json in it. Your current setup is kept, so you can put it back.",
       keywords: ["restore", "import", "rice", "load setup", "transfer"],
       control: "custom", activatable: true },
 

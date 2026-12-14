@@ -194,6 +194,11 @@ Item {
             root.job = "";
             root.retryPicks = job === "read";
             var why = String(err).trim().split("\n").pop().replace(/^ryoku-hub:\s*/, "").replace(/\.+$/, "");
+            if (job === "read" && /no rice\.json/.test(why)) {
+                root.jobError = I18n.tr("%1 is not a setup folder. Choose the folder that Export your setup made. It holds a file named rice.json, and the wallpaper and pictures of that setup. An ordinary folder such as Downloads does not work, even with a setup folder inside it.")
+                    .replace("%1", root.tilde(root.readFolder));
+                return;
+            }
             root.jobError = (job === "read" ? I18n.tr("That folder could not be opened as a setup: %1. Choose the folder an export made, then try again.")
                                             : I18n.tr("Your setup could not be exported: %1. Check that the folder can be written to, then try again."))
                 .replace("%1", why || I18n.tr("it stopped early"));
@@ -235,7 +240,7 @@ Item {
         id: folderPick
         property string purpose: ""
         overlayParent: root.hub.overlayItem
-        title: purpose === "export" ? I18n.tr("Export your setup into") : purpose === "setup" ? I18n.tr("Open a saved setup") : I18n.tr("Choose a configuration folder")
+        title: purpose === "export" ? I18n.tr("Export your setup into") : purpose === "setup" ? I18n.tr("Choose a setup folder exported from Ryoku") : I18n.tr("Choose a configuration folder")
         currentFolder: "file://" + root.home + (purpose === "config" ? "/.config" : "")
         onAccepted: {
             var path = root.localPath(folderPick.selectedFolder);
