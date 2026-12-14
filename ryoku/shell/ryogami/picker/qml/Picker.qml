@@ -146,6 +146,7 @@ PanelWindow {
         field: cardField
         shown: picker.shown
         onHideRequested: picker.hide()
+        onShowRequested: picker.show()
         onToastRequested: (message, kind) => toastLayer.show(message, kind)
     }
 

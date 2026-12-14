@@ -20,7 +20,7 @@ Item {
         if (root.filtered)
             return I18n.tr("Nothing matches these filters.")
         switch (root.state.collection) {
-        case "rices": return I18n.tr("No rices yet. Save this desktop as one, or import a rice someone shared.")
+        case "rices": return I18n.tr("No rices yet. Save this desktop as one, get one from Ryostore, or import a rice someone shared.")
         case "workshop": return I18n.tr("No Wallpaper Engine scenes yet. Find some with Download, Steam Workshop.")
         case "themes": return I18n.tr("No themes installed.")
         }
@@ -70,6 +70,12 @@ Item {
                 label: I18n.tr("Save look")
                 active: true
                 onTriggered: root.state.openRiceShare("save", null)
+            }
+            FixedButton {
+                mode: "action"
+                glyph: "\u{f04dc}"
+                label: I18n.tr("Open Ryostore")
+                onTriggered: root.state.openStore()
             }
             FixedButton {
                 mode: "action"

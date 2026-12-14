@@ -945,19 +945,6 @@
       ]
     },
     {
-      "id": "ryoku.ryoku.plugin.share",
-      "group": "ryoku-plugins",
-      "title": "Share a plugin through Ryostore",
-      "command": "ryoku plugin share <id> --from <exported-directory>",
-      "description": "Prepares and submits a Ryostore catalogue contribution for the plugin.",
-      "tool": "ryoku",
-      "level": "advanced",
-      "compositors": [
-        "hyprland",
-        "niri"
-      ]
-    },
-    {
       "id": "ryoku.ryoku.keyring.status",
       "group": "ryoku-security",
       "title": "Check the login keyring",
@@ -5663,11 +5650,11 @@
       ]
     },
     {
-      "id": "ryoku.ryoku-hub.rice.publish",
+      "id": "ryoku.ryoku-hub.rice.picture",
       "group": "ryoku-import",
-      "title": "Publish a desktop rice",
-      "command": "ryoku-hub rice publish <slug> <store-path>",
-      "description": "Copies a validated rice into a Ryostore contribution tree.",
+      "title": "Photograph the rice you wear",
+      "command": "ryoku-hub rice picture [--empty] <slug>",
+      "description": "Takes a picture of the focused screen in five seconds. With --empty it uses a workspace without windows and comes back.",
       "tool": "ryoku-hub",
       "level": "advanced",
       "compositors": [

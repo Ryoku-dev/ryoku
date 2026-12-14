@@ -1556,6 +1556,8 @@ func listRiceEntries() []riceListEntry {
 		_, dir, _ := loadRice(r.Slug)
 		if p := filepath.Join(dir, "preview.png"); isFile(p) {
 			e.Preview = "file://" + p
+		} else if p := filepath.Join(dir, "preview.webp"); isFile(p) { // from the Store
+			e.Preview = "file://" + p
 		} else if r.Assets.Wallpaper != "" && !e.Live && isFile(filepath.Join(dir, r.Assets.Wallpaper)) {
 			// never hand a video to an <Image>; a live rice without a rendered
 			// preview falls back to the tile silhouette.
@@ -1750,6 +1752,10 @@ func exportRice(slug, dest string) (string, error) {
 			return "", err
 		}
 	}
+	dropPlace(r.Look)
+	if err := atomicWrite(filepath.Join(out, "rice.json"), mustJSON(r), 0o644); err != nil {
+		return "", err
+	}
 	cfgDir := filepath.Join(out, "configs")
 	if err := os.MkdirAll(cfgDir, 0o755); err != nil {
 		return "", err
@@ -1766,6 +1772,28 @@ func exportRice(slug, dest string) (string, error) {
 		return "", err
 	}
 	return out, nil
+}
+
+// dropPlace takes out where the author lives: a subshell can keep the city and
+// coordinates it looked up for the weather among its settings.
+func dropPlace(look map[string]map[string]any) {
+	var drop func(v any)
+	drop = func(v any) {
+		switch v := v.(type) {
+		case map[string]any:
+			delete(v, "location")
+			for _, inner := range v {
+				drop(inner)
+			}
+		case []any:
+			for _, inner := range v {
+				drop(inner)
+			}
+		}
+	}
+	for _, vals := range look {
+		drop(vals)
+	}
 }
 
 func exportReadme(r Rice) string {
@@ -1965,7 +1993,7 @@ func ricePreflight() error { return printJSON(preflightData()) }
 
 func runRice(args []string) error {
 	if len(args) == 0 {
-		return fmt.Errorf("rice needs list|preflight|capture|apply|restore|save|fork|delete|import|publish|setwall|files|export|emblem")
+		return fmt.Errorf("rice needs list|preflight|capture|apply|restore|save|fork|delete|import|picture|setwall|files|export|emblem")
 	}
 	switch args[0] {
 	case "preflight":
@@ -2030,11 +2058,8 @@ func runRice(args []string) error {
 			return err
 		}
 		return printJSON(nr)
-	case "publish":
-		if len(args) < 3 {
-			return fmt.Errorf("rice publish needs a slug and a store path")
-		}
-		return publishRice(args[1], args[2])
+	case "picture":
+		return ricePicture(args[1:])
 	case "setwall":
 		if len(args) < 3 {
 			return fmt.Errorf("rice setwall needs a slug and an image path")

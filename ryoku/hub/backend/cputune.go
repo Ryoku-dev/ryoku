@@ -6,6 +6,7 @@ package main
 // cpuTunables is unit-tested without executing either command.
 
 import (
+	"cmp"
 	"encoding/json"
 	"fmt"
 	"math"
@@ -182,7 +183,7 @@ func cpuTunables(caps cpuCaps, def profileDef) []Tunable {
 		out = append(out, Tunable{
 			GPU: "cpu", ID: "governor", Label: "Governor",
 			Kind: "segment", Options: c.Options,
-			Value: firstNonEmpty(def.Governor, c.Current),
+			Value: cmp.Or(def.Governor, c.Current),
 			Risk:  "safe", Src: "scaling_governor", Desc: cpuDesc,
 		})
 	}
@@ -190,7 +191,7 @@ func cpuTunables(caps cpuCaps, def profileDef) []Tunable {
 		out = append(out, Tunable{
 			GPU: "cpu", ID: "epp", Label: "Energy preference",
 			Kind: "segment", Options: c.Options,
-			Value: firstNonEmpty(def.EPP, c.Current),
+			Value: cmp.Or(def.EPP, c.Current),
 			Risk:  "safe", Src: "energy_performance_preference", Desc: cpuDesc,
 		})
 	}
@@ -210,7 +211,7 @@ func cpuTunables(caps cpuCaps, def profileDef) []Tunable {
 		out = append(out, Tunable{
 			GPU: "cpu", ID: "platformProfile", Label: "Thermal profile",
 			Kind: "segment", Options: c.Options,
-			Value: firstNonEmpty(def.PlatformProfile, c.Current),
+			Value: cmp.Or(def.PlatformProfile, c.Current),
 			Risk:  "safe", Src: "platform_profile", Desc: cpuDesc,
 		})
 	}

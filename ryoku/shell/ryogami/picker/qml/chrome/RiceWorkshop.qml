@@ -99,6 +99,12 @@ Item {
         root._run(["ryoku-hub", "rice", "fork", root.slug])
         if (root.state) root.state.toast(I18n.tr("Forked rice"), "success")
     }
+    // Its pictures are taken from the live desktop, so it has to be the look on screen.
+    function submitRice() {
+        if (!root.state) return
+        if (root.active) root.state.openRiceShare("submit", root.rice)
+        else root.state.toast(I18n.tr("Apply this rice first, so the pictures show it"), "info")
+    }
     function undoRice() {
         root._run(["ryoku-hub", "rice", "restore", "previous"])
         if (root.state) root.state.toast(I18n.tr("Undoing the last rice"), "info")
@@ -329,7 +335,8 @@ Item {
 
                     // Export and import open the rice share dialog, which runs the command
                     // tracked and reports what really happened.
-                    Row {
+                    Flow {
+                        width: parent.width
                         spacing: 8 * Theme.scale
                         FixedButton {
                             mode: "action"
@@ -349,6 +356,19 @@ Item {
                             glyph: "\u{f02fa}"
                             label: I18n.tr("Import")
                             onTriggered: if (root.state) root.state.openRiceShare("import", null)
+                        }
+                        FixedButton {
+                            mode: "action"
+                            glyph: "\u{f0552}"
+                            label: I18n.tr("Submit to the Store")
+                            enabled: root.slug !== ""
+                            onTriggered: root.submitRice()
+                        }
+                        FixedButton {
+                            mode: "action"
+                            glyph: "\u{f04dc}"
+                            label: I18n.tr("Open Ryostore")
+                            onTriggered: if (root.state) root.state.openStore()
                         }
                     }
                 }

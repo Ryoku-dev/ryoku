@@ -64,9 +64,12 @@ QtObject {
     property bool riceWorkshopOpen: false
     property var riceEntry: null
     // The rice share dialog: "save" names a capture of this desktop, "export" writes
-    // riceShareEntry to a folder, "import" installs a folder someone shared.
+    // riceShareEntry to a folder, "import" installs a folder someone shared, "submit" sends
+    // riceShareEntry to the Store.
     property string riceShare: ""
     property var riceShareEntry: null
+    // Hidden for a picture or a sign-in, and about to come back to the same dialog.
+    property bool away: false
     property bool multipickerOpen: false
     property int multipickerRow: -1
 
@@ -111,6 +114,7 @@ QtObject {
 
     signal toastRequested(string message, string kind)
     signal hideRequested()
+    signal showRequested()
 
     property SettingValue _applyOnMonitor: SettingValue { key: "general.applyOnPickerMonitor" }
     property SettingValue _closeOnSelection: SettingValue { key: "general.closeOnSelection" }
@@ -169,6 +173,10 @@ QtObject {
     function openRiceShare(mode, entry) {
         state.riceShareEntry = entry || null
         state.riceShare = mode
+    }
+    function openStore() {
+        Quickshell.execDetached(["ryostore", "open", "rices"])
+        state.hideRequested()
     }
     function closeRiceShare() {
         state.riceShare = ""
@@ -392,7 +400,9 @@ QtObject {
     }
 
     onShownChanged: {
-        if (state.shown) {
+        if (state.shown && state.away) {
+            state.away = false
+        } else if (state.shown) {
             state.filterBarOverride = null
             state.applyStartPosition()
             state.openInitialSearch()
@@ -412,7 +422,8 @@ QtObject {
             state.searchOpen = false
             state.themeBarOpen = false
             state.riceWorkshopOpen = false
-            state.closeRiceShare()
+            if (!state.away)
+                state.closeRiceShare()
         }
     }
 

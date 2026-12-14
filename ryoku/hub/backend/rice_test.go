@@ -545,7 +545,7 @@ func TestRiceTouchesAndExport(t *testing.T) {
 		CreatedWith: "0.6.8",
 		Color:       RiceColor{Mode: "fixed", Palette: "palette.json"},
 		Assets:      RiceAssets{Wallpaper: "wall.png"},
-		Look:        map[string]map[string]any{"hypr": {"rounding": 3.0}, "shell": {"frameBars": map[string]any{"style": "ryoku-frame"}}},
+		Look:        map[string]map[string]any{"hypr": {"rounding": 3.0}, "shell": {"frameBars": map[string]any{"style": "ryoku-frame"}, "python": map[string]any{"general": map[string]any{"location": map[string]any{"city": "Hometown"}}}}},
 	}
 	rdir := filepath.Join(ricesDir(), "demo")
 	if err := os.MkdirAll(rdir, 0o755); err != nil {
@@ -591,6 +591,9 @@ func TestRiceTouchesAndExport(t *testing.T) {
 	for _, f := range []string{"rice.json", "palette.json", "wall.png", "README.txt", filepath.Join("configs", "hypr.json"), filepath.Join("configs", "shell.json")} {
 		if !isFile(filepath.Join(out, f)) {
 			t.Fatalf("export missing %s", f)
+		}
+		if b, err := os.ReadFile(filepath.Join(out, f)); err != nil || strings.Contains(string(b), "Hometown") {
+			t.Fatalf("%s tells where its author lives (%v)", f, err)
 		}
 	}
 }

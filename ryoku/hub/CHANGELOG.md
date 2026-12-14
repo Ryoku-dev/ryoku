@@ -33,6 +33,7 @@
   levels and keeps the Hyprdrive swipe on the plugin page.
 - Umbriel users can turn title bars on or off in Window Manager.
 ### Fixed
+- A rice you export no longer contains your city and coordinates. The Python bar saved them there for its weather.
 - **Settings pages scroll with the mouse wheel again.** Wheel and trackpad
   steps move the page at once, and no step is lost while a search result is
   being shown (`quickshell/components/SettingsPage.qml`).

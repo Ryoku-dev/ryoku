@@ -1,6 +1,12 @@
 # Changelog: ryoku/shell/
 
 ## Unreleased
+- **Send your rice to the Store from Ryogami.** Open your rice and press
+  Submit to the Store. It takes a picture of an empty workspace, lets you add two
+  more, and opens the pull request page with the form filled in.
+- **Ryostore has rices again.** Installing one adds it to Ryogami and leaves your
+  own rices alone. On the unstable channel, Ryostore also shows new work before
+  everyone else gets it.
 - Key sounds and notification sounds no longer mute a wallpaper's own sound when
   **mute on other audio** is on.
 - The laptop screen can turn off when its brightness reaches zero
