@@ -41,8 +41,8 @@ this page is the readable tour.
 ## The Ryoku desktop itself
 
 These are Ryoku's own packages and default applications, served from the
-`[ryoku]` repo. Most build from this monorepo; pinned upstream apps such as
-RyoManager follow the same signed update path. The `ryoku-desktop` umbrella
+`[ryoku]` repo. Most build from this monorepo; RyoManager, Ryotunes and
+Ryoport come from their own repositories through the same signed update path. The `ryoku-desktop` umbrella
 version-pins the desktop components so a partial upgrade never leaves the shell
 QML running against a stale plugin.
 
@@ -54,8 +54,8 @@ QML running against a stale plugin.
 | `ryoku-blobs` | The shared `Ryoku.Blobs`, `Ryoku.Spatial3D`, `Ryoku.Bus` and `Ryoku.Text` QML plugins |
 | `gpk` | GlazePKG, the RyokuArch package manager |
 | `ryogami` | The wallpaper daemon the shell drives: static, live, and shader transitions |
-| `ryomanager` | RyoManager, the system monitor and process manager. It is selected by default in the installer and can be removed without doctor putting it back |
-| `ryostore` (in `ryoku-desktop`) | RyoStore: the catalogue of rices, bundles, subshells and bar styles. It ships inside the desktop package, so it updates with Ryoku and is never removed on its own |
+| `ryomanager` | RyoManager, the system manager: performance, processes, drives, apps, connections and startup. `ryoku-desktop` depends on it, so every edition installs it, the ISO carries it and it cannot be removed on its own |
+| `ryostore` (in `ryoku-desktop`) | Ryostore: the catalogue of desktop looks: subshells, bars, docks, launchers, lock screens, colour themes, widgets, wallpaper pickers, terminal greetings and more. It ships inside the desktop package, so it updates with Ryoku and is never removed on its own |
 | `ryotunes` | Ryotunes, the music player. It is selected by default in the installer and remains optional |
 | `ryoport` | Ryoport, the fleet dashboard for virtual machines, SSH servers, and remote consoles. It is selected by default in the installer and remains optional |
 | `ryoku-hypr-plugins`, `hyprglass`, `imgborders`, `hypr-dynamic-cursors` | Hyprland compositor plugins Ryoku Settings can toggle |
@@ -68,13 +68,13 @@ QML running against a stale plugin.
 
 `ryoshot` (the screenshot studio) and the launcher live inside `ryoku-shell`.
 
-Ryotunes, Ryoport and RyoManager can be added back or removed later from
+Ryotunes and Ryoport can be added back or removed later from
 Ryostore and Ryoku Settings, which call `ryoku-host apps` with one password per
 session; `ryoku apps list` shows which are installed and whether an update is
 waiting (`docs/cli.md`).
 
 [Ryoni](https://github.com/Ryoku-dev/ryoni) is optional. Install it from
-**Installed apps → Ryoku apps** on Arch or CachyOS, or use the standalone
+**Apps → Ryoku apps** on Arch or CachyOS, or use the standalone
 installer. A fresh desktop starts without the assistant.
 
 The desktop package also includes two ready-to-apply rices: **Default** and
@@ -214,7 +214,7 @@ Everything behind the pill's Super+D, Super+U, and voice tools.
 | `zbar` | QR-code scanning |
 | `gpu-screen-recorder` | GPU-only screen capture and encode, replay-capable, on every compositor |
 | `hyprsunset` (Hyprland), `wlsunset` (niri) | The night-light color-temperature toggle: each variant ships its compositor's gamma backend |
-| `wtype` | Types text for optional Hyakki dictation, rewrites and Hands input |
+| `wtype` | Types dictated text into the focused app |
 | `libqalculate` | The launcher's calculator backend |
 | `songrec` | The launcher's Recognize Music |
 
@@ -238,7 +238,7 @@ Every Ryoku machine is dev-ready the moment it boots.
 | `mangohud` | The FPS and frametime overlay |
 | `qemu-desktop`, `edk2-ovmf`, `virglrenderer` | The base VM stack: QEMU, UEFI firmware, and host-GL acceleration |
 
-The installer has one Gaming question after Hyakki and before Apps & tools. It
+The installer has one Gaming question before Apps & tools. It
 defaults to No and follows the edition:
 
 - **Arch, Gaming with CachyOS:** requires a network and x86-64-v3 CPU. It adds

@@ -206,7 +206,7 @@ Hub flow because they change the machine.
 
 ### `ryoku apps list [--json]`
 
-Reports Ryoku's own apps: Ryotunes, Ryoport, Ryoni (pacman), Ryomanager and Ryostore. Each row
+Reports Ryoku's own apps: Ryotunes, Ryoport, Ryoni (pacman), RyoManager and Ryostore. Each row
 carries the installed version, the newest one this box can take, whether that
 is an update, the installed size, whether the app may be removed on its own,
 its lane and its channel. It never changes the system. `--json` prints
@@ -218,10 +218,10 @@ values are left out.
 `lane` is `apprelease` for Ryotunes, Ryoport and Ryoni on Arch and CachyOS, which
 install the verified package from the app's GitHub release, and `repo` for
 everything Ryoku's own repository serves (every app on Fedora and Void).
-`channel` is `prerelease` for Ryotunes and Ryoport on the v2 release
-line when they use the GitHub release client. The native Fedora and Void
-packages follow the system repository. Ryostore is part of `ryoku-desktop`
-and updates with Ryoku.
+`channel` is `prerelease` for those three on the unstable channel, where they
+follow each app's `unstable-dev` branch. The native Fedora and Void packages
+follow the system repository. RyoManager and Ryostore are built in: they
+update with Ryoku and cannot be removed.
 
 When `checkout` is true, an older desktop package still owns the Ryoport
 commands. The Hub can run
@@ -401,7 +401,7 @@ themselves so the kept authentication belongs to their process:
 - `apps ryoku <install|update|remove> <app-id>` does the same for one app of
   the catalogue `ryoku apps list` reports. Ryotunes, Ryoport and Ryoni install and
   update through the verified GitHub release lane on Arch and CachyOS; every
-  other case is a gpk install, upgrade or remove. Ryostore is refused (exit 3).
+  other case is a gpk install, upgrade or remove. RyoManager and Ryostore are built in and refused (exit 3).
   The release line is read from the calling account (`PKEXEC_UID`).
 - Stdout is gpk's progress stream, one JSON object per line: `plan`, `step`
   start, `log`, `progress`, `step` done and a final `done` with `ok`, `exit`
@@ -645,6 +645,34 @@ For an operation marked `confirm`, present its preview to the user and pass
 `ryoku agent run music.play "Kanye West"` opens Ryotunes, searches its
 selected provider, plays a matching track, and verifies playback. The same
 operation is available in Ryoni with the artist or song as one argument.
+
+RyoManager answers questions and makes changes through `ryoku-manager` and Super+K.
+Try `ryoku agent search ryomanager`, then
+`ryoku agent run manager.status` or `ryoku agent run manager.processes memory`.
+For past slowdowns, `ryoku agent run manager.history 24h cpu` returns real
+peak samples. Use a returned `time` with `ryoku agent run manager.at <time-ms>`
+to see the busiest processes at that moment. The desktop app records while
+open. History can be paused or cleared there. Run `ryoku-manager --help`
+for time ranges, units, events, service and startup queries.
+
+Use `ryoku agent run manager.storage` for mounted capacity and available
+bytes, and `ryoku agent run manager.apps` for the 25 largest installed app
+packages. `manager.power` reads the current power profile and supported
+limits. `manager.activity` reports the last 14 days of powered-on time from
+the system journal, independent of RyoManager recording. `manager.drives`
+lists drives, letters and unallocated space, and `manager.connections` lists
+the connections that look suspicious, with the reason for each.
+
+The same list holds the changes: processes (`manager.end-process`,
+`manager.suspend-process`, `manager.resume-process`, `manager.set-priority`),
+user services (`manager.service`), power (`manager.set-profile`,
+`manager.charge-limit`), sign-in entries (`manager.startup-entry`), apps
+(`manager.app`), drives (`manager.mount`, `manager.unmount`, `manager.eject`)
+and addresses (`manager.block-address`, `manager.unblock-address`). Ending a
+process, changing a service, changing an app and blocking an address are marked
+`confirm`. RyoManager checks the target again before each one, and Polkit asks
+for the password where one is needed. Creating, resizing, formatting and
+deleting volumes, folder scans and Trash stay in the app.
 
 Ryoni exposes the same catalog under **Settings → Ryoku → Agent desktop
 control**. The toggle applies to project chats and user-configured bot tasks.

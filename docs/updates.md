@@ -156,20 +156,32 @@ How a sync merges and how to resolve a conflicted one is in the port's
 
 ### Independent apps by edition
 
-Ryotunes and Ryoport release on their own cadence from
-[ryoku-dev/ryotunes](https://github.com/ryoku-dev/ryotunes) and
-[ryoku-dev/ryoport](https://github.com/ryoku-dev/ryoport). Arch and CachyOS
-import their official prebuilt packages into both mutable `[ryoku]` channels.
-Void and Fedora build the same releases in their signed native repositories, so
-XBPS and DNF update them with the rest of the Ryoku package set.
+Five apps have their own repositories, each with the same two branches:
 
-Stable stays on the latest published v1 releases. Testing and `unstable-dev`
-follow v2 prereleases from the two apps' own `hyperion` branches. The release
-resolver checks that the tagged commit belongs to the app's branch. Ryotunes
-keeps epoch 1, so a normal package upgrade replaces its v1 files, including
-the old QML client. Quit and reopen a running player to start the new version.
+| App | Repository | How it reaches a box |
+|---|---|---|
+| RyoManager | `Ryoku-dev/ryomanager` | built in: a dependency of `ryoku-desktop` |
+| Ryotunes | `Ryoku-dev/ryotunes` | an optional package |
+| Ryoport | `Ryoku-dev/ryoport` | an optional package |
+| Ryoni | `Ryoku-dev/ryoni` | an optional package on Arch and CachyOS |
+| Ryostore | `Ryoku-dev/ryostore-app` | built in: pinned in `release/packages/ryoku-desktop/ryostore-source.sh`, then updates itself |
 
-In Ryoku Hub, open **Installed apps → Ryoku apps** and choose **Install** or
+A push to an app's `main` publishes a stable release, and Ryoku's stable
+channel takes it. A push to its `unstable-dev` publishes a GitHub prerelease,
+and the testing channel and `unstable-dev` take that. Before a prerelease is
+used, the resolver (`release/repo/resolve-ryotunes-release.sh`, and
+`internal/apprelease` in the CLI) checks that its commit is on the app's
+`unstable-dev`. To ship an app's work to stable, merge its `unstable-dev` into
+its `main`; for Ryostore also move the pin.
+
+Arch and CachyOS import the official prebuilt packages of RyoManager, Ryotunes
+and Ryoport into both mutable `[ryoku]` channels. Void and Fedora build the
+same releases in their signed native repositories, so XBPS and DNF update them
+with the rest of the Ryoku package set. Ryotunes keeps epoch 1, so a normal
+package upgrade replaces its v1 files, including the old QML client. Quit and
+reopen a running player to start the new version.
+
+In Ryoku Hub, open **Apps → Ryoku apps** and choose **Install** or
 **Update**. Once the inventory confirms installation, the switch controls
 visibility in app search. Removing an optional app leaves its settings and
 personal files in place.
@@ -195,9 +207,9 @@ On Arch and CachyOS
 - After a successful install, Ryoku checks for old launchers in the account.
   It verifies the replacement package and its ownership before retiring
   recognized Ryoku copies. Use `ryoku doctor --check` to preview repairs.
-- The hourly workflow runs from the default branch. Stable uses the v1
+- The hourly workflow runs from the default branch. Stable uses the
   importer from `main`. Testing checks out `unstable-dev` and refreshes
-  Ryotunes and Ryoport in sequence under the same database lock. Each
+  Ryotunes, Ryoport and RyoManager in sequence under the same database lock. Each
   package keeps its upstream bytes and receives a Ryoku signature. Frozen
   release snapshots stay unchanged.
 - The Hub and Ryostore use `ryoku-host apps ryoku install|update <app>`
@@ -255,10 +267,7 @@ for an explicit channel downgrade; DNF targets the exact EVR served by the
 selected repository.
 
 After the desktop is back, the update refreshes the Ryoku vault
-(`ryoku vault refresh`, see [vault.md](vault.md)) whether Hyakki is installed
-or not. Hyakki needs no refresh step of its own: its index refreshes by content
-hash before the next query, so the vault and config changes reach it the next
-time someone asks. The refresh is best effort and never fails the desktop
+(`ryoku vault refresh`, see [vault.md](vault.md)). The refresh is best effort and never fails the desktop
 update.
 
 ### Filtered DNS
@@ -503,7 +512,7 @@ network reports what did not land and the update moves on. `ryoku verify`
 answers the same diff read-only, so two machines can be compared line by line.
 
 [Ryoni](https://github.com/Ryoku-dev/ryoni) is an optional app with its own
-releases. On Arch and CachyOS, **Installed apps → Ryoku apps** manages the
+releases. On Arch and CachyOS, **Apps → Ryoku apps** manages the
 package. Upgrading the desktop leaves installation of the assistant up to you.
 
 ### Upgrading from Oni on Hyperion

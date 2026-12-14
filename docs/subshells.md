@@ -232,7 +232,7 @@ Desktop-wide shortcuts stay Ryoku's under every item and every mix of parts:
 - Super+K opens the cheatsheet.
 - Super+Escape opens quick settings.
 - `ryoku-shell power` opens the power menu.
-- Alt+Space opens the Hyakki bar.
+- Alt+Space opens Quick Ask.
 
 ## Contributions
 

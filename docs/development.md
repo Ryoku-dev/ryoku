@@ -14,6 +14,9 @@ Edit the repo, deploy, test on the running system.
   `~/.config` from a checkout (it runs `ryoku/shell/deploy.sh`); on an installed
   system `ryoku materialize` copies the base config in. Never edit `~/.config`
   and copy back.
+- Run `ryoku/shell/deploy.sh --commands-only` from a development checkout to
+  rebuild the user-local `ryoku` CLI and refresh the Super+K command catalog
+  together. This leaves the running desktop and other configuration alone.
 - **Shaders:** a `.frag` needs `qsb --qt6 -o <name>.frag.qsb <name>.frag` beside
   it, and the compiled `.qsb` is committed. Quickshell reads a shader file once
   per process, so a rebuilt `.qsb` needs the surface's process restarted; a QML
@@ -65,7 +68,14 @@ After displayed copy changes, regenerate translations by dispatching the
   dir away from `/var/lib/ryoku`. A test against the real session stays behind
   its opt-in switch (`RYOKU_LIVE_DBUS`, `RYOKU_KEYRING_E2E`,
   `RYOKU_KEYRING_INTEROP`) and calls `useLiveSession(t)` after the check.
-- QML: `qmllint` when available.
+- QML: `qmllint` when available. After a change to the parts library or
+  Settings, `tests/ui/style-faults.sh` draws every Settings page in the four
+  styles and fails on words that overlap, spill or leave their shape.
+  `tests/ui/shell-style-faults.sh` does the same for the shell's own panels (it
+  needs `weston`); `SHELL_STYLE_ONLY=osd,sidebar` draws only those.
+  `tests/ui/qml-loads.sh` compiles every QML file of the shell and Settings, opened
+  or not: run it after changing a part others use, and give it the store's folder to
+  check the store shells too.
 - Test behavior, not just that it parses. Exercise the actual change on the
   running system.
 
@@ -162,8 +172,8 @@ Where a change lives decides whether, and how, it reaches an installed machine.
   For a developer checkout, keep the working tree and its recorded path.
   Change only `RYOKU_CHANNEL=hyperion` to `RYOKU_CHANNEL=unstable-dev` in
   `~/.config/environment.d/ryoku.conf` and verify with `ryoku channel --json`.
-  Review local package holds before installing a new compositor. Ryotunes
-  and Ryoport still publish v2 from their own `hyperion` branches.
+  Review local package holds before installing a new compositor. The
+  apps with their own repositories use `unstable-dev` too.
 - **The installer (`installation/`)** runs once from the ISO. Fixes here reach
   only new installs from a new ISO, never an existing machine.
 - **Package-set additions (`system/packages/`)** are pacstrapped at install.
@@ -354,7 +364,10 @@ release fast-forwards it).
   (`RYOKU_RELEASE_PUSH=1`, onto a commit `origin/unstable-dev` carries), is
   never rewritten or deleted; shellcheck with CI's flags when installed; subjects
   of 72 characters or fewer; PKGBUILD dependencies resolve and the vendored
-  window-manager seam copies match when a push touches them.
+  window-manager seam copies match when a push touches them; the four style
+  files match what is generated from them, `tests/ui/style-faults.sh` passes
+  when a push touches the styles, the parts library or Settings, and
+  `tests/ui/shell-style-faults.sh` when it touches the shell or `ryoku/ui`.
 
 One logical change per commit. Update the matching `CHANGELOG.md` in the area you
 touched, and keep the change documented where future readers will look.

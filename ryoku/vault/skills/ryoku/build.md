@@ -105,19 +105,8 @@ The Go command surfaces live in these checkout paths:
 | `ryoku` | `ryoku/cli/` |
 | `ryoku-shell` | `ryoku/shell/ipc/` |
 | `ryoku-wm-<name>` and the shared provider contract | `ryoku/wm/` |
-| `hyakki`, `oni`, `hyakki-app`, and `oni-surface` | `ryoku/hyakki/` (internal Go module `ryoku-rashin`) |
 
-When Hyakki is on, ask its cited index before opening files:
-
-```bash
-hyakki search "how does this work?"
-hyakki find <symbol>
-hyakki def <symbol>
-hyakki outline <path>
-hyakki references <symbol>
-```
-
-Without Hyakki, start from the shipped
+Before opening files, start from the shipped
 `~/.local/share/ryoku/vault/ryoku-repo.md` map. Grep is for an exact literal or
 regular expression after the location is known.
 

@@ -26,6 +26,16 @@ section ids from before the rebuild still resolve through the alias table in
 and `desktop-scene` open the Stage Editor instead. Escape steps back (out of
 search, then out of the page) and then closes Ryoku Settings.
 
+## RyoManager
+
+`ryomanager` manages the machine itself; `ryomanager --page <page>` opens one
+page. `storage/drives` draws every drive: create, name, letter (`E:` opens at
+`/mnt/E`), resize, format, check and safely remove. `storage/folders` finds what
+fills a drive and `storage/apps` updates and removes apps. `connections` marks
+suspicious connections in red and can cut or block them. `processes`, `services`,
+`startup`, `power` and `history` cover the rest. `ryoku-manager --help` lists the
+same reads and changes as commands, except changes to volumes.
+
 ## The Settings pages
 
 The rail lists nine categories; each holds the pages below, in this order.
@@ -60,11 +70,13 @@ search keywords and the alias table for old ids live in
 | Connections | Bluetooth | `bluetooth` | pairing and Bluetooth devices |
 | Connections | Phone | `phone` | the paired Android phone (KDE Connect, mirroring, webcam) |
 | Apps | Default apps | `default-apps` | the browser, terminal, editor, file manager and other default roles |
-| Apps | Startup apps | `startup-apps` | autostart, session and login behaviour, environment variables |
+| Apps | Ryoku apps | `ryoku-apps` | every app Ryoku makes: install, update or remove Ryotunes, Ryoport and Ryoni; RyoManager and Ryostore are built in |
+| Apps | Installed apps | `installed-apps` | app sizes, updates and removal. Opens RyoManager (Storage, Apps) |
+| Apps | At sign-in | `startup-apps` | apps and commands started at sign-in, session variables. Opens RyoManager (Startup) |
 | Apps | Terminal | `terminal` | the login shell, the prompt, the fastfetch splash |
 | Apps | Screen capture | `screen-capture` | screenshots and screen recording |
 | Apps | Voice typing | `voice-typing` | dictation |
-| Apps | Add-ons | `add-ons` | Ryostore add-ons, shell plugins and bundles |
+| Apps | Add-ons | `add-ons` | the shell plugins on this computer: turn on, place, configure, update, remove |
 | Accounts | Users | `users` | the people on this computer, their pictures and permissions, and profile accounts |
 | Accounts | Sign-in & security | `sign-in` | the keyring, fingerprint, security keys |
 | System | Power & battery | `power` | power mode, battery and charge limit, power saver, the idle timers (dim, lock, screen off, sleep), CPU tuning |
@@ -92,11 +104,11 @@ the Shadows section on the same page.
 
 ## Installable profiles
 
-Profile discovery starts in **Ryostore > Profiles**. **Install** places the
-official profile definition. **Create account** then opens **Ryoku Settings >
-Accounts > Users > Create a profile account**, where the user chooses the separate
-standard account, tools and extra packages, reviews the complete plan, and
-approves it.
+Ryostore does not offer profiles at the moment. **Ryoku Settings > Accounts >
+Users > Account profiles** shows only on a computer that already has a profile
+installed, or an account made from one. **Create a profile account** there lets the
+user choose the separate standard account, tools and extra packages, review the
+complete plan, and approve it.
 
 An applied profile account has a Profile tools section on its Users card:
 
@@ -120,16 +132,16 @@ Quick settings, ryoshot, and Ask are outside Ryoku Settings. Reach them here:
 | Intent | GUI surface | How to open | The command behind it |
 |---|---|---|---|
 | Change wallpaper or theme | Wallpaper picker | Super+W | `ryogami wallpaper ui` (picker), `ryogami wallpaper set\|next\|random` |
-| Pick the subshell or bar style | Ryoku Settings > Desktop > Bar | `ryoku-shell hub open bar` | `ryostore install <subshells\|barstyles> <id>`, then `ryoku-shell barstyle <id>` |
+| Pick the subshell or bar style | Ryoku Settings > Appearance > Bar (only the ones on this computer) | `ryoku-shell hub open bar` | `ryoku-shell barstyle <id>` |
+| Get more subshells, bars, docks, lock screens, colour themes, widgets or terminal greetings | Ryostore, or Open Ryostore on the matching Settings page | `ryostore open` | `ryostore install <category> <id>` |
 | The active item's own settings (bar layout, modules, look) | Its settings window: Ryoku Settings > Desktop > Bar > Open its settings, or the item's own click (Orpheus: left-click its 力 logo) | only while that item is active | the call desktop.md lists for it, e.g. `ryoku-shell ipc call orpheus settings ""`, `ryoku-shell ipc call kairos settings`, `ryoku-shell ipc call qsbar settings ""` |
 | QS Bar layout and widgets (while QS Bar is active) | QS Bar Settings | the bar's launcher mark, or `ryoku-shell ipc call qsbar settings <route>` | `ryoku-shell ipc call qsbar ...` (see bar.md) |
 | Dock | Stage Editor (Super+Shift+D), Dock section; Ryoku Settings > Desktop > Bar > Parts it brings > Dock design lands there too | `ryoku-shell ipc call desktop editSection dock ""` | `ryoku-shell dock ...` (see bar.md) |
 | Launch an app | App launcher | Super+Space | the shell launcher (Ryoku Settings > Desktop > App launcher tunes it and picks launchers installed items provide) |
 | System activity, connections, levels, and session actions | Quick settings (its look is picked in Ryoku Settings > Desktop > Quick settings) | Super+Escape | `ryoku-shell quicksettings` |
 | Screenshots and recordings | ryoshot capture bar | Super+Shift+S | `ryoku-shell screenshot` |
-| Read-only system answers, web search and downloads | Hyakki bar | Alt+Space | `hyakki ask <question>`, `ryoku-shell ask web`, `ryoku-shell ask downloads` |
-| Native conversations and tool-using sessions | Hyakki app, Agents destination | Super+Alt+Space | `hyakki open` (`hyakki-app`, app id `dev.ryoku.Hyakki`) |
-| Install or create a separate account profile | Ryostore > Profiles, then Ryoku Settings > Accounts > Users | open Ryostore, choose Profiles | `ryostore settings profiles <id>` hands off to Ryoku Settings' `users fromProfile` IPC |
+| Web search and downloads | Quick Ask | Alt+Space | `ryoku-shell ask web`, `ryoku-shell ask downloads` |
+| Create an account from an installed profile | Ryoku Settings > Accounts > Users, Account profiles | `ryoku-shell hub open users` | `ryostore settings profiles <id>` hands off to Ryoku Settings' `users fromProfile` IPC |
 
 An item that is installed but not active is not loaded, so its settings window
 and IPC target do not exist; the Bar page offers Use for it instead. QS Bar

@@ -8,7 +8,7 @@ description: >
   rules, keybinds, monitors, gaps, borders, the bar, subshells, bar styles, the
   dock, bar widgets, plugins, themes, wallpaper, colours, night light, idle,
   lock screen, and user-facing ryoku commands (ryoku, ryoku-shell, ryoku-hub,
-  ryogami, hyakki). Read the vault first; act through commands, not by editing
+  ryogami). Read the vault first; act through commands, not by editing
   shipped files.
 ---
 
@@ -152,15 +152,7 @@ ryoku-shell ipc call qsbar catalog        # QS Bar's widgets, only while QS Bar 
 ryogami wallpaper --help
 ```
 
-When Hyakki is on, use its cited project index to find WHERE a setting is read:
-
-```bash
-hyakki search "bar position setting"
-hyakki find barShellStyle
-hyakki references barShellStyle
-```
-
-When Hyakki is off or absent, start from the pre-indexed
+To find WHERE a setting is read, start from the pre-indexed
 `~/.local/share/ryoku/vault/ryoku-repo.md` source map. Never edit a generated
 vault map; edit the real path `desktop.md` names.
 

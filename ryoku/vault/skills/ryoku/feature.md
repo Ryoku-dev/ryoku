@@ -72,16 +72,7 @@ Author it under `~/Documents/ryoku-plugins/<id>/` (R1). Never write into
 ### 5. Learn the host's own patterns first
 
 Before inventing a settings row or poll timer, see how the shipped widgets and
-installed plugins do it. When Hyakki is on, use its cited project index:
-
-```bash
-hyakki search "poll interval bar widget"
-hyakki find <name>
-hyakki def <name>
-hyakki references <name>
-```
-
-Without Hyakki, start from
+installed plugins do it. Start from
 `~/.local/share/ryoku/vault/ryoku-repo.md` and the paths in `desktop.md`.
 Structural answers come from the index or map first; grep is for exact strings.
 

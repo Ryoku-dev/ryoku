@@ -1,9 +1,7 @@
 # Ryoku vault
 
 The Ryoku vault is the machine map shared by coding agents on a Ryoku desktop.
-It belongs to Ryoku core and works without Hyakki installed or enabled. Hyakki
-can read and index it when the user turns Hyakki on, but it does not own the
-vault.
+It belongs to Ryoku core and needs no other program.
 
 ## Paths
 
@@ -11,8 +9,10 @@ The live vault is `$XDG_DATA_HOME/ryoku/vault/`, normally
 `~/.local/share/ryoku/vault/`. The desktop package ships its read-only source
 assets under `/usr/share/ryoku/vault/`:
 
-- `wiki/` is the plain-language Ryoku guide set.
-- `skills/ryoku/` is the desktop operation skill linked into supported harnesses.
+- `wiki/` is the plain-language Ryoku guide set. `wiki/styles/<style>/` holds the
+  pages and the style file of each of the four styles, copied from `docs/`.
+- `skills/ryoku/` is the desktop operation skill and `skills/ryoku-styles/` the
+  one for drawing UI in the four styles; both are linked into supported harnesses.
 - `ryoku-repo.md` is a source-tree map generated while the package still has the
   checkout.
 
@@ -43,7 +43,8 @@ Prose outside the fence remains.
 `memory/`, `journal/`, and any other user files are not generated. Agents and
 users own them. `journal/` uses dated files such as `2026-11-10.md`; `memory/`
 holds durable facts worth carrying between sessions. The wiki mirror is
-read-only and follows the package on refresh.
+read-only and follows the package on refresh. A machine that runs a source
+checkout has no `wiki/styles/`; read `docs/` there.
 
 ## Harness pointers and skill links
 
@@ -61,8 +62,9 @@ Wiring does not create a new harness home. The block is fenced by
 is stable and user prose remains untouched. Wiring also removes the old
 `ryoku-rashin` pointer block.
 
-The shipped `ryoku` skill is linked into the existing Claude, Codex, omp,
-`~/.agents`, and `~/.hermes` skill parents. An old skill symlink is repointed to
+The shipped `ryoku` and `ryoku-styles` skills are linked into the existing Claude,
+Codex, omp, `~/.agents`, and `~/.hermes` skill parents. The list is `skillNames`
+in `ryoku/cli/internal/vault/wire.go`. An old skill symlink is repointed to
 the core-owned source. A real file or foreign skill directory is never replaced.
 
 `ryoku vault unwire` removes the pointer blocks and owned skill links, then
@@ -79,7 +81,7 @@ reported but never blocks `ryoku update`.
 Use `ryoku vault repo-index <checkout> <output>` to generate the same source map
 from an installed CLI. Data package recipes do not build that CLI, so they call
 the small `ryoku/vault/repo-index` build helper while the checkout is available,
-then ship the result with the wiki and skill.
+then ship the result with the wiki and the skills.
 
 ## Migration from Rashin 1
 
