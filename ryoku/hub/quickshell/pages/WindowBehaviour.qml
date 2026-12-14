@@ -43,6 +43,7 @@ Item {
     Component.onCompleted: {
         var had = !!Changes.stores.outputtiling;
         root.ensureTiling();
+        Changes.ensureStore("app-rules", Qt.resolvedUrl("../components/app-rules/RuleStore.qml"));
         if (had)
             Changes.stores.outputtiling.load();
     }

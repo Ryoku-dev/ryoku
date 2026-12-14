@@ -14,7 +14,8 @@ end
 -- it reads as a floating panel; the work-area clamp keeps it clear of the bar
 -- and frame and off small monitors.
 local function fit_page_to_work_area(win)
-    if not win or win.class ~= "ryoku-hub" then return end
+    -- in a tile it takes the tile's size
+    if not win or win.class ~= "ryoku-hub" or not win.floating then return end
     local mon = win.monitor
     if not mon then return end
     local scale = mon.scale or 1

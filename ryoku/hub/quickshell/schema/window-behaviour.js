@@ -75,6 +75,10 @@ var rows = [
       detail: "Apps that open maximised start as a tiled window inside your gaps",
       keywords: ["maximize", "maximise", "tame", "fullscreen on open"], control: "toggle",
       bind: d("windows.tameMaximizeOnOpen") },
+    { id: "settings-tiled", section: "new-windows", label: "Open Settings in a tile",
+      detail: "Settings sits beside your other windows instead of floating above them, from the next time you open it",
+      keywords: ["tile", "tiled", "tiling", "float", "floating", "settings window", "hub"], control: "toggle",
+      bind: { store: "app-rules", key: "settingsTiled", fallback: false }, "default": false, needs: { cap: "windowRules" } },
 
     { id: "focus-follows", section: "focus", label: "Which window gets focus",
       detail: "Focus follows the pointer as it moves, or waits for a click",

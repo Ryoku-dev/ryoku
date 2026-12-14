@@ -595,6 +595,25 @@ function canonical(v) {
 
 // the rule store's value: one list of { windowRules: record } and { appOverrides: record },
 // so an undo puts back only the records its change touched
+// Settings' own window: each window manager floats it, so a Tiled rule of the person's is all
+// it takes to open it in a tile. the last rule for it decides, as it does when they apply
+function settingsMode(r) {
+    return !!r && !r.title && /^\^?\(?ryoku-hub\)?\$?$/.test(String(r["class"] || ""))
+        && (r.action === "tile" || r.action === "float");
+}
+
+function settingsTiled(windowRules) {
+    var mine = (windowRules || []).filter(settingsMode);
+    return mine.length > 0 && mine[mine.length - 1].action === "tile";
+}
+
+function withSettingsTiled(windowRules, on) {
+    var out = (windowRules || []).filter(function (r) { return !settingsMode(r); }).map(clone);
+    if (on)
+        out.push({ "class": "^(ryoku-hub)$", "title": "", "action": "tile", "value": "" });
+    return out;
+}
+
 function tagged(windowRules, appOverrides) {
     return (windowRules || []).map(function (r) { return { windowRules: canonical(r) }; })
         .concat((appOverrides || []).map(function (r) { return { appOverrides: canonical(r) }; }));

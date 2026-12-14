@@ -53,9 +53,11 @@ end
 
 local monitor = { x = 0, y = 0, width = 1920, height = 1080, scale = 1,
     reserved = { left = 0, top = 0, right = 0, bottom = 0 } }
-handlers["window.open"]({ class = "ryoku-hub", title = "Configuración de Ryoku", address = "0x1", monitor = monitor })
+handlers["window.open"]({ class = "ryoku-hub", title = "Configuración de Ryoku", address = "0x1", monitor = monitor, floating = true })
 assert(#dispatched == 2, "the Hub page is not fitted when its title is translated")
-handlers["window.open"]({ class = "org.quickshell", title = "Ryoku Settings", address = "0x2", monitor = monitor })
+handlers["window.open"]({ class = "org.quickshell", title = "Ryoku Settings", address = "0x2", monitor = monitor, floating = true })
 assert(#dispatched == 2, "a window titled Ryoku Settings without the Hub app id was fitted")
+handlers["window.open"]({ class = "ryoku-hub", title = "Ryoku Settings", address = "0x3", monitor = monitor, floating = false })
+assert(#dispatched == 2, "a tiled Settings window was resized, which moves the split")
 
 print("hyprland-window-rules: OK")

@@ -154,6 +154,15 @@ eq(JSON.stringify(t1) === JSON.stringify(t2), true, "a record read back in anoth
 eq(R.untagged(t1, "appOverrides"), [{ class: "mpv", opacity: 0.8, title: "" }], "each half comes back alone");
 eq(R.untagged(t1, "windowRules").length, 1, "and the other half too");
 
+// Settings in a tile is one rule among the others
+const other = { class: "mpv", title: "", action: "float", value: "" };
+const tiled = R.withSettingsTiled([other], true);
+eq(R.settingsTiled([other]), false, "Settings floats without a rule of its own");
+eq(R.settingsTiled(tiled), true, "a Tiled rule puts Settings in a tile");
+eq(R.settingsTiled([{ class: "ryoku-hub", title: "", action: "tile", value: "" }]), true, "a rule made on the App rules page counts too");
+eq(R.settingsTiled(tiled.concat([{ class: "^(ryoku-hub)$", title: "", action: "float", value: "" }])), false, "the last rule decides");
+eq(R.withSettingsTiled(R.withSettingsTiled(tiled, true), false), [other], "turning it off leaves the other rules alone");
+
 if (failed > 0) {
     console.log(failed + " failed");
     process.exit(1);
