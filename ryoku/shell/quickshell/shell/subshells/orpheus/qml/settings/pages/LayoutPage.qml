@@ -143,6 +143,18 @@ Item {
         root.commit(next);
     }
 
+    // Every move rebuilds the chips, so the moved one takes the keyboard again.
+    function focusChip(id) {
+        for (let lane = 0; lane < laneRepeater.count; ++lane) {
+            const chips = laneRepeater.itemAt(lane).chipRepeater;
+            for (let index = 0; index < chips.count; ++index) {
+                const chip = chips.itemAt(index);
+                if (chip && chip.moduleId === id)
+                    chip.forceActiveFocus(Qt.TabFocusReason);
+            }
+        }
+    }
+
     function handleKey(lane, id, event) {
         if (event.key === Qt.Key_Delete || event.key === Qt.Key_Backspace) {
             root.removeFromLane(lane, id);
@@ -167,6 +179,8 @@ Item {
             root.addToHome(id);
             event.accepted = true;
         }
+        if (event.accepted)
+            Qt.callLater(root.focusChip, id);
     }
 
     function insertionIndex(panel, pointerX, pointerY) {

@@ -74,7 +74,10 @@ Item {
     function stepVolume(steps) {
         if (!sinkAudio || steps === 0)
             return;
-        sinkAudio.volume = Math.max(0, Math.min(1, volume + steps * Audio.volumeStep / 100));
+        // a volume boosted past 100% stays until it is scrolled down
+        const now = Number(sinkAudio.volume) || 0;
+        sinkAudio.volume = Math.max(0, Math.min(Math.max(1, now),
+            now + steps * Audio.volumeStep / 100));
     }
 
     function hit(item, pointX) {

@@ -464,7 +464,10 @@ Item {
         scene.hoverSwitchedAt = 0;
         if (recentHoverSwitch)
             return;
-        if (scene.cardKey === value)
+        // a second tray app, or another controls page, changes the open card
+        const opened = Object.assign({ page: "home" }, scene.cardArgs);
+        const asked = args || {};
+        if (scene.cardKey === value && Object.keys(asked).every(name => asked[name] === opened[name]))
             scene.closeCard();
         else
             scene.openCard(value, anchorItem, args);

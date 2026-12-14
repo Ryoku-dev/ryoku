@@ -103,6 +103,8 @@ FocusScope {
     }
 
     function runSelected() {
+        if (!root.engine.current())
+            return;
         const row = root.engine.selectedRow;
         if (row) {
             root.engine.run(row, null);

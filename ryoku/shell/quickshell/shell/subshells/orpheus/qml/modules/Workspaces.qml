@@ -53,8 +53,11 @@ Item {
             if (workspace.special === true)
                 continue;
             if (outputsReported && scene.screenName.length > 0
-                    && String(workspace.output || "") !== scene.screenName)
+                    && String(workspace.output || "") !== scene.screenName) {
+                // padded() leaves this number to its own screen
+                parts.push(field(workspace.name || workspace.id));
                 continue;
+            }
 
             const key = workspace.id !== undefined ? workspace.id : workspace.name;
             let count = Math.max(0, Number(workspace.windows) || 0);
@@ -101,13 +104,16 @@ Item {
         }
 
         const shown = [];
+        const elsewhere = ({});
         for (let index = 0; index < live.length; ++index) {
             const workspace = live[index];
             if (workspace.special === true)
                 continue;
             if (outputsReported && scene.screenName.length > 0
-                    && String(workspace.output || "") !== scene.screenName)
+                    && String(workspace.output || "") !== scene.screenName) {
+                elsewhere[String(workspace.name || workspace.id)] = true;
                 continue;
+            }
 
             const key = workspace.id !== undefined ? workspace.id : workspace.name;
             let count = Math.max(0, Number(workspace.windows) || 0);
@@ -150,15 +156,15 @@ Item {
             return leftIndex - rightIndex;
         });
         return S.Prefs.workspaceShowEmpty && Wm.workspaceModel === "fixed"
-            ? root.padded(shown) : shown;
+            ? root.padded(shown, elsewhere) : shown;
     }
 
 
     // A fixed workspace model numbers its slots, yet only the ones in use are
     // reported. Fill the holes, plus (unless workspaceSpare is off) one fresh slot
     // after the last occupied one, so empty workspaces show the way the setting
-    // promises.
-    function padded(shown) {
+    // promises. A number another screen holds is not empty, so it gets no slot.
+    function padded(shown, elsewhere) {
         const byNumber = ({});
         let last = 0;
         for (let index = 0; index < shown.length; ++index) {
@@ -170,10 +176,17 @@ Item {
         }
         if (last === 0)
             return shown;
-        const end = S.Prefs.workspaceSpare && byNumber[last].occupied ? last + 1 : last;
+        let end = last;
+        if (S.Prefs.workspaceSpare && byNumber[last].occupied) {
+            do
+                ++end;
+            while (elsewhere[String(end)]);
+        }
         const filled = [];
         for (let number = 1; number <= end; ++number) {
             const row = byNumber[number];
+            if (!row && elsewhere[String(number)])
+                continue;
             filled.push(row ? Object.assign({}, row, { number: number }) : {
                 key: String(number),
                 label: String(number),

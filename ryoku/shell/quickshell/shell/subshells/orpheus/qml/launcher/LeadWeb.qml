@@ -13,7 +13,8 @@ LeadGeneric {
     readonly property var answer: {
         void Launcher.Dispatcher.revision;
         const web = Launcher.Dispatcher.registry["web"];
-        return web && web.answer && web.answer.available === true ? web.answer : null;
+        return web && web.liveQuery === root.query && web.answer && web.answer.available === true
+            ? web.answer : null;
     }
 
     title: root.query.length > 0 ? Engines.parseBang(root.query).query || root.query : ""

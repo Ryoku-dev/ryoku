@@ -66,6 +66,11 @@ FocusScope {
             root.accepted(input.text);
             event.accepted = true;
         }
+        // or the bar's own Escape shortcut takes the key and closes the card
+        Keys.onShortcutOverride: event => {
+            if (event.key === Qt.Key_Escape)
+                event.accepted = true;
+        }
         Keys.onEscapePressed: event => {
             root.cancelled();
             input.focus = false;

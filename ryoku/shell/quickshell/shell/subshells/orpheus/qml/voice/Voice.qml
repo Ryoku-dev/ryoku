@@ -140,7 +140,8 @@ Item {
     }
 
     function syncAudioClaim() {
-        AudioBars.setActive(root, root.visible && root.voiceState === "media" && Media.playing);
+        AudioBars.setActive(root, root.visible && !root.audioHeld
+            && root.voiceState === "media" && Media.playing);
     }
 
     onVoiceStateChanged: {
@@ -148,6 +149,8 @@ Item {
         syncAudioClaim();
     }
     onVisibleChanged: syncAudioClaim()
+    readonly property bool audioHeld: scene.autoHidden || K.Style.still
+    onAudioHeldChanged: syncAudioClaim()
     onNoticeVersionChanged: {
         scheduleExpiry();
         if (newestArrival > 0 && !Notifs.dnd && displayState === "notice")
@@ -306,8 +309,14 @@ Item {
         onMiddleClicked: if (Media.present) Media.toggle()
         wheelSteps: true
         onWheel: steps => root.cyclePage(steps)
-        onHoveredChanged: if (S.Prefs.hoverOpen)
-            root.scene.hoverCard(root.page, root, hovered)
+        // the page can change under the pointer; leaving must name the one entered
+        property string hoverPage: ""
+        onHoveredChanged: {
+            if (hovered)
+                hoverPage = S.Prefs.hoverOpen ? root.page : "";
+            if (hoverPage.length > 0)
+                root.scene.hoverCard(hoverPage, root, hovered);
+        }
     }
 
     K.Hint {

@@ -1,0 +1,155 @@
+import QtQuick
+import QtTest
+import Quickshell
+import "subshells/orpheus/qml/kit" as K
+import "subshells/orpheus/qml/launcher" as L
+import "subshells/orpheus/qml/modules" as M
+import "subshells/orpheus/qml/settings" as S
+import "modules/launcher/shared/Singletons" as LS
+
+// Small behaviours of the Orpheus bar that broke without any error: a button a
+// list row covered, Escape closing the card under a text field, Enter running
+// a result of the previous search, a launcher left without its providers, and
+// empty slots for workspaces that live on another screen.
+ShellRoot {
+    FloatingWindow {
+        id: window
+        visible: true
+        implicitWidth: 400
+        implicitHeight: 300
+        color: "black"
+
+        Shortcut {
+            id: cancel
+            property int hits: 0
+            sequences: [StandardKey.Cancel]
+            onActivated: ++hits
+        }
+
+        Item {
+            id: stage
+            anchors.fill: parent
+
+            K.ListRow {
+                id: row
+                property int hits: 0
+                width: 380
+                title: "Network"
+                onClicked: ++hits
+                K.Button {
+                    id: button
+                    property int hits: 0
+                    text: "Disconnect"
+                    onClicked: ++hits
+                }
+            }
+            K.TextField { id: field; y: 120; width: 200 }
+            M.Workspaces {
+                id: workspaces
+                y: 200
+                lane: "left"
+                scene: QtObject {
+                    property string screenName: ""
+                    function toggleOverview() { }
+                }
+            }
+            L.Engine { id: engine }
+        }
+
+        component Fake: QtObject {
+            property string providerId: "probe"
+            property string prefix: "~"
+            property bool defaultProvider: false
+            property var rows: []
+            function query(text, prefix) { return rows; }
+        }
+        Fake { id: first }
+        Fake { id: second }
+
+        TestCase {
+            id: tests
+            name: "OrpheusBehaviour"
+            // windowShown is set only by qmltestrunner
+            when: ready
+            property bool ready: false
+            property Timer settle: Timer {
+                running: true
+                interval: 500
+                onTriggered: tests.ready = true
+            }
+
+            function test_rowButton() {
+                mouseClick(button);
+                compare(button.hits, 1);
+                compare(row.hits, 0);
+                mouseClick(row, 20, 20);
+                compare(row.hits, 1);
+            }
+
+            function test_escapeStaysInField() {
+                mouseClick(field);
+                keyClick(Qt.Key_Escape);
+                compare(cancel.hits, 0);
+                keyClick(Qt.Key_Escape);
+                compare(cancel.hits, 1);
+            }
+
+            function test_providerFallback() {
+                LS.Dispatcher.register(first);
+                LS.Dispatcher.register(second);
+                LS.Dispatcher.unregister(second);
+                verify(LS.Dispatcher.registry["probe"] === first);
+                compare(LS.Dispatcher.prefixes["~"], "probe");
+                LS.Dispatcher.unregister(first);
+                verify(LS.Dispatcher.registry["probe"] === undefined);
+            }
+
+            function test_staleRows() {
+                LS.Dispatcher.register(first);
+                first.rows = [{ id: "old", title: "old", actions: [] }];
+                engine.active = true;
+                engine.query = "~a";
+                verify(engine.current());
+                compare(engine.resultCount, 1);
+
+                first.rows = [];
+                LS.Dispatcher.setBusy("probe", true);
+                engine.query = "~ab";
+                verify(!engine.current());
+                compare(engine.resultCount, 1);
+
+                first.rows = [{ id: "new", title: "new", actions: [] }];
+                LS.Dispatcher.setBusy("probe", false);
+                verify(engine.current());
+                compare(engine.selectedRow.id, "new");
+                engine.active = false;
+                LS.Dispatcher.unregister(first);
+            }
+
+            function test_workspaceOnAnotherScreen() {
+                const used = label => ({ label: label, occupied: true });
+                const labels = workspaces.padded([used("1"), used("4")], { "2": true, "5": true })
+                    .map(slot => slot.label).join(" ");
+                compare(labels, S.Prefs.workspaceSpare ? "1 3 4 6" : "1 3 4");
+            }
+
+            function test_newerWriteReplacesOlder() {
+                S.Prefs._send("orpheus.probe", 1, "probe");
+                S.Prefs._send("orpheus.probe", 2, "probe");
+                const held = Object.values(S.Prefs._inflight).filter(entry => entry.key === "probe");
+                compare(held.length, 1);
+                compare(held[0].value, 2);
+            }
+
+            function cleanup() {
+                if (qtest_results.failed)
+                    console.log("failed: " + qtest_results.functionName);
+            }
+
+            function cleanupTestCase() {
+                console.log(qtest_results.failCount === 0 ? "ORPHEUS-BEHAVIOUR-PROBE-PASS"
+                    : "ORPHEUS-BEHAVIOUR-PROBE-FAIL");
+            }
+        }
+    }
+}

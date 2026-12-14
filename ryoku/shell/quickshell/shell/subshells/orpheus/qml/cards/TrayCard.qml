@@ -207,8 +207,11 @@ K.Sheet {
             syncArgs();
     }
     onMenuTreeChanged: validatePath()
-    onCurrentItemChanged: {
-        if (!shown || !menuService || currentItem)
+    // currentItem falls back to the last item seen, so ask the tray itself
+    readonly property bool appGone: shown && menuService.length > 0
+        && itemForService(menuService) === null
+    onAppGoneChanged: {
+        if (!appGone)
             return;
         if (overflowMode) {
             menuService = "";
@@ -259,7 +262,7 @@ K.Sheet {
                     required property int index
                     required property var modelData
                     readonly property string source: root.iconSource(modelData)
-                    readonly property bool hasMenu: modelData && modelData.menu !== null
+                    readonly property bool hasMenu: !!(modelData && modelData.menu)
 
                     width: pageColumn.width
                     height: K.Style.rowH

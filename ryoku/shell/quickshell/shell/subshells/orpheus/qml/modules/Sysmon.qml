@@ -33,9 +33,12 @@ Item {
     implicitHeight: K.Style.barH
     height: K.Style.barH
 
+    // By choice, not by what shows: a temperature or graphics reading appears
+    // only once a sample has found its sensor. Kept through auto-hide too, as
+    // letting go clears the numbers and the bar would come back without them.
     function syncClaims() {
-        Sysinfo.setActive(root, root.visible && root.present);
-        StatsFeed.setActive(root, root.visible && root.present && root.wantsStats);
+        Sysinfo.setActive(root, root.selected.length > 0);
+        StatsFeed.setActive(root, root.wantsStats);
     }
 
     function iconFor(id) {
@@ -94,8 +97,7 @@ Item {
         return parts.join(", ");
     }
 
-    onVisibleChanged: syncClaims()
-    onPresentChanged: syncClaims()
+    onSelectedChanged: syncClaims()
     onWantsStatsChanged: syncClaims()
     Component.onCompleted: syncClaims()
     Component.onDestruction: {

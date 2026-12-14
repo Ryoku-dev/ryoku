@@ -104,6 +104,8 @@ Item {
     property string _signature: ""
     property string _prefer: ""
     property bool _queued: false
+    // the rows on screen still answer an earlier query
+    property bool _stale: false
     // the selection rides the top result until the user moves it, so a row an
     // async provider adds above (the calculator) takes it
     property bool _followTop: true
@@ -201,7 +203,9 @@ Item {
         }
         // an async provider still searching the same route keeps its last rows,
         // so the level does not dip and refill between keystrokes
-        if (next.length === 0 && engine.busy && token === engine._token && engine._rows.length > 0)
+        engine._stale = next.length === 0 && engine.busy && token === engine._token
+            && engine._rows.length > 0;
+        if (engine._stale)
             return;
         engine._token = token;
         engine._section = section;
@@ -271,6 +275,14 @@ Item {
         engine.stepped();
     }
 
+    // Whether the rows answer what is typed now. Enter asks first, or fast typing
+    // runs a result of the previous words.
+    function current() {
+        if (engine._queued || engine._stale)
+            engine.evaluate();
+        return !engine._stale;
+    }
+
     function run(row, action) {
         if (!row)
             return false;
@@ -295,6 +307,8 @@ Item {
     }
 
     function runIndex(n) {
+        if (!engine.current())
+            return false;
         const index = Number(n) - 1;
         if (index < 0 || index >= engine._rows.length)
             return false;

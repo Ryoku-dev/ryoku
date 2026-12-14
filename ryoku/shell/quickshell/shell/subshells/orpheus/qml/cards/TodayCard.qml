@@ -316,12 +316,18 @@ Item {
                         }
 
                         WheelHandler {
+                            property real turned: 0
                             acceptedDevices: PointerDevice.Mouse | PointerDevice.TouchPad
                             onWheel: event => {
                                 const delta = event.angleDelta.y !== 0
                                     ? event.angleDelta.y : event.pixelDelta.y;
-                                if (delta !== 0)
-                                    root.shiftMonth(delta > 0 ? -1 : 1);
+                                turned += delta;
+                                // one month per notch, also from a touchpad's small steps
+                                while (Math.abs(turned) >= 120) {
+                                    const step = turned > 0 ? 1 : -1;
+                                    turned -= step * 120;
+                                    root.shiftMonth(-step);
+                                }
                                 event.accepted = true;
                             }
                         }

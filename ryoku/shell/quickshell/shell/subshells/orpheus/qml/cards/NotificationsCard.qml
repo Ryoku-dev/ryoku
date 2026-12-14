@@ -327,6 +327,11 @@ K.Sheet {
                                 opacity: collapseProgress
                                 clip: true
 
+                                // a new notification rebuilds this list, and the
+                                // card can close: neither may lose a dismissal
+                                Component.onDestruction: if (collapseAnimation.running)
+                                    Qt.callLater(Notifs.dismiss, notification)
+
                                 function dismiss() {
                                     if (dismissing)
                                         return;

@@ -390,6 +390,11 @@ Singleton {
     function _send(path, value, key) {
         const id = "orpheus-" + (++prefs._nextId);
         const inflight = Object.assign({}, prefs._inflight);
+        // a resend of the older write would land after this one and undo it
+        for (const old in inflight) {
+            if (key === "" || inflight[old].key === key)
+                delete inflight[old];
+        }
         inflight[id] = { path: path, value: value, key: key, sentAt: Date.now(), tries: 1, queued: true };
         prefs._inflight = inflight;
         prefs._write(id, path, value);

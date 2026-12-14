@@ -86,6 +86,8 @@ Item {
 
     Row {
         id: trailingRow
+        // above rowPress, or a button in the row never gets its click
+        z: 1
         anchors.right: parent.right
         anchors.rightMargin: Style.s3
         anchors.verticalCenter: parent.verticalCenter

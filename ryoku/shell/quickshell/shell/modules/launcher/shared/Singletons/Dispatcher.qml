@@ -12,9 +12,13 @@ Singleton {
 
     property var registry: ({})   // id -> provider instance
     property var prefixes: ({})   // prefix char -> provider id
+    // Every loaded provider, oldest first. Two launchers can hold the same id
+    // for a while (a look being switched), and the one that stays must answer.
+    property var loaded: []
     function register(provider) {
         if (!provider || !provider.providerId)
             return;
+        root.loaded = root.loaded.filter(p => p && p !== provider).concat([provider]);
         root.registry[provider.providerId] = provider;
         var p = root.prefixes;
         if (provider.prefix && provider.prefix.length >= 1)
@@ -29,6 +33,7 @@ Singleton {
     }
     function unregister(provider) {
         var id = provider ? String(provider.providerId || "") : "";
+        root.loaded = root.loaded.filter(p => p && p !== provider);
         if (!id || root.registry[id] !== provider)
             return;
 
@@ -50,7 +55,12 @@ Singleton {
                 busy[busyId] = root.busyProviders[busyId];
         root.busyProviders = busy;
         root.busyRevision++;
-        root.notifyAsync();
+
+        var heir = root.loaded.filter(p => p.providerId === id).pop();
+        if (heir)
+            root.register(heir);
+        else
+            root.notifyAsync();
     }
 
     // The provider a prefixed query targets, or "" for the default fan-out.

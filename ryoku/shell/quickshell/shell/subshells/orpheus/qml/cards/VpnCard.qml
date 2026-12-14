@@ -148,8 +148,8 @@ Item {
             const address = publicIpOutput.text.trim();
             const valid = code === 0 && /^[0-9a-fA-F:.]{3,45}$/.test(address);
             root.publicIpFailed = !valid;
-            if (valid)
-                root.publicIp = address;
+            // an address from before the switch must not stand for this route
+            root.publicIp = valid ? address : "";
         }
     }
 
