@@ -43,7 +43,9 @@ Implemented:
   defaults, session, schema and environment
 - every official bind legend row in the config payload, following the niri
   scrolling layout on Ryoku; a chord-by-chord audit against
-  the legend fixed the pin, display-cycle and wheel-workspace bindings
+  the legend fixed the pin, display-cycle and wheel-workspace bindings. Every
+  shared shortcut is bound, with the two pointer drags left to Umbriel itself
+  (`TestEveryShippedShortcutIsBound`)
 - display arrangement and each-display settings, written to `monitors.toml`
 - native overview through the compositor, with live window previews
 - floating defaults at the designed sizes for Ryoku's own apps: Welcome,

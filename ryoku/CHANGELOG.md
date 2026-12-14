@@ -1,6 +1,12 @@
 # Changelog: ryoku/
 
 ## Unreleased
+- **Umbriel's shortcuts match the other window managers.** Super+wheel switches
+  workspaces instead of stepping through columns. Super+H hides a window,
+  Super+Alt+H shows the scratchpad, Super+Ctrl+Page Up and Page Down reorder
+  workspaces, Super+Enter opens your chosen terminal, and Quick settings and the
+  Game Bar open while an app holds the shortcuts. Super+Q asks first where the
+  shell or bar style does.
 - **Workspace shortcuts work on AZERTY, Czech and other layouts whose top row
   types symbols (#1059).** Super, Super+Shift and Super+Alt with a number key
   follow the key on every window manager, and so do your own shortcuts on a

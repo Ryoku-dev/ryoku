@@ -1,6 +1,7 @@
 package main
 
 import (
+	"cmp"
 	"encoding/json"
 	"fmt"
 	"sort"
@@ -10,13 +11,17 @@ import (
 )
 
 // legendCopy overrides the shared catalogue's wording for rows whose action
-// differs on Umbriel. The catalogue's wheel rows are named for workspace
-// switching, but on the scrolling layout they step focus through columns,
-// matching the user's niri setup. Only the legend text changes; the IDs and
-// chords stay the same so rebinds and the other providers are unaffected.
+// differs on Umbriel. Only the legend text changes; the IDs and chords stay the
+// same so rebinds and the other providers are unaffected.
 var legendCopy = map[string]struct{ label, hint string }{
-	"workspace.prevWheel": {"Focus left, wheel", "Scroll left through columns on the current workspace"},
-	"workspace.nextWheel": {"Focus right, wheel", "Scroll right through columns on the current workspace"},
+	"window.resize":              {"Step window width", "Cycle the window through its preset widths"},
+	"workspace.overviewDesktops": {"Next scratchpad window", "Focus the next window the scratchpad shows"},
+}
+
+// unboundReasons name what does the job of a row Umbriel registers no chord for.
+var unboundReasons = map[string]string{
+	"mouse.move":   "Umbriel moves a window when you hold the main modifier key and drag.",
+	"mouse.resize": "Umbriel resizes a window when you hold the main modifier key and drag with the right button.",
 }
 
 // runBinds prints the effective keybind legend: every catalogue row with its
@@ -75,7 +80,7 @@ func runBinds(args []string) error {
 		aliases := chordAliases(b.Chord)
 		if len(aliases) == 0 {
 			row.Rebindable = false
-			row.Unhonored = "Umbriel has no key for this chord."
+			row.Unhonored = cmp.Or(unboundReasons[b.ID], "Umbriel has no key for this chord.")
 			rows = append(rows, row)
 			continue
 		}
@@ -83,7 +88,7 @@ func runBinds(args []string) error {
 		switch {
 		case !bound:
 			row.Rebindable = false
-			row.Unhonored = "Umbriel has no binding for this shortcut."
+			row.Unhonored = cmp.Or(unboundReasons[b.ID], "Umbriel has no binding for this shortcut.")
 		case eff == "":
 			row.Keys, row.Chord, row.Disabled = nil, "", true
 		case eff != aliases[0]:

@@ -1,17 +1,18 @@
 [keybinds]
 
 # Applications and session
-"Mod+Return" = { action = "spawn kitty", repeat = false }
+"Mod+Return" = { action = "spawn ryoku-app terminal", repeat = false }
 # Super+Shift+P pins, matching the official legend; Settings is Super+comma.
 # Super+P cycles display layouts through the provider, not the shell.
 "Mod+Shift+P" = { action = "window-toggle-pinned", repeat = false }
 # Super+P cycles display layouts through the seam, so a switch to another
 # compositor keeps the same key working.
 "Mod+P" = { action = "spawn ryoku wm act output.cycle", repeat = false }
-"Mod+Q" = { action = "window-close", repeat = false }
+# The active shell or bar style may ask first; every other close is Umbriel's.
+"Mod+Q" = { action = "spawn {shellCloseCheck} && ryoku-shell ipc call closeConfirm trigger || umbriel msg window-close", repeat = false }
 # Ryoku defaults: Super+Escape is quick settings, Super+L locks. Session quit
 # moves to Super+Alt+Escape so a stray Escape cannot end the session.
-"Mod+Escape" = { action = "spawn ryoku-shell quicksettings", repeat = false }
+"Mod+Escape" = { action = "spawn ryoku-shell quicksettings", allow_when_inhibited = true, repeat = false }
 "Mod+L" = { action = "spawn ryoku-shell lock", repeat = false }
 "Mod+M" = "spawn ryoku-shell visualizer"
 "Mod+Alt+Escape" = "session-quit"
@@ -68,15 +69,13 @@
 "Mod+W" = "spawn ryogami wallpaper ui"
 "Mod+Ctrl+Tab" = "column-focus-tab-next"
 "Mod+Ctrl+Shift+Tab" = "column-focus-tab-previous"
-# Scrolling layout: the wheel steps focus through columns, matching the
-# user's niri setup (Super+WheelScrollUp/Down focus-column-or-monitor-left/right).
-# Workspace switching stays on the Super+Prior/Next keys.
-"Mod+WheelUp" = "window-focus-left"
-"Mod+WheelDown" = "window-focus-right"
+# One notch is one workspace: a free-spinning wheel sends many events a notch.
+"Mod+WheelUp" = { action = "workspace-previous", cooldown_ms = 150 }
+"Mod+WheelDown" = { action = "workspace-next", cooldown_ms = 150 }
 # Super+Tab goes through ryoku-shell, which opens a selected overview component
 # or falls back to Umbriel's own overview with its live window cards.
 "Mod+Tab" = { action = "spawn ryoku-shell overview", repeat = false }
-"Mod+Shift+G" = { action = "spawn ryoku-shell gamebar", repeat = false }
+"Mod+Shift+G" = { action = "spawn ryoku-shell gamebar", allow_when_inhibited = true, repeat = false }
 "Mod+Shift+S" = { action = "spawn ryoku-shell screenshot", repeat = false }
 # Print is the hardware screenshot key; both forms open the capture panel,
 # which offers Region, Window, Screen and All.
@@ -149,9 +148,12 @@
 "Mod+Alt+0" = { action = "window-move-to-workspace --index 10", repeat = false }
 "Mod+Prior" = "workspace-previous"
 "Mod+Next" = "workspace-next"
+"Mod+Ctrl+Prior" = { action = "workspace-move-up", repeat = false }
+"Mod+Ctrl+Next" = { action = "workspace-move-down", repeat = false }
 "Mod+Shift+Prior" = { action = "window-move-to-workspace-previous", repeat = false }
 "Mod+Shift+Next" = { action = "window-move-to-workspace-next", repeat = false }
-"Mod+Alt+H" = { action = "window-toggle-scratchpad", repeat = false }
+"Mod+H" = { action = "window-toggle-scratchpad", repeat = false }
+"Mod+Alt+H" = { action = "scratchpad-toggle", repeat = false }
 
 # Displays
 "Mod+Alt+Left" = "output-focus-left"
@@ -189,9 +191,7 @@
 # Media
 "XF86AudioPause" = { action = "spawn ryoku-media pause", allow_when_locked = true, repeat = false }
 
-# Mouse drag/resize chords need pointer-drag binds Umbriel does not expose, so
-# the legend reports them unbound; the Oni mouse chord above is bound.
-# Workspace reorder has no Umbriel equivalent.
+# Umbriel moves and resizes on Super+drag by itself, so it needs no chord here.
 
 # Numpad workspace families (official catalogue)
 # Named numpad aliases used by niri on Ryoku
@@ -256,5 +256,3 @@
 "Mod+Shift+KP_8" = { action = "window-move-to-workspace-silent --index 8", repeat = false }
 "Mod+Shift+KP_9" = { action = "window-move-to-workspace-silent --index 9", repeat = false }
 "Mod+Shift+KP_0" = { action = "window-move-to-workspace-silent --index 10", repeat = false }
-# Workspace reorder has no Umbriel equivalent.
-# Modifier-drag window move/resize has no Umbriel action (only window-move-by keys).

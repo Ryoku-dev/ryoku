@@ -223,7 +223,8 @@ func resolvedBinds(rebinds map[string]string, disabled []string, customs []custo
 	// Parse the shipped table the resolution starts from.
 	var shipped []bindLine
 	base := map[string]bool{}
-	for _, raw := range strings.Split(string(defaultBinds), "\n") {
+	closeCheck := strings.Trim(tomlString(wm.ShellCloseCheck), `"`)
+	for _, raw := range strings.Split(strings.Replace(string(defaultBinds), "{shellCloseCheck}", closeCheck, 1), "\n") {
 		line := strings.TrimSpace(raw)
 		if !strings.HasPrefix(line, `"`) {
 			continue

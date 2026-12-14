@@ -24,7 +24,7 @@ func TestRenderBindsShippedTable(t *testing.T) {
 
 func TestRenderBindsRebindMovesChord(t *testing.T) {
 	body, unh := renderBinds(map[string]string{"SUPER + Q": "SUPER + X"}, nil, nil, wm.NumberRowFor("us", ""))
-	if !strings.Contains(body, `"Mod+X" = { action = "window-close"`) {
+	if !strings.Contains(body, `"Mod+X" = { action = "spawn jq `) {
 		t.Fatalf("rebind not rendered:\n%s", body[:400])
 	}
 	if strings.Contains(body, `"Mod+Q" =`) {
@@ -90,7 +90,7 @@ func TestRenderBindsRebindOntoSwitchedOffChord(t *testing.T) {
 		[]string{"SUPER + C"},
 		nil, wm.NumberRowFor("us", ""),
 	)
-	if !strings.Contains(body, `"Mod+C" = { action = "window-close"`) {
+	if !strings.Contains(body, `"Mod+C" = { action = "spawn jq `) {
 		t.Fatalf("rebind onto the freed chord not rendered:\n%s", body[:600])
 	}
 	if strings.Contains(body, `"Mod+Q" =`) {

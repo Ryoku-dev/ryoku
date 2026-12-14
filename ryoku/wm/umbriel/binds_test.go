@@ -129,15 +129,25 @@ func TestLegendAgreesWithTheGeneratedTable(t *testing.T) {
 	}
 }
 
-// A chord Umbriel has no key for is a different refusal from a chord it simply
-// does not bind, and the legend has to say which.
-func TestLegendSeparatesAnUnusableChordFromAnUnboundOne(t *testing.T) {
+// Every shortcut the other window managers ship works here too, but for the two
+// pointer drags Umbriel does by itself.
+func TestEveryShippedShortcutIsBound(t *testing.T) {
 	rows := legendRows(t, `{}`)
-	if got := rows["mouse.move"].Unhonored; got != "Umbriel has no key for this chord." {
-		t.Fatalf("mouse.move reason = %q", got)
+	for _, b := range wm.ShippedBinds() {
+		got := rows[b.ID].Unhonored
+		if want := unboundReasons[b.ID]; got != want {
+			t.Errorf("%s (%s): unhonored %q, want %q", b.ID, b.Chord, got, want)
+		}
 	}
-	if got := rows["workspace.reorderUp"].Unhonored; got != "Umbriel has no binding for this shortcut." {
-		t.Fatalf("workspace.reorderUp reason = %q", got)
+	table, _ := renderBinds(nil, nil, nil, wm.NumberRowFor("us", ""))
+	for _, want := range []string{
+		`"Mod+WheelUp" = { action = "workspace-previous", cooldown_ms = 150 }`,
+		`"Mod+WheelDown" = { action = "workspace-next", cooldown_ms = 150 }`,
+		`index(\"windowClose\")`,
+	} {
+		if !strings.Contains(table, want) {
+			t.Errorf("missing %s", want)
+		}
 	}
 }
 
