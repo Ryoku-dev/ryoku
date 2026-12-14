@@ -1,6 +1,9 @@
 # Changelog: ryoku/shell/
 
 ## Unreleased
+- The laptop screen can turn off when its brightness reaches zero
+  (`display.offAtZero`, off by default). Any input brings it back at its lowest
+  lit step. It stays on while another display is connected.
 - Orpheus lets you choose what a click on the logo opens, in its settings under
   Modules > Shortcuts (`logoAction`).
 - Bluetooth devices in the sidebar, the bar menu, Kairos and Orpheus say

@@ -1,10 +1,12 @@
 package main
 
 import (
+	"context"
 	"encoding/json"
 	"errors"
 	"fmt"
 	"io"
+	"log"
 	"math"
 	"os"
 	"os/exec"
@@ -33,6 +35,8 @@ type osdState struct {
 	topic     *stateTopic
 	backlight *stateTopic
 	seq       int
+	atZero    func(dev string)
+	zeroTimer *time.Timer
 }
 
 // backlightLevelPath is where the last user-set panel level lives across
@@ -160,6 +164,7 @@ func (d *daemon) startOsd() {
 		return nil, setPanelBrightness(*args.Pct)
 	})
 	d.registerAppleDisplayCalls()
+	o.atZero = d.screenOffAtZero
 	if dev := backlightDevice(); dev != "" {
 		go o.watchBacklight(dev)
 	}
@@ -188,12 +193,16 @@ func (o *osdState) publishBacklight(frac float64, available bool) {
 // pick, a keyboard LED, when the selector names nothing. The watcher
 // observes the result and persists the level.
 func setPanelBrightness(pct int) error {
+	return setBacklight(strconv.Itoa(pct) + "%")
+}
+
+func setBacklight(level string) error {
 	out, err := exec.Command("bash", "-c",
-		"BL=$(ryoku-hw-backlight 2>/dev/null); brightnessctl -c backlight ${BL:+-d \"$BL\"} set \"$1%\"",
-		"_", strconv.Itoa(pct)).CombinedOutput()
+		"BL=$(ryoku-hw-backlight 2>/dev/null); brightnessctl -c backlight ${BL:+-d \"$BL\"} set \"$1\"",
+		"_", level).CombinedOutput()
 	if err != nil {
-		return fmt.Errorf("backlight set %d%%: %w: %s",
-			pct, err, strings.TrimSpace(string(out)))
+		return fmt.Errorf("backlight set %s: %w: %s",
+			level, err, strings.TrimSpace(string(out)))
 	}
 	return nil
 }
@@ -274,12 +283,14 @@ func (o *osdState) watchBacklightNode(dev string, maxb int) bool {
 	// is the linear `brightness` attribute: on a driver with a custom
 	// brightness curve (amdgpu) actual_brightness is nonlinear, so publishing
 	// it made the OSD read 7-88% for a 1-100% request (#176).
-	publish := func() {
+	publish := func() int {
 		if frac, raw, ok := readBrightnessFraction(dev, maxb); ok {
 			o.publish(frac)
 			o.publishBacklight(frac, true)
 			saveObservedBacklight(raw)
+			return raw
 		}
+		return -1
 	}
 	// An unparsable first value still re-armed the notify, so keep the fd.
 	if _, err := readActual(fd, buf); err != nil && err != errBacklightValue {
@@ -311,8 +322,58 @@ func (o *osdState) watchBacklightNode(dev string, maxb int) bool {
 			return true
 		}
 		o.seq++
-		publish()
+		o.noteLevel(dev, publish())
 	}
+}
+
+// zeroOffDelay outlasts the brightness key itself: Hyprland wakes the screen on
+// a key release too, and a held key keeps writing zero.
+const zeroOffDelay = time.Second
+
+// noteLevel arms the screen-off once the level has rested at zero, and drops it
+// on any other level. Idle dimming is not the user asking for a dark screen.
+func (o *osdState) noteLevel(dev string, raw int) {
+	if o.zeroTimer != nil {
+		o.zeroTimer.Stop()
+	}
+	if raw == 0 && o.atZero != nil && !idleBrightnessActive() {
+		o.zeroTimer = time.AfterFunc(zeroOffDelay, func() { o.atZero(dev) })
+	}
+}
+
+// screenOffAtZero powers the panel off when the user dims it all the way
+// (display.offAtZero). Only a lone screen goes off: every compositor wakes on
+// any input once all outputs are off, but not for one output among several. The
+// backlight then moves to its lowest lit step, so what wakes is visible.
+func (d *daemon) screenOffAtZero(dev string) {
+	if d.settings == nil || !d.settings.boolAt("display.offAtZero") || connectedOutputs("/sys/class/drm") != 1 {
+		return
+	}
+	if level, ok := readSysInt(filepath.Join(dev, "brightness")); !ok || level != 0 {
+		return
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+	defer cancel()
+	if err := d.wmc.ActContext(ctx, "output.power", "off"); err != nil {
+		log.Printf("ryoku-shell: screen off at zero brightness: %v", err)
+		return
+	}
+	maxb, _ := readSysInt(filepath.Join(dev, "max_brightness"))
+	if err := setBacklight(strconv.Itoa(maxb/100 + 1)); err != nil {
+		log.Printf("ryoku-shell: %v", err)
+	}
+}
+
+// connectedOutputs counts the DRM connectors with a screen attached.
+func connectedOutputs(drm string) int {
+	paths, _ := filepath.Glob(filepath.Join(drm, "card*-*", "status"))
+	n := 0
+	for _, path := range paths {
+		if b, err := os.ReadFile(path); err == nil && strings.TrimSpace(string(b)) == "connected" {
+			n++
+		}
+	}
+	return n
 }
 
 // readBrightnessFraction returns the panel's linear level as a 0..1 fraction

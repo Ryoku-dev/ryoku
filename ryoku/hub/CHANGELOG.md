@@ -1,6 +1,7 @@
 # Changelog: ryoku/hub/
 
 ## Unreleased
+- Displays > Brightness keys has **Turn the screen off at zero**.
 - **Settings wears each style for real.** Material is now Material 3: pill buttons, grouped rows, tonal surfaces, ripples and spring motion, without Lithic's rulers, numbers and marks. Adwaita and Fluent have their own sizes, sidebars and lists too. Lithic looks as it did.
 - The VPN page switches Cloudflare WARP on or off while its client is installed (#65).
 - Pressing keys another shortcut uses offers Swap, so the two trade keys in one step.

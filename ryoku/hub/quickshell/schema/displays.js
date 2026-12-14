@@ -117,7 +117,12 @@ var rows = [
       detail: "How far each press of the brightness keys moves the screen",
       keywords: ["brightness keys", "backlight", "step", "increment", "brighter", "dimmer", "display.brightnessStep"],
       control: "stepper", min: 1, max: 25, step: 1, unit: "%", changeLabel: "Brightness key step",
-      bind: { store: "settings", key: "display.brightnessStep", fallback: 5 }, "default": 5 }
+      bind: { store: "settings", key: "display.brightnessStep", fallback: 5 }, "default": 5 },
+    { id: "brightness-zero-off", section: "brightness-keys", label: "Turn the screen off at zero",
+      detail: "Dimming the laptop screen all the way turns it off; any key or pointer movement brings it back. It stays on while another display is connected.",
+      keywords: ["screen off", "black screen", "backlight off", "minimum brightness", "lowest brightness", "display.offAtZero"],
+      control: "toggle",
+      bind: { store: "settings", key: "display.offAtZero", fallback: false }, "default": false }
 ];
 
 var related = ["bar", "desktop-dock", "graphics", "power"];

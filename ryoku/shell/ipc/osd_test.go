@@ -6,6 +6,7 @@ import (
 	"strconv"
 	"strings"
 	"testing"
+	"time"
 
 	"golang.org/x/sys/unix"
 )
@@ -201,5 +202,45 @@ func TestWatchBacklightNodeReturnsOnMissingNode(t *testing.T) {
 	}
 	if o.watchBacklightNode("", 100) {
 		t.Fatal("no device must report it was never read")
+	}
+}
+
+// Resting at zero turns the screen off; a key still moving the level, or any
+// level above zero, does not.
+func TestZeroLevelArmsScreenOff(t *testing.T) {
+	t.Setenv("RYOKU_IDLE_BRIGHTNESS_STATE_DIR", t.TempDir())
+	fired := make(chan string, 4)
+	o := &osdState{atZero: func(dev string) { fired <- dev }}
+	o.noteLevel("panel", 0)
+	o.noteLevel("panel", 12)
+	select {
+	case <-fired:
+		t.Fatal("a raised level still turned the screen off")
+	case <-time.After(zeroOffDelay + 200*time.Millisecond):
+	}
+	o.noteLevel("panel", 0)
+	o.noteLevel("panel", 0)
+	select {
+	case <-fired:
+	case <-time.After(zeroOffDelay + time.Second):
+		t.Fatal("resting at zero did not turn the screen off")
+	}
+	if len(fired) != 0 {
+		t.Fatal("a held key turned the screen off more than once")
+	}
+}
+
+func TestConnectedOutputs(t *testing.T) {
+	drm := t.TempDir()
+	for name, status := range map[string]string{"card1-eDP-1": "connected", "card1-DP-1": "disconnected", "card0-HDMI-A-1": "connected"} {
+		if err := os.MkdirAll(filepath.Join(drm, name), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(filepath.Join(drm, name, "status"), []byte(status+"\n"), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if n := connectedOutputs(drm); n != 2 {
+		t.Fatalf("connectedOutputs = %d, want 2", n)
 	}
 }

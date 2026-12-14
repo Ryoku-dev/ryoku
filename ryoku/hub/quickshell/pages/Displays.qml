@@ -1446,6 +1446,11 @@ Item {
                             rowId: "brightness-step"
                             first: true
                         }
+
+                        BoundRow {
+                            host: page
+                            rowId: "brightness-zero-off"
+                        }
                     }
                 }
             }
