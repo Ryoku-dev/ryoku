@@ -31,6 +31,8 @@ Item {
         controls: ({
             "interface-font": interfaceFont,
             "monospace-font": monospaceFont,
+            "microsoft-fonts": fontInstall,
+            "persian-font": fontInstall,
             "icon-theme": iconTheme,
             "pointer-theme": pointerTheme
         })
@@ -60,6 +62,14 @@ Item {
             failure: root.store ? root.store.fontsFailure : ""
             overlayParent: root.hub.overlayItem
             onRetry: root.store.readFonts()
+        }
+    }
+
+    Component {
+        id: fontInstall
+        FontInstall {
+            hub: root.hub
+            store: root.store
         }
     }
 
