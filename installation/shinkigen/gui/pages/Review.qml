@@ -200,7 +200,8 @@ Item {
             detail: page.joined([String(page.a.disk || ""),
                 page.whole ? T.tr("whole disk")
                     : T.tr("alongside, %1 free").arg(page.bytes(page.disk && page.disk.alongside ? page.disk.alongside.freeBytes : 0)),
-                page.a.encrypt === true ? T.tr("encrypted") : ""]),
+                page.a.encrypt === true ? T.tr("encrypted") : "",
+                Installer.signsBoot && page.a.secureBoot === true ? T.tr("signed for Secure Boot") : ""]),
             erase: page.disk !== null && (page.whole || page.needsAck)
         });
         if (!Installer.nixos && page.layout)

@@ -1,6 +1,10 @@
 # Changelog: installation/
 
 ## Unreleased
+- **Secure Boot can be prepared during the install.** Arch and CachyOS installs
+  that take the whole disk offer to make the machine's keys and sign its boot
+  files, online and offline (`RYOKU_SECUREBOOT`). The install medium itself still
+  starts with Secure Boot off.
 - **RyoManager is installed on every system.** It is part of the desktop, so the
   Apps step no longer asks about it.
 - **Umbriel is available in the installer.** Choose it in Shinkigen, the text

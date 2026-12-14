@@ -179,6 +179,8 @@ ryoku_pacstrap_packages() {
     pkgs+=(broadcom-wl-dkms)
   fi
 
+  [[ ${RYOKU_SECUREBOOT:-} != 1 ]] || pkgs+=(sbctl)
+
   # hook kept for a set the offline path may want folded into this transaction;
   # the desktop now installs separately (lib/deploy.sh), so it is empty today.
   if declare -f ryoku_offline_pacstrap_extra >/dev/null; then

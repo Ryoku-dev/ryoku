@@ -51,6 +51,8 @@ source "$LIB_DIR/network.sh"
 source "$LIB_DIR/drivers.sh"
 # shellcheck source=lib/bootloader.sh
 source "$LIB_DIR/bootloader.sh"
+# shellcheck source=lib/secureboot.sh
+source "$LIB_DIR/secureboot.sh"
 # shellcheck source=lib/aur.sh
 source "$LIB_DIR/aur.sh"
 # shellcheck source=lib/snapshots.sh
@@ -121,6 +123,7 @@ fi
 : "${RYOKU_PASSWORD_HASH:=}"
 : "${RYOKU_ENCRYPT:=}"
 : "${RYOKU_LUKS_PASSPHRASE:=}"
+: "${RYOKU_SECUREBOOT:=}"
 : "${RYOKU_GPU_MODE:=}"
 : "${RYOKU_COMPOSITOR:=}"
 : "${RYOKU_COMPOSITOR_CONFIG_DIR:=}"
@@ -266,6 +269,7 @@ main() {
   ryoku_hooks_restore
   ryoku_install_downloads
   ryoku_cachyos_finalize_repos
+  ryoku_secureboot
 
   log "flushing the target to disk"
   run sync

@@ -529,13 +529,26 @@ Item {
                 }
             }
 
-            // encryption
-            Switch {
-                id: encryptSwitch
-                text: T.tr("Encrypt the disk")
-                detail: T.tr("A passphrase at every start")
-                checked: page.encrypt
-                onToggled: page.setEncrypt(!page.encrypt)
+            // encryption, and the boot files signed for Secure Boot
+            Item {
+                width: column.width
+                height: page.rowH
+
+                Switch {
+                    id: encryptSwitch
+                    text: T.tr("Encrypt the disk")
+                    detail: T.tr("A passphrase at every start")
+                    checked: page.encrypt
+                    onToggled: page.setEncrypt(!page.encrypt)
+                }
+                Switch {
+                    x: page.rightX - page.leftX
+                    visible: Installer.signsBoot
+                    text: T.tr("Prepare Secure Boot")
+                    detail: T.tr("Signs the boot files")
+                    checked: Installer.answers.secureBoot === true
+                    onToggled: Installer.set("secureBoot", Installer.answers.secureBoot !== true)
+                }
             }
 
             Item {

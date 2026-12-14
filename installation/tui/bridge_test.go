@@ -343,6 +343,9 @@ echo "@@RYOKU_DONE"
 	if _, ok := envValue(env, "RYOKU_ENCRYPT"); ok {
 		t.Error("encryption requested without being asked for")
 	}
+	if _, ok := envValue(env, "RYOKU_SECUREBOOT"); ok {
+		t.Error("Secure Boot keys requested without being asked for")
+	}
 
 	log, err := os.ReadFile(filepath.Join(h.logDir, "shinkigen-install.log"))
 	if err != nil || !strings.Contains(string(log), "working on pacstrap") {

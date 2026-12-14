@@ -15,7 +15,8 @@ for finer detail.
 ### Added
 - Secure Boot works on installed Arch and CachyOS machines: `ryoku secureboot
   enable` signs the boot files with keys made on the machine. The installer USB
-  still needs Secure Boot off.
+  still needs Secure Boot off. Arch and CachyOS installers can sign them during a
+  whole-disk install.
 - The Game Bar's Discord voice widget can stack the people in a call in one
   column instead of a row, and place the avatars at the left or right. It adds
   **Avatar layout** and **Avatar alignment** choices and a **Name length** cap

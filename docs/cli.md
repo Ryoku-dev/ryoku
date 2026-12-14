@@ -600,6 +600,12 @@ keys (often called Setup Mode), boot Ryoku and run `ryoku secureboot enable`.
 Reboot, switch Secure Boot on, and check with `status`. If the machine has
 Windows with BitLocker, suspend BitLocker and save its recovery key first.
 
+**From the installer.** The Arch and CachyOS installers offer it when Ryoku takes
+the whole disk ("Prepare Secure Boot", or the Secure Boot step in the text
+installer; `RYOKU_SECUREBOOT=1` unattended). It makes the keys and signs the boot
+files, online or offline, and adds the keys if the firmware was already in Setup
+Mode. Otherwise clear the firmware's keys afterwards and run `enable` once.
+
 **What is checked.** The firmware checks Limine, Limine checks its menu and every
 kernel image against checksums, and the firmware checks each kernel image again.
 Limine carries the checksum of `/boot/limine.conf` inside its signed file and

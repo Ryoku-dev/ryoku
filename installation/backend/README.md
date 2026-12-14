@@ -112,6 +112,12 @@ Encryption (set together):
 | `RYOKU_ENCRYPT`         | `1` to encrypt root with LUKS2.                     |
 | `RYOKU_LUKS_PASSPHRASE` | The LUKS passphrase (required when encrypting).     |
 
+Secure Boot (Arch and CachyOS):
+
+| Variable           | Meaning                                              |
+|--------------------|------------------------------------------------------|
+| `RYOKU_SECUREBOOT` | `1` to make the machine's keys and sign its boot files, so Secure Boot can be turned on afterwards. Enrolls the keys too when the firmware is in Setup Mode. An install sharing another system's boot partition is left unsigned. |
+
 Other (all optional, env-only):
 
 | Variable                  | Meaning                                                              |

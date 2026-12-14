@@ -57,6 +57,9 @@ func (m model) reviewSectionRows() []string {
 		}
 		add(i18n.T("Strategy"), strategy)
 		add(i18n.T("Encryption"), m.picks["encryption"])
+		if m.signsBoot() {
+			add(i18n.T("Secure Boot"), i18n.T("Signed with this machine's keys"))
+		}
 		firmware := "UEFI"
 		if m.hwBIOS {
 			firmware = i18n.T("Legacy BIOS")

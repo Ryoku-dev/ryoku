@@ -1454,6 +1454,9 @@ func (m model) installEnvChecked() ([]string, error) {
 	if m.picks["encryption"] == "LUKS" {
 		env = append(env, "RYOKU_ENCRYPT=1", "RYOKU_LUKS_PASSPHRASE="+m.luksPass)
 	}
+	if m.signsBoot() {
+		env = append(env, "RYOKU_SECUREBOOT=1")
+	}
 	// Alongside hands the backend either a pre-existing gap or a carve request,
 	// never both. Carve exports only the partition + take; the backend shrinks it,
 	// then re-probes the freed gap and drives the same region math from there — so

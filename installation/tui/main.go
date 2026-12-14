@@ -603,6 +603,17 @@ func stepsForVariant(variant string) []step {
 		copy(all[index+1:], all[index:])
 		all[index] = gaming
 	}
+	if secureBootOffered(variant) {
+		index := flowIndex(all, "review")
+		all = append(all, step{})
+		copy(all[index+1:], all[index:])
+		all[index] = step{key: "secureboot", title: i18n.T("Secure Boot"), kind: kConfirm,
+			desc: []string{
+				i18n.T("Sign the boot files with keys made on this machine?"),
+				i18n.T("To turn Secure Boot on afterwards, clear its keys in"),
+				i18n.T("the firmware and run `ryoku secureboot enable`."),
+			}}
+	}
 	// On the graphical relaunch (keymapRelaunch), the keyboard layout is already
 	// chosen and cage runs under it; drop the step so the wizard resumes at locale,
 	// with the password captured in the user's real layout.
@@ -613,6 +624,11 @@ func stepsForVariant(variant string) []step {
 		all = append([]step{notice}, all...)
 	}
 	return all
+}
+
+// secureBootOffered names the editions that boot signed kernel images.
+func secureBootOffered(variant string) bool {
+	return variant == "plain" || variant == variantCachyOS
 }
 
 func gamingStep(variant, title string) step {
@@ -1287,6 +1303,9 @@ func (m *model) loadStep() {
 				m.picks["gaming"] = "0"
 			}
 		}
+		if s.key == "secureboot" {
+			m.yes = m.picks["secureboot"] == "1"
+		}
 		if s.key == "review" {
 			m.refreshNetwork()
 		}
@@ -1726,7 +1745,7 @@ func (m model) onKey(k string) (tea.Model, tea.Cmd) {
 		case "n":
 			m.yes = false
 		case "enter":
-			if s.key == "gaming" {
+			if s.key == "gaming" || s.key == "secureboot" {
 				value := "0"
 				if m.yes {
 					value = "1"
@@ -1863,6 +1882,9 @@ func (m model) stepActive(i int) bool {
 	if m.flow[i].key == "gpu" {
 		p := m.picks["profile"]
 		return m.hwHybrid && (p == "amd-nvidia" || p == "intel-nvidia")
+	}
+	if m.flow[i].key == "secureboot" {
+		return m.picks["disk"] == "whole" // a shared boot partition cannot be signed
 	}
 	if m.flow[i].key == "compositor" {
 		return len(m.flow[i].items) > 1 // one provider: nothing to choose, skip
@@ -3547,6 +3569,11 @@ func (m model) biosBlocked() bool {
 	return m.hwBIOS && !isVoidVariant(m.variant) && m.variant != variantNixOS
 }
 
+// signsBoot reports whether this install makes keys and signs its boot files.
+func (m model) signsBoot() bool {
+	return secureBootOffered(m.variant) && m.picks["disk"] == "whole" && m.picks["secureboot"] == "1"
+}
+
 // secureBootBlocked reports whether unsigned Limine makes Review unsafe.
 func (m model) secureBootBlocked() bool {
 	return m.hwSecureBoot
@@ -3797,7 +3824,11 @@ func (m model) reviewBody(w int) string {
 		lines = append(lines, row(i18n.T("person"), accountReviewName(person.Name, person.FullName)+" · "+roleLabel(person.Role)))
 	}
 	lines = append(lines,
-		row(i18n.T("encryption"), m.picks["encryption"]), "",
+		row(i18n.T("encryption"), m.picks["encryption"]))
+	if m.signsBoot() {
+		lines = append(lines, row(i18n.T("secure boot"), i18n.T("signed")))
+	}
+	lines = append(lines, "",
 		fg(cSub, i18n.T("layout     "))+fg(cText, i18n.Tf("%s %s · root %dG · swap %s", bootKind, esp, m.availRoot()-m.swapG, swap)),
 		fg(cSub, i18n.T("subvols    "))+fg(cText, subs),
 	)

@@ -69,7 +69,11 @@ func Run(args []string) error {
 	}
 	switch args[0] {
 	case "enable":
-		return enable(len(args) > 1 && args[1] == "--yes")
+		mode := ""
+		if len(args) > 1 {
+			mode = args[1]
+		}
+		return enable(mode)
 	case "disable":
 		return disable()
 	case "status":
@@ -82,12 +86,15 @@ func usage() string {
 	return i18n.T("Usage: ryoku secureboot <command>\n\n  status          show whether Secure Boot is on and every boot file is signed\n  enable [--yes]  make this machine's keys, sign its boot files and enroll the keys\n  disable         stop sealing the boot menu; needs Secure Boot off in the firmware\n  seal            reseal Limine after /boot/limine.conf changed (runs on its own)\n")
 }
 
-func enable(yes bool) error {
-	if err := supported(); err != nil {
+// enable takes "", "--yes", or "--installer": the installer runs it inside the
+// new system, where the firmware started the USB and may still hold its keys.
+func enable(mode string) error {
+	installing := mode == "--installer"
+	if err := supported(installing); err != nil {
 		return err
 	}
 	setup := efiFlag("SetupMode")
-	if !setup && !enrolled() {
+	if !setup && !enrolled() && !installing {
 		return errors.New(i18n.T("the firmware already holds other keys (usually the factory ones), so this machine's\ncannot be added.\n\n  1. Windows with BitLocker? Suspend it and save the recovery key first.\n  2. Run `systemctl reboot --firmware-setup`.\n  3. Under Secure Boot, clear or delete all keys (often called Setup Mode). Do not\n     pick \"restore factory keys\".\n  4. Boot Ryoku and run `ryoku secureboot enable` again."))
 	}
 
@@ -98,7 +105,7 @@ func enable(yes bool) error {
 	if b, _ := os.ReadFile(menu); bytes.Contains(b, []byte("\n/Windows")) {
 		fmt.Println(i18n.T("Windows may ask for its BitLocker recovery key on the next start."))
 	}
-	if !yes && !confirm() {
+	if mode == "" && !confirm() {
 		return errors.New(i18n.T("nothing was changed"))
 	}
 
@@ -126,6 +133,10 @@ func enable(yes bool) error {
 			return fmt.Errorf(i18n.T("the firmware refused the keys, and Secure Boot is still off: %w"), err)
 		}
 	}
+	if !setup && !enrolled() {
+		fmt.Println(i18n.T("The boot files are signed. Clear the Secure Boot keys in the firmware, start Ryoku\nand run `ryoku secureboot enable` to add this machine's."))
+		return nil
+	}
 	fmt.Println(i18n.T("\nReady. Reboot, turn Secure Boot on in the firmware if it is not on already, then\ncheck with `ryoku secureboot status`.\nIf Ryoku ever fails to start: turn Secure Boot off and pick the disk itself, not\n\"Ryoku\", in the firmware's boot menu."))
 	return nil
 }
@@ -149,7 +160,7 @@ func signAll() error {
 }
 
 // supported names the layouts whose whole chain is ours to sign.
-func supported() error {
+func supported(installing bool) error {
 	raw, _ := os.ReadFile(menu)
 	boots, _ := sys.RunOut("efibootmgr")
 	switch {
@@ -163,7 +174,7 @@ func supported() error {
 		return errors.New(i18n.T("run `ryoku update` first; this install is missing the boot menu seal"))
 	case !bytes.Contains(raw, []byte("boot():/EFI/Linux/")) || len(kernels()) == 0:
 		return errors.New(i18n.T("the boot menu still starts a plain kernel, which firmware cannot check; run `ryoku doctor` first"))
-	case !bootedLimine(boots):
+	case !installing && !bootedLimine(boots):
 		return errors.New(i18n.T("the firmware starts the fallback loader instead of the \"Ryoku\" or \"Limine\" entry; put that entry first in its boot order, reboot and try again"))
 	}
 	return nil
@@ -219,6 +230,10 @@ func status() error {
 func seal() error {
 	if !sealOn() {
 		return nil
+	}
+	// the installer's chroot starts with an empty /run
+	if err := os.MkdirAll(filepath.Dir(bootLock), 0o755); err != nil {
+		return err
 	}
 	lock, err := os.OpenFile(bootLock, os.O_CREATE|os.O_RDWR, 0o644)
 	if err != nil {

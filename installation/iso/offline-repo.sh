@@ -108,9 +108,9 @@ mapfile -t PKGS < <(
   # installer selects asusctl only on a matching laptop. All compositor
   # variants bake because the TUI offers each one and an offline install has no
   # network to fetch a missing variant. The fresh-install apps bake beside
-  # the desktop set. The optional CachyOS layer remains network-only on plain.
+  # the desktop set, and sbctl for the Secure Boot option. The optional CachyOS layer remains network-only on plain.
   printf '%s\n' ryoku-keyring ryoku-desktop "${compositors[@]}" asusctl \
-    ryotunes ryoport ryomanager "${file_managers[@]}"
+    ryotunes ryoport ryomanager "${file_managers[@]}" sbctl
 )
 # dedupe, keep order.
 mapfile -t PKGS < <(printf '%s\n' "${PKGS[@]}" | without_replaced | awk '!seen[$0]++')
@@ -594,7 +594,7 @@ mapfile -t aur_expected < <(read_list "$pkgdir/aur.packages" | without_replaced)
 for req in "${nv_required[@]}" "${nv_legacy_fetch[@]}" nvidia-utils libva-nvidia-driver \
            mesa vulkan-radeon vulkan-intel vulkan-icd-loader \
            ryoku-keyring ryoku-desktop "${compositors[@]}" \
-           ryotunes ryoport ryomanager "${file_managers[@]}" \
+           ryotunes ryoport ryomanager "${file_managers[@]}" sbctl \
            "${aur_expected[@]}"; do
   repo_has_pkg "$req" || missing+=("$req")
 done
@@ -650,7 +650,7 @@ EOF
     # pacman prompt for a choice, which a build script cannot answer.
     printf '%s\n' amd-ucode intel-ucode ryoku-keyring ryoku-desktop \
       "${compositors[@]}" \
-      ryotunes ryoport ryomanager "${file_managers[@]}"
+      ryotunes ryoport ryomanager "${file_managers[@]}" sbctl
   } | without_replaced | awk '!seen[$0]++' )
 
   local resolved

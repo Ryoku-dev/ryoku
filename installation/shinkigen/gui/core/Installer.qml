@@ -31,6 +31,9 @@ Singleton {
     property var facts: null
     readonly property bool universal: root.facts?.universal === true
     readonly property bool nixos: root.facts?.variant === "nixos"
+    // a shared boot partition holds another system's loader, so only a whole disk signs
+    readonly property bool signsBoot: ["plain", "cachyos"].indexOf(root.facts?.variant) >= 0
+        && root.answers.strategy === "whole"
     property bool selecting: false
     property string targetError: ""
     signal targetChangedByUser()
@@ -420,6 +423,8 @@ Singleton {
             a.wipeConfirmed = false;
         if (typeof a.encrypt !== "boolean")
             a.encrypt = false;
+        if (typeof a.secureBoot !== "boolean")
+            a.secureBoot = false;
         if (typeof a.luksPassphrase !== "string")
             a.luksPassphrase = "";
 

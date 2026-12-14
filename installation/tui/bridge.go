@@ -1186,6 +1186,7 @@ type bridgeAnswers struct {
 	WipeConfirmed  bool                `json:"wipeConfirmed"`
 	Encrypt        bool                `json:"encrypt"`
 	LUKSPassphrase string              `json:"luksPassphrase"`
+	SecureBoot     bool                `json:"secureBoot"`
 	Compositor     string              `json:"compositor"`
 	Browser        string              `json:"browser"`
 	LoginShell     string              `json:"loginShell"`
@@ -1437,6 +1438,9 @@ func (b *bridge) installModel(a bridgeAnswers) (model, error) {
 	if a.Encrypt {
 		m.picks["encryption"] = "LUKS"
 		m.luksPass = a.LUKSPassphrase
+	}
+	if a.SecureBoot {
+		m.picks["secureboot"] = "1" // signsBoot drops it where it cannot apply
 	}
 	return m, nil
 }

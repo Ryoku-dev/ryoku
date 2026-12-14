@@ -4,6 +4,7 @@ import (
 	"os"
 	"path/filepath"
 	"reflect"
+	"slices"
 	"strings"
 	"testing"
 
@@ -73,6 +74,8 @@ func TestVoidNoticeFollowsWelcome(t *testing.T) {
 	if flowIndex(defaultFlow, "void-notice") >= 0 {
 		t.Fatalf("default flow includes the Void notice: %v", defaultKeys)
 	}
+	// Void boots kernels the firmware cannot check, so it has no Secure Boot step.
+	defaultKeys = slices.DeleteFunc(defaultKeys, func(k string) bool { return k == "secureboot" })
 	if len(voidKeys) != len(defaultKeys)+1 || voidKeys[0] != "void-notice" || !reflect.DeepEqual(voidKeys[1:], defaultKeys) {
 		t.Fatalf("Void flow = %v, want void-notice followed by %v", voidKeys, defaultKeys)
 	}
@@ -432,5 +435,24 @@ func TestOfflineInstallerEditions(t *testing.T) {
 				}
 			}
 		})
+	}
+}
+
+func TestSecureBootKeysNeedAWholeDiskOnAnEditionThatSigns(t *testing.T) {
+	for _, tc := range []struct {
+		variant, disk, pick string
+		want                bool
+	}{
+		{"plain", "whole", "1", true},
+		{variantCachyOS, "whole", "1", true},
+		{"plain", "whole", "0", false},
+		{"plain", "alongside", "1", false},
+		{variantVoid, "whole", "1", false},
+		{variantNixOS, "whole", "1", false},
+	} {
+		m := model{variant: tc.variant, picks: map[string]string{"disk": tc.disk, "secureboot": tc.pick}}
+		if m.signsBoot() != tc.want {
+			t.Errorf("%+v: signsBoot = %v", tc, m.signsBoot())
+		}
 	}
 }

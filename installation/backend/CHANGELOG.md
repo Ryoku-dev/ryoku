@@ -7,6 +7,8 @@
   entry until `ryoku doctor` converted it. The finalize step now builds the images
   with `limine-update`, as alongside installs do; if that fails the plain entry
   stays bootable (`lib/bootloader.sh`).
+- **`RYOKU_SECUREBOOT=1` signs the new system.** `lib/secureboot.sh` runs
+  `ryoku secureboot enable --installer` as the last step.
 - **An online install can lay the base system.** pacstrap ran with the live
   ISO's pacman configuration, which has only `[core]` and `[extra]`, so every
   base package from `[ryoku]` (the Limine hooks, the fonts, the controller

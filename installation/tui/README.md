@@ -114,6 +114,9 @@ that would destroy data unintentionally:
 - **Secure Boot blocks Review.** `secureBootEnabled` reads the last byte of the
   `SecureBoot` efivar. When it is on, `secureBootBlocked` prevents installation
   because Limine is unsigned. This mirrors the backend's preflight gate.
+- **Signing for later.** On Arch and CachyOS a whole-disk install offers the
+  `secureboot` step, which hands the backend `RYOKU_SECUREBOOT=1`. Alongside
+  installs skip it, because a shared boot partition holds another system's loader.
 - **Live-medium exclusion.** `liveDisk` resolves the disk behind an Arch, CachyOS
   or Void boot medium and `excludeDisk` hides it (plus zram / loop / `sr` / eMMC boot
   areas) from the target-disk picker, so the installer never offers to erase the

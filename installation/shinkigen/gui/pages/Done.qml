@@ -113,13 +113,31 @@ Item {
         Readout {
             unit: page.u
             tag: Installer.dryRun ? "DRY RUN" : "MEDIUM"
-            closed: true
+            closed: !firmware.visible
 
             Label {
                 anchors.verticalCenter: parent.verticalCenter
                 width: parent.width
                 text: Installer.dryRun ? T.tr("Nothing was written to this machine")
                     : T.tr("Take out the install medium before it restarts")
+                typeRole: "body"
+                inkRole: "fg2"
+                font.pixelSize: Math.round(13 * page.u)
+                elide: Text.ElideRight
+            }
+        }
+
+        Readout {
+            id: firmware
+            visible: Installer.signsBoot && Installer.answers.secureBoot === true
+            unit: page.u
+            tag: "SECURE BOOT"
+            closed: true
+
+            Label {
+                anchors.verticalCenter: parent.verticalCenter
+                width: parent.width
+                text: T.tr("Clear its keys in the firmware, then run %1").arg("ryoku secureboot enable")
                 typeRole: "body"
                 inkRole: "fg2"
                 font.pixelSize: Math.round(13 * page.u)
