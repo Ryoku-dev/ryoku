@@ -68,6 +68,21 @@ Item {
     // the screen name this scene is registered under with the launcher vessels
     property string vesselName: ""
     readonly property bool surfaceOpening: pendingSurfaceActions.length > 0
+    // Growing the layer costs a blank frame on Hyprland, which reads as a
+    // flicker on every card open, while a still full-height window costs
+    // nothing to keep. So the bar holds full height whenever its wave is still
+    // and rests at bar height only while music moves the wave, when a full
+    // window would redraw the whole output each frame.
+    readonly property bool waveMoving: !autoHidden && !AudioBars.silent
+    property bool waveStill: !waveMoving
+    onWaveMovingChanged: {
+        if (waveMoving) {
+            waveStillTimer.stop();
+            waveStill = false;
+        } else {
+            waveStillTimer.restart();
+        }
+    }
     readonly property real restingSurfaceHeight: Math.ceil(Math.max(
         K.Style.barH + K.Style.s2 + Math.ceil(K.Style.label * 1.5)
             + K.Style.s3 + K.Style.s1,
@@ -689,6 +704,13 @@ Item {
             scene.closeCard()
     }
 
+    // A gap between tracks is not silence worth regrowing for.
+    Timer {
+        id: waveStillTimer
+        interval: 3000
+        onTriggered: scene.waveStill = true
+    }
+
     Timer {
         id: surfaceReadyTimer
         interval: 16
@@ -786,7 +808,7 @@ Item {
         readonly property bool islands: layoutSpan === "islands"
         readonly property bool fused: layoutSpan === "fused"
         readonly property bool full: layoutSpan === "full"
-        readonly property bool needsFullHeight: scene.surfaceOpening
+        readonly property bool needsFullHeight: scene.waveStill || scene.surfaceOpening
             || scene.settingsSurfaceHeld || scene.cardSurfaceHeld
             || morphAnimation.running
 
