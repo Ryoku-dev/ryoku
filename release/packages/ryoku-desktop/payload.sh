@@ -95,12 +95,12 @@ EOF
   cp -a "$_repo/ryoku/hub/quickshell/." "$cfg/quickshell/hub/"
 
   # First-party GUI apps and their helpers live under ryoku/apps.
-  local appdir appname icon gomod helperdir helper b d has_qs has_cmake has_market app_build
+  local appdir appname icon gomod helperdir helper b d has_qs has_cmake has_helper app_build
   for appdir in "$_repo"/ryoku/apps/*/; do
     has_qs=0; [ -d "${appdir}quickshell" ] && has_qs=1
     has_cmake=0; [ -f "${appdir}CMakeLists.txt" ] && has_cmake=1
-    has_market=0; [ -f "${appdir}market/go.mod" ] && has_market=1
-    [ "$has_qs" = 1 ] || [ "$has_cmake" = 1 ] || [ "$has_market" = 1 ] || continue
+    has_helper=0; for gomod in "${appdir}"*/go.mod; do [ -f "$gomod" ] && has_helper=1; done
+    [ "$has_qs" = 1 ] || [ "$has_cmake" = 1 ] || [ "$has_helper" = 1 ] || continue
     appname="$(basename "$appdir")"
     [[ $appname != ryoni ]] || continue
     if [ "$has_qs" = 1 ]; then
@@ -130,7 +130,6 @@ EOF
     # Go helper(s): a subdir with go.mod builds to a bin named for the module.
     for gomod in "${appdir}"*/go.mod; do
       [ -f "$gomod" ] || continue
-      [ "$gomod" != "${appdir}market/go.mod" ] || continue
       helperdir="$(dirname "$gomod")"
       helper="$(sed -n -E 's/^module[[:space:]]+//p' "$gomod" | head -1)"
       [ -n "$helper" ] || continue
@@ -146,7 +145,7 @@ EOF
     for d in "${appdir}"*.desktop; do
       [ -f "$d" ] && install -Dm644 "$d" "$pkgdir/usr/share/applications/$(basename "$d")"
     done
-    if [ "$has_market" = 1 ]; then icon="${appdir}logo.svg"; else icon="${appdir}quickshell/logo.svg"; fi
+    icon="${appdir}quickshell/logo.svg"
     [ -f "$icon" ] || icon="${appdir}logo.svg"
     [ -f "$icon" ] || icon="$_repo/ryoku/assets/brand/logo-mark.svg"
     install -Dm644 "$icon" "$pkgdir/usr/share/icons/hicolor/scalable/apps/$appname.svg"

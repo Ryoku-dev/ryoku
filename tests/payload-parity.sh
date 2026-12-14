@@ -64,7 +64,6 @@ prepare_prebuilt() {
           fake_binary "$dir/$(basename "$appdir")"
         fi
         for gomod in "${appdir}"*/go.mod; do
-          [[ $gomod != "${appdir}market/go.mod" ]] || continue
           helper=$(awk '/^module[[:space:]]+/ { print $2; exit }' "$gomod")
           [[ -n $helper ]] && fake_binary "$dir/$helper"
         done
@@ -415,6 +414,8 @@ for pkg in "${packages[@]}"; do
       cmp -s "$root/ryoku/apps/dolphin/ryoku-set-wallpaper.desktop" \
         "$staged/usr/share/kio/servicemenus/ryoku-set-wallpaper.desktop" \
         || fail "ryoku-desktop $edition package is missing the Dolphin wallpaper menu"
+      [[ -x $staged/usr/bin/ryostore ]] \
+        || fail "ryoku-desktop $edition package is missing the ryostore command the shell and its daemon run"
       [[ ! -e $staged/etc/xdg/kservicemenurc ]] \
         || fail "ryoku-desktop $edition package hides Plasma's wallpaper action for every session"
     done
