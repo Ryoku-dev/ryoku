@@ -124,6 +124,25 @@ Item {
         Changes.set(page.rebindsBind, Binds.withRebind(page.rebinds, bind.combo, chord), page.bindLabel(bind), page.pageId);
     }
 
+    // the listed shortcut that holds exactly this chord and can move off it
+    function swapPartner(holder, chord) {
+        if (holder.kind !== "bind")
+            return null;
+        for (var c = 0; c < page.categories.length; c++) {
+            var bind = (page.categories[c].binds || []).find(b => b.id === holder.id);
+            if (bind)
+                return bind.rebindable === true && Binds.norm(page.effectiveBind(bind)) === Binds.norm(chord) ? bind : null;
+        }
+        return null;
+    }
+
+    // one change, so one Undo puts both back
+    function swap(bind, other) {
+        var mine = page.effectiveBind(bind);
+        var rebinds = Binds.withRebind(page.rebinds, bind.combo, page.effectiveBind(other));
+        Changes.set(page.rebindsBind, Binds.withRebind(rebinds, other.combo, mine), page.bindLabel(bind), page.pageId);
+    }
+
     function setOff(bind, off) {
         Changes.set(page.offBind, Binds.withOff(page.disabled, bind.combo, off), page.bindLabel(bind), page.pageId);
     }

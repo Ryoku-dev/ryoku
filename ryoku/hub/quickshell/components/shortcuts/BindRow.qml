@@ -20,6 +20,8 @@ SettingRow {
     // a refused chord in store form, shown with why until the next try
     property string attempt: ""
     property string attemptNote: ""
+    // the shortcut holding the refused chord, when the two can trade keys
+    property var swapWith: null
     readonly property string standingNote: {
         if (row.off || !row.rebound)
             return "";
@@ -45,7 +47,14 @@ SettingRow {
         field.chord = Qt.binding(row.fieldChord);
     }
 
+    function drop() {
+        row.attempt = "";
+        row.attemptNote = "";
+        row.swapWith = null;
+    }
+
     function refuse(chord, note) {
+        row.swapWith = null;
         row.attempt = chord;
         row.attemptNote = note;
         row.rebindField();
@@ -65,10 +74,10 @@ SettingRow {
         const h = Binds.clash(row.host.holders, store, { kind: "bind", id: row.bind.id });
         if (h) {
             row.refuse(store, I18n.tr("Already used by %1").arg(row.host.holderName(h)));
+            row.swapWith = row.host.swapPartner(h, store);
             return;
         }
-        row.attempt = "";
-        row.attemptNote = "";
+        row.drop();
         row.host.rebind(row.bind, store);
         row.rebindField();
     }
@@ -89,10 +98,8 @@ SettingRow {
             _recording = true;
         }
         onRecordingChanged: {
-            if (recording) {
-                row.attempt = "";
-                row.attemptNote = "";
-            }
+            if (recording)
+                row.drop();
             row.host.noteRecording(field, recording);
         }
         onRecorded: chord => row.take(chord)
@@ -102,9 +109,8 @@ SettingRow {
                 row.host.setOff(row.bind, true);
         }
         onActiveFocusChanged: {
-            if (!activeFocus && row.attempt.length > 0) {
-                row.attempt = "";
-                row.attemptNote = "";
+            if (!activeFocus && !offPlaque.activeFocus && row.attempt.length > 0) {
+                row.drop();
                 row.rebindField();
             }
         }
@@ -113,8 +119,7 @@ SettingRow {
             event.accepted = row.attempt.length > 0;
             if (!event.accepted)
                 return;
-            row.attempt = "";
-            row.attemptNote = "";
+            row.drop();
             row.rebindField();
         }
     }
@@ -128,8 +133,24 @@ SettingRow {
         kind: "quiet"
         small: true
         enabled: row.host.ready
-        text: row.off ? I18n.tr("Turn on") : I18n.tr("Turn off")
-        accessibleName: (row.off ? I18n.tr("Turn on %1") : I18n.tr("Turn off %1")).arg(I18n.tr(row.bind.label))
-        onClicked: row.host.setOff(row.bind, !row.off)
+        text: row.swapWith ? I18n.tr("Swap") : row.off ? I18n.tr("Turn on") : I18n.tr("Turn off")
+        accessibleName: row.swapWith ? I18n.tr("Swap keys with %1").arg(I18n.tr(row.swapWith.label))
+                      : (row.off ? I18n.tr("Turn on %1") : I18n.tr("Turn off %1")).arg(I18n.tr(row.bind.label))
+        onClicked: {
+            const other = row.swapWith;
+            if (!other) {
+                row.host.setOff(row.bind, !row.off);
+                return;
+            }
+            row.drop();
+            row.host.swap(row.bind, other);
+            row.rebindField();
+        }
+        onActiveFocusChanged: {
+            if (!activeFocus && !field.activeFocus && row.attempt.length > 0) {
+                row.drop();
+                row.rebindField();
+            }
+        }
     }
 }
