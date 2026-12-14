@@ -416,6 +416,7 @@ func reconcilers() []reconciler {
 		{i18n.T("NVIDIA update guard hook"), reconcileNvidiaGuardHook},
 		{i18n.T("NVIDIA sleep units"), reconcileNvidiaSleepUnits},
 		{pendingConfigCheckName(), reconcilePacnew},
+		{i18n.T("package install reasons"), reconcileInstallReason},
 		{i18n.T("orphaned packages"), reconcileOrphans},
 	}...)
 	if check, ok := nvidiaRestartCheck(); ok {

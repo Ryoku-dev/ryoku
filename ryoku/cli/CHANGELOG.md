@@ -6,6 +6,8 @@
 - **App updates say when GitHub is limiting requests.** The Updates page shows
   how long to wait instead of "403 Forbidden", uses the release it already
   checked meanwhile, and a repeat check costs one request instead of three.
+- `ryoku doctor` records the desktop's own parts as dependencies, so they leave
+  with the desktop instead of staying behind as packages you chose (#320).
 - **RyoManager is built in.** It updates with Ryoku and `ryoku-host apps ryoku`
   refuses to remove it.
 - Apps on the unstable channel follow their own `unstable-dev` branches, Ryoni
