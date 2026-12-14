@@ -20,13 +20,13 @@ comes back holds no addresses, countries or browsers.
 - **The install command:** `install.sh` fetched with curl or wget. Reading it in a
   browser does not count.
 
-It counts downloads, not machines. One person can download twice, and the NixOS port
-and scripts fetched straight from GitHub are missing.
+It counts downloads, not machines. One person can download twice. Scripts fetched
+straight from GitHub are missing, and so is the NixOS port after `START_DAY`.
 
 ## Where it starts
 
 `START_TOTAL` covers everything up to the end of `START_DAY`, rounded down at each
-step. All of it but the first line was worked out from the analytics:
+step. All of it but the first and last lines was worked out from the analytics:
 
 - About 220 for February to April 2026, when the first images came out. ryoku.dev was
   not on Cloudflare yet, so this is an estimate: three months like July 2026, the
@@ -36,6 +36,8 @@ step. All of it but the first line was worked out from the analytics:
   the lowest share measured in a week where both could be compared.
 - About 8,900 runs of the install command since it moved to shell.ryoku.dev in October 2026, less a tenth
   for browsers and bots.
+- About 3,200 for the NixOS port up to December 2026: 718 images on its GitHub releases,
+  and 2,500 runs of its install script, the low end of its maintainers' estimate.
 
 Cloudflare keeps 31 days of requests. The Worker catches up after an outage shorter
 than that.
