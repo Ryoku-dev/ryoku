@@ -1,6 +1,12 @@
 # Changelog: ryoku/shell/
 
 ## Unreleased
+- **Kit's Bots tab works like a part of Ryoni.** Each bot has its portrait, its
+  state and what it is doing now. Approvals, failed runs and finished work come
+  first, with the buttons to answer them, and the rail counts them. A bot's page
+  holds its tasks, next run and last result, with a quick new task. Chat shows
+  the reply as it is written, with Stop, formatted answers and a queue for
+  messages you send meanwhile. Kit's search finds bots, tasks and coding chats.
 - **Send your rice to the Store from Ryogami.** Open your rice and press
   Submit to the Store. It takes a picture of an empty workspace, lets you add two
   more, and opens the pull request page with the form filled in.

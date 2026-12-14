@@ -65,6 +65,9 @@ FocusScope {
                     root.submitted();
                 }
             }
+            // Tab leaves the field, as it does everywhere else in Kit
+            Keys.onTabPressed: area.nextItemInFocusChain(true).forceActiveFocus(Qt.TabFocusReason)
+            Keys.onBacktabPressed: area.nextItemInFocusChain(false).forceActiveFocus(Qt.BacktabFocusReason)
             onTextChanged: root.edited()
         }
     }

@@ -6,31 +6,45 @@ import Lithic
 import Ryoku.Ui as RyokuUi
 import Ryoku.Ui.Singletons
 
+// Where a message is written. While the bot answers, Enter queues it; on a
+// finished task it goes back with the task.
 ColumnLayout {
     id: root
 
     required property var bot
     required property var attachments
-    property bool allowSend: false
-    property string placeholderText: I18n.tr("Draft a reply…")
-    property string pickingFor: ""
+    property bool ready: false
     signal draftEdited(string text)
     signal submitted(string text)
-    signal fileAttached(string botId, string url)
-    signal fileRemoved(string botId, string url)
+    signal fileAttached(string url)
+    signal fileRemoved(string url)
 
-    readonly property string botId: bot?.contextId ?? ""
+    readonly property string chatId: bot?.chatId ?? ""
+    readonly property string savedDraft: bot?.draft ?? ""
+    readonly property bool busy: bot?.busy ?? false
+    readonly property bool sendsBack: !busy && !!bot?.review && attachments.length === 0
     readonly property real unit: Lithic.scaleOf(root)
-    readonly property bool canSend: allowSend && (draft.text.trim().length > 0 || attachments.length > 0)
+    // a queued message is text alone, so files keep the draft until the reply ends
+    readonly property bool canSend: ready && !(bot?.posting ?? false)
+        && (draft.text.trim().length > 0 ? !busy || attachments.length === 0 : attachments.length > 0 && !busy)
+    property bool restoring: false
 
-    spacing: 0
+    onChatIdChanged: restore()
+    onSavedDraftChanged: restore()
+
+    spacing: LithicTokens.space.s2 * unit
 
     function takeFocus() {
-        draft.takeFocus();
+        if (visible)
+            draft.takeFocus();
     }
 
-    function clear() {
-        draft.clear();
+    function restore() {
+        if (draft.text === savedDraft)
+            return;
+        restoring = true;
+        draft.text = savedDraft;
+        restoring = false;
     }
 
     function send() {
@@ -38,26 +52,26 @@ ColumnLayout {
             submitted(draft.text);
     }
 
-    Item {
+    AttachmentStrip {
         Layout.fillWidth: true
-        implicitHeight: files.implicitHeight > 0 ? files.implicitHeight + LithicTokens.space.s2 * root.unit : 0
-
-        AttachmentStrip {
-            id: files
-            width: parent.width
-            height: implicitHeight
-            urls: root.attachments
-            removable: true
-            onRemoveRequested: url => {
-                root.fileRemoved(root.botId, url);
-                root.takeFocus();
-            }
+        visible: implicitHeight > 0
+        urls: root.attachments
+        removable: true
+        onRemoveRequested: url => {
+            root.fileRemoved(url);
+            root.takeFocus();
         }
     }
-
+    Label {
+        Layout.fillWidth: true
+        visible: root.busy && root.attachments.length > 0
+        text: I18n.tr("Files can be sent when this reply ends.")
+        typeRole: "caption"
+        inkRole: "fg2"
+    }
     RowLayout {
         Layout.fillWidth: true
-        spacing: LithicTokens.space.s2 * root.unit
+        spacing: LithicTokens.space.s1 * root.unit
 
         IconPlaque {
             Layout.alignment: Qt.AlignBottom
@@ -66,33 +80,34 @@ ColumnLayout {
             small: true
             glyph: "attach_file"
             accessibleName: I18n.tr("Attach a file")
-            enabled: root.botId.length > 0
-            onClicked: {
-                root.pickingFor = root.botId;
-                picker.open();
-            }
+            enabled: root.chatId.length > 0
+            onClicked: picker.open()
         }
-
-        ChatDraft {
+        DraftField {
             id: draft
             Layout.fillWidth: true
-            compact: true
-            bot: root.bot
-            submitOnEnter: root.allowSend
-            placeholderText: root.placeholderText
-            onDraftEdited: text => root.draftEdited(text)
+            Layout.rightMargin: LithicTokens.space.s1 * root.unit
+            inset: LithicTokens.space.s2 * root.unit
+            minHeight: (LithicTokens.space.s5 + LithicTokens.space.s2) * root.unit
+            maxHeight: (LithicTokens.space.s6 + LithicTokens.space.s5) * root.unit
+            placeholderText: root.sendsBack ? I18n.tr("What should change?") : root.busy ? I18n.tr("Queue a message…")
+                : I18n.tr("Message %1…").arg(root.bot?.name ?? "")
+            accessibleName: I18n.tr("Message")
+            submitOnEnter: true
+            animateHeight: true
             onSubmitted: root.send()
+            onEdited: {
+                if (!root.restoring && root.bot)
+                    root.draftEdited(text);
+            }
         }
-
         Plaque {
-            visible: root.allowSend
             Layout.alignment: Qt.AlignBottom
             Layout.bottomMargin: LithicTokens.space.s1 * root.unit
-            text: I18n.tr("Send")
-            accessibleName: I18n.tr("Send message")
-            glyph: "arrow_upward"
             small: true
             enabled: root.canSend
+            glyph: root.busy ? "schedule_send" : root.sendsBack ? "undo" : "arrow_upward"
+            text: root.busy ? I18n.tr("Queue") : root.sendsBack ? I18n.tr("Send back") : I18n.tr("Send")
             onClicked: root.send()
         }
     }
@@ -104,11 +119,8 @@ ColumnLayout {
         onAccepted: {
             const url = String(selectedFile);
             currentFolder = url.slice(0, url.lastIndexOf("/") + 1);
-            root.fileAttached(root.pickingFor, url);
+            root.fileAttached(url);
         }
-        onShowingChanged: {
-            if (!showing && root.pickingFor === root.botId)
-                Qt.callLater(root.takeFocus);
-        }
+        onShowingChanged: if (!showing) Qt.callLater(root.takeFocus)
     }
 }

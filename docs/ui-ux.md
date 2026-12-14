@@ -558,10 +558,12 @@ below are what each surface becomes.
   grouped by section, and the foot names what Enter and Ctrl+Enter do beside
   Actions (Ctrl+K), as the Quick Ask bar does. Shortcuts are set as keycaps. The
   desktop dims behind it.
-  Bots is a local preview workspace: a fleet, proposed tasks, sample schedules
-  and independent chat drafts. Demo maintenance bots never touch the system;
-  countdowns preview a schedule, not an executing job. Engine setup, harnesses,
-  credentials and global security policy stay in Settings > Agents & automation.
+  Bots is Ryoni's place on the desktop, read from its engine only while Kit is
+  open. The fleet stands on the left; the inbox, a bot's page or its chat on the
+  right, and a narrow Kit shows one at a time. What needs an answer comes first
+  everywhere, counts on the rail, and follows Ryoni's own inbox rules. Bot
+  portraits keep their own colours, the rest takes the style's. Teams, goals,
+  credentials and settings stay in Ryoni, and every page has a way there.
 - **Desktop widgets and the Stage Editor.** A widget plate is a cut plane, or no
   plane with `Ink.legible` ink over the wallpaper. Stage Editor chrome (toolbar,
   drawer, inspectors) is setting rows and Segmented choices on cut slabs.

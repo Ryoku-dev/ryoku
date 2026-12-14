@@ -4,153 +4,168 @@ import QtQuick
 import Quickshell.Io
 import Ryoku.Ui.Singletons
 import "../../lib/search.js" as Search
+import "bots.js" as Bots
 
+// The tab's side of the Ryoni engine: one snapshot in, one request at a time
+// out. It reads only while Kit is open.
 Item {
     id: root
 
     property var memory: null
     property var downloads: null
+    property bool active: false
     property bool current: false
     property bool searching: false
     property bool connected: false
     property bool missing: false
     property string failure: ""
     property var snapshot: null
+    property string snapshotText: ""
+    // unsent text and files by conversation, until the engine has saved them
     property var edits: ({})
     property var requests: []
-    property string selectedId: ""
-    property int selectedIndex: 0
-    property alias contexts: botRows
-    readonly property var workspace: snapshot?.workspace ?? null
-    readonly property var selected: profileFor(selectedId)
-    readonly property var figure: ({ text: connected ? "" : I18n.tr("Offline"), value: -1, tone: "" })
-    readonly property var lit: null
+    // {botId: threadId}: a conversation opened here in place of the bot's own
+    property var openThreads: ({})
+    property int revision: 0
 
-    ListModel { id: botRows }
+    readonly property var workspace: snapshot?.workspace ?? null
+    readonly property var needs: Bots.needs(workspace, snapshot?.conversationApprovals)
+    readonly property var turns: Bots.running(workspace, snapshot?.active)
+    readonly property var upcoming: Bots.upcoming(workspace)
+    readonly property var fleet: Bots.fleet(workspace, needs, turns, upcoming)
+    readonly property alias chats: coding.chats
+    readonly property bool wanted: current || searching
+    readonly property var figure: ({
+        text: failure ? I18n.tr("Offline") : needs.length === 1 ? I18n.tr("1 needs you") : needs.length > 1 ? I18n.tr("%1 need you").arg(needs.length)
+            : turns.length > 0 ? I18n.tr("%1 working").arg(turns.length) : "",
+        value: -1, tone: needs.length > 0 ? "wait" : turns.length > 0 ? "busy" : ""
+    })
+    readonly property var lit: null
+    readonly property string asked: needs.map(item => item.id).join()
+    readonly property alias settling: settle.running
+
+    signal told(string text)
+    signal refused(string text)
 
     function seen() {}
 
-    function glyph(icon) {
-        const names = { bot: "smart_toy", disk: "storage", memory: "memory", radar: "radar", focus: "center_focus_strong",
-            shield: "shield", terminal: "terminal", wrench: "build", network: "hub", book: "menu_book", flame: "local_fire_department", compass: "explore" };
-        return names[icon] ?? "smart_toy";
+    function refresh() {
+        if (!reader.running)
+            reader.running = true;
     }
 
-    function indexOf(id) {
-        for (let i = 0; i < botRows.count; i++)
-            if (botRows.get(i).contextId === id)
-                return i;
-        return 0;
-    }
-
-    function threadFor(id) {
-        const threads = workspace?.threads ?? [];
-        return threads.find(thread => thread.id === workspace.selectedThreads[id] && thread.botId === id)
-            ?? threads.find(thread => thread.botId === id);
-    }
-
-    function profileFor(id) {
-        const bot = workspace?.bots.find(item => item.id === id);
-        if (!bot)
-            return null;
-        const thread = threadFor(id);
-        const tasks = workspace.tasks.filter(task => task.botId === id);
-        const routines = workspace.routines.filter(routine => routine.botId === id && routine.nextAt && !routine.paused);
-        const next = routines.sort((a, b) => a.nextAt - b.nextAt)[0];
-        return { contextId: id, name: bot.name, purpose: bot.purpose, glyph: glyph(bot.icon), tasks: tasks,
-            storage: bot.capabilities.includes("storage"), threadId: thread?.id ?? "", messages: thread?.messages ?? [],
-            draft: edits[id]?.text ?? thread?.draft ?? "", files: edits[id]?.files ?? thread?.files ?? [],
-            busy: (snapshot?.active ?? []).includes(thread?.id ?? "") || requests.some(r => r.op === "send" && r.botId === id),
-            nextCheckAt: next?.nextAt ?? 0, routineTask: tasks.find(task => task.id === next?.taskId) };
-    }
-
-    function syncRows() {
-        const bots = workspace?.bots ?? [];
-        if (!bots.some(bot => bot.id === selectedId))
-            selectedId = bots.find(bot => bot.id === workspace.selectedBot)?.id ?? bots[0]?.id ?? "";
-        for (let i = 0; i < bots.length; i++) {
-            const bot = profileFor(bots[i].id);
-            const row = { contextId: bot.contextId, name: bot.name, purpose: bot.purpose, glyph: bot.glyph,
-                scheduleEnabled: bot.nextCheckAt > 0, nextCheckAt: bot.nextCheckAt };
-            if (i < botRows.count) botRows.set(i, row);
-            else botRows.append(row);
-        }
-        if (botRows.count > bots.length)
-            botRows.remove(bots.length, botRows.count - bots.length);
-        selectedIndex = indexOf(selectedId);
-    }
-
-    function receive(value) {
+    function receive(text) {
+        // a quiet engine answers the same text each time; nothing then needs drawing again
+        if (text === snapshotText)
+            return;
+        const value = JSON.parse(text);
         if (!value?.workspace)
             return;
         if (!snapshot || value.revision >= snapshot.revision) {
             snapshot = value;
-            syncRows();
+            snapshotText = text;
+            revision++;
         }
-        if (!connected)
-            failure = "";
         connected = true;
         missing = false;
     }
 
-    function select(id) {
-        selectedId = id;
-        selectedIndex = indexOf(id);
+    function threadFor(id) {
+        const own = (workspace?.threads ?? []).filter(thread => thread.botId === id);
+        return own.find(thread => thread.id === openThreads[id]) ?? own.find(thread => thread.id === workspace.selectedThreads?.[id]) ?? own[0];
     }
 
-    function rememberDraft(id, text, files) {
-        const bot = profileFor(id);
+    function openThread(botId, threadId) {
+        openThreads = Object.assign({}, openThreads, { [botId]: threadId });
+    }
+
+    // a bot as its page and chat show it
+    function profileFor(id) {
+        const row = fleet.find(item => item.id === id);
+        if (!row)
+            return null;
+        const bot = workspace.bots.find(item => item.id === id), thread = threadFor(id);
+        const chatId = thread?.id ?? id, edit = edits[chatId];
+        return Object.assign({}, row, {
+            contextId: id, chatId: chatId, threadId: thread?.id ?? "", threadTitle: thread?.title ?? "", messages: thread?.messages ?? [],
+            away: !!thread && thread.id === openThreads[id] && workspace.selectedThreads?.[id] !== thread.id,
+            controller: id === Bots.CONTROLLER, storage: (bot.capabilities ?? []).includes("storage"),
+            tasks: Bots.tasks(workspace, id), last: Bots.lastRun(workspace, id), queued: thread?.queued ?? [],
+            // only a result opened to be read is answered; the bot's chat stays a chat
+            review: needs.find(item => item.kind === "review" && !!thread && thread.id === openThreads[id] && item.threadId === thread.id)?.task ?? null,
+            draft: edit?.text ?? thread?.draft ?? "", files: edit?.files ?? thread?.files ?? [],
+            busy: turns.some(turn => turn.threadId === thread?.id) || posting("send", chatId),
+            posting: posting("send", chatId) || posting("bot-queue", chatId) || requests.some(request => request.op === "run" && request.note)
+        });
+    }
+
+    function resultOf(run) {
+        return Bots.result(workspace, run);
+    }
+
+    function posting(op, chatId) {
+        return requests.some(request => request.op === op && (request.threadId ?? request.botId) === chatId);
+    }
+
+    // a button's own request is on its way
+    function pending(id) {
+        return requests.some(request => [request.approvalId, request.runId, request.taskId, request.id].includes(id));
+    }
+
+    function rememberDraft(bot, text, files) {
         if (!bot)
             return;
-        const change = { op: "draft", background: true, botId: id, threadId: bot.threadId || undefined, text: text, files: files ?? bot.files };
-        edits = Object.assign({}, edits, { [id]: change });
+        const change = { op: "draft", background: true, botId: bot.contextId, threadId: bot.threadId || undefined, text: text, files: files ?? bot.files };
+        edits = Object.assign({}, edits, { [bot.chatId]: change });
         debounce.restart();
     }
 
     function flushDrafts() {
+        debounce.stop();
         if (!connected)
             return;
         for (const change of Object.values(edits)) {
             if (!requests.includes(change))
-                enqueue(change);
+                request(change);
         }
     }
 
-    function send(text) {
-        const bot = selected;
-        if (!bot || bot.busy || !connected)
+    function send(bot, text) {
+        if (!bot || !connected)
             return;
         // Save the draft first so a busy reply or a failed send keeps the user's text.
-        debounce.stop();
         flushDrafts();
-        enqueue({ op: "send", botId: bot.contextId, threadId: bot.threadId || undefined, text: text, files: bot.files });
+        const to = { botId: bot.contextId, threadId: bot.threadId || undefined };
+        if (bot.busy)
+            request(Object.assign({ op: "bot-queue", action: "add", text: text }, to));
+        else if (bot.review && bot.files.length === 0)
+            request({ op: "run", taskId: bot.review.id, note: text });
+        else
+            request(Object.assign({ op: "send", text: text, files: bot.files }, to));
     }
 
     function fileUrl(file) {
         return "file:///ryoni/" + encodeURIComponent(file.id) + "/" + encodeURIComponent(file.name);
     }
 
-    function attach(id, url) {
-        const bot = profileFor(id);
+    function attach(bot, url) {
         if (!bot || !url.startsWith("file:///"))
             return;
         const path = decodeURIComponent(url.slice("file://".length));
         const name = path.slice(path.lastIndexOf("/") + 1);
         if (!name || bot.files.some(file => file.path === path))
             return;
-        rememberDraft(id, bot.draft, [...bot.files, { id: "attachment-" + Date.now(), name: name, size: 0, path: path }]);
+        rememberDraft(bot, bot.draft, [...bot.files, { id: "attachment-" + Date.now(), name: name, size: 0, path: path }]);
     }
 
-    function remove(id, url) {
-        const bot = profileFor(id);
+    function remove(bot, url) {
         if (bot)
-            rememberDraft(id, bot.draft, bot.files.filter(file => fileUrl(file) !== url));
+            rememberDraft(bot, bot.draft, bot.files.filter(file => fileUrl(file) !== url));
     }
 
-    function enqueue(request) {
-        requests = [...requests, request];
-        if (!writer.running)
-            Qt.callLater(root.writeNext);
+    function request(value) {
+        requests = [...requests, value];
+        Qt.callLater(root.writeNext);
     }
 
     function writeNext() {
@@ -158,36 +173,70 @@ Item {
             writer.running = true;
     }
 
-    onCurrentChanged: {
-        if (current && !reader.running)
-            reader.running = true;
-        if (!current)
-            flushDrafts();
+    function settle(request, result) {
+        const key = request.threadId ?? request.botId;
+        const next = Object.assign({}, edits);
+        if (next[key] === request) {
+            delete next[key];
+            edits = next;
+        }
+        // the engine clears a draft it sent; a queued message or a note leaves it to us
+        if (request.op === "bot-queue" && request.action === "add" || request.op === "run" && request.note) {
+            const bot = profileFor(request.botId ?? workspace.tasks.find(task => task.id === request.taskId)?.botId);
+            if (bot?.draft === (request.text ?? request.note))
+                rememberDraft(bot, "");
+        }
+        if (result.botTurnBusy)
+            refused(I18n.tr("This bot is already busy. Try again when it finishes."));
+        else if (request.op === "bot-work" && request.action === "add")
+            told(request.start ? I18n.tr("Task started") : I18n.tr("Task created"));
     }
-    onSearchingChanged: if (searching && !reader.running) reader.running = true
+
+    // Ryoni words its own refusals for people, in one short line. Anything else is not for them.
+    function refusal(text) {
+        const line = String(text || "").trim();
+        return line === "Unknown Ryoni operation." ? I18n.tr("Update Ryoni to do this from Kit.")
+            : /^[A-Z][^\n{}]{6,150}[.!?]$/.test(line) ? line : I18n.tr("Ryoni could not do that. Try again.");
+    }
+
+    onActiveChanged: if (active) refresh()
+    onWantedChanged: if (wanted) refresh()
+    onCurrentChanged: if (!current) flushDrafts()
 
     Timer {
-        interval: root.connected ? 1250 : 10000
-        running: root.current
+        interval: root.current && root.connected ? 1250 : 10000
+        running: root.active
         repeat: true
-        onTriggered: if (!reader.running) reader.running = true
+        onTriggered: root.refresh()
     }
+    // Answering one thing moves the next under the pointer. A double click must not answer that too.
+    onAskedChanged: settle.restart()
+    Timer { id: settle; interval: 450 }
     Timer { id: debounce; interval: 210; onTriggered: root.flushDrafts() }
 
     Process {
         id: reader
-        command: ["sh", "-c", "command -v ryoku-ryoni-engine >/dev/null || exit 127; exec ryoku-ryoni-engine get"]
+        // get starts the engine. For the rail's figure alone, ask only one that already runs.
+        command: ["sh", "-c", "command -v ryoku-ryoni-engine >/dev/null || exit 127; [ \"$1\" = start ] || ls \"$XDG_RUNTIME_DIR\"/ryoni-*/engine.sock >/dev/null 2>&1 || exit 75; exec ryoku-ryoni-engine get",
+            "sh", root.wanted ? "start" : "look"]
         environment: Spawn.env
         stdout: StdioCollector { id: reading }
         onExited: code => {
             if (code === 0) {
-                root.receive(JSON.parse(reading.text));
-            } else {
-                root.connected = false;
-                root.missing = code === 127;
-                root.failure = root.missing ? "" : I18n.tr("Could not connect to Ryoni.");
+                root.receive(reading.text);
+                root.failure = "";
+                return;
+            }
+            if (code === 75 && root.wanted)
+                Qt.callLater(root.refresh);
+            if (code === 75)
+                return;
+            root.connected = false;
+            root.missing = code === 127;
+            root.failure = root.missing ? "" : I18n.tr("Ryoni is not answering. Trying again.");
+            if (root.missing) {
                 root.snapshot = null;
-                root.syncRows();
+                root.snapshotText = "";
             }
         }
     }
@@ -197,6 +246,7 @@ Item {
         command: ["sh", "-c", "exec ryoku-ryoni-engine rpc"]
         environment: Spawn.env
         stdout: StdioCollector { id: reply }
+        stderr: StdioCollector { id: complaint }
         stdinEnabled: true
         onStarted: {
             write(JSON.stringify(root.requests[0]));
@@ -205,27 +255,35 @@ Item {
         onExited: code => {
             const request = root.requests[0];
             root.requests = root.requests.slice(1);
-            const next = Object.assign({}, root.edits);
-            if (code === 0) {
-                const result = JSON.parse(reply.text);
-                root.receive(result);
-                root.failure = result.botTurnBusy ? I18n.tr("This bot is already replying. Send your draft when it finishes.") : "";
-                if (next[request.botId] === request)
-                    delete next[request.botId];
-                root.edits = next;
-            } else {
-                root.failure = I18n.tr("Ryoni could not save the message. Try again.");
-            }
             stdinEnabled = true;
             Qt.callLater(root.writeNext);
+            if (code === 0) {
+                root.receive(reply.text);
+                root.settle(request, JSON.parse(reply.text));
+            } else {
+                root.refused(root.refusal(complaint.text));
+            }
         }
     }
 
+    CodingChats {
+        id: coding
+        wanted: root.wanted && root.connected
+        hidden: root.workspace?.hiddenOmpProjects ?? []
+        onChatsChanged: root.revision++
+    }
+
     function searchAll(query) {
-        const entries = (workspace?.bots ?? []).map(bot => ({ id: bot.id, title: bot.name, subtitle: bot.purpose, glyph: glyph(bot.icon) }));
-        return Search.listRows(entries, query, function(bot) {
-            return { id: bot.id, glyph: bot.glyph, title: bot.title, subtitle: bot.subtitle,
-                texts: [I18n.tr("Bots"), I18n.tr("Chat")], open: { page: bot.id } };
-        });
+        if (!workspace)
+            return [];
+        const nameOf = id => fleet.find(bot => bot.id === id)?.name ?? "";
+        const offer = [{ id: "new-chat", glyph: "add_comment", title: I18n.tr("New chat in Ryoni"), texts: [I18n.tr("Ask a bot")], open: { args: { launch: "ryoni://view/new-chat" } } }];
+        const rows = fleet.map(bot => ({ id: bot.id, glyph: "smart_toy", title: bot.name, subtitle: bot.job || bot.purpose,
+            trail: Words.states[bot.state], texts: [I18n.tr("Bots"), I18n.tr("Chat"), bot.purpose], open: { page: bot.id } }))
+            .concat((workspace.tasks ?? []).filter(task => task.status !== "canceled").map(task => ({ id: "task-" + task.id, glyph: "assignment", title: task.title,
+                subtitle: nameOf(task.botId), texts: [I18n.tr("Tasks"), task.detail], open: { page: task.botId } })))
+            .concat(chats.slice(0, 60).map(chat => ({ id: "chat-" + chat.id, glyph: "code", title: chat.title, subtitle: chat.project,
+                texts: [I18n.tr("Coding chats")], open: { args: { launch: "ryoni://chat/" + chat.id } } })));
+        return Search.listRows(offer.concat(rows), query, row => row);
     }
 }

@@ -611,6 +611,8 @@ The tags each item carries today are given after its licence.
   - Colossus of Constantine, by Daderot, CC0 1.0
   - Dying Gaul, by Jastrow, public domain
   - Farnese Atlas, by Roberto De Martino, public domain
+- **Open Bot Avatar**, https://github.com/DominikScholz/open-bot-avatar, MIT, by
+  Dominik Scholz. The bot portraits in Kit's Bots tab, drawn with Ryoni's colors.
 - **freedesktop.org sound theme**,
   https://freedesktop.org/wiki/Specifications/sound-theme-spec/. The desktop sound
   cues.
