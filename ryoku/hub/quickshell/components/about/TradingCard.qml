@@ -8,6 +8,7 @@ import "../badge"
 import "design"
 import "styles"
 import "../../registry/rarity.js" as Rarity
+import "Shimmer.js" as Shimmer
 
 // the system card as a collectible: a portrait trading card of this computer, drawn at its
 // design size (63 x 88 mm, a playing card's) and scaled by whoever shows it. The figure stands
@@ -115,11 +116,8 @@ Item {
         loops: Animation.Infinite
         running: card.classicMoving && (card.secret || card.designEffects.length > 0)
     }
-    // the sweep's place across the card: crosses in 1.2 s, then rests 3 s off the card
-    readonly property real sweepAt: {
-        var t = card.clock % 4.2;
-        return t < 1.2 ? -0.4 + 1.8 * (t / 1.2) : -1;
-    }
+    readonly property real shimmerSeed: Math.random() * 100
+    readonly property real sweepAt: card.classicMoving || card.capturing ? Shimmer.at(card.clock, card.shimmerSeed, card.capturing) : -1
 
     // the card prints the machine's whole read-out (cores, display, packages), which Settings
     // reads only when something asks for it
@@ -264,6 +262,7 @@ Item {
             ink: card.ink
             time: card.clock
             tilt: card.tilt
+            looped: card.capturing
         }
         CutRect {
             id: face
@@ -470,6 +469,7 @@ Item {
                 ink: card.ink
                 time: card.clock
                 tilt: card.tilt
+                looped: card.capturing
             }
         }
         Emblem {
@@ -766,6 +766,7 @@ Item {
         // the light that crosses a Secret rare now and then, over everything on it
         ShaderEffect {
             visible: card.secret && !card.cardSpec && card.sweepAt > -0.5
+            opacity: 0.45
             anchors.fill: parent
             property color tint: Lithic.gold
             property vector2d size: Qt.vector2d(width, height)

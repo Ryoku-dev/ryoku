@@ -1,5 +1,6 @@
 import QtQuick
 import Lithic
+import "../Shimmer.js" as Shimmer
 
 Item {
     id: root
@@ -10,6 +11,9 @@ Item {
     property real time: 0
     property vector2d tilt: Qt.vector2d(0, 0)
     property bool borderOnly: false
+    // drawn frame by frame for a shared moving card
+    property bool looped: false
+    readonly property real shimmerSeed: Math.random() * 100
     Image {
         id: mask
         width: root.width; height: root.height; opacity: 0
@@ -52,9 +56,10 @@ Item {
             Component {
                 id: sweep
                 ShaderEffect {
+                    opacity: 0.45
                     property color tint: effect.tint
                     property vector2d size: Qt.vector2d(width, height)
-                    property real pos: effect.phase % 6 < 1.5 ? -0.5 + (effect.phase % 6) * 1.25 : -1
+                    property real pos: root.time > 0 ? Shimmer.at(effect.phase, root.shimmerSeed, root.looped) : -1
                     property real cut: 6
                     fragmentShader: Qt.resolvedUrl("../../../shaders/sweep.frag.qsb")
                 }
