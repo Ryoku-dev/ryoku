@@ -299,6 +299,7 @@ QtObject {
         ffGet.running = true;
         stylesGet.running = true;
         artScan.running = true;
+        cardScan.running = true;
     }
 
     function queuePreview() {
@@ -470,6 +471,15 @@ QtObject {
             onStreamFinished: {
                 store.installedArt = String(this.text || "").split("\n").map(l => l.trim()).filter(l => l.length > 0);
             }
+        }
+    }
+
+    // the newest still of this account's card its sharing saved, or ""
+    property string savedCard: ""
+    property Process cardScan: Process {
+        command: ["sh", "-c", "ls -1t \"$1/ryoku-card-$(id -un)\"-*.png 2>/dev/null | head -n 1", "sh", Paths.picturesDir]
+        stdout: StdioCollector {
+            onStreamFinished: store.savedCard = String(this.text || "").trim()
         }
     }
 

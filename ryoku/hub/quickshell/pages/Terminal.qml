@@ -162,6 +162,10 @@ Item {
         case "greeting-dither":
             out.unavailable = root.ff && !root.ff.logo.source ? "Choose a picture first" : "";
             return s.ffLoaded ? out : null;
+        case "greeting-card":
+            out.actionText = "Use it";
+            out.run = "useCard";
+            return s.ffLoaded && s.savedCard !== "" ? out : null;
         case "greeting-remove-picture":
             if (!s.ffLoaded || !root.ff || root.ff.logo.kind !== "image" || !/\/fastfetch\/ryoku-logo\./.test(String(root.ff.logo.source || "")))
                 return null;
@@ -193,6 +197,7 @@ Item {
         "greeting-remove-style": styleControl,
         "greeting-reset": actionControl,
         "greeting-fit": actionControl,
+        "greeting-card": actionControl,
         "greeting-remove-picture": actionControl,
         "greeting-text-art": textArtControl
     })
@@ -248,12 +253,12 @@ Item {
         return Object.assign({}, root.ff.logo, change);
     }
 
-    function pickArt(path) {
+    function pickArt(path, change) {
         root.pictureError = "";
-        Changes.set(root.logoBind, root.newLogo({ kind: "image", source: path, dither: false }), "Greeting picture", root.pageId);
+        Changes.set(root.logoBind, root.newLogo(Object.assign({ kind: "image", source: path, dither: false }, change)), "Greeting picture", root.pageId);
     }
 
-    function importImage(path) {
+    function importImage(path, change) {
         if (!path)
             return;
         root.pictureError = "";
@@ -263,12 +268,18 @@ Item {
             var source = out.trim();
             if (!ok || source.length === 0) {
                 root.pictureError = root.fileError(err, I18n.tr("That picture could not be used."));
-                root.retryPictureAction = () => root.importImage(path);
+                root.retryPictureAction = () => root.importImage(path, change);
                 return;
             }
             root.pictureFolder = root.folderOf(path);
-            root.pickArt(source);
+            root.pickArt(source, change);
         });
+    }
+
+    // a card is 63 by 88 mm, so the greeting's box is set to its shape
+    function useCard() {
+        var w = root.ff.logo.width > 0 ? root.ff.logo.width : 28;
+        root.importImage(root.store.savedCard, { width: w, height: root.rowsFor(w, 63 / 88) });
     }
 
     function retryPicture() {
@@ -345,12 +356,15 @@ Item {
     }
 
     // keep the width and size the height to the picture, in the terminal's own cells
+    function rowsFor(width, aspect) {
+        return Math.max(1, Math.min(60, Math.round(width * (cells.averageCharacterWidth / cells.height) / aspect)));
+    }
+
     function autoFit() {
         if (probe.status !== Image.Ready || probe.implicitHeight <= 0 || cells.height <= 0)
             return;
-        var aspect = probe.implicitWidth / probe.implicitHeight;
         var w = root.ff.logo.width > 0 ? root.ff.logo.width : 28;
-        var h = Math.max(1, Math.min(60, Math.round(w * (cells.averageCharacterWidth / cells.height) / aspect)));
+        var h = root.rowsFor(w, probe.implicitWidth / probe.implicitHeight);
         if (root.ff.logo.width <= 0)
             Changes.set({ store: "terminal", key: "ff.logo.width" }, w, "Width", root.pageId);
         Changes.set({ store: "terminal", key: "ff.logo.height" }, h, "Height", root.pageId);

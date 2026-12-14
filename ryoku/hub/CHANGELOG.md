@@ -1,6 +1,8 @@
 # Changelog: ryoku/hub/
 
 ## Unreleased
+- Terminal > Greeting picture can use your Ryoku card, once you have saved it as
+  a picture from your profile.
 - The light that crosses a card is fainter and slower, and comes at uneven
   moments instead of every few seconds.
 - Displays > Brightness keys has **Turn the screen off at zero**.
