@@ -25,12 +25,16 @@ and scripts fetched straight from GitHub are missing.
 
 ## Where it starts
 
-`START_TOTAL` covers everything up to the end of `START_DAY`. The analytics reached
-back far enough to work it out, rounded down at each step:
+`START_TOTAL` covers everything up to the end of `START_DAY`, rounded down at each
+step. All of it but the first line was worked out from the analytics:
 
-- Images since August 2026, taking 93% of the traffic of ryoku.dev as images. That was
+- About 220 for February to April 2026, when the first images came out. ryoku.dev was
+  not on Cloudflare yet, so this is an estimate: three months like July 2026, the
+  quietest month on record.
+- About 310 images from May to July 2026, at today's image size.
+- About 39,100 images since August 2026, taking 93% of the traffic of ryoku.dev as images. That was
   the lowest share measured in a week where both could be compared.
-- The install command since it moved to shell.ryoku.dev in October 2026, less a tenth
+- About 8,900 runs of the install command since it moved to shell.ryoku.dev in October 2026, less a tenth
   for browsers and bots.
 
 Cloudflare keeps 31 days of requests. The Worker catches up after an outage shorter
@@ -49,6 +53,10 @@ npx wrangler secret put ANALYTICS_TOKEN
 npx wrangler secret put ZONE_ID
 npx wrangler deploy
 ```
+
+The running total is kept in KV, so a new `START_TOTAL` only applies after the key
+`state` is deleted. The Worker then counts again from `START_DAY`, which has to be
+within the 31 days.
 
 Test it from the repository root:
 

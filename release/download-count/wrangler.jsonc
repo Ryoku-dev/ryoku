@@ -10,7 +10,7 @@
   "kv_namespaces": [{ "binding": "COUNT", "id": "22a5fc3844b343ffb2f199bfa62e7935" }],
   "vars": {
     // everything up to the end of START_DAY (UTC); see README.md
-    "START_TOTAL": "48000",
+    "START_TOTAL": "48600",
     "START_DAY": "2026-12-13"
   }
 }
