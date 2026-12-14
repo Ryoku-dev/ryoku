@@ -58,7 +58,7 @@ Item {
     }
 
     function choose(ap) {
-        if (!ap || connecting)
+        if (!ap || connecting || Network.joinInSettings(ap))
             return;
         if (ap.saved || openNetwork(ap)) {
             passwordSsid = "";
@@ -89,6 +89,11 @@ Item {
         password = "";
         errorText = "";
     }
+
+    // The daemon scans every two minutes at most; a page someone just opened
+    // should not show a list that old.
+    readonly property bool scanning: shown && Network.wifiRadio
+    onScanningChanged: if (scanning) Network.refresh()
 
     Connections {
         target: Network
@@ -168,6 +173,11 @@ Item {
                 field.accepted();
                 event.accepted = true;
             }
+            // or the bar's own Escape shortcut takes the key and closes the card
+            Keys.onShortcutOverride: event => {
+                if (event.key === Qt.Key_Escape)
+                    event.accepted = true;
+            }
             Keys.onEscapePressed: event => {
                 field.cancelled();
                 event.accepted = true;
@@ -196,12 +206,21 @@ Item {
             selected: true
 
             K.Button {
-                z: 2
                 text: "Disconnect"
                 icon: "link_off"
                 variant: "filled"
                 onClicked: Network.disconnectWifi()
             }
+        }
+
+        K.ListRow {
+            visible: page.connected && Network.signInWanted
+            width: parent.width
+            icon: "open_in_browser"
+            title: "Sign in to this network"
+            subtitle: "Opens its page in your browser"
+            divider: true
+            onClicked: Network.openPortal()
         }
 
         K.Label {

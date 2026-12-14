@@ -40,6 +40,8 @@ Requires:       zenity
 Requires:       ppd-service
 Requires:       NetworkManager
 Requires:       NetworkManager-wifi
+# Without its check address NetworkManager never notices a sign-in page
+Recommends:     NetworkManager-config-connectivity-fedora
 Requires:       curl
 Requires:       libnotify
 Requires:       inotify-tools

@@ -31,6 +31,9 @@ Singleton {
         : root.wired.connectivity === "Connected" ? "ethernet"
         : root.wifi.connectivity === "Connected" ? "wifi" : ""
     readonly property string connectivity: root.connection.connectivity || "unknown"
+    // The network is joined but its own web page must be filled in first (an
+    // office, school or hotel sign-in). The daemon opens that page once by itself.
+    readonly property bool signInWanted: root.connectivity === "portal"
     readonly property real level: Math.max(0, Math.min(1, (root.wifi.strength || 0) / 100))
     readonly property bool wifiRadio: root.wifi.enabled === true
     readonly property string activeSsid: root.wifi.ssid || ""
@@ -105,10 +108,20 @@ Singleton {
     function refresh() { root.call("network.wifiScan", {}); }
     function setWifiEnabled(on) { root.call("network.wifiSetEnabled", { enabled: on === true }); }
     function connectWifi(ssid, password, bssid, hidden) { return root.call("network.wifiConnect", { ssid: ssid, password: password || "", bssid: bssid || "", hidden: hidden === true }); }
+    function openPortal() { return root.call("network.openPortal", {}); }
+    // An organisation's network asks for a username as well, which only
+    // Settings can take. True when the join was handed over to it.
+    function joinInSettings(ap) {
+        if (!ap || ap.saved || ap.security !== "Enterprise")
+            return false;
+        Bus.run("hub open wifi");
+        return true;
+    }
     function disconnectWifi() { root.call("network.wifiDisconnect", {}); }
     function forgetWifi(ssid) { root.call("network.wifiForget", { ssid: ssid }); }
     function wgActivate(uuid) { root.call("network.wgActivate", { uuid: uuid }); }
     function wgDeactivate(uuid) { root.call("network.wgDeactivate", { uuid: uuid }); }
+    function wgDelete(uuid) { root.call("network.wgDelete", { uuid: uuid }); }
     function wgImport(path) { root.call("network.wgImport", { path: path }); }
     function vpnActivate(uuid) { return root.call("network.vpnActivate", { uuid: uuid }); }
     function vpnDeactivate(uuid) { return root.call("network.vpnDeactivate", { uuid: uuid }); }

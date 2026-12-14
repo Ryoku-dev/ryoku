@@ -174,9 +174,12 @@ Item {
         rows: []
     })
 
+    readonly property bool signInWanted: Networking.connectivity === NetworkConnectivity.Portal
+    property string signInError: ""
+
     readonly property string stateLine: {
         var name = root.connectedNet ? root.connectedNet.name : "";
-        if (name !== "" && Networking.connectivity === NetworkConnectivity.Portal)
+        if (name !== "" && root.signInWanted)
             return I18n.tr("Connected to %1. The network wants you to sign in, in a browser.").arg(name);
         if (name !== "" && Networking.connectivity === NetworkConnectivity.Limited)
             return I18n.tr("Connected to %1, but without internet access.").arg(name);
@@ -935,6 +938,32 @@ Item {
                     visible: radioPace.lagging
                     text: root.wifiOn ? I18n.tr("Still turning Wi-Fi off…") : I18n.tr("Still turning Wi-Fi on…")
                     onCancelled: root.store.cancel("enabled")
+                }
+
+                NetRow {
+                    host: page
+                    rowId: "sign-in"
+                    visible: !!root.connectedNet
+                        && (root.signInWanted || Networking.connectivity === NetworkConnectivity.Limited)
+                    title: I18n.tr("Sign in to the network")
+                    // a portal names its page through its own DNS, which a fixed provider never asks
+                    detail: (root.signInWanted
+                            ? I18n.tr("This network wants you to sign in on its web page first.")
+                            : I18n.tr("There is no internet access yet. The network may have a sign-in page."))
+                        + (NetworkLink.dnsProvider !== "dhcp"
+                            ? " " + I18n.tr("If the page does not load, set DNS to DHCP while you sign in.") : "")
+                    error: root.signInError
+                    onRetry: signInButton.clicked()
+
+                    Plaque {
+                        id: signInButton
+                        anchors.verticalCenter: parent.verticalCenter
+                        kind: root.signInWanted ? "tonal" : "quiet"
+                        small: true
+                        glyph: "open_in_browser"
+                        text: I18n.tr("Open sign-in page")
+                        onClicked: NetworkLink.openPortal((ok, err) => root.signInError = ok ? "" : err)
+                    }
                 }
 
                 NetRow {

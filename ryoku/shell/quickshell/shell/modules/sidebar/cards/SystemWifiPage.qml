@@ -118,7 +118,7 @@ Item {
     }
 
     function choose(ap): void {
-        if (!ap || root.busy)
+        if (!ap || root.busy || Network.joinInSettings(ap))
             return;
         root.hiddenForm = false;
         root.hiddenSsid = "";

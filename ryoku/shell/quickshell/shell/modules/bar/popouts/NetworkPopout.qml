@@ -362,6 +362,8 @@ Item {
                 id: apTap
                 anchors.fill: parent
                 onClicked: {
+                    if (Network.joinInSettings(apr.ap))
+                        return;
                     if (apr.needsPw)
                         root.toggleExpanded(apr.key);
                     else

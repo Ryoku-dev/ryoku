@@ -104,6 +104,8 @@ Column {
     }
     function choose(ap) {
         page.hiddenOpen = false;
+        if (Network.joinInSettings(ap))
+            return;
         if (ap.saved || page.isOpen(ap)) {
             page.pendingSsid = "";
             page.settleFocus();

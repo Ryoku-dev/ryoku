@@ -74,13 +74,16 @@ type networkState struct {
 	identitySeen     bool
 	onIdentityChange func()
 
+	portal portalWatch // guarded by cacheMu (network_portal.go)
+
 	ip ipEdits // IPv4 changes waiting for confirmation (network_ip.go)
 }
 
 type networkSnapshot struct {
-	identity string
-	frame    map[string]any
-	aps      map[dbus.ObjectPath]map[string]any
+	identity     string
+	connectivity string
+	frame        map[string]any
+	aps          map[dbus.ObjectPath]map[string]any
 }
 
 type networkConnection struct {
@@ -199,6 +202,9 @@ func (d *daemon) startNetwork() {
 			return nil, err
 		}
 		return nil, n.wifiSetAutoconnect(a.Ssid, a.Autoconnect)
+	})
+	d.registerCall("network.openPortal", func(json.RawMessage) (any, error) {
+		return nil, n.openPortal()
 	})
 	d.registerCall("network.dnsSet", func(raw json.RawMessage) (any, error) {
 		var a struct {
@@ -392,11 +398,17 @@ func (n *networkState) publish() {
 	seen := n.identitySeen
 	n.identity = identity
 	n.identitySeen = true
+	signIn := n.portal.arrived(snapshot.connectivity)
 	frame, err := json.Marshal(snapshot.frame)
 	if err == nil {
 		n.cache = snapshot
 	}
 	n.cacheMu.Unlock()
+	if signIn {
+		if err := n.openPortal(); err != nil {
+			log.Printf("ryoku-shell: sign-in page did not open: %v", err)
+		}
+	}
 	if err != nil {
 		return
 	}
@@ -471,7 +483,8 @@ func (n *networkState) snapshotState() *networkSnapshot {
 		}
 	}
 	return &networkSnapshot{
-		identity: identity,
+		identity:     identity,
+		connectivity: connection.Connectivity,
 		frame: map[string]any{
 			"wifi":             wifi,
 			"wired":            wired,

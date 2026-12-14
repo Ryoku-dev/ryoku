@@ -550,6 +550,8 @@ Item {
             trailingText: root.multiBandSsids[apRow.ap.ssid] ? (apRow.ap.band || "") : ""
 
             function doConnect() {
+                if (Network.joinInSettings(apRow.ap))
+                    return;
                 apRow.errorShown = false;
                 apRow.connecting = true;
                 var pw = (root.secured(apRow.ap) && !apRow.ap.saved) ? pwEntry.text : "";
@@ -577,6 +579,7 @@ Item {
                 Rectangle {
                     width: parent.width
                     visible: root.secured(apRow.ap) && !apRow.ap.saved
+                        && apRow.ap.security !== "Enterprise"
                     height: pwEntry.implicitHeight + Theme.paddingSm * 2
                     radius: Theme.radiusWidget
                     color: "transparent"

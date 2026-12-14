@@ -54,6 +54,10 @@ Singleton {
     function setDns(provider, servers, done) {
         root.send("network.dnsSet", { provider: provider, servers: servers || [] }, done);
     }
+    // the sign-in page of a guest network, in the browser
+    function openPortal(done) {
+        root.send("network.openPortal", {}, done);
+    }
     function wireguardSet(uuid, on, done) {
         root.send(on ? "network.wgActivate" : "network.wgDeactivate", { uuid: uuid }, done);
     }
