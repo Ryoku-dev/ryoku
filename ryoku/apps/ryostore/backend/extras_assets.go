@@ -22,6 +22,11 @@ import (
 
 var renamePath = os.Rename
 
+func isRegularFile(path string) bool {
+	info, err := os.Stat(path)
+	return err == nil && info.Mode().IsRegular()
+}
+
 func validComponent(name string) bool {
 	return name != "" && name != "." && !strings.HasPrefix(name, ".ryostore-") && filepath.IsLocal(name) && filepath.Clean(name) == name && filepath.Base(name) == name
 }

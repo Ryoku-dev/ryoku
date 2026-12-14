@@ -7,7 +7,7 @@ import (
 
 func retiredCategory(category string) bool {
 	switch category {
-	case "profiles", "rices", "ryotunes-skins", "decors", "launcher-images", "bundles", "flatpak", "omarchy-plugins":
+	case "profiles", "ryotunes-skins", "decors", "launcher-images", "bundles", "flatpak", "omarchy-plugins":
 		return true
 	}
 	return false

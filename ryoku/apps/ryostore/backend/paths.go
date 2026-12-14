@@ -3,19 +3,41 @@ package main
 import (
 	"crypto/sha256"
 	"encoding/hex"
+	"encoding/json"
 	"os"
 	"os/exec"
 	"path/filepath"
 	"strings"
+	"sync"
 )
 
 // Only the subshell catalogue is browsable. Direct legacy operations still
 // need their original registries, preserved on the old branch.
 const (
-	storeRepository    = "https://raw.githubusercontent.com/Ryoku-dev/ryostore"
-	defaultCatalogBase = storeRepository + "/main"
-	defaultExtrasBase  = storeRepository + "/old"
+	storeRepository     = "https://raw.githubusercontent.com/Ryoku-dev/ryostore"
+	defaultCatalogBase  = storeRepository + "/main"
+	unstableCatalogBase = storeRepository + "/unstable-dev"
+	defaultExtrasBase   = storeRepository + "/old"
 )
+
+// onUnstable reports whether this machine follows a channel ahead of stable.
+// Such a machine reads the Store's unstable branch, where every addition is
+// tried before it reaches everyone. A variable so tests pick the channel.
+var onUnstable = sync.OnceValue(func() bool {
+	out, err := exec.Command("ryoku", "channel", "--json").Output()
+	var channel struct {
+		Channel string `json:"channel"`
+		Stable  bool   `json:"stable"`
+	}
+	return err == nil && json.Unmarshal(out, &channel) == nil && channel.Channel != "" && !channel.Stable
+})
+
+func officialStoreName() string {
+	if catalogBase() == unstableCatalogBase {
+		return "Ryostore (unstable)"
+	}
+	return "Ryostore"
+}
 
 // The owner and repository are case insensitive on GitHub. Branches and
 // paths in a fork are not aliases of an official catalogue.
@@ -30,6 +52,10 @@ func canonicalBase(raw string) string {
 	case "main":
 		if strings.EqualFold(repo, storeRepository) || strings.EqualFold(repo, storeRepository+"-revamped") {
 			return defaultCatalogBase
+		}
+	case "unstable-dev":
+		if strings.EqualFold(repo, storeRepository) {
+			return unstableCatalogBase
 		}
 	case "old":
 		if strings.EqualFold(repo, storeRepository) {
@@ -70,6 +96,9 @@ func catalogBase() string {
 	}
 	if b := configuredCatalogBase(); b != "" {
 		return canonicalBase(b)
+	}
+	if onUnstable() {
+		return unstableCatalogBase
 	}
 	return defaultCatalogBase
 }

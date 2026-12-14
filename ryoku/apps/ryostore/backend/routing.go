@@ -9,7 +9,7 @@ import (
 
 var storeSections = map[string]struct{}{
 	"discover": {}, "library": {}, "lockscreens": {}, "colorschemes": {},
-	"subshells": {}, "docks": {}, "launchers": {}, "osds": {}, "notifications": {}, "sidebars": {},
+	"subshells": {}, "rices": {}, "docks": {}, "launchers": {}, "osds": {}, "notifications": {}, "sidebars": {},
 	"fastfetch": {}, "plugins": {}, "decor": {}, "fastfetch-emblems": {},
 	"vesktop-themes": {}, "sources": {}, "profiles": {}, "barstyles": {},
 }

@@ -174,6 +174,10 @@ used, the resolver (`release/repo/resolve-ryotunes-release.sh`, and
 `unstable-dev`. To ship an app's work to stable, merge its `unstable-dev` into
 its `main`; for Ryostore also move the pin.
 
+The Store's catalogue, `Ryoku-dev/ryostore`, has the same two branches but no
+releases: Ryostore reads the one that matches the machine's channel. See
+[store.md](store.md#catalogue-boundaries).
+
 Arch and CachyOS import the official prebuilt packages of RyoManager, Ryotunes
 and Ryoport into both mutable `[ryoku]` channels. Void and Fedora build the
 same releases in their signed native repositories, so XBPS and DNF update them

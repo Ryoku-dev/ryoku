@@ -521,8 +521,8 @@ func validateProductManifest(category string, entry ProductEntry, manifest Produ
 }
 
 func validateShellManifest(label string, shell ShellManifest) error {
-	if shell.ComponentsOnly && (!shell.StandaloneBar || shell.BarEntry != "" || len(shell.SubshellOwns) != 0 || len(shell.Preset) != 0 || shell.Settings.RequiresSubshell) {
-		return fmt.Errorf("%s: componentsOnly requires an independent bar without a full preset or subshell-only settings", label)
+	if shell.ComponentsOnly && (shell.BarEntry != "" || len(shell.SubshellOwns) != 0 || len(shell.Preset) != 0 || shell.Settings.RequiresSubshell) {
+		return fmt.Errorf("%s: componentsOnly has no full desktop, full preset or subshell-only settings", label)
 	}
 	if err := validateShellScreenshots(label, shell.BarScreenshots); err != nil {
 		return err
@@ -540,7 +540,9 @@ func validateShellManifest(label string, shell ShellManifest) error {
 		}
 		subshellOwned[surface] = true
 	}
-	if !validProductPath(shell.Entry) {
+	// parts without a bar, such as a widget on its own, have no entry
+	partsOnly := shell.ComponentsOnly && !shell.StandaloneBar
+	if partsOnly != (shell.Entry == "") || shell.Entry != "" && !validProductPath(shell.Entry) {
 		return fmt.Errorf("%s: invalid shell entry %q", label, shell.Entry)
 	}
 	if shell.SettingsWindow != "" && (!validProductPath(shell.SettingsWindow) || !strings.HasPrefix(shell.SettingsWindow, "qml/")) {

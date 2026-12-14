@@ -27,6 +27,7 @@ func providers() []Provider {
 		newLockProvider(c),
 		newColorschemeProvider(c),
 		newShellItemProvider("subshells", catalog),
+		newRiceProvider(catalog),
 		newShellQMLProvider(dockProducts, c),
 		newShellQMLProvider(launcherProducts, c),
 		newShellQMLProvider(osdProducts, c),
@@ -41,12 +42,12 @@ func providers() []Provider {
 	)
 }
 
-// browseProviders keeps legacy providers available for receipt removal, without
+// browseProviders lists what the v2 Store has. It keeps legacy providers available for receipt removal, without
 // loading their retired catalogue. Added stores can still supply their categories.
 func browseProviders(provs []Provider) []Provider {
 	result := make([]Provider, len(provs))
 	for i, provider := range provs {
-		if provider.Category().ID == "subshells" {
+		if id := provider.Category().ID; id == "subshells" || id == "rices" {
 			result[i] = provider
 		} else {
 			result[i] = unlistedProvider{Provider: provider}

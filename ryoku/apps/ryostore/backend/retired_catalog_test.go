@@ -12,7 +12,7 @@ import (
 
 func TestRetiredReceiptRemainsRemovable(t *testing.T) {
 	setTransactionXDG(t)
-	dst, relative, err := sourceProductDestination("", "rices", "old-look")
+	dst, relative, err := sourceProductDestination("", "profiles", "old-look")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -23,15 +23,15 @@ func TestRetiredReceiptRemainsRemovable(t *testing.T) {
 	if err := os.WriteFile(filepath.Join(dst, "look.json"), data, 0o644); err != nil {
 		t.Fatal(err)
 	}
-	receipt := Receipt{Source: "", Category: "rices", ID: "old-look", Version: "1.0.0", Destination: relative,
+	receipt := Receipt{Source: "", Category: "profiles", ID: "old-look", Version: "1.0.0", Destination: relative,
 		Files: []ReceiptFile{{Source: "look.json", Destination: "look.json", SHA256: fmt.Sprintf("%x", sha256.Sum256(data)), Mode: "0644", Size: int64(len(data))}}}
 	if err := writeReceipt(receipt); err != nil {
 		t.Fatal(err)
 	}
-	if err := runRemove(nil, []string{"rices", "old-look"}); err != nil {
+	if err := runRemove(nil, []string{"profiles", "old-look"}); err != nil {
 		t.Fatal(err)
 	}
-	if owners := productOwners("rices", "old-look"); len(owners) != 0 {
+	if owners := productOwners("profiles", "old-look"); len(owners) != 0 {
 		t.Fatalf("receipt remains: %v", owners)
 	}
 	if _, err := os.Stat(filepath.Join(dst, "look.json")); !os.IsNotExist(err) {
@@ -41,7 +41,7 @@ func TestRetiredReceiptRemainsRemovable(t *testing.T) {
 
 func TestHyperionCatalogRetiresObsoleteOfferings(t *testing.T) {
 	retired := map[string]bool{
-		"rices": true, "ryotunes-skins": true, "decors": true,
+		"ryotunes-skins": true, "decors": true,
 		"launcher-images": true, "bundles": true, "flatpak": true,
 		"omarchy-plugins": true, "profiles": true, "barstyles": true,
 	}
@@ -53,7 +53,7 @@ func TestHyperionCatalogRetiresObsoleteOfferings(t *testing.T) {
 		}
 		seen[id] = true
 	}
-	for _, id := range []string{"subshells", "colorschemes", "lockscreens", "fastfetch", "fastfetch-emblems", "plugins"} {
+	for _, id := range []string{"subshells", "rices", "colorschemes", "lockscreens", "fastfetch", "fastfetch-emblems", "plugins"} {
 		if !seen[id] {
 			t.Errorf("retained catalogue %q is missing", id)
 		}
@@ -71,7 +71,7 @@ func TestRetiredInternalInstallersCannotFetch(t *testing.T) {
 }
 
 func TestHyperionRetiredRoutesRejectNewNavigation(t *testing.T) {
-	for _, section := range []string{"rices", "ryotunes-skins", "decors", "launcher-images", "bundles", "flatpak", "apps", "ryoku-apps", "omarchy-plugins"} {
+	for _, section := range []string{"ryotunes-skins", "decors", "launcher-images", "bundles", "flatpak", "apps", "ryoku-apps", "omarchy-plugins"} {
 		if storeSection(section) {
 			t.Errorf("retired route %q remains open", section)
 		}

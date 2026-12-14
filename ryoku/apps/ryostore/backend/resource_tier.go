@@ -68,7 +68,7 @@ func validateProductMetadata(category string, metadata *ProductMetadata) error {
 	if !shellCategory(category) {
 		return fmt.Errorf("metadata is only defined for subshells")
 	}
-	if metadata.ResourceTier == "" && metadata.StandaloneBar && metadata.ResourceDelta == nil {
+	if metadata.ResourceTier == "" && (metadata.StandaloneBar || metadata.ComponentsOnly) && metadata.ResourceDelta == nil {
 		return nil
 	}
 	if !validResourceTier(metadata.ResourceTier) {

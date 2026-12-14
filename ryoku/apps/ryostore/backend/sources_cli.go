@@ -119,7 +119,7 @@ func listSources(ctx context.Context) []sourceEntry {
 	wg.Add(len(entries))
 	go func() {
 		defer wg.Done()
-		entries[0] = describeOfficialSource(ctx, officialStoreID, "Ryostore", catalogBase(), "subshells/registry.json", []string{"subshells"})
+		entries[0] = describeOfficialSource(ctx, officialStoreID, officialStoreName(), catalogBase(), "subshells/registry.json", []string{"subshells", "rices"})
 	}()
 	for i, source := range config.Sources {
 		go func() {

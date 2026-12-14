@@ -311,3 +311,23 @@ func TestProductVersion(t *testing.T) {
 		t.Fatal("missing installed receipt version reported an update")
 	}
 }
+
+func TestShellManifestPartsWithoutABar(t *testing.T) {
+	widget := ShellManifest{ComponentsOnly: true, FrameHost: "each"}
+	if err := validateShellManifest("widget", widget); err != nil {
+		t.Fatal(err)
+	}
+	for name, change := range map[string]func(*ShellManifest){
+		"an entry with no bar":     func(s *ShellManifest) { s.Entry = "qml/Main.qml" },
+		"a bar with no entry":      func(s *ShellManifest) { s.StandaloneBar = true },
+		"a desktop with no entry":  func(s *ShellManifest) { s.ComponentsOnly = false },
+		"a desktop's bar entry":    func(s *ShellManifest) { s.BarEntry = "qml/Bar.qml" },
+		"a desktop's own surfaces": func(s *ShellManifest) { s.SubshellOwns = []string{"osd"} },
+	} {
+		shell := widget
+		change(&shell)
+		if err := validateShellManifest("widget", shell); err == nil {
+			t.Errorf("accepted %s", name)
+		}
+	}
+}

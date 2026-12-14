@@ -184,7 +184,7 @@ func normalizeSourceURL(raw string) (string, error) {
 // A configured local tree can be written as a bare path or a file URL.
 func officialSourceURL(address string) bool {
 	switch canonicalBase(address) {
-	case defaultCatalogBase, defaultExtrasBase:
+	case defaultCatalogBase, unstableCatalogBase, defaultExtrasBase:
 		return true
 	}
 	for _, base := range []string{catalogBase(), extrasBase()} {

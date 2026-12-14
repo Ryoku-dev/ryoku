@@ -8,13 +8,15 @@ packages and load through generic hosts.
 
 ## Catalogue boundaries
 
-- The `main` branch of `Ryoku-dev/ryostore` supplies subshells and their independent components under one
-  `subshells/<id>/` tree. Its authored `item.toml` files generate manifests and
-  one `subshells/registry.json`.
+- `Ryoku-dev/ryostore` supplies subshells and their independent components under
+  `subshells/<id>/`, and rices under `rices/<id>/`. The authored `item.toml`
+  files generate manifests and one `registry.json` for each category.
+- It has two branches. A machine on Ryoku's stable channel reads `main`, and one on
+  the unstable channel reads `unstable-dev`, where new work lands first.
 - The `old` branch preserves the earlier catalogue for direct operations on
   legacy content. Existing `RYOSTORE_BASE` and `ryostore-base` overrides
   apply to those providers only. The desktop browser lists the v2 catalogue.
-- Nacre, Obi, Sumi, old rices, Ryotunes skins, decor/launcher artwork and
+- Nacre, Obi, Sumi, Ryotunes skins, decor/launcher artwork and
   account profiles are retired from the desktop catalogue. Old receipt-owned
   products remain removable; package-manager-owned applications are removed
   through their package manager.
@@ -28,7 +30,10 @@ the bar/subshell catalogue through the backend; it does not unconditionally
 fetch every repository file on each open.
 
 The default source is
-`https://raw.githubusercontent.com/Ryoku-dev/ryostore/main`.
+`https://raw.githubusercontent.com/Ryoku-dev/ryostore/main`, or the same address
+ending in `unstable-dev` when `ryoku channel --json` reports an unstable machine. If
+the channel cannot be read, the machine counts as stable. `unstable-dev` has its own
+cache, and a file it cannot serve is read from `main`.
 `RYOSTORE_REVAMPED_BASE` overrides it for the current process. A one-line base
 URL, `file://` path or plain local path in
 `${XDG_CONFIG_HOME:-~/.config}/ryoku/ryostore-revamped-base` is the persistent
@@ -83,6 +88,25 @@ These internal verbs serve the shell, the daemon, doctor and Ryoku Settings:
   deletes it without restoring, which the Hub runs when you pick your own
   colours or fonts in Appearance. See `docs/subshells.md`.
 
+## Rices
+
+A rice is a look saved in Ryogami, the wallpaper picker. **Install** puts it in
+`~/.config/ryoku/rices/<id>/`, and Ryogami lists it under Rices with your own. Installing
+never applies it, and it never replaces a rice you made or edits you made to an
+installed one. Rices carry no resource tier.
+
+**Submit to the Store**, on a rice's page in Ryogami, sends one in
+(`RiceSubmit.qml`):
+
+1. It asks `gh` whether you are signed in, and says what to do if you are not.
+2. `ryoku-hub rice picture --empty <id>` goes to an empty workspace, takes a picture
+   and comes back. The rice has to be the one in use.
+3. You check that picture, can add up to two more, and write the description.
+4. `ryostore submit <id>` checks the rice, pushes it to your fork and opens the pull
+   request page with the form filled in.
+
+Your location, saved by some bar styles for the weather, is left out of anything sent or exported.
+
 ### Resource tiers
 
 The catalogue measures every subshell and bar style against Orpheus in the
@@ -128,14 +152,17 @@ copy of optional item code in the core.
 The public command surface is:
 
 ```text
-ryostore catalog [--refresh] [--category subshells [--installed]]
-ryostore install subshells <id> [--source <id>]
+ryostore catalog [--refresh] [--category subshells|rices [--installed]]
+ryostore install subshells|rices <id> [--source <id>]
 ryostore remove <category> <id> [--source <id>]
 ryostore sources list --json
 ryostore sources add <url> [--name N]
 ryostore sources remove|enable|disable <id>
 ryostore open <discover|library|category|sources>
 ryostore settings <category> [id]
+ryostore new <subshell|widget|bar|dock|launcher> <name>
+ryostore test <folder> [--check|--done|--remove]
+ryostore submit <folder|rice>
 ```
 
 `catalog --category <c> --installed` lists only what this computer has, retired
@@ -165,6 +192,32 @@ and verifies an installation, owns its receipt and journals changes. Removal
 uses receipt ownership and preserves unrelated user state. The shell indexes
 are built from verified installations. Added stores have separate paths and
 cannot silently replace another source's installed product.
+
+## Making something for the Store
+
+People build an addition in its own repo and send it with `new`, `test` and
+`submit`. The rules and steps are in the Store's
+[CONTRIBUTING.md](https://github.com/Ryoku-dev/ryostore/blob/main/CONTRIBUTING.md).
+
+`submit` uses `gh`, and opens the pull request against the Store's `unstable-dev`.
+Accepted work reaches machines on the unstable channel first. A maintainer merges
+`unstable-dev` into `main` to give it to everyone.
+
+Ryoku holds none of those rules. `contribute.go` keeps a small copy of the Store's
+`tools/`, `schema/`, `templates/` and `security/` from `unstable-dev` in
+`$XDG_CACHE_HOME/ryoku/ryostore/kit`, refreshes it on every run, and hands over to
+its `tools/contribute.py`. A rule changed in the Store therefore applies at once,
+without a Ryoku update. Offline it uses the last copy. Set `RYOSTORE_KIT` to a Store
+checkout to try changes to the tools themselves.
+
+`test` installs through the normal path. It writes a one-item store to
+`$XDG_DATA_HOME/ryoku/being-tested`, adds it as the source **Being tested** and runs
+`ryostore install` from it, so the work shows up wherever a Store item of its kind
+would: subshells in Settings, widgets in the Stage editor's list, a bar, dock or
+launcher on its own page. `--done` and `--remove` take the item, the source and the
+folder away again. What passed is recorded in `$XDG_STATE_HOME/ryoku/being-tested`.
+
+A widget on its own has `componentsOnly` without `standaloneBar`, and no `entry`.
 
 ## Store sources
 

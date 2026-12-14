@@ -1178,7 +1178,16 @@ func fetchProductFileLive(ctx context.Context, cache *Cache, rel string, limit i
 }
 
 func fetchProductFileLiveProgress(ctx context.Context, cache *Cache, rel string, limit, base, total int64) ([]byte, error) {
-	if root, ok := localBase(cache.base); ok {
+	data, err := fetchProductFileFrom(ctx, cache, cache.base, rel, limit, base, total)
+	// the registry may have come from the fallback too; the manifest's hash decides either way
+	if err != nil && cache.fallback != "" {
+		return fetchProductFileFrom(ctx, cache, cache.fallback, rel, limit, base, total)
+	}
+	return data, err
+}
+
+func fetchProductFileFrom(ctx context.Context, cache *Cache, origin, rel string, limit, base, total int64) ([]byte, error) {
+	if root, ok := localBase(origin); ok {
 		data, err := os.ReadFile(filepath.Join(root, filepath.FromSlash(rel)))
 		if err != nil {
 			return nil, err
@@ -1189,7 +1198,7 @@ func fetchProductFileLiveProgress(ctx context.Context, cache *Cache, rel string,
 		reportProgress(ctx, "download", base+int64(len(data)), total)
 		return data, nil
 	}
-	url := cache.base + "/" + rel
+	url := origin + "/" + rel
 	separator := "?"
 	if strings.Contains(url, "?") {
 		separator = "&"

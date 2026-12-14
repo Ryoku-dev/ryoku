@@ -6,6 +6,9 @@
 //	ryostore install <category> <id> [--source <id>] [--from <dir>]  install-only, no activation
 //	ryostore remove <category> <id> [--source <id>]  receipt-owned removal
 //	ryostore sources list|add|remove|enable|disable  the stores the catalogue reads
+//	ryostore new <kind> <name>                       a new addition in its own folder
+//	ryostore test <folder> [--check|--done|--remove]  check it and put it on this machine
+//	ryostore submit <folder|rice>                    open its pull request
 //
 // A full catalog answers from a disk snapshot so every launch after the first is
 // instant; --refresh rebuilds it live. --category always probes live, and
@@ -41,7 +44,7 @@ func main() {
 // the caller reports one useful line and exits nonzero.
 func dispatch(args []string) error {
 	if len(args) == 0 {
-		return fmt.Errorf("no command; expected catalog, install, remove, check, sources, open, settings, or internal")
+		return fmt.Errorf("no command; expected catalog, install, remove, check, sources, open, settings, new, test, submit, or internal")
 	}
 	switch args[0] {
 	case "catalog":
@@ -65,10 +68,12 @@ func dispatch(args []string) error {
 		return runOpen(args[1:])
 	case "settings":
 		return runSettings(args[1:])
+	case "new", "test", "submit":
+		return runContribute(args)
 	case "internal":
 		return runInternal(args[1:])
 	default:
-		return fmt.Errorf("unknown command %q; expected catalog, install, remove, check, sources, warm, open, settings, or internal", args[0])
+		return fmt.Errorf("unknown command %q; expected catalog, install, remove, check, sources, warm, open, settings, new, test, submit, or internal", args[0])
 	}
 }
 
