@@ -1,6 +1,9 @@
 # Ryoku CLI Changelog
 
 ## Unreleased
+- **App updates say when GitHub is limiting requests.** The Updates page shows
+  how long to wait instead of "403 Forbidden", uses the release it already
+  checked meanwhile, and a repeat check costs one request instead of three.
 - **RyoManager is built in.** It updates with Ryoku and `ryoku-host apps ryoku`
   refuses to remove it.
 - Apps on the unstable channel follow their own `unstable-dev` branches, Ryoni

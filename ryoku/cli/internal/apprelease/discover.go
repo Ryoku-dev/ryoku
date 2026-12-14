@@ -3,6 +3,7 @@ package apprelease
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
 	"net/http"
@@ -12,6 +13,9 @@ import (
 	"sort"
 	"strconv"
 	"strings"
+	"time"
+
+	i18n "ryoku-i18n"
 )
 
 // relInfo is the slice of a GitHub release this client needs: the tag it was cut
@@ -157,13 +161,16 @@ func (c *Client) latestRelease(ctx context.Context, fresh bool) (relInfo, error)
 
 	fetch := c.fetchLatest
 	if c.app.Prerelease() {
-		fetch = c.fetchNewestOnLine
+		known, _ := c.readCache(cachePath, false)
+		fetch = func(ctx context.Context) (relInfo, error) { return c.fetchNewestOnLine(ctx, known) }
 	}
 	rel, err := fetch(ctx)
 	if err != nil {
-		if !fresh {
-			// Fall back to whatever we last saw, ignoring its age: a stale
-			// "latest" beats pretending we could not tell. Only Check does this.
+		// Fall back to whatever we last saw, ignoring its age: a stale "latest"
+		// beats pretending we could not tell. An install does so only when GitHub
+		// is limiting requests; the download is still checked against its sha256.
+		var limited *rateLimitError
+		if !fresh || errors.As(err, &limited) {
 			if rel, ok := c.readCache(cachePath, false); ok {
 				return rel, nil
 			}
@@ -249,7 +256,9 @@ func (c *Client) fetchLatest(ctx context.Context) (relInfo, error) {
 // GitHub lists by date, so examine the greatest version first on each page.
 // A stale source-only tag or a release cut from another branch must not mask
 // a usable app build. Only a verified candidate can reach the download path.
-func (c *Client) fetchNewestOnLine(ctx context.Context) (relInfo, error) {
+// A release proven on an earlier check (known) is not proven again: GitHub gives
+// a whole household 60 anonymous requests an hour, and the proof costs two.
+func (c *Client) fetchNewestOnLine(ctx context.Context, known relInfo) (relInfo, error) {
 	for page := 1; page <= maxListPages; page++ {
 		var list []ghRelease
 		path := fmt.Sprintf("/releases?per_page=%d&page=%d", listPageSize, page)
@@ -268,6 +277,9 @@ func (c *Client) fetchNewestOnLine(ctx context.Context) (relInfo, error) {
 			rel, err := c.releaseInfo(gr)
 			if err != nil {
 				continue
+			}
+			if known.Tag == rel.Tag && known.Version == rel.Version && (gr.Target == UnstableLine || gr.Target == known.Commit) {
+				return known, nil
 			}
 			rel.Commit, err = c.branchCommit(ctx, gr)
 			if err != nil {
@@ -334,6 +346,37 @@ func tagAfter(a, b string) bool {
 	return false
 }
 
+// rateLimitError is GitHub refusing anonymous requests from this address for a
+// while. It names the wait, since a bare "403 Forbidden" reads as a lockout.
+type rateLimitError struct{ wait time.Duration }
+
+func (e *rateLimitError) Error() string {
+	minutes := int((e.wait + time.Minute - 1) / time.Minute)
+	if minutes <= 1 {
+		return i18n.T("GitHub is limiting requests from this network. Try again in a minute.")
+	}
+	return i18n.Tf("GitHub is limiting requests from this network. Try again in %d minutes.", minutes)
+}
+
+// rateLimited reads GitHub's two refusals: the hourly allowance used up, and a
+// burst it asks to slow down. Any other 403 stays an ordinary failure.
+func rateLimited(resp *http.Response, now time.Time) *rateLimitError {
+	if resp.StatusCode != http.StatusForbidden && resp.StatusCode != http.StatusTooManyRequests {
+		return nil
+	}
+	if seconds, err := strconv.Atoi(resp.Header.Get("Retry-After")); err == nil && seconds >= 0 {
+		return &rateLimitError{wait: min(time.Duration(seconds)*time.Second, time.Hour)}
+	}
+	if resp.Header.Get("X-RateLimit-Remaining") == "0" {
+		reset, _ := strconv.ParseInt(resp.Header.Get("X-RateLimit-Reset"), 10, 64)
+		return &rateLimitError{wait: min(max(time.Unix(reset, 0).Sub(now), 0), time.Hour)}
+	}
+	if resp.StatusCode == http.StatusTooManyRequests {
+		return &rateLimitError{}
+	}
+	return nil
+}
+
 // getJSON decodes one bounded GitHub API response for the app's repo.
 func (c *Client) getJSON(ctx context.Context, path string, limit int64, into any) error {
 	ctx, cancel := context.WithTimeout(ctx, metadataTimeout)
@@ -354,6 +397,9 @@ func (c *Client) getJSON(ctx context.Context, path string, limit int64, into any
 		return err
 	}
 	defer resp.Body.Close()
+	if limited := rateLimited(resp, c.now()); limited != nil {
+		return limited
+	}
 	if resp.StatusCode != http.StatusOK {
 		return fmt.Errorf("%s release lookup: GitHub returned %s", c.app.Name, resp.Status)
 	}
