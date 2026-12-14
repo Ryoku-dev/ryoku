@@ -7,6 +7,9 @@
 - **`ryoku doctor --ask` opens Doctor in Ryoni** with what it found, and
   `--ask update` with why the last update failed.
 - `ryoku update` ends by naming how many checks still need you.
+- **`ryoku update --system` updates the base system on a source checkout too.** It
+  did nothing there and did not say so. A base upgrade that fails is now named at
+  the end of the run instead of scrolling by.
 - `ryoku doctor` finds kernel headers that do not match the installed kernel, which
   keep drivers such as NVIDIA from building.
 - `ryoku doctor` no longer writes a report by itself, the slowest part of a run.

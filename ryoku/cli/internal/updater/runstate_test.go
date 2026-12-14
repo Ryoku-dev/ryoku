@@ -233,6 +233,11 @@ func TestUpdatePublishesWhatDoctorLeftOpen(t *testing.T) {
 	if got := openIssues(run.At + 1); got != nil {
 		t.Fatalf("an older run was used: %v", got)
 	}
+	t.Setenv(systemErrorEnv, "could not satisfy dependencies")
+	if got := openIssues(run.At + 1); len(got) != 1 || got[0].ID != "system-packages" {
+		t.Fatalf("a failed base upgrade was not kept: %v", got)
+	}
+	os.Unsetenv(systemErrorEnv)
 	p := &publisher{}
 	p.begin(pkgSteps)
 	t.Cleanup(p.idle)

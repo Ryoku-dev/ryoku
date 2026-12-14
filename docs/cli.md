@@ -70,6 +70,8 @@ pair inside it. What the update runs next depends on the world:
   An untracked or ignored file in the way blocks the move. A file with
   separate staged and working copies also needs your attention first.
   The updater leaves a diverged feature branch in place.
+  `--system` updates the base packages first, so the desktop is built against
+  the new libraries. Without it the run names how many are waiting.
 - **Packaged install:** moves the packages the signed Ryoku repository serves,
   by name. Pacman hosts leave Arch or CachyOS system updates to `sudo pacman
   -Syu`. Void uses `xbps-install -Sfy`; `sudo xbps-install -Syu` remains the

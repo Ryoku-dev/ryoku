@@ -145,7 +145,8 @@ func systemLanePending(ryokuTargets []string) []updateItem {
 	var updates []updateItem
 	for _, line := range lines(out) {
 		fields := strings.Fields(line)
-		if len(fields) < 4 || fields[2] != "->" || ours[fields[0]] || externalRelease(fields[0]) {
+		if len(fields) < 4 || fields[2] != "->" || ours[fields[0]] || externalRelease(fields[0]) ||
+			fields[len(fields)-1] == "[ignored]" { // held back on this box, so -Syu would not take it
 			continue
 		}
 		updates = append(updates, updateItem{Name: fields[0], Old: fields[1], New: fields[3]})

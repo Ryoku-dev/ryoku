@@ -37,6 +37,18 @@ var (
 		{Key: "doctor", Label: i18n.T("Healing the system")},
 		{Key: "finalize", Label: i18n.T("Finishing up")},
 	}
+	// `ryoku update --system` on a checkout. The base goes first, so the desktop
+	// is built against the libraries it will run on.
+	gitSystemSteps = []runStep{
+		{Key: "snapshot", Label: i18n.T("Taking a snapshot")},
+		{Key: "system", Label: i18n.T("Updating the system packages")},
+		{Key: "aur", Label: i18n.T("Updating AUR packages")},
+		{Key: "flatpak", Label: i18n.T("Updating Flatpak apps")},
+		{Key: "channel", Label: i18n.T("Pulling the latest commits")},
+		{Key: "deploy", Label: i18n.T("Deploying the desktop")},
+		{Key: "doctor", Label: i18n.T("Healing the system")},
+		{Key: "finalize", Label: i18n.T("Finishing up")},
+	}
 	// The Ryoku lane, the default: only the packages Ryoku publishes move (see
 	// ryokuset.go). The base system, its kernel, the AUR and Flatpak are the
 	// user's lane, reported at the end and taken with `sudo pacman -Syu`.
@@ -241,6 +253,8 @@ func Update(args []string) (err error) {
 	}
 	defer settleConsole(&err)
 	switch {
+	case checkout && withSystem:
+		progress.begin(gitSystemSteps)
 	case checkout:
 		progress.begin(gitSteps)
 	case withSystem:
@@ -282,6 +296,12 @@ func Update(args []string) (err error) {
 	// checkout: update through the git channel. packaged: pacman + a hand-off
 	// to the freshly installed binary (stage2).
 	if checkout {
+		if withSystem {
+			if err := sys.Sudo(refreshDBArgs(false)[1:]...); err != nil {
+				progress.logf(i18n.T("Could not refresh the package databases: %v"), err)
+			}
+			runSystemLane(systemLanePending(nil))
+		}
 		if err := channelUpdate(); err != nil {
 			progress.fail(err)
 			return err
@@ -292,6 +312,9 @@ func Update(args []string) (err error) {
 		offerSnapperHelpers()
 		runFreshDoctor(true)
 		progress.at("finalize")
+		if !withSystem {
+			reportSystemLane(systemLanePending(nil))
+		}
 		snapperPost(pre, "ryoku-update")
 		return finishRun()
 	}
@@ -566,6 +589,10 @@ func runRyokuUpgrade(set []string) ([]string, error) {
 	return runUpgradeCollecting("Ryoku package upgrade", args)
 }
 
+// systemErrorEnv carries a failed base upgrade to the end of the run, across
+// the stage2 handoff: the run goes on without it, and has to say so.
+const systemErrorEnv = "RYOKU_UPDATE_SYSTEM_ERROR"
+
 // runSystemLane is `ryoku update --system`: the user's lane, opted into. It is
 // the full sysupgrade, so it can move the kernel; that is the point of asking
 // for it. Failures warn and continue, like the AUR and Flatpak steps: the
@@ -581,7 +608,9 @@ func runSystemLane(pending []updateItem) {
 		command = host.DNFCommand() + " upgrade -y --refresh"
 	}
 	progress.logf(i18n.T("Updating %d system package(s) (%s, kernel included)"), len(pending), command)
+	os.Unsetenv(systemErrorEnv)
 	if err := runInhibited("System package upgrade", systemUpgradeArgs()); err != nil {
+		os.Setenv(systemErrorEnv, err.Error())
 		fmt.Fprintf(os.Stderr, i18n.T("warning: the system upgrade reported errors: %v\n"), err)
 	}
 	if manager == host.Pacman && sys.Has("yay") {
@@ -1701,11 +1730,14 @@ func runFreshDoctor(checkout bool) {
 // openIssues is what doctor left open in the run that began then. An older
 // saved run says nothing about this update.
 func openIssues(began int64) []runIssue {
+	var issues []runIssue
+	if said := os.Getenv(systemErrorEnv); said != "" {
+		issues = append(issues, runIssue{ID: "system-packages", Name: i18n.T("system packages"), Detail: said})
+	}
 	run, err := findings.Load()
 	if err != nil || run.At < began {
-		return nil
+		return issues
 	}
-	var issues []runIssue
 	for _, f := range run.Open() {
 		issues = append(issues, runIssue{ID: f.ID, Name: f.Name, Detail: f.Detail})
 	}
