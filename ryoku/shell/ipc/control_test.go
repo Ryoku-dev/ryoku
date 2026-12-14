@@ -528,6 +528,7 @@ func TestStudioOpenColdStartsOnTheSection(t *testing.T) {
 		{"studio open resources", "resources"},
 		{"studio open", "design"},
 		{"studio open nonsense", "design"},
+		{"studio open submit 0123456789ab", "submit/0123456789ab"},
 	} {
 		t.Run(tc.line, func(t *testing.T) {
 			t.Setenv("XDG_CONFIG_HOME", "/cfg")

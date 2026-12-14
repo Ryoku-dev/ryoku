@@ -8,6 +8,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"regexp"
 	"sort"
 	"strconv"
 	"strings"
@@ -437,15 +438,25 @@ func studioStart(section string) string {
 	return section
 }
 
-// studioArgs parses `studio open [section]`.
+var studioProjectID = regexp.MustCompile(`^[0-9a-f]{12}$`)
+
+// studioArgs parses `studio open [section [project]]`; a named project travels
+// with its section, as "submit/0123456789ab".
 func studioArgs(args []string) (string, bool) {
-	if len(args) == 0 || len(args) > 2 || args[0] != "open" {
+	if len(args) == 0 || len(args) > 3 || args[0] != "open" {
 		return "", false
 	}
-	if len(args) == 2 {
-		return studioSection(args[1]), true
+	section := ""
+	if len(args) > 1 {
+		section = studioSection(args[1])
 	}
-	return "", true
+	if len(args) == 3 {
+		if !studioProjectID.MatchString(args[2]) {
+			return "", false
+		}
+		section = studioStart(section) + "/" + args[2]
+	}
+	return section, true
 }
 
 // studio opens Ryoku Card Studio, its own app beside Settings: a running one
@@ -453,7 +464,7 @@ func studioArgs(args []string) (string, bool) {
 func (d *daemon) studio(args []string) string {
 	section, ok := studioArgs(args)
 	if !ok {
-		return "err studio: expected open [design|resources|picture|adjust|words|layout|badge|submit|share]"
+		return "err studio: expected open [design|resources|picture|adjust|words|layout|badge|submit|share] [project id]"
 	}
 	go func() {
 		if studioOpen(section) {
@@ -475,7 +486,7 @@ func (d *daemon) studio(args []string) string {
 func directStudio(args []string) error {
 	section, ok := studioArgs(args)
 	if !ok {
-		return fmt.Errorf("studio: expected open [section]")
+		return fmt.Errorf("studio: expected open [section] [project id]")
 	}
 	if studioOpen(section) {
 		return nil
