@@ -6,6 +6,7 @@
 - The light that crosses a card is fainter and slower, and comes at uneven
   moments instead of every few seconds.
 - Displays > Brightness keys has **Turn the screen off at zero**.
+- The preview on Style is plainly a picture now. Its switches no longer light up or move under the pointer, and the caption says so.
 - **Use a saved setup** says which folder it needs: the one Export your setup made, with a file named rice.json in it. Choosing an ordinary folder such as Downloads now explains that.
 - Your own shortcuts can run **when the keys are pressed or when they are released**. The same keys can do one thing on each, which makes push to talk. This needs Hyprland (#59).
 - Window behaviour has **Open Settings in a tile**. Settings then sits beside your other windows instead of floating above them (#109).

@@ -107,7 +107,7 @@ Item {
                 }
             }
 
-            // the preview is an example: say so before it, so its switches never read as settings
+            // the preview is a picture: say so before it, so its switches never read as settings
             Row {
                 width: parent.width
                 spacing: 10
@@ -123,7 +123,7 @@ Item {
                     Label {
                         id: chipLabel
                         anchors.centerIn: parent
-                        text: I18n.tr("Example")
+                        text: I18n.tr("Picture")
                         typeRole: "group"
                         inkRole: "fg2"
                         stamp: true
@@ -134,10 +134,10 @@ Item {
                     anchors.verticalCenter: parent.verticalCenter
                     width: parent.width - chip.width - parent.spacing
                     text: (root.shown === root.chosen
-                        ? I18n.tr("How Settings looks in %1, the design in use.")
-                        : I18n.tr("How Settings would look in %1. Choose its tile to use it."))
+                        ? I18n.tr("This is a picture of Settings in %1, the style in use.")
+                        : I18n.tr("This is a picture of Settings in %1. Choose its tile above to use it."))
                         .replace("%1", I18n.tr(Schema.designs.find(d => d.value === root.shown).label))
-                        + " " + I18n.tr("Its controls only show the design; they change nothing.")
+                        + " " + I18n.tr("Nothing in it can be clicked.")
                     typeRole: "caption"
                     inkRole: "fg2"
                     wrapMode: Text.Wrap

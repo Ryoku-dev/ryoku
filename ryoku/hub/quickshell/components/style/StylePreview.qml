@@ -5,9 +5,9 @@ import "../../Singletons"
 import "../nav"
 
 // a piece of Settings at its real size, drawn in one design: real tree lines, a card of real
-// rows with a switch, a choice and a slider, and the page's buttons. It can be used, so a
-// design is tried by hand before it is chosen. Colours are the desktop's choice, the same in
-// every design
+// rows with a switch, a choice and a slider, and the page's buttons. It is a picture: the glass
+// over it keeps hover and clicks off, so nothing in it answers like a setting. Colours are the
+// desktop's choice, the same in every design
 DesignScope {
     id: root
 
@@ -81,12 +81,12 @@ DesignScope {
             text: I18n.tr("Sample section")
             typeRole: "section"
         }
-        // a stamp in the corner, so the sample never reads as a setting
+        // a stamp in the corner says it again where the eye lands
         Label {
             anchors.right: parent.right
             anchors.rightMargin: 18
             anchors.verticalCenter: heading.verticalCenter
-            text: I18n.tr("Example")
+            text: I18n.tr("Picture")
             typeRole: "group"
             inkRole: "fg3"
             stamp: true
@@ -154,5 +154,14 @@ DesignScope {
                 focusPolicy: Qt.NoFocus
             }
         }
+    }
+
+    // wheel and touchpad scrolling still reach the page
+    MouseArea {
+        id: glass
+        anchors.fill: parent
+        acceptedButtons: Qt.AllButtons
+        hoverEnabled: true
+        HoverHandler { blocking: true }
     }
 }

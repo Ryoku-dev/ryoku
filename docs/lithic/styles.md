@@ -201,8 +201,9 @@ as tiles over a live preview:
 - The preview is a real piece of Settings (tree lines, a card of rows with a
   switch, a choice and a slider, the page's buttons) drawn inside a
   `DesignScope` with that style's roles and planes
-  (`components/style/StylePreview.qml:7-22`). An "Example" chip and a caption
-  say its controls only show the design and change nothing
+  (`components/style/StylePreview.qml:7-22`). A "Picture" chip and a caption
+  say nothing in it can be clicked, and a pane of glass over it keeps hover and
+  clicks off
   (`Style.qml:80-117`). It fades in from 0.35 over 240 ms when the style
   shown changes (`Style.qml:119-130`).
 - The Tint row is shown only in Lithic (`Style.qml:45-46`) and only on the

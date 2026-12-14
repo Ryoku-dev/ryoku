@@ -32,7 +32,8 @@ kept in the shell settings, so every Ryoku surface wears it too:
 - **Design** (`theme.design`): Lithic, Material, Adwaita or Fluent. Four tiles
   show each design's shapes in small (`components/style/StyleChoice.qml`);
   resting on one shows it below in a piece of Settings at its real size, made of
-  real controls you can use (`StylePreview.qml`, inside a Lithic `DesignScope`
+  real controls under a glass that keeps the pointer off, so it reads as the
+  picture its caption names (`StylePreview.qml`, inside a Lithic `DesignScope`
   so every `CutRect` in it draws that design). The preview stays on the last
   design rested on until one is chosen. Lithic cuts its corners and draws every
   plane by its hairline on one paper; Material lifts the page and its cards in
