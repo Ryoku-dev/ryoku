@@ -44,13 +44,15 @@ function newest(a, b) {
 function needs(workspace, approvals) {
     if (!workspace)
         return [];
-    var latest = latestRuns(workspace), failed = [], review = [];
+    var latest = latestRuns(workspace), failed = [], asking = [], review = [];
     (workspace.tasks || []).forEach(function(task) {
         if (task.assignment || ["done", "canceled", "working"].indexOf(task.status) >= 0)
             return;
         var run = latest[task.id];
         if (run && run.failed && !run.seen)
             failed.push({ kind: "failed", id: run.id, at: run.at, botId: task.botId, threadId: run.threadId, task: task, run: run });
+        else if (task.flow && task.flow.stage === "ask")
+            asking.push({ kind: "question", id: task.id, at: task.flow.log[task.flow.log.length - 1].at, botId: task.botId, threadId: task.threadId || "", task: task });
         else if (task.status === "review")
             review.push({ kind: "review", id: task.id, at: run ? run.at : 0, botId: task.botId, threadId: run ? run.threadId : task.threadId || "", task: task, run: run });
     });
@@ -64,7 +66,7 @@ function needs(workspace, approvals) {
     }).map(function(goal) {
         return { kind: "goal", id: goal.id, at: 0, botId: "", threadId: "", goal: goal };
     });
-    return asked.concat(failed.sort(newest), goals, review.sort(newest));
+    return asked.concat(asking.sort(newest), failed.sort(newest), goals, review.sort(newest));
 }
 
 // running: every turn under way, a bot's own and a team's.

@@ -15,6 +15,7 @@ WorkRow {
 
     readonly property bool turning: !!task.running
     readonly property bool done: task.status === "done"
+    readonly property bool asks: task.flow?.stage === "ask"
     readonly property bool review: task.status === "review"
     readonly property bool mine: !task.team && !bot?.controller
     readonly property bool waiting: source.pending(task.id)
@@ -26,17 +27,18 @@ WorkRow {
     tone: failed ? Lithic.jasper : done ? Lithic.jade : review ? Lithic.amber : Lithic.fg3
     title: task.title
     meta: [task.team ? I18n.tr("Team goal") : "", turning ? I18n.tr("Working") + " · " + Words.clock(task.running.at, now)
-        : failed ? I18n.tr("Run failed") : review ? I18n.tr("Ready for review") : done ? I18n.tr("Done") : task.status === "waiting" ? I18n.tr("Waiting") : I18n.tr("Planned"),
+        : failed ? I18n.tr("Run failed") : asks ? I18n.tr("Has a question") : review ? I18n.tr("Ready for review") : done ? I18n.tr("Done") : task.status === "waiting" ? I18n.tr("Waiting") : I18n.tr("Planned"),
         !turning && task.at ? Words.ago(task.at, now) : ""].filter(Boolean).join(" · ")
     metaInk: turning ? Lithic.lapis : tone === Lithic.fg3 || done ? Lithic.fg2 : tone
     detail: done ? "" : task.detail
 
     Plaque {
-        visible: root.review && root.mine && root.task.resultThread
+        readonly property string thread: (root.asks ? root.task.threadId : root.task.resultThread) ?? ""
+        visible: root.review && root.mine && !!thread
         small: true
         kind: "quiet"
-        text: I18n.tr("Review")
-        onClicked: root.openRequested(root.task.resultThread)
+        text: root.asks ? I18n.tr("Answer") : I18n.tr("Review")
+        onClicked: root.openRequested(thread)
     }
     Plaque {
         visible: root.mine && !root.turning && !root.done

@@ -17,8 +17,8 @@ WorkRow {
     readonly property var bot: source.fleet.find(bot => bot.id === item.botId) ?? null
     readonly property string kind: item.kind
     readonly property bool asking: kind === "approval"
-    // a saved credential is unlocked by the person in front of Ryoni
-    readonly property bool locked: asking && (item.approval.action === "vault" || item.approval.vault === true)
+    // a secret is typed, and a saved credential unlocked, only in Ryoni itself
+    readonly property bool locked: asking && (!!item.approval.secret || item.approval.action === "vault" || item.approval.vault === true)
     readonly property bool waiting: source.pending(item.id) || kind === "failed" && source.pending(item.task.id)
 
     function answer(request) {
@@ -27,14 +27,14 @@ WorkRow {
     }
 
     portrait: solo ? "" : bot?.portrait ?? ""
-    glyph: asking ? "front_hand" : kind === "failed" ? "error" : kind === "review" ? "rate_review" : "flag"
+    glyph: asking ? "front_hand" : kind === "failed" ? "error" : kind === "question" ? "help" : kind === "review" ? "rate_review" : "flag"
     tone: kind === "failed" ? Lithic.jasper : Lithic.amber
     title: asking ? Words.ask(item.approval) : kind === "goal" ? item.goal.title : item.task.title
     meta: asking ? [solo ? "" : bot?.name ?? item.approval.origin?.title, item.approval.target !== bot?.name ? item.approval.target : ""].filter(Boolean).join(" · ")
         : kind === "goal" ? I18n.tr("Goal paused")
-        : [solo ? "" : bot?.name, kind === "failed" ? I18n.tr("Run failed") : I18n.tr("Finished"), Words.ago(item.at, now)].filter(Boolean).join(" · ")
+        : [solo ? "" : bot?.name, kind === "failed" ? I18n.tr("Run failed") : kind === "question" ? I18n.tr("Has a question") : I18n.tr("Finished"), Words.ago(item.at, now)].filter(Boolean).join(" · ")
     metaInk: kind === "failed" ? Lithic.jasper : Lithic.fg2
-    detail: asking ? Words.request(item.approval) : kind === "goal" ? item.goal.reason : source.resultOf(item.run)
+    detail: asking ? Words.request(item.approval) : kind === "goal" ? item.goal.reason : kind === "question" ? item.task.flow.question ?? "" : source.resultOf(item.run)
     command: asking
 
     Plaque {
@@ -53,7 +53,21 @@ WorkRow {
         text: I18n.tr("Review")
         onClicked: root.openRequested(root.item)
     }
+    // Controller asks before any chat exists, so its question is answered in Ryoni.
     Plaque {
+        visible: root.kind === "question"
+        small: true
+        kind: "tonal"
+        text: I18n.tr("Answer")
+        onClicked: {
+            if (root.item.threadId)
+                root.openRequested(root.item);
+            else
+                root.ryoniRequested(["ryoni://view/tasks"]);
+        }
+    }
+    Plaque {
+        visible: root.kind !== "question"
         enabled: !root.waiting && !(root.kind === "failed" && root.bot?.paused)
         small: true
         kind: root.asking ? "gold" : "tonal"

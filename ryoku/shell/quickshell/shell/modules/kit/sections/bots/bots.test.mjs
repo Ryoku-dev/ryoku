@@ -20,6 +20,7 @@ const approvals = [{ id: 'ap', action: 'tool', origin: { id: 'ta', kind: 'bot', 
 const waiting = bots.needs(workspace, approvals);
 same(waiting.map(item => [item.kind, item.id, item.botId]),
     [['approval', 'ap', 'a'], ['approval', 'pr', ''], ['failed', 'r2', 'b'], ['goal', 'g', ''], ['review', 'ready', 'a']]);
+same(bots.needs({ tasks: [task('q', 'a', 'review', { threadId: 'ta', flow: { stage: 'ask', question: 'Which one?', log: [{ at: 3 }] } })] }).map(item => [item.kind, item.threadId, item.at]), [['question', 'ta', 3]]);
 const next = bots.upcoming(workspace);
 const states = (needs, active) => bots.fleet(workspace, needs, bots.running(workspace, active), next).map(row => row.state);
 same(states(waiting, ['ta']), ['ready', 'needs', 'needs', 'scheduled']);

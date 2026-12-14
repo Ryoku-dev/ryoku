@@ -92,7 +92,7 @@ Item {
             controller: id === Bots.CONTROLLER, storage: (bot.capabilities ?? []).includes("storage"),
             tasks: Bots.tasks(workspace, id), last: Bots.lastRun(workspace, id), queued: thread?.queued ?? [],
             // only a result opened to be read is answered; the bot's chat stays a chat
-            review: needs.find(item => item.kind === "review" && !!thread && thread.id === openThreads[id] && item.threadId === thread.id)?.task ?? null,
+            review: needs.find(item => (item.kind === "review" || item.kind === "question") && !!thread && thread.id === openThreads[id] && item.threadId === thread.id)?.task ?? null,
             draft: edit?.text ?? thread?.draft ?? "", files: edit?.files ?? thread?.files ?? [],
             busy: turns.some(turn => turn.threadId === thread?.id) || posting("send", chatId),
             posting: posting("send", chatId) || posting("bot-queue", chatId) || requests.some(request => request.op === "run" && request.note)

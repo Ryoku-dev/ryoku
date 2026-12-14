@@ -14,7 +14,7 @@ QtObject {
         create: I18n.tr("Start a chat?"), rename: I18n.tr("Rename this chat?"), draft: I18n.tr("Save a draft in this chat?"),
         send: I18n.tr("Send a message to this chat?"), settle: I18n.tr("Settle this chat?"), snooze: I18n.tr("Snooze this chat?"),
         wake: I18n.tr("Wake this chat?"), schedule: I18n.tr("Change this schedule?"), hire: I18n.tr("Create this bot?"),
-        assign: I18n.tr("Assign this task?"), vault: I18n.tr("Use a saved credential?"),
+        assign: I18n.tr("Assign this task?"), vault: I18n.tr("Use a saved credential?"), secret: I18n.tr("A secret is needed"), show: I18n.tr("Show this file?"),
         "connector-access": I18n.tr("Change connector access?"), ryoport: I18n.tr("Allow this Ryoport action?"),
         "ryoport-view": I18n.tr("Open the guest view?"), "ryoku-desktop": I18n.tr("Allow this desktop action?")
     })
