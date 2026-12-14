@@ -1,4 +1,6 @@
 import tokens from './tokens.js';
+import {styleOf} from './design.js';
+import {SpringTo} from './spring.js';
 
 // numbers from examples/sheets/overlay-motion and control-motion, the same outlines the QML spatial.js draws
 
@@ -604,7 +606,7 @@ export function timeline(element, {duration, id = 'lithic-motion', rate = 1, rev
 // A selection plane that glides between places: the front pulls loose and lands first, the tail
 // catches up, and at rest it is exactly the cut plane. `place` takes a box in the coordinates of the
 // mark's offset parent; a new key glides, the same key follows its place
-export function liquidMark(element, {vertical = true, cut = tokens.cut.small, rate = () => 1, reduced = () => reducedMotion(element), paint = null} = {}) {
+export function liquidMark(element, {vertical = true, cut = tokens.cut.small, slides = false, rate = () => 1, reduced = () => reducedMotion(element), paint = null} = {}) {
   let restKey;
   let placed = false;
   let target = null;
@@ -651,6 +653,39 @@ export function liquidMark(element, {vertical = true, cut = tokens.cut.small, ra
     element.style.removeProperty('--l-shape-pad');
   }
 
+  // The other styles never run a mark over the parts between: it slides there whole, or it opens
+  // at its new place while the old one fades, as the style's file says.
+  const ends = {};
+  function change(style, animate) {
+    const old = {left: element.offsetLeft, top: element.offsetTop, width: element.offsetWidth, height: element.offsetHeight};
+    settle();
+    const [start, length] = vertical ? ['top', 'height'] : ['left', 'width'];
+    const box = {left: target.x, top: target.y, width: target.width, height: target.height};
+    if (slides && style.spring.move[1] > 0) {
+      for (const side of [start, length]) {
+        ends[side] ??= new SpringTo(element, {spring: style.spring.move, css: x => ({[side]: `${side === length ? Math.max(0, x) : x}px`}), from: box[side]});
+        ends[side].to(box[side], !animate);
+      }
+      return;
+    }
+    if (!animate || !element.animate) return;
+    if (slides) {
+      const frame = side => side[start] === undefined ? {} : {[start]: `${side[start]}px`, [length]: `${side[length]}px`};
+      element.animate([frame(old), frame(box)], {duration: style.motion.spatial, easing: `cubic-bezier(${style.motion.curveMove})`});
+      return;
+    }
+    const timing = {duration: style.motion.select, easing: `cubic-bezier(${style.motion.curveTint})`};
+    const left = element.cloneNode(true);
+    Object.assign(left.style, Object.fromEntries(Object.entries(old).map(([side, value]) => [side, `${value}px`])));
+    left.setAttribute('aria-hidden', 'true');
+    element.after(left);
+    left.animate({opacity: [1, 0, 0]}, timing).finished.finally(() => left.remove());
+    element.animate({opacity: [0, 1, 1]}, timing);
+    if (style.look.mark === 'grow') {
+      element.animate({scale: ['0.4 1', '1 1']}, {duration: style.motion.select, easing: `cubic-bezier(${style.motion.curveMove})`});
+    }
+  }
+
   function settle() {
     run?.stop();
     run = null;
@@ -675,6 +710,13 @@ export function liquidMark(element, {vertical = true, cut = tokens.cut.small, ra
       const place = axis(target);
       const fresh = key !== restKey;
       restKey = key;
+      const style = styleOf(element);
+      if (style.look.mark !== 'liquid') {
+        const moves = placed && fresh && animate && place.end > place.start && !reduced();
+        placed = place.end > place.start;
+        if (moves || !Object.values(ends).some(end => end.run)) change(style, moves);
+        return;
+      }
       if (!placed || !animate || !(place.end > place.start) || reduced()) {
         placed = place.end > place.start;
         settle();

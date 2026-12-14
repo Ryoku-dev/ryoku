@@ -3,6 +3,7 @@ import QtQuick.Templates as T
 
 T.AbstractButton {
     id: root
+    readonly property var _s: Lithic.styleOf(root)
 
     property alias title: root.text
     property string facts: ""
@@ -30,17 +31,19 @@ T.AbstractButton {
     readonly property bool stateFocused: visualFocus || previewState === "focus"
     readonly property bool actionVisible: actionText !== ""
         && (stateHovered || stateFocused)
-    readonly property color titleInk: selected ? Lithic.onSel : Lithic.fg
-    readonly property color quietInk: selected ? Lithic.onSel2 : Lithic.fg3
+    readonly property bool _layer: root._s.look.layer
+    readonly property color titleInk: Lithic.paint(selected ? "rowOnInk" : "rowInk", root._s)
+    readonly property color quietInk: _layer ? (selected ? titleInk : Lithic.fg2) : selected ? Lithic.onSel2 : Lithic.fg3
     readonly property color claimInk: selected
-        ? Lithic.onSel
+        ? titleInk
         : tone === "idle" ? Lithic.fg2 : Lithic.stone(tone)
-    readonly property color baseFill: selected ? Lithic.sel : Lithic.stone2
+    readonly property color baseFill: selected ? Lithic.paint("rowOn", root._s)
+        : _layer ? Lithic.paint("rowPlane", root._s) : Lithic.stone2
 
-    implicitWidth: LithicTokens.size.listMedium
+    implicitWidth: root._s.size.listMedium
     implicitHeight: compact
-        ? LithicTokens.size.tabletHeightCompact
-        : LithicTokens.size.tabletHeight
+        ? root._s.size.tabletHeightCompact
+        : root._s.size.tabletHeight
     hoverEnabled: enabled
     focusPolicy: Qt.StrongFocus
     opacity: enabled ? 1 : Lithic.disabledOpacity
@@ -51,22 +54,24 @@ T.AbstractButton {
         fill: root.statePressed
             ? Lithic.pressRow(root.baseFill)
             : root.stateHovered ? Lithic.hoverPlane(root.baseFill) : root.baseFill
-        cut: LithicTokens.cut.mid
+        part: "row"
+        pressSource: root
+        pressInk: root.titleInk
 
         ChiselColorBehavior on fill {
             duration: root.stateHovered
-                ? LithicTokens.motion.hoverIn
-                : LithicTokens.motion.hoverOut
+                ? Lithic.style.motion.hoverIn
+                : Lithic.style.motion.hoverOut
         }
     }
 
     contentItem: Item {
         Item {
             id: markHost
-            x: LithicTokens.size.tabletInsetLeft
+            x: root._s.size.tabletInsetLeft
             anchors.verticalCenter: parent.verticalCenter
-            width: LithicTokens.size.tabletMark
-            height: LithicTokens.size.tabletMark
+            width: root._s.size.tabletMark
+            height: root._s.size.tabletMark
 
             Loader {
                 anchors.fill: parent
@@ -76,7 +81,7 @@ T.AbstractButton {
 
         Column {
             id: copy
-            x: markHost.x + markHost.width + LithicTokens.size.tabletMarkGap
+            x: markHost.x + markHost.width + root._s.size.tabletMarkGap
             anchors.verticalCenter: parent.verticalCenter
             width: Math.max(0, trailing.x - x - LithicTokens.space.s3)
 
@@ -99,9 +104,9 @@ T.AbstractButton {
         Item {
             id: trailing
             anchors.right: parent.right
-            anchors.rightMargin: LithicTokens.size.tabletInsetRight
+            anchors.rightMargin: root._s.size.tabletInsetRight
             anchors.verticalCenter: parent.verticalCenter
-            width: Math.max(LithicTokens.size.tabletTrailingMin,
+            width: Math.max(root._s.size.tabletTrailingMin,
                             Math.max(claimBlock.implicitWidth, action.implicitWidth))
             height: parent.height
 
@@ -147,6 +152,7 @@ T.AbstractButton {
     Notch {
         anchors.left: parent.left
         anchors.top: parent.top
+        visible: !root._layer || root.tone !== "idle"
         size: LithicTokens.cut.notch
         fill: root.tone === "idle" ? root.pane : Lithic.stone(root.tone)
     }
@@ -159,7 +165,7 @@ T.AbstractButton {
         anchors.leftMargin: LithicTokens.cut.mid
         anchors.rightMargin: LithicTokens.cut.mid
         anchors.bottom: parent.bottom
-        height: LithicTokens.size.tabletProgress
+        height: root._s.size.tabletProgress
         fraction: root.progress
         track: "transparent"
         fill: Lithic.lapis
@@ -171,7 +177,7 @@ T.AbstractButton {
         width: root.width + outset * 2
         height: root.height + outset * 2
         keyboardFocusVisible: root.stateFocused
-        cut: LithicTokens.cut.mid
+        part: "row"
     }
 
     TapHandler {

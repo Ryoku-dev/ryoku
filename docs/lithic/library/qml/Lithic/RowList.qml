@@ -3,6 +3,7 @@ import QtQuick.Templates as T
 
 T.Control {
     id: root
+    readonly property var _s: Lithic.styleOf(root)
 
     property alias model: view.model
     property alias delegate: view.delegate
@@ -11,8 +12,8 @@ T.Control {
     property string previewState: ""
     readonly property alias listView: view
 
-    implicitWidth: LithicTokens.size.listMedium
-    implicitHeight: LithicTokens.size.listMedium
+    implicitWidth: root._s.size.listMedium
+    implicitHeight: root._s.size.listMedium
     focusPolicy: Qt.StrongFocus
     Accessible.role: Accessible.List
 
@@ -29,14 +30,14 @@ T.Control {
         wheelAnimation.stop();
         wheelAnimation.from = view.contentY;
         wheelAnimation.to = Math.max(0, Math.min(maximum,
-            view.contentY + direction * LithicTokens.size.rowListWheelNotch));
+            view.contentY + direction * root._s.size.rowListWheelNotch));
         wheelAnimation.start();
     }
 
     contentItem: ListView {
         id: view
         clip: true
-        spacing: LithicTokens.size.rowListGap
+        spacing: root._s.size.rowListGap
         boundsBehavior: Flickable.StopAtBounds
         // the mark glides by itself, the view only keeps it in sight
         highlightFollowsCurrentItem: false
@@ -50,8 +51,8 @@ T.Control {
             targetY: view.currentItem ? view.currentItem.y : 0
             targetWidth: view.currentItem ? view.currentItem.width : 0
             targetHeight: view.currentItem ? view.currentItem.height : 0
-            fill: Lithic.sel
-            cut: LithicTokens.cut.small
+            fill: Lithic.paint("rowOn", root._s)
+            part: "row"
             z: -1
         }
 
@@ -87,7 +88,7 @@ T.Control {
         id: wheelAnimation
         target: view
         property: "contentY"
-        duration: Lithic.duration(LithicTokens.motion.wheel)
+        duration: Lithic.duration(Lithic.style.motion.wheel)
         easing.type: Easing.BezierSpline
         easing.bezierCurve: Lithic.curve
     }
@@ -95,16 +96,18 @@ T.Control {
     CutRect {
         visible: view.contentHeight > view.height
         anchors.right: parent.right
-        width: LithicTokens.size.scrollThumb
-        height: Math.max(LithicTokens.size.scrollThumbMin,
+        width: root._s.size.scrollThumb
+        height: Math.max(root._s.size.scrollThumbMin,
                          view.height * view.height / view.contentHeight)
         y: view.contentHeight <= view.height
             ? 0
             : view.contentY * (view.height - height)
               / (view.contentHeight - view.height)
-        fill: Lithic.vein
-        cutTopLeft: LithicTokens.cut.token
-        cutBottomLeft: LithicTokens.cut.token
+        anchors.rightMargin: root._s.size.scrollThumbInset
+        fill: root._s.look.layer ? Lithic.paint("thumb", root._s) : Lithic.vein
+        part: "thumb"
+        cutTopRight: root._s.look.layer ? cut : 0
+        cutBottomRight: cutTopRight
     }
 
     FocusRing {

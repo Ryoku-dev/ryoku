@@ -4,7 +4,6 @@ import (
 	"gioui.org/layout"
 
 	"github.com/ryoku-dev/ryoku/docs/lithic/library/go/theme"
-	"github.com/ryoku-dev/ryoku/docs/lithic/library/go/tokens"
 )
 
 // DraftColumns lays out a form and its live aside at the canonical breakpoint.
@@ -19,20 +18,20 @@ func DraftColumns(gtx layout.Context, th *theme.Theme, form, aside layout.Widget
 			return widget(gtx)
 		}
 	}
-	formMax := gtx.Dp(tokens.SizeDraftFormMax)
+	formMax := dp(gtx, th.Spec().Size.DraftFormMax)
 	if aside == nil {
 		return column(min(available, formMax), form)(gtx)
 	}
-	if available < gtx.Dp(tokens.SizeDraftWideAt) {
+	if available < dp(gtx, th.Spec().Size.DraftWideAt) {
 		return layout.Flex{Axis: layout.Vertical}.Layout(gtx,
 			layout.Rigid(column(min(available, formMax), form)),
 			layout.Rigid(layout.Spacer{Height: th.Sp.S5}.Layout),
-			layout.Rigid(column(min(available, gtx.Dp(tokens.SizeDraftAsideBelow)), aside)),
+			layout.Rigid(column(min(available, dp(gtx, th.Spec().Size.DraftAsideBelow)), aside)),
 		)
 	}
 	gap := gtx.Dp(th.Sp.S5)
-	asideWidth := int(float32(available) * float32(tokens.SizeDraftAsideFraction))
-	asideWidth = max(gtx.Dp(tokens.SizeDraftAsideMin), min(asideWidth, gtx.Dp(tokens.SizeDraftAsideMax)))
+	asideWidth := int(float32(available) * float32(th.Spec().Size.DraftAsideFraction))
+	asideWidth = max(dp(gtx, th.Spec().Size.DraftAsideMin), min(asideWidth, dp(gtx, th.Spec().Size.DraftAsideMax)))
 	formWidth := min(formMax, available-gap-asideWidth)
 	return layout.Flex{Axis: layout.Horizontal, Alignment: layout.Start}.Layout(gtx,
 		layout.Rigid(column(formWidth, form)),

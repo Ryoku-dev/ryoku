@@ -22,6 +22,9 @@ T.Popup {
     property bool keysOpened: false
     property bool _markOpener: false
     readonly property bool lithicPopoverMarker: true
+    readonly property var _s: Lithic.style
+    // Lithic unfolds from its anchor's edge under a mask; the others fade in while they grow
+    readonly property bool _unfolds: _s.look.open === "unfold"
 
     property string _edge: "bottom"
     property real _reveal: 0
@@ -31,9 +34,9 @@ T.Popup {
     property real _toReveal: 1
     property real _fromBend: 1
     property int _span: 0
-    readonly property var _openEase: Spatial.curve(LithicTokens.motion.curveOpen)
-    readonly property var _closeEase: Spatial.curve(LithicTokens.motion.curveClose)
-    readonly property bool _moving: visible && !previewEmbedded && _reveal < 1
+    readonly property var _openEase: Spatial.curve(Lithic.style.motion.curveOpen)
+    readonly property var _closeEase: Spatial.curve(Lithic.style.motion.curveClose)
+    readonly property bool _moving: visible && !previewEmbedded && _unfolds && _reveal < 1
 
     function _turn(open) {
         const to = open ? 1 : 0
@@ -42,7 +45,7 @@ T.Popup {
         _fromBend = midFlight ? _bend : (open ? 1 : -1)
         _toReveal = to
         _p = 0
-        _span = Math.round(Lithic.duration(open ? LithicTokens.motion.dropdownIn : LithicTokens.motion.dropdownOut)
+        _span = Math.round(Lithic.duration(open ? Lithic.style.motion.dropdownIn : Lithic.style.motion.dropdownOut)
                            * Math.sqrt(Math.abs(to - _fromReveal)))
         _step()
     }
@@ -88,7 +91,7 @@ T.Popup {
         const viewport = !previewEmbedded && window ? window.contentItem : parent
         const origin = viewport.mapToItem(parent, 0, 0)
         const point = anchorItem.mapToItem(parent, 0, 0)
-        const gap = LithicTokens.size.popoverAnchorGap
+        const gap = root._s.size.popoverAnchorGap
         const margin = LithicTokens.size.popoverAnchorGap
         const leftEdge = origin.x + margin
         const rightEdge = origin.x + viewport.width - margin
@@ -246,7 +249,7 @@ T.Popup {
             path: root._moving
                   ? Spatial.dropdown(width, height, root._reveal, root._bend,
                                      LithicTokens.cut.overlay * Lithic.scaleOf(unfoldShape),
-                                     LithicTokens.size.dropdownCrest, root._edge)
+                                     _s.size.dropdownCrest, root._edge)
                   : ""
         }
         ShaderEffectSource {
@@ -321,23 +324,51 @@ T.Popup {
     }
         }
 
+    // it grows from the corner or the side that meets its anchor
+    transformOrigin: placementSide === "right" ? (_edge === "left" ? T.Popup.Right : T.Popup.Left)
+        : openAbove ? T.Popup.BottomLeft : T.Popup.TopLeft
+
+    component Grown: NumberAnimation {
+        target: root
+        property: "scale"
+        duration: root._unfolds ? 0 : Lithic.duration(Lithic.style.motion.menuIn)
+        easing.type: Easing.BezierSpline
+        easing.bezierCurve: Lithic.curveMark
+    }
+    component Faded: NumberAnimation {
+        target: root
+        property: "opacity"
+        duration: root._unfolds ? 0 : Lithic.duration(Lithic.style.motion.menuOut)
+        easing.type: Easing.BezierSpline
+        easing.bezierCurve: Lithic.curveTint
+    }
+
     enter: Transition {
-        NumberAnimation {
-            target: root
-            property: "_p"
-            from: 0
-            to: 1
-            duration: root._span
+        ParallelAnimation {
+            NumberAnimation {
+                target: root
+                property: "_p"
+                from: 0
+                to: 1
+                duration: root._unfolds ? root._span : 0
+            }
+            Grown { from: root._unfolds || Lithic.reduceMotion ? 1 : root._s.size.openScaleRatio; to: 1 }
+            Faded { from: root._unfolds ? 1 : 0; to: 1 }
         }
     }
 
+    // the exit keeps the popover whole for the mask, or fades and shrinks it
     exit: Transition {
-        NumberAnimation {
-            target: root
-            property: "_p"
-            from: 0
-            to: 1
-            duration: root._span
+        ParallelAnimation {
+            NumberAnimation {
+                target: root
+                property: "_p"
+                from: 0
+                to: 1
+                duration: root._unfolds ? root._span : 0
+            }
+            Grown { to: root._unfolds || Lithic.reduceMotion ? 1 : root._s.size.openScaleRatio; easing.bezierCurve: Lithic.curveTint; duration: root._unfolds ? 0 : Lithic.duration(Lithic.style.motion.menuOut) }
+            Faded { to: root._unfolds ? 1 : 0 }
         }
     }
 

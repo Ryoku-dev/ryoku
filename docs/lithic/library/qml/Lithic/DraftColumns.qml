@@ -2,22 +2,23 @@ import QtQuick
 
 Item {
     id: root
+    readonly property var _s: Lithic.styleOf(root)
 
     property Component form: null
     property Component aside: null
-    readonly property bool wide: width >= LithicTokens.size.draftWideAt
+    readonly property bool wide: width >= root._s.size.draftWideAt
         && aside !== null
     readonly property real asideWidth: wide
-        ? Math.max(LithicTokens.size.draftAsideMin,
-                   Math.min(LithicTokens.size.draftAsideMax,
-                            width * LithicTokens.size.draftAsideFraction))
-        : Math.min(width, LithicTokens.size.draftAsideBelow)
+        ? Math.max(root._s.size.draftAsideMin,
+                   Math.min(root._s.size.draftAsideMax,
+                            width * root._s.size.draftAsideFraction))
+        : Math.min(width, root._s.size.draftAsideBelow)
     readonly property real formWidth: wide
-        ? Math.min(LithicTokens.size.draftFormMax,
+        ? Math.min(root._s.size.draftFormMax,
                    width - asideWidth - LithicTokens.space.s5)
-        : Math.min(width, LithicTokens.size.draftFormMax)
+        : Math.min(width, root._s.size.draftFormMax)
 
-    implicitWidth: LithicTokens.size.draftWideAt
+    implicitWidth: root._s.size.draftWideAt
     implicitHeight: wide
         ? Math.max(formLoader.implicitHeight, asideLoader.implicitHeight)
         : formLoader.implicitHeight

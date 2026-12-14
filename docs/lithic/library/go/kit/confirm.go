@@ -2,9 +2,9 @@ package kit
 
 import (
 	"gioui.org/layout"
+	"gioui.org/unit"
 
 	"github.com/ryoku-dev/ryoku/docs/lithic/library/go/theme"
-	"github.com/ryoku-dev/ryoku/docs/lithic/library/go/tokens"
 )
 
 // Confirm composes a dialog with cancel, a named action, and optional typed proof.
@@ -47,12 +47,12 @@ func (c *Confirm) Layout(gtx layout.Context, th *theme.Theme, title, body, actio
 	bodyWidget := func(gtx layout.Context) layout.Dimensions {
 		children := []layout.FlexChild{
 			layout.Rigid(func(gtx layout.Context) layout.Dimensions {
-				return Label{Style: th.T.Body, Color: th.R.Fg2}.Layout(gtx, th, body)
+				return Label{Style: th.T.Body, Color: th.R.Paint(th.Spec().Paint.DialogText)}.Layout(gtx, th, body)
 			}),
 		}
 		if typeToConfirm != "" {
 			children = append(children,
-				layout.Rigid(layout.Spacer{Height: tokens.SizeDialogConfirmFieldGap}.Layout),
+				layout.Rigid(layout.Spacer{Height: unit.Dp(th.Spec().Size.DialogConfirmFieldGap)}.Layout),
 				layout.Rigid(func(gtx layout.Context) layout.Dimensions {
 					c.field.Label = "Type " + typeToConfirm + " to confirm"
 					c.field.Placeholder = typeToConfirm

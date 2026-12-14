@@ -9,16 +9,21 @@ T.Control {
     property int currentIndex: -1
     property Item overlayParent: null
     property string previewState: ""
+    readonly property var _s: Lithic.styleOf(root)
+    readonly property bool _inRow: label.length === 0 && Lithic.inRow(root)
+    readonly property real _boxHeight: _inRow ? _s.size.pickerHeightRow : _s.size.pickerHeight
+    readonly property real _inset: _inRow ? _s.size.textFieldInsetRow : _s.size.pickerInset
+    readonly property real _arrow: _inRow ? Math.min(20, _s.size.pickerArrow) : _s.size.pickerArrow
     property bool previewOpen: false
     readonly property bool opened: previewOpen || popover.opened
     readonly property string value: optionLabel(currentIndex)
 
     signal activated(int index)
 
-    implicitWidth: Math.max(LithicTokens.size.pickerWidthMin, contentItem.implicitWidth)
-    implicitHeight: LithicTokens.size.pickerHeight
+    implicitWidth: Math.max(root._s.size.pickerWidthMin, contentItem.implicitWidth)
+    implicitHeight: root._boxHeight
                     + (label.length > 0
-                       ? Lithic.type.detail.lineHeight + LithicTokens.space.s1 : 0)
+                       ? Lithic.typeStyle("detail", _s).lineHeight + LithicTokens.space.s1 : 0)
     activeFocusOnTab: true
     opacity: enabled ? 1 : Lithic.disabledOpacity
     Accessible.role: Accessible.ComboBox
@@ -59,7 +64,7 @@ T.Control {
     background: null
 
     contentItem: Item {
-        implicitWidth: LithicTokens.size.pickerWidthMin
+        implicitWidth: root._s.size.pickerWidthMin
         implicitHeight: root.implicitHeight
 
         Label {
@@ -68,31 +73,33 @@ T.Control {
             y: 0
             text: root.label
             typeRole: "detail"
+            ink: Lithic.paint("fieldLabel", root._s)
         }
 
         FieldSurface {
             id: field
             x: 0
             y: root.label.length > 0
-               ? Lithic.type.detail.lineHeight + LithicTokens.space.s1 : 0
+               ? Lithic.typeStyle("detail", _s).lineHeight + LithicTokens.space.s1 : 0
             width: parent.width
-            height: LithicTokens.size.pickerHeight
+            height: root._boxHeight
             hovered: hover.hovered || root.previewState === "hover"
+            focused: root._s.look.layer && (popover.opened || root.visualFocus || root.previewState === "focus")
 
             FocusRing {
                 x: -outset
                 y: -outset
                 width: parent.width + outset * 2
                 height: parent.height + outset * 2
-                keyboardFocusVisible: root.visualFocus || root.previewState === "focus"
-                cut: LithicTokens.cut.mid
+                keyboardFocusVisible: !root._s.look.layer && (root.visualFocus || root.previewState === "focus")
+                part: "field"
             }
 
             Label {
                 anchors.left: parent.left
-                anchors.leftMargin: LithicTokens.size.pickerInset
+                anchors.leftMargin: root._inset
                 anchors.right: arrow.left
-                anchors.rightMargin: LithicTokens.size.pickerArrowGap
+                anchors.rightMargin: root._s.size.pickerArrowGap
                 anchors.verticalCenter: parent.verticalCenter
                 text: root.value
                 typeRole: "body"
@@ -103,10 +110,12 @@ T.Control {
             Glyph {
                 id: arrow
                 anchors.right: parent.right
-                anchors.rightMargin: LithicTokens.size.pickerInset
+                anchors.rightMargin: root._inset
                 anchors.verticalCenter: parent.verticalCenter
-                name: popover.opened ? "expand_less" : "expand_more"
-                size: LithicTokens.size.pickerArrow
+                name: root._s.look.layer ? "expand_more" : popover.opened ? "expand_less" : "expand_more"
+                rotation: root._s.look.layer && popover.opened ? 180 : 0
+                ChiselNumberBehavior on rotation { duration: Lithic.style.motion.spatialFast }
+                size: root._arrow
                 ink: Lithic.fg2
             }
         }
@@ -152,14 +161,15 @@ T.Control {
         menuFocus: false
         keysOpened: root._openedFromKeys
         onAboutToShow: Qt.callLater(function() {
-            if (popover.visible)
+            if (popover.visible && !popover.opened)
                 menu.focusItem(root.currentIndex, root._openedFromKeys)
         })
         onOpened: menu.focusItem(root.currentIndex, root._openedFromKeys)
 
         Menu {
             id: menu
-            menuWidth: Math.max(root.width, LithicTokens.size.menuWidthMin)
+            anchorWidth: root.width
+            menuWidth: Math.max(root.width, root._s.size.menuWidthMin)
             items: root.menuItems()
             onTriggered: index => {
                 root.currentIndex = index

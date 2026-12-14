@@ -32,7 +32,7 @@ run() {
 		sed -n 's/.*ROLES //p' >"$dir/qml-$look.json"
 	local sets=("go=$dir/go-$look.json" "qml=$dir/qml-$look.json")
 	if [[ $web != - ]]; then
-		"$js" "$here/roles.mjs" "$web" "$mode" "$contrast" "$tint" >"$dir/web-$look.json"
+		"$js" "$here/roles.mjs" "$web" "$mode" "$contrast" "$tint" "$design" >"$dir/web-$look.json"
 		sets+=("web=$dir/web-$look.json")
 	fi
 	"$js" "$here/compare.mjs" "$label" "${sets[@]}" || failed=1
@@ -47,10 +47,10 @@ carried() {
 	echo "$work/$1/web.json"
 }
 
-# stock <case> <mode> [design]: Go paints exactly the signature case's roles for this mode
+# stock <case> <mode> [design]: Go paints exactly what the signature case painted for this mode
 stock() {
 	local look=$2-standard-off${3:+-$3}
-	"$js" "$here/compare.mjs" "$1 $2${3:+ $3} is the signature" "signature=$work/signature/go-$2-standard-off.json" \
+	"$js" "$here/compare.mjs" "$1 $2${3:+ $3} is the signature" "signature=$work/signature/go-$look.json" \
 		"$1=$work/$1/go-$look.json" || failed=1
 }
 
@@ -84,22 +84,28 @@ for mode in dark light; do run unfollowed "$mode" "$web" && stock unfollowed "$m
 run unfollowed follow - && stock unfollowed follow
 run unfollowed dark "$web" standard low
 
-# The round designs on the desktop's colours wear its Material roles as they are
-# (Lithic.qml _materialFrom); on Ryoku's colours they paint the signature like Lithic.
-# The web resolver has no designs, so these compare Go with QML.
+# The round designs wear Material roles: the desktop's as they are (Lithic.qml
+# _materialFrom), or Ryoku's own from docs/material/colours.json (_ownRoles).
+signature=$work/signature/web.json
+carry=$(carried wallpaper-dark "$here/testdata/wallpaper-dark.json" wallpaper)
 for design in material adwaita fluent; do
-	for mode in dark light; do run wallpaper-dark "$mode" - standard off "$design" && stock wallpaper-dark "$mode" "$design"; done
-	run wallpaper-dark follow - standard off "$design"
-	run wallpaper-light follow - standard off "$design"
-	run scheme follow - standard off "$design"
+	for mode in dark light follow; do run signature "$mode" "$signature" standard off "$design"; done
+	for mode in dark light; do run signature "$mode" "$signature" high off "$design"; done
+	for mode in dark light; do run wallpaper-dark "$mode" "$carry" standard off "$design" && stock wallpaper-dark "$mode" "$design"; done
+	run wallpaper-dark follow "$here/testdata/wallpaper-dark.json" standard off "$design"
+	run wallpaper-light follow "$here/testdata/wallpaper-light.json" standard off "$design"
+	run scheme follow "$work/scheme/config/ryoku/shell.json" standard off "$design"
 	run unfollowed follow - standard off "$design" && stock unfollowed follow "$design"
 done
-# contrast and tint reach only scrim and the minerals there
-run wallpaper-dark follow - high medium material
-run wallpaper-light follow - high low adwaita
+# contrast and tint reach only the minerals there
+run wallpaper-dark follow "$here/testdata/wallpaper-dark.json" high medium material
+run wallpaper-light follow "$here/testdata/wallpaper-light.json" high low adwaita
 # a palette missing roles keeps the toned ladder for them, the container among them
 fresh material-partial
 cp "$here/testdata/material-partial.json" "$work/material-partial/cache/ryoku/colors.json"
-for design in lithic material fluent; do run material-partial follow - standard off "$design"; done
+for design in lithic material fluent; do run material-partial follow "$here/testdata/material-partial.json" standard off "$design"; done
+
+# the web styles the generator does not write
+"$js" "$library/web/check.mjs" || failed=1
 
 exit "$failed"

@@ -55,7 +55,11 @@ func ClassForWidth(width unit.Dp) FrameClass {
 func (frame *AppFrame) Layout(gtx layout.Context, th *theme.Theme, content AppFrameContent) layout.Dimensions {
 	window := gtx.Constraints.Max
 	frame.Class = ClassForWidth(gtx.Metric.PxToDp(window.X))
-	paint.FillShape(gtx.Ops, th.R.Ground, clip.Rect{Max: window}.Op())
+	ground := th.R.Ground
+	if th.Spec().Look.Layer {
+		ground = th.R.Paint(th.Spec().Paint.Side)
+	}
+	paint.FillShape(gtx.Ops, ground, clip.Rect{Max: window}.Op())
 	if frame.Class == FrameCompact {
 		frame.layoutCompact(gtx, th, content)
 	} else {
@@ -95,14 +99,14 @@ func (frame *AppFrame) Layout(gtx layout.Context, th *theme.Theme, content AppFr
 
 func (frame *AppFrame) layoutWide(gtx layout.Context, th *theme.Theme, content AppFrameContent) {
 	window := gtx.Constraints.Max
-	railWidth := gtx.Dp(tokens.SizeRailMedium)
-	listWidth := gtx.Dp(tokens.SizeListMedium)
+	railWidth := dp(gtx, th.Spec().Size.RailMedium)
+	listWidth := dp(gtx, th.Spec().Size.ListMedium)
 	if frame.Class == FrameExpanded {
-		railWidth = gtx.Dp(tokens.SizeRailExpanded)
-		listWidth = gtx.Dp(tokens.SizeListExpanded)
+		railWidth = dp(gtx, th.Spec().Size.RailExpanded)
+		listWidth = dp(gtx, th.Spec().Size.ListExpanded)
 	}
-	gap := gtx.Dp(tokens.SizePaneGap)
-	top := gtx.Dp(tokens.SizePaneTop)
+	gap := dp(gtx, th.Spec().Size.PaneGap)
+	top := dp(gtx, th.Spec().Size.PaneTop)
 	paneHeight := max(0, window.Y-top)
 	if content.Rail != nil {
 		layoutAt(gtx, image.Point{}, image.Pt(railWidth, window.Y), content.Rail)
@@ -123,9 +127,9 @@ func (frame *AppFrame) layoutWide(gtx layout.Context, th *theme.Theme, content A
 
 func (frame *AppFrame) layoutCompact(gtx layout.Context, th *theme.Theme, content AppFrameContent) {
 	window := gtx.Constraints.Max
-	bottomHeight := gtx.Dp(tokens.SizeRailBottomHeight)
-	gap := gtx.Dp(tokens.SizePaneGap)
-	top := gtx.Dp(tokens.SizePaneTop)
+	bottomHeight := dp(gtx, th.Spec().Size.RailBottomHeight)
+	gap := dp(gtx, th.Spec().Size.PaneGap)
+	top := dp(gtx, th.Spec().Size.PaneTop)
 	bar := !frame.HideCompactBar
 	paneHeight := max(0, window.Y-top)
 	if bar {

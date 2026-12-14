@@ -53,7 +53,7 @@ Item {
     function rule(section) {
         for (var i = 0; i < section.children.length; i++) {
             var c = section.children[i];
-            if (c.text === undefined && c.color !== undefined && c.height === LithicTokens.size.hairline)
+            if (c.text === undefined && c.color !== undefined && c.height === Lithic.style.size.hairline)
                 return c;
         }
         return null;
@@ -69,6 +69,8 @@ Item {
         }
 
         function test_rule_runs_from_the_title_to_the_mark() {
+            if (Lithic.style.look.layer)
+                skip("Lithic's own look");
             var parts = texts(ruled);
             compare(parts.length, 2);
             var title = parts[0], mark = parts[1];
@@ -84,6 +86,8 @@ Item {
         }
 
         function test_rule_without_a_mark_reaches_the_far_edge() {
+            if (Lithic.style.look.layer)
+                skip("Lithic's own look");
             var line = rule(unmarked);
             verify(line.visible);
             compare(texts(unmarked).length, 1);

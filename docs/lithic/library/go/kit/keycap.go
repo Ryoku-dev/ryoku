@@ -5,10 +5,8 @@ import (
 
 	"gioui.org/layout"
 	"gioui.org/op"
-	"gioui.org/unit"
 
 	"github.com/ryoku-dev/ryoku/docs/lithic/library/go/theme"
-	"github.com/ryoku-dev/ryoku/docs/lithic/library/go/tokens"
 )
 
 // Keycap returns one key's face on its plate, as ChordField draws a recorded
@@ -68,9 +66,9 @@ func layoutKeycap(gtx layout.Context, th *theme.Theme, face string, x int) (imag
 		return image.Pt(width, height), false
 	}
 	bounds := image.Rect(x, 0, x+width, height)
-	cut := gtx.Dp(th.Cut.Token)
-	Fill(gtx, th, bounds, cut, disabledInk(gtx, th, th.R.Field))
-	Stroke(gtx, th, bounds, cut, max(1, gtx.Dp(unit.Dp(tokens.SizeHairline))), disabledInk(gtx, th, th.R.Edge))
+	c := even(partCorner(gtx, th, th.Spec().Corner.Key, bounds))
+	fillPart(gtx, th, bounds, c, shown(gtx, th, th.R.Paint(th.Spec().Paint.Key)))
+	strokePart(gtx, th, bounds, c, hairline(gtx, th), shown(gtx, th, th.R.Paint(th.Spec().Paint.KeyStroke)))
 	offset := op.Offset(image.Pt(x+padX, padY)).Push(gtx.Ops)
 	call.Add(gtx.Ops)
 	offset.Pop()

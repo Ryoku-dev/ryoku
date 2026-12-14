@@ -3,11 +3,13 @@ package kit
 import (
 	"image"
 
+	"gioui.org/io/event"
 	"gioui.org/io/key"
+	"gioui.org/io/pointer"
 	"gioui.org/io/semantic"
 	"gioui.org/layout"
 	"gioui.org/op"
-	"gioui.org/unit"
+	"gioui.org/op/clip"
 	"gioui.org/widget"
 
 	"github.com/ryoku-dev/ryoku/docs/lithic/library/go/anim"
@@ -29,6 +31,9 @@ type Search struct {
 	Preview     State
 	clear       IconPlaque
 	focus       anim.Tween
+	hover       anim.Tween
+	hovered     bool
+	hoverTag    int
 }
 
 // Focus moves keyboard focus to the search editor.
@@ -57,47 +62,65 @@ func (s *Search) Layout(gtx layout.Context, th *theme.Theme) layout.Dimensions {
 
 	width := gtx.Constraints.Max.X
 	if width <= 0 {
-		width = gtx.Dp(unit.Dp(tokens.SizeSearchWidth))
+		width = dp(gtx, th.Spec().Size.SearchWidth)
 	}
-	height := gtx.Dp(unit.Dp(tokens.SizeSearchHeight))
+	height := dp(gtx, th.Spec().Size.SearchHeight)
 	size := gtx.Constraints.Constrain(image.Pt(width, height))
 	bounds := image.Rectangle{Max: size}
-	cut := gtx.Dp(th.Cut.Mid)
-	focus := previewTransition(gtx, &s.focus, s.Preview, StateFocus, gtx.Focused(&s.Editor), th.Motion.FocusIn, th.Motion.FocusOut)
-	FieldSurface(gtx, th, bounds, cut, th.R.Field, focus, false)
+	focus := previewTransition(gtx, th, &s.focus, s.Preview, StateFocus, gtx.Focused(&s.Editor), th.Motion.FocusIn, th.Motion.FocusOut)
+	for {
+		event, ok := gtx.Event(pointer.Filter{Target: &s.hoverTag, Kinds: pointer.Enter | pointer.Leave | pointer.Cancel})
+		if !ok {
+			break
+		}
+		if event, ok := event.(pointer.Event); ok {
+			s.hovered = event.Kind == pointer.Enter
+		}
+	}
+	hover := float32(0)
+	if th.Spec().Look.Layer {
+		hover = previewTransition(gtx, th, &s.hover, s.Preview, StateHover, s.hovered && gtx.Source.Enabled(), th.Motion.HoverIn, th.Motion.HoverOut)
+	}
+	fieldBox(gtx, th, bounds, fieldState{search: true, hover: hover, focus: focus})
+	area := clip.Rect(bounds).Push(gtx.Ops)
+	event.Op(gtx.Ops, &s.hoverTag)
+	area.Pop()
 
-	iconSize := gtx.Dp(unit.Dp(tokens.SizeSearchIcon))
-	offset := op.Offset(image.Pt(gtx.Dp(unit.Dp(tokens.SizeSearchIconInset)), (size.Y-iconSize)/2)).Push(gtx.Ops)
-	iconSearchControl.Layout(exactContext(gtx, image.Pt(iconSize, iconSize)), disabledInk(gtx, th, th.R.Fg3))
+	iconSize := dp(gtx, th.Spec().Size.SearchIcon)
+	offset := op.Offset(image.Pt(dp(gtx, th.Spec().Size.SearchIconInset), (size.Y-iconSize)/2)).Push(gtx.Ops)
+	IconIn(th, iconSearchControl).Layout(exactContext(gtx, image.Pt(iconSize, iconSize)), disabledInk(gtx, th, quietInk(th)))
 	offset.Pop()
 
-	right := gtx.Dp(unit.Dp(tokens.SizeTextFieldInset))
+	right := dp(gtx, th.Spec().Size.TextFieldInset)
 	if s.Len() > 0 {
-		buttonSize := gtx.Dp(unit.Dp(tokens.SizeSearchClear))
-		right = buttonSize + gtx.Dp(unit.Dp(tokens.SizeSearchClearInset+tokens.SpaceS1))
+		buttonSize := dp(gtx, min(th.Spec().Size.SearchClear, th.Spec().Size.IconPlaqueSmall))
+		right = buttonSize + dp(gtx, th.Spec().Size.SearchClearInset+tokens.SpaceS1)
 		s.clear.Small = true
 		s.clear.Kind = PlaqueQuiet
 		s.clear.Icon = iconClearSearch
 		s.clear.Description = "Clear search"
-		offset = op.Offset(image.Pt(size.X-buttonSize-gtx.Dp(unit.Dp(tokens.SizeSearchClearInset)), (size.Y-buttonSize)/2)).Push(gtx.Ops)
+		offset = op.Offset(image.Pt(size.X-buttonSize-dp(gtx, th.Spec().Size.SearchClearInset), (size.Y-buttonSize)/2)).Push(gtx.Ops)
 		s.clear.Layout(exactContext(gtx, image.Pt(buttonSize, buttonSize)), th)
 		offset.Pop()
 	} else if s.Hint != "" && !gtx.Focused(&s.Editor) {
 		measureGTX := gtx
 		measureGTX.Constraints.Min = image.Point{}
 		record := op.Record(gtx.Ops)
-		hintDims := rawText(th, th.T.MonoSm, disabledInk(measureGTX, th, th.R.Fg3), s.Hint)(measureGTX)
+		hintDims := rawText(th, th.T.MonoSm, disabledInk(measureGTX, th, quietInk(th)), s.Hint)(measureGTX)
 		call := record.Stop()
-		right = hintDims.Size.X + gtx.Dp(unit.Dp(tokens.SizePlaqueInset))
-		offset = op.Offset(image.Pt(size.X-right+gtx.Dp(th.Sp.S1), (size.Y-hintDims.Size.Y)/2)).Push(gtx.Ops)
-		call.Add(gtx.Ops)
-		offset.Pop()
+		// a hint that would reach the glyph is left out
+		if taken := hintDims.Size.X + dp(gtx, th.Spec().Size.PlaqueInset); size.X-taken >= dp(gtx, th.Spec().Size.SearchLeading) {
+			right = taken
+			offset = op.Offset(image.Pt(size.X-right+gtx.Dp(th.Sp.S1), (size.Y-hintDims.Size.Y)/2)).Push(gtx.Ops)
+			call.Add(gtx.Ops)
+			offset.Pop()
+		}
 	}
 
-	innerWidth := max(0, size.X-gtx.Dp(unit.Dp(tokens.SizeSearchLeading))-right)
+	innerWidth := max(0, size.X-dp(gtx, th.Spec().Size.SearchLeading)-right)
 	editorHeight := max(0, size.Y-2*gtx.Dp(th.Sp.S2))
 	editorGTX := exactContext(gtx, image.Pt(innerWidth, editorHeight))
-	offset = op.Offset(image.Pt(gtx.Dp(unit.Dp(tokens.SizeSearchLeading)), (size.Y-editorHeight)/2)).Push(gtx.Ops)
+	offset = op.Offset(image.Pt(dp(gtx, th.Spec().Size.SearchLeading), (size.Y-editorHeight)/2)).Push(gtx.Ops)
 	semantic.Editor.Add(gtx.Ops)
 	semantic.LabelOp("Search").Add(gtx.Ops)
 	layoutTextEditor(editorGTX, th, &s.Editor, th.T.Body, s.Placeholder)

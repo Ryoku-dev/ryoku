@@ -1,14 +1,14 @@
 # Lithic for the web
 
-The web library is plain CSS and ES modules. It has no package dependency, build step, runtime timer, or network requirement unless the app asks it to fetch a palette.
+One set of parts in four styles: Lithic, Material, Adwaita and Fluent. The web library is plain CSS and ES modules. It has no package dependency, build step, runtime timer, or network requirement unless the app asks it to fetch a palette.
 
 ## Files
 
 | File | Purpose |
 |---|---|
-| `lithic.css` | One-include stylesheet that imports tokens, fonts, foundation, controls, segmented, lists, and overlays. |
+| `lithic.css` | One-include stylesheet that imports tokens, styles, fonts, foundation, controls, segmented, lists, overlays, and the round files. |
 | `lithic.js` | One-include module that loads every component module and re-exports the core API. |
-| `core.js` | Registry, initialization, mode, look, reduced-motion, role application, and palette exports. |
+| `core.js` | Registry, initialization, style, mode, look, reduced-motion, role application, and palette exports. |
 | `palette.js` | Palette loading, role mapping, contrast, mixing, and tone helpers. |
 | `fonts.css` | Geologica and Martian Mono, loaded from `../go/fonts`, the library's one copy of the faces. |
 | `foundation.css` | Base type, cut geometry, state primitives, focus, and interaction recipes. |
@@ -17,6 +17,13 @@ The web library is plain CSS and ES modules. It has no package dependency, build
 | `lists.css` and `lists.js` | Lists, containers, state, and progress presentation and behavior, including SettingRow, the ScrollRail utility, DesignTile, DesignGallery, and ListEditor. |
 | `overlays.css` and `overlays.js` | Overlays, navigation, data, and app-frame presentation and behavior. |
 | `tokens.css` and `tokens.js` | Generated views of the shared token source. Do not edit them by hand. |
+| `styles.css` and `styles.js` | Generated views of the four `style.json` files and Ryoku's colours for them. `loading-shapes.js` holds Material's loading shapes. Do not edit them by hand. |
+| `designs.css` | How each style cuts, its icon face and its springs, which the style files do not say in CSS terms. |
+| `round-foundation.css`, `round-controls.css`, `round-lists.css`, `round-overlays.css` | What Material, Adwaita and Fluent build differently from Lithic, one file beside each base file. |
+| `design.js` | `styleOf(element)`: the style data the nearest `data-lithic-design` names. |
+| `spring.js` | `springAt` and `SpringTo`, for a move that can be sent elsewhere halfway. |
+| `ripple.js` and `working.js` | Material's press ripple, and the ring or the loading shapes of `.l-working`. |
+| `check.mjs` | `node check.mjs` holds the published roles and the springs against the generated files. `parity/check.sh` runs it. |
 
 ## Include it
 
@@ -32,9 +39,70 @@ Serve `library/web/` without changing the relative paths between its files. Incl
 
 `Lithic.init(root)` accepts a `Document`, `ShadowRoot`, or styled element and defaults to `document`. A document puts roles and state attributes on its `documentElement`. A shadow root puts them on its host. Initialize each independent root once.
 
+## Style
+
+A Ryoku page wears the desktop's style and colours ([styles.md](../../styles.md)). A page cannot read that choice itself, so the host passes it. The style is the attribute `data-lithic-design` on the root: `lithic` (the default), `material`, `adwaita` or `fluent`.
+
+- `?design=material` in the URL, or the attribute already in the HTML, sets the starting style. The URL wins.
+- `Lithic.setDesign("fluent")` changes it live on every initialized root.
+- `Lithic.setDesign("adwaita", element)` changes only what is inside `element`, for a preview. In the HTML the attribute on any element inside a root does the same. The part that shows the style goes inside that element, not on it.
+
+The markup is the same in all four. A style never adds or drops a class, so an app names a part (`l-plaque`, `l-toggle`, `l-menu`) and nothing else. After a change every root and preview dispatches the bubbling event `lithic:design` with `{design}`.
+
+What a style changes is data, published as variables under `[data-lithic-design="..."]`:
+
+| Variable | Holds |
+|---|---|
+| `--lithic-corner-<part>` | The corner of a part, such as `--lithic-corner-button` or `--lithic-corner-menu-item`. 999px means fully round. Lithic cuts it, the others round it. |
+| `--lithic-paint-<part>` | The colour of a part, such as `--lithic-paint-card` or `--lithic-paint-rail-on-ink`, made from the roles below. |
+| `--lithic-shadow-<part>` | Its shadow, or `none`. Lithic has none. |
+| `--lithic-size-*`, `--lithic-type-*`, `--lithic-motion-*`, `--lithic-alpha-*` | The style's own measures, type roles, times and curves, under the names Lithic has always used. |
+
+`styles.js` holds the same as data, in camel case: `styles.material.size.plaqueHeight`.
+
+Four rules for CSS of your own:
+
+- A shape of your own reads the variable of the part it is like. Never write a number, a colour or the name of a style.
+- A fully round corner in a shape that changes its corner is `min(var(--lithic-corner-button), 50% of its height)`, or the change only shows in its last frame.
+- A plane drawn by `.l-cut` takes its corner from `--l-cut`, cut or rounded as the style says. `--lithic-cut-*` still works there: in the round styles it becomes the corner that plane has. A cut outline of your own is written `clip-path: var(--l-cut-on) polygon(...)`, which drops it in the round styles.
+- Something a style builds differently asks for the choice, not for the style: `@container style(--l-look-rows: boxed) { ... }`. The choices are the `look` of its `style.json`, published in `styles.css`. The element asked is the nearest ancestor, so the rule reaches what is inside the element that carries the style.
+
+Material marks a press with a ripple, drawn into the pressed part as `.l-ripple`; under reduced motion the state layer shows instead. Lithic uses Material Symbols Sharp and the others Material Symbols Rounded, both from the system. The chosen rail icon is filled where the browser can turn the face's FILL axis; WebKitGTK only does that for a face the app loads itself.
+
+## Use only the variables
+
+An app with its own components (Svelte, React) can take the values and leave the classes. It needs two stylesheets, and `core.js`, which registers no component on its own:
+
+```js
+import "lithic/tokens.css"; // spaces, fonts and Lithic's base values
+import "lithic/styles.css"; // corners, paints, sizes, type and motion of each style
+import Lithic from "lithic/core.js";
+
+await Lithic.init(document);      // the roles, light or dark, reduced motion
+Lithic.setDesign("material");     // the style
+```
+
+`lithic/` stands for wherever the app serves this folder. Add `fonts.css` unless the app loads Geologica itself. Then a component names its part:
+
+```css
+.button {
+  min-height: var(--lithic-size-plaque-height);
+  padding-inline: var(--lithic-size-plaque-inset);
+  border-radius: var(--lithic-corner-button);
+  background: var(--lithic-gold);
+  color: var(--lithic-on-gold);
+  font: var(--lithic-type-label-weight) var(--lithic-type-label-size)/var(--lithic-type-label-line) var(--lithic-type-label-family);
+  transition: border-radius var(--lithic-motion-spatial-fast) var(--lithic-motion-curve);
+}
+.button:active { border-radius: var(--lithic-corner-button-press); }
+.card { border-radius: var(--lithic-corner-card); background: var(--lithic-paint-card); }
+```
+
+In Lithic `border-radius` draws a round corner where the library cuts one, so an app that offers Lithic cuts its planes as `.l-cut` does. An app that renders without `core.js` writes the attribute itself and calls `applyRoles(rolesFromPalette(palette, {design, mode, contrast, tint}), element)` from `palette.js`. That also sets `color-scheme`, which the paints need: they are written with `light-dark()` and must sit on the same element as the mode.
+
 ## Palette input
 
-A Ryoku page wears the desktop's style and colours ([styles.md](../../styles.md)). This library does not read that choice yet: the page passes the mode itself, and every shape is drawn in the Lithic style. `?mode=dark`, `?mode=light`, and `?mode=follow` select the mode; dark is the default. Dark and light paint the signature tables from `tokens.js`, with an edition named in the palette descriptor as the action, and ignore every palette role. Only follow resolves `?palette=`; without it, follow applies the signature too. `?contrast=standard|high` and `?tint=off|low|medium` select the look; standard and off are the defaults, and an unknown value is ignored.
+`?mode=dark`, `?mode=light`, and `?mode=follow` select the mode; dark is the default. Dark and light paint the signature tables from `tokens.js`, with an edition named in the palette descriptor as the action, and ignore every palette role. Only follow resolves `?palette=`; without it, follow applies the signature too. `?contrast=standard|high` and `?tint=off|low|medium` select the look; standard and off are the defaults, and an unknown value is ignored.
 
 A normal page cannot read `~/.cache/ryoku/colors.json` or `/etc/os-release`. A Ryoku app should expose a narrow daemon route that serves only the resolved palette input, then point the page at it:
 
@@ -51,7 +119,7 @@ Content-Type: application/json
 
 Rashin can add a read-only `/api/theme/palette` handler to its local daemon and return the resolved palette object. The web renderer then calls `Lithic.init(document)` and needs no filesystem bridge. When a named scheme is active, the endpoint can return either `{ "themePalette": { ... } }` or `{ "roles": { ... }, "source": "scheme" }`. A raw Matugen `colors.json` object is detected as a wallpaper palette. When there is no palette, the endpoint can return `{ "roles": {}, "source": "signature", "edition": "arch" }`; this is the only way a browser receives the host edition accent because the page cannot read `/etc/os-release`.
 
-For a palette update, fetch the endpoint again, call `rolesFromPalette(payload, {mode, contrast, tint})`, then call `Lithic.applyRoles(roles, rootElement)`. The host decides when to refresh. Lithic does not poll.
+For a palette update, fetch the endpoint again, call `rolesFromPalette(payload, {mode, contrast, tint})`, then call `Lithic.applyRoles(roles, rootElement)`. Pass the style in use as `design` too. The host decides when to refresh. Lithic does not poll.
 
 Palette role changes always snap. Core marks the root with `data-l-snap` for two animation frames whenever it writes roles, and `foundation.css` disables transitions inside that root while the marker is present. Components animate state changes, never palette changes.
 
@@ -62,9 +130,10 @@ Palette role changes always snap. Core marks the root with `data-l-snap` for two
 - `await Lithic.init(root = document)` applies signature roles synchronously before fetching an optional palette, then applies the resolved roles, installs focus and reduced-motion tracking, and runs every registered module once for that root. It returns the final role object.
 - `Lithic.setMode(mode)` accepts `dark`, `light`, or `follow`, reapplies the current palette to every initialized root without colour interpolation, and returns the selected mode.
 - `Lithic.setLook({contrast, tint})` accepts `contrast` of `standard` or `high` and `tint` of `off`, `low`, or `medium`; an omitted key keeps its current value. It reapplies the current palette to every initialized root without colour interpolation and returns the look. An unknown value throws a `TypeError`. `init` reads the starting look from the `contrast` and `tint` URL parameters.
+- `Lithic.setDesign(design, element = null)` accepts `lithic`, `material`, `adwaita`, or `fluent` and returns it. Without an element it restyles every initialized root, with one only what is inside it. An unknown value throws a `TypeError`. See [Style](#style).
 - `Lithic.setReduce(on)` accepts `true`, `false`, or `null`. True requests reduced motion; false or null clears that app request. The effective state always also honours `prefers-reduced-motion`. It returns the app request.
 - `Lithic.applyRoles(roles, element = document.documentElement)` writes role custom properties and the resolved colour mode without interpolation.
-- `Lithic.rolesFromPalette(palette, {mode = "dark", contrast = "standard", tint = "off"})` exposes the palette resolver.
+- `Lithic.rolesFromPalette(palette, {mode = "dark", contrast = "standard", tint = "off", design = "lithic"})` exposes the palette resolver.
 - `Lithic.register(name, initFn)` registers a component initializer. Controls, segmented, lists, and overlays call this at module evaluation. Existing roots run a newly registered initializer immediately; future roots run it during `init`. The initializer receives `(root, Lithic)` and runs once per root.
 
 The same functions are named exports from both `core.js` and `lithic.js`. Application code uses the aggregate `lithic.js`; component modules use `core.js`.
@@ -89,12 +158,12 @@ Never import `lithic.js` from `controls.js`, `segmented.js`, `lists.js`, `overla
 
 `palette.js` has no dependency other than the generated token object:
 
-- `rolesFromPalette(palette, {mode = 'dark', contrast = 'standard', tint = 'off'})` returns all Lithic roles plus `dark`, `jasperInk` and `mineralFields`. It throws a `TypeError` for an unknown mode, contrast or tint. It runs the steps of [palette.md](../../palette.md#3-mapping-palette-roles-to-lithic-roles) in order:
+- `rolesFromPalette(palette, {mode = 'dark', contrast = 'standard', tint = 'off', design = 'lithic'})` returns all roles plus `dark`, `jasperInk` and `mineralFields`. It throws a `TypeError` for an unknown mode, contrast, tint or design. Material, Adwaita and Fluent set planes apart by tone, so for them follow takes the palette's Material roles as they are, and every other case takes Ryoku's own colours from `styles.js` (`colours`: dark, light, high contrast, edition). For Lithic it runs the steps of [palette.md](../../palette.md#3-mapping-palette-roles-to-lithic-roles) in order:
   1. Dark and light, and a signature input (no palette role) in follow, return the signature table for the mode and contrast as it stands; an edition in the descriptor replaces gold and gold ink, with on-gold ink from `inkOn`.
   2. In follow, wallpaper and scheme inputs tone every role at its step on the tone ladder for the mode and contrast, dyed from the token mappings: neutrals from `surface` and `onSurface`, and the accents. The selection takes its hue from `secondaryContainer` mixed toward `primaryContainer` by `alpha.selMix`, `onSel` has its own step, and `onSel2` is `onSel` mixed toward `sel` by `alpha.onSel2`.
   3. Tint `low` or `medium` multiplies the neutral dye's chroma by `dye.tint`; it changes no lightness. The signature is not tinted.
   4. Jade, lapis, and amber stay fixed by mode, mineral fields are toned at the ladder's `mineralField` step, and the token scrim alpha applies.
-- `CONTRASTS` (`standard`, `high`) and `TINTS` (`off`, `low`, `medium`) are the frozen look options.
+- `CONTRASTS` (`standard`, `high`) and `TINTS` (`off`, `low`, `medium`) are the frozen look options, `DESIGNS` the four styles.
 - `contrastRatio(left, right)` returns the WCAG contrast ratio for two supported colour values.
 - `inkOn(fill)` returns black or white ink, whichever has greater contrast on the fill.
 - `mix(from, to, amount)` linearly mixes all RGBA channels. `amount` is from 0 through 1.
@@ -117,6 +186,7 @@ Colour helper inputs accept token hex values and the modern `rgb()` strings retu
 - Action: `--lithic-gold`, `--lithic-on-gold`, `--lithic-gold-ink`
 - Minerals: `--lithic-jade`, `--lithic-lapis`, `--lithic-amber`, `--lithic-jasper`, `--lithic-jasper-ink`
 - Overlay: `--lithic-scrim`
+- What the round styles paint with: `--lithic-container`, `--lithic-container-ink`, `--lithic-secondary`, `--lithic-secondary-ink`, `--lithic-accent-container`, `--lithic-accent-container-ink`, `--lithic-primary-container`, `--lithic-inverse`, `--lithic-inverse-ink`, `--lithic-inverse-accent`, `--lithic-white`
 - Mineral fields: `--lithic-mineral-field-alive`, `--lithic-mineral-field-becoming`, `--lithic-mineral-field-attention`, `--lithic-mineral-field-failed`
 
 It also writes `data-l-mode="dark|light"` and the matching `color-scheme`. Core manages `data-l-palette`, `data-l-requested-mode`, `data-l-keyboard`, `data-l-reduce`, and the transient `data-l-snap`; those are managed state, not application inputs.
@@ -519,7 +589,7 @@ ChordField, ColorField, and PathField live in `controls.css` and `controls.js`, 
 
 ## Browser requirements
 
-The web kit targets current Firefox and Chromium. It relies on native `<dialog>` support for modal focus and cancellation. Popovers use the Popover API when it is available, with the same `data-l-open` behavior and a positioned fallback when it is not. CSS container queries drive component-local changes such as Header type sizing. The styles and behavior also use `:has()`, `color-mix()`, `ResizeObserver`, `MutationObserver`, and the Web Animations API.
+The web kit targets current Firefox, Chromium and WebKitGTK. The styles rest on container style queries, `light-dark()` and `linear()`: without style queries a part keeps Lithic's build in the other styles' colours. It relies on native `<dialog>` support for modal focus and cancellation. Popovers use the Popover API when it is available, with the same `data-l-open` behavior and a positioned fallback when it is not. CSS container queries drive component-local changes such as Header type sizing. The styles and behavior also use `:has()`, `color-mix()`, `ResizeObserver`, `MutationObserver`, and the Web Animations API.
 
 ## Gallery contract
 
@@ -527,7 +597,7 @@ The web gallery lives in `examples/web/`. Every page:
 
 1. links `../../library/web/lithic.css` before importing `../../library/web/lithic.js`;
 2. calls `await Lithic.init(document)`;
-3. accepts `?mode=dark|light|follow`, `?contrast=standard|high`, `?tint=off|low|medium`, and optional `?palette=<url>`;
+3. accepts `?design=lithic|material|adwaita|fluent`, `?mode=dark|light|follow`, `?contrast=standard|high`, `?tint=off|low|medium`, and optional `?palette=<url>`;
 4. lays out for a 1440 pixel capture and grows downward as needed;
 5. labels every component by canonical name and every demonstrated state in plain words;
 6. uses fleet demonstration data and no invented desktop surface;

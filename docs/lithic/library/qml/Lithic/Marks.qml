@@ -2,6 +2,7 @@ import QtQuick
 
 Item {
     id: root
+    readonly property var _s: Lithic.styleOf(root)
 
     property var traits: []
     property real maximumWidth: -1
@@ -36,9 +37,9 @@ Item {
 
     FontMetrics {
         id: metrics
-        font.family: Lithic.type.detail.family
-        font.pixelSize: Lithic.type.detail.pixelSize
-        font.weight: Lithic.type.detail.weight
+        font.family: Lithic.typeStyle("detail", root._s).family
+        font.pixelSize: Lithic.typeStyle("detail", root._s).pixelSize
+        font.weight: Lithic.typeStyle("detail", root._s).weight
     }
 
     Row {

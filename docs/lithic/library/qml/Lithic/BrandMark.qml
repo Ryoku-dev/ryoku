@@ -3,8 +3,9 @@ import QtQuick.Templates as T
 
 T.AbstractButton {
     id: root
+    readonly property var _s: Lithic.styleOf(root)
 
-    property real markSize: LithicTokens.size.brandMark
+    property real markSize: root._s.size.brandMark
     property string previewState: ""
     // the host's own mark in onSel, with at most one jasper accent; null draws Ryoport's octagon
     property Component mark: null
@@ -17,7 +18,7 @@ T.AbstractButton {
     hoverEnabled: true
     Accessible.name: Lithic.tr("Home")
     Accessible.role: Accessible.Button
-    opacity: enabled ? 1 : LithicTokens.alpha.disabled
+    opacity: enabled ? 1 : Lithic.style.alpha.disabled
     Keys.onReturnPressed: event => visible ? click() : (event.accepted = false)
     Keys.onEnterPressed: event => visible ? click() : (event.accepted = false)
 
@@ -25,11 +26,11 @@ T.AbstractButton {
         id: brandSurface
         fill: root.hovered || root.forcedHover
               ? Lithic.hoverFill(Lithic.sel, 1) : Lithic.sel
-        cut: Math.min(width, height) * LithicTokens.size.brandCutRatio
+        cut: Math.min(width, height) * root._s.size.brandCutRatio
         ChiselColorBehavior on fill {
             duration: root.hovered || root.forcedHover
-                      ? LithicTokens.motion.hoverIn
-                      : LithicTokens.motion.hoverOut
+                      ? Lithic.style.motion.hoverIn
+                      : Lithic.style.motion.hoverOut
         }
 
         FocusRing {
@@ -47,7 +48,7 @@ T.AbstractButton {
 
         // the host's mark fits inside the square, inset by its cut
         Loader {
-            readonly property real inset: Math.min(root.width, root.height) * LithicTokens.size.brandCutRatio
+            readonly property real inset: Math.min(root.width, root.height) * root._s.size.brandCutRatio
             x: inset
             y: inset
             width: Math.max(0, parent.width - inset * 2)
@@ -76,11 +77,11 @@ T.AbstractButton {
                 const side = Math.min(width, height)
                 const centerX = width / 2
                 const centerY = height / 2
-                const apothem = side * LithicTokens.size.brandOctagonApothemRatio
+                const apothem = side * root._s.size.brandOctagonApothemRatio
                 const diagonal = apothem * (Math.SQRT2 - 1)
 
                 context.strokeStyle = Lithic.onSel
-                context.lineWidth = LithicTokens.size.brandOutline
+                context.lineWidth = root._s.size.brandOutline
                 context.lineJoin = "miter"
                 context.beginPath()
                 context.moveTo(centerX - diagonal, centerY - apothem)
@@ -94,19 +95,19 @@ T.AbstractButton {
                 context.closePath()
                 context.stroke()
 
-                const pointRadius = side * LithicTokens.size.brandPointRatio
+                const pointRadius = side * root._s.size.brandPointRatio
                 context.fillStyle = Lithic.onSel
                 context.fillRect(centerX - pointRadius, centerY - pointRadius,
                                  pointRadius * 2, pointRadius * 2)
 
                 context.fillStyle = Lithic.jasper
                 context.beginPath()
-                context.moveTo(centerX + side * LithicTokens.size.brandPointerNearRatio,
-                               centerY + side * LithicTokens.size.brandPointerNearRatio)
-                context.lineTo(centerX + side * LithicTokens.size.brandPointerFarRatio,
-                               centerY + side * LithicTokens.size.brandPointerMidRatio)
-                context.lineTo(centerX + side * LithicTokens.size.brandPointerMidRatio,
-                               centerY + side * LithicTokens.size.brandPointerFarRatio)
+                context.moveTo(centerX + side * root._s.size.brandPointerNearRatio,
+                               centerY + side * root._s.size.brandPointerNearRatio)
+                context.lineTo(centerX + side * root._s.size.brandPointerFarRatio,
+                               centerY + side * root._s.size.brandPointerMidRatio)
+                context.lineTo(centerX + side * root._s.size.brandPointerMidRatio,
+                               centerY + side * root._s.size.brandPointerFarRatio)
                 context.closePath()
                 context.fill()
             }

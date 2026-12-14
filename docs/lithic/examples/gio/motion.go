@@ -122,7 +122,7 @@ func renderMotion(path, name string, th *theme.Theme) error {
 			offset.Pop()
 			sceneArea := op.Offset(image.Pt(0, caption)).Push(gtx.Ops)
 			plane := clip.Rect{Max: scene.size}.Push(gtx.Ops)
-			paint.FillShape(gtx.Ops, th.R.Stone2, clip.Rect{Max: scene.size}.Op())
+			paint.FillShape(gtx.Ops, th.Planes().Pane, clip.Rect{Max: scene.size}.Op())
 			sceneContext := gtx
 			sceneContext.Constraints = layout.Exact(scene.size)
 			lay(sceneContext)
@@ -160,7 +160,7 @@ func renderMotion(path, name string, th *theme.Theme) error {
 		start = start.Add(time.Hour)
 	}
 	sheet := image.NewRGBA(image.Rect(0, 0, columns*(tile.X+gap)+gap, len(scene.rows)*(tile.Y+gap)+gap))
-	draw.Draw(sheet, sheet.Bounds(), image.NewUniform(th.R.Ground), image.Point{}, draw.Src)
+	draw.Draw(sheet, sheet.Bounds(), image.NewUniform(th.Planes().Side), image.Point{}, draw.Src)
 	for _, s := range shots {
 		at := image.Pt(gap+s.column*(tile.X+gap), gap+s.row*(tile.Y+gap))
 		draw.Draw(sheet, image.Rectangle{Min: at, Max: at.Add(tile)}, s.frame, image.Point{}, draw.Src)
@@ -281,7 +281,7 @@ func dropdownRow(up bool, reverse bool) func(th *theme.Theme) (func(gtx layout.C
 			s.popover.Viewport = image.Rectangle{Min: place.Mul(-1), Max: size.Sub(place)}
 			at(gtx, place, func(gtx layout.Context) layout.Dimensions {
 				gtx.Constraints.Max = size
-				return s.popover.Layout(gtx, func(gtx layout.Context) layout.Dimensions {
+				return s.popover.LayoutIn(gtx, th, func(gtx layout.Context) layout.Dimensions {
 					return s.anchor.Layout(gtx, th)
 				}, func(gtx layout.Context) layout.Dimensions {
 					return s.menu.Layout(gtx, th, s.items)

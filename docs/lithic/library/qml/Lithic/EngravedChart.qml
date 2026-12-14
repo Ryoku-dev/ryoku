@@ -3,6 +3,7 @@ import QtQuick.Templates as T
 
 T.Control {
     id: root
+    readonly property var _s: Lithic.styleOf(root)
 
     property var values: []
     property var ticks: []
@@ -14,8 +15,8 @@ T.Control {
     property string previewState: ""
     readonly property bool hasSeries: values && values.length >= 2
 
-    implicitWidth: LithicTokens.size.dialogWidth
-    implicitHeight: LithicTokens.space.s6 * 2 + Lithic.type.monoSm.lineHeight
+    implicitWidth: root._s.size.dialogWidth
+    implicitHeight: LithicTokens.space.s6 * 2 + Lithic.typeStyle("monoSm", root._s).lineHeight
     padding: 0
     Accessible.role: Accessible.Chart
     Accessible.name: Lithic.tr("Data chart")
@@ -71,7 +72,7 @@ T.Control {
                 const low = root.rangeMinimum()
                 const highValue = root.rangeMaximum()
                 const high = highValue <= low ? low + 1 : highValue
-                const baselineY = height - LithicTokens.size.chartBaseline
+                const baselineY = height - root._s.size.chartBaseline
                 const points = []
                 for (let index = 0; index < root.values.length; ++index) {
                     const fractionX = index / (root.values.length - 1)
@@ -83,7 +84,7 @@ T.Control {
                 }
 
                 context.strokeStyle = root.baselineInk
-                context.lineWidth = LithicTokens.size.chartBaseline
+                context.lineWidth = root._s.size.chartBaseline
                 context.beginPath()
                 context.moveTo(0, baselineY)
                 context.lineTo(width, baselineY)
@@ -98,10 +99,10 @@ T.Control {
                 context.lineTo(points[0].x, baselineY)
                 context.closePath()
                 context.clip()
-                context.strokeStyle = Lithic.alpha(root.lineInk, LithicTokens.alpha.hatch)
-                context.lineWidth = LithicTokens.size.chartHatchLine
+                context.strokeStyle = Lithic.alpha(root.lineInk, Lithic.style.alpha.hatch)
+                context.lineWidth = root._s.size.chartHatchLine
                 for (let offset = -height; offset < width + height;
-                     offset += LithicTokens.size.chartHatchGap) {
+                     offset += root._s.size.chartHatchGap) {
                     context.beginPath()
                     context.moveTo(offset, height)
                     context.lineTo(offset + height, 0)
@@ -110,7 +111,7 @@ T.Control {
                 context.restore()
 
                 context.strokeStyle = root.lineInk
-                context.lineWidth = LithicTokens.size.chartLine
+                context.lineWidth = root._s.size.chartLine
                 context.lineJoin = "miter"
                 context.lineCap = "butt"
                 context.beginPath()
@@ -136,7 +137,7 @@ T.Control {
             anchors.right: parent.right
             anchors.bottom: parent.bottom
             height: visible
-                    ? LithicTokens.size.chartTick + Lithic.type.monoSm.lineHeight : 0
+                    ? root._s.size.chartTick + Lithic.typeStyle("monoSm", root._s).lineHeight : 0
 
             Repeater {
                 model: root.ticks
@@ -153,15 +154,15 @@ T.Control {
 
                     CutRect {
                         anchors.horizontalCenter: parent.horizontalCenter
-                        width: LithicTokens.size.hairline
-                        height: LithicTokens.size.chartTick
+                        width: root._s.size.hairline
+                        height: root._s.size.chartTick
                         fill: Lithic.vein
                         cut: 0
                     }
                     Label {
                         id: tickLabel
                         anchors.top: parent.top
-                        anchors.topMargin: LithicTokens.size.chartTick
+                        anchors.topMargin: root._s.size.chartTick
                         text: String(parent.modelData)
                         typeRole: "monoSm"
                         inkRole: "fg3"

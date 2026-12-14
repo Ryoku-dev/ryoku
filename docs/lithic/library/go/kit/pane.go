@@ -5,10 +5,8 @@ import (
 
 	"gioui.org/layout"
 	"gioui.org/op"
-	"gioui.org/unit"
 
 	"github.com/ryoku-dev/ryoku/docs/lithic/library/go/theme"
-	"github.com/ryoku-dev/ryoku/docs/lithic/library/go/tokens"
 )
 
 // PaneKind selects the plane a pane lays and how its foot is drawn.
@@ -39,6 +37,13 @@ type Pane struct {
 
 // Layout paints the pane behind body.
 func (pane Pane) Layout(gtx layout.Context, th *theme.Theme, body layout.Widget) layout.Dimensions {
+	ink := th.R.Paint(th.Spec().Paint.Pane)
+	if pane.Kind == PaneList {
+		ink = th.R.Paint(th.Spec().Paint.ListPane)
+	}
+	if th.Spec().Look.Layer {
+		gtx = within(gtx, th, ink, false)
+	}
 	record := op.Record(gtx.Ops)
 	var dimensions layout.Dimensions
 	if body != nil {
@@ -47,20 +52,22 @@ func (pane Pane) Layout(gtx layout.Context, th *theme.Theme, body layout.Widget)
 		dimensions.Size = gtx.Constraints.Min
 	}
 	call := record.Stop()
-	planes := th.Planes()
-	ink, line := planes.Pane, planes.PaneStroke
-	top, foot := gtx.Dp(th.Cut.Large), 0
-	switch pane.Kind {
-	case PaneList:
-		if !th.Design.Profile().Round {
-			ink, line = th.R.Stone1, th.R.Vein
-		}
-	case PanePage:
-		foot = gtx.Dp(th.Cut.Mid)
-	}
 	bounds := image.Rectangle{Max: dimensions.Size}
-	FillCorners(gtx, th, bounds, top, top, foot, foot, ink)
-	StrokeCorners(gtx, th, bounds, top, top, foot, foot, max(1, gtx.Dp(unit.Dp(tokens.SizeHairline))), line)
+	top := partCorner(gtx, th, th.Spec().Corner.Pane, bounds)
+	shape := corners{top, top, 0, 0}
+	line := th.R.Paint(th.Spec().Paint.PaneStroke)
+	if pane.Kind == PanePage {
+		foot := top
+		if !th.Spec().Round {
+			foot = float32(gtx.Dp(th.Cut.Mid))
+		}
+		shape[2], shape[3] = foot, foot
+	}
+	if !th.Spec().Look.Layer && pane.Kind == PaneList {
+		ink, line = th.R.Stone1, th.R.Vein
+	}
+	fillPart(gtx, th, bounds, shape, ink)
+	strokePart(gtx, th, bounds, shape, hairline(gtx, th), shownAt(gtx, th, line, 1))
 
 	call.Add(gtx.Ops)
 	return dimensions

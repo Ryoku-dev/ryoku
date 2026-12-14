@@ -13,6 +13,8 @@ import (
 	"gioui.org/op/paint"
 
 	"github.com/ryoku-dev/ryoku/docs/lithic/library/go/anim"
+	"github.com/ryoku-dev/ryoku/docs/lithic/library/go/design"
+	"github.com/ryoku-dev/ryoku/docs/lithic/library/go/palette"
 	"github.com/ryoku-dev/ryoku/docs/lithic/library/go/spatial"
 	"github.com/ryoku-dev/ryoku/docs/lithic/library/go/theme"
 	"github.com/ryoku-dev/ryoku/docs/lithic/library/go/tokens"
@@ -127,13 +129,16 @@ func strokeSpatial(ops *op.Ops, outer, inner spatial.Path, at f32.Point, ink col
 // designCorners turns a cut of box into the corners th's design draws: the cut itself in
 // Lithic, the design's radius in a round design.
 func designCorners(gtx layout.Context, th *theme.Theme, box spatial.Box, cut float64) (spatial.Corners, bool) {
-	rect := image.Rect(int(math.Round(box.Left)), int(math.Round(box.Top)), int(math.Round(box.Right)), int(math.Round(box.Bottom)))
-	whole := int(math.Round(cut))
-	radii, round := cornerRadii(gtx, th, rect, whole, whole, whole, whole)
-	if !round {
+	if !th.Spec().Round {
 		return spatial.Even(cut), false
 	}
-	return spatial.Corners{TL: float64(radii[0]), TR: float64(radii[1]), BR: float64(radii[2]), BL: float64(radii[3])}, true
+	rect := image.Rect(int(math.Round(box.Left)), int(math.Round(box.Top)), int(math.Round(box.Right)), int(math.Round(box.Bottom)))
+	whole := int(math.Round(cut))
+	return spatialCorners(cutCorners(gtx, th, rect, whole, whole, whole, whole)), true
+}
+
+func spatialCorners(c corners) spatial.Corners {
+	return spatial.Corners{TL: float64(c[0]), TR: float64(c[1]), BR: float64(c[2]), BL: float64(c[3])}
 }
 
 // shapeOutline is the outline of box with cut bowed by bow and softened by soften, in th's
@@ -191,26 +196,25 @@ func (tr *travel) moving() bool { return tr.span > 0 && !tr.start.IsZero() }
 type unfold struct {
 	fromReveal, toReveal, fromBend float64
 	reveal, bend                   float64
+	ease                           func(float64) float64
 	start                          time.Time
 	span                           time.Duration
 }
 
-var (
-	openEase  = spatial.Curve(tokens.MotionCurveOpen)
-	closeEase = spatial.Curve(tokens.MotionCurveClose)
-	morphEase = spatial.Curve(tokens.MotionCurveMorph)
-)
+var morphEase = spatial.Curve(tokens.MotionCurveMorph)
 
 func (u *unfold) snap(reveal float64) {
 	u.fromReveal, u.toReveal, u.reveal, u.bend = reveal, reveal, reveal, 1
 	u.start, u.span = time.Time{}, 0
 }
 
-func (u *unfold) turn(gtx layout.Context, open bool) {
+func (u *unfold) turn(gtx layout.Context, motion *design.Motions, open bool) {
 	u.step(gtx)
-	to, direction, full := 0.0, -1.0, tokens.MotionDropdownOut
+	to, direction, full := 0.0, -1.0, motion.DropdownOut
+	u.ease = spatial.Curve(motion.CurveClose)
 	if open {
-		to, direction, full = 1, 1, tokens.MotionDropdownIn
+		to, direction, full = 1, 1, motion.DropdownIn
+		u.ease = spatial.Curve(motion.CurveOpen)
 	}
 	midFlight := u.reveal > 0 && u.reveal < 1
 	u.fromReveal, u.toReveal = u.reveal, to
@@ -239,24 +243,29 @@ func (u *unfold) step(gtx layout.Context) bool {
 		u.snap(u.toReveal)
 		return false
 	}
-	opening := u.toReveal > u.fromReveal
-	ease, direction := closeEase, -1.0
-	if opening {
-		ease, direction = openEase, 1
+	direction := -1.0
+	if u.toReveal > u.fromReveal {
+		direction = 1
 	}
-	eased := ease(math.Max(p, 0))
+	eased := u.ease(math.Max(p, 0))
 	u.reveal = u.fromReveal + (u.toReveal-u.fromReveal)*eased
 	u.bend = spatial.BendAt(eased, u.fromBend, direction)
 	gtx.Execute(op.InvalidateCmd{})
 	return true
 }
 
-// liquidMark is LiquidMark.qml: a selection plane that glides front first to a new key's
-// place and follows the same key's place live; at rest it is exactly the cut plane.
+// liquidMark is LiquidMark.qml: the selection's plane, which follows the same key's place live
+// and goes to a new one as the style says (look.mark). Lithic runs there front first and
+// liquid; "slide" glides, "grow" opens at the new place from its middle while the old one
+// fades, "fade" only fades. At rest it is exactly the part's plane.
 type liquidMark struct {
+	// slides glides in the styles that would fade, for a mark that is a line
+	slides  bool
 	key     int
 	placed  bool
 	moving  bool
+	move    string
+	come    float32
 	from    spatial.Span
 	painted spatial.Span
 	start   time.Time
@@ -268,26 +277,44 @@ func (m *liquidMark) reset() { m.placed, m.moving = false, false }
 
 // step moves the mark toward key's place, start to end along its axis in pixels; animate false
 // sets it down at once.
-func (m *liquidMark) step(gtx layout.Context, key int, start, end float64, animate bool) spatial.Span {
-	target := spatial.Span{Start: start, End: end, Cross: 1}
+func (m *liquidMark) step(gtx layout.Context, th *theme.Theme, key int, start, end float64, animate bool) spatial.Span {
+	target, motion := spatial.Span{Start: start, End: end, Cross: 1}, &th.Spec().Motion
+	m.move = th.Spec().Look.Mark
+	if m.slides && m.move != "liquid" {
+		m.move = "slide"
+	}
 	switch {
 	case !m.placed || !animate || anim.Reduced() || end <= start:
 		m.moving = false
 	case key != m.key:
-		m.from = m.painted
-		m.start = gtx.Now
-		scale := float64(gtx.Metric.PxPerDp)
-		if scale <= 0 {
-			scale = 1
+		m.from, m.start, m.moving = m.painted, gtx.Now, true
+		switch m.move {
+		case "liquid":
+			m.span = spatial.GlideDuration((start-m.from.Start)/float64(pxPerDp(gtx)), motion.Glide, motion.GlideMax)
+		case "slide":
+			m.span = motion.Spatial
+		default:
+			m.span = motion.Select
 		}
-		m.span = spatial.GlideDuration((start-m.from.Start)/scale, tokens.MotionGlide, tokens.MotionGlideMax)
-		m.moving = true
 	}
 	m.key, m.placed = key, true
 	if m.moving {
 		if t := float64(gtx.Now.Sub(m.start)) / float64(m.span); t < 1 {
-			m.painted = spatial.GlideAt(m.from, target, math.Max(t, 0))
+			t = math.Max(t, 0)
 			gtx.Execute(op.InvalidateCmd{})
+			m.painted = target
+			switch m.move {
+			case "liquid":
+				m.painted = spatial.GlideAt(m.from, target, t)
+			case "slide":
+				eased := float64(anim.Bezier(motion.CurveMove, float32(t)))
+				m.painted.Start = m.from.Start + (start-m.from.Start)*eased
+				m.painted.End = m.from.End + (end-m.from.End)*eased
+			case "grow":
+				m.come = anim.Bezier(motion.CurveMove, float32(t))
+			default:
+				m.come = anim.Bezier(motion.CurveTint, float32(t))
+			}
 			return m.painted
 		}
 		m.moving = false
@@ -296,14 +323,27 @@ func (m *liquidMark) step(gtx layout.Context, key int, start, end float64, anima
 	return target
 }
 
-// path is the mark's outline for its resting place: place is where it rests, the cut plane;
-// while it moves the painted span runs along the axis, it narrows across it from place's start
-// side and it takes the liquid look.
-func (m *liquidMark) path(gtx layout.Context, th *theme.Theme, place image.Rectangle, vertical bool, cut int) clip.PathSpec {
-	if !m.moving {
-		return Shape(gtx, th, place, cut, cut, cut, cut)
+// along is place with the span in the place of its own run
+func (m *liquidMark) along(place image.Rectangle, span spatial.Span, vertical bool) image.Rectangle {
+	if vertical {
+		place.Min.Y, place.Max.Y = int(math.Round(span.Start)), int(math.Round(span.End))
+	} else {
+		place.Min.X, place.Max.X = int(math.Round(span.Start)), int(math.Round(span.End))
 	}
-	span := m.painted
+	return place
+}
+
+// path is the mark's outline for its resting place: place is where it rests, c its corners
+// there. A liquid mark runs its painted span along the axis while it moves, narrows across it
+// from place's start side and takes the liquid look.
+func (m *liquidMark) path(gtx layout.Context, th *theme.Theme, place image.Rectangle, vertical bool, c corners) clip.PathSpec {
+	if !m.moving {
+		return partPath(gtx, th, place, c)
+	}
+	if m.move != "liquid" {
+		return partPath(gtx, th, m.along(place, m.painted, vertical), c)
+	}
+	span, cut := m.painted, float64(c[0])
 	crossLength := float64(place.Dy())
 	if vertical {
 		crossLength = float64(place.Dx())
@@ -315,22 +355,31 @@ func (m *liquidMark) path(gtx layout.Context, th *theme.Theme, place image.Recta
 		at = f32.Pt(float32(place.Min.X), float32(span.Start))
 		w, h = shown, span.End-span.Start
 	}
-	look := spatial.LiquidLook(span.Liquid, crossLength, float64(cut), float64(gtx.Dp(tokens.SizeLiquidInset)), float64(gtx.Dp(tokens.SizeLiquidBow)))
+	size := &th.Spec().Size
+	look := spatial.LiquidLook(span.Liquid, crossLength, cut, float64(dp(gtx, size.LiquidInset)), float64(dp(gtx, size.LiquidBow)))
 	box := spatial.Box{Left: 0, Top: look.Inset, Right: w, Bottom: h - look.Inset}
 	if vertical {
 		box = spatial.Box{Left: look.Inset, Top: 0, Right: w - look.Inset, Bottom: h}
 	}
-	corners, round := designCorners(gtx, th, spatial.Box{Right: w, Bottom: h}, float64(cut))
-	if !round {
-		corners = spatial.Even(look.Cut)
-	}
-	return spatialPath(gtx.Ops, spatial.Outline(box, corners, spatial.EvenEdges(look.Bow), look.Soften, round), at)
+	return spatialPath(gtx.Ops, spatial.Outline(box, spatial.Even(look.Cut), spatial.EvenEdges(look.Bow), look.Soften, false), at)
 }
 
 // fill paints the mark in ink
-func (m *liquidMark) fill(gtx layout.Context, th *theme.Theme, place image.Rectangle, vertical bool, cut int, ink color.NRGBA) {
+func (m *liquidMark) fill(gtx layout.Context, th *theme.Theme, place image.Rectangle, vertical bool, c corners, ink color.NRGBA) {
 	if place.Empty() || ink.A == 0 {
 		return
 	}
-	paint.FillShape(gtx.Ops, ink, clip.Outline{Path: m.path(gtx, th, place, vertical, cut)}.Op())
+	if m.moving && (m.move == "grow" || m.move == "fade") {
+		fillPart(gtx, th, m.along(place, m.from, vertical), c, palette.WithAlpha(ink, 1-2*m.come))
+		if m.move == "grow" {
+			short := int(float32(place.Dx()) * .3 * (1 - m.come))
+			place.Min.X, place.Max.X = place.Min.X+short, place.Max.X-short
+			for index := range c {
+				c[index] = min(c[index], halfSide(place))
+			}
+		}
+		fillPart(gtx, th, place, c, palette.WithAlpha(ink, 2*m.come))
+		return
+	}
+	paint.FillShape(gtx.Ops, ink, clip.Outline{Path: m.path(gtx, th, place, vertical, c)}.Op())
 }

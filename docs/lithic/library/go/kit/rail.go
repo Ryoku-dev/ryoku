@@ -2,6 +2,7 @@ package kit
 
 import (
 	"image"
+	"image/color"
 
 	"gioui.org/io/semantic"
 	"gioui.org/layout"
@@ -15,7 +16,6 @@ import (
 	"github.com/ryoku-dev/ryoku/docs/lithic/library/go/anim"
 	"github.com/ryoku-dev/ryoku/docs/lithic/library/go/palette"
 	"github.com/ryoku-dev/ryoku/docs/lithic/library/go/theme"
-	"github.com/ryoku-dev/ryoku/docs/lithic/library/go/tokens"
 )
 
 // RailDestination describes Fleet, Activity, or Settings without app-specific types.
@@ -100,14 +100,14 @@ func (r *Rail) Layout(gtx layout.Context, th *theme.Theme, destinations []RailDe
 func (r *Rail) layoutVertical(gtx layout.Context, th *theme.Theme, destinations []RailDestination, selected int, class FrameClass) layout.Dimensions {
 	width, height := gtx.Constraints.Max.X, gtx.Constraints.Max.Y
 	surface := clip.Rect{Max: image.Pt(width, height)}.Push(gtx.Ops)
-	paint.Fill(gtx.Ops, th.R.Stone1)
-	tile := gtx.Dp(tokens.SizeRailDestinationExpanded)
-	start := gtx.Dp(tokens.SizeRailStartExpanded)
-	homeSize := gtx.Dp(tokens.SizeRailHomeExpanded)
+	gtx = fillSide(gtx, th)
+	tile := dp(gtx, th.Spec().Size.RailDestinationExpanded)
+	start := dp(gtx, th.Spec().Size.RailStartExpanded)
+	homeSize := dp(gtx, th.Spec().Size.RailHomeExpanded)
 	if class == FrameMedium {
-		tile = gtx.Dp(tokens.SizeRailDestinationMedium)
-		start = gtx.Dp(tokens.SizeRailStartMedium)
-		homeSize = gtx.Dp(tokens.SizeRailHomeMedium)
+		tile = dp(gtx, th.Spec().Size.RailDestinationMedium)
+		start = dp(gtx, th.Spec().Size.RailStartMedium)
+		homeSize = dp(gtx, th.Spec().Size.RailHomeMedium)
 	}
 	labels := class == FrameExpanded
 	tileWidth := tile
@@ -123,19 +123,26 @@ func (r *Rail) layoutVertical(gtx layout.Context, th *theme.Theme, destinations 
 		room = tileWidth - 2*pad
 		r.wrapLabels(gtx, th, destinations, room, tile)
 	}
-	gap := gtx.Dp(tokens.SizeRailTileGap)
-	positions := railPositions(r.heights, r.FootIndex, !r.HideNew, start, tile, gap, height-gtx.Dp(tokens.SizeRailItemBottomInset))
+	gap := dp(gtx, th.Spec().Size.RailTileGap)
+	positions := railPositions(r.heights, r.FootIndex, !r.HideNew, start, tile, gap, height-dp(gtx, th.Spec().Size.RailItemBottomInset))
 	x := (width - tileWidth) / 2
 	shown := selected >= 0 && selected < len(positions)
 	r.compactSelection.reset()
 	if shown {
-		place := image.Rect(x, positions[selected], x+tileWidth, positions[selected]+r.heights[selected])
-		r.selection.step(gtx, selected, float64(place.Min.Y), float64(place.Max.Y), true)
-		r.selection.fill(gtx, th, place, true, gtx.Dp(th.Cut.Mid), th.R.Sel)
+		lines := 0
+		if labels {
+			lines = 1
+			if r.wrapped[selected] {
+				lines = 2
+			}
+		}
+		place := railMark(gtx, th, image.Pt(tileWidth, r.heights[selected]), lines).Add(image.Pt(x, positions[selected]))
+		r.selection.step(gtx, th, selected, float64(place.Min.Y), float64(place.Max.Y), true)
+		r.selection.fill(gtx, th, place, true, railCorners(gtx, th, place), th.R.Paint(th.Spec().Paint.RailOn))
 	} else {
 		r.selection.reset()
 	}
-	layoutAt(gtx, image.Pt((width-homeSize)/2, gtx.Dp(tokens.SizeRailHomeTop)), image.Pt(homeSize, homeSize), func(gtx layout.Context) layout.Dimensions {
+	layoutAt(gtx, image.Pt((width-homeSize)/2, dp(gtx, th.Spec().Size.RailHomeTop)), image.Pt(homeSize, homeSize), func(gtx layout.Context) layout.Dimensions {
 		return r.layoutHome(gtx, th, false)
 	})
 	for index, destination := range destinations {
@@ -154,9 +161,9 @@ func (r *Rail) layoutVertical(gtx layout.Context, th *theme.Theme, destinations 
 			newY = start + r.heights[0] + gap
 		}
 		newCompact := class != FrameExpanded
-		newWidth, newHeight := gtx.Dp(tokens.SizeNewPlaqueWidth), gtx.Dp(tokens.SizeNewPlaqueHeight)
+		newWidth, newHeight := dp(gtx, th.Spec().Size.NewPlaqueWidth), dp(gtx, th.Spec().Size.NewPlaqueHeight)
 		if newCompact {
-			newWidth, newHeight = gtx.Dp(tokens.SizeNewPlaqueWidthCompact), gtx.Dp(tokens.SizeNewPlaqueHeightCompact)
+			newWidth, newHeight = dp(gtx, th.Spec().Size.NewPlaqueWidthCompact), dp(gtx, th.Spec().Size.NewPlaqueHeightCompact)
 		}
 		layoutAt(gtx, image.Pt((width-newWidth)/2, newY+(tile-newHeight)/2), image.Pt(newWidth, newHeight), func(gtx layout.Context) layout.Dimensions {
 			r.newPlaque.Preview = r.Preview
@@ -238,14 +245,18 @@ func railPositions(heights []int, footIndex int, newSlot bool, start, newHeight,
 func (r *Rail) layoutBottom(gtx layout.Context, th *theme.Theme, destinations []RailDestination, selected int) layout.Dimensions {
 	width, height := gtx.Constraints.Max.X, gtx.Constraints.Max.Y
 	surface := clip.Rect{Max: image.Pt(width, height)}.Push(gtx.Ops)
-	paint.Fill(gtx.Ops, th.R.Stone1)
+	gtx = fillSide(gtx, th)
 	newSlot := 1
 	if r.HideNew {
 		newSlot = 0
 	}
 	// home, each destination and New share equal columns; three destinations give the token's five
 	columnWidth := width / (1 + len(destinations) + newSlot)
-	tileHeight := gtx.Dp(tokens.SizeRailDestinationCompact)
+	tileHeight := dp(gtx, th.Spec().Size.RailDestinationCompact)
+	if th.Spec().Size.RailMarkHeight > 0 {
+		// a pill and the label under it are taller than the compact tile
+		tileHeight = height
+	}
 	y := (height - tileHeight) / 2
 	position := func(index int) int {
 		if index == 0 {
@@ -256,9 +267,9 @@ func (r *Rail) layoutBottom(gtx layout.Context, th *theme.Theme, destinations []
 	shown := selected >= 0 && selected < len(destinations)
 	r.selection.reset()
 	if shown {
-		place := image.Rect(position(selected), y, position(selected)+columnWidth, y+tileHeight)
-		r.compactSelection.step(gtx, selected, float64(place.Min.X), float64(place.Max.X), true)
-		r.compactSelection.fill(gtx, th, place, false, gtx.Dp(th.Cut.Small), th.R.Sel)
+		place := railMark(gtx, th, image.Pt(columnWidth, tileHeight), 1).Add(image.Pt(position(selected), y))
+		r.compactSelection.step(gtx, th, selected, float64(place.Min.X), float64(place.Max.X), true)
+		r.compactSelection.fill(gtx, th, place, false, railCorners(gtx, th, place), th.R.Paint(th.Spec().Paint.RailOn))
 	} else {
 		r.compactSelection.reset()
 	}
@@ -285,20 +296,26 @@ func (r *Rail) layoutBottom(gtx layout.Context, th *theme.Theme, destinations []
 }
 
 func (r *Rail) layoutHome(gtx layout.Context, th *theme.Theme, label bool) layout.Dimensions {
-	cut := gtx.Dp(th.Cut.Mid)
+	plane := image.Rectangle{Max: gtx.Constraints.Max}
+	gap := th.Spec().Size.RailItemLabelGap
+	if label {
+		plane = railMark(gtx, th, plane.Max, 1)
+		if size := &th.Spec().Size; size.RailMarkHeight > 0 {
+			// the mark is smaller than an icon, and Home's label stands in line with the rest
+			gap += (size.RailMarkHeight-size.RailDestinationIcon)/2 + size.RailDestinationIcon - size.BrandMarkCompact
+		}
+	}
 	dimensions := r.home.Layout(gtx, func(gtx layout.Context) layout.Dimensions {
 		semantic.Button.Add(gtx.Ops)
 		semantic.LabelOp("Home").Add(gtx.Ops)
 		semantic.EnabledOp(gtx.Source.Enabled()).Add(gtx.Ops)
 		hovered := r.home.Hovered() || r.Preview == StateHover || r.Preview == StatePressed
 		hover := hoverValue(gtx, th, &r.home.hover, hovered)
-		if hover > 0 {
-			Fill(gtx, th, image.Rectangle{Max: gtx.Constraints.Max}, cut, palette.Mix(th.R.Stone1, th.R.Stone3, hover))
-		}
+		r.drawHover(gtx, th, &r.home, plane, th.R.Paint(th.Spec().Paint.NavInk), hover)
 		return layout.Center.Layout(gtx, func(gtx layout.Context) layout.Dimensions {
-			markSize := unit.Dp(tokens.SizeBrandMark)
+			markSize := unit.Dp(th.Spec().Size.BrandMark)
 			if label {
-				markSize = unit.Dp(tokens.SizeBrandMarkCompact)
+				markSize = unit.Dp(th.Spec().Size.BrandMarkCompact)
 			}
 			mark := layout.Rigid(BrandMarkWith(th, markSize, r.Brand))
 			if !label {
@@ -306,21 +323,36 @@ func (r *Rail) layoutHome(gtx layout.Context, th *theme.Theme, label bool) layou
 			}
 			return layout.Flex{Axis: layout.Vertical, Alignment: layout.Middle}.Layout(gtx,
 				mark,
-				layout.Rigid(layout.Spacer{Height: unit.Dp(tokens.SizeRailItemLabelGap)}.Layout),
-				layout.Rigid(Text(th, th.T.Caption, th.R.Fg2, "Home")),
+				layout.Rigid(layout.Spacer{Height: unit.Dp(gap)}.Layout),
+				layout.Rigid(Text(th, th.T.Caption, th.R.Paint(th.Spec().Paint.NavInk), "Home")),
 			)
 		})
 	})
 	focused := gtx.Focused(&r.home.Clickable) || r.Preview == StateFocus
 	focus := focusValue(gtx, th, &r.home.focus, focused)
-	FocusRingAlpha(gtx, th, image.Rectangle{Max: dimensions.Size}, cut, focus)
+	focusRing(gtx, th, plane, railCorners(gtx, th, plane), focus)
 	return dimensions
 }
 
 // layoutDestination draws one tile; a positive wrap is the width a label
 // wraps to on two centred lines.
 func (r *Rail) layoutDestination(gtx layout.Context, th *theme.Theme, state *railItemState, destination RailDestination, selected, labels bool, wrap int) layout.Dimensions {
-	cut := gtx.Dp(th.Cut.Mid)
+	spec := th.Spec()
+	lines := 0
+	if labels {
+		lines = 1
+		if wrap > 0 {
+			lines = 2
+		}
+	}
+	// the plane under the pointer is the mark's own, round the icon alone where the style says so
+	tile := image.Rectangle{Max: gtx.Constraints.Max}
+	plane := railMark(gtx, th, tile.Max, lines)
+	iconSize := dp(gtx, spec.Size.RailDestinationIcon)
+	gap := dp(gtx, spec.Size.RailItemLabelGap)
+	if plane != tile {
+		gap += (plane.Dy() - iconSize) / 2
+	}
 	dimensions := state.Layout(gtx, func(gtx layout.Context) layout.Dimensions {
 		semantic.Button.Add(gtx.Ops)
 		semantic.LabelOp(destination.Label).Add(gtx.Ops)
@@ -328,50 +360,95 @@ func (r *Rail) layoutDestination(gtx layout.Context, th *theme.Theme, state *rai
 		semantic.EnabledOp(gtx.Source.Enabled()).Add(gtx.Ops)
 		hovered := state.Hovered() || r.Preview == StateHover || r.Preview == StatePressed
 		hover := hoverValue(gtx, th, &state.hover, hovered && !selected)
-		if hover > 0 {
-			Fill(gtx, th, image.Rectangle{Max: gtx.Constraints.Max}, cut, palette.Mix(th.R.Stone1, th.R.Stone3, hover))
-		}
-		state.notch.Duration = th.Motion.Notch
-		state.notch.Ease = anim.EaseChisel
-		if destination.Notch {
-			state.notch.Set(gtx, 1)
-		} else {
-			state.notch.Set(gtx, 0)
-		}
-		toneMark(gtx, th, image.Rectangle{Max: gtx.Constraints.Max}, gtx.Dp(th.Cut.Notch), th.R.Amber, state.notch.Value(gtx))
-		ink := th.R.Fg2
+		ink, labelInk := th.R.Paint(spec.Paint.NavInk), th.R.Paint(spec.Paint.NavInk)
 		if selected {
-			ink = th.R.OnSel
+			ink, labelInk = th.R.Paint(spec.Paint.RailOnInk), th.R.Paint(spec.Paint.RailOnLabel)
+		}
+		r.drawHover(gtx, th, state, plane, ink, hover)
+		notch := transitionValue(gtx, th, &state.notch, destination.Notch, th.Motion.Notch, th.Motion.Notch)
+		if !spec.Look.Layer {
+			toneMark(gtx, th, tile, gtx.Dp(th.Cut.Notch), th.R.Amber, notch)
 		}
 		return layout.Center.Layout(gtx, func(gtx layout.Context) layout.Dimensions {
 			iconWidget := layout.Rigid(func(gtx layout.Context) layout.Dimensions {
-				size := gtx.Dp(tokens.SizeRailDestinationIcon)
-				gtx.Constraints = layout.Exact(image.Pt(size, size))
-				if destination.Icon == nil {
-					return layout.Dimensions{Size: image.Pt(size, size)}
+				gtx.Constraints = layout.Exact(image.Pt(iconSize, iconSize))
+				if destination.Icon != nil {
+					IconIn(th, destination.Icon).Layout(gtx, ink)
 				}
-				return destination.Icon.Layout(gtx, ink)
+				if spec.Look.Layer {
+					badgeMark(gtx, th, image.Rectangle{Max: gtx.Constraints.Max}, iconSize, th.R.Amber, notch)
+				}
+				return layout.Dimensions{Size: gtx.Constraints.Max}
 			})
 			if !labels {
 				return layout.Flex{Axis: layout.Vertical, Alignment: layout.Middle}.Layout(gtx, iconWidget)
 			}
 			return layout.Flex{Axis: layout.Vertical, Alignment: layout.Middle}.Layout(gtx,
 				iconWidget,
-				layout.Rigid(layout.Spacer{Height: unit.Dp(tokens.SizeRailItemLabelGap)}.Layout),
+				layout.Rigid(func(layout.Context) layout.Dimensions { return layout.Dimensions{Size: image.Pt(0, gap)} }),
 				layout.Rigid(func(gtx layout.Context) layout.Dimensions {
 					if wrap <= 0 {
-						return Text(th, th.T.Caption, ink, destination.Label)(gtx)
+						return Text(th, th.T.Caption, labelInk, destination.Label)(gtx)
 					}
 					gtx.Constraints.Min.X, gtx.Constraints.Max.X = wrap, wrap
-					return Label{Style: th.T.Caption, Color: ink, MaxLines: 2, Align: text.Middle}.Layout(gtx, th, destination.Label)
+					return Label{Style: th.T.Caption, Color: labelInk, MaxLines: 2, Align: text.Middle}.Layout(gtx, th, destination.Label)
 				}),
 			)
 		})
 	})
 	focused := gtx.Focused(&state.Clickable) || r.Preview == StateFocus
 	focus := focusValue(gtx, th, &state.focus, focused)
-	FocusRingAlpha(gtx, th, image.Rectangle{Max: dimensions.Size}, cut, focus)
+	focusRing(gtx, th, plane, railCorners(gtx, th, plane), focus)
 	return dimensions
+}
+
+// fillSide paints the rail's plane and lays the rest out on it.
+func fillSide(gtx layout.Context, th *theme.Theme) layout.Context {
+	if !th.Spec().Look.Layer {
+		paint.Fill(gtx.Ops, th.R.Stone1)
+		return gtx
+	}
+	side := th.R.Paint(th.Spec().Paint.Side)
+	paint.Fill(gtx.Ops, side)
+	return within(gtx, th, side, false)
+}
+
+func railCorners(gtx layout.Context, th *theme.Theme, place image.Rectangle) corners {
+	return even(partCorner(gtx, th, th.Spec().Corner.RailItem, place))
+}
+
+// railMark is the selection's place in a tile: the whole tile, or in a style with a mark of
+// its own size a pill round the icon, with the label under it.
+func railMark(gtx layout.Context, th *theme.Theme, tile image.Point, lines int) image.Rectangle {
+	size := &th.Spec().Size
+	if size.RailMarkWidth <= 0 {
+		return image.Rectangle{Max: tile}
+	}
+	mark, icon := image.Pt(dp(gtx, size.RailMarkWidth), dp(gtx, size.RailMarkHeight)), dp(gtx, size.RailDestinationIcon)
+	half := (mark.Y - icon) / 2
+	stack := icon
+	if lines > 0 {
+		stack += dp(gtx, size.RailItemLabelGap) + half + lines*gtx.Sp(th.T.Caption.Line)
+	}
+	return image.Rectangle{Max: mark}.Add(image.Pt((tile.X-mark.X)/2, (tile.Y-stack)/2-half))
+}
+
+// drawHover is a rail item's plane under the pointer.
+func (r *Rail) drawHover(gtx layout.Context, th *theme.Theme, state *railItemState, plane image.Rectangle, ink color.NRGBA, hover float32) {
+	corner := railCorners(gtx, th, plane)
+	if !th.Spec().Look.Layer {
+		if hover > 0 {
+			fillPart(gtx, th, plane, corner, palette.Mix(th.R.Stone1, th.R.Stone3, hover))
+		}
+		return
+	}
+	press := float32(0)
+	if state.Pressed() || r.Preview == StatePressed {
+		press = 1
+	}
+	fill := stateFill(th, color.NRGBA{}, ink, hover, heldFill(th, press))
+	fillPart(gtx, th, plane, corner, shown(gtx, th, fill))
+	ripple(gtx, th, &state.Click, plane, corner, ink, fill, r.Preview == StatePressed)
 }
 
 // HomeClicked reports a Home activation.

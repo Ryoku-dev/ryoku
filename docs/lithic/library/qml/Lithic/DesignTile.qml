@@ -3,6 +3,8 @@ import QtQuick.Templates as T
 
 T.AbstractButton {
     id: root
+    readonly property var _s: Lithic.styleOf(root)
+    readonly property bool _layer: root._s.look.layer
 
     property alias title: root.text
     property string status: ""
@@ -30,13 +32,15 @@ T.AbstractButton {
     readonly property bool _focusActive: visualFocus || focusVisible || previewState === "focus"
     readonly property bool _onSel: selected || current
     readonly property real _inset: LithicTokens.space.s1
-    readonly property real _previewCut: Math.round(LithicTokens.cut.small - _inset * (2 - Math.SQRT2))
+    readonly property real _previewCut: _layer ? Math.max(0, root._s.corner.tile - _inset)
+        : Math.round(LithicTokens.cut.small - _inset * (2 - Math.SQRT2))
     readonly property real _previewWidth: Math.max(0, width - _inset * 2)
-    readonly property real _previewHeight: Math.round(_previewWidth / LithicTokens.size.designPreviewRatio)
+    readonly property real _previewHeight: Math.round(_previewWidth / root._s.size.designPreviewRatio)
     readonly property real _textTop: _inset + _previewHeight
-    readonly property color _baseFill: selected ? Lithic.sel : Lithic.slab
-    readonly property color _ink: _onSel ? Lithic.onSel : Lithic.fg
-    readonly property color _quietInk: _onSel ? Lithic.onSel2 : Lithic.fg2
+    readonly property color _baseFill: selected ? Lithic.paint(_layer ? "rowOn" : "chipOn", root._s)
+        : _layer ? Lithic.paint("card", root._s) : Lithic.slab
+    readonly property color _ink: _onSel ? Lithic.paint("rowOnInk", root._s) : Lithic.fg
+    readonly property color _quietInk: _onSel ? (_layer ? _ink : Lithic.onSel2) : Lithic.fg2
     readonly property bool _showImage: source.toString().length > 0
                                        && (animated ? motion.status === Image.Ready : image.status === Image.Ready)
     readonly property bool _playing: animated && visible && Window.window !== null && Window.window.visible
@@ -45,9 +49,9 @@ T.AbstractButton {
     hoverEnabled: true
     focusPolicy: Qt.StrongFocus
     opacity: enabled ? 1 : Lithic.disabledOpacity
-    implicitWidth: LithicTokens.size.catalogueTileWidthMin
-    implicitHeight: _textTop + LithicTokens.space.s2 * 2 + Lithic.type.row.lineHeight
-                    + LithicTokens.size.plaqueHeightSmall
+    implicitWidth: root._s.size.catalogueTileWidthMin
+    implicitHeight: _textTop + LithicTokens.space.s2 * 2 + Lithic.typeStyle("row", root._s).lineHeight
+                    + root._s.size.plaqueHeightSmall
     leftPadding: LithicTokens.space.s3
     rightPadding: LithicTokens.space.s3
     topPadding: _textTop + LithicTokens.space.s2
@@ -69,20 +73,24 @@ T.AbstractButton {
             width: root.width + outset * 2
             height: root.height + outset * 2
             keyboardFocusVisible: root._focusActive
-            cut: LithicTokens.cut.small
+            part: "tile"
         }
 
         CutRect {
+            id: plane
             anchors.fill: parent
-            cut: LithicTokens.cut.small
+            part: "tile"
+            shadow: "card"
+            pressSource: root
+            pressInk: root._ink
             fill: root._pressActive ? Lithic.pressRow(root._baseFill)
-                : root._hoverActive ? Lithic.mix(root._baseFill, Lithic.fg, LithicTokens.alpha.hoverPlane)
+                : root._hoverActive ? Lithic.mix(root._baseFill, Lithic.fg, Lithic.style.alpha.hoverPlane)
                 : root._baseFill
-            strokeColor: Lithic.vein
-            strokeWidth: root.selected ? 0 : LithicTokens.size.hairline
+            strokeColor: root._layer ? Lithic.paint("cardStroke", root._s) : Lithic.vein
+            strokeWidth: root.selected ? 0 : root._s.size.hairline
 
             ChiselColorBehavior on fill {
-                duration: root._hoverActive ? LithicTokens.motion.hoverIn : LithicTokens.motion.hoverOut
+                duration: root._hoverActive ? Lithic.style.motion.hoverIn : Lithic.style.motion.hoverOut
             }
         }
 
@@ -92,11 +100,10 @@ T.AbstractButton {
             y: root._textTop
             width: root.width
             height: root.height - y
-            fill: Lithic.sel
+            fill: Lithic.paint("rowOn", root._s)
+            part: "tile"
             cutTopLeft: 0
             cutTopRight: 0
-            cutBottomLeft: LithicTokens.cut.small
-            cutBottomRight: LithicTokens.cut.small
         }
 
         CutClip {
@@ -105,6 +112,7 @@ T.AbstractButton {
             width: root._previewWidth
             height: root._previewHeight
             cut: root._previewCut
+            behind: plane.fill
             squareBottom: true
             opacity: root.unavailable.length > 0 ? Lithic.disabledOpacity : 1
 
@@ -115,11 +123,11 @@ T.AbstractButton {
                 width: root._previewWidth
                 height: root._previewHeight
                 visible: !root._showImage || root.animated
-                color: !root._showImage ? Lithic.field : root.selected ? Lithic.slab : "transparent"
+                color: !root._showImage ? Lithic.field : root.selected ? root._layer ? Lithic.paint("card", root._s) : Lithic.slab : "transparent"
 
                 Hatch {
                     anchors.fill: parent
-                    visible: !root._showImage
+                    visible: !root._showImage && root._s.look.engraved
                 }
             }
 
@@ -184,13 +192,13 @@ T.AbstractButton {
             x: 0
             y: titleLabel.height
             width: parent.width
-            height: LithicTokens.size.plaqueHeightSmall
+            height: root._s.size.plaqueHeightSmall
 
             Working {
                 id: working
                 visible: root.busy
                 active: root.busy
-                size: Lithic.type.caption.lineHeight
+                size: Lithic.typeStyle("caption", root._s).lineHeight
                 anchors.verticalCenter: parent.verticalCenter
             }
 

@@ -13,7 +13,6 @@ import (
 	"github.com/ryoku-dev/ryoku/docs/lithic/library/go/anim"
 	"github.com/ryoku-dev/ryoku/docs/lithic/library/go/symbols"
 	"github.com/ryoku-dev/ryoku/docs/lithic/library/go/theme"
-	"github.com/ryoku-dev/ryoku/docs/lithic/library/go/tokens"
 )
 
 var iconPathChoose = Icon(symbols.FolderOpen)
@@ -110,22 +109,21 @@ func (f *PathField) Layout(gtx layout.Context, th *theme.Theme) layout.Dimension
 	if f.Label != "" {
 		children = append(children,
 			layout.Rigid(Text(th, th.T.Detail, th.R.Fg2, f.Label)),
-			layout.Rigid(layout.Spacer{Height: unit.Dp(tokens.SizeTextFieldLabelGap)}.Layout),
+			layout.Rigid(layout.Spacer{Height: unit.Dp(th.Spec().Size.TextFieldLabelGap)}.Layout),
 		)
 	}
 	children = append(children, layout.Rigid(func(gtx layout.Context) layout.Dimensions {
 		width := gtx.Constraints.Max.X
 		if width <= 0 {
-			width = gtx.Dp(unit.Dp(tokens.SizeTextFieldDefaultWidth))
+			width = dp(gtx, th.Spec().Size.TextFieldDefaultWidth)
 		}
-		size := gtx.Constraints.Constrain(image.Pt(width, gtx.Dp(unit.Dp(tokens.SizeTextFieldHeight))))
-		cut := gtx.Dp(th.Cut.Mid)
-		focus := previewTransition(gtx, &f.focus, f.Preview, StateFocus, gtx.Focused(&f.editor), th.Motion.FocusIn, th.Motion.FocusOut)
-		FieldSurface(gtx, th, image.Rectangle{Max: size}, cut, th.R.Field, focus, f.Error != "")
+		size := gtx.Constraints.Constrain(image.Pt(width, dp(gtx, th.Spec().Size.TextFieldHeight)))
+		focus := previewTransition(gtx, th, &f.focus, f.Preview, StateFocus, gtx.Focused(&f.editor), th.Motion.FocusIn, th.Motion.FocusOut)
+		fieldBox(gtx, th, image.Rectangle{Max: size}, fieldState{focus: focus, invalid: f.Error != ""})
 
-		inset := gtx.Dp(unit.Dp(tokens.SizeTextFieldInset))
-		action := gtx.Dp(unit.Dp(tokens.SizeTextFieldSecretAction))
-		actionInset := gtx.Dp(unit.Dp(tokens.SizeTextFieldSecretInset))
+		inset := dp(gtx, th.Spec().Size.TextFieldInset)
+		action := dp(gtx, th.Spec().Size.TextFieldSecretAction)
+		actionInset := dp(gtx, th.Spec().Size.TextFieldSecretInset)
 		editorWidth := max(0, size.X-inset-action-2*actionInset)
 		editorHeight := max(0, size.Y-2*gtx.Dp(th.Sp.S2))
 		offset := op.Offset(image.Pt(inset, (size.Y-editorHeight)/2)).Push(gtx.Ops)
@@ -157,7 +155,7 @@ func (f *PathField) Layout(gtx layout.Context, th *theme.Theme) layout.Dimension
 	}))
 	if f.Error != "" {
 		children = append(children,
-			layout.Rigid(layout.Spacer{Height: unit.Dp(tokens.SizeTextFieldHelpGap)}.Layout),
+			layout.Rigid(layout.Spacer{Height: unit.Dp(th.Spec().Size.TextFieldHelpGap)}.Layout),
 			layout.Rigid(func(gtx layout.Context) layout.Dimensions {
 				return Label{Style: th.T.Caption, Color: th.R.Jasper}.Layout(gtx, th, f.Error)
 			}),

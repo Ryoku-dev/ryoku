@@ -19,10 +19,10 @@
     .component-frame > header { display: flex; align-items: baseline; justify-content: space-between; gap: var(--lithic-space-s3); }
     .component-frame h3, .component-frame p { margin: 0; }
     .component-frame > header span { color: var(--lithic-fg3); }
-    .preview-stage { position: relative; min-height: calc(var(--lithic-space-s6) * 3); display: grid; place-items: center; padding: var(--lithic-space-s4); background: var(--lithic-stone2); overflow: hidden; }
+    .preview-stage { position: relative; min-height: calc(var(--lithic-space-s6) * 3); display: grid; grid-template-columns: minmax(0, 1fr); place-items: center; padding: var(--lithic-space-s4); background: var(--lithic-stone2); overflow: hidden; }
     .preview-stage.tall { min-height: calc(var(--lithic-space-s6) * 6); }
     .preview-stage .l-popover[data-l-static-open], .preview-stage .l-tooltip[data-l-static-open] { position: relative; inset: auto; opacity: 1; transform: none; }
-    .preview-stage .l-dialog[data-l-static-open] { position: relative; inset: auto; margin: 0; max-height: none; }
+    .preview-stage .l-dialog[data-l-static-open] { position: relative; inset: auto; margin: 0; max-width: 100%; max-height: none; }
     .preview-stage .l-placard-stack { position: relative; inset: auto; width: 100%; }
     .anchor-row { display: flex; align-items: start; justify-content: center; flex-wrap: wrap; gap: var(--lithic-space-s3); }
     .popover-demo { padding: var(--lithic-space-s3); min-width: var(--lithic-size-menu-width-min); }
@@ -54,7 +54,7 @@
   <main class="page">
     <header class="page-head">
       <h1 class="l-type-name">Overlays, navigation and frame</h1>
-      <p class="l-type-body">Open overlay states, fleet navigation, engraved data and responsive window composition. <a class="back" href="index.html">All galleries</a></p>
+      <p class="l-type-body">Open overlay states, fleet navigation, a chart and responsive window composition. <a class="back" href="index.html">All galleries</a></p>
     </header>
 
     <section class="section" aria-labelledby="overlays-heading">
@@ -173,7 +173,7 @@
       <h2 class="l-type-section" id="motion-heading">In motion</h2>
       <div class="component-grid">
         <article class="component-frame l-cut">
-          <header><h3 class="l-type-title">Dialog and drawer</h3><span class="l-type-caption">The card grows out of the plaque that asked; the drawer unfolds from the edge</span></header>
+          <header><h3 class="l-type-title">Dialog and drawer</h3><span class="l-type-caption">Each opens and shuts as its style does, and turns round halfway</span></header>
           <div class="preview-stage">
             <div class="anchor-row">
               <button class="l-plaque l-line" type="button" id="motion-dialog-opener" data-l-dialog="motion-dialog">Remove scratch-arch</button>
@@ -183,7 +183,7 @@
         </article>
 
         <article class="component-frame l-cut">
-          <header><h3 class="l-type-title">Picker and placard</h3><span class="l-type-caption">The list unfolds from its trigger; the notice swells up from the foot</span></header>
+          <header><h3 class="l-type-title">Picker and placard</h3><span class="l-type-caption">The list opens from its trigger, the notice at the foot</span></header>
           <div class="preview-stage">
             <div class="anchor-row">
               <button class="l-picker l-cut" type="button" id="motion-picker" data-l-popover="motion-menu">

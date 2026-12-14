@@ -1,6 +1,7 @@
 import tokens from './tokens.js';
 import {register} from './core.js';
 import {blade, bladeAt, liquidMark, reducedMotion, timeline} from './spatial.js';
+import {syncWorking} from './working.js';
 
 const rowLists = new WeakMap();
 const boundLists = new WeakSet();
@@ -277,6 +278,7 @@ function lifecycleActive(element) {
 
 function syncActivity(element) {
   element.dataset.lActive = String(lifecycleActive(element));
+  if (element.classList.contains('l-working')) syncWorking(element, lifecycleActive(element));
 }
 
 const blades = new WeakMap();
@@ -431,6 +433,7 @@ export function initLists(root) {
   initSettingRows(root);
   initDesignGalleries(root);
   initListEditors(root);
+  root.addEventListener('lithic:design', () => all(root, '.l-working').forEach(syncActivity));
   const Observer = documentFor(root).defaultView?.MutationObserver;
   if (!Observer) return;
 

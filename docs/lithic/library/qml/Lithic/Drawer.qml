@@ -7,23 +7,26 @@ import "spatial.js" as Spatial
 
 T.Popup {
     id: root
+    readonly property var _s: Lithic.styleOf(root)
 
     default property alias bodyData: bodyHost.data
     property Item opener: null
-    property real drawerWidth: LithicTokens.size.dialogWidth
+    property real drawerWidth: root._s.size.dialogWidth
     property int edge: Qt.RightEdge
 
     readonly property bool _left: edge === Qt.LeftEdge
-    readonly property bool _moving: visible && _reveal < 1
-    readonly property real _cut: LithicTokens.cut.large * Lithic.scaleOf(bodyHost)
+    // Lithic bows its way out of the edge behind a mask; the others slide in whole
+    readonly property bool _slides: root._s.look.layer
+    readonly property bool _moving: visible && _reveal < 1 && !_slides
+    readonly property real _cut: _s.corner.drawer * Lithic.scaleOf(bodyHost)
     readonly property string _outline: _moving
         ? Spatial.drawer(width, height, _reveal, _bend,
             Lithic.cornerRadius(_cut, width, height, restFace._design),
-            LithicTokens.size.drawerCrest * Lithic.scaleOf(bodyHost),
+            root._s.size.drawerCrest * Lithic.scaleOf(bodyHost),
             _left ? "left" : "right", restFace.rounded)
         : ""
-    readonly property var _openEase: Spatial.curve(LithicTokens.motion.curveOpen)
-    readonly property var _closeEase: Spatial.curve(LithicTokens.motion.curveClose)
+    readonly property var _openEase: Spatial.curve(_slides ? Lithic.style.motion.curveMove : Lithic.style.motion.curveOpen)
+    readonly property var _closeEase: Spatial.curve(_slides ? Lithic.style.motion.curveTint : Lithic.style.motion.curveClose)
 
     property real _reveal: 0
     property real _bend: 1
@@ -49,7 +52,7 @@ T.Popup {
         _fromReveal = _reveal;
         _fromBend = _reveal > 0 && _reveal < 1 ? _bend : (opening ? 1 : -1);
         _toReveal = opening ? 1 : 0;
-        _span = Math.round(Lithic.duration(opening ? LithicTokens.motion.drawerIn : LithicTokens.motion.drawerOut)
+        _span = Math.round(Lithic.duration(opening ? Lithic.style.motion.drawerIn : Lithic.style.motion.drawerOut)
             * Math.sqrt(Math.abs(_toReveal - _fromReveal)));
         _progress = _span > 0 ? 0 : 1;
         _paint();
@@ -58,7 +61,8 @@ T.Popup {
     function _paint() {
         const opening = _toReveal === 1;
         const eased = (opening ? _openEase : _closeEase)(_progress);
-        _reveal = Spatial.mix(_fromReveal, _toReveal, eased);
+        // an edge panel never passes its open place: it would show a gap at the window's edge
+        _reveal = Spatial.mix(_fromReveal, _toReveal, _slides ? Math.min(1, eased) : eased);
         _bend = Spatial.bendAt(eased, _fromBend, opening ? 1 : -1);
     }
 
@@ -103,6 +107,8 @@ T.Popup {
     }
 
     contentItem: Item {
+        transform: Translate { x: root._slides ? (root._left ? -1 : 1) * root.width * (1 - root._reveal) : 0 }
+
         SpatialShape {
             id: silhouette
             anchors.fill: parent
@@ -133,12 +139,13 @@ T.Popup {
                 id: restFace
                 anchors.fill: parent
                 visible: !root._moving
-                fill: Lithic.stone4
-                strokeColor: Lithic.vein
-                strokeWidth: LithicTokens.size.hairline
-                cutTopLeft: root._left ? 0 : LithicTokens.cut.large
+                fill: Lithic.paint(root._s.look.layer ? "menu" : "dialog", root._s)
+                strokeColor: Lithic.paint("dialogStroke", root._s)
+                strokeWidth: root._s.size.hairline
+                part: "drawer"
+                cutTopLeft: root._left ? 0 : cut
                 cutBottomLeft: cutTopLeft
-                cutTopRight: root._left ? LithicTokens.cut.large : 0
+                cutTopRight: root._left ? cut : 0
                 cutBottomRight: cutTopRight
             }
 
@@ -149,9 +156,9 @@ T.Popup {
                 preferredRendererType: Shape.CurveRenderer
 
                 ShapePath {
-                    fillColor: Lithic.stone4
-                    strokeColor: Lithic.vein
-                    strokeWidth: 2 * LithicTokens.size.hairline
+                    fillColor: restFace.fill
+                    strokeColor: restFace.strokeColor
+                    strokeWidth: 2 * root._s.size.hairline
                     PathSvg { path: root._outline }
                 }
             }

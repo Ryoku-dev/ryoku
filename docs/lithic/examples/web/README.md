@@ -17,7 +17,7 @@ Open <http://127.0.0.1:4173/examples/web/>. Gallery pages are designed for a 144
 
 | Page | Coverage |
 |---|---|
-| [`index.html`](index.html) | Links all four galleries and preserves the current query parameters on each link. |
+| [`index.html`](index.html) | Chooses the style, links all four galleries and preserves the current query parameters on each link. |
 | [`foundation.html`](foundation.html) | Palette roles, type, cuts, spacing, Icon, CutRect, Notch, selection, Blade, Flake, Hatch, FocusRing, and interaction recipes. |
 | [`controls.html`](controls.html) | Plaque, SplitPlaque, IconPlaque, TextField, Search, fields on a pane and in a slab, Toggle, Slider, Stepper, Segmented, Filters, Tabs, the selected row, Menu checked items, and Disclosure. |
 | [`lists.html`](lists.html) | Tablet, RowList, GroupHeader, Skeleton, Empty, Pane, MineralField, Header, Slab, Section, Facts, Aside, DraftColumns, Claim, Marks, Sentence, BladeMeter, BladeProgress, Working, and BecomingName. |
@@ -31,6 +31,7 @@ Each page links `../../library/web/lithic.css`, imports `../../library/web/lithi
 |---|---|---|
 | `mode` | `dark`, `light`, or `follow` | Selects palette resolution mode. `dark` is the default; dark and light paint the signature and ignore `palette`. |
 | `palette` | A relative or absolute JSON URL | In `follow`, fetches a raw Matugen palette, `{ "themePalette": { ... } }`, or `{ "roles": { ... }, "source": "..." }` descriptor. Without it, the signature is used. |
+| `design` | `lithic`, `material`, `adwaita`, or `fluent` | Draws the page in that style. `lithic` is the default; an unknown value is ignored. |
 | `contrast` | `standard` or `high` | Selects the look's contrast. `standard` is the default; an unknown value is ignored. |
 | `tint` | `off`, `low`, or `medium` | Selects the look's tint toward the palette. `off` is the default; an unknown value is ignored. |
 

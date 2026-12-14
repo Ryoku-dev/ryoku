@@ -2,6 +2,7 @@ import QtQuick
 
 Item {
     id: root
+    readonly property var _s: Lithic.styleOf(root)
 
     property string tone: "idle"
     property real inset: 0
@@ -50,7 +51,7 @@ Item {
 
     ChiselColorBehavior on fieldColor {
         enabled: root._animateTone
-        duration: LithicTokens.motion.field
+        duration: Lithic.style.motion.field
     }
 
     CutRect {

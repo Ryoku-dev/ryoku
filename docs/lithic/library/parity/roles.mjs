@@ -1,10 +1,10 @@
 // Prints the roles the web library resolves for one palette object, as JSON.
-// Usage: node roles.mjs <palette.json> <follow|dark|light> [standard|high] [off|low|medium]
+// Usage: node roles.mjs <palette.json> <follow|dark|light> [standard|high] [off|low|medium] [design]
 import { readFileSync } from 'node:fs';
 import { rolesFromPalette } from '../web/palette.js';
 
-const [file, mode, contrast = 'standard', tint = 'off'] = process.argv.slice(2);
-const roles = rolesFromPalette(JSON.parse(readFileSync(file, 'utf8')), { mode, contrast, tint });
+const [file, mode, contrast = 'standard', tint = 'off', design = 'lithic'] = process.argv.slice(2);
+const roles = rolesFromPalette(JSON.parse(readFileSync(file, 'utf8')), { mode, contrast, tint, design });
 
 function hex(value) {
   const text = String(value).trim();
@@ -17,7 +17,8 @@ function hex(value) {
   return `#${byte(match[1])}${byte(match[2])}${byte(match[3])}${byte(alpha * 255)}`;
 }
 
-const out = { source: roles.source };
+// Go and QML name the ink of a container after its container, CSS after the part it inks
+const out = { source: roles.source, onContainer: hex(roles.containerInk) };
 for (const [role, value] of Object.entries(roles)) {
   if (role !== 'source' && typeof value === 'string') out[role] = hex(value);
 }

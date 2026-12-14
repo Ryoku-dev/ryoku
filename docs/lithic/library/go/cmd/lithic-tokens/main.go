@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"go/format"
 	"io"
+	"maps"
 	"os"
 	"path/filepath"
 	"sort"
@@ -47,6 +48,24 @@ func run(root string, check bool) error {
 	if err != nil {
 		return err
 	}
+	styles, err := readStyles(root, tokens)
+	if err != nil {
+		return err
+	}
+	colours, err := readColours(root)
+	if err != nil {
+		return err
+	}
+	styleOutputs, err := generateStyles(styles, colours)
+	if err != nil {
+		return err
+	}
+	maps.Copy(outputs, styleOutputs)
+	loadingOutputs, err := generateLoading(root)
+	if err != nil {
+		return err
+	}
+	maps.Copy(outputs, loadingOutputs)
 	paths := sortedKeys(outputs)
 	if check {
 		var stale []string

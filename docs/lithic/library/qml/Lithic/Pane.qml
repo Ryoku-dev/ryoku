@@ -2,10 +2,11 @@ import QtQuick
 
 Item {
     id: root
+    readonly property var _s: Lithic.styleOf(root)
 
     property string kind: "list"
     property real inset: 0
-    property color fill: kind === "work" ? Lithic.stone2 : Lithic.stone1
+    property color fill: Lithic.paint(kind === "work" ? "pane" : "listPane", root._s)
     default property alias content: contentItem.data
     readonly property alias bodyItem: contentItem
 
@@ -29,10 +30,9 @@ Item {
     CutRect {
         anchors.fill: parent
         fill: root.fill
-        strokeColor: Lithic.vein
-        strokeWidth: LithicTokens.size.hairline
-        cutTopLeft: LithicTokens.cut.large
-        cutTopRight: LithicTokens.cut.large
+        strokeColor: Lithic.paint("paneStroke", root._s)
+        strokeWidth: root._s.size.hairline
+        part: "pane"
         cutBottomLeft: 0
         cutBottomRight: 0
     }

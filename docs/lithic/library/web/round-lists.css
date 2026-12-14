@@ -1,0 +1,459 @@
+/* Rows, cards, progress and waiting as Material, Adwaita and Fluent build them. lists.css holds what
+   every style shares and Lithic's own faces. */
+@property --l-run-head { syntax: "<percentage>"; inherits: true; initial-value: 25%; }
+@property --l-run-tail { syntax: "<percentage>"; inherits: true; initial-value: 0%; }
+@property --l-run-head2 { syntax: "<percentage>"; inherits: true; initial-value: 0%; }
+@property --l-run-tail2 { syntax: "<percentage>"; inherits: true; initial-value: 0%; }
+
+@container style(--l-look-layer: true) {
+  /* list rows paint themselves, so no mark runs behind them */
+  .l-row-list__slab {
+    display: none;
+  }
+
+  .l-tablet {
+    --l-row-fill: var(--lithic-paint-row-plane);
+    --l-tablet-cut: min(var(--lithic-corner-row), calc(var(--lithic-size-tablet-height) / 2));
+    color: var(--lithic-paint-row-ink);
+    border-radius: var(--l-tablet-cut);
+  }
+
+  .l-tablet::after {
+    border-radius: inherit;
+  }
+
+  .l-tablet:is(:hover, :focus-within, [data-l-state="hover"]):not([aria-selected="true"]) {
+    --l-row-fill: color-mix(in srgb, var(--lithic-fg) calc(var(--lithic-alpha-hover-plane) * 100%), var(--lithic-paint-row-plane));
+  }
+
+  .l-tablet:is(:active, [data-l-state="pressed"]):not([aria-selected="true"]) {
+    --l-row-fill: color-mix(in srgb, var(--lithic-fg) calc(var(--lithic-alpha-press-row) * 100%), var(--lithic-paint-row-plane));
+  }
+
+  .l-tablet[aria-selected="true"] {
+    --l-row-fill: var(--lithic-paint-row-on);
+    color: var(--lithic-paint-row-on-ink);
+  }
+
+  .l-tablet[aria-selected="true"]:is(:active, [data-l-state="pressed"]) {
+    --l-row-fill: color-mix(in srgb, var(--lithic-paint-row-on-ink) calc(var(--lithic-alpha-press-row) * 100%), var(--lithic-paint-row-on));
+  }
+
+  .l-tablet :is(.l-tablet__facts, .l-tablet__proof) {
+    color: var(--lithic-fg2);
+  }
+
+  .l-tablet[aria-selected="true"] :is(.l-tablet__facts, .l-tablet__proof, .l-tablet__claim) {
+    color: var(--lithic-paint-row-on-ink);
+  }
+
+  /* on a chosen row the action takes a wash of the row's ink, or it would be the row's own colour */
+  .l-tablet[aria-selected="true"] .l-tablet__action > .l-tonal {
+    --l-fill: color-mix(in srgb, var(--lithic-paint-row-on-ink) calc(var(--lithic-alpha-press-fill) * 100%), transparent);
+    --l-ink: var(--lithic-paint-row-on-ink);
+  }
+
+  /* a badge says something needs the reader, so an idle row has none */
+  .l-tablet::before {
+    inset: calc(50% - var(--lithic-size-tablet-mark) / 2) auto auto calc(var(--lithic-size-tablet-inset-left) + var(--lithic-size-tablet-mark) - var(--lithic-size-badge-dot));
+  }
+
+  .l-tablet:is([data-tone="idle"], :not([data-tone]))::before {
+    display: none;
+  }
+
+  .l-row-list:is(:focus-visible, [data-l-state="focus"]) .l-tablet[aria-selected="true"]::before {
+    display: block;
+    width: auto;
+    height: auto;
+    border: var(--lithic-size-focus-ring-width) solid var(--lithic-paint-focus);
+    border-radius: inherit;
+    background: none;
+  }
+
+  .l-row-list__thumb {
+    inset-inline-end: var(--lithic-size-scroll-thumb-inset);
+    border-radius: calc(var(--lithic-size-scroll-thumb) / 2);
+    background: var(--lithic-paint-thumb);
+  }
+
+  .l-scroll {
+    --l-scroll-thumb: var(--lithic-paint-thumb);
+  }
+
+  .l-scroll:is(:hover, [data-l-state="hover"]) {
+    --l-scroll-thumb: var(--lithic-paint-thumb);
+  }
+
+  .l-scroll::-webkit-scrollbar {
+    inline-size: calc(var(--lithic-size-scroll-thumb) + 2 * var(--lithic-size-scroll-thumb-inset));
+    block-size: calc(var(--lithic-size-scroll-thumb) + 2 * var(--lithic-size-scroll-thumb-inset));
+  }
+
+  .l-scroll::-webkit-scrollbar-thumb:vertical,
+  .l-scroll::-webkit-scrollbar-thumb:horizontal {
+    border: var(--lithic-size-scroll-thumb-inset) solid transparent;
+    border-radius: var(--lithic-corner-thumb);
+    background: var(--l-scroll-thumb) padding-box;
+  }
+
+  .l-scroll::-webkit-scrollbar-thumb:is(:hover, :active),
+  .l-scroll[data-l-state="hover"]::-webkit-scrollbar-thumb {
+    --l-scroll-thumb: var(--lithic-paint-thumb-active);
+  }
+
+  .l-skeleton__row {
+    border-radius: min(var(--lithic-corner-row), calc(var(--lithic-size-tablet-height) / 2));
+    background: var(--lithic-paint-card);
+  }
+
+  .l-skeleton__bar {
+    border-radius: calc(var(--lithic-size-skeleton-bar-height) / 2);
+    background: color-mix(in srgb, var(--lithic-fg) 10%, transparent);
+  }
+
+  .l-empty__frame {
+    --l-stroke: transparent;
+    inline-size: auto;
+    block-size: auto;
+  }
+
+  .l-slab,
+  .l-aside {
+    --l-fill: var(--lithic-paint-card);
+  }
+
+  .l-slab[data-tone]:not([data-tone="idle"]) {
+    --l-fill: var(--l-tone-field);
+  }
+
+  :is(.l-slab, .l-aside).l-cut::after {
+    box-shadow: var(--lithic-shadow-card);
+  }
+
+  .l-slab[data-tone]:not([data-tone="idle"]).l-cut::after {
+    box-shadow: none;
+  }
+
+  .l-section > .l-section__title {
+    padding-inline: var(--lithic-size-section-inset);
+    color: var(--lithic-paint-section);
+    font: var(--lithic-type-group-weight) var(--lithic-type-group-size)/var(--lithic-type-group-line) var(--lithic-type-group-family);
+  }
+
+  .l-aside__preview {
+    --l-cut: var(--lithic-corner-card);
+  }
+
+  /* setting rows: a slab that holds them is their group and is not drawn, so each row lies on its
+     own plane across it and its words keep the slab's inset */
+  .l-setting-row {
+    --l-row-base: var(--lithic-paint-row-plane);
+    --l-row-plane: var(--l-row-base);
+    --l-row-outer: var(--lithic-corner-row);
+    --l-row-inner: var(--lithic-corner-row-inner);
+    gap: var(--lithic-size-row-control-gap);
+    min-block-size: var(--lithic-size-row-height);
+    padding: var(--lithic-size-row-padding) var(--l-row-side, var(--lithic-size-row-inset));
+  }
+
+  .l-setting-row:has(> .l-setting-row__control:not(:empty)) {
+    padding-block: var(--lithic-space-s2);
+  }
+
+  .l-slab:has(.l-setting-row) {
+    --l-row-side: 0px;
+    --l-row-bleed: var(--lithic-size-slab-inset);
+  }
+
+  .l-slab[data-tone]:not([data-tone="idle"]):has(.l-setting-row) {
+    --l-row-bleed: var(--lithic-space-s2);
+  }
+
+  .l-slab:not([data-tone]:not([data-tone="idle"])):has(.l-setting-row) {
+    --l-fill: transparent;
+    --l-stroke: transparent;
+    padding-block: 0;
+  }
+
+  .l-slab:not([data-tone]:not([data-tone="idle"])):has(.l-setting-row).l-cut::after {
+    box-shadow: none;
+  }
+
+  .l-slab[data-tone]:not([data-tone="idle"]) .l-setting-row {
+    --l-row-base: transparent;
+    --l-row-inner: var(--lithic-corner-row);
+  }
+
+  .l-setting-row::before {
+    inset: 0 calc(-1 * var(--l-row-bleed, 0px));
+    border-radius: var(--l-row-inner);
+    transition: background-color var(--lithic-motion-hover-out) var(--lithic-motion-curve-tint), border-radius var(--lithic-motion-effects) var(--lithic-motion-curve);
+  }
+
+  .l-setting-row:not(.l-setting-row + .l-setting-row)::before {
+    border-start-start-radius: var(--l-row-outer);
+    border-start-end-radius: var(--l-row-outer);
+  }
+
+  .l-setting-row:not(:has(+ .l-setting-row))::before {
+    border-end-start-radius: var(--l-row-outer);
+    border-end-end-radius: var(--l-row-outer);
+  }
+
+  .l-setting-row + .l-setting-row > .l-setting-row__text::before {
+    display: none;
+  }
+
+  .l-setting-row:is([data-l-activatable], [data-l-stacked]):not([aria-disabled="true"]):is(:hover, [data-l-state="hover"]) {
+    --l-row-plane: color-mix(in srgb, var(--lithic-fg) calc(var(--lithic-alpha-hover-plane) * 100%), var(--l-row-base));
+  }
+
+  .l-setting-row[data-l-activatable]:not([aria-disabled="true"]):is(:active, [data-l-state="pressed"]) {
+    --l-row-plane: color-mix(in srgb, var(--lithic-fg) calc(var(--lithic-alpha-press-row) * 100%), var(--l-row-base));
+  }
+
+  /* a row's ring stays inside it, where the next row cannot cover it */
+  .l-setting-row:is([data-l-activatable], [data-l-stacked])::after {
+    inset: 0 calc(-1 * var(--l-row-bleed, 0px));
+    border: var(--lithic-size-focus-ring-width) solid var(--lithic-paint-focus);
+    border-radius: var(--l-row-outer);
+    background: none;
+  }
+
+  .l-setting-row[data-l-state="highlight"]::before {
+    background: color-mix(in srgb, var(--lithic-sel) 16%, var(--l-row-base));
+  }
+
+  .l-setting-row[data-l-highlight]::before {
+    animation-name: l-setting-row-spot;
+  }
+
+  .l-setting-row__reset {
+    margin-inline-end: calc(var(--lithic-space-s2) - var(--lithic-size-row-control-gap));
+  }
+
+  /* controls on a row take their row size */
+  .l-setting-row__control {
+    --lithic-size-text-field-height: var(--lithic-size-text-field-height-row);
+    --lithic-size-text-field-inset: var(--lithic-size-text-field-inset-row);
+    --lithic-size-segment-height: var(--lithic-size-segment-height-row);
+    --lithic-size-picker-height: var(--lithic-size-picker-height-row);
+  }
+
+  .l-list-editor__item::before {
+    border-radius: var(--lithic-corner-row-hover);
+  }
+
+  .l-list-editor__editor {
+    --l-cut: var(--lithic-corner-card);
+    --l-fill: var(--lithic-paint-card);
+  }
+
+  /* previews of a look */
+  .l-design-tile {
+    --l-fill: var(--lithic-paint-card);
+    --l-stroke: var(--lithic-paint-card-stroke);
+    --l-preview-cut: max(0px, calc(var(--lithic-corner-tile) - var(--lithic-space-s1)));
+  }
+
+  .l-design-tile::after {
+    box-shadow: var(--lithic-shadow-card);
+  }
+
+  .l-design-tile:is(:hover, [data-l-state="hover"]):not([aria-selected="true"]) {
+    --l-fill: color-mix(in srgb, var(--lithic-fg) calc(var(--lithic-alpha-hover-plane) * 100%), var(--lithic-paint-card));
+  }
+
+  .l-design-tile:is(:active, [data-l-state="pressed"]):not([aria-selected="true"]) {
+    --l-fill: color-mix(in srgb, var(--lithic-fg) calc(var(--lithic-alpha-press-row) * 100%), var(--lithic-paint-card));
+  }
+
+  .l-design-tile[aria-selected="true"] {
+    --l-fill: var(--lithic-paint-row-on);
+    color: var(--lithic-paint-row-on-ink);
+  }
+
+  .l-design-tile__preview {
+    border-radius: var(--l-preview-cut) var(--l-preview-cut) 0 0;
+  }
+
+  .l-design-tile__preview:not(:has(img)) {
+    background-image: none;
+  }
+
+  .l-design-tile[aria-current="true"] .l-design-tile__text {
+    border-radius: 0 0 var(--lithic-corner-tile) var(--lithic-corner-tile);
+    background: var(--lithic-paint-row-on);
+    color: var(--lithic-paint-row-on-ink);
+  }
+
+  :is(.l-design-tile[aria-selected="true"], .l-design-tile[aria-current="true"] .l-design-tile__text) :is(.l-design-tile__status, .l-design-tile__resource:not([data-l-resource="heavy"])) {
+    color: var(--lithic-paint-row-on-ink);
+  }
+
+  /* progress */
+  .l-blade-progress {
+    --l-blade-fill: var(--lithic-paint-progress);
+    --l-run: calc(var(--l-blade-shown, var(--l-fraction)) * 100%);
+    clip-path: none;
+  }
+
+  .l-blade-progress::after {
+    border-radius: var(--lithic-corner-progress);
+    background: var(--l-blade-fill);
+    clip-path: none;
+  }
+
+  .l-working {
+    overflow: visible;
+    animation: none;
+  }
+
+  .l-working:is([data-l-active="true"], [aria-busy="true"]) {
+    animation: none;
+  }
+
+  .l-working.l-working::before,
+  .l-working.l-working::after {
+    content: none;
+  }
+}
+
+@keyframes l-setting-row-spot {
+  from { background-color: color-mix(in srgb, var(--lithic-sel) 16%, var(--l-row-base)); }
+}
+
+/* Material: each row a plane of its own; the one in use rounds whole */
+@container style(--l-look-rows: segmented) {
+  .l-setting-row:is([data-l-activatable], [data-l-stacked]):not([aria-disabled="true"]):is(:hover, [data-l-state="hover"]) {
+    --l-row-inner: var(--lithic-corner-row-hover);
+  }
+
+  .l-setting-row:is([data-l-activatable], [data-l-stacked]):not([aria-disabled="true"]):is(:active, :focus-visible, [data-l-state="pressed"], [data-l-state="focus"]) {
+    --l-row-inner: var(--lithic-corner-row);
+  }
+
+  .l-list-editor__items:has(> .l-list-editor__item)::after,
+  .l-list-editor__item + .l-list-editor__item::after {
+    display: none;
+  }
+}
+
+/* Adwaita: one card with a line between its rows */
+@container style(--l-look-rows: boxed) {
+  .l-setting-row + .l-setting-row > .l-setting-row__text::before {
+    display: block;
+    inset-inline: calc(-1 * var(--l-row-bleed, 0px));
+    inset-block-start: calc(-1 * var(--lithic-size-settings-row-gap));
+    background: var(--lithic-paint-row-line);
+  }
+}
+
+/* Fluent: a card each */
+@container style(--l-look-rows: cards) {
+  .l-setting-row::before {
+    border: var(--lithic-size-hairline) solid var(--lithic-paint-card-stroke);
+    background-clip: border-box;
+  }
+
+  .l-slab[data-tone]:not([data-tone="idle"]) .l-setting-row::before {
+    border-color: transparent;
+  }
+}
+
+/* Material: the run, a gap, the rest, and a dot where it ends */
+@container style(--l-look-progress: gap) {
+  .l-blade-progress {
+    overflow: visible;
+    border-radius: 0;
+    background: none;
+  }
+
+  .l-blade-progress::before {
+    content: "";
+    position: absolute;
+    inset-block: 0;
+    inset-inline: calc(var(--l-run) + min(var(--lithic-size-progress-gap), var(--l-run))) 0;
+    border-radius: var(--lithic-corner-progress);
+    background: radial-gradient(closest-side, var(--lithic-paint-progress-stop) 90%, transparent) right center / var(--lithic-size-progress-stop) var(--lithic-size-progress-stop) no-repeat, var(--lithic-paint-progress-rest);
+  }
+
+  /* nobody knows how long: two runs cross the bar, the rest keeps its gap from both */
+  .l-blade-progress[data-indeterminate="true"] {
+    --l-gap: var(--lithic-size-progress-gap);
+    background: linear-gradient(90deg,
+      var(--lithic-paint-progress-rest) calc(var(--l-run-tail2) - var(--l-gap)),
+      transparent 0 calc(var(--l-run-head2) + var(--l-gap)),
+      var(--lithic-paint-progress-rest) 0 calc(var(--l-run-tail) - var(--l-gap)),
+      transparent 0 calc(var(--l-run-head) + var(--l-gap)),
+      var(--lithic-paint-progress-rest) 0);
+    border-radius: var(--lithic-corner-progress);
+  }
+
+  .l-blade-progress[data-indeterminate="true"]::before,
+  .l-blade-progress[data-indeterminate="true"]::after {
+    inset-inline: var(--l-run-tail) auto;
+    width: max(0px, calc(var(--l-run-head) - var(--l-run-tail)));
+    background: var(--l-blade-fill);
+    transform: none;
+  }
+
+  .l-blade-progress[data-indeterminate="true"]::before {
+    inset-inline: var(--l-run-tail2) auto;
+    width: max(0px, calc(var(--l-run-head2) - var(--l-run-tail2)));
+  }
+
+  .l-blade-progress[data-indeterminate="true"]:is([data-l-active="true"], [aria-busy="true"]) {
+    animation: l-run-head 1750ms infinite, l-run-tail 1750ms infinite, l-run-head2 1750ms infinite, l-run-tail2 1750ms infinite;
+    animation-timing-function: cubic-bezier(0.3, 0, 0.8, 0.15);
+  }
+
+  .l-blade-progress[data-indeterminate="true"]:is([data-l-active="true"], [aria-busy="true"])::after {
+    animation: none;
+  }
+
+  [data-l-reduce] .l-blade-progress[data-indeterminate="true"] {
+    animation: none !important;
+  }
+}
+
+@keyframes l-run-head { 0% { --l-run-head: 0%; } 57.14%, 100% { --l-run-head: 100%; } }
+@keyframes l-run-tail { 0%, 14.29% { --l-run-tail: 0%; } 71.43%, 100% { --l-run-tail: 100%; } }
+@keyframes l-run-head2 { 0%, 37.14% { --l-run-head2: 0%; } 85.71%, 100% { --l-run-head2: 100%; } }
+@keyframes l-run-tail2 { 0%, 51.43% { --l-run-tail2: 0%; } 100% { --l-run-tail2: 100%; } }
+
+/* working.js draws these in a busy mark: an arc that opens and closes, or Material's seven shapes */
+.l-working__ring {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+  rotate: -90deg;
+  fill: none;
+  stroke: var(--l-seal-lobe);
+  stroke-linecap: round;
+  stroke-dasharray: 75 100;
+}
+
+.l-working:is([data-l-active="true"], [aria-busy="true"]) > .l-working__ring {
+  animation: l-ring-turn 6s linear infinite, l-ring-arc 6s cubic-bezier(0.2, 0, 0, 1) infinite;
+}
+
+@keyframes l-ring-turn { to { rotate: 1350deg; } }
+@keyframes l-ring-arc { 0%, 100% { stroke-dasharray: 10 100; } 50% { stroke-dasharray: 87 100; } }
+
+.l-working__shape,
+.l-working__shape > span {
+  position: absolute;
+  inset: 0;
+}
+
+.l-working__shape > span {
+  background: var(--l-seal-lobe);
+}
+
+[data-l-reduce] .l-working > .l-working__ring {
+  animation: none;
+}

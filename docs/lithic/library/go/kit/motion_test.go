@@ -13,6 +13,7 @@ import (
 	"gioui.org/unit"
 
 	"github.com/ryoku-dev/ryoku/docs/lithic/library/go/anim"
+	"github.com/ryoku-dev/ryoku/docs/lithic/library/go/design"
 	"github.com/ryoku-dev/ryoku/docs/lithic/library/go/spatial"
 	"github.com/ryoku-dev/ryoku/docs/lithic/library/go/tokens"
 )
@@ -166,7 +167,7 @@ func TestLiquidMarkGlidesFrontFirstAndRestsAsThePlane(t *testing.T) {
 	var mark liquidMark
 	var span spatial.Span
 	step := func(at time.Duration, key int, start, end float64) {
-		clock.frame(at, image.Pt(400, 100), func(gtx layout.Context) { span = mark.step(gtx, key, start, end, true) })
+		clock.frame(at, image.Pt(400, 100), func(gtx layout.Context) { span = mark.step(gtx, designTheme(design.Lithic), key, start, end, true) })
 	}
 	step(0, 0, 0, 30)
 	if mark.moving || clock.woke() {

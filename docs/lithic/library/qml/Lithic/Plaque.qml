@@ -12,15 +12,22 @@ T.AbstractButton {
     property string accessibleName: text
 
     readonly property real _scale: Lithic.scaleOf(root)
-    readonly property real controlCut: small ? LithicTokens.cut.small : LithicTokens.cut.mid
-    readonly property real sideInset: (small ? LithicTokens.size.plaqueInsetSmall : LithicTokens.size.plaqueInset) * root._scale
-    readonly property real glyphSize: small ? LithicTokens.size.plaqueIconSmall : LithicTokens.size.plaqueIcon
-    readonly property real contentGap: (small ? LithicTokens.size.plaqueGapSmall : LithicTokens.size.plaqueGap) * root._scale
+    readonly property var _s: Lithic.styleOf(root)
+    // the part the style files shape it by
+    property string part: "button"
+    readonly property real controlCut: Lithic.partCorner(part, width / _scale, height / _scale, _s)
+    readonly property real sideInset: (small ? _s.size.plaqueInsetSmall : _s.size.plaqueInset) * root._scale
+    readonly property real glyphSize: small ? _s.size.plaqueIconSmall : _s.size.plaqueIcon
+    readonly property real contentGap: (small ? _s.size.plaqueGapSmall : _s.size.plaqueGap) * root._scale
     readonly property bool _hoverActive: enabled && !busy && (hovered || previewState === "hover")
     readonly property bool _pressActive: enabled && !busy && (pressed || previewState === "pressed")
     readonly property bool _focusActive: enabled && (visualFocus || previewState === "focus")
-    readonly property PlaqueRecipe _recipe: PlaqueRecipe { kind: root.kind }
-    readonly property color ink: _recipe.ink
+    property real _held: _pressActive ? 1 : 0
+    ChiselNumberBehavior on _held { duration: Lithic.style.motion.press }
+    readonly property PlaqueRecipe _recipe: PlaqueRecipe { kind: root.kind; style: root._s; usable: root.enabled; iconOnly: root.part === "iconButton" }
+    // an ink of the host's own, for a button on a plane that is not the page's
+    property color tint: "transparent"
+    readonly property color ink: tint.a > 0 ? tint : _recipe.ink
     // what a dialog it opens grows out of
     readonly property color plate: _recipe.base
 
@@ -28,9 +35,9 @@ T.AbstractButton {
     focusPolicy: Qt.StrongFocus
     leftPadding: sideInset
     rightPadding: sideInset
-    implicitWidth: implicitContentWidth + leftPadding + rightPadding
-    implicitHeight: (small ? LithicTokens.size.plaqueHeightSmall : LithicTokens.size.plaqueHeight) * root._scale
-    opacity: enabled ? 1 : Lithic.disabledOpacity
+    implicitWidth: Math.max(_s.size.plaqueWidthMin * root._scale, implicitContentWidth + leftPadding + rightPadding)
+    implicitHeight: (small ? _s.size.plaqueHeightSmall : _s.size.plaqueHeight) * root._scale
+    opacity: _recipe.opacity
 
     Accessible.role: Accessible.Button
     Accessible.name: accessibleName.length > 0 ? accessibleName : text
@@ -60,21 +67,22 @@ T.AbstractButton {
             width: parent.width + outset * 2
             height: parent.height + outset * 2
             keyboardFocusVisible: root._focusActive
-            cut: root.controlCut
+            part: root.part
         }
 
         CutRect {
             anchors.fill: parent
-            fill: root._recipe.fill(root._hoverActive)
+            fill: root._recipe.fill(root._hoverActive, root._pressActive)
             strokeColor: root._recipe.stroke
             strokeWidth: root._recipe.strokeWidth
-            cut: root.controlCut + (root._pressActive ? Lithic.pressCutGrow : 0)
+            part: root.part
+            partTo: root.part + "Press"
+            morph: root._held
+            pressSource: root.busy ? null : root
+            pressInk: root.ink
 
             ChiselColorBehavior on fill {
-                duration: root._hoverActive ? LithicTokens.motion.hoverIn : LithicTokens.motion.hoverOut
-            }
-            ChiselNumberBehavior on cut {
-                duration: LithicTokens.motion.press
+                duration: root._hoverActive ? Lithic.style.motion.hoverIn : Lithic.style.motion.hoverOut
             }
         }
     }
@@ -91,7 +99,7 @@ T.AbstractButton {
             transform: Translate {
                 y: root._pressActive ? Lithic.pressSink * root._scale : 0
                 ChiselNumberBehavior on y {
-                    duration: LithicTokens.motion.press
+                    duration: Lithic.style.motion.press
                 }
             }
 

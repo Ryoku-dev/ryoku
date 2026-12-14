@@ -3,10 +3,11 @@ import QtQuick.Shapes
 
 Item {
     id: root
+    readonly property var _s: Lithic.styleOf(root)
 
-    property real spacing: LithicTokens.size.chartHatchGap
-    property real lineWidth: LithicTokens.size.chartHatchLine
-    property color color: Lithic.alpha(Lithic.fg, LithicTokens.alpha.hatch)
+    property real spacing: root._s.size.chartHatchGap
+    property real lineWidth: root._s.size.chartHatchLine
+    property color color: Lithic.alpha(Lithic.fg, Lithic.style.alpha.hatch)
     clip: true
 
     readonly property var _hatchLines: {

@@ -40,9 +40,7 @@ var galleryLook palette.Desktop
 // themeFor returns a theme in style over the gallery's look, sharing th's
 // shaper: building one loads every face.
 func themeFor(th *theme.Theme, style design.Style) *theme.Theme {
-	styled := theme.New(galleryLook.RolesFor(style), theme.WithShaper(th.Shaper))
-	styled.Design = style
-	return styled
+	return theme.New(galleryLook.RolesFor(style), theme.WithShaper(th.Shaper)).In(style, galleryLook.RolesFor(style))
 }
 
 // readLook resolves the flags without reading the desktop's choice: the
@@ -108,8 +106,7 @@ func main() {
 		os.Exit(2)
 	}
 	galleryLook = readLook(mode, style, palette.ParseLook(*contrastName, *tintName), *palettePath)
-	th := theme.New(galleryLook.Roles)
-	th.Design = style
+	th := theme.New(galleryLook.Roles).In(style, galleryLook.Roles)
 	if *motionName != "" {
 		if *pngPath == "" {
 			fmt.Fprintln(os.Stderr, "gio gallery: --motion needs --png")
@@ -161,7 +158,7 @@ func runWindow(name string, page pageFunc, th *theme.Theme) error {
 		switch event := event.(type) {
 		case app.FrameEvent:
 			gtx := app.NewContext(&operations, event)
-			paint.FillShape(gtx.Ops, th.Planes().Side, clip.Rect{Max: gtx.Constraints.Max}.Op())
+			paint.FillShape(gtx.Ops, th.Planes().Pane, clip.Rect{Max: gtx.Constraints.Max}.Op())
 			scroll.Layout(gtx, 1, func(gtx layout.Context, _ int) layout.Dimensions {
 				return layoutPage(gtx, page, th)
 			})
@@ -224,7 +221,7 @@ func renderPNG(path string, page pageFunc, th *theme.Theme, scale float32) error
 
 // layoutPage lays the page on the window's ground, the design's side plane.
 func layoutPage(gtx layout.Context, page pageFunc, th *theme.Theme) layout.Dimensions {
-	paint.FillShape(gtx.Ops, th.Planes().Side, clip.Rect{Max: gtx.Constraints.Max}.Op())
+	paint.FillShape(gtx.Ops, th.Planes().Pane, clip.Rect{Max: gtx.Constraints.Max}.Op())
 	gtx.Constraints.Min.Y = 0
 	return page(gtx, th)
 }

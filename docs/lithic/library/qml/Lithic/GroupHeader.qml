@@ -2,25 +2,26 @@ import QtQuick
 
 Item {
     id: root
+    readonly property var _s: Lithic.styleOf(root)
 
     property string title: ""
     property int count: 0
 
     visible: count > 0
-    implicitHeight: LithicTokens.size.groupHeaderTop
+    implicitHeight: root._s.size.groupHeaderTop
         + Math.max(titleLabel.implicitHeight, countLabel.implicitHeight)
-        + LithicTokens.size.groupHeaderBottom
+        + root._s.size.groupHeaderBottom
     implicitWidth: titleLabel.implicitWidth + countLabel.implicitWidth
-        + LithicTokens.size.groupHeaderLeft
-        + LithicTokens.size.groupHeaderRight
+        + root._s.size.groupHeaderLeft
+        + root._s.size.groupHeaderRight
         + LithicTokens.space.s2
 
     Label {
         id: titleLabel
         anchors.left: parent.left
-        anchors.leftMargin: LithicTokens.size.groupHeaderLeft
+        anchors.leftMargin: root._s.size.groupHeaderLeft
         anchors.top: parent.top
-        anchors.topMargin: LithicTokens.size.groupHeaderTop
+        anchors.topMargin: root._s.size.groupHeaderTop
         text: root.title
         typeRole: "group"
         inkRole: "fg3"
@@ -29,7 +30,7 @@ Item {
     Label {
         id: countLabel
         anchors.right: parent.right
-        anchors.rightMargin: LithicTokens.size.groupHeaderRight
+        anchors.rightMargin: root._s.size.groupHeaderRight
         anchors.top: titleLabel.top
         text: root.count
         typeRole: "caption"

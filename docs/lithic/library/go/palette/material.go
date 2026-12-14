@@ -6,12 +6,11 @@ import (
 	"github.com/ryoku-dev/ryoku/docs/lithic/library/go/tokens"
 )
 
-// Material is Lithic.qml's _materialFrom (Lithic.qml:671-700): the roles a style that
-// wears the desktop's palette (Material, Adwaita, Fluent) takes from p's Material roles as
-// they are. The surfaces step through the surface containers, the selection is the
-// primary, the gold the tertiary, the container the secondary container. It starts from
-// the toned ladder, so a role p lacks keeps the ladder's value, and scrim, the minerals
-// and the mineral fields stay toned (the only roles contrast and tint still reach).
+// Material is Lithic.qml's _materialFrom: the roles a style that wears Material roles
+// (Material, Adwaita, Fluent) takes from p as they are. The surfaces step through the
+// surface containers, and one accent, the primary, is both the selection and the action. It
+// starts from the toned ladder, so a role p lacks keeps the ladder's value, and scrim, the
+// minerals and their fields stay toned (the only roles contrast and tint still reach).
 // p.Dark decides the ladder; ReadDesktop sets it from the surface's luma.
 func Material(p Palette, look Look) Roles {
 	dyed := p.Source != "signature"
@@ -45,14 +44,23 @@ func Material(p Palette, look Look) Roles {
 	take(&r.Sel, "primary")
 	take(&r.OnSel, "onPrimary")
 	r.OnSel2 = Mix(r.OnSel, r.Sel, tokens.AlphaOnSel2)
-	take(&r.Gold, "tertiary")
-	take(&r.GoldInk, "tertiary")
-	take(&r.OnGold, "onTertiary")
+	take(&r.Gold, "primary")
+	take(&r.GoldInk, "primary")
+	take(&r.GoldInk, "primaryInk")
+	take(&r.OnGold, "onPrimary")
 	if value, ok := p.Roles["error"]; ok && value != r.Jasper {
 		r.fieldJasper = r.Jasper
 		r.Jasper = value
 	}
 	take(&r.Container, "secondaryContainer")
 	take(&r.OnContainer, "onSecondaryContainer")
+	take(&r.Secondary, "secondary")
+	take(&r.SecondaryInk, "onSecondary")
+	take(&r.AccentContainer, "tertiaryContainer")
+	take(&r.AccentContainerInk, "onTertiaryContainer")
+	take(&r.PrimaryContainer, "primaryContainer")
+	take(&r.Inverse, "inverseSurface")
+	take(&r.InverseInk, "inverseOnSurface")
+	take(&r.InverseAccent, "inversePrimary")
 	return r
 }

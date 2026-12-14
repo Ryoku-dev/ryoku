@@ -2,6 +2,7 @@ package kit
 
 import (
 	"image"
+	"image/color"
 
 	"gioui.org/io/semantic"
 	"gioui.org/layout"
@@ -11,7 +12,6 @@ import (
 	"github.com/ryoku-dev/ryoku/docs/lithic/library/go/anim"
 	"github.com/ryoku-dev/ryoku/docs/lithic/library/go/palette"
 	"github.com/ryoku-dev/ryoku/docs/lithic/library/go/theme"
-	"github.com/ryoku-dev/ryoku/docs/lithic/library/go/tokens"
 )
 
 // SectionIndex tracks settings sections as a side list whose current row is a
@@ -72,36 +72,45 @@ func (index *SectionIndex) Layout(gtx layout.Context, th *theme.Theme, labels []
 }
 
 func (index *SectionIndex) layoutRows(gtx layout.Context, th *theme.Theme, labels []string, current int) layout.Dimensions {
-	width := min(gtx.Constraints.Max.X, gtx.Dp(tokens.SizeSectionIndexWidth))
+	spec := th.Spec()
+	width := min(gtx.Constraints.Max.X, dp(gtx, th.Spec().Size.SectionIndexWidth))
 	gtx.Constraints.Min.X = width
 	gtx.Constraints.Max.X = width
 	if len(labels) > 0 {
 		chosen := max(0, min(current, len(labels)-1))
-		row, gap := gtx.Dp(tokens.SizeSectionIndexRow), gtx.Dp(unit.Dp(tokens.SizeSectionIndexRowGap))
+		row, gap := dp(gtx, th.Spec().Size.SectionIndexRow), dp(gtx, th.Spec().Size.SectionIndexRowGap)
 		place := image.Rect(0, chosen*(row+gap), width, chosen*(row+gap)+row)
-		index.mark.step(gtx, chosen, float64(place.Min.Y), float64(place.Max.Y), true)
-		index.mark.fill(gtx, th, place, true, gtx.Dp(th.Cut.Small), th.R.Sel)
+		index.mark.step(gtx, th, chosen, float64(place.Min.Y), float64(place.Max.Y), true)
+		index.mark.fill(gtx, th, place, true, even(partCorner(gtx, th, spec.Corner.Nav, place)), shownAt(gtx, th, th.R.Paint(spec.Paint.NavOn), 1))
 	}
 	children := make([]layout.FlexChild, 0, max(0, len(labels)*2-1))
 	for item, label := range labels {
 		item, label := item, label
 		if item > 0 {
-			children = append(children, layout.Rigid(layout.Spacer{Height: unit.Dp(tokens.SizeSectionIndexRowGap)}.Layout))
+			children = append(children, layout.Rigid(layout.Spacer{Height: unit.Dp(th.Spec().Size.SectionIndexRowGap)}.Layout))
 		}
 		children = append(children, layout.Rigid(func(gtx layout.Context) layout.Dimensions {
 			dimensions := index.rows[item].Layout(gtx, func(gtx layout.Context) layout.Dimensions {
-				size := image.Pt(gtx.Constraints.Max.X, gtx.Dp(tokens.SizeSectionIndexRow))
+				size := image.Pt(gtx.Constraints.Max.X, dp(gtx, th.Spec().Size.SectionIndexRow))
 				bounds := image.Rectangle{Max: size}
-				cut := gtx.Dp(th.Cut.Mid)
+				corner := even(partCorner(gtx, th, spec.Corner.Nav, bounds))
 				selected := item == current
-				ink := th.R.Fg2
+				ink := th.R.Paint(spec.Paint.NavInk)
 				if selected {
-					ink = th.R.OnSel
+					ink = th.R.Paint(spec.Paint.NavOnInk)
 				} else {
 					hovered := index.rows[item].Hovered() || index.Preview == StateHover || index.Preview == StatePressed
 					hover := hoverValue(gtx, th, &index.hover[item], hovered)
-					if hover > 0 {
-						Fill(gtx, th, bounds, cut, palette.Mix(th.R.Stone2, th.R.Stone3, hover))
+					if spec.Look.Layer {
+						press := float32(0)
+						if index.rows[item].Pressed() || index.Preview == StatePressed {
+							press = 1
+						}
+						fill := stateFill(th, color.NRGBA{}, ink, hover, heldFill(th, press))
+						fillPart(gtx, th, bounds, corner, shown(gtx, th, fill))
+						ripple(gtx, th, &index.rows[item], bounds, corner, ink, fill, index.Preview == StatePressed)
+					} else if hover > 0 {
+						fillPart(gtx, th, bounds, corner, palette.Mix(th.R.Stone2, th.R.Stone3, hover))
 					}
 				}
 				semantic.Button.Add(gtx.Ops)
@@ -110,11 +119,15 @@ func (index *SectionIndex) layoutRows(gtx layout.Context, th *theme.Theme, label
 				semantic.EnabledOp(gtx.Source.Enabled()).Add(gtx.Ops)
 				labelContext := gtx
 				labelContext.Constraints.Min = image.Point{}
-				labelContext.Constraints.Max = image.Pt(max(0, size.X-2*gtx.Dp(tokens.SizeSectionIndexInset)), size.Y)
+				labelContext.Constraints.Max = image.Pt(max(0, size.X-2*dp(gtx, th.Spec().Size.SectionIndexInset)), size.Y)
+				style := th.T.Row
+				if spec.Look.Layer {
+					style = th.T.Label
+				}
 				record := op.Record(gtx.Ops)
-				labelDimensions := Text(th, th.T.Row, ink, label)(labelContext)
+				labelDimensions := Text(th, style, ink, label)(labelContext)
 				call := record.Stop()
-				x := gtx.Dp(tokens.SizeSectionIndexInset)
+				x := dp(gtx, th.Spec().Size.SectionIndexInset)
 				y := max(0, (size.Y-labelDimensions.Size.Y)/2)
 				offset := op.Offset(image.Pt(x, y)).Push(gtx.Ops)
 				call.Add(gtx.Ops)
@@ -123,7 +136,8 @@ func (index *SectionIndex) layoutRows(gtx layout.Context, th *theme.Theme, label
 			})
 			focused := gtx.Focused(&index.rows[item].Clickable) || index.Preview == StateFocus
 			focus := focusValue(gtx, th, &index.focus[item], focused)
-			FocusRingAlpha(gtx, th, image.Rectangle{Max: dimensions.Size}, gtx.Dp(th.Cut.Mid), focus)
+			ring := image.Rectangle{Max: dimensions.Size}
+			focusRing(gtx, th, ring, even(partCorner(gtx, th, spec.Corner.Nav, ring)), focus)
 			return dimensions
 		}))
 	}

@@ -176,6 +176,8 @@ Item {
         }
 
         function test_stackedGeometry(data) {
+            if (Lithic.style.look.layer)
+                skip("Lithic's own look");
             stackedRow.width = data.width;
             wait(0);
             const title = labelWithText(stackedRow, stackedRow.title);

@@ -55,15 +55,15 @@ Item {
             var label = side(longRow, true);
             verify(label.lineCount > 1, "a long label wraps");
             verify(!label.truncated, "a long label never elides");
-            compare(label.width, LithicTokens.size.factsLabelWidth, "the label keeps the 140 column");
-            compare(shortRow.height, LithicTokens.size.factsRowHeight, "a one-line row stays 44");
-            verify(longRow.height > LithicTokens.size.factsRowHeight, "the row grows past 44");
+            compare(label.width, Lithic.style.size.factsLabelWidth, "the label keeps the 140 column");
+            compare(shortRow.height, Lithic.style.size.factsRowHeight, "a one-line row stays 44");
+            verify(longRow.height > Lithic.style.size.factsRowHeight, "the row grows past 44");
             verify(longRow.height >= label.implicitHeight, "the row fits its taller side");
             compare(longRow.y, shortRow.y + shortRow.height, "rows stack without overlap");
         }
 
         function test_valuesKeepTheirColumnAndGap() {
-            var column = LithicTokens.size.factsLabelWidth + LithicTokens.space.s4;
+            var column = Lithic.style.size.factsLabelWidth + LithicTokens.space.s4;
             for (var i = 0; i < facts.facts.length; i++) {
                 var value = side(row(i), false);
                 compare(value.x, column, "value " + i + " starts s4 after the label column");
@@ -76,7 +76,7 @@ Item {
             var value = side(r, false);
             verify(value.lineCount > 1, "a long value wraps");
             verify(!value.truncated, "a long value never elides");
-            compare(r.height, Math.max(LithicTokens.size.factsRowHeight, value.implicitHeight));
+            compare(r.height, Math.max(Lithic.style.size.factsRowHeight, value.implicitHeight));
             var label = side(r, true);
             fuzzyCompare(label.y + label.height / 2, r.height / 2, 1, "the label centres in its row");
             fuzzyCompare(value.y + value.height / 2, r.height / 2, 1, "the value centres in its row");

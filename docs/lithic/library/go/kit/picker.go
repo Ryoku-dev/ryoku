@@ -2,7 +2,9 @@ package kit
 
 import (
 	"image"
+	"math"
 
+	"gioui.org/f32"
 	"gioui.org/io/key"
 	"gioui.org/io/semantic"
 	"gioui.org/layout"
@@ -10,10 +12,8 @@ import (
 	"gioui.org/unit"
 
 	"github.com/ryoku-dev/ryoku/docs/lithic/library/go/anim"
-	"github.com/ryoku-dev/ryoku/docs/lithic/library/go/palette"
 	"github.com/ryoku-dev/ryoku/docs/lithic/library/go/symbols"
 	"github.com/ryoku-dev/ryoku/docs/lithic/library/go/theme"
-	"github.com/ryoku-dev/ryoku/docs/lithic/library/go/tokens"
 )
 
 var pickerArrow = Icon(symbols.ExpandMore)
@@ -32,6 +32,7 @@ type Picker struct {
 	menu         Menu
 	items        []MenuItem
 	hover, focus anim.Tween
+	turn         anim.Tween
 }
 
 // Focus moves keyboard focus to the picker anchor.
@@ -85,17 +86,18 @@ func (p *Picker) Layout(gtx layout.Context, th *theme.Theme, label string, optio
 	if selected >= 0 && selected < len(options) {
 		value = options[selected]
 	}
+	spec := th.Spec()
 	anchor := func(gtx layout.Context) layout.Dimensions {
 		children := make([]layout.FlexChild, 0, 3)
 		if label != "" {
 			children = append(children,
-				layout.Rigid(Text(th, th.T.Detail, th.R.Fg2, label)),
+				layout.Rigid(Text(th, th.T.Detail, th.R.Paint(spec.Paint.FieldLabel), label)),
 				layout.Rigid(layout.Spacer{Height: th.Sp.S1}.Layout),
 			)
 		}
 		children = append(children, layout.Rigid(func(gtx layout.Context) layout.Dimensions {
-			finalCut := gtx.Dp(th.Cut.Mid)
-			focused := gtx.Focused(&p.button.Clickable) || p.Preview == StateFocus
+			var bounds image.Rectangle
+			focused := gtx.Focused(&p.button.Clickable) || p.Preview == StateFocus || spec.Look.Layer && p.popover.Open
 			focus := focusValue(gtx, th, &p.focus, focused)
 			dimensions := p.button.Layout(gtx, func(gtx layout.Context) layout.Dimensions {
 				semantic.Button.Add(gtx.Ops)
@@ -105,32 +107,42 @@ func (p *Picker) Layout(gtx layout.Context, th *theme.Theme, label string, optio
 				}
 				semantic.LabelOp(name).Add(gtx.Ops)
 				semantic.EnabledOp(gtx.Source.Enabled()).Add(gtx.Ops)
-				height := gtx.Dp(tokens.SizePickerHeight)
-				width := max(gtx.Constraints.Min.X, gtx.Dp(tokens.SizePickerWidthMin))
+				height, arrow := dp(gtx, spec.Size.PickerHeight), dp(gtx, spec.Size.PickerArrow)
+				if inRow(gtx) {
+					height, arrow = dp(gtx, spec.Size.PickerHeightRow), min(arrow, dp(gtx, 20))
+				}
+				width := max(gtx.Constraints.Min.X, dp(gtx, spec.Size.PickerWidthMin))
 				width = min(width, gtx.Constraints.Max.X)
-				bounds := image.Rect(0, 0, width, height)
+				bounds = image.Rect(0, 0, width, height)
 				hovered := p.button.Hovered() || p.Preview == StateHover
 				if p.Preview == StatePressed {
 					hovered = true
 				}
 				hover := hoverValue(gtx, th, &p.hover, hovered)
-				FieldSurface(gtx, th, bounds, finalCut, palette.Mix(th.R.Field, th.R.Fg, tokens.AlphaHoverPlane*hover), focus, false)
+				fieldBox(gtx, th, bounds, fieldState{hover: hover, focus: focus})
 				gtx.Constraints = layout.Exact(bounds.Max)
-				return layout.Inset{Left: unit.Dp(tokens.SizePickerInset), Right: unit.Dp(tokens.SizePickerInset)}.Layout(gtx, func(gtx layout.Context) layout.Dimensions {
+				return layout.Inset{Left: unit.Dp(spec.Size.PickerInset), Right: unit.Dp(spec.Size.PickerInset)}.Layout(gtx, func(gtx layout.Context) layout.Dimensions {
 					return centerY(gtx, func(gtx layout.Context) layout.Dimensions {
 						return layout.Flex{Axis: layout.Horizontal, Alignment: layout.Middle}.Layout(gtx,
 							layout.Flexed(1, menuText(th, th.T.Body, th.R.Fg, value)),
-							layout.Rigid(layout.Spacer{Width: unit.Dp(tokens.SizePickerArrowGap)}.Layout),
+							layout.Rigid(layout.Spacer{Width: unit.Dp(spec.Size.PickerArrowGap)}.Layout),
 							layout.Rigid(func(gtx layout.Context) layout.Dimensions {
-								size := gtx.Dp(tokens.SizePickerArrow)
-								gtx.Constraints = layout.Exact(image.Pt(size, size))
-								return pickerArrow.Layout(gtx, th.R.Fg2)
+								gtx.Constraints = layout.Exact(image.Pt(arrow, arrow))
+								if spec.Look.Layer {
+									turned := moveValue(gtx, th, &p.turn, p.popover.Open, spec.Motion.SpatialFast, spec.Motion.SpatialFast)
+									middle := f32.Pt(float32(arrow)/2, float32(arrow)/2)
+									defer op.Affine(f32.Affine2D{}.Rotate(middle, math.Pi*turned)).Push(gtx.Ops).Pop()
+								}
+								return IconIn(th, pickerArrow).Layout(gtx, th.R.Fg2)
 							}),
 						)
 					})
 				})
 			})
-			FocusRingAlpha(gtx, th, image.Rectangle{Max: dimensions.Size}, finalCut, focus)
+			// a layer style shows focus on the field's own line
+			if !spec.Look.Layer {
+				focusRing(gtx, th, bounds, even(partCorner(gtx, th, spec.Corner.Field, bounds)), focus)
+			}
 			return dimensions
 		}))
 		return layout.Flex{Axis: layout.Vertical}.Layout(gtx, children...)
@@ -149,7 +161,7 @@ func (p *Picker) Layout(gtx layout.Context, th *theme.Theme, label string, optio
 		p.menu.start = selected
 		return p.menu.Layout(gtx, th, p.items)
 	}
-	return p.popover.Layout(gtx, anchor, content)
+	return p.popover.LayoutIn(gtx, th, anchor, content)
 }
 
 // Changed returns the selected option index and closes the menu.

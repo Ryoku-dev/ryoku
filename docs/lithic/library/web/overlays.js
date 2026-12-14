@@ -1,6 +1,7 @@
 import {register} from './core.js';
+import {styleOf} from './design.js';
 import {
-  bendAt, clipPath, curves, drawer, dropdown, inset, liquidMark, morph, openerShown, outline,
+  bendAt, clipPath, curve, curves, drawer, dropdown, inset, liquidMark, morph, openerShown, outline,
   reducedMotion, revealed, swell, swellIn, swellOut, timeline,
 } from './spatial.js';
 import tokens from './tokens.js';
@@ -228,6 +229,13 @@ function anchorOverlay(anchor, overlay, gapProperty, edgeProperty = null) {
     overlay.style.setProperty('--l-menu-available', `${Math.max(0, height - chrome)}px`);
   }
   overlay.style.maxHeight = `${height}px`;
+  // WebKitGTK lays a long list out under an `auto` bar; asking for the bar
+  // outright makes it keep the room
+  const viewport = menu?.querySelector(':scope > .l-menu__viewport');
+  if (viewport) {
+    viewport.style.overflowY = '';
+    if (viewport.scrollHeight > viewport.clientHeight) viewport.style.overflowY = 'scroll';
+  }
   const top = side === 'below' ? below : anchorRect.top - gap - height;
   const left = Math.max(margin, Math.min(anchorRect.left, view.innerWidth - overlayWidth - margin));
   overlay.style.left = `${left}px`;
@@ -272,6 +280,13 @@ function finishPopoverClose(state, target, returnFocus) {
 
 const unfolds = new WeakMap();
 
+// Fluent rolls the plane out of its edge whole, with its shadow, and nothing on it bends
+function rolled(target, reveal, edge) {
+  const room = 32;
+  const far = (1 - reveal) * (target.offsetHeight + room) - room;
+  return `inset(${edge === 'top' ? far : -room}px ${-room}px ${edge === 'top' ? -room : far}px)`;
+}
+
 // The edge at the trigger stays still while the free edge bows out on open and curls in on close;
 // a turn in mid-flight keeps its bow for a moment, and the content is clipped to the face
 function turnUnfold(target, open, done = null) {
@@ -285,7 +300,8 @@ function turnUnfold(target, open, done = null) {
   const to = open ? 1 : 0;
   const fromReveal = state.reveal;
   const fromBend = fromReveal > 0 && fromReveal < 1 ? state.bend : (open ? 1 : -1);
-  const ease = open ? curves.open : curves.close;
+  const {look, motion} = styleOf(target);
+  const ease = !look.layer ? (open ? curves.open : curves.close) : curve(open ? motion.curveOpen : motion.curveTint);
   const finish = () => {
     state.run = null;
     state.reveal = to;
@@ -298,7 +314,7 @@ function turnUnfold(target, open, done = null) {
     return;
   }
   const edge = target.dataset.lSide === 'above' ? 'top' : 'bottom';
-  const span = (open ? tokens.motion.dropdownIn : tokens.motion.dropdownOut) * Math.sqrt(Math.abs(to - fromReveal));
+  const span = (open ? motion.dropdownIn : motion.dropdownOut) * Math.sqrt(Math.abs(to - fromReveal));
   state.run = timeline(target, {
     id: 'lithic-unfold',
     duration: span,
@@ -306,11 +322,48 @@ function turnUnfold(target, open, done = null) {
       const eased = ease(p);
       state.reveal = fromReveal + (to - fromReveal) * eased;
       state.bend = bendAt(eased, fromBend, open ? 1 : -1);
-      target.style.clipPath = clipPath(dropdown(target.offsetWidth, target.offsetHeight, state.reveal, state.bend,
+      target.style.clipPath = look.layer ? rolled(target, state.reveal, edge) : clipPath(dropdown(target.offsetWidth, target.offsetHeight, state.reveal, state.bend,
         tokens.cut.overlay, tokens.size.dropdownCrest, edge));
     },
     done: finish,
   });
+}
+
+const growths = new WeakMap();
+
+// Opens or closes a plane by fading it while it grows out of `origin`, starting from how it looks
+// now, so a turn halfway never jumps
+function grow(target, open, origin, {fade, span}, done = null) {
+  const {size, motion} = styleOf(target);
+  const held = growths.get(target);
+  const now = getComputedStyle(target);
+  const small = String(size.openScaleRatio);
+  const from = held ? {opacity: now.opacity, scale: now.scale} : open ? {opacity: '0', scale: small} : {opacity: '1', scale: '1'};
+  held?.forEach(run => run.cancel());
+  growths.delete(target);
+  if (reducedMotion(target) || !(fade > 0)) {
+    done?.();
+    return;
+  }
+  target.style.transformOrigin = origin;
+  const ease = points => `cubic-bezier(${points})`;
+  const runs = [
+    target.animate({opacity: [from.opacity, open ? '1' : '0']}, {duration: fade, easing: ease(motion.curveTint), fill: 'forwards'}),
+    target.animate({scale: [from.scale === 'none' ? '1' : from.scale, open ? '1' : small]},
+      {duration: open ? span : fade, easing: ease(open ? motion.curveMark : motion.curveTint), fill: 'forwards'}),
+  ];
+  growths.set(target, runs);
+  Promise.all(runs.map(run => run.finished)).then(() => {
+    growths.delete(target);
+    done?.();
+    runs.forEach(run => run.cancel());
+  }, () => {});
+}
+
+function turnPopover(target, open, done = null) {
+  const {look, motion} = styleOf(target);
+  if (look.open === 'unfold') turnUnfold(target, open, done);
+  else grow(target, open, `left ${target.dataset.lSide === 'above' ? 'bottom' : 'top'}`, {fade: motion.menuOut, span: motion.menuIn}, done);
 }
 
 function closePopover(state, target = state.popover, {returnFocus = true, immediate = false} = {}) {
@@ -323,11 +376,13 @@ function closePopover(state, target = state.popover, {returnFocus = true, immedi
   if (immediate) {
     unfolds.get(target)?.run?.stop();
     unfolds.delete(target);
+    growths.get(target)?.forEach(run => run.cancel());
+    growths.delete(target);
     target.style.clipPath = '';
     finishPopoverClose(state, target, returnFocus);
     return;
   }
-  turnUnfold(target, false, () => finishPopoverClose(state, target, returnFocus));
+  turnPopover(target, false, () => finishPopoverClose(state, target, returnFocus));
 }
 
 function focusPopover(target) {
@@ -350,7 +405,7 @@ function openPopover(state, opener, target) {
     state.openers.set(target, opener);
     state.popover = target;
     opener.setAttribute('aria-expanded', 'true');
-    turnUnfold(target, true);
+    turnPopover(target, true);
     emit(target, 'lithic:open', {opener});
     focusPopover(target);
     return;
@@ -369,7 +424,7 @@ function openPopover(state, opener, target) {
   }
   revealPopover(target);
   anchorOverlay(opener, target, '--lithic-size-popover-anchor-gap', '--lithic-size-popover-anchor-gap');
-  turnUnfold(target, true);
+  turnPopover(target, true);
   emit(target, 'lithic:open', {opener});
   focusPopover(target);
 }
@@ -389,7 +444,7 @@ function cutOf(element, fallback) {
 
 // the control the host names (data-l-opener), else the one that asked, else the focused button
 function morphSource(dialog, opener) {
-  if (dialog.matches('.l-drawer') || reducedMotion(dialog)) return null;
+  if (dialog.matches('.l-drawer') || styleOf(dialog).look.layer || reducedMotion(dialog)) return null;
   const documentRoot = documentFor(dialog);
   const named = dialog.dataset.lOpener ? findById(dialog.getRootNode(), dialog.dataset.lOpener) : null;
   for (const item of [named, opener, documentRoot.activeElement]) {
@@ -529,7 +584,8 @@ function endMorph(dialog) {
   morphs.delete(dialog);
 }
 
-// a side drawer comes in from the window edge: the seam stays straight, the free edge bows
+// a side drawer comes in from the window edge: the seam stays straight, the free edge bows.
+// In the other styles the sheet slides in whole, and never past its place, which would show a gap
 function turnDrawer(dialog, open, done = null) {
   let state = drawers.get(dialog);
   if (!state) {
@@ -541,11 +597,13 @@ function turnDrawer(dialog, open, done = null) {
   const to = open ? 1 : 0;
   const fromReveal = state.reveal;
   const fromBend = fromReveal > 0 && fromReveal < 1 ? state.bend : (open ? 1 : -1);
-  const ease = open ? curves.open : curves.close;
+  const {look, motion} = styleOf(dialog);
+  const ease = !look.layer ? (open ? curves.open : curves.close) : curve(open ? motion.curveMove : motion.curveTint);
   const finish = () => {
     state.run = null;
     state.reveal = to;
     dialog.style.clipPath = '';
+    dialog.style.translate = '';
     dialog.style.removeProperty('--l-scrim-amount');
     done?.();
   };
@@ -554,7 +612,7 @@ function turnDrawer(dialog, open, done = null) {
     return;
   }
   const side = getComputedStyle(dialog).direction === 'rtl' ? 'left' : 'right';
-  const span = (open ? tokens.motion.drawerIn : tokens.motion.drawerOut) * Math.sqrt(Math.abs(to - fromReveal));
+  const span = (open ? motion.drawerIn : motion.drawerOut) * Math.sqrt(Math.abs(to - fromReveal));
   state.run = timeline(dialog, {
     id: 'lithic-drawer',
     duration: span,
@@ -562,7 +620,10 @@ function turnDrawer(dialog, open, done = null) {
       const eased = ease(p);
       state.reveal = fromReveal + (to - fromReveal) * eased;
       state.bend = bendAt(eased, fromBend, open ? 1 : -1);
-      dialog.style.clipPath = clipPath(drawer(dialog.offsetWidth, dialog.offsetHeight, state.reveal, state.bend,
+      if (look.layer) {
+        state.reveal = Math.min(1, state.reveal);
+        dialog.style.translate = `${(side === 'left' ? -100 : 100) * (1 - state.reveal)}%`;
+      } else dialog.style.clipPath = clipPath(drawer(dialog.offsetWidth, dialog.offsetHeight, state.reveal, state.bend,
         tokens.cut.large, tokens.size.drawerCrest, side));
       dialog.style.setProperty('--l-scrim-amount', String(state.reveal));
     },
@@ -789,6 +850,11 @@ function restSwell(placard) {
 
 function swellPlacard(placard, entering, done = null) {
   restSwell(placard);
+  const {look, motion} = styleOf(placard);
+  if (look.layer) {
+    grow(placard, entering, 'center', {fade: motion.effectsFast, span: motion.spatialFast}, done);
+    return;
+  }
   if (reducedMotion(placard)) {
     done?.();
     return;
@@ -949,14 +1015,15 @@ function syncRailSelection(rail) {
     railMarks.set(rail, held);
   }
   const railRect = rail.getBoundingClientRect();
-  const currentRect = current.getBoundingClientRect();
+  let box = current.getBoundingClientRect();
+  const {railMarkWidth, railMarkHeight} = styleOf(rail).size;
+  const glyph = railMarkHeight > 0 && current.querySelector(':scope > .l-glyph')?.getBoundingClientRect();
+  // Material marks the icon alone
+  if (glyph) {
+    box = new DOMRect((box.left + box.right - railMarkWidth) / 2, (glyph.top + glyph.bottom - railMarkHeight) / 2, railMarkWidth, railMarkHeight);
+  }
   selection.hidden = false;
-  held.mark.place({
-    x: currentRect.left - railRect.left,
-    y: currentRect.top - railRect.top,
-    width: currentRect.width,
-    height: currentRect.height,
-  }, current);
+  held.mark.place({x: box.left - railRect.left, y: box.top - railRect.top, width: box.width, height: box.height}, current);
   rail.setAttribute('data-l-selection-ready', '');
 }
 
@@ -1153,6 +1220,14 @@ function initOverlays(root) {
     observer.observe(frame);
     state.frameObservers ||= [];
     state.frameObservers.push(observer);
+  });
+
+  root.addEventListener('lithic:design', () => {
+    root.querySelectorAll('.l-rail').forEach(syncRailSelection);
+    root.querySelectorAll('.l-section-index').forEach(index => {
+      const current = index.querySelector(':scope > a[aria-current="true"]');
+      if (current) markSection(index, current);
+    });
   });
 
   let sectionFrame = 0;

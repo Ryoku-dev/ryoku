@@ -1,5 +1,6 @@
 import {register} from './core.js';
 import {liquidMark, reducedMotion, timeline, wake} from './spatial.js';
+import {styleOf} from './design.js';
 import tokens from './tokens.js';
 
 // key tokens follow ryoku/hub Combos.qtKeyName so a chord reads the way the store binds it
@@ -174,7 +175,7 @@ function raiseWake(slider, previous) {
   const rail = slider.closest('.l-slider-field')?.querySelector('.l-slider-rail');
   const target = sliderFraction(slider);
   const delta = target - previous;
-  if (!rail || delta === 0 || reducedMotion(slider)) return;
+  if (!rail || delta === 0 || reducedMotion(slider) || styleOf(slider).look.slider !== 'wake') return;
   const follow = tokens.motion.wakeFollow;
   const settle = tokens.motion.wakeSettle;
   const old = sliderWakes.get(slider);
@@ -293,6 +294,15 @@ function selectedButton(group, selector, attribute) {
 
 const gliders = new WeakMap();
 
+// Lithic marks the whole tab; the others their label, a short bar, or a plane behind it
+function tabMarkBox({look, size}, tab, height) {
+  const {s1, s4} = tokens.space;
+  if (look.tabMark === 'plane') return {...tab, y: s1, height: height - 2 * s1};
+  if (look.tabMark === 'tab') return null;
+  const width = look.tabMark === 'short' ? s4 : Math.max(0, tab.width - size.tabsLabelExtra);
+  return {x: tab.x + (tab.width - width) / 2, y: height - tokens.size.tabsBlade, width, height: tokens.size.tabsBlade};
+}
+
 function syncGlider(group, selector, attribute, animate = true) {
   const selected = selectedButton(group, selector, attribute);
   if (!selected) return;
@@ -310,11 +320,12 @@ function syncGlider(group, selector, attribute, animate = true) {
   const blade = plane.classList.contains('l-tabs-blade');
   let mark = gliders.get(group);
   if (!mark) {
-    mark = liquidMark(plane, {vertical: false, cut: blade ? tokens.size.tabsBlade / 2 : tokens.cut.small});
+    mark = liquidMark(plane, {vertical: false, slides: blade, cut: blade ? tokens.size.tabsBlade / 2 : tokens.cut.small});
     gliders.set(group, mark);
   }
   const box = blade
-    ? {x, y: group.clientHeight + tokens.size.tabsBaseline - tokens.size.tabsBlade, width: selectedRect.width, height: tokens.size.tabsBlade}
+    ? tabMarkBox(styleOf(group), {x, width: selectedRect.width}, group.clientHeight)
+      ?? {x, y: group.clientHeight + tokens.size.tabsBaseline - tokens.size.tabsBlade, width: selectedRect.width, height: tokens.size.tabsBlade}
     : {x, y: 0, width: selectedRect.width, height: group.clientHeight};
   mark.place(box, selected, {animate});
 }
@@ -993,6 +1004,7 @@ register('controls', root => {
     all(root, '.l-filters').forEach(group => syncGlider(group, '.l-filter', 'aria-pressed'));
     all(root, '.l-tabs[role="tablist"]').forEach(list => syncGlider(list, '.l-tab', 'aria-selected'));
   };
+  root.addEventListener('lithic:design', reglide);
   documentRoot.defaultView?.addEventListener('resize', () => {
     reglide();
     all(root, '.l-disclosure[data-l-open]').forEach(disclosure => setDisclosure(disclosure, true, false));

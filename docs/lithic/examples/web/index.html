@@ -14,6 +14,7 @@
     .pages { display: grid; max-width: 720px; gap: var(--lithic-space-s1); }
     .page-link { --l-fill: transparent; --l-cut: var(--lithic-cut-mid); display: grid; gap: var(--lithic-space-s1); padding: var(--lithic-space-s3) var(--lithic-space-s4); margin-inline: calc(var(--lithic-space-s4) * -1); color: var(--lithic-fg); text-decoration: none; }
     .page-link span + span { color: var(--lithic-fg2); }
+    .style-choice { margin-bottom: var(--lithic-space-s4); }
     .gallery-note { margin-top: var(--lithic-space-s5); color: var(--lithic-fg3); }
   </style>
 </head>
@@ -23,10 +24,16 @@
       <h1 class="l-type-name">Lithic web gallery</h1>
       <p class="l-type-body">Foundations and reusable browser components, rendered from the same Ryoku palette roles as every other Lithic stack.</p>
     </header>
+    <div class="style-choice l-segmented l-cut" role="radiogroup" aria-label="Style">
+      <button class="l-segment" type="button" role="radio" aria-checked="true" data-value="lithic">Lithic</button>
+      <button class="l-segment" type="button" role="radio" aria-checked="false" data-value="material">Material</button>
+      <button class="l-segment" type="button" role="radio" aria-checked="false" data-value="adwaita">Adwaita</button>
+      <button class="l-segment" type="button" role="radio" aria-checked="false" data-value="fluent">Fluent</button>
+    </div>
     <nav class="pages" aria-label="Gallery pages">
       <a class="page-link l-cut l-recipe-hover l-recipe-press l-focus-ring" data-l-hover="transparent" href="foundation.html">
         <span class="l-type-section">Foundation</span>
-        <span class="l-type-body">Roles, type, cuts, state marks and motion.</span>
+        <span class="l-type-body">Roles, type, corners, state marks and motion.</span>
       </a>
       <a class="page-link l-cut l-recipe-hover l-recipe-press l-focus-ring" data-l-hover="transparent" href="controls.html">
         <span class="l-type-section">Controls</span>
@@ -49,8 +56,16 @@
     await Lithic.init(document);
     const query = new URLSearchParams(location.search);
     document.querySelector('#palette-note').textContent = query.has('palette') ? 'Palette from the requested URL' : 'Signature palette';
-    document.querySelectorAll('.page-link').forEach(link => {
+    const links = () => document.querySelectorAll('.page-link').forEach(link => {
       link.search = query.toString();
+    });
+    links();
+    const choice = document.querySelector('.style-choice');
+    choice.querySelector(`[data-value="${document.documentElement.dataset.lithicDesign}"]`)?.click();
+    choice.addEventListener('change', () => {
+      query.set('design', Lithic.setDesign(choice.dataset.value));
+      history.replaceState(null, '', `?${query}`);
+      links();
     });
   </script>
 </body>

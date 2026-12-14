@@ -19,12 +19,12 @@ import (
 	"github.com/ryoku-dev/ryoku/docs/lithic/library/go/palette"
 	"github.com/ryoku-dev/ryoku/docs/lithic/library/go/spatial"
 	"github.com/ryoku-dev/ryoku/docs/lithic/library/go/theme"
-	"github.com/ryoku-dev/ryoku/docs/lithic/library/go/tokens"
 )
 
 // Dialog is a protected, deferred decision surface. With an Origin it grows
 // out of the control that opened it and closes back into it; without one, or
-// under reduced motion, it rises in place.
+// under reduced motion, it rises in place. In a layer style it fades in while it
+// grows a little, whatever opened it.
 type Dialog struct {
 	Open    bool
 	Width   unit.Dp
@@ -35,7 +35,7 @@ type Dialog struct {
 	Origin *DialogOrigin
 
 	scrimTag, blockerTag, faceTag int
-	enter                         anim.Tween
+	enter, grow                   anim.Tween
 	morph                         travel
 	anchored                      bool
 	wasOpen, visible              bool
@@ -43,6 +43,7 @@ type Dialog struct {
 	slabRect                      image.Rectangle
 	focusState                    overlayFocus
 	focusPending                  bool
+	last                          lastLook
 }
 
 // DialogOrigin is the control a dialog grows out of: its rectangle in the
@@ -88,35 +89,37 @@ func (d *Dialog) Dismiss(gtx layout.Context) {
 	}
 }
 
-func (d *Dialog) beginExit(gtx layout.Context) {
+func (d *Dialog) beginExit(gtx layout.Context, th *theme.Theme) {
 	d.Dismiss(gtx)
 	d.wasOpen = false
-	d.startClose(gtx)
+	d.startClose(gtx, th)
 }
 
-func (d *Dialog) startClose(gtx layout.Context) {
+func (d *Dialog) startClose(gtx layout.Context, th *theme.Theme) {
 	if d.anchored {
-		d.morph.run(gtx, 0, tokens.MotionMorph)
+		d.morph.run(gtx, 0, th.Spec().Motion.Morph)
 		return
 	}
-	d.enter.Duration = tokens.MotionDialogOut
-	d.enter.Ease = anim.EaseChisel
+	d.enter.Duration = th.Spec().Motion.DialogOut
+	d.enter.Curve = th.Spec().Motion.Curve
 	d.enter.Set(gtx, 0)
 }
 
 // canGrow reports whether the dialog may grow out of its origin: a control of
 // a plaque's scale, not a whole panel
-func (d *Dialog) canGrow(gtx layout.Context) bool {
-	if d.Origin == nil || d.Preview != StateRest || anim.Reduced() {
+func (d *Dialog) canGrow(gtx layout.Context, th *theme.Theme) bool {
+	if d.Origin == nil || d.Preview != StateRest || anim.Reduced() || th.Spec().Look.Layer {
 		return false
 	}
 	bounds := d.Origin.Bounds
-	return !bounds.Empty() && bounds.Dx() <= gtx.Dp(tokens.SizeDialogWidth) && bounds.Dy() <= gtx.Dp(tokens.SizePlaqueHeight*4)
+	return !bounds.Empty() && bounds.Dx() <= dp(gtx, th.Spec().Size.DialogWidth) && bounds.Dy() <= dp(gtx, th.Spec().Size.PlaqueHeight*4)
 }
 
 // Layout draws a title, body, and start-aligned action row above a swallowing scrim.
 func (d *Dialog) Layout(gtx layout.Context, th *theme.Theme, title string, body layout.Widget, actions ...layout.Widget) layout.Dimensions {
 	window := gtx.Constraints.Max
+	spec := th.Spec()
+	layered, motion := spec.Look.Layer, &spec.Motion
 	opening := d.Open && (!d.wasOpen || !d.visible)
 	closing := !d.Open && d.wasOpen
 	if opening {
@@ -126,20 +129,26 @@ func (d *Dialog) Layout(gtx layout.Context, th *theme.Theme, title string, body 
 		d.closed = false
 		d.focusPending = d.Preview == StateRest
 		if !reopening {
-			d.anchored = d.canGrow(gtx)
+			d.anchored = d.canGrow(gtx, th)
 			d.morph.snap(0)
 		}
 		if d.anchored {
-			d.morph.run(gtx, 1, tokens.MotionMorph)
+			d.morph.run(gtx, 1, th.Spec().Motion.Morph)
 		} else {
 			d.morph.snap(1)
-			d.enter = anim.Tween{Duration: tokens.MotionDialogIn, Ease: anim.EaseChisel}
+			d.enter = anim.Tween{Duration: motion.DialogIn, Curve: motion.Curve}
+			d.grow = anim.Tween{Duration: motion.DialogIn, Curve: motion.CurveOpen}
+			if layered {
+				d.enter.Duration, d.enter.Curve = motion.Effects, motion.CurveTint
+			}
 			d.enter.Set(gtx, 0)
 			d.enter.Set(gtx, 1)
+			d.grow.Set(gtx, 0)
+			d.grow.Set(gtx, 1)
 		}
 	}
 	if closing {
-		d.startClose(gtx)
+		d.startClose(gtx, th)
 		if d.Opener != nil {
 			gtx.Execute(key.FocusCmd{Tag: d.Opener})
 		}
@@ -158,7 +167,7 @@ func (d *Dialog) Layout(gtx layout.Context, th *theme.Theme, title string, body 
 			}
 			press, ok := value.(pointer.Event)
 			if ok && !press.Position.Round().In(d.slabRect) {
-				d.beginExit(gtx)
+				d.beginExit(gtx, th)
 			}
 		}
 	} else {
@@ -198,17 +207,20 @@ func (d *Dialog) Layout(gtx layout.Context, th *theme.Theme, title string, body 
 		d.Origin.hidden = d.anchored && !settled
 	}
 
-	margin := gtx.Dp(tokens.SizeDialogMargin)
+	margin := dp(gtx, th.Spec().Size.DialogMargin)
 	dialogWidth := d.Width
 	if dialogWidth <= 0 {
-		dialogWidth = unit.Dp(tokens.SizeDialogWidth)
+		dialogWidth = unit.Dp(th.Spec().Size.DialogWidth)
 	}
 	width := min(gtx.Dp(dialogWidth), max(0, window.X-2*margin))
-	padding := gtx.Dp(tokens.SizeDialogPadding)
+	padding := dp(gtx, th.Spec().Size.DialogPadding)
 	innerWidth := max(0, width-2*padding)
 	maxInnerHeight := max(0, window.Y-2*margin-2*padding)
 
 	insideContext := overlayContentContext(gtx)
+	if layered {
+		insideContext = within(insideContext, th, th.R.Paint(spec.Paint.Dialog), false)
+	}
 	if d.Open {
 		d.focusState = overlayFocus{parent: overlayFocusOf(gtx)}
 		insideContext.Values[overlayFocusValue] = &d.focusState
@@ -229,7 +241,7 @@ func (d *Dialog) Layout(gtx layout.Context, th *theme.Theme, title string, body 
 			call := record.Stop()
 			if height := int(float64(dimensions.Size.Y)*shown + .5); height > 0 {
 				area := clip.Rect{Max: image.Pt(dimensions.Size.X, height)}.Push(gtx.Ops)
-				offset := op.Offset(image.Pt(0, int(float64(gtx.Dp(tokens.SizeDialogExitTravel))*(1-shown)+.5))).Push(gtx.Ops)
+				offset := op.Offset(image.Pt(0, int(float64(dp(gtx, th.Spec().Size.DialogExitTravel))*(1-shown)+.5))).Push(gtx.Ops)
 				call.Add(gtx.Ops)
 				offset.Pop()
 				area.Pop()
@@ -237,25 +249,28 @@ func (d *Dialog) Layout(gtx layout.Context, th *theme.Theme, title string, body 
 			return dimensions
 		}
 	}
-	insideRecord := op.Record(gtx.Ops)
+	titleStyle := th.T.Sentence
+	if layered {
+		titleStyle = th.T.Section
+	}
 	children := make([]layout.FlexChild, 0, 5)
 	if title != "" {
 		children = append(children,
 			layout.Rigid(reveal(0.53, func(gtx layout.Context) layout.Dimensions {
-				return Label{Style: th.T.Sentence, Color: th.R.Fg, MaxLines: 2}.Layout(gtx, th, title)
+				return Label{Style: titleStyle, Color: th.R.Paint(spec.Paint.DialogTitle), MaxLines: 2}.Layout(gtx, th, title)
 			})),
-			layout.Rigid(layout.Spacer{Height: unit.Dp(tokens.SizeDialogTitleGap)}.Layout),
+			layout.Rigid(layout.Spacer{Height: unit.Dp(th.Spec().Size.DialogTitleGap)}.Layout),
 		)
 	}
 	children = append(children, layout.Rigid(reveal(0.63, body)))
 	if len(actions) > 0 {
 		children = append(children,
-			layout.Rigid(layout.Spacer{Height: unit.Dp(tokens.SizeDialogActionsGap)}.Layout),
+			layout.Rigid(layout.Spacer{Height: unit.Dp(th.Spec().Size.DialogActionsGap)}.Layout),
 			layout.Rigid(reveal(0.74, func(gtx layout.Context) layout.Dimensions {
 				row := make([]layout.FlexChild, 0, len(actions)*2-1)
 				for index, action := range actions {
 					if index > 0 {
-						row = append(row, layout.Rigid(layout.Spacer{Width: unit.Dp(tokens.SizeDialogActionGap)}.Layout))
+						row = append(row, layout.Rigid(layout.Spacer{Width: unit.Dp(th.Spec().Size.DialogActionGap)}.Layout))
 					}
 					row = append(row, layout.Rigid(action))
 				}
@@ -263,8 +278,18 @@ func (d *Dialog) Layout(gtx layout.Context, th *theme.Theme, title string, body 
 			})),
 		)
 	}
-	insideDimensions := layout.Flex{Axis: layout.Vertical}.Layout(insideContext, children...)
-	insideCall := insideRecord.Stop()
+	inside := func(gtx layout.Context) layout.Dimensions {
+		return layout.Flex{Axis: layout.Vertical}.Layout(gtx, children...)
+	}
+	var insideDimensions layout.Dimensions
+	var insideCall op.CallOp
+	if layered {
+		insideDimensions, insideCall = d.last.layout(insideContext, d.Open, inside)
+	} else {
+		insideRecord := op.Record(gtx.Ops)
+		insideDimensions = inside(insideContext)
+		insideCall = insideRecord.Stop()
+	}
 	if d.Open {
 		// a dialog that opened with nothing inside it focused hands focus to
 		// its first control once the content has had a frame to take it; a
@@ -283,7 +308,7 @@ func (d *Dialog) Layout(gtx layout.Context, th *theme.Theme, title string, body 
 				break
 			}
 			if keyEvent, ok := value.(key.Event); ok && keyEvent.State == key.Press {
-				d.beginExit(gtx)
+				d.beginExit(gtx, th)
 			}
 		}
 	}
@@ -292,17 +317,17 @@ func (d *Dialog) Layout(gtx layout.Context, th *theme.Theme, title string, body 
 	x := (window.X - width) / 2
 	baseY := (window.Y - height) / 2
 	y := baseY
-	if !d.anchored {
-		travel := gtx.Dp(tokens.SizeDialogEnterTravel)
+	if !d.anchored && !layered {
+		travel := dp(gtx, th.Spec().Size.DialogEnterTravel)
 		if !d.Open {
-			travel = gtx.Dp(tokens.SizeDialogExitTravel)
+			travel = dp(gtx, th.Spec().Size.DialogExitTravel)
 		}
 		y += int(float32(travel) * (1 - progress))
 	}
 	d.slabRect = image.Rect(x, y, x+width, y+height)
 
 	overlay := op.Record(gtx.Ops)
-	opacity := paint.PushOpacity(gtx.Ops, progress)
+	opacity := paint.PushOpacity(gtx.Ops, min(max(progress, 0), 1))
 	overlayBounds := image.Rect(-overlayExtent, -overlayExtent, overlayExtent, overlayExtent)
 	if d.Preview != StateRest {
 		overlayBounds = image.Rectangle{Max: window}
@@ -314,7 +339,7 @@ func (d *Dialog) Layout(gtx layout.Context, th *theme.Theme, title string, body 
 		event.Op(gtx.Ops, &d.blockerTag)
 	}
 	catcher.Pop()
-	scrim := palette.SRGBAlpha(th.R.Scrim, th.R.Ground, 1)
+	scrim := palette.SRGBAlpha(th.R.Scrim, under(gtx, th), 1)
 	if d.anchored {
 		// the scrim follows the card's progress
 		scrimOpacity := paint.PushOpacity(gtx.Ops, float32(0.94*m))
@@ -323,17 +348,21 @@ func (d *Dialog) Layout(gtx layout.Context, th *theme.Theme, title string, body 
 	} else {
 		FillCut(gtx.Ops, overlayBounds, 0, scrim)
 	}
-	cut := gtx.Dp(th.Cut.Large)
 	if morphing || settled {
-		d.drawFace(gtx, th, m, cut, insideCall, padding)
+		d.drawFace(gtx, th, m, dp(gtx, spec.Corner.Dialog), insideCall, padding)
 	} else {
 		offset := op.Offset(image.Pt(x, y)).Push(gtx.Ops)
 		bounds := image.Rect(0, 0, width, height)
-		Fill(gtx, th, bounds, cut, th.R.Stone4)
-		Stroke(gtx, th, bounds, cut, max(1, gtx.Dp(tokens.SizeHairline)), th.R.Vein)
+		scale, middle := lerp32(spec.Size.DialogScaleRatio, 1, d.grow.Value(gtx)), f32.Pt(float32(width)/2, float32(height)/2)
+		scaled := op.Affine(f32.Affine2D{}.Scale(middle, f32.Pt(scale, scale))).Push(gtx.Ops)
+		drawOverlay(gtx, th, bounds, spec.Corner.Dialog, spec.Paint.Dialog, spec.Paint.DialogStroke, spec.Shadow.Dialog, 1)
 		contentOffset := op.Offset(image.Pt(padding, padding)).Push(gtx.Ops)
 		insideCall.Add(gtx.Ops)
 		contentOffset.Pop()
+		if layered && !d.Open {
+			blockInput(gtx, bounds.Max, &d.blockerTag)
+		}
+		scaled.Pop()
 		offset.Pop()
 	}
 	opacity.Pop()
@@ -360,14 +389,14 @@ func (d *Dialog) drawFace(gtx layout.Context, th *theme.Theme, m float64, cut in
 	card := d.slabRect
 	from := spatial.Face{Box: boxOf(origin.Bounds), Cut: float64(origin.Cut)}
 	to := spatial.Face{Box: boxOf(card), Cut: float64(cut)}
-	face := spatial.Morph(from, to, m, float64(gtx.Dp(tokens.SizeMorphBow)))
-	path, corners, round := shapeOutline(gtx, th, face.Box, face.Cut, face.Bow, face.Soften)
+	face := spatial.Morph(from, to, m, float64(dp(gtx, th.Spec().Size.MorphBow)))
+	path, corner, round := shapeOutline(gtx, th, face.Box, face.Cut, face.Bow, face.Soften)
 	fill := origin.Fill
 	if fill.A == 0 {
 		fill = palette.WithAlpha(th.R.Stone4, 0)
 	}
 	fillSpatial(gtx.Ops, path, f32.Point{}, palette.Mix(fill, th.R.Stone4, float32(m)))
-	innerBox, innerCorners := spatial.Inset(face.Box, corners, float64(max(1, gtx.Dp(tokens.SizeHairline))), round)
+	innerBox, innerCorners := spatial.Inset(face.Box, corner, float64(max(1, dp(gtx, th.Spec().Size.Hairline))), round)
 	inner := spatial.Outline(innerBox, innerCorners, spatial.EvenEdges(face.Bow), face.Soften, round)
 	strokeSpatial(gtx.Ops, path, inner, f32.Point{}, palette.WithAlpha(th.R.Vein, float32(m)))
 

@@ -53,8 +53,20 @@ type Roles struct {
 	// Material path.
 	Container   color.NRGBA
 	OnContainer color.NRGBA
-	Dark        bool
-	Source      string
+	// The rest of Material's roles, which the round styles paint with: a second accent and
+	// its ink, the third accent's soft tone, the primary's, and the inverse plane of a
+	// message. On Lithic's ladder they fall back to its own ink and planes.
+	Secondary          color.NRGBA
+	SecondaryInk       color.NRGBA
+	AccentContainer    color.NRGBA
+	AccentContainerInk color.NRGBA
+	PrimaryContainer   color.NRGBA
+	Inverse            color.NRGBA
+	InverseInk         color.NRGBA
+	InverseAccent      color.NRGBA
+	White              color.NRGBA
+	Dark               bool
+	Source             string
 
 	mineralTone float64
 	// fieldJasper is the toned jasper the failed field takes its hue from when the

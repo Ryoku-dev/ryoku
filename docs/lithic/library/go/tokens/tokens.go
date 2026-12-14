@@ -40,6 +40,7 @@ const (
 )
 
 const (
+	SizeBadgeDot                   = 6
 	SizeBladeIndeterminateFraction = 0.25
 	SizeBladeMarker                = 2
 	SizeBladeMeterAlertAt          = 0.9
@@ -55,6 +56,7 @@ const (
 	SizeBrandPointerFarRatio       = 0.31
 	SizeBrandPointerMidRatio       = 0.14
 	SizeBrandPointerNearRatio      = 0.06
+	SizeCardInset                  = 21
 	SizeCatalogueDialogWidth       = 720
 	SizeCatalogueGridGap           = 4
 	SizeCatalogueTileHeight        = 128
@@ -75,6 +77,7 @@ const (
 	SizeDialogExitTravel           = 8
 	SizeDialogMargin               = 16
 	SizeDialogPadding              = 34
+	SizeDialogScaleRatio           = 1
 	SizeDialogTitleGap             = 21
 	SizeDialogWidth                = 520
 	SizeDraftAsideBelow            = 600
@@ -90,10 +93,12 @@ const (
 	SizeEmptyIcon                  = 30
 	SizeFactsLabelWidth            = 140
 	SizeFactsRowHeight             = 44
+	SizeFilterCheck                = 0
 	SizeFilterCountGap             = 6
 	SizeFilterGap                  = 4
 	SizeFilterHeight               = 32
 	SizeFilterInset                = 13
+	SizeFilterStroke               = 0
 	SizeFlakeHeightRatio           = 0.7
 	SizeFlakeNominal               = 9
 	SizeFlakeOutline               = 1.5
@@ -131,12 +136,19 @@ const (
 	SizeMenuIconGap                = 12
 	SizeMenuInset                  = 16
 	SizeMenuItem                   = 40
+	SizeMenuItemGap                = 0
+	SizeMenuItemInset              = 4
 	SizeMenuPaddingVertical        = 6
 	SizeMenuShortcutGap            = 13
 	SizeMenuVisibleItemsCount      = 10.5
 	SizeMenuWidthMax               = 360
 	SizeMenuWidthMin               = 220
 	SizeMorphBow                   = 19
+	SizeNavBar                     = 0
+	SizeNavGap                     = 12
+	SizeNavHeight                  = 40
+	SizeNavIcon                    = 20
+	SizeNavInset                   = 12
 	SizeNewPlaqueHeight            = 52
 	SizeNewPlaqueHeightCompact     = 40
 	SizeNewPlaqueIcon              = 21
@@ -144,6 +156,7 @@ const (
 	SizeNewPlaqueLabelGap          = 2
 	SizeNewPlaqueWidth             = 62
 	SizeNewPlaqueWidthCompact      = 48
+	SizeOpenScaleRatio             = 1
 	SizePaneBodyGap                = 8
 	SizePaneDecorStrip             = 32
 	SizePaneGap                    = 8
@@ -152,6 +165,7 @@ const (
 	SizePickerArrow                = 20
 	SizePickerArrowGap             = 10
 	SizePickerHeight               = 44
+	SizePickerHeightRow            = 44
 	SizePickerInset                = 14
 	SizePickerWidthMin             = 160
 	SizePinnedTileMinHeight        = 154
@@ -176,9 +190,12 @@ const (
 	SizePlaqueIconSmall            = 17
 	SizePlaqueInset                = 18
 	SizePlaqueInsetSmall           = 13
+	SizePlaqueWidthMin             = 0
 	SizePopoverAnchorGap           = 8
 	SizePopoverEnterTravel         = 6
 	SizePopoverExitTravel          = 4
+	SizeProgressGap                = 0
+	SizeProgressStop               = 0
 	SizeRailBottomColumns          = 5
 	SizeRailBottomHeight           = 64
 	SizeRailDestinationCompact     = 48
@@ -191,15 +208,24 @@ const (
 	SizeRailHomeTop                = 16
 	SizeRailItemBottomInset        = 16
 	SizeRailItemLabelGap           = 5
+	SizeRailMarkHeight             = 0
+	SizeRailMarkWidth              = 0
 	SizeRailMedium                 = 72
 	SizeRailNewYExpanded           = 168
 	SizeRailNewYMedium             = 152
 	SizeRailStartExpanded          = 96
 	SizeRailStartMedium            = 88
 	SizeRailTileGap                = 8
+	SizeRowControlGap              = 21
+	SizeRowDivider                 = 1
+	SizeRowHeight                  = 44
+	SizeRowHeightTall              = 44
+	SizeRowInset                   = 8
 	SizeRowListGap                 = 4
 	SizeRowListWheelNotch          = 120
+	SizeRowPadding                 = 4
 	SizeScrollThumb                = 3
+	SizeScrollThumbInset           = 0
 	SizeScrollThumbMin             = 12
 	SizeSearchClear                = 32
 	SizeSearchClearInset           = 6
@@ -213,8 +239,12 @@ const (
 	SizeSectionIndexRow            = 48
 	SizeSectionIndexRowGap         = 4
 	SizeSectionIndexWidth          = 200
+	SizeSectionInset               = 0
+	SizeSegmentGap                 = 0
 	SizeSegmentHeight              = 36
+	SizeSegmentHeightRow           = 36
 	SizeSegmentInset               = 4
+	SizeSegmentLabelInset          = 21
 	SizeSettingsChoiceMin          = 240
 	SizeSettingsControlMax         = 320
 	SizeSettingsDetailGap          = 2
@@ -233,16 +263,22 @@ const (
 	SizeSlabBelow                  = 21
 	SizeSlabInset                  = 21
 	SizeSlabTitleGap               = 13
+	SizeSliderGap                  = 0
 	SizeSliderHandleHeight         = 20
+	SizeSliderHandlePress          = 8
 	SizeSliderHandleWidth          = 8
 	SizeSliderHeight               = 32
+	SizeSliderInnerCorner          = 0
 	SizeSliderKeyboardStep         = 0.05
+	SizeSliderKnobInner            = 0
+	SizeSliderStop                 = 0
 	SizeSliderTrack                = 6
 	SizeSliderWidth                = 160
 	SizeSplitPlaqueGap             = 2
 	SizeSplitPlaqueMoreWidth       = 40
 	SizeStepperGap                 = 8
 	SizeStepperUnitGap             = 4
+	SizeSwatch                     = 44
 	SizeTabletHeight               = 56
 	SizeTabletHeightCompact        = 48
 	SizeTabletInsetLeft            = 16
@@ -258,16 +294,27 @@ const (
 	SizeTabsMaxCount               = 5
 	SizeTextFieldDefaultWidth      = 240
 	SizeTextFieldHeight            = 44
+	SizeTextFieldHeightRow         = 44
 	SizeTextFieldHelpGap           = 4
+	SizeTextFieldHelpInset         = 0
 	SizeTextFieldInset             = 14
+	SizeTextFieldInsetRow          = 14
 	SizeTextFieldLabelGap          = 4
+	SizeTextFieldLine              = 0
+	SizeTextFieldLineFocus         = 0
 	SizeTextFieldSecretAction      = 32
 	SizeTextFieldSecretInset       = 6
 	SizeTextFieldStroke            = 1
+	SizeTextFieldStrokeFocus       = 1
+	SizeToggleCheck                = 0
+	SizeToggleHalo                 = 0
 	SizeToggleHeight               = 22
 	SizeToggleInset                = 4
 	SizeToggleKnob                 = 14
+	SizeToggleKnobOn               = 14
+	SizeToggleKnobPress            = 14
 	SizeToggleLabelGap             = 8
+	SizeToggleStroke               = 1
 	SizeToggleWidth                = 40
 	SizeTooltipAnchorGap           = 8
 	SizeTooltipPaddingHorizontal   = 8
@@ -286,6 +333,7 @@ const (
 	SizeWorkingFlakeGapRatio       = 0.1
 	SizeWorkingFlakeHeightRatio    = 0.5
 	SizeWorkingFlakeWidthRatio     = 0.2
+	SizeWorkingStroke              = 0
 )
 
 const (
@@ -297,6 +345,9 @@ const (
 	MotionDrawerOut     time.Duration = 480 * time.Millisecond
 	MotionDropdownIn    time.Duration = 440 * time.Millisecond
 	MotionDropdownOut   time.Duration = 380 * time.Millisecond
+	MotionEffects       time.Duration = 160 * time.Millisecond
+	MotionEffectsFast   time.Duration = 120 * time.Millisecond
+	MotionEffectsSlow   time.Duration = 320 * time.Millisecond
 	MotionField         time.Duration = 320 * time.Millisecond
 	MotionFocusIn       time.Duration = 120 * time.Millisecond
 	MotionFocusOut      time.Duration = 100 * time.Millisecond
@@ -315,9 +366,15 @@ const (
 	MotionPlacardOut    time.Duration = 220 * time.Millisecond
 	MotionPress         time.Duration = 90 * time.Millisecond
 	MotionRevealStagger time.Duration = 40 * time.Millisecond
+	MotionRippleFade    time.Duration = 0 * time.Millisecond
+	MotionRippleGrow    time.Duration = 0 * time.Millisecond
 	MotionSeal          time.Duration = 1480 * time.Millisecond
 	MotionSelect        time.Duration = 240 * time.Millisecond
+	MotionSpatial       time.Duration = 320 * time.Millisecond
+	MotionSpatialFast   time.Duration = 240 * time.Millisecond
+	MotionSpatialSlow   time.Duration = 540 * time.Millisecond
 	MotionSweep         time.Duration = 1280 * time.Millisecond
+	MotionSwitchMove    time.Duration = 240 * time.Millisecond
 	MotionTooltipDelay  time.Duration = 600 * time.Millisecond
 	MotionTooltipIn     time.Duration = 300 * time.Millisecond
 	MotionUnfold        time.Duration = 200 * time.Millisecond
@@ -331,9 +388,15 @@ var MotionCurve = [4]float32{0.2, 0, 0, 1}
 
 var MotionCurveClose = [4]float32{0.55, 0.02, 0.72, 0.55}
 
+var MotionCurveMark = [4]float32{0.2, 0, 0, 1}
+
 var MotionCurveMorph = [4]float32{0.28, 0.11, 0.22, 1}
 
+var MotionCurveMove = [4]float32{0.2, 0, 0, 1}
+
 var MotionCurveOpen = [4]float32{0.23, 0.72, 0.28, 1}
+
+var MotionCurveTint = [4]float32{0.2, 0, 0, 1}
 
 const (
 	AlphaDisabled    float32 = 0.5
@@ -342,6 +405,7 @@ const (
 	AlphaHoverInk    float32 = 0.1
 	AlphaHoverPlane  float32 = 0.06
 	AlphaOnSel2      float32 = 0.2
+	AlphaPressFill   float32 = 0
 	AlphaPressPlane  float32 = 0.06
 	AlphaPressRow    float32 = 0.08
 	AlphaScrimDark   float32 = 0.62

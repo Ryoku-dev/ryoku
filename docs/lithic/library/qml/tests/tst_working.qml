@@ -34,6 +34,8 @@ Item {
         when: windowShown
 
         function test_theSealTurnsOnlyWhileWorkIsLive() {
+            if (Lithic.style.look.layer)
+                skip("Lithic's own look");
             if (Lithic.reduceMotion)
                 skip("reduced motion holds a still seal");
             const before = spinner._phase;

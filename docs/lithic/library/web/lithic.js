@@ -6,8 +6,11 @@ import './controls.js';
 import './segmented.js';
 import './lists.js';
 import './overlays.js';
+import './ripple.js';
 
 export * from './core.js';
 export {showDialog, hideDialog} from './overlays.js';
 export {liquidMark, reducedMotion} from './spatial.js';
+export {styleOf} from './design.js';
+export {SpringTo, springAt} from './spring.js';
 export default Lithic;

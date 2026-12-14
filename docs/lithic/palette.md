@@ -124,8 +124,9 @@ Dark and light take the signature table for the mode and contrast as it
 stands: `signature.dark`, `darkHigh`, `light` or `lightHigh` in
 `tokens.json` (`Lithic.qml:562-571`). It is the ryoku.dev palette: black
 paper with bone ink in dark, warm grey paper in light, and the orange sun as
-both the accent (`sel`) and the action (`gold`). Every style wears it the
-same way (`Lithic.qml:719-735`). The paper is the whole window: `ground`,
+both the accent (`sel`) and the action (`gold`). Only Lithic wears it as it
+stands; Material, Adwaita and Fluent wear the same colours as Material roles
+([material/palette.md](../material/palette.md#7-ryokus-own-colours)). The paper is the whole window: `ground`,
 `stone1`, `stone2` and `slab` are one tone, and only `stone3`, `stone4` and
 `field` step off it.
 

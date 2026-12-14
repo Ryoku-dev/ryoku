@@ -23,8 +23,10 @@ The rule is [styles.md](styles.md).
       `theme.colours` says so, and changes at once.
 - [ ] On Ryoku's colours nothing of the wallpaper shows, even while a
       wallpaper palette exists.
-- [ ] Switching the style never changes the colours; switching the colours
-      never changes the shapes.
+- [ ] Switching the style never changes which colours you chose, only the role
+      each part wears; switching the colours never changes the shapes.
+- [ ] No surface sets a radius or a colour value, or names a style: it names a
+      part ([styles.md](styles.md#what-an-app-names)).
 - [ ] Dark and light both work in both colour sources and follow the
       desktop's mode (Dark, Light, Automatic, Sun).
 - [ ] It has no style or colour picker of its own; at most it links to

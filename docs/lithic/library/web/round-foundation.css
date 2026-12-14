@@ -1,0 +1,94 @@
+/* The shared planes, rings and marks as Material, Adwaita and Fluent draw them: rounded, with the
+   stroke as a border and nothing cut, ruled or hatched. */
+/* a page is a pane, so a card that is lighter than the pane shows on it */
+:where([data-lithic-design]:not([data-lithic-design="lithic"])):root,
+:where(:root[data-lithic-design]:not([data-lithic-design="lithic"])) body {
+  background: var(--lithic-paint-pane);
+}
+
+@container style(--l-look-layer: true) {
+  .l-cut::after,
+  .l-cut::before {
+    border-radius: var(--l-actual-tl) var(--l-actual-tr) var(--l-actual-br) var(--l-actual-bl);
+  }
+
+  .l-cut::before {
+    background: none;
+    border: var(--l-stroke-width) solid var(--l-stroke);
+  }
+
+  .l-filter::after,
+  .l-tab::before,
+  .l-slider-field::after {
+    background: none;
+    border: var(--l-ring-width) solid var(--lithic-paint-focus);
+    border-radius: calc(var(--l-ring-cut) + var(--l-ring-width) + var(--l-ring-gap));
+  }
+
+  .l-focus-ring::before {
+    --l-focus-out: calc(var(--l-focus-width) + var(--l-focus-offset));
+    background: none;
+    border: var(--l-focus-width) solid var(--lithic-paint-focus);
+    border-radius: calc(var(--l-focus-base-tl) + var(--l-focus-out)) calc(var(--l-focus-base-tr) + var(--l-focus-out))
+      calc(var(--l-focus-base-br) + var(--l-focus-out)) calc(var(--l-focus-base-bl) + var(--l-focus-out));
+  }
+
+  .l-notch::before,
+  .l-icon-plaque-notch {
+    border: 0;
+    background: var(--l-notch-color, var(--lithic-vein));
+    width: var(--lithic-size-badge-dot);
+    height: var(--lithic-size-badge-dot);
+    border-radius: var(--lithic-corner-badge);
+  }
+
+  .l-blade {
+    background: var(--lithic-paint-progress-rest);
+    border-radius: var(--lithic-corner-progress);
+  }
+
+  .l-blade::after {
+    --l-blade-fill: var(--l-tone-color, var(--lithic-paint-progress));
+    border-radius: inherit;
+  }
+
+  /* a dot in the room the Lithic mark takes */
+  .l-flake {
+    inline-size: var(--l-flake-height);
+    margin-inline: calc((var(--l-flake-width) - var(--l-flake-height)) / 2);
+  }
+
+  .l-flake,
+  .l-flake[data-tone="idle"]::after {
+    border-radius: 50%;
+  }
+
+  .l-hatch {
+    background-image: none;
+  }
+
+  .l-recipe-hover:not([aria-disabled="true"]):not(:disabled):is(:hover, [data-l-state="hover"]):not([data-l-hover]) {
+    --l-fill: color-mix(in srgb, var(--lithic-fg) calc(var(--lithic-alpha-hover-fill) * 100%), var(--l-hover-fill));
+  }
+
+  .l-recipe-hover[data-l-hover="plane"]:not([aria-disabled="true"]):not(:disabled):is(:hover, [data-l-state="hover"]) {
+    --l-fill: var(--l-hover-plane, color-mix(in srgb, var(--lithic-fg) calc(var(--lithic-alpha-hover-ink) * 100%), transparent));
+  }
+}
+
+/* ripple.js puts it in a part while the part is held: over its plane, under its words */
+.l-ripple {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  overflow: hidden;
+  border-radius: inherit;
+  pointer-events: none;
+}
+
+.l-ripple > span {
+  position: absolute;
+  border-radius: 50%;
+  background: radial-gradient(closest-side, currentColor 80%, transparent);
+  opacity: var(--lithic-alpha-press-fill);
+}

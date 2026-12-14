@@ -18,7 +18,6 @@ import (
 	"github.com/ryoku-dev/ryoku/docs/lithic/library/go/palette"
 	"github.com/ryoku-dev/ryoku/docs/lithic/library/go/symbols"
 	"github.com/ryoku-dev/ryoku/docs/lithic/library/go/theme"
-	"github.com/ryoku-dev/ryoku/docs/lithic/library/go/tokens"
 )
 
 var iconMenuCheck = Icon(symbols.Check)
@@ -261,20 +260,25 @@ func (m *Menu) Layout(gtx layout.Context, th *theme.Theme, items []MenuItem) lay
 			break
 		}
 	}
-	padding := gtx.Dp(tokens.SizeMenuPaddingVertical)
-	rowHeight := max(1, gtx.Dp(tokens.SizeMenuItem))
+	padding := dp(gtx, th.Spec().Size.MenuPaddingVertical)
+	rowHeight := max(1, dp(gtx, th.Spec().Size.MenuItem))
 	if len(m.offsets) != len(items)+1 {
 		m.offsets = make([]int, len(items)+1)
 	}
 	m.offsets[0] = 0
+	spec := th.Spec()
+	layered, gap := spec.Look.Layer, dp(gtx, spec.Size.MenuItemGap)
 	for index, item := range items {
 		height := rowHeight
 		if item.Divider {
-			height = 2*gtx.Dp(th.Sp.S2) + max(1, gtx.Dp(tokens.SizeHairline))
+			height = 2*gtx.Dp(th.Sp.S2) + hairline(gtx, th)
+		}
+		if index > 0 {
+			height += gap
 		}
 		m.offsets[index+1] = m.offsets[index] + height
 	}
-	height := min(gtx.Constraints.Max.Y, 2*padding+min(m.offsets[len(items)], gtx.Dp(unit.Dp(tokens.SizeMenuVisibleItemsCount*tokens.SizeMenuItem))))
+	height := min(gtx.Constraints.Max.Y, 2*padding+min(m.offsets[len(items)], dp(gtx, spec.Size.MenuVisibleItemsCount*(spec.Size.MenuItem+spec.Size.MenuItemGap))))
 	height = max(0, height)
 	previousViewport := m.viewport
 	m.viewport = max(0, height-2*padding)
@@ -300,6 +304,10 @@ func (m *Menu) Layout(gtx layout.Context, th *theme.Theme, items []MenuItem) lay
 	gtx.Constraints.Min.Y = height
 	gtx.Constraints.Max.Y = height
 
+	face, outside := th.R.Paint(spec.Paint.Menu), gtx
+	if layered {
+		gtx = within(gtx, th, face, false)
+	}
 	content := op.Record(gtx.Ops)
 	for {
 		if _, ok := gtx.Event(pointer.Filter{Target: &m.scrollTag, Kinds: pointer.Scroll, ScrollX: pointer.ScrollRange{Min: -overlayExtent, Max: overlayExtent}, ScrollY: pointer.ScrollRange{Min: -overlayExtent, Max: overlayExtent}}); !ok {
@@ -309,24 +317,26 @@ func (m *Menu) Layout(gtx layout.Context, th *theme.Theme, items []MenuItem) lay
 	scrollArea := clip.Rect(image.Rectangle{Max: gtx.Constraints.Max}).Push(gtx.Ops)
 	event.Op(gtx.Ops, &m.scrollTag)
 	scrollArea.Pop()
-	dimensions := layout.Inset{Top: unit.Dp(tokens.SizeMenuPaddingVertical), Bottom: unit.Dp(tokens.SizeMenuPaddingVertical)}.Layout(gtx, func(gtx layout.Context) layout.Dimensions {
+	dimensions := layout.Inset{Top: unit.Dp(th.Spec().Size.MenuPaddingVertical), Bottom: unit.Dp(th.Spec().Size.MenuPaddingVertical)}.Layout(gtx, func(gtx layout.Context) layout.Dimensions {
 		m.list.Axis = layout.Vertical
+		m.list.Gap = gap
 		m.list.Layout(gtx, len(items), func(gtx layout.Context, index int) layout.Dimensions {
 			item := items[index]
+			corner := menuItemCorners(gtx, th, index == 0, index == len(items)-1, item.Checked)
 			if m.enabled(index) {
 				// Register the destination's keys in the same frame as a lazy focus jump.
 				m.handleItemKeys(gtx, index)
 			}
 			if item.Divider {
-				return layout.Inset{Top: th.Sp.S2, Bottom: th.Sp.S2, Left: unit.Dp(tokens.SizeMenuDividerInset), Right: unit.Dp(tokens.SizeMenuDividerInset)}.Layout(gtx, func(gtx layout.Context) layout.Dimensions {
+				return layout.Inset{Top: th.Sp.S2, Bottom: th.Sp.S2, Left: unit.Dp(th.Spec().Size.MenuDividerInset), Right: unit.Dp(th.Spec().Size.MenuDividerInset)}.Layout(gtx, func(gtx layout.Context) layout.Dimensions {
 					width := gtx.Constraints.Max.X
-					height := max(1, gtx.Dp(tokens.SizeHairline))
+					height := max(1, dp(gtx, th.Spec().Size.Hairline))
 					FillCut(gtx.Ops, image.Rect(0, 0, width, height), 0, th.R.Vein)
 					return layout.Dimensions{Size: image.Pt(width, height)}
 				})
 			}
 			row := func(gtx layout.Context) layout.Dimensions {
-				height := gtx.Dp(tokens.SizeMenuItem)
+				height := dp(gtx, th.Spec().Size.MenuItem)
 				gtx.Constraints.Min.Y = height
 				gtx.Constraints.Max.Y = height
 				preview := item.Preview
@@ -336,27 +346,42 @@ func (m *Menu) Layout(gtx layout.Context, th *theme.Theme, items []MenuItem) lay
 				hovered := m.clicks[index].Hovered() || preview == StateHover
 				pressed := m.clicks[index].Pressed() || preview == StatePressed
 				hover := hoverValue(gtx, th, &m.hover[index], hovered && !item.Disabled)
-				press := transitionValue(gtx, &m.press[index], pressed && !item.Disabled, th.Motion.Press, th.Motion.Press)
+				press := transitionValue(gtx, th, &m.press[index], pressed && !item.Disabled, th.Motion.Press, th.Motion.Press)
 				// inset inside the menu's cut, so nothing square sits behind a cut control
-				plane := menuRowPlane(gtx, gtx.Constraints.Max.X, height)
-				cut := gtx.Dp(th.Cut.Small)
-				wash, washInk, _ := selectionInks(th)
-				if item.Checked {
-					Fill(gtx, th, plane, cut, wash)
+				plane := menuRowPlane(gtx, th, gtx.Constraints.Max.X, height)
+				base := th.R.Paint(spec.Paint.MenuOn)
+				amount := max(spec.Alpha.HoverPlane*hover, spec.Alpha.PressRow*heldFill(th, press))
+				if preview == StatePressed {
+					amount = spec.Alpha.PressRow
 				}
-				if hover > 0 || press > 0 {
-					amount := max(tokens.AlphaHoverPlane*hover, tokens.AlphaPressRow*press)
-					fill := palette.Mix(th.R.Stone4, th.R.Fg, amount)
-					if item.Checked {
-						fill = faintInk(gtx, th, th.R.Fg, th.R.Stone4, amount)
+				switch {
+				case layered:
+					fill := base
+					if !item.Checked {
+						fill = palette.WithAlpha(th.R.Fg, amount)
+					} else if amount > 0 {
+						fill = palette.Mix(base, th.R.Fg, amount)
 					}
-					Fill(gtx, th, plane, cut, fill)
+					fillPart(gtx, th, plane, corner, shown(gtx, th, fill))
+					ripple(gtx, th, &m.clicks[index], plane, corner, th.R.Fg, fill, false)
+				default:
+					if item.Checked {
+						wash, _, _ := selectionInks(gtx, th)
+						fillPart(gtx, th, plane, corner, wash)
+					}
+					if amount > 0 {
+						fill := palette.Mix(th.R.Stone4, th.R.Fg, amount)
+						if item.Checked {
+							fill = faintInk(gtx, th, th.R.Fg, th.R.Stone4, amount)
+						}
+						fillPart(gtx, th, plane, corner, fill)
+					}
 				}
 				semantic.Button.Add(gtx.Ops)
 				semantic.LabelOp(item.Label).Add(gtx.Ops)
 				semantic.SelectedOp(item.Checked).Add(gtx.Ops)
 				semantic.EnabledOp(!item.Disabled).Add(gtx.Ops)
-				return layout.Inset{Left: unit.Dp(tokens.SizeMenuInset), Right: unit.Dp(tokens.SizeMenuInset)}.Layout(gtx, func(gtx layout.Context) layout.Dimensions {
+				return layout.Inset{Left: unit.Dp(th.Spec().Size.MenuInset), Right: unit.Dp(th.Spec().Size.MenuInset)}.Layout(gtx, func(gtx layout.Context) layout.Dimensions {
 					return centerY(gtx, func(gtx layout.Context) layout.Dimensions {
 						ink := th.R.Fg
 						if item.Danger {
@@ -365,33 +390,40 @@ func (m *Menu) Layout(gtx layout.Context, th *theme.Theme, items []MenuItem) lay
 						if item.Disabled {
 							ink = th.R.Fg3
 						} else if item.Checked && !item.Danger {
-							ink = washInk
+							_, ink, _ = selectionInks(gtx, th)
+							if layered {
+								ink = th.R.Paint(spec.Paint.MenuOnInk)
+							}
+						}
+						iconInk := ink
+						if layered && ink == th.R.Fg {
+							iconInk = th.R.Fg2
 						}
 						children := make([]layout.FlexChild, 0, 4)
 						if item.Icon != nil {
 							children = append(children,
 								layout.Rigid(func(gtx layout.Context) layout.Dimensions {
-									size := gtx.Dp(tokens.SizeMenuIcon)
+									size := dp(gtx, th.Spec().Size.MenuIcon)
 									gtx.Constraints = layout.Exact(image.Pt(size, size))
-									return item.Icon.Layout(gtx, ink)
+									return IconIn(th, item.Icon).Layout(gtx, iconInk)
 								}),
-								layout.Rigid(layout.Spacer{Width: unit.Dp(tokens.SizeMenuIconGap)}.Layout),
+								layout.Rigid(layout.Spacer{Width: unit.Dp(th.Spec().Size.MenuIconGap)}.Layout),
 							)
 						}
 						children = append(children, layout.Flexed(1, menuText(th, th.T.Label, ink, item.Label)))
 						switch {
 						case item.Checked:
 							children = append(children,
-								layout.Rigid(layout.Spacer{Width: unit.Dp(tokens.SizeMenuShortcutGap)}.Layout),
+								layout.Rigid(layout.Spacer{Width: unit.Dp(th.Spec().Size.MenuShortcutGap)}.Layout),
 								layout.Rigid(func(gtx layout.Context) layout.Dimensions {
-									size := gtx.Dp(tokens.SizeMenuIcon)
+									size := dp(gtx, th.Spec().Size.MenuIcon)
 									gtx.Constraints = layout.Exact(image.Pt(size, size))
-									return iconMenuCheck.Layout(gtx, ink)
+									return IconIn(th, iconMenuCheck).Layout(gtx, ink)
 								}),
 							)
 						case item.Shortcut != "":
 							children = append(children,
-								layout.Rigid(layout.Spacer{Width: unit.Dp(tokens.SizeMenuShortcutGap)}.Layout),
+								layout.Rigid(layout.Spacer{Width: unit.Dp(th.Spec().Size.MenuShortcutGap)}.Layout),
 								layout.Rigid(menuText(th, th.T.MonoSm, th.R.Fg3, item.Shortcut)),
 							)
 						}
@@ -411,7 +443,7 @@ func (m *Menu) Layout(gtx layout.Context, th *theme.Theme, items []MenuItem) lay
 			}
 			focused := (gtx.Focused(&m.clicks[index].Clickable) && m.quiet != index+1) || preview == StateFocus
 			focus := focusValue(gtx, th, &m.focus[index], focused && !item.Disabled)
-			FocusRingAlpha(gtx, th, menuRowPlane(gtx, dims.Size.X, dims.Size.Y), gtx.Dp(th.Cut.Small), focus)
+			insideRing(gtx, th, menuRowPlane(gtx, th, dims.Size.X, dims.Size.Y), corner, focus)
 			return dims
 		})
 		m.rail.Layout(gtx, th, &m.list, len(items))
@@ -421,10 +453,8 @@ func (m *Menu) Layout(gtx layout.Context, th *theme.Theme, items []MenuItem) lay
 
 	overlay := op.Record(gtx.Ops)
 	bounds := image.Rectangle{Max: dimensions.Size}
-	Fill(gtx, th, bounds, gtx.Dp(tokens.CutMenu), th.R.Stone4)
-	Stroke(gtx, th, bounds, gtx.Dp(tokens.CutMenu), max(1, gtx.Dp(tokens.SizeHairline)), th.R.Vein)
-	cut := gtx.Dp(tokens.CutMenu)
-	area := clip.Outline{Path: Shape(gtx, th, bounds, cut, cut, cut, cut)}.Op().Push(gtx.Ops)
+	corner := drawOverlay(outside, th, bounds, spec.Corner.Menu, spec.Paint.Menu, spec.Paint.MenuStroke, spec.Shadow.Menu, 1)
+	area := clip.Outline{Path: partPath(gtx, th, bounds, corner)}.Op().Push(gtx.Ops)
 	contentCall.Add(gtx.Ops)
 	area.Pop()
 	presentOverlay(gtx, overlay.Stop(), m.Preview != StateRest, dimensions.Size)
@@ -432,11 +462,11 @@ func (m *Menu) Layout(gtx layout.Context, th *theme.Theme, items []MenuItem) lay
 }
 
 func menuWidth(gtx layout.Context, th *theme.Theme, items []MenuItem) int {
-	maximum := min(gtx.Dp(tokens.SizeMenuWidthMax), gtx.Constraints.Max.X)
-	minimum := min(gtx.Dp(tokens.SizeMenuWidthMin), maximum)
+	maximum := min(dp(gtx, th.Spec().Size.MenuWidthMax), gtx.Constraints.Max.X)
+	minimum := min(dp(gtx, th.Spec().Size.MenuWidthMin), maximum)
 	widest := minimum
 	// A long menu uses its bounded width without shaping off-screen labels.
-	if float64(len(items)) > tokens.SizeMenuVisibleItemsCount {
+	if float32(len(items)) > th.Spec().Size.MenuVisibleItemsCount {
 		return maximum
 	}
 	var operations op.Ops
@@ -444,20 +474,20 @@ func menuWidth(gtx layout.Context, th *theme.Theme, items []MenuItem) int {
 		if item.Divider {
 			continue
 		}
-		fixed := gtx.Dp(2 * tokens.SizeMenuInset)
+		fixed := dp(gtx, 2*th.Spec().Size.MenuInset)
 		if item.Icon != nil {
-			fixed += gtx.Dp(tokens.SizeMenuIcon + tokens.SizeMenuIconGap)
+			fixed += dp(gtx, th.Spec().Size.MenuIcon+th.Spec().Size.MenuIconGap)
 		}
 		if item.Checked {
-			fixed += gtx.Dp(tokens.SizeMenuShortcutGap + tokens.SizeMenuIcon)
+			fixed += dp(gtx, th.Spec().Size.MenuShortcutGap+th.Spec().Size.MenuIcon)
 		} else if item.Shortcut != "" {
 			measure := gtx
 			measure.Constraints.Min = image.Point{}
-			measure.Constraints.Max.X = max(0, maximum-fixed-gtx.Dp(tokens.SizeMenuShortcutGap))
+			measure.Constraints.Max.X = max(0, maximum-fixed-dp(gtx, th.Spec().Size.MenuShortcutGap))
 			operations.Reset()
 			measure.Ops = &operations
 			dims := Label{Style: th.T.MonoSm, Color: th.R.Fg3, MaxLines: 1}.Layout(measure, th, item.Shortcut)
-			fixed += gtx.Dp(tokens.SizeMenuShortcutGap) + dims.Size.X
+			fixed += dp(gtx, th.Spec().Size.MenuShortcutGap) + dims.Size.X
 		}
 		measure := gtx
 		measure.Constraints.Min = image.Point{}
@@ -517,8 +547,23 @@ func centerY(gtx layout.Context, widget layout.Widget) layout.Dimensions {
 	return layout.Dimensions{Size: size, Baseline: dimensions.Baseline + size.Y - dimensions.Size.Y - y}
 }
 
-// menuRowPlane is a row's plane, inset s1 inside the menu
-func menuRowPlane(gtx layout.Context, width, height int) image.Rectangle {
-	inset := gtx.Dp(tokens.SpaceS1)
+// menuRowPlane is a row's plane, inset inside the menu
+func menuRowPlane(gtx layout.Context, th *theme.Theme, width, height int) image.Rectangle {
+	inset := dp(gtx, th.Spec().Size.MenuItemInset)
 	return image.Rect(inset, 0, max(inset, width-inset), height)
+}
+
+// menuItemCorners are an item's corners: the first and the last follow the menu's own, and the
+// current choice stands out all round.
+func menuItemCorners(gtx layout.Context, th *theme.Theme, first, last, checked bool) corners {
+	row := menuRowPlane(gtx, th, gtx.Constraints.Max.X, dp(gtx, th.Spec().Size.MenuItem))
+	edge := partCorner(gtx, th, th.Spec().Corner.MenuItemEdge, row)
+	c := even(partCorner(gtx, th, th.Spec().Corner.MenuItem, row))
+	if first || checked {
+		c[0], c[1] = edge, edge
+	}
+	if last || checked {
+		c[2], c[3] = edge, edge
+	}
+	return c
 }

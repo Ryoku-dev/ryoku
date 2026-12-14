@@ -8,6 +8,8 @@ QtObject {
     property string contrast: "standard"
     property string tint: "off"
     property bool reduceMotion: false
+    // the desktop's own pace (shell.json theme.motion.scale): 2 is half speed
+    property real motionScale: 1
     readonly property bool dark: _resolved.dark
     readonly property string source: _resolved.source
     readonly property bool paletteReady: _ready
@@ -39,52 +41,105 @@ QtObject {
     readonly property color container: _resolved.container
     readonly property color containerInk: _resolved.onContainer
 
-    // The design language the desktop draws in (shell.json theme.design): its corners, its
-    // surfaces and where its colours come from. Lithic cuts its corners and keeps its own
-    // signature unless the reader follows the wallpaper; the others round their corners and
-    // wear the desktop's palette (a named scheme over the wallpaper's Material roles).
-    // A control at most `pill` high is drawn as a pill, a larger plane rounds by its cut times
-    // `scale`, never past `max`.
+    // Material's second and third accents, for the styles that name them
+    readonly property color secondary: _resolved.secondary
+    readonly property color secondaryInk: _resolved.secondaryInk
+    readonly property color accentContainer: _resolved.accentContainer
+    readonly property color accentContainerInk: _resolved.accentContainerInk
+    readonly property color primaryContainer: _resolved.primaryContainer
+    // a knob that is white in light and dark alike
+    readonly property color white: "#ffffff"
+    // what a style turns over on purpose, such as a Material snackbar or tooltip
+    readonly property color inverse: _resolved.inverse
+    readonly property color inverseInk: _resolved.inverseInk
+    readonly property color inverseAccent: _resolved.inverseAccent
+
+    // The style the desktop draws in (shell.json theme.design). Everything a style decides
+    // is in docs/<style>/style.json and reaches QML as LithicStyles: corners by part, paints
+    // by part, sizes, motion, type and the look flags that pick a part's face
     readonly property var designs: ({
-        "lithic": { id: "lithic", corner: "cut", scale: 1, pill: 0, max: 16, palette: "own" },
-        "material": { id: "material", corner: "round", scale: 2.6, pill: 56, max: 28, palette: "desktop" },
-        "adwaita": { id: "adwaita", corner: "round", scale: 1.6, pill: 26, max: 14, palette: "desktop" },
-        "fluent": { id: "fluent", corner: "round", scale: 0.75, pill: 22, max: 8, palette: "desktop" }
+        "lithic": _summary(LithicStyles.lithic),
+        "material": _summary(LithicStyles.material),
+        "adwaita": _summary(LithicStyles.adwaita),
+        "fluent": _summary(LithicStyles.fluent)
     })
     readonly property string design: _environmentDesign !== "" ? _environmentDesign : _fileDesign
     readonly property var shape: designs[design] || designs.lithic
+    readonly property var style: LithicStyles[design] || LithicStyles.lithic
     // the desktop's own palette as Material roles, for a preview of a design not in use
     readonly property var desktopRoles: _desktopRoles()
 
-    // the corner a shape with this cut wears in a design (the one in use when none is named):
-    // a cut length for Lithic, a radius for the rest
+    function _summary(entry) {
+        return { id: entry.id, name: entry.name, corner: entry.shape, palette: entry.palette };
+    }
+
+    function styleFor(designId) {
+        return (designs[designId] ? LithicStyles[designId] : undefined) || style;
+    }
+
+    // the style an item draws in: the nearest DesignScope's, else the desktop's
+    function styleOf(item) {
+        for (var p = item ? item.parent : null; p; p = p.parent) {
+            if (typeof p.lithicDesign === "string")
+                return styleFor(p.lithicDesign);
+        }
+        return style;
+    }
+
+    // a named part's colour: a role, a share of one ("fg@0.1"), or none
+    function paint(part, from, r) {
+        var value = (from || style).paint[part];
+        // a scope showing a style not in use takes that style's roles, not the desktop's
+        var roles = r || (from && from.palette !== style.palette ? _otherRoles : root);
+        // "a|b" is a on dark and b on light
+        if (value && value.indexOf("|") >= 0)
+            value = value.split("|")[roles.dark ? 0 : 1];
+        if (value === undefined || value === "none")
+            return Qt.rgba(0, 0, 0, 0);
+        var at = value.indexOf("@");
+        return at < 0 ? roles[value] : alpha(roles[value.slice(0, at)], Number(value.slice(at + 1)));
+    }
+    readonly property var _otherRoles: {
+        source;
+        mode;
+        contrast;
+        tint;
+        var result = rolesFor(style.palette === "desktop" ? "lithic" : "material");
+        result.containerInk = result.onContainer;
+        result.white = white;
+        return result;
+    }
+
+    // a named part's corner at this size: Lithic's cut, or a radius that never passes a pill
+    function partCorner(part, width, height, from) {
+        var value = (from || style).corner[part] || 0;
+        return Math.min(value, Math.max(0, Math.min(width, height)) / 2);
+    }
+
+    // the corner of a shape an app draws for itself, from the cut it names: Lithic keeps the
+    // cut, the others step it to a radius on their own scale. A pill is never a guess here,
+    // only a named part (partCorner) is one
     function cornerRadius(cut, width, height, designId) {
-        var profile = designId ? (designs[designId] || shape) : shape;
-        if (profile.corner === "cut" || cut <= 0)
+        var from = styleFor(designId);
+        if (from.shape === "cut" || cut <= 0)
             return cut;
-        var least = Math.max(0, Math.min(width, height));
-        if (least <= profile.pill)
-            return least / 2;
-        return Math.min(cut * profile.scale, profile.max, least / 2);
+        var radius = from.steps[from.steps.length - 1][1];
+        for (var i = 0; i < from.steps.length; ++i) {
+            if (cut <= from.steps[i][0]) {
+                radius = from.steps[i][1];
+                break;
+            }
+        }
+        return Math.min(radius, Math.max(0, Math.min(width, height)) / 2);
     }
 
     // the planes a window lays out in a design, from a role set (Lithic itself, or
     // rolesFor(id) for a preview): side (rail or sidebar), pane (the page) and card (a group
-    // of rows), each with a stroke that is transparent where the design draws none.
-    // Lithic: one paper, every plane a hairline. Material: the page a step up from the
-    // ground, its cards a step more, no lines. Adwaita: the sidebar set apart, cards on the
-    // page. Fluent: layered planes, each with a thin outline
+    // of rows), each with a stroke that is transparent where the design draws none
     function planes(designId, r) {
-        var roles = r || root;
-        var id = designs[designId] ? designId : shape.id;
-        if (id === "material")
-            return { side: roles.ground, pane: roles.stone1, paneStroke: "transparent", card: roles.stone3, cardStroke: "transparent" };
-        if (id === "adwaita")
-            return { side: roles.stone3, pane: roles.ground, paneStroke: "transparent", card: roles.stone4, cardStroke: "transparent" };
-        if (id === "fluent")
-            return { side: roles.ground, pane: roles.stone3, paneStroke: roles.vein, card: roles.stone4, cardStroke: alpha(roles.vein, 0.7) };
-        // a plain slab is drawn by its hairline alone
-        return { side: roles.ground, pane: roles.stone2, paneStroke: roles.vein, card: roles.slab, cardStroke: roles.vein };
+        var from = styleFor(designId);
+        function take(part) { return paint(part, from, r); }
+        return { side: take("side"), pane: take("pane"), paneStroke: take("paneStroke"), card: take("card"), cardStroke: take("cardStroke") };
     }
 
     // the one copy of the faces sits in the Go library, which embeds it
@@ -96,36 +151,55 @@ QtObject {
         FontLoader { source: "../../go/fonts/MartianMono-Bold.ttf" }
     ]
 
+    readonly property var _iconFaces: ({
+        "lithic": _fontFamily([LithicStyles.lithic.look.icons].concat(LithicTokens.font.icons)),
+        "material": _fontFamily([LithicStyles.material.look.icons].concat(LithicTokens.font.icons)),
+        "adwaita": _fontFamily([LithicStyles.adwaita.look.icons].concat(LithicTokens.font.icons)),
+        "fluent": _fontFamily([LithicStyles.fluent.look.icons].concat(LithicTokens.font.icons))
+    })
+
+    function iconFamily(from) {
+        return _iconFaces[(from || style).id];
+    }
+
     readonly property var font: ({
         sans: _fontFamily(LithicTokens.font.sans),
         mono: _fontFamily(LithicTokens.font.mono),
-        icons: _fontFamily(LithicTokens.font.icons)
+        icons: iconFamily(style)
     })
 
-    readonly property var type: ({
-        name: _typeStyle(LithicTokens.type.name),
-        sentence: _typeStyle(LithicTokens.type.sentence),
-        section: _typeStyle(LithicTokens.type.section),
-        title: _typeStyle(LithicTokens.type.title),
-        row: _typeStyle(LithicTokens.type.row),
-        body: _typeStyle(LithicTokens.type.body),
-        proof: _typeStyle(LithicTokens.type.proof),
-        label: _typeStyle(LithicTokens.type.label),
-        caption: _typeStyle(LithicTokens.type.caption),
-        detail: _typeStyle(LithicTokens.type.detail),
-        group: _typeStyle(LithicTokens.type.group),
-        mono: _typeStyle(LithicTokens.type.mono),
-        monoSm: _typeStyle(LithicTokens.type.monoSm)
+    readonly property var _types: ({
+        "lithic": _typeScale(LithicStyles.lithic),
+        "material": _typeScale(LithicStyles.material),
+        "adwaita": _typeScale(LithicStyles.adwaita),
+        "fluent": _typeScale(LithicStyles.fluent)
     })
+    readonly property var type: _types[style.id]
 
-    readonly property var curve: [
-        LithicTokens.motion.curve[0],
-        LithicTokens.motion.curve[1],
-        LithicTokens.motion.curve[2],
-        LithicTokens.motion.curve[3],
-        1,
-        1
-    ]
+    function _typeScale(from) {
+        var result = {};
+        for (var name in from.type)
+            result[name] = _typeStyle(from.type[name]);
+        return result;
+    }
+
+    function typeStyle(role, from) {
+        var scale = _types[(from || style).id];
+        return scale[role] || scale.body;
+    }
+
+    // the style's easings as Qt writes them: the general one, one for things that move or
+    // change shape, and one for colour and opacity
+    readonly property var curve: _curveOf(style.motion.curve)
+    readonly property var curveMove: _curveOf(style.motion.curveMove)
+    readonly property var curveMark: _curveOf(style.motion.curveMark)
+    readonly property var curveOpen: _curveOf(style.motion.curveOpen)
+    readonly property var curveClose: _curveOf(style.motion.curveClose)
+    readonly property var curveTint: _curveOf(style.motion.curveTint)
+
+    function _curveOf(points) {
+        return [points[0], points[1], points[2], points[3], 1, 1];
+    }
 
     // Temporary names used by the phase 2 component files until they are rewritten
     readonly property var sp: LithicTokens.space
@@ -140,23 +214,23 @@ QtObject {
         toggleKnob: LithicTokens.cut.toggleKnob
     })
     readonly property var motion: ({
-        press: duration(LithicTokens.motion.press),
-        hover: duration(LithicTokens.motion.hoverIn),
-        hoverExit: duration(LithicTokens.motion.hoverOut),
-        select: duration(LithicTokens.motion.select),
-        field: duration(LithicTokens.motion.field),
-        notch: duration(LithicTokens.motion.notch),
-        overlay: duration(LithicTokens.motion.dialogIn)
+        press: duration(style.motion.press),
+        hover: duration(style.motion.hoverIn),
+        hoverExit: duration(style.motion.hoverOut),
+        select: duration(style.motion.select),
+        field: duration(style.motion.field),
+        notch: duration(style.motion.notch),
+        overlay: duration(style.motion.dialogIn)
     })
     readonly property int easing: Easing.BezierSpline
     readonly property var easingCurve: curve
 
-    readonly property real disabledOpacity: LithicTokens.alpha.disabled
-    readonly property real pressCutGrow: LithicTokens.size.controlPressCutGrow
-    readonly property real pressSink: LithicTokens.size.controlPressSink
-    readonly property color focusColor: fg2
-    readonly property real focusWidth: LithicTokens.size.focusRingWidth
-    readonly property real focusGap: LithicTokens.size.focusRingGap
+    readonly property real disabledOpacity: style.alpha.disabled
+    readonly property real pressCutGrow: style.size.controlPressCutGrow
+    readonly property real pressSink: style.size.controlPressSink
+    readonly property color focusColor: paint("focus")
+    readonly property real focusWidth: style.size.focusRingWidth
+    readonly property real focusGap: style.size.focusRingGap
 
     property var _environment: ({})
     property var _named: ({})
@@ -189,7 +263,7 @@ QtObject {
     }
 
     function duration(milliseconds) {
-        return reduceMotion ? 0 : milliseconds;
+        return reduceMotion ? 0 : milliseconds * motionScale;
     }
 
     function stone(tone) {
@@ -239,26 +313,50 @@ QtObject {
         return (Math.max(aLuma, bLuma) + 0.05) / (Math.min(aLuma, bLuma) + 0.05);
     }
 
+    // what the pointer or a press lays over a surface. Lithic lights a fill and lifts a plane
+    // a tone; a style that works in state layers lays the surface's own ink over it
     function hoverFill(fill, progress) {
         var t = progress === undefined ? 1 : progress;
-        return mix(fill, Qt.rgba(1, 1, 1, 1), LithicTokens.alpha.hoverFill * t);
+        return mix(fill, style.look.layer ? inkOn(fill) : Qt.rgba(1, 1, 1, 1), style.alpha.hoverFill * t);
     }
 
     function hoverInk(ink, progress) {
         var t = progress === undefined ? 1 : progress;
-        return alpha(ink, LithicTokens.alpha.hoverInk * t);
+        return alpha(ink, style.alpha.hoverInk * t);
     }
 
     function hoverPlane(plane, progress) {
         var t = progress === undefined ? 1 : Math.max(0, Math.min(1, progress));
-        if (Qt.colorEqual(plane, stone4))
-            return mix(plane, fg, LithicTokens.alpha.hoverPlane * t);
+        if (style.look.layer || Qt.colorEqual(plane, stone4))
+            return mix(plane, fg, style.alpha.hoverPlane * t);
         return mix(plane, stone3, t);
     }
 
     function pressRow(fill, progress) {
         var t = progress === undefined ? 1 : progress;
-        return mix(fill, fg, LithicTokens.alpha.pressRow * t);
+        return mix(fill, fg, style.alpha.pressRow * t);
+    }
+
+    // a control's own surface under the pointer and the press: its ink laid over it, or the
+    // surface let through a little where the style fades an accent instead
+    function stateFill(base, ink, hovered, held) {
+        var amount = held && style.alpha.pressFill > 0 ? style.alpha.pressFill : hovered || held ? style.alpha.hoverFill : 0;
+        if (amount === 0)
+            return base;
+        if (Qt.color(base).a === 0)
+            return alpha(ink, held && style.alpha.pressFill > 0 ? style.alpha.pressFill : style.alpha.hoverInk);
+        if (style.look.fillShift === "fade")
+            return alpha(base, 1 - amount);
+        return mix(base, style.look.layer ? ink : Qt.rgba(1, 1, 1, 1), amount);
+    }
+
+    // true inside a setting row, where a style draws its controls denser
+    function inRow(item) {
+        for (var p = item ? item.parent : null; p; p = p.parent) {
+            if (p.lithicRow === true)
+                return true;
+        }
+        return false;
     }
 
     function focusCut(controlCut) {
@@ -636,6 +734,14 @@ QtObject {
         result.mineralFields = fields;
         result.container = alpha(result.sel, result.dark ? 0.16 : 0.14);
         result.onContainer = result.fg;
+        result.inverse = result.fg;
+        result.inverseInk = result.ground;
+        result.inverseAccent = result.ground;
+        result.secondary = result.fg2;
+        result.secondaryInk = result.ground;
+        result.accentContainer = result.container;
+        result.accentContainerInk = result.onContainer;
+        result.primaryContainer = result.onSel;
         return result;
     }
 
@@ -690,12 +796,22 @@ QtObject {
         take("sel", "primary");
         take("onSel", "onPrimary");
         result.onSel2 = _mixBytes(result.onSel, result.sel, LithicTokens.alpha.onSel2);
-        take("gold", "tertiary");
-        take("goldInk", "tertiary");
-        take("onGold", "onTertiary");
+        // these styles have one accent, so the action wears it too
+        take("gold", "primary");
+        take("goldInk", "primary");
+        take("goldInk", "primaryInk");
+        take("onGold", "onPrimary");
         take("jasper", "error");
         take("container", "secondaryContainer");
         take("onContainer", "onSecondaryContainer");
+        take("secondary", "secondary");
+        take("secondaryInk", "onSecondary");
+        take("accentContainer", "tertiaryContainer");
+        take("accentContainerInk", "onTertiaryContainer");
+        take("primaryContainer", "primaryContainer");
+        take("inverse", "inverseSurface");
+        take("inverseInk", "inverseOnSurface");
+        take("inverseAccent", "inversePrimary");
         return result;
     }
 
@@ -725,15 +841,18 @@ QtObject {
     }
 
     // every role a design would wear now, for the one in use or for a preview of another.
-    // Ryoku's colours (dark or light) are the signature in every design; the desktop's
-    // colours (follow) are the toned ladder in Lithic and the palette's own Material
-    // roles in the round designs
+    // Lithic paints Ryoku's colours from its signature and dyes its own ladder with the
+    // desktop's. The round designs set planes apart by tone, so they take Material roles:
+    // the desktop's as they are, or Ryoku's colours computed the same way (colours.json)
     function rolesFor(designId) {
-        var profile = designs[designId] || designs.lithic;
-        if (profile.palette === "desktop" && mode === "follow") {
-            var desktop = _desktopRoles();
-            if (_isColor(desktop.roles.surface))
-                return _materialFrom(desktop.roles, desktop.source, _luma(Qt.color(desktop.roles.surface)) <= 0.5);
+        if ((designs[designId] || designs.lithic).palette === "desktop") {
+            var desktop = mode === "follow" ? _desktopRoles() : { roles: {}, source: "signature" };
+            if (!_isColor(desktop.roles.surface))
+                desktop = { roles: _ownRoles(mode !== "light"), source: "signature" };
+            var isNight = _luma(Qt.color(desktop.roles.surface)) <= 0.5;
+            var shown = _materialFrom(desktop.roles, desktop.source, isNight);
+            shown.scrim = alpha(Qt.rgba(shown.scrim.r, shown.scrim.g, shown.scrim.b, 1), styleFor(designId).alpha[isNight ? "scrimDark" : "scrimLight"]);
+            return shown;
         }
         var combined = _combined();
         var roles = combined.roles;
@@ -741,6 +860,20 @@ QtObject {
         if (mode === "follow" && _isColor(roles.surface))
             isDark = _luma(Qt.color(roles.surface)) <= 0.5;
         return _rolesFrom(roles, combined.source, isDark, _hasEditionAccent ? _editionAccent : null);
+    }
+
+    function _ownRoles(isDark) {
+        var key = (isDark ? "dark" : "light") + (contrast === "high" ? "High" : "");
+        var result = {};
+        for (var role in LithicStyles.colours[key])
+            result[role] = LithicStyles.colours[key][role];
+        for (var edition in LithicTokens.edition) {
+            if (!_hasEditionAccent || !Qt.colorEqual(LithicTokens.edition[edition], _editionAccent))
+                continue;
+            for (var changed in LithicStyles.colours.edition[edition][key])
+                result[changed] = LithicStyles.colours.edition[edition][key][changed];
+        }
+        return result;
     }
 
     function _resolve() {
@@ -765,6 +898,8 @@ QtObject {
                 : {};
         var chosenDesign = shell && shell.theme && typeof shell.theme.design === "string" ? shell.theme.design : "";
         _fileDesign = designs[chosenDesign] ? chosenDesign : "lithic";
+        var pace = shell && shell.theme && shell.theme.motion ? shell.theme.motion.scale : 1;
+        motionScale = typeof pace === "number" && pace > 0 ? pace : 1;
         var environmentDesign = environment("LITHIC_DESIGN");
         _environmentDesign = designs[environmentDesign] ? environmentDesign : "";
         var theme = _readObject(configHome + "/ryoku/theme.json");

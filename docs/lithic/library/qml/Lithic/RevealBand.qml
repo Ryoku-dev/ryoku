@@ -3,6 +3,7 @@ import QtQuick
 // lets go of its clip at rest so it cannot crop a focus ring
 Item {
     id: root
+    readonly property var _s: Lithic.styleOf(root)
 
     property bool active: false
     property real shown: 1
@@ -23,7 +24,7 @@ Item {
             id: frame
             width: root.width
             height: root.height
-            y: root.active ? LithicTokens.size.dialogExitTravel * (1 - root.shown) : 0
+            y: root.active ? root._s.size.dialogExitTravel * (1 - root.shown) : 0
         }
     }
 }

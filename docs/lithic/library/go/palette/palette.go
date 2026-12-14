@@ -203,6 +203,11 @@ func withMinerals(r Roles, steps map[string]float64) Roles {
 		alpha = 0.16
 	}
 	r.Container, r.OnContainer = WithAlpha(r.Sel, alpha), r.Fg
+	r.Inverse, r.InverseInk, r.InverseAccent = r.Fg, r.Ground, r.Ground
+	r.Secondary, r.SecondaryInk = r.Fg2, r.Ground
+	r.AccentContainer, r.AccentContainerInk = r.Container, r.OnContainer
+	r.PrimaryContainer = r.OnSel
+	r.White = color.NRGBA{R: 0xff, G: 0xff, B: 0xff, A: 0xff}
 	return r
 }
 

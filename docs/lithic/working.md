@@ -122,7 +122,7 @@ attributes.
 
 Use the module `github.com/ryoku-dev/ryoku/docs/lithic/library/go`. Read
 the desktop once, build its theme and watch for changes through the window's
-life, as Hyakki does:
+life, as Ryotunes does:
 
 ```go
 desktop := palette.ReadDesktop()

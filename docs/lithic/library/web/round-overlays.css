@@ -1,0 +1,373 @@
+/* Menus, dialogs, sheets, notices and navigation as Material, Adwaita and Fluent build them.
+   overlays.css holds what every style shares and Lithic's own faces; overlays.js moves them. */
+@container style(--l-look-layer: true) {
+  /* a plane that floats throws the style's shadow */
+  :is(.l-popover, .l-menu, .l-dialog, .l-tooltip, .l-placard) {
+    border-radius: var(--l-actual-tl) var(--l-actual-tr) var(--l-actual-br) var(--l-actual-bl);
+  }
+
+  :is(.l-popover, .l-menu) {
+    box-shadow: var(--lithic-shadow-menu);
+  }
+
+  .l-popover:not(.l-menu):has(> .l-menu) > .l-menu {
+    box-shadow: none;
+  }
+
+  /* menus: each item is a plane, the first, the last and the chosen one rounder than the rest */
+  .l-menu-item {
+    --l-menu-container: var(--lithic-paint-menu-on);
+    --l-item-edge: min(var(--lithic-corner-menu-item-edge), calc(var(--lithic-size-menu-item) / 2));
+    --l-item-corner: min(var(--lithic-corner-menu-item), calc(var(--lithic-size-menu-item) / 2));
+    transition: --l-plane-fill var(--lithic-motion-hover-out) var(--lithic-motion-curve-tint);
+  }
+
+  .l-menu-item:first-child {
+    --l-item-top: var(--l-item-edge);
+  }
+
+  .l-menu-item:last-child {
+    --l-item-foot: var(--l-item-edge);
+  }
+
+  .l-menu-item + .l-menu-item {
+    margin-block-start: var(--lithic-size-menu-item-gap);
+  }
+
+  .l-menu-item:is([aria-checked="true"], [role="option"][aria-selected="true"]) {
+    --l-item-top: var(--l-item-edge);
+    --l-item-foot: var(--l-item-edge);
+    color: var(--lithic-paint-menu-on-ink);
+  }
+
+  .l-menu-item:is([aria-checked="true"], [role="option"][aria-selected="true"])::after {
+    color: inherit;
+  }
+
+  .l-menu-item::before,
+  .l-menu-item > .l-ripple {
+    inset: 0 var(--lithic-size-menu-item-inset);
+    border-radius: var(--l-item-top, var(--l-item-corner)) var(--l-item-top, var(--l-item-corner)) var(--l-item-foot, var(--l-item-corner)) var(--l-item-foot, var(--l-item-corner));
+  }
+
+  .l-menu-item::before {
+    border: var(--lithic-size-focus-ring-width) solid var(--l-ring-color);
+    background: var(--l-plane-fill) border-box;
+  }
+
+  .l-menu-item:is(:hover, [data-l-state="hover"]):not([aria-checked="true"]):not([aria-selected="true"]) {
+    --l-plane-fill: color-mix(in srgb, var(--lithic-fg) calc(var(--lithic-alpha-hover-plane) * 100%), transparent);
+  }
+
+  .l-menu-item:is(:active, [data-l-state="pressed"]):not([aria-checked="true"]):not([aria-selected="true"]) {
+    --l-plane-fill: color-mix(in srgb, var(--lithic-fg) calc(var(--lithic-alpha-press-row) * 100%), transparent);
+  }
+
+  [data-l-keyboard] .l-menu-item:focus-visible,
+  .l-menu-item[data-l-state="focus"] {
+    --l-ring-color: var(--lithic-paint-focus);
+  }
+
+  .l-menu-shortcut {
+    color: var(--lithic-fg2);
+  }
+
+  .l-menu-item:is(:disabled, [aria-disabled="true"]) {
+    color: color-mix(in srgb, var(--lithic-fg) calc(var(--lithic-alpha-disabled) * 100%), transparent);
+  }
+
+  .l-menu-item:is(:disabled, [aria-disabled="true"]) .l-menu-shortcut {
+    color: inherit;
+  }
+
+  /* picker: a field with the label over its box */
+  .l-picker {
+    --l-label-room: 0px;
+    --l-foot: var(--lithic-size-text-field-line);
+    --l-foot-ink: var(--lithic-edge);
+    min-height: calc(var(--lithic-size-picker-height) + var(--l-label-room));
+    grid-template-areas: "label label" "value arrow";
+    grid-template-rows: var(--l-label-room) minmax(var(--lithic-size-picker-height), auto);
+    align-items: center;
+  }
+
+  .l-picker:has(> .l-picker-label:not(:empty)) {
+    --l-label-room: calc(var(--lithic-type-detail-line) + var(--lithic-size-text-field-label-gap));
+  }
+
+  .l-picker::before,
+  .l-picker::after {
+    inset-block-start: var(--l-label-room);
+  }
+
+  .l-picker::before {
+    box-shadow: inset 0 calc(-1 * var(--l-foot)) 0 var(--l-foot-ink);
+    transition: border-color var(--lithic-motion-field) var(--lithic-motion-curve-tint), box-shadow var(--lithic-motion-field) var(--lithic-motion-curve-tint);
+  }
+
+  .l-picker > .l-picker-label {
+    align-self: start;
+    margin-inline: calc(-1 * var(--lithic-size-picker-inset));
+    color: var(--lithic-paint-field-label);
+  }
+
+  .l-picker:is(:hover, [data-l-state="hover"]) {
+    --l-fill: color-mix(in srgb, var(--lithic-fg) calc(var(--lithic-alpha-hover-plane) * 100%), var(--lithic-paint-field));
+  }
+
+  [data-l-keyboard] .l-picker:focus-visible,
+  .l-picker:is([data-l-state="focus"], [aria-expanded="true"]) {
+    --l-stroke: var(--lithic-paint-field-focus);
+    --l-stroke-width: var(--lithic-size-text-field-stroke-focus);
+    --l-foot: var(--lithic-size-text-field-line-focus);
+    --l-foot-ink: var(--lithic-paint-field-line);
+  }
+
+  .l-picker > .l-glyph {
+    transition: transform var(--lithic-motion-spatial-fast) var(--lithic-motion-curve);
+  }
+
+  .l-setting-row .l-picker {
+    --l-arrow: min(20px, var(--lithic-size-picker-arrow));
+    min-height: calc(var(--lithic-size-picker-height-row) + var(--l-label-room));
+    grid-template-rows: var(--l-label-room) minmax(var(--lithic-size-picker-height-row), auto);
+    padding-inline: var(--lithic-size-text-field-inset-row);
+  }
+
+  .l-setting-row .l-picker > .l-glyph {
+    width: var(--l-arrow);
+    height: var(--l-arrow);
+    font-size: var(--l-arrow);
+  }
+
+  /* dialogs: the card opens in its own place, so it never grows out of the control that asked */
+  .l-dialog {
+    background: var(--l-fill);
+    box-shadow: var(--lithic-shadow-dialog);
+    color: var(--lithic-paint-dialog-text);
+    transform: none;
+    transition: opacity var(--lithic-motion-dialog-out) var(--lithic-motion-curve-tint);
+  }
+
+  .l-dialog[data-l-closing] {
+    opacity: 0;
+    transform: none;
+  }
+
+  .l-dialog[open]:not([data-l-closing], [data-l-static-open], .l-drawer) {
+    animation: l-dialog-shown var(--lithic-motion-effects) var(--lithic-motion-curve-tint), l-dialog-grown var(--lithic-motion-dialog-in) var(--lithic-motion-curve-open);
+  }
+
+  .l-dialog::backdrop {
+    background: var(--lithic-paint-scrim);
+    transition: opacity var(--lithic-motion-dialog-out) var(--lithic-motion-curve-tint);
+  }
+
+  .l-dialog[open]:not([data-l-closing], [data-l-static-open], .l-drawer)::backdrop {
+    animation: l-dialog-shown var(--lithic-motion-effects) var(--lithic-motion-curve-tint);
+  }
+
+  .l-dialog[data-l-closing]:not(.l-drawer)::backdrop {
+    opacity: 0;
+  }
+
+  .l-dialog.l-drawer {
+    --l-fill: var(--lithic-paint-menu);
+    box-shadow: none;
+  }
+
+  .l-dialog.l-drawer:is([open], [data-l-closing]) {
+    opacity: 1;
+  }
+
+  .l-dialog-title {
+    color: var(--lithic-paint-dialog-title);
+    font: var(--lithic-type-section-weight) var(--lithic-type-section-size)/var(--lithic-type-section-line) var(--lithic-type-section-family);
+  }
+
+  .l-dialog-body {
+    color: inherit;
+  }
+
+  .l-dialog-actions {
+    justify-content: flex-end;
+  }
+
+  /* tooltips and notices */
+  .l-tooltip {
+    box-shadow: var(--lithic-shadow-tooltip);
+    transform: none;
+  }
+
+  .l-tooltip[data-l-open] {
+    animation: l-dialog-shown var(--lithic-motion-tooltip-in) var(--lithic-motion-curve-tint);
+  }
+
+  .l-placard {
+    box-shadow: var(--lithic-shadow-snackbar);
+  }
+
+  .l-placard-blade {
+    display: none;
+  }
+
+  .l-placard-message {
+    font: var(--lithic-type-body-weight) var(--lithic-type-body-size)/var(--lithic-type-body-line) var(--lithic-type-body-family);
+  }
+
+  .l-placard-action {
+    --l-cut: min(var(--lithic-corner-button), calc(var(--lithic-size-placard-action-height) / 2));
+    --l-fill: transparent;
+    color: var(--lithic-paint-snackbar-action);
+  }
+
+  .l-placard-action:is(:hover, [data-l-state="hover"], [data-l-state="focus"]) {
+    --l-fill: color-mix(in srgb, currentColor calc(var(--lithic-alpha-hover-ink) * 100%), transparent);
+  }
+
+  .l-placard-action:is(:active, [data-l-state="pressed"]) {
+    --l-fill: color-mix(in srgb, currentColor calc(var(--lithic-alpha-press-fill) * 100%), transparent);
+  }
+
+  /* rail */
+  .l-rail,
+  .l-app-frame {
+    background: var(--lithic-paint-side);
+  }
+
+  .l-rail-home,
+  .l-rail-destination,
+  .l-rail-selection,
+  .l-app-frame[data-l-size-class="compact"] .l-rail-selection {
+    --l-cut: min(var(--lithic-corner-rail-item), calc(var(--l-rail-mark, var(--lithic-size-rail-destination-compact)) / 2));
+  }
+
+  .l-rail-destination,
+  .l-rail-destination .l-rail-label {
+    color: var(--lithic-paint-nav-ink);
+  }
+
+  .l-rail-destination {
+    --l-rail-gap: var(--lithic-size-rail-item-label-gap);
+    --l-rail-words: calc(var(--l-rail-gap) + var(--lithic-type-caption-line) * (1 + var(--l-rail-extra-lines, 0)));
+  }
+
+  .l-rail-destination:is(:hover, [data-l-state="hover"], [data-l-state="focus"]),
+  .l-rail-home:is(:hover, [data-l-state="hover"], [data-l-state="focus"]) {
+    --l-fill: color-mix(in srgb, var(--lithic-paint-nav-ink) calc(var(--lithic-alpha-hover-ink) * 100%), transparent);
+  }
+
+  .l-rail-destination:is(:active, [data-l-state="pressed"]),
+  .l-rail-home:is(:active, [data-l-state="pressed"]) {
+    --l-fill: color-mix(in srgb, var(--lithic-paint-nav-ink) calc(var(--lithic-alpha-press-fill) * 100%), transparent);
+  }
+
+  .l-rail-destination[aria-current="page"] {
+    color: var(--lithic-paint-rail-on-ink);
+  }
+
+  .l-rail:not([data-l-selection-ready]) .l-rail-destination[aria-current="page"] {
+    --l-fill: var(--lithic-paint-rail-on);
+  }
+
+  .l-rail-destination[aria-current="page"] > .l-glyph {
+    font-family: "Lithic Symbols Rounded", var(--lithic-font-icons);
+    font-variation-settings: "FILL" 1;
+  }
+
+  .l-rail-destination[aria-current="page"] .l-rail-label {
+    color: var(--lithic-paint-rail-on-label);
+  }
+
+  /* the badge sits on the glyph's shoulder */
+  .l-rail-destination.l-notch::before {
+    inset: calc(50% - (var(--l-rail-words) + var(--lithic-size-rail-destination-icon)) / 2) auto auto calc(50% + var(--lithic-size-rail-destination-icon) / 2 - var(--lithic-size-badge-dot) / 2);
+  }
+
+  .l-app-frame[data-l-size-class="medium"] .l-rail-destination {
+    --l-rail-words: 0px;
+  }
+
+  .l-app-frame[data-l-size-class="compact"] .l-new-plaque .l-rail-label {
+    display: none;
+  }
+
+  .l-brand-mark {
+    border-radius: var(--l-brand-cut);
+  }
+
+  .l-new-plaque,
+  .l-app-frame[data-l-size-class="compact"] .l-new-plaque {
+    --l-cut: var(--lithic-corner-fab);
+  }
+
+  .l-new-plaque:is(:hover, [data-l-state="hover"], [data-l-state="focus"]) {
+    --l-fill: color-mix(in srgb, var(--lithic-on-gold) calc(var(--lithic-alpha-hover-fill) * 100%), var(--lithic-gold));
+  }
+
+  .l-new-plaque:is(:active, [data-l-state="pressed"]) {
+    --l-cut: var(--lithic-corner-fab-press);
+    --l-fill: color-mix(in srgb, var(--lithic-on-gold) calc(var(--lithic-alpha-press-fill) * 100%), var(--lithic-gold));
+  }
+
+  /* section list */
+  .l-section-index {
+    gap: 0;
+  }
+
+  .l-section-index > :is(a, button),
+  .l-section-index__mark {
+    --l-cut: min(var(--lithic-corner-nav), calc(var(--lithic-size-nav-height) / 2));
+  }
+
+  .l-section-index > :is(a, button) {
+    min-height: var(--lithic-size-nav-height);
+    color: var(--lithic-paint-nav-ink);
+  }
+
+  .l-section-index > :is(a, button):is(:hover, [data-l-state="hover"], [data-l-state="focus"]):not([aria-current="true"]) {
+    --l-fill: color-mix(in srgb, var(--lithic-paint-nav-ink) calc(var(--lithic-alpha-hover-ink) * 100%), transparent);
+  }
+
+  .l-section-index > :is(a, button):is(:active, [data-l-state="pressed"]) {
+    --l-fill: color-mix(in srgb, var(--lithic-paint-nav-ink) calc(var(--lithic-alpha-press-fill) * 100%), transparent);
+  }
+
+  .l-section-index > :is(a, button)[aria-current="true"] {
+    --l-fill: var(--lithic-paint-nav-on);
+    color: var(--lithic-paint-nav-on-ink);
+  }
+
+  .l-section-index__mark {
+    --l-fill: var(--lithic-paint-nav-on);
+  }
+}
+
+/* Material marks the icon alone: the pill lies behind it and the words stand clear below */
+@container style(--l-look-mark: grow) {
+  .l-rail-destination {
+    --l-rail-mark: var(--lithic-size-rail-mark-height);
+    --l-rail-gap: calc(var(--lithic-size-rail-item-label-gap) + (var(--l-rail-mark) - var(--lithic-size-rail-destination-icon)) / 2);
+    gap: var(--l-rail-gap);
+  }
+
+  .l-rail-selection {
+    --l-rail-mark: var(--lithic-size-rail-mark-height);
+  }
+
+  .l-rail-destination::after,
+  .l-rail-destination > .l-ripple {
+    inset: calc(50% - (var(--l-rail-words) + var(--l-rail-mark)) / 2) auto auto calc(50% - var(--lithic-size-rail-mark-width) / 2);
+    width: var(--lithic-size-rail-mark-width);
+    height: var(--l-rail-mark);
+    border-radius: calc(var(--l-rail-mark) / 2);
+  }
+}
+
+@keyframes l-dialog-shown {
+  from { opacity: 0; }
+}
+
+@keyframes l-dialog-grown {
+  from { scale: var(--lithic-size-dialog-scale-ratio); }
+}

@@ -199,7 +199,7 @@ Item {
             compare(growing.y, top, "a Working line or progress bar appearing does not move the controls");
             growingBody.implicitHeight = host.height;
             tryVerify(() => growing.height > host.height, 1000, "the body outgrew the room");
-            verify(growing.y >= LithicTokens.size.dialogMargin, "a dialog taller than the room keeps its top margin");
+            verify(growing.y >= Lithic.style.size.dialogMargin, "a dialog taller than the room keeps its top margin");
             verify(growing.y < top, "and rises only when the bottom margin needs it");
             growing.close();
             tryCompare(growing, "opened", false);

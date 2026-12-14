@@ -1,13 +1,19 @@
 import QtQuick
+import QtQuick.Shapes
 
 // clips content to a cut outline: the outline is the intersection of this
 // rectangle and a 45 degree square, so the stencil clip needs no mask layer
 Item {
     id: root
+    readonly property var _s: Lithic.styleOf(root)
 
     property real cut: 0
     property bool squareBottom: false
+    // what lies behind, for a style that rounds its corners: its corner pieces are painted back
+    // over the content, which costs no mask layer either
+    property color behind: "transparent"
     default property alias content: inner.data
+    readonly property bool _round: root._s.shape === "round"
 
     readonly property real _clipHeight: squareBottom ? height + width : height
     readonly property real _side: Math.max(0, (width + _clipHeight - cut * 2) / Math.SQRT2)
@@ -18,20 +24,44 @@ Item {
 
     Item {
         id: diamond
-        width: root._side
-        height: root._side
-        x: (root.width - width) / 2
-        y: (root._clipHeight - height) / 2
-        rotation: 45
-        clip: true
+        width: root._round ? root.width : root._side
+        height: root._round ? root.height : root._side
+        x: root._round ? 0 : (root.width - width) / 2
+        y: root._round ? 0 : (root._clipHeight - height) / 2
+        rotation: root._round ? 0 : 45
+        clip: !root._round
 
         Item {
             id: inner
             width: root.width
             height: root.height
-            x: (diamond.width - root.width) / 2 + root._shift
-            y: (diamond.height - root.height) / 2 + root._shift
-            rotation: -45
+            x: root._round ? 0 : (diamond.width - root.width) / 2 + root._shift
+            y: root._round ? 0 : (diamond.height - root.height) / 2 + root._shift
+            rotation: root._round ? 0 : -45
+        }
+    }
+
+    Loader {
+        anchors.fill: parent
+        active: root._round && root.behind.a > 0 && root.cut > 0
+        sourceComponent: Component {
+            Shape {
+                preferredRendererType: Shape.CurveRenderer
+                ShapePath {
+                    strokeColor: "transparent"
+                    fillColor: root.behind
+                    fillRule: ShapePath.OddEvenFill
+                    PathRectangle { x: -1; y: -1; width: root.width + 2; height: root.height + 2 }
+                    PathRectangle {
+                        width: root.width
+                        height: root.height
+                        topLeftRadius: root.cut
+                        topRightRadius: root.cut
+                        bottomLeftRadius: root.squareBottom ? 0 : root.cut
+                        bottomRightRadius: bottomLeftRadius
+                    }
+                }
+            }
         }
     }
 }

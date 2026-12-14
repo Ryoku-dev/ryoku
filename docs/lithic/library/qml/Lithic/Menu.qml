@@ -5,23 +5,27 @@ import QtQuick.Effects
 T.Control {
     id: root
 
+    readonly property var _s: Lithic.styleOf(root)
     property var items: []
-    property real menuWidth: LithicTokens.size.menuWidthMin
+    // a menu under a field is never narrower than the field
+    property real anchorWidth: 0
+    property real menuWidth: root._s.size.menuWidthMin
     property string previewState: ""
     property int previewIndex: -1
     property int focusedIndex: -1
 
     signal triggered(int index)
 
-    implicitWidth: Math.max(LithicTokens.size.menuWidthMin,
-                            Math.min(LithicTokens.size.menuWidthMax, menuWidth))
+    implicitWidth: Math.max(root._s.size.menuWidthMin, root._s.look.layer ? anchorWidth : 0,
+                            Math.min(root._s.size.menuWidthMax, menuWidth))
     readonly property real _itemsHeight: items.reduce((height, entry) =>
-        height + (entry.divider ? LithicTokens.size.hairline : LithicTokens.size.menuItem), 0)
+        height + (entry.divider ? root._s.size.hairline : root._s.size.menuItem), 0)
+        + Math.max(0, items.length - 1) * root._s.size.menuItemGap
     implicitHeight: Math.min(_itemsHeight,
-                            LithicTokens.size.menuItem * LithicTokens.size.menuVisibleItemsCount)
+                            root._s.size.menuItem * root._s.size.menuVisibleItemsCount)
                     + topPadding + bottomPadding
-    topPadding: LithicTokens.size.menuPaddingVertical
-    bottomPadding: LithicTokens.size.menuPaddingVertical
+    topPadding: root._s.size.menuPaddingVertical
+    bottomPadding: root._s.size.menuPaddingVertical
     leftPadding: 0
     rightPadding: 0
     activeFocusOnTab: true
@@ -77,7 +81,7 @@ T.Control {
     }
 
     function _pageFocus(direction) {
-        const step = Math.max(1, Math.floor(list.height / LithicTokens.size.menuItem))
+        const step = Math.max(1, Math.floor(list.height / root._s.size.menuItem))
         let next = Math.max(0, Math.min(items.length - 1, focusedIndex + direction * step))
         while (next >= 0 && next < items.length && !itemEnabled(next))
             next += direction
@@ -117,10 +121,11 @@ T.Control {
     }
 
     background: CutRect {
-        fill: Lithic.stone4
-        strokeColor: Lithic.vein
-        strokeWidth: LithicTokens.size.hairline
-        cut: LithicTokens.cut.menu
+        fill: Lithic.paint("menu", root._s)
+        strokeColor: Lithic.paint("menuStroke", root._s)
+        strokeWidth: root._s.size.hairline
+        part: "menu"
+        shadow: "menu"
     }
 
     contentItem: Item {
@@ -137,7 +142,7 @@ T.Control {
             width: root.width
             height: root.height
             fill: "white"
-            cut: LithicTokens.cut.menu
+            part: "menu"
         }
 
         ShaderEffectSource {
@@ -153,6 +158,7 @@ T.Control {
             id: list
             anchors.fill: parent
             clip: true
+            spacing: root._s.size.menuItemGap
             model: root.visible ? root.items : []
             currentIndex: root.focusedIndex
             keyNavigationEnabled: false
@@ -165,7 +171,7 @@ T.Control {
                 onWheel: event => {
                     const delta = event.pixelDelta.y !== 0
                                   ? event.pixelDelta.y
-                                  : event.angleDelta.y / 120 * LithicTokens.size.menuItem * 3
+                                  : event.angleDelta.y / 120 * root._s.size.menuItem * 3
                     list.cancelFlick()
                     list.contentY = Math.max(list.originY,
                         Math.min(list.originY + Math.max(0, list.contentHeight - list.height),
@@ -189,7 +195,7 @@ T.Control {
                                                       && root.previewState === "pressed"
 
                 width: list.width
-                height: divider ? LithicTokens.size.hairline : LithicTokens.size.menuItem
+                height: divider ? root._s.size.hairline : root._s.size.menuItem
                 text: divider ? "" : (modelData.label || "")
                 enabled: !divider && !modelData.disabled
                 hoverEnabled: true
@@ -210,29 +216,40 @@ T.Control {
                     CutRect {
                         id: rowPlane
                         anchors.fill: parent
-                        anchors.leftMargin: LithicTokens.space.s1
-                        anchors.rightMargin: LithicTokens.space.s1
-                        readonly property color base: menuItem.isChecked ? Lithic.container : Lithic.stone4
-                        fill: menuItem.down || menuItem.forcedPress
+                        anchors.leftMargin: root._s.size.menuItemInset
+                        anchors.rightMargin: root._s.size.menuItemInset
+                        readonly property color plane: Lithic.paint("menu", root._s)
+                        readonly property color base: menuItem.isChecked ? Lithic.paint("menuOn", root._s) : plane
+                        // the first and last item follow the menu's own corner
+                        readonly property bool _first: menuItem.index === 0
+                        readonly property bool _last: menuItem.index === root.items.length - 1
+                        part: "menuItem"
+                        cutTopLeft: _first || menuItem.isChecked ? partCut("menuItemEdge", "") : cut
+                        cutTopRight: cutTopLeft
+                        cutBottomLeft: _last || menuItem.isChecked ? partCut("menuItemEdge", "") : cut
+                        cutBottomRight: cutBottomLeft
+                        pressSource: menuItem
+                        fill: (menuItem.down && !root._s.look.ripple) || menuItem.forcedPress
                               ? Lithic.pressRow(base, 1)
                               : menuItem.hovered || menuItem.forcedHover
-                                ? (menuItem.isChecked ? Lithic.mix(base, Lithic.fg, LithicTokens.alpha.hoverPlane)
-                                                      : Lithic.hoverPlane(Lithic.stone4, 1))
+                                ? (menuItem.isChecked ? Lithic.mix(base, Lithic.fg, Lithic.style.alpha.hoverPlane)
+                                                      : Lithic.hoverPlane(plane, 1))
                                 : menuItem.isChecked ? base : "transparent"
-                        cut: LithicTokens.cut.small
                         ChiselColorBehavior on fill {
                             duration: menuItem.hovered || menuItem.forcedHover
-                                      ? LithicTokens.motion.hoverIn
-                                      : LithicTokens.motion.hoverOut
+                                      ? Lithic.style.motion.hoverIn
+                                      : Lithic.style.motion.hoverOut
                         }
                     }
                     FocusRing {
-                        x: rowPlane.x - outset
-                        y: -outset
-                        width: rowPlane.width + outset * 2
-                        height: parent.height + outset * 2
+                        // inside the item where the style says so, for a menu has no room round it
+                        readonly property real _out: root._s.look.layer ? 0 : outset
+                        x: rowPlane.x - _out
+                        y: -_out
+                        width: rowPlane.width + _out * 2
+                        height: parent.height + _out * 2
                         keyboardFocusVisible: menuItem.visualFocus
-                        cut: LithicTokens.cut.small
+                        part: "menuItem"
                     }
                 }
 
@@ -242,32 +259,32 @@ T.Control {
                     Glyph {
                         id: itemGlyph
                         visible: menuItem.glyphName.length > 0
-                        x: LithicTokens.size.menuInset
+                        x: root._s.size.menuInset
                         anchors.verticalCenter: parent.verticalCenter
                         name: menuItem.glyphName
-                        size: LithicTokens.size.menuIcon
+                        size: root._s.size.menuIcon
                         ink: !menuItem.enabled ? Lithic.fg3
                              : menuItem.danger ? Lithic.jasper
-                             : menuItem.isChecked ? Lithic.containerInk : Lithic.fg2
+                             : menuItem.isChecked ? Lithic.paint("menuOnInk", root._s) : Lithic.fg2
                     }
 
                     Label {
                         id: itemLabel
                         anchors.left: parent.left
-                        anchors.leftMargin: LithicTokens.size.menuInset
+                        anchors.leftMargin: root._s.size.menuInset
                                             + (itemGlyph.visible
-                                               ? LithicTokens.size.menuIcon
-                                                 + LithicTokens.size.menuIconGap : 0)
+                                               ? root._s.size.menuIcon
+                                                 + root._s.size.menuIconGap : 0)
                         anchors.right: menuItem.isChecked ? checkGlyph.left : shortcut.left
                         anchors.rightMargin: menuItem.isChecked || menuItem.shortcutText.length > 0
-                                             ? LithicTokens.size.menuShortcutGap : 0
+                                             ? root._s.size.menuShortcutGap : 0
                         y: (parent.height - capMetrics.boundingRect.height) / 2
                            - capMetrics.boundingRect.y - baselineOffset
                         text: menuItem.text
                         typeRole: "label"
                         ink: !menuItem.enabled ? Lithic.fg3
                              : menuItem.danger ? Lithic.jasper
-                             : menuItem.isChecked ? Lithic.containerInk : Lithic.fg
+                             : menuItem.isChecked ? Lithic.paint("menuOnInk", root._s) : Lithic.fg
                         elide: Text.ElideRight
                     }
 
@@ -275,7 +292,7 @@ T.Control {
                         id: shortcut
                         visible: !menuItem.isChecked
                         anchors.right: parent.right
-                        anchors.rightMargin: LithicTokens.size.menuInset
+                        anchors.rightMargin: root._s.size.menuInset
                         anchors.verticalCenter: parent.verticalCenter
                         text: menuItem.shortcutText
                         typeRole: "monoSm"
@@ -286,11 +303,11 @@ T.Control {
                         id: checkGlyph
                         visible: menuItem.isChecked
                         anchors.right: parent.right
-                        anchors.rightMargin: LithicTokens.size.menuInset
+                        anchors.rightMargin: root._s.size.menuInset
                         anchors.verticalCenter: parent.verticalCenter
                         name: "check"
-                        size: LithicTokens.size.menuIcon
-                        ink: Lithic.containerInk
+                        size: root._s.size.menuIcon
+                        ink: Lithic.paint("menuOnInk", root._s)
                     }
                 }
 
@@ -302,11 +319,10 @@ T.Control {
 
                 CutRect {
                     visible: menuItem.divider
-                    x: LithicTokens.size.menuDividerInset
-                    width: parent.width - LithicTokens.size.menuDividerInset * 2
-                    height: LithicTokens.size.hairline
+                    x: root._s.size.menuDividerInset
+                    width: parent.width - root._s.size.menuDividerInset * 2
+                    height: root._s.size.hairline
                     fill: Lithic.vein
-                    cut: 0
                 }
             }
         }

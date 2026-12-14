@@ -14,12 +14,13 @@ type fetcher struct {
 	client *http.Client
 }
 
-func (f *fetcher) svg(name, file string) ([]byte, error) {
-	path := filepath.Join(f.cache, file)
+// svg reads one drawing; shape is the Material Symbols family, "sharp" or "rounded".
+func (f *fetcher) svg(shape, name, file string) ([]byte, error) {
+	path := filepath.Join(f.cache, shape, file)
 	if data, err := os.ReadFile(path); err == nil {
 		return data, nil
 	}
-	url := upstream + "/" + commit + "/symbols/web/" + name + "/materialsymbolssharp/" + file
+	url := upstream + "/" + commit + "/symbols/web/" + name + "/materialsymbols" + shape + "/" + file
 	response, err := f.client.Get(url)
 	if err != nil {
 		return nil, fmt.Errorf("fetch %s: %w", url, err)

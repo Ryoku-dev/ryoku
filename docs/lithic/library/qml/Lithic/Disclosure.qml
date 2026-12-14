@@ -3,6 +3,7 @@ import QtQuick.Templates as T
 
 T.Control {
     id: root
+    readonly property var _s: Lithic.styleOf(root)
 
     property bool open: false
     property string text: ""
@@ -28,6 +29,8 @@ T.Control {
 
         Plaque {
             id: trigger
+            // a quiet plaque draws no edge at rest, so its mark lines up with what is under it
+            x: root._s.look.layer ? -trigger.sideInset : 0
             kind: "quiet"
             text: root.text
             glyph: root.glyph
@@ -52,8 +55,8 @@ T.Control {
             enabled: root.open
             Accessible.ignored: !root.open
 
-            ChiselNumberBehavior on height { duration: LithicTokens.motion.unfold }
-            ChiselNumberBehavior on opacity { duration: LithicTokens.motion.unfold }
+            ChiselNumberBehavior on height { duration: Lithic.style.motion.unfold }
+            ChiselNumberBehavior on opacity { duration: Lithic.style.motion.unfold }
         }
     }
 }

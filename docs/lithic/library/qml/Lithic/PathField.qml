@@ -3,6 +3,7 @@ import QtQuick.Templates as T
 
 T.Control {
     id: root
+    readonly property var _s: Lithic.styleOf(root)
 
     property string path: ""
     property string label: ""
@@ -16,7 +17,7 @@ T.Control {
     signal chooseRequested()
     signal edited(string path)
 
-    implicitWidth: LithicTokens.size.settingsControlMax
+    implicitWidth: root._s.size.settingsControlMax
     implicitHeight: field.implicitHeight
     padding: 0
 
@@ -54,7 +55,7 @@ T.Control {
             placeholderText: root.placeholder
             errorText: root.errorText
             enabled: root.enabled
-            rightPadding: LithicTokens.size.textFieldSecretAction + LithicTokens.size.textFieldSecretInset * 2
+            rightPadding: root._s.size.textFieldSecretAction + root._s.size.textFieldSecretInset * 2
             // the field's own focus shows on the path
             previewState: root.previewState === "chooseFocus" ? ""
                         : root.visualFocus ? "focus" : root.previewState
@@ -89,8 +90,8 @@ T.Control {
             IconPlaque {
                 id: choose
                 anchors.right: parent.right
-                anchors.rightMargin: LithicTokens.size.textFieldSecretInset
-                y: field._labelHeight + LithicTokens.size.textFieldSecretInset
+                anchors.rightMargin: root._s.size.textFieldSecretInset
+                y: field._labelHeight + root._s.size.textFieldSecretInset
                 small: true
                 kind: "quiet"
                 glyph: "folder_open"

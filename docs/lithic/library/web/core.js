@@ -1,6 +1,7 @@
 import {
   applyRoles as writeRoles,
   CONTRASTS,
+  DESIGNS,
   loadPalette,
   rolesFromPalette,
   TINTS,
@@ -14,6 +15,7 @@ const keyboardTracked = new WeakSet();
 const motionTracked = new WeakSet();
 let mode = 'dark';
 let look = {contrast: 'standard', tint: 'off'};
+let design = 'lithic';
 let reduceOverride = null;
 
 function contextFor(root) {
@@ -91,11 +93,22 @@ function runModule(name, initFn, root) {
 }
 
 function renderState(state) {
-  const roles = rolesFromPalette(state.palette, {mode, ...look});
+  const roles = rolesFromPalette(state.palette, {mode, ...look, design});
+  state.element.dataset.lithicDesign = design;
   writeSnappedRoles(roles, state.element);
   state.element.dataset.lPalette = state.source;
   state.element.dataset.lRequestedMode = mode;
+  for (const preview of (state.root.nodeType === 1 ? state.element : state.root).querySelectorAll('[data-lithic-design]')) renderPreview(state, preview);
   return roles;
+}
+
+// A style wears its own palette too, so a part previewed in another style gets that style's roles.
+function renderPreview(state, element) {
+  writeSnappedRoles(rolesFromPalette(state.palette, {mode, ...look, design: element.dataset.lithicDesign}), element);
+}
+
+function redesigned(element) {
+  element.dispatchEvent(new CustomEvent('lithic:design', {bubbles: true, detail: {design: element.dataset.lithicDesign}}));
 }
 
 export function register(name, initFn) {
@@ -114,6 +127,9 @@ export async function init(root = document) {
   const url = new URL(documentRoot.defaultView?.location?.href ?? 'http://localhost/');
   const requestedMode = url.searchParams.get('mode');
   if (MODES.has(requestedMode)) mode = requestedMode;
+  const requestedDesign = url.searchParams.get('design');
+  if (DESIGNS.includes(requestedDesign)) design = requestedDesign;
+  else if (DESIGNS.includes(element.dataset.lithicDesign)) design = element.dataset.lithicDesign;
   const requestedContrast = url.searchParams.get('contrast');
   const requestedTint = url.searchParams.get('tint');
   if (CONTRASTS.includes(requestedContrast)) look = {...look, contrast: requestedContrast};
@@ -156,6 +172,25 @@ export function setLook({contrast = look.contrast, tint = look.tint} = {}) {
   return {...look};
 }
 
+// One of 'lithic', 'material', 'adwaita' or 'fluent'. With an element only what is inside it changes,
+// for a preview of a style that is not in use.
+export function setDesign(nextDesign, element = null) {
+  if (!DESIGNS.includes(nextDesign)) throw new TypeError(`Unknown Lithic design: ${nextDesign}`);
+  if (element) {
+    element.dataset.lithicDesign = nextDesign;
+    const state = [...roots.values()].find(({root}) => root.contains(element)) ?? {palette: {}};
+    renderPreview(state, element);
+    redesigned(element);
+    return nextDesign;
+  }
+  design = nextDesign;
+  for (const state of roots.values()) {
+    state.roles = renderState(state);
+    redesigned(state.element);
+  }
+  return design;
+}
+
 export function setReduce(on = null) {
   if (on !== null && typeof on !== 'boolean') throw new TypeError('Lithic.setReduce expects true, false, or null');
   reduceOverride = on;
@@ -172,6 +207,7 @@ const Lithic = Object.freeze({
   register,
   setMode,
   setLook,
+  setDesign,
   setReduce,
   applyRoles,
   rolesFromPalette,

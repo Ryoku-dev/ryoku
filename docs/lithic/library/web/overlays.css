@@ -9,9 +9,9 @@
 }
 
 .l-popover {
-  --l-cut: var(--lithic-cut-overlay);
-  --l-fill: var(--lithic-stone4);
-  --l-stroke: var(--lithic-vein);
+  --l-cut: var(--lithic-corner-menu);
+  --l-fill: var(--lithic-paint-menu);
+  --l-stroke: var(--lithic-paint-menu-stroke);
   --l-stroke-width: var(--lithic-size-hairline);
   position: fixed;
   z-index: 1000;
@@ -45,19 +45,20 @@
 }
 
 .l-menu {
-  --l-cut: var(--lithic-cut-menu);
-  --l-fill: var(--lithic-stone4);
-  --l-stroke: var(--lithic-vein);
+  --l-cut: var(--lithic-corner-menu);
+  --l-fill: var(--lithic-paint-menu);
+  --l-stroke: var(--lithic-paint-menu-stroke);
   --l-stroke-width: var(--lithic-size-hairline);
   --l-menu-cap: calc(var(--lithic-size-menu-item) * var(--lithic-size-menu-visible-items-count) + 2 * var(--lithic-size-menu-padding-vertical));
   width: max-content;
   min-width: min(var(--lithic-size-menu-width-min), calc(100vw - var(--lithic-space-s4)));
   max-width: min(var(--lithic-size-menu-width-max), calc(100vw - var(--lithic-space-s4)));
+  padding-inline: 0;
   padding-block: var(--lithic-size-menu-padding-vertical);
   max-block-size: min(var(--l-menu-cap), var(--l-menu-available, var(--l-menu-cap)));
   box-sizing: border-box;
   overflow: hidden;
-  clip-path: polygon(
+  clip-path: var(--l-cut-on) polygon(
     var(--l-actual-tl, var(--lithic-cut-menu)) 0,
     calc(100% - var(--l-actual-tr, var(--lithic-cut-menu))) 0,
     100% var(--l-actual-tr, var(--lithic-cut-menu)),
@@ -117,7 +118,7 @@
   transition: --l-plane-fill var(--lithic-motion-hover-out) var(--lithic-motion-curve), --l-ring-color var(--lithic-motion-focus-out) var(--lithic-motion-curve);
 }
 
-:root[data-l-mode="light"] .l-menu-item {
+:where(:root[data-l-mode="light"]) .l-menu-item {
   --l-menu-container: color-mix(in srgb, var(--lithic-sel) 14%, transparent);
 }
 
@@ -145,7 +146,7 @@
     linear-gradient(315deg, transparent 50%, var(--l-plane-fill) 50%) right var(--l-row-mid) bottom var(--l-row-mid) / var(--l-row-leg) var(--l-row-leg) no-repeat,
     linear-gradient(45deg, transparent 50%, var(--l-plane-fill) 50%) left var(--l-row-mid) bottom var(--l-row-mid) / var(--l-row-leg) var(--l-row-leg) no-repeat,
     var(--l-ring-color);
-  clip-path: polygon(evenodd,
+  clip-path: var(--l-cut-on) polygon(evenodd,
     var(--l-ring-outer) 0,
     calc(100% - var(--l-ring-outer)) 0,
     100% var(--l-ring-outer),
@@ -263,9 +264,9 @@
 }
 
 .l-picker {
-  --l-cut: var(--lithic-cut-mid);
-  --l-fill: var(--lithic-field);
-  --l-stroke: var(--lithic-edge);
+  --l-cut: var(--lithic-corner-field);
+  --l-fill: var(--lithic-paint-field);
+  --l-stroke: var(--lithic-paint-field-stroke);
   --l-stroke-width: var(--lithic-size-hairline);
   min-width: var(--lithic-size-picker-width-min);
   min-height: var(--lithic-size-picker-height);
@@ -332,9 +333,9 @@
 }
 
 .l-dialog {
-  --l-cut: var(--lithic-cut-large);
-  --l-fill: var(--lithic-stone4);
-  --l-stroke: var(--lithic-vein);
+  --l-cut: var(--lithic-corner-dialog);
+  --l-fill: var(--lithic-paint-dialog);
+  --l-stroke: var(--lithic-paint-dialog-stroke);
   --l-stroke-width: var(--lithic-size-hairline);
   width: min(var(--l-dialog-width, var(--lithic-size-dialog-width)), calc(100vw - 2 * var(--lithic-size-dialog-margin)));
   max-height: calc(100vh - 2 * var(--lithic-size-dialog-margin));
@@ -393,7 +394,7 @@
 
 /* a side drawer: the seam on the window edge stays straight, the free edge unfolds */
 .l-dialog.l-drawer {
-  --l-cut: var(--lithic-cut-large);
+  --l-cut: var(--lithic-corner-drawer);
   --l-cut-tr: 0px;
   --l-cut-br: 0px;
   position: fixed;
@@ -442,15 +443,15 @@
 }
 
 .l-tooltip {
-  --l-cut: var(--lithic-cut-tooltip);
-  --l-fill: var(--lithic-stone4);
-  --l-stroke: var(--lithic-vein);
+  --l-cut: var(--lithic-corner-tooltip);
+  --l-fill: var(--lithic-paint-tooltip);
+  --l-stroke: var(--lithic-paint-tooltip-stroke);
   --l-stroke-width: var(--lithic-size-hairline);
   position: fixed;
   z-index: 1100;
   max-width: min(var(--lithic-size-tooltip-width-max), calc(100vw - var(--lithic-space-s4)));
   padding: var(--lithic-size-tooltip-padding-vertical) var(--lithic-size-tooltip-padding-horizontal);
-  color: var(--lithic-fg);
+  color: var(--lithic-paint-tooltip-ink);
   transform: translateY(var(--lithic-size-tooltip-travel));
   transition:
     opacity var(--lithic-motion-tooltip-in) var(--lithic-motion-curve),
@@ -479,9 +480,9 @@
 }
 
 .l-placard {
-  --l-cut: var(--lithic-cut-placard);
-  --l-fill: var(--lithic-sel);
-  --l-stroke: var(--lithic-vein);
+  --l-cut: var(--lithic-corner-snackbar);
+  --l-fill: var(--lithic-paint-snackbar);
+  --l-stroke: var(--lithic-paint-snackbar-stroke);
   --l-stroke-width: var(--lithic-size-hairline);
   position: relative;
   width: min(100%, var(--lithic-size-placard-width-max));
@@ -491,7 +492,7 @@
   align-items: center;
   gap: var(--lithic-size-placard-trailing-inset);
   padding-inline: var(--lithic-size-placard-inset) var(--lithic-size-placard-trailing-inset);
-  color: var(--lithic-on-sel);
+  color: var(--lithic-paint-snackbar-ink);
   pointer-events: auto;
   opacity: 0;
 }
@@ -577,8 +578,8 @@
 
 /* overlays.js glides it as a liquid mark and writes its box */
 .l-rail-selection {
-  --l-cut: var(--lithic-cut-mid);
-  --l-fill: var(--lithic-sel);
+  --l-cut: var(--lithic-corner-rail-item);
+  --l-fill: var(--lithic-paint-rail-on);
   position: absolute;
   display: block;
   inset: 0 auto auto 0;
@@ -709,7 +710,7 @@
   place-items: center;
   background: var(--lithic-sel);
   color: var(--lithic-on-sel);
-  clip-path: polygon(
+  clip-path: var(--l-cut-on) polygon(
     var(--l-brand-cut) 0,
     calc(100% - var(--l-brand-cut)) 0,
     100% var(--l-brand-cut),
@@ -754,7 +755,7 @@
 }
 
 .l-new-plaque {
-  --l-cut: var(--lithic-cut-mid);
+  --l-cut: var(--lithic-corner-fab);
   --l-fill: var(--lithic-gold);
   width: var(--lithic-size-new-plaque-width);
   min-height: var(--lithic-size-new-plaque-height);
@@ -801,7 +802,7 @@
 }
 
 .l-section-index > :is(a, button) {
-  --l-cut: var(--lithic-cut-mid);
+  --l-cut: var(--lithic-corner-nav);
   --l-fill: transparent;
   min-height: var(--lithic-size-section-index-row);
   display: flex;
@@ -952,7 +953,7 @@ svg.l-engraved-chart {
 }
 
 .l-app-frame-pane {
-  --l-cut: var(--lithic-cut-large);
+  --l-cut: var(--lithic-corner-pane);
   --l-cut-br: 0px;
   --l-cut-bl: 0px;
   min-width: 0;
@@ -961,15 +962,15 @@ svg.l-engraved-chart {
 }
 
 .l-app-frame .l-app-frame-list {
-  --l-fill: var(--lithic-stone1);
-  --l-stroke: var(--lithic-vein);
+  --l-fill: var(--lithic-paint-list-pane);
+  --l-stroke: var(--lithic-paint-pane-stroke);
   --l-stroke-width: var(--lithic-size-hairline);
   padding: var(--lithic-size-list-inset);
 }
 
 .l-app-frame .l-app-frame-work {
-  --l-fill: var(--lithic-stone2);
-  --l-stroke: var(--lithic-vein);
+  --l-fill: var(--lithic-paint-pane);
+  --l-stroke: var(--lithic-paint-pane-stroke);
   --l-stroke-width: var(--lithic-size-hairline);
   padding: var(--lithic-size-work-content-inset);
 }

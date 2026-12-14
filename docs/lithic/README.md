@@ -12,7 +12,10 @@ The library carries the colour roles, the type roles, the cut, the spacing
 run, the durations and the controls, for QML, the web, Gio and the terminal.
 Colours come from the reader's choice for the whole desktop, Ryoku's own or
 the wallpaper's, light or dark; the design style (Lithic, Material, Adwaita,
-Fluent) is a separate choice that reshapes corners and planes only.
+Fluent) is a separate choice that decides every part's shape, size, type, motion
+and the role it paints with ([styles.md](styles.md)). The other three have their
+own folders: [Material](../material/README.md), [Adwaita](../adwaita/README.md)
+and [Fluent](../fluent/README.md).
 
 ![Home in the Hub, dark](media/hub-home-dark.png)
 
@@ -22,7 +25,7 @@ Fluent) is a separate choice that reshapes corners and planes only.
 |---|---|
 | `README.md` | Start here, choose a reading path and import a library. |
 | [design.md](design.md) | The language: principles, vocabulary, roles, type, shape, space, do and don't. |
-| [styles.md](styles.md) | The design switch and its independence from colour. |
+| [styles.md](styles.md) | The four styles: what a style file says, the parts an app names, how to add one. |
 | [palette.md](palette.md) | How Ryoku's colours or the wallpaper's fill the roles, light and dark, contrast and tint. |
 | [layout.md](layout.md) | The window, the frame, the sidebar tree, the page sheet, Home, overlays, keyboard. |
 | [components.md](components.md) | Every component as the Hub uses it, with geometry; parts for other app shapes. |
@@ -32,6 +35,7 @@ Fluent) is a separate choice that reshapes corners and planes only.
 | [working.md](working.md) | Adopt the language in an app and verify it. |
 | [checklist.md](checklist.md) | The review an app must pass to match the Hub. |
 | [tokens.json](tokens.json) | The one source of dimensions, type, motion and palette values. |
+| [style.json](style.json) | Lithic's answer for every part: corner, paint, look, shadow, spring. The other styles' files have the same keys. |
 | `library/qml/Lithic/` | The `Lithic` QML module the Hub imports: the `Lithic` singleton, `LithicTokens` and one type per component. |
 | `library/qml/Lithic/qmldir` | Registers the module, its singletons and public types. |
 | `library/qml/CMakeLists.txt` | Compiles the module with Geologica and Martian Mono inside the plugin. |
@@ -43,7 +47,7 @@ Fluent) is a separate choice that reshapes corners and planes only.
 | [library/web/README.md](library/web/README.md) | Web imports, markup and the public API. |
 | `library/go/` | The Go module shared by Gio and terminal surfaces: `tokens`, `palette`, `theme`, `anim`, `kit`, `symbols`, `fonts`, `term`. |
 | `library/go/fonts/` | Geologica and Martian Mono, embedded for Gio and loaded by the QML and web libraries. |
-| `library/go/cmd/lithic-tokens/` | Regenerates the token files from `tokens.json`. |
+| `library/go/cmd/lithic-tokens/` | Regenerates the token and style files from `tokens.json` and the four `style.json`. |
 | `library/go/cmd/lithic-symbols/` | Regenerates `symbols/symbols.go` from `symbols/list.txt`. |
 | [library/go/README.md](library/go/README.md) | Gio and terminal imports and the public API. |
 | [library/parity/README.md](library/parity/README.md) | The cross-stack palette parity check. |

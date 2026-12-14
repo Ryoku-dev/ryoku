@@ -147,6 +147,8 @@ Item {
         }
 
         function test_railLayout() {
+            if (Lithic.style.look.layer)
+                skip("Lithic's own look");
             compare(fleetRail.tileWidth, 64, "Ryoport's short labels keep the 64 tile");
             compare(fleetRail.newY, 168);
             compare(fleetRail.destinationY(0), 96);
@@ -252,7 +254,7 @@ Item {
             findObject(listEditor, "nameField").text = "Vesktop";
             listEditor.done();
             listEditor.model = [{ title: "Firefox" }, { title: "Vesktop" }];
-            const rowStep = LithicTokens.size.settingsRowGap + LithicTokens.size.factsRowHeight;
+            const rowStep = Lithic.style.size.settingsRowGap + Lithic.style.size.factsRowHeight;
             tryCompare(listEditor, "implicitHeight", closed + rowStep, 1000,
                        "the add editor's height goes when the new model arrives");
             listEditor.openEditor(0);

@@ -7,12 +7,12 @@ import (
 	"gioui.org/io/semantic"
 	"gioui.org/layout"
 	"gioui.org/op"
+	"gioui.org/op/clip"
 	"gioui.org/unit"
 
 	"github.com/ryoku-dev/ryoku/docs/lithic/library/go/anim"
 	"github.com/ryoku-dev/ryoku/docs/lithic/library/go/palette"
 	"github.com/ryoku-dev/ryoku/docs/lithic/library/go/theme"
-	"github.com/ryoku-dev/ryoku/docs/lithic/library/go/tokens"
 )
 
 type filterChip struct {
@@ -20,11 +20,12 @@ type filterChip struct {
 	press anim.Tween
 	hover anim.Tween
 	focus anim.Tween
+	check anim.Tween
 }
 
-// Filters is a row of mutually exclusive filter chips. A chip at rest has no
-// fill and shows the field under the pointer; the selection glides between
-// them as a sel fill.
+// Filters is a row of mutually exclusive filter chips. In Lithic a chip at rest
+// has no fill and the selection glides between them; in a layer style each chip
+// wears its own plate.
 type Filters struct {
 	Labels   []string
 	Counts   []int
@@ -63,7 +64,9 @@ func (f *Filters) Layout(gtx layout.Context, th *theme.Theme) layout.Dimensions 
 		return layout.Dimensions{}
 	}
 	f.Selected = min(max(f.Selected, 0), len(f.Labels)-1)
-	gap := gtx.Dp(unit.Dp(tokens.SizeFilterGap))
+	spec := th.Spec()
+	layered := spec.Look.Layer
+	gap := dp(gtx, spec.Size.FilterGap)
 	previewIndex := 0
 	if f.Selected == 0 && len(f.Labels) > 1 {
 		previewIndex = 1
@@ -72,7 +75,13 @@ func (f *Filters) Layout(gtx layout.Context, th *theme.Theme) layout.Dimensions 
 	for i, label := range f.Labels {
 		i, label := i, label
 		f.children[i] = layout.Rigid(func(gtx layout.Context) layout.Dimensions {
-			cut := gtx.Dp(th.Cut.Small)
+			selected := i == f.Selected
+			rest, fillPaint, inkPaint := spec.Corner.Chip, spec.Paint.Chip, spec.Paint.ChipInk
+			if selected {
+				rest, fillPaint, inkPaint = spec.Corner.ChipOn, spec.Paint.ChipOn, spec.Paint.ChipOnInk
+			}
+			ink := th.R.Paint(inkPaint)
+			var corner corners
 			itemPreview := StateRest
 			if i == previewIndex {
 				itemPreview = f.Preview
@@ -82,26 +91,38 @@ func (f *Filters) Layout(gtx layout.Context, th *theme.Theme) layout.Dimensions 
 				semantic.LabelOp(label).Add(gtx.Ops)
 				semantic.SelectedOp(i == f.Selected).Add(gtx.Ops)
 				semantic.EnabledOp(gtx.Source.Enabled()).Add(gtx.Ops)
-				pressed := previewTransition(gtx, &f.chips[i].press, itemPreview, StatePressed, f.chips[i].Pressed(), th.Motion.Press, th.Motion.Press)
-				cut = gtx.Dp(th.Cut.Small) + int(float32(gtx.Dp(unit.Dp(tokens.SizeControlPressCutGrow)))*pressed+.5)
-				sink := int(float32(gtx.Dp(unit.Dp(tokens.SizeControlPressSink)))*pressed + .5)
-				hover := previewTransition(gtx, &f.chips[i].hover, itemPreview, StateHover, f.chips[i].Hovered() && i != f.Selected, th.Motion.HoverIn, th.Motion.HoverOut)
-				ink := disabledInk(gtx, th, th.R.Fg2)
-				if i == f.Selected {
-					ink = disabledInk(gtx, th, th.R.OnSel)
+				pressed := previewTransition(gtx, th, &f.chips[i].press, itemPreview, StatePressed, f.chips[i].Pressed(), th.Motion.Press, th.Motion.Press)
+				sink := int(float32(dp(gtx, th.Spec().Size.ControlPressSink))*pressed + .5)
+				hover := previewTransition(gtx, th, &f.chips[i].hover, itemPreview, StateHover, f.chips[i].Hovered() && (layered || !selected), th.Motion.HoverIn, th.Motion.HoverOut)
+				ink := disabledInk(gtx, th, ink)
+				checked := float32(0)
+				if spec.Size.FilterCheck > 0 {
+					checked = moveValue(gtx, th, &f.chips[i].check, selected, spec.Motion.Select, spec.Motion.Select)
 				}
 
 				contentGTX := gtx
 				contentGTX.Constraints.Min = image.Point{}
-				contentGTX.Constraints.Max.Y = gtx.Dp(unit.Dp(tokens.SizeFilterHeight))
+				contentGTX.Constraints.Max.Y = dp(gtx, th.Spec().Size.FilterHeight)
 				contentRecord := op.Record(gtx.Ops)
-				content := layout.Inset{Left: unit.Dp(tokens.SizeFilterInset), Right: unit.Dp(tokens.SizeFilterInset)}.Layout(contentGTX, func(gtx layout.Context) layout.Dimensions {
-					var parts [3]layout.FlexChild
+				content := layout.Inset{Left: unit.Dp(th.Spec().Size.FilterInset), Right: unit.Dp(th.Spec().Size.FilterInset)}.Layout(contentGTX, func(gtx layout.Context) layout.Dimensions {
+					var parts [4]layout.FlexChild
 					count := 0
+					if checked > 0 {
+						// the check joins a chosen chip where the style marks it with one
+						parts[count] = layout.Rigid(func(gtx layout.Context) layout.Dimensions {
+							slot := dp(gtx, spec.Size.FilterCheck)
+							size := image.Pt(int(float32(slot+dp(gtx, spec.Size.PlaqueGap))*checked+.5), slot)
+							area := clip.Rect{Max: size}.Push(gtx.Ops)
+							IconIn(th, iconMenuCheck).Layout(exactContext(gtx, image.Pt(slot, slot)), ink)
+							area.Pop()
+							return layout.Dimensions{Size: size}
+						})
+						count++
+					}
 					parts[count] = layout.Rigid(rawText(th, th.T.Label, ink, label))
 					count++
 					if i < len(f.Counts) {
-						parts[count] = layout.Rigid(layout.Spacer{Width: unit.Dp(tokens.SizeFilterCountGap)}.Layout)
+						parts[count] = layout.Rigid(layout.Spacer{Width: unit.Dp(th.Spec().Size.FilterCountGap)}.Layout)
 						count++
 						parts[count] = layout.Rigid(rawText(th, th.T.Caption, ink, strconv.Itoa(f.Counts[i])))
 						count++
@@ -109,15 +130,23 @@ func (f *Filters) Layout(gtx layout.Context, th *theme.Theme) layout.Dimensions 
 					return layout.Flex{Axis: layout.Horizontal, Alignment: layout.Middle}.Layout(gtx, parts[:count]...)
 				})
 				call := contentRecord.Stop()
-				size := constrainSize(gtx, image.Pt(content.Size.X, gtx.Dp(unit.Dp(tokens.SizeFilterHeight))))
+				size := constrainSize(gtx, image.Pt(content.Size.X, dp(gtx, th.Spec().Size.FilterHeight)))
 				bounds := image.Rectangle{Max: size}
+				corner = even(morphCorner(gtx, th, rest, spec.Corner.ChipPress, pressed, bounds))
 				plate := op.Record(gtx.Ops)
-				if i != f.Selected {
-					Fill(gtx, th, bounds, cut, disabledInk(gtx, th, palette.WithAlpha(th.R.Field, min(hover, 1))))
+				if layered {
+					fill := stateFill(th, th.R.Paint(fillPaint), th.R.Paint(inkPaint), hover, heldFill(th, pressed))
+					fillPart(gtx, th, bounds, corner, shown(gtx, th, fill))
+					if !selected && spec.Size.FilterStroke > 0 {
+						strokePart(gtx, th, bounds, corner, max(1, dp(gtx, spec.Size.FilterStroke)), shown(gtx, th, th.R.Paint(spec.Paint.ChipStroke)))
+					}
+					ripple(gtx, th, &f.chips[i].Click, bounds, corner, th.R.Paint(inkPaint), fill, itemPreview == StatePressed)
+				} else if !selected {
+					fillPart(gtx, th, bounds, corner, disabledInk(gtx, th, palette.WithAlpha(th.R.Field, min(hover, 1))))
 				}
 				f.plates[i] = plate.Stop()
-				if i == f.Selected && pressed > 0 {
-					Fill(gtx, th, bounds, cut, palette.SRGBAlpha(th.R.OnSel, th.R.Sel, tokens.AlphaPressRow*pressed))
+				if !layered && selected && pressed > 0 {
+					fillPart(gtx, th, bounds, corner, palette.SRGBAlpha(th.R.OnSel, th.R.Sel, spec.Alpha.PressRow*pressed))
 				}
 				offset := op.Offset(image.Pt((size.X-content.Size.X)/2, (size.Y-content.Size.Y)/2+sink)).Push(gtx.Ops)
 				call.Add(gtx.Ops)
@@ -125,15 +154,15 @@ func (f *Filters) Layout(gtx layout.Context, th *theme.Theme) layout.Dimensions 
 				return layout.Dimensions{Size: size}
 			})
 			f.widths[i] = dims.Size.X
-			focus := previewTransition(gtx, &f.chips[i].focus, itemPreview, StateFocus, gtx.Focused(&f.chips[i].Clickable), th.Motion.FocusIn, th.Motion.FocusOut)
-			FocusRingAlpha(gtx, th, image.Rectangle{Max: dims.Size}, cut, focus)
+			focus := previewTransition(gtx, th, &f.chips[i].focus, itemPreview, StateFocus, gtx.Focused(&f.chips[i].Clickable), th.Motion.FocusIn, th.Motion.FocusOut)
+			focusRing(gtx, th, image.Rectangle{Max: dims.Size}, corner, focus)
 			return dims
 		})
 	}
 	dims := layout.Flex{Axis: layout.Horizontal, Alignment: layout.Middle, Gap: gap}.Layout(gtx, f.children...)
 	content := record.Stop()
 
-	height := gtx.Dp(unit.Dp(tokens.SizeFilterHeight))
+	height := dp(gtx, th.Spec().Size.FilterHeight)
 	plateX, targetX := 0, 0
 	for i := range f.plates {
 		if i == f.Selected {
@@ -145,8 +174,10 @@ func (f *Filters) Layout(gtx layout.Context, th *theme.Theme) layout.Dimensions 
 		plateX += f.widths[i] + gap
 	}
 	selection := image.Rect(targetX, (dims.Size.Y-height)/2, targetX+f.widths[f.Selected], (dims.Size.Y+height)/2)
-	f.mark.step(gtx, f.Selected, float64(selection.Min.X), float64(selection.Max.X), true)
-	f.mark.fill(gtx, th, selection, false, gtx.Dp(th.Cut.Small), disabledInk(gtx, th, th.R.Sel))
+	if !layered {
+		f.mark.step(gtx, th, f.Selected, float64(selection.Min.X), float64(selection.Max.X), true)
+		f.mark.fill(gtx, th, selection, false, even(partCorner(gtx, th, spec.Corner.ChipOn, selection)), shown(gtx, th, th.R.Paint(spec.Paint.ChipOn)))
+	}
 
 	content.Add(gtx.Ops)
 	return dims

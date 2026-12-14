@@ -12,7 +12,6 @@ import (
 
 	"github.com/ryoku-dev/ryoku/docs/lithic/library/go/anim"
 	"github.com/ryoku-dev/ryoku/docs/lithic/library/go/theme"
-	"github.com/ryoku-dev/ryoku/docs/lithic/library/go/tokens"
 )
 
 // IconPlaque is a square icon-only plaque with an accessible description.
@@ -48,11 +47,11 @@ func (p *IconPlaque) Layout(gtx layout.Context, th *theme.Theme) layout.Dimensio
 // layoutWith draws the plaque's look while click owns its interaction, so a
 // component can expose that click as its own field.
 func (p *IconPlaque) layoutWith(gtx layout.Context, th *theme.Theme, click *Click) layout.Dimensions {
-	size := unit.Dp(tokens.SizeIconPlaque)
-	iconSize := unit.Dp(tokens.SizeIconPlaqueIcon)
+	size := unit.Dp(th.Spec().Size.IconPlaque)
+	iconSize := unit.Dp(th.Spec().Size.IconPlaqueIcon)
 	if p.Small {
-		size = unit.Dp(tokens.SizeIconPlaqueSmall)
-		iconSize = unit.Dp(tokens.SizeIconPlaqueIconSmall)
+		size = unit.Dp(th.Spec().Size.IconPlaqueSmall)
+		iconSize = unit.Dp(th.Spec().Size.IconPlaqueIconSmall)
 	}
 	pixels := gtx.Dp(size)
 	original := gtx
@@ -60,33 +59,35 @@ func (p *IconPlaque) layoutWith(gtx layout.Context, th *theme.Theme, click *Clic
 	if p.Busy {
 		interaction = interaction.Disabled()
 	}
-	cut := gtx.Dp(th.Cut.Small)
+	var corner corners
 	dims := click.Layout(interaction, func(gtx layout.Context) layout.Dimensions {
 		gtx.Source = original.Source
 		semantic.Button.Add(gtx.Ops)
 		semantic.DescriptionOp(p.Description).Add(gtx.Ops)
 		semantic.EnabledOp(original.Source.Enabled() && !p.Busy).Add(gtx.Ops)
-		pressed := previewTransition(original, &p.press, p.Preview, StatePressed, click.Pressed() && !p.Busy, th.Motion.Press, th.Motion.Press)
-		cut = gtx.Dp(th.Cut.Small) + int(float32(gtx.Dp(unit.Dp(tokens.SizeControlPressCutGrow)))*pressed+.5)
-		sink := int(float32(gtx.Dp(unit.Dp(tokens.SizeControlPressSink)))*pressed + .5)
-		hover := previewTransition(original, &p.hover, p.Preview, StateHover, click.Hovered() && !p.Busy, th.Motion.HoverIn, th.Motion.HoverOut)
+		pressed := previewTransition(original, th, &p.press, p.Preview, StatePressed, click.Pressed() && !p.Busy, th.Motion.Press, th.Motion.Press)
+		sink := int(float32(dp(gtx, th.Spec().Size.ControlPressSink))*pressed + .5)
+		hover := previewTransition(original, th, &p.hover, p.Preview, StateHover, click.Hovered() && !p.Busy, th.Motion.HoverIn, th.Motion.HoverOut)
 		bounds := image.Rectangle{Max: constrainSize(gtx, image.Pt(pixels, pixels))}
-		ink := drawPlaqueSurface(original, th, bounds, cut, p.Kind, hover)
+		corner = even(morphCorner(gtx, th, th.Spec().Corner.IconButton, th.Spec().Corner.IconButtonPress, pressed, bounds))
+		colors := interactivePlaqueColors(original, th, p.Kind, true, hover, pressed)
+		ink := colors.ink
+		drawPlate(gtx, th, click, bounds, corner, colors, p.Preview == StatePressed)
 		is := gtx.Dp(iconSize)
 		offset := op.Offset(image.Pt((bounds.Dx()-is)/2, (bounds.Dy()-is)/2+sink)).Push(gtx.Ops)
 		if p.Busy {
-			lobe, body := workingInks(th, ink, interactivePlaqueColors(original, th, p.Kind, hover).fill)
+			lobe, body := workingInks(th, ink, colors.fill)
 			Working{Active: true, Size: iconSize, Ink: lobe, Body: body}.Layout(exactContext(gtx, image.Pt(is, is)), th)
 		} else if p.Icon != nil {
-			p.Icon.Layout(exactContext(gtx, image.Pt(is, is)), ink)
+			IconIn(th, p.Icon).Layout(exactContext(gtx, image.Pt(is, is)), ink)
 		}
 		offset.Pop()
 		if p.Notch.A > 0 {
-			toneMark(gtx, th, bounds, gtx.Dp(th.Cut.Notch), disabledInk(original, th, p.Notch), 1)
+			badgeMark(gtx, th, bounds, is, disabledInk(original, th, p.Notch), 1)
 		}
 		return layout.Dimensions{Size: bounds.Size()}
 	})
-	focus := previewTransition(original, &p.focus, p.Preview, StateFocus, original.Focused(&click.Clickable), th.Motion.FocusIn, th.Motion.FocusOut)
-	FocusRingAlpha(original, th, image.Rectangle{Max: dims.Size}, cut, focus)
+	focus := previewTransition(original, th, &p.focus, p.Preview, StateFocus, original.Focused(&click.Clickable), th.Motion.FocusIn, th.Motion.FocusOut)
+	focusRing(original, th, image.Rectangle{Max: dims.Size}, corner, focus)
 	return dims
 }

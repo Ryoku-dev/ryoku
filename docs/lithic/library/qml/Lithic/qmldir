@@ -1,6 +1,7 @@
 module Lithic
 singleton Lithic 1.0 Lithic.qml
 singleton LithicTokens 1.0 LithicTokens.qml
+singleton LithicStyles 1.0 LithicStyles.qml
 Blade 1.0 Blade.qml
 ChiselColorBehavior 1.0 ChiselColorBehavior.qml
 ChiselNumberBehavior 1.0 ChiselNumberBehavior.qml
@@ -19,6 +20,7 @@ internal CutClip CutClip.qml
 internal FieldSurface FieldSurface.qml
 internal PlaqueRecipe PlaqueRecipe.qml
 internal RevealBand RevealBand.qml
+internal Ripple Ripple.qml
 
 # components
 AppFrame 1.0 AppFrame.qml
@@ -60,6 +62,7 @@ Popover 1.0 Popover.qml
 Rail 1.0 Rail.qml
 Reveal 1.0 Reveal.qml
 RowList 1.0 RowList.qml
+RowPlane 1.0 RowPlane.qml
 RyokuMark 1.0 RyokuMark.qml
 ScrollRail 1.0 ScrollRail.qml
 Search 1.0 Search.qml
@@ -72,6 +75,7 @@ Skeleton 1.0 Skeleton.qml
 Slab 1.0 Slab.qml
 Slider 1.0 Slider.qml
 SplitPlaque 1.0 SplitPlaque.qml
+Spring 1.0 Spring.qml
 Stepper 1.0 Stepper.qml
 Tablet 1.0 Tablet.qml
 Tabs 1.0 Tabs.qml

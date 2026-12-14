@@ -2,6 +2,7 @@ import QtQuick
 
 Item {
     id: root
+    readonly property var _s: Lithic.styleOf(root)
 
     property Flickable flickable: null
     property string previewState: ""
@@ -10,7 +11,7 @@ Item {
     readonly property real _range: flickable ? Math.max(0, flickable.contentHeight - flickable.height) : 0
     readonly property real _minimum: flickable ? flickable.originY : 0
     readonly property real _thumbHeight: overflowing
-                                         ? Math.max(LithicTokens.size.scrollThumbMin,
+                                         ? Math.max(root._s.size.scrollThumbMin,
                                                     height * flickable.height / flickable.contentHeight)
                                          : 0
     readonly property real _travel: Math.max(0, height - _thumbHeight)
@@ -24,7 +25,7 @@ Item {
                                     || previewState === "hover" || previewState === "pressed"
     property real _grabOffset: 0
 
-    implicitWidth: LithicTokens.size.scrollThumb
+    implicitWidth: root._s.size.scrollThumb + root._s.size.scrollThumbInset
     visible: overflowing
 
     Accessible.role: Accessible.ScrollBar
@@ -50,7 +51,7 @@ Item {
         id: pageAnimation
         target: root.flickable
         property: "contentY"
-        duration: Lithic.duration(LithicTokens.motion.wheel)
+        duration: Lithic.duration(Lithic.style.motion.wheel)
         easing.type: Easing.BezierSpline
         easing.bezierCurve: Lithic.curve
     }
@@ -58,16 +59,16 @@ Item {
     CutRect {
         anchors.right: parent.right
         y: root._thumbY
-        width: LithicTokens.size.scrollThumb
+        width: root._s.size.scrollThumb
         height: root._thumbHeight
-        fill: root._active ? Lithic.fg3 : Lithic.edge
-        cutTopLeft: LithicTokens.cut.token
-        cutBottomLeft: LithicTokens.cut.token
-        cutTopRight: 0
-        cutBottomRight: 0
+        anchors.rightMargin: root._s.size.scrollThumbInset
+        fill: Lithic.paint(root._active ? "thumbActive" : "thumb", root._s)
+        part: "thumb"
+        cutTopRight: root._s.look.layer ? cut : 0
+        cutBottomRight: cutTopRight
 
         ChiselColorBehavior on fill {
-            duration: root._active ? LithicTokens.motion.hoverIn : LithicTokens.motion.hoverOut
+            duration: root._active ? Lithic.style.motion.hoverIn : Lithic.style.motion.hoverOut
         }
     }
 

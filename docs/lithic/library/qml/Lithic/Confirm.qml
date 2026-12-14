@@ -3,6 +3,7 @@ import QtQuick.Templates as T
 
 T.Control {
     id: root
+    readonly property var _s: Lithic.styleOf(root)
 
     property string title: ""
     property string text: ""
@@ -23,7 +24,7 @@ T.Control {
     signal confirmed()
     signal cancelled()
 
-    implicitWidth: LithicTokens.size.dialogWidth
+    implicitWidth: root._s.size.dialogWidth
     implicitHeight: 0
     visible: false
 
@@ -73,7 +74,7 @@ T.Control {
         Column {
             width: parent.width
             spacing: root.requiredName.length > 0
-                     ? LithicTokens.size.dialogConfirmFieldGap : 0
+                     ? root._s.size.dialogConfirmFieldGap : 0
 
             Label {
                 width: parent.width

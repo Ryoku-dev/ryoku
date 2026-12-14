@@ -12,7 +12,8 @@ the reference; the other surfaces are being brought to it.
 This page is the language applied across Ryoku: what each part is, where the Hub
 shows it, and what each surface should do. The design system behind it is
 [docs/lithic/](lithic/README.md); this page links there for detail instead of
-repeating it. How Settings itself is built and extended is
+repeating it. The other three styles have their own folders:
+[Material](material/README.md), [Adwaita](adwaita/README.md) and [Fluent](fluent/README.md). How Settings itself is built and extended is
 [docs/hub.md](hub.md).
 
 Give each window a reading order suited to its job. For an app workspace,
@@ -75,8 +76,8 @@ The reader chooses two things once, in Settings › Appearance › Style, and ev
 Ryoku surface follows both live:
 
 - **The design style** (`theme.design`): Lithic (the default and the language
-  this page describes), Material, Adwaita or Fluent. A style changes only
-  corners and how the planes are layered.
+  this page describes), Material, Adwaita or Fluent. A style changes
+  every part's shape, size, type, motion and the role it paints with.
 - **The colours** (`theme.colours`): **Ryoku's own** (the ryoku.dev palette with
   its orange sun accent, the default) or **the wallpaper's** Matugen palette.
   Choosing Ryoku's colours replaces the wallpaper scheme completely; nothing of
@@ -296,11 +297,10 @@ library's `Confirm`). Info buttons open a `stone4` popover cut 8. The Hub has no
 tooltips; the tree's peek is its hover explanation. Escape closes the topmost
 thing only.
 
-**Apps shaped around a list of resources.** Hyakki uses the Hub's selected
-row wash for its current destination and tablets, `ToneMark` for state on
+**Apps shaped around a list of resources.** They use the Hub's selected
+row wash for the current destination and tablets, `ToneMark` for state on
 a plane, Flake beside a state word, tabs between views and a skeleton
-while loading (`ryoku/hyakki/internal/app/look`, `internal/app/chat`).
-It follows the desktop's four styles and palette live.
+while loading, and follow the desktop's four styles and palette live.
 
 ## Motion
 
@@ -572,8 +572,8 @@ below are what each surface becomes.
   this language: the clock and date set as Home sets its clock, the name in the
   `name` role, one cut password field, the error as a `jasper` sentence, the
   desktop's style and colours, and no loop at rest.
-- **Apps.** Hyakki (`ryoku/hyakki/cmd/hyakki-app`) and Ryotunes draw with the
-  Lithic Go library (`docs/lithic/library/go`); Ryotunes keeps its music-first
+- **Apps.** Ryotunes draws with the Lithic Go library
+  (`docs/lithic/library/go`); it keeps its music-first
   layout and may tint from the album art. RyoStore, Welcome, ryoshot, ryopin and
   the Ryogami picker take the Hub's sheet, plaques and type, and so does
   Ryoport, the optional fleet app.

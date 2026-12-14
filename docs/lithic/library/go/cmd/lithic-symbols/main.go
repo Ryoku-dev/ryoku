@@ -20,6 +20,7 @@ const (
 	commit          = "10ecc14790612ca8fd164e3f4ffe9c16fc50d5b7"
 	listName        = "list.txt"
 	outputName      = "symbols.go"
+	roundedName     = "rounded.go"
 	generatedHeader = "Written by go run ./cmd/lithic-symbols from symbols/list.txt. Do not edit by hand."
 )
 
@@ -50,11 +51,26 @@ func run(dir, cache string, check bool) error {
 		cache:  filepath.Join(cache, commit),
 		client: &http.Client{Timeout: 30 * time.Second},
 	}
-	output, err := generate(entries, source)
+	sharp, err := load(entries, source, "sharp")
 	if err != nil {
 		return err
 	}
-	path := filepath.Join(dir, outputName)
+	rounded, err := load(entries, source, "rounded")
+	if err != nil {
+		return err
+	}
+	if err := emit(filepath.Join(dir, outputName), writeSharp(sharp), check); err != nil {
+		return err
+	}
+	return emit(filepath.Join(dir, roundedName), writeRounded(rounded), check)
+}
+
+// emit formats one generated file and writes it, or with check only compares it.
+func emit(path string, source []byte, check bool) error {
+	output, err := format.Source(source)
+	if err != nil {
+		return fmt.Errorf("format %s: %w", path, err)
+	}
 	if check {
 		got, err := os.ReadFile(path)
 		if err != nil || !bytes.Equal(got, output) {
@@ -80,7 +96,8 @@ type variant struct {
 	doc   string
 }
 
-func generate(entries []entry, source *fetcher) ([]byte, error) {
+// load converts every listed drawing of one shape, sorted by Go name.
+func load(entries []entry, source *fetcher, shape string) ([]symbol, error) {
 	var symbols []symbol
 	for _, item := range entries {
 		variants := []variant{{item.name + "_24px.svg", goName(item.name), "the " + item.name + " symbol"}}
@@ -88,13 +105,13 @@ func generate(entries []entry, source *fetcher) ([]byte, error) {
 			variants = append(variants, variant{item.name + "_fill1_24px.svg", goName(item.name) + "Fill", "the filled " + item.name + " symbol"})
 		}
 		for _, each := range variants {
-			svg, err := source.svg(item.name, each.file)
+			svg, err := source.svg(shape, item.name, each.file)
 			if err != nil {
 				return nil, err
 			}
 			data, err := convert(svg)
 			if err != nil {
-				return nil, fmt.Errorf("%s: %w", each.file, err)
+				return nil, fmt.Errorf("%s %s: %w", shape, each.file, err)
 			}
 			symbols = append(symbols, symbol{ident: each.ident, doc: each.doc, data: data})
 		}
@@ -105,23 +122,40 @@ func generate(entries []entry, source *fetcher) ([]byte, error) {
 			return nil, fmt.Errorf("two list entries both generate %s", symbols[index].ident)
 		}
 	}
+	return symbols, nil
+}
+
+func writeSharp(symbols []symbol) []byte {
 	var out bytes.Buffer
 	fmt.Fprintf(&out, "// %s\n\npackage symbols\n", generatedHeader)
 	for _, item := range symbols {
 		fmt.Fprintf(&out, "\n// %s is %s.\nvar %s = []byte{", item.ident, item.doc, item.ident)
-		for index, value := range item.data {
-			if index%16 == 0 {
-				out.WriteString("\n")
-			}
-			fmt.Fprintf(&out, "0x%02x, ", value)
+		writeBytes(&out, item.data)
+		out.WriteString("}\n")
+	}
+	return out.Bytes()
+}
+
+func writeRounded(symbols []symbol) []byte {
+	var out bytes.Buffer
+	fmt.Fprintf(&out, "// %s\n\npackage symbols\n\nvar rounded = map[*byte][]byte{\n", generatedHeader)
+	for _, item := range symbols {
+		fmt.Fprintf(&out, "&%s[0]: {", item.ident)
+		writeBytes(&out, item.data)
+		out.WriteString("},\n")
+	}
+	out.WriteString("}\n")
+	return out.Bytes()
+}
+
+func writeBytes(out *bytes.Buffer, data []byte) {
+	for index, value := range data {
+		if index%16 == 0 {
+			out.WriteString("\n")
 		}
-		out.WriteString("\n}\n")
+		fmt.Fprintf(out, "0x%02x, ", value)
 	}
-	formatted, err := format.Source(out.Bytes())
-	if err != nil {
-		return nil, fmt.Errorf("format %s: %w", outputName, err)
-	}
-	return formatted, nil
+	out.WriteString("\n")
 }
 
 // convert turns one Material Symbols SVG into IconVG data.

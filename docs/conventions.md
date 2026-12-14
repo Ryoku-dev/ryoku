@@ -121,7 +121,8 @@ chose in Settings › Appearance › Style: Lithic, Material, Adwaita or Fluent,
 in Ryoku's colours or the wallpaper's, light or dark. It reads that choice,
 follows a change live and never offers its own picker. Give every shape a cut
 and let the library draw the corner; take colours from roles. The rule and the
-per-stack recipe: `docs/lithic/styles.md`.
+per-stack recipe: `docs/lithic/styles.md`. What each style is: `docs/lithic/`,
+`docs/material/`, `docs/adwaita/`, `docs/fluent/`.
 
 ## No duplication
 

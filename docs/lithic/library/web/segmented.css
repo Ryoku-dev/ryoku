@@ -1,8 +1,8 @@
 .l-segmented {
-  --l-fill: var(--lithic-field);
-  --l-stroke: var(--lithic-vein);
+  --l-fill: var(--lithic-paint-segment-track);
+  --l-stroke: var(--lithic-paint-segment-stroke);
   --l-stroke-width: var(--lithic-size-hairline);
-  --l-cut: var(--lithic-cut-mid);
+  --l-cut: min(var(--lithic-corner-segment-track), calc(var(--lithic-size-segment-height) / 2));
   --l-segment-count: 2;
   --l-segment-index: 0;
   display: inline-grid;
@@ -19,7 +19,7 @@
 
 [data-l-keyboard] .l-segmented:focus-within,
 .l-segmented[data-l-state="focus"] {
-  --l-stroke: var(--lithic-fg2);
+  --l-stroke: var(--lithic-paint-focus);
 }
 
 [data-l-keyboard] .l-segmented:focus-within::before,
@@ -29,7 +29,8 @@
 
 /* segmented.js places it on the selected segment and glides it; this is where it rests without the script */
 .l-segmented-thumb {
-  --l-cut: var(--lithic-cut-segment);
+  --l-cut: var(--lithic-corner-segment-on);
+  --l-fill: var(--lithic-paint-segment-on);
   position: absolute;
   z-index: 0;
   inset-block-start: var(--lithic-size-segment-inset);
@@ -51,12 +52,12 @@
   align-items: center;
   justify-content: center;
   min-width: 0;
-  padding: 0 var(--lithic-space-s4);
+  padding: 0 var(--lithic-size-segment-label-inset);
   border: 0;
   background: linear-gradient(90deg,
-    var(--lithic-fg2) var(--l-ink-from),
-    var(--lithic-on-sel) var(--l-ink-from) var(--l-ink-to),
-    var(--lithic-fg2) var(--l-ink-to));
+    var(--lithic-paint-segment-ink) var(--l-ink-from),
+    var(--lithic-paint-segment-on-ink) var(--l-ink-from) var(--l-ink-to),
+    var(--lithic-paint-segment-ink) var(--l-ink-to));
   -webkit-background-clip: text;
   background-clip: text;
   color: transparent;
@@ -72,15 +73,15 @@
   inset: 0;
   z-index: -1;
   background: var(--l-segment-plane, transparent);
-  clip-path: polygon(
-    var(--lithic-cut-segment) 0,
-    calc(100% - var(--lithic-cut-segment)) 0,
-    100% var(--lithic-cut-segment),
-    100% calc(100% - var(--lithic-cut-segment)),
-    calc(100% - var(--lithic-cut-segment)) 100%,
-    var(--lithic-cut-segment) 100%,
-    0 calc(100% - var(--lithic-cut-segment)),
-    0 var(--lithic-cut-segment)
+  clip-path: var(--l-cut-on) polygon(
+    var(--lithic-corner-segment) 0,
+    calc(100% - var(--lithic-corner-segment)) 0,
+    100% var(--lithic-corner-segment),
+    100% calc(100% - var(--lithic-corner-segment)),
+    calc(100% - var(--lithic-corner-segment)) 100%,
+    var(--lithic-corner-segment) 100%,
+    0 calc(100% - var(--lithic-corner-segment)),
+    0 var(--lithic-corner-segment)
   );
   pointer-events: none;
   transition: background-color var(--lithic-motion-hover-out) var(--lithic-motion-curve);

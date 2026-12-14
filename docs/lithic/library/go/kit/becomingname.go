@@ -15,7 +15,6 @@ import (
 
 	"github.com/ryoku-dev/ryoku/docs/lithic/library/go/palette"
 	"github.com/ryoku-dev/ryoku/docs/lithic/library/go/theme"
-	"github.com/ryoku-dev/ryoku/docs/lithic/library/go/tokens"
 )
 
 // BecomingName fills a machine name from left to right as its job advances.
@@ -74,7 +73,7 @@ func (name BecomingName) Layout(gtx layout.Context, th *theme.Theme) layout.Dime
 	if filled < dimensions.Size.X {
 		outlineClip := clip.Rect(image.Rect(filled, 0, dimensions.Size.X, dimensions.Size.Y)).Push(gtx.Ops)
 		move := op.Affine(f32.AffineId().Offset(baseline)).Push(gtx.Ops)
-		paint.FillShape(gtx.Ops, lineInk, clip.Stroke{Path: path, Width: float32(max(1, gtx.Dp(tokens.SizeHairline)))}.Op())
+		paint.FillShape(gtx.Ops, lineInk, clip.Stroke{Path: path, Width: float32(max(1, dp(gtx, th.Spec().Size.Hairline)))}.Op())
 		move.Pop()
 		outlineClip.Pop()
 	}

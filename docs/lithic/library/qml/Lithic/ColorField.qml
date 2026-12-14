@@ -3,6 +3,7 @@ import QtQuick.Templates as T
 
 T.Control {
     id: root
+    readonly property var _s: Lithic.styleOf(root)
 
     property color color: Lithic.gold
     property string label: ""
@@ -18,10 +19,10 @@ T.Control {
 
     signal picked(color c)
 
-    readonly property real _labelHeight: label.length > 0 ? Lithic.type.detail.lineHeight + LithicTokens.space.s1 : 0
-    readonly property real _disclosureSlot: LithicTokens.size.textFieldSecretAction + LithicTokens.size.textFieldSecretInset * 2
+    readonly property real _labelHeight: label.length > 0 ? Lithic.typeStyle("detail", root._s).lineHeight + LithicTokens.space.s1 : 0
+    readonly property real _disclosureSlot: root._s.size.textFieldSecretAction + root._s.size.textFieldSecretInset * 2
 
-    implicitWidth: LithicTokens.size.textFieldHeight + LithicTokens.space.s2 + LithicTokens.size.pickerWidthMin
+    implicitWidth: root._s.size.textFieldHeight + LithicTokens.space.s2 + root._s.size.pickerWidthMin
     implicitHeight: _labelHeight + hexField.implicitHeight
 
     Accessible.role: Accessible.Grouping
@@ -148,8 +149,8 @@ T.Control {
             id: plate
             x: 0
             y: root._labelHeight
-            width: LithicTokens.size.textFieldHeight
-            height: LithicTokens.size.textFieldHeight
+            width: hexField.height
+            height: width
             color: root.color
             opacity: root.enabled ? 1 : Lithic.disabledOpacity
         }
@@ -194,8 +195,8 @@ T.Control {
             IconPlaque {
                 id: disclosure
                 anchors.right: parent.right
-                anchors.rightMargin: LithicTokens.size.textFieldSecretInset
-                y: LithicTokens.size.textFieldSecretInset
+                anchors.rightMargin: root._s.size.textFieldSecretInset
+                y: root._s.size.textFieldSecretInset
                 small: true
                 kind: "quiet"
                 glyph: root.opened ? "expand_less" : "expand_more"
@@ -236,17 +237,18 @@ T.Control {
                 return -1;
             }
 
-            implicitWidth: LithicTokens.size.settingsControlMax
+            implicitWidth: root._s.size.settingsControlMax
             implicitHeight: panelColumn.implicitHeight
-            fill: Lithic.stone4
-            strokeColor: Lithic.vein
-            strokeWidth: LithicTokens.size.hairline
-            cut: LithicTokens.cut.menu
+            fill: Lithic.paint("menu", root._s)
+            strokeColor: Lithic.paint("menuStroke", root._s)
+            strokeWidth: root._s.size.hairline
+            part: "menu"
+            shadow: "menu"
 
             Column {
                 id: panelColumn
                 width: parent.width
-                topPadding: LithicTokens.size.menuPaddingVertical
+                topPadding: root._s.size.menuPaddingVertical
 
                 Repeater {
                     id: swatchRepeater
@@ -260,7 +262,7 @@ T.Control {
                         readonly property bool isCurrent: index === panel.currentSwatch
 
                         width: panelColumn.width
-                        height: LithicTokens.size.menuItem
+                        height: root._s.size.menuItem
                         hoverEnabled: true
                         focusPolicy: Qt.StrongFocus
                         text: modelData.label || ""
@@ -284,11 +286,12 @@ T.Control {
                                 anchors.fill: parent
                                 anchors.leftMargin: LithicTokens.space.s1
                                 anchors.rightMargin: LithicTokens.space.s1
-                                fill: swatchRow.down ? Lithic.pressRow(Lithic.stone4)
-                                    : swatchRow.hovered ? Lithic.hoverPlane(Lithic.stone4) : "transparent"
-                                cut: LithicTokens.cut.small
+                                fill: swatchRow.down ? Lithic.pressRow(panel.fill)
+                                    : swatchRow.hovered ? Lithic.hoverPlane(panel.fill) : "transparent"
+                                part: "menuItem"
+                                pressSource: swatchRow
                                 ChiselColorBehavior on fill {
-                                    duration: swatchRow.hovered ? LithicTokens.motion.hoverIn : LithicTokens.motion.hoverOut
+                                    duration: swatchRow.hovered ? Lithic.style.motion.hoverIn : Lithic.style.motion.hoverOut
                                 }
                             }
                             FocusRing {
@@ -297,24 +300,24 @@ T.Control {
                                 width: swatchPlane.width + outset * 2
                                 height: parent.height + outset * 2
                                 keyboardFocusVisible: swatchRow.visualFocus
-                                cut: LithicTokens.cut.small
+                                part: "menuItem"
                             }
                         }
 
                         contentItem: Item {
                             ColorSwatch {
                                 id: rowSwatch
-                                x: LithicTokens.size.menuInset
+                                x: root._s.size.menuInset
                                 anchors.verticalCenter: parent.verticalCenter
-                                width: LithicTokens.size.menuIcon
-                                height: LithicTokens.size.menuIcon
+                                width: root._s.size.menuIcon
+                                height: root._s.size.menuIcon
                                 color: swatchRow.modelData.color
                             }
                             Label {
                                 anchors.left: rowSwatch.right
-                                anchors.leftMargin: LithicTokens.size.menuIconGap
+                                anchors.leftMargin: root._s.size.menuIconGap
                                 anchors.right: check.left
-                                anchors.rightMargin: LithicTokens.size.menuShortcutGap
+                                anchors.rightMargin: root._s.size.menuShortcutGap
                                 anchors.verticalCenter: parent.verticalCenter
                                 text: swatchRow.text
                                 typeRole: "label"
@@ -322,11 +325,11 @@ T.Control {
                             Glyph {
                                 id: check
                                 anchors.right: parent.right
-                                anchors.rightMargin: LithicTokens.size.menuInset
+                                anchors.rightMargin: root._s.size.menuInset
                                 anchors.verticalCenter: parent.verticalCenter
                                 visible: swatchRow.isCurrent
                                 name: "check"
-                                size: LithicTokens.size.menuIcon
+                                size: root._s.size.menuIcon
                                 ink: Lithic.fg2
                             }
                         }
@@ -336,13 +339,13 @@ T.Control {
                 Item {
                     visible: root.swatches.length > 0
                     width: parent.width
-                    height: LithicTokens.size.menuPaddingVertical * 2 + LithicTokens.size.hairline
+                    height: root._s.size.menuPaddingVertical * 2 + root._s.size.hairline
 
                     Rectangle {
-                        x: LithicTokens.size.menuDividerInset
+                        x: root._s.size.menuDividerInset
                         anchors.verticalCenter: parent.verticalCenter
-                        width: parent.width - LithicTokens.size.menuDividerInset * 2
-                        height: LithicTokens.size.hairline
+                        width: parent.width - root._s.size.menuDividerInset * 2
+                        height: root._s.size.hairline
                         color: Lithic.vein
                     }
                 }

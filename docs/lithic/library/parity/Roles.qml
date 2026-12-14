@@ -2,7 +2,7 @@ import QtQuick
 import Lithic
 
 Item {
-    readonly property var roleNames: ["ground", "stone1", "stone2", "stone3", "stone4", "slab", "field", "vein", "edge", "fg", "fg2", "fg3", "sel", "onSel", "onSel2", "gold", "onGold", "goldInk", "jade", "lapis", "amber", "jasper", "scrim", "container"]
+    readonly property var roleNames: ["ground", "stone1", "stone2", "stone3", "stone4", "slab", "field", "vein", "edge", "fg", "fg2", "fg3", "sel", "onSel", "onSel2", "gold", "onGold", "goldInk", "jade", "lapis", "amber", "jasper", "scrim", "container", "secondary", "secondaryInk", "accentContainer", "accentContainerInk", "primaryContainer", "inverse", "inverseInk", "inverseAccent", "white"]
 
     function hex(c) {
         var hexByte = function(v) {

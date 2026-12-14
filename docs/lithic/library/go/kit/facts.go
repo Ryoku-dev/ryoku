@@ -8,7 +8,6 @@ import (
 	"gioui.org/op/clip"
 
 	"github.com/ryoku-dev/ryoku/docs/lithic/library/go/theme"
-	"github.com/ryoku-dev/ryoku/docs/lithic/library/go/tokens"
 )
 
 // Fact is one labelled value in a Facts table.
@@ -28,9 +27,9 @@ func Facts(th *theme.Theme, facts []Fact) layout.Widget {
 		}
 		width := gtx.Constraints.Max.X
 		gap := gtx.Dp(th.Sp.S4)
-		labelWidth := min(gtx.Dp(tokens.SizeFactsLabelWidth), max(0, width-gap))
+		labelWidth := min(dp(gtx, th.Spec().Size.FactsLabelWidth), max(0, width-gap))
 		valueWidth := max(0, width-labelWidth-gap)
-		minRow := gtx.Dp(tokens.SizeFactsRowHeight)
+		minRow := dp(gtx, th.Spec().Size.FactsRowHeight)
 
 		macro := op.Record(gtx.Ops)
 		y := 0

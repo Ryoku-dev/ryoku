@@ -2,6 +2,7 @@ import QtQuick
 
 Item {
     id: root
+    readonly property var _s: Lithic.styleOf(root)
 
     property string glyph: "inbox"
     property string title: Lithic.tr("Nothing here yet")
@@ -10,28 +11,28 @@ Item {
 
     signal actionTriggered(int index)
 
-    implicitWidth: LithicTokens.size.emptyBodyMax
+    implicitWidth: root._s.size.emptyBodyMax
     implicitHeight: content.implicitHeight
 
     Column {
         id: content
         anchors.centerIn: parent
-        width: Math.min(root.width, LithicTokens.size.emptyBodyMax)
+        width: Math.min(root.width, root._s.size.emptyBodyMax)
         spacing: LithicTokens.space.s2
 
         CutRect {
             anchors.horizontalCenter: parent.horizontalCenter
-            width: LithicTokens.size.emptyFrame
-            height: LithicTokens.size.emptyFrame
+            width: Math.max(root._s.size.emptyIcon, root._s.look.layer ? 0 : root._s.size.emptyFrame)
+            height: width
             fill: "transparent"
-            strokeColor: Lithic.vein
-            strokeWidth: LithicTokens.size.hairline
+            strokeColor: root._s.look.layer ? "transparent" : Lithic.vein
+            strokeWidth: root._s.size.hairline
             cut: LithicTokens.cut.large
 
             Glyph {
                 anchors.centerIn: parent
                 name: root.glyph
-                size: LithicTokens.size.emptyIcon
+                size: root._s.size.emptyIcon
                 ink: Lithic.fg3
             }
         }

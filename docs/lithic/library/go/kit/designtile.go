@@ -11,7 +11,6 @@ import (
 	"gioui.org/op"
 	"gioui.org/op/clip"
 	"gioui.org/op/paint"
-	"gioui.org/unit"
 	"gioui.org/widget"
 
 	"github.com/ryoku-dev/ryoku/docs/lithic/library/go/anim"
@@ -58,12 +57,13 @@ func (t *DesignTile) layout(gtx layout.Context, th *theme.Theme, forceFocus bool
 	previewWidth := max(0, width-2*inset)
 	previewHeight := int(math.Round(float64(previewWidth) / tokens.SizeDesignPreviewRatio))
 	titleLine := gtx.Sp(th.T.Row.Line)
-	actionLine := gtx.Dp(tokens.SizePlaqueHeightSmall)
+	actionLine := dp(gtx, th.Spec().Size.PlaqueHeightSmall)
 	textTop := inset + previewHeight
 	height := textTop + padY + titleLine + actionLine + padY
 	size := image.Pt(width, height)
-	cut := gtx.Dp(th.Cut.Small)
 	bounds := image.Rectangle{Max: size}
+	spec := th.Spec()
+	shape := even(partCorner(gtx, th, spec.Corner.Tile, bounds))
 	original := gtx
 
 	var actionCall op.CallOp
@@ -71,6 +71,9 @@ func (t *DesignTile) layout(gtx layout.Context, th *theme.Theme, forceFocus bool
 	if t.ActionText != "" {
 		t.action.Small = true
 		switch {
+		case spec.Look.Layer && (t.Current || t.Selected):
+			// the selection's fill is a button's own colour, so the action sits on the paper
+			t.action.Kind = PlaqueTonal
 		case t.ActionGold:
 			t.action.Kind = PlaqueGold
 		case t.Current || t.Selected:
@@ -99,29 +102,44 @@ func (t *DesignTile) layout(gtx layout.Context, th *theme.Theme, forceFocus bool
 			semantic.DescriptionOp(description).Add(gtx.Ops)
 		}
 		semantic.EnabledOp(gtx.Source.Enabled()).Add(gtx.Ops)
-		hover := previewTransition(original, &t.hover, t.Preview, StateHover, t.Hovered(), th.Motion.HoverIn, th.Motion.HoverOut)
-		press := previewTransition(original, &t.press, t.Preview, StatePressed, t.Pressed(), th.Motion.Press, th.Motion.Press)
+		hover := previewTransition(original, th, &t.hover, t.Preview, StateHover, t.Hovered(), th.Motion.HoverIn, th.Motion.HoverOut)
+		press := previewTransition(original, th, &t.press, t.Preview, StatePressed, t.Pressed(), th.Motion.Press, th.Motion.Press)
 		if !gtx.Source.Enabled() {
 			hover, press = 0, 0
 		}
 
-		fill := th.R.Slab
-		if t.Selected {
-			fill = th.R.Sel
-		} else {
-			fill = palette.Mix(fill, th.R.Fg, tokens.AlphaHoverPlane*hover)
+		base, ink := th.R.Slab, th.R.Fg
+		if spec.Look.Layer {
+			base = th.R.Paint(spec.Paint.Card)
 		}
-		fill = palette.Mix(fill, th.R.Fg, tokens.AlphaPressRow*press)
-		Fill(gtx, th, bounds, cut, disabledInk(gtx, th, fill))
+		on := th.R.Sel
+		if spec.Look.Layer {
+			on = th.R.Paint(spec.Paint.RowOn)
+		}
+		if t.Selected {
+			base, ink, hover = on, th.R.Paint(spec.Paint.RowOnInk), 0
+		}
+		fill := palette.Mix(palette.Mix(base, th.R.Fg, spec.Alpha.HoverPlane*hover), th.R.Fg, spec.Alpha.PressRow*press)
+		castShadow(gtx, th, bounds, shape, spec.Shadow.Card, 1)
+		fillPart(gtx, th, bounds, shape, shown(gtx, th, fill))
+		ripple(gtx, th, &t.Click, bounds, shape, ink, fill, t.Preview == StatePressed)
 		if !t.Selected {
-			Stroke(gtx, th, bounds, cut, max(1, gtx.Dp(unit.Dp(tokens.SizeHairline))), disabledInk(gtx, th, th.R.Vein))
+			line := th.R.Vein
+			if spec.Look.Layer {
+				line = th.R.Paint(spec.Paint.CardStroke)
+			}
+			strokePart(gtx, th, bounds, shape, hairline(gtx, th), shown(gtx, th, line))
 			if t.Current {
-				FillCorners(gtx, th, image.Rect(0, textTop, width, height), 0, 0, cut, cut, disabledInk(gtx, th, th.R.Sel))
+				fillPart(gtx, th, image.Rect(0, textTop, width, height), corners{0, 0, shape[2], shape[3]}, shown(gtx, th, on))
 			}
 		}
 
 		previewRect := image.Rect(inset, inset, inset+previewWidth, inset+previewHeight)
-		t.drawPreview(gtx, th, previewRect, insetCut(cut, inset))
+		round := max(0, shape[0]-float32(inset))
+		if !spec.Round {
+			round = float32(insetCut(int(shape[0]), inset))
+		}
+		t.drawPreview(gtx, th, previewRect, corners{round, round, 0, 0})
 
 		onSel := t.Current || t.Selected
 		titleInk, statusInk, markInk := th.R.Fg, th.R.Fg2, th.R.Fg2
@@ -130,6 +148,10 @@ func (t *DesignTile) layout(gtx layout.Context, th *theme.Theme, forceFocus bool
 		}
 		if onSel {
 			titleInk, statusInk, markInk = th.R.OnSel, th.R.OnSel2, th.R.OnSel
+			if spec.Look.Layer {
+				titleInk = th.R.Paint(spec.Paint.RowOnInk)
+				statusInk, markInk = titleInk, titleInk
+			}
 		}
 		status := t.Status
 		if t.Unavailable != "" {
@@ -178,26 +200,28 @@ func (t *DesignTile) layout(gtx layout.Context, th *theme.Theme, forceFocus bool
 	}
 
 	focused := forceFocus || original.Focused(&t.Click.Clickable)
-	focus := previewTransition(original, &t.focus, t.Preview, StateFocus, focused, th.Motion.FocusIn, th.Motion.FocusOut)
-	FocusRingAlpha(original, th, bounds, cut, focus)
+	focus := previewTransition(original, th, &t.focus, t.Preview, StateFocus, focused, th.Motion.FocusIn, th.Motion.FocusOut)
+	focusRing(original, th, bounds, shape, focus)
 	return dims
 }
 
-func (t *DesignTile) drawPreview(gtx layout.Context, th *theme.Theme, bounds image.Rectangle, cut int) {
+func (t *DesignTile) drawPreview(gtx layout.Context, th *theme.Theme, bounds image.Rectangle, c corners) {
 	if bounds.Empty() {
 		return
 	}
 	opacity := float32(1)
 	if t.Unavailable != "" || !gtx.Source.Enabled() {
-		opacity = tokens.AlphaDisabled
+		opacity = th.Spec().Alpha.Disabled
 	}
 	fade := paint.PushOpacity(gtx.Ops, opacity)
 	defer fade.Pop()
-	shape := Shape(gtx, th, bounds, cut, cut, 0, 0)
+	shape := partPath(gtx, th, bounds, c)
 	picture := t.Image.Size()
 	if picture.X <= 0 || picture.Y <= 0 {
 		paint.FillShape(gtx.Ops, th.R.Field, clip.Outline{Path: shape}.Op())
-		Hatch(gtx.Ops, Shape(gtx, th, bounds, cut, cut, 0, 0), bounds, gtx.Dp(tokens.SizeChartHatchGap), max(1, gtx.Dp(tokens.SizeChartHatchLine)), palette.SRGBAlpha(th.R.Fg, th.R.Field, tokens.AlphaHatch))
+		if th.Spec().Look.Engraved {
+			Hatch(gtx.Ops, partPath(gtx, th, bounds, c), bounds, dp(gtx, th.Spec().Size.ChartHatchGap), max(1, dp(gtx, th.Spec().Size.ChartHatchLine)), palette.SRGBAlpha(th.R.Fg, th.R.Field, th.Spec().Alpha.Hatch))
+		}
 		return
 	}
 	area := clip.Outline{Path: shape}.Op().Push(gtx.Ops)
@@ -315,10 +339,10 @@ func (g *DesignGallery) Layout(gtx layout.Context, th *theme.Theme, tiles []Desi
 	width := gtx.Constraints.Max.X
 	// s2 keeps the focus ring's outset clear of the neighbouring tile
 	gap := gtx.Dp(th.Sp.S2)
-	columns := designGalleryColumns(width, gtx.Dp(tokens.SizeCatalogueTileWidthMin), gap)
+	columns := designGalleryColumns(width, dp(gtx, th.Spec().Size.CatalogueTileWidthMin), gap)
 	g.columns = columns
 	selected = g.update(gtx, tiles, selected, columns)
-	tileWidth := min((width-gap*(columns-1))/columns, gtx.Dp(tokens.SizeCatalogueTileWidthMax))
+	tileWidth := min((width-gap*(columns-1))/columns, dp(gtx, th.Spec().Size.CatalogueTileWidthMax))
 	tileWidth = max(0, tileWidth)
 	y, rowHeight := 0, 0
 	for index := range tiles {

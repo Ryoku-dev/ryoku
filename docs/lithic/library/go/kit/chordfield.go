@@ -12,12 +12,9 @@ import (
 	"gioui.org/layout"
 	"gioui.org/op"
 	"gioui.org/op/clip"
-	"gioui.org/unit"
 
 	"github.com/ryoku-dev/ryoku/docs/lithic/library/go/anim"
-	"github.com/ryoku-dev/ryoku/docs/lithic/library/go/palette"
 	"github.com/ryoku-dev/ryoku/docs/lithic/library/go/theme"
-	"github.com/ryoku-dev/ryoku/docs/lithic/library/go/tokens"
 )
 
 // ChordField shows a keyboard shortcut as keycaps and records a new one when
@@ -126,10 +123,9 @@ func (f *ChordField) Layout(gtx layout.Context, th *theme.Theme) layout.Dimensio
 
 	width := gtx.Constraints.Max.X
 	if width <= 0 {
-		width = gtx.Dp(unit.Dp(tokens.SizeTextFieldDefaultWidth))
+		width = dp(gtx, th.Spec().Size.TextFieldDefaultWidth)
 	}
-	size := gtx.Constraints.Constrain(image.Pt(width, gtx.Dp(unit.Dp(tokens.SizeTextFieldHeight))))
-	cut := gtx.Dp(th.Cut.Mid)
+	size := gtx.Constraints.Constrain(image.Pt(width, dp(gtx, th.Spec().Size.TextFieldHeight)))
 	original := gtx
 	dims := f.Click.Layout(exactContext(gtx, size), func(gtx layout.Context) layout.Dimensions {
 		semantic.Button.Add(gtx.Ops)
@@ -147,7 +143,7 @@ func (f *ChordField) Layout(gtx layout.Context, th *theme.Theme) layout.Dimensio
 			semantic.DescriptionOp(placeholder).Add(gtx.Ops)
 		}
 		semantic.EnabledOp(gtx.Source.Enabled()).Add(gtx.Ops)
-		hover := previewTransition(original, &f.hover, f.Preview, StateHover, f.Hovered() && !recording, th.Motion.HoverIn, th.Motion.HoverOut)
+		hover := previewTransition(original, th, &f.hover, f.Preview, StateHover, f.Hovered() && !recording, th.Motion.HoverIn, th.Motion.HoverOut)
 		if f.Preview == StatePressed {
 			hover = 1
 		}
@@ -156,9 +152,9 @@ func (f *ChordField) Layout(gtx layout.Context, th *theme.Theme) layout.Dimensio
 			line = 1
 		}
 		bounds := image.Rectangle{Max: size}
-		FieldSurface(gtx, th, bounds, cut, palette.Mix(th.R.Field, th.R.Fg, tokens.AlphaHoverPlane*hover), line, f.Conflict != "")
+		fieldBox(gtx, th, bounds, fieldState{hover: hover, focus: line, invalid: f.Conflict != ""})
 
-		inset := gtx.Dp(unit.Dp(tokens.SizeTextFieldInset))
+		inset := dp(gtx, th.Spec().Size.TextFieldInset)
 		inner := exactContext(gtx, image.Pt(max(0, size.X-2*inset), size.Y))
 		offset := op.Offset(image.Pt(inset, 0)).Push(gtx.Ops)
 		switch {
@@ -173,8 +169,9 @@ func (f *ChordField) Layout(gtx layout.Context, th *theme.Theme) layout.Dimensio
 		return layout.Dimensions{Size: size}
 	})
 	if !recording {
-		focus := previewTransition(original, &f.focus, f.Preview, StateFocus, original.Focused(&f.Clickable), th.Motion.FocusIn, th.Motion.FocusOut)
-		FocusRingAlpha(original, th, image.Rectangle{Max: dims.Size}, cut, focus)
+		focus := previewTransition(original, th, &f.focus, f.Preview, StateFocus, original.Focused(&f.Clickable), th.Motion.FocusIn, th.Motion.FocusOut)
+		ring := image.Rectangle{Max: dims.Size}
+		focusRing(original, th, ring, even(partCorner(original, th, th.Spec().Corner.Field, ring)), focus)
 	}
 	pass := pointer.PassOp{}.Push(gtx.Ops)
 	keyArea := clip.Rect(image.Rectangle{Max: dims.Size}).Push(gtx.Ops)
@@ -185,7 +182,7 @@ func (f *ChordField) Layout(gtx layout.Context, th *theme.Theme) layout.Dimensio
 	if f.Conflict == "" {
 		return dims
 	}
-	gap := gtx.Dp(unit.Dp(tokens.SizeTextFieldHelpGap))
+	gap := dp(gtx, th.Spec().Size.TextFieldHelpGap)
 	offset := op.Offset(image.Pt(0, dims.Size.Y+gap)).Push(gtx.Ops)
 	lineGTX := gtx
 	lineGTX.Constraints = layout.Constraints{Max: image.Pt(dims.Size.X, gtx.Constraints.Max.Y)}

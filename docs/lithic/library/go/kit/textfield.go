@@ -12,9 +12,9 @@ import (
 	"gioui.org/widget"
 
 	"github.com/ryoku-dev/ryoku/docs/lithic/library/go/anim"
+	"github.com/ryoku-dev/ryoku/docs/lithic/library/go/palette"
 	"github.com/ryoku-dev/ryoku/docs/lithic/library/go/symbols"
 	"github.com/ryoku-dev/ryoku/docs/lithic/library/go/theme"
-	"github.com/ryoku-dev/ryoku/docs/lithic/library/go/tokens"
 )
 
 var (
@@ -61,33 +61,48 @@ func (f *TextField) Layout(gtx layout.Context, th *theme.Theme) layout.Dimension
 		style = th.T.Mono
 	}
 
+	spec := th.Spec()
+	focus := previewTransition(gtx, th, &f.focus, f.Preview, StateFocus, gtx.Focused(&f.Editor), th.Motion.FocusIn, th.Motion.FocusOut)
 	var children [5]layout.FlexChild
 	count := 0
 	if f.Label != "" {
-		children[count] = layout.Rigid(Text(th, th.T.Detail, th.R.Fg2, f.Label))
+		ink := th.R.Paint(spec.Paint.FieldLabel)
+		if spec.Look.Layer {
+			ink = palette.Mix(ink, th.R.Paint(spec.Paint.FieldLabelFocus), focus)
+			if f.Error != "" {
+				ink = th.R.Jasper
+			}
+		}
+		children[count] = layout.Rigid(Text(th, th.T.Detail, ink, f.Label))
 		count++
-		children[count] = layout.Rigid(layout.Spacer{Height: unit.Dp(tokens.SizeTextFieldLabelGap)}.Layout)
+		children[count] = layout.Rigid(layout.Spacer{Height: unit.Dp(spec.Size.TextFieldLabelGap)}.Layout)
 		count++
 	}
 	children[count] = layout.Rigid(func(gtx layout.Context) layout.Dimensions {
 		width := gtx.Constraints.Max.X
 		if width <= 0 {
-			width = gtx.Dp(unit.Dp(tokens.SizeTextFieldDefaultWidth))
+			width = dp(gtx, spec.Size.TextFieldDefaultWidth)
 		}
-		height := gtx.Dp(unit.Dp(tokens.SizeTextFieldHeight))
+		height, inset := dp(gtx, spec.Size.TextFieldHeight), dp(gtx, spec.Size.TextFieldInset)
+		if inRow(gtx) {
+			height, inset = dp(gtx, spec.Size.TextFieldHeightRow), dp(gtx, spec.Size.TextFieldInsetRow)
+		}
 		size := gtx.Constraints.Constrain(image.Pt(width, height))
 		bounds := image.Rectangle{Max: size}
-		cut := gtx.Dp(th.Cut.Mid)
-		focus := previewTransition(gtx, &f.focus, f.Preview, StateFocus, gtx.Focused(&f.Editor), th.Motion.FocusIn, th.Motion.FocusOut)
-		FieldSurface(gtx, th, bounds, cut, th.R.Field, focus, f.Error != "")
-
-		innerWidth := max(0, size.X-2*gtx.Dp(unit.Dp(tokens.SizeTextFieldInset)))
-		if f.Secret {
-			innerWidth = max(0, innerWidth-gtx.Dp(unit.Dp(tokens.SizeTextFieldSecretAction+tokens.SizeTextFieldSecretInset)))
+		hover := float32(0)
+		if f.Preview == StateHover && spec.Look.Layer {
+			hover = 1
 		}
-		editorHeight := max(0, size.Y-2*gtx.Dp(th.Sp.S2))
+		fieldBox(gtx, th, bounds, fieldState{hover: hover, focus: focus, invalid: f.Error != ""})
+
+		innerWidth := max(0, size.X-2*inset)
+		if f.Secret {
+			innerWidth = max(0, innerWidth-dp(gtx, spec.Size.TextFieldSecretAction+spec.Size.TextFieldSecretInset))
+		}
+		// a short field keeps the whole line, or the tails of its letters are cut off
+		editorHeight := min(size.Y, max(size.Y-2*gtx.Dp(th.Sp.S2), gtx.Sp(style.Line)))
 		editorGTX := exactContext(gtx, image.Pt(innerWidth, editorHeight))
-		offset := op.Offset(image.Pt(gtx.Dp(unit.Dp(tokens.SizeTextFieldInset)), (size.Y-editorHeight)/2)).Push(gtx.Ops)
+		offset := op.Offset(image.Pt(inset, (size.Y-editorHeight)/2)).Push(gtx.Ops)
 		// a semantic node takes the current clip, so bound it to the editor or it spans whatever holds the field
 		area := clip.Rect(image.Rectangle{Max: image.Pt(innerWidth, editorHeight)}).Push(gtx.Ops)
 		semantic.Editor.Add(gtx.Ops)
@@ -114,8 +129,8 @@ func (f *TextField) Layout(gtx layout.Context, th *theme.Theme) layout.Dimension
 			f.reveal.Kind = PlaqueQuiet
 			f.reveal.Icon = icon
 			f.reveal.Description = description
-			buttonSize := gtx.Dp(unit.Dp(tokens.SizeTextFieldSecretAction))
-			offset = op.Offset(image.Pt(size.X-buttonSize-gtx.Dp(unit.Dp(tokens.SizeTextFieldSecretInset)), (size.Y-buttonSize)/2)).Push(gtx.Ops)
+			buttonSize := dp(gtx, min(spec.Size.TextFieldSecretAction, spec.Size.IconPlaqueSmall))
+			offset = op.Offset(image.Pt(size.X-buttonSize-dp(gtx, spec.Size.TextFieldSecretInset), (size.Y-buttonSize)/2)).Push(gtx.Ops)
 			f.reveal.Layout(exactContext(gtx, image.Pt(buttonSize, buttonSize)), th)
 			offset.Pop()
 		}
@@ -123,14 +138,19 @@ func (f *TextField) Layout(gtx layout.Context, th *theme.Theme) layout.Dimension
 	})
 	count++
 
-	message, messageColor := f.Help, th.R.Fg3
+	message, messageColor := f.Help, quietInk(th)
 	if f.Error != "" {
 		message, messageColor = f.Error, th.R.Jasper
 	}
 	if message != "" {
-		children[count] = layout.Rigid(layout.Spacer{Height: unit.Dp(tokens.SizeTextFieldHelpGap)}.Layout)
+		children[count] = layout.Rigid(layout.Spacer{Height: unit.Dp(spec.Size.TextFieldHelpGap)}.Layout)
 		count++
-		children[count] = layout.Rigid(Text(th, th.T.Caption, disabledInk(gtx, th, messageColor), message))
+		children[count] = layout.Rigid(func(gtx layout.Context) layout.Dimensions {
+			inset := unit.Dp(spec.Size.TextFieldHelpInset)
+			return layout.Inset{Left: inset, Right: inset}.Layout(gtx, func(gtx layout.Context) layout.Dimensions {
+				return Label{Style: th.T.Caption, Color: messageColor}.Layout(gtx, th, message)
+			})
+		})
 		count++
 	}
 	return layout.Flex{Axis: layout.Vertical, Alignment: layout.Start}.Layout(gtx, children[:count]...)
@@ -159,7 +179,7 @@ func layoutTextEditor(gtx layout.Context, th *theme.Theme, editor *widget.Editor
 		hintGTX.Constraints.Min = image.Point{}
 		hintGTX.Constraints.Max = size
 		record = op.Record(gtx.Ops)
-		hintDims := rawText(th, style, disabledInk(gtx, th, th.R.Fg3), placeholder)(hintGTX)
+		hintDims := rawText(th, style, disabledInk(gtx, th, quietInk(th)), placeholder)(hintGTX)
 		call = record.Stop()
 		hintY := max(0, (size.Y-hintDims.Size.Y)/2)
 		offset = op.Offset(image.Pt(0, hintY)).Push(gtx.Ops)

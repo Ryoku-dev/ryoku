@@ -70,8 +70,8 @@ func TestKitWashesMatchQtBlend(t *testing.T) {
 		gtx := layout.Context{Source: router.Source()}
 		// a clear plaque's hover over the ground
 		for _, kind := range []PlaqueKind{PlaqueQuiet, PlaqueLine, PlaqueDangerLine} {
-			colors := interactivePlaqueColors(gtx, th, kind, 1)
-			ink := plaquePalette(th, kind).ink
+			colors := interactivePlaqueColors(gtx, th, kind, false, 1, 0)
+			ink := plaquePalette(th, kind, false).ink
 			assertQtBlend(t, "plaque hover", colors.fill, ink, th.R.Ground, float64(tokens.AlphaHoverFill))
 		}
 		// a segment's hover over the field track, a hatch over a field, a tab press

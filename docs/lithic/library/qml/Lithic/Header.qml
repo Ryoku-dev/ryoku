@@ -2,6 +2,7 @@ import QtQuick
 
 Item {
     id: root
+    readonly property var _s: Lithic.styleOf(root)
 
     property string name: ""
     property string proof: ""
@@ -13,41 +14,41 @@ Item {
 
     signal actionTriggered(int index)
 
-    implicitWidth: LithicTokens.size.settingsMediumMax
-    implicitHeight: LithicTokens.size.headerTop + belowLoader.y
+    implicitWidth: root._s.size.settingsMediumMax
+    implicitHeight: root._s.size.headerTop + belowLoader.y
         + (belowLoader.active ? belowLoader.implicitHeight : 0)
-        + LithicTokens.size.headerBottom
+        + root._s.size.headerBottom
 
     Item {
         id: content
-        x: LithicTokens.size.headerSide
-        y: LithicTokens.size.headerTop
-        width: root.width - LithicTokens.size.headerSide * 2
-        height: root.height - y - LithicTokens.size.headerBottom
+        x: root._s.size.headerSide
+        y: root._s.size.headerTop
+        width: root.width - root._s.size.headerSide * 2
+        height: root.height - y - root._s.size.headerBottom
 
         Item {
             id: identity
             anchors.left: parent.left
             anchors.right: parent.right
-            height: Math.max(LithicTokens.size.headerMark, nameLabel.implicitHeight)
+            height: Math.max(root._s.size.headerMark, nameLabel.implicitHeight)
 
             Loader {
                 id: markLoader
                 anchors.left: parent.left
                 anchors.verticalCenter: parent.verticalCenter
-                width: LithicTokens.size.headerMark
-                height: LithicTokens.size.headerMark
+                width: root._s.size.headerMark
+                height: root._s.size.headerMark
                 sourceComponent: root.mark
             }
 
             Label {
                 id: nameLabel
                 anchors.left: markLoader.right
-                anchors.leftMargin: LithicTokens.size.headerMarkGap
+                anchors.leftMargin: root._s.size.headerMarkGap
                 anchors.right: parent.right
                 anchors.verticalCenter: parent.verticalCenter
                 text: root.name
-                typeRole: root.width < LithicTokens.size.headerNameCompactAt
+                typeRole: root.width < root._s.size.headerNameCompactAt
                     ? "sentence"
                     : "name"
                 maximumLineCount: 1
@@ -59,7 +60,7 @@ Item {
             visible: root.proof !== ""
             anchors.left: parent.left
             anchors.right: parent.right
-            y: identity.y + identity.height + LithicTokens.size.headerProofGap
+            y: identity.y + identity.height + root._s.size.headerProofGap
             text: root.proof
             typeRole: "proof"
             inkRole: "fg2"
@@ -73,7 +74,7 @@ Item {
             anchors.right: parent.right
             y: (proofLabel.visible ? proofLabel.y + proofLabel.implicitHeight
                                    : identity.y + identity.height)
-               + LithicTokens.size.headerNoteGap
+               + root._s.size.headerNoteGap
             text: root.note
             typeRole: "body"
             inkRole: "fg3"
@@ -87,7 +88,7 @@ Item {
                                   : proofLabel.visible
                                     ? proofLabel.y + proofLabel.implicitHeight
                                     : identity.y + identity.height)
-               + LithicTokens.size.headerMarksGap
+               + root._s.size.headerMarksGap
             width: parent.width
             maximumWidth: width
             traits: root.traits
@@ -102,7 +103,7 @@ Item {
                                 : proofLabel.visible
                                   ? proofLabel.y + proofLabel.implicitHeight
                                   : identity.y + identity.height)
-               + LithicTokens.size.headerActionsGap
+               + root._s.size.headerActionsGap
             spacing: LithicTokens.space.s2
 
             Repeater {
@@ -134,7 +135,7 @@ Item {
                                       : proofLabel.visible
                                         ? proofLabel.y + proofLabel.implicitHeight
                                         : identity.y + identity.height)
-               + (active ? LithicTokens.size.headerContentGap : 0)
+               + (active ? root._s.size.headerContentGap : 0)
         }
     }
 }

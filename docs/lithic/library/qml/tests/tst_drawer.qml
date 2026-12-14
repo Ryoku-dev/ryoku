@@ -43,6 +43,8 @@ Item {
         }
 
         function test_fixedLayoutAndSettledFocus() {
+            if (Lithic.style.look.layer)
+                skip("Lithic's own look");
             drawer.open();
             tryVerify(() => drawer._reveal > 0 && drawer._reveal < 1);
             const position = field.mapToItem(host, 0, 0);

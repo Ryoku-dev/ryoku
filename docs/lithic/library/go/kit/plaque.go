@@ -12,9 +12,7 @@ import (
 	"gioui.org/widget"
 
 	"github.com/ryoku-dev/ryoku/docs/lithic/library/go/anim"
-	"github.com/ryoku-dev/ryoku/docs/lithic/library/go/palette"
 	"github.com/ryoku-dev/ryoku/docs/lithic/library/go/theme"
-	"github.com/ryoku-dev/ryoku/docs/lithic/library/go/tokens"
 )
 
 // PlaqueKind selects the plaque's semantic surface treatment.
@@ -30,12 +28,7 @@ const (
 	PlaqueDangerLine
 )
 
-type plaqueColors struct {
-	fill, ink, outline color.NRGBA
-	stroke             bool
-}
-
-// Plaque is a labelled cut action.
+// Plaque is a labelled action.
 type Plaque struct {
 	Click
 	Kind      PlaqueKind
@@ -62,17 +55,15 @@ func (p *Plaque) Clicked(gtx layout.Context) bool {
 
 // Layout draws the plaque and its interaction states.
 func (p *Plaque) Layout(gtx layout.Context, th *theme.Theme) layout.Dimensions {
-	height := unit.Dp(tokens.SizePlaqueHeight)
-	side := unit.Dp(tokens.SizePlaqueInset)
-	iconSize := unit.Dp(tokens.SizePlaqueIcon)
-	gap := unit.Dp(tokens.SizePlaqueGap)
-	baseCut := th.Cut.Mid
+	height := unit.Dp(th.Spec().Size.PlaqueHeight)
+	side := unit.Dp(th.Spec().Size.PlaqueInset)
+	iconSize := unit.Dp(th.Spec().Size.PlaqueIcon)
+	gap := unit.Dp(th.Spec().Size.PlaqueGap)
 	if p.Small {
-		height = unit.Dp(tokens.SizePlaqueHeightSmall)
-		side = unit.Dp(tokens.SizePlaqueInsetSmall)
-		iconSize = unit.Dp(tokens.SizePlaqueIconSmall)
-		gap = unit.Dp(tokens.SizePlaqueGapSmall)
-		baseCut = th.Cut.Small
+		height = unit.Dp(th.Spec().Size.PlaqueHeightSmall)
+		side = unit.Dp(th.Spec().Size.PlaqueInsetSmall)
+		iconSize = unit.Dp(th.Spec().Size.PlaqueIconSmall)
+		gap = unit.Dp(th.Spec().Size.PlaqueGapSmall)
 	}
 
 	original := gtx
@@ -81,18 +72,17 @@ func (p *Plaque) Layout(gtx layout.Context, th *theme.Theme) layout.Dimensions {
 		interaction = interaction.Disabled()
 	}
 	h := gtx.Dp(height)
-	finalCut := gtx.Dp(baseCut)
+	var corner corners
 	dims := p.Click.Layout(interaction, func(gtx layout.Context) layout.Dimensions {
 		gtx.Source = original.Source
 		semantic.Button.Add(gtx.Ops)
 		semantic.LabelOp(p.Label).Add(gtx.Ops)
 		semantic.EnabledOp(original.Source.Enabled() && !p.Busy).Add(gtx.Ops)
 
-		pressed := previewTransition(original, &p.press, p.Preview, StatePressed, p.Pressed() && !p.Busy, th.Motion.Press, th.Motion.Press)
-		finalCut = gtx.Dp(baseCut) + int(float32(gtx.Dp(unit.Dp(tokens.SizeControlPressCutGrow)))*pressed+.5)
-		sink := int(float32(gtx.Dp(unit.Dp(tokens.SizeControlPressSink)))*pressed + .5)
-		hover := previewTransition(original, &p.hover, p.Preview, StateHover, p.Hovered() && !p.Busy, th.Motion.HoverIn, th.Motion.HoverOut)
-		colors := interactivePlaqueColors(original, th, p.Kind, hover)
+		pressed := previewTransition(original, th, &p.press, p.Preview, StatePressed, p.Pressed() && !p.Busy, th.Motion.Press, th.Motion.Press)
+		sink := int(float32(dp(gtx, th.Spec().Size.ControlPressSink))*pressed + .5)
+		hover := previewTransition(original, th, &p.hover, p.Preview, StateHover, p.Hovered() && !p.Busy, th.Motion.HoverIn, th.Motion.HoverOut)
+		colors := interactivePlaqueColors(original, th, p.Kind, false, hover, pressed)
 
 		contentGTX := gtx
 		contentGTX.Constraints.Min = image.Point{}
@@ -110,7 +100,7 @@ func (p *Plaque) Layout(gtx layout.Context, th *theme.Theme) layout.Dimensions {
 				children[count] = layout.Rigid(layout.Spacer{Width: gap}.Layout)
 				count++
 			} else if p.Icon != nil {
-				children[count] = layout.Rigid(iconLayout(p.Icon, iconSize, colors.ink))
+				children[count] = layout.Rigid(iconLayout(IconIn(th, p.Icon), iconSize, colors.ink))
 				count++
 				children[count] = layout.Rigid(layout.Spacer{Width: gap}.Layout)
 				count++
@@ -121,7 +111,7 @@ func (p *Plaque) Layout(gtx layout.Context, th *theme.Theme) layout.Dimensions {
 		})
 		call := record.Stop()
 
-		desiredWidth := content.Size.X
+		desiredWidth := max(content.Size.X, dp(gtx, th.Spec().Size.PlaqueWidthMin))
 		if p.Busy && p.lastWidth > 0 {
 			desiredWidth = p.lastWidth
 		}
@@ -130,75 +120,26 @@ func (p *Plaque) Layout(gtx layout.Context, th *theme.Theme) layout.Dimensions {
 			p.lastWidth = size.X
 		}
 		bounds := image.Rectangle{Max: size}
-		drawPlaqueSurface(gtx, th, bounds, finalCut, p.Kind, hover)
+		corner = even(morphCorner(gtx, th, th.Spec().Corner.Button, th.Spec().Corner.ButtonPress, pressed, bounds))
+		drawPlate(gtx, th, &p.Click, bounds, corner, colors, p.Preview == StatePressed)
 		offset := op.Offset(image.Pt((size.X-content.Size.X)/2, (size.Y-content.Size.Y)/2+sink)).Push(gtx.Ops)
 		call.Add(gtx.Ops)
 		offset.Pop()
 		return layout.Dimensions{Size: size, Baseline: content.Baseline + (size.Y-content.Size.Y)/2 + sink}
 	})
-	focus := previewTransition(original, &p.focus, p.Preview, StateFocus, original.Focused(&p.Click.Clickable), th.Motion.FocusIn, th.Motion.FocusOut)
-	FocusRingAlpha(original, th, image.Rectangle{Max: dims.Size}, finalCut, focus)
+	focus := previewTransition(original, th, &p.focus, p.Preview, StateFocus, original.Focused(&p.Click.Clickable), th.Motion.FocusIn, th.Motion.FocusOut)
+	focusRing(original, th, image.Rectangle{Max: dims.Size}, corner, focus)
 	return dims
 }
 
-func plaquePalette(th *theme.Theme, kind PlaqueKind) plaqueColors {
-	switch kind {
-	case PlaqueLine:
-		return plaqueColors{ink: th.R.GoldInk, outline: th.R.GoldInk, stroke: true}
-	case PlaqueTonal:
-		return plaqueColors{fill: th.R.Field, ink: th.R.Fg}
-	case PlaqueQuiet:
-		return plaqueColors{ink: th.R.Fg2}
-	case PlaqueOn:
-		return plaqueColors{fill: th.R.Sel, ink: th.R.OnSel}
-	case PlaqueDanger:
-		return plaqueColors{fill: th.R.Jasper, ink: palette.InkOn(th.R.Jasper)}
-	case PlaqueDangerLine:
-		return plaqueColors{ink: th.R.Jasper, outline: th.R.Jasper, stroke: true}
-	default:
-		return plaqueColors{fill: th.R.Gold, ink: th.R.OnGold}
-	}
-}
-
-func interactivePlaqueColors(gtx layout.Context, th *theme.Theme, kind PlaqueKind, hover float32) plaqueColors {
-	colors := plaquePalette(th, kind)
-	solved := false
-	if hover > 0 {
-		amount := min(hover, 1)
-		switch {
-		case kind == PlaqueTonal:
-			colors.fill = palette.Mix(colors.fill, th.R.Fg, tokens.AlphaHoverPlane*amount)
-		case colors.fill.A == 0:
-			// a clear plaque's hover is a faint wash of its ink over what it
-			// stands on, solved for Qt's sRGB blend; it carries its own fade
-			colors.fill = faintInk(gtx, th, colors.ink, th.R.Ground, tokens.AlphaHoverFill*amount)
-			solved = true
-		default:
-			colors.fill = palette.Mix(colors.fill, color.NRGBA{R: 0xff, G: 0xff, B: 0xff, A: 0xff}, tokens.AlphaHoverFill*amount)
-		}
-	}
-	if !solved {
-		colors.fill = disabledInk(gtx, th, colors.fill)
-	}
-	colors.ink = disabledInk(gtx, th, colors.ink)
-	colors.outline = disabledInk(gtx, th, colors.outline)
-	return colors
-}
-
-func drawPlaqueSurface(gtx layout.Context, th *theme.Theme, bounds image.Rectangle, cut int, kind PlaqueKind, hover float32) color.NRGBA {
-	colors := interactivePlaqueColors(gtx, th, kind, hover)
-	Fill(gtx, th, bounds, cut, colors.fill)
-	if colors.stroke {
-		Stroke(gtx, th, bounds, cut, max(1, gtx.Dp(unit.Dp(tokens.SizeHairline))), colors.outline)
-	}
-	return colors.ink
-}
-
-func previewTransition(gtx layout.Context, tween *anim.Tween, preview, forced State, active bool, in, out time.Duration) float32 {
+func previewTransition(gtx layout.Context, th *theme.Theme, tween *anim.Tween, preview, forced State, active bool, in, out time.Duration) float32 {
 	if preview == forced {
 		return 1
 	}
-	return transitionValue(gtx, tween, active, in, out)
+	if forced == StatePressed {
+		return moveValue(gtx, th, tween, active, in, out)
+	}
+	return transitionValue(gtx, th, tween, active, in, out)
 }
 
 func exactContext(gtx layout.Context, size image.Point) layout.Context {

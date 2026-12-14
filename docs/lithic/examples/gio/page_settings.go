@@ -63,7 +63,7 @@ func (page *settingsGallery) settingRowSection(th *theme.Theme) layout.Widget {
 			row := &page.rows[index]
 			toggle := &page.rowToggles[index]
 			row.Title, row.Detail, row.Unavailable = state.title, state.detail, state.unavailable
-			row.Changed, row.Activatable, row.First = state.changed, state.activatable, true
+			row.Changed, row.Activatable, row.First, row.Last = state.changed, state.activatable, true, true
 			row.Highlight, row.Preview = state.highlight, state.preview
 			if row.Row.Clicked(gtx) {
 				toggle.Value = !toggle.Value
@@ -85,7 +85,8 @@ func (page *settingsGallery) settingRowSection(th *theme.Theme) layout.Widget {
 				index := index
 				children[index] = func(gtx layout.Context) layout.Dimensions {
 					row := &page.stack[index]
-					row.Title, row.Detail, row.First = titles[index], details[index], index == 0
+					row.Title, row.Detail = titles[index], details[index]
+					row.First, row.Last = index == 0, index == len(titles)-1
 					if index == 1 {
 						page.stackPicker.Labels = []string{"None", "Small", "Large"}
 						page.stackPicker.Selected = 1

@@ -14,15 +14,19 @@ import (
 	"github.com/ryoku-dev/ryoku/docs/lithic/library/go/anim"
 	"github.com/ryoku-dev/ryoku/docs/lithic/library/go/palette"
 	"github.com/ryoku-dev/ryoku/docs/lithic/library/go/theme"
-	"github.com/ryoku-dev/ryoku/docs/lithic/library/go/tokens"
 )
 
 // drawScrollThumb draws the cut thumb against the right edge of a pane right
-// pixels wide; a round design draws it as a pill.
+// pixels wide; a layer style draws its own thumb, clear of the edge.
 func drawScrollThumb(gtx layout.Context, th *theme.Theme, right, top, height int, ink color.NRGBA) {
-	width := max(1, gtx.Dp(tokens.SizeScrollThumb))
-	x := right - width
-	Fill(gtx, th, image.Rect(x, top, x+width, top+height), min(width/2, height/2), ink)
+	width := max(1, dp(gtx, th.Spec().Size.ScrollThumb))
+	if !th.Spec().Look.Layer {
+		x := right - width
+		Fill(gtx, th, image.Rect(x, top, x+width, top+height), min(width/2, height/2), ink)
+		return
+	}
+	bounds := image.Rect(0, top, width, top+height).Add(image.Pt(right-width-dp(gtx, th.Spec().Size.ScrollThumbInset), 0))
+	fillPart(gtx, th, bounds, even(partCorner(gtx, th, th.Spec().Corner.Thumb, bounds)), ink)
 }
 
 // ScrollRail draws the Lithic scroll thumb for a vertical layout.List pane.
@@ -48,7 +52,7 @@ func (r *ScrollRail) Layout(gtx layout.Context, th *theme.Theme, list *layout.Li
 	size := gtx.Constraints.Max
 	viewport := size.Y
 	content := list.Position.Length
-	top, height, ok := rowListThumb(viewport, content, list.Position.First, list.Position.Offset, count, gtx.Dp(tokens.SizeScrollThumbMin))
+	top, height, ok := rowListThumb(viewport, content, list.Position.First, list.Position.Offset, count, dp(gtx, th.Spec().Size.ScrollThumbMin))
 	if !ok {
 		r.dragging, r.hovered = false, false
 		return layout.Dimensions{Size: size}
@@ -109,11 +113,15 @@ func (r *ScrollRail) Layout(gtx layout.Context, th *theme.Theme, list *layout.Li
 	pass.Pop()
 
 	active := r.hovered || r.dragging || r.Preview == StatePressed
-	hover := previewTransition(gtx, &r.hover, r.Preview, StateHover, active, th.Motion.HoverIn, th.Motion.HoverOut)
+	hover := previewTransition(gtx, th, &r.hover, r.Preview, StateHover, active, th.Motion.HoverIn, th.Motion.HoverOut)
 	if r.Preview == StatePressed {
 		hover = 1
 	}
-	drawScrollThumb(gtx, th, size.X, top, height, palette.Mix(th.R.Edge, th.R.Fg3, hover))
+	ink := palette.Mix(th.R.Edge, th.R.Fg3, hover)
+	if named := &th.Spec().Paint; th.Spec().Look.Layer {
+		ink = shown(gtx, th, tint(th.R.Paint(named.Thumb), th.R.Paint(named.ThumbActive), hover))
+	}
+	drawScrollThumb(gtx, th, size.X, top, height, ink)
 	return layout.Dimensions{Size: size}
 }
 

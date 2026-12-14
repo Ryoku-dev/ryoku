@@ -10,7 +10,6 @@ import (
 	"gioui.org/op/paint"
 
 	"github.com/ryoku-dev/ryoku/docs/lithic/library/go/theme"
-	"github.com/ryoku-dev/ryoku/docs/lithic/library/go/tokens"
 )
 
 // Section places a section title above its body and reserves its trailing gap.
@@ -24,7 +23,7 @@ func Section(th *theme.Theme, title string, body layout.Widget) layout.Widget {
 // from s3 after the title to s3 before the mark (or to the section's far edge), and Mark (an
 // ordinal such as Ordinal(1, 8), a count) stands at the far end in the small mono, fg3: the
 // head of a sheet's part, as the Hub numbers its sections (SettingsPage.qml:770-772).
-// A ruled or marked section fills the width it is given; a plain one is as wide as its
+// Only Lithic engraves either. A ruled or marked section fills the width it is given; a plain one is as wide as its
 // widest child, as before. The head allocates nothing at rest.
 type SectionStyle struct {
 	Title string
@@ -34,8 +33,15 @@ type SectionStyle struct {
 
 // Layout draws the head, then body s3 below it (slabTitleGap) and slabBelow after it.
 func (section SectionStyle) Layout(gtx layout.Context, th *theme.Theme, body layout.Widget) layout.Dimensions {
-	head, _ := section.head(gtx, th)
-	y := head.Size.Y + gtx.Dp(tokens.SizeSlabTitleGap)
+	inset := dp(gtx, th.Spec().Size.SectionInset)
+	headGTX := gtx
+	headGTX.Constraints.Min.X = max(0, gtx.Constraints.Min.X-inset)
+	headGTX.Constraints.Max.X = max(0, gtx.Constraints.Max.X-inset)
+	start := op.Offset(image.Pt(inset, 0)).Push(gtx.Ops)
+	head, _ := section.head(headGTX, th)
+	start.Pop()
+	head.Size.X += inset
+	y := head.Size.Y + dp(gtx, th.Spec().Size.SlabTitleGap)
 	width := head.Size.X
 	if body != nil {
 		child := gtx
@@ -47,7 +53,7 @@ func (section SectionStyle) Layout(gtx layout.Context, th *theme.Theme, body lay
 		y += dimensions.Size.Y
 		width = max(width, dimensions.Size.X)
 	}
-	y += gtx.Dp(tokens.SizeSlabBelow)
+	y += dp(gtx, th.Spec().Size.SlabBelow)
 	return layout.Dimensions{Size: gtx.Constraints.Constrain(image.Pt(width, y))}
 }
 
@@ -56,15 +62,23 @@ func (section SectionStyle) Layout(gtx layout.Context, th *theme.Theme, body lay
 // was, eliding at the width given.
 func (section SectionStyle) head(gtx layout.Context, th *theme.Theme) (layout.Dimensions, image.Rectangle) {
 	gtx.Constraints.Min.Y = 0
+	style, ink := th.T.Section, th.R.Paint(th.Spec().Paint.Section)
+	if th.Spec().Look.Layer {
+		style = th.T.Group
+	}
+	if !th.Spec().Look.Engraved {
+		// the rule and the mark are Lithic's engraving
+		section.Ruled, section.Mark = false, ""
+	}
 	if !section.Ruled && section.Mark == "" {
-		return Text(th, th.T.Section, th.R.Fg, section.Title)(gtx), image.Rectangle{}
+		return Text(th, style, ink, section.Title)(gtx), image.Rectangle{}
 	}
 	// the title is measured at its own width: a caller that stretches its children (a
 	// vertical Flex under Min.X = Max.X) would otherwise make the title as wide as the head
 	// and leave the rule no room
 	titleGtx := gtx
 	titleGtx.Constraints.Min = image.Point{}
-	title := layoutTracked(titleGtx, th, th.T.Section, disabledInk(gtx, th, th.R.Fg), 0, section.Title, false)
+	title := layoutTracked(titleGtx, th, style, disabledInk(gtx, th, ink), 0, section.Title, false)
 	if section.Title != "" {
 		area := clip.Rect(image.Rectangle{Max: title.Size}).Push(gtx.Ops)
 		semantic.LabelOp(section.Title).Add(gtx.Ops)
@@ -81,7 +95,7 @@ func (section SectionStyle) head(gtx layout.Context, th *theme.Theme) (layout.Di
 	var rule image.Rectangle
 	if section.Ruled && section.Title != "" {
 		start := title.Size.X + gtx.Dp(th.Sp.S3)
-		hair := max(1, gtx.Dp(tokens.SizeHairline))
+		hair := max(1, dp(gtx, th.Spec().Size.Hairline))
 		top := (title.Size.Y - hair) / 2
 		if end > start {
 			rule = image.Rect(start, top, end, top+hair)

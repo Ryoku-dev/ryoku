@@ -15,6 +15,10 @@ var outputNames = []string{
 	"library/web/tokens.css",
 	"library/web/tokens.js",
 	"library/go/tokens/tokens.go",
+	"library/go/design/styles.go",
+	"library/qml/Lithic/LithicStyles.qml",
+	"library/web/styles.css",
+	"library/web/styles.js",
 }
 
 func TestRunningTwiceIsByteIdentical(t *testing.T) {
@@ -44,9 +48,9 @@ func TestCheckReportsTokenDrift(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	changed := bytes.Replace(data, []byte(`"s1": 4`), []byte(`"s1": 5`), 1)
+	changed := bytes.Replace(data, []byte(`"toggleWidth": 40`), []byte(`"toggleWidth": 41`), 1)
 	if bytes.Equal(data, changed) {
-		t.Fatal("space.s1 fixture was not found")
+		t.Fatal("size.toggleWidth fixture was not found")
 	}
 	if err := os.WriteFile(path, changed, 0o644); err != nil {
 		t.Fatal(err)
@@ -164,13 +168,23 @@ func tokenAt(tokens document, path string) (any, bool) {
 
 func tempRoot(t *testing.T) string {
 	t.Helper()
-	root := t.TempDir()
-	data, err := os.ReadFile(filepath.Join(sourceRoot(), "tokens.json"))
-	if err != nil {
-		t.Fatal(err)
+	root := filepath.Join(t.TempDir(), "lithic")
+	names := []string{"tokens.json", "style.json", coloursFile, loadingFile}
+	for _, name := range styleNames[1:] {
+		names = append(names, filepath.Join("..", name, "style.json"))
 	}
-	if err := os.WriteFile(filepath.Join(root, "tokens.json"), data, 0o644); err != nil {
-		t.Fatal(err)
+	for _, name := range names {
+		data, err := os.ReadFile(filepath.Join(sourceRoot(), name))
+		if err != nil {
+			t.Fatal(err)
+		}
+		path := filepath.Join(root, name)
+		if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(path, data, 0o644); err != nil {
+			t.Fatal(err)
+		}
 	}
 	return root
 }

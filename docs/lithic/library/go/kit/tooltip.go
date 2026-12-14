@@ -15,7 +15,6 @@ import (
 
 	"github.com/ryoku-dev/ryoku/docs/lithic/library/go/anim"
 	"github.com/ryoku-dev/ryoku/docs/lithic/library/go/theme"
-	"github.com/ryoku-dev/ryoku/docs/lithic/library/go/tokens"
 )
 
 // Tooltip reveals a short description after sustained pointer hover.
@@ -50,6 +49,7 @@ func (tooltip *Tooltip) Layout(gtx layout.Context, th *theme.Theme, tip string, 
 		}
 	}
 
+	spec := th.Spec()
 	dimensions := widget(gtx)
 	semantic.DescriptionOp(tip).Add(gtx.Ops)
 	pass := pointer.PassOp{}.Push(gtx.Ops)
@@ -61,13 +61,13 @@ func (tooltip *Tooltip) Layout(gtx layout.Context, th *theme.Theme, tip string, 
 	if tip == "" || (!tooltip.hovered && !preview) {
 		return dimensions
 	}
-	readyAt := tooltip.since.Add(tokens.MotionTooltipDelay)
+	readyAt := tooltip.since.Add(spec.Motion.TooltipDelay)
 	if !preview && gtx.Now.Before(readyAt) {
 		gtx.Execute(op.InvalidateCmd{At: readyAt})
 		return dimensions
 	}
 	if !tooltip.shown {
-		tooltip.enter = anim.Tween{Duration: tokens.MotionTooltipIn, Ease: anim.EaseChisel}
+		tooltip.enter = anim.Tween{Duration: spec.Motion.TooltipIn, Curve: spec.Motion.Curve}
 		tooltip.enter.Set(gtx, 0)
 		tooltip.enter.Set(gtx, 1)
 		tooltip.shown = true
@@ -76,12 +76,19 @@ func (tooltip *Tooltip) Layout(gtx layout.Context, th *theme.Theme, tip string, 
 
 	tipContext := gtx
 	tipContext.Constraints.Min = image.Point{}
-	tipContext.Constraints.Max.X = min(gtx.Constraints.Max.X, gtx.Dp(tokens.SizeTooltipWidthMax))
+	tipContext.Constraints.Max.X = min(gtx.Constraints.Max.X, dp(gtx, spec.Size.TooltipWidthMax))
 	tipRecord := op.Record(gtx.Ops)
 	tipDimensions := layout.Inset{
-		Top: unit.Dp(tokens.SizeTooltipPaddingVertical), Bottom: unit.Dp(tokens.SizeTooltipPaddingVertical),
-		Left: unit.Dp(tokens.SizeTooltipPaddingHorizontal), Right: unit.Dp(tokens.SizeTooltipPaddingHorizontal),
-	}.Layout(tipContext, Text(th, th.T.Caption, th.R.Fg, tip))
+		Top: unit.Dp(spec.Size.TooltipPaddingVertical), Bottom: unit.Dp(spec.Size.TooltipPaddingVertical),
+		Left: unit.Dp(spec.Size.TooltipPaddingHorizontal), Right: unit.Dp(spec.Size.TooltipPaddingHorizontal),
+	}.Layout(tipContext, func(gtx layout.Context) layout.Dimensions {
+		label := Label{Style: th.T.Caption, Color: th.R.Paint(spec.Paint.TooltipInk), MaxLines: 1}
+		if spec.Look.Layer {
+			// a narrow tip wraps its words
+			label.MaxLines = 0
+		}
+		return label.Layout(gtx, th, tip)
+	})
 	tipCall := tipRecord.Stop()
 
 	viewport := image.Rect(0, -gtx.Constraints.Max.Y, gtx.Constraints.Max.X, gtx.Constraints.Max.Y)
@@ -89,15 +96,16 @@ func (tooltip *Tooltip) Layout(gtx layout.Context, th *theme.Theme, tip string, 
 		viewport = image.Rectangle{Max: gtx.Constraints.Max}
 	}
 	anchor := image.Rectangle{Max: dimensions.Size}
-	position := placePopover(viewport, anchor, tipDimensions.Size, gtx.Dp(tokens.SizeTooltipAnchorGap), 0)
-	position.Y += int(float32(gtx.Dp(tokens.SizeTooltipTravel)) * (1 - progress))
+	position := placePopover(viewport, anchor, tipDimensions.Size, dp(gtx, spec.Size.TooltipAnchorGap), 0)
+	if !spec.Look.Layer {
+		position.Y += int(float32(dp(gtx, spec.Size.TooltipTravel)) * (1 - progress))
+	}
 
 	overlay := op.Record(gtx.Ops)
 	opacity := paint.PushOpacity(gtx.Ops, progress)
 	offset := op.Offset(position).Push(gtx.Ops)
 	bounds := image.Rectangle{Max: tipDimensions.Size}
-	Fill(gtx, th, bounds, gtx.Dp(tokens.CutTooltip), th.R.Stone4)
-	Stroke(gtx, th, bounds, gtx.Dp(tokens.CutTooltip), max(1, gtx.Dp(tokens.SizeHairline)), th.R.Vein)
+	drawOverlay(gtx, th, bounds, spec.Corner.Tooltip, spec.Paint.Tooltip, spec.Paint.TooltipStroke, spec.Shadow.Tooltip, 1)
 	tipCall.Add(gtx.Ops)
 	offset.Pop()
 	opacity.Pop()

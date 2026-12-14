@@ -4,14 +4,15 @@ import QtQuick
 // never elides, and a row grows past 44 to fit its taller side.
 Item {
     id: root
+    readonly property var _s: Lithic.styleOf(root)
 
     property var facts: []
 
     readonly property real _gap: LithicTokens.space.s4
-    readonly property real _labelWidth: Math.min(LithicTokens.size.factsLabelWidth,
+    readonly property real _labelWidth: Math.min(root._s.size.factsLabelWidth,
                                                  Math.max(0, width - _gap))
 
-    implicitWidth: LithicTokens.size.draftFormMax
+    implicitWidth: root._s.size.draftFormMax
     implicitHeight: rows.implicitHeight
 
     Column {
@@ -24,7 +25,7 @@ Item {
                 required property var modelData
                 required property int index
                 width: rows.width
-                height: Math.max(LithicTokens.size.factsRowHeight,
+                height: Math.max(root._s.size.factsRowHeight,
                                  label.implicitHeight, value.implicitHeight)
 
                 Label {

@@ -128,7 +128,7 @@ button {
 .l-cut::after {
   z-index: -2;
   background: var(--l-fill);
-  clip-path: polygon(
+  clip-path: var(--l-cut-on) polygon(
     var(--l-actual-tl) 0,
     calc(100% - var(--l-actual-tr)) 0,
     100% var(--l-actual-tr),
@@ -143,7 +143,7 @@ button {
 .l-cut::before {
   z-index: -1;
   background: var(--l-stroke);
-  clip-path: polygon(evenodd,
+  clip-path: var(--l-cut-on) polygon(evenodd,
     var(--l-actual-tl) 0,
     calc(100% - var(--l-actual-tr)) 0,
     100% var(--l-actual-tr),
@@ -191,8 +191,8 @@ button {
   inset: calc(-1 * (var(--l-ring-width) + var(--l-ring-gap)));
   z-index: 3;
   opacity: 0;
-  background: var(--lithic-fg2);
-  clip-path: polygon(evenodd,
+  background: var(--lithic-paint-focus);
+  clip-path: var(--l-cut-on) polygon(evenodd,
     var(--l-ring-outer) 0,
     calc(100% - var(--l-ring-outer)) 0,
     100% var(--l-ring-outer),
@@ -281,7 +281,7 @@ button {
   width: var(--l-notch-size);
   height: var(--l-notch-size);
   background: var(--l-notch-color);
-  clip-path: polygon(0 0, 100% 0, 0 100%);
+  clip-path: var(--l-cut-on) polygon(0 0, 100% 0, 0 100%);
   pointer-events: none;
 }
 
@@ -332,7 +332,7 @@ button {
   inset: 0 auto 0 0;
   width: calc(var(--l-fraction) * 100%);
   background: var(--l-blade-fill);
-  clip-path: polygon(0 0, 100% 0, calc(100% - var(--lithic-cut-token)) 100%, 0 100%);
+  clip-path: var(--l-cut-on) polygon(0 0, 100% 0, calc(100% - var(--lithic-cut-token)) 100%, 0 100%);
   transition: width var(--lithic-motion-select) var(--lithic-motion-curve);
 }
 
@@ -347,7 +347,7 @@ button {
   block-size: var(--l-flake-height);
   overflow: hidden;
   background: var(--lithic-vein);
-  clip-path: polygon(var(--l-flake-cut) 0, 100% 0, calc(100% - var(--l-flake-cut)) 100%, 0 100%);
+  clip-path: var(--l-cut-on) polygon(var(--l-flake-cut) 0, 100% 0, calc(100% - var(--l-flake-cut)) 100%, 0 100%);
 }
 
 .l-flake::after {
@@ -362,7 +362,7 @@ button {
   inset: var(--lithic-size-flake-outline);
   width: auto;
   background: var(--l-flake-background, var(--lithic-stone2));
-  clip-path: polygon(
+  clip-path: var(--l-cut-on) polygon(
     max(0px, calc(var(--l-flake-cut) - var(--lithic-size-flake-outline) * 0.585786)) 0,
     100% 0,
     calc(100% - max(0px, calc(var(--l-flake-cut) - var(--lithic-size-flake-outline) * 0.585786))) 100%,
@@ -399,8 +399,8 @@ button {
   inset: calc(-1 * (var(--l-focus-width) + var(--l-focus-offset)));
   z-index: 3;
   opacity: 0;
-  background: var(--lithic-fg2);
-  clip-path: polygon(evenodd,
+  background: var(--lithic-paint-focus);
+  clip-path: var(--l-cut-on) polygon(evenodd,
     calc(var(--l-focus-tl) + var(--l-focus-width) + var(--l-focus-offset)) 0,
     calc(100% - var(--l-focus-tr) - var(--l-focus-width) - var(--l-focus-offset)) 0,
     100% calc(var(--l-focus-tr) + var(--l-focus-width) + var(--l-focus-offset)),

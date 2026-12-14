@@ -2,10 +2,10 @@ import QtQuick
 
 Behavior {
     id: root
-    property int duration: LithicTokens.motion.hoverIn
+    property int duration: Lithic.style.motion.hoverIn
     ColorAnimation {
         duration: Lithic.duration(root.duration)
         easing.type: Easing.BezierSpline
-        easing.bezierCurve: Lithic.curve
+        easing.bezierCurve: Lithic.curveTint
     }
 }

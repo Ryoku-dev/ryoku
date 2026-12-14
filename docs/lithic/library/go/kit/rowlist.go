@@ -175,9 +175,13 @@ func (list *lithicList) Layout(gtx layout.Context, th *theme.Theme, count int, e
 		list.clearPending()
 		list.fraction = 0
 	}
-	top, height, ok := rowListThumb(dimensions.Size.Y, list.Position.Length, list.Position.First, list.Position.Offset, count, gtx.Dp(tokens.SizeScrollThumbMin))
+	top, height, ok := rowListThumb(dimensions.Size.Y, list.Position.Length, list.Position.First, list.Position.Offset, count, dp(gtx, th.Spec().Size.ScrollThumbMin))
 	if ok {
-		drawScrollThumb(gtx, th, dimensions.Size.X, top, height, th.R.Vein)
+		ink := th.R.Vein
+		if th.Spec().Look.Layer {
+			ink = shown(gtx, th, th.R.Paint(th.Spec().Paint.Thumb))
+		}
+		drawScrollThumb(gtx, th, dimensions.Size.X, top, height, ink)
 	}
 	return dimensions
 }
@@ -298,7 +302,7 @@ func (list *RowList) Layout(gtx layout.Context, th *theme.Theme, count, selected
 			position.First, position.Offset = max(0, selected-position.Count+1), 0
 		}
 	}
-	gap := gtx.Dp(tokens.SizeRowListGap)
+	gap := dp(gtx, th.Spec().Size.RowListGap)
 	fallback := gtx.Dp(th.RowHeight())
 	list.resize(count, fallback)
 	list.list.Gap = gap
@@ -325,12 +329,12 @@ func (list *RowList) Layout(gtx layout.Context, th *theme.Theme, count, selected
 	if visible {
 		// a row scrolled into view takes its mark in place; a new choice glides to it
 		slab := image.Rect(0, targetY, dimensions.Size.X, targetY+slabHeight)
-		list.slab.step(gtx, selected, float64(slab.Min.Y), float64(slab.Max.Y), true)
+		list.slab.step(gtx, th, selected, float64(slab.Min.Y), float64(slab.Max.Y), true)
 		stack := clip.Rect(image.Rectangle{Max: dimensions.Size}).Push(gtx.Ops)
 		// the Hub's selection wash, never a sel fill; a row that paints its
 		// own planes over it says Tablet.Listed
-		wash, _, _ := selectionInks(th)
-		list.slab.fill(gtx, th, slab, true, gtx.Dp(th.Cut.Small), wash)
+		wash, _, _ := selectionInks(gtx, th)
+		list.slab.fill(gtx, th, slab, true, even(partCorner(gtx, th, th.Spec().Corner.Row, slab)), wash)
 		stack.Pop()
 	} else {
 		list.slab.reset()

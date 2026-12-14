@@ -8,7 +8,6 @@ import (
 	"gioui.org/widget"
 
 	"github.com/ryoku-dev/ryoku/docs/lithic/library/go/theme"
-	"github.com/ryoku-dev/ryoku/docs/lithic/library/go/tokens"
 )
 
 // Empty presents an empty state and its next actions.
@@ -24,16 +23,22 @@ func (empty Empty) Layout(gtx layout.Context, th *theme.Theme) layout.Dimensions
 	return layout.Center.Layout(gtx, func(gtx layout.Context) layout.Dimensions {
 		children := []layout.FlexChild{
 			layout.Rigid(func(gtx layout.Context) layout.Dimensions {
-				diameter := gtx.Dp(tokens.SizeEmptyFrame)
+				// only Lithic frames the icon
+				diameter := dp(gtx, th.Spec().Size.EmptyIcon)
+				if !th.Spec().Look.Layer {
+					diameter = max(diameter, dp(gtx, th.Spec().Size.EmptyFrame))
+				}
 				size := gtx.Constraints.Constrain(image.Pt(diameter, diameter))
-				Stroke(gtx, th, image.Rectangle{Max: size}, gtx.Dp(th.Cut.Large), max(1, gtx.Dp(tokens.SizeHairline)), th.R.Vein)
+				if !th.Spec().Look.Layer {
+					Stroke(gtx, th, image.Rectangle{Max: size}, gtx.Dp(th.Cut.Large), hairline(gtx, th), th.R.Vein)
+				}
 				if empty.Icon != nil {
 					frameContext := gtx
 					frameContext.Constraints = layout.Exact(size)
 					layout.Center.Layout(frameContext, func(gtx layout.Context) layout.Dimensions {
-						iconSize := min(gtx.Dp(tokens.SizeEmptyIcon), min(size.X, size.Y))
+						iconSize := min(dp(gtx, th.Spec().Size.EmptyIcon), min(size.X, size.Y))
 						gtx.Constraints = layout.Exact(image.Pt(iconSize, iconSize))
-						return empty.Icon.Layout(gtx, th.R.Fg3)
+						return IconIn(th, empty.Icon).Layout(gtx, th.R.Fg3)
 					})
 				}
 				return layout.Dimensions{Size: size}
@@ -44,7 +49,7 @@ func (empty Empty) Layout(gtx layout.Context, th *theme.Theme) layout.Dimensions
 			}),
 			layout.Rigid(layout.Spacer{Height: th.Sp.S2}.Layout),
 			layout.Rigid(func(gtx layout.Context) layout.Dimensions {
-				gtx.Constraints.Max.X = min(gtx.Constraints.Max.X, gtx.Dp(tokens.SizeEmptyBodyMax))
+				gtx.Constraints.Max.X = min(gtx.Constraints.Max.X, dp(gtx, th.Spec().Size.EmptyBodyMax))
 				return Label{Style: th.T.Body, Color: th.R.Fg2, MaxLines: 0, Align: text.Middle}.Layout(gtx, th, empty.Body)
 			}),
 		}

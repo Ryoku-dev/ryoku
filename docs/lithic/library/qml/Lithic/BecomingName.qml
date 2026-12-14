@@ -2,6 +2,7 @@ import QtQuick
 
 Item {
     id: root
+    readonly property var _s: Lithic.styleOf(root)
 
     property string name: ""
     property string stage: ""
@@ -9,7 +10,7 @@ Item {
     property var lines: []
     property bool active: true
 
-    implicitWidth: LithicTokens.size.draftFormMax
+    implicitWidth: root._s.size.draftFormMax
     implicitHeight: content.implicitHeight
 
     Column {

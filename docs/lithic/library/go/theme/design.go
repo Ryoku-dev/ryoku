@@ -2,11 +2,12 @@ package theme
 
 import (
 	"image"
+	"image/color"
 
 	"gioui.org/layout"
-	"gioui.org/unit"
 
 	"github.com/ryoku-dev/ryoku/docs/lithic/library/go/anim"
+	"github.com/ryoku-dev/ryoku/docs/lithic/library/go/design"
 	"github.com/ryoku-dev/ryoku/docs/lithic/library/go/palette"
 )
 
@@ -15,33 +16,43 @@ import (
 // the desktop's reduced-motion switch with it.
 func NewFor(d palette.Desktop, options ...Option) *Theme {
 	anim.SetReduce(d.ReduceMotion)
-	t := New(d.Roles, options...)
-	t.Design = d.Design
-	return t
+	return New(d.Roles, options...).In(d.Design, d.Roles)
 }
 
-// Corner returns the corner a shape with this cut wears in the theme's design, in pixels:
-// the cut itself in Lithic (and for cut <= 0), a radius in the round designs. It converts
-// through gtx.Metric because the design's thresholds are in dp (design.Style.Corner,
-// Lithic.cornerRadius). The pill test compares the shorter side in pixels with the pill
-// threshold as gtx.Dp rounds it, so a control sized gtx.Dp(22) stays a pill in Fluent at
-// any scale (39 px at 1.75 is 22.29 dp, past 22, but is what Dp(22) gives).
-func (t *Theme) Corner(gtx layout.Context, cut int, b image.Rectangle) int {
-	profile := t.Design.Profile()
-	if cut <= 0 || !profile.Round {
-		return cut
+// In is a copy of the theme in another style, wearing roles: the style's type and durations
+// with the same shaper and density. Take the roles from palette.Desktop.RolesFor(style).
+func (t *Theme) In(style design.Style, roles palette.Roles) *Theme {
+	in := *t
+	spec := design.For(style)
+	in.Design, in.R, in.T, in.Motion = style, roles, typeOf(spec), motionOf(spec)
+	return &in
+}
+
+// Spec is everything the theme's style says: corners, paints, sizes, looks and motion.
+func (t *Theme) Spec() *design.Spec { return design.For(t.Design) }
+
+// Paint is the colour one of the style's paints names (Spec().Paint), ready for Gio: a share
+// of a role is solved over under, the plane it lies on, so it lands where Qt's blend does.
+func (t *Theme) Paint(paint string, under color.NRGBA) color.NRGBA {
+	role, share := design.Paint(paint, t.R.Dark)
+	if role == "" || share >= 1 {
+		return t.R.Paint(role)
 	}
-	least := max(0, min(b.Dx(), b.Dy()))
-	half := float32(least) / 2
-	if least <= gtx.Dp(unit.Dp(profile.Pill)) {
-		return int(half + 0.5)
+	return palette.SRGBAlpha(t.R.Paint(role), under, share)
+}
+
+// Corner returns the corner a shape with this cut wears in the theme's style, in pixels: the
+// cut itself in Lithic (and for cut <= 0), a radius from the style's steps in the others, held
+// to half the shorter side.
+func (t *Theme) Corner(gtx layout.Context, cut int, b image.Rectangle) int {
+	if cut <= 0 || !t.Spec().Round {
+		return cut
 	}
 	scale := gtx.Metric.PxPerDp
 	if scale <= 0 {
 		scale = 1
 	}
-	radius := t.Design.Corner(float32(cut)/scale, float32(b.Dx())/scale, float32(b.Dy())/scale) * scale
-	return int(min(radius, half) + 0.5)
+	return int(t.Design.Corner(float32(cut)/scale, float32(b.Dx())/scale, float32(b.Dy())/scale)*scale + 0.5)
 }
 
 // Planes returns the planes a window lays out in the theme's design (Lithic.planes):

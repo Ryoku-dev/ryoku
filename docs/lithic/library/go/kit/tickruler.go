@@ -84,7 +84,7 @@ func (ruler *TickRuler) Layout(gtx layout.Context, th *theme.Theme, progress flo
 	key := rulerKey{width: size.X, scale: gtx.Metric.PxPerDp, ink: th.R.Vein, lead: lead, style: ruler.Style}
 	if key != ruler.key || ruler.call == (op.CallOp{}) {
 		ruler.key = key
-		ruler.record(gtx, size)
+		ruler.record(gtx, th, size)
 	}
 	ruler.call.Add(gtx.Ops)
 
@@ -100,10 +100,10 @@ func (ruler *TickRuler) Layout(gtx layout.Context, th *theme.Theme, progress flo
 }
 
 // record draws the ticks into the ruler's own ops.
-func (ruler *TickRuler) record(gtx layout.Context, size image.Point) {
+func (ruler *TickRuler) record(gtx layout.Context, th *theme.Theme, size image.Point) {
 	ruler.ops.Reset()
 	macro := op.Record(&ruler.ops)
-	hair := max(1, gtx.Dp(tokens.SizeHairline))
+	hair := max(1, dp(gtx, th.Spec().Size.Hairline))
 	pitch, tall, short := gtx.Dp(rulerPitch), size.Y, gtx.Dp(rulerShort)
 	if ruler.Style == RulerMotto {
 		pitch, short = gtx.Dp(tokens.SpaceS2), gtx.Dp(tokens.SpaceS1)

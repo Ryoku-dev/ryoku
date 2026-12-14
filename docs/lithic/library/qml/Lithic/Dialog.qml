@@ -5,9 +5,10 @@ import "spatial.js" as Spatial
 
 T.Dialog {
     id: root
+    readonly property var _s: Lithic.styleOf(root)
 
     default property alias bodyData: bodyHost.data
-    property real dialogWidth: LithicTokens.size.dialogWidth
+    property real dialogWidth: root._s.size.dialogWidth
     property bool compact: false
     property var actions: []
     property Item opener: null
@@ -18,26 +19,27 @@ T.Dialog {
     signal actionTriggered(int index)
 
     component DialogPlane: CutRect {
-        fill: Lithic.stone4
-        strokeColor: Lithic.vein
-        strokeWidth: LithicTokens.size.hairline
-        cut: LithicTokens.cut.large
+        fill: Lithic.paint("dialog", root._s)
+        strokeColor: Lithic.paint("dialogStroke", root._s)
+        strokeWidth: root._s.size.hairline
+        part: "dialog"
+        shadow: "dialog"
     }
 
     modal: !previewEmbedded
     dim: !previewEmbedded
     focus: true
-    padding: compact ? LithicTokens.space.s4 : LithicTokens.size.dialogPadding
+    padding: compact ? LithicTokens.space.s4 : root._s.size.dialogPadding
     closePolicy: T.Popup.CloseOnEscape | T.Popup.CloseOnPressOutside
     width: parent
-           ? Math.min(dialogWidth, Math.max(0, parent.width - LithicTokens.size.dialogMargin * 2))
+           ? Math.min(dialogWidth, Math.max(0, parent.width - root._s.size.dialogMargin * 2))
            : dialogWidth
     height: implicitHeight
     x: parent ? (parent.width - width) / 2 : 0
     // centred while it opens, then the top holds as the body grows, rising only to keep the bottom margin
-    y: parent ? Math.max(LithicTokens.size.dialogMargin,
+    y: parent ? Math.max(root._s.size.dialogMargin,
                          Math.min(_holdTop ? _top : (parent.height - height) / 2,
-                                  parent.height - height - LithicTokens.size.dialogMargin)) : 0
+                                  parent.height - height - root._s.size.dialogMargin)) : 0
     property bool _holdTop: false
     property real _top: 0
     implicitHeight: contentColumn.implicitHeight + topPadding + bottomPadding
@@ -53,7 +55,7 @@ T.Dialog {
     property real _t: 1
     property int _span: 0
     property bool _closing: false
-    readonly property var _morphEase: Spatial.curve(LithicTokens.motion.curveMorph)
+    readonly property var _morphEase: Spatial.curve(Lithic.style.motion.curveMorph)
     readonly property bool _anchored: _source !== null
     readonly property real _m: _anchored ? _morphEase(_t) : 1
     readonly property bool _morphing: _anchored && visible && _t < 1
@@ -64,14 +66,15 @@ T.Dialog {
     }
 
     function _morphSource(focused) {
-        if (previewEmbedded || Lithic.reduceMotion)
+        // the other styles open a dialog in its own place
+        if (previewEmbedded || Lithic.reduceMotion || _s.look.layer)
             return null;
         const candidates = [opener, focused];
         for (let index = 0; index < candidates.length; ++index) {
             const item = candidates[index];
             if (!item || !item.visible || item.width <= 0 || item.height <= 0)
                 continue;
-            if (item.width > LithicTokens.size.dialogWidth || item.height > LithicTokens.size.plaqueHeight * 4)
+            if (item.width > root._s.size.dialogWidth || item.height > root._s.size.plaqueHeight * 4)
                 continue;
             if (item === opener || _isButton(item))
                 return item;
@@ -82,9 +85,9 @@ T.Dialog {
     function _measureSource() {
         const corner = _source.mapToItem(null, 0, 0);
         _sourceRect = Qt.rect(corner.x, corner.y, _source.width, _source.height);
-        _sourceCut = (_source.controlCut !== undefined ? _source.controlCut : LithicTokens.cut.small) * Lithic.scaleOf(_source);
+        _sourceCut = (_source.controlCut !== undefined ? _source.controlCut : _s.corner.button) * Lithic.scaleOf(_source);
         const plate = _source.plate !== undefined ? Qt.color(_source.plate) : Qt.color("transparent");
-        _sourceFill = plate.a > 0 ? plate : Lithic.alpha(Lithic.stone4, 0);
+        _sourceFill = plate.a > 0 ? plate : Lithic.alpha(plane.fill, 0);
     }
 
     readonly property var _face: {
@@ -95,8 +98,8 @@ T.Dialog {
             right: _sourceRect.x + _sourceRect.width - _popupItem.x, bottom: _sourceRect.y + _sourceRect.height - _popupItem.y,
             cut: _sourceCut
         };
-        const to = { left: 0, top: 0, right: width, bottom: height, cut: LithicTokens.cut.large * plane._scale };
-        const face = Spatial.morph(from, to, _m, LithicTokens.size.morphBow);
+        const to = { left: 0, top: 0, right: width, bottom: height, cut: plane._radius(plane.cut) };
+        const face = Spatial.morph(from, to, _m, root._s.size.morphBow);
         face.from = from;
         return face;
     }
@@ -138,13 +141,13 @@ T.Dialog {
         }
         if (_source)
             _measureSource()
-        _span = Math.round(Lithic.duration(LithicTokens.motion.morph) * (1 - _t))
+        _span = Math.round(Lithic.duration(Lithic.style.motion.morph) * (1 - _t))
     }
     onAboutToHide: {
         _closing = true
         if (_source && _source.visible)
             _measureSource()
-        _span = Math.round(Lithic.duration(LithicTokens.motion.morph) * _t)
+        _span = Math.round(Lithic.duration(Lithic.style.motion.morph) * _t)
     }
     property bool _openedFromKeys: false
     property Item _returnTo: null
@@ -264,11 +267,11 @@ T.Dialog {
                     readonly property real corner: !face ? 0 : plane.rounded
                         ? Lithic.cornerRadius(face.cut, box.right - box.left, box.bottom - box.top, plane._design)
                         : face.cut
-                    readonly property var inner: Spatial.inset(box, corner, LithicTokens.size.hairline, plane.rounded)
+                    readonly property var inner: Spatial.inset(box, corner, root._s.size.hairline, plane.rounded)
                     width: root.width
                     height: root.height
-                    fill: Lithic.mix(root._sourceFill, Lithic.stone4, root._m)
-                    strokeColor: Lithic.alpha(Lithic.vein, root._m)
+                    fill: Lithic.mix(root._sourceFill, plane.fill, root._m)
+                    strokeColor: Lithic.alpha(plane.strokeColor, root._m)
                     path: face ? Spatial.outline(box, corner, face.bow, face.soften, plane.rounded) : ""
                     innerPath: face ? Spatial.outline(inner.box, inner.cuts, face.bow, face.soften, plane.rounded) : ""
                 }
@@ -326,8 +329,8 @@ T.Dialog {
                     Label {
                         width: parent.width
                         text: root.title
-                        typeRole: root.compact ? "section" : "sentence"
-                        inkRole: "fg"
+                        typeRole: root.compact || root._s.look.layer ? "section" : "sentence"
+                        ink: Lithic.paint("dialogTitle", root._s)
                         wrapMode: Text.Wrap
                         maximumLineCount: 2
                         elide: Text.ElideRight
@@ -337,7 +340,7 @@ T.Dialog {
                 Item {
                     visible: root.title.length > 0
                     width: parent.width
-                    height: !visible ? 0 : root.compact ? LithicTokens.space.s2 : LithicTokens.size.dialogTitleGap
+                    height: !visible ? 0 : root.compact ? LithicTokens.space.s2 : root._s.size.dialogTitleGap
                 }
 
                 RevealBand {
@@ -356,7 +359,7 @@ T.Dialog {
                 Item {
                     visible: root.actions.length > 0
                     width: parent.width
-                    height: !visible ? 0 : root.compact ? LithicTokens.space.s3 : LithicTokens.size.dialogActionsGap
+                    height: !visible ? 0 : root.compact ? LithicTokens.space.s3 : root._s.size.dialogActionsGap
                 }
 
                 RevealBand {
@@ -367,9 +370,9 @@ T.Dialog {
 
                     Row {
                         id: actionRow
-                        width: root.compact ? implicitWidth : parent.width
+                        width: root.compact || root._s.look.layer ? implicitWidth : parent.width
                         anchors.right: parent.right
-                        spacing: LithicTokens.size.dialogActionGap
+                        spacing: root._s.size.dialogActionGap
 
                         Repeater {
                             model: root.actions
@@ -459,16 +462,25 @@ T.Dialog {
                 property: "opacity"
                 from: root._anchored ? 1 : 0
                 to: 1
-                duration: root._anchored ? 0 : Lithic.duration(LithicTokens.motion.dialogIn)
+                duration: root._anchored ? 0 : Lithic.duration(root._s.look.layer ? Lithic.style.motion.effects : Lithic.style.motion.dialogIn)
                 easing.type: Easing.BezierSpline
-                easing.bezierCurve: Lithic.curve
+                easing.bezierCurve: Lithic.curveTint
+            }
+            NumberAnimation {
+                target: root
+                property: "scale"
+                from: Lithic.reduceMotion ? 1 : root._s.size.dialogScaleRatio
+                to: 1
+                duration: root._s.size.dialogScaleRatio === 1 ? 0 : Lithic.duration(Lithic.style.motion.dialogIn)
+                easing.type: Easing.BezierSpline
+                easing.bezierCurve: Lithic.curveOpen
             }
             NumberAnimation {
                 target: root
                 property: "slideOffset"
-                from: root._anchored ? 0 : LithicTokens.size.dialogEnterTravel
+                from: root._anchored || root._s.look.layer ? 0 : root._s.size.dialogEnterTravel
                 to: 0
-                duration: root._anchored ? 0 : Lithic.duration(LithicTokens.motion.dialogIn)
+                duration: root._anchored ? 0 : Lithic.duration(Lithic.style.motion.dialogIn)
                 easing.type: Easing.BezierSpline
                 easing.bezierCurve: Lithic.curve
             }
@@ -488,7 +500,7 @@ T.Dialog {
                 property: "opacity"
                 from: 1
                 to: root._anchored ? 1 : 0
-                duration: root._anchored ? 0 : Lithic.duration(LithicTokens.motion.dialogOut)
+                duration: root._anchored ? 0 : Lithic.duration(Lithic.style.motion.dialogOut)
                 easing.type: Easing.BezierSpline
                 easing.bezierCurve: Lithic.curve
             }
@@ -496,8 +508,8 @@ T.Dialog {
                 target: root
                 property: "slideOffset"
                 from: 0
-                to: root._anchored ? 0 : LithicTokens.size.dialogExitTravel
-                duration: root._anchored ? 0 : Lithic.duration(LithicTokens.motion.dialogOut)
+                to: root._anchored || root._s.look.layer ? 0 : root._s.size.dialogExitTravel
+                duration: root._anchored ? 0 : Lithic.duration(Lithic.style.motion.dialogOut)
                 easing.type: Easing.BezierSpline
                 easing.bezierCurve: Lithic.curve
             }

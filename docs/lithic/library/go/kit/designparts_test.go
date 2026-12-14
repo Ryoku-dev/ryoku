@@ -18,9 +18,7 @@ var roundDesigns = []design.Style{design.Material, design.Adwaita, design.Fluent
 
 // designTheme shares partsTh's shaper; building one loads every face.
 func designTheme(style design.Style) *theme.Theme {
-	th := theme.New(palette.Signature(true), theme.WithShaper(partsTh().Shaper))
-	th.Design = style
-	return th
+	return theme.New(palette.Signature(true), theme.WithShaper(partsTh().Shaper)).In(style, palette.Signature(true))
 }
 
 func encoded(paint func(layout.Context)) []byte {
@@ -43,8 +41,10 @@ func TestSlabSurfaceIsTheDesignsCard(t *testing.T) {
 		th := designTheme(style)
 		planes := th.Planes()
 		want := encoded(func(gtx layout.Context) {
-			Fill(gtx, th, bounds, 7, planes.Card)
-			Stroke(gtx, th, bounds, 7, 1, planes.CardStroke)
+			c := cutCorners(gtx, th, bounds, 7, 7, 7, 7)
+			castShadow(gtx, th, bounds, c, th.Spec().Shadow.Card, 1)
+			fillPart(gtx, th, bounds, c, shownAt(gtx, th, planes.Card, 1))
+			strokePart(gtx, th, bounds, c, 1, shownAt(gtx, th, planes.CardStroke, 1))
 		})
 		got := encoded(func(gtx layout.Context) { SlabSurface(gtx, th, bounds, 7, th.R.Slab) })
 		if !bytes.Equal(got, want) {
@@ -66,7 +66,8 @@ func TestSlabSurfaceIsTheDesignsCard(t *testing.T) {
 }
 
 // The work pane keeps Lithic's recipe; the page pane cuts its foot by the mid
-// cut; every kind takes the design's page plane and stroke when it is round.
+// cut; a round style lays its own planes in its own corner, square at the foot
+// of a pane that runs to the window's.
 func TestPaneTakesTheDesignsPlanes(t *testing.T) {
 	size := image.Pt(400, 300)
 	bounds := image.Rectangle{Max: size}
@@ -104,14 +105,22 @@ func TestPaneTakesTheDesignsPlanes(t *testing.T) {
 	}
 	for _, style := range roundDesigns {
 		th := designTheme(style)
-		planes := th.Planes()
-		for _, kind := range []PaneKind{PaneList, PaneWork} {
-			if !bytes.Equal(lay(th, kind), recipe(th, false, planes.Pane, planes.PaneStroke)) {
-				t.Errorf("%v pane %d: not the design's page plane and stroke", style, kind)
+		named := &th.Spec().Paint
+		for kind, plane := range map[PaneKind]string{PaneList: named.ListPane, PaneWork: named.Pane, PanePage: named.Pane} {
+			want := encoded(func(gtx layout.Context) {
+				top := partCorner(gtx, th, th.Spec().Corner.Pane, bounds)
+				c := corners{top, top, 0, 0}
+				if kind == PanePage {
+					c = even(top)
+				}
+				call := op.Record(gtx.Ops).Stop()
+				fillPart(gtx, th, bounds, c, th.R.Paint(plane))
+				strokePart(gtx, th, bounds, c, 1, shownAt(gtx, th, th.R.Paint(named.PaneStroke), 1))
+				call.Add(gtx.Ops)
+			})
+			if !bytes.Equal(lay(th, kind), want) {
+				t.Errorf("%v pane %d: not the style's plane, stroke and corner", style, kind)
 			}
-		}
-		if !bytes.Equal(lay(th, PanePage), recipe(th, true, planes.Pane, planes.PaneStroke)) {
-			t.Errorf("%v page pane: not the design's page plane with a mid foot", style)
 		}
 	}
 }
@@ -189,9 +198,8 @@ func TestBladesFollowTheDesign(t *testing.T) {
 		if got := barCut(th, bar); got != 3 {
 			t.Errorf("%v: bar cut %d, want half the track", style, got)
 		}
-		radii, _ := cornerRadii(shapeContext(new(op.Ops), 1), th, bar, 3, 3, 3, 3)
-		if radii != [4]float32{3, 3, 3, 3} {
-			t.Errorf("%v: a 6 tall track rounds by %v, want round ends", style, radii)
+		if got := cutCorners(shapeContext(new(op.Ops), 1), th, bar, 3, 3, 3, 3); got != even(3) {
+			t.Errorf("%v: a 6 tall track rounds by %v, want round ends", style, got)
 		}
 		var ops op.Ops
 		BladeMeter{Fraction: .62}.Layout(gtx(&ops), th)
@@ -206,7 +214,7 @@ func TestBladesFollowTheDesign(t *testing.T) {
 func TestSelectionInks(t *testing.T) {
 	for _, dark := range []bool{true, false} {
 		th := theme.New(palette.Signature(dark), theme.WithShaper(partsTh().Shaper))
-		wash, ink, quiet := selectionInks(th)
+		wash, ink, quiet := selectionInks(shapeContext(new(op.Ops), 1), th)
 		if wash != th.R.Select() || wash == th.R.Sel || wash.A == 255 {
 			t.Errorf("dark=%v: the wash %v is not the faint selection wash", dark, wash)
 		}
@@ -217,7 +225,7 @@ func TestSelectionInks(t *testing.T) {
 	th := theme.New(palette.Signature(true), theme.WithShaper(partsTh().Shaper))
 	th.R.Container = color.NRGBA{R: 0x4a, G: 0x45, B: 0x58, A: 0xff}
 	th.R.OnContainer = color.NRGBA{R: 0xe8, G: 0xde, B: 0xf8, A: 0xff}
-	wash, ink, quiet := selectionInks(th)
+	wash, ink, quiet := selectionInks(shapeContext(new(op.Ops), 1), th)
 	if wash != th.R.Container || ink != th.R.OnContainer {
 		t.Errorf("an opaque container: wash %v ink %v", wash, ink)
 	}

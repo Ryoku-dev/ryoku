@@ -57,12 +57,12 @@ Item {
 
         function test_tiles_stay_above_the_foot_in_the_shortest_window() {
             const foot = box("Updates");
-            compare(foot.bottom, host.height - LithicTokens.size.railItemBottomInset);
+            compare(foot.bottom, host.height - Lithic.style.size.railItemBottomInset);
             let last = box(host.names[0]);
             for (let i = 1; i < host.names.length - 1; ++i) {
                 const next = box(host.names[i]);
                 verify(next.top >= last.bottom, host.names[i] + " starts under " + host.names[i - 1]);
-                verify(next.height >= LithicTokens.size.iconPlaqueSmall, host.names[i] + " keeps a pressable height");
+                verify(next.height >= Lithic.style.size.iconPlaqueSmall, host.names[i] + " keeps a pressable height");
                 last = next;
             }
             verify(last.bottom < foot.top, "the last stacked tile ends above Updates");
@@ -70,8 +70,8 @@ Item {
 
         function test_tiles_keep_their_size_where_there_is_room() {
             resize(1000, 800);
-            compare(box("Desktop").height, LithicTokens.size.railDestinationMedium);
-            compare(box("Desktop").top - box("Appearance").bottom, LithicTokens.size.railTileGap);
+            compare(box("Desktop").height, Lithic.style.size.railDestinationMedium);
+            compare(box("Desktop").top - box("Appearance").bottom, Lithic.style.size.railTileGap);
         }
 
         function test_an_icon_only_tile_names_itself_in_a_tooltip() {

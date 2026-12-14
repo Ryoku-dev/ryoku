@@ -3,6 +3,7 @@ import QtQuick.Templates as T
 
 T.Control {
     id: root
+    readonly property var _s: Lithic.styleOf(root)
 
     property string sizeClass: "expanded"
     property int currentIndex: 0
@@ -24,13 +25,24 @@ T.Control {
     property int notchIndex: -1
     property Component brandMark: null
     readonly property bool compact: sizeClass === "compact"
+    readonly property bool _pillMark: root._s.size.railMarkWidth > 0
+    // where a tile's pill starts: icon and label stand centred in the tile, the pill round the icon
+    function _pillTop(index) {
+        const labelled = root.expanded && (index >= root._stackCount || root._labelsFit);
+        const label = _labels[index];
+        const lines = !labelled ? 0 : root._squeezed && index < root._stackCount ? 1 : label ? Math.min(2, label.lines) : 1;
+        const half = (root._s.size.railMarkHeight - root._s.size.railDestinationIcon) / 2;
+        const stack = root._s.size.railDestinationIcon
+            + (labelled ? root._s.size.railItemLabelGap + half + lines * Lithic.typeStyle("caption", root._s).lineHeight : 0);
+        return Math.round((tileHeight(index) - stack) / 2) - half;
+    }
     readonly property bool expanded: sizeClass === "expanded"
-    readonly property real railWidth: expanded ? LithicTokens.size.railExpanded
-                                                : LithicTokens.size.railMedium
-    readonly property real tileSize: expanded ? LithicTokens.size.railDestinationExpanded
-                                               : LithicTokens.size.railDestinationMedium
-    readonly property real startY: expanded ? LithicTokens.size.railStartExpanded
-                                             : LithicTokens.size.railStartMedium
+    readonly property real railWidth: expanded ? root._s.size.railExpanded
+                                                : root._s.size.railMedium
+    readonly property real tileSize: expanded ? root._s.size.railDestinationExpanded
+                                               : root._s.size.railDestinationMedium
+    readonly property real startY: expanded ? root._s.size.railStartExpanded
+                                             : root._s.size.railStartMedium
     // expanded tiles share the widest label's width, from the tile size to the rail less s1 a side
     readonly property real tileWidth: {
         if (!expanded)
@@ -52,7 +64,7 @@ T.Control {
         for (let index = 0; index < destinations.length; ++index) {
             const label = _labels[index];
             const extra = expanded && label ? Math.min(2, label.lines) - 1 : 0;
-            heights.push(tileSize + Math.max(0, extra) * Lithic.type.caption.lineHeight);
+            heights.push(tileSize + Math.max(0, extra) * Lithic.typeStyle("caption", root._s).lineHeight);
         }
         return heights;
     }
@@ -62,22 +74,22 @@ T.Control {
     // group keeps its size
     readonly property int _stackCount: Math.max(0, Math.min(footIndex, destinations.length))
     readonly property real _stackRoom: {
-        let y = height - LithicTokens.size.railItemBottomInset;
+        let y = height - root._s.size.railItemBottomInset;
         for (let below = destinations.length - 1; below >= _stackCount; --below)
-            y -= (_tileHeights[below] || tileSize) + LithicTokens.size.railTileGap;
-        return y - startY - (showNew ? tileSize + LithicTokens.size.railTileGap : 0);
+            y -= (_tileHeights[below] || tileSize) + root._s.size.railTileGap;
+        return y - startY - (showNew ? tileSize + root._s.size.railTileGap : 0);
     }
     readonly property real _stackNeed: {
         let need = 0;
         for (let index = 0; index < _stackCount; ++index)
-            need += (_tileHeights[index] || tileSize) + (index > 0 ? LithicTokens.size.railTileGap : 0);
+            need += (_tileHeights[index] || tileSize) + (index > 0 ? root._s.size.railTileGap : 0);
         return need;
     }
     readonly property bool _squeezed: !compact && _stackCount > 0 && height > 0 && _stackNeed > _stackRoom
-    readonly property real _stackGap: _squeezed ? LithicTokens.space.s1 : LithicTokens.size.railTileGap
-    readonly property real _squeezedTile: Math.max(LithicTokens.size.iconPlaqueSmall,
+    readonly property real _stackGap: _squeezed ? LithicTokens.space.s1 : root._s.size.railTileGap
+    readonly property real _squeezedTile: Math.max(root._s.size.iconPlaqueSmall,
                                                    Math.min(tileSize, Math.floor((_stackRoom + _stackGap) / Math.max(1, _stackCount)) - _stackGap))
-    readonly property bool _labelsFit: !_squeezed || _squeezedTile >= LithicTokens.size.railDestinationCompact
+    readonly property bool _labelsFit: !_squeezed || _squeezedTile >= root._s.size.railDestinationCompact
 
     function labelText(index) {
         const label = _labels[index];
@@ -113,8 +125,8 @@ T.Control {
     }
     onDestinationsChanged: _layoutLabels()
     on_LabelWidthChanged: _layoutLabels()
-    readonly property real newY: (expanded ? LithicTokens.size.railNewYExpanded
-                                           : LithicTokens.size.railNewYMedium)
+    readonly property real newY: (expanded ? root._s.size.railNewYExpanded
+                                           : root._s.size.railNewYMedium)
                                  + (destinations.length > 0 ? tileHeight(0) - tileSize : 0)
     // -1 means no destination is current (the brand mark is home); the tile reappears in place
     property int _shownIndex: -1
@@ -135,9 +147,9 @@ T.Control {
     signal destinationTriggered(int index, string label)
     signal newItemTriggered(int index, string label)
 
-    implicitWidth: compact ? LithicTokens.size.windowMinWidth : railWidth
-    implicitHeight: compact ? LithicTokens.size.railBottomHeight
-                            : LithicTokens.size.windowMinHeight
+    implicitWidth: compact ? root._s.size.windowMinWidth : railWidth
+    implicitHeight: compact ? root._s.size.railBottomHeight
+                            : root._s.size.windowMinHeight
     padding: 0
     Accessible.role: Accessible.Pane
 
@@ -150,7 +162,7 @@ T.Control {
     // destinations before footIndex stack from startY, New taking the slot after the first;
     // the rest keep their order as one group standing on the foot
     function destinationY(index) {
-        const gap = LithicTokens.size.railTileGap
+        const gap = root._s.size.railTileGap
         const foot = Math.max(0, Math.min(footIndex, destinations.length))
         if (index < foot) {
             let y = startY + (showNew && index > 0 ? tileSize + gap : 0)
@@ -158,7 +170,7 @@ T.Control {
                 y += tileHeight(above) + _stackGap
             return y
         }
-        let y = height - LithicTokens.size.railItemBottomInset
+        let y = height - root._s.size.railItemBottomInset
         for (let below = destinations.length - 1; below >= index; --below)
             y -= tileHeight(below) + (below > index ? gap : 0)
         return y
@@ -177,9 +189,9 @@ T.Control {
 
     FontMetrics {
         id: captionMetrics
-        font.family: Lithic.type.caption.family
-        font.pixelSize: Lithic.type.caption.pixelSize
-        font.weight: Lithic.type.caption.weight
+        font.family: Lithic.typeStyle("caption", root._s).family
+        font.pixelSize: Lithic.typeStyle("caption", root._s).pixelSize
+        font.weight: Lithic.typeStyle("caption", root._s).weight
         onFontChanged: root._layoutLabels()
     }
 
@@ -233,15 +245,26 @@ T.Control {
         Keys.onReturnPressed: event => visible ? click() : (event.accepted = false)
         Keys.onEnterPressed: event => visible ? click() : (event.accepted = false)
 
+        readonly property bool _hot: hovered || destination.previewState === "hover"
+        // Material marks the icon alone: the pill lies behind it and the label keeps the rail's ink
+        readonly property bool _pill: root._pillMark && !root.compact
+        readonly property color _iconInk: Lithic.paint(selected ? "railOnInk" : "navInk", root._s)
+
         background: CutRect {
-            fill: selected ? "transparent"
-                           : parent.hovered || parent.previewState === "hover"
-                             ? Lithic.stone3 : "transparent"
-            cut: LithicTokens.cut.mid
+            x: destination._pill ? (destination.width - width) / 2 : 0
+            y: destination._pill ? iconAt.pillTop : 0
+            width: destination._pill ? root._s.size.railMarkWidth : destination.width
+            height: destination._pill ? root._s.size.railMarkHeight : destination.height
+            fill: root._s.look.layer
+                  ? Lithic.stateFill("transparent", destination._iconInk, destination._hot, destination.down)
+                  : selected ? "transparent" : destination._hot ? Lithic.stone3 : "transparent"
+            part: "railItem"
+            pressSource: destination
+            pressInk: destination._iconInk
             ChiselColorBehavior on fill {
                 duration: parent.hovered || parent.previewState === "hover"
-                          ? LithicTokens.motion.hoverIn
-                          : LithicTokens.motion.hoverOut
+                          ? Lithic.style.motion.hoverIn
+                          : Lithic.style.motion.hoverOut
             }
 
             FocusRing {
@@ -251,21 +274,25 @@ T.Control {
                 height: parent.height + outset * 2
                 keyboardFocusVisible: destination.visualFocus
                                       || destination.previewState === "focus"
-                cut: LithicTokens.cut.mid
+                part: "railItem"
             }
         }
 
         contentItem: Item {
             Column {
+                id: iconAt
+                readonly property real pillTop: y + (root._s.size.railDestinationIcon - root._s.size.railMarkHeight) / 2
                 anchors.horizontalCenter: parent.horizontalCenter
                 y: Math.round((parent.height - height) / 2)
-                spacing: showLabel ? LithicTokens.size.railItemLabelGap : 0
+                spacing: !showLabel ? 0 : root._s.size.railItemLabelGap
+                    + (destination._pill ? (root._s.size.railMarkHeight - root._s.size.railDestinationIcon) / 2 : 0)
 
                 Glyph {
                     anchors.horizontalCenter: parent.horizontalCenter
                     name: glyphName
-                    size: LithicTokens.size.railDestinationIcon
-                    ink: selected ? Lithic.onSel : Lithic.fg2
+                    size: root._s.size.railDestinationIcon
+                    filled: selected && root._s.look.layer
+                    ink: destination._iconInk
                 }
                 Label {
                     visible: showLabel
@@ -273,7 +300,7 @@ T.Control {
                     width: labelWidth > 0 ? labelWidth : undefined
                     text: shownLabel
                     typeRole: "caption"
-                    ink: selected ? Lithic.onSel : Lithic.fg2
+                    ink: Lithic.paint(selected ? "railOnLabel" : "navInk", root._s)
                     horizontalAlignment: Text.AlignHCenter
                     wrapMode: labelWidth > 0 ? Text.WordWrap : Text.NoWrap
                     maximumLineCount: labelLines
@@ -292,7 +319,7 @@ T.Control {
         }
     }
 
-    background: Rectangle { color: Lithic.stone1 }
+    background: Rectangle { color: root._s.look.layer ? Lithic.paint("side", root._s) : Lithic.stone1 }
 
     contentItem: Item {
         Item {
@@ -305,22 +332,22 @@ T.Control {
                 visible: root._shownIndex >= 0
                 key: root._shownIndex
                 animate: root._glide
-                targetX: (parent.width - root.tileWidth) / 2
-                targetY: root.destinationY(root._selectionIndex)
-                targetWidth: root.tileWidth
-                targetHeight: root.tileHeight(root._selectionIndex)
-                fill: Lithic.sel
-                cut: LithicTokens.cut.mid
+                targetX: (parent.width - targetWidth) / 2
+                targetY: root.destinationY(root._selectionIndex) + (root._pillMark ? root._pillTop(root._selectionIndex) : 0)
+                targetWidth: root._pillMark ? root._s.size.railMarkWidth : root.tileWidth
+                targetHeight: root._pillMark ? root._s.size.railMarkHeight : root.tileHeight(root._selectionIndex)
+                fill: Lithic.paint("railOn", root._s)
+                part: "railItem"
             }
 
             BrandMark {
                 id: homeMark
                 x: (parent.width - width) / 2
-                y: LithicTokens.size.railHomeTop
-                   + ((root.expanded ? LithicTokens.size.railHomeExpanded
-                                     : LithicTokens.size.railHomeMedium)
-                      - LithicTokens.size.brandMark) / 2
-                width: LithicTokens.size.brandMark
+                y: root._s.size.railHomeTop
+                   + ((root.expanded ? root._s.size.railHomeExpanded
+                                     : root._s.size.railHomeMedium)
+                      - root._s.size.brandMark) / 2
+                width: root._s.size.brandMark
                 height: width
                 markSize: width
                 mark: root.brandMark
@@ -377,19 +404,20 @@ T.Control {
                 animate: root._glide
                 vertical: false
                 targetX: root.compactColumn(root._selectionIndex) * bottomRail.columnWidth
-                targetY: (parent.height - LithicTokens.size.railDestinationCompact) / 2
-                targetWidth: bottomRail.columnWidth
-                targetHeight: LithicTokens.size.railDestinationCompact
-                fill: Lithic.sel
-                cut: LithicTokens.cut.small
+                    + (bottomRail.columnWidth - targetWidth) / 2
+                targetY: (parent.height - root._s.size.railDestinationCompact) / 2
+                targetWidth: root._pillMark ? Math.min(bottomRail.columnWidth, root._s.size.railMarkWidth * 1.5) : bottomRail.columnWidth
+                targetHeight: root._s.size.railDestinationCompact
+                fill: Lithic.paint("railOn", root._s)
+                part: "railItem"
             }
 
             BrandMark {
                 id: compactHomeMark
                 x: (bottomRail.columnWidth - width) / 2
-                y: (parent.height - height - LithicTokens.size.railItemLabelGap
-                    - Lithic.type.caption.lineHeight) / 2
-                width: LithicTokens.size.brandMarkCompact
+                y: (parent.height - height - root._s.size.railItemLabelGap
+                    - Lithic.typeStyle("caption", root._s).lineHeight) / 2
+                width: root._s.size.brandMarkCompact
                 height: width
                 markSize: width
                 mark: root.brandMark
@@ -399,7 +427,7 @@ T.Control {
             Label {
                 anchors.horizontalCenter: compactHomeMark.horizontalCenter
                 y: compactHomeMark.y + compactHomeMark.height
-                   + LithicTokens.size.railItemLabelGap
+                   + root._s.size.railItemLabelGap
                 text: Lithic.tr("Home")
                 typeRole: "caption"
                 inkRole: "fg2"
@@ -413,7 +441,7 @@ T.Control {
                     x: root.compactColumn(index) * bottomRail.columnWidth
                     y: (bottomRail.height - height) / 2
                     width: bottomRail.columnWidth
-                    height: LithicTokens.size.railDestinationCompact
+                    height: root._s.size.railDestinationCompact
                     destinationLabel: modelData.label
                     glyphName: modelData.glyph
                     selected: root.currentIndex === index

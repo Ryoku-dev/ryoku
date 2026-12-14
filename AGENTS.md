@@ -18,6 +18,8 @@ New here? Read these in order, then keep them open while you work:
 - `docs/lithic/` the Lithic design language itself: roles from the palette, cuts,
   type, components, motion, and the kits for building it in any stack. Start
   with `docs/lithic/styles.md`, the rule every Ryoku UI meets.
+- `docs/material/`, `docs/adwaita/`, `docs/fluent/` the other three styles: sizes,
+  roles, motion and recipes, one folder each.
 - `docs/development.md` the workflow: deploy, test, the commit gates, and research.
 - `docs/updates.md` how a change reaches a running machine, and the delivery contract.
 
@@ -78,7 +80,8 @@ These are not negotiable. Most are enforced by the git hooks in `.githooks/`.
    in Ryoku's own colours (the default) or the wallpaper's, light or dark, as
    chosen once in Settings › Appearance › Style, and follows a change live. No
    app keeps its own style or colour picker, and no surface sets a corner
-   radius or a colour value by hand. See `docs/lithic/styles.md`.
+   radius or a colour value by hand, or names a style: it names a part, and the
+   style files (`docs/<style>/style.json`) decide. See `docs/lithic/styles.md`.
 
 10. **Verify against the source, not against the plan.** Before any claim about
     a machine, a repository, a package or a build is acted on, settle it against

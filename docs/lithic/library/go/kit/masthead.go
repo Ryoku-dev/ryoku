@@ -96,7 +96,7 @@ func (masthead *Masthead) Layout(gtx layout.Context, th *theme.Theme, progress f
 	if masthead.Gloss != "" {
 		gloss := th.T.Caption
 		gloss.Size = mastheadGlossSize
-		mastheadText(gtx, th, gloss, th.R.Fg3, trackGloss, masthead.Gloss, x, centre, false)
+		x += lead + mastheadText(gtx, th, gloss, th.R.Fg3, trackGloss, masthead.Gloss, x, centre, false)
 	}
 
 	// the facts, laid right to left from the end room, 12 apart with a square between
@@ -118,14 +118,21 @@ func (masthead *Masthead) Layout(gtx layout.Context, th *theme.Theme, progress f
 			ink = th.R.Fg2
 		}
 		run := trackedLine(gtx, th, mono, trackFacts, fact, false)
-		right -= run.width
-		mastheadPaint(gtx, run, mono, ink, right, centre)
-		if index > 0 {
+		need := run.width
+		if index < count-1 {
+			need += 2*gap + square
+		}
+		if right-need < x {
+			break // the facts give way to the page's name
+		}
+		if index < count-1 {
 			right -= gap + square
 			top := centre - square/2
 			paint.FillShape(gtx.Ops, th.R.Fg3, clip.Rect(image.Rect(right, top, right+square, top+square)).Op())
 			right -= gap
 		}
+		right -= run.width
+		mastheadPaint(gtx, run, mono, ink, right, centre)
 	}
 
 	// the ruler, 2 above the foot, ending at the end room

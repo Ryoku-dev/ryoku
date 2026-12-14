@@ -12,22 +12,23 @@ T.ToolTip {
     property real slideOffset: 0
 
     component TooltipPlane: CutRect {
-        fill: Lithic.stone4
-        strokeColor: Lithic.vein
+        fill: Lithic.paint("tooltip")
+        strokeColor: Lithic.paint("tooltipStroke")
         strokeWidth: LithicTokens.size.hairline
-        cut: LithicTokens.cut.tooltip
+        part: "tooltip"
+        shadow: "tooltip"
     }
 
     parent: anchorItem ? anchorItem.parent : null
     visible: !previewOpen && hover.hovered
-    delay: Lithic.duration(LithicTokens.motion.tooltipDelay)
+    delay: Lithic.duration(Lithic.style.motion.tooltipDelay)
     timeout: -1
     padding: 0
-    leftPadding: LithicTokens.size.tooltipPaddingHorizontal
-    rightPadding: LithicTokens.size.tooltipPaddingHorizontal
-    topPadding: LithicTokens.size.tooltipPaddingVertical
-    bottomPadding: LithicTokens.size.tooltipPaddingVertical
-    implicitWidth: Math.min(LithicTokens.size.tooltipWidthMax,
+    leftPadding: Lithic.style.size.tooltipPaddingHorizontal
+    rightPadding: Lithic.style.size.tooltipPaddingHorizontal
+    topPadding: Lithic.style.size.tooltipPaddingVertical
+    bottomPadding: Lithic.style.size.tooltipPaddingVertical
+    implicitWidth: Math.min(Lithic.style.size.tooltipWidthMax,
                             contentItem.implicitWidth + leftPadding + rightPadding)
     implicitHeight: contentItem.implicitHeight + topPadding + bottomPadding
     closePolicy: T.Popup.NoAutoClose
@@ -37,7 +38,7 @@ T.ToolTip {
         if (!anchorItem || !parent || width <= 0 || height <= 0)
             return null
         const point = anchorItem.mapToItem(parent, 0, 0)
-        const gap = LithicTokens.size.tooltipAnchorGap
+        const gap = Lithic.style.size.tooltipAnchorGap
         const below = point.y + anchorItem.height + gap
         const above = point.y - height - gap
         const placedAbove = below + height > parent.height && above >= 0
@@ -81,7 +82,7 @@ T.ToolTip {
     contentItem: Label {
         text: root.text
         typeRole: "caption"
-        inkRole: "fg"
+        ink: Lithic.paint("tooltipInk")
         wrapMode: Text.Wrap
         transform: Translate { y: root.slideOffset }
     }
@@ -102,7 +103,7 @@ T.ToolTip {
             height: parent.height - root.topPadding - root.bottomPadding
             text: root.text
             typeRole: "caption"
-            inkRole: "fg"
+            ink: Lithic.paint("tooltipInk")
             wrapMode: Text.Wrap
         }
     }
@@ -126,17 +127,17 @@ T.ToolTip {
                 property: "opacity"
                 from: 0
                 to: 1
-                duration: Lithic.duration(LithicTokens.motion.tooltipIn)
+                duration: Lithic.duration(Lithic.style.motion.tooltipIn)
                 easing.type: Easing.BezierSpline
                 easing.bezierCurve: Lithic.curve
             }
             NumberAnimation {
                 target: root
                 property: "slideOffset"
-                from: root.openAbove ? -LithicTokens.size.tooltipTravel
-                                     : LithicTokens.size.tooltipTravel
+                from: root._s.look.layer ? 0
+                    : root.openAbove ? -Lithic.style.size.tooltipTravel : Lithic.style.size.tooltipTravel
                 to: 0
-                duration: Lithic.duration(LithicTokens.motion.tooltipIn)
+                duration: Lithic.duration(Lithic.style.motion.tooltipIn)
                 easing.type: Easing.BezierSpline
                 easing.bezierCurve: Lithic.curve
             }

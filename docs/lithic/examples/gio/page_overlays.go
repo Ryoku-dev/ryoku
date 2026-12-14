@@ -213,7 +213,7 @@ func (page *overlaysPage) popoverSpecimen(th *theme.Theme) layout.Widget {
 		page.popover.Open = true
 		page.popover.Opener = &page.popoverAnchor.Clickable
 		return layout.Inset{Top: th.Sp.S4, Left: th.Sp.S4}.Layout(gtx, func(gtx layout.Context) layout.Dimensions {
-			return page.popover.Layout(gtx, func(gtx layout.Context) layout.Dimensions {
+			return page.popover.LayoutIn(gtx, th, func(gtx layout.Context) layout.Dimensions {
 				return page.popoverAnchor.Layout(gtx, th)
 			}, func(gtx layout.Context) layout.Dimensions {
 				return popoverPanel(gtx, th, "ally", "ops@192.0.2.18")
@@ -411,8 +411,8 @@ func overlaySpecimen(th *theme.Theme, label string, height unit.Dp, body layout.
 		area.Pop()
 		call := record.Stop()
 		bounds := image.Rectangle{Max: size}
-		kit.FillCut(gtx.Ops, bounds, gtx.Dp(th.Cut.Mid), th.R.Stone2)
-		kit.StrokeCut(gtx.Ops, bounds, gtx.Dp(th.Cut.Mid), max(1, gtx.Dp(tokens.SizeHairline)), th.R.Vein)
+		kit.Fill(gtx, th, bounds, gtx.Dp(th.Cut.Mid), th.Planes().Pane)
+		kit.Stroke(gtx, th, bounds, gtx.Dp(th.Cut.Mid), max(1, gtx.Dp(tokens.SizeHairline)), th.R.Vein)
 		call.Add(gtx.Ops)
 		return layout.Dimensions{Size: size}
 	})
@@ -420,7 +420,9 @@ func overlaySpecimen(th *theme.Theme, label string, height unit.Dp, body layout.
 
 func popoverPanel(gtx layout.Context, th *theme.Theme, name, proof string) layout.Dimensions {
 	gtx.Constraints.Min.X = min(gtx.Constraints.Max.X, gtx.Dp(tokens.SizeTextFieldDefaultWidth))
-	return kit.Slab(gtx, th.R.Stone4, unit.Dp(tokens.CutOverlay), func(gtx layout.Context) layout.Dimensions {
+	return onPlane(gtx, func(gtx layout.Context, bounds image.Rectangle) {
+		kit.OverlaySurface(gtx, th, bounds)
+	}, func(gtx layout.Context) layout.Dimensions {
 		return layout.Inset{Top: th.Sp.S3, Right: th.Sp.S3, Bottom: th.Sp.S3, Left: th.Sp.S3}.Layout(gtx, func(gtx layout.Context) layout.Dimensions {
 			return vstack(gtx, th.Sp.S1,
 				kit.Text(th, th.T.Row, th.R.Fg, name),
@@ -430,9 +432,21 @@ func popoverPanel(gtx layout.Context, th *theme.Theme, name, proof string) layou
 	})
 }
 
+// onPlane lays body over the plane it draws behind it.
+func onPlane(gtx layout.Context, plane func(layout.Context, image.Rectangle), body layout.Widget) layout.Dimensions {
+	record := op.Record(gtx.Ops)
+	dimensions := body(gtx)
+	call := record.Stop()
+	plane(gtx, image.Rectangle{Max: dimensions.Size})
+	call.Add(gtx.Ops)
+	return dimensions
+}
+
 func fleetChoice(th *theme.Theme, name, proof string) layout.Widget {
 	return func(gtx layout.Context) layout.Dimensions {
-		return kit.Slab(gtx, th.R.Stone3, th.Cut.Small, func(gtx layout.Context) layout.Dimensions {
+		return onPlane(gtx, func(gtx layout.Context, bounds image.Rectangle) {
+			kit.Fill(gtx, th, bounds, gtx.Dp(th.Cut.Small), th.R.Stone3)
+		}, func(gtx layout.Context) layout.Dimensions {
 			return layout.Inset{Top: th.Sp.S2, Right: th.Sp.S3, Bottom: th.Sp.S2, Left: th.Sp.S3}.Layout(gtx, func(gtx layout.Context) layout.Dimensions {
 				return vstack(gtx, th.Sp.S1,
 					kit.Text(th, th.T.Row, th.R.Fg, name),

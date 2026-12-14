@@ -12,7 +12,6 @@ import (
 	"github.com/ryoku-dev/ryoku/docs/lithic/library/go/palette"
 	"github.com/ryoku-dev/ryoku/docs/lithic/library/go/symbols"
 	"github.com/ryoku-dev/ryoku/docs/lithic/library/go/theme"
-	"github.com/ryoku-dev/ryoku/docs/lithic/library/go/tokens"
 )
 
 var newAddIcon = Icon(symbols.Add)
@@ -27,38 +26,34 @@ type NewPlaque struct {
 
 // Layout draws expanded or compact New state, changing add to close while open.
 func (p *NewPlaque) Layout(gtx layout.Context, th *theme.Theme, compact, open bool) layout.Dimensions {
-	width, height := gtx.Dp(tokens.SizeNewPlaqueWidth), gtx.Dp(tokens.SizeNewPlaqueHeight)
-	iconSize, cut := gtx.Dp(tokens.SizeNewPlaqueIcon), gtx.Dp(th.Cut.Mid)
+	width, height := dp(gtx, th.Spec().Size.NewPlaqueWidth), dp(gtx, th.Spec().Size.NewPlaqueHeight)
+	iconSize := dp(gtx, th.Spec().Size.NewPlaqueIcon)
 	if compact {
-		width, height = gtx.Dp(tokens.SizeNewPlaqueWidthCompact), gtx.Dp(tokens.SizeNewPlaqueHeightCompact)
-		iconSize, cut = gtx.Dp(tokens.SizeNewPlaqueIconCompact), gtx.Dp(th.Cut.Small)
+		width, height = dp(gtx, th.Spec().Size.NewPlaqueWidthCompact), dp(gtx, th.Spec().Size.NewPlaqueHeightCompact)
+		iconSize = dp(gtx, th.Spec().Size.NewPlaqueIconCompact)
 	}
-	finalCut := cut
+	var corner corners
 	dimensions := p.Click.Layout(gtx, func(gtx layout.Context) layout.Dimensions {
 		semantic.Button.Add(gtx.Ops)
 		semantic.LabelOp("New").Add(gtx.Ops)
 		semantic.EnabledOp(gtx.Source.Enabled()).Add(gtx.Ops)
-		pressed := p.Pressed() || p.Preview == StatePressed
-		p.press.Duration = th.Motion.Press
-		p.press.Ease = anim.EaseChisel
-		if pressed && gtx.Source.Enabled() {
-			p.press.Set(gtx, 1)
-		} else {
-			p.press.Set(gtx, 0)
-		}
-		press := p.press.Value(gtx)
-		finalCut = cut + int(float32(gtx.Dp(tokens.SizeControlPressCutGrow))*press+.5)
-		sink := int(float32(gtx.Dp(tokens.SizeControlPressSink))*press + .5)
+		press := previewTransition(gtx, th, &p.press, p.Preview, StatePressed, p.Pressed() && gtx.Source.Enabled(), th.Motion.Press, th.Motion.Press)
+		sink := int(float32(dp(gtx, th.Spec().Size.ControlPressSink))*press + .5)
 		bounds := image.Rectangle{Max: gtx.Constraints.Constrain(image.Pt(width, height))}
 		hovered := p.Hovered() || p.Preview == StateHover
 		hover := hoverValue(gtx, th, &p.hover, hovered)
-		fill := palette.Mix(th.R.Gold, th.R.OnGold, tokens.AlphaHoverFill*hover)
-		Fill(gtx, th, bounds, finalCut, fill)
+		corner = even(morphCorner(gtx, th, th.Spec().Corner.Fab, th.Spec().Corner.FabPress, press, bounds))
+		if th.Spec().Look.Layer {
+			drawPlate(gtx, th, &p.Click, bounds, corner, interactivePlaqueColors(gtx, th, PlaqueGold, false, hover, press), p.Preview == StatePressed)
+		} else {
+			fillPart(gtx, th, bounds, corner, palette.Mix(th.R.Gold, th.R.OnGold, th.Spec().Alpha.HoverFill*hover))
+		}
 
 		icon := newAddIcon
 		if open {
 			icon = iconClose
 		}
+		icon = IconIn(th, icon)
 		if compact {
 			offset := op.Offset(image.Pt((bounds.Dx()-iconSize)/2, (bounds.Dy()-iconSize)/2+sink)).Push(gtx.Ops)
 			icon.Layout(exactContext(gtx, image.Pt(iconSize, iconSize)), th.R.OnGold)
@@ -71,7 +66,7 @@ func (p *NewPlaque) Layout(gtx layout.Context, th *theme.Theme, compact, open bo
 					layout.Rigid(func(gtx layout.Context) layout.Dimensions {
 						return icon.Layout(exactContext(gtx, image.Pt(iconSize, iconSize)), th.R.OnGold)
 					}),
-					layout.Rigid(layout.Spacer{Height: unit.Dp(tokens.SizeNewPlaqueLabelGap)}.Layout),
+					layout.Rigid(layout.Spacer{Height: unit.Dp(th.Spec().Size.NewPlaqueLabelGap)}.Layout),
 					layout.Rigid(rawText(th, th.T.Label, th.R.OnGold, "New")),
 				)
 			})
@@ -81,6 +76,6 @@ func (p *NewPlaque) Layout(gtx layout.Context, th *theme.Theme, compact, open bo
 	})
 	focused := gtx.Focused(&p.Click.Clickable) || p.Preview == StateFocus
 	focus := focusValue(gtx, th, &p.focus, focused)
-	FocusRingAlpha(gtx, th, image.Rectangle{Max: dimensions.Size}, finalCut, focus)
+	focusRing(gtx, th, image.Rectangle{Max: dimensions.Size}, corner, focus)
 	return dimensions
 }

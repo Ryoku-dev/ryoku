@@ -5,7 +5,6 @@ import (
 	"image/color"
 
 	"gioui.org/layout"
-	"gioui.org/op/clip"
 
 	"github.com/ryoku-dev/ryoku/docs/lithic/library/go/theme"
 	"github.com/ryoku-dev/ryoku/docs/lithic/library/go/tokens"
@@ -21,7 +20,7 @@ type BladeMeter struct {
 
 // Layout draws the meter, using amber automatically from 90 percent.
 func (meter BladeMeter) Layout(gtx layout.Context, th *theme.Theme) layout.Dimensions {
-	height := max(1, gtx.Dp(tokens.SizeBladeTrack))
+	height := max(1, dp(gtx, th.Spec().Size.BladeTrack))
 	size := gtx.Constraints.Constrain(image.Pt(gtx.Constraints.Max.X, height))
 	track := image.Rectangle{Max: size}
 	fraction := min(max(meter.Fraction, 0), 1)
@@ -32,25 +31,29 @@ func (meter BladeMeter) Layout(gtx layout.Context, th *theme.Theme) layout.Dimen
 	if fraction >= tokens.SizeBladeMeterAlertAt {
 		ink = th.R.Amber
 	}
-	area, clipped := pushBladeTrack(gtx, th, track)
+	if th.Spec().Round {
+		meter.layoutRound(gtx, th, size, float32(fraction), ink)
+		return layout.Dimensions{Size: size}
+	}
+	Fill(gtx, th, track, 0, th.R.Field)
 	if filled := int(float64(size.X) * fraction); filled > 0 {
 		FillBlade(gtx, th, image.Rect(0, 0, filled, size.Y), ink)
-	}
-	if clipped {
-		area.Pop()
 	}
 	return layout.Dimensions{Size: size}
 }
 
-// pushBladeTrack paints a meter's field track in th's design. A round track
-// then clips what is drawn until the returned stack is popped, so a short bar
-// keeps the track's round end; Lithic's square track needs no clip and
-// reports false.
-func pushBladeTrack(gtx layout.Context, th *theme.Theme, track image.Rectangle) (clip.Stack, bool) {
-	cut := barCut(th, track)
-	Fill(gtx, th, track, cut, th.R.Field)
-	if cut == 0 {
-		return clip.Stack{}, false
+// layoutRound draws the two as a progress line's runs, with the gap of a style that leaves one.
+func (meter BladeMeter) layoutRound(gtx layout.Context, th *theme.Theme, size image.Point, fraction float32, ink color.NRGBA) {
+	spec := th.Spec()
+	rest := th.R.Field
+	if spec.Look.Layer {
+		rest = shown(gtx, th, th.R.Paint(spec.Paint.ProgressRest))
 	}
-	return clip.Outline{Path: Shape(gtx, th, track, cut, cut, cut, cut)}.Op().Push(gtx.Ops), true
+	done := float32(size.X) * fraction
+	from := float32(0)
+	if spec.Look.Progress == "gap" && done > 0 {
+		from = done + min(spec.Size.ProgressGap*pxPerDp(gtx), float32(size.Y))
+	}
+	progressRun(gtx, th, from, float32(size.X), size.Y, rest)
+	progressRun(gtx, th, 0, done, size.Y, ink)
 }

@@ -90,7 +90,7 @@ Item {
         function test_popoverKeepsAMarginFromTheWindowEdges() {
             edgePopover.open();
             tryVerify(() => edgePopover.opened);
-            const margin = LithicTokens.size.popoverAnchorGap;
+            const margin = Lithic.style.size.popoverAnchorGap;
             verify(edgePopover.x >= margin, "left edge kept " + edgePopover.x);
             verify(edgePopover.y >= margin, "top edge kept " + edgePopover.y);
             verify(edgePopover.x + edgePopover.width <= host.width - margin,

@@ -108,6 +108,7 @@ register('segmented', root => {
     groups.forEach(group => observer.observe(group));
   }
   documentRoot.fonts?.ready.then(() => groups.forEach(group => placeThumb(group)));
+  root.addEventListener('lithic:design', () => groups.forEach(group => placeThumb(group, false)));
 
   root.addEventListener('click', event => {
     const segment = event.target.closest('.l-segment');

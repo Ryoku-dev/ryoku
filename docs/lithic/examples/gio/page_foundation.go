@@ -363,7 +363,7 @@ func foundationGlyph(th *theme.Theme) layout.Widget {
 					offset := op.Offset(image.Pt((bounds.Dx()-size)/2, (bounds.Dy()-size)/2)).Push(ops)
 					iconGTX := gtx
 					iconGTX.Constraints = layout.Exact(image.Pt(size, size))
-					icon.Layout(iconGTX, th.R.Fg)
+					kit.IconIn(th, icon).Layout(iconGTX, th.R.Fg)
 					offset.Pop()
 				})
 			}))

@@ -18,11 +18,8 @@ const (
 	// toneMarkShare is the most of a plane's shorter side the notch takes, so a
 	// 36 dp row wears a 9 dp notch rather than the tablet's 12.
 	toneMarkShare = 4
-	// toneDotShare turns the notch's size into the dot's diameter, and
-	// toneDotMin keeps the dot at the Hub's smallest round mark, its 5 px
-	// section node (design.md, "What is still round").
+	// toneDotShare turns the notch's size into the dot's diameter.
 	toneDotShare = 2
-	toneDotMin   = unit.Dp(5)
 	// toneDotGap stands the dot clear of the corner's arc, and toneDotInset is
 	// the least it stands in from both edges where the corner is nearly square.
 	toneDotGap   = unit.Dp(1)
@@ -56,19 +53,14 @@ func toneMark(gtx layout.Context, th *theme.Theme, bounds image.Rectangle, size 
 	if size <= 0 || grown <= 0 || ink.A == 0 || bounds.Empty() {
 		return
 	}
-	profile := th.Design.Profile()
-	if !profile.Round {
+	if !th.Spec().Round {
 		Notch(gtx.Ops, bounds.Min, int(math.Round(float64(size)*float64(grown))), ink)
 		return
 	}
-	diameter := float32(max(size/toneDotShare, gtx.Dp(toneDotMin)))
-	// the dot clears the largest corner the design can give these bounds, so
-	// it stays inside whatever cut the plane was drawn with
-	least := float32(min(bounds.Dx(), bounds.Dy()))
-	radius := least / 2
-	if least > float32(gtx.Dp(unit.Dp(profile.Pill))) {
-		radius = min(float32(gtx.Dp(unit.Dp(profile.Max))), radius)
-	}
+	diameter := float32(max(size/toneDotShare, dp(gtx, th.Spec().Size.BadgeDot)))
+	// the dot clears the largest corner a plane this size wears, so it stays
+	// inside whatever cut the plane was drawn with
+	radius := min(th.Spec().Corner.Card*pxPerDp(gtx), halfSide(bounds))
 	// the centre of a dot tangent inside a corner of that radius lies
 	// (1 - 1/sqrt2) radius + diameter/(2 sqrt2) in from both edges
 	centre := (1-math.Sqrt2/2)*float64(radius) + float64(diameter)/(2*math.Sqrt2) + float64(gtx.Dp(toneDotGap))
@@ -82,4 +74,17 @@ func toneMark(gtx layout.Context, th *theme.Theme, bounds image.Rectangle, size 
 		return
 	}
 	paint.FillShape(gtx.Ops, ink, clip.Ellipse(box).Op(gtx.Ops))
+}
+
+// badgeMark is the mark on a button with a glyph of size glyph in its middle: Lithic's notch
+// in the corner, in a layer style a dot on the glyph's own corner (Notch.qml).
+func badgeMark(gtx layout.Context, th *theme.Theme, bounds image.Rectangle, glyph int, ink color.NRGBA, grown float32) {
+	if th.Spec().Look.Badge != "dot" {
+		toneMark(gtx, th, bounds, gtx.Dp(th.Cut.Notch), ink, grown)
+		return
+	}
+	dot := th.Spec().Size.BadgeDot * pxPerDp(gtx)
+	x := float32(bounds.Min.X) + float32(bounds.Dx()+glyph)/2 - dot/2
+	y := float32(bounds.Min.Y) + float32(bounds.Dy()-glyph)/2 + dot/2
+	fillDisc(gtx, x, y, dot*min(max(grown, 0), 1), ink)
 }

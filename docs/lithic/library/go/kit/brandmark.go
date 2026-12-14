@@ -13,7 +13,6 @@ import (
 	"gioui.org/unit"
 
 	"github.com/ryoku-dev/ryoku/docs/lithic/library/go/theme"
-	"github.com/ryoku-dev/ryoku/docs/lithic/library/go/tokens"
 )
 
 // BrandMarkFunc draws a host's own mark at size, in onSel with at most one
@@ -37,26 +36,26 @@ func BrandMarkWith(th *theme.Theme, size unit.Dp, mark BrandMarkFunc) layout.Wid
 		}
 		offset := image.Pt((dimensions.X-diameter)/2, (dimensions.Y-diameter)/2)
 		bounds := image.Rectangle{Min: offset, Max: offset.Add(image.Pt(diameter, diameter))}
-		cut := int(float32(diameter)*tokens.SizeBrandCutRatio + .5)
+		cut := int(float32(diameter)*th.Spec().Size.BrandCutRatio + .5)
 		Fill(gtx, th, bounds, cut, th.R.Sel)
 		if mark != nil {
 			drawHostMark(gtx, bounds.Inset(cut), mark)
 			return layout.Dimensions{Size: dimensions}
 		}
 		center := f32.Pt(float32(bounds.Min.X)+float32(diameter)/2, float32(bounds.Min.Y)+float32(diameter)/2)
-		apothem := float32(diameter) * tokens.SizeBrandOctagonApothemRatio
+		apothem := float32(diameter) * th.Spec().Size.BrandOctagonApothemRatio
 		points := brandOctagon(center, apothem)
-		brandPolyline(gtx, points[:], true, float32(max(1, gtx.Dp(tokens.SizeBrandOutline))), th.R.OnSel)
-		point := max(1, int(float32(diameter)*tokens.SizeBrandPointRatio))
+		brandPolyline(gtx, points[:], true, float32(max(1, dp(gtx, th.Spec().Size.BrandOutline))), th.R.OnSel)
+		point := max(1, int(float32(diameter)*th.Spec().Size.BrandPointRatio))
 		cx, cy := int(center.X), int(center.Y)
 		paint.FillShape(gtx.Ops, th.R.OnSel, clip.Ellipse(image.Rect(cx-point, cy-point, cx+point+1, cy+point+1)).Op(gtx.Ops))
 
 		scale := float32(diameter)
 		var pointer clip.Path
 		pointer.Begin(gtx.Ops)
-		pointer.MoveTo(f32.Pt(center.X+scale*tokens.SizeBrandPointerNearRatio, center.Y+scale*tokens.SizeBrandPointerNearRatio))
-		pointer.LineTo(f32.Pt(center.X+scale*tokens.SizeBrandPointerFarRatio, center.Y+scale*tokens.SizeBrandPointerMidRatio))
-		pointer.LineTo(f32.Pt(center.X+scale*tokens.SizeBrandPointerMidRatio, center.Y+scale*tokens.SizeBrandPointerFarRatio))
+		pointer.MoveTo(f32.Pt(center.X+scale*th.Spec().Size.BrandPointerNearRatio, center.Y+scale*th.Spec().Size.BrandPointerNearRatio))
+		pointer.LineTo(f32.Pt(center.X+scale*th.Spec().Size.BrandPointerFarRatio, center.Y+scale*th.Spec().Size.BrandPointerMidRatio))
+		pointer.LineTo(f32.Pt(center.X+scale*th.Spec().Size.BrandPointerMidRatio, center.Y+scale*th.Spec().Size.BrandPointerFarRatio))
 		pointer.Close()
 		paint.FillShape(gtx.Ops, th.R.Jasper, clip.Outline{Path: pointer.End()}.Op())
 		return layout.Dimensions{Size: dimensions}

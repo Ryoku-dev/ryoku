@@ -18,14 +18,15 @@ T.Control {
     signal mainClicked()
     signal moreClicked()
 
-    readonly property real controlHeight: small ? LithicTokens.size.plaqueHeightSmall : LithicTokens.size.plaqueHeight
-    readonly property real controlCut: small ? LithicTokens.cut.small : LithicTokens.cut.mid
-    readonly property PlaqueRecipe _recipe: PlaqueRecipe { kind: root.kind }
+    readonly property var _s: Lithic.styleOf(root)
+    readonly property real controlHeight: small ? _s.size.plaqueHeightSmall : _s.size.plaqueHeight
+    readonly property real controlCut: Lithic.partCorner("button", width, height, _s)
+    readonly property PlaqueRecipe _recipe: PlaqueRecipe { kind: root.kind; style: root._s; usable: root.enabled }
     readonly property color ink: _recipe.ink
 
-    implicitWidth: mainSegment.implicitWidth + LithicTokens.size.splitPlaqueGap + moreSegment.implicitWidth
+    implicitWidth: mainSegment.implicitWidth + root._s.size.splitPlaqueGap + moreSegment.implicitWidth
     implicitHeight: controlHeight
-    opacity: enabled ? 1 : Lithic.disabledOpacity
+    opacity: _recipe.opacity
 
     Accessible.role: Accessible.Grouping
     Accessible.name: accessibleName.length > 0 ? accessibleName : text
@@ -43,13 +44,17 @@ T.Control {
         readonly property bool _hoverActive: enabled && (hovered || segmentPreviewState === "hover")
         readonly property bool _pressActive: enabled && (pressed || segmentPreviewState === "pressed")
         readonly property bool _focusActive: enabled && (visualFocus || segmentPreviewState === "focus")
+        property real _held: _pressActive ? 1 : 0
+        property real _facing: _hoverActive || _pressActive || (moreSegment && root.menuOpen) ? 1 : 0
+        ChiselNumberBehavior on _held { duration: Lithic.style.motion.press }
+        ChiselNumberBehavior on _facing { duration: Lithic.style.motion.press }
 
         hoverEnabled: true
         focusPolicy: Qt.StrongFocus
-        leftPadding: moreSegment ? 0 : (root.small ? LithicTokens.size.plaqueInsetSmall : LithicTokens.size.plaqueInset)
+        leftPadding: moreSegment ? 0 : (root.small ? root._s.size.plaqueInsetSmall : root._s.size.plaqueInset)
         rightPadding: leftPadding
         implicitWidth: moreSegment
-                       ? LithicTokens.size.splitPlaqueMoreWidth
+                       ? root._s.size.splitPlaqueMoreWidth
                        : implicitContentWidth + leftPadding + rightPadding
         implicitHeight: root.controlHeight
 
@@ -63,21 +68,32 @@ T.Control {
                 width: parent.width + outset * 2
                 height: parent.height + outset * 2
                 keyboardFocusVisible: segment._focusActive
-                cut: root.controlCut
+                part: "button"
             }
 
             CutRect {
                 anchors.fill: parent
-                fill: root._recipe.fill(segment._hoverActive)
+                fill: root._recipe.fill(segment._hoverActive, segment._pressActive)
                 strokeColor: root._recipe.stroke
                 strokeWidth: root._recipe.strokeWidth
-                cutTopLeft: segment.moreSegment ? 0 : root.controlCut + (segment._pressActive ? Lithic.pressCutGrow : 0)
+                part: "button"
+                pressSource: segment
+                pressInk: root.ink
+                // the ends are a button's own, the two sides that face each other open up
+                // under the pointer, and the menu's half turns round while its menu is open
+                readonly property real _outer: partCut("button", "")
+                readonly property real _inner: {
+                    const rest = partCut("splitInner", "");
+                    return rest + (partCut("splitInnerPress", "") - rest) * segment._facing;
+                }
+                cutTopLeft: segment.moreSegment ? _inner : _end
                 cutBottomLeft: cutTopLeft
-                cutTopRight: segment.moreSegment ? root.controlCut + (segment._pressActive ? Lithic.pressCutGrow : 0) : 0
+                cutTopRight: segment.moreSegment ? _end : _inner
                 cutBottomRight: cutTopRight
+                readonly property real _end: root._s.look.layer ? _outer : _outer + Lithic.pressCutGrow * segment._held
 
                 ChiselColorBehavior on fill {
-                    duration: segment._hoverActive ? LithicTokens.motion.hoverIn : LithicTokens.motion.hoverOut
+                    duration: segment._hoverActive ? Lithic.style.motion.hoverIn : Lithic.style.motion.hoverOut
                 }
             }
         }
@@ -90,12 +106,12 @@ T.Control {
                 id: segmentRow
                 anchors.centerIn: parent
                 spacing: (working.visible || glyphItem.visible) && labelItem.visible
-                         ? (root.small ? LithicTokens.size.plaqueGapSmall : LithicTokens.size.plaqueGap)
+                         ? (root.small ? root._s.size.plaqueGapSmall : root._s.size.plaqueGap)
                          : 0
 
                 transform: Translate {
                     y: segment._pressActive ? Lithic.pressSink : 0
-                    ChiselNumberBehavior on y { duration: LithicTokens.motion.press }
+                    ChiselNumberBehavior on y { duration: Lithic.style.motion.press }
                 }
 
                 Working {
@@ -104,7 +120,7 @@ T.Control {
                     active: segment.segmentBusy
                     // the glyph's slot, so a busy segment keeps its width
                     width: size
-                    size: root.small ? LithicTokens.size.plaqueIconSmall : LithicTokens.size.plaqueIcon
+                    size: root.small ? root._s.size.plaqueIconSmall : root._s.size.plaqueIcon
                     ink: root.ink
                     body: Lithic.hoverInk(root.ink)
                 }
@@ -112,11 +128,11 @@ T.Control {
                 Glyph {
                     id: glyphItem
                     visible: !segment.segmentBusy && segment.segmentGlyph.length > 0
-                    width: visible ? (root.small ? LithicTokens.size.plaqueIconSmall : LithicTokens.size.plaqueIcon) : 0
+                    width: visible ? (root.small ? root._s.size.plaqueIconSmall : root._s.size.plaqueIcon) : 0
                     height: width
                     name: segment.segmentGlyph
                     ink: root.ink
-                    size: root.small ? LithicTokens.size.plaqueIconSmall : LithicTokens.size.plaqueIcon
+                    size: root.small ? root._s.size.plaqueIconSmall : root._s.size.plaqueIcon
                 }
                 Label {
                     id: labelItem
@@ -130,7 +146,7 @@ T.Control {
     }
 
     contentItem: Row {
-        spacing: LithicTokens.size.splitPlaqueGap
+        spacing: root._s.size.splitPlaqueGap
 
         Segment {
             id: mainSegment

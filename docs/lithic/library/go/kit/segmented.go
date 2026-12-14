@@ -2,17 +2,17 @@ package kit
 
 import (
 	"image"
+	"image/color"
 
 	"gioui.org/io/key"
 	"gioui.org/io/semantic"
 	"gioui.org/layout"
 	"gioui.org/op"
 	"gioui.org/op/clip"
-	"gioui.org/unit"
 
 	"github.com/ryoku-dev/ryoku/docs/lithic/library/go/anim"
+	"github.com/ryoku-dev/ryoku/docs/lithic/library/go/palette"
 	"github.com/ryoku-dev/ryoku/docs/lithic/library/go/theme"
-	"github.com/ryoku-dev/ryoku/docs/lithic/library/go/tokens"
 )
 
 // segmentedMaxOptions is the most options one segmented control offers.
@@ -20,12 +20,13 @@ const segmentedMaxOptions = 5
 
 type segmentState struct {
 	Click
-	hover, focus anim.Tween
+	hover, press, focus, on anim.Tween
 }
 
-// Segmented is a single choice among two to five equal-width options on a
-// field track. The selection glides between options as a liquid plane, and
-// the labels take onSel where it lies and fg2 elsewhere.
+// Segmented is a single choice among two to five equal-width options. On a
+// track the selection is a plane that moves between the options, and a label
+// takes its ink where it lies; a joined group (look.segments) has no track and
+// each option is a part of its own that rounds when chosen.
 type Segmented struct {
 	Labels   []string
 	Selected int
@@ -97,8 +98,13 @@ func (s *Segmented) Layout(gtx layout.Context, th *theme.Theme) layout.Dimension
 		previewIndex = 1
 	}
 
-	inset := gtx.Dp(unit.Dp(tokens.SizeSegmentInset))
-	height := gtx.Dp(unit.Dp(tokens.SizeSegmentHeight))
+	spec := th.Spec()
+	joined := spec.Look.Segments == "joined"
+	inset, gap := dp(gtx, spec.Size.SegmentInset), dp(gtx, spec.Size.SegmentGap)
+	height := dp(gtx, spec.Size.SegmentHeight)
+	if inRow(gtx) {
+		height = dp(gtx, spec.Size.SegmentHeightRow)
+	}
 	widest := 0
 	for _, label := range s.Labels[:count] {
 		measure := gtx
@@ -108,57 +114,108 @@ func (s *Segmented) Layout(gtx layout.Context, th *theme.Theme) layout.Dimension
 		record.Stop()
 		widest = max(widest, dims.Size.X)
 	}
-	natural := count*(widest+2*gtx.Dp(th.Sp.S4)) + 2*inset
+	natural := count*(widest+2*dp(gtx, spec.Size.SegmentLabelInset)) + 2*inset + gap*(count-1)
 	size := gtx.Constraints.Constrain(image.Pt(max(natural, gtx.Constraints.Min.X), height))
-	inner := max(0, size.X-2*inset)
-	edge := func(index int) int { return inset + inner*index/count }
+	inner := max(0, size.X-2*inset-gap*(count-1))
+	faceOf := func(index int) image.Rectangle {
+		left := inset + gap*index
+		return image.Rect(left+inner*index/count, inset, left+inner*(index+1)/count, size.Y-inset)
+	}
 
 	track := image.Rectangle{Max: size}
-	trackCut := gtx.Dp(th.Cut.Mid)
-	Fill(gtx, th, track, trackCut, disabledInk(gtx, th, th.R.Field))
-	Stroke(gtx, th, track, trackCut, max(1, gtx.Dp(unit.Dp(tokens.SizeHairline))), disabledInk(gtx, th, th.R.Vein))
+	trackCorner := partCorner(gtx, th, spec.Corner.SegmentTrack, track)
+	plane := under(gtx, th)
+	if !joined {
+		trackFill := th.R.Paint(spec.Paint.SegmentTrack)
+		fillPart(gtx, th, track, even(trackCorner), shown(gtx, th, trackFill))
+		strokePart(gtx, th, track, even(trackCorner), hairline(gtx, th), shown(gtx, th, th.R.Paint(spec.Paint.SegmentStroke)))
+		plane = over(trackFill, plane)
+	}
 
-	segmentCut := gtx.Dp(th.Cut.Segment)
-	place := image.Rect(edge(s.Selected), inset, edge(s.Selected+1), size.Y-inset)
-	s.mark.step(gtx, s.Selected, float64(place.Min.X), float64(place.Max.X), true)
-	s.mark.fill(gtx, th, place, false, segmentCut, disabledInk(gtx, th, th.R.Sel))
+	place := faceOf(s.Selected)
+	mark := even(partCorner(gtx, th, spec.Corner.SegmentOn, place))
+	s.mark.step(gtx, th, s.Selected, float64(place.Min.X), float64(place.Max.X), true)
+	if !joined {
+		s.mark.fill(gtx, th, place, false, mark, shown(gtx, th, th.R.Paint(spec.Paint.SegmentOn)))
+	}
+	ink, onInk := th.R.Paint(spec.Paint.SegmentInk), th.R.Paint(spec.Paint.SegmentOnInk)
 
 	for i, label := range s.Labels[:count] {
-		width := edge(i+1) - edge(i)
-		face := image.Rect(0, inset, width, size.Y-inset)
+		segment, face := &s.segments[i], faceOf(i)
+		selected := i == s.Selected
 		itemPreview := StateRest
 		if i == previewIndex {
 			itemPreview = s.Preview
 		}
-		offset := op.Offset(image.Pt(edge(i), 0)).Push(gtx.Ops)
-		s.segments[i].Layout(exactContext(gtx, image.Pt(width, size.Y)), func(gtx layout.Context) layout.Dimensions {
+		offset := op.Offset(image.Pt(face.Min.X, 0)).Push(gtx.Ops)
+		face = face.Sub(image.Pt(face.Min.X, 0))
+		corner := even(partCorner(gtx, th, spec.Corner.Segment, face))
+		segment.Layout(exactContext(gtx, image.Pt(face.Dx(), size.Y)), func(gtx layout.Context) layout.Dimensions {
 			semantic.Button.Add(gtx.Ops)
 			semantic.LabelOp(label).Add(gtx.Ops)
-			semantic.SelectedOp(i == s.Selected).Add(gtx.Ops)
+			semantic.SelectedOp(selected).Add(gtx.Ops)
 			semantic.EnabledOp(gtx.Source.Enabled()).Add(gtx.Ops)
-			hover := previewTransition(gtx, &s.segments[i].hover, itemPreview, StateHover, s.segments[i].Hovered() && i != s.Selected, th.Motion.HoverIn, th.Motion.HoverOut)
-			if i != s.Selected && hover > 0 {
-				Fill(gtx, th, face, segmentCut, faintInk(gtx, th, th.R.Fg2, th.R.Field, tokens.AlphaHoverFill*min(hover, 1)))
+			hover := previewTransition(gtx, th, &segment.hover, itemPreview, StateHover, segment.Hovered() && !selected, th.Motion.HoverIn, th.Motion.HoverOut)
+			press := previewTransition(gtx, th, &segment.press, itemPreview, StatePressed, segment.Pressed() && !selected, th.Motion.Press, th.Motion.Press)
+			labelInk := ink
+			if joined {
+				on := curveValue(gtx, &segment.on, selected, spec.Motion.Select, spec.Motion.Select, spec.Motion.CurveMark)
+				corner = joinedCorners(gtx, th, face, i == 0, i == count-1, on, press)
+				rest := stateFill(th, th.R.Paint(spec.Paint.Segment), ink, hover, heldFill(th, press))
+				fill := tint(rest, th.R.Paint(spec.Paint.SegmentOn), on)
+				labelInk = palette.Mix(ink, onInk, on)
+				fillPart(gtx, th, face, corner, shown(gtx, th, fill))
+				ripple(gtx, th, &segment.Click, face, corner, ink, fill, itemPreview == StatePressed)
+			} else if !selected && (hover > 0 || press > 0) {
+				fill := stateFill(th, color.NRGBA{}, ink, hover, press)
+				fillPart(gtx, th, face, corner, faintInk(gtx, th, color.NRGBA{R: fill.R, G: fill.G, B: fill.B, A: 255}, plane, float32(fill.A)/255))
 			}
-			labelOffset := op.Offset(face.Min).Push(gtx.Ops)
-			layout.Center.Layout(exactContext(gtx, face.Size()), rawText(th, th.T.Label, disabledInk(gtx, th, th.R.Fg2), label))
-			labelOffset.Pop()
+			segmentLabel(gtx, th, face, disabledInk(gtx, th, labelInk), label)
 			return layout.Dimensions{Size: gtx.Constraints.Min}
 		})
-		focus := previewTransition(gtx, &s.segments[i].focus, itemPreview, StateFocus, gtx.Focused(&s.segments[i].Clickable), th.Motion.FocusIn, th.Motion.FocusOut)
-		FocusRingAlpha(gtx, th, face, segmentCut, focus)
+		focus := previewTransition(gtx, th, &segment.focus, itemPreview, StateFocus, gtx.Focused(&segment.Clickable), th.Motion.FocusIn, th.Motion.FocusOut)
+		focusRing(gtx, th, face, corner, focus)
 		offset.Pop()
+	}
+	if joined {
+		return layout.Dimensions{Size: size}
 	}
 	// the labels split into two inks at the moving plane's edge
-	under := clip.Outline{Path: s.mark.path(gtx, th, place, false, segmentCut)}.Op().Push(gtx.Ops)
+	marked := clip.Outline{Path: s.mark.path(gtx, th, place, false, mark)}.Op().Push(gtx.Ops)
 	for i, label := range s.Labels[:count] {
-		face := image.Rect(edge(i), inset, edge(i+1), size.Y-inset)
-		offset := op.Offset(face.Min).Push(gtx.Ops)
-		layout.Center.Layout(exactContext(gtx, face.Size()), rawText(th, th.T.Label, disabledInk(gtx, th, th.R.OnSel), label))
-		offset.Pop()
+		if ink != onInk {
+			segmentLabel(gtx, th, faceOf(i), disabledInk(gtx, th, onInk), label)
+		}
 	}
-	under.Pop()
+	marked.Pop()
 	return layout.Dimensions{Size: size}
+}
+
+// segmentLabel centres label in face, clear of its ends.
+func segmentLabel(gtx layout.Context, th *theme.Theme, face image.Rectangle, ink color.NRGBA, label string) {
+	inset := min(gtx.Dp(th.Sp.S1), face.Dx()/4)
+	face.Min.X, face.Max.X = face.Min.X+inset, face.Max.X-inset
+	offset := op.Offset(face.Min).Push(gtx.Ops)
+	layout.Center.Layout(exactContext(gtx, face.Size()), rawText(th, th.T.Label, ink, label))
+	offset.Pop()
+}
+
+// joinedCorners are one option's corners in a joined group: the group's round ends, small
+// corners between the options, and a shape of its own while it is chosen or held.
+func joinedCorners(gtx layout.Context, th *theme.Theme, face image.Rectangle, first, last bool, on, press float32) corners {
+	corner := &th.Spec().Corner
+	inner := morphCorner(gtx, th, corner.Segment, corner.SegmentPress, press, face)
+	if on > 0 {
+		inner = morphCorner(gtx, th, corner.Segment, corner.SegmentOn, on, face)
+	}
+	c, outer := even(inner), partCorner(gtx, th, corner.SegmentTrack, face)
+	if first {
+		c[0], c[3] = outer, outer
+	}
+	if last {
+		c[1], c[2] = outer, outer
+	}
+	return c
 }
 
 func (s *Segmented) choose(index int) {

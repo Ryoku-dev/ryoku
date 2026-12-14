@@ -1,9 +1,29 @@
 import tokens from './tokens.js';
+import styles from './styles.js';
 
 const ROLE_KEYS = Object.freeze([
   'ground', 'stone1', 'stone2', 'stone3', 'stone4', 'slab', 'field', 'vein', 'edge',
   'fg', 'fg2', 'fg3', 'sel', 'onSel', 'onSel2',
   'gold', 'onGold', 'goldInk', 'jade', 'lapis', 'amber', 'jasper', 'scrim',
+  'container', 'containerInk', 'secondary', 'secondaryInk', 'accentContainer', 'accentContainerInk',
+  'primaryContainer', 'inverse', 'inverseInk', 'inverseAccent', 'white',
+]);
+
+const DESIGNS = Object.freeze(Object.keys(styles).filter(id => id !== 'colours'));
+
+// Which desktop role each library role takes in the styles that wear the desktop's palette as it is.
+// A later entry for the same role wins when the palette has it.
+const DESKTOP_ROLES = Object.freeze([
+  ['ground', 'surface'], ['stone1', 'surfaceContainerLow'], ['stone2', 'surface'], ['stone3', 'surfaceContainer'],
+  ['stone4', 'surfaceContainerHigh'], ['slab', 'surface'], ['field', 'surfaceContainerHighest'],
+  ['vein', 'outlineVariant'], ['edge', 'outline'], ['fg', 'onSurface'], ['fg2', 'onSurfaceVariant'],
+  ['sel', 'primary'], ['onSel', 'onPrimary'],
+  ['gold', 'primary'], ['goldInk', 'primary'], ['goldInk', 'primaryInk'], ['onGold', 'onPrimary'], ['jasper', 'error'],
+  ['container', 'secondaryContainer'], ['containerInk', 'onSecondaryContainer'],
+  ['secondary', 'secondary'], ['secondaryInk', 'onSecondary'],
+  ['accentContainer', 'tertiaryContainer'], ['accentContainerInk', 'onTertiaryContainer'],
+  ['primaryContainer', 'primaryContainer'],
+  ['inverse', 'inverseSurface'], ['inverseInk', 'inverseOnSurface'], ['inverseAccent', 'inversePrimary'],
 ]);
 
 const MODES = new Set(['dark', 'light', 'follow']);
@@ -222,16 +242,47 @@ const NEUTRAL_ROLES = ['ground', 'stone1', 'stone2', 'stone3', 'stone4', 'slab',
 // palette lends hue and chroma, neutrals from its surface, ink from its
 // on-surface, the action from its primary, the selection from its containers
 // and jasper from its error.
-export function rolesFromPalette(palette = {}, {mode = 'dark', contrast = 'standard', tint = 'off'} = {}) {
+// The other three styles set planes apart by tone instead, so they wear Material roles as they are:
+// the desktop's in follow, else Ryoku's own colours from styles.js.
+export function rolesFromPalette(palette = {}, {mode = 'dark', contrast = 'standard', tint = 'off', design = 'lithic'} = {}) {
   if (!MODES.has(mode)) throw new TypeError(`Unknown Lithic mode: ${mode}`);
   if (!CONTRASTS.includes(contrast)) throw new TypeError(`Unknown Lithic contrast: ${contrast}`);
   if (!TINTS.includes(tint)) throw new TypeError(`Unknown Lithic tint: ${tint}`);
+  if (!DESIGNS.includes(design)) throw new TypeError(`Unknown Lithic design: ${design}`);
   const described = descriptor(palette);
   const following = mode === 'follow';
   const paletteRoles = following ? described.roles : {};
   const source = following ? described.source : 'signature';
-  const surface = paletteRoles.surface;
-  const dark = following ? !surface || (0.299 * surface.r + 0.587 * surface.g + 0.114 * surface.b) / 255 <= 0.5 : mode === 'dark';
+  if (design !== 'lithic') {
+    const own = !paletteRoles.surface;
+    const desktop = own ? ownRoles(mode !== 'light', contrast, described.edition) : paletteRoles;
+    return desktopRoles(desktop, own ? 'signature' : source, {contrast, tint, design});
+  }
+  const dark = following ? !paletteRoles.surface || isDark(paletteRoles.surface) : mode === 'dark';
+  return ladderRoles(paletteRoles, source, dark, {contrast, tint, edition: described.edition});
+}
+
+function isDark(surface) {
+  return (0.299 * surface.r + 0.587 * surface.g + 0.114 * surface.b) / 255 <= 0.5;
+}
+
+function ownRoles(dark, contrast, edition) {
+  const key = `${dark ? 'dark' : 'light'}${contrast === 'high' ? 'High' : ''}`;
+  const changed = typeof edition === 'string' ? styles.colours.edition?.[edition.toLowerCase()]?.[key] : null;
+  return parsedRoles({...styles.colours[key], ...changed});
+}
+
+// A role the palette lacks keeps the toned ladder's.
+function desktopRoles(roles, source, {contrast, tint, design}) {
+  const dark = isDark(roles.surface);
+  const taken = {};
+  for (const [role, key] of DESKTOP_ROLES) if (roles[key]) taken[role] = roles[key];
+  if (roles.onSurfaceVariant) taken.fg3 = mixColor(roles.onSurfaceVariant, roles.surface, 0.22);
+  const veil = styles[design].alpha[dark ? 'scrimDark' : 'scrimLight'];
+  return ladderRoles(roles, source, dark, {contrast, tint, taken, veil});
+}
+
+function ladderRoles(paletteRoles, source, dark, {contrast, tint, edition = null, taken = null, veil = 1}) {
   const steps = ladder(dark, contrast);
   const table = signatureTable(dark, contrast);
   const dye = tokens.dye;
@@ -240,14 +291,14 @@ export function rolesFromPalette(palette = {}, {mode = 'dark', contrast = 'stand
 
   if (source !== 'wallpaper' && source !== 'scheme') {
     for (const role of ['sel', 'onSel', 'onSel2', 'gold', 'onGold', 'goldInk', 'jasper']) result[role] = table[role];
-    const editionKey = typeof described.edition === 'string' ? described.edition.toLowerCase() : null;
+    const editionKey = typeof edition === 'string' ? edition.toLowerCase() : null;
     if (editionKey && tokens.edition?.[editionKey]) {
       const signal = asColor(tokens.edition[editionKey], 'rolesFromPalette');
       result.gold = signal;
       result.goldInk = signal;
       result.onGold = asColor(inkOn(signal), 'rolesFromPalette');
     }
-    return finish(result, steps, dark);
+    return finish(result, steps, dark, taken, veil);
   }
 
   const accents = tokens.palette.accents;
@@ -293,15 +344,26 @@ export function rolesFromPalette(palette = {}, {mode = 'dark', contrast = 'stand
   result.sel = toned(steps.sel, sel);
   result.onSel = toned(steps.onSel, {c: dye.chroma.onSel, h: sel.h});
   result.onSel2 = mixColor(result.onSel, result.sel, tokens.alpha.onSel2);
-  return finish(result, steps, dark);
+  return finish(result, steps, dark, taken, veil);
 }
 
-// Adds the fixed state minerals and their fields, and serialises the roles.
-function finish(result, steps, dark) {
+// Adds the fixed state minerals and their fields and the roles the other styles paint with, lays a
+// desktop palette's own roles over them, and serialises the lot.
+function finish(result, steps, dark, taken, veil) {
   const minerals = modeObject(tokens.minerals, dark ? 'dark' : 'light');
   for (const mineral of ['jade', 'lapis', 'amber']) result[mineral] = asColor(minerals[mineral], 'rolesFromPalette');
   const mineralFields = Object.fromEntries([['alive', 'jade'], ['becoming', 'lapis'], ['attention', 'amber'], ['failed', 'jasper']]
     .map(([tone, mineral]) => [tone, toCSS(toned(steps.mineralField, {c: tokens.dye.mineral[mineral], h: dyeOf(result[mineral]).h}))]));
+  const container = {...result.sel, a: Math.round(255 * (dark ? 0.16 : 0.14))};
+  Object.assign(result, {
+    container, containerInk: result.fg, accentContainer: container, accentContainerInk: result.fg,
+    secondary: result.fg2, secondaryInk: result.ground, primaryContainer: result.onSel,
+    inverse: result.fg, inverseInk: result.ground, inverseAccent: result.ground, white: WHITE,
+  });
+  if (taken) {
+    Object.assign(result, taken, {scrim: {...result.scrim, a: Math.round(255 * veil)}});
+    result.onSel2 = mixColor(result.onSel, result.sel, tokens.alpha.onSel2);
+  }
   return Object.fromEntries(ROLE_KEYS.map(key => [key, toCSS(result[key])]).concat([
     ['dark', dark], ['jasperInk', inkOn(result.jasper)], ['mineralFields', mineralFields],
   ]));
@@ -333,4 +395,4 @@ export function applyRoles(roles, element = document.documentElement) {
   return element;
 }
 
-export {CONTRASTS, ROLE_KEYS, TINTS};
+export {CONTRASTS, DESIGNS, ROLE_KEYS, TINTS};

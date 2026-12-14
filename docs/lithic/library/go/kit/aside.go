@@ -10,13 +10,12 @@ import (
 	"gioui.org/unit"
 
 	"github.com/ryoku-dev/ryoku/docs/lithic/library/go/theme"
-	"github.com/ryoku-dev/ryoku/docs/lithic/library/go/tokens"
 )
 
 // Aside lays out the quiet live summary beside a draft.
 func Aside(gtx layout.Context, th *theme.Theme, title string, rows ...layout.Widget) layout.Dimensions {
-	width := min(gtx.Constraints.Max.X, gtx.Dp(tokens.SizeDraftAsideMax))
-	minimum := min(width, gtx.Dp(tokens.SizeDraftAsideMin))
+	width := min(gtx.Constraints.Max.X, dp(gtx, th.Spec().Size.DraftAsideMax))
+	minimum := min(width, dp(gtx, th.Spec().Size.DraftAsideMin))
 	gtx.Constraints.Max.X = width
 	gtx.Constraints.Min.X = max(minimum, min(gtx.Constraints.Min.X, width))
 	return SlabContent(gtx, th, func(gtx layout.Context) layout.Dimensions {
@@ -38,7 +37,7 @@ func Aside(gtx layout.Context, th *theme.Theme, title string, rows ...layout.Wid
 // AsideFact is one labelled literal value.
 func AsideFact(th *theme.Theme, label, value string) layout.Widget {
 	return func(gtx layout.Context) layout.Dimensions {
-		labelWidth := min(gtx.Constraints.Max.X, gtx.Dp(tokens.SizeFactsLabelWidth))
+		labelWidth := min(gtx.Constraints.Max.X, dp(gtx, th.Spec().Size.FactsLabelWidth))
 		return layout.Flex{Axis: layout.Horizontal, Alignment: layout.Baseline}.Layout(gtx,
 			layout.Rigid(func(gtx layout.Context) layout.Dimensions {
 				gtx.Constraints.Min.X, gtx.Constraints.Max.X = labelWidth, labelWidth

@@ -7,7 +7,7 @@ Slab {
     property var facts: []
     property string preview: ""
 
-    implicitWidth: LithicTokens.size.draftAsideMin
+    implicitWidth: root._s.size.draftAsideMin
 
     Column {
         width: root.width - root.inset * 2

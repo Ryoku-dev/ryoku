@@ -3,6 +3,7 @@ import QtQuick.Templates as T
 
 T.Control {
     id: root
+    readonly property var _s: Lithic.styleOf(root)
 
     property var model: []
     property var titleOf: function(item) { return item && item.title !== undefined ? String(item.title) : "" }
@@ -32,10 +33,10 @@ T.Control {
     property int _dragIndex: -1
     property real _dragOffset: 0
     property var _refocus: null
-    readonly property real _gap: LithicTokens.size.settingsRowGap
-    readonly property color _liftFill: Lithic.mix(plane, Lithic.fg, LithicTokens.alpha.hoverPlane)
+    readonly property real _gap: root._s.size.settingsRowGap
+    readonly property color _liftFill: Lithic.mix(plane, Lithic.fg, Lithic.style.alpha.hoverPlane)
 
-    implicitWidth: LithicTokens.size.draftFormMax
+    implicitWidth: root._s.size.draftFormMax
     implicitHeight: list.implicitHeight
     padding: 0
 
@@ -211,10 +212,10 @@ T.Control {
 
             Rectangle {
                 visible: panel.topGap > 0
-                y: Math.floor((panel.topGap - LithicTokens.size.hairline) / 2)
+                y: Math.floor((panel.topGap - root._s.size.hairline) / 2)
                 width: panel.width
-                height: LithicTokens.size.hairline
-                color: Lithic.vein
+                height: root._s.size.hairline
+                color: root._s.look.rows === "segmented" ? "transparent" : Lithic.vein
             }
 
             CutRect {
@@ -222,9 +223,9 @@ T.Control {
                 x: -LithicTokens.space.s2
                 y: panel.planeTop
                 width: panel.width + LithicTokens.space.s2 * 2
-                height: panel.pad * 3 + editorHost.height + LithicTokens.size.plaqueHeightSmall
+                height: panel.pad * 3 + editorHost.height + root._s.size.plaqueHeightSmall
                 fill: Lithic.field
-                cut: LithicTokens.cut.small
+                part: "card"
             }
 
             // Enter left unhandled by a single-line field means Done
@@ -309,7 +310,7 @@ T.Control {
                 required property var modelData
                 required property int index
                 readonly property real gap: index > 0 ? root._gap : 0
-                readonly property real boxHeight: Math.max(LithicTokens.size.factsRowHeight,
+                readonly property real boxHeight: Math.max(root._s.size.factsRowHeight,
                                                            copy.implicitHeight, tail.implicitHeight)
                 readonly property real boxCentre: y + gap + boxHeight / 2
                 readonly property bool dragging: root._dragIndex === index
@@ -354,10 +355,10 @@ T.Control {
 
                     Rectangle {
                         visible: entry.index > 0
-                        y: Math.floor((entry.gap - LithicTokens.size.hairline) / 2)
+                        y: Math.floor((entry.gap - root._s.size.hairline) / 2)
                         width: line.width
-                        height: LithicTokens.size.hairline
-                        color: Lithic.vein
+                        height: root._s.size.hairline
+                        color: root._s.look.rows === "segmented" ? "transparent" : Lithic.vein
                     }
 
                     Item {
@@ -374,15 +375,15 @@ T.Control {
                             width: lift.width + LithicTokens.space.s2 * 2
                             height: lift.height + LithicTokens.space.s1 * 2
                             fill: root._liftFill
-                            cut: LithicTokens.cut.small
+                            part: "rowHover"
                         }
 
                         T.AbstractButton {
                             id: handle
                             visible: root.reorderable
                             anchors.verticalCenter: parent.verticalCenter
-                            width: LithicTokens.size.iconPlaqueIcon
-                            height: LithicTokens.size.iconPlaqueSmall
+                            width: root._s.size.iconPlaqueIcon
+                            height: root._s.size.iconPlaqueSmall
                             focusPolicy: Qt.StrongFocus
                             Accessible.role: Accessible.Button
                             Accessible.name: Lithic.tr("Move %1").arg(entry.title)
@@ -394,12 +395,12 @@ T.Control {
                                 width: handle.width + outset * 2
                                 height: handle.height + outset * 2
                                 keyboardFocusVisible: handle.visualFocus
-                                cut: LithicTokens.cut.small
+                                part: "rowHover"
                             }
 
                             contentItem: Glyph {
                                 name: "drag_indicator"
-                                size: LithicTokens.size.iconPlaqueIcon
+                                size: root._s.size.iconPlaqueIcon
                                 ink: Lithic.fg3
                             }
 
@@ -431,7 +432,7 @@ T.Control {
                             x: handle.visible ? handle.width + LithicTokens.space.s3 : 0
                             anchors.verticalCenter: parent.verticalCenter
                             width: Math.max(0, tail.x - x - LithicTokens.space.s4)
-                            spacing: LithicTokens.size.settingsDetailGap
+                            spacing: root._s.size.settingsDetailGap
 
                             Label {
                                 width: parent.width
@@ -509,22 +510,22 @@ T.Control {
                                            : emptyLine.visible ? LithicTokens.space.s2 : 0
 
             width: parent.width
-            height: topGap + LithicTokens.size.factsRowHeight
+            height: topGap + root._s.size.factsRowHeight
             visible: root._editIndex !== root.count
 
             Rectangle {
                 visible: root.count > 0
-                y: Math.floor((addRow.topGap - LithicTokens.size.hairline) / 2)
+                y: Math.floor((addRow.topGap - root._s.size.hairline) / 2)
                 width: addRow.width
-                height: LithicTokens.size.hairline
-                color: Lithic.vein
+                height: root._s.size.hairline
+                color: root._s.look.rows === "segmented" ? "transparent" : Lithic.vein
             }
 
             // the glyph lines up with the row titles
             Plaque {
                 id: addPlaque
                 x: -sideInset
-                y: addRow.topGap + (LithicTokens.size.factsRowHeight - height) / 2
+                y: addRow.topGap + (root._s.size.factsRowHeight - height) / 2
                 kind: "quiet"
                 glyph: "add"
                 text: root.addText

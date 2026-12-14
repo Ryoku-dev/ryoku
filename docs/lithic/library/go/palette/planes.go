@@ -18,20 +18,12 @@ type Planes struct {
 	CardStroke color.NRGBA
 }
 
-// Planes is Lithic.planes (Lithic.qml:77-88) over r. Lithic lays one paper and draws each
-// plane by its hairline; Material lifts the page a step off the ground and its cards a step
-// more, with no lines; Adwaita sets the sidebar apart and lays cards on the page; Fluent
-// layers its planes, each with a thin outline.
+// Planes is Lithic.planes over r: the paints the style names for each. The stroke's alpha is
+// Qt's; a host in Gio solves it with SRGBAlpha.
 func (r Roles) Planes(s design.Style) Planes {
-	switch s {
-	case design.Material:
-		return Planes{Side: r.Ground, Pane: r.Stone1, Card: r.Stone3}
-	case design.Adwaita:
-		return Planes{Side: r.Stone3, Pane: r.Ground, Card: r.Stone4}
-	case design.Fluent:
-		return Planes{Side: r.Ground, Pane: r.Stone3, PaneStroke: r.Vein, Card: r.Stone4, CardStroke: WithAlpha(r.Vein, 0.7)}
-	default:
-		// a plain slab is drawn by its hairline alone
-		return Planes{Side: r.Ground, Pane: r.Stone2, PaneStroke: r.Vein, Card: r.Slab, CardStroke: r.Vein}
+	p := &design.For(s).Paint
+	return Planes{
+		Side: r.Paint(p.Side), Pane: r.Paint(p.Pane), PaneStroke: r.Paint(p.PaneStroke),
+		Card: r.Paint(p.Card), CardStroke: r.Paint(p.CardStroke),
 	}
 }

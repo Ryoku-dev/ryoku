@@ -14,42 +14,45 @@ T.Popup {
     property real remaining: 1
     // the life stands still while the pointer rests on the placard or its action holds focus
     readonly property bool held: placardHover.hovered || action.activeFocus
-    property real _lifeLeft: LithicTokens.motion.placardLife
+    property real _lifeLeft: Lithic.style.motion.placardLife
     property real _lifeSince: 0
 
     property real _t: 1
     property bool _leaving: false
     readonly property var _swell: _leaving
-        ? Spatial.swellOut(_t, LithicTokens.size.placardRise)
-        : Spatial.swellIn(_t, LithicTokens.size.placardRise, LithicTokens.size.placardOvershoot)
-    readonly property bool _moving: visible && !previewOpen && _t < 1
+        ? Spatial.swellOut(_t, Lithic.style.size.placardRise)
+        : Spatial.swellIn(_t, Lithic.style.size.placardRise, Lithic.style.size.placardOvershoot)
+    // Lithic swells out of the window's edge; the others rise, or grow, as they fade in
+    readonly property bool _swells: !Lithic.style.look.layer
+    readonly property bool _moving: visible && !previewOpen && _swells && _t < 1
     readonly property real _rise: _moving ? _swell.rise : 0
     readonly property real _shownFrom: _moving
-        ? _swell.hidden * height + Math.max(0, -_swell.bow) * LithicTokens.size.placardSwellRatio * height / 2
+        ? _swell.hidden * height + Math.max(0, -_swell.bow) * Lithic.style.size.placardSwellRatio * height / 2
         : 0
 
     signal actionTriggered()
 
     component PlacardPlane: CutRect {
-        fill: Lithic.sel
-        strokeColor: Lithic.vein
+        fill: Lithic.paint("snackbar")
+        strokeColor: Lithic.paint("snackbarStroke")
         strokeWidth: LithicTokens.size.hairline
-        cut: LithicTokens.cut.placard
+        part: "snackbar"
+        shadow: "snackbar"
     }
 
     modal: false
     focus: false
     closePolicy: T.Popup.NoAutoClose
     padding: 0
-    width: parent ? Math.min(parent.width, LithicTokens.size.placardWidthMax)
-                  : LithicTokens.size.placardWidthMax
-    height: LithicTokens.size.placardHeight
+    width: parent ? Math.min(parent.width, Lithic.style.size.placardWidthMax)
+                  : Lithic.style.size.placardWidthMax
+    height: Lithic.style.size.placardHeight
     x: parent ? (parent.width - width) / 2 : 0
     y: parent
-       ? Math.max(0, parent.height - LithicTokens.size.placardBottom
+       ? Math.max(0, parent.height - Lithic.style.size.placardBottom
                   - height - Math.min(stackIndex,
-                                      LithicTokens.size.placardStackCount - 1)
-                             * (height + LithicTokens.size.placardStackGap))
+                                      Lithic.style.size.placardStackCount - 1)
+                             * (height + Lithic.style.size.placardStackGap))
        : 0
 
     onAboutToShow: {
@@ -62,7 +65,7 @@ T.Popup {
     }
     onOpened: {
         remaining = 1
-        _lifeLeft = LithicTokens.motion.placardLife
+        _lifeLeft = Lithic.style.motion.placardLife
         if (!autoDismiss)
             return
         if (Lithic.reduceMotion) {
@@ -116,10 +119,10 @@ T.Popup {
         SpatialShape {
             anchors.fill: parent
             visible: root._moving
-            fill: Lithic.sel
+            fill: Lithic.paint("snackbar")
             path: root._moving
                   ? Spatial.swell(width, height, LithicTokens.cut.placard * plane._scale, root._swell.hidden,
-                                  root._swell.bow * LithicTokens.size.placardSwellRatio)
+                                  root._swell.bow * Lithic.style.size.placardSwellRatio)
                   : ""
         }
     }
@@ -146,15 +149,15 @@ T.Popup {
 
                 Label {
                     anchors.left: parent.left
-                    anchors.leftMargin: LithicTokens.size.placardInset
+                    anchors.leftMargin: Lithic.style.size.placardInset
                     anchors.right: action.visible ? action.left : parent.right
                     anchors.rightMargin: action.visible
-                                         ? LithicTokens.size.placardTrailingInset
-                                         : LithicTokens.size.placardInset
+                                         ? Lithic.style.size.placardTrailingInset
+                                         : Lithic.style.size.placardInset
                     anchors.verticalCenter: parent.verticalCenter
                     text: root.message
                     typeRole: "body"
-                    ink: Lithic.onSel
+                    ink: Lithic.paint("snackbarInk")
                     elide: Text.ElideRight
                 }
 
@@ -162,11 +165,12 @@ T.Popup {
                     id: action
                     visible: root.actionText.length > 0
                     anchors.right: parent.right
-                    anchors.rightMargin: LithicTokens.size.placardTrailingInset
+                    anchors.rightMargin: Lithic.style.size.placardTrailingInset
                     anchors.verticalCenter: parent.verticalCenter
-                    height: LithicTokens.size.placardActionHeight
+                    height: Lithic.style.size.placardActionHeight
                     text: root.actionText
-                    kind: "on"
+                    kind: Lithic.style.look.layer ? "quiet" : "on"
+                    tint: Lithic.style.look.layer ? Lithic.paint("snackbarAction") : "transparent"
                     small: true
                     previewState: root.previewState
                     onClicked: {
@@ -176,10 +180,11 @@ T.Popup {
                 }
 
                 CutRect {
+                    visible: Lithic.style.look.snackbarLife
                     anchors.left: parent.left
                     anchors.bottom: parent.bottom
                     width: parent.width * Math.max(0, Math.min(1, root.remaining))
-                    height: LithicTokens.size.placardBlade
+                    height: Lithic.style.size.placardBlade
                     fill: Lithic.onSel
                     cut: 0
                 }
@@ -224,7 +229,7 @@ T.Popup {
         property: "remaining"
         from: 1
         to: 0
-        duration: LithicTokens.motion.placardLife
+        duration: Lithic.style.motion.placardLife
         onFinished: root.close()
     }
 
@@ -234,23 +239,34 @@ T.Popup {
         onTriggered: root.close()
     }
 
-    enter: Transition {
+    component Entry: ParallelAnimation {
+        id: entry
+        property bool leaving: false
         NumberAnimation {
             target: root
             property: "_t"
             from: 0
             to: 1
-            duration: Lithic.duration(LithicTokens.motion.placardIn)
+            duration: Lithic.duration(entry.leaving ? Lithic.style.motion.placardOut : Lithic.style.motion.placardIn)
+        }
+        NumberAnimation {
+            target: root
+            property: "opacity"
+            from: root._swells || entry.leaving ? 1 : 0
+            to: root._swells || !entry.leaving ? 1 : 0
+            duration: root._swells ? 0 : Lithic.duration(Lithic.style.motion.effectsFast)
+        }
+        NumberAnimation {
+            target: root
+            property: "scale"
+            from: root._swells || Lithic.reduceMotion || entry.leaving ? 1 : Lithic.style.size.openScaleRatio
+            to: root._swells || Lithic.reduceMotion || !entry.leaving ? 1 : Lithic.style.size.openScaleRatio
+            duration: root._swells ? 0 : Lithic.duration(entry.leaving ? Lithic.style.motion.effectsFast : Lithic.style.motion.spatialFast)
+            easing.type: Easing.BezierSpline
+            easing.bezierCurve: entry.leaving ? Lithic.curveTint : Lithic.curveMark
         }
     }
 
-    exit: Transition {
-        NumberAnimation {
-            target: root
-            property: "_t"
-            from: 0
-            to: 1
-            duration: Lithic.duration(LithicTokens.motion.placardOut)
-        }
-    }
+    enter: Transition { Entry {} }
+    exit: Transition { Entry { leaving: true } }
 }

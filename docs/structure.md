@@ -19,7 +19,8 @@ Start with the guide that matches the job:
   `ryoku` command](cli.md), [configuration import](config-import.md) and
   [kernels and CachyOS gaming](kernels.md).
 - **Understand the desktop:** [what Ryoku is](ryoku.md), [UI and motion
-  rules](ui-ux.md), [the Lithic design language](lithic/README.md), [subshells and bar styles](subshells.md), [frame bars](bar.md), [sidebars](sidebars.md),
+  rules](ui-ux.md), [the Lithic design language](lithic/README.md), the other
+  styles ([Material](material/README.md), [Adwaita](adwaita/README.md), [Fluent](fluent/README.md)), [subshells and bar styles](subshells.md), [frame bars](bar.md), [sidebars](sidebars.md),
   [Game Bar](gamebar.md), [launcher](launcher.md), [frame](frame.md), [Stage Editor](stage.md),
   [Ryogami](ryogami.md), [RyoStore](store.md), [installable
   profiles](profiles.md), [the Profile plate](profile.md), [theming](theming.md),
@@ -47,8 +48,8 @@ truth for the live desktop.
   own `~/.config/mimeapps.list` (what "Set as default" writes), which always
   wins, and above the distro's, which no Ryoku package should fight over.
   `chromium-flags.conf` pins Chromium's keyring and Wayland backend.
-  Ryoport is not under `ryoku/apps/`; its standalone repository publishes the
-  optional `ryoport` package.
+  RyoManager, Ryotunes, Ryoport and Ryoni are not under `ryoku/apps/`; each has
+  its own repository and package (see [updates.md](updates.md)).
 - `hyprland/` the Hyprland config, authored in **Lua**. `hyprland.lua` is the
   entry point and `require`s each module. `keyboard.lua`, `gpu.lua`,
   `monitors.lua` are hardware-managed seeds, and `monitors_user.lua.example` shows
@@ -186,7 +187,8 @@ truth for the live desktop.
   report and the `ryoku-host apps` verbs; `internal/apprelease` installs the
   GitHub-released apps on Arch and CachyOS. Per-command reference, user- vs
   developer-facing, is in `docs/cli.md`.
-- `vault/` the Ryoku-core machine map, read-only wiki, and `ryoku` agent skill.
+- `vault/` the Ryoku-core machine map, read-only wiki, and the `ryoku`
+  and `ryoku-styles` agent skills.
   The CLI refreshes the live copy at `~/.local/share/ryoku/vault/`, makes
   that map available to installed agent tools, and keeps user-owned memory
   and journal files outside generated fences. See `docs/vault.md`.

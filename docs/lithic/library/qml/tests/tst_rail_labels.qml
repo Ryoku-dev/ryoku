@@ -86,7 +86,7 @@ Item {
             verify("Aktualisierungen".startsWith(label.text.text.slice(0, -1)), "with the start of the word");
             verify(label.text.contentWidth <= label.text.width + 0.5, "and fits the tile");
             compare(label.tile.Accessible.name, "Aktualisierungen", "the whole word is still its name");
-            compare(label.tile.height, LithicTokens.size.railDestinationExpanded, "its tile does not grow");
+            compare(label.tile.height, Lithic.style.size.railDestinationExpanded, "its tile does not grow");
         }
 
         function test_aSingleWordIsNeverBrokenInside() {
@@ -103,7 +103,7 @@ Item {
             const label = caption(german, "Bildschirm und Fenster");
             compare(label.text.text, "Bildschirm und Fenster");
             compare(label.text.lineCount, 2);
-            compare(label.tile.height, LithicTokens.size.railDestinationExpanded + Lithic.type.caption.lineHeight,
+            compare(label.tile.height, Lithic.style.size.railDestinationExpanded + Lithic.type.caption.lineHeight,
                     "the tile grows by one caption line");
         }
 

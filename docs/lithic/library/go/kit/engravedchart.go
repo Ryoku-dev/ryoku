@@ -14,8 +14,10 @@ import (
 
 	"github.com/ryoku-dev/ryoku/docs/lithic/library/go/palette"
 	"github.com/ryoku-dev/ryoku/docs/lithic/library/go/theme"
-	"github.com/ryoku-dev/ryoku/docs/lithic/library/go/tokens"
 )
+
+// chartTint is how strongly the area under the line shows where nothing is hatched.
+const chartTint = .12
 
 // EngravedChart is a role-only polyline over a clipped hatch field.
 type EngravedChart struct {
@@ -73,13 +75,13 @@ func chartPoints(values []float64, low, high float64, size image.Point) []f32.Po
 // Layout draws the chart without gradients, area fills, frames, or idle work.
 func (chart EngravedChart) Layout(gtx layout.Context, th *theme.Theme) layout.Dimensions {
 	labelHeight := gtx.Sp(th.T.MonoSm.Line)
-	tickHeight := max(1, gtx.Dp(tokens.SizeChartTick))
+	tickHeight := max(1, dp(gtx, th.Spec().Size.ChartTick))
 	requestedPlotHeight := max(1, gtx.Dp(chart.Height))
 	extra := tickHeight + labelHeight
 	size := gtx.Constraints.Constrain(image.Pt(gtx.Constraints.Max.X, requestedPlotHeight+extra))
 	plotHeight := max(1, min(requestedPlotHeight, size.Y-extra))
 	plot := image.Rect(0, 0, size.X, plotHeight)
-	baselineY := plot.Max.Y - max(1, gtx.Dp(tokens.SizeChartBaseline))
+	baselineY := plot.Max.Y - max(1, dp(gtx, th.Spec().Size.ChartBaseline))
 	paint.FillShape(gtx.Ops, th.R.Vein, clip.Rect(image.Rect(0, baselineY, size.X, plot.Max.Y)).Op())
 
 	points := chartPoints(chart.Values, chart.Min, chart.Max, plot.Size())
@@ -105,7 +107,11 @@ func (chart EngravedChart) Layout(gtx layout.Context, th *theme.Theme) layout.Di
 	area.LineTo(f32.Pt(points[len(points)-1].X, float32(baselineY)))
 	area.LineTo(f32.Pt(points[0].X, float32(baselineY)))
 	area.Close()
-	Hatch(gtx.Ops, area.End(), plot, max(1, gtx.Dp(tokens.SizeChartHatchGap)), max(1, gtx.Dp(tokens.SizeChartHatchLine)), palette.SRGBAlpha(th.R.Fg, th.R.Ground, tokens.AlphaHatch))
+	if th.Spec().Look.Engraved {
+		Hatch(gtx.Ops, area.End(), plot, max(1, dp(gtx, th.Spec().Size.ChartHatchGap)), max(1, dp(gtx, th.Spec().Size.ChartHatchLine)), palette.SRGBAlpha(th.R.Fg, th.R.Ground, th.Spec().Alpha.Hatch))
+	} else {
+		paint.FillShape(gtx.Ops, shownAt(gtx, th, th.R.Fg, chartTint), clip.Outline{Path: area.End()}.Op())
+	}
 
 	var line clip.Path
 	line.Begin(gtx.Ops)
@@ -113,7 +119,11 @@ func (chart EngravedChart) Layout(gtx layout.Context, th *theme.Theme) layout.Di
 	for _, point := range points[1:] {
 		line.LineTo(point)
 	}
-	paint.FillShape(gtx.Ops, th.R.Fg, clip.Stroke{Path: line.End(), Width: float32(max(1, gtx.Dp(tokens.SizeChartLine)))}.Op())
+	ink, tickStyle := th.R.Fg, th.T.MonoSm
+	if !th.Spec().Look.Engraved {
+		ink, tickStyle = th.R.Paint(th.Spec().Paint.Progress), th.T.Caption
+	}
+	paint.FillShape(gtx.Ops, shown(gtx, th, ink), clip.Stroke{Path: line.End(), Width: float32(max(1, dp(gtx, th.Spec().Size.ChartLine)))}.Op())
 
 	for index, label := range chart.Ticks {
 		if label == "" {
@@ -123,13 +133,13 @@ func (chart EngravedChart) Layout(gtx layout.Context, th *theme.Theme) layout.Di
 		if len(chart.Ticks) > 1 {
 			x = index * max(0, size.X-1) / (len(chart.Ticks) - 1)
 		}
-		tickWidth := max(1, gtx.Dp(tokens.SizeChartBaseline))
+		tickWidth := max(1, dp(gtx, th.Spec().Size.ChartBaseline))
 		paint.FillShape(gtx.Ops, th.R.Vein, clip.Rect(image.Rect(x, plotHeight, x+tickWidth, plotHeight+tickHeight)).Op())
 		labelContext := gtx
 		labelContext.Constraints.Min = image.Point{}
 		labelContext.Constraints.Max = image.Pt(size.X, labelHeight)
 		record := op.Record(gtx.Ops)
-		labelDimensions := Label{Style: th.T.MonoSm, Color: th.R.Fg3, MaxLines: 1}.Layout(labelContext, th, label)
+		labelDimensions := Label{Style: tickStyle, Color: th.R.Fg3, MaxLines: 1}.Layout(labelContext, th, label)
 		call := record.Stop()
 		labelX := max(0, min(size.X-labelDimensions.Size.X, x-labelDimensions.Size.X/2))
 		offset := op.Offset(image.Pt(labelX, plotHeight+tickHeight)).Push(gtx.Ops)

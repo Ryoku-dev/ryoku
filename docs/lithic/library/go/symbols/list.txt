@@ -1,4 +1,4 @@
-# Material Symbols Sharp, weight 400, 24 px, one symbol per line.
+# Material Symbols Sharp and Rounded, weight 400, 24 px, one symbol per line.
 # "fill" also generates the filled variant, used for the current navigation destination.
 # Regenerate with: go run ./cmd/lithic-symbols (from library/go); -check verifies.
 add
@@ -111,3 +111,24 @@ volume_off
 volume_up
 vpn_key fill
 warning
+backup
+cancel
+cloud
+content_cut
+crop_square
+deployed_code
+developer_board
+dns
+filter_none
+hard_drive
+hub
+install_desktop
+keyboard_return
+minimize
+more_horiz
+settings_backup_restore
+save
+screen_share
+settings_ethernet
+stop_circle
+swap_horiz

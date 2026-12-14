@@ -77,7 +77,8 @@ Exported API:
 - `ReadDesktop(options...) Desktop`: one reading of the files above. `Option`s: `WithEnv(bool)`; `WithDirs(config, cache, osRelease)` reads another config home, cache home and os-release (an empty string keeps the default), for tests.
 - `WatchDesktop(ctx, fn, options...) error`: watches `shell.json`, `theme.json`, `matugen.json` and `colors.json` (their parent directories, with inotify; a directory that appears is picked up), coalesces events over 150 ms so an atomic replace reads once, and calls `fn` only when the reading changed (`Desktop.Equal`), so the daemon's other `shell.json` writes call nothing. It runs always, not only while following, and returns nil when `ctx` ends. It does not call `fn` for its first reading: take that from `ReadDesktop`. `fn` runs on the watcher's goroutine. Linux only; elsewhere it returns an error.
 - `Desktop.RolesFor(design) Roles`: `Lithic.rolesFor`, the roles another design would wear now, for a preview. `Desktop.Equal(other) bool`.
-- `Material(Palette, Look) Roles`: `Lithic.qml`'s `_materialFrom`. Ground, stone2 and slab are `surface`; stone1, stone3, stone4 and field are `surfaceContainerLow`, `surfaceContainer`, `surfaceContainerHigh` and `surfaceContainerHighest`; vein and edge `outlineVariant` and `outline`; fg and fg2 `onSurface` and `onSurfaceVariant`, fg3 `onSurfaceVariant` 22 % toward `surface`; sel and onSel `primary` and `onPrimary`; gold, goldInk and onGold `tertiary` and `onTertiary`; jasper `error`; container and onContainer `secondaryContainer` and `onSecondaryContainer`. A role the palette lacks keeps the toned ladder's, and scrim, the minerals and the mineral fields stay toned, so contrast and tint reach only those in the round designs.
+- `Material(Palette, Look) Roles`: `Lithic.qml`'s `_materialFrom`. Ground, stone2 and slab are `surface`; stone1, stone3, stone4 and field are `surfaceContainerLow`, `surfaceContainer`, `surfaceContainerHigh` and `surfaceContainerHighest`; vein and edge `outlineVariant` and `outline`; fg and fg2 `onSurface` and `onSurfaceVariant`, fg3 `onSurfaceVariant` 22 % toward `surface`. One accent: sel and gold are `primary`, onSel and onGold `onPrimary`. Container, accentContainer and primaryContainer are the `secondaryContainer`, `tertiaryContainer` and `primaryContainer` pairs; the inverse roles are snackbars and tooltips; jasper is `error`. A role the palette lacks keeps the toned ladder's, and scrim, the minerals and the mineral fields stay toned, so contrast and tint reach only those in the round designs.
+- `Roles.Paint(paint) color.NRGBA`: the colour behind one `paint` value of a style file, such as `th.R.Paint(th.Spec().Paint.Card)`.
 - `Planes`: `Side`, `Pane`, `PaneStroke`, `Card`, `CardStroke`; a transparent stroke is the zero colour. `Roles.Planes(design) Planes` is `Lithic.planes`: Lithic lays ground, stone2 and slab with vein hairlines; Material ground, stone1 and stone3 with no lines; Adwaita stone3 for the side, ground for the pane and stone4 for cards; Fluent ground, stone3 and stone4 with a vein pane stroke and the vein at 0.7 round cards. A host fills its window with `Side` and lays the rest through `kit.Pane` and the slab painters, which read these planes; never pick a `Stone` for a plane by hand.
 - `Mode`: `Dark` (the zero value and the default), `Light`, `Follow`. `Mode.String()` gives `dark`, `light` or `follow`.
 - `ParseMode(name) (Mode, error)`: reads `dark`, `light` or `follow`; an empty name is `Dark`, an unknown one is `Dark` and an error.
@@ -108,6 +109,7 @@ Dark and light are the signature tables as they stand, with the edition's colour
 
 - `Style`: `Lithic` (the zero value), `Material`, `Adwaita`, `Fluent`. `Parse(name) (Style, bool)` reads the names `shell.json` writes (an unknown name is Lithic and false); `Style.String()` writes them.
 - `Profile`: `Round`, `Scale`, `Pill`, `Max` (dp) and `Desktop` (the style wears the desktop's palette). `Style.Profile()` is `Lithic.designs`: Lithic cut, 1, 0, 16, own palette; Material round, 2.6, 56, 28; Adwaita round, 1.6, 26, 14; Fluent round, 0.75, 22, 8.
+- `For(style) *Spec`: one style file as Go values: `Corner`, `Paint`, `Look`, `Size`, `Alpha`, `Motion`, `Spring`, `Shadow` and `Type`, generated into `styles.go` by `go run ./cmd/lithic-tokens`. A widget reads it as `th.Spec()` and never compares a style's name: `Look.Engraved` asks for Lithic's ornaments, `Look.Layer` for the round styles' state layers.
 - `Style.Corner(cut, width, height) float32` is `Lithic.cornerRadius`, in dp: the cut itself in Lithic and for a cut of 0 or less; in a round style, a shape whose shorter side is at most `Pill` is a pill (half that side), a larger one gets `cut * Scale`, never past `Max` or half the shorter side.
 
 ## Fonts
@@ -116,9 +118,9 @@ Dark and light are the signature tables as they stand, with the edition's colour
 
 ## Symbols
 
-`symbols` holds Material Symbols Sharp as IconVG data, outline at weight 400. Each exported `[]byte` is named after its symbol in CamelCase (`expand_more` is `symbols.ExpandMore`); a symbol listed with `fill` also has a filled `...Fill` variant (`symbols.SettingsFill`) for the current navigation destination. Draw one with `kit.Icon(symbols.Search)`, built once and kept, never per frame.
+`symbols` holds Material Symbols as IconVG data, outline at weight 400, in two drawings: Sharp for Lithic and Rounded for the other styles. The exported values are the Sharp ones; the kit swaps in the Rounded drawing by `look.icons`, and an app that lays an icon out itself asks with `kit.IconIn(th, icon)`. Each exported `[]byte` is named after its symbol in CamelCase (`expand_more` is `symbols.ExpandMore`); a symbol listed with `fill` also has a filled `...Fill` variant (`symbols.SettingsFill`) for the current navigation destination. Draw one with `kit.Icon(symbols.Search)`, built once and kept, never per frame.
 
-To add a symbol, put its name in `symbols/list.txt` and run `go run ./cmd/lithic-symbols` here; `-check` reports a stale `symbols.go`. The generator fetches the official SVGs at a pinned upstream commit and caches them under `/dev/shm/lithic-symbols`. Material Symbols are Apache-2.0; `symbols/LICENSE` and `symbols/NOTICE` carry the license and provenance.
+To add a symbol, put its name in `symbols/list.txt` and run `go run ./cmd/lithic-symbols` here; `-check` reports a stale `symbols.go` or `rounded.go`. The generator fetches the official SVGs at a pinned upstream commit and caches them under `/dev/shm/lithic-symbols`. Material Symbols are Apache-2.0; `symbols/LICENSE` and `symbols/NOTICE` carry the license and provenance.
 
 ## Theme API
 
@@ -172,26 +174,24 @@ Keep these Gio details in mind:
 
 ## Parts in the four designs
 
-A part takes the design from the theme (`th.Design`, set by `theme.NewFor`).
-The host passes the Lithic cut and the library draws the design's corner and
-planes; colours stay the desktop's choice. The gallery's `designs` page shows
-every row of this table side by side.
+A part takes its style from the theme (`th.Design`, set by `theme.NewFor`) and
+reads every corner, colour, size and time from that style's file through
+`th.Spec()`. [styles.md](../../styles.md#what-an-app-names) names the parts, and each
+style's `components.md` says what they look like. The gallery shows them all:
+`go run . --design material --page controls` in `examples/gio`.
 
-| Part | Lithic | Material | Adwaita | Fluent |
-|---|---|---|---|---|
-| Window ground (`Planes().Side`) | `ground` | `ground` | `stone3` | `ground` |
-| `Pane` (page) | `stone2`, the paper, in a `vein` hairline; cut 8 | `stone1`, no line, rounded | `ground`, no line, rounded | `stone3` in a `vein` outline, rounded |
-| `SlabContent`, `SlabSurface` (a plain slab) | the paper in a `vein` hairline, cut 8 | `stone3` card, no line | `stone4` card, no line | `stone4` card, `vein` at 0.7 outline |
-| `OutlinedSlabContent`, `SlabOutline` | a `vein` hairline, cut 8 | a `vein` hairline, round | a `vein` hairline, round | a `vein` hairline, round |
-| `Tablet` | square `stone2` plane, notch, blade at the foot | a pill row, no plane, tone dot, round line | a row with radius 10, no plane, tone dot, round line | a row with radius 5, no plane, tone dot, round line |
-| Selection (`Tablet`, `RowList`, a host's row) | the `Select()` wash, square | the `Select()` wash, a pill | the `Select()` wash, round | the `Select()` wash, round |
-| `ToneMark` | a notch at the corner | a dot inside the corner | a dot inside the corner | a dot inside the corner |
-| `BladeMeter`, `BladeProgress`, `FillBlade` | square track, 45 degree blade, gold tick | round track and bar, gold dot | round track and bar, gold dot | round track and bar, gold dot |
-| `FieldSurface` (44 tall, standard cut) | cut 8 | a pill | radius 13 | radius 6 |
-| `Keycap` | cut 3 plate | a pill | a pill | radius 2 |
+What a host does:
 
-Radii are `design.Style.Corner` of the cut at scale 1: a shape whose shorter
-side is within the design's pill size (56, 26, 22) is a pill.
+- Set `SettingRow.First` and `SettingRow.Last` on a group's first and last
+  rows. Material, Adwaita and Fluent round a group by its ends.
+- Shape a card, chip or panel of your own with `kit.FillPart` and
+  `kit.StrokePart`, which take a value of `th.Spec().Corner`. `kit.Fill` and
+  `kit.Stroke` take a Lithic cut and turn it into the style's nearest step.
+- Make such a card answer with `kit.PressPlane`: `Wash` under the content
+  draws the style's hover, press and ripple, `Ring` over it the focus ring.
+- Give a floating panel `kit.OverlaySurface` (as a menu) or
+  `kit.DialogSurface` (as a dialog): fill, line, corner and shadow.
+- Pass an icon you lay out yourself through `kit.IconIn`.
 
 ## Foundation reference
 
@@ -216,7 +216,7 @@ side is within the design's pill size (56, 26, 22) is a pill.
 | `Blade` | Draws a bar with a 45 degree leading edge. Lithic's bar, angular in every design; use `FillBlade` for a bar that follows the design. |
 | `FillBlade` | `FillBlade(gtx, th, bounds, ink)` fills the measured part of a meter or a progress line in the theme's design: `Blade` in Lithic, round ends in the round designs. For the track, `Fill` a bar at most 22 tall with any cut above 0: a round design closes it into round ends. |
 | `FieldSurface` | `FieldSurface(gtx, th, bounds, cut, fill, focus, invalid)` paints the surface every kit field shares, for a host's own field (a composer, a multi-line editor, a select): `fill` (the `field` role, or it under a hover wash) with an `edge` hairline that turns `fg2` as `focus` goes from 0 to 1 and `jasper` while `invalid`; the corners follow the design from `cut` and a disabled context fades both. |
-| `Flake` | `Flake(gtx, th, tone, fraction, size)` draws idle, filled, or partially becoming state. |
+| `Flake` | `Flake(gtx, th, tone, fraction, size)` draws idle, filled, or partially becoming state: a parallelogram in Lithic, a dot or ring in the round styles. |
 | `Hatch` | Engraves clipped 45 degree lines across a supplied `clip.PathSpec`. |
 | `FocusRingAlpha`, `FocusRing` | Draw the shared keyboard-focus ring around the supplied bounds and cut, as `FocusRing.qml`: a gap of 2 outside the control, 2 wide, with the cut grown by 2, rounded in a round design. |
 

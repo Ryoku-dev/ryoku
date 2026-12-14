@@ -71,6 +71,8 @@ Item {
         }
 
         function test_trackOnASlabIsUnchanged() {
+            if (Lithic.style.look.layer)
+                skip("Lithic's own look");
             const colours = column(onSlab);
             verify(colours.some(c => Qt.colorEqual(c, Lithic.field)), "the track is field on a slab");
             compare(colours.filter(c => Qt.colorEqual(c, Lithic.edge)).length, 0, "no hairline on a slab");

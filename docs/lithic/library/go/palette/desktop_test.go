@@ -151,8 +151,9 @@ func TestShellSettings(t *testing.T) {
 	if d.Look != (Look{Contrast: High, Tint: TintMedium}) {
 		t.Fatalf("look = %+v", d.Look)
 	}
-	if d.Roles != FromPalette(Palette{Dark: true, Source: "signature"}, d.Look) {
-		t.Fatal("adwaita on Ryoku's colours is not the high-contrast signature")
+	assertOwn(t, d.Roles, "darkHigh", "")
+	if d.RolesFor(design.Lithic) != FromPalette(Palette{Dark: true, Source: "signature"}, d.Look) {
+		t.Fatal("Lithic on Ryoku's colours is not the high-contrast signature")
 	}
 
 	h.shell(t, map[string]any{"theme": map[string]any{"design": "bauhaus", "contrast": "max", "tint": "loud", "motion": "no"}})
@@ -175,7 +176,7 @@ func TestWallpaperColoursFollow(t *testing.T) {
 		t.Fatal("Lithic on the wallpaper is not the toned ladder")
 	}
 	for _, style := range []design.Style{design.Material, design.Adwaita, design.Fluent} {
-		if d.RolesFor(style) != Material(wallpaperPalette, Look{Tint: TintLow}) {
+		if d.RolesFor(style) != veiled(Material(wallpaperPalette, Look{Tint: TintLow}), design.For(style).Alpha.ScrimDark) {
 			t.Fatalf("%s on the wallpaper does not wear the Material roles", style)
 		}
 	}
@@ -212,9 +213,9 @@ func TestDesignWearsTheDesktopPalette(t *testing.T) {
 		"sel":         {d.Roles.Sel, roles["primary"]},
 		"onSel":       {d.Roles.OnSel, roles["onPrimary"]},
 		"onSel2":      {d.Roles.OnSel2, Mix(roles["onPrimary"], roles["primary"], tokens.AlphaOnSel2)},
-		"gold":        {d.Roles.Gold, roles["tertiary"]},
-		"goldInk":     {d.Roles.GoldInk, roles["tertiary"]},
-		"onGold":      {d.Roles.OnGold, roles["onTertiary"]},
+		"gold":        {d.Roles.Gold, roles["primary"]},
+		"goldInk":     {d.Roles.GoldInk, roles["primary"]},
+		"onGold":      {d.Roles.OnGold, roles["onPrimary"]},
 		"jasper":      {d.Roles.Jasper, roles["error"]},
 		"container":   {d.Roles.Container, roles["secondaryContainer"]},
 		"onContainer": {d.Roles.OnContainer, roles["onSecondaryContainer"]},
@@ -267,9 +268,10 @@ func TestUnfollowedWallpaper(t *testing.T) {
 	if d.Mode != Follow || d.Palette.Source != "signature" || len(d.Palette.Roles) != 0 {
 		t.Fatalf("desktop = %+v", d)
 	}
-	// no surface to wear: Fluent falls back to Lithic's ladder, the signature
-	if d.Roles != Signature(true) {
-		t.Fatal("fluent with the wallpaper unfollowed is not the signature")
+	// no surface to wear: Fluent falls back to Ryoku's own colours
+	assertOwn(t, d.Roles, "dark", "")
+	if d.RolesFor(design.Lithic) != Signature(true) {
+		t.Fatal("Lithic with the wallpaper unfollowed is not the signature")
 	}
 }
 
@@ -300,8 +302,40 @@ func TestEditionAccentOnRyokuColours(t *testing.T) {
 	h.shell(t, map[string]any{"theme": map[string]any{"design": "material"}})
 	want, _ := parseColor(tokens.Edition["fedora"])
 	d := h.read(t)
-	assertColor(t, "edition gold", d.Roles.Gold, want)
+	assertOwn(t, d.Roles, "dark", "fedora")
 	assertColor(t, "edition gold as Lithic", d.RolesFor(design.Lithic).Gold, want)
+}
+
+// assertOwn checks that r wears colours.json's table for key, with edition's changes over it.
+func assertOwn(t *testing.T, r Roles, key, edition string) {
+	t.Helper()
+	want := colorTable(design.Colours[key])
+	for role, value := range colorTable(design.EditionColours[edition+" "+key]) {
+		want[role] = value
+	}
+	if r.Source != "signature" {
+		t.Errorf("%s source = %q", key, r.Source)
+	}
+	for name, pair := range map[string][2]color.NRGBA{
+		"ground":             {r.Ground, want["surface"]},
+		"stone4":             {r.Stone4, want["surfaceContainerHigh"]},
+		"fg":                 {r.Fg, want["onSurface"]},
+		"sel":                {r.Sel, want["primary"]},
+		"gold":               {r.Gold, want["primary"]},
+		"goldInk":            {r.GoldInk, want["primaryInk"]},
+		"onGold":             {r.OnGold, want["onPrimary"]},
+		"container":          {r.Container, want["secondaryContainer"]},
+		"secondary":          {r.Secondary, want["secondary"]},
+		"secondaryInk":       {r.SecondaryInk, want["onSecondary"]},
+		"accentContainer":    {r.AccentContainer, want["tertiaryContainer"]},
+		"accentContainerInk": {r.AccentContainerInk, want["onTertiaryContainer"]},
+		"primaryContainer":   {r.PrimaryContainer, want["primaryContainer"]},
+		"inverse":            {r.Inverse, want["inverseSurface"]},
+		"inverseInk":         {r.InverseInk, want["inverseOnSurface"]},
+		"inverseAccent":      {r.InverseAccent, want["inversePrimary"]},
+	} {
+		assertColor(t, key+" "+name, pair[0], pair[1])
+	}
 }
 
 func TestEnvironmentOverrides(t *testing.T) {
@@ -315,9 +349,7 @@ func TestEnvironmentOverrides(t *testing.T) {
 	if d.Mode != Light || d.Colours != Ryoku || d.Look != (Look{}) || d.Design != design.Fluent {
 		t.Fatalf("forced = %+v", d)
 	}
-	if d.Roles != Signature(false) {
-		t.Fatal("forced light is not the light signature")
-	}
+	assertOwn(t, d.Roles, "light", "")
 
 	t.Setenv("LITHIC_MODE", "follow")
 	t.Setenv("LITHIC_DESIGN", "nope")
@@ -338,6 +370,12 @@ func TestEnvironmentOverrides(t *testing.T) {
 	}
 }
 
+// veiled is r with a style's own alpha on the veil under a dialog.
+func veiled(r Roles, alpha float32) Roles {
+	r.Scrim.A = alphaByte(alpha)
+	return r
+}
+
 func TestHostPalette(t *testing.T) {
 	h := newHome(t)
 	h.colors(t, materialRoles(true))
@@ -352,7 +390,7 @@ func TestHostPalette(t *testing.T) {
 		t.Fatalf("palette = %+v", d.Palette)
 	}
 	hostPalette := Palette{Roles: hexRoles(t, materialRoles(false)), Dark: false, Source: "host"}
-	if d.Roles != Material(hostPalette, Look{}) {
+	if d.Roles != veiled(Material(hostPalette, Look{}), design.For(design.Adwaita).Alpha.ScrimLight) {
 		t.Fatal("adwaita does not wear the host's roles")
 	}
 	if got, want := d.RolesFor(design.Lithic), rolesFrom(hostPalette, Look{}, true); got != want {
@@ -366,7 +404,7 @@ func TestHostPalette(t *testing.T) {
 	}
 }
 
-func TestPlanesAreLithicQML(t *testing.T) {
+func TestPlanesReadTheStyleFiles(t *testing.T) {
 	r := Material(Palette{Roles: hexRoles(t, materialRoles(true)), Dark: true, Source: "wallpaper"}, Look{})
 	clear := color.NRGBA{}
 	for _, test := range []struct {
@@ -374,7 +412,7 @@ func TestPlanesAreLithicQML(t *testing.T) {
 		want  Planes
 	}{
 		{design.Lithic, Planes{r.Ground, r.Stone2, r.Vein, r.Slab, r.Vein}},
-		{design.Material, Planes{r.Ground, r.Stone1, clear, r.Stone3, clear}},
+		{design.Material, Planes{r.Stone3, r.Ground, clear, r.Stone3, clear}},
 		{design.Adwaita, Planes{r.Stone3, r.Ground, clear, r.Stone4, clear}},
 		{design.Fluent, Planes{r.Ground, r.Stone3, r.Vein, r.Stone4, WithAlpha(r.Vein, 0.7)}},
 	} {
@@ -382,8 +420,10 @@ func TestPlanesAreLithicQML(t *testing.T) {
 			t.Errorf("%s planes = %+v, want %+v", test.style, got, test.want)
 		}
 	}
-	if got := r.Planes(design.Fluent).CardStroke.A; got != 179 {
-		t.Errorf("fluent card stroke alpha = %d, want 179", got)
+	light := r
+	light.Dark = false
+	if got := light.Planes(design.Adwaita); got.Pane != r.Stone1 || got.Card != r.Ground {
+		t.Errorf("adwaita light planes = %+v, want the light halves", got)
 	}
 }
 

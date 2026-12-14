@@ -91,7 +91,7 @@ Item {
             for (const s of samples) {
                 compare(s.x, first.x, "the list never moves sideways while it enters");
                 compare(s.w, firstWidth, "the list never changes width while it enters");
-                verify(Math.abs(s.y - first.y) <= LithicTokens.size.popoverEnterTravel,
+                verify(Math.abs(s.y - first.y) <= Lithic.style.size.popoverEnterTravel,
                        "the list only slides the enter travel, from " + s.y + " to " + first.y);
             }
             const field = firstPlace.mapToItem(host, 0, firstPlace.height);
@@ -136,7 +136,7 @@ Item {
                 compare(mode.opened, false);
             }
 
-            const arrow = mode.width - LithicTokens.size.pickerInset - LithicTokens.size.pickerArrow / 2;
+            const arrow = mode.width - Lithic.style.size.pickerInset - Lithic.style.size.pickerArrow / 2;
             for (const [x, hold] of [[mode.width / 2, 60], [arrow, LithicTokens.motion.dropdownOut + 100]]) {
                 openMenu();
                 mousePress(mode, x, mode.height / 2, Qt.LeftButton);

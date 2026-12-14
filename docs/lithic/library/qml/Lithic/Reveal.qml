@@ -22,14 +22,14 @@ SequentialAnimation {
     }
 
     PauseAnimation {
-        duration: reveal.order * LithicTokens.motion.revealStagger
+        duration: reveal.order * Lithic.style.motion.revealStagger
     }
     ParallelAnimation {
         NumberAnimation {
             target: reveal.item
             property: "opacity"
             to: 1
-            duration: LithicTokens.motion.navigate
+            duration: Lithic.style.motion.navigate
             easing.type: Easing.BezierSpline
             easing.bezierCurve: Lithic.curve
         }
@@ -37,7 +37,7 @@ SequentialAnimation {
             target: reveal.shift
             property: "y"
             to: 0
-            duration: LithicTokens.motion.navigate
+            duration: Lithic.style.motion.navigate
             easing.type: Easing.BezierSpline
             easing.bezierCurve: Lithic.curve
         }

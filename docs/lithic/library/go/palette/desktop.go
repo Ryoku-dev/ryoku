@@ -201,15 +201,27 @@ func readDesktop(c readConfig) Desktop {
 	return d
 }
 
-// RolesFor is Lithic.rolesFor (Lithic.qml:723-736): the roles style s would wear now, for
-// the style in use or a preview of another. Ryoku's colours are the signature in every
-// style; the desktop's colours are the toned ladder in Lithic and the palette's own
-// Material roles (Material) in the round styles.
+// RolesFor is Lithic.rolesFor: the roles style s would wear now, for the style in use or a
+// preview of another. Lithic paints Ryoku's colours from its signature and dyes its own
+// ladder with the desktop's. The round styles set planes apart by tone, so they take Material
+// roles: the desktop's as they are, or Ryoku's colours computed the same way (colours.json).
 func (d Desktop) RolesFor(s design.Style) Roles {
-	if _, ok := d.Palette.Roles["surface"]; ok && s.Profile().Desktop && d.Mode == Follow {
-		return Material(d.Palette, d.Look)
+	if !design.For(s).Desktop {
+		return rolesFrom(d.Palette, d.Look, d.Palette.Source != "signature")
 	}
-	return rolesFrom(d.Palette, d.Look, d.Palette.Source != "signature")
+	p := d.Palette
+	if _, ok := p.Roles["surface"]; !ok || d.Mode != Follow {
+		p = own(p, d.Look)
+	}
+	r := Material(p, d.Look)
+	// the veil under a dialog is the style's own
+	veil := design.For(s).Alpha.ScrimLight
+	if r.Dark {
+		veil = design.For(s).Alpha.ScrimDark
+	}
+	r.Scrim.A = 255
+	r.Scrim = WithAlpha(r.Scrim, veil)
+	return r
 }
 
 // Equal reports whether two readings ask for the same look.

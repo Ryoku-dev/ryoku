@@ -3,6 +3,7 @@ import QtQuick.Templates as T
 
 T.SpinBox {
     id: root
+    readonly property var _s: Lithic.styleOf(root)
 
     property string unit: ""
     property string previewState: ""
@@ -60,12 +61,12 @@ T.SpinBox {
         return plain
     }
     focusPolicy: Qt.StrongFocus
-    implicitWidth: LithicTokens.size.iconPlaqueSmall * 2
-                   + LithicTokens.size.stepperGap * 2
+    implicitWidth: root._s.size.iconPlaqueSmall * 2
+                   + root._s.size.stepperGap * 2
                    + LithicTokens.space.s2 * 2
                    + root._valueWidth
-                   + (unit.length > 0 ? LithicTokens.size.stepperUnitGap + unitLabel.implicitWidth : 0)
-    implicitHeight: LithicTokens.size.iconPlaqueSmall
+                   + (unit.length > 0 ? root._s.size.stepperUnitGap + unitLabel.implicitWidth : 0)
+    implicitHeight: root._s.size.iconPlaqueSmall
     opacity: enabled ? 1 : Lithic.disabledOpacity
 
     Accessible.role: Accessible.SpinBox
@@ -91,8 +92,8 @@ T.SpinBox {
         property bool facePressed: false
         property bool faceFocused: false
 
-        implicitWidth: LithicTokens.size.iconPlaqueSmall
-        implicitHeight: LithicTokens.size.iconPlaqueSmall
+        implicitWidth: root._s.size.iconPlaqueSmall
+        implicitHeight: root._s.size.iconPlaqueSmall
         opacity: faceEnabled ? 1 : Lithic.disabledOpacity
 
         FocusRing {
@@ -101,27 +102,29 @@ T.SpinBox {
             width: parent.width + outset * 2
             height: parent.height + outset * 2
             keyboardFocusVisible: parent.faceFocused
-            cut: LithicTokens.cut.small
+            part: "iconButton"
         }
 
         CutRect {
             anchors.fill: parent
-            fill: parent.faceHovered ? Lithic.hoverInk(Lithic.fg2) : "transparent"
-            cut: LithicTokens.cut.small + (parent.facePressed ? Lithic.pressCutGrow : 0)
+            fill: Lithic.stateFill("transparent", Lithic.paint("iconInk", root._s), parent.faceHovered, parent.facePressed)
+            part: "iconButton"
+            partTo: "iconButtonPress"
+            morph: parent.facePressed ? 1 : 0
 
             ChiselColorBehavior on fill {
-                duration: parent.faceHovered ? LithicTokens.motion.hoverIn : LithicTokens.motion.hoverOut
+                duration: parent.faceHovered ? Lithic.style.motion.hoverIn : Lithic.style.motion.hoverOut
             }
-            ChiselNumberBehavior on cut { duration: LithicTokens.motion.press }
+            ChiselNumberBehavior on morph { duration: Lithic.style.motion.press }
         }
 
         Glyph {
             anchors.centerIn: parent
-            width: LithicTokens.size.iconPlaqueIconSmall
+            width: root._s.size.iconPlaqueIconSmall
             height: width
             name: parent.glyph
-            ink: Lithic.fg2
-            size: LithicTokens.size.iconPlaqueIconSmall
+            ink: Lithic.paint("iconInk", root._s)
+            size: root._s.size.iconPlaqueIconSmall
         }
     }
 
@@ -134,10 +137,9 @@ T.SpinBox {
         Accessible.ignored: !root.editable
 
         FieldSurface {
-            x: LithicTokens.size.iconPlaqueSmall + LithicTokens.size.stepperGap
+            x: root._s.size.iconPlaqueSmall + root._s.size.stepperGap
             width: Math.max(0, parent.width - x * 2)
             height: parent.height
-            restCut: LithicTokens.cut.small
             focused: valueInput.activeFocus || (root.editable && root._focusActive)
         }
 
@@ -145,7 +147,7 @@ T.SpinBox {
             id: valueLabel
             anchors.centerIn: parent
             anchors.horizontalCenterOffset: root.unit.length > 0
-                                            ? -(LithicTokens.size.stepperUnitGap + unitLabel.implicitWidth) / 2
+                                            ? -(root._s.size.stepperUnitGap + unitLabel.implicitWidth) / 2
                                             : 0
             visible: !root.editable
             text: root.displayText
@@ -200,7 +202,7 @@ T.SpinBox {
         Label {
             id: unitLabel
             anchors.left: valueLabel.right
-            anchors.leftMargin: root.unit.length > 0 ? LithicTokens.size.stepperUnitGap : 0
+            anchors.leftMargin: root.unit.length > 0 ? root._s.size.stepperUnitGap : 0
             anchors.verticalCenter: valueLabel.verticalCenter
             visible: root.unit.length > 0
             text: root.unit

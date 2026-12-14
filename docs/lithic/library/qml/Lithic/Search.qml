@@ -7,6 +7,7 @@ T.TextField {
     property string glyph: "search"
     property string shortcutHint: ""
     property string previewState: ""
+    readonly property var _s: Lithic.styleOf(root)
     property string accessibleName: Lithic.tr("Search")
 
     readonly property bool _hoverActive: enabled && (hovered || previewState === "hover")
@@ -15,20 +16,20 @@ T.TextField {
 
     hoverEnabled: true
     focusPolicy: Qt.StrongFocus
-    implicitWidth: LithicTokens.size.searchWidth
-    implicitHeight: LithicTokens.size.searchHeight
-    leftPadding: LithicTokens.size.searchLeading
+    implicitWidth: root._s.size.searchWidth
+    implicitHeight: root._s.size.searchHeight
+    leftPadding: root._s.size.searchLeading
     rightPadding: text.length > 0
-                  ? LithicTokens.size.searchClear + LithicTokens.size.searchClearInset * 2
-                  : (shortcutHint.length > 0 ? hintLabel.implicitWidth + LithicTokens.size.searchIconInset : LithicTokens.size.textFieldInset)
+                  ? LithicTokens.size.searchClear + root._s.size.searchClearInset * 2
+                  : (shortcutHint.length > 0 ? hintLabel.implicitWidth + root._s.size.searchIconInset : root._s.size.textFieldInset)
     verticalAlignment: TextInput.AlignVCenter
     color: Lithic.fg
-    placeholderTextColor: Lithic.fg3
+    placeholderTextColor: _s.look.engraved ? Lithic.fg3 : Lithic.fg2
     selectionColor: Lithic.sel
     selectedTextColor: Lithic.onSel
-    font.family: Lithic.type.body.family
-    font.pixelSize: Lithic.type.body.pixelSize
-    font.weight: Lithic.type.body.weight
+    font.family: Lithic.typeStyle("body", _s).family
+    font.pixelSize: Lithic.typeStyle("body", _s).pixelSize
+    font.weight: Lithic.typeStyle("body", _s).weight
     opacity: enabled ? 1 : Lithic.disabledOpacity
 
     Accessible.role: Accessible.EditableText
@@ -46,19 +47,21 @@ T.TextField {
     }
 
     background: FieldSurface {
+        part: "search"
+        partTo: ""
         hovered: root._hoverActive
         pressed: root._pressActive
         focused: root._focusActive
     }
 
     Glyph {
-        x: LithicTokens.size.searchIconInset
+        x: root._s.size.searchIconInset
         anchors.verticalCenter: parent.verticalCenter
-        width: LithicTokens.size.searchIcon
+        width: root._s.size.searchIcon
         height: width
         name: root.glyph
         ink: Lithic.fg2
-        size: LithicTokens.size.searchIcon
+        size: root._s.size.searchIcon
     }
 
     // the template draws no placeholder of its own
@@ -76,7 +79,7 @@ T.TextField {
     Label {
         id: hintLabel
         anchors.right: parent.right
-        anchors.rightMargin: LithicTokens.size.textFieldInset
+        anchors.rightMargin: root._s.size.textFieldInset
         anchors.verticalCenter: parent.verticalCenter
         visible: root.text.length === 0 && root.shortcutHint.length > 0
         text: root.shortcutHint
@@ -86,7 +89,7 @@ T.TextField {
 
     IconPlaque {
         anchors.right: parent.right
-        anchors.rightMargin: LithicTokens.size.searchClearInset
+        anchors.rightMargin: root._s.size.searchClearInset
         anchors.verticalCenter: parent.verticalCenter
         visible: root.text.length > 0
         small: true

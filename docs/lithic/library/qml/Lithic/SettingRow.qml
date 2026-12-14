@@ -3,6 +3,7 @@ import QtQuick.Templates as T
 
 T.AbstractButton {
     id: root
+    readonly property var _s: Lithic.styleOf(root)
 
     property alias title: root.text
     property string detail: ""
@@ -13,6 +14,30 @@ T.AbstractButton {
     property bool stacked: false
     property bool topAligned: false
     property bool first: false
+    // the foot of its group: found from the rows beside it, or said by a host that wraps each row
+    property bool last: {
+        const rows = parent ? parent.children : [];
+        let after = false;
+        for (let index = 0; index < rows.length; ++index) {
+            if (rows[index] === root)
+                after = true;
+            else if (after && rows[index].lithicRow === true && rows[index].visible)
+                return false;
+        }
+        return true;
+    }
+    // what Lithic.inRow looks for: the controls inside draw their row size
+    readonly property bool lithicRow: true
+    readonly property bool _ruled: root._s.look.rows === "ruled"
+    // the slab this row stands in: its rows run over the slab's inset, so their words keep in
+    // line with everything else in it
+    property Item _slab: null
+    // where it stands in a run of rows, set by the slab
+    property bool _heads: true
+    property bool _foots: true
+    readonly property real _bleed: _ruled || !_slab ? 0 : _slab.rowGroup ? _slab.inset : LithicTokens.space.s2
+    readonly property real _side: _ruled || _slab ? 0 : root._s.size.rowInset
+    readonly property real _foot: _ruled ? 0 : root._s.size.rowPadding
     property color plane: Lithic.slab
     property string previewState: ""
     default property alias control: controlHost.data
@@ -21,7 +46,7 @@ T.AbstractButton {
     signal activated()
 
     readonly property bool _available: unavailable.length === 0
-    readonly property real _gap: first ? 0 : LithicTokens.size.settingsRowGap
+    readonly property real _gap: first ? 0 : _slab && _heads && !_ruled ? LithicTokens.space.s3 : root._s.size.settingsRowGap
     readonly property bool _hoverActive: (activatable || stacked) && _available && (hovered || previewState === "hover")
     readonly property bool _pressActive: activatable && _available && (down || previewState === "pressed")
     // A stacked group's keyboard ring encloses its child controls too.
@@ -41,23 +66,24 @@ T.AbstractButton {
     }
     readonly property bool _resetShown: hovered || _focusWithin
                                         || previewState === "hover" || previewState === "focus"
-    readonly property real _resetSlot: changed ? LithicTokens.size.iconPlaqueSmall + LithicTokens.space.s2 : 0
-    readonly property real _textWidth: Math.max(0, width - (stacked ? 0
-        : _resetSlot + controlHost.width + (controlHost.width > 0 ? LithicTokens.space.s4 : 0)))
+    readonly property real _resetSlot: changed ? root._s.size.iconPlaqueSmall + LithicTokens.space.s2 : 0
+    readonly property real _textWidth: Math.max(0, width - _side * 2 - (stacked ? 0
+        : _resetSlot + controlHost.width + (controlHost.width > 0 ? (_ruled ? LithicTokens.space.s4 : root._s.size.rowControlGap) : 0)))
     readonly property real _copyHeight: Math.max(copy.implicitHeight,
-        changed && stacked ? LithicTokens.size.iconPlaqueSmall : 0)
+        changed && stacked ? root._s.size.iconPlaqueSmall : 0)
+    readonly property real _rowMin: _ruled ? root._s.size.factsRowHeight : root._s.size.rowHeight
     readonly property real _boxHeight: stacked
-        ? Math.max(LithicTokens.size.factsRowHeight, _copyHeight + LithicTokens.space.s3 + controlHost.height)
-        : Math.max(LithicTokens.size.factsRowHeight, copy.implicitHeight, controlHost.height,
-                   changed ? LithicTokens.size.iconPlaqueSmall : 0)
+        ? Math.max(_rowMin, _copyHeight + LithicTokens.space.s3 + controlHost.height + _foot * 2)
+        : Math.max(_rowMin, copy.implicitHeight + _foot * 2, controlHost.height + (_ruled ? 0 : LithicTokens.space.s2 * 2),
+                   changed ? root._s.size.iconPlaqueSmall : 0)
     // ink over whatever the row lies on: the same tone as mixing it into `plane`, and still
     // right on a dialog or a toned slab
-    readonly property color _hoverFill: Lithic.alpha(Lithic.fg, LithicTokens.alpha.hoverPlane)
+    readonly property color _hoverFill: Lithic.alpha(Lithic.fg, Lithic.style.alpha.hoverPlane)
     property real _spot: 0
 
     hoverEnabled: true
     focusPolicy: activatable ? Qt.StrongFocus : Qt.NoFocus
-    implicitWidth: LithicTokens.size.settingsMediumMax
+    implicitWidth: root._s.size.settingsMediumMax
     implicitHeight: _gap + _boxHeight
     leftPadding: 0
     rightPadding: 0
@@ -94,7 +120,23 @@ T.AbstractButton {
         if (!Lithic.reduceMotion)
             spotFade.start();
     }
-    Component.onCompleted: if (highlighted) highlightedChanged()
+    Component.onCompleted: {
+        _findSlab();
+        if (highlighted)
+            highlightedChanged();
+    }
+    Component.onDestruction: if (_slab) _slab._leave(root)
+    onVisibleChanged: if (_slab) Qt.callLater(_slab._arrange)
+    // a column seats its rows after it says how tall it is
+    onYChanged: if (_slab) Qt.callLater(_slab._arrange)
+    function _findSlab() {
+        for (let item = parent; item; item = item.parent)
+            if (item.lithicSlab === true) {
+                _slab = item;
+                item._enter(root);
+                return;
+            }
+    }
 
     // a reset hides its own button and a hidden item keeps the keys, so they move on to the row's control
     onChangedChanged: if (!changed && resetPlaque.activeFocus) _leaveReset()
@@ -123,23 +165,52 @@ T.AbstractButton {
         property: "_spot"
         from: 1
         to: 0
-        duration: LithicTokens.motion.highlight
+        duration: Lithic.style.motion.highlight
         easing.type: Easing.BezierSpline
         easing.bezierCurve: Lithic.curve
     }
 
     background: Item {
         Rectangle {
-            visible: !root.first
+            visible: !root.first && root._ruled
             x: 0
-            y: Math.floor((root._gap - LithicTokens.size.hairline) / 2)
+            y: Math.floor((root._gap - root._s.size.hairline) / 2)
             width: root.width
-            height: LithicTokens.size.hairline
+            height: root._s.size.hairline
             color: Lithic.vein
+        }
+
+        RowPlane {
+            visible: !root._ruled
+            x: -root._bleed
+            y: root._gap
+            width: root.width + root._bleed * 2
+            height: root._boxHeight
+            bare: !!root._slab && !root._slab.rowGroup
+            first: root._slab ? root._heads : root.first
+            last: root._slab ? root._foots : root.last
+            acts: root.activatable
+            hovered: root._hoverActive
+            held: root._pressActive
+            focused: root._focusActive
+            pressSource: root.activatable ? root : null
+        }
+
+        // the search spotlight, over whatever the row lies on
+        CutRect {
+            visible: !root._ruled && opacity > 0
+            opacity: root.previewState === "highlight" ? 1 : root._spot
+            x: -root._bleed
+            y: root._gap
+            width: root.width + root._bleed * 2
+            height: root._boxHeight
+            part: "row"
+            fill: Lithic.alpha(Lithic.sel, 0.16)
         }
 
         CutRect {
             id: rowPlane
+            visible: root._ruled
             x: -LithicTokens.space.s2
             y: root._gap - LithicTokens.space.s1
             width: root.width + LithicTokens.space.s2 * 2
@@ -151,7 +222,7 @@ T.AbstractButton {
 
             ChiselColorBehavior on fill {
                 enabled: !spotFade.running
-                duration: root._hoverActive ? LithicTokens.motion.hoverIn : LithicTokens.motion.hoverOut
+                duration: root._hoverActive ? Lithic.style.motion.hoverIn : Lithic.style.motion.hoverOut
             }
 
             FocusRing {
@@ -159,7 +230,7 @@ T.AbstractButton {
                 y: -outset
                 width: rowPlane.width + outset * 2
                 height: rowPlane.height + outset * 2
-                keyboardFocusVisible: root._focusActive
+                keyboardFocusVisible: root._focusActive && root._ruled
                 cut: rowPlane.cut
             }
         }
@@ -170,10 +241,10 @@ T.AbstractButton {
 
         Column {
             id: copy
-            x: 0
-            y: root.stacked || root.topAligned ? 0 : (parent.height - implicitHeight) / 2
+            x: root._side
+            y: root.stacked || root.topAligned ? root._foot : (parent.height - implicitHeight) / 2
             width: root._textWidth
-            spacing: LithicTokens.size.settingsDetailGap
+            spacing: root._s.size.settingsDetailGap
 
             // the changed tag sits beside a title that fits on one line with it, else on its own line below
             Item {
@@ -181,7 +252,7 @@ T.AbstractButton {
                                                    + changedMark.implicitWidth <= width
                 width: Math.max(0, parent.width - (root.stacked ? root._resetSlot : 0))
                 height: Math.max(titleLabel.height + (root.changed && !_tagInline ? changedMark.height : 0),
-                                 root.stacked && root.changed ? LithicTokens.size.iconPlaqueSmall : 0)
+                                 root.stacked && root.changed ? root._s.size.iconPlaqueSmall : 0)
 
                 Label {
                     id: titleLabel
@@ -219,8 +290,8 @@ T.AbstractButton {
             id: resetPlaque
             visible: root.changed
             anchors.right: root.stacked ? parent.right : controlHost.left
-            anchors.rightMargin: !root.stacked && controlHost.width > 0 ? LithicTokens.space.s2 : 0
-            y: root.stacked || root.topAligned ? 0 : (parent.height - height) / 2
+            anchors.rightMargin: root.stacked ? root._side : controlHost.width > 0 ? LithicTokens.space.s2 : 0
+            y: root.stacked || root.topAligned ? root._foot : (parent.height - height) / 2
             small: true
             kind: "quiet"
             glyph: "restart_alt"
@@ -230,7 +301,7 @@ T.AbstractButton {
             onClicked: root.resetRequested()
 
             ChiselNumberBehavior on opacity {
-                duration: root._resetShown ? LithicTokens.motion.hoverIn : LithicTokens.motion.hoverOut
+                duration: root._resetShown ? Lithic.style.motion.hoverIn : Lithic.style.motion.hoverOut
             }
         }
 
@@ -238,9 +309,11 @@ T.AbstractButton {
             id: controlHost
             anchors.right: root.stacked ? undefined : parent.right
             anchors.left: root.stacked ? parent.left : undefined
-            width: root.stacked ? parent.width : implicitWidth
-            y: root.stacked ? root._copyHeight + LithicTokens.space.s3
-                : root.topAligned ? 0 : (parent.height - height) / 2
+            anchors.rightMargin: root._side
+            anchors.leftMargin: root._side
+            width: root.stacked ? parent.width - root._side * 2 : implicitWidth
+            y: root.stacked ? root._foot + root._copyHeight + LithicTokens.space.s3
+                : root.topAligned ? root._foot : (parent.height - height) / 2
             spacing: LithicTokens.space.s2
             enabled: root._available
         }

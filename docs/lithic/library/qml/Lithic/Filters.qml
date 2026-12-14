@@ -3,6 +3,7 @@ import QtQuick.Templates as T
 
 T.Control {
     id: root
+    readonly property var _s: Lithic.styleOf(root)
 
     property var model: []
     property int currentIndex: 0
@@ -17,7 +18,7 @@ T.Control {
 
     focusPolicy: Qt.StrongFocus
     implicitWidth: contentItem.implicitWidth
-    implicitHeight: LithicTokens.size.filterHeight
+    implicitHeight: root._s.size.filterHeight
     opacity: enabled ? 1 : Lithic.disabledOpacity
 
     Accessible.role: Accessible.List
@@ -56,7 +57,7 @@ T.Control {
 
     contentItem: Item {
         implicitWidth: chipRow.implicitWidth
-        implicitHeight: LithicTokens.size.filterHeight
+        implicitHeight: root._s.size.filterHeight
 
         Repeater {
             model: chipRepeater.count
@@ -65,34 +66,45 @@ T.Control {
                 required property int index
                 readonly property Item chip: index < chipRepeater.count ? chipRepeater.itemAt(index) : null
 
-                visible: chip !== null && !chip.selected
+                visible: chip !== null && !(chip.selected && root._s.look.mark === "liquid")
                 x: chip ? chip.x : 0
                 width: chip ? chip.width : 0
-                height: LithicTokens.size.filterHeight
-                fill: chip && chip._hoverActive ? Lithic.field : Lithic.alpha(Lithic.field, 0)
-                cut: LithicTokens.cut.small + (chip && chip._pressActive ? Lithic.pressCutGrow : 0)
+                height: root._s.size.filterHeight
+                part: chip && chip.selected ? "chipOn" : "chip"
+                partTo: "chipPress"
+                morph: chip && chip._pressActive ? 1 : 0
+                fill: {
+                    const base = Lithic.paint(part, root._s);
+                    if (!root._s.look.layer)
+                        return chip && chip._hoverActive ? Lithic.field : Lithic.alpha(Lithic.field, 0);
+                    return Lithic.stateFill(base, Lithic.paint(part + "Ink", root._s), chip && chip._hoverActive, chip && chip._pressActive);
+                }
+                strokeColor: chip && chip.selected ? "transparent" : Lithic.paint("chipStroke", root._s)
+                strokeWidth: root._s.size.filterStroke
+                pressSource: chip
+                pressInk: Lithic.paint(part + "Ink", root._s)
 
                 ChiselColorBehavior on fill {
-                    duration: chip && chip._hoverActive ? LithicTokens.motion.hoverIn : LithicTokens.motion.hoverOut
+                    duration: chip && chip._hoverActive ? Lithic.style.motion.hoverIn : Lithic.style.motion.hoverOut
                 }
-                ChiselNumberBehavior on cut { duration: LithicTokens.motion.press }
+                ChiselNumberBehavior on morph { duration: Lithic.style.motion.press }
             }
         }
 
         LiquidMark {
-            visible: root._selectedItem !== null
+            visible: root._selectedItem !== null && root._s.look.mark === "liquid"
             key: root.currentIndex
             vertical: false
             targetX: root._selectedItem ? root._selectedItem.x : 0
             targetWidth: root._selectedItem ? root._selectedItem.width : 0
-            targetHeight: LithicTokens.size.filterHeight
-            fill: Lithic.sel
-            cut: LithicTokens.cut.small
+            targetHeight: root._s.size.filterHeight
+            fill: Lithic.paint("chipOn", root._s)
+            part: "chipOn"
         }
 
         Row {
             id: chipRow
-            spacing: LithicTokens.size.filterGap
+            spacing: root._s.size.filterGap
 
             Repeater {
                 id: chipRepeater
@@ -108,16 +120,17 @@ T.Control {
                                                         ? String(modelData.count)
                                                         : ""
                     readonly property bool selected: index === root.currentIndex
+                    readonly property color _ink: Lithic.paint(selected ? "chipOnInk" : "chipInk", root._s)
                     readonly property bool _hoverActive: enabled && (hovered || (index === 0 && root.previewState === "hover"))
                     readonly property bool _pressActive: enabled && (pressed || (index === 0 && root.previewState === "pressed"))
                     readonly property bool _focusActive: enabled && (visualFocus || (selected && (root.visualFocus || root.previewState === "focus")))
 
                     hoverEnabled: true
                     focusPolicy: Qt.StrongFocus
-                    leftPadding: LithicTokens.size.filterInset
-                    rightPadding: LithicTokens.size.filterInset
+                    leftPadding: root._s.size.filterInset
+                    rightPadding: root._s.size.filterInset
                     implicitWidth: implicitContentWidth + leftPadding + rightPadding
-                    implicitHeight: LithicTokens.size.filterHeight
+                    implicitHeight: root._s.size.filterHeight
                     enabled: root.enabled
 
                     Accessible.role: Accessible.RadioButton
@@ -136,7 +149,7 @@ T.Control {
                             width: parent.width + outset * 2
                             height: parent.height + outset * 2
                             keyboardFocusVisible: chip._focusActive
-                            cut: LithicTokens.cut.small
+                            part: chip.selected ? "chipOn" : "chip"
                         }
                     }
 
@@ -147,23 +160,41 @@ T.Control {
                         Row {
                             id: chipContent
                             anchors.centerIn: parent
-                            spacing: chip.countText.length > 0 ? LithicTokens.size.filterCountGap : 0
+                            spacing: chip.countText.length > 0 ? root._s.size.filterCountGap : 0
                             transform: Translate {
                                 y: chip._pressActive ? Lithic.pressSink : 0
-                                ChiselNumberBehavior on y { duration: LithicTokens.motion.press }
+                                ChiselNumberBehavior on y { duration: Lithic.style.motion.press }
                             }
 
+                            // the check joins a chosen chip where the style marks it with one
+                            Item {
+                                readonly property real slot: root._s.size.filterCheck
+                                visible: slot > 0 && width > 0
+                                width: chip.selected ? slot + root._s.size.plaqueGap - chipContent.spacing : 0
+                                height: slot
+                                anchors.verticalCenter: parent.verticalCenter
+                                clip: true
+                                ChiselNumberBehavior on width { duration: Lithic.style.motion.select }
+
+                                Glyph {
+                                    name: "check"
+                                    size: parent.slot
+                                    width: size
+                                    height: size
+                                    ink: chip._ink
+                                }
+                            }
                             Label {
                                 text: chip.chipText
                                 typeRole: "label"
-                                ink: chip.selected ? Lithic.onSel : Lithic.fg2
+                                ink: chip._ink
                             }
                             Label {
                                 visible: chip.countText.length > 0
                                 text: chip.countText
                                 typeRole: "caption"
                                 numeric: true
-                                ink: chip.selected ? Lithic.onSel2 : Lithic.fg3
+                                ink: root._s.look.layer ? chip._ink : chip.selected ? Lithic.onSel2 : Lithic.fg3
                             }
                         }
                     }

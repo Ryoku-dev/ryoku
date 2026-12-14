@@ -45,6 +45,8 @@ Item {
         when: windowShown
 
         function test_placeholderReadsAsAHint() {
+            if (Lithic.style.look.layer)
+                skip("Lithic's own look");
             const hint = textItem(limit, "128");
             verify(hint !== null, "the placeholder is drawn");
             verify(Qt.colorEqual(hint.color, Lithic.fg3), "an empty field must not look filled in: the hint uses fg3");

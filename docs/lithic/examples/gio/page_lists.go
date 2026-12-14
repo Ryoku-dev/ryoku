@@ -338,6 +338,6 @@ func listMark(th *theme.Theme, icon *widget.Icon) layout.Widget {
 		}
 		size := min(gtx.Constraints.Max.X, gtx.Constraints.Max.Y)
 		gtx.Constraints = layout.Exact(image.Pt(size, size))
-		return icon.Layout(gtx, th.R.Fg2)
+		return kit.IconIn(th, icon).Layout(gtx, th.R.Fg2)
 	}
 }

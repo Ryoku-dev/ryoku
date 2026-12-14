@@ -1,0 +1,602 @@
+/* Buttons, fields, switches, sliders, segments, chips and tabs as Material, Adwaita and Fluent build
+   them. controls.css and segmented.css hold what every style shares and Lithic's own faces. */
+@container style(--l-look-layer: true) {
+  /* buttons */
+  :is(.l-plaque, .l-icon-plaque) {
+    --l-hover: var(--lithic-alpha-hover-fill);
+    --l-press: var(--lithic-alpha-press-fill);
+    min-width: var(--lithic-size-plaque-width-min);
+    border-radius: var(--l-actual-tl) var(--l-actual-tr) var(--l-actual-br) var(--l-actual-bl);
+  }
+
+  :is(.l-plaque, .l-icon-plaque)::before,
+  :is(.l-plaque, .l-icon-plaque)::after {
+    border-radius: inherit;
+  }
+
+  /* a plaque that also carries l-cut keeps its own fill */
+  :is(.l-plaque, .l-icon-plaque)::before {
+    border: 0;
+    background: var(--l-active-fill);
+  }
+
+  :is(.l-plaque, .l-icon-plaque) {
+    transition: color var(--lithic-motion-hover-out) var(--lithic-motion-curve-tint), border-radius var(--l-spring-mark);
+  }
+
+  :is(.l-plaque, .l-icon-plaque)::after {
+    background: none;
+    border: var(--lithic-size-hairline) solid var(--l-stroke);
+  }
+
+  .l-icon-plaque {
+    min-width: var(--lithic-size-icon-plaque);
+  }
+
+  .l-icon-plaque.l-small {
+    --l-cut: min(var(--lithic-corner-icon-button), calc(var(--lithic-size-icon-plaque-small) / 2));
+    min-width: var(--lithic-size-icon-plaque-small);
+  }
+
+  .l-icon-plaque.l-quiet {
+    --l-ink: var(--lithic-paint-icon-ink);
+  }
+
+  :is(.l-plaque, .l-icon-plaque):is(.l-line, .l-quiet, .l-danger-line) {
+    --l-hover: var(--lithic-alpha-hover-ink);
+  }
+
+  :is(.l-plaque, .l-icon-plaque):is(.l-gold, .l-on, .l-danger, .l-tonal, .l-line, .l-quiet, .l-danger-line):is(:hover, [data-l-state="hover"]):not(:disabled):not([aria-disabled="true"]) {
+    --l-active-fill: color-mix(in srgb, var(--l-ink) calc(var(--l-hover) * 100%), var(--l-fill));
+  }
+
+  :is(.l-plaque, .l-icon-plaque):is(.l-gold, .l-on, .l-danger, .l-tonal, .l-line, .l-quiet, .l-danger-line):is(:active, [data-l-state="pressed"]):not(:disabled):not([aria-disabled="true"]):not([aria-busy="true"]) {
+    --l-active-fill: color-mix(in srgb, var(--l-ink) calc(var(--l-press) * 100%), var(--l-fill));
+  }
+
+  :is(.l-plaque, .l-icon-plaque):is(:active, [data-l-state="pressed"]):not(:disabled):not([aria-disabled="true"]):not([aria-busy="true"]) {
+    --l-cut: min(var(--lithic-corner-button-press), calc(var(--lithic-size-plaque-height-small) / 2));
+  }
+
+  .l-focus-ring:has(> :is(.l-plaque, .l-icon-plaque)) {
+    --l-ring-of: min(var(--lithic-corner-button), calc(var(--lithic-size-plaque-height) / 2));
+    --l-focus-base-tl: var(--l-cut-tl, var(--l-ring-of));
+    --l-focus-base-tr: var(--l-cut-tr, var(--l-ring-of));
+    --l-focus-base-br: var(--l-cut-br, var(--l-ring-of));
+    --l-focus-base-bl: var(--l-cut-bl, var(--l-ring-of));
+  }
+
+  /* the inner corners of a split button round as either half is used */
+  .l-split-plaque > :is(.l-plaque, .l-icon-plaque):is(:hover, :active, [aria-expanded="true"], [data-l-state="hover"], [data-l-state="pressed"]) {
+    --l-inner: var(--lithic-corner-split-inner-press);
+  }
+
+  .l-split-plaque > :is(.l-plaque, .l-focus-ring):first-child,
+  .l-split-plaque > .l-focus-ring:first-child > .l-plaque {
+    --l-cut-tr: var(--l-inner, var(--lithic-corner-split-inner));
+    --l-cut-br: var(--l-inner, var(--lithic-corner-split-inner));
+  }
+
+  .l-split-plaque > :is(.l-plaque, .l-icon-plaque, .l-focus-ring):last-child,
+  .l-split-plaque > .l-focus-ring:last-child > :is(.l-plaque, .l-icon-plaque) {
+    --l-cut-tl: var(--l-inner, var(--lithic-corner-split-inner));
+    --l-cut-bl: var(--l-inner, var(--lithic-corner-split-inner));
+  }
+
+  .l-split-plaque > :is(.l-icon-plaque, .l-plaque):last-child {
+    min-width: var(--lithic-size-split-plaque-more-width);
+  }
+
+  /* a badge sits on the glyph's shoulder */
+  .l-icon-plaque-notch {
+    inset: calc(50% - var(--lithic-size-icon-plaque-icon) / 2) auto auto calc(50% + var(--lithic-size-icon-plaque-icon) / 2 - var(--lithic-size-badge-dot));
+  }
+
+  /* fields */
+  .l-text-field {
+    border-radius: var(--lithic-corner-field);
+  }
+
+  .l-text-field::placeholder {
+    color: var(--lithic-fg2);
+  }
+
+  .l-field-label {
+    transition: color var(--lithic-motion-field) var(--lithic-motion-curve-tint);
+  }
+
+  .l-field-help {
+    padding-inline: var(--lithic-size-text-field-help-inset);
+    color: var(--lithic-fg2);
+  }
+
+  .l-field:has(.l-text-field:is(:focus-visible, [data-l-state="focus"])):not([data-error]) > .l-field-label {
+    color: var(--lithic-paint-field-label-focus);
+  }
+
+  .l-field:is([data-error], :has(.l-text-field[aria-invalid="true"])) > .l-field-label {
+    color: var(--lithic-jasper);
+  }
+
+  :is(.l-field-control, .l-search, .l-stepper-reading, .l-chord-field__control).l-cut::before {
+    --l-foot: var(--lithic-size-text-field-line);
+    --l-foot-ink: var(--lithic-edge);
+    box-shadow: inset 0 calc(-1 * var(--l-foot)) 0 var(--l-foot-ink);
+    transition: border-color var(--lithic-motion-field) var(--lithic-motion-curve-tint), box-shadow var(--lithic-motion-field) var(--lithic-motion-curve-tint);
+  }
+
+  :is(.l-field-control, .l-search, .l-chord-field__control).l-cut::after {
+    transition: background-color var(--lithic-motion-hover-out) var(--lithic-motion-curve-tint);
+  }
+
+  :is(.l-field-control, .l-search).l-cut:has(.l-text-field:hover):not(:has(.l-text-field:is(:disabled, :focus-visible)))::after {
+    background: color-mix(in srgb, var(--lithic-fg) calc(var(--lithic-alpha-hover-plane) * 100%), var(--l-fill));
+  }
+
+  :is(.l-field-control, .l-search, .l-stepper-reading).l-cut:has(:is(.l-text-field, .l-stepper-value):is(:focus-visible, input:focus, [data-l-state="focus"]))::before,
+  .l-chord-field[data-l-recording] .l-chord-field__control::before {
+    --l-foot: var(--lithic-size-text-field-line-focus);
+    --l-foot-ink: var(--lithic-paint-field-line);
+  }
+
+  .l-field:is([data-error], :has(.l-text-field[aria-invalid="true"])) .l-field-control.l-cut::before,
+  .l-chord-field[data-l-conflict]:not([data-l-conflict=""]) .l-chord-field__control::before {
+    --l-foot-ink: var(--lithic-jasper);
+  }
+
+  /* the button inside a field keeps to its middle whatever size the style gives it */
+  .l-field-control > [data-l-reveal],
+  .l-color-field__disclosure,
+  .l-path-field__choose,
+  .l-search [data-l-search-clear] {
+    inset-block: 0;
+    margin-block: auto;
+  }
+
+  .l-search > .l-glyph:first-child,
+  .l-search [data-l-search-hint] {
+    color: var(--lithic-fg2);
+  }
+
+  .l-stepper-unit,
+  .l-chord-field__placeholder {
+    color: var(--lithic-fg2);
+  }
+
+  /* switch: the knob rides by its centre, so it can grow on the way */
+  .l-toggle {
+    --l-end: calc(var(--lithic-size-toggle-height) / 2);
+    --l-knob: var(--lithic-size-toggle-knob);
+    --l-knob-ink: var(--lithic-paint-switch-off-knob);
+    --l-knob-at: var(--l-end);
+    --l-halo-ink: transparent;
+    min-height: max(var(--lithic-size-toggle-height), var(--lithic-type-label-line));
+  }
+
+  .l-toggle:empty {
+    padding-inline-start: var(--lithic-size-toggle-width);
+  }
+
+  .l-toggle::before {
+    inset: calc(50% - var(--l-end)) auto auto 0;
+    inset-inline: 0 auto;
+    width: var(--lithic-size-toggle-width);
+    height: var(--lithic-size-toggle-height);
+    border: var(--lithic-size-toggle-stroke) solid var(--l-toggle-edge);
+    border-radius: min(var(--lithic-corner-switch-track), var(--l-end));
+    outline: var(--lithic-size-focus-ring-width) solid var(--l-ring-color);
+    outline-offset: var(--lithic-size-focus-ring-gap);
+    background: var(--l-toggle-track);
+  }
+
+  .l-toggle::after {
+    content: "check";
+    content: "check" / "";
+    top: calc(50% - var(--l-knob) / 2);
+    display: grid;
+    place-items: center;
+    width: var(--l-knob);
+    height: var(--l-knob);
+    margin-inline-start: calc(var(--l-knob-at) - var(--l-knob) / 2);
+    overflow: hidden;
+    border-radius: 50%;
+    background: var(--l-knob-ink);
+    box-shadow: 0 0 0 max(0px, calc((var(--lithic-size-toggle-halo) - var(--l-knob)) / 2)) var(--l-halo-ink);
+    color: transparent;
+    font: 400 var(--lithic-size-toggle-check)/1 var(--lithic-font-icons);
+    font-feature-settings: "liga";
+    transform: none;
+    transition: background-color var(--lithic-motion-field) var(--lithic-motion-curve-tint), color var(--lithic-motion-effects) var(--lithic-motion-curve-tint),
+      box-shadow var(--lithic-motion-field) var(--lithic-motion-curve-tint),
+      width var(--l-spring-switch), height var(--l-spring-switch), top var(--l-spring-switch), margin-inline-start var(--l-spring-switch);
+  }
+
+  .l-toggle[aria-checked="true"] {
+    --l-knob: var(--lithic-size-toggle-knob-on);
+    --l-knob-ink: var(--lithic-paint-switch-on-knob);
+    --l-knob-at: calc(var(--lithic-size-toggle-width) - var(--l-end));
+  }
+
+  .l-toggle[aria-checked="true"]::after {
+    background: var(--l-knob-ink);
+    color: var(--lithic-paint-switch-on);
+    transform: none;
+  }
+
+  .l-toggle:is(:active, [data-l-state="pressed"]):not(:disabled):not([aria-disabled="true"]) {
+    --l-knob: var(--lithic-size-toggle-knob-press);
+  }
+
+  .l-toggle:not([aria-checked="true"]):is(:hover, :active, :focus-visible, [data-l-state]):not(:disabled):not([aria-disabled="true"]) {
+    --l-knob-ink: var(--lithic-paint-switch-off-knob-hot);
+    --l-halo-ink: color-mix(in srgb, var(--lithic-fg) calc(var(--lithic-alpha-hover-fill) * 100%), transparent);
+  }
+
+  .l-toggle[aria-checked="true"]:is(:hover, :active, :focus-visible, [data-l-state]):not(:disabled):not([aria-disabled="true"]) {
+    --l-knob-ink: var(--lithic-paint-switch-on-knob-hot);
+    --l-halo-ink: color-mix(in srgb, var(--lithic-sel) calc(var(--lithic-alpha-hover-fill) * 100%), transparent);
+  }
+
+  /* slider: where the handle's middle stands between the two ends */
+  .l-slider-field {
+    --l-handle: var(--lithic-size-slider-handle-width);
+    --l-at: calc(var(--l-handle) / 2 + var(--l-value) * (100% - var(--l-handle)));
+    --l-track-top: calc(50% - var(--lithic-size-slider-track) / 2);
+    --l-ring-cut: calc(var(--l-handle) / 2);
+  }
+
+  .l-slider-rail {
+    background: none;
+    clip-path: none;
+  }
+
+  .l-slider-rail::before,
+  .l-slider-fill {
+    position: absolute;
+    top: var(--l-track-top);
+    bottom: auto;
+    height: var(--lithic-size-slider-track);
+    clip-path: none;
+    mask-image: none;
+  }
+
+  .l-slider-rail::before {
+    display: block;
+    inset-inline: var(--l-rest-from, 0px) 0;
+    border-radius: var(--l-slider-inner, var(--lithic-corner-slider)) var(--lithic-corner-slider) var(--lithic-corner-slider) var(--l-slider-inner, var(--lithic-corner-slider));
+    background: var(--lithic-paint-slider-rest);
+  }
+
+  .l-slider-fill {
+    inset-inline: 0 auto;
+    width: var(--l-fill-to, var(--l-at));
+    border-radius: var(--lithic-corner-slider) var(--l-slider-inner, var(--lithic-corner-slider)) var(--l-slider-inner, var(--lithic-corner-slider)) var(--lithic-corner-slider);
+  }
+
+  .l-slider-handle {
+    position: absolute;
+    top: 50%;
+    left: var(--l-at);
+    z-index: 2;
+    display: block;
+    width: var(--l-handle);
+    height: min(100%, var(--lithic-size-slider-handle-height));
+    border-radius: calc(var(--l-handle) / 2);
+    background: var(--lithic-paint-slider-handle);
+    translate: -50% -50%;
+    transition: width var(--lithic-motion-spatial-fast) var(--lithic-motion-curve);
+  }
+
+  .l-slider-field::after {
+    --l-out: calc(var(--l-ring-width) + var(--l-ring-gap));
+    inset: auto;
+    top: calc(50% - min(100%, var(--lithic-size-slider-handle-height)) / 2 - var(--l-out));
+    left: calc(var(--l-at) - var(--l-handle) / 2 - var(--l-out));
+    width: calc(var(--l-handle) + 2 * var(--l-out));
+    height: calc(min(100%, var(--lithic-size-slider-handle-height)) + 2 * var(--l-out));
+  }
+
+  [data-l-plane="field"] .l-slider-rail::before {
+    background-color: var(--lithic-paint-slider-rest);
+  }
+
+  /* segments: a chosen one shows in its own ink, and the mark under it only where there is a track */
+  .l-segmented::before {
+    transition: none;
+  }
+
+  .l-segmented {
+    --l-segment-row: var(--lithic-size-segment-height);
+    gap: var(--lithic-size-segment-gap);
+    height: var(--l-segment-row);
+    outline: var(--lithic-size-focus-ring-width) solid transparent;
+    outline-offset: var(--lithic-size-focus-ring-gap);
+    border-radius: min(var(--lithic-corner-segment-track), calc(var(--l-segment-row) / 2));
+  }
+
+  [data-l-keyboard] .l-segmented:focus-within,
+  .l-segmented[data-l-state="focus"] {
+    --l-stroke: var(--lithic-paint-segment-stroke);
+    outline-color: var(--lithic-paint-focus);
+  }
+
+  .l-segment {
+    border-radius: var(--lithic-corner-segment);
+    background: none;
+    color: var(--lithic-paint-segment-ink);
+  }
+
+  .l-segment[aria-checked="true"] {
+    color: var(--lithic-paint-segment-on-ink);
+  }
+
+  .l-segment::before {
+    border-radius: inherit;
+  }
+
+  .l-segment:is(:hover, [data-l-state="hover"]):not([aria-checked="true"]):not(:disabled):not([aria-disabled="true"])::before {
+    --l-segment-plane: color-mix(in srgb, var(--lithic-paint-segment-ink) calc(var(--lithic-alpha-hover-ink) * 100%), var(--lithic-paint-segment));
+  }
+
+  .l-segment:is(:active, [data-l-state="pressed"]):not([aria-checked="true"]):not(:disabled):not([aria-disabled="true"])::before {
+    --l-segment-plane: color-mix(in srgb, var(--lithic-paint-segment-ink) calc(var(--lithic-alpha-press-fill) * 100%), var(--lithic-paint-segment));
+  }
+
+  /* chips wear their own plane chosen or not, so nothing slides behind them */
+  .l-filter-slab {
+    display: none;
+  }
+
+  .l-filter {
+    --l-chip-ink: var(--lithic-paint-chip-ink);
+    --l-chip-plane: var(--lithic-paint-chip);
+    --l-chip-corner: min(var(--lithic-corner-chip), calc(var(--lithic-size-filter-height) / 2));
+    --l-ring-cut: var(--l-chip-corner);
+    isolation: isolate;
+    border-radius: var(--l-chip-corner);
+    transition: color var(--lithic-motion-effects) var(--lithic-motion-curve-tint), border-radius var(--l-spring-mark);
+  }
+
+  .l-filter {
+    --l-chip-stroke: var(--lithic-paint-chip-stroke);
+    background: var(--l-chip-plane);
+    box-shadow: inset 0 0 0 var(--lithic-size-filter-stroke) var(--l-chip-stroke);
+  }
+
+  /* a check joins a chosen chip where the style marks it with one */
+  .l-filter::before {
+    content: "check";
+    content: "check" / "";
+    position: static;
+    width: 0;
+    margin-inline: 0 calc(-1 * var(--lithic-size-filter-count-gap));
+    overflow: hidden;
+    background: none;
+    font: 400 var(--lithic-size-filter-check)/1 var(--lithic-font-icons);
+    font-feature-settings: "liga";
+    opacity: 0;
+    transition: width var(--lithic-motion-spatial-fast) var(--lithic-motion-curve), margin var(--lithic-motion-spatial-fast) var(--lithic-motion-curve),
+      opacity var(--lithic-motion-effects) var(--lithic-motion-curve-tint);
+  }
+
+  .l-filter[aria-pressed="true"]::before {
+    width: var(--lithic-size-filter-check);
+    margin-inline: calc(min(var(--lithic-size-filter-check), var(--lithic-space-s2)) * -1) calc(min(var(--lithic-size-filter-check), var(--lithic-space-s2)) - var(--lithic-size-filter-count-gap));
+    opacity: 1;
+  }
+
+  .l-filter[aria-pressed="true"] {
+    --l-chip-ink: var(--lithic-paint-chip-on-ink);
+    --l-chip-plane: var(--lithic-paint-chip-on);
+    --l-chip-stroke: transparent;
+    --l-chip-corner: min(var(--lithic-corner-chip-on), calc(var(--lithic-size-filter-height) / 2));
+  }
+
+  .l-filter:is(:hover, [data-l-state="hover"]) {
+    background: color-mix(in srgb, var(--l-chip-ink) calc(var(--lithic-alpha-hover-fill) * 100%), var(--l-chip-plane));
+  }
+
+  .l-filter:is(:active, [data-l-state="pressed"]) {
+    --l-chip-corner: min(var(--lithic-corner-chip-press), calc(var(--lithic-size-filter-height) / 2));
+    background: color-mix(in srgb, var(--l-chip-ink) calc(var(--lithic-alpha-press-fill) * 100%), var(--l-chip-plane));
+  }
+
+  /* tabs */
+  .l-tabs {
+    --l-tab-hover: var(--lithic-alpha-hover-ink);
+    isolation: isolate;
+  }
+
+  .l-tab {
+    isolation: isolate;
+    display: inline-grid;
+    place-items: center;
+    border-radius: var(--lithic-corner-tab);
+    background: transparent;
+    transition: color var(--lithic-motion-hover-out) var(--lithic-motion-curve-tint), background-color var(--lithic-motion-hover-out) var(--lithic-motion-curve-tint);
+  }
+
+  .l-tab:is(:hover, [data-l-state="hover"]) {
+    background: color-mix(in srgb, currentColor calc(var(--lithic-alpha-hover-ink) * 100%), transparent);
+  }
+
+  .l-tab:is(:active, [data-l-state="pressed"]) {
+    background: color-mix(in srgb, currentColor calc(var(--lithic-alpha-press-fill) * 100%), transparent);
+  }
+
+  .l-tab::before {
+    inset: 0;
+    border-radius: var(--lithic-corner-tab);
+  }
+
+  .l-tabs-blade {
+    --l-cut: var(--lithic-corner-tab-mark);
+  }
+
+  /* colour fields */
+  .l-color-field__swatch,
+  .l-color-field__chip {
+    --l-swatch-corner: min(var(--lithic-corner-swatch), 50%);
+    border-radius: var(--l-swatch-corner);
+    background-image: none;
+    overflow: hidden;
+  }
+
+  .l-color-field__swatch::before,
+  .l-color-field__chip::before {
+    border: var(--lithic-size-hairline) solid var(--lithic-edge);
+    border-radius: inherit;
+    background: none;
+  }
+}
+
+@container style(--l-look-disabled: tone) {
+  :is(.l-plaque, .l-icon-plaque):is(:disabled, [aria-disabled="true"]) {
+    --l-ink: color-mix(in srgb, var(--lithic-fg) calc(var(--lithic-alpha-disabled) * 100%), transparent);
+    --l-active-fill: color-mix(in srgb, var(--lithic-fg) 10%, transparent);
+    opacity: 1;
+  }
+
+  :is(.l-plaque, .l-icon-plaque):is(.l-line, .l-danger-line, .l-quiet):is(:disabled, [aria-disabled="true"]) {
+    --l-active-fill: transparent;
+  }
+
+  :is(.l-plaque, .l-icon-plaque):is(.l-line, .l-danger-line):is(:disabled, [aria-disabled="true"]) {
+    --l-stroke: color-mix(in srgb, var(--lithic-fg) 10%, transparent);
+  }
+}
+
+/* a filled control gives up some of its colour instead of taking ink */
+@container style(--l-look-fill-shift: fade) {
+  :is(.l-plaque, .l-icon-plaque):is(.l-gold, .l-on, .l-danger, .l-tonal):is(:hover, [data-l-state="hover"]):not(:disabled):not([aria-disabled="true"]) {
+    --l-active-fill: color-mix(in srgb, var(--l-fill) calc((1 - var(--l-hover)) * 100%), transparent);
+  }
+
+  :is(.l-plaque, .l-icon-plaque):is(.l-gold, .l-on, .l-danger, .l-tonal):is(:active, [data-l-state="pressed"]):not(:disabled):not([aria-disabled="true"]):not([aria-busy="true"]) {
+    --l-active-fill: color-mix(in srgb, var(--l-fill) calc((1 - var(--l-press)) * 100%), transparent);
+  }
+
+  .l-filter:is(:hover, [data-l-state="hover"]) {
+    background: color-mix(in srgb, var(--l-chip-plane) calc((1 - var(--lithic-alpha-hover-fill)) * 100%), transparent);
+  }
+
+  .l-filter:is(:active, [data-l-state="pressed"]) {
+    background: color-mix(in srgb, var(--l-chip-plane) calc((1 - var(--lithic-alpha-press-fill)) * 100%), transparent);
+  }
+}
+
+/* the ripple is the press, so holding adds no second layer */
+@container style(--l-look-ripple: true) {
+  :is(.l-plaque, .l-icon-plaque) {
+    --l-press: var(--lithic-alpha-hover-fill);
+  }
+
+  [data-l-reduce] :is(.l-plaque, .l-icon-plaque) {
+    --l-press: var(--lithic-alpha-press-fill);
+  }
+}
+
+@container style(--l-look-slider: bar) {
+  .l-slider-field {
+    --l-gap: calc(var(--l-handle) / 2 + var(--lithic-size-slider-gap));
+    --l-slider-inner: var(--lithic-size-slider-inner-corner);
+    --l-rest-from: calc(var(--l-at) + var(--l-gap));
+    --l-fill-to: max(0px, calc(var(--l-at) - var(--l-gap)));
+  }
+
+  /* the dot says where the range ends */
+  .l-slider-rail::before {
+    background: radial-gradient(closest-side, var(--lithic-paint-slider-stop) 85%, transparent) right var(--lithic-size-slider-stop) center / var(--lithic-size-slider-stop) var(--lithic-size-slider-stop) no-repeat, var(--lithic-paint-slider-rest);
+  }
+
+  .l-slider:is(:active, :focus-visible, [data-l-state="pressed"], [data-l-state="focus"]) + .l-slider-rail .l-slider-handle {
+    width: var(--lithic-size-slider-handle-press);
+  }
+}
+
+@container style(--l-look-slider: knob) {
+  .l-slider-handle {
+    height: var(--l-handle);
+    border: var(--lithic-size-hairline) solid color-mix(in srgb, black 12%, transparent);
+    background-clip: padding-box;
+  }
+
+  .l-slider-handle::after {
+    content: "";
+    position: absolute;
+    inset: 50% auto auto 50%;
+    width: var(--lithic-size-slider-knob-inner);
+    height: var(--lithic-size-slider-knob-inner);
+    border-radius: 50%;
+    background: var(--lithic-paint-slider-knob);
+    translate: -50% -50%;
+    transition: scale var(--lithic-motion-spatial-fast) var(--lithic-motion-curve);
+  }
+
+  .l-slider:is(:hover, [data-l-state="hover"]):not(:disabled) + .l-slider-rail .l-slider-handle::after {
+    scale: 1.17;
+  }
+
+  .l-slider:is(:active, [data-l-state="pressed"]):not(:disabled) + .l-slider-rail .l-slider-handle::after {
+    scale: 0.83;
+  }
+}
+
+/* joined segments have no track: each is a plane, and the chosen one turns into a pill */
+@container style(--l-look-segments: joined) {
+  .l-segmented.l-cut::before,
+  .l-segmented.l-cut::after,
+  .l-segmented-thumb {
+    display: none;
+  }
+
+  .l-segment {
+    --l-inner: var(--lithic-corner-segment);
+    --l-outer: min(var(--lithic-corner-segment-track), calc(var(--l-segment-row) / 2));
+    border-radius: var(--l-inner);
+    transition: border-radius var(--l-spring-mark);
+  }
+
+  .l-segment::before {
+    --l-segment-plane: var(--lithic-paint-segment);
+  }
+
+  .l-segment[aria-checked="true"]::before {
+    --l-segment-plane: var(--lithic-paint-segment-on);
+  }
+
+  .l-segment[aria-checked="true"] {
+    --l-inner: min(var(--lithic-corner-segment-on), calc(var(--l-segment-row) / 2));
+  }
+
+  .l-segment:is(:active, [data-l-state="pressed"]):not([aria-checked="true"]) {
+    --l-inner: var(--lithic-corner-segment-press);
+  }
+
+  .l-segment:nth-child(1 of .l-segment) {
+    border-start-start-radius: var(--l-outer);
+    border-end-start-radius: var(--l-outer);
+  }
+
+  .l-segment:nth-last-child(1 of .l-segment) {
+    border-start-end-radius: var(--l-outer);
+    border-end-end-radius: var(--l-outer);
+  }
+}
+
+@container style(--l-look-tab-mark: label) {
+  .l-tabs-blade {
+    --l-cut-br: 0px;
+    --l-cut-bl: 0px;
+  }
+}
+
+@container style(--l-look-tab-mark: plane) {
+  .l-tabs {
+    border-bottom: 0;
+  }
+
+  .l-tabs-blade {
+    z-index: -1;
+  }
+}

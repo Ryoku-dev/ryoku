@@ -17,7 +17,6 @@ import (
 	"github.com/ryoku-dev/ryoku/docs/lithic/library/go/anim"
 	"github.com/ryoku-dev/ryoku/docs/lithic/library/go/symbols"
 	"github.com/ryoku-dev/ryoku/docs/lithic/library/go/theme"
-	"github.com/ryoku-dev/ryoku/docs/lithic/library/go/tokens"
 )
 
 var (
@@ -201,7 +200,7 @@ func (s *Stepper) Layout(gtx layout.Context, th *theme.Theme) layout.Dimensions 
 		}
 	}
 
-	return layout.Flex{Axis: layout.Horizontal, Alignment: layout.Middle, Gap: gtx.Dp(unit.Dp(tokens.SizeStepperGap))}.Layout(gtx,
+	return layout.Flex{Axis: layout.Horizontal, Alignment: layout.Middle, Gap: dp(gtx, th.Spec().Size.StepperGap)}.Layout(gtx,
 		layout.Rigid(func(layout.Context) layout.Dimensions {
 			return s.minus.Layout(minusGTX, th)
 		}),
@@ -217,12 +216,12 @@ func (s *Stepper) Layout(gtx layout.Context, th *theme.Theme) layout.Dimensions 
 // layoutField draws the value, or the editable field sized for the widest
 // bound, with the unit after it on the field plane.
 func (s *Stepper) layoutField(gtx layout.Context, th *theme.Theme) layout.Dimensions {
-	height := gtx.Dp(unit.Dp(tokens.SizeIconPlaqueSmall))
+	height := dp(gtx, th.Spec().Size.IconPlaqueSmall)
 	var children [3]layout.FlexChild
 	count := 0
 	if s.Editable {
 		// the widest bound plus the caret's hairline
-		width := max(stepperTextWidth(gtx, th, strconv.Itoa(s.Min)), stepperTextWidth(gtx, th, strconv.Itoa(s.Max))) + max(1, gtx.Dp(tokens.SizeHairline))
+		width := max(stepperTextWidth(gtx, th, strconv.Itoa(s.Min)), stepperTextWidth(gtx, th, strconv.Itoa(s.Max))) + max(1, dp(gtx, th.Spec().Size.Hairline))
 		lineHeight := gtx.Sp(th.T.Label.Line)
 		children[count] = layout.Rigid(func(gtx layout.Context) layout.Dimensions {
 			return layoutTextEditor(exactContext(gtx, image.Pt(width, lineHeight)), th, &s.editor, th.T.Label, "")
@@ -232,7 +231,7 @@ func (s *Stepper) layoutField(gtx layout.Context, th *theme.Theme) layout.Dimens
 	}
 	count++
 	if s.Unit != "" {
-		children[count] = layout.Rigid(layout.Spacer{Width: unit.Dp(tokens.SizeStepperUnitGap)}.Layout)
+		children[count] = layout.Rigid(layout.Spacer{Width: unit.Dp(th.Spec().Size.StepperUnitGap)}.Layout)
 		count++
 		children[count] = layout.Rigid(rawText(th, th.T.Caption, disabledInk(gtx, th, th.R.Fg3), s.Unit))
 		count++
@@ -245,9 +244,9 @@ func (s *Stepper) layoutField(gtx layout.Context, th *theme.Theme) layout.Dimens
 	size := constrainSize(gtx, image.Pt(value.Size.X+2*gtx.Dp(th.Sp.S2), height))
 	focus := float32(0)
 	if s.Editable {
-		focus = previewTransition(gtx, &s.focus, s.Preview, StateFocus, gtx.Focused(&s.editor), th.Motion.FocusIn, th.Motion.FocusOut)
+		focus = previewTransition(gtx, th, &s.focus, s.Preview, StateFocus, gtx.Focused(&s.editor), th.Motion.FocusIn, th.Motion.FocusOut)
 	}
-	FieldSurface(gtx, th, image.Rectangle{Max: size}, gtx.Dp(th.Cut.Small), th.R.Field, focus, false)
+	fieldBox(gtx, th, image.Rectangle{Max: size}, fieldState{focus: focus})
 	offset := op.Offset(image.Pt((size.X-value.Size.X)/2, (size.Y-value.Size.Y)/2)).Push(gtx.Ops)
 	call.Add(gtx.Ops)
 	offset.Pop()

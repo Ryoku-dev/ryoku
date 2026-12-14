@@ -3,6 +3,7 @@ import QtQuick.Templates as T
 
 T.Control {
     id: root
+    readonly property var _s: Lithic.styleOf(root)
 
     property var sections: []
     property int currentIndex: 0
@@ -11,15 +12,17 @@ T.Control {
     property string previewState: ""
     property string accessibleName: Lithic.tr("Go to a section")
     readonly property bool expanded: sizeClass === "expanded"
+    readonly property real _row: root._s.look.layer ? root._s.size.navHeight : root._s.size.sectionIndexRow
+    readonly property real _rowGap: root._s.look.layer ? 0 : root._s.size.sectionIndexRowGap
 
     signal activated(int index)
 
-    implicitWidth: expanded ? LithicTokens.size.sectionIndexWidth
+    implicitWidth: expanded ? root._s.size.sectionIndexWidth
                             : picker.implicitWidth
     implicitHeight: expanded
-                    ? sections.length * LithicTokens.size.sectionIndexRow
+                    ? sections.length * root._row
                       + Math.max(0, sections.length - 1)
-                        * LithicTokens.size.sectionIndexRowGap
+                        * root._rowGap
                     : picker.implicitHeight
     padding: 0
     Accessible.role: Accessible.List
@@ -44,12 +47,12 @@ T.Control {
 
             LiquidMark {
                 key: Math.max(0, Math.min(root.currentIndex, root.sections.length - 1))
-                targetY: key * (LithicTokens.size.sectionIndexRow
-                                + LithicTokens.size.sectionIndexRowGap)
+                targetY: key * (root._row
+                                + root._rowGap)
                 targetWidth: parent.width
-                targetHeight: LithicTokens.size.sectionIndexRow
-                fill: Lithic.sel
-                cut: LithicTokens.cut.small
+                targetHeight: root._row
+                fill: Lithic.paint("navOn", root._s)
+                part: "nav"
             }
 
             Repeater {
@@ -58,10 +61,10 @@ T.Control {
                     id: sectionButton
                     required property var modelData
                     required property int index
-                    y: index * (LithicTokens.size.sectionIndexRow
-                                + LithicTokens.size.sectionIndexRowGap)
+                    y: index * (root._row
+                                + root._rowGap)
                     width: parent.width
-                    height: LithicTokens.size.sectionIndexRow
+                    height: root._row
                     text: typeof modelData === "string" ? modelData : modelData.label || ""
                     hoverEnabled: true
                     activeFocusOnTab: true
@@ -72,12 +75,15 @@ T.Control {
                     background: CutRect {
                         fill: parent.hovered && root.currentIndex !== index
                               || root.previewState === "hover"
-                              ? Lithic.stone3 : "transparent"
-                        cut: LithicTokens.cut.small
+                              ? (root._s.look.layer ? Lithic.stateFill("transparent", Lithic.paint("navInk", root._s), true, sectionButton.down) : Lithic.stone3)
+                              : "transparent"
+                        part: "nav"
+                        pressSource: sectionButton
+                        pressInk: Lithic.paint("navInk", root._s)
                         ChiselColorBehavior on fill {
                             duration: parent.hovered || root.previewState === "hover"
-                                      ? LithicTokens.motion.hoverIn
-                                      : LithicTokens.motion.hoverOut
+                                      ? Lithic.style.motion.hoverIn
+                                      : Lithic.style.motion.hoverOut
                         }
                         FocusRing {
                             x: -outset
@@ -85,15 +91,15 @@ T.Control {
                             width: parent.width + outset * 2
                             height: parent.height + outset * 2
                             keyboardFocusVisible: sectionButton.visualFocus
-                            cut: LithicTokens.cut.small
+                            part: "nav"
                         }
                     }
 
                     contentItem: Label {
-                        leftPadding: LithicTokens.size.sectionIndexInset
+                        leftPadding: root._s.size.sectionIndexInset
                         text: parent.text
                         typeRole: "label"
-                        ink: root.currentIndex === index ? Lithic.onSel : Lithic.fg2
+                        ink: Lithic.paint(root.currentIndex === index ? "navOnInk" : "navInk", root._s)
                         verticalAlignment: Text.AlignVCenter
                     }
                 }

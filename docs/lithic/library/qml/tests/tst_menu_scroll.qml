@@ -61,7 +61,7 @@ Item {
             picker.open();
             tryCompare(picker, "opened", true);
             const pop = popup();
-            const margin = LithicTokens.size.popoverAnchorGap;
+            const margin = Lithic.style.size.popoverAnchorGap;
             const top = pop.contentItem.mapToItem(host, 0, 0).y;
             verify(top >= margin);
             verify(top + pop.height <= host.Window.window.height - margin,
@@ -113,11 +113,11 @@ Item {
             const pop = Array.from(preview.data).find(child => child.lithicPopoverMarker === true);
             verify(pop.previewEmbedded);
             tryVerify(() => pop.placementPosition.y >= preview.y + preview.height
-                            + LithicTokens.size.popoverAnchorGap);
+                            + Lithic.style.size.popoverAnchorGap);
             const menu = pop._findMenu(pop.contentItem);
             compare(menu.height, menu.implicitHeight);
             verify(menu.height > 0);
-            verify(pop.placementPosition.y + pop.height <= host.height - LithicTokens.size.popoverAnchorGap);
+            verify(pop.placementPosition.y + pop.height <= host.height - Lithic.style.size.popoverAnchorGap);
             verify(!menu.activeFocus, "a design preview must not take focus");
         }
     }

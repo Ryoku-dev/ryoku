@@ -17,7 +17,6 @@ import (
 	"github.com/ryoku-dev/ryoku/docs/lithic/library/go/anim"
 	"github.com/ryoku-dev/ryoku/docs/lithic/library/go/symbols"
 	"github.com/ryoku-dev/ryoku/docs/lithic/library/go/theme"
-	"github.com/ryoku-dev/ryoku/docs/lithic/library/go/tokens"
 )
 
 var (
@@ -364,12 +363,14 @@ func (l *ListEditor) Layout(gtx layout.Context, th *theme.Theme, items []ListIte
 	l.ensure(count)
 	l.update(gtx, count)
 	width := gtx.Constraints.Max.X
-	gap := gtx.Dp(tokens.SizeSettingsRowGap)
-	hairline := max(1, gtx.Dp(unit.Dp(tokens.SizeHairline)))
-	handleWidth, handleHeight := gtx.Dp(tokens.SizeIconPlaqueIcon), gtx.Dp(tokens.SizeIconPlaqueSmall)
+	gap := dp(gtx, th.Spec().Size.SettingsRowGap)
+	hairline := max(1, dp(gtx, th.Spec().Size.Hairline))
+	handleWidth, handleHeight := dp(gtx, th.Spec().Size.IconPlaqueIcon), dp(gtx, th.Spec().Size.IconPlaqueSmall)
 	vein := func(y int) {
 		line := y + (gap-hairline)/2
-		FillCut(gtx.Ops, image.Rect(0, line, width, line+hairline), 0, th.R.Vein)
+		if th.Spec().Look.Rows != "segmented" {
+			FillCut(gtx.Ops, image.Rect(0, line, width, line+hairline), 0, th.R.Vein)
+		}
 	}
 	dragFrom, dragOffset := -1, 0
 	switch {
@@ -436,7 +437,7 @@ func (l *ListEditor) Layout(gtx layout.Context, th *theme.Theme, items []ListIte
 		l.add.Kind, l.add.Icon, l.add.Label = PlaqueQuiet, iconListAdd, addText
 		offset := op.Offset(image.Pt(0, y)).Push(gtx.Ops)
 		rowGTX := gtx
-		rowGTX.Constraints = layout.Constraints{Min: image.Pt(0, gtx.Dp(tokens.SizeFactsRowHeight)), Max: image.Pt(width, gtx.Constraints.Max.Y)}
+		rowGTX.Constraints = layout.Constraints{Min: image.Pt(0, dp(gtx, th.Spec().Size.FactsRowHeight)), Max: image.Pt(width, gtx.Constraints.Max.Y)}
 		dims := centerY(rowGTX, func(gtx layout.Context) layout.Dimensions { return l.add.Layout(gtx, th) })
 		offset.Pop()
 		y += dims.Size.Y
@@ -449,9 +450,13 @@ func (l *ListEditor) Layout(gtx layout.Context, th *theme.Theme, items []ListIte
 		backing := l.Plane
 		if backing == (color.NRGBA{}) {
 			backing = th.R.Slab
+			if th.Spec().Look.Layer {
+				backing = under(gtx, th)
+			}
 		}
-		Fill(gtx, th, plane, gtx.Dp(th.Cut.Small), disabledInk(gtx, th, backing))
-		Fill(gtx, th, plane, gtx.Dp(th.Cut.Small), faintInk(gtx, th, th.R.Fg, backing, tokens.AlphaHoverPlane))
+		lift := even(partCorner(gtx, th, th.Spec().Corner.RowHover, plane))
+		fillPart(gtx, th, plane, lift, disabledInk(gtx, th, backing))
+		fillPart(gtx, th, plane, lift, faintInk(gtx, th, th.R.Fg, backing, th.Spec().Alpha.HoverPlane))
 		offset := op.Offset(image.Pt(0, top)).Push(gtx.Ops)
 		draggedCall.Add(gtx.Ops)
 		offset.Pop()
@@ -511,7 +516,7 @@ func (l *ListEditor) layoutRow(gtx layout.Context, th *theme.Theme, index int, i
 		layout.Rigid(func(gtx layout.Context) layout.Dimensions { return row.remove.Layout(gtx, th) }),
 	)
 	rowGTX := gtx
-	rowGTX.Constraints = layout.Constraints{Min: image.Pt(width, gtx.Dp(tokens.SizeFactsRowHeight)), Max: image.Pt(width, gtx.Constraints.Max.Y)}
+	rowGTX.Constraints = layout.Constraints{Min: image.Pt(width, dp(gtx, th.Spec().Size.FactsRowHeight)), Max: image.Pt(width, gtx.Constraints.Max.Y)}
 	record := op.Record(gtx.Ops)
 	dims := centerY(rowGTX, func(gtx layout.Context) layout.Dimensions {
 		return layout.Flex{Axis: layout.Horizontal, Alignment: layout.Middle}.Layout(gtx, children...)
@@ -529,19 +534,23 @@ func (l *ListEditor) layoutRow(gtx layout.Context, th *theme.Theme, index int, i
 }
 
 func (l *ListEditor) layoutHandle(gtx layout.Context, th *theme.Theme, row *listRow, title string, preview State) layout.Dimensions {
-	size := image.Pt(gtx.Dp(tokens.SizeIconPlaqueIcon), gtx.Dp(tokens.SizeIconPlaqueSmall))
+	size := image.Pt(dp(gtx, th.Spec().Size.IconPlaqueIcon), dp(gtx, th.Spec().Size.IconPlaqueSmall))
 	dims := row.handle.Layout(exactContext(gtx, size), func(gtx layout.Context) layout.Dimensions {
 		semantic.Button.Add(gtx.Ops)
 		semantic.LabelOp("Move " + title).Add(gtx.Ops)
 		semantic.EnabledOp(gtx.Source.Enabled()).Add(gtx.Ops)
-		icon := gtx.Dp(tokens.SizeIconPlaqueIcon)
+		icon := dp(gtx, th.Spec().Size.IconPlaqueIcon)
 		offset := op.Offset(image.Pt((size.X-icon)/2, (size.Y-icon)/2)).Push(gtx.Ops)
-		iconListDrag.Layout(exactContext(gtx, image.Pt(icon, icon)), disabledInk(gtx, th, th.R.Fg3))
+		IconIn(th, iconListDrag).Layout(exactContext(gtx, image.Pt(icon, icon)), disabledInk(gtx, th, th.R.Fg3))
 		offset.Pop()
 		return layout.Dimensions{Size: size}
 	})
-	focus := previewTransition(gtx, &row.focus, preview, StateFocus, gtx.Focused(&row.handle.Clickable), th.Motion.FocusIn, th.Motion.FocusOut)
-	FocusRingAlpha(gtx, th, image.Rectangle{Max: dims.Size}, gtx.Dp(th.Cut.Token), focus)
+	focus := previewTransition(gtx, th, &row.focus, preview, StateFocus, gtx.Focused(&row.handle.Clickable), th.Motion.FocusIn, th.Motion.FocusOut)
+	ring, corner := image.Rectangle{Max: dims.Size}, float32(gtx.Dp(th.Cut.Token))
+	if th.Spec().Round {
+		corner = partCorner(gtx, th, th.Spec().Corner.RowHover, ring)
+	}
+	focusRing(gtx, th, ring, even(corner), focus)
 	return dims
 }
 
@@ -554,7 +563,7 @@ func listItemText(gtx layout.Context, th *theme.Theme, item ListItem) layout.Dim
 	if item.Detail == "" {
 		return layout.Dimensions{Size: image.Pt(width, title.Size.Y), Baseline: title.Baseline}
 	}
-	y := title.Size.Y + gtx.Dp(tokens.SizeSettingsDetailGap)
+	y := title.Size.Y + dp(gtx, th.Spec().Size.SettingsDetailGap)
 	offset := op.Offset(image.Pt(0, y)).Push(gtx.Ops)
 	detail := Label{Style: th.T.Detail, Color: th.R.Fg2}.Layout(gtx, th, item.Detail)
 	offset.Pop()
@@ -608,7 +617,11 @@ func (l *ListEditor) layoutEditor(gtx layout.Context, th *theme.Theme, top int, 
 	call := record.Stop()
 	height := content.Size.Y + 2*pad
 	plane := image.Rect(-bleed, top, width+bleed, top+height)
-	Fill(gtx, th, plane, gtx.Dp(th.Cut.Small), disabledInk(gtx, th, th.R.Field))
+	corner := float32(gtx.Dp(th.Cut.Small))
+	if th.Spec().Round {
+		corner = partCorner(gtx, th, th.Spec().Corner.Card, plane)
+	}
+	fillPart(gtx, th, plane, even(corner), disabledInk(gtx, th, th.R.Field))
 	area := clip.Rect(plane).Push(gtx.Ops)
 	semantic.LabelOp(name).Add(gtx.Ops)
 	offset := op.Offset(image.Pt(-bleed+pad, top+pad)).Push(gtx.Ops)

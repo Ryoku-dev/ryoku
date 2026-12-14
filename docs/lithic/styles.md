@@ -43,52 +43,130 @@ colours ([palette.md](palette.md#fixed-minerals)).
 
 ## The four styles
 
-A style changes **corners and how planes are layered**. It never changes the
-colours (`ryoku/hub/quickshell/Singletons/Tone.qml:7-10`;
-`docs/lithic/library/qml/Lithic/Lithic.qml:42-53`).
+A style is a file. It answers, for every shared part, which corner it has, which
+role paints it, how it shows state, how big it is and how it moves. An app draws a
+part by name and never asks which style is on.
 
-| Style | How the Style page describes it | Corners | Controls | Planes |
-|---|---|---|---|---|
-| **Lithic** (default) | "Ryoku's own: cut corners, panes drawn in hairlines, one colour for the action" | 8 px at 45 degrees on standard surfaces | cut plaques, cut toggle | one paper; the page and each group drawn by a 1 px `vein` hairline |
-| **Material** | "Material 3: pill buttons and switches, large soft cards on tonal surfaces" | round, cut × 2.6, at most 28 | a pill when 56 or less tall | the page a step up from the ground, its cards a step more, no lines |
-| **Adwaita** | "GNOME's look: rounded cards and lists, soft buttons, pill switches" | round, cut × 1.6, at most 14 | a pill when 26 or less tall | the sidebar set apart, the page on the ground, cards on it, no lines |
-| **Fluent** | "The Windows 11 look: small corners and layered, outlined surfaces" | round, cut × 0.75, at most 8 | a pill when 22 or less tall | layered planes, each with a thin outline |
+| Style | File | What it is | Its pages |
+|---|---|---|---|
+| **Lithic** (default) | [style.json](style.json) and [tokens.json](tokens.json) | Ryoku's own: cut corners, panes drawn in hairlines, one colour for the action | this folder |
+| **Material** | [material/style.json](../material/style.json) | Material 3 with the Expressive parts: pills, tone instead of lines, springs, ripples | [docs/material](../material/README.md) |
+| **Adwaita** | [adwaita/style.json](../adwaita/style.json) | GNOME: grey washes, boxed lists, short cross-fades | [docs/adwaita](../adwaita/README.md) |
+| **Fluent** | [fluent/style.json](../fluent/style.json) | Windows 11: corners of 4 and 8, a 1 px outline, layered planes | [docs/fluent](../fluent/README.md) |
 
-Descriptions: `ryoku/hub/quickshell/schema/style.js:12-21`. Corners:
-`Lithic.cornerRadius()` (`Lithic.qml:61-69`). Planes: `Lithic.planes()`
-(`Lithic.qml:77-88`):
+### What a style file says
+
+All four files have the same keys. The generator refuses a file that lacks one or
+has one of its own.
+
+| Key | Says | Example |
+|---|---|---|
+| `shape` | `cut` (45 degrees) or `round` | `"round"` |
+| `palette` | `own` (Lithic's ladder) or `desktop` (Material roles), see [below](#style-and-colour) | `"desktop"` |
+| `steps` | for a shape an app draws from a cut: cuts up to the first number get the second as radius. Empty in Lithic | `[8, 12]` |
+| `corner` | the corner of each named part, in px; 999 is half the height | `"menuItem": 4` |
+| `paint` | the role each named part wears | `"switchOff": "fg@0.15"` |
+| `look` | which face a part has, as a word or true and false | `"rows": "segmented"` |
+| `shadow` | drop, blur and strength of a part that floats | `[2, 6, 0.3]` |
+| `spring` | damping ratio and stiffness; 0 stiffness means a curve and a duration do the job | `[0.8, 380]` |
+| `size` | heights, insets, gaps and icon sizes, in px | `"plaqueHeight": 40` |
+| `motion` | durations in ms, and the curves | `"switchMove": 213` |
+| `alpha` | strength of hover, press, disabled and the scrim | `"hoverInk": 0.08` |
+| `type` | family, weight, size and line of each type role | `"row": { ... }` |
+
+Lithic's `size`, `motion`, `alpha` and `type` are [tokens.json](tokens.json) itself. The
+other three files list there only what they change, and all three list the same keys.
+
+A **paint** is a role from [palette.md](palette.md) (`stone4`), a share of one
+(`fg@0.1`), `none`, or two of those as `dark|light` (`stone4|ground`): the first on a
+dark palette, the second on a light one.
+
+### The generator
+
+`docs/lithic/library/go/cmd/lithic-tokens` checks the four files and writes them into
+every stack. Never edit what it writes.
+
+```sh
+cd docs/lithic/library/go
+go run ./cmd/lithic-tokens          # write
+go run ./cmd/lithic-tokens -check   # fail if anything is stale
+```
+
+| Reads | Writes, under `docs/lithic/library/` |
+|---|---|
+| `tokens.json` | `go/tokens/tokens.go`, `qml/Lithic/LithicTokens.qml`, `web/tokens.css`, `web/tokens.js` |
+| the four `style.json`, `docs/material/colours.json` | `go/design/styles.go`, `qml/Lithic/LithicStyles.qml`, `web/styles.css`, `web/styles.js` |
+| `docs/material/loading.json` | `go/design/loading.go`, `qml/Lithic/loading.js`, `web/loading-shapes.js` |
+
+### What an app names
+
+Use the library's control first: it already knows its part. To draw a shape of your own,
+give it the name of the part it is.
+
+| Family | Parts (`corner` keys) |
+|---|---|
+| buttons | `button`, `iconButton`, `fab`, `splitInner`, each with a `...Press`; `key` |
+| fields | `field`, `fieldPress`, `search` |
+| choices | `chip`, `chipOn`, `chipPress`, `segmentTrack`, `segment`, `segmentOn`, `segmentPress`, `switchTrack`, `switchKnob`, `slider`, `tab`, `tabMark`, `swatch` |
+| rows and planes | `row`, `rowInner`, `rowHover`, `card`, `tile`, `pane`, `nav`, `railItem` |
+| floating | `menu`, `menuItem`, `menuItemEdge`, `dialog`, `drawer`, `snackbar`, `tooltip` |
+| small | `badge`, `progress`, `thumb` |
+
+`paint` has more names than `corner`: a part's stroke (`cardStroke`), its ink (`rowInk`)
+and its chosen form (`rowOn`, `rowOnInk`) are paints of their own. Read them in
+[style.json](style.json).
+
+### Lithic's ornaments stay in Lithic
+
+Rulers, ticks, registration marks, section numbers, hatching, wedge notches, the sliding
+liquid mark, the sink on press and the draining blade are Lithic's. `look.engraved` is
+true only there, and a surface draws an ornament only where it is true. The parts with
+a face per style have their own flag: `look.badge` (wedge or dot), `look.mark`,
+`look.progress`, `look.working`, `look.snackbarLife`. If an ornament told the reader
+something, such as a count or an order, say it with a part the style has.
+
+### What an app never does
+
+- Set a radius or a colour value.
+- Name a style, in a condition or a file. It names a part, or asks a `look` flag.
+- Keep a style or colour picker of its own.
+- Change a generated file, or put a style's number in its own code.
+
+Some surfaces still name one: the OSD and the notification pop-ups load a whole layout per
+style (`OsdLook.qml`, `NotificationLook.qml`), and ryoshot, Ask and Orpheus have a `Look.qml`
+of their own. That is work to do, not a pattern to copy.
+
+## Style and colour
+
+The style is `theme.design`; the colours are `theme.colours`, a separate key. Changing one
+never changes the other choice: a reader who picks Material keeps Ryoku's colours or the
+wallpaper's, light or dark, and contrast. What a style does decide is **which role** a part
+wears, and how the roles are filled:
+
+| | Ryoku's colours | The wallpaper's |
+|---|---|---|
+| **Lithic** (`palette: own`) | its signature table | its own lightness ladder, dyed with the palette's hue; takes Tint |
+| **Material, Adwaita, Fluent** (`palette: desktop`) | Ryoku's colours as Material roles, [material/colours.json](../material/colours.json) | Matugen's Material roles as they are |
+
+The three set planes apart by tone, and Lithic's table is drawn for lines: four of its
+planes are the same black. So they take Material roles on both sources, with Ryoku's accent
+kept. [material/palette.md](../material/palette.md#7-ryokus-own-colours) has the values and
+the method, [palette.md](palette.md#3-mapping-palette-roles-to-lithic-roles) both recipes.
+
+The planes a window lays out are paints too (dark, then light where it differs):
 
 | Style | Sidebar (`side`) | Page (`pane`) | Page stroke | Group of rows (`card`) | Group stroke |
 |---|---|---|---|---|---|
 | Lithic | `ground` | `stone2` | `vein` | `slab` | `vein` |
-| Material | `ground` | `stone1` | none | `stone3` | none |
-| Adwaita | `stone3` | `ground` | none | `stone4` | none |
-| Fluent | `ground` | `stone3` | `vein` | `stone4` | `vein` at 0.7 |
-
-You never compute a corner or a plane yourself. Give every shape its Lithic
-**cut** from the scale ([design.md](design.md#5-shape-the-cut-scale)) and the
-library turns it into the style's corner; ask the library for the planes.
-
-## Style and colour are independent
-
-The style is `theme.design`; the colours are `theme.colours`, a separate key
-(`Lithic.qml:758-780`). Changing one never touches the other:
-
-- On **Ryoku's colours** every style wears the same signature, the ryoku.dev
-  palette with the sun accent (`Lithic.qml:719-735`).
-- On the **wallpaper's colours**, Lithic dyes its own lightness ladder with
-  the palette's hue, while Material, Adwaita and Fluent take the Matugen
-  roles as they are. [palette.md](palette.md#3-mapping-palette-roles-to-lithic-roles)
-  has both recipes.
-
-So a reader who picks Material keeps their colours, light or dark, contrast
-and tint; switching back to Lithic restores the same look it had.
+| Material | `stone3` | `ground` | none | `stone3` | none |
+| Adwaita | `stone3` | `ground`, `stone1` | none | `stone4`, `ground` | none |
+| Fluent | `ground`, `stone3` | `stone3`, `stone1` | `vein` | `stone4`, `ground` | `vein` at 0.7 |
 
 ## Where the choice lives
 
 Apps only read these. Settings writes the `theme.*` keys through the shell
 daemon, which validates every value
-(`ryoku/shell/ipc/settings.go:78-84, 686-692`), and light or dark through
+(`ryoku/shell/ipc/settings.go:78-90, 699-704`), and light or dark through
 `ryogami settings set theme.mode` (`ryoku/hub/quickshell/schema/style.js:41-48`).
 
 | File | Key | Meaning |
@@ -136,16 +214,15 @@ as tiles over a live preview:
 When `shell.json` changes, `Lithic.reload()` runs and the whole window takes
 the new style in one pass:
 
-- `Tone` reads the new planes and `Tone.flat` (`Tone.qml:12-22`).
-- Every shape is a `CutRect`, so each turns its cut into the new corner.
-- In the round styles the open tree line is inked `containerInk` on its wash
-  instead of the sun (`components/nav/NavRow.qml:127-128`), the tree peek
-  card is `stone4` instead of the paper (`components/nav/HubSidebar.qml:217`),
-  and the Activity map's cells and the desktop previews round
-  (`components/sheet/Activity.qml:229`; `components/previews/MiniDesk.qml:13`).
-- The sheet stays: the registration sheet, masthead, folio, colophon,
-  numbering and kanji gloss read no style and are drawn the same in all four
-  ([design.md](design.md#2-vocabulary) names them).
+- `Tone` reads the new planes and `Tone.engraved`, which is `look.engraved`
+  (`Singletons/Tone.qml`).
+- Every shape is a `CutRect` and every control the library's, so each takes the new
+  style's corner, paint, size and motion.
+- The sheet shows only in Lithic: the registration sheet, masthead, folio, colophon,
+  plate and numbering ([design.md](design.md#2-vocabulary) names them) and the kanji gloss
+  ask `Tone.engraved`. In the other three a plain bar stands over the page
+  (`components/TopBar.qml`), and the sidebar takes the style's own row height, icon and
+  wash (`components/nav/NavRow.qml`).
 
 ## How to do it
 
@@ -153,25 +230,39 @@ the new style in one pass:
 
 The library does all of it. Your part:
 
-1. `import Lithic` and colour everything from roles (`Lithic.ground`,
-   `Lithic.fg`, `Lithic.sel`, ...). Never a colour value.
-2. Draw **every** shape with `CutRect` and give it a `cut`, never a
-   `Rectangle` with a `radius`. Lithic's own controls (`Plaque`, `Toggle`,
-   `Segmented`, `Slab`, `FocusRing`, ...) already do.
-3. Take the window's planes from `Lithic.planes()`, as the Hub's `Tone` does:
+1. `import Lithic` and use its controls (`Plaque`, `Toggle`, `Segmented`, `SettingRow`,
+   `Menu`, ...). Each already draws all four styles.
+2. Draw a shape of your own with `CutRect`, never a `Rectangle` with a `radius`. Name the
+   part and take its paints:
 
    ```qml
-   readonly property var p: Lithic.planes()   // the style in use
-   CutRect { cut: LithicTokens.cut.large; fill: p.pane; strokeWidth: 1; strokeColor: p.paneStroke }
+   CutRect {
+       part: "card"
+       fill: Lithic.paint("card")
+       strokeColor: Lithic.paint("cardStroke")
+       strokeWidth: 1
+   }
    ```
 
+   `partTo` and `morph` (0 to 1) change one part's corner into another's, `shadow` names a
+   shadow, and `pressSource` gives it the ripple where the style has one. A row of a list
+   lies on a `RowPlane`, which knows how the style builds its lists. A shape that is no
+   part names a `cut` from the scale ([design.md](design.md#5-shape-the-cut-scale)) instead
+   of a `part`, and `steps` turns it into a radius.
+3. Read the rest from the style: `Lithic.style.size`, `Lithic.style.look`,
+   `Lithic.style.alpha`, `Label { typeRole: "row" }`, and
+   `Lithic.duration(Lithic.style.motion.select)`, never a number. Hover and press are
+   `Lithic.stateFill(base, ink, hovered, held)`. A value that moves is a `Spring` or a
+   `ChiselNumberBehavior`, which follow the style's spring or curve.
 4. Call `Lithic.reload()` when one of the files changes. The snippet to copy
    is in [library/qml/README.md](library/qml/README.md#palette-lifecycle).
 5. Bind `Lithic.reduceMotion` to `theme.motion.reduce`, as
    `ryoku/hub/quickshell/ShellBody.qml:23-28` does.
 6. To show a style that is not in use (a preview), wrap real controls in a
    `DesignScope { lithicDesign: "material" }` and take their colours from
-   `Lithic.rolesFor("material")`, as `StylePreview.qml` does.
+   `Lithic.rolesFor("material")`, as `StylePreview.qml` does. A part that can stand in
+   one reads `Lithic.styleOf(this)` instead of `Lithic.style`, and passes it on:
+   `Lithic.paint("card", s)`, `Lithic.typeStyle("row", s)`.
 
 Do not set `Lithic.mode`, `contrast` or `tint` yourself: the library reads
 them from the desktop.
@@ -196,9 +287,11 @@ reads the choice as the QML library does. Your part:
 2. Run `palette.WatchDesktop` for the life of the window, not only while
    following the wallpaper: it calls back only when the look changed, and the
    window's goroutine swaps in `theme.NewFor(next)` and invalidates.
-3. Draw every shape through `kit` (`kit.Fill`, `kit.Stroke` and the controls),
-   and size your own corners with `th.Corner(gtx, cut, bounds)`, never a cut
-   or radius of your own: Lithic cuts, the others round.
+3. Draw every shape through `kit` (`kit.Fill`, `kit.Stroke` and the controls). For a part
+   of your own, `th.Spec()` is the style file (`Corner`, `Paint`, `Look`, `Size`, ...) and
+   `th.Paint(th.Spec().Paint.Card, under)` the colour; `th.Corner(gtx, cut, bounds)` sizes
+   a shape that is no part. Never a radius of your own. A
+   card that is one button answers through `kit.PressPlane`.
 4. Take the window's planes from `th.Planes()`, as the Hub's `Tone` does.
 5. For a preview of a style not in use, take its roles from
    `desktop.RolesFor(design.Material)`.
@@ -211,9 +304,38 @@ colours, light or dark, contrast and tint.
 
 Use the Lithic web library ([library/web/README.md](library/web/README.md))
 and follow the same [motion contract](motion.md#stack-notes) as QML and Gio.
-The web library does not read the desktop's choice itself: the host supplies
-the available palette and reduced-motion inputs. The stock web shapes are
-Lithic only; a Wails window does not gain four-style support by embedding them.
+The web library does not read the desktop's choice itself: the host passes the style
+(`?design=`, `setDesign()` or `data-lithic-design`), the palette and the reduced-motion
+setting. `styles.css` holds every style's values (`--lithic-corner-*`, `--lithic-paint-*`
+under `[data-lithic-design="..."]`) and `styles.js` the same as data; a page names a part's
+variable, never a number. An app with its own components can take only the variables
+([library/web/README.md](library/web/README.md#use-only-the-variables)).
+
+## Add a part, a key or a style
+
+**A part or a key.** First look for one that already means it.
+
+1. Name it in all four `style.json`: `corner`, `paint`, `look`, `shadow` and `spring` are
+   spelled out in each. A `size`, `motion`, `alpha` or `type` key goes into `tokens.json`
+   with Lithic's value (a size also into `sizeNotes`) and into the other three files.
+2. Take each number from that style's own pages, and add it there with its source if it is
+   new. Lithic's value must draw what Lithic draws today.
+3. Run the generator, then use the key in QML, Go and the web. A new `look` word needs a
+   face in each stack. A paint may only name a role in `paintRoles`
+   (`cmd/lithic-tokens/styles.go`).
+4. Run `go test ./...` in `library/go` and the stack's tests, and look at the part in all
+   four styles, dark and light.
+
+**A style.** It is a folder `docs/<name>/` with the same pages as the others and a
+`style.json` with every key. Then add its name where the four are listed:
+
+- `styleNames` in `library/go/cmd/lithic-tokens/styles.go`;
+- `designs`, `_iconFaces` and `_types` in `library/qml/Lithic/Lithic.qml`;
+- `names` and the constants in `library/go/design/design.go`;
+- `designValues` in `ryoku/shell/ipc/settings.go`, or the daemon refuses the choice;
+- `designs` in `ryoku/hub/quickshell/schema/style.js`, the tile in Settings;
+- the folders the vault ships: `release/packages/ryoku-desktop/payload.sh` and
+  `nix/packages/ryoku-desktop-data.nix`.
 
 ## Where each stack stands
 
@@ -223,12 +345,13 @@ UI against the Hub (2026-11-16).
 
 | Stack | Surfaces on it | Four styles | Ryoku and wallpaper colours from the desktop | Light, dark, contrast, tint |
 |---|---|---|---|---|
-| QML Lithic library | the Hub, quick settings, the Hyakki bar, the clipboard, Kit, the dictation card, the game bar, the OSD, notification pop-ups, ryoshot, welcome | Yes | Yes | Yes |
-| `Ryoku.Ui` Tokens | Ask, launcher, ryopin, keys hint, the Stage Editor pages, RyoStore, the session confirm, Orpheus's kit | Corners only, and always rounded (`Tokens.qml:138`) | The desktop palette only; never reads `theme.colours` (`Tokens.qml:319`) | Light and dark from the palette; no contrast or tint |
-| Shell `Theme` singleton | the bar frame, popouts, the notification history, the Ryoku dock, Kairos, store bar styles | No: a fixed radius, never reads `theme.design` | No: Matugen roles only | Light and dark from the palette |
-| Private theme copies | the launcher, workspace overview, desktop widgets, the Ryogami picker, the plugin kit | No | No: each keeps its own palette chain or fixed values | Their own |
-| Go library (Gio, terminal) | Hyakki, Ryotunes | Yes (Gio; the terminal stays Lithic) | Yes: `palette.ReadDesktop` and `WatchDesktop`; Hyakki follows the desktop without a second style or colour setting | Yes |
-| Web library | Ryoku web pages | Not yet: always Lithic | Both exist, but each page picks | Yes |
+| QML Lithic library | the Hub, quick settings, Quick Ask, the clipboard, Kit, the dictation card, the game bar, the OSD, notification pop-ups, ryoshot, welcome | Yes | Yes | Yes |
+| `Ryoku.Ui` | Ask, launcher, ryopin, keys hint, the Stage Editor pages, the session confirm, Orpheus's settings, store shells | Yes: its controls are the library's own parts under their old names | Yes: `StylePalette.qml` reads the library's | Yes |
+| Shell `Theme` singleton | the bar frame, popouts, the notification history, the Ryoku dock, the sidebar | Yes: corners and paint come from the style, unless a subshell keeps its own look | Yes, through `StylePalette` | Yes |
+| A surface's own `Theme` | the launcher, workspace overview, desktop widgets, the Ryogami picker | Yes: each is a set of names over the library or `Ryoku.Ui` | Yes | Yes |
+| Looks of their own | Kairos, store bar styles, the plugin kit (`plugins/kit`) | No, on purpose: a bar style or a plugin is a look the reader picked | Their palette follows the desktop's accent | Light and dark from the palette |
+| Go library (Gio, terminal) | Ryofiles, Ryoport, Ryostore, Ryotunes | Yes: every part draws in all four. The terminal stays Lithic | Yes: `palette.ReadDesktop` and `WatchDesktop` | Yes |
+| Web library | RyoManager, Ryoku web pages; Ryoni maps its own parts from the same style files | Yes: every part draws in all four; the host passes the style | Both exist, but each page picks | Yes |
 | Matugen app templates | terminals, GTK, Qt, editors | n/a | The wallpaper's palette whatever `theme.colours` says; the Hub tells the reader so (`components/style/PaletteStrip.qml:41`) | Light and dark from the palette |
 
 A stack marked "No" or "Not yet" is the next work, not an exception: an app

@@ -78,89 +78,63 @@ func TestLithicPaintersEncodeTheCutPrimitives(t *testing.T) {
 	}
 }
 
-// The radii the round designs give the library's controls at scale 1, from
-// Lithic.cornerRadius (Lithic.qml:61-69) and the profiles (Lithic.qml:48-55):
-// a shape whose shorter side is within the design's pill size is a pill,
-// otherwise the cut times the scale up to the design's maximum.
+// A cut an app hands the painters becomes the step of the style's scale it falls on, held to
+// half the shorter side; a cut of 0 stays square. A part named by the kit takes the corner its
+// style file gives it (Lithic.partCorner).
 func TestRoundDesignRadii(t *testing.T) {
-	cases := []struct {
+	cuts := []struct {
 		name                      string
 		w, h, cut                 int
 		material, adwaita, fluent float32
 	}{
-		{"toggle track", 40, 22, 4, 11, 11, 11},
-		{"toggle knob", 14, 14, 2, 7, 7, 7},
-		{"plaque", 120, 40, 7, 20, 11.2, 5.25},
-		{"small plaque", 90, 32, 6, 16, 9.6, 4.5},
-		{"segmented track", 300, 36, 7, 18, 11.2, 5.25},
-		{"segment", 90, 28, 5, 14, 8, 3.75},
-		{"text field", 320, 44, 7, 22, 11.2, 5.25},
-		{"slider handle", 8, 20, 4, 4, 4, 4},
-		{"scroll thumb", 3, 80, 1, 1.5, 1.5, 1.5},
-		{"slab", 320, 120, 7, 18.2, 11.2, 5.25},
-		{"menu", 240, 160, 8, 20.8, 12.8, 6},
-		{"dialog", 360, 240, 16, 28, 14, 8},
-		{"toggle focus ring", 48, 30, 6, 15, 9.6, 4.5},
+		{"token cut", 200, 60, 3, 4, 6, 4},
+		{"small cut", 200, 60, 5, 8, 9, 4},
+		{"mid cut", 200, 60, 8, 12, 12, 8},
+		{"large cut", 360, 240, 16, 28, 18, 8},
+		{"a thin bar", 200, 6, 16, 3, 3, 3},
 	}
-	for _, c := range cases {
+	for _, c := range cuts {
 		for style, want := range map[design.Style]float32{design.Material: c.material, design.Adwaita: c.adwaita, design.Fluent: c.fluent} {
-			th := theme.New(palette.Signature(true))
-			th.Design = style
-			var ops op.Ops
-			radii, round := cornerRadii(shapeContext(&ops, 1), th, image.Rect(0, 0, c.w, c.h), c.cut, c.cut, 0, c.cut)
-			if !round {
-				t.Fatalf("%v: not round", style)
+			got := cutCorners(shapeContext(new(op.Ops), 1), designTheme(style), image.Rect(0, 0, c.w, c.h), c.cut, c.cut, 0, c.cut)
+			if got != (corners{want, want, 0, want}) {
+				t.Errorf("%s in %v: corners %v, want %v and one square", c.name, style, got, want)
 			}
-			for index, got := range radii {
-				expected := want
-				if index == 2 {
-					expected = 0 // a cut of 0 stays square in every design
-				}
-				if math.Abs(float64(got-expected)) > 1e-4 {
-					t.Errorf("%s in %v corner %d: radius %v, want %v", c.name, style, index, got, expected)
+		}
+	}
+	parts := []struct {
+		name                      string
+		w, h                      int
+		value                     func(*design.Corners) float32
+		material, adwaita, fluent float32
+	}{
+		{"button", 120, 40, func(c *design.Corners) float32 { return c.Button }, 20, 9, 4},
+		{"held button", 120, 40, func(c *design.Corners) float32 { return c.ButtonPress }, 8, 9, 4},
+		{"field", 320, 44, func(c *design.Corners) float32 { return c.Field }, 4, 9, 4},
+		{"dialog", 360, 240, func(c *design.Corners) float32 { return c.Dialog }, 28, 15, 8},
+		{"segment track", 300, 36, func(c *design.Corners) float32 { return c.SegmentTrack }, 18, 9, 4},
+	}
+	for _, c := range parts {
+		for style, want := range map[design.Style]float32{design.Material: c.material, design.Adwaita: c.adwaita, design.Fluent: c.fluent} {
+			for _, scale := range []float32{1, 1.75} {
+				th := designTheme(style)
+				bounds := image.Rect(0, 0, int(float32(c.w)*scale), int(float32(c.h)*scale))
+				got := partCorner(shapeContext(new(op.Ops), scale), th, c.value(&th.Spec().Corner), bounds)
+				if math.Abs(float64(got-want*scale)) > 1e-3 {
+					t.Errorf("%s in %v at %v: radius %v, want %v", c.name, style, scale, got, want*scale)
 				}
 			}
 		}
 	}
 }
 
-// At a fractional scale the thresholds stay in dp, and a radius never passes
-// half the shorter side, so an odd-pixel pill still closes. A control laid out
-// at exactly the pill size stays a pill although gtx.Dp rounded it up.
-func TestRoundRadiiAtScale(t *testing.T) {
-	th := theme.New(palette.Signature(true))
-	var ops op.Ops
-	gtx := shapeContext(&ops, 1.75)
-	cases := []struct {
-		style  design.Style
-		bounds image.Rectangle
-		cut    int
-		want   float32
-	}{
-		// the dialog's cut 16 dp is 28 px; Material's maximum 28 dp is 49 px
-		{design.Material, image.Rect(0, 0, 630, 420), gtx.Dp(16), 49},
-		// a 23 px tall pill rounds by 11.5, not by a rounded-up 12
-		{design.Material, image.Rect(0, 0, 70, 23), gtx.Dp(4), 11.5},
-		// a plaque 40 dp tall is 70 px; Adwaita: 12 px cut is 6.857 dp, times 1.6
-		{design.Adwaita, image.Rect(0, 0, 210, 70), gtx.Dp(7), 12 * 1.6},
-		// Fluent's 22 dp toggle track is gtx.Dp(22) = 39 px (22.3 dp): still a pill
-		{design.Fluent, image.Rect(0, 0, gtx.Dp(40), gtx.Dp(22)), gtx.Dp(4), 19.5},
-		// one pixel taller is past the pill: the 7 px cut (4 dp) times 0.75
-		{design.Fluent, image.Rect(0, 0, 70, gtx.Dp(22)+1), gtx.Dp(4), 7 * 0.75},
-	}
-	for _, c := range cases {
-		th.Design = c.style
-		radii, _ := cornerRadii(gtx, th, c.bounds, c.cut, c.cut, c.cut, c.cut)
-		if math.Abs(float64(radii[0]-c.want)) > 1e-3 {
-			t.Errorf("%v %v cut %d: radius %v, want %v", c.style, c.bounds, c.cut, radii[0], c.want)
+// A pill on its way to a corner moves at once and never passes half the shorter side.
+func TestMorphCornerStartsFromTheShape(t *testing.T) {
+	th, bounds := designTheme(design.Material), image.Rect(0, 0, 120, 40)
+	gtx := shapeContext(new(op.Ops), 1)
+	for amount, want := range map[float32]float32{0: 20, .5: 14, 1: 8, -.5: 20} {
+		if got := morphCorner(gtx, th, th.Spec().Corner.Button, th.Spec().Corner.ButtonPress, amount, bounds); got != want {
+			t.Errorf("%v of the way: %v, want %v", amount, got, want)
 		}
-		if got := th.Corner(gtx, c.cut, c.bounds); math.Abs(float64(got)-float64(c.want)) > 0.5 {
-			t.Errorf("%v %v: theme.Corner %d, kit %v", c.style, c.bounds, got, radii[0])
-		}
-	}
-	th.Design = design.Lithic
-	if _, round := cornerRadii(gtx, th, image.Rect(0, 0, 40, 22), 4, 4, 4, 4); round {
-		t.Error("lithic rounds")
 	}
 }
 
@@ -191,23 +165,12 @@ func TestRoundPaintersDrawCurves(t *testing.T) {
 	}
 }
 
-// The focus ring stands a gap outside the control (FocusRing.qml: outset is
-// gap + ring width) and grows the cut by focusCutGrow.
-func TestFocusRingBox(t *testing.T) {
-	for _, c := range []struct {
-		scale         float32
-		outset, width int
-	}{{1, 4, 2}, {1.75, 8, 4}} {
-		var ops op.Ops
-		ring, width := focusRingBox(shapeContext(&ops, c.scale), image.Rect(10, 10, 50, 32))
-		if want := image.Rect(10-c.outset, 10-c.outset, 50+c.outset, 32+c.outset); ring != want || width != c.width {
-			t.Errorf("scale %v: ring %v width %d, want %v width %d", c.scale, ring, width, want, c.width)
-		}
-	}
+// Lithic's focus ring stands a gap outside the control (FocusRing.qml: outset is gap + ring
+// width) and grows the cut by focusCutGrow.
+func TestLithicFocusRing(t *testing.T) {
 	th := theme.New(palette.Signature(true))
-	ink := palette.WithAlpha(th.R.Fg2, 1)
 	var want, got op.Ops
-	StrokeCut(&want, image.Rect(6, 6, 54, 36), 6, 2, ink)
+	StrokeCut(&want, image.Rect(6, 6, 54, 36), 6, 2, palette.WithAlpha(th.R.Fg2, 1))
 	FocusRing(shapeContext(&got, 1), th, image.Rect(10, 10, 50, 32), 4)
 	if !bytes.Equal(opBytes(&want), opBytes(&got)) {
 		t.Error("lithic focus ring is not the cut ring 4 px out with the cut grown by 2")

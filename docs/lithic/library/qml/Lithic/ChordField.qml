@@ -3,6 +3,7 @@ import QtQuick.Templates as T
 
 T.Control {
     id: root
+    readonly property var _s: Lithic.styleOf(root)
 
     property string chord: ""
     property string placeholder: Lithic.tr("Not set")
@@ -22,15 +23,15 @@ T.Control {
     readonly property bool _pressActive: enabled && (tap.pressed || previewState === "pressed")
     readonly property bool _focusActive: enabled && !recording && (visualFocus || previewState === "focus")
     readonly property real _conflictHeight: conflict.length > 0
-                                            ? LithicTokens.size.textFieldHelpGap + conflictLine.implicitHeight : 0
-    readonly property real _capHeight: Lithic.type.label.lineHeight + LithicTokens.space.s1 * 2
+                                            ? root._s.size.textFieldHelpGap + conflictLine.implicitHeight : 0
+    readonly property real _capHeight: Lithic.typeStyle("label", root._s).lineHeight + LithicTokens.space.s1 * 2
 
     signal recorded(string chord)
     signal cleared()
 
-    implicitWidth: Math.max(LithicTokens.size.pickerWidthMin,
-                            caps.implicitWidth + LithicTokens.size.textFieldInset * 2)
-    implicitHeight: LithicTokens.size.textFieldHeight + _conflictHeight
+    implicitWidth: Math.max(root._s.size.pickerWidthMin,
+                            caps.implicitWidth + root._s.size.textFieldInset * 2)
+    implicitHeight: root._s.size.textFieldHeight + _conflictHeight
     focusPolicy: Qt.StrongFocus
     opacity: enabled ? 1 : Lithic.disabledOpacity
 
@@ -306,7 +307,7 @@ T.Control {
         FieldSurface {
             id: surface
             width: parent.width
-            height: LithicTokens.size.textFieldHeight
+            height: root._s.size.textFieldHeight
             hovered: root._hoverActive
             pressed: root._pressActive
             focused: root.recording
@@ -318,7 +319,7 @@ T.Control {
                 width: surface.width + outset * 2
                 height: surface.height + outset * 2
                 keyboardFocusVisible: root._focusActive
-                cut: LithicTokens.cut.mid
+                part: "field"
             }
         }
 
@@ -326,7 +327,7 @@ T.Control {
             id: conflictLine
             visible: root.conflict.length > 0
             x: 0
-            y: LithicTokens.size.textFieldHeight + LithicTokens.size.textFieldHelpGap
+            y: root._s.size.textFieldHeight + root._s.size.textFieldHelpGap
             width: parent.width
             text: root.conflict
             typeRole: "caption"
@@ -339,8 +340,8 @@ T.Control {
     contentItem: Item {
         Row {
             id: caps
-            x: LithicTokens.size.textFieldInset
-            y: (LithicTokens.size.textFieldHeight - root._capHeight) / 2
+            x: root._s.size.textFieldInset
+            y: (root._s.size.textFieldHeight - root._capHeight) / 2
             visible: !root.recording && root.keys.length > 0
             spacing: LithicTokens.space.s1
 
@@ -351,10 +352,10 @@ T.Control {
                     required property string modelData
                     width: capLabel.implicitWidth + LithicTokens.space.s2 * 2
                     height: root._capHeight
-                    fill: Lithic.field
-                    strokeColor: Lithic.edge
-                    strokeWidth: LithicTokens.size.hairline
-                    cut: LithicTokens.cut.token
+                    fill: Lithic.paint("key", root._s)
+                    strokeColor: Lithic.paint("keyStroke", root._s)
+                    strokeWidth: root._s.size.hairline
+                    part: "key"
 
                     Label {
                         id: capLabel
@@ -368,9 +369,9 @@ T.Control {
         }
 
         Label {
-            x: LithicTokens.size.textFieldInset
-            width: parent.width - LithicTokens.size.textFieldInset * 2
-            height: LithicTokens.size.textFieldHeight
+            x: root._s.size.textFieldInset
+            width: parent.width - root._s.size.textFieldInset * 2
+            height: root._s.size.textFieldHeight
             verticalAlignment: Text.AlignVCenter
             visible: root.recording || root.keys.length === 0
             text: root.recording ? Lithic.tr("Press a shortcut") : root.placeholder

@@ -96,7 +96,7 @@ Palette changes snap to the new roles. State changes may animate separately. Ryo
 | `contrast` | string | `standard` or `high`, read from `theme.contrast`. See [palette.md](../../palette.md#contrast-and-tint). |
 | `tint` | string | `off`, `low`, or `medium`, read from `theme.tint`. |
 | `design` | string, read only | The style in use: `lithic`, `material`, `adwaita` or `fluent`, read from `theme.design`; `LITHIC_DESIGN` overrides it for one run. |
-| `shape` | object, read only | The style's corner profile from `designs`: `corner` (`cut` or `round`), `scale`, `pill`, `max`. |
+| `shape` | object, read only | The style in short: `id`, `name`, `corner` (`cut` or `round`) and `palette` (`own` or `desktop`). `style` holds everything its file says ([styles.md](../../styles.md#what-a-style-file-says)). |
 | `dark` | bool, read only | Resolved palette brightness. |
 | `source` | string, read only | `signature`, `wallpaper`, `scheme`, or `host`. |
 | `reduceMotion` | bool | Makes `duration(ms)` return zero. |

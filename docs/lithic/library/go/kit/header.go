@@ -4,10 +4,10 @@ import (
 	"image"
 
 	"gioui.org/layout"
+	"gioui.org/unit"
 
 	"github.com/ryoku-dev/ryoku/docs/lithic/library/go/palette"
 	"github.com/ryoku-dev/ryoku/docs/lithic/library/go/theme"
-	"github.com/ryoku-dev/ryoku/docs/lithic/library/go/tokens"
 )
 
 // HeaderContent describes a selected resource header.
@@ -32,12 +32,12 @@ type Header struct {
 func (header *Header) Layout(gtx layout.Context, th *theme.Theme, content HeaderContent) layout.Dimensions {
 	return header.field.Layout(gtx, th, content.Tone, func(gtx layout.Context) layout.Dimensions {
 		return layout.Inset{
-			Top: tokens.SizeHeaderTop, Right: tokens.SizeHeaderSide,
-			Bottom: tokens.SizeHeaderBottom, Left: tokens.SizeHeaderSide,
+			Top: unit.Dp(th.Spec().Size.HeaderTop), Right: unit.Dp(th.Spec().Size.HeaderSide),
+			Bottom: unit.Dp(th.Spec().Size.HeaderBottom), Left: unit.Dp(th.Spec().Size.HeaderSide),
 		}.Layout(gtx, func(gtx layout.Context) layout.Dimensions {
 			children := make([]layout.FlexChild, 0, 6)
 			children = append(children, layout.Rigid(func(gtx layout.Context) layout.Dimensions {
-				compact := gtx.Constraints.Max.X < gtx.Dp(tokens.SizeHeaderNameCompactAt)
+				compact := gtx.Constraints.Max.X < dp(gtx, th.Spec().Size.HeaderNameCompactAt)
 				name := func(gtx layout.Context) layout.Dimensions {
 					if content.Progress >= 0 {
 						return (BecomingName{Name: content.Name, Fraction: content.Progress, Tone: content.Tone, Compact: compact}).Layout(gtx, th)
@@ -52,11 +52,11 @@ func (header *Header) Layout(gtx layout.Context, th *theme.Theme, content Header
 				if content.Mark != nil {
 					row = append(row,
 						layout.Rigid(func(gtx layout.Context) layout.Dimensions {
-							size := gtx.Dp(tokens.SizeHeaderMark)
+							size := dp(gtx, th.Spec().Size.HeaderMark)
 							gtx.Constraints = layout.Exact(image.Pt(size, size))
 							return layout.Center.Layout(gtx, content.Mark)
 						}),
-						layout.Rigid(layout.Spacer{Width: tokens.SizeHeaderMarkGap}.Layout),
+						layout.Rigid(layout.Spacer{Width: unit.Dp(th.Spec().Size.HeaderMarkGap)}.Layout),
 					)
 				}
 				row = append(row, layout.Flexed(1, name))
@@ -64,19 +64,19 @@ func (header *Header) Layout(gtx layout.Context, th *theme.Theme, content Header
 			}))
 			if len(content.Proof) > 0 {
 				children = append(children, layout.Rigid(func(gtx layout.Context) layout.Dimensions {
-					return layout.Inset{Top: tokens.SizeHeaderProofGap}.Layout(gtx, func(gtx layout.Context) layout.Dimensions {
+					return layout.Inset{Top: unit.Dp(th.Spec().Size.HeaderProofGap)}.Layout(gtx, func(gtx layout.Context) layout.Dimensions {
 						return Sentence(gtx, th, th.T.Proof, th.R.Fg2, content.Proof)
 					})
 				}))
 			}
 			if content.Note != "" {
 				children = append(children, layout.Rigid(func(gtx layout.Context) layout.Dimensions {
-					return layout.Inset{Top: tokens.SizeHeaderNoteGap}.Layout(gtx, Text(th, th.T.Caption, th.R.Fg3, content.Note))
+					return layout.Inset{Top: unit.Dp(th.Spec().Size.HeaderNoteGap)}.Layout(gtx, Text(th, th.T.Caption, th.R.Fg3, content.Note))
 				}))
 			}
 			if len(content.Marks) > 0 {
 				children = append(children, layout.Rigid(func(gtx layout.Context) layout.Dimensions {
-					return layout.Inset{Top: tokens.SizeHeaderMarksGap}.Layout(gtx, Marks(th, content.Marks))
+					return layout.Inset{Top: unit.Dp(th.Spec().Size.HeaderMarksGap)}.Layout(gtx, Marks(th, content.Marks))
 				}))
 			}
 			validActions := make([]*Plaque, 0, len(content.Actions))
@@ -87,7 +87,7 @@ func (header *Header) Layout(gtx layout.Context, th *theme.Theme, content Header
 			}
 			if len(validActions) > 0 {
 				children = append(children, layout.Rigid(func(gtx layout.Context) layout.Dimensions {
-					return layout.Inset{Top: tokens.SizeHeaderActionsGap}.Layout(gtx, func(gtx layout.Context) layout.Dimensions {
+					return layout.Inset{Top: unit.Dp(th.Spec().Size.HeaderActionsGap)}.Layout(gtx, func(gtx layout.Context) layout.Dimensions {
 						items := make([]layout.FlexChild, 0, len(validActions))
 						for _, action := range validActions {
 							action := action
@@ -99,7 +99,7 @@ func (header *Header) Layout(gtx layout.Context, th *theme.Theme, content Header
 			}
 			if content.Below != nil {
 				children = append(children, layout.Rigid(func(gtx layout.Context) layout.Dimensions {
-					return layout.Inset{Top: tokens.SizeHeaderContentGap}.Layout(gtx, content.Below)
+					return layout.Inset{Top: unit.Dp(th.Spec().Size.HeaderContentGap)}.Layout(gtx, content.Below)
 				}))
 			}
 			return layout.Flex{Axis: layout.Vertical}.Layout(gtx, children...)

@@ -18,7 +18,6 @@ import (
 	"github.com/ryoku-dev/ryoku/docs/lithic/library/go/anim"
 	"github.com/ryoku-dev/ryoku/docs/lithic/library/go/palette"
 	"github.com/ryoku-dev/ryoku/docs/lithic/library/go/theme"
-	"github.com/ryoku-dev/ryoku/docs/lithic/library/go/tokens"
 )
 
 const colorFieldInvalid = "Use a colour like #ce5e32"
@@ -188,7 +187,7 @@ func (f *ColorField) Layout(gtx layout.Context, th *theme.Theme) layout.Dimensio
 	f.update(gtx)
 	f.popover.Opener = &f.disclose.Clickable
 	f.popover.Preview = f.Preview
-	return f.popover.Layout(gtx, func(gtx layout.Context) layout.Dimensions {
+	return f.popover.LayoutIn(gtx, th, func(gtx layout.Context) layout.Dimensions {
 		return f.layoutRow(gtx, th)
 	}, func(gtx layout.Context) layout.Dimensions {
 		return f.layoutPanel(gtx, th)
@@ -196,10 +195,10 @@ func (f *ColorField) Layout(gtx layout.Context, th *theme.Theme) layout.Dimensio
 }
 
 func (f *ColorField) layoutRow(gtx layout.Context, th *theme.Theme) layout.Dimensions {
-	height := gtx.Dp(unit.Dp(tokens.SizeTextFieldHeight))
+	height := dp(gtx, th.Spec().Size.TextFieldHeight)
 	width := gtx.Constraints.Max.X
 	plate := image.Rect(0, 0, height, height)
-	drawColorPlate(gtx, th, plate, gtx.Dp(th.Cut.Token), f.Color)
+	drawColorPlate(gtx, th, plate, f.Color)
 
 	x := height + gtx.Dp(th.Sp.S2)
 	fieldSize := image.Pt(max(0, width-x), height)
@@ -211,7 +210,7 @@ func (f *ColorField) layoutRow(gtx layout.Context, th *theme.Theme) layout.Dimen
 	if !f.hexInvalid {
 		return layout.Dimensions{Size: size}
 	}
-	gap := gtx.Dp(unit.Dp(tokens.SizeTextFieldHelpGap))
+	gap := dp(gtx, th.Spec().Size.TextFieldHelpGap)
 	offset = op.Offset(image.Pt(x, height+gap)).Push(gtx.Ops)
 	lineGTX := gtx
 	lineGTX.Constraints = layout.Constraints{Max: image.Pt(fieldSize.X, gtx.Constraints.Max.Y)}
@@ -222,14 +221,13 @@ func (f *ColorField) layoutRow(gtx layout.Context, th *theme.Theme) layout.Dimen
 
 func (f *ColorField) layoutHexField(gtx layout.Context, th *theme.Theme, size image.Point) {
 	bounds := image.Rectangle{Max: size}
-	cut := gtx.Dp(th.Cut.Mid)
 	focused := gtx.Focused(&f.hex)
-	focus := previewTransition(gtx, &f.focus, f.Preview, StateFocus, focused, th.Motion.FocusIn, th.Motion.FocusOut)
-	FieldSurface(gtx, th, bounds, cut, th.R.Field, focus, f.hexInvalid)
+	focus := previewTransition(gtx, th, &f.focus, f.Preview, StateFocus, focused, th.Motion.FocusIn, th.Motion.FocusOut)
+	fieldBox(gtx, th, bounds, fieldState{focus: focus, invalid: f.hexInvalid})
 
-	inset := gtx.Dp(unit.Dp(tokens.SizeTextFieldInset))
-	action := gtx.Dp(unit.Dp(tokens.SizeTextFieldSecretAction))
-	actionInset := gtx.Dp(unit.Dp(tokens.SizeTextFieldSecretInset))
+	inset := dp(gtx, th.Spec().Size.TextFieldInset)
+	action := dp(gtx, th.Spec().Size.TextFieldSecretAction)
+	actionInset := dp(gtx, th.Spec().Size.TextFieldSecretInset)
 	editorWidth := max(0, size.X-inset-action-2*actionInset)
 	editorHeight := max(0, size.Y-2*gtx.Dp(th.Sp.S2))
 	offset := op.Offset(image.Pt(inset, (size.Y-editorHeight)/2)).Push(gtx.Ops)
@@ -259,10 +257,14 @@ func (f *ColorField) layoutHexField(gtx layout.Context, th *theme.Theme, size im
 }
 
 func (f *ColorField) layoutPanel(gtx layout.Context, th *theme.Theme) layout.Dimensions {
-	width := min(gtx.Dp(tokens.SizeSettingsControlMax), gtx.Constraints.Max.X)
+	width := min(dp(gtx, th.Spec().Size.SettingsControlMax), gtx.Constraints.Max.X)
 	gtx.Constraints = layout.Constraints{Min: image.Pt(width, 0), Max: image.Pt(width, gtx.Constraints.Max.Y)}
+	spec, outside := th.Spec(), gtx
+	if spec.Look.Layer {
+		gtx = within(gtx, th, th.R.Paint(spec.Paint.Menu), false)
+	}
 	record := op.Record(gtx.Ops)
-	dims := layout.Inset{Top: unit.Dp(tokens.SizeMenuPaddingVertical), Bottom: th.Sp.S3}.Layout(gtx, func(gtx layout.Context) layout.Dimensions {
+	dims := layout.Inset{Top: unit.Dp(th.Spec().Size.MenuPaddingVertical), Bottom: th.Sp.S3}.Layout(gtx, func(gtx layout.Context) layout.Dimensions {
 		children := make([]layout.FlexChild, 0, len(f.Swatches)+2)
 		for index := range f.Swatches {
 			index := index
@@ -272,8 +274,8 @@ func (f *ColorField) layoutPanel(gtx layout.Context, th *theme.Theme) layout.Dim
 		}
 		if len(f.Swatches) > 0 {
 			children = append(children, layout.Rigid(func(gtx layout.Context) layout.Dimensions {
-				return layout.Inset{Top: th.Sp.S2, Bottom: th.Sp.S2, Left: unit.Dp(tokens.SizeMenuDividerInset), Right: unit.Dp(tokens.SizeMenuDividerInset)}.Layout(gtx, func(gtx layout.Context) layout.Dimensions {
-					size := image.Pt(gtx.Constraints.Max.X, max(1, gtx.Dp(tokens.SizeHairline)))
+				return layout.Inset{Top: th.Sp.S2, Bottom: th.Sp.S2, Left: unit.Dp(th.Spec().Size.MenuDividerInset), Right: unit.Dp(th.Spec().Size.MenuDividerInset)}.Layout(gtx, func(gtx layout.Context) layout.Dimensions {
+					size := image.Pt(gtx.Constraints.Max.X, max(1, dp(gtx, th.Spec().Size.Hairline)))
 					FillCut(gtx.Ops, image.Rectangle{Max: size}, 0, th.R.Vein)
 					return layout.Dimensions{Size: size}
 				})
@@ -287,10 +289,7 @@ func (f *ColorField) layoutPanel(gtx layout.Context, th *theme.Theme) layout.Dim
 		return layout.Flex{Axis: layout.Vertical}.Layout(gtx, children...)
 	})
 	call := record.Stop()
-	bounds := image.Rectangle{Max: dims.Size}
-	cut := gtx.Dp(th.Cut.Menu)
-	Fill(gtx, th, bounds, cut, th.R.Stone4)
-	Stroke(gtx, th, bounds, cut, max(1, gtx.Dp(tokens.SizeHairline)), th.R.Vein)
+	drawOverlay(outside, th, image.Rectangle{Max: dims.Size}, spec.Corner.Menu, spec.Paint.Menu, spec.Paint.MenuStroke, spec.Shadow.Menu, 1)
 	call.Add(gtx.Ops)
 	return dims
 }
@@ -298,37 +297,48 @@ func (f *ColorField) layoutPanel(gtx layout.Context, th *theme.Theme) layout.Dim
 func (f *ColorField) layoutSwatch(gtx layout.Context, th *theme.Theme, index int) layout.Dimensions {
 	swatch := f.Swatches[index]
 	state := &f.swatches[index]
-	height := gtx.Dp(tokens.SizeMenuItem)
+	height := dp(gtx, th.Spec().Size.MenuItem)
 	current := swatch.Color == f.Color
+	corner := func(size image.Point) (image.Rectangle, corners) {
+		plane := menuRowPlane(gtx, th, size.X, size.Y)
+		return plane, even(partCorner(gtx, th, th.Spec().Corner.MenuItem, plane))
+	}
 	dims := state.Layout(exactContext(gtx, image.Pt(gtx.Constraints.Max.X, height)), func(gtx layout.Context) layout.Dimensions {
 		semantic.Button.Add(gtx.Ops)
 		semantic.LabelOp(swatch.Label).Add(gtx.Ops)
 		semantic.DescriptionOp(formatHexColor(swatch.Color, f.AllowAlpha)).Add(gtx.Ops)
 		semantic.SelectedOp(current).Add(gtx.Ops)
 		hover := hoverValue(gtx, th, &state.hover, state.Hovered())
-		press := transitionValue(gtx, &state.press, state.Pressed(), th.Motion.Press, th.Motion.Press)
+		press := transitionValue(gtx, th, &state.press, state.Pressed(), th.Motion.Press, th.Motion.Press)
 		if hover > 0 || press > 0 {
-			amount := max(tokens.AlphaHoverPlane*hover, tokens.AlphaPressRow*press)
-			Fill(gtx, th, menuRowPlane(gtx, gtx.Constraints.Min.X, gtx.Constraints.Min.Y), gtx.Dp(th.Cut.Small), palette.Mix(th.R.Stone4, th.R.Fg, amount))
+			amount := max(th.Spec().Alpha.HoverPlane*hover, th.Spec().Alpha.PressRow*press)
+			plane, c := corner(gtx.Constraints.Min)
+			base := th.R.Stone4
+			if th.Spec().Look.Layer {
+				base = th.R.Paint(th.Spec().Paint.Menu)
+			}
+			fill := palette.Mix(base, th.R.Fg, amount)
+			fillPart(gtx, th, plane, c, shown(gtx, th, fill))
+			ripple(gtx, th, &state.Click, plane, c, th.R.Fg, fill, false)
 		}
-		return layout.Inset{Left: unit.Dp(tokens.SizeMenuInset), Right: unit.Dp(tokens.SizeMenuInset)}.Layout(gtx, func(gtx layout.Context) layout.Dimensions {
+		return layout.Inset{Left: unit.Dp(th.Spec().Size.MenuInset), Right: unit.Dp(th.Spec().Size.MenuInset)}.Layout(gtx, func(gtx layout.Context) layout.Dimensions {
 			return centerY(gtx, func(gtx layout.Context) layout.Dimensions {
 				children := []layout.FlexChild{
 					layout.Rigid(func(gtx layout.Context) layout.Dimensions {
-						size := gtx.Dp(tokens.SizeMenuIcon)
-						drawColorPlate(gtx, th, image.Rect(0, 0, size, size), gtx.Dp(th.Cut.Token), swatch.Color)
+						size := dp(gtx, th.Spec().Size.MenuIcon)
+						drawColorPlate(gtx, th, image.Rect(0, 0, size, size), swatch.Color)
 						return layout.Dimensions{Size: image.Pt(size, size)}
 					}),
-					layout.Rigid(layout.Spacer{Width: unit.Dp(tokens.SizeMenuIconGap)}.Layout),
+					layout.Rigid(layout.Spacer{Width: unit.Dp(th.Spec().Size.MenuIconGap)}.Layout),
 					layout.Flexed(1, rawText(th, th.T.Label, th.R.Fg, swatch.Label)),
 				}
 				if current {
 					children = append(children,
-						layout.Rigid(layout.Spacer{Width: unit.Dp(tokens.SizeMenuShortcutGap)}.Layout),
+						layout.Rigid(layout.Spacer{Width: unit.Dp(th.Spec().Size.MenuShortcutGap)}.Layout),
 						layout.Rigid(func(gtx layout.Context) layout.Dimensions {
-							size := gtx.Dp(tokens.SizeMenuIcon)
+							size := dp(gtx, th.Spec().Size.MenuIcon)
 							gtx.Constraints = layout.Exact(image.Pt(size, size))
-							return iconMenuCheck.Layout(gtx, th.R.Fg2)
+							return IconIn(th, iconMenuCheck).Layout(gtx, th.R.Fg2)
 						}),
 					)
 				}
@@ -337,7 +347,8 @@ func (f *ColorField) layoutSwatch(gtx layout.Context, th *theme.Theme, index int
 		})
 	})
 	focus := focusValue(gtx, th, &state.focus, gtx.Focused(&state.Clickable))
-	FocusRingAlpha(gtx, th, menuRowPlane(gtx, dims.Size.X, dims.Size.Y), gtx.Dp(th.Cut.Small), focus)
+	plane, c := corner(dims.Size)
+	insideRing(gtx, th, plane, c, focus)
 	return dims
 }
 
@@ -372,15 +383,17 @@ func (f *ColorField) layoutPanelFields(gtx layout.Context, th *theme.Theme) layo
 	return layout.Flex{Axis: layout.Vertical}.Layout(gtx, children...)
 }
 
-// drawColorPlate paints value over a hatch so its alpha shows, inside an edge
-// hairline.
-func drawColorPlate(gtx layout.Context, th *theme.Theme, bounds image.Rectangle, cut int, value color.NRGBA) {
-	Fill(gtx, th, bounds, cut, disabledInk(gtx, th, th.R.Field))
-	if value.A < 0xff {
-		Hatch(gtx.Ops, Shape(gtx, th, bounds, cut, cut, cut, cut), bounds, gtx.Dp(tokens.SizeChartHatchGap), max(1, gtx.Dp(tokens.SizeChartHatchLine)), faintInk(gtx, th, th.R.Fg, th.R.Field, tokens.AlphaHatch))
+// drawColorPlate paints value inside an edge hairline, over a hatch in Lithic so
+// its alpha shows there.
+func drawColorPlate(gtx layout.Context, th *theme.Theme, bounds image.Rectangle, value color.NRGBA) {
+	spec := th.Spec()
+	c := even(partCorner(gtx, th, spec.Corner.Swatch, bounds))
+	fillPart(gtx, th, bounds, c, disabledInk(gtx, th, th.R.Field))
+	if value.A < 0xff && spec.Look.Swatch == "hatch" {
+		Hatch(gtx.Ops, partPath(gtx, th, bounds, c), bounds, dp(gtx, spec.Size.ChartHatchGap), max(1, dp(gtx, spec.Size.ChartHatchLine)), faintInk(gtx, th, th.R.Fg, th.R.Field, spec.Alpha.Hatch))
 	}
-	Fill(gtx, th, bounds, cut, disabledInk(gtx, th, value))
-	Stroke(gtx, th, bounds, cut, max(1, gtx.Dp(unit.Dp(tokens.SizeHairline))), disabledInk(gtx, th, th.R.Edge))
+	fillPart(gtx, th, bounds, c, disabledInk(gtx, th, value))
+	strokePart(gtx, th, bounds, c, hairline(gtx, th), disabledInk(gtx, th, th.R.Edge))
 }
 
 // parseHexColor reads #rgb or #rrggbb, plus #rgba or #rrggbbaa when alpha is

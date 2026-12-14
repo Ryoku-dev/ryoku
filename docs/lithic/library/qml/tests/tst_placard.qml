@@ -40,6 +40,8 @@ Item {
         }
 
         function test_hoverHoldsTheLifeAndLeavingResumesIt() {
+            if (Lithic.style.look.layer)
+                skip("Lithic's own look");
             placard.open();
             tryVerify(() => placard.opened);
             wait(1000);
@@ -57,6 +59,8 @@ Item {
         }
 
         function test_focusHoldsTheLifeWithReducedMotion() {
+            if (Lithic.style.look.layer)
+                skip("Lithic's own look");
             Lithic.reduceMotion = true;
             placard.open();
             tryVerify(() => placard.opened);

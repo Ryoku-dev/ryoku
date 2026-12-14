@@ -3,6 +3,7 @@ import QtQuick.Templates as T
 
 T.Control {
     id: root
+    readonly property var _s: Lithic.styleOf(root)
 
     property var model: []
     property int currentIndex: 0
@@ -18,7 +19,7 @@ T.Control {
 
     focusPolicy: Qt.StrongFocus
     implicitWidth: contentItem.implicitWidth
-    implicitHeight: LithicTokens.size.tabsHeight * root._scale
+    implicitHeight: root._s.size.tabsHeight * root._scale
     opacity: enabled ? 1 : Lithic.disabledOpacity
 
     Accessible.role: Accessible.PageTabList
@@ -46,14 +47,14 @@ T.Control {
 
     contentItem: Item {
         implicitWidth: tabRow.implicitWidth
-        implicitHeight: LithicTokens.size.tabsHeight * root._scale
+        implicitHeight: root._s.size.tabsHeight * root._scale
 
         Rectangle {
             anchors.left: parent.left
             anchors.right: parent.right
             anchors.bottom: parent.bottom
-            height: LithicTokens.size.tabsBaseline * root._scale
-            color: Lithic.vein
+            height: root._s.size.tabsBaseline * root._scale
+            color: Lithic.paint("tabLine", root._s)
         }
 
         Row {
@@ -62,7 +63,7 @@ T.Control {
 
             Repeater {
                 id: tabRepeater
-                model: root.model.slice(0, LithicTokens.size.tabsMaxCount)
+                model: root.model.slice(0, root._s.size.tabsMaxCount)
 
                 delegate: T.AbstractButton {
                     id: tab
@@ -77,8 +78,8 @@ T.Control {
 
                     hoverEnabled: true
                     focusPolicy: Qt.StrongFocus
-                    implicitWidth: tabLabel.implicitWidth + LithicTokens.size.tabsLabelExtra * root._scale
-                    implicitHeight: LithicTokens.size.tabsHeight * root._scale
+                    implicitWidth: tabLabel.implicitWidth + root._s.size.tabsLabelExtra * root._scale
+                    implicitHeight: root._s.size.tabsHeight * root._scale
                     enabled: root.enabled
 
                     Accessible.role: Accessible.PageTab
@@ -99,30 +100,43 @@ T.Control {
                         root.activated(index);
                     }
 
-                    background: FocusRing {
-                        x: -outset
-                        y: -outset
-                        width: parent.width + outset * 2
-                        height: parent.height + outset * 2
-                        keyboardFocusVisible: tab._focusActive
-                        cut: LithicTokens.cut.token
+                    background: CutRect {
+                        part: "tab"
+                        fill: root._s.look.layer
+                            ? Lithic.stateFill("transparent", tabLabel.ink, tab._hoverActive, tab._pressActive) : "transparent"
+                        pressSource: tab
+                        pressInk: tabLabel.ink
+                        ChiselColorBehavior on fill {
+                            duration: tab._hoverActive ? Lithic.style.motion.hoverIn : Lithic.style.motion.hoverOut
+                        }
+
+                        // in the styles with a plane under the pointer the ring stays on it
+                        FocusRing {
+                            readonly property real out: root._s.look.layer ? 0 : outset
+                            x: -out
+                            y: -out
+                            width: parent.width + out * 2
+                            height: parent.height + out * 2
+                            keyboardFocusVisible: tab._focusActive
+                            part: "tab"
+                        }
                     }
 
                     contentItem: Label {
                         id: tabLabel
                         text: tab.tabText
                         typeRole: "label"
-                        ink: tab.selected ? Lithic.fg : (tab._hoverActive ? Lithic.fg2 : Lithic.fg3)
+                        ink: tab.selected ? Lithic.paint("tabOnInk", root._s) : tab._hoverActive ? Lithic.fg2 : Lithic.paint("tabInk", root._s)
                         horizontalAlignment: Text.AlignHCenter
                         verticalAlignment: Text.AlignVCenter
 
                         transform: Translate {
                             y: tab._pressActive ? Lithic.pressSink * root._scale : 0
-                            ChiselNumberBehavior on y { duration: LithicTokens.motion.press }
+                            ChiselNumberBehavior on y { duration: Lithic.style.motion.press }
                         }
 
                         ChiselColorBehavior on ink {
-                            duration: tab._hoverActive ? LithicTokens.motion.hoverIn : LithicTokens.motion.hoverOut
+                            duration: tab._hoverActive ? Lithic.style.motion.hoverIn : Lithic.style.motion.hoverOut
                         }
                     }
                 }
@@ -133,12 +147,18 @@ T.Control {
             visible: root._selectedItem !== null
             key: root.currentIndex
             vertical: false
-            targetX: root._selectedItem ? root._selectedItem.x : 0
-            targetY: parent.height - LithicTokens.size.tabsBlade * root._scale
-            targetWidth: root._selectedItem ? root._selectedItem.width : 0
-            targetHeight: LithicTokens.size.tabsBlade * root._scale
-            fill: Lithic.fg
-            cut: LithicTokens.size.tabsBlade
+            move: root._s.look.mark === "liquid" ? "liquid" : "slide"
+            targetX: root._selectedItem ? root._selectedItem.x + (root._selectedItem.width - targetWidth) / 2 : 0
+            readonly property bool _plane: root._s.look.tabMark === "plane"
+            z: _plane ? -1 : 0
+            targetY: _plane ? LithicTokens.space.s1 * root._scale : parent.height - root._s.size.tabsBlade * root._scale
+            targetWidth: !root._selectedItem ? 0
+                : root._s.look.tabMark === "short" ? LithicTokens.space.s4 * root._scale
+                : root._s.look.tabMark === "label" ? root._selectedItem.width - root._s.size.tabsLabelExtra * root._scale
+                : root._selectedItem.width
+            targetHeight: _plane ? parent.height - targetY * 2 : root._s.size.tabsBlade * root._scale
+            fill: Lithic.paint("tabMark", root._s)
+            part: "tabMark"
         }
     }
 }

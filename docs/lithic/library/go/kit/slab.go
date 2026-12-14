@@ -6,15 +6,14 @@ import (
 
 	"gioui.org/layout"
 	"gioui.org/op"
-	"gioui.org/unit"
 
 	"github.com/ryoku-dev/ryoku/docs/lithic/library/go/palette"
 	"github.com/ryoku-dev/ryoku/docs/lithic/library/go/theme"
-	"github.com/ryoku-dev/ryoku/docs/lithic/library/go/tokens"
 )
 
-// SlabContent lays out a standard slab: the design's card plane (SlabSurface)
-// inside the mid cut and the canonical inset.
+// SlabContent lays out a standard slab: the style's card (SlabSurface) inside
+// its corner and the canonical inset. A slab of setting rows is their group: a
+// style whose rows draw their own planes leaves the card undrawn.
 func SlabContent(gtx layout.Context, th *theme.Theme, body layout.Widget) layout.Dimensions {
 	return TonedSlabContent(gtx, th, palette.Idle, body)
 }
@@ -22,30 +21,54 @@ func SlabContent(gtx layout.Context, th *theme.Theme, body layout.Widget) layout
 // TonedSlabContent lays out a slab dyed by tone: the one hero plane of a view,
 // such as the thing that needs you. Idle is the plain slab.
 func TonedSlabContent(gtx layout.Context, th *theme.Theme, tone palette.Tone, body layout.Widget) layout.Dimensions {
-	fill := th.R.Slab
-	if tone != palette.Idle {
+	fill, toned := th.R.Slab, tone != palette.Idle
+	plane := th.R.Paint(th.Spec().Paint.Card)
+	if toned {
 		fill = th.R.MineralField(tone)
+		plane = fill
 	}
-	return slabContent(gtx, th, body, func(gtx layout.Context, bounds image.Rectangle, cut int) {
-		SlabSurface(gtx, th, bounds, cut, fill)
+	return slabContent(gtx, th, plane, toned, body, func(gtx layout.Context, bounds image.Rectangle) {
+		slabSurface(gtx, th, bounds, cardCorners(gtx, th, bounds), fill)
 	})
 }
 
 // OutlinedSlabContent lays out a slab that stands on another card, in a dialog
-// or in a popover: SlabOutline inside the mid cut and the canonical inset.
+// or in a popover: SlabOutline inside the card's corner and the canonical inset.
 func OutlinedSlabContent(gtx layout.Context, th *theme.Theme, body layout.Widget) layout.Dimensions {
-	return slabContent(gtx, th, body, func(gtx layout.Context, bounds image.Rectangle, cut int) {
-		SlabOutline(gtx, th, bounds, cut)
+	return slabContent(gtx, th, color.NRGBA{}, false, body, func(gtx layout.Context, bounds image.Rectangle) {
+		strokePart(gtx, th, bounds, cardCorners(gtx, th, bounds), hairline(gtx, th), th.R.Vein)
 	})
 }
 
-func slabContent(gtx layout.Context, th *theme.Theme, body layout.Widget, surface func(layout.Context, image.Rectangle, int)) layout.Dimensions {
+func cardCorners(gtx layout.Context, th *theme.Theme, bounds image.Rectangle) corners {
+	return even(partCorner(gtx, th, th.Spec().Corner.Card, bounds))
+}
+
+func slabContent(gtx layout.Context, th *theme.Theme, plane color.NRGBA, toned bool, body layout.Widget, surface func(layout.Context, image.Rectangle)) layout.Dimensions {
+	inset := dp(gtx, th.Spec().Size.SlabInset)
+	inner, rows := gtx, &slabRows{toned: toned}
+	inner.Constraints = layout.Constraints{
+		Min: image.Pt(max(0, gtx.Constraints.Min.X-2*inset), max(0, gtx.Constraints.Min.Y-2*inset)),
+		Max: image.Pt(max(0, gtx.Constraints.Max.X-2*inset), max(0, gtx.Constraints.Max.Y-2*inset)),
+	}
+	if th.Spec().Look.Layer {
+		inner = withScope(inner, scope{plane: over(plane, under(gtx, th)), slab: rows})
+	}
 	record := op.Record(gtx.Ops)
-	dimensions := layout.UniformInset(tokens.SizeSlabInset).Layout(gtx, body)
+	dimensions := body(inner)
 	call := record.Stop()
-	surface(gtx, image.Rectangle{Max: dimensions.Size}, gtx.Dp(th.Cut.Mid))
+	foot := inset
+	if rows.count > 0 && !toned {
+		foot = 0
+	}
+	size := gtx.Constraints.Constrain(dimensions.Size.Add(image.Pt(2*inset, 2*foot)))
+	if rows.count == 0 || toned {
+		surface(gtx, image.Rectangle{Max: size})
+	}
+	offset := op.Offset(image.Pt(inset, foot)).Push(gtx.Ops)
 	call.Add(gtx.Ops)
-	return dimensions
+	offset.Pop()
+	return layout.Dimensions{Size: size, Baseline: dimensions.Baseline + foot}
 }
 
 // SlabSurface paints a slab's plane in bounds. A plain slab (fill is the slab
@@ -58,22 +81,32 @@ func slabContent(gtx layout.Context, th *theme.Theme, body layout.Widget, surfac
 // A plain slab is a card on the page pane. One that stands on another card, in
 // a dialog or in a popover would lie tone on tone there: use SlabOutline.
 func SlabSurface(gtx layout.Context, th *theme.Theme, bounds image.Rectangle, cut int, fill color.NRGBA) {
+	slabSurface(gtx, th, bounds, cutCorners(gtx, th, bounds, cut, cut, cut, cut), fill)
+}
+
+func slabSurface(gtx layout.Context, th *theme.Theme, bounds image.Rectangle, c corners, fill color.NRGBA) {
 	if fill != th.R.Slab {
-		Fill(gtx, th, bounds, cut, fill)
+		fillPart(gtx, th, bounds, c, fill)
 		return
 	}
-	planes := th.Planes()
-	if planes.Card != th.R.Slab {
-		Fill(gtx, th, bounds, cut, planes.Card)
+	planes, line := th.Planes(), hairline(gtx, th)
+	if !th.Spec().Look.Layer {
+		if planes.Card != th.R.Slab {
+			fillPart(gtx, th, bounds, c, planes.Card)
+		}
+		strokePart(gtx, th, bounds, c, line, planes.CardStroke)
+		return
 	}
-	Stroke(gtx, th, bounds, cut, max(1, gtx.Dp(unit.Dp(tokens.SizeHairline))), planes.CardStroke)
+	castShadow(gtx, th, bounds, c, th.Spec().Shadow.Card, 1)
+	fillPart(gtx, th, bounds, c, shownAt(gtx, th, planes.Card, 1))
+	strokePart(gtx, th, bounds, c, line, shownAt(gtx, th, planes.CardStroke, 1))
 }
 
 // SlabOutline paints a slab by its vein hairline alone, in every design, as
 // the Hub draws a slab it gives no card plane: for a slab nested in a card, a
 // dialog or a popover. The corners follow the design from cut.
 func SlabOutline(gtx layout.Context, th *theme.Theme, bounds image.Rectangle, cut int) {
-	Stroke(gtx, th, bounds, cut, max(1, gtx.Dp(unit.Dp(tokens.SizeHairline))), th.R.Vein)
+	Stroke(gtx, th, bounds, cut, hairline(gtx, th), th.R.Vein)
 }
 
 // SlabRows lays out rows inside a standard slab at full width. Space, not a

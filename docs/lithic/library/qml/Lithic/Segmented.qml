@@ -3,6 +3,7 @@ import QtQuick.Templates as T
 
 T.Control {
     id: root
+    readonly property var _s: Lithic.styleOf(root)
 
     property var model: []
     property int currentIndex: 0
@@ -50,13 +51,15 @@ T.Control {
         return Math.ceil(widest);
     }
     readonly property real _scale: Lithic.scaleOf(root)
-    readonly property real _inset: LithicTokens.size.segmentInset * root._scale
-    readonly property real _segmentWidth: _labels.length > 0 ? Math.max(0, width - _inset * 2) / _labels.length : 0
+    readonly property real _inset: root._s.size.segmentInset * root._scale
+    readonly property bool _joined: root._s.look.segments === "joined"
+    readonly property real _between: root._s.size.segmentGap * root._scale
+    readonly property real _segmentWidth: _labels.length > 0 ? Math.max(0, width - _inset * 2 - _between * (_labels.length - 1)) / _labels.length : 0
     readonly property int _previewIndex: currentIndex === 0 ? 1 : 0
 
     focusPolicy: Qt.StrongFocus
-    implicitWidth: _labels.length * (_widest + LithicTokens.space.s4 * 2 * root._scale) + _inset * 2
-    implicitHeight: LithicTokens.size.segmentHeight * root._scale
+    implicitWidth: _labels.length * (_widest + _s.size.segmentLabelInset * 2 * root._scale) + _inset * 2 + _between * Math.max(0, _labels.length - 1)
+    implicitHeight: (Lithic.inRow(root) ? root._s.size.segmentHeightRow : root._s.size.segmentHeight) * root._scale
     opacity: enabled ? 1 : Lithic.disabledOpacity
 
     Accessible.role: Accessible.List
@@ -88,9 +91,9 @@ T.Control {
 
     FontMetrics {
         id: metrics
-        font.family: Lithic.type.label.family
-        font.pixelSize: Lithic.type.label.pixelSize * root._scale
-        font.weight: Lithic.type.label.weight
+        font.family: Lithic.typeStyle("label", root._s).family
+        font.pixelSize: Lithic.typeStyle("label", root._s).pixelSize * root._scale
+        font.weight: Lithic.typeStyle("label", root._s).weight
     }
 
     background: Item {
@@ -100,30 +103,31 @@ T.Control {
             width: parent.width + outset * 2
             height: parent.height + outset * 2
             keyboardFocusVisible: root.enabled && (root.visualFocus || root.previewState === "focus")
-            cut: LithicTokens.cut.mid
+            part: "segmentTrack"
         }
 
         CutRect {
             anchors.fill: parent
-            fill: Lithic.field
-            strokeColor: Lithic.vein
-            strokeWidth: LithicTokens.size.hairline
-            cut: LithicTokens.cut.mid
+            visible: !root._joined
+            fill: Lithic.paint("segmentTrack", root._s)
+            strokeColor: Lithic.paint("segmentStroke", root._s)
+            strokeWidth: root._s.size.hairline
+            part: "segmentTrack"
         }
     }
 
     contentItem: Item {
         LiquidMark {
             id: mark
-            visible: root.currentIndex >= 0 && root.currentIndex < root._labels.length
+            visible: !root._joined && root.currentIndex >= 0 && root.currentIndex < root._labels.length
             key: root.currentIndex
             vertical: false
-            targetX: root._inset + Math.max(0, Math.min(root._labels.length - 1, root.currentIndex)) * root._segmentWidth
+            targetX: root._inset + Math.max(0, Math.min(root._labels.length - 1, root.currentIndex)) * (root._segmentWidth + root._between)
             targetY: root._inset
             targetWidth: root._segmentWidth
             targetHeight: Math.max(0, root.height - root._inset * 2)
-            fill: Lithic.sel
-            cut: LithicTokens.cut.segment
+            fill: Lithic.paint("segmentOn", root._s)
+            part: "segmentOn"
         }
 
         Repeater {
@@ -135,12 +139,20 @@ T.Control {
                 required property int index
                 required property string modelData
                 readonly property bool selected: index === root.currentIndex
+                readonly property color _rest: root._joined ? Lithic.paint("segment", root._s) : "transparent"
+                readonly property color _ink: Lithic.paint("segmentInk", root._s)
+                readonly property color _onInk: Lithic.paint("segmentOnInk", root._s)
+                property real _held: _pressActive ? 1 : 0
+                ChiselNumberBehavior on _held { duration: Lithic.style.motion.press }
+                // a joined segment turns into a pill of its own when it is chosen
+                property real _on: selected ? 1 : 0
+                ChiselNumberBehavior on _on { mark: true; duration: Lithic.style.motion.select }
                 readonly property bool _hoverActive: enabled && !selected
                                                      && (hovered || (index === root._previewIndex && root.previewState === "hover"))
                 readonly property bool _pressActive: enabled && !selected
                                                      && (pressed || (index === root._previewIndex && root.previewState === "pressed"))
 
-                x: root._inset + index * root._segmentWidth
+                x: root._inset + index * (root._segmentWidth + root._between)
                 y: root._inset
                 width: root._segmentWidth
                 height: Math.max(0, root.height - root._inset * 2)
@@ -159,13 +171,23 @@ T.Control {
                 }
 
                 background: CutRect {
-                    fill: segment._hoverActive ? Lithic.hoverInk(Lithic.fg2) : "transparent"
-                    cut: LithicTokens.cut.segment + (segment._pressActive ? Lithic.pressCutGrow : 0)
+                    id: face
+                    readonly property real inner: segment._on > 0 ? partCut("segment", "") + (partCut("segmentOn", "") - partCut("segment", "")) * segment._on
+                        : partCut("segment", "") + (partCut("segmentPress", "") - partCut("segment", "")) * segment._held
+                    readonly property real outer: root._joined ? partCut("segmentTrack", "") : inner
+                    part: "segment"
+                    fill: root._joined && segment.selected ? Lithic.paint("segmentOn", root._s)
+                        : Lithic.stateFill(segment._rest, segment._ink, segment._hoverActive, segment._pressActive)
+                    cutTopLeft: segment.index === 0 ? outer : inner
+                    cutBottomLeft: cutTopLeft
+                    cutTopRight: segment.index === root._labels.length - 1 ? outer : inner
+                    cutBottomRight: cutTopRight
+                    pressSource: segment
+                    pressInk: segment._ink
 
                     ChiselColorBehavior on fill {
-                        duration: segment._hoverActive ? LithicTokens.motion.hoverIn : LithicTokens.motion.hoverOut
+                        duration: segment._hoverActive ? Lithic.style.motion.hoverIn : Lithic.style.motion.hoverOut
                     }
-                    ChiselNumberBehavior on cut { duration: LithicTokens.motion.press }
                 }
 
                 // two inks split at the plane's edge, so every label stays readable mid-glide
@@ -177,12 +199,12 @@ T.Control {
 
                     transform: Translate {
                         y: segment._pressActive ? Lithic.pressSink * root._scale : 0
-                        ChiselNumberBehavior on y { duration: LithicTokens.motion.press }
+                        ChiselNumberBehavior on y { duration: Lithic.style.motion.press }
                     }
 
-                    SegmentText { from: 0; to: parent._planeFrom; text: segment.modelData; ink: Lithic.fg2 }
-                    SegmentText { from: parent._planeFrom; to: parent._planeTo; text: segment.modelData; ink: Lithic.onSel }
-                    SegmentText { from: parent._planeTo; to: parent.width; text: segment.modelData; ink: Lithic.fg2 }
+                    SegmentText { from: 0; to: parent._planeFrom; text: segment.modelData; ink: root._joined && segment.selected ? segment._onInk : segment._ink }
+                    SegmentText { from: parent._planeFrom; to: parent._planeTo; text: segment.modelData; ink: segment._onInk }
+                    SegmentText { from: parent._planeTo; to: parent.width; text: segment.modelData; ink: root._joined && segment.selected ? segment._onInk : segment._ink }
                 }
             }
         }

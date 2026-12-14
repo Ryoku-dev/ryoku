@@ -3,19 +3,41 @@ import QtQuick.Shapes
 
 Item {
     id: root
+    readonly property var _s: Lithic.styleOf(root)
 
     property string tone: "idle"
     property real fillFraction: tone === "idle" ? 0 : 1
     property alias progress: root.fillFraction
-    property real size: LithicTokens.size.flakeNominal
+    property real size: root._s.size.flakeNominal
     property color outline: Lithic.vein
-    property real outlineWidth: LithicTokens.size.flakeOutline
+    property real outlineWidth: root._s.size.flakeOutline
     property color fill: Lithic.stone(tone)
     readonly property real _halfOutline: outlineWidth / 2
-    implicitWidth: size * LithicTokens.size.flakeWidthRatio
-    implicitHeight: size * LithicTokens.size.flakeHeightRatio
+    implicitWidth: size * root._s.size.flakeWidthRatio
+    implicitHeight: size * root._s.size.flakeHeightRatio
+
+    // the round styles show a dot: a ring while idle, and the dot growing in it
+    Rectangle {
+        anchors.centerIn: parent
+        visible: root._s.look.layer && root.fillFraction < 1
+        width: root.height
+        height: width
+        radius: width / 2
+        color: "transparent"
+        border.color: root.tone === "idle" ? Lithic.fg3 : root.outline
+        border.width: root.outlineWidth
+    }
+    Rectangle {
+        anchors.centerIn: parent
+        visible: root._s.look.layer && width > 0
+        width: root.height * Math.max(0, Math.min(1, root.fillFraction))
+        height: width
+        radius: width / 2
+        color: root.fill
+    }
 
     Shape {
+        visible: !root._s.look.layer
         anchors.fill: parent
         antialiasing: true
         ShapePath {
@@ -36,7 +58,7 @@ Item {
         width: Math.max(0, Math.min(1, root.fillFraction)) * root.width
         height: root.height
         clip: true
-        visible: width > 0
+        visible: width > 0 && !root._s.look.layer
 
         Shape {
             width: root.width

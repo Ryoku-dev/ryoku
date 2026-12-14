@@ -4,7 +4,7 @@ pragma Singleton
 import QtQuick
 
 QtObject {
-    readonly property var alpha: ({"disabled":0.5,"hatch":0.3,"hoverFill":0.1,"hoverInk":0.1,"hoverPlane":0.06,"onSel2":0.2,"pressPlane":0.06,"pressRow":0.08,"scrimDark":0.62,"scrimLight":0.45,"selMix":0.5,"workingBase":0.55})
+    readonly property var alpha: ({"disabled":0.5,"hatch":0.3,"hoverFill":0.1,"hoverInk":0.1,"hoverPlane":0.06,"onSel2":0.2,"pressFill":0,"pressPlane":0.06,"pressRow":0.08,"scrimDark":0.62,"scrimLight":0.45,"selMix":0.5,"workingBase":0.55})
     readonly property QtObject breakpoint: QtObject {
         readonly property int expanded: 1280
         readonly property int medium: 760
@@ -39,14 +39,20 @@ QtObject {
         readonly property int countUp: 640
         readonly property var curve: [0.2,0,0,1]
         readonly property var curveClose: [0.55,0.02,0.72,0.55]
+        readonly property var curveMark: [0.2,0,0,1]
         readonly property var curveMorph: [0.28,0.11,0.22,1]
+        readonly property var curveMove: [0.2,0,0,1]
         readonly property var curveOpen: [0.23,0.72,0.28,1]
+        readonly property var curveTint: [0.2,0,0,1]
         readonly property int dialogIn: 300
         readonly property int dialogOut: 160
         readonly property int drawerIn: 540
         readonly property int drawerOut: 480
         readonly property int dropdownIn: 440
         readonly property int dropdownOut: 380
+        readonly property int effects: 160
+        readonly property int effectsFast: 120
+        readonly property int effectsSlow: 320
         readonly property int field: 320
         readonly property int focusIn: 120
         readonly property int focusOut: 100
@@ -65,9 +71,15 @@ QtObject {
         readonly property int placardOut: 220
         readonly property int press: 90
         readonly property int revealStagger: 40
+        readonly property int rippleFade: 0
+        readonly property int rippleGrow: 0
         readonly property int seal: 1480
         readonly property int select: 240
+        readonly property int spatial: 320
+        readonly property int spatialFast: 240
+        readonly property int spatialSlow: 540
         readonly property int sweep: 1280
+        readonly property int switchMove: 240
         readonly property int tooltipDelay: 600
         readonly property int tooltipIn: 300
         readonly property int unfold: 200
@@ -79,6 +91,7 @@ QtObject {
     readonly property var palette: ({"accents":{"gold":"primary","jasper":"error","scrim":"scrim","sel":"secondaryContainer","selMix":"primaryContainer"},"dye":{"ink":"onSurface","neutral":"surface"}})
     readonly property var signature: ({"dark":{"edge":"#66625e","fg":"#cdc4ba","fg2":"#b0a9a0","fg3":"#958f87","field":"#23211f","gold":"#ce5e32","goldInk":"#dc6a3e","ground":"#000000","jasper":"#eb596c","onGold":"#000000","onSel":"#000000","onSel2":"#1a100a","scrim":"#9e000000","sel":"#ce5e32","slab":"#000000","stone1":"#000000","stone2":"#000000","stone3":"#161514","stone4":"#1b1918","vein":"#46433f"},"darkHigh":{"edge":"#87827c","fg":"#e6dcd2","fg2":"#cdc4ba","fg3":"#b0a9a0","field":"#2e2c2a","gold":"#ce5e32","goldInk":"#ea784c","ground":"#000000","jasper":"#fa6777","onGold":"#000000","onSel":"#000000","onSel2":"#1a100a","scrim":"#9e000000","sel":"#ce5e32","slab":"#000000","stone1":"#000000","stone2":"#000000","stone3":"#1f1d1c","stone4":"#252321","vein":"#575450"},"light":{"edge":"#bcb9b5","fg":"#1e1a15","fg2":"#56504a","fg3":"#6b655f","field":"#f6f4f2","gold":"#ce5e32","goldInk":"#b04313","ground":"#e8e6e4","jasper":"#ba334a","onGold":"#000000","onSel":"#000000","onSel2":"#1a100a","scrim":"#73000000","sel":"#ce5e32","slab":"#e8e6e4","stone1":"#e8e6e4","stone2":"#e8e6e4","stone3":"#f0eeec","stone4":"#fbf9f7","vein":"#cac7c3"},"lightHigh":{"edge":"#aaa7a3","fg":"#110c08","fg2":"#4c4641","fg3":"#605b55","field":"#fbf9f7","gold":"#ce5e32","goldInk":"#aa3d07","ground":"#ebe9e7","jasper":"#b32d45","onGold":"#000000","onSel":"#000000","onSel2":"#1a100a","scrim":"#73000000","sel":"#ce5e32","slab":"#ebe9e7","stone1":"#ebe9e7","stone2":"#ebe9e7","stone3":"#f4f2f0","stone4":"#fefdfc","vein":"#c1beba"}})
     readonly property QtObject size: QtObject {
+        readonly property int badgeDot: 6
         readonly property real bladeIndeterminateFraction: 0.25
         readonly property int bladeMarker: 2
         readonly property real bladeMeterAlertAt: 0.9
@@ -94,6 +107,7 @@ QtObject {
         readonly property real brandPointerFarRatio: 0.31
         readonly property real brandPointerMidRatio: 0.14
         readonly property real brandPointerNearRatio: 0.06
+        readonly property int cardInset: 21
         readonly property int catalogueDialogWidth: 720
         readonly property int catalogueGridGap: 4
         readonly property int catalogueTileHeight: 128
@@ -114,6 +128,7 @@ QtObject {
         readonly property int dialogExitTravel: 8
         readonly property int dialogMargin: 16
         readonly property int dialogPadding: 34
+        readonly property int dialogScaleRatio: 1
         readonly property int dialogTitleGap: 21
         readonly property int dialogWidth: 520
         readonly property int draftAsideBelow: 600
@@ -129,10 +144,12 @@ QtObject {
         readonly property int emptyIcon: 30
         readonly property int factsLabelWidth: 140
         readonly property int factsRowHeight: 44
+        readonly property int filterCheck: 0
         readonly property int filterCountGap: 6
         readonly property int filterGap: 4
         readonly property int filterHeight: 32
         readonly property int filterInset: 13
+        readonly property int filterStroke: 0
         readonly property real flakeHeightRatio: 0.7
         readonly property int flakeNominal: 9
         readonly property real flakeOutline: 1.5
@@ -170,12 +187,19 @@ QtObject {
         readonly property int menuIconGap: 12
         readonly property int menuInset: 16
         readonly property int menuItem: 40
+        readonly property int menuItemGap: 0
+        readonly property int menuItemInset: 4
         readonly property int menuPaddingVertical: 6
         readonly property int menuShortcutGap: 13
         readonly property real menuVisibleItemsCount: 10.5
         readonly property int menuWidthMax: 360
         readonly property int menuWidthMin: 220
         readonly property int morphBow: 19
+        readonly property int navBar: 0
+        readonly property int navGap: 12
+        readonly property int navHeight: 40
+        readonly property int navIcon: 20
+        readonly property int navInset: 12
         readonly property int newPlaqueHeight: 52
         readonly property int newPlaqueHeightCompact: 40
         readonly property int newPlaqueIcon: 21
@@ -183,6 +207,7 @@ QtObject {
         readonly property int newPlaqueLabelGap: 2
         readonly property int newPlaqueWidth: 62
         readonly property int newPlaqueWidthCompact: 48
+        readonly property int openScaleRatio: 1
         readonly property int paneBodyGap: 8
         readonly property int paneDecorStrip: 32
         readonly property int paneGap: 8
@@ -191,6 +216,7 @@ QtObject {
         readonly property int pickerArrow: 20
         readonly property int pickerArrowGap: 10
         readonly property int pickerHeight: 44
+        readonly property int pickerHeightRow: 44
         readonly property int pickerInset: 14
         readonly property int pickerWidthMin: 160
         readonly property int pinnedTileMinHeight: 154
@@ -215,9 +241,12 @@ QtObject {
         readonly property int plaqueIconSmall: 17
         readonly property int plaqueInset: 18
         readonly property int plaqueInsetSmall: 13
+        readonly property int plaqueWidthMin: 0
         readonly property int popoverAnchorGap: 8
         readonly property int popoverEnterTravel: 6
         readonly property int popoverExitTravel: 4
+        readonly property int progressGap: 0
+        readonly property int progressStop: 0
         readonly property int railBottomColumns: 5
         readonly property int railBottomHeight: 64
         readonly property int railDestinationCompact: 48
@@ -230,15 +259,24 @@ QtObject {
         readonly property int railHomeTop: 16
         readonly property int railItemBottomInset: 16
         readonly property int railItemLabelGap: 5
+        readonly property int railMarkHeight: 0
+        readonly property int railMarkWidth: 0
         readonly property int railMedium: 72
         readonly property int railNewYExpanded: 168
         readonly property int railNewYMedium: 152
         readonly property int railStartExpanded: 96
         readonly property int railStartMedium: 88
         readonly property int railTileGap: 8
+        readonly property int rowControlGap: 21
+        readonly property int rowDivider: 1
+        readonly property int rowHeight: 44
+        readonly property int rowHeightTall: 44
+        readonly property int rowInset: 8
         readonly property int rowListGap: 4
         readonly property int rowListWheelNotch: 120
+        readonly property int rowPadding: 4
         readonly property int scrollThumb: 3
+        readonly property int scrollThumbInset: 0
         readonly property int scrollThumbMin: 12
         readonly property int searchClear: 32
         readonly property int searchClearInset: 6
@@ -252,8 +290,12 @@ QtObject {
         readonly property int sectionIndexRow: 48
         readonly property int sectionIndexRowGap: 4
         readonly property int sectionIndexWidth: 200
+        readonly property int sectionInset: 0
+        readonly property int segmentGap: 0
         readonly property int segmentHeight: 36
+        readonly property int segmentHeightRow: 36
         readonly property int segmentInset: 4
+        readonly property int segmentLabelInset: 21
         readonly property int settingsChoiceMin: 240
         readonly property int settingsControlMax: 320
         readonly property int settingsDetailGap: 2
@@ -272,16 +314,22 @@ QtObject {
         readonly property int slabBelow: 21
         readonly property int slabInset: 21
         readonly property int slabTitleGap: 13
+        readonly property int sliderGap: 0
         readonly property int sliderHandleHeight: 20
+        readonly property int sliderHandlePress: 8
         readonly property int sliderHandleWidth: 8
         readonly property int sliderHeight: 32
+        readonly property int sliderInnerCorner: 0
         readonly property real sliderKeyboardStep: 0.05
+        readonly property int sliderKnobInner: 0
+        readonly property int sliderStop: 0
         readonly property int sliderTrack: 6
         readonly property int sliderWidth: 160
         readonly property int splitPlaqueGap: 2
         readonly property int splitPlaqueMoreWidth: 40
         readonly property int stepperGap: 8
         readonly property int stepperUnitGap: 4
+        readonly property int swatch: 44
         readonly property int tabletHeight: 56
         readonly property int tabletHeightCompact: 48
         readonly property int tabletInsetLeft: 16
@@ -297,16 +345,27 @@ QtObject {
         readonly property int tabsMaxCount: 5
         readonly property int textFieldDefaultWidth: 240
         readonly property int textFieldHeight: 44
+        readonly property int textFieldHeightRow: 44
         readonly property int textFieldHelpGap: 4
+        readonly property int textFieldHelpInset: 0
         readonly property int textFieldInset: 14
+        readonly property int textFieldInsetRow: 14
         readonly property int textFieldLabelGap: 4
+        readonly property int textFieldLine: 0
+        readonly property int textFieldLineFocus: 0
         readonly property int textFieldSecretAction: 32
         readonly property int textFieldSecretInset: 6
         readonly property int textFieldStroke: 1
+        readonly property int textFieldStrokeFocus: 1
+        readonly property int toggleCheck: 0
+        readonly property int toggleHalo: 0
         readonly property int toggleHeight: 22
         readonly property int toggleInset: 4
         readonly property int toggleKnob: 14
+        readonly property int toggleKnobOn: 14
+        readonly property int toggleKnobPress: 14
         readonly property int toggleLabelGap: 8
+        readonly property int toggleStroke: 1
         readonly property int toggleWidth: 40
         readonly property int tooltipAnchorGap: 8
         readonly property int tooltipPaddingHorizontal: 8
@@ -325,6 +384,7 @@ QtObject {
         readonly property real workingFlakeGapRatio: 0.1
         readonly property real workingFlakeHeightRatio: 0.5
         readonly property real workingFlakeWidthRatio: 0.2
+        readonly property int workingStroke: 0
     }
     readonly property QtObject space: QtObject {
         readonly property int s1: 4

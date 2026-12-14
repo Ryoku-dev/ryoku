@@ -3,6 +3,7 @@ import QtQuick.Templates as T
 
 T.Control {
     id: root
+    readonly property var _s: Lithic.styleOf(root)
 
     default property alias workData: workHost.data
     property alias listData: listHost.data
@@ -33,17 +34,17 @@ T.Control {
                                            ? "medium" : "compact"
     readonly property bool compact: sizeClass === "compact"
     readonly property real railWidth: sizeClass === "expanded"
-                                      ? LithicTokens.size.railExpanded
+                                      ? root._s.size.railExpanded
                                       : sizeClass === "medium"
-                                        ? LithicTokens.size.railMedium : 0
+                                        ? root._s.size.railMedium : 0
     // a host whose list pane is a short index, not a resource list, may set it narrower
     property real listWidth: sizeClass === "expanded"
-                             ? LithicTokens.size.listExpanded
-                             : LithicTokens.size.listMedium
-    readonly property real contentX: railWidth + (compact ? 0 : LithicTokens.size.paneGap)
+                             ? root._s.size.listExpanded
+                             : root._s.size.listMedium
+    readonly property real contentX: railWidth + (compact ? 0 : root._s.size.paneGap)
     readonly property real paneBottom: compact && compactBar
-                                       ? height - LithicTokens.size.railBottomHeight
-                                         - LithicTokens.size.paneGap
+                                       ? height - root._s.size.railBottomHeight
+                                         - root._s.size.paneGap
                                        : height
 
     signal homeTriggered()
@@ -53,22 +54,22 @@ T.Control {
     signal maximizeRequested()
     signal closeRequested()
 
-    implicitWidth: LithicTokens.size.windowDefaultWidth
-    implicitHeight: LithicTokens.size.windowDefaultHeight
+    implicitWidth: root._s.size.windowDefaultWidth
+    implicitHeight: root._s.size.windowDefaultHeight
     padding: 0
     clip: true
     Accessible.role: Accessible.Window
 
-    background: Rectangle { color: Lithic.ground }
+    background: Rectangle { color: root._s.look.layer ? Lithic.paint("side", root._s) : Lithic.ground }
 
     contentItem: Item {
         Rail {
             id: rail
             x: 0
             visible: !root.compact || root.compactBar
-            y: root.compact ? root.height - LithicTokens.size.railBottomHeight : 0
+            y: root.compact ? root.height - root._s.size.railBottomHeight : 0
             width: root.compact ? root.width : root.railWidth
-            height: root.compact ? LithicTokens.size.railBottomHeight : root.height
+            height: root.compact ? root._s.size.railBottomHeight : root.height
             sizeClass: root.sizeClass
             currentIndex: root.currentDestination
             destinations: root.destinations
@@ -94,23 +95,22 @@ T.Control {
             id: listPane
             visible: root.showList && (!root.compact || root.compactView === "list")
             x: root.compact ? 0 : root.contentX
-            y: LithicTokens.size.paneTop
+            y: root._s.size.paneTop
             width: root.compact ? root.width : root.listWidth
-            height: Math.max(0, root.paneBottom - y) + LithicTokens.size.hairline
-            fill: Lithic.stone1
-            strokeColor: Lithic.vein
-            strokeWidth: LithicTokens.size.hairline
-            cutTopLeft: LithicTokens.cut.large
-            cutTopRight: LithicTokens.cut.large
+            height: Math.max(0, root.paneBottom - y) + root._s.size.hairline
+            fill: Lithic.paint("listPane", root._s)
+            strokeColor: Lithic.paint("paneStroke", root._s)
+            strokeWidth: root._s.size.hairline
+            part: "pane"
             cutBottomLeft: 0
             cutBottomRight: 0
 
             Item {
                 id: listHost
                 anchors.fill: parent
-                anchors.bottomMargin: LithicTokens.size.hairline
+                anchors.bottomMargin: root._s.size.hairline
                 anchors.topMargin: root.customDecorations
-                                   ? LithicTokens.size.paneDecorStrip : 0
+                                   ? root._s.size.paneDecorStrip : 0
             }
         }
 
@@ -119,29 +119,28 @@ T.Control {
             visible: !root.compact || root.compactView === "work" || !root.showList
             x: root.compact ? 0
                             : root.contentX
-                              + (root.showList ? root.listWidth + LithicTokens.size.paneGap : 0)
-            y: LithicTokens.size.paneTop
+                              + (root.showList ? root.listWidth + root._s.size.paneGap : 0)
+            y: root._s.size.paneTop
             width: root.compact ? root.width : Math.max(0, root.width - x)
-            height: Math.max(0, root.paneBottom - y) + LithicTokens.size.hairline
-            fill: root.workFlush ? "transparent" : Lithic.stone2
-            strokeColor: root.workFlush ? "transparent" : Lithic.vein
-            strokeWidth: LithicTokens.size.hairline
-            cutTopLeft: LithicTokens.cut.large
-            cutTopRight: LithicTokens.cut.large
+            height: Math.max(0, root.paneBottom - y) + root._s.size.hairline
+            fill: root.workFlush ? "transparent" : Lithic.paint("pane", root._s)
+            strokeColor: root.workFlush ? "transparent" : Lithic.paint("paneStroke", root._s)
+            strokeWidth: root._s.size.hairline
+            part: "pane"
             cutBottomLeft: 0
             cutBottomRight: 0
 
             Item {
                 id: workHost
                 anchors.fill: parent
-                readonly property real inset: root.workFlush ? 0 : LithicTokens.size.workContentInset
+                readonly property real inset: root.workFlush ? 0 : root._s.size.workContentInset
                 anchors.leftMargin: workHost.inset
                 anchors.rightMargin: workHost.inset
-                anchors.bottomMargin: workHost.inset + LithicTokens.size.hairline
+                anchors.bottomMargin: workHost.inset + root._s.size.hairline
                 anchors.topMargin: root.workFlush ? 0
-                                   : LithicTokens.size.workContentInset
+                                   : root._s.size.workContentInset
                                      + (root.customDecorations
-                                        ? LithicTokens.size.paneDecorStrip : 0)
+                                        ? root._s.size.paneDecorStrip : 0)
                 clip: true
             }
 
@@ -150,7 +149,7 @@ T.Control {
                 anchors.right: parent.right
                 anchors.rightMargin: LithicTokens.space.s2
                 anchors.top: parent.top
-                height: LithicTokens.size.paneDecorStrip
+                height: root._s.size.paneDecorStrip
                 sourceComponent: root.windowControlsComponent
             }
         }
