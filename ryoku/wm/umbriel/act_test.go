@@ -266,3 +266,29 @@ func TestWorkspaceLayoutRefusesWhatUmbrielCannotHonour(t *testing.T) {
 		t.Fatal("an unknown workspace was accepted")
 	}
 }
+
+// Umbriel keeps its loaded pointer while the theme name is unchanged, so a
+// recolour must pass through another name and land on the real theme.
+func TestCursorReassertReloadsTheResolvedTheme(t *testing.T) {
+	home := t.TempDir()
+	t.Setenv("XDG_CONFIG_HOME", home)
+	if err := os.MkdirAll(filepath.Join(home, "ryoku"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(home, "ryoku", "desktop.json"), []byte(`{"desktop":{"cursor":{"theme":"DYNAMIC"}}}`), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	var got []string
+	old := request
+	t.Cleanup(func() { request = old })
+	request = func(req any) (json.RawMessage, error) {
+		got = append(got, req.(map[string]any)["args"].([]string)[1])
+		return nil, nil
+	}
+	if err := runAct([]string{"cursor.reassert"}); err != nil {
+		t.Fatal(err)
+	}
+	if want := []string{`""`, `"Bibata-Material-Ryoku"`}; !reflect.DeepEqual(got, want) {
+		t.Fatalf("themes = %q, want %q", got, want)
+	}
+}

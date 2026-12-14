@@ -359,3 +359,24 @@ func TestApplyWithoutPickSyncsGsettingsToGtkDefault(t *testing.T) {
 		t.Fatalf("synced an uninstalled theme: %#v", command)
 	}
 }
+
+// A pointer pick has to reach GTK apps, which read GSettings, on a compositor
+// that does not mirror the theme there itself.
+func TestPointerPickReachesGTK(t *testing.T) {
+	t.Setenv("HOME", t.TempDir())
+	old := runIconCommand
+	t.Cleanup(func() { runIconCommand = old })
+	var got []string
+	runIconCommand = func(name string, args ...string) error {
+		got = append(got, name+" "+strings.Join(args, " "))
+		return nil
+	}
+	setLiveCursor("Bibata-Modern-Classic", 32)
+	want := []string{
+		"gsettings set org.gnome.desktop.interface cursor-theme Bibata-Modern-Classic",
+		"gsettings set org.gnome.desktop.interface cursor-size 32",
+	}
+	if !reflect.DeepEqual(got, want) {
+		t.Fatalf("commands = %q, want %q", got, want)
+	}
+}

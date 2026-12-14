@@ -429,8 +429,10 @@ func cursorReassert() error {
 
 func cursorReassertWithStore(store string) error {
 	c := loadStore(store).Cursor
-	if c.Theme == "" {
-		return runApply([]string{store})
+	// Every palette change asks for this, but only a recoloured theme, which
+	// lives in the user icon root, has new images to read.
+	if c.Theme == "" || !hasCursors(c.Theme) {
+		return nil
 	}
 	if err := syncCursorMirror(c.Theme); err != nil {
 		return runApply([]string{store})

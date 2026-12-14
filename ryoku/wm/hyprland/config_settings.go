@@ -44,7 +44,7 @@ func genLua(o Overrides, follow bool) string {
 		b.WriteString("\n")
 	}
 	// cursor divergence exports env too so spawned apps see the picked cursor
-	// (the start hook's setcursor only reaches the compositor + XWayland).
+	// (the autostart's re-assert only reaches the compositor + XWayland).
 	if d := defaultOverrides().Cursor; o.Cursor.Theme != d.Theme || o.Cursor.Size != d.Size {
 		fmt.Fprintf(&b, "hl.env(%s, %s)\n", luaStr("XCURSOR_THEME"), luaStr(o.Cursor.Theme))
 		fmt.Fprintf(&b, "hl.env(%s, %s)\n", luaStr("XCURSOR_SIZE"), luaStr(fmt.Sprintf("%d", o.Cursor.Size)))
@@ -586,15 +586,9 @@ func genAppOverride(i int, a AppOverride) string {
 		luaStr(name), strings.Join(match, ", "), strings.Join(props, ", "))
 }
 
-// genStartHook runs the cursor setcursor + any user autostart commands at session
-// start; it registers after the base autostart so its setcursor wins.
+// genStartHook runs the user autostart commands at session start.
 func genStartHook(o Overrides) string {
 	var lines []string
-	d := defaultOverrides().Cursor
-	if o.Cursor.Theme != d.Theme || o.Cursor.Size != d.Size {
-		lines = append(lines, fmt.Sprintf("  hl.exec_cmd(%s)",
-			luaStr(fmt.Sprintf("hyprctl setcursor %s %d", o.Cursor.Theme, o.Cursor.Size))))
-	}
 	for _, a := range o.Autostart {
 		if strings.TrimSpace(a.Command) == "" {
 			continue

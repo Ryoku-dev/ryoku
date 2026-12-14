@@ -236,6 +236,9 @@ func runAct(args []string) error {
 		}
 		return cursorSet(rest[0], rest[1])
 
+	case wm.ActionCursorReassert:
+		return cursorReassert()
+
 	default:
 		return fmt.Errorf("act %s: not supported by the Umbriel provider", id)
 	}
@@ -662,6 +665,26 @@ func cursorSet(theme, size string) error {
 	}
 	_, err = request(map[string]any{"cmd": "config-set", "args": []string{"input.cursor.size", strconv.Itoa(n)}})
 	return err
+}
+
+// cursorReassert makes Umbriel re-read recoloured pointer images. It keeps the
+// loaded set while the theme name is unchanged, so step through its default.
+func cursorReassert() error {
+	store, err := readStore(filepath.Join(filepath.Dir(umbrielConfigDir()), "ryoku", "desktop.json"))
+	if err != nil {
+		return err
+	}
+	v, _ := storeGet(store, "desktop.cursor.theme")
+	theme, _ := v.(string)
+	if theme = wm.ResolveCursorTheme(theme); theme == "" {
+		return nil
+	}
+	for _, name := range []string{"", theme} {
+		if _, err := request(map[string]any{"cmd": "config-set", "args": []string{"input.cursor.theme", tomlString(name)}}); err != nil {
+			return err
+		}
+	}
+	return nil
 }
 
 // workspaceLayout sets the tiling layout of one workspace. Umbriel's

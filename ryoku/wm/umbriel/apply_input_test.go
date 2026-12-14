@@ -3,6 +3,8 @@ package main
 import (
 	"strings"
 	"testing"
+
+	wm "ryoku-wm"
 )
 
 func TestKeyboardSettings(t *testing.T) {
@@ -123,5 +125,14 @@ func TestRenderInputTomlKeepsAnUnknownTable(t *testing.T) {
 		if !strings.Contains(toml, want) {
 			t.Fatalf("rendered config missing %q:\n%s", want, toml)
 		}
+	}
+}
+
+// "DYNAMIC" is a store role; written as a theme name it resolves to nothing on
+// disk and the pointer stays the built-in default.
+func TestFollowWallpaperPointerNamesARealTheme(t *testing.T) {
+	sections, unhonored, _ := inputSettings(map[string]any{"desktop": map[string]any{"cursor": map[string]any{"theme": wm.CursorThemeDynamic}}})
+	if got, want := sections["input.cursor"]["theme"], tomlString(wm.CursorThemeMaterial); got != want || len(unhonored) != 0 {
+		t.Fatalf("theme = %s (unhonoured %v), want %s", got, unhonored, want)
 	}
 }

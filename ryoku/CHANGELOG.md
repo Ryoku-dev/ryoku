@@ -1,6 +1,12 @@
 # Changelog: ryoku/
 
 ## Unreleased
+- **The pointer style you pick stays picked.** On niri, the first wallpaper
+  colour change recorded the pointer in use and every later pick lost to that
+  record. On Hyprland, login set the shipped pointer and the picked one side by
+  side, so either could win. On Umbriel, Follow the wallpaper was written as a
+  theme name that does not exist. GTK apps now follow the pick on every window
+  manager.
 - Umbriel starts with the default keyboard layout even before you change any
   settings. The switch checks the required configuration files before logout.
 - The lock screen runs in a separate session scope where supported, so a shell restart leaves it running (#1077).

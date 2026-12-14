@@ -433,6 +433,31 @@ func TestActCursorReassertForcesReload(t *testing.T) {
 	}
 }
 
+// A palette change under a packaged pointer must not leave a name behind that
+// overrides every later pick, which froze the pointer at the old theme.
+func TestCursorPickSurvivesPaletteChange(t *testing.T) {
+	t.Setenv("HOME", t.TempDir())
+	t.Setenv("XDG_STATE_HOME", t.TempDir())
+	dir := niriHome(t)
+	ice := writeStore(t, `{"desktop":{"cursor":{"theme":"Bibata-Modern-Ice","size":24}}}`)
+	if err := cursorReassertWithStore(ice); err != nil {
+		t.Fatal(err)
+	}
+	if got := cursorReassertTheme(); got != "" {
+		t.Fatalf("a packaged pointer recorded the re-assert name %q", got)
+	}
+	// boxes already carry a stale name from before
+	for _, stale := range []string{"Bibata-Modern-Ice", cursorMirrorName("Bibata-Modern-Ice"), cursorMirrorName("Bibata-Modern-Classic")} {
+		if err := writeCursorReassertTheme(stale); err != nil {
+			t.Fatal(err)
+		}
+		capApply(t, writeStore(t, `{"desktop":{"cursor":{"theme":"Bibata-Modern-Classic","size":24}}}`))
+		if got := readGen(t, dir, "settings.kdl"); !strings.Contains(got, `xcursor-theme "Bibata-Modern-Classic"`) {
+			t.Fatalf("stale name %q won over the pick:\n%s", stale, got)
+		}
+	}
+}
+
 func TestActRejectsUnknownAction(t *testing.T) {
 	restore := stubRequest(t, func(any) (json.RawMessage, error) { return nil, nil })
 	defer restore()

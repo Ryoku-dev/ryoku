@@ -184,8 +184,10 @@ func writeClipboard(b *strings.Builder, in Input) {
 
 func writeCursor(b *strings.Builder, c Cursor) {
 	theme := c.Theme
-	if alias := cursorReassertTheme(); alias != "" {
-		theme = alias
+	// Only this pick's own mirror may stand in for it. A name recorded for an
+	// earlier pick, or a mirror with no images, would pin the old pointer.
+	if mirror := cursorMirrorName(theme); cursorReassertTheme() == mirror && hasCursors(mirror) {
+		theme = mirror
 	}
 	b.WriteString("cursor {\n")
 	if theme != "" {
@@ -217,8 +219,8 @@ func writeCursor(b *strings.Builder, c Cursor) {
 // its built-in 64px cursor (the size jump a transient symlink alias caused while
 // it was created/removed mid-reload). The size is untouched, and both themes
 // carry the same images, so the alternation is invisible. The state file records
-// which theme the config currently names; writeCursor emits it over the store
-// theme, and each re-assert flips it after refreshing the mirror.
+// which theme the config currently names, and each re-assert flips it after
+// refreshing the mirror.
 func cursorReassertThemePath() string {
 	dir := os.Getenv("XDG_STATE_HOME")
 	if dir == "" {
@@ -229,14 +231,6 @@ func cursorReassertThemePath() string {
 
 func writeCursorReassertTheme(name string) error {
 	return atomicWrite(cursorReassertThemePath(), []byte(name), 0o644)
-}
-
-func clearCursorReassertTheme() error {
-	err := os.Remove(cursorReassertThemePath())
-	if os.IsNotExist(err) {
-		return nil
-	}
-	return err
 }
 
 // cursorReassertTheme reads the theme the config currently names; empty means
@@ -253,6 +247,12 @@ func cursorReassertTheme() string {
 // shadows /usr/share/icons in the xcursor search order.
 func cursorIconsDir() string {
 	return filepath.Join(os.Getenv("HOME"), ".local", "share", "icons")
+}
+
+// hasCursors reports whether the user icon root holds images for a theme.
+func hasCursors(theme string) bool {
+	info, err := os.Stat(filepath.Join(cursorIconsDir(), theme, "cursors"))
+	return err == nil && info.IsDir()
 }
 
 // cursorMirrorName is the persistent second theme directory the re-assert

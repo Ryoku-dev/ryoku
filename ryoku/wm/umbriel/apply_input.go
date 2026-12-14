@@ -137,7 +137,13 @@ func inputSettings(store map[string]any) (map[string]map[string]string, []wm.Unh
 
 	// Pointer.
 	consume("desktop.cursor.hideOnKeyPress", "input.cursor", "hide_when_typing", boolean)
-	consume("desktop.cursor.theme", "input.cursor", "theme", quoted)
+	consume("desktop.cursor.theme", "input.cursor", "theme", func(v any) string {
+		s, ok := v.(string)
+		if !ok {
+			return ""
+		}
+		return tomlString(wm.ResolveCursorTheme(s))
+	})
 	consume("desktop.cursor.size", "input.cursor", "size", func(v any) string { return boundedNum(v, 1, 512) })
 	if v, ok := val("desktop.cursor.inactiveTimeout"); ok {
 		if f, ok := v.(float64); ok && !math.IsNaN(f) && !math.IsInf(f, 0) && f >= 0 && f <= 3600000 {

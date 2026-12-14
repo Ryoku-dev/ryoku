@@ -4,7 +4,9 @@ hl.on("hyprland.start", function()
     -- might ask for a stored secret. Idempotent: if PAM already started it at
     -- login (unlock-on-login mode), this just re-prints its env and exits.
     hl.exec_cmd("gnome-keyring-daemon --start --components=secrets,pkcs11")
-    hl.exec_cmd("ryoku-wm-hyprland act cursor.set Bibata-Modern-Ice 24")
+    -- The saved pointer, not a fixed theme: start commands run side by side, so a
+    -- second one naming the user's pick would race this and could lose.
+    hl.exec_cmd("ryoku-wm-hyprland act cursor.reassert")
     hl.exec_cmd("gsettings set org.gnome.desktop.interface color-scheme prefer-dark")
     -- adw-gtk3-dark, not Adwaita-dark: stock Adwaita GTK3 hardcodes its colours,
     -- so the palette Ryoku generates barely reaches GTK3 apps, while adw-gtk3

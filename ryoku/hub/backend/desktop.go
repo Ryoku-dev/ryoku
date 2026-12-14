@@ -509,6 +509,9 @@ func setLiveCursor(theme string, size int) {
 		return
 	}
 	_ = desktopClient().Act(wm.ActionCursorSet, theme, strconv.Itoa(size))
+	// GTK draws its own pointer from GSettings, which not every compositor fills.
+	_ = runIconCommand("gsettings", "set", "org.gnome.desktop.interface", "cursor-theme", theme)
+	_ = runIconCommand("gsettings", "set", "org.gnome.desktop.interface", "cursor-size", strconv.Itoa(size))
 }
 
 func setLiveCursorFromStore() {
