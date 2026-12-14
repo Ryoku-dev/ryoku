@@ -4,6 +4,7 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+	"time"
 
 	"ryoku-cli/internal/host"
 	"ryoku-cli/internal/sys"
@@ -51,6 +52,7 @@ func retiredCompositorArtifactsPresent(legacy wm.RetiredCompositorArtifacts) boo
 	for _, path := range []string{
 		filepath.Join(sys.ConfigHome(), legacy.ConfigDir),
 		filepath.Join(home, ".local", "bin", legacy.ProviderBinary),
+		filepath.Join(sys.UserEditsDir(), legacy.ConfigDir),
 	} {
 		if sys.PathPresent(path) {
 			return true
@@ -121,7 +123,21 @@ func removeRetiredCompositor(legacy wm.RetiredCompositorArtifacts) error {
 	if err := retiredCompositorRemove(binary); err != nil && !os.IsNotExist(err) {
 		return err
 	}
-	return nil
+	return shelveRetiredEdits(legacy.ConfigDir)
+}
+
+// shelveRetiredEdits moves the user's edits for a retired compositor out of the
+// overlay. Every update laid them back, and with them the config just removed.
+func shelveRetiredEdits(dir string) error {
+	edits := filepath.Join(sys.UserEditsDir(), dir)
+	if !sys.PathPresent(edits) {
+		return nil
+	}
+	shelf := filepath.Join(sys.Xdg("XDG_DATA_HOME", ".local/share"), "ryoku", "retired", dir+"-edits-"+time.Now().Format("20060102-150405"))
+	if err := os.MkdirAll(filepath.Dir(shelf), 0o755); err != nil {
+		return err
+	}
+	return os.Rename(edits, shelf)
 }
 
 // reconcileRetiredCompositor first makes a supported session bootable, then

@@ -4,6 +4,7 @@ import (
 	"strings"
 
 	"ryoku-cli/internal/host"
+	"ryoku-cli/internal/sys"
 
 	i18n "ryoku-i18n"
 	wm "ryoku-wm"
@@ -14,6 +15,8 @@ var compositorVariantSessionDirs = func() []string {
 }
 
 var compositorVariantSessionOffered = wm.SessionOffered
+
+var compositorVariantFromCheckout = func() bool { return sys.ResolveRepo() != "" }
 
 type compositorVariantGap struct {
 	provider string
@@ -45,6 +48,9 @@ func compositorVariantGapNames(gaps []compositorVariantGap) string {
 }
 
 func reconcileCompositorVariants(checkOnly bool) recResult {
+	if compositorVariantFromCheckout() {
+		return okRes(i18n.T("the source checkout lays every compositor's desktop itself"))
+	}
 	gaps := offeredCompositorVariantGaps()
 	if len(gaps) == 0 {
 		return okRes(i18n.T("every compositor offered at login has its Ryoku desktop variant"))

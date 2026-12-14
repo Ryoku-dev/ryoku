@@ -192,3 +192,32 @@ func TestReconcileRetiredCompositorIsNeutralOnXBPS(t *testing.T) {
 		t.Fatalf("XBPS result = %s %q, want neutral", got.status.label(), got.detail)
 	}
 }
+
+// An update lays user_edits over ~/.config, so edits left there bring the
+// retired config back after every repair.
+func TestReconcileRetiredCompositorShelvesUserEdits(t *testing.T) {
+	legacy := wm.RetiredCompositors()[0]
+	_, home := stubRetiredCompositor(t, map[string]bool{"ryoku-desktop-" + wm.ProviderNiri: true})
+	t.Setenv("XDG_DATA_HOME", filepath.Join(home, ".local", "share"))
+	edits := filepath.Join(home, ".config", "ryoku", "user_edits", legacy.ConfigDir)
+	if err := os.MkdirAll(edits, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(edits, "mine.conf"), []byte("mine"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+
+	if got := reconcileRetiredCompositor(false); got.status != recFixed {
+		t.Fatalf("status = %v, detail = %q", got.status, got.detail)
+	}
+	if _, err := os.Stat(edits); !os.IsNotExist(err) {
+		t.Fatalf("edits still in the overlay: %v", err)
+	}
+	kept, _ := filepath.Glob(filepath.Join(home, ".local", "share", "ryoku", "retired", legacy.ConfigDir+"-edits-*", "mine.conf"))
+	if len(kept) != 1 {
+		t.Fatalf("kept edits = %v, want one copy", kept)
+	}
+	if got := reconcileRetiredCompositor(true); got.status != recOK {
+		t.Fatalf("second check = %v %q, want ok", got.status, got.detail)
+	}
+}

@@ -198,7 +198,7 @@ runit_service_supervised() {
 
 runit_service_running() {
   runit_service_supervised "$1" &&
-    sv status "$1" 2>/dev/null | grep -q '^run:'
+    grep -q '^run:' <<<"$(sv status "$1" 2>/dev/null)"
 }
 
 runit_restart_service() {
@@ -953,7 +953,11 @@ if command -v sudo >/dev/null 2>&1; then
       sudo udevadm trigger --action=change --subsystem-match=tpmrm --settle 2>/dev/null || true
     fi
     sudo systemctl daemon-reload || true
-    sudo systemctl enable --quiet ryoku-network-kill-guard.service ryoku-network-kill-disconnect.service || true
+    # Only with the kill switch on, as the switch itself and the service manifest
+    # have it. Enabled always, every doctor run turned them off again.
+    if sudo test -e /var/lib/ryoku/network-kill-switch.enabled; then
+      sudo systemctl enable --quiet ryoku-network-kill-guard.service ryoku-network-kill-disconnect.service || true
+    fi
     say "installed privileged network helpers + polkit rules"
     if [[ $package_manager == pacman ]]; then
       # Boot look: lay the splash theme, Limine art and ryoku-boot-apply, then apply
@@ -1239,7 +1243,9 @@ if command -v sudo >/dev/null 2>&1 && command -v pacman >/dev/null 2>&1; then
     sudo sed -i "/^\[ryoku\]/,/^\[/ s|^Server *=.*|Server = $_rserver|" /etc/pacman.conf
   fi
   # -Syu, not -Sy + -S: a refreshed db with an un-upgraded system is the
-  # partial-upgrade trap, and a packaged box upgrades on every update anyway.
+  # partial-upgrade trap. Only for the first install, as it upgrades the whole
+  # base, and that is `ryoku update --system`'s to do. Later runs update this
+  # one app.
   _plog="$HOME/.cache/ryoku/deploy-pacman.log"
   mkdir -p "$(dirname "$_plog")"
   # the redirect is the user's file, which is the intent (shellcheck SC2024 is
@@ -1258,7 +1264,11 @@ if command -v sudo >/dev/null 2>&1 && command -v pacman >/dev/null 2>&1; then
     "$bindir/ryoku" apps reconcile ryotunes || say "  check the Ryotunes launcher with ryoku doctor"
   }
   # shellcheck disable=SC2024
-  if _pac_ryotunes >"$_plog" 2>&1; then
+  if pacman -Q ryotunes >/dev/null 2>&1; then
+    sudo "$bindir/ryoku-host" apps ryoku update ryotunes >"$_plog" 2>&1 ||
+      say "  ryotunes kept at its installed version; see $_plog"
+    _ryotunes_installed
+  elif _pac_ryotunes >"$_plog" 2>&1; then
     _ryotunes_installed
   elif grep -q 'exists in filesystem' "$_plog"; then
     # a new package now claims files that exist unowned (an installer/deploy
@@ -1282,7 +1292,7 @@ if command -v sudo >/dev/null 2>&1 && command -v pacman >/dev/null 2>&1; then
   # carries before the channel this box takes [ryoku] from may serve it. When
   # the pinned gpk is newer than the installed one, build that PKGBUILD (it
   # repackages the upstream release binary after checking its sha256) and
-  # install it. Once the channel serves the pin, -Syu keeps it and this is a no-op.
+  # install it. Once the channel serves the pin this is a no-op.
   _gpk_pkgbuild="$repo_root/release/packages/gpk/PKGBUILD"
   _gpk_pin="$(sed -n 's/^pkgver=//p' "$_gpk_pkgbuild" 2>/dev/null)-$(sed -n 's/^pkgrel=//p' "$_gpk_pkgbuild" 2>/dev/null)"
   _gpk_have="$(pacman -Q gpk 2>/dev/null | awk '{print $2}')"

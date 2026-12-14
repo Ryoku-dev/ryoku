@@ -61,7 +61,10 @@ var (
 		return host.Default().Package([]string{"available", name})
 	}
 	doctorPackageInstall = func(names ...string) int {
-		return host.Default().Package(append([]string{"install"}, names...))
+		if err := sys.Sudo(append([]string{"ryoku-host", "pkg", "install"}, names...)...); err != nil {
+			return host.ExitFailure
+		}
+		return host.ExitOK
 	}
 	doctorInstallAdvice = func(names ...string) string {
 		return host.Default().InstallAdvice(names...)

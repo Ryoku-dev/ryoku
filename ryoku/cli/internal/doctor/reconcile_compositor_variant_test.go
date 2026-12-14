@@ -28,6 +28,8 @@ func stubCompositorVariant(t *testing.T, offered, present, available bool) *comp
 		t.Fatalf("provider %q has no desktop variant package", provider)
 	}
 
+	oldCheckout := compositorVariantFromCheckout
+	compositorVariantFromCheckout = func() bool { return false }
 	oldDirs := compositorVariantSessionDirs
 	oldOffered := compositorVariantSessionOffered
 	oldManager := doctorPackageManager
@@ -35,6 +37,7 @@ func stubCompositorVariant(t *testing.T, offered, present, available bool) *comp
 	oldAvailability := doctorPackageAvailability
 	oldInstall := doctorPackageInstall
 	t.Cleanup(func() {
+		compositorVariantFromCheckout = oldCheckout
 		compositorVariantSessionDirs = oldDirs
 		compositorVariantSessionOffered = oldOffered
 		doctorPackageManager = oldManager
@@ -135,5 +138,17 @@ func TestReconcileCompositorVariantIgnoresAbsentDesktop(t *testing.T) {
 	}
 	if len(fixture.installs) != 0 {
 		t.Fatalf("absent desktop triggered installs: %v", fixture.installs)
+	}
+}
+
+func TestReconcileCompositorVariantLeavesACheckoutAlone(t *testing.T) {
+	fixture := stubCompositorVariant(t, true, false, true)
+	compositorVariantFromCheckout = func() bool { return true }
+
+	if result := reconcileCompositorVariants(false); result.status != recOK {
+		t.Fatalf("result = %s %q, want ok", result.status.label(), result.detail)
+	}
+	if len(fixture.installs) != 0 {
+		t.Fatalf("a checkout triggered installs: %v", fixture.installs)
 	}
 }

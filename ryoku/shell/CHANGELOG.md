@@ -1,6 +1,8 @@
 # Changelog: ryoku/shell/
 
 ## Unreleased
+- **A plain `ryoku update` on a source checkout leaves the base system alone.**
+  Its Ryotunes step upgraded every system package. It now updates Ryotunes only.
 - **Edit desktop** puts wallpaper effects below the preview and the current
   effect's settings on the right. Check model sizes, download and generate in
   one click, or test motion on a live scene. ISNet Anime is an optional cut-out
