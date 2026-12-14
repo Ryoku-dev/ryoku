@@ -11,6 +11,7 @@
 - Bluetooth devices in the sidebar, the bar menu, Kairos and Orpheus say
   Connecting or Disconnecting while the link changes, whichever surface
   started it (#173).
+- The clipboard panel has a **Clear** button, also under Ctrl+K. Starred items stay, and Undo brings the rest back for five seconds or until you close the panel.
 - **The desktop wears each style for real.** In Material, Adwaita and Fluent
   the sidebar, launcher, dock, pop-ups, notifications, power menu, game bar,
   clipboard, Ryoshot and the Stage Editor use that style's own shapes, sizes

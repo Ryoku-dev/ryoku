@@ -34,7 +34,7 @@ FocusScope {
     // the list as it stood is held still while the panel leaves, so a copy's promotion never jumps it
     property string copiedId: ""
     property var frozen: null
-    // a delete waits here for its undo
+    // a delete or a clear waits here for its undo: the ids it hides, and the foot's words for it
     property var pending: null
 
     readonly property var entries: Clipboard.entries || []
@@ -49,6 +49,7 @@ FocusScope {
     readonly property var pool: root.entries.filter(e => e && !root.isPending(e)
         && (root.view !== "starred" || e.starred === true))
     readonly property int total: root.entries.filter(e => e && !root.isPending(e)).length
+    readonly property int clearable: root.entries.filter(e => e && e.starred !== true && !root.isPending(e)).length
     readonly property int starredCount: root.entries.filter(e => e && e.starred === true && !root.isPending(e)).length
     // what was read in each picture, asked for while the palette is open
     property var words: ({})
@@ -129,12 +130,14 @@ FocusScope {
         }
         out.push({ id: "read", label: root.readingOn ? I18n.tr("Stop finding pictures by their text") : I18n.tr("Find pictures by the text in them"),
             glyph: "image_search", hint: "", section: I18n.tr("History") });
-        out.push({ id: "manage", label: I18n.tr("Clear or manage the history"), glyph: "settings", hint: "", section: I18n.tr("History") });
+        if (root.clearable > 0)
+            out.push({ id: "clear", label: I18n.tr("Clear the history"), glyph: "delete_sweep", hint: "", section: I18n.tr("History"), destructive: true });
+        out.push({ id: "manage", label: I18n.tr("Manage the history"), glyph: "settings", hint: "", section: I18n.tr("History") });
         return out;
     }
 
     function isPending(entry) {
-        return root.pending !== null && String(entry.id) === root.pending.id;
+        return root.pending !== null && root.pending.ids.indexOf(String(entry.id)) >= 0;
     }
 
     function bytes(n) {
@@ -362,7 +365,17 @@ FocusScope {
             return;
         root.commitPending();
         list.keepNear(String(entry.id));
-        root.pending = { id: String(entry.id) };
+        root.pending = { ids: [String(entry.id)], text: I18n.tr("Deleted") };
+        undoWindow.restart();
+    }
+
+    // everything without a star goes, as it does in Settings
+    function clearAll() {
+        root.commitPending();
+        const ids = root.entries.filter(e => e && e.starred !== true).map(e => String(e.id));
+        if (ids.length === 0)
+            return;
+        root.pending = { ids: ids, text: root.starredCount > 0 ? I18n.tr("Cleared, starred kept") : I18n.tr("History cleared") };
         undoWindow.restart();
     }
 
@@ -370,7 +383,7 @@ FocusScope {
         if (root.pending === null)
             return;
         undoWindow.stop();
-        const id = root.pending.id;
+        const id = root.pending.ids[0];
         root.pending = null;
         Qt.callLater(() => {
             list.selectedId = id;
@@ -383,7 +396,12 @@ FocusScope {
         if (root.pending === null)
             return;
         undoWindow.stop();
-        Clipboard.del(Number(root.pending.id));
+        const ids = root.pending.ids;
+        // a copy made while the undo waited is not part of the clear
+        if (ids.length > 1 && root.clearable === 0)
+            Clipboard.clear();
+        else
+            ids.forEach(id => Clipboard.del(Number(id)));
         root.pending = null;
     }
 
@@ -416,6 +434,8 @@ FocusScope {
             root.remove(e);
         else if (id === "read")
             root.toggleReading();
+        else if (id === "clear")
+            root.clearAll();
         else if (id === "manage") {
             Bus.run("hub open clipboard");
             root.requestClose();
@@ -543,17 +563,34 @@ FocusScope {
         s: root.s
         placeholder: root.view === "starred" ? I18n.tr("Search what you starred") : I18n.tr("Search the clipboard")
         accessory: Component {
-            ClipTabs {
-                s: root.s
-                current: root.view
-                tabs: [
-                    { id: "recent", label: I18n.tr("Recent"), count: 0 },
-                    { id: "starred", label: I18n.tr("Starred"), count: root.starredCount }
-                ]
-                onPicked: id => {
-                    if (id !== root.view)
-                        root.switchView();
-                    root.focusField();
+            Row {
+                spacing: Math.round(8 * root.s)
+
+                Chip {
+                    anchors.verticalCenter: parent.verticalCenter
+                    visible: root.view === "recent" && !root.searching && root.clearable > 0
+                    s: root.s
+                    glyph: "delete_sweep"
+                    text: I18n.tr("Clear")
+                    Accessible.name: I18n.tr("Clear the history")
+                    onClicked: {
+                        root.clearAll();
+                        root.focusField();
+                    }
+                }
+                ClipTabs {
+                    anchors.verticalCenter: parent.verticalCenter
+                    s: root.s
+                    current: root.view
+                    tabs: [
+                        { id: "recent", label: I18n.tr("Recent"), count: 0 },
+                        { id: "starred", label: I18n.tr("Starred"), count: root.starredCount }
+                    ]
+                    onPicked: id => {
+                        if (id !== root.view)
+                            root.switchView();
+                        root.focusField();
+                    }
                 }
             }
         }
@@ -692,7 +729,7 @@ FocusScope {
         id: undoLine
         UndoLine {
             s: root.s
-            text: I18n.tr("Deleted")
+            text: root.pending ? root.pending.text : ""
             onUndo: {
                 root.undo();
                 root.focusField();
