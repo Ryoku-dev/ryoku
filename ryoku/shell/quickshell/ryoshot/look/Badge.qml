@@ -19,7 +19,7 @@ Item {
         : Look.material ? Look.container
         : Look.lithic ? Look.well
         : Lithic.alpha(Look.fg, 0.1)
-    readonly property color ink: root.strong ? Look.onSel
+    readonly property color ink: root.strong ? Look.accentInk
         : Look.material ? Look.containerInk
         : Look.fg
 

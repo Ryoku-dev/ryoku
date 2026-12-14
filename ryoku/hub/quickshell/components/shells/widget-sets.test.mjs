@@ -17,14 +17,14 @@ test("Desktop & dock has a widget sets section, found by search and drawn by the
     assert.match(page, /WidgetSetShelf \{\s*editorCommand: Schema\.editor\("widgets"\)/);
 });
 
-test("the shelf lists every desktop widget set and acts on one part at a time", () => {
+test("the shelf lists every installed desktop widget set and acts on one part at a time", () => {
     const shelf = read("WidgetSetShelf.qml");
     assert.match(shelf, /ComponentCatalog \{ id: sets; kind: "desktopWidgets"/);
     assert.match(shelf, /model: sets\.cards/);
-    assert.match(shelf, /sets\.install\(id, action\)/);
+    assert.match(shelf, /sets\.update\(id\)/);
     assert.match(shelf, /sets\.remove\(id\)/);
     assert.doesNotMatch(shelf, /sets\.use\(/, "sets are never a choice of one");
     const catalog = read("ComponentCatalog.qml");
-    assert.match(catalog, /root\.packages\.install\(c\.ownerId, verb, verb === "update" \? \[\] : \[c\.partKey\]\)/);
+    assert.match(catalog, /root\.packages\.update\(c\.ownerId\)/);
     assert.match(catalog, /root\.packages\.remove\(c\.ownerId, \[c\.partKey\]\)/);
 });

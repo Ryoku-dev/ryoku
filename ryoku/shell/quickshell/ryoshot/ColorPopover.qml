@@ -304,7 +304,7 @@ Flyout {
                     font.capitalization: Look.lithic ? Font.AllUppercase : Font.MixedCase
                     selectByMouse: true
                     selectionColor: Look.sel
-                    selectedTextColor: Look.onSel
+                    selectedTextColor: Look.accentInk
                     text: pop.hexText
                     maximumLength: 7
                     onActiveFocusChanged: if (activeFocus) selectAll()

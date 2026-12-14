@@ -73,7 +73,7 @@ SettingRow {
         id: segmentedControl
         Segmented {
             readonly property var values: [undefined].concat(row.options.map(o => o.value))
-            width: Math.min(implicitWidth, LithicTokens.size.settingsControlMax)
+            width: Math.min(implicitWidth, Lithic.style.size.settingsControlMax)
             model: [I18n.tr("Default")].concat(row.options.map(o => I18n.tr(o.label)))
             currentIndex: Math.max(0, values.indexOf(row.value))
             accessibleName: row.title
@@ -85,7 +85,7 @@ SettingRow {
         id: pickerControl
         Picker {
             readonly property var values: [undefined].concat(row.options.map(o => o.value))
-            width: Math.min(Math.max(implicitWidth, 220), LithicTokens.size.settingsControlMax)
+            width: Math.min(Math.max(implicitWidth, 220), Lithic.style.size.settingsControlMax)
             options: [I18n.tr("Off")].concat(row.options.map(o => I18n.tr(o.label)))
             currentIndex: Math.max(0, values.indexOf(row.value))
             overlayParent: row.overlayParent

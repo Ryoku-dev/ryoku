@@ -138,7 +138,7 @@ Column {
         property var items: []
         property string emptyText: I18n.tr("Drop a widget here")
         property int dropIndex: -1
-        readonly property real naturalHeight: flow.y + Math.max(flow.implicitHeight, LithicTokens.size.plaqueHeightSmall) + LithicTokens.space.s3
+        readonly property real naturalHeight: flow.y + Math.max(flow.implicitHeight, Lithic.style.size.plaqueHeightSmall) + LithicTokens.space.s3
 
         z: root.dragLane === lane.laneId ? 2 : 0
 
@@ -155,9 +155,9 @@ Column {
         CutRect {
             anchors.fill: parent
             cut: LithicTokens.cut.small
-            fill: drop.containsDrag ? Lithic.mix(Lithic.slab, Lithic.fg, LithicTokens.alpha.hoverPlane) : Lithic.slab
+            fill: drop.containsDrag ? Lithic.mix(Lithic.slab, Lithic.fg, Lithic.style.alpha.hoverPlane) : Lithic.slab
             strokeColor: Lithic.vein
-            strokeWidth: LithicTokens.size.hairline
+            strokeWidth: Lithic.style.size.hairline
         }
 
         Label {
@@ -193,7 +193,7 @@ Column {
         Label {
             visible: lane.items.length === 0
             x: flow.x
-            y: flow.y + (LithicTokens.size.plaqueHeightSmall - height) / 2
+            y: flow.y + (Lithic.style.size.plaqueHeightSmall - height) / 2
             text: lane.emptyText
             typeRole: "detail"
             inkRole: "fg3"
@@ -205,7 +205,7 @@ Column {
             x: at ? flow.x + (lane.dropIndex < chips.count ? at.x - LithicTokens.space.s1 / 2 - 1 : at.x + at.width + LithicTokens.space.s1 / 2 - 1) : 0
             y: at ? flow.y + at.y : 0
             width: 2
-            height: LithicTokens.size.plaqueHeightSmall
+            height: Lithic.style.size.plaqueHeightSmall
             color: Lithic.fg
         }
 
@@ -235,7 +235,7 @@ Column {
         readonly property bool held: dragger.active
 
         implicitWidth: Math.min(200, chipLabel.implicitWidth + LithicTokens.space.s3 * 2)
-        implicitHeight: LithicTokens.size.plaqueHeightSmall
+        implicitHeight: Lithic.style.size.plaqueHeightSmall
         hoverEnabled: true
         focusPolicy: Qt.StrongFocus
         z: chip.held ? 10 : 0

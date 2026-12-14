@@ -14,14 +14,14 @@ Item {
 
     readonly property real unit: Lithic.scaleOf(root)
     readonly property real focusInset: removable ? (Lithic.focusGap + Lithic.focusWidth) * unit : 0
-    readonly property real rowHeight: LithicTokens.size.plaqueHeightSmall * unit + 2 * focusInset
+    readonly property real rowHeight: Lithic.style.size.plaqueHeightSmall * unit + 2 * focusInset
 
     implicitHeight: entries.count > 0 ? rowHeight : 0
     clip: true
 
     ChiselNumberBehavior on implicitHeight {
         enabled: root.removable
-        duration: LithicTokens.motion.navigate
+        duration: Lithic.style.motion.navigate
     }
 
     function fileName(url) {
@@ -77,14 +77,14 @@ Item {
 
         add: Transition {
             enabled: root.removable && !Lithic.reduceMotion
-            NumberAnimation { property: "opacity"; from: 0; to: 1; duration: LithicTokens.motion.hoverIn }
+            NumberAnimation { property: "opacity"; from: 0; to: 1; duration: Lithic.style.motion.hoverIn }
         }
 
         removeDisplaced: Transition {
             enabled: root.removable && !Lithic.reduceMotion
             NumberAnimation {
                 property: "x"
-                duration: LithicTokens.motion.navigate
+                duration: Lithic.style.motion.navigate
                 easing.type: Easing.BezierSpline
                 easing.bezierCurve: Lithic.curve
             }

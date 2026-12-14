@@ -157,8 +157,8 @@ Item {
             var stale = entry.notice ? [] : placards.cards.filter(p => p.key === key && !p.entry.notice);
             var keep = [placardComponent.createObject(placards, { entry: entry, key: key })]
                 .concat(placards.cards.filter(p => stale.indexOf(p) < 0));
-            var drop = stale.concat(keep.slice(LithicTokens.size.placardStackCount));
-            placards.cards = keep.slice(0, LithicTokens.size.placardStackCount);
+            var drop = stale.concat(keep.slice(Lithic.style.size.placardStackCount));
+            placards.cards = keep.slice(0, Lithic.style.size.placardStackCount);
             for (var i = 0; i < placards.cards.length; i++)
                 placards.cards[i].stackIndex = i;
             for (var j = 0; j < drop.length; j++)

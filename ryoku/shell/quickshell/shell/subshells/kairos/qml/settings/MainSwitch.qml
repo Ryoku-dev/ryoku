@@ -29,7 +29,7 @@ Item {
 
     StateLayer {
         radius: shape.radius
-        tint: bar.checked ? Md.onAccentContainer : Md.ink
+        tint: bar.checked ? Md.inkOnAccentContainer : Md.ink
         onActivated: bar.toggled(!bar.checked)
     }
 
@@ -38,7 +38,7 @@ Item {
         role: "title"
         font.pixelSize: 18
         font.weight: Font.Medium
-        color: bar.checked ? Md.onAccentContainer : Md.ink
+        color: bar.checked ? Md.inkOnAccentContainer : Md.ink
         text: bar.text
     }
 

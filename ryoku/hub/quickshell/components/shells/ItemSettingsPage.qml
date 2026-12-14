@@ -114,7 +114,7 @@ Item {
                         active: own.file !== "" && root.visible
                         source: own.file !== "" ? "file://" + own.file : ""
                         opacity: status === Loader.Ready ? 1 : 0
-                        ChiselNumberBehavior on opacity { duration: LithicTokens.motion.select }
+                        ChiselNumberBehavior on opacity { duration: Lithic.style.motion.select }
                         onLoaded: {
                             var item = entry.item;
                             if ("config" in item)

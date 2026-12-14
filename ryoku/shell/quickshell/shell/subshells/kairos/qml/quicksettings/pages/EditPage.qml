@@ -684,13 +684,13 @@ Item {
                 name: page.removeBlocked ? "block" : "delete"
                 size: 22
                 filled: removeTarget.hot
-                color: removeTarget.hot ? Md.onError : Md.ink
+                color: removeTarget.hot ? Md.inkOnError : Md.ink
             }
             Label {
                 anchors.verticalCenter: parent.verticalCenter
                 role: "title"
                 font.pixelSize: 15
-                color: removeTarget.hot ? Md.onError : Md.ink
+                color: removeTarget.hot ? Md.inkOnError : Md.ink
                 text: page.removeBlocked ? I18n.tr("Keep at least one tile") : I18n.tr("Drag here to remove")
             }
         }

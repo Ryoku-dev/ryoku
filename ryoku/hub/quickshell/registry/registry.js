@@ -1,5 +1,13 @@
 .pragma library
 
+// RyoManager draws these while it is installed. Without it Settings keeps its own pages.
+var managerPages = { "installed-apps": "storage/apps", "startup-apps": "startup" };
+
+function useManager(on) {
+    for (var id in managerPages)
+        pages[id].handoff = on ? ["ryomanager", "--page", managerPages[id]] : undefined;
+}
+
 // rail order; pages in their list order. Ryoku Account and Updates are single pages, each
 // drawn as a line of its own: the account under Home, Updates at the sidebar's foot
 var categories = [
@@ -15,7 +23,7 @@ var categories = [
     { id: "connections", label: "Connections", glyph: "wifi",
       pages: ["wifi", "ethernet", "vpn", "dns", "bluetooth", "phone"] },
     { id: "apps", label: "Apps", glyph: "apps",
-      pages: ["installed-apps", "default-apps", "startup-apps", "terminal", "screen-capture", "voice-typing", "add-ons"] },
+      pages: ["ryoku-apps", "installed-apps", "default-apps", "startup-apps", "terminal", "screen-capture", "voice-typing", "add-ons"] },
     { id: "accounts", label: "Accounts", glyph: "group",
       pages: ["users", "sign-in"] },
     { id: "system", label: "System", glyph: "settings",
@@ -99,9 +107,12 @@ var pages = {
     "phone": { title: "Phone", category: "connections", file: "Phone",
         keywords: ["phone", "android", "kde connect", "scrcpy", "mirror", "webcam", "adb"] },
 
+    "ryoku-apps": { title: "Ryoku apps", category: "apps", file: "RyokuApps",
+        keywords: ["ryoku apps", "own apps", "first-party", "install", "add", "remove", "uninstall", "update",
+                   "ryotunes", "ryoport", "ryoni", "agents", "bots", "automation", "ryomanager", "ryostore"] },
     "installed-apps": { title: "Installed apps", category: "apps", file: "InstalledApps",
         keywords: ["installed apps", "apps", "applications", "programs", "software", "uninstall", "remove", "disk space",
-                   "storage", "size", "flatpak", "aur", "packages", "gpk", "ryotunes", "ryoport", "ryoni", "agents", "bots", "automation", "ryomanager", "ryostore"] },
+                   "storage", "size", "flatpak", "aur", "packages", "gpk"] },
     "default-apps": { title: "Defaults", category: "apps", file: "DefaultApps",
         keywords: ["default apps", "defaults", "browser", "terminal", "editor", "file manager", "notes"] },
     "startup-apps": { title: "At sign-in", category: "apps", file: "StartupApps",
@@ -113,7 +124,7 @@ var pages = {
     "voice-typing": { title: "Voice typing", category: "apps", file: "VoiceTyping",
         keywords: ["voice typing", "dictation", "speech", "whisper", "microphone", "stt"] },
     "add-ons": { title: "Desktop add-ons", category: "apps", file: "AddOns",
-        keywords: ["add-ons", "addons", "desktop add-ons", "plugins", "extensions", "store", "ryostore", "bundles", "omarchy"] },
+        keywords: ["add-ons", "addons", "desktop add-ons", "plugins", "extensions", "omarchy"] },
 
     "users": { title: "Users", category: "accounts", file: "Users",
         keywords: ["users", "accounts", "people", "password", "picture", "admin", "profiles"] },
@@ -150,7 +161,7 @@ var aliases = {
     "recording": "screen-capture", "dictation": "voice-typing", "fastfetch": "terminal",
     "import": "backup-import", "addons": "add-ons", "appearance": "wallpaper-colours",
     "gamebar": "game-bar", "installed": "installed-apps", "uninstall": "installed-apps", "packages": "installed-apps",
-    "gpk": "installed-apps", "ryoku-apps": "installed-apps", "ryoni": "installed-apps", "agents": "installed-apps", "defaults": "default-apps", "at-login": "startup-apps",
+    "gpk": "installed-apps", "ryoni": "ryoku-apps", "agents": "ryoku-apps", "defaults": "default-apps", "at-login": "startup-apps",
     "desktop-add-ons": "add-ons", "at-sign-in": "startup-apps",
     "account": "ryoku-account", "ryoku-accounts": "ryoku-account", "creator": "ryoku-account", "ember": "ryoku-account"
 };
@@ -230,7 +241,7 @@ var kanji = {
     "window-behaviour": "配置", "shortcuts": "操作", "app-rules": "規則", "window-manager": "合成",
     "displays": "画面", "keyboard": "鍵盤", "mouse-touchpad": "指針",
     "wifi": "無線", "ethernet": "有線", "vpn": "隧道", "dns": "名前", "bluetooth": "近接", "phone": "電話",
-    "installed-apps": "導入", "default-apps": "既定", "startup-apps": "始動", "terminal": "端末", "screen-capture": "録画",
+    "ryoku-apps": "純正", "installed-apps": "導入", "default-apps": "既定", "startup-apps": "始動", "terminal": "端末", "screen-capture": "録画",
     "voice-typing": "音声", "add-ons": "拡張",
     "users": "人々", "sign-in": "認証",
     "power": "電力", "graphics": "演算", "performance": "性能", "time-language": "言語",
@@ -253,7 +264,7 @@ var glyphs = {
     "window-manager": "layers",
     "displays": "monitor", "keyboard": "keyboard", "mouse-touchpad": "mouse",
     "wifi": "wifi", "ethernet": "settings_ethernet", "vpn": "vpn_key", "dns": "dns", "bluetooth": "bluetooth", "phone": "smartphone",
-    "installed-apps": "apps", "default-apps": "star", "startup-apps": "rocket_launch", "terminal": "terminal",
+    "ryoku-apps": "deployed_code", "installed-apps": "apps", "default-apps": "star", "startup-apps": "rocket_launch", "terminal": "terminal",
     "screen-capture": "screenshot_monitor", "voice-typing": "mic", "add-ons": "extension",
     "users": "group", "sign-in": "fingerprint",
     "power": "battery_charging_full", "graphics": "developer_board", "performance": "speed",

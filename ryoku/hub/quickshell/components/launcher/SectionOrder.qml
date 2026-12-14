@@ -61,7 +61,7 @@ Column {
     Timer {
         id: inView
         property Item item: null
-        interval: Lithic.duration(LithicTokens.motion.navigate) + 50
+        interval: Lithic.duration(Lithic.style.motion.navigate) + 50
         onTriggered: {
             if (root.host && inView.item && inView.item.activeFocus)
                 root.host.keepInView(inView.item);

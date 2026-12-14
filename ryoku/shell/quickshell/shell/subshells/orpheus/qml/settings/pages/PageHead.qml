@@ -1,4 +1,5 @@
 import QtQuick
+import Lithic as L
 import "../../kit" as K
 import Ryoku.Ui.Singletons
 
@@ -11,6 +12,7 @@ Column {
     spacing: K.Style.s1
 
     Row {
+        visible: K.Look.lithic
         spacing: K.Style.s2
 
         Rectangle {
@@ -34,13 +36,11 @@ Column {
         }
     }
 
-    K.Label {
+    L.Label {
         width: parent.width
         text: head.title
-        color: K.Style.ink
-        font.family: K.Style.display
-        font.pixelSize: 28
-        font.weight: Font.Light
+        typeRole: "sentence"
+        ink: K.Style.ink
     }
 
     K.Label {

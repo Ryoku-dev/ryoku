@@ -136,7 +136,7 @@ Item {
         case "greeting-style":
             out.placeholder = "Choose a style";
             out.run = "applyStyle";
-            out.unavailable = s.styles.length === 0 ? "No greeting styles installed from RyoStore yet" : "";
+            out.unavailable = s.styles.length === 0 ? "No greeting styles installed from Ryostore yet" : "";
             return s.ffLoaded ? out : null;
         case "greeting-remove-style":
             out.placeholder = "Choose a style";
@@ -294,7 +294,7 @@ Item {
     function removeStoreArt(art) {
         root.hub.confirm({
             title: I18n.tr("Remove %1?").arg(I18n.tr(art.name)),
-            text: I18n.tr("The picture is deleted from your Pictures folder. You can install it again from RyoStore."),
+            text: I18n.tr("The picture is deleted from your Pictures folder. Ryostore can bring it back."),
             actionText: I18n.tr("Remove")
         }, () => {
             var wasCurrent = root.ff && root.ff.logo.source === art.path;
@@ -491,7 +491,7 @@ Item {
                 }
                 Label {
                     anchors.verticalCenter: parent.verticalCenter
-                    width: parent.width - cancel.width - LithicTokens.space.s3 * 2 - LithicTokens.size.plaqueIcon * 2
+                    width: parent.width - cancel.width - LithicTokens.space.s3 * 2 - Lithic.style.size.plaqueIcon * 2
                     text: I18n.tr("Changing the login shell. Enter your password when asked.")
                     typeRole: "detail"
                     inkRole: "fg2"

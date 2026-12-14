@@ -17,7 +17,7 @@ function s(key, fallback) {
 var rows = [
     { id: "notification-design", section: "design", label: "Notification design", template: true,
       detail: "Choose how notification cards look",
-      keywords: ["notification cards", "toasts", "banners", "theme", "style", "look", "store design", "install"] },
+      keywords: ["notification cards", "toasts", "banners", "theme", "style", "look", "store design"] },
     { id: "show-images", section: "design", label: "Show images",
       detail: "Show a picture the app sends, or its icon when there is none",
       keywords: ["notification images", "pictures", "icons", "thumbnails", "privacy", "show_images"],
@@ -25,10 +25,10 @@ var rows = [
     { id: "test-notification", section: "design", label: "Send a test notification",
       detail: "See the design in use on your desktop",
       keywords: ["try", "preview", "sample", "notify-send"], control: "custom", activatable: true },
-    { id: "browse-notifications", section: "design", label: "Find more notification designs",
-      detail: "Browse and install designs in RyoStore",
+    { id: "browse-notifications", section: "design", label: "Get more notification designs",
+      detail: "Find them in Ryostore; each shows up here once you have it",
       keywords: ["store", "download", "ryostore"], control: "handoff",
-      command: ["ryostore", "open", "notifications"], actionText: "Open" },
+      command: ["ryostore", "open", "notifications"], actionText: "Open Ryostore" },
 
     { id: "critical-bypass-dnd", section: "dnd", label: "Critical alerts break through",
       detail: "Show notifications an app marks critical, like a pairing request or a dying battery, while Do Not Disturb is on. Game Mode still holds them back",
@@ -37,14 +37,14 @@ var rows = [
 
     { id: "popup-design", section: "popups", label: "Pop-up design", template: true,
       detail: "Choose how the volume and brightness pop-ups look",
-      keywords: ["osd", "volume popup", "brightness popup", "on-screen display", "overlay", "style", "look", "install"] },
+      keywords: ["osd", "volume popup", "brightness popup", "on-screen display", "overlay", "style", "look"] },
     { id: "test-popup", section: "popups", label: "Show a test pop-up",
       detail: "See the design in use on your desktop",
       keywords: ["try", "preview", "sample", "osd"], control: "custom", activatable: true },
-    { id: "browse-popups", section: "popups", label: "Find more pop-up designs",
-      detail: "Browse and install designs in RyoStore",
+    { id: "browse-popups", section: "popups", label: "Get more pop-up designs",
+      detail: "Find them in Ryostore; each shows up here once you have it",
       keywords: ["store", "download", "ryostore", "osd"], control: "handoff",
-      command: ["ryostore", "open", "osds"], actionText: "Open" }
+      command: ["ryostore", "open", "osds"], actionText: "Open Ryostore" }
 ];
 
 var related = ["sounds", "quick-settings", "bar"];

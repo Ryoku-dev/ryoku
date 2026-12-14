@@ -33,10 +33,15 @@ FocusScope {
     Keys.onRightPressed: advance(1)
     Shape {
         anchors.fill: parent
-        fill: root.option.type === "toggle" && root.value ? Look.plate : hover.hovered ? Look.hover : "transparent"
-        strokeColor: root.activeFocus ? Lithic.fg2 : Look.cardStroke
+        readonly property bool on: root.option.type === "toggle" && root.value === true
+        s: root.s
+        part: root.textEntry ? "field" : on ? "chipOn" : "chip"
+        fill: Look.lithic ? (on ? Look.plate : hover.hovered ? Look.hover : "transparent")
+            : Lithic.stateFill(Lithic.paint(part), Lithic.fg, hover.hovered, false)
+        strokeColor: root.activeFocus ? Lithic.fg2 : Look.lithic ? Look.cardStroke
+            : on ? "transparent" : Lithic.paint(root.textEntry ? "fieldStroke" : "chipStroke")
         strokeWidth: root.s
-        cut: Look.cutToken * root.s
+        cut: (Look.lithic ? Look.cutToken : partCut(part, "")) * root.s
         Behavior on fill { ColorAnimation { duration: Look.dur(Look.stateMs) } }
     }
     Row {

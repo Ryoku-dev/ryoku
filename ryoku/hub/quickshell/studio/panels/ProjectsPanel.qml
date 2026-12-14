@@ -253,7 +253,7 @@ Dialog {
                                     cut: LithicTokens.cut.small
                                     fill: tile.current ? Lithic.sel : open.hovered ? Lithic.hoverPlane(Lithic.field) : Lithic.field
                                     strokeColor: Lithic.vein
-                                    strokeWidth: tile.current ? 0 : LithicTokens.size.hairline
+                                    strokeWidth: tile.current ? 0 : Lithic.style.size.hairline
                                     Image {
                                         anchors.fill: parent
                                         anchors.margins: LithicTokens.space.s1

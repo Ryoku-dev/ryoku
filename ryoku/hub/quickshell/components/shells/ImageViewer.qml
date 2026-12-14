@@ -145,13 +145,13 @@ Item {
         width: parent.width
         fill: Lithic.field
         strokeColor: Lithic.vein
-        strokeWidth: LithicTokens.size.hairline
+        strokeWidth: Lithic.style.size.hairline
         cut: LithicTokens.cut.small
 
         Item {
             id: stage
             anchors.fill: parent
-            anchors.margins: LithicTokens.size.hairline
+            anchors.margins: Lithic.style.size.hairline
             clip: true
             // a zoomed picture keeps its place, clamped to the new edges
             onWidthChanged: if (!root.fitted) root.place(root.goalZoom, root.goalX, root.goalY, false)
@@ -175,7 +175,7 @@ Item {
                 asynchronous: true
                 smooth: true
                 opacity: picture.status === Image.Ready ? 1 : 0
-                ChiselNumberBehavior on opacity { duration: LithicTokens.motion.select }
+                ChiselNumberBehavior on opacity { duration: Lithic.style.motion.select }
                 Accessible.role: Accessible.Graphic
                 Accessible.name: root.title
             }
@@ -277,9 +277,9 @@ Item {
                 background: CutRect {
                     fill: thumb.hovered ? Lithic.hoverPlane(Lithic.field) : Lithic.field
                     strokeColor: thumb.current ? Lithic.sel : Lithic.vein
-                    strokeWidth: thumb.current ? LithicTokens.size.focusRingWidth : LithicTokens.size.hairline
+                    strokeWidth: thumb.current ? Lithic.style.size.focusRingWidth : Lithic.style.size.hairline
                     cut: LithicTokens.cut.small
-                    ChiselColorBehavior on strokeColor { duration: LithicTokens.motion.select }
+                    ChiselColorBehavior on strokeColor { duration: Lithic.style.motion.select }
                 }
                 contentItem: Image {
                     source: thumb.modelData
@@ -287,7 +287,7 @@ Item {
                     fillMode: Image.PreserveAspectFit
                     sourceSize.height: 108
                     opacity: thumb.current ? 1 : 0.72
-                    ChiselNumberBehavior on opacity { duration: LithicTokens.motion.select }
+                    ChiselNumberBehavior on opacity { duration: Lithic.style.motion.select }
                 }
                 padding: LithicTokens.space.s1
                 onClicked: root.show(thumb.index)

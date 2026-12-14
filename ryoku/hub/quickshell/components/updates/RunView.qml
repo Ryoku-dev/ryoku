@@ -263,7 +263,7 @@ Column {
         }
         TextField {
             id: password
-            width: Math.min(parent.width, LithicTokens.size.settingsControlMax)
+            width: Math.min(parent.width, Lithic.style.size.settingsControlMax)
             label: I18n.tr("Password")
             placeholderText: view.run.authBusy ? I18n.tr("Checking") : I18n.tr("Your password")
             secret: true
@@ -506,7 +506,7 @@ Column {
 
         Item {
             width: st.width
-            height: Math.max(stepLabel.implicitHeight, LithicTokens.size.factsRowHeight * 0.66)
+            height: Math.max(stepLabel.implicitHeight, Lithic.style.size.factsRowHeight * 0.66)
 
             Flake {
                 id: flake

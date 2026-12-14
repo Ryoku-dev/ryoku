@@ -109,7 +109,7 @@ GameBarCard {
             anchors.left: parent.left
             anchors.right: parent.right
             anchors.top: parent.top
-            height: LithicTokens.size.plaqueHeightSmall * card.s
+            height: Lithic.style.size.plaqueHeightSmall * card.s
 
             Label {
                 anchors.left: parent.left

@@ -77,7 +77,7 @@ Item {
         radius: Math.min(width, height) / 2
         color: Look.sel
         border.width: Math.max(1, Math.round(2 * handle.u))
-        border.color: Look.onSel
+        border.color: Look.accentInk
         antialiasing: true
     }
 

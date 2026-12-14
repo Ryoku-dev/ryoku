@@ -3,7 +3,7 @@ import Lithic
 import Ryoku.Ui.Singletons
 import "../../Singletons"
 
-// one kind's parts from every subshell, chosen on their own; Ryoku's own is used until one is
+// one kind's installed parts, chosen on their own; Ryoku's own is used until one is
 Column {
     id: root
     required property string kind
@@ -12,6 +12,8 @@ Column {
     property var packages: null
     // a page whose section already names the kind leaves the heading out
     property bool headed: true
+    // beside a page's own designs, a kind no subshell here brings has nothing to say
+    readonly property bool silent: root.headed && choices.cards.length === 0
     readonly property alias catalog: choices
     spacing: LithicTokens.space.s3
 
@@ -19,18 +21,18 @@ Column {
     property string detailId: ""
     function act(id, action) {
         if (action === "use") choices.use(id);
-        else if (action === "install" || action === "update") choices.install(id, action);
+        else if (action === "update") choices.update(id);
         else if (action === "remove") choices.remove(id);
     }
 
-    // a page kept hidden and shown again reads what the store offers now
+    // a page kept hidden and shown again reads what is installed now
     property bool created: false
     Component.onCompleted: root.created = true
     onVisibleChanged: if (root.visible && root.created) choices.refresh()
 
     Label {
         width: parent.width
-        visible: root.headed && choices.title !== ""
+        visible: root.headed && !root.silent && choices.title !== ""
         text: choices.galleryName
         typeRole: "title"
         wrapMode: Text.Wrap
@@ -38,8 +40,8 @@ Column {
     }
     Label {
         width: parent.width
-        text: !choices.bind ? I18n.tr("Install one to add just that part, not the whole subshell. Nothing else on your desktop changes.")
-            : I18n.tr("Install one to get just that part, not the whole subshell, then choose it on its own. Your other desktop choices stay as they are.")
+        visible: choices.cards.length > 0 && !!choices.bind
+        text: I18n.tr("Choosing one changes just this part. Your other desktop choices stay as they are.")
         typeRole: "detail"
         inkRole: "fg2"
         wrapMode: Text.Wrap
@@ -49,7 +51,7 @@ Column {
     // what is in use, and the way back to Ryoku's own
     Row {
         width: parent.width
-        visible: !!choices.bind
+        visible: !!choices.bind && !root.silent
         spacing: LithicTokens.space.s3
         Label {
             anchors.verticalCenter: parent.verticalCenter
@@ -74,19 +76,9 @@ Column {
         }
     }
 
-    Label {
-        width: parent.width
-        visible: choices.cards.length === 0 && !choices.loading && choices.catalogError === ""
-        text: I18n.tr("No subshell offers one yet. New ones show here as RyoStore adds them.")
-        typeRole: "detail"
-        inkRole: "fg3"
-        wrapMode: Text.Wrap
-        elide: Text.ElideNone
-    }
-
     ShellGallery {
         width: parent.width
-        visible: choices.cards.length > 0 || choices.catalogError !== ""
+        visible: choices.cards.length > 0
         catalog: choices
         onAct: (itemId, action) => root.act(itemId, action)
         onDetailRequested: itemId => { root.detailId = itemId; details.open(); }

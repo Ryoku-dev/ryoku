@@ -168,10 +168,10 @@ Item {
                 strokeColor: QsLook.tileStroke(root.on)
                 strokeWidth: Math.max(1, Math.round(root.s))
                 Behavior on cut {
-                    NumberAnimation { duration: QsLook.dur(LithicTokens.motion.press); easing.type: Easing.OutCubic }
+                    NumberAnimation { duration: QsLook.dur(Lithic.style.motion.press); easing.type: Easing.OutCubic }
                 }
                 Behavior on fill {
-                    ColorAnimation { duration: QsLook.dur(body.hovered ? LithicTokens.motion.hoverIn : LithicTokens.motion.hoverOut) }
+                    ColorAnimation { duration: QsLook.dur(body.hovered ? Lithic.style.motion.hoverIn : Lithic.style.motion.hoverOut) }
                 }
             }
             Notch {

@@ -47,7 +47,7 @@ Field {
             maximumLength: tr.maxLength
             color: Look.fg
             selectionColor: Look.sel
-            selectedTextColor: Look.onSel
+            selectedTextColor: Look.accentInk
             selectByMouse: true
             font.family: Look.lithic ? Look.mono : Look.sans
             font.pixelSize: Math.round((Look.lithic ? 11 : 13) * tr.u)

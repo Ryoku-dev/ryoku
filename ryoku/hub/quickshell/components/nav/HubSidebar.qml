@@ -28,12 +28,12 @@ Rectangle {
         x: 12
         y: 8
         width: root.width - 20
-        height: 40
+        height: Tone.engraved ? 40 : 48
 
         RyokuMark {
             id: brand
             anchors.left: parent.left
-            anchors.leftMargin: 2
+            anchors.leftMargin: Tone.engraved ? 2 : Tone.nav.navInset
             anchors.verticalCenter: parent.verticalCenter
             width: 20
             height: 18
@@ -46,18 +46,17 @@ Rectangle {
             anchors.right: collapse.left
             anchors.rightMargin: 6
             anchors.verticalCenter: parent.verticalCenter
-            text: I18n.tr("Settings") + (UiPreferences.showJapaneseGloss ? "  設定" : "")
-            typeRole: "group"
-            inkRole: "fg2"
-            font.capitalization: Font.AllUppercase
-            font.letterSpacing: 1.6
+            text: I18n.tr("Settings") + (Tone.engraved && UiPreferences.showJapaneseGloss ? "  設定" : "")
+            typeRole: Tone.engraved ? "group" : "section"
+            inkRole: Tone.engraved ? "fg2" : "fg"
+            font.capitalization: Tone.engraved ? Font.AllUppercase : Font.MixedCase
+            font.letterSpacing: Tone.engraved ? 1.6 : 0
         }
         IconButton {
             id: collapse
             anchors.right: parent.right
             anchors.verticalCenter: parent.verticalCenter
-            width: 30
-            height: 30
+            small: true
             glyph: "unfold_less"
             accessibleName: I18n.tr("Close every folder")
             enabled: tree.anyOpen && !root.hub.searching
@@ -68,10 +67,10 @@ Rectangle {
 
     Search {
         id: searchField
-        x: 10
-        y: head.y + head.height + 2
-        width: root.width - 20
-        height: 36
+        x: Tone.engraved ? 10 : 12
+        y: head.y + head.height + (Tone.engraved ? 2 : 4)
+        width: root.width - x * 2
+        height: Tone.engraved ? 36 : Math.min(44, implicitHeight)
         placeholderText: I18n.tr("Search settings")
         shortcutHint: "/"
         accessibleName: I18n.tr("Search settings")
@@ -122,7 +121,7 @@ Rectangle {
             anchors.right: parent.right
             anchors.bottom: parent.bottom
             anchors.bottomMargin: 6
-            visible: !root.hub.searching && parent.height - tree.contentHeight >= implicitHeight + 28
+            visible: Tone.engraved && !root.hub.searching && parent.height - tree.contentHeight >= implicitHeight + 28
         }
 
         SearchResults {
@@ -171,7 +170,6 @@ Rectangle {
             selected: root.hub.pageId === "updates"
             notch: Updates.available
             trailing: Updates.available ? "" : (Updates.currentName || Updates.currentVersion || "")
-            implicitHeight: 34
             wash: selected
             onClicked: root.hub.navigate("updates", "")
         }
@@ -201,6 +199,7 @@ Rectangle {
         }
 
         CutRect {
+            visible: Tone.engraved
             x: 2
             y: 4
             width: card.width
@@ -213,10 +212,11 @@ Rectangle {
             id: card
             width: parent.width
             height: words.implicitHeight + 24
-            cut: Tone.cardCut
-            fill: Tone.flat ? Lithic.ground : Lithic.stone4
+            part: "menu"
+            fill: Lithic.paint("menu", Lithic.style)
+            shadow: Tone.engraved ? "" : "menu"
             strokeWidth: 1
-            strokeColor: Lithic.vein
+            strokeColor: Lithic.paint("menuStroke", Lithic.style)
 
             Column {
                 id: words

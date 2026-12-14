@@ -22,6 +22,7 @@ func canonicalDesignPack(p designPack, materialize bool) (designPack, error) {
 	if err != nil {
 		return p, err
 	}
+	source := ""
 	if materialize {
 		// A pack byte-identical to one this backend already canonicalized is canonical: its media
 		// need no second isolated decode. A worn design is read on every badge status.
@@ -35,6 +36,13 @@ func canonicalDesignPack(p designPack, materialize bool) (designPack, error) {
 				}
 				p.root = target
 				return p, nil
+			}
+			source = filepath.Base(target)
+			if done, ok := canonicalDesignDecoded(base, source); ok {
+				if err = pruneCanonicalDesigns(base, done.root); err != nil {
+					return p, err
+				}
+				return done, nil
 			}
 		}
 	}
@@ -132,7 +140,54 @@ func canonicalDesignPack(p designPack, materialize bool) (designPack, error) {
 		return p, err
 	}
 	p.root = target
+	if source != "" {
+		// the next read of the same pack decodes again when this note is missing, so it may fail
+		if note, e := canonicalDesignNote(base, source); e == nil {
+			_ = atomicWrite(note, []byte(filepath.Base(target)), 0600)
+		}
+	}
 	return p, nil
+}
+
+// canonicalDesignNote is where a source pack's digest leads to the pack it decoded into. An
+// encoder rarely reproduces its own bytes, so an approved pack never equals its decoded copy.
+func canonicalDesignNote(base, source string) (string, error) {
+	dir := base + "-decoded"
+	if err := os.MkdirAll(dir, 0700); err != nil {
+		return "", err
+	}
+	if st, e := os.Lstat(dir); e != nil || !st.IsDir() || st.Mode()&os.ModeSymlink != 0 {
+		return "", fmt.Errorf("unsafe canonical media notes")
+	}
+	return filepath.Join(dir, source), nil
+}
+
+// canonicalDesignDecoded opens the pack a source already decoded into. The folder must still hash
+// to its own name, so a changed or evicted one is decoded again.
+func canonicalDesignDecoded(base, source string) (designPack, bool) {
+	note, e := canonicalDesignNote(base, source)
+	if e != nil {
+		return designPack{}, false
+	}
+	raw, e := readBoundedFile(note, 64)
+	if e != nil || len(raw) != 64 {
+		return designPack{}, false
+	}
+	if _, e = hex.DecodeString(string(raw)); e != nil {
+		return designPack{}, false
+	}
+	p, e := designReadPack(filepath.Join(base, string(raw)))
+	if e != nil {
+		return designPack{}, false
+	}
+	target, _, e := canonicalDesignTarget(p)
+	if e != nil || filepath.Base(target) != string(raw) {
+		return designPack{}, false
+	}
+	now := time.Now()
+	_ = os.Chtimes(target, now, now)
+	p.root = target
+	return p, true
 }
 
 // canonicalDesignTarget names the cache folder a canonical pack lives in, from its inventory

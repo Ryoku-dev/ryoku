@@ -34,7 +34,7 @@ Column {
         }
         Label {
             anchors.verticalCenter: parent.verticalCenter
-            width: parent.width - LithicTokens.size.iconPlaqueIcon - LithicTokens.space.s2
+            width: parent.width - Lithic.style.size.iconPlaqueIcon - LithicTokens.space.s2
             text: root.waitingText
             typeRole: "detail"
             inkRole: "fg2"

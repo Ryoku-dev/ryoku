@@ -50,8 +50,7 @@ Column {
             text: I18n.tr("Example")
             typeRole: "group"
             inkRole: "fg3"
-            font.capitalization: Font.AllUppercase
-            font.letterSpacing: 1.6
+            stamp: true
         }
     }
 

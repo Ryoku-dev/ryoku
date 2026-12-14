@@ -41,13 +41,13 @@ Item {
             name: chip.icon.length > 0 ? chip.icon : "check"
             size: 18
             filled: chip.selected
-            color: chip.selected ? Md.onAccentContainer : Md.inkMuted
+            color: chip.selected ? Md.inkOnAccentContainer : Md.inkMuted
         }
         Label {
             anchors.verticalCenter: parent.verticalCenter
             role: "label"
             text: chip.text
-            color: chip.selected ? Md.onAccentContainer : Md.ink
+            color: chip.selected ? Md.inkOnAccentContainer : Md.ink
         }
     }
 

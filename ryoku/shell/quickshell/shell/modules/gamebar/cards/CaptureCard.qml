@@ -77,7 +77,7 @@ GameBarCard {
                 text: Recorder.countingDown
                     ? I18n.tr("Starting in %1").arg(Recorder.countdownSec)
                     : (Recorder.anyActive ? Recorder.elapsedText : I18n.tr("Ready"))
-                typeRole: "mono"
+                typeRole: Lithic.style.look.engraved ? "mono" : "label"
                 inkRole: "fg2"
                 numeric: true
             }

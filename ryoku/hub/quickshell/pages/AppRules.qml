@@ -221,7 +221,7 @@ Item {
 
     Timer {
         id: unfold
-        interval: LithicTokens.motion.unfold + 20
+        interval: Lithic.style.motion.unfold + 20
         onTriggered: page.reveal(root.layersItem)
     }
 
@@ -302,7 +302,7 @@ Item {
                     Item {
                         visible: root.layersShown
                         width: 1
-                        height: LithicTokens.size.settingsRowGap
+                        height: Lithic.style.size.settingsRowGap
                     }
 
                     Disclosure {

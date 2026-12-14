@@ -105,7 +105,8 @@ Singleton {
 
     // Bound at declaration so the Wayland registry binds early; the lists fill in
     // asynchronously after connect.
-    readonly property var _windowsets: WindowManager.windowsets
+    // Quickshell 0.3.2 aborts when this is read with no Wayland to ask.
+    readonly property var _windowsets: Qt.platform.pluginName.startsWith("wayland") ? WindowManager.windowsets : []
     property var _toplevelModel: ToplevelManager.toplevels
     readonly property var toplevels: root._toplevelModel ? root._toplevelModel.values : []
 

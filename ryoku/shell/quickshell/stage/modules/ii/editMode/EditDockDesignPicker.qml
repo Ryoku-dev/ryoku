@@ -205,7 +205,7 @@ ColumnLayout {
                         }
                         StyledText {
                             visible: card.store && !update.visible
-                            text: Translation.tr("STORE")
+                            text: Translation.tr("Store")
                             color: card.inkDim
                             font.pixelSize: Appearance.font.pixelSize.smaller
                         }

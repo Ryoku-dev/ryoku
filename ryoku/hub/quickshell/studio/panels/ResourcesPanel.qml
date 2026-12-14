@@ -180,7 +180,7 @@ Item {
                     Glyph {
                         id: guideGlyph
                         name: "auto_awesome"
-                        size: LithicTokens.size.plaqueIcon
+                        size: Lithic.style.size.plaqueIcon
                         ink: Lithic.amber
                     }
                     Column {
@@ -223,7 +223,7 @@ Item {
                     Glyph {
                         id: warnGlyph
                         name: "warning"
-                        size: LithicTokens.size.plaqueIcon
+                        size: Lithic.style.size.plaqueIcon
                         ink: Lithic.amber
                     }
                     Column {
@@ -337,12 +337,12 @@ Item {
                     cut: LithicTokens.cut.mid
                     fill: Lithic.field
                     strokeColor: field.activeFocus ? Lithic.fg2 : Lithic.edge
-                    strokeWidth: LithicTokens.size.hairline
+                    strokeWidth: Lithic.style.size.hairline
 
                     Flickable {
                         id: fieldFlick
                         anchors.fill: parent
-                        anchors.margins: LithicTokens.size.textFieldInset
+                        anchors.margins: Lithic.style.size.textFieldInset
                         visible: root.held === ""
                         contentWidth: width
                         contentHeight: field.implicitHeight
@@ -391,7 +391,7 @@ Item {
                     }
                     Label {
                         anchors.fill: parent
-                        anchors.margins: LithicTokens.size.textFieldInset
+                        anchors.margins: Lithic.style.size.textFieldInset
                         visible: root.held !== ""
                         text: I18n.tr("Holding %1 KB from the clipboard, too long to show here.").replace("%1", Math.ceil(root.held.length / 1024))
                         inkRole: "fg2"

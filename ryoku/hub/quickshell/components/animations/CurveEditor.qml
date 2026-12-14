@@ -40,7 +40,7 @@ Item {
         anchors.fill: parent
         fill: Lithic.field
         strokeColor: Lithic.edge
-        strokeWidth: LithicTokens.size.hairline
+        strokeWidth: Lithic.style.size.hairline
         cut: LithicTokens.cut.mid
     }
 
@@ -117,7 +117,7 @@ Item {
         y: ed.py(handle.hy) - side / 2
         fill: drag.active || handle.activeFocus ? Lithic.fg : Lithic.stone4
         strokeColor: Lithic.fg
-        strokeWidth: LithicTokens.size.hairline
+        strokeWidth: Lithic.style.size.hairline
         cut: LithicTokens.cut.token
         activeFocusOnTab: true
         Accessible.role: Accessible.Slider

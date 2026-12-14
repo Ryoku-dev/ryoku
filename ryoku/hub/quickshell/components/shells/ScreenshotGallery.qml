@@ -43,7 +43,7 @@ Column {
             visible: root.shown(hero.y, hero.height)
             fill: Lithic.field
             strokeColor: Lithic.vein
-            strokeWidth: LithicTokens.size.hairline
+            strokeWidth: Lithic.style.size.hairline
             cut: LithicTokens.cut.small
         }
         contentItem: Image {
@@ -52,7 +52,7 @@ Column {
             fillMode: Image.PreserveAspectFit
             asynchronous: true
             opacity: status === Image.Ready ? 1 : 0
-            ChiselNumberBehavior on opacity { duration: LithicTokens.motion.select }
+            ChiselNumberBehavior on opacity { duration: Lithic.style.motion.select }
         }
         onClicked: root.show(root.currentIndex)
         HoverHandler { cursorShape: Qt.PointingHandCursor }
@@ -87,9 +87,9 @@ Column {
                     visible: root.shown(strip.y + thumb.y, thumb.height)
                     fill: thumb.hovered ? Lithic.hoverPlane(Lithic.field) : Lithic.field
                     strokeColor: Lithic.vein
-                    strokeWidth: LithicTokens.size.hairline
+                    strokeWidth: Lithic.style.size.hairline
                     cut: LithicTokens.cut.small
-                    ChiselColorBehavior on fill { duration: thumb.hovered ? LithicTokens.motion.hoverIn : LithicTokens.motion.hoverOut }
+                    ChiselColorBehavior on fill { duration: thumb.hovered ? Lithic.style.motion.hoverIn : Lithic.style.motion.hoverOut }
                 }
                 contentItem: Image { source: thumb.modelData; asynchronous: true; fillMode: Image.PreserveAspectFit; sourceSize.height: 126 }
                 onClicked: root.show(thumb.index)

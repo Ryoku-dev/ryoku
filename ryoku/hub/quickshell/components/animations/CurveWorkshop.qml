@@ -234,7 +234,7 @@ Column {
 
     Item {
         width: parent.width
-        height: LithicTokens.size.hairline
+        height: Lithic.style.size.hairline
         Rectangle {
             anchors.fill: parent
             color: Lithic.vein

@@ -199,7 +199,7 @@ Item {
             visible: pick.showHexEntry
             width: parent.width
             height: Theme.ctlH
-            cut: Lithic.cut.small
+            part: "field"
             fill: Lithic.field
             strokeWidth: hexField.activeFocus ? Lithic.focusWidth : LithicTokens.size.hairline
             strokeColor: hexField.activeFocus ? Lithic.focusColor : Lithic.edge

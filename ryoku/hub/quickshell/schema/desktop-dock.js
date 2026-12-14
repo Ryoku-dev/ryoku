@@ -46,8 +46,12 @@ var rows = [
       control: "handoff", command: editor("depth"), actionText: "Edit" },
 
     { id: "widget-sets", section: "sets", label: "Widget sets from subshells", template: true,
-      detail: "Install or remove the widget sets subshells offer, each without the rest of its subshell",
-      keywords: ["ryostore", "store widgets", "widget packs", "install widgets", "remove widgets", "subshell widgets"] },
+      detail: "The widget sets you have, each updated or removed without the rest of its subshell",
+      keywords: ["store widgets", "widget packs", "remove widgets", "subshell widgets"] },
+    { id: "browse-widget-sets", section: "sets", label: "Get more widget sets",
+      detail: "Find them in Ryostore; each shows up here once you have it",
+      keywords: ["store", "ryostore", "download", "more widgets"], control: "handoff",
+      command: ["ryostore", "open", "subshells"], actionText: "Open Ryostore" },
 
     { id: "show-widgets", section: "widgets", label: "Show widgets on a display", template: true,
       detail: "Turn desktop widgets off on any connected display",

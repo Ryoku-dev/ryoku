@@ -2434,6 +2434,464 @@
       "level": "advanced"
     },
     {
+      "id": "ryoku.ryoku-manager.status",
+      "group": "ryoku-apps",
+      "title": "Show current system performance",
+      "command": "ryoku-manager status",
+      "description": "Reads CPU, memory, disk, network, GPU, battery, temperature and process count.",
+      "tool": "ryoku-manager",
+      "level": "basic",
+      "requires": "ryoku-manager",
+      "tags": [
+        "ryomanager",
+        "system monitor"
+      ]
+    },
+    {
+      "id": "ryoku.ryoku-manager.processes",
+      "group": "ryoku-apps",
+      "title": "Find the busiest processes",
+      "command": "ryoku-manager processes <sort>",
+      "description": "Lists up to 25 processes sorted by cpu, memory or disk.",
+      "tool": "ryoku-manager",
+      "level": "advanced",
+      "requires": "ryoku-manager",
+      "tags": [
+        "ryomanager",
+        "system monitor"
+      ]
+    },
+    {
+      "id": "ryoku.ryoku-manager.process",
+      "group": "ryoku-apps",
+      "title": "Inspect a running process",
+      "command": "ryoku-manager process <pid>",
+      "description": "Reads one current PID, including its CPU, memory, thread count and disk rate.",
+      "tool": "ryoku-manager",
+      "level": "advanced",
+      "requires": "ryoku-manager",
+      "tags": [
+        "ryomanager",
+        "system monitor"
+      ]
+    },
+    {
+      "id": "ryoku.ryoku-manager.history",
+      "group": "ryoku-apps",
+      "title": "Review past resource usage",
+      "command": "ryoku-manager history <range> <metric>",
+      "description": "Finds peak readings for cpu, memory, disk, network, gpu, battery, temperature or processes over 15m, 1h, 6h, 24h, 3d, 7d or 30d.",
+      "tool": "ryoku-manager",
+      "level": "advanced",
+      "requires": "ryoku-manager",
+      "tags": [
+        "ryomanager",
+        "system monitor"
+      ]
+    },
+    {
+      "id": "ryoku.ryoku-manager.history-until",
+      "group": "ryoku-apps",
+      "title": "Inspect a specific time window",
+      "command": "ryoku-manager history <range> <metric> <time-ms>",
+      "description": "Ends a history query at the given Unix millisecond. Use a shorter range to zoom in on a spike.",
+      "tool": "ryoku-manager",
+      "level": "advanced",
+      "requires": "ryoku-manager",
+      "tags": [
+        "ryomanager",
+        "system monitor"
+      ]
+    },
+    {
+      "id": "ryoku.ryoku-manager.events",
+      "group": "ryoku-apps",
+      "title": "Find historical events and warnings",
+      "command": "ryoku-manager events <range>",
+      "description": "Shows app starts, exits, power changes and resource warnings over 15m, 1h, 6h, 24h, 3d, 7d or 30d.",
+      "tool": "ryoku-manager",
+      "level": "advanced",
+      "requires": "ryoku-manager",
+      "tags": [
+        "ryomanager",
+        "system monitor"
+      ]
+    },
+    {
+      "id": "ryoku.ryoku-manager.at",
+      "group": "ryoku-apps",
+      "title": "Inspect the busiest processes at a recorded time",
+      "command": "ryoku-manager at <time-ms>",
+      "description": "Reads the exact sample and its busiest tasks. Use a time from history or events in Unix milliseconds.",
+      "tool": "ryoku-manager",
+      "level": "advanced",
+      "requires": "ryoku-manager",
+      "tags": [
+        "ryomanager",
+        "system monitor"
+      ]
+    },
+    {
+      "id": "ryoku.ryoku-manager.services",
+      "group": "ryoku-apps",
+      "title": "List loaded services",
+      "command": "ryoku-manager services <scope>",
+      "description": "Shows service names and states. Choose user or system.",
+      "tool": "ryoku-manager",
+      "level": "advanced",
+      "requires": "ryoku-manager",
+      "tags": [
+        "ryomanager",
+        "system monitor"
+      ]
+    },
+    {
+      "id": "ryoku.ryoku-manager.startup",
+      "group": "ryoku-apps",
+      "title": "List startup apps",
+      "command": "ryoku-manager startup",
+      "description": "Reads Ryoku and XDG sign-in entries without arguments.",
+      "tool": "ryoku-manager",
+      "level": "basic",
+      "requires": "ryoku-manager",
+      "tags": [
+        "ryomanager",
+        "system monitor"
+      ]
+    },
+    {
+      "id": "ryoku.ryoku-manager.storage",
+      "group": "ryoku-apps",
+      "title": "Check available storage",
+      "command": "ryoku-manager storage",
+      "description": "Reads used, available and total bytes once per mounted local volume. Excludes paths and device names.",
+      "tool": "ryoku-manager",
+      "level": "basic",
+      "requires": "ryoku-manager",
+      "tags": [
+        "ryomanager",
+        "system monitor"
+      ]
+    },
+    {
+      "id": "ryoku.ryoku-manager.apps",
+      "group": "ryoku-apps",
+      "title": "Find the largest installed apps",
+      "command": "ryoku-manager apps",
+      "description": "Lists up to 25 packages by installed size, plus totals, unknown sizes and pending Ryoku app updates.",
+      "tool": "ryoku-manager",
+      "level": "basic",
+      "requires": "ryoku-manager",
+      "tags": [
+        "ryomanager",
+        "system monitor"
+      ]
+    },
+    {
+      "id": "ryoku.ryoku-manager.power",
+      "group": "ryoku-apps",
+      "title": "Check the power profile and charge limit",
+      "command": "ryoku-manager power",
+      "description": "Reads the active power mode, available profiles and supported charging and PCIe settings.",
+      "tool": "ryoku-manager",
+      "level": "basic",
+      "requires": "ryoku-manager",
+      "tags": [
+        "ryomanager",
+        "system monitor"
+      ]
+    },
+    {
+      "id": "ryoku.ryoku-manager.activity",
+      "group": "ryoku-apps",
+      "title": "Review time powered on",
+      "command": "ryoku-manager activity",
+      "description": "Reads daily hours awake for the last 14 days and boot history from the system journal.",
+      "tool": "ryoku-manager",
+      "level": "basic",
+      "requires": "ryoku-manager",
+      "tags": [
+        "ryomanager",
+        "system monitor"
+      ]
+    },
+    {
+      "id": "ryoku.ryoku-manager.drives",
+      "group": "ryoku-apps",
+      "title": "List drives and volumes",
+      "command": "ryoku-manager drives",
+      "description": "Shows drives, volumes, drive letters, health and unallocated space. Excludes mount paths.",
+      "tool": "ryoku-manager",
+      "level": "basic",
+      "requires": "ryoku-manager",
+      "tags": [
+        "ryomanager",
+        "system manager"
+      ]
+    },
+    {
+      "id": "ryoku.ryoku-manager.connections",
+      "group": "ryoku-apps",
+      "title": "Check for suspicious connections",
+      "command": "ryoku-manager connections",
+      "description": "Lists network connections that stand out, the reason for each, and the addresses blocked now.",
+      "tool": "ryoku-manager",
+      "level": "basic",
+      "requires": "ryoku-manager",
+      "tags": [
+        "ryomanager",
+        "system manager"
+      ]
+    },
+    {
+      "id": "ryoku.ryoku-manager.end-process",
+      "group": "ryoku-apps",
+      "title": "End a process",
+      "command": "ryoku-manager end-process <pid>",
+      "description": "Asks one process to exit. Unsaved work in it is lost.",
+      "tool": "ryoku-manager",
+      "level": "advanced",
+      "danger": true,
+      "requires": "ryoku-manager",
+      "tags": [
+        "ryomanager",
+        "system manager"
+      ]
+    },
+    {
+      "id": "ryoku.ryoku-manager.suspend-process",
+      "group": "ryoku-apps",
+      "title": "Pause a process",
+      "command": "ryoku-manager suspend-process <pid>",
+      "description": "Freezes one process until it is resumed.",
+      "tool": "ryoku-manager",
+      "level": "advanced",
+      "requires": "ryoku-manager",
+      "tags": [
+        "ryomanager",
+        "system manager"
+      ]
+    },
+    {
+      "id": "ryoku.ryoku-manager.resume-process",
+      "group": "ryoku-apps",
+      "title": "Resume a paused process",
+      "command": "ryoku-manager resume-process <pid>",
+      "description": "Continues a process paused before.",
+      "tool": "ryoku-manager",
+      "level": "advanced",
+      "requires": "ryoku-manager",
+      "tags": [
+        "ryomanager",
+        "system manager"
+      ]
+    },
+    {
+      "id": "ryoku.ryoku-manager.set-priority",
+      "group": "ryoku-apps",
+      "title": "Change the priority of a process",
+      "command": "ryoku-manager set-priority <pid> <nice>",
+      "description": "Nice runs from -20, first in line, to 19, last. Raising priority needs a password.",
+      "tool": "ryoku-manager",
+      "level": "advanced",
+      "requires": "ryoku-manager",
+      "tags": [
+        "ryomanager",
+        "system manager"
+      ]
+    },
+    {
+      "id": "ryoku.ryoku-manager.service",
+      "group": "ryoku-apps",
+      "title": "Start, stop or restart a user service",
+      "command": "ryoku-manager service <action> <unit>",
+      "description": "Takes one loaded unit from manager.services user.",
+      "tool": "ryoku-manager",
+      "level": "advanced",
+      "danger": true,
+      "requires": "ryoku-manager",
+      "tags": [
+        "ryomanager",
+        "system manager"
+      ]
+    },
+    {
+      "id": "ryoku.ryoku-manager.set-profile",
+      "group": "ryoku-apps",
+      "title": "Switch the power profile",
+      "command": "ryoku-manager set-profile <profile>",
+      "description": "Uses a profile that manager.power lists.",
+      "tool": "ryoku-manager",
+      "level": "advanced",
+      "requires": "ryoku-manager",
+      "tags": [
+        "ryomanager",
+        "system manager"
+      ]
+    },
+    {
+      "id": "ryoku.ryoku-manager.charge-limit",
+      "group": "ryoku-apps",
+      "title": "Set the battery charge limit",
+      "command": "ryoku-manager charge-limit <percent>",
+      "description": "Stops charging at 50 to 100 percent on supported laptops.",
+      "tool": "ryoku-manager",
+      "level": "advanced",
+      "requires": "ryoku-manager",
+      "tags": [
+        "ryomanager",
+        "system manager"
+      ]
+    },
+    {
+      "id": "ryoku.ryoku-manager.startup-entry",
+      "group": "ryoku-apps",
+      "title": "Turn a startup entry on or off",
+      "command": "ryoku-manager startup-entry <state> <file>",
+      "description": "Takes a file from manager.startup, such as chat.desktop.",
+      "tool": "ryoku-manager",
+      "level": "advanced",
+      "requires": "ryoku-manager",
+      "tags": [
+        "ryomanager",
+        "system manager"
+      ]
+    },
+    {
+      "id": "ryoku.ryoku-manager.app",
+      "group": "ryoku-apps",
+      "title": "Install, update or remove an app",
+      "command": "ryoku-manager app <action> <key>",
+      "description": "Takes a key from manager.apps. The person types their password on screen.",
+      "tool": "ryoku-manager",
+      "level": "advanced",
+      "privileged": true,
+      "danger": true,
+      "requires": "ryoku-manager",
+      "tags": [
+        "ryomanager",
+        "system manager"
+      ]
+    },
+    {
+      "id": "ryoku.ryoku-manager.mount",
+      "group": "ryoku-apps",
+      "title": "Open a volume",
+      "command": "ryoku-manager mount <device>",
+      "description": "Takes a volume from manager.drives, such as sda1.",
+      "tool": "ryoku-manager",
+      "level": "advanced",
+      "privileged": true,
+      "requires": "ryoku-manager",
+      "tags": [
+        "ryomanager",
+        "system manager"
+      ]
+    },
+    {
+      "id": "ryoku.ryoku-manager.unmount",
+      "group": "ryoku-apps",
+      "title": "Close a volume",
+      "command": "ryoku-manager unmount <device>",
+      "description": "Takes an open volume from manager.drives.",
+      "tool": "ryoku-manager",
+      "level": "advanced",
+      "privileged": true,
+      "requires": "ryoku-manager",
+      "tags": [
+        "ryomanager",
+        "system manager"
+      ]
+    },
+    {
+      "id": "ryoku.ryoku-manager.eject",
+      "group": "ryoku-apps",
+      "title": "Safely remove a drive",
+      "command": "ryoku-manager eject <device>",
+      "description": "Closes every volume of a drive from manager.drives, such as sda, and powers it off.",
+      "tool": "ryoku-manager",
+      "level": "advanced",
+      "privileged": true,
+      "requires": "ryoku-manager",
+      "tags": [
+        "ryomanager",
+        "system manager"
+      ]
+    },
+    {
+      "id": "ryoku.ryoku-manager.block-address",
+      "group": "ryoku-apps",
+      "title": "Block a network address",
+      "command": "ryoku-manager block-address <ip>",
+      "description": "Drops all traffic with one IP address until the computer restarts.",
+      "tool": "ryoku-manager",
+      "level": "advanced",
+      "privileged": true,
+      "danger": true,
+      "requires": "ryoku-manager",
+      "tags": [
+        "ryomanager",
+        "system manager"
+      ]
+    },
+    {
+      "id": "ryoku.ryoku-manager.unblock-address",
+      "group": "ryoku-apps",
+      "title": "Unblock a network address",
+      "command": "ryoku-manager unblock-address <ip>",
+      "description": "Allows an address again that RyoManager blocked.",
+      "tool": "ryoku-manager",
+      "level": "advanced",
+      "privileged": true,
+      "requires": "ryoku-manager",
+      "tags": [
+        "ryomanager",
+        "system manager"
+      ]
+    },
+    {
+      "id": "ryoku.ryoku-manager.check-update",
+      "group": "ryoku-apps",
+      "title": "Check for a RyoManager update",
+      "command": "ryoku-manager check-update",
+      "description": "Checks the installed and available versions in the Ryoku package catalogue.",
+      "tool": "ryoku-manager",
+      "level": "basic",
+      "requires": "ryoku-manager",
+      "tags": [
+        "ryomanager",
+        "system monitor"
+      ]
+    },
+    {
+      "id": "ryoku.ryoku-manager.version",
+      "group": "ryoku-apps",
+      "title": "Show the RyoManager version",
+      "command": "ryoku-manager --version",
+      "description": "Prints the running application version.",
+      "tool": "ryoku-manager",
+      "level": "basic",
+      "requires": "ryoku-manager",
+      "tags": [
+        "ryomanager",
+        "system monitor"
+      ]
+    },
+    {
+      "id": "ryoku.ryoku-manager.help",
+      "group": "ryoku-apps",
+      "title": "Read RyoManager command help",
+      "command": "ryoku-manager --help",
+      "description": "Shows every query and change, with ranges, units and usage.",
+      "tool": "ryoku-manager",
+      "level": "basic",
+      "requires": "ryoku-manager",
+      "tags": [
+        "ryomanager",
+        "system monitor"
+      ]
+    },
+    {
       "id": "ryoku.ryovm.list",
       "group": "ryoku-apps",
       "title": "List virtual machines",

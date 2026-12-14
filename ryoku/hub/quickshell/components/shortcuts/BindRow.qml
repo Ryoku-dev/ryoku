@@ -76,7 +76,7 @@ SettingRow {
     ChordField {
         id: field
         width: Math.min(Math.max(implicitWidth, 200),
-                        LithicTokens.size.settingsControlMax - (offPlaque.visible ? offPlaque.width + LithicTokens.space.s2 : 0))
+                        Lithic.style.size.settingsControlMax - (offPlaque.visible ? offPlaque.width + LithicTokens.space.s2 : 0))
         enabled: row.editable && !row.off && row.host.ready
         accessibleName: I18n.tr(row.bind.label)
         placeholder: row.off ? I18n.tr("Turned off") : I18n.tr("Not set")
@@ -122,7 +122,7 @@ SettingRow {
     Plaque {
         id: offPlaque
         // level with the field box, not with its conflict line
-        y: (LithicTokens.size.textFieldHeight - height) / 2
+        y: (Lithic.style.size.textFieldHeight - height) / 2
         visible: row.canTurnOff
         width: row.host.offWidth
         kind: "quiet"

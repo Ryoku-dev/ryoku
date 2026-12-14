@@ -51,9 +51,9 @@ Item {
 
     CutRect {
         anchors.fill: parent
-        fill: hover.hovered ? Lithic.mix(Lithic.field, Lithic.fg, LithicTokens.alpha.hoverPlane) : Lithic.field
+        fill: hover.hovered ? Lithic.mix(Lithic.field, Lithic.fg, Lithic.style.alpha.hoverPlane) : Lithic.field
         strokeColor: Lithic.edge
-        strokeWidth: LithicTokens.size.hairline
+        strokeWidth: Lithic.style.size.hairline
         cut: LithicTokens.cut.mid
     }
 
@@ -88,7 +88,7 @@ Item {
             anchors.left: parent.left
             anchors.right: parent.right
             anchors.bottom: parent.bottom
-            height: LithicTokens.size.hairline
+            height: Lithic.style.size.hairline
             color: Lithic.vein
         }
 
@@ -100,7 +100,7 @@ Item {
             anchors.bottomMargin: LithicTokens.space.s1
             fill: "transparent"
             strokeColor: Lithic.vein
-            strokeWidth: LithicTokens.size.hairline
+            strokeWidth: Lithic.style.size.hairline
             cut: LithicTokens.cut.token
         }
 

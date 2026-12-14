@@ -799,7 +799,7 @@ Item {
 
         L.CutRect {
             anchors.fill: parent
-            cut: L.LithicTokens.cut.large
+            part: "drawer"
             fill: panel.planes.pane
             strokeWidth: 1
             strokeColor: panel.planes.paneStroke !== undefined && panel.planes.paneStroke !== null
@@ -809,11 +809,11 @@ Item {
         // The remove tint: lit while a desktop widget is carried over the panel.
         L.CutRect {
             anchors.fill: parent
-            cut: L.LithicTokens.cut.large
+            part: "drawer"
             fill: root.dropWouldRemove ? L.Lithic.alpha(L.Lithic.jasper, 0.16) : "transparent"
             strokeWidth: root.dropWouldRemove ? 2 : 0
             strokeColor: L.Lithic.jasper
-            L.ChiselColorBehavior on fill { duration: L.LithicTokens.motion.select }
+            L.ChiselColorBehavior on fill { duration: L.Lithic.style.motion.select }
         }
 
         ColumnLayout {
@@ -874,6 +874,7 @@ Item {
                     spacing: 1
 
                     RowLayout {
+                        visible: Appearance.engraved
                         Layout.fillWidth: true
                         Layout.minimumWidth: 0
                         spacing: Appearance.sizes.space2
@@ -1045,7 +1046,7 @@ Item {
                 Layout.fillWidth: true
                 Layout.fillHeight: true
                 color: "transparent"
-                radius: L.Lithic.design === "lithic" ? 0
+                radius: Appearance.engraved ? 0
                     : L.Lithic.cornerRadius(L.LithicTokens.cut.small, width, height)
 
                 Loader {
@@ -1147,7 +1148,7 @@ Item {
                 height: root.lockTab ? 0 : implicitHeight
                 visible: !root.lockTab && implicitHeight > 0
                 onHeightChanged: if (categoryList.contentY - categoryList.originY < 80)
-                    Qt.callLater(() => categoryList.positionViewAtBeginning())
+                    Qt.callLater(() => categoryList?.positionViewAtBeginning())
             }
 
             delegate: EditPanelRow {
@@ -1387,7 +1388,7 @@ Item {
                         anchors.right: parent.right
                         anchors.rightMargin: Tokens.s3
                         anchors.verticalCenter: parent.verticalCenter
-                        text: appRow.modelData.onScreen ? Translation.tr("ON") : "+"
+                        text: appRow.modelData.onScreen ? Translation.tr("On") : "+"
                         color: appRow.modelData.onScreen ? Tokens.inkOnBone : Tokens.inkDim
                         font.family: appRow.modelData.onScreen ? Tokens.mono : Tokens.ui
                         font.pixelSize: appRow.modelData.onScreen ? Tokens.fTiny : Tokens.fBody

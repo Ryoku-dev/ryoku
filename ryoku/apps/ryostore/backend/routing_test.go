@@ -210,7 +210,8 @@ func TestOpenReportsMissingRyostoreApp(t *testing.T) {
 	}
 }
 
-func TestOpenPassesSectionToMarket(t *testing.T) {
+// ryostore-app quits on an option it does not know, so a section must never reach it
+func TestOpenStartsTheStoreWithoutArguments(t *testing.T) {
 	for _, section := range []string{"profiles", "barstyles", "subshells", "library"} {
 		t.Run(section, func(t *testing.T) {
 			log := fakeCommand(t, "ryostore-app", "")
@@ -220,7 +221,7 @@ func TestOpenPassesSectionToMarket(t *testing.T) {
 			deadline := time.Now().Add(2 * time.Second)
 			for {
 				raw, err := os.ReadFile(log)
-				if err == nil && strings.TrimSpace(string(raw)) == "[--open]["+section+"]" {
+				if err == nil && strings.TrimSpace(string(raw)) == "[]" {
 					break
 				}
 				if time.Now().After(deadline) {

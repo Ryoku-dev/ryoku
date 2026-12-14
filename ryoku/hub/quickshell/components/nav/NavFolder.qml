@@ -74,6 +74,7 @@ Column {
 
         // the guide the pages hang on, from the folder's chevron down to the last page's branch
         Rectangle {
+            visible: Tone.engraved
             anchors.left: parent.left
             anchors.leftMargin: 16
             y: 0

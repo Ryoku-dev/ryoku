@@ -2,7 +2,7 @@ import QtQuick
 import Lithic
 import Ryoku.Ui.Singletons
 
-// where a RyoStore item comes from, as marks beside its other facts: Upstream when the
+// where a Ryostore item comes from, as marks beside its other facts: Upstream when the
 // store's bot keeps it in step with its upstream project, then Official or Community by who
 // made its Ryoku side. A catalogue too old to say who made it shows nothing
 Column {

@@ -46,7 +46,7 @@ Item {
         font.family: Md.font
         font.pixelSize: 16
         selectionColor: Md.accent
-        selectedTextColor: Md.onAccent
+        selectedTextColor: Md.inkOnAccent
         selectByMouse: true
         Accessible.role: Accessible.EditableText
         Accessible.name: I18n.tr("Search settings")

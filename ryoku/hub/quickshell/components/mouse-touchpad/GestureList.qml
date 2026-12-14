@@ -192,7 +192,7 @@ Column {
                 plane: Lithic.field
                 title: I18n.tr("Direction")
                 Picker {
-                    width: Math.min(Math.max(implicitWidth, 220), LithicTokens.size.settingsControlMax)
+                    width: Math.min(Math.max(implicitWidth, 220), Lithic.style.size.settingsControlMax)
                     options: Gestures.directions.map(d => root.directionLabels[d])
                     currentIndex: Gestures.directions.indexOf(ed.draft.direction)
                     overlayParent: root.overlayParent
@@ -205,7 +205,7 @@ Column {
                 plane: Lithic.field
                 title: I18n.tr("Action")
                 Picker {
-                    width: Math.min(Math.max(implicitWidth, 220), LithicTokens.size.settingsControlMax)
+                    width: Math.min(Math.max(implicitWidth, 220), Lithic.style.size.settingsControlMax)
                     options: Gestures.actions.map(a => root.actionLabels[a])
                     currentIndex: Gestures.actions.indexOf(ed.draft.action)
                     overlayParent: root.overlayParent
@@ -219,7 +219,7 @@ Column {
                 plane: Lithic.field
                 title: I18n.tr("Volume control")
                 Picker {
-                    width: Math.min(Math.max(implicitWidth, 220), LithicTokens.size.settingsControlMax)
+                    width: Math.min(Math.max(implicitWidth, 220), Lithic.style.size.settingsControlMax)
                     options: ed.modes.map(m => root.modeLabels[m])
                     currentIndex: ed.modes.indexOf(ed.draft.mode)
                     overlayParent: root.overlayParent

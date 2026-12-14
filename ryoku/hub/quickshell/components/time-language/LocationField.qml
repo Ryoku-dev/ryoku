@@ -21,7 +21,7 @@ Item {
         return v === undefined || v === null ? "" : String(v);
     }
 
-    implicitWidth: LithicTokens.size.settingsControlMax
+    implicitWidth: Lithic.style.size.settingsControlMax
     implicitHeight: field.implicitHeight
 
     function store(text) {

@@ -14,7 +14,8 @@ Item {
     property bool animate: true
     readonly property var sections: root.shown ? root.hub.outline : []
     readonly property int current: root.shown ? root.hub.outlineIndex : -1
-    readonly property real rowHeight: 26
+    readonly property real rowHeight: Tone.engraved ? 26 : 32
+    readonly property real textStart: Tone.engraved ? 55 : Tone.navText + 12
 
     width: parent ? parent.width : 0
     height: root.shown && root.sections.length >= 2 ? list.implicitHeight + 4 : 0
@@ -28,6 +29,7 @@ Item {
     // the thread the sections hang on, from under the page's mark to the last of them; every
     // part is placed by anchors, so a right-to-left language mirrors it
     Rectangle {
+        visible: Tone.engraved
         anchors.left: parent.left
         anchors.leftMargin: 36
         y: 0
@@ -48,7 +50,7 @@ Item {
                 required property int index
                 readonly property bool here: line.index === root.current
                 width: list.width
-                height: root.rowHeight
+                height: Math.max(root.rowHeight, title.implicitHeight + 10)
                 hoverEnabled: true
                 focusPolicy: Qt.TabFocus
                 Accessible.role: Accessible.Button
@@ -62,20 +64,25 @@ Item {
                 background: Item {
                     CutRect {
                         anchors.fill: parent
-                        anchors.leftMargin: 46
-                        anchors.rightMargin: 4
-                        cut: Tone.rowCut
+                        anchors.leftMargin: Tone.engraved ? 46 : Tone.navText - 4
+                        anchors.rightMargin: Tone.navEdge
+                        part: "nav"
+                        pressSource: line
                         fill: line.down ? Tone.press : Tone.hover
                         opacity: line.hovered || line.visualFocus ? 1 : 0
-                        strokeWidth: line.visualFocus ? 1 : 0
-                        strokeColor: Lithic.fg2
                         Behavior on opacity { NumberAnimation { duration: Tone.quick } }
+                        FocusRing {
+                            anchors.fill: parent
+                            keyboardFocusVisible: line.visualFocus
+                            part: "nav"
+                        }
                     }
                 }
 
                 contentItem: Item {
                     Rectangle {
                         id: node
+                        visible: Tone.engraved
                         anchors.left: parent.left
                         anchors.leftMargin: 36 - width / 2 + 0.5
                         anchors.verticalCenter: parent.verticalCenter
@@ -89,15 +96,18 @@ Item {
                         Behavior on color { ColorAnimation { duration: Tone.quick } }
                     }
                     Label {
+                        id: title
+                        wrapMode: Text.Wrap
+                        maximumLineCount: 2
                         anchors.left: parent.left
-                        anchors.leftMargin: 55 + (line.hovered && !line.here ? 2 : 0)
+                        anchors.leftMargin: root.textStart + (Tone.engraved && line.hovered && !line.here ? 2 : 0)
                         anchors.right: parent.right
-                        anchors.rightMargin: 10
+                        anchors.rightMargin: Tone.engraved ? 10 : Tone.navEdge + 12
                         anchors.verticalCenter: parent.verticalCenter
                         text: line.modelData
-                        typeRole: "caption"
-                        ink: line.here ? Lithic.fg : line.hovered ? Lithic.fg2 : Lithic.fg3
-                        font.weight: line.here ? Font.DemiBold : Font.Normal
+                        typeRole: Tone.engraved ? "caption" : "detail"
+                        ink: line.here ? (Tone.engraved ? Lithic.fg : Lithic.goldInk) : line.hovered ? Lithic.fg2 : Tone.engraved ? Lithic.fg3 : Lithic.fg2
+                        font.weight: !line.here ? Font.Normal : Tone.engraved ? Font.DemiBold : Font.Medium
                         Behavior on anchors.leftMargin { NumberAnimation { duration: Tone.move; easing.type: Easing.OutCubic } }
                         Behavior on ink { ColorAnimation { duration: Tone.quick } }
                     }

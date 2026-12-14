@@ -163,6 +163,7 @@ Item {
                 label: "Spare workspace at the end"
                 desc: "Show one extra empty workspace after the last one in use. Off stops the strip at the last workspace that exists."
                 controlWidth: 54
+                divider: true
 
                 K.Switch {
                     anchors.right: parent.right

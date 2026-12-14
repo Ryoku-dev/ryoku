@@ -117,8 +117,8 @@ Column {
     L.CutRect {
         width: parent.width
         implicitHeight: gal.implicitHeight + Theme.s4
-        readonly property var planes: L.Lithic.planes(L.Lithic.design)
-        cut: L.Lithic.cut.mid
+        readonly property var planes: L.Lithic.planes()
+        part: "card"
         fill: planes.card
         strokeColor: planes.cardStroke
         strokeWidth: L.LithicTokens.size.hairline

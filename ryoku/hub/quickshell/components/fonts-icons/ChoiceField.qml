@@ -48,8 +48,8 @@ T.Control {
     }
 
     enabled: (root.options.length > 0 || root.failure !== "") && !root.busy
-    implicitWidth: LithicTokens.size.settingsControlMax
-    implicitHeight: LithicTokens.size.pickerHeight
+    implicitWidth: Lithic.style.size.settingsControlMax
+    implicitHeight: Lithic.inRow(root) ? Lithic.style.size.pickerHeightRow : Lithic.style.size.pickerHeight
     focusPolicy: Qt.StrongFocus
     hoverEnabled: true
     Accessible.role: Accessible.ComboBox
@@ -72,14 +72,15 @@ T.Control {
     contentItem: Item {
         CutRect {
             anchors.fill: parent
-            fill: root.hovered && root.enabled ? Lithic.mix(Lithic.field, Lithic.fg, LithicTokens.alpha.hoverPlane) : Lithic.field
-            strokeColor: root.activeFocus ? Lithic.fg2 : Lithic.edge
-            strokeWidth: LithicTokens.size.hairline
-            cut: LithicTokens.cut.mid
+            readonly property color base: Lithic.paint("field", Lithic.style)
+            fill: root.hovered && root.enabled ? Lithic.stateFill(base, Lithic.fg, true, false) : base
+            strokeColor: root.activeFocus ? Lithic.fg2 : Lithic.paint("fieldStroke", Lithic.style)
+            strokeWidth: Lithic.style.size.hairline
+            part: "field"
             opacity: root.enabled || root.busy ? 1 : Lithic.disabledOpacity
 
             ChiselColorBehavior on fill {
-                duration: root.hovered ? LithicTokens.motion.hoverIn : LithicTokens.motion.hoverOut
+                duration: root.hovered ? Lithic.style.motion.hoverIn : Lithic.style.motion.hoverOut
             }
 
             FocusRing {
@@ -88,14 +89,14 @@ T.Control {
                 width: parent.width + outset * 2
                 height: parent.height + outset * 2
                 keyboardFocusVisible: root.visualFocus
-                cut: LithicTokens.cut.mid
+                part: "field"
             }
 
             Label {
                 anchors.left: parent.left
-                anchors.leftMargin: LithicTokens.size.pickerInset
+                anchors.leftMargin: Lithic.style.size.pickerInset
                 anchors.right: mark.left
-                anchors.rightMargin: LithicTokens.size.pickerArrowGap
+                anchors.rightMargin: Lithic.style.size.pickerArrowGap
                 anchors.verticalCenter: parent.verticalCenter
                 text: root.options.length === 0 && root.shown === "" ? root.emptyText : root.shown
                 typeRole: "body"
@@ -106,10 +107,10 @@ T.Control {
             Item {
                 id: mark
                 anchors.right: parent.right
-                anchors.rightMargin: LithicTokens.size.pickerInset
+                anchors.rightMargin: Lithic.style.size.pickerInset
                 anchors.verticalCenter: parent.verticalCenter
-                width: LithicTokens.size.pickerArrow
-                height: LithicTokens.size.pickerArrow
+                width: Lithic.style.size.pickerArrow
+                height: Lithic.style.size.pickerArrow
 
                 Working {
                     anchors.centerIn: parent
@@ -120,7 +121,7 @@ T.Control {
                 Glyph {
                     anchors.centerIn: parent
                     visible: !root.working
-                    name: "unfold_more"
+                    name: Lithic.style.look.engraved ? "unfold_more" : "expand_more"
                     size: parent.width
                     ink: Lithic.fg2
                 }

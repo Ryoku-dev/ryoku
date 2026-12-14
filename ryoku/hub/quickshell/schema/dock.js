@@ -21,9 +21,9 @@ var rows = [
       detail: "Edge, size, apps and the design's own options, in the desktop editor",
       keywords: ["dock edge", "dock size", "autohide", "magnify", "pinned apps", "stage editor"],
       control: "handoff", command: editor("dock"), actionText: "Edit" },
-    { id: "dock-store", section: "dock", label: "Find more docks",
-      detail: "Docks made by the community, in RyoStore",
+    { id: "dock-store", section: "dock", label: "Get more docks",
+      detail: "Find them in Ryostore; each shows up here once you have it",
       keywords: ["store", "download", "docks"], control: "handoff",
-      command: ["ryostore", "open", "docks"], actionText: "Open", more: true }
+      command: ["ryostore", "open", "docks"], actionText: "Open Ryostore" }
 ];
 function row(id) { return rows.find(r => r.id === id) || null; }

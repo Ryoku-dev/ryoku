@@ -78,7 +78,7 @@ Item {
             columnSpacing: LithicTokens.space.s2
             rowSpacing: LithicTokens.space.s2
             opacity: shelf.cfg.enabled ? 1 : 0.55
-            ChiselNumberBehavior on opacity { duration: LithicTokens.motion.select }
+            ChiselNumberBehavior on opacity { duration: Lithic.style.motion.select }
 
             Repeater {
                 model: shelf.cfg.count
@@ -110,9 +110,9 @@ Item {
                         strokeWidth: card.current ? 1.5 : 1
                         strokeColor: card.current ? Lithic.gold
                             : card.planes.cardStroke !== "transparent" ? card.planes.cardStroke : Lithic.alpha(Lithic.fg, 0.08)
-                        ChiselNumberBehavior on y { duration: LithicTokens.motion.hoverIn }
-                        ChiselNumberBehavior on scale { duration: LithicTokens.motion.press }
-                        ChiselColorBehavior on fill { duration: LithicTokens.motion.hoverIn }
+                        ChiselNumberBehavior on y { duration: Lithic.style.motion.hoverIn }
+                        ChiselNumberBehavior on scale { duration: Lithic.style.motion.press }
+                        ChiselColorBehavior on fill { duration: Lithic.style.motion.hoverIn }
 
                         // The instance's own look, drawn by the desktop's renderer;
                         // it plays while this is the one being edited or pointed at.
@@ -175,7 +175,7 @@ Item {
                             height: 24
                             visible: !!shelf.provider
                             opacity: card.hovered ? 1 : 0
-                            ChiselNumberBehavior on opacity { duration: LithicTokens.motion.hoverIn }
+                            ChiselNumberBehavior on opacity { duration: Lithic.style.motion.hoverIn }
                             CutRect {
                                 anchors.fill: parent
                                 cut: LithicTokens.cut.token
@@ -227,9 +227,9 @@ Item {
                     strokeWidth: 1
                     strokeColor: addCard.hovered ? Lithic.gold : Lithic.alpha(Lithic.fg, 0.22)
                     opacity: shelf.full ? Lithic.disabledOpacity : 1
-                    ChiselNumberBehavior on y { duration: LithicTokens.motion.hoverIn }
-                    ChiselNumberBehavior on scale { duration: LithicTokens.motion.press }
-                    ChiselColorBehavior on fill { duration: LithicTokens.motion.hoverIn }
+                    ChiselNumberBehavior on y { duration: Lithic.style.motion.hoverIn }
+                    ChiselNumberBehavior on scale { duration: Lithic.style.motion.press }
+                    ChiselColorBehavior on fill { duration: Lithic.style.motion.hoverIn }
 
                     Column {
                         anchors.centerIn: parent
@@ -241,7 +241,7 @@ Item {
                             ink: addCard.hovered ? Lithic.gold : Lithic.fg2
                             rotation: addCard.hovered ? 90 : 0
                             Behavior on rotation {
-                                NumberAnimation { duration: Lithic.duration(LithicTokens.motion.select); easing.type: Easing.OutCubic }
+                                NumberAnimation { duration: Lithic.duration(Lithic.style.motion.select); easing.type: Easing.OutCubic }
                             }
                         }
                         Text {

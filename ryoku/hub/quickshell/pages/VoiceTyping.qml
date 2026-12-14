@@ -384,7 +384,7 @@ Item {
             readonly property int wanted: root.store ? Math.max(0, root.store.sources.findIndex(s => s.name === root.store.source) + 1) : 0
             Picker {
                 id: sourceBox
-                width: Math.min(LithicTokens.size.settingsControlMax, parent.width)
+                width: Math.min(Lithic.style.size.settingsControlMax, parent.width)
                 options: src.names
                 currentIndex: src.wanted
                 overlayParent: root.hub ? root.hub.overlayItem : null

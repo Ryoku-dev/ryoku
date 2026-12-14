@@ -77,6 +77,7 @@ Item {
 
                     readonly property bool on: root.activeIds.indexOf(widgetButton.modelData.id) !== -1
 
+                    anchors.verticalCenter: parent.verticalCenter
                     small: true
                     kind: widgetButton.on ? "tonal" : "quiet"
                     glyph: widgetButton.modelData.glyph ? "" : widgetButton.modelData.symbol
@@ -87,7 +88,7 @@ Item {
                         anchors.centerIn: parent
                         visible: !!widgetButton.modelData.glyph
                         brand: widgetButton.modelData.glyph || ""
-                        size: LithicTokens.size.iconPlaqueIconSmall
+                        size: Lithic.style.size.iconPlaqueIconSmall
                         ink: widgetButton.ink
                     }
                 }
@@ -106,6 +107,7 @@ Item {
             }
 
             IconPlaque {
+                anchors.verticalCenter: parent.verticalCenter
                 small: true
                 kind: root.snapping ? "tonal" : "quiet"
                 glyph: "grid_view"

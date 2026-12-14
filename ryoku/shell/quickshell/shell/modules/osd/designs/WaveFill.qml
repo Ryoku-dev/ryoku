@@ -30,8 +30,7 @@ Item {
     readonly property real unityY: root.height - root.unity * root.height
     readonly property bool overTop: root.level > root.unity + 0.002
     // a Material track this narrow is a pill
-    readonly property real corner: Lithic.cornerRadius(LithicTokens.cut.large, root.width / root.u,
-        root.height / root.u, "material") * root.u
+    readonly property real corner: Math.min(root.width, root.height) / 2
 
     property real level: 0
     Behavior on level {

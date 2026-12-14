@@ -5,8 +5,9 @@ import "../kit" as K
 
 // The lead's icon on its plate, per design: Lithic a cut plate ruled by a
 // hairline over a giant faint rank numeral, Material a tonal circle, Adwaita the
-// bare icon a size up, Fluent an outlined small-corner tile. The round designs
-// set a soft halo behind the icon instead of the numeral.
+// bare icon a size up, Fluent an outlined small-corner tile. Material
+// and Fluent set a soft halo behind the icon instead of the numeral; with no plate to
+// hold it, the pane's edge would cut it off.
 Item {
     id: root
 
@@ -85,7 +86,7 @@ Item {
         y: (root.plateSize - height) / 2 + root.rise
 
         MultiEffect {
-            visible: !K.Look.lithic
+            visible: K.Look.material || K.Look.fluent
             anchors.fill: parent
             source: root.hasImage ? image : symbol
             scale: 1.5

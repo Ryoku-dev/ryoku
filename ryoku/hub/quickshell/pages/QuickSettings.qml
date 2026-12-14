@@ -76,7 +76,7 @@ Item {
             var id = root.pendingRow;
             var row = Schema.row(id);
             if (row && row.part && root.blockList && root.blockList.reveal(row.block)) {
-                interval = LithicTokens.motion.unfold + 40;
+                interval = Lithic.style.motion.unfold + 40;
                 return;
             }
             interval = 60;

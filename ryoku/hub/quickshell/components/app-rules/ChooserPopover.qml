@@ -37,14 +37,14 @@ Popover {
 
     CutRect {
         width: pop.availableWidth
-        implicitWidth: LithicTokens.size.menuWidthMax
+        implicitWidth: Lithic.style.size.menuWidthMax
         implicitHeight: search.implicitHeight + LithicTokens.space.s2
                         + (menu.visible ? menu.implicitHeight : empty.implicitHeight)
                         + LithicTokens.space.s2 * 2
         height: pop.availableHeight
         fill: Lithic.stone4
         strokeColor: Lithic.vein
-        strokeWidth: LithicTokens.size.hairline
+        strokeWidth: Lithic.style.size.hairline
         cut: LithicTokens.cut.menu
 
         Column {

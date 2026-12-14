@@ -147,24 +147,24 @@ ItemContextDialog {
         property string title: ""
         signal backRequested()
         Layout.fillWidth: true
-        implicitHeight: L.LithicTokens.size.menuItem
+        implicitHeight: L.Lithic.style.size.menuItem
 
         L.CutRect {
             id: backButton
             anchors.left: parent.left
             anchors.verticalCenter: parent.verticalCenter
-            width: L.LithicTokens.size.menuItem
-            height: L.LithicTokens.size.menuItem
+            width: L.Lithic.style.size.menuItem
+            height: L.Lithic.style.size.menuItem
             cut: 0
             fill: backTap.pressed ? L.Lithic.pressRow(L.Lithic.stone4, 1)
                 : backHover.hovered ? L.Lithic.hoverPlane(L.Lithic.stone4, 1) : "transparent"
             L.ChiselColorBehavior on fill {
-                duration: backHover.hovered ? L.LithicTokens.motion.hoverIn : L.LithicTokens.motion.hoverOut
+                duration: backHover.hovered ? L.Lithic.style.motion.hoverIn : L.Lithic.style.motion.hoverOut
             }
             L.Glyph {
                 anchors.centerIn: parent
                 name: "arrow_back"
-                size: L.LithicTokens.size.menuIcon
+                size: L.Lithic.style.size.menuIcon
                 ink: L.Lithic.fg2
             }
             HoverHandler {
@@ -178,7 +178,7 @@ ItemContextDialog {
         }
         L.Label {
             anchors.left: backButton.right
-            anchors.leftMargin: L.LithicTokens.size.menuIconGap
+            anchors.leftMargin: L.Lithic.style.size.menuIconGap
             anchors.right: parent.right
             anchors.verticalCenter: parent.verticalCenter
             text: header.title
@@ -201,7 +201,7 @@ ItemContextDialog {
 
     component Hint: L.Label {
         Layout.fillWidth: true
-        Layout.leftMargin: L.LithicTokens.size.menuDividerInset
+        Layout.leftMargin: L.Lithic.style.size.menuDividerInset
         typeRole: "detail"
         wrapMode: Text.Wrap
     }
@@ -219,8 +219,8 @@ ItemContextDialog {
         property bool last: false
         signal activated()
         Layout.fillWidth: true
-        implicitHeight: L.LithicTokens.size.menuItem
-            + (subtitle === "" ? 0 : L.LithicTokens.size.menuPaddingVertical * 2)
+        implicitHeight: L.Lithic.style.size.menuItem
+            + (subtitle === "" ? 0 : L.Lithic.style.size.menuPaddingVertical * 2)
         activeFocusOnTab: rowEnabled
         readonly property color ink: !rowEnabled ? L.Lithic.fg3
             : destructive ? L.Lithic.jasper : L.Lithic.fg
@@ -231,7 +231,7 @@ ItemContextDialog {
             fill: rowTap.pressed ? L.Lithic.pressRow(L.Lithic.stone4, 1)
                 : rowHover.hovered ? L.Lithic.hoverPlane(L.Lithic.stone4, 1) : "transparent"
             L.ChiselColorBehavior on fill {
-                duration: rowHover.hovered ? L.LithicTokens.motion.hoverIn : L.LithicTokens.motion.hoverOut
+                duration: rowHover.hovered ? L.Lithic.style.motion.hoverIn : L.Lithic.style.motion.hoverOut
             }
         }
         L.FocusRing {
@@ -245,10 +245,10 @@ ItemContextDialog {
         Image {
             id: rowImage
             anchors.left: parent.left
-            anchors.leftMargin: L.LithicTokens.size.menuInset
+            anchors.leftMargin: L.Lithic.style.size.menuInset
             anchors.verticalCenter: parent.verticalCenter
-            width: L.LithicTokens.size.menuIcon
-            height: L.LithicTokens.size.menuIcon
+            width: L.Lithic.style.size.menuIcon
+            height: L.Lithic.style.size.menuIcon
             sourceSize: Qt.size(width, height)
             source: menuRow.iconSource
             visible: source.toString().length > 0
@@ -258,15 +258,15 @@ ItemContextDialog {
             anchors.centerIn: rowImage
             visible: !rowImage.visible
             name: menuRow.symbol
-            size: L.LithicTokens.size.menuIcon
+            size: L.Lithic.style.size.menuIcon
             ink: !menuRow.rowEnabled ? L.Lithic.fg3
                 : menuRow.destructive ? L.Lithic.jasper : L.Lithic.fg2
         }
         Column {
             anchors.left: rowImage.right
-            anchors.leftMargin: L.LithicTokens.size.menuIconGap
+            anchors.leftMargin: L.Lithic.style.size.menuIconGap
             anchors.right: rowTail.left
-            anchors.rightMargin: L.LithicTokens.size.menuShortcutGap
+            anchors.rightMargin: L.Lithic.style.size.menuShortcutGap
             anchors.verticalCenter: parent.verticalCenter
             L.Label {
                 width: parent.width
@@ -285,7 +285,7 @@ ItemContextDialog {
         L.Label {
             id: rowTail
             anchors.right: parent.right
-            anchors.rightMargin: L.LithicTokens.size.menuInset
+            anchors.rightMargin: L.Lithic.style.size.menuInset
             anchors.verticalCenter: parent.verticalCenter
             text: menuRow.trailingKind === "chevron" ? "›" : ""
             typeRole: "monoSm"
@@ -327,7 +327,7 @@ ItemContextDialog {
             }
             MenuField {
                 id: renameField
-                Layout.bottomMargin: L.LithicTokens.size.menuPaddingVertical
+                Layout.bottomMargin: L.Lithic.style.size.menuPaddingVertical
                 text: root.entry.name || ""
                 inputEnabled: root.writable
                 onAccepted: saveName.activated()
@@ -381,7 +381,7 @@ ItemContextDialog {
                 }
             }
             Hint {
-                Layout.margins: L.LithicTokens.size.menuDividerInset
+                Layout.margins: L.Lithic.style.size.menuDividerInset
                 visible: membersColumn.apps.length === 0
                 text: Translation.tr("This folder is empty.")
             }
@@ -492,11 +492,11 @@ ItemContextDialog {
             // The item's identity: its icon and kind over its full path.
             RowLayout {
                 Layout.fillWidth: true
-                Layout.margins: L.LithicTokens.size.menuDividerInset
-                spacing: L.LithicTokens.size.menuIconGap
+                Layout.margins: L.Lithic.style.size.menuDividerInset
+                spacing: L.Lithic.style.size.menuIconGap
                 Item {
-                    implicitWidth: L.LithicTokens.size.iconPlaque
-                    implicitHeight: L.LithicTokens.size.iconPlaque
+                    implicitWidth: L.Lithic.style.size.iconPlaque
+                    implicitHeight: L.Lithic.style.size.iconPlaque
                     Image {
                         anchors.fill: parent
                         sourceSize: Qt.size(width, height)
@@ -510,7 +510,7 @@ ItemContextDialog {
                         name: root.entry.type === "group" || root.entry.type === "directory" ? "folder"
                             : root.entry.type === "file" ? "description"
                             : root.entry.type === "url" ? "language" : "apps"
-                        size: L.LithicTokens.size.iconPlaqueIcon
+                        size: L.Lithic.style.size.iconPlaqueIcon
                         ink: L.Lithic.fg2
                     }
                 }
@@ -548,23 +548,23 @@ ItemContextDialog {
         property string tip: ""
         signal clicked()
         Layout.fillWidth: true
-        implicitHeight: L.LithicTokens.size.menuItem
+        implicitHeight: L.Lithic.style.size.menuItem
         cut: L.LithicTokens.cut.small
         strokeColor: L.Lithic.vein
         strokeWidth: L.LithicTokens.size.hairline
         fill: toolTap.pressed ? L.Lithic.pressRow(L.Lithic.stone4, 1)
             : toolHover.hovered ? L.Lithic.hoverPlane(L.Lithic.stone4, 1) : "transparent"
         L.ChiselColorBehavior on fill {
-            duration: toolHover.hovered ? L.LithicTokens.motion.hoverIn : L.LithicTokens.motion.hoverOut
+            duration: toolHover.hovered ? L.Lithic.style.motion.hoverIn : L.Lithic.style.motion.hoverOut
         }
         L.Glyph {
             anchors.centerIn: parent
             name: tool.symbol
-            size: L.LithicTokens.size.menuIcon
+            size: L.Lithic.style.size.menuIcon
             ink: L.Lithic.fg2
             scale: toolTap.pressed ? 0.9 : 1
             Behavior on scale {
-                NumberAnimation { duration: L.LithicTokens.motion.hoverIn; easing.type: Easing.OutCubic }
+                NumberAnimation { duration: L.Lithic.style.motion.hoverIn; easing.type: Easing.OutCubic }
             }
         }
         HoverHandler {
@@ -588,10 +588,10 @@ ItemContextDialog {
             }
             GridLayout {
                 Layout.fillWidth: true
-                Layout.bottomMargin: L.LithicTokens.size.menuPaddingVertical
+                Layout.bottomMargin: L.Lithic.style.size.menuPaddingVertical
                 columns: 3
-                rowSpacing: L.LithicTokens.size.catalogueGridGap
-                columnSpacing: L.LithicTokens.size.catalogueGridGap
+                rowSpacing: L.Lithic.style.size.catalogueGridGap
+                columnSpacing: L.Lithic.style.size.catalogueGridGap
                 Repeater {
                     model: [
                         { mode: "left", symbol: "align_horizontal_left", tip: Translation.tr("Align left") },

@@ -59,7 +59,7 @@ Column {
     }
     Component.onCompleted: root.syncSelection()
 
-    // a slow install, a failure or a stop that lands out of view scrolls in, in the page that holds the gallery
+    // a slow update, a failure or a stop that lands out of view scrolls in, in the page that holds the gallery
     function reveal(item) {
         for (var p = root.parent; p; p = p.parent) {
             if (p.flickable !== undefined && typeof p.reveal === "function") {
@@ -131,26 +131,21 @@ Column {
         var blocked = root.catalog.blockedReason(c);
         if (c.unavailable && c.unavailableReason)
             parts.push(I18n.tr(c.unavailableReason));
-        else if (c.downloadPaused && c.downloadPauseReason)
-            parts.push(I18n.tr(c.downloadPauseReason));
         else if (blocked !== "")
             parts.push(blocked);
         if (root.catalog.updatable(c))
             parts.push(I18n.tr("Version %1 is installed and %2 is ready").arg(c.installedVersion).arg(c.version));
-        else if (c.installed && c.source === "shipped")
+        else if (c.source === "shipped")
             parts.push(I18n.tr("Comes with Ryoku"));
-        else if (c.installed && c.installedVersion)
-            parts.push(I18n.tr("Version %1 from RyoStore").arg(c.installedVersion));
-        else if (c.version)
-            parts.push(I18n.tr("Version %1 in RyoStore").arg(c.version));
-        var size = typeof root.catalog.sizeOf === "function" ? root.catalog.sizeOf(c) : "";
-        if (size !== "")
-            parts.push(I18n.tr("A %1 download").arg(size));
+        else if (c.installedVersion)
+            parts.push(I18n.tr("Version %1 from Ryostore").arg(c.installedVersion));
         return I18n.tr("%1: %2.").arg(c.name).arg(parts.filter(p => p.length > 0).map(p => p.replace(/[.\s]+$/, "")).join(". "));
     }
 
     Search {
         width: parent.width
+        // a handful of tiles is read at a glance
+        visible: root.catalog.tiles.length > 8
         placeholderText: I18n.tr("Search designs")
         accessibleName: I18n.tr("Search designs")
         text: root.query
@@ -169,7 +164,7 @@ Column {
     Plaque {
         kind: "line"
         visible: root.catalog.catalogError.length > 0
-        text: I18n.tr("Retry catalogue")
+        text: I18n.tr("Try again")
         enabled: !root.catalog.loading
         onClicked: root.catalog.refresh()
     }
@@ -250,6 +245,7 @@ Column {
 
     Label {
         width: parent.width
+        visible: root.catalog.tiles.some(t => !!t.resource)
         text: I18n.tr("Light, Standard and Heavy compare memory and processor use. Heavier designs can use more battery.")
         typeRole: "detail"
         inkRole: "fg3"
@@ -280,8 +276,7 @@ Column {
                     var c = root.catalog.card(root.catalog.busyId);
                     var name = c ? c.name : root.catalog.busyId;
                     var verb = root.catalog.busyVerb;
-                    return verb === "update" ? I18n.tr("Still updating %1").arg(name)
-                        : verb === "remove" ? I18n.tr("Still removing %1").arg(name) : I18n.tr("Still installing %1").arg(name);
+                    return (verb === "remove" ? I18n.tr("Still removing %1") : I18n.tr("Still updating %1")).arg(name);
                 }
                 typeRole: "detail"
                 inkRole: "fg2"
@@ -308,11 +303,8 @@ Column {
                 return "";
             var c = root.catalog.card(s.id);
             var name = c ? c.name : s.id;
-            var stoppedText = s.verb === "update" ? I18n.tr("The update of %1 stopped before it finished.")
-                : s.verb === "remove" ? I18n.tr("The removal of %1 stopped before it finished.")
-                : I18n.tr("The install of %1 stopped before it finished.");
-            return stoppedText.arg(name)
-                + " " + I18n.tr("The catalog above show what is on this computer now.");
+            return (s.verb === "remove" ? I18n.tr("The removal of %1 stopped before it finished.")
+                : I18n.tr("The update of %1 stopped before it finished.")).arg(name);
         }
         typeRole: "detail"
         inkRole: "fg2"
@@ -342,12 +334,10 @@ Column {
                     return why === "" ? I18n.tr("Could not remove %1.").arg(name) : I18n.tr("Could not remove %1: %2.").arg(name).arg(why);
                 // a missing ryostore already says what to do next
                 if (f.missing && why !== "")
-                    return (f.verb === "update" ? I18n.tr("Could not update %1. %2.") : I18n.tr("Could not install %1. %2.")).arg(name).arg(why);
+                    return I18n.tr("Could not update %1. %2.").arg(name).arg(why);
                 if (why === "")
-                    return (f.verb === "update" ? I18n.tr("Could not update %1. Check the connection, then try again.")
-                        : I18n.tr("Could not install %1. Check the connection, then try again.")).arg(name);
-                return (f.verb === "update" ? I18n.tr("Could not update %1: %2. Check the connection, then try again.")
-                    : I18n.tr("Could not install %1: %2. Check the connection, then try again.")).arg(name).arg(why);
+                    return I18n.tr("Could not update %1. Check the connection, then try again.").arg(name);
+                return I18n.tr("Could not update %1: %2. Check the connection, then try again.").arg(name).arg(why);
             }
             typeRole: "detail"
             ink: Lithic.jasper

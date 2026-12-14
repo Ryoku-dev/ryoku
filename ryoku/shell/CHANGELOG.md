@@ -1,6 +1,13 @@
 # Changelog: ryoku/shell/
 
 ## Unreleased
+- **The desktop wears each style for real.** In Material, Adwaita and Fluent
+  the sidebar, launcher, dock, pop-ups, notifications, power menu, game bar,
+  clipboard, Ryoshot and the Stage Editor use that style's own shapes, sizes
+  and motion, without Lithic's rulers, numbers and marks. Orpheus's settings
+  do too. Lithic keeps its look.
+- Words no longer run over each other or out of their buttons in the Stage
+  Editor and bar settings, and a chosen row in Kairos's settings can be read.
 - **A shell reload shows a pending update question again.** If the shell
   stays down, the question declines after 30 seconds. Stopping the daemon
   declines it immediately.

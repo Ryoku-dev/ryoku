@@ -23,7 +23,7 @@ FocusScope {
 
     ChiselNumberBehavior on implicitHeight {
         enabled: root.animateHeight
-        duration: LithicTokens.motion.navigate
+        duration: Lithic.style.motion.navigate
     }
 
     function takeFocus() {

@@ -30,7 +30,7 @@ Item {
         visible: !Look.boxed
         opacity: root.selected ? 0 : 1
         s: root.s
-        cutSize: Look.cutRow
+        part: "row"
         fill: Look.card
         strokeColor: Look.cardStroke
         strokeWidth: Qt.colorEqual(Look.cardStroke, "transparent") ? 0 : 1

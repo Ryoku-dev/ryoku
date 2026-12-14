@@ -35,7 +35,6 @@ Singleton {
     readonly property color fg2: Lithic.fg2
     readonly property color fg3: Lithic.fg3
     readonly property color sel: Lithic.sel
-    readonly property color onSel: Lithic.onSel
     readonly property color container: Lithic.container
     readonly property color containerInk: Lithic.containerInk
     readonly property color gold: Lithic.gold
@@ -43,7 +42,7 @@ Singleton {
     readonly property color jasper: Lithic.jasper
     // a drag that will record, and the close button's hover
     readonly property color alert: Lithic.jasper
-    readonly property color onAlert: Lithic.inkOn(Lithic.jasper)
+    readonly property color alertInk: Lithic.inkOn(Lithic.jasper)
 
     // the plane a floating bar, a dock or a menu stands on, and its outline
     readonly property color plane: look.material || look.adwaita ? Lithic.stone4

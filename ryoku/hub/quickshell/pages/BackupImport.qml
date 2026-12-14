@@ -340,7 +340,7 @@ Item {
     Component {
         id: gitControl
         TextField {
-            width: LithicTokens.size.settingsControlMax
+            width: Lithic.style.size.settingsControlMax
             mono: true
             placeholderText: "https://github.com/you/dotfiles.git"
             enabled: flow.busy === ""

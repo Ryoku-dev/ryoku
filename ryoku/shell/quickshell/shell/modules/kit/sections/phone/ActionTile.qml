@@ -13,12 +13,14 @@ Item {
     property bool compact: false
     signal chosen()
     signal triggered()
+    // a compact tile lies on a card, so a design with no outline tones it apart
+    readonly property color rest: root.compact && Qt.colorEqual(Look.cardStroke, "transparent") ? Look.cap : Look.card
     implicitHeight: (compact ? 48 : 94) * s
     Shape {
         anchors.fill: parent
         s: root.s
         cutSize: root.compact ? Look.cutRow : Look.cutCard
-        fill: root.selected ? Look.plate : pointer.pressed ? Look.press : pointer.containsMouse ? Look.hover : Look.card
+        fill: root.selected ? Look.plate : pointer.pressed ? Look.press : pointer.containsMouse ? Look.hover : root.rest
         strokeColor: root.selected ? Look.plateStroke : Look.cardStroke
         strokeWidth: 1
         Behavior on fill { ColorAnimation { duration: Look.dur(Look.plateMs) } }

@@ -112,12 +112,12 @@ Item {
             name: card.playing ? "pause" : "play_arrow"
             size: 28
             filled: true
-            color: Md.onAccent
+            color: Md.inkOnAccent
         }
         StateLayer {
             id: playHit
             radius: play.radius
-            tint: Md.onAccent
+            tint: Md.inkOnAccent
             enabled: !!card.player && card.player.canTogglePlaying
             onActivated: card.player.togglePlaying()
         }

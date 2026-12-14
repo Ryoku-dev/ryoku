@@ -55,11 +55,14 @@ PanelWindow {
 
         L.CutRect {
             anchors.fill: parent
-            fill: L.Lithic.stone1
-            cutTopLeft: L.LithicTokens.cut.mid * root.s
-            cutBottomRight: L.LithicTokens.cut.mid * root.s
+            readonly property bool engraved: L.Lithic.style.look.engraved
+            part: "menu"
+            cut: partCut("menu", "") * root.s
+            cutTopRight: engraved ? 0 : cut
+            cutBottomLeft: cutTopRight
+            fill: engraved ? L.Lithic.stone1 : L.Lithic.paint("menu")
             strokeWidth: root.s
-            strokeColor: L.Lithic.vein
+            strokeColor: L.Lithic.paint("menuStroke")
         }
 
         DictationCard {

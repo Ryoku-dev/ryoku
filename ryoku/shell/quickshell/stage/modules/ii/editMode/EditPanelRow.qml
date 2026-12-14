@@ -3,6 +3,7 @@ import QtQuick.Layouts
 import Quickshell.Widgets
 import stage.modules.common
 import stage.modules.common.widgets
+import Lithic as L
 
 /**
  * One row of Edit Mode's panel: a filled pill carrying a circled icon, a title,
@@ -169,6 +170,8 @@ MouseArea {
     Rectangle {
         id: pill
         anchors.fill: parent
+        // each row is its own card outside Lithic, which rules them apart instead
+        anchors.bottomMargin: Appearance.engraved ? 0 : 2
         radius: Appearance.rounding.small
         antialiasing: true
         color: root.selected
@@ -177,7 +180,7 @@ MouseArea {
                 ? Appearance.colors.colLayer1Active
                 : root.containsMouse || root.activeFocus
                     ? Appearance.colors.colLayer1Hover
-                    : "transparent"
+                    : Appearance.engraved ? "transparent" : L.Lithic.planes().card
         Behavior on color {
             enabled: !Appearance.reducedMotion
             animation: Appearance.animation.elementMoveFast.colorAnimation.createObject(pill)
@@ -193,7 +196,7 @@ MouseArea {
         anchors.rightMargin: Appearance.sizes.space4
         anchors.top: parent.top
         height: 1
-        visible: !root.selected
+        visible: !root.selected && Appearance.engraved
         color: Appearance.colors.colOutlineVariant
     }
 
@@ -320,13 +323,14 @@ MouseArea {
             opacity: root.trailingKind === "chevron" ? 0.7 : 1
         }
 
-        StyledSwitch {
+        L.Toggle {
             Layout.alignment: Qt.AlignVCenter
             visible: root.trailingKind === "switch"
             checked: root.switchChecked
             // The row owns the gesture: a 30px target inside a 58px row is a
             // target people miss, and the switch reads as a state either way.
             enabled: false
+            opacity: 1
         }
 
         // The stepper, for the handful of rows that carry a number.

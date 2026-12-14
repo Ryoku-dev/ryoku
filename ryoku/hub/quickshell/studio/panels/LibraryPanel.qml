@@ -213,7 +213,7 @@ Item {
                 cut: LithicTokens.cut.small
                 fill: tap.pressed ? Lithic.pressRow(Lithic.field) : hover.hovered ? Lithic.hoverPlane(Lithic.field) : Lithic.field
                 strokeColor: Lithic.vein
-                strokeWidth: LithicTokens.size.hairline
+                strokeWidth: Lithic.style.size.hairline
                 Image {
                     id: art
                     anchors.fill: parent

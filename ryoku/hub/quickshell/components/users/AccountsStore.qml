@@ -45,6 +45,8 @@ Scope {
     readonly property var selfAccount: store.users.find(u => String(u.name || "") === store.self) || null
     readonly property var selfProfile: store.profileOf(store.self)
     readonly property bool inProfileAccount: store.selfProfile !== null
+    // a profile installed here, or an account made from one
+    readonly property bool hasProfiles: !store.inProfileAccount && (store.profileAccounts.length > 0 || store.installedProfiles.length > 0)
     readonly property bool canManage: !store.inProfileAccount && store.selfAccount !== null && store.selfAccount.role === "admin"
     readonly property int adminCount: store.users.filter(u => u.role === "admin").length
     readonly property var installedProfiles: store.profileDefs.filter(d => d.installed === true)
@@ -75,6 +77,8 @@ Scope {
         // a profile account sees only its own panel; unknown until the list and profiles are read
         if (key === "inProfileAccount")
             return store.listLoaded && store.profilesLoaded ? store.inProfileAccount : undefined;
+        if (key === "hasProfiles")
+            return store.listLoaded && store.profilesLoaded ? store.hasProfiles : undefined;
         if (store.optimistic[key] !== undefined)
             return store.optimistic[key];
         var parts = String(key).split("/");
@@ -292,7 +296,7 @@ Scope {
         }
     }
 
-    // staged definitions under /var/lib, then the ones installed from RyoStore
+    // staged definitions under /var/lib, then the ones installed on this computer
     Process {
         id: discoverProc
         command: ["sh", "-c", [

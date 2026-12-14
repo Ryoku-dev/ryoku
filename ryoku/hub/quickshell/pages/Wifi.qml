@@ -758,7 +758,7 @@ Item {
     Timer {
         id: landTimer
         property string rowId: ""
-        interval: LithicTokens.motion.unfold + 40
+        interval: Lithic.style.motion.unfold + 40
         onTriggered: page.land(landTimer.rowId)
     }
 
@@ -991,6 +991,8 @@ Item {
 
                     Plaque {
                         id: showAll
+                        // in line with the fold under it
+                        x: Lithic.style.look.layer ? -sideInset : 0
                         anchors.bottom: parent.bottom
                         kind: "quiet"
                         small: true
@@ -1011,7 +1013,7 @@ Item {
                     }
                 }
 
-                Item { width: 1; height: LithicTokens.size.settingsRowGap }
+                Item { width: 1; height: Lithic.style.size.settingsRowGap }
 
                 Disclosure {
                     id: moreFold
@@ -1151,13 +1153,13 @@ Item {
                 visible: root.secured(netItem.net)
                 name: "lock"
                 ink: Lithic.fg3
-                size: LithicTokens.size.iconPlaqueIcon
+                size: Lithic.style.size.iconPlaqueIcon
             }
             Glyph {
                 anchors.verticalCenter: parent.verticalCenter
                 name: root.signalGlyph(netItem.net)
                 ink: Lithic.fg2
-                size: LithicTokens.size.iconPlaqueIcon
+                size: Lithic.style.size.iconPlaqueIcon
             }
             Working {
                 anchors.verticalCenter: parent.verticalCenter
@@ -1466,7 +1468,7 @@ Item {
                     TextField {
                         id: nameField
                         anchors.verticalCenter: parent.verticalCenter
-                        width: Math.min(LithicTokens.size.settingsControlMax, page.columnWidth * 0.45)
+                        width: Math.min(Lithic.style.size.settingsControlMax, page.columnWidth * 0.45)
                         enabled: !hs.busy
                         placeholderText: "Ryoku"
                         text: Changes.value(hs.nameBind) || ""
@@ -1496,7 +1498,7 @@ Item {
                         id: passField
                         property bool tooShort: false
                         anchors.verticalCenter: parent.verticalCenter
-                        width: Math.min(LithicTokens.size.settingsControlMax, page.columnWidth * 0.45)
+                        width: Math.min(Lithic.style.size.settingsControlMax, page.columnWidth * 0.45)
                         enabled: !hs.busy
                         secret: true
                         mono: true

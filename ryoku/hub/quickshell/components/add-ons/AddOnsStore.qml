@@ -4,7 +4,7 @@ import Quickshell.Io
 import Ryoku.Ui.Singletons
 import "../../Singletons"
 
-// add-ons, bundles and Omarchy add-ons; keys "p/<id>/on|host|edge|align|pos|set/<key>" and "o/<id>"
+// add-ons and Omarchy add-ons; keys "p/<id>/on|host|edge|align|pos|set/<key>" and "o/<id>"
 Scope {
     id: store
 
@@ -14,10 +14,6 @@ Scope {
     property var catalog: []
     property bool catalogKnown: false
     readonly property bool catalogChecking: catProc.running
-    property var bundleCatalog: []
-    property var bundles: []
-    property bool bundlesLoaded: false
-    property var statusLoaded: ({})
     property var omarchy: []
     property bool omarchyLoaded: false
     property bool omarchyAvailable: false
@@ -37,7 +33,6 @@ Scope {
         : "ryoku-plugins-place"
 
     readonly property alias pluginTask: pluginTask
-    readonly property alias bundleTask: bundleTask
     readonly property alias omarchyTask: omarchyTask
 
     // where an add-on can show; desktop widgets belong to Desktop & dock
@@ -57,16 +52,6 @@ Scope {
         for (var i = 0; i < store.plugins.length; i++)
             if (store.plugins[i].id === id)
                 return store.plugins[i];
-        return null;
-    }
-
-    function bundle(id) {
-        for (var i = 0; i < store.bundles.length; i++)
-            if (store.bundles[i].id === id)
-                return store.bundles[i];
-        for (var j = 0; j < store.bundleCatalog.length; j++)
-            if (store.bundleCatalog[j].id === id)
-                return store.bundleCatalog[j];
         return null;
     }
 
@@ -151,7 +136,6 @@ Scope {
     function refresh() {
         store.loadPlugins();
         store.loadCatalog();
-        store.loadBundles();
         store.loadOmarchy();
     }
 
@@ -167,105 +151,11 @@ Scope {
             catProc.running = true;
     }
 
-    function loadBundles() {
-        if (!bundleProc.running)
-            bundleProc.running = true;
-    }
-
     function loadOmarchy() {
         if (omarchyProc.running)
             store.rereadOmarchy = true;
         else
             omarchyProc.running = true;
-    }
-
-    property string statusTarget: ""
-    property var statusWaiting: []
-
-    function loadStatus(id) {
-        var target = id || "";
-        if (target !== "") {
-            var loaded = Object.assign({}, store.statusLoaded);
-            loaded[target] = false;
-            store.statusLoaded = loaded;
-        }
-        if (statusProc.running) {
-            if (store.statusWaiting.indexOf(target) < 0)
-                store.statusWaiting = store.statusWaiting.concat([target]);
-            return;
-        }
-        store.statusTarget = target;
-        statusProc.command = target !== "" ? ["ryostore-install", "status", "bundle", target] : ["ryostore-install", "status"];
-        statusProc.running = true;
-    }
-
-    function statusKnown(id) {
-        return store.statusLoaded[id] === true;
-    }
-
-    // one status row joined onto its catalogue bundle; totalCount counts the parts this system can have
-    function withStatus(base, status) {
-        var out = JSON.parse(JSON.stringify(base || {}));
-        var meta = out.metadata || {};
-        var parts = meta.items || [];
-        var states = {};
-        for (var i = 0; i < status.items.length; i++)
-            states[String(status.items[i].name)] = status.items[i];
-        var installed = 0, available = 0;
-        for (var j = 0; j < parts.length; j++) {
-            var s = states[parts[j].name];
-            if (s !== undefined) {
-                parts[j].installed = s.status === "present";
-                parts[j].available = s.status !== "unavailable";
-                parts[j].unavailableReason = parts[j].available ? "" : String(s.reason || "");
-            }
-            if (parts[j].installed === true)
-                installed++;
-            if (parts[j].available !== false)
-                available++;
-        }
-        meta.items = parts;
-        out.metadata = meta;
-        out.installedCount = installed;
-        out.totalCount = available;
-        return out;
-    }
-
-    function applyBundleCatalog(items) {
-        var current = {};
-        store.bundles.forEach(b => current[b.id] = b);
-        store.bundleCatalog = items.filter(i => i.category === "bundles");
-        store.bundles = store.bundleCatalog
-            .map(b => current[b.id] !== undefined ? current[b.id] : b)
-            .filter(b => Number(b.installedCount || 0) > 0);
-    }
-
-    function applyStatuses(rows) {
-        var byId = {};
-        var loaded = Object.assign({}, store.statusLoaded);
-        rows.forEach(r => { byId[r.id] = r; loaded[r.id] = true; });
-        var current = {};
-        store.bundles.forEach(b => current[b.id] = b);
-        // a bundle opened from the list keeps its place while it is looked at
-        store.bundles = store.bundleCatalog
-            .map(b => byId[b.id] !== undefined ? store.withStatus(b, byId[b.id]) : (current[b.id] || b))
-            .filter(b => Number(b.installedCount || 0) > 0 || current[b.id] !== undefined);
-        store.statusLoaded = loaded;
-    }
-
-    // the parts a bundle needs, has and lacks
-    function partsOf(bundle) {
-        var parts = ((bundle || {}).metadata || {}).items || [];
-        var needed = parts.filter(p => p.available !== false && p.tier !== "optional");
-        return {
-            all: parts,
-            installed: parts.filter(p => p.installed === true),
-            missing: needed.filter(p => p.installed !== true),
-            optional: parts.filter(p => p.installed !== true && p.available !== false && p.tier === "optional"),
-            unavailable: parts.filter(p => p.installed !== true && p.available === false),
-            needed: needed,
-            neededInstalled: needed.filter(p => p.installed === true).length
-        };
     }
 
     function read(key) {
@@ -401,7 +291,7 @@ Scope {
         var name = store.nameOf(p);
         pluginTask.start(id, "update", [{
             argv: ["ryostore", "internal", "install-guest", "plugins", id],
-            failText: I18n.tr("Could not update %1 (exit %2). Try again, or update it in RyoStore.").replace("%1", name).replace("%2", "%1")
+            failText: I18n.tr("Could not update %1 (exit %2). Try again.").replace("%1", name).replace("%2", "%1")
         }]);
     }
 
@@ -412,34 +302,11 @@ Scope {
         var name = store.nameOf(p);
         pluginTask.start(id, "remove", [{
             argv: ["ryostore", "internal", "remove-guest", "plugins", id],
-            failText: I18n.tr("Could not remove %1 (exit %2). Try again, or remove it in RyoStore.").replace("%1", name).replace("%2", "%1")
+            failText: I18n.tr("Could not remove %1 (exit %2). Try again.").replace("%1", name).replace("%2", "%1")
         }, {
             argv: [store.placeTool, id, "forget"],
             failText: I18n.tr("%1 is removed, but its settings stayed behind (exit %2). Try again to clear them.").replace("%1", name).replace("%2", "%1")
         }]);
-    }
-
-    function bundleArgv(verb, id) {
-        return ["ryoku-host", "app", "--label", "ryostore", "--",
-                "kitty", "--class", "ryostore", "-e", "ryostore-install", verb, "bundle", id];
-    }
-
-    function installBundle(id) {
-        var b = store.bundle(id);
-        var name = b ? String(b.name || id) : id;
-        bundleTask.start(id, "install", [{
-            argv: store.bundleArgv("install", id),
-            failText: I18n.tr("Could not install the missing parts of %1 (exit %2). Check the terminal window's last lines, then try again.").replace("%1", name).replace("%2", "%1")
-        }], false);
-    }
-
-    function removeBundle(id) {
-        var b = store.bundle(id);
-        var name = b ? String(b.name || id) : id;
-        bundleTask.start(id, "remove", [{
-            argv: store.bundleArgv("remove", id),
-            failText: I18n.tr("Could not remove the parts of %1 (exit %2). Check the terminal window's last lines, then try again.").replace("%1", name).replace("%2", "%1")
-        }], false);
     }
 
     function removeOmarchy(id) {
@@ -447,7 +314,7 @@ Scope {
         var name = o ? String(o.name || id) : id;
         omarchyTask.start(id, "remove", [{
             argv: ["omarchy", "plugin", "remove", id, "--yes"],
-            failText: I18n.tr("Could not remove %1 (exit %2). Try again, or remove it in RyoStore.").replace("%1", name).replace("%2", "%1")
+            failText: I18n.tr("Could not remove %1 (exit %2). Try again.").replace("%1", name).replace("%2", "%1")
         }]);
     }
 
@@ -477,11 +344,6 @@ Scope {
             store.loadPlugins();
             store.loadCatalog();
         }
-    }
-
-    Task {
-        id: bundleTask
-        onFinished: (target, action, ok) => store.loadStatus(target)
     }
 
     Task {
@@ -521,7 +383,7 @@ Scope {
 
     Process {
         id: catProc
-        command: ["ryostore", "catalog", "--category", "plugins"]
+        command: ["ryostore", "catalog", "--category", "plugins", "--installed"]
         environment: Spawn.env
         stdout: StdioCollector { id: catOut }
         stderr: StdioCollector { id: catErr }
@@ -539,61 +401,7 @@ Scope {
                 store.catalogKnown = items.length > 0 || doc.offline !== true;
                 store.setReadError("catalog", "");
             } catch (e) {
-                store.setReadError("catalog", I18n.tr("Could not check for add-on updates: RyoStore's answer came back damaged."));
-            }
-        }
-    }
-
-    Process {
-        id: bundleProc
-        command: ["ryostore", "catalog", "--category", "bundles"]
-        environment: Spawn.env
-        stdout: StdioCollector { id: bundleOut }
-        stderr: StdioCollector { id: bundleErr }
-        onExited: code => {
-            if (code !== 0) {
-                store.readFailed("bundles", bundleErr.text, I18n.tr("Could not read your bundles (exit %1)."), code);
-                return;
-            }
-            try {
-                var items = (JSON.parse(bundleOut.text || "{}").items) || [];
-                if (!Array.isArray(items))
-                    throw new Error("not a list");
-                store.applyBundleCatalog(items);
-                store.bundlesLoaded = true;
-                store.setReadError("bundles", "");
-                store.loadStatus("");
-            } catch (e) {
-                store.setReadError("bundles", I18n.tr("Could not read your bundles: RyoStore's answer came back damaged."));
-            }
-        }
-    }
-
-    Process {
-        id: statusProc
-        environment: Spawn.env
-        stdout: StdioCollector { id: statusOut }
-        stderr: StdioCollector { id: statusErr }
-        onExited: code => {
-            var target = store.statusTarget;
-            if (code !== 0) {
-                store.readFailed("status", statusErr.text, I18n.tr("Could not check which bundle parts are installed (exit %1)."), code);
-            } else {
-                try {
-                    var parsed = JSON.parse(statusOut.text || "{}");
-                    var rows = target !== "" ? [parsed] : (parsed.bundles || []);
-                    if (!Array.isArray(rows) || rows.some(r => !r || !Array.isArray(r.items)))
-                        throw new Error("not a list");
-                    store.applyStatuses(rows);
-                    store.setReadError("status", "");
-                } catch (e) {
-                    store.setReadError("status", I18n.tr("Could not check which bundle parts are installed: the answer came back damaged."));
-                }
-            }
-            if (store.statusWaiting.length > 0) {
-                var next = store.statusWaiting[0];
-                store.statusWaiting = store.statusWaiting.slice(1);
-                Qt.callLater(store.loadStatus, next);
+                store.setReadError("catalog", I18n.tr("Could not check for add-on updates: the answer came back damaged."));
             }
         }
     }

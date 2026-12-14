@@ -28,14 +28,14 @@ Item {
     })
     readonly property var bodies: {
         var out = {};
-        root.full.sections.forEach(s => out[s.id] = shelfBody);
+        root.full.sections.filter(s => s.id !== "more").forEach(s => out[s.id] = shelfBody);
         return out;
     }
 
     readonly property string stateLine: {
         var kinds = Schema.kinds(catalogue.index);
         if (kinds.length === 0)
-            return I18n.tr("The list of parts comes with your installed subshells. It shows once RyoStore has read them.");
+            return I18n.tr("The list of parts comes with your installed subshells. It shows once Ryostore has read them.");
         var chosen = kinds.filter(k => {
             var bind = ShellIndex.bindOf(k);
             var value = bind ? String(Changes.value(bind) || "") : "";

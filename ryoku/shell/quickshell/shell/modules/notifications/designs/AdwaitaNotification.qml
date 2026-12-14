@@ -18,7 +18,7 @@ LookCard {
     readonly property real u: root.us
     readonly property real pad: 14 * root.u
     readonly property real travel: 16 * root.u
-    readonly property real corner: Lithic.cornerRadius(LithicTokens.cut.large, width / root.u, height / root.u, "adwaita") * root.u
+    readonly property real corner: Lithic.cornerRadius(LithicTokens.cut.notch, width / root.u, height / root.u, "adwaita") * root.u
     readonly property real hairline: Math.max(1, Math.round(root.u))
     readonly property color shade: Lithic.dark ? Lithic.alpha(Lithic.scrim, 0.55) : Lithic.alpha(Lithic.scrim, 0.12)
     readonly property bool hasActions: root.visibleActions.length > 0

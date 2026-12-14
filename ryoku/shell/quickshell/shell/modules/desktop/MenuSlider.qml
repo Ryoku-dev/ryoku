@@ -34,7 +34,7 @@ Item {
     }
 
     width: parent ? parent.width : 0
-    implicitHeight: 34
+    implicitHeight: Math.max(34, track.implicitHeight)
     implicitWidth: 9 + lbl.implicitWidth + 13 + track.implicitWidth + 13 + Lithic.sp.s6 + 9
 
     Label {

@@ -33,9 +33,57 @@ func cardAnimationFetch(id string) (cardAnimationPublication, int, error) {
 	return p, status, e
 }
 
+// cardAnimationPublicationCache keeps the last answer for the selected publication. It sits under
+// the card's own prefix, so deleting the card deletes it too.
+func cardAnimationPublicationCache(id string) (string, error) {
+	if !cardAnimationUUID.MatchString(id) {
+		return "", errors.New("invalid publication id")
+	}
+	card, err := ownCardID()
+	if err != nil {
+		return "", err
+	}
+	dir, err := teamCacheDir()
+	if err != nil {
+		return "", err
+	}
+	return filepath.Join(dir, "animation-"+hex.EncodeToString(card[:])+"-publication-"+id+".json"), nil
+}
+
+// cardAnimationSelected reads the selected publication. A plain read answers from the last copy so
+// the card draws at once; refresh asks the service, where a withdrawal shows, and keeps the last
+// copy only while it cannot be reached. The caller checks the signatures either way.
+func cardAnimationSelected(id string, refresh bool) (cardAnimationPublication, error) {
+	path, err := cardAnimationPublicationCache(id)
+	if err != nil {
+		return cardAnimationPublication{}, err
+	}
+	var kept cardAnimationPublication
+	raw, err := readBoundedFile(path, 64<<10)
+	have := err == nil && cardAnimationJSON(raw, &kept) == nil && kept.ID == id
+	if have && !refresh {
+		return kept, nil
+	}
+	p, status, err := cardAnimationFetch(id)
+	if err != nil {
+		// only the service's own refusal ends the approval; being offline or a server fault does not
+		if status >= 400 && status < 500 && status != http.StatusTooManyRequests {
+			_ = os.Remove(path)
+		} else if have && (status == 0 || status >= 500 || status == http.StatusTooManyRequests) {
+			return kept, nil
+		}
+		return p, err
+	}
+	raw, err = json.Marshal(p)
+	if err != nil {
+		return p, err
+	}
+	return p, atomicWrite(path, raw, 0600)
+}
+
 // Resolve the selected publication against the same authority and media
 // boundary used by recipients, without publishing a record.
-func cardAnimationSelectionDesign(ctx context.Context, gate, publicationID string) (*badgeCardDesign, error) {
+func cardAnimationSelectionDesign(ctx context.Context, gate, publicationID string, refresh bool) (*badgeCardDesign, error) {
 	if err := ctx.Err(); err != nil {
 		return nil, err
 	}
@@ -46,7 +94,7 @@ func cardAnimationSelectionDesign(ctx context.Context, gate, publicationID strin
 	if strings.TrimRight(configured, "/") != strings.TrimRight(gate, "/") {
 		return nil, errors.New("publication gate does not match configured gate")
 	}
-	publication, _, err := cardAnimationFetch(publicationID)
+	publication, err := cardAnimationSelected(publicationID, refresh)
 	if err != nil {
 		return nil, err
 	}
@@ -71,7 +119,7 @@ func cardAnimationSelectionDesign(ctx context.Context, gate, publicationID strin
 	if _, _, err = cardAnimationProof(publication, binding); err != nil {
 		return nil, err
 	}
-	// Reuse only media bound to the freshly fetched approval and exact device.
+	// Reuse only media bound to this approval and exact device.
 	_, media, poster, err := cardAnimationCached(binding)
 	if err == nil {
 		design, err := cardAnimationMaterialize(binding, publication, media, poster)
@@ -95,7 +143,7 @@ func cardAnimationSelectionDesign(ctx context.Context, gate, publicationID strin
 }
 
 func cardAnimationSelectVerify(ctx context.Context, gate, publicationID string) error {
-	_, err := cardAnimationSelectionDesign(ctx, gate, publicationID)
+	_, err := cardAnimationSelectionDesign(ctx, gate, publicationID, true)
 	return err
 }
 func cardAnimationRecord(d codedDesign, p cardAnimationPublication, seed []byte, at int64) (cardRecord, error) {

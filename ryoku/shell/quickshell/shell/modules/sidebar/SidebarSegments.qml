@@ -20,12 +20,13 @@ Item {
 
     readonly property int count: root.options.length
     readonly property int index: root.options.indexOf(root.current)
-    readonly property real h: Math.round(QsLook.segmentHeight * root.s)
-    readonly property real gap: QsLook.material ? Math.round(2 * root.s) : QsLook.adwaita ? Math.max(1, Math.round(root.s)) : 0
-    readonly property real inset: QsLook.lithic || QsLook.fluent ? Math.round(3 * root.s) : 0
+    readonly property var style: Lithic.style
+    readonly property bool joined: root.style.look.segments === "joined"
+    readonly property real h: Math.round(root.style.size.segmentHeight * root.s)
+    readonly property real gap: Math.round(root.style.size.segmentGap * root.s)
+    readonly property real inset: Math.round((QsLook.lithic ? 3 : root.style.size.segmentInset) * root.s)
     readonly property real cell: root.count > 0
         ? (root.width - root.inset * 2 - root.gap * (root.count - 1)) / root.count : 0
-    readonly property bool glided: QsLook.lithic || QsLook.fluent
 
     implicitHeight: root.h
     implicitWidth: Math.round(320 * root.s)
@@ -42,38 +43,24 @@ Item {
     }
 
     CutRect {
-        visible: root.glided
+        visible: !root.joined
         anchors.fill: parent
-        cut: (QsLook.lithic ? LithicTokens.cut.mid : LithicTokens.cut.small) * root.s
-        fill: QsLook.lithic ? Lithic.field : Lithic.alpha(Lithic.fg, QsLook.dark ? 0.05 : 0.04)
-        strokeColor: QsLook.lithic ? Lithic.vein : Lithic.alpha(Lithic.fg, QsLook.dark ? 0.09 : 0.12)
+        part: "segmentTrack"
+        cut: partCut("segmentTrack", "") * root.s
+        fill: Lithic.paint("segmentTrack")
+        strokeColor: Lithic.paint("segmentStroke")
         strokeWidth: Math.max(1, Math.round(root.s))
     }
     CutRect {
-        id: plate
-        visible: root.glided && root.index >= 0
+        visible: !root.joined && root.index >= 0
         x: root.inset + root.index * (root.cell + root.gap)
         y: root.inset
         width: root.cell
         height: root.h - root.inset * 2
-        cut: (QsLook.lithic ? LithicTokens.cut.segment : 4) * root.s
-        fill: QsLook.lithic ? Lithic.sel : Lithic.mix(Lithic.stone4, Lithic.fg, QsLook.dark ? 0.06 : 0)
-        strokeColor: QsLook.fluent ? Lithic.alpha(Lithic.fg, QsLook.dark ? 0.08 : 0.1) : "transparent"
-        strokeWidth: Math.max(1, Math.round(root.s))
-        Behavior on x {
-            NumberAnimation { duration: QsLook.dur(LithicTokens.motion.select); easing.type: Easing.BezierSpline; easing.bezierCurve: QsLook.fluent ? Look.fluentIn : Lithic.curve }
-        }
-
-        Rectangle {
-            visible: QsLook.fluent
-            anchors.horizontalCenter: parent.horizontalCenter
-            anchors.bottom: parent.bottom
-            anchors.bottomMargin: Math.round(3 * root.s)
-            width: Math.round(16 * root.s)
-            height: Math.max(2, Math.round(3 * root.s))
-            radius: height / 2
-            color: Lithic.sel
-        }
+        part: "segmentOn"
+        cut: partCut("segmentOn", "") * root.s
+        fill: Lithic.paint("segmentOn")
+        ChiselNumberBehavior on x { duration: root.style.motion.select }
     }
 
     Row {
@@ -90,13 +77,7 @@ Item {
                 required property string modelData
                 required property int index
                 readonly property bool chosen: segment.modelData === root.current
-                readonly property bool first: segment.index === 0
-                readonly property bool last: segment.index === root.count - 1
-                readonly property color ink: segment.chosen && !QsLook.fluent ? Lithic.onSel : segment.chosen ? Lithic.fg : Lithic.fg2
-                readonly property real outer: height / 2
-                readonly property real inner: QsLook.material
-                    ? (segment.chosen ? height / 2 : Math.round(8 * root.s))
-                    : 0
+                readonly property color ink: Lithic.paint(segment.chosen ? "segmentOnInk" : "segmentInk")
 
                 width: root.cell
                 height: root.h - root.inset * 2
@@ -110,62 +91,34 @@ Item {
                 Keys.onLeftPressed: root.step(-1)
                 Keys.onRightPressed: root.step(1)
 
-                background: Item {
-                    Rectangle {
-                        visible: QsLook.material
-                        anchors.fill: parent
-                        topLeftRadius: segment.first ? segment.outer : segment.innerShown
-                        bottomLeftRadius: segment.first ? segment.outer : segment.innerShown
-                        topRightRadius: segment.last ? segment.outer : segment.innerShown
-                        bottomRightRadius: segment.last ? segment.outer : segment.innerShown
-                        color: Lithic.mix(segment.chosen ? Lithic.sel : Lithic.field, segment.ink,
-                            segment.down ? 0.12 : segment.hovered ? 0.07 : 0)
-                        Behavior on color {
-                            ColorAnimation { duration: QsLook.dur(QsLook.stateMs * 2) }
-                        }
-                    }
-                    Rectangle {
-                        visible: QsLook.adwaita
-                        anchors.fill: parent
-                        readonly property real r: Look.corner(LithicTokens.cut.small, root.cell / root.s, height / root.s) * root.s
-                        topLeftRadius: segment.first ? r : 0
-                        bottomLeftRadius: segment.first ? r : 0
-                        topRightRadius: segment.last ? r : 0
-                        bottomRightRadius: segment.last ? r : 0
-                        color: Lithic.mix(segment.chosen ? Lithic.sel : Lithic.alpha(Lithic.fg, QsLook.dark ? 0.1 : 0.08),
-                            segment.ink, segment.down ? 0.12 : segment.hovered ? 0.07 : 0)
-                        Behavior on color {
-                            ColorAnimation { duration: QsLook.dur(QsLook.stateMs) }
-                        }
-                    }
-                    CutRect {
-                        visible: root.glided && !segment.chosen
-                        anchors.fill: parent
-                        cut: plate.cut
-                        fill: segment.down ? QsLook.press : segment.hovered ? QsLook.hover : "transparent"
-                        Behavior on fill {
-                            ColorAnimation { duration: QsLook.dur(LithicTokens.motion.hoverIn) }
-                        }
-                    }
-                }
-                property real innerShown: segment.inner
-                Behavior on innerShown {
-                    NumberAnimation { duration: QsLook.dur(360); easing.type: Easing.BezierSpline; easing.bezierCurve: Look.springSoft }
+                background: CutRect {
+                    id: face
+                    readonly property real inner: partCut(segment.chosen ? "segmentOn" : segment.down ? "segmentPress" : "segment", "") * root.s
+                    readonly property real outer: root.joined ? partCut("segmentTrack", "") * root.s : face.inner
+                    part: "segment"
+                    cutTopLeft: segment.index === 0 ? face.outer : face.shown
+                    cutBottomLeft: cutTopLeft
+                    cutTopRight: segment.index === root.count - 1 ? face.outer : face.shown
+                    cutBottomRight: cutTopRight
+                    property real shown: face.inner
+                    ChiselNumberBehavior on shown { mark: true; duration: root.style.motion.select }
+                    readonly property color rest: !root.joined ? "transparent" : Lithic.paint(segment.chosen ? "segmentOn" : "segment")
+                    fill: segment.chosen && !root.joined ? "transparent" : Lithic.stateFill(face.rest, segment.ink, segment.hovered, segment.down)
+                    pressSource: segment
+                    pressInk: segment.ink
+                    ChiselColorBehavior on fill { duration: segment.hovered ? root.style.motion.hoverIn : root.style.motion.hoverOut }
                 }
 
                 contentItem: Item {
                     Row {
                         anchors.centerIn: parent
-                        anchors.verticalCenterOffset: QsLook.fluent ? -Math.round(2 * root.s) : 0
                         spacing: Math.round(6 * root.s)
 
                         Symbol {
-                            readonly property string name0: QsLook.material && segment.chosen ? "check"
-                                : root.glyphs[segment.modelData] !== undefined ? root.glyphs[segment.modelData] : ""
-                            visible: name0.length > 0 && root.cell > Math.round(96 * root.s)
+                            visible: name.length > 0 && root.cell > Math.round(96 * root.s)
                             anchors.verticalCenter: parent.verticalCenter
                             s: root.s
-                            name: name0
+                            name: root.glyphs[segment.modelData] || ""
                             size: 16
                             ink: segment.ink
                             chosen: segment.chosen
@@ -189,8 +142,7 @@ Item {
                 FocusFrame {
                     s: root.s
                     shown: segment.visualFocus
-                    cut: plate.cut
-                    pill: QsLook.material
+                    cut: face.shown
                 }
                 HoverHandler {
                     cursorShape: Qt.PointingHandCursor

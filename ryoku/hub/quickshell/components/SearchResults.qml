@@ -116,7 +116,7 @@ Item {
         visible: root.results.length > 0
         clip: true
         boundsBehavior: Flickable.StopAtBounds
-        spacing: LithicTokens.size.rowListGap
+        spacing: Lithic.style.size.rowListGap
         model: root.lines
 
         delegate: Loader {
@@ -155,7 +155,7 @@ Item {
                         fill: hit.down ? Lithic.pressRow(Lithic.stone1)
                             : hit.hovered || hit.current ? Lithic.hoverPlane(Lithic.stone1) : "transparent"
                         ChiselColorBehavior on fill {
-                            duration: hit.hovered ? LithicTokens.motion.hoverIn : LithicTokens.motion.hoverOut
+                            duration: hit.hovered ? Lithic.style.motion.hoverIn : Lithic.style.motion.hoverOut
                         }
                     }
 
@@ -166,7 +166,7 @@ Item {
                             anchors.right: openGlyph.left
                             anchors.rightMargin: LithicTokens.space.s2
                             anchors.verticalCenter: parent.verticalCenter
-                            spacing: LithicTokens.size.settingsDetailGap
+                            spacing: Lithic.style.size.settingsDetailGap
                             Label {
                                 width: parent.width
                                 text: root.marked(hit.entry.display)
@@ -186,7 +186,7 @@ Item {
                             anchors.rightMargin: LithicTokens.space.s3
                             anchors.verticalCenter: parent.verticalCenter
                             name: "open_in_new"
-                            size: LithicTokens.size.plaqueIconSmall
+                            size: Lithic.style.size.plaqueIconSmall
                             ink: Lithic.fg2
                         }
                     }

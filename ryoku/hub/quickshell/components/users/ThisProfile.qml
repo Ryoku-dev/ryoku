@@ -46,7 +46,7 @@ Slab {
 
         Column {
             width: parent.width
-            spacing: LithicTokens.size.settingsDetailGap
+            spacing: Lithic.style.size.settingsDetailGap
             Label {
                 width: parent.width
                 text: I18n.tr("%1 profile").arg(root.store.profileName(root.status.profile))
@@ -121,7 +121,7 @@ Slab {
             onCancel: job.cancel()
         }
 
-        Item { width: 1; height: LithicTokens.size.settingsRowGap }
+        Item { width: 1; height: Lithic.style.size.settingsRowGap }
 
         Label {
             width: parent.width

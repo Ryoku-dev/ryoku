@@ -96,7 +96,7 @@ Item {
         name: slider.icon
         size: 22
         filled: true
-        color: active.width > glyph.x + glyph.width ? Md.onAccent : Md.ink
+        color: active.width > glyph.x + glyph.width ? Md.inkOnAccent : Md.ink
     }
 
     MouseArea {

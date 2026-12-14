@@ -17,7 +17,10 @@ cp "$here/fastfetch-store-probe.qml" "$work/ryoku/probe.qml"
 cat >"$work/bin/ryostore" <<SH
 #!/bin/sh
 echo "ryostore \$*" >>"$work/calls"
-[ "\$1" = catalog ] && echo '{"items":[{"id":"probe-readout","category":"fastfetch","name":"Probe Readout","installed":true},{"id":"not-here","category":"fastfetch","name":"Not Installed","installed":false}]}'
+[ "\$1" = catalog ] && case " \$* " in
+    *" --installed "*) echo '{"items":[{"id":"probe-readout","category":"fastfetch","name":"Probe Readout","installed":true}]}' ;;
+    *) echo '{"items":[{"id":"probe-readout","category":"fastfetch","name":"Probe Readout","installed":true},{"id":"not-here","category":"fastfetch","name":"Not Installed","installed":false}]}' ;;
+esac
 exit 0
 SH
 cat >"$work/bin/ryoku-hub" <<SH

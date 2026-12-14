@@ -389,7 +389,7 @@ Scope {
                         font.family: Md.font
                         font.pixelSize: 16
                         selectionColor: Md.accent
-                        selectedTextColor: Md.onAccent
+                        selectedTextColor: Md.inkOnAccent
                         selectByMouse: true
                         onTextChanged: if (text !== root.query) { root.query = text; root.sel = 0; }
                         Keys.onPressed: event => win.navKey(event, true)

@@ -2,13 +2,14 @@
 // product catalogue into one JSON contract and installs items without
 // activating them. The Quickshell front end shells out to these subcommands.
 //
-//	ryostore catalog [--refresh] [--category <id>]   normalized catalogue, JSON
+//	ryostore catalog [--refresh] [--category <id> [--installed]]   normalized catalogue, JSON
 //	ryostore install <category> <id> [--source <id>] [--from <dir>]  install-only, no activation
 //	ryostore remove <category> <id> [--source <id>]  receipt-owned removal
 //	ryostore sources list|add|remove|enable|disable  the stores the catalogue reads
 //
 // A full catalog answers from a disk snapshot so every launch after the first is
-// instant; --refresh rebuilds it live. --category always probes live.
+// instant; --refresh rebuilds it live. --category always probes live, and
+// --installed answers with only what this computer has, for Settings.
 //
 // The internal namespace holds calls the extras actuator and Settings make
 // directly; later tasks register those subcommands under it.
@@ -20,8 +21,11 @@ import (
 	"fmt"
 	"io"
 	"os"
+	"os/exec"
 	"path/filepath"
+	"slices"
 	"strings"
+	"syscall"
 	"time"
 )
 
@@ -41,6 +45,11 @@ func dispatch(args []string) error {
 	}
 	switch args[0] {
 	case "catalog":
+		// the store offers subshells alone, but a design installed from an older catalogue is
+		// still on this computer and still the reader's to use
+		if slices.Contains(args, "--installed") {
+			return runInstalled(os.Stdout, providers(), args[1:])
+		}
 		return runCatalog(os.Stdout, browseProviders(providers()), args[1:])
 	case "install":
 		return runInstall(providers(), args[1:])
@@ -186,6 +195,75 @@ func runCatalog(w io.Writer, provs []Provider, args []string) error {
 	return err
 }
 
+// installedCatalog is one category's installed items, their pictures read from disk when the
+// cache holds them.
+func installedCatalog(ctx context.Context, provs []Provider, category string) (Catalog, error) {
+	p, ok := providerFor(provs, category)
+	if !ok {
+		return Catalog{}, fmt.Errorf("unknown category %q", category)
+	}
+	cat := BuildCatalog(ctx, catalogProviders(ctx, []Provider{p}, false), false)
+	cat.Items = slices.DeleteFunc(cat.Items, func(item Item) bool { return !item.owned() })
+	for i := range cat.Categories {
+		cat.Categories[i].Count = len(cat.Items)
+	}
+	cat.Revision = catalogRevision(cat)
+	rewriteCachedAssets(cat.Items)
+	return cat, nil
+}
+
+func runInstalled(w io.Writer, provs []Provider, args []string) error {
+	category := ""
+	for i := 0; i < len(args); i++ {
+		switch {
+		case args[i] == "--installed":
+		case args[i] == "--category" && i+1 < len(args):
+			i++
+			category = args[i]
+		default:
+			return fmt.Errorf("catalog --installed takes only --category <id>, not %q", args[i])
+		}
+	}
+	if category == "" {
+		return fmt.Errorf("catalog --installed needs --category <id>")
+	}
+	cat, err := installedCatalog(context.Background(), provs, category)
+	if err != nil {
+		return err
+	}
+	if err := json.NewEncoder(w).Encode(cat); err != nil {
+		return err
+	}
+	if slices.ContainsFunc(cat.Items, hasRemoteAssets) {
+		startWarm(category)
+	}
+	return nil
+}
+
+func hasRemoteAssets(item Item) bool {
+	if !shouldWarmAssets(item) {
+		return false
+	}
+	if remoteAsset(item.Art) {
+		return true
+	}
+	return slices.ContainsFunc(galleries(item), func(shots []string) bool { return slices.ContainsFunc(shots, remoteAsset) })
+}
+
+// startWarm fetches the missing pictures behind the caller's back, so the next read of the
+// category draws from disk. A variable so tests start no process.
+var startWarm = func(category string) {
+	self, err := os.Executable()
+	if err != nil {
+		return
+	}
+	cmd := exec.Command(self, "warm", "--category", category)
+	cmd.SysProcAttr = &syscall.SysProcAttr{Setsid: true}
+	if cmd.Start() == nil {
+		_ = cmd.Process.Release()
+	}
+}
+
 func snapshotProviderMismatch(data []byte, provs []Provider) bool {
 	var s struct {
 		Categories []struct {
@@ -328,13 +406,30 @@ func snapshotMachineChanged(data []byte) bool {
 // into the cache without rewriting the catalogue snapshot, so the next
 // open renders entirely from disk with no network image loads. Single-flight (a
 // non-blocking lock) and idempotent, so repeated launches converge without
-// duplicate downloads.
-func runWarm(_ []string) error {
+// duplicate downloads. With --category it fetches only what that category has
+// installed, which is all Settings shows.
+func runWarm(args []string) error {
+	category := ""
+	if len(args) == 2 && args[0] == "--category" {
+		category = args[1]
+	} else if len(args) != 0 {
+		return fmt.Errorf("warm takes only --category <id>")
+	}
 	unlock, ok := warmLock()
 	if !ok {
 		return nil
 	}
 	defer unlock()
+	ctx, cancel := context.WithTimeout(context.Background(), warmBudget)
+	defer cancel()
+	if category != "" {
+		cat, err := installedCatalog(ctx, providers(), category)
+		if err != nil {
+			return err
+		}
+		warmAssets(ctx, assetHTTPClient(), cat.Items)
+		return nil
+	}
 	snapshot := snapshotPath()
 	data, err := os.ReadFile(snapshot)
 	if err != nil {
@@ -344,8 +439,6 @@ func runWarm(_ []string) error {
 	if err := json.Unmarshal(data, &cat); err != nil {
 		return nil
 	}
-	ctx, cancel := context.WithTimeout(context.Background(), warmBudget)
-	defer cancel()
 	warmAssets(ctx, assetHTTPClient(), cat.Items)
 	// The snapshot may have been refreshed while artwork was downloading.
 	// Only populate the asset cache; runCatalog resolves cached URLs on read.

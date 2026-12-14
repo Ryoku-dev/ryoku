@@ -94,12 +94,12 @@ Item {
         name: spec.icon
         size: 22
         filled: spec.active
-        color: spec.active ? Md.onAccent : Md.ink
+        color: spec.active ? Md.inkOnAccent : Md.ink
     }
     Rectangle {
         anchors.fill: parent
         radius: body.radius
-        color: spec.active ? Md.onAccent : Md.ink
+        color: spec.active ? Md.inkOnAccent : Md.ink
         opacity: grab.pressed ? 0.14 : grab.containsMouse ? 0.08 : 0
         Behavior on opacity {
             enabled: !Md.still

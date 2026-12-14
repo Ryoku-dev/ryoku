@@ -22,15 +22,19 @@ Item {
 
     readonly property bool compact: root.hub.sizeClass === "compact"
     // from here the figure stands beside the column; narrower, behind its head
-    readonly property bool roomy: root.width >= LithicTokens.size.boardColumnsAt
+    readonly property bool roomy: root.width >= Lithic.style.size.boardColumnsAt
     readonly property real side: root.roomy ? LithicTokens.space.s6 : LithicTokens.space.s4
     // text never lies on the marble: the column keeps to its side and the statue stands
     // clear of it
     readonly property real columnWidth: !root.roomy ? Math.max(0, root.width - 2 * root.side)
-        : Math.min(LithicTokens.size.dialogWidth + LithicTokens.space.s5, Math.round(root.width * 0.46) - root.side)
+        : Math.min(Lithic.style.size.dialogWidth + LithicTokens.space.s5, Math.round(root.width * 0.46) - root.side)
     // the stock figure is the site's: the Caracalla Farnese, a photograph (CC BY 2.5). Its
     // museum label stands upright in a gutter at the plate's outer edge, beside the figure
-    readonly property bool stockFigure: (root.f("hero", ({})).kind || "default") === "default"
+    readonly property string figureKind: root.f("hero", ({})).kind || "default"
+    // a card design replaces the reader's picture on the card, so Home does not bring back the
+    // one it replaced
+    readonly property bool pictureReplaced: root.figureKind === "custom" && !!Badge.ownDesign
+    readonly property bool stockFigure: root.figureKind === "default" || root.pictureReplaced
     readonly property bool labelled: root.stockFigure && root.roomy && flick.height >= creditLabel.width + LithicTokens.space.s6
     readonly property real gutter: root.labelled ? LithicTokens.space.s4 + creditLabel.height + LithicTokens.space.s3 : LithicTokens.space.s2
     // a narrow plate stands the figure beside the name, under the top bar, where the plate
@@ -224,7 +228,7 @@ Item {
         property: "counted"
         from: 0
         to: 1
-        duration: Lithic.duration(LithicTokens.motion.countUp)
+        duration: Lithic.duration(Lithic.style.motion.countUp)
         easing.type: Easing.BezierSpline
         easing.bezierCurve: Lithic.curve
     }
@@ -267,7 +271,7 @@ Item {
             property: "opacity"
             from: 0
             to: 1
-            duration: LithicTokens.motion.placardIn
+            duration: Lithic.style.motion.placardIn
             easing.type: Easing.BezierSpline
             easing.bezierCurve: Lithic.curve
         }
@@ -276,7 +280,7 @@ Item {
             property: "scale"
             from: 1.06
             to: 1
-            duration: LithicTokens.motion.placardIn
+            duration: Lithic.style.motion.placardIn
             easing.type: Easing.BezierSpline
             easing.bezierCurve: Lithic.curve
         }
@@ -332,7 +336,7 @@ Item {
     // what stands still about this computer, as a datasheet; About has the table
     readonly property var datasheet: {
         var out = [];
-        var key = s => I18n.tr(s).toLowerCase();
+        var key = s => Tone.engraved ? I18n.tr(s).toLowerCase() : I18n.tr(s);
         if (root.release)
             out.push({ key: key("Ryoku"), value: root.release });
         if (Settings.provider)
@@ -461,7 +465,7 @@ Item {
             // reads salmon, so there it is cut into the stone, a step darker than the paper
             Text {
                 id: carved
-                visible: root.roomy && root.blockOn("epithets") && !root.cardView
+                visible: Tone.engraved && root.roomy && root.blockOn("epithets") && !root.cardView
                 readonly property var words: root.f("text.epithets", [])
                 readonly property real room: root.heroLeft ? column.x - LithicTokens.space.s3 - x
                                                            : plate.width - root.gutter - x
@@ -484,7 +488,7 @@ Item {
             // the light the figure stands in, drawn only in a box around itself so a moving
             // light repaints a patch of the plate, not all of it
             ShaderEffect {
-                visible: root.depthOn && !root.cardView
+                visible: Tone.engraved && root.depthOn && !root.cardView
                 readonly property real radius: Math.max(160, figure.height * 0.42)
                 x: Math.round(root.lightX - width / 2)
                 y: Math.round(root.lightY - height / 2)
@@ -510,7 +514,9 @@ Item {
                 // meets the window's edge. On a narrow plate it stands beside the name instead
                 readonly property real crown: topBar.y + topBar.height + LithicTokens.space.s2
                 readonly property real sole: column.y + waits.y + waits.height
-                visible: (root.roomy || root.beside) && !root.cardView
+                override: root.pictureReplaced ? ({ kind: "default" }) : null
+                // whether a design replaced the picture is known once the badge is read
+                visible: (root.roomy || root.beside) && !root.cardView && (Badge.loaded || root.figureKind !== "custom")
                 height: root.roomy ? Math.round(Math.min(flick.height - LithicTokens.space.s6, figure.room / figure.aspect))
                                    : Math.round(Math.max(0, Math.min(root.besideWidth / figure.aspect, figure.sole - figure.crown)))
                 width: Math.round(height * figure.aspect)
@@ -614,13 +620,13 @@ Item {
                 x: root.side + (root.hub.wide ? 0 : 40)
                 y: LithicTokens.space.s3
                 // the window's close control stands in the pane's top right corner
-                width: Math.max(0, plate.width - x - LithicTokens.size.iconPlaqueSmall - LithicTokens.space.s2 - LithicTokens.space.s3)
-                height: LithicTokens.size.searchHeight
+                width: Math.max(0, plate.width - x - Lithic.style.size.iconPlaqueSmall - LithicTokens.space.s2 - LithicTokens.space.s3)
+                height: Lithic.style.size.searchHeight
 
                 SearchDoor {
                     id: door
-                    visible: !shareError.visible && !root.hub.wide && width >= LithicTokens.size.searchWidth / 2
-                    width: Math.max(0, Math.min(LithicTokens.size.searchWidth, showCard.x - LithicTokens.space.s2))
+                    visible: !shareError.visible && !root.hub.wide && width >= leastWidth
+                    width: Math.max(0, Math.min(Lithic.style.size.searchWidth, showCard.x - LithicTokens.space.s2))
                     onClicked: root.hub.focusSearch()
                 }
                 Plaque {
@@ -748,13 +754,13 @@ Item {
                         Label {
                             anchors.baseline: clock.baseline
                             text: SysInfo.sysUser + "@" + SysInfo.sysHost
-                            typeRole: "mono"
+                            typeRole: Tone.engraved ? "mono" : "detail"
                             inkRole: "fg2"
                         }
                         Label {
                             id: clock
                             text: TimeFormat.format(root.now)
-                            typeRole: "caption"
+                            typeRole: Tone.engraved ? "caption" : "detail"
                             inkRole: "fg2"
                             numeric: true
                         }
@@ -769,13 +775,14 @@ Item {
                         elide: Text.ElideNone
                     }
                     Label {
-                        visible: UiPreferences.showJapaneseGloss && !root.f("text.tagline", "")
+                        visible: Tone.engraved && UiPreferences.showJapaneseGloss && !root.f("text.tagline", "")
                         text: "力と美のために"
                         typeRole: "caption"
                         inkRole: "fg3"
                     }
                     // the tick ruler under the motto; on a cover its first segment is the sun
                     TickRuler {
+                        visible: Tone.engraved
                         width: Math.min(parent.width, implicitWidth)
                         lead: Lithic.gold
                     }
@@ -902,7 +909,7 @@ Item {
                 Column {
                     visible: root.compact
                     width: parent.width
-                    spacing: LithicTokens.size.rowListGap
+                    spacing: Lithic.style.size.rowListGap
                     Repeater {
                         model: root.compact ? Registry.categories : []
                         delegate: PageRow {
@@ -940,13 +947,14 @@ Item {
                                     height: Lithic.type.detail.lineHeight + LithicTokens.space.s1
                                     verticalAlignment: Text.AlignVCenter
                                     text: modelData.key
-                                    typeRole: "monoSm"
-                                    inkRole: "fg3"
+                                    typeRole: Tone.engraved ? "monoSm" : "detail"
+                                    inkRole: Tone.engraved ? "fg3" : "fg2"
                                 }
                             }
                         }
                         Rectangle {
-                            width: LithicTokens.size.hairline
+                            opacity: Tone.engraved ? 1 : 0
+                            width: Lithic.style.size.hairline
                             height: sheetKeys.height
                             color: Lithic.vein
                         }
@@ -955,7 +963,7 @@ Item {
                                 model: root.datasheet
                                 delegate: Label {
                                     required property var modelData
-                                    width: Math.max(0, column.width - sheetKeys.width - 2 * LithicTokens.space.s3 - LithicTokens.size.hairline)
+                                    width: Math.max(0, column.width - sheetKeys.width - 2 * LithicTokens.space.s3 - Lithic.style.size.hairline)
                                     height: Lithic.type.detail.lineHeight + LithicTokens.space.s1
                                     verticalAlignment: Text.AlignVCenter
                                     text: modelData.value
@@ -994,7 +1002,7 @@ Item {
                                 }
                                 EngravedChart {
                                     width: parent.width
-                                    height: LithicTokens.size.searchHeight
+                                    height: Lithic.style.size.searchHeight
                                     values: root.series[modelData]
                                     minimum: 0
                                     maximum: modelData === "net" ? Number.NaN : 100
@@ -1090,7 +1098,7 @@ Item {
     ScrollRail {
         flickable: flick
         anchors.top: parent.top
-        anchors.topMargin: LithicTokens.size.paneDecorStrip
+        anchors.topMargin: Lithic.style.size.paneDecorStrip
         anchors.bottom: parent.bottom
         anchors.right: parent.right
     }

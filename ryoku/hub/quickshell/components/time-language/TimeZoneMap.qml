@@ -116,7 +116,7 @@ Dialog {
 
         Search {
             id: search
-            width: Math.min(parent.width, LithicTokens.size.settingsControlMax)
+            width: Math.min(parent.width, Lithic.style.size.settingsControlMax)
             placeholderText: I18n.tr("Search a city or zone")
             accessibleName: I18n.tr("Search a city or zone")
             onTextChanged: root.query = text
@@ -277,8 +277,8 @@ Dialog {
                     visible: root.selected !== null
                     x: root.selected ? Tz.px(root.selected.lon, map.width) : 0
                     y: root.selected ? Tz.py(root.selected.lat, map.height) : 0
-                    ChiselNumberBehavior on x { duration: LithicTokens.motion.select }
-                    ChiselNumberBehavior on y { duration: LithicTokens.motion.select }
+                    ChiselNumberBehavior on x { duration: Lithic.style.motion.select }
+                    ChiselNumberBehavior on y { duration: Lithic.style.motion.select }
                     Rectangle {
                         width: 2
                         height: 14
@@ -323,7 +323,7 @@ Dialog {
                     cut: LithicTokens.cut.token
                     fill: Lithic.stone4
                     strokeColor: Lithic.vein
-                    strokeWidth: LithicTokens.size.hairline
+                    strokeWidth: Lithic.style.size.hairline
                     Label {
                         id: tipText
                         anchors.centerIn: parent
@@ -340,7 +340,7 @@ Dialog {
                 x: 0
                 y: 0
                 z: 2
-                menuWidth: Math.min(mapBox.width, LithicTokens.size.settingsControlMax)
+                menuWidth: Math.min(mapBox.width, Lithic.style.size.settingsControlMax)
                 items: root.results.map(z => ({ label: root.zoneName(z.tz) + (root.noteOf(z, true) ? " · " + root.noteOf(z, true) : "") }))
                 onTriggered: index => {
                     root.pick(root.results[index]);
@@ -357,7 +357,7 @@ Dialog {
 
             Column {
                 width: parent.width
-                spacing: LithicTokens.size.settingsDetailGap
+                spacing: Lithic.style.size.settingsDetailGap
                 Label {
                     width: parent.width
                     text: root.selected ? root.zoneName(root.selected.tz) : I18n.tr("No zone chosen yet")

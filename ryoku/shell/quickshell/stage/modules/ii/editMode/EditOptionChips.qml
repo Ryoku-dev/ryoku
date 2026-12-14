@@ -2,6 +2,7 @@ import QtQuick
 import QtQuick.Layouts
 import stage.modules.common
 import stage.modules.common.widgets
+import Lithic as L
 
 /**
  * A named choice on Edit Mode's panel, drawn as a wrapping run of chips.
@@ -32,17 +33,11 @@ ColumnLayout {
     spacing: Appearance.sizes.space2
     Layout.fillWidth: true
 
-    StyledText {
-        Layout.fillWidth: true
-        Layout.leftMargin: Appearance.sizes.space2
+    EditPanelSectionLabel {
+        Layout.topMargin: 0
+        Layout.bottomMargin: 0
         visible: root.label !== ""
         text: root.label
-        font.family: Appearance.font.family.monospace
-        font.pixelSize: Appearance.font.pixelSize.smaller
-        font.weight: Font.Medium
-        font.capitalization: Font.AllUppercase
-        font.letterSpacing: Appearance.font.trackLabel
-        color: Appearance.colors.colSubtext
     }
 
     Flow {
@@ -64,7 +59,7 @@ ColumnLayout {
 
                 implicitWidth: Math.max(52, chipRow.width + Appearance.sizes.space4)
                 implicitHeight: 24
-                radius: Appearance.rounding.small
+                radius: Appearance.engraved ? Appearance.rounding.small : L.Lithic.partCorner(chip.current ? "chipOn" : "chip", width, height)
                 opacity: chip.available ? 1 : 0.5
                 color: chip.current
                     ? Appearance.colors.colSecondary

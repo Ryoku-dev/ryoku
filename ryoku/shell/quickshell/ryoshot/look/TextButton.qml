@@ -39,7 +39,7 @@ Item {
         : root.pressed ? Look.press
         : root.hovered ? (root.baseFill.a > 0 ? Lithic.mix(root.baseFill, Look.fg, 0.08) : Look.hover)
         : root.baseFill
-    readonly property color inkNow: root.primary ? Look.onSel
+    readonly property color inkNow: root.primary ? Look.accentInk
         : Look.material ? Look.containerInk
         : Look.fg
 
@@ -101,7 +101,7 @@ Item {
                 color: root.inkNow
                 font.family: Look.lithic ? Look.mono : Look.sans
                 font.pixelSize: Math.round((Look.lithic ? 10.5 : Look.material ? 14 : 13) * root.u)
-                font.weight: Look.lithic ? Font.Bold : Look.fluent ? Font.Normal : Font.DemiBold
+                font.weight: Look.lithic ? Font.Bold : Look.fluent ? Font.Normal : Look.material ? Font.Medium : Font.DemiBold
                 font.letterSpacing: Look.lithic ? Look.tracking * root.u : 0
                 renderType: Text.CurveRendering
             }

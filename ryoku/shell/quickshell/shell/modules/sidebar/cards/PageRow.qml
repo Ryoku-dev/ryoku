@@ -31,7 +31,7 @@ Item {
 
     HoverHandler { id: hover }
 
-    RowPlane {
+    PagePlane {
         id: plane
         anchors.fill: parent
         s: root.s

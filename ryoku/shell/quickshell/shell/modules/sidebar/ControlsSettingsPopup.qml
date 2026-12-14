@@ -386,7 +386,7 @@ QQC.Popup {
                 ColorAnimation { duration: QsLook.dur(QsLook.stateMs) }
             }
             Behavior on cut {
-                NumberAnimation { duration: QsLook.dur(LithicTokens.motion.press) }
+                NumberAnimation { duration: QsLook.dur(Lithic.style.motion.press) }
             }
         }
         contentItem: Item {

@@ -105,7 +105,7 @@ Dialog {
         TextField {
             id: limitField
             visible: dialog.limited
-            width: Math.min(parent.width, LithicTokens.size.settingsControlMax)
+            width: Math.min(parent.width, Lithic.style.size.settingsControlMax)
             label: I18n.tr("Limit in GB")
             placeholderText: "128"
             enabled: !dialog.running

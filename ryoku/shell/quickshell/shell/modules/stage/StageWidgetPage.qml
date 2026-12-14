@@ -186,7 +186,7 @@ Item {
                             id: reset
                             anchors.verticalCenter: parent.verticalCenter
                             compact: true
-                            text: I18n.tr("RESET")
+                            text: I18n.tr("Reset")
                             armed: Math.abs(page.scaleValue - 1) > 0.001
                             onAct: page.setQuick("scale", 1)
                         }
@@ -246,7 +246,7 @@ Item {
                             id: pickBtn
                             anchors.verticalCenter: parent.verticalCenter
                             compact: true
-                            text: I18n.tr("PICK")
+                            text: I18n.tr("Choose")
                             armed: StageCfg.StageSession.depthPick === page.target
                             onAct: StageCfg.StageSession.depthPick =
                                 (StageCfg.StageSession.depthPick === page.target ? "" : page.target)
@@ -263,7 +263,7 @@ Item {
                     Btn {
                         width: parent.width
                         compact: true
-                        text: I18n.tr("REMOVE")
+                        text: I18n.tr("Remove")
                         onAct: page.removeTarget()
                     }
                 }

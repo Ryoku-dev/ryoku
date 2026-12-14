@@ -2,15 +2,23 @@ pragma Singleton
 import QtQuick
 import Quickshell
 import Ryoku.Ui.Singletons as Ui
+import Lithic
+import shell.services as Services
 
 // Overview palette + geometry, a focused twin of the shell Theme (docs/ui-ux.md
 // tokens). Accent follows the wallpaper when Match wallpaper is on; the fixed
 // fallback is the Ryoku brand vermillion. Brutalist geometry: radius 0, hairline
-// borders, hard offset shadows.
+// borders, hard offset shadows; the round styles lend it their corner, face and accent.
 Singleton {
-    readonly property color brand:    Config.matchWallpaper ? Scheme.accent : "#e2342a"
-    readonly property color vermLit:  Config.matchWallpaper ? Qt.lighter(Scheme.accent, 1.22) : "#e83b30"
+    readonly property bool soft: !Services.Theme.useSubshellDesign && !Lithic.style.look.engraved
+    readonly property color brand:    soft ? Lithic.sel : Config.matchWallpaper ? Scheme.accent : "#e2342a"
+    readonly property color vermLit:  soft ? Lithic.sel : Config.matchWallpaper ? Qt.lighter(Scheme.accent, 1.22) : "#e83b30"
     readonly property color vermDeep: Config.matchWallpaper ? Qt.darker(Scheme.accent, 1.3) : "#b81f19"
+    // a chosen cell: a tint over the hard shadow, or a tinted plate where there is none
+    function lit(share) {
+        const tint = Qt.alpha(brand, share);
+        return soft ? Qt.tint(cardBot, tint) : tint;
+    }
     readonly property color gold:     "#d9a441"
 
     // warm-white text ramp (website --ink).
@@ -27,7 +35,7 @@ Singleton {
     readonly property color border:   Config.matchWallpaper ? Scheme.line     : Qt.rgba(243/255, 237/255, 225/255, 0.14)
     readonly property color hair:     Qt.rgba(243/255, 237/255, 225/255, 0.12)
     readonly property color sheen:    Qt.rgba(243/255, 237/255, 225/255, 0.06)
-    readonly property color shadow:   "#000000"
+    readonly property color shadow:   soft ? "transparent" : "#000000"
 
     // accent tints for cell fills / drop targets.
     readonly property color frameBg:     Qt.rgba(226/255, 52/255, 42/255, 0.10)
@@ -38,7 +46,8 @@ Singleton {
     readonly property string display: "Fraunces"
     readonly property string font:    Config.fontFamily.length > 0 ? Config.fontFamily : "Geologica"
     readonly property string fontJp:  "Noto Sans CJK JP"
-    readonly property string mono:    "JetBrainsMono Nerd Font"
+    readonly property string mono:    soft ? Lithic.font.sans : "JetBrainsMono Nerd Font"
+    readonly property real   tracking: soft ? 0 : 1
     // brand mark + name, user-overridable via ~/.config/ryoku/brand.json (Shell ->
     // Global). defaults to the 力 seal / "Ryoku". BrandMark renders `mark`, or
     // `markSource` (an image) when set. Ryoku's own apps never read these.
@@ -46,6 +55,6 @@ Singleton {
     readonly property string markSource: Config.markImage
     readonly property bool markTint: Config.markTint
     readonly property string brandName: Config.brandName.length > 0 ? Config.brandName : "Ryoku"
-    readonly property int    radius:  0
+    readonly property int    radius:  soft ? Lithic.style.corner.card : 0
     readonly property int    shadowStep: 6
 }

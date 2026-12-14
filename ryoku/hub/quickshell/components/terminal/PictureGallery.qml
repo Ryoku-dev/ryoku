@@ -5,7 +5,7 @@ import Ryoku.Ui as RyokuUi
 import Ryoku.Ui.Singletons
 
 // the pictures the greeting can show: Ryoku's marks, the shipped art, what
-// RyoStore installed, and your own image (chosen or dropped here)
+// Ryostore installed, and your own image (chosen or dropped here)
 Column {
     id: gallery
 
@@ -51,10 +51,10 @@ Column {
                 : tile.down ? Lithic.pressRow(Lithic.hoverPlane(Lithic.slab))
                 : tile.hovered ? Lithic.hoverPlane(Lithic.slab) : Lithic.slab
             strokeColor: tile.current ? Lithic.alpha(Lithic.vein, 0) : Lithic.vein
-            strokeWidth: LithicTokens.size.hairline
+            strokeWidth: Lithic.style.size.hairline
             cut: LithicTokens.cut.small
             ChiselColorBehavior on fill {
-                duration: tile.hovered ? LithicTokens.motion.hoverIn : LithicTokens.motion.hoverOut
+                duration: tile.hovered ? Lithic.style.motion.hoverIn : Lithic.style.motion.hoverOut
             }
 
             FocusRing {
@@ -92,7 +92,7 @@ Column {
                     anchors.centerIn: parent
                     visible: tile.glyph.length > 0
                     name: tile.glyph
-                    size: LithicTokens.size.plaqueIcon
+                    size: Lithic.style.size.plaqueIcon
                     ink: Lithic.fg2
                 }
             }

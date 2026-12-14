@@ -2,7 +2,7 @@ import QtQuick
 import Lithic
 import Ryoku.Ui.Singletons
 
-// choose one installed RyoStore greeting style; the page confirms before acting
+// choose one installed Ryostore greeting style; the page confirms before acting
 Item {
     id: control
 
@@ -20,7 +20,7 @@ Item {
 
     Picker {
         id: picker
-        width: Math.min(Math.max(implicitWidth, 220), LithicTokens.size.settingsControlMax)
+        width: Math.min(Math.max(implicitWidth, 220), Lithic.style.size.settingsControlMax)
         enabled: control.styles.length > 0 && (!control.host || control.host.busyId.length === 0)
         options: [{ label: I18n.tr(control.row.placeholder || "Choose a style"), disabled: true }]
             .concat(control.styles.map(s => ({ label: String(s.name || s.id) })))

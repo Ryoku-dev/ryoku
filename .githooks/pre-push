@@ -171,4 +171,32 @@ while read -r _ local_sha _ remote_sha; do
   fi
 done <"$push_updates"
 
+# 6. The four styles. Their files and what is generated from them must agree, and
+#    no Settings page or shell panel may draw words over each other in any of them.
+#    Each check runs only when the push touches what it draws (80 s and 3 min).
+while read -r _ local_sha _ remote_sha; do
+  [[ $local_sha == "$zero" ]] && continue
+  base=$remote_sha
+  [[ $base == "$zero" || -z $base ]] && base=4b825dc642cb6eb9a060e54bf8d69288fbee4904
+  repo_root="$(git rev-parse --show-toplevel)"
+  styles=('docs/*/style.json' docs/lithic/tokens.json docs/material/colours.json docs/material/loading.json docs/lithic/library)
+  if git diff --name-only "$base" "$local_sha" -- "${styles[@]}" ryoku/ui ryoku/shell/quickshell | grep -q . \
+    && command -v weston >/dev/null 2>&1 && command -v qs >/dev/null 2>&1; then
+    "$repo_root/tests/ui/qml-loads.sh" \
+      || fail "a QML file does not load; the shell compiles its tree at start, so this is a black desktop."
+    "$repo_root/tests/ui/shell-style-faults.sh" \
+      || fail "a shell panel draws words over each other or outside their shape."
+  fi
+  if git diff --name-only "$base" "$local_sha" -- "${styles[@]}" ryoku/hub/quickshell | grep -q .; then
+    if command -v go >/dev/null 2>&1; then
+      (cd "$repo_root/docs/lithic/library/go" && go run ./cmd/lithic-tokens -check) \
+        || fail "a style file and its generated copies differ; run go run ./cmd/lithic-tokens in docs/lithic/library/go."
+    fi
+    if command -v qs >/dev/null 2>&1; then
+      "$repo_root/tests/ui/style-faults.sh" \
+        || fail "a Settings page draws words over each other or outside their shape."
+    fi
+  fi
+done <"$push_updates"
+
 exit 0

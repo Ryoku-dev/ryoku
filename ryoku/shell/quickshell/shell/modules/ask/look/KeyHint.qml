@@ -35,7 +35,7 @@ Row {
             readonly property string mark: root.marks[cap.modelData] || ""
 
             s: root.s
-            cutSize: Look.cutToken
+            part: "key"
             height: Math.round(20 * root.s)
             width: Math.max(height, Math.ceil((cap.mark.length > 0 ? markGlyph.implicitWidth : word.implicitWidth) + 10 * root.s))
             fill: Look.cap

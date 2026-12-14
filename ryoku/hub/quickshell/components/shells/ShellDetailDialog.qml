@@ -20,7 +20,7 @@ PictureDialog {
     readonly property var pictures: root.shots.length > 0 ? root.shots : root.card && root.card.art ? [root.card.art] : []
     readonly property string action: card ? catalog.actionOf(card) : ""
     readonly property string actionText: catalog.actionText(action)
-    readonly property string actionKind: action === "install" || action === "update" || action === "installbar" ? "line" : "tonal"
+    readonly property string actionKind: action === "update" ? "line" : "tonal"
     // a second, quieter action a catalogue may offer beside the card's own, such as removing a part
     readonly property string extra: card && typeof catalog.extraActionOf === "function" ? catalog.extraActionOf(card) : ""
     // not "footer": the dialog's own footer property is FINAL, and redeclaring it fails the whole file
@@ -129,23 +129,16 @@ PictureDialog {
         var blocked = catalog.blockedReason(card);
         if (card.unavailable && card.unavailableReason)
             out.push({ key: I18n.tr("Status"), value: I18n.tr(card.unavailableReason) });
-        else if (card.downloadPaused && card.downloadPauseReason)
-            out.push({ key: I18n.tr("Status"), value: I18n.tr(card.downloadPauseReason) });
         else if (blocked !== "")
             out.push({ key: I18n.tr("Status"), value: blocked });
         if (catalog.updatable(card))
             out.push({ key: I18n.tr("Version"), value: I18n.tr("%1 installed, %2 ready").arg(card.installedVersion).arg(card.version) });
-        else if (card.installed && card.source === "shipped")
+        else if (card.source === "shipped")
             out.push({ key: I18n.tr("Version"), value: I18n.tr("Comes with Ryoku") });
-        else if (card.installed && card.installedVersion)
-            out.push({ key: I18n.tr("Version"), value: I18n.tr("%1 from RyoStore").arg(card.installedVersion) });
-        else if (card.version)
-            out.push({ key: I18n.tr("Version"), value: I18n.tr("%1 in RyoStore").arg(card.version) });
+        else if (card.installedVersion)
+            out.push({ key: I18n.tr("Version"), value: I18n.tr("%1 from Ryostore").arg(card.installedVersion) });
         if (card.resourceTier)
             out.push({ key: I18n.tr("Cost"), value: card.resourceTier === "light" ? I18n.tr("Light") : card.resourceTier === "heavy" ? I18n.tr("Heavy") : I18n.tr("Standard") });
-        var size = typeof catalog.sizeOf === "function" ? catalog.sizeOf(card) : "";
-        if (size !== "")
-            out.push({ key: I18n.tr("Download"), value: size });
         return out;
     }
 }

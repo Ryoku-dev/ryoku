@@ -293,7 +293,8 @@ Item {
                             fill: row.selected ? Look.plate : hover.hovered ? Look.hover : "transparent"
                             strokeColor: row.selected ? Look.plateStroke : "transparent"
                             strokeWidth: root.s
-                            cut: Look.cutRow * root.s
+                            s: root.s
+                            part: "row"
                             Behavior on fill { ColorAnimation { duration: Look.dur(Look.plateMs) } }
                         }
                         Text {

@@ -16,7 +16,7 @@ Item {
     readonly property bool lit: button.variant === "filled" || button.checked
     readonly property color body: button.lit ? (button.danger ? Md.error : Md.accent)
         : button.variant === "tonal" ? Md.containerHighest : "transparent"
-    readonly property color glyphColor: button.lit ? (button.danger ? Md.onError : Md.onAccent) : Md.ink
+    readonly property color glyphColor: button.lit ? (button.danger ? Md.inkOnError : Md.inkOnAccent) : Md.ink
 
     implicitWidth: button.size
     implicitHeight: button.size

@@ -25,7 +25,7 @@ Dialog {
     property bool _viewing: false
 
     readonly property real roomHeight: root.parent
-        ? Math.min(root.parent.height * 0.9, root.parent.height - 2 * LithicTokens.size.dialogMargin) : 600
+        ? Math.min(root.parent.height * 0.9, root.parent.height - 2 * Lithic.style.size.dialogMargin) : 600
     readonly property real bodyRoom: Math.max(0, root.roomHeight - root.topPadding - root.bottomPadding)
     // the part of the details in view, in the details' own coordinates: Qt still draws a Shape
     // (every CutRect) scrolled wholly out of a clip, so the details hide those beyond it
@@ -56,11 +56,11 @@ Dialog {
     Item {
         id: body
         width: parent.width
-        readonly property real footerSpace: footer.visible ? footer.height + LithicTokens.size.dialogActionsGap : 0
-        readonly property real natural: head.height + LithicTokens.size.dialogTitleGap
+        readonly property real footerSpace: footer.visible ? footer.height + Lithic.style.size.dialogActionsGap : 0
+        readonly property real natural: head.height + Lithic.style.size.dialogTitleGap
             + (detailsLoader.item ? detailsLoader.item.implicitHeight : 0) + body.footerSpace
         implicitHeight: root.viewing ? root.bodyRoom : Math.min(body.natural, root.bodyRoom)
-        ChiselNumberBehavior on implicitHeight { duration: LithicTokens.motion.unfold; enabled: root.opened }
+        ChiselNumberBehavior on implicitHeight { duration: Lithic.style.motion.unfold; enabled: root.opened }
 
         Shortcut {
             sequence: "Escape"
@@ -77,12 +77,12 @@ Dialog {
             opacity: root.viewing ? 0 : 1
             visible: root.hasDetails && opacity > 0
             enabled: !root.viewing
-            ChiselNumberBehavior on opacity { duration: LithicTokens.motion.select }
+            ChiselNumberBehavior on opacity { duration: Lithic.style.motion.select }
 
             Flickable {
                 id: flick
                 anchors.top: head.bottom
-                anchors.topMargin: LithicTokens.size.dialogTitleGap
+                anchors.topMargin: Lithic.style.size.dialogTitleGap
                 anchors.bottom: parent.bottom
                 width: parent.width
                 clip: true
@@ -164,7 +164,7 @@ Dialog {
             opacity: root.viewing ? 1 : 0
             visible: opacity > 0
             enabled: root.viewing
-            ChiselNumberBehavior on opacity { duration: LithicTokens.motion.select }
+            ChiselNumberBehavior on opacity { duration: Lithic.style.motion.select }
             onBackRequested: root.leaveViewer()
         }
 
@@ -174,7 +174,7 @@ Dialog {
             anchors.bottom: parent.bottom
             width: parent.width
             visible: root.footerActions.length > 0
-            spacing: LithicTokens.size.dialogActionGap
+            spacing: Lithic.style.size.dialogActionGap
 
             Repeater {
                 model: root.footerActions

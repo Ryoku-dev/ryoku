@@ -49,7 +49,7 @@ Item {
         Accessible.checked: choice.selected
         scale: QsLook.fluent && choice.down ? 0.985 : 1
         Behavior on scale {
-            NumberAnimation { duration: QsLook.dur(LithicTokens.motion.press); easing.type: Easing.OutCubic }
+            NumberAnimation { duration: QsLook.dur(Lithic.style.motion.press); easing.type: Easing.OutCubic }
         }
 
         background: Item {
@@ -61,10 +61,10 @@ Item {
                 strokeColor: QsLook.lithic && choice.selected ? Lithic.alpha(Lithic.sel, 0.6) : "transparent"
                 strokeWidth: Math.max(1, Math.round(choice.s))
                 Behavior on fill {
-                    ColorAnimation { duration: QsLook.dur(choice.hovered ? LithicTokens.motion.hoverIn : QsLook.stateMs) }
+                    ColorAnimation { duration: QsLook.dur(choice.hovered ? Lithic.style.motion.hoverIn : QsLook.stateMs) }
                 }
                 Behavior on cut {
-                    NumberAnimation { duration: QsLook.dur(LithicTokens.motion.press); easing.type: Easing.OutCubic }
+                    NumberAnimation { duration: QsLook.dur(Lithic.style.motion.press); easing.type: Easing.OutCubic }
                 }
             }
             Rectangle {

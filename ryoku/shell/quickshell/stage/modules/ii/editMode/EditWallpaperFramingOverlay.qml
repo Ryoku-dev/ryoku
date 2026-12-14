@@ -716,7 +716,6 @@ Item {
                     Layout.preferredHeight: root.controlHeight
                     text: Translation.tr("Reset")
                     armed: !root.identity
-                    motionEnabled: !Tokens.reduceMotion
                     onAct: WallpaperLayout.resetFraming(root.screenName)
                 }
             }

@@ -82,10 +82,18 @@ Item {
                 rowSpacing: 10
 
                 Repeater {
+                    id: tiles
                     model: Schema.designs
                     delegate: StyleChoice {
                         required property var modelData
                         width: Math.floor((grid.width - (grid.across - 1) * grid.columnSpacing) / grid.across)
+                        // every tile as tall as the one with the most to say
+                        height: {
+                            let most = 0;
+                            for (let at = 0; at < tiles.count; ++at)
+                                most = Math.max(most, tiles.itemAt(at)?.implicitHeight ?? 0);
+                            return most;
+                        }
                         design: modelData.value
                         text: I18n.tr(modelData.label)
                         detail: I18n.tr(modelData.detail)
@@ -118,8 +126,7 @@ Item {
                         text: I18n.tr("Example")
                         typeRole: "group"
                         inkRole: "fg2"
-                        font.capitalization: Font.AllUppercase
-                        font.letterSpacing: 1.2
+                        stamp: true
                     }
                 }
                 Label {

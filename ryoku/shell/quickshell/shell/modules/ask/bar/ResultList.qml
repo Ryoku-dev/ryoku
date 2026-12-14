@@ -185,7 +185,7 @@ Item {
             width: flick.width - root.inset * 2
             height: plate.restH
             s: root.s
-            cutSize: Look.cutRow
+            part: "row"
             fill: Look.plate
             strokeColor: Look.plateStroke
             strokeWidth: Qt.colorEqual(Look.plateStroke, "transparent") ? 0 : 1

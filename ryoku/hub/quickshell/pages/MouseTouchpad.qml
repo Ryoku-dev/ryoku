@@ -96,7 +96,7 @@ Item {
 
     Timer {
         id: highlightClear
-        interval: LithicTokens.motion.highlight + 600
+        interval: Lithic.style.motion.highlight + 600
         onTriggered: root.buttonsHighlight = ""
     }
 

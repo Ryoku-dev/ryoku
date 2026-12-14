@@ -49,7 +49,7 @@ Column {
             visible: pr.busy
             anchors.verticalCenter: parent.verticalCenter
             active: visible
-            size: LithicTokens.size.plaqueIconSmall
+            size: Lithic.style.size.plaqueIconSmall
         }
         Label {
             anchors.verticalCenter: parent.verticalCenter

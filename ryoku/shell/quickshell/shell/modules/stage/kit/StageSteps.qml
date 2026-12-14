@@ -27,7 +27,7 @@ Column {
             : "transparent"
         strokeWidth: node.state2 === "todo" || node.state2 === "need" || node.state2 === "stale" ? 1.5 : 0
         strokeColor: node.state2 === "todo" ? Lithic.edge : Lithic.amber
-        ChiselColorBehavior on fill { duration: LithicTokens.motion.select }
+        ChiselColorBehavior on fill { duration: Lithic.style.motion.select }
 
         Glyph {
             id: nodeGlyph
@@ -39,7 +39,7 @@ Column {
             RotationAnimator on rotation {
                 from: 0
                 to: 360
-                duration: LithicTokens.motion.working
+                duration: Lithic.style.motion.working
                 loops: Animation.Infinite
                 running: node.state2 === "run" && node.visible && !Lithic.reduceMotion
             }
@@ -70,7 +70,7 @@ Column {
                     width: parent.width
                     height: row.state2 === "done" ? parent.height : 0
                     color: Lithic.alpha(Lithic.jade, 0.8)
-                    ChiselNumberBehavior on height { duration: LithicTokens.motion.select }
+                    ChiselNumberBehavior on height { duration: Lithic.style.motion.select }
                 }
             }
             Node {

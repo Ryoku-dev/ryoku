@@ -108,7 +108,7 @@ Item {
         if (source?.connected)
             Spawn.run(bot ? ["ryoku-ryoni", bot.contextId, bot.threadId] : ["ryoku-ryoni"]);
         else
-            Spawn.run(["ryoku-shell", "hub", "open", "installed-apps"]);
+            Spawn.run(["ryoku-shell", "hub", "open", "ryoku-apps"]);
         closeRequested();
     }
 

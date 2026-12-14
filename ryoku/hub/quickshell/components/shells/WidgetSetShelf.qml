@@ -4,9 +4,8 @@ import Ryoku.Ui.Singletons
 import "../../Singletons"
 import "components.js" as Parts
 
-// every desktop widget set a subshell offers, installed or not, each added or removed on
-// its own; sets are not a choice of one, so several sit installed side by side and the
-// Stage editor places their widgets
+// every installed desktop widget set, each updated or removed on its own; sets are not a
+// choice of one, so several sit side by side and the Stage editor places their widgets
 Column {
     id: root
 
@@ -17,19 +16,19 @@ Column {
 
     ComponentCatalog { id: sets; kind: "desktopWidgets"; visible: false }
 
-    // a page kept hidden and shown again reads what the store offers now
+    // a page kept hidden and shown again reads what is installed now
     property bool created: false
     Component.onCompleted: root.created = true
     onVisibleChanged: if (root.visible && root.created) sets.refresh()
 
     function act(id, action) {
-        if (action === "install" || action === "update")
-            sets.install(id, action);
+        if (action === "update")
+            sets.update(id);
         else if (action === "remove")
             sets.remove(id);
     }
 
-    // where a set comes from and what it brings, its download, then where it stands
+    // where a set comes from and what it brings, then where it stands
     function detailOf(c) {
         var lines = [];
         var w = Parts.widgetPreview(c, 6);
@@ -39,11 +38,8 @@ Column {
             lines.push(I18n.tr("From %1: %2 and %3 more").arg(c.summary).arg(w.shown.join(", ")).arg(w.more));
         else
             lines.push(I18n.tr("From %1: %2").arg(c.summary).arg(w.shown.join(", ")));
-        var size = sets.sizeOf(c);
-        if (size !== "" && !c.componentInstalled)
-            lines.push(I18n.tr("A %1 download").arg(size));
         // a set that came with its whole subshell comes off with it, in Subshells
-        if (c.componentInstalled && !Parts.partRemovable(c) && !sets.isBusy(c))
+        if (!Parts.partRemovable(c) && !sets.isBusy(c))
             lines.push(I18n.tr("Installed with all of %1").arg(c.summary));
         else
             lines.push(sets.statusOf(c));
@@ -58,16 +54,14 @@ Column {
         var why = f.message ? f.message.replace(/^ryostore:\s*/, "").replace(/[.\s]+$/, "") : "";
         if (f.verb === "remove")
             return why === "" ? I18n.tr("Could not remove %1.").arg(name) : I18n.tr("Could not remove %1: %2.").arg(name).arg(why);
-        if (f.verb === "update")
-            return why === "" ? I18n.tr("Could not update %1. Check the connection, then try again.").arg(name)
-                : I18n.tr("Could not update %1: %2. Check the connection, then try again.").arg(name).arg(why);
-        return why === "" ? I18n.tr("Could not install %1. Check the connection, then try again.").arg(name)
-            : I18n.tr("Could not install %1: %2. Check the connection, then try again.").arg(name).arg(why);
+        return why === "" ? I18n.tr("Could not update %1. Check the connection, then try again.").arg(name)
+            : I18n.tr("Could not update %1: %2. Check the connection, then try again.").arg(name).arg(why);
     }
 
     Label {
         width: parent.width
-        text: I18n.tr("Install a set to add its widgets to the Stage editor, without the rest of its subshell. Install as many as you like; nothing on your desktop changes until you place a widget.")
+        visible: sets.cards.length > 0
+        text: I18n.tr("The widgets of these sets are in the Stage editor. Nothing on your desktop changes until you place one.")
         typeRole: "detail"
         inkRole: "fg2"
         wrapMode: Text.Wrap
@@ -77,7 +71,7 @@ Column {
     Label {
         width: parent.width
         visible: sets.cards.length === 0 && !sets.loading && sets.catalogError === ""
-        text: I18n.tr("No subshell offers a widget set yet. New ones show here as RyoStore adds them.")
+        text: I18n.tr("No widget sets yet. Get some in Ryostore.")
         typeRole: "detail"
         inkRole: "fg3"
         wrapMode: Text.Wrap
@@ -96,7 +90,7 @@ Column {
     Plaque {
         kind: "line"
         visible: sets.catalogError.length > 0
-        text: I18n.tr("Retry catalogue")
+        text: I18n.tr("Try again")
         enabled: !sets.loading
         onClicked: sets.refresh()
     }
@@ -116,24 +110,26 @@ Column {
                     id: row
                     required property var modelData
                     required property int index
+                    // a card handed through a view's model loses its lists, so it is read from the catalogue
+                    readonly property var card: sets.card(modelData.id) || modelData
                     // not "action": the row's button base already has a FINAL one
-                    readonly property string verb: sets.actionOf(modelData)
-                    readonly property bool working: sets.isBusy(modelData)
+                    readonly property string verb: sets.actionOf(card)
+                    readonly property bool working: sets.isBusy(card)
                     width: parent.width
                     first: index === 0
                     plane: Tone.card
-                    title: modelData.name
-                    detail: root.detailOf(modelData)
-                    unavailable: sets.blockedReason(modelData)
+                    title: card.name
+                    detail: root.detailOf(card)
+                    unavailable: sets.blockedReason(card)
 
                     Plaque {
                         visible: row.verb !== "" || row.working
                         kind: row.verb === "remove" ? "quiet" : "line"
                         small: true
                         busy: row.working
-                        text: row.working ? sets.statusOf(row.modelData) : sets.actionText(row.verb)
-                        accessibleName: I18n.tr("%1: %2").arg(text).arg(row.modelData.name)
-                        onClicked: if (!row.working) root.act(row.modelData.id, row.verb)
+                        text: row.working ? sets.statusOf(row.card) : sets.actionText(row.verb)
+                        accessibleName: I18n.tr("%1: %2").arg(text).arg(row.card.name)
+                        onClicked: if (!row.working) root.act(row.card.id, row.verb)
                     }
                 }
             }
@@ -151,8 +147,7 @@ Column {
             text: {
                 var c = sets.card(sets.busyId);
                 var name = c ? c.name : sets.busyId;
-                return sets.busyVerb === "update" ? I18n.tr("Still updating %1").arg(name)
-                    : sets.busyVerb === "remove" ? I18n.tr("Still removing %1").arg(name) : I18n.tr("Still installing %1").arg(name);
+                return (sets.busyVerb === "remove" ? I18n.tr("Still removing %1") : I18n.tr("Still updating %1")).arg(name);
             }
             typeRole: "detail"
             inkRole: "fg2"
@@ -177,10 +172,8 @@ Column {
                 return "";
             var c = sets.card(s.id);
             var name = c ? c.name : s.id;
-            var stoppedText = s.verb === "update" ? I18n.tr("The update of %1 stopped before it finished.")
-                : s.verb === "remove" ? I18n.tr("The removal of %1 stopped before it finished.")
-                : I18n.tr("The install of %1 stopped before it finished.");
-            return stoppedText.arg(name);
+            return (s.verb === "remove" ? I18n.tr("The removal of %1 stopped before it finished.")
+                : I18n.tr("The update of %1 stopped before it finished.")).arg(name);
         }
         typeRole: "detail"
         inkRole: "fg2"

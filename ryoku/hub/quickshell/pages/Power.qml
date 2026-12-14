@@ -294,7 +294,7 @@ Item {
         Segmented {
             property var row
             readonly property var list: root.power ? root.power.profiles : []
-            width: Math.min(implicitWidth, LithicTokens.size.settingsControlMax)
+            width: Math.min(implicitWidth, Lithic.style.size.settingsControlMax)
             model: list.map(p => I18n.tr(root.modeLabels[p] || root.title(p)))
             currentIndex: Math.max(0, list.indexOf(root.shownMode))
             accessibleName: I18n.tr("Change what a mode does")
@@ -328,7 +328,7 @@ Item {
             spacing: LithicTokens.space.s3
             Label {
                 anchors.verticalCenter: parent.verticalCenter
-                width: Math.min(implicitWidth, LithicTokens.size.settingsControlMax - send.width - parent.spacing)
+                width: Math.min(implicitWidth, Lithic.style.size.settingsControlMax - send.width - parent.spacing)
                 visible: test.result !== ""
                 text: test.result
                 typeRole: "detail"

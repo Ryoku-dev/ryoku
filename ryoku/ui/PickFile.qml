@@ -21,7 +21,7 @@ Item {
     property var fileFilters: []
     property string title: I18n.tr("Choose a file")
     property string emptyText: ""
-    property string home: Quickshell.env("HOME") || ""
+    property string home: Quickshell.env("Home") || ""
     property url startFolder: "file://" + fp.home + "/Pictures"
     property url currentFolder: fp.startFolder
     signal picked(string path)
@@ -89,7 +89,8 @@ Item {
         IconBtn {
             id: fpClose
             anchors { right: parent.right; top: parent.top; rightMargin: Tokens.s4; topMargin: Tokens.s4 }
-            glyph: "×"
+            glyph: "close"
+            accessibleName: I18n.tr("Close")
             onAct: fp.canceled()
         }
 
@@ -97,10 +98,10 @@ Item {
             id: fpNav
             anchors { left: parent.left; right: parent.right; top: fpTitle.bottom; leftMargin: Tokens.s5; rightMargin: Tokens.s5; topMargin: Tokens.s5 }
             spacing: Tokens.s2
-            Btn { text: I18n.tr("UP"); onAct: fp.currentFolder = fm.parentFolder }
-            Btn { text: I18n.tr("HOME"); onAct: fp.goHome("") }
-            Btn { text: I18n.tr("PICTURES"); onAct: fp.goHome("Pictures") }
-            Btn { text: I18n.tr("DOWNLOADS"); onAct: fp.goHome("Downloads") }
+            Btn { text: I18n.tr("Up"); onAct: fp.currentFolder = fm.parentFolder }
+            Btn { text: I18n.tr("Home"); onAct: fp.goHome("") }
+            Btn { text: I18n.tr("Pictures"); onAct: fp.goHome("Pictures") }
+            Btn { text: I18n.tr("Downloads"); onAct: fp.goHome("Downloads") }
         }
 
         GridView {
@@ -244,13 +245,13 @@ Item {
             Btn {
                 visible: fp.foldersOnly
                 anchors { left: parent.left; leftMargin: Tokens.s4; verticalCenter: parent.verticalCenter }
-                text: I18n.tr("USE THIS FOLDER")
+                text: I18n.tr("Use this folder")
                 primary: true
                 onAct: fp.picked("" + fp.currentFolder)
             }
             Btn {
                 anchors { right: parent.right; rightMargin: Tokens.s4; verticalCenter: parent.verticalCenter }
-                text: I18n.tr("CANCEL")
+                text: I18n.tr("Cancel")
                 onAct: fp.canceled()
             }
         }

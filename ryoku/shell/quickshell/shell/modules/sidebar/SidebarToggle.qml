@@ -15,29 +15,13 @@ QQC.AbstractButton {
     property bool small: false
     signal toggleRequested(bool value)
 
-    readonly property real k: root.s * (root.small ? 0.84 : 1)
-    readonly property real trackW: Math.round((QsLook.lithic ? 32 : QsLook.material ? 46 : 40) * root.k)
-    readonly property real trackH: Math.round((QsLook.lithic ? 18 : QsLook.material ? 28 : QsLook.adwaita ? 24 : 20) * root.k)
-    readonly property real knob: Math.round((QsLook.lithic ? 12
-        : QsLook.material ? (root.on ? 20 : root.down ? 24 : 14)
-        : QsLook.adwaita ? 20
-        : root.hovered || root.down ? 14 : 12) * root.k)
-    readonly property real inset: (root.trackH - root.knob) / 2
     readonly property bool labelled: root.text.length > 0
-    readonly property color trackFill: root.on ? Lithic.sel
-        : QsLook.lithic ? Lithic.field
-        : QsLook.material ? Lithic.mix(Lithic.field, Lithic.fg, 0.04)
-        : QsLook.adwaita ? Lithic.alpha(Lithic.fg, QsLook.dark ? 0.16 : 0.13)
-        : "transparent"
-    readonly property color knobFill: QsLook.adwaita ? (QsLook.dark ? Lithic.fg : Lithic.stone4)
-        : root.on ? Lithic.onSel
-        : QsLook.lithic ? Lithic.fg3 : Lithic.fg2
 
     hoverEnabled: true
     focusPolicy: Qt.StrongFocus
     implicitHeight: root.labelled ? Math.max(Math.round(44 * root.s), copy.implicitHeight + Math.round(12 * root.s))
-        : root.trackH
-    implicitWidth: root.labelled ? Math.round(240 * root.s) : root.trackW
+        : track.height
+    implicitWidth: root.labelled ? Math.round(240 * root.s) : track.width
     opacity: root.enabled ? 1 : Lithic.disabledOpacity
     Accessible.role: Accessible.CheckBox
     Accessible.name: root.text
@@ -94,82 +78,25 @@ QQC.AbstractButton {
 
         Item {
             id: track
+            // Lithic's panel draws its switch smaller than its pages do
+            readonly property real k: root.s * (QsLook.lithic ? (root.small ? 0.68 : 0.8) : 1)
             anchors.right: parent.right
             anchors.verticalCenter: parent.verticalCenter
-            width: root.trackW
-            height: root.trackH
+            width: Math.round(knob.implicitWidth * track.k)
+            height: Math.round(knob.implicitHeight * track.k)
 
-            CutRect {
-                anchors.fill: parent
-                visible: QsLook.lithic
-                design: "lithic"
-                cut: Math.round(4 * root.k)
-                fill: root.trackFill
-                strokeColor: root.on ? "transparent" : Lithic.edge
-                strokeWidth: Math.max(1, Math.round(root.s))
-                Behavior on fill {
-                    ColorAnimation { duration: QsLook.dur(QsLook.stateMs) }
-                }
-            }
-            Rectangle {
-                anchors.fill: parent
-                visible: !QsLook.lithic
-                radius: height / 2
-                color: root.trackFill
-                border.width: root.on || QsLook.adwaita ? 0 : Math.max(1, Math.round((QsLook.material ? 2 : 1) * root.s))
-                border.color: QsLook.material ? Lithic.fg3 : Lithic.fg2
-                Behavior on color {
-                    ColorAnimation { duration: QsLook.dur(QsLook.stateMs) }
-                }
-            }
-
-            Item {
+            Toggle {
                 id: knob
-                width: root.knob
-                height: root.knob
-                x: root.on ? track.width - width - root.inset : root.inset
-                anchors.verticalCenter: parent.verticalCenter
-                Behavior on x {
-                    NumberAnimation {
-                        duration: QsLook.dur(QsLook.material ? 300 : 160)
-                        easing.type: Easing.BezierSpline
-                        easing.bezierCurve: QsLook.material ? Look.springSoft : Look.outCubic
-                    }
+                anchors.centerIn: parent
+                scale: track.k
+                focusPolicy: Qt.NoFocus
+                checked: root.on
+                previewState: root.down ? "pressed" : root.visualFocus ? "focus" : root.hovered ? "hover" : ""
+                Accessible.ignored: true
+                onClicked: {
+                    checked = Qt.binding(() => root.on);
+                    root.toggleRequested(!root.on);
                 }
-                Behavior on width {
-                    NumberAnimation { duration: QsLook.dur(160); easing.type: Easing.OutCubic }
-                }
-
-                CutRect {
-                    anchors.fill: parent
-                    visible: QsLook.lithic
-                    design: "lithic"
-                    cut: Math.round(2 * root.k)
-                    fill: root.knobFill
-                }
-                Rectangle {
-                    anchors.fill: parent
-                    visible: !QsLook.lithic
-                    radius: width / 2
-                    color: root.knobFill
-                    border.width: QsLook.adwaita ? Math.max(1, Math.round(root.s)) : 0
-                    border.color: Lithic.alpha(Lithic.scrim, QsLook.dark ? 0.5 : 0.18)
-                }
-                Symbol {
-                    visible: QsLook.material && root.on
-                    anchors.centerIn: parent
-                    s: root.k
-                    name: "check"
-                    size: 14
-                    ink: Lithic.sel
-                }
-            }
-
-            FocusFrame {
-                s: root.s
-                shown: root.visualFocus
-                cut: QsLook.lithic ? Math.round(4 * root.k) : 0
-                pill: !QsLook.lithic
             }
         }
     }

@@ -3,3 +3,8 @@ SpaceChart 1.0 SpaceChart.qml
 InstalledAppsStore 1.0 InstalledAppsStore.qml
 AppRow 1.0 AppRow.qml
 RyokuAppRow 1.0 RyokuAppRow.qml
+ErrorLine 1.0 ErrorLine.qml
+LoadingLine 1.0 LoadingLine.qml
+ColumnHead 1.0 ColumnHead.qml
+DoneLine 1.0 DoneLine.qml
+AppSearch 1.0 AppSearch.qml

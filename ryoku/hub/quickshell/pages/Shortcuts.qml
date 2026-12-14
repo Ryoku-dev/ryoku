@@ -81,7 +81,7 @@ Item {
     readonly property var errors: [page.rebindsBind, page.offBind, page.customBind]
         .filter(b => Changes.error(b).length > 0)
 
-    readonly property real columnWidth: Math.min(page.width - LithicTokens.size.scrollThumb - LithicTokens.space.s3, 960)
+    readonly property real columnWidth: Math.min(page.width - Lithic.style.size.scrollThumb - LithicTokens.space.s3, 960)
     readonly property real columnX: Math.max(0, (page.width - page.columnWidth) / 2)
     // the page's sections by name, for the outline the sidebar hangs under the open page
     readonly property var outline: page.layout.map(s => I18n.tr(s.title))
@@ -469,7 +469,7 @@ Item {
 
     Timer {
         id: highlightClear
-        interval: Lithic.reduceMotion ? LithicTokens.motion.placardLife : LithicTokens.motion.highlight + 100
+        interval: Lithic.reduceMotion ? Lithic.style.motion.placardLife : Lithic.style.motion.highlight + 100
         onTriggered: page.highlightId = ""
     }
 
@@ -478,7 +478,7 @@ Item {
         property Item landing: null
         target: flick
         property: "contentY"
-        duration: Lithic.duration(LithicTokens.motion.navigate)
+        duration: Lithic.duration(Lithic.style.motion.navigate)
         easing.type: Easing.BezierSpline
         easing.bezierCurve: Lithic.curve
         onStopped: {
@@ -511,7 +511,7 @@ Item {
         id: flick
         anchors.fill: parent
         contentWidth: width
-        contentHeight: body.y + body.height + LithicTokens.size.settingsInsetVertical
+        contentHeight: body.y + body.height + Lithic.style.size.settingsInsetVertical
         boundsBehavior: Flickable.StopAtBounds
         clip: true
         onContentYChanged: page.followReading()
@@ -533,7 +533,7 @@ Item {
 
             Search {
                 id: filter
-                width: Math.min(body.width, LithicTokens.size.settingsControlMax)
+                width: Math.min(body.width, Lithic.style.size.settingsControlMax)
                 placeholderText: I18n.tr("Filter shortcuts")
                 accessibleName: I18n.tr("Filter shortcuts")
                 enabled: page.ready
@@ -744,7 +744,7 @@ Item {
                                 Item {
                                     visible: sec.modelData.kind === "custom"
                                     width: 1
-                                    height: LithicTokens.size.settingsRowGap
+                                    height: Lithic.style.size.settingsRowGap
                                 }
 
                                 Plaque {

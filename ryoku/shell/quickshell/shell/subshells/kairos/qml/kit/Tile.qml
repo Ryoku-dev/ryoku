@@ -15,7 +15,7 @@ Item {
     signal opened()
 
     readonly property color body: tile.active ? Md.accent : Md.containerHigh
-    readonly property color ink: tile.active ? Md.onAccent : Md.ink
+    readonly property color ink: tile.active ? Md.inkOnAccent : Md.ink
     readonly property bool pressed: whole.pressed || discHit.pressed
     readonly property real rest: tile.active ? height / 2 : Md.rXl
 
@@ -60,7 +60,7 @@ Item {
         height: 48
         radius: discHit.pressed ? Md.rMd : (tile.split ? 24 : 0)
         color: tile.split
-            ? (tile.active ? Md.alpha(Md.onAccent, 0.16) : Md.containerHighest)
+            ? (tile.active ? Md.alpha(Md.inkOnAccent, 0.16) : Md.containerHighest)
             : "transparent"
         Behavior on radius {
             enabled: !Md.still

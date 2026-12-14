@@ -44,9 +44,9 @@ Item {
             : button.tone === "gold" ? Lithic.alpha(Lithic.gold, button.hovered ? 0.22 : 0.12)
             : button.tone === "danger" && button.hovered ? Lithic.alpha(Lithic.jasper, 0.16)
             : button.hovered ? Lithic.hoverPlane(Lithic.stone2, 1) : "transparent"
-        ChiselNumberBehavior on scale { duration: LithicTokens.motion.press }
+        ChiselNumberBehavior on scale { duration: Lithic.style.motion.press }
         ChiselColorBehavior on fill {
-            duration: button.hovered ? LithicTokens.motion.hoverIn : LithicTokens.motion.hoverOut
+            duration: button.hovered ? Lithic.style.motion.hoverIn : Lithic.style.motion.hoverOut
         }
     }
     FocusRing {
@@ -65,7 +65,7 @@ Item {
             name: button.glyph
             size: 18
             ink: button.ink
-            ChiselColorBehavior on ink { duration: LithicTokens.motion.hoverIn }
+            ChiselColorBehavior on ink { duration: Lithic.style.motion.hoverIn }
         }
         Text {
             visible: button.text !== ""
@@ -91,7 +91,7 @@ Item {
         fill: Lithic.stone4
         strokeWidth: 1
         strokeColor: Lithic.vein
-        ChiselNumberBehavior on opacity { duration: LithicTokens.motion.hoverIn }
+        ChiselNumberBehavior on opacity { duration: Lithic.style.motion.hoverIn }
         Text {
             id: tipText
             anchors.centerIn: parent

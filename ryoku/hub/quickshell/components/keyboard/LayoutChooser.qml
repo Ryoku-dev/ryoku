@@ -69,7 +69,7 @@ Dialog {
         RowList {
             id: list
             width: parent.width
-            height: Math.min(360, Math.max(LithicTokens.size.factsRowHeight, chooser.shown.length * (LithicTokens.size.factsRowHeight + LithicTokens.size.rowListGap)))
+            height: Math.min(360, Math.max(Lithic.style.size.factsRowHeight, chooser.shown.length * (Lithic.style.size.factsRowHeight + Lithic.style.size.rowListGap)))
             model: chooser.shown
             Accessible.name: chooser.title
             Keys.onReturnPressed: chooser.choose(list.currentIndex)
@@ -78,8 +78,8 @@ Dialog {
                 id: entry
                 required property var modelData
                 required property int index
-                width: ListView.view.width - LithicTokens.size.scrollThumb - LithicTokens.space.s1
-                height: LithicTokens.size.factsRowHeight
+                width: ListView.view.width - Lithic.style.size.scrollThumb - LithicTokens.space.s1
+                height: Lithic.style.size.factsRowHeight
                 Accessible.role: Accessible.ListItem
                 Accessible.name: entry.modelData.name
 

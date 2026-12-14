@@ -44,7 +44,7 @@ Item {
         anchors.fill: parent
         s: root.s
         cutSize: Look.cutCard
-        fill: root.lit ? Look.plate : Look.material ? "transparent" : Look.cap
+        fill: root.lit ? Look.plate : Look.material ? Lithic.field : Look.cap
         strokeColor: root.lit && Look.lithic ? Lithic.sel : Look.lithic ? Lithic.vein : Look.plateStroke
         strokeWidth: Qt.colorEqual(plate.strokeColor, "transparent") ? 0 : 1
         scale: mouse.pressed ? 0.95 : 1

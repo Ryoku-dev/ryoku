@@ -128,7 +128,7 @@ Item {
         id: displayChooser
         Segmented {
             property var row
-            width: Math.min(implicitWidth, LithicTokens.size.settingsControlMax)
+            width: Math.min(implicitWidth, Lithic.style.size.settingsControlMax)
             model: root.displays
             currentIndex: Math.max(0, root.displays.indexOf(root.tiling ? root.tiling.active : ""))
             accessibleName: I18n.tr("Display")

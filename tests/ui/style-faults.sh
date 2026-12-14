@@ -1,0 +1,59 @@
+#!/usr/bin/env bash
+# Every Settings page in the four styles: words must not overlap, spill or leave their shape.
+# In a wide and a narrow window. style-faults.sh [style...] checks only those;
+# STYLE_FAULTS_WIDTH=1000 checks one width, STYLE_FAULTS_LOG=<path> keeps the logs.
+set -euo pipefail
+
+here="$(cd "$(dirname "$0")" && pwd)"
+repo="$here/../.."
+work="$(mktemp -d)"
+trap 'rm -rf "$work"' EXIT
+styles=("$@")
+((${#styles[@]})) || styles=(lithic material adwaita fluent)
+read -ra widths <<<"${STYLE_FAULTS_WIDTH:-1280 680}"
+
+mkdir -p "$work/Ryoku" "$work/bin" "$work/qml"
+ln -s "$repo/ryoku/ui" "$work/Ryoku/Ui"
+ln -s "$repo/docs/lithic/library/qml/Lithic" "$work/qml/Lithic"
+ln -s "$repo/docs/lithic/library/go" "$work/go"
+cp -a "$repo/ryoku/hub/quickshell" "$work/hub"
+cp "$here/style-faults-probe.qml" "$here/style-faults.js" "$work/hub/"
+
+# Settings asks its backends for settings and remembers the last page; stub them so the
+# check never reads or writes the real configuration.
+for tool in ryoku-hub ryoku ryoku-shell ryostore ryogami; do
+    printf '#!/usr/bin/env bash\nexit 0\n' >"$work/bin/$tool"
+    chmod +x "$work/bin/$tool"
+done
+
+check() {
+    local style=$1 width=$2 run="$work/$1-$2"
+    mkdir -p "$run/config" "$run/run"
+    chmod 700 "$run/run"
+    env -u HYPRLAND_INSTANCE_SIGNATURE -u NIRI_SOCKET \
+    PATH="$work/bin:$PATH" XDG_RUNTIME_DIR="$run/run" XDG_CONFIG_HOME="$run/config" \
+    XDG_STATE_HOME="$run/state" XDG_CACHE_HOME="$run/cache" LITHIC_DESIGN="$style" LITHIC_MODE=dark \
+    STYLE_FAULTS_WIDTH="$width" QT_QPA_PLATFORM=offscreen QML_XHR_ALLOW_FILE_READ=1 \
+    QML2_IMPORT_PATH="$work/qml:$work:${QML2_IMPORT_PATH:-$HOME/.local/lib/qt6/qml}" \
+        timeout 150 qs -p "$work/hub/style-faults-probe.qml" >"$run/log" 2>&1 || true
+}
+
+failed=0
+for width in "${widths[@]}"; do
+    for style in "${styles[@]}"; do check "$style" "$width" & done
+    wait
+    for style in "${styles[@]}"; do
+        log="$work/$style-$width/log"
+        [[ -z ${STYLE_FAULTS_LOG:-} ]] || cp "$log" "$STYLE_FAULTS_LOG.$style-$width"
+        if ! grep -q "STYLE-FAULTS-DONE $style" "$log"; then
+            echo "style-faults: $style at $width px did not finish"
+            tail -20 "$log"
+            failed=1
+        elif grep -q "STYLE-FAULT " "$log"; then
+            grep -oE "STYLE-FAULT .*" "$log" | sed "s/^STYLE-FAULT/$width px/"
+            failed=1
+        fi
+    done
+done
+((failed == 0)) || exit 1
+echo "style-faults: no words overlap, spill, are cut off or leave their shape in ${styles[*]} at ${widths[*]} px"

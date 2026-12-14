@@ -64,7 +64,9 @@ func runOpen(args []string) error {
 	if len(args) != 1 || !storeSection(args[0]) {
 		return fmt.Errorf("open needs a valid section")
 	}
-	cmd := exec.Command("ryostore-app", "--open", args[0])
+	// the store app has no option for a section and quits on one it does not know, so every
+	// section opens its front page
+	cmd := exec.Command("ryostore-app")
 	cmd.Stderr = os.Stderr
 	if err := cmd.Start(); err != nil {
 		return fmt.Errorf("start ryostore-app: %w", err)

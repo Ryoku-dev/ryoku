@@ -24,7 +24,7 @@ Item {
         anchors.rightMargin: Math.round(QsLook.tileGap * root.s)
         height: parent.height
 
-        RowPlane {
+        PagePlane {
             id: plane
             anchors.fill: parent
             s: root.s

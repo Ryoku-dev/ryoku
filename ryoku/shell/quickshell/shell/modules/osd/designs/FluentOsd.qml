@@ -32,7 +32,7 @@ Item {
     readonly property var planes: Lithic.planes("fluent")
     readonly property real pad: 16 * root.u
     readonly property real cardWidth: root.textual
-        ? Math.round(Math.max(160 * root.u, Math.min(320 * root.u, layoutName.implicitWidth + 58 * root.u)))
+        ? Math.ceil(Math.max(160 * root.u, Math.min(420 * root.u, layoutName.implicitWidth + 58 * root.u)))
         : Math.round(196 * root.u)
     readonly property real cardHeight: Math.round(48 * root.u)
     readonly property real hairline: Math.max(1, Math.round(root.u))

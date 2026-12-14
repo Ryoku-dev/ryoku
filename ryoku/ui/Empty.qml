@@ -1,45 +1,29 @@
 import QtQuick
-import Ryoku.Ui.Singletons
+import Lithic as L
 
-// The empty state as a plate: the reference sheet's ring ornament around 空,
-// the kanji for emptiness, over the caption. An empty zone is dressed, never
-// a bare line of mono floating in a void.
+// what stands where a list has nothing to show
 Column {
     id: empty
 
     property string caption: ""
 
-    spacing: Tokens.s3
+    spacing: L.LithicTokens.space.s3
 
-    Item {
-        width: 116
-        height: 116
+    L.Glyph {
         anchors.horizontalCenter: parent.horizontalCenter
-        Motif { anchors.fill: parent; kind: "rings"; strength: 0.14 }
-        Text {
-            anchors.centerIn: parent
-            text: UiPreferences.text("空", "")
-            color: Tokens.inkDim
-            font.family: Tokens.jp
-            font.pixelSize: 42
-        }
+        name: "inbox"
+        size: L.Lithic.styleOf(empty).size.emptyIcon
+        width: size
+        height: size
+        ink: L.Lithic.fg3
     }
-    Text {
+    L.Label {
         anchors.horizontalCenter: parent.horizontalCenter
-        text: "// EMPTY_"
-        color: Tokens.inkDim
-        font.family: Tokens.mono
-        font.pixelSize: 10
-        font.letterSpacing: 1.4
-    }
-    Text {
-        anchors.horizontalCenter: parent.horizontalCenter
-        width: Math.min(implicitWidth, 380)
+        width: Math.min(implicitWidth, 380, empty.parent ? empty.parent.width : 380)
         horizontalAlignment: Text.AlignHCenter
         text: empty.caption
-        color: Tokens.inkMuted
-        font.family: Tokens.ui
-        font.pixelSize: Tokens.fSmall
+        inkRole: "fg2"
         wrapMode: Text.WordWrap
+        elide: Text.ElideNone
     }
 }

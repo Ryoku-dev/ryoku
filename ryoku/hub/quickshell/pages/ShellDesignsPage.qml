@@ -133,11 +133,10 @@ Item {
         var c = choices.card(id);
         if (!c)
             return;
-        // Install bar installs a split install's bar, then uses it
-        if (action === "use" || action === "installbar")
+        if (action === "use")
             choices.use(id);
-        else if (action === "install" || action === "update")
-            choices.install(id, action);
+        else if (action === "update")
+            choices.update(id);
         else if (action === "settings")
             choices.openOwnWindow(c);
         else if (action === "options")
@@ -276,7 +275,7 @@ Item {
             Label {
                 width: parent.width
                 visible: root.presetItems.length === 0
-                text: I18n.tr("None of your subshells brings presets yet. Install one that does to see them here.")
+                text: I18n.tr("None of your subshells brings presets.")
                 typeRole: "detail"
                 inkRole: "fg3"
                 wrapMode: Text.Wrap

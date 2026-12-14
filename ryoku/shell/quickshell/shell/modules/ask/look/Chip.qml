@@ -26,7 +26,10 @@ Shape {
 
     signal clicked()
 
-    cutSize: Look.cutRow
+    part: "button"
+    partTo: "buttonPress"
+    morph: tap.pressed ? 1 : 0
+    ChiselNumberBehavior on morph { duration: Lithic.style.motion.press }
     implicitHeight: Math.round(28 * root.s)
     implicitWidth: Math.ceil(label.implicitWidth + root.inset * 2)
     height: implicitHeight

@@ -64,6 +64,18 @@ Item {
         dialog.close();
     }
 
+    // the menu is as wide as its longest row, so a label never gives way to its shortcut
+    readonly property real _widest: {
+        const size = Lithic.style.size;
+        return Math.max(0, ...host.rows.filter(row => !row.divider).map(row => Math.ceil(size.menuInset * 2
+            + size.menuIcon + size.menuIconGap + labelMetrics.advanceWidth(row.label || "")
+            + (row.shortcut ? size.menuShortcutGap + shortcutMetrics.advanceWidth(row.shortcut) : 0)) + 1));
+    }
+    FontMetrics { id: labelMetrics; font: labelFace.font }
+    FontMetrics { id: shortcutMetrics; font: shortcutFace.font }
+    Label { id: labelFace; visible: false; typeRole: "label" }
+    Label { id: shortcutFace; visible: false; typeRole: "monoSm" }
+
     function _activate(index, inSub) {
         const entry = (inSub ? host.subRows : host.rows)[index];
         if (!entry || entry.divider || entry.disabled)
@@ -81,7 +93,7 @@ Item {
     function _openSub(index, fromKeys) {
         let offset = menu.topPadding;
         for (let i = 0; i < index; ++i)
-            offset += host.rows[i].divider ? LithicTokens.size.hairline : LithicTokens.size.menuItem;
+            offset += host.rows[i].divider ? LithicTokens.size.hairline : Lithic.style.size.menuItem;
         subAnchor.x = pop.x;
         subAnchor.y = pop.y + offset;
         subAnchor.width = pop.width;
@@ -121,7 +133,7 @@ Item {
 
         Menu {
             id: menu
-            menuWidth: LithicTokens.size.menuWidthMin + LithicTokens.size.menuIcon * 2
+            menuWidth: Math.max(Lithic.style.size.menuWidthMin + Lithic.style.size.menuIcon * 2, host._widest)
             items: host.rows
             onTriggered: index => host._activate(index, false)
             Keys.onRightPressed: {
@@ -134,7 +146,7 @@ Item {
 
     Item {
         id: subAnchor
-        height: LithicTokens.size.menuItem
+        height: Lithic.style.size.menuItem
     }
 
     // Its own parent, so opening it does not close the menu it belongs to.
@@ -149,7 +161,7 @@ Item {
 
             Menu {
                 id: subMenu
-                menuWidth: LithicTokens.size.menuWidthMin
+                menuWidth: Lithic.style.size.menuWidthMin
                 items: host.subRows
                 onTriggered: index => host._activate(index, true)
                 Keys.onLeftPressed: sub.close()

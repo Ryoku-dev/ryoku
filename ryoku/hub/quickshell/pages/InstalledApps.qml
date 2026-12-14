@@ -4,12 +4,11 @@ import Ryoku.Ui.Singletons
 import "../Singletons"
 import "../components"
 import "../components/installed-apps"
-import "../components/launcher"
 import "../components/installed-apps/apps.js" as Apps
 import "../schema/installed-apps.js" as Schema
 
-// every app on this computer with the space it takes: Ryoku's own pinned on top, a chart of
-// the space, and the list to sort, group, filter, keep out of app search or remove
+// the apps on this computer with the space they take: a chart of the space, and the list to
+// sort, group, filter, keep out of app search or remove. Ryoku's own have a page of their own
 Item {
     id: root
 
@@ -18,12 +17,8 @@ Item {
     property string pendingRow: ""
 
     readonly property var store: Changes.stores["installed-apps"] || null
-    readonly property var hiddenBind: ({ store: "launcher", key: "hiddenApps" })
-    readonly property var hidden: {
-        var v = Changes.value(root.hiddenBind);
-        return Array.isArray(v) ? v : [];
-    }
-    readonly property bool canHide: styles.ready && styles.supports("hiddenApps")
+    readonly property alias hidden: search.hidden
+    readonly property alias canHide: search.canHide
 
     // how the list reads: a source filter ("all" or a kind), words, the order, grouping
     property string kind: "all"
@@ -32,7 +27,6 @@ Item {
     property bool bySize: true
     // a removal running in a terminal window (the AUR): its app's name, until the window closes
     property string terminalApp: ""
-    property string doneText: ""
     // the app whose removal plan is being read, and one that other packages need: { id, names }
     property string planningId: ""
     property var blocked: null
@@ -80,37 +74,8 @@ Item {
         return lines.join("\n");
     }
 
-    function ryokuDetail(app, shown) {
-        var lines = app.summary !== "" ? [I18n.tr(app.summary)] : [];
-        if (!app.installed) {
-            lines.push(I18n.tr("Not installed"));
-            return lines.join("\n");
-        }
-        var facts = [];
-        if (app.version !== "")
-            facts.push(I18n.tr("Version %1").arg(app.version));
-        if (app.bytes > 0)
-            facts.push(root.size(app.bytes));
-        if (app.builtin)
-            facts.push(I18n.tr("Part of Ryoku"));
-        if (!shown && app.desktopId !== "")
-            facts.push(I18n.tr("Out of app search"));
-        if (facts.length > 0)
-            lines.push(facts.join(" · "));
-        if (app.update)
-            lines.push(app.channel === "prerelease"
-                ? I18n.tr("Version %1, a preview release, is ready to install").arg(app.latest)
-                : I18n.tr("Version %1 is ready to install").arg(app.latest));
-        return lines.join("\n");
-    }
-
     function setShown(app, shown) {
-        Changes.set(root.hiddenBind, Apps.withHidden(root.hidden, app.id, !shown), "Hidden apps", root.pageId,
-            (shown ? I18n.tr("%1 shows in app search") : I18n.tr("%1 is out of app search")).arg(app.name));
-    }
-
-    function openStore(route) {
-        Spawn.runApp(Schema.store(route), { label: "ryostore" });
+        search.setShown(app, shown);
     }
 
     // Remove first reads the plan as you: a package others need is never offered for removal,
@@ -148,7 +113,6 @@ Item {
             text += " " + I18n.tr("A terminal window opens to remove it with your password.");
         else if (how.argv[0] === "pkexec")
             text += " " + I18n.tr("Settings asks for an administrator's password the first time.");
-        text += " " + I18n.tr("You can install it again from RyoStore.");
         root.hub.confirm({
             title: I18n.tr("Remove %1?").arg(app.name),
             text: text,
@@ -165,19 +129,6 @@ Item {
                 root.store.remove(app.id);
             }
         });
-    }
-
-    function askRyoku(app) {
-        root.hub.confirm({
-            title: I18n.tr("Remove %1?").arg(app.name),
-            text: (app.checkout ? I18n.tr("%1 is removed from this account.").arg(app.name)
-                : (app.bytes > 0
-                    ? I18n.tr("%1 is removed from this computer, and %2 is free again.").arg(app.name).arg(root.size(app.bytes))
-                    : I18n.tr("%1 is removed from this computer.").arg(app.name))
-                    + " " + I18n.tr("Settings asks for an administrator's password the first time."))
-                + " " + (app.id === "ryoni" ? I18n.tr("Your workspace and settings stay on this computer.") : I18n.tr("You can install it again here.")),
-            actionText: I18n.tr("Remove")
-        }, () => root.store.changeRyoku(app.id, "remove"));
     }
 
     // the lists load after the page; a section landed on before then would scroll to the wrong place
@@ -201,37 +152,14 @@ Item {
     }
 
     Component.onCompleted: {
-        Changes.ensureStore("launcher", Qt.resolvedUrl("../components/launcher/LauncherStore.qml"));
         Changes.ensureStore("installed-apps", Qt.resolvedUrl("../components/installed-apps/InstalledAppsStore.qml"));
         if (root.store)
             root.store.refresh();
     }
 
-    Connections {
-        target: root.store ? root.store.job : null
-        function onFinished(target, action, ok) {
-            if (!ok)
-                return;
-            var name = root.store.job.label;
-            if (action === "install")
-                root.doneText = I18n.tr("%1 was installed.").arg(name);
-            else if (action === "update" && (target === "ryoku:ryotunes" || target === "ryoku:ryoport"))
-                root.doneText = I18n.tr("%1 was updated. If it is running, quit and reopen it.").arg(name);
-            else
-                root.doneText = action === "update" ? I18n.tr("%1 is up to date.").arg(name) : I18n.tr("%1 was removed.").arg(name);
-            doneTimer.restart();
-        }
-    }
-    Timer {
-        id: doneTimer
-        interval: 8000
-        onTriggered: root.doneText = ""
-    }
-
-    // what the launcher in use offers: a launcher that cannot hide apps shows every one
-    LauncherStyles {
-        id: styles
-        visible: false
+    AppSearch {
+        id: search
+        pageId: root.pageId
     }
 
     SettingsPage {
@@ -242,41 +170,13 @@ Item {
         schema: root.schema
         stateLine: root.store && root.store.appsLoaded && root.store.appsError === "" && !root.store.gpkOld
             ? I18n.tr("%1 apps, %2 in all").arg(root.space.apps).arg(root.size(root.space.total)) : ""
-        bodies: ({ ryoku: ryokuBody, space: spaceBody, apps: appsBody })
+        bodies: ({ space: spaceBody, apps: appsBody })
         onLayoutChanged: {
             if (root.pendingRow !== "") {
                 var id = root.pendingRow;
                 root.pendingRow = "";
                 Qt.callLater(root.focusRow, id);
             }
-        }
-    }
-
-    component ErrorLine: Row {
-        id: errorLine
-        property string text: ""
-        signal retry()
-        width: parent ? parent.width : 0
-        visible: errorLine.text.length > 0
-        spacing: LithicTokens.space.s3
-
-        Label {
-            anchors.verticalCenter: parent.verticalCenter
-            width: Math.min(implicitWidth, errorLine.width - retryPlaque.width - errorLine.spacing)
-            text: errorLine.text
-            typeRole: "detail"
-            ink: Lithic.jasper
-            wrapMode: Text.Wrap
-            elide: Text.ElideNone
-        }
-        Plaque {
-            id: retryPlaque
-            anchors.verticalCenter: parent.verticalCenter
-            kind: "quiet"
-            small: true
-            glyph: "refresh"
-            text: I18n.tr("Retry")
-            onClicked: errorLine.retry()
         }
     }
 
@@ -294,7 +194,7 @@ Item {
             text: (root.store && root.store.gpkHave !== ""
                 ? I18n.tr("Listing your apps needs gpk 0.7.0, and this computer has gpk %1.").arg(root.store.gpkHave)
                 : I18n.tr("Listing your apps needs gpk 0.7.0, and this computer has an older one."))
-                + " " + I18n.tr("It comes with the next Ryoku update: open Updates, or run ryoku update in a terminal. Ryoku's own apps are above.")
+                + " " + I18n.tr("It comes with the next Ryoku update: open Updates, or run ryoku update in a terminal. Ryoku's own apps are on their own page.")
             typeRole: "body"
             inkRole: "fg2"
             wrapMode: Text.Wrap
@@ -311,44 +211,12 @@ Item {
         }
     }
 
-    component LoadingLine: Row {
-        property string text: ""
-        property bool active: false
-        visible: active
-        spacing: LithicTokens.space.s2
-        Working {
-            anchors.verticalCenter: parent.verticalCenter
-            active: parent.active
-        }
-        Label {
-            anchors.verticalCenter: parent.verticalCenter
-            text: parent.text
-            typeRole: "detail"
-        }
-    }
-
     component QuietLine: Label {
         width: parent ? parent.width : 0
         typeRole: "body"
         inkRole: "fg2"
         wrapMode: Text.Wrap
         elide: Text.ElideNone
-    }
-
-    // names the column of switches at the rows' right edge
-    component ColumnHead: Item {
-        width: parent ? parent.width : 0
-        height: head.implicitHeight + LithicTokens.space.s2
-        Label {
-            id: head
-            anchors.right: parent.right
-            anchors.top: parent.top
-            text: I18n.tr("In app search")
-            typeRole: "caption"
-            inkRole: "fg3"
-            font.capitalization: Font.AllUppercase
-            font.letterSpacing: 1.2
-        }
     }
 
     // a figure over its name, as Home sets its readings; it counts up once as it arrives
@@ -371,7 +239,7 @@ Item {
             id: count
             target: reading
             property: "shown"
-            duration: LithicTokens.motion.countUp
+            duration: Lithic.style.motion.countUp
             easing.type: Easing.BezierSpline
             easing.bezierCurve: Lithic.curve
         }
@@ -384,39 +252,6 @@ Item {
             text: reading.label
             typeRole: "caption"
             inkRole: "fg2"
-        }
-    }
-
-    Component {
-        id: ryokuBody
-        Column {
-            spacing: LithicTokens.space.s2
-
-            ErrorLine {
-                text: root.store.ryokuError
-                onRetry: root.store.refresh()
-            }
-            LoadingLine {
-                active: !root.store.ryokuLoaded
-                text: I18n.tr("Looking for Ryoku's apps")
-            }
-            Slab {
-                width: parent.width
-                visible: root.store.ryoku.length > 0
-
-                Column {
-                    width: parent.width
-                    ColumnHead {}
-                    Repeater {
-                        model: root.store.ryoku
-                        delegate: RyokuAppRow {
-                            required property var modelData
-                            app: modelData
-                            host: root
-                        }
-                    }
-                }
-            }
         }
     }
 
@@ -520,25 +355,8 @@ Item {
                 text: I18n.tr("Removing %1 in a terminal window").arg(root.terminalApp)
             }
 
-            // the last removal or update that went well, for a few seconds
-            Row {
-                spacing: LithicTokens.space.s2
-                opacity: root.doneText !== "" ? 1 : 0
-                visible: opacity > 0
-                Behavior on opacity {
-                    NumberAnimation { duration: Tone.move; easing.type: Easing.OutCubic }
-                }
-                Glyph {
-                    anchors.verticalCenter: parent.verticalCenter
-                    name: "check"
-                    size: 16
-                    ink: Lithic.jade
-                }
-                Label {
-                    anchors.verticalCenter: parent.verticalCenter
-                    text: root.doneText
-                    typeRole: "detail"
-                }
+            DoneLine {
+                job: root.store.job
             }
 
             Filters {
@@ -597,7 +415,7 @@ Item {
             }
 
             QuietLine {
-                visible: root.store.appsLoaded && !root.canHide && styles.ready && root.listed.length > 0
+                visible: root.store.appsLoaded && !root.canHide && search.ready && root.listed.length > 0
                 text: I18n.tr("The launcher in use cannot leave apps out, so every app shows in app search. Another launcher can, in App launcher.")
             }
 
@@ -609,7 +427,7 @@ Item {
             }
             QuietLine {
                 visible: root.store.appsLoaded && root.store.appsError === "" && !root.store.gpkOld && root.listed.length === 0
-                text: I18n.tr("No apps yet. Get some from RyoStore, below.")
+                text: I18n.tr("No apps yet.")
             }
 
             Repeater {

@@ -27,7 +27,7 @@ CutRect {
     implicitWidth: content.implicitWidth + LithicTokens.space.s3
     implicitHeight: 22
 
-    ChiselColorBehavior on fill { duration: LithicTokens.motion.select }
+    ChiselColorBehavior on fill { duration: Lithic.style.motion.select }
 
     Row {
         id: content
@@ -44,7 +44,7 @@ CutRect {
             RotationAnimator on rotation {
                 from: 0
                 to: 360
-                duration: LithicTokens.motion.working
+                duration: Lithic.style.motion.working
                 loops: Animation.Infinite
                 running: chip.spinning && chip.visible && !Lithic.reduceMotion
             }

@@ -197,7 +197,7 @@ Item {
                         Shape {
                             anchors.fill: parent
                             s: root.s
-                            cutSize: Look.cutRow
+                            part: "row"
                             fill: row.chosen ? Look.plate : hover.hovered ? Look.hover : "transparent"
                             strokeColor: row.chosen ? Look.plateStroke : "transparent"
                             strokeWidth: row.chosen ? 1 : 0
@@ -226,7 +226,7 @@ Item {
                                     id: cap
                                     required property string modelData
                                     s: root.s
-                                    cutSize: Look.cutToken
+                                    part: "key"
                                     width: capText.implicitWidth + Math.round(8 * root.s)
                                     height: Math.round(19 * root.s)
                                     fill: Look.cap

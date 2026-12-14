@@ -14,7 +14,7 @@ Item {
     }
 
     Process {
-        command: ["ryostore", "catalog", "--category", "subshells"]
+        command: ["ryostore", "catalog", "--category", "subshells", "--installed"]
         running: true
         stdout: StdioCollector { onStreamFinished: root.subshells = root.parse(this.text) }
     }

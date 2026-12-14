@@ -27,17 +27,19 @@ root=pathlib.Path(os.environ['HUB_CATALOGUE_FIXTURE'])
 args=sys.argv[1:]
 with (root/'commands').open('a') as f: f.write(json.dumps(args)+'\n')
 if args[0]=='install':
-    assert args==['install','subshells','new-shell'], args
-    (root/'installed').touch()
+    assert args==['install','subshells','paper'], args
+    (root/'updated').touch()
     sys.exit(0)
 assert args[0]=='catalog', args
-category=args[-1]
+assert args[1]=='--category' and args[3:]==['--installed'], args
+category=args[2]
 items=[]
 if category=='subshells':
     for item, part, paused in [('paper','paper-dock',False),('new-shell','new-dock',False),('paused','paused-dock',True)]:
         shots=[str(root/'preview.svg'),str(root/'preview.svg')]
-        items.append(dict(id=item, category=category,name=item.title(),version='1.0.0',
-            installed=item=='paper' or item=='new-shell' and (root/'installed').exists(),downloadPaused=paused,
+        items.append(dict(id=item, category=category,name=item.title(),version='1.1.0',installed=True,
+            installedVersion='1.1.0' if (root/'updated').exists() else '1.0.0',
+            updateAvailable=item=='paper' and not (root/'updated').exists(),downloadPaused=paused,
             downloadPauseReason='Native review pending' if paused else '',provides={'dock':[part]},
             previews=[dict(kind='dock',id=part,name=part.title(),screenshots=shots)]))
 print(json.dumps(dict(categories=[dict(id=category)],items=items)))
@@ -59,4 +61,4 @@ if ! grep -q HUB-CATALOGUE-PASS "$work/log" || grep -Eq ' ERROR|TypeError|Refere
     sed -n '1,80p' "$work/log"
     exit 1
 fi
-printf 'hub-catalogue-probe: search, isolated component selection/install, gates, modal pass\n'
+printf 'hub-catalogue-probe: search, isolated component selection/update, gates, modal pass\n'

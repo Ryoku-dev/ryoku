@@ -303,8 +303,8 @@ ColumnLayout {
                     divider: true
                     label: presetItem.presetName
                     desc: root.presetSummary(presetItem.modelData)
-                    value: presetItem.selected ? Translation.tr("ACTIVE")
-                        : presetItem.applying ? Translation.tr("APPLYING") : ""
+                    value: presetItem.selected ? Translation.tr("Active")
+                        : presetItem.applying ? Translation.tr("Applying") : ""
                     changed: presetItem.selected
                     enabled: root.applyingPreset === ""
                         && !MaterialThemeLoader.busy
@@ -317,7 +317,7 @@ ColumnLayout {
                         Ui.IconBtn {
                             width: Tokens.s6
                             height: Tokens.s6
-                            glyph: "✓"
+                            glyph: "check"
                             armed: !presetItem.selected
                             onAct: root.applyPreset(presetItem.presetName)
                             HoverHandler { id: applyHover }
@@ -330,7 +330,7 @@ ColumnLayout {
                         Ui.IconBtn {
                             width: Tokens.s6
                             height: Tokens.s6
-                            glyph: "✎"
+                            glyph: "edit"
                             onAct: root.beginRename(presetItem.presetName)
                             HoverHandler { id: renameHover }
                             StyledToolTip {
@@ -342,7 +342,7 @@ ColumnLayout {
                         Ui.IconBtn {
                             width: Tokens.s6
                             height: Tokens.s6
-                            glyph: "×"
+                            glyph: "close"
                             onAct: root.deletePreset(presetItem.presetName)
                             HoverHandler { id: deleteHover }
                             StyledToolTip {
@@ -376,7 +376,7 @@ ColumnLayout {
                 Ui.IconBtn {
                     Layout.preferredWidth: Tokens.s6
                     Layout.fillHeight: true
-                    glyph: "×"
+                    glyph: "close"
                     onAct: root.cancelRename()
                     HoverHandler { id: cancelRenameHover }
                     StyledToolTip {
@@ -388,7 +388,7 @@ ColumnLayout {
                 Ui.IconBtn {
                     Layout.preferredWidth: Tokens.s6
                     Layout.fillHeight: true
-                    glyph: "✓"
+                    glyph: "check"
                     armed: root.cleanName(renameField.text) !== ""
                     onAct: root.commitRename()
                     HoverHandler { id: saveRenameHover }

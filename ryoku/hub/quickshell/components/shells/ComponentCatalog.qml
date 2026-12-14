@@ -5,7 +5,7 @@ import "../../ShellIndex.js" as ShellIndex
 import "../../registry/registry.js" as Registry
 import "components.js" as Parts
 
-// the parts of one kind every subshell offers; the kind's row in the shells
+// the installed parts of one kind, from every subshell; the kind's row in the shells
 // index says what it is called and which setting chooses it
 Item {
     id: root
@@ -76,20 +76,16 @@ Item {
         if (isBusy(c)) return root.packages.busyText(root.packages.busyVerb);
         if (isCurrent(c)) return I18n.tr("In use");
         if (updatable(c)) return I18n.tr("Update available");
-        return wearable(c) ? I18n.tr("Installed") : I18n.tr("Available in RyoStore");
+        return I18n.tr("Installed");
     }
-    // what this part alone would download, from the catalogue's parts summary
-    function sizeOf(c) { return c && !c.componentInstalled && root.packages ? root.packages.sizeText(c.partBytes) : ""; }
     function actionText(action) { return root.packages ? root.packages.actionText(action) : ""; }
     function applyNote(error) {
         return I18n.tr("%1 did not change: %2. Your choice is saved.").arg(I18n.tr(root.title)).arg(String(error).replace(/[.\s]+$/, ""));
     }
     function screenshots(c) { return c ? c.screenshots || [] : []; }
-    function install(id, verb) {
+    function update(id) {
         var c = card(id);
-        if (!c || !root.packages || blockedReason(c)) return;
-        // an update refetches what the item has installed; an install adds this part alone
-        root.packages.install(c.ownerId, verb, verb === "update" ? [] : [c.partKey]);
+        if (c && root.packages && !blockedReason(c)) root.packages.update(c.ownerId);
     }
     function remove(id) {
         var c = card(id);

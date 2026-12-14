@@ -121,6 +121,7 @@ GameBarCard {
             spacing: 6 * card.s
 
             IconPlaque {
+                anchors.verticalCenter: parent.verticalCenter
                 small: true
                 kind: "quiet"
                 glyph: "skip_previous"
@@ -130,6 +131,7 @@ GameBarCard {
             }
 
             IconPlaque {
+                anchors.verticalCenter: parent.verticalCenter
                 kind: "gold"
                 glyph: Media.playing ? "pause" : "play_arrow"
                 enabled: card.present
@@ -138,6 +140,7 @@ GameBarCard {
             }
 
             IconPlaque {
+                anchors.verticalCenter: parent.verticalCenter
                 small: true
                 kind: "quiet"
                 glyph: "skip_next"
@@ -147,6 +150,7 @@ GameBarCard {
             }
 
             IconPlaque {
+                anchors.verticalCenter: parent.verticalCenter
                 small: true
                 kind: card.lyricsOpen ? "tonal" : "quiet"
                 glyph: "lyrics"

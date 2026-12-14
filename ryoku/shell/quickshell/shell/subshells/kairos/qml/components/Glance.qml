@@ -154,12 +154,12 @@ Item {
                     name: spec.icon
                     size: 22
                     filled: spec.active
-                    color: spec.active ? Md.onAccent : Md.ink
+                    color: spec.active ? Md.inkOnAccent : Md.ink
                 }
                 StateLayer {
                     id: hit
                     radius: body.radius
-                    tint: spec.active ? Md.onAccent : Md.ink
+                    tint: spec.active ? Md.inkOnAccent : Md.ink
                     onActivated: spec.toggle()
                     onSecondary: spec.open()
                 }

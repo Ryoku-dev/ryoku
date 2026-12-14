@@ -243,7 +243,7 @@ func diskTable() string {
 
 func desktopBody() string {
 	var body strings.Builder
-	body.WriteString("## Acting on this desktop\n\nUse the linked `ryoku` skill and name the GUI path before its command fallback. Run `ryoku owner <path>` before editing config.\n\n")
+	body.WriteString("## Acting on this desktop\n\nUse the linked `ryoku` skill, or `ryoku-styles` to draw UI, and name the GUI path before its command fallback. Run `ryoku owner <path>` before editing config.\n\n")
 	body.WriteString("## GUI map\n\n| Want to change | Open | Command |\n|---|---|---|\n")
 	for _, row := range [][3]string{
 		{"Wallpaper and palette", "Wallpaper picker; Ryoku Settings > Appearance > Wallpaper & colours", "`ryogami wallpaper ui`"},

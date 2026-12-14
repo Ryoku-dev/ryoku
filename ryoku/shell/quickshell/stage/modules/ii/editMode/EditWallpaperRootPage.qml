@@ -225,7 +225,7 @@ StyledFlickable {
                     horizontalAlignment: Text.AlignHCenter
                     verticalAlignment: Text.AlignVCenter
                     text: "photo_library"
-                    iconSize: Appearance.font.pixelSize.larger
+                    iconSize: 18
                     color: Appearance.colors.colOnPrimary
                 }
 

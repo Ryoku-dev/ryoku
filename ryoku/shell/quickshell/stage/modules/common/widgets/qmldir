@@ -20,7 +20,6 @@ StyledImage 1.0 StyledImage.qml
 StyledListView 1.0 StyledListView.qml
 StyledRectangularShadow 1.0 StyledRectangularShadow.qml
 StyledScrollBar 1.0 StyledScrollBar.qml
-StyledSwitch 1.0 StyledSwitch.qml
 StyledText 1.0 StyledText.qml
 StyledTextContextMenu 1.0 StyledTextContextMenu.qml
 StyledTextContextMenuLoader 1.0 StyledTextContextMenuLoader.qml

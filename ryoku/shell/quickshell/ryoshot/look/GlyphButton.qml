@@ -44,7 +44,7 @@ Item {
         : root.hovered ? (root.danger ? (Look.fluent ? Look.alert : Lithic.alpha(Look.alert, 0.16)) : Look.hover)
         : Lithic.alpha(Look.hover, 0)
     readonly property color inkNow: root.checked ? root.checkedInk
-        : root.danger && root.hovered ? (Look.fluent ? Look.onAlert : Look.alert)
+        : root.danger && root.hovered ? (Look.fluent ? Look.alertInk : Look.alert)
         : root.hovered ? Look.fg
         : root.ink
 

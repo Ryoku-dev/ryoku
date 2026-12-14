@@ -13,7 +13,7 @@ Item {
 
     implicitWidth: field.implicitWidth
     implicitHeight: field.implicitHeight
-    width: LithicTokens.size.settingsControlMax
+    width: Lithic.style.size.settingsControlMax
 
     PathField {
         id: field

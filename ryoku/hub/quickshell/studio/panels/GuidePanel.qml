@@ -182,16 +182,16 @@ Item {
 
                                     CutRect {
                                         width: parent.width
-                                        height: Math.min(420, codeFlick.contentHeight + 2 * LithicTokens.size.textFieldInset)
+                                        height: Math.min(420, codeFlick.contentHeight + 2 * Lithic.style.size.textFieldInset)
                                         cut: LithicTokens.cut.mid
                                         fill: Lithic.field
                                         strokeColor: Lithic.edge
-                                        strokeWidth: LithicTokens.size.hairline
+                                        strokeWidth: Lithic.style.size.hairline
 
                                         Flickable {
                                             id: codeFlick
                                             anchors.fill: parent
-                                            anchors.margins: LithicTokens.size.textFieldInset
+                                            anchors.margins: Lithic.style.size.textFieldInset
                                             contentWidth: width
                                             contentHeight: code.implicitHeight
                                             boundsBehavior: Flickable.StopAtBounds

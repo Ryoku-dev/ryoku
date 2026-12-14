@@ -2,6 +2,7 @@ package vault
 
 import (
 	"errors"
+	"io/fs"
 	"os"
 	"path/filepath"
 	"strings"
@@ -40,7 +41,8 @@ never assume.
 - ` + "`logs.md`" + ` gives the exact log command for each subsystem.
 - ` + "`user.md`" + ` records where this user's config differs from the shipped baseline.
 - ` + "`ryoku-repo.md`" + ` is the source-tree map shipped with Ryoku.
-- ` + "`wiki/`" + ` is the shipped read-only guide set.
+- ` + "`wiki/`" + ` is the shipped read-only guide set; ` + "`wiki/styles/`" + ` has the pages of the
+  four styles (a source checkout has them in ` + "`docs/`" + `).
 - ` + "`memory/`" + ` and ` + "`journal/`" + ` belong to users and agents. Keep durable learned facts
   in memory and dated work notes in ` + "`journal/YYYY-MM-DD.md`" + `.
 - ` + "`memory/rashin/`" + ` is what Rashin remembers of the user and their projects, one fact
@@ -52,8 +54,9 @@ never assume.
 Generated text between the ` + "`ryoku-vault:generated`" + ` markers is replaced by
 ` + "`ryoku vault refresh`" + `. Keep personal prose outside those fences. Never undo a
 change listed in ` + "`user.md`" + ` unless the user asks. Use the linked ` + "`ryoku`" + ` skill
-for desktop changes, answer GUI-first, and change state through the owning command rather
-than editing generated or shipped files.
+for desktop changes and ` + "`ryoku-styles`" + ` to draw UI in Ryoku's four styles, answer
+GUI-first, and change state through the owning command rather than editing generated or
+shipped files.
 
 Rashin is optional. When it is on, ` + "`rashin search`" + `, ` + "`rashin find`" + `,
 ` + "`rashin def`" + `, ` + "`rashin outline`" + ` and ` + "`rashin references`" + ` provide cited code
@@ -126,36 +129,46 @@ func syncWiki() error {
 	if err := os.MkdirAll(destination, 0o755); err != nil {
 		return err
 	}
-	entries, err := os.ReadDir(source)
-	if err != nil {
-		return err
-	}
-	keep := make(map[string]bool, len(entries))
-	for _, entry := range entries {
-		if entry.IsDir() || !strings.HasSuffix(entry.Name(), ".md") {
-			continue
-		}
-		data, err := os.ReadFile(filepath.Join(source, entry.Name()))
+	keep := map[string]bool{}
+	err := walkWiki(source, func(name string) error {
+		data, err := os.ReadFile(filepath.Join(source, name))
 		if err != nil {
 			return err
 		}
-		keep[entry.Name()] = true
-		if err := atomicWrite(filepath.Join(destination, entry.Name()), data, 0o644); err != nil {
-			return err
-		}
-	}
-	current, err := os.ReadDir(destination)
+		keep[name] = true
+		return atomicWrite(filepath.Join(destination, name), data, 0o644)
+	})
 	if err != nil {
 		return err
 	}
-	for _, entry := range current {
-		if !entry.IsDir() && strings.HasSuffix(entry.Name(), ".md") && !keep[entry.Name()] {
-			if err := os.Remove(filepath.Join(destination, entry.Name())); err != nil {
-				return err
-			}
+	return walkWiki(destination, func(name string) error {
+		if keep[name] {
+			return nil
 		}
+		return os.Remove(filepath.Join(destination, name))
+	})
+}
+
+// walkWiki calls visit with the path below root of every page, and of every style file the
+// style pages quote. NixOS links the whole folder into its profile, and WalkDir follows no link.
+func walkWiki(root string, visit func(name string) error) error {
+	root, err := filepath.EvalSymlinks(root)
+	if err != nil {
+		return err
 	}
-	return nil
+	return filepath.WalkDir(root, func(path string, entry fs.DirEntry, err error) error {
+		if err != nil || entry.IsDir() {
+			return err
+		}
+		name, err := filepath.Rel(root, path)
+		if err != nil {
+			return err
+		}
+		if strings.HasSuffix(name, ".md") || strings.HasPrefix(name, "styles/") && strings.HasSuffix(name, ".json") {
+			return visit(name)
+		}
+		return nil
+	})
 }
 
 func atomicWrite(path string, data []byte, mode os.FileMode) error {

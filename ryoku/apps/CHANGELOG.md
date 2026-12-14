@@ -1,6 +1,8 @@
 # Changelog: ryoku/apps/
 
 ## Unreleased
+- `ryostore/`: **Open Ryostore opens the store again.** `ryostore open` passed the window an option it does not have, so it closed at once.
+- `ryostore/`: **Reading the catalogue takes about half the time**, and `ryostore catalog --category <c> --installed` lists only what this computer has, with pictures from the local cache.
 - The desktop catalogue now comes from `Ryoku-dev/ryostore`. Existing
   installations keep their receipts and custom catalogue settings.
 

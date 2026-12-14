@@ -13,27 +13,29 @@ Item {
     property bool hovered: false
     readonly property real inset: Math.round((QsLook.material ? 16 : QsLook.lithic ? 8 : 12) * root.s)
     readonly property real hairline: Math.max(1, Math.round(root.s))
-    readonly property real outerCut: (QsLook.material ? 9 : QsLook.adwaita ? QsLook.cardCut : Look.cutRow) * root.s
-    readonly property real innerCut: QsLook.material ? 1.6 * root.s : QsLook.adwaita ? 0 : root.outerCut
-    readonly property color rest: QsLook.material ? (root.selected ? Lithic.container : Lithic.field)
-        : QsLook.adwaita ? Look.card
+    readonly property color rest: QsLook.material ? (root.selected ? Lithic.paint("rowOn") : Lithic.field)
+        : QsLook.lithic ? "transparent"
         : QsLook.fluent && root.selected ? Look.plate
-        : "transparent"
+        : Look.card
     readonly property color plane: Qt.colorEqual(root.rest, "transparent")
         ? (root.hovered ? QsLook.hover : "transparent")
         : Lithic.mix(root.rest, QsLook.material && root.selected ? Lithic.containerInk : Lithic.fg,
             root.hovered ? (QsLook.adwaita ? 0.04 : 0.07) : 0)
 
     CutRect {
+        id: face
+        readonly property real outer: partCut("row", "") * root.s
+        readonly property real inner: partCut("rowInner", "") * root.s
         anchors.fill: parent
-        cutTopLeft: root.first ? root.outerCut : root.innerCut
-        cutTopRight: root.first ? root.outerCut : root.innerCut
-        cutBottomLeft: root.last ? root.outerCut : root.innerCut
-        cutBottomRight: root.last ? root.outerCut : root.innerCut
-        cut: 0
+        part: "row"
+        cut: face.outer
+        cutTopLeft: root.first ? face.outer : face.inner
+        cutTopRight: cutTopLeft
+        cutBottomLeft: root.last ? face.outer : face.inner
+        cutBottomRight: cutBottomLeft
         fill: root.plane
-        strokeColor: QsLook.fluent && root.selected ? Look.plateStroke : "transparent"
-        strokeWidth: QsLook.fluent && root.selected ? root.hairline : 0
+        strokeColor: !QsLook.fluent ? "transparent" : root.selected ? Look.plateStroke : Look.cardStroke
+        strokeWidth: root.hairline
         Behavior on fill {
             ColorAnimation { duration: QsLook.dur(QsLook.stateMs) }
         }

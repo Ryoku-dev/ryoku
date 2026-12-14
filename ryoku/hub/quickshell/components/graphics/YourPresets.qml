@@ -112,7 +112,7 @@ Column {
             implicitHeight: field.implicitHeight
             TextField {
                 id: field
-                width: Math.min(parent.width, LithicTokens.size.settingsControlMax)
+                width: Math.min(parent.width, Lithic.style.size.settingsControlMax)
                 label: I18n.tr("Name")
                 placeholderText: I18n.tr("Gaming, Quiet nights")
                 text: String((ed.item || {}).name || "")

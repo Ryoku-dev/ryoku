@@ -425,7 +425,7 @@ Item {
                 strokeWidth: (plane.isCut || plane.dropHere ? 3 : plane.hovered ? 2.5 : 1.5) * xray.counter
                 strokeColor: plane.isCut || plane.dropHere ? Lithic.gold
                     : plane.hovered ? Lithic.alpha(Lithic.fg, 0.8) : Lithic.alpha(Lithic.fg, 0.45)
-                ChiselColorBehavior on strokeColor { duration: LithicTokens.motion.hoverIn }
+                ChiselColorBehavior on strokeColor { duration: Lithic.style.motion.hoverIn }
             }
 
             // The plane's name, riding its corner (above the plates): the top
@@ -504,7 +504,7 @@ Item {
                     height: plate.rect ? Math.max(70 * xray.counter, plate.rect.height * xray.k) : 0
                     opacity: xray.dragId === plate.modelData && !xray.spatial ? 0.35 : 1
                     scale: plateTap.pressed ? 0.97 : plateHover.hovered ? 1.03 : 1
-                    Behavior on scale { NumberAnimation { duration: Lithic.duration(LithicTokens.motion.hoverIn); easing.type: Easing.OutCubic } }
+                    Behavior on scale { NumberAnimation { duration: Lithic.duration(Lithic.style.motion.hoverIn); easing.type: Easing.OutCubic } }
 
                     // The floating plate's shadow on the picture below.
                     Rectangle {
@@ -534,7 +534,7 @@ Item {
                             : Lithic.alpha(Lithic.fg, plane.isFloat ? 0.2 : 0.13)
                         strokeWidth: (plate.selected ? 3 : 1.5) * xray.counter
                         strokeColor: plate.selected ? Lithic.gold : Lithic.alpha(Lithic.fg, 0.55)
-                        ChiselColorBehavior on fill { duration: LithicTokens.motion.hoverIn }
+                        ChiselColorBehavior on fill { duration: Lithic.style.motion.hoverIn }
                     }
                     // The name wraps to two lines and then elides, inside the plate.
                     Column {

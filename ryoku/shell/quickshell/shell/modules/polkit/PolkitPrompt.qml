@@ -86,10 +86,11 @@ PanelWindow {
             L.CutRect {
                 id: plate
                 anchors.fill: parent
-                fill: L.Lithic.stone4
-                cut: L.LithicTokens.cut.large
+                part: "dialog"
+                shadow: "dialog"
+                fill: L.Lithic.paint("dialog")
                 strokeWidth: L.LithicTokens.size.hairline
-                strokeColor: L.Lithic.vein
+                strokeColor: L.Lithic.paint("dialogStroke")
             }
 
             Column {

@@ -162,7 +162,7 @@ Item {
         id: mini
         anchors.fill: parent
         radius: Theme.radius
-        color: cell.active ? Qt.alpha(Theme.brand, 0.08) : Theme.cardBot
+        color: cell.active ? Theme.lit(0.08) : Theme.cardBot
         border.width: (cell.active || cell.hot || cell.selected) ? 2 : 1
         border.color: cell.hot ? Theme.brand
             : cell.active ? Theme.brand
@@ -177,19 +177,25 @@ Item {
         // wallpaper backdrop: the real desktop background, cropped to the cell and
         // dimmed so the windows (and the number/icons) read on top. Backmost
         // child, above the flat fill. The add cell stays flat.
-        Image {
+        ClippingRectangle {
             anchors.fill: parent
             visible: !cell.isAdd && Config.wallpaper.length > 0
-            source: Config.wallpaper
-            fillMode: Image.PreserveAspectCrop
-            asynchronous: true
-            cache: true
-            smooth: true
-            sourceSize.width: Math.round(parent.width * 1.2)
-            opacity: cell.active ? 0.62 : 0.42
-            Behavior on opacity { NumberAnimation { duration: Motion.highlight } }
-            // a thin dim veil so bright wallpapers never wash out the previews.
-            Rectangle { anchors.fill: parent; color: Qt.rgba(0, 0, 0, 0.28) }
+            radius: Theme.radius
+            color: "transparent"
+
+            Image {
+                anchors.fill: parent
+                source: Config.wallpaper
+                fillMode: Image.PreserveAspectCrop
+                asynchronous: true
+                cache: true
+                smooth: true
+                sourceSize.width: Math.round(parent.width * 1.2)
+                opacity: cell.active ? 0.62 : 0.42
+                Behavior on opacity { NumberAnimation { duration: Motion.highlight } }
+                // a thin dim veil so bright wallpapers never wash out the previews.
+                Rectangle { anchors.fill: parent; color: Qt.rgba(0, 0, 0, 0.28) }
+            }
         }
 
         // Ryoku-style workspace numeral: a bold zero-padded mono ordinal in the
@@ -277,7 +283,7 @@ Item {
             color: Theme.faint
             font.family: Theme.mono
             font.pixelSize: 10 * cell.s
-            font.letterSpacing: 2 * cell.s
+            font.letterSpacing: 2 * cell.s * Theme.tracking
         }
 
         // scrolling tape: the slice currently on screen, framed within the whole

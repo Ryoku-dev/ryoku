@@ -18,9 +18,9 @@ var rows = [
       detail: "Choose the design of the lock screen and the sign-in screen",
       keywords: ["skin", "theme", "look", "style", "greeter", "sddm", "qylock", "orbital", "tape", "clockwork", "lockscreen"] },
     { id: "browse-store", section: "design", label: "Get more designs",
-      detail: "Find more lock screen designs in RyoStore",
-      keywords: ["store", "download", "install", "ryostore", "skins"], control: "handoff",
-      command: ["ryostore", "open", "lockscreens"], actionText: "Open" },
+      detail: "Find them in Ryostore; each shows up here once you have it",
+      keywords: ["store", "download", "ryostore", "skins"], control: "handoff",
+      command: ["ryostore", "open", "lockscreens"], actionText: "Open Ryostore" },
 
     { id: "preview", section: "this-design", label: "Preview", template: true,
       detail: "Try the design on the real lock screen, then unlock to come back",

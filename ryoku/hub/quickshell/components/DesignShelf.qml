@@ -3,12 +3,12 @@ import Quickshell.Io
 import Ryoku.Ui.Singletons
 import "../Singletons"
 
-// the designs one surface can wear from a RyoStore category: Ryoku's own first,
-// then what RyoStore offers; use, install and update, with Undo and a stoppable slow install
+// the designs one surface can wear: Ryoku's own first, then those installed from a Ryostore
+// category; use and update, with Undo and a stoppable slow update
 Item {
     id: root
 
-    // RyoStore category ("notifications", "osds", "sidebars", ...) and the shell.json key that wears it
+    // Ryostore category ("notifications", "osds", "sidebars", ...) and the shell.json key that wears it
     required property string category
     required property string settingKey
     required property string changeLabel
@@ -22,10 +22,10 @@ Item {
     property string busyId: ""
     property string busyVerb: ""
     property var failed: null
-    // the install or update Cancel stopped: { id, verb }
+    // the update Cancel stopped: { id, verb }
     property var stopped: null
     property bool cancelling: false
-    // a slow install shows its progress and a way to stop it
+    // a slow update shows its progress and a way to stop it
     property bool slow: false
 
     readonly property var bind: ({ store: "settings", key: root.settingKey, fallback: "ryoku" })
@@ -48,15 +48,13 @@ Item {
     function catalogueCards(text) {
         try {
             var catalog = JSON.parse(text || "{}");
-            // a design nobody can wear here and that is not installed is not offered
-            return (catalog.items || []).filter(item => item.category === root.category
-                    && !(item.unavailable === true && item.installed !== true)).map(item => ({
+            return (catalog.items || []).filter(item => item.category === root.category && item.installed === true).map(item => ({
                 id: item.id,
                 name: item.name || item.id,
                 summary: item.summary || item.description || "",
                 art: item.art || "",
                 resourceTier: root.tierOf(item.metadata && item.metadata.resourceTier),
-                installed: item.installed === true,
+                installed: true,
                 source: item.metadata && item.metadata.shipped === true ? "shipped" : "store",
                 version: item.version || "",
                 installedVersion: item.installedVersion || "",
@@ -75,22 +73,9 @@ Item {
         }
     }
 
-    // fixed order, never by use: Ryoku's own, installed, offered, blocked; each A to Z
+    // fixed order, never by use: Ryoku's own, then the installed ones A to Z
     function cardModel() {
-        var installed = [], offered = [], blocked = [];
-        for (var i = 0; i < root.catalogue.length; i++) {
-            var c = root.catalogue[i];
-            if (c.id === "ryoku")
-                continue;
-            if (c.installed && !c.unavailable)
-                installed.push(c);
-            else if (c.unavailable || c.downloadPaused)
-                blocked.push(c);
-            else
-                offered.push(c);
-        }
-        var byName = (a, b) => a.name.localeCompare(b.name);
-        return [root.shipped].concat(installed.sort(byName)).concat(offered.sort(byName)).concat(blocked.sort(byName));
+        return [root.shipped].concat(root.catalogue.filter(c => c.id !== "ryoku").sort((a, b) => a.name.localeCompare(b.name)));
     }
 
     function card(id) {
@@ -109,29 +94,24 @@ Item {
     }
 
     function blockedReason(c) {
-        if (!c || (c.installed && !c.unavailable))
+        if (!c || !c.unavailable)
             return "";
-        if (c.unavailable) {
-            if (c.unavailableEdition)
-                return I18n.tr("Not available on this system");
-            var wm = String(c.requiredWindowManager || "");
-            return wm.length > 0 ? I18n.tr("Needs %1").arg(wm.charAt(0).toUpperCase() + wm.slice(1)) : I18n.tr("Cannot run here");
-        }
-        if (c.downloadPaused)
-            return I18n.tr("Not offered right now");
-        return "";
+        if (c.unavailableEdition)
+            return I18n.tr("Not available on this system");
+        var wm = String(c.requiredWindowManager || "");
+        return wm.length > 0 ? I18n.tr("Needs %1").arg(wm.charAt(0).toUpperCase() + wm.slice(1)) : I18n.tr("Cannot run here");
     }
 
     function statusOf(c) {
         if (root.busyId === c.id)
-            return root.busyVerb === "update" ? I18n.tr("Updating") : I18n.tr("Installing");
+            return I18n.tr("Updating");
         if (c.id === root.active && root.wearable(c))
             return I18n.tr("In use");
         if (root.updatable(c))
             return I18n.tr("Update available");
         if (c.source === "shipped")
             return I18n.tr("Comes with Ryoku");
-        return c.installed ? I18n.tr("Installed") : I18n.tr("Available in RyoStore");
+        return I18n.tr("Installed");
     }
 
     function actionOf(c) {
@@ -141,13 +121,12 @@ Item {
             return root.updatable(c) ? "update" : "";
         if (root.updatable(c))
             return "update";
-        return c.installed ? "use" : "install";
+        return "use";
     }
 
     function actionText(action) {
         switch (action) {
         case "use": return I18n.tr("Use");
-        case "install": return I18n.tr("Install");
         case "update": return I18n.tr("Update");
         }
         return "";
@@ -180,16 +159,12 @@ Item {
         var blocked = root.blockedReason(c);
         if (c.unavailable && c.unavailableReason)
             parts.push(I18n.tr(c.unavailableReason));
-        else if (c.downloadPaused && c.downloadPauseReason)
-            parts.push(I18n.tr(c.downloadPauseReason));
         else if (blocked !== "")
             parts.push(blocked);
         if (root.updatable(c))
             parts.push(I18n.tr("Version %1 is installed and %2 is ready").arg(c.installedVersion).arg(c.version));
-        else if (c.installed && c.source !== "shipped" && c.installedVersion)
-            parts.push(I18n.tr("Version %1 from RyoStore").arg(c.installedVersion));
-        else if (!c.installed && c.version)
-            parts.push(I18n.tr("Version %1 in RyoStore").arg(c.version));
+        else if (c.source !== "shipped" && c.installedVersion)
+            parts.push(I18n.tr("Version %1 from Ryostore").arg(c.installedVersion));
         // two sentences, so a summary that starts with a capital ("The look…") reads right
         return I18n.tr("%1. %2.").arg(c.name).arg(parts.filter(p => p.length > 0).map(p => p.replace(/[.\s]+$/, "")).join(". "));
     }
@@ -197,8 +172,8 @@ Item {
     function act(id, action) {
         if (action === "use")
             root.use(id);
-        else if (action === "install" || action === "update")
-            root.install(id, action);
+        else if (action === "update")
+            root.update(id);
     }
 
     function use(id) {
@@ -208,10 +183,10 @@ Item {
         Changes.set(root.bind, id, root.changeLabel, root.pageId, root.useNotice.arg(c.name));
     }
 
-    // the install runs through Changes, so a missing ryostore is reported (code -1) and the
-    // install carries on when the page closes
-    property var installProc: null
-    function install(id, verb) {
+    // the update runs through Changes, so a missing ryostore is reported (code -1) and the
+    // update carries on when the page closes
+    property var updateProc: null
+    function update(id) {
         var c = root.card(id);
         if (!c || root.busyId !== "")
             return;
@@ -219,14 +194,14 @@ Item {
         root.stopped = null;
         root.cancelling = false;
         root.busyId = id;
-        root.busyVerb = verb;
+        root.busyVerb = "update";
         slowTimer.restart();
         var shelf = root;
-        root.installProc = Changes.run(["ryostore", "install", root.category, id], function (ok, out, err, code) {
+        root.updateProc = Changes.run(["ryostore", "install", root.category, id], function (ok, out, err, code) {
             // the page may have closed while it ran
             if (!shelf)
                 return;
-            shelf.installProc = null;
+            shelf.updateProc = null;
             if (shelf.cancelling)
                 shelf.stopped = { id: shelf.busyId, verb: shelf.busyVerb };
             else if (!ok)
@@ -241,10 +216,10 @@ Item {
     }
 
     function cancel() {
-        if (!root.installProc || !root.installProc.running)
+        if (!root.updateProc || !root.updateProc.running)
             return;
         root.cancelling = true;
-        root.installProc.signal(15);
+        root.updateProc.signal(15);
     }
 
     function refresh() {
@@ -253,7 +228,7 @@ Item {
 
     Process {
         id: catalogueRead
-        command: ["ryostore", "catalog", "--category", root.category]
+        command: ["ryostore", "catalog", "--category", root.category, "--installed"]
         running: true
         stdout: StdioCollector {
             onStreamFinished: root.catalogue = root.catalogueCards(this.text)
@@ -263,6 +238,6 @@ Item {
     Timer {
         id: slowTimer
         interval: 10000
-        onTriggered: root.slow = !!root.installProc && root.installProc.running
+        onTriggered: root.slow = !!root.updateProc && root.updateProc.running
     }
 }

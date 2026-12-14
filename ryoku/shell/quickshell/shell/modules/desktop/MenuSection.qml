@@ -16,7 +16,7 @@ Item {
     width: parent ? parent.width : 0
     implicitHeight: sec.label.length > 0 ? 26 : 13
 
-    readonly property bool ruled: Lithic.design === "lithic"
+    readonly property bool ruled: Lithic.style.look.engraved
 
     Text {
         id: gl

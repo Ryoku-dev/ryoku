@@ -100,7 +100,7 @@ Item {
         strokeWidth: outline.hairline
         strokeColor: outline.selected ? Lithic.sel : Lithic.alpha(Lithic.fg, 0.45)
         ChiselNumberBehavior on opacity {
-            duration: outline.engaged ? LithicTokens.motion.hoverIn : LithicTokens.motion.hoverOut
+            duration: outline.engaged ? Lithic.style.motion.hoverIn : Lithic.style.motion.hoverOut
         }
     }
 
@@ -205,7 +205,7 @@ Item {
                 fill: handleArea.lit ? Lithic.sel : Lithic.fg
                 strokeWidth: outline.hairline
                 strokeColor: handleArea.lit ? Lithic.fg : Lithic.sel
-                ChiselNumberBehavior on scale { duration: LithicTokens.motion.hoverIn }
+                ChiselNumberBehavior on scale { duration: Lithic.style.motion.hoverIn }
             }
 
             onPressed: mouse => {

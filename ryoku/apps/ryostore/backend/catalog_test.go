@@ -611,3 +611,49 @@ func TestExpiredSnapshotFindsNewRelease(t *testing.T) {
 		t.Fatalf("stale catalogue: %+v", got.Items)
 	}
 }
+
+// Settings lists what this computer has, whatever the store offers today, with pictures read
+// from disk once they are there.
+func TestRunInstalledListsOnlyInstalledWithCachedPictures(t *testing.T) {
+	t.Setenv("XDG_CACHE_HOME", t.TempDir())
+	t.Setenv("XDG_CONFIG_HOME", t.TempDir())
+	t.Setenv("XDG_STATE_HOME", t.TempDir())
+	warmed := []string{}
+	start := startWarm
+	startWarm = func(category string) { warmed = append(warmed, category) }
+	defer func() { startWarm = start }()
+	read := func() []Item {
+		provs := []Provider{fakeProvider{category: Category{ID: "launchers"}, items: []Item{
+			{ID: "offered", Category: "launchers", Art: "https://example.invalid/offered.webp"},
+			{ID: "mine", Category: "launchers", Installed: true, Art: "https://example.invalid/mine.webp",
+				Previews: []ComponentPreview{{Kind: "launcher", ID: "mine", Screenshots: []string{"https://example.invalid/shot.png"}}}},
+		}}}
+		var out bytes.Buffer
+		if err := runInstalled(&out, provs, []string{"--category", "launchers", "--installed"}); err != nil {
+			t.Fatal(err)
+		}
+		var cat Catalog
+		if err := json.Unmarshal(out.Bytes(), &cat); err != nil {
+			t.Fatal(err)
+		}
+		return cat.Items
+	}
+	items := read()
+	if len(items) != 1 || items[0].ID != "mine" || len(warmed) != 1 {
+		t.Fatalf("items=%+v warmed=%v", items, warmed)
+	}
+	for _, url := range []string{"https://example.invalid/mine.webp", "https://example.invalid/shot.png"} {
+		if err := atomicWrite(cachedAssetPath(url), []byte("picture"), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	items = read()
+	if !strings.HasPrefix(items[0].Art, "file://") || !strings.HasPrefix(items[0].Previews[0].Screenshots[0], "file://") || len(warmed) != 1 {
+		t.Fatalf("cached pictures were not used: %+v warmed=%v", items, warmed)
+	}
+	for _, args := range [][]string{{"--installed"}, {"--installed", "--refresh"}, {"--installed", "--category", "nothing"}} {
+		if err := runInstalled(io.Discard, nil, args); err == nil {
+			t.Fatalf("%v was accepted", args)
+		}
+	}
+}

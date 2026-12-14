@@ -131,7 +131,7 @@ Item {
 
     Timer {
         id: copiedClear
-        interval: LithicTokens.motion.placardLife
+        interval: Lithic.style.motion.placardLife
         onTriggered: root.copied = ""
     }
 
@@ -162,7 +162,7 @@ Item {
         Label {
             property var row: null
             readonly property string fact: row ? (root.facts[row.fact] || "") : ""
-            width: Math.min(implicitWidth, LithicTokens.size.settingsControlMax)
+            width: Math.min(implicitWidth, Lithic.style.size.settingsControlMax)
             horizontalAlignment: Text.AlignRight
             text: fact.length > 0 ? fact : (root.readEnded ? I18n.tr("Could not be read") : I18n.tr("Reading"))
             typeRole: fact.length > 0 && row && root.literal.indexOf(row.fact) >= 0 ? "mono" : "label"

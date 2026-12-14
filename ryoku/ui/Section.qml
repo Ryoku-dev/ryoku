@@ -1,13 +1,13 @@
 import QtQuick
+import Lithic as L
 import Ryoku.Ui.Singletons
 
-// A named group of settings. The section owns packing: cells declare a span
-// and Flow places them. Nothing in this file knows where a cell goes, which is
-// the point -- meaning decides grouping, the control decides width.
+// A named group of cards. The section owns packing: cells declare a span and
+// Flow places them, so nothing here knows where a cell goes.
 Column {
     id: sect
+
     property string title: ""
-    property color titleColor: Tokens.ink   // opt-in accent for a featured section head
     property int gutter: Tokens.s2
     default property alias cells: flow.data
 
@@ -18,39 +18,10 @@ Column {
 
     spacing: Tokens.s3
 
-    Row {
-        spacing: Tokens.s2
-        // the reference sheet's label vocabulary: a mono // lead, the tracked
-        // title, the rule, and an end tick registering where the rule stops.
-        Text {
-            text: "//"
-            color: Tokens.inkFaint
-            font.family: Tokens.mono
-            font.pixelSize: Tokens.fMicro
-            anchors.verticalCenter: parent.verticalCenter
-        }
-        Text {
-            text: sect.title + "_"
-            color: sect.titleColor
-            font.family: Tokens.ui
-            font.pixelSize: Tokens.fMicro
-            font.weight: Font.Medium
-            font.letterSpacing: Tokens.trackMark
-            anchors.verticalCenter: parent.verticalCenter
-        }
-        Rectangle {
-            width: Math.max(0, sect.width - 200)
-            height: 1
-            color: Tokens.lineSoft
-            anchors.verticalCenter: parent.verticalCenter
-        }
-        Rectangle {
-            width: 1
-            height: 5
-            color: Tokens.line
-            anchors.verticalCenter: parent.verticalCenter
-            anchors.verticalCenterOffset: -2
-        }
+    L.Label {
+        width: parent.width
+        text: Tokens.sentence(sect.title)
+        typeRole: L.Lithic.styleOf(sect).look.layer ? "title" : "section"
     }
     Flow {
         id: flow

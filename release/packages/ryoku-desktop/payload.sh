@@ -58,11 +58,16 @@ package() {
 
   install -d \
     "$pkgdir/usr/share/ryoku/vault/wiki" \
-    "$pkgdir/usr/share/ryoku/vault/skills/ryoku"
+    "$pkgdir/usr/share/ryoku/vault/skills"
   cp -a "$_repo/ryoku/vault/wiki/." \
     "$pkgdir/usr/share/ryoku/vault/wiki/"
-  cp -a "$_repo/ryoku/vault/skills/ryoku/." \
-    "$pkgdir/usr/share/ryoku/vault/skills/ryoku/"
+  cp -a "$_repo/ryoku/vault/skills/." \
+    "$pkgdir/usr/share/ryoku/vault/skills/"
+  local style
+  for style in lithic material adwaita fluent; do
+    install -Dm644 -t "$pkgdir/usr/share/ryoku/vault/wiki/styles/$style" \
+      "$_repo/docs/$style/"*.md "$_repo/docs/$style/"*.json
+  done
   "$_repo/ryoku/vault/repo-index" --packaged "$_repo" \
     "$pkgdir/usr/share/ryoku/vault/ryoku-repo.md"
 

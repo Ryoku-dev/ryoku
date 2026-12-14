@@ -38,7 +38,7 @@ Rectangle {
         id: caption
         anchors.centerIn: parent
         text: root.label
-        color: root.active ? Theme.onModeActive : Theme.bright
+        color: root.active ? Theme.modeActiveInk : Theme.bright
         font.family: Theme.mono
         font.pixelSize: 9 * root.s
         font.weight: Font.DemiBold

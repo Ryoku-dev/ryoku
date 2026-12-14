@@ -44,13 +44,11 @@ ShellRoot {
         onTriggered: {
             if (++root.attempts > 200) { running = false; throw new Error("HUB-CATALOGUE-FAIL timeout phase " + root.phase); }
             if (root.phase === 0) {
-                if (choices.cards.length !== 3 || choices.loading) return;
+                if (choices.cards.length !== 1 || choices.loading || !choices.card("subshells/paper/paper-dock").art) return;
                 const local = choices.card("subshells/paper/paper-dock");
-                const offered = choices.card("subshells/new-shell/new-dock");
-                const paused = choices.card("subshells/paused/paused-dock");
-                root.check(local.componentInstalled && choices.actionOf(local) === "use", "installed component is independently selectable");
-                root.check(choices.actionOf(offered) === "install", "offered component installs owner");
-                root.check(choices.actionOf(paused) === "" && choices.blockedReason(paused) !== "", "paused component exposes its gate");
+                root.check(choices.actionOf(local) === "update", "an update comes first");
+                root.check(choices.card("subshells/new-shell/new-dock") === null, "a part that is not on this computer is not listed");
+                root.check(rawCatalogue.cards.every(c => c.installed), "only installed bars are listed");
                 root.check(pictures.images.length === 2, "component-specific screenshot group");
                 root.check(!rawCatalogue.hasOwnWindow(root.fullSceneSettings), "full-scene settings are unavailable with a bar alone");
                 root.check(rawCatalogue.hasOwnWindow({id: "paper", settings: {ipc: "paper", call: "settings"}}), "independent settings remain available");
@@ -104,19 +102,19 @@ ShellRoot {
             if (root.phase === 4) {
                 if (viewer.visible) return;
                 root.check(!stage.windowOverlay.visible, "a closed dialog leaves the window's overlay empty, so clicks reach the page");
-                choices.install("subshells/new-shell/new-dock", "install");
+                choices.update("subshells/paper/paper-dock");
                 root.phase = 5;
                 return;
             }
             if (root.phase === 5) {
                 if (choices.busyId !== "") return;
-                if (!choices.card("subshells/new-shell/new-dock").installed) return;
-                root.check(HubState.Changes.undoStack.every(c => c.bind.key === "dock.design"), "install never applies a preset");
+                if (choices.loading || choices.updatable(choices.card("subshells/paper/paper-dock"))) return;
+                root.check(HubState.Changes.undoStack.every(c => c.bind.key === "dock.design"), "an update never applies a preset");
                 rawCatalogue.catalogueCards("broken-json", "subshells");
                 root.check(rawCatalogue.catalogError !== "", "malformed response exposes retry message");
                 rawCatalogue.catalogueCards('{"categories":[{"id":"subshells"}],"items":[]}', "subshells");
                 root.check(rawCatalogue.catalogError === "", "valid response clears catalogue error");
-                console.log("HUB-CATALOGUE-PASS search, independent use, owner installation, paused gate and picture viewer");
+                console.log("HUB-CATALOGUE-PASS search, independent use, owner update and picture viewer");
                 Qt.quit();
             }
         }

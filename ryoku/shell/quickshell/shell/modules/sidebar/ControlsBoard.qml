@@ -125,7 +125,8 @@ Item {
         anchors.top: scroller.top
         anchors.bottom: scroller.bottom
         anchors.right: scroller.right
-        anchors.rightMargin: -Math.round(root.bleed / 2)
+        // the round styles draw a wider thumb, centred in the margin
+        anchors.rightMargin: -Math.round(root.bleed / 2 + (Lithic.style.look.engraved ? 0 : Lithic.style.size.scrollThumb / 2 + Lithic.style.size.scrollThumbInset))
         flickable: scroller
     }
 

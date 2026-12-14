@@ -35,7 +35,7 @@ Dialog {
     property string view: "card"
     readonly property string shownView: root.tab === "share" || root.tab === "badge" ? "card" : root.view
     readonly property string configDir: (Quickshell.env("XDG_CONFIG_HOME") || (Quickshell.env("HOME") + "/.config")) + "/ryoku"
-    readonly property real bodyHeight: Math.max(380, (root.parent ? root.parent.height : 800) - 2 * LithicTokens.size.dialogMargin
+    readonly property real bodyHeight: Math.max(380, (root.parent ? root.parent.height : 800) - 2 * Lithic.style.size.dialogMargin
                                                      - root.topPadding - root.bottomPadding - 140)
     property string imageError: ""
     // a tier the Share tab's ladder previews on the card, or -1
@@ -357,7 +357,7 @@ Dialog {
                     cut: LithicTokens.cut.small
                     fill: Lithic.ground
                     strokeColor: Lithic.vein
-                    strokeWidth: LithicTokens.size.hairline
+                    strokeWidth: Lithic.style.size.hairline
                     clip: true
                     Loader {
                         id: homePlate
@@ -1074,7 +1074,7 @@ Dialog {
             cut: LithicTokens.cut.small
             fill: tile.chosen ? Lithic.sel : hover.hovered ? Lithic.hoverPlane(Lithic.field) : Lithic.field
             strokeColor: Lithic.vein
-            strokeWidth: tile.chosen ? 0 : LithicTokens.size.hairline
+            strokeWidth: tile.chosen ? 0 : Lithic.style.size.hairline
             Image {
                 id: tileArt
                 anchors.fill: parent

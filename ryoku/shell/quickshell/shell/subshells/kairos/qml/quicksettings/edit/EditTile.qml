@@ -106,7 +106,7 @@ Item {
         radius: face.rest
         color: "transparent"
         border.width: 3
-        border.color: face.active ? Md.onAccent : Md.accent
+        border.color: face.active ? Md.inkOnAccent : Md.accent
         opacity: cell.picked && !cell.held ? 1 : 0
         visible: opacity > 0.01
         Behavior on opacity {

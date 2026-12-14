@@ -128,7 +128,7 @@ copy of optional item code in the core.
 The public command surface is:
 
 ```text
-ryostore catalog [--refresh] [--category subshells]
+ryostore catalog [--refresh] [--category subshells [--installed]]
 ryostore install subshells <id> [--source <id>]
 ryostore remove <category> <id> [--source <id>]
 ryostore sources list --json
@@ -137,6 +137,14 @@ ryostore sources remove|enable|disable <id>
 ryostore open <discover|library|category|sources>
 ryostore settings <category> [id]
 ```
+
+`catalog --category <c> --installed` lists only what this computer has, retired
+categories included, with its pictures from the local cache. Pictures not there
+yet keep their web address and are fetched in the background for the next read
+(`ryostore warm --category <c>`). Ryoku Settings reads every store list this way.
+
+`open` starts the Ryostore window. The app has no argument for a section, so it
+opens on its front page whichever section was named.
 
 Providers produce one `Catalog` with categories and items, including source,
 version, installed/active/update state, compatibility, download pause reasons,
@@ -228,18 +236,17 @@ user turned off, and `removed` for a removed store that still owns installs.
 
 ## Search, components and preview images
 
-RyoStore has Discover, Library, category browsing, global search and Sources.
+Ryostore has Discover, Library, category browsing, global search and Sources.
 Details show the owning source, compatibility, installation state and the real
 transaction action. Returning from a detail restores the previous route,
 filters and scroll position. The media viewer preserves image proportions,
 provides grouped screenshots, arrow navigation and fitted/100% zoom.
 
 Hub exposes **Desktop > Subshells** for complete presets and **Appearance >
-Bar, Dock, App launcher** for independent parts. Its local search matches design
-names and component text. Dock and launcher shelves install the package that
-owns a contribution, then change only `dock.design` or launcher `variant`.
-They never apply the complete preset as a side effect. Existing installed parts
-remain discoverable when the remote catalogue is unavailable.
+Bar, Dock, App launcher** for independent parts, and lists only installed ones;
+Ryostore is where they are added. Choosing a dock or launcher changes only
+`dock.design` or launcher `variant`, never the complete preset. Installed parts
+stay listed when the remote catalogue is unavailable.
 
 Top-level screenshots describe the full package; `shell.barScreenshots` and
 contribution screenshots describe their own components. Hub's modal supports

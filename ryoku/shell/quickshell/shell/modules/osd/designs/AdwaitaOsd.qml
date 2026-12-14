@@ -30,7 +30,7 @@ Item {
     readonly property bool over: root.value > 1.005
     readonly property real pad: 16 * root.u
     readonly property real pillWidth: root.textual
-        ? Math.round(Math.max(160 * root.u, Math.min(320 * root.u,
+        ? Math.ceil(Math.max(160 * root.u, Math.min(420 * root.u,
             layoutName.implicitWidth + 64 * root.u)))
         : Math.round(260 * root.u)
     readonly property real pillHeight: Math.round(44 * root.u)

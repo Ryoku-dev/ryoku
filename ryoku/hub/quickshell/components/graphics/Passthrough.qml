@@ -126,7 +126,7 @@ Column {
                 return { label: I18n.tr("Virtual machine software"), value: I18n.tr("Installed"), hint: "" };
             if (/QEMU/.test(v))
                 return { label: I18n.tr("Virtual machine software"), value: I18n.tr("Not installed"),
-                    hint: I18n.tr("Install QEMU from the Store, or with ryoku-host pkg install qemu-desktop in a terminal.") };
+                    hint: I18n.tr("Install it with ryoku-host pkg install qemu-desktop in a terminal.") };
             return { label: I18n.tr("Passthrough software"), value: I18n.tr("Not installed yet"),
                 hint: I18n.tr("Setting up passthrough installs it.") };
         case "session": return { label: I18n.tr("Virtual machine access"), value: ok ? I18n.tr("Ready") : I18n.tr("Sign in again"),
@@ -424,7 +424,7 @@ Column {
                 width: parent.width
                 spacing: LithicTokens.space.s3
                 Label {
-                    width: LithicTokens.size.factsLabelWidth
+                    width: Lithic.style.size.factsLabelWidth
                     text: check.words.label
                     wrapMode: Text.Wrap
                     elide: Text.ElideNone
@@ -432,7 +432,7 @@ Column {
                     inkRole: "fg3"
                 }
                 Label {
-                    width: parent.width - LithicTokens.size.factsLabelWidth - parent.spacing
+                    width: parent.width - Lithic.style.size.factsLabelWidth - parent.spacing
                     text: check.words.value
                     typeRole: "body"
                     ink: check.needsAttention ? Lithic.amber : Lithic.fg
@@ -443,7 +443,7 @@ Column {
             Label {
                 width: parent.width
                 visible: check.needsAttention && check.words.hint !== ""
-                leftPadding: LithicTokens.size.factsLabelWidth + LithicTokens.space.s3
+                leftPadding: Lithic.style.size.factsLabelWidth + LithicTokens.space.s3
                 text: check.words.hint
                 typeRole: "detail"
                 wrapMode: Text.Wrap

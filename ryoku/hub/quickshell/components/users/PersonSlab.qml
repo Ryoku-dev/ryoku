@@ -60,7 +60,7 @@ Slab {
                 anchors.right: signedIn.left
                 anchors.rightMargin: LithicTokens.space.s3
                 anchors.verticalCenter: parent.verticalCenter
-                spacing: LithicTokens.size.settingsDetailGap
+                spacing: Lithic.style.size.settingsDetailGap
 
                 Label {
                     width: parent.width

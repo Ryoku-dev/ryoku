@@ -13,6 +13,8 @@ var sections = [
 // its panel's rows show only there
 var inProfile = { bind: { store: "users", key: "inProfileAccount" } };
 var users = { hostCap: "users", unless: inProfile };
+// account profiles show only on a computer that has one
+var profiles = { hostCap: "users", unless: { bind: { store: "users", key: "hasProfiles" }, is: [false] } };
 var profileOnly = { hostCap: "users", unless: { bind: inProfile.bind, is: [false] } };
 
 // the page draws people and profiles itself; these rows feed search and land on what it draws.
@@ -48,25 +50,21 @@ var rows = [
       detail: "Keep this account's settings as they are now, before a lab or a big change",
       keywords: ["snapshot", "checkpoint", "save point", "backup", "profile"] },
 
-    { id: "profile-tools", section: "profiles", label: "Profile tools", template: true, needs: users,
+    { id: "profile-tools", section: "profiles", label: "Profile tools", template: true, needs: profiles,
       detail: "Choose the tools a profile account has, after reviewing what changes",
       keywords: ["packages", "components", "install tools", "edit tools", "plan"] },
-    { id: "checkpoints", section: "profiles", label: "Checkpoints", template: true, needs: users,
+    { id: "checkpoints", section: "profiles", label: "Checkpoints", template: true, needs: profiles,
       detail: "Save a profile account's settings and go back to them later",
       keywords: ["snapshot", "restore", "revert", "backup", "save point"] },
-    { id: "profile-reset", section: "profiles", label: "Reset profile settings", template: true, needs: users,
+    { id: "profile-reset", section: "profiles", label: "Reset profile settings", template: true, needs: profiles,
       detail: "Put back every file the profile manages; your projects and notes stay",
       keywords: ["reset", "restore defaults", "managed files", "factory"] },
-    { id: "remove-profile", section: "profiles", label: "Remove a profile account", template: true, needs: users,
+    { id: "remove-profile", section: "profiles", label: "Remove a profile account", template: true, needs: profiles,
       detail: "Take away the profile's tools and its account, keeping or erasing its home",
       keywords: ["delete profile", "uninstall profile", "remove tools"] },
-    { id: "create-profile", section: "profiles", label: "Create a profile account", template: true, needs: users,
-      detail: "A separate standard account set up from a profile installed from RyoStore, with its own tools",
-      keywords: ["profile", "account profile", "pentest", "security", "blackarch", "kali", "lab", "separate account"] },
-    { id: "browse-profiles", section: "profiles", label: "Find profiles in RyoStore",
-      detail: "Install a profile here, then create its account on this page",
-      keywords: ["store", "ryostore", "download", "more profiles"], needs: users,
-      control: "handoff", command: ["ryostore", "open", "profiles"], actionText: "Open" }
+    { id: "create-profile", section: "profiles", label: "Create a profile account", template: true, needs: profiles,
+      detail: "A separate standard account set up from an installed profile, with its own tools",
+      keywords: ["profile", "account profile", "pentest", "security", "blackarch", "kali", "lab", "separate account"] }
 ];
 
 // the words for each permission ryoku-host offers; others keep the backend's label

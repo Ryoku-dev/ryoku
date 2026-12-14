@@ -16,7 +16,7 @@ T.AbstractButton {
     readonly property color _ink: root.selected ? Lithic.onSel : Lithic.fg
     readonly property color _ink2: root.selected ? Lithic.onSel2 : Lithic.fg2
 
-    implicitWidth: LithicTokens.size.listMedium
+    implicitWidth: Lithic.style.size.listMedium
     implicitHeight: root.summary.length > 0 ? 48 : 36
     hoverEnabled: true
     focusPolicy: Qt.TabFocus
@@ -30,7 +30,7 @@ T.AbstractButton {
             : root.down ? Lithic.pressRow(Lithic.stone1)
             : root._hover ? Lithic.hoverPlane(Lithic.stone1) : "transparent"
         ChiselColorBehavior on fill {
-            duration: root._hover ? LithicTokens.motion.hoverIn : LithicTokens.motion.hoverOut
+            duration: root._hover ? Lithic.style.motion.hoverIn : Lithic.style.motion.hoverOut
         }
         FocusRing {
             x: -outset
@@ -49,7 +49,7 @@ T.AbstractButton {
             x: LithicTokens.space.s3
             anchors.verticalCenter: parent.verticalCenter
             name: root.glyph
-            size: LithicTokens.size.menuIcon
+            size: Lithic.style.size.menuIcon
             ink: root._ink2
         }
 
@@ -59,7 +59,7 @@ T.AbstractButton {
             anchors.right: trail.visible ? trail.left : parent.right
             anchors.rightMargin: LithicTokens.space.s3
             anchors.verticalCenter: parent.verticalCenter
-            spacing: LithicTokens.size.settingsDetailGap
+            spacing: Lithic.style.size.settingsDetailGap
 
             Label {
                 width: parent.width
@@ -83,7 +83,7 @@ T.AbstractButton {
             anchors.rightMargin: LithicTokens.space.s3
             anchors.verticalCenter: parent.verticalCenter
             name: root.trailingGlyph
-            size: LithicTokens.size.plaqueIconSmall
+            size: Lithic.style.size.plaqueIconSmall
             ink: root._ink2
         }
     }

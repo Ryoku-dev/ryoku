@@ -239,7 +239,7 @@ Item {
         id: recFolderControl
         PathField {
             property var row: null
-            width: LithicTokens.size.settingsControlMax
+            width: Lithic.style.size.settingsControlMax
             path: row ? (Changes.value(row.bind) || "") : ""
             placeholder: root.videosDir
             accessibleName: I18n.tr("Save recordings to")
@@ -254,7 +254,7 @@ Item {
         id: shotFolderControl
         PathField {
             property var row: null
-            width: LithicTokens.size.settingsControlMax
+            width: Lithic.style.size.settingsControlMax
             path: row ? (Changes.value(row.bind) || "") : ""
             placeholder: root.shotsDir
             accessibleName: I18n.tr("Save screenshots to")

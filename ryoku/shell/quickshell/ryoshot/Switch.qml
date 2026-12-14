@@ -12,10 +12,10 @@ Item {
     property bool checked: false
     signal toggled(bool v)
 
-    readonly property real trackW: (Look.lithic ? 34 : Look.material ? 44 : Look.adwaita ? 44 : 40) * root.u
-    readonly property real trackH: (Look.lithic ? 18 : Look.material ? 26 : Look.adwaita ? 24 : 20) * root.u
+    readonly property real trackW: (Look.lithic ? 34 : Look.material ? 52 : Look.adwaita ? 44 : 40) * root.u
+    readonly property real trackH: (Look.lithic ? 18 : Look.material ? 32 : Look.adwaita ? 24 : 20) * root.u
     readonly property real knob: (Look.lithic ? 12
-        : Look.material ? (root.checked ? 20 : area.pressed ? 22 : 14)
+        : Look.material ? (area.pressed ? 28 : root.checked ? 24 : 16)
         : Look.adwaita ? 18
         : (area.containsMouse ? 14 : 12)) * root.u
     readonly property real inset: (root.trackH - root.knob) / 2
@@ -25,12 +25,13 @@ Item {
 
     readonly property color trackFill: root.checked ? Look.sel
         : Look.lithic ? Look.well
-        : Look.material ? Look.container
+        : Look.material ? Look.well
         : Look.adwaita ? Lithic.alpha(Look.fg, 0.15)
         : "transparent"
-    readonly property color knobFill: root.checked ? (Look.adwaita ? (Look.dark ? Look.fg : Look.ground) : Look.onSel)
+    readonly property color knobFill: root.checked ? (Look.adwaita ? (Look.dark ? Look.fg : Look.ground) : Look.accentInk)
         : Look.adwaita ? (Look.dark ? Look.fg : Look.ground)
         : Look.lithic ? Look.fg3
+        : Look.material ? Look.edge
         : Look.fg2
 
     CutRect {
@@ -51,7 +52,7 @@ Item {
         radius: height / 2
         color: root.trackFill
         border.width: root.checked || Look.adwaita ? 0 : Math.max(1, Math.round((Look.material ? 2 : 1) * root.u))
-        border.color: Look.material ? Look.fg3 : Look.fg2
+        border.color: Look.material ? Look.edge : Look.fg2
         Behavior on color {
             ColorAnimation { duration: Look.dur(Look.stateMs) }
         }
@@ -91,7 +92,7 @@ Item {
             visible: Look.material && root.checked
             anchors.centerIn: parent
             name: "check"
-            size: 12 * root.u
+            size: 16 * root.u
             tint: Look.sel
         }
     }

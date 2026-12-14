@@ -28,7 +28,7 @@ Slab {
 
         Item {
             width: parent.width
-            implicitHeight: Math.max(LithicTokens.size.headerMark, who.implicitHeight)
+            implicitHeight: Math.max(Lithic.style.size.headerMark, who.implicitHeight)
 
             Column {
                 id: who
@@ -36,7 +36,7 @@ Slab {
                 anchors.right: signedIn.left
                 anchors.rightMargin: LithicTokens.space.s3
                 anchors.verticalCenter: parent.verticalCenter
-                spacing: LithicTokens.size.settingsDetailGap
+                spacing: Lithic.style.size.settingsDetailGap
 
                 Label {
                     width: parent.width

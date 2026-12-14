@@ -46,7 +46,7 @@ Column {
 
     TextField {
         id: nsField
-        width: Math.min(ed.width, LithicTokens.size.settingsControlMax)
+        width: Math.min(ed.width, Lithic.style.size.settingsControlMax)
         label: I18n.tr("Layer name")
         placeholderText: "launcher"
         helpText: I18n.tr("Such as launcher or ryoku-notifications")

@@ -47,7 +47,7 @@ FocusScope {
         root.doneId = id;
     }
 
-    readonly property int padding: L.LithicTokens.size.paneGap
+    readonly property int padding: L.Lithic.style.size.paneGap
 
     function dismiss() {
         if (root.closing)
@@ -206,7 +206,7 @@ FocusScope {
             root.width / root.counterScale - width - Tokens.s2)) * root.counterScale
         y: Math.max(Tokens.s2, Math.min(root.anchorPoint.y / root.counterScale,
             root.height / root.counterScale - height - Tokens.s2)) * root.counterScale
-        width: Math.max(0, Math.min(L.LithicTokens.size.menuWidthMax, root.width - Tokens.s4))
+        width: Math.max(0, Math.min(L.Lithic.style.size.menuWidthMax, root.width - Tokens.s4))
         spacing: root.padding
         opacity: root.reveal
         scale: root.counterScale * (0.85 + 0.15 * root.grow)
@@ -220,17 +220,17 @@ FocusScope {
         Plane {
             id: plate
             Layout.fillWidth: true
-            implicitHeight: plateRow.implicitHeight + L.LithicTokens.size.menuInset
+            implicitHeight: plateRow.implicitHeight + L.Lithic.style.size.menuInset
             MouseArea { anchors.fill: parent; acceptedButtons: Qt.AllButtons }
             RowLayout {
                 id: plateRow
                 anchors.fill: parent
-                anchors.leftMargin: L.LithicTokens.size.menuInset
-                anchors.rightMargin: L.LithicTokens.size.menuInset
-                spacing: L.LithicTokens.size.menuIconGap
+                anchors.leftMargin: L.Lithic.style.size.menuInset
+                anchors.rightMargin: L.Lithic.style.size.menuInset
+                spacing: L.Lithic.style.size.menuIconGap
                 Item {
-                    implicitWidth: L.LithicTokens.size.iconPlaque
-                    implicitHeight: L.LithicTokens.size.iconPlaque
+                    implicitWidth: L.Lithic.style.size.iconPlaque
+                    implicitHeight: L.Lithic.style.size.iconPlaque
                     Image {
                         anchors.fill: parent
                         sourceSize: Qt.size(width, height)
@@ -242,7 +242,7 @@ FocusScope {
                         anchors.centerIn: parent
                         visible: root.iconSymbol !== ""
                         name: root.iconSymbol
-                        size: L.LithicTokens.size.iconPlaqueIcon
+                        size: L.Lithic.style.size.iconPlaqueIcon
                         ink: L.Lithic.fg2
                     }
                 }
@@ -270,7 +270,7 @@ FocusScope {
             id: card
             readonly property real inset: root.displayedPage ? root.padding : 0
             Layout.fillWidth: true
-            implicitHeight: Math.min(Math.max(L.LithicTokens.size.menuItem, root.height - Tokens.s7 * 2),
+            implicitHeight: Math.min(Math.max(L.Lithic.style.size.menuItem, root.height - Tokens.s7 * 2),
                 pageLoader.implicitHeight + card.inset * 2)
             clip: true
             Behavior on implicitHeight {

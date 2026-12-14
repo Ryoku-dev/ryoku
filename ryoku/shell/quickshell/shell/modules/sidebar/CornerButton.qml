@@ -53,7 +53,7 @@ QQC.AbstractButton {
                 ColorAnimation { duration: QsLook.dur(QsLook.stateMs) }
             }
             Behavior on cut {
-                NumberAnimation { duration: QsLook.dur(LithicTokens.motion.press) }
+                NumberAnimation { duration: QsLook.dur(Lithic.style.motion.press) }
             }
         }
         Rectangle {
@@ -92,7 +92,7 @@ QQC.AbstractButton {
                     }
                 }
                 Behavior on scale {
-                    NumberAnimation { duration: QsLook.dur(LithicTokens.motion.press); easing.type: Easing.OutCubic }
+                    NumberAnimation { duration: QsLook.dur(Lithic.style.motion.press); easing.type: Easing.OutCubic }
                 }
                 Behavior on ink {
                     ColorAnimation { duration: QsLook.dur(QsLook.stateMs) }

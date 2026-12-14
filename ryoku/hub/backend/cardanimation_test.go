@@ -479,10 +479,18 @@ func TestBadgeStatusSelectedPublicationTakesPrecedence(t *testing.T) {
 	if downloads.Load() != 1 {
 		t.Fatalf("expected verified cache reuse, got %d downloads", downloads.Load())
 	}
+	// a plain read draws the last approved answer; only asking the service again ends it
 	available.Store(false)
-	status := designWearStatus(t)
+	status, err := badgeStatus(false)
+	if err != nil || status.Design == nil || status.Design.Name != "Selected" {
+		t.Fatal("a plain read waited for the service", err)
+	}
+	status = designWearStatus(t)
 	if status.Design != nil || status.DesignError == "" {
 		t.Fatal("withdrawn selection silently fell back to legacy")
+	}
+	if status, err = badgeStatus(false); err != nil || status.Design != nil {
+		t.Fatal("a withdrawn selection came back on a plain read", err)
 	}
 	if err = cardAccountWrite("publication.json", cardAccountSelection{server.URL, "invalid"}); err != nil {
 		t.Fatal(err)

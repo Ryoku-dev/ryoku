@@ -318,7 +318,7 @@ Item {
             height: 26 * root.s
             color: Theme.bright
             selectionColor: Theme.modeActive
-            selectedTextColor: Theme.onModeActive
+            selectedTextColor: Theme.modeActiveInk
             font.family: Theme.mono
             font.pixelSize: 13 * root.s
             font.weight: Font.Medium

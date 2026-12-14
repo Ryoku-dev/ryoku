@@ -40,7 +40,7 @@ Item {
 
     transform: Translate {
         y: card.hovered && !card.pressed ? -2 : 0
-        ChiselNumberBehavior on y { duration: LithicTokens.motion.hoverIn }
+        ChiselNumberBehavior on y { duration: Lithic.style.motion.hoverIn }
     }
 
     CutRect {
@@ -54,8 +54,8 @@ Item {
         strokeColor: card.selected ? Lithic.gold
             : (card.planes.cardStroke !== undefined && card.planes.cardStroke !== null
                 ? card.planes.cardStroke : Lithic.vein)
-        ChiselNumberBehavior on scale { duration: LithicTokens.motion.press }
-        ChiselColorBehavior on fill { duration: card.hovered ? LithicTokens.motion.hoverIn : LithicTokens.motion.hoverOut }
+        ChiselNumberBehavior on scale { duration: Lithic.style.motion.press }
+        ChiselColorBehavior on fill { duration: card.hovered ? Lithic.style.motion.hoverIn : Lithic.style.motion.hoverOut }
     }
 
     FocusRing {

@@ -40,8 +40,8 @@ kept in the shell settings, so every Ryoku surface wears it too:
   (`Lithic.planes()`, which `Singletons/Tone.qml` reads). The rule every app
   meets is `docs/lithic/styles.md`.
 - **Colours** (`theme.colours`): Ryoku's own signature or the desktop's
-  palette (the wallpaper's, or a fixed scheme). The same in every design:
-  changing the design never changes the colours.
+  palette (the wallpaper's, or a fixed scheme). A separate choice:
+  changing the design keeps the colours and changes which role a part wears.
 - **Light or dark**: the desktop's, ryogami's `theme.mode` (Dark, Light,
   Automatic from the wallpaper, Sun from the time of day), set through
   `ryogami settings`. Ryoku's colours take it too.
@@ -132,7 +132,7 @@ authorize a public launch or live billing
 
 ## Independent applications
 
-On Arch and CachyOS, open **Installed apps → Ryoku apps** to install,
+On Arch and CachyOS, open **Apps → Ryoku apps** to install,
 update or remove [Ryoni](https://github.com/Ryoku-dev/ryoni). The launcher
 entry opens Ryoni, where you manage bots, providers and permissions.
 **Super+K → Bots** shares its conversations, drafts and tasks.
@@ -209,6 +209,20 @@ way: something Home does not show waits until the page that shows it opens.
 the ground and the page pane beside it; `Singletons/Tone.qml` takes every
 surface from the design and palette in use, and every shape is a `CutRect`, so
 its corners follow the design.
+
+Everything below that reads like a printed sheet belongs to Lithic alone
+(`Tone.engraved`, from `look.engraved` in its style file): section numbers, the
+leader lines and kanji in the tree, the registration grid, masthead, folio and
+colophon, the rulers, the plates and Home's statue, spaced capitals. In Material,
+Adwaita and Fluent the same places are built from that style's own parts:
+
+| | Lithic | Material, Adwaita, Fluent |
+|---|---|---|
+| Sidebar | numbers, leaders, kanji, one wash | icon, name, chevron; the style's own full-width indicator (`navOn`) |
+| Over the page | `Masthead` | `TopBar.qml`: 48 px, the page's name fades in once its title has scrolled away |
+| Title | name, kanji, plate, facts | name, lead and actions in the style's title type |
+| Section | number, name and ruler over one card | a plain heading over its rows |
+| Rows | hairlines inside the card | each row draws its own plane (`RowPlane`); neighbours join into one group |
 
 Home and each page stay loaded for 20 seconds after the reader leaves, up to five
 at a time, hidden and disabled, so going back to one is instant; a page left
@@ -973,15 +987,20 @@ There is no Save and no action bar: a change applies when it is made. See
 
 ### Subshell parts
 
+Settings lists only what this computer has: it never offers store content to
+install. Every list reads `ryostore catalog --category <c> --installed`, and the
+page keeps one row, **Open Ryostore** (`ryostore open <section>`), for the rest.
+Use, Update and Remove stay, since they act on what is here.
+
 Settings names no store item and keeps no list of component kinds. Both come
-from `shells.json` (the `kinds` table and each item's `provides`) and from
-`ryostore catalog`, so a new item or kind shows with no Settings change.
+from `shells.json` (the `kinds` table and each item's `provides`) and from that
+catalogue read, so a new item or kind shows with no Settings change.
 
 - `components/shells/ComponentDesignShelf.qml` with `kind: "<id>"` is one
-  kind's shelf: the parts every installed or catalogued item brings, what is
-  in use, and Use Ryoku's own. `ComponentCatalog.qml` takes the kind's title,
+  kind's shelf: the parts the installed items bring, what is in use, and Use
+  Ryoku's own. Beside a page's own designs it stays out of sight while it is empty. `ComponentCatalog.qml` takes the kind's title,
   selection key and `builtin` from its row; **Use** writes the key through
-  `Changes`, **Install** installs the owning item. A page with several
+  `Changes`, **Update** updates the owning item. A page with several
   shelves passes one `ShellCatalog` as `packages`, so the catalogue is read
   once, and a shelf shown again reads it afresh.
 - The kind pages embed their own kind's shelf beside their built-in choices:
@@ -992,6 +1011,12 @@ from `shells.json` (the `kinds` table and each item's `provides`) and from
   overview and power menu among them.
 - Desktop > **Subshell settings** (`pages/SubshellSettings.qml`) draws the
   `settings` contributions, with its schema from `schema/ItemSchemas.js`.
+- The Bar and Subshells galleries show an item only when its bar, or its whole
+  desktop, is on disk (`components.js` `complete`); one installed for a single
+  part shows on that part's page.
+- Launchers that come with Ryoku or a subshell have no pictures, only a live
+  `Preview.qml`. `components/launcher/LauncherThumbs.qml` draws each once out of
+  sight and gives its tile the still.
 - Desktop > **Subshells** lists each installed item's presets
   (`PresetGroup`), and the Bar and Subshells pages list the parts the item in
   use brings, each opening the page that chooses it.
@@ -1189,15 +1214,30 @@ component for this, so a page copies the pattern from the closest one:
 `components/add-ons/TaskLine.qml` for a task object that reports `working`,
 `longRunning` and `cancellable`. A package install, update or removal that
 prints gpk's progress events runs in `Ryoku.Ui`'s `PackageJob`, which Settings
-and RyoStore share, under `components/installed-apps/JobLine.qml`, whose
+and Ryostore share, under `components/installed-apps/JobLine.qml`, whose
 counts fill the blade.
+
+### Ryoku apps
+
+Apps › Ryoku apps (`pages/RyokuApps.qml`) lists every app in `ryoku apps list
+--json`: the ones on this computer with their version, size, update, Remove and
+the app search switch, then the ones to install. Ryoku's own
+apps install, update and remove through `ryoku-host apps --stdin-cancel ryoku
+install|update|remove <id>`; RyoManager and Ryostore are built in and never removable. The
+page shares `InstalledAppsStore.qml` and its one running job with Installed apps.
 
 ### Installed apps
 
+With RyoManager installed, Installed apps and At sign-in open there
+(`ryomanager --page storage/apps`, `ryomanager --page startup`) and Settings
+shows them as hand-offs. `Hub.qml` looks for `ryoku-manager` as it starts and
+after each app change, and `Registry.useManager(on)` turns the two pages over or
+takes them back. Without it Settings draws its own pages, described here. Hidden
+apps stay on the Launcher page either way.
+
 Apps › Installed apps lists every app app search can open, read from
 `gpk apps --json` (`components/installed-apps/InstalledAppsStore.qml`, one row
-per shown desktop entry), with Ryoku's own apps from `ryoku apps list --json`
-pinned above them. `apps.js` holds the pure parts (size groups, source kinds,
+per shown desktop entry), without Ryoku's own apps. `apps.js` holds the pure parts (size groups, source kinds,
 the space overview that counts each package once, the commands) and
 `apps.test.mjs` covers it; the progress events are read by `Ryoku.Ui`'s
 `PackageJob` and `lib/jobevents.js` (`jobevents.test.mjs`).
@@ -1209,13 +1249,10 @@ the confirmation names the apps of the same package and the space that comes
 back, and the removal runs where it may: `pkexec ryoku-host apps --stdin-cancel
 remove --manager <m>` spawned by Settings itself (so polkit's keep lasts the
 session; Cancel closes its stdin), `gpk remove -m flatpak|local --yes --events`
-as the reader (Cancel sends SIGTERM), or the AUR in a terminal. Ryoku's own
-apps update and remove through `ryoku-host apps --stdin-cancel ryoku
-update|remove <id>`; `ryoku-desktop` entries are never removable. Get more
-apps opens RyoStore (`ryostore open apps|ryoku-apps|sources`). The store asks
+as the reader (Cancel sends SIGTERM), or the AUR in a terminal. The store asks
 `gpk --version` first: a gpk older than 0.7.0 takes `apps` for a search, so the
 page says plainly that listing apps needs gpk 0.7.0, which comes with the next
-update, and points at Updates; Ryoku's own apps still show. Output that is a
+update, and points at Updates; Ryoku apps still lists its own. Output that is a
 package search rather than desktop entries reads the same way, never as an
 empty list.
 `tests/ui/installed-apps-flow-probe.sh` drives the job and its line with a
@@ -1225,7 +1262,7 @@ stand-in pkexec and ryoku-host.
 
 Desktop › Subshell settings (`pages/SubshellSettings.qml`) lists every
 installed subshell that brings settings, read from the shells index
-(`store/shells.json`); RyoStore items installed but not in the index yet are
+(`store/shells.json`); Ryostore items installed but not in the index yet are
 listed too, and the index is asked to sync. Each opens its own page,
 `components/shells/ItemSettingsPage.qml`, with a back plaque, and Escape returns
 to the list. A subshell whose `[shell.settings]` names an IPC call keeps
@@ -1265,8 +1302,8 @@ the kinds table says where each kind's choice lives (`shell.json` or
 `launcher.json`), and a widgets or data kind is mentioned, not chosen. Apply
 writes every choice and setting with `Changes.setMany`, so Undo puts the whole
 desktop back; its last shell write runs `shells commit`, and so does its Undo.
-A part that is not installed then goes through `ryostore internal shells-require
---install`, and the desktop commits again. A preset shows In use when
+A preset that needs a part this computer does not have names it and cannot be
+applied; Settings installs nothing. A preset shows In use when
 every value matches; `<item>-default` is the complete desktop, which also sets
 `subshell`. Its pictures come from the catalogue's `preset` previews and open
 in the shared picture dialog.
@@ -1440,6 +1477,11 @@ and clear the item from the page.
 - **The Lithic components.** A change under `docs/lithic/library/qml/Lithic`
   runs its behaviour tests (`docs/lithic/working.md`):
   `QT_QPA_PLATFORM=offscreen "$(qmake6 -query QT_HOST_BINS)/qmltestrunner" -import docs/lithic/library/qml -input docs/lithic/library/qml/tests`.
+- **Every style.** `tests/ui/style-faults.sh` opens every page in Lithic,
+  Material, Adwaita and Fluent with its backends stubbed, and fails when words
+  overlap, spill or leave their shape, or two buttons lie over each other. Name
+  a style to check only that one; `STYLE_FAULTS_WIDTH=760` checks one other
+  width. It cannot see ugliness: look at the page too.
 - **The page itself.** Deploy with `ryoku/shell/deploy.sh` and open the page
   with `ryoku-shell hub open <page>/<row>`, or run
   `qs -p ryoku/hub/quickshell` from the checkout and open it

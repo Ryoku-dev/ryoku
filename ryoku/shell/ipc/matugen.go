@@ -1008,8 +1008,8 @@ func matugenShellPalette(pal map[string]string) map[string]string {
 }
 
 // matugenRoleKeys maps matugen's snake_case Material 3 roles to the camelCase
-// keys Theme.qml resolves, so the shell palette JSON keys line up with the 30
-// roles (plus shadow and scrim) the pill reads.
+// keys Theme.qml and the Lithic library resolve, so the shell palette JSON keys line
+// up with the roles they read.
 var matugenRoleKeys = [][2]string{
 	{"surface", "surface"},
 	{"surface_variant", "surfaceVariant"},
@@ -1020,6 +1020,7 @@ var matugenRoleKeys = [][2]string{
 	{"surface_container_highest", "surfaceContainerHighest"},
 	{"inverse_surface", "inverseSurface"},
 	{"inverse_on_surface", "inverseOnSurface"},
+	{"inverse_primary", "inversePrimary"},
 	{"surface_tint", "surfaceTint"},
 	{"primary", "primary"},
 	{"primary_container", "primaryContainer"},

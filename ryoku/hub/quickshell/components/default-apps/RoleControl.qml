@@ -37,7 +37,7 @@ Item {
 
     Picker {
         id: picker
-        width: Math.min(Math.max(implicitWidth, 280), LithicTokens.size.settingsControlMax)
+        width: Math.min(Math.max(implicitWidth, 280), Lithic.style.size.settingsControlMax)
         options: control.entries
         currentIndex: control.entries.findIndex(e => !e.divider && e.value === control.current)
         overlayParent: control.host ? control.host.hub.overlayItem : null

@@ -47,7 +47,7 @@ Item {
             top: lbl.bottom; topMargin: Theme.s1
         }
         height: Theme.ctlH + Theme.s2
-        cut: Lithic.cut.mid
+        part: "field"
         fill: Lithic.field
         strokeWidth: input.activeFocus || field.invalid ? Lithic.focusWidth : LithicTokens.size.hairline
         strokeColor: field.invalid ? Lithic.jasper : input.activeFocus ? Lithic.focusColor : Lithic.edge

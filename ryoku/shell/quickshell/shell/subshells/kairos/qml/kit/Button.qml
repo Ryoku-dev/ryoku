@@ -13,7 +13,7 @@ Item {
         ? (button.danger ? Md.error : Md.accent)
         : button.variant === "tonal" ? Md.containerHighest : "transparent"
     readonly property color ink: button.variant === "filled"
-        ? (button.danger ? Md.onError : Md.onAccent)
+        ? (button.danger ? Md.inkOnError : Md.inkOnAccent)
         : button.danger ? Md.error
         : (button.variant === "text" ? Md.accent : Md.ink)
 

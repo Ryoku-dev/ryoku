@@ -86,9 +86,9 @@ Singleton {
     readonly property real cutToken: LithicTokens.cut.token
     readonly property real cutRow: LithicTokens.cut.small
     readonly property real cutCard: LithicTokens.cut.mid
-    readonly property real cutMenu: LithicTokens.cut.menu
-    readonly property real cutFrame: look.lithic ? LithicTokens.cut.large : LithicTokens.cut.notch
-    readonly property real cutField: look.material ? LithicTokens.cut.notch : look.adwaita ? LithicTokens.cut.mid : LithicTokens.cut.small
+    readonly property real cutMenu: look.material ? LithicTokens.cut.notch : LithicTokens.cut.menu
+    // past the last step, so Material's frame takes its extra large corner
+    readonly property real cutFrame: look.lithic ? LithicTokens.cut.large : look.material ? 99 : LithicTokens.cut.notch
     // Lithic's slip keeps two corners square
     readonly property real cutFrameQuiet: look.lithic ? 0 : look.cutFrame
     function corner(cut, width, height) {

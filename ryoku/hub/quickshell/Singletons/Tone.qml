@@ -11,6 +11,9 @@ import Lithic
 Singleton {
     readonly property string design: Lithic.shape.id
     readonly property bool flat: design === "lithic"
+    // the sheet's ornaments (rulers, register marks, numbers, kanji) belong to the engraved
+    // style; the others draw the same page without them
+    readonly property bool engraved: Lithic.style.look.engraved
 
     // the planes of the style in use, from the library
     readonly property var _planes: Lithic.planes()
@@ -28,8 +31,14 @@ Singleton {
     readonly property color accent: Lithic.sel
     readonly property color accentInk: Lithic.onSel
     // the open page's wash and the ink on it
-    readonly property color select: Lithic.container
-    readonly property color selectInk: Lithic.containerInk
+    readonly property color select: engraved ? Lithic.container : Lithic.paint("navOn", Lithic.style)
+    readonly property color selectInk: engraved ? Lithic.containerInk : Lithic.paint("navOnInk", Lithic.style)
+
+    // the sidebar's lines: how far the indicator stands from the edge, and where the words of a
+    // page under a folder start, level with the folder's own
+    readonly property var nav: Lithic.style.size
+    readonly property int navEdge: engraved ? 4 : 8
+    readonly property int navText: navEdge + nav.navInset + nav.navIcon + nav.navGap
 
     // cuts, which each design turns into its own corner
     readonly property int paneCut: LithicTokens.cut.large

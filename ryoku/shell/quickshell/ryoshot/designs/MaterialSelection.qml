@@ -15,7 +15,7 @@ Item {
     property color accent: look.chrome.record ? Look.alert : Look.sel
     Behavior on accent { ColorAnimation { duration: Look.dur(200) } }
     readonly property color chipFill: look.chrome.record ? Look.alert : Look.container
-    readonly property color chipInk: look.chrome.record ? Look.onAlert : Look.containerInk
+    readonly property color chipInk: look.chrome.record ? Look.alertInk : Look.containerInk
 
     RoundOutline {
         id: hover

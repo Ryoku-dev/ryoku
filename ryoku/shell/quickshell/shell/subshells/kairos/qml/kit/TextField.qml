@@ -40,7 +40,7 @@ Item {
         font.pixelSize: 15
         echoMode: box.password ? TextInput.Password : TextInput.Normal
         selectionColor: Md.accent
-        selectedTextColor: Md.onAccent
+        selectedTextColor: Md.inkOnAccent
         selectByMouse: true
         onAccepted: box.accepted()
         Keys.onEscapePressed: function (event) {

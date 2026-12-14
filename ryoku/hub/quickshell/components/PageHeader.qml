@@ -9,7 +9,8 @@ import "../registry/plates.js" as Plates
 // the head of a page under the masthead (which says where it lives): its name, what it is
 // for, and what it says about the machine now. The page's own actions (Reset page) stand on
 // the name's line. At the head's right, where it would otherwise leave the pane's width
-// empty, a page with a preview shows it; any other page shows its category's dithered plate
+// empty, a page with a preview shows it; any other page shows its category's dithered plate.
+// The plate, the kanji and the figures are the engraved style's
 Item {
     id: root
 
@@ -30,12 +31,12 @@ Item {
         return p ? Registry.category(p.category) : null;
     }
     readonly property bool previewed: root.preview !== null && root.width >= 660
-    readonly property bool plated: !root.previewed && root.width >= 720 && !!root.plate
+    readonly property bool plated: Tone.engraved && !root.previewed && root.width >= 720 && !!root.plate
     readonly property var plate: root.category ? Plates.forCategory(root.category.id) : null
     readonly property real previewWidth: 264
     readonly property real plateWidth: Math.min(288, root.width * 0.32)
     // the page's kanji set vertically beside the plate or preview, while glosses are on
-    readonly property bool glossed: UiPreferences.showJapaneseGloss && Registry.gloss(root.pageId) !== ""
+    readonly property bool glossed: Tone.engraved && UiPreferences.showJapaneseGloss && Registry.gloss(root.pageId) !== ""
         && (root.previewed || root.plated)
     readonly property real glossRoom: root.glossed ? 36 : 0
     readonly property real sideWidth: (root.previewed ? root.previewWidth : root.plated ? root.plateWidth : 0) + root.glossRoom
@@ -58,8 +59,10 @@ Item {
                 anchors.verticalCenter: parent.verticalCenter
                 text: root.title
                 typeRole: "sentence"
-                font.pixelSize: 32
-                lineHeight: 40
+                font.pixelSize: Tone.engraved ? 32 : Lithic.typeStyle("sentence").pixelSize
+                lineHeight: Tone.engraved ? 40 : Lithic.typeStyle("sentence").lineHeight
+                wrapMode: Text.Wrap
+                elide: Text.ElideNone
             }
             // the window's close button stands in the masthead, so the actions keep to the
             // line's end
@@ -113,7 +116,7 @@ Item {
         }
 
         Row {
-            visible: root.facts.length > 0
+            visible: root.facts.length > 0 && Tone.engraved
             topPadding: 16
             spacing: 18
 

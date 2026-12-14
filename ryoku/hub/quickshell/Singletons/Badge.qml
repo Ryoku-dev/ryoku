@@ -37,6 +37,7 @@ Singleton {
     property string message: ""
     property string issuedCode: ""
     property bool reread: false
+    property bool rereadFresh: false
     property int statusRevision: 0
     property bool reading: false
     property bool syncing: false
@@ -70,11 +71,12 @@ Singleton {
             root.errorFrom = "";
         }
     }
-    // fresh re-reads the team list so an approval made a moment ago shows; plain reads trust the
-    // backend's ten-minute cache
+    // fresh asks the servers, so an approval or a withdrawal made a moment ago shows; plain reads
+    // answer from what this machine already verified, so the card draws at once
     function refresh(fresh) {
         if (root.reading) {
             root.reread = true;
+            root.rereadFresh = root.rereadFresh || fresh === true;
             return;
         }
         root.reading = true;
@@ -82,8 +84,10 @@ Singleton {
         Changes.run(fresh ? ["ryoku-hub", "badge", "status", "--refresh"] : ["ryoku-hub", "badge", "status"], function(ok, out, err) {
             root.reading = false;
             if (root.reread) {
+                const again = root.rereadFresh;
                 root.reread = false;
-                Qt.callLater(root.refresh);
+                root.rereadFresh = false;
+                Qt.callLater(() => root.refresh(again));
             }
             if (revision !== root.statusRevision)
                 return;

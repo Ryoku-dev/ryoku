@@ -66,7 +66,7 @@ Item {
         height: parent.height - root.wellInset * (Look.adwaita ? 1.4 : 2)
         visible: root.welled
         s: root.s
-        cutSize: Look.cutField
+        part: "search"
         fill: Look.well
         strokeColor: Look.wellStroke
         strokeWidth: Qt.colorEqual(Look.wellStroke, "transparent") ? 0 : 1
@@ -118,7 +118,7 @@ Item {
             visible: tokenPlate.shown > 0.01
             clip: true
             s: root.s
-            cutSize: Look.cutRow
+            part: "button"
             fill: tokenTap.pressed ? Look.press
                 : Look.material ? Lithic.container
                 : tokenHover.hovered ? Look.plate

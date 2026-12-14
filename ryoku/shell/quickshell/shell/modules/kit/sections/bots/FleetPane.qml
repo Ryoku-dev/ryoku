@@ -36,7 +36,7 @@ ColumnLayout {
             kind: "quiet"
             small: true
             glyph: "open_in_new"
-            text: root.workspaceAvailable ? I18n.tr("Open Ryoni") : I18n.tr("Installed apps")
+            text: root.workspaceAvailable ? I18n.tr("Open Ryoni") : I18n.tr("Ryoku apps")
             onClicked: root.workspaceRequested()
         }
     }
@@ -46,7 +46,7 @@ ColumnLayout {
         Layout.fillWidth: true
         inkRole: "fg2"
         wrapMode: Text.Wrap
-        text: root.workspaceAvailable ? I18n.tr("Create a bot in Ryoni to start chatting.") : I18n.tr("Install Ryoni from Installed apps to chat with your bots.")
+        text: root.workspaceAvailable ? I18n.tr("Create a bot in Ryoni to start chatting.") : I18n.tr("Install Ryoni from Ryoku apps to chat with your bots.")
     }
 
     Item {

@@ -32,7 +32,7 @@ Item {
     readonly property real pad: 10 * root.u
     readonly property real dot: 10 * root.u
     readonly property real fullWidth: root.textual
-        ? Math.round(Math.max(160 * root.u, Math.min(320 * root.u, chipName.implicitWidth + 66 * root.u)))
+        ? Math.ceil(Math.max(160 * root.u, Math.min(420 * root.u, chipName.implicitWidth + 66 * root.u)))
         : Math.round(44 * root.u)
     readonly property real fullHeight: Math.round((root.textual ? 44 : 184) * root.u)
     readonly property color levelInk: root.muted ? Lithic.fg3 : Lithic.sel
@@ -97,7 +97,7 @@ Item {
         anchors.centerIn: parent
         width: Math.max(1, root.textual ? pill.longSide : pill.shortSide)
         height: Math.max(1, root.textual ? pill.shortSide : pill.longSide)
-        radius: Lithic.cornerRadius(LithicTokens.cut.large, width / root.u, height / root.u, "material") * root.u
+        radius: Math.min(width, height) / 2
         color: root.planes.card
         opacity: Math.max(0, Math.min(1, root.reveal * 4))
 
@@ -182,7 +182,7 @@ Item {
             Text {
                 id: chipName
                 anchors.verticalCenter: parent.verticalCenter
-                width: Math.min(implicitWidth, 320 * root.u - 66 * root.u)
+                width: Math.min(implicitWidth, 420 * root.u - 66 * root.u)
                 elide: Text.ElideRight
                 text: root.label
                 color: Lithic.fg

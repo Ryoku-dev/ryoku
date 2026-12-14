@@ -94,7 +94,7 @@ Item {
                     anchors.verticalCenter: parent.verticalCenter
                     size: 18
                     filled: true
-                    color: Battery.low ? Md.onError : Md.ink
+                    color: Battery.low ? Md.inkOnError : Md.ink
                     name: Battery.charging ? "battery_charging_full"
                         : Battery.pct >= 95 ? "battery_full"
                         : "battery_" + Math.max(0, Math.min(6, Math.floor(Battery.pct / 14.3))) + "_bar"
@@ -102,7 +102,7 @@ Item {
                 Label {
                     anchors.verticalCenter: parent.verticalCenter
                     role: "label"
-                    color: Battery.low ? Md.onError : Md.ink
+                    color: Battery.low ? Md.inkOnError : Md.ink
                     text: Battery.pct + "%"
                 }
             }

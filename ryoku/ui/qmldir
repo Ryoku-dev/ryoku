@@ -22,6 +22,7 @@ Slid 1.0 Slid.qml
 Seg 1.0 Seg.qml
 Anim 1.0 Anim.qml
 Entrance 1.0 Entrance.qml
+Chip 1.0 Chip.qml
 Chips 1.0 Chips.qml
 Multi 1.0 Multi.qml
 PickBar 1.0 PickBar.qml

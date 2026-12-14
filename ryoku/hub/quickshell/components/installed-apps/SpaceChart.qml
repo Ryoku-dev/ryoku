@@ -40,7 +40,7 @@ Column {
         property: "grown"
         from: 0
         to: 1
-        duration: LithicTokens.motion.countUp
+        duration: Lithic.style.motion.countUp
         easing.type: Easing.BezierSpline
         easing.bezierCurve: Lithic.curve
     }
@@ -49,8 +49,7 @@ Column {
         text: chart.title
         typeRole: "caption"
         inkRole: "fg2"
-        font.capitalization: Font.AllUppercase
-        font.letterSpacing: 1.2
+        stamp: true
     }
 
     Repeater {
@@ -88,7 +87,7 @@ Column {
                 anchors.left: parent.left
                 anchors.bottom: parent.bottom
                 width: bar.track
-                height: LithicTokens.size.chartBaseline
+                height: Lithic.style.size.chartBaseline
                 fill: Lithic.vein
             }
 
@@ -111,12 +110,12 @@ Column {
 
                     Hatch {
                         anchors.fill: parent
-                        color: Lithic.alpha(bar.lit ? Lithic.fg : Lithic.fg2, LithicTokens.alpha.hatch)
+                        color: Lithic.alpha(bar.lit ? Lithic.fg : Lithic.fg2, Lithic.style.alpha.hatch)
                     }
                     CutRect {
                         anchors.fill: parent
                         strokeColor: bar.lit ? Lithic.fg : Lithic.fg2
-                        strokeWidth: LithicTokens.size.chartLine
+                        strokeWidth: Lithic.style.size.chartLine
                         cutTopRight: Math.min(6, parent.width / 2)
                     }
                 }

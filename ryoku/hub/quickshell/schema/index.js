@@ -43,6 +43,7 @@
 .import "game-bar.js" as GameBar
 .import "style.js" as Style
 .import "installed-apps.js" as InstalledApps
+.import "ryoku-apps.js" as RyokuApps
 .import "parts.js" as Parts
 .import "ryoku-account.js" as RyokuAccount
 .import "ItemSchemas.js" as ItemSchemas
@@ -59,6 +60,7 @@ var byFile = {
     "Performance": Performance,
     "GameBar": GameBar,
     "InstalledApps": InstalledApps,
+    "RyokuApps": RyokuApps,
     "DefaultApps": DefaultApps,
     "StartupApps": StartupApps,
     "Terminal": Terminal,

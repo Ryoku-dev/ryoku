@@ -21,11 +21,11 @@ DesignScope {
     }
     readonly property var p: Lithic.planes(root.lithicDesign, root.r)
 
-    implicitHeight: 276
+    implicitHeight: pane.height + 16
 
     CutRect {
         anchors.fill: parent
-        cut: Tone.cardCut
+        part: "card"
         fill: root.p.side
         strokeWidth: 1
         strokeColor: Lithic.alpha(root.r.fg, 0.1)
@@ -41,11 +41,11 @@ DesignScope {
 
         Repeater {
             model: [
-                { numeral: "01", text: "Appearance", folder: true },
+                { numeral: "01", glyph: "palette", text: "Appearance", folder: true },
                 { text: "Style", on: true },
                 { text: "Window style" },
                 { text: "Fonts & icons" },
-                { numeral: "02", text: "Desktop", folder: true }
+                { numeral: "02", glyph: "dashboard", text: "Desktop", folder: true }
             ]
             delegate: NavRow {
                 required property var modelData
@@ -54,6 +54,7 @@ DesignScope {
                 expanded: modelData.text === "Appearance"
                 depth: modelData.folder ? 0 : 1
                 numeral: modelData.numeral || ""
+                glyph: modelData.glyph || ""
                 text: I18n.tr(modelData.text)
                 selected: modelData.on === true
                 wash: modelData.on === true
@@ -67,8 +68,8 @@ DesignScope {
         x: tree.x + tree.width + 12
         y: 8
         width: parent.width - x - 8
-        height: parent.height - 16
-        cut: Tone.paneCut
+        height: actions.y + actions.height + 16
+        part: "pane"
         fill: root.p.pane
         strokeWidth: 1
         strokeColor: root.p.paneStroke
@@ -88,74 +89,43 @@ DesignScope {
             text: I18n.tr("Example")
             typeRole: "group"
             inkRole: "fg3"
-            font.capitalization: Font.AllUppercase
-            font.letterSpacing: 1.6
+            stamp: true
         }
 
-        CutRect {
+        Slab {
             id: card
             x: 18
             anchors.top: heading.bottom
             anchors.topMargin: 10
             width: parent.width - 36
-            height: rows.implicitHeight + 8
-            cut: Tone.cardCut
-            fill: root.p.card
-            strokeWidth: 1
-            strokeColor: root.p.cardStroke
 
             Column {
-                id: rows
-                x: 16
-                y: 4
-                width: parent.width - 32
+                width: parent.width
 
-                Item {
-                    width: rows.width
-                    height: 46
-                    Label {
-                        anchors.verticalCenter: parent.verticalCenter
-                        text: I18n.tr("A switch")
-                        typeRole: "row"
-                    }
+                SettingRow {
+                    width: parent.width
+                    first: true
+                    title: I18n.tr("A switch")
                     Toggle {
-                        anchors.right: parent.right
-                        anchors.verticalCenter: parent.verticalCenter
                         checked: true
                         focusPolicy: Qt.NoFocus
                     }
                 }
-                Rectangle { width: rows.width; height: 1; color: Lithic.alpha(root.r.fg, 0.08) }
-                Item {
-                    width: rows.width
-                    height: 50
-                    Label {
-                        anchors.verticalCenter: parent.verticalCenter
-                        text: I18n.tr("A choice")
-                        typeRole: "row"
-                    }
+                SettingRow {
+                    width: parent.width
+                    title: I18n.tr("A choice")
                     Segmented {
-                        anchors.right: parent.right
-                        anchors.verticalCenter: parent.verticalCenter
                         model: [I18n.tr("One"), I18n.tr("Two"), I18n.tr("Three")]
                         currentIndex: 1
                         focusPolicy: Qt.NoFocus
                         onActivated: index => currentIndex = index
                     }
                 }
-                Rectangle { width: rows.width; height: 1; color: Lithic.alpha(root.r.fg, 0.08) }
-                Item {
-                    width: rows.width
-                    height: 46
-                    Label {
-                        anchors.verticalCenter: parent.verticalCenter
-                        text: I18n.tr("A slider")
-                        typeRole: "row"
-                    }
+                SettingRow {
+                    width: parent.width
+                    title: I18n.tr("A slider")
                     Slider {
-                        anchors.right: parent.right
-                        anchors.verticalCenter: parent.verticalCenter
-                        width: Math.min(220, rows.width * 0.45)
+                        width: Math.min(220, card.width * 0.4)
                         from: 0
                         to: 30
                         value: 16
@@ -166,6 +136,7 @@ DesignScope {
         }
 
         Row {
+            id: actions
             anchors.right: card.right
             anchors.top: card.bottom
             anchors.topMargin: 12

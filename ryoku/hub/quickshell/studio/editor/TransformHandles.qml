@@ -29,7 +29,7 @@ Item {
             ShapePath {
                 fillColor: "transparent"
                 strokeColor: Lithic.sel
-                strokeWidth: LithicTokens.size.hairline
+                strokeWidth: Lithic.style.size.hairline
                 PathPolyline { path: modelData.concat([modelData[0]]) }
             }
         }
@@ -41,7 +41,7 @@ Item {
         ShapePath {
             fillColor: "transparent"
             strokeColor: Lithic.sel
-            strokeWidth: LithicTokens.size.hairline
+            strokeWidth: Lithic.style.size.hairline
             PathPolyline {
                 path: root.handling ? [Qt.point((root.corners[0].x + root.corners[1].x) / 2, (root.corners[0].y + root.corners[1].y) / 2), root.rotateAt] : []
             }
@@ -59,7 +59,7 @@ Item {
         width: root.knob
         height: root.knob
         color: Lithic.sel
-        border.width: LithicTokens.size.hairline
+        border.width: Lithic.style.size.hairline
         border.color: Lithic.ground
         MouseArea {
             anchors.fill: parent

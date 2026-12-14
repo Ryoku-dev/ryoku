@@ -440,7 +440,7 @@ Item {
     Timer {
         id: bespokeLand
         property string rowId: ""
-        interval: LithicTokens.motion.unfold + 20
+        interval: Lithic.style.motion.unfold + 20
         onTriggered: page.land(bespokeLand.rowId)
     }
 
@@ -888,7 +888,7 @@ Item {
                 onResetRequested: Changes.set(root.folderBind, "", "Phone recordings folder", "phone")
 
                 PathField {
-                    width: LithicTokens.size.settingsControlMax
+                    width: Lithic.style.size.settingsControlMax
                     kind: "folder"
                     path: folderBlock.folder
                     placeholder: I18n.tr("Videos")

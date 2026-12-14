@@ -5,7 +5,7 @@ import Quickshell
 import Quickshell.Wayland
 import shell.services
 import Ryoku.Ui.Singletons
-import shell.modules.desktop.Singletons as Desktop
+import Lithic as L
 
 // Shared confirmation for desktop and bar session actions.
 PanelWindow {
@@ -73,174 +73,111 @@ PanelWindow {
             }
         }
 
-        Rectangle {
+        L.CutRect {
             id: card
+            // Lithic heads the card with its own running label; the other styles start at the title
+            readonly property bool engraved: L.Lithic.style.look.engraved
+            readonly property real pad: engraved ? Tokens.s5 : L.Lithic.style.size.dialogPadding
             anchors.centerIn: parent
             width: Math.min(Tokens.s7 * 8, root.width - Tokens.s4 * 2)
-            height: content.implicitHeight + Tokens.s5 * 2
-            radius: Tokens.radius
-            color: Tokens.paper
-            border.width: Tokens.border
-            border.color: Tokens.line
+            height: content.implicitHeight + pad * 2
+            part: "dialog"
+            shadow: "dialog"
+            fill: L.Lithic.paint("dialog")
+            strokeColor: L.Lithic.paint("dialogStroke")
+            strokeWidth: L.LithicTokens.size.hairline
             opacity: root.action !== "" ? 1 : 0
-            Behavior on opacity { NumberAnimation { duration: Tokens.dur(140) } }
-            transform: Scale {
-                origin.x: card.width / 2
-                origin.y: card.height / 2
-                xScale: root.action !== "" ? 1 : 0.96
-                yScale: root.action !== "" ? 1 : 0.96
-                Behavior on xScale { NumberAnimation { duration: Tokens.dur(140); easing.type: Easing.OutCubic } }
-                Behavior on yScale { NumberAnimation { duration: Tokens.dur(140); easing.type: Easing.OutCubic } }
-            }
+            scale: root.action !== "" ? 1 : 0.96
+            L.ChiselNumberBehavior on opacity { duration: L.Lithic.style.motion.hoverIn }
+            L.ChiselNumberBehavior on scale { duration: L.Lithic.style.motion.hoverIn }
 
             Column {
                 id: content
-                anchors { left: parent.left; right: parent.right; top: parent.top; margins: Tokens.s5 }
+                x: card.pad
+                y: card.pad
+                width: card.width - card.pad * 2
                 spacing: Tokens.s5
 
                 Row {
+                    id: heading
+                    visible: card.engraved
                     width: parent.width
                     spacing: Tokens.s2
-                    Text {
+                    L.Label {
+                        id: gloss
                         visible: UiPreferences.showJapaneseGloss && root.eyebrowGloss !== ""
-                        text: root.eyebrowGloss
-                        color: Tokens.inkFaint
-                        font.family: Tokens.jp
-                        font.pixelSize: Tokens.fBody
-                    }
-                    Text {
-                        text: root.eyebrow.toUpperCase()
-                        textFormat: Text.PlainText
-                        color: Tokens.inkDim
-                        font.family: Tokens.ui
-                        font.pixelSize: Tokens.fMicro
-                        font.weight: Font.DemiBold
-                        font.letterSpacing: Tokens.trackMark
                         anchors.verticalCenter: parent.verticalCenter
+                        text: root.eyebrowGloss
+                        ink: L.Lithic.fg3
+                        font.family: Tokens.jp
+                        elide: Text.ElideNone
+                    }
+                    L.Label {
+                        id: label
+                        anchors.verticalCenter: parent.verticalCenter
+                        text: root.eyebrow
+                        typeRole: "caption"
+                        stamp: true
+                        elide: Text.ElideNone
                     }
                     Rectangle {
-                        width: Math.max(0, content.width - parent.children[0].width
-                            - parent.children[1].width - Tokens.s2 * 3)
-                        height: Tokens.border
-                        color: Tokens.line
                         anchors.verticalCenter: parent.verticalCenter
+                        width: Math.max(0, heading.width - label.width - Tokens.s2 - (gloss.visible ? gloss.width + Tokens.s2 : 0))
+                        height: L.LithicTokens.size.hairline
+                        color: L.Lithic.vein
                     }
                 }
 
                 Row {
                     width: parent.width
                     spacing: Tokens.s4
-                    Rectangle {
-                        width: Tokens.rowH
-                        height: Tokens.rowH
-                        radius: Tokens.radius
-                        color: Tokens.tint5
-                        border.width: Tokens.border
-                        border.color: Tokens.lineSoft
-                        Text {
-                            anchors.centerIn: parent
-                            text: root.shownIcon
-                            color: Tokens.ink
-                            font.family: Desktop.Theme.iconFont
-                            font.pixelSize: Tokens.fValue
-                        }
+                    L.Glyph {
+                        id: mark
+                        name: root.shownIcon
+                        size: 24
+                        ink: L.Lithic.paint("dialogText")
                     }
                     Column {
-                        width: parent.width - Tokens.rowH - Tokens.s4
-                        anchors.verticalCenter: parent.verticalCenter
-                        spacing: Tokens.s1
-                        Text {
+                        width: parent.width - mark.width - parent.spacing
+                        spacing: Tokens.s2
+                        L.Label {
                             width: parent.width
                             text: root.shownTitle
                             textFormat: Text.PlainText
-                            color: Tokens.ink
-                            font.family: Tokens.display
-                            font.pixelSize: Tokens.fValue
+                            typeRole: "section"
+                            ink: L.Lithic.paint("dialogTitle")
                             wrapMode: Text.Wrap
                             maximumLineCount: 2
-                            elide: Text.ElideRight
                         }
-                        Text {
+                        L.Label {
                             width: parent.width
                             text: root.message
                             textFormat: Text.PlainText
-                            maximumLineCount: 8
-                            elide: Text.ElideRight
-                            color: Tokens.inkMuted
-                            font.family: Tokens.ui
-                            font.pixelSize: Tokens.fSmall
+                            typeRole: "body"
+                            ink: L.Lithic.paint("dialogText")
                             wrapMode: Text.Wrap
+                            maximumLineCount: 8
                         }
                     }
-                }
-
-                Rectangle {
-                    width: parent.width
-                    height: Tokens.border
-                    color: Tokens.lineSoft
                 }
 
                 Row {
                     anchors.right: parent.right
-                    spacing: Tokens.s2
+                    spacing: L.Lithic.style.size.dialogActionGap
 
-                    Rectangle {
-                        id: cancelButton
-                        width: Math.max(Tokens.s7 * 2, cancelText.implicitWidth + Tokens.s4 * 2)
-                        height: Tokens.rowH
-                        radius: Tokens.radius
-                        color: cancelMouse.containsPress ? Tokens.tint16
-                            : cancelMouse.containsMouse ? Tokens.tint10 : Tokens.paper
-                        border.width: Tokens.border
-                        border.color: keyboard.activeFocus && root.focusedChoice === "cancel"
-                            ? Tokens.ink : Tokens.line
-                        Text {
-                            id: cancelText
-                            anchors.centerIn: parent
-                            text: root.negativeLabel.toUpperCase()
-                            textFormat: Text.PlainText
-                            color: Tokens.ink
-                            font.family: Tokens.ui
-                            font.pixelSize: Tokens.fMicro
-                            font.weight: Font.DemiBold
-                            font.letterSpacing: Tokens.trackLabel
-                        }
-                        MouseArea {
-                            id: cancelMouse
-                            anchors.fill: parent
-                            hoverEnabled: true
-                            cursorShape: Qt.PointingHandCursor
-                            onClicked: root.cancelled(root.action)
-                        }
+                    L.Plaque {
+                        kind: "quiet"
+                        focusPolicy: Qt.NoFocus
+                        text: root.negativeLabel
+                        previewState: keyboard.activeFocus && root.focusedChoice === "cancel" ? "focus" : ""
+                        onClicked: root.cancelled(root.action)
                     }
-
-                    Rectangle {
-                        id: confirmButton
-                        width: Math.max(Tokens.s7 * 2, confirmText.implicitWidth + Tokens.s4 * 2)
-                        height: Tokens.rowH
-                        radius: Tokens.radius
-                        color: confirmMouse.containsPress ? Tokens.tint16 : Tokens.bone
-                        border.width: Tokens.border
-                        border.color: keyboard.activeFocus && root.focusedChoice === "confirm"
-                            ? Tokens.ink : Tokens.lineOnBone
-                        Text {
-                            id: confirmText
-                            anchors.centerIn: parent
-                            text: root.positiveLabel.toUpperCase()
-                            textFormat: Text.PlainText
-                            color: Tokens.inkOnBone
-                            font.family: Tokens.ui
-                            font.pixelSize: Tokens.fMicro
-                            font.weight: Font.DemiBold
-                            font.letterSpacing: Tokens.trackLabel
-                        }
-                        MouseArea {
-                            id: confirmMouse
-                            anchors.fill: parent
-                            hoverEnabled: true
-                            cursorShape: Qt.PointingHandCursor
-                            onClicked: root.confirmed(root.action)
-                        }
+                    L.Plaque {
+                        kind: "gold"
+                        focusPolicy: Qt.NoFocus
+                        text: root.positiveLabel
+                        previewState: keyboard.activeFocus && root.focusedChoice === "confirm" ? "focus" : ""
+                        onClicked: root.confirmed(root.action)
                     }
                 }
             }

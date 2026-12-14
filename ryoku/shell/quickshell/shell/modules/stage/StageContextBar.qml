@@ -99,7 +99,7 @@ Item {
         visible: opacity > 0.01
         opacity: bar.shown ? 1 : 0
         ChiselNumberBehavior on opacity {
-            duration: bar.shown ? LithicTokens.motion.select : LithicTokens.motion.press
+            duration: bar.shown ? Lithic.style.motion.select : Lithic.style.motion.press
         }
 
         // The plate's own padding is part of the bar: a press between two
@@ -121,8 +121,8 @@ Item {
             strokeWidth: 1
             strokeColor: plate.planes.cardStroke !== undefined && plate.planes.cardStroke !== "transparent"
                 ? plate.planes.cardStroke : Lithic.vein
-            ChiselNumberBehavior on y { duration: LithicTokens.motion.select }
-            ChiselNumberBehavior on scale { duration: LithicTokens.motion.select }
+            ChiselNumberBehavior on y { duration: Lithic.style.motion.select }
+            ChiselNumberBehavior on scale { duration: Lithic.style.motion.select }
 
             Row {
                 id: row
@@ -206,7 +206,7 @@ Item {
                             height: depthDrag.active || depthHover.hovered ? 20 : 16
                             cut: LithicTokens.cut.token
                             fill: Lithic.gold
-                            ChiselNumberBehavior on height { duration: LithicTokens.motion.hoverIn }
+                            ChiselNumberBehavior on height { duration: Lithic.style.motion.hoverIn }
                         }
                         HoverHandler {
                             id: depthHover
@@ -326,7 +326,7 @@ Item {
         scale: bar.chromeScale
         visible: opacity > 0.01
         opacity: bar.gesture && !!bar.frame ? 1 : 0
-        ChiselNumberBehavior on opacity { duration: LithicTokens.motion.hoverIn }
+        ChiselNumberBehavior on opacity { duration: Lithic.style.motion.hoverIn }
 
         CutRect {
             id: badge
@@ -356,14 +356,14 @@ Item {
             target: nameGlyph
             property: "scale"
             to: 1.35
-            duration: Lithic.duration(LithicTokens.motion.press)
+            duration: Lithic.duration(Lithic.style.motion.press)
             easing.type: Easing.OutCubic
         }
         NumberAnimation {
             target: nameGlyph
             property: "scale"
             to: 1
-            duration: Lithic.duration(LithicTokens.motion.hoverIn)
+            duration: Lithic.duration(Lithic.style.motion.hoverIn)
             easing.type: Easing.OutBack
         }
     }

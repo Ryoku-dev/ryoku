@@ -106,7 +106,7 @@ StyledFlickable {
                         anchors.centerIn: parent
                         compact: true
                         armed: DesktopShortcuts.canUndo
-                        text: Translation.tr("UNDO")
+                        text: Translation.tr("Undo")
                         onAct: DesktopShortcuts.undo()
                     }
                 }
@@ -178,7 +178,7 @@ StyledFlickable {
                         id: alignButton
                         anchors.centerIn: parent
                         compact: true
-                        text: Translation.tr("ALIGN")
+                        text: Translation.tr("Align")
                         onAct: DesktopShortcuts.alignToGrid(root.screenName)
                     }
                 }
@@ -288,7 +288,7 @@ StyledFlickable {
                         id: newFolderButton
                         anchors.centerIn: parent
                         compact: true
-                        text: Translation.tr("NEW")
+                        text: Translation.tr("New")
                         onAct: {
                             const folderId = DesktopShortcuts.newFolder(root.screenName, "");
                             if (folderId)
@@ -453,7 +453,7 @@ StyledFlickable {
                             id: bringButton
                             anchors.centerIn: parent
                             compact: true
-                            text: Translation.tr("BRING")
+                            text: Translation.tr("Move")
                             onAct: DesktopShortcuts.moveToScreen(modelData, root.screenName, null)
                         }
                     }

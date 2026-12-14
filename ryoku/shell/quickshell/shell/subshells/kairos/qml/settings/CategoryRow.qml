@@ -15,7 +15,7 @@ Item {
 
     readonly property bool topOuter: shape.topOuter
     readonly property bool bottomOuter: shape.bottomOuter
-    readonly property color ink: row.selected ? Md.onAccentContainer : Md.ink
+    readonly property color ink: row.selected ? Md.inkOnAccentContainer : Md.ink
 
     implicitWidth: 320
     implicitHeight: 66

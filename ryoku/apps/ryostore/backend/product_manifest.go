@@ -466,6 +466,7 @@ func validateProductManifest(category string, entry ProductEntry, manifest Produ
 
 	sources := make(map[string]struct{}, len(manifest.Files))
 	destinations := make(map[string]struct{}, len(manifest.Files))
+	folders := map[string]bool{}
 	var total int64
 	for index, file := range manifest.Files {
 		fileLabel := fmt.Sprintf("%s: files[%d]", label, index)
@@ -478,13 +479,20 @@ func validateProductManifest(category string, entry ProductEntry, manifest Produ
 		if _, exists := sources[file.Source]; exists {
 			return fmt.Errorf("%s: duplicate source %q", fileLabel, file.Source)
 		}
-		for existing := range destinations {
-			if existing == file.Destination {
-				return fmt.Errorf("%s: duplicate destination %q", fileLabel, file.Destination)
+		if _, exists := destinations[file.Destination]; exists {
+			return fmt.Errorf("%s: duplicate destination %q", fileLabel, file.Destination)
+		}
+		// no path may be both a file and a folder; kept as sets, a subshell of thousands of files
+		// is checked on every catalogue read
+		collision := folders[file.Destination]
+		for dir := path.Dir(file.Destination); dir != "." && dir != "/"; dir = path.Dir(dir) {
+			if _, exists := destinations[dir]; exists {
+				collision = true
 			}
-			if strings.HasPrefix(existing, file.Destination+"/") || strings.HasPrefix(file.Destination, existing+"/") {
-				return fmt.Errorf("%s: destination collision %q", fileLabel, file.Destination)
-			}
+			folders[dir] = true
+		}
+		if collision {
+			return fmt.Errorf("%s: destination collision %q", fileLabel, file.Destination)
 		}
 		if file.Mode != "0644" && file.Mode != "0755" {
 			return fmt.Errorf("%s: invalid mode %q", fileLabel, file.Mode)

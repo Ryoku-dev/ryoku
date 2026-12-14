@@ -346,7 +346,7 @@ Item {
     CutRect {
         id: sheet
 
-        readonly property var planes: Lithic.planes(Lithic.design)
+        readonly property var planes: Lithic.planes()
 
         readonly property real chrome: insp.pad + titleRow.height + insp.gap + tabStrip.height + insp.gap + insp.pad
         readonly property real bodyDesired: (insp.curTabObj && insp.curTabObj.kind === "look") ? lookCol.implicitHeight
@@ -355,7 +355,7 @@ Item {
         width: insp.embedded ? insp.width : insp.sheetW
         height: insp.embedded ? insp.height
             : Math.min(insp.height - Theme.s2 * 2, sheet.chrome + sheet.bodyDesired)
-        cut: Lithic.cut.large
+        part: "drawer"
         fill: insp.embedded ? "transparent" : sheet.planes.pane
         strokeWidth: insp.embedded ? 0 : LithicTokens.size.hairline
         strokeColor: sheet.planes.paneStroke
@@ -412,7 +412,7 @@ Item {
             }
             Text {
                 anchors { left: tName.right; leftMargin: Theme.s2; verticalCenter: parent.verticalCenter }
-                visible: Lithic.design === "lithic" && UiPreferences.showJapaneseGloss
+                visible: Lithic.style.look.engraved && UiPreferences.showJapaneseGloss
                     && implicitWidth + x + Theme.s2 <= closeBtn.x
                 text: insp.wGloss
                 color: Lithic.fg3

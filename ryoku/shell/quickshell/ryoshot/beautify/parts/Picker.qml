@@ -196,7 +196,7 @@ Field {
                         anchors.centerIn: parent
                         anchors.verticalCenterOffset: Look.lithic && cellTap.pressed ? Lithic.pressSink * pk.u : 0
                         text: Look.lithic ? cell.modelData.l.toUpperCase() : cell.modelData.l
-                        color: cell.chosen ? Look.onSel : Look.lithic ? (cellHover.hovered ? Look.fg : Look.fg2) : Look.containerInk
+                        color: cell.chosen ? Look.accentInk : Look.lithic ? (cellHover.hovered ? Look.fg : Look.fg2) : Look.containerInk
                         font.family: Look.lithic ? Look.mono : Look.sans
                         font.pixelSize: Math.round((Look.lithic ? 9.5 : 14) * pk.u)
                         font.weight: Look.lithic ? Font.Bold : Font.Medium
@@ -241,7 +241,7 @@ Field {
                 height: parent.height
                 readonly property color fillNow: pk.extraChosen ? (Look.lithic ? Look.sel : Look.container)
                     : forTap.pressed ? Look.press : forHover.hovered ? Look.hover : Lithic.alpha(Look.hover, 0)
-                readonly property color inkNow: pk.extraChosen ? (Look.lithic ? Look.onSel : Look.containerInk) : (Look.lithic ? Look.fg2 : Look.fg2)
+                readonly property color inkNow: pk.extraChosen ? (Look.lithic ? Look.accentInk : Look.containerInk) : (Look.lithic ? Look.fg2 : Look.fg2)
 
                 CutRect {
                     visible: Look.lithic

@@ -18,7 +18,7 @@ LookCard {
     readonly property real u: root.us
     readonly property real pad: 16 * root.u
     readonly property real travel: 32 * root.u
-    readonly property real rest: Lithic.cornerRadius(LithicTokens.cut.large, width / root.u, height / root.u, "material") * root.u
+    readonly property real rest: Math.min(28 * root.u, height / 2)
     readonly property real settled: Math.max(0, Math.min(1, root.arrive))
     readonly property color accent: root.critical ? Lithic.jasper : Lithic.sel
     readonly property color circleFill: root.critical ? Lithic.mix(Lithic.stone4, Lithic.jasper, 0.22) : Lithic.container
@@ -263,8 +263,8 @@ LookCard {
                 elide: Text.ElideRight
                 font.family: Lithic.font.sans
                 font.weight: Font.Medium
-                font.pixelSize: 11.5 * root.u
-                font.letterSpacing: 0.3 * root.u
+                font.pixelSize: 12 * root.u
+                font.letterSpacing: 0.5 * root.u
                 renderType: Text.CurveRendering
             }
             Row {
@@ -318,7 +318,7 @@ LookCard {
                 text: root.body
                 color: Lithic.fg2
                 font.family: Lithic.font.sans
-                font.pixelSize: 13.5 * root.u
+                font.pixelSize: 14 * root.u
                 lineHeight: 1.18
                 wrapMode: Text.WrapAtWordBoundaryOrAnywhere
                 maximumLineCount: root.showFull ? 9999 : root.compactLines
@@ -349,12 +349,12 @@ LookCard {
                             Behavior on press { NumberAnimation { duration: Lithic.duration(90) } }
 
                             width: Math.ceil(Math.min(actionRow.width, pillText.implicitWidth + 32 * root.u))
-                            height: Math.round(34 * root.u)
+                            height: Math.round(32 * root.u)
 
                             Rectangle {
                                 anchors.fill: parent
-                                radius: Lithic.cornerRadius(LithicTokens.cut.large, width / root.u, height / root.u, "material") * root.u
-                                    * (1 - 0.35 * pill.press)
+                                readonly property real round: height / 2
+                                radius: round + (8 * root.u - round) * pill.press
                                 color: Lithic.mix(Lithic.container, Lithic.containerInk, 0.08 * pill.hover)
                             }
                             Text {
@@ -366,7 +366,7 @@ LookCard {
                                 elide: Text.ElideRight
                                 font.family: Lithic.font.sans
                                 font.weight: Font.Medium
-                                font.pixelSize: 13.5 * root.u
+                                font.pixelSize: 14 * root.u
                                 renderType: Text.CurveRendering
                             }
                             HoverHandler {

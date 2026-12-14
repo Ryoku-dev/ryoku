@@ -59,7 +59,7 @@ CutRect {
         x: 16
         y: big.y + big.height - 4
         width: parent.width - 32
-        text: "The quick brown fox jumps over the lazy dog."
+        text: "The quick brown fox"
         font.family: root.face
         font.pointSize: Math.max(6, root.size)
         color: Lithic.fg2

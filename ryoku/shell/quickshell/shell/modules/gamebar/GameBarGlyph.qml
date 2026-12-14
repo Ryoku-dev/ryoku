@@ -7,7 +7,7 @@ Item {
 
     property string symbol: ""
     property string brand: ""
-    property int size: LithicTokens.size.iconPlaqueIcon
+    property int size: Lithic.style.size.iconPlaqueIcon
     property color ink: Lithic.fg
 
     readonly property real _scale: Lithic.scaleOf(root)

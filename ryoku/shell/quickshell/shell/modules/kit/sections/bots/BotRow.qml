@@ -15,7 +15,7 @@ Controls.AbstractButton {
     property string description: ""
     readonly property real unit: Lithic.scaleOf(root)
 
-    implicitHeight: (LithicTokens.size.plaqueHeightSmall + LithicTokens.space.s1) * unit
+    implicitHeight: (Lithic.style.size.plaqueHeightSmall + LithicTokens.space.s1) * unit
     leftPadding: LithicTokens.space.s2 * unit
     rightPadding: LithicTokens.space.s2 * unit
     focusPolicy: Qt.StrongFocus
@@ -41,7 +41,7 @@ Controls.AbstractButton {
 
         Glyph {
             name: root.glyph
-            size: LithicTokens.size.iconPlaqueIconSmall
+            size: Lithic.style.size.iconPlaqueIconSmall
             ink: root.selected ? Lithic.containerInk : Lithic.fg2
         }
 

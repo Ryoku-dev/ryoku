@@ -67,7 +67,9 @@ Item {
             return;
         }
         if (!root.own(rowId)) {
-            page.focusRow(rowId);
+            // a row the page draws itself lands on its section
+            var row = Schema.row(rowId);
+            page.focusRow(row && row.template === true ? row.section : rowId);
             return;
         }
         root.pendingRow = rowId;
@@ -85,7 +87,7 @@ Item {
             var id = root.pendingRow;
             if (root.reloadBody && !root.reloadBody.unfolded) {
                 root.reloadBody.openMore();
-                interval = LithicTokens.motion.unfold + 40;
+                interval = Lithic.style.motion.unfold + 40;
                 return;
             }
             interval = 60;

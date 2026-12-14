@@ -348,7 +348,7 @@ Item {
 
     Timer {
         id: spotClear
-        interval: LithicTokens.motion.highlight + 400
+        interval: Lithic.style.motion.highlight + 400
         onTriggered: root.spot = ""
     }
 
@@ -446,7 +446,7 @@ Item {
         }
         Label {
             anchors.verticalCenter: parent.verticalCenter
-            width: parent.width - LithicTokens.space.s2 - LithicTokens.size.iconPlaqueIcon
+            width: parent.width - LithicTokens.space.s2 - Lithic.style.size.iconPlaqueIcon
             text: parent.text
             typeRole: "detail"
             wrapMode: Text.Wrap
@@ -498,7 +498,7 @@ Item {
         }
         Label {
             anchors.verticalCenter: parent.verticalCenter
-            width: stall.width - LithicTokens.size.iconPlaqueIcon - LithicTokens.space.s2 * 2 - stopWaiting.width
+            width: stall.width - Lithic.style.size.iconPlaqueIcon - LithicTokens.space.s2 * 2 - stopWaiting.width
             text: I18n.tr("Waiting for your password in the admin prompt")
             typeRole: "detail"
             wrapMode: Text.Wrap
@@ -574,7 +574,7 @@ Item {
                     TextField {
                         id: keyringPassword
                         Component.onCompleted: root.passwordField = this
-                        width: Math.min(parent.width, LithicTokens.size.settingsControlMax)
+                        width: Math.min(parent.width, Lithic.style.size.settingsControlMax)
                         label: I18n.tr("Keyring password")
                         secret: true
                         // stays enabled while it works, so the focus stays here; a second Return waits
@@ -673,7 +673,7 @@ Item {
                 Item {
                     visible: printList.visible
                     width: 1
-                    height: LithicTokens.size.settingsRowGap
+                    height: Lithic.style.size.settingsRowGap
                 }
 
                 ListEditor {
@@ -755,7 +755,7 @@ Item {
             Picker {
                 id: fingerPick
                 visible: ed.adding
-                width: Math.min(parent.width, LithicTokens.size.settingsControlMax)
+                width: Math.min(parent.width, Lithic.style.size.settingsControlMax)
                 label: I18n.tr("Finger")
                 options: root.freeFingers.map(f => root.fingerLabel(f))
                 currentIndex: root.freeFingers.length > 0 ? 0 : -1
@@ -764,7 +764,7 @@ Item {
             }
             TextField {
                 id: nameField
-                width: Math.min(parent.width, LithicTokens.size.settingsControlMax)
+                width: Math.min(parent.width, Lithic.style.size.settingsControlMax)
                 label: I18n.tr("Name")
                 placeholderText: I18n.tr("Optional, for example Work hand")
                 text: ed.item && ed.item.name ? ed.item.name : ""

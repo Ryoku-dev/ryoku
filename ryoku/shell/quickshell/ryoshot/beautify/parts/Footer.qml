@@ -71,7 +71,7 @@ Item {
                     height: width
                     design: "lithic"
                     cut: width / 2
-                    fill: Look.onSel
+                    fill: Look.accentInk
                     visible: checkRow.on
                 }
             }

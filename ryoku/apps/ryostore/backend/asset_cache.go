@@ -67,10 +67,21 @@ func rewriteCachedAssets(items []Item) {
 		}
 		items[i].Art = swap(items[i].Art)
 		items[i].ArtRaw = swap(items[i].ArtRaw)
-		for j := range items[i].Screenshots {
-			items[i].Screenshots[j] = swap(items[i].Screenshots[j])
+		for _, shots := range galleries(items[i]) {
+			for j := range shots {
+				shots[j] = swap(shots[j])
+			}
 		}
 	}
+}
+
+// galleries lists an item's picture sets: its own screenshots, then each part's.
+func galleries(item Item) [][]string {
+	sets := [][]string{item.Screenshots}
+	for _, preview := range item.Previews {
+		sets = append(sets, preview.Screenshots)
+	}
+	return sets
 }
 
 // warmLock takes a non-blocking exclusive lock so only one background warm runs
@@ -160,8 +171,10 @@ func warmAssets(ctx context.Context, client *http.Client, items []Item) {
 		if !shouldWarmAssets(items[i]) {
 			continue
 		}
-		for _, s := range items[i].Screenshots {
-			note(s)
+		for _, shots := range galleries(items[i]) {
+			for _, s := range shots {
+				note(s)
+			}
 		}
 	}
 
@@ -206,8 +219,10 @@ func warmAssets(ctx context.Context, client *http.Client, items []Item) {
 		}
 		items[i].Art = rewrite(items[i].Art)
 		items[i].ArtRaw = rewrite(items[i].ArtRaw)
-		for j := range items[i].Screenshots {
-			items[i].Screenshots[j] = rewrite(items[i].Screenshots[j])
+		for _, shots := range galleries(items[i]) {
+			for j := range shots {
+				shots[j] = rewrite(shots[j])
+			}
 		}
 	}
 }

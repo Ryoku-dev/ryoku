@@ -1,117 +1,98 @@
 import QtQuick
+import QtQuick.Templates as T
+import Lithic as L
 import Ryoku.Ui.Singletons
 
-// A titled group of setting rows, drawn as one bordered sheet whose rows read
-// top to bottom parted by hairlines -- the drawer the reference shells use to
-// keep related controls together instead of scattering them across a bento
-// grid. Collapsible: the header caret folds the group away so a long page
-// discloses in sections. The card owns no control; SettingsSheet fills it with
-// SettingRows.
+// A titled group of setting rows on one slab. Collapsible: the header folds the
+// group away, and says in a few words what a folded group holds.
 Item {
     id: card
 
     property string title: ""
-    property string kana: ""          // optional section seal, Latin + JP side by side
+    property string kana: ""          // optional section seal beside the title
     property bool collapsible: true
     property bool expanded: true
-    // What a folded card is hiding, said in the header. A collapsed group with
-    // no trace of what is inside reads as an empty card, not a drawer.
     property string summary: ""
 
     default property alias content: body.data
 
-    readonly property int headerH: 46
-    implicitHeight: headerH + bodyWrap.height
+    readonly property var _s: L.Lithic.styleOf(card)
+
+    implicitHeight: header.height + fold.height
     height: implicitHeight
 
-    // the sheet frame: flat, a hairline, no shadow -- the Hub is print.
-    Rectangle {
-        anchors.fill: parent
-        radius: Tokens.radius
-        color: "transparent"
-        border.width: Tokens.border
-        border.color: Tokens.line
-    }
-
-    // header: the reference sheet's label vocabulary (a // lead, the tracked
-    // title, its seal) plus the collapse caret on the right.
-    Item {
+    T.AbstractButton {
         id: header
-        anchors { left: parent.left; right: parent.right; top: parent.top }
-        height: card.headerH
+        width: parent.width
+        height: Math.max(heading.implicitHeight, mark.visible ? mark.height : 0) + card._s.size.slabTitleGap
+        enabled: card.collapsible
+        hoverEnabled: true
+        focusPolicy: Qt.TabFocus
+        text: heading.text
+        onClicked: card.expanded = !card.expanded
 
-        Row {
-            anchors { left: parent.left; leftMargin: Tokens.s4; verticalCenter: parent.verticalCenter }
-            spacing: Tokens.s2
-            Text {
-                text: card.title
-                color: Tokens.inkDim
-                font.family: Tokens.ui; font.pixelSize: Tokens.fBody
-                font.weight: Font.Medium; font.letterSpacing: Tokens.trackLabel
-                anchors.verticalCenter: parent.verticalCenter
+        Accessible.role: card.collapsible ? Accessible.Button : Accessible.Heading
+        Accessible.name: text
+        Accessible.expanded: card.expanded
+
+        background: L.FocusRing { keyboardFocusVisible: header.visualFocus; part: "row" }
+        contentItem: Item {
+            L.Label {
+                id: heading
+                x: card._s.size.sectionInset
+                text: Tokens.sentence(card.title)
+                typeRole: card._s.look.layer ? "group" : "title"
+                ink: card._s.look.layer ? L.Lithic.paint("section", card._s) : L.Lithic.fg
             }
-            Text {
-                visible: UiPreferences.showJapaneseGloss && card.kana !== ""
+            L.Label {
+                visible: card._s.look.engraved && UiPreferences.showJapaneseGloss && text !== ""
+                anchors { left: heading.right; leftMargin: L.LithicTokens.space.s2; baseline: heading.baseline }
                 text: card.kana
-                color: Tokens.inkFaint
-                font.family: Tokens.jp; font.pixelSize: 12
-                anchors.verticalCenter: parent.verticalCenter
+                typeRole: "detail"
+                inkRole: "fg3"
+            }
+            L.Label {
+                visible: !card.expanded && text !== ""
+                anchors { right: mark.left; rightMargin: L.LithicTokens.space.s2; baseline: heading.baseline }
+                text: card.summary
+                typeRole: "detail"
+            }
+            L.Glyph {
+                id: mark
+                visible: card.collapsible
+                anchors { right: parent.right; rightMargin: card._s.size.sectionInset; verticalCenter: heading.verticalCenter }
+                size: card._s.size.plaqueIcon
+                width: size
+                height: size
+                name: "expand_more"
+                ink: header.hovered ? L.Lithic.fg : L.Lithic.fg2
+                rotation: card.expanded ? 180 : 0
+                L.ChiselNumberBehavior on rotation { duration: L.Lithic.style.motion.unfold }
             }
         }
-
-        Text {
-            id: folded
-            visible: !card.expanded && card.summary !== ""
-            anchors { right: caret.left; rightMargin: Tokens.s3; verticalCenter: parent.verticalCenter }
-            text: card.summary
-            color: Tokens.inkFaint
-            font.family: Tokens.mono; font.pixelSize: Tokens.fTiny
-            font.letterSpacing: Tokens.trackMark
-        }
-
-        Text {
-            id: caret
-            visible: card.collapsible
-            anchors { right: parent.right; rightMargin: Tokens.s4; verticalCenter: parent.verticalCenter }
-            text: "\u25b8"
-            color: hh.hovered ? (tap.pressed ? Tokens.ink : Tokens.inkDim)
-                : (card.expanded ? Tokens.inkFaint : Tokens.inkDim)
-            font.family: Tokens.ui; font.pixelSize: 10
-            rotation: card.expanded ? 90 : 0
-            Behavior on rotation { NumberAnimation { duration: Tokens.snap; easing.type: Tokens.easeSnap } }
-            Behavior on color { ColorAnimation { duration: Tokens.snap } }
-        }
-
-        // the rule that closes the header, seen only while the group is open.
-        Rectangle {
-            anchors { left: parent.left; right: parent.right; bottom: parent.bottom }
-            anchors.leftMargin: Tokens.s4; anchors.rightMargin: Tokens.s4
-            height: 1
-            color: Tokens.lineSoft
-            opacity: card.expanded ? 1 : 0
-            Behavior on opacity { NumberAnimation { duration: Tokens.snap } }
-        }
-
-        HoverHandler { id: hh; enabled: card.collapsible; cursorShape: Qt.PointingHandCursor }
-        TapHandler { id: tap; enabled: card.collapsible; onTapped: card.expanded = !card.expanded }
     }
 
-    // body: the rows, clipped so a collapsed group cannot be clicked and a
-    // fold animates the height rather than snapping.
     Item {
-        id: bodyWrap
-        anchors { left: parent.left; right: parent.right; top: header.bottom }
-        height: card.expanded ? body.implicitHeight : 0
-        clip: true
+        id: fold
+        anchors.top: header.bottom
+        width: parent.width
+        height: card.expanded ? slab.implicitHeight : 0
+        // clipped only while it folds, so a shadow or a focus ring stays whole at rest
+        clip: height < slab.implicitHeight - 0.5
         enabled: card.expanded
         opacity: card.expanded ? 1 : 0
-        Behavior on height { NumberAnimation { duration: Tokens.swap; easing.type: Tokens.ease } }
-        Behavior on opacity { NumberAnimation { duration: Tokens.flap; easing.type: Tokens.ease } }
+        visible: height > 0
+        L.ChiselNumberBehavior on height { duration: L.Lithic.style.motion.unfold }
+        L.ChiselNumberBehavior on opacity { duration: L.Lithic.style.motion.unfold }
 
-        Column {
-            id: body
-            anchors { left: parent.left; right: parent.right; top: parent.top }
-            spacing: 0
+        L.Slab {
+            id: slab
+            width: parent.width
+            group: true
+            Column {
+                id: body
+                width: parent.width
+            }
         }
     }
 }

@@ -225,7 +225,7 @@ Item {
                         cut: LithicTokens.cut.small
                         fill: Lithic.mix(Lithic.ground, Lithic.fg, 0.055)
                         strokeColor: Lithic.mix(Lithic.ground, Lithic.fg, 0.22)
-                        strokeWidth: LithicTokens.size.hairline
+                        strokeWidth: Lithic.style.size.hairline
                         Label {
                             id: adopterLabel
                             anchors.centerIn: parent

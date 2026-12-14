@@ -52,7 +52,7 @@ changing a page's look.
     `list` is the local inventory, `set` writes the in-session preference and
     applies the SDDM greeter, and `apply-greeter` carries the global 12/24-hour
     preference through the privileged install under
-    `/usr/share/sddm/themes/ryoku`. RyoStore owns remote discovery and
+    `/usr/share/sddm/themes/ryoku`. Ryostore owns remote discovery and
     installation; Settings owns activation only.
 - `quickshell/` The UI, hand-written Quickshell (QML), deployed to
   `~/.config/quickshell/hub` and launched with `qs -c hub`:
@@ -81,9 +81,9 @@ changing a page's look.
   live Hyprland animation tree with per-leaf enable, speed, bezier and style, a
   bezier-curve editor that previews as you drag, wobbly windows, focus flash,
   and reduce motion; **Lock screen** lists installed qylock themes from
-  RyoStore, each tile previewing the real lockscreen and activating it for both
+  Ryostore, each tile previewing the real lockscreen and activating it for both
   the session lock and the SDDM greeter (the system-path greeter step asks for
-  a password through pkexec; RyoStore owns browsing and installation).
+  a password through pkexec; Ryostore owns browsing and installation).
 - **Desktop**: **Bar** (the gallery of subshells and bar styles, and the
   settings of the one in use), **Desktop & dock**, **Quick settings** (the
   Super+Escape panel), **Notifications & pop-ups**, **Sounds** (including key
@@ -104,15 +104,14 @@ changing a page's look.
   keys; **Mouse & touchpad** holds pointer feel, touchpad behaviour, gestures,
   and extra mouse buttons.
 - **Connections**: **Wi-Fi & internet**, **Bluetooth**, and **Phone**.
-- **Apps**: **Installed apps** (every app with its size, Ryoku's own apps
-  pinned with their updates, removal, showing in app search, and a space
-  overview; RyoStore installs), **Defaults**, **At sign-in** (commands run at
+- **Apps**: **Ryoku apps** (the apps Ryoku makes, to install, update or
+  remove), **Installed apps** (every other app with its size, removal, showing
+  in app search, and a space overview), **Defaults**, **At sign-in** (commands run at
   login, after the base Ryoku autostart, and session environment variables),
   **Terminal** (login shell, prompt, and the fastfetch greeting), **Screen
-  capture**, **Voice typing**, and **Desktop add-ons**, which manages installed shell
-  plugins and bundle components: plugin enablement, placement, and settings
-  stay live here; RyoStore owns plugin updates and removal and all browsing,
-  while `ryostore-install` owns bundle component state and removal.
+  capture**, **Voice typing**, and **Desktop add-ons**, which manages the installed
+  shell plugins: turning them on, where they show, their settings, updates and
+  removal.
 - **Accounts**: **Users** reads the host account capability, keeps standard
   accounts read-only, and sends administrator changes through `pkexec
   ryoku-host users`; passwords travel on stdin, never in process arguments.

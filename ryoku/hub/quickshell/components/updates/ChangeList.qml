@@ -18,16 +18,16 @@ Column {
             required property int index
             readonly property string from: String(entry.modelData.old || "")
             readonly property string to: String(entry.modelData["new"] || "")
-            readonly property real gap: entry.index === 0 ? 0 : LithicTokens.size.settingsRowGap
+            readonly property real gap: entry.index === 0 ? 0 : Lithic.style.size.settingsRowGap
 
             width: list.width
-            height: entry.gap + Math.max(LithicTokens.size.factsRowHeight * 0.75, name.implicitHeight)
+            height: entry.gap + Math.max(Lithic.style.size.factsRowHeight * 0.75, name.implicitHeight)
 
             Rectangle {
                 visible: entry.index > 0
-                y: Math.floor((entry.gap - LithicTokens.size.hairline) / 2)
+                y: Math.floor((entry.gap - Lithic.style.size.hairline) / 2)
                 width: entry.width
-                height: LithicTokens.size.hairline
+                height: Lithic.style.size.hairline
                 color: Lithic.vein
             }
             Label {

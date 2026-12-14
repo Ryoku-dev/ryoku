@@ -94,7 +94,7 @@ Item {
                 : chip.hovered ? Lithic.hoverPlane(Lithic.field, 1) : Lithic.field
             strokeWidth: chip.selected ? 0 : 1
             strokeColor: Lithic.edge
-            ChiselColorBehavior on fill { duration: LithicTokens.motion.hoverIn }
+            ChiselColorBehavior on fill { duration: Lithic.style.motion.hoverIn }
         }
         Row {
             id: chipRow
@@ -204,7 +204,7 @@ Item {
             fill: moreHover.hovered ? Lithic.gold : Lithic.stone4
             strokeWidth: 1
             strokeColor: Lithic.gold
-            ChiselColorBehavior on fill { duration: LithicTokens.motion.hoverIn }
+            ChiselColorBehavior on fill { duration: Lithic.style.motion.hoverIn }
             Text {
                 id: moreText
                 anchors.centerIn: parent
@@ -240,7 +240,7 @@ Item {
         strokeColor: layerCard.dropHere || layerCard.lit ? Lithic.gold
             : (strip.planes.cardStroke !== undefined && strip.planes.cardStroke !== null
                 ? strip.planes.cardStroke : Lithic.vein)
-        ChiselColorBehavior on fill { duration: LithicTokens.motion.select }
+        ChiselColorBehavior on fill { duration: Lithic.style.motion.select }
 
         Row {
             id: cardHead
@@ -449,7 +449,7 @@ Item {
                             cut: LithicTokens.cut.token
                             fill: addTap.pressed ? Lithic.alpha(Lithic.gold, 0.24)
                                 : addHover.hovered ? Lithic.alpha(Lithic.gold, 0.12) : "transparent"
-                            ChiselColorBehavior on fill { duration: LithicTokens.motion.hoverIn }
+                            ChiselColorBehavior on fill { duration: Lithic.style.motion.hoverIn }
                         }
                         Row {
                             anchors.verticalCenter: parent.verticalCenter

@@ -4,6 +4,7 @@
 # including the Hyprland config. Builds ryoku-shell and puts it on PATH.
 #
 #   deploy.sh              build + install, then apply live (provider config.reload).
+#   deploy.sh --commands-only  rebuild ryoku and refresh Kit's command catalog.
 #   deploy.sh --no-reload  build + install + stage the files, but DO NOT touch
 #                          the running session. The new config takes effect on
 #                          the next login. Useful so a live swap can't disrupt
@@ -76,6 +77,19 @@ piece_exit() {
   fi
 }
 trap 'status=$?; piece_exit "$status"; exit "$status"' EXIT
+
+if [[ ${1:-} == --commands-only ]]; then
+  catalog=quickshell/shell/modules/kit/sections/commands/catalog
+  piece cli "the ryoku command and Kit command reference"
+  mkdir -p "$bindir" "$cfg/$catalog"
+  build_go "$here/../cli" "$bindir/ryoku"
+  for file in "$here/$catalog"/*.json; do
+    target="$cfg/$catalog/${file##*/}"
+    cmp -s "$file" "$target" || install -m644 "$file" "$target"
+  done
+  piece_end
+  exit 0
+fi
 
 host_pkgmgr() {
   if command -v ryoku-host >/dev/null 2>&1; then

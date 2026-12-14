@@ -58,7 +58,7 @@ L.Section {
                             Layout.fillWidth: true
                             spacing: LithicTokens.space.s3 * root.unit
 
-                            Glyph { name: "assignment"; ink: Lithic.fg2; size: LithicTokens.size.iconPlaqueIconSmall }
+                            Glyph { name: "assignment"; ink: Lithic.fg2; size: Lithic.style.size.iconPlaqueIconSmall }
 
                             ColumnLayout {
                                 Layout.fillWidth: true

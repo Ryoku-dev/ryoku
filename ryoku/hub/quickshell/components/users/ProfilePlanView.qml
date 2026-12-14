@@ -48,7 +48,7 @@ Column {
         property string tag: ""
         property bool warning: false
         width: parent ? parent.width : 0
-        spacing: LithicTokens.size.settingsDetailGap
+        spacing: Lithic.style.size.settingsDetailGap
 
         Row {
             width: parent.width

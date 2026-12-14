@@ -289,7 +289,7 @@ Item {
                         required property int index
                         width: rowList.width
                         height: (root.pageId === "notifications" ? 82 : 54) * root.s
-                        Shape { anchors.fill: parent; s: root.s; cutSize: Look.cutRow; fill: root.selected === line.index ? Look.plate : rowMouse.containsMouse ? Look.hover : Look.card; strokeColor: Look.cardStroke; strokeWidth: Look.boxed ? 1 : 0; Behavior on fill { ColorAnimation { duration: Look.dur(Look.plateMs) } } }
+                        Shape { anchors.fill: parent; s: root.s; part: "row"; fill: root.selected === line.index ? Look.plate : rowMouse.containsMouse ? Look.hover : Look.card; strokeColor: Look.cardStroke; strokeWidth: Look.boxed ? 1 : 0; Behavior on fill { ColorAnimation { duration: Look.dur(Look.plateMs) } } }
                         Symbol { x: 12 * root.s; y: 13 * root.s; name: line.modelData.glyph; s: root.s; size: 20; ink: root.selected === line.index ? Look.plateMark : Lithic.fg2 }
                         Text { x: 46 * root.s; y: 7 * root.s; width: parent.width - 60 * root.s; text: line.modelData.app ? line.modelData.app + " · " + line.modelData.title : line.modelData.title; color: Lithic.fg; font.family: Look.sans; font.pixelSize: 13.5 * root.s; elide: Text.ElideRight }
                         Text { x: 46 * root.s; y: 29 * root.s; width: parent.width - 60 * root.s; height: parent.height - y - 6 * root.s; text: line.modelData.subtitle; color: Lithic.fg2; font.family: root.pageId === "apps" ? Look.mono : Look.sans; font.pixelSize: 12 * root.s; wrapMode: root.pageId === "notifications" ? Text.WordWrap : Text.NoWrap; elide: Text.ElideRight; maximumLineCount: 2 }

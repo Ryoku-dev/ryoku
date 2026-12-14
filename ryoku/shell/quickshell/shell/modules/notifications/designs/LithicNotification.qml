@@ -383,7 +383,7 @@ LookCard {
                         readonly property bool primary: plaque.index === 0
                         readonly property color base: plaque.primary ? Lithic.gold : Lithic.field
                         readonly property color lit: plaque.primary ? Lithic.hoverFill(Lithic.gold)
-                            : Lithic.mix(Lithic.field, Lithic.fg, LithicTokens.alpha.hoverPlane)
+                            : Lithic.mix(Lithic.field, Lithic.fg, Lithic.style.alpha.hoverPlane)
                         property real hover: plaqueHover.hovered ? 1 : 0
                         Behavior on hover { NumberAnimation { duration: Lithic.motion.hover } }
 

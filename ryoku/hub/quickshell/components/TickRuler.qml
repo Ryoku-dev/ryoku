@@ -17,7 +17,7 @@ Item {
             required property int index
             x: index * LithicTokens.space.s2
             y: ruler.height - height
-            width: LithicTokens.size.hairline
+            width: Lithic.style.size.hairline
             height: index % 5 === 0 ? LithicTokens.space.s2 : LithicTokens.space.s1
             color: Lithic.vein
         }

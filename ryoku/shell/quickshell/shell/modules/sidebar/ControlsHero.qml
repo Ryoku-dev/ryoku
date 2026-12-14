@@ -100,9 +100,11 @@ Item {
             divisor = 1024 * 1024;
             unit = I18n.tr("MB/s");
         }
+        // three figures at most, or the pair outgrows its half of the panel
+        const short = bytes => (Math.max(0, bytes) / divisor).toFixed(bytes >= divisor * 100 ? 0 : 1);
         return I18n.tr("R %1 · W %2 %3")
-            .arg((Math.max(0, readBytes) / divisor).toFixed(1))
-            .arg((Math.max(0, writeBytes) / divisor).toFixed(1))
+            .arg(short(readBytes))
+            .arg(short(writeBytes))
             .arg(unit);
     }
 

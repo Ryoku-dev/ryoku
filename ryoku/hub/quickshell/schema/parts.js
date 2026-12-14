@@ -6,7 +6,7 @@
 // draws, read from the kinds table in the shells index, so a kind the shell
 // adds shows here with no Hub change.
 var title = "Desktop parts";
-var lead = "The other parts a subshell can bring, each chosen on its own. Ryoku's own is used until you pick one.";
+var lead = "The other parts a subshell can bring, each chosen on its own. Ryoku's own is used until a subshell you have brings one and you pick it.";
 var related = ["subshells", "subshell-settings", "bar", "desktop-dock"];
 
 function kinds(shellsIndex) {
@@ -27,7 +27,7 @@ function schema(shellsIndex) {
         related: related,
         sections: list.map(function (kind) {
             return { id: kind.id, title: String(kind.title || kind.id) };
-        }),
+        }).concat([{ id: "more", title: "More parts" }]),
         // template rows feed search; the page draws each kind's shelf
         rows: list.map(function (kind) {
             return {
@@ -35,6 +35,10 @@ function schema(shellsIndex) {
                 detail: "Choose one from any subshell, or keep Ryoku's own",
                 keywords: [kind.id, String(kind.route || ""), "design", "style", "subshell"], names: kind.id
             };
-        })
+        }).concat([
+            { id: "browse-store", section: "more", label: "Get more parts",
+              detail: "Every subshell in Ryostore lets you take one part alone", control: "handoff",
+              command: ["ryostore", "open", "subshells"], actionText: "Open Ryostore", keywords: ["store", "ryostore", "download"] }
+        ])
     };
 }

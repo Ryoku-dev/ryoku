@@ -47,7 +47,7 @@ Column {
     }
     Component.onCompleted: root.syncSelection()
 
-    // a slow install, a failure or a stop that lands out of view scrolls in, in the page that holds the gallery
+    // a slow update, a failure or a stop that lands out of view scrolls in, in the page that holds the gallery
     function reveal(item) {
         for (var p = root.parent; p; p = p.parent) {
             if (p.flickable !== undefined && typeof p.reveal === "function") {
@@ -168,7 +168,7 @@ Column {
         visible: root.shelf.slow
         width: parent.width
         spacing: LithicTokens.space.s2
-        // Cancel hides once the install ends; the keys go back to the designs, not into nothing
+        // Cancel hides once the update ends; the keys go back to the designs, not into nothing
         onVisibleChanged: {
             if (!progress.visible && stop.activeFocus) {
                 gallery.forceActiveFocus(stop.visualFocus ? Qt.TabFocusReason : Qt.MouseFocusReason);
@@ -191,7 +191,7 @@ Column {
                 text: {
                     var c = root.shelf.card(root.shelf.busyId);
                     var name = c ? c.name : root.shelf.busyId;
-                    return root.shelf.busyVerb === "update" ? I18n.tr("Still updating %1").arg(name) : I18n.tr("Still installing %1").arg(name);
+                    return I18n.tr("Still updating %1").arg(name);
                 }
                 typeRole: "detail"
                 inkRole: "fg2"
@@ -218,7 +218,7 @@ Column {
                 return "";
             var c = root.shelf.card(s.id);
             var name = c ? c.name : s.id;
-            return (s.verb === "update" ? I18n.tr("The update of %1 stopped before it finished.") : I18n.tr("The install of %1 stopped before it finished.")).arg(name)
+            return I18n.tr("The update of %1 stopped before it finished.").arg(name)
                 + " " + I18n.tr("The designs above show what is on this computer now.");
         }
         typeRole: "detail"
@@ -250,13 +250,10 @@ Column {
                 var name = c ? c.name : f.id;
                 // a missing tool says what to do; the lead names what failed
                 if (f.missing)
-                    return (f.verb === "update" ? I18n.tr("Could not update %1.") : I18n.tr("Could not install %1.")).arg(name) + " " + f.message;
+                    return I18n.tr("Could not update %1.").arg(name) + " " + f.message;
                 var why = f.message ? f.message.replace(/[.\s]+$/, "") : "";
-                if (f.verb === "update")
-                    return why ? I18n.tr("Could not update %1: %2. Check the connection, then try again.").arg(name).arg(why)
-                               : I18n.tr("Could not update %1. Check the connection, then try again.").arg(name);
-                return why ? I18n.tr("Could not install %1: %2. Check the connection, then try again.").arg(name).arg(why)
-                           : I18n.tr("Could not install %1. Check the connection, then try again.").arg(name);
+                return why ? I18n.tr("Could not update %1: %2. Check the connection, then try again.").arg(name).arg(why)
+                           : I18n.tr("Could not update %1. Check the connection, then try again.").arg(name);
             }
             typeRole: "detail"
             ink: Lithic.jasper
@@ -269,7 +266,7 @@ Column {
             small: true
             glyph: "refresh"
             text: I18n.tr("Retry")
-            onClicked: root.shelf.install(root.shelf.failed.id, root.shelf.failed.verb)
+            onClicked: root.shelf.update(root.shelf.failed.id)
         }
     }
 }

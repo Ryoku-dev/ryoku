@@ -83,7 +83,7 @@ Item {
         cut: LithicTokens.cut.small
         fill: Lithic.field
         strokeColor: Lithic.edge
-        strokeWidth: LithicTokens.size.hairline
+        strokeWidth: Lithic.style.size.hairline
 
         Rectangle {
             x: screen.width / 3
@@ -91,7 +91,7 @@ Item {
             width: screen.width / 3
             height: screen.height / 3
             color: stage.centred ? Lithic.alpha(Lithic.fg, 0.06) : "transparent"
-            border.width: LithicTokens.size.hairline
+            border.width: Lithic.style.size.hairline
             border.color: Lithic.vein
         }
 

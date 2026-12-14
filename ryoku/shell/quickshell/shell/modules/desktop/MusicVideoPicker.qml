@@ -50,11 +50,11 @@ Item {
 
     CutRect {
         id: card
-        readonly property var planes: Lithic.planes(Lithic.design)
+        readonly property var planes: Lithic.planes()
         anchors.centerIn: parent
         width: Math.min(660, picker.width - 32)
         height: Math.min(420, picker.height - 32)
-        cut: Lithic.cut.large
+        part: "dialog"
         fill: card.planes.pane
         strokeWidth: LithicTokens.size.hairline
         strokeColor: card.planes.paneStroke
@@ -96,7 +96,7 @@ Item {
             anchors.rightMargin: 16
             anchors.topMargin: 12
             height: 26
-            cut: Lithic.cut.mid
+            part: "card"
             fill: card.planes.card
             strokeWidth: LithicTokens.size.hairline
             strokeColor: card.planes.cardStroke
@@ -194,7 +194,7 @@ Item {
             anchors.rightMargin: 16
             anchors.topMargin: 10
             anchors.bottomMargin: 12
-            cut: Lithic.cut.mid
+            part: "card"
             fill: card.planes.card
             strokeWidth: LithicTokens.size.hairline
             strokeColor: card.planes.cardStroke

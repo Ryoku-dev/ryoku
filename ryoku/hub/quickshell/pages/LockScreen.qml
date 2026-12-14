@@ -187,7 +187,7 @@ Item {
 
     Timer {
         id: spotClear
-        interval: LithicTokens.motion.highlight + 400
+        interval: Lithic.style.motion.highlight + 400
         onTriggered: root.spot = ""
     }
 
@@ -378,8 +378,8 @@ Item {
                 width: parent.width
                 glyph: "lock"
                 title: I18n.tr("No designs installed")
-                body: I18n.tr("Lock screen designs come from RyoStore. Install one there and it shows up here.")
-                actions: [{ text: I18n.tr("Browse RyoStore"), kind: "line", glyph: "open_in_new" }]
+                body: I18n.tr("Lock screen designs come from Ryostore, and each shows up here once you have it.")
+                actions: [{ text: I18n.tr("Open Ryostore"), kind: "line", glyph: "open_in_new" }]
                 onActionTriggered: index => Spawn.runApp(["ryostore", "open", "lockscreens"], { label: "ryostore" })
             }
 
@@ -507,7 +507,7 @@ Item {
                 }
                 Label {
                     anchors.verticalCenter: parent.verticalCenter
-                    width: parent.width - LithicTokens.space.s2 - LithicTokens.size.iconPlaqueIcon
+                    width: parent.width - LithicTokens.space.s2 - Lithic.style.size.iconPlaqueIcon
                     text: !root.store ? ""
                         : root.store.adminPrompt
                         ? I18n.tr("Enter your password in the admin prompt to switch the lock screen and the sign-in screen to %1. Cancel keeps %2.").arg(root.store.nameOf(root.pending)).arg(root.store.nameOf(root.store.inUse))
@@ -627,7 +627,7 @@ Item {
 
                     Glyph {
                         name: "arrow_forward"
-                        size: LithicTokens.size.plaqueIcon
+                        size: Lithic.style.size.plaqueIcon
                         ink: Lithic.fg2
                     }
                 }
@@ -664,7 +664,7 @@ Item {
 
                     Glyph {
                         name: "arrow_forward"
-                        size: LithicTokens.size.plaqueIcon
+                        size: Lithic.style.size.plaqueIcon
                         ink: Lithic.fg2
                     }
                 }

@@ -3,6 +3,7 @@ pragma ComponentBehavior: Bound
 import QtQuick
 import Quickshell
 import Quickshell.Wayland
+import Lithic as L
 import Ryoku.Blobs
 import Ryoku.Ui.Singletons
 import shell.barkit as Pill
@@ -317,7 +318,7 @@ Scope {
                         height: 72
                         cutSize: K.Look.cutMd
                         fill: "transparent"
-                        strokeWidth: K.Style.border
+                        strokeWidth: K.Look.lithic ? K.Style.border : 0
                         strokeColor: K.Style.lineSoft
 
                         Pill.BrandMark {
@@ -340,13 +341,12 @@ Scope {
 
                             K.Label {
                                 width: parent.width
-                                text: "ORPHEUS"
+                                text: K.Look.lithic ? "ORPHEUS" : "Orpheus"
                                 color: K.Style.ink
                                 font.family: K.Style.font
                                 font.pixelSize: 13
                                 font.weight: Font.Medium
-                                font.capitalization: Font.AllUppercase
-                                font.letterSpacing: K.Style.track
+                                font.letterSpacing: K.Look.lithic ? K.Style.track : 0
                             }
 
                             K.Label {
@@ -378,6 +378,9 @@ Scope {
                                 required property var modelData
                                 readonly property bool active:
                                     surface.currentPage === modelData.id
+                                readonly property color plane: K.Look.lithic ? K.Style.bone : L.Lithic.paint("navOn")
+                                readonly property color ink: !active ? K.Style.ink
+                                    : K.Look.lithic ? K.Style.inkOnBone : L.Lithic.paint("navOnInk")
 
                                 width: navColumn.width
                                 height: 38
@@ -386,7 +389,9 @@ Scope {
                                 K.Shape {
                                     anchors.fill: parent
                                     cutSize: K.Look.cutSm
-                                    fill: navItem.active ? K.Style.bone
+                                    part: "nav"
+                                    cut: partCut("nav", "")
+                                    fill: navItem.active ? navItem.plane
                                         : navPress.pressed ? K.Style.tint16
                                         : navPress.hovered ? K.Style.tint5
                                         : "transparent"
@@ -416,7 +421,7 @@ Scope {
                                     anchors.rightMargin: K.Style.s2
                                     anchors.verticalCenter: parent.verticalCenter
                                     text: navItem.modelData.label
-                                    color: navItem.active ? K.Style.inkOnBone : K.Style.ink
+                                    color: navItem.ink
                                     font.family: K.Style.font
                                     font.pixelSize: 14
                                     font.weight: navItem.active ? Font.Medium : Font.Normal

@@ -70,13 +70,13 @@ CutRect {
                 : hover.hovered ? Lithic.hoverPlane(Lithic.stone4) : Lithic.stone4
             cut: LithicTokens.cut.small
             strokeColor: tile.chosen ? "transparent" : Lithic.edge
-            strokeWidth: LithicTokens.size.hairline
+            strokeWidth: Lithic.style.size.hairline
 
             Accessible.role: Accessible.Button
             Accessible.name: tile.m ? tile.m.name : ""
 
             ChiselColorBehavior on fill {
-                duration: hover.hovered ? LithicTokens.motion.hoverIn : LithicTokens.motion.hoverOut
+                duration: hover.hovered ? Lithic.style.motion.hoverIn : Lithic.style.motion.hoverOut
             }
 
             Hatch {

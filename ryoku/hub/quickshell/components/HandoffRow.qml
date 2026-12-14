@@ -16,10 +16,10 @@ T.AbstractButton {
 
     signal triggered()
 
-    readonly property real _gap: first ? 0 : LithicTokens.size.settingsRowGap
+    readonly property real _gap: first ? 0 : Lithic.style.size.settingsRowGap
 
-    implicitWidth: LithicTokens.size.settingsMediumMax
-    implicitHeight: _gap + Math.max(LithicTokens.size.factsRowHeight, copy.implicitHeight)
+    implicitWidth: Lithic.style.size.settingsMediumMax
+    implicitHeight: _gap + Math.max(Lithic.style.size.factsRowHeight, copy.implicitHeight)
     topPadding: _gap
     hoverEnabled: true
     focusPolicy: Qt.StrongFocus
@@ -38,9 +38,9 @@ T.AbstractButton {
     background: Item {
         Rectangle {
             visible: !root.first
-            y: Math.floor((root._gap - LithicTokens.size.hairline) / 2)
+            y: Math.floor((root._gap - Lithic.style.size.hairline) / 2)
             width: root.width
-            height: LithicTokens.size.hairline
+            height: Lithic.style.size.hairline
             color: Lithic.vein
         }
         CutRect {
@@ -50,11 +50,11 @@ T.AbstractButton {
             width: root.width + LithicTokens.space.s2 * 2
             height: root.height - root._gap + LithicTokens.space.s1 * 2
             cut: LithicTokens.cut.small
-            fill: root.down ? Lithic.pressRow(Lithic.mix(root.plane, Lithic.fg, LithicTokens.alpha.hoverPlane))
-                : root.hovered ? Lithic.mix(root.plane, Lithic.fg, LithicTokens.alpha.hoverPlane)
+            fill: root.down ? Lithic.pressRow(Lithic.mix(root.plane, Lithic.fg, Lithic.style.alpha.hoverPlane))
+                : root.hovered ? Lithic.mix(root.plane, Lithic.fg, Lithic.style.alpha.hoverPlane)
                 : Lithic.alpha(root.plane, 0)
             ChiselColorBehavior on fill {
-                duration: root.hovered ? LithicTokens.motion.hoverIn : LithicTokens.motion.hoverOut
+                duration: root.hovered ? Lithic.style.motion.hoverIn : Lithic.style.motion.hoverOut
             }
             FocusRing {
                 x: -outset
@@ -68,7 +68,7 @@ T.AbstractButton {
     }
 
     contentItem: Item {
-        implicitHeight: Math.max(LithicTokens.size.factsRowHeight, copy.implicitHeight)
+        implicitHeight: Math.max(Lithic.style.size.factsRowHeight, copy.implicitHeight)
 
         Column {
             id: copy
@@ -76,7 +76,7 @@ T.AbstractButton {
             anchors.right: mark.left
             anchors.rightMargin: LithicTokens.space.s4
             anchors.verticalCenter: parent.verticalCenter
-            spacing: LithicTokens.size.settingsDetailGap
+            spacing: Lithic.style.size.settingsDetailGap
             Label {
                 width: parent.width
                 text: root.text
@@ -99,7 +99,7 @@ T.AbstractButton {
             anchors.right: parent.right
             anchors.verticalCenter: parent.verticalCenter
             name: root.glyph
-            size: LithicTokens.size.plaqueIcon
+            size: Lithic.style.size.plaqueIcon
             ink: Lithic.fg2
         }
     }

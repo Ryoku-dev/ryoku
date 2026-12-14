@@ -151,9 +151,9 @@ Item {
         enabled: !root.ownsText
         boundsBehavior: Flickable.StopAtBounds
         section.property: "group"; section.criteria: ViewSection.FullString; section.labelPositioning: ViewSection.InlineLabels | ViewSection.CurrentLabelAtStart
-        section.delegate: Rectangle {
+        section.delegate: Shape {
             required property string section
-            width: list.width; height: 30 * root.s; color: Look.frame
+            width: list.width; height: 30 * root.s; s: root.s; cutSize: Look.boxed ? Look.cutCard : 0; fill: Look.boxed ? Look.card : Look.frame
             Text { anchors.left: parent.left; anchors.leftMargin: 12 * root.s; anchors.verticalCenter: parent.verticalCenter; text: section; color: Lithic.fg2; font.family: Look.sans; font.pixelSize: Math.round(12 * root.s); font.weight: Font.Medium }
         }
         delegate: Item {
@@ -161,10 +161,10 @@ Item {
             required property var modelData
             required property int index
             width: list.width; height: 34 * root.s
-            Shape { anchors.fill: parent; s: root.s; fill: row.index === root.selectedIndex ? Look.plate : hover.hovered ? Look.hover : "transparent"; cutSize: Look.cutRow; Behavior on fill { ColorAnimation { duration: Look.dur(Look.plateMs) } } }
-            Text { x: 12 * root.s; width: parent.width * 0.60 - 16 * root.s; anchors.verticalCenter: parent.verticalCenter; text: row.modelData.entry.source === "user" ? row.modelData.entry.title : I18n.tr(row.modelData.entry.title); elide: Text.ElideRight; color: Lithic.fg; font.family: Look.sans; font.pixelSize: Math.round(13.5 * root.s) }
-            Symbol { x: parent.width * 0.60; anchors.verticalCenter: parent.verticalCenter; s: root.s; size: 13; name: row.modelData.entry.danger ? "warning" : row.modelData.entry.privileged ? "lock" : ""; ink: row.modelData.entry.danger ? Lithic.amber : Lithic.fg3 }
-            Text { x: parent.width * 0.64; width: parent.width * 0.36 - 12 * root.s; anchors.verticalCenter: parent.verticalCenter; text: row.modelData.entry.command; elide: Text.ElideRight; horizontalAlignment: Text.AlignRight; color: Lithic.fg3; font.family: Look.mono; font.pixelSize: Math.round(10.5 * root.s) }
+            Shape { anchors.fill: parent; s: root.s; fill: row.index === root.selectedIndex ? Look.plate : hover.hovered ? Look.hover : "transparent"; part: "row"; Behavior on fill { ColorAnimation { duration: Look.dur(Look.plateMs) } } }
+            Text { x: 12 * root.s; width: mark.x - 16 * root.s; anchors.verticalCenter: parent.verticalCenter; text: row.modelData.entry.source === "user" ? row.modelData.entry.title : I18n.tr(row.modelData.entry.title); elide: Text.ElideRight; color: Lithic.fg; font.family: Look.sans; font.pixelSize: Math.round(13.5 * root.s) }
+            Symbol { id: mark; x: Math.min(parent.width * 0.60, parent.width - command.width - 34 * root.s); anchors.verticalCenter: parent.verticalCenter; s: root.s; size: 13; name: row.modelData.entry.danger ? "warning" : row.modelData.entry.privileged ? "lock" : ""; ink: row.modelData.entry.danger ? Lithic.amber : Lithic.fg3 }
+            Text { id: command; anchors.right: parent.right; anchors.rightMargin: 12 * root.s; width: Math.min(implicitWidth, parent.width * 0.6); anchors.verticalCenter: parent.verticalCenter; text: row.modelData.entry.command; elide: Text.ElideRight; color: Lithic.fg3; font.family: Look.mono; font.pixelSize: Math.round(10.5 * root.s) }
             HoverHandler { id: hover }
             TapHandler { onTapped: root.selectedIndex = row.index; onDoubleTapped: root.activate() }
         }
@@ -216,13 +216,13 @@ Item {
                     width: parent.width; spacing: 8 * root.s; visible: root.entry !== null && !root.mode
                     Repeater {
                         model: root.entry ? (root.entry.privileged ? [I18n.tr("Needs password")] : []).concat(root.entry.danger ? [I18n.tr("Careful")] : []).concat(root.entry.level === "advanced" ? [I18n.tr("Advanced")] : []).concat(root.entry.onlyOn ? [I18n.tr("Only on %1").arg(root.entry.onlyOn)] : []).concat(root.entry.requires ? [I18n.tr("Needs %1").arg(root.entry.requires)] : []) : []
-                        Chip { required property var modelData; s: root.s; text: modelData }
+                        Chip { required property var modelData; s: root.s; tier: Look.lithic ? "quiet" : "line"; text: modelData }
                     }
                 }
                 Text { width: parent.width; visible: root.entry !== null && !root.mode; text: root.entry ? I18n.tr("Tool: %1\nEditions: %2\nCompositors: %3").arg(root.entry.tool).arg(root.entry.editions.length ? root.entry.editions.join(", ") : I18n.tr("All")).arg(root.entry.compositors.length ? root.entry.compositors.join(", ") : I18n.tr("All")) : ""; color: Lithic.fg2; font.family: Look.sans; font.pixelSize: Math.round(12 * root.s); lineHeight: 1.6; wrapMode: Text.Wrap }
                 Text { width: parent.width; visible: root.mode === "import"; text: I18n.tr("Import a JSON array or an object with a commands array. Each entry needs a command; name, description and tags are optional."); wrapMode: Text.Wrap; color: Lithic.fg2; font.family: Look.sans; font.pixelSize: Math.round(12 * root.s) }
                 Shape {
-                    visible: root.mode !== ""; width: Math.min(content.width, 220 * root.s); height: 34 * root.s; s: root.s; fill: Look.plate; cutSize: Look.cutRow
+                    visible: root.mode !== ""; width: Math.min(content.width, 220 * root.s); height: 34 * root.s; s: root.s; fill: Look.plate; part: "button"
                     Text { anchors.centerIn: parent; text: root.primaryAction ? root.primaryAction.label : ""; color: Lithic.fg; font.family: Look.sans; font.pixelSize: Math.round(13 * root.s) }
                     TapHandler { onTapped: root.submit() }
                 }

@@ -76,7 +76,7 @@ Column {
             Rectangle {
                 visible: entry.index > 0
                 width: parent.width
-                height: LithicTokens.size.hairline
+                height: Lithic.style.size.hairline
                 color: Lithic.vein
             }
             Item {
@@ -97,7 +97,7 @@ Column {
                     id: drop
                     anchors.right: parent.right
                     anchors.bottom: parent.bottom
-                    anchors.bottomMargin: (LithicTokens.size.pickerHeight - height) / 2
+                    anchors.bottomMargin: (Lithic.style.size.pickerHeight - height) / 2
                     glyph: "close"
                     accessibleName: I18n.tr("Remove motion %1").replace("%1", entry.index + 1)
                     onClicked: root.remove(entry.index)

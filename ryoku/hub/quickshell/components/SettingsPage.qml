@@ -77,6 +77,8 @@ Item {
     // how far the page is read, 0..1, or -1 while it fits, for the masthead's ruler
     readonly property real readProgress: flick.contentHeight > flick.height + 1
         ? flick.contentY / (flick.contentHeight - flick.height) : -1
+    // the heading has scrolled off, so the bar over the page carries its name
+    readonly property bool headAway: flick.contentY > 44
     // every row the page draws now, across its sections and their More options
     function shownRows() {
         var out = [];
@@ -114,7 +116,7 @@ Item {
     readonly property bool ready: Changes.desktopReady && Settings.loaded && ProviderSchema.ready
     // the scroll rail sits at the right edge, so the column never runs under it; past its
     // widest the column stands centred in the pane
-    readonly property real usableWidth: Math.max(0, page.width - LithicTokens.size.scrollThumb - LithicTokens.space.s3)
+    readonly property real usableWidth: Math.max(0, page.width - Lithic.style.size.scrollThumb - LithicTokens.space.s3)
     readonly property real columnWidth: Math.min(page.usableWidth, 960)
     readonly property real columnX: Math.max(0, Math.min((page.width - page.columnWidth) / 2, page.usableWidth - page.columnWidth))
 
@@ -824,13 +826,13 @@ Item {
     Timer {
         id: moreLand
         property string section: ""
-        interval: LithicTokens.motion.unfold + 20
+        interval: Lithic.style.motion.unfold + 20
         onTriggered: page.landInMore(moreLand.section)
     }
 
     Timer {
         id: highlightClear
-        interval: Lithic.reduceMotion ? LithicTokens.motion.placardLife : LithicTokens.motion.highlight + 100
+        interval: Lithic.reduceMotion ? Lithic.style.motion.placardLife : Lithic.style.motion.highlight + 100
         onTriggered: page.highlightId = ""
     }
 
@@ -841,7 +843,7 @@ Item {
         property string focusSection: ""
         target: flick
         property: "contentY"
-        duration: Lithic.duration(LithicTokens.motion.navigate)
+        duration: Lithic.duration(Lithic.style.motion.navigate)
         easing.type: Easing.BezierSpline
         easing.bezierCurve: Lithic.curve
         onStopped: {
@@ -872,7 +874,7 @@ Item {
         id: flick
         anchors.fill: parent
         contentWidth: width
-        contentHeight: body.y + body.height + LithicTokens.size.settingsInsetVertical
+        contentHeight: body.y + body.height + Lithic.style.size.settingsInsetVertical
         boundsBehavior: Flickable.StopAtBounds
         clip: true
         onContentYChanged: {
@@ -1012,7 +1014,7 @@ Item {
                             Slab {
                                 width: parent.width
                                 visible: sec.modelData.rows.length > 0 || sec.hasMore || !!page.slabBodies[sec.modelData.id]
-                                fill: Tone.card
+                                group: sec.modelData.rows.length > 0 || !page.slabBodies[sec.modelData.id]
 
                                 Column {
                                     width: parent.width
@@ -1032,7 +1034,7 @@ Item {
                                     Item {
                                         visible: sec.hasMore
                                         width: 1
-                                        height: sec.modelData.rows.length > 0 || !!page.slabBodies[sec.modelData.id] ? LithicTokens.size.settingsRowGap : 0
+                                        height: sec.modelData.rows.length > 0 || !!page.slabBodies[sec.modelData.id] ? Lithic.style.size.settingsRowGap : 0
                                     }
 
                                     Disclosure {
@@ -1173,6 +1175,7 @@ Item {
             RowControl {
                 id: rowControl
                 width: settingRow.stacked ? settingRow.width : implicitWidth
+                room: settingRow.width
                 row: item.modelData
                 pageId: item.host.pageId
                 overlayParent: item.host.hub.overlayItem

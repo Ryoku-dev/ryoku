@@ -50,7 +50,7 @@ Column {
             x: LithicTokens.space.s4
             y: LithicTokens.space.s4
             width: parent.width - LithicTokens.space.s4 * 2
-            height: Math.max(LithicTokens.size.factsRowHeight, (lines.implicitHeight) * frame.factor)
+            height: Math.max(Lithic.style.size.factsRowHeight, (lines.implicitHeight) * frame.factor)
             clip: true
             readonly property real factor: lines.implicitWidth > 0 ? Math.min(1, frame.width / lines.implicitWidth) : 1
 
@@ -92,7 +92,7 @@ Column {
                         visible: preview.logo.kind === "ascii" || preview.logo.kind === "builtin"
                         fill: Lithic.alpha(preview.ink, 0.06)
                         strokeColor: Lithic.alpha(preview.ink, 0.24)
-                        strokeWidth: LithicTokens.size.hairline
+                        strokeWidth: Lithic.style.size.hairline
                         cut: LithicTokens.cut.token
 
                         Label {

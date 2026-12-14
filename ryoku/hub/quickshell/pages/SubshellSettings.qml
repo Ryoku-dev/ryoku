@@ -48,7 +48,7 @@ Item {
         return ["ryoku-shell", "ipc", "call", String(s.ipc), String(s.call)].concat(args);
     }
 
-    // installed by RyoStore and bringing settings, but not in the index yet: listed, and the index is asked for
+    // installed by Ryostore and bringing settings, but not in the index yet: listed, and the index is asked for
     readonly property var unread: {
         var known = {};
         ShellIndex.items(root.index, ["subshells"]).forEach(r => known[r.id] = true);
@@ -89,9 +89,9 @@ Item {
                         detail: "Its settings show here once Ryoku has read the subshell" });
         });
         sections.push({ id: "more", title: "More subshells" });
-        rows.push({ id: "browse-store", section: "more", label: "Browse RyoStore",
-                    detail: "Find more subshells; their settings show here once installed", control: "handoff",
-                    command: ["ryostore", "open", "subshells"], actionText: "Open", keywords: ["store", "install"] });
+        rows.push({ id: "browse-store", section: "more", label: "Get more subshells",
+                    detail: "Find them in Ryostore; their settings show here once you have them", control: "handoff",
+                    command: ["ryostore", "open", "subshells"], actionText: "Open Ryostore", keywords: ["store", "ryostore"] });
         return { title: ItemSchemas.title, lead: ItemSchemas.lead, related: ItemSchemas.related, sections: sections, rows: rows };
     }
 
@@ -204,7 +204,7 @@ Item {
         anchors.fill: parent
         visible: root.openItem !== ""
         opacity: visible ? 1 : 0
-        ChiselNumberBehavior on opacity { duration: LithicTokens.motion.select }
+        ChiselNumberBehavior on opacity { duration: Lithic.style.motion.select }
 
         Plaque {
             id: backPlaque

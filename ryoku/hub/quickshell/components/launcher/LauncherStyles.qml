@@ -9,7 +9,7 @@ import "../../LauncherSettings.js" as LauncherSettings
 import "running.js" as Running
 import "../shells"
 
-// every launcher Super+Space can open: the shipped ones, RyoStore's, and those a bar style brings
+// every installed launcher Super+Space can open: the shipped ones, Ryostore's, and those a subshell brings
 Item {
     id: root
 
@@ -18,35 +18,35 @@ Item {
     property var catalog: ({ variants: [] })
     property bool catalogMissing: false
     property var store: []
-    // what the launcher in use lets Settings change, from the settings.json beside its entry (RyoStore's and contributed ones)
+    // what the launcher in use lets Settings change, from the settings.json beside its entry (Ryostore's and contributed ones)
     property var ownSettings: LauncherSettings.parse("")
-    // what the launcher in use offers is known once RyoStore's list and its settings are read
+    // what the launcher in use offers is known once the installed list and its settings are read
     property bool storeKnown: false
     property bool settingsKnown: true
     readonly property bool ready: root.storeKnown && root.settingsKnown
     property string busyId: ""
     property string busyVerb: ""
     property var failed: null
-    // the install or update Cancel stopped: { id, verb }
+    // the update Cancel stopped: { id, verb }
     property var stopped: null
     property bool cancelling: false
     property bool slow: false
-    // the running install; it lives in Changes, so leaving the page does not stop it
-    property var installProc: null
+    // the running update; it lives in Changes, so leaving the page does not stop it
+    property var updateProc: null
     readonly property var life: ({ alive: true })
     Component.onDestruction: root.life.alive = false
-    // an install started before the page last closed is still this page's to show and to stop
+    // an update started before the page last closed is still this page's to show and to stop
     Component.onCompleted: {
         var run = Running.current;
         if (!run || run.over || !run.proc)
             return;
         root.busyId = run.id;
         root.busyVerb = run.verb;
-        root.installProc = run.proc;
+        root.updateProc = run.proc;
         var life = root.life;
         run.proc.finished.connect(function (ok, out, err, code) {
             if (life.alive)
-                root.installed(ok, err, code);
+                root.updated(ok, err, code);
         });
         slowTimer.interval = Math.max(1, 10000 - (Date.now() - run.started));
         slowTimer.restart();
@@ -80,7 +80,10 @@ Item {
         version: "", installedVersion: "", updateAvailable: false, downloadPaused: false
     }))
 
-    // fixed order, never by use: shipped, then from bar styles, then RyoStore A to Z
+    // a still of a launcher's own preview by its id, for those with no picture; the page that shows tiles makes them
+    property var thumbs: ({})
+
+    // fixed order, never by use: shipped, then from subshells, then from Ryostore, each A to Z
     readonly property var cards: {
         var seen = {}, out = [];
         var add = c => {
@@ -136,14 +139,12 @@ Item {
             var wm = String(c.requiredWindowManager || "");
             return wm.length > 0 ? I18n.tr("Needs %1").arg(wm.charAt(0).toUpperCase() + wm.slice(1)) : I18n.tr("Cannot run here");
         }
-        if (!c.installed && c.downloadPaused)
-            return I18n.tr("Not offered right now");
         return "";
     }
 
     function statusOf(c) {
         if (root.busyId === c.id)
-            return root.busyVerb === "update" ? I18n.tr("Updating") : I18n.tr("Installing");
+            return I18n.tr("Updating");
         if (c.id === root.active)
             return I18n.tr("In use");
         if (root.updatable(c))
@@ -152,7 +153,7 @@ Item {
             return I18n.tr("Comes with Ryoku");
         if (c.kind === "contribution")
             return I18n.tr("From %1").arg(c.itemName);
-        return c.installed ? I18n.tr("Installed") : I18n.tr("Available in RyoStore");
+        return I18n.tr("Installed");
     }
 
     function actionOf(c) {
@@ -162,15 +163,12 @@ Item {
             return root.updatable(c) ? "update" : "";
         if (root.updatable(c))
             return "update";
-        if (c.kind === "store" && !c.installed)
-            return "install";
         return "use";
     }
 
     function actionText(action) {
         switch (action) {
         case "use": return I18n.tr("Use");
-        case "install": return I18n.tr("Install");
         case "update": return I18n.tr("Update");
         }
         return "";
@@ -179,7 +177,7 @@ Item {
     readonly property var tiles: root.cards.map(c => {
         var action = root.actionOf(c);
         return {
-            id: c.id, title: c.name, status: root.statusOf(c), resource: "", source: c.art,
+            id: c.id, title: c.name, status: root.statusOf(c), resource: "", source: c.art || root.thumbs[c.id] || "",
             current: c.id === root.active, unavailable: root.blockedReason(c), busy: root.busyId === c.id,
             action: action, actionText: root.actionText(action), actionKind: action === "use" ? "tonal" : "line"
         };
@@ -195,22 +193,18 @@ Item {
             parts.push(I18n.tr("It gets ready the first time you choose it; until then the launcher shows Ryoku's own"));
         if (c.unavailable && c.unavailableReason)
             parts.push(I18n.tr(c.unavailableReason));
-        else if (!c.installed && c.downloadPaused && c.downloadPauseReason)
-            parts.push(I18n.tr(c.downloadPauseReason));
         if (root.updatable(c))
             parts.push(I18n.tr("Version %1 is installed and %2 is ready").arg(c.installedVersion).arg(c.version));
-        else if (c.kind === "store" && c.installed && c.installedVersion)
-            parts.push(I18n.tr("Version %1 from RyoStore").arg(c.installedVersion));
-        else if (c.kind === "store" && !c.installed && c.version)
-            parts.push(I18n.tr("Version %1 in RyoStore").arg(c.version));
+        else if (c.kind === "store" && c.installedVersion)
+            parts.push(I18n.tr("Version %1 from Ryostore").arg(c.installedVersion));
         return I18n.tr("%1: %2.").arg(c.name).arg(parts.filter(p => p.length > 0).map(p => p.replace(/[.\s]+$/, "")).join(". "));
     }
 
     function act(id, action) {
         if (action === "use")
             root.use(id);
-        else if (action === "install" || action === "update")
-            root.install(id, action);
+        else if (action === "update")
+            root.update(id);
     }
 
     function use(id) {
@@ -220,34 +214,34 @@ Item {
         Changes.set(root.bind, id, "Launcher style", "launcher", I18n.tr("Now using %1").arg(c.name));
     }
 
-    function install(id, verb) {
+    function update(id) {
         if (root.busyId !== "")
             return;
         root.failed = null;
         root.stopped = null;
         root.cancelling = false;
         root.busyId = id;
-        root.busyVerb = verb;
+        root.busyVerb = "update";
         var life = root.life;
         var finish = Running.finish;
-        var run = { id: id, verb: verb, proc: null, started: Date.now(), over: false };
+        var run = { id: id, verb: "update", proc: null, started: Date.now(), over: false };
         // a missing ryostore ends in an error at once instead of a tile busy forever
         run.proc = Changes.run(["ryostore", "install", "launchers", id], function (ok, out, err, code) {
             run.over = true;
             finish(run);
             if (life.alive)
-                root.installed(ok, err, code);
+                root.updated(ok, err, code);
         });
         if (run.over)
             return;
         Running.start(run);
-        root.installProc = run.proc;
+        root.updateProc = run.proc;
         slowTimer.interval = 10000;
         slowTimer.restart();
     }
 
-    function installed(ok, err, code) {
-        root.installProc = null;
+    function updated(ok, err, code) {
+        root.updateProc = null;
         if (root.cancelling)
             root.stopped = { id: root.busyId, verb: root.busyVerb };
         else if (!ok)
@@ -261,18 +255,18 @@ Item {
     }
 
     function refresh() {
-        if (!root.installProc && root.busyId === "" && !storeRead.running)
+        if (!root.updateProc && root.busyId === "" && !storeRead.running)
             storeRead.running = true;
     }
 
     function cancel() {
-        if (!root.installProc || !root.installProc.running)
+        if (!root.updateProc || !root.updateProc.running)
             return;
         root.cancelling = true;
-        root.installProc.signal(15);
+        root.updateProc.signal(15);
     }
 
-    // a RyoStore launcher runs from its installed view; the path is checked before it becomes a file path
+    // a Ryostore launcher runs from its installed view; the path is checked before it becomes a file path
     function viewDir(item) {
         var view = String((item.metadata || {}).view || "");
         var pattern = new RegExp("^launcher-views/" + item.id + "/[a-f0-9]{64}$");
@@ -282,16 +276,14 @@ Item {
     function storeCards(text) {
         try {
             var catalog = JSON.parse(text || "{}");
-            // a launcher for another window manager that is not installed can neither run nor be fetched here
-            return (catalog.items || []).filter(item => item.category === "launchers"
-                    && !(item.unavailable === true && item.installed !== true)).map(item => {
-                var dir = item.installed === true ? root.viewDir(item) : "";
+            return (catalog.items || []).filter(item => item.category === "launchers" && item.installed === true).map(item => {
+                var dir = root.viewDir(item);
                 return {
                     id: item.id, name: item.name || item.id, summary: item.summary || item.description || "",
                     kind: "store", art: item.art || "", viewDir: dir, settingsPath: dir.length > 0 ? dir + "/settings.json" : "",
                     screenshots: item.screenshots || [],
                     previewUrl: dir.length > 0 && (item.metadata || {}).preview === "Preview.qml" ? "file://" + dir + "/Preview.qml" : "",
-                    installed: item.installed === true, capabilities: [],
+                    installed: true, capabilities: [],
                     version: item.version || "", installedVersion: item.installedVersion || "",
                     updateAvailable: item.updateAvailable === true, unavailable: item.unavailable === true,
                     unavailableEdition: item.unavailableEdition === true, unavailableReason: item.unavailableReason || "",
@@ -325,7 +317,7 @@ Item {
         onLoadFailed: root.catalogMissing = true
     }
 
-    // what a RyoStore or contributed launcher lets Settings change, from the settings.json beside its entry
+    // what a Ryostore or contributed launcher lets Settings change, from the settings.json beside its entry
     FileView {
         id: ownSettingsFile
         path: root.activeCard && root.activeCard.settingsPath ? root.activeCard.settingsPath : ""
@@ -346,7 +338,7 @@ Item {
 
     Process {
         id: storeRead
-        command: ["ryostore", "catalog", "--category", "launchers"]
+        command: ["ryostore", "catalog", "--category", "launchers", "--installed"]
         running: true
         stdout: StdioCollector {
             onStreamFinished: {
@@ -359,6 +351,6 @@ Item {
     Timer {
         id: slowTimer
         interval: 10000
-        onTriggered: root.slow = root.installProc !== null
+        onTriggered: root.slow = root.updateProc !== null
     }
 }

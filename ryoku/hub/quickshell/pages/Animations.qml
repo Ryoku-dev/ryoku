@@ -154,7 +154,7 @@ Item {
 
     Timer {
         id: resetLand
-        interval: LithicTokens.motion.unfold + LithicTokens.motion.navigate + 120
+        interval: Lithic.style.motion.unfold + Lithic.style.motion.navigate + 120
         onTriggered: {
             var sec = page.sectionItems["style"];
             if (sec && sec.moreBodyItem)

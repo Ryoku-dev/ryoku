@@ -11,10 +11,10 @@ StyledText {
     Layout.leftMargin: Appearance.sizes.space2
     Layout.topMargin: Appearance.sizes.space4
     Layout.bottomMargin: Appearance.sizes.space1
-    font.family: Appearance.font.family.monospace
-    font.pixelSize: Appearance.font.pixelSize.smaller
+    font.family: Appearance.engraved ? Appearance.font.family.monospace : Appearance.font.family.main
+    font.pixelSize: Appearance.engraved ? Appearance.font.pixelSize.smaller : Appearance.font.pixelSize.small
     font.weight: Font.Medium
-    font.capitalization: Font.AllUppercase
+    font.capitalization: Appearance.engraved ? Font.AllUppercase : Font.MixedCase
     font.letterSpacing: Appearance.font.trackLabel
     color: Appearance.colors.colSubtext
 }

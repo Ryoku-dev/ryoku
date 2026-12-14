@@ -12,16 +12,21 @@ func testEnvironment(t *testing.T) string {
 	root := t.TempDir()
 	home := filepath.Join(root, "home")
 	share := filepath.Join(root, "share")
-	for _, dir := range []string{home, filepath.Join(share, "skills", "ryoku"), filepath.Join(share, "wiki"), filepath.Join(root, "base"), filepath.Join(root, "bin"), filepath.Join(root, "cache"), filepath.Join(root, "runtime")} {
+	for _, dir := range []string{home, filepath.Join(share, "skills", "ryoku"), filepath.Join(share, "skills", "ryoku-styles"), filepath.Join(share, "wiki", "styles", "material"), filepath.Join(root, "base"), filepath.Join(root, "bin"), filepath.Join(root, "cache"), filepath.Join(root, "runtime")} {
 		if err := os.MkdirAll(dir, 0o755); err != nil {
 			t.Fatal(err)
 		}
 	}
-	if err := os.WriteFile(filepath.Join(share, "skills", "ryoku", "SKILL.md"), []byte("---\nname: ryoku\n---\n"), 0o644); err != nil {
-		t.Fatal(err)
-	}
-	if err := os.WriteFile(filepath.Join(share, "wiki", "README.md"), []byte("# Wiki\n"), 0o644); err != nil {
-		t.Fatal(err)
+	for path, text := range map[string]string{
+		"skills/ryoku/SKILL.md":           "---\nname: ryoku\n---\n",
+		"skills/ryoku-styles/SKILL.md":    "---\nname: ryoku-styles\n---\n",
+		"wiki/README.md":                  "# Wiki\n",
+		"wiki/styles/material/README.md":  "# Material\n",
+		"wiki/styles/material/style.json": "{}\n",
+	} {
+		if err := os.WriteFile(filepath.Join(share, path), []byte(text), 0o644); err != nil {
+			t.Fatal(err)
+		}
 	}
 	t.Setenv("HOME", home)
 	t.Setenv("XDG_DATA_HOME", filepath.Join(root, "data"))
@@ -133,22 +138,27 @@ func TestSkillLinksOnlyUseExistingParentsAndUnwireOptsOut(t *testing.T) {
 	if err := Wire(); err != nil {
 		t.Fatal(err)
 	}
-	for _, link := range []string{
-		filepath.Join(home, ".claude", "skills", "ryoku"),
-		filepath.Join(home, ".agents", "skills", "ryoku"),
-	} {
-		if info, err := os.Lstat(link); err != nil || info.Mode()&os.ModeSymlink == 0 {
-			t.Fatalf("expected skill link %s, info=%v err=%v", link, info, err)
+	for _, parent := range []string{".claude", ".agents"} {
+		for _, name := range []string{"ryoku", "ryoku-styles"} {
+			link := filepath.Join(home, parent, "skills", name)
+			if target, err := os.Readlink(link); err != nil || target != sourceDir(filepath.Join("skills", name)) {
+				t.Fatalf("skill link %s points to %q: %v", link, target, err)
+			}
 		}
 	}
-	if target, err := os.Readlink(filepath.Join(home, ".claude", "skills", "ryoku")); err != nil || target != sourceDir(filepath.Join("skills", "ryoku")) {
-		t.Fatalf("old Rashin skill link was not repointed: target=%q err=%v", target, err)
+	if !Wired() {
+		t.Fatal("wire left a skill unlinked")
 	}
 	if _, err := os.Lstat(filepath.Join(home, ".codex")); !os.IsNotExist(err) {
 		t.Fatalf("wire created an absent harness parent: %v", err)
 	}
 	if err := Unwire(); err != nil {
 		t.Fatal(err)
+	}
+	for _, name := range []string{"ryoku", "ryoku-styles"} {
+		if _, err := os.Lstat(filepath.Join(home, ".claude", "skills", name)); !os.IsNotExist(err) {
+			t.Fatalf("unwire left the %s skill link: %v", name, err)
+		}
 	}
 	if !IsOptedOut() {
 		t.Fatal("unwire did not record the opt-out")
@@ -158,6 +168,57 @@ func TestSkillLinksOnlyUseExistingParentsAndUnwireOptsOut(t *testing.T) {
 	}
 	if Wired() {
 		t.Fatal("refresh rewired an opted-out vault")
+	}
+}
+
+func TestOwnsSkillLinkMatchesWholeName(t *testing.T) {
+	root := t.TempDir()
+	for name, want := range map[string]bool{"ryoku": true, "ryoku-styles": true, "ryoku-rice": false} {
+		source := filepath.Join(root, "elsewhere", name)
+		if err := os.MkdirAll(source, 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(filepath.Join(source, "SKILL.md"), []byte("---\nname: "+name+"\n---\n"), 0o644); err != nil {
+			t.Fatal(err)
+		}
+		link := filepath.Join(root, name)
+		if err := os.Symlink(source, link); err != nil {
+			t.Fatal(err)
+		}
+		if got := ownsSkillLink(link); got != want {
+			t.Errorf("ownsSkillLink(%s) = %t, want %t", name, got, want)
+		}
+	}
+}
+
+func TestWikiMirrorsStylePagesAndDropsRetiredOnes(t *testing.T) {
+	testEnvironment(t)
+	wiki := filepath.Join(Path(), "wiki")
+	retired := filepath.Join(wiki, "styles", "material", "gone.md")
+	if err := os.MkdirAll(filepath.Dir(retired), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(retired, []byte("old\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	// NixOS links the shipped folder into its profile
+	share := os.Getenv("RYOKU_VAULT_SHARE")
+	if err := os.Rename(filepath.Join(share, "wiki"), filepath.Join(share, "store")); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Symlink("store", filepath.Join(share, "wiki")); err != nil {
+		t.Fatal(err)
+	}
+	if err := Ensure(); err != nil {
+		t.Fatal(err)
+	}
+	for _, name := range []string{"README.md", "styles/material/README.md", "styles/material/style.json"} {
+		if !fileExists(filepath.Join(wiki, name)) {
+			t.Errorf("wiki/%s was not mirrored", name)
+		}
+	}
+	if fileExists(retired) {
+		t.Error("a page the package no longer ships was kept")
 	}
 }
 

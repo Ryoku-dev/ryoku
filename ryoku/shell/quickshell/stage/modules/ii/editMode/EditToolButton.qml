@@ -47,22 +47,22 @@ Item {
         id: plate
         anchors.fill: parent
         scale: button.pressed ? 0.96 : 1
-        cut: LithicTokens.cut.small
+        part: "iconButton"
         fill: button.toggled ? Lithic.sel
             : button.signature ? Lithic.alpha(Lithic.gold, button.hovered ? 0.2 : 0.11)
             : button.hovered ? Lithic.hoverPlane(Lithic.stone2, 1) : "transparent"
         strokeWidth: button.signature && !button.toggled ? 1 : 0
         strokeColor: Lithic.alpha(Lithic.gold, 0.55)
-        ChiselNumberBehavior on scale { duration: LithicTokens.motion.press }
+        ChiselNumberBehavior on scale { duration: Lithic.style.motion.press }
         ChiselColorBehavior on fill {
-            duration: button.hovered ? LithicTokens.motion.hoverIn : LithicTokens.motion.hoverOut
+            duration: button.hovered ? Lithic.style.motion.hoverIn : Lithic.style.motion.hoverOut
         }
     }
     FocusRing {
         anchors.fill: parent
         anchors.margins: -outset
         keyboardFocusVisible: button.activeFocus
-        cut: LithicTokens.cut.small
+        part: "iconButton"
     }
 
     Row {
@@ -98,17 +98,18 @@ Item {
                 : button.badge.tone === "jade" ? Lithic.jade : Lithic.fg2
             width: badgeText.implicitWidth + LithicTokens.space.s2 * 2
             height: 18
-            cut: LithicTokens.cut.token
+            part: "badge"
             fill: badgePlate.toneColor
             Text {
                 id: badgeText
                 anchors.centerIn: parent
-                text: button.badge ? String(button.badge.text).toUpperCase() : ""
+                text: button.badge ? String(button.badge.text) : ""
                 color: Lithic.inkOn(badgePlate.toneColor)
-                font.family: Lithic.font.mono
-                font.pixelSize: 9
+                font.family: Lithic.style.look.engraved ? Lithic.font.mono : Lithic.font.sans
+                font.capitalization: Lithic.style.look.engraved ? Font.AllUppercase : Font.MixedCase
+                font.pixelSize: Lithic.style.look.engraved ? 9 : 11
                 font.weight: Font.Bold
-                font.letterSpacing: 0.6
+                font.letterSpacing: Lithic.style.look.engraved ? 0.6 : 0
             }
         }
     }

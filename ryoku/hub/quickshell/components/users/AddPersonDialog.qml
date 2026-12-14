@@ -310,7 +310,7 @@ Dialog {
         TextField {
             id: limitField
             visible: dialog.store.storageCaps.quota === true
-            width: Math.min(parent.width, LithicTokens.size.settingsControlMax)
+            width: Math.min(parent.width, Lithic.style.size.settingsControlMax)
             label: I18n.tr("Storage limit in GB")
             placeholderText: I18n.tr("No limit")
             helpText: I18n.tr("Leave it empty for no limit.")

@@ -96,8 +96,6 @@ Singleton {
 
     readonly property real holdHeight: qs.material ? 44 : 40
 
-    readonly property real segmentHeight: qs.material ? 40 : qs.adwaita ? 34 : 36
-
     readonly property real iconButton: qs.material ? 40 : 32
     readonly property bool roundButtons: qs.material || qs.adwaita
 

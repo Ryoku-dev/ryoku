@@ -74,7 +74,7 @@ Dialog {
         RowList {
             id: list
             width: parent.width
-            height: Math.min(LithicTokens.size.listMedium, Math.max(LithicTokens.size.menuItem, root.shown.length * (LithicTokens.size.menuItem + LithicTokens.size.rowListGap)))
+            height: Math.min(Lithic.style.size.listMedium, Math.max(Lithic.style.size.menuItem, root.shown.length * (Lithic.style.size.menuItem + Lithic.style.size.rowListGap)))
             visible: root.shown.length > 0
             model: root.shown
             Keys.onReturnPressed: root.take()
@@ -84,7 +84,7 @@ Dialog {
                 required property var modelData
                 required property int index
                 width: ListView.view.width
-                height: LithicTokens.size.menuItem
+                height: Lithic.style.size.menuItem
 
                 Label {
                     anchors.left: parent.left
@@ -104,7 +104,7 @@ Dialog {
                     anchors.verticalCenter: parent.verticalCenter
                     visible: choice.modelData.value === root.chosen
                     name: "check"
-                    size: LithicTokens.size.pickerArrow
+                    size: Lithic.style.size.pickerArrow
                     ink: choice.ListView.isCurrentItem ? Lithic.onSel : Lithic.fg2
                 }
                 TapHandler {

@@ -89,7 +89,7 @@ Item {
         id: revealAnim
         target: scroll
         property: "contentY"
-        duration: Lithic.duration(LithicTokens.motion.select * 2)
+        duration: Lithic.duration(Lithic.style.motion.select * 2)
         easing.type: Easing.OutCubic
     }
 
@@ -187,7 +187,7 @@ Item {
                     ? (page.planes.cardStroke !== undefined && page.planes.cardStroke !== null
                         ? page.planes.cardStroke : Lithic.vein)
                     : Lithic.alpha(readiness.toneColor, 0.55)
-                ChiselColorBehavior on fill { duration: LithicTokens.motion.select }
+                ChiselColorBehavior on fill { duration: Lithic.style.motion.select }
 
                 Column {
                     id: readinessBody

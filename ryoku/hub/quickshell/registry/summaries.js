@@ -44,13 +44,14 @@ var still = {
     "dns": "Which servers look up names",
     "bluetooth": "Pair and connect devices",
     "phone": "Link an Android phone",
+    "ryoku-apps": "Add or remove the apps Ryoku makes",
     "installed-apps": "Every app, the space it takes, and removing it",
     "default-apps": "Browser, terminal, editor and files",
     "startup-apps": "Apps that start when you sign in",
     "terminal": "Login shell, prompt and greeting",
     "screen-capture": "Recording and screenshots",
     "voice-typing": "Type with your voice",
-    "add-ons": "Installed add-ons and RyoStore",
+    "add-ons": "Bar, pop-out and Quick settings add-ons",
     "users": "People, passwords and account profiles",
     "sign-in": "Keyring, fingerprint and security keys",
     "power": "Power mode, battery and idle",
@@ -115,9 +116,9 @@ function pageSummary(id, ctx) {
             return ctx.tr("Gaps %1 px").replace("%1", gaps);
         return ctx.tr(still[id]);
     case "notifications":
-        // the design's own name from RyoStore's catalogue (read once), its id until then
+        // the design's own name from Ryostore's catalogue (read once), its id until then
         var designId = ctx.settings("designs.notification") || "ryoku";
-        var catalogue = ctx.value({ store: "command", get: ["ryostore", "catalog", "--category", "notifications"] });
+        var catalogue = ctx.value({ store: "command", get: ["ryostore", "catalog", "--category", "notifications", "--installed"] });
         var item = catalogue && catalogue.items ? catalogue.items.find(i => i.id === designId) : null;
         var design = designId === "ryoku" ? "Ryoku" : item && item.name ? item.name : title(designId);
         return design + ", " + (ctx.settings("notifications.show_images") === true ? ctx.tr("images shown") : ctx.tr("no images"));

@@ -403,7 +403,7 @@ Item {
         cut: LithicTokens.cut.token
         fill: Lithic.field
         strokeColor: Lithic.vein
-        strokeWidth: LithicTokens.size.hairline
+        strokeWidth: Lithic.style.size.hairline
         Image {
             id: thumbArt
             anchors.fill: parent

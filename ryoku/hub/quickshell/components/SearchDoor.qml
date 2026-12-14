@@ -8,8 +8,11 @@ import Ryoku.Ui.Singletons
 T.AbstractButton {
     id: root
 
-    implicitWidth: LithicTokens.size.searchWidth
-    implicitHeight: LithicTokens.size.searchHeight
+    // narrower than this it would cut its own words
+    readonly property real leastWidth: words.x + words.implicitWidth + LithicTokens.space.s2 + hint.width + Lithic.style.size.textFieldInset
+
+    implicitWidth: Lithic.style.size.searchWidth
+    implicitHeight: Lithic.style.size.searchHeight
     hoverEnabled: true
     focusPolicy: Qt.StrongFocus
     text: I18n.tr("Search settings")
@@ -20,30 +23,29 @@ T.AbstractButton {
 
     // the field's own surface: its fill, its edge hairline, the keyboard's hairline
     background: CutRect {
-        fill: root.hovered ? Lithic.mix(Lithic.field, Lithic.fg, LithicTokens.alpha.hoverPlane) : Lithic.field
-        strokeColor: root.visualFocus ? Lithic.fg2 : Lithic.edge
-        strokeWidth: LithicTokens.size.hairline
-        cut: LithicTokens.cut.mid + (root.down ? Lithic.pressCutGrow : 0)
+        part: "search"
+        pressSource: root
+        fill: root.hovered ? Lithic.mix(Lithic.paint("search"), Lithic.fg, Lithic.style.alpha.hoverPlane) : Lithic.paint("search")
+        strokeColor: root.visualFocus ? Lithic.fg2 : Lithic.paint("searchStroke")
+        strokeWidth: Lithic.style.size.hairline
         ChiselColorBehavior on fill {
-            duration: root.hovered ? LithicTokens.motion.hoverIn : LithicTokens.motion.hoverOut
-        }
-        ChiselNumberBehavior on cut {
-            duration: LithicTokens.motion.press
+            duration: root.hovered ? Lithic.style.motion.hoverIn : Lithic.style.motion.hoverOut
         }
     }
 
     contentItem: Item {
         Glyph {
-            x: LithicTokens.size.searchIconInset
+            x: Lithic.style.size.searchIconInset
             anchors.verticalCenter: parent.verticalCenter
-            width: LithicTokens.size.searchIcon
+            width: Lithic.style.size.searchIcon
             height: width
             name: "search"
             ink: Lithic.fg2
-            size: LithicTokens.size.searchIcon
+            size: Lithic.style.size.searchIcon
         }
         Label {
-            x: LithicTokens.size.searchLeading
+            id: words
+            x: Lithic.style.size.searchLeading
             width: Math.max(0, hint.x - x - LithicTokens.space.s2)
             anchors.verticalCenter: parent.verticalCenter
             text: root.text
@@ -53,7 +55,7 @@ T.AbstractButton {
         Label {
             id: hint
             anchors.right: parent.right
-            anchors.rightMargin: LithicTokens.size.textFieldInset
+            anchors.rightMargin: Lithic.style.size.textFieldInset
             anchors.verticalCenter: parent.verticalCenter
             text: "/"
             typeRole: "monoSm"

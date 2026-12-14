@@ -27,7 +27,7 @@ CutRect {
     implicitHeight: Math.round(root.width * 0.625)
     fill: Lithic.field
     strokeColor: Lithic.edge
-    strokeWidth: LithicTokens.size.hairline
+    strokeWidth: Lithic.style.size.hairline
     cut: LithicTokens.cut.small
     clip: true
 
@@ -51,7 +51,7 @@ CutRect {
                 height: modelData[3] * screen.height - root.gap
                 fill: focused ? Lithic.stone4 : Lithic.stone2
                 strokeColor: focused ? Lithic.gold : Lithic.vein
-                strokeWidth: focused ? 2 : LithicTokens.size.hairline
+                strokeWidth: focused ? 2 : Lithic.style.size.hairline
                 cut: LithicTokens.cut.token
             }
         }

@@ -79,9 +79,13 @@ pkgs.stdenv.mkDerivation {
 
     mkdir -p \
       "$out/share/ryoku/vault/wiki" \
-      "$out/share/ryoku/vault/skills/ryoku"
+      "$out/share/ryoku/vault/skills"
     cp -a ryoku/vault/wiki/. "$out/share/ryoku/vault/wiki/"
-    cp -a ryoku/vault/skills/ryoku/. "$out/share/ryoku/vault/skills/ryoku/"
+    cp -a ryoku/vault/skills/. "$out/share/ryoku/vault/skills/"
+    for style in lithic material adwaita fluent; do
+      install -Dm644 -t "$out/share/ryoku/vault/wiki/styles/$style" \
+        "docs/$style/"*.md "docs/$style/"*.json
+    done
     ryoku/vault/repo-index --packaged "$PWD" \
       "$out/share/ryoku/vault/ryoku-repo.md"
 

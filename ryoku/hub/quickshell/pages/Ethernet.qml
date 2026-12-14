@@ -283,7 +283,7 @@ Item {
                     anchors.verticalCenter: parent.verticalCenter
                     name: card.dev.state === "unplugged" ? "link_off" : "settings_ethernet"
                     ink: card.linked ? Lithic.fg : Lithic.fg3
-                    size: LithicTokens.size.iconPlaqueIcon
+                    size: Lithic.style.size.iconPlaqueIcon
                 }
                 Working {
                     anchors.verticalCenter: parent.verticalCenter

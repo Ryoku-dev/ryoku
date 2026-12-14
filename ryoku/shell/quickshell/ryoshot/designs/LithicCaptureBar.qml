@@ -234,7 +234,7 @@ Item {
                             Text {
                                 anchors.baseline: label.baseline
                                 text: slug.index + 1
-                                color: slug.current ? Lithic.alpha(Look.onSel, 0.62) : Look.fg3
+                                color: slug.current ? Lithic.alpha(Look.accentInk, 0.62) : Look.fg3
                                 font.family: Look.mono
                                 font.pixelSize: Math.round(8 * root.u)
                                 renderType: Text.CurveRendering
@@ -247,13 +247,13 @@ Item {
                                 radius: width / 2
                                 color: Look.jasper
                                 border.width: Math.max(1, Math.round(root.u))
-                                border.color: Look.onSel
+                                border.color: Look.accentInk
                             }
                             Text {
                                 id: label
                                 anchors.verticalCenter: parent.verticalCenter
                                 text: String(slug.modelData.short || slug.modelData.label).toUpperCase()
-                                color: slug.current ? Look.onSel : slugArea.containsMouse ? Look.fg : Look.fg2
+                                color: slug.current ? Look.accentInk : slugArea.containsMouse ? Look.fg : Look.fg2
                                 font.family: Look.mono
                                 font.pixelSize: Math.round(10.5 * root.u)
                                 font.weight: Font.Bold

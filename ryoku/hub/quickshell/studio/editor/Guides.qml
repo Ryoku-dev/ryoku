@@ -12,8 +12,8 @@ Item {
             required property var modelData
             x: modelData.vertical ? modelData.at - width / 2 : modelData.from
             y: modelData.vertical ? modelData.from : modelData.at - height / 2
-            width: modelData.vertical ? LithicTokens.size.hairline : modelData.to - modelData.from
-            height: modelData.vertical ? modelData.to - modelData.from : LithicTokens.size.hairline
+            width: modelData.vertical ? Lithic.style.size.hairline : modelData.to - modelData.from
+            height: modelData.vertical ? modelData.to - modelData.from : Lithic.style.size.hairline
             color: Lithic.sel
         }
     }

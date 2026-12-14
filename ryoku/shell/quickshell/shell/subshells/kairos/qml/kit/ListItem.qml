@@ -20,7 +20,7 @@ Item {
     readonly property bool topOuter: row.position === "only" || row.position === "first"
     readonly property bool bottomOuter: row.position === "only" || row.position === "last"
     readonly property color body: row.selected ? Md.accentContainer : Md.container
-    readonly property color text: row.selected ? Md.onAccentContainer : Md.ink
+    readonly property color text: row.selected ? Md.inkOnAccentContainer : Md.ink
 
     implicitWidth: 320
     implicitHeight: Math.max(row.supporting.length > 0 ? 68 : 56, texts.implicitHeight + 24)
@@ -69,7 +69,7 @@ Item {
             size: 20
             filled: row.selected
             opacity: row.iconOpacity
-            color: row.selected ? Md.onAccent : Md.ink
+            color: row.selected ? Md.inkOnAccent : Md.ink
         }
     }
 

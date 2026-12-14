@@ -13,14 +13,13 @@ function gated(card, gate) {
         unavailableReason: gate.unavailableReason || "", requiredWindowManager: gate.requiredWindowManager || ""}) : card;
 }
 
-// a gallery card whose bar cannot run here; its parts stay offered from the owner
+// a gallery card whose bar cannot run here; its parts stay usable from the owner
 function barGated(card) {
     var gate = partGate(card, "bar", card.id);
     return gate ? gated(Object.assign({}, card), gate) : card;
 }
 
-// the widgets a desktop widget set brings: the catalogue's roster labels describe a set
-// not installed yet, the installed roster one that is
+// the widgets a desktop widget set brings: the catalogue's roster labels, else the installed roster
 function widgetsOf(owner, local, id) {
     var listed = owner && owner.widgets && Array.isArray(owner.widgets[id]) ? owner.widgets[id] : null;
     var roster = listed || (local && Array.isArray(local.roster) ? local.roster : []);
@@ -31,16 +30,6 @@ function widgetsOf(owner, local, id) {
 // the part keys the owner's receipt names, or null when the whole item is installed (or none of it)
 function installedPartsOf(owner) {
     return owner && owner.installed === true && Array.isArray(owner.installedParts) ? owner.installedParts.slice() : null;
-}
-
-// a part of an item installed in parts can be added on its own; an item installed whole
-// without it is an older version, which an update brings it with
-function partInstallable(card) {
-    if (!card || card.componentInstalled)
-        return false;
-    if (!card.installed)
-        return true;
-    return Array.isArray(card.installedParts) && card.installedParts.indexOf(card.partKey) < 0;
 }
 
 // only a part installed on its own comes off on its own; a whole item comes off as one
@@ -59,14 +48,14 @@ function barMissing(record) {
     return record.prepared === true && !record.entry;
 }
 
-// the part a pick in the bar or Subshells gallery has to install first, "" when the pick
-// runs as installed: a full desktop is never on disk in a split install, and a bar may not be
-function missingPart(card, mode) {
+// whether an item has on disk what the bar or Subshells gallery picks: a split install never
+// holds its full desktop, and may not hold its bar
+function complete(card, mode) {
     if (!card || !card.installed)
-        return "";
+        return false;
     if (mode === "subshells" && !card.componentsOnly)
-        return Array.isArray(card.installedParts) ? "desktop" : "";
-    return card.barMissing === true ? "bar" : "";
+        return !Array.isArray(card.installedParts);
+    return card.barMissing !== true;
 }
 
 // the one action a part card offers. state: busy (any run going), blocked (a reason it
@@ -81,7 +70,7 @@ function partAction(card, state) {
         if (s.bound) return s.current ? "" : "use";
         return partRemovable(card) ? "remove" : "";
     }
-    return partInstallable(card) ? "install" : "";
+    return "";
 }
 
 // a chosen kind's card keeps Use; the removal of a part not in use waits beside it in the detail
@@ -91,6 +80,8 @@ function extraPartAction(card, state) {
     return partRemovable(card) ? "remove" : "";
 }
 
+// the installed parts of one kind, with what the catalogue says about them; what is only offered
+// stays in Ryostore
 function cards(items, installed, kind) {
     var out = [], seen = {};
     (items || []).forEach(function(owner) {
@@ -99,6 +90,7 @@ function cards(items, installed, kind) {
         previews.forEach(function(p) { if (ids.indexOf(p.id) < 0) ids.push(p.id); });
         ids.forEach(function(id) {
             var local = (installed || []).find(function(p) { return p.itemId === owner.id && p.id === id; });
+            if (!local) return;
             var preview = previews.find(function(p) { return p.id === id; });
             var shots = preview && Array.isArray(preview.screenshots) ? preview.screenshots : [];
             var key = kind + "/" + id;
@@ -107,11 +99,10 @@ function cards(items, installed, kind) {
                 id: owner.category + "/" + owner.id + "/" + id,
                 category: kind,
                 componentId: id,
-                componentInstalled: !!local,
+                componentInstalled: true,
                 ownerId: owner.id,
                 ownerCategory: owner.category,
                 partKey: key,
-                partBytes: part ? Math.max(0, Number(part.bytes) || 0) : 0,
                 installedParts: installedPartsOf(owner),
                 widgets: widgetsOf(owner, local, id),
                 name: preview && preview.name || local && local.name || part && part.name || id,
@@ -129,7 +120,7 @@ function cards(items, installed, kind) {
         out.push({id: category + "/" + part.itemId + "/" + part.id, category: kind,
             componentId: part.id, componentInstalled: true, installed: true,
             ownerId: part.itemId, ownerCategory: category, source: part.itemSource || "store",
-            partKey: kind + "/" + part.id, partBytes: 0, installedParts: null, widgets: widgetsOf(null, part, part.id),
+            partKey: kind + "/" + part.id, installedParts: null, widgets: widgetsOf(null, part, part.id),
             name: part.name || part.id, summary: part.itemName || part.itemId, screenshots: [], art: ""});
     });
     return out.sort(function(a,b) { return a.name.localeCompare(b.name); });
@@ -145,8 +136,8 @@ function partArgs(parts) {
     return out;
 }
 
-// the install, update or removal command for an item: named parts go alone, and an update
-// of an item installed in parts refetches those parts, never the whole item
+// the update or removal command for an item: named parts go alone, and an update of an item
+// installed in parts refetches those parts, never the whole item
 function storeCommand(verb, category, id, parts, installedParts) {
     var named = Array.isArray(parts) && parts.length > 0 ? parts
         : verb === "update" && Array.isArray(installedParts) ? installedParts : [];

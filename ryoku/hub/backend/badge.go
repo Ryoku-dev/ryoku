@@ -139,7 +139,7 @@ func badgeStatus(refresh bool) (badgeStatusResult, error) {
 		return out, nil
 	}
 	if selection != "" {
-		design, err := cardAnimationSelectionDesign(ctx, gate, selection)
+		design, err := cardAnimationSelectionDesign(ctx, gate, selection, refresh)
 		if err != nil {
 			out.DesignError = err.Error()
 		} else if design != nil {

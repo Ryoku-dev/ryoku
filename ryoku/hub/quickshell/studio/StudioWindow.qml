@@ -175,7 +175,7 @@ FocusScope {
             Item {
                 id: topBar
                 width: parent.width
-                height: LithicTokens.size.plaqueHeight
+                height: Lithic.style.size.plaqueHeight
 
                 Row {
                     id: projectTools
@@ -339,7 +339,7 @@ FocusScope {
                                 id: loopGlyph
                                 anchors.verticalCenter: parent.verticalCenter
                                 name: "repeat"
-                                size: LithicTokens.size.plaqueIcon
+                                size: Lithic.style.size.plaqueIcon
                                 ink: Lithic.fg2
                             }
                             Slider {
@@ -368,7 +368,7 @@ FocusScope {
                                 id: zoomGlyph
                                 anchors.verticalCenter: parent.verticalCenter
                                 name: "zoom_in"
-                                size: LithicTokens.size.plaqueIcon
+                                size: Lithic.style.size.plaqueIcon
                                 ink: Lithic.fg2
                             }
                             // Ctrl+wheel on the canvas zooms too, so the slider reads the canvas back

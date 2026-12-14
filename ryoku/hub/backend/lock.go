@@ -318,21 +318,16 @@ func receiptLockSkin(receiptPath string) (string, string) {
 	return base, r.ID
 }
 
-// lockStoreArt maps each lockscreen product id in the Store's catalogue
-// snapshot to its preview art: a cached file:// copy, else the https source.
-// The Store owns where that snapshot lives, so ask it. A var so tests can stub it.
+// lockStoreArt maps each installed lock screen's Ryostore id to its preview art:
+// a cached file:// copy, else the https source. A var so tests can stub it.
 var lockStoreArt = func() map[string]string {
 	ctx, cancel := context.WithTimeout(context.Background(), 3*time.Second)
 	defer cancel()
-	out, err := exec.CommandContext(ctx, "ryostore", "internal", "snapshot").Output()
+	out, err := exec.CommandContext(ctx, "ryostore", "catalog", "--category", "lockscreens", "--installed").Output()
 	if err != nil {
 		return nil
 	}
-	b, err := os.ReadFile(strings.TrimSpace(string(out)))
-	if err != nil {
-		return nil
-	}
-	return lockArtFromCatalog(b)
+	return lockArtFromCatalog(out)
 }
 
 func lockArtFromCatalog(b []byte) map[string]string {
@@ -358,7 +353,7 @@ func lockArtFromCatalog(b []byte) map[string]string {
 func lockSkinFor(dir, slug string) LockSkin {
 	s := lockSkinMeta(dir, slug)
 	s.Installed = true
-	// Shipped skins carry preview.gif at the skin root; a RyoStore download lands
+	// Shipped skins carry preview.gif at the skin root; a Ryostore download lands
 	// it under assets/ (its product manifest maps the preview to assets/preview.gif),
 	// so a downloaded theme showed no preview until we look there too.
 	for _, rel := range [][]string{{"preview.gif"}, {"assets", "preview.gif"}} {

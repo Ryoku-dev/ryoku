@@ -50,9 +50,7 @@ Item {
         lead: Schema.lead,
         sections: Schema.sections,
         related: Schema.related,
-        // a profile account draws only its own panel; filtered here so the frame does not count
-        // the store link as an option the window manager lacks
-        rows: Schema.rows.filter(r => r.template !== true && !(root.inProfile && r.section === "profiles"))
+        rows: Schema.rows.filter(r => r.template !== true)
     })
 
     readonly property string stateLine: {
@@ -124,7 +122,7 @@ Item {
             root.profileNote = "";
             dialogs.item.setup.openFor(def, null);
         } else {
-            root.profileNote = I18n.tr("The %1 profile is not installed. Install it from RyoStore, then create its account here.").arg(id);
+            root.profileNote = I18n.tr("The %1 profile is not installed on this computer.").arg(id);
             root.focusRow("create-profile");
         }
     }
@@ -209,7 +207,7 @@ Item {
         pageId: "users"
         schema: root.schema
         stateLine: root.stateLine
-        bodies: root.ready ? (root.inProfile ? { "this-profile": thisProfileBody } : { people: peopleBody, profiles: profilesBody }) : ({})
+        bodies: root.ready ? (root.inProfile ? { "this-profile": thisProfileBody } : { people: peopleBody, profiles: root.store.hasProfiles || root.profileNote !== "" ? profilesBody : null }) : ({})
         onLayoutChanged: root.retryFocus()
     }
 
@@ -347,7 +345,7 @@ Item {
 
             Label {
                 width: parent.width
-                text: I18n.tr("A profile from RyoStore sets up a separate standard account with its own tools, menus and settings, for work you keep apart.")
+                text: I18n.tr("A profile sets up a separate standard account with its own tools, menus and settings, for work you keep apart.")
                 typeRole: "detail"
                 wrapMode: Text.Wrap
                 elide: Text.ElideNone
@@ -380,16 +378,6 @@ Item {
 
                 Column {
                     width: parent.width
-
-                    Label {
-                        visible: root.store.profilesLoaded && root.store.installedProfiles.length === 0
-                        width: parent.width
-                        text: I18n.tr("No profiles are installed. Find one in RyoStore, then create its account here.")
-                        typeRole: "body"
-                        inkRole: "fg2"
-                        wrapMode: Text.Wrap
-                        elide: Text.ElideNone
-                    }
 
                     Repeater {
                         model: root.store.installedProfiles.length

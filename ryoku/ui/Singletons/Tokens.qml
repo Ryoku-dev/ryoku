@@ -161,6 +161,19 @@ Singleton {
     property real uiScale: 1
     function px(n) { return Math.round(n * uiScale); }
 
+    // Older pages name their groups in capitals; the designs write them as words.
+    // Short initials (AI, GPU) stay as they are.
+    function sentence(text) {
+        if (text.length <= 3 || text !== text.toLocaleUpperCase() || text === text.toLocaleLowerCase())
+            return text;
+        return text.split(" ").map((word, at) => {
+            if (/^(AI|GPU|CPU|VPN|USB|RGB)$/.test(word))
+                return word;
+            const low = word.toLocaleLowerCase();
+            return at === 0 ? low.charAt(0).toLocaleUpperCase() + low.slice(1) : low;
+        }).join(" ");
+    }
+
     readonly property int snap: dur(90)     // hover, press, state flip
     readonly property int move: dur(170)    // a selector travelling
     readonly property int swap: dur(210)    // content exchanging

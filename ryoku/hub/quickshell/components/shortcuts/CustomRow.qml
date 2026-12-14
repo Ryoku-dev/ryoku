@@ -78,7 +78,7 @@ Column {
         ChordField {
             id: field
             width: Math.min(Math.max(implicitWidth, 200),
-                            LithicTokens.size.settingsControlMax - remove.width - LithicTokens.space.s2)
+                            Lithic.style.size.settingsControlMax - remove.width - LithicTokens.space.s2)
             enabled: item.host.ready
             accessibleName: I18n.tr("Keys for %1").arg(settingRow.title)
             chord: item.fieldChord()
@@ -107,7 +107,7 @@ Column {
 
         IconPlaque {
             id: remove
-            y: (LithicTokens.size.textFieldHeight - height) / 2
+            y: (Lithic.style.size.textFieldHeight - height) / 2
             kind: "quiet"
             small: true
             glyph: "delete"

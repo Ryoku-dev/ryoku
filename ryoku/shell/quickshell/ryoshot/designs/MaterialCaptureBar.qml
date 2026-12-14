@@ -331,7 +331,7 @@ Item {
                 anchors.centerIn: parent
                 name: "camera"
                 size: 24 * root.u
-                tint: Look.onSel
+                tint: Look.accentInk
                 opacity: root.bar.recording ? 0 : 1
                 scale: root.bar.recording ? 0.6 : 1
                 Behavior on opacity { NumberAnimation { duration: Look.dur(120) } }
@@ -343,7 +343,7 @@ Item {
                 width: Math.round(18 * root.u) * (root.bar.recording ? 1 : 0)
                 height: width
                 radius: width / 2
-                color: Look.onSel
+                color: Look.accentInk
                 Behavior on width { NumberAnimation { duration: Look.dur(320); easing.type: Easing.BezierSpline; easing.bezierCurve: Look.springFast } }
             }
             MouseArea {

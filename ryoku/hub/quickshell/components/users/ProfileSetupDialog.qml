@@ -40,7 +40,7 @@ Dialog {
 
     title: dialog.editing ? I18n.tr("Tools for %1").arg(dialog.existing ? String(dialog.existing.account || "") : "")
                           : I18n.tr("Create a %1 account").arg(dialog.profileName)
-    dialogWidth: LithicTokens.size.catalogueDialogWidth
+    dialogWidth: Lithic.style.size.catalogueDialogWidth
     closePolicy: dialog.busy ? T.Popup.NoAutoClose : (T.Popup.CloseOnEscape | T.Popup.CloseOnPressOutside)
     actions: {
         switch (dialog.step) {
@@ -276,7 +276,7 @@ Dialog {
             }
             TextField {
                 id: accountField
-                width: Math.min(parent.width, LithicTokens.size.settingsControlMax)
+                width: Math.min(parent.width, Lithic.style.size.settingsControlMax)
                 label: I18n.tr("User name")
                 mono: true
                 placeholderText: "hacker"

@@ -157,7 +157,7 @@ Dialog {
         property string detail: ""
         property bool literal: false
         width: parent ? parent.width : 0
-        spacing: LithicTokens.size.settingsDetailGap
+        spacing: Lithic.style.size.settingsDetailGap
         Label {
             width: parent.width
             text: parent.title
@@ -213,7 +213,7 @@ Dialog {
             TextField {
                 id: confirmField
                 visible: dialog.mode === "erase"
-                width: Math.min(parent.width, LithicTokens.size.settingsControlMax)
+                width: Math.min(parent.width, Lithic.style.size.settingsControlMax)
                 label: I18n.tr("Type %1 to confirm").arg(dialog.account)
                 mono: true
                 placeholderText: dialog.account

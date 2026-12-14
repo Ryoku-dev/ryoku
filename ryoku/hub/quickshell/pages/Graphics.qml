@@ -306,7 +306,7 @@ Item {
             property var row
             readonly property var values: ["hybrid", "performance", "passthrough"].filter(m => m !== "performance" || !root.store || root.store.performanceAvailable || root.store.mode === "performance")
             readonly property int current: root.store ? values.indexOf(root.store.mode) : -1
-            width: Math.min(implicitWidth, LithicTokens.size.settingsControlMax)
+            width: Math.min(implicitWidth, Lithic.style.size.settingsControlMax)
             model: values.map(m => I18n.tr(root.modeLabels[m]))
             // a mode that could not be read selects no segment, rather than one that may not be true
             readonly property int shown: !root.store || root.store.modeError !== "" ? -1 : Math.max(0, seg.current)
@@ -368,7 +368,7 @@ Item {
                 readonly property var values: ["hybrid", "discrete"]
                 readonly property var labels: ({ hybrid: I18n.tr("Integrated"), discrete: I18n.tr("Discrete") })
                 readonly property int current: root.store ? values.indexOf(root.store.mux.mode) : -1
-                width: Math.min(implicitWidth, LithicTokens.size.settingsControlMax)
+                width: Math.min(implicitWidth, Lithic.style.size.settingsControlMax)
                 model: values.map(m => I18n.tr(seg.labels[m]))
                 currentIndex: Math.max(0, seg.current)
                 accessibleName: I18n.tr("Display wired to")
@@ -476,7 +476,7 @@ Item {
                 // the popover focuses the first item, marked only when the keys opened it
                 Menu {
                     menuWidth: Math.ceil(Math.max(0, ...pick.names.map(n => menuMetrics.advanceWidth(pick.shown(n)))))
-                        + LithicTokens.size.menuInset * 2 + 1
+                        + Lithic.style.size.menuInset * 2 + 1
                     items: pick.names.map(n => ({ label: pick.shown(n) }))
                     onTriggered: index => {
                         var name = pick.names[index];

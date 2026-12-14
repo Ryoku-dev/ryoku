@@ -71,7 +71,7 @@ Item {
         horizontalAlignment: Text.AlignHCenter
         maximumLineCount: 1
         text: cell.entry ? cell.entry.name : ""
-        color: cell.selected ? Md.onAccentContainer : Md.ink
+        color: cell.selected ? Md.inkOnAccentContainer : Md.ink
         font.weight: cell.selected ? Font.Medium : Font.Normal
     }
 
@@ -80,7 +80,7 @@ Item {
         radius: plate.radius
         ring: false
         activeFocusOnTab: false
-        tint: cell.selected ? Md.onAccentContainer : Md.ink
+        tint: cell.selected ? Md.inkOnAccentContainer : Md.ink
         onActivated: cell.activated()
         onSecondary: cell.secondary(mouseX + 3, mouseY + 3)
     }

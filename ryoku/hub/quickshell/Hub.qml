@@ -102,7 +102,29 @@ FocusScope {
     readonly property var changes: Changes
     readonly property bool searching: hub.query.trim().length > 0
 
+    // whether RyoManager is here to take its pages over; the pages are read again with the gate
+    property bool managerKnown: false
+    property bool manager: false
+    Process {
+        id: managerProbe
+        command: ["sh", "-c", "command -v ryoku-manager"]
+        running: true
+        onExited: code => {
+            Registry.useManager(code === 0);
+            hub.manager = code === 0;
+            hub.managerKnown = true;
+            hub.openPendingStart(false);
+        }
+    }
+
+    // Ryoku apps and Installed apps can add or remove RyoManager while Settings is open
+    Connections {
+        target: Changes.stores["installed-apps"] ? Changes.stores["installed-apps"].job : null
+        function onFinished() { managerProbe.running = true; }
+    }
+
     readonly property var gate: ({
+        manager: hub.manager,
         known: Settings.loaded,
         provider: Settings.provider,
         supports: function (cap) { return Settings.supports(cap); }
@@ -453,6 +475,7 @@ FocusScope {
     // how far the open page is read, 0..1, or -1 for one that does not scroll
     readonly property real readProgress: hub.outlined && hub.outlined.readProgress !== undefined
         ? hub.outlined.readProgress : -1
+    readonly property bool pageScrolled: !!hub.outlined && hub.outlined.headAway === true
 
     // the desktop service unreachable for a few seconds (a short gap at start is normal)
     property bool serviceDown: false
@@ -623,7 +646,7 @@ FocusScope {
         var entry = ShellIndex.items(index, ["subshells"]).find(e => e.id === style);
         return entry && entry.settings ? String(entry.settings.hubEditor || "") : "";
     }
-    readonly property var searchSources: hub.searchArmed ? [Settings.revision, Settings.loaded, Settings.provider, ProviderSchema.revision,
+    readonly property var searchSources: hub.searchArmed ? [hub.manager, Settings.revision, Settings.loaded, Settings.provider, ProviderSchema.revision,
         ProviderSchema.ready, Changes.desktopReady, Changes.revision, Host.ready, hub.barEditor, shellIndex.item ? shellIndex.item.index : null,
         I18n.tr("Search settings")] : []
     onSearchSourcesChanged: {
@@ -667,7 +690,7 @@ FocusScope {
                 groupKey: id, groupTitle: I18n.tr(p.title), crumb: I18n.tr(cat.label)
             });
             var schema = hub.schemaFor(p.file);
-            if (!schema)
+            if (!schema || p.handoff)
                 continue;
             var titles = {};
             for (var s = 0; s < schema.sections.length; s++)
@@ -934,11 +957,14 @@ FocusScope {
         if (hub.pendingStart === "")
             return;
         var id = Registry.resolve(hub.pendingStart);
-        if (!force && (!hub.framed || id === "" || !hub.pageAvailable(id)))
+        if (!force && (!hub.framed || !hub.managerKnown || id === "" || !hub.pageAvailable(id)))
             return;
         var start = hub.pendingStart;
         hub.pendingStart = "";
         startLimit.stop();
+        // a page another app opens leaves nothing to show here, so Home is behind it
+        if (id !== "" && Registry.page(id).handoff)
+            hub.goHome();
         hub.navigate(start, "");
     }
     Connections {
@@ -977,10 +1003,7 @@ FocusScope {
             y: 8
             width: parent.width - x - 8
             height: parent.height - 16
-            cutTopLeft: Tone.paneCut
-            cutTopRight: Tone.paneCut
-            cutBottomLeft: Tone.cardCut
-            cutBottomRight: Tone.cardCut
+            part: "pane"
             fill: Tone.pane
             strokeWidth: 1
             strokeColor: Tone.paneStroke
@@ -990,11 +1013,12 @@ FocusScope {
 
             // the registration sheet the page is printed on
             RegSheet {
+                visible: Tone.engraved
                 anchors.fill: parent
             }
             // a page that fits leaves the sheet's foot empty; its folio fills it
             Folio {
-                visible: hub.pageId !== "" && hub.readProgress < 0
+                visible: Tone.engraved && hub.pageId !== "" && hub.readProgress < 0
                 anchors.right: parent.right
                 anchors.rightMargin: 22
                 anchors.bottom: colophon.top
@@ -1006,6 +1030,7 @@ FocusScope {
 
             Masthead {
                 id: masthead
+                visible: Tone.engraved
                 hub: hub
                 x: hub.wide ? 28 : 52
                 y: 4
@@ -1013,13 +1038,23 @@ FocusScope {
                 progress: hub.readProgress
             }
 
+            TopBar {
+                id: topBar
+                visible: !Tone.engraved
+                hub: hub
+                y: 4
+                width: parent.width
+                title: hub.pageId === "" ? "" : I18n.tr(Registry.page(hub.pageId).title)
+                scrolled: hub.pageScrolled
+            }
+
             Item {
                 id: stage
                 property real shift: 0
                 x: stage.shift
-                y: masthead.y + masthead.height
+                y: Tone.engraved ? masthead.y + masthead.height : topBar.y + topBar.height
                 width: parent.width
-                height: colophon.y - y
+                height: (Tone.engraved ? colophon.y : parent.height) - y
                 clip: true
 
                 // a left page stays loaded, hidden and disabled, for keepMs so going back is instant
@@ -1031,7 +1066,7 @@ FocusScope {
                     // scroll rail riding the right edge
                     anchors.leftMargin: content.flush ? 0 : 28
                     anchors.rightMargin: content.flush ? 0 : 4
-                    anchors.topMargin: content.flush ? 1 : 8
+                    anchors.topMargin: content.flush ? 1 : Tone.engraved ? 8 : 0
                     anchors.bottomMargin: 1
 
                     // the page on show
@@ -1114,6 +1149,7 @@ FocusScope {
 
             Colophon {
                 id: colophon
+                visible: Tone.engraved
                 hub: hub
                 x: 28
                 y: parent.height - height - 6
@@ -1132,8 +1168,8 @@ FocusScope {
 
             IconButton {
                 anchors.right: parent.right
-                anchors.rightMargin: 10
-                y: 6
+                anchors.rightMargin: Tone.engraved ? 10 : 12
+                y: Tone.engraved ? 6 : 12
                 glyph: "close"
                 accessibleName: I18n.tr("Close Settings")
                 onClicked: hub.requestQuit()
@@ -1258,8 +1294,8 @@ FocusScope {
                     var stale = entry.notice ? [] : placards.cards.filter(p => p.key === key && !p.entry.notice);
                     var keep = [placardComponent.createObject(placards, { entry: entry, key: key })]
                         .concat(placards.cards.filter(p => stale.indexOf(p) < 0));
-                    var drop = stale.concat(keep.slice(LithicTokens.size.placardStackCount));
-                    placards.cards = keep.slice(0, LithicTokens.size.placardStackCount);
+                    var drop = stale.concat(keep.slice(Lithic.style.size.placardStackCount));
+                    placards.cards = keep.slice(0, Lithic.style.size.placardStackCount);
                     for (var i = 0; i < placards.cards.length; i++)
                         placards.cards[i].stackIndex = i;
                     for (var j = 0; j < drop.length; j++)

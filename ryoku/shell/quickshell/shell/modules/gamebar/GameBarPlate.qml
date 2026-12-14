@@ -1,5 +1,6 @@
 import QtQuick
 import Lithic
+import "../stage/kit"
 
 Item {
     id: root
@@ -21,34 +22,20 @@ Item {
         cut: root.cut
     }
 
-    Item {
+    StageClip {
         anchors.fill: parent
-        clip: true
+        visible: root.hasImage
+        cut: root.cut
 
-        readonly property real side: Math.max(0, (width + height - root.cut * 2 * root._scale) / Math.SQRT2)
-
-        Item {
-            width: parent.side
-            height: width
-            x: (parent.width - width) / 2
-            y: (parent.height - height) / 2
-            rotation: 45
-            clip: true
-
-            Image {
-                id: image
-                x: (parent.width - root.width) / 2
-                y: (parent.height - root.height) / 2
-                width: root.width
-                height: root.height
-                rotation: -45
-                source: root.source
-                sourceSize.width: Math.round(root.decodeSize * root._scale)
-                sourceSize.height: Math.round(root.decodeSize * root._scale)
-                asynchronous: true
-                cache: true
-                fillMode: Image.PreserveAspectCrop
-            }
+        Image {
+            id: image
+            anchors.fill: parent
+            source: root.source
+            sourceSize.width: Math.round(root.decodeSize * root._scale)
+            sourceSize.height: Math.round(root.decodeSize * root._scale)
+            asynchronous: true
+            cache: true
+            fillMode: Image.PreserveAspectCrop
         }
     }
 

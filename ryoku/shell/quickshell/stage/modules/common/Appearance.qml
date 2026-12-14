@@ -8,6 +8,7 @@ import Quickshell.Io
 import stage.modules.common.functions
 import stage.services
 import Ryoku.Ui.Singletons
+import Lithic as L
 
 
 Singleton {
@@ -20,6 +21,14 @@ Singleton {
     property QtObject font
     property QtObject sizes
     property string syntaxHighlightingTheme
+
+    // the chosen plate and the main action: Ryoku's inverted plate in Lithic, the style's own
+    // selection and accent elsewhere
+    readonly property bool engraved: L.Lithic.style.look.engraved
+    readonly property color chosen: engraved ? Tokens.bone : L.Lithic.paint("chipOn")
+    readonly property color chosenInk: engraved ? Tokens.inkOnBone : L.Lithic.paint("chipOnInk")
+    readonly property color main: engraved ? Tokens.sun : L.Lithic.sel
+    readonly property color mainInk: engraved ? Tokens.paper : L.Lithic.onSel
 
     function withAlpha(value, alpha) {
         return Qt.rgba(value.r, value.g, value.b, alpha);
@@ -145,22 +154,22 @@ Singleton {
         property color colLayer4Hover: Tokens.tint5
         property color colLayer4Active: Tokens.tint16
         property color colOnLayer4: Tokens.ink
-        property color colPrimary: Tokens.sun
-        property color colOnPrimary: Tokens.paper
-        property color colPrimaryHover: root.withAlpha(Tokens.sun, 0.9)
-        property color colPrimaryActive: root.withAlpha(Tokens.sun, 0.82)
+        property color colPrimary: root.main
+        property color colOnPrimary: root.mainInk
+        property color colPrimaryHover: root.withAlpha(root.main, 0.9)
+        property color colPrimaryActive: root.withAlpha(root.main, 0.82)
         property color colPrimaryContainer: Tokens.tint10
         property color colPrimaryContainerHover: Tokens.tint16
         property color colPrimaryContainerActive: Tokens.tint16
         property color colOnPrimaryContainer: Tokens.ink
-        property color colSecondary: Tokens.bone
-        property color colSecondaryHover: Tokens.bone
-        property color colSecondaryActive: root.withAlpha(Tokens.bone, 0.9)
-        property color colOnSecondary: Tokens.inkOnBone
-        property color colSecondaryContainer: Tokens.bone
-        property color colSecondaryContainerHover: Tokens.bone
-        property color colSecondaryContainerActive: root.withAlpha(Tokens.bone, 0.9)
-        property color colOnSecondaryContainer: Tokens.inkOnBone
+        property color colSecondary: root.chosen
+        property color colSecondaryHover: root.chosen
+        property color colSecondaryActive: root.withAlpha(root.chosen, 0.9 * root.chosen.a)
+        property color colOnSecondary: root.chosenInk
+        property color colSecondaryContainer: root.chosen
+        property color colSecondaryContainerHover: root.chosen
+        property color colSecondaryContainerActive: root.withAlpha(root.chosen, 0.9 * root.chosen.a)
+        property color colOnSecondaryContainer: root.chosenInk
         property color colTertiary: Tokens.inkDim
         property color colTertiaryHover: Tokens.ink
         property color colTertiaryActive: Tokens.ink
@@ -254,7 +263,7 @@ Singleton {
             property real hugeass: Tokens.fTitle
             property real title: Tokens.fValue
         }
-        property real trackLabel: Tokens.trackLabel
+        property real trackLabel: root.engraved ? Tokens.trackLabel : 0
         property real trackMark: Tokens.trackMark
     }
 

@@ -31,7 +31,7 @@ Item {
         radius: thumb.size / 2
         anchors.verticalCenter: parent.verticalCenter
         x: sw.checked ? sw.width - 4 - thumb.size : (sw.height - thumb.size) / 2
-        color: sw.checked ? Md.onAccent : Md.inkFaint
+        color: sw.checked ? Md.inkOnAccent : Md.inkFaint
         Behavior on x {
             enabled: !Md.still
             Spring { speed: "fast" }

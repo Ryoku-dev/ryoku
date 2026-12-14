@@ -22,7 +22,9 @@ Item {
     property bool rimLight: false
     property real rimTurn: 135
     readonly property var value: root.row ? Changes.value(root.row.bind) : undefined
-    readonly property real maxWidth: LithicTokens.size.settingsControlMax
+    readonly property real maxWidth: Lithic.style.size.settingsControlMax
+    // the row's width: a choice may take up to half of it before its words are squeezed
+    property real room: 0
     readonly property bool wide: root.row.stacked === true
         || !!(loader.item && loader.item.wide === true)
     readonly property bool topAligned: root.row.topAligned === true
@@ -204,7 +206,7 @@ Item {
         id: segmentedControl
         Segmented {
             id: seg
-            width: Math.min(implicitWidth, root.maxWidth)
+            width: Math.min(implicitWidth, Math.max(root.maxWidth, root.room * 0.55))
             model: root.optionLabels()
             accessibleName: I18n.tr(root.row.label)
             onActivated: index => root.commit(root.row.options[index].value)
@@ -224,8 +226,8 @@ Item {
             id: picker
             // wide enough for the widest option as drawn (scripts differ in width per letter),
             // within the control column
-            width: Math.min(Math.max(picker.widest + 2 * LithicTokens.size.pickerInset + LithicTokens.size.pickerArrowGap
-                                     + LithicTokens.size.pickerArrow, LithicTokens.size.pickerWidthMin), root.maxWidth)
+            width: Math.min(Math.max(picker.widest + 2 * Lithic.style.size.pickerInset + Lithic.style.size.pickerArrowGap
+                                     + Lithic.style.size.pickerArrow, Lithic.style.size.pickerWidthMin), root.maxWidth)
             property real widest: 0
             function measure() {
                 var w = 0;

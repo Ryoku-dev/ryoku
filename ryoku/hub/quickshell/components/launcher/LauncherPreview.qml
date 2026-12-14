@@ -27,7 +27,7 @@ Item {
         cut: LithicTokens.cut.small
         fill: Lithic.field
         strokeColor: Lithic.vein
-        strokeWidth: LithicTokens.size.hairline
+        strokeWidth: Lithic.style.size.hairline
     }
 
     Item {
@@ -54,7 +54,7 @@ Item {
             }
         }
 
-        // a RyoStore launcher with no preview of its own shows its store art
+        // a Ryostore launcher with no preview of its own shows its store art
         Image {
             anchors.fill: parent
             visible: preview.status !== Loader.Ready && root.hasArt

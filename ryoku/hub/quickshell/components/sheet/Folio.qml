@@ -40,7 +40,7 @@ Item {
     }
 
     Label {
-        visible: UiPreferences.showJapaneseGloss && root.gloss !== ""
+        visible: UiPreferences.showJapaneseGloss && root.gloss !== "" && x >= 0
         anchors.right: incoming.left
         anchors.rightMargin: 18
         anchors.bottom: incoming.bottom

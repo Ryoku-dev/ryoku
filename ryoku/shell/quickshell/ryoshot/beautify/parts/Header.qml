@@ -62,7 +62,7 @@ Item {
             Text {
                 anchors.centerIn: parent
                 text: hd.studio && hd.studio.mark ? hd.studio.mark : "\u529b"
-                color: Look.onSel
+                color: Look.accentInk
                 font.family: Look.jp
                 font.pixelSize: Math.round(14 * hd.u)
                 font.weight: Font.Bold

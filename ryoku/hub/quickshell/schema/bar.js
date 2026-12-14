@@ -35,7 +35,6 @@ var rows = [
             "complete desktop",
             "shell",
             "switch",
-            "install",
             "update",
             "theme",
             "look"
@@ -45,8 +44,8 @@ var rows = [
     {
         "id": "browse-store",
         "section": "style",
-        "label": "Browse RyoStore",
-        "detail": "Find more bar designs",
+        "label": "Get more bars",
+        "detail": "Find them in Ryostore; each shows up here once you have it",
         "keywords": [
             "store",
             "download",
@@ -59,7 +58,7 @@ var rows = [
             "open",
             "subshells"
         ],
-        "actionText": "Open"
+        "actionText": "Open Ryostore"
     },
     {
         "id": "show-bar",

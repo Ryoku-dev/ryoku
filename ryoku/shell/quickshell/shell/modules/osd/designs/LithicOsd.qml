@@ -37,7 +37,7 @@ Item {
     readonly property real below: 14 * root.u
     readonly property real hairline: Math.max(1, Math.round(root.u))
     readonly property real tabWidth: root.textual
-        ? Math.round(Math.max(160 * root.u, Math.min(320 * root.u,
+        ? Math.ceil(Math.max(160 * root.u, Math.min(420 * root.u,
             root.pad + 16 * root.u + 8 * root.u + layoutName.implicitWidth + 12 * root.u)))
         : Math.round(232 * root.u)
     readonly property real tabHeight: Math.round(30 * root.u)

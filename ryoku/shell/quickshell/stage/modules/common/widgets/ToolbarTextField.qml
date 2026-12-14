@@ -3,6 +3,7 @@ import QtQuick.Layouts
 import QtQuick.Controls
 import stage.modules.common
 import stage.modules.common.widgets
+import Lithic as L
 
 TextField {
     id: filterField
@@ -44,7 +45,7 @@ TextField {
     background: Rectangle {
         id: background
         color: "transparent"
-        radius: Appearance.rounding.small
+        radius: Appearance.engraved ? Appearance.rounding.small : L.Lithic.partCorner("search", width, height)
         border.width: filterField.activeFocus ? 2 : 1
         border.color: filterField.activeFocus
             ? Appearance.colors.colOnSurface

@@ -124,7 +124,7 @@ Item {
             id: coord
             anchors.centerIn: parent
             text: Math.round(ruler.at)
-            color: Look.onSel
+            color: Look.accentInk
             font.family: Look.mono
             font.pixelSize: Math.round(9 * ruler.u)
             font.weight: Font.Medium

@@ -1,16 +1,13 @@
 import QtQuick
-import Ryoku.Ui.Singletons
+import Lithic as L
 
-// The text input. Both apps had one, at different heights, with different
-// focus tells. Content follows the mono/grotesk boundary: a path or a key is
-// mono, a search term is language and is grotesk.
-Rectangle {
+Item {
     id: field
 
     property alias text: input.text
     property string placeholder: ""
     property bool tabular: false      // mono for what a config file would hold
-    property bool toolbar: false      // 36 in a toolbar, 30 in a sheet
+    property bool toolbar: false      // the taller field of a toolbar
     property bool readOnly: false     // shows a value the screen does not own
     property bool secret: false       // masked, for a password
     property bool clearOnEscape: true
@@ -20,32 +17,23 @@ Rectangle {
     signal accepted()
     signal escaped()
 
-    implicitHeight: toolbar ? 36 : 30
-    radius: Tokens.radius
-    color: "transparent"
-    border.width: input.activeFocus ? 2 : Tokens.border
-    border.color: input.activeFocus ? Tokens.ink : (hh.hovered ? Tokens.lineStrong : Tokens.line)
-    Behavior on border.color { ColorAnimation { duration: Tokens.snap } }
+    implicitWidth: input.implicitWidth
+    implicitHeight: input.implicitHeight
 
     function clear() { input.text = "" }
     function grabFocus() { input.forceActiveFocus() }
 
-    HoverHandler { id: hh; cursorShape: Qt.IBeamCursor }
+    // a field in a sheet is as dense as one in a setting row
+    readonly property bool lithicRow: !toolbar
 
-    TextInput {
+    L.TextField {
         id: input
-        anchors.fill: parent
-        anchors.leftMargin: 9
-        anchors.rightMargin: 9
-        verticalAlignment: Text.AlignVCenter
-        color: Tokens.ink
-        font.family: field.tabular ? Tokens.mono : Tokens.ui
-        font.pixelSize: field.tabular ? 11 : 12
-        selectByMouse: true
-        echoMode: field.secret ? TextInput.Password : TextInput.Normal
-        passwordCharacter: "\u2022"
+        anchors { left: parent.left; right: parent.right; verticalCenter: parent.verticalCenter }
+        placeholderText: field.placeholder
+        mono: field.tabular
+        secret: field.secret
         readOnly: field.readOnly
-        clip: true
+        selectByMouse: true
         onTextEdited: field.edited(text)
         onEditingFinished: field.committed(text)
         onAccepted: field.accepted()
@@ -55,16 +43,6 @@ Rectangle {
                 field.edited("");
             }
             field.escaped();
-        }
-
-        Text {
-            anchors.fill: parent
-            visible: input.text === ""
-            text: field.placeholder
-            color: Tokens.inkMuted
-            font: input.font
-            verticalAlignment: Text.AlignVCenter
-            elide: Text.ElideRight
         }
     }
 }

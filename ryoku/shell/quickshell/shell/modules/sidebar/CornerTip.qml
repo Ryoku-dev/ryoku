@@ -11,7 +11,7 @@ QQC.ToolTip {
     property real s: 1
     readonly property bool inverse: QsLook.material || QsLook.adwaita
 
-    delay: QsLook.still ? 0 : LithicTokens.motion.tooltipDelay
+    delay: QsLook.still ? 0 : Lithic.style.motion.tooltipDelay
     timeout: 6000
     padding: Math.round(7 * root.s)
     leftPadding: Math.round(10 * root.s)

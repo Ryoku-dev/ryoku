@@ -105,7 +105,7 @@ Dialog {
         TextField {
             id: confirmField
             visible: dialog.erase
-            width: Math.min(parent.width, LithicTokens.size.settingsControlMax)
+            width: Math.min(parent.width, Lithic.style.size.settingsControlMax)
             label: I18n.tr("Type %1 to confirm").arg(dialog.userName)
             mono: true
             placeholderText: dialog.userName

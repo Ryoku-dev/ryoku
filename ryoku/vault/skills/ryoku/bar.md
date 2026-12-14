@@ -27,12 +27,11 @@ GUI first:
 - **Ryoku Settings > Desktop > Bar** (`ryoku-shell hub open bar`) lists bar
   styles and subshells (complete desktops) together under Bar style.
 
-The gallery shows the shipped and installed items from the shells index and
-the catalogue items from Ryostore. A subshell's card says Complete desktop, and
+The gallery shows only the shipped and installed items. A subshell's card says Complete desktop, and
 a card flags an item that uses more resources than the others. Use wears an
 installed item right away (it writes `barStyle`, then runs
-`ryoku-shell shells commit`); Install fetches a store item in place and Update
-refreshes one; Browse RyoStore opens the store for more. The shell restarts
+`ryoku-shell shells commit`) and Update refreshes one; Open Ryostore opens the
+store, where new ones are installed. The shell restarts
 under the reload cover.
 
 Below the gallery, the Bar page has Show the bar on (turn the bar off on any

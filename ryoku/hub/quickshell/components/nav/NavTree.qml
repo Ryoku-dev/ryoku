@@ -210,15 +210,15 @@ Flickable {
     // the open page's mark: a wash under its line, or under its shut folder
     LiquidMark {
         id: mark
-        readonly property real lead: root.onLeaf ? 26 : 4
+        readonly property real lead: root.onLeaf && Tone.engraved ? 26 : Tone.navEdge
         visible: !!root.activeFolder
         animate: root.animate
         // a right-to-left language mirrors it with the lines it marks
-        targetX: root.LayoutMirroring.enabled ? 4 : mark.lead
-        targetWidth: Math.max(0, root.width - mark.lead - 4)
+        targetX: root.LayoutMirroring.enabled ? Tone.navEdge : mark.lead
+        targetWidth: Math.max(0, root.width - mark.lead - Tone.navEdge)
         targetY: root.onLeaf ? root.activeLeaf.treeY : root.activeFolder ? root.activeFolder.treeY : 0
         targetHeight: root.onLeaf ? root.activeLeaf.lineHeight : root.activeFolder ? root.activeFolder.header.height : 0
-        cut: Tone.rowCut
+        part: "nav"
         fill: Tone.select
         Behavior on targetX {
             enabled: root.animate
@@ -250,7 +250,6 @@ Flickable {
             text: I18n.tr("Home")
             selected: root.hub.pageId === ""
             wash: selected
-            implicitHeight: 34
             onClicked: root.hub.goHome()
             onStepped: direction => root.step(homeRow, direction)
         }
@@ -266,7 +265,6 @@ Flickable {
             text: I18n.tr(accountRow.page.title)
             selected: root.hub.pageId === "ryoku-account"
             wash: selected
-            implicitHeight: 34
             onClicked: root.hub.navigate("ryoku-account", "")
             onStepped: direction => root.step(accountRow, direction)
             onHoveredChanged: root.hover(accountRow, accountRow.page, accountRow.hovered)

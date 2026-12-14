@@ -82,7 +82,7 @@ Item {
             width: 56
             visible: root.live
             text: (root.levelDb <= -60 ? "< -60" : Math.round(root.levelDb)) + " dB"
-            typeRole: "monoSm"
+            typeRole: L.Lithic.style.look.engraved ? "monoSm" : "caption"
             inkRole: "fg3"
             numeric: true
             horizontalAlignment: Text.AlignRight

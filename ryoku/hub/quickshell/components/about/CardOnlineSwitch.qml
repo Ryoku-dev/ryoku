@@ -116,11 +116,11 @@ Column {
         toggleItem: why
         menuFocus: false
         CutRect {
-            implicitWidth: LithicTokens.size.menuWidthMax
+            implicitWidth: Lithic.style.size.menuWidthMax
             implicitHeight: words.implicitHeight + LithicTokens.space.s4 * 2
             fill: Lithic.stone4
             strokeColor: Lithic.vein
-            strokeWidth: LithicTokens.size.hairline
+            strokeWidth: Lithic.style.size.hairline
             cut: LithicTokens.cut.menu
             Label {
                 id: words

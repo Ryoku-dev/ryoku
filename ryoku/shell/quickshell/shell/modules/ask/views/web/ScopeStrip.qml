@@ -51,7 +51,7 @@ Item {
         height: row.height
         visible: plate.target !== null
         s: root.s
-        cutSize: Look.cutRow
+        part: "chipOn"
         fill: Look.plate
 
         function settle() {

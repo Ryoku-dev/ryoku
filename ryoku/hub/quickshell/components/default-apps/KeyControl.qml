@@ -54,7 +54,7 @@ Item {
 
     ChordField {
         id: field
-        width: Math.min(Math.max(implicitWidth, 200), LithicTokens.size.settingsControlMax)
+        width: Math.min(Math.max(implicitWidth, 200), Lithic.style.size.settingsControlMax)
         enabled: !!control.host && control.host.ready
         accessibleName: I18n.tr(control.row.label || "")
         placeholder: control.current.length === 0 ? I18n.tr("Turned off") : I18n.tr("Not set")

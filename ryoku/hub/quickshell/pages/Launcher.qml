@@ -113,6 +113,11 @@ Item {
     }
 
     LauncherStyles { id: styles }
+    LauncherThumbs {
+        width: parent.width
+        shelf: styles
+        settings: root.previewSettings
+    }
 
     SettingsPage {
         id: page

@@ -201,6 +201,10 @@ func TestProductManifestPathsAndDestinations(t *testing.T) {
 		"ancestor destination": func(manifest *ProductManifest) {
 			manifest.Files[1].Destination = manifest.Files[0].Destination + "/preview.png"
 		},
+		"descendant destination": func(manifest *ProductManifest) {
+			manifest.Files[0].Destination = "assets/deep/preview.png"
+			manifest.Files[1].Destination = "assets"
+		},
 	}
 	for name, mutate := range tests {
 		t.Run(name, func(t *testing.T) {

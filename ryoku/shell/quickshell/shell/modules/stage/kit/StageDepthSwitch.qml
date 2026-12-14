@@ -34,8 +34,8 @@ CutRect {
         height: control.segmentHeight
         cut: LithicTokens.cut.token + 1
         fill: Lithic.gold
-        ChiselNumberBehavior on x { duration: LithicTokens.motion.select }
-        ChiselNumberBehavior on width { duration: LithicTokens.motion.select }
+        ChiselNumberBehavior on x { duration: Lithic.style.motion.select }
+        ChiselNumberBehavior on width { duration: Lithic.style.motion.select }
     }
 
     component Half: Item {

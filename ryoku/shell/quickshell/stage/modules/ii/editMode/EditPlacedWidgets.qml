@@ -74,7 +74,7 @@ Item {
                         target: tile
                         property: "opacity"
                         to: 1
-                        duration: Lithic.duration(LithicTokens.motion.select)
+                        duration: Lithic.duration(Lithic.style.motion.select)
                         easing.type: Easing.OutCubic
                     }
 
@@ -90,9 +90,9 @@ Item {
                         strokeWidth: tile.selected ? 1.5 : 1
                         strokeColor: tile.selected ? Lithic.gold
                             : tile.planes.cardStroke !== "transparent" ? tile.planes.cardStroke : Lithic.alpha(Lithic.fg, 0.08)
-                        ChiselNumberBehavior on y { duration: LithicTokens.motion.hoverIn }
-                        ChiselNumberBehavior on scale { duration: LithicTokens.motion.press }
-                        ChiselColorBehavior on fill { duration: LithicTokens.motion.hoverIn }
+                        ChiselNumberBehavior on y { duration: Lithic.style.motion.hoverIn }
+                        ChiselNumberBehavior on scale { duration: Lithic.style.motion.press }
+                        ChiselColorBehavior on fill { duration: Lithic.style.motion.hoverIn }
 
                         CutRect {
                             id: well
@@ -102,7 +102,7 @@ Item {
                             height: 34
                             cut: LithicTokens.cut.token + 1
                             fill: tile.selected ? Lithic.gold : Lithic.alpha(Lithic.fg, 0.07)
-                            ChiselColorBehavior on fill { duration: LithicTokens.motion.select }
+                            ChiselColorBehavior on fill { duration: Lithic.style.motion.select }
                             Glyph {
                                 anchors.centerIn: parent
                                 name: placed.provider ? placed.provider.glyphFor(tile.modelData) : "widgets"

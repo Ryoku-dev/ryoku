@@ -40,7 +40,7 @@ Item {
         height: root.height
         visible: plate.target !== null && plate.restW > 0
         s: root.s
-        cutSize: Look.cutRow
+        part: "chipOn"
         fill: Look.material ? Lithic.container : Look.fluent ? "transparent" : Look.plate
         strokeColor: Look.lithic ? Lithic.vein : "transparent"
         strokeWidth: Look.lithic ? 1 : 0

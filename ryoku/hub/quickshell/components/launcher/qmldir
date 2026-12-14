@@ -3,3 +3,4 @@ LauncherStyles 1.0 LauncherStyles.qml
 LauncherPreview 1.0 LauncherPreview.qml
 AppListEditor 1.0 AppListEditor.qml
 SectionOrder 1.0 SectionOrder.qml
+LauncherThumbs 1.0 LauncherThumbs.qml

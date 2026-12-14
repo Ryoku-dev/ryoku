@@ -426,6 +426,36 @@ func TestMediaDesignCanonicalCacheSkipsOnlyExactCopies(t *testing.T) {
 	}
 }
 
+// An approved pack never equals its own decoded copy, and Settings reads it on every start: the
+// second read must reuse the first decode, and a tampered or missing copy must not be reused.
+func TestMediaDesignSourceDecodesOnce(t *testing.T) {
+	t.Setenv("XDG_CACHE_HOME", t.TempDir())
+	source := designTestPack(t)
+	first, err := canonicalDesignPack(source, true)
+	if err != nil {
+		t.Fatal(err)
+	}
+	tools := os.Getenv("PATH")
+	t.Setenv("PATH", t.TempDir())
+	again, err := canonicalDesignPack(source, true)
+	if err != nil || again.root != first.root {
+		t.Fatal("the same approved pack was decoded twice", err)
+	}
+	if err = os.WriteFile(filepath.Join(first.root, "design.json"), []byte("{}"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	if _, err = canonicalDesignPack(source, true); err == nil {
+		t.Fatal("a tampered decoded copy was reused")
+	}
+	if err = os.RemoveAll(first.root); err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv("PATH", tools)
+	if again, err = canonicalDesignPack(source, true); err != nil || again.root != first.root {
+		t.Fatal("an evicted copy was not decoded again", err)
+	}
+}
+
 func TestMediaTradeRulersSurviveWebPRecompression(t *testing.T) {
 	levels, err := encodeLevels(codedDesign{name: "Friend", tagline: "Shared pixels", epithet: "Ryoku"})
 	if err != nil {

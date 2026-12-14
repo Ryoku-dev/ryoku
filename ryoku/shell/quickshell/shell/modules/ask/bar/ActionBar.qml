@@ -66,7 +66,10 @@ Item {
 
         width: Math.ceil(doorRow.implicitWidth + 16 * door.s)
         height: Math.round(28 * door.s)
-        cutSize: Look.cutRow
+        part: "button"
+        partTo: "buttonPress"
+        morph: doorTap.pressed ? 1 : 0
+        ChiselNumberBehavior on morph { duration: Lithic.style.motion.press }
         fill: door.filled ? (doorTap.pressed ? Lithic.pressRow(Lithic.container) : doorHover.hovered ? Lithic.hoverFill(Lithic.container) : Lithic.container)
             : doorTap.pressed ? Look.press : doorHover.hovered || door.lit ? Look.plate : "transparent"
         Behavior on fill {

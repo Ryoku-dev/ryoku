@@ -132,7 +132,7 @@ Dialog {
         Item {
             id: keyTarget
             width: parent.width
-            height: Math.max(LithicTokens.size.factsRowHeight, shown.implicitHeight)
+            height: Math.max(Lithic.style.size.factsRowHeight, shown.implicitHeight)
             focus: true
             Accessible.role: Accessible.StaticText
             Accessible.name: capture.title

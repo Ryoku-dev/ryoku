@@ -133,7 +133,7 @@ function kindOf(app) {
     return "system";
 }
 
-// the desktop itself owns some entries (Settings, RyoStore); removing them would remove Ryoku
+// the desktop itself owns some entries (Settings, Ryostore); removing them would remove Ryoku
 function partOfRyoku(app) {
     return !!app && app.package === "ryoku-desktop";
 }

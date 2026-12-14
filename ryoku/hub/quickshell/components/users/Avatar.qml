@@ -27,8 +27,8 @@ Item {
         return list;
     }
 
-    implicitWidth: LithicTokens.size.headerMark
-    implicitHeight: LithicTokens.size.headerMark
+    implicitWidth: Lithic.style.size.headerMark
+    implicitHeight: Lithic.style.size.headerMark
 
     // the first readable candidate, so a missing file is never handed to Image
     function reload() {
@@ -73,7 +73,7 @@ Item {
         anchors.fill: parent
         fill: Lithic.field
         strokeColor: Lithic.edge
-        strokeWidth: LithicTokens.size.hairline
+        strokeWidth: Lithic.style.size.hairline
         cut: LithicTokens.cut.small
 
         Label {

@@ -77,7 +77,7 @@ Item {
         return page.draft.filter(m => !m.disabled).length;
     }
 
-    readonly property real columnWidth: Math.min(page.width - LithicTokens.size.scrollThumb - LithicTokens.space.s3, 960)
+    readonly property real columnWidth: Math.min(page.width - Lithic.style.size.scrollThumb - LithicTokens.space.s3, 960)
     readonly property real columnX: Math.max(0, (page.width - page.columnWidth) / 2)
     // the page's sections by name, for the outline the sidebar hangs under the open page
     readonly property var outline: Schema.sections.map(s => I18n.tr(s.title))
@@ -562,7 +562,7 @@ Item {
         var folded = id === "position" || page.providerRows.some(r => r.id === id && r.more === true);
         if (folded && page.sel !== null) {
             landTimer.rowId = id;
-            landTimer.interval = moreDisplay.open ? 60 : LithicTokens.motion.unfold + 60;
+            landTimer.interval = moreDisplay.open ? 60 : Lithic.style.motion.unfold + 60;
             moreDisplay.open = true;
             landTimer.restart();
             return;
@@ -682,16 +682,16 @@ Item {
     Timer {
         id: landTimer
         property string rowId: ""
-        interval: LithicTokens.motion.unfold + 20
+        interval: Lithic.style.motion.unfold + 20
         onTriggered: {
-            landTimer.interval = LithicTokens.motion.unfold + 20;
+            landTimer.interval = Lithic.style.motion.unfold + 20;
             page.land(landTimer.rowId);
         }
     }
 
     Timer {
         id: highlightClear
-        interval: Lithic.reduceMotion ? LithicTokens.motion.placardLife : LithicTokens.motion.highlight + 100
+        interval: Lithic.reduceMotion ? Lithic.style.motion.placardLife : Lithic.style.motion.highlight + 100
         onTriggered: page.highlightId = ""
     }
 
@@ -701,7 +701,7 @@ Item {
         property Item focusItem: null
         target: flick
         property: "contentY"
-        duration: Lithic.duration(LithicTokens.motion.navigate)
+        duration: Lithic.duration(Lithic.style.motion.navigate)
         easing.type: Easing.BezierSpline
         easing.bezierCurve: Lithic.curve
         onStopped: {
@@ -726,7 +726,7 @@ Item {
         id: flick
         anchors.fill: parent
         contentWidth: width
-        contentHeight: body.y + body.height + LithicTokens.size.settingsInsetVertical
+        contentHeight: body.y + body.height + Lithic.style.size.settingsInsetVertical
         bottomMargin: applyBar.visible ? applyBar.height + LithicTokens.space.s5 : 0
         boundsBehavior: Flickable.StopAtBounds
         clip: true
@@ -1060,7 +1060,7 @@ Item {
 
                         Item {
                             width: 1
-                            height: LithicTokens.size.settingsRowGap
+                            height: Lithic.style.size.settingsRowGap
                         }
 
                         Disclosure {
@@ -1317,7 +1317,7 @@ Item {
                         Label {
                             width: parent.width
                             visible: page.savedItems.length === 0
-                            topPadding: LithicTokens.size.settingsRowGap
+                            topPadding: Lithic.style.size.settingsRowGap
                             text: I18n.tr("Nothing saved yet. Name the layout above and save it to bring it back later.")
                             typeRole: "detail"
                             inkRole: "fg3"
@@ -1489,11 +1489,11 @@ Item {
         width: page.columnWidth
         anchors.bottom: parent.bottom
         anchors.bottomMargin: LithicTokens.space.s4
-        height: Math.max(LithicTokens.size.factsRowHeight, barText.implicitHeight) + LithicTokens.space.s3 * 2
+        height: Math.max(Lithic.style.size.factsRowHeight, barText.implicitHeight) + LithicTokens.space.s3 * 2
         cut: LithicTokens.cut.mid
         fill: Lithic.stone4
         strokeColor: Lithic.vein
-        strokeWidth: LithicTokens.size.hairline
+        strokeWidth: Lithic.style.size.hairline
 
         Label {
             id: barText

@@ -35,14 +35,14 @@ Item {
     }
 
     readonly property bool selected: row.on || row.accent
-    readonly property var planes: Lithic.planes(Lithic.design)
-    readonly property color secondary: row.selected ? Lithic.onSel
+    readonly property var planes: Lithic.planes()
+    readonly property color secondary: row.selected ? Lithic.paint("rowOnInk")
         : ma.containsMouse ? Lithic.fg : Lithic.fg2
 
     CutRect {
         anchors.fill: parent
-        cut: Lithic.cut.mid
-        readonly property color base: row.selected ? Lithic.sel : row.planes.card
+        part: "row"
+        readonly property color base: row.selected ? Lithic.paint("rowOn") : row.planes.card
         fill: ma.pressed ? Lithic.pressRow(base) : ma.containsMouse ? Lithic.hoverPlane(base) : base
         strokeWidth: LithicTokens.size.hairline
         strokeColor: row.selected ? "transparent" : row.planes.cardStroke
@@ -61,7 +61,7 @@ Item {
         horizontalAlignment: Text.AlignHCenter
         name: row.icon
         ink: row.secondary
-        size: LithicTokens.size.iconPlaqueIconSmall
+        size: Lithic.style.size.iconPlaqueIconSmall
     }
 
     Label {
@@ -74,7 +74,7 @@ Item {
             verticalCenter: parent.verticalCenter
         }
         text: I18n.tr(row.label)
-        ink: row.selected ? Lithic.onSel : Lithic.fg
+        ink: row.selected ? Lithic.paint("rowOnInk") : Lithic.fg
         typeRole: "label"
         maximumLineCount: 1
     }

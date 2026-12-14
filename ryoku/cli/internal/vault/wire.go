@@ -4,6 +4,7 @@ import (
 	"errors"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 )
 
@@ -14,6 +15,9 @@ const (
 	oldPointerEnd   = "<!-- ryoku-rashin:end -->"
 )
 
+// skillNames are the folders under skills/ that the desktop package ships.
+var skillNames = []string{"ryoku", "ryoku-styles"}
+
 func pointerBlock() string {
 	return pointerBegin + `
 ## Ryoku vault
@@ -22,35 +26,42 @@ This machine's maintained map lives at ` + "`" + Path() + "/`" + `.
 Read ` + "`AGENTS.md`" + ` there before searching for config paths. Keep durable notes in
 the vault's ` + "`memory/`" + ` and dated work in its ` + "`journal/YYYY-MM-DD.md`" + `; these are
 vault folders, not this agent's own memory store. The linked ` + "`ryoku`" + ` skill
-is the desktop change contract. Rashin is optional and the vault does not depend on it.
+is the desktop change contract; ` + "`ryoku-styles`" + ` is the one for drawing UI in
+Ryoku's four styles. Rashin is optional and the vault does not depend on it.
 ` + pointerEnd
 }
 
 type harnessTarget struct {
 	parent string
 	file   string
-	skill  string
+	skills string
 }
 
 func harnessTargets() []harnessTarget {
 	h := home()
 	return []harnessTarget{
-		{filepath.Join(h, ".claude"), filepath.Join(h, ".claude", "CLAUDE.md"), filepath.Join(h, ".claude", "skills", "ryoku")},
-		{filepath.Join(h, ".codex"), filepath.Join(h, ".codex", "AGENTS.md"), filepath.Join(h, ".codex", "skills", "ryoku")},
+		{filepath.Join(h, ".claude"), filepath.Join(h, ".claude", "CLAUDE.md"), filepath.Join(h, ".claude", "skills")},
+		{filepath.Join(h, ".codex"), filepath.Join(h, ".codex", "AGENTS.md"), filepath.Join(h, ".codex", "skills")},
 		{filepath.Join(sysConfigHome(), "opencode"), filepath.Join(sysConfigHome(), "opencode", "AGENTS.md"), ""},
-		{filepath.Join(h, ".omp", "agent"), filepath.Join(h, ".omp", "agent", "AGENTS.md"), filepath.Join(h, ".omp", "agent", "skills", "ryoku")},
+		{filepath.Join(h, ".omp", "agent"), filepath.Join(h, ".omp", "agent", "AGENTS.md"), filepath.Join(h, ".omp", "agent", "skills")},
 	}
 }
 
-func skillTargets() []struct{ parent, link string } {
+type skillTarget struct{ parent, link, skill string }
+
+func skillTargets() []skillTarget {
 	h := home()
-	out := []struct{ parent, link string }{
-		{filepath.Join(h, ".agents"), filepath.Join(h, ".agents", "skills", "ryoku")},
-		{filepath.Join(h, ".hermes"), filepath.Join(h, ".hermes", "skills", "ryoku")},
+	dirs := []harnessTarget{
+		{parent: filepath.Join(h, ".agents"), skills: filepath.Join(h, ".agents", "skills")},
+		{parent: filepath.Join(h, ".hermes"), skills: filepath.Join(h, ".hermes", "skills")},
 	}
-	for _, target := range harnessTargets() {
-		if target.skill != "" {
-			out = append(out, struct{ parent, link string }{target.parent, target.skill})
+	var out []skillTarget
+	for _, dir := range append(dirs, harnessTargets()...) {
+		if dir.skills == "" {
+			continue
+		}
+		for _, name := range skillNames {
+			out = append(out, skillTarget{dir.parent, filepath.Join(dir.skills, name), name})
 		}
 	}
 	return out
@@ -84,15 +95,13 @@ func Wire() error {
 			first = err
 		}
 	}
-	source := sourceDir(filepath.Join("skills", "ryoku"))
-	if source != "" {
-		for _, target := range skillTargets() {
-			if !isDir(target.parent) {
-				continue
-			}
-			if err := linkSkill(target.link, source); err != nil && first == nil {
-				first = err
-			}
+	for _, target := range skillTargets() {
+		source := sourceDir(filepath.Join("skills", target.skill))
+		if source == "" || !isDir(target.parent) {
+			continue
+		}
+		if err := linkSkill(target.link, source); err != nil && first == nil {
+			first = err
 		}
 	}
 	if first != nil {
@@ -143,12 +152,9 @@ func Wired() bool {
 			return false
 		}
 	}
-	source := sourceDir(filepath.Join("skills", "ryoku"))
-	if source == "" {
-		return true
-	}
 	for _, target := range skillTargets() {
-		if isDir(target.parent) && !skillLinkPointsTo(target.link, source) {
+		source := sourceDir(filepath.Join("skills", target.skill))
+		if source != "" && isDir(target.parent) && !skillLinkPointsTo(target.link, source) {
 			return false
 		}
 	}
@@ -230,17 +236,25 @@ func ownsSkillLink(link string) bool {
 		return false
 	}
 	clean := filepath.ToSlash(filepath.Clean(target))
-	if strings.HasSuffix(clean, "/ryoku/vault/skills/ryoku") ||
-		strings.HasSuffix(clean, "/share/ryoku/vault/skills/ryoku") ||
-		strings.HasSuffix(clean, "/ryoku/rashin/skills/ryoku") ||
-		strings.HasSuffix(clean, "/share/ryoku/skills/ryoku") ||
-		strings.HasSuffix(clean, "/share/ryoku/rashin/skills/ryoku") {
+	for _, name := range skillNames {
+		if strings.HasSuffix(clean, "/ryoku/vault/skills/"+name) {
+			return true
+		}
+	}
+	// where Rashin 1 and the releases before it kept the one skill
+	if strings.HasSuffix(clean, "/ryoku/rashin/skills/ryoku") ||
+		strings.HasSuffix(clean, "/share/ryoku/skills/ryoku") {
 		return true
 	}
 	if !filepath.IsAbs(target) {
 		target = filepath.Join(filepath.Dir(link), target)
 	}
-	return strings.Contains(readFile(filepath.Join(target, "SKILL.md")), "name: ryoku")
+	for _, line := range strings.Split(readFile(filepath.Join(target, "SKILL.md")), "\n") {
+		if name, ok := strings.CutPrefix(line, "name:"); ok {
+			return slices.Contains(skillNames, strings.TrimSpace(name))
+		}
+	}
+	return false
 }
 
 func isDir(path string) bool {

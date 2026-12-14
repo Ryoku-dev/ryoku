@@ -454,19 +454,19 @@ Item {
             anchors.verticalCenter: parent.verticalCenter
             spacing: 1 * root.s
             Text {
-                text: I18n.tr("OVERVIEW")
+                text: Theme.soft ? I18n.tr("Overview") : I18n.tr("OVERVIEW")
                 color: Theme.cream
                 font.family: Theme.mono
                 font.pixelSize: 12 * root.s
-                font.letterSpacing: 3 * root.s
+                font.letterSpacing: 3 * root.s * Theme.tracking
                 font.weight: Font.DemiBold
             }
             Text {
-                text: I18n.tr("DESKTOP %1").arg(("0" + (root.viewedDesktop + 1)).slice(-2))
+                text: (Theme.soft ? I18n.tr("Desktop") + " %1" : I18n.tr("DESKTOP %1")).arg(("0" + (root.viewedDesktop + 1)).slice(-2))
                 color: Theme.faint
                 font.family: Theme.mono
                 font.pixelSize: 9 * root.s
-                font.letterSpacing: 2 * root.s
+                font.letterSpacing: 2 * root.s * Theme.tracking
             }
         }
     }
@@ -528,7 +528,7 @@ Item {
         color: Theme.faint
         font.family: Theme.mono
         font.pixelSize: 10 * root.s
-        font.letterSpacing: 2 * root.s
+        font.letterSpacing: 2 * root.s * Theme.tracking
         opacity: 0.85
     }
 

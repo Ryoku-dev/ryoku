@@ -155,7 +155,7 @@ Item {
                             anchors.centerIn: parent
                             name: "check"
                             size: Math.round(12 * lk.u)
-                            tint: Look.onSel
+                            tint: Look.accentInk
                         }
                     }
                 }
@@ -341,7 +341,7 @@ Item {
                         anchors.centerIn: parent
                         name: "check"
                         size: Math.round(16 * lk.u)
-                        tint: Look.onSel
+                        tint: Look.accentInk
                     }
                 }
 

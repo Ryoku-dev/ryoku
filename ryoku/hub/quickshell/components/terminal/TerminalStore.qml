@@ -446,11 +446,11 @@ QtObject {
     }
 
     property Process stylesGet: Process {
-        command: ["ryostore", "catalog", "--category", "fastfetch"]
+        command: ["ryostore", "catalog", "--category", "fastfetch", "--installed"]
         stdout: StdioCollector {
             onStreamFinished: {
                 try {
-                    store.styles = (JSON.parse(this.text).items || []).filter(i => i.installed);
+                    store.styles = JSON.parse(this.text).items || [];
                 } catch (e) {
                     store.styles = [];
                 }

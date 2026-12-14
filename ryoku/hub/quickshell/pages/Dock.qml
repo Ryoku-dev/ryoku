@@ -45,7 +45,7 @@ Item {
         return out;
     }
 
-    // every dock that can draw: the two built in, those bar styles bring, and those installed from RyoStore
+    // every dock that can draw: the two built in, those bar styles bring, and those installed from Ryostore
     readonly property var dockOptions: {
         var out = root.knownDocks();
         root.strayDocks.forEach(id => {
@@ -94,7 +94,7 @@ Item {
 
     Process {
         id: dockCatalogue
-        command: ["ryostore", "catalog", "--category", "docks"]
+        command: ["ryostore", "catalog", "--category", "docks", "--installed"]
         running: true
         stdout: StdioCollector {
             onStreamFinished: {

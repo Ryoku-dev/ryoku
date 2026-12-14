@@ -217,7 +217,7 @@ Item {
                             Rectangle {
                                 visible: effect.index > 0
                                 width: parent.width
-                                height: LithicTokens.size.hairline
+                                height: Lithic.style.size.hairline
                                 color: Lithic.vein
                             }
                             Item {
@@ -238,7 +238,7 @@ Item {
                                     id: dropEffect
                                     anchors.right: parent.right
                                     anchors.bottom: parent.bottom
-                                    anchors.bottomMargin: (LithicTokens.size.pickerHeight - height) / 2
+                                    anchors.bottomMargin: (Lithic.style.size.pickerHeight - height) / 2
                                     glyph: "close"
                                     accessibleName: I18n.tr("Remove effect %1").replace("%1", effect.index + 1)
                                     onClicked: root.removeEffect(effect.index)

@@ -40,7 +40,7 @@ Item {
         // room for focus rings inside the clip
         Column {
             id: column
-            x: LithicTokens.size.focusRingGap + LithicTokens.size.focusRingWidth
+            x: Lithic.style.size.focusRingGap + Lithic.style.size.focusRingWidth
             width: flick.width - x * 2
             topPadding: x
             bottomPadding: x

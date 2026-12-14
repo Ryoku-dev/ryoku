@@ -6,13 +6,13 @@ import "../components"
 import "../components/add-ons"
 import "../schema/add-ons.js" as Schema
 
-// installed add-ons, bundles and Omarchy add-ons, each with a view of its own
+// the installed add-ons, each with a view of its own, and the Omarchy ones
 Item {
     id: root
 
     required property var hub
     property string pendingRow: ""
-    // the add-on or bundle open in its own view: { kind: "plugin" | "bundle", id }
+    // the add-on open in its own view: { id, at }
     property var detail: null
     property string pendingOpen: ""
 
@@ -24,7 +24,7 @@ Item {
         lead: Schema.lead,
         sections: Schema.sections,
         related: Schema.related,
-        rows: root.withSectionMarks(Schema.sections, Schema.rows.filter(r => r.omarchy !== true || root.omarchyShown))
+        rows: root.withSectionMarks(Schema.sections, Schema.rows)
     })
 
     // a template row per section, so a deep link to a section lands through the frame once the column is placed
@@ -71,21 +71,6 @@ Item {
         return lines.join("\n");
     }
 
-    function bundleLine(b) {
-        var parts = root.store.partsOf(b);
-        var lines = [];
-        var summary = String(b.summary || "");
-        if (summary.length > 0)
-            lines.push(summary);
-        if (parts.installed.length === 0)
-            lines.push(I18n.tr("Nothing from it is installed"));
-        else if (parts.missing.length === 0)
-            lines.push(I18n.tr("Every needed part is installed"));
-        else
-            lines.push(I18n.tr("%1 of %2 needed parts installed").arg(parts.neededInstalled).arg(parts.needed.length));
-        return lines.join("\n");
-    }
-
     function kindsText(o) {
         var words = (o.kinds || []).map(k => {
             switch (k) {
@@ -115,20 +100,14 @@ Item {
     }
 
     function openPlugin(id, at) {
-        root.detail = { kind: "plugin", id: id, at: at || "" };
-    }
-
-    function openBundle(id, at) {
-        root.detail = { kind: "bundle", id: id, at: at || "" };
-        if (!root.store.statusKnown(id))
-            root.store.loadStatus(id);
+        root.detail = { id: id, at: at || "" };
     }
 
     function closeDetail() {
         root.detail = null;
     }
 
-    // the frame's Back steps out of an open add-on or bundle before leaving the page
+    // the frame's Back steps out of an open add-on before leaving the page
     function back() {
         if (root.detail === null)
             return false;
@@ -146,19 +125,9 @@ Item {
         var name = root.store.nameOf(root.store.plugin(id));
         root.hub.confirm({
             title: I18n.tr("Remove %1?").arg(name),
-            text: I18n.tr("This deletes %1 and its settings from your desktop. You can install it again from RyoStore.").arg(name),
+            text: I18n.tr("This deletes %1 and its settings from your desktop.").arg(name),
             actionText: I18n.tr("Remove")
         }, () => root.store.remove(id));
-    }
-
-    function askRemoveBundle(id) {
-        var b = root.store.bundle(id);
-        var name = b ? String(b.name || id) : id;
-        root.hub.confirm({
-            title: I18n.tr("Remove the parts of %1?").arg(name),
-            text: I18n.tr("A terminal window opens and removes the parts of %1 that are on this computer. You can install them again from RyoStore.").arg(name),
-            actionText: I18n.tr("Remove")
-        }, () => root.store.removeBundle(id));
     }
 
     function askRemoveOmarchy(id) {
@@ -171,7 +140,7 @@ Item {
         }, () => root.store.removeOmarchy(id));
     }
 
-    // "add-on:<id>[:<row or section>]" and "bundle:<id>[:...]" open that item once it is known
+    // "add-on:<id>[:<row or section>]" opens that add-on once it is known
     function openPending() {
         var target = root.pendingOpen;
         if (target === "" || !root.store)
@@ -183,9 +152,6 @@ Item {
         if (target.indexOf("add-on:") === 0 && root.store.plugin(id)) {
             root.pendingOpen = "";
             root.openPlugin(id, at);
-        } else if (target.indexOf("bundle:") === 0 && root.store.bundle(id)) {
-            root.pendingOpen = "";
-            root.openBundle(id, at);
         }
     }
 
@@ -197,7 +163,6 @@ Item {
     // the lists load after the page; a section landed on before then would scroll to the wrong place
     readonly property bool settled: !!root.store
         && (root.store.pluginsLoaded || root.store.readError("plugins") !== "")
-        && (root.store.bundlesLoaded || root.store.readError("bundles") !== "")
         && root.store.omarchyLoaded
     onSettledChanged: {
         if (root.settled && root.pendingRow !== "") {
@@ -212,7 +177,7 @@ Item {
         if (!rowId)
             return;
         root.detail = null;
-        if (rowId.indexOf("add-on:") === 0 || rowId.indexOf("bundle:") === 0) {
+        if (rowId.indexOf("add-on:") === 0) {
             root.pendingOpen = rowId;
             root.openPending();
             return;
@@ -234,12 +199,10 @@ Item {
     Connections {
         target: root.store ? root.store.pluginTask : null
         function onFinished(target, action, ok) {
-            // the Remove that was pressed is gone with the add-on's page; the keyboard goes to the
-            // list, or to RyoStore when that was the last add-on
+            // the Remove that was pressed is gone with the add-on's page; the keyboard goes to the list
             if (ok && action === "remove" && root.detail && root.detail.id === target) {
-                var left = root.store.plugins.some(p => String(p.id || "") !== target);
                 root.closeDetail();
-                Qt.callLater(root.focusRow, left ? "installed" : "browse-add-ons");
+                Qt.callLater(root.focusRow, "installed");
             }
         }
     }
@@ -247,11 +210,8 @@ Item {
     Connections {
         target: root.store
         function onPluginsChanged() {
-            if (root.detail && root.detail.kind === "plugin" && root.store.pluginsLoaded && !root.store.plugin(root.detail.id))
+            if (root.detail && root.store.pluginsLoaded && !root.store.plugin(root.detail.id))
                 root.closeDetail();
-            root.openPending();
-        }
-        function onBundlesChanged() {
             root.openPending();
         }
     }
@@ -263,7 +223,7 @@ Item {
         hub: root.hub
         pageId: "add-ons"
         schema: root.schema
-        bodies: ({ installed: installedBody, bundles: bundlesBody, omarchy: root.omarchyShown ? omarchyBody : null })
+        bodies: ({ installed: installedBody, omarchy: root.omarchyShown ? omarchyBody : null })
         onLayoutChanged: {
             if (root.pendingRow !== "") {
                 var id = root.pendingRow;
@@ -277,7 +237,7 @@ Item {
         id: detailLoader
         anchors.fill: parent
         active: root.detail !== null && root.store !== null
-        sourceComponent: root.detail && root.detail.kind === "bundle" ? bundleView : pluginView
+        sourceComponent: pluginView
     }
 
     component ErrorLine: Row {
@@ -347,7 +307,7 @@ Item {
             }
             QuietLine {
                 visible: root.store.pluginsLoaded && root.store.plugins.length === 0
-                text: I18n.tr("No add-ons yet. Find some in RyoStore, below.")
+                text: I18n.tr("No add-ons yet. Add one from its git address with ryoku plugin add in a terminal.")
             }
 
             Slab {
@@ -436,90 +396,6 @@ Item {
                     glyph: "arrow_forward"
                     text: I18n.tr("Desktop & dock")
                     onClicked: root.hub.navigate("desktop-dock", "")
-                }
-            }
-        }
-    }
-
-    Component {
-        id: bundlesBody
-        Column {
-            spacing: LithicTokens.space.s2
-
-            ErrorLine {
-                text: root.store.readError("bundles")
-                onRetry: root.store.loadBundles()
-            }
-            ErrorLine {
-                text: root.store.readError("status")
-                onRetry: root.store.loadStatus("")
-            }
-            LoadingLine {
-                active: !root.store.bundlesLoaded && root.store.readError("bundles") === ""
-                text: I18n.tr("Looking for bundles")
-            }
-            QuietLine {
-                visible: root.store.bundlesLoaded && root.store.bundles.length === 0
-                text: I18n.tr("No bundles yet. Bundles install a set of apps and tools together; find them in RyoStore, below.")
-            }
-
-            Slab {
-                width: parent.width
-                visible: root.store.bundles.length > 0
-
-                Column {
-                    width: parent.width
-
-                    Repeater {
-                        model: root.store.bundles.length
-                        delegate: Column {
-                            id: bundleItem
-                            required property int index
-                            readonly property var bundle: root.store.bundles[bundleItem.index] || ({})
-                            readonly property string bid: String(bundleItem.bundle.id || "")
-                            readonly property string name: String(bundleItem.bundle.name || bundleItem.bid)
-                            readonly property var parts: root.store.partsOf(bundleItem.bundle)
-                            readonly property bool busy: root.store.bundleTask.running && root.store.bundleTask.target === bundleItem.bid
-                            width: parent.width
-                            spacing: LithicTokens.space.s1
-
-                            SettingRow {
-                                width: parent.width
-                                first: bundleItem.index === 0
-                                title: bundleItem.name
-                                detail: root.bundleLine(bundleItem.bundle)
-                                activatable: true
-                                onActivated: root.openBundle(bundleItem.bid)
-
-                                Plaque {
-                                    visible: bundleItem.parts.missing.length > 0
-                                    kind: "quiet"
-                                    glyph: "download"
-                                    small: true
-                                    text: bundleItem.parts.installed.length === 0 ? I18n.tr("Install") : I18n.tr("Install missing")
-                                    busy: bundleItem.busy && root.store.bundleTask.action === "install"
-                                    enabled: !root.store.bundleTask.running
-                                    accessibleName: I18n.tr("Install the missing parts of %1").arg(bundleItem.name)
-                                    onClicked: root.store.installBundle(bundleItem.bid)
-                                }
-                                IconPlaque {
-                                    small: true
-                                    kind: "quiet"
-                                    glyph: "chevron_right"
-                                    accessibleName: I18n.tr("Open %1").arg(bundleItem.name)
-                                    onClicked: root.openBundle(bundleItem.bid)
-                                }
-                            }
-                            TaskLine {
-                                task: root.store.bundleTask
-                                target: bundleItem.bid
-                                doing: root.store.bundleTask.action === "remove"
-                                    ? I18n.tr("Removing the parts of %1 in a terminal window").arg(bundleItem.name)
-                                    : I18n.tr("Installing the missing parts of %1 in a terminal window").arg(bundleItem.name)
-                                stopHint: I18n.tr("To stop it, close the terminal window.")
-                            }
-                        }
-                    }
                 }
             }
         }
@@ -715,7 +591,7 @@ Item {
                 rows = rows.concat(view.fields.filter(f => f && f.key).map(f => view.fieldRow(f)));
                 return {
                     title: view.name,
-                    lead: String(view.manifest.description || view.manifest.summary || I18n.tr("An add-on installed from RyoStore.")),
+                    lead: String(view.manifest.description || view.manifest.summary || I18n.tr("An add-on on this computer.")),
                     sections: sections,
                     rows: root.withSectionMarks(sections, rows)
                 };
@@ -802,7 +678,7 @@ Item {
                                     : view.have.length > 0 ? I18n.tr("Version %1").arg(view.have) : I18n.tr("Version")
                                 detail: view.update.length > 0 ? I18n.tr("You have version %1.").arg(view.have)
                                     : root.store.catalogKnown ? I18n.tr("This is the newest version.")
-                                    : I18n.tr("RyoStore could not say whether a newer version exists. Check again, or look in RyoStore.")
+                                    : I18n.tr("Ryoku could not find out whether a newer version exists. Check again later.")
 
                                 Plaque {
                                     visible: view.update.length > 0
@@ -829,7 +705,7 @@ Item {
                             SettingRow {
                                 width: parent.width
                                 title: I18n.tr("Remove %1").arg(view.name)
-                                detail: I18n.tr("Deletes the add-on and its settings. You can install it again from RyoStore.")
+                                detail: I18n.tr("Deletes the add-on and its settings.")
 
                                 Plaque {
                                     kind: "dangerLine"
@@ -854,149 +730,6 @@ Item {
                     ErrorLine {
                         text: root.store.readError("catalog")
                         onRetry: root.store.loadCatalog()
-                    }
-                }
-            }
-        }
-    }
-
-    Component {
-        id: bundleView
-        FocusScope {
-            id: bview
-
-            readonly property string bid: root.detail ? root.detail.id : ""
-            readonly property var bundle: {
-                Changes.revision;
-                root.store.bundles;
-                return root.store.bundle(bview.bid) || ({ id: bview.bid });
-            }
-            readonly property string name: String(bview.bundle.name || bview.bid)
-            readonly property var parts: root.store.partsOf(bview.bundle)
-            readonly property bool checking: !root.store.statusKnown(bview.bid) && root.store.readError("status") === ""
-            readonly property bool busy: root.store.bundleTask.running && root.store.bundleTask.target === bview.bid
-
-            function partRows(list, section) {
-                return list.map((p, i) => ({
-                    id: section + "-" + i, section: section, label: String(p.name || ""),
-                    detail: p.available === false
-                        ? (p.unavailableReason ? String(p.unavailableReason) : I18n.tr("Not available on this edition."))
-                        : String(p.summary || "")
-                }));
-            }
-
-            readonly property var sections: [
-                { id: "bundle", title: "This bundle" },
-                { id: "installed", title: "Installed" },
-                { id: "missing", title: "Missing" },
-                { id: "optional", title: "Optional extras" },
-                { id: "unavailable", title: "Not available here" }
-            ]
-
-            readonly property var schema: ({
-                title: bview.name,
-                lead: String(bview.bundle.description || bview.bundle.summary || ""),
-                sections: bview.sections,
-                rows: root.withSectionMarks(bview.sections, bview.partRows(bview.parts.installed, "installed")
-                    .concat(bview.partRows(bview.parts.missing, "missing"))
-                    .concat(bview.partRows(bview.parts.optional, "optional"))
-                    .concat(bview.partRows(bview.parts.unavailable, "unavailable")))
-            })
-
-            Plaque {
-                id: bback
-                x: bundlePage.columnX
-                kind: "quiet"
-                small: true
-                glyph: "arrow_back"
-                text: I18n.tr("Desktop add-ons")
-                onClicked: root.closeDetail()
-            }
-
-            SettingsPage {
-                id: bundlePage
-                anchors.top: bback.visible ? bback.bottom : parent.top
-                anchors.topMargin: bback.visible ? LithicTokens.space.s3 : 0
-                anchors.left: parent.left
-                anchors.right: parent.right
-                anchors.bottom: parent.bottom
-                hub: root.hub
-                pageId: "add-ons"
-                schema: bview.schema
-                bodies: ({ bundle: bundleHead })
-                property string landAt: root.detail ? root.detail.at : ""
-                onLayoutChanged: {
-                    if (bundlePage.landAt !== "" && bundlePage.layout.length > 0) {
-                        Qt.callLater(root.landIn, bundlePage, bundlePage.landAt);
-                        bundlePage.landAt = "";
-                    }
-                }
-            }
-
-            Component {
-                id: bundleHead
-                Column {
-                    spacing: LithicTokens.space.s2
-
-                    LoadingLine {
-                        active: bview.checking
-                        text: I18n.tr("Checking which parts are installed")
-                    }
-                    ErrorLine {
-                        text: root.store.readError("status")
-                        onRetry: root.store.loadStatus(bview.bid)
-                    }
-
-                    Slab {
-                        width: parent.width
-
-                        Column {
-                            width: parent.width
-
-                            SettingRow {
-                                width: parent.width
-                                first: true
-                                title: bview.parts.missing.length === 0 ? I18n.tr("Every needed part is installed")
-                                    : I18n.tr("%1 of %2 needed parts installed").arg(bview.parts.neededInstalled).arg(bview.parts.needed.length)
-                                detail: bview.parts.missing.length === 0 ? ""
-                                    : I18n.tr("Installing finishes in a terminal window, where you confirm it.")
-
-                                Plaque {
-                                    visible: bview.parts.missing.length > 0
-                                    kind: "line"
-                                    small: true
-                                    glyph: "download"
-                                    text: bview.parts.installed.length === 0 ? I18n.tr("Install") : I18n.tr("Install missing")
-                                    busy: bview.busy && root.store.bundleTask.action === "install"
-                                    enabled: !root.store.bundleTask.running && !bview.checking
-                                    onClicked: root.store.installBundle(bview.bid)
-                                }
-                            }
-                            SettingRow {
-                                width: parent.width
-                                visible: bview.parts.installed.length > 0
-                                title: I18n.tr("Remove the parts of %1").arg(bview.name)
-                                detail: I18n.tr("Removes what this bundle installed, in a terminal window.")
-
-                                Plaque {
-                                    kind: "dangerLine"
-                                    small: true
-                                    glyph: "delete"
-                                    text: I18n.tr("Remove")
-                                    busy: bview.busy && root.store.bundleTask.action === "remove"
-                                    enabled: !root.store.bundleTask.running && !bview.checking
-                                    onClicked: root.askRemoveBundle(bview.bid)
-                                }
-                            }
-                        }
-                    }
-                    TaskLine {
-                        task: root.store.bundleTask
-                        target: bview.bid
-                        doing: root.store.bundleTask.action === "remove"
-                            ? I18n.tr("Removing the parts of %1 in a terminal window").arg(bview.name)
-                            : I18n.tr("Installing the missing parts of %1 in a terminal window").arg(bview.name)
-                        stopHint: I18n.tr("To stop it, close the terminal window.")
                     }
                 }
             }

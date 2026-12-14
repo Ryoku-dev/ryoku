@@ -47,7 +47,7 @@ Column {
         property bool primary: false
         readonly property bool hot: page.armed === button.action
         readonly property color body: button.hot ? Md.error : button.primary ? Md.accent : Md.containerHigh
-        readonly property color ink: button.hot ? Md.onError : button.primary ? Md.onAccent : Md.ink
+        readonly property color ink: button.hot ? Md.inkOnError : button.primary ? Md.inkOnAccent : Md.ink
 
         Accessible.role: Accessible.Button
         Accessible.name: button.hot ? button.confirm : button.label

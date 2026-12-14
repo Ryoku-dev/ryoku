@@ -13,6 +13,7 @@ T.AbstractButton {
     property string design: "lithic"
     property string detail: ""
     property bool chosen: false
+    readonly property var _s: Lithic.styleFor(root.design)
     readonly property bool _lit: root.hovered || root.visualFocus
 
     implicitHeight: shapes.height + words.implicitHeight + 34
@@ -48,7 +49,7 @@ T.AbstractButton {
                 CutRect {
                     width: 54
                     height: 32
-                    cut: LithicTokens.cut.small
+                    part: "button"
                     fill: Tone.accent
                     Glyph {
                         anchors.centerIn: parent
@@ -59,24 +60,24 @@ T.AbstractButton {
                 }
                 CutRect {
                     anchors.verticalCenter: parent.verticalCenter
-                    width: 40
-                    height: 22
-                    cut: LithicTokens.cut.toggleTrack
+                    width: root._s.size.toggleWidth
+                    height: root._s.size.toggleHeight
+                    part: "switchTrack"
                     fill: Tone.accent
                     CutRect {
                         anchors.right: parent.right
-                        anchors.rightMargin: 4
+                        anchors.rightMargin: (parent.height - height) / 2
                         anchors.verticalCenter: parent.verticalCenter
-                        width: 14
-                        height: 14
-                        cut: LithicTokens.cut.toggleKnob
+                        width: root._s.size.toggleKnobOn
+                        height: width
+                        part: "switchKnob"
                         fill: Tone.accentInk
                     }
                 }
                 CutRect {
                     width: 40
                     height: 32
-                    cut: Tone.cardCut
+                    part: "card"
                     fill: "transparent"
                     strokeWidth: 1.5
                     strokeColor: Lithic.fg2

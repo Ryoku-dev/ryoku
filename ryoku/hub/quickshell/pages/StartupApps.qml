@@ -52,7 +52,7 @@ Item {
         id: revealFold
         property Item target: null
         property string rowId: ""
-        interval: LithicTokens.motion.unfold + 20
+        interval: Lithic.style.motion.unfold + 20
         onTriggered: {
             var t = revealFold.target && revealFold.target.visible ? revealFold.target : root.envBlock;
             page.reveal(t || root.envFold);
@@ -67,7 +67,7 @@ Item {
 
     Timer {
         id: clearLanded
-        interval: LithicTokens.motion.navigate + LithicTokens.motion.highlight + 100
+        interval: Lithic.style.motion.navigate + Lithic.style.motion.highlight + 100
         onTriggered: root.landed = ""
     }
 
@@ -186,7 +186,7 @@ Item {
 
                     Item {
                         width: 1
-                        height: LithicTokens.size.settingsRowGap
+                        height: Lithic.style.size.settingsRowGap
                     }
 
                     Disclosure {
@@ -243,7 +243,7 @@ Item {
 
             Column {
                 width: parent.width
-                spacing: LithicTokens.size.settingsDetailGap
+                spacing: Lithic.style.size.settingsDetailGap
 
                 Label {
                     width: parent.width

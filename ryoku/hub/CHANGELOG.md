@@ -1,12 +1,24 @@
 # Changelog: ryoku/hub/
 
 ## Unreleased
+- **Settings wears each style for real.** Material is now Material 3: pill buttons, grouped rows, tonal surfaces, ripples and spring motion, without Lithic's rulers, numbers and marks. Adwaita and Fluent have their own sizes, sidebars and lists too. Lithic looks as it did.
+- **Settings shows only what you have.** Subshells, bars, docks, launchers, notifications, pop-ups, lock screens, widget sets and terminal greetings no longer offer anything to install. Each page has an Open Ryostore button for more. Update and Remove stay.
+- Desktop add-ons no longer has a Bundles section, and Account profiles shows only when this computer has one.
+- Launchers that come with Ryoku have a picture of their own in App launcher.
+- Apps has a Ryoku apps page. It shows every app Ryoku makes, which ones you have, and Install, Update or Remove for each.
+- Installed apps and At sign-in open in RyoManager while it is installed. Settings draws them itself without it.
+- Opening Settings straight on a page another app draws shows Home behind it instead of an empty window.
 - Install Ryoport and Ryotunes directly from Installed apps. After installation, you can show or hide each app in search.
 - Show or hide your card on the Hub profile without opening Card Studio.
 - Touchpad gestures can change volume or mute audio. The editor checks zoom
   levels and keeps the Hyprdrive swipe on the plugin page.
 - Umbriel users can turn title bars on or off in Window Manager.
 ### Fixed
+- Your card appears at once on Home. Settings checked its design again from scratch, over the network, every time it opened.
+- Home no longer shows an old picture of yours in place of the card design you wear.
+- Open Ryostore works again from every page, and pages load their pictures from this computer instead of downloading them each time.
+- Lock screens from Ryostore show their picture. Orbital's no longer starts on a black frame.
+- Widget sets name their widgets and can be removed again, and searching for them lands on the right section.
 - Window Manager offers Install for newly published sessions even when the local package list is old. It asks before updating the system.
 - Clicking an open dropdown again closes it. Switching between dropdowns keeps the keyboard on the new menu.
 - Card Studio saves changes even when opened directly. Switching sections resets the scroll position and Layout previews Home.

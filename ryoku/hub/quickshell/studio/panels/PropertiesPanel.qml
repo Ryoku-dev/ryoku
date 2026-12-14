@@ -181,7 +181,7 @@ Item {
                             IconButton {
                                 id: keep
                                 anchors.bottom: parent.bottom
-                                anchors.bottomMargin: (LithicTokens.size.textFieldHeight - height) / 2
+                                anchors.bottomMargin: (Lithic.style.size.textFieldHeight - height) / 2
                                 glyph: root.keepShape ? "link" : "link_off"
                                 accessibleName: root.keepShape ? I18n.tr("Let width and height change apart")
                                     : I18n.tr("Keep the shape's proportions")
@@ -529,7 +529,7 @@ Item {
             cut: LithicTokens.cut.token
             fill: swatch.color
             strokeColor: swatch.chosen ? Lithic.fg : Lithic.edge
-            strokeWidth: swatch.chosen ? 2 : LithicTokens.size.hairline
+            strokeWidth: swatch.chosen ? 2 : Lithic.style.size.hairline
         }
         Glyph {
             anchors.centerIn: parent

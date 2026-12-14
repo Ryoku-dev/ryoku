@@ -64,7 +64,7 @@ Column {
 
     Picker {
         visible: editor.adding
-        width: Math.min(parent.width, LithicTokens.size.settingsControlMax)
+        width: Math.min(parent.width, Lithic.style.size.settingsControlMax)
         label: I18n.tr("What the line shows")
         options: editor.kinds.map(k => I18n.tr(k.label))
         currentIndex: editor.kindIndex
