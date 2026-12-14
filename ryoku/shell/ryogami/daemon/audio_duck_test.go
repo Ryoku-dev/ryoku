@@ -140,3 +140,16 @@ func TestDuckRestartBackoff(t *testing.T) {
 		t.Fatalf("backoff after reset waits %s, want 2s", got)
 	}
 }
+
+// Key sounds and other desktop sounds play as short event streams; each press
+// must not mute the wallpaper.
+func TestParseOtherAudioIgnoresEventSounds(t *testing.T) {
+	event := "Sink Input #265\n\tCorked: no\n\tProperties:\n\t\tapplication.name = \"Ryoku Key Sounds\"\n\t\tmedia.role = \"event\"\n"
+	music := "Sink Input #58\n\tCorked: no\n\tProperties:\n\t\tapplication.name = \"pw-play\"\n\t\tmedia.role = \"music\"\n"
+	if parseOtherAudio(event, wallpaperAudioBins) {
+		t.Fatal("a key sound counts as other audio")
+	}
+	if !parseOtherAudio(event+music, wallpaperAudioBins) {
+		t.Fatal("music beside a key sound no longer counts")
+	}
+}

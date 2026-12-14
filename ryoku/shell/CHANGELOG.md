@@ -1,6 +1,8 @@
 # Changelog: ryoku/shell/
 
 ## Unreleased
+- Key sounds and notification sounds no longer mute a wallpaper's own sound when
+  **mute on other audio** is on.
 - The laptop screen can turn off when its brightness reaches zero
   (`display.offAtZero`, off by default). Any input brings it back at its lowest
   lit step. It stays on while another display is connected.

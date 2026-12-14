@@ -75,14 +75,14 @@ func parseOtherAudio(out string, wallpaperBins []string) bool {
 		}
 		return false
 	}
-	var corked, wallpaper bool
+	var corked, wallpaper, event bool
 	fresh := true
 	other := false
 	flush := func() {
 		if fresh {
 			return
 		}
-		if !wallpaper && !corked {
+		if !wallpaper && !corked && !event {
 			other = true
 		}
 	}
@@ -91,7 +91,7 @@ func parseOtherAudio(out string, wallpaperBins []string) bool {
 		switch {
 		case strings.HasPrefix(t, "Sink Input #"):
 			flush()
-			corked, wallpaper, fresh = false, false, false
+			corked, wallpaper, event, fresh = false, false, false, false
 		case strings.HasPrefix(t, "Corked:"):
 			corked = strings.EqualFold(strings.TrimSpace(t[len("Corked:"):]), "yes")
 		case strings.Contains(t, "application.process.binary"):
@@ -99,8 +99,12 @@ func parseOtherAudio(out string, wallpaperBins []string) bool {
 				wallpaper = true
 			}
 		case strings.Contains(t, "media.role"):
-			if strings.EqualFold(unquoteProp(t), "wallpaper") {
+			switch strings.ToLower(unquoteProp(t)) {
+			case "wallpaper":
 				wallpaper = true
+			case "event":
+				// a key click or a notification is over before it is worth a mute
+				event = true
 			}
 		case strings.Contains(t, "application.name"):
 			if v := strings.ToLower(unquoteProp(t)); strings.Contains(v, "ryogami") || strings.Contains(v, "wallpaper") {
