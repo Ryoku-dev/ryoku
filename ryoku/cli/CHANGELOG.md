@@ -8,6 +8,7 @@
   checked meanwhile, and a repeat check costs one request instead of three.
 - `ryoku doctor` records the desktop's own parts as dependencies, so they leave
   with the desktop instead of staying behind as packages you chose (#320).
+- `ryoku-host snapshots keep [2-100]` reads or sets how many numbered snapshots snapper keeps. `ryoku doctor` writes its own number only when the snapper config is missing.
 - **RyoManager is built in.** It updates with Ryoku and `ryoku-host apps ryoku`
   refuses to remove it.
 - Apps on the unstable channel follow their own `unstable-dev` branches, Ryoni

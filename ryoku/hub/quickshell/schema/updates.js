@@ -64,6 +64,13 @@ var rows = [
     { id: "snapshots", section: "rollback", label: "Snapshots", template: true,
       detail: "A copy of the whole system saved before each update, restored from the boot menu",
       keywords: ["rollback", "roll back", "undo update", "restore", "snapper", "boot menu", "limine", "btrfs"] },
+    { id: "snapshots-kept", section: "rollback", label: "Snapshots kept",
+      detail: "How many Ryoku keeps before it removes the oldest. Each update makes two, and more take more disk space.",
+      keywords: ["number of snapshots", "snapshot count", "snapper", "NUMBER_LIMIT", "disk space", "limit"],
+      // a list, not a stepper: every change asks for the password
+      control: "picker", options: [4, 10, 20, 30, 50].map(n => ({ label: String(n), value: n })),
+      bind: { store: "updates", key: "snapshots" }, "default": 10,
+      needs: { unless: { bind: { store: "updates", key: "hasSnapshots" }, is: [false] } } },
     { id: "ways-back", section: "rollback", label: "See the ways back",
       detail: "Lists the releases and snapshots you can return to, in a terminal. Nothing changes until you choose one.",
       keywords: ["rollback", "ryoku rollback", "older release", "downgrade", "revert"],

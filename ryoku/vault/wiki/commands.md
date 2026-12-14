@@ -157,7 +157,7 @@ Source: `ryoku/cli/internal/host/command.go`. `ryoku-host` is a separate executa
 |---|---|
 | `ryoku-host init`, `pkgmgr`, `capabilities` | Inspect host/init, package manager and capabilities. |
 | `ryoku-host repo channel` | Read the configured package repository channel: `stable`, `testing`, a release tag or a testing build. This does not change the channel. |
-| `ryoku-host snapshots` | List snapshots; `snapshots create <description>` **creates** one. |
+| `ryoku-host snapshots` | List snapshots; `snapshots create <description>` **creates** one; `snapshots keep [2-100]` reads or **sets** how many are kept. |
 | `ryoku-host repo set-channel <stable\|testing\|TAG>`, `repo sync` | **Mutates:** change or synchronize repository configuration. |
 | `ryoku-host svc [--user\|--system] is-active <name>...`, `is-enabled <name>...`, `failed` | Inspect service state; prefix each verb with `ryoku-host svc`. |
 | `ryoku-host svc reconcile <--system\|--user> [--check]` | Reconcile services; `--check` requests checking only. |

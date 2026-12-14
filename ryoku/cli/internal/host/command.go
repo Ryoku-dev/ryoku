@@ -20,6 +20,7 @@ Host detection:
   init
   pkgmgr
   snapshots [create <description>]
+  snapshots keep [<2-100>]
   capabilities
   repo channel
   repo set-channel <stable|testing|TAG>

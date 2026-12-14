@@ -173,3 +173,35 @@ func TestSnapshotLabelKeepsUnfamiliarPaths(t *testing.T) {
 		t.Fatalf("snapshotLabel = %q", got)
 	}
 }
+
+func TestSnapshotsKeepReadsAndSetsTheNumber(t *testing.T) {
+	config := filepath.Join(t.TempDir(), "root")
+	if err := os.WriteFile(config, nil, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	run := func(uid int, results []Result, args ...string) (int, string, []Command) {
+		runner := &fakeRunner{paths: map[string]bool{"snapper": true}, results: results}
+		app, stdout, _ := testApp(runner, map[string]string{"RYOKU_HOST_PKGMGR": "pacman"})
+		app.cfg.SnapperRootConfig = config
+		app.cfg.UID = uid
+		return app.Execute(append([]string{"snapshots", "keep"}, args...)), stdout.String(), runner.commands
+	}
+	for limit, want := range map[string]string{"15": "15\n", "10-25": "25\n", "": "50\n"} {
+		code, out, _ := run(1000, []Result{{Output: `{"NUMBER_LIMIT": "` + limit + `"}`}})
+		if code != ExitOK || out != want {
+			t.Fatalf("limit %q reads exit %d, %q; want %q", limit, code, out, want)
+		}
+	}
+	if code, _, commands := run(1000, nil, "15"); code != ExitOK || argv(commands[0]) != "pkexec ryoku-host snapshots keep 15" {
+		t.Fatalf("a user's change = %d, %v", code, commands)
+	}
+	if code, _, commands := run(0, nil, "15"); code != ExitOK ||
+		argv(commands[0]) != "snapper -c root set-config NUMBER_LIMIT=15 NUMBER_LIMIT_IMPORTANT=15" {
+		t.Fatalf("root's change = %d, %v", code, commands)
+	}
+	for _, bad := range []string{"1", "101", "ten", "-5", "15 ALLOW_USERS=x"} {
+		if code, _, commands := run(0, nil, bad); code != ExitUsage || len(commands) != 0 {
+			t.Fatalf("%q = %d, ran %v", bad, code, commands)
+		}
+	}
+}

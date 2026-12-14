@@ -261,12 +261,23 @@ Item {
         }
     }
 
+    // a number set outside Settings still shows in the list
+    function withOwnNumber(row) {
+        var n = Changes.value(row.bind);
+        if (n === undefined || row.options.some(o => o.value === n))
+            return row;
+        return Object.assign({}, row, {
+            options: row.options.concat([{ label: String(n), value: n }]).sort((a, b) => a.value - b.value)
+        });
+    }
+
     readonly property var schema: ({
         title: Schema.title,
         lead: Schema.lead,
         sections: Schema.sections,
         related: Schema.related,
-        rows: Schema.rows.filter(r => r.template !== true).map(r => r.id !== "ways-back" ? r : Object.assign({}, r, {
+        rows: Schema.rows.filter(r => r.template !== true).map(r => r.id === "snapshots-kept" ? root.withOwnNumber(r)
+            : r.id !== "ways-back" ? r : Object.assign({}, r, {
             command: ["kitty", "--class=dev.ryoku.update", "-e", "sh", "-c",
                 "ryoku rollback; printf '\\n%s ' \"$1\"; read -r _", "sh", I18n.tr("Press Enter to close.")]
         }))
@@ -326,6 +337,7 @@ Item {
             Changes.stores.updates.load("interval");
             Changes.stores.updates.load("system");
             Changes.stores.updates.load("notifications");
+            Changes.stores.updates.load("snapshots");
         }
         Updates.clockShown = Qt.binding(() => root.visible);
     }
