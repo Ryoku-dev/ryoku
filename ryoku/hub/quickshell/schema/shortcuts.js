@@ -59,5 +59,5 @@ var rows = [
       keywords: ["move window with the mouse", "resize window with the mouse", "drag", "scroll"] },
     { id: "add-shortcut", section: "custom", label: "Add a shortcut", control: "action",
       detail: "Run a command or act on the focused window with keys you choose",
-      keywords: ["custom", "own", "new shortcut", "command", "run", "bind", "keybind", "hotkey", "exec"] }
+      keywords: ["custom", "own", "new shortcut", "command", "run", "bind", "keybind", "hotkey", "exec", "release", "push to talk"] }
 ];

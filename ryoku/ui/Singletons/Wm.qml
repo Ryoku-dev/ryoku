@@ -67,7 +67,8 @@ Singleton {
         nestedSession: false,
         perWorkspaceLayout: false,
         pointerPosition: false,
-        hyprdrive: false
+        hyprdrive: false,
+        releaseBinds: false
     })
     property var _caps: root.emptyCaps
     property string _workspaceModel: "fixed"

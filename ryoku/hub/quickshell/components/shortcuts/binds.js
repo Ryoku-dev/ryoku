@@ -88,7 +88,7 @@ function withOff(disabled, def, off) {
     return next;
 }
 
-// every chord in use: norm -> [{ kind: "bind", id, label } | { kind: "custom", index }]
+// every chord in use: norm -> [{ kind: "bind", id, label } | { kind: "custom", index, release }]
 function holders(binds, rebinds, disabled, custom) {
     var m = {};
     function add(chord, holder) {
@@ -106,7 +106,7 @@ function holders(binds, rebinds, disabled, custom) {
         }
     }
     for (var c = 0; c < (custom || []).length; c++)
-        add((custom[c] || {}).keys || "", { kind: "custom", index: c });
+        add((custom[c] || {}).keys || "", { kind: "custom", index: c, release: (custom[c] || {}).release === true });
     return m;
 }
 
@@ -116,12 +116,17 @@ function sameHolder(a, b) {
     return a.kind === "bind" ? a.id === b.id : a.index === b.index;
 }
 
+// one of your own on the press and another on the release share their keys: push to talk
+function pair(a, b) {
+    return !!a && !!b && a.release !== undefined && b.release !== undefined && a.release !== b.release;
+}
+
 function clash(map, candidate, self) {
     var chords = Combos.expandFamily(toStore(candidate));
     for (var i = 0; i < chords.length; i++) {
         var hs = map[norm(chords[i])] || [];
         for (var h = 0; h < hs.length; h++)
-            if (!sameHolder(hs[h], self))
+            if (!sameHolder(hs[h], self) && !pair(hs[h], self))
                 return hs[h];
     }
     return null;

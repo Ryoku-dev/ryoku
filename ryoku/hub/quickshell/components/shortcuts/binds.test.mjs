@@ -12,6 +12,15 @@ vm.createContext(Binds);
 vm.runInContext(fs.readFileSync(new URL("./binds.js", import.meta.url), "utf8")
     .replace(/^\.(?:pragma|import)[^\n]*\n/gm, ""), Binds);
 
+test("one shortcut on the press and one on the release share their keys", () => {
+    const bind = { id: "window.close", label: "Close", kind: "wm", combo: "SUPER + Q" };
+    const holders = Binds.holders([bind], {}, [], [{ keys: "SUPER + T" }, { keys: "SUPER + T", release: true }]);
+    assert.equal(Binds.clash(holders, "Super+T", { kind: "custom", index: 1, release: true }), null);
+    assert.equal(Binds.clash(holders, "Super+T", { kind: "custom", index: 2, release: true }).index, 1);
+    assert.equal(Binds.clash(holders, "Super+T", { kind: "custom", index: 1, release: undefined }).index, 0);
+    assert.equal(Binds.clash(holders, "Super+Q", { kind: "custom", index: 1, release: true }).id, bind.id);
+});
+
 test("shortcuts retain rebind, disable and unavailable semantics", () => {
     const bind = { id: "window.close", label: "Close", kind: "wm", combo: "SUPER + Q" };
     const rebinds = { "SUPER + Q": "SUPER + X" };

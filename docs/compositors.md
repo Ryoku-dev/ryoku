@@ -141,8 +141,8 @@ Hyprland only:
 
     configReload  cursorSet  focusGrab  globalShortcuts  liveConfigEval
     outputHdr  outputMirror  persistentScreenCapture  plugins
-    pointerPosition  screenShader  specialWorkspace  submap  tiledLayout
-    windowGeometry  workspaceFullscreenState  workspaceSlideStyle
+    pointerPosition  releaseBinds  screenShader  specialWorkspace  submap
+    tiledLayout  windowGeometry  workspaceFullscreenState  workspaceSlideStyle
 
 niri only:
 
@@ -196,6 +196,8 @@ that change what a user sees:
   that is not moving. An overlay that needs the stationary pointer's position
   can ask `pointer.locate`. niri sends that enter the moment the overlay maps
   and has no pointer query, so the overlay learns it there.
+- **`releaseBinds`** is absent on niri, whose binds run on the press alone, so
+  a shortcut there offers no choice between pressed and released.
 
 `nightLight` is the one shared capability the desktop drives through named
 actions rather than a settings row:

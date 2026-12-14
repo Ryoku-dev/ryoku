@@ -66,6 +66,7 @@ var capsManifest = []wm.Capability{
 	wm.CapPaletteBorder,
 	wm.CapPersistentScreenCapture,
 	wm.CapPointerPosition,
+	wm.CapReleaseBinds,
 }
 
 // appOverrideFields are the per-app look fields genAppOverride writes: all of

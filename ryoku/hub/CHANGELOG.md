@@ -6,6 +6,7 @@
 - The light that crosses a card is fainter and slower, and comes at uneven
   moments instead of every few seconds.
 - Displays > Brightness keys has **Turn the screen off at zero**.
+- Your own shortcuts can run **when the keys are pressed or when they are released**. The same keys can do one thing on each, which makes push to talk. This needs Hyprland (#59).
 - Window behaviour has **Open Settings in a tile**. Settings then sits beside your other windows instead of floating above them (#109).
 - Fonts & icons can install the **Microsoft fonts** (Arial, Times New Roman and others) and **Vazirmatn** for Persian. Both come from the AUR, and the rows hide where there is none (#525, #593).
 - App launcher has **Your own entries**: give a command, a script or a web address a name and an icon, and every launcher lists it like an app (#801).

@@ -137,6 +137,10 @@ const (
 	// plugin with a mission-control overview, Mosaic layouts and window
 	// motion, through the hyprdrive verb.
 	CapHyprdrive Capability = "hyprdrive"
+	// CapReleaseBinds is set when a shortcut can run as its keys are let go,
+	// beside one that runs as the same keys go down (push to talk). Without it
+	// every shortcut runs on the press and the choice is not offered.
+	CapReleaseBinds Capability = "releaseBinds"
 )
 
 // All is every capability, so a caps payload can carry an explicit boolean for
@@ -156,6 +160,7 @@ func All() []Capability {
 		CapTiledLayout, CapStackingLayout, CapPerWorkspaceLayout, CapColumnFill, CapSessionExit, CapNightLight,
 		CapTouchpadToggle, CapPaletteBorder, CapPersistentScreenCapture,
 		CapKeyboardGrabSharesPointer, CapNestedSession, CapPointerPosition, CapHyprdrive,
+		CapReleaseBinds,
 	}
 }
 

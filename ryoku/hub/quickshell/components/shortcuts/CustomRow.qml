@@ -1,6 +1,7 @@
 import QtQuick
 import Lithic
 import Ryoku.Ui.Singletons
+import "../../Singletons"
 import "binds.js" as Binds
 
 // one of the user's own shortcuts: its keys, what it does, and the command it runs
@@ -13,11 +14,14 @@ Column {
     readonly property var entry: item.host.custom[item.customIndex] || ({})
     readonly property string action: item.entry.action || "exec"
     readonly property bool runs: item.action === "exec"
+    readonly property bool releases: Settings.supports("releaseBinds")
+    // where every shortcut runs on the press, two on the same keys always clash
+    readonly property var holder: ({ kind: "custom", index: item.customIndex, release: item.releases ? item.entry.release === true : undefined })
     readonly property string rowId: "custom." + item.customIndex
     property string attempt: ""
     property string attemptNote: ""
     readonly property string standingNote: {
-        const h = Binds.clash(item.host.holders, item.entry.keys || "", { kind: "custom", index: item.customIndex });
+        const h = Binds.clash(item.host.holders, item.entry.keys || "", item.holder);
         return h ? I18n.tr("Already used by %1").arg(item.host.holderName(h)) : "";
     }
     readonly property Item focusTarget: field
@@ -54,7 +58,7 @@ Column {
 
     function take(chord) {
         const store = Binds.toStore(chord);
-        const h = Binds.clash(item.host.holders, store, { kind: "custom", index: item.customIndex });
+        const h = Binds.clash(item.host.holders, store, item.holder);
         if (h) {
             item.attempt = store;
             item.attemptNote = I18n.tr("Already used by %1").arg(item.host.holderName(h));
@@ -117,7 +121,10 @@ Column {
         }
     }
 
-    Row {
+    Flow {
+        id: choices
+        // a narrow window gives the command a line of its own
+        readonly property real rest: width - actionPicker.width - spacing - (item.releases ? momentPicker.width + spacing : 0)
         width: parent.width
         spacing: LithicTokens.space.s2
 
@@ -132,10 +139,22 @@ Column {
             onActivated: index => item.host.patchCustom(item.customIndex, "action", item.host.actionOptions[index].key)
         }
 
+        Picker {
+            id: momentPicker
+            visible: item.releases
+            width: 170
+            options: [I18n.tr("When pressed"), I18n.tr("When released")]
+            currentIndex: item.entry.release === true ? 1 : 0
+            overlayParent: item.host.hub.overlayItem
+            enabled: item.host.ready
+            Accessible.name: I18n.tr("When %1 runs").arg(settingRow.title)
+            onActivated: index => item.host.patchCustom(item.customIndex, "release", index === 1)
+        }
+
         TextField {
             id: command
             visible: item.runs
-            width: parent.width - actionPicker.width - parent.spacing
+            width: choices.rest >= 260 ? choices.rest : choices.width
             mono: true
             enabled: item.host.ready
             placeholderText: I18n.tr("Command to run, like firefox")
