@@ -99,3 +99,10 @@ output_path = "~/.config/ryotunes/skins/matugen/skin.json"
 input_path = "~/.config/matugen/templates/starship-colors.toml"
 output_path = "~/.config/starship/ryoku-colors.toml"
 post_hook = "ryoku-hub starship refresh"
+
+# ZapFast lists each JSON file in its themes folder as a palette and reloads the
+# selected one when the file changes. Picking "Ryoku" there follows the wallpaper
+# palette in light and dark.
+[templates.zapfast]
+input_path = "~/.config/matugen/templates/zapfast.json"
+output_path = "~/.config/zapfast/themes/ryoku.json"
