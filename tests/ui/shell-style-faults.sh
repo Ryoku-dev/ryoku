@@ -79,7 +79,7 @@ grep -rlZ --include='*.qml' 'PanelWindow {' "$work/shell/modules" "$work/shell/s
     -e '0,/^import /s/^import /import Probe\nimport /'
 
 # No surface may reach the real daemon, sound or network from here.
-for tool in ryoku ryoku-hub ryoku-shell ryoku-kit ryogami ryostore ryostage nmcli bluetoothctl pactl; do
+for tool in ryoku ryoku-hub ryoku-shell ryoku-kit ryogami ryostore ryostage ryoku-ryoni ryoku-ryoni-engine nmcli bluetoothctl pactl; do
     printf '#!/usr/bin/env bash\nexit 0\n' >"$work/bin/$tool"
     chmod +x "$work/bin/$tool"
 done
