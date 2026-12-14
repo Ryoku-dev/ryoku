@@ -1775,6 +1775,7 @@ func probeInstallSource(variant string) installSource {
 func (m *model) refreshNetwork() {
 	m.source = probeInstallSource(m.variant)
 	m.netOnline = probeNetworkOnline()
+	m.refreshNixOS()
 }
 
 // netInterface returns the active default-route interface name, for the

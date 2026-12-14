@@ -4,6 +4,41 @@
 set -euo pipefail
 fail() { printf 'NixOS: %s\n' "$*" >&2; exit 1; }
 
+# The pin names the Ryoku-on-NixOS and nixpkgs commits to install. CI installs
+# each new one in a VM, signs it and publishes it, so a fix reaches images that
+# are already on a USB stick. This step erases a disk, so only a pin signed by
+# the Ryoku release key counts. Raise the number when a pin stops working with
+# the arguments used below.
+channel=$(awk -F= '$1=="channel" {print $2}' "$RYOKU_REPO/.payload")
+case $channel in
+  testing) track=unstable-dev ;;
+  stable) track=main ;;
+  *) fail 'Unknown update channel.' ;;
+esac
+pin_url=https://iso.ryoku.dev/stable/nixos-$channel-1.pin.asc
+read_pin() {
+  local format=$'^date=([1-9][0-9]{9})\nrevision=([0-9a-f]{40})\nnixpkgs=([0-9a-f]{40})$'
+  [[ $1 =~ $format ]]
+}
+pin=(0)
+# Stable has no built-in version before its first one passes.
+builtin_pin=$RYOKU_REPO/installation/iso/online/nixos-$channel.pin
+if [[ -f $builtin_pin ]]; then
+  read_pin "$(<"$builtin_pin")" || fail 'The image has no valid NixOS version. Download it again.'
+  pin=("${BASH_REMATCH[@]:1}")
+fi
+if published=$(curl -fsS --proto '=https' --connect-timeout 5 --max-time 15 --retry 2 "$pin_url" |
+  gpgv -q --keyring "$RYOKU_REPO/release/packages/ryoku-keyring/ryoku.gpg" --output - - 2>/dev/null) &&
+  read_pin "$published"; then
+  ((BASH_REMATCH[1] <= pin[0])) || pin=("${BASH_REMATCH[@]:1}")
+elif ((!pin[0])); then
+  fail 'No tested version for this release, or no network. Nothing was changed.'
+else
+  echo 'Could not read the newest tested NixOS version. Using the one in this image.'
+fi
+# The installer asks this before it offers NixOS on a stable image.
+[[ ${1:-} != available ]] || exit 0
+
 [[ ${RYOKU_VARIANT:-} == nixos && ${RYOKU_ONLINE:-} == 1 && ${RYOKU_UNIVERSAL:-} == 1 ]] ||
   fail 'Use the universal online installer.'
 case ${RYOKU_KERNEL:-} in default|latest|zen) ;; *) fail 'Select a supported NixOS kernel.' ;; esac
@@ -15,32 +50,6 @@ case ${RYOKU_KERNEL:-} in default|latest|zen) ;; *) fail 'Select a supported Nix
   fail 'This NixOS installer supports one administrator and an unencrypted whole disk.'
 [[ -z ${RYOKU_XKB_VARIANT:-} ]] || fail 'Choose a base keyboard layout for NixOS.'
 
-case $(awk -F= '$1=="channel" {print $2}' "$RYOKU_REPO/.payload") in
-  testing) track=unstable-dev ;;
-  # Offer stable here and in installation/tui/universal.go once main carries v2.
-  stable) fail 'NixOS is not available in stable images yet.' ;;
-  *) fail 'Unknown update channel.' ;;
-esac
-
-# The pin names the Ryoku-on-NixOS and nixpkgs commits to install. CI installs
-# each new one in a VM, signs it and publishes it, so a fix reaches images that
-# are already on a USB stick. This step erases a disk, so only a pin signed by
-# the Ryoku release key counts; otherwise use the one built into the image.
-# Raise the number when a pin stops working with the arguments used below.
-pin_url=https://iso.ryoku.dev/stable/nixos-testing-1.pin.asc
-read_pin() {
-  local format=$'^date=([1-9][0-9]{9})\nrevision=([0-9a-f]{40})\nnixpkgs=([0-9a-f]{40})$'
-  [[ $1 =~ $format ]]
-}
-read_pin "$(<"$RYOKU_REPO/installation/iso/online/nixos.pin")" || fail 'The image has no valid NixOS version. Download it again.'
-pin=("${BASH_REMATCH[@]:1}")
-if published=$(curl -fsS --proto '=https' --connect-timeout 5 --max-time 15 --retry 2 "$pin_url" |
-  gpgv -q --keyring "$RYOKU_REPO/release/packages/ryoku-keyring/ryoku.gpg" --output - - 2>/dev/null) &&
-  read_pin "$published"; then
-  ((BASH_REMATCH[1] <= pin[0])) || pin=("${BASH_REMATCH[@]:1}")
-else
-  echo 'Could not read the newest tested NixOS version. Using the one in this image.'
-fi
 printf 'Ryoku-on-NixOS %s, tested %(%F)T.\n' "${pin[1]:0:12}" "${pin[0]}"
 
 source_ref=github:Ryoku-dev/Ryoku-on-NixOS/${pin[1]}

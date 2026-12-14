@@ -1599,6 +1599,7 @@ func (m model) onKey(k string) (tea.Model, tea.Cmd) {
 				if m.source.repo != "" {
 					m.picks["network"] = "offline"
 				}
+				m.flow = m.wizardFlow()
 				m.advance()
 			}
 		} else if m.netStage == 1 { // Wi-Fi passphrase entry (offline flow)
@@ -1611,6 +1612,8 @@ func (m model) onKey(k string) (tea.Model, tea.Cmd) {
 				// Require a real connection AND a live probe; otherwise stay here.
 				if wifiConnect(m.netSSID, m.input) && probeNetworkOnline() {
 					m.netOnline, m.picks["network"], m.input, m.netErr = true, "wifi", "", ""
+					m.refreshNixOS()
+					m.flow = m.wizardFlow()
 					m.advance()
 				} else {
 					m.input, m.netErr = "", i18n.T("could not connect (wrong passphrase?)")

@@ -8,7 +8,7 @@ export RYOKU_REPO=$work RYOKU_UNIVERSAL=1 RYOKU_ONLINE=1 RYOKU_DRYRUN=1
 export PATH="$work/bin:$PATH"
 entry=installation/iso/online/ryoku-install
 mkdir -p "$work"/{bin,installation/{iso/online,backend},void/iso/backend}
-cp installation/iso/online/nixos.{sh,pin} "$work/installation/iso/online/"
+cp installation/iso/online/{nixos.sh,nixos-testing.pin} "$work/installation/iso/online/"
 echo universal >"$work/variant"
 printf 'channel=testing\nmode=online\n' >"$work/.payload"
 for prefix in installation void/iso; do
@@ -37,7 +37,8 @@ exit "${FIXTURE_EXIT:-0}"
 SH
 cat >"$work/bin/curl" <<'SH'
 #!/usr/bin/env bash
-[[ ${!#} == https://iso.ryoku.dev/stable/nixos-testing-1.pin.asc ]] || exit 21
+channel=$(sed -n 's/^channel=//p' "$RYOKU_REPO/.payload")
+[[ ${!#} == "https://iso.ryoku.dev/stable/nixos-$channel-1.pin.asc" ]] || exit 21
 exec cat "$RYOKU_REPO/published"
 SH
 chmod +x "$work/bin/"*
@@ -94,7 +95,7 @@ for home in gpg other; do
   gpg --homedir "$work/$home" -q --batch --passphrase '' --quick-gen-key "$home@example.com" ed25519 sign never
 done
 gpg --homedir "$work/gpg" --export >"$keyring"
-baked=$(awk -F= '$1=="revision" {print substr($2, 1, 12)}' installation/iso/online/nixos.pin)
+baked=$(awk -F= '$1=="revision" {print substr($2, 1, 12)}' installation/iso/online/nixos-testing.pin)
 installs() { # REVISION WHY
   "$entry" >"$work/out" 2>&1
   grep -Fq "Ryoku-on-NixOS $1, tested" "$work/out" || { echo "did not install $1: $2" >&2; exit 1; }
@@ -114,9 +115,19 @@ publish gpg 1000000000
 installs "$baked" 'an older version replaced a newer one'
 publish gpg 4000000000 main
 installs "$baked" 'a branch name was accepted'
-for home in gpg other; do gpgconf --homedir "$work/$home" --kill all; done
 
+# A stable image has no version of its own: it needs a published one.
 sed -i s/channel=testing/channel=stable/ "$work/.payload"
+available() { "$work/installation/iso/online/nixos.sh" available >/dev/null 2>&1; }
+rm "$work/published"
 reject
-grep -Fq 'not available in stable images' "$work/out"
+grep -Fq 'No tested version for this release' "$work/out"
+! available || exit 1
+publish other 4000000000
+! available || { echo 'a stable image trusted a foreign signature' >&2; exit 1; }
+publish gpg 1000000000
+available
+installs 000000000000 'a stable image skipped the published version'
+grep -Fxq github:Ryoku-dev/Ryoku-on-NixOS/main "$work/out"
+for home in gpg other; do gpgconf --homedir "$work/$home" --kill all; done
 echo 'universal dispatcher and NixOS confirmation: PASS'

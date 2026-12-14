@@ -5,8 +5,8 @@
 
 --pin names the Ryoku-on-NixOS and nixpkgs commits to install. Date it now, so
 the installer prefers it to the published one. This checkout's NixOS steps
-replace the ones in the image. nixos-pin.yml publishes a pin only after this
-passes. Needs KVM, 12 GiB of memory and about 25 GiB of disk.
+replace the ones in the image, and --channel stable makes the image act as a
+stable one. nixos-pin.yml publishes a pin only after this passes. Needs KVM, 12 GiB of memory and about 25 GiB of disk.
 """
 import argparse
 import importlib.util
@@ -27,6 +27,7 @@ spec.loader.exec_module(vm)
 
 MEMORY = 12288
 HOST = "ryoku-test"
+CHANNELS = {"testing": "unstable-dev", "stable": "main"}
 # The apps the installer selects by default (installation/installerplan/nixos.go).
 APPS = ("prompt,fastfetch,yazi,cli-tools,pavucontrol,songrec,openrgb,upscale,"
         "gamescope,gamemode,mangohud,vm,mise")
@@ -53,7 +54,7 @@ def install(args, pin, log):
     with tarfile.open(payload, "w") as archive:
         for name in ("nixos.sh", "nix-store.sh"):
             archive.add(os.path.join(ONLINE, name), arcname=name)
-        archive.add(args.pin, arcname="nixos.pin")
+        archive.add(args.pin, arcname=f"nixos-{args.channel}.pin")
     command = vm.qemu_cmd(args.work, args.iso, with_iso=True, memory=MEMORY)
     command += ["-drive", f"file={payload},if=virtio,format=raw,readonly=on"]
     child = vm.spawn_qemu(command, args.timeout, log, "w")
@@ -61,6 +62,10 @@ def install(args, pin, log):
     require(child, "universal image", "grep -Fxq universal /usr/share/ryoku/variant")
     require(child, "installer from this checkout",
             "tar -xf /dev/vdb --no-same-owner -C /usr/share/ryoku/installation/iso/online")
+
+    require(child, f"{args.channel} channel",
+            f"sed -i 's/^channel=.*/channel={args.channel}/' /usr/share/ryoku/.payload"
+            f" && grep -Fxq channel={args.channel} /usr/share/ryoku/.payload")
 
     password = subprocess.check_output(["openssl", "passwd", "-6", "test"], text=True).strip()
     answers = {
@@ -106,8 +111,8 @@ def boot(args, pin, log):
     require(child, "tested versions are locked",
             f"sudo grep -q {pin['revision']} /etc/nixos/flake.lock &&"
             f" sudo grep -q {pin['nixpkgs']} /etc/nixos/flake.lock")
-    require(child, "updates follow the testing branch",
-            "sudo grep -q Ryoku-dev/Ryoku-on-NixOS/unstable-dev /etc/nixos/flake.nix")
+    require(child, f"updates follow {CHANNELS[args.channel]}",
+            f"sudo grep -q 'Ryoku-dev/Ryoku-on-NixOS/{CHANNELS[args.channel]}\"' /etc/nixos/flake.nix")
     run(child, "timeout 180 systemctl is-system-running --wait", 200)
     require(child, "graphical login",
             "systemctl is-active graphical.target && systemctl is-active display-manager.service")
@@ -122,6 +127,7 @@ def main():
     parser.add_argument("--iso", required=True)
     parser.add_argument("--pin", required=True)
     parser.add_argument("--work", required=True)
+    parser.add_argument("--channel", default="testing", choices=CHANNELS)
     parser.add_argument("--kernel", default="default", choices=("default", "latest", "zen"))
     parser.add_argument("--timeout", type=int, default=2 * 3600, help="install timeout in seconds")
     parser.add_argument("--boot-timeout", type=int, default=600)

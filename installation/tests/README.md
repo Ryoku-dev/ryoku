@@ -54,7 +54,8 @@ demand); see `docs/updates.md` for the delivery contract they guard.
 
 - `install-vm-nixos.py --iso <universal-iso> --pin <file> --work <dir>` installs
   NixOS from the universal image with this checkout's NixOS steps and the
-  Ryoku-on-NixOS version named in the pin. It boots the target, logs in over the
+  Ryoku-on-NixOS version named in the pin. `--channel stable` treats the image as
+  a stable one. It boots the target, logs in over the
   serial console, and checks the locked versions and the graphical login.
   `nixos-pin.yml` runs it before it publishes a version. It needs KVM, 12 GiB of
   memory and about 25 GiB of disk; the live image downloads everything.

@@ -76,18 +76,22 @@ func TestUniversalBridgeInstallsEveryOfferedPair(t *testing.T) {
 	}
 }
 
-func TestUniversalStableImageLeavesOutNixOS(t *testing.T) {
+func TestStableImageOffersNixOSOnceItIsPublished(t *testing.T) {
 	h := universalHarness(t)
 	stamp := filepath.Join(filepath.Dir(variantMarkerPath), ".payload")
 	if err := os.WriteFile(stamp, []byte("channel=stable\nmode=online\n"), 0o644); err != nil {
 		t.Fatal(err)
 	}
-	targets := h.facts(t).Targets
-	if len(targets) != 5 || slices.ContainsFunc(targets, func(t onlineTarget) bool { return t.Variant == variantNixOS }) {
-		t.Fatalf("stable image offers %v", targets)
-	}
-	if _, ok := findTarget("nixos-default"); ok {
-		t.Fatal("stable image accepts a NixOS target")
+	published, old := false, probeStableNixOS
+	t.Cleanup(func() { probeStableNixOS = old; stableNixOS.Store(false) })
+	probeStableNixOS = func() bool { return published }
+	for _, published = range []bool{false, true} {
+		targets := h.facts(t).Targets
+		offered := slices.ContainsFunc(targets, func(t onlineTarget) bool { return t.Variant == variantNixOS })
+		_, accepted := findTarget("nixos-default")
+		if offered != published || accepted != published || len(targets) < 5 {
+			t.Fatalf("published=%v: stable image offers %v", published, targets)
+		}
 	}
 }
 

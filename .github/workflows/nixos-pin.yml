@@ -3,8 +3,10 @@ name: Test and publish the NixOS version
 # The universal image installs the NixOS version named by a signed file on
 # iso.ryoku.dev. When Ryoku-on-NixOS moves, this installs its new commit in a
 # VM and publishes that file only if the result boots. A failure leaves the old
-# version in place and tells the CI channel. The schedule and the manual run
-# start working once this file is on the default branch; until then pushes do it.
+# version in place and tells the CI channel. Testing images follow unstable-dev
+# there. Stable images follow main once it carries 2.0, and offer NixOS from
+# the first version published here. The schedule and the manual run start
+# working once this file is on the default branch; until then pushes do it.
 on:
   push:
     branches: [unstable-dev]
@@ -22,26 +24,23 @@ concurrency:
 
 env:
   PORT: Ryoku-dev/Ryoku-on-NixOS
-  # The image reads the same name: installation/iso/online/nixos.sh.
-  PIN: nixos-testing-1.pin.asc
-  FAILED: nixos-testing-1.failed
 
 jobs:
   check:
-    name: Look for a new version
+    name: Look for new versions
     # Ryoku-on-NixOS receives a copy of this file and has nothing to publish.
     if: github.repository == 'Ryoku-dev/ryoku'
     runs-on: ubuntu-latest
     timeout-minutes: 10
     outputs:
-      revision: ${{ steps.find.outputs.revision }}
+      versions: ${{ steps.find.outputs.versions }}
     steps:
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
       - name: Install rclone
         run: curl -fsSL https://rclone.org/install.sh | sudo bash
-      - name: Compare with the published version
+      - name: Compare with the published versions
         id: find
         env:
           R2_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
@@ -51,25 +50,43 @@ jobs:
         run: |
           set -euo pipefail
           ./bin/ryoku-r2-config
-          revision=$(git ls-remote "https://github.com/$PORT" refs/heads/unstable-dev | cut -f1)
-          [[ $revision =~ ^[0-9a-f]{40}$ ]] || { echo "::error::Could not read the newest $PORT commit"; exit 1; }
-          # Cloudflare rejects hosted runners on the public URL.
-          if rclone cat "Ryoku:$R2_BUCKET/$PIN" | grep -Fxq "revision=$revision"; then
-            echo "::notice::$revision is already published"
-          elif [[ $GITHUB_EVENT_NAME == push && $(rclone cat "Ryoku:$R2_BUCKET/$FAILED" || true) == "$revision" ]]; then
-            echo "::notice::$revision already failed. Re-run that job to try it again."
-          else
-            echo "revision=$revision" >>"$GITHUB_OUTPUT"
-          fi
+          raw=https://raw.githubusercontent.com/$PORT
+          versions=()
+          for pair in testing:unstable-dev stable:main; do
+            channel=${pair%:*} branch=${pair#*:}
+            revision=$(git ls-remote "https://github.com/$PORT" "refs/heads/$branch" | cut -f1)
+            [[ $revision =~ ^[0-9a-f]{40}$ ]] || { echo "::error::Could not read the newest $branch commit of $PORT"; exit 1; }
+            version=$(curl -fsS --retry 3 "$raw/$revision/VERSION")
+            # The image's NixOS steps need the 2.x installer.
+            if ((${version%%.*} < 2)); then
+              echo "::notice::$channel: $branch is still $version"
+            # Cloudflare rejects hosted runners on the public URL.
+            elif rclone cat "Ryoku:$R2_BUCKET/nixos-$channel-1.pin.asc" | grep -Fxq "revision=$revision"; then
+              echo "::notice::$channel: $revision is already published"
+            elif [[ $GITHUB_EVENT_NAME == push && $(rclone cat "Ryoku:$R2_BUCKET/nixos-$channel-1.failed" || true) == "$revision" ]]; then
+              echo "::notice::$channel: $revision already failed. Re-run that job to try it again."
+            else
+              versions+=("$(jq -cn --arg channel "$channel" --arg revision "$revision" --arg version "$version" '$ARGS.named')")
+            fi
+          done
+          echo "versions=$(printf '%s\n' "${versions[@]}" | jq -cs .)" >>"$GITHUB_OUTPUT"
 
   install:
-    name: Install it in a VM
+    name: Install the ${{ matrix.channel }} version in a VM
     needs: check
-    if: needs.check.outputs.revision != ''
+    if: needs.check.outputs.versions != '[]'
+    strategy:
+      fail-fast: false
+      matrix:
+        include: ${{ fromJSON(needs.check.outputs.versions) }}
     runs-on: ubuntu-latest
     timeout-minutes: 180
     env:
-      REVISION: ${{ needs.check.outputs.revision }}
+      CHANNEL: ${{ matrix.channel }}
+      REVISION: ${{ matrix.revision }}
+      VERSION: ${{ matrix.version }}
+      # The image reads the same name: installation/iso/online/nixos.sh.
+      PIN: nixos-${{ matrix.channel }}-1.pin.asc
     steps:
       - uses: actions/checkout@v4
         with:
@@ -99,12 +116,13 @@ jobs:
         id: install
         run: |
           bash installation/tests/ci-boot.sh installation/tests/install-vm-nixos.py \
-            --iso "$RUNNER_TEMP"/iso/*.iso --pin "$RUNNER_TEMP/nixos.pin" --work "$RUNNER_TEMP/vm"
+            --iso "$RUNNER_TEMP"/iso/*.iso --pin "$RUNNER_TEMP/nixos.pin" --work "$RUNNER_TEMP/vm" \
+            --channel "$CHANNEL"
       - name: Keep the log
         if: failure()
         uses: actions/upload-artifact@v4
         with:
-          name: nixos-install-log
+          name: nixos-install-log-${{ matrix.channel }}
           path: |
             ${{ runner.temp }}/vm/serial.log
             ${{ runner.temp }}/vm/greeter.*
@@ -134,8 +152,13 @@ jobs:
           set -euo pipefail
           curl -fsSL https://rclone.org/install.sh | sudo bash
           ./bin/ryoku-r2-config
-          rclone copy "$RUNNER_TEMP/$PIN" "Ryoku:$R2_BUCKET/" --header-upload "Cache-Control: no-cache, must-revalidate"
-          echo "::notice::The universal image now installs $REVISION"
+          # The website reads the script to know whether the stable image has NixOS.
+          jq -rn --arg version "$VERSION" --arg revision "$REVISION" \
+            '"window.RYOKU_NIXOS_RELEASE = \($ARGS.named);"' >"$RUNNER_TEMP/nixos-$CHANNEL.js"
+          for file in "$PIN" "nixos-$CHANNEL.js"; do
+            rclone copy "$RUNNER_TEMP/$file" "Ryoku:$R2_BUCKET/" --header-upload "Cache-Control: no-cache, must-revalidate"
+          done
+          echo "::notice::The universal $CHANNEL image now installs $REVISION"
       - name: Remember the failed version
         if: failure() && steps.install.outcome == 'failure'
         continue-on-error: true
@@ -147,7 +170,7 @@ jobs:
         run: |
           command -v rclone >/dev/null || curl -fsSL https://rclone.org/install.sh | sudo bash
           ./bin/ryoku-r2-config
-          rclone rcat "Ryoku:$R2_BUCKET/$FAILED" <<<"$REVISION"
+          rclone rcat "Ryoku:$R2_BUCKET/nixos-$CHANNEL-1.failed" <<<"$REVISION"
       - name: Tell the CI channel
         if: failure()
         continue-on-error: true

@@ -75,17 +75,23 @@ partitioning. It leaves any existing swap devices alone and releases the
 store when the installer exits.
 The other targets retain their own partitioning and account options.
 
-The image asks `iso.ryoku.dev` which Ryoku-on-NixOS version to install, so a
+A testing image asks `iso.ryoku.dev` which Ryoku-on-NixOS version to install, so a
 fix there also reaches images that are already on a USB stick. `nixos-pin.yml`
 installs each new `unstable-dev` commit in a VM from the newest universal
 image, boots the result, then signs and publishes
 `stable/nixos-testing-1.pin.asc`. A commit that fails is not published, and the
 CI channel gets a message. The image checks the signature against the Ryoku
 release key. Without a network answer, with a bad signature or with an older
-date, it installs the version in `online/nixos.pin`.
+date, it installs the version in `online/nixos-testing.pin`.
+
+A stable image works the same way with `stable/nixos-stable-1.pin.asc` and
+Ryoku-on-NixOS `main`. The workflow skips `main` until its `VERSION` is 2.0, and
+the installer offers NixOS on a stable image only when that file exists. So
+NixOS appears on its own, also on stable images that are already out.
+`stable/nixos-stable.js` tells the website the same.
 
 - **Refresh the built-in version:** copy the published file's three lines into
-  `online/nixos.pin`. Images built from then on carry it.
+  `online/nixos-<channel>.pin`. Images built from then on carry it.
 - **Change the arguments `online/nixos.sh` passes to the NixOS installer:** raise
   the number in the file name there and in `nixos-pin.yml`. Older images keep
   the last version that works with them.
@@ -94,7 +100,7 @@ date, it installs the version in `online/nixos.pin`.
 
 A testing build follows the testing package repositories and the NixOS
 `unstable-dev` track. A stable build follows the stable repositories and
-leaves NixOS out until Ryoku-on-NixOS `main` carries v2. The live kernel never determines the target kernel.
+the NixOS `main` track. The live kernel never determines the target kernel.
 
 ## Offline Arch and CachyOS images
 

@@ -467,7 +467,7 @@ kind_nixos_failed() {
     post("Ryoku CI"; $red; [{
       title: "NixOS install test failed",
       url: $run,
-      description: "Ryoku-on-NixOS [`\($sha[0:7])`](\($server)/Ryoku-dev/Ryoku-on-NixOS/commit/\($sha)) was not published, because its install test failed. The universal image keeps installing the last version that passed.",
+      description: "Ryoku-on-NixOS [`\($sha[0:7])`](\($server)/Ryoku-dev/Ryoku-on-NixOS/commit/\($sha)) was not published, because its install test failed. Nothing changes for users until a version passes.",
       footer: {text: "Open the run for the failing step"},
       timestamp: (now | todateiso8601) }])
     | fit'

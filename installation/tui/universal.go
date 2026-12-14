@@ -1,10 +1,15 @@
 package main
 
 import (
+	"context"
 	"fmt"
+	"os"
+	"os/exec"
 	"path/filepath"
 	"slices"
 	"strings"
+	"sync/atomic"
+	"time"
 
 	"ryoku-i18n"
 	installerplan "ryoku-installerplan"
@@ -37,16 +42,39 @@ func onlineTargets() []onlineTarget {
 	add(variantCachyOS, "linux-cachyos", "CachyOS", "CachyOS", "CachyOS kernel and tuning")
 	add(variantVoid, "linux", "Void Linux", "Linux", "Stock Void kernel with runit")
 	add(variantVoid, "linux-cachyos", "Void Linux", "CachyOS", "Enables UniversalRepository updates, retains the stock kernel")
-	// Stable images leave NixOS out until Ryoku-on-NixOS main carries v2.
-	// installation/iso/online/nixos.sh refuses the same combination.
-	stamp := readTrim(filepath.Join(filepath.Dir(variantMarkerPath), ".payload"))
-	if slices.Contains(strings.Split(stamp, "\n"), "channel=stable") {
+	if stableImage() && !stableNixOS.Load() {
 		return targets
 	}
 	add(variantNixOS, "default", "NixOS", "Default", "NixOS default kernel, whole disk only")
 	add(variantNixOS, "latest", "NixOS", "Latest", "Latest NixOS kernel, whole disk only")
 	add(variantNixOS, "zen", "NixOS", "Zen", "Zen kernel, whole disk only")
 	return targets
+}
+
+func stableImage() bool {
+	stamp := readTrim(filepath.Join(filepath.Dir(variantMarkerPath), ".payload"))
+	return slices.Contains(strings.Split(stamp, "\n"), "channel=stable")
+}
+
+// A stable image offers NixOS only once CI has published a tested stable
+// version. nixos.sh looks for it and checks its signature.
+var (
+	stableNixOS      atomic.Bool
+	probeStableNixOS = func() bool {
+		ctx, cancel := context.WithTimeout(context.Background(), 8*time.Second)
+		defer cancel()
+		repo := filepath.Dir(variantMarkerPath)
+		cmd := exec.CommandContext(ctx, filepath.Join(repo, "installation/iso/online/nixos.sh"), "available")
+		cmd.Env = append(os.Environ(), "RYOKU_REPO="+repo)
+		cmd.WaitDelay = time.Second
+		return cmd.Run() == nil
+	}
+)
+
+func (m model) refreshNixOS() {
+	if m.universal() && m.netOnline && stableImage() && !stableNixOS.Load() {
+		stableNixOS.Store(probeStableNixOS())
+	}
 }
 
 func findTarget(id string) (onlineTarget, bool) {
