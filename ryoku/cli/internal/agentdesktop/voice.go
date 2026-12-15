@@ -47,9 +47,10 @@ type voiceRun struct {
 }
 
 var voiceExamples = []string{
-	"open firefox", "switch to terminal", "close window", "workspace 3", "full screen",
-	"volume 40", "louder", "mute", "pause", "next song", "play daft punk", "brightness up",
-	"scroll down", "page up", "click save", "copy", "paste", "undo", "new tab", "press control shift t",
+	"open firefox", "switch to terminal", "click save", "show numbers", "show grid", "workspace 3",
+	"volume 40", "mute", "next song", "scroll down", "do not disturb on", "bluetooth off",
+	"close window", "full screen", "louder", "pause", "play daft punk", "brightness up",
+	"page up", "copy", "paste", "undo", "new tab", "press control shift t", "airplane mode on",
 	"type hello there", "lock the screen", "next wallpaper", "open downloads", "open wi-fi settings",
 	"ask ryoni what is using my memory",
 }
@@ -430,6 +431,15 @@ var voiceRules = []voiceRule{
 	{pattern: regexp.MustCompile(`^(what can i say|help|voice commands|show commands)$`), run: say("Try: %s.", strings.Join(voiceExamples[:12], ", "))},
 	{pattern: regexp.MustCompile(`^(cancel|never ?mind|nothing|stop listening)$`), run: say("Okay")},
 	{pattern: regexp.MustCompile(`^(?:ask )?ryoni (.+)$`), free: true},
+	{pattern: regexp.MustCompile(`^show (?:numbers|labels|tags)$`), run: showNumbers},
+	{pattern: regexp.MustCompile(`^show (?:mouse )?grid$`), run: showGrid},
+	{pattern: regexp.MustCompile(`^hide (?:numbers|labels|tags|(?:mouse )?grid)$`), run: hideVoiceMarks},
+	// "press 5" stays a key press
+	{pattern: regexp.MustCompile(`^(?:(double click|right click|click|tap|choose|pick) )?(?:number )?(\d+)$`), run: pickMark},
+	onOffRule(`(?:wi-?fi|wireless)`, "Wi-Fi", "network.wifi"),
+	onOffRule(`bluetooth`, "Bluetooth", "network.bluetooth"),
+	onOffRule(`(?:do not disturb|dnd)(?: mode)?`, "Do Not Disturb", "notifications.dnd"),
+	onOffRule(`(?:airplane|aeroplane|flight) mode`, "Airplane mode", "network.wifi", "network.bluetooth"),
 	{pattern: regexp.MustCompile(`^new tab$`), run: keys("ctrl+t", "New tab")},
 	{pattern: regexp.MustCompile(`^close tab$`), run: keys("ctrl+w", "Closed the tab")},
 	{pattern: regexp.MustCompile(`^(reopen|restore) tab$`), run: keys("ctrl+shift+t", "Reopened the tab")},
@@ -496,6 +506,9 @@ var voiceRules = []voiceRule{
 	{pattern: regexp.MustCompile(`^(volume up|louder|turn it up|turn up|raise volume)$`), run: stepVolume(10)},
 	{pattern: regexp.MustCompile(`^(volume down|quieter|softer|turn it down|turn down|lower volume)$`), run: stepVolume(-10)},
 	{pattern: regexp.MustCompile(`^(very loud|max volume|full volume)$`), run: stepVolume(200)},
+	{pattern: regexp.MustCompile(`^(very quiet|min volume|minimum volume)$`), run: func(ctx context.Context, v *voiceRun, _ []string) (string, error) {
+		return setVolume(ctx, v, 10)
+	}},
 	{pattern: regexp.MustCompile(`^(mute|silence)(?: sound| audio| volume)?$`), run: func(ctx context.Context, v *voiceRun, _ []string) (string, error) {
 		_, err := v.run(ctx, "audio.mute", "on")
 		return "Muted", err
@@ -523,10 +536,6 @@ var voiceRules = []voiceRule{
 	{pattern: regexp.MustCompile(`^(?:next|new|change)(?: the)? wallpaper$`), run: func(ctx context.Context, v *voiceRun, _ []string) (string, error) {
 		_, err := v.run(ctx, "wallpaper.next")
 		return "New wallpaper", err
-	}},
-	{pattern: regexp.MustCompile(`^(?:wi-?fi|wireless) (on|off)$`), run: func(ctx context.Context, v *voiceRun, m []string) (string, error) {
-		_, err := v.run(ctx, "network.wifi", m[1])
-		return "Wi-Fi " + m[1], err
 	}},
 	{pattern: regexp.MustCompile(`^(power saver|balanced|performance)(?: mode)?$`), run: func(ctx context.Context, v *voiceRun, m []string) (string, error) {
 		_, err := v.run(ctx, "power.profile", strings.ReplaceAll(m[1], " ", "-"))
@@ -563,6 +572,28 @@ var voiceRules = []voiceRule{
 		return pressSpoken(ctx, v, []string{m[0], m[1], "", times})
 	}},
 	{pattern: regexp.MustCompile(`^(?:click|press|tap|select) (.+)$`), free: true, run: clickLabel},
+}
+
+// onOffRule hears "bluetooth off", "turn off bluetooth" and "turn bluetooth
+// off". Airplane mode turns its radios the other way.
+func onOffRule(name, label string, ops ...string) voiceRule {
+	pattern := regexp.MustCompile(`^(?:turn |switch )?(?:(on|off) )?` + name + `(?: (on|off))?$`)
+	return voiceRule{pattern: pattern, run: func(ctx context.Context, v *voiceRun, m []string) (string, error) {
+		state := m[1] + m[2]
+		if state != "on" && state != "off" {
+			return "", fmt.Errorf("say %s on or %s off", strings.ToLower(label), strings.ToLower(label))
+		}
+		radio := state
+		if label == "Airplane mode" {
+			radio = map[string]string{"on": "off", "off": "on"}[state]
+		}
+		for _, op := range ops {
+			if _, err := v.run(ctx, op, radio); err != nil {
+				return "", err
+			}
+		}
+		return label + " " + state, nil
+	}}
 }
 
 // handleVoice runs what was heard and says what happened. Ryoni gets the

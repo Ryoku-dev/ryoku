@@ -105,13 +105,26 @@ start and end of listening; both are cues in Settings → Sounds.
 
 `ryoku agent voice` tries three things in order. Its own grammar covers apps,
 windows, workspaces, folders, settings pages, media, volume, brightness, tabs,
-scrolling, editing keys, typing and clicking a control by its name. With a
+scrolling, editing keys, typing, clicking a control by its name, and turning
+Wi-Fi, Bluetooth, Do Not Disturb and airplane mode on or off. With a
 TypeSafe key in the keyring (`ryoku agent key set typesafe --ask`), the Jev
 decision model then matches other ways of saying a command, or picks the
 focused window's control, in well under a second. Anything left goes to the
 Ryoni bot the owner last used, through the engine's `voice-ask` operation, when
 `ask_ryoni` is on. Commands spoken by the owner run without the computer-use
 opt-in, since the owner is the one asking.
+
+A control with no name to say can be reached by number. "Show numbers" puts a
+keycap on every control of the focused window that its accessibility tree
+lists; "click 4", or just "4", clicks it, and "double click 4" or "right click
+4" use the pointer. "Show grid" covers the focused display with a numbered
+three by three grid, for apps with no accessibility tree: a number looks closer
+at that cell, and "click" and a number clicks its middle. "Hide numbers" clears
+either. The marks are drawn by the shell's `voicemarks` target and take no
+input, so the pointer and keyboard still reach the app underneath. Each control
+is numbered at the box its app reports; GTK 4 boxes can sit a little up and to
+the left of what is drawn, and clicking by number still runs the control's own
+action.
 
 A missing `enabled` key means off; an explicit saved choice survives updates.
 The toggle updates the running engine and the shell's status together, and

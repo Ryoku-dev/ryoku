@@ -73,6 +73,8 @@ type uiRef struct {
 	Bus  string          `json:"bus"`
 	Path dbus.ObjectPath `json:"path"`
 	Box  []int           `json:"box,omitempty"`
+	// x, y, width and height in global logical pixels, for voice marks
+	Area []int `json:"area,omitempty"`
 }
 
 type uiSnapshot struct {
@@ -319,11 +321,15 @@ func snapshotUI(ctx context.Context, client *wm.Client, windowID string) (uiSnap
 			if role != "password text" && (states[stateEditable] || role == "entry" || role == "combo box" || role == "spin button") {
 				el.Value = node.text(ctx)
 			}
+			var area []int
 			if box, ok := node.extents(ctx, coordWindow); ok {
 				el.Box = toShot(box)
+				if window.Placed {
+					area = []int{box[0] + window.X, box[1] + window.Y, box[2], box[3]}
+				}
 			}
 			snap.Elements = append(snap.Elements, el)
-			snap.Refs[el.Ref] = uiRef{Bus: node.bus, Path: node.path, Box: el.Box}
+			snap.Refs[el.Ref] = uiRef{Bus: node.bus, Path: node.path, Box: el.Box, Area: area}
 		}
 		for _, child := range node.children(ctx) {
 			walk(child, depth+1)

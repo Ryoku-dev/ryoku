@@ -74,6 +74,10 @@ ShellRoot {
     Component { id: web; AskBar { screen: probe.screen; active: true; mode: "web" } }
     Component { id: clipboard; ClipboardPanel { screen: probe.screen; active: true } }
     Component { id: dictation; DictationSurface {} }
+    Component { id: voiceNumbers; VoiceMarks { marks: ({ output: "", marks: [
+        { n: 1, x: 40, y: 40, w: 120, h: 40 }, { n: 12, x: 180, y: 40, w: 160, h: 40 }, { n: 104, x: 40, y: 120, w: 24, h: 24 }] }) } }
+    Component { id: voiceGrid; VoiceMarks { marks: ({ output: "", grid: true, marks: [1, 2, 3, 4, 5, 6, 7, 8, 9].map(n => (
+        { n: n, x: ((n - 1) % 3) * 480, y: Math.floor((n - 1) / 3) * 300, w: 480, h: 300 })) }) } }
     Component { id: osdVolume; Level {} }
     Component { id: osdLayout; Level { kind: "keyboard"; words: "English (US, international)"; icon: "input-keyboard" } }
     Component {
@@ -197,6 +201,7 @@ ShellRoot {
             text: "find the biggest files in my downloads folder and tell me what they are" } },
         { name: "dictation-reply", component: dictation, act: () => Dictation.frame = { state: "idle", action: "control", replyOk: true,
             reply: "Your Downloads folder holds 41 GB. The biggest files are two Fedora disk images and a 9 GB screen recording from Tuesday." } },
+        { name: "voice-numbers", component: voiceNumbers }, { name: "voice-grid", component: voiceGrid },
         { name: "osd-volume", component: osdVolume, least: 1 }, { name: "osd-layout", component: osdLayout, least: 1 },
         { name: "notifications", component: notes }, { name: "desktop-menu", component: desktopMenu },
         { name: "inspector", component: inspector }, { name: "inspector-music", component: inspectorMusic },

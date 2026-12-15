@@ -239,6 +239,7 @@ Scope {
         activeAsync: Dictation.active
         DictationSurface {}
     }
+    VoiceMarks {}
 
 
     // The administrator password card: the selected polkit contribution, else
@@ -912,6 +913,12 @@ Scope {
     BusIpcHandler {
         target: "keep-awake"
         function toggle(): void { Toggles.toggleCaffeine(); }
+    }
+
+    // `ryoku-shell ipc call dnd set on|off`, for voice and agents
+    BusIpcHandler {
+        target: "dnd"
+        function set(state: string): void { Flags.dnd = state === "on"; }
     }
 
     // Game mode's compositor and WiFi tuning lives outside the shell, same shape

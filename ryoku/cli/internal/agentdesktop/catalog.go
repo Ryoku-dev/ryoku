@@ -160,6 +160,8 @@ var catalog = []operation{
 		choices("profile", "power-saver", "balanced", "performance")),
 	commandOperation("network.status", "Read network device status", read, "nmcli", []string{"--terse", "device", "status"}),
 	commandOperation("network.wifi", "Turn the Wi-Fi radio on or off", confirm, "nmcli", []string{"radio", "wifi"}, onOff),
+	commandOperation("network.bluetooth", "Turn Bluetooth on or off", confirm, "ryoku-bluetooth-power", nil, onOff),
+	commandOperation("notifications.dnd", "Turn Do Not Disturb on or off", change, "ryoku-shell", []string{"ipc", "call", "dnd", "set"}, onOff),
 	commandOperation("session.lock-status", "Read whether the session is locked", read, "ryoku-shell", []string{"lock", "status"}),
 	commandOperation("session.lock-themes", "List Ryoku lock-screen themes", read, "ryoku-hub", []string{"lock", "list"}),
 	commandOperation("session.lock", "Lock the session", confirm, "ryoku-shell", []string{"lock"}),

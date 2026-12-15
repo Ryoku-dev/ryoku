@@ -62,6 +62,12 @@ var jevCommands = map[string]string{
 	"paste": "Paste what was copied", "cut": "Cut the selection", "undo": "Undo the last change",
 	"redo": "Redo what was undone", "select all": "Select everything", "save": "Save the file or document",
 	"new line": "Start a new line", "help": "Ask what voice commands exist",
+	"show numbers": "Put a number on every button and field to click it by number",
+	"show grid":    "Put a numbered grid over the screen to click any spot", "hide numbers": "Remove the numbers or grid",
+	"bluetooth on": "Turn Bluetooth on", "bluetooth off": "Turn Bluetooth off",
+	"do not disturb on": "Silence notifications", "do not disturb off": "Let notifications through again",
+	"airplane mode on": "Turn off every radio", "airplane mode off": "Turn the radios back on",
+	"wifi on": "Turn Wi-Fi on", "wifi off": "Turn Wi-Fi off", "very quiet": "Make the sound very quiet",
 }
 
 // jevKey reads the key only when one was saved, so a locked keyring never
