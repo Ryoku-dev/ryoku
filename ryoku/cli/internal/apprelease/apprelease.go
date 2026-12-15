@@ -28,6 +28,10 @@ type App struct {
 // UnstableLine is the branch every app builds its prereleases from.
 const UnstableLine = "unstable-dev"
 
+// RyoManagerSoftwareVersion is the first build whose window can start
+// without a working EGL display. Doctor must not install an earlier release.
+const RyoManagerSoftwareVersion = "0.5.2"
+
 var (
 	Ryotunes = App{
 		Name: "ryotunes", DisplayName: "Ryotunes", Repo: "ryoku-dev/ryotunes",
@@ -39,6 +43,10 @@ var (
 	Ryoport = App{
 		Name: "ryoport", DisplayName: "Ryoport", Repo: "ryoku-dev/ryoport",
 		Binary: "/usr/bin/ryoport", LegacyOwner: "ryoku-desktop",
+	}
+	RyoManager = App{
+		Name: "ryomanager", DisplayName: "RyoManager", Repo: "ryoku-dev/ryomanager",
+		Binary: "/usr/bin/ryomanager",
 	}
 )
 
@@ -101,6 +109,10 @@ func (a App) validate() error {
 	case a.Name == "ryoport" && a.DisplayName == "Ryoport" &&
 		a.Repo == "ryoku-dev/ryoport" && a.Epoch == "" && a.Binary == "/usr/bin/ryoport" &&
 		a.LegacyOwner == "ryoku-desktop":
+		return nil
+	case a.Name == "ryomanager" && a.DisplayName == "RyoManager" &&
+		a.Repo == "ryoku-dev/ryomanager" && a.Epoch == "" && a.Binary == "/usr/bin/ryomanager" &&
+		a.LegacyOwner == "":
 		return nil
 	default:
 		return fmt.Errorf("unsupported app release configuration for %q", a.Name)

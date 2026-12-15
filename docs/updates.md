@@ -185,6 +185,14 @@ with the rest of the Ryoku package set. Ryotunes keeps epoch 1, so a normal
 package upgrade replaces its v1 files, including the old QML client. Quit and
 reopen a running player to start the new version.
 
+During `ryoku update`, Doctor restores a missing RyoManager package or updates
+builds older than 0.5.2. These can open blank when WebKit fails to create an
+EGL display. Doctor uses the configured Ryoku repository. If its package list
+is behind on an Arch or CachyOS source checkout, Doctor uses the verified
+RyoManager release for that checkout's channel. Run
+`ryoku doctor --only ryomanager-renderer` to repeat just this repair. Close
+any open RyoManager window and reopen it to start the updated app.
+
 In Ryoku Hub, open **Apps → Ryoku apps** and choose **Install** or
 **Update**. Once the inventory confirms installation, the switch controls
 visibility in app search. Removing an optional app leaves its settings and

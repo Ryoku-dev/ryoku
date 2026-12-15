@@ -42,7 +42,7 @@ func writeReport(override string, findings []finding) (string, error) {
 // are otherwise absent from a report a maintainer reads.
 var diagnosticPackages = []string{
 	"ryoku-desktop", "ryoku", "ryoku-shell", "ryoku-hub", "ryoku-blobs",
-	"quickshell",
+	"quickshell", "ryomanager",
 	"qt6-base", "qt6-declarative", "qt6-wayland",
 	"pipewire", "wireplumber", "nvidia-utils", "mesa", "limine", "snapper",
 }

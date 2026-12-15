@@ -64,6 +64,9 @@ const (
 )
 
 func validTag(app App, tag string) bool {
+	if app.Name == RyoManager.Name {
+		return tagRe.MatchString(tag) && !tagAfter("v"+RyoManagerSoftwareVersion, tag)
+	}
 	if app.Name == Ryoni.Name {
 		// The previous app's vX.Y.Z tags remain downloadable.
 		version, ok := strings.CutPrefix(tag, "ryoni-")
@@ -73,7 +76,10 @@ func validTag(app App, tag string) bool {
 }
 
 func validPkgrel(app App, pkgrel string) bool {
-	return pkgRelRe.MatchString(pkgrel) && (app.Name != Ryoport.Name || pkgrel == "1")
+	if app.Name == Ryoport.Name || app.Name == RyoManager.Name {
+		return pkgrel == "1"
+	}
+	return pkgRelRe.MatchString(pkgrel)
 }
 
 // pkgVer strips the release prefix after validTag has checked the app's tag.
