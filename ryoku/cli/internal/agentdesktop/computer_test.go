@@ -63,6 +63,22 @@ func TestVoiceStepsAndTasks(t *testing.T) {
 	}
 }
 
+// "show me where X is" circles X with no agent in between; a step that names
+// a thing keeps the rest of the sentence, so "save and close" never closes.
+func TestShowWhereIsHeard(t *testing.T) {
+	for said, want := range map[string]string{"show me where the search box is": "search box",
+		"where is the post button": "post button", "point at the blue Post button": "blue Post button"} {
+		rule, m, ok := findVoiceRule(said)
+		if !ok || rule.run == nil || m[len(m)-1] != want {
+			t.Errorf("%q -> %q, %v", said, m, ok)
+		}
+	}
+	got := voiceSteps("Open Firefox and show me where the save and close button is")
+	if !slices.Equal(got, []string{"Open Firefox", "show me where the save and close button is"}) {
+		t.Errorf("steps = %q", got)
+	}
+}
+
 func TestVoiceBabbleIsNotACommand(t *testing.T) {
 	if !babble("Stop listening. Runny brown, brownie brown, brownie brown, brownie brown, brownie brown, runny.") {
 		t.Error("a model's loop over noise must not run")

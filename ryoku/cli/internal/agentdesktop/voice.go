@@ -45,6 +45,8 @@ type voiceRule struct {
 	free bool
 	// "cancel" and "that's all" end the conversation
 	ends bool
+	// the thing named keeps the capitals it was said with ("the Post button")
+	asSaid bool
 }
 
 type voiceRun struct {
@@ -588,6 +590,8 @@ var voiceRules = []voiceRule{
 	{pattern: regexp.MustCompile(`^(?:workspace|desktop) (\d+)$`), run: func(ctx context.Context, v *voiceRun, m []string) (string, error) {
 		return focusWindow(ctx, v, []string{m[0], "", "workspace " + m[1]})
 	}},
+	{pattern: regexp.MustCompile(`^(?:(?:show|tell) me )?where(?: is| are|s)? (?:the )?(.+?)(?: is| are)?$`), free: true, asSaid: true, run: showWhere},
+	{pattern: regexp.MustCompile(`^(?:point (?:at|to)|circle|highlight) (?:the )?(.+)$`), free: true, asSaid: true, run: showWhere},
 	{pattern: regexp.MustCompile(`^(open|launch|start|run|show) (.+)$`), free: true, run: openThing},
 	{pattern: regexp.MustCompile(`^(switch to|go to|focus|bring up) (.+)$`), free: true, run: focusWindow},
 	{pattern: regexp.MustCompile(`^(close|quit|exit)(?: (.+))?$`), free: true, run: closeWindow},
@@ -816,6 +820,13 @@ func voiceSteps(heard string) []string {
 	if len(parts) < 2 || keepsAnd(heard) {
 		return nil
 	}
+	for i, part := range parts {
+		// a step that names a thing keeps the rest: "save and close" is a name
+		if i > 0 && keepsAnd(part) {
+			parts = append(parts[:i], strings.Join(parts[i:], " and "))
+			break
+		}
+	}
 	for _, part := range parts {
 		if rule, _, ok := findVoiceRule(part); !ok || rule.run == nil {
 			return nil
@@ -832,6 +843,9 @@ func voiceTask(heard string, rule voiceRule) bool {
 
 // keepsAnd: text, a song or a button name may hold "and" ("Save and Close")
 func keepsAnd(heard string) bool {
+	if rule, _, ok := matchVoiceRule(heard, normalizeSpeech(heard, true), normalizeSpeech(heard, false)); ok && rule.asSaid {
+		return true
+	}
 	lead := strings.Fields(normalizeSpeech(heard, false))
 	return len(lead) > 0 && (slices.Contains(textLeads, lead[0]) ||
 		slices.Contains([]string{"play", "click", "press", "tap", "select"}, lead[0]))
@@ -876,6 +890,24 @@ func babble(heard string) bool {
 	return false
 }
 
+// showWhere circles what the owner asked about, as Skydive points: Jev
+// finds it in a fresh screenshot and the overlay draws round it, with no
+// agent in between.
+func showWhere(ctx context.Context, v *voiceRun, m []string) (string, error) {
+	v.op = "ui.locate"
+	out, err := locateOnScreen(ctx, []string{m[len(m)-1]})
+	if err != nil {
+		return "", err
+	}
+	var spot screenSpot
+	if err := json.Unmarshal([]byte(out), &spot); err != nil {
+		return "", err
+	}
+	b := spot.Box
+	_, err = annotate(ctx, []string{"circle", strconv.Itoa(b[0]), strconv.Itoa(b[1]), strconv.Itoa(b[2] - b[0]), strconv.Itoa(b[3] - b[1]), ""})
+	return "Here", err
+}
+
 func (v *voiceRun) launched(id string) {
 	if isBrowser(id) {
 		v.browser = id
@@ -906,6 +938,11 @@ func matchVoiceRule(heard, words, plain string) (voiceRule, []string, bool) {
 			// dictated text keeps its own case, punctuation and small words
 			if said := spokenAfter(heard, m); said != "" {
 				m[len(m)-1] = said
+			}
+			if last := m[len(m)-1]; rule.asSaid {
+				if at := strings.Index(strings.ToLower(heard), strings.ToLower(last)); at >= 0 {
+					m[len(m)-1] = heard[at : at+len(last)]
+				}
 			}
 		}
 		return rule, m, true
