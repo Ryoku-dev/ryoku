@@ -19,13 +19,16 @@ import (
 
 const downloadUnavailable = "Open Downloads in Super + K on your computer and try again."
 
+const maxDownloads = 80
+
 type kitDownload struct {
-	ID    string `json:"id"`
-	Name  string `json:"name"`
-	State string `json:"state"`
-	Size  int64  `json:"size"`
-	Done  int64  `json:"done"`
-	Speed int64  `json:"speed"`
+	ID    string    `json:"id"`
+	Name  string    `json:"name"`
+	State string    `json:"state"`
+	Size  int64     `json:"size"`
+	Done  int64     `json:"done"`
+	Speed int64     `json:"speed"`
+	File  *transfer `json:"file,omitempty"`
 }
 
 func ryoget(ctx context.Context, method string, params, result any) error {
@@ -72,10 +75,11 @@ func ryoget(ctx context.Context, method string, params, result any) error {
 
 type desktopJob struct {
 	ID, Title, Name, State, Created string
+	Path, Dir, Finished             string
 	Size, Done, Speed               int64
 }
 
-func downloadList(ctx context.Context) ([]kitDownload, error) {
+func downloadList(ctx context.Context) ([]desktopJob, error) {
 	var snapshot struct{ Tasks []desktopJob }
 	if err := ryoget(ctx, "hello", map[string]any{"client": "hub", "version": 1}, &snapshot); err != nil {
 		return nil, err
@@ -97,18 +101,8 @@ func downloadList(ctx context.Context) ([]kitDownload, error) {
 		}
 		return strings.Compare(j.Created, i.Created)
 	})
-	out := make([]kitDownload, 0, min(80, len(tasks)))
-	for _, t := range tasks {
-		if t.ID == "" {
-			continue
-		}
-		name := musicLabel(t.Name, musicLabel(t.Title, "Download"))
-		out = append(out, kitDownload{t.ID, name, t.State, t.Size, t.Done, t.Speed})
-		if len(out) == 80 {
-			break
-		}
-	}
-	return out, nil
+	tasks = slices.DeleteFunc(tasks, func(t desktopJob) bool { return t.ID == "" })
+	return tasks[:min(maxDownloads, len(tasks))], nil
 }
 
 func (s Service) kitDownloads(w http.ResponseWriter, r *http.Request, st state, id string) {
@@ -117,10 +111,19 @@ func (s Service) kitDownloads(w http.ResponseWriter, r *http.Request, st state, 
 		fail(w, 503, downloadUnavailable)
 		return
 	}
-	for i := range tasks {
-		tasks[i].ID = kitID(st.Keys[id], "job", tasks[i].ID)
+	allowed := downloads
+	out := make([]kitDownload, 0, len(tasks))
+	for _, t := range tasks {
+		name := musicLabel(t.Name, musicLabel(t.Title, "Download"))
+		row := kitDownload{ID: kitID(st.Keys[id], "job", t.ID), Name: name, State: t.State, Size: t.Size, Done: t.Done, Speed: t.Speed}
+		if f, offer := st.downloadOffer(id, t); f != nil {
+			row.File = offer
+			allowed = downloadFiles
+			f.Close()
+		}
+		out = append(out, row)
 	}
-	s.kitResult(w, r, downloads, map[string]any{"downloads": tasks})
+	s.kitResult(w, r, allowed, map[string]any{"downloads": out})
 }
 
 func publicDownloadURL(ctx context.Context, raw string) bool {
@@ -150,7 +153,7 @@ func publicDownloadURL(ctx context.Context, raw string) bool {
 	return true
 }
 
-func (s Service) kitAdd(w http.ResponseWriter, r *http.Request, _ state, _ string) {
+func (s Service) kitAdd(w http.ResponseWriter, r *http.Request, st state, id string) {
 	var body struct{ URL string }
 	if !decode(w, r, 8192, &body) {
 		return
@@ -163,11 +166,32 @@ func (s Service) kitAdd(w http.ResponseWriter, r *http.Request, _ state, _ strin
 		fail(w, 403, "Downloads paused")
 		return
 	}
-	if err := ryoget(r.Context(), "add", map[string]string{"url": body.URL}, nil); err != nil {
+	var task struct{ ID string }
+	if err := ryoget(r.Context(), "add", map[string]string{"url": body.URL}, &task); err != nil {
 		fail(w, 503, "Ryoget couldn’t queue this link. Check Downloads in Super + K.")
 		return
 	}
-	send(w, 200, struct{}{})
+	if task.ID == "" {
+		send(w, 200, struct{}{})
+		return
+	}
+	job := kitID(st.Keys[id], "job", task.ID)
+	err := s.change(func(latest *state) error {
+		if !latest.Downloads || latest.Keys[id] != st.Keys[id] {
+			return os.ErrPermission
+		}
+		if latest.DownloadJobs == nil {
+			latest.DownloadJobs = make(map[string][]string)
+		}
+		jobs := append(latest.DownloadJobs[id], job)
+		latest.DownloadJobs[id] = jobs[max(0, len(jobs)-maxDownloads):]
+		return nil
+	})
+	if err != nil {
+		fail(w, 409, "Queued on your computer. The phone copy is unavailable.")
+		return
+	}
+	s.kitResult(w, r, downloads, map[string]string{"id": job})
 }
 
 func (s Service) kitPause(w http.ResponseWriter, r *http.Request, st state, id string) {

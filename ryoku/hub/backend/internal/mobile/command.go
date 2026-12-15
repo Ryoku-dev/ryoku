@@ -260,6 +260,7 @@ func (s Service) revoke(id string) error {
 		delete(st.Keys, id)
 		delete(st.Captures, id)
 		delete(st.Tunes, id)
+		delete(st.DownloadJobs, id)
 		st.Devices = slices.DeleteFunc(st.Devices, func(d device) bool { return d.ID == id })
 		return nil
 	})

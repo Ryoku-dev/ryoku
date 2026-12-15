@@ -70,11 +70,12 @@ type device struct {
 }
 
 type state struct {
-	Build    *apkBuild        `json:"build,omitempty"`
-	Received []receipt        `json:"received,omitempty"`
-	Latest   *clipReceipt     `json:"latest,omitempty"`
-	Networks []networkAddress `json:"networks"`
-	Loopback bool             `json:"loopback,omitempty"`
+	DownloadJobs map[string][]string `json:"downloadJobs,omitempty"`
+	Build        *apkBuild           `json:"build,omitempty"`
+	Received     []receipt           `json:"received,omitempty"`
+	Latest       *clipReceipt        `json:"latest,omitempty"`
+	Networks     []networkAddress    `json:"networks"`
+	Loopback     bool                `json:"loopback,omitempty"`
 	permissions
 	Devices  []device                 `json:"devices"`
 	Keys     map[string]string        `json:"keys"`
