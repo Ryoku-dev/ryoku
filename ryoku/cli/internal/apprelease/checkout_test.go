@@ -73,11 +73,11 @@ func TestCheckoutReleaseAvoidsLegacyPackageOwnership(t *testing.T) {
 			if scenario == "foreign" {
 				owner = "other-package"
 			}
-			if err := os.WriteFile(filepath.Join(bin, "pacman"), []byte("#!/bin/sh\n[ \"$1\" = -Qoq ] || exit 2\nprintf '%s\\n' "+owner+"\n"), 0o755); err != nil {
+			if err := os.WriteFile(filepath.Join(bin, "pacman"), []byte("#!/bin/sh\n[ \"$1\" = -Ql ] || exit 2\necho "+owner+" /usr/bin/ryoport\n"), 0o755); err != nil {
 				t.Fatal(err)
 			}
 			t.Setenv("PATH", bin+":"+os.Getenv("PATH"))
-			c.fileOwners = defaultFileOwners
+			c.fileOwners = packageOwners
 			c.legacyInstall = func(ctx context.Context, path, version string) error {
 				return installCheckoutRyoport(ctx, home, path, version, false)
 			}

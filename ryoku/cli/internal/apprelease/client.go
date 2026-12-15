@@ -47,12 +47,12 @@ type Client struct {
 
 	// System dependencies, injected so the install path is testable without
 	// pacman, sudo, or a real package on disk.
-	installedVersion func(pkg string) string                                     // pacman -Q
-	inspect          func(ctx context.Context, path string) (pkgMeta, error)     // pacman -Qip
-	install          func(ctx context.Context, path string, digest []byte) error // root-safe pacman -U
-	vercmp           func(a, b string) (int, error)                              // vercmp
-	listFiles        func(ctx context.Context, path string) ([]string, error)    // pacman -Qlpq
-	fileOwners       func(path string) []string                                  // pacman -Qoq
+	installedVersion func(pkg string) string                                      // pacman -Q
+	inspect          func(ctx context.Context, path string) (pkgMeta, error)      // pacman -Qip
+	install          func(ctx context.Context, path string, digest []byte) error  // root-safe pacman -U
+	vercmp           func(a, b string) (int, error)                               // vercmp
+	listFiles        func(ctx context.Context, path string) ([]string, error)     // pacman -Qlpq
+	fileOwners       func(context.Context, []string) (map[string][]string, error) // pacman -Ql
 	legacyInstall    func(context.Context, string, string) error
 	explicitCheckout bool
 }
@@ -89,7 +89,7 @@ func defaultClient(app App, opts Options) *Client {
 		},
 		vercmp:     defaultVercmp,
 		listFiles:  defaultListFiles,
-		fileOwners: defaultFileOwners,
+		fileOwners: packageOwners,
 	}
 	if app.Name == Ryoport.Name && app.Prerelease() && RyoportCheckout() {
 		c.legacyInstall = func(ctx context.Context, path, version string) error {

@@ -61,9 +61,6 @@ func (c *Client) installRelease(ctx context.Context, rel relInfo, installed stri
 // that is not strictly newer than one already installed is refused: no path
 // here ever downgrades.
 func (c *Client) verifyAndInstall(ctx context.Context, rel relInfo, ensure bool) error {
-	ctx, cancel := context.WithTimeout(ctx, downloadTimeout)
-	defer cancel()
-
 	dir, err := os.MkdirTemp("", c.app.Name+"-release-")
 	if err != nil {
 		return fmt.Errorf("staging dir: %w", err)
@@ -73,12 +70,14 @@ func (c *Client) verifyAndInstall(ctx context.Context, rel relInfo, ensure bool)
 	defer os.RemoveAll(dir)
 
 	pkgPath := filepath.Join(dir, rel.PkgAsset)
-	digest, err := c.downloadPackage(ctx, c.assetURL(rel, rel.PkgAsset), pkgPath)
+	downloadCtx, cancel := context.WithTimeout(ctx, downloadTimeout)
+	defer cancel()
+	digest, err := c.downloadPackage(downloadCtx, c.assetURL(rel, rel.PkgAsset), pkgPath)
 	if err != nil {
 		return err
 	}
 
-	want, err := c.fetchChecksum(ctx, c.assetURL(rel, rel.ShaAsset), rel.PkgAsset)
+	want, err := c.fetchChecksum(downloadCtx, c.assetURL(rel, rel.ShaAsset), rel.PkgAsset)
 	if err != nil {
 		return err
 	}
@@ -152,12 +151,16 @@ func (c *Client) checkFileOwners(ctx context.Context, pkgPath string) error {
 	if err != nil {
 		return err
 	}
+	owners, err := c.fileOwners(ctx, files)
+	if err != nil {
+		return err
+	}
 	var held, foreign []string
 	for _, f := range files {
 		if strings.HasSuffix(f, "/") {
 			continue
 		}
-		for _, owner := range c.fileOwners(f) {
+		for _, owner := range owners[f] {
 			switch {
 			case owner == c.app.Name:
 			case c.app.LegacyOwner != "" && owner == c.app.LegacyOwner:

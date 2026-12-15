@@ -159,7 +159,7 @@ func newClient(t *testing.T, srv *httptest.Server, f *fixture, installed string,
 		listFiles: func(context.Context, string) ([]string, error) {
 			return []string{"/usr/", "/usr/bin/", Ryotunes.Binary}, nil
 		},
-		fileOwners: func(string) []string { return nil },
+		fileOwners: func(context.Context, []string) (map[string][]string, error) { return nil, nil },
 	}
 }
 
@@ -537,7 +537,7 @@ func ryoportClient(t *testing.T, installed string, owners map[string][]string, i
 	c.listFiles = func(context.Context, string) ([]string, error) {
 		return []string{"/usr/", "/usr/bin/", "/usr/bin/ryoport", "/usr/bin/ryossh", "/usr/bin/ryovm"}, nil
 	}
-	c.fileOwners = func(path string) []string { return owners[path] }
+	c.fileOwners = func(context.Context, []string) (map[string][]string, error) { return owners, nil }
 	return c, srv.Close
 }
 
