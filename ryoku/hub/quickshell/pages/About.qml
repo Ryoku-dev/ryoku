@@ -5,6 +5,7 @@ import Lithic
 import Ryoku.Ui.Singletons
 import "../Singletons"
 import "../components"
+import "../components/about"
 import "../schema/about.js" as Schema
 
 // what this computer runs and is made of, and the credits
@@ -143,7 +144,7 @@ Item {
         schema: root.schema
         stateLine: root.stateLine
         controls: {
-            var c = { "copy-details": copyControl };
+            var c = { "copy-details": copyControl, "install-counts": countsControl };
             Schema.rows.forEach(r => { if (r.fact) c[r.id] = factControl; });
             return c;
         }
@@ -155,6 +156,11 @@ Item {
                 Qt.callLater(root.focusRow, id);
             }
         }
+    }
+
+    Component {
+        id: countsControl
+        InstallCounts {}
     }
 
     Component {

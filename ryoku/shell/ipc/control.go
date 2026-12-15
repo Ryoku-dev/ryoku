@@ -12,6 +12,7 @@ import (
 	"sort"
 	"strconv"
 	"strings"
+	"syscall"
 	"time"
 
 	wm "ryoku-wm"
@@ -308,7 +309,12 @@ func (d *daemon) hub(args []string) string {
 					busAwaitServing("hub", target, hubStartWait)
 					navigate()
 				}
-				if !errors.Is(wait(), errHubStarting) {
+				if err := wait(); !errors.Is(err, errHubStarting) {
+					// flock returns 128 + the signal when Settings crashes.
+					var exit *exec.ExitError
+					if errors.As(err, &exit) {
+						d.offerCrash(crashOffer{"ryoku", crashSignal(syscall.Signal(exit.ExitCode() - 128))})
+					}
 					return
 				}
 				if busAwaitServing("hub", "nav", hubRetryWait) {

@@ -180,6 +180,26 @@ test("built-ins stay in the catalogue but out of both optional app sections", ()
     assert.deepEqual(A.withoutRyoku(entries, catalogue), [{ id: "firefox" }]);
 });
 
+test("an install count needs explicit absence and a known optional Ryoku app", () => {
+    const read = row => A.parseRyoku(JSON.stringify({ apps: [row] }))[0];
+    for (const [id, key] of Object.entries({
+        ryotunes: "apps/ryotunes", ryoport: "apps/ryoport", ryoni: "apps/ryoni",
+        ryofiles: "apps/ryofiles", prowl: "tools/prowl-engine", "oni-helper": "apps/oni-helper",
+        ryomanager: "apps/ryomanager", ryostore: "apps/ryostore-app"
+    })) {
+        const absent = read({ id, installed: false });
+        assert.equal(A.newInstallKey(absent, "install"), key);
+        assert.equal(A.newInstallKey(absent, "update"), "");
+        assert.equal(A.newInstallKey(absent, "remove"), "");
+        for (const row of [{ id }, { id, installed: true }, { id, installed: "false" },
+                           { id, installed: false, builtin: true }])
+            assert.equal(A.newInstallKey(read(row), "install"), "");
+    }
+    for (const id of ["third-party", "__proto__", "constructor", "other/ryoni"])
+        assert.equal(A.newInstallKey(read({ id, installed: false }), "install"), "");
+    assert.equal(A.newInstallKey(null, "install"), "");
+});
+
 test("showing or hiding an app edits the launcher's hidden list once", () => {
     assert.deepEqual(plain(A.withHidden(["a", "b"], "c", true)), ["a", "b", "c"]);
     assert.deepEqual(plain(A.withHidden(["a", "c"], "c", true)), ["a", "c"]);

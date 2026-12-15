@@ -109,6 +109,7 @@ function parseRyoku(text) {
         name: String(a.name || a.id),
         summary: String(a.summary || ""),
         installed: a.installed === true,
+        absent: a.installed === false,
         version: String(a.version || ""),
         latest: String(a.latest || ""),
         update: a.update === true,
@@ -124,6 +125,28 @@ function parseRyoku(text) {
 // Keep built-ins in the full catalogue so withoutRyoku can exclude their launchers too.
 function optionalRyoku(catalogue) {
     return catalogue.filter(app => !app.builtin);
+}
+
+// Only the official catalogue can establish absence. Never use package names
+// or launcher IDs from the general app list as telemetry keys.
+function newInstallKey(app, action) {
+    if (action !== "install" || !app || !app.absent || app.builtin)
+        return "";
+    switch (app.id) {
+    case "ryotunes":
+    case "ryoport":
+    case "ryoni":
+    case "ryofiles":
+    case "ryomanager":
+    case "oni-helper":
+        return "apps/" + app.id;
+    case "ryostore":
+        return "apps/ryostore-app";
+    case "prowl":
+        return "tools/prowl-engine";
+    default:
+        return "";
+    }
 }
 
 // a package manager's app is that manager's wherever its entry lies; only what no manager

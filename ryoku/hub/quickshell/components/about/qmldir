@@ -12,5 +12,6 @@ BinderCard 1.0 BinderCard.qml
 BinderCompare 1.0 BinderCompare.qml
 CardMotion 1.0 CardMotion.qml
 CardOnlineSwitch 1.0 CardOnlineSwitch.qml
+InstallCounts 1.0 InstallCounts.qml
 CardViewer 1.0 CardViewer.qml
 TradingCard 1.0 TradingCard.qml

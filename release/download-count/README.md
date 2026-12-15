@@ -7,7 +7,8 @@ This Worker keeps the number of Ryoku downloads that ryoku.dev shows. It answers
 {"downloads":48079}
 ```
 
-Ryoku has no telemetry, and this adds none. An installed system reports nothing.
+This counter uses no client telemetry. Ryostore’s optional
+[install reports](../../docs/store.md#optional-install-counts) are separate.
 Nothing sits in front of the downloads either. Every ten minutes the Worker asks
 Cloudflare's analytics for three things: each image's path, how many bytes of it
 were sent, and how often the installer script was fetched. What

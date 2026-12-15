@@ -6,6 +6,39 @@ installed designs. Installing a subshell or component never activates it.
 The core ships Orpheus and Kairos; optional designs belong to their Store
 packages and load through generic hosts.
 
+## Optional install counts
+
+**Ryoku Settings → System → About → Privacy** and **Ryostore → Settings →
+Privacy** share one **Share install counts** switch. It starts off. Turning
+it on starts an empty log. Only successful new installs from supported
+official Ryoku app and Store install paths qualify. No inventory or first
+launch is reported. Updates, components, custom sources, migrations and
+repairs are excluded.
+
+The desktop Store CLI and Settings ask the content helper to record eligible
+installs locally. After a random delay of one to six hours, an open Ryostore
+can send an item ID and a one-use random code. **View log** shows pending
+and sent reports. Turning sharing off deletes this queue and log. Reports
+already in flight can still arrive.
+
+### Crash summaries and GitHub issues
+
+Ryoku can offer a review after a supervised shell failure or a supported
+app crash reported by the current user's system journal. Detection depends
+on the platform and journal permissions. Nothing is sent on detection.
+Use **Review a crash report** in the same Settings page to see the most
+recent local summary. Only **Share summary** sends the displayed category
+and random code, once and immediately. Your install preference is independent.
+
+**Open GitHub issue** opens a public issue form where you can describe how
+to reproduce a problem. No summary or log is attached automatically.
+Review anything you post for private details.
+
+[How the collector works](https://github.com/Ryoku-dev/ryoku-telemetry)
+explains what the hosting provider sees. [Public totals](https://ryoku.dev/api/telemetry)
+are rounded down to groups of five and measure voluntary reports. They
+cannot identify unique or active users.
+
 ## Catalogue boundaries
 
 - `Ryoku-dev/ryostore` supplies subshells and their independent components under

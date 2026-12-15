@@ -81,13 +81,21 @@ case "$*" in
         printf '{"apps":[{"id":"ryoport","checkout":true,"installed":%s},{"id":"ryotunes","installed":%s}]}' "$port" "$tunes"
         ;;
     "apps checkout --stdin-cancel install ryoport")
+        # Consent arriving during the first job must only cover the next one.
+        mkdir -p "$XDG_STATE_HOME/ryoku/store/install-counts"
+        echo yes >"$XDG_STATE_HOME/ryoku/store/install-counts/enabled"
         touch "$XDG_RUNTIME_DIR/installed-ryoport"
         echo '{"event":"done","ok":true,"exit":0}'
         ;;
     *) exit 2 ;;
 esac
 EOF
-chmod +x "$work/bin/ryoku" "$work/bin/pkexec" "$work/bin/ryoku-host" "$work/bin/gpk"
+cat >"$work/bin/ryostore-content" <<'EOF'
+#!/usr/bin/env bash
+[[ -f "$XDG_RUNTIME_DIR/ryotunes" ]] || echo premature >>"$XDG_RUNTIME_DIR/counts"
+echo "$*" >>"$XDG_RUNTIME_DIR/counts"
+EOF
+chmod +x "$work/bin/ryoku" "$work/bin/pkexec" "$work/bin/ryoku-host" "$work/bin/gpk" "$work/bin/ryostore-content"
 
 env -u HYPRLAND_INSTANCE_SIGNATURE -u NIRI_SOCKET -u WAYLAND_DISPLAY \
 PATH="$work/bin:$PATH" \
@@ -103,4 +111,5 @@ if ! grep -q INSTALLED-APPS-FLOW-PASS "$work/log"; then
     grep INSTALLED-APPS-FLOW "$work/log" || sed -n '1,80p' "$work/log"
     exit 1
 fi
+diff -u <(echo "telemetry record apps/ryotunes") "$work/run/counts"
 echo "installed-apps-flow-probe: progress, Retry, cancellation and both inline installs passed"

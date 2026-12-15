@@ -583,7 +583,15 @@ func runInstall(provs []Provider, args []string) error {
 			return finish(vi.InstallVariant(ctx, id, true))
 		}
 	}
-	return finish(installWithParts(ctx, p, id, parts))
+	var fresh bool
+	if installCountsEnabled() {
+		ctx = context.WithValue(ctx, installCountKey{category, id}, &fresh)
+	}
+	err := installWithParts(ctx, p, id, parts)
+	if err == nil && fresh {
+		recordInstallCount(category, id)
+	}
+	return finish(err)
 }
 
 // installWithParts installs the named parts through a provider that splits

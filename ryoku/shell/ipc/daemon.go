@@ -138,6 +138,7 @@ type daemon struct {
 	guardKick       chan struct{} // coalescing wake for the qylock fallback-guard watcher
 	sunSig          chan struct{} // wakes the sun-mode worker on knob/window changes
 	quit            chan struct{}
+	crashes         chan crashOffer
 	closed          bool
 	ln              net.Listener
 	lock            *os.File    // exclusive single-daemon guard, held until exit
@@ -360,6 +361,8 @@ func runDaemon() error {
 
 	setupQmlImportPath()
 
+	stopOffers := d.startCrashOffers()
+	defer stopOffers()
 	go d.runtimeJanitor()
 	d.bootstrap()
 
@@ -1067,6 +1070,9 @@ func (d *daemon) supervise(name string) {
 			cmd.Stderr = logFile
 		}
 		if err := cmd.Start(); err != nil {
+			if name == "shell" && desktop != nil && !desktop.runtime {
+				d.offerCrash(crashOffer{"ryoku", "failed-start"})
+			}
 			if desktop != nil && desktop.runtime {
 				if desktop.ready != "" {
 					os.Remove(desktop.ready)
@@ -1151,6 +1157,9 @@ func (d *daemon) supervise(name string) {
 		if desktop != nil && desktop.intentional.Load() {
 			backoff = time.Second
 			continue
+		}
+		if name == "shell" && desktop != nil && !desktop.runtime {
+			d.offerCrash(crashOffer{"ryoku", shellCrash(cmd.ProcessState, killedHolding, time.Since(start))})
 		}
 		if killedHolding > 0 {
 			why := fmt.Sprintf("killed holding %d MiB, over its %d MiB memory ceiling",

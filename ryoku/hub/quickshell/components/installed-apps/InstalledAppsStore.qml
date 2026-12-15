@@ -115,9 +115,38 @@ Scope {
 
     Component.onCompleted: Changes.registerStore("installed-apps", store)
 
+    FileView {
+        id: consent
+        path: (Quickshell.env("XDG_STATE_HOME") || Quickshell.env("HOME") + "/.local/state") + "/ryoku/store/install-counts/enabled"
+        preload: false
+        blockLoading: true
+        printErrors: false
+    }
+
     RyokuUi.PackageJob {
         id: appJob
+        property string installKey: ""
+        // This runs before the package command starts, including on Retry.
+        onRunningChanged: {
+            if (!running)
+                return;
+            installKey = "";
+            if (!target.startsWith("ryoku:") || ryokuProc.running || store.ryokuRefreshPending)
+                return;
+            const key = Apps.newInstallKey(store.ryokuApp(target.slice(6)), action);
+            if (key) {
+                consent.reload();
+                if (consent.text() === "yes\n" && consent.loaded)
+                    installKey = key;
+            }
+        }
         onFinished: (target, action, ok) => {
+            if (ok && !appJob.cancelled && appJob.installKey) {
+                ryokuProc.verifyInstalls[target.slice(6)] = appJob.installKey;
+                if (ryokuProc.running)
+                    store.ryokuRefreshPending = true;
+            }
+            appJob.installKey = "";
             store.fresh = true;
             if (ok && (action === "install" || action === "update")
                     && (target === "ryoku:ryotunes" || target === "ryoku:ryoport")) {
@@ -181,6 +210,7 @@ Scope {
 
     Process {
         id: ryokuProc
+        property var verifyInstalls: ({})
         command: ["ryoku", "apps", "list", "--json"]
         stdout: StdioCollector {
             id: ryokuOut
@@ -197,6 +227,15 @@ Scope {
             } catch (e) {
                 store.ryoku = [];
                 store.ryokuError = I18n.tr("Ryoku's own apps could not be read.");
+            }
+            // A successful process can still leave the app absent. Use only
+            // this fresh read and let the unprivileged helper recheck consent.
+            const pending = ryokuProc.verifyInstalls;
+            ryokuProc.verifyInstalls = {};
+            for (const id of Object.keys(pending)) {
+                const app = store.ryokuApp(id);
+                if (app && app.installed)
+                    Changes.run(["ryostore-content", "telemetry", "record", pending[id]], null, { timeout: 3000 });
             }
             store.ryokuLoaded = true;
         }

@@ -39,8 +39,8 @@ stack of big-tech web wrappers and somebody's paid, subscription apps bundled
 in and sold to you as open-source freedom. That is not freedom, it is a sales
 pitch with a monthly bill hiding inside your window manager. Ryoku ships what a
 desktop genuinely needs and then gets out of the way: no services you never
-asked for, no telemetry, no lock-in wearing an open-source badge. What you put
-on top is your call, because that was always the point.
+asked for, no telemetry by default, no lock-in wearing an open-source badge.
+What you put on top is your call, because that was always the point.
 
 Power and beauty, in that order, and never one without the other, and never
 locked behind a text editor.

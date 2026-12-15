@@ -1,10 +1,11 @@
 .pragma library
 
 var title = "About";
-var lead = "What this computer runs and is made of, and the people Ryoku is built on.";
+var lead = "This computer, your privacy choices and the people behind Ryoku.";
 
 var sections = [
     { id: "computer", title: "This computer" },
+    { id: "privacy", title: "Privacy" },
     { id: "credits", title: "Credits" }
 ];
 
@@ -40,6 +41,25 @@ var rows = [
       detail: "For a bug report or a question in the Ryoku Discord",
       keywords: ["copy", "clipboard", "report", "bug report", "system info", "neofetch"],
       control: "custom", activatable: true },
+
+    { id: "install-counts", section: "privacy", label: "Share install counts", control: "custom",
+      detail: "Off by default. For new Ryoku apps, tools and Ryostore items installed after you opt in, Ryoku waits 1–6 hours before sending the item ID and a random one-use code. Turning this off deletes pending reports and the local log.",
+      keywords: ["telemetry", "privacy", "install counts", "installation statistics", "ryostore telemetry", "analytics", "opt in", "opt out", "ryostore", "usage data", "data sharing"] },
+    { id: "install-log", section: "privacy", label: "Local install reports",
+      detail: "In Ryostore, go to Settings → Privacy → View log to see pending and sent reports.",
+      control: "handoff", command: ["ryostore-app"], actionText: "Open Ryostore",
+      keywords: ["install log", "queue", "install history"] },
+    { id: "crash-reports", section: "privacy", label: "Review a crash report",
+      detail: "Preview the latest failure on this device. Sharing a summary is your choice each time. Ryoku never uploads crashes automatically or sends raw logs. GitHub issues are separate and public.",
+      control: "action", command: ["ryostore-content", "telemetry", "review"], actionText: "Review",
+      keywords: ["crash reports", "error", "failure", "diagnostics", "bug report", "github", "issue"] },
+    { id: "telemetry", section: "privacy", label: "How install counts work",
+      detail: "Only totals are public. Counts below five stay hidden. Larger counts round down to groups of five.",
+      control: "handoff", command: link("https://github.com/Ryoku-dev/ryoku-telemetry#what-the-totals-mean"), actionText: "Learn more",
+      keywords: ["privacy", "statistics", "totals"] },
+    { id: "telemetry-source", section: "privacy", label: "Install reporting source code",
+      control: "handoff", command: link("https://github.com/Ryoku-dev/ryoku-telemetry"), actionText: "View source",
+      keywords: ["open source", "transparency", "github"] },
 
     { id: "credit-caracalla", section: "credits", label: "Caracalla Farnese", detail: "The statue on Home and the system card: photograph by Marie-Lan Nguyen, CC BY 2.5, cut from its background",
       control: "handoff", command: link("https://commons.wikimedia.org/wiki/File:Caracalla_MAN_Napoli_Inv6033_n01.jpg"), actionText: "Visit", keywords: ["credits", "thanks", "statue", "photo", "licence"] },
