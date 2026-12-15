@@ -16,4 +16,15 @@ change = api.arrivals(change.known, change.pending, [], false);
 assert.equal(Object.keys(change.pending).join(','), 'new');
 change = api.arrivals(change.known, change.pending, [{ id: 'seen' }], true);
 assert.equal(Object.keys(change.pending).length, 0);
+
+const chosen = '81a4 9234 1:2721 2026-12-15 10:15:22.123 2026-12-15 10:15:22.123';
+assert.equal(api.fileBytes(chosen), 9234);
+assert.equal(api.fileBytes('81ed 0 1:2722 unchanged'), 0);
+assert.equal(api.fileBytes('41ed 4096 1:3721 directory'), -1);
+assert.equal(api.fileBytes('11a4 0 1:5721 pipe'), -1);
+assert.equal(api.fileBytes(''), -1);
+assert.equal(api.sendConfirmed('left', 'left', chosen, chosen), true);
+assert.equal(api.sendConfirmed('left', 'right', chosen, chosen), false);
+assert.equal(api.sendConfirmed('left', 'left', chosen, chosen.replace('2721', '4828')), false);
+assert.equal(api.sendConfirmed('left', 'left', '', ''), false);
 console.log('phone model tests passed');

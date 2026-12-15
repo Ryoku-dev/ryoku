@@ -23,3 +23,12 @@ function arrivals(previous, pending, notifications, current) {
     });
     return { known: known, pending: next };
 }
+
+function fileBytes(stamp) {
+    const info = /^8[0-9a-f]{3} (\d+) /.exec(stamp);
+    return info ? Number(info[1]) : -1;
+}
+
+function sendConfirmed(target, current, preview, checked) {
+    return !!target && target === current && preview === checked && fileBytes(checked) >= 0;
+}
