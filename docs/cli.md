@@ -809,6 +809,30 @@ has registered them. In nested niri, Orca's runtime clicked Save, set the
 field and inserted text. Ryoku also clicked a drawing area, selected all,
 typed, pressed Enter and ticked the check box.
 
+#### What each part of the desktop answers to
+
+All 108 operations in the manifest were checked: read operations ran and the
+rest resolved through `preview`, 99 in a nested niri and the other nine,
+which need the shell daemon, Ryotunes, the user service manager or a real
+drive, on a live session. Each app was then opened in the nested niri,
+captured and read with `ui.snapshot-window`.
+
+| App | Built with | Controls in `ui.snapshot` | Otherwise |
+| --- | --- | --- | --- |
+| Ryoku Settings, Ryofiles | Quickshell | yes | |
+| RyoManager | Qt Quick | yes | `manager.*` operations |
+| Ryoni | Electron | while computer use is on | screenshot and pointer |
+| Ryotunes, Ryoport, Ryostore | Gio | none | `music.*`, screenshot, pointer and keys |
+| kitty | kitty | none | keys and text |
+| Files, Volume Control | GTK 4 | yes | |
+| Firefox | Gecko | yes | |
+
+Electron does not notice AT-SPI on Linux. An Electron app lists its controls
+only when it starts with `--force-renderer-accessibility` or turns the tree
+on itself, as Ryoni does while computer use is on; `ui.snapshot` says so when
+it finds such a window empty. The bar, quick settings and popouts are reached
+with "show numbers" and the pointer.
+
 ## Subshells, bar styles and the dock
 
 The daemon owns `shell.json`, so these verbs live on `ryoku-shell`, not `ryoku`.
