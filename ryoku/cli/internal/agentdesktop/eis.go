@@ -107,6 +107,11 @@ type eisServer struct {
 
 	paused bool // guarded by write
 	done   chan struct{}
+
+	// what the client calls itself, and the input frames it delivered: one
+	// log line per client tells the owner which agent drove the desktop
+	name   string
+	frames int
 }
 
 func newEISServer(conn *net.UnixConn, sink eisSink, blocked func() error) *eisServer {
@@ -299,7 +304,7 @@ func (s *eisServer) handshake(opcode uint32, a *eisArgs) error {
 	case 2:
 		s.sender = a.u32() == 2
 	case 3:
-		a.str()
+		s.name = a.str()
 	case 4:
 		name, version := a.str(), a.u32()
 		if ours, ok := eisVersions[name]; ok && version > 0 {
@@ -478,6 +483,7 @@ func (s *eisServer) frame() error {
 		s.disconnect(1, err.Error())
 		return errEISClosed
 	}
+	s.frames++
 	return nil
 }
 
@@ -726,10 +732,12 @@ func eisSocketPath() (string, error) {
 
 func serveEISConn(conn *net.UnixConn) error {
 	defer conn.Close()
-	err := newEISServer(conn, &wlSink{}, inputBlocked).serve()
+	server := newEISServer(conn, &wlSink{}, inputBlocked)
+	err := server.serve()
 	if err != nil {
 		fmt.Fprintln(os.Stderr, "ryoku agent eis:", err)
 	}
+	fmt.Fprintf(os.Stderr, "ryoku agent eis: client %q sent %d input frames\n", server.name, server.frames)
 	return err
 }
 

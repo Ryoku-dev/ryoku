@@ -134,7 +134,8 @@ func TestEISHandshakeDeviceAndInput(t *testing.T) {
 	server, client := socketPair(t)
 	sink := &fakeSink{}
 	done := make(chan error, 1)
-	go func() { done <- newEISServer(server, sink, func() error { return nil }).serve() }()
+	eis := newEISServer(server, sink, func() error { return nil })
+	go func() { done <- eis.serve() }()
 	c := &eiClient{t: t, conn: client}
 	defer client.Close()
 
@@ -201,6 +202,9 @@ func TestEISHandshakeDeviceAndInput(t *testing.T) {
 	c.send(connection, 1) // disconnect
 	if err := <-done; err != nil {
 		t.Fatal(err)
+	}
+	if eis.name != "test" || eis.frames != 2 {
+		t.Fatalf("the log would name %q with %d frames", eis.name, eis.frames)
 	}
 	if !sink.closed || len(sink.frames) != 2 {
 		t.Fatalf("sink closed %v, frames %v", sink.closed, sink.frames)
