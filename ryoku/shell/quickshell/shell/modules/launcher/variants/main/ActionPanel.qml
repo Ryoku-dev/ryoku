@@ -1,4 +1,5 @@
 import QtQuick
+import Lithic
 import "../../shared/Singletons"
 import "metrics.js" as MainMetrics
 import Ryoku.Ui.Singletons
@@ -42,7 +43,8 @@ Item {
 
     Rectangle {
         anchors.fill: parent
-        radius: MainMetrics.radiusRow * root.s
+        // a menu: the style's menu corner, the printed look's own
+        radius: Theme.corner("menu", width, height, MainMetrics.radiusRow * root.s)
         color: Theme.drawer
         border.width: 1
         border.color: Theme.lineStrong
@@ -70,7 +72,7 @@ Item {
                     required property int index
                     width: parent.width
                     height: 30 * root.s
-                    radius: MainMetrics.radiusTag * root.s
+                    radius: Theme.corner("menuItem", width, height, MainMetrics.radiusTag * root.s)
                     readonly property bool sel: index === root.selectedIndex
                     color: sel ? Theme.threadBg : "transparent"
 

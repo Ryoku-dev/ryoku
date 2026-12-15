@@ -1,4 +1,5 @@
 import QtQuick
+import Lithic
 import QtQuick.Shapes
 import Quickshell.Widgets
 import Quickshell.Services.Mpris
@@ -67,9 +68,11 @@ Column {
             required property var modelData
             width: root.width
             height: 34 * root.s
-            radius: MainMetrics.radiusRow * root.s
-            color: hover.containsMouse ? Theme.threadBg : Qt.rgba(0.94, 0.88, 0.84, 0.03)
-            border.width: hover.containsMouse ? 1 : 0
+            // a style's row: its plane, corner and state layer; the printed look keeps its own
+            radius: Theme.corner("row", width, height, MainMetrics.radiusRow * root.s)
+            color: Theme.authored ? (hover.containsMouse ? Theme.threadBg : Qt.rgba(0.94, 0.88, 0.84, 0.03))
+                : Lithic.stateFill(Lithic.paint("rowPlane"), Theme.cream, hover.containsMouse, hover.pressed)
+            border.width: Theme.authored && hover.containsMouse ? 1 : 0
             border.color: Theme.lineStrong
 
             readonly property string cover: Svc.Music.coverFor(modelData)

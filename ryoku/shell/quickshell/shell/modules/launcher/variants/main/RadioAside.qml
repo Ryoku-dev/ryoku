@@ -1,4 +1,5 @@
 import QtQuick
+import Lithic
 import "../../shared/Singletons"
 import "metrics.js" as MainMetrics
 import Ryoku.Ui.Singletons
@@ -18,10 +19,13 @@ Rectangle {
         : (Radio.aside && Radio.aside.label ? I18n.tr(Radio.aside.label) : I18n.tr("radio"))
 
     implicitHeight: 34 * s
-    radius: MainMetrics.radiusRow * s
-    color: hover.containsMouse ? Theme.threadBg : Qt.rgba(0.94, 0.88, 0.84, 0.03)
-    border.width: 1
-    border.color: hover.containsMouse ? Theme.lineStrong : Qt.alpha(Theme.vermLit, 0.25)
+    // a style's chip: its corner, outline and state layer; the printed look keeps its own
+    radius: Theme.corner("chip", width, height, MainMetrics.radiusRow * s)
+    color: Theme.authored ? (hover.containsMouse ? Theme.threadBg : Qt.rgba(0.94, 0.88, 0.84, 0.03))
+        : Lithic.stateFill("transparent", Theme.cream, hover.containsMouse, hover.pressed)
+    border.width: Theme.authored || Lithic.paint("chipStroke").a > 0 ? 1 : 0
+    border.color: !Theme.authored ? Lithic.paint("chipStroke")
+        : hover.containsMouse ? Theme.lineStrong : Qt.alpha(Theme.vermLit, 0.25)
 
     // the tally lamp: dim when parked, pulsing while the tuner works.
     Rectangle {
