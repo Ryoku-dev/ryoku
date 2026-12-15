@@ -304,21 +304,15 @@ Item {
             x: pill.width + Math.round(8 * root.u)
             width: Math.round(56 * root.u)
             height: width
-            scale: Math.max(0, root.pop) * (fabArea.pressed ? 0.92 : 1)
-            Behavior on scale {
-                enabled: root.pop >= 1
-                NumberAnimation {
-                    duration: Look.dur(fabArea.pressed ? 90 : 260)
-                    easing.type: Easing.BezierSpline
-                    easing.bezierCurve: fabArea.pressed ? Look.decelerate : Look.springFast
-                }
-            }
+            // a FAB keeps its corner when pressed; the press is its 0.10 layer
+            scale: Math.max(0, root.pop)
 
             Surface {
                 anchors.fill: parent
                 u: root.u
-                radius: 16 * root.u
-                fill: fabArea.containsMouse ? Lithic.hoverFill(Look.sel) : Look.sel
+                radius: Lithic.style.corner.fab * root.u
+                fill: fabArea.pressed ? Lithic.mix(Look.sel, Look.accentInk, Lithic.style.alpha.pressFill)
+                    : fabArea.containsMouse ? Lithic.hoverFill(Look.sel) : Look.sel
                 stroke: "transparent"
                 elevation: 3
             }

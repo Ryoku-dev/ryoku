@@ -37,14 +37,6 @@ Item {
     Item {
         id: plate
         anchors.fill: parent
-        scale: Look.material && root.pressed ? 0.92 : 1
-        Behavior on scale {
-            NumberAnimation {
-                duration: Look.dur(root.pressed ? 90 : 260)
-                easing.type: Easing.BezierSpline
-                easing.bezierCurve: root.pressed ? Look.decelerate : Look.springFast
-            }
-        }
 
         CutRect {
             visible: Look.lithic
@@ -59,7 +51,16 @@ Item {
         Rectangle {
             visible: !Look.lithic
             anchors.fill: parent
-            radius: root.round ? Math.min(width, height) / 2 : (Look.adwaita ? 6 : 4) * root.u
+            radius: root.round ? (Look.material && root.pressed ? Lithic.style.corner.iconButtonPress * root.u : Math.min(width, height) / 2)
+                : (Look.adwaita ? 6 : 4) * root.u
+            // Material: a press tightens the corner on the default effects curve, no bounce
+            Behavior on radius {
+                NumberAnimation {
+                    duration: Look.dur(Lithic.style.motion.effects)
+                    easing.type: Easing.BezierSpline
+                    easing.bezierCurve: Lithic.curve
+                }
+            }
             color: root.fillNow
             antialiasing: true
             Behavior on color {

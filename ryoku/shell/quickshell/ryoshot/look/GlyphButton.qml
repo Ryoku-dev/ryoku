@@ -54,14 +54,6 @@ Item {
         anchors.centerIn: parent
         width: parent.width
         height: parent.height
-        scale: Look.material && root.pressed ? 0.92 : 1
-        Behavior on scale {
-            NumberAnimation {
-                duration: Look.dur(root.pressed ? 90 : 260)
-                easing.type: Easing.BezierSpline
-                easing.bezierCurve: root.pressed ? Look.decelerate : Look.springFast
-            }
-        }
 
         CutRect {
             visible: Look.lithic
@@ -79,17 +71,19 @@ Item {
             anchors.fill: parent
             color: root.fillNow
             radius: root.round
-                ? (root.checked ? Math.min(width, height) * 0.3 : Math.min(width, height) / 2)
+                ? (Look.material && root.pressed ? Lithic.style.corner.iconButtonPress * root.u
+                    : root.checked ? Math.min(width, height) * 0.3 : Math.min(width, height) / 2)
                 : (Look.adwaita ? 6 : 4) * root.u
             antialiasing: true
             Behavior on color {
                 ColorAnimation { duration: Look.dur(Look.stateMs) }
             }
+            // Material: a press tightens the corner on the default effects curve, no bounce
             Behavior on radius {
                 NumberAnimation {
-                    duration: Look.dur(300)
+                    duration: Look.dur(Look.material ? Lithic.style.motion.effects : 300)
                     easing.type: Easing.BezierSpline
-                    easing.bezierCurve: Look.springDefault
+                    easing.bezierCurve: Look.material ? Lithic.curve : Look.springDefault
                 }
             }
         }
