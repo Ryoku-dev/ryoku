@@ -169,7 +169,24 @@ either. The marks are drawn by the shell's `voicemarks` target and take no
 input, so the pointer and keyboard still reach the app underneath. Each control
 is numbered at the box its app reports; GTK 4 boxes can sit a little up and to
 the left of what is drawn, and clicking by number still runs the control's own
-action.
+action. "Middle click 4" and "drag 3 to 7" use the pointer too.
+
+The commands follow easyspeak's plugins, part by part:
+
+| easyspeak | Ryoku says |
+|---|---|
+| apps | "open firefox", "close window", "switch to terminal", "workspace 3" |
+| base | "what can I say", "cancel", "go to sleep" (turns the wake word off) |
+| browser | "new tab", "tab 2", "last tab", "go back", "search for …", "go to github.com", "reload", "find …" |
+| dictation | voice typing itself, "type …", "new line", "new paragraph", "backspace 3", "scratch that" |
+| files | "open downloads", "open my documents", "open home" |
+| media | "play", "pause", "next song", "volume 40", "louder", "mute" |
+| mousegrid | "show grid", a number to look closer, "click 5", "middle click 5", "drag 3 to 7" |
+| system | "bluetooth off", "do not disturb on", "brightness up", "lock the screen" |
+
+easyspeak's browser plugin drives qutebrowser's link hints; Ryoku numbers the
+controls of any app with an accessibility tree instead. Head tracking and its
+other languages are not copied. Web searches use Google, as the launcher does.
 
 A missing `enabled` key means off; an explicit saved choice survives updates.
 The toggle updates the running engine and the shell's status together, and

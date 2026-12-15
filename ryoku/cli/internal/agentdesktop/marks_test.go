@@ -7,24 +7,38 @@ import (
 	"slices"
 	"strings"
 	"testing"
+	"time"
 
 	wm "ryoku-wm"
 )
 
 func TestVoiceMarkAndToggleRouting(t *testing.T) {
 	for heard, want := range map[string]string{
-		"show numbers":       "showNumbers",
-		"show the grid":      "showGrid",
-		"hide numbers":       "hide",
-		"click seven":        "7",
-		"twelve":             "12",
-		"double click 3":     "double click",
-		"turn off bluetooth": "off",
-		"turn Bluetooth on":  "on",
-		"do not disturb on":  "on",
-		"airplane mode on":   "on",
-		"wi-fi off":          "off",
-		"press five":         "5",
+		"show numbers":          "showNumbers",
+		"show the grid":         "showGrid",
+		"hide numbers":          "hide",
+		"click seven":           "7",
+		"twelve":                "12",
+		"double click 3":        "double click",
+		"turn off bluetooth":    "off",
+		"turn Bluetooth on":     "on",
+		"do not disturb on":     "on",
+		"airplane mode on":      "on",
+		"wi-fi off":             "off",
+		"press five":            "5",
+		"middle click 4":        "middle click",
+		"drag 3 to 7":           "7",
+		"hints":                 "showNumbers",
+		"scroll left":           "left",
+		"go to tab 3":           "3",
+		"last tab":              "last",
+		"press down five":       "down",
+		"backspace 3":           "3",
+		"new paragraph":         "hide",
+		"go to sleep":           "hide",
+		"go to github.com":      "github com",
+		"visit example dot app": "example dot app",
+		"search for cats":       "for cats",
 	} {
 		rule, m, ok := findVoiceRule(heard)
 		if !ok || rule.run == nil {
@@ -32,7 +46,7 @@ func TestVoiceMarkAndToggleRouting(t *testing.T) {
 			continue
 		}
 		switch want {
-		case "showNumbers", "showGrid", "hide":
+		case "showNumbers", "showGrid", "hide": // whole-phrase rules
 			if m[0] != normalizeSpeech(heard, true) {
 				t.Errorf("%q matched %q", heard, m[0])
 			}
@@ -50,6 +64,51 @@ func TestVoiceMarkAndToggleRouting(t *testing.T) {
 	if rule, _, _ := findVoiceRule("press 5"); !strings.HasPrefix(rule.pattern.String(), "^press ") {
 		t.Errorf("press 5 went to %s", rule.pattern)
 	}
+	// "press f 5" is the F5 key, not f five times
+	if _, m, _ := findVoiceRule("press f five"); m[1] != "f 5" {
+		t.Errorf("press f five captured %q", m)
+	}
+	for _, app := range []string{"open terminal", "open my documents", "go to firefox", "open visual studio code"} {
+		if rule, _, _ := findVoiceRule(app); strings.Contains(rule.pattern.String(), "dot") {
+			t.Errorf("%q was taken for a web address", app)
+		}
+	}
+}
+
+// A web search keeps the words as said, an address becomes a host, and
+// going to sleep turns the wake word off through the settings tool.
+func TestVoiceWebAndSleepRunTheirCommands(t *testing.T) {
+	dir := t.TempDir()
+	log := filepath.Join(dir, "ran")
+	for _, name := range []string{"xdg-open", "ryoku-hub"} {
+		script := "#!/bin/sh\necho \"" + name + " $*\" >> " + log + "\n"
+		if err := os.WriteFile(filepath.Join(dir, name), []byte(script), 0o700); err != nil {
+			t.Fatal(err)
+		}
+	}
+	t.Setenv("PATH", dir+":"+os.Getenv("PATH"))
+	for _, heard := range []string{"Search for The Beatles.", "Go to GitHub.com.", "go to example dot app", "Go to sleep."} {
+		rule, m, ok := findVoiceRule(heard)
+		if !ok || rule.run == nil {
+			t.Fatalf("%q matched no rule", heard)
+		}
+		if _, err := rule.run(context.Background(), &voiceRun{}, m); err != nil {
+			t.Fatalf("%q: %v", heard, err)
+		}
+	}
+	// xdg-open starts in the background, so the lines may land in any order
+	want := []string{"ryoku-hub dictation set {\"wake\":false}", "xdg-open https://example.app",
+		"xdg-open https://github.com", "xdg-open https://www.google.com/search?q=The+Beatles"}
+	var ran []string
+	for range 50 {
+		out, _ := os.ReadFile(log)
+		ran = strings.Split(strings.TrimSpace(string(out)), "\n")
+		if slices.Sort(ran); slices.Equal(ran, want) {
+			return
+		}
+		time.Sleep(20 * time.Millisecond)
+	}
+	t.Fatalf("ran %q\nwant %q", ran, want)
 }
 
 // Airplane mode turns the radios off; the others pass their state through.

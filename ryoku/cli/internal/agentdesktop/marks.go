@@ -195,6 +195,8 @@ func pickMark(ctx context.Context, v *voiceRun, m []string) (string, error) {
 		count = 2
 	case "right click":
 		button = "right"
+	case "middle click":
+		button = "middle"
 	}
 	v.op = "pointer.click"
 	return "Clicked " + m[2], clickOnOutput(ctx, v.client, marks.Output, mark.X+mark.W/2, mark.Y+mark.H/2, button, count)
@@ -205,27 +207,61 @@ func hideVoiceMarks(context.Context, *voiceRun, []string) (string, error) {
 	return "Hidden", nil
 }
 
+// dragMarks drags from the middle of one number to the middle of another.
+func dragMarks(ctx context.Context, v *voiceRun, m []string) (string, error) {
+	marks, err := loadMarks()
+	if err != nil {
+		return "", err
+	}
+	var path [][2]int
+	for _, said := range m[1:3] {
+		n, _ := strconv.Atoi(said)
+		i := slices.IndexFunc(marks.Marks, func(mark voiceMark) bool { return mark.N == n })
+		if i < 0 {
+			return "", errors.New("there is no " + said + " on the screen")
+		}
+		mark := marks.Marks[i]
+		path = append(path, [2]int{mark.X + mark.W/2, mark.Y + mark.H/2})
+	}
+	defer clearMarks()
+	session, err := pointerOnOutput(ctx, v.client, marks.Output)
+	if err != nil {
+		return "", err
+	}
+	defer session.close()
+	v.op = "pointer.drag"
+	return "Dragged " + m[1] + " to " + m[2], session.drag(path)
+}
+
 // clickOnOutput clicks at an output-local logical point, without needing a
 // screenshot first.
 func clickOnOutput(ctx context.Context, client *wm.Client, name string, x, y int, button string, count int) error {
-	if err := allowComputer(true); err != nil {
+	session, err := pointerOnOutput(ctx, client, name)
+	if err != nil {
 		return err
+	}
+	defer session.close()
+	return session.click(x, y, button, count, nil)
+}
+
+func pointerOnOutput(ctx context.Context, client *wm.Client, name string) (*pointerSession, error) {
+	if err := allowComputer(true); err != nil {
+		return nil, err
 	}
 	out, err := focusedOutput(ctx, client, name)
 	if err != nil {
-		return err
+		return nil, err
 	}
 	state, err := client.StateContext(ctx)
 	if err != nil {
-		return err
+		return nil, err
 	}
 	session := &pointerSession{layout: layoutBox(state.Outputs), shot: capture{
 		Output: out.Name, X: out.X, Y: out.Y, Width: out.Width, Height: out.Height,
 		ImageWidth: out.Width, ImageHeight: out.Height, Scale: 1,
 	}}
 	if session.client, err = openPointer(); err != nil {
-		return err
+		return nil, err
 	}
-	defer session.close()
-	return session.click(x, y, button, count, nil)
+	return session, nil
 }

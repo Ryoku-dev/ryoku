@@ -7,6 +7,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"net/url"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -52,6 +53,7 @@ var voiceExamples = []string{
 	"close window", "full screen", "louder", "pause", "play daft punk", "brightness up",
 	"page up", "copy", "paste", "undo", "new tab", "press control shift t", "airplane mode on",
 	"type hello there", "lock the screen", "next wallpaper", "open downloads", "open wi-fi settings",
+	"search for cats", "go to github.com", "drag 3 to 7", "middle click 4", "tab 2", "go to sleep",
 	"ask ryoni what is using my memory",
 }
 
@@ -132,13 +134,13 @@ func media(command, reply string) func(context.Context, *voiceRun, []string) (st
 	}
 }
 
-func wheel(notches int) error {
+func wheel(axis uint32, notches int) error {
 	c, err := openPointer()
 	if err != nil {
 		return err
 	}
 	defer c.close()
-	if err := c.scroll(axisVertical, int32(notches)); err != nil {
+	if err := c.scroll(axis, int32(notches)); err != nil {
 		return err
 	}
 	return c.roundtrip()
@@ -431,11 +433,19 @@ var voiceRules = []voiceRule{
 	{pattern: regexp.MustCompile(`^(what can i say|help|voice commands|show commands)$`), run: say("Try: %s.", strings.Join(voiceExamples[:12], ", "))},
 	{pattern: regexp.MustCompile(`^(cancel|never ?mind|nothing|stop listening)$`), run: say("Okay")},
 	{pattern: regexp.MustCompile(`^(?:ask )?ryoni (.+)$`), free: true},
-	{pattern: regexp.MustCompile(`^show (?:numbers|labels|tags)$`), run: showNumbers},
+	{pattern: regexp.MustCompile(`^(?:show (?:numbers|labels|tags|hints)|hints)$`), run: showNumbers},
 	{pattern: regexp.MustCompile(`^show (?:mouse )?grid$`), run: showGrid},
-	{pattern: regexp.MustCompile(`^hide (?:numbers|labels|tags|(?:mouse )?grid)$`), run: hideVoiceMarks},
+	{pattern: regexp.MustCompile(`^hide (?:numbers|labels|tags|hints|(?:mouse )?grid)$`), run: hideVoiceMarks},
 	// "press 5" stays a key press
-	{pattern: regexp.MustCompile(`^(?:(double click|right click|click|tap|choose|pick) )?(?:number )?(\d+)$`), run: pickMark},
+	{pattern: regexp.MustCompile(`^(?:(double click|right click|middle click|click|tap|choose|pick) )?(?:number )?(\d+)$`), run: pickMark},
+	{pattern: regexp.MustCompile(`^drag(?: from)? (?:number )?(\d+) to (?:number )?(\d+)$`), run: dragMarks},
+	{pattern: regexp.MustCompile(`^(?:go to sleep|deactivate(?: yourself)?|stop listening for (?:me|wake word))$`), run: func(ctx context.Context, v *voiceRun, _ []string) (string, error) {
+		v.op = "dictation.wake"
+		if out, err := exec.CommandContext(ctx, "ryoku-hub", "dictation", "set", `{"wake":false}`).CombinedOutput(); err != nil {
+			return "", fmt.Errorf("the wake word is still on: %s", strings.TrimSpace(string(out)))
+		}
+		return "Asleep. Use the voice shortcut to wake me", nil
+	}},
 	onOffRule(`(?:wi-?fi|wireless)`, "Wi-Fi", "network.wifi"),
 	onOffRule(`bluetooth`, "Bluetooth", "network.bluetooth"),
 	onOffRule(`(?:do not disturb|dnd)(?: mode)?`, "Do Not Disturb", "notifications.dnd"),
@@ -445,6 +455,27 @@ var voiceRules = []voiceRule{
 	{pattern: regexp.MustCompile(`^(reopen|restore) tab$`), run: keys("ctrl+shift+t", "Reopened the tab")},
 	{pattern: regexp.MustCompile(`^next tab$`), run: keys("ctrl+tab", "Next tab")},
 	{pattern: regexp.MustCompile(`^previous tab$`), run: keys("ctrl+shift+tab", "Previous tab")},
+	// browsers number their first eight tabs, and 9 is the last
+	{pattern: regexp.MustCompile(`^(?:go to |switch to )?(?:tab ([1-8])|(last) tab)$`), run: func(ctx context.Context, v *voiceRun, m []string) (string, error) {
+		if m[2] != "" {
+			return keys("ctrl+9", "Last tab")(ctx, v, m)
+		}
+		return keys("ctrl+"+m[1], "Tab "+m[1])(ctx, v, m)
+	}},
+	{pattern: regexp.MustCompile(`^(?:search|google)(?: (?:the web|online))?(?: for)? (.+)$`), free: true, run: func(ctx context.Context, v *voiceRun, m []string) (string, error) {
+		query := strings.TrimRight(m[1], " .!?")
+		for _, lead := range []string{"the web for ", "online for ", "for "} {
+			if strings.HasPrefix(strings.ToLower(query), lead) {
+				query = query[len(lead):]
+			}
+		}
+		return openURL(v, "https://www.google.com/search?q="+url.QueryEscape(query), "Searching for "+query)
+	}},
+	// "go to github.com" arrives as "go to github com"; other endings need "dot"
+	{pattern: regexp.MustCompile(`^(?:go to|open|visit) ([a-z0-9-]+(?: dot [a-z0-9-]+)+|(?:[a-z0-9-]+ )+(?:com|org|net|dev|io|edu|gov))$`), run: func(_ context.Context, v *voiceRun, m []string) (string, error) {
+		host := strings.ReplaceAll(strings.ReplaceAll(m[1], " dot ", "."), " ", ".")
+		return openURL(v, "https://"+host, "Opening "+host)
+	}},
 	{pattern: regexp.MustCompile(`^(?:go to |scroll to )?(top|bottom)$`), run: func(ctx context.Context, v *voiceRun, m []string) (string, error) {
 		if m[1] == "top" {
 			return keys("ctrl+home", "Top")(ctx, v, m)
@@ -541,16 +572,20 @@ var voiceRules = []voiceRule{
 		_, err := v.run(ctx, "power.profile", strings.ReplaceAll(m[1], " ", "-"))
 		return strings.ToUpper(m[1][:1]) + m[1][1:], err
 	}},
-	{pattern: regexp.MustCompile(`^scroll (up|down)(?: (\d+))?$`), run: func(ctx context.Context, v *voiceRun, m []string) (string, error) {
+	{pattern: regexp.MustCompile(`^scroll (up|down|left|right)(?: (\d+))?$`), run: func(ctx context.Context, v *voiceRun, m []string) (string, error) {
 		n := 5
 		if m[2] != "" {
 			n, _ = strconv.Atoi(m[2])
 		}
-		if m[1] == "up" {
+		if m[1] == "up" || m[1] == "left" {
 			n = -n
 		}
+		axis := uint32(axisVertical)
+		if m[1] == "left" || m[1] == "right" {
+			axis = axisHorizontal
+		}
 		v.op = "pointer.scroll"
-		return "Scrolled " + m[1], wheel(n)
+		return "Scrolled " + m[1], wheel(axis, n)
 	}},
 	{pattern: regexp.MustCompile(`^page (up|down)$`), run: func(ctx context.Context, v *voiceRun, m []string) (string, error) {
 		return keys("page"+m[1], "Page "+m[1])(ctx, v, m)
@@ -563,7 +598,16 @@ var voiceRules = []voiceRule{
 	{pattern: regexp.MustCompile(`^select all$`), run: keys("ctrl+a", "Selected all")},
 	{pattern: regexp.MustCompile(`^save(?: this| file)?$`), run: keys("ctrl+s", "Saved")},
 	{pattern: regexp.MustCompile(`^(reload|refresh)(?: page)?$`), run: keys("f5", "Reloaded")},
-	{pattern: regexp.MustCompile(`^new line$`), run: keys("enter", "New line")},
+	{pattern: regexp.MustCompile(`^(?:new line|enter)$`), run: keys("enter", "New line")},
+	{pattern: regexp.MustCompile(`^new paragraph$`), run: func(ctx context.Context, v *voiceRun, _ []string) (string, error) {
+		v.op = "keyboard.key"
+		return "New paragraph", pressKey(ctx, "enter", 2)
+	}},
+	// "press down 5" moves five times; "press f 5" stays the F5 key
+	{pattern: regexp.MustCompile(`^(?:press )?(up|down|left|right|tab|back ?space|delete|enter|page up|page down)(?: (\d+))(?: times)?$`), run: func(ctx context.Context, v *voiceRun, m []string) (string, error) {
+		return pressSpoken(ctx, v, []string{m[0], m[1], "", m[2]})
+	}},
+	{pattern: regexp.MustCompile(`^back ?space$`), run: keys("backspace", "Deleted")},
 	{pattern: regexp.MustCompile(`^press (.+?)(?: (\d+) times| (twice))?$`), run: func(ctx context.Context, v *voiceRun, m []string) (string, error) {
 		times := m[2]
 		if m[3] != "" {
@@ -661,7 +705,7 @@ func findVoiceRule(heard string) (voiceRule, []string, bool) {
 // type, write, find and ryoni, which pass the rest on unchanged.
 func spokenAfter(heard string, m []string) string {
 	lead := strings.Fields(m[0])
-	if len(lead) == 0 || !slices.Contains([]string{"type", "write", "find", "ryoni", "ask"}, lead[0]) {
+	if len(lead) == 0 || !slices.Contains([]string{"type", "write", "find", "ryoni", "ask", "search", "google"}, lead[0]) {
 		return ""
 	}
 	if lead[0] == "ask" && len(lead) > 1 {
@@ -673,6 +717,11 @@ func spokenAfter(heard string, m []string) string {
 		return ""
 	}
 	return strings.TrimLeft(heard[at+len(lead[0]):], " ,.:;!?")
+}
+
+func openURL(v *voiceRun, address, reply string) (string, error) {
+	v.op = "web.open"
+	return reply, exec.Command("xdg-open", address).Start()
 }
 
 func sentence(text string) string {
