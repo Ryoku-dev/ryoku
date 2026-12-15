@@ -2,6 +2,7 @@ package agentdesktop
 
 import (
 	"context"
+	"encoding/json"
 	"os"
 	"path/filepath"
 	"slices"
@@ -248,5 +249,43 @@ esac
 	want := []voiceMark{{N: 1, X: 8, Y: 4, W: 40, H: 24}, {N: 2, X: 1060, Y: 48, W: 90, H: 40}}
 	if !slices.Equal(shown[0].Marks, want) {
 		t.Fatalf("marks %+v", shown[0].Marks)
+	}
+}
+
+// An agent points at what it means: screenshot pixels become the output's
+// logical pixels, a note needs words, and an unknown shape is refused.
+func TestAnnotateDrawsInOutputPixels(t *testing.T) {
+	t.Setenv("XDG_CONFIG_HOME", t.TempDir())
+	t.Setenv("XDG_RUNTIME_DIR", t.TempDir())
+	if err := setAgentSetting("computer_use", "true"); err != nil {
+		t.Fatal(err)
+	}
+	dir, _ := agentRuntime()
+	shot := capture{Output: "DP-1", Width: 1920, Height: 1080, ImageWidth: 3840, ImageHeight: 2160, Scale: 2}
+	body, _ := json.Marshal(shot)
+	if err := os.WriteFile(filepath.Join(dir, "screen.json"), body, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	var drawn []agentNote
+	erased := false
+	draw, erase := drawNote, eraseNotes
+	t.Cleanup(func() { drawNote, eraseNotes = draw, erase })
+	drawNote = func(n agentNote) error { drawn = append(drawn, n); return nil }
+	eraseNotes = func() error { erased = true; return nil }
+
+	if _, err := annotate(context.Background(), []string{"circle", "200", "100", "60", "40", ""}); err != nil {
+		t.Fatal(err)
+	}
+	if want := (agentNote{Output: "DP-1", Kind: "circle", X: 100, Y: 50, W: 30, H: 20}); len(drawn) != 1 || drawn[0] != want {
+		t.Errorf("drew %+v, want %+v", drawn, want)
+	}
+	if _, err := annotate(context.Background(), []string{"note", "0", "0", "0", "0", ""}); err == nil {
+		t.Error("a note without words must be refused")
+	}
+	if _, err := annotate(context.Background(), []string{"star", "0", "0", "10", "10", ""}); err == nil {
+		t.Error("an unknown shape must be refused")
+	}
+	if _, err := clearNotes(context.Background(), nil); err != nil || !erased {
+		t.Errorf("clear: %v, erased %v", err, erased)
 	}
 }

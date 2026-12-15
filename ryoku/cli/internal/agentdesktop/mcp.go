@@ -10,6 +10,7 @@ import (
 	"fmt"
 	"io"
 	"os"
+	"strconv"
 	"strings"
 	"time"
 
@@ -361,6 +362,29 @@ func mcpTools() []mcpTool {
 			InputSchema: schema([]string{"description"}, map[string]any{"description": prop("string", "What to find, in plain words")}),
 			run: func(ctx context.Context, args map[string]any) ([]map[string]any, error) {
 				result, err := locateOnScreen(ctx, []string{str(args, "description")})
+				if err != nil {
+					return nil, err
+				}
+				return text(result), nil
+			}},
+		{Name: "annotate", Title: "Draw on the screen", Annotations: hints(true, false),
+			Description: "Show the user something instead of doing it: circle a box of the newest screenshot, point an arrow at it, underline it, or write a short note beside it. Coordinates are that screenshot's pixels. kind clear removes every note.",
+			InputSchema: schema([]string{"kind"}, map[string]any{"kind": enumProp("What to draw", "circle", "arrow", "underline", "note", "clear"),
+				"x": prop("integer", "Left"), "y": prop("integer", "Top"), "w": prop("integer", "Width"), "h": prop("integer", "Height"), "text": prop("string", "Words for a note, or a label beside a shape")}),
+			run: func(ctx context.Context, args map[string]any) ([]map[string]any, error) {
+				if str(args, "kind") == "clear" {
+					result, err := clearNotes(ctx, nil)
+					return text(result), err
+				}
+				box := make([]string, 4)
+				for i, key := range []string{"x", "y", "w", "h"} {
+					n, err := number(args, key, 0)
+					if err != nil {
+						return nil, err
+					}
+					box[i] = strconv.Itoa(n)
+				}
+				result, err := annotate(ctx, append(append([]string{str(args, "kind")}, box...), str(args, "text")))
 				if err != nil {
 					return nil, err
 				}

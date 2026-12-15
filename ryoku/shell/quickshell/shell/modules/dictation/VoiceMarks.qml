@@ -1,6 +1,7 @@
 pragma ComponentBehavior: Bound
 
 import QtQuick
+import QtQuick.Shapes
 import Quickshell
 import Quickshell.Wayland
 import Lithic as L
@@ -20,10 +21,21 @@ Scope {
     // where "show numbers" looks for the shell's own windows: the shell body
     property QtObject scanRoot: null
 
+    // an agent's notes, as Skydive draws them: circles, arrows, underlines and
+    // words over the screen, added one by one, gone after 20 s or on request
+    property var notes: null
+
     BusIpcHandler {
         target: "voicemarks"
         function show(json: string): void { root.marks = JSON.parse(json); }
         function hide(): void { root.marks = null; }
+        function draw(json: string): void {
+            const note = JSON.parse(json);
+            const kept = root.notes?.output === note.output ? root.notes.items : [];
+            root.notes = { output: note.output, items: kept.concat([note]) };
+            notesTimer.restart();
+        }
+        function erase(): void { root.notes = null; }
         // the shell's own clickable parts on an output, as [[x, y, w, h], ...]
         // in output-local pixels: the bar, quick settings and the dock are no
         // app's windows, so the accessibility snapshot never lists them
@@ -102,6 +114,127 @@ Scope {
             if (r?.gesturePolicy !== undefined && r.enabled)
                 return true;
         return false;
+    }
+
+    Timer {
+        id: notesTimer
+        interval: 20000
+        onTriggered: root.notes = null
+    }
+
+    // A hand-drawn loop around a box: it starts at the upper left, sweeps a
+    // little past a full turn and drifts outward, so its ends never meet.
+    function loop(w: real, h: real): var {
+        const rx = w / 2 + 12, ry = h / 2 + 10, pts = [];
+        for (let i = 0; i <= 56; i++) {
+            const t = -2.4 + i / 56 * Math.PI * 2.15;
+            const grow = 1 + 0.06 * i / 56 + 0.02 * Math.sin(i * 0.9);
+            pts.push(Qt.point(w / 2 + Math.cos(t) * rx * grow, h / 2 + Math.sin(t) * ry * grow));
+        }
+        return pts;
+    }
+
+    // an underline that bows a little and hooks up at its end
+    function underline(w: real, h: real): var {
+        const pts = [];
+        for (let i = 0; i <= 20; i++)
+            pts.push(Qt.point(-4 + i / 20 * (w + 8), h + 6 + Math.sin(i / 20 * Math.PI) * 3));
+        pts.push(Qt.point(w + 10, h + 1));
+        return pts;
+    }
+
+    // an arrow from up and to the left that stops short of the box's corner
+    function arrow(w: real, h: real): var {
+        const tip = Qt.point(-6, -6), tail = Qt.point(-96, -72);
+        const pts = [];
+        for (let i = 0; i <= 16; i++) {
+            const f = i / 16;
+            pts.push(Qt.point(tail.x + (tip.x - tail.x) * f, tail.y + (tip.y - tail.y) * f - Math.sin(f * Math.PI) * 10));
+        }
+        return pts.concat([Qt.point(tip.x - 18, tip.y - 2), tip, Qt.point(tip.x - 4, tip.y - 18)]);
+    }
+
+    LazyLoader {
+        active: root.notes !== null
+        PanelWindow {
+            id: notesWin
+
+            readonly property real s: Tokens.uiScaleFor(screen ? screen.name : "")
+
+            screen: Quickshell.screens.find(scr => scr.name === root.notes?.output) || Quickshell.screens[0]
+            color: "transparent"
+            anchors { top: true; bottom: true; left: true; right: true }
+            exclusionMode: ExclusionMode.Ignore
+            WlrLayershell.layer: WlrLayer.Overlay
+            WlrLayershell.namespace: "ryoku-agent-notes"
+            WlrLayershell.keyboardFocus: WlrKeyboardFocus.None
+            mask: Region {}
+
+            Repeater {
+                model: root.notes?.items ?? []
+                delegate: Item {
+                    id: note
+                    required property var modelData
+                    x: modelData.x
+                    y: modelData.y
+                    width: modelData.w
+                    height: modelData.h
+
+                    Shape {
+                        visible: note.modelData.kind !== "note"
+                        preferredRendererType: Shape.CurveRenderer
+                        ShapePath {
+                            id: stroke
+                            strokeColor: L.Lithic.paint("focus")
+                            strokeWidth: 3 * notesWin.s
+                            fillColor: "transparent"
+                            capStyle: ShapePath.RoundCap
+                            joinStyle: ShapePath.RoundJoin
+                            trim.end: 0
+                            PathPolyline {
+                                path: note.modelData.kind === "circle" ? root.loop(note.width, note.height)
+                                    : note.modelData.kind === "arrow" ? root.arrow(note.width, note.height)
+                                    : root.underline(note.width, note.height)
+                            }
+                        }
+                        NumberAnimation on opacity { from: 0; to: 1; duration: L.Lithic.duration(120) }
+                        Component.onCompleted: drawOn.start()
+                        NumberAnimation {
+                            id: drawOn
+                            target: stroke.trim
+                            property: "end"
+                            to: 1
+                            duration: L.Lithic.duration(520)
+                            easing.type: Easing.OutCubic
+                        }
+                    }
+
+                    // words go under the box, or at the point when there is none
+                    L.CutRect {
+                        visible: (note.modelData.text ?? "") !== ""
+                        y: note.height + (note.modelData.kind === "underline" ? 16 : 10)
+                        width: words.implicitWidth + L.LithicTokens.space.s3 * 2
+                        height: words.implicitHeight + L.LithicTokens.space.s2 * 2
+                        scale: notesWin.s
+                        transformOrigin: Item.TopLeft
+                        part: "menu"
+                        fill: L.Lithic.paint("menu")
+                        strokeColor: L.Lithic.paint("focus")
+                        strokeWidth: 1
+
+                        L.Label {
+                            id: words
+                            anchors.centerIn: parent
+                            width: Math.min(implicitWidth, 360)
+                            wrapMode: Text.Wrap
+                            text: note.modelData.text ?? ""
+                            typeRole: "body"
+                            inkRole: "fg"
+                        }
+                    }
+                }
+            }
+        }
     }
 
     LazyLoader {

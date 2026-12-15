@@ -435,3 +435,57 @@ func pointerOnOutput(ctx context.Context, client *wm.Client, name string) (*poin
 	}
 	return session, nil
 }
+
+// agentNote is one mark an agent draws to show the owner something, as
+// Skydive circles where to click: in output-local logical pixels.
+type agentNote struct {
+	Output string `json:"output"`
+	Kind   string `json:"kind"`
+	X      int    `json:"x"`
+	Y      int    `json:"y"`
+	W      int    `json:"w"`
+	H      int    `json:"h"`
+	Text   string `json:"text,omitempty"`
+}
+
+// drawNote and eraseNotes are how the shell is told; tests swap them.
+var drawNote = func(n agentNote) error {
+	body, err := json.Marshal(n)
+	if err != nil {
+		return err
+	}
+	return exec.Command("ryoku-shell", "ipc", "call", "voicemarks", "draw", string(body)).Run()
+}
+
+var eraseNotes = func() error {
+	return exec.Command("ryoku-shell", "ipc", "call", "voicemarks", "erase").Run()
+}
+
+// annotate draws over a box of the newest screenshot; it points, it never clicks.
+func annotate(_ context.Context, argv []string) (string, error) {
+	if err := allowComputer(false); err != nil {
+		return "", err
+	}
+	kind, text := argv[0], strings.TrimSpace(argv[5])
+	if !slices.Contains([]string{"circle", "arrow", "underline", "note"}, kind) {
+		return "", errors.New("draw a circle, arrow, underline or note")
+	}
+	if kind == "note" && text == "" {
+		return "", errors.New("a note needs its words")
+	}
+	n, err := atoiAll(argv[1:5]...)
+	if err != nil {
+		return "", err
+	}
+	shot, err := lastCapture()
+	if err != nil {
+		return "", err
+	}
+	x, y := shot.logical(n[0], n[1])
+	right, bottom := shot.logical(n[0]+n[2], n[1]+n[3])
+	return "drew a " + kind, drawNote(agentNote{Output: shot.Output, Kind: kind, X: x, Y: y, W: right - x, H: bottom - y, Text: text})
+}
+
+func clearNotes(context.Context, []string) (string, error) {
+	return "cleared the notes", eraseNotes()
+}

@@ -784,12 +784,13 @@ mouse and keyboard like a person. It is off until the owner turns it on in
 | `ryoku agent run screen.capture` | A screenshot scaled to at most 1568 px, and its coordinate mapping |
 | `ryoku agent run ui.snapshot` | The focused window's controls from the accessibility tree, as refs `e1`, `e2`... |
 | `ryoku agent run ui.locate "<description>"` | Sends a screenshot to TypeSafe Jev (the owner's key) and prints the centre of what was described, in that screenshot's pixels, or refuses when Jev does not see it |
+| `ryoku agent run screen.annotate <circle\|arrow\|underline\|note> <x> <y> <w> <h> <text>` | Draws a hand-drawn mark, or a note, over a box of the newest screenshot on a click-through overlay; marks fade after 20 s, `screen.clear-notes` removes them |
 | `ryoku agent run ui.click <ref>` | Press a control by ref; `ui.focus`, `ui.set` and `ui.action` do the rest |
 | `ryoku agent run pointer.click <x> <y>` | Click at screenshot pixels; also double, triple, right, middle, move, drag and scroll |
 | `ryoku agent run keyboard.key <combo>` | Keys such as `ctrl+s` or `Return`; `keyboard.type` types text |
 
 The MCP tools are `screenshot`, `zoom`, `click`, `move`, `drag`, `scroll`, `key`,
-`type`, `ui_snapshot`, `ui_act`, `locate` and `wait`, beside `search`, `state`, `run` and
+`type`, `ui_snapshot`, `ui_act`, `locate`, `annotate` and `wait`, beside `search`, `state`, `run` and
 `run_confirmed`. Screenshots come from `grim`; the pointer is a
 `zwlr_virtual_pointer_v1` with absolute motion over the whole layout (not bound
 to one output, which niri maps through the output's rotation), modifiers a
