@@ -7,7 +7,10 @@ QtObject {
     property string mode: "dark"
     property string contrast: "standard"
     property string tint: "off"
-    property bool reduceMotion: false
+    // the desktop's reduced motion (shell.json theme.motion.reduce); a surface with its own
+    // reasons to stop, such as low power, binds this instead
+    property bool reduceMotion: _desktopReduce
+    property bool _desktopReduce: false
     // the desktop's own pace (shell.json theme.motion.scale): 2 is half speed
     property real motionScale: 1
     readonly property bool dark: _resolved.dark
@@ -925,6 +928,7 @@ QtObject {
         _fileDesign = designs[chosenDesign] ? chosenDesign : "lithic";
         var pace = shell && shell.theme && shell.theme.motion ? shell.theme.motion.scale : 1;
         motionScale = typeof pace === "number" && pace > 0 ? pace : 1;
+        _desktopReduce = !!(shell && shell.theme && shell.theme.motion && shell.theme.motion.reduce === true);
         var environmentDesign = environment("LITHIC_DESIGN");
         _environmentDesign = designs[environmentDesign] ? environmentDesign : "";
         var theme = _readObject(configHome + "/ryoku/theme.json");

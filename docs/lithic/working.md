@@ -83,9 +83,10 @@ Plaque {
 }
 ```
 
-At the surface's root, bind `Lithic.reduceMotion` to the desktop's
-`theme.motion.reduce` and call `Lithic.reload()` when the palette files
-change, as `ryoku/hub/quickshell/ShellBody.qml:23-78` does. Run a gallery
+At the surface's root, call `Lithic.reload()` when the palette files change,
+as `ryoku/hub/quickshell/ShellBody.qml:23-78` does. `Lithic.reduceMotion`
+reads the desktop's `theme.motion.reduce` with them; bind it only when the
+surface has more reasons to stop, as the shell does for low power. Run a gallery
 page from its directory:
 
 ```sh

@@ -257,8 +257,8 @@ The library does all of it. Your part:
    `ChiselNumberBehavior`, which follow the style's spring or curve.
 4. Call `Lithic.reload()` when one of the files changes. The snippet to copy
    is in [library/qml/README.md](library/qml/README.md#palette-lifecycle).
-5. Bind `Lithic.reduceMotion` to `theme.motion.reduce`, as
-   `ryoku/hub/quickshell/ShellBody.qml:23-28` does.
+5. `Lithic.reduceMotion` follows `theme.motion.reduce` on its own, read with the palette.
+   Bind it only when the surface has more reasons to stop, as the shell does for low power.
 6. To show a style that is not in use (a preview), wrap real controls in a
    `DesignScope { lithicDesign: "material" }` and take their colours from
    `Lithic.rolesFor("material")`, as `StylePreview.qml` does. A part that can stand in

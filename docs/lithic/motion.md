@@ -326,8 +326,9 @@ render shows the window at rest.
 ## Reduced motion
 
 Reduce motion has one home, the desktop's `theme.motion.reduce` in
-`shell.json`, bound to `Lithic.reduceMotion` (`ShellBody.qml:23-28`). When
-it is on:
+`shell.json`. `Lithic.reduceMotion` reads it with the palette, so an app that
+binds nothing still stops; the shell binds it to add low power, the saver and
+games. When it is on:
 
 - `Lithic.duration()` returns 0 and `Tone.stagger` is 0, so every change
   lands at once.

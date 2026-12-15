@@ -99,7 +99,7 @@ Palette changes snap to the new roles. State changes may animate separately. Ryo
 | `shape` | object, read only | The style in short: `id`, `name`, `corner` (`cut` or `round`) and `palette` (`own` or `desktop`). `style` holds everything its file says ([styles.md](../../styles.md#what-a-style-file-says)). |
 | `dark` | bool, read only | Resolved palette brightness. |
 | `source` | string, read only | `signature`, `wallpaper`, `scheme`, or `host`. |
-| `reduceMotion` | bool | Makes `duration(ms)` return zero. |
+| `reduceMotion` | bool | Makes `duration(ms)` return zero. Follows the desktop's `theme.motion.reduce` unless a surface binds it. |
 | `paletteReady` | bool, read only | True after initial palette resolution. |
 
 ### Roles
