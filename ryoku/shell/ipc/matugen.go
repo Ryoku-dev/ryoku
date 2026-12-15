@@ -73,6 +73,11 @@ var matugenPrefers = map[string]bool{
 	"less-saturation": true, "value": true, "closest-to-fallback": true,
 }
 
+// matugen returns the 2021 dark tones; Android 16 (the 2025 spec) draws its surfaces darker.
+// This shift brings surface and its containers to within a tone or two of those, as Ryoku's own
+// colours are (docs/material/palette.md). The reader's lightnessDark stays relative to it.
+const matugenDarkBaseline = -0.03
+
 // The default scheme Ryoku generates with. A variant picker (matugen.json
 // schemeType) lets a user pick another; tonal-spot stays the default because the
 // desaturating variants (monochrome, neutral) pull the colour out of a wallpaper.
@@ -181,7 +186,7 @@ func matugenArgs(img string, k matugenKnobs, mode string) ([]string, error) {
 		"-t", scheme,
 		"-m", mode,
 		"--contrast", f(c),
-		"--lightness-dark", f(k.LightnessDark),
+		"--lightness-dark", f(k.LightnessDark + matugenDarkBaseline),
 		"--lightness-light", f(k.LightnessLight),
 		"--source-color-index", strconv.Itoa(k.SourceColorIndex),
 		"--prefer", k.Prefer,

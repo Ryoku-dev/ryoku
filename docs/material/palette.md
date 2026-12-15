@@ -595,9 +595,12 @@ darker and closer (surface 4, containers 0, 6, 9, 12, 15) and their chroma rises
 emphasis; Android 16 draws its system with it. MCU's default is still `2021`, Compose's
 static tokens match 2021, and matugen 4.2.0 returns 2021 tones with no way to ask for 2025.
 Ryoku's own colours take 2025 for the neutral family since the owner asked for a darker,
-less grey window (2026-12-15); the wallpaper's colours stay 2021 until matugen offers 2025.
-Its palettes come in steps of five tones, so they cannot be re-toned to 4, 6 and 9 without
-computing colours of our own.
+less grey window (2026-12-15). The wallpaper's colours come close through matugen itself:
+Ryoku passes `--lightness-dark` 0.03 lower than the reader's setting
+(`matugenDarkBaseline` in `ryoku/shell/ipc/matugen.go`). In the dark, that maps each tone `t`
+to `t × 1.03 − 3`. Surface lands near tone 3, the containers near 6, 8, 14 and 19. The
+accents move by under two tones, and every ink keeps at least 7:1 on every surface (measured
+on three source colours). Ryoku still computes no colours of its own here.
 
 ## Do and don't
 

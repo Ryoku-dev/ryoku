@@ -33,31 +33,31 @@ func TestMatugenArgs(t *testing.T) {
 			"dark / saturation / 0.2",
 			matugenKnobs{Prefer: "saturation", Contrast: 0.2},
 			"dark",
-			[]string{"image", "/w.png", "-t", "scheme-tonal-spot", "-m", "dark", "--contrast", "0.20", "--lightness-dark", "0.00", "--lightness-light", "0.00", "--source-color-index", "0", "--prefer", "saturation", "--json", "hex", "--dry-run"},
+			[]string{"image", "/w.png", "-t", "scheme-tonal-spot", "-m", "dark", "--contrast", "0.20", "--lightness-dark", "-0.03", "--lightness-light", "0.00", "--source-color-index", "0", "--prefer", "saturation", "--json", "hex", "--dry-run"},
 		},
 		{
 			"light / value / +0.5 / ld+0.3 / ll-0.2 / idx2",
 			matugenKnobs{Prefer: "value", Contrast: 0.5, LightnessDark: 0.3, LightnessLight: -0.2, SourceColorIndex: 2},
 			"light",
-			[]string{"image", "/w.png", "-t", "scheme-tonal-spot", "-m", "light", "--contrast", "0.50", "--lightness-dark", "0.30", "--lightness-light", "-0.20", "--source-color-index", "2", "--prefer", "value", "--json", "hex", "--dry-run"},
+			[]string{"image", "/w.png", "-t", "scheme-tonal-spot", "-m", "light", "--contrast", "0.50", "--lightness-dark", "0.27", "--lightness-light", "-0.20", "--source-color-index", "2", "--prefer", "value", "--json", "hex", "--dry-run"},
 		},
 		{
 			"contrast clamp high",
 			matugenKnobs{Prefer: "darkness", Contrast: 5},
 			"dark",
-			[]string{"image", "/w.png", "-t", "scheme-tonal-spot", "-m", "dark", "--contrast", "1.00", "--lightness-dark", "0.00", "--lightness-light", "0.00", "--source-color-index", "0", "--prefer", "darkness", "--json", "hex", "--dry-run"},
+			[]string{"image", "/w.png", "-t", "scheme-tonal-spot", "-m", "dark", "--contrast", "1.00", "--lightness-dark", "-0.03", "--lightness-light", "0.00", "--source-color-index", "0", "--prefer", "darkness", "--json", "hex", "--dry-run"},
 		},
 		{
 			"contrast clamp low",
 			matugenKnobs{Prefer: "less-saturation", Contrast: -5},
 			"light",
-			[]string{"image", "/w.png", "-t", "scheme-tonal-spot", "-m", "light", "--contrast", "-1.00", "--lightness-dark", "0.00", "--lightness-light", "0.00", "--source-color-index", "0", "--prefer", "less-saturation", "--json", "hex", "--dry-run"},
+			[]string{"image", "/w.png", "-t", "scheme-tonal-spot", "-m", "light", "--contrast", "-1.00", "--lightness-dark", "-0.03", "--lightness-light", "0.00", "--source-color-index", "0", "--prefer", "less-saturation", "--json", "hex", "--dry-run"},
 		},
 		{
 			"dark / vibrant variant",
 			matugenKnobs{Prefer: "saturation", SchemeType: "scheme-vibrant"},
 			"dark",
-			[]string{"image", "/w.png", "-t", "scheme-vibrant", "-m", "dark", "--contrast", "0.00", "--lightness-dark", "0.00", "--lightness-light", "0.00", "--source-color-index", "0", "--prefer", "saturation", "--json", "hex", "--dry-run"},
+			[]string{"image", "/w.png", "-t", "scheme-vibrant", "-m", "dark", "--contrast", "0.00", "--lightness-dark", "-0.03", "--lightness-light", "0.00", "--source-color-index", "0", "--prefer", "saturation", "--json", "hex", "--dry-run"},
 		},
 	}
 	for _, c := range cases {
@@ -840,17 +840,17 @@ esac`
 	}{
 		{
 			"smart + dark wallpaper resolves -m dark", "smart", "saturation", darkWall, 0,
-			"image " + darkWall + " -t scheme-tonal-spot -m dark --contrast 0.00 --lightness-dark 0.00 --lightness-light 0.00 --source-color-index 0 --prefer saturation --json hex --dry-run",
+			"image " + darkWall + " -t scheme-tonal-spot -m dark --contrast 0.00 --lightness-dark -0.03 --lightness-light 0.00 --source-color-index 0 --prefer saturation --json hex --dry-run",
 			"#0a0a0a",
 		},
 		{
 			"smart + light wallpaper resolves -m light", "smart", "saturation", lightWall, 0,
-			"image " + lightWall + " -t scheme-tonal-spot -m light --contrast 0.00 --lightness-dark 0.00 --lightness-light 0.00 --source-color-index 0 --prefer saturation --json hex --dry-run",
+			"image " + lightWall + " -t scheme-tonal-spot -m light --contrast 0.00 --lightness-dark -0.03 --lightness-light 0.00 --source-color-index 0 --prefer saturation --json hex --dry-run",
 			"#f2f2f2",
 		},
 		{
 			"explicit light / value / +0.5", "light", "value", darkWall, 0.5,
-			"image " + darkWall + " -t scheme-tonal-spot -m light --contrast 0.50 --lightness-dark 0.00 --lightness-light 0.00 --source-color-index 0 --prefer value --json hex --dry-run",
+			"image " + darkWall + " -t scheme-tonal-spot -m light --contrast 0.50 --lightness-dark -0.03 --lightness-light 0.00 --source-color-index 0 --prefer value --json hex --dry-run",
 			"#f2f2f2",
 		},
 	}
@@ -986,7 +986,7 @@ func TestMatugenIsolatedDrive(t *testing.T) {
 
 	argv, _ := os.ReadFile(logFile)
 	t.Logf("matugen argv seen by shim:\n%s", strings.TrimSpace(string(argv)))
-	wantArgs := "image " + img + " -t scheme-tonal-spot -m dark --contrast 0.20 --lightness-dark 0.00 --lightness-light 0.00 --source-color-index 0 --prefer saturation --json hex --dry-run"
+	wantArgs := "image " + img + " -t scheme-tonal-spot -m dark --contrast 0.20 --lightness-dark -0.03 --lightness-light 0.00 --source-color-index 0 --prefer saturation --json hex --dry-run"
 	if !strings.Contains(string(argv), wantArgs) {
 		t.Errorf("argv missing expected image call\n want: %s", wantArgs)
 	}
