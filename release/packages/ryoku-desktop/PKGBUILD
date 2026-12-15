@@ -267,6 +267,7 @@ optdepends=(
   'tesseract-data-jpn: Japanese OCR'
   'tesseract-data-kor: Korean OCR'
   'qmk-hid: QMK/VIA keyboard lighting (Framework 16, custom boards)'
+  'python-opencv: head tracking for voice control ("start tracking")'
 )
 install="$pkgname.install"
 source=()
