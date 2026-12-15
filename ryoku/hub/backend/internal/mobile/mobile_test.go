@@ -3,6 +3,7 @@ package mobile
 import (
 	"bytes"
 	"encoding/json"
+	"errors"
 	"io"
 	"net/http"
 	"net/http/httptest"
@@ -19,6 +20,22 @@ type fixture struct {
 	Service
 	t      *testing.T
 	server *httptest.Server
+}
+
+// Requests read state.json without the lock, so it must be swapped in
+// whole, as the hub's atomicWrite does. os.WriteFile truncates first and
+// let a concurrent upload read half a file and answer 503.
+func replaceFile(path string, data []byte, mode os.FileMode) error {
+	f, err := os.CreateTemp(filepath.Dir(path), ".state-*")
+	if err != nil {
+		return err
+	}
+	defer os.Remove(f.Name())
+	_, err = f.Write(data)
+	if err = errors.Join(err, f.Chmod(mode), f.Close()); err != nil {
+		return err
+	}
+	return os.Rename(f.Name(), path)
 }
 
 func setup(t *testing.T) *fixture {
@@ -43,7 +60,7 @@ func setup(t *testing.T) *fixture {
 	s := Service{
 		CardTool: "ryoku-hub",
 		Dir:      filepath.Join(root, "private"),
-		Write:    os.WriteFile,
+		Write:    replaceFile,
 		Look:     func() Look { return Look{Style: "fluent", Dark: true, Accent: "#abcdef"} },
 		Output:   func(cmd *exec.Cmd, n int64) ([]byte, error) { return cmd.Output() },
 	}
