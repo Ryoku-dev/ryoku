@@ -185,6 +185,7 @@ Suggests:       edk2-ovmf
 Suggests:       swtpm
 Suggests:       asusctl
 Suggests:       ryoku-extras
+Suggests:       python3-opencv
 
 Provides:       ryostore
 Provides:       ryoku-ui = %{epoch}:%{version}-%{release}
