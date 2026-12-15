@@ -355,14 +355,22 @@ Item {
         id: materialTrack
 
         Item {
+            id: bars
             readonly property real gap: Math.round(6 * root.s)
             readonly property real at: slider.pos * (width - Math.round(16 * root.s)) + Math.round(8 * root.s)
+
+            // the two bars keep their outer corner and narrow to the style's inner corner beside
+            // the handle; a dot marks where the range ends, as the library's slider does
+            readonly property real inner: Lithic.style.size.sliderInnerCorner * root.s
+            readonly property real stop: Lithic.style.size.sliderStop * root.s
 
             CutRect {
                 x: 0
                 width: Math.max(height, parent.at - parent.gap)
                 height: parent.height
                 cut: 12 * root.s
+                cutTopRight: parent.inner
+                cutBottomRight: parent.inner
                 fill: root.fillInk
                 Behavior on fill {
                     ColorAnimation { duration: QsLook.dur(QsLook.stateMs) }
@@ -374,7 +382,19 @@ Item {
                 visible: width > Math.round(2 * root.s)
                 height: parent.height
                 cut: 12 * root.s
+                cutTopLeft: parent.inner
+                cutBottomLeft: parent.inner
                 fill: Lithic.mix(Lithic.field, Lithic.fg, 0.03)
+
+                Rectangle {
+                    visible: parent.width >= parent.height
+                    anchors.verticalCenter: parent.verticalCenter
+                    x: parent.width - width - bars.stop
+                    width: bars.stop
+                    height: width
+                    radius: width / 2
+                    color: Lithic.paint("sliderStop")
+                }
             }
         }
     }
