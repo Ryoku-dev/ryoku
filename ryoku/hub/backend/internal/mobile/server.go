@@ -92,6 +92,12 @@ func (s Service) serve(address string) error {
 	if err != nil {
 		return err
 	}
+	s.view = &screenBridge{Service: s, open: openScreen}
+	if controls, err := s.view.listen(); err == nil {
+		defer controls.Close()
+	} else {
+		log.Printf("Ryoku Hub screen picker: %v", err)
+	}
 	srv := &http.Server{
 		ConnContext: connectionContext,
 		Handler:     s.handler(), ReadHeaderTimeout: 5 * time.Second, IdleTimeout: 30 * time.Second,
@@ -156,6 +162,9 @@ func preview(p permissions) bool { return p.Preview }
 
 func (s Service) handler() http.Handler {
 	s.monitor = &desktopMonitor{marker: secret()}
+	if s.view == nil {
+		s.view = &screenBridge{Service: s, open: openScreen}
+	}
 	mux := http.NewServeMux()
 	mux.HandleFunc("POST /v1/pair", s.redeem)
 	secure := func(route string, allowed func(permissions) bool, fn endpoint) {
@@ -209,7 +218,7 @@ func (s Service) handler() http.Handler {
 	secure("GET /v1/binder", binderEnabled, unlocked(collection.handle))
 	secure("GET /v1/binder/{id}", binderEnabled, unlocked(collection.handle))
 	secure("POST /v1/binder", binderEnabled, unlocked(collection.handle))
-	view := &screenBridge{Service: s, open: openScreen}
+	view := s.view
 	secure("GET /v1/screen", screens, unlocked(view.stream))
 	input := newInputBridge(s)
 	input.direct = view.active

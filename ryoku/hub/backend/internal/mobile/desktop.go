@@ -28,6 +28,7 @@ type Look struct {
 }
 
 type snapshot struct {
+	ScreenPhase string    `json:"screenPhase,omitempty"`
 	DirectTouch bool      `json:"directTouch,omitempty"`
 	Build       *apkBuild `json:"build,omitempty"`
 	permissions
@@ -86,6 +87,11 @@ func (s Service) status(w http.ResponseWriter, r *http.Request, st state, id str
 		result.Networks = st.Networks
 	}
 	result.Bots = bots(result.permissions)
+	if result.Screen && s.view != nil {
+		if view := s.view.status(); view != nil && view.PhoneID == id {
+			result.ScreenPhase = view.Phase
+		}
+	}
 	if result.Screen && result.Input {
 		result.DirectTouch = s.output(ctx, "ryoku-hub-input", "--direct") == "yes"
 	}

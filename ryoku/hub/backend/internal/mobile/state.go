@@ -25,6 +25,7 @@ type Service struct {
 	Look      func() Look
 	Wallpaper func() string
 	monitor   *desktopMonitor
+	view      *screenBridge
 }
 
 type phoneGrants struct {

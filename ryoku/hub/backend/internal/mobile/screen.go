@@ -59,21 +59,13 @@ func screens(p permissions) bool { return p.Screen }
 type screenBridge struct {
 	Service
 	open    func(context.Context, context.CancelFunc) (uint32, *os.File, func(), error)
-	session sync.Mutex
 	mu      sync.Mutex
-	viewer  string
+	current *displayRequest
 }
 
 func (b *screenBridge) active(id string) bool {
-	b.mu.Lock()
-	defer b.mu.Unlock()
-	return id != "" && b.viewer == id
-}
-
-func (b *screenBridge) viewerID(id string) {
-	b.mu.Lock()
-	b.viewer = id
-	b.mu.Unlock()
+	view := b.status()
+	return id != "" && view != nil && view.PhoneID == id && view.Phase == "streaming"
 }
 
 func (b Service) watchAccess(ctx context.Context, cancel context.CancelFunc, r *http.Request, id string, allowed func(permissions) bool, interval time.Duration) {
@@ -85,7 +77,7 @@ func (b Service) watchAccess(ctx context.Context, cancel context.CancelFunc, r *
 			return
 		case <-ticker.C:
 			st, err := b.read()
-			if err != nil || !allowed(st.forPhone(id)) || st.authorized(r) != id || !b.eventUnlocked(ctx) {
+			if err != nil || !allowed(st.forPhone(id)) || st.Keys[id] == "" || (r != nil && st.authorized(r) != id) || !b.eventUnlocked(ctx) {
 				cancel()
 				return
 			}
@@ -112,20 +104,31 @@ func (b *screenBridge) stream(w http.ResponseWriter, r *http.Request, _ state, i
 		fail(w, 503, "Install the Ryoku Hub desktop streaming helper first.")
 		return
 	}
-	if !b.session.TryLock() {
-		fail(w, 409, "Another screen session is open. End it first.")
-		return
-	}
-	defer b.session.Unlock()
-	ctx, cancel := context.WithCancel(r.Context())
-	defer cancel()
-	go b.watchAccess(ctx, cancel, r, id, screens, 125*time.Millisecond)
-	node, remote, closePortal, err := b.open(ctx, cancel)
+	v, err := b.begin(id, r)
 	if err != nil {
-		fail(w, 409, "No screen shared. Choose a display on Ryoku and try again.")
+		fail(w, 409, err.Error())
 		return
 	}
-	defer closePortal()
+	ctx, cancel := v.ctx, v.cancel
+	defer cancel()
+	stop := context.AfterFunc(r.Context(), cancel)
+	defer stop()
+	var source screenSource
+	select {
+	case source = <-v.source:
+	case <-ctx.Done():
+		b.mu.Lock()
+		problem := v.Error
+		b.mu.Unlock()
+		if problem != "" {
+			fail(w, 409, problem)
+		} else {
+			fail(w, 403, "Screen sharing ended")
+		}
+		return
+	}
+	defer source.close()
+	remote, node := source.remote, source.node
 	defer remote.Close()
 	if !b.stillAllowed(r, screens) || ctx.Err() != nil {
 		fail(w, 403, "Screen sharing ended")
@@ -157,8 +160,7 @@ func (b *screenBridge) stream(w http.ResponseWriter, r *http.Request, _ state, i
 	}
 	restore := limitPendingVideo(ctx)
 	defer restore()
-	b.viewerID(id)
-	defer b.viewerID("")
+	b.phase(v, "streaming", "")
 	w.Header().Set("Content-Type", "application/vnd.ryoku.avc")
 	controller := http.NewResponseController(w)
 	sendFrame := func(data []byte) bool {

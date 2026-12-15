@@ -14,7 +14,7 @@ import (
 	"time"
 )
 
-const usage = "mobile serve [--listen ADDRESS] | status [--kit] | reveal RECEIPT | clear ID | pair [--host IPv4 | --qr IPv4] | cancel [INVITE] | revoke ID | allow clipboard|files|controls|preview|music|binder|input|screen|downloads|bots|updates on|off | allow mirror|ryoni|reviews on|off ID | update PATH | mirror status|devices|open|pair|connect|start | withdraw ID FILE | send PATH [ID] | capture DIR [ID] | tune [ID]"
+const usage = "mobile serve [--listen ADDRESS] | status [--kit] | screen choose|stop ID | reveal RECEIPT | clear ID | pair [--host IPv4 | --qr IPv4] | cancel [INVITE] | revoke ID | allow clipboard|files|controls|preview|music|binder|input|screen|downloads|bots|updates on|off | allow mirror|ryoni|reviews on|off ID | update PATH | mirror status|devices|open|pair|connect|start | withdraw ID FILE | send PATH [ID] | capture DIR [ID] | tune [ID]"
 
 func (s Service) Run(args []string, out io.Writer) error {
 	if len(args) == 0 {
@@ -32,6 +32,8 @@ func (s Service) Run(args []string, out io.Writer) error {
 	}
 	var result any = struct{}{}
 	switch {
+	case args[0] == "screen" && len(args) == 3 && (args[1] == "choose" || args[1] == "stop"):
+		_, err = s.screenCommand(args[1], args[2])
 	case args[0] == "mirror":
 		return s.mirrorCommand(args[1:], out)
 	case args[0] == "update" && len(args) == 2:
