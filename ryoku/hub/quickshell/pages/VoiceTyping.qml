@@ -39,6 +39,10 @@ Item {
         ? Binds.shown(Binds.effective(Changes.value({ store: "desktop", key: "keybindRebinds" }), root.voiceDef), { "grave": "`" })
         : ""
 
+    readonly property bool controlling: Changes.value({ store: "dictation", key: "action" }) === "control"
+    // the chord as words, or a plain name while the shortcuts are still loading or it is off
+    readonly property string keyWords: root.keyText !== "" && !root.keyOff ? root.keyText : I18n.tr("the shortcut")
+
     readonly property string stateLine: !root.loaded ? ""
         : !root.installed ? I18n.tr("The Ryoku engine is not installed.")
         : root.customMissing ? I18n.tr("The configured model file %1 is missing. Choose or download a speech model below.").arg(root.custom.file)
@@ -46,7 +50,8 @@ Item {
         : !root.usable ? I18n.tr("Choose or download a speech model below to use voice typing.")
         : root.store.state === "recording" && root.modelName !== "" && root.store.activeBackend !== ""
             ? I18n.tr("Listening with %1 on %2.").arg(root.modelName).arg(root.store.activeBackend)
-        : root.modelName !== "" ? I18n.tr("On, ready to use %1.").arg(root.modelName)
+        : root.modelName !== "" && root.controlling ? I18n.tr("Voice control is on. Press %1 and say a command.").arg(root.keyWords)
+        : root.modelName !== "" ? I18n.tr("Voice typing is on. Press %1 and speak, using %2.").arg(root.keyWords).arg(root.modelName)
         : I18n.tr("Off.")
 
     // model rows carry the accuracy and size that decide them, in mono because
@@ -179,6 +184,7 @@ Item {
         schema: root.schema
         stateLine: root.stateLine
         bodies: ({ voice: root.loaded ? null : loadingBody })
+        slabBodies: ({ control: root.controlling ? examplesBody : null })
         footers: ({
             model: root.store && (root.store.notice !== "" || root.store.modelError !== "") ? modelFooter : null,
             microphone: root.store && root.store.mode === "paste" ? pasteNote : null
@@ -197,11 +203,19 @@ Item {
         var rows = Schema.rows.filter(r => r.template !== true
             && (r.id !== "vt-install" || (root.loaded && !root.installed))
             && (r.id !== "vt-remove" || root.installed)).map(function (r) {
-                if (r.id !== "vt-enabled" || !root.installed || root.modelName === "")
-                    return r;
-                return Object.assign({}, r, {
-                    detail: I18n.tr("Using %1.").arg(root.modelName) + " " + I18n.tr(r.detail)
-                });
+                // the switch names the real chord and the model; the choice says what the chosen one does
+                if (r.id === "vt-enabled")
+                    return Object.assign({}, r, {
+                        detail: I18n.tr("Press %1 and speak. Press it again, or pause, to finish.").arg(root.keyWords)
+                            + (root.installed && root.modelName !== "" ? " " + I18n.tr("Using %1.").arg(root.modelName) : "")
+                    });
+                if (r.id === "vt-action")
+                    return Object.assign({}, r, {
+                        detail: root.controlling
+                            ? I18n.tr("What you say runs as a command. Say \u201ctype\u201d first to write words instead.")
+                            : I18n.tr("What you say is written into the app in front, like dictation on a phone.")
+                    });
+                return r;
             });
         if (root.store) {
             if (root.custom !== null) {
@@ -376,22 +390,73 @@ Item {
     // the page's own control rather than a static picker
     Component {
         id: sourceControl
-        Row {
-            id: src
+        // an Item, not the Picker itself: the row writes "value" into a custom
+        // control that has one, and the Picker's is its read-only label. Its
+        // implicit width is the stock text control's; a Row here had none, so
+        // the picker drew nothing
+        Item {
             property var row: null
-            spacing: LithicTokens.space.s2
-            readonly property var names: root.store ? root.store.sourceNames : []
-            readonly property int wanted: root.store ? Math.max(0, root.store.sources.findIndex(s => s.name === root.store.source) + 1) : 0
+            implicitWidth: Lithic.style.size.settingsControlMax
+            implicitHeight: sourceBox.implicitHeight
             Picker {
                 id: sourceBox
-                width: Math.min(Lithic.style.size.settingsControlMax, parent.width)
-                options: src.names
-                currentIndex: src.wanted
+                width: parent.width
+                options: root.store ? root.store.sourceNames : []
+                currentIndex: root.store ? Math.max(0, root.store.sources.findIndex(s => s.name === root.store.source) + 1) : 0
                 overlayParent: root.hub ? root.hub.overlayItem : null
                 Accessible.name: I18n.tr("Microphone")
                 onActivated: index => Changes.set({ store: "dictation", key: "source" },
                                                   root.store.sourceNameAt(index),
                                                   "Microphone", "voice-typing")
+            }
+        }
+    }
+
+    // what voice control understands, a few phrases a group, so the first
+    // try is not a guess; Ryoni's line only while it answers the rest
+    Component {
+        id: examplesBody
+        Column {
+            id: said
+            readonly property var groups: Schema.examples.concat(
+                Changes.value({ store: "dictation", key: "askRyoni" }) === false ? [] : [Schema.askExample])
+            readonly property int columns: said.width >= 640 ? 2 : 1
+            spacing: LithicTokens.space.s2
+            Label {
+                text: I18n.tr("What you can say")
+                typeRole: "title"
+            }
+            Grid {
+                width: parent.width
+                columns: said.columns
+                columnSpacing: LithicTokens.space.s4
+                rowSpacing: LithicTokens.space.s3
+                Repeater {
+                    model: said.groups
+                    delegate: Column {
+                        id: group
+                        required property var modelData
+                        width: (said.width - (said.columns - 1) * LithicTokens.space.s4) / said.columns
+                        spacing: LithicTokens.space.s1
+                        Label {
+                            text: I18n.tr(group.modelData.title)
+                            typeRole: "label"
+                            inkRole: "fg2"
+                        }
+                        Flow {
+                            width: parent.width
+                            spacing: LithicTokens.space.s3
+                            Repeater {
+                                model: group.modelData.say
+                                delegate: Label {
+                                    required property string modelData
+                                    text: "\u201c" + modelData + "\u201d"
+                                    typeRole: "body"
+                                }
+                            }
+                        }
+                    }
+                }
             }
         }
     }

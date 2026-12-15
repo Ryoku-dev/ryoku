@@ -18,6 +18,7 @@ import unittest
 ROOT = Path(__file__).resolve().parents[1]
 BINARY = os.environ.get('RYOKU_TEST_HUB_BIN')
 PAGE = (ROOT / 'ryoku/hub/quickshell/pages/VoiceTyping.qml').as_uri()
+SINGLETONS = (ROOT / 'ryoku/hub/quickshell/Singletons').as_uri()
 
 SNAPSHOT = {
     'enabled': True, 'source': '', 'model': '', 'device': 'auto', 'language': '',
@@ -92,10 +93,112 @@ ShellRoot {
 '''
 
 
+# The rows themselves: Settings lays them out only once the desktop store, the
+# shell's settings frame and the window manager's schema have answered, so
+# this marks those ready. The microphone picker once drew 0 px wide inside a
+# Row that had no width, and What you can say belongs to voice control only.
+ROWS_HARNESS = '''import QtQuick
+import Quickshell
+import __SINGLETONS__
+ShellRoot {
+  id: root
+  property var page
+  property int ticks: 0
+  property int stage: 0
+  function find(item, test) {
+    if (!item) return null;
+    if (test(item)) return item;
+    for (var i = 0; i < item.children.length; i++) {
+      var f = root.find(item.children[i], test);
+      if (f) return f;
+    }
+    return null;
+  }
+  function examples() { return root.find(root.page, it => it.text === "What you can say" && it.visible); }
+  Timer {
+    interval: 200; running: true; repeat: true
+    onTriggered: {
+      root.ticks++;
+      if (root.ticks > 75) { console.log("FAIL timeout at stage " + root.stage); Qt.quit(); return; }
+      if (!root.page) {
+        Settings.apply({ caps: {} });
+        Changes.desktopReady = true;
+        ProviderSchema.ready = true;
+        var c = Qt.createComponent(__PAGE__);
+        if (c.status === Component.Error) { console.log("FAIL " + c.errorString()); Qt.quit(); return; }
+        var hub = {
+          wide: true, sizeClass: "expanded", noticeInset: 0, overlayItem: null,
+          gate: function () { return true; },
+          rowAvailable: function () { return true; },
+          pageAvailable: function () { return true; },
+          providerRowsFor: function () { return []; },
+          unhonoredReason: function () { return ""; },
+          navigate: function () {},
+          confirm: function () {}
+        };
+        root.page = c.createObject(root, {width: 1100, height: 2400, hub: hub});
+        return;
+      }
+      if (root.stage === 0 && root.page.loaded) {
+        var mic = root.find(root.page, it => it.options !== undefined && it.options !== null
+                                            && it.options.length > 1 && it.options[0] === "System default");
+        if (!mic) return;
+        if (!(mic.width > 0) || !mic.visible) { console.log("FAIL the microphone picker drew " + mic.width + " px wide"); Qt.quit(); return; }
+        if (root.examples()) { console.log("FAIL What you can say shows while voice typing"); Qt.quit(); return; }
+        root.stage = 1;
+        root.page.store.write("action", "control", function () {});
+        return;
+      }
+      if (root.stage === 1 && root.examples()) {
+        console.log("PASS voice typing rows");
+        Qt.quit();
+      }
+    }
+  }
+}
+'''
+
+
 class VoiceTypingPage(unittest.TestCase):
     def setUp(self):
         if not (BINARY and shutil.which('qs')):
             self.skipTest('needs qs and RYOKU_TEST_HUB_BIN')
+
+    def run_page(self, harness, root):
+        bin_dir = root / 'bin'
+        bin_dir.mkdir()
+        calls = root / 'calls.txt'
+        state = root / 'state.json'
+        state.write_text(json.dumps(SNAPSHOT))
+        backend = bin_dir / 'ryoku-hub'
+        backend.write_text(
+            '#!' + sys.executable + '\nimport sys,os,json\n'
+            'snap = json.load(open(' + repr(str(state)) + '))\n'
+            'if sys.argv[2] == "get":\n'
+            '    print(json.dumps(snap))\n'
+            'elif sys.argv[2] == "set":\n'
+            '    open(' + repr(str(calls)) + ',"a").write(sys.argv[3]+chr(10))\n'
+            '    snap.update(json.loads(sys.argv[3]))\n'
+            '    json.dump(snap, open(' + repr(str(state)) + ',"w"))\n'
+            '    print(json.dumps(snap))\n'
+            'else: os.execv(' + repr(BINARY) + ',[' + repr(BINARY) + ']+sys.argv[1:])\n')
+        backend.chmod(0o755)
+        qml = root / 'harness.qml'
+        qml.write_text(harness.replace('__PAGE__', json.dumps(PAGE)).replace('__SINGLETONS__', json.dumps(SINGLETONS)))
+        env = dict(os.environ, QT_QPA_PLATFORM='offscreen',
+                   PATH=str(bin_dir) + ':' + os.environ['PATH'],
+                   HOME=str(root), XDG_CONFIG_HOME=str(root / 'config'),
+                   XDG_DATA_HOME=str(root / 'data'), XDG_CACHE_HOME=str(root / 'cache'))
+        for key in ['__QUICKSHELL_CRASH_INFO_FD', '__QUICKSHELL_CRASH_DUMP_FD']:
+            env.pop(key, None)
+        result = subprocess.run(['qs', '-p', str(qml)], env=env, capture_output=True, text=True, timeout=60)
+        return result.stdout + result.stderr, calls
+
+    def test_rows_draw_the_microphone_and_what_you_can_say(self):
+        with tempfile.TemporaryDirectory(prefix='ryoku-dictation-rows-') as directory:
+            output, _ = self.run_page(ROWS_HARNESS, Path(directory))
+            self.assertIn('PASS voice typing rows', output, output[-3000:])
+            self.assertNotIn('FAIL ', output, output[-3000:])
 
     def test_page_renders_the_backend_and_writes_back(self):
         with tempfile.TemporaryDirectory(prefix='ryoku-dictation-page-') as directory:

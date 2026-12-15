@@ -4,7 +4,7 @@ var title = "Voice and agents";
 var lead = "Type or give commands with your voice, choose the speech model it listens with, and decide what AI agents may do on this computer.";
 
 var sections = [
-    { id: "voice", title: "Voice typing" },
+    { id: "voice", title: "Voice" },
     { id: "control", title: "Voice control" },
     { id: "agents", title: "Computer use" },
     { id: "model", title: "Engine and model" },
@@ -25,22 +25,22 @@ function model(key, label, detail, words) {
 
 // template rows feed search; the page draws the models the catalogue offers
 var rows = [
-    { id: "vt-enabled", section: "voice", label: "Voice typing",
-      detail: "Press its shortcut to type with your voice in the app in front; press it again to stop",
+    { id: "vt-enabled", section: "voice", label: "Use your voice",
+      detail: "Press the shortcut and speak. Press it again, or pause, to finish",
       keywords: ["dictation", "speech to text", "stt", "microphone", "dictate", "on", "off"],
       control: "toggle", bind: vt("enabled"), "default": false },
+    { id: "vt-action", section: "voice", label: "What your voice does",
+      detail: "Voice typing writes what you say into the app in front. Voice control runs it as a command, like \u201copen Firefox\u201d or \u201cshow numbers\u201d",
+      keywords: ["voice control", "voice commands", "speech", "commands", "easyspeak", "hands free", "type or control", "tts", "prefer"],
+      control: "segmented", options: [
+          { label: "Voice typing", value: "type" }, { label: "Voice control", value: "control" }
+      ], bind: vt("action"), "default": "type" },
     { id: "vt-install", section: "voice", label: "Install voice typing",
       detail: "Install the Ryoku engine. Speech models are downloaded separately below",
       keywords: ["install", "engine", "package", "dictation", "ryoku-dictation"], control: "custom", activatable: true },
-    { id: "vt-shortcut", section: "voice", label: "Voice typing shortcut",
-      detail: "Change the keys that start and stop voice typing",
+    { id: "vt-shortcut", section: "voice", label: "Shortcut",
+      detail: "Change the keys that start and stop listening",
       keywords: ["hotkey", "keybind", "shortcut", "super grave"], control: "link", link: "shortcuts" },
-    { id: "vt-action", section: "voice", label: "The shortcut",
-      detail: "Voice typing types what you say. Voice control runs it as a command, like \u201copen Firefox\u201d or \u201cvolume 40\u201d",
-      keywords: ["voice control", "voice commands", "speech", "commands", "easyspeak", "hands free", "type or control"],
-      control: "segmented", options: [
-          { label: "Types", value: "type" }, { label: "Runs commands", value: "control" }
-      ], bind: vt("action"), "default": "type" },
 
     { id: "vt-ask-ryoni", section: "control", label: "Ask Ryoni when Ryoku doesn't know a command",
       detail: "Anything else you say goes to the Ryoni bot you last used, on the AI provider you already set up there",
@@ -106,5 +106,15 @@ var rows = [
       detail: "Uninstalls the Ryoku engine. Your model choice and downloaded models stay on disk",
       keywords: ["uninstall", "remove", "engine", "package", "ryoku-dictation"], control: "custom", activatable: true }
 ];
+
+// what the Voice control section shows it understands; each phrase is one the
+// command list in ryoku agent voice matches as written
+var examples = [
+    { title: "Apps and windows", say: ["open Firefox", "switch to terminal", "workspace 3", "full screen", "close window"] },
+    { title: "Click anything", say: ["show numbers", "click 3", "show grid", "click Save", "scroll down"] },
+    { title: "Sound and system", say: ["volume 40", "mute", "next song", "do not disturb on", "bluetooth off", "lock the screen"] },
+    { title: "Words and keys", say: ["type hello there", "copy", "paste", "undo", "press control shift t"] }
+];
+var askExample = { title: "Anything else", say: ["ask Ryoni what is using my memory"] };
 
 var related = ["shortcuts", "screen-capture"];
