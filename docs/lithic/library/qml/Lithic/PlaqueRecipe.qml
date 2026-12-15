@@ -31,12 +31,12 @@ QtObject {
     readonly property real strokeWidth: edged ? LithicTokens.size.hairline : 0
     readonly property real opacity: usable || _toned ? 1 : style.alpha.disabled
 
-    function fill(hovered, held) {
+    function fill(hovered, held, focused) {
         if (!hovered && !held)
-            return base;
+            return focused ? Lithic.stateFill(base, ink, false, false, true) : base;
         if (!style.look.layer && kind === "tonal")
             return Lithic.mix(base, Lithic.fg, style.alpha.hoverPlane);
         // the ripple is the press where there is one
-        return Lithic.stateFill(base, ink, hovered, held && !style.look.ripple);
+        return Lithic.stateFill(base, ink, hovered, held && !style.look.ripple, focused);
     }
 }

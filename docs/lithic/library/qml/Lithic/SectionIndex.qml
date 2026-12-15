@@ -75,7 +75,7 @@ T.Control {
                     background: CutRect {
                         fill: parent.hovered && root.currentIndex !== index
                               || root.previewState === "hover"
-                              ? (root._s.look.layer ? Lithic.stateFill("transparent", Lithic.paint("navInk", root._s), true, sectionButton.down) : Lithic.stone3)
+                              ? (root._s.look.layer ? Lithic.stateFill("transparent", Lithic.paint("navInk", root._s), true, sectionButton.down, sectionButton.visualFocus) : Lithic.stone3)
                               : "transparent"
                         part: "nav"
                         pressSource: sectionButton

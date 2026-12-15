@@ -103,7 +103,7 @@ T.Control {
                     background: CutRect {
                         part: "tab"
                         fill: root._s.look.layer
-                            ? Lithic.stateFill("transparent", tabLabel.ink, tab._hoverActive, tab._pressActive) : "transparent"
+                            ? Lithic.stateFill("transparent", tabLabel.ink, tab._hoverActive, tab._pressActive, tab._focusActive) : "transparent"
                         pressSource: tab
                         pressInk: tabLabel.ink
                         ChiselColorBehavior on fill {

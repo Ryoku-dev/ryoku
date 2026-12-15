@@ -107,7 +107,7 @@ T.SpinBox {
 
         CutRect {
             anchors.fill: parent
-            fill: Lithic.stateFill("transparent", Lithic.paint("iconInk", root._s), parent.faceHovered, parent.facePressed)
+            fill: Lithic.stateFill("transparent", Lithic.paint("iconInk", root._s), parent.faceHovered, parent.facePressed, parent.faceFocused)
             part: "iconButton"
             partTo: "iconButtonPress"
             morph: parent.facePressed ? 1 : 0

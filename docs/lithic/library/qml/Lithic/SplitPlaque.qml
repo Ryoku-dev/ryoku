@@ -73,7 +73,7 @@ T.Control {
 
             CutRect {
                 anchors.fill: parent
-                fill: root._recipe.fill(segment._hoverActive, segment._pressActive)
+                fill: root._recipe.fill(segment._hoverActive, segment._pressActive, segment._focusActive)
                 strokeColor: root._recipe.stroke
                 strokeWidth: root._recipe.strokeWidth
                 part: "button"

@@ -256,7 +256,7 @@ T.Control {
             width: destination._pill ? root._s.size.railMarkWidth : destination.width
             height: destination._pill ? root._s.size.railMarkHeight : destination.height
             fill: root._s.look.layer
-                  ? Lithic.stateFill("transparent", destination._iconInk, destination._hot, destination.down)
+                  ? Lithic.stateFill("transparent", destination._iconInk, destination._hot, destination.down, destination.visualFocus)
                   : selected ? "transparent" : destination._hot ? Lithic.stone3 : "transparent"
             part: "railItem"
             pressSource: destination

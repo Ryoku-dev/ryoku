@@ -77,7 +77,7 @@ T.Control {
                     const base = Lithic.paint(part, root._s);
                     if (!root._s.look.layer)
                         return chip && chip._hoverActive ? Lithic.field : Lithic.alpha(Lithic.field, 0);
-                    return Lithic.stateFill(base, Lithic.paint(part + "Ink", root._s), chip && chip._hoverActive, chip && chip._pressActive);
+                    return Lithic.stateFill(base, Lithic.paint(part + "Ink", root._s), chip && chip._hoverActive, chip && chip._pressActive, chip && chip._focusActive);
                 }
                 strokeColor: chip && chip.selected ? "transparent" : Lithic.paint("chipStroke", root._s)
                 strokeWidth: root._s.size.filterStroke

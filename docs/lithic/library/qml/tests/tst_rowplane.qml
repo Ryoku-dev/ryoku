@@ -26,5 +26,19 @@ Item {
             else
                 verify(Qt.colorEqual(focused.fill, still.fill), "a focused row keeps its plane");
         }
+
+        // the shared state layer takes focus the same way, for buttons, chips, tabs and rails
+        function test_stateFillTakesFocus() {
+            const base = Lithic.stone3;
+            const ink = Lithic.fg;
+            const focusedFill = Lithic.stateFill(base, ink, false, false, true);
+            if (Lithic.style.alpha.focusFill > 0)
+                verify(!Qt.colorEqual(focusedFill, base), "focus shows a layer");
+            else
+                verify(Qt.colorEqual(focusedFill, base), "focus leaves the fill");
+            verify(Qt.colorEqual(Lithic.stateFill(base, ink, false, false), base), "rest stays the base");
+            verify(Qt.colorEqual(Lithic.stateFill(base, ink, true, false, false), Lithic.stateFill(base, ink, true, false)),
+                   "hover alone is unchanged");
+        }
     }
 }

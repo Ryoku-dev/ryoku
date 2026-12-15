@@ -349,12 +349,17 @@ QtObject {
 
     // a control's own surface under the pointer and the press: its ink laid over it, or the
     // surface let through a little where the style fades an accent instead
-    function stateFill(base, ink, hovered, held) {
-        var amount = held && style.alpha.pressFill > 0 ? style.alpha.pressFill : hovered || held ? style.alpha.hoverFill : 0;
-        if (amount === 0)
+    function stateFill(base, ink, hovered, held, focused) {
+        var pressed = held && style.alpha.pressFill > 0;
+        var amount = pressed ? style.alpha.pressFill : hovered || held ? style.alpha.hoverFill : 0;
+        // keyboard focus is a layer of its own where the style has one (Material's 0.10);
+        // only one layer is drawn, the strongest
+        var focus = focused && !pressed ? style.alpha.focusFill : 0;
+        if (amount === 0 && focus === 0)
             return base;
         if (Qt.color(base).a === 0)
-            return alpha(ink, held && style.alpha.pressFill > 0 ? style.alpha.pressFill : style.alpha.hoverInk);
+            return alpha(ink, pressed ? style.alpha.pressFill : Math.max(hovered || held ? style.alpha.hoverInk : 0, focus));
+        amount = Math.max(amount, focus);
         if (style.look.fillShift === "fade")
             return alpha(base, 1 - amount);
         return mix(base, style.look.layer ? ink : Qt.rgba(1, 1, 1, 1), amount);

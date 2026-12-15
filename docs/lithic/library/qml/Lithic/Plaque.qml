@@ -72,7 +72,7 @@ T.AbstractButton {
 
         CutRect {
             anchors.fill: parent
-            fill: root._recipe.fill(root._hoverActive, root._pressActive)
+            fill: root._recipe.fill(root._hoverActive, root._pressActive, root._focusActive)
             strokeColor: root._recipe.stroke
             strokeWidth: root._recipe.strokeWidth
             part: root.part
