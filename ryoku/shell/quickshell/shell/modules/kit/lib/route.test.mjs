@@ -1,5 +1,6 @@
 import { createRequire } from "node:module";
 import { spawn, spawnSync } from "node:child_process";
+import { createHash } from "node:crypto";
 import { chmodSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync, existsSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
@@ -144,6 +145,14 @@ function apply(state, request) {
             if (out.error) throw out.error;
             return out.status;
         },
+        toggleAfterUpgrade() {
+            const key = createHash("sha256").update(entry).digest("hex");
+            const oldLock = join(runtime, "ryoku", "kit-" + key + ".lock");
+            mkdirSync(dirname(oldLock));
+            const out = spawnSync("flock", ["--close", oldLock, "bash", script, "--toggle"], { env, timeout: 15000 });
+            rmSync(oldLock);
+            return out.error?.code ?? out.status;
+        },
         concurrent: args => new Promise((done, reject) => {
             const child = spawn("bash", [script, ...args], { env, stdio: "ignore", timeout: 15000 });
             child.once("error", reject);
@@ -229,7 +238,7 @@ if (!existsSync(script)) {
 
         const toggles = launcherFixture();
         fixtures.push(toggles);
-        equal(toggles.run(["--toggle"]), 0, "first cold toggle starts Kit");
+        equal(toggles.toggleAfterUpgrade(), 0, "Super+K still opens while adb holds the previous version's lock");
         await until(toggles.started, "cold toggle process starts");
         equal(await toggles.concurrent(["--toggle"]), 0, "racing second toggle waits for IPC");
         equal(toggles.events().filter(event => event.type === "start").length, 1, "double cold toggle starts only one process");
