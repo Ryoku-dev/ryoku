@@ -7,10 +7,11 @@ import (
 )
 
 type threadMessage struct {
-	ID   string `json:"id"`
-	Mine bool   `json:"mine"`
-	Text string `json:"text"`
-	At   int64  `json:"at"`
+	ID    string     `json:"id"`
+	Mine  bool       `json:"mine"`
+	Text  string     `json:"text"`
+	At    int64      `json:"at"`
+	Tools []chatTool `json:"tools,omitempty"`
 }
 
 func (d nativeDetail) transcript(owner, key, before string) ([]threadMessage, bool) {
@@ -18,7 +19,13 @@ func (d nativeDetail) transcript(owner, key, before string) ([]threadMessage, bo
 	budget := 192 << 10
 	for i := len(d.Messages) - 1; i >= 0; i-- {
 		m := d.Messages[i]
-		if m.Role != "bot" && m.Role != "user" || strings.TrimSpace(m.Text) == "" {
+		if len(m.Images) > 0 {
+			for _, im := range m.Images[:min(2, len(m.Images))] {
+				m.Text = "▧ " + musicLabel(im.Name, "Image") + "\n" + m.Text
+			}
+		}
+		tools := toolsForPhone(m.Activity)
+		if m.Role != "bot" && m.Role != "user" || strings.TrimSpace(m.Text) == "" && len(tools) == 0 {
 			continue
 		}
 		id := kitID(owner, "message", key+"\x00"+m.ID)
@@ -33,7 +40,7 @@ func (d nativeDetail) transcript(owner, key, before string) ([]threadMessage, bo
 			return lines, true
 		}
 		text := boundedText(m.Text, 24000)
-		lines = append(lines, threadMessage{id, m.Role == "user", text, m.At})
+		lines = append(lines, threadMessage{id, m.Role == "user", text, m.At, tools})
 		budget -= len(text)
 	}
 	slices.Reverse(lines)
@@ -53,15 +60,19 @@ func (s Service) ryoniChat(w http.ResponseWriter, r *http.Request, st state, id 
 		return
 	}
 	if r.Method == http.MethodPost {
-		var req struct{ Action, Text string }
-		if !decode(w, r, 128<<10, &req) {
+		var req composerRequest
+		if !decode(w, r, 6<<20, &req) {
 			return
 		}
 		req.Text = strings.TrimSpace(req.Text)
+		if !req.validImages() {
+			fail(w, 400, "Choose up to two images under 2 MB each.")
+			return
+		}
 		op := map[string]any{"chatId": t.ID}
 		switch req.Action {
-		case "send", "queue":
-			if req.Text == "" || len([]rune(req.Text)) > 24000 {
+		case "send", "queue", "steer":
+			if req.Text == "" && len(req.Images) == 0 || len([]rune(req.Text)) > 24000 {
 				fail(w, 400, "Enter a message of up to 24,000 characters.")
 				return
 			}
@@ -71,15 +82,23 @@ func (s Service) ryoniChat(w http.ResponseWriter, r *http.Request, st state, id 
 			}
 			op["op"] = "omp-send"
 			op["text"] = req.Text
-			if req.Action == "queue" {
+			if len(req.Images) > 0 {
+				op["images"] = req.Images
+			}
+			if req.Action == "queue" || req.Action == "steer" {
 				op["op"] = "omp-chat-queue"
 				op["action"] = "follow_up"
+				if req.Action == "steer" {
+					op["action"] = "steer"
+				}
 			}
 		case "stop":
 			op["op"] = "omp-cancel"
 		default:
-			fail(w, 400, "Choose a thread action.")
-			return
+			if !req.apply(r.Context(), owner, t.ID, op) {
+				fail(w, 400, "That option is no longer available. Refresh the thread.")
+				return
+			}
 		}
 		if !s.stillAllowed(r, ryoniAccess) {
 			fail(w, 403, "Ryoni paused")
@@ -110,7 +129,9 @@ func (s Service) ryoniChat(w http.ResponseWriter, r *http.Request, st state, id 
 	if len(queued) == 0 && d.Queued != "" {
 		queued = append(queued, boundedText(d.Queued, 800))
 	}
+	queue := d.QueuedMessages[:min(len(d.QueuedMessages), 8)]
 	s.kitResult(w, r, ryoniAccess, map[string]any{
+		"progress": d.progress(), "queue": queue,
 		"thread": index.row(owner, *t), "messages": messages, "more": more,
 		"busy": d.Busy, "status": musicLabel(d.Status, ""), "stream": boundedText(d.Stream, 24000), "queued": queued,
 		"reviews": d.reviews(owner, *t), "draft": strings.TrimSpace(snapshot.Workspace.OmpDrafts[t.ID]) != "",

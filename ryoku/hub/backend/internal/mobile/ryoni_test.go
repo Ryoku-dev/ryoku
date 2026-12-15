@@ -40,7 +40,7 @@ func TestRyoniThreads(t *testing.T) {
 		case "omp-chat-activity":
 			io.WriteString(w, `"ompChatActivity":{"secret-id":{"working":true}}}`)
 		case "omp-chat":
-			io.WriteString(w, `"ompChat":{"messages":[{"id":"A","role":"user","text":"hello"},{"id":"B","role":"bot","text":"hi","activity":["hidden activity"]}],"stream":"Writing","streamThinking":"hidden thoughts"}}`)
+			io.WriteString(w, `"ompChat":{"messages":[{"id":"A","role":"user","text":"hello"},{"id":"B","role":"bot","text":"hi","activity":[{"kind":"reasoning","name":"hidden activity"},{"kind":"tool","name":"Read","state":"complete","summary":"hidden content"}]}],"stream":"Writing","streamThinking":"hidden thoughts"}}`)
 		case "omp-chat-new":
 			calls <- op
 			io.WriteString(w, `"ompNewChat":{"id":"new","cwd":"/private/Desk","title":"New"}}`)
@@ -64,7 +64,7 @@ func TestRyoniThreads(t *testing.T) {
 	}
 	path := "ryoni/threads/" + home.Threads[0].ID
 	data := f.expect(200, token, "GET", path, "")
-	if strings.Contains(data, "hidden") || !strings.Contains(data, "hello") || !strings.Contains(data, "Writing") {
+	if strings.Contains(data, "hidden") || !strings.Contains(data, "hello") || !strings.Contains(data, "Writing") || !strings.Contains(data, "Read") {
 		t.Fatal(data)
 	}
 	f.expect(404, token, "GET", "ryoni/threads/"+kitID(hash(token), "thread", "hide"), "")

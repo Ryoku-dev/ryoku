@@ -64,6 +64,7 @@ type ryoniSnapshot struct {
 	ForgeDetail           *ryoniForgeItem
 	ForgeContent          *ryoniForgeContent
 	ForgeError            string
+	OmpModelPicker        struct{ Rows []chatModel }
 	OmpChats              []nativeThread
 	OmpNewChat            *nativeThread
 	OmpChat               *nativeDetail
@@ -96,7 +97,9 @@ func ryoniRPC(ctx context.Context, op map[string]any) (*ryoniSnapshot, error) {
 		return nil, errors.New("no local engine")
 	}
 	timeout := 12 * time.Second
-	if action, _ := op["op"].(string); strings.HasPrefix(action, "forge-") {
+	if action, _ := op["op"].(string); action == "omp-model-picker" || action == "omp-chat-model" {
+		timeout = 55 * time.Second
+	} else if strings.HasPrefix(action, "forge-") {
 		timeout = 35 * time.Second
 	}
 	ctx, cancel := context.WithTimeout(ctx, timeout)

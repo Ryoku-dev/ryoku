@@ -26,14 +26,17 @@ type nativeTask struct {
 	}
 }
 type nativeDetail struct {
+	chatProgress
 	Busy                   bool
 	Stream, Status, Queued string
 	Messages               []struct {
 		ID, Role, Text string
+		Activity       []chatTool
+		Images         []struct{ Name string }
 		At             int64
 	}
 	Dialogs        []nativeDialog
-	QueuedMessages []struct{ Text string }
+	QueuedMessages []queuedTurn
 }
 
 type projectRow struct {
