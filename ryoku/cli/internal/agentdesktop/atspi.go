@@ -341,8 +341,15 @@ func snapshotUI(ctx context.Context, client *wm.Client, windowID string) (uiSnap
 		}
 	}
 	walk(frame, 0)
-	if visited >= uiNodeBudget || len(snap.Elements) >= uiElementLimit {
+	switch {
+	case visited >= uiNodeBudget || len(snap.Elements) >= uiElementLimit:
 		snap.Note = "The tree was cut short. Act on what is listed or use the screenshot."
+	case len(snap.Elements) == 0 && snap.App == "electron":
+		// Electron does not notice AT-SPI on Linux: an app lists its controls
+		// only after app.setAccessibilitySupportEnabled or the flag below
+		snap.Note = "This Electron app lists no controls unless it was started with --force-renderer-accessibility. Use a screenshot and pointer actions instead."
+	case len(snap.Elements) == 0:
+		snap.Note = "The window lists no controls. Use a screenshot and pointer actions instead."
 	}
 	return snap, saveUI(snap)
 }
