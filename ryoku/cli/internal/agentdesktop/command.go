@@ -49,7 +49,8 @@ func Run(args []string, out io.Writer) error {
 			"       ryoku agent stop|resume               take the mouse and keyboard back, or hand them over again\n"+
 			"       ryoku agent voice [--json] <words>    run a spoken command\n"+
 			"       ryoku agent key set|clear|status typesafe [--ask]  keep a TypeSafe Jev key in the keyring\n"+
-			"       ryoku agent eis [--fd <n>]            give libei clients such as OMP the mouse and keyboard\n")
+			"       ryoku agent eis [--fd <n>]            give libei clients such as OMP the mouse and keyboard\n"+
+			"       ryoku agent caret                     where the focused field's caret is, for the voice typing card\n")
 		return err
 	}
 	switch args[0] {
@@ -69,6 +70,8 @@ func Run(args []string, out io.Writer) error {
 		return runEIS(args[1:])
 	case "key":
 		return runAgentKey(args[1:], os.Stdin, out)
+	case "caret":
+		return runCaret(out)
 	}
 	encoder := json.NewEncoder(out)
 	encoder.SetEscapeHTML(false)

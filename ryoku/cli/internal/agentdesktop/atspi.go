@@ -40,6 +40,7 @@ const (
 	stateActive    = 1
 	stateEditable  = 7
 	stateFocusable = 11
+	stateFocused   = 12
 	// AtspiRole PASSWORD_TEXT, read as a number because GTK 4 reports its own
 	// role names; a password field's text is never read
 	rolePassword = 40
@@ -220,6 +221,47 @@ func targetWindow(ctx context.Context, client *wm.Client, id string) (wm.Window,
 	return wm.Window{}, errors.New("no window has focus")
 }
 
+// focusedFrame finds the window's app in the accessibility tree, by pid
+// and else by name, and the frame in it that is the window: the active one,
+// else the one titled like it.
+func focusedFrame(ctx context.Context, conn *dbus.Conn, window wm.Window) (*a11yNode, a11yNode) {
+	root := a11yNode{conn, atspiRegistry, atspiRoot}
+	var app *a11yNode
+	for _, candidate := range root.children(ctx) {
+		if window.Pid > 0 && candidate.pid() == uint32(window.Pid) {
+			app = &candidate
+			break
+		}
+	}
+	if app == nil {
+		for _, candidate := range root.children(ctx) {
+			name := strings.ToLower(candidate.name(ctx))
+			if name != "" && strings.Contains(strings.ToLower(window.AppID), name) {
+				app = &candidate
+				break
+			}
+		}
+	}
+	if app == nil {
+		return nil, a11yNode{}
+	}
+	frames := app.children(ctx)
+	for _, f := range frames {
+		if f.states(ctx)[stateActive] {
+			return app, f
+		}
+	}
+	for _, f := range frames {
+		if f.name(ctx) == cleanLabel(window.Title) {
+			return app, f
+		}
+	}
+	if len(frames) > 0 {
+		return app, frames[0]
+	}
+	return app, a11yNode{}
+}
+
 // snapshotUI reads the focused window, or the window with the given ID.
 func snapshotUI(ctx context.Context, client *wm.Client, windowID string) (uiSnapshot, error) {
 	if err := allowComputer(false); err != nil {
@@ -238,50 +280,13 @@ func snapshotUI(ctx context.Context, client *wm.Client, windowID string) (uiSnap
 	ctx, cancel := context.WithTimeout(ctx, 6*time.Second)
 	defer cancel()
 
-	root := a11yNode{conn, atspiRegistry, atspiRoot}
-	var app *a11yNode
-	for _, candidate := range root.children(ctx) {
-		if window.Pid > 0 && candidate.pid() == uint32(window.Pid) {
-			app = &candidate
-			break
-		}
-	}
-	if app == nil {
-		for _, candidate := range root.children(ctx) {
-			name := strings.ToLower(candidate.name(ctx))
-			if name != "" && strings.Contains(strings.ToLower(window.AppID), name) {
-				app = &candidate
-				break
-			}
-		}
-	}
+	app, frame := focusedFrame(ctx, conn, window)
 	snap := uiSnapshot{Snapshot: strconv.FormatInt(time.Now().UnixMilli(), 36), Window: cleanLabel(window.Title), Refs: map[string]uiRef{}}
 	if app == nil {
 		snap.Note = "This app publishes no accessibility tree. Use a screenshot and pointer actions instead."
 		return snap, saveUI(snap)
 	}
 	snap.App = app.name(ctx)
-
-	// the frame that is the focused window: the active one, else the one titled like it
-	frames := app.children(ctx)
-	frame := a11yNode{}
-	for _, f := range frames {
-		if f.states(ctx)[stateActive] {
-			frame = f
-			break
-		}
-	}
-	if frame.conn == nil {
-		for _, f := range frames {
-			if f.name(ctx) == cleanLabel(window.Title) {
-				frame = f
-				break
-			}
-		}
-	}
-	if frame.conn == nil && len(frames) > 0 {
-		frame = frames[0]
-	}
 	if frame.conn == nil {
 		snap.Note = "The app has no open window in its accessibility tree."
 		return snap, saveUI(snap)

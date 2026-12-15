@@ -4,6 +4,7 @@ import Quickshell.Wayland
 import Lithic as L
 import Ryoku.Ui.Singletons
 import shell.services
+import "cardplace.js" as Place
 
 PanelWindow {
     id: root
@@ -11,12 +12,23 @@ PanelWindow {
     readonly property real s: Tokens.uiScaleFor(screen ? screen.name : "")
     readonly property bool expanded: !Dictation.showingOff
     property real reveal: 0
+    // voice typing opens under the field the words land in, like a phone's
+    // or a Mac's dictation; without one it keeps its corner
+    readonly property var caret: Dictation.frame.caret ?? null
+    readonly property int inset: Math.round(8 * s)
+    readonly property int gap: Math.round(6 * s)
+    readonly property var place: caret && screen
+        ? Place.cardPlace(caret, screen.width, screen.height, implicitWidth, implicitHeight, inset, gap) : null
 
-    screen: ShellState.screens.find(scr => scr.name === Wm.focusedOutput)
+    screen: (caret ? ShellState.screens.find(scr => scr.name === caret.output) : null)
+        || ShellState.screens.find(scr => scr.name === Wm.focusedOutput)
         || ShellState.screens[0] || Quickshell.screens[0]
     color: "transparent"
     anchors { top: true; left: true }
-    margins { top: Math.round(24 * root.s); left: Math.round(24 * root.s) }
+    margins {
+        left: root.place ? root.place.left : Math.round(24 * root.s)
+        top: root.place ? root.place.top : Math.round(24 * root.s)
+    }
     implicitWidth: Math.round(344 * s)
     implicitHeight: Math.round((expanded ? Math.max(136, card.implicitHeight / s + 16) : 64) * s)
     exclusionMode: ExclusionMode.Ignore
@@ -30,10 +42,31 @@ PanelWindow {
         value: Motion.reduce
     }
 
-    Component.onCompleted: reveal = Dictation.present ? 1 : 0
+    // voice typing waits a moment for the field's place, so the card opens
+    // there instead of jumping to it
+    function show() {
+        if (!Dictation.present) {
+            holdForCaret.stop();
+            root.reveal = 0;
+        } else if (!Dictation.control && !root.caret) {
+            holdForCaret.restart();
+        } else {
+            root.reveal = 1;
+        }
+    }
+    onCaretChanged: if (holdForCaret.running && root.caret) {
+        holdForCaret.stop();
+        root.reveal = 1;
+    }
+    Timer {
+        id: holdForCaret
+        interval: 250
+        onTriggered: root.reveal = 1
+    }
+    Component.onCompleted: root.show()
     Connections {
         target: Dictation
-        function onPresentChanged() { root.reveal = Dictation.present ? 1 : 0; }
+        function onPresentChanged() { root.show(); }
     }
     Behavior on reveal {
         NumberAnimation {

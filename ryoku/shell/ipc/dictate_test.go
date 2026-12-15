@@ -586,3 +586,65 @@ func TestStaleGreetingKeepsVoiceControl(t *testing.T) {
 		t.Fatalf("the stale greeting ended voice control: %+v capture=%v", got, d.voiceCapture.Load())
 	}
 }
+
+// the tests never ask the real desktop where its caret is
+func init() { lookupCaret = func(context.Context) *dictationCaret { return nil } }
+
+// voice typing puts the card under the field the words will land in; a
+// voice command has no caret, and a late answer never moves a newer capture
+func TestVoiceTypingCardFollowsTheCaret(t *testing.T) {
+	asked := make(chan chan *dictationCaret, 4)
+	orig := lookupCaret
+	t.Cleanup(func() { lookupCaret = orig })
+	lookupCaret = func(context.Context) *dictationCaret {
+		answer := make(chan *dictationCaret)
+		asked <- answer
+		return <-answer
+	}
+	d := &daemon{quit: make(chan struct{})}
+	t.Cleanup(func() { close(d.quit) })
+	d.dictTopic = d.registerTopic("dictation")
+	d.dictFrame = dictationFrame{State: "idle", Enabled: true}
+	field := &dictationCaret{Output: "DP-1", X: 400, Y: 300, H: 30}
+	waitCaret := func(want *dictationCaret) {
+		t.Helper()
+		deadline := time.Now().Add(2 * time.Second)
+		for time.Now().Before(deadline) {
+			got := readFrame(t, d).Caret
+			if (got == nil) == (want == nil) && (got == nil || *got == *want) {
+				return
+			}
+			time.Sleep(5 * time.Millisecond)
+		}
+		t.Fatalf("caret %+v, want %+v", readFrame(t, d).Caret, want)
+	}
+
+	d.changeDictation(func(f *dictationFrame) { d.enterState(f, "recording", true) })
+	(<-asked) <- field
+	waitCaret(field)
+
+	// a new capture clears it; the first capture's late answer is dropped
+	d.changeDictation(func(f *dictationFrame) { d.enterState(f, "idle", true) })
+	d.changeDictation(func(f *dictationFrame) { d.enterState(f, "recording", true) })
+	stale := <-asked
+	d.changeDictation(func(f *dictationFrame) { d.enterState(f, "idle", true) })
+	d.changeDictation(func(f *dictationFrame) { d.enterState(f, "recording", true) })
+	fresh := <-asked
+	stale <- &dictationCaret{Output: "DP-1", X: 1, Y: 1, H: 1}
+	waitCaret(nil)
+	fresh <- field
+	waitCaret(field)
+
+	// voice control asks for no caret
+	d.changeDictation(func(f *dictationFrame) { d.enterState(f, "idle", true) })
+	d.voiceCapture.Store(true)
+	d.changeDictation(func(f *dictationFrame) { d.enterState(f, "recording", true) })
+	select {
+	case <-asked:
+		t.Fatal("voice control asked where the caret is")
+	case <-time.After(100 * time.Millisecond):
+	}
+	if c := readFrame(t, d).Caret; c != nil {
+		t.Fatalf("voice control kept a caret: %+v", c)
+	}
+}

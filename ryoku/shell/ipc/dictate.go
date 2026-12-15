@@ -56,6 +56,44 @@ type dictationFrame struct {
 	Working bool   `json:"working,omitempty"`
 	Reply   string `json:"reply,omitempty"`
 	ReplyOK bool   `json:"replyOk,omitempty"`
+	// where the typed words will land, so the card sits under it
+	Caret *dictationCaret `json:"caret,omitempty"`
+}
+
+// dictationCaret is the focused field's caret, or the field when its app
+// cannot say where the caret is, in output-local logical pixels.
+type dictationCaret struct {
+	Output string `json:"output"`
+	X      int    `json:"x"`
+	Y      int    `json:"y"`
+	H      int    `json:"h"`
+}
+
+// lookupCaret asks `ryoku agent caret`, which reads only the position from
+// the accessibility tree; tests swap it.
+var lookupCaret = func(ctx context.Context) *dictationCaret {
+	out, err := exec.CommandContext(ctx, "ryoku", "agent", "caret").Output()
+	var spot dictationCaret
+	if err != nil || json.Unmarshal(out, &spot) != nil || spot.Output == "" {
+		return nil
+	}
+	return &spot
+}
+
+// placeCard puts the caret into this capture's frame once it is known, and
+// never into a later capture's.
+func (d *daemon) placeCard(turn int64) {
+	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
+	defer cancel()
+	spot := lookupCaret(ctx)
+	if spot == nil || d.voiceTurn.Load() != turn {
+		return
+	}
+	d.changeDictation(func(frame *dictationFrame) {
+		if d.voiceTurn.Load() == turn {
+			frame.Caret = spot
+		}
+	})
 }
 
 type dictateConn struct {
@@ -297,11 +335,15 @@ func (d *daemon) enterState(frame *dictationFrame, value string, stream bool) {
 		d.playSound(soundVoiceStart)
 		frame.Level, frame.Peak, frame.Text, frame.Error = 0, 0, "", ""
 		frame.Notice, frame.AttentionMs = "", 0
-		frame.Action, frame.Working, frame.Reply, frame.ReplyOK = "", false, "", false
+		frame.Action, frame.Working, frame.Reply, frame.ReplyOK, frame.Caret = "", false, "", false, nil
 		if d.voiceCapture.Load() {
 			frame.Action = "control"
 		}
-		d.voiceTurn.Add(1)
+		turn := d.voiceTurn.Add(1)
+		// a command has no caret to follow
+		if frame.Action == "" {
+			go d.placeCard(turn)
+		}
 		return
 	}
 	if before == "recording" {

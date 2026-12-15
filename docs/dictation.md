@@ -17,7 +17,7 @@ model is unmapped after 90 seconds of idleness.
 |---|---|
 | `ryoku-dictate` | one process: PipeWire capture, inference, text insertion, its own settings file |
 | `ryoku-shell` (`ipc/dictate.go`) | holds the connection, mirrors the state into the `dictation` bus topic |
-| the voice card | `shell/modules/dictation/DictationSurface.qml`: a transparent, card-sized window at the focused screen's top-left, shared by every bar style |
+| the voice card | `shell/modules/dictation/DictationSurface.qml`: a transparent, card-sized window under the focused text field while voice typing, else at the focused screen's top-left, shared by every bar style |
 | `ryoku-hub dictation` | the Settings page's backend: settings file, model catalogue, downloads |
 
 Capture is a single 16 kHz mono PipeWire stream, and the same buffer feeds the
@@ -25,6 +25,13 @@ model and the meter, so the wave on screen is exactly what is being transcribed.
 There is no second capture stream, no cava process and no bridge binary.
 
 The card fades and lifts into place, then closes after transcription finishes.
+While voice typing it opens under the field the words will land in: the daemon
+asks `ryoku agent caret` when a capture starts, which reads only the focused
+field's position from the accessibility tree, and the card waits up to 250 ms
+for it. GTK 4 and Qt Quick fields do not report where their caret is, so the
+card goes under the field itself. Without a tree, or for a tiled window on
+niri, which does not report where tiled windows are, the card keeps its
+corner. Voice control has no caret and always uses the corner.
 Its Lithic engraved trace shows activity above the recent microphone baseline,
 not absolute input gain. A short startup calibration keeps hot microphones at
 rest until the sound changes; speech gets a quick rise and a softer release.
