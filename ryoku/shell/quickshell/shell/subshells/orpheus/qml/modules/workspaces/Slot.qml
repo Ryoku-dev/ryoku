@@ -48,14 +48,20 @@ Item {
 
     K.Label {
         id: digit
-        // Centre the painted ink on the slot. tightBoundingRect() is the
-        // glyph's box relative to the pen; these digits report x 0, so that
-        // box's own middle is the slot's middle. Adding half a pixel per
-        // glyph parked the ink on the right of the mark. A bottom that only
-        // just crosses the baseline is the baseline, so a digit with no
-        // descender keeps one vertical centre.
-        readonly property rect ink: strip.metrics.tightBoundingRect(text)
-        x: (slot.width - ink.width) / 2 - ink.x
+        // Centre the advance, not the rounded ink box, and leave the glyph on
+        // the fractional position the layout gives it. A mark sits at a
+        // fractional place on the strip, and native rasterisation snaps every
+        // glyph onto a whole device pixel, so each digit landed up to half a
+        // pixel off its own mark by a different amount. The curve rasteriser
+        // keeps that position, which gives the numbers one centre and one
+        // rhythm. letterSpacing leaves a step after the last glyph that is not
+        // ink, so that step comes back off the width. A bottom that only just
+        // crosses the baseline is the baseline, so a digit with no descender
+        // keeps one vertical centre.
+        readonly property rect ink: strip.metrics.tightBoundingRect(digit.text)
+        readonly property real advance: strip.metrics.advanceWidth(digit.text)
+        x: (slot.width - digit.advance + digit.font.letterSpacing) / 2
+        renderType: Text.CurveRendering
         y: {
             let bottom = ink.y + ink.height
             if (bottom > 0 && bottom <= 1)

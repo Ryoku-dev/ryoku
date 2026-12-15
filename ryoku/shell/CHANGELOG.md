@@ -1,6 +1,12 @@
 # Changelog: ryoku/shell/
 
 ## Unreleased
+- **Workspace numbers sit centred on their mark.** Native rasterisation snaps
+  every glyph onto a whole device pixel, and the marks sit at fractional
+  positions on the strip, so each number landed a different fraction off its
+  own centre. The label is placed on its advance and drawn so the rasteriser
+  keeps that fractional position, which gives every digit one centre and one
+  rhythm, and keeps a two-digit number inside its mark.
 - **A plain `ryoku update` on a source checkout leaves the base system alone.**
   Its Ryotunes step upgraded every system package. It now updates Ryotunes only.
 - **Edit desktop** puts wallpaper effects below the preview and the current
