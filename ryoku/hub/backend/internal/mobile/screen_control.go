@@ -71,16 +71,24 @@ func (b *screenBridge) control(conn net.Conn) {
 	case op == "status":
 	case op == "stop" && validID(id):
 		b.stop(id)
-	case op == "choose" && validID(id):
+	case (op == "choose" || op == "invite") && validID(id):
 		st, err := b.read()
 		if err != nil || st.Keys[id] == "" {
 			reply.Error = "Choose a paired phone."
+		} else if !b.unlocked(context.Background()) {
+			reply.Error = "Unlock your desktop first."
+		} else if op == "invite" {
+			if !st.forPhone(id).Mirror {
+				reply.Error = "Allow Mirror phone for this device first."
+			} else if _, err := exec.LookPath("mpv"); err != nil {
+				reply.Error = "Install mpv to show this phone."
+			} else if _, err := b.phoneSession(id, false); err != nil {
+				reply.Error = err.Error()
+			}
 		} else if !st.Screen {
 			reply.Error = "Turn on Share desktop first."
 		} else if _, err := exec.LookPath("ryoku-hub-stream"); err != nil {
 			reply.Error = "Install the Ryoku Hub desktop streaming helper first."
-		} else if !b.unlocked(context.Background()) {
-			reply.Error = "Unlock your desktop first."
 		} else if _, err := b.begin(id, nil); err != nil {
 			reply.Error = err.Error()
 		}

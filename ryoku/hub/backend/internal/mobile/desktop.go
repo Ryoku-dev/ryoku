@@ -87,9 +87,12 @@ func (s Service) status(w http.ResponseWriter, r *http.Request, st state, id str
 		result.Networks = st.Networks
 	}
 	result.Bots = bots(result.permissions)
-	if result.Screen && s.view != nil {
+	if s.view != nil {
 		if view := s.view.status(); view != nil && view.PhoneID == id {
-			result.ScreenPhase = view.Phase
+			phone := view.Phase == "casting" || view.Phase == "invited"
+			if (phone && result.Mirror) || (!phone && result.Screen) {
+				result.ScreenPhase = view.Phase
+			}
 		}
 	}
 	if result.Screen && result.Input {

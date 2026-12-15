@@ -59,7 +59,7 @@ func (b *screenBridge) begin(id string, r *http.Request) (*displayRequest, error
 	b.mu.Lock()
 	defer b.mu.Unlock()
 	if v := b.current; v != nil && v.ctx.Err() == nil {
-		if r != nil && !v.joined && v.PhoneID == id {
+		if r != nil && !v.joined && v.PhoneID == id && (v.Phase == "choosing" || v.Phase == "ready") {
 			v.joined = true
 			return v, nil
 		}

@@ -214,6 +214,8 @@ func (s Service) handler() http.Handler {
 	remoteMirror := &mirrorBridge{Service: s}
 	secure("GET /v1/mirror/status", mirrorEnabled, unlocked(remoteMirror.mirrorStatus))
 	secure("POST /v1/mirror/start", mirrorEnabled, unlocked(remoteMirror.mirrorStart))
+	secure("GET /v1/mirror/cast", mirrorEnabled, unlocked(remoteMirror.cast))
+	secure("POST /v1/mirror/cast", mirrorEnabled, unlocked(remoteMirror.cast))
 	collection := binderBridge{Service: s, slot: make(chan struct{}, 1)}
 	secure("GET /v1/binder", binderEnabled, unlocked(collection.handle))
 	secure("GET /v1/binder/{id}", binderEnabled, unlocked(collection.handle))

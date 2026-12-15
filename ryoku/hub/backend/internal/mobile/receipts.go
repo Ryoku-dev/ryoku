@@ -57,7 +57,7 @@ func (st *state) inviteID() string {
 
 func (s Service) kitStatus(st state, running bool) *kitStatus {
 	out := &kitStatus{Invite: st.inviteID(), Received: st.Received, Folder: receivedDir(), Waiting: make(map[string][]transfer)}
-	if running && st.Screen {
+	if running {
 		out.ScreenSession, _ = s.screenCommand("status", "")
 	}
 	if st.Build != nil {
