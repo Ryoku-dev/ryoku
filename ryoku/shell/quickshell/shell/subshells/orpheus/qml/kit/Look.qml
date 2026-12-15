@@ -62,6 +62,12 @@ Singleton {
     readonly property real outlineAlpha: look.fluent ? 0.7 : 1.0
     readonly property real shadeAlpha: look.adwaita ? (look.dark ? 0.5 : 0.14) : 0
 
+    // State layers: the round styles take their own hover and press opacities, Lithic keeps the
+    // bar's own. Material answers a press with the layer alone, never a shrink.
+    readonly property real hoverLayer: look.lithic ? 0.10 : Lithic.style.alpha.hoverFill
+    readonly property real pressLayer: look.lithic ? 0.16 : Lithic.style.alpha.pressFill
+    readonly property real pressShrink: look.material ? 1 : 0.98
+
     // ── Type personality ────────────────────────────────────────────────────
     // Lithic tracks its mono micro labels; the round designs set them plainly.
     readonly property real tracking: look.lithic ? 1.2 : 0

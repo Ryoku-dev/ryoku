@@ -7,7 +7,7 @@ Item {
     property real radius: Style.radius
     readonly property bool hovered: pointer.containsMouse
     readonly property bool pressed: pointer.pressed
-    property real _pressScale: pressed ? 0.98 : 1
+    property real _pressScale: pressed ? Look.pressShrink : 1
     readonly property real pressScale: _pressScale
     property real _wheelDelta: 0
     // Only a press that steps something on the wheel takes it; any other one
@@ -26,7 +26,8 @@ Item {
         anchors.fill: parent
         visible: root.tint
         radius: root.radius
-        color: root.pressed ? Style.tint16 : root.hovered ? Style.tint10 : "transparent"
+        color: root.pressed ? Style.alpha(Style.ink, Look.pressLayer)
+            : root.hovered ? Style.alpha(Style.ink, Look.hoverLayer) : "transparent"
 
         Behavior on color {
             enabled: !Style.still
