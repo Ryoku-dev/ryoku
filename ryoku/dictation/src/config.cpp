@@ -5,7 +5,10 @@
 #include <cstdlib>
 #include <filesystem>
 #include <fstream>
+#include <string>
 #include <unistd.h>
+#include <utility>
+#include <vector>
 
 namespace ryoku {
 namespace {
@@ -93,6 +96,8 @@ Config Config::load() {
             config.typeDelayMs = bounded(value, 0, 100, config.typeDelayMs);
         else if (key == "idle_unload_secs")
             config.idleUnloadSecs = bounded(value, 0, 3600, config.idleUnloadSecs);
+        else if (key == "spoken_punctuation")
+            config.spokenPunctuation = truthy(value);
     }
     return config;
 }
@@ -122,6 +127,131 @@ std::string Config::resolveModel(const Config& config) {
         }
     }
     return newest;
+}
+
+namespace {
+
+// a word as said, without the case or the marks the model put around it
+std::string bare(const std::string& word) {
+    std::string out;
+    for (char c : word)
+        if (std::isalnum(static_cast<unsigned char>(c)) || c == '\'' || (c & 0x80))
+            out += static_cast<char>(std::tolower(static_cast<unsigned char>(c)));
+    return out;
+}
+
+// "kama", "coma" and "commer" are how Parakeet hears "comma"
+const std::vector<std::pair<std::string, std::string>> spokenMarks = {
+    {"new paragraph", "\n\n"}, {"new line", "\n"}, {"new sentence", "."}, {"question mark", "?"},
+    {"exclamation mark", "!"}, {"exclamation point", "!"}, {"full stop", "."}, {"semi colon", ";"},
+    {"at sign", "@"}, {"hash tag", "#"}, {"percent sign", "%"}, {"comma", ","}, {"kama", ","},
+    {"coma", ","}, {"commer", ","}, {"period", "."}, {"colon", ":"}, {"semicolon", ";"}, {"apostrophe", "'"},
+    {"quote", "\""}, {"dash", "-"}, {"hyphen", "-"}, {"hashtag", "#"}, {"percent", "%"},
+    {"asterisk", "*"},
+};
+
+int spokenCount(const std::string& word) {
+    // as the model spells two and four said alone
+    if (word == "to" || word == "too")
+        return 2;
+    if (word == "for")
+        return 4;
+    static const std::vector<std::string> words = {"one", "two", "three", "four", "five",
+                                                   "six", "seven", "eight", "nine", "ten"};
+    for (size_t i = 0; i < words.size(); ++i)
+        if (word == words[i])
+            return static_cast<int>(i) + 1;
+    const int n = std::atoi(word.c_str());
+    return n > 0 ? std::min(n, 50) : 0;
+}
+
+} // namespace
+
+Spoken readSpoken(const std::string& said) {
+    std::vector<std::string> words;
+    std::string bareText;
+    for (size_t at = 0; at < said.size();) {
+        const auto start = said.find_first_not_of(" \n\t", at);
+        if (start == std::string::npos)
+            break;
+        const auto end = std::min(said.find_first_of(" \n\t", start), said.size());
+        words.push_back(said.substr(start, end - start));
+        const auto b = bare(words.back());
+        if (!b.empty())
+            bareText += (bareText.empty() ? "" : " ") + b;
+        at = end;
+    }
+
+    // the model writes the key as "back space" as often as not
+    if (bareText.rfind("back space", 0) == 0)
+        bareText.erase(4, 1);
+    Spoken out;
+    if (bareText == "scratch that") {
+        out.scratch = true;
+        return out;
+    }
+    if (bareText == "stop dictation" || bareText == "stop notes")
+        return out;
+    const auto space = bareText.find(' ');
+    const std::string first = bareText.substr(0, space);
+    const int count = space == std::string::npos ? 1 : spokenCount(bareText.substr(space + 1));
+    for (const auto& [spoken, key] : std::vector<std::pair<std::string, std::string>>{
+             {"backspace", "BackSpace"}, {"enter", "Return"}, {"tab", "Tab"}, {"escape", "Escape"}}) {
+        if (first == spoken && count > 0) {
+            out.key = key;
+            out.count = count;
+            return out;
+        }
+    }
+
+    // marks join the word before them; a new line or paragraph takes the
+    // space away on both sides; the word after a sentence's end is capital
+    bool capital = false;
+    bool glue = false;
+    bool quoted = false;
+    for (size_t i = 0; i < words.size(); ++i) {
+        std::string mark;
+        size_t used = 0;
+        for (const auto& [spoken, symbol] : spokenMarks) {
+            const auto n = static_cast<size_t>(std::count(spoken.begin(), spoken.end(), ' ') + 1);
+            std::string joined;
+            for (size_t j = i; j < i + n && j < words.size(); ++j)
+                joined += (joined.empty() ? "" : " ") + bare(words[j]);
+            if (i + n <= words.size() && joined == spoken) {
+                mark = symbol;
+                used = n;
+                break;
+            }
+        }
+        if (used == 0) {
+            std::string word = words[i];
+            if (capital && !word.empty())
+                word[0] = static_cast<char>(std::toupper(static_cast<unsigned char>(word[0])));
+            if (!out.text.empty() && !glue)
+                out.text += ' ';
+            out.text += word;
+            capital = glue = false;
+            continue;
+        }
+        // the model's own mark on a spoken one ("mark.") is dropped with it,
+        // and so is its comma before one ("fine, period")
+        while (!out.text.empty() && out.text.back() == ' ')
+            out.text.pop_back();
+        if (std::string(",.?!:;").find(mark) != std::string::npos)
+            while (!out.text.empty() && std::string(",;:").find(out.text.back()) != std::string::npos)
+                out.text.pop_back();
+        // a quote opens before a word and closes after one
+        if ((mark == "\"" && !quoted) || mark == "*")
+            out.text += out.text.empty() ? "" : " ";
+        out.text += mark;
+        glue = mark == "\n" || mark == "\n\n" || mark == "-" || mark == "'" || mark == "@" || mark == "#"
+            || (mark == "\"" && !quoted);
+        if (mark == "\"")
+            quoted = !quoted;
+        capital = mark == "." || mark == "?" || mark == "!" || mark == "\n" || mark == "\n\n";
+        i += used - 1;
+    }
+    return out;
 }
 
 bool partialDue(long long sinceLastMs, long long lastCostMs, bool hadSpeech) {

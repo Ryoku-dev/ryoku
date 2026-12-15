@@ -31,6 +31,9 @@ struct Config {
     int typeDelayMs = 2;
     // Unmap the model after the daemon has been idle this long.
     int idleUnloadSecs = 90;
+    // Voice typing turns "comma" or "new line" into the mark, as easyspeak's
+    // dictation does. Off by default: "period" and "colon" are words too.
+    bool spokenPunctuation = false;
 
     static Config load();
     static std::string path();
@@ -53,5 +56,16 @@ AutoStop autoStop(const Config& config, long long elapsedMs, long long silentMs,
 // at most every 800 ms and never busier than half the time; a pass slower
 // than 700 ms ends live text for that recording, so a slow CPU only waits.
 bool partialDue(long long sinceLastMs, long long lastCostMs, bool hadSpeech);
+
+// What one voice typing utterance does with spoken punctuation on: text to
+// type with the marks in place, or, said on its own, a key ("backspace
+// three", "enter"), "scratch that", or nothing ("stop dictation").
+struct Spoken {
+    std::string text;
+    std::string key;
+    int count = 0;
+    bool scratch = false;
+};
+Spoken readSpoken(const std::string& said);
 
 } // namespace ryoku

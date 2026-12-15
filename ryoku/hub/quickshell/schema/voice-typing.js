@@ -35,6 +35,10 @@ var rows = [
       control: "segmented", options: [
           { label: "Speech to text", value: "type" }, { label: "Voice control", value: "control" }
       ], bind: vt("action"), "default": "type" },
+    { id: "vt-punctuation", section: "voice", label: "Say punctuation",
+      detail: "Say \u201ccomma\u201d, \u201cperiod\u201d or \u201cnew line\u201d to write them. \u201cScratch that\u201d removes what you just said, and \u201cbackspace three\u201d or \u201center\u201d press the key",
+      keywords: ["punctuation", "comma", "period", "full stop", "question mark", "new line", "new paragraph", "scratch that", "backspace", "enter", "easyspeak", "dictation"],
+      control: "toggle", bind: vt("spokenPunctuation"), "default": false, when: { bind: vt("action"), is: ["type"] } },
     { id: "vt-install", section: "voice", label: "Install voice typing",
       detail: "Install the Ryoku engine. Speech models are downloaded separately below",
       keywords: ["install", "engine", "package", "dictation", "ryoku-dictation"], control: "custom", activatable: true },

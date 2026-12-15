@@ -58,6 +58,15 @@ same letters, punctuation and modifier keys. Characters outside that layout use
 a temporary Unicode map for native Wayland apps. Typing leaves the clipboard
 alone; `wtype` is no longer part of dictation.
 
+With Settings › Apps › Voice and agents › Say punctuation on
+(`spoken_punctuation`), voice typing writes the marks you name: "comma",
+"period", "question mark", "colon", "quote", "dash", "new line", "new
+paragraph" and the rest. A mark joins the word before it and the next word
+after a full stop starts with a capital. Said on its own, "scratch that"
+erases what the last utterance typed, "backspace three" and "enter" press the
+key, and "stop dictation" types nothing. "Press enter to continue" stays text,
+because the key words only count when they are all that was said.
+
 The shortcut waits for held modifiers to be released before starting or stopping
 voice typing on Hyprland. A quick transcription must not turn its first letters
 into workspace shortcuts while Super is still down.
@@ -188,7 +197,7 @@ Every English phrase in easyspeak's command list is heard, part by part
 | apps | "open firefox", "close firefox", "open terminal", "switch to terminal", "workspace 3" |
 | base | "help", "cancel", "go to sleep", "stop listening", "deactivate yourself" (turn the wake word off), "require wake word" and "free listening" (keep listening after an answer off or on) |
 | browser | "numbers" or "hints", "zero two", "new tab", "tab 3", "close tab 3", "next tab", "last tab", "undo tab", "back", "reload", "find …", "find next", "search …", "go to github.com", "open youtube" and easyspeak's other bookmarks, "enter", "press escape", "press down five" |
-| dictation | voice typing itself, "type …", "new line", "new paragraph", "backspace five", "tab", "escape", "scratch that" |
+| dictation | voice typing itself, with Say punctuation: "comma", "period", "new paragraph", "scratch that", "backspace three", "enter"; in voice control "type …", "new line", "new paragraph", "backspace five", "tab", "escape", "scratch that" |
 | files | "open files", "open downloads", "open projects", "open trash", "close downloads" |
 | media | "play", "pause", "stop the music", "next", "previous" |
 | mousegrid | "grid", a number to look closer, "3 7 5" to look closer three times, "click", "middle click", "left 5" to nudge 20 pixels a step, "scroll down 3" at the grid, "mark" then "drag", "again", "close" |

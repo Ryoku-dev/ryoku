@@ -95,10 +95,10 @@ func TestDictationSetRejectsBadValues(t *testing.T) {
 	if err := dictationSet(`{"action":"sing"}`); err == nil {
 		t.Error("an unknown action was accepted")
 	}
-	if err := dictationSet(`{"action":"control","askRyoni":false,"followUp":true,"wake":true,"speak":true}`); err != nil {
+	if err := dictationSet(`{"action":"control","askRyoni":false,"followUp":true,"wake":true,"speak":true,"spokenPunctuation":true}`); err != nil {
 		t.Errorf("voice control refused: %v", err)
 	}
-	if values := dictationValues(); values["action"] != "control" || values["ask_ryoni"] != "false" || values["follow_up"] != "true" || values["wake"] != "true" || values["speak"] != "true" {
+	if values := dictationValues(); values["action"] != "control" || values["ask_ryoni"] != "false" || values["follow_up"] != "true" || values["wake"] != "true" || values["speak"] != "true" || values["spoken_punctuation"] != "true" {
 		t.Errorf("voice control not persisted: %+v", values)
 	}
 }

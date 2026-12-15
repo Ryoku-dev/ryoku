@@ -100,6 +100,8 @@ struct Session {
     std::atomic<long long> partialCostMs{0};
     Clock::time_point partialAt{};
     bool partials = false;
+    // what the last utterance typed, for "scratch that"
+    std::string lastTyped;
 
     void publish(const std::string& next) {
         {
@@ -251,6 +253,24 @@ struct Session {
         }
     }
 
+    void pressKeys(const std::string& name, int count) {
+        if (std::getenv("RYOKU_DICTATE_NO_INSERT")) {
+            broadcast("inserted skipped");
+            return;
+        }
+        std::string errorText;
+        if (!inserter.ready() && !inserter.connect(errorText)) {
+            fail(errorText);
+            return;
+        }
+        for (int i = 0; i < count; ++i) {
+            if (!inserter.key(name, {}, errorText)) {
+                fail(errorText);
+                return;
+            }
+        }
+    }
+
     void transcribe(std::vector<float> pcm, bool onlyTranscribe) {
         const auto began = Clock::now();
         std::string text;
@@ -276,11 +296,23 @@ struct Session {
         while (!text.empty() && (text.back() == ' ' || text.back() == '\n'))
             text.pop_back();
 
-        broadcast("final " + escapeText(text));
+        // voice typing with spoken punctuation types the marks, and a key
+        // word said on its own presses the key
+        ryoku::Spoken spoken;
+        spoken.text = text;
+        if (!onlyTranscribe && ryoku::Config::load().spokenPunctuation)
+            spoken = ryoku::readSpoken(text);
+        broadcast("final " + escapeText(spoken.text.empty() ? text : spoken.text));
         broadcast("took " + std::to_string(spent));
-        if (!text.empty() && !onlyTranscribe) {
+        if (!onlyTranscribe && (spoken.scratch || !spoken.key.empty() || !spoken.text.empty())) {
             publish("inserting");
-            insert(text);
+            if (spoken.scratch)
+                pressKeys("BackSpace", static_cast<int>(ryoku::utf8Codepoints(lastTyped).size()));
+            else if (!spoken.key.empty())
+                pressKeys(spoken.key, spoken.count);
+            else
+                insert(spoken.text);
+            lastTyped = spoken.scratch || !spoken.key.empty() ? "" : spoken.text;
         }
         publish("idle");
         lastUse = Clock::now();

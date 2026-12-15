@@ -29,6 +29,7 @@ QtObject {
     property string action: "type"
     property bool askRyoni: true
     property bool followUp: false
+    property bool spokenPunctuation: false
     property bool wake: false
     property bool speak: false
     property bool speakReady: false
@@ -119,6 +120,7 @@ QtObject {
         case "action": return store.loaded ? store.action : undefined;
         case "askRyoni": return store.loaded ? store.askRyoni : undefined;
         case "followUp": return store.loaded ? store.followUp : undefined;
+        case "spokenPunctuation": return store.loaded ? store.spokenPunctuation : undefined;
         case "wake": return store.loaded ? store.wake : undefined;
         case "speak": return store.loaded ? store.speak : undefined;
         case "speakReady": return store.loaded ? store.speakReady : undefined;
@@ -137,7 +139,7 @@ QtObject {
         }
         var numeric = { "silenceMs": true, "maxDurationSecs": true, "typeDelayMs": true };
         var before = store[key];
-        store[key] = key === "enabled" || key === "askRyoni" || key === "followUp" || key === "wake" || key === "speak" ? v === true : numeric[key] ? Number(v) : String(v);
+        store[key] = key === "enabled" || key === "askRyoni" || key === "followUp" || key === "spokenPunctuation" || key === "wake" || key === "speak" ? v === true : numeric[key] ? Number(v) : String(v);
         Changes.touch();
         var body = {};
         body[key] = store[key];
@@ -208,6 +210,7 @@ QtObject {
         store.action = d.action || "type";
         store.askRyoni = d.askRyoni !== false;
         store.followUp = d.followUp === true;
+        store.spokenPunctuation = d.spokenPunctuation === true;
         store.wake = d.wake === true;
         store.speak = d.speak === true;
         store.speakReady = d.speakReady === true;

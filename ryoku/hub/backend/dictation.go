@@ -117,7 +117,9 @@ type dictationSnapshot struct {
 	AskRyoni bool   `json:"askRyoni"`
 	FollowUp bool   `json:"followUp"`
 	Wake     bool   `json:"wake"`
-	Engine   bool   `json:"engine"`
+	// whether "comma", "new line" and "scratch that" become marks and keys
+	SpokenPunctuation bool `json:"spokenPunctuation"`
+	Engine            bool `json:"engine"`
 	// whether answers are read aloud, and whether anything here can read
 	Speak      bool `json:"speak"`
 	SpeakReady bool `json:"speakReady"`
@@ -284,25 +286,26 @@ func dictationGet() error {
 	engine := dictationEnginePath()
 
 	snapshot := dictationSnapshot{
-		Enabled:     values["enabled"] == "true" || values["enabled"] == "1" || values["enabled"] == "yes" || values["enabled"] == "on",
-		Source:      values["source"],
-		Model:       values["model"],
-		Device:      orDefault(values["device"], "auto"),
-		Language:    values["language"],
-		Mode:        orDefault(values["mode"], "paste"),
-		MaxDuration: dictationInt(values, "max_duration_secs", 120),
-		SilenceMs:   dictationInt(values, "silence_ms", 1500),
-		SilenceDb:   dictationInt(values, "silence_db", -45),
-		TypeDelayMs: dictationInt(values, "type_delay_ms", 2),
-		Action:      orDefault(values["action"], "type"),
-		AskRyoni:    values["ask_ryoni"] != "false",
-		FollowUp:    values["follow_up"] == "true",
-		Wake:        values["wake"] == "true",
-		Engine:      engine != "",
-		Speak:       values["speak"] == "true",
-		SpeakReady:  onPath("espeak-ng") || onPath("piper-tts") && onPath("pw-play") && piperVoiceInstalled(),
-		Models:      dictationModelInventory(values["model"]),
-		Sources:     dictationSources(),
+		Enabled:           values["enabled"] == "true" || values["enabled"] == "1" || values["enabled"] == "yes" || values["enabled"] == "on",
+		Source:            values["source"],
+		Model:             values["model"],
+		Device:            orDefault(values["device"], "auto"),
+		Language:          values["language"],
+		Mode:              orDefault(values["mode"], "paste"),
+		MaxDuration:       dictationInt(values, "max_duration_secs", 120),
+		SilenceMs:         dictationInt(values, "silence_ms", 1500),
+		SilenceDb:         dictationInt(values, "silence_db", -45),
+		TypeDelayMs:       dictationInt(values, "type_delay_ms", 2),
+		Action:            orDefault(values["action"], "type"),
+		AskRyoni:          values["ask_ryoni"] != "false",
+		FollowUp:          values["follow_up"] == "true",
+		Wake:              values["wake"] == "true",
+		SpokenPunctuation: values["spoken_punctuation"] == "true",
+		Engine:            engine != "",
+		Speak:             values["speak"] == "true",
+		SpeakReady:        onPath("espeak-ng") || onPath("piper-tts") && onPath("pw-play") && piperVoiceInstalled(),
+		Models:            dictationModelInventory(values["model"]),
+		Sources:           dictationSources(),
 	}
 	var resolvedModel string
 	snapshot.Backends, snapshot.GPU, resolvedModel = dictationEngineConfig(engine)
@@ -465,21 +468,22 @@ func dictationNotify(line string) {
 
 func dictationSet(raw string) error {
 	var update struct {
-		Enabled     *bool   `json:"enabled"`
-		Source      *string `json:"source"`
-		Model       *string `json:"model"`
-		Device      *string `json:"device"`
-		Language    *string `json:"language"`
-		Mode        *string `json:"mode"`
-		MaxDuration *int    `json:"maxDurationSecs"`
-		SilenceMs   *int    `json:"silenceMs"`
-		SilenceDb   *int    `json:"silenceDb"`
-		TypeDelayMs *int    `json:"typeDelayMs"`
-		Action      *string `json:"action"`
-		AskRyoni    *bool   `json:"askRyoni"`
-		FollowUp    *bool   `json:"followUp"`
-		Wake        *bool   `json:"wake"`
-		Speak       *bool   `json:"speak"`
+		Enabled           *bool   `json:"enabled"`
+		Source            *string `json:"source"`
+		Model             *string `json:"model"`
+		Device            *string `json:"device"`
+		Language          *string `json:"language"`
+		Mode              *string `json:"mode"`
+		MaxDuration       *int    `json:"maxDurationSecs"`
+		SilenceMs         *int    `json:"silenceMs"`
+		SilenceDb         *int    `json:"silenceDb"`
+		TypeDelayMs       *int    `json:"typeDelayMs"`
+		Action            *string `json:"action"`
+		AskRyoni          *bool   `json:"askRyoni"`
+		FollowUp          *bool   `json:"followUp"`
+		Wake              *bool   `json:"wake"`
+		Speak             *bool   `json:"speak"`
+		SpokenPunctuation *bool   `json:"spokenPunctuation"`
 	}
 	if err := json.Unmarshal([]byte(raw), &update); err != nil {
 		return err
@@ -538,6 +542,9 @@ func dictationSet(raw string) error {
 	}
 	if update.FollowUp != nil {
 		changes["follow_up"] = strconv.FormatBool(*update.FollowUp)
+	}
+	if update.SpokenPunctuation != nil {
+		changes["spoken_punctuation"] = strconv.FormatBool(*update.SpokenPunctuation)
 	}
 	if update.Wake != nil {
 		changes["wake"] = strconv.FormatBool(*update.Wake)

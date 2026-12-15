@@ -51,6 +51,7 @@ void testConfig() {
               "silence_ms=-4\n"
               "silence_db=-60\n"
               "type_delay_ms=7\n"
+              "spoken_punctuation=true\n"
               "nonsense=ignored\n");
 
     const auto config = ryoku::Config::load();
@@ -62,6 +63,7 @@ void testConfig() {
     check(config.silenceMs == 1500, "negative silence keeps the default");
     check(config.silenceDb == -60, "silence_db is read");
     check(config.typeDelayMs == 7, "type_delay_ms is read");
+    check(config.spokenPunctuation, "spoken_punctuation is read");
 
     // An unknown device falls back rather than making the file unusable.
     writeFile(std::string(home) + "/ryoku/dictation.conf", "device=quantum\nmode=sing\n");
@@ -217,6 +219,26 @@ void testAutoStop() {
     check(ryoku::autoStop(config, 9000, 9000, true, 0) == AutoStop::None, "silence_ms=0 never auto-stops");
 }
 
+void testSpoken() {
+    const auto marks = ryoku::readSpoken(
+        "Hello Kama How are you question mark new line I am fine period new paragraph see you at five exclamation mark.");
+    check(marks.text == "Hello, How are you?\nI am fine.\n\nSee you at five!", "spoken marks become marks");
+    check(ryoku::readSpoken("well hyphen known at sign home").text == "well-known@home", "a hyphen and @ join words");
+    check(ryoku::readSpoken("He said quote hi quote.").text == "He said \"hi\"", "quotes open and close");
+    const auto back = ryoku::readSpoken("Backspace three.");
+    check(back.key == "BackSpace" && back.count == 3, "backspace three presses it three times");
+    check(ryoku::readSpoken("Back space three.").key == "BackSpace", "back space in two words is the key");
+    check(ryoku::readSpoken("Backspace too.").count == 2, "backspace too is backspace two");
+    check(ryoku::readSpoken("New line I am fine, period.").text == "\nI am fine.", "the model's comma before a mark goes");
+    const auto enter = ryoku::readSpoken("Enter.");
+    check(enter.key == "Return" && enter.count == 1, "enter on its own is the key");
+    check(ryoku::readSpoken("Scratch that.").scratch, "scratch that undoes the last words");
+    const auto stop = ryoku::readSpoken("Stop dictation.");
+    check(stop.text.empty() && stop.key.empty() && !stop.scratch, "stop dictation types nothing");
+    check(ryoku::readSpoken("Press enter to continue.").text == "Press enter to continue.",
+          "enter inside a sentence stays a word");
+}
+
 void testPartialDue() {
     check(!ryoku::partialDue(5000, 0, false), "no live text before speech");
     check(!ryoku::partialDue(500, 0, true), "not more often than every 800 ms");
@@ -230,6 +252,7 @@ int main() {
     testConfig();
     testAutoStop();
     testPartialDue();
+    testSpoken();
     testUtf8();
     testKeymap();
     testSeatKeymap();
