@@ -14,7 +14,7 @@ import (
 	"time"
 )
 
-const usage = "mobile serve [--listen ADDRESS] | status [--kit] | reveal RECEIPT | clear ID | pair [--host IPv4 | --qr IPv4] | cancel [INVITE] | revoke ID | allow clipboard|files|controls|preview|music on|off | withdraw ID FILE | send PATH [ID] | capture DIR [ID] | tune [ID]"
+const usage = "mobile serve [--listen ADDRESS] | status [--kit] | reveal RECEIPT | clear ID | pair [--host IPv4 | --qr IPv4] | cancel [INVITE] | revoke ID | allow clipboard|files|controls|preview|music|input|downloads|bots|updates on|off | update PATH | mirror status|devices|pair|connect|start | withdraw ID FILE | send PATH [ID] | capture DIR [ID] | tune [ID]"
 
 func (s Service) Run(args []string, out io.Writer) error {
 	if len(args) == 0 {
@@ -32,6 +32,10 @@ func (s Service) Run(args []string, out io.Writer) error {
 	}
 	var result any = struct{}{}
 	switch {
+	case args[0] == "mirror":
+		return mirrorCommand(args[1:], out)
+	case args[0] == "update" && len(args) == 2:
+		err = s.stageAPK(args[1])
 	case args[0] == "serve" && (len(args) == 1 || len(args) == 3 && args[1] == "--listen"):
 		address := ""
 		if len(args) == 3 {
@@ -141,6 +145,14 @@ func (s Service) Run(args []string, out io.Writer) error {
 		err = s.change(func(st *state) error {
 			on := args[2] == "on"
 			switch args[1] {
+			case "input":
+				st.Input = on
+			case "downloads":
+				st.Downloads = on
+			case "bots":
+				st.Bots = on
+			case "updates":
+				st.Updates = on
 			case "music":
 				st.Music = on
 			case "clipboard":

@@ -12,6 +12,9 @@ GridLayout {
     readonly property var store: panel.store
     readonly property real s: panel.s
     readonly property bool showing: !!store.invite
+    readonly property var tailscale: store.networks.find(n => n.kind === "tailscale")
+    readonly property var local: store.networks.filter(n => n.kind !== "tailscale")
+    readonly property bool usingTailnet: store.network?.kind === "tailscale"
     columns: width >= 650 * s ? 2 : 1
     columnSpacing: 54 * s
     rowSpacing: 24 * s
@@ -28,15 +31,21 @@ GridLayout {
         Reveal { id: rise; item: instructions }
         onVisibleChanged: if (visible) rise.play()
 
-        Row {
+        RowLayout {
+            width: parent.width
             spacing: LithicTokens.space.s2 * root.s
             RyokuMark {
-                height: 20 * root.s
-                width: 24 * root.s
+                Layout.preferredHeight: 20 * root.s
+                Layout.preferredWidth: 24 * root.s
                 ink: Lithic.fg
                 accent: Lithic.sel
             }
-            Label { anchors.verticalCenter: parent.verticalCenter; typeRole: "group"; stamp: true; text: "Ryoku Hub" }
+            Label { Layout.fillWidth: true; typeRole: "group"; stamp: true; text: "Ryoku Hub" }
+            HubAndroidButton {
+                compact: parent.width < 330 * root.s
+                enabled: !root.store.busy
+                onClicked: root.panel.act("install")
+            }
         }
         Column {
             width: parent.width
@@ -58,20 +67,42 @@ GridLayout {
                     : I18n.tr("Join the same network on your phone, then open Ryoku Hub.")
             }
         }
+        Segmented {
+            id: route
+            visible: !!root.tailscale && !!root.local.length && !root.showing
+            width: parent.width
+            enabled: !root.store.busy
+            accessibleName: I18n.tr("Pairing network")
+            model: [I18n.tr("Local network"), "Tailscale"]
+            Binding on currentIndex { value: root.usingTailnet ? 1 : 0 }
+            onActivated: index => root.store.host = (index ? root.tailscale : root.local[0]).host
+        }
         Picker {
-            visible: root.store.networks.length > 1 && !root.showing
+            id: address
+            visible: root.local.length > 1 && !root.usingTailnet && !root.showing
             width: parent.width
             enabled: !root.store.busy
             Accessible.name: I18n.tr("Pairing network")
-            options: root.store.networks.map(n => root.networkName(n) + " · " + n.host)
-            currentIndex: root.store.networks.indexOf(root.store.network)
-            onActivated: index => root.store.host = root.store.networks[index].host
+            options: root.local.map(n => root.networkName(n) + " · " + n.host)
+            currentIndex: root.local.indexOf(root.store.network)
+            onActivated: index => root.store.host = root.local[index].host
         }
         Label {
             width: parent.width
-            visible: !!root.store.network && (root.showing || root.store.networks.length === 1)
+            visible: !!root.store.network && !address.visible
             typeRole: "label"
-            text: root.store.network ? root.networkName(root.store.network) + " · " + root.store.network.host : ""
+            text: root.store.network ? (route.visible ? "" : root.networkName(root.store.network) + " · ") + root.store.network.host : ""
+        }
+        Disclosure {
+            visible: !root.showing
+            width: parent.width
+            text: I18n.tr("How to connect with Tailscale")
+            Label {
+                width: parent.width
+                typeRole: "detail"
+                wrapMode: Text.Wrap
+                text: I18n.tr("Install Tailscale on both devices and sign in to the same tailnet. Turn it on, choose Tailscale here and scan a new code with Ryoku Hub.")
+            }
         }
         Flow {
             width: parent.width
@@ -89,6 +120,13 @@ GridLayout {
                 kind: "line"
                 text: I18n.tr("Cancel")
                 onClicked: root.panel.act("cancel")
+            }
+            Plaque {
+                visible: !root.showing && !root.store.device
+                kind: "quiet"
+                glyph: "cast"
+                text: I18n.tr("Mirror screen")
+                onClicked: root.panel.act("mirror")
             }
             Plaque {
                 kind: "quiet"

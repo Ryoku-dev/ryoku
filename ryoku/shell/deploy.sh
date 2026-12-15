@@ -725,6 +725,7 @@ rm -rf "$datadir/ryogami/wall-ui"
 # shells out to it for the keybind legend and its TOML config).
 piece hub "ryoku-hub, the settings backend"
 build_go "$here/../hub/backend" ryoku-hub
+"$here/../hub/input/build.sh" "$bindir/ryoku-hub-input"
 piece_end
 install -m755 "$here/../hub/backend/ryoku-hub" "$bindir/ryoku-hub"
 say "installed $bindir/ryoku-hub"

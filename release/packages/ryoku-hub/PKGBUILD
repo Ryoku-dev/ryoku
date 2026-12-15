@@ -13,8 +13,8 @@ pkgdesc="Ryoku Hub backend: keybind legend and config service"
 arch=('x86_64')
 url="https://ryoku.dev"
 license=('GPL-3.0-or-later')
-depends=('bubblewrap' 'libwebp-utils' 'ffmpeg' 'libsecret')
-makedepends=('go')
+depends=('bubblewrap' 'libwebp-utils' 'ffmpeg' 'libsecret' 'wayland' 'libxkbcommon' 'gcc-libs')
+makedepends=('go' 'gcc' 'pkgconf')
 optdepends=('python: Redux dictation adapter (Python 3.11+)'
             'git: build the Redux native runtime during installation'
             'cmake: build the Redux native runtime during installation'

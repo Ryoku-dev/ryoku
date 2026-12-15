@@ -31,11 +31,12 @@ type clipReceipt struct {
 // Receipt details are local to Kit. Neither another phone nor a generic
 // settings refresh should see filenames, text or the clipboard digest.
 type kitStatus struct {
-	Invite   string                `json:"invite,omitempty"`
-	Received []receipt             `json:"received"`
-	Latest   *receipt              `json:"latest,omitempty"`
-	Folder   string                `json:"folder"`
-	Waiting  map[string][]transfer `json:"waiting"`
+	UpdateName string                `json:"updateName,omitempty"`
+	Invite     string                `json:"invite,omitempty"`
+	Received   []receipt             `json:"received"`
+	Latest     *receipt              `json:"latest,omitempty"`
+	Folder     string                `json:"folder"`
+	Waiting    map[string][]transfer `json:"waiting"`
 }
 
 func receivedDir() string {
@@ -55,6 +56,9 @@ func (st *state) inviteID() string {
 
 func (s Service) kitStatus(st state, running bool) *kitStatus {
 	out := &kitStatus{Invite: st.inviteID(), Received: st.Received, Folder: receivedDir(), Waiting: make(map[string][]transfer)}
+	if st.Build != nil {
+		out.UpdateName = st.Build.Name
+	}
 	if running && st.Clipboard && st.Latest != nil && st.Latest.Expires > time.Now().Unix() {
 		out.Latest = &st.Latest.receipt
 	}

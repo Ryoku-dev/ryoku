@@ -1,0 +1,38 @@
+package mobile
+
+import (
+	"context"
+	"net/http"
+	"os/exec"
+	"time"
+)
+
+func downloads(p permissions) bool { return p.Downloads }
+func bots(p permissions) bool      { return p.Bots }
+
+func (s Service) kitRoutes(secure func(string, func(permissions) bool, endpoint), unlocked func(endpoint) endpoint) {
+	secure("GET /v1/kit/downloads", downloads, unlocked(s.kitDownloads))
+	secure("POST /v1/kit/downloads", downloads, unlocked(s.kitAdd))
+	secure("POST /v1/kit/downloads/{job}", downloads, unlocked(s.kitPause))
+	secure("GET /v1/kit/bots", bots, unlocked(s.kitBots))
+	secure("GET /v1/kit/bots/{bot}", bots, unlocked(s.kitBots))
+	secure("POST /v1/kit/bots/{bot}", bots, unlocked(s.kitBots))
+}
+
+func ensureKit(ctx context.Context, command string) error {
+	ctx, cancel := context.WithTimeout(ctx, 6*time.Second)
+	defer cancel()
+	return exec.CommandContext(ctx, command, "ensure").Run()
+}
+
+func kitID(owner, kind, id string) string {
+	return hash(owner + "\x00" + kind + "\x00" + id)[:32]
+}
+
+func (s Service) kitResult(w http.ResponseWriter, r *http.Request, allowed func(permissions) bool, data any) {
+	if !s.stillAllowed(r, allowed) {
+		fail(w, 403, "Sharing paused")
+		return
+	}
+	send(w, 200, data)
+}

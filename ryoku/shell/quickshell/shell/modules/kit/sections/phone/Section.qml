@@ -32,7 +32,7 @@ Item {
     readonly property bool ready: source && source.ready
     readonly property bool reachable: source && source.reachable
     readonly property bool adbReady: (state.adb || {}).state === "device"
-    readonly property bool ownsText: form !== ""
+    readonly property bool ownsText: nativePage ? hub?.ownsText === true : form !== ""
     readonly property var pages: !ready ? [] : [
         { id: "hub", label: I18n.tr("Ryoku Hub") },
         { id: "overview", label: I18n.tr("KDE Connect") },
@@ -201,7 +201,7 @@ Item {
             if (success && root.active) { root.form = ""; root.hud(I18n.tr("Sent to phone")); }
         }
     }
-    Shortcut { sequence: "Ctrl+Return"; enabled: root.active && root.ownsText; onActivated: root.submit() }
+    Shortcut { sequence: "Ctrl+Return"; enabled: root.active && !root.nativePage && root.ownsText; onActivated: root.submit() }
 
     Loader {
         id: content

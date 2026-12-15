@@ -28,6 +28,7 @@ type Look struct {
 }
 
 type snapshot struct {
+	Build *apkBuild `json:"build,omitempty"`
 	permissions
 	Look
 	*SystemStats
@@ -82,6 +83,9 @@ func (s Service) status(w http.ResponseWriter, r *http.Request, st state, id str
 		result.permissions = permissions{}
 	} else {
 		result.Networks = st.Networks
+	}
+	if result.Updates {
+		result.Build = st.Build
 	}
 	if result.Preview {
 		result.SystemStats = s.monitor.stats()

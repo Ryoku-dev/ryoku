@@ -6,3 +6,7 @@ HubPanel 1.0 HubPanel.qml
 HubPair 1.0 HubPair.qml
 HubInbox 1.0 HubInbox.qml
 HubDevice 1.0 HubDevice.qml
+HubAccess 1.0 HubAccess.qml
+HubMirror 1.0 HubMirror.qml
+HubAndroidButton 1.0 HubAndroidButton.qml
+HubInstall 1.0 HubInstall.qml

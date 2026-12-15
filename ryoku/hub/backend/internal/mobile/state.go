@@ -27,6 +27,10 @@ type Service struct {
 }
 
 type permissions struct {
+	Input     bool `json:"input"`
+	Downloads bool `json:"downloads"`
+	Bots      bool `json:"bots"`
+	Updates   bool `json:"updates"`
 	Music     bool `json:"music"`
 	Clipboard bool `json:"clipboard"`
 	Files     bool `json:"files"`
@@ -43,6 +47,7 @@ type device struct {
 }
 
 type state struct {
+	Build    *apkBuild        `json:"build,omitempty"`
 	Received []receipt        `json:"received,omitempty"`
 	Latest   *clipReceipt     `json:"latest,omitempty"`
 	Networks []networkAddress `json:"networks"`

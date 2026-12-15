@@ -103,7 +103,11 @@ Item {
         if (actionProc.running) actionProc.signal(9);
     }
     function searchAll(query) {
-        const pages = [{ id: "hub", title: I18n.tr("Ryoku Hub"), glyph: "smartphone", texts: [I18n.tr("Pair phone"), I18n.tr("Send file"), I18n.tr("Received"), I18n.tr("Clipboard"), I18n.tr("RyoTunes library")] }];
+        const pages = [{ id: "hub", title: I18n.tr("Ryoku Hub"), glyph: "smartphone", texts: [
+            I18n.tr("Pair phone"), I18n.tr("Send file"), I18n.tr("Received"), I18n.tr("Clipboard"), I18n.tr("RyoTunes library"),
+            I18n.tr("Mirror screen"), "scrcpy", I18n.tr("Wireless debugging"), "Tailscale", I18n.tr("Trackpad & keyboard"), I18n.tr("App updates"),
+            I18n.tr("Get Android app"), "GitHub", "APK"
+        ] }];
         if (ready) pages.push(
             { id: "overview", title: I18n.tr("KDE Connect"), glyph: "smartphone" },
             { id: "notifications", title: I18n.tr("Notifications"), glyph: "notifications" },

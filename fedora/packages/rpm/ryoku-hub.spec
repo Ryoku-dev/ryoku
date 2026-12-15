@@ -11,6 +11,17 @@ BuildRequires:  bash
 BuildRequires:  coreutils
 BuildRequires:  findutils
 BuildRequires:  golang >= 1.26.4
+BuildRequires:  gcc-c++
+BuildRequires:  pkgconf-pkg-config
+BuildRequires:  wayland-devel
+BuildRequires:  libxkbcommon-devel
+Requires:       libwayland-client
+Requires:       libwayland-cursor
+Requires:       libwayland-egl
+Requires:       libwayland-server
+Requires:       libxkbcommon
+Requires:       libgcc
+Requires:       libstdc++
 Requires:       bubblewrap
 Requires:       libwebp-tools
 Requires:       ffmpeg-free

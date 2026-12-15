@@ -14,6 +14,7 @@ case "${1:-}" in
 build)
 	stage_prebuilt && exit 0
 	mkdir -p "$RYOKU_BUILD_DIR"
+	"$RYOKU_SRC/ryoku/hub/input/build.sh" "$RYOKU_BUILD_DIR/ryoku-hub-input"
 	cd "$RYOKU_SRC/ryoku/hub/backend"
 	CGO_ENABLED=0 go build -trimpath -mod=vendor -o "$RYOKU_BUILD_DIR/ryoku-hub" .
 	;;
@@ -25,6 +26,7 @@ install)
 	*) printf 'payload.sh: unsupported init system: %s\n' "$init" >&2; exit 2 ;;
 	esac
 	install -Dm755 "$RYOKU_BUILD_DIR/ryoku-hub" "$destdir/usr/bin/ryoku-hub"
+	install -Dm755 "$RYOKU_BUILD_DIR/ryoku-hub-input" "$destdir/usr/bin/ryoku-hub-input"
 	;;
 *)
 	printf 'usage: payload.sh build | install DESTDIR systemd|runit\n' >&2

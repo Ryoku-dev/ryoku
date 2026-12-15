@@ -68,7 +68,7 @@ Column {
 
     RowLayout {
         width: parent.width
-        Label { Layout.fillWidth: true; typeRole: "section"; text: I18n.tr("Received") }
+        Label { Layout.fillWidth: true; typeRole: "section"; text: I18n.tr("Transfers") }
         Plaque {
             visible: root.store.received.length > 0
             kind: "quiet"
@@ -162,12 +162,17 @@ Column {
         }
     }
 
-    Label {
+    Slab {
         visible: !root.files.length && !root.waiting.length && (!root.latest || !!root.panel.query)
         width: parent.width
-        typeRole: "detail"
-        wrapMode: Text.Wrap
-        text: root.panel.query ? I18n.tr("No matching files") : I18n.tr("Share a file or text to Ryoku Hub on your phone to see it here.")
+        Empty {
+            width: parent.width
+            glyph: root.panel.query ? "search" : "move_to_inbox"
+            title: root.panel.query ? I18n.tr("No matching files") : I18n.tr("Nothing received yet")
+            body: root.panel.query ? I18n.tr("Search for another file name.")
+                : root.store.state.files ? I18n.tr("On your phone, choose Share → Ryoku Hub to send a file to this computer.")
+                : I18n.tr("Turn on Files under Access to exchange files with your phone.")
+        }
     }
 
     component FileLine: RowLayout {
@@ -206,12 +211,6 @@ Column {
         }
     }
 
-    Column {
-        visible: !!root.files.length
-        width: parent.width
-        spacing: LithicTokens.space.s4 * root.s
-        Repeater { model: root.files; delegate: FileLine {} }
-    }
     Label {
         visible: !!root.waiting.length
         width: parent.width
@@ -221,4 +220,17 @@ Column {
         text: I18n.tr("Waiting for your phone")
     }
     Repeater { model: root.waiting; delegate: FileLine { queued: true } }
+    Column {
+        visible: !!root.files.length
+        width: parent.width
+        spacing: LithicTokens.space.s4 * root.s
+        Label {
+            visible: !!root.waiting.length
+            typeRole: "group"
+            stamp: true
+            ink: Lithic.fg2
+            text: I18n.tr("Received")
+        }
+        Repeater { model: root.files; delegate: FileLine {} }
+    }
 }
