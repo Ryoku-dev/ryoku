@@ -2,14 +2,13 @@ import QtQuick
 import Lithic
 import Ryoku.Ui.Singletons
 
-// one of Ryoku's own apps: its version and size, an update when one is ready, Remove (never for
-// one built into the desktop), or Install
+// One optional Ryoku app and the actions available for it.
 Column {
     id: item
 
     required property var app
     required property int index
-    // the page: store, hidden, canHide, setShown(app, shown), askRyoku(app), openStore(), ryokuDetail(app, shown)
+    // the page: store, hidden, canHide, setShown(app, shown), askRyoku(app), ryokuDetail(app, shown)
     required property var host
 
     readonly property string target: "ryoku:" + item.app.id
@@ -51,17 +50,8 @@ Column {
             onClicked: item.host.askRyoku(item.app)
         }
         Plaque {
-            visible: item.app.installed && item.app.builtin
-            kind: "quiet"
-            small: true
-            glyph: "open_in_new"
-            text: I18n.tr("Open")
-            accessibleName: I18n.tr("Open %1").arg(item.app.name)
-            onClicked: item.host.openStore()
-        }
-        Plaque {
             objectName: "installRyokuApp"
-            visible: !item.app.installed && !item.app.builtin
+            visible: !item.app.installed
             kind: "tonal"
             small: true
             glyph: "download"

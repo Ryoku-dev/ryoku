@@ -7,8 +7,7 @@ import "../components/installed-apps"
 import "../components/installed-apps/apps.js" as Apps
 import "../schema/ryoku-apps.js" as Schema
 
-// every app Ryoku makes: the ones here, with their updates and Remove, then the ones to install.
-// Settings always draws this page, since RyoManager is one of the apps on it
+// Optional Ryoku apps, installed ones first.
 Item {
     id: root
 
@@ -18,8 +17,9 @@ Item {
     readonly property var store: Changes.stores["installed-apps"] || null
     readonly property alias hidden: search.hidden
     readonly property alias canHide: search.canHide
-    readonly property var here: root.store ? root.store.ryoku.filter(a => a.installed) : []
-    readonly property var more: root.store ? root.store.ryoku.filter(a => !a.installed) : []
+    readonly property var apps: root.store ? root.store.optionalRyoku : []
+    readonly property var here: root.apps.filter(a => a.installed)
+    readonly property var more: root.apps.filter(a => !a.installed)
 
     function ryokuDetail(app, shown) {
         var lines = app.summary !== "" ? [I18n.tr(app.summary)] : [];
@@ -34,8 +34,6 @@ Item {
             facts.push(I18n.tr("Version %1").arg(app.version));
         if (app.bytes > 0)
             facts.push(Apps.humanSize(app.bytes, I18n.tr));
-        if (app.builtin)
-            facts.push(I18n.tr("Part of Ryoku, so it stays"));
         if (!shown && app.desktopId !== "")
             facts.push(I18n.tr("Out of app search"));
         if (facts.length > 0)
@@ -49,10 +47,6 @@ Item {
 
     function setShown(app, shown) {
         search.setShown(app, shown);
-    }
-
-    function openStore() {
-        Spawn.runApp(["ryostore", "open"], { label: "ryostore" });
     }
 
     function askRyoku(app) {
@@ -95,8 +89,8 @@ Item {
             related: Schema.related,
             rows: Schema.rows.concat(Schema.sections.map(s => ({ id: s.id, section: s.id, label: s.title, template: true })))
         })
-        stateLine: root.store && root.store.ryoku.length > 0
-            ? I18n.tr("%1 of %2 installed").arg(root.here.length).arg(root.store.ryoku.length) : ""
+        stateLine: root.apps.length > 0
+            ? I18n.tr("%1 of %2 installed").arg(root.here.length).arg(root.apps.length) : ""
         bodies: ({ installed: installedBody, available: availableBody })
     }
 
@@ -157,8 +151,8 @@ Item {
             }
             Label {
                 width: parent.width
-                visible: root.store.ryoku.length > 0 && root.more.length === 0
-                text: I18n.tr("Every Ryoku app is installed.")
+                visible: root.apps.length > 0 && root.more.length === 0
+                text: I18n.tr("All optional Ryoku apps are installed.")
                 typeRole: "body"
                 inkRole: "fg2"
                 wrapMode: Text.Wrap

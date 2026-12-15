@@ -145,6 +145,7 @@ test("an entry in your own folders is still its package manager's; Ryoku's own e
     assert.deepEqual(plain(more.map(a => A.kindOf(a))), ["system", "system", "account", "system"]);
     assert.equal(A.partOfRyoku(more[1]), true);
     assert.equal(A.removeCommand(more[1]), null);
+    assert.equal(A.removeCommand({ package: "ryomanager", source: "pacman" }), null);
     assert.deepEqual(plain(A.removeCommand(more[0]).argv.slice(-3)), ["--manager", "pacman", "neovim"]);
     assert.equal(A.removeCommand(more[3]), null);
 });
@@ -163,6 +164,20 @@ test("Ryoku's own apps are read apart and left out of the list", () => {
     assert.ok(!A.withoutRyoku(apps, ryoku).some(a => a.id === "ryotunes"));
     assert.equal(A.withoutRyoku(apps, ryoku).length, 9);
     assert.throws(() => A.parseRyoku("{}"));
+});
+
+test("built-ins stay in the catalogue but out of both optional app sections", () => {
+    const catalogue = A.parseRyoku(JSON.stringify({ apps: [
+        { id: "ryotunes", installed: true },
+        { id: "ryomanager", builtin: true, installed: true, desktop_id: "ryomanager.desktop" },
+        { id: "ryoport", installed: false },
+        { id: "ryostore", builtin: true, installed: true, desktop_id: "ryostore.desktop" },
+        { id: "other", builtin: true, installed: false }
+    ] }));
+    const optional = A.optionalRyoku(catalogue);
+    assert.deepEqual(plain(optional.map(a => a.id)), ["ryotunes", "ryoport"]);
+    const entries = [{ id: "ryomanager" }, { id: "ryostore" }, { id: "firefox" }];
+    assert.deepEqual(A.withoutRyoku(entries, catalogue), [{ id: "firefox" }]);
 });
 
 test("showing or hiding an app edits the launcher's hidden list once", () => {
@@ -205,7 +220,7 @@ test("Install goes directly through the package helper, except for a legacy Ryop
         {id: "ryoport", checkout: true},
         {id: "ryoport", checkout: "false"},
         {id: "ryotunes", checkout: true},
-        {id: "ryomanager"}
+        {id: "ryofiles"}
     ]}));
     assert.deepEqual(plain(rows.map(a => a.checkout)), [true, false, false, false]);
     for (const action of ["install", "update", "remove"]) {

@@ -70,7 +70,7 @@ search keywords and the alias table for old ids live in
 | Connections | Bluetooth | `bluetooth` | pairing and Bluetooth devices |
 | Connections | Phone | `phone` | the paired Android phone (KDE Connect, mirroring, webcam) |
 | Apps | Default apps | `default-apps` | the browser, terminal, editor, file manager and other default roles |
-| Apps | Ryoku apps | `ryoku-apps` | every app Ryoku makes: install, update or remove Ryotunes, Ryoport and Ryoni; RyoManager and Ryostore are built in |
+| Apps | Ryoku apps | `ryoku-apps` | Install, update or remove optional apps such as Ryotunes, Ryoport and Ryoni. RyoManager and Ryostore come with the desktop. |
 | Apps | Installed apps | `installed-apps` | app sizes, updates and removal. Opens RyoManager (Storage, Apps) |
 | Apps | At sign-in | `startup-apps` | apps and commands started at sign-in, session variables. Opens RyoManager (Startup) |
 | Apps | Terminal | `terminal` | the login shell, the prompt, the fastfetch splash |

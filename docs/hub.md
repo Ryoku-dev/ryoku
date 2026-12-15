@@ -1260,21 +1260,20 @@ counts fill the blade.
 
 ### Ryoku apps
 
-Apps › Ryoku apps (`pages/RyokuApps.qml`) lists every app in `ryoku apps list
---json`: the ones on this computer with their version, size, update, Remove and
-the app search switch, then the ones to install. Ryoku's own
-apps install, update and remove through `ryoku-host apps --stdin-cancel ryoku
-install|update|remove <id>`; RyoManager and Ryostore are built in and never removable. The
-page shares `InstalledAppsStore.qml` and its one running job with Installed apps.
+Apps › Ryoku apps (`pages/RyokuApps.qml`) lists optional apps from `ryoku apps
+list --json`. RyoManager and Ryostore ship with the desktop. The store keeps
+their `builtin` entries in the full catalogue so Installed apps can recognise
+their launchers, but leaves them out of both sections and the installed count.
+The page shares `InstalledAppsStore.qml` and its one running job with Installed
+apps. It runs `ryoku-host apps --stdin-cancel ryoku install|update|remove <id>`.
 
 ### Installed apps
 
 With RyoManager installed, Installed apps and At sign-in open there
 (`ryomanager --page storage/apps`, `ryomanager --page startup`) and Settings
-shows them as hand-offs. `Hub.qml` looks for `ryoku-manager` as it starts and
-after each app change, and `Registry.useManager(on)` turns the two pages over or
-takes them back. Without it Settings draws its own pages, described here. Hidden
-apps stay on the Launcher page either way.
+shows them as hand-offs. `Hub.qml` looks for `ryoku-manager` at startup and
+calls `Registry.useManager(on)`. Without it Settings draws its own pages,
+described here. Hidden apps stay on the Launcher page either way.
 
 Apps › Installed apps lists every app app search can open, read from
 `gpk apps --json` (`components/installed-apps/InstalledAppsStore.qml`, one row

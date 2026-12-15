@@ -1,7 +1,7 @@
 .pragma library
 
 var title = "Installed apps";
-var lead = "The apps you can open from app search, with the space they take. Remove what you no longer use, or keep an app and leave it out of app search. Ryoku's own apps are in Ryoku apps.";
+var lead = "The apps you can open from app search, with the space they take. Remove what you no longer use, or keep an app and leave it out of app search. Optional Ryoku apps are in Ryoku apps.";
 
 var sections = [
     { id: "space", title: "Space" },

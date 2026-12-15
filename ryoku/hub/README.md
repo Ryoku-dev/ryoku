@@ -104,7 +104,7 @@ changing a page's look.
   keys; **Mouse & touchpad** holds pointer feel, touchpad behaviour, gestures,
   and extra mouse buttons.
 - **Connections**: **Wi-Fi & internet**, **Bluetooth**, and **Phone**.
-- **Apps**: **Ryoku apps** (the apps Ryoku makes, to install, update or
+- **Apps**: **Ryoku apps** (optional Ryoku apps to install, update or
   remove), **Installed apps** (every other app with its size, removal, showing
   in app search, and a space overview), **Defaults**, **At sign-in** (commands run at
   login, after the base Ryoku autostart, and session environment variables),

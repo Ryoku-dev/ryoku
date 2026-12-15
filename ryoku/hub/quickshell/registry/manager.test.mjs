@@ -23,3 +23,11 @@ test("Settings always draws Ryoku's own apps", () => {
     assert.equal(R.page("ryoku-apps").handoff, undefined);
     assert.equal(R.pagesOf("apps").find(p => !p.handoff).id, "ryoku-apps");
 });
+
+test("search does not offer built-in apps on the optional apps page", () => {
+    const schema = vm.createContext({});
+    vm.runInContext(fs.readFileSync(new URL("../schema/ryoku-apps.js", import.meta.url), "utf8").replace(/^\.pragma .*$/gm, ""), schema);
+    const search = JSON.stringify([R.page("ryoku-apps").keywords, schema.rows]);
+    assert.doesNotMatch(search, /ryomanager|ryostore/i);
+    assert.match(search, /ryotunes/);
+});
