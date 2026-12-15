@@ -24,7 +24,8 @@ permissions:
 
 concurrency:
   group: publish-repo-fedora-${{ github.ref }}
-  cancel-in-progress: ${{ github.ref_type != 'tag' }}
+  # a publish in progress finishes; see publish-repo.yml
+  cancel-in-progress: false
 
 env:
   RYOKU_RPM_FINGERPRINT: EB6D3C0F55A7B3CABA6B2838847B274F025DD6E3

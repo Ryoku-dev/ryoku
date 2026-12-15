@@ -43,14 +43,13 @@ permissions:
 # one publish per channel at a time: two interleaved uploads can leave run A's
 # packages under run B's db, exactly the skew the packages-first-db-last
 # ordering below exists to prevent. stable and testing write different
-# prefixes, so they may run side by side. a stable run is never cancelled; a
-# testing run is superseded by the next push, since only the newest matters
-# and the upload order keeps a cut-off run harmless (the old db keeps its
-# packages until the new db is live, and the prune only removes what neither
-# lists).
+# prefixes, so they may run side by side. no run is cancelled once started:
+# when pushes came every 10 to 15 minutes, each one cut off the publish before
+# it, and unstable went 8 hours without one. a run in progress finishes, and
+# only the newest waiting push runs after it.
 concurrency:
   group: publish-repo-${{ github.ref_type == 'tag' && 'stable' || 'testing' }}
-  cancel-in-progress: ${{ github.ref_type != 'tag' }}
+  cancel-in-progress: false
 
 # build once, test those bytes, publish those bytes:
 #   build              signs the repo with the release key -> workflow artifact

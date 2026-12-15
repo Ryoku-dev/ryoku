@@ -23,7 +23,8 @@ env:
   RYOKU_XBPS_WORK: ${{ github.workspace }}/.cache/void-xbps
 concurrency:
   group: publish-repo-void-${{ github.ref_type == 'tag' && 'stable' || 'testing' }}
-  cancel-in-progress: ${{ github.ref_type != 'tag' }}
+  # a publish in progress finishes; see publish-repo.yml
+  cancel-in-progress: false
 
 jobs:
   build:

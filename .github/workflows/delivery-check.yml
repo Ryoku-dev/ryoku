@@ -50,6 +50,9 @@ jobs:
           sudo apt-get install -y -qq rclone libarchive-tools
           bash tests/repo-prune.sh
 
+      - name: Verify a started publish is never cancelled
+        run: bash tests/publish-concurrency.sh
+
       - name: Verify update delivery
         run: |
           set -euo pipefail
