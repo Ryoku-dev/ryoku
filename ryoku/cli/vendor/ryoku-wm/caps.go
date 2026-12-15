@@ -133,6 +133,11 @@ const (
 	// pointer enter to a newly mapped surface until the pointer moves, and the
 	// surface would otherwise never learn where to appear.
 	CapPointerPosition Capability = "pointerPosition"
+	// CapScreenCastPixels is set when the desktop's ScreenCast portal sizes a
+	// scaled screen's stream in pixels instead of logical points. A libei
+	// server pairs its regions with those streams, so it sizes a lone
+	// output's region in pixels too and the client's aim lands.
+	CapScreenCastPixels Capability = "screenCastPixels"
 	// CapHyprdrive is set when the provider offers Hyprdrive, the compositor
 	// plugin with a mission-control overview, Mosaic layouts and window
 	// motion, through the hyprdrive verb.
@@ -160,7 +165,7 @@ func All() []Capability {
 		CapTiledLayout, CapStackingLayout, CapPerWorkspaceLayout, CapColumnFill, CapSessionExit, CapNightLight,
 		CapTouchpadToggle, CapPaletteBorder, CapPersistentScreenCapture,
 		CapKeyboardGrabSharesPointer, CapNestedSession, CapPointerPosition, CapHyprdrive,
-		CapReleaseBinds,
+		CapReleaseBinds, CapScreenCastPixels,
 	}
 }
 

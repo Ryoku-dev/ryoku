@@ -12,6 +12,7 @@ import (
 	"time"
 
 	"golang.org/x/sys/unix"
+	wm "ryoku-wm"
 )
 
 type fakeSink struct {
@@ -21,7 +22,7 @@ type fakeSink struct {
 }
 
 func (f *fakeSink) regions() ([]eisRegion, error) {
-	return []eisRegion{{0, 0, 1280, 800, 1}, {1280, 0, 1920, 1080, 1.5}}, nil
+	return []eisRegion{{0, 0, 1280, 800, 1, "DP-1"}, {1280, 0, 1920, 1080, 1.5, "HDMI-A-1"}}, nil
 }
 func (f *fakeSink) keymap() string { return "xkb_keymap { test };" }
 func (f *fakeSink) apply(events []eisEvent) error {
@@ -296,5 +297,23 @@ func TestClientLeftIsNotAnError(t *testing.T) {
 	}
 	if clientLeft(errors.New("libei: malformed message")) {
 		t.Fatal("a protocol error is not a client leaving")
+	}
+}
+
+// xdg-desktop-portal-hyprland sizes a scaled screen's stream in pixels and
+// OMP aims with that size, so a lone scaled Hyprland output gets a pixel
+// region; anything else keeps logical points.
+func TestEISRegionsMatchTheHyprlandPortal(t *testing.T) {
+	laptop := []wm.Output{{Name: "eDP-1", Width: 308, Height: 384, Scale: 2}}
+	regions, px := eisRegionsFor(true, laptop, layoutBox(laptop))
+	if px != 2 || len(regions) != 1 || regions[0] != (eisRegion{0, 0, 616, 768, 1, "eDP-1"}) {
+		t.Fatalf("hyprland at scale 2: %+v, %v", regions, px)
+	}
+	if regions, px = eisRegionsFor(false, laptop, layoutBox(laptop)); px != 1 || regions[0].w != 308 {
+		t.Fatalf("logical streams keep logical points: %+v, %v", regions, px)
+	}
+	two := []wm.Output{laptop[0], {Name: "DP-1", X: 308, Width: 1920, Height: 1080, Scale: 1}}
+	if regions, px = eisRegionsFor(true, two, layoutBox(two)); px != 1 || len(regions) != 2 || regions[1].x != 308 {
+		t.Fatalf("two outputs keep logical points: %+v, %v", regions, px)
 	}
 }

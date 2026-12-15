@@ -45,6 +45,8 @@ var capsManifest = []wm.Capability{
 	wm.CapScreenShader,
 	wm.CapPlugins,
 	wm.CapHyprdrive,
+	// xdg-desktop-portal-hyprland reports a stream's size in buffer pixels
+	wm.CapScreenCastPixels,
 	wm.CapLiveConfigEval,
 	wm.CapConfigReload,
 	wm.CapAnimations,

@@ -795,6 +795,13 @@ is refused with the reason while computer use is off, and its device pauses
 while the owner has stopped agents or is using the mouse. Run alone,
 `ryoku agent eis` listens on that socket itself.
 
+Each region carries its output's name as the mapping ID that the ScreenCast
+portal also gives the stream. xdg-desktop-portal-hyprland sizes a scaled
+screen's stream in pixels and places every stream at 0,0, and OMP aims with
+that size. So on Hyprland with one output the region is in pixels too, and
+motion is scaled back to logical points. In a nested Hyprland at scale 2,
+OMP's capture through xdph came out upright and its click landed.
+
 cua-driver reaches the screen and pointer through `zwlr_screencopy` and the
 virtual pointer directly, once started with `CUA_DRIVER_RS_ENABLE_WAYLAND=1`.
 Those are Wayland protocols any client may use, so the opt-in above does not

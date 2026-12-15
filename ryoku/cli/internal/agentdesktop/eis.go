@@ -77,6 +77,7 @@ type eisEvent struct {
 type eisRegion struct {
 	x, y, w, h int
 	scale      float64
+	output     string // the portal's mapping_id for the same screen
 }
 
 // eisSink turns a frame of client events into real input.
@@ -382,6 +383,13 @@ func (s *eisServer) bind(caps uint64) error {
 			return err
 		}
 		for _, r := range regions {
+			// pairs the region with the ScreenCast stream of the same output,
+			// so a client maps the stream's pixels instead of guessing
+			if r.output != "" && s.version["ei_device"] >= 2 {
+				if err := s.event(s.device, 12, r.output); err != nil {
+					return err
+				}
+			}
 			if err := s.event(s.device, 4, uint32(r.x), uint32(r.y), uint32(r.w), uint32(r.h), float32(r.scale)); err != nil {
 				return err
 			}
@@ -520,6 +528,7 @@ func (s *eisServer) pause() error {
 // a virtual keyboard with a full keymap, each opened on first use.
 type wlSink struct {
 	layout   [4]int
+	px       float64 // region units per logical point, see eisRegionsFor
 	pointer  *wlClient
 	keyboard *wlClient
 	kbID     uint32
@@ -532,21 +541,46 @@ type wlSink struct {
 func (w *wlSink) regions() ([]eisRegion, error) {
 	ctx, cancel := context.WithTimeout(context.Background(), 3*time.Second)
 	defer cancel()
-	state, err := wm.Open().StateContext(ctx)
+	client := wm.Open()
+	state, err := client.StateContext(ctx)
+	if err != nil {
+		return nil, err
+	}
+	caps, err := client.CapsContext(ctx)
 	if err != nil {
 		return nil, err
 	}
 	w.layout = layoutBox(state.Outputs)
-	var regions []eisRegion
-	for _, o := range state.Outputs {
-		if !o.Disabled {
-			regions = append(regions, eisRegion{o.X - w.layout[0], o.Y - w.layout[1], o.Width, o.Height, o.Scale})
-		}
-	}
+	regions, px := eisRegionsFor(caps.Has(wm.CapScreenCastPixels), state.Outputs, w.layout)
+	w.px = px
 	if len(regions) == 0 {
 		return nil, errors.New("the desktop has no output to point at")
 	}
 	return regions, nil
+}
+
+// eisRegionsFor lays the outputs out in logical points, except for one
+// output whose portal stream is sized in pixels (xdg-desktop-portal-hyprland
+// does that): clients such as OMP aim with the stream's size, so the region
+// uses pixels too. ponytail: several outputs stay logical, since xdph places
+// every stream at 0,0; one device per output is the upgrade.
+func eisRegionsFor(pixelStreams bool, outputs []wm.Output, layout [4]int) ([]eisRegion, float64) {
+	var on []wm.Output
+	for _, o := range outputs {
+		if !o.Disabled {
+			on = append(on, o)
+		}
+	}
+	if pixelStreams && len(on) == 1 && on[0].Scale > 0 && on[0].Scale != 1 {
+		o := on[0]
+		w, h := int(math.Round(float64(o.Width)*o.Scale)), int(math.Round(float64(o.Height)*o.Scale))
+		return []eisRegion{{0, 0, w, h, 1, o.Name}}, o.Scale
+	}
+	var regions []eisRegion
+	for _, o := range on {
+		regions = append(regions, eisRegion{o.X - layout[0], o.Y - layout[1], o.Width, o.Height, o.Scale, o.Name})
+	}
+	return regions, 1
 }
 
 var xkbLayout = regexp.MustCompile(`^[a-z0-9_,()-]{1,64}$`)
@@ -609,8 +643,12 @@ func (w *wlSink) apply(events []eisEvent) error {
 		switch e.kind {
 		case eisAbsolute:
 			width, height := w.layout[2]-w.layout[0], w.layout[3]-w.layout[1]
-			x := min(max(int(math.Round(e.x)), 0), width-1)
-			y := min(max(int(math.Round(e.y)), 0), height-1)
+			px := w.px
+			if px <= 0 {
+				px = 1
+			}
+			x := min(max(int(math.Round(e.x/px)), 0), width-1)
+			y := min(max(int(math.Round(e.y/px)), 0), height-1)
 			err = p.send(p.pointer, 1, stampMs(), uint32(x), uint32(y), uint32(width), uint32(height))
 			w.lastMove = time.Now()
 		case eisRelative:

@@ -68,7 +68,8 @@ Singleton {
         perWorkspaceLayout: false,
         pointerPosition: false,
         hyprdrive: false,
-        releaseBinds: false
+        releaseBinds: false,
+        screenCastPixels: false
     })
     property var _caps: root.emptyCaps
     property string _workspaceModel: "fixed"
