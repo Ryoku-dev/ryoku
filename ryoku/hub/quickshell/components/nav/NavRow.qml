@@ -177,7 +177,9 @@ T.AbstractButton {
             }
         }
 
-        CutRect {
+        // a category's icon on one of Material's still shapes, its own by its hue, as Orion
+        // Store sets its categories; the colour still tells them apart
+        MaterialShape {
             id: disc
             visible: root._top && root.glyph !== ""
             anchors.left: parent.left
@@ -186,7 +188,7 @@ T.AbstractButton {
             anchors.verticalCenterOffset: -root.after / 2
             width: root._s.size.iconPlaque
             height: width
-            cut: width / 2
+            shape: [MaterialShape.Cookie9, MaterialShape.Cookie4, MaterialShape.Sunny][((root.hue % 3) + 3) % 3]
             fill: root._tone.fill
 
             Glyph {
