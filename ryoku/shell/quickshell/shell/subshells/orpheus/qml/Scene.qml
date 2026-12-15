@@ -162,6 +162,8 @@ Item {
     }
 
     function cardMaxHeightFor(key) {
+        if (normalKey(key) === "system" && scene.screen)
+            return Math.max(0, scene.screen.height - K.Style.barH);
         return normalKey(key) === "launcher" ? scene.launcherMaxHeight : scene.cardMaxHeight;
     }
     function surfaceIsFull() {

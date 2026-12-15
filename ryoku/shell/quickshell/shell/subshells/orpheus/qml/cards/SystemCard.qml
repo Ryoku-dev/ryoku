@@ -30,6 +30,17 @@ K.Sheet {
     readonly property var normalizedUp: normalize(StatsFeed.netUpHist, networkPeak)
 
     pageWidth: 360
+    maxHeight: scene ? scene.cardMaxHeightFor("system") : 0
+
+    function deviceLabel(device) {
+        return device.shortLabel || (device.kind > 0 ? "dGPU" : "iGPU");
+    }
+
+    function gpuLabel(device, devices) {
+        const label = deviceLabel(device);
+        const ids = devices.filter(d => deviceLabel(d) === label).map(d => d.id).sort();
+        return ids.length > 1 ? label + " " + (ids.indexOf(device.id) + 1) : label;
+    }
 
     function setLive(active) {
         Sysinfo.setActive(root, active);
@@ -69,353 +80,371 @@ K.Sheet {
     Component.onCompleted: setLive(shown)
     Component.onDestruction: setLive(false)
 
-    K.Scroller {
+    Rectangle {
         width: parent.width
-        height: Math.min(contentHeight, Math.max(180,
-            root.scene.cardMaxHeight - 96))
+        height: Math.max(88, cpuColumn.implicitHeight + K.Style.s4 * 2)
+        radius: K.Style.plateRadius
+        color: K.Style.plate
+        border.width: K.Style.border
+        border.color: K.Style.lineSoft
 
         Column {
-            width: parent.width
-            spacing: K.Style.s4
+            id: cpuColumn
+            anchors.left: parent.left
+            anchors.leftMargin: K.Style.s4
+            anchors.verticalCenter: parent.verticalCenter
+            spacing: K.Style.s1
 
-            Rectangle {
+            K.Label {
+                text: "CPU"
+                role: "micro"
+            }
+
+            K.Label {
+                text: Math.round(Sysinfo.cpu * 100) + "%"
+                role: "headline"
+                numeric: true
+            }
+
+            K.Label {
+                visible: Sysinfo.hasTemp
+                text: Math.round(Sysinfo.tempC) + " °C"
+                role: "caption"
+                tone: "dim"
+                numeric: true
+            }
+        }
+
+        K.Sparkline {
+            anchors.left: parent.left
+            anchors.leftMargin: K.Style.s7 * 2 + K.Style.s2
+            anchors.right: parent.right
+            anchors.rightMargin: K.Style.s4
+            anchors.verticalCenter: parent.verticalCenter
+            height: 44
+            values: Sysinfo.cpuHistory
+            fill: true
+        }
+    }
+
+    Rectangle {
+        width: parent.width
+        implicitHeight: memoryColumn.implicitHeight + K.Style.s4 * 2
+        height: implicitHeight
+        radius: K.Style.plateRadius
+        color: K.Style.plate
+        border.width: K.Style.border
+        border.color: K.Style.lineSoft
+
+        Column {
+            id: memoryColumn
+            anchors.left: parent.left
+            anchors.right: parent.right
+            anchors.top: parent.top
+            anchors.margins: K.Style.s4
+            spacing: K.Style.s2
+
+            Item {
                 width: parent.width
-                height: Math.max(88, cpuColumn.implicitHeight + K.Style.s4 * 2)
-                radius: K.Style.plateRadius
-                color: K.Style.plate
-                border.width: K.Style.border
-                border.color: K.Style.lineSoft
+                height: Math.max(memoryLabel.implicitHeight, memoryValue.implicitHeight)
 
-                Column {
-                    id: cpuColumn
+                K.Label {
+                    id: memoryLabel
                     anchors.left: parent.left
-                    anchors.leftMargin: K.Style.s4
                     anchors.verticalCenter: parent.verticalCenter
+                    text: "Memory"
+                    role: "micro"
+                }
+
+                K.Label {
+                    id: memoryValue
+                    anchors.left: memoryLabel.right
+                    anchors.leftMargin: K.Style.s2
+                    anchors.right: parent.right
+                    anchors.verticalCenter: parent.verticalCenter
+                    text: root.gib(Sysinfo.memUsedGiB) + " / "
+                        + root.gib(Sysinfo.memTotalGiB)
+                    role: "body"
+                    tone: "dim"
+                    numeric: true
+                    horizontalAlignment: Text.AlignRight
+                }
+            }
+
+            K.Meter {
+                width: parent.width
+                value: Sysinfo.mem
+            }
+        }
+    }
+
+    Rectangle {
+        id: gpuPlate
+
+        visible: StatsFeed.gpus.length > 0
+        width: parent.width
+        height: gpuGrid.implicitHeight + K.Style.s4 * 2
+        radius: K.Style.plateRadius
+        color: K.Style.plate
+        border.width: K.Style.border
+        border.color: K.Style.lineSoft
+
+        Grid {
+            id: gpuGrid
+            anchors.centerIn: parent
+            width: parent.width - K.Style.s4 * 2
+            columns: StatsFeed.gpus.length > 1 ? 2 : 1
+            spacing: K.Style.s4 * 2
+
+            Repeater {
+                model: StatsFeed.gpus
+
+                delegate: Column {
+                    id: device
+                    required property var modelData
+                    width: (gpuGrid.width - (gpuGrid.columns - 1) * gpuGrid.spacing) / gpuGrid.columns
                     spacing: K.Style.s1
 
-                    K.Label {
-                        text: "CPU"
-                        role: "micro"
+                    Item {
+                        width: parent.width
+                        height: Math.max(kindLabel.implicitHeight, temperature.implicitHeight)
+
+                        K.Label {
+                            id: kindLabel
+                            text: root.gpuLabel(device.modelData, StatsFeed.gpus)
+                            role: "bodyStrong"
+                        }
+
+                        K.Label {
+                            id: temperature
+                            anchors.right: parent.right
+                            text: device.modelData.temperatureAvailable
+                                ? Math.round(device.modelData.temp) + " °C" : "- °C"
+                            role: "caption"
+                            tone: "dim"
+                            numeric: true
+                        }
                     }
 
+                    Item {
+                        width: parent.width
+                        height: Math.max(usage.implicitHeight, power.implicitHeight)
+
+                        K.Label {
+                            id: usage
+                            width: power.visible ? power.x - K.Style.s1 : parent.width
+                            text: device.modelData.suspended ? I18n.tr("Idle") : device.modelData.available
+                                ? Math.round(device.modelData.percent) + "%" : "-"
+                            role: "headline"
+                            numeric: !device.modelData.suspended
+                            elide: Text.ElideRight
+                        }
+
+                        K.Label {
+                            id: power
+                            anchors.right: parent.right
+                            anchors.verticalCenter: parent.verticalCenter
+                            visible: !!device.modelData.preferred && !device.modelData.suspended && StatsFeed.gpuPowerW > 0
+                            text: StatsFeed.gpuPowerW.toFixed(1) + " W"
+                            role: "caption"
+                            tone: "dim"
+                            numeric: true
+                        }
+                    }
+
+                    K.Sparkline {
+                        width: parent.width
+                        height: 30
+                        values: StatsFeed.gpuHistories[device.modelData.id] || []
+                        fill: true
+                    }
+                }
+            }
+        }
+
+        Rectangle {
+            visible: gpuGrid.columns === 2
+            anchors.centerIn: parent
+            width: Math.max(1, K.Style.border)
+            height: gpuGrid.height
+            color: K.Style.lineSoft
+        }
+    }
+
+    Rectangle {
+        width: parent.width
+        implicitHeight: networkColumn.implicitHeight + K.Style.s4 * 2
+        height: implicitHeight
+        radius: K.Style.plateRadius
+        color: K.Style.plate
+        border.width: K.Style.border
+        border.color: K.Style.lineSoft
+
+        Column {
+            id: networkColumn
+            anchors.left: parent.left
+            anchors.right: parent.right
+            anchors.top: parent.top
+            anchors.margins: K.Style.s4
+            spacing: K.Style.s3
+
+            Item {
+                width: parent.width
+                height: Math.max(networkLabel.implicitHeight, networkValues.implicitHeight)
+
+                K.Label {
+                    id: networkLabel
+                    anchors.left: parent.left
+                    anchors.verticalCenter: parent.verticalCenter
+                    text: "Network"
+                    role: "micro"
+                }
+
+                Row {
+                    id: networkValues
+                    anchors.right: parent.right
+                    anchors.verticalCenter: parent.verticalCenter
+                    spacing: K.Style.s3
+
                     K.Label {
-                        text: Math.round(Sysinfo.cpu * 100) + "%"
-                        role: "headline"
+                        text: "↓ " + root.rate(StatsFeed.downBps)
+                        role: "body"
                         numeric: true
                     }
 
                     K.Label {
-                        visible: Sysinfo.hasTemp
-                        text: Math.round(Sysinfo.tempC) + " °C"
-                        role: "caption"
+                        text: "↑ " + root.rate(StatsFeed.upBps)
+                        role: "body"
                         tone: "dim"
                         numeric: true
                     }
+                }
+            }
+
+            Row {
+                width: parent.width
+                spacing: K.Style.s2
+
+                K.Sparkline {
+                    width: (networkColumn.width - K.Style.s2) / 2
+                    height: 30
+                    values: root.normalizedDown
+                    fill: true
                 }
 
                 K.Sparkline {
-                    anchors.left: parent.left
-                    anchors.leftMargin: K.Style.s7 * 2 + K.Style.s2
-                    anchors.right: parent.right
-                    anchors.rightMargin: K.Style.s4
-                    anchors.verticalCenter: parent.verticalCenter
-                    height: 44
-                    values: Sysinfo.cpuHistory
+                    width: (networkColumn.width - K.Style.s2) / 2
+                    height: 30
+                    values: root.normalizedUp
                     fill: true
                 }
             }
+        }
+    }
 
-            Rectangle {
+    Rectangle {
+        width: parent.width
+        implicitHeight: diskColumn.implicitHeight + K.Style.s4 * 2
+        height: implicitHeight
+        radius: K.Style.plateRadius
+        color: K.Style.plate
+        border.width: K.Style.border
+        border.color: K.Style.lineSoft
+
+        Column {
+            id: diskColumn
+            anchors.left: parent.left
+            anchors.right: parent.right
+            anchors.top: parent.top
+            anchors.margins: K.Style.s4
+            spacing: K.Style.s2
+
+            Item {
                 width: parent.width
-                implicitHeight: memoryColumn.implicitHeight + K.Style.s4 * 2
-                height: implicitHeight
-                radius: K.Style.plateRadius
-                color: K.Style.plate
-                border.width: K.Style.border
-                border.color: K.Style.lineSoft
+                height: Math.max(diskLabel.implicitHeight, diskValue.implicitHeight)
 
-                Column {
-                    id: memoryColumn
+                K.Label {
+                    id: diskLabel
                     anchors.left: parent.left
-                    anchors.right: parent.right
-                    anchors.top: parent.top
-                    anchors.margins: K.Style.s4
-                    spacing: K.Style.s2
-
-                    Item {
-                        width: parent.width
-                        height: Math.max(memoryLabel.implicitHeight, memoryValue.implicitHeight)
-
-                        K.Label {
-                            id: memoryLabel
-                            anchors.left: parent.left
-                            anchors.verticalCenter: parent.verticalCenter
-                            text: "Memory"
-                            role: "micro"
-                        }
-
-                        K.Label {
-                            id: memoryValue
-                            anchors.left: memoryLabel.right
-                            anchors.leftMargin: K.Style.s2
-                            anchors.right: parent.right
-                            anchors.verticalCenter: parent.verticalCenter
-                            text: root.gib(Sysinfo.memUsedGiB) + " / "
-                                + root.gib(Sysinfo.memTotalGiB)
-                            role: "body"
-                            tone: "dim"
-                            numeric: true
-                            horizontalAlignment: Text.AlignRight
-                        }
-                    }
-
-                    K.Meter {
-                        width: parent.width
-                        value: Sysinfo.mem
-                    }
-                }
-            }
-
-            Rectangle {
-                visible: StatsFeed.gpuAvailable
-                width: parent.width
-                implicitHeight: gpuColumn.implicitHeight + K.Style.s4 * 2
-                radius: K.Style.plateRadius
-                color: K.Style.plate
-                border.width: K.Style.border
-                border.color: K.Style.lineSoft
-
-                Column {
-                    id: gpuColumn
-                    anchors.left: parent.left
-                    anchors.right: parent.right
-                    anchors.top: parent.top
-                    anchors.margins: K.Style.s4
-                    spacing: K.Style.s2
-
-                    Item {
-                        width: parent.width
-                        height: Math.max(gpuLabel.implicitHeight, gpuValues.implicitHeight)
-
-                        K.Label {
-                            id: gpuLabel
-                            anchors.left: parent.left
-                            anchors.verticalCenter: parent.verticalCenter
-                            text: "GPU"
-                            role: "micro"
-                        }
-
-                        Row {
-                            id: gpuValues
-                            anchors.right: parent.right
-                            anchors.verticalCenter: parent.verticalCenter
-                            spacing: K.Style.s3
-
-                            K.Label {
-                                text: Math.round(StatsFeed.gpuPct) + "%"
-                                role: "body"
-                                numeric: true
-                            }
-
-                            K.Label {
-                                text: Math.round(StatsFeed.gpuTempC) + " °C"
-                                role: "body"
-                                tone: "dim"
-                                numeric: true
-                            }
-
-                            K.Label {
-                                text: StatsFeed.gpuPowerW.toFixed(1) + " W"
-                                role: "body"
-                                tone: "dim"
-                                numeric: true
-                            }
-                        }
-                    }
-
-                    K.Meter {
-                        width: parent.width
-                        value: StatsFeed.gpuPct / 100
-                    }
-                }
-            }
-
-            Rectangle {
-                width: parent.width
-                implicitHeight: networkColumn.implicitHeight + K.Style.s4 * 2
-                height: implicitHeight
-                radius: K.Style.plateRadius
-                color: K.Style.plate
-                border.width: K.Style.border
-                border.color: K.Style.lineSoft
-
-                Column {
-                    id: networkColumn
-                    anchors.left: parent.left
-                    anchors.right: parent.right
-                    anchors.top: parent.top
-                    anchors.margins: K.Style.s4
-                    spacing: K.Style.s3
-
-                    Item {
-                        width: parent.width
-                        height: Math.max(networkLabel.implicitHeight, networkValues.implicitHeight)
-
-                        K.Label {
-                            id: networkLabel
-                            anchors.left: parent.left
-                            anchors.verticalCenter: parent.verticalCenter
-                            text: "Network"
-                            role: "micro"
-                        }
-
-                        Row {
-                            id: networkValues
-                            anchors.right: parent.right
-                            anchors.verticalCenter: parent.verticalCenter
-                            spacing: K.Style.s3
-
-                            K.Label {
-                                text: "↓ " + root.rate(StatsFeed.downBps)
-                                role: "body"
-                                numeric: true
-                            }
-
-                            K.Label {
-                                text: "↑ " + root.rate(StatsFeed.upBps)
-                                role: "body"
-                                tone: "dim"
-                                numeric: true
-                            }
-                        }
-                    }
-
-                    Row {
-                        width: parent.width
-                        spacing: K.Style.s2
-
-                        K.Sparkline {
-                            width: (networkColumn.width - K.Style.s2) / 2
-                            height: 30
-                            values: root.normalizedDown
-                            fill: true
-                        }
-
-                        K.Sparkline {
-                            width: (networkColumn.width - K.Style.s2) / 2
-                            height: 30
-                            values: root.normalizedUp
-                            fill: true
-                        }
-                    }
-                }
-            }
-
-            Rectangle {
-                width: parent.width
-                implicitHeight: diskColumn.implicitHeight + K.Style.s4 * 2
-                height: implicitHeight
-                radius: K.Style.plateRadius
-                color: K.Style.plate
-                border.width: K.Style.border
-                border.color: K.Style.lineSoft
-
-                Column {
-                    id: diskColumn
-                    anchors.left: parent.left
-                    anchors.right: parent.right
-                    anchors.top: parent.top
-                    anchors.margins: K.Style.s4
-                    spacing: K.Style.s2
-
-                    Item {
-                        width: parent.width
-                        height: Math.max(diskLabel.implicitHeight, diskValue.implicitHeight)
-
-                        K.Label {
-                            id: diskLabel
-                            anchors.left: parent.left
-                            anchors.verticalCenter: parent.verticalCenter
-                            text: "Disk"
-                            role: "micro"
-                        }
-
-                        K.Label {
-                            id: diskValue
-                            anchors.left: diskLabel.right
-                            anchors.leftMargin: K.Style.s2
-                            anchors.right: parent.right
-                            anchors.verticalCenter: parent.verticalCenter
-                            text: root.gib(StatsFeed.diskUsedGiB) + " / "
-                                + root.gib(StatsFeed.diskTotalGiB)
-                            role: "body"
-                            tone: "dim"
-                            numeric: true
-                            horizontalAlignment: Text.AlignRight
-                        }
-                    }
-
-                    K.Meter {
-                        width: parent.width
-                        value: root.diskFraction
-                    }
-                }
-            }
-
-            Rectangle {
-                width: parent.width
-                height: 72
-                radius: K.Style.plateRadius
-                color: K.Style.plate
-                border.width: K.Style.border
-                border.color: K.Style.lineSoft
-
-                K.Glyph {
-                    id: machineGlyph
-                    anchors.left: parent.left
-                    anchors.leftMargin: K.Style.s4
                     anchors.verticalCenter: parent.verticalCenter
-                    name: "computer"
-                    size: 24
+                    text: "Disk"
+                    role: "micro"
+                }
+
+                K.Label {
+                    id: diskValue
+                    anchors.left: diskLabel.right
+                    anchors.leftMargin: K.Style.s2
+                    anchors.right: parent.right
+                    anchors.verticalCenter: parent.verticalCenter
+                    text: root.gib(StatsFeed.diskUsedGiB) + " / "
+                        + root.gib(StatsFeed.diskTotalGiB)
+                    role: "body"
                     tone: "dim"
+                    numeric: true
+                    horizontalAlignment: Text.AlignRight
                 }
+            }
 
-                Column {
-                    anchors.left: machineGlyph.right
-                    anchors.leftMargin: K.Style.s3
-                    anchors.right: btopButton.left
-                    anchors.rightMargin: K.Style.s2
-                    anchors.verticalCenter: parent.verticalCenter
-                    spacing: K.Style.s1
+            K.Meter {
+                width: parent.width
+                value: root.diskFraction
+            }
+        }
+    }
 
-                    K.Label {
-                        width: parent.width
-                        text: Session.user + "@" + Session.host
-                        role: "bodyStrong"
-                    }
+    Rectangle {
+        width: parent.width
+        height: 72
+        radius: K.Style.plateRadius
+        color: K.Style.plate
+        border.width: K.Style.border
+        border.color: K.Style.lineSoft
 
-                    K.Label {
-                        width: parent.width
-                        text: "Up " + Session.uptimeText
-                        role: "caption"
-                        tone: "dim"
-                        numeric: true
-                    }
-                }
+        K.Glyph {
+            id: machineGlyph
+            anchors.left: parent.left
+            anchors.leftMargin: K.Style.s4
+            anchors.verticalCenter: parent.verticalCenter
+            name: "computer"
+            size: 24
+            tone: "dim"
+        }
 
-                K.Button {
-                    id: btopButton
-                    anchors.right: parent.right
-                    anchors.rightMargin: K.Style.s3
-                    anchors.verticalCenter: parent.verticalCenter
-                    text: "Open btop"
-                    icon: "monitoring"
-                    variant: "outline"
-                    onClicked: {
-                        Spawn.runApp(["ryoku-app", "terminal", "--", "btop"], { label: "btop" });
-                        root.scene.closeCard();
-                    }
-                }
+        Column {
+            anchors.left: machineGlyph.right
+            anchors.leftMargin: K.Style.s3
+            anchors.right: btopButton.left
+            anchors.rightMargin: K.Style.s2
+            anchors.verticalCenter: parent.verticalCenter
+            spacing: K.Style.s1
+
+            K.Label {
+                width: parent.width
+                text: Session.user + "@" + Session.host
+                role: "bodyStrong"
+            }
+
+            K.Label {
+                width: parent.width
+                text: "Up " + Session.uptimeText
+                role: "caption"
+                tone: "dim"
+                numeric: true
+            }
+        }
+
+        K.Button {
+            id: btopButton
+            anchors.right: parent.right
+            anchors.rightMargin: K.Style.s3
+            anchors.verticalCenter: parent.verticalCenter
+            text: "Open btop"
+            icon: "monitoring"
+            variant: "outline"
+            onClicked: {
+                Spawn.runApp(["ryoku-app", "terminal", "--", "btop"], { label: "btop" });
+                root.scene.closeCard();
             }
         }
     }
