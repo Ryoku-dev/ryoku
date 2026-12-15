@@ -104,8 +104,8 @@ each one, the socket protocol and the model catalogue.
 
 ## Voice control
 
-With `action=control` (Settings → Voice and agents → The shortcut → Runs
-commands), Super+` listens with `start capture`, which transcribes without
+With `action=control` (Settings → Voice and agents → Use your voice for →
+Voice control; the other choice is Speech to text), Super+` listens with `start capture`, which transcribes without
 typing. The shell runs what was heard through `ryoku agent voice`, and the card
 shows the words, then Ryoku's answer. A rising and a falling tone mark the
 start and end of listening; both are cues in Settings → Sounds.

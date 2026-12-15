@@ -29,11 +29,11 @@ var rows = [
       detail: "Press the shortcut and speak. Press it again, or pause, to finish",
       keywords: ["dictation", "speech to text", "stt", "microphone", "dictate", "on", "off"],
       control: "toggle", bind: vt("enabled"), "default": false },
-    { id: "vt-action", section: "voice", label: "What your voice does",
-      detail: "Voice typing writes what you say into the app in front. Voice control runs it as a command, like \u201copen Firefox\u201d or \u201cshow numbers\u201d",
+    { id: "vt-action", section: "voice", label: "Use your voice for",
+      detail: "Speech to text writes what you say into the app in front. Voice control runs it as a command, like \u201copen Firefox\u201d or \u201cshow numbers\u201d",
       keywords: ["voice control", "voice commands", "speech", "commands", "easyspeak", "hands free", "type or control", "tts", "prefer"],
       control: "segmented", options: [
-          { label: "Voice typing", value: "type" }, { label: "Voice control", value: "control" }
+          { label: "Speech to text", value: "type" }, { label: "Voice control", value: "control" }
       ], bind: vt("action"), "default": "type" },
     { id: "vt-install", section: "voice", label: "Install voice typing",
       detail: "Install the Ryoku engine. Speech models are downloaded separately below",
@@ -128,7 +128,8 @@ var rows = [
 // command list in ryoku agent voice matches as written
 var examples = [
     { title: "Apps and windows", say: ["open Firefox", "switch to terminal", "workspace 3", "full screen", "close window"] },
-    { title: "Click anything", say: ["show numbers", "click 3", "show grid", "click Save", "scroll down"] },
+    { title: "Click anything", say: ["show numbers", "click 3", "show grid", "click Save", "drag 3 to 7"] },
+    { title: "The web", say: ["search for cats", "go to github.com", "tab 2", "go back", "scroll down"] },
     { title: "Sound and system", say: ["volume 40", "mute", "next song", "do not disturb on", "bluetooth off", "lock the screen"] },
     { title: "Words and keys", say: ["type hello there", "copy", "paste", "undo", "press control shift t"] }
 ];

@@ -51,7 +51,7 @@ Item {
         : root.store.state === "recording" && root.modelName !== "" && root.store.activeBackend !== ""
             ? I18n.tr("Listening with %1 on %2.").arg(root.modelName).arg(root.store.activeBackend)
         : root.modelName !== "" && root.controlling ? I18n.tr("Voice control is on. Press %1 and say a command.").arg(root.keyWords)
-        : root.modelName !== "" ? I18n.tr("Voice typing is on. Press %1 and speak, using %2.").arg(root.keyWords).arg(root.modelName)
+        : root.modelName !== "" ? I18n.tr("Speech to text is on. Press %1 and speak, using %2.").arg(root.keyWords).arg(root.modelName)
         : I18n.tr("Off.")
 
     // model rows carry the accuracy and size that decide them, in mono because
