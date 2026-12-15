@@ -30,9 +30,10 @@ import (
 const (
 	headModelURL = "https://github.com/opencv/opencv_zoo/raw/main/models/face_detection_yunet/face_detection_yunet_2023mar.onnx"
 	headModelSum = "8f2383e4dd3cfbb4553ea8718107fc0423210dc964f9f4280604804ed2552fa4"
-	// a nose that moves a twelfth of the frame from the middle reaches the
-	// edge; head_gain in agent.conf tunes it for a camera nearer or farther
-	headGain = 6.0
+	// a nose that moves a twenty-fourth of the frame reaches the edge: on a
+	// laptop webcam a comfortable turn moved it about a thirtieth. head_gain
+	// in agent.conf tunes it for a camera nearer or farther
+	headGain = 12.0
 )
 
 const headHelper = `import sys, time

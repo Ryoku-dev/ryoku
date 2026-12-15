@@ -226,7 +226,7 @@ pose model it uses OpenCV's YuNet face detector, downloaded once (230 KB,
 checked against its SHA-256) to `~/.local/share/ryoku/agent/`, and needs
 `python-opencv`. The first ten frames find where your nose rests; after that
 the pointer follows the nose, mirrored, so turning right moves right.
-`head_gain=6` in `~/.config/ryoku/agent.conf` sets how far a turn reaches.
+`head_gain=12` (the default) in `~/.config/ryoku/agent.conf` sets how far a turn reaches.
 Frames never leave the helper process: only the nose position does. "Freeze"
 holds the pointer, "go" lets it move, "recalibrate" finds the middle again,
 and "click" clicks where it is. In the nested niri, a video of a face sliding
