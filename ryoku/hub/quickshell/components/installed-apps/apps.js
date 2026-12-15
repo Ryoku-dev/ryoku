@@ -121,6 +121,11 @@ function parseRyoku(text) {
     }));
 }
 
+// Keep built-ins in the full catalogue so withoutRyoku can exclude their launchers too.
+function optionalRyoku(catalogue) {
+    return catalogue.filter(app => !app.builtin);
+}
+
 // a package manager's app is that manager's wherever its entry lies; only what no manager
 // installed (an AppImage, a web app) in your own folders is "on this account"
 function kindOf(app) {
@@ -133,9 +138,9 @@ function kindOf(app) {
     return "system";
 }
 
-// the desktop itself owns some entries (Settings, Ryostore); removing them would remove Ryoku
+// Protect the system packages even when the Ryoku catalogue is unavailable.
 function partOfRyoku(app) {
-    return !!app && app.package === "ryoku-desktop";
+    return !!app && (app.package === "ryoku-desktop" || app.package === "ryomanager");
 }
 
 function groupOf(bytes) {

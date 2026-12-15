@@ -47,7 +47,7 @@
 - **Settings shows only what you have.** Subshells, bars, docks, launchers, notifications, pop-ups, lock screens, widget sets and terminal greetings no longer offer anything to install. Each page has an Open Ryostore button for more. Update and Remove stay.
 - Desktop add-ons no longer has a Bundles section, and Account profiles shows only when this computer has one.
 - Launchers that come with Ryoku have a picture of their own in App launcher.
-- Apps has a Ryoku apps page. It shows every app Ryoku makes, which ones you have, and Install, Update or Remove for each.
+- Apps › Ryoku apps lists only optional apps. RyoManager and Ryostore come with the desktop.
 - Installed apps and At sign-in open in RyoManager while it is installed. Settings draws them itself without it.
 - Opening Settings straight on a page another app draws shows Home behind it instead of an empty window.
 - Install Ryoport and Ryotunes directly from Installed apps. After installation, you can show or hide each app in search.

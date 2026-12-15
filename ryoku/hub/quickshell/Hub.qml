@@ -106,7 +106,6 @@ FocusScope {
     property bool managerKnown: false
     property bool manager: false
     Process {
-        id: managerProbe
         command: ["sh", "-c", "command -v ryoku-manager"]
         running: true
         onExited: code => {
@@ -115,12 +114,6 @@ FocusScope {
             hub.managerKnown = true;
             hub.openPendingStart(false);
         }
-    }
-
-    // Ryoku apps and Installed apps can add or remove RyoManager while Settings is open
-    Connections {
-        target: Changes.stores["installed-apps"] ? Changes.stores["installed-apps"].job : null
-        function onFinished() { managerProbe.running = true; }
     }
 
     readonly property var gate: ({

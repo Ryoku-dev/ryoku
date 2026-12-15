@@ -74,12 +74,12 @@ func TestXBPSProtection(t *testing.T) {
 // The fixed set holds even when the database says nothing.
 func TestAlwaysProtected(t *testing.T) {
 	p := protection{}
-	for _, name := range []string{"ryoku-desktop", "ryoku-desktop-niri", "gpk", "pacman", "dnf5", "xbps", "polkit"} {
+	for _, name := range []string{"ryoku-desktop", "ryoku-desktop-niri", "ryomanager", "gpk", "pacman", "dnf5", "xbps", "polkit"} {
 		if !p.covers(name) {
 			t.Errorf("%s not protected", name)
 		}
 	}
-	for _, name := range []string{"sl", "cowsay", "ryotunes", "ryoport", "ryomanager", "ryoku-dictation"} {
+	for _, name := range []string{"sl", "cowsay", "ryotunes", "ryoport", "ryoku-dictation"} {
 		if p.covers(name) {
 			t.Errorf("%s protected", name)
 		}

@@ -44,7 +44,7 @@ var still = {
     "dns": "Which servers look up names",
     "bluetooth": "Pair and connect devices",
     "phone": "Link an Android phone",
-    "ryoku-apps": "Add or remove the apps Ryoku makes",
+    "ryoku-apps": "Add or remove optional Ryoku apps",
     "installed-apps": "Every app, the space it takes, and removing it",
     "default-apps": "Browser, terminal, editor and files",
     "startup-apps": "Apps that start when you sign in",

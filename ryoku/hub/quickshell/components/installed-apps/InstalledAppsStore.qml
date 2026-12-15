@@ -21,6 +21,7 @@ Scope {
     property bool gpkOld: false
     property string gpkHave: ""
     property var ryoku: []
+    readonly property var optionalRyoku: Apps.optionalRyoku(ryoku)
     property bool ryokuLoaded: false
     property bool ryokuRefreshPending: false
     property string ryokuError: ""
@@ -93,7 +94,7 @@ Scope {
     }
 
     function ryokuApp(id) {
-        return store.ryoku.find(a => a.id === id) || null;
+        return store.optionalRyoku.find(a => a.id === id) || null;
     }
 
     function remove(id) {

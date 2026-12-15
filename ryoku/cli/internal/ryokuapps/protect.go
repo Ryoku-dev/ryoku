@@ -12,7 +12,7 @@ const desktopRoot = "ryoku-desktop"
 // alwaysProtected stay installed whatever the closure says: a checkout box has
 // no ryoku-desktop package, and these keep the desktop and these verbs working.
 var alwaysProtected = map[string]bool{
-	desktopRoot: true, "gpk": true, "polkit": true, "sudo": true,
+	desktopRoot: true, "ryomanager": true, "gpk": true, "polkit": true, "sudo": true,
 	"pacman": true, "dnf": true, "dnf5": true, "rpm": true, "xbps": true,
 }
 
