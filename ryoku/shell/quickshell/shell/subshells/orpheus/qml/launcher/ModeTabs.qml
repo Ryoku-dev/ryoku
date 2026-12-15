@@ -63,7 +63,7 @@ Item {
             anchors.fill: parent
             cutSize: K.Look.lithic ? K.Look.cutToken : K.Look.cutSm
             fill: K.Look.lithic ? K.Style.bone
-                : K.Look.material ? K.Style.tint16
+                : K.Look.material ? K.Style.chosen
                 : K.Look.fluent ? K.Style.ink : K.Style.tint10
         }
     }

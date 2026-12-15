@@ -60,7 +60,7 @@ Item {
         anchors.leftMargin: -2 * root.squash
         anchors.rightMargin: -2 * root.squash
         cutSize: K.Look.cutSm
-        fill: K.Look.lithic ? K.Style.bone : K.Look.material ? K.Style.tint16 : K.Style.tint10
+        fill: K.Look.lithic ? K.Style.bone : K.Look.material ? K.Style.chosen : K.Style.tint10
         strokeWidth: K.Look.fluent ? K.Style.border : 0
         strokeColor: K.Look.fluent ? K.Style.lineSoft : "transparent"
     }

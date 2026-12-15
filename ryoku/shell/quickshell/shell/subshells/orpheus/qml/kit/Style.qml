@@ -2,6 +2,7 @@ pragma Singleton
 
 import QtQuick
 import Quickshell
+import Lithic
 import shell.services
 import Ryoku.Ui.Singletons
 import "../settings" as S
@@ -30,6 +31,8 @@ Singleton {
     readonly property color tint5: alpha(ink, 0.05)
     readonly property color tint10: alpha(ink, 0.10)
     readonly property color tint16: alpha(ink, 0.16)
+    // a chosen item outside Lithic: the style's chosen-row colour (Material's secondaryContainer)
+    readonly property color chosen: Lithic.paint("rowOn")
     readonly property color plate: tint5
     readonly property color alert: Tokens.alert
     readonly property color accent: Theme.primary

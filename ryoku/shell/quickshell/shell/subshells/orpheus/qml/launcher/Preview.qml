@@ -36,6 +36,7 @@ Item {
     readonly property color tint5: Lithic.alpha(Lithic.fg, 0.05)
     readonly property color tint10: Lithic.alpha(Lithic.fg, 0.10)
     readonly property color tint16: Lithic.alpha(Lithic.fg, 0.16)
+    readonly property color chosen: Lithic.paint("rowOn")
     // the print language's bone plate, the same pair the launcher's selection wears
     readonly property color bone: Tokens.bone
     readonly property color inkOnBone: Tokens.inkOnBone
@@ -301,7 +302,7 @@ Item {
                         anchors.fill: parent
                         visible: tab.selected && !root.fluent
                         cut: root.material ? 12 : root.adwaita ? 6 : 3
-                        fill: root.lithic ? root.bone : root.material ? root.tint16 : root.tint10
+                        fill: root.lithic ? root.bone : root.material ? root.chosen : root.tint10
                     }
 
                     CutRect {
@@ -346,7 +347,7 @@ Item {
         width: root.listW
         height: root.rowH
         cut: root.material ? 16 : root.adwaita ? 7 : root.fluent ? 6 : 6
-        fill: root.lithic ? root.bone : root.material ? root.tint16 : root.tint10
+        fill: root.lithic ? root.bone : root.material ? root.chosen : root.tint10
         strokeWidth: root.fluent ? 1 : 0
         strokeColor: Lithic.alpha(root.line, 0.7)
     }

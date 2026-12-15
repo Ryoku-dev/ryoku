@@ -85,7 +85,7 @@ Item {
         height: root.rowH + bead.stretch - bead.squash
         opacity: root.focusIndex >= 0 && root.items.length > 0 ? 1 : 0
         cutSize: K.Look.material ? K.Look.cutXl : K.Look.adwaita ? K.Look.cutMd : K.Look.cutSm
-        fill: K.Look.lithic ? K.Style.bone : K.Look.material ? K.Style.tint16 : K.Style.tint10
+        fill: K.Look.lithic ? K.Style.bone : K.Look.material ? K.Style.chosen : K.Style.tint10
         strokeWidth: K.Look.fluent ? K.Style.border : 0
         strokeColor: K.Style.lineSoft
 
