@@ -22,6 +22,21 @@ Singleton {
     property real gpuTempC: gpuMonitor.gpuTemp
     property bool gpuAvailable: gpuMonitor.gpuAvailable || gpuMonitor.gpuTempAvailable
 
+    readonly property var gpus: gpuMonitor.gpus || []
+
+    property var gpuHistories: ({})
+
+    function recordGpus(devices) {
+        const next = {};
+        for (const device of devices) {
+            const history = root.gpuHistories[device.id] || [];
+            next[device.id] = device.available
+                ? history.slice(-59).concat(device.suspended ? 0 : device.percent / 100)
+                : history;
+        }
+        root.gpuHistories = next;
+    }
+
     property real downBps: monitor.networkRxBytesPerSec
     property real upBps: monitor.networkTxBytesPerSec
     property var netDownHist: monitor.networkRxHistory
@@ -37,6 +52,8 @@ Singleton {
         id: gpuMonitor
         samplePeriodMs: root.pollMs
         gpu: true
+        onSamplesChanged: root.recordGpus(gpuMonitor.gpus)
+        onActiveChanged: if (!gpuMonitor.active) root.gpuHistories = ({})
         active: root.active && !Presence.dark
     }
 

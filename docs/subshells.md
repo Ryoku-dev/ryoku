@@ -600,7 +600,7 @@ Its settings use the `orpheus` namespace in `shell.json`:
 | `wavy` | boolean | `true` | Draw a wavy media progress line. |
 | `spectrum` | boolean | `true` | Show the spectrum on the media page. |
 | `windowWidth` | `120` to `420` | `240` | Set the window title width. |
-| `sysmonItems` | subset of `cpu`, `mem`, `temp`, `gpu`, `net` | `["cpu","mem","temp"]` | Choose system readings. |
+| `sysmonItems` | subset of `cpu`, `mem`, `temp`, `gpu`, `net` | `["cpu","mem","temp"]` | Choose bar readings. The system card uses the height below the bar and shows temperature and usage history for each GPU, side by side on hybrid systems. |
 | `actions` | subset of `launcher`, `ask`, `overview`, `clipboard`, `capture`, `wallpaper`, `hub` | `["launcher","capture","clipboard"]` | Choose shortcut actions. |
 | `logoAction` | `settings`, `launcher`, `ask`, `overview`, `clipboard`, `capture`, `wallpaper`, or `hub` | `settings` | Choose what a click on the logo opens. Right-click opens Orpheus settings, or the launcher when the logo opens settings. |
 | `trayLimit` | `3` to `12` | `6` | Set the visible tray item limit. |

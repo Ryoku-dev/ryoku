@@ -73,6 +73,7 @@ class SystemMonitor : public QObject {
     Q_PROPERTY(double batteryPercent READ batteryPercent NOTIFY samplesChanged)
     Q_PROPERTY(bool batteryCharging READ batteryCharging NOTIFY samplesChanged)
     Q_PROPERTY(bool batteryAvailable READ batteryAvailable NOTIFY samplesChanged)
+    Q_PROPERTY(QVariantList gpus READ gpus NOTIFY samplesChanged)
 
 public:
     explicit SystemMonitor(QObject* parent = nullptr);
@@ -145,6 +146,7 @@ public:
     double batteryPercent() const { return m_batteryPercent; }
     bool batteryCharging() const { return m_batteryCharging; }
     bool batteryAvailable() const { return m_batteryAvailable; }
+    const QVariantList& gpus() const { return m_gpus; }
 
 signals:
     void activeChanged();
@@ -220,6 +222,7 @@ private:
         bool diskAvailable = false;
         bool batteryCharging = false;
         bool batteryAvailable = false;
+        QVariantList gpus;
     };
 
     const HistorySample& historyAtOldest(int index) const;
@@ -288,6 +291,7 @@ private:
     double m_batteryPercent = 0.0;
     bool m_batteryCharging = false;
     bool m_batteryAvailable = false;
+    QVariantList m_gpus;
 
     std::array<HistorySample, HistoryCapacity> m_history{};
     int m_historyStart = 0;
