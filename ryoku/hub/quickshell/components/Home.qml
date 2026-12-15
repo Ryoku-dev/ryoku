@@ -574,7 +574,8 @@ Item {
                     anchors.centerIn: parent
                     rotation: 90
                     text: I18n.tr("Caracalla Farnese, marble, Naples. Photo Marie-Lan Nguyen, CC BY 2.5")
-                    typeRole: "monoSm"
+                    // the printed look's museum label is mono; a style captions it in its own type
+                    typeRole: Tone.engraved ? "monoSm" : "caption"
                     inkRole: "fg3"
                 }
             }
