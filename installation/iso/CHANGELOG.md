@@ -18,6 +18,9 @@
   so the image grows by about 150 MB. The Void ISO keeps the text installer.
 
 ### Fixed
+- **The universal image no longer copies itself to RAM unasked.** It took 2 GB
+  that the NixOS install needs, so the install stopped at "needs 7 GiB of
+  available memory". The copy to RAM boot entry still copies.
 - **The offline install no longer dies at "configure" on the desktop set.**
   `offline-repo.sh` staged a cached package only when its filename matched the
   version pacman resolved, and `ryotunes` resolves to `1:1.2.3-1` from a file

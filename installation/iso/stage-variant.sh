@@ -133,9 +133,11 @@ _ryoku_stage_universal_profile() {
     fi
   done
   # Nix needs room for the live store. This raises the overlay limit without
-  # reserving memory on machines installing a different distribution.
+  # reserving memory on machines installing a different distribution. archiso
+  # also copies the image to RAM unasked, 2 GB the NixOS install needs.
   for f in "$profile"/efiboot/loader/entries/*.conf "$profile"/syslinux/archiso_sys-linux.cfg "$profile"/grub/loopback.cfg; do
     sed -i -e 's/cow_spacesize=1G/cow_spacesize=50%/g' \
+      -e '/copytoram/!s/cow_spacesize=50%/& copytoram=n/' \
       -e '/(online)/!s/Ryoku Linux installer (/Ryoku Linux installer (online) (/g' "$f"
   done
   sed -i 's/ installer (live)  (/ universal online installer  (/' "$profile/airootfs/etc/motd"

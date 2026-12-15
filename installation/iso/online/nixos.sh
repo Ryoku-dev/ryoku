@@ -85,7 +85,8 @@ else
   sequence=$(disk_sequence) || fail 'Cannot identify the selected disk. Choose it again.'
   available=$(awk '/^MemAvailable:/ {print $2}' /proc/meminfo)
   # The store peaked at 5 GiB compressed, with 2 GiB kept back for the rest.
-  ((available >= 7 * 1024 * 1024)) || fail 'NixOS needs 7 GiB of available memory. Boot without copying the ISO to RAM.'
+  ((available >= 7 * 1024 * 1024)) ||
+    fail "NixOS needs 7 GiB of free memory, this computer has $((available / 1048576)) GiB free. It needs more than 8 GB of RAM."
   # shellcheck source=installation/iso/online/nix-store.sh
   source "$RYOKU_REPO/installation/iso/online/nix-store.sh"
   nix_store_open "$available"

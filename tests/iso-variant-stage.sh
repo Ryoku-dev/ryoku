@@ -117,5 +117,14 @@ awk '/^\[extra\]$/{extra=NR} /^\[cachyos\]$/{cachy=NR} END{exit !(extra && extra
 for file in "$tmp/universal"/efiboot/loader/entries/*.conf "$tmp/universal/syslinux/archiso_sys-linux.cfg" "$tmp/universal/grub/loopback.cfg"; do
   grep -q 'cow_spacesize=50%' "$file" || fail "missing online overlay limit in $file"
 done
+# archiso's default is copytoram=auto, which puts the 2 GB image in RAM unasked
+# and leaves the NixOS install short of memory. Only the menu entry may ask.
+while IFS= read -r line; do
+  [[ " $line " =~ \ copytoram(=n)?\  && $(grep -o copytoram <<<"$line" | wc -l) == 1 ]] ||
+    fail "boot entry leaves copy to RAM on auto: $line"
+done < <(grep -rhE '^[[:space:]]*(options|APPEND|linux)[[:space:]].*archisobasedir=' \
+  "$tmp/universal/efiboot" "$tmp/universal/syslinux" "$tmp/universal/grub")
+grep -q ' copytoram$' "$tmp/universal/efiboot/loader/entries/03-ryoku-copytoram.conf" ||
+  fail 'the copy to RAM entry must still copy'
 
 printf 'iso-variant-stage: PASS\n'
