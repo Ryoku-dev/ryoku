@@ -42,6 +42,7 @@
   --lithic-corner-tab-mark: 3px;
   --lithic-corner-thumb: 3px;
   --lithic-corner-tile: 8px;
+  --lithic-corner-toolbar: 8px;
   --lithic-corner-tooltip: 4px;
   --l-look-badge: notch;
   --l-look-changed: word;
@@ -428,6 +429,7 @@
   --lithic-corner-tab-mark: 3px;
   --lithic-corner-thumb: 999px;
   --lithic-corner-tile: 12px;
+  --lithic-corner-toolbar: 999px;
   --lithic-corner-tooltip: 4px;
   --l-look-badge: dot;
   --l-look-changed: dot;
@@ -814,6 +816,7 @@
   --lithic-corner-tab-mark: 9px;
   --lithic-corner-thumb: 999px;
   --lithic-corner-tile: 12px;
+  --lithic-corner-toolbar: 15px;
   --lithic-corner-tooltip: 9px;
   --l-look-badge: dot;
   --l-look-changed: word;
@@ -1200,6 +1203,7 @@
   --lithic-corner-tab-mark: 1.5px;
   --lithic-corner-thumb: 999px;
   --lithic-corner-tile: 4px;
+  --lithic-corner-toolbar: 8px;
   --lithic-corner-tooltip: 4px;
   --l-look-badge: dot;
   --l-look-changed: word;

@@ -78,6 +78,7 @@ type Corners struct {
 	TabMark         float32
 	Thumb           float32
 	Tile            float32
+	Toolbar         float32
 	Tooltip         float32
 }
 
@@ -664,6 +665,7 @@ var specs = [...]Spec{
 			TabMark:         3,
 			Thumb:           3,
 			Tile:            8,
+			Toolbar:         8,
 			Tooltip:         4,
 		},
 		Look: Looks{
@@ -1220,6 +1222,7 @@ var specs = [...]Spec{
 			TabMark:         3,
 			Thumb:           999,
 			Tile:            12,
+			Toolbar:         999,
 			Tooltip:         4,
 		},
 		Look: Looks{
@@ -1776,6 +1779,7 @@ var specs = [...]Spec{
 			TabMark:         9,
 			Thumb:           999,
 			Tile:            12,
+			Toolbar:         15,
 			Tooltip:         9,
 		},
 		Look: Looks{
@@ -2332,6 +2336,7 @@ var specs = [...]Spec{
 			TabMark:         1.5,
 			Thumb:           999,
 			Tile:            4,
+			Toolbar:         8,
 			Tooltip:         4,
 		},
 		Look: Looks{

@@ -437,7 +437,7 @@ shape.
 | `segment` | 5 | the selected segment; an inset shape, not a standard surface |
 | `small` | 8 | tree rows, the selection mark, outline rows, icon buttons, search hits, page rows, small plaques |
 | `mid` | 8 | plaques, fields, slabs, the peek card, the page pane's foot |
-| `menu` / `overlay` / `placard` | 8 | popovers, menus, placards |
+| `menu` / `overlay` / `placard` | 8 | popovers, menus, placards, a floating toolbar (`corner.toolbar`) |
 | `notch` | 12 | none; the library's [notch](components.md#tonemark-and-notch) serves other app shapes |
 | `large` | 8 | the page pane's top corners, dialogs, the binder panel |
 

@@ -89,14 +89,14 @@ bottom sheet its top, a modal drawer its trailing edge, a filled text field its 
 
 | Step | Parts |
 |---|---|
-| none | app bar, navigation bar, docked rail, list item (baseline), full-screen dialog |
+| none | app bar, navigation bar, docked rail, docked toolbar, list item (baseline), full-screen dialog |
 | extra small | text field (filled: top corners only), baseline menu, plain tooltip, snackbar, Expressive list item at rest |
 | small | chip, the inner corners of a connected button group, a pressed small button |
 | medium | card, rich tooltip, small FAB, a selected small button, search results |
 | large | FAB, modal rail, modal drawer (trailing side), list container, selected Expressive list item, Expressive menu |
 | large increased | medium FAB |
 | extra large | dialog, pickers, large FAB, docked search view, bottom sheet (top) |
-| full | button, icon button, switch, slider, progress, badge, search bar, the active indicator in a rail or bar |
+| full | button, icon button, switch, slider, progress, badge, search bar, floating toolbar, the active indicator in a rail or bar |
 
 Source: the component files in Compose `tokens/`. Two corners sit off the scale: a
 checkbox is 2 and a primary tab's indicator is 3.
@@ -164,7 +164,7 @@ else.
 | 0 | 0 | app bar at rest, filled, tonal and outlined buttons, filled and outlined cards, chips, lists, docked rail, sliders, tabs, segmented buttons |
 | 1 | 1 | elevated button, card and chip, banner, modal bottom sheet, modal drawer, modal side sheet |
 | 2 | 3 | menu, navigation bar, rich tooltip, toolbar, app bar with content under it |
-| 3 | 6 | dialog, pickers, search view, FAB, snackbar |
+| 3 | 6 | dialog, pickers, search view, FAB, snackbar, floating toolbar |
 | 4 | 8 | nothing at rest; hover and drag only |
 | 5 | 12 | nothing at rest; hover and drag only |
 

@@ -40,7 +40,7 @@ Sources: `CommonStyles/CornerRadius_themeresources.xaml`, docs
 
 | Radius | Where |
 |---|---|
-| 8 | windows, flyouts, menus, combo box lists, dialogs, teaching tips |
+| 8 | windows, flyouts, menus, combo box lists, dialogs, teaching tips, a floating command bar (`corner.toolbar`) |
 | 4 | buttons, fields, check boxes, cards, expanders, info bars, list and navigation backplates, tooltips |
 | 3 | the check box in a list row, an item inside a combo box list |
 | 3 | the scroll bar |

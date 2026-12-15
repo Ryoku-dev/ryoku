@@ -51,7 +51,10 @@ Numbers are dp, which is one logical pixel on a Ryoku screen. Colour names are M
 | ColorSwatch, Skeleton, Empty | none | [Parts Material does not publish](#parts-material-does-not-publish) |
 
 Material's carousel, floating action button, toolbars and date pickers have no Ryoku part, so
-they are not specified here.
+they are not specified here. A floating toolbar's corner is a style key all the same,
+`corner.toolbar`, so a bar that floats over content (a selection pill, a capture bar) can name
+it: full in Material (`FloatingToolbarTokens.ContainerShape`), 15 in Adwaita, 8 in Fluent and
+Lithic.
 
 ## Sources and how to read a table
 

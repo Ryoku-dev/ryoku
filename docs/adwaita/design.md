@@ -47,7 +47,7 @@ considerate (HIG, `principles.rst`). In a Ryoku window they mean:
 | Radius | Wears it | Source |
 |---|---|---|
 | 18 | alert dialog | `_message-dialog.scss` |
-| 15 | window, dialog, popover, top of a bottom sheet | `_common.scss` |
+| 15 | window, dialog, popover, top of a bottom sheet, a free-standing toolbar (`.toolbar.osd`, `corner.toolbar`) | `_common.scss`, `_toolbars.scss` |
 | 12 | card, boxed list, alert dialog buttons | `_common.scss` |
 | 9 | button, field, menu item, sidebar row, tooltip, toggle group | `_common.scss` |
 | 6 | a toggle inside its group, a check box, a key cap | `_toggle-group.scss`, `_checks.scss` |
