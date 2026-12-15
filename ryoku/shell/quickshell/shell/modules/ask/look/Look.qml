@@ -72,8 +72,11 @@ Singleton {
     readonly property color plateStroke: look.fluent ? Lithic.alpha(Lithic.fg, look.dark ? 0.08 : 0.1) : "transparent"
     readonly property color plateInk: look.material ? Lithic.containerInk : Lithic.fg
     readonly property color plateMark: look.material ? Lithic.containerInk : Lithic.sel
-    readonly property color hover: Lithic.alpha(Lithic.fg, look.dark ? 0.05 : 0.04)
-    readonly property color press: Lithic.alpha(Lithic.fg, look.dark ? 0.1 : 0.12)
+    // Material's rows take its own state opacities; the others keep Ask's quieter pair
+    readonly property color hover: Lithic.alpha(Lithic.fg, look.material ? Lithic.style.alpha.hoverPlane
+        : look.dark ? 0.05 : 0.04)
+    readonly property color press: Lithic.alpha(Lithic.fg, look.material ? Lithic.style.alpha.pressRow
+        : look.dark ? 0.1 : 0.12)
     readonly property color cap: look.lithic ? "transparent"
         : look.material ? Lithic.alpha(Lithic.fg, 0.09)
         : look.adwaita ? Lithic.alpha(Lithic.fg, look.dark ? 0.1 : 0.08)
