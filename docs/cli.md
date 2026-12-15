@@ -712,6 +712,17 @@ For an operation marked `confirm`, present its preview to the user and pass
 selected provider, plays a matching track, and verifies playback. The same
 operation is available in Ryoni with the artist or song as one argument.
 
+kitty draws its own text, so with `ryoku agent config set terminals true`
+(Settings › Voice and agents › Computer use › More options) Ryoku writes
+`~/.config/kitty/ryoku-agent.conf`, which the shipped `kitty.conf` includes:
+`allow_remote_control socket-only` on a socket file in `$XDG_RUNTIME_DIR`.
+kitty windows opened after that answer `terminal.list`, `terminal.read <id>`
+(the visible screen) and `terminal.type <id> <text> enter|nothing`, which
+needs `--confirm` and sends the text through stdin so nothing in it turns into
+an escape. Requests sent through the terminal itself, as escape codes from an
+SSH session, are refused; any program you run can read the windows, which is
+why it is off by default. `false` deletes the file.
+
 `ryoku agent head start|stop|freeze|go|recalibrate [--camera <n|file>]`
 moves the pointer with the owner's head through the webcam; see
 [dictation.md](dictation.md) for how it calibrates and what leaves the camera.
@@ -842,7 +853,7 @@ captured and read with `ui.snapshot-window`.
 | Ryoni | Electron | while computer use is on | screenshot and pointer |
 | Ryotunes, Ryoport, Ryostore | Gio | text read from the screen | `music.*`, `store.*`, `vm.*`, `ssh.*`, `containers.list`, screenshot, pointer and keys |
 | Obsidian, Vesktop, Chromium | Electron, Chromium | with `web-apps` on, after a restart | |
-| kitty | kitty | text read from the screen | keys and text |
+| kitty | kitty | text read from the screen; with `terminals` on, its own text | `terminal.list`, `terminal.read`, `terminal.type`, keys and text |
 | Files, Volume Control | GTK 4 | yes | |
 | Firefox | Gecko | yes | |
 

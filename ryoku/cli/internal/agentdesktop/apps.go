@@ -117,6 +117,12 @@ var appOperations = []operation{
 	compactOperation("containers.list", "List containers", "ryoport",
 		"Ryoport. Each container's name, image, state, health and published ports.",
 		[]string{"containers"}, containers),
+	{ID: "terminal.list", Label: "List kitty windows", Access: read, Source: "desktop", program: "kitty", execute: listTerminals,
+		Hint: "kitty. Ids, titles, focus and the running program of every window, once terminals is on."},
+	{ID: "terminal.read", Label: "Read the text on a kitty window", Access: read, Source: "desktop", program: "kitty", execute: readTerminal,
+		Hint: "kitty. The visible screen as plain text. Take the id from terminal.list.", Arguments: []parameter{arg("terminal", "identifier")}},
+	{ID: "terminal.type", Label: "Type text into a kitty window", Access: confirm, Source: "desktop", program: "kitty", execute: typeInTerminal,
+		Hint: "kitty. Sends the text exactly, then presses Enter when the last argument is enter.", Arguments: []parameter{arg("terminal", "identifier"), arg("text", "text"), choices("then", "enter", "nothing")}},
 }
 
 func init() { catalog = append(catalog, appOperations...) }
