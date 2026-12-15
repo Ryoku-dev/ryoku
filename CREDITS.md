@@ -149,7 +149,8 @@ United States and other countries.
   Inc.). Oni's desktop tools: the accessibility tree rendering, snapshot diff, key
   table and blocked shortcuts, error recovery and wait are ported from it.
 - **typesafe-computer-use**, https://github.com/awlevin/typesafe-computer-use, MIT,
-  by Aaron Levin. The closed step set and stall rule behind Oni's typed plans.
+  by Aaron Levin. The closed step set and stall rule behind Oni's typed plans, and
+  the row and place that tell apart repeated labels when voice asks Jev to click.
 - **agent-browser**, https://github.com/vercel-labs/agent-browser, Apache-2.0, by
   Vercel Labs. Drives Oni's full browser engine; shipped as `agent-browser-bin`.
 - **Obscura**, https://github.com/h4ckf0r0day/obscura, Apache-2.0, by h4ckf0r0day.

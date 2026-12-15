@@ -296,3 +296,35 @@ func TestBoxMapperUsesWindowOrigin(t *testing.T) {
 		t.Errorf("a window with no known place got box %v", got)
 	}
 }
+
+// Two "Delete" buttons must not reach Jev as the same option.
+func TestControlCriteriaTellsRepeatsApart(t *testing.T) {
+	snap := uiSnapshot{
+		Elements: []uiElement{
+			{Ref: "w", Role: "list", Name: "Photos"},
+			{Ref: "a", Role: "label", Name: "June 2"}, {Ref: "b", Role: "push button", Name: "Delete"},
+			{Ref: "c", Role: "label", Name: "May 9"}, {Ref: "d", Role: "push button", Name: "Delete"},
+			{Ref: "e", Role: "push button", Name: "Share"},
+		},
+		Refs: map[string]uiRef{
+			"w": {Area: []int{0, 0, 900, 600}},
+			"a": {Area: []int{10, 10, 100, 30}}, "b": {Area: []int{800, 12, 80, 26}},
+			"c": {Area: []int{10, 500, 100, 30}}, "d": {Area: []int{800, 502, 80, 26}},
+			"e": {Area: []int{400, 280, 80, 26}},
+		},
+	}
+	controls, labels := controlCriteria(snap)
+	want := map[string]string{
+		"b": `push button "Delete" (top-right; in the row of "June 2")`,
+		"d": `push button "Delete" (bottom-right; in the row of "May 9")`,
+		"e": `push button "Share"`,
+	}
+	for ref, text := range want {
+		if controls[ref] != text {
+			t.Errorf("%s: got %q, want %q", ref, controls[ref], text)
+		}
+	}
+	if labels["d"] != "Delete" || controls["none"] == "" || len(controls) != 7 {
+		t.Fatalf("labels or options wrong: %v %v", labels, controls)
+	}
+}

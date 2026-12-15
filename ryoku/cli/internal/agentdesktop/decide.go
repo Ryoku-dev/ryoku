@@ -7,9 +7,11 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"math"
 	"net/http"
 	"os"
 	"os/exec"
+	"strconv"
 	"strings"
 	"time"
 )
@@ -183,14 +185,7 @@ func decideControl(ctx context.Context, named string, snap uiSnapshot) (ref, lab
 	if err != nil {
 		return "", ""
 	}
-	controls := map[string]string{"none": "None of these controls"}
-	labels := map[string]string{}
-	for _, el := range snap.Elements {
-		if el.Name != "" && len(controls) < 200 {
-			controls[el.Ref] = fmt.Sprintf("%s %q", el.Role, el.Name)
-			labels[el.Ref] = el.Name
-		}
-	}
+	controls, labels := controlCriteria(snap)
 	if len(controls) == 1 {
 		return "", ""
 	}
@@ -202,6 +197,57 @@ func decideControl(ctx context.Context, named string, snap uiSnapshot) (ref, lab
 	}
 	ref = answers["control"].sure()
 	return ref, labels[ref]
+}
+
+// controlCriteria words each named control for Jev. Two options that read
+// the same only split its vote, so a repeated label also says where it sits
+// and what shares its row, as typesafe-computer-use found:
+// `push button "Delete" (top-right; in the row of "June 2")`.
+func controlCriteria(snap uiSnapshot) (controls, labels map[string]string) {
+	controls = map[string]string{"none": "None of these controls"}
+	labels = map[string]string{}
+	seen := map[string]int{}
+	var named []uiElement
+	for _, el := range snap.Elements {
+		if el.Name != "" && len(named) < 199 {
+			named = append(named, el)
+			seen[el.Name]++
+		}
+	}
+	x0, y0, x1, y1 := extent(snap, named)
+	for _, el := range named {
+		labels[el.Ref] = el.Name
+		controls[el.Ref] = fmt.Sprintf("%s %q", el.Role, el.Name)
+		a := snap.Refs[el.Ref].Area
+		if seen[el.Name] < 2 || len(a) != 4 || x1 <= x0 || y1 <= y0 {
+			continue
+		}
+		where := [3]string{"top", "middle", "bottom"}[min(2, 3*(a[1]+a[3]/2-y0)/(y1-y0))] + "-" +
+			[3]string{"left", "middle", "right"}[min(2, 3*(a[0]+a[2]/2-x0)/(x1-x0))]
+		var row []string
+		for _, o := range named {
+			b := snap.Refs[o.Ref].Area
+			if len(row) < 2 && o.Name != el.Name && len(b) == 4 && b[3] <= 2*a[3] && b[1]+b[3]/2 >= a[1] && b[1]+b[3]/2 <= a[1]+a[3] {
+				row = append(row, strconv.Quote(o.Name))
+			}
+		}
+		if len(row) > 0 {
+			where += "; in the row of " + strings.Join(row, ", ")
+		}
+		controls[el.Ref] += " (" + where + ")"
+	}
+	return controls, labels
+}
+
+// extent is the box around every control that has an area.
+func extent(snap uiSnapshot, els []uiElement) (x0, y0, x1, y1 int) {
+	x0, y0 = math.MaxInt, math.MaxInt
+	for _, el := range els {
+		if a := snap.Refs[el.Ref].Area; len(a) == 4 {
+			x0, y0, x1, y1 = min(x0, a[0]), min(y0, a[1]), max(x1, a[0]+a[2]), max(y1, a[1]+a[3])
+		}
+	}
+	return x0, y0, x1, y1
 }
 
 // runAgentKey is `ryoku agent key set|clear|status typesafe`. set reads the key
