@@ -103,23 +103,27 @@ type ryoniSnapshot struct {
 
 // Resolve the local profile the same way as Ryoni's engine/src/paths.ts.
 // Keep raw workspace snapshots and engine identifiers on the desktop.
-func ryoniSocket() string {
-	dir := os.Getenv("XDG_RUNTIME_DIR")
-	home := os.Getenv("RYONI_ENGINE_HOME")
-	if home != "" {
-		dir = home
-	} else {
-		state := os.Getenv("XDG_STATE_HOME")
-		if !filepath.IsAbs(state) {
-			state = filepath.Join(os.Getenv("HOME"), ".local", "state")
-		}
-		home = filepath.Join(state, "ryoku", "ryoni-engine")
+func ryoniHomeDir() string {
+	if home := os.Getenv("RYONI_ENGINE_HOME"); home != "" {
+		return home
 	}
-	if dir == "" {
+	state := os.Getenv("XDG_STATE_HOME")
+	if !filepath.IsAbs(state) {
+		state = filepath.Join(os.Getenv("HOME"), ".local", "state")
+	}
+	return filepath.Join(state, "ryoku", "ryoni-engine")
+}
+
+func ryoniSocket() string {
+	home := ryoniHomeDir()
+	dir := os.Getenv("XDG_RUNTIME_DIR")
+	if dir == "" || os.Getenv("RYONI_ENGINE_HOME") != "" {
 		dir = home
 	}
 	return filepath.Join(dir, "ryoni-"+hash(home)[:14], "engine.sock")
 }
+
+var errOMPUnconfigured = errors.New("Connect a provider in Settings › OMP accounts.")
 
 func ryoniRPC(ctx context.Context, op map[string]any) (*ryoniSnapshot, error) {
 	socket := ryoniSocket()
@@ -159,6 +163,12 @@ func ryoniRPC(ctx context.Context, op map[string]any) (*ryoniSnapshot, error) {
 		return nil, err
 	}
 	defer response.Body.Close()
+	if response.StatusCode == http.StatusBadRequest && op["op"] == "omp-chat-new" {
+		var failure struct{ Error string }
+		if json.NewDecoder(io.LimitReader(response.Body, 4096)).Decode(&failure) == nil && failure.Error == errOMPUnconfigured.Error() {
+			return nil, errOMPUnconfigured
+		}
+	}
 	var result ryoniSnapshot
 	if response.StatusCode != 200 || json.NewDecoder(io.LimitReader(response.Body, 32<<20)).Decode(&result) != nil || result.Workspace == nil {
 		return nil, errors.New("Ryoni unavailable")

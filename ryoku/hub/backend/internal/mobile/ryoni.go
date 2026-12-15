@@ -2,6 +2,8 @@ package mobile
 
 import (
 	"context"
+	"encoding/json"
+	"io"
 	"net/http"
 	"os"
 	"path/filepath"
@@ -215,6 +217,18 @@ func (s Service) ryoniHome(w http.ResponseWriter, r *http.Request, st state, id 
 	s.kitResult(w, r, ryoniAccess, map[string]any{"threads": threads, "projects": projects, "tasks": tasks, "reviews": data.reviews(owner)})
 }
 
+// The harness list reports "omp" for both the factory default and an explicit
+// selection. Only recover from the former, and never retry an uncertain create.
+func noHarnessPreference() bool {
+	f, err := os.Open(filepath.Join(ryoniHomeDir(), "harnesses.json"))
+	if err != nil {
+		return os.IsNotExist(err)
+	}
+	defer f.Close()
+	var prefs struct{ Default string }
+	return json.NewDecoder(io.LimitReader(f, 16<<20)).Decode(&prefs) == nil && prefs.Default == ""
+}
+
 func (s Service) ryoniNew(w http.ResponseWriter, r *http.Request, st state, id string) {
 	var choice struct{ Model string }
 	if !decode(w, r, 128, &choice) {
@@ -251,6 +265,20 @@ func (s Service) ryoniNew(w http.ResponseWriter, r *http.Request, st state, id s
 		return
 	}
 	created, err := ryoniRPC(r.Context(), op)
+	if err == errOMPUnconfigured && choice.Model == "" && noHarnessPreference() {
+		options, loadErr := ryoniRPC(r.Context(), map[string]any{"op": "harnesses"})
+		if loadErr == nil && options.DefaultHarness == "omp" && options.chooseEngine(owner, "", op) {
+			if !s.stillAllowed(r, ryoniAccess) {
+				fail(w, 403, "Ryoni paused")
+				return
+			}
+			created, err = ryoniRPC(r.Context(), op)
+		}
+	}
+	if err == errOMPUnconfigured {
+		fail(w, 409, "Choose a connected model or add a provider in Ryoni → OMP accounts.")
+		return
+	}
 	if err != nil || created.OmpNewChat == nil || created.OmpNewChat.ID == "" {
 		fail(w, 503, "Couldn’t start the thread. Check the project and try another connected model.")
 		return

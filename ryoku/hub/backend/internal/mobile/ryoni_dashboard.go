@@ -19,6 +19,7 @@ type engineOption struct {
 	Engine    string `json:"engine"`
 	Model     string `json:"model"`
 	Default   bool   `json:"default"`
+	connected bool
 	selection map[string]any
 }
 
@@ -36,7 +37,8 @@ func (data *ryoniSnapshot) engineOptions(owner string) []engineOption {
 				selection["model"] = map[string]string{"provider": provider, "id": id, "harness": h.ID}
 			}
 			key := kitID(owner, "new-thread", h.ID+"\x00"+provider+"\x00"+id)
-			result = append(result, engineOption{key, label, musicLabel(name, id), h.ID == data.DefaultHarness, selection})
+			connected := h.ID != "omp" && id != "" && (h.ID == "ryoni" || h.SignedIn != nil && *h.SignedIn)
+			result = append(result, engineOption{key, label, musicLabel(name, id), h.ID == data.DefaultHarness, connected, selection})
 		}
 		if len(h.Models) == 0 && h.ID != "ryoni" {
 			add("", "", "Default model")
@@ -52,7 +54,7 @@ func (data *ryoniSnapshot) engineOptions(owner string) []engineOption {
 
 func (data *ryoniSnapshot) chooseEngine(owner, key string, op map[string]any) bool {
 	for _, option := range data.engineOptions(owner) {
-		if option.ID == key {
+		if option.ID == key || key == "" && option.connected {
 			for k, v := range option.selection {
 				op[k] = v
 			}
