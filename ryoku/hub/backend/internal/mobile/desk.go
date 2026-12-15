@@ -23,6 +23,7 @@ type deskItem struct {
 	ID     string `json:"id"`
 	Name   string `json:"name"`
 	Custom bool   `json:"custom,omitempty"`
+	Icon   string `json:"icon,omitempty"`
 }
 
 type deskCommand struct {
@@ -35,10 +36,14 @@ type deskBridge struct {
 	prompt sync.Mutex
 }
 
-func (s Service) deskApps(ctx context.Context) ([]deskItem, error) {
+func (s Service) deskApps(ctx context.Context, icons bool) ([]deskItem, error) {
 	ctx, cancel := context.WithTimeout(ctx, 4*time.Second)
 	defer cancel()
-	data, err := s.Output(exec.CommandContext(ctx, "python3", "-I", "-c", deskApps), 512<<10)
+	cmd := exec.CommandContext(ctx, "python3", "-I", "-c", deskApps)
+	if icons {
+		cmd.Args = append(cmd.Args, "--icons")
+	}
+	data, err := s.Output(cmd, 1536<<10)
 	if err != nil {
 		return nil, err
 	}
@@ -52,7 +57,7 @@ func (s Service) deskApps(ctx context.Context) ([]deskItem, error) {
 }
 
 func (s *deskBridge) list(w http.ResponseWriter, r *http.Request, st state, id string) {
-	apps, err := s.deskApps(r.Context())
+	apps, err := s.deskApps(r.Context(), true)
 	if err != nil {
 		fail(w, 503, "Couldn’t read installed apps")
 		return
@@ -78,7 +83,7 @@ func (s *deskBridge) open(w http.ResponseWriter, r *http.Request, st state, id s
 				break
 			}
 		}
-	} else if apps, err := s.deskApps(ctx); err == nil && slices.ContainsFunc(apps, func(app deskItem) bool { return req.ID == app.ID }) {
+	} else if apps, err := s.deskApps(ctx, false); err == nil && slices.ContainsFunc(apps, func(app deskItem) bool { return req.ID == app.ID }) {
 		launch = exec.CommandContext(ctx, "gtk-launch", req.ID)
 	}
 	if launch == nil {

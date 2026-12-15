@@ -78,3 +78,21 @@ func TestDeskCommandRequiresLocalConsentAndIsBoundToPhone(t *testing.T) {
 		t.Fatal("revoked command retained")
 	}
 }
+
+func TestDeskIconsOnlyRequestedForThePicker(t *testing.T) {
+	f := setup(t)
+	token, _ := f.pair()
+	deskTool(t, "python3", `if [ "$4" = "--icons" ]; then
+		echo '[{"id":"demo.desktop","name":"Demo","icon":"sample"}]'
+	else
+		echo '[{"id":"demo.desktop","name":"Demo"}]'
+		: > "$HOME/cheap-check"
+	fi`)
+	if !strings.Contains(f.expect(200, token, "GET", "desk", ""), `"icon":"sample"`) {
+		t.Fatal("picker lost the desktop icon")
+	}
+	f.expect(200, token, "POST", "desk/open", `{"id":"demo.desktop"}`)
+	if _, err := os.Stat(filepath.Join(os.Getenv("HOME"), "cheap-check")); err != nil {
+		t.Fatal("launch requested every icon")
+	}
+}
