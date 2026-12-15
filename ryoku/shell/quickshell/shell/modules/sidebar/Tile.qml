@@ -291,23 +291,19 @@ Item {
             id: tonal
 
             readonly property bool pressed: body.down || icon.down
-            readonly property real cut: tonal.pressed ? QsLook.tilePressedCut * root.s : root.cutPx
-
-            scale: tonal.pressed ? 0.96 : 1
-            Behavior on scale {
-                NumberAnimation { duration: QsLook.dur(tonal.pressed ? 90 : 360); easing.type: Easing.BezierSpline; easing.bezierCurve: Look.springSoft }
-            }
+            // Android 16's tile: a rounded rectangle at rest, a pill when on, a tighter corner while held
+            readonly property real cut: tonal.pressed ? QsLook.tilePressedCut * root.s
+                : root.on ? height / 2 : root.cutPx
 
             CutRect {
                 anchors.fill: parent
                 cut: tonal.cut
                 fill: QsLook.tileFill(root.on, body.hovered, body.down)
-                Behavior on cut {
-                    NumberAnimation { duration: QsLook.dur(tonal.pressed ? 90 : 360); easing.type: Easing.BezierSpline; easing.bezierCurve: Look.springSoft }
+                ChiselNumberBehavior on cut {
+                    duration: tonal.pressed ? Lithic.style.motion.spatialFast : Lithic.style.motion.spatial
+                    mark: true
                 }
-                Behavior on fill {
-                    ColorAnimation { duration: QsLook.dur(QsLook.stateMs * 2) }
-                }
+                ChiselColorBehavior on fill { duration: Lithic.style.motion.effects }
             }
 
             Target {
@@ -325,15 +321,15 @@ Item {
                 anchors.verticalCenter: parent.verticalCenter
                 width: Math.round(48 * root.s)
                 height: width
-                cut: (icon.down ? 4 : 6) * root.s
+                // a circle that shares the pill's end; it tightens while held
+                cut: (icon.down ? 12 : 24) * root.s
                 fill: root.split ? Lithic.mix(QsLook.tileRest(root.on), QsLook.tileInk(root.on),
                     icon.down ? 0.2 : icon.hovered ? 0.16 : 0.1) : "transparent"
-                Behavior on cut {
-                    NumberAnimation { duration: QsLook.dur(200); easing.type: Easing.OutCubic }
+                ChiselNumberBehavior on cut {
+                    duration: Lithic.style.motion.spatialFast
+                    mark: true
                 }
-                Behavior on fill {
-                    ColorAnimation { duration: QsLook.dur(QsLook.stateMs) }
-                }
+                ChiselColorBehavior on fill { duration: Lithic.style.motion.effects }
             }
             Glyph {
                 anchors.centerIn: root.small ? parent : square

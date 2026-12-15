@@ -56,10 +56,10 @@ Singleton {
     }
     readonly property real tileLabelRow: qs.fluent ? 32 : 0
     function tileCut(size) {
-        return qs.material ? 10 : qs.fluent ? LithicTokens.cut.small
+        return qs.material ? 20 : qs.fluent ? LithicTokens.cut.small
             : size === "small" ? LithicTokens.cut.small : LithicTokens.cut.mid;
     }
-    readonly property real tilePressedCut: 5
+    readonly property real tilePressedCut: 12
     readonly property bool tilePill: qs.adwaita
     function tileRest(on) {
         if (on)
