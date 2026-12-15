@@ -1,6 +1,7 @@
 import QtQuick
 import QtTest
 import Quickshell
+import Lithic
 import "subshells/orpheus/qml/kit" as K
 import "subshells/orpheus/qml/launcher" as L
 import "subshells/orpheus/qml/modules" as M
@@ -10,13 +11,14 @@ import "modules/launcher/shared/Singletons" as LS
 // Small behaviours of the Orpheus bar that broke without any error: a button a
 // list row covered, Escape closing the card under a text field, Enter running
 // a result of the previous search, a launcher left without its providers, and
-// empty slots for workspaces that live on another screen.
+// empty slots for workspaces that live on another screen, and a launcher row
+// that gave no answer to a press in Material.
 ShellRoot {
     FloatingWindow {
         id: window
         visible: true
         implicitWidth: 400
-        implicitHeight: 300
+        implicitHeight: 360
         color: "black"
 
         Shortcut {
@@ -54,6 +56,20 @@ ShellRoot {
                 }
             }
             L.Engine { id: engine }
+            DesignScope {
+                lithicDesign: "material"
+                y: 240
+                width: 380
+                height: 48
+                L.TrackRow { id: materialTrack; key: "m"; index: 0; width: 380; row: ({ title: "Files" }) }
+            }
+            DesignScope {
+                lithicDesign: "lithic"
+                y: 300
+                width: 380
+                height: 48
+                L.TrackRow { id: lithicTrack; key: "l"; index: 0; width: 380; row: ({ title: "Files" }) }
+            }
         }
 
         component Fake: QtObject {
@@ -131,6 +147,30 @@ ShellRoot {
                 const labels = workspaces.padded([used("1"), used("4")], { "2": true, "5": true })
                     .map(slot => slot.label).join(" ");
                 compare(labels, S.Prefs.workspaceSpare ? "1 3 4 6" : "1 3 4");
+            }
+
+            function ripple(item) {
+                if (item._grown !== undefined)
+                    return item;
+                for (let i = 0; i < item.children.length; i++) {
+                    const found = ripple(item.children[i]);
+                    if (found)
+                        return found;
+                }
+                return null;
+            }
+
+            // Material answers a press on a launcher row with its ripple; Lithic does not ripple
+            function test_launcherRowRipples() {
+                verify(!ripple(materialTrack));
+                mousePress(materialTrack, 60, 20);
+                tryVerify(() => ripple(materialTrack) !== null, 1000);
+                mouseRelease(materialTrack, 60, 20);
+                mousePress(lithicTrack, 60, 20);
+                wait(50);
+                verify(lithicTrack.children[lithicTrack.children.length - 1].pressed);
+                verify(!ripple(lithicTrack));
+                mouseRelease(lithicTrack, 60, 20);
             }
 
             function test_newerWriteReplacesOlder() {

@@ -145,6 +145,14 @@ Item {
         }
     }
 
+    // a press spreads the style's ripple over the bead, in the row's ink; the shape
+    // only ripples where the style does (Material) and never with reduced motion
+    K.Shape {
+        anchors.fill: parent
+        pressSource: pointer
+        pressInk: root.inkMain
+    }
+
     Item {
         id: body
         anchors.fill: parent
@@ -298,10 +306,19 @@ Item {
     }
 
     MouseArea {
+        id: pointer
+        // what the ripple reads: held, and where
+        readonly property bool down: pressed
+        property real pressX: 0
+        property real pressY: 0
         anchors.fill: parent
         hoverEnabled: true
         acceptedButtons: Qt.LeftButton
         cursorShape: Qt.PointingHandCursor
+        onPressed: mouse => {
+            pressX = mouse.x;
+            pressY = mouse.y;
+        }
         onEntered: root.pointed(mapToItem(null, mouseX, mouseY))
         onPositionChanged: mouse => root.pointed(mapToItem(null, mouse.x, mouse.y))
         onClicked: root.activated()
