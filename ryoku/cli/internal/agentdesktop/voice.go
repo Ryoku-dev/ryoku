@@ -2,6 +2,7 @@ package agentdesktop
 
 import (
 	"bufio"
+	"cmp"
 	"context"
 	"encoding/json"
 	"errors"
@@ -789,7 +790,7 @@ func handleVoice(ctx context.Context, heard string, askRyoni bool) voiceResult {
 		return ryoniAnswer(ctx, result, m[1])
 	}
 	if ok && askRyoni && voiceTask(heard, rule) {
-		return ryoniAnswer(ctx, result, result.Heard)
+		return computerAnswer(ctx, result, result.Heard)
 	}
 	if !ok {
 		// a paraphrase may still mean a known command
@@ -809,7 +810,7 @@ func handleVoice(ctx context.Context, heard string, askRyoni bool) voiceResult {
 		return result
 	}
 	if askRyoni {
-		return ryoniAnswer(ctx, result, result.Heard)
+		return computerAnswer(ctx, result, result.Heard)
 	}
 	result.Reply = "I didn't catch a command. Say \"what can I say\" for ideas."
 	return result
@@ -1074,6 +1075,25 @@ var (
 	errNoRyoni = errors.New("no Ryoni")
 	ryoniPoll  = 1200 * time.Millisecond
 )
+
+// computerAnswer hands a task to the computer-use agent in Ryoni's engine,
+// which looks, clicks, types and scrolls until it is done. A Ryoni without
+// that agent gets the request as a question, as before.
+func computerAnswer(ctx context.Context, result voiceResult, request string) voiceResult {
+	done, err := ryoniCall(ctx, map[string]string{"op": "computer-task", "text": request})
+	if err != nil && (strings.Contains(err.Error(), "Unknown Ryoni operation") || errors.Is(err, errNoRyoni)) {
+		return ryoniAnswer(ctx, result, request)
+	}
+	result.Operation = "ryoni.computer"
+	if err != nil {
+		result.Reply = sentence(err.Error())
+		return result
+	}
+	task, _ := done["computerTask"].(map[string]any)
+	reply, _ := task["reply"].(string)
+	result.OK, result.Reply = reply != "", strings.TrimSpace(cmp.Or(reply, "Ryoni finished without saying what it did."))
+	return result
+}
 
 func ryoniAnswer(ctx context.Context, result voiceResult, request string) voiceResult {
 	result.Operation = "ryoni.ask"

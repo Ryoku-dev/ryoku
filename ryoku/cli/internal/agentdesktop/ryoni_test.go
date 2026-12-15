@@ -94,3 +94,41 @@ func TestShortAnswerFitsTheCard(t *testing.T) {
 		t.Errorf("shortAnswer(short) = %q", got)
 	}
 }
+
+// A task the grammar cannot do goes to the agent in Ryoni's engine, which
+// works the desktop itself; an older Ryoni without it gets the question.
+func TestTasksGoToRyonisComputerAgent(t *testing.T) {
+	call, poll := ryoniCall, ryoniPoll
+	t.Cleanup(func() { ryoniCall, ryoniPoll = call, poll })
+	ryoniPoll = time.Millisecond
+	var ops []string
+	ryoniCall = func(_ context.Context, body any) (map[string]any, error) {
+		raw, _ := json.Marshal(body)
+		request := map[string]any{}
+		_ = json.Unmarshal(raw, &request)
+		ops = append(ops, request["op"].(string))
+		if request["op"] == "computer-task" {
+			if request["text"] != "open firefox and make a post about ryoku rices on x" {
+				t.Errorf("task text %q", request["text"])
+			}
+			return map[string]any{"computerTask": map[string]any{"reply": "The post is written; press Post when you are ready.", "steps": 9.0}}, nil
+		}
+		return nil, errors.New("Unknown Ryoni operation.")
+	}
+	result := handleVoice(context.Background(), "open firefox and make a post about ryoku rices on x", true)
+	if !result.OK || result.Reply != "The post is written; press Post when you are ready." || result.Operation != "ryoni.computer" {
+		t.Fatalf("result %+v", result)
+	}
+	ops = nil
+	ryoniCall = func(_ context.Context, body any) (map[string]any, error) {
+		raw, _ := json.Marshal(body)
+		request := map[string]any{}
+		_ = json.Unmarshal(raw, &request)
+		ops = append(ops, request["op"].(string))
+		return nil, errors.New("Unknown Ryoni operation.")
+	}
+	_ = handleVoice(context.Background(), "open firefox and make a post about ryoku rices on x", true)
+	if len(ops) < 2 || ops[0] != "computer-task" || ops[1] != "voice-ask" {
+		t.Errorf("an older Ryoni must get the question instead: %v", ops)
+	}
+}
