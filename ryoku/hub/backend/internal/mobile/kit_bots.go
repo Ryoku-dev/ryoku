@@ -60,12 +60,28 @@ type ryoniSnapshot struct {
 	}
 	UsageOverview   *usageOverview
 	UsageAllowances []usageAllowance
+	ProwlOverview   *struct {
+		Incomplete bool
+		Projects   []struct {
+			Indexed                            bool
+			Queries, SavedTokens, AnswerTokens int64
+		}
+	}
 
 	Workspace *struct {
-		Bots                           []ryoniBot
-		Threads                        []ryoniThread
-		SelectedThreads                map[string]string
-		Tasks                          []nativeTask
+		Bots            []ryoniBot
+		Threads         []ryoniThread
+		SelectedThreads map[string]string
+		Tasks           []nativeTask
+		Routines        []struct {
+			TaskID, Cadence   string
+			Paused, Completed bool
+			NextAt            int64
+		}
+		Runs []struct {
+			TaskID string
+			At     int64
+		}
 		OmpProjects, HiddenOmpProjects []string
 		OmpDrafts                      map[string]string
 		OmpChatAccess                  map[string]string

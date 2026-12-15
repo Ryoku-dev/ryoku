@@ -63,7 +63,7 @@ func TestRyoniWorkspace(t *testing.T) {
 			w.WriteHeader(400)
 			return
 		}
-		fmt.Fprintf(w, `{"workspace":{"ompProjects":[%q],"bots":[{"id":"bot","name":"x","permission":"ask"}],"threads":[{"id":"chat","botId":"bot"}],"tasks":[{"id":"one","flow":{"stage":"ask","question":"Which?"}}]}`, dir)
+		fmt.Fprintf(w, `{"workspace":{"ompProjects":[%q],"bots":[{"id":"bot","name":"x","permission":"ask"}],"threads":[{"id":"chat","botId":"bot"}],"routines":[{"taskId":"one","nextAt":1001,"cadence":"Daily"},{"taskId":"one","paused":true,"nextAt":99}],"tasks":[{"id":"one","title":"Compile","flow":{"stage":"ask","question":"Which?"}}]}`, dir)
 		switch op["op"] {
 		case "get", "omp-chats", "omp-chat-activity":
 		case "workspace-files":
@@ -71,10 +71,12 @@ func TestRyoniWorkspace(t *testing.T) {
 				t.Error("wrong cwd")
 			}
 			fmt.Fprint(w, `,"workspaceFiles":{"files":["README.md",".env","../private",".git/config"]}`)
+		case "prowl-overview":
+			fmt.Fprint(w, `,"prowlOverview":{"projects":[{"path":"private","indexed":true,"savedTokens":39},{"name":"private","savedTokens":3}]}`)
 		case "usage-overview":
 			fmt.Fprint(w, `,"usageOverview":{"days":5,"totals":{"tokens":12},"account":"private"}`)
 		case "usage-allowance":
-			fmt.Fprint(w, `,"usageAllowances":[{"label":"Week","usedPercent":78,"account":"private"}]`)
+			fmt.Fprint(w, `,"usageAllowances":[{"label":"Week","usedPercent":78,"account":"private"},{"remaining":5,"unit":"credits","account":"private"}]`)
 		case "harnesses":
 			fmt.Fprint(w, `,"harnesses":[{"id":"pi","enabled":true,"installed":true,"models":[{"provider":"example","id":"private","name":"Ready"}]},{"id":"codex","enabled":true,"installed":true,"signedIn":false}]`)
 		case "omp-chat-new":
@@ -105,7 +107,7 @@ func TestRyoniWorkspace(t *testing.T) {
 	f.command("allow", "files", "off")
 	f.expect(403, token, "GET", path+"/files/"+file, "")
 	body = f.expect(200, token, "GET", "ryoni/usage", "")
-	if strings.Contains(body, "private") || !strings.Contains(body, `"usedPercent":78`) || !strings.Contains(body, `"tokens":12`) {
+	if strings.Contains(body, "private") || strings.Contains(body, `"at":99`) || !strings.Contains(body, `"at":1001`) || !strings.Contains(body, `"saved":42`) || !strings.Contains(body, `"remaining":5`) || !strings.Contains(body, `"usedPercent":78`) || !strings.Contains(body, `"tokens":12`) {
 		t.Error(body)
 	}
 	model := kitID(owner, "new-thread", "pi\x00example\x00private")

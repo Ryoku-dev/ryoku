@@ -1,8 +1,10 @@
 package mobile
 
 import (
+	"cmp"
 	"net/http"
 	"slices"
+	"sync"
 )
 
 type mobileHarness struct {
@@ -94,24 +96,99 @@ type usageOverview struct {
 	} `json:"providers"`
 }
 type usageAllowance struct {
+	Used        *float64 `json:"used,omitempty"`
+	Limit       *float64 `json:"limit,omitempty"`
+	Remaining   *float64 `json:"remaining,omitempty"`
+	Unit        string   `json:"unit,omitempty"`
 	Provider    string   `json:"provider"`
 	Label       string   `json:"label"`
 	UsedPercent *float64 `json:"usedPercent,omitempty"`
 	ResetsAt    float64  `json:"resetsAt,omitempty"`
 }
 
+type dashboardTask struct {
+	Title string `json:"title"`
+	Bot   string `json:"bot"`
+	At    int64  `json:"at"`
+	State string `json:"state"`
+}
+
+func (data *ryoniSnapshot) dashboardWork() ([]dashboardTask, []dashboardTask) {
+	timeByTask := map[string]int64{}
+	for _, run := range data.Workspace.Runs {
+		timeByTask[run.TaskID] = max(timeByTask[run.TaskID], run.At)
+	}
+	names := map[string]string{}
+	for _, bot := range data.Workspace.Bots {
+		names[bot.ID] = musicLabel(bot.Name, "Ryoni")
+	}
+	recent := []dashboardTask{}
+	lookup := map[string]dashboardTask{}
+	for _, task := range data.Workspace.Tasks {
+		row := dashboardTask{musicLabel(task.Title, "Task"), names[task.BotID], timeByTask[task.ID], musicLabel(task.Status, "")}
+		if task.Flow != nil {
+			row.State = musicLabel(task.Flow.Stage, "")
+			if n := len(task.Flow.Log); n > 0 {
+				row.At = max(row.At, task.Flow.Log[n-1].At)
+			}
+		}
+		lookup[task.ID] = row
+		recent = append(recent, row)
+	}
+	slices.Reverse(recent)
+	slices.SortStableFunc(recent, func(a, b dashboardTask) int { return cmp.Compare(b.At, a.At) })
+	upcoming := []dashboardTask{}
+	for _, routine := range data.Workspace.Routines {
+		row, ok := lookup[routine.TaskID]
+		if !ok || routine.Paused || routine.Completed {
+			continue
+		}
+		row.At = routine.NextAt
+		row.State = musicLabel(routine.Cadence, "Scheduled")
+		upcoming = append(upcoming, row)
+	}
+	slices.SortStableFunc(upcoming, func(a, b dashboardTask) int {
+		if a.At == 0 || b.At == 0 {
+			return cmp.Compare(b.At, a.At)
+		}
+		return cmp.Compare(a.At, b.At)
+	})
+	return recent[:min(5, len(recent))], upcoming[:min(5, len(upcoming))]
+}
+
 func (s Service) ryoniUsage(w http.ResponseWriter, r *http.Request, _ state, _ string) {
-	data, err := ryoniRPC(r.Context(), map[string]any{"op": "usage-overview"})
-	if err != nil || data.UsageOverview == nil {
+	var data, quotas, stats *ryoniSnapshot
+	var calls sync.WaitGroup
+	fetch := func(op string) *ryoniSnapshot {
+		result, _ := ryoniRPC(r.Context(), map[string]any{"op": op})
+		return result
+	}
+	calls.Go(func() { data = fetch("usage-overview") })
+	calls.Go(func() { quotas = fetch("usage-allowance") })
+	calls.Go(func() { stats = fetch("prowl-overview") })
+	calls.Wait()
+	if data == nil || data.UsageOverview == nil {
 		fail(w, 503, "Usage hasn’t loaded from Ryoni yet.")
 		return
 	}
-	if !s.stillAllowed(r, ryoniAccess) {
-		fail(w, 403, "Sharing paused")
-		return
+	recent, upcoming := data.dashboardWork()
+	result := map[string]any{"usage": data.UsageOverview, "recent": recent, "upcoming": upcoming}
+	if quotas != nil {
+		result["limits"] = slices.DeleteFunc(quotas.UsageAllowances, func(q usageAllowance) bool {
+			return q.UsedPercent == nil && q.Remaining == nil && q.Used == nil && q.Limit == nil
+		})
 	}
-	if quotas, err := ryoniRPC(r.Context(), map[string]any{"op": "usage-allowance"}); err == nil {
-		data.UsageAllowances = slices.DeleteFunc(quotas.UsageAllowances, func(q usageAllowance) bool { return q.UsedPercent == nil })
+	if stats != nil && stats.ProwlOverview != nil {
+		var indexed, queries, saved, answers int64
+		for _, project := range stats.ProwlOverview.Projects {
+			if project.Indexed {
+				indexed++
+			}
+			queries += project.Queries
+			saved += project.SavedTokens
+			answers += project.AnswerTokens
+		}
+		result["prowl"] = map[string]any{"indexed": indexed, "queries": queries, "saved": saved, "answers": answers, "incomplete": stats.ProwlOverview.Incomplete}
 	}
-	s.kitResult(w, r, ryoniAccess, map[string]any{"usage": data.UsageOverview, "limits": data.UsageAllowances})
+	s.kitResult(w, r, ryoniAccess, result)
 }
