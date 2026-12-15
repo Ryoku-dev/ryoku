@@ -67,7 +67,7 @@ Item {
 
     implicitWidth: 120
     implicitHeight: Math.max(12, amplitude * 2 + 8)
-    scale: pointer.pressed ? 0.98 : 1
+    scale: pointer.pressed ? Look.pressShrink : 1
 
     Shape {
         anchors.fill: parent

@@ -65,7 +65,7 @@ Item {
                     id: frame
                     width: grid.tileW
                     height: grid.tileH
-                    scale: tileTap.pressed ? 0.97 : 1
+                    scale: tileTap.pressed && !Look.material ? 0.97 : 1
                     Behavior on scale {
                         NumberAnimation { duration: Look.dur(120); easing.type: Easing.OutCubic }
                     }

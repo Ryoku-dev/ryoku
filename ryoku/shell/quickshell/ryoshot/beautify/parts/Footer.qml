@@ -155,7 +155,8 @@ Item {
             opacity: enabled ? 1 : Lithic.disabledOpacity
             readonly property color container: Lithic.mix(Look.sel, Look.stone1, Look.dark ? 0.62 : 0.72)
             readonly property color ink: Lithic.mix(Look.sel, Look.fg, Look.dark ? 0.35 : 0.6)
-            scale: fabTap.pressed ? 0.95 : 1
+            // Material answers a press with the layer below, not by shrinking
+            scale: fabTap.pressed && !Look.material ? 0.95 : 1
             Behavior on scale {
                 NumberAnimation {
                     duration: Look.dur(fabTap.pressed ? 90 : 260)

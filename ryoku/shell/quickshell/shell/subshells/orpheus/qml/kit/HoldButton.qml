@@ -19,7 +19,7 @@ Item {
     implicitWidth: baseContent.implicitWidth + Style.s6
     implicitHeight: 44
     opacity: enabled ? 1 : 0.38
-    scale: pointer.pressed ? 0.98 : 1
+    scale: pointer.pressed ? Look.pressShrink : 1
     activeFocusOnTab: true
 
     function beginHold() {
