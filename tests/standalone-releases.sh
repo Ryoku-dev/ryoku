@@ -5,7 +5,7 @@ root=$(cd "$(dirname "$0")/.." && pwd)
 work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
 export PATH="$work:$PATH" FIXTURES="$work" RYOKU_GITHUB_API=https://api.invalid RYOKU_GITHUB_DL=https://downloads.invalid
-unset GH_TOKEN GITHUB_TOKEN RYOKU_REPO_KEY RYOKU_IMPORT_RESOLVE_ONLY RYOKU_RYOTUNES_REPO RYOKU_RYOPORT_REPO RYOKU_RYOMANAGER_REPO
+unset GH_TOKEN GITHUB_TOKEN RYOKU_REPO_KEY RYOKU_IMPORT_RESOLVE_ONLY RYOKU_RYOTUNES_REPO RYOKU_RYOPORT_REPO RYOKU_RYOMANAGER_REPO RYOKU_RYONI_REPO
 export GOOD=aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa OLD=bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb
 cat >"$work/curl" <<'STUB'
 #!/usr/bin/env bash
@@ -13,13 +13,13 @@ set -eu
 case "${!#}" in
     https://api.invalid/repos/*/releases\?per_page=100\&page=1) cat "$FIXTURES/list" ;;
     https://api.invalid/repos/*/releases\?per_page=100\&page=2) cat "$FIXTURES/page2" ;;
-    */commits/v2.13.0) echo "{\"sha\":\"$OLD\"}" ;;
-    */commits/v2.12.0) echo "{\"sha\":\"$GOOD\"}" ;;
+    */commits/*v2.13.0) echo "{\"sha\":\"$OLD\"}" ;;
+    */commits/*v2.12.0) echo "{\"sha\":\"$GOOD\"}" ;;
     */compare/"$GOOD"...unstable-dev\?per_page=1)
         echo "{\"status\":\"ahead\",\"base_commit\":{\"sha\":\"$GOOD\"},\"merge_base_commit\":{\"sha\":\"$GOOD\"}}" ;;
     */compare/"$OLD"...unstable-dev\?per_page=1)
         echo "{\"status\":\"diverged\",\"base_commit\":{\"sha\":\"$OLD\"},\"merge_base_commit\":{\"sha\":\"$GOOD\"}}" ;;
-    https://downloads.invalid/ryoku-dev/*/releases/download/v2.12.0/*)
+    https://downloads.invalid/ryoku-dev/*/releases/download/*v2.12.0/*)
         [[ "$4" == -o ]]
         cp "$FIXTURES/$(basename "${!#}")" "$5" ;;
     *) echo "unexpected request ${!#}" >&2; exit 22 ;;
@@ -33,15 +33,17 @@ reject() {
     "$@" >"$work/stdout" 2>"$work/stderr" || status=$?
     if (( status != 1 )); then cat "$work/stderr"; echo "expected rejection, got $status"; exit 1; fi
 }
-for app in ryotunes ryoport ryomanager; do
+for app in ryotunes ryoport ryomanager ryoni; do
     export RYOKU_APP="$app" RYOKU_CHANNEL=testing
     epoch=''
+    prefix=''
+    if [[ $app == ryoni ]]; then prefix=ryoni-; fi
     if [[ $app == ryotunes ]]; then epoch=1:; fi
     asset="$app-2.12.0-1-x86_64.pkg.tar.zst"
-    jq -n --arg app "$app" --arg sha "$GOOD" '
+    jq -n --arg app "$app" --arg sha "$GOOD" --arg prefix "$prefix" '
       def release($tag; $pre; $target):
         ($app + "-" + ($tag | ltrimstr("v")) + "-1-x86_64.pkg.tar.zst") as $name
-        | {draft:false, prerelease:$pre, tag_name:$tag, target_commitish:$target,
+        | {draft:false, prerelease:$pre, tag_name:($prefix + $tag), target_commitish:$target,
            assets:[{name:$name, browser_download_url:"https://other.invalid/pkg"},{name:($name + ".sha256")}]};
       [release("v2.14.0";true;"other"),release("v0.9.0";false;"main"),
        (release("v2.5.1";false;"main") | .assets = [{name:($app + "-2.5.1.tar.gz")}]),
@@ -61,7 +63,7 @@ for app in ryotunes ryoport ryomanager; do
     (cd "$work" && sed -i 's/^pkgname = .*/pkgname = other/' .PKGINFO && bsdtar --zstd -cf "$asset" .PKGINFO && sha256sum "$asset" >"$asset.sha256")
     reject import_app
     grep -q "identifies as 'other'" "$work/stderr"
-    jq '[.[] | select(.tag_name == "v2.12.0") | .target_commitish="unstable-dev"]' "$work/list" >"$work/page2"
+    jq --arg tag "${prefix}v2.12.0" '[.[] | select(.tag_name == $tag) | .target_commitish="unstable-dev"]' "$work/list" >"$work/page2"
     jq -n '[range(100) | {draft:true}]' >"$work/list"
     [[ $(version testing) == "${epoch}2.12.0-1" ]]
     jq '.[0].assets += [.[0].assets[0]]' "$work/page2" >"$work/list"

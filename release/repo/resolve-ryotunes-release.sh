@@ -5,10 +5,13 @@
 set -euo pipefail
 
 app=${RYOKU_APP:-ryotunes}
+# Ryoni's tags carry its name (ryoni-v0.2.4); the others are plain v1.2.3.
+prefix=v
 case $app in
   ryotunes) repo=${RYOKU_RYOTUNES_REPO:-Ryoku-dev/ryotunes} ;;
   ryoport) repo=${RYOKU_RYOPORT_REPO:-Ryoku-dev/ryoport} ;;
   ryomanager) repo=${RYOKU_RYOMANAGER_REPO:-Ryoku-dev/ryomanager} ;;
+  ryoni) repo=${RYOKU_RYONI_REPO:-Ryoku-dev/ryoni}; prefix=ryoni-v ;;
   *) printf 'Unsupported standalone app %s\n' "$app" >&2; exit 1 ;;
 esac
 api=${RYOKU_GITHUB_API:-https://api.github.com}
@@ -32,13 +35,13 @@ release_api() {
 # prereleases built anywhere else. A release with only source is not usable.
 for ((page = 1; page <= 10; page++)); do
   list=$(release_api "releases?per_page=100&page=$page")
-  candidates=$(jq -ec --argjson preview "$preview" '
+  candidates=$(jq -ec --argjson preview "$preview" --arg prefix "$prefix" '
     if type != "array" then error("invalid release list") else . end
     | [ .[] | select(.draft == false and .prerelease == $preview
         and (.tag_name | type == "string")
-        and (.tag_name | test("^v(0|[1-9][0-9]*)[.](0|[1-9][0-9]*)[.](0|[1-9][0-9]*)$"))
+        and (.tag_name | test("^" + $prefix + "(0|[1-9][0-9]*)[.](0|[1-9][0-9]*)[.](0|[1-9][0-9]*)$"))
         and any(.assets[]?; .name | endswith(".pkg.tar.zst"))) ]
-    | sort_by(.tag_name | ltrimstr("v") | split(".") | map(tonumber)) | reverse' <<<"$list")
+    | sort_by(.tag_name | ltrimstr($prefix) | split(".") | map(tonumber)) | reverse' <<<"$list")
   while IFS= read -r release; do
     if [[ $preview == false ]]; then
       printf '%s\n' "$release"

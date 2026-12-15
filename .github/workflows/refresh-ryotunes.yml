@@ -1,6 +1,6 @@
 name: Refresh standalone app packages
 
-# Ryotunes, Ryoport and RyoManager release independently of distro tags. Keep both mutable
+# Ryotunes, Ryoport, RyoManager and Ryoni release independently of distro tags. Keep both mutable
 # pacman channels current without rebuilding the desktop or changing snapshots.
 on:
   schedule:
@@ -28,7 +28,7 @@ jobs:
             apps: ryotunes
           - channel: testing
             ref: unstable-dev
-            apps: ryotunes ryoport ryomanager
+            apps: ryotunes ryoport ryomanager ryoni
     # Keep one writer per database. Two queued jobs in the same concurrency
     # group can cancel each other while a full publication holds the lock.
     concurrency:

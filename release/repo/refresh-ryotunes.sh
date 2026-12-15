@@ -9,6 +9,7 @@ case "$RYOKU_APP" in
   ryotunes) display=Ryotunes ;;
   ryoport) display=Ryoport ;;
   ryomanager) display=RyoManager ;;
+  ryoni) display=Ryoni ;;
   *) echo "Unsupported independent app: $RYOKU_APP" >&2; exit 1 ;;
 esac
 case "$RYOKU_CHANNEL" in

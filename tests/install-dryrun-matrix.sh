@@ -149,7 +149,7 @@ seed_intent="$(grep -F 'DRYRUN: users seed-self account=ryoku ' <<<"$out" | tail
   || fail "the delegated account seed did not request the default rice: $seed_intent"
 grep -qF 'DRYRUN: set nautilus as the default file manager (inode/directory + desktop.apps.files)' <<<"$out" \
   || fail "the empty file-manager choice did not default to nautilus"
-grep -qF 'ryotunes ryoport nautilus nautilus-python' <<<"$out" \
+grep -qF 'ryotunes ryoport ryoni nautilus nautilus-python' <<<"$out" \
   || fail "fresh-install app and file-manager packages were not in the desktop transaction"
 base_n=$(pcount "$out")
 [[ -n $base_n ]] || fail "no pacstrap package count in the default dry run"
@@ -210,7 +210,7 @@ out="$(RYOKU_DRYRUN=1 RYOKU_REPO="$root" RYOKU_DISK=/dev/vda \
   || fail "file-manager/app-choice dry run exited nonzero: $out"
 grep -qF 'DRYRUN: set dolphin as the default file manager (inode/directory + desktop.apps.files)' <<<"$out" \
   || fail "RYOKU_FILE_MANAGER=dolphin did not reach the files role"
-grep -qF 'ryoport dolphin' <<<"$out" \
+grep -qF 'ryoport ryoni dolphin' <<<"$out" \
   || fail "dolphin and the default apps were not in the desktop transaction"
 seed_intent="$(grep -F 'DRYRUN: users seed-self account=ryoku ' <<<"$out" | tail -n1)"
 [[ $seed_intent == *" hidden-apps=ryotunes.desktop "* ]] \
