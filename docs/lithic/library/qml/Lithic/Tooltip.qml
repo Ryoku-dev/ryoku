@@ -10,6 +10,8 @@ T.ToolTip {
     property bool openAbove: false
     property point placementPosition: Qt.point(0, 0)
     property real slideOffset: 0
+    // the style of the scope the tooltip explains; its slide reads the look from it
+    readonly property var _s: Lithic.styleOf(root.anchorItem)
 
     component TooltipPlane: CutRect {
         fill: Lithic.paint("tooltip")
