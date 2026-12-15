@@ -1267,6 +1267,28 @@ their launchers, but leaves them out of both sections and the installed count.
 The page shares `InstalledAppsStore.qml` and its one running job with Installed
 apps. It runs `ryoku-host apps --stdin-cancel ryoku install|update|remove <id>`.
 
+### Oni Helper
+
+Apps › Oni Helper (`pages/OniHelper.qml`) shares the installed helper's
+switches with Ryoni. Open it with `ryoku-shell hub open oni-helper`. The
+model button opens Ryoni's harness and model chooser. If the user service is
+stopped, Start enables it at sign-in. The page links to the installation guide
+if the standalone helper is missing or out of date.
+
+`oni-helper browser list` discovers browsers without changing them.
+`browser status` supplies the saved preferences and live connections.
+Only a helper-capable extension reports a connection. The palette-only
+extension has the same ID. Desktop repair preserves a healthy managed Oni
+launcher so both features can share the native host.
+
+Chromium can request a signed local extension when one is available.
+Manual setup connects the selected browser and, after confirmation, copies
+the path and opens its extension manager. Copy path alone leaves the browser
+untouched. Firefox, Zen and LibreWolf share a native host. Their unpacked
+add-ons need to be loaded again when the browser restarts.
+
+Run `python3 tests/oni-helper-page.py` for the isolated controls test.
+
 ### Installed apps
 
 With RyoManager installed, Installed apps and At sign-in open there

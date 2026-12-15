@@ -31,3 +31,17 @@ test("search does not offer built-in apps on the optional apps page", () => {
     assert.doesNotMatch(search, /ryomanager|ryostore/i);
     assert.match(search, /ryotunes/);
 });
+
+test("Oni Helper stays in Apps and is searchable by browser and setup action", () => {
+    R.useManager(true);
+    const page = R.page("oni-helper");
+    assert.equal(page.file, "OniHelper");
+    assert.equal(page.handoff, undefined);
+    assert.ok(R.pagesOf("apps").some(p => p.id === "oni-helper"));
+    const schema = vm.createContext({});
+    vm.runInContext(fs.readFileSync(new URL("../schema/oni-helper.js", import.meta.url), "utf8").replace(/^\.pragma .*$/gm, ""), schema);
+    const index = JSON.stringify([page.keywords, schema.rows]);
+    for (const term of ["ryoni", "browser extension", "Chrome", "Firefox", "copy path", "install"])
+        assert.ok(index.includes(term), term);
+    R.useManager(false);
+});

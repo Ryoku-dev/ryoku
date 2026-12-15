@@ -24,4 +24,4 @@ var rows = [
       keywords: ["add", "get", "download", "ryotunes", "ryoport", "ryoni", "ryofiles", "file manager", "prowl", "code search"] }
 ];
 
-var related = ["installed-apps", "default-apps", "updates"];
+var related = ["oni-helper", "installed-apps", "default-apps", "updates"];

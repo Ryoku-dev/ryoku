@@ -45,6 +45,7 @@
 .import "style.js" as Style
 .import "installed-apps.js" as InstalledApps
 .import "ryoku-apps.js" as RyokuApps
+.import "oni-helper.js" as OniHelper
 .import "parts.js" as Parts
 .import "ryoku-account.js" as RyokuAccount
 .import "ItemSchemas.js" as ItemSchemas
@@ -62,6 +63,7 @@ var byFile = {
     "GameBar": GameBar,
     "InstalledApps": InstalledApps,
     "RyokuApps": RyokuApps,
+    "OniHelper": OniHelper,
     "DefaultApps": DefaultApps,
     "StartupApps": StartupApps,
     "Terminal": Terminal,

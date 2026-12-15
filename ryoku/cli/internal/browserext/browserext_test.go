@@ -133,6 +133,121 @@ func TestHostManifestsFollowWhereEachBrowserReads(t *testing.T) {
 	}
 }
 
+// Match the manifest and shlex-quoted launcher written by Oni's browser/register.py.
+func installOniHost(t *testing.T, e Env, b Browser) (string, string, string) {
+	t.Helper()
+	path := e.HostManifestPaths(b)[0]
+	launcher := filepath.Join(filepath.Dir(path), "oni-helper-browser-host")
+	bin := filepath.Join(e.Home, ".local", "bin", "oni-helper")
+	if b.Gecko {
+		bin = filepath.Join(e.Home, "Oni's tools", "oni-helper")
+	}
+	if err := writeFile(bin, []byte("#!/bin/sh\nexit 1\n"), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	quoted := bin
+	if strings.ContainsAny(bin, " '") {
+		quoted = "'" + strings.ReplaceAll(bin, "'", `'"'"'`) + "'"
+	}
+	shim := "#!/bin/sh\n# Managed by Oni Helper\nexec " + quoted + " browser-host \"$@\"\n"
+	if err := writeFile(launcher, []byte(shim), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	m := e.HostManifest(b)
+	m["description"], m["path"] = "Ryoku palette and Oni Helper", launcher
+	if !b.Gecko {
+		m["allowed_origins"] = []string{"chrome-extension://" + ChromiumID + "/"}
+	}
+	if err := writeJSON(path, m, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	return path, launcher, bin
+}
+
+func TestEnsureHostPreservesOni(t *testing.T) {
+	for _, id := range []string{"chromium", "google-chrome", "firefox", "zen", "librewolf"} {
+		t.Run(id, func(t *testing.T) {
+			e := testEnv(t)
+			b, _ := ByID(id)
+			path, launcher, _ := installOniHost(t, e, b)
+			// Only LibreWolf's separate legacy directory needs the shared launcher.
+			if pending, shared := e.HostPending(b); len(pending) != len(e.HostManifestPaths(b))-1 || shared != (id == "librewolf") {
+				t.Fatalf("pending = %v, shared launcher = %v", pending, shared)
+			}
+			for _, sharedReady := range []bool{false, true} {
+				if sharedReady {
+					if err := e.writeLauncher(); err != nil {
+						t.Fatal(err)
+					}
+				}
+				if _, err := e.EnsureHost(b); err != nil {
+					t.Fatal(err)
+				}
+				if got := readJSON(t, path)["path"]; got != launcher {
+					t.Fatalf("replaced Oni host with %v", got)
+				}
+				if pending, shared := e.HostPending(b); len(pending) != 0 || shared {
+					t.Fatalf("still pending: %v, shared launcher = %v", pending, shared)
+				}
+			}
+		})
+	}
+}
+
+func TestEnsureHostRepairsBrokenOni(t *testing.T) {
+	for _, failure := range []string{
+		"wrong id", "extra origin", "wrong type", "wrong Gecko id", "foreign path",
+		"missing launcher", "not executable", "no marker", "wrong command", "missing binary",
+	} {
+		t.Run(failure, func(t *testing.T) {
+			e := testEnv(t)
+			b, _ := ByID("chromium")
+			if failure == "wrong Gecko id" {
+				b, _ = ByID("firefox")
+			}
+			path, launcher, bin := installOniHost(t, e, b)
+			doc := readJSON(t, path)
+			var err error
+			switch failure {
+			case "wrong id":
+				doc["allowed_origins"] = []string{"chrome-extension://" + LegacyChromiumID + "/"}
+			case "extra origin":
+				doc["allowed_origins"] = e.HostManifest(b)["allowed_origins"]
+			case "wrong Gecko id":
+				doc["allowed_extensions"] = []string{"other@example.org"}
+			case "wrong type":
+				doc["type"] = "other"
+			case "foreign path":
+				other := filepath.Join(e.Home, filepath.Base(launcher))
+				err = os.Link(launcher, other)
+				doc["path"] = other
+			case "missing launcher":
+				err = os.Remove(launcher)
+			case "not executable":
+				err = os.Chmod(launcher, 0o600)
+			case "no marker":
+				write(t, launcher, "#!/bin/sh\nexec "+bin+" browser-host \"$@\"\n")
+			case "wrong command":
+				write(t, launcher, "#!/bin/sh\n# Managed by Oni Helper\nexit 1\n")
+			case "missing binary":
+				err = os.Remove(bin)
+			}
+			if err != nil {
+				t.Fatal(err)
+			}
+			if err := writeJSON(path, doc, 0o600); err != nil {
+				t.Fatal(err)
+			}
+			if _, err := e.EnsureHost(b); err != nil {
+				t.Fatal(err)
+			}
+			if got := readJSON(t, path)["path"]; got != e.Launcher() {
+				t.Fatalf("preserved broken host %v", got)
+			}
+		})
+	}
+}
+
 func TestChromiumUserInstallAndRemove(t *testing.T) {
 	e := testEnv(t, "chromium")
 	b, _ := ByID("chromium")
