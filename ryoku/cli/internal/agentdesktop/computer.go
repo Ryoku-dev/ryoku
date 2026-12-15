@@ -24,6 +24,8 @@ import (
 
 const defaultMaxEdge = 1568
 
+var errComputerOff = errors.New("computer use is off. The owner can turn it on in Ryoku Settings › Voice and agents, or run `ryoku agent config set computer-use true`")
+
 var errStopped = errors.New("the owner stopped computer use with Super+Ctrl+Escape. Wait for them to resume it; never resume it yourself")
 
 type capture struct {
@@ -161,11 +163,23 @@ func allowComputer(input bool) error {
 	if ownerSpeaking {
 		return nil
 	}
-	if !computerUseEnabled() {
-		return errors.New("computer use is off. The owner can turn it on in Ryoku Settings › Voice and agents, or run `ryoku agent config set computer-use true`")
-	}
 	if !input {
+		if !computerUseEnabled() {
+			return errComputerOff
+		}
 		return nil
+	}
+	if err := inputBlocked(); err != nil {
+		return err
+	}
+	announceDriving()
+	return nil
+}
+
+// inputBlocked says why input must wait, without announcing anything.
+func inputBlocked() error {
+	if !computerUseEnabled() {
+		return errComputerOff
 	}
 	if path := stopPath(); path != "" {
 		if _, err := os.Stat(path); err == nil {
@@ -175,7 +189,6 @@ func allowComputer(input bool) error {
 	if ownerBusy() {
 		return errOwnerBusy
 	}
-	announceDriving()
 	return nil
 }
 
@@ -334,8 +347,7 @@ func (c capture) logical(x, y int) (int, int) {
 type pointerSession struct {
 	client *wlClient
 	shot   capture
-	bound  bool
-	layout [4]int // the bounding box of every output, for an unbound pointer
+	layout [4]int // the bounding box of every output
 }
 
 func openPointerSession(ctx context.Context, client *wm.Client) (*pointerSession, error) {
@@ -346,32 +358,37 @@ func openPointerSession(ctx context.Context, client *wm.Client) (*pointerSession
 	if err != nil {
 		return nil, err
 	}
-	wl, bound, err := openPointer(shot.Output)
+	state, err := client.StateContext(ctx)
 	if err != nil {
 		return nil, err
 	}
-	session := &pointerSession{client: wl, shot: shot, bound: bound}
-	if !bound {
-		state, err := client.StateContext(ctx)
-		if err != nil {
-			wl.close()
-			return nil, err
-		}
-		first := true
-		for _, o := range state.Outputs {
-			if o.Disabled {
-				continue
-			}
-			if first {
-				session.layout = [4]int{o.X, o.Y, o.X + o.Width, o.Y + o.Height}
-				first = false
-				continue
-			}
-			session.layout = [4]int{min(session.layout[0], o.X), min(session.layout[1], o.Y),
-				max(session.layout[2], o.X+o.Width), max(session.layout[3], o.Y+o.Height)}
-		}
+	session := &pointerSession{shot: shot, layout: layoutBox(state.Outputs)}
+	if session.layout[2] <= session.layout[0] {
+		return nil, errors.New("the desktop has no output to point at")
+	}
+	if session.client, err = openPointer(); err != nil {
+		return nil, err
 	}
 	return session, nil
+}
+
+// layoutBox is the bounding box of every enabled output, the space an unbound
+// virtual pointer's absolute motion spans.
+func layoutBox(outputs []wm.Output) [4]int {
+	var box [4]int
+	first := true
+	for _, o := range outputs {
+		if o.Disabled {
+			continue
+		}
+		if first {
+			box = [4]int{o.X, o.Y, o.X + o.Width, o.Y + o.Height}
+			first = false
+			continue
+		}
+		box = [4]int{min(box[0], o.X), min(box[1], o.Y), max(box[2], o.X+o.Width), max(box[3], o.Y+o.Height)}
+	}
+	return box
 }
 
 func (p *pointerSession) move(x, y int) error {
@@ -379,9 +396,6 @@ func (p *pointerSession) move(x, y int) error {
 		return fmt.Errorf("(%d, %d) is outside the %dx%d screenshot", x, y, p.shot.ImageWidth, p.shot.ImageHeight)
 	}
 	lx, ly := p.shot.logical(x, y)
-	if p.bound {
-		return p.client.moveAbsolute(uint32(lx), uint32(ly), uint32(p.shot.Width), uint32(p.shot.Height))
-	}
 	l := p.layout
 	return p.client.moveAbsolute(uint32(p.shot.X+lx-l[0]), uint32(p.shot.Y+ly-l[1]), uint32(l[2]-l[0]), uint32(l[3]-l[1]))
 }

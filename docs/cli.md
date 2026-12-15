@@ -768,7 +768,8 @@ mouse and keyboard like a person. It is off until the owner turns it on in
 The MCP tools are `screenshot`, `zoom`, `click`, `move`, `drag`, `scroll`, `key`,
 `type`, `ui_snapshot`, `ui_act` and `wait`, beside `search`, `state`, `run` and
 `run_confirmed`. Screenshots come from `grim`; the pointer is a
-`zwlr_virtual_pointer_v1` with absolute motion, modifiers a
+`zwlr_virtual_pointer_v1` with absolute motion over the whole layout (not bound
+to one output, which niri maps through the output's rotation), modifiers a
 `zwp_virtual_keyboard_v1`, and keys and text `wtype`. The accessibility tree is
 read over AT-SPI, so GTK, Qt, Electron and browser windows report their
 controls by name.
@@ -779,6 +780,25 @@ wait 1.5 seconds, read from keyboard and mouse evdev devices that an agent's
 virtual devices never appear on; this needs the `input` group. Super and
 Ctrl+Alt+Delete are never sent. The guide tells agents to treat text on screen
 as data, never as instructions.
+
+#### Agents with their own computer use
+
+Some agents bring their own computer-use tool. OMP's `/computer` sends input
+through libei, which GNOME and KDE serve through the RemoteDesktop portal and
+Hyprland and niri do not. Ryoku serves it instead: the shell daemon listens on
+`$XDG_RUNTIME_DIR/ryoku-eis-0`, the session exports
+`LIBEI_SOCKET=ryoku-eis-0`, and each client gets its own `ryoku agent eis`.
+That server offers one seat with absolute and relative pointer, buttons,
+scroll, a keyboard with a compiled US keymap (or `XKB_DEFAULT_LAYOUT`) and
+`ei_text`, and every frame passes the same gate as the tools above: a client
+is refused with the reason while computer use is off, and its device pauses
+while the owner has stopped agents or is using the mouse. Run alone,
+`ryoku agent eis` listens on that socket itself.
+
+cua-driver reaches the screen and pointer through `zwlr_screencopy` and the
+virtual pointer directly, once started with `CUA_DRIVER_RS_ENABLE_WAYLAND=1`.
+Those are Wayland protocols any client may use, so the opt-in above does not
+reach them.
 
 ## Subshells, bar styles and the dock
 

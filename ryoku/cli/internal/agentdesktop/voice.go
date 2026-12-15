@@ -132,7 +132,7 @@ func media(command, reply string) func(context.Context, *voiceRun, []string) (st
 }
 
 func wheel(notches int) error {
-	c, _, err := openPointer("")
+	c, err := openPointer()
 	if err != nil {
 		return err
 	}

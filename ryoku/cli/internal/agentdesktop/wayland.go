@@ -45,9 +45,7 @@ type wlClient struct {
 	next     uint32
 	registry uint32
 	globals  []wlGlobal
-	// object id to connector name, filled by wl_output.name
-	outputs map[uint32]string
-	pointer uint32
+	pointer  uint32
 }
 
 func wlSocket() (string, error) {
@@ -156,10 +154,6 @@ func (c *wlClient) roundtrip() error {
 			if len(rest) >= 4 {
 				c.globals = append(c.globals, wlGlobal{name, iface, binary.NativeEndian.Uint32(rest)})
 			}
-		case c.outputs != nil && opcode == 4:
-			if _, ok := c.outputs[object]; ok {
-				c.outputs[object], _ = wlString(body)
-			}
 		}
 	}
 }
@@ -199,16 +193,17 @@ func dialWayland() (*wlClient, error) {
 	return c, nil
 }
 
-// openPointer connects and creates a virtual pointer. Bound to a named output,
-// absolute motion spans exactly that output; without one it spans the layout.
-func openPointer(output string) (*wlClient, bool, error) {
+// openPointer connects and creates a virtual pointer over the whole layout.
+// Not one bound to an output: niri maps a bound pointer through the output's
+// transform, so on a rotated or nested output the clicks land mirrored.
+func openPointer() (*wlClient, error) {
 	c, err := dialWayland()
 	if err != nil {
-		return nil, false, err
+		return nil, err
 	}
-	fail := func(err error) (*wlClient, bool, error) {
+	fail := func(err error) (*wlClient, error) {
 		_ = c.conn.Close()
-		return nil, false, err
+		return nil, err
 	}
 	managerGlobal, ok := c.global("zwlr_virtual_pointer_manager_v1")
 	if !ok {
@@ -226,40 +221,14 @@ func openPointer(output string) (*wlClient, bool, error) {
 	if err != nil {
 		return fail(err)
 	}
-	var target uint32
-	if output != "" && managerGlobal.version >= 2 {
-		c.outputs = map[uint32]string{}
-		for _, g := range c.globals {
-			if g.iface == "wl_output" && g.version >= 4 {
-				id, err := c.bind(g, 4)
-				if err != nil {
-					return fail(err)
-				}
-				c.outputs[id] = ""
-			}
-		}
-		if err := c.roundtrip(); err != nil {
-			return fail(err)
-		}
-		for id, name := range c.outputs {
-			if name == output {
-				target = id
-			}
-		}
-	}
 	c.pointer = c.newID()
-	if target != 0 {
-		err = c.send(manager, 2, seat, target, c.pointer)
-	} else {
-		err = c.send(manager, 0, seat, c.pointer)
-	}
-	if err == nil {
+	if err = c.send(manager, 0, seat, c.pointer); err == nil {
 		err = c.roundtrip()
 	}
 	if err != nil {
 		return fail(err)
 	}
-	return c, target != 0, nil
+	return c, nil
 }
 
 func stampMs() uint32 { return uint32(time.Now().UnixMilli()) }
@@ -316,19 +285,15 @@ xkb_symbols "ryoku" {
 };
 `
 
-// evdev code and modifier mask of each holdable modifier
-var modifierKeys = map[string][2]uint32{"shift": {42, 1}, "ctrl": {29, 4}, "alt": {56, 8}}
-
-// openModifierKeyboard holds modifiers while the pointer clicks, the way a
-// person holds Ctrl to click a link into a new tab.
-func openModifierKeyboard(names []string) (func(), error) {
+// openVirtualKeyboard connects a virtual keyboard that types with keymap.
+func openVirtualKeyboard(keymap string) (*wlClient, uint32, error) {
 	c, err := dialWayland()
 	if err != nil {
-		return nil, err
+		return nil, 0, err
 	}
-	fail := func(err error) (func(), error) {
+	fail := func(err error) (*wlClient, uint32, error) {
 		_ = c.conn.Close()
-		return nil, err
+		return nil, 0, err
 	}
 	managerGlobal, ok := c.global("zwp_virtual_keyboard_manager_v1")
 	seatGlobal, hasSeat := c.global("wl_seat")
@@ -347,18 +312,46 @@ func openModifierKeyboard(names []string) (func(), error) {
 	if err := c.send(manager, 0, seat, keyboard); err != nil {
 		return fail(err)
 	}
-	fd, err := unix.MemfdCreate("ryoku-agent-keymap", unix.MFD_CLOEXEC)
+	fd, size, err := keymapFile(keymap)
 	if err != nil {
 		return fail(err)
 	}
-	keymap := append([]byte(modifierKeymap), 0)
-	_, err = unix.Write(fd, keymap)
-	if err == nil {
-		err = c.sendFD(keyboard, 0, fd, uint32(1), uint32(len(keymap)))
-	}
+	err = c.sendFD(keyboard, 0, fd, uint32(1), size)
 	_ = unix.Close(fd)
 	if err != nil {
 		return fail(err)
+	}
+	return c, keyboard, nil
+}
+
+// keymapFile puts a keymap in a memfd, NUL included, the way both Wayland and
+// libei hand keymaps across.
+func keymapFile(keymap string) (int, uint32, error) {
+	fd, err := unix.MemfdCreate("ryoku-agent-keymap", unix.MFD_CLOEXEC)
+	if err != nil {
+		return -1, 0, err
+	}
+	data := append([]byte(keymap), 0)
+	if _, err := unix.Write(fd, data); err != nil {
+		_ = unix.Close(fd)
+		return -1, 0, err
+	}
+	return fd, uint32(len(data)), nil
+}
+
+// evdev code and modifier mask of each holdable modifier
+var modifierKeys = map[string][2]uint32{"shift": {42, 1}, "ctrl": {29, 4}, "alt": {56, 8}}
+
+// openModifierKeyboard holds modifiers while the pointer clicks, the way a
+// person holds Ctrl to click a link into a new tab.
+func openModifierKeyboard(names []string) (func(), error) {
+	c, keyboard, err := openVirtualKeyboard(modifierKeymap)
+	if err != nil {
+		return nil, err
+	}
+	fail := func(err error) (func(), error) {
+		_ = c.conn.Close()
+		return nil, err
 	}
 	var mask uint32
 	for _, name := range names {

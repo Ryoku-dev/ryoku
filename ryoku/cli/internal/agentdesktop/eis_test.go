@@ -1,0 +1,296 @@
+package agentdesktop
+
+import (
+	"encoding/binary"
+	"errors"
+	"io"
+	"math"
+	"net"
+	"os"
+	"sync"
+	"testing"
+	"time"
+
+	"golang.org/x/sys/unix"
+)
+
+type fakeSink struct {
+	mu     sync.Mutex
+	frames [][]eisEvent
+	closed bool
+}
+
+func (f *fakeSink) regions() ([]eisRegion, error) {
+	return []eisRegion{{0, 0, 1280, 800, 1}, {1280, 0, 1920, 1080, 1.5}}, nil
+}
+func (f *fakeSink) keymap() string { return "xkb_keymap { test };" }
+func (f *fakeSink) apply(events []eisEvent) error {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.frames = append(f.frames, events)
+	return nil
+}
+func (f *fakeSink) close() { f.mu.Lock(); f.closed = true; f.mu.Unlock() }
+
+// eiClient is just enough of a libei sender to drive the server.
+type eiClient struct {
+	t    *testing.T
+	conn *net.UnixConn
+	fds  []int
+}
+
+type eiMessage struct {
+	object uint64
+	opcode uint32
+	body   []byte
+}
+
+func socketPair(t *testing.T) (*net.UnixConn, *net.UnixConn) {
+	fds, err := unix.Socketpair(unix.AF_UNIX, unix.SOCK_STREAM|unix.SOCK_CLOEXEC, 0)
+	if err != nil {
+		t.Fatal(err)
+	}
+	conn := func(fd int) *net.UnixConn {
+		f := os.NewFile(uintptr(fd), "pair")
+		c, err := net.FileConn(f)
+		_ = f.Close()
+		if err != nil {
+			t.Fatal(err)
+		}
+		return c.(*net.UnixConn)
+	}
+	return conn(fds[0]), conn(fds[1])
+}
+
+func (c *eiClient) send(object uint64, opcode uint32, args ...any) {
+	body := []byte{}
+	for _, arg := range args {
+		switch v := arg.(type) {
+		case uint32:
+			body = binary.NativeEndian.AppendUint32(body, v)
+		case uint64:
+			body = binary.NativeEndian.AppendUint64(body, v)
+		case float32:
+			body = binary.NativeEndian.AppendUint32(body, math.Float32bits(v))
+		case string:
+			body = binary.NativeEndian.AppendUint32(body, uint32(len(v)+1))
+			body = append(body, v...)
+			body = append(body, 0)
+			for len(body)%4 != 0 {
+				body = append(body, 0)
+			}
+		}
+	}
+	msg := binary.NativeEndian.AppendUint64(nil, object)
+	msg = binary.NativeEndian.AppendUint32(msg, uint32(16+len(body)))
+	msg = binary.NativeEndian.AppendUint32(msg, opcode)
+	if _, err := c.conn.Write(append(msg, body...)); err != nil {
+		c.t.Fatal(err)
+	}
+}
+
+func (c *eiClient) read() eiMessage {
+	_ = c.conn.SetReadDeadline(time.Now().Add(3 * time.Second))
+	header := make([]byte, 16)
+	oob := make([]byte, unix.CmsgSpace(4))
+	n, oobn, _, _, err := c.conn.ReadMsgUnix(header, oob)
+	if err == nil && n < 16 {
+		_, err = io.ReadFull(c.conn, header[n:])
+	}
+	if err != nil {
+		c.t.Fatalf("reading an event: %v", err)
+	}
+	if oobn > 0 {
+		msgs, _ := unix.ParseSocketControlMessage(oob[:oobn])
+		for _, m := range msgs {
+			fds, _ := unix.ParseUnixRights(&m)
+			c.fds = append(c.fds, fds...)
+		}
+	}
+	body := make([]byte, binary.NativeEndian.Uint32(header[8:])-16)
+	if _, err := io.ReadFull(c.conn, body); err != nil {
+		c.t.Fatal(err)
+	}
+	return eiMessage{binary.NativeEndian.Uint64(header), binary.NativeEndian.Uint32(header[12:]), body}
+}
+
+// until reads events until one matches, returning everything read.
+func (c *eiClient) until(object uint64, opcode uint32) []eiMessage {
+	var seen []eiMessage
+	for range 64 {
+		m := c.read()
+		seen = append(seen, m)
+		if m.object == object && m.opcode == opcode {
+			return seen
+		}
+	}
+	c.t.Fatalf("no event %d on object %d", opcode, object)
+	return nil
+}
+
+func newID(body []byte, offset int) uint64 { return binary.NativeEndian.Uint64(body[offset:]) }
+
+func TestEISHandshakeDeviceAndInput(t *testing.T) {
+	server, client := socketPair(t)
+	sink := &fakeSink{}
+	done := make(chan error, 1)
+	go func() { done <- newEISServer(server, sink, func() error { return nil }).serve() }()
+	c := &eiClient{t: t, conn: client}
+	defer client.Close()
+
+	if m := c.read(); m.object != 0 || m.opcode != 0 {
+		t.Fatalf("first event %+v, want ei_handshake.handshake_version", m)
+	}
+	c.send(0, 0, uint32(1))
+	c.send(0, 2, uint32(2)) // sender
+	c.send(0, 3, "test")
+	for name, version := range eisVersions {
+		c.send(0, 4, name, version)
+	}
+	c.send(0, 1) // finish
+	seen := c.until(0, 2)
+	connection := newID(seen[len(seen)-1].body, 4)
+	// v3 device, and no ready is ever sent, as reis does
+	seat := newID(c.until(connection, 1)[0].body, 0)
+	caps := map[string]uint64{}
+	for _, m := range c.until(seat, 3) {
+		if m.object == seat && m.opcode == 2 {
+			mask := binary.NativeEndian.Uint64(m.body)
+			name, _ := wlString(m.body[8:])
+			caps[name] = mask
+		}
+	}
+	if len(caps) != len(eisCaps) {
+		t.Fatalf("capabilities %v, want all of %d", caps, len(eisCaps))
+	}
+	c.send(seat, 1, caps["ei_pointer_absolute"]|caps["ei_button"]|caps["ei_keyboard"])
+
+	device := newID(c.until(seat, 4)[0].body, 0)
+	ifaces := map[string]uint64{}
+	regions := 0
+	// No ready is ever sent: resumed must follow done regardless.
+	for _, m := range c.until(device, 7) {
+		switch {
+		case m.object == device && m.opcode == 4:
+			regions++
+		case m.object == device && m.opcode == 5:
+			name, _ := wlString(m.body[8:])
+			ifaces[name] = newID(m.body, 0)
+		}
+	}
+	if regions != 2 || len(ifaces) != 3 || len(c.fds) != 1 {
+		t.Fatalf("regions %d, interfaces %v, keymap fds %d", regions, ifaces, len(c.fds))
+	}
+	keymap := make([]byte, 64)
+	n, _ := unix.Pread(c.fds[0], keymap, 0)
+	if string(keymap[:n]) != "xkb_keymap { test };\x00" {
+		t.Fatalf("keymap %q", keymap[:n])
+	}
+
+	c.send(device, 1, uint32(0), uint32(1)) // start_emulating
+	c.send(ifaces["ei_pointer_absolute"], 1, float32(1500), float32(300))
+	c.send(ifaces["ei_button"], 1, uint32(btnLeft), uint32(1))
+	c.send(device, 3, uint32(0), uint64(1)) // frame
+	c.send(ifaces["ei_keyboard"], 1, uint32(30), uint32(1))
+	c.send(device, 3, uint32(0), uint64(2))
+	c.send(0xdead, 1) // a request on a stale object is answered, not fatal
+	m := c.until(connection, 2)
+	if got := newID(m[len(m)-1].body, 4); got != 0xdead {
+		t.Fatalf("invalid_object for %x", got)
+	}
+	c.send(connection, 1) // disconnect
+	if err := <-done; err != nil {
+		t.Fatal(err)
+	}
+	if !sink.closed || len(sink.frames) != 2 {
+		t.Fatalf("sink closed %v, frames %v", sink.closed, sink.frames)
+	}
+	first := sink.frames[0]
+	if first[0].kind != eisAbsolute || first[0].x != 1500 || first[0].y != 300 ||
+		first[1].kind != eisButton || first[1].code != btnLeft || first[1].state != 1 {
+		t.Fatalf("first frame %+v", first)
+	}
+	if k := sink.frames[1][0]; k.kind != eisKey || k.code != 30 || k.state != 1 {
+		t.Fatalf("second frame %+v", sink.frames[1])
+	}
+}
+
+// handshake runs a sender handshake to the connection and returns its id.
+func handshake(c *eiClient) uint64 {
+	c.read()
+	c.send(0, 2, uint32(2))
+	for name, version := range eisVersions {
+		c.send(0, 4, name, version)
+	}
+	c.send(0, 1)
+	seen := c.until(0, 2)
+	return newID(seen[len(seen)-1].body, 4)
+}
+
+func TestEISRefusesWhenComputerUseIsOff(t *testing.T) {
+	server, client := socketPair(t)
+	done := make(chan error, 1)
+	go func() {
+		done <- newEISServer(server, &fakeSink{}, func() error { return errComputerOff }).serve()
+	}()
+	c := &eiClient{t: t, conn: client}
+	defer client.Close()
+	connection := handshake(c)
+	m := c.read()
+	if m.object != connection || m.opcode != 0 {
+		t.Fatalf("got %+v, want ei_connection.disconnected", m)
+	}
+	explanation, _ := wlString(m.body[8:])
+	if explanation != errComputerOff.Error() {
+		t.Fatalf("explanation %q", explanation)
+	}
+	if err := <-done; err != nil {
+		t.Fatal(err)
+	}
+}
+
+func TestEISPausesWhileTheOwnerHasControl(t *testing.T) {
+	var mu sync.Mutex
+	blocked := errStopped
+	server, client := socketPair(t)
+	sink := &fakeSink{}
+	go func() {
+		_ = newEISServer(server, sink, func() error { mu.Lock(); defer mu.Unlock(); return blocked }).serve()
+	}()
+	c := &eiClient{t: t, conn: client}
+	defer client.Close()
+	connection := handshake(c)
+	seat := newID(c.until(connection, 1)[0].body, 0)
+	c.until(seat, 3)
+	c.send(seat, 1, uint64(8)) // ei_button
+	device := newID(c.until(seat, 4)[0].body, 0)
+	var button uint64
+	for _, m := range c.until(device, 7) {
+		if m.object == device && m.opcode == 5 {
+			button = newID(m.body, 0)
+		}
+	}
+	c.send(button, 1, uint32(btnLeft), uint32(1))
+	c.send(device, 3, uint32(0), uint64(1))
+	c.until(device, 8) // paused
+	mu.Lock()
+	blocked = nil
+	mu.Unlock()
+	c.until(device, 7) // resumed once the owner lets go
+	sink.mu.Lock()
+	defer sink.mu.Unlock()
+	if len(sink.frames) != 0 {
+		t.Fatalf("a stopped frame reached the desktop: %+v", sink.frames)
+	}
+}
+
+func TestClientLeftIsNotAnError(t *testing.T) {
+	for _, err := range []error{io.EOF, net.ErrClosed, unix.EPIPE, unix.ECONNRESET} {
+		if !clientLeft(errors.Join(errors.New("write"), err)) {
+			t.Fatalf("%v should read as the client leaving", err)
+		}
+	}
+	if clientLeft(errors.New("libei: malformed message")) {
+		t.Fatal("a protocol error is not a client leaving")
+	}
+}

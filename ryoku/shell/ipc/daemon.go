@@ -483,6 +483,7 @@ func (d *daemon) bootstrap() {
 	d.startBattery()
 	d.startNetwork()
 	d.startDictation()
+	d.startEIS()
 	d.startNightlight()
 	go d.watchSunMode()
 	d.startOsd()

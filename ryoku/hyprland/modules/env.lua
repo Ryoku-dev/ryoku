@@ -42,6 +42,10 @@ end
 
 hl.env("ELECTRON_OZONE_PLATFORM_HINT", "auto")
 
+-- libei input for agents with their own computer use; the shell daemon
+-- answers on this socket and refuses input while computer use is off.
+hl.env("LIBEI_SOCKET", "ryoku-eis-0")
+
 -- Prefer native Wayland (fall back to X11) so GTK/Qt get the compositor's
 -- fractional scale, instead of XWayland force_zero_scaling drawing them at 1:1
 -- in a corner of a logical-sized window at non-integer scales.
