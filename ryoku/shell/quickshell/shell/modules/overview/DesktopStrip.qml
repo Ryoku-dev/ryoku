@@ -1,6 +1,7 @@
 pragma ComponentBehavior: Bound
 
 import QtQuick
+import Lithic
 import "Singletons"
 import Ryoku.Ui.Singletons
 
@@ -80,7 +81,8 @@ Row {
                     }
 
                     // workspace dots: one per space in this desktop, filled if it
-                    // holds windows.
+                    // holds windows. In Material the space you are on stretches into a
+                    // short pill, as its pager dots do, on default spatial motion
                     Row {
                         anchors.horizontalCenter: parent.horizontalCenter
                         spacing: 4 * strip.s
@@ -89,10 +91,18 @@ Row {
                             model: dcard.dots
                             delegate: Rectangle {
                                 required property var modelData
-                                width: 6 * strip.s
+                                readonly property bool stretched: modelData.here && Theme.soft && Lithic.style.id === "material"
+                                width: (stretched ? 16 : 6) * strip.s
                                 height: 6 * strip.s
-                                radius: width / 2
-                                color: modelData ? (dcard.activeD ? Theme.brand : Theme.cream) : Theme.faint
+                                radius: height / 2
+                                color: modelData.busy || stretched ? (dcard.activeD ? Theme.brand : Theme.cream) : Theme.faint
+                                Behavior on width {
+                                    NumberAnimation {
+                                        duration: Lithic.duration(Lithic.style.motion.spatial)
+                                        easing.type: Easing.BezierSpline
+                                        easing.bezierCurve: Lithic.curveMove
+                                    }
+                                }
                             }
                         }
                     }

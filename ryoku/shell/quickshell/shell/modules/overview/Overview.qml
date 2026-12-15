@@ -136,7 +136,7 @@ Item {
         var out = [];
         for (var i = 0; i < root.allWsIds.length; i++)
             if (root.deskOf(root.allWsIds[i]) === d)
-                out.push(root.wsHasWindows(root.allWsIds[i]));
+                out.push({ busy: root.wsHasWindows(root.allWsIds[i]), here: root.allWsIds[i] === root.activeWsId });
         return out;
     }
     function switchToDesktop(d) {
