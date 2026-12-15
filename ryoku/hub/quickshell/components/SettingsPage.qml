@@ -113,7 +113,6 @@ Item {
         onTriggered: page.revealing = false
     }
 
-    readonly property bool ready: Changes.desktopReady && Settings.loaded && ProviderSchema.ready
     // the scroll rail sits at the right edge, so the column never runs under it; past its
     // widest the column stands centred in the pane
     readonly property real usableWidth: Math.max(0, page.width - Lithic.style.size.scrollThumb - LithicTokens.space.s3)
@@ -149,7 +148,7 @@ Item {
             page.stale = true;
             return;
         }
-        if (!page.schema || !page.ready)
+        if (!page.schema || !page.hub)
             return;
         var rows = page.allRows();
         var out = [], sig = [], anyHidden = false;
@@ -213,7 +212,6 @@ Item {
         }
     }
 
-    onReadyChanged: page.rebuild()
     onSchemaChanged: page.rebuild()
     onBodiesChanged: page.rebuild()
     onFootersChanged: page.rebuild()
@@ -353,7 +351,7 @@ Item {
             var run = placed.queued;
             placed.queued = [];
             run.forEach(fn => fn());
-            if (pendingFocus.rowId !== "" && page.ready && page.layout.length > 0)
+            if (pendingFocus.rowId !== "" && page.layout.length > 0)
                 pendingFocus.restart();
         }
     }
@@ -361,15 +359,20 @@ Item {
     function focusRow(rowId) {
         if (!rowId || !page.visible)
             return;
-        if (!page.ready || page.layout.length === 0 || !placed.done) {
+        if (!placed.done || page.layout.length === 0) {
             pendingFocus.rowId = rowId;
             return;
         }
         var id = page.landingRow(rowId);
         if (id === "") {
+            var target = page.allRows().find(r => r.id === rowId);
+            if (!Changes.desktopReady && target?.bind?.store === "desktop") {
+                pendingFocus.rowId = rowId;
+                return;
+            }
             // a row the page draws once its data arrives (the bar style's own options) is
             // waited for a moment, then the landing falls back to a template or section
-            var known = page.allRows().some(r => r.id === rowId) || page.layout.some(s => s.id === rowId)
+            var known = !!target || page.layout.some(s => s.id === rowId)
                 || (!!page.schema && page.schema.rows.some(r => r.id === rowId && r.template === true));
             if (page.awaitRow !== rowId)
                 page.awaitUntil = Date.now() + 3000;
@@ -1210,7 +1213,9 @@ Item {
             stacked: rowControl.wide
             topAligned: rowControl.topAligned
             hoverEnabled: !item.host.pointerQuiet
-            unavailable: item.modelData.unavailable ? I18n.tr(item.modelData.unavailable) : ""
+            unavailable: item.modelData.bind?.store === "settings" && !Settings.loaded
+                ? I18n.tr("Waiting for the desktop service.")
+                : item.modelData.unavailable ? I18n.tr(item.modelData.unavailable) : ""
             width: parent.width
             title: I18n.tr(item.modelData.label)
             // what the window manager says it cannot keep replaces the row's own detail

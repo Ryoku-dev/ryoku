@@ -30,14 +30,15 @@ Item {
     }
     // rows that touch are one run: its first and last take the group's outer corners
     function _arrange() {
+        // Marking a group head changes its padding, so measure all heights before grouping.
         const shown = _rows.filter(_shows)
-            .map(row => ({ row: row, y: row.mapToItem(contentItem, 0, 0).y }))
+            .map(row => ({ row: row, y: row.mapToItem(contentItem, 0, 0).y, height: row.height }))
             .sort((a, b) => a.y - b.y);
         _headed = shown.length > 0 && shown[0].y > 4;
         shown.forEach((entry, at) => {
             const above = shown[at - 1], below = shown[at + 1];
-            entry.row._heads = !above || entry.y - above.y - above.row.height > 4;
-            entry.row._foots = !below || below.y - entry.y - entry.row.height > 4;
+            entry.row._heads = !above || entry.y - above.y - above.height > 4;
+            entry.row._foots = !below || below.y - entry.y - entry.height > 4;
         });
     }
     function scheduleArrange() { arranger.restart(); }

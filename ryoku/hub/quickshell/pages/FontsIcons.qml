@@ -79,7 +79,7 @@ Item {
             dialogTitle: I18n.tr("Icon theme")
             options: root.store ? root.store.iconThemes : []
             busy: root.store ? root.store.applying : false
-            emptyText: root.store && root.store.iconsFailure !== "" ? I18n.tr("Could not read the installed icon themes") : I18n.tr("Reading installed icon themes")
+            emptyText: root.store && root.store.iconsFailure !== "" ? I18n.tr("Could not read icon themes") : I18n.tr("Reading installed icon themes")
             failure: root.store ? root.store.iconsFailure : ""
             overlayParent: root.hub.overlayItem
             onRetry: root.store.readIcons()

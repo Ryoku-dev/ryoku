@@ -94,6 +94,14 @@ Item {
             wrapMode: Text.Wrap
             elide: Text.ElideNone
         }
+        Plaque {
+            visible: Changes.desktopReadFailed
+            kind: "quiet"
+            small: true
+            glyph: "refresh"
+            text: I18n.tr("Retry reading window manager settings")
+            onClicked: Changes.reloadDesktop()
+        }
         Row {
             visible: root.note.length > 0
             topPadding: 8

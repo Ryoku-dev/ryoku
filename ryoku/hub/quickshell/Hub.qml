@@ -56,7 +56,7 @@ FocusScope {
     property string lastSection: ""
     property string usersProfileId: ""
     property bool quitting: false
-    property string loadedKey: ""
+    readonly property string loadedKey: content.currentSlot ? content.currentSlot.key : ""
     property bool keepsakeOpen: false
     property int keepsakeIndex: 0
     property double keepsakeLastAt: 0
@@ -179,7 +179,7 @@ FocusScope {
         if (row.bind && row.bind.store === "desktop") {
             if (!Settings.modelsKey(Changes.storePath(row.bind.key)))
                 return false;
-            if (Changes.desktopReady && Changes.value(row.bind) === undefined)
+            if (!Changes.desktopReady || Changes.value(row.bind) === undefined)
                 return false;
         }
         return true;
@@ -564,8 +564,8 @@ FocusScope {
     // the work pane: Home or a page (a hand-off page never opens here)
     function showContent(rowId) {
         var key = hub.pageId === "" ? "home" : hub.pageId;
-        if (key !== hub.loadedKey) {
-            hub.loadedKey = key;
+        if (key !== hub.loadedKey || content.failed) {
+            content.pendingRow = "";
             var p = hub.pageId === "" ? null : Registry.page(hub.pageId);
             if (p && p.file)
                 content.show(key, Qt.resolvedUrl("pages/" + p.file + ".qml"));
@@ -573,8 +573,12 @@ FocusScope {
                 content.show(key, Qt.resolvedUrl("components/Home.qml"));
             rise.restart();
         }
-        if (rowId && content.item)
-            content.item.focusRow(rowId);
+        if (rowId) {
+            if (content.item)
+                content.item.focusRow(rowId);
+            else
+                content.pendingRow = rowId;
+        }
     }
 
     // search
@@ -1062,39 +1066,35 @@ FocusScope {
                     anchors.topMargin: content.flush ? 1 : Tone.engraved ? 8 : 0
                     anchors.bottomMargin: 1
 
-                    // the page on show
-                    property Item item: null
-                    property string shownKey: ""
+                    // A nested Loader can still be incubating when setSource returns.
+                    property Loader currentSlot: null
+                    readonly property Item item: currentSlot ? currentSlot.item : null
+                    readonly property bool failed: currentSlot !== null && currentSlot.status === Loader.Error
+                    property string pendingRow: ""
                     property var slots: ({})
                     property var hiddenAt: ({})
                     readonly property int keepMs: 20000
                     readonly property int keepMax: 5
 
                     function show(key, url) {
-                        var left = content.shownKey;
+                        var left = hub.loadedKey;
                         if (left !== "" && left !== key && content.slots[left])
                             content.hiddenAt[left] = Date.now();
                         delete content.hiddenAt[key];
-                        content.shownKey = key;
                         var slot = content.slots[key];
-                        var cached = !!slot;
-                        if (!slot) {
-                            slot = pageSlot.createObject(content, { key: key });
-                            slot.setSource(url, { hub: hub });
-                            if (!slot.item) {
+                        if (!slot || slot.status === Loader.Error) {
+                            if (slot)
                                 slot.destroy();
-                                content.shownKey = "";
-                                content.item = null;
-                                content.trim();
-                                return;
-                            }
+                            slot = pageSlot.createObject(content, { key: key });
                             content.slots[key] = slot;
+                            content.currentSlot = slot;
+                            slot.setSource(url, { hub: hub });
+                        } else {
+                            content.currentSlot = slot;
+                            if (slot.item && typeof slot.item.revisited === "function")
+                                slot.item.revisited();
                         }
-                        content.item = slot.item;
                         content.trim();
-                        // a page loaded before it was parked reads its live data again, rows kept meanwhile
-                        if (cached && typeof slot.item.revisited === "function")
-                            slot.item.revisited();
                     }
 
                     function trim() {
@@ -1127,14 +1127,31 @@ FocusScope {
                         onTriggered: content.trim()
                     }
 
+                    Empty {
+                        anchors.centerIn: parent
+                        width: parent.width
+                        visible: content.failed
+                        glyph: "error"
+                        title: I18n.tr("This page could not open")
+                        body: I18n.tr("Try again. If the page still won’t open, update Ryoku and reopen Settings.")
+                        actions: [{ text: I18n.tr("Retry"), glyph: "refresh" }]
+                        onActionTriggered: hub.showContent(content.pendingRow)
+                    }
+
                     Component {
                         id: pageSlot
                         Loader {
                             id: slot
                             property string key: ""
                             anchors.fill: parent
-                            visible: slot.key === content.shownKey
-                            enabled: slot.key === content.shownKey
+                            visible: slot === content.currentSlot
+                            enabled: slot === content.currentSlot
+                            onLoaded: {
+                                if (slot === content.currentSlot && content.pendingRow) {
+                                    slot.item.focusRow(content.pendingRow);
+                                    content.pendingRow = "";
+                                }
+                            }
                         }
                     }
                 }

@@ -708,36 +708,47 @@ Singleton {
     // re-read the store after something outside the Hub wrote it, once the
     // Hub's own edits have settled; edits made meanwhile stay on top
     property bool desktopReloadWanted: false
-    function reloadDesktop() {
+    property bool desktopReadFailed: false
+    property int desktopReadSeq: 0
+    Component.onCompleted: root.reloadDesktop()
+    Timer {
+        id: retryRead
+        interval: 500
+        onTriggered: root.reloadDesktop(true)
+    }
+    function reloadDesktop(retry) {
         if (root.saving || saveDelay.running || Object.keys(root.desktopPending).length > 0) {
             root.desktopReloadWanted = true;
             return;
         }
         root.desktopReloadWanted = false;
-        desktopGet.running = false;
-        desktopGet.running = true;
-    }
-
-    Process {
-        id: desktopGet
-        command: ["ryoku-hub", "desktop", "get"]
-        running: true
-        stdout: StdioCollector {
-            onStreamFinished: {
-                try {
-                    var o = JSON.parse(this.text);
-                    var d = JSON.parse(this.text);
-                    for (var path in root.desktopPending)
-                        root.pathSet(d, path, root.clone(root.desktopPending[path].value));
-                    root.desktopCommitted = o;
-                    root.desktopDraft = d;
-                    root.desktopReady = true;
-                    root.revision++;
-                } catch (e) {
-                    // a failed read keeps what was there; the first one leaves the store not ready
-                }
+        retryRead.stop();
+        root.desktopReadFailed = false;
+        const seq = ++root.desktopReadSeq;
+        root.run(["ryoku-hub", "desktop", "get"], function (ok, out) {
+            if (seq !== root.desktopReadSeq)
+                return;
+            var store;
+            try {
+                if (ok)
+                    store = JSON.parse(out);
+            } catch (e) {}
+            if (!store || typeof store !== "object" || Array.isArray(store)) {
+                // A failed first read must never become a writable empty draft.
+                if (!root.desktopReady && !retry)
+                    retryRead.restart();
+                else
+                    root.desktopReadFailed = true;
+                return;
             }
-        }
+            var draft = root.clone(store);
+            for (var path in root.desktopPending)
+                root.pathSet(draft, path, root.clone(root.desktopPending[path].value));
+            root.desktopCommitted = store;
+            root.desktopDraft = draft;
+            root.desktopReady = true;
+            root.revision++;
+        }, { timeout: 10000 });
     }
 
     Process {

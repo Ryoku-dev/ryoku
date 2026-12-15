@@ -41,7 +41,7 @@ Item {
     readonly property var offBind: ({ store: "desktop", key: "keybindDisabled" })
     readonly property var customBind: ({ store: "desktop", key: "keybinds" })
 
-    readonly property bool ready: Changes.desktopReady && Settings.loaded && ProviderSchema.ready && page.legendLoaded
+    readonly property bool ready: Changes.desktopReady && page.legendLoaded
     readonly property var rebinds: Changes.value(page.rebindsBind) || ({})
     readonly property var disabled: Changes.value(page.offBind) || []
     readonly property var custom: Changes.value(page.customBind) || []

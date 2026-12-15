@@ -16,14 +16,15 @@ cp -a "$repo/ryoku/hub/quickshell" "$work/hub"
 
 # Settings asks its backends for settings and remembers the last page; stub
 # them so the probe never reads or writes the real configuration.
-for tool in ryoku-hub ryoku ryoku-shell ryostore; do
+for tool in ryoku-hub ryoku ryoku-shell ryostore ryogami; do
     printf '#!/usr/bin/env bash\nexit 0\n' >"$work/bin/$tool"
     chmod +x "$work/bin/$tool"
 done
 
 run_probe() {
     cp "$here/$1.qml" "$work/hub/probe.qml"
-    env -u HYPRLAND_INSTANCE_SIGNATURE -u NIRI_SOCKET \
+    env -u HYPRLAND_INSTANCE_SIGNATURE -u NIRI_SOCKET -u WAYLAND_DISPLAY -u RYOKU_HUB_START \
+    DBUS_SESSION_BUS_ADDRESS="unix:path=$work/no-bus" DBUS_SYSTEM_BUS_ADDRESS="unix:path=$work/no-bus" \
     PATH="$work/bin:$PATH" \
     XDG_RUNTIME_DIR="$work/run" \
     XDG_CONFIG_HOME="$work/config" \
@@ -40,6 +41,24 @@ run_probe() {
 }
 
 run_probe hub-pages-probe HUB-PAGES-PROBE-PASS
+
+cat >"$work/bin/ryoku-hub" <<'EOF'
+#!/bin/bash
+case "$*" in
+  'desktop get')
+    if [[ ! -f "$XDG_RUNTIME_DIR/desktop-read" ]]; then
+      touch "$XDG_RUNTIME_DIR/desktop-read"
+      exit 1
+    elif [[ ! -f "$XDG_RUNTIME_DIR/desktop-retry" ]]; then
+      touch "$XDG_RUNTIME_DIR/desktop-retry"
+      echo '[]'
+      exit 0
+    fi
+    echo '{"desktop":{"appearance":{"rounding":9}}}' ;;
+  'desktop schema') echo '[]' ;;
+esac
+EOF
+run_probe hub-navigation-probe HUB-NAV-PASS
 
 cat >"$work/bin/ryoku" <<'EOF'
 #!/bin/bash

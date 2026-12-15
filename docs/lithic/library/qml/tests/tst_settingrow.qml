@@ -80,6 +80,19 @@ Item {
         }
     }
 
+    Slab {
+        id: slab
+        y: host.height
+        width: host.width
+        Column {
+            id: group
+            width: parent.width
+            SettingRow { id: firstRow; first: true; title: "One" }
+            SettingRow { id: middleRow; title: "Two" }
+            SettingRow { id: lastRow; title: "Three" }
+        }
+    }
+
     SignalSpy {
         id: actingSpy
         target: acting
@@ -89,6 +102,14 @@ Item {
     TestCase {
         name: "RowReturn"
         when: windowShown
+
+        function test_touchingRowsFormOneGroupOnFirstLayout() {
+            firstRow._heads = middleRow._heads = lastRow._heads = true;
+            group.forceLayout();
+            slab._arrange();
+            verify(firstRow._heads && !middleRow._heads && !lastRow._heads);
+            verify(!firstRow._foots && !middleRow._foots && lastRow._foots);
+        }
 
         function test_fieldReturnReachesHost() {
             field.forceActiveFocus();

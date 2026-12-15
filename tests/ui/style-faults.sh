@@ -30,7 +30,8 @@ check() {
     local style=$1 width=$2 run="$work/$1-$2"
     mkdir -p "$run/config" "$run/run"
     chmod 700 "$run/run"
-    env -u HYPRLAND_INSTANCE_SIGNATURE -u NIRI_SOCKET \
+    env -u HYPRLAND_INSTANCE_SIGNATURE -u NIRI_SOCKET -u WAYLAND_DISPLAY -u RYOKU_HUB_START \
+    DBUS_SESSION_BUS_ADDRESS="unix:path=$work/no-bus" DBUS_SYSTEM_BUS_ADDRESS="unix:path=$work/no-bus" \
     PATH="$work/bin:$PATH" XDG_RUNTIME_DIR="$run/run" XDG_CONFIG_HOME="$run/config" \
     XDG_STATE_HOME="$run/state" XDG_CACHE_HOME="$run/cache" LITHIC_DESIGN="$style" LITHIC_MODE=dark \
     STYLE_FAULTS_WIDTH="$width" QT_QPA_PLATFORM=offscreen QML_XHR_ALLOW_FILE_READ=1 \
