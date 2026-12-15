@@ -49,4 +49,9 @@ enum class AutoStop { None, MaxDuration, Silence, NoSpeech };
 AutoStop autoStop(const Config& config, long long elapsedMs, long long silentMs, bool hadSpeech,
                   int noSpeechMs);
 
+// Whether to read the audio so far again for live text. Once speech started,
+// at most every 800 ms and never busier than half the time; a pass slower
+// than 700 ms ends live text for that recording, so a slow CPU only waits.
+bool partialDue(long long sinceLastMs, long long lastCostMs, bool hadSpeech);
+
 } // namespace ryoku

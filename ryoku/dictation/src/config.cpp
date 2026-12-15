@@ -124,6 +124,10 @@ std::string Config::resolveModel(const Config& config) {
     return newest;
 }
 
+bool partialDue(long long sinceLastMs, long long lastCostMs, bool hadSpeech) {
+    return hadSpeech && lastCostMs <= 700 && sinceLastMs >= std::max(800LL, 2 * lastCostMs);
+}
+
 AutoStop autoStop(const Config& config, long long elapsedMs, long long silentMs, bool hadSpeech,
                   int noSpeechMs) {
     if (config.maxDurationSecs > 0 && elapsedMs >= config.maxDurationSecs * 1000LL)

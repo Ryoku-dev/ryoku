@@ -29,12 +29,14 @@ process for the meter, no second capture stream.
 
 `$XDG_RUNTIME_DIR/ryoku-dictate.sock`, one line per message.
 
-- commands: `start`, `stop`, `cancel`, `toggle`, `status`,
+- commands: `start`, `start capture [ms] [quiet]` (transcribe without typing;
+  give up after `ms` without speech; `quiet` sends no `partial`), `stop`, `cancel`, `toggle`, `status`,
   `set <enabled|device|mode|language|model> <value>`, `quit`
 - replies: `ok`, `end`, and `state/model/backend/device/mode/language/gpu/enabled`
   lines for `status`
 - events: `state <loading|recording|transcribing|inserting|idle|error>`,
-  `level <rms> <peak>`, `final <text>` (`\n`, `\r`, `\\` escaped), `took <ms>`,
+  `level <rms> <peak>`, `partial <text>` (the words so far, while recording),
+  `final <text>` (`\n`, `\r`, `\\` escaped), `took <ms>`,
   `error <text>`, `backend <name>`, `model <path>`, `enabled <true|false>`, `note <text>`
 
 `ryoku-shell` holds one connection open, mirrors it into the `dictation` bus

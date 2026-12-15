@@ -217,9 +217,19 @@ void testAutoStop() {
     check(ryoku::autoStop(config, 9000, 9000, true, 0) == AutoStop::None, "silence_ms=0 never auto-stops");
 }
 
+void testPartialDue() {
+    check(!ryoku::partialDue(5000, 0, false), "no live text before speech");
+    check(!ryoku::partialDue(500, 0, true), "not more often than every 800 ms");
+    check(ryoku::partialDue(800, 0, true), "the first pass after speech starts");
+    check(!ryoku::partialDue(900, 600, true), "never busier than half the time");
+    check(ryoku::partialDue(1200, 600, true), "a 600 ms pass waits 1.2 s");
+    check(!ryoku::partialDue(60000, 701, true), "a slow pass ends live text");
+}
+
 int main() {
     testConfig();
     testAutoStop();
+    testPartialDue();
     testUtf8();
     testKeymap();
     testSeatKeymap();

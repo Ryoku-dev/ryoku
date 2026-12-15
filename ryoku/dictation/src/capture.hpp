@@ -29,6 +29,8 @@ public:
     bool start(const std::string& source, std::string& err);
     // Moves everything recorded so far out of the buffer.
     std::vector<float> take();
+    // Copies what was recorded so far, for live text, and leaves it in place.
+    std::vector<float> peek();
     void stop();
     bool running() const { return active.load(); }
 

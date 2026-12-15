@@ -77,7 +77,7 @@ func fakeDictateServer(t *testing.T) (commands chan string, broadcast func(strin
 						current := state
 						mu.Unlock()
 						_, _ = conn.Write([]byte("state " + current + "\nenabled true\nlimit 120\nend\n"))
-					case "start", "start capture", "start capture 5000", "start capture 30000":
+					case "start", "start capture", "start capture 5000", "start capture 30000 quiet":
 						mu.Lock()
 						state = "recording"
 						mu.Unlock()
@@ -121,6 +121,33 @@ func readFrame(t *testing.T, d *daemon) dictationFrame {
 		}
 	}
 	return frame
+}
+
+// live text replaces the card's words while the person talks
+func TestPartialTextShowsWhileRecording(t *testing.T) {
+	d := &daemon{sup: map[string]bool{"shell": true}, activeMon: "DP-1", quit: make(chan struct{})}
+	t.Cleanup(func() { close(d.quit) })
+	d.dictTopic = d.registerTopic("dictation")
+	d.dictFrame = dictationFrame{State: "idle", Enabled: true}
+	client, server := net.Pipe()
+	go d.streamDictation(client)
+	go func() {
+		for _, line := range []string{"state ready", "partial too early", "state recording", "partial And so\\nmy"} {
+			_, _ = server.Write([]byte(line + "\n"))
+			time.Sleep(5 * time.Millisecond)
+		}
+	}()
+	deadline := time.Now().Add(2 * time.Second)
+	frame := readFrame(t, d)
+	for ; frame.Text != "And so\nmy" && time.Now().Before(deadline); frame = readFrame(t, d) {
+		if frame.Text == "too early" {
+			t.Fatal("live text arrived outside a recording")
+		}
+		time.Sleep(10 * time.Millisecond)
+	}
+	if frame.State != "recording" || frame.Text != "And so\nmy" {
+		t.Fatalf("frame = %+v, want the live words while recording", frame)
+	}
 }
 
 func TestDictationFramesReachTheTopic(t *testing.T) {
@@ -745,7 +772,7 @@ func TestWakeWordRunsACommandWithoutTheShortcut(t *testing.T) {
 	armed := func(when string) {
 		t.Helper()
 		deadline := time.After(3 * time.Second)
-		for sent := ""; sent != "start capture 30000"; {
+		for sent := ""; sent != "start capture 30000 quiet"; {
 			select {
 			case sent = <-commands:
 			case <-deadline:
@@ -765,6 +792,8 @@ func TestWakeWordRunsACommandWithoutTheShortcut(t *testing.T) {
 		t.Fatalf("waiting frame = %+v", frame)
 	}
 
+	// the wake listen asks for no live text, and any that comes stays off the card
+	broadcast("partial what a nice")
 	broadcast("state transcribing")
 	broadcast("final what a nice day")
 	broadcast("state idle")

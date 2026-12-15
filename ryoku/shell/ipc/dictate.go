@@ -528,6 +528,11 @@ func (d *daemon) streamDictation(conn net.Conn) {
 					frame.Working, run, turn = true, frame.Text, d.voiceTurn.Load()
 					frame.Reply, frame.ReplyOK = "", false
 				}
+			case "partial":
+				// the words so far while the person talks; never the wake listen's
+				if frame.Action != "wake" && frame.State == "recording" {
+					frame.Text = unescapeDictation(value)
+				}
 			case "took":
 				frame.TookMs, _ = strconv.ParseInt(value, 10, 64)
 			case "error":
@@ -701,7 +706,7 @@ func (d *daemon) armWake() {
 		return
 	}
 	d.voiceWake.Store(true)
-	replies, err := d.dictConn.send("start capture 30000")
+	replies, err := d.dictConn.send("start capture 30000 quiet")
 	if err != nil || slices.ContainsFunc(replies, func(line string) bool { return strings.HasPrefix(line, "error ") }) {
 		d.voiceWake.Store(false)
 	}

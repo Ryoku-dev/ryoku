@@ -164,6 +164,11 @@ std::vector<float> Capture::take() {
     return out;
 }
 
+std::vector<float> Capture::peek() {
+    std::lock_guard guard(mutex);
+    return frame;
+}
+
 void Capture::levels(float& rms, float& peak) const {
     rms = lastRms;
     peak = lastPeak;

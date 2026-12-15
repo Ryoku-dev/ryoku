@@ -94,6 +94,12 @@ struct Session {
     bool transcriptionOnly = false;
     int noSpeechMs = 0;
     Clock::time_point lastSpeech = Clock::now();
+    // live text: the audio so far is read again while the person talks
+    std::thread partialWorker;
+    std::atomic<bool> partialBusy{false};
+    std::atomic<long long> partialCostMs{0};
+    Clock::time_point partialAt{};
+    bool partials = false;
 
     void publish(const std::string& next) {
         {
@@ -148,7 +154,7 @@ struct Session {
         std::fprintf(stderr, "ryoku-dictate: %s\n", text.c_str());
     }
 
-    void start(bool onlyTranscribe = false, int giveUpMs = 0) {
+    void start(bool onlyTranscribe = false, int giveUpMs = 0, bool quiet = false) {
         if (!config.enabled) {
             fail("dictation is turned off");
             return;
@@ -170,11 +176,37 @@ struct Session {
         recordingAt = Clock::now();
         lastSpeech = recordingAt;
         hadSpeech = false;
+        partials = !quiet;
+        partialCostMs = 0;
+        partialAt = recordingAt;
         publish("recording");
         broadcast("level 0 0");
     }
 
     void stop();
+
+    // the engine reads one thing at a time, so a live pass ends first
+    void endPartial() {
+        if (partialWorker.joinable()) {
+            engine.abort();
+            partialWorker.join();
+        }
+    }
+
+    void readPartial() {
+        partialBusy = true;
+        partialAt = Clock::now();
+        partialWorker = std::thread([this, pcm = capture.peek()] {
+            const auto began = Clock::now();
+            std::string text;
+            std::string errorText;
+            const bool ok = engine.run(pcm, config.language, text, errorText);
+            partialCostMs = std::chrono::duration_cast<std::chrono::milliseconds>(Clock::now() - began).count();
+            if (ok && currentState() == "recording" && text.find_first_not_of(" \n") != std::string::npos)
+                broadcast("partial " + escapeText(text.substr(text.find_first_not_of(" \n"))));
+            partialBusy = false;
+        });
+    }
 
     void cancel() {
         {
@@ -186,6 +218,8 @@ struct Session {
             capture.stop();
             capture.take();
         }
+        if (partialWorker.joinable())
+            partialWorker.join();
         if (worker.joinable())
             worker.join();
         if (currentState() == "recording" || currentState() == "transcribing")
@@ -285,6 +319,15 @@ struct Session {
             case ryoku::AutoStop::None:
                 break;
             }
+            const auto sincePartial = std::chrono::duration_cast<std::chrono::milliseconds>(
+                                          Clock::now() - partialAt)
+                                          .count();
+            if (partials && !partialBusy && currentState() == "recording"
+                && ryoku::partialDue(sincePartial, partialCostMs, hadSpeech)) {
+                if (partialWorker.joinable())
+                    partialWorker.join();
+                readPartial();
+            }
         }
 
         if (config.idleUnloadSecs > 0 && engine.ready() && now == "idle") {
@@ -306,6 +349,7 @@ struct Session {
 void Session::stop() {
     if (currentState() != "recording")
         return;
+    endPartial();
     capture.stop();
     auto pcm = capture.take();
     if (pcm.size() < 16000 / 8) {
@@ -367,13 +411,15 @@ void handleCommand(Session& session, int fd, const std::string& line) {
         command = line.substr(0, space);
         args = line.substr(space + 1);
     }
-    // "start capture 5000" gives up after five seconds if nobody speaks
+    // "start capture 5000" gives up after five seconds if nobody speaks;
+    // "quiet" leaves out live text, for the wake word's long listen
     if (command == "start" && args.rfind("capture", 0) == 0) {
         const auto state = session.currentState();
         if (state != "idle" && state != "error") {
             reply(fd, "error voice typing is already in use");
         } else {
-            session.start(true, std::max(0, std::atoi(args.c_str() + 7)));
+            session.start(true, std::max(0, std::atoi(args.c_str() + 7)),
+                          args.find(" quiet") != std::string::npos);
             reply(fd, session.currentState() == "recording" ? "ok" : "error could not start voice capture");
         }
     } else if (command == "start") {

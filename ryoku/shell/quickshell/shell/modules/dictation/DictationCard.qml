@@ -26,6 +26,8 @@ Item {
     // listening again after an answer: the answer stays up while it listens
     readonly property bool followUp: reply !== "" && live && control
     readonly property bool wraps: failed || answered || working || followUp
+    // the engine's live text while the person talks
+    readonly property bool talking: live && heard !== ""
     implicitHeight: Math.ceil((wraps ? Math.max(120, proofLabel.implicitHeight + 56) : 120) * root.s)
 
     readonly property string word: offNote ? I18n.tr("Dictation is off")
@@ -43,6 +45,7 @@ Item {
         : working ? "\u201c" + heard + "\u201d"
         : failed ? (errorText || I18n.tr("Open Voice typing in Settings"))
         : loading ? modelName
+        : talking ? heard
         : followUp ? reply
         : live && control ? I18n.tr("Say a command, then Super+` to stop")
         : live ? I18n.tr("Speak, then Super+` to stop")
@@ -80,9 +83,10 @@ Item {
             visible: !root.offNote
             text: root.proof
             typeRole: "detail"
-            inkRole: "fg2"
+            inkRole: root.talking ? "fg" : "fg2"
             wrapMode: root.wraps ? Text.Wrap : Text.NoWrap
-            elide: Text.ElideRight
+            // one line keeps the newest words
+            elide: root.talking && !root.wraps ? Text.ElideLeft : Text.ElideRight
             maximumLineCount: root.wraps ? 6 : 1
         }
         EngravedLevel {

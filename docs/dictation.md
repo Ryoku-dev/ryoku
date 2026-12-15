@@ -24,6 +24,15 @@ Capture is a single 16 kHz mono PipeWire stream, and the same buffer feeds the
 model and the meter, so the wave on screen is exactly what is being transcribed.
 There is no second capture stream, no cava process and no bridge binary.
 
+While someone talks, the card shows the words so far. Once speech starts the
+engine reads everything recorded so far again, at most every 800 ms and never
+more than half the time, and sends `partial <text>`; the card keeps the newest
+words in view. A pass slower than 700 ms ends live text for that recording, so
+a slow CPU only waits for the final text. With Parakeet 110M on the CPU, a ten
+second sentence showed its first words at 1.7 s and grew every 0.8 s, and the
+final text came 0.1 s after it stopped. The wake word's long listen asks for
+none (`start capture 30000 quiet`), and the shell drops any it gets.
+
 The card fades and lifts into place, then closes after transcription finishes.
 While voice typing it opens under the field the words will land in: the daemon
 asks `ryoku agent caret` when a capture starts, which reads only the focused
