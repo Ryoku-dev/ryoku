@@ -63,7 +63,7 @@ fi
 mkdir -p -- "$runtime/ryoku"
 key=$(printf '%s' "$entry" | sha256sum)
 key=${key%% *}
-exec 9>"$runtime/ryoku/kit-$key.lock"
+exec 9>"$runtime/ryoku/kit-launch-$key.lock"
 for (( attempt = 0; attempt < 100; attempt++ )); do
   if request; then
     exit 0
@@ -72,12 +72,12 @@ for (( attempt = 0; attempt < 100; attempt++ )); do
     if request; then
       exit 0
     fi
-    # Kit inherits the lifetime lock, not a resident launcher or its caller's pipes.
+    # Keep the lock in the waiting shell. Kit can start long-lived services such as adb.
     setsid -f env -u __QUICKSHELL_CRASH_INFO_FD -u __QUICKSHELL_CRASH_DUMP_PID \
       -u __QUICKSHELL_CRASH_DUMP_FD -u __QUICKSHELL_CRASH_LOG_FD -u __QUICKSHELL_CRASH_SIGNAL \
       RYOKU_KIT_ACTION="$action" RYOKU_KIT_SECTION="$section" \
       RYOKU_KIT_PAGE="$page" RYOKU_KIT_ARGS="$args" RYOKU_KIT_MONITOR="$monitor" \
-      qs -p "$entry" </dev/null >/dev/null 2>&1
+      bash -c 'qs -p "$1" 9>&-; exit $?' ryoku-kit "$entry" </dev/null >/dev/null 2>&1
     exit 0
   fi
   # Retry the lock too: a closing instance can lose IPC before it exits.

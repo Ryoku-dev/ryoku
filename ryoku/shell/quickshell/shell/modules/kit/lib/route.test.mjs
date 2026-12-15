@@ -94,7 +94,11 @@ function apply(state, request) {
         process.exit(accepted ? 0 : 1);
     }
     fs.writeFileSync(file("pid"), String(process.pid));
-    log({ type: "start", entry });
+    const inheritedLock = fs.readdirSync("/proc/self/fd").some(fd => {
+        try { return fs.readlinkSync("/proc/self/fd/" + fd).endsWith(".lock"); }
+        catch { return false; }
+    });
+    log({ type: "start", entry, inheritedLock });
     fs.writeFileSync(file("started"), "");
     await delay(350);
     const request = {
@@ -216,6 +220,7 @@ if (!existsSync(script)) {
         equal(cold.run(["--monitor", "DP-1", "--args", payload, "downloads", "queue"]), 0, "cold launcher returns with detached Kit alive");
         await until(() => cold.events().some(event => event.type === "initial"), "initial environment request");
         equal(cold.events().filter(event => event.type === "start").length, 1, "cold start launches one process");
+        equal(cold.events().find(event => event.type === "start").inheritedLock, false, "Kit cannot pass its launcher lock to a long-running child like adb");
         equal(cold.events().filter(event => event.type === "initial").map(event => event.request), [{
             action: "open", section: "downloads", page: "queue", args: payload, monitor: "DP-1"
         }], "cold request is delivered by environment with all arguments");
