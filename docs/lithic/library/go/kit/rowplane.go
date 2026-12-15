@@ -17,10 +17,10 @@ type rowPlane struct {
 	first, last bool
 	// on a plane that is drawn already: only its answer to the pointer shows
 	bare bool
-	// hover, press and wide (held or focused: every corner opens) run from 0 to 1
-	hover, press, wide float32
-	click              *Click
-	held               bool
+	// hover, press, focus and wide (held or focused: every corner opens) run from 0 to 1
+	hover, press, focus, wide float32
+	click                     *Click
+	held                      bool
 }
 
 func (row rowPlane) draw(gtx layout.Context, th *theme.Theme, bounds image.Rectangle) {
@@ -42,7 +42,7 @@ func (row rowPlane) draw(gtx layout.Context, th *theme.Theme, bounds image.Recta
 	if row.last || row.bare {
 		c[2], c[3] = outer, outer
 	}
-	fill := rowFill(th, base, ink, row.hover, row.press)
+	fill := rowFill(th, base, ink, row.hover, row.press, row.focus)
 	fillPart(gtx, th, bounds, c, shown(gtx, th, fill))
 	if !row.bare && spec.Look.Rows != "segmented" {
 		strokePart(gtx, th, bounds, c, hairline(gtx, th), shown(gtx, th, th.R.Paint(spec.Paint.CardStroke)))
@@ -56,12 +56,14 @@ func (row rowPlane) draw(gtx layout.Context, th *theme.Theme, bounds image.Recta
 	}
 }
 
-// rowFill is a row's plane under the pointer and held: a share of its ink, over the plane or,
-// where that is clear, alone.
-func rowFill(th *theme.Theme, base, ink color.NRGBA, hover, press float32) color.NRGBA {
+// rowFill is a row's plane under the pointer, held and focused: a share of its ink, over the
+// plane or, where that is clear, alone, as Lithic's RowPlane mixes it. Where the style draws a
+// ripple the ripple is the press, so the plane does not show it twice.
+func rowFill(th *theme.Theme, base, ink color.NRGBA, hover, press, focus float32) color.NRGBA {
 	alpha := &th.Spec().Alpha
+	press = heldFill(th, press)
 	if base.A == 0 {
-		return palette.WithAlpha(ink, max(alpha.HoverPlane*hover, (alpha.HoverPlane+alpha.PressRow)*press))
+		return palette.WithAlpha(ink, max(alpha.HoverPlane*hover, (alpha.HoverPlane+alpha.PressRow)*press, alpha.FocusFill*focus))
 	}
-	return palette.Mix(base, ink, max(alpha.HoverPlane*hover, alpha.PressRow*press))
+	return palette.Mix(base, ink, max(alpha.HoverPlane*hover, alpha.PressRow*press, alpha.FocusFill*focus))
 }

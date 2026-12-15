@@ -23,13 +23,14 @@ func (p *PressPlane) Wash(gtx layout.Context, th *theme.Theme, click *Click, bou
 	c := even(partCorner(gtx, th, corner, bounds))
 	hover := hoverValue(gtx, th, &p.hover, lit || click.Hovered())
 	press := transitionValue(gtx, th, &p.press, click.Pressed(), th.Motion.Press, th.Motion.Press)
+	focus := focusValue(gtx, th, &p.focus, gtx.Focused(&click.Clickable))
 	if !th.Spec().Look.Layer {
 		fillPart(gtx, th, bounds, c, palette.WithAlpha(th.R.Hover(), hover*(1-press)))
 		fillPart(gtx, th, bounds, c, palette.WithAlpha(th.R.Press(), press))
 		return
 	}
 	ink := th.R.Paint(th.Spec().Paint.RowInk)
-	fill := rowFill(th, color.NRGBA{}, ink, hover, press)
+	fill := rowFill(th, color.NRGBA{}, ink, hover, press, focus)
 	fillPart(gtx, th, bounds, c, shown(gtx, th, fill))
 	ripple(gtx, th, click, bounds, c, ink, fill, false)
 }

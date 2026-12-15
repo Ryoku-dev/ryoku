@@ -155,12 +155,16 @@ func (tablet *Tablet) Layout(gtx layout.Context, th *theme.Theme, content Tablet
 			press = transitionValue(gtx, th, &tablet.press, realPressed, th.Motion.Press, th.Motion.Press)
 		}
 		focused := realFocused || tablet.Preview == StateFocus
+		focus := float32(1)
+		if tablet.Preview != StateFocus {
+			focus = focusValue(gtx, th, &tablet.focus, realFocused)
+		}
 		round := th.Spec().Round
 		bounds := image.Rect(0, 0, width, height)
 		selectWash, selectInk, selectQuiet := selectionInks(gtx, th)
 		under := tablet.Pane
 		if round {
-			gtx = tablet.drawPlane(gtx, th, bounds, selected, hover, press)
+			gtx = tablet.drawPlane(gtx, th, bounds, selected, hover, press, focus)
 		} else {
 			tablet.drawCut(gtx, th, bounds, selected, selectWash, hover, press)
 		}
@@ -302,13 +306,13 @@ func (tablet *Tablet) drawCut(gtx layout.Context, th *theme.Theme, bounds image.
 
 // drawPlane is the row of every other style, its selection included, and returns the plane its
 // controls stand on.
-func (tablet *Tablet) drawPlane(gtx layout.Context, th *theme.Theme, bounds image.Rectangle, selected bool, hover, press float32) layout.Context {
+func (tablet *Tablet) drawPlane(gtx layout.Context, th *theme.Theme, bounds image.Rectangle, selected bool, hover, press, focus float32) layout.Context {
 	named := &th.Spec().Paint
 	base, ink := th.R.Paint(named.RowPlane), th.R.Paint(named.RowInk)
 	if selected {
 		base, ink = th.R.Paint(named.RowOn), th.R.Paint(named.RowOnInk)
 	}
-	fill := rowFill(th, base, ink, hover, press)
+	fill := rowFill(th, base, ink, hover, press, focus)
 	c := even(partCorner(gtx, th, th.Spec().Corner.Row, bounds))
 	fillPart(gtx, th, bounds, c, shown(gtx, th, fill))
 	ripple(gtx, th, &tablet.Click, bounds, c, ink, fill, tablet.Preview == StatePressed)

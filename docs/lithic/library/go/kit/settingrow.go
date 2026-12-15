@@ -155,7 +155,7 @@ func (r *SettingRow) Layout(gtx layout.Context, th *theme.Theme, control layout.
 		plane := max(spec.Alpha.HoverPlane*hover, spec.Alpha.HoverPlane*highlight, spec.Alpha.PressRow*press)
 		fillPart(gtx, th, plate, rowCorners, palette.SRGBAlpha(th.R.Fg, th.R.Ground, plane))
 	} else {
-		row := rowPlane{first: r.First, last: r.Last, bare: slab != nil && slab.toned, press: press, wide: max(press, ring)}
+		row := rowPlane{first: r.First, last: r.Last, bare: slab != nil && slab.toned, press: press, focus: ring, wide: max(press, ring)}
 		// a row that takes no press keeps its plane still
 		if r.Activatable {
 			row.hover, row.click, row.held = hover, &r.Row, r.Preview == StatePressed

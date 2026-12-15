@@ -8,6 +8,7 @@ import (
 	"gioui.org/io/input"
 	"gioui.org/layout"
 
+	"github.com/ryoku-dev/ryoku/docs/lithic/library/go/design"
 	"github.com/ryoku-dev/ryoku/docs/lithic/library/go/palette"
 	"github.com/ryoku-dev/ryoku/docs/lithic/library/go/theme"
 	"github.com/ryoku-dev/ryoku/docs/lithic/library/go/tokens"
@@ -85,5 +86,29 @@ func TestKitWashesMatchQtBlend(t *testing.T) {
 		if got := disabledInk(gtx, th, th.R.Fg); got != th.R.Fg {
 			t.Errorf("enabled ink changed to %v", got)
 		}
+	}
+}
+
+// A row's plane shows one state, as Lithic's RowPlane does: in Material the ripple is the press,
+// so a held row's plane keeps only its hover, and keyboard focus lays the style's focus layer.
+// Lithic's plane takes the press itself and has no focus layer.
+func TestRowFillLeavesThePressToTheRipple(t *testing.T) {
+	th := theme.New(palette.Signature(true))
+	ink, clear := th.R.Fg, color.NRGBA{}
+	th.Design = design.Material
+	alpha := th.Spec().Alpha
+	if got, want := rowFill(th, clear, ink, 1, 1, 0), rowFill(th, clear, ink, 1, 0, 0); got != want {
+		t.Errorf("material held row = %v, want its hover %v: the ripple shows the press", got, want)
+	}
+	if got, want := rowFill(th, clear, ink, 0, 0, 1), palette.WithAlpha(ink, alpha.FocusFill); got != want || got.A == 0 {
+		t.Errorf("material focused row = %v, want %v", got, want)
+	}
+	th.Design = design.Lithic
+	alpha = th.Spec().Alpha
+	if got, want := rowFill(th, clear, ink, 1, 1, 0), palette.WithAlpha(ink, alpha.HoverPlane+alpha.PressRow); got != want {
+		t.Errorf("lithic held row = %v, want %v", got, want)
+	}
+	if got := rowFill(th, clear, ink, 0, 0, 1); got.A != 0 {
+		t.Errorf("lithic focused row = %v, want no layer", got)
 	}
 }
