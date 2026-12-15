@@ -1,16 +1,22 @@
 .pragma library
 
-var title = "Voice typing";
-var lead = "Type with your voice in any app: switch it on, choose the speech model it listens with, and pick the computer it runs the model on.";
+var title = "Voice and agents";
+var lead = "Type or give commands with your voice, choose the speech model it listens with, and decide what AI agents may do on this computer.";
 
 var sections = [
     { id: "voice", title: "Voice typing" },
+    { id: "control", title: "Voice control" },
+    { id: "agents", title: "Computer use" },
     { id: "model", title: "Engine and model" },
     { id: "microphone", title: "Microphone and behaviour" },
     { id: "engine", title: "Remove voice typing" }
 ];
 
 function vt(key) { return { store: "dictation", key: key }; }
+function agent(name) {
+    return { store: "command", get: ["ryoku", "agent", "config", "get", name], set: ["ryoku", "agent", "config", "set", name, "{value}"] };
+}
+var controlling = { bind: vt("action"), is: ["control"] };
 
 function model(key, label, detail, words) {
     return { id: "model-" + key, section: "model", label: label, detail: detail, template: true,
@@ -29,6 +35,34 @@ var rows = [
     { id: "vt-shortcut", section: "voice", label: "Voice typing shortcut",
       detail: "Change the keys that start and stop voice typing",
       keywords: ["hotkey", "keybind", "shortcut", "super grave"], control: "link", link: "shortcuts" },
+    { id: "vt-action", section: "voice", label: "The shortcut",
+      detail: "Voice typing types what you say. Voice control runs it as a command, like \u201copen Firefox\u201d or \u201cvolume 40\u201d",
+      keywords: ["voice control", "voice commands", "speech", "commands", "easyspeak", "hands free", "type or control"],
+      control: "segmented", options: [
+          { label: "Types", value: "type" }, { label: "Runs commands", value: "control" }
+      ], bind: vt("action"), "default": "type" },
+
+    { id: "vt-ask-ryoni", section: "control", label: "Ask Ryoni when Ryoku doesn't know a command",
+      detail: "Anything else you say goes to the Ryoni bot you last used, on the AI provider you already set up there",
+      keywords: ["ryoni", "assistant", "ai", "ask", "question", "provider", "fallback"],
+      control: "toggle", bind: vt("askRyoni"), "default": true, when: controlling },
+    { id: "vt-typesafe", section: "control", label: "Understand other ways of saying it",
+      detail: "Adds a TypeSafe Jev key, kept in your keyring. Ryoku then sends what you say, with the names of the focused window's buttons, to TypeSafe to match it to a command in under a second",
+      keywords: ["typesafe", "jev", "decision model", "api key", "paraphrase", "understand"],
+      control: "action", command: ["ryoku", "agent", "key", "set", "typesafe", "--ask"], actionText: "Add key", when: controlling },
+    { id: "vt-typesafe-remove", section: "control", label: "Remove the TypeSafe key",
+      detail: "Deletes it from your keyring. Voice control goes back to its own commands and Ryoni",
+      keywords: ["typesafe", "jev", "api key", "remove", "forget"],
+      control: "action", command: ["ryoku", "agent", "key", "clear", "typesafe"], actionText: "Remove", when: controlling, more: true },
+
+    { id: "ag-computer-use", section: "agents", label: "Let AI agents use this computer",
+      detail: "Claude Code, Codex, Ryoni and other agents may look at the screen and use the mouse and keyboard. Moving your own mouse or pressing a key makes them wait, and Super+Ctrl+Escape stops them",
+      keywords: ["computer use", "agent", "mcp", "claude", "codex", "omp", "automation", "screen", "mouse", "keyboard", "accessibility"],
+      control: "toggle", bind: agent("computer-use"), "default": false },
+    { id: "ag-resume", section: "agents", label: "Hand control back to agents",
+      detail: "After Super+Ctrl+Escape, agents stay stopped until you resume them here",
+      keywords: ["resume", "stop", "agent", "computer use", "escape"],
+      control: "action", command: ["ryoku", "agent", "resume"], actionText: "Resume", more: true },
 
     { id: "vt-device", section: "model", label: "Runs on",
       detail: "Automatic uses a supported GPU with a working Vulkan driver. CPU is available on every machine",

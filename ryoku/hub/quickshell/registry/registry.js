@@ -121,8 +121,9 @@ var pages = {
         keywords: ["terminal", "shell", "prompt", "starship", "fastfetch", "fish", "zsh", "bash"] },
     "screen-capture": { title: "Screen capture", category: "apps", file: "ScreenCapture",
         keywords: ["screenshot", "recording", "screencast", "capture", "video", "fps", "codec", "key press overlay"] },
-    "voice-typing": { title: "Voice typing", category: "apps", file: "VoiceTyping",
-        keywords: ["voice typing", "dictation", "speech", "whisper", "microphone", "stt"] },
+    "voice-typing": { title: "Voice and agents", category: "apps", file: "VoiceTyping",
+        keywords: ["voice typing", "dictation", "speech", "whisper", "microphone", "stt", "voice control",
+            "voice commands", "computer use", "agents", "mcp", "typesafe"] },
     "add-ons": { title: "Desktop add-ons", category: "apps", file: "AddOns",
         keywords: ["add-ons", "addons", "desktop add-ons", "plugins", "extensions", "omarchy"] },
 

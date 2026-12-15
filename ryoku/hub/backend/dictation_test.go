@@ -91,6 +91,16 @@ func TestDictationSetRejectsBadValues(t *testing.T) {
 	if err := dictationSet(`{"device":"quantum"}`); err == nil {
 		t.Error("an unknown device was accepted")
 	}
+	// Super+` either types or runs voice commands; nothing else
+	if err := dictationSet(`{"action":"sing"}`); err == nil {
+		t.Error("an unknown action was accepted")
+	}
+	if err := dictationSet(`{"action":"control","askRyoni":false}`); err != nil {
+		t.Errorf("voice control refused: %v", err)
+	}
+	if values := dictationValues(); values["action"] != "control" || values["ask_ryoni"] != "false" {
+		t.Errorf("voice control not persisted: %+v", values)
+	}
 }
 
 func TestDictationDownloadVerifiesBeforePublishing(t *testing.T) {

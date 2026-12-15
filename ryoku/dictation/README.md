@@ -58,6 +58,8 @@ through `ryoku-hub dictation`.
 | `silence_db` | `-45` | the floor that counts as speech |
 | `type_delay_ms` | `2` | gap between synthesised keys |
 | `idle_unload_secs` | `90` | unmap the model when idle; `0` keeps it resident |
+| `action` | `type` | what Super+` does: `type` dictates, `control` runs `ryoku agent voice` on what was heard (read by the shell) |
+| `ask_ryoni` | `true` | in voice control, send what Ryoku does not know to Ryoni (read by `ryoku agent voice`) |
 
 ## Models
 

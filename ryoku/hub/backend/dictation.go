@@ -98,7 +98,11 @@ type dictationSnapshot struct {
 	SilenceMs   int    `json:"silenceMs"`
 	SilenceDb   int    `json:"silenceDb"`
 	TypeDelayMs int    `json:"typeDelayMs"`
-	Engine      bool   `json:"engine"`
+	// what Super+` does: "type" for voice typing, "control" for voice commands,
+	// and whether commands Ryoku does not know go to Ryoni
+	Action   string `json:"action"`
+	AskRyoni bool   `json:"askRyoni"`
+	Engine   bool   `json:"engine"`
 	// whether the engine package can be installed here, and why not: dictation
 	// ships from the Ryoku repository on every edition, so this is a repository
 	// question rather than an AUR one
@@ -272,6 +276,8 @@ func dictationGet() error {
 		SilenceMs:   dictationInt(values, "silence_ms", 1500),
 		SilenceDb:   dictationInt(values, "silence_db", -45),
 		TypeDelayMs: dictationInt(values, "type_delay_ms", 2),
+		Action:      orDefault(values["action"], "type"),
+		AskRyoni:    values["ask_ryoni"] != "false",
 		Engine:      engine != "",
 		Models:      dictationModelInventory(values["model"]),
 		Sources:     dictationSources(),
@@ -447,6 +453,8 @@ func dictationSet(raw string) error {
 		SilenceMs   *int    `json:"silenceMs"`
 		SilenceDb   *int    `json:"silenceDb"`
 		TypeDelayMs *int    `json:"typeDelayMs"`
+		Action      *string `json:"action"`
+		AskRyoni    *bool   `json:"askRyoni"`
 	}
 	if err := json.Unmarshal([]byte(raw), &update); err != nil {
 		return err
@@ -493,6 +501,15 @@ func dictationSet(raw string) error {
 	}
 	if update.TypeDelayMs != nil {
 		changes["type_delay_ms"] = strconv.Itoa(*update.TypeDelayMs)
+	}
+	if update.Action != nil {
+		if *update.Action != "type" && *update.Action != "control" {
+			return errors.New("action must be type or control")
+		}
+		changes["action"] = *update.Action
+	}
+	if update.AskRyoni != nil {
+		changes["ask_ryoni"] = strconv.FormatBool(*update.AskRyoni)
 	}
 	if err := dictationWriteConf(changes); err != nil {
 		return err

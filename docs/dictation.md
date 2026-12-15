@@ -92,8 +92,26 @@ card still says Preparing.
 re-read by the daemon over its socket, so a change takes effect without a
 restart: `enabled`, `source`, `model`, `device`, `language`, `mode`,
 `max_duration_secs`, `silence_ms`, `silence_db`, `type_delay_ms`,
-`idle_unload_secs`. The tool's `README.md` documents each one, the socket
-protocol and the model catalogue.
+`idle_unload_secs`, `action`, `ask_ryoni`. The tool's `README.md` documents
+each one, the socket protocol and the model catalogue.
+
+## Voice control
+
+With `action=control` (Settings → Voice and agents → The shortcut → Runs
+commands), Super+` listens with `start capture`, which transcribes without
+typing. The shell runs what was heard through `ryoku agent voice`, and the card
+shows the words, then Ryoku's answer. A rising and a falling tone mark the
+start and end of listening; both are cues in Settings → Sounds.
+
+`ryoku agent voice` tries three things in order. Its own grammar covers apps,
+windows, workspaces, folders, settings pages, media, volume, brightness, tabs,
+scrolling, editing keys, typing and clicking a control by its name. With a
+TypeSafe key in the keyring (`ryoku agent key set typesafe --ask`), the Jev
+decision model then matches other ways of saying a command, or picks the
+focused window's control, in well under a second. Anything left goes to the
+Ryoni bot the owner last used, through the engine's `voice-ask` operation, when
+`ask_ryoni` is on. Commands spoken by the owner run without the computer-use
+opt-in, since the owner is the one asking.
 
 A missing `enabled` key means off; an explicit saved choice survives updates.
 The toggle updates the running engine and the shell's status together, and

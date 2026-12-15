@@ -26,6 +26,8 @@ QtObject {
     property int silenceMs: 1500
     property int maxDurationSecs: 120
     property int typeDelayMs: 2
+    property string action: "type"
+    property bool askRyoni: true
     property string model: ""
     property var models: []
     // {path, file, present} when the configured model is not in the catalogue
@@ -110,6 +112,8 @@ QtObject {
         case "silenceMs": return store.loaded ? store.silenceMs : undefined;
         case "maxDurationSecs": return store.loaded ? store.maxDurationSecs : undefined;
         case "typeDelayMs": return store.loaded ? store.typeDelayMs : undefined;
+        case "action": return store.loaded ? store.action : undefined;
+        case "askRyoni": return store.loaded ? store.askRyoni : undefined;
         }
         return undefined;
     }
@@ -125,7 +129,7 @@ QtObject {
         }
         var numeric = { "silenceMs": true, "maxDurationSecs": true, "typeDelayMs": true };
         var before = store[key];
-        store[key] = key === "enabled" ? v === true : numeric[key] ? Number(v) : String(v);
+        store[key] = key === "enabled" || key === "askRyoni" ? v === true : numeric[key] ? Number(v) : String(v);
         Changes.touch();
         var body = {};
         body[key] = store[key];
@@ -193,6 +197,8 @@ QtObject {
         store.silenceMs = d.silenceMs === undefined ? 1500 : d.silenceMs;
         store.maxDurationSecs = d.maxDurationSecs === undefined ? 120 : d.maxDurationSecs;
         store.typeDelayMs = d.typeDelayMs === undefined ? 2 : d.typeDelayMs;
+        store.action = d.action || "type";
+        store.askRyoni = d.askRyoni !== false;
         store.model = d.model || "";
         store.models = d.models || [];
         store.customModel = d.customModel || null;
