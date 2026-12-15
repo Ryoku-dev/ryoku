@@ -1,0 +1,771 @@
+package agentdesktop
+
+import (
+	"bufio"
+	"context"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"io"
+	"os"
+	"os/exec"
+	"path/filepath"
+	"regexp"
+	"slices"
+	"strconv"
+	"strings"
+	"time"
+	"unicode"
+
+	wm "ryoku-wm"
+)
+
+// Voice control: what the owner says after Super+` in voice control mode.
+// Common commands run here at once, the way easyspeak's phrase tables do
+// (GPL-3.0, github.com/ctsdownloads/easyspeak); anything else goes to Ryoni,
+// which answers with the model the owner already chose for its bots.
+
+type voiceResult struct {
+	Heard     string `json:"heard"`
+	Reply     string `json:"reply"`
+	OK        bool   `json:"ok"`
+	Operation string `json:"operation,omitempty"`
+	// set while Ryoni answers: the conversation it lives in
+	Thread string `json:"thread,omitempty"`
+}
+
+type voiceRule struct {
+	pattern *regexp.Regexp
+	run     func(ctx context.Context, v *voiceRun, m []string) (string, error)
+	// free rules capture names and text, so their words keep number words
+	free bool
+}
+
+type voiceRun struct {
+	client *wm.Client
+	op     string
+}
+
+var voiceExamples = []string{
+	"open firefox", "switch to terminal", "close window", "workspace 3", "full screen",
+	"volume 40", "louder", "mute", "pause", "next song", "play daft punk", "brightness up",
+	"scroll down", "page up", "click save", "copy", "paste", "undo", "new tab", "press control shift t",
+	"type hello there", "lock the screen", "next wallpaper", "open downloads", "open wi-fi settings",
+	"ask ryoni what is using my memory",
+}
+
+var numberWords = map[string]string{
+	"zero": "0", "one": "1", "two": "2", "three": "3", "four": "4", "five": "5", "six": "6", "seven": "7",
+	"eight": "8", "nine": "9", "ten": "10", "eleven": "11", "twelve": "12", "thirteen": "13", "fourteen": "14",
+	"fifteen": "15", "sixteen": "16", "seventeen": "17", "eighteen": "18", "nineteen": "19", "twenty": "20",
+	"thirty": "30", "forty": "40", "fifty": "50", "sixty": "60", "seventy": "70", "eighty": "80", "ninety": "90",
+	"hundred": "100",
+}
+
+// normalizeSpeech lowercases, drops punctuation and politeness, and spells
+// numbers as digits: "Hey Ryoku, set the volume to forty, please." becomes
+// "set volume to 40".
+func normalizeSpeech(text string, numbers bool) string {
+	text = strings.ToLower(text)
+	text = strings.Map(func(r rune) rune {
+		if unicode.IsLetter(r) || unicode.IsDigit(r) || r == '\'' || r == '-' || r == '+' {
+			return r
+		}
+		return ' '
+	}, text)
+	words := strings.Fields(text)
+	for i, word := range words {
+		if !numbers {
+			break
+		}
+		if digit, ok := numberWords[word]; ok {
+			words[i] = digit
+		}
+	}
+	// "forty five" is 45
+	for i := 0; numbers && i+1 < len(words); i++ {
+		tens, err1 := strconv.Atoi(words[i])
+		ones, err2 := strconv.Atoi(words[i+1])
+		if err1 == nil && err2 == nil && tens >= 20 && tens%10 == 0 && tens < 100 && ones > 0 && ones < 10 {
+			words[i] = strconv.Itoa(tens + ones)
+			words = slices.Delete(words, i+1, i+2)
+		}
+	}
+	text = " " + strings.Join(words, " ") + " "
+	for _, filler := range []string{" hey ryoku ", " ok ryoku ", " okay ryoku ", " please ", " could you ", " can you ", " would you ", " for me ", " the ", " a ", " an "} {
+		for strings.Contains(text, filler) {
+			text = strings.Replace(text, filler, " ", 1)
+		}
+	}
+	text = strings.TrimSpace(text)
+	text = strings.TrimPrefix(text, "ryoku ")
+	return strings.TrimSpace(text)
+}
+
+func (v *voiceRun) run(ctx context.Context, id string, args ...string) (string, error) {
+	v.op = id
+	var out strings.Builder
+	encoder := json.NewEncoder(&out)
+	err := runOperation(ctx, encoder, v.client, "run", append([]string{"--confirm", id}, args...))
+	return out.String(), err
+}
+
+func say(format string, args ...any) func(context.Context, *voiceRun, []string) (string, error) {
+	return func(context.Context, *voiceRun, []string) (string, error) { return fmt.Sprintf(format, args...), nil }
+}
+
+func keys(chord, reply string) func(context.Context, *voiceRun, []string) (string, error) {
+	return func(ctx context.Context, v *voiceRun, _ []string) (string, error) {
+		v.op = "keyboard.key"
+		return reply, pressKey(ctx, chord, 1)
+	}
+}
+
+func media(command, reply string) func(context.Context, *voiceRun, []string) (string, error) {
+	return func(ctx context.Context, v *voiceRun, _ []string) (string, error) {
+		v.op = "media." + command
+		if out, err := exec.CommandContext(ctx, "playerctl", command).CombinedOutput(); err != nil {
+			return "", fmt.Errorf("nothing is playing: %s", strings.TrimSpace(string(out)))
+		}
+		return reply, nil
+	}
+}
+
+func wheel(notches int) error {
+	c, _, err := openPointer("")
+	if err != nil {
+		return err
+	}
+	defer c.close()
+	if err := c.scroll(axisVertical, int32(notches)); err != nil {
+		return err
+	}
+	return c.roundtrip()
+}
+
+func currentVolume(ctx context.Context) (int, error) {
+	out, err := exec.CommandContext(ctx, "wpctl", "get-volume", "@DEFAULT_AUDIO_SINK@").Output()
+	if err != nil {
+		return 0, errors.New("the sound output is not reachable")
+	}
+	fields := strings.Fields(string(out))
+	if len(fields) < 2 {
+		return 0, errors.New("the sound output gave no volume")
+	}
+	level, err := strconv.ParseFloat(fields[1], 64)
+	return int(level*100 + 0.5), err
+}
+
+func setVolume(ctx context.Context, v *voiceRun, level int) (string, error) {
+	level = min(max(level, 0), 100)
+	if _, err := v.run(ctx, "audio.volume", strconv.Itoa(level)); err != nil {
+		return "", err
+	}
+	return fmt.Sprintf("Volume %d%%", level), nil
+}
+
+func stepVolume(delta int) func(context.Context, *voiceRun, []string) (string, error) {
+	return func(ctx context.Context, v *voiceRun, _ []string) (string, error) {
+		level, err := currentVolume(ctx)
+		if err != nil {
+			return "", err
+		}
+		return setVolume(ctx, v, level+delta)
+	}
+}
+
+// bestMatch scores labels against spoken words: whole label, start, every word.
+func bestMatch(spoken string, labels []string) int {
+	best, bestScore := -1, 0
+	words := strings.Fields(spoken)
+	for i, label := range labels {
+		label = strings.ToLower(label)
+		score := 0
+		switch {
+		case label == spoken:
+			score = 100
+		case strings.HasPrefix(label, spoken):
+			score = 80
+		case strings.Contains(label, spoken):
+			score = 60
+		default:
+			hits := 0
+			for _, w := range words {
+				if strings.Contains(label, w) {
+					hits++
+				}
+			}
+			if hits == len(words) && hits > 0 {
+				score = 40
+			}
+		}
+		if score > bestScore {
+			best, bestScore = i, score
+		}
+	}
+	return best
+}
+
+func defaultApp(ctx context.Context, kind string) string {
+	var out []byte
+	switch kind {
+	case "browser", "web browser", "internet":
+		out, _ = exec.CommandContext(ctx, "xdg-settings", "get", "default-web-browser").Output()
+	case "files", "file manager", "file browser":
+		out, _ = exec.CommandContext(ctx, "xdg-mime", "query", "default", "inode/directory").Output()
+	}
+	return strings.TrimSpace(string(out))
+}
+
+var userFolders = map[string]string{
+	"downloads": "DOWNLOAD", "documents": "DOCUMENTS", "pictures": "PICTURES", "photos": "PICTURES",
+	"music": "MUSIC", "videos": "VIDEOS", "desktop": "DESKTOP", "home": "", "home folder": "",
+}
+
+func openThing(ctx context.Context, v *voiceRun, m []string) (string, error) {
+	target := strings.TrimSuffix(strings.TrimPrefix(m[2], "my "), " folder")
+	if target == "settings" || target == "preferences" {
+		_, err := v.run(ctx, "shell.settings", "home")
+		return "Opening Settings", err
+	}
+	if page, ok := strings.CutSuffix(target, " settings"); ok {
+		id := settingsPage(page)
+		_, err := v.run(ctx, "shell.settings", id)
+		return "Opening " + page + " settings", err
+	}
+	if folder, ok := userFolders[target]; ok {
+		path, _ := os.UserHomeDir()
+		if folder != "" {
+			if out, err := exec.CommandContext(ctx, "xdg-user-dir", folder).Output(); err == nil {
+				path = strings.TrimSpace(string(out))
+			}
+		}
+		v.op = "folder.open"
+		if err := exec.Command("xdg-open", path).Start(); err != nil {
+			return "", err
+		}
+		return "Opening " + filepath.Base(path), nil
+	}
+	if target == "launcher" || target == "apps" || target == "app launcher" {
+		_, err := v.run(ctx, "shell.launcher")
+		return "Opening the launcher", err
+	}
+	apps, err := desktopApps()
+	if err != nil {
+		return "", err
+	}
+	if id := defaultApp(ctx, target); id != "" {
+		for _, app := range apps {
+			if app.ID == id {
+				_, err := v.run(ctx, "app.launch", app.ID)
+				return "Opening " + app.Name, err
+			}
+		}
+	}
+	names := make([]string, len(apps))
+	for i, app := range apps {
+		names[i] = app.Name
+	}
+	index := bestMatch(target, names)
+	if index < 0 {
+		return "", fmt.Errorf("no app called %s", target)
+	}
+	if _, err := v.run(ctx, "app.launch", apps[index].ID); err != nil {
+		return "", err
+	}
+	return "Opening " + apps[index].Name, nil
+}
+
+var settingsPages = map[string]string{
+	"wi-fi": "wifi", "wifi": "wifi", "wireless": "wifi", "bluetooth": "bluetooth", "display": "displays",
+	"displays": "displays", "screen": "displays", "sound": "sounds", "audio": "sounds", "power": "power",
+	"battery": "power", "keyboard": "keyboard", "shortcuts": "shortcuts", "mouse": "mouse-touchpad",
+	"touchpad": "mouse-touchpad", "voice": "voice-typing", "voice typing": "voice-typing", "update": "updates",
+	"updates": "updates", "notification": "notifications", "notifications": "notifications", "network": "wifi",
+	"style": "style", "appearance": "style", "lock screen": "lock-screen", "phone": "phone", "time": "time-language",
+	"language": "time-language", "users": "users", "apps": "installed-apps", "startup": "startup-apps",
+}
+
+func settingsPage(spoken string) string {
+	if id, ok := settingsPages[spoken]; ok {
+		return id
+	}
+	return "home"
+}
+
+func focusWindow(ctx context.Context, v *voiceRun, m []string) (string, error) {
+	target := m[2]
+	state, err := v.client.StateContext(ctx)
+	if err != nil {
+		return "", err
+	}
+	if n, err := strconv.Atoi(strings.TrimPrefix(strings.TrimPrefix(target, "workspace "), "desktop ")); err == nil {
+		focused := ""
+		for _, o := range state.Outputs {
+			if o.Focused {
+				focused = o.Name
+			}
+		}
+		for _, space := range state.Workspaces {
+			if (space.Index == n && (space.Output == focused || focused == "")) || space.Name == strconv.Itoa(n) {
+				_, err := v.run(ctx, "workspace.focus", space.ID)
+				return fmt.Sprintf("Workspace %d", n), err
+			}
+		}
+		return "", fmt.Errorf("there is no workspace %d", n)
+	}
+	labels := make([]string, len(state.Windows))
+	for i, w := range state.Windows {
+		labels[i] = w.AppID + " " + w.Title
+	}
+	index := bestMatch(target, labels)
+	if index < 0 {
+		return openThing(ctx, v, []string{"", "open", target})
+	}
+	window := state.Windows[index]
+	if _, err := v.run(ctx, "window.focus", window.ID); err != nil {
+		return "", err
+	}
+	return "Switched to " + cleanLabel(window.Title), nil
+}
+
+func focusedWindowID(ctx context.Context, v *voiceRun) (string, error) {
+	window, err := targetWindow(ctx, v.client, "")
+	return window.ID, err
+}
+
+func onFocused(id, reply string, extra ...string) func(context.Context, *voiceRun, []string) (string, error) {
+	return func(ctx context.Context, v *voiceRun, _ []string) (string, error) {
+		window, err := focusedWindowID(ctx, v)
+		if err != nil {
+			return "", err
+		}
+		_, err = v.run(ctx, id, append([]string{window}, extra...)...)
+		return reply, err
+	}
+}
+
+func closeWindow(ctx context.Context, v *voiceRun, m []string) (string, error) {
+	target := m[2]
+	if target == "" || target == "window" || target == "this" || target == "this window" || target == "app" || target == "this app" {
+		window, err := targetWindow(ctx, v.client, "")
+		if err != nil {
+			return "", err
+		}
+		_, err = v.run(ctx, "window.close", window.ID)
+		return "Closed " + cleanLabel(window.Title), err
+	}
+	state, err := v.client.StateContext(ctx)
+	if err != nil {
+		return "", err
+	}
+	labels := make([]string, len(state.Windows))
+	for i, w := range state.Windows {
+		labels[i] = w.AppID + " " + w.Title
+	}
+	index := bestMatch(target, labels)
+	if index < 0 {
+		return "", fmt.Errorf("no open window matches %s", target)
+	}
+	_, err = v.run(ctx, "window.close", state.Windows[index].ID)
+	return "Closed " + cleanLabel(state.Windows[index].Title), err
+}
+
+func clickLabel(ctx context.Context, v *voiceRun, m []string) (string, error) {
+	snap, err := snapshotUI(ctx, v.client, "")
+	if err != nil {
+		return "", err
+	}
+	labels := make([]string, len(snap.Elements))
+	for i, el := range snap.Elements {
+		labels[i] = el.Name
+	}
+	index := bestMatch(m[1], labels)
+	v.op = "ui.click"
+	if index < 0 {
+		ref, label := decideControl(ctx, m[1], snap)
+		if ref == "" {
+			return "", fmt.Errorf("nothing called %s here", m[1])
+		}
+		if _, err := actOnElement(ctx, "click", ref, ""); err != nil {
+			return "", err
+		}
+		return "Clicked " + label, nil
+	}
+	if _, err := actOnElement(ctx, "click", snap.Elements[index].Ref, ""); err != nil {
+		return "", err
+	}
+	return "Clicked " + snap.Elements[index].Name, nil
+}
+
+// spokenChord turns "control shift t" or "alt f four" into ctrl+shift+t.
+func spokenChord(words string) string {
+	replacer := strings.NewReplacer("control", "ctrl", "page up", "pageup", "page down", "pagedown", "back space", "backspace", "escape", "esc")
+	parts := strings.Fields(replacer.Replace(words))
+	for i := 0; i+1 < len(parts); i++ {
+		if parts[i] == "f" {
+			if _, err := strconv.Atoi(parts[i+1]); err == nil {
+				parts[i] += parts[i+1]
+				parts = slices.Delete(parts, i+1, i+2)
+			}
+		}
+	}
+	return strings.Join(parts, "+")
+}
+
+func pressSpoken(ctx context.Context, v *voiceRun, m []string) (string, error) {
+	repeat := 1
+	if m[3] != "" {
+		repeat, _ = strconv.Atoi(m[3])
+	}
+	chord := spokenChord(m[1])
+	v.op = "keyboard.key"
+	if err := pressKey(ctx, chord, max(1, min(repeat, 50))); err != nil {
+		return "", err
+	}
+	return "Pressed " + chord, nil
+}
+
+var voiceRules = []voiceRule{
+	{pattern: regexp.MustCompile(`^(what can i say|help|voice commands|show commands)$`), run: say("Try: %s.", strings.Join(voiceExamples[:12], ", "))},
+	{pattern: regexp.MustCompile(`^(cancel|never ?mind|nothing|stop listening)$`), run: say("Okay")},
+	{pattern: regexp.MustCompile(`^(?:ask )?ryoni (.+)$`), free: true},
+	{pattern: regexp.MustCompile(`^new tab$`), run: keys("ctrl+t", "New tab")},
+	{pattern: regexp.MustCompile(`^close tab$`), run: keys("ctrl+w", "Closed the tab")},
+	{pattern: regexp.MustCompile(`^(reopen|restore) tab$`), run: keys("ctrl+shift+t", "Reopened the tab")},
+	{pattern: regexp.MustCompile(`^next tab$`), run: keys("ctrl+tab", "Next tab")},
+	{pattern: regexp.MustCompile(`^previous tab$`), run: keys("ctrl+shift+tab", "Previous tab")},
+	{pattern: regexp.MustCompile(`^(?:go to |scroll to )?(top|bottom)$`), run: func(ctx context.Context, v *voiceRun, m []string) (string, error) {
+		if m[1] == "top" {
+			return keys("ctrl+home", "Top")(ctx, v, m)
+		}
+		return keys("ctrl+end", "Bottom")(ctx, v, m)
+	}},
+	{pattern: regexp.MustCompile(`^(go back|back)$`), run: keys("alt+left", "Back")},
+	{pattern: regexp.MustCompile(`^(go forward|forward)$`), run: keys("alt+right", "Forward")},
+	{pattern: regexp.MustCompile(`^(?:type|write) (.+)$`), free: true, run: func(ctx context.Context, v *voiceRun, m []string) (string, error) {
+		v.op = "keyboard.type"
+		return "Typed", typeText(ctx, m[1])
+	}},
+	{pattern: regexp.MustCompile(`^find (.+)$`), free: true, run: func(ctx context.Context, v *voiceRun, m []string) (string, error) {
+		if err := pressKey(ctx, "ctrl+f", 1); err != nil {
+			return "", err
+		}
+		time.Sleep(150 * time.Millisecond)
+		v.op = "keyboard.type"
+		return "Finding " + m[1], typeText(ctx, m[1])
+	}},
+	{pattern: regexp.MustCompile(`^(?:workspace|desktop) (\d+)$`), run: func(ctx context.Context, v *voiceRun, m []string) (string, error) {
+		return focusWindow(ctx, v, []string{m[0], "", "workspace " + m[1]})
+	}},
+	{pattern: regexp.MustCompile(`^(open|launch|start|run|show) (.+)$`), free: true, run: openThing},
+	{pattern: regexp.MustCompile(`^(switch to|go to|focus|bring up) (.+)$`), free: true, run: focusWindow},
+	{pattern: regexp.MustCompile(`^(close|quit|exit)(?: (.+))?$`), free: true, run: closeWindow},
+	{pattern: regexp.MustCompile(`^play (.+)$`), free: true, run: func(ctx context.Context, v *voiceRun, m []string) (string, error) {
+		if m[1] == "music" {
+			return media("play", "Playing")(ctx, v, m)
+		}
+		_, err := v.run(ctx, "music.play", m[1])
+		return "Playing " + m[1], err
+	}},
+	{pattern: regexp.MustCompile(`^(?:make it |go )?(full ?screen|maximi[sz]e)(?: this| window| this window)?$`), run: onFocused("window.fullscreen", "Full screen")},
+	{pattern: regexp.MustCompile(`^float(?: this)?(?: window)?$`), run: onFocused("window.floating", "Floating", "on")},
+	{pattern: regexp.MustCompile(`^tile(?: this)?(?: window)?$`), run: onFocused("window.floating", "Tiled", "off")},
+	{pattern: regexp.MustCompile(`^(?:move|send)(?: this)?(?: window)? to (?:workspace|desktop) (\d+)$`), run: func(ctx context.Context, v *voiceRun, m []string) (string, error) {
+		window, err := focusedWindowID(ctx, v)
+		if err != nil {
+			return "", err
+		}
+		state, err := v.client.StateContext(ctx)
+		if err != nil {
+			return "", err
+		}
+		n, _ := strconv.Atoi(m[1])
+		for _, space := range state.Workspaces {
+			if space.Index == n || space.Name == m[1] {
+				_, err := v.run(ctx, "window.move", window, space.ID)
+				return "Moved to workspace " + m[1], err
+			}
+		}
+		return "", fmt.Errorf("there is no workspace %d", n)
+	}},
+	{pattern: regexp.MustCompile(`^(?:set )?volume(?: to)? (\d+)(?: percent)?$`), run: func(ctx context.Context, v *voiceRun, m []string) (string, error) {
+		n, _ := strconv.Atoi(m[1])
+		return setVolume(ctx, v, n)
+	}},
+	{pattern: regexp.MustCompile(`^(volume up|louder|turn it up|turn up|raise volume)$`), run: stepVolume(10)},
+	{pattern: regexp.MustCompile(`^(volume down|quieter|softer|turn it down|turn down|lower volume)$`), run: stepVolume(-10)},
+	{pattern: regexp.MustCompile(`^(very loud|max volume|full volume)$`), run: stepVolume(200)},
+	{pattern: regexp.MustCompile(`^(mute|silence)(?: sound| audio| volume)?$`), run: func(ctx context.Context, v *voiceRun, _ []string) (string, error) {
+		_, err := v.run(ctx, "audio.mute", "on")
+		return "Muted", err
+	}},
+	{pattern: regexp.MustCompile(`^unmute(?: sound| audio| volume)?$`), run: func(ctx context.Context, v *voiceRun, _ []string) (string, error) {
+		_, err := v.run(ctx, "audio.mute", "off")
+		return "Sound on", err
+	}},
+	{pattern: regexp.MustCompile(`^(play|resume)(?: music)?$`), run: media("play", "Playing")},
+	{pattern: regexp.MustCompile(`^(pause|stop)(?: music| song)?$`), run: media("pause", "Paused")},
+	{pattern: regexp.MustCompile(`^(next|skip)(?: song| track)?$`), run: media("next", "Next song")},
+	{pattern: regexp.MustCompile(`^previous(?: song| track)?$`), run: media("previous", "Previous song")},
+	{pattern: regexp.MustCompile(`^(brightness up|brighter)$`), run: func(ctx context.Context, v *voiceRun, _ []string) (string, error) {
+		_, err := v.run(ctx, "brightness.step", "up")
+		return "Brighter", err
+	}},
+	{pattern: regexp.MustCompile(`^(brightness down|dimmer|darker)$`), run: func(ctx context.Context, v *voiceRun, _ []string) (string, error) {
+		_, err := v.run(ctx, "brightness.step", "down")
+		return "Dimmer", err
+	}},
+	{pattern: regexp.MustCompile(`^lock(?: screen| computer)?$`), run: func(ctx context.Context, v *voiceRun, _ []string) (string, error) {
+		_, err := v.run(ctx, "session.lock")
+		return "Locked", err
+	}},
+	{pattern: regexp.MustCompile(`^(?:next|new|change)(?: the)? wallpaper$`), run: func(ctx context.Context, v *voiceRun, _ []string) (string, error) {
+		_, err := v.run(ctx, "wallpaper.next")
+		return "New wallpaper", err
+	}},
+	{pattern: regexp.MustCompile(`^(?:wi-?fi|wireless) (on|off)$`), run: func(ctx context.Context, v *voiceRun, m []string) (string, error) {
+		_, err := v.run(ctx, "network.wifi", m[1])
+		return "Wi-Fi " + m[1], err
+	}},
+	{pattern: regexp.MustCompile(`^(power saver|balanced|performance)(?: mode)?$`), run: func(ctx context.Context, v *voiceRun, m []string) (string, error) {
+		_, err := v.run(ctx, "power.profile", strings.ReplaceAll(m[1], " ", "-"))
+		return strings.ToUpper(m[1][:1]) + m[1][1:], err
+	}},
+	{pattern: regexp.MustCompile(`^scroll (up|down)(?: (\d+))?$`), run: func(ctx context.Context, v *voiceRun, m []string) (string, error) {
+		n := 5
+		if m[2] != "" {
+			n, _ = strconv.Atoi(m[2])
+		}
+		if m[1] == "up" {
+			n = -n
+		}
+		v.op = "pointer.scroll"
+		return "Scrolled " + m[1], wheel(n)
+	}},
+	{pattern: regexp.MustCompile(`^page (up|down)$`), run: func(ctx context.Context, v *voiceRun, m []string) (string, error) {
+		return keys("page"+m[1], "Page "+m[1])(ctx, v, m)
+	}},
+	{pattern: regexp.MustCompile(`^copy(?: that| this)?$`), run: keys("ctrl+c", "Copied")},
+	{pattern: regexp.MustCompile(`^paste(?: that| it)?$`), run: keys("ctrl+v", "Pasted")},
+	{pattern: regexp.MustCompile(`^cut(?: that| this)?$`), run: keys("ctrl+x", "Cut")},
+	{pattern: regexp.MustCompile(`^(undo|undo that|scratch that)$`), run: keys("ctrl+z", "Undone")},
+	{pattern: regexp.MustCompile(`^redo$`), run: keys("ctrl+shift+z", "Redone")},
+	{pattern: regexp.MustCompile(`^select all$`), run: keys("ctrl+a", "Selected all")},
+	{pattern: regexp.MustCompile(`^save(?: this| file)?$`), run: keys("ctrl+s", "Saved")},
+	{pattern: regexp.MustCompile(`^(reload|refresh)(?: page)?$`), run: keys("f5", "Reloaded")},
+	{pattern: regexp.MustCompile(`^new line$`), run: keys("enter", "New line")},
+	{pattern: regexp.MustCompile(`^press (.+?)(?: (\d+) times| (twice))?$`), run: func(ctx context.Context, v *voiceRun, m []string) (string, error) {
+		times := m[2]
+		if m[3] != "" {
+			times = "2"
+		}
+		return pressSpoken(ctx, v, []string{m[0], m[1], "", times})
+	}},
+	{pattern: regexp.MustCompile(`^(?:click|press|tap|select) (.+)$`), free: true, run: clickLabel},
+}
+
+// handleVoice runs what was heard and says what happened. Ryoni gets the
+// words, as heard, when no rule fits.
+func handleVoice(ctx context.Context, heard string, askRyoni bool) voiceResult {
+	result := voiceResult{Heard: strings.TrimSpace(heard)}
+	if normalizeSpeech(heard, false) == "" {
+		result.Reply = "I didn't hear anything."
+		return result
+	}
+	ownerSpeaking = true
+	defer func() { ownerSpeaking = false }()
+	run := &voiceRun{client: wm.Open()}
+	rule, m, ok := findVoiceRule(heard)
+	if ok && rule.run == nil {
+		return ryoniAnswer(ctx, result, m[1])
+	}
+	if !ok {
+		// a paraphrase may still mean a known command
+		if phrase := decideCommand(ctx, result.Heard); phrase != "" {
+			rule, m, ok = findVoiceRule(phrase)
+			ok = ok && rule.run != nil
+		}
+	}
+	if ok {
+		reply, err := rule.run(ctx, run, m)
+		result.Operation = run.op
+		if err != nil {
+			result.Reply = sentence(err.Error())
+			return result
+		}
+		result.OK, result.Reply = true, reply
+		return result
+	}
+	if askRyoni {
+		return ryoniAnswer(ctx, result, result.Heard)
+	}
+	result.Reply = "I didn't catch a command. Say \"what can I say\" for ideas."
+	return result
+}
+
+// findVoiceRule picks the first rule the words fit and its captures.
+func findVoiceRule(heard string) (voiceRule, []string, bool) {
+	words, plain := normalizeSpeech(heard, true), normalizeSpeech(heard, false)
+	for _, rule := range voiceRules {
+		m := rule.pattern.FindStringSubmatch(words)
+		if m == nil {
+			continue
+		}
+		if rule.free {
+			if named := rule.pattern.FindStringSubmatch(plain); named != nil {
+				m = named
+			}
+			// dictated text keeps its own case, punctuation and small words
+			if said := spokenAfter(heard, m); said != "" {
+				m[len(m)-1] = said
+			}
+		}
+		return rule, m, true
+	}
+	return voiceRule{}, nil, false
+}
+
+// spokenAfter returns the words as heard after the command's lead word, for
+// type, write, find and ryoni, which pass the rest on unchanged.
+func spokenAfter(heard string, m []string) string {
+	lead := strings.Fields(m[0])
+	if len(lead) == 0 || !slices.Contains([]string{"type", "write", "find", "ryoni", "ask"}, lead[0]) {
+		return ""
+	}
+	if lead[0] == "ask" && len(lead) > 1 {
+		lead = lead[1:]
+	}
+	lower := strings.ToLower(heard)
+	at := strings.Index(lower, lead[0])
+	if at < 0 {
+		return ""
+	}
+	return strings.TrimLeft(heard[at+len(lead[0]):], " ,.:;!?")
+}
+
+func sentence(text string) string {
+	text = strings.TrimSpace(text)
+	if text == "" {
+		return text
+	}
+	text = strings.ToUpper(text[:1]) + text[1:]
+	if !strings.HasSuffix(text, ".") {
+		text += "."
+	}
+	return text
+}
+
+// ryoniAnswer hands the request to Ryoni's Controller and waits for its reply.
+func ryoniAnswer(ctx context.Context, result voiceResult, request string) voiceResult {
+	result.Operation = "ryoni.ask"
+	engine, err := exec.LookPath("ryoku-ryoni-engine")
+	if err != nil {
+		result.Reply = "I didn't catch a command. Install Ryoni from Ryoku Settings › Ryoku apps to ask anything."
+		return result
+	}
+	rpc := func(body map[string]string) (map[string]any, error) {
+		payload, _ := json.Marshal(body)
+		cmd := exec.CommandContext(ctx, engine, "rpc")
+		cmd.Stdin = strings.NewReader(string(payload))
+		var stderr strings.Builder
+		cmd.Stderr = &stderr
+		out, err := cmd.Output()
+		if err != nil {
+			if said := strings.TrimSpace(stderr.String()); said != "" {
+				return nil, errors.New(said)
+			}
+			return nil, err
+		}
+		reply := map[string]any{}
+		return reply, json.Unmarshal(out, &reply)
+	}
+	started, err := rpc(map[string]string{"op": "voice-ask", "text": request})
+	if err != nil {
+		if strings.Contains(err.Error(), "Unknown Ryoni operation") {
+			result.Reply = "Update Ryoni to ask it by voice."
+		} else {
+			result.Reply = sentence(err.Error())
+		}
+		return result
+	}
+	thread, _ := started["threadId"].(string)
+	message, _ := started["messageId"].(string)
+	result.Thread = thread
+	if started["botTurnBusy"] != nil || message == "" {
+		result.Reply = "Ryoni is still answering your last request."
+		return result
+	}
+	deadline := time.Now().Add(3 * time.Minute)
+	for time.Now().Before(deadline) && ctx.Err() == nil {
+		time.Sleep(1200 * time.Millisecond)
+		state, err := rpc(map[string]string{"op": "voice-reply", "threadId": thread, "messageId": message})
+		if err != nil {
+			continue
+		}
+		answer, _ := state["voiceReply"].(map[string]any)
+		if done, _ := answer["done"].(bool); !done {
+			continue
+		}
+		text, _ := answer["text"].(string)
+		failed, _ := answer["failed"].(bool)
+		result.OK = !failed
+		result.Reply = strings.TrimSpace(text)
+		if result.Reply == "" {
+			result.Reply = "Ryoni finished. The answer is in Ryoni."
+		}
+		return result
+	}
+	result.Reply = "Ryoni is still working. The answer will be in Ryoni."
+	return result
+}
+
+func voiceAsksRyoni() bool {
+	home := os.Getenv("XDG_CONFIG_HOME")
+	if home == "" {
+		user, _ := os.UserHomeDir()
+		home = filepath.Join(user, ".config")
+	}
+	file, err := os.Open(filepath.Join(home, "ryoku", "dictation.conf"))
+	if err != nil {
+		return true
+	}
+	defer file.Close()
+	ask := true
+	scanner := bufio.NewScanner(file)
+	for scanner.Scan() {
+		key, value, ok := strings.Cut(scanner.Text(), "=")
+		if ok && strings.TrimSpace(key) == "ask_ryoni" {
+			ask = strings.TrimSpace(value) != "false"
+		}
+	}
+	return ask
+}
+
+func runVoice(args []string, out io.Writer) error {
+	asJSON := len(args) > 0 && args[0] == "--json"
+	if asJSON {
+		args = args[1:]
+	}
+	if len(args) > 0 && args[0] == "--" {
+		args = args[1:]
+	}
+	if len(args) == 0 {
+		_, err := fmt.Fprintf(out, "Usage: ryoku agent voice [--json] <words>\nTry: %s\n", strings.Join(voiceExamples, "; "))
+		return err
+	}
+	heard := strings.Join(args, " ")
+	if len(heard) > 2000 {
+		return errors.New("that is too long for a voice command")
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), 4*time.Minute)
+	defer cancel()
+	result := handleVoice(ctx, heard, voiceAsksRyoni())
+	if asJSON {
+		encoder := json.NewEncoder(out)
+		encoder.SetEscapeHTML(false)
+		return encoder.Encode(result)
+	}
+	_, err := fmt.Fprintln(out, result.Reply)
+	return err
+}

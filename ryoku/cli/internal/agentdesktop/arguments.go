@@ -19,6 +19,7 @@ var (
 	desktopID  = regexp.MustCompile(`^[a-zA-Z0-9][a-zA-Z0-9_.-]{0,190}\.desktop$`)
 	appID      = regexp.MustCompile(`^[a-zA-Z0-9][a-zA-Z0-9_.-]{0,190}$`)
 	targetName = regexp.MustCompile(`^[a-zA-Z0-9][a-zA-Z0-9_.:@+-]{0,190}$`)
+	elementRef = regexp.MustCompile(`^e[0-9]{1,4}$`)
 	identifier = regexp.MustCompile(`^[a-zA-Z0-9][a-zA-Z0-9_.-]{0,79}(/[a-zA-Z0-9][a-zA-Z0-9_.-]{0,79})?$`)
 )
 
@@ -185,6 +186,24 @@ func resolveParameter(param parameter, value string, state wm.Snapshot) (string,
 		if !identifier.MatchString(value) {
 			return "", "", fmt.Errorf("enter a valid desktop identifier")
 		}
+	case "count":
+		n, err := strconv.Atoi(value)
+		if err != nil || n < 1 || n > 50 {
+			return "", "", fmt.Errorf("enter a count from 1 to 50")
+		}
+		return strconv.Itoa(n), "", nil
+	case "keys":
+		if len(value) > 64 {
+			return "", "", fmt.Errorf("a shortcut is at most 64 characters")
+		}
+		return value, value, nil
+	case "element":
+		if !elementRef.MatchString(value) {
+			return "", "", fmt.Errorf("use a ref such as e12 from ui.snapshot")
+		}
+		return value, value, nil
+	case "text":
+		return value, "", nil
 	case "query":
 		query := strings.TrimSpace(value)
 		if query == "" || len(query) > 240 {

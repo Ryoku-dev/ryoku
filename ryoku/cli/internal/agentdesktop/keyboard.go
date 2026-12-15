@@ -1,0 +1,141 @@
+package agentdesktop
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"os/exec"
+	"slices"
+	"strings"
+	"unicode/utf8"
+)
+
+// Keys and text go to the focused window through wtype, the virtual keyboard
+// voice typing already ships with. Super chords belong to the desktop, so an
+// agent asks for the matching operation instead of pressing them.
+
+var keyNames = map[string]string{
+	"enter": "Return", "return": "Return", "esc": "Escape", "escape": "Escape", "tab": "Tab",
+	"backspace": "BackSpace", "delete": "Delete", "del": "Delete", "insert": "Insert", "space": "space",
+	"up": "Up", "down": "Down", "left": "Left", "right": "Right", "arrowup": "Up", "arrowdown": "Down",
+	"arrowleft": "Left", "arrowright": "Right", "home": "Home", "end": "End", "pageup": "Page_Up",
+	"page_up": "Page_Up", "pagedown": "Page_Down", "page_down": "Page_Down", "menu": "Menu",
+	"plus": "plus", "minus": "minus", "comma": "comma", "period": "period", "slash": "slash",
+	"printscreen": "Print", "print": "Print",
+}
+
+var modifierAliases = map[string]string{
+	"ctrl": "ctrl", "control": "ctrl", "shift": "shift", "alt": "alt", "option": "alt",
+	"super": "logo", "win": "logo", "meta": "logo", "logo": "logo", "cmd": "logo", "command": "logo",
+}
+
+// parseCombo reads "ctrl+shift+t", "Ctrl+S" or OpenAI's ["CTRL","A"] joined by +.
+func parseCombo(combo string) ([]string, string, error) {
+	parts := strings.Split(strings.TrimSpace(combo), "+")
+	if combo == "+" || strings.HasSuffix(combo, "++") {
+		parts = append(parts[:len(parts)-2], "plus")
+	}
+	var mods []string
+	for _, part := range parts[:len(parts)-1] {
+		mod, ok := modifierAliases[strings.ToLower(strings.TrimSpace(part))]
+		if !ok {
+			return nil, "", fmt.Errorf("%q is not a modifier; use ctrl, shift or alt", part)
+		}
+		if mod == "logo" {
+			return nil, "", errors.New("Super shortcuts control the desktop. Use a ryoku agent operation for that instead")
+		}
+		if !slices.Contains(mods, mod) {
+			mods = append(mods, mod)
+		}
+	}
+	raw := strings.TrimSpace(parts[len(parts)-1])
+	lower := strings.ToLower(raw)
+	if raw == "" {
+		return nil, "", errors.New("name a key, such as ctrl+s or enter")
+	}
+	if _, isMod := modifierAliases[lower]; isMod {
+		return nil, "", errors.New("press a key with the modifier, such as ctrl+s")
+	}
+	key := raw
+	switch {
+	case keyNames[lower] != "":
+		key = keyNames[lower]
+	case len(lower) >= 2 && lower[0] == 'f' && strings.Trim(lower[1:], "0123456789") == "":
+		key = strings.ToUpper(lower)
+	case utf8.RuneCountInString(raw) == 1:
+		key = raw
+		if len(mods) > 0 {
+			key = strings.ToLower(raw)
+		}
+	}
+	if slices.Contains(mods, "ctrl") && slices.Contains(mods, "alt") &&
+		(key == "Delete" || key == "BackSpace" || strings.HasPrefix(key, "F")) {
+		return nil, "", errors.New("that chord switches terminals or ends the session and is not available to agents")
+	}
+	return mods, key, nil
+}
+
+// pressKey sends one chord, repeat times.
+func pressKey(ctx context.Context, combo string, repeat int) error {
+	if err := allowComputer(true); err != nil {
+		return err
+	}
+	if repeat < 1 || repeat > 50 {
+		return errors.New("repeat must be 1 to 50")
+	}
+	mods, key, err := parseCombo(combo)
+	if err != nil {
+		return err
+	}
+	var args []string
+	for _, mod := range mods {
+		args = append(args, "-M", mod)
+	}
+	for range repeat {
+		args = append(args, "-k", key)
+	}
+	for _, mod := range slices.Backward(mods) {
+		args = append(args, "-m", mod)
+	}
+	return runWtype(ctx, args, "")
+}
+
+// typeText types text into the focused window, read on stdin so it never
+// shows in a process list.
+func typeText(ctx context.Context, text string) error {
+	if err := allowComputer(true); err != nil {
+		return err
+	}
+	if text == "" || len(text) > 20000 || !utf8.ValidString(text) {
+		return errors.New("type needs 1 to 20000 bytes of UTF-8 text")
+	}
+	return runWtype(ctx, []string{"-d", "2", "-"}, text)
+}
+
+func runWtype(ctx context.Context, args []string, stdin string) error {
+	cmd := exec.CommandContext(ctx, "wtype", args...)
+	if stdin != "" {
+		cmd.Stdin = strings.NewReader(stdin)
+	}
+	if out, err := cmd.CombinedOutput(); err != nil {
+		return fmt.Errorf("the keyboard could not type: %s", strings.TrimSpace(string(out)+" "+err.Error()))
+	}
+	return nil
+}
+
+func holdModifiers(names []string) (func(), error) {
+	if len(names) == 0 {
+		return func() {}, nil
+	}
+	var mods []string
+	for _, name := range names {
+		mod, ok := modifierAliases[strings.ToLower(strings.TrimSpace(name))]
+		if !ok || mod == "logo" {
+			return nil, fmt.Errorf("hold ctrl, shift or alt, not %q", name)
+		}
+		if !slices.Contains(mods, mod) {
+			mods = append(mods, mod)
+		}
+	}
+	return openModifierKeyboard(mods)
+}

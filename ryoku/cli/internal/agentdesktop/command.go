@@ -7,6 +7,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"os"
 	"os/exec"
 	"slices"
 	"strings"
@@ -41,8 +42,30 @@ func Run(args []string, out io.Writer) error {
 			"       ryoku agent search <command or app>\n"+
 			"       ryoku agent preview <operation> [args...]\n"+
 			"       ryoku agent run [--confirm] <operation> [args...]\n"+
-			"       ryoku agent prompt|skill|hook\n")
+			"       ryoku agent prompt|skill|hook\n"+
+			"       ryoku agent mcp                       serve every tool over MCP on stdio\n"+
+			"       ryoku agent setup <harness> [--write] register the MCP server with an agent\n"+
+			"       ryoku agent config get|set computer-use [true|false]\n"+
+			"       ryoku agent stop|resume               take the mouse and keyboard back, or hand them over again\n"+
+			"       ryoku agent voice [--json] <words>    run a spoken command\n"+
+			"       ryoku agent key set|clear|status typesafe [--ask]  keep a TypeSafe Jev key in the keyring\n")
 		return err
+	}
+	switch args[0] {
+	case "mcp":
+		return serveMCP(os.Stdin, out)
+	case "setup":
+		return runSetup(args[1:], out)
+	case "config":
+		return runConfig(args[1:])
+	case "stop":
+		return stopComputerUse()
+	case "resume":
+		return resumeComputerUse()
+	case "voice":
+		return runVoice(args[1:], out)
+	case "key":
+		return runAgentKey(args[1:], os.Stdin, out)
 	}
 	encoder := json.NewEncoder(out)
 	encoder.SetEscapeHTML(false)

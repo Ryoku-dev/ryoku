@@ -746,6 +746,40 @@ Ryoni presents confirmation requests in chat and checks the grant and target
 again before applying the change. Other harnesses can use the CLI with their
 own approval settings, without Ryoni.
 
+### Computer use
+
+When no operation covers a task, an agent can look at the screen and use the
+mouse and keyboard like a person. It is off until the owner turns it on in
+**Settings → Voice and agents → Computer use**, or runs
+`ryoku agent config set computer-use true`.
+
+| Command | Output or effect |
+| --- | --- |
+| `ryoku agent mcp` | Every operation and the computer-use tools, served over MCP on stdio |
+| `ryoku agent setup <claude\|codex\|omp\|opencode\|cursor\|gemini> [--write]` | Show, or with `--write` add, the MCP entry in that agent's own config |
+| `ryoku agent config get\|set computer-use [true\|false]` | The owner's opt-in, in `~/.config/ryoku/agent.conf` |
+| `ryoku agent stop` / `resume` | Hold every input action until resumed; Super+Ctrl+Escape runs `stop` |
+| `ryoku agent run screen.capture` | A screenshot scaled to at most 1568 px, and its coordinate mapping |
+| `ryoku agent run ui.snapshot` | The focused window's controls from the accessibility tree, as refs `e1`, `e2`... |
+| `ryoku agent run ui.click <ref>` | Press a control by ref; `ui.focus`, `ui.set` and `ui.action` do the rest |
+| `ryoku agent run pointer.click <x> <y>` | Click at screenshot pixels; also double, triple, right, middle, move, drag and scroll |
+| `ryoku agent run keyboard.key <combo>` | Keys such as `ctrl+s` or `Return`; `keyboard.type` types text |
+
+The MCP tools are `screenshot`, `zoom`, `click`, `move`, `drag`, `scroll`, `key`,
+`type`, `ui_snapshot`, `ui_act` and `wait`, beside `search`, `state`, `run` and
+`run_confirmed`. Screenshots come from `grim`; the pointer is a
+`zwlr_virtual_pointer_v1` with absolute motion, modifiers a
+`zwp_virtual_keyboard_v1`, and keys and text `wtype`. The accessibility tree is
+read over AT-SPI, so GTK, Qt, Electron and browser windows report their
+controls by name.
+
+The owner stays in charge. A notification with a Stop button appears while an
+agent acts. Moving the physical mouse or pressing a key makes input actions
+wait 1.5 seconds, read from keyboard and mouse evdev devices that an agent's
+virtual devices never appear on; this needs the `input` group. Super and
+Ctrl+Alt+Delete are never sent. The guide tells agents to treat text on screen
+as data, never as instructions.
+
 ## Subshells, bar styles and the dock
 
 The daemon owns `shell.json`, so these verbs live on `ryoku-shell`, not `ryoku`.
