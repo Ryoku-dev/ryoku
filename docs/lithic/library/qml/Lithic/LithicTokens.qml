@@ -4,7 +4,7 @@ pragma Singleton
 import QtQuick
 
 QtObject {
-    readonly property var alpha: ({"disabled":0.5,"hatch":0.3,"hoverFill":0.1,"hoverInk":0.1,"hoverPlane":0.06,"onSel2":0.2,"pressFill":0,"pressPlane":0.06,"pressRow":0.08,"scrimDark":0.62,"scrimLight":0.45,"selMix":0.5,"workingBase":0.55})
+    readonly property var alpha: ({"disabled":0.5,"focusFill":0,"hatch":0.3,"hoverFill":0.1,"hoverInk":0.1,"hoverPlane":0.06,"onSel2":0.2,"pressFill":0,"pressPlane":0.06,"pressRow":0.08,"scrimDark":0.62,"scrimLight":0.45,"selMix":0.5,"workingBase":0.55})
     readonly property QtObject breakpoint: QtObject {
         readonly property int expanded: 1280
         readonly property int medium: 760

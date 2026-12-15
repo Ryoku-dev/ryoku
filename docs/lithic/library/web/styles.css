@@ -158,6 +158,7 @@
   --lithic-shadow-snackbar: none;
   --lithic-shadow-tooltip: none;
   --lithic-alpha-disabled: 0.5;
+  --lithic-alpha-focus-fill: 0;
   --lithic-alpha-hatch: 0.3;
   --lithic-alpha-hover-fill: 0.1;
   --lithic-alpha-hover-ink: 0.1;
@@ -543,6 +544,7 @@
   --lithic-shadow-snackbar: 0 4px 12px rgb(0 0 0 / 0.3);
   --lithic-shadow-tooltip: none;
   --lithic-alpha-disabled: 0.38;
+  --lithic-alpha-focus-fill: 0.1;
   --lithic-alpha-hatch: 0;
   --lithic-alpha-hover-fill: 0.08;
   --lithic-alpha-hover-ink: 0.08;
@@ -928,6 +930,7 @@
   --lithic-shadow-snackbar: 0 1px 5px rgb(0 0 0 / 0.2);
   --lithic-shadow-tooltip: none;
   --lithic-alpha-disabled: 0.5;
+  --lithic-alpha-focus-fill: 0;
   --lithic-alpha-hatch: 0;
   --lithic-alpha-hover-fill: 0.1;
   --lithic-alpha-hover-ink: 0.07;
@@ -1313,6 +1316,7 @@
   --lithic-shadow-snackbar: 0 4px 16px rgb(0 0 0 / 0.2);
   --lithic-shadow-tooltip: 0 4px 8px rgb(0 0 0 / 0.2);
   --lithic-alpha-disabled: 0.4;
+  --lithic-alpha-focus-fill: 0;
   --lithic-alpha-hatch: 0;
   --lithic-alpha-hover-fill: 0.1;
   --lithic-alpha-hover-ink: 0.06;

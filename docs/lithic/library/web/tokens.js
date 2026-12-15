@@ -2,6 +2,7 @@
 export default {
   "alpha": {
     "disabled": 0.5,
+    "focusFill": 0,
     "hatch": 0.3,
     "hoverFill": 0.1,
     "hoverInk": 0.1,

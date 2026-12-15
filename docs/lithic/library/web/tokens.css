@@ -423,6 +423,7 @@
   --lithic-motion-wheel: 140ms;
   --lithic-motion-working: 900ms;
   --lithic-alpha-disabled: 0.5;
+  --lithic-alpha-focus-fill: 0;
   --lithic-alpha-hatch: 0.3;
   --lithic-alpha-hover-fill: 0.1;
   --lithic-alpha-hover-ink: 0.1;

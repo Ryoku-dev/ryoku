@@ -178,6 +178,7 @@
   },
   "alpha": {
     "disabled": 0.4,
+    "focusFill": 0,
     "hatch": 0,
     "hoverFill": 0.1,
     "hoverInk": 0.06,

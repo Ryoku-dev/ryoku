@@ -401,6 +401,7 @@ var MotionCurveTint = [4]float32{0.2, 0, 0, 1}
 
 const (
 	AlphaDisabled    float32 = 0.5
+	AlphaFocusFill   float32 = 0
 	AlphaHatch       float32 = 0.3
 	AlphaHoverFill   float32 = 0.1
 	AlphaHoverInk    float32 = 0.1

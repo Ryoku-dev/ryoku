@@ -19,6 +19,7 @@ type TypeStyle struct {
 // Alphas is the alpha group of a style file.
 type Alphas struct {
 	Disabled    float32
+	FocusFill   float32
 	Hatch       float32
 	HoverFill   float32
 	HoverInk    float32
@@ -606,6 +607,7 @@ var specs = [...]Spec{
 		Steps:   [][2]float32{},
 		Alpha: Alphas{
 			Disabled:    0.5,
+			FocusFill:   0,
 			Hatch:       0.3,
 			HoverFill:   0.1,
 			HoverInk:    0.1,
@@ -1161,6 +1163,7 @@ var specs = [...]Spec{
 		Steps:   [][2]float32{{3, 4}, {5, 8}, {8, 12}, {12, 16}, {99, 28}},
 		Alpha: Alphas{
 			Disabled:    0.38,
+			FocusFill:   0.1,
 			Hatch:       0,
 			HoverFill:   0.08,
 			HoverInk:    0.08,
@@ -1716,6 +1719,7 @@ var specs = [...]Spec{
 		Steps:   [][2]float32{{3, 6}, {5, 9}, {8, 12}, {99, 18}},
 		Alpha: Alphas{
 			Disabled:    0.5,
+			FocusFill:   0,
 			Hatch:       0,
 			HoverFill:   0.1,
 			HoverInk:    0.07,
@@ -2271,6 +2275,7 @@ var specs = [...]Spec{
 		Steps:   [][2]float32{{5, 4}, {99, 8}},
 		Alpha: Alphas{
 			Disabled:    0.4,
+			FocusFill:   0,
 			Hatch:       0,
 			HoverFill:   0.1,
 			HoverInk:    0.06,

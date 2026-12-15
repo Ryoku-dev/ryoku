@@ -33,9 +33,11 @@ CutRect {
     cutTopRight: cutTopLeft
     cutBottomLeft: last || bare ? _outer : _innerShown
     cutBottomRight: cutBottomLeft
-    fill: !acts || !(hovered || held) ? _base
-        : _base.a === 0 ? Lithic.alpha(ink, held ? Lithic.style.alpha.pressRow + Lithic.style.alpha.hoverPlane : Lithic.style.alpha.hoverPlane)
-        : Lithic.mix(_base, ink, held ? Lithic.style.alpha.pressRow : Lithic.style.alpha.hoverPlane)
+    // one state layer, the strongest: a press, else hover or keyboard focus (Material's 0.10)
+    readonly property real _layer: !acts ? 0
+        : held ? Lithic.style.alpha.pressRow + (_base.a === 0 ? Lithic.style.alpha.hoverPlane : 0)
+        : Math.max(hovered ? Lithic.style.alpha.hoverPlane : 0, focused ? Lithic.style.alpha.focusFill : 0)
+    fill: _layer <= 0 ? _base : _base.a === 0 ? Lithic.alpha(ink, _layer) : Lithic.mix(_base, ink, _layer)
     strokeColor: !bare && (look === "cards" || look === "boxed") ? Lithic.paint("cardStroke", _s) : "transparent"
     strokeWidth: LithicTokens.size.hairline
     pressInk: ink
