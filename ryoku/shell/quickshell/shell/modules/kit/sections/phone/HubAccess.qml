@@ -25,7 +25,7 @@ Column {
             { key: "controls", label: I18n.tr("Desktop controls"), detail: I18n.tr("Music, volume, wallpaper and screen lock") },
             { key: "preview", label: I18n.tr("Desktop preview"), detail: I18n.tr("Wallpaper and system stats") },
             { key: "screen", label: I18n.tr("Share desktop"), detail: I18n.tr("Let a phone request a live view. Choose a display on Ryoku each time.") },
-            { key: "mirror", phone: true, label: I18n.tr("Mirror phone"), detail: I18n.tr("Let this phone open its mirror on Ryoku. You can always start here.") },
+            { key: "mirror", phone: true, label: I18n.tr("Mirror phone"), detail: I18n.tr("Let this phone show its screen in a window on Ryoku.") },
             { key: "input", label: I18n.tr("Trackpad & keyboard"), detail: I18n.tr("Click and type in any app while this computer is unlocked") }
         ],
         [

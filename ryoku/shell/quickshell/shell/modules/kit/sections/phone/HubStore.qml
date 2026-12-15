@@ -117,7 +117,7 @@ Item {
     Timer {
         repeat: true
         running: store.shown
-        interval: store.invite || store.starting ? 1000 : 2500
+        interval: store.invite || store.starting || store.state.screenSession ? 1000 : 2500
         onTriggered: {
             if (store.invite) {
                 store.remaining = Math.max(0, Math.ceil(store.invite.expires - Date.now() / 1000));

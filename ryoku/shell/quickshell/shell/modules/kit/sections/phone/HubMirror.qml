@@ -16,6 +16,15 @@ Column {
     readonly property var peer: tools.peer || ({})
     readonly property bool ready: !!tools.adb && !!tools.scrcpy
     readonly property bool desktop: direction.currentIndex === 1
+    readonly property var session: panel.store.state.screenSession || ({})
+    readonly property string phase: session.phase || ""
+    readonly property bool fromPhone: phase === "invited" || phase === "casting"
+    readonly property bool active: !!phase && phase !== "failed"
+    readonly property bool streaming: phase === "casting" || phase === "streaming"
+    readonly property bool allowed: desktop ? panel.store.state.screen === true : phone?.mirror === true
+    readonly property string name: (panel.store.devices.find(d => d.id === session.phoneId) || phone)?.name || I18n.tr("your phone")
+    property bool advanced: false
+    readonly property bool controls: !desktop && (!phone || advanced) && !active
     readonly property bool authorized: peer.state === "ready"
     readonly property bool waiting: !!paired && paired === peer.pair && !authorized
     readonly property bool available: peer.state === "available"
@@ -34,6 +43,16 @@ Column {
     property bool manual: false
     spacing: LithicTokens.space.s4 * s
 
+    function share() {
+        if (active) {
+            panel.store.command(["screen", "stop", session.phoneId]);
+        } else if (desktop) {
+            panel.store.run("screen", ["ryoku-hub", "mobile", "screen", "choose", phoneId],
+                () => panel.closeRequested());
+        } else {
+            panel.store.command(["screen", "invite", phoneId]);
+        }
+    }
     function guidance() {
         if (waiting) return I18n.tr("Paired. Waiting for Android to connect…");
         if (authorized) return I18n.tr("Ready to mirror over Wi-Fi");
@@ -63,7 +82,7 @@ Column {
         if (manual && visible) address.forceActiveFocus();
     }
     function refresh() {
-        if (!visible || desktop || busy || poll.running) return;
+        if (!visible || !controls || busy || poll.running) return;
         poll.phone = phoneId;
         poll.command = ["ryoku-hub", "mobile", "mirror", "devices"].concat(phoneId ? [phoneId] : []);
         poll.running = true;
@@ -77,14 +96,24 @@ Column {
     }
     function reset() {
         error = "";
+        advanced = false;
         clearForm();
         paired = "";
         tools = ({});
         if (visible) Qt.callLater(refresh);
     }
+    onPhaseChanged: {
+        if (!visible || !panel.store.ready) return;
+        if (phase === "choosing" || phase === "casting") panel.closeRequested();
+    }
+    onControlsChanged: {
+        if (controls) Qt.callLater(refresh);
+        else clearForm();
+    }
     onPhoneIdChanged: if (visible) reset()
     onVisibleChanged: {
         if (visible) {
+            direction.currentIndex = active ? (fromPhone ? 0 : 1) : (phone && !phone.mirror && panel.store.state.screen ? 1 : 0);
             enter.play();
             refresh();
         } else {
@@ -97,7 +126,7 @@ Column {
 
     Timer {
         interval: 3000
-        running: root.visible && !root.desktop && root.ready && !root.busy
+        running: root.visible && root.controls && root.ready && !root.busy
         repeat: true
         onTriggered: root.refresh()
     }
@@ -108,7 +137,7 @@ Column {
         stdout: StdioCollector { id: result }
         stderr: StdioCollector { id: problem }
         onExited: status => {
-            if (!root.visible || root.busy || root.desktop) return;
+            if (!root.visible || root.busy || !root.controls) return;
             if (phone !== root.phoneId) { Qt.callLater(root.refresh); return; }
             try {
                 if (status !== 0) throw new Error();
@@ -164,7 +193,7 @@ Column {
         }
         Label { Layout.fillWidth: true; text: I18n.tr("Mirror screen"); typeRole: "sentence" }
         Plaque {
-            visible: !root.desktop
+            visible: root.controls
             text: I18n.tr("Refresh")
             glyph: "refresh"
             kind: "line"
@@ -182,51 +211,115 @@ Column {
         onActivated: { root.clearForm(); root.refresh(); }
     }
     GridLayout {
-        visible: root.desktop
+        visible: !!root.phone || root.desktop
         width: parent.width
         columns: width < 730 * root.s ? 1 : 2
         uniformCellWidths: true
-        columnSpacing: LithicTokens.space.s6 * root.s
+        columnSpacing: LithicTokens.space.s5 * root.s
         rowSpacing: columnSpacing
         Column {
             Layout.fillWidth: true
             Layout.alignment: Qt.AlignTop
             spacing: LithicTokens.space.s3 * root.s
-            Glyph { name: "desktop_windows"; size: 42; ink: Lithic.sel }
             Label {
-                width: parent.width
-                typeRole: "sentence"
-                wrapMode: Text.Wrap
-                text: I18n.tr("Use Ryoku on your phone")
+                typeRole: "section"
+                text: root.active ? I18n.tr("Current session") : I18n.tr("Screen sharing")
             }
-            Label {
+            Slab {
                 width: parent.width
-                wrapMode: Text.Wrap
-                text: I18n.tr("Open Remote → Mirror screen in Ryoku Hub. Choose Desktop to phone and start a session. Pick a display here to start sharing.")
-            }
-            Label {
-                width: parent.width
-                typeRole: "detail"
-                wrapMode: Text.Wrap
-                text: I18n.tr("Pair over LAN or Tailscale. Lock the desktop or turn off Share desktop to stop the video.")
+                tone: root.streaming ? "jade" : ""
+                Column {
+                    width: parent.width
+                    spacing: LithicTokens.space.s3 * root.s
+                    RowLayout {
+                        width: parent.width
+                        spacing: LithicTokens.space.s3 * root.s
+                        Glyph {
+                            name: root.streaming ? "cast_connected" : root.desktop ? "desktop_windows" : "smartphone"
+                            ink: root.streaming ? Lithic.jade : Lithic.sel
+                            size: 36
+                        }
+                        Label {
+                            Layout.fillWidth: true
+                            typeRole: "sentence"
+                            wrapMode: Text.Wrap
+                            text: {
+                                if (!root.phone) return I18n.tr("Pair a phone first");
+                                switch (root.phase) {
+                                case "invited": return I18n.tr("Waiting for %1").arg(root.name);
+                                case "casting": return I18n.tr("Viewing %1").arg(root.name);
+                                case "choosing": return I18n.tr("Choose a display");
+                                case "ready": return I18n.tr("Ready for %1").arg(root.name);
+                                case "streaming": return I18n.tr("Sharing with %1").arg(root.name);
+                                }
+                                return root.desktop ? I18n.tr("Share with %1").arg(root.phone.name) : I18n.tr("View %1 here").arg(root.phone.name);
+                            }
+                        }
+                    }
+                    Label {
+                        width: parent.width
+                        wrapMode: Text.Wrap
+                        ink: root.phase === "failed" && root.desktop ? Lithic.jasper : Lithic.fg2
+                        text: {
+                            if (!root.phone) return I18n.tr("Go back to Phone and scan the pairing code in Hub.");
+                            switch (root.phase) {
+                            case "invited": return I18n.tr("Open Hub on your phone and choose what to show. This request expires after a minute.");
+                            case "casting": return I18n.tr("View only. Close the phone window to stop.");
+                            case "choosing": return I18n.tr("Select a display in the window that opened on Ryoku.");
+                            case "ready": return I18n.tr("Tap View desktop in Hub within one minute.");
+                            case "streaming": return I18n.tr("Only the selected display is visible. Locking Ryoku ends the session.");
+                            case "failed": if (root.desktop) return root.session.error;
+                            }
+                            if (!root.allowed) return root.desktop ? I18n.tr("Turn on Share desktop to choose a display.") : I18n.tr("Turn on Mirror phone to request a screen from this device.");
+                            return root.desktop ? I18n.tr("Choose one display, then tap View desktop in Hub.") : I18n.tr("Open Hub on your phone to share an app or your screen. No debugging required.");
+                        }
+                    }
+                    Plaque {
+                        visible: root.active || (!!root.phone && root.allowed)
+                        width: parent.width
+                        glyph: root.active ? "close" : root.desktop ? "desktop_windows" : "cast"
+                        text: root.streaming ? I18n.tr("Stop sharing") : root.active ? I18n.tr("Cancel")
+                            : root.desktop ? I18n.tr("Choose display") : I18n.tr("Ask phone to share")
+                        busy: root.panel.store.job === "screen"
+                        enabled: root.panel.store.running && !root.panel.store.busy
+                        onClicked: root.share()
+                    }
+                }
             }
         }
         HubAccess {
+            visible: !!root.phone
             panel: root.panel
-            screenOnly: true
+            screenOnly: root.desktop
+            mirrorOnly: !root.desktop
             Layout.fillWidth: true
             Layout.alignment: Qt.AlignTop
         }
     }
+    Plaque {
+        visible: !root.desktop && !!root.phone && !root.active
+        text: root.advanced ? I18n.tr("Hide control options") : I18n.tr("Control phone with scrcpy")
+        glyph: root.advanced ? "expand_less" : "mouse"
+        kind: "line"
+        enabled: !root.busy
+        onClicked: root.advanced = !root.advanced
+    }
     Label {
-        visible: !root.desktop && !!root.error
+        visible: !!root.panel.store.error
+        width: parent.width
+        wrapMode: Text.Wrap
+        text: root.panel.store.error
+        ink: Lithic.jasper
+    }
+    Label {
+        visible: root.controls && !!root.error
         width: parent.width
         wrapMode: Text.Wrap
         text: root.error
         ink: Lithic.jasper
     }
     Slab {
-        visible: !root.desktop && !root.ready && root.tools.adb !== undefined
+        visible: root.controls && !root.ready && root.tools.adb !== undefined
         width: parent.width
         Column {
             width: parent.width
@@ -247,7 +340,7 @@ Column {
         }
     }
     GridLayout {
-        visible: !root.desktop && root.ready
+        visible: root.controls && root.ready
         width: parent.width
         columns: root.phone && width > 765 * root.s ? 2 : 1
         uniformCellWidths: true
@@ -409,12 +502,6 @@ Column {
             Layout.fillWidth: true
             Layout.alignment: Qt.AlignTop
             spacing: LithicTokens.space.s3 * root.s
-            HubAccess {
-                visible: !!root.phone
-                panel: root.panel
-                mirrorOnly: true
-                width: parent.width
-            }
             Label { typeRole: "section"; text: I18n.tr("USB and other devices") }
             Slab {
                 width: parent.width

@@ -168,9 +168,16 @@ Column {
         Plaque {
             Layout.fillWidth: true
             kind: "tonal"
-            glyph: "cast"
-            text: I18n.tr("Mirror screen")
-            onClicked: root.panel.act("mirror")
+            readonly property var session: root.store.state.screenSession
+            readonly property bool live: session?.phoneId === root.device?.id &&
+                (session?.phase === "casting" || session?.phase === "streaming")
+            glyph: live ? "stop_screen_share" : "cast"
+            text: live ? I18n.tr("Stop sharing") : I18n.tr("Mirror screen")
+            enabled: !root.store.busy
+            onClicked: {
+                if (live) root.store.command(["screen", "stop", session.phoneId]);
+                else root.panel.act("mirror");
+            }
         }
     }
 }
