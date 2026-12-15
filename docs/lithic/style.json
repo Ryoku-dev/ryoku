@@ -144,6 +144,7 @@
   },
   "look": {
     "badge": "notch",
+    "changed": "word",
     "disabled": "fade",
     "engraved": true,
     "fillShift": "ink",

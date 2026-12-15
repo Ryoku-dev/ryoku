@@ -83,6 +83,7 @@ type Corners struct {
 // Looks is the look group of a style file.
 type Looks struct {
 	Badge        string
+	Changed      string
 	Disabled     string
 	Engraved     bool
 	FillShift    string
@@ -664,6 +665,7 @@ var specs = [...]Spec{
 		},
 		Look: Looks{
 			Badge:        "notch",
+			Changed:      "word",
 			Disabled:     "fade",
 			Engraved:     true,
 			FillShift:    "ink",
@@ -1217,6 +1219,7 @@ var specs = [...]Spec{
 		},
 		Look: Looks{
 			Badge:        "dot",
+			Changed:      "dot",
 			Disabled:     "tone",
 			Engraved:     false,
 			FillShift:    "ink",
@@ -1770,6 +1773,7 @@ var specs = [...]Spec{
 		},
 		Look: Looks{
 			Badge:        "dot",
+			Changed:      "word",
 			Disabled:     "fade",
 			Engraved:     false,
 			FillShift:    "ink",
@@ -2323,6 +2327,7 @@ var specs = [...]Spec{
 		},
 		Look: Looks{
 			Badge:        "dot",
+			Changed:      "word",
 			Disabled:     "fade",
 			Engraved:     false,
 			FillShift:    "fade",

@@ -117,7 +117,20 @@ Item {
             return null;
         }
 
+        function notchIn(item) {
+            if (item.toneColor !== undefined && item.count !== undefined)
+                return item;
+            for (let index = 0; index < item.children.length; ++index) {
+                const found = notchIn(item.children[index]);
+                if (found)
+                    return found;
+            }
+            return null;
+        }
+
         function test_changedTagFollowsAWholeTitle() {
+            if (Lithic.style.look.changed !== "word")
+                skip("this style marks a change with a dot");
             const title = labelWithText(narrowChanged, narrowChanged.title);
             const tag = labelWithText(narrowChanged, "Changed");
             verify(title.lineCount > 1, "the narrow title wraps");
@@ -130,6 +143,23 @@ Item {
             fuzzyCompare(wideTag.y + wideTag.baselineOffset, wideTitle.y + wideTitle.baselineOffset, 0.5,
                          "a title that fits keeps the tag on its baseline");
             verify(wideTag.x > wideTitle.x + wideTitle.contentWidth, "after the title");
+        }
+
+        // Material's changed mark is a 6 dot in primary beside the title's first line, never the word
+        function test_aDotMarksAChange() {
+            if (Lithic.style.look.changed !== "dot")
+                skip("this style writes the word");
+            for (const row of [narrowChanged, wideChanged]) {
+                const title = labelWithText(row, row.title);
+                const dot = notchIn(row);
+                verify(!labelWithText(row, "Changed").visible, "no word beside a dot");
+                verify(dot && dot.visible, "a changed row shows its dot");
+                compare(dot.width, 6);
+                compare(dot.fill, Lithic.sel);
+                verify(dot.x >= title.x + title.contentWidth, "after the title");
+                verify(dot.x + dot.width <= dot.parent.width + 0.5, "inside the text column, even when the title wraps");
+                verify(dot.y + dot.height <= title.implicitHeight / title.lineCount + 0.5, "beside the first line");
+            }
         }
 
         function ringShows(item) {

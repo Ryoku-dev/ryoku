@@ -149,6 +149,7 @@
   },
   "look": {
     "badge": "dot",
+    "changed": "word",
     "disabled": "fade",
     "engraved": false,
     "fillShift": "ink",

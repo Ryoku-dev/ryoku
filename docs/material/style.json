@@ -150,6 +150,7 @@
   },
   "look": {
     "badge": "dot",
+    "changed": "dot",
     "disabled": "tone",
     "engraved": false,
     "fillShift": "ink",

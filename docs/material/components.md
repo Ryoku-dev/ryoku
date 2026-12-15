@@ -883,7 +883,7 @@ must differ from the page's** or the group disappears. On a `surface` page Ryoku
 
 A control takes at most half the row; past that it goes under the text. The "Changed" mark is a
 [badge](#badge) dot of 6 in `primary` beside the title, and the reset is a standard icon button XS
-(**Ryoku**). The Hub still writes the word "Changed" there; the dot is not built yet. Rows with a control do not change corner on hover unless the row itself is pressable.
+(**Ryoku**). Its style key is `look.changed: "dot"`; the other styles write the word. Rows with a control do not change corner on hover unless the row itself is pressable.
 
 **Behaviour:** one Tab stop for a list that selects, arrows to move, Home and End, Return to open,
 Space to select. A settings group is not such a list: each control is its own Tab stop.

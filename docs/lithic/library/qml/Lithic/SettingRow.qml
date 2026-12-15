@@ -246,9 +246,11 @@ T.AbstractButton {
             width: root._textWidth
             spacing: root._s.size.settingsDetailGap
 
-            // the changed tag sits beside a title that fits on one line with it, else on its own line below
+            // the changed tag sits beside a title that fits on one line with it, else on its own line below.
+            // Material marks it with a dot instead, which always fits beside the first line
             Item {
-                readonly property bool _tagInline: titleLabel.implicitWidth + LithicTokens.space.s3
+                readonly property bool _dot: root._s.look.changed === "dot"
+                readonly property bool _tagInline: _dot || titleLabel.implicitWidth + LithicTokens.space.s3
                                                    + changedMark.implicitWidth <= width
                 width: Math.max(0, parent.width - (root.stacked ? root._resetSlot : 0))
                 height: Math.max(titleLabel.height + (root.changed && !_tagInline ? changedMark.height : 0),
@@ -256,16 +258,27 @@ T.AbstractButton {
 
                 Label {
                     id: titleLabel
-                    width: Math.min(implicitWidth, parent.width)
+                    width: Math.min(implicitWidth, parent.width
+                                    - (root.changed && parent._dot ? changedDot.width + LithicTokens.space.s2 : 0))
                     text: root.text
                     typeRole: "row"
                     wrapMode: Text.Wrap
                     elide: Text.ElideNone
                 }
 
+                Notch {
+                    id: changedDot
+                    visible: root.changed && parent._dot
+                    x: titleLabel.contentWidth + LithicTokens.space.s2
+                    y: Math.round((titleLabel.implicitHeight / Math.max(1, titleLabel.lineCount) - height) / 2)
+                    fill: Lithic.sel
+                    Accessible.role: Accessible.StaticText
+                    Accessible.name: Lithic.tr("Changed")
+                }
+
                 Label {
                     id: changedMark
-                    visible: root.changed
+                    visible: root.changed && !parent._dot
                     x: parent._tagInline ? titleLabel.contentWidth + LithicTokens.space.s3 : 0
                     y: parent._tagInline ? titleLabel.baselineOffset - baselineOffset : titleLabel.height
                     text: Lithic.tr("Changed")
