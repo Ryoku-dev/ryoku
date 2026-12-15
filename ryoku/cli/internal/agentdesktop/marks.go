@@ -9,6 +9,7 @@ import (
 	"path/filepath"
 	"slices"
 	"strconv"
+	"strings"
 
 	wm "ryoku-wm"
 )
@@ -162,44 +163,209 @@ func showGrid(ctx context.Context, v *voiceRun, _ []string) (string, error) {
 	if err != nil {
 		return "", err
 	}
-	return "Say a number to look closer, or click and a number", saveMarks(voiceMarks{Output: out.Name, Grid: true, Marks: gridCells(0, 0, out.Width, out.Height)})
+	return "Say a number to look closer, or click and a number", showGridAt(out.Name, [4]int{0, 0, out.Width, out.Height})
 }
 
-// pickMark acts on a spoken number. On the grid a bare number looks closer,
-// until a cell is small enough to click.
+// gridState outlives the numbers on screen: the region "again" reopens, and
+// the point "mark" holds until "drag" drops it.
+type gridState struct {
+	Output string `json:"output"`
+	Last   []int  `json:"last,omitempty"`
+	Held   []int  `json:"held,omitempty"`
+}
+
+func gridStatePath() (string, error) {
+	dir, err := agentRuntime()
+	return filepath.Join(dir, "grid.json"), err
+}
+
+func loadGrid() gridState {
+	var g gridState
+	if path, err := gridStatePath(); err == nil {
+		body, _ := os.ReadFile(path)
+		_ = json.Unmarshal(body, &g)
+	}
+	return g
+}
+
+func saveGrid(g gridState) error {
+	path, err := gridStatePath()
+	if err != nil {
+		return err
+	}
+	body, _ := json.Marshal(g)
+	return os.WriteFile(path, body, 0o600)
+}
+
+// showGridAt numbers the nine cells of an output-local region.
+func showGridAt(output string, r [4]int) error {
+	g := loadGrid()
+	g.Output, g.Last = output, r[:]
+	if err := saveGrid(g); err != nil {
+		return err
+	}
+	return saveMarks(voiceMarks{Output: output, Grid: true, Marks: gridCells(r[0], r[1], r[2], r[3])})
+}
+
+// activeGrid is the grid on screen and the region its cells cover.
+func activeGrid() (voiceMarks, [4]int, bool) {
+	marks, err := loadMarks()
+	if err != nil || !marks.Grid {
+		return marks, [4]int{}, false
+	}
+	first, last := marks.Marks[0], marks.Marks[len(marks.Marks)-1]
+	return marks, [4]int{first.X, first.Y, last.X + last.W - first.X, last.Y + last.H - first.Y}, true
+}
+
+func middle(r [4]int) (int, int) { return r[0] + r[2]/2, r[1] + r[3]/2 }
+
+var errNoGrid = errors.New(`say "grid" first`)
+
+// pickMark acts on spoken numbers. On the grid a bare number looks closer,
+// until a cell is small enough to click, and "3 6 3" looks closer three
+// times; with numbers on controls, "zero two" is 2.
 func pickMark(ctx context.Context, v *voiceRun, m []string) (string, error) {
 	marks, err := loadMarks()
 	if err != nil {
 		return "", err
 	}
-	n, _ := strconv.Atoi(m[2])
-	i := slices.IndexFunc(marks.Marks, func(mark voiceMark) bool { return mark.N == n })
-	if i < 0 {
-		return "", errors.New("there is no " + m[2] + " on the screen")
+	said := strings.Fields(m[2])
+	if !marks.Grid {
+		said = []string{strings.Join(said, "")}
 	}
-	mark := marks.Marks[i]
 	verb := m[1]
-	if marks.Grid && verb == "" && mark.W >= 24 && mark.H >= 24 {
-		marks.Marks = gridCells(mark.X, mark.Y, mark.W, mark.H)
-		return "Closer", saveMarks(marks)
+	for i, word := range said {
+		n, _ := strconv.Atoi(word)
+		at := slices.IndexFunc(marks.Marks, func(mark voiceMark) bool { return mark.N == n })
+		if at < 0 {
+			return "", errors.New("there is no " + word + " on the screen")
+		}
+		mark := marks.Marks[at]
+		final := i == len(said)-1
+		if marks.Grid && (!final || verb == "") && mark.W >= 24 && mark.H >= 24 {
+			if final {
+				return "Closer", showGridAt(marks.Output, [4]int{mark.X, mark.Y, mark.W, mark.H})
+			}
+			marks.Marks = gridCells(mark.X, mark.Y, mark.W, mark.H)
+			continue
+		}
+		defer clearMarks()
+		if mark.Ref != "" && (verb == "" || verb == "click" || verb == "tap" || verb == "press" || verb == "choose" || verb == "pick") {
+			v.op = "ui.click"
+			_, err := actOnElement(ctx, "click", mark.Ref, "")
+			return "Clicked " + word, err
+		}
+		button, count := clickKind(verb)
+		v.op = "pointer.click"
+		return "Clicked " + word, clickOnOutput(ctx, v.client, marks.Output, mark.X+mark.W/2, mark.Y+mark.H/2, button, count)
 	}
-	defer clearMarks()
-	if mark.Ref != "" && (verb == "" || verb == "click" || verb == "tap" || verb == "press" || verb == "choose" || verb == "pick") {
-		v.op = "ui.click"
-		_, err := actOnElement(ctx, "click", mark.Ref, "")
-		return "Clicked " + m[2], err
-	}
-	button, count := "left", 1
+	return "", errors.New("say a number")
+}
+
+func clickKind(verb string) (string, int) {
 	switch verb {
 	case "double click":
-		count = 2
+		return "left", 2
 	case "right click":
-		button = "right"
+		return "right", 1
 	case "middle click":
-		button = "middle"
+		return "middle", 1
 	}
+	return "left", 1
+}
+
+// clickHere clicks the middle of the grid, or where the pointer already is.
+func clickHere(ctx context.Context, v *voiceRun, m []string) (string, error) {
+	button, count := clickKind(m[1])
 	v.op = "pointer.click"
-	return "Clicked " + m[2], clickOnOutput(ctx, v.client, marks.Output, mark.X+mark.W/2, mark.Y+mark.H/2, button, count)
+	if marks, area, ok := activeGrid(); ok {
+		defer clearMarks()
+		x, y := middle(area)
+		return "Clicked", clickOnOutput(ctx, v.client, marks.Output, x, y, button, count)
+	}
+	if err := allowComputer(true); err != nil {
+		return "", err
+	}
+	code, err := buttonCode(button)
+	if err != nil {
+		return "", err
+	}
+	c, err := openPointer()
+	if err != nil {
+		return "", err
+	}
+	defer c.close()
+	for range count {
+		if err := c.button(code, true); err != nil {
+			return "", err
+		}
+		if err := c.button(code, false); err != nil {
+			return "", err
+		}
+	}
+	return "Clicked", c.roundtrip()
+}
+
+// nudgeGrid moves the grid 20 logical pixels a step, as easyspeak does.
+func nudgeGrid(direction string, steps int) (string, error) {
+	marks, area, ok := activeGrid()
+	if !ok {
+		return "", errNoGrid
+	}
+	d := 20 * steps
+	switch direction {
+	case "up":
+		area[1] -= d
+	case "down":
+		area[1] += d
+	case "left":
+		area[0] -= d
+	case "right":
+		area[0] += d
+	}
+	return "Moved " + direction, showGridAt(marks.Output, area)
+}
+
+// markGrid holds the grid's middle for a drag and opens the whole screen
+// again to find where it goes.
+func markGrid(ctx context.Context, v *voiceRun, _ []string) (string, error) {
+	marks, area, ok := activeGrid()
+	if !ok {
+		return "", errNoGrid
+	}
+	out, err := focusedOutput(ctx, v.client, marks.Output)
+	if err != nil {
+		return "", err
+	}
+	g := loadGrid()
+	x, y := middle(area)
+	g.Held = []int{x, y}
+	if err := saveGrid(g); err != nil {
+		return "", err
+	}
+	return "Holding. Find where it goes, then say drag", showGridAt(out.Name, [4]int{0, 0, out.Width, out.Height})
+}
+
+func dropGrid(ctx context.Context, v *voiceRun, _ []string) (string, error) {
+	marks, area, ok := activeGrid()
+	g := loadGrid()
+	if !ok || len(g.Held) != 2 {
+		return "", errors.New(`say "mark" on the grid where the drag starts`)
+	}
+	defer clearMarks()
+	held := [2]int{g.Held[0], g.Held[1]}
+	g.Held = nil
+	_ = saveGrid(g)
+	x, y := middle(area)
+	return dragOnOutput(ctx, v, marks.Output, [][2]int{held, {x, y}}, "Dropped")
+}
+
+func gridAgain(context.Context, *voiceRun, []string) (string, error) {
+	g := loadGrid()
+	if len(g.Last) != 4 {
+		return "", errNoGrid
+	}
+	return "Grid", showGridAt(g.Output, [4]int{g.Last[0], g.Last[1], g.Last[2], g.Last[3]})
 }
 
 func hideVoiceMarks(context.Context, *voiceRun, []string) (string, error) {
@@ -224,13 +390,17 @@ func dragMarks(ctx context.Context, v *voiceRun, m []string) (string, error) {
 		path = append(path, [2]int{mark.X + mark.W/2, mark.Y + mark.H/2})
 	}
 	defer clearMarks()
-	session, err := pointerOnOutput(ctx, v.client, marks.Output)
+	return dragOnOutput(ctx, v, marks.Output, path, "Dragged "+m[1]+" to "+m[2])
+}
+
+func dragOnOutput(ctx context.Context, v *voiceRun, output string, path [][2]int, reply string) (string, error) {
+	session, err := pointerOnOutput(ctx, v.client, output)
 	if err != nil {
 		return "", err
 	}
 	defer session.close()
 	v.op = "pointer.drag"
-	return "Dragged " + m[1] + " to " + m[2], session.drag(path)
+	return reply, session.drag(path)
 }
 
 // clickOnOutput clicks at an output-local logical point, without needing a

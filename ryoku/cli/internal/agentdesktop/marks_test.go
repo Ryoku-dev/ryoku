@@ -31,7 +31,7 @@ func TestVoiceMarkAndToggleRouting(t *testing.T) {
 		"hints":                 "showNumbers",
 		"scroll left":           "left",
 		"go to tab 3":           "3",
-		"last tab":              "last",
+		"last tab":              "hide",
 		"press down five":       "down",
 		"backspace 3":           "3",
 		"new paragraph":         "hide",

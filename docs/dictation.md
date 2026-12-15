@@ -180,22 +180,34 @@ is numbered at the box its app reports; GTK 4 boxes can sit a little up and to
 the left of what is drawn, and clicking by number still runs the control's own
 action. "Middle click 4" and "drag 3 to 7" use the pointer too.
 
-The commands follow easyspeak's plugins, part by part:
+Every English phrase in easyspeak's command list is heard, part by part
+(`TestEasyspeakPhrasesAreHeard` checks the list):
 
 | easyspeak | Ryoku says |
 |---|---|
-| apps | "open firefox", "close window", "switch to terminal", "workspace 3" |
-| base | "what can I say", "cancel", "go to sleep" (turns the wake word off) |
-| browser | "new tab", "tab 2", "last tab", "go back", "search for …", "go to github.com", "reload", "find …" |
-| dictation | voice typing itself, "type …", "new line", "new paragraph", "backspace 3", "scratch that" |
-| files | "open downloads", "open my documents", "open home" |
-| media | "play", "pause", "next song", "volume 40", "louder", "mute" |
-| mousegrid | "show grid", a number to look closer, "click 5", "middle click 5", "drag 3 to 7" |
-| system | "bluetooth off", "do not disturb on", "brightness up", "lock the screen" |
+| apps | "open firefox", "close firefox", "open terminal", "switch to terminal", "workspace 3" |
+| base | "help", "cancel", "go to sleep", "stop listening", "deactivate yourself" (turn the wake word off), "require wake word" and "free listening" (keep listening after an answer off or on) |
+| browser | "numbers" or "hints", "zero two", "new tab", "tab 3", "close tab 3", "next tab", "last tab", "undo tab", "back", "reload", "find …", "find next", "search …", "go to github.com", "open youtube" and easyspeak's other bookmarks, "enter", "press escape", "press down five" |
+| dictation | voice typing itself, "type …", "new line", "new paragraph", "backspace five", "tab", "escape", "scratch that" |
+| files | "open files", "open downloads", "open projects", "open trash", "close downloads" |
+| media | "play", "pause", "stop the music", "next", "previous" |
+| mousegrid | "grid", a number to look closer, "3 7 5" to look closer three times, "click", "middle click", "left 5" to nudge 20 pixels a step, "scroll down 3" at the grid, "mark" then "drag", "again", "close" |
+| system | "volume up", "louder", "very loud" (85%), "very silent" (15%), "mute", "brightness up", "do not disturb on", "wifi off", "airplane mode on", "bluetooth off" |
+
+A command said in German, French, Spanish or Italian is read again in English
+words when the English reading finds nothing: "Öffne Firefox", "Firefox
+öffnen", "Baisse le son", "Vete a dormir", "Apri il cestino". The tables in
+`voicewords.go` are Ryoku's own, not easyspeak's. As in easyspeak, the grid
+and browser words stay English.
 
 easyspeak's browser plugin drives qutebrowser's link hints; Ryoku numbers the
-controls of any app with an accessibility tree instead. Head tracking and its
-other languages are not copied. Web searches use Google, as the launcher does.
+controls of any app with an accessibility tree instead, links included, and
+"zero two" picks 2. Its qutebrowser settings ("fix rendering", "allow ads"),
+browser mode, About box and head tracking are not copied: Ryoku has no
+browser of its own to configure, and head tracking needs a webcam and a
+PyTorch model. Web searches use Google, as the launcher does. On the grid,
+"mark" remembers the point and "drag" makes the whole drag at once, since each
+command is its own process.
 
 A missing `enabled` key means off; an explicit saved choice survives updates.
 The toggle updates the running engine and the shell's status together, and
