@@ -20,6 +20,7 @@ import (
 type studioRenderJob struct {
 	Action  string  `json:"action"` // still, moving or bake
 	Project string  `json:"project"`
+	Card    string  `json:"card,omitempty"`
 	Out     string  `json:"out,omitempty"`
 	Plane   string  `json:"plane,omitempty"`
 	At      float64 `json:"at"`
@@ -67,6 +68,10 @@ func studioRender(job studioRenderJob, answer any) error {
 	if _, _, err := studioLoad(job.Project); err != nil {
 		return err
 	}
+	return runRenderer(job, answer, 6*time.Minute)
+}
+
+func runRenderer(job studioRenderJob, answer any, timeout time.Duration) error {
 	app, err := studioAppDir()
 	if err != nil {
 		return err
@@ -75,19 +80,31 @@ func studioRender(job studioRenderJob, answer any) error {
 	if err != nil {
 		return err
 	}
-	scratch, err := os.MkdirTemp("", "ryoku-studio-render-")
+	// The bridge also removes this private request directory if sharing is cancelled.
+	parent := ""
+	if job.Card != "" {
+		parent = filepath.Dir(job.Out)
+	}
+	scratch, err := os.MkdirTemp(parent, "ryoku-studio-render-")
 	if err != nil {
 		return err
 	}
 	defer os.RemoveAll(scratch)
 	job.Answer = filepath.Join(scratch, "answer.json")
+	if job.Card != "" && job.Card != "own" {
+		job.Card, err = renderBinderEntry(job.Card, scratch)
+		if err != nil {
+			return err
+		}
+	}
 	raw, err := json.Marshal(job)
 	if err != nil {
 		return err
 	}
-	ctx, cancel := context.WithTimeout(context.Background(), 6*time.Minute)
+	ctx, cancel := context.WithTimeout(context.Background(), timeout)
 	defer cancel()
 	cmd := exec.CommandContext(ctx, "qs", "-p", filepath.Join(app, "render.qml"))
+	cmd.WaitDelay = time.Second
 	for _, kv := range os.Environ() {
 		if !strings.HasPrefix(kv, "__QUICKSHELL") {
 			cmd.Env = append(cmd.Env, kv)

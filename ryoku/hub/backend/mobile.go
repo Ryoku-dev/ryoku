@@ -19,7 +19,12 @@ func runMobile(args []string) error {
 	if dir == "" {
 		dir = filepath.Join(stateHome(), "ryoku", "mobile")
 	}
+	self, err := os.Executable()
+	if err != nil {
+		return err
+	}
 	s := mobile.Service{
+		CardTool:  self,
 		Dir:       dir,
 		Write:     atomicWrite,
 		Shell:     dialDaemon,

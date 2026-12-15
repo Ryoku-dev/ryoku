@@ -200,6 +200,10 @@ func (s Service) handler() http.Handler {
 	secure("POST /v1/control", controls, s.control)
 	secure("POST /v1/tune/{id}", canPlayTune, unlocked(s.pauseTune))
 	s.kitRoutes(secure, unlocked)
+	collection := binderBridge{Service: s, slot: make(chan struct{}, 1)}
+	secure("GET /v1/binder", binderEnabled, unlocked(collection.handle))
+	secure("GET /v1/binder/{id}", binderEnabled, unlocked(collection.handle))
+	secure("POST /v1/binder", binderEnabled, unlocked(collection.handle))
 	view := &screenBridge{Service: s, open: openScreen}
 	secure("GET /v1/screen", screens, unlocked(view.stream))
 	input := newInputBridge(s)

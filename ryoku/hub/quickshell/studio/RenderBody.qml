@@ -65,10 +65,62 @@ Scope {
         }
     }
 
-    component Drawing: Item {
-        id: drawing
+    component Drawing: Loader {
         anchors.fill: parent
         clip: true
+        sourceComponent: !root.job.card ? studio : root.job.card === "own" ? owner : traded
+        Component { id: studio; StudioDrawing {} }
+        Component {
+            id: owner
+            CardShare {
+                id: own
+                hub: null
+                output: root.job.out
+                scratch: root.job.answer.slice(0, root.job.answer.lastIndexOf("/"))
+                forceMoving: root.job.action === "moving"
+                onErrorChanged: if (own.error !== "") root.fail(own.detail || own.error)
+                onMessageChanged: if (own.message !== "") root.drew([])
+                Component.onCompleted: own.take("save", !own.forceMoving)
+            }
+        }
+        Component {
+            id: traded
+            Item {
+                FileView {
+                    id: entry
+                    path: root.job.card
+                    blockLoading: true
+                    onLoadFailed: root.fail("the binder card could not be read")
+                }
+                TradingCard {
+                    id: friend
+                    traded: JSON.parse(entry.text())
+                    cardsStoreRoot: (Quickshell.env("XDG_DATA_HOME") || (Quickshell.env("HOME") + "/.local/share")) + "/ryoku/cards"
+                }
+                Timer {
+                    interval: 80
+                    running: true
+                    repeat: true
+                    property int tries: 0
+                    onTriggered: {
+                        if (!friend.traded) {
+                            stop();
+                            root.fail("the binder entry is unreadable");
+                            return;
+                        }
+                        if (!friend.captureReady && ++tries < 150)
+                            return;
+                        stop();
+                        if (!friend.captureReady || !friend.grabToImage(shot => shot.saveToFile(root.job.out) ? root.drew([]) : root.fail("the picture could not be written")))
+                            root.fail("the binder card could not be drawn");
+                    }
+                }
+            }
+        }
+    }
+
+    component StudioDrawing: Item {
+        id: drawing
 
         Editor.Project { id: project }
         Editor.Library {

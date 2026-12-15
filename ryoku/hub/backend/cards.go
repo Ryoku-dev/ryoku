@@ -143,6 +143,10 @@ func clipboardFile(list string) (string, bool) {
 }
 
 func addCard(path string) (binderCard, error) {
+	return importCard(path, false)
+}
+
+func importCard(path string, scan bool) (binderCard, error) {
 	var entry binderCard
 	raw, err := cardPicture(path)
 	if err != nil {
@@ -152,7 +156,10 @@ func addCard(path string) (binderCard, error) {
 	if err != nil {
 		return entry, errors.Join(errNoCardCode, err)
 	}
-	levels, d, err := readCard(img)
+	_, d, err := readCard(img)
+	if scan && (errors.Is(err, errNoCardCode) || errors.Is(err, errSmallCardCode)) {
+		img, d, err = scanCard(img)
+	}
 	if err != nil {
 		return entry, err
 	}
@@ -163,7 +170,7 @@ func addCard(path string) (binderCard, error) {
 	if d.cardID == owner {
 		return entry, fmt.Errorf("you cannot add your own card to the binder")
 	}
-	levels, err = encodeLevels(d)
+	levels, err := encodeLevels(d)
 	if err != nil {
 		return entry, err
 	}
@@ -355,14 +362,14 @@ func removePrefixed(dir, prefix string) error {
 
 func runCards(args []string) error {
 	if len(args) == 0 {
-		return fmt.Errorf("cards needs add|list|refresh|remove")
+		return fmt.Errorf("cards needs add|scan|render|list|refresh|remove")
 	}
 	switch args[0] {
-	case "add":
+	case "add", "scan":
 		if len(args) != 2 {
-			return fmt.Errorf("cards add needs a picture path or --clipboard")
+			return fmt.Errorf("cards %s needs a picture path or --clipboard", args[0])
 		}
-		entry, err := addCard(args[1])
+		entry, err := importCard(args[1], args[0] == "scan")
 		if err != nil {
 			return err
 		}
@@ -377,6 +384,8 @@ func runCards(args []string) error {
 			return err
 		}
 		return printJSON(view)
+	case "render":
+		return renderCard(args[1:])
 	case "remove":
 		if len(args) != 2 {
 			return fmt.Errorf("cards remove needs a card id")

@@ -33,7 +33,10 @@ func TestScreenStops(t *testing.T) {
 			ctx, cancel := context.WithCancel(r.Context())
 			defer cancel()
 			finished := make(chan struct{})
-			go func() { defer close(finished); controller.watch(ctx, cancel, r, id) }()
+			go func() {
+				defer close(finished)
+				controller.watchAccess(ctx, cancel, r, id, screens, 125*time.Millisecond)
+			}()
 			select {
 			case <-finished:
 				t.Fatal("cancelled before access changed")

@@ -41,10 +41,11 @@ func setup(t *testing.T) *fixture {
 		}
 	}
 	s := Service{
-		Dir:    filepath.Join(root, "private"),
-		Write:  os.WriteFile,
-		Look:   func() Look { return Look{Style: "fluent", Dark: true, Accent: "#abcdef"} },
-		Output: func(cmd *exec.Cmd, n int64) ([]byte, error) { return cmd.Output() },
+		CardTool: "ryoku-hub",
+		Dir:      filepath.Join(root, "private"),
+		Write:    os.WriteFile,
+		Look:     func() Look { return Look{Style: "fluent", Dark: true, Accent: "#abcdef"} },
+		Output:   func(cmd *exec.Cmd, n int64) ([]byte, error) { return cmd.Output() },
 	}
 	f := &fixture{Service: s, t: t}
 	if f.command("status")["running"] != false {

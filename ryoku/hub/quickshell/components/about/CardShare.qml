@@ -31,6 +31,7 @@ Item {
     property string detail: ""
     // where the picture goes instead of the Pictures folder
     property string output: ""
+    property string scratch: Quickshell.env("XDG_RUNTIME_DIR") || "/tmp"
     Binding {
         when: !!root.host && root.job !== ""
         target: CardCode
@@ -132,7 +133,7 @@ Item {
             return;
         }
         // Hub and Studio can share simultaneously. Each still needs its own private file.
-        Changes.run(["mktemp", "--suffix=.png", (Quickshell.env("XDG_RUNTIME_DIR") || "/tmp") + "/ryoku-card-XXXXXXXX"], function(ok, out) {
+        Changes.run(["mktemp", "--suffix=.png", root.scratch + "/ryoku-card-XXXXXXXX"], function(ok, out) {
             if (!ok || !out.trim()) {
                 root.fail(I18n.tr("A temporary card picture could not be created. Check the free space and try again."));
                 return;
@@ -185,7 +186,7 @@ Item {
     property string framesDir: ""
     property int frame: 0
     function drawMoving(job) {
-        Changes.run(["mktemp", "-d", (Quickshell.env("XDG_RUNTIME_DIR") || "/tmp") + "/ryoku-card-frames-XXXXXXXX"], function(ok, out) {
+        Changes.run(["mktemp", "-d", root.scratch + "/ryoku-card-frames-XXXXXXXX"], function(ok, out) {
             if (!ok) {
                 root.fail(I18n.tr("A temporary folder for the moving card could not be created. Check the free space and try again."));
                 return;
@@ -202,6 +203,9 @@ Item {
         var turn = 2 * Math.PI * i / root.movingFrames;
         card.foil = Qt.vector2d(0.5 * Math.sin(turn), 0.3 * Math.sin(2 * turn));
         card.captureAt = i * root.movingSeconds / root.movingFrames;
+        // A plain portrait has no foil to tilt. Keep its rulers and rank fixed.
+        if (root.forceMoving && !card.animates && !card.cardSpec && card.windowFoil === 0)
+            card.figure.scale = 1 + 0.035 * (1 - Math.cos(turn));
         if (root.host)
             root.host.time = card.captureAt % root.host.loop;
     }

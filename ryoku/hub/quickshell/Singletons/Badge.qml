@@ -227,7 +227,7 @@ Singleton {
         });
     }
     function scheduleSync() {
-        if (root.online)
+        if (root.online && !Quickshell.env("RYOKU_STUDIO_JOB"))
             settle.restart();
     }
     function sync() {

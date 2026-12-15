@@ -16,6 +16,7 @@ Column {
         [
             { key: "files", label: I18n.tr("Files"), detail: I18n.tr("Send and receive files and photos") },
             { key: "clipboard", label: I18n.tr("Clipboard"), detail: I18n.tr("Read and replace copied text") },
+            { key: "binder", label: I18n.tr("Card Binder"), detail: I18n.tr("Share your system card, view the collection and add scanned cards") },
             { key: "music", label: I18n.tr("RyoTunes library"), detail: I18n.tr("Likes, downloads, playlists and audio levels") }
         ],
         [

@@ -17,6 +17,7 @@ import (
 )
 
 type Service struct {
+	CardTool  string
 	Dir       string
 	Write     func(string, []byte, os.FileMode) error
 	Output    func(*exec.Cmd, int64) ([]byte, error)
@@ -27,6 +28,7 @@ type Service struct {
 }
 
 type permissions struct {
+	Binder    bool `json:"binder"`
 	Screen    bool `json:"screen"`
 	Input     bool `json:"input"`
 	Downloads bool `json:"downloads"`

@@ -76,8 +76,8 @@ func (b *screenBridge) viewerID(id string) {
 	b.mu.Unlock()
 }
 
-func (b *screenBridge) watch(ctx context.Context, cancel context.CancelFunc, r *http.Request, id string) {
-	ticker := time.NewTicker(125 * time.Millisecond)
+func (b Service) watchAccess(ctx context.Context, cancel context.CancelFunc, r *http.Request, id string, allowed func(permissions) bool, interval time.Duration) {
+	ticker := time.NewTicker(interval)
 	defer ticker.Stop()
 	for {
 		select {
@@ -85,7 +85,7 @@ func (b *screenBridge) watch(ctx context.Context, cancel context.CancelFunc, r *
 			return
 		case <-ticker.C:
 			st, err := b.read()
-			if err != nil || !st.Screen || st.authorized(r) != id || !b.eventUnlocked(ctx) {
+			if err != nil || !allowed(st.permissions) || st.authorized(r) != id || !b.eventUnlocked(ctx) {
 				cancel()
 				return
 			}
@@ -119,7 +119,7 @@ func (b *screenBridge) stream(w http.ResponseWriter, r *http.Request, _ state, i
 	defer b.session.Unlock()
 	ctx, cancel := context.WithCancel(r.Context())
 	defer cancel()
-	go b.watch(ctx, cancel, r, id)
+	go b.watchAccess(ctx, cancel, r, id, screens, 125*time.Millisecond)
 	node, remote, closePortal, err := b.open(ctx, cancel)
 	if err != nil {
 		fail(w, 409, "No screen shared. Choose a display on Ryoku and try again.")
