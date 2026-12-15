@@ -97,28 +97,31 @@ func userUnitMainPID(unit string) int {
 // one of the configured backends actually implements it.
 const portalScreenCastInterface = "org.freedesktop.portal.ScreenCast"
 
-// portalInterfaceExposed asks the running frontend which portal interfaces it
+// portalScreenCast asks the running frontend which portal interfaces it
 // publishes. probeable is false when the bus cannot be reached at all (no
 // session, or no busctl), which is not a finding: a headless or dev shell must
 // not be told its screen sharing is broken when there is no desktop to share.
-func portalInterfaceExposed(iface string) (exposed, probeable bool) {
+func portalScreenCast() (exposed, empty, probeable bool) {
 	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
 	defer cancel()
 	out, err := exec.CommandContext(ctx, "busctl", "--user", "introspect",
 		"org.freedesktop.portal.Desktop", "/org/freedesktop/portal/desktop").Output()
 	if err != nil {
-		return false, false
+		return false, false, false
 	}
-	// Introspection lists one interface per line; match the whole token so
-	// ScreenCast is never satisfied by Screenshot.
+	// A backend crash can leave ScreenCast published with a stale, empty source mask.
 	for _, line := range strings.Split(string(out), "\n") {
-		for _, field := range strings.Fields(line) {
-			if field == iface {
-				return true, true
+		fields := strings.Fields(line)
+		if len(fields) >= 2 && fields[1] == "interface" {
+			if exposed {
+				break
 			}
+			exposed = fields[0] == portalScreenCastInterface
+		} else if exposed && len(fields) >= 4 && fields[0] == ".AvailableSourceTypes" {
+			empty = fields[3] == "0"
 		}
 	}
-	return false, true
+	return exposed, empty, true
 }
 
 // portalBackendFault names what to do about a missing ScreenCast, given the
@@ -156,7 +159,7 @@ func portalBackendFault() recResult {
 
 func reconcilePortalSession(checkOnly bool) recResult {
 	fePID := userUnitMainPID("xdg-desktop-portal.service")
-	exposed, probeable := portalInterfaceExposed(portalScreenCastInterface)
+	exposed, empty, probeable := portalScreenCast()
 	if !probeable {
 		// No bus to interrogate: fall back to the lifetime check, which is the
 		// only signal available and still catches a frontend from a dead login.
@@ -172,7 +175,7 @@ func reconcilePortalSession(checkOnly bool) recResult {
 		return ok && feStart < sessionStart
 	}
 
-	if exposed && !stale() {
+	if exposed && !empty && !stale() {
 		return okRes(i18n.T("screen share can offer a source picker"))
 	}
 
@@ -181,6 +184,10 @@ func reconcilePortalSession(checkOnly bool) recResult {
 	// it) or ScreenCast was never published at all. Restarting is the one action
 	// that can fix the first and is a cheap re-test for the second.
 	if checkOnly {
+		if empty {
+			return wouldRes(i18n.T("the desktop portal has no screen sharing sources")).
+				withFix("ryoku doctor --only portal-session")
+		}
 		if exposed {
 			return wouldRes(i18n.T("the portal frontend predates this login session; screen share can silently share nothing")).
 				withFix(i18n.T("ryoku doctor restarts xdg-desktop-portal"))
@@ -195,7 +202,7 @@ func reconcilePortalSession(checkOnly bool) recResult {
 		}
 		for range 6 {
 			time.Sleep(500 * time.Millisecond)
-			if exposed, _ := portalInterfaceExposed(portalScreenCastInterface); exposed {
+			if exposed, empty, _ := portalScreenCast(); exposed && !empty {
 				return fixedRes(i18n.T("restarted the portal frontend; screen share picks a source again"))
 			}
 		}

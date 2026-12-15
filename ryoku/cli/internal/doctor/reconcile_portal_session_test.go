@@ -207,3 +207,17 @@ func TestPortalSessionRunitUsesHostPackageState(t *testing.T) {
 		t.Fatalf("dead runit backend = %s remedy %q, want neutral D-Bus note", dead.status.label(), dead.remedy)
 	}
 }
+
+func TestPortalSessionRejectsEmptySourcesAfterBackendCrash(t *testing.T) {
+	portalShims(t, `org.freedesktop.portal.ScreenCast   interface - - -
+.AvailableCursorModes property u 0 emits-change
+.AvailableSourceTypes property u 0 emits-change`, true, true)
+	if got := reconcilePortalSession(true); got.status == recOK || !strings.Contains(got.remedy, "portal-session") {
+		t.Fatalf("empty picker: %v %q %q", got.status, got.detail, got.remedy)
+	}
+	portalShims(t, `org.freedesktop.portal.ScreenCast   interface - - -
+.AvailableSourceTypes property u 7 emits-change`, true, true)
+	if got := reconcilePortalSession(true); got.status != recOK {
+		t.Fatalf("recovered picker: %v %q", got.status, got.detail)
+	}
+}
