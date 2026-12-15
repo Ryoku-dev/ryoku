@@ -28,9 +28,9 @@ type App struct {
 // UnstableLine is the branch every app builds its prereleases from.
 const UnstableLine = "unstable-dev"
 
-// RyoManagerNativeVersion is the first release with a Qt Quick interface.
-// Keep checkout repairs and the package check on the same minimum version.
-const RyoManagerNativeVersion = "0.6.0"
+// RyoManagerNativeVersion is the first native build that hands off a second
+// launch without opening a duplicate when the running window is busy.
+const RyoManagerNativeVersion = "0.6.1"
 
 var (
 	Ryotunes = App{

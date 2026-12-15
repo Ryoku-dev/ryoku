@@ -1,7 +1,7 @@
 %global debug_package %{nil}
 
 Name:           ryomanager
-Version:        0.6.0
+Version:        0.6.1
 Release:        1%{?dist}
 Summary:        System manager for Ryoku
 License:        GPL-3.0-only
