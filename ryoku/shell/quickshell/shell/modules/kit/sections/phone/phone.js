@@ -1,3 +1,8 @@
+function hubDevice(devices, selected) {
+    const newest = devices.slice().reverse();
+    return devices.find(d => d.id === selected) || newest.find(d => d.active) || newest[0] || null;
+}
+
 function device(state) {
     const devices = Array.isArray(state.devices) ? state.devices.filter(d => d && d.paired === true) : [];
     return devices.find(d => String(d.id) === String(state.activeDeviceId)) || devices[0] || null;

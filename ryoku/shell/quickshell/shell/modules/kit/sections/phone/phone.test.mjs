@@ -28,3 +28,14 @@ assert.equal(api.sendConfirmed('left', 'right', chosen, chosen), false);
 assert.equal(api.sendConfirmed('left', 'left', chosen, chosen.replace('2721', '4828')), false);
 assert.equal(api.sendConfirmed('left', 'left', '', ''), false);
 console.log('phone model tests passed');
+
+const emulator = { id: 'first', active: true, ryoni: true };
+const phone = { id: 'last', active: true, ryoni: false };
+assert.equal(api.hubDevice([], ''), null);
+assert.equal(api.hubDevice([emulator, phone], ''), phone);
+assert.equal(api.hubDevice([emulator, phone], 'first'), emulator);
+phone.active = false;
+assert.equal(api.hubDevice([emulator, phone], 'revoked'), emulator);
+assert.equal(api.hubDevice([emulator, phone], 'last'), phone);
+emulator.active = false;
+assert.equal(api.hubDevice([emulator, phone], ''), phone);

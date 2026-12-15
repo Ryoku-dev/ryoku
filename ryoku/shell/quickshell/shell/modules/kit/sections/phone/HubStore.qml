@@ -1,6 +1,7 @@
 pragma ComponentBehavior: Bound
 
 import QtQuick
+import "phone.js" as Phone
 import Quickshell.Io
 import Ryoku.Ui.Singletons
 
@@ -21,7 +22,8 @@ Item {
     readonly property bool busy: !!job || starting > 0
     readonly property bool running: state.running === true
     readonly property var devices: state.devices || []
-    readonly property var device: devices.find(d => d.id === selected) || devices.find(d => d.active) || devices[0] || null
+    readonly property var device: Phone.hubDevice(devices, selected)
+    readonly property var deviceLabels: devices.map(d => d.name + " · " + d.id.slice(-6) + (d.active ? " · " + I18n.tr("Connected") : ""))
     readonly property var networks: state.networks || []
     readonly property var network: networks.find(n => n.host === host) || networks[0] || null
     readonly property var received: (state.received || []).filter(r => r.device === device?.id)
@@ -108,6 +110,7 @@ Item {
             starting = 0;
             error = "";
             ready = false;
+            selected = "";
             state = ({});
         }
     }

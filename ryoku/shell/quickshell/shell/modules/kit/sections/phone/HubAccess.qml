@@ -59,6 +59,15 @@ Column {
         accessibleName: I18n.tr("Sharing permissions")
         onActivated: reveal.play()
     }
+    Picker {
+        width: parent.width
+        visible: !root.single && groups.currentIndex > 0 && root.store.devices.length > 1
+        options: root.store.deviceLabels
+        currentIndex: root.store.devices.indexOf(root.store.device)
+        enabled: !root.store.busy
+        Accessible.name: I18n.tr("Phone for access")
+        onActivated: index => root.store.selected = root.store.devices[index].id
+    }
     Slab {
         id: slab
         width: parent.width

@@ -127,7 +127,7 @@ Column {
     Picker {
         width: parent.width
         visible: root.store.devices.length > 1
-        options: root.store.devices.map(d => d.name + " · " + d.id.slice(-6))
+        options: root.store.deviceLabels
         currentIndex: root.store.devices.indexOf(root.device)
         enabled: !root.store.busy
         Accessible.name: I18n.tr("Paired phone")
