@@ -308,11 +308,11 @@ Item {
         function test_translation() {
             const german = { "Changed": "Geändert", "Cancel": "Abbrechen", "Reset %1": "%1 zurücksetzen",
                              "Heavy": "Schwer", "%1, busy": "%1, beschäftigt", "Enter": "Eingabe" };
-            verify(findText(row, "Changed"));
+            verify(findMark(row, "Changed"));
             verify(findText(confirmStage, "Cancel"));
             Lithic.translator = s => german[s] !== undefined ? german[s] : s;
-            verify(findText(row, "Geändert"), "SettingRow mark follows the translator");
-            verify(!findText(row, "Changed"));
+            verify(findMark(row, "Geändert"), "SettingRow mark follows the translator");
+            verify(!findMark(row, "Changed"));
             verify(findText(row, "Night light zurücksetzen") || findAccessible(row, "Night light zurücksetzen"));
             verify(findText(confirmStage, "Abbrechen"), "Confirm's Cancel follows the translator");
             verify(findText(tile, "Schwer"));
@@ -321,10 +321,24 @@ Item {
             compare(chord.keys, ["Super", "Eingabe"]);
             compare(chord.chord, "Super+Return", "chord text stays canonical");
             Lithic.translator = null;
-            verify(findText(row, "Changed"), "null restores English");
+            verify(findMark(row, "Changed"), "null restores English");
             verify(findText(confirmStage, "Cancel"));
             verify(findText(tile, "Heavy"));
             compare(chord.keys, ["Super", "Enter"]);
+        }
+
+        // a changed row's mark as the style shows it: the word, or a dot that speaks it
+        function findMark(item, wanted) {
+            if (!item || item.visible === false)
+                return false;
+            if (item.text === wanted || item.Accessible.name === wanted)
+                return true;
+            const kids = item.children || [];
+            for (let i = 0; i < kids.length; ++i) {
+                if (findMark(kids[i], wanted))
+                    return true;
+            }
+            return false;
         }
 
         function findAccessible(item, wanted) {
