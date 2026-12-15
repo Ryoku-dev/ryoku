@@ -10,6 +10,7 @@ import (
 	"path/filepath"
 	"strconv"
 	"strings"
+	"syscall"
 	"testing"
 )
 
@@ -145,6 +146,14 @@ func TestMusicBrowseAndPlay(t *testing.T) {
 		}
 		return nil
 	})
+	lock, err := os.OpenFile(tunesSocket()+".lock", os.O_CREATE|os.O_RDONLY, 0600)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer lock.Close()
+	if err := syscall.Flock(int(lock.Fd()), syscall.LOCK_EX|syscall.LOCK_NB); err != nil {
+		t.Fatal(err)
+	}
 	get := func(path string, out any) {
 		t.Helper()
 		raw := f.expect(200, token, "GET", "music/"+path, "")

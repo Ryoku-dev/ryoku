@@ -6,7 +6,6 @@ import (
 	"errors"
 	"io"
 	"math"
-	"net"
 	"net/http"
 	"os"
 	"path/filepath"
@@ -48,7 +47,7 @@ func tunesSocket() string {
 func tunesCall(ctx context.Context, method string, params, result any) error {
 	ctx, cancel := context.WithTimeout(ctx, 7*time.Second)
 	defer cancel()
-	conn, err := new(net.Dialer).DialContext(ctx, "unix", tunesSocket())
+	conn, err := tunesConnect(ctx, method)
 	if err != nil {
 		return err
 	}
