@@ -1,5 +1,6 @@
 pragma ComponentBehavior: Bound
 import QtQuick
+import Lithic
 import shell.modules.desktop.Singletons
 import "../../../components"
 
@@ -34,6 +35,8 @@ Row {
         property bool live: true
         property bool pulsing: false
         signal activated()
+        // Material answers a press with the corner, never a dip
+        readonly property bool cornerPress: Theme.design === "material"
 
         width: (move.filled ? 38 : 30) * transport.s
         height: move.width
@@ -53,7 +56,10 @@ Row {
         }
         Rectangle {
             anchors.fill: parent
-            radius: width / 2
+            radius: move.cornerPress && tap.pressed ? Lithic.style.corner.iconButtonPress * transport.s : width / 2
+            Behavior on radius {
+                NumberAnimation { duration: Lithic.duration(Lithic.style.motion.effects); easing.type: Easing.BezierSpline; easing.bezierCurve: Lithic.curve }
+            }
             color: move.filled ? transport.accent
                 : (hover.hovered ? Qt.rgba(transport.ink.r, transport.ink.g, transport.ink.b, 0.10)
                                  : "transparent")
@@ -67,7 +73,7 @@ Row {
             color: move.filled ? transport.inkOnAccent : transport.ink
         }
         // press dip: the same physical acknowledgement the menu rows use.
-        scale: tap.pressed ? 0.92 : 1
+        scale: tap.pressed && !move.cornerPress ? 0.92 : 1
         Behavior on scale { NumberAnimation { duration: Theme.quick; easing.type: Theme.ease } }
 
         HoverHandler { id: hover; cursorShape: Qt.PointingHandCursor }

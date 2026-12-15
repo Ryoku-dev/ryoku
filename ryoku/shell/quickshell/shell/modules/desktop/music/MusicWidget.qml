@@ -1,5 +1,6 @@
 pragma ComponentBehavior: Bound
 import QtQuick
+import Lithic
 import Quickshell
 import Quickshell.Widgets
 import shell.services
@@ -363,7 +364,11 @@ Item {
 
         Rectangle {
             anchors.fill: parent
-            radius: width / 2
+            // Material answers a press with the corner, never a dip
+            radius: Theme.design === "material" && tapOpen.pressed ? Lithic.style.corner.iconButtonPress * root.s : width / 2
+            Behavior on radius {
+                NumberAnimation { duration: Lithic.duration(Lithic.style.motion.effects); easing.type: Easing.BezierSpline; easing.bezierCurve: Lithic.curve }
+            }
             color: openHover.hovered ? Qt.rgba(root.ink.r, root.ink.g, root.ink.b, 0.12) : "transparent"
             Behavior on color { ColorAnimation { duration: Theme.quick } }
         }
@@ -375,7 +380,7 @@ Item {
             color: root.ink
             stroke: 1.5
         }
-        scale: tapOpen.pressed ? 0.9 : 1
+        scale: tapOpen.pressed && Theme.design !== "material" ? 0.9 : 1
         Behavior on scale { NumberAnimation { duration: Theme.quick; easing.type: Theme.ease } }
 
         HoverHandler { id: openHover; cursorShape: Qt.PointingHandCursor }

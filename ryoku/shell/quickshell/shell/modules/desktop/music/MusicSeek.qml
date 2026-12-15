@@ -1,4 +1,5 @@
 import QtQuick
+import Lithic
 import shell.modules.desktop.Singletons
 
 // The seek rail: the part already played is a travelling wave in the sleeve's
@@ -98,13 +99,16 @@ Item {
         id: handle
         anchors.verticalCenter: parent.verticalCenter
         x: Math.round(played.width - width / 2)
-        width: 3 * rail.s
+        // Material's handle narrows while held, as its slider's does; the others swell
+        readonly property bool narrows: Theme.design === "material"
+        width: 3 * rail.s * (handle.narrows && drag.pressed ? Lithic.style.size.sliderHandlePress / Lithic.style.size.sliderHandleWidth : 1)
         height: 12 * rail.s
         radius: width / 2
         color: rail.accent
         visible: rail.seekable
-        scale: drag.pressed ? 1.35 : 1
+        scale: drag.pressed && !handle.narrows ? 1.35 : 1
         Behavior on scale { NumberAnimation { duration: Theme.quick; easing.type: Theme.ease } }
+        ChiselNumberBehavior on width { duration: Lithic.style.motion.spatialFast }
     }
 
     MouseArea {
