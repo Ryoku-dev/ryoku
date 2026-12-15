@@ -187,7 +187,7 @@ var catalog = []operation{
 		choices("direction", "up", "down", "left", "right"), arg("amount", "count")),
 	computerOperation("keyboard.key", "Press a key or shortcut in the focused window", change, "wtype", "Takes a chord such as ctrl+s, enter or alt+tab. Super shortcuts are refused: use an operation.", runKey, arg("keys", "keys")),
 	computerOperation("keyboard.type", "Type text into the focused window", change, "wtype", "Focus the field first. For secrets the owner should type themselves.", runType, arg("text", "text")),
-	computerOperation("ui.snapshot", "Read the controls of the focused window", read, "", "Lists buttons, fields and menus as refs like e12 from the app's accessibility tree, with screenshot boxes when known.", readUI),
+	computerOperation("ui.snapshot", "Read the controls of the focused window", read, "", "Lists buttons, fields and menus as refs like e12 from the app's accessibility tree, or its on-screen words read by OCR when it has none, with screenshot boxes when known.", readUI),
 	computerOperation("ui.snapshot-window", "Read the controls of one window", read, "", "Takes a window ID from agent state windows.", readUI, windowID),
 	computerOperation("ui.click", "Click a control from the last ui.snapshot", change, "", "Runs the control's own action, so it works wherever the window is.", elementAction("click"), arg("element", "element")),
 	computerOperation("ui.focus", "Focus a control from the last ui.snapshot", change, "", "", elementAction("focus"), arg("element", "element")),

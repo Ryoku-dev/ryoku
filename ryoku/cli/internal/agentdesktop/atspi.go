@@ -56,6 +56,8 @@ var actionableRoles = []string{
 	"terminal", "document web", "heading", "image", "dialog", "alert", "tool bar", "status bar",
 	// GTK 4 names its roles its own way
 	"text box", "search box", "tab", "checkbox",
+	// words read from the screen when an app lists nothing
+	"screen text",
 }
 
 type uiElement struct {
@@ -277,19 +279,25 @@ func snapshotUI(ctx context.Context, client *wm.Client, windowID string) (uiSnap
 		return uiSnapshot{}, err
 	}
 	defer conn.Close()
+	outer := ctx
 	ctx, cancel := context.WithTimeout(ctx, 6*time.Second)
 	defer cancel()
 
 	app, frame := focusedFrame(ctx, conn, window)
 	snap := uiSnapshot{Snapshot: strconv.FormatInt(time.Now().UnixMilli(), 36), Window: cleanLabel(window.Title), Refs: map[string]uiRef{}}
-	if app == nil {
-		snap.Note = "This app publishes no accessibility tree. Use a screenshot and pointer actions instead."
+	// with nothing listed, the words on screen stand in for controls
+	empty := func(note string) (uiSnapshot, error) {
+		if !readScreenText(outer, client, window, &snap) {
+			snap.Note = note
+		}
 		return snap, saveUI(snap)
+	}
+	if app == nil {
+		return empty("This app publishes no accessibility tree. Use a screenshot and pointer actions instead.")
 	}
 	snap.App = app.name(ctx)
 	if frame.conn == nil {
-		snap.Note = "The app has no open window in its accessibility tree."
-		return snap, saveUI(snap)
+		return empty("The app has no open window in its accessibility tree.")
 	}
 
 	shot, shotErr := lastCapture()
@@ -347,9 +355,9 @@ func snapshotUI(ctx context.Context, client *wm.Client, windowID string) (uiSnap
 	case len(snap.Elements) == 0 && snap.App == "electron":
 		// Electron does not notice AT-SPI on Linux: an app lists its controls
 		// only after app.setAccessibilitySupportEnabled or the flag below
-		snap.Note = "This Electron app lists no controls unless it was started with --force-renderer-accessibility. Use a screenshot and pointer actions instead."
+		return empty("This Electron app lists no controls unless it was started with --force-renderer-accessibility. Use a screenshot and pointer actions instead.")
 	case len(snap.Elements) == 0:
-		snap.Note = "The window lists no controls. Use a screenshot and pointer actions instead."
+		return empty("The window lists no controls. Use a screenshot and pointer actions instead.")
 	}
 	return snap, saveUI(snap)
 }
@@ -446,6 +454,9 @@ func actOnElement(ctx context.Context, verb, ref, value string) (string, error) 
 	if err != nil {
 		return "", err
 	}
+	if target.Bus == "" {
+		return clickScreenText(ctx, verb, ref, target)
+	}
 	conn, err := a11yBus()
 	if err != nil {
 		return "", err
@@ -519,13 +530,21 @@ func actOnElement(ctx context.Context, verb, ref, value string) (string, error) 
 		}
 	}
 	if verb == "click" && len(target.Box) == 4 {
-		client := wm.Open()
-		session, err := openPointerSession(ctx, client)
-		if err != nil {
-			return "", err
-		}
-		defer session.close()
-		return "clicked the middle of " + ref, session.click(target.Box[0]+target.Box[2]/2, target.Box[1]+target.Box[3]/2, "left", 1, nil)
+		return clickScreenText(ctx, verb, ref, target)
 	}
 	return "", fmt.Errorf("%s (%s) has no action to run. Click it on the screenshot instead", ref, role)
+}
+
+// clickScreenText clicks the middle of an element's box, for text read from
+// the screen and for controls with no action of their own.
+func clickScreenText(ctx context.Context, verb, ref string, target uiRef) (string, error) {
+	if verb != "click" || len(target.Box) != 4 {
+		return "", fmt.Errorf("%s was read from the screen and can only be clicked. Click it, then use the keyboard", ref)
+	}
+	session, err := openPointerSession(ctx, wm.Open())
+	if err != nil {
+		return "", err
+	}
+	defer session.close()
+	return "clicked the middle of " + ref, session.click(target.Box[0]+target.Box[2]/2, target.Box[1]+target.Box[3]/2, "left", 1, nil)
 }

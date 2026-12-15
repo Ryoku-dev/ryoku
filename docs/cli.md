@@ -829,8 +829,8 @@ captured and read with `ui.snapshot-window`.
 | Ryoku Settings, Ryofiles | Quickshell | yes | |
 | RyoManager | Qt Quick | yes | `manager.*` operations |
 | Ryoni | Electron | while computer use is on | screenshot and pointer |
-| Ryotunes, Ryoport, Ryostore | Gio | none | `music.*`, screenshot, pointer and keys |
-| kitty | kitty | none | keys and text |
+| Ryotunes, Ryoport, Ryostore | Gio | text read from the screen | `music.*`, screenshot, pointer and keys |
+| kitty | kitty | text read from the screen | keys and text |
 | Files, Volume Control | GTK 4 | yes | |
 | Firefox | Gecko | yes | |
 
@@ -839,6 +839,15 @@ only when it starts with `--force-renderer-accessibility` or turns the tree
 on itself, as Ryoni does while computer use is on; `ui.snapshot` says so when
 it finds such a window empty. The bar, quick settings and popouts are reached
 with "show numbers" and the pointer.
+
+When a window lists nothing, `ui.snapshot` takes a screenshot of its output
+and reads it with `tesseract`, which the desktop already ships for clipboard
+search. Each run of words is a `screen text` element with a box, so `ui.click`,
+"click library" and "show numbers" reach it; it can only be clicked, and the
+names can be misspelled. Without the window's place from the compositor (niri
+gives none for some tiled windows) the whole output is read, and the note says
+so. In the nested niri, Ryotunes gave 38 runs in 0.8 s, and "click home" took
+it from its Library page to Home.
 
 ## Subshells, bar styles and the dock
 
