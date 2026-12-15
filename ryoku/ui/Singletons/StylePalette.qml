@@ -19,7 +19,17 @@ Singleton {
         return Style.Lithic.cornerRadius(cut, width, height);
     }
 
-    readonly property var roles: ({
+    // a round design takes its Material roles as they are; Lithic's ladder has fewer tones, so
+    // there several roles share one (and the containers fold into stones)
+    readonly property var roles: {
+        var out = Object.assign({}, _lithicRoles);
+        var material = Style.Lithic.materialRoles;
+        for (var key in material)
+            out[key] = Qt.color(material[key]);
+        return out;
+    }
+
+    readonly property var _lithicRoles: ({
         surface: Style.Lithic.ground,
         surfaceVariant: Style.Lithic.stone3,
         surfaceContainerLowest: Style.Lithic.ground,

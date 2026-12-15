@@ -319,8 +319,10 @@ the warm neutral stay the same, and only the tones move.
    Use hue 80. Chroma is 2 for the neutral palette and 5 for the neutral variant: the
    signature's stones measure 0.8 to 1.6 and its inks 4.2 to 4.9. (Tonal Spot would use 6
    and 8, which reads brown beside Ryoku's other styles.)
-2. **Surfaces, inks and lines take Material's tones** from sections 2 and 4, at contrast
-   level 0 for standard and 1 for high.
+2. **Surfaces, inks and lines take the 2025 spec's tones**, the ones Android 16 draws its
+   own system in: dark surfaces from tone 0 to 18, with the page at 4 (section 8). The
+   accents below keep the 2021 spec, which the palettes in step 6 were made for. Contrast
+   level 0 for standard, 1 for high.
 3. **The accent stays itself.** `#ce5e32` is tone 53, between Material's 40 and 80. Tonal
    Spot would replace it with `#ffb59b` in dark and `#8f4c33` in light, and the sun would
    be gone. The site allows a brand colour to keep its tone and calls it colour fidelity.
@@ -348,23 +350,23 @@ the warm neutral stay the same, and only the tones move.
 
 | Role | Dark | Light | Dark, high | Light, high |
 |---|---|---|---|---|
-| `surfaceDim` | `#151311` T6 | `#dfd9d5` T87 | `#151311` T6 | `#bdb8b4` T75 |
-| `surface` | `#151311` T6 | `#fff8f4` T98 | `#151311` T6 | `#fff8f4` T98 |
-| `surfaceBright` | `#3b3936` T24 | `#fff8f4` T98 | `#534f4c` T34 | `#fff8f4` T98 |
-| `surfaceContainerLowest` | `#100e0c` T4 | `#ffffff` T100 | `#000000` T0 | `#ffffff` T100 |
-| `surfaceContainerLow` | `#1d1b19` T10 | `#f9f2ee` T96 | `#211f1d` T12 | `#f6f0eb` T95 |
-| `surfaceContainer` | `#211f1d` T12 | `#f3ede8` T94 | `#32302d` T20 | `#e7e1dd` T90 |
-| `surfaceContainerHigh` | `#2c2a27` T17 | `#ede7e3` T92 | `#3e3b38` T25 | `#d9d3cf` T85 |
-| `surfaceContainerHighest` | `#373431` T22 | `#e7e1dd` T90 | `#494643` T30 | `#cbc5c1` T80 |
-| `onSurface` | `#e7e1dd` T90 | `#1d1b19` T10 | `#ffffff` T100 | `#000000` T0 |
-| `onSurfaceVariant` | `#cec5bb` T80 | `#4c463e` T30 | `#ffffff` T100 | `#000000` T0 |
-| `outline` | `#978f86` T60 | `#7d766d` T50 | `#f9eee3` T95 | `#302b24` T18 |
-| `outlineVariant` | `#4c463e` T30 | `#cec5bb` T80 | `#cac1b7` T79 | `#4e4840` T31 |
-| `inverseSurface` | `#e7e1dd` T90 | `#32302d` T20 | `#e7e1dd` T90 | `#32302d` T20 |
-| `inverseOnSurface` | `#32302d` T20 | `#f6f0eb` T95 | `#000000` T0 | `#ffffff` T100 |
-| `primary` | `#ce5e32` T53 | `#ce5e32` T53 | `#ff9b76` T74 | `#923307` T35 |
+| `surfaceDim` | `#100e0c` T4 | `#e0d9d2` T87 | `#100e0c` T4 | `#e0d9d2` T87 |
+| `surface` | `#100e0c` T4 | `#fff8f4` T98 | `#100e0c` T4 | `#fff8f4` T98 |
+| `surfaceBright` | `#2f2c27` T18 | `#fff8f4` T98 | `#2f2c27` T18 | `#fff8f4` T98 |
+| `surfaceContainerLowest` | `#000000` T0 | `#ffffff` T100 | `#000000` T0 | `#ffffff` T100 |
+| `surfaceContainerLow` | `#151310` T6 | `#f9f2ed` T96 | `#151310` T6 | `#f9f2ed` T96 |
+| `surfaceContainer` | `#1c1916` T9 | `#f4ede6` T94 | `#1c1916` T9 | `#f4ede6` T94 |
+| `surfaceContainerHigh` | `#221f1b` T12 | `#eee7e0` T92 | `#221f1b` T12 | `#eee7e0` T92 |
+| `surfaceContainerHighest` | `#292521` T15 | `#e9e1da` T90 | `#292521` T15 | `#e9e1da` T90 |
+| `onSurface` | `#ece4dd` T91 | `#36322d` T21 | `#ffffff` T100 | `#000000` T0 |
+| `onSurfaceVariant` | `#b1aaa3` T70 | `#635e59` T40 | `#ece4dd` T91 | `#27231f` T14 |
+| `outline` | `#7a746f` T49 | `#7f7a74` T51 | `#bfb8b1` T75 | `#46423d` T28 |
+| `outlineVariant` | `#4c4742` T30 | `#b8b1aa` T73 | `#a9a39c` T67 | `#56514c` T35 |
+| `inverseSurface` | `#fff8f4` T98 | `#100e0c` T4 | `#fff8f4` T98 | `#100e0c` T4 |
+| `inverseOnSurface` | `#585451` T36 | `#a19c98` T65 | `#000000` T0 | `#ffffff` T100 |
+| `primary` | `#ce5e32` T53 | `#ce5e32` T53 | `#df6b3e` T59 | `#aa441a` T42 |
 | `onPrimary` | `#000000` T0 | `#000000` T0 | `#000000` T0 | `#ffffff` T100 |
-| `primaryInk` | `#f47a4c` T65 | `#aa4419` T42 | `#ffd7ca` T89 | `#651e00` T23 |
+| `primaryInk` | `#df6b3e` T59 | `#aa441a` T42 | `#ff956e` T72 | `#832900` T30 |
 | `primaryContainer` | `#72351e` T30 | `#ffdbcf` T90 | `#ffaf93` T78 | `#753820` T31 |
 | `onPrimaryContainer` | `#ffdbcf` T90 | `#72351e` T30 | `#1c0400` T3 | `#ffffff` T100 |
 | `inversePrimary` | `#8f4c33` T40 | `#ffb59b` T80 | `#73371f` T31 | `#ffb59b` T80 |
@@ -376,19 +378,19 @@ the warm neutral stay the same, and only the tones move.
 | `onTertiary` | `#393005` T20 | `#ffffff` T100 | `#000000` T0 | `#ffffff` T100 |
 | `tertiaryContainer` | `#50461a` T30 | `#f2e2a7` T90 | `#d1c28a` T78 | `#53491c` T31 |
 | `onTertiaryContainer` | `#f2e2a7` T90 | `#50461a` T30 | `#0f0b00` T3 | `#ffffff` T100 |
-| `error` | `#eb596c` T58 | `#ba334a` T43 | `#ff979f` T73 | `#9e1d38` T35 |
+| `error` | `#eb596c` T58 | `#ba334a` T43 | `#ed5a6d` T58 | `#b73148` T42 |
 | `onError` | `#000000` T0 | `#ffffff` T100 | `#000000` T0 | `#ffffff` T100 |
-| `errorInk` | `#ff6d7e` T65 | `#b73148` T42 | `#ffd6d7` T89 | `#720020` T23 |
+| `errorInk` | `#ed5a6d` T58 | `#b73148` T42 | `#ff919a` T72 | `#900f2e` T31 |
 | `errorContainer` | `#7d2935` T30 | `#ffdadb` T90 | `#ffadb2` T79 | `#802c37` T31 |
 | `onErrorContainer` | `#ffdadb` T90 | `#7d2935` T30 | `#210004` T3 | `#ffffff` T100 |
 
 | Check, smallest ratio | Dark | Light | Dark, high | Light, high |
 |---|---|---|---|---|
-| `primary` on `surface` | 4.65 | 3.79 | 9.00 | 7.41 |
-| `primary` on `surfaceContainerHighest` | 3.10 | 3.08 | 4.55 | 4.56 |
-| `onPrimary` on `primary` | 5.27 | 5.27 | 10.20 | 7.78 |
-| `outline` on `surfaceContainerHighest` | 3.88 | 3.46 | 8.20 | 8.22 |
-| `secondaryContainer` on `surface` | 1.99 | 1.23 | 10.49 | 8.56 |
+| `primary` on `surface` | 4.84 | 3.79 | 5.79 | 5.63 |
+| `primary` on `surfaceContainerHighest` | 3.82 | 3.08 | 4.57 | 4.58 |
+| `onPrimary` on `primary` | 5.27 | 5.27 | 6.31 | 5.91 |
+| `outline` on `surfaceContainerHighest` | 3.30 | 3.29 | 7.75 | 7.71 |
+| `secondaryContainer` on `surface` | 2.07 | 1.23 | 10.90 | 8.56 |
 
 Every `onX` on its `X` passes 4.5:1; `onSurface`, `onSurfaceVariant`, `primaryInk` and
 `errorInk` pass 4.5:1 on all six surfaces, and 7:1 in high contrast. `surfaceDim` is left
@@ -396,10 +398,11 @@ out of the check: Ryoku does not use it as a ground for text. At standard contra
 selected row barely differs from the page in light, as it does in Material's own baseline,
 so a selected item must also fill its icon and raise its weight.
 
-**The dark window is no longer black.** `surface` is `#151311`, tone 6, as Material's is.
-Pure black leaves no room below it and makes shadows invisible. A reader who wants a black
-window has Lithic. The wallpaper path already gives tone 6, so the two colour sources now
-match.
+**The dark window is near black, not black.** `surface` is `#100e0c`, tone 4, as Android
+16's is, and the containers step up from it by three tones at a time. Pure black leaves no
+room below it and makes shadows invisible; a reader who wants a black window has Lithic.
+The wallpaper's colours still come from matugen at the 2021 tones (section 8), so following
+the wallpaper draws its surfaces two tones lighter than Ryoku's colours do.
 
 ### The editions
 
@@ -410,7 +413,7 @@ Standard contrast:
 
 | Role | Fedora dark | Fedora light | NixOS dark | NixOS light | Void dark | Void light |
 |---|---|---|---|---|---|---|
-| `primary` | `#6ea5cf` | `#4e86ae` | `#9299d3` | `#757cb4` | `#6daf8c` | `#4c8d6c` |
+| `primary` | `#6ea5cf` | `#4e86ae` | `#9299d3` | `#767db5` | `#6daf8c` | `#4c8d6c` |
 | `primaryInk` | `#6ea5cf` | `#2e6990` | `#9299d3` | `#596096` | `#6daf8c` | `#2e7051` |
 | `primaryContainer` | `#004b70` | `#cae6ff` | `#3b4279` | `#dfe0ff` | `#005235` | `#abf2ca` |
 | `onPrimaryContainer` | `#cae6ff` | `#004b70` | `#dfe0ff` | `#3b4279` | `#abf2ca` | `#005235` |
@@ -428,8 +431,8 @@ High contrast:
 
 | Role | Fedora dark | Fedora light | NixOS dark | NixOS light | Void dark | Void light |
 |---|---|---|---|---|---|---|
-| `primary` | `#84bbe6` | `#15577d` | `#aab1ec` | `#474e83` | `#80c39f` | `#185d40` |
-| `primaryInk` | `#c5e4ff` | `#003a57` | `#dbddff` | `#2a3264` | `#aaefc8` | `#003f28` |
+| `primary` | `#6ea5cf` | `#2e6990` | `#9299d3` | `#596096` | `#6daf8c` | `#2e7051` |
+| `primaryInk` | `#80b7e2` | `#004c72` | `#a6ade8` | `#3d4478` | `#7cbf9b` | `#065336` |
 | `primaryContainer` | `#92c9f4` | `#034e73` | `#b7befd` | `#3d457b` | `#8bd1ab` | `#025437` |
 | `onPrimaryContainer` | `#000d17` | `#ffffff` | `#000435` | `#ffffff` | `#000e06` | `#ffffff` |
 | `inversePrimary` | `#004c72` | `#96ccf8` | `#3c447a` | `#bcc3ff` | `#005336` | `#8fd5af` |
@@ -444,6 +447,39 @@ High contrast:
 
 Blue, violet and green are lighter than the sun (tones 65 and 66), so in light mode their
 fill has to be darkened to keep 3:1. The sun does not.
+
+### Category colours
+
+Android 16 Settings gives each category its own colour: a 40 circle of a pale tone with the
+glyph drawn dark on it. The colours are **fixed**. They do not follow the accent or the
+wallpaper, so a category is the same colour on every machine. Ryoku takes them as they are, as
+the `tonal<Hue>` and `onTonal<Hue>` roles in [colours.json](colours.json), and the library reads
+them with `Lithic.tonal(index)`.
+
+| Hue | Glyph, tone 30 | Fill dark, tone 80 | Fill light, tone 90 | Hub category |
+|---|---|---|---|---|
+| 0 `BlueVariant` | `#004d68` | `#67d4ff` | `#bde9ff` | Connections |
+| 1 `Blue` | `#04409f` | `#a1c9ff` | `#d0e4ff` | Apps |
+| 2 `Pink` | `#8d0053` | `#ffaee4` | `#ffd8ef` | Desktop |
+| 3 `Orange` | `#753403` | `#ffb683` | `#ffdcc3` | Appearance |
+| 4 `Yellow` | `#6d3a01` | `#fcbd00` | `#ffe07c` | Devices |
+| 5 `Green` | `#00522c` | `#80da88` | `#beefbb` | Windows, Updates |
+| 6 `Cyan` | `#004e5d` | `#60d5f3` | `#acedff` | Account, Accounts |
+| 7 `Red` | `#8a1a16` | `#ffb3ae` | `#ffdadc` | |
+| 8 `Purple` | `#5629a4` | `#d9bafd` | `#eedcfe` | Home |
+| 9 `Grey` | `#474747` | `#c7c7c7` | `#e3e3e3` | System |
+
+The glyph reads at least 5.46:1 on the dark fill and 7.18:1 on the light one. High contrast
+keeps the same pairs. The category's hue lives in `ryoku/hub/quickshell/registry/registry.js`.
+
+**Two ways to pair a fixed hue.** Android's homepage keeps the pale fill in dark mode too,
+so the circles stay the brightest thing on the row. Orion Store pairs a hue as a container
+would: pale fill with dark ink in light mode, deep fill (HSL lightness 0.26) with light ink in
+dark mode. Both meet 4.5:1. Ryoku follows Android, because a 40 circle is small and the
+bright fill is what tells one category from the next at a glance.
+
+Source: AOSP Settings `res/values/colors.xml` and `res/values-night/colors.xml`
+([sources.md](sources.md)), the homepage icon colours, which take the Material extended palette.
 
 ### The script
 
@@ -483,7 +519,7 @@ const colors = new MaterialDynamicColors() as any;
 for (const [mode, isDark, level] of [['dark', true, 0], ['light', false, 0],
     ['dark high', true, 1], ['light high', false, 1]] as [string, boolean, number][]) {
   const jasper = isDark ? jasperDark : jasperLight;
-  const scheme = new DynamicScheme({
+  const options = {
     sourceColorHct: source, variant: Variant.TONAL_SPOT, contrastLevel: level, isDark,
     primaryPalette: palette(source.hue, 36),
     secondaryPalette: palette(source.hue, 16),
@@ -491,9 +527,16 @@ for (const [mode, isDark, level] of [['dark', true, 0], ['light', false, 0],
     neutralPalette: palette(STONE, 2),
     neutralVariantPalette: palette(STONE, 5),
     errorPalette: palette(hct(jasper).hue, 48),
-  });
+  };
+  // the accents keep the 2021 spec, which these palettes were made for; the neutral family
+  // (surfaces, their inks and lines) takes the 2025 spec's darker, closer tones, as Android 16
+  const scheme = new DynamicScheme(options);
+  const scheme2025 = new DynamicScheme({...options, specVersion: '2025', platform: 'phone'});
+  const neutral = new Set(['surfaceDim', 'surfaceBright', ...surfaces, 'onSurface',
+    'onSurfaceVariant', 'outline', 'outlineVariant', 'inverseSurface', 'inverseOnSurface']);
   const out: Record<string, string> = {};
-  for (const role of roles) out[role] = hexFromArgb(colors[role]().getArgb(scheme));
+  for (const role of roles)
+    out[role] = hexFromArgb(colors[role]().getArgb(neutral.has(role) ? scheme2025 : scheme));
 
   // the colour itself while it reaches the ratio, else its own hue and chroma at the tone that does
   const strongest = hct(out.surfaceContainerHighest).tone;
@@ -523,6 +566,7 @@ for (const [mode, isDark, level] of [['dark', true, 0], ['light', false, 0],
   const bad = pairs.filter(([a, b, want]) => ratio(out[a], out[b]) < want - 0.02);
   console.log(bad.length ? 'FAILS ' + bad.join('; ') : 'all pairs pass');
 }
+
 ```
 
 ## 8. The wallpaper's colours
@@ -546,12 +590,14 @@ Take these roles as they are. Do not tint, mix or re-tone them: Contrast belongs
 matugen, and Tint applies to Lithic only. When a role is missing, use the nearest listed
 role, never a computed colour.
 
-**Newer specs exist.** MCU also carries a 2025 and a 2026 spec. In 2025 the dark surfaces
-are darker and closer (surface 4, containers 0, 6, 9, 12, 15) and their chroma rises with
-emphasis. They are opt-in: MCU's default is `2021`, Compose's static tokens match 2021,
-and matugen 4.2.0 returns 2021 tones. Ryoku follows 2021. If matugen moves, the table in
-section 7 should move with it, or the two colour sources will disagree about what a
-surface is.
+**Two specs.** MCU carries a 2021, a 2025 and a 2026 spec. In 2025 the dark surfaces are
+darker and closer (surface 4, containers 0, 6, 9, 12, 15) and their chroma rises with
+emphasis; Android 16 draws its system with it. MCU's default is still `2021`, Compose's
+static tokens match 2021, and matugen 4.2.0 returns 2021 tones with no way to ask for 2025.
+Ryoku's own colours take 2025 for the neutral family since the owner asked for a darker,
+less grey window (2026-12-15); the wallpaper's colours stay 2021 until matugen offers 2025.
+Its palettes come in steps of five tones, so they cannot be re-toned to 4, 6 and 9 without
+computing colours of our own.
 
 ## Do and don't
 
