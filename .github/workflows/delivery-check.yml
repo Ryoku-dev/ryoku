@@ -38,6 +38,9 @@ jobs:
       - name: Verify the voice engine deploy installs its Vulkan build tools
         run: bash tests/dictation-deploy.sh
 
+      - name: Verify the voice engine deploy leaves system folder modes alone
+        run: bash ryoku/dictation/tests/deploy-permissions.sh
+
       - name: Verify Fedora's snapshot boot menu
         run: bash tests/snapshot-boot.sh
 

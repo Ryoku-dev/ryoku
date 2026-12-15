@@ -35,7 +35,7 @@ install)
 	# The rpath is written at link time, so a plain copy is the installed file.
 	install -Dm755 -s "$build/ryoku-dictate" "$destdir/usr/bin/ryoku-dictate"
 	libdir="$destdir/usr/lib/ryoku/dictation"
-	mkdir -p "$libdir"
+	install -d -m755 "$libdir"
 	while IFS= read -r -d '' lib; do
 		install -m755 -s "$lib" "$libdir/$(basename "$lib")"
 	done < <(find "$build" \( -name 'libtranscribe.so*' -o -name 'libggml*.so*' \) \

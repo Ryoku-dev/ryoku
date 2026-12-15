@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
 set -euo pipefail
+umask 022
 
 reload=1
 case "${1:-}" in
@@ -55,11 +56,13 @@ if [[ $init == runit ]]; then
 fi
 
 dest="${DESTDIR:-/}"
+# Archiving a staging tree onto /usr also replaces the mode of existing system directories.
+copy=(cp -RP --remove-destination)
 if [[ $dest == / && $EUID != 0 ]]; then
-  sudo cp -a --no-preserve=ownership --remove-destination "$stage/usr/." /usr/
+  sudo "${copy[@]}" "$stage/usr/." /usr/
 else
   mkdir -p "$dest/usr"
-  cp -a --no-preserve=ownership --remove-destination "$stage/usr/." "$dest/usr/"
+  "${copy[@]}" "$stage/usr/." "$dest/usr/"
 fi
 
 if [[ $dest == / ]]; then
