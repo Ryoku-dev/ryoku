@@ -239,7 +239,7 @@ QQC.AbstractButton {
                 name: root.glyph
                 size: root.round ? 20 : 17
                 ink: root.ink
-                scale: root.down ? 0.88 : 1
+                scale: root.down && !QsLook.material ? 0.88 : 1
                 Behavior on scale {
                     NumberAnimation { duration: QsLook.dur(Lithic.style.motion.press); easing.type: Easing.OutCubic }
                 }
@@ -276,7 +276,7 @@ QQC.AbstractButton {
                     name: root.glyph
                     size: 17
                     ink: root.accentInk
-                    scale: root.down ? 0.88 : 1
+                    scale: root.down && !QsLook.material ? 0.88 : 1
                 }
                 Text {
                     visible: root.showsLabel

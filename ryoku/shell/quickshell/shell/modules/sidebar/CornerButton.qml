@@ -59,10 +59,14 @@ QQC.AbstractButton {
         Rectangle {
             visible: QsLook.roundButtons && !root.labelled
             anchors.fill: parent
-            radius: width / 2
+            // Material answers a press with the corner, on the default effects curve, not a shrink
+            radius: QsLook.material && root.down ? Lithic.style.corner.iconButtonPress * root.s : width / 2
             color: root.plane
             Behavior on color {
                 ColorAnimation { duration: QsLook.dur(QsLook.stateMs) }
+            }
+            Behavior on radius {
+                NumberAnimation { duration: QsLook.dur(Lithic.style.motion.effects); easing.type: Easing.BezierSpline; easing.bezierCurve: Lithic.curve }
             }
         }
     }
@@ -83,7 +87,7 @@ QQC.AbstractButton {
                 ink: root.ink
                 chosen: root.accented
                 rotation: root.turn
-                scale: root.down ? 0.85 : 1
+                scale: root.down && !QsLook.material ? 0.85 : 1
                 Behavior on rotation {
                     NumberAnimation {
                         duration: QsLook.dur(QsLook.material ? 320 : 220)
