@@ -54,6 +54,11 @@ type Tablet struct {
 	// gliding wash shows through and is not painted twice.
 	Listed  bool
 	Preview State
+	// JoinsAbove and JoinsBelow say the rows on those sides belong to the same run. Where the
+	// style's rows are segments (Material) the tablet takes the inner corner on a side it
+	// joins, as a settings group does, and draws its ring inside itself, where a neighbour a
+	// gap away cannot cover it. Zero stands alone.
+	JoinsAbove, JoinsBelow bool
 
 	hover, press, focus, notch anim.Tween
 	progress                   anim.Spring
@@ -282,8 +287,42 @@ func (tablet *Tablet) Layout(gtx layout.Context, th *theme.Theme, content Tablet
 		focusAlpha = focusValue(gtx, th, &tablet.focus, gtx.Focused(&tablet.Click.Clickable))
 	}
 	ring := image.Rectangle{Max: dimensions.Size}
-	focusRing(gtx, th, ring, even(partCorner(gtx, th, th.Spec().Corner.Row, ring)), focusAlpha)
+	corner := partCorner(gtx, th, th.Spec().Corner.Row, ring)
+	if tablet.joined(th) {
+		in := dp(gtx, th.Spec().Size.FocusRingGap) + max(1, dp(gtx, th.Spec().Size.FocusRingWidth))
+		ring, corner = ring.Inset(in), max(0, corner-float32(in))
+	}
+	focusRing(gtx, th, ring, even(corner), focusAlpha)
 	return dimensions
+}
+
+func (tablet *Tablet) joined(th *theme.Theme) bool {
+	return (tablet.JoinsAbove || tablet.JoinsBelow) && th.Spec().Look.Rows == "segmented"
+}
+
+// shape is the plane's corners: the row corner, or on a side the tablet joins the inner one,
+// which opens toward the hover corner under the pointer and fully while held, focused or chosen.
+func (tablet *Tablet) shape(gtx layout.Context, th *theme.Theme, bounds image.Rectangle, selected bool, hover, press, focus float32) corners {
+	spec := th.Spec()
+	outer := partCorner(gtx, th, spec.Corner.Row, bounds)
+	c := even(outer)
+	if !tablet.joined(th) {
+		return c
+	}
+	wide := max(press, focus)
+	if selected {
+		wide = 1
+	}
+	inner := partCorner(gtx, th, spec.Corner.RowInner, bounds)
+	inner += (partCorner(gtx, th, spec.Corner.RowHover, bounds) - inner) * hover
+	inner += (outer - inner) * wide
+	if tablet.JoinsAbove {
+		c[0], c[1] = inner, inner
+	}
+	if tablet.JoinsBelow {
+		c[2], c[3] = inner, inner
+	}
+	return c
 }
 
 // drawCut is Lithic's tablet: a cut plane, the selection and the washes over it.
@@ -313,7 +352,7 @@ func (tablet *Tablet) drawPlane(gtx layout.Context, th *theme.Theme, bounds imag
 		base, ink = th.R.Paint(named.RowOn), th.R.Paint(named.RowOnInk)
 	}
 	fill := rowFill(th, base, ink, hover, press, focus)
-	c := even(partCorner(gtx, th, th.Spec().Corner.Row, bounds))
+	c := tablet.shape(gtx, th, bounds, selected, hover, press, focus)
 	fillPart(gtx, th, bounds, c, shown(gtx, th, fill))
 	ripple(gtx, th, &tablet.Click, bounds, c, ink, fill, tablet.Preview == StatePressed)
 	return within(gtx, th, fill, false)

@@ -176,3 +176,39 @@ func TestLithicFocusRing(t *testing.T) {
 		t.Error("lithic focus ring is not the cut ring 4 px out with the cut grown by 2")
 	}
 }
+
+// A tablet in a run of Material rows is one segment of a group: the outer corner where the run
+// ends, the inner one where it joins a neighbour, opening on hover and fully when chosen. Alone,
+// or in a style without segments, it keeps the row corner.
+func TestTabletJoinsARunOfSegments(t *testing.T) {
+	gtx := layout.Context{Metric: unit.Metric{PxPerDp: 1, PxPerSp: 1}}
+	bounds := image.Rect(0, 0, 300, 64)
+	th := theme.New(palette.Signature(true))
+	th.Design = design.Material
+	spec := th.Spec()
+	outer, inner, hover := spec.Corner.Row, spec.Corner.RowInner, spec.Corner.RowHover
+	first, middle := Tablet{JoinsBelow: true}, Tablet{JoinsAbove: true, JoinsBelow: true}
+	cases := []struct {
+		name   string
+		tablet Tablet
+		chosen bool
+		hover  float32
+		want   corners
+	}{
+		{"alone", Tablet{}, false, 0, corners{outer, outer, outer, outer}},
+		{"first", first, false, 0, corners{outer, outer, inner, inner}},
+		{"middle", middle, false, 0, corners{inner, inner, inner, inner}},
+		{"middle hovered", middle, false, 1, corners{hover, hover, hover, hover}},
+		{"middle chosen", middle, true, 0, corners{outer, outer, outer, outer}},
+	}
+	for _, c := range cases {
+		if got := c.tablet.shape(gtx, th, bounds, c.chosen, c.hover, 0, 0); got != c.want {
+			t.Errorf("material %s = %v, want %v", c.name, got, c.want)
+		}
+	}
+	th.Design = design.Lithic
+	row := th.Spec().Corner.Row
+	if got := middle.shape(gtx, th, bounds, false, 0, 0, 0); got != (corners{row, row, row, row}) {
+		t.Errorf("lithic middle = %v, want its row corner %v", got, row)
+	}
+}
