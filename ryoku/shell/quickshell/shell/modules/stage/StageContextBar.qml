@@ -116,7 +116,7 @@ Item {
             height: 44
             y: bar.shown ? 0 : bar.below ? -6 : 6
             scale: bar.shown ? 1 : 0.96
-            cut: LithicTokens.cut.small
+            part: "toolbar"
             fill: plate.planes.card
             strokeWidth: 1
             strokeColor: plate.planes.cardStroke !== undefined && plate.planes.cardStroke !== "transparent"

@@ -37,9 +37,19 @@ Item {
     }
 
     CutRect {
+        id: face
+        // Material draws the style's icon and text buttons and answers a press with their
+        // corner, on the effects curve; the others keep the small cut and dip
+        readonly property bool cornerPress: Lithic.styleOf(button).id === "material"
         anchors.fill: parent
-        scale: tap.pressed ? 0.94 : 1
-        cut: LithicTokens.cut.small
+        scale: tap.pressed && !face.cornerPress ? 0.94 : 1
+        part: face.cornerPress ? (button.text === "" ? "iconButton" : "button") : ""
+        partTo: face.cornerPress ? face.part + "Press" : ""
+        morph: tap.pressed ? 1 : 0
+        cut: face.cornerPress ? face.partCut(face.part, face.partTo) : LithicTokens.cut.small
+        Behavior on morph {
+            NumberAnimation { duration: Lithic.duration(Lithic.style.motion.effects); easing.type: Easing.BezierSpline; easing.bezierCurve: Lithic.curve }
+        }
         fill: button.toggled ? Lithic.sel
             : button.tone === "gold" ? Lithic.alpha(Lithic.gold, button.hovered ? 0.22 : 0.12)
             : button.tone === "danger" && button.hovered ? Lithic.alpha(Lithic.jasper, 0.16)
@@ -54,6 +64,7 @@ Item {
         anchors.margins: -outset
         keyboardFocusVisible: button.activeFocus
         cut: LithicTokens.cut.small
+        part: face.part
     }
 
     Row {

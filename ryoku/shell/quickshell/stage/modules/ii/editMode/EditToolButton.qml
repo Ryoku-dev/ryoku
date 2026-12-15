@@ -45,9 +45,16 @@ Item {
 
     CutRect {
         id: plate
+        // Material answers a press with the corner, on the effects curve; the others dip
+        readonly property bool cornerPress: Lithic.styleOf(button).id === "material"
         anchors.fill: parent
-        scale: button.pressed ? 0.96 : 1
+        scale: button.pressed && !plate.cornerPress ? 0.96 : 1
         part: "iconButton"
+        partTo: plate.cornerPress ? "iconButtonPress" : ""
+        morph: button.pressed ? 1 : 0
+        Behavior on morph {
+            NumberAnimation { duration: Lithic.duration(Lithic.style.motion.effects); easing.type: Easing.BezierSpline; easing.bezierCurve: Lithic.curve }
+        }
         fill: button.toggled ? Lithic.sel
             : button.signature ? Lithic.alpha(Lithic.gold, button.hovered ? 0.2 : 0.11)
             : button.hovered ? Lithic.hoverPlane(Lithic.stone2, 1) : "transparent"

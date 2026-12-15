@@ -195,7 +195,7 @@ Item {
             height: implicitHeight
             scale: root.toolbarScale
             transformOrigin: Item.TopLeft
-            cut: LithicTokens.cut.mid
+            part: "toolbar"
             fill: toolbar.planes.pane
             strokeWidth: 1
             strokeColor: toolbar.planes.paneStroke !== undefined && toolbar.planes.paneStroke !== null
