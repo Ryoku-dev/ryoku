@@ -15,7 +15,17 @@ import (
 // card that is one button: Wash goes under the content, Ring over it and outside the click's
 // clip. corner is a value of th.Spec().Corner.
 type PressPlane struct {
+	// Ink is the ink of what the plane holds; unset, it is the row's. A chosen row on its
+	// container sets that container's ink, so its layer and ripple take the content colour
+	Ink                 color.NRGBA
 	hover, press, focus anim.Tween
+}
+
+func (p *PressPlane) ink(th *theme.Theme) color.NRGBA {
+	if p.Ink.A == 0 {
+		return th.R.Paint(th.Spec().Paint.RowInk)
+	}
+	return p.Ink
 }
 
 // Wash draws the style's hover, press and ripple. lit lights the plane as the pointer would.
@@ -29,7 +39,7 @@ func (p *PressPlane) Wash(gtx layout.Context, th *theme.Theme, click *Click, bou
 		fillPart(gtx, th, bounds, c, palette.WithAlpha(th.R.Press(), press))
 		return
 	}
-	ink := th.R.Paint(th.Spec().Paint.RowInk)
+	ink := p.ink(th)
 	fill := rowFill(th, color.NRGBA{}, ink, hover, press, focus)
 	fillPart(gtx, th, bounds, c, shown(gtx, th, fill))
 	ripple(gtx, th, click, bounds, c, ink, fill, false)

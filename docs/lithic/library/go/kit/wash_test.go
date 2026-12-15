@@ -112,3 +112,19 @@ func TestRowFillLeavesThePressToTheRipple(t *testing.T) {
 		t.Errorf("lithic focused row = %v, want no layer", got)
 	}
 }
+
+// A chosen row lies on its container, so its hover, press and ripple take that container's ink,
+// as Material's state layer takes the content colour; an unset ink is the row's own.
+func TestPressPlaneTakesTheInkItIsGiven(t *testing.T) {
+	th := theme.New(palette.Signature(true))
+	th.Design = design.Material
+	var plane PressPlane
+	if got, want := plane.ink(th), th.R.Paint(th.Spec().Paint.RowInk); got != want {
+		t.Errorf("unset ink = %v, want the row ink %v", got, want)
+	}
+	chosen := th.R.Paint(th.Spec().Paint.RowOnInk)
+	plane.Ink = chosen
+	if got := plane.ink(th); got != chosen {
+		t.Errorf("ink = %v, want the chosen row's %v", got, chosen)
+	}
+}
