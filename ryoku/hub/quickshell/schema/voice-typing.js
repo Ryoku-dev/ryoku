@@ -136,7 +136,7 @@ var rows = [
 // command list in ryoku agent voice matches as written
 var examples = [
     { title: "Apps and windows", say: ["open Firefox", "switch to terminal", "workspace 3", "full screen", "close window"] },
-    { title: "Click anything", say: ["show numbers", "click 3", "show grid", "click Save", "drag 3 to 7"] },
+    { title: "Click anything", say: ["show numbers", "click 3", "show grid", "click Save", "drag 3 to 7", "start tracking"] },
     { title: "The web", say: ["search for cats", "go to github.com", "tab 2", "go back", "scroll down"] },
     { title: "Sound and system", say: ["volume 40", "mute", "next song", "do not disturb on", "bluetooth off", "lock the screen"] },
     { title: "Words and keys", say: ["type hello there", "copy", "paste", "undo", "press control shift t"] }

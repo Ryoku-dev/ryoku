@@ -712,6 +712,10 @@ For an operation marked `confirm`, present its preview to the user and pass
 selected provider, plays a matching track, and verifies playback. The same
 operation is available in Ryoni with the artist or song as one argument.
 
+`ryoku agent head start|stop|freeze|go|recalibrate [--camera <n|file>]`
+moves the pointer with the owner's head through the webcam; see
+[dictation.md](dictation.md) for how it calibrates and what leaves the camera.
+
 Ryostore and Ryoport have no accessibility tree, so their work goes through
 their own tools. `store.categories` and `store.items <category>` say what the
 store offers and what is installed; `store.install` and `store.remove` need

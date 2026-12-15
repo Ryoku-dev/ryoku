@@ -461,6 +461,12 @@ var voiceRules = []voiceRule{
 		}
 		return closeWindow(ctx, v, []string{m[0], "close", ""})
 	}},
+	// easyspeak's head tracking words
+	{pattern: regexp.MustCompile(`^(?:(?:start|begin|enable) (?:head )?tracking|(?:head tracking|track my head)(?: on)?)$`), run: headVoice("start")},
+	{pattern: regexp.MustCompile(`^(?:(?:stop|end|close|quit|disable) (?:head )?track(?:ing)?|(?:head )?tracking off)$`), run: headVoice("stop")},
+	{pattern: regexp.MustCompile(`^freeze$`), run: headVoice("freeze")},
+	{pattern: regexp.MustCompile(`^(?:go|unfreeze|resume tracking)$`), run: headVoice("go")},
+	{pattern: regexp.MustCompile(`^(?:re)?calibrate$`), run: headVoice("recalibrate")},
 	{pattern: regexp.MustCompile(`^(?:go to sleep|stop listening|deactivate(?: yourself)?|goodbye|stop listening for (?:me|wake word))$`), run: setDictation("wake", false, "Asleep. Use the voice shortcut to wake me")},
 	// easyspeak's names for listening on after an answer without the wake word
 	{pattern: regexp.MustCompile(`^require(?: the)? wake word$`), run: setDictation("followUp", false, "Commands now need the wake word or the shortcut")},

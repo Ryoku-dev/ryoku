@@ -204,6 +204,7 @@ Every English phrase in easyspeak's command list is heard, part by part
 | dictation | voice typing itself, with Say punctuation: "comma", "period", "new paragraph", "scratch that", "backspace three", "enter"; in voice control "type …", "new line", "new paragraph", "backspace five", "tab", "escape", "scratch that" |
 | files | "open files", "open downloads", "open projects", "open trash", "close downloads" |
 | media | "play", "pause", "stop the music", "next", "previous" |
+| headtrack | "start tracking", "freeze", "go", "recalibrate", "click", "stop tracking" |
 | mousegrid | "grid", a number to look closer, "3 7 5" to look closer three times, "click", "middle click", "left 5" to nudge 20 pixels a step, "scroll down 3" at the grid, "mark" then "drag", "again", "close" |
 | system | "volume up", "louder", "very loud" (85%), "very silent" (15%), "mute", "brightness up", "do not disturb on", "wifi off", "airplane mode on", "bluetooth off" |
 
@@ -216,9 +217,21 @@ and browser words stay English.
 easyspeak's browser plugin drives qutebrowser's link hints; Ryoku numbers the
 controls of any app with an accessibility tree instead, links included, and
 "zero two" picks 2. Its qutebrowser settings ("fix rendering", "allow ads"),
-browser mode, About box and head tracking are not copied: Ryoku has no
-browser of its own to configure, and head tracking needs a webcam and a
-PyTorch model. Web searches use Google, as the launcher does. On the grid,
+browser mode and About box are not copied: Ryoku has no browser of its own
+to configure. Web searches use Google, as the launcher does.
+
+Head tracking ("start tracking", or `ryoku agent head start`) moves the
+pointer with your head through the webcam. Instead of easyspeak's PyTorch
+pose model it uses OpenCV's YuNet face detector, downloaded once (230 KB,
+checked against its SHA-256) to `~/.local/share/ryoku/agent/`, and needs
+`python-opencv`. The first ten frames find where your nose rests; after that
+the pointer follows the nose, mirrored, so turning right moves right.
+`head_gain=6` in `~/.config/ryoku/agent.conf` sets how far a turn reaches.
+Frames never leave the helper process: only the nose position does. "Freeze"
+holds the pointer, "go" lets it move, "recalibrate" finds the middle again,
+and "click" clicks where it is. In the nested niri, a video of a face sliding
+50 pixels moved the pointer from the middle to the right edge and back, froze,
+and came back to the middle after "recalibrate". On the grid,
 "mark" remembers the point and "drag" makes the whole drag at once, since each
 command is its own process.
 

@@ -48,6 +48,7 @@ func Run(args []string, out io.Writer) error {
 			"       ryoku agent config get|set computer-use|web-apps [true|false]\n"+
 			"       ryoku agent stop|resume               take the mouse and keyboard back, or hand them over again\n"+
 			"       ryoku agent voice [--json] <words>    run a spoken command\n"+
+			"       ryoku agent head start|stop|freeze|go|recalibrate  move the pointer with your head\n"+
 			"       ryoku agent key set|clear|status typesafe [--ask]  keep a TypeSafe Jev key in the keyring\n"+
 			"       ryoku agent eis [--fd <n>]            give libei clients such as OMP the mouse and keyboard\n"+
 			"       ryoku agent caret                     where the focused field's caret is, for the voice typing card\n")
@@ -66,6 +67,8 @@ func Run(args []string, out io.Writer) error {
 		return resumeComputerUse()
 	case "voice":
 		return runVoice(args[1:], out)
+	case "head":
+		return runHead(args[1:], out)
 	case "eis":
 		return runEIS(args[1:])
 	case "key":
