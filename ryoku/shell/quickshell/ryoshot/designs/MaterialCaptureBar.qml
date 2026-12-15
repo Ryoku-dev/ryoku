@@ -100,7 +100,10 @@ Item {
                             readonly property bool first: segment.index === 0
                             readonly property bool last: segment.index === root.bar.actions.length - 1
                             readonly property real full: height / 2
-                            readonly property real inner: 8 * root.u
+                            // a press answers with the corner, as Google's connected group does
+                            readonly property real inner: (area.pressed ? 4 : 8) * root.u
+                            readonly property real wash: area.pressed ? Lithic.style.alpha.pressFill
+                                : area.containsMouse ? Lithic.style.alpha.hoverFill : 0
 
                             height: Math.round(root.seg * root.u)
                             width: Math.round(root.seg * root.u) + (segment.current ? Math.ceil(name.implicitWidth + 8 * root.u) : 0)
@@ -111,19 +114,11 @@ Item {
                                     easing.bezierCurve: Look.springDefault
                                 }
                             }
-                            scale: area.pressed ? 0.92 : 1
-                            Behavior on scale {
-                                NumberAnimation {
-                                    duration: Look.dur(area.pressed ? 90 : 260)
-                                    easing.type: Easing.BezierSpline
-                                    easing.bezierCurve: area.pressed ? Look.decelerate : Look.springFast
-                                }
-                            }
 
                             Rectangle {
                                 anchors.fill: parent
-                                color: segment.current ? (area.containsMouse ? Lithic.mix(Look.container, Look.containerInk, 0.08) : Look.container)
-                                    : area.containsMouse ? Lithic.mix(Look.well, Look.fg, 0.08) : Look.well
+                                color: segment.current ? Lithic.mix(Look.container, Look.containerInk, segment.wash)
+                                    : Lithic.mix(Look.well, Look.fg, segment.wash)
                                 topLeftRadius: segment.current || segment.first ? segment.full : segment.inner
                                 bottomLeftRadius: segment.current || segment.first ? segment.full : segment.inner
                                 topRightRadius: segment.current || segment.last ? segment.full : segment.inner
@@ -132,10 +127,10 @@ Item {
                                 Behavior on color {
                                     ColorAnimation { duration: Look.dur(150) }
                                 }
-                                Behavior on topLeftRadius { NumberAnimation { duration: Look.dur(300); easing.type: Easing.OutCubic } }
-                                Behavior on bottomLeftRadius { NumberAnimation { duration: Look.dur(300); easing.type: Easing.OutCubic } }
-                                Behavior on topRightRadius { NumberAnimation { duration: Look.dur(300); easing.type: Easing.OutCubic } }
-                                Behavior on bottomRightRadius { NumberAnimation { duration: Look.dur(300); easing.type: Easing.OutCubic } }
+                                Behavior on topLeftRadius { NumberAnimation { duration: Look.dur(Lithic.style.motion.spatialFast); easing.type: Easing.BezierSpline; easing.bezierCurve: Look.springFast } }
+                                Behavior on bottomLeftRadius { NumberAnimation { duration: Look.dur(Lithic.style.motion.spatialFast); easing.type: Easing.BezierSpline; easing.bezierCurve: Look.springFast } }
+                                Behavior on topRightRadius { NumberAnimation { duration: Look.dur(Lithic.style.motion.spatialFast); easing.type: Easing.BezierSpline; easing.bezierCurve: Look.springFast } }
+                                Behavior on bottomRightRadius { NumberAnimation { duration: Look.dur(Lithic.style.motion.spatialFast); easing.type: Easing.BezierSpline; easing.bezierCurve: Look.springFast } }
                             }
 
                             Item {
