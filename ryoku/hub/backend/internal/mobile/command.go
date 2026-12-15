@@ -14,7 +14,7 @@ import (
 	"time"
 )
 
-const usage = "mobile serve [--listen ADDRESS] | status [--kit] | reveal RECEIPT | clear ID | pair [--host IPv4 | --qr IPv4] | cancel [INVITE] | revoke ID | allow clipboard|files|controls|preview|music|binder|input|screen|downloads|bots|updates on|off | update PATH | mirror status|devices|pair|connect|start | withdraw ID FILE | send PATH [ID] | capture DIR [ID] | tune [ID]"
+const usage = "mobile serve [--listen ADDRESS] | status [--kit] | reveal RECEIPT | clear ID | pair [--host IPv4 | --qr IPv4] | cancel [INVITE] | revoke ID | allow clipboard|files|controls|preview|music|binder|input|screen|downloads|bots|updates on|off | allow mirror|ryoni|reviews on|off ID | update PATH | mirror status|devices|open|pair|connect|start | withdraw ID FILE | send PATH [ID] | capture DIR [ID] | tune [ID]"
 
 func (s Service) Run(args []string, out io.Writer) error {
 	if len(args) == 0 {
@@ -33,7 +33,7 @@ func (s Service) Run(args []string, out io.Writer) error {
 	var result any = struct{}{}
 	switch {
 	case args[0] == "mirror":
-		return mirrorCommand(args[1:], out)
+		return s.mirrorCommand(args[1:], out)
 	case args[0] == "update" && len(args) == 2:
 		err = s.stageAPK(args[1])
 	case args[0] == "serve" && (len(args) == 1 || len(args) == 3 && args[1] == "--listen"):
@@ -140,6 +140,34 @@ func (s Service) Run(args []string, out io.Writer) error {
 				st.Invite, st.Expires = "", 0
 			}
 			return nil
+		})
+	case args[0] == "allow" && len(args) == 4 && (args[2] == "on" || args[2] == "off"):
+		err = s.change(func(st *state) error {
+			for i := range st.Devices {
+				d := &st.Devices[i]
+				if d.ID != args[3] || st.Keys[d.ID] == "" {
+					continue
+				}
+				on := args[2] == "on"
+				switch args[1] {
+				case "mirror":
+					d.Mirror = on
+				case "ryoni":
+					d.Ryoni = on
+					if !on {
+						d.Reviews = false
+					}
+				case "reviews":
+					if on && !d.Ryoni {
+						return errors.New("enable Ryoni for this phone first")
+					}
+					d.Reviews = on
+				default:
+					return errors.New(usage)
+				}
+				return nil
+			}
+			return errors.New("choose a paired phone")
 		})
 	case args[0] == "allow" && len(args) == 3 && (args[2] == "on" || args[2] == "off"):
 		err = s.change(func(st *state) error {

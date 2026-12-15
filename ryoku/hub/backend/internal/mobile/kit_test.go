@@ -188,7 +188,7 @@ func TestKitBotGates(t *testing.T) {
 	bot := snapshot.Workspace.Bots[0]
 	check := func(want string, blocked bool) {
 		t.Helper()
-		row, _ := snapshot.profile("owner", bot)
+		row, _ := snapshot.profile("owner", bot, phoneGrants{})
 		if row.State != want || (row.Blocked != "") != blocked {
 			t.Fatal("unexpected chat availability", row)
 		}
@@ -199,11 +199,15 @@ func TestKitBotGates(t *testing.T) {
 	snapshot.Active = nil
 	check("ready", false)
 	thread := &snapshot.Workspace.Threads[0]
-	initial, _ := snapshot.profile("owner", bot)
+	initial, _ := snapshot.profile("owner", bot, phoneGrants{})
 	thread.Permission = "full"
 	check("ready", true)
+	full, _ := snapshot.profile("owner", bot, phoneGrants{Ryoni: true})
+	if full.Blocked != "" || full.Permission != "full" {
+		t.Fatal("explicitly trusted phone cannot use full access", full)
+	}
 	thread.Permission = "read-only"
-	changed, _ := snapshot.profile("owner", bot)
+	changed, _ := snapshot.profile("owner", bot, phoneGrants{})
 	if changed.Thread == initial.Thread {
 		t.Fatal("approval survives a permission change")
 	}

@@ -8,9 +8,16 @@ import (
 )
 
 func downloads(p permissions) bool { return p.Downloads }
-func bots(p permissions) bool      { return p.Bots }
+func bots(p permissions) bool      { return p.Bots || p.Ryoni }
 
 func (s Service) kitRoutes(secure func(string, func(permissions) bool, endpoint), unlocked func(endpoint) endpoint) {
+	secure("GET /v1/ryoni", ryoniAccess, unlocked(s.ryoniHome))
+	secure("GET /v1/ryoni/threads/{thread}", ryoniAccess, unlocked(s.ryoniChat))
+	secure("POST /v1/ryoni/threads/{thread}", ryoniAccess, unlocked(s.ryoniChat))
+	secure("POST /v1/ryoni/projects/{project}", ryoniAccess, unlocked(s.ryoniNew))
+	secure("GET /v1/ryoni/projects/{project}/{kind}", ryoniAccess, unlocked(s.ryoniForge))
+	secure("GET /v1/ryoni/projects/{project}/{kind}/{number}", ryoniAccess, unlocked(s.ryoniForge))
+	secure("POST /v1/ryoni/review/{decision}", ryoniReview, unlocked(s.ryoniDecision))
 	secure("GET /v1/kit/downloads", downloads, unlocked(s.kitDownloads))
 	secure("POST /v1/kit/downloads", downloads, unlocked(s.kitAdd))
 	secure("POST /v1/kit/downloads/{job}", downloads, unlocked(s.kitPause))

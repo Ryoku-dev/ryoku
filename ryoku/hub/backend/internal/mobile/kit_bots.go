@@ -17,13 +17,14 @@ import (
 )
 
 type kitBot struct {
-	ID       string `json:"id"`
-	Name     string `json:"name"`
-	Portrait string `json:"portrait"`
-	State    string `json:"state"`
-	Status   string `json:"status"`
-	Thread   string `json:"thread"`
-	Blocked  string `json:"blocked"`
+	ID         string `json:"id"`
+	Name       string `json:"name"`
+	Portrait   string `json:"portrait"`
+	State      string `json:"state"`
+	Status     string `json:"status"`
+	Thread     string `json:"thread"`
+	Blocked    string `json:"blocked"`
+	Permission string `json:"permission"`
 }
 
 type kitLine struct {
@@ -47,20 +48,30 @@ type ryoniThread struct {
 
 type ryoniSnapshot struct {
 	Workspace *struct {
-		Bots            []ryoniBot
-		Threads         []ryoniThread
-		SelectedThreads map[string]string
-		Tasks           []struct{ BotID, Status string }
+		Bots                           []ryoniBot
+		Threads                        []ryoniThread
+		SelectedThreads                map[string]string
+		Tasks                          []nativeTask
+		OmpProjects, HiddenOmpProjects []string
+		OmpDrafts                      map[string]string
+		OmpChatAccess                  map[string]string
+		OmpThreadStates                map[string]struct{ SettledAt, SnoozedUntil int64 }
 	}
 	Active                []string
-	ConversationApprovals []struct {
-		Origin struct{ Kind, ID string }
-	}
-	BotTurnBusy string
+	ConversationApprovals []nativeApproval
+	BotTurnBusy           string
+	ForgePage             *ryoniForgePage
+	ForgeDetail           *ryoniForgeItem
+	ForgeContent          *ryoniForgeContent
+	ForgeError            string
+	OmpChats              []nativeThread
+	OmpNewChat            *nativeThread
+	OmpChat               *nativeDetail
+	OmpChatActivity       map[string]nativeActivity
 }
 
 // Resolve the local profile the same way as Ryoni's engine/src/paths.ts.
-// Never forward workspace snapshots, tool calls or approval actions to the phone.
+// Keep raw workspace snapshots and engine identifiers on the desktop.
 func ryoniSocket() string {
 	dir := os.Getenv("XDG_RUNTIME_DIR")
 	home := os.Getenv("RYONI_ENGINE_HOME")
@@ -79,12 +90,16 @@ func ryoniSocket() string {
 	return filepath.Join(dir, "ryoni-"+hash(home)[:14], "engine.sock")
 }
 
-func ryoniRPC(ctx context.Context, op map[string]string) (*ryoniSnapshot, error) {
+func ryoniRPC(ctx context.Context, op map[string]any) (*ryoniSnapshot, error) {
 	socket := ryoniSocket()
 	if !filepath.IsAbs(socket) {
 		return nil, errors.New("no local engine")
 	}
-	ctx, cancel := context.WithTimeout(ctx, 10*time.Second)
+	timeout := 12 * time.Second
+	if action, _ := op["op"].(string); strings.HasPrefix(action, "forge-") {
+		timeout = 35 * time.Second
+	}
+	ctx, cancel := context.WithTimeout(ctx, timeout)
 	defer cancel()
 	data, err := json.Marshal(op)
 	if err != nil {
@@ -98,7 +113,7 @@ func ryoniRPC(ctx context.Context, op map[string]string) (*ryoniSnapshot, error)
 	transport := http.Transport{DisableKeepAlives: true, DialContext: func(ctx context.Context, _, _ string) (net.Conn, error) {
 		var dial net.Dialer
 		conn, err := dial.DialContext(ctx, "unix", socket)
-		if err != nil && op["op"] == "get" {
+		if err != nil && (op["op"] == "get" || op["op"] == "omp-chats") {
 			if err := ensureKit(ctx, "ryoku-ryoni-engine"); err != nil {
 				return nil, err
 			}
@@ -136,7 +151,7 @@ func (bot ryoniBot) portrait() string {
 	return portraits[1+h%uint32(len(portraits)-1)]
 }
 
-func (snapshot *ryoniSnapshot) profile(owner string, bot ryoniBot) (kitBot, ryoniThread) {
+func (snapshot *ryoniSnapshot) profile(owner string, bot ryoniBot, grants phoneGrants) (kitBot, ryoniThread) {
 	workspace := snapshot.Workspace
 	var current ryoniThread
 	var working, approval bool
@@ -160,7 +175,7 @@ func (snapshot *ryoniSnapshot) profile(owner string, bot ryoniBot) (kitBot, ryon
 	if permission == "" {
 		permission = bot.Permission
 	}
-	result := kitBot{ID: kitID(owner, "bot", bot.ID), Name: musicLabel(bot.Name, "Ryoni"), Portrait: bot.portrait(),
+	result := kitBot{Permission: permission, ID: kitID(owner, "bot", bot.ID), Name: musicLabel(bot.Name, "Ryoni"), Portrait: bot.portrait(),
 		Thread: kitID(owner, "bot-thread", bot.ID+"\x00"+current.ID+"\x00"+permission)}
 	for _, task := range workspace.Tasks {
 		if task.BotID == bot.ID && task.Status == "review" {
@@ -170,7 +185,7 @@ func (snapshot *ryoniSnapshot) profile(owner string, bot ryoniBot) (kitBot, ryon
 	}
 	switch {
 	case approval:
-		result.State, result.Status = "approval", "Approval on desktop"
+		result.State, result.Status = "approval", "Needs a decision"
 	case working:
 		result.State, result.Status = "working", "Working"
 	case bot.Paused:
@@ -179,12 +194,14 @@ func (snapshot *ryoniSnapshot) profile(owner string, bot ryoniBot) (kitBot, ryon
 		result.State, result.Status = "ready", "Ready"
 	}
 	switch {
-	case permission != "ask" && permission != "read-only":
-		result.Blocked = "Set this conversation to Ask or Read-only in Ryoni to chat from your phone."
+	case permission == "full" && !grants.Ryoni:
+		result.Blocked = "Turn on Ryoni workspace for this phone under Super + K → Phone → Access → Tools to use Full access."
+	case permission != "ask" && permission != "read-only" && permission != "full":
+		result.Blocked = "Choose a permission for this conversation in Ryoni."
 	case strings.TrimSpace(current.Draft) != "" || len(current.Files) > 0 || len(current.Queued) > 0:
 		result.Blocked = "Finish the draft or queued messages on your computer first."
 	case approval:
-		result.Blocked = "Review the approval in Super + K on your computer."
+		result.Blocked = "Open Ryoni → Review to answer the pending request."
 	case slices.Contains(snapshot.Active, current.ID):
 		result.Blocked = "Waiting for a reply…"
 	}
@@ -223,7 +240,7 @@ func (s Service) kitBots(w http.ResponseWriter, r *http.Request, st state, id st
 			return
 		}
 	}
-	snapshot, err := ryoniRPC(r.Context(), map[string]string{"op": "get"})
+	snapshot, err := ryoniRPC(r.Context(), map[string]any{"op": "get"})
 	if err != nil {
 		fail(w, 503, "Open Bots in Super + K on your computer and try again.")
 		return
@@ -234,7 +251,7 @@ func (s Service) kitBots(w http.ResponseWriter, r *http.Request, st state, id st
 		if bot.ID == "" {
 			continue
 		}
-		row, thread := snapshot.profile(st.Keys[id], bot)
+		row, thread := snapshot.profile(st.Keys[id], bot, st.phoneGrants)
 		if target == "" {
 			rows = append(rows, row)
 			continue
@@ -254,7 +271,7 @@ func (s Service) kitBots(w http.ResponseWriter, r *http.Request, st state, id st
 			fail(w, 403, "Bots paused")
 			return
 		}
-		op := map[string]string{"op": "send", "botId": bot.ID, "text": body.Text}
+		op := map[string]any{"op": "send", "botId": bot.ID, "text": body.Text}
 		if thread.ID != "" {
 			op["threadId"] = thread.ID
 		}

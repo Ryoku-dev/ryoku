@@ -85,7 +85,7 @@ func (b Service) watchAccess(ctx context.Context, cancel context.CancelFunc, r *
 			return
 		case <-ticker.C:
 			st, err := b.read()
-			if err != nil || !allowed(st.permissions) || st.authorized(r) != id || !b.eventUnlocked(ctx) {
+			if err != nil || !allowed(st.forPhone(id)) || st.authorized(r) != id || !b.eventUnlocked(ctx) {
 				cancel()
 				return
 			}

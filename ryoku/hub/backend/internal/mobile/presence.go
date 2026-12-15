@@ -13,6 +13,7 @@ type phoneStatus struct {
 	At       int64
 	Battery  int
 	Charging bool
+	LAN      string `json:",omitempty"`
 }
 
 func (s Service) phonePath(id string) string {
@@ -37,11 +38,12 @@ func (s Service) touchPhone(id string, r *http.Request) {
 	}
 	now := time.Now().Unix()
 	charging := level >= 0 && r.Header.Get("X-Ryoku-Charging") == "1"
+	lan := mirrorLAN(r.RemoteAddr)
 	old := s.phoneStatus(id)
-	if old.At <= now && now-old.At < 10 && old.Battery == level && old.Charging == charging {
+	if old.At <= now && now-old.At < 10 && old.Battery == level && old.Charging == charging && old.LAN == lan {
 		return
 	}
-	data, _ := json.Marshal(phoneStatus{now, level, charging})
+	data, _ := json.Marshal(phoneStatus{At: now, Battery: level, Charging: charging, LAN: lan})
 	_ = s.Write(s.phonePath(id), data, 0600)
 }
 

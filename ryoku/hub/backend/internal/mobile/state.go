@@ -27,7 +27,26 @@ type Service struct {
 	monitor   *desktopMonitor
 }
 
+type phoneGrants struct {
+	Ryoni   bool `json:"ryoni,omitempty"`
+	Reviews bool `json:"reviews,omitempty"`
+	Mirror  bool `json:"mirror,omitempty"`
+}
+
+func (st state) forPhone(id string) permissions {
+	p := st.permissions
+	p.phoneGrants = phoneGrants{}
+	for _, d := range st.Devices {
+		if d.ID == id {
+			p.phoneGrants = d.phoneGrants
+			break
+		}
+	}
+	return p
+}
+
 type permissions struct {
+	phoneGrants
 	Binder    bool `json:"binder"`
 	Screen    bool `json:"screen"`
 	Input     bool `json:"input"`
@@ -42,6 +61,7 @@ type permissions struct {
 }
 
 type device struct {
+	phoneGrants
 	Battery  *int   `json:"battery,omitempty"`
 	Charging bool   `json:"charging,omitempty"`
 	ID       string `json:"id"`

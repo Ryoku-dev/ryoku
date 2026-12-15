@@ -85,6 +85,7 @@ func (s Service) status(w http.ResponseWriter, r *http.Request, st state, id str
 	} else {
 		result.Networks = st.Networks
 	}
+	result.Bots = bots(result.permissions)
 	if result.Screen && result.Input {
 		result.DirectTouch = s.output(ctx, "ryoku-hub-input", "--direct") == "yes"
 	}

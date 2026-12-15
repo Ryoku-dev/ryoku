@@ -144,7 +144,8 @@ type endpoint func(http.ResponseWriter, *http.Request, state, string)
 
 func (s Service) stillAllowed(r *http.Request, allowed func(permissions) bool) bool {
 	st, err := s.read()
-	return err == nil && st.authorized(r) != "" && allowed(st.permissions) && s.unlocked(r.Context())
+	id := st.authorized(r)
+	return err == nil && id != "" && allowed(st.forPhone(id)) && s.unlocked(r.Context())
 }
 
 func clipboard(p permissions) bool { return p.Clipboard }
@@ -165,6 +166,7 @@ func (s Service) handler() http.Handler {
 				return
 			}
 			id := st.authorized(r)
+			st.permissions = st.forPhone(id)
 			switch {
 			case id == "":
 				fail(w, 401, "Pair this phone again")
@@ -200,6 +202,9 @@ func (s Service) handler() http.Handler {
 	secure("POST /v1/control", controls, s.control)
 	secure("POST /v1/tune/{id}", canPlayTune, unlocked(s.pauseTune))
 	s.kitRoutes(secure, unlocked)
+	remoteMirror := &mirrorBridge{Service: s}
+	secure("GET /v1/mirror/status", mirrorEnabled, unlocked(remoteMirror.mirrorStatus))
+	secure("POST /v1/mirror/start", mirrorEnabled, unlocked(remoteMirror.mirrorStart))
 	collection := binderBridge{Service: s, slot: make(chan struct{}, 1)}
 	secure("GET /v1/binder", binderEnabled, unlocked(collection.handle))
 	secure("GET /v1/binder/{id}", binderEnabled, unlocked(collection.handle))

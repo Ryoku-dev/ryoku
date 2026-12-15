@@ -61,9 +61,7 @@ func adbList(data string) []mirrorDevice {
 	return devices
 }
 
-func adbRun(adb string, input string, args ...string) (string, error) {
-	ctx, cancel := context.WithTimeout(context.Background(), 15*time.Second)
-	defer cancel()
+func adbRun(ctx context.Context, adb string, input string, args ...string) (string, error) {
 	cmd := exec.CommandContext(ctx, adb, args...)
 	if input != "" {
 		cmd.Stdin = strings.NewReader(input + "\n")
@@ -72,7 +70,7 @@ func adbRun(adb string, input string, args ...string) (string, error) {
 	return strings.TrimSpace(string(result)), err
 }
 
-func adbWireless(adb, action, address string, in io.Reader) error {
+func adbWireless(ctx context.Context, adb, action, address string, in io.Reader) error {
 	remote, err := netip.ParseAddrPort(address)
 	if err != nil || !remote.Addr().Is4() || !remote.Addr().IsPrivate() || remote.Port() == 0 {
 		return errors.New("enter the Wi-Fi IP address and port shown on your phone")
@@ -83,31 +81,36 @@ func adbWireless(adb, action, address string, in io.Reader) error {
 			return errors.New("enter the six-digit pairing code from your phone")
 		}
 		// Android takes the temporary code on stdin. Keep it out of process listings.
-		output, err := adbRun(adb, scanner.Text(), "pair", address)
+		output, err := adbRun(ctx, adb, scanner.Text(), "pair", address)
 		if err != nil || !strings.Contains(output, "Successfully paired") {
 			return errors.New("pairing failed. Check the pairing port and try a fresh code")
 		}
 		return nil
 	}
-	output, err := adbRun(adb, "", "connect", address)
+	output, err := adbRun(ctx, adb, "", "connect", address)
 	if err != nil || !(strings.HasPrefix(output, "connected to ") || strings.HasPrefix(output, "already connected to ")) {
 		return errors.New("connection failed. Use the address on the main Wireless debugging screen")
 	}
 	return nil
 }
 
-func startMirror(adb, scrcpy string, device mirrorDevice) error {
+func startMirror(ctx context.Context, adb, scrcpy string, device mirrorDevice, finished func()) error {
 	if scrcpy == "" {
+		finished()
 		return errors.New("install scrcpy on this computer first")
 	}
-	cmd := exec.Command(scrcpy, "--serial="+device.Serial, "--no-clipboard-autosync", "--window-title=Ryoku · "+device.Model)
+	if device.Model == "" {
+		device.Model = "Android"
+	}
+	cmd := exec.CommandContext(ctx, scrcpy, "--serial="+device.Serial, "--no-clipboard-autosync", "--window-title=Ryoku · "+device.Model)
 	cmd.Env = append(os.Environ(), "ADB="+adb)
 	cmd.SysProcAttr = &syscall.SysProcAttr{Setsid: true}
 	if err := cmd.Start(); err != nil {
+		finished()
 		return errors.New("could not open scrcpy")
 	}
 	done := make(chan error, 1)
-	go func() { done <- cmd.Wait() }()
+	go func() { defer finished(); done <- cmd.Wait() }()
 	select {
 	case err := <-done:
 		if err != nil {
@@ -118,43 +121,55 @@ func startMirror(adb, scrcpy string, device mirrorDevice) error {
 	return nil
 }
 
-// Only the local Kit process can invoke these commands. A Hub pairing never grants ADB access.
-func mirrorCommand(args []string, out io.Writer) error {
+// Only local Kit can supply an address, serial number or pairing code.
+func (s Service) mirrorCommand(args []string, out io.Writer) error {
 	adb, scrcpy := mirrorTools()
+	ctx, cancel := context.WithTimeout(context.Background(), 15*time.Second)
+	defer cancel()
 	status := struct {
 		ADB     bool           `json:"adb"`
 		Scrcpy  bool           `json:"scrcpy"`
 		Devices []mirrorDevice `json:"devices"`
-	}{adb != "", scrcpy != "", []mirrorDevice{}}
+		Peer    mirrorPeer     `json:"peer"`
+	}{ADB: adb != "", Scrcpy: scrcpy != "", Devices: []mirrorDevice{}}
+	devices := (len(args) == 1 || len(args) == 2) && args[0] == "devices"
 	switch {
-	case slices.Equal(args, []string{"status"}):
+	case slices.Equal(args, []string{"status"}) || adb == "" && devices:
 	case adb == "":
 		return errors.New("install Android platform tools on this computer first")
 	case len(args) == 2 && (args[0] == "pair" || args[0] == "connect"):
-		if err := adbWireless(adb, args[0], args[1], os.Stdin); err != nil {
+		if err := adbWireless(ctx, adb, args[0], args[1], os.Stdin); err != nil {
 			return err
 		}
-	case slices.Equal(args, []string{"devices"}) || len(args) == 2 && args[0] == "start":
-		output, err := adbRun(adb, "", "devices", "-l")
+	case len(args) == 2 && args[0] == "open":
+		device, err := connectPhone(ctx, adb, s.mirrorHost(args[1]))
 		if err != nil {
-			return errors.New("could not read Android devices. Check the ADB connection")
+			return err
 		}
-		status.Devices = adbList(output)
+		if err := startMirror(context.Background(), adb, scrcpy, device, func() {}); err != nil {
+			return err
+		}
+	case devices || len(args) == 2 && args[0] == "start":
+		var host string
+		if args[0] == "devices" && len(args) == 2 {
+			host = s.mirrorHost(args[1])
+		}
+		var err error
+		status.Devices, status.Peer, err = discoverAndroid(ctx, adb, host)
+		if err != nil {
+			return err
+		}
 		if args[0] == "start" {
 			i := slices.IndexFunc(status.Devices, func(d mirrorDevice) bool { return d.Serial == args[1] && d.State == "device" })
 			if i < 0 {
 				return errors.New("select an authorized Android device first")
 			}
-			device := status.Devices[i]
-			if device.Model == "" {
-				device.Model = "Android"
-			}
-			if err := startMirror(adb, scrcpy, device); err != nil {
+			if err := startMirror(context.Background(), adb, scrcpy, status.Devices[i], func() {}); err != nil {
 				return err
 			}
 		}
 	default:
-		return errors.New("mirror status | devices | pair HOST:PORT | connect HOST:PORT | start SERIAL")
+		return errors.New("mirror status | devices [ID] | open ID | pair HOST:PORT | connect HOST:PORT | start SERIAL")
 	}
 	return json.NewEncoder(out).Encode(status)
 }
