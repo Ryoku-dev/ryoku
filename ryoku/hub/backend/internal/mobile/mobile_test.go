@@ -91,10 +91,18 @@ func (f *fixture) command(args ...string) map[string]any {
 
 func (f *fixture) call(token, method, path, data string) (int, string) {
 	f.t.Helper()
-	req, err := http.NewRequest(method, f.server.URL+"/v1/"+path, strings.NewReader(data))
+	return f.request(token, method, path, strings.NewReader(data), nil)
+}
+
+func (f *fixture) request(token, method, path string, data io.Reader, headers map[string]string) (int, string) {
+	f.t.Helper()
+	req, err := http.NewRequest(method, f.server.URL+"/v1/"+path, data)
 	if err != nil {
 		f.t.Error(err)
 		return 0, ""
+	}
+	for name, value := range headers {
+		req.Header.Set(name, value)
 	}
 	if token != "" {
 		req.Header.Set("Authorization", "Bearer "+token)

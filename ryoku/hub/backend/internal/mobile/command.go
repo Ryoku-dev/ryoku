@@ -4,7 +4,6 @@ import (
 	"encoding/json"
 	"errors"
 	"io"
-
 	"net/url"
 	"os"
 	"slices"
@@ -12,7 +11,7 @@ import (
 	"time"
 )
 
-const usage = "mobile serve [--listen ADDRESS] | status | pair [--host IPv4] | cancel | revoke ID | allow clipboard|files|controls|preview on|off | send PATH [ID]"
+const usage = "mobile serve [--listen ADDRESS] | status | pair [--host IPv4] | cancel | revoke ID | allow clipboard|files|controls|preview on|off | send PATH [ID] | capture DIR [ID] | tune [ID]"
 
 func (s Service) Run(args []string, out io.Writer) error {
 	if len(args) == 0 {
@@ -44,6 +43,10 @@ func (s Service) Run(args []string, out io.Writer) error {
 		running := st.Port > 0 && s.running()
 		if !running {
 			st.Networks = []networkAddress{}
+		} else {
+			for i, phone := range st.Devices {
+				st.Devices[i].Active = s.connected(phone.ID)
+			}
 		}
 		result = struct {
 			Networks []networkAddress `json:"networks"`
@@ -85,6 +88,9 @@ func (s Service) Run(args []string, out io.Writer) error {
 				st.Clipboard = on
 			case "files":
 				st.Files = on
+				if !on {
+					st.Captures = nil
+				}
 			case "preview":
 				st.Preview = on
 			case "controls":
@@ -92,11 +98,17 @@ func (s Service) Run(args []string, out io.Writer) error {
 			default:
 				return errors.New(usage)
 			}
+			if !st.Files || !st.Controls {
+				for id := range st.Tunes {
+					s.clearTune(st, id)
+				}
+			}
 			return nil
 		})
 	case args[0] == "revoke" && len(args) == 2:
 		err = s.revoke(args[1])
-	case args[0] == "send" && (len(args) == 2 || len(args) == 3):
+	case (args[0] == "send" || args[0] == "capture") && (len(args) == 2 || len(args) == 3),
+		args[0] == "tune" && (len(args) == 1 || len(args) == 2):
 		st, err := s.read()
 		if err != nil {
 			return err
@@ -105,19 +117,25 @@ func (s Service) Run(args []string, out io.Writer) error {
 			return errors.New("file sharing is off")
 		}
 		id := ""
-		if len(args) == 3 {
-			id = args[2]
+		if len(args) == 3 || (args[0] == "tune" && len(args) == 2) {
+			id = args[len(args)-1]
 		} else if len(st.Devices) == 1 {
 			id = st.Devices[0].ID
 		}
 		if !validID(id) || st.Keys[id] == "" {
 			return errors.New("choose a paired phone")
 		}
-		item, err := s.stage(id, args[1])
+		switch args[0] {
+		case "tune":
+			result, err = s.sendTune(st, id)
+		case "capture":
+			result, err = s.askPhoto(id, args[1])
+		case "send":
+			result, err = s.stage(st, id, args[1])
+		}
 		if err != nil {
 			return err
 		}
-		result = item
 	default:
 		return errors.New(usage)
 	}
@@ -133,11 +151,14 @@ func (s Service) revoke(id string) error {
 			return errors.New("phone not found")
 		}
 		delete(st.Keys, id)
+		delete(st.Captures, id)
+		delete(st.Tunes, id)
 		st.Devices = slices.DeleteFunc(st.Devices, func(d device) bool { return d.ID == id })
 		return nil
 	})
 	if err != nil {
 		return err
 	}
+	_ = os.Remove(s.sessionPath(id))
 	return os.RemoveAll(s.outbox(id))
 }

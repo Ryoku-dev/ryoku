@@ -22,6 +22,7 @@ type transfer struct {
 	ID   string `json:"id"`
 	Name string `json:"name"`
 	Size int64  `json:"size"`
+	Tune *song  `json:"tune,omitempty"`
 }
 
 func validID(id string) bool {
@@ -39,8 +40,11 @@ func (s Service) outbox(id string) string {
 	return filepath.Join(s.Dir, "outbox", id)
 }
 
-func (s Service) pending(id string) []transfer {
+func (s Service) pending(st state, id string) []transfer {
 	items := []transfer{}
+	if track, ok := st.tune(id); ok {
+		items = append(items, track.Item)
+	}
 	files, _ := os.ReadDir(s.outbox(id))
 	for _, file := range files {
 		key, name, ok := strings.Cut(file.Name(), "-")
@@ -51,7 +55,7 @@ func (s Service) pending(id string) []transfer {
 		if err != nil || !info.Mode().IsRegular() || info.Size() > maxFile {
 			continue
 		}
-		items = append(items, transfer{key, name, info.Size()})
+		items = append(items, transfer{ID: key, Name: name, Size: info.Size()})
 		if len(items) == maxPending {
 			break
 		}
@@ -64,24 +68,38 @@ func save(dir, name string, src io.Reader, check func() bool) (transfer, error) 
 	if err := os.MkdirAll(dir, 0700); err != nil {
 		return transfer{}, err
 	}
-	f, err := os.CreateTemp(dir, ".incoming-*")
+	root, err := os.OpenRoot(dir)
 	if err != nil {
 		return transfer{}, err
 	}
-	defer os.Remove(f.Name())
-	n, err := io.Copy(f, io.LimitReader(src, maxFile+1))
-	closeErr := f.Close()
+	defer root.Close()
+	return saveIn(root, name, src, maxFile, func(*os.File, int64) error {
+		if !check() {
+			return os.ErrPermission
+		}
+		return nil
+	})
+}
+
+func saveIn(root *os.Root, name string, src io.Reader, limit int64, validate func(*os.File, int64) error) (transfer, error) {
+	temp := ".incoming-" + newID()
+	f, err := root.OpenFile(temp, os.O_CREATE|os.O_EXCL|os.O_RDWR, 0600)
 	if err != nil {
 		return transfer{}, err
 	}
-	if closeErr != nil {
-		return transfer{}, closeErr
+	defer root.Remove(temp)
+	n, err := io.Copy(f, io.LimitReader(src, limit+1))
+	if err == nil && n > limit {
+		err = tooLarge
 	}
-	if n > maxFile {
-		return transfer{}, tooLarge
+	if err == nil {
+		err = validate(f, n)
 	}
-	if !check() {
-		return transfer{}, os.ErrPermission
+	if closeErr := f.Close(); err == nil {
+		err = closeErr
+	}
+	if err != nil {
+		return transfer{}, err
 	}
 	for i := 0; i < 1000; i++ {
 		dest := name
@@ -89,7 +107,7 @@ func save(dir, name string, src io.Reader, check func() bool) (transfer, error) 
 			ext := filepath.Ext(name)
 			dest = fmt.Sprintf("%s (%d)%s", strings.TrimSuffix(name, ext), i, ext)
 		}
-		err = os.Link(f.Name(), filepath.Join(dir, dest))
+		err = root.Link(temp, dest)
 		if errors.Is(err, os.ErrExist) {
 			continue
 		}
@@ -103,12 +121,12 @@ func (s Service) canShare(id string) bool {
 	return err == nil && st.Files && st.Keys[id] != ""
 }
 
-func (s Service) stage(id, path string) (transfer, error) {
+func (s Service) stage(st state, id, path string) (transfer, error) {
 	name := filepath.Base(path)
 	if !validName(name) {
 		return transfer{}, errors.New("choose a regular file with a visible name")
 	}
-	if len(s.pending(id)) >= maxPending {
+	if len(s.pending(st, id)) >= maxPending {
 		return transfer{}, errors.New("this phone has too many pending files")
 	}
 	info, err := os.Stat(path)
@@ -162,14 +180,29 @@ func (s Service) receive(w http.ResponseWriter, r *http.Request, _ state, _ stri
 	}
 }
 
-func (s Service) pickup(w http.ResponseWriter, r *http.Request, _ state, id string) {
-	for _, item := range s.pending(id) {
+func (s Service) pickup(w http.ResponseWriter, r *http.Request, st state, id string) {
+	for _, item := range s.pending(st, id) {
 		if r.PathValue("id") != item.ID {
 			continue
 		}
 		path := filepath.Join(s.outbox(id), item.ID+"-"+item.Name)
+		if item.Tune != nil {
+			path = s.tunePath(id, item.ID)
+		}
 		if r.Method == http.MethodDelete {
-			if os.Remove(path) != nil {
+			var err error
+			if item.Tune != nil {
+				err = s.change(func(st *state) error {
+					if st.Tunes[id].Item.ID != item.ID {
+						return os.ErrNotExist
+					}
+					s.clearTune(st, id)
+					return nil
+				})
+			} else {
+				err = os.Remove(path)
+			}
+			if err != nil {
 				fail(w, 404, "File unavailable")
 				return
 			}

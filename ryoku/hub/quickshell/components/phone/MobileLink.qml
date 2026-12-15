@@ -33,6 +33,34 @@ Column {
         }
     }
 
+    Popover {
+        id: sendActions
+        parent: root.hub.overlayItem
+        opener: anchorItem
+        toggleItem: anchorItem
+        onAboutToShow: actionMenu.focusedIndex = -1
+        Menu {
+            id: actionMenu
+            focus: true
+            items: [
+                { label: I18n.tr("Send file"), glyph: "attach_file" },
+                { label: I18n.tr("Send song"), glyph: "music_note" }
+            ]
+            onTriggered: index => {
+                sendActions.close();
+                if (!root.editable || !mobile.devices.some(d => d.id === picker.target))
+                    return;
+                if (index === 0) {
+                    picker.open();
+                } else if (index === 1) {
+                    mobile.command(["tune", picker.target], function() {
+                        mobile.note = I18n.tr("Tap Play on %1 to pick up the song.").arg(picker.phone);
+                    });
+                }
+            }
+        }
+    }
+
     SettingRow {
         id: connection
         property Item settingRow: connection
@@ -137,21 +165,28 @@ Column {
             required property var modelData
             width: root.width
             title: modelData.name
-            detail: I18n.tr("Paired") + " · " + modelData.id.slice(-6)
+            detail: (modelData.active ? I18n.tr("Connected") : I18n.tr("Paired")) + " · " + modelData.id.slice(-6)
 
             Plaque {
+                id: sendButton
                 anchors.verticalCenter: parent.verticalCenter
                 visible: mobile.running && mobile.state.files === true
                 small: true
                 kind: "line"
-                text: I18n.tr("Send file")
+                text: mobile.state.controls ? I18n.tr("Send") : I18n.tr("Send file")
+                glyph: mobile.state.controls ? "expand_more" : ""
                 accessibleName: I18n.tr("Send to %1").arg(phone.title)
                 enabled: root.editable
-                busy: mobile.job === "send" && picker.target === phone.modelData.id
+                busy: (mobile.job === "send" || mobile.job === "tune") && picker.target === phone.modelData.id
                 onClicked: {
                     picker.target = phone.modelData.id;
                     picker.phone = phone.title;
-                    picker.open();
+                    if (mobile.state.controls) {
+                        sendActions.anchorItem = sendButton;
+                        sendActions.toggle();
+                    } else {
+                        picker.open();
+                    }
                 }
             }
             Plaque {

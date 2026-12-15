@@ -22,6 +22,7 @@ func runMobile(args []string) error {
 	s := mobile.Service{
 		Dir:       dir,
 		Write:     atomicWrite,
+		Shell:     dialDaemon,
 		Output:    readLimitedCommand,
 		Look:      mobileLook,
 		Wallpaper: mobileWallpaper,

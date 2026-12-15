@@ -81,6 +81,10 @@ func (s Service) serve(address string) error {
 	}
 	err = s.change(func(st *state) error {
 		st.Invite, st.Expires = "", 0
+		st.Captures = nil
+		for id := range st.Tunes {
+			s.clearTune(st, id)
+		}
 		st.Pin, st.Port = hash(string(cert.Certificate[0])), port
 		st.Networks, st.Loopback = []networkAddress{}, listener != nil
 		return nil
@@ -94,6 +98,9 @@ func (s Service) serve(address string) error {
 		TLSConfig: &tls.Config{Certificates: []tls.Certificate{cert}, MinVersion: tls.VersionTLS12},
 		ErrorLog:  log.New(io.Discard, "", 0),
 	}
+	stop := make(chan struct{})
+	defer close(stop)
+	go s.expireOffers(stop)
 	if listener != nil {
 		return srv.ServeTLS(listener, "", "")
 	}
@@ -146,7 +153,7 @@ func controls(p permissions) bool  { return p.Controls }
 func preview(p permissions) bool { return p.Preview }
 
 func (s Service) handler() http.Handler {
-	s.monitor = &desktopMonitor{}
+	s.monitor = &desktopMonitor{marker: secret()}
 	mux := http.NewServeMux()
 	mux.HandleFunc("POST /v1/pair", s.redeem)
 	secure := func(route string, allowed func(permissions) bool, fn endpoint) {
@@ -178,6 +185,7 @@ func (s Service) handler() http.Handler {
 	}
 	all := func(permissions) bool { return true }
 	secure("GET /v1/status", all, s.status)
+	secure("GET /v1/events", all, s.events)
 	secure("GET /v1/wallpaper", preview, unlocked(s.wallpaper))
 	secure("DELETE /v1/pair", all, func(w http.ResponseWriter, _ *http.Request, _ state, id string) {
 		if s.revoke(id) != nil {
@@ -187,12 +195,16 @@ func (s Service) handler() http.Handler {
 		send(w, 200, struct{}{})
 	})
 	secure("GET /v1/clipboard", clipboard, unlocked(s.readClip))
-	secure("POST /v1/clipboard", clipboard, s.writeClip)
+	secure("POST /v1/clipboard", clipboard, unlocked(s.writeClip))
 	secure("POST /v1/control", controls, s.control)
+	secure("POST /v1/tune/{id}", canPlayTune, unlocked(s.pauseTune))
+	secure("POST /v1/capture/{id}", files, unlocked(s.capture))
+	secure("DELETE /v1/capture/{id}", files, unlocked(s.capture))
 	secure("POST /v1/files", files, unlocked(s.receive))
 	secure("GET /v1/files/{id}", files, unlocked(s.pickup))
 	secure("DELETE /v1/files/{id}", files, unlocked(s.pickup))
 	slots := make(chan struct{}, 8)
+	polls := make(chan struct{}, 16)
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Cache-Control", "no-store")
 		w.Header().Set("X-Content-Type-Options", "nosniff")
@@ -200,14 +212,18 @@ func (s Service) handler() http.Handler {
 			fail(w, 403, "Local network only")
 			return
 		}
+		pool := slots
+		if r.URL.Path == "/v1/events" {
+			pool = polls
+		}
 		select {
-		case slots <- struct{}{}:
-			defer func() { <-slots }()
+		case pool <- struct{}{}:
+			defer func() { <-pool }()
 		default:
 			fail(w, 429, "Desktop is busy")
 			return
 		}
-		if r.Method == http.MethodPost && r.URL.Path != "/v1/files" {
+		if r.Method == http.MethodPost && r.URL.Path != "/v1/files" && !strings.HasPrefix(r.URL.Path, "/v1/capture/") {
 			_ = http.NewResponseController(w).SetReadDeadline(time.Now().Add(10 * time.Second))
 		}
 		mux.ServeHTTP(w, r)
@@ -237,6 +253,8 @@ func (s Service) redeem(w http.ResponseWriter, r *http.Request) {
 		st.Invite, st.Expires = "", 0
 		if previous := st.authorized(r); previous != "" {
 			id = previous
+			delete(st.Captures, previous)
+			s.clearTune(st, previous)
 			for i := range st.Devices {
 				if st.Devices[i].ID == id {
 					st.Devices[i].Name = req.Name

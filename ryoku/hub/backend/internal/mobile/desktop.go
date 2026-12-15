@@ -41,6 +41,7 @@ type snapshot struct {
 	Artist         string           `json:"artist"`
 	Playing        bool             `json:"playing"`
 	Inbox          []transfer       `json:"inbox"`
+	Capture        *captureOffer    `json:"capture,omitempty"`
 }
 
 func battery() int {
@@ -85,7 +86,8 @@ func (s Service) status(w http.ResponseWriter, r *http.Request, st state, id str
 		result.SystemStats.Wallpaper = s.currentPoster(ctx).revision
 	}
 	if result.Files {
-		result.Inbox = s.pending(id)
+		result.Inbox = s.pending(st, id)
+		result.Capture = st.offer(id)
 	}
 	if result.Controls {
 		audio := s.output(ctx, "wpctl", "get-volume", audioSink)
@@ -110,13 +112,17 @@ func (s Service) readClip(w http.ResponseWriter, r *http.Request, _ state, _ str
 	ctx, cancel := context.WithTimeout(r.Context(), 3*time.Second)
 	defer cancel()
 	types := s.output(ctx, "wl-paste", "--list-types")
-	if strings.Contains(types, "x-kde-passwordManagerHint") || strings.Contains(types, "application/x-keepassxc") {
+	if types == "" || strings.Contains(types, "x-kde-passwordManagerHint") || strings.Contains(types, "application/x-keepassxc") {
 		fail(w, 422, "Private clipboard content")
 		return
 	}
 	data, err := s.Output(exec.CommandContext(ctx, "wl-paste", "--no-newline", "--type", "text"), clipLimit)
 	if err != nil || !utf8.Valid(data) || strings.HasPrefix(strings.TrimSpace(string(data)), "ryokuhub://") {
 		fail(w, 422, "No shareable text on the desktop")
+		return
+	}
+	if !s.stillAllowed(r, clipboard) {
+		fail(w, 403, "Clipboard sharing unavailable")
 		return
 	}
 	send(w, 200, map[string]string{"text": string(data)})

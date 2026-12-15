@@ -8,6 +8,7 @@ import (
 	"encoding/hex"
 	"encoding/json"
 	"errors"
+	"net"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -19,6 +20,7 @@ type Service struct {
 	Dir       string
 	Write     func(string, []byte, os.FileMode) error
 	Output    func(*exec.Cmd, int64) ([]byte, error)
+	Shell     func() (net.Conn, error)
 	Look      func() Look
 	Wallpaper func() string
 	monitor   *desktopMonitor
@@ -32,20 +34,23 @@ type permissions struct {
 }
 
 type device struct {
-	ID   string `json:"id"`
-	Name string `json:"name"`
+	ID     string `json:"id"`
+	Name   string `json:"name"`
+	Active bool   `json:"active,omitempty"`
 }
 
 type state struct {
 	Networks []networkAddress `json:"networks"`
 	Loopback bool             `json:"loopback,omitempty"`
 	permissions
-	Devices []device          `json:"devices"`
-	Keys    map[string]string `json:"keys"`
-	Invite  string            `json:"invite,omitempty"`
-	Expires int64             `json:"expires,omitempty"`
-	Port    int               `json:"port,omitempty"`
-	Pin     string            `json:"pin,omitempty"`
+	Devices  []device                 `json:"devices"`
+	Keys     map[string]string        `json:"keys"`
+	Captures map[string]captureTarget `json:"captures,omitempty"`
+	Tunes    map[string]tuneOffer     `json:"tunes,omitempty"`
+	Invite   string                   `json:"invite,omitempty"`
+	Expires  int64                    `json:"expires,omitempty"`
+	Port     int                      `json:"port,omitempty"`
+	Pin      string                   `json:"pin,omitempty"`
 }
 
 func (s Service) read() (state, error) {

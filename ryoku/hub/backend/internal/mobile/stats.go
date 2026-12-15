@@ -21,6 +21,7 @@ type SystemStats struct {
 }
 
 type desktopMonitor struct {
+	marker  string
 	cpuMu   sync.Mutex
 	last    cpuTicks
 	sampled time.Time

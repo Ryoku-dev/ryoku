@@ -103,14 +103,21 @@ def _phones():
     return status.get("devices") or []
 
 
-def _send_to_phone(path, phone):
+def _ask_phone(action, path, phone):
     try:
-        subprocess.run(["ryoku-hub", "mobile", "send", path, phone["id"]],
+        subprocess.run(["ryoku-hub", "mobile", action, path, phone["id"]],
                        stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
                        check=True, timeout=120)
-        message = _tr("Open Ryoku Hub on %1 to save the file.").replace("%1", phone["name"])
+        if action == "capture":
+            prompt = (_tr("Check %1 to take the photo.") if phone.get("active")
+                      else _tr("Open Ryoku Hub on %1 to take the photo."))
+        else:
+            prompt = (_tr("File ready on %1.") if phone.get("active")
+                      else _tr("Open Ryoku Hub on %1 to save the file."))
+        message = prompt.replace("%1", phone["name"])
     except (OSError, subprocess.SubprocessError):
-        message = _tr("Could not send the file.")
+        message = (_tr("Could not request a photo.") if action == "capture"
+                   else _tr("Could not send the file."))
     _spawn(["notify-send", "-a", "Ryoku Hub", "--", message])
 
 
@@ -119,7 +126,18 @@ if not getattr(Nautilus, "_ryoku_stash_menu_registered", False):
     Nautilus._ryoku_stash_menu_registered = True
 
     class RyokuStashMenu(GObject.GObject, Nautilus.MenuProvider):
+        def get_background_items(self, current_folder):
+            if current_folder.get_uri_scheme() != "file":
+                return []
+            location = current_folder.get_location()
+            path = location.get_path() if location else None
+            if not path or not os.access(path, os.W_OK):
+                return []
+            return self._phone_items("capture", path)
+
         def get_file_items(self, files):
+            if len(files) == 1 and files[0].is_directory():
+                return self.get_background_items(files[0])
             paths = _local_paths(files)
             if not paths:
                 return []
@@ -149,24 +167,30 @@ if not getattr(Nautilus, "_ryoku_stash_menu_registered", False):
                 items.append(item)
 
             if len(files) == 1:
-                phones = _phones()
-                for phone in phones:
-                    name = phone["name"]
-                    if len(phones) > 1:
-                        name += " · " + phone["id"][-6:]
-                    item = Nautilus.MenuItem(
-                        name="RyokuStashMenu::phone-" + phone["id"],
-                        label=_tr("Send to %1").replace("%1", name),
-                        tip="Ryoku Hub",
-                        icon="phone-symbolic",
-                    )
-                    item.connect("activate", self._send, paths[0], phone)
-                    items.append(item)
-
+                items.extend(self._phone_items("send", paths[0]))
             return items
 
-        def _send(self, menu, path, phone):
-            Thread(target=_send_to_phone, args=(path, phone), daemon=True).start()
+        def _phone_items(self, action, path):
+            items = []
+            phones = _phones()
+            for phone in phones:
+                name = phone["name"]
+                if len(phones) > 1:
+                    name += " · " + phone["id"][-6:]
+                capture = action == "capture"
+                title = _tr("Take photo with %1") if capture else _tr("Send to %1")
+                item = Nautilus.MenuItem(
+                    name="RyokuStashMenu::" + action + "-" + phone["id"],
+                    label=title.replace("%1", name),
+                    tip="Ryoku Hub",
+                    icon="camera-photo-symbolic" if capture else "phone-symbolic",
+                )
+                item.connect("activate", self._request, action, path, phone)
+                items.append(item)
+            return items
+
+        def _request(self, menu, action, path, phone):
+            Thread(target=_ask_phone, args=(action, path, phone), daemon=True).start()
 
         # The deck drops a stash source after installing it (it's a redundant copy
         # by then); a file the user right-clicked is theirs to keep, so hold onto it.

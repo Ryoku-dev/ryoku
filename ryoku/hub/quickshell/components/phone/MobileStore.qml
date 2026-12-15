@@ -99,7 +99,7 @@ QtObject {
                 done(out);
             if (!busy)
                 refresh();
-        }, { timeout: action === "send" ? 120000 : 10000 });
+        }, { timeout: action === "send" || action === "tune" ? 120000 : 10000 });
     }
 
     function activate(on) {
