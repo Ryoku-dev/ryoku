@@ -32,7 +32,7 @@ Rectangle {
 
     // the chosen row: a printed bone slab, or the style's chosen row with no outline
     implicitHeight: 82 * s
-    color: Theme.leadContainer
+    color: Theme.leadCard
     opacity: entry && entry.disabled ? 0.56 : 1
     radius: Theme.corner("row", width, height, 0)
 
@@ -156,9 +156,9 @@ Rectangle {
                 || parent.visualIsWeb ? 38 * parent.scaleFactor : 0
             height: width
             radius: Theme.corner("tile", width, height, 0)
-            color: parent.visualIsWeb ? Theme.onLead : Theme.drawerRaised
+            color: parent.visualIsWeb ? Theme.leadCardInk : Theme.drawerRaised
             border.width: parent.visualHasPreview ? Math.max(1, parent.scaleFactor) : 0
-            border.color: Theme.onLeadDim
+            border.color: Theme.leadCardMuted
             clip: true
 
             Image {
@@ -180,7 +180,7 @@ Rectangle {
                 anchors.centerIn: parent
                 visible: icon.parent.visualIsWeb
                 text: "?"
-                color: Theme.leadContainer
+                color: Theme.leadCard
                 font.family: Theme.mono
                 font.pixelSize: 24 * icon.parent.scaleFactor
                 font.weight: Font.DemiBold
@@ -201,7 +201,7 @@ Rectangle {
                 width: parent.width
                 text: parent.parent.visualEntry
                     ? String(parent.parent.visualEntry.title || "") : ""
-                color: Theme.onLead
+                color: Theme.leadCardInk
                 font.family: Theme.font
                 font.pixelSize: 16 * parent.parent.scaleFactor
                 font.weight: Font.DemiBold
@@ -214,7 +214,7 @@ Rectangle {
                     ? Theme.words(parent.parent.visualError)
                     : root.metadataFor(parent.parent.visualEntry)
                 color: parent.parent.visualError.length
-                    ? Theme.onLead : Theme.onLeadDim
+                    ? Theme.leadCardInk : Theme.leadCardMuted
                 font.family: Theme.mono
                 font.pixelSize: Theme.size("detail", 9) * parent.parent.scaleFactor
                 font.letterSpacing: 0.35 * parent.parent.scaleFactor * Theme.tracking
@@ -237,7 +237,7 @@ Rectangle {
                         : String(parent.parent.visualPrimary.name || I18n.tr("OPEN"))
                             .toUpperCase())
                     : I18n.tr("INFO"))
-                color: Theme.onLead
+                color: Theme.leadCardInk
                 font.family: Theme.mono
                 font.pixelSize: Theme.size("caption", 9) * parent.parent.scaleFactor
                 font.weight: Font.DemiBold
@@ -252,7 +252,7 @@ Rectangle {
                             ? I18n.tr("WINDOW FOCUS  ·  ENTER")
                             : I18n.tr("ENTER NEW  ·  TAB WINDOWS"))
                         : I18n.tr("\u23ce  ENTER")))
-                color: Theme.onLeadDim
+                color: Theme.leadCardMuted
                 font.family: Theme.mono
                 font.pixelSize: Theme.size("caption", 8) * parent.parent.scaleFactor
                 font.letterSpacing: 0.5 * parent.parent.scaleFactor * Theme.tracking
@@ -263,7 +263,7 @@ Rectangle {
                 visible: parent.parent.visualSecondaries.length > 0
                 text: Theme.words(I18n.tr("+%1 MORE  \u00b7  CTRL+K")
                     .arg(parent.parent.visualSecondaries.length))
-                color: Theme.onLead
+                color: Theme.leadCardInk
                 font.family: Theme.mono
                 font.pixelSize: Theme.size("caption", 8) * parent.parent.scaleFactor
                 font.weight: Font.DemiBold

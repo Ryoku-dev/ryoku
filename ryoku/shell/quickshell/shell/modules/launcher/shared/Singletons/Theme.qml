@@ -44,8 +44,8 @@ Singleton {
 
     // Shutter roles. The drawer stays in the same dark surface band as the
     // desktop while the promoted lead borrows the shared bone/Material role.
-    // Only the thin provider rail carries route colour. In a style, the lead is
-    // the chosen row and the drawer is the window's own pane.
+    // Only the thin provider rail carries route colour. In a style, the lead is the
+    // chosen colour and the drawer is the window's own pane.
     readonly property color drawer: authored ? Ui.Tokens.paper : Lithic.paint("pane")
     readonly property color drawerRaised: authored ? Ui.Tokens.paperLift : Lithic.field
     readonly property color frame: authored ? Ui.Tokens.lineStrong : Lithic.paint("paneStroke")
@@ -53,6 +53,11 @@ Singleton {
         : Config.matchWallpaper ? Ui.Tokens.bone : cream
     readonly property color onLead: authored ? leadForeground(leadContainer) : Lithic.paint("rowOnInk")
     readonly property color onLeadDim: leadMetadata(onLead, leadContainer)
+    // the promoted result's plate: in a style a card on the pane, so the chosen row
+    // below it is the only thing in the chosen colour
+    readonly property color leadCard: authored ? leadContainer : Lithic.paint("card")
+    readonly property color leadCardInk: authored ? onLead : Lithic.paint("rowInk")
+    readonly property color leadCardMuted: leadMetadata(leadCardInk, leadCard)
     readonly property color modeActive: leadContainer
     readonly property color modeActiveInk: onLead
     readonly property color modeIdle: Ui.Tokens.light ? Qt.rgba(1, 1, 1, 0.76) : Qt.rgba(0, 0, 0, 0.76)
