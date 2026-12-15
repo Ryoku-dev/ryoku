@@ -15,6 +15,7 @@ import (
 )
 
 type activity struct {
+	ReviewIDs    []string      `json:"reviewIds,omitempty"`
 	Unlocked     bool          `json:"unlocked"`
 	Clipboard    bool          `json:"clipboard"`
 	Files        bool          `json:"files"`
@@ -52,12 +53,26 @@ func (s Service) events(w http.ResponseWriter, r *http.Request, st state, id str
 	previous := r.Header.Get("X-Ryoku-Revision")
 	wantsClip := r.Header.Get("X-Ryoku-Clipboard") == "1"
 	var changes <-chan string
+	var reviews []string
+	checkReviews := r.Header.Get("X-Ryoku-Reviews") == "1"
 	var marker string
 	ticker := time.NewTicker(time.Second)
 	defer ticker.Stop()
 	for {
 		open := s.eventUnlocked(r.Context())
 		event := activity{Unlocked: open, Clipboard: open && st.Clipboard, Files: open && st.Files, Inbox: []transfer{}}
+		if open && ryoniReview(st.forPhone(id)) {
+			if checkReviews {
+				checkReviews = false
+				reviews = pendingReviewIDs(ctx, st.Keys[id])
+				if len(reviews) > 0 && !s.stillAllowed(r, ryoniReview) {
+					reviews = nil
+				}
+			}
+			event.ReviewIDs = reviews
+		} else {
+			reviews = nil
+		}
 		if event.Files {
 			event.Capture = st.offer(id)
 			event.Inbox = s.pending(st, id)

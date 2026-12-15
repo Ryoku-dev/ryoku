@@ -109,7 +109,7 @@ func TestRyoniReviewDecision(t *testing.T) {
 			return
 		}
 		switch op["op"] {
-		case "omp-chats":
+		case "omp-chats", "omp-chat-activity":
 		case "omp-chat":
 			if op["chatId"] != "chat-a" {
 				t.Error("Wrong chat", op)
@@ -122,6 +122,25 @@ func TestRyoniReviewDecision(t *testing.T) {
 	})}
 	go server.Serve(socket)
 	defer server.Close()
+	pollReviews := func(key string) int {
+		t.Helper()
+		code, wire := f.request(key, "GET", "events", nil, map[string]string{"X-Ryoku-Reviews": "1"})
+		var event activity
+		if code != 200 || json.Unmarshal([]byte(wire), &event) != nil || strings.Contains(wire, "Monitor") || strings.Contains(wire, "Which build") ||
+			strings.Contains(wire, home[1].ID) || strings.Contains(wire, "private") {
+			t.Fatal("private details in notification")
+		}
+		return len(event.ReviewIDs)
+	}
+	if strings.Contains(f.expect(200, token, "GET", "events", ""), "reviewIds") || pollReviews(token) != 2 || pollReviews(other) != 0 {
+		t.Fatal("wrong review audience")
+	}
+	t.Setenv("LOCK", "locked")
+	if pollReviews(token) != 0 {
+		t.Fatal("sent review while locked")
+	}
+	t.Setenv("LOCK", "unlocked")
+
 	check := func(expected string) {
 		t.Helper()
 		select {

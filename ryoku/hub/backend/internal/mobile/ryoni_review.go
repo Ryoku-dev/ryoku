@@ -1,10 +1,12 @@
 package mobile
 
 import (
+	"context"
 	"encoding/json"
 	"net/http"
 	"slices"
 	"strings"
+	"time"
 	"unicode/utf16"
 )
 
@@ -334,4 +336,44 @@ func (s Service) ryoniDecision(w http.ResponseWriter, r *http.Request, st state,
 		return
 	}
 	fail(w, 409, "This request changed or was already answered. Refresh to see what’s waiting.")
+}
+
+func pendingReviewIDs(ctx context.Context, owner string) []string {
+	ctx, cancel := context.WithTimeout(ctx, 1250*time.Millisecond)
+	defer cancel()
+	snapshot, err := ryoniRPC(ctx, map[string]any{"op": "omp-chat-activity"})
+	if err != nil {
+		return nil
+	}
+	var needProjects bool
+	for _, a := range snapshot.ConversationApprovals {
+		if a.Origin.Kind == "project" {
+			needProjects = true
+			break
+		}
+	}
+	for _, a := range snapshot.OmpChatActivity {
+		if a.Attention {
+			needProjects = true
+			break
+		}
+	}
+	if needProjects && len(snapshot.OmpChats) == 0 {
+		if index, err := ryoniIndex(ctx); err == nil {
+			snapshot.OmpChats = index.OmpChats
+		}
+	}
+	ids := []string{}
+	for _, request := range snapshot.reviews(owner) {
+		if request.Kind != "desktop" {
+			ids = append(ids, request.ID)
+		}
+	}
+	for _, thread := range snapshot.OmpChats {
+		if snapshot.OmpChatActivity[thread.ID].Attention && snapshot.visible(thread.Cwd) {
+			ids = append(ids, kitID(owner, "attention", thread.ID))
+		}
+	}
+	slices.Sort(ids)
+	return ids[:min(len(ids), 96)]
 }
