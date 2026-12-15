@@ -12,14 +12,24 @@ CutRect {
     signal clicked()
     signal dragRequested()
 
+    // Material draws the style's icon button and answers a press with its corner, on the
+    // effects curve; the others keep their radius and dip
+    readonly property bool cornerPress: Tokens.design === "material"
+
     width: 32
     height: 32
     design: Tokens.design
-    cut: Tokens.radius
+    part: button.cornerPress ? "iconButton" : ""
+    partTo: button.cornerPress ? "iconButtonPress" : ""
+    morph: mouse.pressed ? 1 : 0
+    cut: button.cornerPress ? button.partCut(button.part, button.partTo) : Tokens.radius
     fill: selected ? Tokens.bone : mouse.pressed ? Tokens.tint16 : mouse.containsMouse ? Tokens.tint10 : "transparent"
     strokeColor: selected ? Tokens.bone : Theme.hair
     strokeWidth: 1
-    scale: mouse.pressed ? 0.94 : 1
+    scale: mouse.pressed && !button.cornerPress ? 0.94 : 1
+    Behavior on morph {
+        NumberAnimation { duration: Lithic.duration(Lithic.style.motion.effects); easing.type: Easing.BezierSpline; easing.bezierCurve: Lithic.curve }
+    }
     Behavior on fill { ColorAnimation { duration: Theme.snap } }
     Behavior on scale { NumberAnimation { duration: Theme.snap } }
     Accessible.role: Accessible.Button
