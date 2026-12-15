@@ -97,3 +97,18 @@ func TestRyoniThreads(t *testing.T) {
 	f.command("allow", "ryoni", "on", id)
 	f.expect(403, token, "POST", "ryoni/review/abc", "{}")
 }
+
+func TestSnoozedThreadStillRunning(t *testing.T) {
+	var data ryoniSnapshot
+	if err := json.Unmarshal([]byte(`{"workspace":{"ompThreadStates":{"chat":{"snoozedUntil":253402300799999}}},"ompChatActivity":{"chat":{"working":true}}}`), &data); err != nil {
+		t.Fatal(err)
+	}
+	thread := nativeThread{ID: "chat", Cwd: "/tmp/work"}
+	if state := data.row("test", thread).State; state != "snoozed" {
+		t.Fatal(state)
+	}
+	data.OmpChatActivity["chat"] = nativeActivity{Attention: true, Working: true}
+	if state := data.row("test", thread).State; state != "attention" {
+		t.Fatal(state)
+	}
+}

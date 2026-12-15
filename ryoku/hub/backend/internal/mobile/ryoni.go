@@ -110,12 +110,12 @@ func (s *ryoniSnapshot) row(owner string, t nativeThread) threadRow {
 	switch {
 	case activity.Attention:
 		state = "attention"
+	case saved.SnoozedUntil > time.Now().UnixMilli():
+		state = "snoozed"
 	case activity.Working:
 		state = "working"
 	case saved.SettledAt > 0:
 		state = "settled"
-	case saved.SnoozedUntil > time.Now().UnixMilli():
-		state = "snoozed"
 	}
 	model := t.Harness
 	if t.Model != nil {

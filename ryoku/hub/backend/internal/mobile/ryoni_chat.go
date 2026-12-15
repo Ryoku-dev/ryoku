@@ -118,6 +118,7 @@ func (s Service) ryoniChat(w http.ResponseWriter, r *http.Request, st state, id 
 		return
 	}
 	d := snapshot.OmpChat
+	index.OmpChatActivity = map[string]nativeActivity{t.ID: {Working: d.Busy, Attention: len(d.Dialogs) > 0}}
 	messages, more := d.transcript(owner, key, r.URL.Query().Get("before"))
 	queued := []string{}
 	for _, m := range d.QueuedMessages {
