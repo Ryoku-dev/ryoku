@@ -18,7 +18,10 @@ Singleton {
     property bool melting: false
     property bool showingReply: false
 
-    readonly property string state: frame.state || "idle"
+    // a quiet capture waiting for the wake word shows no card, only WakeMark
+    readonly property bool waiting: frame.action === "wake"
+    readonly property string state: waiting ? "idle" : (frame.state || "idle")
+    readonly property string wakeWord: String(frame.wake || "")
     readonly property bool live: state === "recording"
     readonly property bool busy: live || state === "transcribing" || state === "inserting"
     readonly property bool loading: state === "loading"

@@ -99,7 +99,7 @@ card still says Preparing.
 re-read by the daemon over its socket, so a change takes effect without a
 restart: `enabled`, `source`, `model`, `device`, `language`, `mode`,
 `max_duration_secs`, `silence_ms`, `silence_db`, `type_delay_ms`,
-`idle_unload_secs`, `action`, `ask_ryoni`, `follow_up`. The tool's `README.md` documents
+`idle_unload_secs`, `action`, `ask_ryoni`, `follow_up`, `wake`, `wake_word`. The tool's `README.md` documents
 each one, the socket protocol and the model catalogue.
 
 ## Voice control
@@ -115,6 +115,22 @@ more after each answer, as easyspeak does, so the next command needs no
 shortcut. The card keeps the answer up under "Anything else?", and the engine
 closes the microphone if nobody speaks within five seconds
 (`start capture 5000`).
+
+With `wake=true` (Listen for "Hey computer"), the shell keeps a quiet capture
+open (`start capture 30000`, opened again when it gives up) and needs no
+shortcut. It shows no card and plays no tones, and sends no level frames. A
+mark at the top left says the microphone is open. The model transcribes each
+utterance on the machine. Unless the text starts with the wake word, after an
+optional "hey", "hi" or "okay", it is dropped unread. Otherwise the rest runs
+as a command. The word alone opens a command capture as the shortcut would.
+The shortcut always takes the microphone back from the wake listen.
+
+easyspeak detects "hey jarvis" with a separate wake-word model. Ryoku reuses
+the speech model it already has, so the word must be one that model spells
+reliably. "Ryoku" is not: in tests with the Parakeet models it came back as
+"Ryo two", "Rio Tu" or "Rioku", so the default is "computer" (`wake_word` sets
+another English word). An utterance runs to `max_duration_secs` during long
+talk, such as a call, and the model stays loaded while the wake word is on.
 
 `ryoku agent voice` tries three things in order. Its own grammar covers apps,
 windows, workspaces, folders, settings pages, media, volume, brightness, tabs,

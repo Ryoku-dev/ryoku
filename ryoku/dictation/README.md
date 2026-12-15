@@ -61,6 +61,8 @@ through `ryoku-hub dictation`.
 | `action` | `type` | what Super+` does: `type` dictates, `control` runs `ryoku agent voice` on what was heard (read by the shell) |
 | `ask_ryoni` | `true` | in voice control, send what Ryoku does not know to Ryoni (read by `ryoku agent voice`) |
 | `follow_up` | `false` | in voice control, listen once more after an answer (read by the shell) |
+| `wake` | `false` | in voice control, keep a quiet capture open and run what follows the wake word (read by the shell) |
+| `wake_word` | `computer` | the word that starts a command when `wake` is on |
 
 `start capture <ms>` gives up and goes back to idle when nobody speaks for
 `<ms>`; plain `start capture` waits for the key.

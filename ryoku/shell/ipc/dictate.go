@@ -11,6 +11,8 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"regexp"
+	"slices"
 	"strconv"
 	"strings"
 	"sync"
@@ -58,6 +60,9 @@ type dictationFrame struct {
 	ReplyOK bool   `json:"replyOk,omitempty"`
 	// where the typed words will land, so the card sits under it
 	Caret *dictationCaret `json:"caret,omitempty"`
+	// the wake word while a quiet capture listens for it, so the shell can
+	// show that the microphone is open; Action is "wake" during that capture
+	Wake string `json:"wake,omitempty"`
 }
 
 // dictationCaret is the focused field's caret, or the field when its app
@@ -261,6 +266,7 @@ func (d *daemon) startDictation() {
 
 	d.publishDictation(d.currentDictation())
 	go d.watchDictation()
+	go d.wakeLoop(wakeEvery)
 }
 
 func (d *daemon) dictateCommand(command string) (any, error) {
@@ -270,6 +276,10 @@ func (d *daemon) dictateCommand(command string) (any, error) {
 	if command == "start" {
 		// typing, not a command, even if a lost stream left a capture marked
 		d.voiceCapture.Store(false)
+	}
+	// anything the owner starts takes the microphone from the wake listen
+	if (strings.HasPrefix(command, "start") || command == "toggle") && d.voiceWake.Swap(false) {
+		_, _ = d.dictConn.send("cancel capture")
 	}
 	replies, err := d.dictConn.send(command)
 	if err != nil {
@@ -329,6 +339,17 @@ func (d *daemon) enterState(frame *dictationFrame, value string, stream bool) {
 	before := frame.State
 	frame.State = value
 	if value == before {
+		return
+	}
+	// a quiet capture waiting for the wake word: no card, no tones
+	if value == "recording" && d.voiceWake.Load() {
+		frame.Action = "wake"
+		return
+	}
+	if value != "recording" && frame.Action == "wake" {
+		if stream && (value == "idle" || value == "error") {
+			d.voiceWake.Store(false)
+		}
 		return
 	}
 	if value == "recording" {
@@ -473,11 +494,15 @@ func (d *daemon) streamDictation(conn net.Conn) {
 		}
 		var run string
 		var turn int64
+		var listen bool
 		d.changeDictation(func(frame *dictationFrame) {
 			switch key {
 			case "state":
 				d.enterState(frame, value, true)
 			case "level":
+				if frame.Action == "wake" {
+					break
+				}
 				if fields := strings.Fields(value); len(fields) == 2 {
 					frame.Level, _ = strconv.ParseFloat(fields[0], 64)
 					frame.Peak, _ = strconv.ParseFloat(fields[1], 64)
@@ -486,6 +511,11 @@ func (d *daemon) streamDictation(conn net.Conn) {
 					}
 				}
 			case "final":
+				if frame.Action == "wake" {
+					run, listen = d.wakeHeard(frame, unescapeDictation(value))
+					turn = d.voiceTurn.Load()
+					break
+				}
 				frame.Text = unescapeDictation(value)
 				frame.Elapsed = 0
 				if d.voiceCapture.Swap(false) && strings.TrimSpace(frame.Text) != "" {
@@ -507,6 +537,9 @@ func (d *daemon) streamDictation(conn net.Conn) {
 		// started after the working frame is out, so its reply comes later
 		if run != "" {
 			go d.runVoiceCommand(turn, run)
+		}
+		if listen {
+			go d.listenForCommand()
 		}
 	}
 }
@@ -589,6 +622,107 @@ func (d *daemon) runVoiceCommand(turn int64, text string) {
 	}
 }
 
+// wakeEvery is how often the wake listen is checked and reopened.
+var wakeEvery = 2 * time.Second
+
+// wakeLoop keeps a quiet capture open while the wake word is on. Each one
+// gives up after 30 s without speech and is opened again.
+func (d *daemon) wakeLoop(every time.Duration) {
+	tick := time.NewTicker(every)
+	defer tick.Stop()
+	for {
+		select {
+		case <-d.quit:
+			return
+		case <-tick.C:
+			d.armWake()
+		}
+	}
+}
+
+// wakeWord is the word that starts a voice command without the shortcut,
+// or "" while that is off. English speech models spell "Ryoku" a different
+// way each time, so the default is a word they know.
+func wakeWord() string {
+	if dictationSetting("wake") != "true" || dictationSetting("action") != "control" {
+		return ""
+	}
+	if word := strings.ToLower(dictationSetting("wake_word")); word != "" {
+		return word
+	}
+	return "computer"
+}
+
+// ponytail: an utterance runs to max_duration_secs during long talk, such as
+// a call; give the wake capture its own limit if that costs too much.
+func (d *daemon) armWake() {
+	word := ""
+	if d.refreshDictationEnabled() {
+		word = wakeWord()
+	}
+	d.voiceMu.Lock()
+	defer d.voiceMu.Unlock()
+	frame := d.currentDictation()
+	if frame.Wake != word {
+		frame = d.changeDictation(func(f *dictationFrame) { f.Wake = word })
+	}
+	if word == "" {
+		if d.voiceWake.Swap(false) {
+			_, _ = d.dictConn.send("cancel capture")
+		}
+		return
+	}
+	if d.voiceWake.Load() || d.voiceCapture.Load() || frame.Working ||
+		(frame.State != "idle" && frame.State != "error") || d.ensureDictate() != nil {
+		return
+	}
+	d.voiceWake.Store(true)
+	replies, err := d.dictConn.send("start capture 30000")
+	if err != nil || slices.ContainsFunc(replies, func(line string) bool { return strings.HasPrefix(line, "error ") }) {
+		d.voiceWake.Store(false)
+	}
+}
+
+var wakeStart = regexp.MustCompile(`^(?i)\W*(?:(?:hey|hi|hay|okay|ok)\W+)?([\p{L}']+)\W*`)
+
+// wakeCommand finds the wake word at the start of what was heard and returns
+// what followed it. Anywhere else the word is only part of a sentence.
+func wakeCommand(text, word string) (string, bool) {
+	m := wakeStart.FindStringSubmatchIndex(text)
+	if m == nil || !strings.EqualFold(text[m[2]:m[3]], word) {
+		return "", false
+	}
+	return strings.TrimSpace(text[m[1]:]), true
+}
+
+// wakeHeard decides what a wake capture's words do. Speech that was not for
+// Ryoku is dropped unread; the word alone opens a command capture.
+func (d *daemon) wakeHeard(frame *dictationFrame, text string) (run string, listen bool) {
+	d.voiceWake.Store(false)
+	command, ok := wakeCommand(text, frame.Wake)
+	switch {
+	case !ok:
+		return "", false
+	case command == "":
+		return "", true
+	}
+	d.playSound(soundVoiceStart)
+	frame.Action, frame.Text, frame.Working = "control", command, true
+	frame.Reply, frame.ReplyOK, frame.Error = "", false, ""
+	return command, false
+}
+
+// listenForCommand follows the wake word said on its own, like a tap.
+func (d *daemon) listenForCommand() {
+	d.voiceMu.Lock()
+	defer d.voiceMu.Unlock()
+	d.voiceCapture.Store(true)
+	if _, err := d.dictateCommand("start capture 8000"); err != nil {
+		d.voiceCapture.Store(false)
+		log.Printf("ryoku-shell: dictation wake: %v", err)
+	}
+}
+
 // followUp listens once more after an answer, so the next command needs no
 // shortcut. The engine closes the microphone if nobody speaks for 5 s.
 func (d *daemon) followUp(turn int64) {
@@ -636,6 +770,10 @@ func (d *daemon) voice() string {
 		_, err = d.dictateStatus()
 	}
 	state := d.currentDictation().State
+	if d.voiceWake.Load() {
+		// the wake listen gives way: dictateCommand cancels it
+		state = "idle"
+	}
 	// dictation.conf action=control makes the tap listen for a command
 	// instead of typing; only a capture this tap started runs as one
 	var command string

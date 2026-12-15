@@ -239,6 +239,10 @@ Scope {
         activeAsync: Dictation.active
         DictationSurface {}
     }
+    LazyLoader {
+        activeAsync: Dictation.wakeWord !== "" && !Dictation.active
+        WakeMark {}
+    }
     VoiceMarks { scanRoot: root }
 
 

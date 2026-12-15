@@ -7,6 +7,7 @@ import (
 	"net"
 	"os"
 	"path/filepath"
+	"slices"
 	"strconv"
 	"strings"
 	"sync"
@@ -76,11 +77,17 @@ func fakeDictateServer(t *testing.T) (commands chan string, broadcast func(strin
 						current := state
 						mu.Unlock()
 						_, _ = conn.Write([]byte("state " + current + "\nenabled true\nlimit 120\nend\n"))
-					case "start", "start capture", "start capture 5000":
+					case "start", "start capture", "start capture 5000", "start capture 30000":
 						mu.Lock()
 						state = "recording"
 						mu.Unlock()
 						broadcast("state recording")
+						_, _ = conn.Write([]byte("ok\n"))
+					case "cancel capture":
+						mu.Lock()
+						state = "idle"
+						mu.Unlock()
+						broadcast("state idle")
 						_, _ = conn.Write([]byte("ok\n"))
 					case "stop", "stop capture":
 						mu.Lock()
@@ -687,4 +694,138 @@ func TestVoiceTypingCardFollowsTheCaret(t *testing.T) {
 	if c := readFrame(t, d).Caret; c != nil {
 		t.Fatalf("voice control kept a caret: %+v", c)
 	}
+}
+
+func TestWakeCommandNeedsTheWordFirst(t *testing.T) {
+	for _, c := range []struct {
+		heard, command string
+		ok             bool
+	}{
+		{"Hey computer, open Firefox.", "open Firefox.", true},
+		{"Computer volume 40", "volume 40", true},
+		{"OK, computer.", "", true},
+		{"hey Computer", "", true},
+		{"my computer is slow", "", false},
+		{"A computer would be nice", "", false},
+		{"computers are fun", "", false},
+		{"", "", false},
+	} {
+		command, ok := wakeCommand(c.heard, "computer")
+		if command != c.command || ok != c.ok {
+			t.Errorf("wakeCommand(%q) = %q, %v; want %q, %v", c.heard, command, ok, c.command, c.ok)
+		}
+	}
+}
+
+// wake=true keeps a quiet capture open: what was said without the word
+// shows nothing, and "Hey computer" runs the rest as a command
+func TestWakeWordRunsACommandWithoutTheShortcut(t *testing.T) {
+	commands, broadcast := fakeDictateServer(t)
+	conf := filepath.Join(os.Getenv("XDG_CONFIG_HOME"), "ryoku", "dictation.conf")
+	if err := os.WriteFile(conf, []byte("enabled=true\naction=control\nwake=true\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	every := wakeEvery
+	t.Cleanup(func() { wakeEvery = every })
+	wakeEvery = 20 * time.Millisecond
+	heard := make(chan string, 4)
+	original := voiceCommand
+	t.Cleanup(func() { voiceCommand = original })
+	voiceCommand = func(_ context.Context, text string) ([]byte, error) {
+		heard <- text
+		return []byte(`{"reply":"Volume 40%","ok":true}`), nil
+	}
+	d := &daemon{sup: map[string]bool{"shell": true}, activeMon: "DP-1", quit: make(chan struct{})}
+	t.Cleanup(func() { close(d.quit) })
+	d.startDictation()
+	// the fake reports a command before it broadcasts the state, so wait for
+	// the daemon to see the capture start, as a real engine's stream orders it
+	armed := func(when string) {
+		t.Helper()
+		deadline := time.After(3 * time.Second)
+		for sent := ""; sent != "start capture 30000"; {
+			select {
+			case sent = <-commands:
+			case <-deadline:
+				t.Fatalf("the wake listen never opened %s: %+v", when, readFrame(t, d))
+			}
+		}
+		for frame := readFrame(t, d); frame.State != "recording" || frame.Action != "wake"; frame = readFrame(t, d) {
+			select {
+			case <-deadline:
+				t.Fatalf("the wake listen is not quiet %s: %+v", when, frame)
+			case <-time.After(5 * time.Millisecond):
+			}
+		}
+	}
+	armed("at first")
+	if frame := readFrame(t, d); frame.Wake != "computer" {
+		t.Fatalf("waiting frame = %+v", frame)
+	}
+
+	broadcast("state transcribing")
+	broadcast("final what a nice day")
+	broadcast("state idle")
+	armed("after other speech")
+	if frame := readFrame(t, d); frame.Text != "" || frame.Working {
+		t.Fatalf("speech without the word reached the card: %+v", frame)
+	}
+
+	broadcast("state transcribing")
+	broadcast("final Hey computer, volume 40.")
+	broadcast("state idle")
+	select {
+	case text := <-heard:
+		if text != "volume 40." {
+			t.Fatalf("ran %q", text)
+		}
+	case <-time.After(3 * time.Second):
+		t.Fatal("the command after the word never ran")
+	}
+	armed("after the answer")
+	if frame := readFrame(t, d); frame.Reply != "Volume 40%" {
+		t.Fatalf("the reply never reached the card: %+v", frame)
+	}
+}
+
+// the shortcut takes the microphone from the wake listen and listens for a
+// command with the card and its tones, as it does without the wake word
+func TestTapDuringTheWakeListenStartsACommand(t *testing.T) {
+	commands, _ := fakeDictateServer(t)
+	conf := filepath.Join(os.Getenv("XDG_CONFIG_HOME"), "ryoku", "dictation.conf")
+	if err := os.WriteFile(conf, []byte("enabled=true\naction=control\nwake=true\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	every := wakeEvery
+	t.Cleanup(func() { wakeEvery = every })
+	wakeEvery = 20 * time.Millisecond
+	d := &daemon{sup: map[string]bool{"shell": true}, activeMon: "DP-1", quit: make(chan struct{})}
+	t.Cleanup(func() { close(d.quit) })
+	d.startDictation()
+	deadline := time.Now().Add(3 * time.Second)
+	for time.Now().Before(deadline) && readFrame(t, d).Action != "wake" {
+		time.Sleep(10 * time.Millisecond)
+	}
+	d.dispatch("voice")
+	var sent []string
+	for len(sent) == 0 || sent[len(sent)-1] != "start capture" {
+		select {
+		case line := <-commands:
+			if line != "status" {
+				sent = append(sent, line)
+			}
+		case <-time.After(3 * time.Second):
+			t.Fatalf("the tap never listened for a command: %q", sent)
+		}
+	}
+	if !slices.Contains(sent, "cancel capture") {
+		t.Fatalf("the tap did not end the wake listen first: %q", sent)
+	}
+	for time.Now().Before(deadline) {
+		if frame := readFrame(t, d); frame.State == "recording" && frame.Action == "control" && d.voiceCapture.Load() {
+			return
+		}
+		time.Sleep(10 * time.Millisecond)
+	}
+	t.Fatalf("the tap's capture is not a command: %+v", readFrame(t, d))
 }
