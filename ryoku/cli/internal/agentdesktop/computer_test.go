@@ -3,7 +3,9 @@ package agentdesktop
 import (
 	"bytes"
 	"context"
+	"encoding/base64"
 	"encoding/json"
+	"fmt"
 	"io"
 	"net/http"
 	"net/http/httptest"
@@ -315,6 +317,76 @@ func TestJevDecide(t *testing.T) {
 	}
 	if _, err := jevDecide(context.Background(), "bad", nil, nil); err == nil || !strings.Contains(err.Error(), "refused the key") {
 		t.Errorf("bad key error = %v", err)
+	}
+}
+
+// ui.locate sends the screenshot to Jev with a box and a "can you see it"
+// question, and answers with the box's centre in screenshot pixels.
+func TestJevLocate(t *testing.T) {
+	png := []byte("\x89PNG fake")
+	seen := 0.93
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		var got struct {
+			State     map[string]string                 `json:"state"`
+			Assets    map[string]map[string]string      `json:"assets"`
+			Questions map[string]map[string]interface{} `json:"questions"`
+		}
+		_ = json.NewDecoder(r.Body).Decode(&got)
+		ref := got.State["screen"]
+		if r.Header.Get("TypeSafe-Danger-Zone-Images") != "true" || got.Assets[ref]["format"] != "png" ||
+			got.Assets[ref]["data_base64"] != base64.StdEncoding.EncodeToString(png) ||
+			got.Questions["where"]["type"] != "box" || got.Questions["seen"]["type"] != "noul" ||
+			!strings.Contains(got.Questions["where"]["instructions"].(string), "the Post button") {
+			w.WriteHeader(http.StatusBadRequest)
+			return
+		}
+		if _, ok := got.Questions["where"]["criteria"]; ok {
+			t.Error("a box question takes no criteria")
+		}
+		fmt.Fprintf(w, `{"answers":{"seen":{"type":"noul","noul":%g},"where":{"type":"box","box":{"top":0.5,"bottom":0.6,"left":0.2,"right":0.4},"confidence":0.88}}}`, seen)
+	}))
+	defer server.Close()
+	jevURL = server.URL
+	defer func() { jevURL = jevEndpoint }()
+
+	spot, err := jevLocate(context.Background(), "k1", png, 1000, 800, "the Post button")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if spot.X != 300 || spot.Y != 440 || spot.Box != [4]int{200, 400, 400, 480} || spot.Confidence != 0.88 {
+		t.Errorf("spot = %+v", spot)
+	}
+	seen = 0.2
+	if _, err := jevLocate(context.Background(), "k1", png, 1000, 800, "the Post button"); err == nil || !strings.Contains(err.Error(), "not on screen") {
+		t.Errorf("an unseen target must be refused, got %v", err)
+	}
+}
+
+// Jev boxed "the blue Post button" around Cancel and Post together, but the
+// word "Post" alone it boxed tightly; a named label inside the box wins.
+func TestJevLocatePrefersTheNamedLabel(t *testing.T) {
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		var got struct {
+			Questions map[string]map[string]any `json:"questions"`
+		}
+		_ = json.NewDecoder(r.Body).Decode(&got)
+		if got.Questions["label"]["instructions"] != "the text \"Post\" in `screen`" {
+			t.Errorf("label question = %v", got.Questions["label"])
+		}
+		_, _ = io.WriteString(w, `{"answers":{"seen":{"noul":0.99},"where":{"box":{"top":0.67,"bottom":0.76,"left":0.49,"right":0.77},"confidence":0.43},"label":{"box":{"top":0.68,"bottom":0.73,"left":0.65,"right":0.77},"confidence":0.37}}}`)
+	}))
+	defer server.Close()
+	jevURL = server.URL
+	defer func() { jevURL = jevEndpoint }()
+	spot, err := jevLocate(context.Background(), "k1", []byte("png"), 1000, 700, "the blue Post button")
+	if err != nil || spot.X != 710 || spot.Y != 493 || spot.Label != "Post" {
+		t.Errorf("spot %+v, %v", spot, err)
+	}
+	for what, want := range map[string]string{"the blue Post button": "Post", `the button that says "Save as"`: "Save as",
+		"Log Out": "Log Out", "the text box for writing the post": "", "the search field": ""} {
+		if got := labelOf(what); got != want {
+			t.Errorf("labelOf(%q) = %q, want %q", what, got, want)
+		}
 	}
 }
 

@@ -642,6 +642,32 @@ func captureScreen(ctx context.Context, argv []string) (string, error) {
 	return jsonText(shot)
 }
 
+// locateOnScreen finds a described thing in a fresh screenshot with Jev's
+// image box, for windows with no accessibility tree and words OCR misses.
+func locateOnScreen(ctx context.Context, argv []string) (string, error) {
+	if err := allowComputer(false); err != nil {
+		return "", err
+	}
+	key, err := jevKey(ctx)
+	if err != nil {
+		return "", errors.New("finding things by picture needs a TypeSafe key: the owner can add one in Ryoku Settings › Voice and agents")
+	}
+	shot, err := screenshot(ctx, wm.Open(), "", defaultMaxEdge)
+	if err != nil {
+		return "", err
+	}
+	pic, err := os.ReadFile(shot.Path)
+	if err != nil {
+		return "", err
+	}
+	spot, err := jevLocate(ctx, key, pic, shot.ImageWidth, shot.ImageHeight, argv[0])
+	if err != nil {
+		return "", err
+	}
+	spot.Path, spot.ImageWidth, spot.ImageHeight = shot.Path, shot.ImageWidth, shot.ImageHeight
+	return jsonText(spot)
+}
+
 func zoomScreen(ctx context.Context, argv []string) (string, error) {
 	n, err := atoiAll(argv...)
 	if err != nil {

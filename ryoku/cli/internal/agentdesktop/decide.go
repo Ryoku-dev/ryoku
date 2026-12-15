@@ -3,17 +3,21 @@ package agentdesktop
 import (
 	"bytes"
 	"context"
+	"encoding/base64"
 	"encoding/json"
 	"errors"
 	"fmt"
+	"image"
 	"io"
 	"math"
 	"net/http"
 	"os"
 	"os/exec"
+	"regexp"
 	"strconv"
 	"strings"
 	"time"
+	"unicode"
 )
 
 // Jev, TypeSafe's decision model, picks from fixed choices in well under a
@@ -30,12 +34,20 @@ var jevAttrs = []string{"service", "ryoku-agent", "provider", "typesafe-jev"}
 type jevQuestion struct {
 	Type         string            `json:"type"`
 	Instructions string            `json:"instructions"`
-	Criteria     map[string]string `json:"criteria"`
+	Criteria     map[string]string `json:"criteria,omitempty"`
 }
 
 type jevAnswer struct {
 	Choice        string             `json:"choice"`
 	Probabilities map[string]float64 `json:"probabilities"`
+	// a Noul's yes, 0 to 1, and a Box's edges as fractions of the image
+	Noul       float64  `json:"noul"`
+	Box        *jevEdge `json:"box"`
+	Confidence float64  `json:"confidence"`
+}
+
+type jevEdge struct {
+	Top, Bottom, Left, Right float64
 }
 
 // sure is the chosen answer when Jev gives it enough weight, else "".
@@ -125,11 +137,17 @@ func clearJevKey(ctx context.Context) error {
 var jevURL = jevEndpoint
 
 func jevDecide(ctx context.Context, key string, state any, questions map[string]jevQuestion) (map[string]jevAnswer, error) {
-	body, err := json.Marshal(map[string]any{"model": "jev-latest", "state": state, "questions": questions})
+	return jevAsk(ctx, key, map[string]any{"model": "jev-latest", "state": state, "questions": questions}, 5*time.Second)
+}
+
+// jevAsk sends one System One request. A body with images carries the
+// header TypeSafe asks for while images are in preview.
+func jevAsk(ctx context.Context, key string, request map[string]any, wait time.Duration) (map[string]jevAnswer, error) {
+	body, err := json.Marshal(request)
 	if err != nil {
 		return nil, err
 	}
-	ctx, cancel := context.WithTimeout(ctx, 5*time.Second)
+	ctx, cancel := context.WithTimeout(ctx, wait)
 	defer cancel()
 	req, err := http.NewRequestWithContext(ctx, http.MethodPost, jevURL, bytes.NewReader(body))
 	if err != nil {
@@ -137,6 +155,9 @@ func jevDecide(ctx context.Context, key string, state any, questions map[string]
 	}
 	req.Header.Set("Authorization", "Bearer "+key)
 	req.Header.Set("Content-Type", "application/json")
+	if _, images := request["assets"]; images {
+		req.Header.Set("TypeSafe-Danger-Zone-Images", "true")
+	}
 	resp, err := http.DefaultClient.Do(req)
 	if err != nil {
 		return nil, errors.New("TypeSafe did not answer")
@@ -156,6 +177,91 @@ func jevDecide(ctx context.Context, key string, state any, questions map[string]
 		return nil, errors.New("TypeSafe sent an answer Ryoku could not read")
 	}
 	return reply.Answers, nil
+}
+
+// screenSpot is where Jev found something in a screenshot, in its pixels.
+type screenSpot struct {
+	X          int     `json:"x"`
+	Y          int     `json:"y"`
+	Box        [4]int  `json:"box"` // left, top, right, bottom
+	Confidence float64 `json:"confidence"`
+	Seen       float64 `json:"seen"`
+	// the words on screen it was moved onto, when the description named them
+	Label       string `json:"label,omitempty"`
+	Path        string `json:"path,omitempty"`
+	ImageWidth  int    `json:"imageWidth,omitempty"`
+	ImageHeight int    `json:"imageHeight,omitempty"`
+}
+
+// jevLocate asks Jev to box a described thing in a PNG screenshot. A Box
+// always answers, so a "can you see it" Noul in the same call refuses a
+// thing that is not there instead of clicking wherever the box fell.
+func jevLocate(ctx context.Context, key string, shot []byte, width, height int, what string) (screenSpot, error) {
+	label := labelOf(what)
+	answers, err := jevAsk(ctx, key, jevBoxRequest(shot, what, label), 20*time.Second)
+	if err != nil {
+		return screenSpot{}, err
+	}
+	box := answers["where"].Box
+	if box == nil || answers["seen"].Noul < jevSure {
+		return screenSpot{Seen: answers["seen"].Noul}, fmt.Errorf("Jev does not see %s; it is not on screen", what)
+	}
+	full := image.Rect(0, 0, width, height)
+	spot := boxSpot(*box, full)
+	spot.Confidence, spot.Seen = answers["where"].Confidence, answers["seen"].Noul
+	// Live, Jev boxed "the blue Post button" around Cancel and Post together,
+	// but the words "Post" alone tightly: a named label inside the box wins.
+	if l := answers["label"].Box; label != "" && l != nil {
+		named := boxSpot(*l, full)
+		if image.Pt(named.X, named.Y).In(image.Rect(spot.Box[0], spot.Box[1], spot.Box[2], spot.Box[3]).Inset(-4)) {
+			named.Confidence, named.Seen, named.Label = spot.Confidence, spot.Seen, label
+			return named, nil
+		}
+	}
+	return spot, nil
+}
+
+func jevBoxRequest(shot []byte, what, label string) map[string]any {
+	questions := map[string]jevQuestion{
+		"seen":  {Type: "noul", Instructions: "Is this visible in `screen`: " + what + "?"},
+		"where": {Type: "box", Instructions: what + " in `screen`"},
+	}
+	if label != "" {
+		questions["label"] = jevQuestion{Type: "box", Instructions: "the text " + strconv.Quote(label) + " in `screen`"}
+	}
+	return map[string]any{
+		"model":     "jev-latest",
+		"state":     map[string]string{"screen": "ryoku-screen"},
+		"assets":    map[string]any{"ryoku-screen": map[string]string{"type": "image", "format": "png", "data_base64": base64.StdEncoding.EncodeToString(shot)}},
+		"questions": questions,
+	}
+}
+
+var quotedLabel = regexp.MustCompile(`["“'‘]([^"”'’]+)["”'’]`)
+
+// labelOf is the text a description says is written on the thing: quoted,
+// or its capitalised words ("the blue Post button" names "Post").
+func labelOf(what string) string {
+	if m := quotedLabel.FindStringSubmatch(what); m != nil {
+		return strings.TrimSpace(m[1])
+	}
+	var named []string
+	for _, word := range strings.Fields(what) {
+		if r := []rune(word); unicode.IsUpper(r[0]) {
+			named = append(named, strings.Trim(word, ".,:;!?"))
+		} else if len(named) > 0 {
+			break
+		}
+	}
+	return strings.Join(named, " ")
+}
+
+// boxSpot turns a Box's fractions of an area into pixels of the whole image.
+func boxSpot(box jevEdge, area image.Rectangle) screenSpot {
+	at := func(f float64, from, size int) int { return from + int(math.Round(f*float64(size))) }
+	left, top := at(box.Left, area.Min.X, area.Dx()), at(box.Top, area.Min.Y, area.Dy())
+	right, bottom := at(box.Right, area.Min.X, area.Dx()), at(box.Bottom, area.Min.Y, area.Dy())
+	return screenSpot{X: (left + right) / 2, Y: (top + bottom) / 2, Box: [4]int{left, top, right, bottom}}
 }
 
 // decideCommand asks Jev which known command a phrase the grammar missed
@@ -273,7 +379,7 @@ func runAgentKey(args []string, in io.Reader, out io.Writer) error {
 		var err error
 		if len(args) == 3 && args[2] == "--ask" {
 			cmd := exec.CommandContext(ctx, "zenity", "--entry", "--hide-text", "--title=TypeSafe key",
-				"--text=Paste your TypeSafe API key. Ryoku keeps it in your keyring and sends\nwhat you say, with the names of the focused window's controls, to TypeSafe.")
+				"--text=Paste your TypeSafe API key. Ryoku keeps it in your keyring and sends\nwhat you say, with the names of the focused window's controls, to TypeSafe,\nand a screenshot when an agent asks where something is on screen.")
 			key, err = cmd.Output()
 			if err != nil {
 				return errors.New("no key was entered")

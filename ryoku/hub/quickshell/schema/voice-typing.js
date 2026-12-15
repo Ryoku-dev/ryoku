@@ -68,7 +68,7 @@ var rows = [
       control: "action", command: ["kitty", "--hold", "-e", "ryoku-host", "pkg", "install", "espeak-ng"], actionText: "Install",
       when: { bind: vt("action"), is: ["control"], also: [{ bind: vt("speak"), is: [true] }, { bind: vt("speakReady"), is: [false] }] } },
     { id: "vt-typesafe", section: "control", label: "Understand other ways of saying it",
-      detail: "Adds a TypeSafe Jev key, kept in your keyring. Ryoku then sends what you say, with the names of the focused window's buttons, to TypeSafe to match it to a command in under a second",
+      detail: "Adds a TypeSafe Jev key, kept in your keyring. Ryoku then sends what you say, with the names of the focused window's buttons, to TypeSafe to match it to a command in under a second, and a screenshot when an agent asks where something is on screen",
       keywords: ["typesafe", "jev", "decision model", "api key", "paraphrase", "understand"],
       control: "action", command: ["ryoku", "agent", "key", "set", "typesafe", "--ask"], actionText: "Add key", when: controlling },
     { id: "vt-typesafe-remove", section: "control", label: "Remove the TypeSafe key",

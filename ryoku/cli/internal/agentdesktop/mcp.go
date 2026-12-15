@@ -356,6 +356,16 @@ func mcpTools() []mcpTool {
 				}
 				return text(result), nil
 			}},
+		{Name: "locate", Title: "Find something on screen", Annotations: hints(true, false),
+			Description: "Find a described thing by how it looks, such as \"the blue Post button\" or \"the search box at the top\", in apps ui_snapshot cannot read. Sends a screenshot to TypeSafe Jev with the owner's key; returns its centre in that screenshot's pixels for click, or says it is not on screen.",
+			InputSchema: schema([]string{"description"}, map[string]any{"description": prop("string", "What to find, in plain words")}),
+			run: func(ctx context.Context, args map[string]any) ([]map[string]any, error) {
+				result, err := locateOnScreen(ctx, []string{str(args, "description")})
+				if err != nil {
+					return nil, err
+				}
+				return text(result), nil
+			}},
 		{Name: "wait", Title: "Wait", Annotations: hints(true, false),
 			Description: "Wait for an app to finish loading, then take a screenshot.",
 			InputSchema: schema([]string{"seconds"}, map[string]any{"seconds": prop("number", "0.1 to 10")}),
