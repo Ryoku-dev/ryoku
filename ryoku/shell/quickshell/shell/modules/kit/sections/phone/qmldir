@@ -1,3 +1,8 @@
 Section 1.0 Section.qml
 Source 1.0 Source.qml
 ActionTile 1.0 ActionTile.qml
+HubStore 1.0 HubStore.qml
+HubPanel 1.0 HubPanel.qml
+HubPair 1.0 HubPair.qml
+HubInbox 1.0 HubInbox.qml
+HubDevice 1.0 HubDevice.qml

@@ -64,11 +64,15 @@ func (s Service) expireOffers(stop <-chan struct{}) {
 
 func (s Service) pruneOffers(now int64) {
 	current, err := s.read()
-	if err != nil || (len(current.Tunes) == 0 && len(current.Captures) == 0) {
+	if err != nil || (len(current.Tunes) == 0 && len(current.Captures) == 0 && current.Latest == nil) {
 		return
 	}
 	_ = s.change(func(st *state) error {
 		changed := false
+		if st.Latest != nil && st.Latest.Expires <= now {
+			st.Latest = nil
+			changed = true
+		}
 		for id, offer := range st.Tunes {
 			if offer.Expires <= now {
 				s.clearTune(st, id)

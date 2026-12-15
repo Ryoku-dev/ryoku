@@ -1,0 +1,293 @@
+package mobile
+
+import (
+	"encoding/json"
+	"image"
+	"image/jpeg"
+	"image/png"
+	"net"
+	"os"
+	"path/filepath"
+	"strconv"
+	"strings"
+	"testing"
+)
+
+func musicDaemon(t *testing.T, reply func(string, string) any) {
+	t.Helper()
+	dir := t.TempDir()
+	t.Setenv("XDG_RUNTIME_DIR", dir)
+	if err := os.Mkdir(filepath.Join(dir, "ryotunes"), 0700); err != nil {
+		t.Fatal(err)
+	}
+	listener, err := net.Listen("unix", filepath.Join(dir, "ryotunes", "ryotunesd.sock"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	done := make(chan struct{})
+	t.Cleanup(func() { listener.Close(); <-done })
+	go func() {
+		defer close(done)
+		for {
+			c, err := listener.Accept()
+			if err != nil {
+				return
+			}
+			var req struct {
+				Method string
+				Params json.RawMessage
+			}
+			if err := json.NewDecoder(c).Decode(&req); err == nil {
+				result := reply(req.Method, string(req.Params))
+				json.NewEncoder(c).Encode(map[string]any{"id": 1, "result": result})
+			}
+			c.Close()
+		}
+	}()
+}
+
+func TestMusicRequiresConsentAndUnlock(t *testing.T) {
+	f := setup(t)
+	token, _ := f.pair()
+	t.Setenv("XDG_RUNTIME_DIR", t.TempDir())
+	f.expect(401, "", "GET", "music/liked", "")
+	f.expect(403, token, "GET", "music/liked", "")
+	f.command("allow", "music", "on")
+	f.expect(503, token, "GET", "music/now", "")
+	f.expect(503, token, "GET", "music/downloads", "")
+	f.expect(404, token, "GET", "music/playlist?id=LOCAL:/etc/passwd", "")
+	f.expect(404, token, "POST", "music/play", `{"id":"LOCAL:/etc/passwd"}`)
+	f.expect(400, token, "POST", "music/control", `{"action":"open_external"}`)
+	f.expect(400, token, "POST", "music/control", `{"action":"seek","value":-50}`)
+	f.expect(400, token, "GET", "music/liked?offset=-1", "")
+	f.expect(409, token, "GET", "music/liked?offset=25", "")
+	f.command("allow", "controls", "off")
+	f.expect(403, token, "POST", "music/play", `{"id":"anything"}`)
+	f.expect(403, token, "POST", "music/control", `{"action":"next"}`)
+	f.command("allow", "controls", "on")
+	t.Setenv("LOCK", "locked")
+	for _, path := range []string{"liked", "art/any", "levels", "now", "playlists", "downloads"} {
+		f.expect(403, token, "GET", "music/"+path, "")
+	}
+	f.expect(403, token, "POST", "music/control", `{"action":"next"}`)
+}
+
+func TestMusicRechecksAfterDaemonReply(t *testing.T) {
+	f := setup(t)
+	token, _ := f.pair()
+	f.command("allow", "music", "on")
+	musicDaemon(t, func(method, params string) any {
+		if err := f.change(func(st *state) error {
+			st.Music = false
+			return nil
+		}); err != nil {
+			t.Error(err)
+		}
+		return []any{map[string]string{"kind": "playlist", "id": "private", "title": "Personal"}}
+	})
+	body := f.expect(403, token, "GET", "music/playlists", "")
+	if strings.Contains(body, "Personal") {
+		t.Fatal("library escaped after sharing was switched off")
+	}
+}
+
+func TestMusicBrowseAndPlay(t *testing.T) {
+	f := setup(t)
+	token, _ := f.pair()
+	other, _ := f.pair()
+	f.command("allow", "music", "on")
+	cache := t.TempDir()
+	t.Setenv("XDG_CACHE_HOME", cache)
+	dir := filepath.Join(cache, "dev.ryoku.ryotunes", "audio", "local")
+	if err := os.MkdirAll(dir, 0700); err != nil {
+		t.Fatal(err)
+	}
+	path := filepath.Join(dir, "art.png")
+	file, err := os.Create(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := png.Encode(file, image.NewRGBA(image.Rect(0, 0, 10, 12))); err != nil {
+		t.Fatal(err)
+	}
+	file.Close()
+	const songID = "LOCAL:/home/private/music/a.mp3"
+	var calls []string
+	t.Cleanup(func() {
+		if strings.Join(calls, ",") != "get_library,get_playlist,get_playback,play,seek" {
+			t.Errorf("unexpected calls: %v", calls)
+		}
+	})
+	musicDaemon(t, func(method, params string) any {
+		calls = append(calls, method)
+		switch method {
+		case "get_library":
+			return []any{map[string]any{"kind": "playlist", "id": "private", "title": "Late night", "subtitle": "1 track · On this device", "thumbnail": path}}
+		case "get_playlist":
+			if params != `{"id":"private"}` {
+				t.Errorf("unexpected playlist: %s", params)
+			}
+			return map[string]any{"title": "Late night", "items": []tunesTrack{{VideoID: songID, Title: "Water", Artists: "The Sunroom", Duration: "3:25", Thumbnail: path}}}
+		case "get_playback":
+			return map[string]any{"now": map[string]string{"videoId": songID, "title": "Water", "artists": "The Sunroom", "thumbnail": path}, "paused": false, "position": 3.5, "duration": 205}
+		case "play":
+			var selection struct{ Item tunesTrack }
+			if json.Unmarshal([]byte(params), &selection) != nil || selection.Item.VideoID != songID {
+				t.Error("lost track")
+			}
+		case "seek":
+			if params != `{"position":2.5}` {
+				t.Errorf("wrong seek: %s", params)
+			}
+		default:
+			t.Errorf("unexpected call: %s", method)
+		}
+		return nil
+	})
+	get := func(path string, out any) {
+		t.Helper()
+		raw := f.expect(200, token, "GET", "music/"+path, "")
+		if strings.Contains(raw, "private") || strings.Contains(raw, "LOCAL:") || strings.Contains(raw, cache) {
+			t.Fatal("private data escaped")
+		}
+		if err := json.Unmarshal([]byte(raw), out); err != nil {
+			t.Fatal(err)
+		}
+	}
+	var page struct{ Items []musicItem }
+	get("playlists", &page)
+	if len(page.Items) != 1 || page.Items[0].Kind != "playlist" || page.Items[0].Count != 1 {
+		t.Fatal("wrong playlist")
+	}
+	key := page.Items[0].ID
+	f.expect(404, other, "GET", "music/playlist?id="+key, "")
+	f.expect(404, token, "POST", "music/play", `{"id":"`+key+`"}`)
+	get("playlist?id="+key, &page)
+	if len(page.Items) != 1 || page.Items[0].DurationMS != 205000 || page.Items[0].Kind != "track" {
+		t.Fatal("wrong track")
+	}
+	item := page.Items[0]
+	var now musicPlaying
+	get("now", &now)
+	if !now.Playing || now.PositionMS != 3500 || now.ID != item.ID || now.Art != item.Art || !validID(now.Art) {
+		t.Fatal("wrong playback")
+	}
+	data := f.expect(200, token, "GET", "music/art/"+item.Art, "")
+	if _, err := jpeg.Decode(strings.NewReader(data)); err != nil {
+		t.Fatal(err)
+	}
+	f.expect(404, other, "GET", "music/art/"+item.Art, "")
+	body := `{"id":"` + item.ID + `"}`
+	f.expect(404, other, "POST", "music/play", body)
+	f.expect(200, token, "POST", "music/play", body)
+	f.expect(200, token, "POST", "music/control", `{"action":"seek","value":2500}`)
+	f.command("allow", "music", "off")
+	f.expect(403, token, "GET", "music/art/"+item.Art, "")
+	f.expect(403, token, "POST", "music/play", body)
+}
+
+func TestMusicPagingAndDownloads(t *testing.T) {
+	f := setup(t)
+	token, _ := f.pair()
+	f.command("allow", "music", "on")
+	musicDaemon(t, func(method, params string) any {
+		switch method {
+		case "get_provider":
+			return map[string]string{"provider": "spotify"}
+		case "get_playlist":
+			if params != `{"id":"spotify:playlist:liked"}` {
+				t.Error("wrong provider")
+			}
+			items := make([]tunesTrack, musicPageSize+1)
+			for i := range items {
+				items[i] = tunesTrack{VideoID: strconv.Itoa(i), Title: "Song"}
+			}
+			return map[string]any{"items": items, "continuation": "private"}
+		case "get_playlist_more":
+			if params != `{"token":"private"}` {
+				t.Error("lost continuation")
+			}
+			return map[string]any{"items": []tunesTrack{{VideoID: "last", Title: "Last song"}}}
+		case "play_playlist":
+			var q struct {
+				Start        int
+				Items        []tunesTrack
+				Continuation string
+			}
+			if json.Unmarshal([]byte(params), &q) != nil || len(q.Items) != 41 || q.Start != 40 || q.Continuation != "private" {
+				t.Error("lost queue context")
+			}
+			return nil
+		case "get_downloads":
+			return map[string]any{"jobs": []any{
+				map[string]string{"status": "downloading", "videoId": "unfinished", "title": "Waiting"},
+				map[string]string{"status": "completed", "filePath": "/private/track.flac", "title": "Song", "artists": "LOCAL:/private/artist", "thumbnail": "/private/photo.png"},
+			}}
+		}
+		t.Errorf("unexpected method: %s", method)
+		return nil
+	})
+	for _, test := range []struct {
+		path  string
+		count int
+		more  bool
+	}{
+		{"liked", musicPageSize, true}, {"liked?offset=40", 1, true}, {"liked?offset=41", 1, false}, {"downloads", 1, false},
+	} {
+		raw := f.expect(200, token, "GET", "music/"+test.path, "")
+		var page struct {
+			Items []musicItem
+			More  bool
+		}
+		if strings.Contains(raw, "private") || strings.Contains(raw, "Waiting") || json.Unmarshal([]byte(raw), &page) != nil || len(page.Items) != test.count || page.More != test.more {
+			t.Fatalf("wrong page: %s", test.path)
+		}
+		if test.path == "liked?offset=40" {
+			f.expect(200, token, "POST", "music/play", `{"id":"`+page.Items[0].ID+`"}`)
+		}
+	}
+}
+
+func TestMusicArtworkOnlyFromCache(t *testing.T) {
+	cache := t.TempDir()
+	t.Setenv("XDG_CACHE_HOME", cache)
+	dir := filepath.Join(cache, "ryotunes", "art")
+	if err := os.MkdirAll(dir, 0700); err != nil {
+		t.Fatal(err)
+	}
+	const source = "https://covers.invalid/example.png"
+	target := filepath.Join(dir, hash(source+"\x00\x00\x00\x00\x00\x00\x00\x02\x00")+".jpg")
+	other := filepath.Join(cache, "photo.jpg")
+	if err := os.WriteFile(other, []byte("unrelated"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Symlink(other, target); err != nil {
+		t.Fatal(err)
+	}
+	if tunesArtwork(source) != "" || tunesArtwork(other) != "" || tunesArtwork("file://"+other) != "" {
+		t.Fatal("accepted unrelated image")
+	}
+	if err := os.Remove(target); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Rename(other, target); err != nil {
+		t.Fatal(err)
+	}
+	if tunesArtwork(source) != target || readArtwork(target) != nil {
+		t.Fatal("unexpected cache resolution or invalid image served")
+	}
+}
+
+func TestMusicSinkIsPlaybackOnly(t *testing.T) {
+	const graph = `[{"id":1,"info":{"props":{"media.class":"Stream/Output/Audio","application.process.binary":"ryotunesd"}}},
+	{"id":2,"info":{"props":{"media.class":"Audio/Sink","node.name":"speakers"}}},
+	{"info":{"output-node-id":1,"input-node-id":2}}]`
+	if tunesSink([]byte(graph)) != "speakers" {
+		t.Error("no music sink")
+	}
+	for _, invalid := range []string{strings.ReplaceAll(graph, "Audio/Sink", "Audio/Source"), strings.ReplaceAll(graph, "ryotunesd", "unknown")} {
+		if tunesSink([]byte(invalid)) != "" {
+			t.Error("not a RyoTunes sink")
+		}
+	}
+}

@@ -1,17 +1,20 @@
 package mobile
 
 import (
+	"context"
 	"encoding/json"
 	"errors"
 	"io"
 	"net/url"
 	"os"
+	"os/exec"
 	"slices"
 	"strconv"
+	"strings"
 	"time"
 )
 
-const usage = "mobile serve [--listen ADDRESS] | status | pair [--host IPv4] | cancel | revoke ID | allow clipboard|files|controls|preview on|off | send PATH [ID] | capture DIR [ID] | tune [ID]"
+const usage = "mobile serve [--listen ADDRESS] | status [--kit] | reveal RECEIPT | clear ID | pair [--host IPv4 | --qr IPv4] | cancel [INVITE] | revoke ID | allow clipboard|files|controls|preview|music on|off | withdraw ID FILE | send PATH [ID] | capture DIR [ID] | tune [ID]"
 
 func (s Service) Run(args []string, out io.Writer) error {
 	if len(args) == 0 {
@@ -35,7 +38,7 @@ func (s Service) Run(args []string, out io.Writer) error {
 			address = args[2]
 		}
 		return s.serve(address)
-	case args[0] == "status" && len(args) == 1:
+	case args[0] == "status" && (len(args) == 1 || len(args) == 2 && args[1] == "--kit"):
 		st, err := s.read()
 		if err != nil {
 			return err
@@ -44,19 +47,53 @@ func (s Service) Run(args []string, out io.Writer) error {
 		if !running {
 			st.Networks = []networkAddress{}
 		} else {
-			for i, phone := range st.Devices {
-				st.Devices[i].Active = s.connected(phone.ID)
+			for i := range st.Devices {
+				s.presence(&st.Devices[i])
+			}
+		}
+		var kit *kitStatus
+		if len(args) == 2 {
+			kit = s.kitStatus(st, running)
+			if running && st.Loopback {
+				st.Networks = []networkAddress{{Kind: "emulator", Host: "10.0.2.2"}}
 			}
 		}
 		result = struct {
+			*kitStatus
 			Networks []networkAddress `json:"networks"`
 			permissions
 			Running bool     `json:"running"`
 			Name    string   `json:"name"`
 			Devices []device `json:"devices"`
 			Pairing bool     `json:"pairing"`
-		}{st.Networks, st.permissions, running, hostname(), st.Devices, running && st.pending()}
-	case args[0] == "pair" && (len(args) == 1 || len(args) == 3 && args[1] == "--host"):
+		}{kit, st.Networks, st.permissions, running, hostname(), st.Devices, running && st.pending()}
+	case args[0] == "reveal" && len(args) == 2:
+		result, err = s.reveal(args[1])
+	case args[0] == "withdraw" && len(args) == 3:
+		st, err := s.read()
+		if err != nil {
+			return err
+		}
+		if !validID(args[1]) || st.Keys[args[1]] == "" {
+			return errors.New("choose a paired phone")
+		}
+		items := s.pending(st, args[1])
+		idx := slices.IndexFunc(items, func(item transfer) bool { return item.ID == args[2] })
+		if idx == -1 {
+			return errors.New("this file is no longer waiting")
+		}
+		if err := s.withdraw(args[1], items[idx]); err != nil {
+			return err
+		}
+	case args[0] == "clear" && len(args) == 2:
+		err = s.change(func(st *state) error {
+			if !validID(args[1]) || st.Keys[args[1]] == "" {
+				return errors.New("choose a paired phone")
+			}
+			st.forgetReceipts(args[1])
+			return nil
+		})
+	case args[0] == "pair" && (len(args) == 1 || len(args) == 3 && (args[1] == "--host" || args[1] == "--qr")):
 		host := ""
 		if len(args) == 3 {
 			host = args[2]
@@ -75,17 +112,42 @@ func (s Service) Run(args []string, out io.Writer) error {
 			code := secret()
 			st.Invite, st.Expires = hash(code), time.Now().Add(2*time.Minute).Unix()
 			q := url.Values{"host": {host}, "port": {strconv.Itoa(st.Port)}, "pin": {st.Pin}, "code": {code}}
-			result = map[string]any{"uri": "ryokuhub://pair?" + q.Encode(), "expires": st.Expires}
+			uri := "ryokuhub://pair?" + q.Encode()
+			link := map[string]any{"expires": st.Expires, "invite": st.inviteID()}
+			if len(args) == 3 && args[1] == "--qr" {
+				ctx, cancel := context.WithTimeout(context.Background(), 3*time.Second)
+				defer cancel()
+				cmd := exec.CommandContext(ctx, "qrencode", "-l", "M", "-s", "6", "-m", "4", "-o", "-")
+				cmd.Stdin = strings.NewReader(uri)
+				png, err := s.Output(cmd, 256<<10)
+				if err != nil || len(png) == 0 {
+					return errors.New("could not create a QR code with qrencode")
+				}
+				link["png"] = png
+			} else {
+				link["uri"] = uri
+			}
+			result = link
 			return nil
 		})
-	case args[0] == "cancel" && len(args) == 1:
-		err = s.change(func(st *state) error { st.Invite, st.Expires = "", 0; return nil })
+	case args[0] == "cancel" && (len(args) == 1 || len(args) == 2):
+		err = s.change(func(st *state) error {
+			if len(args) == 1 || args[1] == st.inviteID() {
+				st.Invite, st.Expires = "", 0
+			}
+			return nil
+		})
 	case args[0] == "allow" && len(args) == 3 && (args[2] == "on" || args[2] == "off"):
 		err = s.change(func(st *state) error {
 			on := args[2] == "on"
 			switch args[1] {
+			case "music":
+				st.Music = on
 			case "clipboard":
 				st.Clipboard = on
+				if !on {
+					st.Latest = nil
+				}
 			case "files":
 				st.Files = on
 				if !on {
@@ -150,6 +212,7 @@ func (s Service) revoke(id string) error {
 		if _, ok := st.Keys[id]; !ok || !validID(id) {
 			return errors.New("phone not found")
 		}
+		st.forgetReceipts(id)
 		delete(st.Keys, id)
 		delete(st.Captures, id)
 		delete(st.Tunes, id)
@@ -160,5 +223,6 @@ func (s Service) revoke(id string) error {
 		return err
 	}
 	_ = os.Remove(s.sessionPath(id))
+	_ = os.Remove(s.phonePath(id))
 	return os.RemoveAll(s.outbox(id))
 }

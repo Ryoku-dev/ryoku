@@ -153,7 +153,7 @@ func (s Service) stage(st state, id, path string) (transfer, error) {
 	return result, nil
 }
 
-func (s Service) receive(w http.ResponseWriter, r *http.Request, _ state, _ string) {
+func (s Service) receive(w http.ResponseWriter, r *http.Request, _ state, id string) {
 	name := r.URL.Query().Get("name")
 	if !validName(name) {
 		fail(w, 400, "Choose a file with a shorter, visible name")
@@ -163,13 +163,10 @@ func (s Service) receive(w http.ResponseWriter, r *http.Request, _ state, _ stri
 		fail(w, 413, tooLarge.Error())
 		return
 	}
-	downloads := os.Getenv("XDG_DOWNLOAD_DIR")
-	if !filepath.IsAbs(downloads) {
-		downloads = filepath.Join(os.Getenv("HOME"), "Downloads")
-	}
-	item, err := save(filepath.Join(downloads, "Ryoku Hub"), name, r.Body, func() bool { return s.stillAllowed(r, files) })
+	item, err := save(receivedDir(), name, r.Body, func() bool { return s.stillAllowed(r, files) })
 	switch {
 	case err == nil:
+		s.noteFile(id, receivedDir(), item)
 		send(w, 200, map[string]string{"name": item.Name})
 	case errors.Is(err, tooLarge):
 		fail(w, 413, tooLarge.Error())
@@ -178,6 +175,19 @@ func (s Service) receive(w http.ResponseWriter, r *http.Request, _ state, _ stri
 	default:
 		fail(w, 500, "Could not save this file")
 	}
+}
+
+func (s Service) withdraw(id string, item transfer) error {
+	if item.Tune == nil {
+		return os.Remove(filepath.Join(s.outbox(id), item.ID+"-"+item.Name))
+	}
+	return s.change(func(st *state) error {
+		if st.Tunes[id].Item.ID != item.ID {
+			return os.ErrNotExist
+		}
+		s.clearTune(st, id)
+		return nil
+	})
 }
 
 func (s Service) pickup(w http.ResponseWriter, r *http.Request, st state, id string) {
@@ -190,19 +200,7 @@ func (s Service) pickup(w http.ResponseWriter, r *http.Request, st state, id str
 			path = s.tunePath(id, item.ID)
 		}
 		if r.Method == http.MethodDelete {
-			var err error
-			if item.Tune != nil {
-				err = s.change(func(st *state) error {
-					if st.Tunes[id].Item.ID != item.ID {
-						return os.ErrNotExist
-					}
-					s.clearTune(st, id)
-					return nil
-				})
-			} else {
-				err = os.Remove(path)
-			}
-			if err != nil {
+			if s.withdraw(id, item) != nil {
 				fail(w, 404, "File unavailable")
 				return
 			}

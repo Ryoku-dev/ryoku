@@ -27,6 +27,7 @@ type Service struct {
 }
 
 type permissions struct {
+	Music     bool `json:"music"`
 	Clipboard bool `json:"clipboard"`
 	Files     bool `json:"files"`
 	Controls  bool `json:"controls"`
@@ -34,12 +35,16 @@ type permissions struct {
 }
 
 type device struct {
-	ID     string `json:"id"`
-	Name   string `json:"name"`
-	Active bool   `json:"active,omitempty"`
+	Battery  *int   `json:"battery,omitempty"`
+	Charging bool   `json:"charging,omitempty"`
+	ID       string `json:"id"`
+	Name     string `json:"name"`
+	Active   bool   `json:"active,omitempty"`
 }
 
 type state struct {
+	Received []receipt        `json:"received,omitempty"`
+	Latest   *clipReceipt     `json:"latest,omitempty"`
 	Networks []networkAddress `json:"networks"`
 	Loopback bool             `json:"loopback,omitempty"`
 	permissions

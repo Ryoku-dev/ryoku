@@ -17,34 +17,36 @@ Item {
     property real maximumHeight: height
     property var memory: null
     property var source: null
-    property string pageId: "overview"
-    property bool restored: false
+    property string pageId: "hub"
+    readonly property bool nativePage: pageId === "hub" || !ready
+    readonly property var hub: nativePage ? content.item : null
     property int selected: 0
     property string form: ""
     property string formTarget: ""
     property string failure: ""
     property int pendingSubmission: 0
     readonly property string title: I18n.tr("Phone")
-    readonly property string placeholder: I18n.tr("Filter actions, contacts and apps")
+    readonly property string placeholder: nativePage ? I18n.tr("Find a shared file") : I18n.tr("Filter actions, contacts and apps")
     readonly property var state: source ? source.state : ({})
     readonly property var device: source ? source.device : null
     readonly property bool ready: source && source.ready
     readonly property bool reachable: source && source.reachable
     readonly property bool adbReady: (state.adb || {}).state === "device"
     readonly property bool ownsText: form !== ""
-    readonly property var pages: [
-        { id: "overview", label: I18n.tr("Overview") },
+    readonly property var pages: !ready ? [] : [
+        { id: "hub", label: I18n.tr("Ryoku Hub") },
+        { id: "overview", label: I18n.tr("KDE Connect") },
         { id: "notifications", label: I18n.tr("Notifications"), count: source ? source.notifications.length : 0 },
         { id: "screen", label: I18n.tr("Screen") },
         { id: "contacts", label: I18n.tr("Contacts") },
         { id: "apps", label: I18n.tr("Apps") }
     ]
     readonly property var selectedRow: rows[selected] || null
-    readonly property string status: failure || (device ? String(device.name || "") + " · " + (reachable ? I18n.tr("Connected") : I18n.tr("Not connected")) : I18n.tr("Connect your phone in Settings"))
+    readonly property string status: nativePage ? (hub?.status || "") : failure || (device ? String(device.name || "") + " · " + (reachable ? I18n.tr("Connected") : I18n.tr("Not connected")) : I18n.tr("Connect your phone in Settings"))
     readonly property string actionNote: failure
-    readonly property var primaryAction: !ready ? ({ label: I18n.tr("Open Phone in Settings"), glyph: "settings" }) : form ? ({ label: I18n.tr("Send"), hint: "Ctrl+Enter" }) : selectedRow ? ({ label: selectedRow.actionLabel || selectedRow.title, glyph: selectedRow.glyph }) : null
+    readonly property var primaryAction: nativePage ? (hub?.primaryAction || null) : !ready ? ({ label: I18n.tr("Open Phone in Settings"), glyph: "settings" }) : form ? ({ label: I18n.tr("Send"), hint: "Ctrl+Enter" }) : selectedRow ? ({ label: selectedRow.actionLabel || selectedRow.title, glyph: selectedRow.glyph }) : null
     readonly property var secondaryAction: null
-    readonly property var actions: makeActions()
+    readonly property var actions: nativePage ? (hub?.actions || []) : makeActions()
     readonly property var rows: makeRows()
     signal closeRequested()
     signal hud(string text)
@@ -67,7 +69,7 @@ Item {
         ];
     }
     function makeRows() {
-        if (!ready) return [];
+        if (nativePage) return [];
         let all = [];
         if (pageId === "overview") {
             all = [
@@ -128,6 +130,7 @@ Item {
     }
     function settings() { Spawn.run(["ryoku-shell", "hub", "open", "phone"]); closeRequested(); }
     function activate() {
+        if (nativePage) { hub?.activate(); return; }
         if (!ready) { settings(); return; }
         if (form) { submit(); return; }
         const row = selectedRow;
@@ -140,6 +143,7 @@ Item {
         } else invoke(row.fn, row.values);
     }
     function act(id) {
+        if (nativePage) { hub?.act(id); return; }
         const row = selectedRow;
         if (id === "settings") settings();
         else if (id === "refresh") invoke(pageId === "contacts" ? "contactsRefresh" : pageId === "apps" ? "appsRefresh" : "refresh");
@@ -163,40 +167,31 @@ Item {
         pendingSubmission = invoke(form, values);
     }
     function takeFocus() { if (form) Qt.callLater(() => first.forceActiveFocus()); }
-    function handleEscape() { if (!form) return false; form = ""; return true; }
+    function handleEscape() { if (nativePage) return hub?.handleEscape() || false; if (!form) return false; form = ""; return true; }
     function select(index) {
         selected = Math.max(0, Math.min(rows.length - 1, index));
         rowList.positionViewAtIndex(selected, ListView.Contain);
         if (body.overview) tiles.contentY = Math.max(0, Math.min(tiles.contentHeight - tiles.height, Math.floor(selected / 4) * 104 * s));
     }
-    function move(delta) { select(selected + delta * (body.overview ? 4 : 1)); }
-    function page(delta) { select(selected + delta * Math.max(1, Math.floor(rowList.height / (52 * s)))); }
+    function move(delta) { if (nativePage) { hub?.move(delta); return; } select(selected + delta * (body.overview ? 4 : 1)); }
+    function page(delta) { if (nativePage) { hub?.move(delta * 6); return; } select(selected + delta * Math.max(1, Math.floor(rowList.height / (52 * s)))); }
     function handleKey(event) {
-        if (form) return false;
+        if (nativePage || form) return false;
         if (event.key === Qt.Key_Left) { select(selected - 1); return true; }
         if (event.key === Qt.Key_Right) { select(selected + 1); return true; }
         if (event.key === Qt.Key_Home) { select(0); return true; }
         if (event.key === Qt.Key_End) { select(rows.length - 1); return true; }
         return false;
     }
-    function restore() {
-        if (restored || !memory || !memory.ready) return;
-        restored = true;
-        pageId = String(memory.get("phone.rail", "overview"));
-    }
-    onMemoryChanged: restore()
-    Component.onCompleted: restore()
     onPageIdChanged: {
-        if (!["overview", "notifications", "screen", "contacts", "apps"].includes(pageId)) { pageId = "overview"; return; }
+        if (!["hub", "overview", "notifications", "screen", "contacts", "apps"].includes(pageId)) { pageId = "hub"; return; }
         selected = 0; form = ""; failure = "";
         if (source) source.pageId = pageId;
-        if (restored && memory) memory.set("phone.rail", pageId);
     }
     onSourceChanged: if (source) source.pageId = pageId
     onRowsChanged: selected = Math.max(0, Math.min(selected, rows.length - 1))
     onActiveChanged: if (!active) pendingSubmission = 0
     onFormChanged: pendingSubmission = 0
-    Connections { target: root.memory; function onReadyChanged() { root.restore(); } }
     Connections {
         target: root.source
         function onFailure(text) { root.failure = text; root.alert(text); }
@@ -208,23 +203,24 @@ Item {
     }
     Shortcut { sequence: "Ctrl+Return"; enabled: root.active && root.ownsText; onActivated: root.submit() }
 
-    Item {
+    Loader {
+        id: content
         anchors.fill: parent
-        anchors.margins: 10 * root.s
-        visible: !root.ready
-        Shape { anchors.centerIn: parent; width: Math.min(parent.width - 40 * root.s, 520 * root.s); height: setup.height + 48 * root.s; s: root.s; cutSize: Look.cutCard; fill: Look.card; strokeColor: Look.cardStroke; strokeWidth: 1
-            Column { id: setup; anchors.centerIn: parent; width: parent.width - 44 * root.s; spacing: 18 * root.s
-                Symbol { name: "phonelink_setup"; s: root.s; size: 32; ink: Lithic.sel }
-                Text { width: parent.width; text: I18n.tr("Connect your phone"); color: Lithic.fg; font.family: Look.sans; font.pixelSize: 22 * root.s }
-                Text { width: parent.width; text: I18n.tr("Pair your phone in Settings to share files, reply to notifications and use your phone's screen, camera and microphone."); wrapMode: Text.WordWrap; color: Lithic.fg2; font.family: Look.sans; font.pixelSize: 14 * root.s }
-                ActionTile { width: parent.width; s: root.s; compact: true; glyph: "settings"; label: I18n.tr("Open Phone in Settings"); onTriggered: root.settings() }
-            }
+        active: root.nativePage && root.source !== null
+        sourceComponent: HubPanel {
+            store: root.source.hub
+            s: root.s
+            query: root.query
+            onCloseRequested: root.closeRequested()
+            onSettings: root.settings()
+            onHud: text => root.hud(text)
+            onAlert: text => root.alert(text)
         }
     }
     Item {
         anchors.fill: parent
         anchors.margins: 10 * root.s
-        visible: root.ready
+        visible: !root.nativePage
         Item {
             id: header
             width: parent.width

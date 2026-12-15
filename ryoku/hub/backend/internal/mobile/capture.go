@@ -127,6 +127,7 @@ func (s Service) capture(w http.ResponseWriter, r *http.Request, st state, id st
 	case r.Method == http.MethodDelete:
 		send(w, 200, struct{}{})
 	default:
+		s.noteFile(id, st.Captures[id].Path, item)
 		send(w, 200, map[string]string{"name": item.Name})
 	}
 }

@@ -2,6 +2,7 @@ package mobile
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"math"
 	"net/http"
@@ -74,6 +75,7 @@ func (s Service) unlocked(ctx context.Context) bool {
 }
 
 func (s Service) status(w http.ResponseWriter, r *http.Request, st state, id string) {
+	s.touchPhone(id, r)
 	ctx := r.Context()
 	result := snapshot{permissions: st.permissions, Name: hostname(), Look: s.Look(), Battery: battery(), Inbox: []transfer{}}
 	if !s.unlocked(ctx) {
@@ -108,27 +110,34 @@ func (s Service) status(w http.ResponseWriter, r *http.Request, st state, id str
 	send(w, 200, result)
 }
 
-func (s Service) readClip(w http.ResponseWriter, r *http.Request, _ state, _ string) {
-	ctx, cancel := context.WithTimeout(r.Context(), 3*time.Second)
+func (s Service) clipText(ctx context.Context) (string, error) {
+	ctx, cancel := context.WithTimeout(ctx, 3*time.Second)
 	defer cancel()
 	types := s.output(ctx, "wl-paste", "--list-types")
 	if types == "" || strings.Contains(types, "x-kde-passwordManagerHint") || strings.Contains(types, "application/x-keepassxc") {
-		fail(w, 422, "Private clipboard content")
-		return
+		return "", errors.New("Private clipboard content")
 	}
 	data, err := s.Output(exec.CommandContext(ctx, "wl-paste", "--no-newline", "--type", "text"), clipLimit)
 	if err != nil || !utf8.Valid(data) || strings.HasPrefix(strings.TrimSpace(string(data)), "ryokuhub://") {
-		fail(w, 422, "No shareable text on the desktop")
+		return "", errors.New("No shareable text on the desktop")
+	}
+	return string(data), nil
+}
+
+func (s Service) readClip(w http.ResponseWriter, r *http.Request, _ state, _ string) {
+	text, err := s.clipText(r.Context())
+	if err != nil {
+		fail(w, 422, err.Error())
 		return
 	}
 	if !s.stillAllowed(r, clipboard) {
 		fail(w, 403, "Clipboard sharing unavailable")
 		return
 	}
-	send(w, 200, map[string]string{"text": string(data)})
+	send(w, 200, map[string]string{"text": text})
 }
 
-func (s Service) writeClip(w http.ResponseWriter, r *http.Request, _ state, _ string) {
+func (s Service) writeClip(w http.ResponseWriter, r *http.Request, _ state, id string) {
 	var req struct{ Text *string }
 	if !decode(w, r, 2<<20, &req) {
 		return
@@ -149,6 +158,7 @@ func (s Service) writeClip(w http.ResponseWriter, r *http.Request, _ state, _ st
 		fail(w, 503, "Desktop clipboard unavailable")
 		return
 	}
+	s.noteClip(id, *req.Text)
 	send(w, 200, struct{}{})
 }
 

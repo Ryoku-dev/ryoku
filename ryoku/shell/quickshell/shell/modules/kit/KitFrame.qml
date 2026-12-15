@@ -194,7 +194,7 @@ FocusScope {
         }
         field.text = words;
         root.sectionText = words;
-        const leaf = String(page || memory.get("frame.page." + id, ""));
+        const leaf = String(page || (id === "phone" ? "hub" : memory.get("frame.page." + id, "")));
         if (leaf.length > 0) {
             if (root.sectionView && !changed)
                 root.sectionView.pageId = leaf;

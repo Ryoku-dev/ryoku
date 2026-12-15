@@ -244,6 +244,7 @@ Column {
             { key: "preview", title: I18n.tr("Desktop preview"), detail: I18n.tr("Show your wallpaper, CPU, memory and disk usage on paired phones.") },
             { key: "clipboard", title: I18n.tr("Clipboard"), detail: I18n.tr("Let paired phones read and replace copied text.") },
             { key: "files", title: I18n.tr("File sharing"), detail: I18n.tr("Incoming files go to Downloads/Ryoku Hub.") },
+            { key: "music", title: I18n.tr("RyoTunes library"), detail: I18n.tr("Share liked songs, playlists, downloads and live audio levels. Turn on Desktop controls to play songs from your phone.") },
             { key: "controls", title: I18n.tr("Desktop controls"), detail: I18n.tr("Control music, adjust volume, change wallpaper and lock the screen.") }
         ] : []
 

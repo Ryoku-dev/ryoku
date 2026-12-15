@@ -41,6 +41,7 @@ func (s Service) connected(id string) bool {
 }
 
 func (s Service) events(w http.ResponseWriter, r *http.Request, st state, id string) {
+	s.touchPhone(id, r)
 	if f, err := os.OpenFile(s.sessionPath(id), os.O_CREATE|os.O_RDONLY, 0600); err == nil {
 		defer f.Close()
 		_ = syscall.Flock(int(f.Fd()), syscall.LOCK_SH|syscall.LOCK_NB)
