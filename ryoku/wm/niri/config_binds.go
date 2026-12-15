@@ -178,6 +178,7 @@ func shippedBinds() map[string]niriBind {
 		"shell.visualizerOverlay": {action: spawnArgs("ryoku-shell", "visualizer-overlay")},
 		"shell.visualizerPlace":   {action: spawnArgs("ryoku-shell", "visualizer-place")},
 		"shell.voice":             {action: spawnArgs("ryoku-shell", "voice"), noRepeat: true},
+		"shell.agentStop":         {action: spawnArgs("ryoku", "agent", "stop"), noRepeat: true, ignoreInhibitor: true},
 		"shell.settings":          {action: spawnArgs("ryoku-shell", "hub", "open")},
 		"shell.subshellSettings":  {action: spawnArgs("ryoku-shell", "subshell-settings")},
 		"shell.stageEditor":       {action: spawnArgs("ryoku-shell", "hub", "open", "widgets")},

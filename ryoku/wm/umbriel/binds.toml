@@ -184,6 +184,7 @@
 "Mod+Shift+M" = "spawn ryoku-shell visualizer-overlay"
 "Mod+Alt+M" = "spawn ryoku-shell visualizer-place"
 "Mod+grave" = { action = "spawn ryoku-shell voice", repeat = false }
+"Mod+Ctrl+Escape" = { action = "spawn ryoku agent stop", allow_when_inhibited = true, repeat = false }
 "Mod+Shift+D" = "spawn ryoku-shell hub open widgets"
 "Mod+Shift+C" = "spawn ryoku-cmd-color-picker"
 "Mod+Shift+A" = "spawn ryoku-restart-audio"
