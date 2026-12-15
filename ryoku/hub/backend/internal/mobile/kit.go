@@ -12,6 +12,13 @@ func bots(p permissions) bool      { return p.Bots || p.Ryoni }
 
 func (s Service) kitRoutes(secure func(string, func(permissions) bool, endpoint), unlocked func(endpoint) endpoint) {
 	secure("GET /v1/ryoni", ryoniAccess, unlocked(s.ryoniHome))
+	secure("GET /v1/ryoni/usage", ryoniAccess, unlocked(s.ryoniUsage))
+	secure("GET /v1/ryoni/engines", ryoniAccess, unlocked(s.ryoniEngines))
+	secure("GET /v1/ryoni/repos", ryoniAccess, unlocked(s.ryoniRepos))
+	secure("GET /v1/ryoni/projects/{project}/files", projectFiles, unlocked(s.ryoniFiles))
+	secure("GET /v1/ryoni/projects/{project}/files/{file}", projectFiles, unlocked(s.ryoniFiles))
+	secure("POST /v1/ryoni/bots/{bot}", ryoniAccess, unlocked(s.ryoniControl))
+	secure("POST /v1/ryoni/tasks/{task}", ryoniAccess, unlocked(s.ryoniControl))
 	secure("GET /v1/ryoni/threads/{thread}", ryoniAccess, unlocked(s.ryoniChat))
 	secure("GET /v1/ryoni/threads/{thread}/models", ryoniAccess, unlocked(s.ryoniModels))
 	secure("POST /v1/ryoni/threads/{thread}", ryoniAccess, unlocked(s.ryoniChat))

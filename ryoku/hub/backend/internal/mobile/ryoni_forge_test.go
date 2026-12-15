@@ -44,6 +44,9 @@ func TestRyoniForge(t *testing.T) {
 			t.Error("invalid project", op)
 		}
 		io.WriteString(w, `{"workspace":{"ompProjects":["/private/desktop"]},`)
+		if (op["op"] == "forge-detail" || op["op"] == "forge-content") && op["expectedRepository"] != "https://github.com/test/sample" {
+			t.Error("missing repository check", op)
+		}
 		switch op["op"] {
 		case "omp-chats":
 			io.WriteString(w, `"ompChats":[{"id":"abcdef","cwd":"/private/desktop","title":"private"}]}`)
@@ -62,6 +65,10 @@ func TestRyoniForge(t *testing.T) {
 			}
 			io.WriteString(w, `"forgeDetail":`+item+`}`)
 		case "forge-content":
+			if op["tab"] == "files" {
+				io.WriteString(w, `"forgeContent":{"files":[{"name":"a.go","status":"modified","patch":"+hi","additions":1}]}}`)
+				return
+			}
 			if op["page"] == float64(2) {
 				io.WriteString(w, `"forgeError":"private"}`)
 				return
@@ -76,7 +83,7 @@ func TestRyoniForge(t *testing.T) {
 	})}
 	go server.Serve(sock)
 	defer server.Close()
-	for _, suffix := range []string{"/changes", "/issues/-1", "/issues/01", "/issues?cwd=/private", "/issues?state=merged", "/issues?page=0", "/pulls?state=bad", "/pulls/17?page=101"} {
+	for _, suffix := range []string{"/changes", "/issues/-1", "/issues/01", "/issues?cwd=/private", "/issues?state=merged", "/issues?page=0", "/pulls?state=bad", "/pulls/17?page=101", "/issues/17?tab=files", "/pulls/17?repo=owner%2F..", "/pulls/17?tab=bogus"} {
 		f.expect(400, token, "GET", path+suffix, "")
 	}
 	f.expect(404, token, "GET", "ryoni/projects/"+kitID(hash(other), "project", cwd)+"/issues", "")
@@ -89,11 +96,14 @@ func TestRyoniForge(t *testing.T) {
 	if strings.Contains(body, "private") || strings.Contains(body, "Description") {
 		t.Error("leaked issue metadata", body)
 	}
-	body = f.expect(200, token, "GET", path+"/pulls/17", "")
+	body = f.expect(200, token, "GET", path+"/pulls/17?repo=test%2Fsample", "")
 	if !strings.Contains(body, `"url":"https://github.com/test/sample/pull/17"`) || !strings.Contains(body, "Description") || !strings.Contains(body, "comment:92") || !strings.Contains(body, "Nice") || strings.Contains(body, "private") {
 		t.Error("bad pull request", body)
 	}
-	body = f.expect(200, token, "GET", path+"/pulls/17?page=2", "")
+	if !strings.Contains(f.expect(200, token, "GET", path+"/pulls/17?repo=test%2Fsample&tab=files", ""), "+hi") {
+		t.Error("missing patch")
+	}
+	body = f.expect(200, token, "GET", path+"/pulls/17?page=2&repo=test%2Fsample", "")
 	if !strings.Contains(body, "commentsError") || !strings.Contains(body, "Description") || strings.Contains(body, "private") {
 		t.Error("issue body lost on comment failure", body)
 	}

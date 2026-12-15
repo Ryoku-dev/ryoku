@@ -54,6 +54,10 @@ type threadRow struct {
 	State      string `json:"state"`
 }
 type taskRow struct {
+	ID      string `json:"id"`
+	Flow    bool   `json:"flow"`
+	Updated int64  `json:"updated"`
+
 	Title  string `json:"title"`
 	Bot    string `json:"bot"`
 	State  string `json:"state"`
@@ -199,7 +203,11 @@ func (s Service) ryoniHome(w http.ResponseWriter, r *http.Request, st state, id 
 				break
 			}
 		}
-		tasks = append(tasks, taskRow{musicLabel(task.Title, "Task"), musicLabel(name, "Ryoni"), label, boundedText(detail, 1200)})
+		var updated int64
+		if task.Flow != nil && len(task.Flow.Log) > 0 {
+			updated = task.Flow.Log[len(task.Flow.Log)-1].At
+		}
+		tasks = append(tasks, taskRow{taskTicket(owner, task), task.Flow != nil, updated, musicLabel(task.Title, "Task"), musicLabel(name, "Ryoni"), label, boundedText(detail, 3200)})
 		if len(tasks) >= 100 {
 			break
 		}
@@ -208,7 +216,8 @@ func (s Service) ryoniHome(w http.ResponseWriter, r *http.Request, st state, id 
 }
 
 func (s Service) ryoniNew(w http.ResponseWriter, r *http.Request, st state, id string) {
-	if !decode(w, r, 128, &struct{}{}) {
+	var choice struct{ Model string }
+	if !decode(w, r, 128, &choice) {
 		return
 	}
 	data, err := ryoniIndex(r.Context())
@@ -218,6 +227,17 @@ func (s Service) ryoniNew(w http.ResponseWriter, r *http.Request, st state, id s
 	}
 	op := map[string]any{"op": "omp-chat-new"}
 	owner := st.Keys[id]
+	if choice.Model != "" {
+		if !validID(choice.Model) {
+			fail(w, 400, "Choose a model.")
+			return
+		}
+		options, err := ryoniRPC(r.Context(), map[string]any{"op": "harnesses"})
+		if err != nil || !options.chooseEngine(owner, choice.Model, op) {
+			fail(w, 409, "That model is unavailable. Choose a connected model.")
+			return
+		}
+	}
 	if key := r.PathValue("project"); key != "local" {
 		path := data.projectPath(owner, key)
 		if path == "" {
@@ -232,7 +252,7 @@ func (s Service) ryoniNew(w http.ResponseWriter, r *http.Request, st state, id s
 	}
 	created, err := ryoniRPC(r.Context(), op)
 	if err != nil || created.OmpNewChat == nil || created.OmpNewChat.ID == "" {
-		fail(w, 503, "Couldn’t create a thread. Refresh before trying again.")
+		fail(w, 503, "Couldn’t start the thread. Check the project and try another connected model.")
 		return
 	}
 	s.kitResult(w, r, ryoniAccess, map[string]any{"thread": created.row(owner, *created.OmpNewChat)})

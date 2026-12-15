@@ -17,6 +17,11 @@ import (
 )
 
 type kitBot struct {
+	Paused     bool   `json:"paused"`
+	Manager    bool   `json:"manager"`
+	Active     bool   `json:"active"`
+	HasChat    bool   `json:"hasChat"`
+	Queued     int    `json:"queued"`
 	ID         string `json:"id"`
 	Name       string `json:"name"`
 	Portrait   string `json:"portrait"`
@@ -47,6 +52,15 @@ type ryoniThread struct {
 }
 
 type ryoniSnapshot struct {
+	Harnesses      []mobileHarness
+	DefaultHarness string
+	WorkspaceFiles *struct {
+		Files []string
+		More  bool
+	}
+	UsageOverview   *usageOverview
+	UsageAllowances []usageAllowance
+
 	Workspace *struct {
 		Bots                           []ryoniBot
 		Threads                        []ryoniThread
@@ -97,7 +111,7 @@ func ryoniRPC(ctx context.Context, op map[string]any) (*ryoniSnapshot, error) {
 		return nil, errors.New("no local engine")
 	}
 	timeout := 12 * time.Second
-	if action, _ := op["op"].(string); action == "omp-model-picker" || action == "omp-chat-model" {
+	if action, _ := op["op"].(string); action == "omp-model-picker" || action == "omp-chat-model" || action == "omp-chat-new" || action == "harnesses" || action == "usage-overview" {
 		timeout = 55 * time.Second
 	} else if strings.HasPrefix(action, "forge-") {
 		timeout = 35 * time.Second
@@ -178,7 +192,7 @@ func (snapshot *ryoniSnapshot) profile(owner string, bot ryoniBot, grants phoneG
 	if permission == "" {
 		permission = bot.Permission
 	}
-	result := kitBot{Permission: permission, ID: kitID(owner, "bot", bot.ID), Name: musicLabel(bot.Name, "Ryoni"), Portrait: bot.portrait(),
+	result := kitBot{Paused: bot.Paused, Manager: bot.ID == "controller", Active: slices.Contains(snapshot.Active, current.ID), HasChat: current.ID != "", Queued: len(current.Queued), Permission: permission, ID: kitID(owner, "bot", bot.ID), Name: musicLabel(bot.Name, "Ryoni"), Portrait: bot.portrait(),
 		Thread: kitID(owner, "bot-thread", bot.ID+"\x00"+current.ID+"\x00"+permission)}
 	for _, task := range workspace.Tasks {
 		if task.BotID == bot.ID && task.Status == "review" {
