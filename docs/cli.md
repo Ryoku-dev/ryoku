@@ -836,7 +836,8 @@ captured and read with `ui.snapshot-window`.
 | Ryoku Settings, Ryofiles | Quickshell | yes | |
 | RyoManager | Qt Quick | yes | `manager.*` operations |
 | Ryoni | Electron | while computer use is on | screenshot and pointer |
-| Ryotunes, Ryoport, Ryostore | Gio | text read from the screen | `music.*`, screenshot, pointer and keys |
+| Ryotunes, Ryoport, Ryostore | Gio | text read from the screen | `music.*`, `store.*`, `vm.*`, `ssh.*`, `containers.list`, screenshot, pointer and keys |
+| Obsidian, Vesktop, Chromium | Electron, Chromium | with `web-apps` on, after a restart | |
 | kitty | kitty | text read from the screen | keys and text |
 | Files, Volume Control | GTK 4 | yes | |
 | Firefox | Gecko | yes | |
@@ -844,7 +845,13 @@ captured and read with `ui.snapshot-window`.
 Electron does not notice AT-SPI on Linux. An Electron app lists its controls
 only when it starts with `--force-renderer-accessibility` or turns the tree
 on itself, as Ryoni does while computer use is on; `ui.snapshot` says so when
-it finds such a window empty. The bar, quick settings and popouts are reached
+it finds such a window empty. `ryoku agent config set web-apps true` (Settings ›
+Voice and agents › Computer use › More options) adds that flag to
+`~/.config/electron-flags.conf`, every other `*-flags.conf` there and
+`chromium-flags.conf`, which Arch's launchers read; `false` removes only that
+line. In the nested niri, an Electron 43 window started through `electron43`
+then listed its buttons and its editable field. `ACCESSIBILITY_ENABLED=1` alone
+did not. The bar, quick settings and popouts are reached
 with "show numbers" and the pointer.
 
 When a window lists nothing, `ui.snapshot` takes a screenshot of its output

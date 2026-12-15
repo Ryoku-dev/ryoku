@@ -355,7 +355,7 @@ func snapshotUI(ctx context.Context, client *wm.Client, windowID string) (uiSnap
 	case len(snap.Elements) == 0 && snap.App == "electron":
 		// Electron does not notice AT-SPI on Linux: an app lists its controls
 		// only after app.setAccessibilitySupportEnabled or the flag below
-		return empty("This Electron app lists no controls unless it was started with --force-renderer-accessibility. Use a screenshot and pointer actions instead.")
+		return empty("This Electron app lists no controls unless it was started with --force-renderer-accessibility: `ryoku agent config set web-apps true` adds it, then the app needs a restart.")
 	case len(snap.Elements) == 0:
 		return empty("The window lists no controls. Use a screenshot and pointer actions instead.")
 	}

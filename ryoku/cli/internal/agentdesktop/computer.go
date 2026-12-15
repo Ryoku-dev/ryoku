@@ -110,6 +110,15 @@ func setComputerUse(on bool) error {
 }
 
 func runConfig(args []string) error {
+	if len(args) >= 2 && args[1] == "web-apps" {
+		switch {
+		case args[0] == "get" && len(args) == 2:
+			fmt.Println(webAppsReadable())
+			return nil
+		case args[0] == "set" && len(args) == 3 && (args[2] == "true" || args[2] == "false"):
+			return setWebAppsReadable(args[2] == "true")
+		}
+	}
 	if len(args) >= 2 && args[1] == "computer-use" {
 		switch {
 		case args[0] == "get" && len(args) == 2:
@@ -119,7 +128,7 @@ func runConfig(args []string) error {
 			return setComputerUse(args[2] == "true")
 		}
 	}
-	return errors.New("use ryoku agent config get computer-use, or ryoku agent config set computer-use true|false")
+	return errors.New("use ryoku agent config get computer-use|web-apps, or ryoku agent config set computer-use|web-apps true|false")
 }
 
 func stopPath() string {
