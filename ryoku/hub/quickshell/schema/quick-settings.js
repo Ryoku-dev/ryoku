@@ -25,7 +25,9 @@ var blocks = [
           { id: "keepAwake", label: "Keep awake", keywords: ["caffeine", "inhibit sleep", "idle"] },
           { id: "doNotDisturb", label: "Do not disturb", keywords: ["dnd", "silence notifications"] },
           { id: "micMute", label: "Microphone", keywords: ["mic", "microphone"] },
-          { id: "gamingMode", label: "Game mode", keywords: ["gaming mode", "games"] }
+          { id: "gamingMode", label: "Game mode", keywords: ["gaming mode", "games"] },
+          { id: "voiceControl", label: "Voice control", detail: "Switches Super+` between speech to text and voice commands. Shown while voice typing is on",
+            keywords: ["voice", "speech to text", "dictation", "commands", "easyspeak", "tts"] }
       ] },
     { id: "levels", label: "Volume and brightness", visible: true,
       detail: "Sliders for sound and screen brightness",

@@ -58,6 +58,10 @@ same letters, punctuation and modifier keys. Characters outside that layout use
 a temporary Unicode map for native Wayland apps. Typing leaves the clipboard
 alone; `wtype` is no longer part of dictation.
 
+Quick Settings has a Voice control tile while voice typing is on. It makes
+the same choice as "Use your voice for" in Settings: on, Super+` runs
+commands; off, it writes what you say.
+
 With Settings › Apps › Voice and agents › Say punctuation on
 (`spoken_punctuation`), voice typing writes the marks you name: "comma",
 "period", "question mark", "colon", "quote", "dash", "new line", "new

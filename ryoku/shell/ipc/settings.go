@@ -97,7 +97,7 @@ var (
 		"mediaArtwork", "mediaTrack", "mediaTransport",
 		"volume", "brightness",
 		"lock", "sleep", "logout", "restart", "powerOff",
-		"nightLight", "keepAwake", "doNotDisturb", "micMute", "gamingMode", "panelSettings", "pluginCards",
+		"nightLight", "keepAwake", "doNotDisturb", "micMute", "gamingMode", "voiceControl", "panelSettings", "pluginCards",
 	}
 
 	// 23 bar widgets, all unit variants (no per-item config).

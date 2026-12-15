@@ -1,6 +1,8 @@
 pragma ComponentBehavior: Bound
 
 import QtQuick
+import Quickshell
+import Quickshell.Io
 import Lithic
 import Ryoku.Ui.Singletons
 import shell.services
@@ -82,7 +84,7 @@ Item {
             }
         };
         lay([wifiCell, bluetoothCell, ethernetCell, vpnCell], QsLook.tileColumns("large"), wifiTile.implicitHeight);
-        lay([nightCell, awakeCell, dndCell, micCell, gameCell], QsLook.tileColumns("small"), nightTile.implicitHeight);
+        lay([nightCell, awakeCell, dndCell, micCell, gameCell, voiceCell], QsLook.tileColumns("small"), nightTile.implicitHeight);
         return { places: places, height: filled > 0 ? top + rowHeight : 0 };
     }
 
@@ -307,6 +309,35 @@ Item {
             label: I18n.tr("Game mode")
             on: Toggles.gameMode
             onToggled: Toggles.toggleGame()
+        }
+    }
+
+    // what Super+` does, the same choice as Settings > Voice and agents;
+    // shown once voice typing is turned on there
+    Cell {
+        id: voiceCell
+        order: 9
+        readonly property string conf: voiceFile.text()
+        readonly property bool controlling: /^\s*action\s*=\s*control\s*$/m.test(voiceCell.conf)
+        shown: SidebarState.elementVisible("voiceControl") && /^\s*enabled\s*=\s*(true|1|yes|on)\s*$/m.test(voiceCell.conf)
+
+        FileView {
+            id: voiceFile
+            path: (Quickshell.env("XDG_CONFIG_HOME") || (Quickshell.env("HOME") + "/.config")) + "/ryoku/dictation.conf"
+            watchChanges: true
+            printErrors: false
+            onFileChanged: reload()
+        }
+
+        Tile {
+            width: parent.width
+            s: root.s
+            size: "small"
+            glyph: voiceCell.controlling ? "record_voice_over" : "keyboard_voice"
+            label: I18n.tr("Voice control")
+            detail: voiceCell.controlling ? I18n.tr("Commands") : I18n.tr("Speech to text")
+            on: voiceCell.controlling
+            onToggled: Quickshell.execDetached(["ryoku-hub", "dictation", "set", JSON.stringify({ action: voiceCell.controlling ? "type" : "control" })])
         }
     }
 }

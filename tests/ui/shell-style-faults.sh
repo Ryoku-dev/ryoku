@@ -90,6 +90,8 @@ check() {
     mkdir -p "$run/config/ryoku" "$run/run" "$run/home"
     chmod 700 "$run/run"
     printf '{"theme": {"design": "%s", "motion": {"reduce": true}}, "dock": {"enabled": true, "autohide": false, "pinned": ["kitty", "chromium", "org.kde.dolphin"]}}\n' "$style" >"$run/config/ryoku/shell.json"
+    # voice typing on, so Quick Settings draws its Voice control tile too
+    printf 'enabled=true\naction=control\n' >"$run/config/ryoku/dictation.conf"
     mkdir -p "$run/state/ryoku" "$run/home/Pictures/Screenshots"
     cp "$repo/ryoku/hub/quickshell/art/plates/david-hand.jpg" "$run/home/Pictures/Screenshots/"
     echo "$repo/ryoku/hub/quickshell/art/plates/david-hand.jpg" >"$run/state/ryoku-wallpaper"
