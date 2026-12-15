@@ -186,8 +186,10 @@ package upgrade replaces its v1 files, including the old QML client. Quit and
 reopen a running player to start the new version.
 
 During `ryoku update`, Doctor restores a missing RyoManager package or updates
-builds older than 0.6.0. The native Qt Quick interface replaces the old web
+builds older than 0.6.1. The native Qt Quick interface replaces the old web
 view that could open blank when EGL failed. It paints in software by default.
+Reopening RyoManager sends the requested page to the existing window, even
+while that window is loading.
 Doctor uses the configured Ryoku repository. If its package list
 is behind on an Arch or CachyOS source checkout, Doctor uses the verified
 RyoManager release for that checkout's channel. Run

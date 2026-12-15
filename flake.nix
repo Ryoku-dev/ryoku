@@ -26,7 +26,7 @@
     };
 
     ryomanagerSrc = {
-      url = "github:Ryoku-dev/ryomanager/b70851724a7c71236255d095d447f05bf3b50f36";
+      url = "github:Ryoku-dev/ryomanager/751bd026ec4bc91c338ce577882ebc4f26409cf5";
       flake = false;
     };
 

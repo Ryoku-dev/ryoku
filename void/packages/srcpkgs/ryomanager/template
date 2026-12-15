@@ -1,6 +1,6 @@
 # Template file for 'ryomanager'
 pkgname=ryomanager
-version=0.6.0
+version=0.6.1
 revision=1
 archs="x86_64"
 hostmakedepends="go pkg-config qt6-base"
