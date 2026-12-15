@@ -365,6 +365,7 @@ const (
 	MotionPlacardLife   time.Duration = 5000 * time.Millisecond
 	MotionPlacardOut    time.Duration = 220 * time.Millisecond
 	MotionPress         time.Duration = 90 * time.Millisecond
+	MotionReveal        time.Duration = 200 * time.Millisecond
 	MotionRevealStagger time.Duration = 40 * time.Millisecond
 	MotionRippleFade    time.Duration = 0 * time.Millisecond
 	MotionRippleGrow    time.Duration = 0 * time.Millisecond

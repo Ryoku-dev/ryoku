@@ -139,6 +139,7 @@ type Motions struct {
 	PlacardLife   time.Duration
 	PlacardOut    time.Duration
 	Press         time.Duration
+	Reveal        time.Duration
 	RevealStagger time.Duration
 	RippleFade    time.Duration
 	RippleGrow    time.Duration
@@ -719,6 +720,7 @@ var specs = [...]Spec{
 			PlacardLife:   5000 * time.Millisecond,
 			PlacardOut:    220 * time.Millisecond,
 			Press:         90 * time.Millisecond,
+			Reveal:        200 * time.Millisecond,
 			RevealStagger: 40 * time.Millisecond,
 			RippleFade:    0 * time.Millisecond,
 			RippleGrow:    0 * time.Millisecond,
@@ -1273,7 +1275,8 @@ var specs = [...]Spec{
 			PlacardLife:   10000 * time.Millisecond,
 			PlacardOut:    114 * time.Millisecond,
 			Press:         175 * time.Millisecond,
-			RevealStagger: 40 * time.Millisecond,
+			Reveal:        446 * time.Millisecond,
+			RevealStagger: 45 * time.Millisecond,
 			RippleFade:    150 * time.Millisecond,
 			RippleGrow:    450 * time.Millisecond,
 			Seal:          1480 * time.Millisecond,
@@ -1680,7 +1683,7 @@ var specs = [...]Spec{
 			WindowMinHeight:            520,
 			WindowMinWidth:             640,
 			WorkContentInset:           34,
-			WorkPaneRise:               8,
+			WorkPaneRise:               28,
 			WorkingFlakeCount:          3,
 			WorkingFlakeGapRatio:       0.1,
 			WorkingFlakeHeightRatio:    0.5,
@@ -1827,6 +1830,7 @@ var specs = [...]Spec{
 			PlacardLife:   5000 * time.Millisecond,
 			PlacardOut:    200 * time.Millisecond,
 			Press:         200 * time.Millisecond,
+			Reveal:        200 * time.Millisecond,
 			RevealStagger: 40 * time.Millisecond,
 			RippleFade:    0 * time.Millisecond,
 			RippleGrow:    0 * time.Millisecond,
@@ -2381,6 +2385,7 @@ var specs = [...]Spec{
 			PlacardLife:   5000 * time.Millisecond,
 			PlacardOut:    167 * time.Millisecond,
 			Press:         83 * time.Millisecond,
+			Reveal:        200 * time.Millisecond,
 			RevealStagger: 40 * time.Millisecond,
 			RippleFade:    0 * time.Millisecond,
 			RippleGrow:    0 * time.Millisecond,

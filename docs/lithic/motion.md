@@ -207,7 +207,8 @@ The Lithic tokens the Hub uses (`tokens.json` `motion`; `LithicTokens.qml:37-78`
 |---|---:|---|
 | `press` | 90 | a plaque's cut deepening and its content sinking |
 | `hoverIn` / `hoverOut` | 160 / 100 | plaque fills, setting rows, search hits, page rows |
-| `navigate` | 200 | a section's rise, page scroll jumps |
+| `navigate` | 200 | page scroll jumps |
+| `reveal` | 200 | a section's rise and fade; it rises `size.workPaneRise` (8) |
 | `revealStagger` | 40 | between sections rising |
 | `dialogIn` / `dialogOut` | 300 / 160 | a dialog with no visible opener rising 12 and dropping 8 |
 | `morph` | 560 | a dialog growing out of its opener and closing back into it |

@@ -192,6 +192,8 @@
   --lithic-motion-placard-life: 5000ms;
   --lithic-motion-placard-out: 220ms;
   --lithic-motion-press: 90ms;
+  --lithic-motion-reveal: 200ms;
+  --lithic-motion-reveal-stagger: 40ms;
   --lithic-motion-ripple-fade: 0ms;
   --lithic-motion-ripple-grow: 0ms;
   --lithic-motion-select: 240ms;
@@ -331,6 +333,7 @@
   --lithic-size-tooltip-padding-horizontal: 8px;
   --lithic-size-tooltip-padding-vertical: 6px;
   --lithic-size-tooltip-width-max: 320px;
+  --lithic-size-work-pane-rise: 8px;
   --lithic-size-working-stroke: 0px;
   --lithic-type-body-family: var(--lithic-font-sans);
   --lithic-type-body-line: 20px;
@@ -574,6 +577,8 @@
   --lithic-motion-placard-life: 10000ms;
   --lithic-motion-placard-out: 114ms;
   --lithic-motion-press: 175ms;
+  --lithic-motion-reveal: 446ms;
+  --lithic-motion-reveal-stagger: 45ms;
   --lithic-motion-ripple-fade: 150ms;
   --lithic-motion-ripple-grow: 450ms;
   --lithic-motion-select: 213ms;
@@ -713,6 +718,7 @@
   --lithic-size-tooltip-padding-horizontal: 8px;
   --lithic-size-tooltip-padding-vertical: 4px;
   --lithic-size-tooltip-width-max: 200px;
+  --lithic-size-work-pane-rise: 28px;
   --lithic-size-working-stroke: 4px;
   --lithic-type-body-family: var(--lithic-font-sans);
   --lithic-type-body-line: 20px;
@@ -956,6 +962,8 @@
   --lithic-motion-placard-life: 5000ms;
   --lithic-motion-placard-out: 200ms;
   --lithic-motion-press: 200ms;
+  --lithic-motion-reveal: 200ms;
+  --lithic-motion-reveal-stagger: 40ms;
   --lithic-motion-ripple-fade: 0ms;
   --lithic-motion-ripple-grow: 0ms;
   --lithic-motion-select: 200ms;
@@ -1095,6 +1103,7 @@
   --lithic-size-tooltip-padding-horizontal: 10px;
   --lithic-size-tooltip-padding-vertical: 6px;
   --lithic-size-tooltip-width-max: 320px;
+  --lithic-size-work-pane-rise: 8px;
   --lithic-size-working-stroke: 2px;
   --lithic-type-body-family: var(--lithic-font-sans);
   --lithic-type-body-line: 20px;
@@ -1338,6 +1347,8 @@
   --lithic-motion-placard-life: 5000ms;
   --lithic-motion-placard-out: 167ms;
   --lithic-motion-press: 83ms;
+  --lithic-motion-reveal: 200ms;
+  --lithic-motion-reveal-stagger: 40ms;
   --lithic-motion-ripple-fade: 0ms;
   --lithic-motion-ripple-grow: 0ms;
   --lithic-motion-select: 167ms;
@@ -1477,6 +1488,7 @@
   --lithic-size-tooltip-padding-horizontal: 9px;
   --lithic-size-tooltip-padding-vertical: 6px;
   --lithic-size-tooltip-width-max: 320px;
+  --lithic-size-work-pane-rise: 8px;
   --lithic-size-working-stroke: 3px;
   --lithic-type-body-family: var(--lithic-font-sans);
   --lithic-type-body-line: 20px;

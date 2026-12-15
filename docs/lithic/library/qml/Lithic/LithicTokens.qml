@@ -70,6 +70,7 @@ QtObject {
         readonly property int placardLife: 5000
         readonly property int placardOut: 220
         readonly property int press: 90
+        readonly property int reveal: 200
         readonly property int revealStagger: 40
         readonly property int rippleFade: 0
         readonly property int rippleGrow: 0

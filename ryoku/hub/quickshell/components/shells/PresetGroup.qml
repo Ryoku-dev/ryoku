@@ -31,6 +31,12 @@ Column {
     property LookSnapshot look: null
     // the page's scrolling view: the cards in sight are the only ones made
     property Flickable viewport: null
+    // cards made before the page first scrolls rise in; one made as it scrolls simply stands
+    property bool revealing: true
+    Connections {
+        target: root.viewport
+        function onContentYChanged() { root.revealing = false; }
+    }
     // the shells index the page reads; this reads its own when not given
     property var givenIndex: null
 
@@ -361,7 +367,7 @@ Column {
                 item: card
                 order: Math.min(card.index, 8) + 1
             }
-            Component.onCompleted: rise.play()
+            Component.onCompleted: if (root.revealing) rise.play()
 
             Item {
                 width: parent.width
@@ -501,7 +507,7 @@ Column {
                 item: tile
                 order: Math.min(tile.index, 8) + 1
             }
-            Component.onCompleted: tileRise.play()
+            Component.onCompleted: if (root.revealing) tileRise.play()
 
             Column {
                 width: parent.width

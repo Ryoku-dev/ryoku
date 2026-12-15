@@ -324,6 +324,7 @@
     "tooltipPaddingHorizontal": 10,
     "tooltipPaddingVertical": 6,
     "tooltipWidthMax": 320,
+    "workPaneRise": 8,
     "workingStroke": 2
   },
   "motion": {
@@ -353,6 +354,8 @@
     "placardLife": 5000,
     "placardOut": 200,
     "press": 200,
+    "reveal": 200,
+    "revealStagger": 40,
     "rippleFade": 0,
     "rippleGrow": 0,
     "select": 200,

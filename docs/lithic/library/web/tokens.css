@@ -404,6 +404,7 @@
   --lithic-motion-placard-life: 5000ms;
   --lithic-motion-placard-out: 220ms;
   --lithic-motion-press: 90ms;
+  --lithic-motion-reveal: 200ms;
   --lithic-motion-reveal-stagger: 40ms;
   --lithic-motion-ripple-fade: 0ms;
   --lithic-motion-ripple-grow: 0ms;

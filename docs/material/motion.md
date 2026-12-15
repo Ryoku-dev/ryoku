@@ -290,7 +290,7 @@ column is the rule for Ryoku's parts, built or not yet.
 |---|---|---|
 | Quick setting tile | off: a rounded rectangle (20) on `surfaceContainerHigh`; on: a `primary` pill. Corner on default spatial, colours on default effects | the same |
 | A choice that is picked | corner grows from 16 to 28 on fast spatial; its fill turns `primaryContainer` | the same |
-| First screen of a page | items rise 28 and fade in on slow spatial, 45 apart, the first 8 only, once per page | the same; never on scroll, none under reduced motion |
+| First screen of a page | items rise 28 and fade in on slow spatial, 45 apart, the first 8 only, once per page | the same, from the style: `motion.reveal` 446, `revealStagger` 45, `size.workPaneRise` 28, the travel on `curveMove`; never on scroll, none under reduced motion |
 | Pressing a card | Orion scales it to 0.94 on fast spatial | does not: a pressed part changes corner, as Google's own code does |
 | Category icon backdrop | a shape from the [Material shapes](#shape-morph) (Cookie, Clover, Sunny), still | the same; a slow turn only on a hero, and never under reduced motion |
 | Pager dots | the current dot stretches into a short pill on default spatial | the same |

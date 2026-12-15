@@ -172,6 +172,7 @@ export default {
     "placardLife": 5000,
     "placardOut": 220,
     "press": 90,
+    "reveal": 200,
     "revealStagger": 40,
     "rippleFade": 0,
     "rippleGrow": 0,

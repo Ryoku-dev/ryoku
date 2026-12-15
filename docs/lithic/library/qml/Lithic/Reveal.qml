@@ -16,7 +16,7 @@ SequentialAnimation {
         if (Lithic.reduceMotion || !reveal.item || reveal.running)
             return;
         reveal.item.transform = [reveal.shift];
-        reveal.shift.y = LithicTokens.size.workPaneRise;
+        reveal.shift.y = Lithic.style.size.workPaneRise;
         reveal.item.opacity = 0;
         reveal.start();
     }
@@ -24,12 +24,14 @@ SequentialAnimation {
     PauseAnimation {
         duration: reveal.order * Lithic.style.motion.revealStagger
     }
+    // the travel rides the style's spatial curve (Material's settles with a little give);
+    // the fade keeps the plain curve, as an opacity never overshoots
     ParallelAnimation {
         NumberAnimation {
             target: reveal.item
             property: "opacity"
             to: 1
-            duration: Lithic.style.motion.navigate
+            duration: Lithic.style.motion.reveal
             easing.type: Easing.BezierSpline
             easing.bezierCurve: Lithic.curve
         }
@@ -37,9 +39,9 @@ SequentialAnimation {
             target: reveal.shift
             property: "y"
             to: 0
-            duration: Lithic.style.motion.navigate
+            duration: Lithic.style.motion.reveal
             easing.type: Easing.BezierSpline
-            easing.bezierCurve: Lithic.curve
+            easing.bezierCurve: Lithic.curveMove
         }
     }
 }
