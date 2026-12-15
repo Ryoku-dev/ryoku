@@ -50,9 +50,14 @@ T.AbstractButton {
     Accessible.name: text
     Accessible.description: facts
 
+    // keyboard focus lays the style's focus layer (Material's 0.10, none elsewhere); only
+    // the strongest state shows
+    readonly property real _focusLayer: stateFocused ? root._s.alpha.focusFill : 0
+
     background: CutRect {
         fill: root.statePressed
             ? Lithic.pressRow(root.baseFill)
+            : root._focusLayer > (root.stateHovered ? root._s.alpha.hoverPlane : 0) ? Lithic.mix(root.baseFill, Lithic.fg, root._focusLayer)
             : root.stateHovered ? Lithic.hoverPlane(root.baseFill) : root.baseFill
         part: "row"
         pressSource: root

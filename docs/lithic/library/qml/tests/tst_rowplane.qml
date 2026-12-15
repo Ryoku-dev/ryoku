@@ -8,6 +8,8 @@ Item {
 
     RowPlane { id: still; width: 280; height: 56 }
     RowPlane { id: focused; y: 60; width: 280; height: 56; focused: true }
+    Tablet { id: idleTablet; y: 120; width: 280; text: "ubuntu" }
+    Tablet { id: focusTablet; y: 200; width: 280; text: "alpine"; previewState: "focus" }
 
     TestCase {
         name: "RowPlane"
@@ -39,6 +41,15 @@ Item {
             verify(Qt.colorEqual(Lithic.stateFill(base, ink, false, false), base), "rest stays the base");
             verify(Qt.colorEqual(Lithic.stateFill(base, ink, true, false, false), Lithic.stateFill(base, ink, true, false)),
                    "hover alone is unchanged");
+        }
+
+        // a tablet takes the same focus layer as a row, as the Go tablet does
+        function test_tabletFocusLayer() {
+            const rest = idleTablet.background.fill, lit = focusTablet.background.fill;
+            if (Lithic.style.alpha.focusFill > 0)
+                verify(!Qt.colorEqual(lit, rest), "a focused tablet shows a layer");
+            else
+                verify(Qt.colorEqual(lit, rest), "a focused tablet keeps its plane");
         }
     }
 }
