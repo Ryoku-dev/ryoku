@@ -14,6 +14,9 @@ Column {
     required property var category
     required property var tree
     property bool expanded: false
+    // where the folder stands in its segmented group (Material): its last page closes the group
+    property bool groupFirst: false
+    property bool groupLast: false
     // where this folder starts in the tree, so the selection mark can follow a page into it
     readonly property real treeY: root.y
     readonly property var pages: {
@@ -49,6 +52,9 @@ Column {
         width: root.width
         folder: true
         glyph: root.category.glyph
+        hue: root.category.hue
+        groupFirst: root.groupFirst
+        groupLast: root.groupLast && !root.expanded
         numeral: Numbering.categoryNumber(root.category.id)
         gloss: Registry.gloss(root.category.id)
         text: I18n.tr(root.category.label)
@@ -69,7 +75,13 @@ Column {
         visible: height > 0
         Behavior on height {
             enabled: root.tree.animate
-            NumberAnimation { duration: Tone.unfold; easing.type: Easing.OutCubic }
+            NumberAnimation {
+                duration: Tone.unfold
+                // the round designs unfold on their style's curve, which never passes its end:
+                // a height that moves the rows below must not bob
+                easing.type: Tone.engraved ? Easing.OutCubic : Easing.BezierSpline
+                easing.bezierCurve: Lithic.curve
+            }
         }
 
         // the guide the pages hang on, from the folder's chevron down to the last page's branch
@@ -126,6 +138,7 @@ Column {
                         id: leaf
                         width: entry.width
                         depth: 1
+                        groupLast: root.groupLast && entry.index === leaves.count - 1
                         gloss: Registry.gloss(entry.modelData.id)
                         text: I18n.tr(entry.modelData.title)
                         selected: entry.open

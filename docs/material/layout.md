@@ -138,8 +138,8 @@ Rules:
 
 **The navigation drawer is no longer recommended.** Since Expressive (May 2025) the site
 sends readers to the expanded rail instead. The drawer's tokens still exist and suit a
-long index, but the Hub's sidebar follows the rail, with 40 high items because its tree is
-long ([components.md](components.md#sidebar)).
+long index. The Hub's sidebar is a settings index and follows Android 16 Settings: grouped
+rows with coloured icon circles ([components.md](components.md#sidebar)).
 
 Source: site, rails, bars and navigation drawer pages; navigation rail guidelines.
 
@@ -228,7 +228,7 @@ At 1280 × 800, a large window:
 
 | Region | Width | Role |
 |---|---|---|
-| sidebar | 272 | `surfaceContainer` |
+| sidebar | 272 | `surface`; its rows `surfaceContainer` |
 | page pane | 1008 | `surface` |
 | page content | 840, centred; 84 each side | |
 | group of rows | 840, medium corner | `surfaceContainer` |

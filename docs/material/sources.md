@@ -28,7 +28,7 @@ this page and `style.json` together.
 
 ## Code
 
-All four are Apache-2.0 (the `LICENSE` file in each).
+All five are Apache-2.0 (the `LICENSE` file in each).
 
 | Repository | Commit | Commit date | Settled |
 |---|---|---|---|
@@ -36,6 +36,12 @@ All four are Apache-2.0 (the `LICENSE` file in each).
 | [material-components/material-web](https://github.com/material-components/material-web) | `cb209f390b93fbcdcf00935d061255b6796ad1a7` | 2026-12-11 | shadow values, focus ring, the older state opacities |
 | [material-components/material-components-android](https://github.com/material-components/material-components-android) | `67afef0e27938ac5bba2d51e4fb0a6420a971eb8` | 2026-12-07 | a second check on the shape scale and static colour roles |
 | [material-foundation/material-color-utilities](https://github.com/material-foundation/material-color-utilities) | `e7dd2e6b54aa20d9a820aa11598a020e04ff9aa1` | 2026-12-10 | role tones, contrast curves, scheme palettes, the tones for Ryoku's colours |
+| AOSP [Settings](https://android.googlesource.com/platform/packages/apps/Settings/) and [SettingsLib](https://android.googlesource.com/platform/frameworks/base/+/refs/heads/android17-qpr2-release/packages/SettingsLib/) | branch `android17-qpr2-release`, read 2026-12-15 | | the sidebar's rows and icon circles, the category colours, the 2025 surface tones in use |
+
+[RookieEnough/Orion-Store](https://github.com/RookieEnough/Orion-Store) at `0960edc3e267c3da1d75381e6c2a1252631d7dc1`
+(2026-12-09), read 2026-12-15, is a community app the owner named as the reference for
+Expressive motion and colour. It is GPL-3.0: Ryoku took the measures in
+[motion.md](motion.md#micro-interactions) and [palette.md](palette.md#category-colours), and no code.
 
 The Compose Material 3 version in that checkout is 1.6.0-alpha03 (`libraryversions.toml`),
 and its token files carry their own set version: 123 of them 41.1.19, nine others older.

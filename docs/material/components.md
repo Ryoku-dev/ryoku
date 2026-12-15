@@ -386,8 +386,7 @@ source for sizes other than S); MCA `ButtonGroup.md`, `ToggleButtonGroup.md`.
 
 Library: QML `Toggle`, web `.l-toggle`, Go `kit.Toggle`.
 
-Today's switch is 40 x 22 with a 14 knob in both states. Material's is 52 x 32, its handle grows
-when on, and grows again while held.
+The switch is 52 x 32. Its handle grows when on, and grows again while held.
 
 | Part | Off | On | Pressed |
 |---|---|---|---|
@@ -884,7 +883,7 @@ must differ from the page's** or the group disappears. On a `surface` page Ryoku
 
 A control takes at most half the row; past that it goes under the text. The "Changed" mark is a
 [badge](#badge) dot of 6 in `primary` beside the title, and the reset is a standard icon button XS
-(**Ryoku**). Rows with a control do not change corner on hover unless the row itself is pressable.
+(**Ryoku**). The Hub still writes the word "Changed" there; the dot is not built yet. Rows with a control do not change corner on hover unless the row itself is pressable.
 
 **Behaviour:** one Tab stop for a list that selects, arrows to move, Home and End, Return to open,
 Space to select. A settings group is not such a list: each control is its own Tab stop.
@@ -1078,47 +1077,46 @@ Sources: Compose `NavigationRailCollapsedTokens`, `NavigationRailVerticalItemTok
 ## Sidebar
 
 Hub: `ryoku/hub/quickshell/components/nav/NavRow.qml`. Material's navigation drawer is deprecated in
-favour of the **expanded navigation rail**; the sidebar follows the rail.
+favour of the **expanded navigation rail**. The Hub's sidebar is a settings index, so it takes the
+form of Android 16 Settings instead: [segmented list](#segmented-list-settings-groups) rows, each
+with a coloured icon circle.
 
-| Part | Expanded rail | Old drawer, for reference | Ryoku's dense sidebar |
-|---|---|---|---|
-| Width | 220 to 360 | 360 | 272 |
-| Container | `surface`; modal `surfaceContainer`, corner 16, level 2 | `surface`; modal `surfaceContainerLow`, level 1 | `surfaceContainer`, beside a `surface` page |
-| Item height | 56 | 56 | 40 |
-| Indicator | full corner, `secondaryContainer`, hugs or fills | full corner, 336 wide | full corner, fills |
-| Indicator padding | 16 each side | 16 start, 24 end | 16 each side |
-| Indicator to the container | 20 | 12 | 12 |
-| Between items | 0 | 0 | 0 |
-| Icon, icon to label | 24, 8 | 24, 12 | 24, 8 |
-| Label | `labelLarge` | `labelLarge` | `labelLarge` |
-| Active label and icon | `secondary`, `onSecondaryContainer` | both `onSecondaryContainer` | both `onSecondaryContainer` |
-| Section headline | none | `titleSmall`, `onSurfaceVariant` | same as the drawer, 28 from the edge |
+| Part | Android 16 Settings | Ryoku's sidebar |
+|---|---|---|
+| Width | the window's first pane | 272 |
+| Behind the rows | `surfaceContainer` | `surface`, the page's own plane |
+| Rows | `surfaceBright` | `surfaceContainer` (`rowPlane`) |
+| Top row height | 72 minimum | 56 (`rowHeight`), 2 apart |
+| Subpage row | none | 40 (`navHeight`), 2 apart, no circle |
+| Corners | 20 outside, 4 inside | 16 outside (`corner.row`), 4 inside (`rowInner`) |
+| Icon | a 40 circle with a 24 glyph | same (`iconPlaque`, `iconPlaqueIcon`) |
+| Icon colours | fixed: fill tone 80 dark, 90 light; glyph tone 30 | same, from the `tonal*` roles ([palette](palette.md#category-colours)) |
+| Selected | `surfaceContainer`, corner 28, emphasized title | `secondaryContainer`, corner 16, DemiBold title, filled glyph |
+| Folder | none | a 24 chevron in a 32 circle that fills with `field` while open |
 
-Two departures, both for a tree of about 50 pages:
+Two departures, both for the owner: the page and the sidebar share the darker `surface`, and the
+rows step up from it, as the Android rows step up from theirs. The 16 corner matches the Hub's
+own groups.
 
-- **40 tall items.** MCA publishes 40 as the indicator height of its horizontal navigation bar
-  item; its use in a vertical list is Ryoku's.
-- **The active label is `onSecondaryContainer`,** as in the old drawer. The rail publishes
-  `secondary` for both its forms, but here the label lies on `secondaryContainer`, and only
-  `onSecondaryContainer` is that container's published partner.
-
-A subpage starts 16 further in, with no icon, no guide line and no branch tick. A folder has a
-24 chevron at its end. A page count, if any, is plain `labelLarge` at the end, 16 from the
-indicator's edge. Numbers and kanji are Lithic's and are not drawn.
+The rows of one folder form a group: the first and last take the outside corner, the rest the
+inside one, and hover, press and focus morph the corner as in the
+[segmented list](#segmented-list-settings-groups). The ripple starts where the pointer pressed.
+A subpage starts at the parent's label. Numbers, kanji, guide lines and the sliding mark are
+Lithic's and are not drawn.
 
 **Below the width where the sidebar fits** it becomes modal: over a 0.32 scrim, closed by Escape
 or by choosing a page.
 
-**Behaviour:** as today: one Tab stop, Up and Down move, Right opens a folder and Left closes it.
+**Behaviour:** one Tab stop, Up and Down move, Right opens a folder and Left closes it. A folder
+opens on the style's curve.
 **Accessibility:** a navigation landmark holding a tree, the current page marked.
 
-**Mistakes:** an indicator with the label 3 from its end (today's fault); a number in the curve;
-tree lines; a label that takes the accent and loses its indicator.
+**Mistakes:** grey icons with no circle; one hue for every category; an icon fill that follows
+the accent (Android's are fixed); tree lines; a label that takes the accent and loses its
+selection.
 
-Sources: Compose `NavigationRailExpandedTokens`, `NavigationRailHorizontalItemTokens`,
-`NavigationDrawerTokens` (header `v0_210`); material-web `nav-rail-expanded`,
-`navigation-drawer`; MCA `NavigationRail.md`, `NavigationDrawer.md`,
-`navigation/res/values/dimens.xml`.
+Sources: AOSP Settings and `SettingsLib` (`settingslib_preference_*`, homepage icon and colour
+resources; branch in [sources.md](sources.md)); Compose `NavigationRailExpandedTokens`; MCA `NavigationRail.md`.
 
 ## Badge
 

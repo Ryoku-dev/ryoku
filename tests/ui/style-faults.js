@@ -63,8 +63,11 @@ function collect(root) {
                 && (item.fill.a * opacity > 0.04 || (item.strokeWidth > 0 && item.strokeColor.a * opacity > 0.04))) {
             const corner = value => item.rounded ? item._radius(value)
                 : Math.max(0, Math.min(value * (item._scale || 1), Math.min(item.width, item.height) / 2));
-            found.shapes.push({ r: rectOf(item, root), round: item.rounded,
-                corners: [item.cutTopLeft, item.cutTopRight, item.cutBottomRight, item.cutBottomLeft].map(corner) });
+            // a shape scrolled wholly out of its list is not under anything on screen
+            const r = rectOf(item, root);
+            if (!clip || overlap(r, clip))
+                found.shapes.push({ r: r, round: item.rounded,
+                    corners: [item.cutTopLeft, item.cutTopRight, item.cutBottomRight, item.cutBottomLeft].map(corner) });
         }
         if (item.down !== undefined && item.hovered !== undefined && item.autoRepeat !== undefined && item.enabled) {
             const r = rectOf(item, root), lead = item.lithicRow ? item.topPadding : 0;

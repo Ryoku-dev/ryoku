@@ -211,7 +211,8 @@ Flickable {
     LiquidMark {
         id: mark
         readonly property real lead: root.onLeaf && Tone.engraved ? 26 : Tone.navEdge
-        visible: !!root.activeFolder
+        // a segmented list marks the open page in its own segment
+        visible: !!root.activeFolder && !Tone.segmented
         animate: root.animate
         // a right-to-left language mirrors it with the lines it marks
         targetX: root.LayoutMirroring.enabled ? Tone.navEdge : mark.lead
@@ -245,6 +246,8 @@ Flickable {
             id: homeRow
             width: column.width
             glyph: "home"
+            hue: 8
+            groupLast: false
             numeral: "00"
             gloss: Registry.gloss("home")
             text: I18n.tr("Home")
@@ -260,6 +263,9 @@ Flickable {
             readonly property var page: Registry.page("ryoku-account")
             width: column.width
             glyph: accountRow.page.glyph
+            hue: Registry.category("account").hue
+            groupFirst: false
+            after: Tone.segmented ? 10 : 0
             numeral: Numbering.categoryNumber("account")
             gloss: Registry.gloss("ryoku-account")
             text: I18n.tr(accountRow.page.title)
@@ -275,6 +281,9 @@ Flickable {
             model: root.folderCategories
             delegate: NavFolder {
                 required property var modelData
+                required property int index
+                groupFirst: index === 0
+                groupLast: index === folders.count - 1
                 hub: root.hub
                 category: modelData
                 tree: root

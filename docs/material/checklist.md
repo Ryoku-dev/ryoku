@@ -71,7 +71,10 @@ These are what the Material style got wrong when it was only a corner setting.
 - [ ] The slider has a 16 track, a 4 x 44 handle, a 6 gap on each side of it, and a stop dot.
 - [ ] Rows are at least 56, 72 or 88 tall for one, two or three lines, with 16 at the sides.
 - [ ] Rows in a group are 2 apart, with no line between them and no card around them.
-- [ ] Sidebar items are 40 tall with 16 of padding; rail items are 64 with a 56 x 32 indicator.
+- [ ] Sidebar rows are 56 tall with a 40 icon circle in a fixed category colour; subpages are 40;
+  rail items are 64 with a 56 x 32 indicator.
+- [ ] No role is flattened to a grey or to the accent: `secondaryContainer`, `tertiary` and
+  `errorContainer` read as themselves.
 - [ ] Dialogs have 24 of padding and are 280 to 560 wide, unless they edit something large.
 - [ ] Every target is at least as large as it looks, 48 where there is room, and none overlap.
 - [ ] Text at the longest shipped translation neither clips nor touches its container's edge.

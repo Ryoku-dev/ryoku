@@ -18,7 +18,10 @@ Singleton {
     // the planes of the style in use, from the library
     readonly property var _planes: Lithic.planes()
 
-    readonly property color side: _planes.side
+    // Material lays its sidebar out as segmented groups, as Android's Settings does: the groups
+    // stand on the window's own ground, so the sidebar takes the page's tone, not a plane
+    readonly property bool segmented: Lithic.style.look.rows === "segmented"
+    readonly property color side: segmented ? Lithic.ground : _planes.side
     readonly property color pane: _planes.pane
     readonly property color paneStroke: _planes.paneStroke
     readonly property color card: _planes.card
@@ -26,8 +29,9 @@ Singleton {
     readonly property color line: Lithic.alpha(Lithic.fg, Lithic.dark ? 0.08 : 0.1)
     readonly property color guide: Lithic.alpha(Lithic.fg, Lithic.dark ? 0.16 : 0.2)
     readonly property color guideLit: Lithic.alpha(Lithic.fg, Lithic.dark ? 0.36 : 0.42)
-    readonly property color hover: Lithic.alpha(Lithic.fg, Lithic.dark ? 0.06 : 0.07)
-    readonly property color press: Lithic.alpha(Lithic.fg, Lithic.dark ? 0.1 : 0.12)
+    // the round designs take their state layers from the style (Material: 0.08, 0.10)
+    readonly property color hover: Lithic.alpha(Lithic.fg, engraved ? (Lithic.dark ? 0.06 : 0.07) : Lithic.style.alpha.hoverPlane)
+    readonly property color press: Lithic.alpha(Lithic.fg, engraved ? (Lithic.dark ? 0.1 : 0.12) : Lithic.style.alpha.pressRow)
     readonly property color accent: Lithic.sel
     readonly property color accentInk: Lithic.onSel
     // the open page's wash and the ink on it
@@ -45,9 +49,10 @@ Singleton {
     readonly property int cardCut: LithicTokens.cut.mid
     readonly property int rowCut: LithicTokens.cut.small
 
-    // quick, interruptible feedback; a new target cuts into a running move
-    readonly property int quick: Lithic.duration(120)
-    readonly property int move: Lithic.duration(240)
-    readonly property int unfold: Lithic.duration(260)
+    // quick, interruptible feedback; a new target cuts into a running move. Lithic keeps the
+    // sheet's own pace; the round designs move at their style's
+    readonly property int quick: Lithic.duration(engraved ? 120 : Lithic.style.motion.hoverIn)
+    readonly property int move: Lithic.duration(engraved ? 240 : Lithic.style.motion.spatial)
+    readonly property int unfold: Lithic.duration(engraved ? 260 : Lithic.style.motion.unfold)
     readonly property int stagger: Lithic.reduceMotion ? 0 : 18
 }
