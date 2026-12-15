@@ -67,7 +67,7 @@ GridLayout {
             width: parent.width
             typeRole: "detail"
             wrapMode: Text.Wrap
-            text: I18n.tr("Only share this with your own phone. Anyone who scans it gets the access shown below.")
+            text: I18n.tr("Only pair your own phone. PC control and Ryoni approvals start on. Change them in Super + K → Phone → Access.")
         }
         Label {
             width: parent.width

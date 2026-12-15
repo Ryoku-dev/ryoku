@@ -31,6 +31,7 @@ func TestInputPermissionsAndCommands(t *testing.T) {
 	token, id := f.pair()
 	const move = `{"action":"move","x":50,"y":-11}`
 	f.expect(401, "", "POST", "input", move)
+	f.command("allow", "input", "off")
 	f.expect(403, token, "POST", "input", move)
 	f.command("allow", "input", "on")
 	f.expect(503, token, "POST", "input", move)
@@ -77,7 +78,7 @@ func TestDirectTouchFollowsDisplayChanges(t *testing.T) {
 		}
 	}
 	t.Setenv("DIRECT", "yes")
-	f.command("allow", "screen", "on")
+	f.command("allow", "input", "off")
 	check(false)
 	f.command("allow", "input", "on")
 	check(true)
@@ -94,7 +95,7 @@ func TestDirectTouchRequiresCurrentViewer(t *testing.T) {
 	token, id := f.pair()
 	other, _ := f.pair()
 	const click = `{"action":"point-click","x":0,"y":65535}`
-	f.command("allow", "input", "on")
+	f.command("allow", "screen", "off")
 	f.expect(403, token, "POST", "input", click)
 	b := newInputBridge(f.Service)
 	defer b.stop()

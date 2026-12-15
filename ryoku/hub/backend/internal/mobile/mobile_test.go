@@ -270,6 +270,9 @@ func TestFiles(t *testing.T) {
 func TestRepeatPair(t *testing.T) {
 	f := setup(t)
 	old, id := f.pair()
+	f.command("allow", "input", "off")
+	f.command("allow", "reviews", "off", id)
+	before := f.access(old)
 	path := filepath.Join(os.Getenv("HOME"), "picture")
 	if err := os.WriteFile(path, []byte("shared"), 0600); err != nil {
 		t.Fatal(err)
@@ -283,5 +286,8 @@ func TestRepeatPair(t *testing.T) {
 		t.Fatal("device duplicated on rotation")
 	}
 	f.expect(401, old, "GET", "status", "")
+	if after := f.access(next.Token); after != before || after.Input || after.Reviews {
+		t.Fatalf("access changed on pairing renewal: %+v", after)
+	}
 	f.expect(200, next.Token, "GET", "files/"+file["id"].(string), "")
 }

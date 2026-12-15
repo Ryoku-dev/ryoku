@@ -89,16 +89,20 @@ type state struct {
 }
 
 func (s Service) read() (state, error) {
-	st := state{permissions: permissions{Clipboard: true, Files: true, Controls: true, Preview: true}, Devices: []device{}, Keys: map[string]string{}}
+	st := state{Devices: []device{}, Keys: map[string]string{}}
 	data, err := os.ReadFile(filepath.Join(s.Dir, "state.json"))
 	if errors.Is(err, os.ErrNotExist) {
+		st.permissions = permissions{
+			Clipboard: true, Files: true, Controls: true, Preview: true, Music: true, Binder: true,
+			Screen: true, Input: true, Downloads: true, Bots: true, Updates: true,
+		}
 		return st, nil
 	}
 	if err != nil {
 		return state{}, err
 	}
-	// Older devices never granted the new permission.
-	st.Preview = false
+	// Older records may omit newer permissions. Keep their original defaults.
+	st.permissions = permissions{Clipboard: true, Files: true, Controls: true}
 	if err := json.Unmarshal(data, &st); err != nil {
 		return state{}, err
 	}

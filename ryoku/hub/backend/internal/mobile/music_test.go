@@ -51,6 +51,7 @@ func TestMusicRequiresConsentAndUnlock(t *testing.T) {
 	token, _ := f.pair()
 	t.Setenv("XDG_RUNTIME_DIR", t.TempDir())
 	f.expect(401, "", "GET", "music/liked", "")
+	f.command("allow", "music", "off")
 	f.expect(403, token, "GET", "music/liked", "")
 	f.command("allow", "music", "on")
 	f.expect(503, token, "GET", "music/now", "")

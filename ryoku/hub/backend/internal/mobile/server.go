@@ -296,7 +296,10 @@ func (s Service) redeem(w http.ResponseWriter, r *http.Request) {
 				}
 			}
 		} else {
-			st.Devices = append(st.Devices, device{ID: id, Name: req.Name})
+			st.Devices = append(st.Devices, device{
+				ID: id, Name: req.Name,
+				phoneGrants: phoneGrants{Mirror: true, Ryoni: true, Reviews: true},
+			})
 		}
 		st.Keys[id] = hash(token)
 		return nil

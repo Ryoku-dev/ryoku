@@ -17,6 +17,7 @@ func TestRyoniForge(t *testing.T) {
 	const cwd = "/private/desktop"
 	path := "ryoni/projects/" + kitID(hash(token), "project", cwd)
 	f.expect(401, "", "GET", path+"/issues", "")
+	f.command("allow", "ryoni", "off", id)
 	f.expect(403, token, "GET", path+"/issues", "")
 	f.command("allow", "ryoni", "on", id)
 	f.expect(403, other, "GET", path+"/issues", "")

@@ -60,7 +60,7 @@ GridLayout {
                 width: parent.width
                 ink: Lithic.fg2
                 wrapMode: Text.Wrap
-                text: root.showing ? I18n.tr("Open Ryoku Hub on Android and scan this code. Only scan it with a phone you trust.")
+                text: root.showing ? I18n.tr("Only pair your own phone. PC control and Ryoni approvals start on. Change them under Access.")
                     : !root.store.running ? I18n.tr("Start local sharing to pair with this desktop. Your phone can send files, share text and control playback.")
                     : !root.store.network ? I18n.tr("Join a local network or turn on Tailscale to get a pairing code.")
                     : root.store.network.kind === "tailscale" ? I18n.tr("Connect your phone to the same tailnet, then open Ryoku Hub.")

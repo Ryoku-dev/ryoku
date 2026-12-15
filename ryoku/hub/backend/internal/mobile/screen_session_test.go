@@ -75,6 +75,7 @@ func TestDesktopChooser(t *testing.T) {
 		file, err := os.Open(os.DevNull)
 		return 13, file, func() { close(closed) }, err
 	}
+	f.command("allow", "screen", "off")
 	if err := f.Run([]string{"screen", "choose", id}, io.Discard); err == nil {
 		t.Fatal("disabled screen access opened the picker")
 	}

@@ -10,6 +10,7 @@ import (
 func TestBinderAccess(t *testing.T) {
 	f := setup(t)
 	token, id := f.pair()
+	f.command("allow", "binder", "off")
 	for _, path := range []string{"binder", "binder/own", "binder/own?format=gif", "binder/fedcba9876543210"} {
 		f.expect(401, "", "GET", path, "")
 		f.expect(403, token, "GET", path, "")

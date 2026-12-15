@@ -446,10 +446,11 @@ layer, the field, then Kit itself.
   terminal that stays open until you press Enter. Commands marked Careful, or
   written as usage, are copy-only. Ctrl+K stars, adds, imports, edits and
   deletes your own, which live in `~/.local/share/ryoku/kit/commands.json`.
-- **Phone** controls a paired phone through KDE Connect and adb: quick actions
-  and recent notifications on its overview, then Notifications with replies,
-  Screen (mirror, record, webcam, microphone, wireless debugging), Contacts and
-  Apps. Without a paired phone it points to **Ryoku Settings > Phone**.
+- **Phone** pairs Ryoku Hub on Android over your local network or Tailscale.
+  Scan the QR code with your own phone. On a fresh setup all sharing switches
+  start on, including keyboard input and Ryoni approvals. **Access** keeps your
+  choices across connections. Mirror phone, Ryoni workspace and Ryoni approvals
+  apply to the selected phone. The other switches apply to all paired phones.
 - **Dev tools** are eleven offline helpers: password and UUID generators, JSON,
   Base64, URL, JWT, Unix time, colours, regular expressions, text diff and chmod.
   Pick one from the list; Tab moves between its panes, Ctrl+Enter runs it,

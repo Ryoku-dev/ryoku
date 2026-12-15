@@ -22,12 +22,15 @@ func kitFixture(t *testing.T) (*fixture, string) {
 	t.Setenv("XDG_RUNTIME_DIR", dir)
 	t.Setenv("XDG_STATE_HOME", dir)
 	t.Setenv("RYONI_ENGINE_HOME", "")
-	token, _ := f.pair()
+	token, id := f.pair()
+	f.command("allow", "ryoni", "off", id)
 	return f, token
 }
 
 func TestKitPermissions(t *testing.T) {
 	f, token := kitFixture(t)
+	f.command("allow", "downloads", "off")
+	f.command("allow", "bots", "off")
 	for _, path := range []string{"kit/downloads", "kit/bots", "kit/bots/unknown"} {
 		f.expect(401, "", "GET", path, "")
 		f.expect(403, token, "GET", path, "")

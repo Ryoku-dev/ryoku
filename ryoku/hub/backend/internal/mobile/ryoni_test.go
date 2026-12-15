@@ -15,6 +15,7 @@ func TestRyoniThreads(t *testing.T) {
 	f, other := kitFixture(t)
 	token, id := f.pair()
 	f.command("allow", "bots", "on")
+	f.command("allow", "ryoni", "off", id)
 	f.expect(403, token, "GET", "ryoni", "")
 	f.command("allow", "ryoni", "on", id)
 	f.expect(403, other, "GET", "ryoni", "")

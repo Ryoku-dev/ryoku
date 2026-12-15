@@ -41,6 +41,7 @@ func TestStagedUpdate(t *testing.T) {
 			t.Fatalf("wrong update visibility, expected %v", want)
 		}
 	}
+	f.command("allow", "updates", "off")
 	checkOffer(false)
 	f.expect(403, token, "GET", endpoint, "")
 	f.command("allow", "updates", "on")

@@ -84,6 +84,7 @@ func TestRyoniReviewDecision(t *testing.T) {
 		t.Helper()
 		f.expect(status, token, "POST", path+item.ID, body)
 	}
+	f.command("allow", "ryoni", "off", id)
 	post(403, home[0], `{"allow":true}`)
 	f.command("allow", "ryoni", "on", id)
 	post(403, home[0], `{"allow":true}`)

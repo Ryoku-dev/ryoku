@@ -38,6 +38,7 @@ func TestPhoneCast(t *testing.T) {
 	}
 	const path = "mirror/cast"
 	f.expect(401, "", "GET", path, "")
+	f.command("allow", "mirror", "off", id)
 	f.expect(403, token, "GET", path, "")
 	if err := f.Run([]string{"screen", "invite", id}, io.Discard); err == nil {
 		t.Fatal("invited without permission")

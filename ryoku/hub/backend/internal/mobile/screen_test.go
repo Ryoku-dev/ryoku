@@ -12,6 +12,8 @@ func TestScreenPermission(t *testing.T) {
 	f := setup(t)
 	token, _ := f.pair()
 	f.expect(401, "", "GET", "screen", "")
+	f.command("allow", "screen", "off")
+	f.command("allow", "input", "off")
 	f.expect(403, token, "GET", "screen", "")
 	f.command("allow", "screen", "on")
 	f.expect(400, token, "GET", "screen?quality=unknown", "")
