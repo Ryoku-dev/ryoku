@@ -1,5 +1,6 @@
 import QtQuick
 import Quickshell
+import Lithic
 import Ryoku.Ui.Singletons as Ui
 import "../../shared/Singletons"
 import "metrics.js" as MainMetrics
@@ -115,11 +116,11 @@ ListView {
                 anchors.left: parent.left
                 anchors.leftMargin: MainMetrics.padRow * list.s
                 anchors.verticalCenter: parent.verticalCenter
-                text: Ui.I18n.tr(row.typeLabel).toUpperCase()
+                text: Theme.label(Ui.I18n.tr(row.typeLabel))
                 color: Theme.faint
                 font.family: Theme.font
                 font.pixelSize: Metrics.fontEyebrow * list.s
-                font.letterSpacing: 1
+                font.letterSpacing: Theme.tracking
             }
             Rectangle {
                 anchors.right: parent.right
@@ -138,10 +139,14 @@ ListView {
             anchors.right: parent.right
             anchors.top: header.bottom
             anchors.bottom: parent.bottom
-            radius: MainMetrics.radiusRow * list.s
+            // the style's row: its corner opens on hover and rounds when pressed or chosen
+            radius: Theme.corner(row.selected || rowArea.pressed ? "row"
+                : rowArea.containsMouse ? "rowHover" : "rowInner", width, height, MainMetrics.radiusRow * list.s)
             visible: row.selected || rowArea.containsMouse
-            color: row.selected ? Theme.threadBg : Qt.rgba(0.94, 0.88, 0.84, 0.03)
-            border.width: row.selected ? 1 : 0
+            color: Theme.authored ? (row.selected ? Theme.threadBg : Qt.rgba(0.94, 0.88, 0.84, 0.03))
+                : Lithic.stateFill(row.selected ? Theme.leadContainer : "transparent",
+                    row.selected ? Theme.onLead : Theme.cream, rowArea.containsMouse, rowArea.pressed)
+            border.width: row.selected && Theme.authored ? 1 : 0
             border.color: Theme.lineStrong
         }
 
@@ -195,7 +200,7 @@ ListView {
                     width: parent.width
                     textFormat: Text.StyledText
                     text: row.entry ? list.markup(row.entry.title, row.spans) : ""
-                    color: row.selected ? Theme.bright : Theme.cream
+                    color: !row.selected ? Theme.cream : Theme.authored ? Theme.bright : Theme.onLead
                     font.family: Theme.font
                     font.pixelSize: Metrics.fontTitle * list.s
                     font.weight: row.selected ? Font.DemiBold : Font.Normal
@@ -205,7 +210,7 @@ ListView {
                     visible: row.entry && row.entry.subtitle && row.entry.subtitle.length > 0
                     width: parent.width
                     text: row.entry ? row.entry.subtitle : ""
-                    color: row.selected ? Theme.iconDim : Theme.faint
+                    color: !row.selected ? Theme.faint : Theme.authored ? Theme.iconDim : Theme.onLeadDim
                     font.family: Theme.font
                     font.pixelSize: Metrics.fontSubtitle * list.s
                     elide: Text.ElideRight
@@ -217,7 +222,7 @@ ListView {
                 anchors.verticalCenter: parent.verticalCenter
                 anchors.right: parent.right
                 text: row.entry && row.entry.actions && row.entry.actions.length > 0 ? row.entry.actions[0].name : ""
-                color: Theme.vermLit
+                color: Theme.authored ? Theme.vermLit : Theme.onLead
                 font.family: Theme.font
                 font.pixelSize: 11 * list.s
                 visible: row.selected

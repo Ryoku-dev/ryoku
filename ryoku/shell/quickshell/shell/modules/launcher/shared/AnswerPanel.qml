@@ -31,11 +31,11 @@ Item {
 
         Text {
             width: parent.width
-            text: root.eyebrow
+            text: Theme.words(root.eyebrow)
             color: Theme.faint
             font.family: Theme.mono
-            font.pixelSize: Metrics.fontEyebrow * root.s
-            font.letterSpacing: 1
+            font.pixelSize: Theme.size("caption", Metrics.fontEyebrow) * root.s
+            font.letterSpacing: Theme.tracking
         }
 
         Text {

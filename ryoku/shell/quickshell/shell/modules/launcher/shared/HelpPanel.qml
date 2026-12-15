@@ -59,11 +59,11 @@ Item {
                     width: parent.width
                     spacing: 8 * root.s
                     Text {
-                        text: group.modelData.title
+                        text: Theme.words(group.modelData.title)
                         color: Theme.faint
                         font.family: Theme.font
-                        font.pixelSize: Metrics.fontEyebrow * root.s
-                        font.letterSpacing: 1
+                        font.pixelSize: Theme.size("caption", Metrics.fontEyebrow) * root.s
+                        font.letterSpacing: Theme.tracking
                     }
                     Rectangle {
                         anchors.verticalCenter: parent.verticalCenter

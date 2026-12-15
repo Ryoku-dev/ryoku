@@ -1,4 +1,5 @@
 import QtQuick
+import Lithic
 import Ryoku.Ui
 import Ryoku.Ui.Singletons as Ui
 import "../../shared/Singletons"
@@ -46,7 +47,8 @@ Flickable {
         NumberAnimation {
             id: heightMotion
             duration: Motion.shelf
-            easing.type: Easing.OutCubic
+            easing.type: Motion.ease
+            easing.bezierCurve: Motion.curveMove
         }
     }
     Behavior on opacity {
@@ -54,7 +56,8 @@ Flickable {
         NumberAnimation {
             id: opacityMotion
             duration: Motion.shelf
-            easing.type: Easing.OutCubic
+            easing.type: Motion.ease
+            easing.bezierCurve: Motion.curveTint
         }
     }
 
@@ -152,8 +155,14 @@ Flickable {
                             ? actionRow.width
                             : (actionRow.width - gap * (actionCount - 1)) / actionCount
                         height: actionRow.height
-                        color: focused ? Theme.drawerRaised
-                            : (actionPointer.containsMouse ? Theme.sheen : "transparent")
+                        // a style draws each action as a row, focused like the chosen one
+                        radius: Theme.corner(focused || actionPointer.pressed ? "row"
+                            : actionPointer.containsMouse ? "rowHover" : "rowInner", width, height, 0)
+                        color: Theme.authored ? (focused ? Theme.drawerRaised
+                                : (actionPointer.containsMouse ? Theme.sheen : "transparent"))
+                            : Lithic.stateFill(focused ? Theme.leadContainer : "transparent",
+                                focused ? Theme.onLead : Theme.cream,
+                                actionPointer.containsMouse, actionPointer.pressed)
                         border.width: 1
                         border.color: focused ? Theme.frame : Theme.hair
 
@@ -175,7 +184,8 @@ Flickable {
                         Behavior on color {
                             ColorAnimation {
                                 duration: Motion.selection
-                                easing.type: Easing.OutCubic
+                                easing.type: Motion.ease
+                                easing.bezierCurve: Motion.curveTint
                             }
                         }
 
@@ -204,13 +214,13 @@ Flickable {
                                 width: Math.max(0, parent.width
                                     - (actionIcon.visible ? actionIcon.width + parent.spacing : 0))
                                 text: actionCell.currentAction
-                                    ? String(actionCell.currentAction.name || "").toUpperCase()
+                                    ? Theme.label(actionCell.currentAction.name || "")
                                     : ""
-                                color: actionCell.focused ? Theme.bright : Theme.subtle
+                                color: actionCell.focused ? (Theme.authored ? Theme.bright : Theme.onLead) : Theme.subtle
                                 font.family: Theme.mono
-                                font.pixelSize: 9 * root.s
+                                font.pixelSize: Theme.size("label", 9) * root.s
                                 font.weight: actionCell.focused ? Font.DemiBold : Font.Medium
-                                font.letterSpacing: 0.7 * root.s
+                                font.letterSpacing: 0.7 * root.s * Theme.tracking
                                 elide: Text.ElideRight
                             }
                         }
@@ -240,6 +250,7 @@ Flickable {
         height: 16 * root.s
         z: 10
         visible: root.visibleRange.length > 0
+        radius: Theme.corner("badge", width, height, 0)
         color: Theme.drawer
         border.width: 1
         border.color: Theme.hair
@@ -249,7 +260,7 @@ Flickable {
             text: root.visibleRange
             color: Theme.bright
             font.family: Theme.mono
-            font.pixelSize: 7.5 * root.s
+            font.pixelSize: Theme.size("caption", 7.5) * root.s
             font.weight: Font.DemiBold
             font.features: ({ "tnum": 1 })
         }

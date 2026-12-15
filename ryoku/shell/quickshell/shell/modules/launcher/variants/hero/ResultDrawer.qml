@@ -70,7 +70,8 @@ Item {
         NumberAnimation {
             id: heightMotion
             duration: Motion.drawer
-            easing.type: Easing.OutCubic
+            easing.type: Motion.ease
+            easing.bezierCurve: Motion.curveMove
         }
     }
     Behavior on opacity {
@@ -78,7 +79,8 @@ Item {
         NumberAnimation {
             id: opacityMotion
             duration: Motion.drawer
-            easing.type: Easing.OutCubic
+            easing.type: Motion.ease
+            easing.bezierCurve: Motion.curveTint
         }
     }
     function snapAnimations() {
@@ -205,7 +207,8 @@ Item {
                     NumberAnimation {
                         id: resultDeckFade
                         duration: 120
-                        easing.type: Easing.OutCubic
+                        easing.type: Motion.ease
+                        easing.bezierCurve: Motion.curveTint
                     }
                 }
 
@@ -239,12 +242,12 @@ Item {
 
                         Text {
                             anchors.verticalCenter: parent.verticalCenter
-                            text: I18n.tr("UPDATING")
+                            text: Theme.words(I18n.tr("UPDATING"))
                             color: Theme.faint
                             font.family: Theme.mono
-                            font.pixelSize: 7.5 * root.s
+                            font.pixelSize: Theme.size("caption", 7.5) * root.s
                             font.weight: Font.DemiBold
-                            font.letterSpacing: 0.8 * root.s
+                            font.letterSpacing: 0.8 * root.s * Theme.tracking
                         }
                     }
                 }
@@ -311,12 +314,12 @@ Item {
 
                 Text {
                     anchors.verticalCenter: parent.verticalCenter
-                    text: root.searching ? I18n.tr("SEARCHING") : root.emptyText
+                    text: Theme.words(root.searching ? I18n.tr("SEARCHING") : root.emptyText)
                     color: Theme.faint
                     font.family: Theme.mono
-                    font.pixelSize: 9 * root.s
+                    font.pixelSize: Theme.size("body", 9) * root.s
                     font.weight: Font.DemiBold
-                    font.letterSpacing: 1.1 * root.s
+                    font.letterSpacing: 1.1 * root.s * Theme.tracking
                 }
             }
         }

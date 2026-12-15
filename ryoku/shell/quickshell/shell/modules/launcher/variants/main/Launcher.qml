@@ -208,7 +208,7 @@ Item {
     transformOrigin: Item.Top
     opacity: shown ? 1 : 0
     scale: shown ? 1 : 0.92
-    Behavior on opacity { NumberAnimation { duration: Motion.open; easing.type: Easing.OutCubic } }
+    Behavior on opacity { NumberAnimation { duration: Motion.open; easing.type: Motion.ease; easing.bezierCurve: Motion.curveTint } }
     Behavior on scale {
         NumberAnimation { duration: Motion.open; easing.type: Motion.easeMorph; easing.bezierCurve: Motion.morphCurve }
     }
@@ -250,10 +250,11 @@ Item {
         root.scheduleEvaluation();
     }
 
+    // the reader's radius: Hyprland's superellipse in the printed look, a round corner in a style
     MainVariant.Squircle {
         anchors.fill: parent
         radius: LauncherConfig.radius
-        power: 4
+        power: Theme.authored ? 4 : 2
         color: Theme.cardTop
         borderColor: Theme.border
         borderWidth: 1

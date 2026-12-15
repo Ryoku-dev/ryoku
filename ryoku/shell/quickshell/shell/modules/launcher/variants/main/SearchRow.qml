@@ -1,6 +1,7 @@
 import QtQuick
 import QtQuick.Controls
 import Quickshell
+import Lithic as Style
 import "../../shared/Singletons"
 import "metrics.js" as MainMetrics
 import "." as MainVariant
@@ -32,6 +33,18 @@ Item {
 
     function focusField() { field.forceActiveFocus(); }
     function clear() { field.text = ""; }
+
+    // a style draws the row as its search bar, inset so the round buttons clear its ends
+    Rectangle {
+        anchors.fill: parent
+        anchors.leftMargin: 4 * root.s
+        anchors.rightMargin: 4 * root.s
+        visible: !Theme.authored
+        radius: Style.Lithic.partCorner("search", width, height)
+        color: Style.Lithic.paint("search")
+        border.width: 1
+        border.color: Style.Lithic.paint("searchStroke")
+    }
 
     MainVariant.BrandMark {
         id: glyph
@@ -86,20 +99,20 @@ Item {
         anchors.rightMargin: root.modeLabel.length ? 10 * root.s : 0
         width: root.modeLabel.length ? chipText.implicitWidth + 16 * root.s : 0
         height: 20 * root.s
-        radius: Theme.radius
+        radius: Theme.corner("chipOn", width, height, Theme.radius)
         visible: root.modeLabel.length > 0
         color: Theme.threadBg
-        border.width: 1
+        border.width: Theme.authored ? 1 : 0
         border.color: Theme.lineStrong
 
         Text {
             id: chipText
             anchors.centerIn: parent
-            text: root.modeLabel
-            color: Theme.vermLit
+            text: Theme.words(root.modeLabel)
+            color: Theme.authored ? Theme.vermLit : Theme.onLead
             font.family: Theme.mono
             font.pixelSize: 9 * root.s
-            font.letterSpacing: 1
+            font.letterSpacing: Theme.tracking
         }
     }
 
@@ -124,13 +137,17 @@ Item {
         anchors.rightMargin: 4 * root.s
         width: 30 * root.s
         height: 30 * root.s
-        radius: MainMetrics.radiusGlyph * root.s
-        color: helpArea.containsMouse || root.helpActive ? Theme.threadBg : "transparent"
+        radius: Theme.corner("iconButton", width, height, MainMetrics.radiusGlyph * root.s)
+        color: Theme.authored
+            ? (helpArea.containsMouse || root.helpActive ? Theme.threadBg : "transparent")
+            : Style.Lithic.stateFill(root.helpActive ? Theme.leadContainer : "transparent",
+                root.helpActive ? Theme.onLead : Theme.iconDim, helpArea.containsMouse, helpArea.pressed)
 
         Text {
             anchors.centerIn: parent
             text: "?"
-            color: helpArea.containsMouse || root.helpActive ? Theme.vermLit : Theme.iconDim
+            color: !Theme.authored ? (root.helpActive ? Theme.onLead : Theme.iconDim)
+                : helpArea.containsMouse || root.helpActive ? Theme.vermLit : Theme.iconDim
             font.family: Theme.font
             font.pixelSize: 15 * root.s
             font.weight: Font.DemiBold
@@ -155,8 +172,11 @@ Item {
         anchors.rightMargin: (MainMetrics.padOuter - 6) * root.s
         width: 30 * root.s
         height: 30 * root.s
-        radius: MainMetrics.radiusGlyph * root.s
-        color: gridArea.containsMouse || root.gridActive ? Theme.threadBg : "transparent"
+        radius: Theme.corner("iconButton", width, height, MainMetrics.radiusGlyph * root.s)
+        color: Theme.authored
+            ? (gridArea.containsMouse || root.gridActive ? Theme.threadBg : "transparent")
+            : Style.Lithic.stateFill(root.gridActive ? Theme.leadContainer : "transparent",
+                root.gridActive ? Theme.onLead : Theme.iconDim, gridArea.containsMouse, gridArea.pressed)
 
         Grid {
             anchors.centerIn: parent
@@ -169,7 +189,8 @@ Item {
                     width: 3.5 * root.s
                     height: 3.5 * root.s
                     radius: 1 * root.s
-                    color: gridArea.containsMouse || root.gridActive ? Theme.vermLit : Theme.iconDim
+                    color: !Theme.authored ? (root.gridActive ? Theme.onLead : Theme.iconDim)
+                        : gridArea.containsMouse || root.gridActive ? Theme.vermLit : Theme.iconDim
                 }
             }
         }

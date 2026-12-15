@@ -82,7 +82,7 @@ Item {
 
     Behavior on height {
         enabled: root.animationsEnabled
-        NumberAnimation { duration: Motion.drawer; easing.type: Easing.OutCubic }
+        NumberAnimation { duration: Motion.drawer; easing.type: Motion.ease; easing.bezierCurve: Motion.curveMove }
     }
 
     function resetFocus() {
@@ -131,26 +131,26 @@ Item {
         Text {
             anchors.left: parent.left
             anchors.verticalCenter: parent.verticalCenter
-            text: root.windows.length === 1
+            text: Theme.words(root.windows.length === 1
                 ? I18n.tr("OPEN WINDOWS  /  %1 WINDOW").arg(root.windows.length)
-                : I18n.tr("OPEN WINDOWS  /  %1 WINDOWS").arg(root.windows.length)
+                : I18n.tr("OPEN WINDOWS  /  %1 WINDOWS").arg(root.windows.length))
             color: Theme.subtle
             font.family: Theme.mono
-            font.pixelSize: 7.5 * root.s
+            font.pixelSize: Theme.size("caption", 7.5) * root.s
             font.weight: Font.DemiBold
-            font.letterSpacing: 0.8 * root.s
+            font.letterSpacing: 0.8 * root.s * Theme.tracking
         }
 
         Text {
             anchors.right: parent.right
             anchors.verticalCenter: parent.verticalCenter
-            text: root.focusActive
+            text: Theme.words(root.focusActive
                 ? I18n.tr("LEFT / RIGHT  ·  ENTER  SWITCH")
-                : I18n.tr("TAB  ·  FOCUS WINDOWS")
+                : I18n.tr("TAB  ·  FOCUS WINDOWS"))
             color: root.focusActive ? Theme.bright : Theme.faint
             font.family: Theme.mono
-            font.pixelSize: 7 * root.s
-            font.letterSpacing: 0.5 * root.s
+            font.pixelSize: Theme.size("caption", 7) * root.s
+            font.letterSpacing: 0.5 * root.s * Theme.tracking
         }
     }
 
@@ -176,16 +176,16 @@ Item {
             readonly property bool railSelected: focused && root.focusActive
             width: 184 * root.s
             height: 64 * root.s
-            radius: Math.max(2, 5 * root.s)
+            radius: Theme.corner("tile", width, height, Math.max(2, 5 * root.s))
             color: railSelected ? Theme.leadContainer : Theme.drawerRaised
-            border.width: railSelected ? 2 : 1
+            border.width: !Theme.authored ? 0 : railSelected ? 2 : 1
             border.color: railSelected ? Theme.bright : Theme.hair
 
             Behavior on color {
-                ColorAnimation { duration: Motion.selection; easing.type: Easing.OutCubic }
+                ColorAnimation { duration: Motion.selection; easing.type: Motion.ease; easing.bezierCurve: Motion.curveTint }
             }
             Behavior on border.color {
-                ColorAnimation { duration: Motion.selection; easing.type: Easing.OutCubic }
+                ColorAnimation { duration: Motion.selection; easing.type: Motion.ease; easing.bezierCurve: Motion.curveTint }
             }
 
             Rectangle {
@@ -195,8 +195,8 @@ Item {
                 anchors.verticalCenter: parent.verticalCenter
                 width: 32 * root.s
                 height: width
-                radius: Math.max(2, 4 * root.s)
-                color: tile.railSelected
+                radius: Theme.corner("key", width, height, Math.max(2, 4 * root.s))
+                color: !Theme.authored ? "transparent" : tile.railSelected
                     ? Qt.rgba(0, 0, 0, 0.18) : Theme.drawerRaised
 
                 IconImage {
@@ -221,19 +221,19 @@ Item {
                     text: tile.modelData.title
                     color: tile.railSelected ? Theme.onLead : Theme.cream
                     font.family: Theme.font
-                    font.pixelSize: 9.2 * root.s
+                    font.pixelSize: Theme.size("body", 9.2) * root.s
                     font.weight: tile.railSelected ? Font.DemiBold : Font.Medium
                     elide: Text.ElideRight
                 }
 
                 Text {
                     width: parent.width
-                    text: I18n.tr("OPEN · %1")
-                        .arg(String(tile.modelData.workspace).toUpperCase())
-                    color: Theme.faint
+                    text: Theme.words(I18n.tr("OPEN · %1")
+                        .arg(String(tile.modelData.workspace).toUpperCase()))
+                    color: tile.railSelected && !Theme.authored ? Theme.onLeadDim : Theme.faint
                     font.family: Theme.mono
-                    font.pixelSize: 6.5 * root.s
-                    font.letterSpacing: 0.5 * root.s
+                    font.pixelSize: Theme.size("caption", 6.5) * root.s
+                    font.letterSpacing: 0.5 * root.s * Theme.tracking
                     elide: Text.ElideRight
                 }
             }

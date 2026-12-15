@@ -1,4 +1,5 @@
 import QtQuick
+import Lithic
 import Ryoku.Ui
 import Ryoku.Ui.Singletons as Ui
 import "../../shared/Singletons"
@@ -56,6 +57,8 @@ GridView {
         readonly property bool hasPreview: entry
             && String(entry.preview || "").length > 0
         readonly property bool isWeb: entry && String(entry.providerId || "") === "web"
+        readonly property bool chosen: entry !== null && entry.resultKey === root.selectedResultKey
+        readonly property color ink: chosen && !Theme.authored ? Theme.onLead : Theme.cream
 
         objectName: "result-" + (entry ? String(entry.resultKey || "") : "")
         width: root.cellWidth
@@ -82,12 +85,17 @@ GridView {
         Entrance {
             anchors.fill: parent
             index: cell.index
+        // a printed ledger cell, or the style's row: its corner opens on hover and
+        // closes round when pressed or chosen, under one state layer in its ink
         Rectangle {
             anchors.fill: parent
-            color: cell.entry && cell.entry.resultKey === root.selectedResultKey
-                ? Theme.drawerRaised : "transparent"
-            border.width: cell.entry && cell.entry.resultKey
-                === root.selectedResultKey ? 1 : 0
+            anchors.margins: Theme.authored ? 0 : Lithic.style.size.settingsRowGap * root.s / 2
+            radius: Theme.corner(cell.chosen || pointer.pressed ? "row"
+                : pointer.containsMouse ? "rowHover" : "rowInner", width, height, 0)
+            color: Theme.authored ? (cell.chosen ? Theme.drawerRaised : "transparent")
+                : Lithic.stateFill(cell.chosen ? Theme.leadContainer : "transparent", cell.ink,
+                    pointer.containsMouse, pointer.pressed)
+            border.width: Theme.authored && cell.chosen ? 1 : 0
             border.color: Theme.bright
         }
 
@@ -107,12 +115,15 @@ GridView {
             color: Theme.hair
         }
 
+        // the rank is a printed ledger's numbering; a style's list has none
         Text {
             id: rank
             anchors.left: parent.left
             anchors.leftMargin: 9 * root.s
             anchors.verticalCenter: parent.verticalCenter
-            width: 24 * root.s
+            width: Theme.authored ? 24 * root.s
+                : Lithic.style.size.rowInset * root.s - anchors.leftMargin
+            visible: Theme.authored
             text: cell.rowData ? String(cell.rowData.rank).padStart(2, "0") : ""
             color: Theme.faint
             font.family: Theme.mono
@@ -126,6 +137,7 @@ GridView {
             anchors.verticalCenter: parent.verticalCenter
             width: cell.hasPreview || cell.hasIcon || cell.isWeb ? 21 * root.s : 0
             height: width
+            radius: Theme.corner("tile", width, height, 0)
             color: cell.isWeb ? Theme.onLead : Theme.drawerRaised
             border.width: cell.hasPreview ? 1 : 0
             border.color: Theme.hair
@@ -165,9 +177,9 @@ GridView {
             Text {
                 width: parent.width
                 text: cell.entry ? String(cell.entry.title || "") : ""
-                color: cell.entry && cell.entry.disabled ? Theme.faint : Theme.cream
+                color: cell.entry && cell.entry.disabled ? Theme.faint : cell.ink
                 font.family: Theme.font
-                font.pixelSize: 11 * root.s
+                font.pixelSize: Theme.size("body", 11) * root.s
                 font.weight: Font.Medium
                 elide: Text.ElideRight
             }
@@ -175,12 +187,12 @@ GridView {
             Text {
                 width: parent.width
                 text: cell.entry
-                    ? Ui.I18n.tr(String(cell.entry.type || cell.entry.providerId || "")).toUpperCase()
+                    ? Theme.label(Ui.I18n.tr(String(cell.entry.type || cell.entry.providerId || "")))
                     : ""
-                color: Theme.faint
+                color: cell.chosen && !Theme.authored ? Theme.onLeadDim : Theme.faint
                 font.family: Theme.mono
-                font.pixelSize: 7.5 * root.s
-                font.letterSpacing: 0.7 * root.s
+                font.pixelSize: Theme.size("caption", 7.5) * root.s
+                font.letterSpacing: 0.7 * root.s * Theme.tracking
                 elide: Text.ElideRight
             }
         }
@@ -188,6 +200,7 @@ GridView {
         MouseArea {
             id: pointer
             anchors.fill: parent
+            hoverEnabled: !Theme.authored
             cursorShape: Qt.PointingHandCursor
 
             onClicked: cell.selectResult()

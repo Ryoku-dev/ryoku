@@ -1,48 +1,57 @@
 pragma Singleton
 import QtQuick
 import Quickshell
+import Lithic
+import shell.services as Svc
 import Ryoku.Ui.Singletons as Ui
 import "../lib/contrast.js" as Contrast
 
 Singleton {
+    // The launcher's printed look (mono capitals, hairlines, a bone lead, a hard shadow) is
+    // Lithic's. The other styles draw it from their style file, unless the reader keeps each
+    // component's own design (theme.subshellDesign "original").
+    readonly property bool authored: Lithic.style.look.engraved || Svc.Theme.useSubshellDesign
+
     // Accent follows the wallpaper when matchWallpaper is on (a core feature);
     // the fixed fallback is the Ryoku brand vermillion (website tokens.css).
-    readonly property color brand:    Config.matchWallpaper ? Scheme.accent : "#e2342a"
+    readonly property color brand:    !authored ? Lithic.sel : Config.matchWallpaper ? Scheme.accent : "#e2342a"
     readonly property color verm:     brand
-    readonly property color vermLit:  Config.matchWallpaper ? Qt.lighter(Scheme.accent, 1.22) : "#e83b30"
+    readonly property color vermLit:  !authored ? Lithic.sel : Config.matchWallpaper ? Qt.lighter(Scheme.accent, 1.22) : "#e83b30"
     readonly property color vermDeep: Config.matchWallpaper ? Qt.darker(Scheme.accent, 1.3) : "#b81f19"
     readonly property color gold:     "#d9a441"
     // warm-white text ramp (website --ink).
     readonly property color cream:    Ui.Tokens.ink
     readonly property color bright:   Ui.Tokens.ink
     // near-black canvas (website --paper), or palette surfaces when matching.
-    readonly property color cardTop:  Config.matchWallpaper ? Scheme.base : "#16110b"
-    readonly property color border:   Config.matchWallpaper ? Scheme.line : Qt.rgba(243/255, 237/255, 225/255, 0.14)
-    readonly property color lineStrong: Qt.rgba(236/255, 226/255, 205/255, 0.40)
+    readonly property color cardTop:  !authored ? drawer : Config.matchWallpaper ? Scheme.base : "#16110b"
+    readonly property color border:   !authored ? frame : Config.matchWallpaper ? Scheme.line : Qt.rgba(243/255, 237/255, 225/255, 0.14)
+    readonly property color lineStrong: !authored ? Lithic.paint("cardStroke") : Qt.rgba(236/255, 226/255, 205/255, 0.40)
     readonly property color shadow:   "#000000"
-    readonly property color tileBg:   Config.matchWallpaper ? Scheme.elevated : "#1b150e"
+    readonly property color tileBg:   !authored ? drawerRaised : Config.matchWallpaper ? Scheme.elevated : "#1b150e"
     readonly property color subtle:   Ui.Tokens.inkDim
     readonly property color faint:    Ui.Tokens.inkMuted
     readonly property color iconDim:  Ui.Tokens.inkMuted
-    readonly property color hair:     Ui.Tokens.lineSoft
-    readonly property color sheen:    Ui.Tokens.tint5
+    readonly property color hair:     authored ? Ui.Tokens.lineSoft : Lithic.paint("rowLine")
+    // the style's hover layer: the ink at its hover strength
+    readonly property color sheen:    authored ? Ui.Tokens.tint5 : Lithic.alpha(Lithic.fg, Lithic.style.alpha.hoverInk)
     readonly property color vermDim:  "#b05a43"
     readonly property color vermDimDeep: "#65342b"
     readonly property color vermBurn: "#8f321d"
     readonly property color tickRest: "#8f8770"
-    readonly property color threadBg: Qt.rgba(226/255, 52/255, 42/255, 0.13)
+    readonly property color threadBg: authored ? Qt.rgba(226/255, 52/255, 42/255, 0.13) : leadContainer
     readonly property color flameCore: "#ffd2bf"
     readonly property color flameGlow: "#ff9e64"
 
     // Shutter roles. The drawer stays in the same dark surface band as the
     // desktop while the promoted lead borrows the shared bone/Material role.
-    // Only the thin provider rail carries route colour.
-    readonly property color drawer: Ui.Tokens.paper
-    readonly property color drawerRaised: Ui.Tokens.paperLift
-    readonly property color frame: Ui.Tokens.lineStrong
-    readonly property color leadContainer: Config.matchWallpaper
-        ? Ui.Tokens.bone : cream
-    readonly property color onLead: leadForeground(leadContainer)
+    // Only the thin provider rail carries route colour. In a style, the lead is
+    // the chosen row and the drawer is the window's own pane.
+    readonly property color drawer: authored ? Ui.Tokens.paper : Lithic.paint("pane")
+    readonly property color drawerRaised: authored ? Ui.Tokens.paperLift : Lithic.field
+    readonly property color frame: authored ? Ui.Tokens.lineStrong : Lithic.paint("paneStroke")
+    readonly property color leadContainer: !authored ? Lithic.paint("rowOn")
+        : Config.matchWallpaper ? Ui.Tokens.bone : cream
+    readonly property color onLead: authored ? leadForeground(leadContainer) : Lithic.paint("rowOnInk")
     readonly property color onLeadDim: leadMetadata(onLead, leadContainer)
     readonly property color modeActive: leadContainer
     readonly property color modeActiveInk: onLead
@@ -71,13 +80,39 @@ Singleton {
     readonly property color moonDisc: Config.matchWallpaper ? Qt.lighter(Scheme.accent2, 1.35) : "#c8d3f5"
     readonly property color creamMenu:   Qt.rgba(230/255, 220/255, 203/255, 0.82)
     readonly property real shadowOpacity: 0.5
-    // type stack + brutalist geometry, the website language.
-    readonly property string display: "Fraunces"
+    // type stack + brutalist geometry, the website language. A style sets its
+    // labels in the sans, untracked and in words.
     readonly property string font: Ui.Tokens.ui
-    readonly property string mono: Ui.Tokens.mono
+    readonly property string mono: authored ? Ui.Tokens.mono : font
+    readonly property real tracking: authored ? 1 : 0
     readonly property int radius: 0
     readonly property real border2: 1
     readonly property int shadowStep: 6
+
+    // The labels are written in capitals, which is how translations know them.
+    // A style writes them as words; key names keep their capital (Enter, Ctrl+K).
+    function words(text) {
+        if (authored)
+            return String(text);
+        return Ui.Tokens.sentence(String(text)).replace(/\b(enter|tab|esc|ctrl|alt|shift)\b(\+\w)?/g,
+            (key, name, plus) => name.charAt(0).toUpperCase() + name.slice(1) + (plus || "").toUpperCase());
+    }
+
+    // A name the printed look shows in capitals; a style starts it with one.
+    function label(text) {
+        var value = String(text);
+        return authored ? value.toUpperCase() : value.charAt(0).toUpperCase() + value.slice(1);
+    }
+
+    // A type size in the launcher's scale: the printed look's own, or the style's role.
+    function size(role, own) {
+        return authored ? own : Lithic.typeStyle(role).pixelSize;
+    }
+
+    // A named part's corner in the style, or the launcher's own where it is authored.
+    function corner(part, width, height, own) {
+        return authored ? own : Lithic.partCorner(part, width, height);
+    }
 
     function qmlColor(value) {
         return Qt.rgba(value.r, value.g, value.b, value.a);

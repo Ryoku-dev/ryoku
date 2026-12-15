@@ -1,5 +1,6 @@
 import QtQuick
 import Quickshell
+import Lithic
 import Ryoku.Ui
 import Ryoku.Ui.Singletons
 import "../../shared/Singletons"
@@ -195,14 +196,14 @@ Item {
 
         Text {
             visible: LauncherConfig.showGreeting && !root.compressed
-            text: root.greeting
+            text: Theme.words(root.greeting)
             color: Theme.bright
             style: Text.Raised
             styleColor: Qt.rgba(root.shade, root.shade, root.shade, 0.82)
             font.family: Theme.mono
-            font.pixelSize: 9 * root.s
+            font.pixelSize: Theme.size("caption", 9) * root.s
             font.weight: Font.DemiBold
-            font.letterSpacing: 1.5 * root.s
+            font.letterSpacing: 1.5 * root.s * Theme.tracking
         }
 
         Text {
@@ -259,7 +260,7 @@ Item {
             style: Text.Raised
             styleColor: Qt.rgba(root.shade, root.shade, root.shade, 0.86)
             font.family: Theme.font
-            font.pixelSize: 10 * root.s
+            font.pixelSize: Theme.size("caption", 10) * root.s
         }
 
         Text {
@@ -269,26 +270,50 @@ Item {
             style: Text.Raised
             styleColor: Qt.rgba(root.shade, root.shade, root.shade, 0.86)
             font.family: Theme.mono
-            font.pixelSize: 9 * root.s
-            font.letterSpacing: 0.6 * root.s
+            font.pixelSize: Theme.size("caption", 9) * root.s
+            font.letterSpacing: 0.6 * root.s * Theme.tracking
         }
     }
 
+    // The printed look rules the query on the art; a style draws its search bar,
+    // taller, about the same centre.
     Item {
         id: queryLine
+        readonly property var bar: Lithic.style.size
         anchors.horizontalCenter: parent.horizontalCenter
-        y: (root.compressed ? 39 : 105) * root.s
+        y: (root.compressed ? 39 : 105) * root.s + (30 * root.s - height) / 2
         width: Math.min(parent.width - 48 * root.s, 430 * root.s)
-        height: 30 * root.s
+        height: (Theme.authored ? 30 : bar.searchHeight) * root.s
+
+        Rectangle {
+            anchors.fill: parent
+            visible: !Theme.authored
+            radius: Lithic.partCorner("search", width, height)
+            // a wash meant for the window is laid over the launcher's pane, so it hides the art
+            color: Qt.tint(Theme.drawer, Lithic.paint("search"))
+            border.width: 1
+            border.color: Lithic.paint("searchStroke")
+        }
 
         Item {
             id: searchGlyph
             anchors.left: parent.left
+            anchors.leftMargin: Theme.authored ? 0 : queryLine.bar.searchIconInset * root.s
             anchors.verticalCenter: field.verticalCenter
-            width: 16 * root.s
-            height: 16 * root.s
+            width: (Theme.authored ? 16 : queryLine.bar.searchIcon) * root.s
+            height: width
+
+            Text {
+                anchors.centerIn: parent
+                visible: !Theme.authored
+                text: "search"
+                color: Theme.bright
+                font.family: Lithic.font.icons
+                font.pixelSize: parent.width
+            }
 
             Rectangle {
+                visible: Theme.authored
                 anchors.left: parent.left
                 anchors.top: parent.top
                 width: 9 * root.s
@@ -299,6 +324,7 @@ Item {
                 border.color: Theme.bright
             }
             Rectangle {
+                visible: Theme.authored
                 width: 7 * root.s
                 height: Math.max(1, 1.4 * root.s)
                 color: Theme.bright
@@ -311,18 +337,21 @@ Item {
 
         TextInput {
             id: field
-            anchors.left: searchGlyph.right
-            anchors.leftMargin: 10 * root.s
+            readonly property var type: Lithic.typeStyle("row")
+            anchors.left: parent.left
+            anchors.leftMargin: Theme.authored ? searchGlyph.width + 10 * root.s
+                : queryLine.bar.searchLeading * root.s
             anchors.right: parent.right
+            anchors.rightMargin: Theme.authored ? 0 : queryLine.bar.searchIconInset * root.s
             anchors.verticalCenter: parent.verticalCenter
             height: 26 * root.s
             color: Theme.bright
             selectionColor: Theme.modeActive
             selectedTextColor: Theme.modeActiveInk
             font.family: Theme.mono
-            font.pixelSize: 13 * root.s
-            font.weight: Font.Medium
-            font.letterSpacing: query.length === 0 ? 1.2 * root.s : 0
+            font.pixelSize: (Theme.authored ? 13 : type.pixelSize) * root.s
+            font.weight: Theme.authored ? Font.Medium : type.weight
+            font.letterSpacing: query.length === 0 ? 1.2 * root.s * Theme.tracking : 0
             selectByMouse: true
             clip: true
             Accessible.role: Accessible.EditableText
@@ -382,17 +411,18 @@ Item {
             anchors.left: field.left
             anchors.verticalCenter: field.verticalCenter
             visible: field.text.length === 0 && field.preeditText.length === 0
-            text: I18n.tr("TYPE TO SEARCH")
-            color: Theme.faint
-            style: Text.Raised
+            text: Theme.words(I18n.tr("TYPE TO SEARCH"))
+            color: Theme.authored ? Theme.faint : Theme.subtle
+            style: Theme.authored ? Text.Raised : Text.Normal
             styleColor: Qt.rgba(root.shade, root.shade, root.shade, 0.86)
             font.family: Theme.mono
-            font.pixelSize: 11 * root.s
-            font.weight: Font.Medium
-            font.letterSpacing: 1.3 * root.s
+            font.pixelSize: Theme.authored ? 11 * root.s : field.font.pixelSize
+            font.weight: Theme.authored ? Font.Medium : field.type.weight
+            font.letterSpacing: 1.3 * root.s * Theme.tracking
         }
 
         Rectangle {
+            visible: Theme.authored
             anchors.left: field.left
             anchors.right: field.right
             anchors.bottom: parent.bottom
@@ -405,29 +435,29 @@ Item {
         id: modeKeys
         anchors.horizontalCenter: parent.horizontalCenter
         y: (root.compressed ? 83 : 154) * root.s
-        spacing: 7 * root.s
+        spacing: (Theme.authored ? 7 : Lithic.style.size.filterGap) * root.s
 
         HeroVariant.ModeKey {
             s: root.s
-            label: I18n.tr("ALL")
+            label: Theme.authored ? I18n.tr("ALL") : I18n.tr("All")
             active: root.activeMode === "all"
             onActivated: root.modeRequested("all")
         }
         HeroVariant.ModeKey {
             s: root.s
-            label: I18n.tr("IMG")
+            label: Theme.authored ? I18n.tr("IMG") : I18n.tr("Images")
             active: root.activeMode === "image"
             onActivated: root.modeRequested("image")
         }
         HeroVariant.ModeKey {
             s: root.s
-            label: I18n.tr("FILE")
+            label: Theme.authored ? I18n.tr("FILE") : I18n.tr("Files")
             active: root.activeMode === "file"
             onActivated: root.modeRequested("file")
         }
         HeroVariant.ModeKey {
             s: root.s
-            label: I18n.tr("REC")
+            label: Theme.authored ? I18n.tr("REC") : I18n.tr("Recent")
             active: root.activeMode === "recent"
             onActivated: root.modeRequested("recent")
         }

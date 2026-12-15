@@ -30,11 +30,13 @@ Rectangle {
         return detail.length ? title + ", " + detail : title;
     }
 
+    // the chosen row: a printed bone slab, or the style's chosen row with no outline
     implicitHeight: 82 * s
     color: Theme.leadContainer
     opacity: entry && entry.disabled ? 0.56 : 1
+    radius: Theme.corner("row", width, height, 0)
 
-    border.width: Math.max(1, 2 * s)
+    border.width: Theme.authored ? Math.max(1, 2 * s) : 0
     border.color: Theme.bright
 
     Accessible.role: Accessible.ListItem
@@ -50,7 +52,7 @@ Rectangle {
     Accessible.onPressAction: if (root.executable) root.activated()
 
     Behavior on color {
-        ColorAnimation { duration: Motion.selection; easing.type: Easing.OutCubic }
+        ColorAnimation { duration: Motion.selection; easing.type: Motion.ease; easing.bezierCurve: Motion.curveTint }
     }
 
     function entryKey(source) {
@@ -60,7 +62,7 @@ Rectangle {
     function metadataFor(source) {
         if (!source)
             return "";
-        var provider = I18n.tr(String(source.type || source.providerId || "")).toUpperCase();
+        var provider = Theme.label(I18n.tr(String(source.type || source.providerId || "")));
         var detail = String(source.subtitle || "");
         return provider.length && detail.length ? provider + "  /  " + detail
             : (provider.length ? provider : detail);
@@ -153,6 +155,7 @@ Rectangle {
             width: parent.visualHasPreview || parent.visualHasIcon
                 || parent.visualIsWeb ? 38 * parent.scaleFactor : 0
             height: width
+            radius: Theme.corner("tile", width, height, 0)
             color: parent.visualIsWeb ? Theme.onLead : Theme.drawerRaised
             border.width: parent.visualHasPreview ? Math.max(1, parent.scaleFactor) : 0
             border.color: Theme.onLeadDim
@@ -208,13 +211,13 @@ Rectangle {
             Text {
                 width: parent.width
                 text: parent.parent.visualError.length
-                    ? parent.parent.visualError
+                    ? Theme.words(parent.parent.visualError)
                     : root.metadataFor(parent.parent.visualEntry)
                 color: parent.parent.visualError.length
                     ? Theme.onLead : Theme.onLeadDim
                 font.family: Theme.mono
-                font.pixelSize: 9 * parent.parent.scaleFactor
-                font.letterSpacing: 0.35 * parent.parent.scaleFactor
+                font.pixelSize: Theme.size("detail", 9) * parent.parent.scaleFactor
+                font.letterSpacing: 0.35 * parent.parent.scaleFactor * Theme.tracking
                 elide: Text.ElideMiddle
                 visible: text.length > 0
             }
@@ -229,40 +232,40 @@ Rectangle {
 
             Text {
                 anchors.right: parent.right
-                text: parent.parent.visualPrimary
+                text: Theme.words(parent.parent.visualPrimary
                     ? (root.windowCount > 0 ? I18n.tr("OPEN NEW")
                         : String(parent.parent.visualPrimary.name || I18n.tr("OPEN"))
                             .toUpperCase())
-                    : I18n.tr("INFO")
+                    : I18n.tr("INFO"))
                 color: Theme.onLead
                 font.family: Theme.mono
-                font.pixelSize: 9 * parent.parent.scaleFactor
+                font.pixelSize: Theme.size("caption", 9) * parent.parent.scaleFactor
                 font.weight: Font.DemiBold
-                font.letterSpacing: 0.8 * parent.parent.scaleFactor
+                font.letterSpacing: 0.8 * parent.parent.scaleFactor * Theme.tracking
             }
 
             Text {
                 anchors.right: parent.right
-                text: !parent.parent.visualExecutable ? I18n.tr("NO ACTION")
+                text: Theme.words(!parent.parent.visualExecutable ? I18n.tr("NO ACTION")
                     : (root.windowCount > 0
                         ? (root.windowFocusActive
                             ? I18n.tr("WINDOW FOCUS  ·  ENTER")
                             : I18n.tr("ENTER NEW  ·  TAB WINDOWS"))
-                        : I18n.tr("\u23ce  ENTER"))
+                        : I18n.tr("\u23ce  ENTER")))
                 color: Theme.onLeadDim
                 font.family: Theme.mono
-                font.pixelSize: 8 * parent.parent.scaleFactor
-                font.letterSpacing: 0.5 * parent.parent.scaleFactor
+                font.pixelSize: Theme.size("caption", 8) * parent.parent.scaleFactor
+                font.letterSpacing: 0.5 * parent.parent.scaleFactor * Theme.tracking
             }
 
             Text {
                 anchors.right: parent.right
                 visible: parent.parent.visualSecondaries.length > 0
-                text: I18n.tr("+%1 MORE  \u00b7  CTRL+K")
-                    .arg(parent.parent.visualSecondaries.length)
+                text: Theme.words(I18n.tr("+%1 MORE  \u00b7  CTRL+K")
+                    .arg(parent.parent.visualSecondaries.length))
                 color: Theme.onLead
                 font.family: Theme.mono
-                font.pixelSize: 8 * parent.parent.scaleFactor
+                font.pixelSize: Theme.size("caption", 8) * parent.parent.scaleFactor
                 font.weight: Font.DemiBold
             }
         }
@@ -298,7 +301,8 @@ Rectangle {
             from: 1
             to: 0
             duration: Motion.selection
-            easing.type: Easing.OutCubic
+            easing.type: Motion.ease
+            easing.bezierCurve: Motion.curveTint
         }
         NumberAnimation {
             target: incomingContent
@@ -306,7 +310,8 @@ Rectangle {
             from: 0
             to: 1
             duration: Motion.selection
-            easing.type: Easing.OutCubic
+            easing.type: Motion.ease
+            easing.bezierCurve: Motion.curveTint
         }
         onFinished: root.outgoingSnapshot = null
     }

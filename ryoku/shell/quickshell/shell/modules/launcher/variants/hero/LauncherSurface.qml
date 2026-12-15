@@ -6,6 +6,7 @@ import Quickshell
 import "../../../../components"
 import Quickshell.Wayland
 import Quickshell.Widgets
+import Lithic
 import Ryoku.Ui
 import Ryoku.Ui.Singletons
 import "../../shared/Singletons"
@@ -48,9 +49,10 @@ PanelWindow {
     readonly property real shadowPadTop: 54 * s
     readonly property real shadowPadBottom: 76 * s
     readonly property real bottomSafeMargin: 16 * s
+    // the reader's radius; the printed look cuts two corners short, a style rounds all four
     readonly property real longRadius: Math.max(0, LauncherConfig.radius) * s
-    readonly property real shortRadius: Math.max(
-        2, LauncherConfig.radius * 0.18) * s
+    readonly property real shortRadius: Theme.authored ? Math.max(
+        2, LauncherConfig.radius * 0.18) * s : longRadius
     readonly property real cardWidth: launcher.implicitWidth
     readonly property real stableTopMargin: Math.round(Math.max(
         24 * s, (modelData.height - 250 * s) * 0.28))
@@ -464,12 +466,14 @@ PanelWindow {
             onPressed: event => event.accepted = true
         }
 
+        // a printed block shadow, or the style's lift for a dialog: drop, blur, strength
         RectangularShadow {
+            readonly property var lift: Lithic.style.shadow.dialog
             width: visualGroup.width
             height: visualGroup.height
-            color: Qt.rgba(0, 0, 0, 0.94)
-            offset: Qt.vector2d(8 * win.s, 8 * win.s)
-            blur: Math.max(0.5, win.s)
+            color: Theme.authored ? Qt.rgba(0, 0, 0, 0.94) : Lithic.alpha(Lithic.scrim, lift[2])
+            offset: Theme.authored ? Qt.vector2d(8 * win.s, 8 * win.s) : Qt.vector2d(0, lift[0] * win.s)
+            blur: Theme.authored ? Math.max(0.5, win.s) : lift[1] * win.s
             spread: 0
             topLeftRadius: win.longRadius
             topRightRadius: win.shortRadius
@@ -633,7 +637,8 @@ PanelWindow {
         property int generation: 0
         target: win
         property: "presentedHeight"
-        easing.type: Easing.OutCubic
+        easing.type: Motion.ease
+        easing.bezierCurve: Motion.curveMove
         onFinished: {
             if (win.lifecycleState.geometryStage === "shrink-card"
                     && Math.abs(win.presentedHeight
@@ -652,21 +657,24 @@ PanelWindow {
             property: "visualOpacity"
             to: 1
             duration: Motion.open
-            easing.type: Easing.OutCubic
+            easing.type: Motion.ease
+            easing.bezierCurve: Motion.curveOpen
         }
         NumberAnimation {
             target: win
             property: "visualScale"
             to: 1
             duration: Motion.open
-            easing.type: Easing.OutCubic
+            easing.type: Motion.ease
+            easing.bezierCurve: Motion.curveOpen
         }
         NumberAnimation {
             target: win
             property: "visualOffsetY"
             to: 0
             duration: Motion.open
-            easing.type: Easing.OutCubic
+            easing.type: Motion.ease
+            easing.bezierCurve: Motion.curveOpen
         }
         onFinished: win.emitLifecycle("openComplete", {}, generation)
     }
@@ -679,21 +687,24 @@ PanelWindow {
             property: "visualOpacity"
             to: 0
             duration: Motion.close
-            easing.type: Easing.OutCubic
+            easing.type: Motion.ease
+            easing.bezierCurve: Motion.curveClose
         }
         NumberAnimation {
             target: win
             property: "visualScale"
             to: 0.985
             duration: Motion.close
-            easing.type: Easing.OutCubic
+            easing.type: Motion.ease
+            easing.bezierCurve: Motion.curveClose
         }
         NumberAnimation {
             target: win
             property: "visualOffsetY"
             to: 8 * win.s
             duration: Motion.close
-            easing.type: Easing.OutCubic
+            easing.type: Motion.ease
+            easing.bezierCurve: Motion.curveClose
         }
         onFinished: win.emitLifecycle("visualHidden", {}, generation)
     }

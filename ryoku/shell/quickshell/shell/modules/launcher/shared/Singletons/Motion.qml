@@ -1,6 +1,7 @@
 pragma Singleton
 import QtQuick
 import Quickshell
+import Lithic
 import shell.services as Svc
 
 Singleton {
@@ -31,11 +32,21 @@ Singleton {
 
     // Shutter motion explains a state change rather than decorating every
     // keystroke. Task 7 consumes open/close for the layer-surface lifecycle.
-    readonly property int open:      Svc.Motion.dur(210)
-    readonly property int close:     Svc.Motion.dur(160)
+    // A style times them as its dialog, its spatial moves and its effects.
+    readonly property var style: Lithic.style.motion
+    readonly property int open:      Svc.Motion.dur(Theme.authored ? 210 : style.dialogIn)
+    readonly property int close:     Svc.Motion.dur(Theme.authored ? 160 : style.dialogOut)
     readonly property int shutter:   Svc.Motion.dur(360)
-    readonly property int drawer:    Svc.Motion.dur(280)
-    readonly property int selection: Svc.Motion.dur(90)
-    readonly property int shelf:     Svc.Motion.dur(180)
+    readonly property int drawer:    Svc.Motion.dur(Theme.authored ? 280 : style.spatial)
+    readonly property int selection: Svc.Motion.dur(Theme.authored ? 90 : style.effectsFast)
+    readonly property int shelf:     Svc.Motion.dur(Theme.authored ? 180 : style.spatialFast)
+
+    // The style's curves: opening, closing, colour and opacity, and a height or
+    // place that must not pass its target. The printed look keeps OutCubic.
+    readonly property int ease: Theme.authored ? Easing.OutCubic : Easing.BezierSpline
+    readonly property var curveOpen: Lithic.curveOpen
+    readonly property var curveClose: Lithic.curveClose
+    readonly property var curveTint: Lithic.curveTint
+    readonly property var curveMove: Lithic.curve
 
 }

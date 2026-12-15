@@ -53,7 +53,7 @@ Item {
                     anchors.horizontalCenter: label.horizontalCenter
                     width: label.width
                     height: 2 * root.s
-                    radius: Theme.radius
+                    radius: Theme.corner("tabMark", width, height, Theme.radius)
                     color: Theme.verm
                     visible: parent.sel
                 }
