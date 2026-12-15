@@ -109,7 +109,7 @@ give it the name of the part it is.
 | fields | `field`, `fieldPress`, `search` |
 | choices | `chip`, `chipOn`, `chipPress`, `segmentTrack`, `segment`, `segmentOn`, `segmentPress`, `switchTrack`, `switchKnob`, `slider`, `tab`, `tabMark`, `swatch` |
 | rows and planes | `row`, `rowInner`, `rowHover`, `card`, `tile`, `pane`, `nav`, `railItem` |
-| floating | `menu`, `menuItem`, `menuItemEdge`, `dialog`, `drawer`, `snackbar`, `tooltip` |
+| floating | `menu`, `menuItem`, `menuItemEdge`, `dialog`, `drawer`, `snackbar`, `tooltip`, `toolbar` |
 | small | `badge`, `progress`, `thumb` |
 
 `paint` has more names than `corner`: a part's stroke (`cardStroke`), its ink (`rowInk`)
