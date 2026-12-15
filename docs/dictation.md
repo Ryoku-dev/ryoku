@@ -14,10 +14,12 @@ model is unmapped after 90 seconds of idleness.
 ## Getting started
 
 Until voice is on with a model, the Voice section of the page is a short guide
-instead of its switches: install the engine, download Parakeet 110M (135 MB),
+instead of its switches: install the engine, download Parakeet 0.6B (730 MB),
 check the microphone, then choose speech to text or voice control and turn it
 on. Pressing `Super + grave` while voice is off, or when the engine cannot
-start, opens this guide, as a Mac asks to turn dictation on.
+start, opens this guide, as a Mac asks to turn dictation on. The guide offers
+the 0.6B rather than the 110M because on a laptop microphone's hiss the 110M
+typed "testing the boys models" where the 0.6B typed every word right.
 
 The microphone check (`ryoku-hub dictation mic-check`) records three seconds
 with `pw-record` from the chosen microphone, keeps nothing, and judges 100 ms

@@ -524,7 +524,9 @@ Item {
         id: guideBody
         Column {
             id: guide
-            readonly property var starter: root.store.modelFor("parakeet-110m")
+            // the 0.6B, not the 110M: on a laptop mic's hiss the 110M heard
+            // "voice" as "boys" where the 0.6B typed every word right
+            readonly property var starter: root.store.modelFor("parakeet-v2")
             spacing: LithicTokens.space.s4
 
             component Step: Row {
@@ -607,7 +609,8 @@ Item {
                 title: I18n.tr("Download a speech model")
                 done: root.usable
                 ready: root.installed
-                detail: guide.starter ? I18n.tr("%1, %2. Quick and accurate for English. Models for other languages are under Engine and model.")
+                detail: root.usable ? I18n.tr("Using %1.").arg(root.modelName)
+                    : guide.starter ? I18n.tr("%1, %2. Accurate English, quick even without a graphics card. Smaller models and other languages are under Engine and model.")
                     .arg(I18n.tr(guide.starter.label)).arg(guide.starter.size) : ""
                 Plaque {
                     visible: guide.starter !== null && root.store.downloading === ""
@@ -615,7 +618,7 @@ Item {
                     small: true
                     glyph: guide.starter && guide.starter.installed ? "" : "download"
                     text: guide.starter && guide.starter.installed ? I18n.tr("Use") : I18n.tr("Download")
-                    onClicked: root.choose("parakeet-110m")
+                    onClicked: root.choose("parakeet-v2")
                 }
                 Working {
                     anchors.verticalCenter: parent.verticalCenter
