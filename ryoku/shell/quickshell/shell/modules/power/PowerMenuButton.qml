@@ -44,10 +44,12 @@ Item {
         anchors.fill: parent
         s: root.s
         cutSize: Look.cutCard
-        fill: root.lit ? Look.plate : Look.material ? Lithic.field : Look.cap
+        // Material presses a card with its 0.10 layer, never by shrinking it
+        fill: root.lit ? (Look.material && mouse.pressed ? Lithic.mix(Look.plate, Look.plateMark, Lithic.style.alpha.pressFill) : Look.plate)
+            : Look.material ? Lithic.field : Look.cap
         strokeColor: root.lit && Look.lithic ? Lithic.sel : Look.lithic ? Lithic.vein : Look.plateStroke
         strokeWidth: Qt.colorEqual(plate.strokeColor, "transparent") ? 0 : 1
-        scale: mouse.pressed ? 0.95 : 1
+        scale: mouse.pressed && !Look.material ? 0.95 : 1
         Behavior on scale { NumberAnimation { duration: Look.dur(Look.stateMs); easing.type: Easing.OutCubic } }
         Behavior on fill { ColorAnimation { duration: Look.dur(Look.stateMs) } }
 
