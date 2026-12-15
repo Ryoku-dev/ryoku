@@ -56,7 +56,7 @@ func TestSongHandoff(t *testing.T) {
 	for _, route := range []string{"events", "status"} {
 		data := f.expect(200, token, "GET", route, "")
 		var event activity
-		if json.Unmarshal([]byte(data), &event) != nil || len(event.Inbox) != 1 || event.Inbox[0].ID != key || event.Inbox[0].Tune == nil || *event.Inbox[0].Tune != (song{"Song", "Singer", 1250}) {
+		if json.Unmarshal([]byte(data), &event) != nil || len(event.Inbox) != 1 || event.Inbox[0].ID != key || event.Inbox[0].Tune == nil || *event.Inbox[0].Tune != (song{Title: "Song", Artist: "Singer", PositionMS: 1250}) {
 			t.Fatal("missing handoff")
 		}
 		if strings.Contains(data, "private-library") || strings.Contains(data, "LOCAL:") {
@@ -98,7 +98,7 @@ func TestSongHandoff(t *testing.T) {
 	}
 }
 
-func TestOnlyLocalMusic(t *testing.T) {
+func TestRejectUnsupportedMusic(t *testing.T) {
 	f := setup(t)
 	_, id := f.pair()
 	path := fakePlayer(t)

@@ -27,6 +27,10 @@ type tunesTrack struct {
 }
 
 type musicItem struct {
+	YouTubeID  string `json:"youtubeId,omitempty"`
+	CopyID     string `json:"copyId,omitempty"`
+	Bytes      int64  `json:"bytes,omitempty"`
+	Extension  string `json:"extension,omitempty"`
 	ID         string `json:"id"`
 	Kind       string `json:"kind"`
 	Title      string `json:"title"`
@@ -74,7 +78,7 @@ func (p musicPage) queue(selected string) json.RawMessage {
 }
 
 // IDs are short-lived handles to daemon results. The phone cannot supply a
-// track URL, filesystem path, provider ID or continuation to the player.
+// track URL, filesystem path or playlist continuation to the player.
 func (m *musicBridge) handle(owner, kind, id string) string {
 	return hash(m.salt + owner + kind + "\x00" + id)[:32]
 }
@@ -161,6 +165,15 @@ func (m *musicBridge) browse(w http.ResponseWriter, r *http.Request, st state, i
 			ID: m.remember(owner, kind, t, page.key), Kind: kind, Count: -1,
 			Title: musicLabel(t.Title, "RyoTunes"), Artist: musicLabel(t.Artists, ""),
 			DurationMS: trackDuration(t.Duration), Art: m.artRef(owner, t.Thumbnail),
+		}
+		if kind == "track" && !t.IsUpload && youtubeID.MatchString(t.VideoID) {
+			item.YouTubeID = t.VideoID
+		}
+		if section == "downloads" && st.Files {
+			if audio, err := openDownload(owner, t); err == nil {
+				item.CopyID, item.Bytes, item.Extension = audio.id, audio.size, audio.ext
+				audio.Close()
+			}
 		}
 		if kind == "playlist" {
 			parts := strings.Fields(item.Artist)
@@ -275,6 +288,8 @@ func (page *musicPage) load(ctx context.Context, section, playlist string) error
 			videoID := job.VideoID
 			if filepath.IsAbs(job.FilePath) && filepath.Clean(job.FilePath) == job.FilePath {
 				videoID = "LOCAL:" + job.FilePath
+			} else if strings.HasPrefix(videoID, "LOCAL:") {
+				continue
 			}
 			page.Items = append(page.Items, tunesTrack{VideoID: videoID, Title: job.Title, Artists: job.Artists, Thumbnail: job.Thumbnail})
 		}

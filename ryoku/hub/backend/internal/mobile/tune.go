@@ -17,6 +17,7 @@ import (
 const maxSong = 128 << 20
 
 type song struct {
+	YouTubeID  string `json:"youtubeId,omitempty"`
 	Title      string `json:"title"`
 	Artist     string `json:"artist"`
 	PositionMS int64  `json:"positionMs"`
@@ -33,7 +34,7 @@ func canPlayTune(p permissions) bool { return p.Files && p.Controls }
 
 func (st state) tune(id string) (tuneOffer, bool) {
 	offer, ok := st.Tunes[id]
-	return offer, ok && canPlayTune(st.permissions) && time.Now().Unix() < offer.Expires
+	return offer, ok && offer.Item.Tune != nil && (offer.Item.Tune.YouTubeID == "" || st.Music) && canPlayTune(st.permissions) && time.Now().Unix() < offer.Expires
 }
 
 func (s Service) tunePath(id, key string) string {
@@ -93,8 +94,8 @@ func (s Service) pruneOffers(now int64) {
 }
 
 var (
-	noLocalSong = errors.New("play a local song in RyoTunes first")
-	songChanged = errors.New("the song changed or stopped")
+	noPlayableSong = errors.New("play a local or YouTube song in RyoTunes first")
+	songChanged    = errors.New("the song changed or stopped")
 )
 
 type playingSong struct {
@@ -108,16 +109,25 @@ func (s Service) playback(ctx context.Context) (playingSong, error) {
 	defer cancel()
 	data, err := s.Output(exec.CommandContext(ctx, "ryotunes-cli", "get_playback"), 64<<10)
 	var playback struct {
-		Now      struct{ VideoID, Title, Artists, StreamClient string }
+		Now struct {
+			VideoID, Title, Artists, StreamClient string
+			IsUpload                              bool
+		}
 		Paused   *bool
 		Position float64
 	}
-	if err != nil || json.Unmarshal(data, &playback) != nil || playback.Paused == nil || playback.Now.StreamClient != "local" || playback.Position < 0 || playback.Position > 1e8 {
-		return playingSong{}, noLocalSong
+	if err != nil || json.Unmarshal(data, &playback) != nil || playback.Paused == nil || playback.Now.IsUpload || playback.Position < 0 || playback.Position > 1e8 {
+		return playingSong{}, noPlayableSong
+	}
+	if playback.Now.StreamClient == "youtube" && youtubeID.MatchString(playback.Now.VideoID) {
+		return playingSong{song: song{
+			YouTubeID: playback.Now.VideoID, Title: musicLabel(playback.Now.Title, "RyoTunes"),
+			Artist: musicLabel(playback.Now.Artists, ""), PositionMS: millis(playback.Position),
+		}, path: playback.Now.VideoID, paused: *playback.Paused}, nil
 	}
 	path, ok := strings.CutPrefix(playback.Now.VideoID, "LOCAL:")
-	if !ok || !filepath.IsAbs(path) || filepath.Clean(path) != path {
-		return playingSong{}, noLocalSong
+	if playback.Now.StreamClient != "local" || !ok || !filepath.IsAbs(path) || filepath.Clean(path) != path {
+		return playingSong{}, noPlayableSong
 	}
 	label := func(text, fallback string) string {
 		text = strings.TrimSpace(text)
@@ -165,12 +175,15 @@ func (s Service) sendTune(st state, id string) (transfer, error) {
 	}
 	current, err := s.playback(ctx)
 	if err != nil || current.paused {
-		return transfer{}, noLocalSong
+		return transfer{}, noPlayableSong
+	}
+	if current.YouTubeID != "" {
+		return s.offerTune(st, id, current, transfer{ID: newID(), Name: "RyoTunes"})
 	}
 	ext := strings.ToLower(filepath.Ext(current.path))
 	f, err := os.OpenFile(current.path, os.O_RDONLY|syscall.O_NOFOLLOW|syscall.O_NONBLOCK, 0)
 	if err != nil {
-		return transfer{}, noLocalSong
+		return transfer{}, noPlayableSong
 	}
 	defer f.Close()
 	info, err := f.Stat()
@@ -200,8 +213,15 @@ func (s Service) sendTune(st state, id string) (transfer, error) {
 	if err != nil {
 		return transfer{}, errors.New("could not prepare this song")
 	}
-	err = s.change(func(next *state) error {
-		if !canPlayTune(next.permissions) || next.Keys[id] != st.Keys[id] || !s.unlocked(ctx) {
+	item.ID = key
+	item.Name = "RyoTunes" + ext
+	return s.offerTune(st, id, current, item)
+}
+
+func (s Service) offerTune(st state, id string, current playingSong, item transfer) (transfer, error) {
+	ctx := context.Background()
+	err := s.change(func(next *state) error {
+		if (current.YouTubeID != "" && !next.Music) || !canPlayTune(next.permissions) || next.Keys[id] != st.Keys[id] || !s.unlocked(ctx) {
 			return os.ErrPermission
 		}
 		latest, err := s.playback(ctx)
@@ -212,14 +232,12 @@ func (s Service) sendTune(st state, id string) (transfer, error) {
 			next.Tunes = make(map[string]tuneOffer)
 		}
 		s.clearTune(next, id)
-		item.ID = key
-		item.Name = "RyoTunes" + ext
 		item.Tune = &latest.song
 		next.Tunes[id] = tuneOffer{Item: item, Track: hash(current.path), Expires: time.Now().Add(5 * time.Minute).Unix()}
 		return nil
 	})
 	if err != nil {
-		_ = os.Remove(s.tunePath(id, key))
+		_ = os.Remove(s.tunePath(id, item.ID))
 		return transfer{}, err
 	}
 	return item, nil

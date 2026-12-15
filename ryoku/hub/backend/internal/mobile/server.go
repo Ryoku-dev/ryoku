@@ -231,6 +231,8 @@ func (s Service) handler() http.Handler {
 	secure("GET /v1/music/levels", music, tunes.levels)
 	secure("GET /v1/music/art/{id}", music, unlocked(tunes.art))
 	secure("GET /v1/music/{section}", music, unlocked(tunes.browse))
+	secure("POST /v1/music/continue", musicControls, unlocked(tunes.resume))
+	secure("GET /v1/music/download/{id}", musicFiles, unlocked(tunes.download))
 	secure("POST /v1/music/play", musicControls, unlocked(tunes.play))
 	secure("POST /v1/music/control", musicControls, unlocked(tunes.control))
 	secure("POST /v1/capture/{id}", files, unlocked(s.capture))

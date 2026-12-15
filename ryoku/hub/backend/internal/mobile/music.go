@@ -35,16 +35,20 @@ func newMusicBridge(s Service) *musicBridge {
 
 var errMusicUnavailable = errors.New("RyoTunes unavailable")
 
-// Speak the same NDJSON protocol as ryotunes-cli without putting file paths
-// or playlist continuation tokens in process arguments.
-func tunesCall(ctx context.Context, method string, params, result any) error {
+func tunesSocket() string {
 	dir := filepath.Join(os.Getenv("XDG_RUNTIME_DIR"), "ryotunes")
 	if !filepath.IsAbs(dir) {
 		dir = filepath.Join("/tmp", "ryotunes-"+strconv.Itoa(os.Getuid()))
 	}
+	return filepath.Join(dir, "ryotunesd.sock")
+}
+
+// Speak the same NDJSON protocol as ryotunes-cli without putting file paths
+// or playlist continuation tokens in process arguments.
+func tunesCall(ctx context.Context, method string, params, result any) error {
 	ctx, cancel := context.WithTimeout(ctx, 7*time.Second)
 	defer cancel()
-	conn, err := new(net.Dialer).DialContext(ctx, "unix", filepath.Join(dir, "ryotunesd.sock"))
+	conn, err := new(net.Dialer).DialContext(ctx, "unix", tunesSocket())
 	if err != nil {
 		return err
 	}
