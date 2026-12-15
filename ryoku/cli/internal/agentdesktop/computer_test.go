@@ -222,6 +222,10 @@ func TestSetupMergesJSON(t *testing.T) {
 }
 
 func TestJevCommandsMatchRules(t *testing.T) {
+	// "hop over to the third desktop" needs a workspace for Jev to pick
+	if _, ok := jevCommands["workspace 3"]; !ok {
+		t.Error("jev cannot choose a workspace")
+	}
 	for phrase := range jevCommands {
 		if rule, _, ok := findVoiceRule(phrase); !ok || rule.run == nil {
 			t.Errorf("jev command %q matches no voice rule", phrase)

@@ -70,6 +70,13 @@ var jevCommands = map[string]string{
 	"wifi on": "Turn Wi-Fi on", "wifi off": "Turn Wi-Fi off", "very quiet": "Make the sound very quiet",
 }
 
+// The grammar takes any workspace number; Jev can only pick one it is given.
+func init() {
+	for n := 1; n <= 9; n++ {
+		jevCommands[fmt.Sprintf("workspace %d", n)] = fmt.Sprintf("Go to desktop or workspace %d", n)
+	}
+}
+
 // jevKey reads the key only when one was saved, so a locked keyring never
 // prompts on an ordinary voice command.
 func jevKey(ctx context.Context) (string, error) {
