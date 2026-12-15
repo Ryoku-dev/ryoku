@@ -800,6 +800,15 @@ virtual pointer directly, once started with `CUA_DRIVER_RS_ENABLE_WAYLAND=1`.
 Those are Wayland protocols any client may use, so the opt-in above does not
 reach them.
 
+Orca's `orca computer` uses AT-SPI only on Wayland. It runs a control's own
+action, sets a field's value and inserts text into a field. It refuses
+keys, hotkeys, pointer clicks, scrolling and dragging, and any control that
+exposes no action, such as a GTK 4 check box. An agent in an Orca terminal
+gets the rest from Ryoku's tools once `ryoku agent setup <harness> --write`
+has registered them. In nested niri, Orca's runtime clicked Save, set the
+field and inserted text. Ryoku also clicked a drawing area, selected all,
+typed, pressed Enter and ticked the check box.
+
 ## Subshells, bar styles and the dock
 
 The daemon owns `shell.json`, so these verbs live on `ryoku-shell`, not `ryoku`.
