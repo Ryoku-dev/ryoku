@@ -712,6 +712,13 @@ For an operation marked `confirm`, present its preview to the user and pass
 selected provider, plays a matching track, and verifies playback. The same
 operation is available in Ryoni with the artist or song as one argument.
 
+Ryostore and Ryoport have no accessibility tree, so their work goes through
+their own tools. `store.categories` and `store.items <category>` say what the
+store offers and what is installed; `store.install` and `store.remove` need
+`--confirm`. `vm.list`, `ssh.list` and `containers.list` read Ryoport, and
+`vm.start`, `vm.stop` and `ssh.connect` need `--confirm`. The SSH and
+container lists leave out addresses, key files and mount paths.
+
 RyoManager answers questions and makes changes through `ryoku-manager` and Super+K.
 Try `ryoku agent search ryomanager`, then
 `ryoku agent run manager.status` or `ryoku agent run manager.processes memory`.
