@@ -688,36 +688,46 @@ func sentence(text string) string {
 }
 
 // ryoniAnswer hands the request to Ryoni's Controller and waits for its reply.
-func ryoniAnswer(ctx context.Context, result voiceResult, request string) voiceResult {
-	result.Operation = "ryoni.ask"
+// ryoniCall runs one request through Ryoni's engine; tests swap it.
+var ryoniCall = func(ctx context.Context, body any) (map[string]any, error) {
 	engine, err := exec.LookPath("ryoku-ryoni-engine")
 	if err != nil {
+		return nil, errNoRyoni
+	}
+	payload, _ := json.Marshal(body)
+	cmd := exec.CommandContext(ctx, engine, "rpc")
+	cmd.Stdin = strings.NewReader(string(payload))
+	var stderr strings.Builder
+	cmd.Stderr = &stderr
+	out, err := cmd.Output()
+	if err != nil {
+		if said := strings.TrimSpace(stderr.String()); said != "" {
+			return nil, errors.New(said)
+		}
+		return nil, err
+	}
+	reply := map[string]any{}
+	return reply, json.Unmarshal(out, &reply)
+}
+
+var (
+	errNoRyoni = errors.New("no Ryoni")
+	ryoniPoll  = 1200 * time.Millisecond
+)
+
+func ryoniAnswer(ctx context.Context, result voiceResult, request string) voiceResult {
+	result.Operation = "ryoni.ask"
+	started, err := ryoniCall(ctx, map[string]string{"op": "voice-ask", "text": request})
+	older := err != nil && strings.Contains(err.Error(), "Unknown Ryoni operation")
+	if older {
+		started, err = ryoniSend(ctx, request)
+	}
+	if errors.Is(err, errNoRyoni) {
 		result.Reply = "I didn't catch a command. Install Ryoni from Ryoku Settings › Ryoku apps to ask anything."
 		return result
 	}
-	rpc := func(body map[string]string) (map[string]any, error) {
-		payload, _ := json.Marshal(body)
-		cmd := exec.CommandContext(ctx, engine, "rpc")
-		cmd.Stdin = strings.NewReader(string(payload))
-		var stderr strings.Builder
-		cmd.Stderr = &stderr
-		out, err := cmd.Output()
-		if err != nil {
-			if said := strings.TrimSpace(stderr.String()); said != "" {
-				return nil, errors.New(said)
-			}
-			return nil, err
-		}
-		reply := map[string]any{}
-		return reply, json.Unmarshal(out, &reply)
-	}
-	started, err := rpc(map[string]string{"op": "voice-ask", "text": request})
 	if err != nil {
-		if strings.Contains(err.Error(), "Unknown Ryoni operation") {
-			result.Reply = "Update Ryoni to ask it by voice."
-		} else {
-			result.Reply = sentence(err.Error())
-		}
+		result.Reply = sentence(err.Error())
 		return result
 	}
 	thread, _ := started["threadId"].(string)
@@ -729,12 +739,13 @@ func ryoniAnswer(ctx context.Context, result voiceResult, request string) voiceR
 	}
 	deadline := time.Now().Add(3 * time.Minute)
 	for time.Now().Before(deadline) && ctx.Err() == nil {
-		time.Sleep(1200 * time.Millisecond)
-		state, err := rpc(map[string]string{"op": "voice-reply", "threadId": thread, "messageId": message})
-		if err != nil {
-			continue
+		time.Sleep(ryoniPoll)
+		answer := map[string]any{}
+		if older {
+			answer = ryoniOldReply(ctx, thread, message)
+		} else if state, err := ryoniCall(ctx, map[string]string{"op": "voice-reply", "threadId": thread, "messageId": message}); err == nil {
+			answer, _ = state["voiceReply"].(map[string]any)
 		}
-		answer, _ := state["voiceReply"].(map[string]any)
 		if done, _ := answer["done"].(bool); !done {
 			continue
 		}
@@ -742,6 +753,9 @@ func ryoniAnswer(ctx context.Context, result voiceResult, request string) voiceR
 		failed, _ := answer["failed"].(bool)
 		result.OK = !failed
 		result.Reply = strings.TrimSpace(text)
+		if older {
+			result.Reply = shortAnswer(result.Reply)
+		}
 		if result.Reply == "" {
 			result.Reply = "Ryoni finished. The answer is in Ryoni."
 		}
@@ -749,6 +763,116 @@ func ryoniAnswer(ctx context.Context, result voiceResult, request string) voiceR
 	}
 	result.Reply = "Ryoni is still working. The answer will be in Ryoni."
 	return result
+}
+
+// ryoniSend asks a Ryoni without voice-ask (0.1.12 and older) the way its
+// own window does: it adds a Voice conversation with a revision-checked
+// update, then sends to it.
+func ryoniSend(ctx context.Context, request string) (map[string]any, error) {
+	for range 3 {
+		snap, err := ryoniCall(ctx, map[string]string{"op": "get"})
+		if err != nil {
+			return nil, err
+		}
+		workspace, _ := snap["workspace"].(map[string]any)
+		bot, thread := voiceConversation(workspace)
+		if bot == "" {
+			return nil, errors.New("add a bot in Ryoni to ask it by voice")
+		}
+		if thread == "" {
+			thread = "voice-" + strconv.FormatInt(time.Now().UnixMilli(), 36)
+			threads, _ := workspace["threads"].([]any)
+			workspace["threads"] = append(threads, map[string]any{"id": thread, "botId": bot, "title": "Voice requests",
+				"messages": []any{}, "draft": "", "files": []any{}})
+			saved, err := ryoniCall(ctx, map[string]any{"op": "update", "revision": snap["revision"], "workspace": workspace})
+			if err != nil {
+				return nil, err
+			}
+			if conflict, _ := saved["conflict"].(bool); conflict {
+				continue
+			}
+		}
+		return ryoniCall(ctx, map[string]string{"op": "send", "botId": bot, "threadId": thread, "text": request})
+	}
+	return nil, errors.New("Ryoni kept changing; try again")
+}
+
+// voiceConversation picks the bot the owner last chose, as voice-ask does,
+// and its Voice conversation if it has one.
+func voiceConversation(workspace map[string]any) (bot, thread string) {
+	bots, _ := workspace["bots"].([]any)
+	usable := func(id string) bool {
+		for _, raw := range bots {
+			b, _ := raw.(map[string]any)
+			if paused, _ := b["paused"].(bool); b["id"] == id && id != "doctor" && !paused {
+				return true
+			}
+		}
+		return false
+	}
+	selected, _ := workspace["selectedBot"].(string)
+	for _, id := range []string{selected, "controller"} {
+		if usable(id) {
+			bot = id
+			break
+		}
+	}
+	for _, raw := range bots {
+		b, _ := raw.(map[string]any)
+		if id, _ := b["id"].(string); bot == "" && usable(id) {
+			bot = id
+		}
+	}
+	threads, _ := workspace["threads"].([]any)
+	for _, raw := range threads {
+		t, _ := raw.(map[string]any)
+		if t["botId"] == bot && t["title"] == "Voice requests" {
+			thread, _ = t["id"].(string)
+		}
+	}
+	return bot, thread
+}
+
+// ryoniOldReply reads the answer from the conversation itself.
+func ryoniOldReply(ctx context.Context, thread, message string) map[string]any {
+	snap, err := ryoniCall(ctx, map[string]string{"op": "get"})
+	if err != nil {
+		return nil
+	}
+	workspace, _ := snap["workspace"].(map[string]any)
+	threads, _ := workspace["threads"].([]any)
+	for _, raw := range threads {
+		t, _ := raw.(map[string]any)
+		messages, _ := t["messages"].([]any)
+		for _, m := range messages {
+			if m, _ := m.(map[string]any); t["id"] == thread && m["id"] == message {
+				return map[string]any{"done": true, "text": m["text"], "failed": m["failed"] == true}
+			}
+		}
+	}
+	active, _ := snap["active"].([]any)
+	if slices.Contains(active, any(thread)) {
+		return map[string]any{"done": false}
+	}
+	return map[string]any{"done": true, "failed": true, "text": "Ryoni stopped before it answered."}
+}
+
+// shortAnswer keeps an answer card-sized. Ryoni before voice-ask was not told
+// to answer briefly; the whole answer stays in Ryoni.
+func shortAnswer(text string) string {
+	first, rest, _ := strings.Cut(strings.TrimSpace(text), "\n\n")
+	first = strings.NewReplacer("**", "", "__", "", "`", "", "## ", "", "# ", "").Replace(strings.TrimSpace(first))
+	if len(first) > 280 {
+		cut := strings.LastIndexAny(first[:280], ".!?")
+		if cut < 80 {
+			cut = strings.LastIndex(first[:280], " ")
+		}
+		first, rest = strings.ToValidUTF8(first[:cut+1], ""), "more"
+	}
+	if rest != "" {
+		first += " The rest is in Ryoni."
+	}
+	return first
 }
 
 func voiceAsksRyoni() bool {

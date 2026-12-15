@@ -140,7 +140,11 @@ TypeSafe key in the keyring (`ryoku agent key set typesafe --ask`), the Jev
 decision model then matches other ways of saying a command, or picks the
 focused window's control, in well under a second. Anything left goes to the
 Ryoni bot the owner last used, through the engine's `voice-ask` operation, when
-`ask_ryoni` is on. Commands spoken by the owner run without the computer-use
+`ask_ryoni` is on. A Ryoni without that operation (0.1.12 and older) gets the
+question the way its own window sends one. A revision-checked `update` adds a
+"Voice requests" conversation, `send` asks there, and the answer is read back with
+`get`. That Ryoni was never asked to answer briefly, so the card shows only the
+first paragraph. Commands spoken by the owner run without the computer-use
 opt-in, since the owner is the one asking.
 
 A control with no name to say can be reached by number. "Show numbers" puts a
