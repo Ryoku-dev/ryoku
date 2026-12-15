@@ -127,6 +127,12 @@ func TestMusicDownloadIsScopedToCompletedAudio(t *testing.T) {
 	if f.expect(200, token, "GET", pathAPI, "") != "RIFF1234WAVEtest" {
 		t.Fatal("wrong bytes")
 	}
+	if code, data := f.request(token, "GET", pathAPI, nil, map[string]string{"Range": "bytes=8-11"}); code != 206 || data != "WAVE" {
+		t.Fatalf("seek returned %d %q", code, data)
+	}
+	if code, _ := f.request(token, "GET", pathAPI, nil, map[string]string{"Range": "bytes=29-"}); code != 416 {
+		t.Fatalf("out of range seek returned %d", code)
+	}
 	body := `{"copyId":"` + item.CopyID + `","positionMs":20750}`
 	f.expect(404, other, "POST", "music/continue", body)
 	f.expect(200, token, "POST", "music/continue", body)

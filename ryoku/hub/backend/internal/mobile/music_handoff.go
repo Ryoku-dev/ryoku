@@ -84,8 +84,7 @@ func (m *musicBridge) download(w http.ResponseWriter, r *http.Request, st state,
 		return
 	}
 	w.Header().Set("Content-Type", "application/octet-stream")
-	w.Header().Set("Content-Length", strconv.FormatInt(audio.size, 10))
-	_, _ = io.CopyN(w, audio.File, audio.size)
+	http.ServeContent(w, r, "", time.Time{}, io.NewSectionReader(audio.File, 0, audio.size))
 }
 
 func (m *musicBridge) resume(w http.ResponseWriter, r *http.Request, st state, id string) {
