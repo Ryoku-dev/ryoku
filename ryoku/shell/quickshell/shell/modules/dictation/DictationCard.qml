@@ -17,17 +17,30 @@ Item {
     property real levelDb: -120
     property string modelName: ""
     property string errorText: ""
-    implicitHeight: Math.ceil((root.failed ? Math.max(120, proofLabel.implicitHeight + 56) : 120) * root.s)
+    property bool control: false
+    property bool working: false
+    property string heard: ""
+    property string reply: ""
+    property bool replyOk: false
+    readonly property bool answered: reply !== "" && !live && !working
+    readonly property bool wraps: failed || answered || working
+    implicitHeight: Math.ceil((wraps ? Math.max(120, proofLabel.implicitHeight + 56) : 120) * root.s)
 
     readonly property string word: offNote ? I18n.tr("Dictation is off")
+        : answered ? (replyOk ? I18n.tr("Done") : I18n.tr("Voice command"))
+        : working ? I18n.tr("Working on it")
         : failed ? I18n.tr("Dictation failed")
         : loading ? I18n.tr("Preparing the model")
+        : live && control ? I18n.tr("Listening for a command")
         : live ? I18n.tr("Listening")
         : state === "inserting" ? I18n.tr("Typing")
         : busy ? I18n.tr("Transcribing") : I18n.tr("Ready")
     readonly property string proof: offNote ? ""
+        : answered ? reply
+        : working ? "\u201c" + heard + "\u201d"
         : failed ? (errorText || I18n.tr("Open Voice typing in Settings"))
         : loading ? modelName
+        : live && control ? I18n.tr("Say a command, then Super+` to stop")
         : live ? I18n.tr("Speak, then Super+` to stop")
         : busy ? I18n.tr("Turning speech into text") : ""
 
@@ -43,7 +56,8 @@ Item {
             id: claim
             x: 16
             y: 16
-            tone: root.failed ? "failed" : root.live ? "alive"
+            tone: root.answered ? "idle" : root.working ? "becoming"
+                : root.failed ? "failed" : root.live ? "alive"
                 : root.busy || root.loading ? "becoming" : "idle"
             text: root.word
         }
@@ -52,7 +66,7 @@ Item {
             anchors.rightMargin: 16
             y: 16
             active: visible
-            visible: !root.live && (root.busy || root.loading)
+            visible: !root.live && !root.answered && (root.busy || root.loading || root.working)
         }
         L.Label {
             id: proofLabel
@@ -63,15 +77,16 @@ Item {
             text: root.proof
             typeRole: "detail"
             inkRole: "fg2"
-            wrapMode: root.failed ? Text.Wrap : Text.NoWrap
-            elide: root.failed ? Text.ElideNone : Text.ElideRight
+            wrapMode: root.wraps ? Text.Wrap : Text.NoWrap
+            elide: Text.ElideRight
+            maximumLineCount: root.wraps ? 6 : 1
         }
         EngravedLevel {
             x: 16
             y: 68
             width: parent.width - 96
             height: 32
-            visible: !root.offNote && !root.loading && !root.failed
+            visible: !root.offNote && !root.loading && !root.failed && !root.working && !root.answered
             levels: root.levels
             live: root.live
         }

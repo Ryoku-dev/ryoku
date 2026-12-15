@@ -149,6 +149,8 @@ type daemon struct {
 	dictConn        *dictateConn       // one-shot commands to ryoku-dictate
 	dictateMu       sync.Mutex         // guards dictFrame
 	dictFrame       dictationFrame     // last frame seen from ryoku-dictate
+	voiceCapture    atomic.Bool        // the running capture is a Super+` voice command
+	voiceTurn       atomic.Int64       // bumps per recording, so a late reply never lands on a newer one
 	prompter        *prompter          // GNOME keyring system prompter (nil when unavailable)
 	updatePrompt    *updatePromptState // CLI confirmation card (nil until startUpdatePrompt)
 	wmc             *wm.Client         // sole path to the compositor

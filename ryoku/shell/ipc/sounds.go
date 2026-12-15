@@ -14,13 +14,14 @@ import (
 )
 
 // sounds plays the event cues the shell owns: notifications, power plug and
-// unplug, low and full battery, devices coming and going, the screenshot shutter
-// and output volume changes. The built-in clips are OGA files from the
-// freedesktop sound theme, embedded in the daemon so playback needs no install
-// path. The `sounds` key in shell.json turns cues on or off one by one, swaps any
-// cue for the user's own file and sets one volume for all of them. Every failure
-// mode is silent: a missing player, an unwritable cache or a vanished custom file
-// falls back or drops the cue rather than disturbing the caller.
+// unplug, low and full battery, devices coming and going, the screenshot shutter,
+// output volume changes, and voice listening starting and stopping. The built-in
+// clips are OGA files embedded in the daemon, so playback needs no install path:
+// most come from the freedesktop sound theme, the two voice tones from ffmpeg sine
+// generators. The `sounds` key in shell.json turns cues on or off one by one,
+// swaps any cue for the user's own file and sets one volume for all of them.
+// Every failure mode is silent: a missing player, an unwritable cache or a
+// vanished custom file falls back or drops the cue rather than disturbing the caller.
 
 //go:embed assets/*.oga
 var soundAssets embed.FS
@@ -36,6 +37,8 @@ const (
 	soundDeviceRemoved        = "device-removed"
 	soundShutter              = "shutter"
 	soundVolumeChange         = "volume-change"
+	soundVoiceStart           = "voice-start"
+	soundVoiceStop            = "voice-stop"
 )
 
 // soundEvent is one cue's setting: whether it plays, and the user's own file to
@@ -59,6 +62,8 @@ type soundEvents struct {
 	DeviceRemoved        soundEvent `json:"device-removed"`
 	Shutter              soundEvent `json:"shutter"`
 	VolumeChange         soundEvent `json:"volume-change"`
+	VoiceStart           soundEvent `json:"voice-start"`
+	VoiceStop            soundEvent `json:"voice-stop"`
 }
 
 type soundsSettings struct {
@@ -78,6 +83,7 @@ func defaultSoundsSettings() soundsSettings {
 			PowerPlug: on, PowerUnplug: on, BatteryLow: on, BatteryFull: on,
 			DeviceAdded: off, DeviceRemoved: off,
 			Shutter: on, VolumeChange: on,
+			VoiceStart: on, VoiceStop: on,
 		},
 	}
 }
@@ -105,6 +111,10 @@ func (e *soundEvents) event(name string) *soundEvent {
 		return &e.Shutter
 	case soundVolumeChange:
 		return &e.VolumeChange
+	case soundVoiceStart:
+		return &e.VoiceStart
+	case soundVoiceStop:
+		return &e.VoiceStop
 	}
 	return nil
 }
@@ -112,7 +122,7 @@ func (e *soundEvents) event(name string) *soundEvent {
 var soundNames = []string{
 	soundNotification, soundNotificationCritical, soundPowerPlug, soundPowerUnplug,
 	soundBatteryLow, soundBatteryFull, soundDeviceAdded, soundDeviceRemoved,
-	soundShutter, soundVolumeChange,
+	soundShutter, soundVolumeChange, soundVoiceStart, soundVoiceStop,
 }
 
 // soundFileExts are the containers pw-play and paplay both decode through

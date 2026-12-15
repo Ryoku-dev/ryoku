@@ -2,6 +2,7 @@ package main
 
 import (
 	"bufio"
+	"context"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -49,6 +50,12 @@ type dictationFrame struct {
 	Mode            string `json:"mode,omitempty"`
 	Language        string `json:"language,omitempty"`
 	GPU             string `json:"gpu,omitempty"`
+	// voice control: Action is "control" while Super+` listens for a command,
+	// then Working holds the card open until Ryoku's Reply arrives
+	Action  string `json:"action,omitempty"`
+	Working bool   `json:"working,omitempty"`
+	Reply   string `json:"reply,omitempty"`
+	ReplyOK bool   `json:"replyOk,omitempty"`
 }
 
 type dictateConn struct {
@@ -247,7 +254,7 @@ func (d *daemon) dictateStatus() (any, error) {
 		}
 		switch key {
 		case "state":
-			frame.State = value
+			d.enterState(&frame, value)
 		case "model":
 			frame.Model = value
 		case "backend":
@@ -266,6 +273,37 @@ func (d *daemon) dictateStatus() (any, error) {
 	}
 	d.publishDictation(frame)
 	return frame, nil
+}
+
+// enterState moves the frame to the daemon's new state, from the event stream
+// or a status pull, whichever sees it first: it plays the listening tones and
+// clears what belonged to the last recording.
+func (d *daemon) enterState(frame *dictationFrame, value string) {
+	before := frame.State
+	frame.State = value
+	if value == before {
+		return
+	}
+	if value == "recording" {
+		d.playSound(soundVoiceStart)
+		frame.Level, frame.Peak, frame.Text, frame.Error = 0, 0, "", ""
+		frame.Notice, frame.AttentionMs = "", 0
+		frame.Action, frame.Working, frame.Reply, frame.ReplyOK = "", false, "", false
+		if d.voiceCapture.Load() {
+			frame.Action = "control"
+		}
+		d.voiceTurn.Add(1)
+		return
+	}
+	if before == "recording" {
+		d.playSound(soundVoiceStop)
+	}
+	// a capture that ends without words; a reconnect's idle greeting comes
+	// before the tap's capture starts and must not clear it
+	ending := before == "recording" || before == "transcribing" || before == "loading"
+	if (value == "idle" || value == "error") && ending && d.voiceCapture.Swap(false) {
+		frame.Working = false
+	}
 }
 
 func (d *daemon) currentDictation() dictationFrame {
@@ -354,12 +392,10 @@ func (d *daemon) streamDictation(conn net.Conn) {
 		frame := d.currentDictation()
 		switch key {
 		case "state":
-			frame.State = value
 			if value == "recording" {
 				recordingAt = time.Now()
-				frame.Level, frame.Peak, frame.Text, frame.Error = 0, 0, "", ""
-				frame.Notice, frame.AttentionMs = "", 0
 			}
+			d.enterState(&frame, value)
 			d.publishDictation(frame)
 		case "level":
 			fields := strings.Fields(value)
@@ -374,6 +410,10 @@ func (d *daemon) streamDictation(conn net.Conn) {
 		case "final":
 			frame.Text = unescapeDictation(value)
 			frame.Elapsed = 0
+			if d.voiceCapture.Swap(false) && strings.TrimSpace(frame.Text) != "" {
+				frame.Working = true
+				go d.runVoiceCommand(d.voiceTurn.Load(), frame.Text)
+			}
 			d.publishDictation(frame)
 		case "took":
 			frame.TookMs, _ = strconv.ParseInt(value, 10, 64)
@@ -424,21 +464,51 @@ func unescapeDictation(text string) string {
 	return out.String()
 }
 
-// The saved opt-in is independent of whether the on-demand engine is running.
-func (d *daemon) dictationEnabled() bool {
+// dictationSetting is the last value of one key in dictation.conf.
+func dictationSetting(name string) string {
 	body, err := os.ReadFile(filepath.Join(ryokuConfigDir(), "dictation.conf"))
 	if err != nil {
-		return false
+		return ""
 	}
-	enabled := false
+	found := ""
 	for _, line := range strings.Split(string(body), "\n") {
 		key, value, ok := strings.Cut(line, "=")
-		if ok && strings.TrimSpace(key) == "enabled" {
-			value = strings.TrimSpace(value)
-			enabled = value == "true" || value == "1" || value == "yes" || value == "on"
+		if ok && strings.TrimSpace(key) == name {
+			found = strings.TrimSpace(value)
 		}
 	}
-	return enabled
+	return found
+}
+
+// The saved opt-in is independent of whether the on-demand engine is running.
+func (d *daemon) dictationEnabled() bool {
+	value := dictationSetting("enabled")
+	return value == "true" || value == "1" || value == "yes" || value == "on"
+}
+
+// voiceCommand runs what was said through `ryoku agent voice`, which owns the
+// grammar, the TypeSafe and Ryoni fallbacks, and the desktop actions.
+var voiceCommand = func(ctx context.Context, text string) ([]byte, error) {
+	return exec.CommandContext(ctx, "ryoku", "agent", "voice", "--json", "--", text).Output()
+}
+
+func (d *daemon) runVoiceCommand(turn int64, text string) {
+	ctx, cancel := context.WithTimeout(context.Background(), 4*time.Minute)
+	defer cancel()
+	var result struct {
+		Reply string `json:"reply"`
+		OK    bool   `json:"ok"`
+	}
+	out, err := voiceCommand(ctx, text)
+	if err != nil || json.Unmarshal(out, &result) != nil || result.Reply == "" {
+		result.Reply, result.OK = "Ryoku could not run that.", false
+	}
+	if d.voiceTurn.Load() != turn {
+		return
+	}
+	frame := d.currentDictation()
+	frame.Working, frame.Reply, frame.ReplyOK = false, result.Reply, result.OK
+	d.publishDictation(frame)
 }
 
 func (d *daemon) refreshDictationEnabled() bool {
@@ -470,14 +540,25 @@ func (d *daemon) voice() string {
 		_, err = d.dictateStatus()
 	}
 	state := d.currentDictation().State
+	// dictation.conf action=control makes the tap listen for a command
+	// instead of typing; only a capture this tap started runs as one
 	var command string
-	if state == "recording" {
+	switch {
+	case state == "recording" && d.voiceCapture.Load():
+		command = "stop capture"
+	case state == "recording":
 		command = "stop"
-	} else {
+	case dictationSetting("action") == "control":
+		command = "start capture"
+		d.voiceCapture.Store(true)
+	default:
 		command = "start"
 	}
 	if err == nil {
 		_, err = d.dictateCommand(command)
+	}
+	if err != nil && command == "start capture" {
+		d.voiceCapture.Store(false)
 	}
 	if err != nil {
 		log.Printf("ryoku-shell: dictation %s: %v", command, err)
@@ -487,7 +568,7 @@ func (d *daemon) voice() string {
 		d.publishDictation(frame)
 		return "ok"
 	}
-	if command == "start" && d.currentDictation().State != "recording" {
+	if strings.HasPrefix(command, "start") && d.currentDictation().State != "recording" {
 		// The event connection had not caught the transition yet (it is a long
 		// lived connection that can be mid-reconnect); pull the state so the
 		// card appears with the first syllable rather than a second later.

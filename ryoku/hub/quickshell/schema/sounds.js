@@ -8,6 +8,7 @@ var sections = [
     { id: "notifications", title: "Notifications" },
     { id: "power", title: "Power and battery" },
     { id: "devices", title: "Devices and screenshots" },
+    { id: "voice", title: "Voice" },
     { id: "volume-keys", title: "Volume keys" },
     { id: "key-sounds", title: "Key sounds", missing: "Key sounds need a window manager with a key sound engine." }
 ];
@@ -72,6 +73,12 @@ var rows = [
     cue("volume-change", "devices", "Volume change", "Volume change sound",
         "A tick when the volume keys change the volume",
         ["volume keys", "tick", "click", "feedback"], true),
+    cue("voice-start", "voice", "Listening starts", "Listening starts sound",
+        "A rising tone when Super+` starts listening",
+        ["dictation", "voice typing", "voice control", "microphone", "chime"], true),
+    cue("voice-stop", "voice", "Listening stops", "Listening stops sound",
+        "A falling tone when listening stops and Ryoku works on what you said",
+        ["dictation", "voice typing", "voice control", "microphone", "chime"], true),
 
     { id: "keysounds-more", section: "key-sounds", label: "Find more sound profiles", roster: "sounds",
       detail: "Mechvibes sound packs you can add as profiles",

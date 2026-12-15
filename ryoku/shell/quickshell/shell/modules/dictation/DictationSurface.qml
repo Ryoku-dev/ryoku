@@ -79,6 +79,11 @@ PanelWindow {
             levels: Dictation.levels
             levelDb: Dictation.decibels
             modelName: Dictation.modelName
+            control: Dictation.control
+            working: Dictation.working
+            heard: Dictation.heard
+            reply: Dictation.showingReply ? Dictation.reply : ""
+            replyOk: Dictation.frame.replyOk === true
         }
     }
 }

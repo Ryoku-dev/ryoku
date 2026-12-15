@@ -16,13 +16,19 @@ Singleton {
     property string attentionReason: ""
     property bool showingOff: false
     property bool melting: false
+    property bool showingReply: false
 
     readonly property string state: frame.state || "idle"
     readonly property bool live: state === "recording"
     readonly property bool busy: live || state === "transcribing" || state === "inserting"
     readonly property bool loading: state === "loading"
     readonly property bool failed: state === "error"
-    readonly property bool present: busy || loading || failed || showingOff
+    // voice control: Super+` listens for a command, Ryoku works on it, then answers
+    readonly property bool control: frame.action === "control"
+    readonly property bool working: frame.working === true
+    readonly property string heard: String(frame.text || "")
+    readonly property string reply: String(frame.reply || "")
+    readonly property bool present: busy || loading || failed || showingOff || working || showingReply
     readonly property bool active: present || melting
     readonly property string modelName: String(frame.model || "").split("/").pop()
     readonly property real decibels: 20 * Math.log10(Math.max(0.000001, Number(frame.level || 0)))
@@ -71,6 +77,17 @@ Singleton {
         id: melt
         interval: 240
         onTriggered: root.melting = false
+    }
+    // long enough to read the answer, and no longer
+    Timer {
+        id: replyShown
+        interval: Math.min(9000, 2600 + 55 * root.reply.length)
+        onTriggered: root.showingReply = false
+    }
+    onReplyChanged: {
+        root.showingReply = root.reply !== "";
+        if (root.showingReply)
+            replyShown.restart();
     }
     Timer {
         id: refusal

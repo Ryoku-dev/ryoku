@@ -2,6 +2,7 @@ package main
 
 import (
 	"bufio"
+	"context"
 	"encoding/json"
 	"net"
 	"os"
@@ -75,13 +76,13 @@ func fakeDictateServer(t *testing.T) (commands chan string, broadcast func(strin
 						current := state
 						mu.Unlock()
 						_, _ = conn.Write([]byte("state " + current + "\nenabled true\nlimit 120\nend\n"))
-					case "start":
+					case "start", "start capture":
 						mu.Lock()
 						state = "recording"
 						mu.Unlock()
 						broadcast("state recording")
 						_, _ = conn.Write([]byte("ok\n"))
-					case "stop":
+					case "stop", "stop capture":
 						mu.Lock()
 						state = "idle"
 						mu.Unlock()
@@ -498,4 +499,61 @@ func TestDictationDoesNotTreatAStaleSocketAsReady(t *testing.T) {
 	if err := (&daemon{}).ensureDictate(); err == nil {
 		t.Fatal("an abandoned socket suppressed service startup")
 	}
+}
+
+// With action=control the tap listens without typing, and what was heard runs
+// as a voice command whose answer reaches the card.
+func TestVoiceControlRunsWhatWasHeard(t *testing.T) {
+	commands, _ := fakeDictateServer(t)
+	conf := filepath.Join(os.Getenv("XDG_CONFIG_HOME"), "ryoku", "dictation.conf")
+	if err := os.WriteFile(conf, []byte("enabled=true\naction=control\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	heard := make(chan string, 1)
+	original := voiceCommand
+	t.Cleanup(func() { voiceCommand = original })
+	voiceCommand = func(_ context.Context, text string) ([]byte, error) {
+		heard <- text
+		return []byte(`{"heard":"x","reply":"Volume 60%","ok":true}`), nil
+	}
+
+	d := &daemon{sup: map[string]bool{"shell": true}, activeMon: "DP-1", quit: make(chan struct{})}
+	t.Cleanup(func() { close(d.quit) })
+	d.startDictation()
+	if got := d.dispatch("voice"); got != "ok" {
+		t.Fatalf("dispatch(voice) = %q", got)
+	}
+	deadline := time.Now().Add(3 * time.Second)
+	for time.Now().Before(deadline) && readFrame(t, d).State != "recording" {
+		time.Sleep(10 * time.Millisecond)
+	}
+	if frame := readFrame(t, d); frame.State != "recording" || frame.Action != "control" {
+		t.Fatalf("listening frame = %+v", frame)
+	}
+	d.dispatch("voice")
+	for sent := ""; sent != "stop capture"; {
+		select {
+		case sent = <-commands:
+			if sent == "start" || sent == "stop" {
+				t.Fatalf("voice control sent dictation command %q", sent)
+			}
+		case <-time.After(3 * time.Second):
+			t.Fatal("the second tap never stopped the capture")
+		}
+	}
+	select {
+	case text := <-heard:
+		if text != "And so my fellow Americans" {
+			t.Fatalf("ran %q", text)
+		}
+	case <-time.After(3 * time.Second):
+		t.Fatal("what was heard never ran")
+	}
+	for time.Now().Before(deadline) {
+		if frame := readFrame(t, d); frame.Reply == "Volume 60%" && frame.ReplyOK && !frame.Working {
+			return
+		}
+		time.Sleep(10 * time.Millisecond)
+	}
+	t.Fatalf("the reply never reached the card: %+v", readFrame(t, d))
 }
