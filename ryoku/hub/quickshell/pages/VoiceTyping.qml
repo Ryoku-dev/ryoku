@@ -40,6 +40,22 @@ Item {
         : ""
 
     readonly property bool controlling: Changes.value({ store: "dictation", key: "action" }) === "control"
+    // the first-run guide stands in for the Voice rows until voice is on with
+    // a model; then the rows return and the state line says how to try it
+    readonly property bool guiding: root.loaded && !(root.installed && root.usable && root.store.enabled)
+    readonly property var mic: root.store ? root.store.mic : null
+    readonly property string micVerdict: root.mic && root.mic.verdict ? root.mic.verdict : ""
+    // one gold action in the guide, on the first step not done; a check that
+    // cannot run at all does not hold back turning voice on
+    readonly property bool micNext: root.usable && root.micVerdict !== "ok" && !(root.mic && root.mic.error)
+    readonly property string micText: !root.store ? ""
+        : root.store.micChecking ? I18n.tr("Listening for three seconds. Say a sentence.")
+        : !root.mic ? I18n.tr("Press Check and say a sentence, as you would to dictate.")
+        : root.mic.error ? root.mic.error
+        : root.micVerdict === "loud" ? I18n.tr("Too loud: the sound breaks up, so speech turns into noise. Turn it down, then check again.")
+        : root.micVerdict === "quiet" ? I18n.tr("Very quiet. Turn it up or move closer, then check again.")
+        : root.micVerdict === "silent" ? I18n.tr("Nothing came through. Unmute it, or choose another microphone under Microphone and behaviour.")
+        : I18n.tr("Clear. Your voice peaked at %1 dB.").arg(root.mic.peakDb)
     // the chord as words, or a plain name while the shortcuts are still loading or it is off
     readonly property string keyWords: root.keyText !== "" && !root.keyOff ? root.keyText : I18n.tr("the shortcut")
 
@@ -184,7 +200,7 @@ Item {
         schema: root.schema
         stateLine: root.stateLine
         bodies: ({ voice: root.loaded ? null : loadingBody })
-        slabBodies: ({ control: root.controlling ? examplesBody : null })
+        slabBodies: ({ voice: root.guiding ? guideBody : null, control: root.controlling ? examplesBody : null })
         footers: ({
             model: root.store && (root.store.notice !== "" || root.store.modelError !== "") ? modelFooter : null,
             microphone: root.store && root.store.mode === "paste" ? pasteNote : null
@@ -202,7 +218,8 @@ Item {
     readonly property var schema: {
         var rows = Schema.rows.filter(r => r.template !== true
             && (r.id !== "vt-install" || (root.loaded && !root.installed))
-            && (r.id !== "vt-remove" || root.installed)).map(function (r) {
+            && (r.id !== "vt-remove" || root.installed)
+            && !(root.guiding && ["vt-install", "vt-enabled", "vt-action", "vt-punctuation"].indexOf(r.id) >= 0)).map(function (r) {
                 // the switch names the real chord and the model; the choice says what the chosen one does
                 if (r.id === "vt-enabled")
                     return Object.assign({}, r, {
@@ -215,6 +232,8 @@ Item {
                             ? I18n.tr("What you say runs as a command. Say \u201ctype\u201d first to write words instead.")
                             : I18n.tr("What you say is written into the app in front, like dictation on a phone.")
                     });
+                if (r.id === "vt-mic-check" && (root.mic || root.store.micChecking))
+                    return Object.assign({}, r, { detail: root.micText });
                 return r;
             });
         if (root.store) {
@@ -243,7 +262,7 @@ Item {
     // each model row the catalogue reports takes the model control; the device
     // and behaviour rows are plain controls the frame draws itself
     readonly property var controls: {
-        var c = { "vt-install": installControl, "vt-source": sourceControl, "vt-remove": removeControl };
+        var c = { "vt-install": installControl, "vt-source": sourceControl, "vt-remove": removeControl, "vt-mic-check": micControl };
         if (root.store)
             root.store.models.forEach(m => c["model-" + m.id] = modelControl);
         c["model-custom"] = customControl;
@@ -456,6 +475,192 @@ Item {
                             }
                         }
                     }
+                }
+            }
+        }
+    }
+
+    // Check records three seconds and judges them; the fix moves the volume of
+    // the microphone voice typing uses, then checks again. Gold only as the
+    // guide's next step: in its row it is a row action like the others
+    Component {
+        id: micControl
+        Row {
+            property var row: null
+            property bool primary: false
+            function activate() {
+                root.store.checkMic();
+            }
+            spacing: LithicTokens.space.s2
+            Working {
+                anchors.verticalCenter: parent.verticalCenter
+                visible: root.store.micChecking
+                active: visible
+            }
+            Plaque {
+                visible: !root.store.micChecking && ["loud", "quiet", "silent"].indexOf(root.micVerdict) >= 0
+                kind: parent.primary ? "gold" : "line"
+                small: true
+                text: root.micVerdict === "loud" ? I18n.tr("Turn it down")
+                    : root.micVerdict === "quiet" ? I18n.tr("Turn it up") : I18n.tr("Unmute")
+                onClicked: root.store.fixMic()
+            }
+            Plaque {
+                visible: !root.store.micChecking
+                kind: parent.primary && !root.mic ? "gold" : "line"
+                small: true
+                glyph: "mic"
+                text: root.mic ? I18n.tr("Check again") : I18n.tr("Check")
+                onClicked: root.store.checkMic()
+            }
+        }
+    }
+
+    // the guide's steps in the order they have to happen; each reads the
+    // store, so a terminal or a download that finishes elsewhere ticks it off
+    Component {
+        id: guideBody
+        Column {
+            id: guide
+            readonly property var starter: root.store.modelFor("parakeet-110m")
+            spacing: LithicTokens.space.s4
+
+            component Step: Row {
+                id: step
+                property int n: 0
+                property string title: ""
+                property string detail: ""
+                property bool done: false
+                property bool ready: true
+                default property alias tools: tools.data
+                width: guide.width
+                spacing: LithicTokens.space.s3
+                Item {
+                    id: marker
+                    width: LithicTokens.size.iconPlaqueIcon
+                    height: stepTitle.implicitHeight
+                    Glyph {
+                        anchors.centerIn: parent
+                        visible: step.done
+                        name: "check"
+                        ink: Lithic.jade
+                    }
+                    Label {
+                        anchors.centerIn: parent
+                        visible: !step.done
+                        text: step.n
+                        typeRole: "label"
+                        numeric: true
+                        ink: step.ready ? Lithic.gold : Lithic.fg3
+                    }
+                }
+                Column {
+                    width: step.width - marker.width - step.spacing
+                    spacing: LithicTokens.space.s1
+                    Label {
+                        id: stepTitle
+                        text: step.title
+                        typeRole: "label"
+                        ink: step.ready || step.done ? Lithic.fg : Lithic.fg3
+                    }
+                    Label {
+                        width: parent.width
+                        visible: text !== ""
+                        text: step.detail
+                        typeRole: "detail"
+                        wrapMode: Text.Wrap
+                        elide: Text.ElideNone
+                    }
+                    Row {
+                        id: tools
+                        topPadding: LithicTokens.space.s1
+                        visible: step.ready && !step.done
+                        spacing: LithicTokens.space.s2
+                    }
+                }
+            }
+
+            Label {
+                text: I18n.tr("Get started")
+                typeRole: "title"
+            }
+            Step {
+                n: 1
+                title: I18n.tr("Install the voice engine")
+                done: root.installed
+                detail: root.installed ? "" : root.store.packageAvailable
+                    ? I18n.tr("Ryoku's own speech engine. It runs on this computer, so your voice never leaves it. A terminal asks for your password.")
+                    : root.store.packageReason
+                Plaque {
+                    visible: root.store.packageAvailable
+                    kind: "gold"
+                    small: true
+                    glyph: "download"
+                    text: I18n.tr("Install")
+                    onClicked: root.installEngine()
+                }
+            }
+            Step {
+                n: 2
+                title: I18n.tr("Download a speech model")
+                done: root.usable
+                ready: root.installed
+                detail: guide.starter ? I18n.tr("%1, %2. Quick and accurate for English. Models for other languages are under Engine and model.")
+                    .arg(I18n.tr(guide.starter.label)).arg(guide.starter.size) : ""
+                Plaque {
+                    visible: guide.starter !== null && root.store.downloading === ""
+                    kind: "gold"
+                    small: true
+                    glyph: guide.starter && guide.starter.installed ? "" : "download"
+                    text: guide.starter && guide.starter.installed ? I18n.tr("Use") : I18n.tr("Download")
+                    onClicked: root.choose("parakeet-110m")
+                }
+                Working {
+                    anchors.verticalCenter: parent.verticalCenter
+                    visible: root.store.downloading !== ""
+                    active: visible
+                }
+                Label {
+                    anchors.verticalCenter: parent.verticalCenter
+                    visible: root.store.downloading !== "" && root.store.percent >= 0
+                    text: Math.round(root.store.percent) + "%"
+                    typeRole: "label"
+                    inkRole: "fg2"
+                    numeric: true
+                }
+            }
+            Step {
+                n: 3
+                title: I18n.tr("Check your microphone")
+                done: root.micVerdict === "ok"
+                detail: root.micText
+                Loader {
+                    sourceComponent: micControl
+                    onLoaded: item.primary = Qt.binding(() => root.micNext)
+                }
+            }
+            Step {
+                n: 4
+                title: I18n.tr("Choose what your voice does")
+                done: root.store.enabled
+                ready: root.usable
+                detail: (root.controlling
+                    ? I18n.tr("Voice control runs what you say as a command, like \u201copen Firefox\u201d.")
+                    : I18n.tr("Speech to text writes what you say into the app in front."))
+                    + " " + I18n.tr("Then press %1 and speak.").arg(root.keyWords)
+                Segmented {
+                    model: [I18n.tr("Speech to text"), I18n.tr("Voice control")]
+                    currentIndex: root.controlling ? 1 : 0
+                    accessibleName: I18n.tr("Use your voice for")
+                    onActivated: index => Changes.set({ store: "dictation", key: "action" },
+                                                      index === 1 ? "control" : "type", "Use your voice for", "voice-typing")
+                }
+                Plaque {
+                    anchors.verticalCenter: parent.verticalCenter
+                    kind: root.micNext ? "line" : "gold"
+                    small: true
+                    text: I18n.tr("Turn on")
+                    onClicked: Changes.set({ store: "dictation", key: "enabled" }, true, "Use your voice", "voice-typing")
                 }
             }
         }

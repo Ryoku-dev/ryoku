@@ -319,6 +319,38 @@ QtObject {
         }, { timeout: 10000 });
     }
 
+    // ── the microphone check ─────────────────────────────────────────────────
+    // three seconds through `ryoku-hub dictation mic-check`: {verdict, peakDb,
+    // clipped}, or {error}. A loud microphone steps down 40, 25, 15 percent,
+    // since a boost the mixer merges into the volume can clip at any of them
+    property bool micChecking: false
+    property var mic: null
+    property int micStep: 0
+
+    function checkMic() {
+        if (store.micChecking)
+            return;
+        store.micChecking = true;
+        Changes.run(["ryoku-hub", "dictation", "mic-check"], function (ok, out, err) {
+            store.micChecking = false;
+            var r = null;
+            try {
+                r = ok ? JSON.parse(out) : null;
+            } catch (e) {}
+            store.mic = r && r.verdict ? r : { error: store.sentence(I18n.tr("The microphone could not be checked."), store.reason(err)) };
+        }, { timeout: 10000 });
+    }
+
+    function fixMic() {
+        var v = store.mic ? store.mic.verdict : "";
+        var src = store.source !== "" ? store.source : "@DEFAULT_SOURCE@";
+        var cmd = v === "loud" ? ["pactl", "set-source-volume", src, ["40%", "25%", "15%"][Math.min(2, store.micStep++)]]
+            : v === "quiet" ? ["pactl", "set-source-volume", src, "100%"]
+            : v === "silent" ? ["pactl", "set-source-mute", src, "0"] : null;
+        if (cmd)
+            Changes.run(cmd, function () { store.checkMic(); }, { timeout: 5000 });
+    }
+
     // ── the engine package ───────────────────────────────────────────────────
     // Installing and removing it asks for a password in a terminal, like every
     // other privileged Ryoku package operation.

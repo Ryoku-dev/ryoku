@@ -2,12 +2,15 @@ package main
 
 import (
 	"bufio"
+	"context"
 	"crypto/sha256"
+	"encoding/binary"
 	"encoding/hex"
 	"encoding/json"
 	"errors"
 	"fmt"
 	"io"
+	"math"
 	"net"
 	"net/http"
 	"os"
@@ -194,7 +197,7 @@ func dictationCatalogue() []dictationModel {
 
 func runDictation(args []string) error {
 	if len(args) == 0 {
-		return errors.New("dictation needs get|set|models|install|remove")
+		return errors.New("dictation needs get|set|models|install|remove|mic-check")
 	}
 	switch args[0] {
 	case "get":
@@ -216,6 +219,8 @@ func runDictation(args []string) error {
 			return errors.New("dictation remove needs a model id")
 		}
 		return dictationRemove(args[1])
+	case "mic-check":
+		return dictationMicCheck()
 	default:
 		return fmt.Errorf("unknown dictation command: %s", args[0])
 	}
@@ -358,6 +363,63 @@ func dictationEngineConfig(engine string) (backends, gpu, model string) {
 		}
 	}
 	return backends, "none", model
+}
+
+// dictationMicCheck records three seconds from the microphone voice typing
+// listens to and says whether speech would reach the engine. Nothing is kept.
+func dictationMicCheck() error {
+	args := []string{"--raw", "--rate", "16000", "--channels", "1", "--format", "s16"}
+	if source := dictationValues()["source"]; source != "" {
+		args = append(args, "--target", source)
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), 3*time.Second)
+	defer cancel()
+	out, err := exec.CommandContext(ctx, "pw-record", append(args, "-")...).Output()
+	if len(out) < 16000 {
+		if err == nil {
+			err = errors.New("no sound came back")
+		}
+		return fmt.Errorf("could not record from the microphone: %w", err)
+	}
+	return json.NewEncoder(os.Stdout).Encode(micLevel(out))
+}
+
+type micResult struct {
+	Verdict string  `json:"verdict"`
+	PeakDb  float64 `json:"peakDb"`
+	// percent of samples at full scale
+	Clipped float64 `json:"clipped"`
+}
+
+// micLevel judges raw 16-bit mono samples. Speech near a laptop peaks
+// around -20 to -6 dBFS. A boost of 60 dB clips on room noise alone, which
+// the engine hears as a roar and transcribes as nothing: that is "loud".
+func micLevel(raw []byte) micResult {
+	n := max(len(raw)/2, 1)
+	var peak, clipped int
+	var sum float64
+	for i := 0; i+1 < len(raw); i += 2 {
+		s := int(int16(binary.LittleEndian.Uint16(raw[i:])))
+		s = max(s, -s)
+		peak = max(peak, s)
+		if s >= 32700 {
+			clipped++
+		}
+		sum += float64(s) * float64(s)
+	}
+	r := micResult{Verdict: "ok", PeakDb: -96, Clipped: math.Round(1000*float64(clipped)/float64(n)) / 10}
+	if peak > 0 {
+		r.PeakDb = math.Round(200*math.Log10(float64(peak)/32768)) / 10
+	}
+	switch rms := math.Sqrt(sum/float64(n)) / 32768; {
+	case r.Clipped > 0.5 || rms > 0.25:
+		r.Verdict = "loud"
+	case r.PeakDb < -40:
+		r.Verdict = "silent"
+	case r.PeakDb < -20:
+		r.Verdict = "quiet"
+	}
+	return r
 }
 
 func dictationSources() []dictationSource {

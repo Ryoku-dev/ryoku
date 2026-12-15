@@ -2,9 +2,11 @@ package main
 
 import (
 	"crypto/sha256"
+	"encoding/binary"
 	"encoding/hex"
 	"encoding/json"
 	"io"
+	"math"
 	"net/http"
 	"net/http/httptest"
 	"os"
@@ -359,5 +361,35 @@ func TestDictationReportsAModelOutsideTheCatalogue(t *testing.T) {
 	set(`{"model":"` + catalogue + `"}`)
 	if state := read(); state.CustomModel != nil || state.Model != catalogue {
 		t.Fatalf("choosing a catalogue model kept the custom one: %+v model=%q", state.CustomModel, state.Model)
+	}
+}
+
+// The owner's laptop microphone, boosted 60 dB, clipped on room noise and
+// voice typing heard nothing; the first-run check must call that loud.
+func TestMicLevelVerdicts(t *testing.T) {
+	samples := func(f func(i int) float64) []byte {
+		raw := make([]byte, 2*16000)
+		for i := range 16000 {
+			binary.LittleEndian.PutUint16(raw[2*i:], uint16(int16(f(i)*32767)))
+		}
+		return raw
+	}
+	tone := func(a float64) func(int) float64 {
+		return func(i int) float64 { return a * math.Sin(float64(i)/5) }
+	}
+	roar := func(i int) float64 { return float64((i*7919)%2001-1000) / 1000 }
+	for _, c := range []struct {
+		name string
+		raw  []byte
+		want string
+	}{
+		{"nothing", samples(func(int) float64 { return 0 }), "silent"},
+		{"far away", samples(tone(0.05)), "quiet"},
+		{"speech", samples(tone(0.2)), "ok"},
+		{"boosted noise", samples(roar), "loud"},
+	} {
+		if got := micLevel(c.raw); got.Verdict != c.want {
+			t.Errorf("%s: got %+v, want %s", c.name, got, c.want)
+		}
 	}
 }

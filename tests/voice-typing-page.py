@@ -168,6 +168,33 @@ ShellRoot {
 '''
 
 
+# The first-run guide: it stands in for the Voice rows, its microphone check
+# runs the real backend against a recorder that only gives noise (as a laptop
+# microphone boosted 60 dB did), and it gives way once voice has a model.
+GUIDE_HARNESS = ROWS_HARNESS.split('      if (root.stage === 0 && root.page.loaded) {')[0] + '''      if (root.stage === 0 && root.page.loaded && root.shown("Get started")) {
+        if (root.shown("Use your voice")) { console.log("FAIL the guide and the Voice rows both show"); Qt.quit(); return; }
+        root.stage = 1;
+        root.page.store.checkMic();
+        return;
+      }
+      if (root.stage === 1 && root.shown("Turn it down")
+          && root.shown("Too loud: the sound breaks up, so speech turns into noise. Turn it down, then check again.")) {
+        var store = root.page.store;
+        store.models = store.models.map(m => Object.assign({}, m, { installed: true, path: "/m/" + m.id }));
+        store.model = "/m/parakeet-110m";
+        root.stage = 2;
+        return;
+      }
+      if (root.stage === 2 && !root.shown("Get started") && root.shown("Use your voice")) {
+        console.log("PASS voice guide");
+        Qt.quit();
+      }
+    }
+  }
+}
+'''
+
+
 class VoiceTypingPage(unittest.TestCase):
     def setUp(self):
         if not (BINARY and shutil.which('qs')):
@@ -192,6 +219,10 @@ class VoiceTypingPage(unittest.TestCase):
             '    print(json.dumps(snap))\n'
             'else: os.execv(' + repr(BINARY) + ',[' + repr(BINARY) + ']+sys.argv[1:])\n')
         backend.chmod(0o755)
+        # a test must never record the real microphone
+        recorder = bin_dir / 'pw-record'
+        recorder.write_text('#!/bin/sh\nhead -c 64000 /dev/urandom\n')
+        recorder.chmod(0o755)
         qml = root / 'harness.qml'
         qml.write_text(harness.replace('__PAGE__', json.dumps(PAGE)).replace('__SINGLETONS__', json.dumps(SINGLETONS)))
         env = dict(os.environ, QT_QPA_PLATFORM='offscreen',
@@ -207,6 +238,12 @@ class VoiceTypingPage(unittest.TestCase):
         with tempfile.TemporaryDirectory(prefix='ryoku-dictation-rows-') as directory:
             output, _ = self.run_page(ROWS_HARNESS, Path(directory))
             self.assertIn('PASS voice typing rows', output, output[-3000:])
+            self.assertNotIn('FAIL ', output, output[-3000:])
+
+    def test_guide_checks_the_microphone_and_gives_way(self):
+        with tempfile.TemporaryDirectory(prefix='ryoku-dictation-guide-') as directory:
+            output, _ = self.run_page(GUIDE_HARNESS, Path(directory))
+            self.assertIn('PASS voice guide', output, output[-3000:])
             self.assertNotIn('FAIL ', output, output[-3000:])
 
     def test_page_renders_the_backend_and_writes_back(self):

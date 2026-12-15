@@ -267,6 +267,7 @@ func TestVoiceFallsToTheOffNoteWithoutTheEngine(t *testing.T) {
 
 	calls := make(chan string, 4)
 	stubShellIpc(t, calls)
+	setup := stubVoiceSetup(t)
 
 	d := &daemon{sup: map[string]bool{"shell": true}, activeMon: "DP-1", quit: make(chan struct{})}
 	t.Cleanup(func() { close(d.quit) })
@@ -286,6 +287,20 @@ func TestVoiceFallsToTheOffNoteWithoutTheEngine(t *testing.T) {
 		t.Fatalf("a refused tap emitted shell IPC %q", got)
 	case <-time.After(300 * time.Millisecond):
 	}
+	select {
+	case <-setup:
+	default:
+		t.Fatal("a press with voice off did not open the voice guide")
+	}
+}
+
+// stubVoiceSetup records each time a press would open the voice guide.
+func stubVoiceSetup(t *testing.T) chan struct{} {
+	opened := make(chan struct{}, 4)
+	was := openVoiceSetup
+	openVoiceSetup = func(*daemon) { opened <- struct{}{} }
+	t.Cleanup(func() { openVoiceSetup = was })
+	return opened
 }
 
 // The card measures the recording against the engine's own automatic stop, so
@@ -501,6 +516,7 @@ func TestVoiceReportsServiceStartFailure(t *testing.T) {
 	if err := os.WriteFile(filepath.Join(dir, "ryoku", "dictation.conf"), []byte("enabled=true\n"), 0o600); err != nil {
 		t.Fatal(err)
 	}
+	setup := stubVoiceSetup(t)
 	failure := "engine executable unavailable"
 	if err := os.WriteFile(filepath.Join(dir, "ryoku-host"), []byte("#!/bin/sh\nprintf '%s\\n' '"+failure+"' >&2\nexit 1\n"), 0o700); err != nil {
 		t.Fatal(err)
@@ -512,6 +528,11 @@ func TestVoiceReportsServiceStartFailure(t *testing.T) {
 	frame := d.currentDictation()
 	if frame.State != "error" || !strings.Contains(frame.Error, failure) {
 		t.Fatalf("the voice card lost the startup failure: %+v", frame)
+	}
+	select {
+	case <-setup:
+	case <-time.After(time.Second):
+		t.Fatal("an engine that cannot start did not open the voice guide")
 	}
 }
 

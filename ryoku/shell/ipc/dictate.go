@@ -782,6 +782,11 @@ func (d *daemon) refreshDictationEnabled() bool {
 	return d.dictFrame.Enabled
 }
 
+// openVoiceSetup shows Settings > Voice and agents, whose guide walks a press
+// that found voice off or broken through the engine, a model and the
+// microphone, as a Mac asks to turn dictation on. Tests swap it.
+var openVoiceSetup = func(d *daemon) { d.hub([]string{"open", "voice-typing"}) }
+
 // voice is the Super+` tap. The card opens on the daemon's own "recording"
 // event, so a dictation started from the Hub shows the same surface as a tap.
 func (d *daemon) voice() string {
@@ -794,6 +799,7 @@ func (d *daemon) voice() string {
 			frame.Notice = "off"
 			frame.AttentionMs = time.Now().UnixMilli()
 		})
+		go openVoiceSetup(d)
 		return "ok"
 	}
 	err := d.ensureDictate()
@@ -831,6 +837,9 @@ func (d *daemon) voice() string {
 			frame.State = "error"
 			frame.Error = err.Error()
 		})
+		if strings.HasPrefix(command, "start") {
+			go openVoiceSetup(d)
+		}
 		return "ok"
 	}
 	if strings.HasPrefix(command, "start") && d.currentDictation().State != "recording" {
