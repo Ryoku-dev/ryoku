@@ -29,8 +29,6 @@ const (
 	jevSure     = 0.6
 )
 
-var jevAttrs = []string{"service", "ryoku-agent", "provider", "typesafe-jev"}
-
 type jevQuestion struct {
 	Type         string            `json:"type"`
 	Instructions string            `json:"instructions"`
@@ -91,13 +89,13 @@ func init() {
 	}
 }
 
-// jevKey reads the key only when one was saved, so a locked keyring never
+// providerKey reads a key only when one was saved, so a locked keyring never
 // prompts on an ordinary voice command.
-func jevKey(ctx context.Context) (string, error) {
-	if agentSetting("typesafe") != "true" {
+func providerKey(ctx context.Context, provider string) (string, error) {
+	if _, ok := keyProviders[provider]; !ok || agentSetting(provider) != "true" {
 		return "", os.ErrNotExist
 	}
-	cmd := exec.CommandContext(ctx, "secret-tool", append([]string{"lookup"}, jevAttrs...)...)
+	cmd := exec.CommandContext(ctx, "secret-tool", append([]string{"lookup"}, keyAttrs(provider)...)...)
 	cmd.WaitDelay = time.Second
 	out, err := cmd.Output()
 	key := strings.TrimSpace(string(out))
@@ -108,22 +106,25 @@ func jevKey(ctx context.Context) (string, error) {
 	return key, nil
 }
 
-func storeJevKey(ctx context.Context, key string) error {
+func jevKey(ctx context.Context) (string, error) { return providerKey(ctx, "typesafe") }
+
+func storeProviderKey(ctx context.Context, provider, key string) error {
 	key = strings.TrimSpace(key)
 	if key == "" || len(key) > 512 || strings.ContainsAny(key, " \t\r\n") {
 		return errors.New("that does not look like an API key")
 	}
-	cmd := exec.CommandContext(ctx, "secret-tool", append([]string{"store", "--label=Ryoku voice: TypeSafe Jev key"}, jevAttrs...)...)
+	label := "--label=Ryoku voice: " + keyProviders[provider].name + " key"
+	cmd := exec.CommandContext(ctx, "secret-tool", append([]string{"store", label}, keyAttrs(provider)...)...)
 	cmd.WaitDelay = time.Second
 	cmd.Stdin = strings.NewReader(key)
 	if out, err := cmd.CombinedOutput(); err != nil {
 		return fmt.Errorf("the keyring did not save the key; unlock it and try again (%s)", strings.TrimSpace(string(out)))
 	}
-	return setAgentSetting("typesafe", "true")
+	return setAgentSetting(provider, "true")
 }
 
-func clearJevKey(ctx context.Context) error {
-	cmd := exec.CommandContext(ctx, "secret-tool", append([]string{"clear"}, jevAttrs...)...)
+func clearProviderKey(ctx context.Context, provider string) error {
+	cmd := exec.CommandContext(ctx, "secret-tool", append([]string{"clear"}, keyAttrs(provider)...)...)
 	cmd.WaitDelay = time.Second
 	if err := cmd.Run(); err != nil {
 		var exit *exec.ExitError
@@ -131,7 +132,7 @@ func clearJevKey(ctx context.Context) error {
 			return errors.New("the keyring did not remove the key; unlock it and try again")
 		}
 	}
-	return setAgentSetting("typesafe", "false")
+	return setAgentSetting(provider, "false")
 }
 
 var jevURL = jevEndpoint
@@ -267,15 +268,11 @@ func boxSpot(box jevEdge, area image.Rectangle) screenSpot {
 // decideCommand asks Jev which known command a phrase the grammar missed
 // means, so "crank it up" runs "volume up". It returns "" when unsure.
 func decideCommand(ctx context.Context, heard string) string {
-	key, err := jevKey(ctx)
-	if err != nil {
-		return ""
-	}
 	commands := map[string]string{"none": "None of these, or the owner asked a question or something else"}
 	for phrase, meaning := range jevCommands {
 		commands[phrase] = meaning
 	}
-	answers, err := jevDecide(ctx, key, map[string]string{"said": heard}, map[string]jevQuestion{"command": {Type: "choice", Criteria: commands,
+	answers, err := decide(ctx, map[string]string{"said": heard}, map[string]jevQuestion{"command": {Type: "choice", Criteria: commands,
 		Instructions: "The owner said this to their computer. Which desktop command means the same thing?"}})
 	if err != nil {
 		return ""
@@ -287,15 +284,11 @@ func decideCommand(ctx context.Context, heard string) string {
 // matched their words. It runs only after an explicit "click", "press" or
 // "tap", so Jev chooses which control and never whether to press one.
 func decideControl(ctx context.Context, named string, snap uiSnapshot) (ref, label string) {
-	key, err := jevKey(ctx)
-	if err != nil {
-		return "", ""
-	}
 	controls, labels := controlCriteria(snap)
 	if len(controls) == 1 {
 		return "", ""
 	}
-	answers, err := jevDecide(ctx, key, map[string]string{"click": named, "app": snap.App, "window": snap.Window},
+	answers, err := decide(ctx, map[string]string{"click": named, "app": snap.App, "window": snap.Window},
 		map[string]jevQuestion{"control": {Type: "choice", Criteria: controls,
 			Instructions: "The owner asked to click the control they described. Which one is it?"}})
 	if err != nil {
@@ -359,27 +352,42 @@ func extent(snap uiSnapshot, els []uiElement) (x0, y0, x1, y1 int) {
 // runAgentKey is `ryoku agent key set|clear|status typesafe`. set reads the key
 // from stdin, or asks for it in a dialog with --ask, so it never sits in argv.
 func runAgentKey(args []string, in io.Reader, out io.Writer) error {
-	if len(args) < 1 || len(args) > 3 || (len(args) > 1 && args[1] != "typesafe") {
-		return errors.New("usage: ryoku agent key set|clear|status [typesafe] [--ask]")
+	usage := errors.New("usage: ryoku agent key set|clear|status [typesafe|openai|groq|xai|elevenlabs] [--ask]")
+	provider := "typesafe"
+	if len(args) > 1 {
+		provider = args[1]
+	}
+	who, ok := keyProviders[provider]
+	if len(args) == 2 && args[0] == "clear" && provider == "all" {
+		for name := range keyProviders {
+			if err := clearProviderKey(context.Background(), name); err != nil {
+				return err
+			}
+		}
+		_, err := fmt.Fprintln(out, "Removed every API key Ryoku kept.")
+		return err
+	}
+	if len(args) < 1 || len(args) > 3 || !ok {
+		return usage
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Minute)
 	defer cancel()
 	switch args[0] {
 	case "status":
-		_, err := jevKey(ctx)
+		_, err := providerKey(ctx, provider)
 		return json.NewEncoder(out).Encode(err == nil)
 	case "clear":
-		if err := clearJevKey(ctx); err != nil {
+		if err := clearProviderKey(ctx, provider); err != nil {
 			return err
 		}
-		_, err := fmt.Fprintln(out, "Removed the TypeSafe key.")
+		_, err := fmt.Fprintf(out, "Removed the %s key.\n", who.name)
 		return err
 	case "set":
 		var key []byte
 		var err error
 		if len(args) == 3 && args[2] == "--ask" {
-			cmd := exec.CommandContext(ctx, "zenity", "--entry", "--hide-text", "--title=TypeSafe key",
-				"--text=Paste your TypeSafe API key. Ryoku keeps it in your keyring and sends\nwhat you say, with the names of the focused window's controls, to TypeSafe,\nand a screenshot when an agent asks where something is on screen.")
+			cmd := exec.CommandContext(ctx, "zenity", "--entry", "--hide-text", "--title="+who.name+" key",
+				"--text=Paste your "+who.name+" API key. Ryoku keeps it in your keyring and sends\n"+who.sends+".")
 			key, err = cmd.Output()
 			if err != nil {
 				return errors.New("no key was entered")
@@ -388,11 +396,11 @@ func runAgentKey(args []string, in io.Reader, out io.Writer) error {
 			return err
 		}
 		defer clear(key)
-		if err := storeJevKey(ctx, string(key)); err != nil {
+		if err := storeProviderKey(ctx, provider, string(key)); err != nil {
 			return err
 		}
-		_, err = fmt.Fprintln(out, "Saved the TypeSafe key in your keyring.")
+		_, err = fmt.Fprintf(out, "Saved the %s key in your keyring.\n", who.name)
 		return err
 	}
-	return errors.New("usage: ryoku agent key set|clear|status [typesafe] [--ask]")
+	return usage
 }

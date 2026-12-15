@@ -243,6 +243,21 @@ void testVoiceGate() {
     check(!heardAny(muted, -200, 50), "a muted microphone hears nothing");
 }
 
+// A hosted model gets the recording as a 16 kHz WAV, which must read back.
+void testHostedSpeech() {
+    const std::string path = "/tmp/ryoku-dictate-test/hosted.wav";
+    const std::vector<float> pcm = {0.0f, 0.5f, -0.5f, 0.25f};
+    std::string err;
+    check(ryoku::writeWav16k(path, pcm, err), "a recording is written as WAV");
+    std::vector<float> back;
+    check(ryoku::readWav16k(path, back, err) && back.size() == 4 && std::fabs(back[1] - 0.5f) < 0.001f,
+          "the WAV reads back the same samples");
+    writeFile("/tmp/ryoku-dictate-test/ryoku/dictation.conf", "stt=groq\n");
+    check(ryoku::Config::load().stt == "groq", "stt names a hosted model");
+    writeFile("/tmp/ryoku-dictate-test/ryoku/dictation.conf", "stt=rm -rf\n");
+    check(ryoku::Config::load().stt == "local", "an unknown stt stays on this computer");
+}
+
 void testSpoken() {
     const auto marks = ryoku::readSpoken(
         "Hello Kama How are you question mark new line I am fine period new paragraph see you at five exclamation mark.");
@@ -276,6 +291,7 @@ int main() {
     testConfig();
     testAutoStop();
     testVoiceGate();
+    testHostedSpeech();
     testPartialDue();
     testSpoken();
     testUtf8();

@@ -75,6 +75,8 @@ Config Config::load() {
         const std::string value = trim(line.substr(equals + 1));
         if (key == "enabled")
             config.enabled = truthy(value);
+        else if (key == "stt" && (value == "local" || value == "openai" || value == "groq" || value == "xai" || value == "elevenlabs"))
+            config.stt = value;
         else if (key == "model")
             config.model = value;
         else if (key == "device" && (value == "auto" || value == "cpu" || value == "gpu"))

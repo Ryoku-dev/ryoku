@@ -23,6 +23,10 @@ struct Config {
     std::string language;
     // paste (clipboard + Ctrl+V) or type (synthesised keystrokes).
     std::string mode = "paste";
+    // local, or a hosted model that writes the words down instead:
+    // openai, groq, xai or elevenlabs, through `ryoku agent speech`, which
+    // holds the key. Live text and the wake word stay on this computer.
+    std::string stt = "local";
     int maxDurationSecs = 120;
     // Stop on its own after this much silence, once something was said.
     // 0 keeps recording until the key is tapped again.

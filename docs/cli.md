@@ -779,6 +779,9 @@ mouse and keyboard like a person. It is off until the owner turns it on in
 | --- | --- |
 | `ryoku agent mcp` | Every operation and the computer-use tools, served over MCP on stdio |
 | `ryoku agent setup <claude\|codex\|omp\|opencode\|cursor\|gemini> [--write]` | Show, or with `--write` add, the MCP entry in that agent's own config |
+| `ryoku agent key set\|clear\|status <typesafe\|openai\|groq\|xai\|elevenlabs> [--ask]` | API keys in the keyring; `clear all` forgets every one |
+| `ryoku agent speech transcribe <openai\|groq\|xai\|elevenlabs> <wav>` / `say <openai\|elevenlabs\|xai> <text> <out>` | Hosted speech-to-text and voices with those keys, for `stt=` and `tts=` in `dictation.conf` |
+| `ryoku agent config get\|set decide [jev\|openai]` | The decision model voice asks about other ways of saying a command |
 | `ryoku agent config get\|set computer-use [true\|false]` | The owner's opt-in, in `~/.config/ryoku/agent.conf` |
 | `ryoku agent stop` / `resume` | Hold every input action until resumed; Super+Ctrl+Escape runs `stop` |
 | `ryoku agent run screen.capture` | A screenshot scaled to at most 1568 px, and its coordinate mapping |

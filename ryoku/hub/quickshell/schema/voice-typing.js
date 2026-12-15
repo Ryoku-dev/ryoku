@@ -67,6 +67,18 @@ var rows = [
       keywords: ["espeak", "install", "text to speech", "tts", "voice"],
       control: "action", command: ["kitty", "--hold", "-e", "ryoku-host", "pkg", "install", "espeak-ng"], actionText: "Install",
       when: { bind: vt("action"), is: ["control"], also: [{ bind: vt("speak"), is: [true] }, { bind: vt("speakReady"), is: [false] }] } },
+    { id: "vt-tts", section: "control", label: "Read answers with",
+      detail: "The voice on this computer is free. OpenAI, ElevenLabs and xAI sound more natural, get each answer's text, and use your own API key, asked for once and kept in your keyring",
+      keywords: ["text to speech", "tts", "voice", "openai", "elevenlabs", "xai", "grok", "api key", "read aloud"],
+      control: "picker", options: [
+          { label: "This PC", value: "piper" }, { label: "OpenAI", value: "openai" }, { label: "ElevenLabs", value: "elevenlabs" }, { label: "xAI", value: "xai" }
+      ], bind: vt("tts"), "default": "piper", when: { bind: vt("action"), is: ["control"], also: [{ bind: vt("speak"), is: [true] }] } },
+    { id: "vt-decide", section: "control", label: "Understand other ways of saying it with",
+      detail: "When Ryoku does not know a command, a decision model matches what you said to one. TypeSafe Jev is the fastest; OpenAI's decision model uses your OpenAI key. Each gets what you say and the names of the window's buttons",
+      keywords: ["decision model", "typesafe", "jev", "openai", "api key", "paraphrase", "understand"],
+      control: "segmented", options: [
+          { label: "TypeSafe Jev", value: "jev" }, { label: "OpenAI", value: "openai" }
+      ], bind: agent("decide"), "default": "jev", when: controlling },
     { id: "vt-typesafe", section: "control", label: "Understand other ways of saying it",
       detail: "Adds a TypeSafe Jev key, kept in your keyring. Ryoku then sends what you say, with the names of the focused window's buttons, to TypeSafe to match it to a command in under a second, and a screenshot when an agent asks where something is on screen",
       keywords: ["typesafe", "jev", "decision model", "api key", "paraphrase", "understand"],
@@ -75,6 +87,10 @@ var rows = [
       detail: "Deletes it from your keyring. Voice control goes back to its own commands and Ryoni",
       keywords: ["typesafe", "jev", "api key", "remove", "forget"],
       control: "action", command: ["ryoku", "agent", "key", "clear", "typesafe"], actionText: "Remove", when: controlling, more: true },
+    { id: "vt-keys-forget", section: "control", label: "Forget API keys",
+      detail: "Deletes every key Ryoku kept for TypeSafe, OpenAI, Groq, xAI and ElevenLabs. Voice goes back to the models on this computer where it can",
+      keywords: ["api key", "openai", "groq", "xai", "elevenlabs", "typesafe", "remove", "forget", "keyring"],
+      control: "action", command: ["ryoku", "agent", "key", "clear", "all"], actionText: "Forget", more: true },
 
     { id: "ag-computer-use", section: "agents", label: "Let AI agents use this computer",
       detail: "Claude Code, Codex, Ryoni and other agents may look at the screen and use the mouse and keyboard. Moving your own mouse or pressing a key makes them wait, and Super+Ctrl+Escape stops them",
@@ -93,6 +109,12 @@ var rows = [
       keywords: ["resume", "stop", "agent", "computer use", "escape"],
       control: "action", command: ["ryoku", "agent", "resume"], actionText: "Resume", more: true },
 
+    { id: "vt-stt", section: "model", label: "Write speech down with",
+      detail: "The model on this computer is free and private. OpenAI, Groq, xAI and ElevenLabs get each recording and use your own API key, asked for once and kept in your keyring. Live words and \u201cHey computer\u201d stay on this computer",
+      keywords: ["speech to text", "stt", "transcribe", "whisper", "openai", "groq", "xai", "grok", "elevenlabs", "scribe", "api key", "cloud"],
+      control: "picker", options: [
+          { label: "This PC", value: "local" }, { label: "OpenAI", value: "openai" }, { label: "Groq", value: "groq" }, { label: "xAI", value: "xai" }, { label: "ElevenLabs", value: "elevenlabs" }
+      ], bind: vt("stt"), "default": "local" },
     { id: "vt-device", section: "model", label: "Runs on",
       detail: "Automatic uses a supported GPU with a working Vulkan driver. CPU is available on every machine",
       keywords: ["gpu", "cpu", "vulkan", "cuda", "acceleration", "speed", "backend"],

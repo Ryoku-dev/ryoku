@@ -1,6 +1,7 @@
 package agentdesktop
 
 import (
+	"cmp"
 	"context"
 	"encoding/json"
 	"errors"
@@ -137,7 +138,22 @@ func runConfig(args []string) error {
 			return setComputerUse(args[2] == "true")
 		}
 	}
-	return errors.New("use ryoku agent config get computer-use|web-apps|terminals, or ryoku agent config set computer-use|web-apps|terminals true|false")
+	// the decision model voice asks about other ways of saying a command
+	if len(args) >= 2 && args[1] == "decide" {
+		switch {
+		case args[0] == "get" && len(args) == 2:
+			fmt.Println(cmp.Or(agentSetting("decide"), "jev"))
+			return nil
+		case args[0] == "set" && len(args) == 3 && (args[2] == "jev" || args[2] == "openai"):
+			if args[2] == "openai" {
+				if _, err := providerKey(context.Background(), "openai"); err != nil {
+					_ = exec.Command("ryoku", "agent", "key", "set", "openai", "--ask").Start()
+				}
+			}
+			return setAgentSetting("decide", args[2])
+		}
+	}
+	return errors.New("use ryoku agent config get computer-use|web-apps|terminals|decide, or ryoku agent config set computer-use|web-apps|terminals true|false, or decide jev|openai")
 }
 
 func stopPath() string {

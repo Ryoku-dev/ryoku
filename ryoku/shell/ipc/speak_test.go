@@ -116,3 +116,30 @@ func TestSpokenAnswerComesBeforeTheFollowUp(t *testing.T) {
 		t.Fatalf("read aloud %q", got)
 	}
 }
+
+// tts=openai reads the answer with the owner's hosted voice through `ryoku
+// agent speech`, and the voice on the machine still speaks if that fails.
+func TestReadAloudUsesTheChosenHostedVoice(t *testing.T) {
+	dir := fakeSpeakers(t)
+	t.Setenv("XDG_CONFIG_HOME", filepath.Join(dir, "conf"))
+	_ = os.MkdirAll(filepath.Join(dir, "conf", "ryoku"), 0o755)
+	_ = os.WriteFile(filepath.Join(dir, "conf", "ryoku", "dictation.conf"), []byte("tts=openai\n"), 0o600)
+	t.Setenv("XDG_RUNTIME_DIR", dir)
+	ryoku := "#!/bin/sh\necho \"$@\" > " + dir + "/ryoku.args\nprintf AUDIO > \"$6\"\n"
+	if err := os.WriteFile(filepath.Join(dir, "ryoku"), []byte(ryoku), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := readAloud(context.Background(), "Volume 60%."); err != nil {
+		t.Fatal(err)
+	}
+	if got := readText(t, filepath.Join(dir, "ryoku.args")); !strings.HasPrefix(got, "agent speech say openai Volume 60%.") {
+		t.Fatalf("ryoku got %q", got)
+	}
+	if !strings.Contains(readText(t, filepath.Join(dir, "play.args")), "ryoku-answer") {
+		t.Fatal("pw-play did not play the hosted voice's audio")
+	}
+	_ = os.WriteFile(filepath.Join(dir, "ryoku"), []byte("#!/bin/sh\nexit 1\n"), 0o755)
+	if err := readAloud(context.Background(), "Paris."); err != nil || readText(t, filepath.Join(dir, "espeak.in")) != "Paris." {
+		t.Fatalf("no voice on the machine after the hosted one failed: %v", err)
+	}
+}

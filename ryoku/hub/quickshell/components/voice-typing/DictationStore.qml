@@ -33,6 +33,9 @@ QtObject {
     property bool wake: false
     property bool speak: false
     property bool speakReady: false
+    // who writes speech down and reads answers: local, or a hosted model by key
+    property string stt: "local"
+    property string tts: "piper"
     property string model: ""
     property var models: []
     // {path, file, present} when the configured model is not in the catalogue
@@ -124,6 +127,8 @@ QtObject {
         case "wake": return store.loaded ? store.wake : undefined;
         case "speak": return store.loaded ? store.speak : undefined;
         case "speakReady": return store.loaded ? store.speakReady : undefined;
+        case "stt": return store.loaded ? store.stt : undefined;
+        case "tts": return store.loaded ? store.tts : undefined;
         }
         return undefined;
     }
@@ -214,6 +219,8 @@ QtObject {
         store.wake = d.wake === true;
         store.speak = d.speak === true;
         store.speakReady = d.speakReady === true;
+        store.stt = d.stt || "local";
+        store.tts = d.tts || "piper";
         store.model = d.model || "";
         store.models = d.models || [];
         store.customModel = d.customModel || null;

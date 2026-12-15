@@ -1,5 +1,7 @@
 #include "wav.hpp"
 
+#include <algorithm>
+#include <cmath>
 #include <cstdint>
 #include <cstring>
 #include <fstream>
@@ -119,6 +121,32 @@ bool readWav16k(const std::string& path, std::vector<float>& out, std::string& e
     }
     resample(mono, format.rate, out);
     return true;
+}
+
+bool writeWav16k(const std::string& path, const std::vector<float>& pcm, std::string& err) {
+    std::ofstream file(path, std::ios::binary | std::ios::trunc);
+    if (!file) {
+        err = "cannot write " + path;
+        return false;
+    }
+    const auto u32 = [&](uint32_t v) { file.write(reinterpret_cast<const char*>(&v), 4); };
+    const auto u16 = [&](uint16_t v) { file.write(reinterpret_cast<const char*>(&v), 2); };
+    const uint32_t bytes = static_cast<uint32_t>(pcm.size() * 2);
+    file.write("RIFF", 4);
+    u32(36 + bytes);
+    file.write("WAVEfmt ", 8);
+    u32(16);
+    u16(1);
+    u16(1);
+    u32(16000);
+    u32(32000);
+    u16(2);
+    u16(16);
+    file.write("data", 4);
+    u32(bytes);
+    for (float sample : pcm)
+        u16(static_cast<uint16_t>(static_cast<int16_t>(std::lround(std::clamp(sample, -1.0f, 1.0f) * 32767.0f))));
+    return static_cast<bool>(file);
 }
 
 } // namespace ryoku

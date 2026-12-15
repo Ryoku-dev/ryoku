@@ -73,6 +73,8 @@ func Run(args []string, out io.Writer) error {
 		return runEIS(args[1:])
 	case "key":
 		return runAgentKey(args[1:], os.Stdin, out)
+	case "speech":
+		return runAgentSpeech(args[1:], out)
 	case "caret":
 		return runCaret(out)
 	}

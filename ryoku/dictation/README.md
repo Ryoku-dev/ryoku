@@ -56,6 +56,7 @@ through `ryoku-hub dictation`.
 | `language` | empty | hint for Parakeet v3/Ultra and Whisper; empty lets the model decide |
 | `mode` | `paste` | `paste` (clipboard + Ctrl+V) or `type` (synthesised keys) |
 | `max_duration_secs` | `120` | the card's blade measures against this |
+| `stt` | `local` | who writes the words down: `local`, or `openai`, `groq`, `xai`, `elevenlabs` through `ryoku agent speech transcribe`, which holds the key; live text and the wake word stay local |
 | `silence_ms` | `1500` | stop after this much quiet once something was said; `0` disables |
 | `silence_db` | `-45` | the quietest level that can count as speech; a voice must also stand 8 dB above the room's own floor |
 | `type_delay_ms` | `2` | gap between synthesised keys |

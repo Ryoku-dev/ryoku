@@ -103,6 +103,16 @@ func TestDictationSetRejectsBadValues(t *testing.T) {
 	if values := dictationValues(); values["action"] != "control" || values["ask_ryoni"] != "false" || values["follow_up"] != "true" || values["wake"] != "true" || values["speak"] != "true" || values["spoken_punctuation"] != "true" {
 		t.Errorf("voice control not persisted: %+v", values)
 	}
+	// a hosted model by API key, with the free ones on this computer the default
+	if err := dictationSet(`{"stt":"groq","tts":"elevenlabs"}`); err != nil {
+		t.Errorf("hosted speech refused: %v", err)
+	}
+	if values := dictationValues(); values["stt"] != "groq" || values["tts"] != "elevenlabs" {
+		t.Errorf("hosted speech not persisted: %+v", values)
+	}
+	if dictationSet(`{"stt":"siri"}`) == nil || dictationSet(`{"tts":"groq"}`) == nil {
+		t.Error("an unknown speech model was accepted")
+	}
 }
 
 func TestDictationDownloadVerifiesBeforePublishing(t *testing.T) {

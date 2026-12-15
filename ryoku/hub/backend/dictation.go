@@ -127,6 +127,10 @@ type dictationSnapshot struct {
 	// whether answers are read aloud, and whether anything here can read
 	Speak      bool `json:"speak"`
 	SpeakReady bool `json:"speakReady"`
+	// who writes speech down and who reads answers: this computer, or a
+	// hosted model by API key through `ryoku agent speech`
+	Stt string `json:"stt"`
+	Tts string `json:"tts"`
 	// whether the engine package can be installed here, and why not: dictation
 	// ships from the Ryoku repository on every edition, so this is a repository
 	// question rather than an AUR one
@@ -309,6 +313,8 @@ func dictationGet() error {
 		SpokenPunctuation: values["spoken_punctuation"] == "true",
 		Engine:            engine != "",
 		Speak:             values["speak"] == "true",
+		Stt:               orDefault(values["stt"], "local"),
+		Tts:               orDefault(values["tts"], "piper"),
 		SpeakReady:        onPath("espeak-ng") || onPath("piper-tts") && onPath("pw-play") && piperVoiceInstalled(),
 		Models:            dictationModelInventory(values["model"]),
 		Sources:           dictationSources(),
@@ -564,6 +570,8 @@ func dictationSet(raw string) error {
 		Wake              *bool   `json:"wake"`
 		Speak             *bool   `json:"speak"`
 		SpokenPunctuation *bool   `json:"spokenPunctuation"`
+		Stt               *string `json:"stt"`
+		Tts               *string `json:"tts"`
 	}
 	if err := json.Unmarshal([]byte(raw), &update); err != nil {
 		return err
@@ -631,6 +639,19 @@ func dictationSet(raw string) error {
 	}
 	if update.Speak != nil {
 		changes["speak"] = strconv.FormatBool(*update.Speak)
+	}
+	for key, pick := range map[string]struct {
+		value   *string
+		allowed []string
+	}{"stt": {update.Stt, []string{"local", "openai", "groq", "xai", "elevenlabs"}}, "tts": {update.Tts, []string{"piper", "openai", "elevenlabs", "xai"}}} {
+		if pick.value == nil {
+			continue
+		}
+		if !slices.Contains(pick.allowed, *pick.value) {
+			return fmt.Errorf("%s must be one of %s", key, strings.Join(pick.allowed, ", "))
+		}
+		changes[key] = *pick.value
+		askForKey(*pick.value)
 	}
 	if err := dictationWriteConf(changes); err != nil {
 		return err
@@ -818,4 +839,16 @@ func dictationRemove(id string) error {
 	}
 	fmt.Println("removed")
 	return nil
+}
+
+// askForKey asks once for the key of a hosted model chosen without one. The
+// prompt outlives this command, so Settings is not held while it is open.
+var askForKey = func(provider string) {
+	if provider == "local" || provider == "piper" {
+		return
+	}
+	if out, err := exec.Command("ryoku", "agent", "key", "status", provider).Output(); err == nil && strings.TrimSpace(string(out)) == "true" {
+		return
+	}
+	_ = exec.Command("ryoku", "agent", "key", "set", provider, "--ask").Start()
 }

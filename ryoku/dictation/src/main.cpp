@@ -121,6 +121,9 @@ struct Session {
         if (engine.ready())
             return true;
         const std::string path = ryoku::Config::resolveModel(config);
+        // a hosted model writes the words; the local one only adds live text
+        if (path.empty() && ryoku::Config::load().stt != "local")
+            return true;
         if (path.empty()) {
             fail("Download a speech model in Settings > Voice typing");
             return false;
@@ -271,11 +274,41 @@ struct Session {
         }
     }
 
+    // The recording goes to `ryoku agent speech`, which holds the owner's key
+    // for the hosted model they chose and prints the words.
+    bool hostedRun(const std::string& stt, const std::vector<float>& pcm, std::string& text, std::string& errorText) {
+        const char* runtime = std::getenv("XDG_RUNTIME_DIR");
+        const std::string wav = std::string(runtime ? runtime : "/tmp") + "/ryoku-dictate-hosted.wav";
+        if (!ryoku::writeWav16k(wav, pcm, errorText))
+            return false;
+        const std::string command = "ryoku agent speech transcribe " + stt + " '" + wav + "' 2>&1";
+        FILE* pipe = popen(command.c_str(), "r");
+        if (!pipe) {
+            errorText = "cannot run ryoku agent speech";
+            return false;
+        }
+        char buffer[4096];
+        std::string out;
+        while (size_t n = std::fread(buffer, 1, sizeof(buffer), pipe))
+            out.append(buffer, n);
+        const int status = pclose(pipe);
+        std::remove(wav.c_str());
+        if (status != 0) {
+            errorText = out.empty() ? "the hosted speech model did not answer" : out.substr(0, out.find_last_not_of("\n") + 1);
+            return false;
+        }
+        text = out;
+        return true;
+    }
+
     void transcribe(std::vector<float> pcm, bool onlyTranscribe) {
         const auto began = Clock::now();
         std::string text;
         std::string errorText;
-        const bool ok = engine.run(pcm, config.language, text, errorText);
+        // read each time, as Settings changes it without a restart
+        const std::string stt = ryoku::Config::load().stt;
+        const bool ok = stt != "local" ? hostedRun(stt, pcm, text, errorText)
+                                       : engine.run(pcm, config.language, text, errorText);
         std::lock_guard guard(resultMutex);
         if (cancelled) {
             publish("idle");
@@ -357,7 +390,7 @@ struct Session {
             const auto sincePartial = std::chrono::duration_cast<std::chrono::milliseconds>(
                                           Clock::now() - partialAt)
                                           .count();
-            if (!partialBusy && currentState() == "recording"
+            if (!partialBusy && engine.ready() && currentState() == "recording"
                 && ryoku::partialDue(sincePartial, partialCostMs, hadSpeech)) {
                 if (partialWorker.joinable())
                     partialWorker.join();

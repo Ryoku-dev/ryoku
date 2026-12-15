@@ -25,6 +25,12 @@ var errNoSpeech = errors.New("no Piper voice or eSpeak NG to read with")
 // and eSpeak NG otherwise.
 func readAloud(ctx context.Context, text string) error {
 	line := strings.Join(strings.Fields(text), " ") + "\n"
+	// the hosted voice the owner chose, then the voice on this machine
+	if voice := dictationSetting("tts"); voice == "openai" || voice == "elevenlabs" || voice == "xai" {
+		if err := readAloudHosted(ctx, voice, strings.TrimSpace(line)); err == nil || ctx.Err() != nil {
+			return err
+		}
+	}
 	if model, rate := piperVoice(); model != "" {
 		piper, perr := speakLook("piper-tts")
 		play, aerr := speakLook("pw-play")
@@ -85,4 +91,23 @@ func boolRank(b bool) int {
 		return 1
 	}
 	return 0
+}
+
+// readAloudHosted asks `ryoku agent speech`, which holds the owner's key, for
+// the answer's audio and plays it.
+func readAloudHosted(ctx context.Context, voice, text string) error {
+	ryoku, err := speakLook("ryoku")
+	if err != nil {
+		return err
+	}
+	play, err := speakLook("pw-play")
+	if err != nil {
+		return err
+	}
+	audio := filepath.Join(os.Getenv("XDG_RUNTIME_DIR"), "ryoku-answer.audio")
+	defer os.Remove(audio)
+	if err := exec.CommandContext(ctx, ryoku, "agent", "speech", "say", voice, text, audio).Run(); err != nil {
+		return err
+	}
+	return exec.CommandContext(ctx, play, "--media-role", "Accessibility", audio).Run()
 }
