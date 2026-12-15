@@ -2,6 +2,7 @@ pragma ComponentBehavior: Bound
 
 import QtQuick
 import "../.." as Pill
+import Lithic
 import shell.services
 import "../../../../components"
 
@@ -44,8 +45,11 @@ Item {
         width: 26
         height: 30
         radius: Theme.radiusWidget - 4
+        // Material (the shared style) presses with a layer over the hover, never a dip
+        readonly property bool layerPress: Theme.design === "material" && !Theme.useSubshellDesign
         color: pageTap.containsMouse
-            ? Qt.rgba(Theme.onSurface.r, Theme.onSurface.g, Theme.onSurface.b, 0.12)
+            ? Qt.rgba(Theme.onSurface.r, Theme.onSurface.g, Theme.onSurface.b,
+                0.12 + (chevron.layerPress && pageTap.pressed ? Lithic.style.alpha.pressFill : 0))
             : "transparent"
         MaterialIcon {
             anchors.centerIn: parent
@@ -60,7 +64,7 @@ Item {
             cursorShape: Qt.PointingHandCursor
             onClicked: root.pageRequested()
         }
-        scale: pageTap.pressed ? 0.9 : 1
+        scale: pageTap.pressed && !chevron.layerPress ? 0.9 : 1
         Behavior on scale { NumberAnimation { duration: Motion.fast; easing.type: Easing.OutBack; easing.overshoot: 2.2 } }
     }
 }

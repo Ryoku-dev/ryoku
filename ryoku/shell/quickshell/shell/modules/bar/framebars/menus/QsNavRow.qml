@@ -2,6 +2,7 @@ pragma ComponentBehavior: Bound
 
 import QtQuick
 import "../.." as Pill
+import Lithic
 import shell.services
 import "../../../../components"
 import Ryoku.Ui.Singletons
@@ -19,6 +20,8 @@ Item {
     signal activated()
 
     implicitHeight: 52
+    // Material (the shared style) presses the row with a layer over the hover, never a dip
+    readonly property bool layerPress: Theme.design === "material" && !Theme.useSubshellDesign
 
     // The resting fill composited over the panel surface, so the ink stays
     // legible on the wash (matching QsTile).
@@ -29,7 +32,8 @@ Item {
     Rectangle {
         anchors.fill: parent
         radius: Theme.radiusWidget
-        color: Qt.rgba(Theme.onSurface.r, Theme.onSurface.g, Theme.onSurface.b, face.containsMouse ? 0.10 : 0.06)
+        color: Qt.rgba(Theme.onSurface.r, Theme.onSurface.g, Theme.onSurface.b,
+            (face.containsMouse ? 0.10 : 0.06) + (root.layerPress && face.pressed ? Lithic.style.alpha.pressFill : 0))
         border.width: 1
         border.color: Qt.rgba(Theme.outline.r, Theme.outline.g, Theme.outline.b, 0.30)
         Behavior on color { ColorAnimation { duration: Motion.crossfade; easing.type: Motion.crossfadeCurve } }
@@ -55,7 +59,7 @@ Item {
         Rectangle {
             id: iconDisc
             anchors.verticalCenter: parent.verticalCenter
-            scale: face.pressed ? 0.86 : 1
+            scale: face.pressed && !root.layerPress ? 0.86 : 1
             Behavior on scale { NumberAnimation { duration: Motion.fast; easing.type: Easing.OutBack; easing.overshoot: 2.2 } }
             width: 34
             height: 34

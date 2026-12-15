@@ -1,5 +1,6 @@
 import QtQuick
 import "../.." as Pill
+import Lithic
 import shell.services
 import "../../../../components"
 
@@ -20,11 +21,15 @@ Rectangle {
     property int holdMs: 800
     signal activated()
 
+    // Material (the shared style) presses with a layer over the hover, never a dip
+    readonly property bool layerPress: Theme.design === "material" && !Theme.useSubshellDesign
+
     implicitWidth: 38
     implicitHeight: 38
     radius: Theme.radiusWidget
     color: tap.containsMouse
-        ? Qt.rgba(Theme.onSurface.r, Theme.onSurface.g, Theme.onSurface.b, 0.12)
+        ? Qt.rgba(Theme.onSurface.r, Theme.onSurface.g, Theme.onSurface.b,
+            0.12 + (root.layerPress && tap.pressed ? Lithic.style.alpha.pressFill : 0))
         : Qt.rgba(Theme.onSurface.r, Theme.onSurface.g, Theme.onSurface.b, 0.06)
     border.width: 1
     border.color: Qt.rgba(Theme.outline.r, Theme.outline.g, Theme.outline.b,
@@ -32,7 +37,7 @@ Rectangle {
     Behavior on color { ColorAnimation { duration: Motion.crossfade; easing.type: Motion.crossfadeCurve } }
     clip: true
 
-    scale: tap.pressed ? 0.94 : 1
+    scale: tap.pressed && !root.layerPress ? 0.94 : 1
     Behavior on scale { NumberAnimation { duration: Motion.fast; easing.type: Easing.OutBack; easing.overshoot: 2.2 } }
 
     // Fill heat 0..1: once armed it rises to the top over holdMs and fires at 1;
