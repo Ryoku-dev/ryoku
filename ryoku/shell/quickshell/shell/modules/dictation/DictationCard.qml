@@ -23,7 +23,9 @@ Item {
     property string reply: ""
     property bool replyOk: false
     readonly property bool answered: reply !== "" && !live && !working
-    readonly property bool wraps: failed || answered || working
+    // listening again after an answer: the answer stays up while it listens
+    readonly property bool followUp: reply !== "" && live && control
+    readonly property bool wraps: failed || answered || working || followUp
     implicitHeight: Math.ceil((wraps ? Math.max(120, proofLabel.implicitHeight + 56) : 120) * root.s)
 
     readonly property string word: offNote ? I18n.tr("Dictation is off")
@@ -31,6 +33,7 @@ Item {
         : working ? I18n.tr("Working on it")
         : failed ? I18n.tr("Dictation failed")
         : loading ? I18n.tr("Preparing the model")
+        : followUp ? I18n.tr("Anything else?")
         : live && control ? I18n.tr("Listening for a command")
         : live ? I18n.tr("Listening")
         : state === "inserting" ? I18n.tr("Typing")
@@ -40,6 +43,7 @@ Item {
         : working ? "\u201c" + heard + "\u201d"
         : failed ? (errorText || I18n.tr("Open Voice typing in Settings"))
         : loading ? modelName
+        : followUp ? reply
         : live && control ? I18n.tr("Say a command, then Super+` to stop")
         : live ? I18n.tr("Speak, then Super+` to stop")
         : busy ? I18n.tr("Turning speech into text") : ""

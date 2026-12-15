@@ -99,7 +99,7 @@ card still says Preparing.
 re-read by the daemon over its socket, so a change takes effect without a
 restart: `enabled`, `source`, `model`, `device`, `language`, `mode`,
 `max_duration_secs`, `silence_ms`, `silence_db`, `type_delay_ms`,
-`idle_unload_secs`, `action`, `ask_ryoni`. The tool's `README.md` documents
+`idle_unload_secs`, `action`, `ask_ryoni`, `follow_up`. The tool's `README.md` documents
 each one, the socket protocol and the model catalogue.
 
 ## Voice control
@@ -109,6 +109,12 @@ commands), Super+` listens with `start capture`, which transcribes without
 typing. The shell runs what was heard through `ryoku agent voice`, and the card
 shows the words, then Ryoku's answer. A rising and a falling tone mark the
 start and end of listening; both are cues in Settings → Sounds.
+
+With `follow_up=true` (Keep listening after an answer), the shell listens once
+more after each answer, as easyspeak does, so the next command needs no
+shortcut. The card keeps the answer up under "Anything else?", and the engine
+closes the microphone if nobody speaks within five seconds
+(`start capture 5000`).
 
 `ryoku agent voice` tries three things in order. Its own grammar covers apps,
 windows, workspaces, folders, settings pages, media, volume, brightness, tabs,

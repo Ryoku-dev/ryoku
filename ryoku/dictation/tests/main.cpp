@@ -198,8 +198,28 @@ void testWav() {
 
 } // namespace
 
+void testAutoStop() {
+    using ryoku::AutoStop;
+    ryoku::Config config;
+    config.maxDurationSecs = 120;
+    config.silenceMs = 1500;
+    check(ryoku::autoStop(config, 500, 500, false, 0) == AutoStop::None, "a fresh recording keeps going");
+    check(ryoku::autoStop(config, 60000, 60000, false, 0) == AutoStop::None,
+          "without a give-up time, a quiet recording waits for the key");
+    check(ryoku::autoStop(config, 5000, 5000, false, 5000) == AutoStop::NoSpeech,
+          "a follow-up nobody speaks into gives up");
+    check(ryoku::autoStop(config, 5000, 200, true, 5000) == AutoStop::None,
+          "speech cancels the give-up time");
+    check(ryoku::autoStop(config, 9000, 1500, true, 5000) == AutoStop::Silence,
+          "silence after speech ends the recording");
+    check(ryoku::autoStop(config, 120000, 0, true, 0) == AutoStop::MaxDuration, "the length limit wins");
+    config.silenceMs = 0;
+    check(ryoku::autoStop(config, 9000, 9000, true, 0) == AutoStop::None, "silence_ms=0 never auto-stops");
+}
+
 int main() {
     testConfig();
+    testAutoStop();
     testUtf8();
     testKeymap();
     testSeatKeymap();

@@ -92,6 +92,7 @@ struct Session {
     Clock::time_point recordingAt{};
     bool hadSpeech = false;
     bool transcriptionOnly = false;
+    int noSpeechMs = 0;
     Clock::time_point lastSpeech = Clock::now();
 
     void publish(const std::string& next) {
@@ -147,7 +148,7 @@ struct Session {
         std::fprintf(stderr, "ryoku-dictate: %s\n", text.c_str());
     }
 
-    void start(bool onlyTranscribe = false) {
+    void start(bool onlyTranscribe = false, int giveUpMs = 0) {
         if (!config.enabled) {
             fail("dictation is turned off");
             return;
@@ -165,6 +166,7 @@ struct Session {
             return;
         }
         transcriptionOnly = onlyTranscribe;
+        noSpeechMs = giveUpMs;
         recordingAt = Clock::now();
         lastSpeech = recordingAt;
         hadSpeech = false;
@@ -269,11 +271,19 @@ struct Session {
             const auto silent = std::chrono::duration_cast<std::chrono::milliseconds>(
                                     Clock::now() - lastSpeech)
                                     .count();
-            if (config.maxDurationSecs > 0 && elapsed >= config.maxDurationSecs * 1000LL) {
+            switch (ryoku::autoStop(config, elapsed, silent, hadSpeech, noSpeechMs)) {
+            case ryoku::AutoStop::MaxDuration:
                 broadcast("note max duration reached");
                 stop();
-            } else if (config.silenceMs > 0 && hadSpeech && silent >= config.silenceMs) {
+                break;
+            case ryoku::AutoStop::Silence:
                 stop();
+                break;
+            case ryoku::AutoStop::NoSpeech:
+                cancel();
+                break;
+            case ryoku::AutoStop::None:
+                break;
             }
         }
 
@@ -357,12 +367,13 @@ void handleCommand(Session& session, int fd, const std::string& line) {
         command = line.substr(0, space);
         args = line.substr(space + 1);
     }
-    if (command == "start" && args == "capture") {
+    // "start capture 5000" gives up after five seconds if nobody speaks
+    if (command == "start" && args.rfind("capture", 0) == 0) {
         const auto state = session.currentState();
         if (state != "idle" && state != "error") {
             reply(fd, "error voice typing is already in use");
         } else {
-            session.start(true);
+            session.start(true, std::max(0, std::atoi(args.c_str() + 7)));
             reply(fd, session.currentState() == "recording" ? "ok" : "error could not start voice capture");
         }
     } else if (command == "start") {

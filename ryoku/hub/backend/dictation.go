@@ -99,9 +99,11 @@ type dictationSnapshot struct {
 	SilenceDb   int    `json:"silenceDb"`
 	TypeDelayMs int    `json:"typeDelayMs"`
 	// what Super+` does: "type" for voice typing, "control" for voice commands,
-	// and whether commands Ryoku does not know go to Ryoni
+	// whether commands Ryoku does not know go to Ryoni, and whether it keeps
+	// listening for a moment after it answers
 	Action   string `json:"action"`
 	AskRyoni bool   `json:"askRyoni"`
+	FollowUp bool   `json:"followUp"`
 	Engine   bool   `json:"engine"`
 	// whether the engine package can be installed here, and why not: dictation
 	// ships from the Ryoku repository on every edition, so this is a repository
@@ -278,6 +280,7 @@ func dictationGet() error {
 		TypeDelayMs: dictationInt(values, "type_delay_ms", 2),
 		Action:      orDefault(values["action"], "type"),
 		AskRyoni:    values["ask_ryoni"] != "false",
+		FollowUp:    values["follow_up"] == "true",
 		Engine:      engine != "",
 		Models:      dictationModelInventory(values["model"]),
 		Sources:     dictationSources(),
@@ -455,6 +458,7 @@ func dictationSet(raw string) error {
 		TypeDelayMs *int    `json:"typeDelayMs"`
 		Action      *string `json:"action"`
 		AskRyoni    *bool   `json:"askRyoni"`
+		FollowUp    *bool   `json:"followUp"`
 	}
 	if err := json.Unmarshal([]byte(raw), &update); err != nil {
 		return err
@@ -510,6 +514,9 @@ func dictationSet(raw string) error {
 	}
 	if update.AskRyoni != nil {
 		changes["ask_ryoni"] = strconv.FormatBool(*update.AskRyoni)
+	}
+	if update.FollowUp != nil {
+		changes["follow_up"] = strconv.FormatBool(*update.FollowUp)
 	}
 	if err := dictationWriteConf(changes); err != nil {
 		return err

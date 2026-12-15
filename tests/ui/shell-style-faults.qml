@@ -201,6 +201,8 @@ ShellRoot {
             text: "find the biggest files in my downloads folder and tell me what they are" } },
         { name: "dictation-reply", component: dictation, act: () => Dictation.frame = { state: "idle", action: "control", replyOk: true,
             reply: "Your Downloads folder holds 41 GB. The biggest files are two Fedora disk images and a 9 GB screen recording from Tuesday." } },
+        { name: "dictation-follow-up", component: dictation, act: () => Dictation.frame = { state: "recording", action: "control",
+            level: 0.2, replyOk: true, reply: "Volume is at 60 percent." } },
         { name: "dictation-caret", component: dictation, act: () => Dictation.frame = { state: "recording",
             model: "whisper/large-v3-turbo", level: 0.2, caret: { output: Quickshell.screens[0].name, x: 400, y: 300, h: 30 } } },
         { name: "voice-numbers", component: voiceNumbers }, { name: "voice-grid", component: voiceGrid },

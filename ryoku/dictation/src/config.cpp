@@ -124,4 +124,13 @@ std::string Config::resolveModel(const Config& config) {
     return newest;
 }
 
+AutoStop autoStop(const Config& config, long long elapsedMs, long long silentMs, bool hadSpeech,
+                  int noSpeechMs) {
+    if (config.maxDurationSecs > 0 && elapsedMs >= config.maxDurationSecs * 1000LL)
+        return AutoStop::MaxDuration;
+    if (!hadSpeech)
+        return noSpeechMs > 0 && elapsedMs >= noSpeechMs ? AutoStop::NoSpeech : AutoStop::None;
+    return config.silenceMs > 0 && silentMs >= config.silenceMs ? AutoStop::Silence : AutoStop::None;
+}
+
 } // namespace ryoku

@@ -76,7 +76,7 @@ func fakeDictateServer(t *testing.T) (commands chan string, broadcast func(strin
 						current := state
 						mu.Unlock()
 						_, _ = conn.Write([]byte("state " + current + "\nenabled true\nlimit 120\nend\n"))
-					case "start", "start capture":
+					case "start", "start capture", "start capture 5000":
 						mu.Lock()
 						state = "recording"
 						mu.Unlock()
@@ -563,6 +563,46 @@ func TestVoiceControlRunsWhatWasHeard(t *testing.T) {
 		time.Sleep(10 * time.Millisecond)
 	}
 	t.Fatalf("the reply never reached the card: %+v", readFrame(t, d))
+}
+
+// follow_up=true listens once more after an answer, without the shortcut,
+// and the card keeps the answer up while it listens
+func TestFollowUpListensAfterTheAnswer(t *testing.T) {
+	commands, _ := fakeDictateServer(t)
+	conf := filepath.Join(os.Getenv("XDG_CONFIG_HOME"), "ryoku", "dictation.conf")
+	if err := os.WriteFile(conf, []byte("enabled=true\naction=control\nfollow_up=true\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	original := voiceCommand
+	t.Cleanup(func() { voiceCommand = original })
+	voiceCommand = func(context.Context, string) ([]byte, error) {
+		return []byte(`{"reply":"Volume 60%","ok":true}`), nil
+	}
+	d := &daemon{sup: map[string]bool{"shell": true}, activeMon: "DP-1", quit: make(chan struct{})}
+	t.Cleanup(func() { close(d.quit) })
+	d.startDictation()
+	<-commands
+	d.dispatch("voice")
+	deadline := time.Now().Add(3 * time.Second)
+	for time.Now().Before(deadline) && readFrame(t, d).State != "recording" {
+		time.Sleep(10 * time.Millisecond)
+	}
+	d.dispatch("voice")
+	for sent := ""; sent != "start capture 5000"; {
+		select {
+		case sent = <-commands:
+		case <-time.After(3 * time.Second):
+			t.Fatal("no follow-up listen after the answer")
+		}
+	}
+	for time.Now().Before(deadline) {
+		frame := readFrame(t, d)
+		if frame.State == "recording" && frame.Action == "control" && frame.Reply == "Volume 60%" && d.voiceCapture.Load() {
+			return
+		}
+		time.Sleep(10 * time.Millisecond)
+	}
+	t.Fatalf("the follow-up did not listen for a command: %+v", readFrame(t, d))
 }
 
 // The engine greets a new event connection with its state, but the watcher has

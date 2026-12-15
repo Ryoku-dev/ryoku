@@ -335,7 +335,10 @@ func (d *daemon) enterState(frame *dictationFrame, value string, stream bool) {
 		d.playSound(soundVoiceStart)
 		frame.Level, frame.Peak, frame.Text, frame.Error = 0, 0, "", ""
 		frame.Notice, frame.AttentionMs = "", 0
-		frame.Action, frame.Working, frame.Reply, frame.ReplyOK, frame.Caret = "", false, "", false, nil
+		if !d.voiceFollowUp.Swap(false) {
+			frame.Reply, frame.ReplyOK = "", false
+		}
+		frame.Action, frame.Working, frame.Caret = "", false, nil
 		if d.voiceCapture.Load() {
 			frame.Action = "control"
 		}
@@ -487,6 +490,7 @@ func (d *daemon) streamDictation(conn net.Conn) {
 				frame.Elapsed = 0
 				if d.voiceCapture.Swap(false) && strings.TrimSpace(frame.Text) != "" {
 					frame.Working, run, turn = true, frame.Text, d.voiceTurn.Load()
+					frame.Reply, frame.ReplyOK = "", false
 				}
 			case "took":
 				frame.TookMs, _ = strconv.ParseInt(value, 10, 64)
@@ -580,6 +584,27 @@ func (d *daemon) runVoiceCommand(turn int64, text string) {
 	d.changeDictation(func(frame *dictationFrame) {
 		frame.Working, frame.Reply, frame.ReplyOK = false, result.Reply, result.OK
 	})
+	if dictationSetting("follow_up") == "true" {
+		d.followUp(turn)
+	}
+}
+
+// followUp listens once more after an answer, so the next command needs no
+// shortcut. The engine closes the microphone if nobody speaks for 5 s.
+func (d *daemon) followUp(turn int64) {
+	d.voiceMu.Lock()
+	defer d.voiceMu.Unlock()
+	// a tap since the answer started its own capture
+	if d.voiceTurn.Load() != turn {
+		return
+	}
+	d.voiceCapture.Store(true)
+	d.voiceFollowUp.Store(true)
+	if _, err := d.dictateCommand("start capture 5000"); err != nil {
+		d.voiceCapture.Store(false)
+		d.voiceFollowUp.Store(false)
+		log.Printf("ryoku-shell: dictation follow-up: %v", err)
+	}
 }
 
 func (d *daemon) refreshDictationEnabled() bool {

@@ -43,4 +43,10 @@ struct Config {
     static std::string socketPath();
 };
 
+// Why a recording ends on its own. noSpeechMs > 0 gives up on a capture
+// nobody spoke into, so a follow-up listen closes the microphone by itself.
+enum class AutoStop { None, MaxDuration, Silence, NoSpeech };
+AutoStop autoStop(const Config& config, long long elapsedMs, long long silentMs, bool hadSpeech,
+                  int noSpeechMs);
+
 } // namespace ryoku

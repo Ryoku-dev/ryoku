@@ -153,6 +153,7 @@ type daemon struct {
 	dictWake        chan struct{}      // the engine just started: dial it now
 	voiceCapture    atomic.Bool        // the running capture is a Super+` voice command
 	voiceTurn       atomic.Int64       // bumps per recording, so a late reply never lands on a newer one
+	voiceFollowUp   atomic.Bool        // the next capture is a follow-up, so the card keeps the answer
 	prompter        *prompter          // GNOME keyring system prompter (nil when unavailable)
 	updatePrompt    *updatePromptState // CLI confirmation card (nil until startUpdatePrompt)
 	wmc             *wm.Client         // sole path to the compositor
