@@ -364,29 +364,46 @@ func TestDictationReportsAModelOutsideTheCatalogue(t *testing.T) {
 	}
 }
 
-// The owner's laptop microphone, boosted 60 dB, clipped on room noise and
-// voice typing heard nothing; the first-run check must call that loud.
+// Levels from real recordings on the owner's laptop: a boosted mic clipped on
+// room noise, silence sat 2-4 dB over the hiss, a read sentence 13 dB over it.
+// A click in silence must not count as a voice.
 func TestMicLevelVerdicts(t *testing.T) {
+	seed := uint32(1)
+	hiss := func(a float64) float64 {
+		seed = seed*1664525 + 1013904223
+		return a * (float64(seed>>16)/32768 - 1)
+	}
 	samples := func(f func(i int) float64) []byte {
-		raw := make([]byte, 2*16000)
-		for i := range 16000 {
-			binary.LittleEndian.PutUint16(raw[2*i:], uint16(int16(f(i)*32767)))
+		raw := make([]byte, 2*48000)
+		for i := range 48000 {
+			binary.LittleEndian.PutUint16(raw[2*i:], uint16(int16(max(-1, min(1, f(i)))*32767)))
 		}
 		return raw
 	}
-	tone := func(a float64) func(int) float64 {
-		return func(i int) float64 { return a * math.Sin(float64(i)/5) }
+	// speech: a tone in two of every five 100 ms windows
+	speaking := func(a float64) func(int) float64 {
+		return func(i int) float64 {
+			if (i/1600)%5 < 2 {
+				return a * math.Sin(float64(i)/5)
+			}
+			return 0
+		}
 	}
-	roar := func(i int) float64 { return float64((i*7919)%2001-1000) / 1000 }
 	for _, c := range []struct {
 		name string
 		raw  []byte
 		want string
 	}{
 		{"nothing", samples(func(int) float64 { return 0 }), "silent"},
-		{"far away", samples(tone(0.05)), "quiet"},
-		{"speech", samples(tone(0.2)), "ok"},
-		{"boosted noise", samples(roar), "loud"},
+		{"hiss and a click", samples(func(i int) float64 {
+			if i == 24000 {
+				return 1
+			}
+			return hiss(0.09)
+		}), "unclear"},
+		{"far away", samples(speaking(0.01)), "quiet"},
+		{"speech over hiss", samples(func(i int) float64 { return speaking(0.35)(i) + hiss(0.09) }), "ok"},
+		{"boosted noise", samples(func(int) float64 { return hiss(1) }), "loud"},
 	} {
 		if got := micLevel(c.raw); got.Verdict != c.want {
 			t.Errorf("%s: got %+v, want %s", c.name, got, c.want)

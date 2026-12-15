@@ -16,6 +16,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -385,42 +386,59 @@ func dictationMicCheck() error {
 }
 
 type micResult struct {
-	Verdict string  `json:"verdict"`
-	PeakDb  float64 `json:"peakDb"`
+	Verdict string `json:"verdict"`
+	// the loudest tenth of the 100 ms windows, and how far it stands above
+	// the quietest tenth, in dB
+	VoiceDb float64 `json:"voiceDb"`
+	AboveDb float64 `json:"aboveDb"`
 	// percent of samples at full scale
 	Clipped float64 `json:"clipped"`
 }
 
-// micLevel judges raw 16-bit mono samples. Speech near a laptop peaks
-// around -20 to -6 dBFS. A boost of 60 dB clips on room noise alone, which
-// the engine hears as a roar and transcribes as nothing: that is "loud".
+// micLevel judges raw 16-bit mono samples in 100 ms windows, so a single click
+// cannot pass for a voice. Measured on a laptop mic: silence put the loudest
+// and quietest tenths 2 to 4 dB apart, a read sentence 13 dB, and 60 dB of
+// boost clipped a fifth of all samples.
 func micLevel(raw []byte) micResult {
-	n := max(len(raw)/2, 1)
-	var peak, clipped int
-	var sum float64
+	const window = 1600
+	var windows []float64
+	var clipped, n int
+	var sum, total float64
 	for i := 0; i+1 < len(raw); i += 2 {
-		s := int(int16(binary.LittleEndian.Uint16(raw[i:])))
-		s = max(s, -s)
-		peak = max(peak, s)
-		if s >= 32700 {
+		s := float64(int16(binary.LittleEndian.Uint16(raw[i:])))
+		if s >= 32700 || s <= -32700 {
 			clipped++
 		}
-		sum += float64(s) * float64(s)
+		sum += s * s
+		total += s * s
+		if n++; n%window == 0 {
+			windows = append(windows, decibels(math.Sqrt(sum/window)))
+			sum = 0
+		}
 	}
-	r := micResult{Verdict: "ok", PeakDb: -96, Clipped: math.Round(1000*float64(clipped)/float64(n)) / 10}
-	if peak > 0 {
-		r.PeakDb = math.Round(200*math.Log10(float64(peak)/32768)) / 10
+	if len(windows) == 0 {
+		return micResult{Verdict: "silent", VoiceDb: -96}
 	}
-	switch rms := math.Sqrt(sum/float64(n)) / 32768; {
-	case r.Clipped > 0.5 || rms > 0.25:
+	slices.Sort(windows)
+	floor, voice := windows[len(windows)/10], windows[len(windows)-1-len(windows)/10]
+	r := micResult{VoiceDb: math.Round(voice*10) / 10, AboveDb: math.Round((voice-floor)*10) / 10,
+		Clipped: math.Round(1000*float64(clipped)/float64(n)) / 10}
+	switch {
+	case r.Clipped > 0.5 || math.Sqrt(total/float64(n)) > 0.25*32768:
 		r.Verdict = "loud"
-	case r.PeakDb < -40:
+	case voice < -55:
 		r.Verdict = "silent"
-	case r.PeakDb < -20:
+	case voice < -35:
 		r.Verdict = "quiet"
+	case voice-floor < 8:
+		r.Verdict = "unclear"
+	default:
+		r.Verdict = "ok"
 	}
 	return r
 }
+
+func decibels(rms float64) float64 { return 20 * math.Log10(max(rms, 1)/32768) }
 
 func dictationSources() []dictationSource {
 	out, err := exec.Command("pactl", "list", "short", "sources").Output()

@@ -320,8 +320,8 @@ QtObject {
     }
 
     // ── the microphone check ─────────────────────────────────────────────────
-    // three seconds through `ryoku-hub dictation mic-check`: {verdict, peakDb,
-    // clipped}, or {error}. A loud microphone steps down 40, 25, 15 percent,
+    // three seconds through `ryoku-hub dictation mic-check`: {verdict, voiceDb,
+    // aboveDb, clipped}, or {error}. A loud microphone steps down 40, 25, 15 percent,
     // since a boost the mixer merges into the volume can clip at any of them
     property bool micChecking: false
     property var mic: null

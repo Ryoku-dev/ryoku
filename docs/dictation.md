@@ -20,12 +20,16 @@ on. Pressing `Super + grave` while voice is off, or when the engine cannot
 start, opens this guide, as a Mac asks to turn dictation on.
 
 The microphone check (`ryoku-hub dictation mic-check`) records three seconds
-with `pw-record` from the chosen microphone, keeps nothing, and answers
-`silent`, `quiet`, `loud` or `ok` with the peak in dBFS. `loud` means clipping
-or a roar of gain noise: a laptop microphone with 60 dB of boost clipped on
-room noise alone and the engine heard nothing. The fix button sets the
+with `pw-record` from the chosen microphone, keeps nothing, and judges 100 ms
+windows: the loudest tenth is the voice, the quietest tenth the background.
+It answers `loud` (clipping, or a roar of gain noise), `silent`, `quiet`,
+`unclear` (nothing stood 8 dB above the background) or `ok`. On a laptop
+microphone, 60 dB of boost clipped on room noise alone and the engine heard
+nothing; at 40 percent, silence sat 2 to 4 dB over the hiss and a read
+sentence 13 dB over it, and transcribed word for word. The fix button sets the
 microphone's PipeWire volume (40, 25, then 15 percent when loud, 100 percent
-when quiet, unmuted when silent) and checks again. The same check is a row
+when quiet, unmuted when silent) and checks again; `unclear` only asks for a
+sentence closer to the computer, since more volume raises the hiss as well. The same check is a row
 under Microphone and behaviour.
 
 ## How it works

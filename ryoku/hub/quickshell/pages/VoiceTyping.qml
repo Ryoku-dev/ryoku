@@ -55,7 +55,8 @@ Item {
         : root.micVerdict === "loud" ? I18n.tr("Too loud: the sound breaks up, so speech turns into noise. Turn it down, then check again.")
         : root.micVerdict === "quiet" ? I18n.tr("Very quiet. Turn it up or move closer, then check again.")
         : root.micVerdict === "silent" ? I18n.tr("Nothing came through. Unmute it, or choose another microphone under Microphone and behaviour.")
-        : I18n.tr("Clear. Your voice peaked at %1 dB.").arg(root.mic.peakDb)
+        : root.micVerdict === "unclear" ? I18n.tr("No voice stood out from the background. Say a sentence while it listens, close to the computer.")
+        : I18n.tr("Clear: your voice stood %1 dB above the background.").arg(root.mic.aboveDb)
     // the chord as words, or a plain name while the shortcuts are still loading or it is off
     readonly property string keyWords: root.keyText !== "" && !root.keyOff ? root.keyText : I18n.tr("the shortcut")
 
@@ -507,7 +508,8 @@ Item {
             }
             Plaque {
                 visible: !root.store.micChecking
-                kind: parent.primary && !root.mic ? "gold" : "line"
+                // gold unless a fix button beside it is the step's action
+                kind: parent.primary && ["loud", "quiet", "silent"].indexOf(root.micVerdict) < 0 ? "gold" : "line"
                 small: true
                 glyph: "mic"
                 text: root.mic ? I18n.tr("Check again") : I18n.tr("Check")
