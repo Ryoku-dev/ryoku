@@ -209,6 +209,11 @@ func (s Service) handler() http.Handler {
 	secure("GET /v1/clipboard", clipboard, unlocked(s.readClip))
 	secure("POST /v1/clipboard", clipboard, unlocked(s.writeClip))
 	secure("POST /v1/control", controls, s.control)
+	desk := &deskBridge{Service: s}
+	secure("GET /v1/desk", controls, unlocked(desk.list))
+	secure("POST /v1/desk/open", controls, unlocked(desk.open))
+	secure("POST /v1/desk/commands", controls, unlocked(desk.create))
+	secure("DELETE /v1/desk/commands/{id}", controls, unlocked(desk.remove))
 	secure("POST /v1/tune/{id}", canPlayTune, unlocked(s.pauseTune))
 	s.kitRoutes(secure, unlocked)
 	remoteMirror := &mirrorBridge{Service: s}

@@ -260,6 +260,7 @@ func (s Service) revoke(id string) error {
 		}
 		st.forgetReceipts(id)
 		delete(st.Keys, id)
+		delete(st.Desk, id)
 		delete(st.Captures, id)
 		delete(st.Tunes, id)
 		delete(st.DownloadJobs, id)
