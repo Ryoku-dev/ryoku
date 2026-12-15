@@ -197,6 +197,9 @@ type daemon struct {
 	lockRecovery    *lockRecoveryPolicy
 	saverExtras     *saverExtrasController
 	saverExtrasKick chan struct{}
+
+	// voiceHush stops the answer being read aloud
+	voiceHush atomic.Pointer[context.CancelFunc]
 }
 
 func (d *daemon) currentSleepCycle() *sleepCycle {

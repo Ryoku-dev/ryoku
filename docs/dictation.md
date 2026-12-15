@@ -99,7 +99,7 @@ card still says Preparing.
 re-read by the daemon over its socket, so a change takes effect without a
 restart: `enabled`, `source`, `model`, `device`, `language`, `mode`,
 `max_duration_secs`, `silence_ms`, `silence_db`, `type_delay_ms`,
-`idle_unload_secs`, `action`, `ask_ryoni`, `follow_up`, `wake`, `wake_word`. The tool's `README.md` documents
+`idle_unload_secs`, `action`, `ask_ryoni`, `follow_up`, `wake`, `wake_word`, `speak`. The tool's `README.md` documents
 each one, the socket protocol and the model catalogue.
 
 ## Voice control
@@ -115,6 +115,14 @@ more after each answer, as easyspeak does, so the next command needs no
 shortcut. The card keeps the answer up under "Anything else?", and the engine
 closes the microphone if nobody speaks within five seconds
 (`start capture 5000`).
+
+With `speak=true` (Read answers aloud), the shell says the answer as well. It
+uses `piper-tts` with the first voice under `piper-voices` in the data
+directories, `en_US-ljspeech-medium` first, which is the voice Oni Helper reads
+with, played by `pw-play`. Without Piper it uses `espeak-ng`, and Settings
+offers to install that when neither is there. The follow-up listen starts
+once the answer has been said, so the microphone does not hear it, and
+pressing the shortcut cuts it short.
 
 With `wake=true` (Listen for "Hey computer"), the shell keeps a quiet capture
 open (`start capture 30000`, opened again when it gives up) and needs no

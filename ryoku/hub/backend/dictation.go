@@ -49,6 +49,17 @@ func readFileString(path string) string {
 	return string(b)
 }
 
+// piperVoiceInstalled reports a Piper voice under piper-voices in a data
+// directory, where the shell looks for one to read answers with.
+func piperVoiceInstalled() bool {
+	for _, icons := range iconSearchDirs() {
+		if found, _ := filepath.Glob(filepath.Join(filepath.Dir(icons), "piper-voices", "*.onnx")); len(found) > 0 {
+			return true
+		}
+	}
+	return false
+}
+
 func onPath(bin string) bool {
 	_, err := exec.LookPath(bin)
 	return err == nil
@@ -107,6 +118,9 @@ type dictationSnapshot struct {
 	FollowUp bool   `json:"followUp"`
 	Wake     bool   `json:"wake"`
 	Engine   bool   `json:"engine"`
+	// whether answers are read aloud, and whether anything here can read
+	Speak      bool `json:"speak"`
+	SpeakReady bool `json:"speakReady"`
 	// whether the engine package can be installed here, and why not: dictation
 	// ships from the Ryoku repository on every edition, so this is a repository
 	// question rather than an AUR one
@@ -285,6 +299,8 @@ func dictationGet() error {
 		FollowUp:    values["follow_up"] == "true",
 		Wake:        values["wake"] == "true",
 		Engine:      engine != "",
+		Speak:       values["speak"] == "true",
+		SpeakReady:  onPath("espeak-ng") || onPath("piper-tts") && onPath("pw-play") && piperVoiceInstalled(),
 		Models:      dictationModelInventory(values["model"]),
 		Sources:     dictationSources(),
 	}
@@ -463,6 +479,7 @@ func dictationSet(raw string) error {
 		AskRyoni    *bool   `json:"askRyoni"`
 		FollowUp    *bool   `json:"followUp"`
 		Wake        *bool   `json:"wake"`
+		Speak       *bool   `json:"speak"`
 	}
 	if err := json.Unmarshal([]byte(raw), &update); err != nil {
 		return err
@@ -524,6 +541,9 @@ func dictationSet(raw string) error {
 	}
 	if update.Wake != nil {
 		changes["wake"] = strconv.FormatBool(*update.Wake)
+	}
+	if update.Speak != nil {
+		changes["speak"] = strconv.FormatBool(*update.Speak)
 	}
 	if err := dictationWriteConf(changes); err != nil {
 		return err

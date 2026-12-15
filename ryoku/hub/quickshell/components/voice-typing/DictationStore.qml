@@ -30,6 +30,8 @@ QtObject {
     property bool askRyoni: true
     property bool followUp: false
     property bool wake: false
+    property bool speak: false
+    property bool speakReady: false
     property string model: ""
     property var models: []
     // {path, file, present} when the configured model is not in the catalogue
@@ -118,6 +120,8 @@ QtObject {
         case "askRyoni": return store.loaded ? store.askRyoni : undefined;
         case "followUp": return store.loaded ? store.followUp : undefined;
         case "wake": return store.loaded ? store.wake : undefined;
+        case "speak": return store.loaded ? store.speak : undefined;
+        case "speakReady": return store.loaded ? store.speakReady : undefined;
         }
         return undefined;
     }
@@ -133,7 +137,7 @@ QtObject {
         }
         var numeric = { "silenceMs": true, "maxDurationSecs": true, "typeDelayMs": true };
         var before = store[key];
-        store[key] = key === "enabled" || key === "askRyoni" || key === "followUp" || key === "wake" ? v === true : numeric[key] ? Number(v) : String(v);
+        store[key] = key === "enabled" || key === "askRyoni" || key === "followUp" || key === "wake" || key === "speak" ? v === true : numeric[key] ? Number(v) : String(v);
         Changes.touch();
         var body = {};
         body[key] = store[key];
@@ -205,6 +209,8 @@ QtObject {
         store.askRyoni = d.askRyoni !== false;
         store.followUp = d.followUp === true;
         store.wake = d.wake === true;
+        store.speak = d.speak === true;
+        store.speakReady = d.speakReady === true;
         store.model = d.model || "";
         store.models = d.models || [];
         store.customModel = d.customModel || null;

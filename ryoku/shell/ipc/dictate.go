@@ -277,9 +277,15 @@ func (d *daemon) dictateCommand(command string) (any, error) {
 		// typing, not a command, even if a lost stream left a capture marked
 		d.voiceCapture.Store(false)
 	}
-	// anything the owner starts takes the microphone from the wake listen
-	if (strings.HasPrefix(command, "start") || command == "toggle") && d.voiceWake.Swap(false) {
-		_, _ = d.dictConn.send("cancel capture")
+	// anything the owner starts takes the microphone from the wake listen,
+	// and stops an answer being read so the microphone doesn't hear it
+	if strings.HasPrefix(command, "start") || command == "toggle" {
+		if d.voiceWake.Swap(false) {
+			_, _ = d.dictConn.send("cancel capture")
+		}
+		if hush := d.voiceHush.Swap(nil); hush != nil {
+			(*hush)()
+		}
 	}
 	replies, err := d.dictConn.send(command)
 	if err != nil {
@@ -617,8 +623,26 @@ func (d *daemon) runVoiceCommand(turn int64, text string) {
 	d.changeDictation(func(frame *dictationFrame) {
 		frame.Working, frame.Reply, frame.ReplyOK = false, result.Reply, result.OK
 	})
+	if dictationSetting("speak") == "true" {
+		d.speakReply(ctx, result.Reply)
+		if d.voiceTurn.Load() != turn {
+			return
+		}
+	}
 	if dictationSetting("follow_up") == "true" {
 		d.followUp(turn)
+	}
+}
+
+// speakReply reads the answer aloud and returns when it has been said, so
+// a follow-up listen starts after it. A new recording cuts it short.
+func (d *daemon) speakReply(ctx context.Context, reply string) {
+	ctx, stop := context.WithCancel(ctx)
+	defer stop()
+	d.voiceHush.Store(&stop)
+	defer d.voiceHush.CompareAndSwap(&stop, nil)
+	if err := readAloud(ctx, reply); err != nil && ctx.Err() == nil {
+		log.Printf("ryoku-shell: read answer aloud: %v", err)
 	}
 }
 

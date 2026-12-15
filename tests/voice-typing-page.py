@@ -115,6 +115,7 @@ ShellRoot {
     return null;
   }
   function examples() { return root.find(root.page, it => it.text === "What you can say" && it.visible); }
+  function shown(text) { return root.find(root.page, it => it.text === text && it.visible) !== null; }
   Timer {
     interval: 200; running: true; repeat: true
     onTriggered: {
@@ -150,6 +151,14 @@ ShellRoot {
         return;
       }
       if (root.stage === 1 && root.examples()) {
+        if (!root.shown("Read answers aloud")) return;
+        if (root.shown("Install a voice to read with")) { console.log("FAIL the voice install shows while reading aloud is off"); Qt.quit(); return; }
+        root.stage = 2;
+        root.page.store.write("speak", true, function () {});
+        return;
+      }
+      // nothing here can read, so turning it on offers a voice to install
+      if (root.stage === 2 && root.shown("Install a voice to read with")) {
         console.log("PASS voice typing rows");
         Qt.quit();
       }

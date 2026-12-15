@@ -63,6 +63,7 @@ through `ryoku-hub dictation`.
 | `follow_up` | `false` | in voice control, listen once more after an answer (read by the shell) |
 | `wake` | `false` | in voice control, keep a quiet capture open and run what follows the wake word (read by the shell) |
 | `wake_word` | `computer` | the word that starts a command when `wake` is on |
+| `speak` | `false` | in voice control, read the answer aloud with Piper or eSpeak NG (read by the shell) |
 
 `start capture <ms>` gives up and goes back to idle when nobody speaks for
 `<ms>`; plain `start capture` waits for the key.
