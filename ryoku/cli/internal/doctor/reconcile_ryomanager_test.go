@@ -33,20 +33,21 @@ func TestRyomanagerRenderer(t *testing.T) {
 		transaction string
 		want        recStatus
 	}{
-		{"pacman", host.Pacman, "0.5.1-1", "0.5.2-1", "ryoku/ryomanager", recFixed},
-		{"fedora", host.DNF, "0:0.5.0-1.fc44", "0:0.5.2-1.fc44", "--upgrade ryomanager", recFixed},
-		{"void", host.XBPS, "0.4.9_1", "0.5.2_1", "--upgrade ryomanager", recFixed},
-		{"missing", host.DNF, "", "0:0.5.2-1.fc45", "ryomanager", recFixed},
-		{"checkout", host.Pacman, "0.5.0-1", "0.5.1-1", "release", recFixed},
-		{"checkout signed", host.Pacman, "0.5.1-1", "0.5.2-1", "ryoku/ryomanager", recFixed},
+		{"pacman", host.Pacman, "0.5.1-1", "0.6.0-1", "ryoku/ryomanager", recFixed},
+		{"last web build", host.Pacman, "0.5.2-1", "0.6.0-1", "ryoku/ryomanager", recFixed},
+		{"fedora", host.DNF, "0:0.5.0-1.fc44", "0:0.6.0-1.fc44", "--upgrade ryomanager", recFixed},
+		{"void", host.XBPS, "0.4.9_1", "0.6.0_1", "--upgrade ryomanager", recFixed},
+		{"missing", host.DNF, "", "0:0.6.0-1.fc45", "ryomanager", recFixed},
+		{"checkout", host.Pacman, "0.5.1-1", "0.5.2-1", "release", recFixed},
+		{"checkout signed", host.Pacman, "0.5.1-1", "0.6.0-1", "ryoku/ryomanager", recFixed},
 		{"checkout offline", host.Pacman, "0.5.1-1", "", "release", recFailed},
-		{"current", host.Pacman, "0.5.2-1", "", "", recOK},
+		{"current", host.Pacman, "0.6.0-1", "", "", recOK},
 		{"newer", host.XBPS, "0.10.0_1", "", "", recOK},
 		{"unmanaged", host.Pacman, "", "", "", recNote},
-		{"lagging", host.Pacman, "0.5.0-1", "0.5.1-1", "", recWarn},
+		{"lagging", host.Pacman, "0.5.0-1", "0.5.2-1", "", recWarn},
 		{"offline", host.DNF, "0:0.5.1-1.fc44", "", "", recWarn},
-		{"failure", host.Pacman, "0.5.1-1", "0.5.2-1", "ryoku/ryomanager", recFailed},
-		{"unchanged", host.Pacman, "0.5.1-1", "0.5.2-1", "ryoku/ryomanager", recWarn},
+		{"failure", host.Pacman, "0.5.1-1", "0.6.0-1", "ryoku/ryomanager", recFailed},
+		{"unchanged", host.Pacman, "0.5.1-1", "0.6.0-1", "ryoku/ryomanager", recWarn},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			if strings.HasPrefix(tc.name, "checkout") {
@@ -91,7 +92,7 @@ func TestRyomanagerRenderer(t *testing.T) {
 				if tc.available == "" {
 					return apprelease.Status{}, errors.New("offline")
 				}
-				installed = "0.5.2-1"
+				installed = "0.6.0-1"
 				return apprelease.Status{Installed: installed, Updated: true}, nil
 			}
 			preview := check.run(true)

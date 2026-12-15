@@ -15,8 +15,8 @@ fetch_github_release_source "$repo" ryomanager "$work" "$release" '^v[0-9]+\.[0-
 
 tar -xzf "$RYOKU_FETCH_ARCHIVE_PATH" -C "$work"
 source_dir="$work/ryomanager-$RYOKU_FETCH_VERSION"
-# The release carries the built frontend and the Go modules, so the RPM build needs no network.
-[[ -f $source_dir/vendor/modules.txt && -f $source_dir/frontend/dist/index.html ]] || {
+# The release carries QML sources and vendored Go modules, so the RPM build needs no network.
+[[ -f $source_dir/vendor/modules.txt && -f $source_dir/ui/Main.qml && -f $source_dir/ui/vendor/qml/Lithic/qmldir ]] || {
   printf 'fetch/ryomanager.sh: %s does not contain the expected source tree\n' \
     "$RYOKU_FETCH_ARCHIVE" >&2
   exit 1

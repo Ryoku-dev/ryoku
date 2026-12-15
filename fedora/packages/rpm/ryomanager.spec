@@ -1,7 +1,7 @@
 %global debug_package %{nil}
 
 Name:           ryomanager
-Version:        0.5.0
+Version:        0.6.0
 Release:        1%{?dist}
 Summary:        System manager for Ryoku
 License:        GPL-3.0-only
@@ -10,15 +10,16 @@ Source0:        ryomanager-%{version}.tar.gz
 ExclusiveArch:  x86_64
 
 BuildRequires:  desktop-file-utils
-BuildRequires:  gcc
+BuildRequires:  gcc-c++
 BuildRequires:  golang >= 1.25
-BuildRequires:  gtk3-devel
+BuildRequires:  qt6-qtbase-devel
 BuildRequires:  make
 BuildRequires:  pkgconf-pkg-config
-BuildRequires:  webkit2gtk4.1-devel
-Requires:       gtk3
+BuildRequires:  qt6-qtdeclarative-devel
+Requires:       qt6-qtdeclarative
 Requires:       hicolor-icon-theme
-Requires:       webkit2gtk4.1
+Requires:       qt6-qtsvg
+Requires:       qt6-qtwayland
 Suggests:       udisks2
 Suggests:       ntfs-3g
 Suggests:       exfatprogs

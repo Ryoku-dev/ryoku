@@ -49,7 +49,7 @@ shaderc
 vulkan-icd-loader
 spirv-headers
 
-# ryoku-desktop and ryomanager still build their GTK3/WebKit hosts.
+# ryoku-desktop still builds its GTK3/WebKit hosts.
 gtk3
 webkit2gtk-4.1
 pkgconf

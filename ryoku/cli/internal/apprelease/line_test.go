@@ -236,22 +236,23 @@ func TestRyoManagerCheckoutRepair(t *testing.T) {
 	if err := app.validate(); err != nil {
 		t.Fatal(err)
 	}
-	if validTag(app, "v0.5.1") || validTag(app, "v0.6") || !validTag(app, "v0.5.10") {
+	if validTag(app, "v0.5.10") || validTag(app, "v0.6") || !validTag(app, "v0.6.0") {
 		t.Fatal("invalid RyoManager repair version range")
 	}
 	if validPkgrel(app, "2") {
 		t.Fatal("accepted a package revision the Ryoku repository would reject")
 	}
 	f := listFixture{app: app, releases: []listRelease{
-		{tag: "v0.6.0"},
+		{tag: "v0.7.0"},
+		{tag: "v0.6.0", prerelease: true},
 		{tag: "v0.5.2", prerelease: true},
 	}}
 	srv := f.server()
 	defer srv.Close()
 	var rec recorder
-	c := lineClient(t, srv, app, "0.5.1-1", &rec)
+	c := lineClient(t, srv, app, "0.5.2-1", &rec)
 	st, err := c.Ensure(context.Background())
-	if err != nil || !st.Updated || st.Installed != "0.5.2-1" || rec.installs != 1 {
+	if err != nil || !st.Updated || st.Installed != "0.6.0-1" || rec.installs != 1 {
 		t.Fatalf("Ensure = %+v, installs %d, error %v", st, rec.installs, err)
 	}
 }
