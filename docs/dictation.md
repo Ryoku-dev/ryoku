@@ -116,8 +116,10 @@ opt-in, since the owner is the one asking.
 
 A control with no name to say can be reached by number. "Show numbers" puts a
 keycap on every control of the focused window that its accessibility tree
-lists; "click 4", or just "4", clicks it, and "double click 4" or "right click
-4" use the pointer. "Show grid" covers the focused display with a numbered
+lists, then on the shell's own: the bar, an open quick settings or popout, the
+dock. The shell finds those itself (`ryoku-shell ipc call voicemarks controls
+<output>`), since they are not app windows. "Click 4", or just "4", clicks it,
+and "double click 4" or "right click 4" use the pointer. "Show grid" covers the focused display with a numbered
 three by three grid, for apps with no accessibility tree: a number looks closer
 at that cell, and "click" and a number clicks its middle. "Hide numbers" clears
 either. The marks are drawn by the shell's `voicemarks` target and take no

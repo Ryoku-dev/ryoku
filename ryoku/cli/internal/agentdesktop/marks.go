@@ -46,6 +46,18 @@ var hideMarks = func() error {
 	return exec.Command("ryoku-shell", "ipc", "call", "voicemarks", "hide").Run()
 }
 
+// shellControls asks the shell where its own clickable parts are on an
+// output, as output-local [x, y, w, h]: the bar, quick settings and the dock
+// are no app's windows, so the accessibility snapshot never lists them.
+var shellControls = func(output string) [][4]int {
+	out, err := exec.Command("ryoku-shell", "ipc", "call", "voicemarks", "controls", output).Output()
+	var rects [][4]int
+	if err != nil || json.Unmarshal(out, &rects) != nil {
+		return nil
+	}
+	return rects
+}
+
 func marksPath() (string, error) {
 	dir, err := agentRuntime()
 	return filepath.Join(dir, "marks.json"), err
@@ -125,11 +137,19 @@ func showNumbers(ctx context.Context, v *voiceRun, _ []string) (string, error) {
 	if err != nil {
 		return "", err
 	}
-	snap, err := snapshotUI(ctx, v.client, "")
-	if err != nil {
-		return "", err
+	// the focused app first, then the shell around it; with no app in focus
+	// the shell's own parts still get numbers
+	var marks []voiceMark
+	snap, snapErr := snapshotUI(ctx, v.client, "")
+	if snapErr == nil {
+		marks = numberControls(snap, out)
 	}
-	marks := numberControls(snap, out)
+	for _, r := range shellControls(out.Name) {
+		marks = append(marks, voiceMark{N: len(marks) + 1, X: r[0], Y: r[1], W: r[2], H: r[3]})
+	}
+	if len(marks) == 0 && snapErr != nil {
+		return "", snapErr
+	}
 	if len(marks) == 0 {
 		return "", errors.New(`nothing here can be numbered. Say "show grid" instead`)
 	}

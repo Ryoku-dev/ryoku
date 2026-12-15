@@ -239,7 +239,7 @@ Scope {
         activeAsync: Dictation.active
         DictationSurface {}
     }
-    VoiceMarks {}
+    VoiceMarks { scanRoot: root }
 
 
     // The administrator password card: the selected polkit contribution, else

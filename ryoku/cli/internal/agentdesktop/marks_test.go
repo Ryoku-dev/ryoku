@@ -4,6 +4,7 @@ import (
 	"context"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 
@@ -151,5 +152,41 @@ func TestPickMarkZoomsTheGrid(t *testing.T) {
 	}
 	if _, err := pickMark(context.Background(), &voiceRun{}, []string{"10", "", "10"}); err == nil {
 		t.Fatal("a number that is not on screen must be refused")
+	}
+}
+
+// the bar and quick settings are the shell's, not an app's: with no app in
+// focus "show numbers" still numbers them, where it used to give up
+func TestShowNumbersIncludesTheShell(t *testing.T) {
+	dir := t.TempDir()
+	provider := `#!/bin/sh
+case "$1" in
+state) echo '{"outputs":[{"name":"DP-1","width":1280,"height":800,"scale":1,"focused":true}]}' ;;
+*) echo '{"name":"fake","instance":"t"}' ;;
+esac
+`
+	if err := os.WriteFile(filepath.Join(dir, "ryoku-wm-fake"), []byte(provider), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv("PATH", dir+":"+os.Getenv("PATH"))
+	t.Setenv("XDG_RUNTIME_DIR", dir)
+	var shown []voiceMarks
+	asked := ""
+	origShow, origControls := showMarks, shellControls
+	t.Cleanup(func() { showMarks, shellControls = origShow, origControls })
+	showMarks = func(m voiceMarks) error { shown = append(shown, m); return nil }
+	shellControls = func(output string) [][4]int {
+		asked = output
+		return [][4]int{{8, 4, 40, 24}, {1060, 48, 90, 40}}
+	}
+	if _, err := showNumbers(context.Background(), &voiceRun{client: wm.OpenNamed("fake")}, nil); err != nil {
+		t.Fatal(err)
+	}
+	if asked != "DP-1" || len(shown) != 1 || shown[0].Output != "DP-1" {
+		t.Fatalf("asked %q, shown %+v", asked, shown)
+	}
+	want := []voiceMark{{N: 1, X: 8, Y: 4, W: 40, H: 24}, {N: 2, X: 1060, Y: 48, W: 90, H: 40}}
+	if !slices.Equal(shown[0].Marks, want) {
+		t.Fatalf("marks %+v", shown[0].Marks)
 	}
 }

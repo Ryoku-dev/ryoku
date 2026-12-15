@@ -43,6 +43,7 @@ qt_add_qml_module(ryoku-blobs
         systemgraph.cpp systemgraph.hpp
         thinkingorb.cpp thinkingorb.hpp
         playbackclock.cpp playbackclock.hpp
+        objecttree.hpp
 )
 
 # QQuickItems use scene-graph materials, CameraFeed uses Multimedia, and
