@@ -575,6 +575,11 @@ var voiceRules = []voiceRule{
 	}},
 	{pattern: regexp.MustCompile(`^(go back|back)$`), run: keys("alt+left", "Back")},
 	{pattern: regexp.MustCompile(`^(go forward|forward)$`), run: keys("alt+right", "Forward")},
+	// what was drawn goes on request, before its 20 s are up
+	{pattern: regexp.MustCompile(`^(?:clear|erase|remove|delete|hide) (?:that|it|(?:the )?screen|(?:the |that |this |all )*(?:circles?|marks?|notes?|drawings?|annotations?|writing))$`), run: func(context.Context, *voiceRun, []string) (string, error) {
+		return "Cleared", eraseNotes()
+	}},
+	{pattern: regexp.MustCompile(`^(?:write|put) (.+?) on (?:the )?screen$`), free: true, asSaid: true, run: writeOnScreen},
 	{pattern: regexp.MustCompile(`^(?:type|write) (.+)$`), free: true, run: func(ctx context.Context, v *voiceRun, m []string) (string, error) {
 		v.op = "keyboard.type"
 		return "Typed", typeText(ctx, m[1])
@@ -908,6 +913,19 @@ func showWhere(ctx context.Context, v *voiceRun, m []string) (string, error) {
 	return "Here", err
 }
 
+// writeOnScreen puts the owner's words in a note near the top of the
+// focused display, over every app, without typing them anywhere.
+func writeOnScreen(ctx context.Context, v *voiceRun, m []string) (string, error) {
+	v.op = "screen.annotate"
+	shot, err := screenshot(ctx, wm.Open(), "", defaultMaxEdge)
+	if err != nil {
+		return "", err
+	}
+	x, y := shot.ImageWidth/2-200, shot.ImageHeight/8
+	_, err = annotate(ctx, []string{"note", strconv.Itoa(x), strconv.Itoa(y), "400", "0", m[len(m)-1]})
+	return "Written on the screen", err
+}
+
 func (v *voiceRun) launched(id string) {
 	if isBrowser(id) {
 		v.browser = id
@@ -936,7 +954,7 @@ func matchVoiceRule(heard, words, plain string) (voiceRule, []string, bool) {
 				m = named
 			}
 			// dictated text keeps its own case, punctuation and small words
-			if said := spokenAfter(heard, m); said != "" {
+			if said := spokenAfter(heard, m); said != "" && !rule.asSaid {
 				m[len(m)-1] = said
 			}
 			if last := m[len(m)-1]; rule.asSaid {

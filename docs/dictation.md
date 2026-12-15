@@ -187,6 +187,8 @@ offers to install that when neither is there. The follow-up listen starts
 once the answer has been said, so the microphone does not hear it, and
 pressing the shortcut cuts it short.
 
+"Show me where the search box is", "where is X" or "point at X" circles the thing: Jev boxes it in a screenshot and the overlay draws round it, with no agent in between. "Write <words> on the screen" puts them in a note near the top, and "clear that", "erase the circle" or "clear the screen" removes what was drawn; otherwise it fades after 20 s. The overlay takes no clicks, so the app underneath keeps them.
+
 Free models on this computer are the default. Settings › Voice and agents can send the words to OpenAI (`gpt-transcribe`), Groq (`whisper-large-v3-turbo`), xAI or ElevenLabs (`scribe_v2`) instead (`stt=`), have answers read by OpenAI, ElevenLabs or xAI (`tts=`), and match other ways of saying a command with OpenAI's Decisions model (`gpt-6-luna`) instead of TypeSafe Jev (`decide=` in `agent.conf`). Picking one without a key asks for it once; keys live in the keyring and `ryoku agent key clear all` forgets them. The engine hands the recording to `ryoku agent speech transcribe`; live text and the wake word stay on this computer.
 
 With `wake=true` (Listen for "Hey computer"), the shell keeps a quiet capture

@@ -289,3 +289,29 @@ func TestAnnotateDrawsInOutputPixels(t *testing.T) {
 		t.Errorf("clear: %v, erased %v", err, erased)
 	}
 }
+
+// The owner clears what was drawn by voice, and writes words on the screen
+// without typing them into the app.
+func TestVoiceClearsAndWritesNotes(t *testing.T) {
+	for _, said := range []string{"clear that", "erase the circle", "clear the screen", "remove the drawings"} {
+		rule, _, ok := findVoiceRule(said)
+		if !ok || rule.run == nil {
+			t.Fatalf("%q matched no rule", said)
+		}
+		erased := false
+		erase := eraseNotes
+		eraseNotes = func() error { erased = true; return nil }
+		_, err := rule.run(context.Background(), &voiceRun{}, nil)
+		eraseNotes = erase
+		if err != nil || !erased {
+			t.Errorf("%q did not clear: %v", said, err)
+		}
+	}
+	rule, m, ok := findVoiceRule("write Meeting at 5 on the screen")
+	if !ok || m[len(m)-1] != "Meeting at 5" {
+		t.Fatalf("write on screen -> %q, %v", m, ok)
+	}
+	if typed, _, _ := findVoiceRule("write hello"); typed.pattern == rule.pattern {
+		t.Error("plain write must still type into the app")
+	}
+}
