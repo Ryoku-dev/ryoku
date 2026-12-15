@@ -58,14 +58,14 @@ func fakeDictateServer(t *testing.T) (commands chan string, broadcast func(strin
 			if err != nil {
 				return
 			}
+			// like the engine: greet before the first broadcast can reach it
 			mu.Lock()
+			_, _ = conn.Write([]byte("state " + state + "\n"))
 			peers = append(peers, conn)
-			greeting := "state " + state + "\n"
 			mu.Unlock()
 
 			go func(conn net.Conn) {
 				defer conn.Close()
-				_, _ = conn.Write([]byte(greeting))
 				scanner := bufio.NewScanner(conn)
 				for scanner.Scan() {
 					line := scanner.Text()
@@ -520,6 +520,13 @@ func TestVoiceControlRunsWhatWasHeard(t *testing.T) {
 	d := &daemon{sup: map[string]bool{"shell": true}, activeMon: "DP-1", quit: make(chan struct{})}
 	t.Cleanup(func() { close(d.quit) })
 	d.startDictation()
+	// the watcher dials, then pulls status: once that pull arrives, every
+	// later broadcast reaches it
+	select {
+	case <-commands:
+	case <-time.After(3 * time.Second):
+		t.Fatal("the watcher never connected")
+	}
 	if got := d.dispatch("voice"); got != "ok" {
 		t.Fatalf("dispatch(voice) = %q", got)
 	}
@@ -556,4 +563,26 @@ func TestVoiceControlRunsWhatWasHeard(t *testing.T) {
 		time.Sleep(10 * time.Millisecond)
 	}
 	t.Fatalf("the reply never reached the card: %+v", readFrame(t, d))
+}
+
+// The engine greets a new event connection with its state, but the watcher has
+// pulled a fresher status by the time it reads the greeting. A tap that started
+// a capture in between must keep voice control.
+func TestStaleGreetingKeepsVoiceControl(t *testing.T) {
+	d := &daemon{quit: make(chan struct{})}
+	d.dictTopic = d.registerTopic("dictation")
+	d.voiceCapture.Store(true)
+	frame := dictationFrame{State: "idle"}
+	d.enterState(&frame, "recording", true)
+	d.publishDictation(frame)
+
+	engine, conn := net.Pipe()
+	go func() {
+		_, _ = engine.Write([]byte("state idle\nstate recording\n"))
+		_ = engine.Close()
+	}()
+	d.streamDictation(conn)
+	if got := readFrame(t, d); got.State != "recording" || got.Action != "control" || !d.voiceCapture.Load() {
+		t.Fatalf("the stale greeting ended voice control: %+v capture=%v", got, d.voiceCapture.Load())
+	}
 }

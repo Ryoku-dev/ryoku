@@ -161,6 +161,12 @@ func (d *daemon) ensureDictate() error {
 	}
 	for range 20 {
 		if ready() {
+			// the watcher must be listening before the capture's words are
+			// broadcast, or a short command is lost on a cold start
+			select {
+			case d.dictWake <- struct{}{}:
+			default:
+			}
 			return nil
 		}
 		time.Sleep(50 * time.Millisecond)
@@ -173,6 +179,7 @@ func (d *daemon) ensureDictate() error {
 func (d *daemon) startDictation() {
 	d.dictTopic = d.registerTopic("dictation")
 	d.dictConn = &dictateConn{}
+	d.dictWake = make(chan struct{}, 1)
 	d.dictFrame = dictationFrame{State: "idle", Enabled: d.dictationEnabled(), Device: "auto", Mode: "paste"}
 
 	d.registerCall("dictation.start", func(json.RawMessage) (any, error) {
@@ -222,6 +229,10 @@ func (d *daemon) dictateCommand(command string) (any, error) {
 	if err := d.ensureDictate(); err != nil {
 		return nil, err
 	}
+	if command == "start" {
+		// typing, not a command, even if a lost stream left a capture marked
+		d.voiceCapture.Store(false)
+	}
 	replies, err := d.dictConn.send(command)
 	if err != nil {
 		return nil, err
@@ -238,47 +249,45 @@ func (d *daemon) dictateCommand(command string) (any, error) {
 // into the topic, so a reload of the Hub needs no separate reader.
 func (d *daemon) dictateStatus() (any, error) {
 	d.refreshDictationEnabled()
-	frame := d.currentDictation()
 	if _, err := os.Stat(dictateSocket()); os.IsNotExist(err) {
-		d.publishDictation(frame)
-		return frame, nil
+		return d.changeDictation(func(*dictationFrame) {}), nil
 	}
 	replies, err := d.dictConn.send("status")
 	if err != nil {
 		return nil, err
 	}
-	for _, line := range replies {
-		key, value, ok := strings.Cut(line, " ")
-		if !ok {
-			continue
+	return d.changeDictation(func(frame *dictationFrame) {
+		for _, line := range replies {
+			key, value, ok := strings.Cut(line, " ")
+			if !ok {
+				continue
+			}
+			switch key {
+			case "state":
+				d.enterState(frame, value, false)
+			case "model":
+				frame.Model = value
+			case "backend":
+				frame.Backend = value
+			case "device":
+				frame.Device = value
+			case "mode":
+				frame.Mode = value
+			case "language":
+				frame.Language = value
+			case "gpu":
+				frame.GPU = value
+			case "limit":
+				frame.MaxDurationSecs, _ = strconv.ParseInt(value, 10, 64)
+			}
 		}
-		switch key {
-		case "state":
-			d.enterState(&frame, value)
-		case "model":
-			frame.Model = value
-		case "backend":
-			frame.Backend = value
-		case "device":
-			frame.Device = value
-		case "mode":
-			frame.Mode = value
-		case "language":
-			frame.Language = value
-		case "gpu":
-			frame.GPU = value
-		case "limit":
-			frame.MaxDurationSecs, _ = strconv.ParseInt(value, 10, 64)
-		}
-	}
-	d.publishDictation(frame)
-	return frame, nil
+	}), nil
 }
 
 // enterState moves the frame to the daemon's new state, from the event stream
 // or a status pull, whichever sees it first: it plays the listening tones and
 // clears what belonged to the last recording.
-func (d *daemon) enterState(frame *dictationFrame, value string) {
+func (d *daemon) enterState(frame *dictationFrame, value string, stream bool) {
 	before := frame.State
 	frame.State = value
 	if value == before {
@@ -298,12 +307,24 @@ func (d *daemon) enterState(frame *dictationFrame, value string) {
 	if before == "recording" {
 		d.playSound(soundVoiceStop)
 	}
-	// a capture that ends without words; a reconnect's idle greeting comes
-	// before the tap's capture starts and must not clear it
+	// a capture that ends without words. Only the stream knows: a status
+	// pull can see idle while the capture's words are still queued in it.
 	ending := before == "recording" || before == "transcribing" || before == "loading"
-	if (value == "idle" || value == "error") && ending && d.voiceCapture.Swap(false) {
+	if stream && (value == "idle" || value == "error") && ending && d.voiceCapture.Swap(false) {
 		frame.Working = false
 	}
+}
+
+// changeDictation applies one change to the newest frame and publishes it.
+// The event stream, status pulls and voice replies all write the frame, and
+// without this lock one writer's stale copy drops the other's fields.
+func (d *daemon) changeDictation(change func(*dictationFrame)) dictationFrame {
+	d.dictWriteMu.Lock()
+	defer d.dictWriteMu.Unlock()
+	frame := d.currentDictation()
+	change(&frame)
+	d.publishDictation(frame)
+	return frame
 }
 
 func (d *daemon) currentDictation() dictationFrame {
@@ -355,7 +376,10 @@ func (d *daemon) watchDictation() {
 		}
 		conn, err := net.DialTimeout("unix", dictateSocket(), 500*time.Millisecond)
 		if err != nil {
-			time.Sleep(700 * time.Millisecond)
+			select {
+			case <-time.After(700 * time.Millisecond):
+			case <-d.dictWake:
+			}
 			continue
 		}
 		if _, err := d.dictateStatus(); err != nil {
@@ -370,6 +394,10 @@ func (d *daemon) watchDictation() {
 func (d *daemon) streamDictation(conn net.Conn) {
 	reader := bufio.NewReader(conn)
 	var recordingAt time.Time
+	// The engine greets each connection with its state, written before the
+	// status watchDictation pulled after dialing. Replaying it could end a
+	// capture a tap started in between, so the first state line is dropped.
+	greeted := false
 	for {
 		select {
 		case <-d.quit:
@@ -386,52 +414,53 @@ func (d *daemon) streamDictation(conn net.Conn) {
 			continue
 		}
 		key, value, _ := strings.Cut(line, " ")
+		if !greeted {
+			greeted = true
+			if key == "state" {
+				continue
+			}
+		}
 		if key == "enabled" {
 			d.refreshDictationEnabled()
 		}
-		frame := d.currentDictation()
-		switch key {
-		case "state":
-			if value == "recording" {
-				recordingAt = time.Now()
-			}
-			d.enterState(&frame, value)
-			d.publishDictation(frame)
-		case "level":
-			fields := strings.Fields(value)
-			if len(fields) == 2 {
-				frame.Level, _ = strconv.ParseFloat(fields[0], 64)
-				frame.Peak, _ = strconv.ParseFloat(fields[1], 64)
-				if !recordingAt.IsZero() {
-					frame.Elapsed = time.Since(recordingAt).Milliseconds()
+		if key == "state" && value == "recording" {
+			recordingAt = time.Now()
+		}
+		var run string
+		var turn int64
+		d.changeDictation(func(frame *dictationFrame) {
+			switch key {
+			case "state":
+				d.enterState(frame, value, true)
+			case "level":
+				if fields := strings.Fields(value); len(fields) == 2 {
+					frame.Level, _ = strconv.ParseFloat(fields[0], 64)
+					frame.Peak, _ = strconv.ParseFloat(fields[1], 64)
+					if !recordingAt.IsZero() {
+						frame.Elapsed = time.Since(recordingAt).Milliseconds()
+					}
 				}
-				d.publishDictation(frame)
+			case "final":
+				frame.Text = unescapeDictation(value)
+				frame.Elapsed = 0
+				if d.voiceCapture.Swap(false) && strings.TrimSpace(frame.Text) != "" {
+					frame.Working, run, turn = true, frame.Text, d.voiceTurn.Load()
+				}
+			case "took":
+				frame.TookMs, _ = strconv.ParseInt(value, 10, 64)
+			case "error":
+				frame.Error = unescapeDictation(value)
+			case "backend":
+				frame.Backend = value
+			case "model":
+				frame.Model = unescapeDictation(value)
+			case "gpu":
+				frame.GPU = value
 			}
-		case "final":
-			frame.Text = unescapeDictation(value)
-			frame.Elapsed = 0
-			if d.voiceCapture.Swap(false) && strings.TrimSpace(frame.Text) != "" {
-				frame.Working = true
-				go d.runVoiceCommand(d.voiceTurn.Load(), frame.Text)
-			}
-			d.publishDictation(frame)
-		case "took":
-			frame.TookMs, _ = strconv.ParseInt(value, 10, 64)
-			d.publishDictation(frame)
-		case "error":
-			frame.Error = unescapeDictation(value)
-			d.publishDictation(frame)
-		case "backend":
-			frame.Backend = value
-			d.publishDictation(frame)
-		case "model":
-			frame.Model = unescapeDictation(value)
-			d.publishDictation(frame)
-		case "gpu":
-			frame.GPU = value
-			d.publishDictation(frame)
-		case "enabled":
-			d.publishDictation(frame)
+		})
+		// started after the working frame is out, so its reply comes later
+		if run != "" {
+			go d.runVoiceCommand(turn, run)
 		}
 	}
 }
@@ -506,9 +535,9 @@ func (d *daemon) runVoiceCommand(turn int64, text string) {
 	if d.voiceTurn.Load() != turn {
 		return
 	}
-	frame := d.currentDictation()
-	frame.Working, frame.Reply, frame.ReplyOK = false, result.Reply, result.OK
-	d.publishDictation(frame)
+	d.changeDictation(func(frame *dictationFrame) {
+		frame.Working, frame.Reply, frame.ReplyOK = false, result.Reply, result.OK
+	})
 }
 
 func (d *daemon) refreshDictationEnabled() bool {
@@ -529,10 +558,10 @@ func (d *daemon) voice() string {
 	if !d.refreshDictationEnabled() {
 		// the card is driven by the topic, so a refused tap says so through the
 		// topic rather than opening a surface the bar may not own
-		frame := d.currentDictation()
-		frame.Notice = "off"
-		frame.AttentionMs = time.Now().UnixMilli()
-		d.publishDictation(frame)
+		d.changeDictation(func(frame *dictationFrame) {
+			frame.Notice = "off"
+			frame.AttentionMs = time.Now().UnixMilli()
+		})
 		return "ok"
 	}
 	err := d.ensureDictate()
@@ -562,10 +591,10 @@ func (d *daemon) voice() string {
 	}
 	if err != nil {
 		log.Printf("ryoku-shell: dictation %s: %v", command, err)
-		frame := d.currentDictation()
-		frame.State = "error"
-		frame.Error = err.Error()
-		d.publishDictation(frame)
+		d.changeDictation(func(frame *dictationFrame) {
+			frame.State = "error"
+			frame.Error = err.Error()
+		})
 		return "ok"
 	}
 	if strings.HasPrefix(command, "start") && d.currentDictation().State != "recording" {
