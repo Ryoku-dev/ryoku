@@ -14,7 +14,7 @@ import (
 	"time"
 )
 
-const usage = "mobile serve [--listen ADDRESS] | status [--kit] | reveal RECEIPT | clear ID | pair [--host IPv4 | --qr IPv4] | cancel [INVITE] | revoke ID | allow clipboard|files|controls|preview|music|input|downloads|bots|updates on|off | update PATH | mirror status|devices|pair|connect|start | withdraw ID FILE | send PATH [ID] | capture DIR [ID] | tune [ID]"
+const usage = "mobile serve [--listen ADDRESS] | status [--kit] | reveal RECEIPT | clear ID | pair [--host IPv4 | --qr IPv4] | cancel [INVITE] | revoke ID | allow clipboard|files|controls|preview|music|input|screen|downloads|bots|updates on|off | update PATH | mirror status|devices|pair|connect|start | withdraw ID FILE | send PATH [ID] | capture DIR [ID] | tune [ID]"
 
 func (s Service) Run(args []string, out io.Writer) error {
 	if len(args) == 0 {
@@ -145,6 +145,8 @@ func (s Service) Run(args []string, out io.Writer) error {
 		err = s.change(func(st *state) error {
 			on := args[2] == "on"
 			switch args[1] {
+			case "screen":
+				st.Screen = on
 			case "input":
 				st.Input = on
 			case "downloads":

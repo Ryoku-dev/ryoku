@@ -28,7 +28,8 @@ type Look struct {
 }
 
 type snapshot struct {
-	Build *apkBuild `json:"build,omitempty"`
+	DirectTouch bool      `json:"directTouch,omitempty"`
+	Build       *apkBuild `json:"build,omitempty"`
 	permissions
 	Look
 	*SystemStats
@@ -83,6 +84,9 @@ func (s Service) status(w http.ResponseWriter, r *http.Request, st state, id str
 		result.permissions = permissions{}
 	} else {
 		result.Networks = st.Networks
+	}
+	if result.Screen && result.Input {
+		result.DirectTouch = s.output(ctx, "ryoku-hub-input", "--direct") == "yes"
 	}
 	if result.Updates {
 		result.Build = st.Build

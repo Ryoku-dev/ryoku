@@ -18,7 +18,7 @@ Item {
     readonly property real lithicScale: s
     readonly property bool setup: !store.device || adding
     readonly property bool canSend: !setup && store.running && store.state.files === true
-    readonly property string status: page === "install" ? install.releases : page === "mirror" ? I18n.tr("Android · scrcpy") : store.error || devicePane.hint || (!store.ready ? I18n.tr("Checking sharing…")
+    readonly property string status: page === "install" ? install.releases : page === "mirror" ? (mirror.desktop ? I18n.tr("Ryoku Hub · Desktop to phone") : I18n.tr("Android · scrcpy")) : store.error || devicePane.hint || (!store.ready ? I18n.tr("Checking sharing…")
         : store.running ? store.state.name + " · " + I18n.tr("Ryoku Hub") : I18n.tr("Sharing is off"))
     readonly property var primaryAction: page === "install" ? action("github", I18n.tr("Open GitHub"), "open_in_new")
         : page || !store.ready || store.busy ? null

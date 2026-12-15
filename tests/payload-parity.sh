@@ -51,6 +51,7 @@ prepare_prebuilt() {
     ryoku-hub)
       fake_binary "$dir/ryoku-hub"
       fake_binary "$dir/ryoku-hub-input"
+      fake_binary "$dir/ryoku-hub-stream"
       ;;
     ryoku-desktop)
       for helper in ryostore-app ryostore-portable ryostore-nix ryostore-content; do

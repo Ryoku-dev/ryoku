@@ -27,6 +27,7 @@ type Service struct {
 }
 
 type permissions struct {
+	Screen    bool `json:"screen"`
 	Input     bool `json:"input"`
 	Downloads bool `json:"downloads"`
 	Bots      bool `json:"bots"`

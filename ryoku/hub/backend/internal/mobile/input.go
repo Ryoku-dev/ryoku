@@ -16,26 +16,38 @@ func inputEnabled(p permissions) bool { return p.Input }
 
 type inputEvent struct {
 	Action, Text, Key string
-	X, Y              int
+	X, Y              *int
 }
 
 func (e inputEvent) command() string {
+	x, y := 0, 0
+	if e.X != nil {
+		x = *e.X
+	}
+	if e.Y != nil {
+		y = *e.Y
+	}
 	switch e.Action {
-	case "move", "scroll", "drag":
-		if e.Text != "" || e.Key != "" || e.X < -2048 || e.X > 2048 || e.Y < -2048 || e.Y > 2048 {
+	case "point-click", "point-right", "point-drag", "point-move":
+		if e.X == nil || e.Y == nil || e.Text != "" || e.Key != "" || x < 0 || x > 65535 || y < 0 || y > 65535 {
 			break
 		}
-		return fmt.Sprintf("%s %d %d", e.Action, e.X, e.Y)
+		return fmt.Sprintf("%s %d %d", e.Action, x, y)
+	case "move", "scroll", "drag":
+		if e.Text != "" || e.Key != "" || x < -2048 || x > 2048 || y < -2048 || y > 2048 {
+			break
+		}
+		return fmt.Sprintf("%s %d %d", e.Action, x, y)
 	case "click", "right", "release":
-		if e.Text == "" && e.Key == "" && e.X == 0 && e.Y == 0 {
+		if e.Text == "" && e.Key == "" && x == 0 && y == 0 {
 			return e.Action
 		}
 	case "text":
-		if e.Text != "" && utf8.RuneCountInString(e.Text) <= 512 && strings.IndexFunc(e.Text, unicode.IsControl) == -1 && e.Key == "" && e.X == 0 && e.Y == 0 {
+		if e.Text != "" && utf8.RuneCountInString(e.Text) <= 512 && strings.IndexFunc(e.Text, unicode.IsControl) == -1 && e.Key == "" && x == 0 && y == 0 {
 			return "text " + e.Text
 		}
 	case "key":
-		if e.Text != "" || e.X != 0 || e.Y != 0 {
+		if e.Text != "" || x != 0 || y != 0 {
 			break
 		}
 		switch e.Key {
@@ -48,6 +60,7 @@ func (e inputEvent) command() string {
 
 type inputBridge struct {
 	Service
+	direct func(string) bool
 	mu     sync.Mutex
 	helper *inputHelper
 	idle   *time.Timer
@@ -76,6 +89,14 @@ func (b *inputBridge) handle(w http.ResponseWriter, r *http.Request, _ state, id
 		fail(w, 403, "Unlock the computer and allow the trackpad in Phone.")
 		return
 	}
+	point := strings.HasPrefix(e.Action, "point-")
+	if point && (!st.Screen || b.direct == nil || !b.direct(id)) {
+		if b.helper != nil && b.helper.owner == id {
+			b.stop()
+		}
+		fail(w, 403, "Direct touch needs a live desktop view.")
+		return
+	}
 	if b.helper != nil && b.helper.owner != id {
 		b.stop()
 	}
@@ -89,12 +110,16 @@ func (b *inputBridge) handle(w http.ResponseWriter, r *http.Request, _ state, id
 	if h := b.helper; h != nil {
 		if !h.write(cmd) {
 			b.stop()
-			fail(w, 503, "The desktop could not accept this input.")
+			if point {
+				fail(w, 503, "Direct touch needs one display. Switch to trackpad.")
+			} else {
+				fail(w, 503, "The desktop could not accept this input.")
+			}
 			return
 		}
 		// A lost release must not leave a button down. The phone renews an active drag.
 		lifetime := 30 * time.Second
-		if e.Action == "drag" {
+		if e.Action == "drag" || e.Action == "point-drag" {
 			lifetime = 900 * time.Millisecond
 		}
 		if b.idle != nil {

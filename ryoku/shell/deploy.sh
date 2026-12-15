@@ -726,6 +726,7 @@ rm -rf "$datadir/ryogami/wall-ui"
 piece hub "ryoku-hub, the settings backend"
 build_go "$here/../hub/backend" ryoku-hub
 "$here/../hub/input/build.sh" "$bindir/ryoku-hub-input"
+"$here/../hub/stream/build.sh" "$bindir/ryoku-hub-stream"
 piece_end
 install -m755 "$here/../hub/backend/ryoku-hub" "$bindir/ryoku-hub"
 say "installed $bindir/ryoku-hub"

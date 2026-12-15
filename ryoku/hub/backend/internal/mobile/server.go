@@ -93,7 +93,8 @@ func (s Service) serve(address string) error {
 		return err
 	}
 	srv := &http.Server{
-		Handler: s.handler(), ReadHeaderTimeout: 5 * time.Second, IdleTimeout: 30 * time.Second,
+		ConnContext: connectionContext,
+		Handler:     s.handler(), ReadHeaderTimeout: 5 * time.Second, IdleTimeout: 30 * time.Second,
 		ReadTimeout: 10 * time.Minute, WriteTimeout: 10 * time.Minute, MaxHeaderBytes: 16 << 10,
 		TLSConfig: &tls.Config{Certificates: []tls.Certificate{cert}, MinVersion: tls.VersionTLS12},
 		ErrorLog:  log.New(io.Discard, "", 0),
@@ -199,7 +200,10 @@ func (s Service) handler() http.Handler {
 	secure("POST /v1/control", controls, s.control)
 	secure("POST /v1/tune/{id}", canPlayTune, unlocked(s.pauseTune))
 	s.kitRoutes(secure, unlocked)
+	view := &screenBridge{Service: s, open: openScreen}
+	secure("GET /v1/screen", screens, unlocked(view.stream))
 	input := newInputBridge(s)
+	input.direct = view.active
 	secure("POST /v1/input", inputEnabled, input.handle)
 	secure("GET /v1/update/{digest}", updates, unlocked(s.fetchAPK))
 	tunes := newMusicBridge(s)

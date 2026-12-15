@@ -16,10 +16,11 @@ Column {
     property string job: ""
     property string target: ""
     property bool paired: false
+    readonly property bool desktop: direction.currentIndex === 1
     readonly property bool ready: !!tools.adb && !!tools.scrcpy
     readonly property bool busy: !!job
     readonly property bool pairing: mode.currentIndex === 0
-    readonly property bool ownsText: address.activeFocus || code.activeFocus
+    readonly property bool ownsText: !desktop && (address.activeFocus || code.activeFocus)
     readonly property bool canSubmit: ready && !busy && address.text.trim().length > 0 && (!pairing || code.acceptableInput)
     spacing: LithicTokens.space.s4 * s
 
@@ -48,6 +49,7 @@ Column {
         code.clear();
         code.revealed = false;
         address.clear();
+        direction.currentIndex = 0
         mode.currentIndex = 0;
         paired = false;
         tools = ({});
@@ -110,6 +112,7 @@ Column {
         }
         Label { Layout.fillWidth: true; text: I18n.tr("Mirror screen"); typeRole: "sentence" }
         Plaque {
+            visible: !root.desktop
             text: I18n.tr("Refresh")
             glyph: "refresh"
             kind: "line"
@@ -118,20 +121,66 @@ Column {
             onClicked: root.run("status")
         }
     }
+    Segmented {
+        id: direction
+        width: parent.width
+        model: [I18n.tr("Phone to desktop"), I18n.tr("Desktop to phone")]
+        accessibleName: I18n.tr("Mirror direction")
+        enabled: !root.busy
+        onActivated: code.clear()
+    }
+    GridLayout {
+        visible: root.desktop
+        width: parent.width
+        columns: width < 730 * root.s ? 1 : 2
+        uniformCellWidths: true
+        columnSpacing: LithicTokens.space.s6 * root.s
+        rowSpacing: columnSpacing
+        Column {
+            Layout.fillWidth: true
+            Layout.alignment: Qt.AlignTop
+            spacing: LithicTokens.space.s3 * root.s
+            Glyph { name: "desktop_windows"; size: 42; ink: Lithic.sel }
+            Label {
+                width: parent.width
+                typeRole: "sentence"
+                wrapMode: Text.Wrap
+                text: I18n.tr("Use Ryoku on your phone")
+            }
+            Label {
+                width: parent.width
+                wrapMode: Text.Wrap
+                text: I18n.tr("Open Remote → Mirror screen in Ryoku Hub. Choose Desktop to phone and start a session. Pick a display here to start sharing.")
+            }
+            Label {
+                width: parent.width
+                typeRole: "detail"
+                wrapMode: Text.Wrap
+                text: I18n.tr("Pair over LAN or Tailscale. Lock the desktop or turn off Share desktop to stop the video.")
+            }
+        }
+        HubAccess {
+            panel: root.panel
+            screenOnly: true
+            Layout.fillWidth: true
+            Layout.alignment: Qt.AlignTop
+        }
+    }
     Label {
+        visible: !root.desktop
         width: parent.width
         wrapMode: Text.Wrap
         text: I18n.tr("Choose the Android device you want to control with scrcpy. Android asks for debugging access separately from Hub pairing.")
     }
     Label {
-        visible: !!root.error
+        visible: !root.desktop && !!root.error
         width: parent.width
         wrapMode: Text.Wrap
         text: root.error
         ink: Lithic.jasper
     }
     Slab {
-        visible: !root.ready && root.tools.adb !== undefined
+        visible: !root.desktop && !root.ready && root.tools.adb !== undefined
         width: parent.width
         Column {
             width: parent.width
@@ -154,7 +203,7 @@ Column {
     GridLayout {
         id: split
         width: parent.width
-        visible: root.ready
+        visible: !root.desktop && root.ready
         columns: width > 765 * root.s ? 2 : 1
         uniformCellWidths: true
         columnSpacing: LithicTokens.space.s5 * root.s

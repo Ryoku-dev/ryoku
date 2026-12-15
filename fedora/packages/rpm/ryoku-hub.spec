@@ -15,6 +15,9 @@ BuildRequires:  gcc-c++
 BuildRequires:  pkgconf-pkg-config
 BuildRequires:  wayland-devel
 BuildRequires:  libxkbcommon-devel
+BuildRequires:  pipewire-devel
+BuildRequires:  libdrm-devel
+BuildRequires:  ffmpeg-free-devel
 Requires:       libwayland-client
 Requires:       libwayland-cursor
 Requires:       libwayland-egl
@@ -25,6 +28,8 @@ Requires:       libstdc++
 Requires:       bubblewrap
 Requires:       libwebp-tools
 Requires:       ffmpeg-free
+Requires:       openh264
+Requires:       pipewire
 Requires:       libsecret
 Suggests:       python3
 Suggests:       git

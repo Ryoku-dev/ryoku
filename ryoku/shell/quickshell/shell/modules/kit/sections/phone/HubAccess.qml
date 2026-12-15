@@ -9,6 +9,7 @@ Column {
     id: root
 
     required property var panel
+    property bool screenOnly: false
     readonly property var store: panel.store
     readonly property real s: panel.s
     readonly property var permissions: [
@@ -20,6 +21,7 @@ Column {
         [
             { key: "controls", label: I18n.tr("Desktop controls"), detail: I18n.tr("Music, volume, wallpaper and screen lock") },
             { key: "preview", label: I18n.tr("Desktop preview"), detail: I18n.tr("Wallpaper and system stats") },
+            { key: "screen", label: I18n.tr("Share desktop"), detail: I18n.tr("Let a phone request a live view. Choose a display on Ryoku each time.") },
             { key: "input", label: I18n.tr("Trackpad & keyboard"), detail: I18n.tr("Click and type in any app while this computer is unlocked") }
         ],
         [
@@ -44,6 +46,7 @@ Column {
     }
     Segmented {
         id: groups
+        visible: !root.screenOnly
         width: parent.width
         model: [I18n.tr("Share"), I18n.tr("Remote"), I18n.tr("Tools")]
         accessibleName: I18n.tr("Sharing permissions")
@@ -56,7 +59,7 @@ Column {
         Column {
             width: parent.width
             Repeater {
-                model: root.permissions[groups.currentIndex]
+                model: root.screenOnly ? root.permissions[1].slice(2) : root.permissions[groups.currentIndex]
                 delegate: SettingRow {
                     id: row
                     required property var modelData
@@ -86,7 +89,7 @@ Column {
         }
     }
     RowLayout {
-        visible: groups.currentIndex === 2 && root.store.state.updates === true
+        visible: !root.screenOnly && groups.currentIndex === 2 && root.store.state.updates === true
         width: parent.width
         Label {
             Layout.fillWidth: true
