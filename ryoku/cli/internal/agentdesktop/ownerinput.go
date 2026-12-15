@@ -17,6 +17,11 @@ import (
 // the check is skipped and Super+Ctrl+Escape remains the way to stop.
 const ownerQuiet = 1500 * time.Millisecond
 
+// ownerInputDir is where the owner's keyboards and mice are. Only a test
+// build moves it (-ldflags -X), so a nested sandbox ignores the real
+// keyboard; no setting or variable can, since an agent could set those.
+var ownerInputDir = "/dev/input"
+
 var (
 	ownerInputAt  atomic.Int64
 	ownerWatching sync.Once
@@ -31,8 +36,8 @@ func ownerBusy() bool {
 
 func watchOwnerInput() {
 	seen := map[string]bool{}
-	for _, pattern := range []string{"/dev/input/by-path/*-event-kbd", "/dev/input/by-path/*-event-mouse", "/dev/input/by-id/*-event-kbd", "/dev/input/by-id/*-event-mouse"} {
-		links, _ := filepath.Glob(pattern)
+	for _, pattern := range []string{"by-path/*-event-kbd", "by-path/*-event-mouse", "by-id/*-event-kbd", "by-id/*-event-mouse"} {
+		links, _ := filepath.Glob(filepath.Join(ownerInputDir, pattern))
 		for _, link := range links {
 			device, err := filepath.EvalSymlinks(link)
 			if err != nil || seen[device] {

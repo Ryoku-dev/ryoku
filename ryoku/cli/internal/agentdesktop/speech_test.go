@@ -6,6 +6,8 @@ import (
 	"io"
 	"net/http"
 	"net/http/httptest"
+	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 )
@@ -118,5 +120,29 @@ func TestDecideSetting(t *testing.T) {
 	}
 	if runAgentKey([]string{"set", "all"}, strings.NewReader("k"), io.Discard) == nil {
 		t.Error("one key cannot be saved for every provider")
+	}
+}
+
+// Each Jev call leaves its tokens and time in jev-usage.jsonl, so a run can
+// say how much of its cost was Jev and how much the thinking model.
+func TestJevUsageIsRecorded(t *testing.T) {
+	t.Setenv("XDG_RUNTIME_DIR", t.TempDir())
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		_, _ = io.WriteString(w, `{"answers":{"q":{"choice":"a","probabilities":{"a":1}}},"usage":{"input_tokens":321,"output_tokens":4}}`)
+	}))
+	defer server.Close()
+	jevURL = server.URL
+	defer func() { jevURL = jevEndpoint }()
+	if _, err := jevDecide(context.Background(), "k", "s", map[string]jevQuestion{"q": {Type: "choice"}}); err != nil {
+		t.Fatal(err)
+	}
+	dir, _ := agentRuntime()
+	body, err := os.ReadFile(filepath.Join(dir, "jev-usage.jsonl"))
+	var line struct {
+		InputTokens int   `json:"input_tokens"`
+		Ms          int64 `json:"ms"`
+	}
+	if err != nil || json.Unmarshal(body, &line) != nil || line.InputTokens != 321 {
+		t.Errorf("usage line %q, %v", body, err)
 	}
 }

@@ -13,6 +13,7 @@ import (
 	"net/http"
 	"os"
 	"os/exec"
+	"path/filepath"
 	"regexp"
 	"strconv"
 	"strings"
@@ -150,6 +151,7 @@ func jevAsk(ctx context.Context, key string, request map[string]any, wait time.D
 	}
 	ctx, cancel := context.WithTimeout(ctx, wait)
 	defer cancel()
+	began := time.Now()
 	req, err := http.NewRequestWithContext(ctx, http.MethodPost, jevURL, bytes.NewReader(body))
 	if err != nil {
 		return nil, err
@@ -173,11 +175,30 @@ func jevAsk(ctx context.Context, key string, request map[string]any, wait time.D
 	}
 	var reply struct {
 		Answers map[string]jevAnswer `json:"answers"`
+		Usage   struct {
+			InputTokens  int `json:"input_tokens"`
+			OutputTokens int `json:"output_tokens"`
+		} `json:"usage"`
 	}
 	if err := json.Unmarshal(raw, &reply); err != nil {
 		return nil, errors.New("TypeSafe sent an answer Ryoku could not read")
 	}
+	logJevUsage(reply.Usage.InputTokens, reply.Usage.OutputTokens, time.Since(began), len(reply.Answers))
 	return reply.Answers, nil
+}
+
+// logJevUsage keeps one line per Jev call in the runtime directory, so a
+// task can say how much it spent on Jev; it never holds what was asked.
+func logJevUsage(input, output int, took time.Duration, answers int) {
+	dir, err := agentRuntime()
+	if err != nil {
+		return
+	}
+	line, _ := json.Marshal(map[string]any{"at": time.Now().Unix(), "ms": took.Milliseconds(), "input_tokens": input, "output_tokens": output, "answers": answers})
+	if f, err := os.OpenFile(filepath.Join(dir, "jev-usage.jsonl"), os.O_APPEND|os.O_CREATE|os.O_WRONLY, 0o600); err == nil {
+		_, _ = f.Write(append(line, '\n'))
+		_ = f.Close()
+	}
 }
 
 // screenSpot is where Jev found something in a screenshot, in its pixels.
