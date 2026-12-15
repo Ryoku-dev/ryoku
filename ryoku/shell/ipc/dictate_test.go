@@ -44,6 +44,7 @@ func fakeDictateServer(t *testing.T) (commands chan string, broadcast func(strin
 	var mu sync.Mutex
 	var peers []net.Conn
 	state := "idle"
+	capturing := false
 	commands = make(chan string, 16)
 	broadcast = func(line string) {
 		mu.Lock()
@@ -79,7 +80,7 @@ func fakeDictateServer(t *testing.T) (commands chan string, broadcast func(strin
 						_, _ = conn.Write([]byte("state " + current + "\nenabled true\nlimit 120\nend\n"))
 					case "start", "start capture", "start capture 5000", "start capture 30000 quiet":
 						mu.Lock()
-						state = "recording"
+						state, capturing = "recording", line != "start"
 						mu.Unlock()
 						broadcast("state recording")
 						_, _ = conn.Write([]byte("ok\n"))
@@ -91,6 +92,11 @@ func fakeDictateServer(t *testing.T) (commands chan string, broadcast func(strin
 						_, _ = conn.Write([]byte("ok\n"))
 					case "stop", "stop capture":
 						mu.Lock()
+						if state != "recording" || (line == "stop capture" && !capturing) {
+							mu.Unlock()
+							_, _ = conn.Write([]byte("error voice capture is not active\n"))
+							continue
+						}
 						state = "idle"
 						mu.Unlock()
 						broadcast("state transcribing")
@@ -558,6 +564,89 @@ func TestDictationDoesNotTreatAStaleSocketAsReady(t *testing.T) {
 
 // With action=control the tap listens without typing, and what was heard runs
 // as a voice command whose answer reaches the card.
+// The engine refuses with "error ..." instead of "ok". Waiting for an "ok"
+// that never comes turned each tap into 4 s and an "i/o timeout" card.
+func TestDictateSendReturnsTheEnginesRefusal(t *testing.T) {
+	dir := t.TempDir()
+	t.Setenv("XDG_RUNTIME_DIR", dir)
+	listener, err := net.Listen("unix", filepath.Join(dir, "ryoku-dictate.sock"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = listener.Close() })
+	go func() {
+		for {
+			conn, err := listener.Accept()
+			if err != nil {
+				return
+			}
+			go func(conn net.Conn) {
+				defer conn.Close()
+				scanner := bufio.NewScanner(conn)
+				for scanner.Scan() {
+					_, _ = conn.Write([]byte("level 0.1 0.2\nerror voice capture is not active\n"))
+				}
+			}(conn)
+		}
+	}()
+	c := &dictateConn{}
+	defer c.close()
+	start := time.Now()
+	_, err = c.send("stop capture")
+	if err == nil || err.Error() != "voice capture is not active" {
+		t.Fatalf("send = %v, want the engine's refusal", err)
+	}
+	if spent := time.Since(start); spent > time.Second {
+		t.Fatalf("the refusal took %v to arrive", spent)
+	}
+}
+
+// The engine turns "stop capture" down when what it records is not a capture
+// (plain dictation the shell took for one). The tap still stops it, as typing.
+func TestStopTapStopsWhatTheEngineRecords(t *testing.T) {
+	commands, _ := fakeDictateServer(t)
+	conf := filepath.Join(os.Getenv("XDG_CONFIG_HOME"), "ryoku", "dictation.conf")
+	if err := os.WriteFile(conf, []byte("enabled=true\naction=control\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	stubVoiceSetup(t)
+	ran := make(chan string, 1)
+	original := voiceCommand
+	t.Cleanup(func() { voiceCommand = original })
+	voiceCommand = func(_ context.Context, text string) ([]byte, error) {
+		ran <- text
+		return []byte(`{"reply":"x","ok":true}`), nil
+	}
+	d := &daemon{sup: map[string]bool{"shell": true}, activeMon: "DP-1", quit: make(chan struct{})}
+	t.Cleanup(func() { close(d.quit) })
+	d.startDictation()
+	<-commands
+	if _, err := d.dictateCommand("start"); err != nil {
+		t.Fatal(err)
+	}
+	d.voiceCapture.Store(true)
+	start := time.Now()
+	d.voice()
+	if spent := time.Since(start); spent > time.Second {
+		t.Fatalf("the tap took %v", spent)
+	}
+	sent := []string{}
+	for len(commands) > 0 {
+		sent = append(sent, <-commands)
+	}
+	if !slices.Contains(sent, "stop") {
+		t.Fatalf("commands after the refusal = %v, want a plain stop", sent)
+	}
+	if frame := readFrame(t, d); frame.Error != "" {
+		t.Fatalf("the tap failed: %+v", frame)
+	}
+	select {
+	case text := <-ran:
+		t.Fatalf("typed words ran as a command: %q", text)
+	case <-time.After(200 * time.Millisecond):
+	}
+}
+
 func TestVoiceControlRunsWhatWasHeard(t *testing.T) {
 	commands, _ := fakeDictateServer(t)
 	conf := filepath.Join(os.Getenv("XDG_CONFIG_HOME"), "ryoku", "dictation.conf")
@@ -658,6 +747,40 @@ func TestFollowUpListensAfterTheAnswer(t *testing.T) {
 		time.Sleep(10 * time.Millisecond)
 	}
 	t.Fatalf("the follow-up did not listen for a command: %+v", readFrame(t, d))
+}
+
+// A command that failed (often noise taken for words) or "that's all" ends the
+// conversation: listening on after it is how noise kept the microphone open.
+func TestFollowUpStopsAfterAFailureOrAGoodbye(t *testing.T) {
+	for _, answer := range []string{`{"reply":"I didn't catch that.","ok":false}`, `{"reply":"Okay","ok":true,"done":true}`} {
+		commands, _ := fakeDictateServer(t)
+		conf := filepath.Join(os.Getenv("XDG_CONFIG_HOME"), "ryoku", "dictation.conf")
+		if err := os.WriteFile(conf, []byte("enabled=true\naction=control\nfollow_up=true\n"), 0o600); err != nil {
+			t.Fatal(err)
+		}
+		original := voiceCommand
+		voiceCommand = func(context.Context, string) ([]byte, error) { return []byte(answer), nil }
+		d := &daemon{sup: map[string]bool{"shell": true}, activeMon: "DP-1", quit: make(chan struct{})}
+		d.startDictation()
+		<-commands
+		d.dispatch("voice")
+		deadline := time.Now().Add(3 * time.Second)
+		for time.Now().Before(deadline) && readFrame(t, d).State != "recording" {
+			time.Sleep(10 * time.Millisecond)
+		}
+		d.dispatch("voice")
+		for time.Now().Before(deadline) && readFrame(t, d).Reply == "" {
+			time.Sleep(10 * time.Millisecond)
+		}
+		time.Sleep(100 * time.Millisecond)
+		for len(commands) > 0 {
+			if sent := <-commands; sent == "start capture 5000" {
+				t.Errorf("listened again after %s", answer)
+			}
+		}
+		close(d.quit)
+		voiceCommand = original
+	}
 }
 
 // The engine greets a new event connection with its state, but the watcher has
@@ -769,6 +892,67 @@ func TestWakeCommandNeedsTheWordFirst(t *testing.T) {
 
 // wake=true keeps a quiet capture open: what was said without the word
 // shows nothing, and "Hey computer" runs the rest as a command
+// Nobody calls the computer at a locked screen or with the displays asleep,
+// so the wake listen closes the microphone until they come back.
+func TestWakeListenPausesWhileAway(t *testing.T) {
+	commands, _ := fakeDictateServer(t)
+	conf := filepath.Join(os.Getenv("XDG_CONFIG_HOME"), "ryoku", "dictation.conf")
+	if err := os.WriteFile(conf, []byte("enabled=true\naction=control\nwake=true\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	d := &daemon{sup: map[string]bool{"shell": true}, activeMon: "DP-1", quit: make(chan struct{})}
+	t.Cleanup(func() { close(d.quit) })
+	presence := d.registerTopic("presence")
+	presence.publish([]byte(`{"locked":true,"displaysOff":false}`))
+	d.startDictation()
+	<-commands
+	d.armWake()
+	if frame := readFrame(t, d); frame.Wake != "" || d.voiceWake.Load() {
+		t.Fatalf("listening at a locked screen: %+v", frame)
+	}
+	presence.publish([]byte(`{"locked":false,"displaysOff":false}`))
+	d.armWake()
+	if !d.voiceWake.Load() {
+		t.Fatal("the wake listen did not come back after unlocking")
+	}
+	for len(commands) > 0 {
+		<-commands
+	}
+}
+
+// Talk that is not for the computer is dropped from its first words, so a
+// long conversation in the room is never read in full.
+func TestWakeListenGivesUpOnOtherTalk(t *testing.T) {
+	for text, word := range map[string]bool{"Hey": false, "Hey, comp": false, "Hey computer, open": false,
+		"Computer open files": false, "Pass me the": true, "Hey, can you": true} {
+		if got := notForUs(text, "computer"); got != word {
+			t.Errorf("notForUs(%q) = %v, want %v", text, got, word)
+		}
+	}
+	commands, broadcast := fakeDictateServer(t)
+	conf := filepath.Join(os.Getenv("XDG_CONFIG_HOME"), "ryoku", "dictation.conf")
+	if err := os.WriteFile(conf, []byte("enabled=true\naction=control\nwake=true\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	d := &daemon{sup: map[string]bool{"shell": true}, activeMon: "DP-1", quit: make(chan struct{})}
+	t.Cleanup(func() { close(d.quit) })
+	d.startDictation()
+	<-commands
+	d.armWake()
+	deadline := time.Now().Add(3 * time.Second)
+	for time.Now().Before(deadline) && readFrame(t, d).Action != "wake" {
+		time.Sleep(5 * time.Millisecond)
+	}
+	broadcast("partial Pass me the salt")
+	for sent := ""; sent != "cancel capture"; {
+		select {
+		case sent = <-commands:
+		case <-time.After(3 * time.Second):
+			t.Fatal("talk that was not for the computer kept the wake listen open")
+		}
+	}
+}
+
 func TestWakeWordRunsACommandWithoutTheShortcut(t *testing.T) {
 	commands, broadcast := fakeDictateServer(t)
 	conf := filepath.Join(os.Getenv("XDG_CONFIG_HOME"), "ryoku", "dictation.conf")

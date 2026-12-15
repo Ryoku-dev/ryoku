@@ -125,8 +125,9 @@ func (c *dictateConn) send(line string) ([]string, error) {
 	c.mu.Lock()
 	defer c.mu.Unlock()
 	replies, err := c.exchange(line)
-	if err == nil {
-		return replies, nil
+	var refused engineRefusal
+	if err == nil || errors.As(err, &refused) {
+		return replies, err
 	}
 	if c.conn != nil {
 		_ = c.conn.Close()
@@ -169,8 +170,17 @@ func (c *dictateConn) exchange(line string) ([]string, error) {
 		if text == "ok" || text == "end" {
 			return replies, nil
 		}
+		if reason, ok := strings.CutPrefix(text, "error "); ok {
+			return replies, engineRefusal(reason)
+		}
 	}
 }
+
+// engineRefusal is the engine's own "error ..." answer: the command arrived
+// and was turned down, so it ends the exchange and is never retried.
+type engineRefusal string
+
+func (e engineRefusal) Error() string { return string(e) }
 
 func (c *dictateConn) close() {
 	c.mu.Lock()
@@ -287,14 +297,8 @@ func (d *daemon) dictateCommand(command string) (any, error) {
 			(*hush)()
 		}
 	}
-	replies, err := d.dictConn.send(command)
-	if err != nil {
+	if _, err := d.dictConn.send(command); err != nil {
 		return nil, err
-	}
-	for _, line := range replies {
-		if strings.HasPrefix(line, "error ") {
-			return nil, errors.New(strings.TrimPrefix(line, "error "))
-		}
 	}
 	return "ok", nil
 }
@@ -500,7 +504,7 @@ func (d *daemon) streamDictation(conn net.Conn) {
 		}
 		var run string
 		var turn int64
-		var listen bool
+		var listen, drop bool
 		d.changeDictation(func(frame *dictationFrame) {
 			switch key {
 			case "state":
@@ -529,8 +533,13 @@ func (d *daemon) streamDictation(conn net.Conn) {
 					frame.Reply, frame.ReplyOK = "", false
 				}
 			case "partial":
-				// the words so far while the person talks; never the wake listen's
-				if frame.Action != "wake" && frame.State == "recording" {
+				// the wake listen's first words say whether to keep reading
+				if frame.Action == "wake" {
+					drop = notForUs(unescapeDictation(value), frame.Wake)
+					break
+				}
+				// the words so far while the person talks
+				if frame.State == "recording" {
 					frame.Text = unescapeDictation(value)
 				}
 			case "took":
@@ -551,6 +560,9 @@ func (d *daemon) streamDictation(conn net.Conn) {
 		}
 		if listen {
 			go d.listenForCommand()
+		}
+		if drop && d.voiceWake.Load() {
+			go func() { _, _ = d.dictConn.send("cancel capture") }()
 		}
 	}
 }
@@ -617,6 +629,7 @@ func (d *daemon) runVoiceCommand(turn int64, text string) {
 	var result struct {
 		Reply string `json:"reply"`
 		OK    bool   `json:"ok"`
+		Done  bool   `json:"done"`
 	}
 	out, err := voiceCommand(ctx, text)
 	if err != nil || json.Unmarshal(out, &result) != nil || result.Reply == "" {
@@ -634,7 +647,9 @@ func (d *daemon) runVoiceCommand(turn int64, text string) {
 			return
 		}
 	}
-	if dictationSetting("follow_up") == "true" {
+	// only after a command that worked: noise taken for words fails, and
+	// listening on after it kept the microphone open in a loop
+	if dictationSetting("follow_up") == "true" && result.OK && !result.Done {
 		d.followUp(turn)
 	}
 }
@@ -686,7 +701,7 @@ func wakeWord() string {
 // a call; give the wake capture its own limit if that costs too much.
 func (d *daemon) armWake() {
 	word := ""
-	if d.refreshDictationEnabled() {
+	if d.refreshDictationEnabled() && !d.away() {
 		word = wakeWord()
 	}
 	d.voiceMu.Lock()
@@ -712,6 +727,21 @@ func (d *daemon) armWake() {
 	}
 }
 
+// away: nobody calls the computer at a locked screen or with the displays
+// asleep, so the wake listen closes the microphone until they are back.
+func (d *daemon) away() bool {
+	d.topicsMu.Lock()
+	topic := d.topics["presence"]
+	d.topicsMu.Unlock()
+	if topic == nil {
+		return false
+	}
+	topic.mu.Lock()
+	defer topic.mu.Unlock()
+	var frame presenceFrame
+	return json.Unmarshal(topic.last, &frame) == nil && (frame.Locked || frame.DisplaysOff)
+}
+
 // Speech models write a spoken "Hey" as "A" or "Pay" about half the time,
 // so those count too; a sentence that starts "A computer" then wakes it.
 var wakeStart = regexp.MustCompile(`^(?i)\W*(?:(?:hey|hi|hay|a|pay|okay|ok)\W+)?([\p{L}']+)\W*`)
@@ -725,6 +755,23 @@ func wakeCommand(text, word string) (string, bool) {
 	}
 	return strings.TrimSpace(text[m[1]:]), true
 }
+
+// notForUs: the first whole word after an optional greeting is not the wake
+// word, so the rest of what is said is not read at all
+func notForUs(text, word string) bool {
+	fields := strings.Fields(text)
+	first := 0
+	if len(fields) > 0 && greeting.MatchString(fields[0]) {
+		first = 1
+	}
+	if len(fields) < first+2 {
+		return false
+	}
+	_, ok := wakeCommand(text, word)
+	return !ok
+}
+
+var greeting = regexp.MustCompile(`^(?i)\W*(?:hey|hi|hay|a|pay|okay|ok)\W*$`)
 
 // wakeHeard decides what a wake capture's words do. Speech that was not for
 // Ryoku is dropped unread; the word alone opens a command capture.
@@ -827,6 +874,12 @@ func (d *daemon) voice() string {
 	}
 	if err == nil {
 		_, err = d.dictateCommand(command)
+		var refused engineRefusal
+		if command == "stop capture" && errors.As(err, &refused) {
+			// what it records is not a capture of ours: stop it as typing
+			d.voiceCapture.Store(false)
+			_, err = d.dictateCommand("stop")
+		}
 	}
 	if err != nil && command == "start capture" {
 		d.voiceCapture.Store(false)

@@ -219,6 +219,30 @@ void testAutoStop() {
     check(ryoku::autoStop(config, 9000, 9000, true, 0) == AutoStop::None, "silence_ms=0 never auto-stops");
 }
 
+float rmsAt(float db) { return std::pow(10.0f, db / 20.0f); }
+
+// `ticks` level readings 40 ms apart; whether any of them counted as a voice
+bool heardAny(ryoku::VoiceGate& gate, float db, int ticks) {
+    bool any = false;
+    for (int i = 0; i < ticks; i++)
+        any = gate.hear(rmsAt(db), 40, -45) || any;
+    return any;
+}
+
+void testVoiceGate() {
+    ryoku::VoiceGate hiss;
+    check(!heardAny(hiss, -26, 75), "a steady hiss louder than -45 dB is not a voice");
+    check(heardAny(hiss, -13, 5), "a voice 13 dB over that hiss is");
+    check(!heardAny(hiss, -26, 75), "the hiss after the voice is silence again");
+
+    ryoku::VoiceGate room;
+    (void)heardAny(room, -65, 25);
+    check(!heardAny(room, -30, 1), "one key click is not a voice");
+    check(heardAny(room, -40, 4), "a quiet voice in a quiet room is");
+    ryoku::VoiceGate muted;
+    check(!heardAny(muted, -200, 50), "a muted microphone hears nothing");
+}
+
 void testSpoken() {
     const auto marks = ryoku::readSpoken(
         "Hello Kama How are you question mark new line I am fine period new paragraph see you at five exclamation mark.");
@@ -251,6 +275,7 @@ void testPartialDue() {
 int main() {
     testConfig();
     testAutoStop();
+    testVoiceGate();
     testPartialDue();
     testSpoken();
     testUtf8();

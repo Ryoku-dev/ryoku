@@ -53,8 +53,19 @@ more than half the time, and sends `partial <text>`; the card keeps the newest
 words in view. A pass slower than 700 ms ends live text for that recording, so
 a slow CPU only waits for the final text. With Parakeet 110M on the CPU, a ten
 second sentence showed its first words at 1.7 s and grew every 0.8 s, and the
-final text came 0.1 s after it stopped. The wake word's long listen asks for
-none (`start capture 30000 quiet`), and the shell drops any it gets.
+final text came 0.1 s after it stopped. The wake word's listen gets live text
+too, but the card never shows it: the shell reads its first words to decide
+whether the talk is for the computer at all.
+
+A recording knows when someone talks by the room's own level, not a fixed one.
+The engine keeps the quietest level it hears as the floor (it drops at once and
+climbs 1 dB a second, and is kept between recordings), and a voice is sound 8 dB
+above it, and above `silence_db`, for 120 ms. The fixed -45 dB gate it replaces
+took a hissy laptop microphone, with its floor at -26 dB, for someone talking:
+no recording ever stopped on silence, each ran to its 120 s limit, and the
+model wrote two minutes of hiss as "brownie brown, brownie brown". Dictation
+stops after `silence_ms` (1.5 s) of quiet once something was said, and a voice
+command after 1 s.
 
 The card fades and lifts into place, then closes after transcription finishes.
 While voice typing it opens under the field the words will land in: the daemon
@@ -159,7 +170,14 @@ With `follow_up=true` (Keep listening after an answer), the shell listens once
 more after each answer, as easyspeak does, so the next command needs no
 shortcut. The card keeps the answer up under "Anything else?", and the engine
 closes the microphone if nobody speaks within five seconds
-(`start capture 5000`).
+(`start capture 5000`). It listens on only after a command that worked: words
+it could not run, often noise, and "cancel", "that's all", "thank you" or
+"stop listening" end the conversation.
+
+The engine answers a command it turns down with `error <reason>`, and the shell
+stops waiting at that line. It used to wait for an `ok` that never came, two
+seconds and a retry for each tap, and showed "i/o timeout". A tap to stop that
+finds no voice command recording stops whatever the engine records instead.
 
 With `speak=true` (Read answers aloud), the shell says the answer as well. It
 uses `piper-tts` with the first voice under `piper-voices` in the data
@@ -170,11 +188,15 @@ once the answer has been said, so the microphone does not hear it, and
 pressing the shortcut cuts it short.
 
 With `wake=true` (Listen for "Hey computer"), the shell keeps a quiet capture
-open (`start capture 30000`, opened again when it gives up) and needs no
-shortcut. It shows no card and plays no tones, and sends no level frames. A
-mark at the top left says the microphone is open. The model transcribes each
-utterance on the machine. Unless the text starts with the wake word, after an
-optional "hey", "hi" or "okay", it is dropped unread. Read by a Piper voice,
+open (`start capture 30000 quiet`, opened again when it gives up) and needs no
+shortcut. It shows no card and plays no tones, and the shell drops its level
+frames. A mark at the top left says the microphone is open. The model reads
+each utterance on the machine. Once the first whole word after an optional
+"hey", "hi" or "okay" is not the wake word, the shell cancels the capture, so
+the rest of what someone says is never read. The listen closes while the
+screen is locked or the displays are asleep and opens again when they come
+back. Between utterances the open microphone costs only the PipeWire stream:
+the model runs when a voice stands above the room's floor. Read by a Piper voice,
 "hey" came back as "A" or "Pay" in two of five tests, so those count as a
 greeting too. Otherwise the rest runs
 as a command. The word alone opens a command capture as the shortcut would.
@@ -184,8 +206,19 @@ easyspeak detects "hey jarvis" with a separate wake-word model. Ryoku reuses
 the speech model it already has, so the word must be one that model spells
 reliably. "Ryoku" is not: in tests with the Parakeet models it came back as
 "Ryo two", "Rio Tu" or "Rioku", so the default is "computer" (`wake_word` sets
-another English word). An utterance runs to `max_duration_secs` during long
-talk, such as a call, and the model stays loaded while the wake word is on.
+another English word). The model stays loaded while the wake word is on.
+
+Before anything else, a sentence that is a phrase of up to three words said
+four times running is a speech model's loop over noise, and gets "I didn't
+catch that". A sentence that chains commands with "and" or "then" runs them in
+order when every part is one: "open firefox and search for ryoku on YouTube"
+opens Firefox, then searches YouTube in that window rather than the default
+browser. "Search for … on" YouTube, GitHub, Wikipedia, Reddit, Amazon or X
+searches that site. A chained sentence with a part the grammar does not know is
+a task, and goes to Ryoni whole, instead of becoming an app called "firefox and
+make a post about ryoku". Sentences led by type, write, find, search, play,
+click and the like keep their "and": "play Simon and Garfunkel" plays the duo.
+An app name heard a letter or two off ("open firebox") still opens it.
 
 `ryoku agent voice` tries three things in order. Its own grammar covers apps,
 windows, workspaces, folders, settings pages, media, volume, brightness, tabs,

@@ -52,6 +52,16 @@ enum class AutoStop { None, MaxDuration, Silence, NoSpeech };
 AutoStop autoStop(const Config& config, long long elapsedMs, long long silentMs, bool hadSpeech,
                   int noSpeechMs);
 
+// Whether a level reading is a voice. The room's own level becomes the floor
+// (it drops to a quieter reading at once and climbs 1 dB/s), and a voice is
+// 8 dB above it, and above silence_db, for 120 ms. A fixed gate took a hissy
+// microphone's floor for speech, so captures never ended.
+struct VoiceGate {
+    float floor = 1.0f;
+    int loudMs = 0;
+    bool hear(float rms, int tickMs, int minDb);
+};
+
 // Whether to read the audio so far again for live text. Once speech started,
 // at most every 800 ms and never busier than half the time; a pass slower
 // than 700 ms ends live text for that recording, so a slow CPU only waits.

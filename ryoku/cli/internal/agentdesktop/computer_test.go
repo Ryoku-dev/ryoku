@@ -33,6 +33,62 @@ func TestNormalizeSpeech(t *testing.T) {
 	}
 }
 
+// "open firefox and search for ryoku on youtube" is two commands, not an app
+// called "firefox and search for ryoku on youtube".
+func TestVoiceStepsAndTasks(t *testing.T) {
+	if got := voiceSteps("Open Firefox and search for ryoku on YouTube."); !slices.Equal(got, []string{"Open Firefox", "search for ryoku on YouTube."}) {
+		t.Errorf("steps = %q", got)
+	}
+	if got := voiceSteps("open files, then go to the top"); len(got) != 2 {
+		t.Errorf("then-steps = %q", got)
+	}
+	for _, whole := range []string{"type bread and butter", "search for cats and dogs", "volume up",
+		"play simon and garfunkel", "click Save and Close"} {
+		if got := voiceSteps(whole); got != nil {
+			t.Errorf("%q split into %q", whole, got)
+		}
+		if rule, _, _ := findVoiceRule(whole); voiceTask(whole, rule) {
+			t.Errorf("%q handed to the agent", whole)
+		}
+	}
+	rule, _, _ := findVoiceRule("open firefox and make a post about ryoku rices on x")
+	if !voiceTask("open firefox and make a post about ryoku rices on x", rule) {
+		t.Error("a task with a step the grammar lacks must go to the agent, not open an app by that name")
+	}
+	rule, _, _ = findVoiceRule("search for cats and dogs")
+	if voiceTask("search for cats and dogs", rule) {
+		t.Error("a search for two words is still a search")
+	}
+}
+
+func TestVoiceBabbleIsNotACommand(t *testing.T) {
+	if !babble("Stop listening. Runny brown, brownie brown, brownie brown, brownie brown, brownie brown, runny.") {
+		t.Error("a model's loop over noise must not run")
+	}
+	for _, said := range []string{"scroll down three", "next next", "open firefox and search for ryoku on youtube"} {
+		if babble(said) {
+			t.Errorf("%q taken for babble", said)
+		}
+	}
+	if result := handleVoice(context.Background(), "brownie brown brownie brown brownie brown brownie brown", false); result.OK || result.Reply != "I didn't catch that." {
+		t.Errorf("babble result = %+v", result)
+	}
+	for _, said := range []string{"cancel", "that's all", "thank you"} {
+		if result := handleVoice(context.Background(), said, false); !result.Done {
+			t.Errorf("%q must end the conversation: %+v", said, result)
+		}
+	}
+}
+
+func TestMisheardAppNameStillMatches(t *testing.T) {
+	if got := bestMatch("firebox", []string{"Files", "Firefox", "Fire Emblem"}); got != 1 {
+		t.Errorf("firebox matched %d", got)
+	}
+	if got := bestMatch("kitchen", []string{"Files", "Firefox"}); got != -1 {
+		t.Errorf("an unrelated word matched %d", got)
+	}
+}
+
 func TestVoiceRouting(t *testing.T) {
 	cases := map[string]string{
 		"open firefox":            "firefox",

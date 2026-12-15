@@ -34,6 +34,8 @@ type voiceResult struct {
 	Operation string `json:"operation,omitempty"`
 	// set while Ryoni answers: the conversation it lives in
 	Thread string `json:"thread,omitempty"`
+	// the owner ended the conversation: no listening again after the answer
+	Done bool `json:"done,omitempty"`
 }
 
 type voiceRule struct {
@@ -41,11 +43,15 @@ type voiceRule struct {
 	run     func(ctx context.Context, v *voiceRun, m []string) (string, error)
 	// free rules capture names and text, so their words keep number words
 	free bool
+	// "cancel" and "that's all" end the conversation
+	ends bool
 }
 
 type voiceRun struct {
 	client *wm.Client
 	op     string
+	// a browser this command opened, so its next step's page opens there
+	browser string
 }
 
 var voiceExamples = []string{
@@ -179,6 +185,40 @@ func stepVolume(delta int) func(context.Context, *voiceRun, []string) (string, e
 }
 
 // bestMatch scores labels against spoken words: whole label, start, every word.
+// nearSpelling is a one-word name off by a letter or two, as heard
+func nearSpelling(spoken, label string) bool {
+	if strings.Contains(spoken, " ") || len(spoken) < 4 {
+		return false
+	}
+	for _, word := range strings.Fields(label) {
+		if limit := 1 + len(word)/6; editDistance(spoken, word) <= limit {
+			return true
+		}
+	}
+	return false
+}
+
+func editDistance(a, b string) int {
+	row := make([]int, len(b)+1)
+	for j := range row {
+		row[j] = j
+	}
+	for i := 1; i <= len(a); i++ {
+		diagonal := row[0]
+		row[0] = i
+		for j := 1; j <= len(b); j++ {
+			above := row[j]
+			cost := 1
+			if a[i-1] == b[j-1] {
+				cost = 0
+			}
+			row[j] = min(row[j]+1, row[j-1]+1, diagonal+cost)
+			diagonal = above
+		}
+	}
+	return row[len(b)]
+}
+
 func bestMatch(spoken string, labels []string) int {
 	best, bestScore := -1, 0
 	words := strings.Fields(spoken)
@@ -201,6 +241,9 @@ func bestMatch(spoken string, labels []string) int {
 			}
 			if hits == len(words) && hits > 0 {
 				score = 40
+			} else if nearSpelling(spoken, label) {
+				// "open firebox": a speech model's near miss of a name
+				score = 20
 			}
 		}
 		if score > bestScore {
@@ -272,6 +315,7 @@ func openThing(ctx context.Context, v *voiceRun, m []string) (string, error) {
 		for _, app := range apps {
 			if app.ID == id {
 				_, err := v.run(ctx, "app.launch", app.ID)
+				v.launched(app.ID)
 				return "Opening " + app.Name, err
 			}
 		}
@@ -287,6 +331,7 @@ func openThing(ctx context.Context, v *voiceRun, m []string) (string, error) {
 	if _, err := v.run(ctx, "app.launch", apps[index].ID); err != nil {
 		return "", err
 	}
+	v.launched(apps[index].ID)
 	return "Opening " + apps[index].Name, nil
 }
 
@@ -442,7 +487,7 @@ func pressSpoken(ctx context.Context, v *voiceRun, m []string) (string, error) {
 
 var voiceRules = []voiceRule{
 	{pattern: regexp.MustCompile(`^(what can i say|help|voice commands|show commands)$`), run: say("Try: %s.", strings.Join(voiceExamples[:12], ", "))},
-	{pattern: regexp.MustCompile(`^(cancel|never ?mind|nothing)$`), run: say("Okay")},
+	{pattern: regexp.MustCompile(`^(cancel|never ?mind|nothing|that'?s all|that is all|thanks|thank you|i'?m done)$`), run: say("Okay"), ends: true},
 	{pattern: regexp.MustCompile(`^(?:ask )?ryoni (.+)$`), free: true},
 	{pattern: regexp.MustCompile(`^(?:show (?:numbers|labels|tags|hints|links)|hints|numbers|links)$`), run: showNumbers},
 	{pattern: regexp.MustCompile(`^(?:show )?(?:mouse )?grid$`), run: showGrid},
@@ -467,7 +512,7 @@ var voiceRules = []voiceRule{
 	{pattern: regexp.MustCompile(`^freeze$`), run: headVoice("freeze")},
 	{pattern: regexp.MustCompile(`^(?:go|unfreeze|resume tracking)$`), run: headVoice("go")},
 	{pattern: regexp.MustCompile(`^(?:re)?calibrate$`), run: headVoice("recalibrate")},
-	{pattern: regexp.MustCompile(`^(?:go to sleep|stop listening|deactivate(?: yourself)?|goodbye|stop listening for (?:me|wake word))$`), run: setDictation("wake", false, "Asleep. Use the voice shortcut to wake me")},
+	{pattern: regexp.MustCompile(`^(?:go to sleep|stop listening|deactivate(?: yourself)?|goodbye|stop listening for (?:me|wake word))$`), run: setDictation("wake", false, "Asleep. Use the voice shortcut to wake me"), ends: true},
 	// easyspeak's names for listening on after an answer without the wake word
 	{pattern: regexp.MustCompile(`^require(?: the)? wake word$`), run: setDictation("followUp", false, "Commands now need the wake word or the shortcut")},
 	{pattern: regexp.MustCompile(`^free listening$`), run: setDictation("followUp", true, "Listening on after each answer")},
@@ -501,6 +546,10 @@ var voiceRules = []voiceRule{
 			if strings.HasPrefix(strings.ToLower(query), lead) {
 				query = query[len(lead):]
 			}
+		}
+		if m := siteSuffix.FindStringSubmatch(query); m != nil {
+			site := strings.ToLower(m[2])
+			return openURL(v, siteSearch[site]+url.QueryEscape(m[1]), "Searching "+m[2]+" for "+m[1])
 		}
 		return openURL(v, "https://www.google.com/search?q="+url.QueryEscape(query), "Searching for "+query)
 	}},
@@ -716,12 +765,22 @@ func handleVoice(ctx context.Context, heard string, askRyoni bool) voiceResult {
 		result.Reply = "I didn't hear anything."
 		return result
 	}
+	if babble(heard) {
+		result.Reply = "I didn't catch that."
+		return result
+	}
 	ownerSpeaking = true
 	defer func() { ownerSpeaking = false }()
 	run := &voiceRun{client: wm.Open()}
+	if steps := voiceSteps(heard); steps != nil {
+		return runVoiceSteps(ctx, run, result, steps)
+	}
 	rule, m, ok := findVoiceRule(heard)
 	if ok && rule.run == nil {
 		return ryoniAnswer(ctx, result, m[1])
+	}
+	if ok && askRyoni && voiceTask(heard, rule) {
+		return ryoniAnswer(ctx, result, result.Heard)
 	}
 	if !ok {
 		// a paraphrase may still mean a known command
@@ -737,7 +796,7 @@ func handleVoice(ctx context.Context, heard string, askRyoni bool) voiceResult {
 			result.Reply = sentence(err.Error())
 			return result
 		}
-		result.OK, result.Reply = true, reply
+		result.OK, result.Reply, result.Done = true, reply, rule.ends
 		return result
 	}
 	if askRyoni {
@@ -745,6 +804,82 @@ func handleVoice(ctx context.Context, heard string, askRyoni bool) voiceResult {
 	}
 	result.Reply = "I didn't catch a command. Say \"what can I say\" for ideas."
 	return result
+}
+
+// voiceJoin splits a sentence into the commands it chains
+var voiceJoin = regexp.MustCompile(`(?i)\s*(?:,\s*)?\b(?:and then|and|then)\b\s*`)
+
+// voiceSteps splits "open firefox and search for ryoku on youtube" into the
+// commands it is made of, when every part is one; nil when it is not.
+func voiceSteps(heard string) []string {
+	parts := voiceJoin.Split(strings.TrimSpace(heard), -1)
+	if len(parts) < 2 || keepsAnd(heard) {
+		return nil
+	}
+	for _, part := range parts {
+		if rule, _, ok := findVoiceRule(part); !ok || rule.run == nil {
+			return nil
+		}
+	}
+	return parts
+}
+
+// voiceTask is a chained sentence that is not all commands, which a rule
+// would otherwise take whole as an app, window or button name.
+func voiceTask(heard string, rule voiceRule) bool {
+	return rule.free && voiceJoin.MatchString(heard) && !keepsAnd(heard)
+}
+
+// keepsAnd: text, a song or a button name may hold "and" ("Save and Close")
+func keepsAnd(heard string) bool {
+	lead := strings.Fields(normalizeSpeech(heard, false))
+	return len(lead) > 0 && (slices.Contains(textLeads, lead[0]) ||
+		slices.Contains([]string{"play", "click", "press", "tap", "select"}, lead[0]))
+}
+
+// runVoiceSteps runs chained commands in order and stops at the first that fails.
+func runVoiceSteps(ctx context.Context, v *voiceRun, result voiceResult, steps []string) voiceResult {
+	var replies []string
+	for i, step := range steps {
+		rule, m, _ := findVoiceRule(step)
+		reply, err := rule.run(ctx, v, m)
+		result.Operation = v.op
+		if err != nil {
+			result.Reply = strings.Join(append(replies, sentence(err.Error())), " ")
+			return result
+		}
+		replies = append(replies, sentence(reply))
+		// ponytail: a fixed wait for an opened app's window; watch for it if steps race it
+		if v.op == "app.launch" && i < len(steps)-1 {
+			time.Sleep(1500 * time.Millisecond)
+		}
+	}
+	result.OK, result.Reply = true, strings.Join(replies, " ")
+	return result
+}
+
+// babble is a speech model looping over noise: a phrase of up to three words
+// said four times running ("brownie brown, brownie brown, ...").
+func babble(heard string) bool {
+	words := strings.Fields(normalizeSpeech(heard, false))
+	for n := 1; n <= 3; n++ {
+		for i := 0; i+4*n <= len(words); i++ {
+			runs := 1
+			for at := i + n; at+n <= len(words) && slices.Equal(words[at:at+n], words[i:i+n]); at += n {
+				runs++
+			}
+			if runs >= 4 {
+				return true
+			}
+		}
+	}
+	return false
+}
+
+func (v *voiceRun) launched(id string) {
+	if isBrowser(id) {
+		v.browser = id
+	}
 }
 
 // findVoiceRule picks the first rule the words fit and its captures.
@@ -778,11 +913,15 @@ func matchVoiceRule(heard, words, plain string) (voiceRule, []string, bool) {
 	return voiceRule{}, nil, false
 }
 
+// textLeads start commands whose rest is text, not a name, so "and" in it is
+// part of what was said
+var textLeads = []string{"type", "write", "find", "ryoni", "ask", "search", "google"}
+
 // spokenAfter returns the words as heard after the command's lead word, for
 // type, write, find and ryoni, which pass the rest on unchanged.
 func spokenAfter(heard string, m []string) string {
 	lead := strings.Fields(m[0])
-	if len(lead) == 0 || !slices.Contains([]string{"type", "write", "find", "ryoni", "ask", "search", "google"}, lead[0]) {
+	if len(lead) == 0 || !slices.Contains(textLeads, lead[0]) {
 		return ""
 	}
 	if lead[0] == "ask" && len(lead) > 1 {
@@ -817,7 +956,28 @@ func setDictation(key string, on bool, reply string) func(context.Context, *voic
 
 func openURL(v *voiceRun, address, reply string) (string, error) {
 	v.op = "web.open"
+	if v.browser != "" {
+		return reply, exec.Command("gtk-launch", v.browser, address).Start()
+	}
 	return reply, exec.Command("xdg-open", address).Start()
+}
+
+// "search for ryoku on youtube" searches the site itself
+var siteSearch = map[string]string{
+	"youtube": "https://www.youtube.com/results?search_query=", "github": "https://github.com/search?q=",
+	"wikipedia": "https://en.wikipedia.org/w/index.php?search=", "reddit": "https://www.reddit.com/search/?q=",
+	"amazon": "https://www.amazon.com/s?k=", "x": "https://x.com/search?q=", "twitter": "https://x.com/search?q=",
+}
+
+var siteSuffix = regexp.MustCompile(`(?i)^(.+?) (?:on|in) (youtube|github|wikipedia|reddit|amazon|x|twitter)$`)
+
+// ponytail: known browser desktop IDs; read each entry's MimeType when one is missed
+var browserIDs = []string{"firefox", "zen", "chrom", "brave", "vivaldi", "librewolf", "floorp", "edge",
+	"opera", "epiphany", "falkon", "qutebrowser", "waterfox", "mullvad"}
+
+func isBrowser(id string) bool {
+	id = strings.ToLower(id)
+	return slices.ContainsFunc(browserIDs, func(b string) bool { return strings.Contains(id, b) })
 }
 
 func sentence(text string) string {

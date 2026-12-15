@@ -30,10 +30,10 @@ process for the meter, no second capture stream.
 `$XDG_RUNTIME_DIR/ryoku-dictate.sock`, one line per message.
 
 - commands: `start`, `start capture [ms] [quiet]` (transcribe without typing;
-  give up after `ms` without speech; `quiet` sends no `partial`), `stop`, `cancel`, `toggle`, `status`,
+  give up after `ms` without speech, end after 1 s of quiet; `quiet` is for the shell, which reads that capture's `partial` only to drop talk not meant for it), `stop`, `cancel`, `toggle`, `status`,
   `set <enabled|device|mode|language|model> <value>`, `quit`
-- replies: `ok`, `end`, and `state/model/backend/device/mode/language/gpu/enabled`
-  lines for `status`
+- replies: `ok`, `end`, `error <reason>` for a command turned down, and
+  `state/model/backend/device/mode/language/gpu/enabled` lines for `status`
 - events: `state <loading|recording|transcribing|inserting|idle|error>`,
   `level <rms> <peak>`, `partial <text>` (the words so far, while recording),
   `final <text>` (`\n`, `\r`, `\\` escaped), `took <ms>`,
@@ -57,7 +57,7 @@ through `ryoku-hub dictation`.
 | `mode` | `paste` | `paste` (clipboard + Ctrl+V) or `type` (synthesised keys) |
 | `max_duration_secs` | `120` | the card's blade measures against this |
 | `silence_ms` | `1500` | stop after this much quiet once something was said; `0` disables |
-| `silence_db` | `-45` | the floor that counts as speech |
+| `silence_db` | `-45` | the quietest level that can count as speech; a voice must also stand 8 dB above the room's own floor |
 | `type_delay_ms` | `2` | gap between synthesised keys |
 | `spoken_punctuation` | `false` | in voice typing, write "comma", "period", "new line" as marks; "scratch that", "backspace three" and "enter" alone act as keys |
 | `idle_unload_secs` | `90` | unmap the model when idle; `0` keeps it resident |

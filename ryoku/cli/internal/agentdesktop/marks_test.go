@@ -87,7 +87,7 @@ func TestVoiceWebAndSleepRunTheirCommands(t *testing.T) {
 		}
 	}
 	t.Setenv("PATH", dir+":"+os.Getenv("PATH"))
-	for _, heard := range []string{"Search for The Beatles.", "Go to GitHub.com.", "go to example dot app", "Go to sleep."} {
+	for _, heard := range []string{"Search for The Beatles.", "Go to GitHub.com.", "go to example dot app", "Go to sleep.", "search for ryoku on YouTube"} {
 		rule, m, ok := findVoiceRule(heard)
 		if !ok || rule.run == nil {
 			t.Fatalf("%q matched no rule", heard)
@@ -98,7 +98,8 @@ func TestVoiceWebAndSleepRunTheirCommands(t *testing.T) {
 	}
 	// xdg-open starts in the background, so the lines may land in any order
 	want := []string{"ryoku-hub dictation set {\"wake\":false}", "xdg-open https://example.app",
-		"xdg-open https://github.com", "xdg-open https://www.google.com/search?q=The+Beatles"}
+		"xdg-open https://github.com", "xdg-open https://www.google.com/search?q=The+Beatles",
+		"xdg-open https://www.youtube.com/results?search_query=ryoku"}
 	var ran []string
 	for range 50 {
 		out, _ := os.ReadFile(log)

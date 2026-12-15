@@ -1,6 +1,7 @@
 #include "config.hpp"
 
 #include <algorithm>
+#include <cmath>
 #include <cctype>
 #include <cstdlib>
 #include <filesystem>
@@ -252,6 +253,13 @@ Spoken readSpoken(const std::string& said) {
         i += used - 1;
     }
     return out;
+}
+
+bool VoiceGate::hear(float rms, int tickMs, int minDb) {
+    floor = std::min(rms, floor * std::pow(10.0f, 0.05f * float(tickMs) / 1000.0f));
+    const float over = std::max(floor * 2.5f, std::pow(10.0f, float(minDb) / 20.0f));
+    loudMs = rms > over ? loudMs + tickMs : 0;
+    return loudMs >= 120;
 }
 
 bool partialDue(long long sinceLastMs, long long lastCostMs, bool hadSpeech) {

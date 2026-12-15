@@ -91,6 +91,8 @@ struct Session {
     Clock::time_point lastUse = Clock::now();
     Clock::time_point recordingAt{};
     bool hadSpeech = false;
+    // kept between recordings: the room's floor is known before anyone speaks
+    ryoku::VoiceGate gate;
     bool transcriptionOnly = false;
     int noSpeechMs = 0;
     Clock::time_point lastSpeech = Clock::now();
@@ -99,7 +101,6 @@ struct Session {
     std::atomic<bool> partialBusy{false};
     std::atomic<long long> partialCostMs{0};
     Clock::time_point partialAt{};
-    bool partials = false;
     // what the last utterance typed, for "scratch that"
     std::string lastTyped;
 
@@ -156,7 +157,7 @@ struct Session {
         std::fprintf(stderr, "ryoku-dictate: %s\n", text.c_str());
     }
 
-    void start(bool onlyTranscribe = false, int giveUpMs = 0, bool quiet = false) {
+    void start(bool onlyTranscribe = false, int giveUpMs = 0) {
         if (!config.enabled) {
             fail("dictation is turned off");
             return;
@@ -178,7 +179,6 @@ struct Session {
         recordingAt = Clock::now();
         lastSpeech = recordingAt;
         hadSpeech = false;
-        partials = !quiet;
         partialCostMs = 0;
         partialAt = recordingAt;
         publish("recording");
@@ -326,8 +326,7 @@ struct Session {
             capture.levels(rms, peak);
             broadcast("level " + std::to_string(rms) + " " + std::to_string(peak));
 
-            const float floorRms = std::pow(10.0f, config.silenceDb / 20.0f);
-            if (rms > floorRms) {
+            if (gate.hear(rms, 40, config.silenceDb)) {
                 hadSpeech = true;
                 lastSpeech = Clock::now();
             }
@@ -337,7 +336,11 @@ struct Session {
             const auto silent = std::chrono::duration_cast<std::chrono::milliseconds>(
                                     Clock::now() - lastSpeech)
                                     .count();
-            switch (ryoku::autoStop(config, elapsed, silent, hadSpeech, noSpeechMs)) {
+            // a spoken command is over sooner than a dictated paragraph
+            ryoku::Config limits = config;
+            if (transcriptionOnly)
+                limits.silenceMs = std::min(limits.silenceMs, 1000);
+            switch (ryoku::autoStop(limits, elapsed, silent, hadSpeech, noSpeechMs)) {
             case ryoku::AutoStop::MaxDuration:
                 broadcast("note max duration reached");
                 stop();
@@ -354,7 +357,7 @@ struct Session {
             const auto sincePartial = std::chrono::duration_cast<std::chrono::milliseconds>(
                                           Clock::now() - partialAt)
                                           .count();
-            if (partials && !partialBusy && currentState() == "recording"
+            if (!partialBusy && currentState() == "recording"
                 && ryoku::partialDue(sincePartial, partialCostMs, hadSpeech)) {
                 if (partialWorker.joinable())
                     partialWorker.join();
@@ -443,15 +446,15 @@ void handleCommand(Session& session, int fd, const std::string& line) {
         command = line.substr(0, space);
         args = line.substr(space + 1);
     }
-    // "start capture 5000" gives up after five seconds if nobody speaks;
-    // "quiet" leaves out live text, for the wake word's long listen
+    // "start capture 5000" gives up after five seconds if nobody speaks. The
+    // wake listen's "quiet" is the shell's to read: its live text decides
+    // early whether the talk is for the computer at all.
     if (command == "start" && args.rfind("capture", 0) == 0) {
         const auto state = session.currentState();
         if (state != "idle" && state != "error") {
             reply(fd, "error voice typing is already in use");
         } else {
-            session.start(true, std::max(0, std::atoi(args.c_str() + 7)),
-                          args.find(" quiet") != std::string::npos);
+            session.start(true, std::max(0, std::atoi(args.c_str() + 7)));
             reply(fd, session.currentState() == "recording" ? "ok" : "error could not start voice capture");
         }
     } else if (command == "start") {
