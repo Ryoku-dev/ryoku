@@ -45,7 +45,8 @@ Item {
         visible: root.image.length === 0 && String(root.row.glyph || "").length > 0
         s: root.s
         name: String(root.row.glyph || "")
-        size: 18
+        // Material's list icon is 20 in Expressive, filling the lead; the others keep 18
+        size: Look.material ? 20 : 18
         ink: root.markInk
         chosen: root.selected
         Behavior on color {
