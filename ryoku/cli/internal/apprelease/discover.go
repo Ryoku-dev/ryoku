@@ -65,7 +65,7 @@ const (
 
 func validTag(app App, tag string) bool {
 	if app.Name == RyoManager.Name {
-		return tagRe.MatchString(tag) && !tagAfter("v"+RyoManagerSoftwareVersion, tag)
+		return tagRe.MatchString(tag) && !tagAfter("v"+RyoManagerNativeVersion, tag)
 	}
 	if app.Name == Ryoni.Name {
 		// The previous app's vX.Y.Z tags remain downloadable.

@@ -1,47 +1,30 @@
-{
-  pkgs,
-  ryomanagerSrc,
-}:
+{ pkgs, ryomanagerSrc }:
 
-pkgs.buildGoModule rec {
+pkgs.buildGoModule {
   pname = "ryomanager";
-  version = "0.5.0";
-
+  version = pkgs.lib.fileContents "${ryomanagerSrc}/VERSION";
   src = ryomanagerSrc;
 
-  vendorHash = "sha256-9BRjMQZUhkbsdco+jlldWKav+4FwVUu9W2KZM4ufmcs=";
-
-  npmRoot = "frontend";
-  npmDeps = pkgs.fetchNpmDeps {
-    src = "${src}/frontend";
-    hash = "sha256-7S7jIwlAKGwuu/Yl+AKxliN48rarP2O9Xv2uutgBmBU=";
-  };
+  vendorHash = "sha256-Jjb2/ob4HZ95UT2ohVlDsIIjfkZvK1xd5nmiDdfUzlg=";
+  subPackages = [ "." ];
 
   nativeBuildInputs = [
-    pkgs.nodejs
-    pkgs.npmHooks.npmConfigHook
     pkgs.pkg-config
-    pkgs.wrapGAppsHook3
+    pkgs.qt6.qtbase
+    pkgs.qt6.wrapQtAppsHook
   ];
 
   buildInputs = [
-    pkgs.gtk3
-    pkgs.webkitgtk_4_1
+    pkgs.qt6.qtbase
+    pkgs.qt6.qtdeclarative
+    pkgs.qt6.qtsvg
+    pkgs.qt6.qtwayland
   ];
 
-  tags = [ "desktop" "production" "webkit2_41" ];
-
-  overrideModAttrs = oldAttrs: {
-    nativeBuildInputs = pkgs.lib.filter (drv: drv != pkgs.npmHooks.npmConfigHook) oldAttrs.nativeBuildInputs;
-    preBuild = "";
-  };
-
+  # Only the application needs moc and the embedded QML resources.
+  overrideModAttrs = _: { preBuild = ""; };
   preBuild = ''
-    export HOME="$TMPDIR"
-    pushd frontend >/dev/null
-    npm run build
-    popd >/dev/null
-    test -f frontend/dist/index.html
+    make generate
   '';
 
   doCheck = false;
@@ -50,6 +33,7 @@ pkgs.buildGoModule rec {
     ln -s ryomanager "$out/bin/ryoku-manager"
     install -Dm644 build/appicon.png "$out/share/icons/hicolor/512x512/apps/ryomanager.png"
     install -Dm644 packaging/ryomanager.desktop "$out/share/applications/ryomanager.desktop"
+    install -Dm644 LICENSE "$out/share/licenses/ryomanager/LICENSE"
   '';
 
   meta = {
