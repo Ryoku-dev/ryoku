@@ -706,7 +706,9 @@ func TestWakeCommandNeedsTheWordFirst(t *testing.T) {
 		{"OK, computer.", "", true},
 		{"hey Computer", "", true},
 		{"my computer is slow", "", false},
-		{"A computer would be nice", "", false},
+		{"the computer would be nice", "", false},
+		{"A computer Open Firefox.", "Open Firefox.", true},
+		{"Pay Computer Next Song.", "Next Song.", true},
 		{"computers are fun", "", false},
 		{"", "", false},
 	} {

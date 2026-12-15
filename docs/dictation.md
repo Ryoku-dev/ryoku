@@ -129,7 +129,9 @@ open (`start capture 30000`, opened again when it gives up) and needs no
 shortcut. It shows no card and plays no tones, and sends no level frames. A
 mark at the top left says the microphone is open. The model transcribes each
 utterance on the machine. Unless the text starts with the wake word, after an
-optional "hey", "hi" or "okay", it is dropped unread. Otherwise the rest runs
+optional "hey", "hi" or "okay", it is dropped unread. Read by a Piper voice,
+"hey" came back as "A" or "Pay" in two of five tests, so those count as a
+greeting too. Otherwise the rest runs
 as a command. The word alone opens a command capture as the shortcut would.
 The shortcut always takes the microphone back from the wake listen.
 

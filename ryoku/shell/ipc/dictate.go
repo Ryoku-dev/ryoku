@@ -707,7 +707,9 @@ func (d *daemon) armWake() {
 	}
 }
 
-var wakeStart = regexp.MustCompile(`^(?i)\W*(?:(?:hey|hi|hay|okay|ok)\W+)?([\p{L}']+)\W*`)
+// Speech models write a spoken "Hey" as "A" or "Pay" about half the time,
+// so those count too; a sentence that starts "A computer" then wakes it.
+var wakeStart = regexp.MustCompile(`^(?i)\W*(?:(?:hey|hi|hay|a|pay|okay|ok)\W+)?([\p{L}']+)\W*`)
 
 // wakeCommand finds the wake word at the start of what was heard and returns
 // what followed it. Anywhere else the word is only part of a sentence.
