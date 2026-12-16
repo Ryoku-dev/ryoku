@@ -451,6 +451,8 @@ type agentNote struct {
 	N      int      `json:"n,omitempty"`
 	Size   int      `json:"size,omitempty"`
 	Points [][2]int `json:"points,omitempty"`
+	Ink    string   `json:"ink,omitempty"`
+	Edge   string   `json:"edge,omitempty"`
 }
 
 // drawNote and eraseNotes are how the shell is told; tests swap them.
@@ -499,6 +501,12 @@ func drawOnShot(note agentNote) (string, error) {
 	if err != nil {
 		return "", err
 	}
+	drew := "drew a " + note.Kind
+	if note.Kind != "step" && note.Kind != "note" {
+		if img, err := readShot(shot.Path); err == nil && placeAndInk(img, &note, shot.Scale) {
+			drew = "drew a " + note.Kind + ", moved to a clear spot at " + strconv.Itoa(note.X) + "," + strconv.Itoa(note.Y)
+		}
+	}
 	if note.Kind == "pen" {
 		lo, hi := [2]int{math.MaxInt, math.MaxInt}, [2]int{math.MinInt, math.MinInt}
 		for i, p := range note.Points {
@@ -516,7 +524,7 @@ func drawOnShot(note agentNote) (string, error) {
 		note.Size = max(1, int(math.Round(float64(note.Size)/shot.Scale)))
 	}
 	note.Output = shot.Output
-	return "drew a " + note.Kind, drawNote(note)
+	return drew, drawNote(note)
 }
 
 func clearNotes(context.Context, []string) (string, error) {

@@ -262,10 +262,10 @@ Scope {
                     Shape {
                         visible: note.kind !== "note" && note.kind !== "write"
                         preferredRendererType: Shape.CurveRenderer
-                        // red pen with a light edge, so it reads on white pages and dark
-                        // ones alike (the theme's pale focus ink vanished on white)
+                        // the pen `ryoku agent` picked for what is under the note, with an
+                        // edge that sets it off; red with a light edge when it did not say
                         ShapePath {
-                            strokeColor: Qt.alpha("white", 0.85)
+                            strokeColor: note.m.edge ?? Qt.alpha("white", 0.85)
                             strokeWidth: stroke.strokeWidth + 3 * notesWin.s
                             fillColor: "transparent"
                             capStyle: ShapePath.RoundCap
@@ -275,7 +275,7 @@ Scope {
                         }
                         ShapePath {
                             id: stroke
-                            strokeColor: L.Lithic.jasper
+                            strokeColor: note.m.ink ?? L.Lithic.jasper
                             strokeWidth: 3.5 * notesWin.s
                             fillColor: "transparent"
                             capStyle: ShapePath.RoundCap
@@ -301,7 +301,7 @@ Scope {
                         visible: note.hand !== null
                         preferredRendererType: Shape.CurveRenderer
                         ShapePath {
-                            strokeColor: Qt.alpha("white", 0.85)
+                            strokeColor: note.m.edge ?? Qt.alpha("white", 0.85)
                             strokeWidth: pen.strokeWidth + 3 * notesWin.s
                             fillColor: "transparent"
                             capStyle: ShapePath.RoundCap
@@ -311,7 +311,7 @@ Scope {
                         }
                         ShapePath {
                             id: pen
-                            strokeColor: L.Lithic.jasper
+                            strokeColor: note.m.ink ?? L.Lithic.jasper
                             strokeWidth: Math.max(3, (note.m.size > 0 ? note.m.size : 30) / 6.5) * notesWin.s
                             fillColor: "transparent"
                             capStyle: ShapePath.RoundCap
