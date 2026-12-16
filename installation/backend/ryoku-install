@@ -185,47 +185,47 @@ main() {
   [[ -n $RYOKU_DRYRUN ]] && log "DRY RUN: no disk is touched; commands are printed only"
   log 'Ryoku install: disk=%s host=%s user=%s profile=%s wm=%s browser=%s shell=%s files=%s hidden=%s cachyos-layer=%s' "$RYOKU_DISK" "$RYOKU_HOSTNAME" "$RYOKU_USERNAME" "$RYOKU_PROFILE" "$RYOKU_COMPOSITOR" "$RYOKU_BROWSER" "$RYOKU_LOGIN_SHELL" "$RYOKU_FILE_MANAGER" "${RYOKU_HIDE_APPS:-none}" "$RYOKU_CACHYOS_LAYER"
 
-  ryoku_preflight
-  ryoku_repo_select
+  timed ryoku_preflight
+  timed ryoku_repo_select
   # an offline install with no usable baked repo can only fail, and it must fail
   # here rather than after the wipe (see lib/offline.sh:ryoku_offline_verify).
-  ryoku_offline_verify
-  ryoku_ensure_dns
-  ryoku_downloads_preflight
-  ryoku_ensure_mirrors
+  timed ryoku_offline_verify
+  timed ryoku_ensure_dns
+  timed ryoku_downloads_preflight
+  timed ryoku_ensure_mirrors
 
   # build/verify the pacman keyring BEFORE the disk is touched: a broken keyring
   # otherwise surfaces only at pacstrap, after the wipe. offline (uses the live
   # archlinux-keyring), so it belongs in this preflight phase.
-  ryoku_ensure_keyring
+  timed ryoku_ensure_keyring
   if [[ ${RYOKU_UNIVERSAL:-0} == 1 ]]; then
-    ryoku_universal_preflight
+    timed ryoku_universal_preflight
   fi
 
-  ryoku_recheck_disk
+  timed ryoku_recheck_disk
   step partition
   # carve first when a resize was requested: shrink the chosen partition to free a
   # region, then let the alongside layout drop into it. A no-op otherwise.
-  ryoku_carve
-  ryoku_partition
-  ryoku_luks
+  timed ryoku_carve
+  timed ryoku_partition
+  timed ryoku_luks
 
   step filesystems
-  ryoku_filesystems
+  timed ryoku_filesystems
 
   step mount
-  ryoku_mount
+  timed ryoku_mount
 
   step pacstrap
   # offline install: point pacstrap at the baked [offline] repo (no-op online).
-  ryoku_offline_prepare
-  [[ ${RYOKU_UNIVERSAL:-0} == 1 ]] || ryoku_rank_mirrors
+  timed ryoku_offline_prepare
+  [[ ${RYOKU_UNIVERSAL:-0} == 1 ]] || timed ryoku_rank_mirrors
 
   # Mask the hooks that misbehave in the chroot BEFORE pacstrap, which is where
   # they do their damage (snapper with no config, limine-install against a /boot
   # it mistakes for the ESP). Restored before we unmount.
-  ryoku_hooks_quiet
-  ryoku_pacstrap
+  timed ryoku_hooks_quiet
+  timed ryoku_pacstrap
 
   # Mask the initramfs hooks only now: limine-mkinitcpio-hook owns
   # /etc/pacman.d/hooks/90-mkinitcpio-install.hook, so a mask laid before
@@ -233,46 +233,46 @@ main() {
   # with "exists in filesystem". The kernel's own build during pacstrap is
   # discarded by the bootloader step's single mkinitcpio -P either way; from
   # here on the drivers and AUR steps rebuild nothing.
-  ryoku_hooks_defer_mkinitcpio
+  timed ryoku_hooks_defer_mkinitcpio
 
   step configure
-  ryoku_configure
+  timed ryoku_configure
   # cachyos variant: wire the CachyOS repos into the target's pacman.conf and
   # trust the key (offline-safe: cachyos-keyring was pacstrapped), so the
   # installed box tracks CachyOS on future updates. a no-op on plain.
-  [[ $RYOKU_VARIANT == cachyos ]] && ryoku_cachyos_repo
+  [[ $RYOKU_VARIANT == cachyos ]] && timed ryoku_cachyos_repo
   # offline: make the baked repo resolvable in the chroot so the per-hardware
   # driver step installs with no network (a no-op online); torn down below.
-  ryoku_offline_chroot_on
-  ryoku_deploy
-  ryoku_network
-  ryoku_drivers
+  timed ryoku_offline_chroot_on
+  timed ryoku_deploy
+  timed ryoku_network
+  timed ryoku_drivers
   # bundled AUR toolset: install it from [offline] while the repo is still bound
   # (before chroot_off). online installs build these later in ryoku_aur instead.
-  ryoku_offline_aur
-  ryoku_offline_chroot_off
-  ryoku_cachyos_layer
+  timed ryoku_offline_aur
+  timed ryoku_offline_chroot_off
+  timed ryoku_cachyos_layer
 
   step bootloader
-  ryoku_bootloader
+  timed ryoku_bootloader
 
-  ryoku_aur || true
+  timed ryoku_aur || true
   # Point xdg and the desktop role at the installed browser choice.
-  ryoku_default_browser
-  ryoku_default_file_manager
+  timed ryoku_default_browser
+  timed ryoku_default_file_manager
 
   # build the unified kernel images, retire the flat placeholder entry and
   # repoint the default at the tree's newest kernel.
-  ryoku_bootloader_finalize
+  timed ryoku_bootloader_finalize
 
-  ryoku_snapshots
-  ryoku_hooks_restore
-  ryoku_install_downloads
-  ryoku_cachyos_finalize_repos
-  ryoku_secureboot
+  timed ryoku_snapshots
+  timed ryoku_hooks_restore
+  timed ryoku_install_downloads
+  timed ryoku_cachyos_finalize_repos
+  timed ryoku_secureboot
 
   log "flushing the target to disk"
-  run sync
+  timed run sync
   if [[ -z $RYOKU_DRYRUN ]]; then
     swapoff -a 2>/dev/null || true
     umount -R /mnt 2>/dev/null || true

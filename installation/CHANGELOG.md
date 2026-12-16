@@ -1,6 +1,11 @@
 # Changelog: installation/
 
 ## Unreleased
+- **Offline installs read packages straight from the image.** pacman used to
+  copy every package into the new system's cache first, which wrote gigabytes
+  during the install and left them on the disk.
+- **The install log times every stage** (`time: ryoku_pacstrap 41.2s`), so slow
+  steps show up in a user's log and in each CI install.
 - **Secure Boot can be prepared during the install.** Arch and CachyOS installs
   that take the whole disk offer to make the machine's keys and sign its boot
   files, online and offline (`RYOKU_SECUREBOOT`). The install medium itself still

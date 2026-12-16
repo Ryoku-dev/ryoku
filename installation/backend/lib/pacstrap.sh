@@ -227,6 +227,8 @@ ryoku_pacstrap_install() {
   # pacman.conf (RYOKU_PACMAN_CONF), so the whole set installs with no network.
   local -a pconf=()
   [[ -n ${RYOKU_PACMAN_CONF:-} ]] && pconf=(-C "$RYOKU_PACMAN_CONF")
+  # -c: pacstrap would replace the offline config's CacheDir with the target's.
+  if declare -f ryoku_offline_active >/dev/null && ryoku_offline_active; then pconf+=(-c); fi
   # --noconfirm (a pacman flag, so it goes AFTER the root, where pacstrap passes
   # the rest through): without it pacman asks ":: Proceed with installation?" and,
   # when a virtual dependency has several providers in the baked repo, a

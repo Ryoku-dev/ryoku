@@ -68,7 +68,7 @@ ryoku_offline_verify() {
 
 # ryoku_offline_prepare: write the pacstrap-time pacman.conf pointing [offline]
 # at the baked repo and export RYOKU_PACMAN_CONF so lib/pacstrap.sh passes
-# `pacstrap -C`. TrustAll: the packages were vetted over TLS at ISO-build time
+# `pacstrap -C` (and -c, so pacstrap keeps the CacheDir lines). TrustAll: the packages were vetted over TLS at ISO-build time
 # and re-verified against real keyrings on the target's first online -Syu.
 ryoku_offline_prepare() {
   ryoku_offline_active || return 0
@@ -85,6 +85,10 @@ HoldPkg = pacman glibc
 ParallelDownloads = 5
 SigLevel = Never
 LocalFileSigLevel = Never
+# Read packages where they lie on the image: pacman otherwise copies every
+# file:// package into the target's cache, gigabytes written and left behind.
+CacheDir = $RYOKU_OFFLINE_REPO/
+CacheDir = /mnt/var/cache/pacman/pkg/
 
 [$RYOKU_OFFLINE_REPO_NAME]
 SigLevel = Never
@@ -149,8 +153,8 @@ Server = file://$RYOKU_OFFLINE_REPO
 EOF
 }
 
-# chroot_conf: DBPath and CacheDir stay at their defaults, so this shares the db
-# pacstrap synced and the cache the packages landed in. x86_64_v3 is for the
+# chroot_conf: DBPath stays at its default, so this shares the db pacstrap
+# synced, and the cache is the bound repo itself. x86_64_v3 is for the
 # CachyOS variant's v3 builds.
 ryoku_offline_chroot_conf() {
   write_file "/mnt$RYOKU_OFFLINE_CHROOT_CONF" <<EOF
@@ -161,6 +165,10 @@ HoldPkg = pacman glibc
 ParallelDownloads = 5
 SigLevel = Never
 LocalFileSigLevel = Never
+# Read packages where they lie on the image: pacman otherwise copies every
+# file:// package into the target's cache, gigabytes written and left behind.
+CacheDir = $RYOKU_OFFLINE_REPO/
+CacheDir = /var/cache/pacman/pkg/
 
 [$RYOKU_OFFLINE_REPO_NAME]
 SigLevel = Never

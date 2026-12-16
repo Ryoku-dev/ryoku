@@ -3,6 +3,9 @@
 ## Unreleased
 
 ### Added
+- **Offline packages are stored as they are in the live image.** They are
+  compressed already, so building an ISO no longer spends minutes compressing
+  them again. The image grows by about 0.2%.
 - **The universal image installs the newest tested NixOS version.** It reads
   the version from a signed file that CI publishes after a real test install,
   so NixOS fixes no longer need a new image. Stable images show NixOS by

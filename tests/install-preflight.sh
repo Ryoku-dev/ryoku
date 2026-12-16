@@ -133,11 +133,11 @@ done
 
 for backend in installation/backend/ryoku-install void/iso/backend/ryoku-install; do
   awk '
-    /^  ryoku_downloads_preflight$/ { downloads=NR }
-    /^  ryoku_recheck_disk$/ { recheck=NR }
+    /^  (timed )?ryoku_downloads_preflight$/ { downloads=NR }
+    /^  (timed )?ryoku_recheck_disk$/ { recheck=NR }
     /^  step partition$/ { stage=NR }
-    /^  ryoku_carve$/ { carve=NR }
-    /^  ryoku_partition$/ { partition=NR }
+    /^  (timed )?ryoku_carve$/ { carve=NR }
+    /^  (timed )?ryoku_partition$/ { partition=NR }
     END { exit !(downloads && downloads < recheck && recheck < stage && stage < carve && carve < partition) }
   ' "$root/$backend" || fail "$backend must recheck the disk before any resize or partition"
 done

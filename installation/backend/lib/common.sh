@@ -30,6 +30,15 @@ log() {
 # shellcheck disable=SC2034  # consumed by ryoku-install's exit trap, not here
 step() { RYOKU_STAGE=$1; printf '@@RYOKU_STEP %s\n' "$1"; }
 
+# timed: run one install phase and log how long it took, so the install log
+# shows where the minutes go. Not a conditional, so set -e still aborts inside.
+timed() {
+  local start=${EPOCHREALTIME//[.,]/}
+  "$@"
+  local ms=$(((${EPOCHREALTIME//[.,]/} - start) / 1000))
+  printf '  time: %s %d.%01ds\n' "$*" $((ms / 1000)) $((ms % 1000 / 100))
+}
+
 # die: abort with a stderr message + non-zero exit. same format-plus-arguments
 # shape as log.
 die() {

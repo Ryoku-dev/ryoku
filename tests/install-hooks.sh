@@ -21,7 +21,7 @@ fail() { echo "FAIL: $1" >&2; exit 1; }
 # 1. ordering: the mask may not be laid before pacstrap runs.
 inst="$root/installation/backend/ryoku-install"
 mask_line=$(grep -n "ryoku_hooks_defer_mkinitcpio" "$inst" | grep -v '^\s*#' | head -n1 | cut -d: -f1)
-strap_line=$(grep -n "^\s*ryoku_pacstrap$" "$inst" | head -n1 | cut -d: -f1)
+strap_line=$(grep -En "^\s*(timed )?ryoku_pacstrap$" "$inst" | head -n1 | cut -d: -f1)
 [[ -n $mask_line && -n $strap_line ]] || fail "could not locate the mask and pacstrap calls in ryoku-install"
 (( mask_line > strap_line )) \
   || fail "ryoku_hooks_defer_mkinitcpio (line $mask_line) runs before ryoku_pacstrap (line $strap_line); the mask collides with limine-mkinitcpio-hook's packaged hook"
@@ -30,7 +30,7 @@ strap_line=$(grep -n "^\s*ryoku_pacstrap$" "$inst" | head -n1 | cut -d: -f1)
 # snap-pac (snapper with no config in the chroot) and 80-limine-efi-deploy
 # (limine-install registering a stray NVRAM entry for a /boot it takes for the
 # ESP). Those ship under /usr/share/libalpm/hooks, so masking them early is safe.
-quiet_line=$(grep -n "^\s*ryoku_hooks_quiet$" "$inst" | head -n1 | cut -d: -f1)
+quiet_line=$(grep -En "^\s*(timed )?ryoku_hooks_quiet$" "$inst" | head -n1 | cut -d: -f1)
 [[ -n $quiet_line ]] || fail "could not locate the ryoku_hooks_quiet call in ryoku-install"
 (( quiet_line < strap_line )) \
   || fail "ryoku_hooks_quiet (line $quiet_line) runs after ryoku_pacstrap (line $strap_line); the hooks then fire during pacstrap"

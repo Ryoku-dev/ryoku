@@ -127,4 +127,17 @@ done < <(grep -rhE '^[[:space:]]*(options|APPEND|linux)[[:space:]].*archisobased
 grep -q ' copytoram$' "$tmp/universal/efiboot/loader/entries/03-ryoku-copytoram.conf" ||
   fail 'the copy to RAM entry must still copy'
 
+# build.sh bakes the offline packages to this path; the image must store them
+# as they are rather than spend zstd -19 on archives that are compressed already.
+# shellcheck disable=SC2016  # the literal text in build.sh
+grep -qF '"$AIROOTFS/usr/share/ryoku/offline/repo"' "$ROOT/installation/iso/build.sh" ||
+  fail 'build.sh no longer bakes the offline repo where profiledef.sh expects it'
+(
+  declare -A file_permissions=()
+  # shellcheck source=/dev/null
+  source "$PROFILE/profiledef.sh"
+  # shellcheck disable=SC2154  # set by profiledef.sh
+  [[ " ${airootfs_image_tool_options[*]} " == *" -action uncompressed@subpathname(usr/share/ryoku/offline) "* ]]
+) || fail 'the offline packages are compressed a second time in the live image'
+
 printf 'iso-variant-stage: PASS\n'

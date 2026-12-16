@@ -206,6 +206,7 @@ sed "s#/mnt#$target#g" "$root/installation/backend/lib/offline.sh" >"$tmp/offlin
 (
   set +u
   RYOKU_OFFLINE_REPO="$baked"
+  # shellcheck disable=SC2329  # called by ryoku_offline_prepare
   log() { :; }
   run() { "$@"; }
   write_file() { cat >"$1"; }
@@ -334,5 +335,39 @@ for variant in plain cachyos; do
   [[ $seed_intent == *" shell=/usr/bin/zsh "* ]] \
     || fail "$variant zsh install did not delegate the zsh startup-file seed: $seed_intent"
 done
+
+# ---- 11. packages are read from the image, never copied ---------------------
+# pacman copies every file:// package into its cache unless the repo is itself
+# a cache dir, and pacstrap swaps the config's CacheDir for the target's unless
+# given -c. Either slip writes gigabytes and leaves them on the installed disk.
+run_offline "$baked" 0
+grep -E '^DRYRUN: pacstrap .* -c( |$)' <<<"$out" >/dev/null ||
+  fail "offline pacstrap must keep the config's cache dirs (-c): $(grep '^DRYRUN: pacstrap' <<<"$out")"
+grep -qE '^  time: ryoku_pacstrap [0-9]+\.[0-9]s$' <<<"$out" || fail "the install log does not time pacstrap: $out"
+(
+  # shellcheck source=/dev/null
+  source "$root/installation/backend/lib/offline.sh"
+  # shellcheck disable=SC2034  # read by the sourced offline.sh
+  RYOKU_ONLINE=0 RYOKU_OFFLINE_REPO=$tmp/real RYOKU_PACMAN_CONF=$tmp/real.conf
+  log() { :; }
+  mkdir -p "$RYOKU_OFFLINE_REPO" "$tmp/cache" "$tmp/root/var/lib/pacman" "$tmp/pkg/usr/share/fixture"
+  printf 'pkgname = fixture\npkgver = 1-1\narch = any\nsize = 1\n' >"$tmp/pkg/.PKGINFO"
+  echo hello >"$tmp/pkg/usr/share/fixture/hello"
+  bsdtar --zstd --uid 0 --gid 0 -C "$tmp/pkg" -cf "$RYOKU_OFFLINE_REPO/fixture-1-1-any.pkg.tar.zst" .PKGINFO usr
+  repo-add -q "$RYOKU_OFFLINE_REPO/offline.db.tar.zst" "$RYOKU_OFFLINE_REPO/fixture-1-1-any.pkg.tar.zst"
+  ryoku_offline_prepare >/dev/null
+  [[ $(awk '/^CacheDir/ {print $3; exit}' "$RYOKU_PACMAN_CONF") == "$RYOKU_OFFLINE_REPO/" ]] ||
+    { echo "FAIL: the offline repo is not pacman's first cache dir" >&2; exit 1; }
+  if ! unshare -r true 2>/dev/null; then
+    echo 'install-offline: no user namespaces, pacman check skipped'
+    exit 0
+  fi
+  sed -i "s|/mnt/var/cache/pacman/pkg/|$tmp/cache/|" "$RYOKU_PACMAN_CONF"
+  p=(unshare -r pacman --config "$RYOKU_PACMAN_CONF" --root "$tmp/root" --dbpath "$tmp/root/var/lib/pacman" --noconfirm)
+  "${p[@]}" -Sy >/dev/null && "${p[@]}" -S fixture >/dev/null ||
+    { echo 'FAIL: pacman could not install from the offline repo' >&2; exit 1; }
+  [[ -f $tmp/root/usr/share/fixture/hello && -z $(ls -A "$tmp/cache") ]] ||
+    { echo "FAIL: pacman copied the package into its cache: $(ls -A "$tmp/cache")" >&2; exit 1; }
+) || exit 1
 
 echo "install-offline: OK"
