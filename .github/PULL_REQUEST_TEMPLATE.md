@@ -6,11 +6,12 @@ Describe the change and why it is needed.
 
 ## Area
 
-<!-- The commit subject area: global | installation | system | ryoku | docs | test | tooling | release -->
+<!-- The commit subject area: global | installation | system | ryoku | apps | docs | test | tooling | release -->
 
 ## How it was tested
 
-Describe how you verified this on a running system, not only that it parses.
+Describe how you verified this on a running system on the unstable track, not
+only that it parses.
 
 ## Checklist
 
@@ -21,3 +22,4 @@ Describe how you verified this on a running system, not only that it parses.
       `qmllint` where applicable.
 - [ ] No duplicated config, no dead code, no commented-out code, no em-dash.
 - [ ] Docs updated if behavior or layout changed.
+- [ ] For a change in `apps/<name>/`: the app's own tests ran and passed.

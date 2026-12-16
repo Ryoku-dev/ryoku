@@ -76,6 +76,10 @@ __pycache__/
 /ryoku/apps/ryoni
 !/ryoku/apps/ryoni/
 
+# A local Go workspace across the apps stays on the developer's machine.
+/apps/*/go.work
+/apps/*/go.work.sum
+
 # prowl-agent: derived state
 !.prowl/
 .prowl/*

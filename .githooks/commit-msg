@@ -30,8 +30,8 @@ fi
 case "$subject" in
   Merge\ *|Revert\ *|fixup!\ *|squash!\ *) ;;
   *)
-    if [[ ! $subject =~ ^\[(global|installation|system|ryoku|docs|test|tooling|release)\][[:space:]]+ ]]; then
-      fail "commit subject must start with one impact label: [global], [installation], [system], [ryoku], [docs], [test], [tooling], or [release]."
+    if [[ ! $subject =~ ^\[(global|installation|system|ryoku|apps|docs|test|tooling|release)\][[:space:]]+ ]]; then
+      fail "commit subject must start with one impact label: [global], [installation], [system], [ryoku], [apps], [docs], [test], [tooling], or [release]."
     fi
     # keep the subject short and scannable. long, technical detail belongs in
     # the body, and the plain user-facing line belongs in a Note: trailer.

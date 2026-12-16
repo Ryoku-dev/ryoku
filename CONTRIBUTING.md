@@ -108,6 +108,9 @@ run them too:
 - `go build ./... && go vet ./... && go test ./...` in each Go module you
   touched (`ryoku/wm`, `ryoku/cli`, `ryoku/shell/ipc`, `ryoku/hub/backend`,
   ...).
+- A change in `apps/<name>/`: that app's own tests, the commands its job in
+  `.github/workflows/apps.yml` runs, then the app itself on an unstable-track
+  machine.
 
 Go programs (the TUI, `ryoku-shell`, `ryoku-hub`) and the `Ryoku.Blobs` QML plugin
 ship prebuilt in the ISO. The target has no build toolchain, so never assume `go`,
@@ -118,8 +121,9 @@ ship prebuilt in the ISO. The target has no build toolchain, so never assume `go
 Every commit passes the hooks in `.githooks/`. Never use `--no-verify`.
 
 - Subjects are `[area] scope: imperative summary`, where area is one of
-  `global`, `installation`, `system`, `ryoku`, `docs`, `test`, `tooling`,
-  `release`. Shell changes use `[global]`.
+  `global`, `installation`, `system`, `ryoku`, `apps`, `docs`, `test`,
+  `tooling`, `release`. Shell changes use `[global]`; a change inside
+  `apps/<name>/` uses `[apps]`.
 - Keep the subject short: 72 characters or fewer, no trailing period. Long or
   technical detail belongs in the body, not the subject.
 - No em-dash anywhere in text. No authorship or attribution trailers. No filler.

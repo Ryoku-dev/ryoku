@@ -56,13 +56,14 @@ reviews:
     - "!ryoku/ui/translations/pt_BR.json"
     - "!**/*.lock"
     - "!**/go.sum"
+    - "!**/package-lock.json"
 
   path_instructions:
     - path: "**/*"
       instructions: >-
         Enforce the mechanical rules from CONTRIBUTING.md that are easy to miss:
         one logical change per PR; the commit subject is "[area] scope: summary"
-        with area one of global, installation, system, ryoku, docs, test,
+        with area one of global, installation, system, ryoku, apps, docs, test,
         tooling or release, at most 72 characters, no trailing period; never an
         em-dash (U+2014) or en-dash (U+2013) anywhere in code, comments or
         messages; no authorship or attribution trailers and no AI self-narration
@@ -75,6 +76,12 @@ reviews:
         user_edits overlay. A removed or renamed shell.json key needs a doctor
         reconciler. Flag a user-facing change that lacks a matching CHANGELOG.md
         note in the area it touches.
+    - path: "apps/**"
+      instructions: >-
+        A standalone first-party app, mirrored to its own repository, which
+        releases it. It is never materialized into ~/.config and may talk to a
+        compositor directly. Its commit subjects use [apps]. Check that the PR
+        says the app's own tests ran and how it was tested on the unstable track.
     - path: "ryoku/hyprland/**/*.lua"
       instructions: >-
         The Hyprland config is authored as Lua modules, one concern per file.

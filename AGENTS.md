@@ -49,7 +49,7 @@ These are not negotiable. Most are enforced by the git hooks in `.githooks/`.
 
 5. **Always pass the git hooks. Never bypass them** (`--no-verify` is forbidden).
    Commit subjects start with an area label
-   `[global|installation|system|ryoku|docs|test|tooling|release]`, stay 72
+   `[global|installation|system|ryoku|apps|docs|test|tooling|release]`, stay 72
    characters or fewer, and end without a period. No em-dash, no
    authorship/attribution trailers, no filler. For anything a user would notice,
    add a plain-language `Note: New|Fixed|Removed: ...` trailer; the release bot
@@ -101,6 +101,7 @@ These are not negotiable. Most are enforced by the git hooks in `.githooks/`.
 | `system/` | The machine definition: boot chain, hardware policy, package sets. |
 | `installation/` | How a machine is built: the TUI, the backend installer, the ISO profile. |
 | `release/` | Packaging: the desktop PKGBUILDs, the `[ryoku]` repo, the signing keyring. |
+| `apps/` | Standalone first-party apps, one folder each, mirrored to their own repositories, which release them. Never materialized into `~/.config`, and not `ryoku/apps/`. |
 | `docs/` | These guides. |
 | `.githooks/` | The commit/push gates every change must pass. |
 
