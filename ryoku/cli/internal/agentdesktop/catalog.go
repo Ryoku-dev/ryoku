@@ -2,6 +2,9 @@ package agentdesktop
 
 import (
 	"context"
+	"fmt"
+	"os/exec"
+	"strings"
 
 	wm "ryoku-wm"
 )
@@ -92,7 +95,8 @@ var catalog = []operation{
 	windowOperation("keyboard.next", "Switch to the next keyboard layout", change, wm.ActionKeyboardCycleLayout),
 	windowOperation("pointer.location", "Read the pointer’s output and position", read, wm.ActionPointerLocate),
 	windowOperation("session.end", "End the graphical session", confirm, wm.ActionSessionExit),
-	commandOperation("app.launch", "Launch an installed application", change, "gtk-launch", nil, arg("desktopId", "desktop-id")),
+	{ID: "app.launch", Label: "Launch an installed application", Access: change, Source: "desktop",
+		Arguments: []parameter{arg("desktopId", "desktop-id")}, program: "gtk-launch", execute: launchApp},
 	commandOperation("app.ryoku-list", "List installed Ryoku apps and available versions", read, "ryoku", []string{"apps", "list", "--json"}),
 	{
 		ID: "music.play", Label: "Open Ryotunes and play a song or artist", Access: change, Source: "desktop",
@@ -197,4 +201,14 @@ var catalog = []operation{
 	computerOperation("ui.focus", "Focus a control from the last ui.snapshot", change, "", "", elementAction("focus"), arg("element", "element")),
 	computerOperation("ui.set", "Replace the text of a field from the last ui.snapshot", change, "", "", elementAction("set"), arg("element", "element"), arg("text", "text")),
 	computerOperation("ui.action", "Run a named action of a control", change, "", "An error lists the actions the control offers.", elementAction("action"), arg("element", "element"), arg("action", "identifier")),
+}
+
+// launchApp returns once gtk-launch has handed the app off. The app inherits
+// gtk-launch's stdout, so reading that pipe lasted as long as the app ran and
+// stalled every agent tool call behind it.
+func launchApp(ctx context.Context, argv []string) (string, error) {
+	if err := exec.CommandContext(ctx, "gtk-launch", argv...).Run(); err != nil {
+		return "", fmt.Errorf("could not start %s: %w", strings.Join(argv, " "), err)
+	}
+	return "", nil
 }

@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"io"
 	"os"
 	"path/filepath"
 	"slices"
@@ -219,5 +220,18 @@ func TestTaskCommand(t *testing.T) {
 	ryoniCall = func(context.Context, any) (map[string]any, error) { return nil, errNoRyoni }
 	if err := Run([]string{"resume"}, &out); err != nil {
 		t.Errorf("resume without Ryoni: %v", err)
+	}
+}
+
+// An older Ryoni answers task commands with an unknown operation; say what to do.
+func TestTaskOnOldRyoni(t *testing.T) {
+	saved := ryoniCall
+	t.Cleanup(func() { ryoniCall = saved })
+	ryoniCall = func(context.Context, any) (map[string]any, error) {
+		return nil, errors.New("Unknown Ryoni operation.")
+	}
+	err := runTask([]string{"status"}, io.Discard)
+	if err == nil || !strings.Contains(err.Error(), "update Ryoni") {
+		t.Fatalf("err %v", err)
 	}
 }

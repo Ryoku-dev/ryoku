@@ -627,3 +627,33 @@ func TestShareTools(t *testing.T) {
 		t.Errorf("copied %q", copied)
 	}
 }
+
+// A launched app keeps gtk-launch's stdout open. app.launch must return once
+// gtk-launch exits, or every tool call after it waits for the app to close.
+func TestAppLaunchDoesNotWaitForTheApp(t *testing.T) {
+	bin := t.TempDir()
+	script := "#!/bin/sh\n[ \"$1\" = missing.desktop ] && exit 1\nsleep 30 &\n"
+	if err := os.WriteFile(filepath.Join(bin, "gtk-launch"), []byte(script), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv("PATH", bin+string(os.PathListSeparator)+os.Getenv("PATH"))
+	var launch operation
+	for _, op := range catalog {
+		if op.ID == "app.launch" {
+			launch = op
+		}
+	}
+	if launch.execute == nil {
+		t.Fatal("app.launch has no executor")
+	}
+	start := time.Now()
+	if _, err := launch.execute(context.Background(), []string{"app.desktop"}); err != nil {
+		t.Fatal(err)
+	}
+	if took := time.Since(start); took > 5*time.Second {
+		t.Fatalf("app.launch waited %s for the app", took)
+	}
+	if _, err := launch.execute(context.Background(), []string{"missing.desktop"}); err == nil {
+		t.Fatal("a failed launch must report an error")
+	}
+}

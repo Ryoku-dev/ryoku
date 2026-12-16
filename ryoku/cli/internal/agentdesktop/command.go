@@ -298,6 +298,9 @@ func runTask(args []string, out io.Writer) error {
 	if errors.Is(err, errNoRyoni) {
 		return errors.New("Ryoni is not installed")
 	}
+	if err != nil && oldOrNoRyoni(err) {
+		return errors.New("this Ryoni has no tasks yet: update Ryoni")
+	}
 	if err != nil {
 		return err
 	}
