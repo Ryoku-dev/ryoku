@@ -5,6 +5,7 @@ import (
 	"image/png"
 	"math"
 	"os"
+	"strings"
 )
 
 // The owner found the agent's notes hard to see: pale ink over busy pages.
@@ -98,13 +99,22 @@ func penFor(bg float64) (ink, edge string) {
 	return best, "#d9ffffff"
 }
 
-// textBox estimates the screenshot pixels a written note covers.
+// textBox estimates the screenshot pixels a written note covers: the shell's
+// handwriting starts a line at every newline and wraps words at w.
 func textBox(note agentNote, size int) image.Rectangle {
-	wide := float64(len([]rune(note.Text))) * 0.8 * float64(size)
-	lines := 1.0
-	if note.W > 0 && wide > float64(note.W) {
-		lines = math.Ceil(wide / float64(note.W))
-		wide = float64(note.W)
+	letter := 0.8 * float64(size)
+	wide, lines := 0.0, 0.0
+	for _, para := range strings.Split(note.Text, "\n") {
+		x := 0.0
+		lines++
+		for _, word := range strings.Fields(para) {
+			w := float64(len([]rune(word))+1) * letter
+			if note.W > 0 && x > 0 && x+w > float64(note.W) {
+				lines, x = lines+1, 0
+			}
+			x += w
+			wide = math.Max(wide, x)
+		}
 	}
 	return image.Rect(note.X, note.Y, note.X+int(wide), note.Y+int(lines*1.7*float64(size)))
 }
@@ -179,6 +189,14 @@ func placeAndInk(img image.Image, note *agentNote, scale float64) bool {
 				moved = true
 			}
 		}
+	}
+	// a note too near an edge would run off the screen, so it moves in
+	b := img.Bounds()
+	if dx := min(0, b.Max.X-area.Max.X); dx < 0 || area.Max.Y > b.Max.Y {
+		shift := image.Pt(max(dx, b.Min.X-area.Min.X), max(min(0, b.Max.Y-area.Max.Y), b.Min.Y-area.Min.Y))
+		area = area.Add(shift)
+		note.X, note.Y = area.Min.X, area.Min.Y
+		moved = true
 	}
 	_, bg := busy(img, area.Inset(-step), step)
 	note.Ink, note.Edge = penFor(bg)

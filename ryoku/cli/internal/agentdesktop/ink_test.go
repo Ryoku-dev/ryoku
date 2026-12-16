@@ -48,3 +48,19 @@ func TestWrittenNoteMovesOffText(t *testing.T) {
 		t.Errorf("a note on a clear spot moved to %d,%d", calm.X, calm.Y)
 	}
 }
+
+// Recording a demo, a four-line note near the bottom ran off the screen: the
+// size guess ignored its newlines and nothing kept it inside.
+func TestWrittenNoteStaysOnScreen(t *testing.T) {
+	img := image.NewRGBA(image.Rect(0, 0, 1200, 800))
+	draw.Draw(img, img.Bounds(), image.NewUniform(color.White), image.Point{}, draw.Src)
+	note := agentNote{Kind: "write", X: 1000, Y: 650, Text: "Latest releases\nniri: v26.04\nHyprland: v0.57.2\nSway: 1.12", W: 0}
+	placeAndInk(img, &note, 1)
+	box := textBox(note, 30)
+	if !box.In(img.Bounds()) {
+		t.Errorf("the note covers %v, off the %v screen", box, img.Bounds())
+	}
+	if lines := textBox(agentNote{Text: "a\nb\nc"}, 30).Dy(); lines < 3*45 {
+		t.Errorf("three lines measure %d px tall", lines)
+	}
+}
