@@ -19,7 +19,7 @@ function title(s) {
 function onOff(ctx, v) { return v === true ? ctx.tr("on") : ctx.tr("off"); }
 
 var still = {
-    "ryoku-account": "Creator cards and Ember models",
+    "ryoku-account": "Card updates and Ember models",
     "wallpaper-colours": "Opens the wallpaper picker",
     "fonts-icons": "Interface and monospace fonts, icons, pointer",
     "animations": "Motion speed, window open and close",
@@ -394,7 +394,7 @@ function joined(ctx, items) {
 function categorySentence(id, ctx) {
     switch (id) {
     case "account":
-        return ctx.tr("Share live cards with Creator and check your Ember model access and usage.");
+        return ctx.tr("Share your card with friends and see your Ember models and usage.");
     case "appearance":
         if (ctx.desktopReady && ctx.desktop("appearance.rounding") !== undefined) {
             var corners = ctx.desktop("appearance.rounding");

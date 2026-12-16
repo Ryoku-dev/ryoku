@@ -1,14 +1,14 @@
 .pragma library
 
 var title = "Ryoku Account";
-var lead = "Use one Ryoku Account for Creator card sharing, Ember models or both. Your desktop works without an account.";
+var lead = "Use one Ryoku Account for card updates, Ember models or both. Your desktop works without an account.";
 
 // the website the account and Ember share
 var site = "https://ai.ryoku.dev";
 
 var sections = [
     { id: "account", title: "Your account" },
-    { id: "cards", title: "Live cards" },
+    { id: "cards", title: "Cards" },
     { id: "ember", title: "Ryoku Ember" }
 ];
 
@@ -26,15 +26,15 @@ var rows = [
       control: "handoff", command: visit("/account"), actionText: "Open" },
 
     { id: "live-card", section: "cards", label: "Your card on friends' desktops",
-      detail: "Creator keeps your animated system card up to date on your friends' computers. Friends can see it without an account.",
+      detail: "Card updates keep your animated system card up to date on your friends' computers. Friends can see it without an account.",
       keywords: ["share card", "friends", "live card", "animated", "trading card", "system card", "binder", "online", "sync"],
       control: "custom", activatable: true },
-    { id: "creator", section: "cards", label: "Creator card access",
-      detail: "Get Creator on its own or together with Ember. Eligible Ryoku members get both plans for two years.",
-      keywords: ["creator", "animated sharing", "team badge", "card", "included"],
+    { id: "creator", section: "cards", label: "Card updates",
+      detail: "Get card updates on their own or together with Ember. Eligible Ryoku members get both plans for two years.",
+      keywords: ["creator", "card updates", "animated sharing", "team badge", "card", "included"],
       control: "custom", activatable: true },
     { id: "this-computer", section: "cards", label: "This computer",
-      detail: "Link this computer to share live cards with Creator or to check your member grant. Its private key never leaves this computer.",
+      detail: "Link this computer to keep your card up to date for friends, or to check your member grant. Its private key never leaves this computer.",
       keywords: ["link", "link device", "link this computer", "unlink", "device", "card key", "online card", "team badge"],
       control: "custom", activatable: true },
 

@@ -23,7 +23,7 @@ Column {
     }
     Note {
         visible: !CardAccount.creator
-        text: I18n.tr("Submitting needs a Ryoku account with the Creator plan, or an Ember plan that includes it. Without it you can still wear the design and share it as a picture or a GIF.")
+        text: I18n.tr("Submitting needs a Ryoku account with card updates, or an Ember plan that includes them. Without them you can still wear the design and share it as a picture or a GIF.")
     }
     Flow {
         width: parent.width
