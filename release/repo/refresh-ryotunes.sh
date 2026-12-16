@@ -17,6 +17,20 @@ case "$RYOKU_CHANNEL" in
   testing) remote="Ryoku:$R2_BUCKET/channels/testing/x86_64" ;;
   *) echo "Unsupported mutable channel: $RYOKU_CHANNEL" >&2; exit 1 ;;
 esac
+
+# A release train moves main before it tags v<VERSION>. Until the tag exists,
+# stable keeps its apps so they ship together with that desktop release.
+desktop=$(<"$root/VERSION")
+auth=()
+[[ -z ${GH_TOKEN:-} ]] || auth=(-H "Authorization: Bearer $GH_TOKEN")
+if [[ "$RYOKU_CHANNEL" == stable ]] && ! curl -fsSL --retry 3 --max-time 45 -o /dev/null \
+  -H 'Accept: application/vnd.github+json' -H 'User-Agent: ryoku-standalone-releases' "${auth[@]}" \
+  "${RYOKU_GITHUB_API:-https://api.github.com}/repos/${GITHUB_REPOSITORY:-Ryoku-dev/ryoku}/git/ref/tags/v$desktop"; then
+  line="Stable keeps $display: main's VERSION $desktop has no v$desktop tag yet, so a release train is in flight."
+  echo "$line"
+  [[ -z ${GITHUB_STEP_SUMMARY:-} ]] || echo "$line" >> "$GITHUB_STEP_SUMMARY"
+  exit 0
+fi
 work=$(mktemp -d)
 trap 'rm -rf -- "$work"' EXIT
 export GNUPGHOME="$work/keyring"

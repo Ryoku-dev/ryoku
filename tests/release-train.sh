@@ -2,7 +2,8 @@
 # The release train against a fake GitHub: every main moves only forward, the
 # plan refuses a Store pin main cannot reach, a push or a wrong confirm moves
 # nothing, a re-run moves nothing twice, a mirror behind its split gets one App
-# mirrors dispatch, and a missing app release stops the run.
+# mirrors dispatch, a missing app release stops the run, and the stable app
+# refresh holds while main's VERSION is untagged.
 set -euo pipefail
 root=$(cd "$(dirname "$0")/.." && pwd)
 work=$(mktemp -d)
@@ -221,4 +222,24 @@ echo '[]' >"$fake/static/repos/Ryoku-dev/ryoport/releases"
 if train run 2.0.0; then fail "the train ran past a missing app release"; fi
 grep -q 'timed out after 0s waiting for ryoport stable release' "$work/err" || fail "the release wait error is unclear"
 [[ $(cat "$fake/branches/Ryoku-dev/ryostore-app/main") == "$store_main" ]] || fail "the Store app moved without every app release"
-echo "verified the release train plan, run, re-run and its refusals"
+
+# The stable app refresh holds while main's VERSION has no tag, before it opens
+# the signing key. Testing and a tagged main go on to the publish.
+cp "$root/release/repo/refresh-ryotunes.sh" release/repo/
+printf '#!/bin/sh\necho gpg reached; exit 1\n' >"$work/bin/gpg"
+chmod +x "$work/bin/gpg"
+refresh() {
+  GITHUB_STEP_SUMMARY=$work/summary R2_BUCKET=bucket GPG_PRIVATE_KEY=key RYOKU_APP=ryotunes \
+    RYOKU_CHANNEL=$1 bash release/repo/refresh-ryotunes.sh >"$work/out" 2>&1
+}
+: >"$work/summary"
+refresh stable || { cat "$work/out"; fail "the held stable refresh failed"; }
+grep -q 'gpg reached' "$work/out" && fail "the stable refresh went on during a release train"
+grep -q "^Stable keeps Ryotunes: main's VERSION 2.0.1 has no v2.0.1 tag yet" "$work/summary" \
+  || fail "the held stable refresh left no summary line"
+if refresh testing; then fail "the testing refresh stopped before the publish"; fi
+grep -q 'gpg reached' "$work/out" || fail "the testing refresh held for a release train"
+echo 1.1.0 >VERSION
+if refresh stable; then fail "the tagged stable refresh stopped before the publish"; fi
+grep -q 'gpg reached' "$work/out" || fail "the stable refresh held on a tagged main"
+echo "verified the release train plan, run, re-run and its refusals, and the stable refresh hold"

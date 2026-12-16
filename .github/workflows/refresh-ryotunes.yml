@@ -2,6 +2,7 @@ name: Refresh standalone app packages
 
 # Ryotunes, Ryoport, RyoManager and Ryoni release independently of distro tags. Keep both mutable
 # pacman channels current without rebuilding the desktop or changing snapshots.
+# Stable holds while main's VERSION has no tag, so apps ship with their train.
 on:
   schedule:
     - cron: '17 * * * *'
