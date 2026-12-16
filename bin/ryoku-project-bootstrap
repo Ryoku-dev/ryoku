@@ -135,7 +135,7 @@ ensure_field() {
 ensure_field "Status" \
   "Backlog" GRAY "Todo" BLUE "In progress" YELLOW "In review" ORANGE "Done" GREEN
 ensure_field "Area" \
-  "global" GRAY "installation" BLUE "system" PURPLE "ryoku" GREEN \
+  "global" GRAY "installation" BLUE "system" PURPLE "ryoku" GREEN "apps" GREEN \
   "docs" YELLOW "test" ORANGE "tooling" PINK "release" RED
 ensure_field "Type" \
   "Feature" GREEN "Bug" RED "Chore" GRAY

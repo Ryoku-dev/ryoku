@@ -213,5 +213,12 @@ gate=$(cat "$ROOT/bin/ryoku-ci-gate")
 has "$gate" '"PR gate"' "the PR gate does not wait on itself"
 has "$gate" '"App mirrors"' "a mirror failure does not hold back testing"
 
+# the project board files work under the same areas the commit hook accepts
+labels=$(grep -o '\^\\\[([a-z|]*)' "$ROOT/.githooks/commit-msg" | head -1 | tr -dc 'a-z|' | tr '|' '\n')
+areas=$(sed -n '/^ensure_field "Area"/,/^ensure_field "Type"/p' "$ROOT/bin/ryoku-project-bootstrap" \
+  | grep -o '"[a-z]*" [A-Z]*' | cut -d'"' -f2)
+has "$labels" '^apps$' "the commit hook accepts the apps area"
+check "$areas" "$labels" "the project board's Area options are the commit areas, in order"
+
 ((fail == 0)) && echo "subtree-imports: all checks passed"
 exit "$fail"
