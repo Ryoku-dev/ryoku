@@ -103,7 +103,7 @@ Item {
                 if (root.teamPending)
                     root.focusRow("this-computer");
                 else if (!root.creatorActive)
-                    root.visit("/account/billing");
+                    root.visit(root.signedIn ? "/account/billing" : "/pricing");
             }
             spacing: LithicTokens.space.s3
             Label {
@@ -194,7 +194,8 @@ Item {
         Row {
             property var row: null
             readonly property bool reviewTerms: root.signedIn && !root.accountTermsAccepted
-            function activate() { root.visit(reviewTerms ? "/account/terms" : "/account/billing"); }
+            // signed out, the account pages are only a sign-in wall: show what the plan gives instead
+            function activate() { root.visit(reviewTerms ? "/account/terms" : root.signedIn ? "/account/billing" : "/pricing"); }
             spacing: LithicTokens.space.s3
             Label {
                 anchors.verticalCenter: parent.verticalCenter
@@ -233,7 +234,7 @@ Item {
                 kind: "line"
                 small: true
                 glyph: "open_in_new"
-                text: parent.reviewTerms ? I18n.tr("Review terms") : I18n.tr("Manage")
+                text: parent.reviewTerms ? I18n.tr("Review terms") : root.signedIn ? I18n.tr("Manage") : I18n.tr("What you get")
                 onClicked: parent.activate()
             }
         }

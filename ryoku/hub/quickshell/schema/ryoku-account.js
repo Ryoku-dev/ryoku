@@ -1,15 +1,15 @@
 .pragma library
 
 var title = "Ryoku Account";
-var lead = "Ryoku Ember keeps your card up to date for friends and gives you Ember, the AI assistant in Ryoni and Oni Helper. Your desktop works without an account.";
+var lead = "Ryoku Ember is the AI on your desktop: chat in Ryoni and Oni Helper, voice commands and computer use, with no API keys. It also keeps your card up to date for friends. Your desktop works without an account.";
 
 // the website the account and Ember share
 var site = "https://ai.ryoku.dev";
 
 var sections = [
     { id: "account", title: "Your account" },
-    { id: "cards", title: "Cards" },
-    { id: "ember", title: "Ryoku Ember" }
+    { id: "ember", title: "Ryoku Ember" },
+    { id: "cards", title: "Cards" }
 ];
 
 var related = ["users", "sign-in", "about"];
@@ -29,8 +29,8 @@ var rows = [
       detail: "Card updates keep your animated system card up to date on your friends' computers. Friends can see it without an account.",
       keywords: ["share card", "friends", "live card", "animated", "trading card", "system card", "binder", "online", "sync"],
       control: "custom", activatable: true },
-    { id: "creator", section: "cards", label: "Ryoku Ember",
-      detail: "One plan for card updates and Ember's assistant, $5 a month or $48 a year. Eligible Ryoku members get it for two years.",
+    { id: "creator", section: "ember", label: "Your plan",
+      detail: "One plan for Ember's assistant and card updates, $5 a month or $48 a year. Eligible Ryoku members get it for two years.",
       keywords: ["creator", "card updates", "ryoku ember", "plan", "subscription", "animated sharing", "team badge", "card", "included"],
       control: "custom", activatable: true },
     { id: "this-computer", section: "cards", label: "This computer",
@@ -39,8 +39,8 @@ var rows = [
       control: "custom", activatable: true },
 
     { id: "ember-subscription", section: "ember", label: "Ember's assistant",
-      detail: "The AI in Ryoni and Oni Helper, with an allowance that fills again each month.",
-      keywords: ["ember", "assistant", "usage", "allowance", "limit", "subscription", "billing", "ai"],
+      detail: "Chat in Ryoni and Oni Helper, voice commands and computer use, with an allowance that fills again each month.",
+      keywords: ["ember", "assistant", "usage", "allowance", "limit", "subscription", "billing", "ai", "voice", "computer use", "ryoni"],
       control: "custom", activatable: true },
     { id: "ember-about", section: "ember", label: "Developer API usage",
       detail: "Requests your own code sent to Ember's tools with an API key. The assistant is not counted here.",
