@@ -140,6 +140,7 @@ jobs:
       - name: Prerelease versions
         run: |
           scripts/check-release.sh
+          scripts/test-release.sh
           [[ "$(RYOPORT_TAGS='v1.9.9 v2.01.0 v3.0.0' scripts/next-version.sh)" == 2.0.0 ]]
           [[ "$(RYOPORT_TAGS='v2.0.0 v2.0.1-rc1' scripts/next-version.sh)" == 2.0.1 ]]
           [[ "$(RYOPORT_TAGS='v2.10.9 v2.9.9' scripts/next-version.sh)" == 2.11.0 ]]
@@ -203,7 +204,7 @@ jobs:
           npm ci --prefix desktop --no-audit --no-fund
       - name: Version, test and build
         run: |
-          node --test release/version.test.mjs
+          node --test release/version.test.mjs release/launchers.test.mjs
           bash release/runtime.sh
           PATH="$PWD/out/runtime:$PATH" npm test --prefix desktop
           npm run build --prefix desktop

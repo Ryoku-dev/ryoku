@@ -205,6 +205,10 @@ check "$(mirror_plan app 1 true)" "push=true" "an unchanged app is still compare
 check "$(mirror_plan absent 1 true)" "push=false" "an app not in the tree is skipped"
 check "$(mirror_plan app "" false)" "push=false" "no release bot, no push"
 has "$(cat "$work/plan.log")" "::warning::" "and it warns"
+# apps.yml copies each app's CI, so it must keep the release guards the apps added
+job() { sed -n "/^  $1:\$/,/^  [a-z-]*:\$/p" "$wf/apps.yml" | sed '$d'; }
+has "$(job ryoport)" "scripts/test-release.sh" "the Ryoport job runs the release workflow guard"
+has "$(job ryoni)" "release/launchers.test.mjs" "the Ryoni job runs the launcher ShellCheck test"
 gate=$(cat "$ROOT/bin/ryoku-ci-gate")
 has "$gate" '"PR gate"' "the PR gate does not wait on itself"
 has "$gate" '"App mirrors"' "a mirror failure does not hold back testing"
