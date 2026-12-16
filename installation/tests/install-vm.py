@@ -320,10 +320,12 @@ def check_memory_rules(child, work, args, log_path):
     child.sendline(args.user)
     child.expect(r"Password:", timeout=60)
     child.sendline("test")
-    child.sendline("bash -c 'echo MEM_$(systemctl is-active systemd-oomd)"
+    # ME''M: fish echoes the typed line in an OSC 133 sequence, so only the
+    # output may spell the marker whole.
+    child.sendline("bash -c 'echo ME''M_$(systemctl is-active systemd-oomd)"
                    "_$(systemctl show -p MemoryLow --value user.slice)"
                    "_$(systemctl --user show -p MemorySwapMax --value session.slice)_END'")
-    i = child.expect([r"MEM_active_805306368_0_END", r"MEM_[^\s']*_END", pexpect.TIMEOUT],
+    i = child.expect([r"MEM_active_805306368_0_END", r"MEM_[\w-]*_\w*_\w*_END", pexpect.TIMEOUT],
                      timeout=120)
     if i != 0:
         fail_installed_boot(child, log_path, work,
