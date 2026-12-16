@@ -413,7 +413,7 @@ func cardAccountConfirmLink(ctx context.Context, challengeID, confirmation strin
 }
 func runCardAccount(args []string) error {
 	if len(args) == 0 {
-		return errors.New("account needs status|signin|poll|cancel|signout|website|link|unlink|submission|review")
+		return errors.New("account needs status|signin|poll|cancel|signout|ember|website|link|unlink|submission|review")
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), 55*time.Second)
 	defer cancel()
@@ -447,9 +447,12 @@ func runCardAccount(args []string) error {
 				stop()
 			}
 			e = cardAccountSecret(ctx, server, "clear", "tokens", nil, nil)
+			_ = cardAccountSecret(ctx, server, "clear", "ember", nil, nil)
 			_ = cardAccountRemove("link.json")
 		}
 		out = map[string]any{"state": "signed_out"}
+	case "ember":
+		out, e = accountEmber(ctx, args[1:])
 	case "website":
 		var server string
 		server, e = cardAccountServer()
