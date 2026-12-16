@@ -24,7 +24,12 @@ git -C "$work/git" -c fetch.fsckObjects=true fetch -q --no-tags --depth=1 \
 git -C "$work/git" archive --prefix="$name/" "$commit" | tar -xf - -C "$work"
 (
   cd "$work/$name"
-  [[ $(<VERSION) == "$version" ]] || die 'VERSION differs from the selected release'
+  # Ryotunes tags a release without a commit, so VERSION holds the floor of its
+  # line. Write the tag's version, as Ryotunes' own release build does.
+  committed=$(<VERSION)
+  [[ ${committed%%.*} == 2 && $(printf '%s\n' "$committed" "$version" | sort -V | tail -n1) == "$version" ]] \
+    || die "VERSION $committed is not on the line of release $version"
+  printf '%s\n' "$version" > VERSION
   grep -qxF 'module github.com/ryoku-dev/ryotunes' go.mod || die 'unexpected Go module'
   sha256sum go.mod go.sum > ../dependencies.sha256
   export GOWORK=off GOTOOLCHAIN=local

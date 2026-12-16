@@ -289,7 +289,7 @@ jobs:
             done < "$build_coprs"
           fi
           source fedora/packages/rpm/channel-specs.sh
-          channel_specs "$RYOKU_CHANNEL"
+          channel_specs
           dnf builddep -y "${specs[@]}"
 
       - name: Prepare SRPMs and build the signed repository

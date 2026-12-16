@@ -373,14 +373,8 @@ for package in quickshell hyprland-qt-support; do
 	fi
 done
 
-# The DNF build dependencies and SRPM must switch together. Both channels ship
-# Ryotunes 2; keeping Name and Epoch lets RPM remove v1's QML files on upgrade.
-# shellcheck source=fedora/packages/rpm/channel-specs.sh
-source "$SPECS/channel-specs.sh"
-channel_specs stable
-stable_specs=("${specs[@]}")
-channel_specs testing
-[[ ${specs[*]} == "${stable_specs[*]}" ]] || fail "unexpected channel-specific spec"
+# Both channels ship Ryotunes 2; keeping Name and Epoch lets RPM remove v1's
+# QML files on upgrade.
 [[ $(spec_field "$SPECS/ryotunes.spec" Name) == ryotunes && $(spec_field "$SPECS/ryotunes.spec" Epoch) == 1 ]] \
 	|| fail "Ryotunes must upgrade in place"
 grep -q '^BuildRequires:.*golang' "$SPECS/ryotunes.spec" || fail "Ryotunes 2 needs Go"
@@ -413,6 +407,70 @@ grep -q '^BuildRequires:.*golang' "$SPECS/ryotunes.spec" || fail "Ryotunes 2 nee
 	grep -q "fetch .* https://github.com/example/ryotunes.git $v2\$" "$fixture/git.log" \
 		|| fail "stable Ryotunes did not build from the verified tag commit"
 	[[ ! -e $RYOKU_FETCH_SOURCES/.version ]] || fail "advanced Ryotunes after a failed fetch"
+)
+
+(
+	# Ryotunes tags a release without a commit, so VERSION at the tag holds the
+	# floor of its line. The archive carries the tag's version, and the spec
+	# links the release's track: false for stable, true for a prerelease.
+	export RYOKU_GITHUB_API="file://$fixture/api2" RYOKU_RYOTUNES_REPO=example/ryotunes
+	api=$fixture/api2/repos/$RYOKU_RYOTUNES_REPO
+	src=$fixture/ryotunes-git
+	mkdir -p "$api/commits" "$api/compare" "$fixture/gobin" "$src"
+	git -C "$src" init -q
+	printf '2.1.0\n' > "$src/VERSION"
+	printf 'module github.com/ryoku-dev/ryotunes\n' > "$src/go.mod"
+	: > "$src/go.sum"
+	git -C "$src" add -A
+	git -C "$src" -c user.name=test -c user.email=test@example.invalid commit -qm floor
+	sha=$(git -C "$src" rev-parse HEAD)
+	export GIT_CONFIG_COUNT=2 GIT_CONFIG_KEY_0="url.file://$src.insteadOf" \
+		GIT_CONFIG_VALUE_0=https://github.com/example/ryotunes.git \
+		GIT_CONFIG_KEY_1=uploadpack.allowAnySHA1InWant GIT_CONFIG_VALUE_1=true
+	cat > "$fixture/gobin/go" <<'STUB'
+#!/usr/bin/env bash
+case $1 in
+	mod) [[ $2 != vendor ]] || { mkdir -p vendor && echo '# example.invalid/dep v1.0.0' > vendor/modules.txt; } ;;
+	build) printf '%s\n' "$@" >> "$GO_LOG" ;;
+	*) exit 1 ;;
+esac
+STUB
+	chmod +x "$fixture/gobin/go"
+	export PATH="$fixture/gobin:$PATH" GO_LOG=$fixture/go.log
+	printf '{"sha":"%s"}\n' "$sha" > "$api/commits/v2.1.3"
+	for branch in main unstable-dev; do
+		printf '{"status":"identical","base_commit":{"sha":"%s"},"merge_base_commit":{"sha":"%s"}}\n' \
+			"$sha" "$sha" > "$api/compare/$sha...$branch"
+	done
+	spec_build() { # <sources>: run the spec's %build with its sources
+		local dir
+		dir=$(mktemp -d "$fixture/build.XXXXXX")
+		: > "$GO_LOG"
+		awk '/^%build$/ { on = 1; next } /^%/ { on = 0 } on' "$SPECS/ryotunes.spec" \
+			| sed "s|%{SOURCE1}|$1/ryotunes-prerelease|g; s|%{version}|2.1.3|g" > "$dir/build.sh"
+		(cd "$dir" && bash -e build.sh)
+	}
+	for channel in stable testing; do
+		pre=false target=main
+		[[ $channel == stable ]] || pre=true target=unstable-dev
+		jq -n --argjson pre "$pre" --arg target "$target" '[{tag_name:"v2.1.3", draft:false, prerelease:$pre,
+			target_commitish:$target, assets:[{name:"ryotunes-2.1.3-1-x86_64.pkg.tar.zst"}]}]' > "$api/releases"
+		out=$fixture/ryotunes-$channel
+		RYOKU_CHANNEL=$channel RYOKU_FETCH_SOURCES=$out bash "$SPECS/fetch/ryotunes.sh" \
+			|| fail "$channel could not build a tag-only Ryotunes release"
+		[[ $(tar -xzOf "$out/ryotunes-2.1.3.tar.gz" ryotunes-2.1.3/VERSION) == 2.1.3 ]] \
+			|| fail "the $channel Ryotunes source does not carry the release version"
+		[[ $(<"$out/.version") == 2.1.3 && $(<"$out/ryotunes-prerelease") == "$pre" ]] \
+			|| fail "the $channel Ryotunes source has the wrong version or track"
+		spec_build "$out"
+		[[ $(grep -c "^-ldflags=-s -w -X github.com/ryoku-dev/ryotunes/internal/version.Version=2.1.3 -X github.com/ryoku-dev/ryotunes/internal/version.prerelease=$pre\$" "$GO_LOG") == 2 ]] \
+			|| fail "the $channel Ryotunes build does not link prerelease=$pre: $(<"$GO_LOG")"
+	done
+	# A tag whose VERSION is newer, or on another line, is not that release.
+	if bash "$ROOT/release/repo/ryotunes-source.sh" 2.0.9 "$sha" "$fixture/ryotunes-bad" 2>"$fixture/err"; then
+		fail "built a Ryotunes release older than its VERSION"
+	fi
+	grep -q 'VERSION 2.1.0 is not on the line of release 2.0.9' "$fixture/err" || fail "the VERSION refusal is unclear"
 )
 
 (

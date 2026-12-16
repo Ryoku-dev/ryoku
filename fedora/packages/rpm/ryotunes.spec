@@ -8,6 +8,8 @@ Summary:        Native music app for the Ryoku desktop
 License:        GPL-3.0-or-later AND GPL-3.0-only AND Apache-2.0 AND BSD-2-Clause AND BSD-3-Clause AND CC0-1.0 AND ISC AND MIT AND OFL-1.1 AND Unlicense
 URL:            https://github.com/Ryoku-dev/ryotunes
 Source0:        ryotunes-%{version}.tar.gz
+# fetch/ryotunes.sh writes false for a stable release, true for a prerelease.
+Source1:        ryotunes-prerelease
 ExclusiveArch:  x86_64
 
 BuildRequires:  gcc
@@ -52,6 +54,7 @@ command-line client and sync server.
 mkdir -p build
 export GOTOOLCHAIN=local GOPROXY=off
 flags="-s -w -X github.com/ryoku-dev/ryotunes/internal/version.Version=%{version}"
+flags="$flags -X github.com/ryoku-dev/ryotunes/internal/version.prerelease=$(cat %{SOURCE1})"
 CGO_ENABLED=1 go build -mod=vendor -trimpath -buildmode=pie -ldflags="$flags" \
     -o build/ ./cmd/ryotunes ./cmd/ryotunesd
 CGO_ENABLED=0 go build -mod=vendor -trimpath -buildmode=pie -ldflags="$flags" \

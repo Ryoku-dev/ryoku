@@ -15,7 +15,6 @@ MIRROR_DIR=${RYOKU_XBPS_MIRROR:-}
 PRODUCTION=${RYOKU_XBPS_PRODUCTION:-0}
 SOURCE_ARCHIVE=${RYOKU_XBPS_SOURCE_ARCHIVE:-}
 RYOTUNES_VERSION=${RYOKU_RYOTUNES_VERSION:-}
-RYOTUNES_SHA256=${RYOKU_RYOTUNES_SHA256:-}
 RYOTUNES_REPO=${RYOKU_RYOTUNES_REPO:-Ryoku-dev/ryotunes}
 RYOPORT_VERSION=${RYOKU_RYOPORT_VERSION:-}
 RYOPORT_SHA256=${RYOKU_RYOPORT_SHA256:-}
@@ -112,9 +111,6 @@ templates=("$SRCPKGS"/*/template)
 declare -A template_for=() dependencies=() selected=() built=()
 all_packages=()
 for template in "${templates[@]}"; do
-	if ((testing)) && [[ -f $template-testing ]]; then
-		template=$template-testing
-	fi
 	metadata=$(bash -c 'source "$1"; printf "%s\t%s\n" "$pkgname" "${depends:-}"' _ "$template") \
 		|| die "could not read template metadata: $template"
 	pkg=${metadata%%$'\t'*}
@@ -191,11 +187,6 @@ git -C "$VP" sparse-checkout set --no-cone '/*' '!/srcpkgs/*' \
 	'/srcpkgs/base-files/files/' '/srcpkgs/xbps-triggers/files/'
 git -C "$VP" checkout -q --detach FETCH_HEAD
 cp -a "$SRCPKGS"/. "$VP/srcpkgs/"
-for pkg in "${all_packages[@]}"; do
-	if [[ ${template_for[$pkg]} == */template-testing ]]; then
-		cp "${template_for[$pkg]}" "$VP/srcpkgs/$pkg/template"
-	fi
-done
 
 release_metadata=$VP/srcpkgs/ryoku-desktop/files/ryoku-release.env
 mkdir -p "$(dirname "$release_metadata")"
@@ -303,10 +294,13 @@ if [[ -n ${selected[ryotunes]:-} ]]; then
 	cache=$HOSTDIR/sources/ryotunes-$RYOTUNES_VERSION
 	bash "$ROOT/release/repo/ryotunes-source.sh" "$RYOTUNES_VERSION" \
 		"${RYOKU_RYOTUNES_COMMIT:?missing Ryotunes release commit}" "$cache"
-	RYOTUNES_SHA256=$(sha256sum "$cache/ryotunes-$RYOTUNES_VERSION.tar.gz" | awk '{print $1}')
+	ryotunes_sha256=$(sha256sum "$cache/ryotunes-$RYOTUNES_VERSION.tar.gz" | awk '{print $1}')
+	stamp_standalone_release \
+		ryotunes "$RYOTUNES_REPO" "$RYOTUNES_VERSION" "$ryotunes_sha256" "$ryotunes_pattern"
+	ryotunes_prerelease=false
+	((testing == 0)) || ryotunes_prerelease=true
+	sed -i "s/^_prerelease=UNSTAMPED\$/_prerelease=$ryotunes_prerelease/" "$VP/srcpkgs/ryotunes/template"
 fi
-stamp_standalone_release \
-	ryotunes "$RYOTUNES_REPO" "$RYOTUNES_VERSION" "$RYOTUNES_SHA256" "$ryotunes_pattern"
 stamp_standalone_release \
 	ryoport "$RYOPORT_REPO" "$RYOPORT_VERSION" "$RYOPORT_SHA256" "$version_pattern"
 stamp_standalone_release \

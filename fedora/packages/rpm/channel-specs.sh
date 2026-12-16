@@ -1,17 +1,8 @@
 #!/usr/bin/env bash
 
-# DNF and SRPM generation must see the same build requirements.
+# DNF and SRPM generation must see the same build requirements. Every channel
+# builds the same specs.
+# shellcheck disable=SC2034 # callers read specs
 channel_specs() {
-  local dir=${BASH_SOURCE[0]%/*} channel=$1 spec
-  specs=()
-  for spec in "$dir"/*.spec; do
-    case $channel in
-      testing|unstable-dev)
-        if [[ -f $dir/testing/${spec##*/} ]]; then
-          spec="$dir/testing/${spec##*/}"
-        fi
-        ;;
-    esac
-    specs+=("$spec")
-  done
+  specs=("${BASH_SOURCE[0]%/*}"/*.spec)
 }

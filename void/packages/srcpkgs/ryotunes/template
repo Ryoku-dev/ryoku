@@ -17,9 +17,14 @@ homepage="https://github.com/Ryoku-dev/ryotunes"
 distfiles="https://repo.ryoku.dev/sources/ryotunes-${version}.tar.gz"
 checksum=UNSTAMPED
 nocross=yes
+# The update track is linked in. build-repo.sh stamps false for stable, where
+# Ryotunes follows releases, and true for testing, where it follows prereleases.
+_prerelease=UNSTAMPED
 
 do_build() {
+	[[ $_prerelease == true || $_prerelease == false ]] || msg_error "ryotunes: the build did not stamp _prerelease\n"
 	local flags="-s -w -X github.com/ryoku-dev/ryotunes/internal/version.Version=$version"
+	flags+=" -X github.com/ryoku-dev/ryotunes/internal/version.prerelease=$_prerelease"
 	mkdir -p build
 	export GOTOOLCHAIN=local GOPROXY=off
 	CGO_ENABLED=1 go build -mod=vendor -trimpath -buildmode=pie -ldflags="$flags" \

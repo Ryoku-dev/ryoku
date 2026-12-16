@@ -128,7 +128,7 @@ META
 
 source "$root/fedora/packages/rpm/channel-specs.sh"
 source "$root/fedora/packages/rpm/fetch/release-source.sh"
-channel_specs "$channel"
+channel_specs
 packages=()
 for spec in "${specs[@]}"; do
   packages+=("$(basename "$spec" .spec)")

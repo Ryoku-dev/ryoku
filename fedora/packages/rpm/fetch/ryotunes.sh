@@ -24,5 +24,8 @@ tag=$(jq -er 'select(.draft == false) | .tag_name' <<<"$release")
 version=${tag#v}
 commit=$(jq -er '.ryoku_commit' <<<"$release")
 bash "$root/release/repo/ryotunes-source.sh" "$version" "$commit" "$sources"
+# Ryotunes takes its update track at link time: a stable release follows
+# releases, a prerelease follows prereleases.
+jq -r '.prerelease == true' <<<"$release" > "$sources/ryotunes-prerelease"
 printf '%s\n' "$version" > "$work/.version"
 mv "$work/.version" "$sources/.version"

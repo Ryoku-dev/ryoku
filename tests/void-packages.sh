@@ -540,11 +540,56 @@ STUB
 
 (
 	# Both channels replace the same XBPS package with Ryotunes 2, including v1's QML files.
-	[[ ! -e $SRCPKGS/ryotunes/template-testing ]] || fail "Ryotunes has a channel-specific template"
 	# shellcheck source=void/packages/srcpkgs/ryotunes/template
 	source "$SRCPKGS/ryotunes/template"
 	[[ $pkgname == ryotunes && $version == 2.* && $hostmakedepends == *go* && $checksum == UNSTAMPED ]] \
 		|| fail "Ryotunes needs the vendored v2 sources"
+
+	# The update track is linked in, and build-repo.sh stamps it: false on
+	# stable, true on testing. An unstamped template refuses to build.
+	msg_error() { printf '%b' "$*" >&2; exit 1; }
+	go() { printf '%s\n' "$@" >> "$fixture/void-go.log"; }
+	(cd "$(mktemp -d "$fixture/void-build.XXXXXX")" && do_build) 2>"$fixture/err" \
+		&& fail "built Ryotunes without a stamped track"
+	grep -q 'did not stamp _prerelease' "$fixture/err" || fail "the unstamped Ryotunes refusal is unclear"
+	stamp=$(grep -F 's/^_prerelease=UNSTAMPED' "$PACKAGES/repo/build-repo.sh" || true)
+	[[ $stamp == *'_prerelease=$ryotunes_prerelease/'* ]] && grep -q '((testing == 0)) || ryotunes_prerelease=true' "$PACKAGES/repo/build-repo.sh" \
+		|| fail "build-repo.sh does not stamp the Ryotunes track by channel"
+	for pre in false true; do
+		sed "s/^_prerelease=UNSTAMPED\$/_prerelease=$pre/" "$SRCPKGS/ryotunes/template" > "$fixture/ryotunes.template"
+		# shellcheck source=/dev/null
+		source "$fixture/ryotunes.template"
+		: > "$fixture/void-go.log"
+		(cd "$(mktemp -d "$fixture/void-build.XXXXXX")" && do_build)
+		[[ $(grep -c "^-ldflags=-s -w -X github.com/ryoku-dev/ryotunes/internal/version.Version=$version -X github.com/ryoku-dev/ryotunes/internal/version.prerelease=$pre\$" "$fixture/void-go.log") == 2 ]] \
+			|| fail "Void Ryotunes does not link prerelease=$pre: $(<"$fixture/void-go.log")"
+	done
+	unset -f go
+
+	# Ryotunes tags a release without a commit, so VERSION at the tag holds the
+	# floor of its line; the vendored archive carries the tag's version.
+	src=$fixture/ryotunes-git
+	mkdir -p "$src" "$fixture/gobin"
+	git -C "$src" init -q
+	printf '2.1.0\n' > "$src/VERSION"
+	printf 'module github.com/ryoku-dev/ryotunes\n' > "$src/go.mod"
+	: > "$src/go.sum"
+	git -C "$src" add -A
+	git -C "$src" -c user.name=test -c user.email=test@example.invalid commit -qm floor
+	printf '#!/bin/sh\n[ "$2" != vendor ] || { mkdir -p vendor && echo "# example.invalid/dep v1.0.0" > vendor/modules.txt; }\n' \
+		> "$fixture/gobin/go"
+	chmod +x "$fixture/gobin/go"
+	source_build() {
+		PATH="$fixture/gobin:$PATH" GIT_CONFIG_COUNT=2 GIT_CONFIG_KEY_0="url.file://$src.insteadOf" \
+			GIT_CONFIG_VALUE_0=https://github.com/Ryoku-dev/ryotunes.git \
+			GIT_CONFIG_KEY_1=uploadpack.allowAnySHA1InWant GIT_CONFIG_VALUE_1=true \
+			bash "$ROOT/release/repo/ryotunes-source.sh" "$1" "$(git -C "$src" rev-parse HEAD)" "$fixture/ryotunes-$1"
+	}
+	source_build 2.1.3 || fail "Void could not build a tag-only Ryotunes release"
+	[[ $(tar -xzOf "$fixture/ryotunes-2.1.3/ryotunes-2.1.3.tar.gz" ryotunes-2.1.3/VERSION) == 2.1.3 ]] \
+		|| fail "the Void Ryotunes source does not carry the release version"
+	source_build 2.0.9 2>"$fixture/err" && fail "built a Ryotunes release older than its VERSION"
+	grep -q 'VERSION 2.1.0 is not on the line of release 2.0.9' "$fixture/err" || fail "the VERSION refusal is unclear"
 
 	source "$PACKAGES/repo/release-source.sh"
 	export RYOKU_GITHUB_DL="file://$fixture"
