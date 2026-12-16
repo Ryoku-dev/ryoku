@@ -112,6 +112,7 @@ Item {
                 requiredWindowManager: item.requiredWindowManager || "",
                 downloadPaused: item.downloadPaused === true,
                 downloadPauseReason: item.downloadPauseReason || "",
+                unstable: item.unstable === true,
                 resourceTier: root.tierOf(item.metadata && item.metadata.resourceTier),
                 official: item.official,
                 upstreamTracked: item.upstreamTracked === true,
@@ -292,7 +293,7 @@ Item {
         return {
             id: c.id,
             title: c.name,
-            status: root.statusOf(c),
+            status: c.unstable ? I18n.tr("%1, unstable version").arg(root.statusOf(c)) : root.statusOf(c),
             resource: c.resourceTier,
             source: c.art,
             current: root.isCurrent(c),
@@ -327,8 +328,20 @@ Item {
         Changes.set(root.styleBind, c.id, "Bar style", "bar", I18n.tr("Now using %1").arg(c.name));
     }
 
-    // an update of an item installed in parts refetches only those
+    // an update of an item installed in parts refetches only those. A stable computer
+    // asks first when the item has only an unstable version, and never updates unasked
     function update(id) {
+        var c = root.card(id);
+        if (c && c.unstable) {
+            if (Changes.confirm)
+                Changes.confirm({
+                    title: I18n.tr("Update %1 to an unstable version?").arg(c.name),
+                    text: I18n.tr("%1 has no stable version yet. Its newest version has not been reviewed for the stable channel and can break your desktop.").arg(c.name),
+                    actionText: I18n.tr("Update"),
+                    destructive: false
+                }, () => root.store(id, "update", []));
+            return;
+        }
         root.store(id, "update", []);
     }
 

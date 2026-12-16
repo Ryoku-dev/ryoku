@@ -927,6 +927,7 @@ FocusScope {
     }
 
     Component.onCompleted: {
+        Changes.confirm = (options, yes, no) => hub.confirm(options, yes, no);
         // a deep link from the launcher arrives with the process, so Home is never built first
         hub.pendingStart = Quickshell.env("RYOKU_HUB_START") || "";
         var startId = hub.pendingStart === "" ? "" : Registry.resolve(hub.pendingStart);

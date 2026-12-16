@@ -36,6 +36,8 @@ Singleton {
     property var recent: []
 
     property var flushCallback: null
+    // the window's confirmation (Hub.confirm), for a store that is not given the hub
+    property var confirm: null
 
     signal announced(var entry)
     signal undone(var entry)
