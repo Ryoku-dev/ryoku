@@ -1,5 +1,12 @@
 {
  "about": "What each machine track installs from main/tracks.json. Both Store engines must agree.",
+ "rules": [
+  "only schema 2 is read; anything else, or a missing file, reads registry.json",
+  "a bad item is dropped on its own; the rest of the file still counts",
+  "only the track this machine installs is checked; a broken stable track never offers the unstable one",
+  "the first item with an id wins; later duplicates are dropped",
+  "any explicit catalogue override (env or config file) turns tracks off"
+ ],
  "stable": {
   "rices/bold": {
    "commit": "2222222222222222222222222222222222222222",
@@ -20,6 +27,11 @@
    "commit": "2222222222222222222222222222222222222222",
    "unstable": true,
    "version": "0.2.0"
+  },
+  "subshells/delta": {
+   "commit": "1111111111111111111111111111111111111111",
+   "unstable": false,
+   "version": "1.0.0"
   },
   "subshells/gamma": {
    "commit": "1111111111111111111111111111111111111111",
@@ -47,6 +59,11 @@
    "commit": "2222222222222222222222222222222222222222",
    "unstable": false,
    "version": "0.2.0"
+  },
+  "subshells/epsilon": {
+   "commit": "2222222222222222222222222222222222222222",
+   "unstable": false,
+   "version": "0.3.0"
   },
   "subshells/gamma": {
    "commit": "1111111111111111111111111111111111111111",

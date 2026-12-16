@@ -3,9 +3,12 @@ package main
 import (
 	"context"
 	"encoding/json"
+	"net/http"
+	"net/http/httptest"
 	"os"
 	"path/filepath"
 	"strings"
+	"sync/atomic"
 	"testing"
 )
 
@@ -159,14 +162,10 @@ func TestTracksAppearOnRefresh(t *testing.T) {
 	if n := count(false); n != 2 {
 		t.Fatalf("a memoised read asked again: %d", n)
 	}
-	if n := count(true); n != 3 {
+	if n := count(true); n != 4 {
 		t.Fatalf("a refresh missed the tracks: %d", n)
 	}
 	if err := os.Remove(tracks); err != nil {
-		t.Fatal(err)
-	}
-	// like a registry, a file gone from the source keeps serving its last copy offline
-	if err := os.Remove(filepath.Join(cache.dir, "tracks.json")); err != nil {
 		t.Fatal(err)
 	}
 	if n := count(true); n != 2 {
@@ -174,6 +173,58 @@ func TestTracksAppearOnRefresh(t *testing.T) {
 	}
 	if _, pinned := cache.pin("subshells/alpha/manifest.json"); pinned {
 		t.Error("pins outlived the tracks")
+	}
+}
+
+// Taking tracks.json off main is the rollback: a desktop that read it before
+// must go back to registry.json, in this process and the next, and not serve
+// its last copy as offline. A network failure still keeps that copy.
+func TestTracksRemovedFromMainAreForgotten(t *testing.T) {
+	root := copyTracksFixture(t)
+	var down atomic.Bool
+	files := http.FileServer(http.Dir(root))
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if down.Load() {
+			http.Error(w, "", http.StatusBadGateway)
+			return
+		}
+		files.ServeHTTP(w, r)
+	}))
+	defer srv.Close()
+	useTracksFixture(t, root, false)
+	t.Setenv("RYOSTORE_REVAMPED_BASE", srv.URL+"/main")
+	trackedCatalogueRoot = func(base string) (string, bool) { return srv.URL, base == srv.URL+"/main" }
+	ctx := context.Background()
+	load := func() ([]ProductEntry, SourceState, *Cache) {
+		cache := newCatalogCache()
+		entries, state, err := loadProductRegistry(ctx, cache, "subshells", true)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return entries, state, cache
+	}
+	if entries, _, _ := load(); len(entries) != 4 {
+		t.Fatalf("tracked load listed %d", len(entries))
+	}
+	down.Store(true)
+	if entries, state, cache := load(); len(entries) != 4 || !state.Offline {
+		t.Fatalf("outage: %d entries, %+v", len(entries), state)
+	} else if _, pinned := cache.pin("subshells/beta/manifest.json"); !pinned {
+		t.Fatal("outage lost the pins")
+	}
+	down.Store(false)
+	if err := os.Remove(filepath.Join(root, "main", "tracks.json")); err != nil {
+		t.Fatal(err)
+	}
+	entries, state, cache := load()
+	if len(entries) != 2 || state.Offline {
+		t.Fatalf("after removal: %+v, %+v", entries, state)
+	}
+	if _, pinned := cache.pin("subshells/alpha/manifest.json"); pinned {
+		t.Error("pins outlived the removed tracks")
+	}
+	if _, err := os.Stat(filepath.Join(cache.dir, "tracks.json")); !os.IsNotExist(err) {
+		t.Errorf("disk copy kept: %v", err)
 	}
 }
 
@@ -209,6 +260,8 @@ func TestTrackRowsAreCheckedLikeRegistryRows(t *testing.T) {
 }
 
 func TestOnlyRyokusCatalogueIsTracked(t *testing.T) {
+	setTransactionXDG(t)
+	t.Setenv("RYOSTORE_REVAMPED_BASE", "")
 	for base, want := range map[string]bool{
 		defaultCatalogBase: true, unstableCatalogBase: true, defaultExtrasBase: false,
 		"https://raw.githubusercontent.com/someone/ryostore/main": false,
@@ -216,6 +269,25 @@ func TestOnlyRyokusCatalogueIsTracked(t *testing.T) {
 		if _, got := trackedCatalogueRoot(base); got != want {
 			t.Errorf("%s tracked: %v", base, got)
 		}
+	}
+	// a chosen source is read as it is, even one naming Ryoku's own branch
+	t.Setenv("RYOSTORE_REVAMPED_BASE", unstableCatalogBase)
+	if _, got := trackedCatalogueRoot(catalogBase()); got {
+		t.Error("the env override still read tracks")
+	}
+	t.Setenv("RYOSTORE_REVAMPED_BASE", "")
+	config := filepath.Join(configHome(), "ryoku", "ryostore-revamped-base")
+	if err := os.MkdirAll(filepath.Dir(config), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(config, []byte(defaultCatalogBase+"\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if _, got := trackedCatalogueRoot(catalogBase()); got {
+		t.Error("the configured override still read tracks")
+	}
+	if err := os.Remove(config); err != nil {
+		t.Fatal(err)
 	}
 	useTracksFixture(t, tracksFixtureRoot(t), false)
 	cache := newCatalogCache()

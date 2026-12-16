@@ -50,8 +50,11 @@ cannot identify unique or active users.
   instead: each item's stable and unstable version, each fetched from the
   catalogue commit it is pinned to. A stable machine gets the stable version and
   sees an item with only an unstable one marked `unstable`; Settings asks before
-  updating it. An unstable machine gets the unstable version. Without the file,
-  or with another schema, the branch's `registry.json` is read as before.
+  updating it. An unstable machine gets the unstable version. Only the track a
+  machine installs is checked, and a bad item is left out on its own. Without
+  the file, or with another schema, the branch's `registry.json` is read as
+  before, so taking `tracks.json` off `main` turns tracks off. A chosen source
+  (`RYOSTORE_REVAMPED_BASE` or `ryostore-revamped-base`) never reads tracks.
 - The `old` branch preserves the earlier catalogue for direct operations on
   legacy content. Existing `RYOSTORE_BASE` and `ryostore-base` overrides
   apply to those providers only. The desktop browser lists the v2 catalogue.

@@ -170,6 +170,119 @@
     }
    },
    "unstable": null
+  },
+  {
+   "id": "delta",
+   "note": "broken unstable track",
+   "stable": {
+    "commit": "1111111111111111111111111111111111111111",
+    "row": {
+     "author": "someone",
+     "description": "Delta 1.0.0",
+     "id": "delta",
+     "manifest": "manifest.json",
+     "manifestSha256": "4c6597b0ca579bbbdea6affecacb816ef9e2875b0b14d582aeecf11c8b0f863f",
+     "name": "Delta",
+     "path": "subshells/delta",
+     "preview": "preview.webp",
+     "screenshots": [],
+     "summary": "Delta 1.0.0",
+     "tags": [
+      "test"
+     ],
+     "upstream": "https://example.test/delta",
+     "version": "1.0.0"
+    }
+   },
+   "unstable": {
+    "commit": "2222",
+    "row": {
+     "author": "someone",
+     "description": "Delta 1.2.0",
+     "id": "delta",
+     "manifest": "manifest.json",
+     "manifestSha256": "4c6597b0ca579bbbdea6affecacb816ef9e2875b0b14d582aeecf11c8b0f863f",
+     "name": "Delta",
+     "path": "subshells/delta",
+     "preview": "preview.webp",
+     "screenshots": [],
+     "summary": "Delta 1.2.0",
+     "tags": [
+      "test"
+     ],
+     "upstream": "https://example.test/delta",
+     "version": "1.2.0"
+    }
+   }
+  },
+  {
+   "id": "epsilon",
+   "note": "broken stable track",
+   "stable": {
+    "commit": "1111111111111111111111111111111111111111",
+    "row": {
+     "author": "someone",
+     "description": "Epsilon ",
+     "id": "epsilon",
+     "manifest": "manifest.json",
+     "manifestSha256": "4c6597b0ca579bbbdea6affecacb816ef9e2875b0b14d582aeecf11c8b0f863f",
+     "name": "Epsilon",
+     "path": "subshells/epsilon",
+     "preview": "preview.webp",
+     "screenshots": [],
+     "summary": "Epsilon ",
+     "tags": [
+      "test"
+     ],
+     "upstream": "https://example.test/epsilon",
+     "version": ""
+    }
+   },
+   "unstable": {
+    "commit": "2222222222222222222222222222222222222222",
+    "row": {
+     "author": "someone",
+     "description": "Epsilon 0.3.0",
+     "id": "epsilon",
+     "manifest": "manifest.json",
+     "manifestSha256": "4c6597b0ca579bbbdea6affecacb816ef9e2875b0b14d582aeecf11c8b0f863f",
+     "name": "Epsilon",
+     "path": "subshells/epsilon",
+     "preview": "preview.webp",
+     "screenshots": [],
+     "summary": "Epsilon 0.3.0",
+     "tags": [
+      "test"
+     ],
+     "upstream": "https://example.test/epsilon",
+     "version": "0.3.0"
+    }
+   }
+  },
+  {
+   "id": "gamma",
+   "note": "duplicate id, the first wins",
+   "stable": {
+    "commit": "1111111111111111111111111111111111111111",
+    "row": {
+     "author": "someone",
+     "description": "Gamma 9.9.9",
+     "id": "gamma",
+     "manifest": "manifest.json",
+     "manifestSha256": "4c6597b0ca579bbbdea6affecacb816ef9e2875b0b14d582aeecf11c8b0f863f",
+     "name": "Gamma",
+     "path": "subshells/gamma",
+     "preview": "preview.webp",
+     "screenshots": [],
+     "summary": "Gamma 9.9.9",
+     "tags": [
+      "test"
+     ],
+     "upstream": "https://example.test/gamma",
+     "version": "9.9.9"
+    }
+   },
+   "unstable": null
   }
  ]
 }

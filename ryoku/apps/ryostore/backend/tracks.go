@@ -3,8 +3,13 @@ package main
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
+	"io/fs"
+	"net/http"
+	"os"
 	"path"
+	"path/filepath"
 	"regexp"
 	"strings"
 )
@@ -18,9 +23,11 @@ var trackCommitPattern = regexp.MustCompile(`^[0-9a-f]{40}$`)
 
 // trackedCatalogueRoot is the repository whose main branch holds tracks.json
 // and whose commits serve pinned items. Only Ryoku's own catalogue: a fork's
-// tracks would name Ryoku's commits. A variable so tests serve it from disk.
+// tracks would name Ryoku's commits. A chosen source is read as it is, even
+// one naming Ryoku's branches. A variable so tests serve it from disk.
 var trackedCatalogueRoot = func(base string) (string, bool) {
-	return storeRepository, base == defaultCatalogBase || base == unstableCatalogBase
+	chosen := catalogBaseOverride() != "" || configuredCatalogBase() != ""
+	return storeRepository, !chosen && (base == defaultCatalogBase || base == unstableCatalogBase)
 }
 
 type catalogueTracks struct {
@@ -92,30 +99,18 @@ func loadTrackedRegistry(ctx context.Context, cache *Cache, category string, ref
 }
 
 // trackedEntry picks the version this machine installs: its own track's when
-// there is one, else the other. A track that fails the checks drops the item,
-// so a broken stable row never surfaces its unstable one in its place.
+// there is one, else the other. Only that track is checked, and a bad one
+// drops the item, so a broken stable row never surfaces the unstable one.
 func trackedEntry(category string, item catalogueTrackItem, unstableMachine bool) (ProductEntry, string, bool, error) {
-	var stable, unstable ProductEntry
-	for _, t := range []struct {
-		track *catalogueTrack
-		entry *ProductEntry
-	}{{item.Stable, &stable}, {item.Unstable, &unstable}} {
-		if t.track == nil {
-			continue
-		}
-		entry, err := trackRow(category, item.ID, t.track)
-		if err != nil {
-			return ProductEntry{}, "", false, err
-		}
-		*t.entry = entry
+	track, unstable := item.Stable, false
+	if track == nil || unstableMachine && item.Unstable != nil {
+		track, unstable = item.Unstable, !unstableMachine
 	}
-	switch {
-	case item.Stable != nil && (item.Unstable == nil || !unstableMachine):
-		return stable, item.Stable.Commit, false, nil
-	case item.Unstable != nil:
-		return unstable, item.Unstable.Commit, !unstableMachine, nil
+	if track == nil {
+		return ProductEntry{}, "", false, fmt.Errorf("%s/%s: no track", category, item.ID)
 	}
-	return ProductEntry{}, "", false, fmt.Errorf("%s/%s: no track", category, item.ID)
+	entry, err := trackRow(category, item.ID, track)
+	return entry, track.Commit, unstable, err
 }
 
 // trackRow reads one track's registry row, dropping fields this client does
@@ -146,7 +141,8 @@ func trackRow(category, id string, track *catalogueTrack) (ProductEntry, error) 
 
 // tracksSource is the cache tracks.json is read through. A file found missing
 // is not asked for again until a refresh, so an old catalogue costs one
-// request per process, not one per registry read.
+// request per process, not one per registry read. Taking the file off main
+// turns tracks off everywhere; a network failure keeps the last copy.
 func (c *Cache) tracksSource(base string, refresh bool) *Cache {
 	c.mu.Lock()
 	defer c.mu.Unlock()
@@ -154,9 +150,24 @@ func (c *Cache) tracksSource(base string, refresh bool) *Cache {
 		return nil
 	}
 	if c.tracks == nil || c.tracks.base != base {
-		c.tracks = &Cache{client: c.client, download: c.download, base: base, dir: c.dir, memo: map[string]memoEntry{}}
+		c.tracks = &Cache{client: c.client, download: c.download, base: base, dir: c.dir, memo: map[string]memoEntry{}, dropGone: true}
 	}
 	return c.tracks
+}
+
+// sourceSaysGone is a live answer that a file does not exist, as opposed to
+// a network failure, which still deserves the disk copy.
+func sourceSaysGone(err error) bool {
+	var status *HTTPStatusError
+	return errors.As(err, &status) && status.Status == http.StatusNotFound || errors.Is(err, fs.ErrNotExist)
+}
+
+// forget drops rel from the memo and the disk archive.
+func (c *Cache) forget(rel string) {
+	c.mu.Lock()
+	delete(c.memo, rel)
+	c.mu.Unlock()
+	_ = os.Remove(filepath.Join(c.dir, rel))
 }
 
 // pinnedCache serves one catalogue commit. Its files never change, so it has

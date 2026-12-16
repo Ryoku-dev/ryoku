@@ -41,6 +41,9 @@ type Cache struct {
 	pinned   map[string]*Cache
 	tracks   *Cache
 	noTracks bool
+	// dropGone forgets a file the source answers is gone instead of serving
+	// its disk copy offline; only tracks.json, whose removal is a rollback.
+	dropGone bool
 }
 
 // memoEntry is a path's answer for this process: the bytes plus the source state
@@ -142,6 +145,10 @@ func (c *Cache) Fetch(ctx context.Context, rel string, refresh bool) ([]byte, So
 		c.writeDisk(rel, b)
 		c.setMemo(rel, b, SourceState{})
 		return b, SourceState{}, nil
+	}
+	if c.dropGone && sourceSaysGone(ferr) {
+		c.forget(rel)
+		return nil, SourceState{}, ferr
 	}
 	// A dead or stale configured override self-heals to the canonical source
 	// before the (possibly wrong) disk archive, so the store shows fresh, correct
