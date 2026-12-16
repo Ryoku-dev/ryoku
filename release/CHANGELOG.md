@@ -14,6 +14,12 @@
   `git subtree pull` brought in. Release notes, the Discord feed, the commit feed, Void's superseded
   versions and the pre-push subject and ShellCheck checks skip them, and the
   compositor isolation check leaves `apps/` alone.
+- **Stable ships Ryotunes 2 on every edition.** The Void and Fedora stable
+  recipes build the Go player from the release's tag commit, like testing, and
+  refuse a Ryotunes 1 release instead of building it. The resolver now checks a
+  stable release's tag commit is on the app's `main` and hands it to the source
+  builders (`repo/resolve-ryotunes-release.sh`). The hourly stable refresh
+  carries RyoManager, Ryoport and Ryoni as well as Ryotunes.
 - **`ryofiles` packages Clem's file manager for Arch, Fedora and Void.** It is
   experimental and nothing installs it by default. `ryofiles/make-source.sh`
   packs a commit of the Ryoku-dev fork with its Go modules; the three recipes pin

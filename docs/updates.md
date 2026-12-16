@@ -168,22 +168,26 @@ Five apps have their own repositories, each with the same two branches:
 
 A push to an app's `main` publishes a stable release, and Ryoku's stable
 channel takes it. A push to its `unstable-dev` publishes a GitHub prerelease,
-and the testing channel and `unstable-dev` take that. Before a prerelease is
-used, the resolver (`release/repo/resolve-ryotunes-release.sh`, and
-`internal/apprelease` in the CLI) checks that its commit is on the app's
-`unstable-dev`. To ship an app's work to stable, merge its `unstable-dev` into
-its `main`; for Ryostore also move the pin.
+and the testing channel and `unstable-dev` take that. Before a release is
+used, the package resolver (`release/repo/resolve-ryotunes-release.sh`) checks
+that its tag commit is on the app's `main` for stable or `unstable-dev` for
+testing, and hands the source builders that commit. An app's `main` moves only
+with a Ryoku release: the release train fast-forwards it (see
+[Publishing](#publishing-releases-and-channels)). Ryostore builds one pinned
+revision on both channels, and the train fast-forwards its `main` to that pin.
 
 The Store's catalogue, `Ryoku-dev/ryostore`, has the same two branches but no
 releases: Ryostore reads the one that matches the machine's channel. See
 [store.md](store.md#catalogue-boundaries).
 
-Arch and CachyOS import the official prebuilt packages of RyoManager, Ryotunes
-and Ryoport into both mutable `[ryoku]` channels. Void and Fedora build the
-same releases in their signed native repositories, so XBPS and DNF update them
-with the rest of the Ryoku package set. Ryotunes keeps epoch 1, so a normal
-package upgrade replaces its v1 files, including the old QML client. Quit and
-reopen a running player to start the new version.
+Arch and CachyOS import the official prebuilt packages of RyoManager, Ryotunes,
+Ryoport and Ryoni into both mutable `[ryoku]` channels. Void and Fedora build
+RyoManager, Ryotunes and Ryoport from the same releases in their signed native
+repositories, so XBPS and DNF update them with the rest of the Ryoku package
+set. Both channels build Ryotunes 2 from the release's tag commit and refuse a
+Ryotunes 1 release. Ryotunes keeps epoch 1, so a normal package upgrade replaces
+its v1 files, including the old QML client. Quit and reopen a running player to
+start the new version.
 
 During `ryoku update`, Doctor restores a missing RyoManager package or updates
 builds older than 0.6.1. The native Qt Quick interface replaces the old web
@@ -234,10 +238,10 @@ On Arch and CachyOS
   It verifies the replacement package and its ownership before retiring
   recognized Ryoku copies. Use `ryoku doctor --check` to preview repairs.
 - The hourly workflow runs from the default branch. Stable uses the
-  importer from `main`. Testing checks out `unstable-dev` and refreshes
-  Ryotunes, Ryoport and RyoManager in sequence under the same database lock. Each
-  package keeps its upstream bytes and receives a Ryoku signature. Frozen
-  release snapshots stay unchanged.
+  importer from `main`; testing checks out `unstable-dev`. Each refreshes
+  Ryotunes, RyoManager, Ryoport and Ryoni in sequence under its channel's
+  database lock. Each package keeps its upstream bytes and receives a Ryoku
+  signature. Frozen release snapshots stay unchanged.
 - The Hub and Ryostore use `ryoku-host apps ryoku install|update <app>`
   for system packages. The helper reads the calling account's release line.
   Apps from the distribution repository use gpk. See [CLI](cli.md).

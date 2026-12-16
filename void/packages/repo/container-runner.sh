@@ -26,6 +26,31 @@ base_version=${base_version//_/.}
 reverts=${RYOKU_XBPS_REVERTS-$("$ROOT/bin/ryoku-release-version" --superseded)}
 reverts=$(tr -s '[:space:]' ' ' <<<"$reverts")
 
+channel=${RYOKU_CHANNEL:-local}
+# Only the selected release identities enter the builder. GitHub tokens stay on the host.
+source "$SCRIPT_DIR/release-source.sh"
+resolver=$ROOT/release/repo/resolve-ryotunes-release.sh
+ryotunes_repo=${RYOKU_RYOTUNES_REPO:-Ryoku-dev/ryotunes}
+ryoport_repo=${RYOKU_RYOPORT_REPO:-Ryoku-dev/ryoport}
+ryomanager_repo=${RYOKU_RYOMANAGER_REPO:-Ryoku-dev/ryomanager}
+ryotunes_release=$(RYOKU_CHANNEL="$channel" RYOKU_APP=ryotunes bash "$resolver")
+ryoport_release=$(RYOKU_CHANNEL="$channel" RYOKU_APP=ryoport bash "$resolver")
+ryomanager_release=$(RYOKU_CHANNEL="$channel" RYOKU_APP=ryomanager bash "$resolver")
+ryotunes_version=$(jq -er '.tag_name | ltrimstr("v")' <<<"$ryotunes_release")
+ryoport_version=$(jq -er '.tag_name | ltrimstr("v")' <<<"$ryoport_release")
+ryomanager_version=$(jq -er '.tag_name | ltrimstr("v")' <<<"$ryomanager_release")
+# Both channels build Ryotunes 2 from the tag commit the resolver verified;
+# a Ryotunes 1 release stops the build here.
+ryotunes_commit=$(jq -er 'select(.draft == false and (.tag_name | test("^v2[.][0-9]+[.][0-9]+$")))
+	| .ryoku_commit | strings | select(test("^[0-9a-f]{40}$"))' <<<"$ryotunes_release") || {
+	printf 'container-runner.sh: %s is not a verified Ryotunes 2 release\n' \
+		"$(jq -r '.tag_name' <<<"$ryotunes_release")" >&2
+	exit 1
+}
+tag_pattern='^v[0-9]+\.[0-9]+\.[0-9]+$'
+ryoport_sha256=$(release_source_checksum ryoport "$ryoport_repo" "$ryoport_release" "$tag_pattern")
+ryomanager_sha256=$(release_source_checksum ryomanager "$ryomanager_repo" "$ryomanager_release" "$tag_pattern")
+
 source_tmp=$(mktemp -d "${TMPDIR:-/tmp}/ryoku-xbps-source.XXXXXX")
 trap 'rm -rf "$source_tmp"' EXIT HUP INT TERM
 
@@ -61,36 +86,8 @@ else
 fi
 
 release=${RYOKU_RELEASE:-local-$package_version}
-channel=${RYOKU_CHANNEL:-local}
 name=${RYOKU_NAME:-$(tr -d '[:space:]' < "$ROOT/CODENAME")}
 commit=$(git -C "$ROOT" rev-parse HEAD)
-
-# Only the selected release identities enter the builder. GitHub tokens stay on the host.
-source "$SCRIPT_DIR/release-source.sh"
-resolver=$ROOT/release/repo/resolve-ryotunes-release.sh
-ryotunes_repo=${RYOKU_RYOTUNES_REPO:-Ryoku-dev/ryotunes}
-ryoport_repo=${RYOKU_RYOPORT_REPO:-Ryoku-dev/ryoport}
-ryomanager_repo=${RYOKU_RYOMANAGER_REPO:-Ryoku-dev/ryomanager}
-ryotunes_release=$(RYOKU_CHANNEL="$channel" RYOKU_APP=ryotunes bash "$resolver")
-ryoport_release=$(RYOKU_CHANNEL="$channel" RYOKU_APP=ryoport bash "$resolver")
-ryomanager_release=$(RYOKU_CHANNEL="$channel" RYOKU_APP=ryomanager bash "$resolver")
-ryotunes_version=$(jq -er '.tag_name | ltrimstr("v")' <<<"$ryotunes_release")
-ryoport_version=$(jq -er '.tag_name | ltrimstr("v")' <<<"$ryoport_release")
-ryomanager_version=$(jq -er '.tag_name | ltrimstr("v")' <<<"$ryomanager_release")
-ryotunes_commit=
-ryotunes_sha256=
-case $channel in
-	testing|unstable-dev)
-		ryotunes_commit=$(jq -er 'select(.draft == false and (.tag_name | test("^v2[.][0-9]+[.][0-9]+$")))
-			| .ryoku_commit | strings | select(test("^[0-9a-f]{40}$"))' <<<"$ryotunes_release")
-		;;
-	*)
-		ryotunes_sha256=$(release_source_checksum ryotunes "$ryotunes_repo" "$ryotunes_release" '^v1\.[0-9]+\.[0-9]+$')
-		;;
-esac
-tag_pattern='^v[0-9]+\.[0-9]+\.[0-9]+$'
-ryoport_sha256=$(release_source_checksum ryoport "$ryoport_repo" "$ryoport_release" "$tag_pattern")
-ryomanager_sha256=$(release_source_checksum ryomanager "$ryomanager_repo" "$ryomanager_release" "$tag_pattern")
 
 command -v "$ENGINE" >/dev/null 2>&1 || {
 	printf 'container-runner.sh: container engine not found: %s\n' "$ENGINE" >&2
@@ -122,7 +119,6 @@ run=("$ENGINE" run --rm --platform linux/amd64 --privileged
 	-e "RYOKU_RYOPORT_REPO=$ryoport_repo"
 	-e "RYOKU_RYOTUNES_COMMIT=$ryotunes_commit"
 	-e "RYOKU_RYOTUNES_VERSION=$ryotunes_version"
-	-e "RYOKU_RYOTUNES_SHA256=$ryotunes_sha256"
 	-e "RYOKU_RYOPORT_VERSION=$ryoport_version"
 	-e "RYOKU_RYOPORT_SHA256=$ryoport_sha256"
 	-e "RYOKU_RYOMANAGER_REPO=$ryomanager_repo"
@@ -188,7 +184,6 @@ inner='
 		RYOKU_RYOPORT_REPO="$RYOKU_RYOPORT_REPO" \
 		RYOKU_RYOTUNES_COMMIT="$RYOKU_RYOTUNES_COMMIT" \
 		RYOKU_RYOTUNES_VERSION="$RYOKU_RYOTUNES_VERSION" \
-		RYOKU_RYOTUNES_SHA256="$RYOKU_RYOTUNES_SHA256" \
 		RYOKU_RYOPORT_VERSION="$RYOKU_RYOPORT_VERSION" \
 		RYOKU_RYOPORT_SHA256="$RYOKU_RYOPORT_SHA256" \
 		RYOKU_RYOMANAGER_REPO="$RYOKU_RYOMANAGER_REPO" \

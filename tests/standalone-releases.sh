@@ -7,6 +7,7 @@ trap 'rm -rf "$work"' EXIT
 export PATH="$work:$PATH" FIXTURES="$work" RYOKU_GITHUB_API=https://api.invalid RYOKU_GITHUB_DL=https://downloads.invalid
 unset GH_TOKEN GITHUB_TOKEN RYOKU_REPO_KEY RYOKU_IMPORT_RESOLVE_ONLY RYOKU_RYOTUNES_REPO RYOKU_RYOPORT_REPO RYOKU_RYOMANAGER_REPO RYOKU_RYONI_REPO
 export GOOD=aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa OLD=bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb
+export MAIN=cccccccccccccccccccccccccccccccccccccccc
 cat >"$work/curl" <<'STUB'
 #!/usr/bin/env bash
 set -eu
@@ -15,6 +16,12 @@ case "${!#}" in
     https://api.invalid/repos/*/releases\?per_page=100\&page=2) cat "$FIXTURES/page2" ;;
     */commits/*v2.13.0) echo "{\"sha\":\"$OLD\"}" ;;
     */commits/*v2.12.0) echo "{\"sha\":\"$GOOD\"}" ;;
+    */commits/*v1.22.0) echo "{\"sha\":\"$MAIN\"}" ;;
+    */commits/*v1.25.0) echo "{\"sha\":\"$OLD\"}" ;;
+    */compare/"$MAIN"...main\?per_page=1)
+        echo "{\"status\":\"ahead\",\"base_commit\":{\"sha\":\"$MAIN\"},\"merge_base_commit\":{\"sha\":\"$MAIN\"}}" ;;
+    */compare/"$OLD"...main\?per_page=1)
+        echo "{\"status\":\"diverged\",\"base_commit\":{\"sha\":\"$OLD\"},\"merge_base_commit\":{\"sha\":\"$MAIN\"}}" ;;
     */compare/"$GOOD"...unstable-dev\?per_page=1)
         echo "{\"status\":\"ahead\",\"base_commit\":{\"sha\":\"$GOOD\"},\"merge_base_commit\":{\"sha\":\"$GOOD\"}}" ;;
     */compare/"$OLD"...unstable-dev\?per_page=1)
@@ -28,6 +35,7 @@ STUB
 chmod +x "$work/curl"
 import_app() { bash "$root/release/repo/import-ryotunes.sh" "$work/out"; }
 version() { RYOKU_CHANNEL="$1" RYOKU_IMPORT_RESOLVE_ONLY=1 import_app; }
+resolve() { RYOKU_CHANNEL="$1" bash "$root/release/repo/resolve-ryotunes-release.sh"; }
 reject() {
     local status=0
     "$@" >"$work/stdout" 2>"$work/stderr" || status=$?
@@ -50,8 +58,12 @@ for app in ryotunes ryoport ryomanager ryoni; do
        release("v2.13.0";true;"unstable-dev"),release("v2.9.9";true;"unstable-dev"),
        release("v2.12.0";true;$sha),release("v1.22.0";false;"main"),
        release("v1.9.0";false;"main"),release("v1.23.0";true;"main"),
+       release("v1.25.0";false;"main"),release("v1.30.0";false;"feature"),
        (release("v2.99.0";true;"unstable-dev") | .draft=true)]' >"$work/list"
+    # Stable skips a release built off main or whose tag left main, and hands the
+    # source builders the verified tag commit.
     [[ $(version stable) == "${epoch}1.22.0-1" ]]
+    [[ $(resolve stable | jq -r .ryoku_commit) == "$MAIN" ]]
     [[ $(version testing) == "${epoch}2.12.0-1" ]]
     [[ $(version unstable-dev) == "${epoch}2.12.0-1" ]]
     printf 'pkgname = %s\npkgver = %s2.12.0-1\narch = x86_64\n' "$app" "$epoch" >"$work/.PKGINFO"
@@ -71,6 +83,10 @@ for app in ryotunes ryoport ryomanager ryoni; do
     jq --arg bad "$OLD" '.[0].target_commitish=$bad' "$work/page2" >"$work/list"
     rc=0
     version testing >"$work/stdout" 2>"$work/stderr" || rc=$?
+    [[ $rc == 3 && ! -s $work/stdout ]]
+    jq --arg tag "${prefix}v1.25.0" '[.[] | select(.tag_name == $tag)]' "$work/page2" >"$work/list"
+    rc=0
+    resolve stable >"$work/stdout" 2>"$work/stderr" || rc=$?
     [[ $rc == 3 && ! -s $work/stdout ]]
     echo "verified $app on the stable and testing channels, provenance, package identity and checksums"
 done

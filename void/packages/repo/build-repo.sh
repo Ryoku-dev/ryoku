@@ -297,16 +297,13 @@ stamp_standalone_release() {
 	log "Building $package $version for $RYOKU_CHANNEL"
 }
 
-ryotunes_pattern='^1\.[0-9]+\.[0-9]+$'
+ryotunes_pattern='^2\.[0-9]+\.[0-9]+$'
 version_pattern='^[0-9]+\.[0-9]+\.[0-9]+$'
-if ((testing)); then
-	ryotunes_pattern='^2\.[0-9]+\.[0-9]+$'
-	if [[ -n ${selected[ryotunes]:-} ]]; then
-		cache=$HOSTDIR/sources/ryotunes-$RYOTUNES_VERSION
-		bash "$ROOT/release/repo/ryotunes-source.sh" "$RYOTUNES_VERSION" \
-			"${RYOKU_RYOTUNES_COMMIT:?missing testing Ryotunes commit}" "$cache"
-		RYOTUNES_SHA256=$(sha256sum "$cache/ryotunes-$RYOTUNES_VERSION.tar.gz" | awk '{print $1}')
-	fi
+if [[ -n ${selected[ryotunes]:-} ]]; then
+	cache=$HOSTDIR/sources/ryotunes-$RYOTUNES_VERSION
+	bash "$ROOT/release/repo/ryotunes-source.sh" "$RYOTUNES_VERSION" \
+		"${RYOKU_RYOTUNES_COMMIT:?missing Ryotunes release commit}" "$cache"
+	RYOTUNES_SHA256=$(sha256sum "$cache/ryotunes-$RYOTUNES_VERSION.tar.gz" | awk '{print $1}')
 fi
 stamp_standalone_release \
 	ryotunes "$RYOTUNES_REPO" "$RYOTUNES_VERSION" "$RYOTUNES_SHA256" "$ryotunes_pattern"

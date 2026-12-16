@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Testing Ryotunes releases can have an empty source asset. Build a source
+# Ryotunes 2 releases can have an empty source asset. Build a source
 # archive from the exact release commit verified by the channel resolver.
 set -euo pipefail
 
@@ -10,7 +10,7 @@ repo=${RYOKU_RYOTUNES_REPO:-Ryoku-dev/ryotunes}
 die() { printf 'ryotunes-source.sh: %s\n' "$*" >&2; exit 1; }
 
 [[ $version =~ ^2\.[0-9]+\.[0-9]+$ && $commit =~ ^[0-9a-f]{40}$ ]] \
-  || die 'invalid testing release version or commit'
+  || die 'invalid Ryotunes 2 release version or commit'
 [[ $repo =~ ^[A-Za-z0-9_-]+/[A-Za-z0-9_.-]+$ ]] || die 'invalid source repository'
 mkdir -p "$out"
 work=$(mktemp -d "$out/.ryotunes.XXXXXX")

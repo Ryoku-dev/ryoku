@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # Shared by the package builders. Stable takes an app's newest release from its
 # main branch. Testing takes its newest prerelease built from unstable-dev.
+# Both print the release with ryoku_commit, the verified tag commit, added.
 # Exit 3 means no matching release is published.
 set -euo pipefail
 
@@ -15,10 +16,10 @@ case $app in
   *) printf 'Unsupported standalone app %s\n' "$app" >&2; exit 1 ;;
 esac
 api=${RYOKU_GITHUB_API:-https://api.github.com}
-branch=unstable-dev
+branch=main
 preview=false
 case ${RYOKU_CHANNEL:-local} in
-  testing|unstable-dev) preview=true ;;
+  testing|unstable-dev) branch=unstable-dev; preview=true ;;
 esac
 
 auth=()
@@ -32,7 +33,7 @@ release_api() {
 
 # GitHub's latest omits prereleases. A release may name the branch or the
 # commit used for the build. Check the actual tag against the branch to exclude
-# prereleases built anywhere else. A release with only source is not usable.
+# releases built anywhere else. A release with only source is not usable.
 for ((page = 1; page <= 10; page++)); do
   list=$(release_api "releases?per_page=100&page=$page")
   candidates=$(jq -ec --argjson preview "$preview" --arg prefix "$prefix" '
@@ -43,10 +44,6 @@ for ((page = 1; page <= 10; page++)); do
         and any(.assets[]?; .name | endswith(".pkg.tar.zst"))) ]
     | sort_by(.tag_name | ltrimstr($prefix) | split(".") | map(tonumber)) | reverse' <<<"$list")
   while IFS= read -r release; do
-    if [[ $preview == false ]]; then
-      printf '%s\n' "$release"
-      exit 0
-    fi
     tag=$(jq -r '.tag_name' <<<"$release")
     target=$(jq -r '.target_commitish // empty' <<<"$release")
     [[ $target == "$branch" || $target =~ ^[0-9a-f]{40}$ ]] || continue

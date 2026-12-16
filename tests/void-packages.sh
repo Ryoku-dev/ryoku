@@ -539,15 +539,12 @@ STUB
 )
 
 (
-	# A testing update replaces the same XBPS package, including v1's QML files.
+	# Both channels replace the same XBPS package with Ryotunes 2, including v1's QML files.
+	[[ ! -e $SRCPKGS/ryotunes/template-testing ]] || fail "Ryotunes has a channel-specific template"
 	# shellcheck source=void/packages/srcpkgs/ryotunes/template
 	source "$SRCPKGS/ryotunes/template"
-	[[ $pkgname == ryotunes && $version == 1.* && $build_style == cargo ]] \
-		|| fail "stable Ryotunes must use its v1 template"
-	# shellcheck source=void/packages/srcpkgs/ryotunes/template-testing
-	source "$SRCPKGS/ryotunes/template-testing"
 	[[ $pkgname == ryotunes && $version == 2.* && $hostmakedepends == *go* && $checksum == UNSTAMPED ]] \
-		|| fail "testing Ryotunes needs the vendored v2 sources"
+		|| fail "Ryotunes needs the vendored v2 sources"
 
 	source "$PACKAGES/repo/release-source.sh"
 	export RYOKU_GITHUB_DL="file://$fixture"
@@ -576,6 +573,32 @@ STUB
 	if RYOKU_CHANNEL=testing ryoport_sum "$release" >/dev/null; then
 		fail "accepted a Ryoport checksum for another archive"
 	fi
+)
+
+(
+	# Stable refuses a Ryotunes 1 release before any source or container work.
+	mkdir -p "$fixture/bin"
+	cat > "$fixture/bin/curl" <<'STUB'
+#!/usr/bin/env bash
+case "${!#}" in
+	*/releases\?per_page=100\&page=1)
+		echo '[{"draft":false,"prerelease":false,"tag_name":"v1.2.8","target_commitish":"main","assets":[{"name":"ryotunes-1.2.8-1-x86_64.pkg.tar.zst"}]}]' ;;
+	*/commits/v1.2.8) printf '{"sha":"%s"}\n' "$(printf 'c%.0s' {1..40})" ;;
+	*/compare/*...main\?per_page=1)
+		sha=$(printf 'c%.0s' {1..40})
+		printf '{"status":"ahead","base_commit":{"sha":"%s"},"merge_base_commit":{"sha":"%s"}}\n' "$sha" "$sha" ;;
+	*) exit 22 ;;
+esac
+STUB
+	chmod +x "$fixture/bin/curl"
+	if PATH="$fixture/bin:$PATH" RYOKU_GITHUB_API=https://api.invalid RYOKU_CHANNEL=stable \
+		RYOKU_PKGVER=1.0 RYOKU_XBPS_REVERTS='' RYOKU_CONTAINER_ENGINE=ryoku-no-engine \
+		RYOKU_XBPS_OUT="$fixture/xbps-out" RYOKU_XBPS_WORK="$fixture/xbps-work" \
+		bash "$PACKAGES/repo/container-runner.sh" >/dev/null 2>"$fixture/err"; then
+		fail "stable Void built Ryotunes 1 with the Go template"
+	fi
+	grep -q 'v1.2.8 is not a verified Ryotunes 2 release' "$fixture/err" \
+		|| fail "Void Ryotunes 1 refusal is unclear: $(<"$fixture/err")"
 )
 
 printf 'arch\tvoid\tlanes\tnotes\nbroken\tonly-three\tdesktop\n' > "$fixture/bad.tsv"

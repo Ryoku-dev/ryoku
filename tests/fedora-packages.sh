@@ -373,27 +373,47 @@ for package in quickshell hyprland-qt-support; do
 	fi
 done
 
-# The DNF build dependencies and SRPM must switch together. Keeping Name and
-# Epoch lets RPM remove v1's obsolete QML files in the normal upgrade.
+# The DNF build dependencies and SRPM must switch together. Both channels ship
+# Ryotunes 2; keeping Name and Epoch lets RPM remove v1's QML files on upgrade.
 # shellcheck source=fedora/packages/rpm/channel-specs.sh
 source "$SPECS/channel-specs.sh"
 channel_specs stable
 stable_specs=("${specs[@]}")
 channel_specs testing
-for i in "${!stable_specs[@]}"; do
-	case ${stable_specs[i]} in
-		"$SPECS/ryotunes.spec")
-			[[ ${specs[i]} == "$SPECS/testing/ryotunes.spec" ]] || fail "testing uses the v1 Ryotunes spec"
-			for candidate in "${stable_specs[i]}" "${specs[i]}"; do
-				[[ $(spec_field "$candidate" Name) == ryotunes && $(spec_field "$candidate" Epoch) == 1 ]] \
-					|| fail "Ryotunes must upgrade in place"
-			done
-			grep -q '^BuildRequires:.*golang' "${specs[i]}" || fail "testing Ryotunes needs Go"
-			grep -q '^BuildRequires:.*cargo' "${stable_specs[i]}" || fail "stable Ryotunes needs Cargo"
-			;;
-		*) [[ ${specs[i]} == "${stable_specs[i]}" ]] || fail "unexpected channel-specific spec" ;;
-	esac
-done
+[[ ${specs[*]} == "${stable_specs[*]}" ]] || fail "unexpected channel-specific spec"
+[[ $(spec_field "$SPECS/ryotunes.spec" Name) == ryotunes && $(spec_field "$SPECS/ryotunes.spec" Epoch) == 1 ]] \
+	|| fail "Ryotunes must upgrade in place"
+grep -q '^BuildRequires:.*golang' "$SPECS/ryotunes.spec" || fail "Ryotunes 2 needs Go"
+
+(
+	# Stable builds Ryotunes 2 from the tag commit verified on main and refuses
+	# a Ryotunes 1 release instead of feeding it to the Go spec.
+	export RYOKU_GITHUB_API="file://$fixture/api" RYOKU_RYOTUNES_REPO=example/ryotunes
+	export RYOKU_FETCH_SOURCES="$fixture/ryotunes-sources" RYOKU_CHANNEL=stable
+	api=$fixture/api/repos/$RYOKU_RYOTUNES_REPO
+	v1=1111111111111111111111111111111111111111 v2=2222222222222222222222222222222222222222
+	mkdir -p "$api/commits" "$api/compare" "$fixture/bin"
+	for pair in "1.2.8 $v1" "2.1.0 $v2"; do
+		read -r version sha <<<"$pair"
+		printf '{"sha":"%s"}\n' "$sha" > "$api/commits/v$version"
+		printf '{"status":"ahead","base_commit":{"sha":"%s"},"merge_base_commit":{"sha":"%s"}}\n' \
+			"$sha" "$sha" > "$api/compare/$sha...main"
+	done
+	release() {
+		jq -n --arg v "$1" '{tag_name:("v"+$v), draft:false, prerelease:false, target_commitish:"main",
+			assets:[{name:("ryotunes-"+$v+"-1-x86_64.pkg.tar.zst")}]}'
+	}
+	release 1.2.8 | jq -s . > "$api/releases"
+	if bash "$SPECS/fetch/ryotunes.sh" 2>"$fixture/err"; then fail "stable built Ryotunes 1 with the Go spec"; fi
+	grep -q 'not a Ryotunes 2 release' "$fixture/err" || fail "Ryotunes 1 refusal is unclear"
+	{ release 2.1.0; release 1.2.8; } | jq -s . > "$api/releases"
+	printf '#!/bin/sh\necho "$*" >> "%s/git.log"\ncase " $* " in *" fetch "*) exit 1 ;; esac\n' "$fixture" > "$fixture/bin/git"
+	chmod +x "$fixture/bin/git"
+	if PATH="$fixture/bin:$PATH" bash "$SPECS/fetch/ryotunes.sh" 2>/dev/null; then fail "fake source fetch succeeded"; fi
+	grep -q "fetch .* https://github.com/example/ryotunes.git $v2\$" "$fixture/git.log" \
+		|| fail "stable Ryotunes did not build from the verified tag commit"
+	[[ ! -e $RYOKU_FETCH_SOURCES/.version ]] || fail "advanced Ryotunes after a failed fetch"
+)
 
 (
 	# Exercise the real resolver and fetch hook using a file-backed release API.
@@ -405,6 +425,10 @@ done
 	printf '{"sha":"%s"}\n' "$sha" > "$api/commits/v2.0.0"
 	printf '{"status":"identical","base_commit":{"sha":"%s"},"merge_base_commit":{"sha":"%s"}}\n' \
 		"$sha" "$sha" > "$api/compare/$sha...unstable-dev"
+	stable=89abcdef0123456789abcdef0123456789abcdef
+	printf '{"sha":"%s"}\n' "$stable" > "$api/commits/v1.0.1"
+	printf '{"status":"ahead","base_commit":{"sha":"%s"},"merge_base_commit":{"sha":"%s"}}\n' \
+		"$stable" "$stable" > "$api/compare/$stable...main"
 	: > "$fixture/releases"
 	for version in 1.0.1 2.0.0; do
 		name=ryoport-$version
@@ -415,7 +439,8 @@ done
 		tar -C "$fixture" -czf "$dir/$name.tar.gz" "$name"
 		(cd "$dir" && sha256sum "$name.tar.gz" > "$name.tar.gz.sha256")
 		jq -n --arg v "$version" --arg f "$name.tar.gz" \
-			'{tag_name: ("v"+$v), draft:false, prerelease:($v|startswith("2.")), target_commitish:"unstable-dev",
+			'{tag_name: ("v"+$v), draft:false, prerelease:($v|startswith("2.")),
+			  target_commitish:(if ($v|startswith("2.")) then "unstable-dev" else "main" end),
 			  assets:[{name:$f},{name:($f+".sha256")},{name:("ryoport-"+$v+"-1-x86_64.pkg.tar.zst")}]}' >> "$fixture/releases"
 	done
 	jq -s . "$fixture/releases" > "$api/releases"
