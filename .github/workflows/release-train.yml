@@ -5,7 +5,8 @@ name: Release train
 # checks and reports; a real run needs confirm to equal the target's VERSION.
 # GitHub dispatches a workflow outside the default branch only once it has run
 # there, so a push to these files on unstable-dev runs a dry run that moves
-# nothing. Only a dispatch with dry_run off takes the steps that move.
+# nothing. That push must not name a CI skip marker, or nothing runs and the
+# dispatch stays refused. Only a dispatch with dry_run off takes the steps that move.
 on:
   push:
     branches: [unstable-dev]
