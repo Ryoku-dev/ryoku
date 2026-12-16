@@ -433,8 +433,9 @@ DNF downgrades.
 - `.github/` the workflows and issue/PR templates; `.githooks/` the commit gates.
   `testing-gate.yml` runs on every `unstable-dev` push and advances the source
   lane; the three `publish-repo*.yml` publishers run the same gate before they
-  upload; `release-train.yml` and `i18n.yml` run only by hand. `docs/updates.md`,
-  "Publishing", has the channel layout they write and the release train.
+  upload; `i18n.yml` runs only by hand, and so does `release-train.yml`, apart
+  from a dry run when its own files change. `docs/updates.md`, "Publishing",
+  has the channel layout they write and the release train.
 - `VERSION` the base semver (on `unstable-dev`, the next stable release);
   `.woke.yml` the inclusive-language config;
   `.rashin-reviewer.yaml` the pre-commit review gate's settings.

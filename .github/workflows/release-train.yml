@@ -3,7 +3,15 @@ name: Release train
 # Moves every train repository's main for a stable release, then runs Stable
 # Release (docs/updates.md, "Publishing: releases and channels"). A dry run only
 # checks and reports; a real run needs confirm to equal the target's VERSION.
+# GitHub dispatches a workflow outside the default branch only once it has run
+# there, so a push to these files on unstable-dev runs a dry run that moves
+# nothing. Only a dispatch with dry_run off takes the steps that move.
 on:
+  push:
+    branches: [unstable-dev]
+    paths:
+      - .github/workflows/release-train.yml
+      - bin/ryoku-release-train
   workflow_dispatch:
     inputs:
       dry_run:
@@ -21,8 +29,9 @@ permissions:
   contents: read
   actions: write
 
+# A push check gets its own group, so it never replaces a pending dispatch.
 concurrency:
-  group: release-train
+  group: release-train-${{ github.event_name }}
   cancel-in-progress: false
 
 jobs:
@@ -39,14 +48,14 @@ jobs:
 
       # A real run repeats these checks itself right before it moves anything.
       - name: Check every repository
-        if: ${{ inputs.dry_run }}
+        if: ${{ github.event_name != 'workflow_dispatch' || inputs.dry_run }}
         env:
           GH_TOKEN: ${{ github.token }}
         run: bin/ryoku-release-train plan
 
       - name: Create the release App token
         id: app
-        if: ${{ !inputs.dry_run }}
+        if: ${{ github.event_name == 'workflow_dispatch' && !inputs.dry_run }}
         uses: actions/create-github-app-token@v2
         with:
           app-id: ${{ vars.RYOKU_BOT_APP_ID }}
@@ -54,7 +63,7 @@ jobs:
           owner: Ryoku-dev
 
       - name: Move every main
-        if: ${{ !inputs.dry_run }}
+        if: ${{ github.event_name == 'workflow_dispatch' && !inputs.dry_run }}
         env:
           GH_TOKEN: ${{ github.token }}
           RYOKU_TRAIN_WRITE_TOKEN: ${{ steps.app.outputs.token }}
@@ -62,7 +71,7 @@ jobs:
         run: bin/ryoku-release-train run "$CONFIRM"
 
       - name: Run Stable Release
-        if: ${{ !inputs.dry_run }}
+        if: ${{ github.event_name == 'workflow_dispatch' && !inputs.dry_run }}
         env:
           GH_TOKEN: ${{ github.token }}
         run: |

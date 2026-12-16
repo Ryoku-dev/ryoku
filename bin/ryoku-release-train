@@ -212,6 +212,8 @@ case ${1:-} in
   run)
     (($# == 2)) || usage
     mode="real run"
+    # The workflow's push trigger only registers it; a push never moves a main.
+    [[ ${GITHUB_EVENT_NAME:-} != push ]] || fatal "a push only checks; dispatch Release train to run it"
     write=${RYOKU_TRAIN_WRITE_TOKEN:?RYOKU_TRAIN_WRITE_TOKEN is required for a run}
     preflight
     [[ $2 == "$version" ]] || fatal "confirm '$2' does not match VERSION $version at the target"

@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # The release train against a fake GitHub: every main moves only forward, the
-# plan refuses a Store pin main cannot reach, a wrong confirm moves nothing,
-# a re-run moves nothing twice, and a missing app release stops the run.
+# plan refuses a Store pin main cannot reach, a push or a wrong confirm moves
+# nothing, a re-run moves nothing twice, and a missing app release stops the run.
 set -euo pipefail
 root=$(cd "$(dirname "$0")/.." && pwd)
 work=$(mktemp -d)
@@ -10,8 +10,22 @@ fake=$work/github desk=$work/desktop
 mkdir -p "$fake/static" "$fake/tags" "$work/bin"
 export FAKE=$fake DESK=$desk PATH="$work/bin:$PATH" RYOKU_GITHUB_API=https://api.invalid
 export RYOKU_TRAIN_POLL_SEC=0 RYOKU_TRAIN_WAIT_SEC=0 RYOKU_TRAIN_WRITE_TOKEN=app-token
-unset GITHUB_STEP_SUMMARY GH_TOKEN GITHUB_TOKEN
+unset GITHUB_STEP_SUMMARY GH_TOKEN GITHUB_TOKEN GITHUB_EVENT_NAME
 fail() { echo "release-train: $*" >&2; exit 1; }
+
+# The push trigger only registers the workflow: every step that can move a main
+# needs a dispatch with dry_run off.
+workflow=$root/.github/workflows/release-train.yml
+grep -q '^  push:$' "$workflow" || fail "Release train has no push trigger to register it"
+unguarded=$(awk -v guard="if: \${{ github.event_name == 'workflow_dispatch' && !inputs.dry_run }}" '
+  function check() { if (moves && !guarded) print name }
+  /^      - / { check(); name = $0; moves = 0; guarded = 0 }
+  /create-github-app-token|ryoku-release-train run|gh workflow run|RYOKU_TRAIN_WRITE_TOKEN/ { moves = 1 }
+  index($0, guard) { guarded = 1 }
+  END { check() }' "$workflow")
+[[ -z $unguarded ]] || fail "a push could reach a step that moves: $unguarded"
+grep -q "if: \${{ github.event_name != 'workflow_dispatch' || inputs.dry_run }}" "$workflow" \
+  || fail "a push does not run the plan"
 
 # The fake API answers from branch files and the desktop clone's own objects.
 cat >"$fake/respond" <<'STUB'
@@ -148,6 +162,10 @@ branch ryostore-app main "$stray"
 if train plan; then fail "the plan accepted a Store pin main cannot reach"; fi
 grep -q "ryostore-app.*cannot fast-forward" "$work/out" || { cat "$work/out" "$work/err"; fail "the Store pin refusal is unclear"; }
 branch ryostore-app main "$store_main"
+
+if GITHUB_EVENT_NAME=push train run 2.0.0; then fail "a push ran the train"; fi
+grep -q 'a push only checks' "$work/err" || fail "the push refusal is unclear"
+[[ -z $(writes) ]] || fail "a push moved a main"
 
 if train run 9.9.9; then fail "a wrong confirm ran the train"; fi
 grep -q "does not match VERSION 2.0.0" "$work/out" || fail "the confirm refusal is unclear"
