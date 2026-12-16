@@ -24,10 +24,19 @@ jobs:
     name: Keep VERSION on the next release
     runs-on: ubuntu-latest
     steps:
+      - name: Get the release bot token
+        # unstable-dev takes pushes only from the owner and the release bot
+        id: app
+        uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
+        with:
+          app-id: ${{ vars.RYOKU_BOT_APP_ID }}
+          private-key: ${{ secrets.RYOKU_BOT_PRIVATE_KEY }}
+
       - name: Checkout unstable-dev
         uses: actions/checkout@v4
         with:
           ref: unstable-dev
+          token: ${{ steps.app.outputs.token }}
           fetch-depth: 0
 
       - name: Name the next release after main
@@ -35,8 +44,8 @@ jobs:
         run: |
           set -euo pipefail
 
-          # pushes made with the default GITHUB_TOKEN do not retrigger
-          # workflows, so the bot's own commit can't loop.
+          # the bot pushes with the release App token, which would retrigger
+          # workflows; [skip ci] in the body keeps its own commit from looping.
           before="${{ github.event.before }}"
           [[ $before =~ ^0+$ ]] && before="HEAD~1"
           if ! git diff --quiet "$before" HEAD -- VERSION; then
@@ -58,7 +67,7 @@ jobs:
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git config user.name "github-actions[bot]"
           git add VERSION
-          git commit -m "release: bump unstable to $next"
+          git commit -m "release: bump unstable to $next" -m "[skip ci]"
 
           # land on top of anything that arrived while we were building.
           git pull --rebase origin unstable-dev
