@@ -134,6 +134,10 @@ if command -v shellcheck >/dev/null 2>&1; then
   check "$?" "1" "a desktop edit inside apps/ is still shellchecked"
   has "$(cat "$work/push.out")" "ShellCheck failed" "and says why"
   d reset -q --hard "$tip"
+  # a push that edits the hook shellchecks the hook, so it must pass the
+  # newest ShellCheck a rolling box has
+  shellcheck -x -s bash --severity=warning "$ROOT/.githooks/pre-push" >/dev/null
+  check "$?" "0" "the hook passes its own ShellCheck"
 else
   echo "  note: shellcheck missing, skipped the ShellCheck half"
 fi
