@@ -13,12 +13,14 @@ on:
     paths:
       - '**/*.md'
       - '.github/workflows/docs-sync.yml'
+      - 'tests/docs-links.sh'
   push:
     branches:
       - main
     paths:
       - '**/*.md'
       - '.github/workflows/docs-sync.yml'
+      - 'tests/docs-links.sh'
   workflow_dispatch:
 
 permissions:
@@ -31,6 +33,9 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@v4
+
+      - name: Test the link check
+        run: bash tests/docs-links.sh
 
       - name: Check relative links resolve
         shell: bash
@@ -56,7 +61,9 @@ jobs:
                 echo "::error file=$md::broken relative link: $target"
                 status=1
               fi
-            done < <(sed -E 's/`[^`]*`//g' "$md" | grep -oE '\]\([^)]+\)' | sed -E 's/^\]\(//; s/\)$//')
+            # code is not prose: a fenced C++ lambda like `[](qreal t)` is no link
+            done < <(awk '/^[[:space:]]*(```|~~~)/ { fence = !fence; next } !fence' "$md" \
+              | sed -E 's/`[^`]*`//g' | grep -oE '\]\([^)]+\)' | sed -E 's/^\]\(//; s/\)$//')
           done < <(git ls-files -z '*.md' ':(glob,exclude)**/vendor/**')
 
           if (( status == 0 )); then
