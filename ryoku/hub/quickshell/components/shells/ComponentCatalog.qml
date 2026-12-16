@@ -72,11 +72,12 @@ Item {
     }
     function actionOf(c) { return c ? Parts.partAction(c, stateOf(c)) : ""; }
     function extraActionOf(c) { return c ? Parts.extraPartAction(c, stateOf(c)) : ""; }
+    // a part of an item offered only as unstable says so, as its subshell's tile does,
+    // before Update asks
     function statusOf(c) {
         if (isBusy(c)) return root.packages.busyText(root.packages.busyVerb);
-        if (isCurrent(c)) return I18n.tr("In use");
-        if (updatable(c)) return I18n.tr("Update available");
-        return I18n.tr("Installed");
+        var status = isCurrent(c) ? I18n.tr("In use") : updatable(c) ? I18n.tr("Update available") : I18n.tr("Installed");
+        return c.unstable ? I18n.tr("%1, unstable version").arg(status) : status;
     }
     function actionText(action) { return root.packages ? root.packages.actionText(action) : ""; }
     function applyNote(error) {

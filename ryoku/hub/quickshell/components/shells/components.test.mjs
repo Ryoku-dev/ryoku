@@ -158,3 +158,9 @@ test("no list of store content reads the whole catalogue or offers an install", 
         assert.doesNotMatch(text, /shells-require/, f);
     });
 });
+
+test("a part card carries its subshell's unstable flag", () => {
+    const item = {id:"beta",category:"subshells",name:"Beta",installed:true,unstable:true,provides:{launcher:["beta-search"]}};
+    const cards = context.cards([item], [{id:"beta-search",itemId:"beta"}], "launcher");
+    assert.equal(cards[0].unstable, true);
+});
