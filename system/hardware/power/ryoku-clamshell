@@ -15,10 +15,10 @@
 # transaction itself because there is no fresh lid event.
 #
 # A second, opt-in close policy keeps a laptop running with its lid shut: with
-# `ryoku-power lid set keepRunningOnAc true` and the charger attached, a
-# non-docked close locks the session and blanks the internal panel through the
-# seam's output.power action instead of suspending. Battery always suspends, and
-# an unconfirmed lock falls back to the suspend transaction.
+# `ryoku-power lid set keepRunningOnAc true`, a non-docked close locks the
+# session and blanks the panel through output.power instead of suspending.
+# `onlyWhenPluggedIn` defaults true; disabling it explicitly permits battery
+# operation. An unconfirmed lock always falls back to secure suspend.
 #
 # Lid-event policy is shared. Hyprland performs the panel handoff after the
 # policy approves live docked mode; niri owns that topology natively and invokes
@@ -365,21 +365,32 @@ panel_session_active() {
 
 clamshell_wanted() { on_ac && external_connected; }
 
-# The opt-in "keep running with the lid closed": with the charger attached, a
-# shut lid locks and blanks the panel instead of suspending. Battery never keeps
-# running, so a laptop forgotten in a bag still sleeps.
+# The opt-in "keep running with the lid closed" locks and blanks the panel.
+# Existing configurations default to AC-only; explicitly disabling that
+# restriction also allows the secured close on battery.
 lid_keep_running() {
   [[ -r $POWER_CONFIG ]] || return 1
   command -v jq >/dev/null 2>&1 || return 1
   jq -e '.lid.keepRunningOnAc == true' "$POWER_CONFIG" >/dev/null 2>&1
 }
 
+lid_policy_permits_power() {
+  [[ -r $POWER_CONFIG ]] || return 1
+  command -v jq >/dev/null 2>&1 || return 1
+  local ac=false
+  if on_ac; then ac=true; fi
+  # Read both saved switches in one snapshot, never combining two revisions.
+  jq -e --argjson ac "$ac" \
+    '.lid.keepRunningOnAc == true and ($ac or .lid.onlyWhenPluggedIn == false)' \
+    "$POWER_CONFIG" >/dev/null 2>&1
+}
+
 # keep_closed_desired is the opt-in's switch state: the user asked for it, the
-# charger is attached, and this helper owns the lid switch. It says the policy
-# applies, not that the session is safe to leave readable behind the lid.
+# optional charger condition holds, and this helper owns the lid switch. It
+# says the policy applies, not that the session is safe to leave readable.
 CLOSE_KEEP_REFUSED=0
 keep_closed_desired() {
-  (( CLOSE_KEEP_REFUSED == 0 )) && lid_keep_running && on_ac && inhibitor_active
+  (( CLOSE_KEEP_REFUSED == 0 )) && lid_policy_permits_power && inhibitor_active
 }
 
 # The lock is part of the state, not one event: a keep-running close leaves an
@@ -1420,9 +1431,9 @@ session-active
          then reacquire it when the session becomes active again
 status   print device class, AC, external display, lid, and inhibitor state
 
-A close on AC with `ryoku-power lid set keepRunningOnAc true` locks the session
-and blanks the internal panel instead of suspending, keeping the machine running
-with its lid shut. Battery never keeps running.
+A close with `ryoku-power lid set keepRunningOnAc true` locks the session and
+blanks the internal panel instead of suspending. By default this works on AC
+only; `ryoku-power lid set onlyWhenPluggedIn false` also permits battery power.
 
 Env:
   RYOKU_CLAMSHELL_VERBOSE=1   explain why daemon exits without starting

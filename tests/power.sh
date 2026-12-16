@@ -275,6 +275,8 @@ lid_get() { # <key>
 }
 [[ "$(lid_get keepRunningOnAc)" == false ]] \
   || fail "lid keepRunningOnAc did not default to false"
+[[ "$(lid_get onlyWhenPluggedIn)" == true ]] \
+  || fail "lid restriction did not default to AC-only"
 jq -e '.keepRunningOnAc == false' <(rp "$nops" "$noaspm" "$cfgP" 1 lid get) >/dev/null \
   || fail "lid get did not print the default policy object"
 rp "$nops" "$noaspm" "$cfgP" 1 lid set keepRunningOnAc true \
@@ -283,6 +285,15 @@ jq -e '.lid.keepRunningOnAc == true and .chargeLimit == 80' "$cfgP" >/dev/null \
   || fail "lid set did not persist true or dropped a sibling key"
 [[ "$(lid_get keepRunningOnAc)" == true ]] \
   || fail "lid get did not read back true"
+rp "$nops" "$noaspm" "$cfgP" 1 lid set onlyWhenPluggedIn false \
+  || fail "lid set rejected battery opt-in"
+[[ "$(lid_get onlyWhenPluggedIn)" == false ]] \
+  || fail "lid restriction false was merged back to true"
+jq -e '.lid.onlyWhenPluggedIn == false and .lid.keepRunningOnAc == true' \
+  <(rp "$nops" "$noaspm" "$cfgP" 1 capabilities --json) >/dev/null \
+  || fail "capabilities did not expose the saved battery permission"
+rp "$nops" "$noaspm" "$cfgP" 1 lid set onlyWhenPluggedIn true \
+  || fail "lid set rejected AC-only restoration"
 # A stored false must survive a merge: jq `//` would flip it back to the default.
 rp "$nops" "$noaspm" "$cfgP" 1 lid set keepRunningOnAc false \
   || fail "lid set rejected false"
@@ -308,7 +319,7 @@ fi
 
 # A desktop has no lid, so capabilities omit the policy entirely.
 capsP="$(rp "$nops" "$noaspm" "$cfgP" 1 capabilities --json)"
-jq -e '.lid == {"keepRunningOnAc":false}' <<<"$capsP" >/dev/null \
+jq -e '.lid == {"keepRunningOnAc":false,"onlyWhenPluggedIn":true}' <<<"$capsP" >/dev/null \
   || fail "capabilities did not report the closed-lid policy on a laptop"
 capsP="$(rp "$nops" "$noaspm" "$cfgP" 0 capabilities --json)"
 jq -e '(has("lid")|not)' <<<"$capsP" >/dev/null \

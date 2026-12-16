@@ -259,7 +259,7 @@ func TestIdleStoredValue(t *testing.T) {
 const lidCapsJSON = `{
   "profiles": ["power-saver","balanced","performance"],
   "cpu": {},
-  "lid": {"keepRunningOnAc": true}
+  "lid": {"keepRunningOnAc": true, "onlyWhenPluggedIn": false}
 }`
 
 func TestCpuTunablesLid(t *testing.T) {
@@ -271,11 +271,18 @@ func TestCpuTunablesLid(t *testing.T) {
 	if kr.GPU != "lid" || kr.Kind != "toggle" || kr.Value != "on" {
 		t.Errorf("keepRunningOnAc = %+v, want lid/toggle/on", kr)
 	}
+	ac, ok := m["onlyWhenPluggedIn"]
+	if !ok || ac.GPU != "lid" || ac.Kind != "toggle" || ac.Value != "off" {
+		t.Errorf("onlyWhenPluggedIn = %+v, want lid/toggle/off", ac)
+	}
 
 	// A desktop gets no .lid capability, so the row must not render empty.
 	m = byID(cpuTunables(mustCaps(t, noBatteryCaps), profileDef{}))
 	if _, ok := m["keepRunningOnAc"]; ok {
 		t.Error("keepRunningOnAc rendered without a lid capability")
+	}
+	if _, ok := m["onlyWhenPluggedIn"]; ok {
+		t.Error("onlyWhenPluggedIn rendered without a lid capability")
 	}
 }
 
@@ -288,6 +295,8 @@ func TestLidStoredValue(t *testing.T) {
 		{"keepRunningOnAc", "true", "true", false},
 		{"keepRunningOnAc", "off", "false", false},
 		{"keepRunningOnAc", "false", "false", false},
+		{"onlyWhenPluggedIn", "on", "true", false},
+		{"onlyWhenPluggedIn", "off", "false", false},
 		{"unknown", "on", "", true},
 	}
 	for _, c := range cases {

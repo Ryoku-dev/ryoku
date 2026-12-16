@@ -691,11 +691,10 @@ cmd_idle() {
 
 # ── closed-lid policy ────────────────────────────────────────────────────────
 #
-# The one opt-in that lets a laptop run with its lid shut: on AC, ryoku-clamshell
-# locks the session and blanks the internal panel instead of asking the shell for
-# the secure suspend. It stays off by default and never applies on battery, so a
-# laptop closed in a bag still sleeps unless someone chose otherwise.
-lid_defaults() { jq -n '{keepRunningOnAc: false}'; }
+# The main opt-in lets a laptop run with its lid shut: ryoku-clamshell locks the
+# session and blanks the panel. The subordinate AC-only guard defaults on, so
+# existing choices still suspend on battery unless explicitly changed.
+lid_defaults() { jq -n '{keepRunningOnAc: false, onlyWhenPluggedIn: true}'; }
 
 # the stored lid object overlaid on the defaults. Booleans merge by presence:
 # jq `//` treats false as empty and would flip a stored false back on.
@@ -705,6 +704,8 @@ lid_merged() {
   lid_defaults | jq -c --argjson s "$stored" '
     .keepRunningOnAc =
       (if ($s | has("keepRunningOnAc")) then $s.keepRunningOnAc else .keepRunningOnAc end)
+    | .onlyWhenPluggedIn =
+      (if ($s | has("onlyWhenPluggedIn")) then $s.onlyWhenPluggedIn else .onlyWhenPluggedIn end)
   '
 }
 
@@ -744,14 +745,14 @@ cmd_lid() {
       local key="${2:-}" val="${3:-}"
       [[ -n $key ]] || { log "lid set needs <key> <value>"; exit 2; }
       case "$key" in
-        keepRunningOnAc)
+        keepRunningOnAc|onlyWhenPluggedIn)
           case "$val" in
             true|false) ;;
             *) log "lid $key must be true or false"; exit 2 ;;
           esac
           lid_cfg_set "$key" "$val" ;;
         *)
-          log "unknown lid key: $key (keepRunningOnAc)"; exit 2 ;;
+          log "unknown lid key: $key (keepRunningOnAc|onlyWhenPluggedIn)"; exit 2 ;;
       esac
       ;;
     *)
@@ -1019,9 +1020,10 @@ idle set <path> <value>      set an idle key: enabled|onDesktops (true|false) or
                              {battery,ac}.{dimSec,lockSec,screenOffSec,suspendSec}
                              in seconds; ryoku-idle renders hypridle from these
 lid get [<key>]              print the closed-lid policy, or one key
-lid set <key> <value>        keepRunningOnAc (true|false): on AC, a lid close
+lid set <key> <value>        keepRunningOnAc (true|false): a lid close
                              locks and blanks the panel instead of suspending;
-                             ryoku-clamshell applies it
+                             onlyWhenPluggedIn (true|false): AC-only when true
+                             (the default); ryoku-clamshell applies both
 apply                        converge the hardware to ~/.config/ryoku/power.json
                              (globals are laptop-only; CPU profile applies anywhere)
 

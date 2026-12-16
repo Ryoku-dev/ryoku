@@ -34,7 +34,8 @@ type cpuCaps struct {
 // lidCaps mirrors `ryoku-power capabilities --json` .lid, present only on a
 // laptop: the closed-lid policy ryoku-clamshell applies.
 type lidCaps struct {
-	KeepRunningOnAC bool `json:"keepRunningOnAc"`
+	KeepRunningOnAC   bool `json:"keepRunningOnAc"`
+	OnlyWhenPluggedIn bool `json:"onlyWhenPluggedIn"`
 }
 
 type cpuKnobCaps struct {
@@ -261,7 +262,13 @@ func cpuTunables(caps cpuCaps, def profileDef) []Tunable {
 			GPU: "lid", ID: "keepRunningOnAc", Label: "Keep running with the lid closed",
 			Kind: "toggle", Value: onOff(lid.KeepRunningOnAC),
 			Risk: "safe", Src: "power.json lid.keepRunningOnAc",
-			Desc: "On AC, a lid close locks and blanks the panel instead of suspending",
+			Desc: "A lid close locks and blanks the panel instead of suspending when allowed by the power condition",
+		})
+		out = append(out, Tunable{
+			GPU: "lid", ID: "onlyWhenPluggedIn", Label: "Only when plugged in",
+			Kind: "toggle", Value: onOff(lid.OnlyWhenPluggedIn),
+			Risk: "safe", Src: "power.json lid.onlyWhenPluggedIn",
+			Desc: "On battery, closing the lid sleeps when this is on",
 		})
 	}
 	return out
@@ -344,7 +351,7 @@ func idleSet(id, value string) error {
 // lidStoredValue maps the page's toggle to what power.json stores. Pure, so the
 // conversion is unit-tested without shelling out.
 func lidStoredValue(id, value string) (string, error) {
-	if id != "keepRunningOnAc" {
+	if id != "keepRunningOnAc" && id != "onlyWhenPluggedIn" {
 		return "", fmt.Errorf("unknown lid knob: %s", id)
 	}
 	if value == "on" || value == "true" {
