@@ -1,6 +1,11 @@
 # Changelog: system/
 
 ## Unreleased
+- **The power-policy handover skips the install chroot.** The package guard,
+  the scheduled cutover and both pacman hooks retried against the live ISO's
+  logind and failed after several seconds on every install; inside a chroot
+  they now do nothing (`hardware/power/ryoku-power-cutover`,
+  `ryoku-desktop.install`).
 - **One app that fills memory is killed before the desktop freezes.** Arch and
   CachyOS installs turn on `systemd-oomd` for apps, and the shell keeps 768M of
   RAM and no swap (`memory/`). Updates turn it on once; disabling it sticks.

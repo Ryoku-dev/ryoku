@@ -2671,6 +2671,13 @@ user_cutover() {
 }
 
 if [[ ${BASH_SOURCE[0]} == "$0" ]]; then
+  # The install chroot has no sessions to hand over, only the live ISO's logind
+  # and sleep state; each attempt there failed after seconds of retries.
+  case "${1:-}" in
+    prepare-package | package | package-deferred)
+      ! systemd-detect-virt --chroot --quiet 2>/dev/null || exit 0
+      ;;
+  esac
   case "${1:-}" in
     prepare-package) prepare_package ;;
     package)

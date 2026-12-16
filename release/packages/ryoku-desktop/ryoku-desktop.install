@@ -56,6 +56,8 @@ _pre_upgrade_power_guard() {
   local systemd_runtime="${RYOKU_SYSTEMD_RUNTIME_DIR:-/run/systemd/system}"
   local unit=ryoku-power-cutover-guard.service attempt=0 inhibitors
   [ -d "$systemd_runtime" ] || return 0
+  # the install chroot has no sessions to guard, only the live ISO's logind
+  ! systemd-detect-virt --chroot --quiet 2>/dev/null || return 0
   for command in systemctl systemd-run systemd-inhibit grep; do
     command -v "$command" >/dev/null 2>&1 || {
       echo "==> ERROR: $command is required for guarded power-policy upgrade" >&2
@@ -99,6 +101,7 @@ _schedule_power_cutover() {
   [ -d "$systemd_runtime" ] || return 0
   [ -x "$helper" ] || return 0
   [ ! -e "$marker" ] || return 0
+  ! systemd-detect-virt --chroot --quiet 2>/dev/null || return 0
   if ! command -v systemd-run >/dev/null 2>&1; then
     echo "==> ERROR: systemd-run is required to adopt the new power policy" >&2
     return 1

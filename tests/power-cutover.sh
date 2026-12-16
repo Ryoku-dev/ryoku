@@ -1727,4 +1727,25 @@ flock -n "$tmp/l-launch" -c true \
   || fail "a surviving keep-alive pinned the launch lock"
 kill -9 "$lg_keepalive" 2>/dev/null || true
 
+# Inside the install chroot the guard and the cutover used to retry against the
+# live ISO's logind and fail after seconds, on every install. They must skip.
+mkdir -p "$tmp/chroot-bin"
+printf '#!/bin/sh\n[ "$1" = --chroot ]\n' >"$tmp/chroot-bin/systemd-detect-virt"
+printf '#!/bin/sh\n: >"$CHROOT_TOUCHED"\nexit 1\n' >"$tmp/chroot-bin/systemd-run"
+chmod +x "$tmp/chroot-bin"/*
+for fn in _pre_upgrade_power_guard _schedule_power_cutover; do
+  CHROOT_TOUCHED="$tmp/chroot-touched" \
+    RYOKU_SYSTEMD_RUNTIME_DIR="$tmp/systemd-runtime" \
+    RYOKU_POWER_CUTOVER_HELPER="$tmp/cutover-helper" \
+    RYOKU_POWER_CUTOVER_MARKER="$tmp/no-marker" PATH="$tmp/chroot-bin:$PATH" \
+    sh -c '. "$1"; "$2"' _ \
+      "$here/../release/packages/ryoku-desktop/ryoku-desktop.install" "$fn" \
+    || fail "$fn failed inside a chroot instead of skipping"
+done
+for cmd in prepare-package package package-deferred; do
+  CHROOT_TOUCHED="$tmp/chroot-touched" PATH="$tmp/chroot-bin:$PATH" \
+    "$helper" "$cmd" || fail "ryoku-power-cutover $cmd failed inside a chroot"
+done
+[[ ! -e $tmp/chroot-touched ]] || fail "the chroot skip still started a systemd unit"
+
 echo "power-cutover: ok"
