@@ -230,6 +230,8 @@ jobs:
           # /etc/ryoku-release naming the channel and the release, so a
           # stable build never adopts testing's copy (same commit, same
           # filename, wrong marker); it is a plain file copy to rebuild.
+          # ryoku-hyprdrive rebuilds too: stable builds Hyprdrive's main,
+          # testing its unstable-dev.
           mirror="$GITHUB_WORKSPACE/.published-mirror"
           mkdir -p "$mirror"
           rclone copy "Ryoku:$R2_BUCKET/$PREFIX/x86_64/" "$mirror/" --include '*.pkg.tar.zst' || true
@@ -240,6 +242,7 @@ jobs:
             # wrong channel marker and must rebuild for stable.
             rclone copy "Ryoku:$R2_BUCKET/channels/testing/x86_64/" "$mirror/" \
               --filter '- ryoku-desktop-*' \
+              --filter '- ryoku-hyprdrive-*' \
               --filter '+ *.pkg.tar.zst' \
               --filter '- *' \
               --ignore-existing || true

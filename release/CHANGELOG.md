@@ -29,6 +29,10 @@
   stable release's tag commit is on the app's `main` and hands it to the source
   builders (`repo/resolve-ryotunes-release.sh`). The hourly stable refresh
   carries RyoManager, Ryoport and Ryoni as well as Ryotunes.
+- **ryoku-hyprdrive follows the release track.** Stable builds Hyprdrive's
+  `main` branch and testing its `unstable-dev`, in the PKGBUILD and Fedora's
+  fetch hook. A stable release rebuilds the package instead of taking testing's
+  copy (`publish-repo.yml`, `publish-repo-fedora.yml`, `tests/hyprdrive-track.sh`).
 - **`ryofiles` packages Clem's file manager for Arch, Fedora and Void.** It is
   experimental and nothing installs it by default. `ryofiles/make-source.sh`
   packs a commit of the Ryoku-dev fork with its Go modules; the three recipes pin

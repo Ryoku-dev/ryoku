@@ -56,7 +56,7 @@ ii-p3drovfx item, and their attribution travels with that item.
 
 Hyprdrive, the Hyprland plugin the ryoku-hyprdrive package builds (the
 mission-control overview, Mosaic layouts and window motion), lives in its own
-repository, https://github.com/Ryoku-dev/ryoku-hyprdrive (the ryoku branch). It
+repository, https://github.com/Ryoku-dev/ryoku-hyprdrive. It
 is a fork of Hyprdrive by dragos and contributors
 (https://github.com/dragosol/Hyprdrive), itself descended from
 hyprland-plugins' scrolloverview by Vaxry and yayuuu, without its dock, its

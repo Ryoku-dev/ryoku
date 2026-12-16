@@ -2,7 +2,7 @@
 : "${startdir:?}" "${srcdir:?}" "${pkgdir:?}"
 source "$startdir/hyprland-plugin.sh"
 _repo="$startdir/../../../.."
-# fetched from its own repository's ryoku branch (fetch/ryoku-hyprdrive.sh)
+# fetched from its own repository's track branch (fetch/ryoku-hyprdrive.sh)
 _src="$_repo/.rpm-ryoku-hyprdrive/hyprdrive"
 
 # The plugin, agent-run beside it, the look bridge and Lithic's faces: the same

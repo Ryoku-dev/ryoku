@@ -2,16 +2,17 @@
 #
 # ryoku-hyprdrive: Hyprdrive, the Hyprland compositor plugin with a
 # mission-control overview, Mosaic layouts and window motion, from its own
-# repository (Ryoku-dev/ryoku-hyprdrive, the ryoku branch: a fork of
-# dragosol/Hyprdrive without its dock). Off until the user turns it on in Ryoku
-# Settings > Windows > Hyprdrive; the provider then writes its block into
-# ~/.config/hypr/user.lua.
+# repository (Ryoku-dev/ryoku-hyprdrive, a fork of dragosol/Hyprdrive without
+# its dock): main for stable, unstable-dev for testing. Off until the user
+# turns it on in Ryoku Settings > Windows > Hyprdrive; the provider then writes
+# its block into ~/.config/hypr/user.lua.
 #
 # Installed as hyprdrive.so under /usr/lib/hyprland/plugins/ with its .abi
 # receipt, agent-run beside it (the search's agent rows), the look bridge
 # ryoku-hyprdrive-look (the desktop's Lithic look, for a plugin that cannot link
 # the library) and Lithic's two faces. A rebuild for a newer Hyprland
-# (`ryoku-hub desktop plugins rebuild hyprdrive`) clones the same branch.
+# (`ryoku-hub desktop plugins rebuild hyprdrive`) follows the box's track the
+# same way. Stable promotes no testing build of this package (publish-repo.yml).
 pkgname=ryoku-hyprdrive
 pkgver=${RYOKU_PKGVER:-0.1.0}
 pkgrel=1
@@ -29,7 +30,11 @@ optdepends=(
   'curl: the search dictionary and translator'
 )
 makedepends=('hyprland' 'pkgconf' 'make' 'gcc' 'git' 'go' 'pixman' 'libdrm' 'libinput' 'wayland' 'libxkbcommon' 'lua')
-source=("hyprdrive::git+https://github.com/Ryoku-dev/ryoku-hyprdrive.git#branch=ryoku")
+case ${RYOKU_CHANNEL:-local} in
+  testing|unstable-dev) _branch=unstable-dev ;;
+  *) _branch=main ;;
+esac
+source=("hyprdrive::git+https://github.com/Ryoku-dev/ryoku-hyprdrive.git#branch=$_branch")
 sha256sums=('SKIP')
 
 # Lithic's faces come from this checkout
@@ -57,8 +62,8 @@ prepare() {
     echo "PKGBUILD: $pkgname -> $commit (Hyprland $hv)"
     git checkout -q "$commit"
   else
-    # the ryoku branch tracks the Hyprland Ryoku ships and carries no pins
-    echo "PKGBUILD: building $pkgname from the ryoku branch tip"
+    # the build branch tracks the Hyprland Ryoku ships and carries no pins
+    echo "PKGBUILD: building $pkgname from the $_branch branch tip"
   fi
 }
 

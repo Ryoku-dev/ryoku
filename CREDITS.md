@@ -172,8 +172,8 @@ United States and other countries.
 **Hyprland plugins**
 - **Hyprdrive**, https://github.com/dragosol/Hyprdrive, by dragos and
   contributors, descended from hyprland-plugins' scrolloverview by Vaxry and
-  yayuuu. Ryoku's fork, https://github.com/Ryoku-dev/ryoku-hyprdrive (the `ryoku`
-  branch), is BSD-3-Clause. The mission-control overview, Mosaic layouts and window
+  yayuuu. Ryoku's fork, https://github.com/Ryoku-dev/ryoku-hyprdrive, is
+  BSD-3-Clause. The mission-control overview, Mosaic layouts and window
   motion, drawn in the Lithic style.
 - **hyprland-plugins**, https://github.com/hyprwm/hyprland-plugins, BSD-3-Clause.
   hyprbars, hyprfocus, borders-plus-plus and the rest.
