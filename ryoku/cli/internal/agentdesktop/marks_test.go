@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"os"
 	"path/filepath"
+	"reflect"
 	"slices"
 	"strings"
 	"testing"
@@ -276,7 +277,7 @@ func TestAnnotateDrawsInOutputPixels(t *testing.T) {
 	if _, err := annotate(context.Background(), []string{"circle", "200", "100", "60", "40", ""}); err != nil {
 		t.Fatal(err)
 	}
-	if want := (agentNote{Output: "DP-1", Kind: "circle", X: 100, Y: 50, W: 30, H: 20}); len(drawn) != 1 || drawn[0] != want {
+	if want := (agentNote{Output: "DP-1", Kind: "circle", X: 100, Y: 50, W: 30, H: 20}); len(drawn) != 1 || !reflect.DeepEqual(drawn[0], want) {
 		t.Errorf("drew %+v, want %+v", drawn, want)
 	}
 	if _, err := annotate(context.Background(), []string{"note", "0", "0", "0", "0", ""}); err == nil {
@@ -287,6 +288,55 @@ func TestAnnotateDrawsInOutputPixels(t *testing.T) {
 	}
 	if _, err := clearNotes(context.Background(), nil); err != nil || !erased {
 		t.Errorf("clear: %v, erased %v", err, erased)
+	}
+}
+
+// Steps, handwriting and pen strokes reach the shell in the output's logical
+// pixels, and each refuses what it cannot draw.
+func TestAnnotateNewKinds(t *testing.T) {
+	t.Setenv("XDG_CONFIG_HOME", t.TempDir())
+	t.Setenv("XDG_RUNTIME_DIR", t.TempDir())
+	if err := setAgentSetting("computer_use", "true"); err != nil {
+		t.Fatal(err)
+	}
+	dir, _ := agentRuntime()
+	body, _ := json.Marshal(capture{Output: "DP-1", Width: 1920, Height: 1080, ImageWidth: 3840, ImageHeight: 2160, Scale: 2})
+	if err := os.WriteFile(filepath.Join(dir, "screen.json"), body, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	var drawn []agentNote
+	draw := drawNote
+	t.Cleanup(func() { drawNote = draw })
+	drawNote = func(n agentNote) error { drawn = append(drawn, n); return nil }
+
+	for _, note := range []agentNote{
+		{Kind: "step", N: 2, X: 200, Y: 100, W: 60, H: 40, Text: "Search"},
+		{Kind: "write", X: 400, Y: 300, W: 600, Size: 52, Text: "Press this last"},
+		{Kind: "pen", Points: [][2]int{{100, 100}, {300, 50}, {200, 400}}},
+		{Kind: "box", X: 0, Y: 0, W: 20, H: 20},
+	} {
+		if _, err := drawOnShot(note); err != nil {
+			t.Fatalf("%s: %v", note.Kind, err)
+		}
+	}
+	want := []agentNote{
+		{Output: "DP-1", Kind: "step", N: 2, X: 100, Y: 50, W: 30, H: 20, Text: "Search"},
+		{Output: "DP-1", Kind: "write", X: 200, Y: 150, W: 300, Size: 26, Text: "Press this last"},
+		{Output: "DP-1", Kind: "pen", X: 50, Y: 25, W: 100, H: 175, Points: [][2]int{{50, 50}, {150, 25}, {100, 200}}},
+		{Output: "DP-1", Kind: "box", W: 10, H: 10},
+	}
+	if !reflect.DeepEqual(drawn, want) {
+		t.Errorf("drew %+v\nwant %+v", drawn, want)
+	}
+	raw, _ := json.Marshal(drawn[1])
+	if string(raw) != `{"output":"DP-1","kind":"write","x":200,"y":150,"w":300,"h":0,"text":"Press this last","size":26}` {
+		t.Errorf("write JSON %s", raw)
+	}
+	for _, bad := range []agentNote{{Kind: "step", Text: "no number"}, {Kind: "write"}, {Kind: "pen", Points: [][2]int{{1, 1}}},
+		{Kind: "pen", Points: make([][2]int, 401)}} {
+		if _, err := drawOnShot(bad); err == nil {
+			t.Errorf("%+v must be refused", bad)
+		}
 	}
 }
 

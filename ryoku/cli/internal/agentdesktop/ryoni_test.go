@@ -4,6 +4,9 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"os"
+	"path/filepath"
+	"slices"
 	"strings"
 	"sync"
 	"testing"
@@ -130,5 +133,91 @@ func TestTasksGoToRyonisComputerAgent(t *testing.T) {
 	_ = handleVoice(context.Background(), "open firefox and make a post about ryoku rices on x", true)
 	if len(ops) < 2 || ops[0] != "computer-task" || ops[1] != "voice-ask" {
 		t.Errorf("an older Ryoni must get the question instead: %v", ops)
+	}
+}
+
+// The voice answer comes back while the task keeps working, and a word said
+// while a task is live controls it instead of the music.
+func TestVoiceControlsTheLiveTask(t *testing.T) {
+	t.Setenv("XDG_RUNTIME_DIR", t.TempDir())
+	call := ryoniCall
+	t.Cleanup(func() { ryoniCall = call })
+	var requests []map[string]any
+	state, steered := "working", false
+	ryoniCall = func(_ context.Context, body any) (map[string]any, error) {
+		raw, _ := json.Marshal(body)
+		request := map[string]any{}
+		_ = json.Unmarshal(raw, &request)
+		requests = append(requests, request)
+		return map[string]any{"computerTask": map[string]any{"id": "t1", "state": state, "steered": steered}}, nil
+	}
+	result := handleVoice(context.Background(), "open firefox and make a post about ryoku rices on x", true)
+	if !result.OK || result.Reply != "On it." || requests[0]["wait"] != 10000.0 {
+		t.Fatalf("result %+v, request %v", result, requests[0])
+	}
+	dir, _ := agentRuntime()
+	if err := os.WriteFile(filepath.Join(dir, "task.json"), []byte(`{"id":"t1","state":"working","goal":"post"}`), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	for said, want := range map[string]string{"Stop.": "pause", "hold on": "pause", "never mind": "cancel",
+		"stop the task": "cancel", "keep going": "resume", "carry on": "resume"} {
+		requests = nil
+		result := handleVoice(context.Background(), said, true)
+		if len(requests) != 1 || requests[0]["op"] != "computer-control" || requests[0]["action"] != want || !result.OK {
+			t.Errorf("%q -> %v, %+v", said, requests, result)
+		}
+	}
+	steered = true
+	requests = nil
+	if result := handleVoice(context.Background(), "ryoni make it pretty", true); result.Reply != "Got it." || requests[0]["op"] != "computer-task" {
+		t.Errorf("steering -> %+v, %v", result, requests)
+	}
+	state = "done"
+	if err := os.WriteFile(filepath.Join(dir, "task.json"), []byte(`{"id":"t1","state":"done"}`), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	requests = nil
+	if rule, _, _ := findVoiceRule("pause"); rule.run == nil {
+		t.Fatal("pause matched no rule")
+	}
+	_ = handleVoice(context.Background(), "never mind", true)
+	if len(requests) != 0 {
+		t.Errorf("with no live task the words reached the task: %v", requests)
+	}
+	// with nothing running, "hold on" and "keep going" once started jobs of their own
+	for _, said := range []string{"hold on", "keep going"} {
+		if result := handleVoice(context.Background(), said, true); len(requests) != 0 || result.Reply != "I'm not working on anything right now." {
+			t.Errorf("%q with no task -> %+v, %v", said, result, requests)
+		}
+	}
+}
+
+func TestTaskCommand(t *testing.T) {
+	call := ryoniCall
+	t.Cleanup(func() { ryoniCall = call })
+	var ops []string
+	ryoniCall = func(_ context.Context, body any) (map[string]any, error) {
+		raw, _ := json.Marshal(body)
+		ops = append(ops, string(raw))
+		return map[string]any{"computerTask": map[string]any{"id": "t1", "state": "paused"}}, nil
+	}
+	var out strings.Builder
+	for _, action := range []string{"pause", "status"} {
+		if err := Run([]string{"task", action}, &out); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if !slices.Equal(ops, []string{`{"action":"pause","op":"computer-control"}`, `{"op":"computer-status"}`}) {
+		t.Errorf("ops %q", ops)
+	}
+	if !strings.Contains(out.String(), `"state":"paused"`) {
+		t.Errorf("printed %q", out.String())
+	}
+	if err := Run([]string{"task", "explode"}, &out); err == nil {
+		t.Error("an unknown action ran")
+	}
+	ryoniCall = func(context.Context, any) (map[string]any, error) { return nil, errNoRyoni }
+	if err := Run([]string{"resume"}, &out); err != nil {
+		t.Errorf("resume without Ryoni: %v", err)
 	}
 }

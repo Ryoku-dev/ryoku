@@ -57,6 +57,22 @@ func TestVoiceStepsAndTasks(t *testing.T) {
 	if !voiceTask("open firefox and make a post about ryoku rices on x", rule) {
 		t.Error("a task with a step the grammar lacks must go to the agent, not open an app by that name")
 	}
+	// a long job that starts like a command typed itself into the find bar
+	for _, job := range []string{"find the GitHub pages for the niri and Hyprland compositors and tell me which one has more stars",
+		"open the youtube studio page of my channel and list my best videos", "search for the three best rated wayland compositors and tell me their licences",
+		"go to hacker news, open the top three stories one at a time, and write each title with its points as a handwritten note"} {
+		if voiceSteps(job) != nil {
+			t.Errorf("%q split into commands", job)
+		}
+		if rule, _, _ := findVoiceRule(job); !voiceTask(job, rule) {
+			t.Errorf("%q kept by a command rule", job)
+		}
+	}
+	for _, short := range []string{"find next", "type I will be there in ten minutes and then we can go", "play bohemian rhapsody by queen", "open firefox"} {
+		if rule, _, _ := findVoiceRule(short); voiceTask(short, rule) {
+			t.Errorf("%q handed to the agent", short)
+		}
+	}
 	rule, _, _ = findVoiceRule("search for cats and dogs")
 	if voiceTask("search for cats and dogs", rule) {
 		t.Error("a search for two words is still a search")
@@ -470,5 +486,144 @@ func TestControlCriteriaTellsRepeatsApart(t *testing.T) {
 	}
 	if labels["d"] != "Delete" || controls["none"] == "" || len(controls) != 7 {
 		t.Fatalf("labels or options wrong: %v %v", labels, controls)
+	}
+}
+
+// The glide eases in and out and lands exactly on the target; a tiny move
+// is one step.
+func TestGlidePathEases(t *testing.T) {
+	path := glidePath([2]int{0, 0}, [2]int{1200, -600})
+	if len(path) != glideSteps || path[len(path)-1] != [2]int{1200, -600} {
+		t.Fatalf("path %v", path)
+	}
+	first, middle := path[0][0], path[glideSteps/2][0]-path[glideSteps/2-1][0]
+	if first >= middle {
+		t.Errorf("no ease in: first step %d, middle step %d", first, middle)
+	}
+	for i := 1; i < len(path); i++ {
+		if path[i][0] < path[i-1][0] || path[i][1] > path[i-1][1] {
+			t.Errorf("went back at %d: %v", i, path)
+		}
+	}
+	if got := glidePath([2]int{5, 5}, [2]int{6, 7}); len(got) != 1 {
+		t.Errorf("a short move glides: %v", got)
+	}
+}
+
+// An accessibility action shows the agent cursor on the control's middle,
+// in output pixels, named after it; key and type show where it was last.
+func TestCursorAnnouncements(t *testing.T) {
+	t.Setenv("XDG_CONFIG_HOME", t.TempDir())
+	t.Setenv("XDG_RUNTIME_DIR", t.TempDir())
+	if err := setAgentSetting("computer_use", "true"); err != nil {
+		t.Fatal(err)
+	}
+	ownerWatching.Do(func() {})
+	ownerInputAt.Store(0)
+	dir, _ := agentRuntime()
+	body, _ := json.Marshal(capture{Output: "DP-1", Width: 1920, Height: 1080, ImageWidth: 3840, ImageHeight: 2160, Scale: 2})
+	if err := os.WriteFile(filepath.Join(dir, "screen.json"), body, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	var seen []cursorEvent
+	announce := announceCursor
+	t.Cleanup(func() { announceCursor = announce })
+	announceCursor = func(e cursorEvent) { seen = append(seen, e) }
+
+	showRef("click", "e4", uiRef{Name: "Post", Box: []int{1600, 860, 48, 40}})
+	showRef("set", "e5", uiRef{Box: []int{0, 0, 10, 10}})
+	showRef("action", "e6", uiRef{Name: "Menu", Box: []int{0, 0, 10, 10}})
+	showAtCursor("type", clip("a long sentence typed into the field by the agent", 30))
+	showAtCursor("key", "ctrl+s")
+	want := []cursorEvent{
+		{Output: "DP-1", X: 812, Y: 440, Action: "click", Label: "Post"},
+		{Output: "DP-1", X: 3, Y: 3, Action: "type", Label: "e5"},
+		{Output: "DP-1", X: 3, Y: 3, Action: "type", Label: "a long sentence typed into th…"},
+		{Output: "DP-1", X: 3, Y: 3, Action: "key", Label: "ctrl+s"},
+	}
+	if !slices.Equal(seen, want) {
+		t.Errorf("announced %+v\nwant %+v", seen, want)
+	}
+	if raw, _ := json.Marshal(want[0]); string(raw) != `{"output":"DP-1","x":812,"y":440,"action":"click","label":"Post"}` {
+		t.Errorf("cursor JSON %s", raw)
+	}
+	// a stopped agent shows nothing
+	seen = nil
+	if err := stopComputerUse(); err != nil {
+		t.Fatal(err)
+	}
+	showAtCursor("key", "enter")
+	if len(seen) != 0 {
+		t.Errorf("announced while stopped: %+v", seen)
+	}
+}
+
+// open, clipboard and save_screenshot are listed, gated, and open refuses
+// schemes that would start an arbitrary handler.
+func TestShareTools(t *testing.T) {
+	t.Setenv("XDG_CONFIG_HOME", t.TempDir())
+	t.Setenv("XDG_RUNTIME_DIR", t.TempDir())
+	names := []string{}
+	for _, tool := range mcpTools() {
+		names = append(names, tool.Name)
+	}
+	for _, want := range []string{"open", "clipboard", "save_screenshot", "annotate"} {
+		if !slices.Contains(names, want) {
+			t.Errorf("tools lack %s", want)
+		}
+	}
+	if _, err := openTarget("https://ryoku.dev"); err != errComputerOff {
+		t.Errorf("open with computer use off = %v", err)
+	}
+	if err := setAgentSetting("computer_use", "true"); err != nil {
+		t.Fatal(err)
+	}
+	ownerWatching.Do(func() {})
+	ownerInputAt.Store(0)
+	var opened []string
+	var copied []string
+	open, cp := xdgOpen, wlCopy
+	t.Cleanup(func() { xdgOpen, wlCopy = open, cp })
+	xdgOpen = func(target string) error { opened = append(opened, target); return nil }
+	wlCopy = func(mime string, data io.Reader) error {
+		body, _ := io.ReadAll(data)
+		copied = append(copied, mime+" "+string(body[:min(len(body), 4)]))
+		return nil
+	}
+	file := filepath.Join(t.TempDir(), "notes.txt")
+	_ = os.WriteFile(file, []byte("hi"), 0o600)
+	for _, ok := range []string{"https://ryoku.dev/x?y=1", "http://localhost:8080", "mailto:someone@example.com", file, "file://" + file} {
+		if _, err := openTarget(ok); err != nil {
+			t.Errorf("open %q: %v", ok, err)
+		}
+	}
+	// opening a launcher or a program runs it
+	launcher, program := filepath.Join(t.TempDir(), "x.desktop"), filepath.Join(t.TempDir(), "run.sh")
+	_ = os.WriteFile(launcher, []byte("[Desktop Entry]"), 0o600)
+	_ = os.WriteFile(program, []byte("#!/bin/sh"), 0o700)
+	for _, bad := range []string{"javascript:alert(1)", "steam://run/1", "ftp://host/x", "notes.txt", "-h", "/no/such/file", "https://", launcher, "file://" + program} {
+		if _, err := openTarget(bad); err == nil {
+			t.Errorf("open %q must be refused", bad)
+		}
+	}
+	if len(opened) != 5 {
+		t.Errorf("opened %q", opened)
+	}
+	png := filepath.Join(t.TempDir(), "a.png")
+	_ = os.WriteFile(png, append([]byte("\x89PNG\r\n\x1a\n"), 0), 0o600)
+	if _, err := setClipboard("hello", ""); err != nil {
+		t.Error(err)
+	}
+	if _, err := setClipboard("", png); err != nil {
+		t.Error(err)
+	}
+	if _, err := setClipboard("", file); err == nil {
+		t.Error("a text file copied as an image")
+	}
+	if _, err := setClipboard("a", png); err == nil {
+		t.Error("text and image at once")
+	}
+	if !slices.Equal(copied, []string{"text/plain;charset=utf-8 hell", "image/png \x89PNG"}) {
+		t.Errorf("copied %q", copied)
 	}
 }

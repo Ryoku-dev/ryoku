@@ -781,12 +781,27 @@ func handleVoice(ctx context.Context, heard string, askRyoni bool) voiceResult {
 	}
 	ownerSpeaking = true
 	defer func() { ownerSpeaking = false }()
+	live := taskLive()
+	if live {
+		if reply, handled, err := taskVoice(ctx, heard); handled {
+			result.Operation = "ryoni.computer-control"
+			result.OK, result.Reply = err == nil, reply
+			if err != nil {
+				result.Reply = sentence(err.Error())
+			}
+			return result
+		}
+	}
 	run := &voiceRun{client: wm.Open()}
 	if steps := voiceSteps(heard); steps != nil {
 		return runVoiceSteps(ctx, run, result, steps)
 	}
 	rule, m, ok := findVoiceRule(heard)
 	if ok && rule.run == nil {
+		// while a task works, what the owner tells Ryoni steers it
+		if live {
+			return computerAnswer(ctx, result, m[1])
+		}
 		return ryoniAnswer(ctx, result, m[1])
 	}
 	if ok && askRyoni && voiceTask(heard, rule) {
@@ -807,6 +822,11 @@ func handleVoice(ctx context.Context, heard string, askRyoni bool) voiceResult {
 			return result
 		}
 		result.OK, result.Reply, result.Done = true, reply, rule.ends
+		return result
+	}
+	// "hold on" or "keep going" with no job running must not start one
+	if !live && taskWord(heard) {
+		result.Reply = "I'm not working on anything right now."
 		return result
 	}
 	if askRyoni {
@@ -834,17 +854,37 @@ func voiceSteps(heard string) []string {
 		}
 	}
 	for _, part := range parts {
-		if rule, _, ok := findVoiceRule(part); !ok || rule.run == nil {
+		// a part long enough to be a job of its own makes the whole a job
+		if rule, _, ok := findVoiceRule(part); !ok || rule.run == nil || longAsk(part, rule) {
 			return nil
 		}
 	}
 	return parts
 }
 
-// voiceTask is a chained sentence that is not all commands, which a rule
-// would otherwise take whole as an app, window or button name.
+// voiceTask is a job for the agent that a rule would otherwise take whole:
+// a chained sentence read as an app, window or button name, or a long ask
+// that starts like a command ("find the GitHub pages of ... and tell me ...",
+// which typed itself into the find bar). "type" is always dictation.
 func voiceTask(heard string, rule voiceRule) bool {
-	return rule.free && voiceJoin.MatchString(heard) && !keepsAnd(heard)
+	return longAsk(heard, rule) || (rule.free && voiceJoin.MatchString(heard) && (!keepsAnd(heard) || len(strings.Fields(heard)) >= 8) && !dictation(heard))
+}
+
+// longAsk: more words than one command takes, whatever joins them
+func longAsk(heard string, rule voiceRule) bool {
+	n := len(strings.Fields(normalizeSpeech(heard, false)))
+	if !rule.free || dictation(heard) {
+		return false
+	}
+	if keepsAnd(heard) {
+		return n >= 12
+	}
+	return n >= 8
+}
+
+func dictation(heard string) bool {
+	words := strings.Fields(normalizeSpeech(heard, false))
+	return len(words) == 0 || words[0] == "type"
 }
 
 // keepsAnd: text, a song or a button name may hold "and" ("Save and Close")
@@ -1080,7 +1120,7 @@ var (
 // which looks, clicks, types and scrolls until it is done. A Ryoni without
 // that agent gets the request as a question, as before.
 func computerAnswer(ctx context.Context, result voiceResult, request string) voiceResult {
-	done, err := ryoniCall(ctx, map[string]string{"op": "computer-task", "text": request})
+	done, err := ryoniCall(ctx, map[string]any{"op": "computer-task", "text": request, "wait": 10000})
 	if err != nil && (strings.Contains(err.Error(), "Unknown Ryoni operation") || errors.Is(err, errNoRyoni)) {
 		return ryoniAnswer(ctx, result, request)
 	}
@@ -1090,6 +1130,14 @@ func computerAnswer(ctx context.Context, result voiceResult, request string) voi
 		return result
 	}
 	task, _ := done["computerTask"].(map[string]any)
+	// the task carries on in the background and shows its progress itself
+	if state, _ := task["state"].(string); state == "working" || state == "paused" {
+		result.OK, result.Reply = true, "On it."
+		if steered, _ := task["steered"].(bool); steered {
+			result.Reply = "Got it."
+		}
+		return result
+	}
 	reply, _ := task["reply"].(string)
 	result.OK, result.Reply = reply != "", strings.TrimSpace(cmp.Or(reply, "Ryoni finished without saying what it did."))
 	return result
@@ -1303,4 +1351,58 @@ func runVoice(args []string, out io.Writer) error {
 	}
 	_, err := fmt.Fprintln(out, result.Reply)
 	return err
+}
+
+// taskLive says whether Ryoni's computer task is working or paused, from the
+// file its engine keeps current.
+func taskLive() bool {
+	dir, err := agentRuntime()
+	if err != nil {
+		return false
+	}
+	var task struct {
+		State string `json:"state"`
+	}
+	body, err := os.ReadFile(filepath.Join(dir, "task.json"))
+	return err == nil && json.Unmarshal(body, &task) == nil && (task.State == "working" || task.State == "paused")
+}
+
+// While a task is live these words control it instead of the music or
+// the conversation.
+var taskWords = []struct {
+	pattern *regexp.Regexp
+	action  string
+	reply   string
+}{
+	{regexp.MustCompile(`^(?:stop|pause|hold on|wait|stop that)$`), "pause", "Paused."},
+	{regexp.MustCompile(`^(?:cancel|never ?mind|forget it|stop (?:the )?task)$`), "cancel", "Cancelled."},
+	{regexp.MustCompile(`^(?:continue|resume|keep going|go on|carry on)$`), "resume", "Carrying on."},
+}
+
+func taskWord(heard string) bool {
+	words := normalizeSpeech(heard, true)
+	return slices.ContainsFunc(taskWords, func(w struct {
+		pattern *regexp.Regexp
+		action  string
+		reply   string
+	}) bool {
+		return w.pattern.MatchString(words)
+	})
+}
+
+// taskVoice runs a control word on the live task. A Ryoni without the op
+// leaves the words to the usual rules.
+func taskVoice(ctx context.Context, heard string) (string, bool, error) {
+	words := normalizeSpeech(heard, true)
+	for _, w := range taskWords {
+		if !w.pattern.MatchString(words) {
+			continue
+		}
+		_, err := ryoniCall(ctx, map[string]string{"op": "computer-control", "action": w.action})
+		if err != nil && oldOrNoRyoni(err) {
+			return "", false, nil
+		}
+		return w.reply, true, err
+	}
+	return "", false, nil
 }

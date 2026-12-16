@@ -9,6 +9,7 @@ import Ryoku.Ui
 import Ryoku.Blobs
 import Ryoku.Ui.Singletons
 import "shellcontrols.js" as Controls
+import "handwriting.js" as Hand
 
 // Voice Control's "show numbers" and "show grid". `ryoku agent voice` sends
 // the marks in output-local logical pixels; each is drawn as a keycap, on the
@@ -21,9 +22,12 @@ Scope {
     // where "show numbers" looks for the shell's own windows: the shell body
     property QtObject scanRoot: null
 
-    // an agent's notes, as Skydive draws them: circles, arrows, underlines and
-    // words over the screen, added one by one, gone after 20 s or on request
-    property var notes: null
+    // an agent's notes: circles, boxes, arrows, numbered
+    // steps, pen strokes and handwriting over the screen, added one by one, gone
+    // after 20 s (60 s for steps and writing) or on request. A ListModel, so a
+    // new note leaves the ones already drawn alone instead of redrawing them.
+    property string notesOutput: ""
+    ListModel { id: notesModel }
 
     BusIpcHandler {
         target: "voicemarks"
@@ -31,11 +35,14 @@ Scope {
         function hide(): void { root.marks = null; }
         function draw(json: string): void {
             const note = JSON.parse(json);
-            const kept = root.notes?.output === note.output ? root.notes.items : [];
-            root.notes = { output: note.output, items: kept.concat([note]) };
-            notesTimer.restart();
+            if (note.output !== root.notesOutput)
+                notesModel.clear();
+            root.notesOutput = note.output;
+            const life = note.kind === "write" || note.kind === "step" ? 60000 : 20000;
+            notesModel.append({ json: json, until: Date.now() + life });
+            root.expire();
         }
-        function erase(): void { root.notes = null; }
+        function erase(): void { notesModel.clear(); }
         // the shell's own clickable parts on an output, as [[x, y, w, h], ...]
         // in output-local pixels: the bar, quick settings and the dock are no
         // app's windows, so the accessibility snapshot never lists them
@@ -116,10 +123,24 @@ Scope {
         return false;
     }
 
+    function expire(): void {
+        const now = Date.now();
+        let next = Infinity;
+        for (let i = notesModel.count - 1; i >= 0; i--) {
+            const until = notesModel.get(i).until;
+            if (until <= now)
+                notesModel.remove(i);
+            else
+                next = Math.min(next, until);
+        }
+        if (next < Infinity) {
+            notesTimer.interval = Math.max(1, next - now);
+            notesTimer.restart();
+        }
+    }
     Timer {
         id: notesTimer
-        interval: 20000
-        onTriggered: root.notes = null
+        onTriggered: root.expire()
     }
 
     // A hand-drawn loop around a box: it starts at the upper left, sweeps a
@@ -145,23 +166,67 @@ Scope {
 
     // an arrow from up and to the left that stops short of the box's corner
     function arrow(w: real, h: real): var {
-        const tip = Qt.point(-6, -6), tail = Qt.point(-96, -72);
-        const pts = [];
+        return root.curveArrow(Qt.point(-96, -72), Qt.point(-6, -6), 10);
+    }
+
+    // a line from a to b that bows `bow` px to its left, with an open head at b
+    function curveArrow(a: point, b: point, bow: real): var {
+        const dx = b.x - a.x, dy = b.y - a.y, d = Math.max(1, Math.hypot(dx, dy));
+        const nx = dy / d, ny = -dx / d, pts = [];
         for (let i = 0; i <= 16; i++) {
-            const f = i / 16;
-            pts.push(Qt.point(tail.x + (tip.x - tail.x) * f, tail.y + (tip.y - tail.y) * f - Math.sin(f * Math.PI) * 10));
+            const f = i / 16, out = Math.sin(f * Math.PI) * bow;
+            pts.push(Qt.point(a.x + dx * f + nx * out, a.y + dy * f + ny * out));
         }
-        return pts.concat([Qt.point(tip.x - 18, tip.y - 2), tip, Qt.point(tip.x - 4, tip.y - 18)]);
+        const end = pts[15], ex = b.x - end.x, ey = b.y - end.y, el = Math.max(1, Math.hypot(ex, ey));
+        const head = turn => {
+            const c = Math.cos(turn), s = Math.sin(turn);
+            return Qt.point(b.x - (ex * c - ey * s) / el * 17, b.y - (ex * s + ey * c) / el * 17);
+        };
+        return pts.concat([head(0.5), b, head(-0.5)]);
+    }
+
+    // a box drawn by hand: a squarish loop that starts at the upper left,
+    // wobbles a little and runs past its start, drifting outward
+    function box(w: real, h: real): var {
+        const a = w / 2 + 8, b = h / 2 + 8, phase = Math.random() * 6, pts = [];
+        for (let i = 0; i <= 72; i++) {
+            const t = -2.6 + i / 72 * Math.PI * 2.05;
+            const c = Math.cos(t), s = Math.sin(t);
+            const grow = 1 + 0.02 * i / 72 + 0.01 * Math.sin(i * 0.7 + phase);
+            pts.push(Qt.point(w / 2 + Math.sign(c) * Math.pow(Math.abs(c), 0.25) * a * grow,
+                h / 2 + Math.sign(s) * Math.pow(Math.abs(s), 0.25) * b * grow));
+        }
+        return pts;
+    }
+
+    // a step's badge sits up and to the left of its box, or on the other
+    // side when the box is too near the screen's left or top edge
+    function stepBadge(m: var): point {
+        return Qt.point(m.x > 170 ? -150 : m.w + 60, m.y > 140 ? -92 : m.h + 92);
+    }
+    function stepArrow(m: var): var {
+        const c = root.stepBadge(m);
+        const tip = Qt.point(c.x < 0 ? -6 : m.w + 6, c.y < 0 ? -6 : m.h + 6);
+        // it leaves the badge from below (or above), clear of the words beside it
+        const from = Qt.point(c.x, c.y + (c.y < 0 ? 22 : -22));
+        return root.curveArrow(from, tip, (tip.x > from.x) === (tip.y > from.y) ? -22 : 22);
+    }
+
+    function inkLength(pts: var): real {
+        let n = 0;
+        for (let i = 1; i < pts.length; i++)
+            n += Math.hypot(pts[i].x - pts[i - 1].x, pts[i].y - pts[i - 1].y);
+        return n;
     }
 
     LazyLoader {
-        active: root.notes !== null
+        active: notesModel.count > 0
         PanelWindow {
             id: notesWin
 
             readonly property real s: Tokens.uiScaleFor(screen ? screen.name : "")
 
-            screen: Quickshell.screens.find(scr => scr.name === root.notes?.output) || Quickshell.screens[0]
+            screen: Quickshell.screens.find(scr => scr.name === root.notesOutput) || Quickshell.screens[0]
             color: "transparent"
             anchors { top: true; bottom: true; left: true; right: true }
             exclusionMode: ExclusionMode.Ignore
@@ -171,18 +236,42 @@ Scope {
             mask: Region {}
 
             Repeater {
-                model: root.notes?.items ?? []
+                model: notesModel
                 delegate: Item {
                     id: note
-                    required property var modelData
-                    x: modelData.x
-                    y: modelData.y
-                    width: modelData.w
-                    height: modelData.h
+                    required property string json
+                    readonly property var m: JSON.parse(json)
+                    readonly property string kind: m.kind ?? "underline"
+                    // pen points are output-local; the rest are relative to the box
+                    readonly property var ink: kind === "pen" ? (m.points ?? []).map(p => Qt.point(p[0] - x, p[1] - y))
+                        : kind === "circle" ? root.loop(width, height)
+                        : kind === "box" ? root.box(width, height)
+                        : kind === "arrow" ? root.arrow(width, height)
+                        : kind === "step" ? root.stepArrow(m)
+                        : root.underline(width, height)
+                    // a pen stroke goes at the speed of a hand, about 900 px a second
+                    readonly property int inkMs: kind === "pen"
+                        ? Math.max(250, Math.min(4000, root.inkLength(ink) / 900 * 1000)) : 520
+                    readonly property var hand: kind === "write"
+                        ? Hand.layout(m.text ?? "", m.size > 0 ? m.size : 26, m.w ?? 0) : null
+                    x: m.x ?? 0
+                    y: m.y ?? 0
+                    width: m.w ?? 0
+                    height: m.h ?? 0
 
                     Shape {
-                        visible: note.modelData.kind !== "note"
+                        visible: note.kind !== "note" && note.kind !== "write"
                         preferredRendererType: Shape.CurveRenderer
+                        // a soft edge under the ink, so it reads on light and dark alike
+                        ShapePath {
+                            strokeColor: Qt.alpha(L.Lithic.paint("menu"), 0.5)
+                            strokeWidth: stroke.strokeWidth + 2 * notesWin.s
+                            fillColor: "transparent"
+                            capStyle: ShapePath.RoundCap
+                            joinStyle: ShapePath.RoundJoin
+                            trim.end: stroke.trim.end
+                            PathPolyline { path: note.ink }
+                        }
                         ShapePath {
                             id: stroke
                             strokeColor: L.Lithic.paint("focus")
@@ -191,11 +280,7 @@ Scope {
                             capStyle: ShapePath.RoundCap
                             joinStyle: ShapePath.RoundJoin
                             trim.end: 0
-                            PathPolyline {
-                                path: note.modelData.kind === "circle" ? root.loop(note.width, note.height)
-                                    : note.modelData.kind === "arrow" ? root.arrow(note.width, note.height)
-                                    : root.underline(note.width, note.height)
-                            }
+                            PathPolyline { path: note.ink }
                         }
                         NumberAnimation on opacity { from: 0; to: 1; duration: L.Lithic.duration(120) }
                         Component.onCompleted: drawOn.start()
@@ -204,15 +289,96 @@ Scope {
                             target: stroke.trim
                             property: "end"
                             to: 1
-                            duration: L.Lithic.duration(520)
-                            easing.type: Easing.OutCubic
+                            duration: L.Lithic.duration(note.inkMs)
+                            easing.type: note.kind === "pen" ? Easing.InOutSine : Easing.OutCubic
+                        }
+                    }
+
+                    // handwriting: every glyph stroke in one path, so a linear
+                    // trim writes them in order at an even hand speed
+                    Shape {
+                        visible: note.hand !== null
+                        preferredRendererType: Shape.CurveRenderer
+                        ShapePath {
+                            strokeColor: Qt.alpha(L.Lithic.paint("menu"), 0.5)
+                            strokeWidth: pen.strokeWidth + 2 * notesWin.s
+                            fillColor: "transparent"
+                            capStyle: ShapePath.RoundCap
+                            joinStyle: ShapePath.RoundJoin
+                            trim.end: pen.trim.end
+                            PathMultiline { paths: penLines.paths }
+                        }
+                        ShapePath {
+                            id: pen
+                            strokeColor: L.Lithic.paint("focus")
+                            strokeWidth: Math.max(2.5, (note.m.size > 0 ? note.m.size : 26) / 8) * notesWin.s
+                            fillColor: "transparent"
+                            capStyle: ShapePath.RoundCap
+                            joinStyle: ShapePath.RoundJoin
+                            trim.end: 0
+                            PathMultiline {
+                                id: penLines
+                                paths: note.hand ? note.hand.strokes.map(st => st.map(p => Qt.point(p[0], p[1]))) : []
+                            }
+                        }
+                        Component.onCompleted: if (note.hand) writeOn.start()
+                        NumberAnimation {
+                            id: writeOn
+                            target: pen.trim
+                            property: "end"
+                            to: 1
+                            duration: L.Lithic.duration(Math.max(250, Math.min(8000, (note.hand?.length ?? 0) / 900 * 1000)))
+                        }
+                    }
+
+                    // a step's number, with its words beside it
+                    Row {
+                        visible: note.kind === "step"
+                        x: root.stepBadge(note.m).x - height * notesWin.s / 2
+                        y: root.stepBadge(note.m).y - height * notesWin.s / 2
+                        spacing: L.LithicTokens.space.s2
+                        scale: notesWin.s
+                        transformOrigin: Item.TopLeft
+                        L.CutRect {
+                            width: Math.max(height, num.implicitWidth + L.LithicTokens.space.s2 * 2)
+                            height: num.implicitHeight + L.LithicTokens.space.s1 * 2
+                            part: "badge"
+                            fill: L.Lithic.paint("menu")
+                            strokeColor: L.Lithic.paint("focus")
+                            strokeWidth: 2
+                            L.Label {
+                                id: num
+                                anchors.centerIn: parent
+                                text: note.m.n ?? ""
+                                typeRole: "label"
+                                ink: L.Lithic.paint("focus")
+                            }
+                        }
+                        L.CutRect {
+                            visible: (note.m.text ?? "") !== ""
+                            width: stepWords.implicitWidth + L.LithicTokens.space.s3 * 2
+                            height: stepWords.implicitHeight + L.LithicTokens.space.s2 * 2
+                            anchors.verticalCenter: parent.verticalCenter
+                            part: "menu"
+                            fill: L.Lithic.paint("menu")
+                            strokeColor: L.Lithic.paint("focus")
+                            strokeWidth: 1
+                            L.Label {
+                                id: stepWords
+                                anchors.centerIn: parent
+                                width: Math.min(implicitWidth, 320)
+                                wrapMode: Text.Wrap
+                                text: note.m.text ?? ""
+                                typeRole: "body"
+                                inkRole: "fg"
+                            }
                         }
                     }
 
                     // words go under the box, or at the point when there is none
                     L.CutRect {
-                        visible: (note.modelData.text ?? "") !== ""
-                        y: note.height + (note.modelData.kind === "underline" ? 16 : 10)
+                        visible: (note.m.text ?? "") !== "" && ["step", "write", "pen"].indexOf(note.kind) < 0
+                        y: note.height + (note.kind === "underline" ? 16 : 10)
                         width: words.implicitWidth + L.LithicTokens.space.s3 * 2
                         height: words.implicitHeight + L.LithicTokens.space.s2 * 2
                         scale: notesWin.s
@@ -227,7 +393,7 @@ Scope {
                             anchors.centerIn: parent
                             width: Math.min(implicitWidth, 360)
                             wrapMode: Text.Wrap
-                            text: note.modelData.text ?? ""
+                            text: note.m.text ?? ""
                             typeRole: "body"
                             inkRole: "fg"
                         }

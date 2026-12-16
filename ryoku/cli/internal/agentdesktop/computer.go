@@ -382,6 +382,12 @@ type pointerSession struct {
 	client *wlClient
 	shot   capture
 	layout [4]int // the bounding box of every output
+	// the agent pointer's last point in global logical pixels, if known
+	at    [2]int
+	known bool
+	moved bool
+	// what the shell's cursor says, when the caller knows better than "Click"
+	label string
 }
 
 func openPointerSession(ctx context.Context, client *wm.Client) (*pointerSession, error) {
@@ -403,6 +409,7 @@ func openPointerSession(ctx context.Context, client *wm.Client) (*pointerSession
 	if session.client, err = openPointer(); err != nil {
 		return nil, err
 	}
+	session.at, session.known = agentPoint()
 	return session, nil
 }
 
@@ -425,13 +432,68 @@ func layoutBox(outputs []wm.Output) [4]int {
 	return box
 }
 
-func (p *pointerSession) move(x, y int) error {
+// global maps an image point to global logical pixels.
+func (p *pointerSession) global(x, y int) ([2]int, error) {
 	if x < 0 || y < 0 || x >= p.shot.ImageWidth || y >= p.shot.ImageHeight {
-		return fmt.Errorf("(%d, %d) is outside the %dx%d screenshot", x, y, p.shot.ImageWidth, p.shot.ImageHeight)
+		return [2]int{}, fmt.Errorf("(%d, %d) is outside the %dx%d screenshot", x, y, p.shot.ImageWidth, p.shot.ImageHeight)
 	}
 	lx, ly := p.shot.logical(x, y)
+	return [2]int{p.shot.X + lx, p.shot.Y + ly}, nil
+}
+
+func (p *pointerSession) warp(at [2]int) error {
 	l := p.layout
-	return p.client.moveAbsolute(uint32(p.shot.X+lx-l[0]), uint32(p.shot.Y+ly-l[1]), uint32(l[2]-l[0]), uint32(l[3]-l[1]))
+	p.at, p.known, p.moved = at, true, true
+	return p.client.moveAbsolute(uint32(at[0]-l[0]), uint32(at[1]-l[1]), uint32(l[2]-l[0]), uint32(l[3]-l[1]))
+}
+
+func (p *pointerSession) move(x, y int) error {
+	at, err := p.global(x, y)
+	if err != nil {
+		return err
+	}
+	return p.warp(at)
+}
+
+// glide moves to an image point along glidePath from where the agent left
+// the pointer; with no such point it jumps.
+func (p *pointerSession) glide(x, y int) error {
+	to, err := p.global(x, y)
+	if err != nil {
+		return err
+	}
+	l := p.layout
+	if !p.known || p.at[0] < l[0] || p.at[1] < l[1] || p.at[0] >= l[2] || p.at[1] >= l[3] {
+		return p.warp(to)
+	}
+	path := glidePath(p.at, to)
+	for i, at := range path {
+		if err := p.warp(at); err != nil {
+			return err
+		}
+		if i < len(path)-1 {
+			time.Sleep(glideTime / glideSteps)
+			if err := inputHeld(); err != nil {
+				return err
+			}
+		}
+	}
+	return nil
+}
+
+// show puts the shell's agent cursor on an image point.
+func (p *pointerSession) show(x, y int, action, label string) {
+	lx, ly := p.shot.logical(x, y)
+	showCursor(cursorEvent{Output: p.shot.Output, X: lx, Y: ly, Action: action, Label: cmp.Or(p.label, label)})
+}
+
+// hover shows the cursor and glides there, to open a menu or a tooltip.
+func (p *pointerSession) hover(x, y int) error {
+	p.show(x, y, "move", "")
+	if err := p.glide(x, y); err != nil {
+		return err
+	}
+	return p.client.roundtrip()
 }
 
 // settle lets the compositor deliver the pointer's enter and motion before
@@ -466,7 +528,17 @@ func (p *pointerSession) click(x, y int, button string, count int, modifiers []s
 	if count < 1 || count > 3 {
 		return errors.New("click count must be 1, 2 or 3")
 	}
-	if err := p.move(x, y); err != nil {
+	action, label := "click", "Click"
+	switch {
+	case button == "right":
+		action, label = "right", "Right-click"
+	case button == "middle" || button == "wheel":
+		label = "Middle-click"
+	case count > 1:
+		action, label = "double", "Double-click"
+	}
+	p.show(x, y, action, label)
+	if err := p.glide(x, y); err != nil {
 		return err
 	}
 	if err := p.settle(120 * time.Millisecond); err != nil {
@@ -499,7 +571,8 @@ func (p *pointerSession) drag(path [][2]int) error {
 	if len(path) < 2 {
 		return errors.New("a drag needs at least two points")
 	}
-	if err := p.move(path[0][0], path[0][1]); err != nil {
+	p.show(path[0][0], path[0][1], "move", "Drag")
+	if err := p.glide(path[0][0], path[0][1]); err != nil {
 		return err
 	}
 	if err := p.settle(120 * time.Millisecond); err != nil {
@@ -510,14 +583,19 @@ func (p *pointerSession) drag(path [][2]int) error {
 	}
 	for i := 1; i < len(path); i++ {
 		from, to := path[i-1], path[i]
+		p.show(to[0], to[1], "drag", "Drag")
 		for step := 1; step <= 8; step++ {
 			x := from[0] + (to[0]-from[0])*step/8
 			y := from[1] + (to[1]-from[1])*step/8
-			if err := p.move(x, y); err != nil {
+			err := p.move(x, y)
+			if err == nil {
+				time.Sleep(12 * time.Millisecond)
+				err = inputHeld()
+			}
+			if err != nil {
 				_ = p.client.button(btnLeft, false)
 				return err
 			}
-			time.Sleep(12 * time.Millisecond)
 		}
 	}
 	if err := p.client.button(btnLeft, false); err != nil {
@@ -528,7 +606,8 @@ func (p *pointerSession) drag(path [][2]int) error {
 
 // scroll turns wheel notches at an image point; dy > 0 scrolls down.
 func (p *pointerSession) scroll(x, y, dx, dy int) error {
-	if err := p.move(x, y); err != nil {
+	p.show(x, y, "scroll", "Scroll")
+	if err := p.glide(x, y); err != nil {
 		return err
 	}
 	if err := p.settle(120 * time.Millisecond); err != nil {
@@ -547,7 +626,12 @@ func (p *pointerSession) scroll(x, y, dx, dy int) error {
 	return p.client.roundtrip()
 }
 
-func (p *pointerSession) close() { p.client.close() }
+func (p *pointerSession) close() {
+	if p.moved {
+		saveAgentPoint(p.at)
+	}
+	p.client.close()
+}
 
 func scrollDelta(direction string, amount int) (int, int, error) {
 	if amount < 1 || amount > 50 {
@@ -594,9 +678,7 @@ func pointerAction(ctx context.Context, verb string, argv []string) (string, err
 		}
 		switch verb {
 		case "move":
-			if err = session.move(xy[0], xy[1]); err == nil {
-				err = session.client.roundtrip()
-			}
+			err = session.hover(xy[0], xy[1])
 		case "right-click":
 			err = session.click(xy[0], xy[1], "right", 1, nil)
 		case "middle-click":
@@ -697,10 +779,12 @@ func zoomScreen(ctx context.Context, argv []string) (string, error) {
 }
 
 func runKey(ctx context.Context, argv []string) (string, error) {
+	showAtCursor("key", argv[0])
 	return "pressed " + argv[0], pressKey(ctx, argv[0], 1)
 }
 
 func runType(ctx context.Context, argv []string) (string, error) {
+	showAtCursor("type", clip(argv[0], 30))
 	return "typed", typeText(ctx, argv[0])
 }
 

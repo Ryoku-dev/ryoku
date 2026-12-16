@@ -1,6 +1,7 @@
 package agentdesktop
 
 import (
+	"cmp"
 	"context"
 	"encoding/json"
 	"errors"
@@ -75,6 +76,7 @@ type uiElement struct {
 type uiRef struct {
 	Bus  string          `json:"bus"`
 	Path dbus.ObjectPath `json:"path"`
+	Name string          `json:"name,omitempty"`
 	Box  []int           `json:"box,omitempty"`
 	// x, y, width and height in global logical pixels, for voice marks
 	Area []int `json:"area,omitempty"`
@@ -342,7 +344,7 @@ func snapshotUI(ctx context.Context, client *wm.Client, windowID string) (uiSnap
 				}
 			}
 			snap.Elements = append(snap.Elements, el)
-			snap.Refs[el.Ref] = uiRef{Bus: node.bus, Path: node.path, Box: el.Box, Area: area}
+			snap.Refs[el.Ref] = uiRef{Bus: node.bus, Path: node.path, Name: el.Name, Box: el.Box, Area: area}
 		}
 		for _, child := range node.children(ctx) {
 			walk(child, depth+1)
@@ -469,6 +471,7 @@ func actOnElement(ctx context.Context, verb, ref, value string) (string, error) 
 	if err := node.call(ctx, atspiAccessible, "GetRoleName", &role); err != nil {
 		return "", fmt.Errorf("%s is gone from the app. Read the app again", ref)
 	}
+	showRef(verb, ref, target)
 	switch verb {
 	case "focus":
 		var ok bool
@@ -535,6 +538,18 @@ func actOnElement(ctx context.Context, verb, ref, value string) (string, error) 
 	return "", fmt.Errorf("%s (%s) has no action to run. Click it on the screenshot instead", ref, role)
 }
 
+// showRef puts the shell's agent cursor on the control an accessibility
+// action is about to use, which moves no real pointer.
+func showRef(verb, ref string, target uiRef) {
+	action := map[string]string{"click": "click", "focus": "move", "set": "type"}[verb]
+	shot, err := lastCapture()
+	if action == "" || len(target.Box) != 4 || err != nil {
+		return
+	}
+	x, y := shot.logical(target.Box[0]+target.Box[2]/2, target.Box[1]+target.Box[3]/2)
+	showCursor(cursorEvent{Output: shot.Output, X: x, Y: y, Action: action, Label: cmp.Or(target.Name, ref)})
+}
+
 // clickScreenText clicks the middle of an element's box, for text read from
 // the screen and for controls with no action of their own.
 func clickScreenText(ctx context.Context, verb, ref string, target uiRef) (string, error) {
@@ -546,5 +561,6 @@ func clickScreenText(ctx context.Context, verb, ref string, target uiRef) (strin
 		return "", err
 	}
 	defer session.close()
+	session.label = cmp.Or(target.Name, ref)
 	return "clicked the middle of " + ref, session.click(target.Box[0]+target.Box[2]/2, target.Box[1]+target.Box[3]/2, "left", 1, nil)
 }

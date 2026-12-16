@@ -244,6 +244,7 @@ Scope {
         WakeMark {}
     }
     VoiceMarks { scanRoot: root }
+    AgentPresence {}
 
 
     // The administrator password card: the selected polkit contribution, else

@@ -46,7 +46,7 @@ func readScreenText(ctx context.Context, client *wm.Client, window wm.Window, sn
 		}
 		ref := "e" + strconv.Itoa(len(snap.Elements)+1)
 		snap.Elements = append(snap.Elements, uiElement{Ref: ref, Role: "screen text", Name: line.text, Box: b})
-		snap.Refs[ref] = uiRef{Box: b, Area: []int{shot.X + logical(b[0]), shot.Y + logical(b[1]), logical(b[2]), logical(b[3])}}
+		snap.Refs[ref] = uiRef{Name: line.text, Box: b, Area: []int{shot.X + logical(b[0]), shot.Y + logical(b[1]), logical(b[2]), logical(b[3])}}
 	}
 	if len(snap.Elements) == 0 {
 		return false

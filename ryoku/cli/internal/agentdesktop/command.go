@@ -47,6 +47,7 @@ func Run(args []string, out io.Writer) error {
 			"       ryoku agent setup <harness> [--write] register the MCP server with an agent\n"+
 			"       ryoku agent config get|set computer-use|web-apps|terminals [true|false]\n"+
 			"       ryoku agent stop|resume               take the mouse and keyboard back, or hand them over again\n"+
+			"       ryoku agent task pause|resume|cancel|status  control Ryoni's computer task\n"+
 			"       ryoku agent voice [--json] <words>    run a spoken command\n"+
 			"       ryoku agent head start|stop|freeze|go|recalibrate  move the pointer with your head\n"+
 			"       ryoku agent key set|clear|status typesafe [--ask]  keep a TypeSafe Jev key in the keyring\n"+
@@ -62,9 +63,28 @@ func Run(args []string, out io.Writer) error {
 	case "config":
 		return runConfig(args[1:])
 	case "stop":
-		return stopComputerUse()
+		if err := stopComputerUse(); err != nil {
+			return err
+		}
+		// pause the task now, not at its next refused action, so the pill answers at once
+		if taskLive() {
+			_, _ = taskControl("pause")
+		}
+		return nil
 	case "resume":
-		return resumeComputerUse()
+		if err := resumeComputerUse(); err != nil {
+			return err
+		}
+		// the task paused when the owner stopped it carries on too
+		if !taskLive() {
+			return nil
+		}
+		if _, err := taskControl("resume"); err != nil && !oldOrNoRyoni(err) {
+			fmt.Fprintln(os.Stderr, "Ryoni's task did not resume:", err)
+		}
+		return nil
+	case "task":
+		return runTask(args[1:], out)
 	case "voice":
 		return runVoice(args[1:], out)
 	case "head":
@@ -248,4 +268,40 @@ func executeCommand(ctx context.Context, program string, args []string, label st
 		}
 	}
 	return strings.TrimSpace(string(output)), err
+}
+
+// taskControl runs computer-control, or computer-status for "status", on
+// Ryoni's engine and returns its computerTask.
+func taskControl(action string) (any, error) {
+	ctx, cancel := context.WithTimeout(context.Background(), 15*time.Second)
+	defer cancel()
+	body := map[string]string{"op": "computer-control", "action": action}
+	if action == "status" {
+		body = map[string]string{"op": "computer-status"}
+	}
+	reply, err := ryoniCall(ctx, body)
+	if err != nil {
+		return nil, err
+	}
+	return reply["computerTask"], nil
+}
+
+func oldOrNoRyoni(err error) bool {
+	return errors.Is(err, errNoRyoni) || strings.Contains(err.Error(), "Unknown Ryoni operation")
+}
+
+func runTask(args []string, out io.Writer) error {
+	if len(args) != 1 || !slices.Contains([]string{"pause", "resume", "cancel", "status"}, args[0]) {
+		return errors.New("use ryoku agent task pause|resume|cancel|status")
+	}
+	task, err := taskControl(args[0])
+	if errors.Is(err, errNoRyoni) {
+		return errors.New("Ryoni is not installed")
+	}
+	if err != nil {
+		return err
+	}
+	encoder := json.NewEncoder(out)
+	encoder.SetEscapeHTML(false)
+	return encoder.Encode(task)
 }

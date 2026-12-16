@@ -79,6 +79,12 @@ ShellRoot {
         { n: 1, x: 40, y: 40, w: 120, h: 40 }, { n: 12, x: 180, y: 40, w: 160, h: 40 }, { n: 104, x: 40, y: 120, w: 24, h: 24 }] }) } }
     Component { id: voiceGrid; VoiceMarks { marks: ({ output: "", grid: true, marks: [1, 2, 3, 4, 5, 6, 7, 8, 9].map(n => (
         { n: n, x: ((n - 1) % 3) * 480, y: Math.floor((n - 1) / 3) * 300, w: 480, h: 300 })) }) } }
+    Component { id: agentWorking; AgentPresence { Component.onCompleted: {
+        setStatus({ state: "working", title: "Post about Ryoni on X", detail: "Typing the post" });
+        cursor({ output: "", x: 300, y: 200, action: "click", label: "Click" }); } } }
+    Component { id: agentPaused; AgentPresence { Component.onCompleted: setStatus({ state: "paused",
+        title: "Check my YouTube Studio and make a spreadsheet of the best videos with new ideas",
+        detail: "Paused. Say keep going, or tell me what to change." }) } }
     Component { id: osdVolume; Level {} }
     Component { id: osdLayout; Level { kind: "keyboard"; words: "English (US, international)"; icon: "input-keyboard" } }
     Component {
@@ -209,6 +215,7 @@ ShellRoot {
         { name: "wake-mark", component: wakeMark, least: 1,
             prepare: () => Dictation.frame = { state: "recording", action: "wake", wake: "computer" } },
         { name: "voice-numbers", component: voiceNumbers }, { name: "voice-grid", component: voiceGrid },
+        { name: "agent-working", component: agentWorking }, { name: "agent-paused", component: agentPaused },
         { name: "osd-volume", component: osdVolume, least: 1 }, { name: "osd-layout", component: osdLayout, least: 1 },
         { name: "notifications", component: notes }, { name: "desktop-menu", component: desktopMenu },
         { name: "inspector", component: inspector }, { name: "inspector-music", component: inspectorMusic },
