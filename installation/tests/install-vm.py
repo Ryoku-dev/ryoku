@@ -270,6 +270,7 @@ def boot_installed(work, args, log_path):
                                    pexpect.TIMEOUT], timeout=wait)
             if result == 0:
                 print("install-vm: installed system reached ryoku-test login:")
+                check_memory_rules(child, work, args, log_path)
                 close_qemu(child)
                 return
             if result == 1:
@@ -299,6 +300,7 @@ def boot_installed(work, args, log_path):
                                    pexpect.TIMEOUT], timeout=wait)
             if result == 0:
                 print("install-vm: installed system reached ryoku-test login:")
+                check_memory_rules(child, work, args, log_path)
                 close_qemu(child)
                 return
             if result == 1:
@@ -310,6 +312,23 @@ def boot_installed(work, args, log_path):
     except (OSError, RuntimeError) as error:
         fail_installed_boot(child, log_path, work,
                             f"could not drive the installed boot: {error}")
+
+
+def check_memory_rules(child, work, args, log_path):
+    """Log in on the booted target: systemd-oomd runs and every parent grants
+    the session its 768M (system/memory), held without swap."""
+    child.sendline(args.user)
+    child.expect(r"Password:", timeout=60)
+    child.sendline("test")
+    child.sendline("bash -c 'echo MEM_$(systemctl is-active systemd-oomd)"
+                   "_$(systemctl show -p MemoryLow --value user.slice)"
+                   "_$(systemctl --user show -p MemorySwapMax --value session.slice)_END'")
+    i = child.expect([r"MEM_active_805306368_0_END", r"MEM_[^\s']*_END", pexpect.TIMEOUT],
+                     timeout=120)
+    if i != 0:
+        fail_installed_boot(child, log_path, work,
+                            f"memory rules not in effect: {child.after!r}")
+    print("install-vm: systemd-oomd active, session keeps 768M without swap")
 
 
 def fail(child, msg):
@@ -616,6 +635,12 @@ def main():
         child.expect(r"BACKEND_EXIT:0", timeout=120)
         child.expect(r"# ", timeout=60)
         print("install-vm: @@RYOKU_DONE, backend exit 0")
+        with open(log, errors="replace") as serial:
+            times = re.findall(r"^  time: (.+?) ([0-9.]+)s\r?$", serial.read(), re.M)
+        if not any(name == "ryoku_pacstrap" for name, _ in times):
+            fail(child, "the install log has no stage times")
+        for name, secs in sorted(times, key=lambda t: -float(t[1]))[:12]:
+            print(f"install-vm: stage {secs:>7}s  {name}")
         if args.dry:
             child.sendline("poweroff")
             child.expect(pexpect.EOF, timeout=120)
@@ -691,6 +716,16 @@ def main():
         ]:
             if "KBOK" not in sh(child, cmd):
                 missing.append("keymap: " + desc)
+        if "enabled" not in sh(child, "systemctl --root=/mnt2 is-enabled systemd-oomd 2>&1"):
+            missing.append("systemd-oomd not enabled (nothing stops one app freezing the desktop)")
+        if baked:
+            # The image's packages are read in place; a copy here is gigabytes
+            # written during the install and left on the user's disk.
+            cached = sh(child, f"mount -o subvol=@pkg {root_device} /mnt2/var/cache/pacman/pkg"
+                        " && echo CACHED_$(find /mnt2/var/cache/pacman/pkg -name '*.pkg.tar.*' | wc -l)_END")
+            if "CACHED_0_END" not in cached:
+                missing.append("offline install copied packages into /var/cache/pacman/pkg: "
+                               + cached.strip().splitlines()[-1])
         mimeapps = f"/mnt2/home/{args.user}/.config/mimeapps.list"
         app_choice_check = (
             f"grep -qx 'x-scheme-handler/http=chromium.desktop' {mimeapps}"
