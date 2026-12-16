@@ -47,7 +47,7 @@ var rows = [
       keywords: ["hotkey", "keybind", "shortcut", "super grave"], control: "link", link: "shortcuts" },
 
     { id: "vt-ask-ryoni", section: "control", label: "Ask Ryoni when Ryoku doesn't know a command",
-      detail: "Anything else you say goes to the Ryoni bot you last used, on the AI provider you already set up there",
+      detail: "Anything else you say becomes a task Ryoni does on your screen, with the model chosen in Ryoni Settings › Ryoku. With nothing else connected, it uses Ryoku Ember",
       keywords: ["ryoni", "assistant", "ai", "ask", "question", "provider", "fallback"],
       control: "toggle", bind: vt("askRyoni"), "default": true, when: controlling },
     { id: "vt-follow-up", section: "control", label: "Keep listening after an answer",
