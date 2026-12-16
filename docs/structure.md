@@ -417,7 +417,9 @@ DNF downgrades.
   `ryoku-edition-parity` package coverage gate, the delivery gates the
   workflows share (`ryoku-ci-gate` waits for every required check on a commit;
   `ryoku-channel-status` and `ryoku-checked-pointer` write a channel's
-  `status.json` and the testing `checked.json`), `ryoku-discord` (every
+  `status.json` and the testing `checked.json`; `ryoku-release-train` moves
+  every repository's `main` for a release, and `ryoku-ryostore-pin` checks the
+  Store pin it moves the Store app to), `ryoku-discord` (every
   message CI posts to the Ryoku Discord), `ryoku-track` (the source
   lane behind `ryoku track unstable`), `ryoku-dev-perf-baseline` (what the
   running desktop costs in memory, CPU, wakeups, GPU and power, per process and
@@ -431,8 +433,8 @@ DNF downgrades.
 - `.github/` the workflows and issue/PR templates; `.githooks/` the commit gates.
   `testing-gate.yml` runs on every `unstable-dev` push and advances the source
   lane; the three `publish-repo*.yml` publishers run the same gate before they
-  upload; `i18n.yml` runs only by hand. `docs/updates.md`, "Publishing", has the
-  channel layout they write.
+  upload; `release-train.yml` and `i18n.yml` run only by hand. `docs/updates.md`,
+  "Publishing", has the channel layout they write and the release train.
 - `VERSION` the base semver (on `unstable-dev`, the next stable release);
   `.woke.yml` the inclusive-language config;
   `.rashin-reviewer.yaml` the pre-commit review gate's settings.

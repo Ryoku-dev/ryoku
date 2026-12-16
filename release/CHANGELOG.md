@@ -14,6 +14,15 @@
   `git subtree pull` brought in. Release notes, the Discord feed, the commit feed, Void's superseded
   versions and the pre-push subject and ShellCheck checks skip them, and the
   compositor isolation check leaves `apps/` alone.
+- **The release train moves every repository's `main` together.**
+  `.github/workflows/release-train.yml` runs `bin/ryoku-release-train`: a dry
+  run, the default, checks every train repository and prints the plan; a real
+  run, confirmed with `VERSION`, fast-forwards the desktop to the newest commit
+  that passed the Testing gate, then each app, the Store app to its pin
+  (`bin/ryoku-ryostore-pin`), Ryofiles, the Hub companion and telemetry, waits
+  for every app's stable release, and runs Stable Release with `bump_type:
+  none`. Stable Release pushes a `VERSION` bump with the release App's token,
+  since only the owner and that App may move `main`.
 - **Stable ships Ryotunes 2 on every edition.** The Void and Fedora stable
   recipes build the Go player from the release's tag commit, like testing, and
   refuse a Ryotunes 1 release instead of building it. The resolver now checks a

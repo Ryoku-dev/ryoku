@@ -94,18 +94,36 @@ jobs:
             echo "- Bump: \`${{ inputs.bump_type }}\`"
           } >> "$GITHUB_STEP_SUMMARY"
 
+      # main takes pushes only from the owner and the release App, so a bump
+      # commit goes up with the App's token. The release train always runs
+      # bump_type none, which pushes nothing to main.
+      - name: Create the release App token
+        id: app
+        if: inputs.bump_type != 'none'
+        uses: actions/create-github-app-token@v2
+        with:
+          app-id: ${{ vars.RYOKU_BOT_APP_ID }}
+          private-key: ${{ secrets.RYOKU_BOT_PRIVATE_KEY }}
+          owner: Ryoku-dev
+          repositories: ryoku
+
       - name: Commit and tag release
         shell: bash
         env:
           RELEASE_TAG: ${{ steps.release.outputs.tag }}
+          APP_TOKEN: ${{ steps.app.outputs.token }}
         run: |
           set -euo pipefail
 
           if ! git diff --quiet -- VERSION; then
             git add VERSION
             git commit -m "release: $RELEASE_TAG"
-            git push origin HEAD:main
+            # The empty extraheader drops the checkout's workflow token for this push.
+            git -c http.https://github.com/.extraheader= push \
+              "https://x-access-token:${APP_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" HEAD:main
           fi
+          # The tag stays on the workflow token: its push fires no tag workflows,
+          # and the next step dispatches each publisher once.
           git tag -a "$RELEASE_TAG" -m "Ryoku $RELEASE_TAG"
           git push origin "refs/tags/$RELEASE_TAG"
 

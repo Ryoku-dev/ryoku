@@ -667,18 +667,49 @@ The source lane follows `channels/testing/checked.json`, written by
 Every write carries the most recent passing commit, so a running or failed gate
 cannot move a tester past the last commit that passed all required checks.
 
-A release is a tag: `main` advances only by fast-forward from `unstable-dev`
-(`RYOKU_RELEASE_PUSH=1 git push origin unstable-dev:main`; the `pre-push` hook
+A release is a tag on `main`, and every Ryoku repository's `main` moves only by
+fast-forward. Only the owner and the Ryoku Release Bot App may move one, and no
+pull request merges into it. The **Release train**
+(`.github/workflows/release-train.yml`, running `bin/ryoku-release-train`)
+moves them together:
+
+| Repository | Its `main` moves to |
+|---|---|
+| `Ryoku-dev/ryoku` | the newest `unstable-dev` commit that passed the Testing gate |
+| an app imported under `apps/` | the split of `apps/<name>` at that commit, pushed by the mirror job |
+| an app still in its own repository | its `unstable-dev` |
+| `Ryoku-dev/ryostore-app` | the revision `release/packages/ryoku-desktop/ryostore-source.sh` pins |
+| `Ryoku-dev/ryofiles`, `ryoku-hub-companion`, `ryoku-telemetry` | its `unstable-dev`; a missing `main` is created |
+
+1. Dispatch the train with `dry_run` on, the default. It changes nothing. It
+   checks that each `main` is an ancestor of where it moves, that the Store pin
+   is on the Store app's `unstable-dev` (`bin/ryoku-ryostore-pin`), and that the
+   tag `v<VERSION>` does not exist yet, then writes the plan and every result to
+   the run summary.
+2. Dispatch it again with `dry_run` off and `confirm` set to the target's
+   `VERSION`. It checks again, fast-forwards the desktop and the standalone
+   apps, and waits until each app's stable release, the one the stable
+   publishers will take, was built from the commit its `main` moved to. Then it
+   moves the Store app and waits for its Latest release, then the rest.
+3. It dispatches **Stable Release** on `main` with `bump_type: none`, which tags
+   the `VERSION` main now carries.
+
+Each move is GitHub's fast-forward-only ref update; nothing is forced. A wait
+that runs out stops the train and names what it waited for; a re-run skips
+every `main` already in place. A push to `main` publishes nothing by itself.
+Because a tag pushed with the workflow token cannot trigger tag-push workflows,
+Stable Release explicitly dispatches the pacman, Void, and Fedora publishers on
+that tag. Each publisher writes its frozen `releases/<tag>/` repository, moves
+its stable pointer, and rebuilds its ledger. The pacman publisher then
+dispatches the plain Arch and CachyOS ISOs; the Void publisher dispatches the
+Void ISO from its frozen repository. Arch itself keeps rolling between releases;
+only the Ryoku set is frozen. Stable Release can still bump `VERSION`; that
+commit goes to `main` with the App's token and has to reach `unstable-dev`
+before the next train, so the train itself always uses `none`. The owner can
+still fast-forward the desktop by hand
+(`RYOKU_RELEASE_PUSH=1 git push origin <commit>:main`); the `pre-push` hook
 refuses every other push to `main`, see `docs/development.md`, "Branches and
-pushing"), and publishing nothing on that push. The maintainer runs **Stable
-Release** (`bump_type: none` tags the `VERSION` main already carries; a bump
-rewrites it first). Because a tag pushed with the workflow token cannot trigger
-tag-push workflows, Stable Release explicitly dispatches the pacman, Void, and
-Fedora publishers on that tag. Each publisher writes its frozen
-`releases/<tag>/` repository, moves its stable pointer, and rebuilds its ledger.
-The pacman publisher then dispatches the plain Arch and CachyOS ISOs; the Void
-publisher dispatches the Void ISO from its frozen repository. Arch itself keeps
-rolling between releases; only the Ryoku set is frozen.
+pushing".
 
 **Work on `unstable-dev` reaches source testers when the Testing gate passes,
 and stable only when a release is tagged.** The packaged testing repository is
@@ -736,19 +767,13 @@ on one origin.
 
 ### Release-day checklist
 
-1. Bring `main` up to the green `unstable-dev` tip (green means
-   `channels/testing/checked.json` names that commit with `state: passed`).
-   `main` takes changes only through a pull request: open one from
-   `unstable-dev` and merge it with a merge commit, then fast-forward
-   `unstable-dev` to that merge commit so `main` stays its ancestor. Then
-   dispatch **Stable Release** on `main`. It creates the `v*` tag and dispatches
-   `publish-repo.yml`, `publish-repo-void.yml`, and
-   `publish-repo-fedora.yml` on that tag. Each publisher's gate job waits for
-   the tagged commit's required checks before it uploads, including every check
-   the merge into `main` started, so wait for those to pass before dispatching.
-   A `VERSION` bump commit the workflow made on `main` has none, so the gate
-   passes it after its grace period and the stable head writes `status.json` as
-   `building` until the publish lands.
+1. Run the **Release train** as a dry run, read its plan, then run it with
+   `confirm` set to `VERSION` (see above). It moves every `main` and dispatches
+   **Stable Release**, which creates the `v*` tag and dispatches
+   `publish-repo.yml`, `publish-repo-void.yml`, and `publish-repo-fedora.yml`
+   on it. Each publisher's gate job waits for the tagged commit's required
+   checks; the target already passed them on `unstable-dev`, and the push to
+   `main` adds the checks that run only on `main`.
 2. Wait for all three publishers. Their stable `release.json` files must name
    the tag at `stable/x86_64/release.json`,
    `stable/void/x86_64/release.json`, and

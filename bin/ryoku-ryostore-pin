@@ -1,0 +1,53 @@
+#!/usr/bin/env bash
+# ryoku-ryostore-pin: check the one Ryostore revision both channels build
+# (release/packages/ryoku-desktop/ryostore-source.sh). A release fast-forwards
+# the Store app's main to it, so it must sit on unstable-dev and ahead of main.
+#
+# usage: ryoku-ryostore-pin [--at <rev>] [check|released]
+#   check     unstable-dev carries the pin and main can fast-forward to it (default)
+#   released  main carries the pin
+# Prints the pin when the check passes. needs: gh (GH_TOKEN), git
+set -euo pipefail
+
+repo=${RYOKU_RYOSTORE_APP_REPO:-Ryoku-dev/ryostore-app}
+file=release/packages/ryoku-desktop/ryostore-source.sh
+die() { printf 'ryoku-ryostore-pin: %s\n' "$*" >&2; exit 1; }
+
+at='' mode=check
+while (($#)); do
+  case $1 in
+    --at) (($# >= 2)) || die "--at needs a revision"; at=$2; shift 2 ;;
+    check|released) mode=$1; shift ;;
+    *) echo 'usage: ryoku-ryostore-pin [--at <rev>] [check|released]' >&2; exit 2 ;;
+  esac
+done
+
+root=$(git rev-parse --show-toplevel)
+if [[ -n $at ]]; then
+  text=$(git -C "$root" show "$at:$file") || die "no $file at $at"
+else
+  text=$(<"$root/$file")
+fi
+pin=$(sed -n 's/^revision=\([0-9a-f]\{40\}\)$/\1/p' <<<"$text")
+[[ $pin =~ ^[0-9a-f]{40}$ ]] || die "no revision=<40 hex> line in $file"
+
+# carries <base> <head>: head contains base. gh prints the error body on
+# stdout, so only a successful lookup counts.
+carries() {
+  local status
+  status=$(gh api "repos/$repo/compare/$1...$2" --jq .status 2>/dev/null) || return 1
+  [[ $status == identical || $status == ahead ]]
+}
+
+case $mode in
+  check)
+    carries "$pin" unstable-dev || die "$repo unstable-dev does not carry the pin $pin"
+    main=$(gh api "repos/$repo/branches/main" --jq .commit.sha 2>/dev/null) || main=
+    [[ -z $main ]] || carries "$main" "$pin" \
+      || die "$repo main $main is not an ancestor of the pin $pin, so main cannot fast-forward to it"
+    ;;
+  released)
+    carries "$pin" main || die "$repo main does not carry the pin $pin"
+    ;;
+esac
+printf '%s\n' "$pin"

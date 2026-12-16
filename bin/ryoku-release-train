@@ -1,0 +1,223 @@
+#!/usr/bin/env bash
+# ryoku-release-train: move every train repository's main for a stable release
+# (docs/updates.md, "Publishing: releases and channels"). Run it from a full
+# desktop clone with origin fetched; .github/workflows/release-train.yml does.
+#
+# usage: ryoku-release-train plan
+#        ryoku-release-train run <VERSION>
+#
+# plan checks every repository and reports what a run would move. run checks
+# again, then moves each main with GitHub's fast-forward only ref update
+# (force=false), waits for the app releases and the mirrors, and stops. A
+# re-run skips what already moved.
+#
+# env: GH_TOKEN                  reads (needs actions: read on the desktop)
+#      RYOKU_TRAIN_WRITE_TOKEN   ref updates, run only (the release App's token)
+#      RYOKU_TRAIN_WAIT_SEC      bound on each wait (3600)
+#      RYOKU_TRAIN_POLL_SEC      pause between polls (30)
+#      GITHUB_STEP_SUMMARY       report file (stdout when unset)
+set -euo pipefail
+
+owner=Ryoku-dev
+desktop=$owner/ryoku
+apps=(oni-helper ryomanager ryoni ryoport ryotunes)
+plain=(ryofiles ryoku-hub-companion ryoku-telemetry)
+store=$owner/ryostore-app
+root=$(git rev-parse --show-toplevel)
+resolver=$root/release/repo/resolve-ryotunes-release.sh
+summary=${GITHUB_STEP_SUMMARY:-/dev/stdout}
+wait_sec=${RYOKU_TRAIN_WAIT_SEC:-3600}
+poll_sec=${RYOKU_TRAIN_POLL_SEC:-30}
+
+usage() { echo 'usage: ryoku-release-train plan | run <VERSION>' >&2; exit 2; }
+report() { printf '%s\n' "$@" >> "$summary"; }
+fatal() { report "" "**Stopped:** $*"; printf '::error::%s\n' "$*" >&2; exit 1; }
+
+# gh prints the error body on stdout, so only a successful lookup counts.
+get() {
+  local out
+  out=$(gh api "$1" --jq "$2" 2>/dev/null) || return 0
+  printf '%s\n' "$out"
+}
+branch_sha() { get "repos/$1/branches/$2" .commit.sha; }
+carries() { # <repo> <base> <head>: head contains base
+  local status
+  status=$(get "repos/$1/compare/$2...$3" .status)
+  [[ $status == identical || $status == ahead ]]
+}
+short() { printf '%s' "${1:0:12}"; }
+
+failures=()
+# phase|kind|repo|commit. A run moves the desktop and standalone apps first, so
+# app releases build while the mirrors catch up, and the Store and the rest only
+# once every app has released.
+moves=()
+row() { report "| $1 | $2 | $3 | $4 |"; }
+check() { # <repo> <from> <to> <how> <problem or empty>
+  if [[ -n $5 ]]; then
+    failures+=("$1: $5")
+    row "$1" "$(short "$2") -> $(short "$3")" "$4" "FAIL: $5"
+  else
+    row "$1" "$(short "${2:-none}") -> $(short "$3")" "$4" ok
+  fi
+}
+
+preflight() {
+  local app repo now expected how problem pin pin_err tip why
+  # A main whose VERSION has no tag yet is a train that stopped partway:
+  # finish that release instead of moving on to a newer gate commit.
+  now=$(branch_sha "$desktop" main)
+  git -C "$root" cat-file -e "$now^{commit}" 2>/dev/null || fatal "desktop main $now is not in this clone; fetch origin"
+  version=$(git -C "$root" show "$now:VERSION" | tr -d '[:space:]')
+  if [[ -z $(get "repos/$desktop/git/ref/tags/v$version" .ref) ]]; then
+    target=$now why="main's untagged release, from a train that stopped partway"
+  else
+    target=$(get "repos/$desktop/actions/workflows/testing-gate.yml/runs?branch=unstable-dev&event=push&status=success&per_page=1" \
+      '.workflow_runs[0].head_sha // empty')
+    why="the newest commit that passed the Testing gate"
+  fi
+  [[ $target =~ ^[0-9a-f]{40}$ ]] || fatal "no unstable-dev commit has passed the Testing gate"
+  git -C "$root" cat-file -e "$target^{commit}" 2>/dev/null || fatal "target $target is not in this clone; fetch origin"
+  version=$(git -C "$root" show "$target:VERSION" | tr -d '[:space:]')
+
+  report "## Release train: $mode" "" \
+    "Desktop target \`$target\`, $why. VERSION \`$version\`." "" \
+    "| Repository | main | How | Check |" "|---|---|---|---|"
+
+  problem=
+  if ! git -C "$root" merge-base --is-ancestor "$target" origin/unstable-dev 2>/dev/null; then
+    problem="the target is not on origin/unstable-dev"
+  elif ! git -C "$root" merge-base --is-ancestor "$now" "$target"; then
+    problem="main is not an ancestor of the target"
+  elif [[ -n $(get "repos/$desktop/git/ref/tags/v$version" .ref) ]]; then
+    problem="tag v$version already exists; set the next VERSION on unstable-dev"
+  fi
+  check "$desktop" "$now" "$target" "fast-forward, then Stable Release tags v$version" "$problem"
+  moves+=("1|ref|$desktop|$target")
+
+  # An app imported under apps/ reaches its mirror through the mirror job; an
+  # app still in its own repository fast-forwards its own main.
+  for app in "${apps[@]}"; do
+    repo=$owner/$app problem='' expected=''
+    now=$(branch_sha "$repo" main)
+    if [[ -z $(get "repos/$repo" .full_name) ]]; then
+      problem="repository not found"
+    elif git -C "$root" cat-file -e "$target:apps/$app" 2>/dev/null; then
+      how="mirror job pushes the split of apps/$app"
+      expected=$(git -C "$root" subtree split -q --prefix="apps/$app" "$target" 2>/dev/null) || problem="git subtree split failed"
+      if [[ -z $problem && -n $now ]] && ! git -C "$root" merge-base --is-ancestor "$now" "$expected" 2>/dev/null; then
+        problem="mirror main is not an ancestor of the split"
+      fi
+      moves+=("2|mirror|$repo|$expected")
+    else
+      expected=$(branch_sha "$repo" unstable-dev)
+      how="fast-forward to its unstable-dev"
+      [[ -n $now ]] || how="create main at its unstable-dev"
+      if [[ -z $expected ]]; then
+        problem="no unstable-dev branch"
+      elif [[ -n $now ]] && ! carries "$repo" "$now" "$expected"; then
+        problem="main is not an ancestor of unstable-dev"
+      fi
+      moves+=("1|ref|$repo|$expected")
+    fi
+    case $app in
+      ryomanager|ryoni|ryoport|ryotunes) how+="; wait for its stable release"; moves+=("2|release|$repo|$expected") ;;
+    esac
+    check "$repo" "$now" "$expected" "$how" "$problem"
+  done
+
+  now=$(branch_sha "$store" main) problem=''
+  pin=$(cd "$root" && bin/ryoku-ryostore-pin --at "$target" check 2>"${tmp}/pin.err") \
+    || { pin_err=$(<"${tmp}/pin.err"); problem=${pin_err#ryoku-ryostore-pin: }; }
+  check "$store" "$now" "${pin:-pin}" "fast-forward to the desktop's pin; wait for its Latest release" "$problem"
+  moves+=("3|ref|$store|$pin" "4|latest|$store|$pin")
+
+  for app in "${plain[@]}"; do
+    repo=$owner/$app problem='' how="fast-forward to its unstable-dev"
+    now=$(branch_sha "$repo" main)
+    tip=$(branch_sha "$repo" unstable-dev)
+    [[ -n $now ]] || how="create main at its unstable-dev"
+    if [[ -z $tip ]]; then
+      problem="no unstable-dev branch"
+    elif [[ -n $now ]] && ! carries "$repo" "$now" "$tip"; then
+      problem="main is not an ancestor of unstable-dev"
+    fi
+    check "$repo" "$now" "$tip" "$how" "$problem"
+    moves+=("5|ref|$repo|$tip")
+  done
+
+  report "" "Then Stable Release runs on main with bump_type=none and tags v$version."
+  if ((${#failures[@]})); then
+    report "" "**${#failures[@]} check(s) failed; nothing was moved.**"
+    printf '::error::%s\n' "${failures[@]}" >&2
+    exit 1
+  fi
+}
+
+move_ref() { # <repo> <sha>: fast-forward main, or create it
+  local repo=$1 sha=$2 now
+  now=$(branch_sha "$repo" main)
+  if [[ $now == "$sha" ]]; then
+    report "- $repo main is already at $(short "$sha")."
+    return
+  fi
+  if [[ -z $now ]]; then
+    GH_TOKEN=$write gh api -X POST "repos/$repo/git/refs" -f ref=refs/heads/main -f sha="$sha" >/dev/null \
+      || fatal "could not create $repo main at $sha"
+  else
+    GH_TOKEN=$write gh api -X PATCH "repos/$repo/git/refs/heads/main" -f sha="$sha" -F force=false >/dev/null \
+      || fatal "$repo main did not fast-forward to $sha"
+  fi
+  report "- $repo main moved to $(short "$sha")."
+}
+
+wait_until() { # <what> <command...>
+  local what=$1 deadline=$((SECONDS + wait_sec))
+  shift
+  until "$@"; do
+    ((SECONDS < deadline)) || fatal "timed out after ${wait_sec}s waiting for $what; re-run the train once it is fixed"
+    sleep "$poll_sec"
+  done
+  report "- $what: done."
+}
+mirror_at() { [[ $(branch_sha "$1" main) == "$2" ]]; }
+released() { # <app> <commit>: the release the stable publishers will take was built from commit or later
+  local release commit
+  release=$(RYOKU_APP=$1 RYOKU_CHANNEL=stable bash "$resolver" 2>/dev/null) || return 1
+  commit=$(jq -r '.ryoku_commit // empty' <<<"$release")
+  [[ -n $commit ]] && carries "$owner/$1" "$2" "$commit"
+}
+latest_is() { [[ $(get "repos/$1/releases/latest" .tag_name) == "ryostore-$2" ]]; }
+
+run_moves() {
+  local phase move step kind repo to
+  for phase in 1 2 3 4 5; do
+    for move in "${moves[@]}"; do
+      IFS='|' read -r step kind repo to <<<"$move"
+      [[ $step == "$phase" ]] || continue
+      case $kind in
+        ref) move_ref "$repo" "$to" ;;
+        mirror) wait_until "$repo main at the split $(short "$to")" mirror_at "$repo" "$to" ;;
+        release) wait_until "${repo#*/} stable release from $(short "$to")" released "${repo#*/}" "$to" ;;
+        latest) wait_until "${repo#*/} Latest release ryostore-$(short "$to")" latest_is "$repo" "$to" ;;
+      esac
+    done
+  done
+}
+
+tmp=$(mktemp -d)
+trap 'rm -rf "$tmp"' EXIT
+case ${1:-} in
+  plan) (($# == 1)) || usage; mode="dry run"; preflight ;;
+  run)
+    (($# == 2)) || usage
+    mode="real run"
+    write=${RYOKU_TRAIN_WRITE_TOKEN:?RYOKU_TRAIN_WRITE_TOKEN is required for a run}
+    preflight
+    [[ $2 == "$version" ]] || fatal "confirm '$2' does not match VERSION $version at the target"
+    report "" "### Moves"
+    run_moves
+    report "" "Every main moved. Stable Release runs next."
+    ;;
+  *) usage ;;
+esac

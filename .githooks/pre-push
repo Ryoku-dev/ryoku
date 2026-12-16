@@ -2,8 +2,9 @@
 
 # Ryoku Arch pre-push.
 # safety net for pushes to origin:
-#   1. main moves only as the release fast-forward from unstable-dev
-#      (RYOKU_RELEASE_PUSH=1 says this is that push); never rewritten, never deleted
+#   1. main moves only by fast-forward onto unstable-dev, normally by the release
+#      train (RYOKU_RELEASE_PUSH=1 marks the owner's manual one); never rewritten,
+#      never deleted
 #   2. CI-equivalent ShellCheck over non-vendored shell files in the push
 
 set -euo pipefail
@@ -24,10 +25,10 @@ while read -r local_ref local_sha remote_ref remote_sha; do
   printf '%s %s %s %s\n' "$local_ref" "$local_sha" "$remote_ref" "$remote_sha" >>"$push_updates"
 
   # 1. main is the stable channel users run. work never lands on it directly:
-  #    it advances only when a release is cut, by fast-forwarding to a commit
-  #    unstable-dev already carries (docs/updates.md, "Publishing"). a push to
-  #    main therefore has to say so (RYOKU_RELEASE_PUSH=1), move forward, and
-  #    land on origin/unstable-dev; nothing deletes or rewrites it.
+  #    the release train fast-forwards it to a commit unstable-dev already
+  #    carries (docs/updates.md, "Publishing"). the owner's manual push has to
+  #    say so (RYOKU_RELEASE_PUSH=1), move forward, and land on
+  #    origin/unstable-dev; nothing deletes or rewrites it.
   if [[ $remote_ref == "refs/heads/main" ]]; then
     if [[ $local_sha == "$zero" ]]; then
       fail "deleting main is blocked."
@@ -37,8 +38,9 @@ while read -r local_ref local_sha remote_ref remote_sha; do
       echo "  main only syncs to unstable-dev when a release is ready; work goes to" >&2
       echo "  unstable-dev (every push there publishes the testing channel)." >&2
       echo "" >&2
-      echo "to cut the release fast-forward on purpose:" >&2
-      echo "  RYOKU_RELEASE_PUSH=1 git push origin unstable-dev:main" >&2
+      echo "a release runs the Release train workflow (docs/development.md)." >&2
+      echo "the owner's manual fast-forward to a commit that passed the Testing gate:" >&2
+      echo "  RYOKU_RELEASE_PUSH=1 git push origin <commit>:main" >&2
       fail "push to main blocked."
     fi
     if [[ $remote_sha != "$zero" ]] && ! git merge-base --is-ancestor "$remote_sha" "$local_sha" 2>/dev/null; then

@@ -164,13 +164,12 @@ waits for all required checks and then records the commit in
 commit from source on their next `ryoku update`, about six minutes after the
 push. The package publishers run their own gate on the same checks before they
 upload the testing repositories, so a red check never reaches a channel. Wait
-for the Testing gate, not for the publishers. GitHub accepts changes to `main`
-only through a pull request: a release merges `unstable-dev` into `main` with a
-merge commit and then fast-forwards `unstable-dev` to it, and the `pre-push` hook
-refuses any direct push to `main` that does not name itself with
-`RYOKU_RELEASE_PUSH=1`. A `VERSION` bump the workflow commits on `main` is merged
-back into `unstable-dev` before the next release. The sequence is in
-`docs/development.md`, "Branches and pushing".
+for the Testing gate, not for the publishers. `main` takes no pull requests: the
+**Release train** workflow fast-forwards it to a commit that passed the Testing
+gate, and the `pre-push` hook refuses any direct push to `main` that does not
+name itself with `RYOKU_RELEASE_PUSH=1`. A `VERSION` bump the workflow commits on
+`main` is merged back into `unstable-dev` before the next release. The sequence
+is in `docs/development.md`, "Branches and pushing".
 
 A release line carries a name (`CODENAME`, its story in `release/names.md`);
 the release is titled with it and a line's first release opens with the story.

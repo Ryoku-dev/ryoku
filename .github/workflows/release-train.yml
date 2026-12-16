@@ -1,0 +1,71 @@
+name: Release train
+
+# Moves every train repository's main for a stable release, then runs Stable
+# Release (docs/updates.md, "Publishing: releases and channels"). A dry run only
+# checks and reports; a real run needs confirm to equal the target's VERSION.
+on:
+  workflow_dispatch:
+    inputs:
+      dry_run:
+        description: Check every repository and print the plan without moving anything
+        required: true
+        default: true
+        type: boolean
+      confirm:
+        description: For a real run, the VERSION being released (for example 2.0.0)
+        required: false
+        default: ''
+        type: string
+
+permissions:
+  contents: read
+  actions: write
+
+concurrency:
+  group: release-train
+  cancel-in-progress: false
+
+jobs:
+  train:
+    if: github.repository == 'Ryoku-dev/ryoku'
+    runs-on: ubuntu-latest
+    # Ryotunes and Ryoport build packages before their stable releases exist.
+    timeout-minutes: 180
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      # A real run repeats these checks itself right before it moves anything.
+      - name: Check every repository
+        if: ${{ inputs.dry_run }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: bin/ryoku-release-train plan
+
+      - name: Create the release App token
+        id: app
+        if: ${{ !inputs.dry_run }}
+        uses: actions/create-github-app-token@v2
+        with:
+          app-id: ${{ vars.RYOKU_BOT_APP_ID }}
+          private-key: ${{ secrets.RYOKU_BOT_PRIVATE_KEY }}
+          owner: Ryoku-dev
+
+      - name: Move every main
+        if: ${{ !inputs.dry_run }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RYOKU_TRAIN_WRITE_TOKEN: ${{ steps.app.outputs.token }}
+          CONFIRM: ${{ inputs.confirm }}
+        run: bin/ryoku-release-train run "$CONFIRM"
+
+      - name: Run Stable Release
+        if: ${{ !inputs.dry_run }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          gh workflow run stable-release.yml --ref main -f bump_type=none -f release_stage=keep
+          echo "Dispatched Stable Release on main with bump_type=none." >> "$GITHUB_STEP_SUMMARY"

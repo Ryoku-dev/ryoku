@@ -33,6 +33,7 @@ advisory_workflows=(
   "Release Ledger"
   "Stable Release"
   "Refresh pinned upstream packages"
+  "Release train"
   "R2 retention"
   # waits on this same gate for a pull request, so it must not wait on itself
   "PR gate"

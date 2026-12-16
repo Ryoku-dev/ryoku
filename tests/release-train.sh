@@ -1,0 +1,191 @@
+#!/usr/bin/env bash
+# The release train against a fake GitHub: every main moves only forward, the
+# plan refuses a Store pin main cannot reach, a wrong confirm moves nothing,
+# a re-run moves nothing twice, and a missing app release stops the run.
+set -euo pipefail
+root=$(cd "$(dirname "$0")/.." && pwd)
+work=$(mktemp -d)
+trap 'rm -rf "$work"' EXIT
+fake=$work/github desk=$work/desktop
+mkdir -p "$fake/static" "$fake/tags" "$work/bin"
+export FAKE=$fake DESK=$desk PATH="$work/bin:$PATH" RYOKU_GITHUB_API=https://api.invalid
+export RYOKU_TRAIN_POLL_SEC=0 RYOKU_TRAIN_WAIT_SEC=0 RYOKU_TRAIN_WRITE_TOKEN=app-token
+unset GITHUB_STEP_SUMMARY GH_TOKEN GITHUB_TOKEN
+fail() { echo "release-train: $*" >&2; exit 1; }
+
+# The fake API answers from branch files and the desktop clone's own objects.
+cat >"$fake/respond" <<'STUB'
+#!/usr/bin/env bash
+set -euo pipefail
+method=$1 path=${2%%\?*}
+shift 2
+field() { local f; for f in "$@"; do [[ $f != "$want="* ]] || printf "%s" "${f#*=}"; done; }
+case "$method $path" in
+  "GET repos/"*/*/compare/*)
+    repo=${path#repos/}; repo=${repo%/compare/*}; spec=${path##*/compare/}
+    sha() { if [[ -f $FAKE/branches/$repo/$1 ]]; then cat "$FAKE/branches/$repo/$1"; else printf '%s' "$1"; fi; }
+    base=$(sha "${spec%...*}") head=$(sha "${spec#*...}")
+    git -C "$DESK" cat-file -e "$base^{commit}" 2>/dev/null && git -C "$DESK" cat-file -e "$head^{commit}" 2>/dev/null || exit 1
+    if [[ $base == "$head" ]]; then status=identical
+    elif git -C "$DESK" merge-base --is-ancestor "$base" "$head"; then status=ahead
+    elif git -C "$DESK" merge-base --is-ancestor "$head" "$base"; then status=behind
+    else status=diverged; fi
+    mb=$(git -C "$DESK" merge-base "$base" "$head" || true)
+    jq -n --arg s "$status" --arg b "$base" --arg m "$mb" '{status:$s, base_commit:{sha:$b}, merge_base_commit:{sha:$m}}' ;;
+  "GET repos/"*/*/branches/*)
+    repo=${path#repos/}; f=$FAKE/branches/${repo%/branches/*}/${path##*/branches/}
+    [[ -f $f ]] && jq -n --arg s "$(<"$f")" '{commit:{sha:$s}}' ;;
+  "GET repos/"*/*/commits/*)
+    repo=${path#repos/}; f=$FAKE/tags/${repo%/commits/*}/${path##*/commits/}
+    [[ -f $f ]] && jq -n --arg s "$(<"$f")" '{sha:$s}' ;;
+  "PATCH repos/"*/*/git/refs/heads/main)
+    repo=${path#repos/}; repo=${repo%/git/refs/heads/main}; f=$FAKE/branches/$repo/main
+    want=sha new=$(field "$@"); want=force; force=$(field "$@")
+    [[ $force == false && -f $f ]] && git -C "$DESK" merge-base --is-ancestor "$(<"$f")" "$new" || exit 1
+    printf '%s' "$new" >"$f"; echo "PATCH $repo main $new force=$force" >>"$FAKE/writes"; echo '{}' ;;
+  "POST repos/"*/*/git/refs)
+    repo=${path#repos/}; repo=${repo%/git/refs}; f=$FAKE/branches/$repo/main
+    want=ref; [[ $(field "$@") == refs/heads/main && ! -e $f ]] || exit 1
+    want=sha; field "$@" >"$f"; echo "POST $repo main $(<"$f")" >>"$FAKE/writes"; echo '{}' ;;
+  "GET repos/"*)
+    if [[ -f $FAKE/static/$path ]]; then cat "$FAKE/static/$path"
+    elif [[ -d $FAKE/branches/${path#repos/} ]]; then jq -n --arg r "${path#repos/}" '{full_name:$r}'
+    else exit 1; fi ;;
+  *) exit 1 ;;
+esac
+STUB
+cat >"$work/bin/gh" <<'STUB'
+#!/usr/bin/env bash
+[[ $1 == api ]] || exit 2
+shift
+method=GET filter='' path='' fields=()
+while (($#)); do
+  case $1 in
+    -X) method=$2; shift 2 ;;
+    --jq) filter=$2; shift 2 ;;
+    -f|-F) fields+=("$2"); shift 2 ;;
+    *) path=$1; shift ;;
+  esac
+done
+body=$(bash "$FAKE/respond" "$method" "$path" "${fields[@]}") || { echo '{"message":"Not Found"}'; exit 1; }
+if [[ -n $filter ]]; then jq -r "$filter" <<<"$body"; else printf '%s\n' "$body"; fi
+STUB
+cat >"$work/bin/curl" <<'STUB'
+#!/usr/bin/env bash
+bash "$FAKE/respond" GET "${!##https://api.invalid/}" || exit 22
+STUB
+chmod +x "$work/bin/gh" "$work/bin/curl"
+
+git init -q -b store "$desk"
+cd "$desk"
+git config user.name test && git config user.email test@example.invalid
+commit() { git commit -q --allow-empty -m "$1" && git rev-parse HEAD; }
+branch() { mkdir -p "$fake/branches/Ryoku-dev/$1" && printf '%s' "$3" >"$fake/branches/Ryoku-dev/$1/$2"; }
+store_main=$(commit 'store base')
+pin=$(commit 'store pin')
+branch ryostore-app main "$store_main"
+branch ryostore-app unstable-dev "$pin"
+mkdir -p "$fake/static/repos/Ryoku-dev/ryostore-app/releases"
+echo "{\"tag_name\":\"ryostore-$pin\"}" >"$fake/static/repos/Ryoku-dev/ryostore-app/releases/latest"
+for app in ryomanager ryoni ryoport ryotunes ryofiles ryoku-hub-companion ryoku-telemetry; do
+  git checkout -q --orphan "$app"
+  old=$(commit "$app main")
+  tip=$(commit "$app unstable-dev")
+  branch "$app" unstable-dev "$tip"
+  case $app in
+    ryoku-hub-companion|ryoku-telemetry) ;;
+    *) branch "$app" main "$old" ;;
+  esac
+  case $app in
+    ryomanager|ryoni|ryoport|ryotunes)
+      prefix=v; [[ $app != ryoni ]] || prefix=ryoni-v
+      mkdir -p "$fake/tags/Ryoku-dev/$app"
+      printf '%s' "$tip" >"$fake/tags/Ryoku-dev/$app/${prefix}1.0.0"
+      jq -n --arg tag "${prefix}1.0.0" --arg asset "$app-1.0.0-1-x86_64.pkg.tar.zst" \
+        '[{draft:false, prerelease:false, tag_name:$tag, target_commitish:"main", assets:[{name:$asset}]}]' \
+        >"$work/$app.releases"
+      cp "$work/$app.releases" "$fake/static/repos/Ryoku-dev/$app/releases" 2>/dev/null \
+        || { mkdir -p "$fake/static/repos/Ryoku-dev/$app"; cp "$work/$app.releases" "$fake/static/repos/Ryoku-dev/$app/releases"; }
+      ;;
+  esac
+done
+
+git checkout -q --orphan desktop
+git rm -rqf . 2>/dev/null || true
+mkdir -p bin release/repo release/packages/ryoku-desktop apps/oni-helper
+cp "$root/bin/ryoku-release-train" "$root/bin/ryoku-ryostore-pin" bin/
+cp "$root/release/repo/resolve-ryotunes-release.sh" release/repo/
+echo 1.1.0 >VERSION
+printf 'revision=%s\n' "$pin" >release/packages/ryoku-desktop/ryostore-source.sh
+git add -A && main=$(commit 'desktop main')
+echo 2.0.0 >VERSION
+echo 'Oni Helper' >apps/oni-helper/README
+git add -A && target=$(commit 'desktop target with an imported app')
+git update-ref refs/remotes/origin/main "$main"
+git update-ref refs/remotes/origin/unstable-dev "$target"
+branch ryoku main "$main"
+branch ryoku unstable-dev "$target"
+split=$(git subtree split -q --prefix=apps/oni-helper "$target")
+branch oni-helper unstable-dev "$split"
+branch oni-helper main "$split"
+mkdir -p "$fake/static/repos/Ryoku-dev/ryoku/actions/workflows/testing-gate.yml" "$fake/static/repos/Ryoku-dev/ryoku/git/ref/tags"
+echo '{"ref":"refs/tags/v1.1.0"}' >"$fake/static/repos/Ryoku-dev/ryoku/git/ref/tags/v1.1.0"
+echo "{\"workflow_runs\":[{\"head_sha\":\"$target\"}]}" >"$fake/static/repos/Ryoku-dev/ryoku/actions/workflows/testing-gate.yml/runs"
+train() { bash "$desk/bin/ryoku-release-train" "$@" >"$work/out" 2>"$work/err"; }
+writes() { cat "$fake/writes" 2>/dev/null || true; }
+
+train plan || { cat "$work/out" "$work/err"; fail "the plan failed on a ready train"; }
+grep -q "Desktop target \`$target\`" "$work/out" || fail "the plan did not name the gate commit"
+grep -q '| Ryoku-dev/oni-helper .*mirror job pushes the split of apps/oni-helper | ok |' "$work/out" \
+  || fail "an imported app did not take the mirror path"
+grep -q '| Ryoku-dev/ryoku-telemetry | none -> .* | create main at its unstable-dev | ok |' "$work/out" \
+  || fail "a repository without main was not planned for creation"
+[[ -z $(writes) ]] || fail "the plan wrote to GitHub"
+
+# A Store app main that left the pin's history cannot fast-forward.
+stray=$(git commit-tree -p "$store_main" -m 'store main only' "$store_main^{tree}")
+branch ryostore-app main "$stray"
+if train plan; then fail "the plan accepted a Store pin main cannot reach"; fi
+grep -q "ryostore-app.*cannot fast-forward" "$work/out" || { cat "$work/out" "$work/err"; fail "the Store pin refusal is unclear"; }
+branch ryostore-app main "$store_main"
+
+if train run 9.9.9; then fail "a wrong confirm ran the train"; fi
+grep -q "does not match VERSION 2.0.0" "$work/out" || fail "the confirm refusal is unclear"
+[[ -z $(writes) ]] || fail "a wrong confirm moved a main"
+
+train run 2.0.0 || { cat "$work/out" "$work/err"; fail "the train did not run"; }
+for repo in ryoku ryomanager ryoni ryoport ryotunes ryostore-app ryofiles; do
+  grep -q "^PATCH Ryoku-dev/$repo main [0-9a-f]\{40\} force=false$" "$fake/writes" || fail "$repo main did not fast-forward"
+done
+grep -q "^PATCH Ryoku-dev/ryoku main $target " "$fake/writes" || fail "desktop main did not move to the gate commit"
+grep -q "^PATCH Ryoku-dev/ryostore-app main $pin " "$fake/writes" || fail "Store app main did not move to the pin"
+for repo in ryoku-hub-companion ryoku-telemetry; do
+  grep -q "^POST Ryoku-dev/$repo main " "$fake/writes" || fail "$repo main was not created"
+done
+! grep -q oni-helper "$fake/writes" || fail "the train wrote to a mirror"
+[[ $(grep -n ryostore-app "$fake/writes" | cut -d: -f1) -gt $(grep -n ryotunes "$fake/writes" | cut -d: -f1) ]] \
+  || fail "the Store app moved before the apps released"
+
+# A re-run finishes the untagged release on main, even after the version bot
+# put a newer commit through the gate.
+moved=$(writes)
+echo 2.0.1 >VERSION
+git add VERSION && bump=$(commit 'release: bump unstable to 2.0.1')
+git update-ref refs/remotes/origin/unstable-dev "$bump"
+echo "{\"workflow_runs\":[{\"head_sha\":\"$bump\"}]}" >"$fake/static/repos/Ryoku-dev/ryoku/actions/workflows/testing-gate.yml/runs"
+train run 2.0.0 || { cat "$work/out" "$work/err"; fail "a re-run failed"; }
+[[ $(writes) == "$moved" ]] || fail "a re-run moved a main again"
+grep -q "Desktop target \`$target\`, main's untagged release" "$work/out" || fail "a re-run did not resume the release"
+
+# A stable release older than the commit main moved to stops the run, and so
+# does no release at all.
+branch ryoport main "$(git rev-parse ryoport~1)"
+branch ryostore-app main "$store_main"
+git rev-parse ryoport~1 | tr -d '\n' >"$fake/tags/Ryoku-dev/ryoport/v1.0.0"
+if train run 2.0.0; then fail "the train took a stale app release"; fi
+grep -q 'timed out after 0s waiting for ryoport stable release' "$work/err" || fail "the stale release error is unclear"
+echo '[]' >"$fake/static/repos/Ryoku-dev/ryoport/releases"
+if train run 2.0.0; then fail "the train ran past a missing app release"; fi
+grep -q 'timed out after 0s waiting for ryoport stable release' "$work/err" || fail "the release wait error is unclear"
+[[ $(cat "$fake/branches/Ryoku-dev/ryostore-app/main") == "$store_main" ]] || fail "the Store app moved without every app release"
+echo "verified the release train plan, run, re-run and its refusals"

@@ -128,23 +128,24 @@ Two branches, two jobs. Work goes to one; a release moves the other.
   advances only when a release is cut, to a commit `unstable-dev` already
   carries (`docs/updates.md`, "Publishing: releases and channels"). There are no
   hotfix commits on `main`: a fix goes to `unstable-dev` and ships with the next
-  release. GitHub requires a pull request for every change to `main`, so a
-  release opens one from `unstable-dev`, merges it with a merge commit, and then
-  fast-forwards `unstable-dev` to that merge commit, which keeps `main` an
-  ancestor of `unstable-dev`:
+  release. `main` takes no pull requests, only fast-forwards by the owner or the
+  Ryoku Release Bot App. The **Release train** workflow makes them: it moves
+  the desktop's `main` to the newest `unstable-dev` commit that passed the
+  Testing gate, moves every other train repository's `main` with it, and runs
+  **Stable Release**. Run it as a dry run first, then for real:
 
-      gh pr create --base main --head unstable-dev --title "[release] Ryoku <version>"
-      gh pr merge <number> --merge
-      git fetch origin && git push origin origin/main:refs/heads/unstable-dev
+      gh workflow run release-train.yml --ref unstable-dev
+      gh workflow run release-train.yml --ref unstable-dev -f dry_run=false -f confirm="$(cat VERSION)"
 
   The `pre-push` hook backs this up locally: a push that moves `main` is refused
-  unless it names itself with `RYOKU_RELEASE_PUSH=1`, and even then a `main`
-  that would not fast-forward, a target `origin/unstable-dev` does not carry,
-  and any deletion are refused. The **Stable Release** workflow then tags
-  `main`; it is the only thing that commits there (a `VERSION` bump), and that
-  commit is merged back into `unstable-dev` before the next release
-  (`CONTRIBUTING.md`, "Release notes"). For a new major or minor release,
-  set `VERSION` on `unstable-dev` when testing of that release begins. For a
+  unless it names itself with `RYOKU_RELEASE_PUSH=1` (the owner's manual
+  fast-forward), and even then a `main` that would not fast-forward, a target
+  `origin/unstable-dev` does not carry, and any deletion are refused. The
+  **Stable Release** workflow then tags `main`. With `bump_type: none`, the
+  train's choice, it commits nothing; a bump commits `VERSION` to `main` with
+  the App's token, and that commit is merged back into `unstable-dev` before the
+  next release (`CONTRIBUTING.md`, "Release notes"). For a new major or minor
+  release, set `VERSION` on `unstable-dev` when testing of that release begins. For a
   new named line, update `CODENAME`, add its story to `release/names.md`
   and add its terminal art under `ryoku/cli/internal/updater/art/` in the
   same commit. Once `main` carries the release, the next
@@ -360,7 +361,7 @@ release fast-forwards it).
   `git config ryoku.reviewGate required` refuses to commit without the
   reviewer. `rashin-reviewer review` adds a model review of uncommitted work,
   steered by `.coderabbit.yaml`.
-- `pre-push`: `main` moves only as the release fast-forward
+- `pre-push`: `main` moves only as the owner's release fast-forward
   (`RYOKU_RELEASE_PUSH=1`, onto a commit `origin/unstable-dev` carries), is
   never rewritten or deleted; shellcheck with CI's flags when installed; subjects
   of 72 characters or fewer; PKGBUILD dependencies resolve and the vendored
