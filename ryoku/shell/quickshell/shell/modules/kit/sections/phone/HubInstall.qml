@@ -10,7 +10,7 @@ GridLayout {
 
     required property var panel
     readonly property real s: panel.s
-    readonly property string releases: "https://github.com/Ryoku-dev/ryoku-hub/releases"
+    readonly property string releases: "https://github.com/Ryoku-dev/ryoku-hub-companion/releases"
     columns: width >= 650 * s ? 2 : 1
     columnSpacing: LithicTokens.space.s6 * s
     rowSpacing: LithicTokens.space.s5 * s
