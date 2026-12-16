@@ -870,15 +870,6 @@ A three-flake working indicator that animates only while active and visible.
 - Properties: `active` and `size`
 - Preview: none
 
-#### MaterialShape
-
-One of Material's shapes, still: the loading indicator's seven outlines (`SoftBurst`, `Cookie9`,
-`Pentagon`, `Pill`, `Sunny`, `Cookie4`, `Oval`), for a part that stands on a shape, such as a
-category icon's backdrop. It never turns or morphs; children sit on top.
-
-- Properties: `shape` (a `MaterialShape` kind) and `fill`
-- Preview: none
-
 #### BecomingName
 
 A name reveal, stage label, progress blade, and log-line stack for a resource being created.

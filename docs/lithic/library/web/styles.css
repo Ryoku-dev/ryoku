@@ -241,8 +241,11 @@
   --lithic-size-nav-bar: 0px;
   --lithic-size-nav-gap: 12px;
   --lithic-size-nav-height: 40px;
+  --lithic-size-nav-height-top: 52px;
   --lithic-size-nav-icon: 20px;
   --lithic-size-nav-inset: 12px;
+  --lithic-size-nav-plaque: 36px;
+  --lithic-size-nav-plaque-icon: 20px;
   --lithic-size-open-scale-ratio: 1;
   --lithic-size-pane-gap: 8px;
   --lithic-size-picker-arrow: 20px;
@@ -628,8 +631,11 @@
   --lithic-size-nav-bar: 0px;
   --lithic-size-nav-gap: 8px;
   --lithic-size-nav-height: 40px;
+  --lithic-size-nav-height-top: 52px;
   --lithic-size-nav-icon: 24px;
   --lithic-size-nav-inset: 16px;
+  --lithic-size-nav-plaque: 36px;
+  --lithic-size-nav-plaque-icon: 20px;
   --lithic-size-open-scale-ratio: 0.8;
   --lithic-size-pane-gap: 8px;
   --lithic-size-picker-arrow: 24px;
@@ -1015,8 +1021,11 @@
   --lithic-size-nav-bar: 0px;
   --lithic-size-nav-gap: 12px;
   --lithic-size-nav-height: 42px;
+  --lithic-size-nav-height-top: 54px;
   --lithic-size-nav-icon: 16px;
   --lithic-size-nav-inset: 14px;
+  --lithic-size-nav-plaque: 34px;
+  --lithic-size-nav-plaque-icon: 16px;
   --lithic-size-open-scale-ratio: 1;
   --lithic-size-pane-gap: 0px;
   --lithic-size-picker-arrow: 16px;
@@ -1402,8 +1411,11 @@
   --lithic-size-nav-bar: 3px;
   --lithic-size-nav-gap: 12px;
   --lithic-size-nav-height: 36px;
+  --lithic-size-nav-height-top: 68px;
   --lithic-size-nav-icon: 16px;
   --lithic-size-nav-inset: 12px;
+  --lithic-size-nav-plaque: 32px;
+  --lithic-size-nav-plaque-icon: 16px;
   --lithic-size-open-scale-ratio: 1;
   --lithic-size-pane-gap: 0px;
   --lithic-size-picker-arrow: 12px;

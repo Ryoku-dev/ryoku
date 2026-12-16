@@ -164,7 +164,6 @@ Rectangle {
             width: parent.width
             folder: false
             glyph: "system_update"
-            hue: Registry.category("updates").hue
             numeral: Numbering.categoryNumber("updates")
             gloss: Registry.gloss("updates")
             text: I18n.tr("Updates")

@@ -30,25 +30,6 @@ TestCase {
         }
     }
 
-    // the ten tonal icon colours: each glyph reads on its circle, and no two hues come out alike
-    function test_tonal_containers() {
-        function luminance(c) {
-            var lin = v => v <= 0.04045 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4);
-            return 0.2126 * lin(c.r) + 0.7152 * lin(c.g) + 0.0722 * lin(c.b);
-        }
-        var seen = [];
-        for (var i = 0; i < Lithic.tonalHues.length; ++i) {
-            var t = Lithic.tonal(i);
-            var a = luminance(t.fill), b = luminance(t.ink);
-            var ratio = (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05);
-            verify(ratio >= 4.5, "hue " + i + " reads at " + ratio.toFixed(2));
-            for (var s of seen)
-                verify(!Qt.colorEqual(s, t.fill), "hue " + i + " repeats another");
-            seen.push(t.fill);
-        }
-        verify(Qt.colorEqual(Lithic.tonal(Lithic.tonalHues.length).fill, Lithic.tonal(0).fill), "the hues wrap round");
-    }
-
     function test_lithic_names_none() {
         if (Lithic.shape.palette === "desktop")
             skip("run with LITHIC_DESIGN=lithic");

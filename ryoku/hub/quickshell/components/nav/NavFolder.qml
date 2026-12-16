@@ -52,7 +52,6 @@ Column {
         width: root.width
         folder: true
         glyph: root.category.glyph
-        hue: root.category.hue
         groupFirst: root.groupFirst
         groupLast: root.groupLast && !root.expanded
         numeral: Numbering.categoryNumber(root.category.id)

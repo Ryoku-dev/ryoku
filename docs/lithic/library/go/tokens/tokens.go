@@ -147,8 +147,11 @@ const (
 	SizeNavBar                     = 0
 	SizeNavGap                     = 12
 	SizeNavHeight                  = 40
+	SizeNavHeightTop               = 52
 	SizeNavIcon                    = 20
 	SizeNavInset                   = 12
+	SizeNavPlaque                  = 36
+	SizeNavPlaqueIcon              = 20
 	SizeNewPlaqueHeight            = 52
 	SizeNewPlaqueHeightCompact     = 40
 	SizeNewPlaqueIcon              = 21

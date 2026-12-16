@@ -246,7 +246,6 @@ Flickable {
             id: homeRow
             width: column.width
             glyph: "home"
-            hue: 8
             groupLast: false
             numeral: "00"
             gloss: Registry.gloss("home")
@@ -263,7 +262,6 @@ Flickable {
             readonly property var page: Registry.page("ryoku-account")
             width: column.width
             glyph: accountRow.page.glyph
-            hue: Registry.category("account").hue
             groupFirst: false
             after: Tone.segmented ? 10 : 0
             numeral: Numbering.categoryNumber("account")

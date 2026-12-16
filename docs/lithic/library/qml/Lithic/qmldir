@@ -49,7 +49,6 @@ Header 1.0 Header.qml
 IconPlaque 1.0 IconPlaque.qml
 LiquidMark 1.0 LiquidMark.qml
 ListEditor 1.0 ListEditor.qml
-MaterialShape 1.0 MaterialShape.qml
 Marks 1.0 Marks.qml
 Menu 1.0 Menu.qml
 MineralField 1.0 MineralField.qml

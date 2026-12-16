@@ -9,28 +9,26 @@ function useManager(on) {
 }
 
 // rail order; pages in their list order. Ryoku Account and Updates are single pages, each
-// drawn as a line of its own: the account under Home, Updates at the sidebar's foot. `hue`
-// is the colour a category's icon wears in Material, as Android's Settings colours its own
-// (an index of Lithic.tonalHues)
+// drawn as a line of its own: the account under Home, Updates at the sidebar's foot
 var categories = [
-    { id: "account", label: "Ryoku Account", glyph: "account_circle", hue: 6, pages: ["ryoku-account"] },
-    { id: "appearance", label: "Appearance", glyph: "palette", hue: 3,
+    { id: "account", label: "Ryoku Account", glyph: "account_circle", pages: ["ryoku-account"] },
+    { id: "appearance", label: "Appearance", glyph: "palette",
       pages: ["style", "wallpaper-colours", "bar", "dock", "launcher", "window-style", "fonts-icons", "animations", "lock-screen"] },
-    { id: "desktop", label: "Desktop", glyph: "dashboard", hue: 2,
+    { id: "desktop", label: "Desktop", glyph: "dashboard",
       pages: ["subshells", "subshell-settings", "parts", "desktop-dock", "quick-settings", "notifications", "sounds", "clipboard", "game-bar"] },
-    { id: "windows", label: "Windows", glyph: "select_window", hue: 5,
+    { id: "windows", label: "Windows", glyph: "select_window",
       pages: ["window-behaviour", "shortcuts", "app-rules", "window-manager", "hyprdrive"] },
-    { id: "devices", label: "Devices", glyph: "devices", hue: 4,
+    { id: "devices", label: "Devices", glyph: "devices",
       pages: ["displays", "keyboard", "mouse-touchpad"] },
-    { id: "connections", label: "Connections", glyph: "wifi", hue: 0,
+    { id: "connections", label: "Connections", glyph: "wifi",
       pages: ["wifi", "ethernet", "vpn", "dns", "bluetooth", "phone"] },
-    { id: "apps", label: "Apps", glyph: "apps", hue: 1,
+    { id: "apps", label: "Apps", glyph: "apps",
       pages: ["ryoku-apps", "oni-helper", "installed-apps", "default-apps", "startup-apps", "terminal", "screen-capture", "voice-typing", "add-ons"] },
-    { id: "accounts", label: "Accounts", glyph: "group", hue: 6,
+    { id: "accounts", label: "Accounts", glyph: "group",
       pages: ["users", "sign-in"] },
-    { id: "system", label: "System", glyph: "settings", hue: 9,
+    { id: "system", label: "System", glyph: "settings",
       pages: ["power", "graphics", "performance", "time-language", "backup-import", "system-check", "about"] },
-    { id: "updates", label: "Updates", glyph: "system_update", hue: 5, pages: ["updates"] }
+    { id: "updates", label: "Updates", glyph: "system_update", pages: ["updates"] }
 ];
 
 var ryogamiTheme = ["ryogami", "wallpaper", "settings", "colours"];

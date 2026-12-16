@@ -1082,24 +1082,26 @@ Sources: Compose `NavigationRailCollapsedTokens`, `NavigationRailVerticalItemTok
 Hub: `ryoku/hub/quickshell/components/nav/NavRow.qml`. Material's navigation drawer is deprecated in
 favour of the **expanded navigation rail**. The Hub's sidebar is a settings index, so it takes the
 form of Android 16 Settings instead: [segmented list](#segmented-list-settings-groups) rows, each
-with a coloured icon circle.
+category with an icon circle in the reader's colours.
 
 | Part | Android 16 Settings | Ryoku's sidebar |
 |---|---|---|
 | Width | the window's first pane | 272 |
 | Behind the rows | `surfaceContainer` | `surface`, the page's own plane |
 | Rows | `surfaceBright` | `surfaceContainer` (`rowPlane`) |
-| Top row height | 72 minimum | 56 (`rowHeight`), 2 apart |
+| Top row height | 72 minimum | 52 (`navHeightTop`), 2 apart |
 | Subpage row | none | 40 (`navHeight`), 2 apart, no circle |
 | Corners | 20 outside, 4 inside | 16 outside (`corner.row`), 4 inside (`rowInner`) |
-| Icon | a 40 circle with a 24 glyph | same (`iconPlaque`, `iconPlaqueIcon`) |
-| Icon colours | fixed: fill tone 80 dark, 90 light; glyph tone 30 | same, from the `tonal*` roles ([palette](palette.md#category-colours)) |
+| Icon | a 40 circle with a 24 glyph | a 36 circle with a 20 glyph (`navPlaque`, `navPlaqueIcon`) |
+| Icon colours | a fixed hue for each category | `secondaryContainer` with `onSecondaryContainer`; the open one `primary` with `onPrimary` |
 | Selected | `surfaceContainer`, corner 28, emphasized title | `secondaryContainer`, corner 16, DemiBold title, filled glyph |
 | Folder | none | a 24 chevron in a 32 circle that fills with `field` while open |
 
-Two departures, both for the owner: the page and the sidebar share the darker `surface`, and the
+Three departures, all for the owner. The page and the sidebar share the darker `surface`, and the
 rows step up from it, as the Android rows step up from theirs. The 16 corner matches the Hub's
-own groups.
+own groups. And the circles take the reader's colours, smaller than Android's: fixed pastels on
+scalloped shapes ignored the wallpaper and read as a toy beside the rest of a desktop, which
+Linux shells on Material (end-4, Dux Shell, Caelestia) colour from the theme.
 
 The rows of one folder form a group: the first and last take the outside corner, the rest the
 inside one, and hover, press and focus morph the corner as in the
@@ -1114,11 +1116,11 @@ or by choosing a page.
 opens on the style's curve.
 **Accessibility:** a navigation landmark holding a tree, the current page marked.
 
-**Mistakes:** grey icons with no circle; one hue for every category; an icon fill that follows
-the accent (Android's are fixed); tree lines; a label that takes the accent and loses its
-selection.
+**Mistakes:** grey icons with no circle; a hue of its own for each category; a shaped or pale
+badge; the accent on a circle that is not the open one; tree lines; a label that takes the accent
+and loses its selection.
 
-Sources: AOSP Settings and `SettingsLib` (`settingslib_preference_*`, homepage icon and colour
+Sources: AOSP Settings and `SettingsLib` (`settingslib_preference_*`, homepage icon
 resources; branch in [sources.md](sources.md)); Compose `NavigationRailExpandedTokens`; MCA `NavigationRail.md`.
 
 ## Badge

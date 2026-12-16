@@ -448,39 +448,6 @@ High contrast:
 Blue, violet and green are lighter than the sun (tones 65 and 66), so in light mode their
 fill has to be darkened to keep 3:1. The sun does not.
 
-### Category colours
-
-Android 16 Settings gives each category its own colour: a 40 circle of a pale tone with the
-glyph drawn dark on it. The colours are **fixed**. They do not follow the accent or the
-wallpaper, so a category is the same colour on every machine. Ryoku takes them as they are, as
-the `tonal<Hue>` and `onTonal<Hue>` roles in [colours.json](colours.json), and the library reads
-them with `Lithic.tonal(index)`.
-
-| Hue | Glyph, tone 30 | Fill dark, tone 80 | Fill light, tone 90 | Hub category |
-|---|---|---|---|---|
-| 0 `BlueVariant` | `#004d68` | `#67d4ff` | `#bde9ff` | Connections |
-| 1 `Blue` | `#04409f` | `#a1c9ff` | `#d0e4ff` | Apps |
-| 2 `Pink` | `#8d0053` | `#ffaee4` | `#ffd8ef` | Desktop |
-| 3 `Orange` | `#753403` | `#ffb683` | `#ffdcc3` | Appearance |
-| 4 `Yellow` | `#6d3a01` | `#fcbd00` | `#ffe07c` | Devices |
-| 5 `Green` | `#00522c` | `#80da88` | `#beefbb` | Windows, Updates |
-| 6 `Cyan` | `#004e5d` | `#60d5f3` | `#acedff` | Account, Accounts |
-| 7 `Red` | `#8a1a16` | `#ffb3ae` | `#ffdadc` | |
-| 8 `Purple` | `#5629a4` | `#d9bafd` | `#eedcfe` | Home |
-| 9 `Grey` | `#474747` | `#c7c7c7` | `#e3e3e3` | System |
-
-The glyph reads at least 5.46:1 on the dark fill and 7.18:1 on the light one. High contrast
-keeps the same pairs. The category's hue lives in `ryoku/hub/quickshell/registry/registry.js`.
-
-**Two ways to pair a fixed hue.** Android's homepage keeps the pale fill in dark mode too,
-so the circles stay the brightest thing on the row. Orion Store pairs a hue as a container
-would: pale fill with dark ink in light mode, deep fill (HSL lightness 0.26) with light ink in
-dark mode. Both meet 4.5:1. Ryoku follows Android, because a 40 circle is small and the
-bright fill is what tells one category from the next at a glance.
-
-Source: AOSP Settings `res/values/colors.xml` and `res/values-night/colors.xml`
-([sources.md](sources.md)), the homepage icon colours, which take the Material extended palette.
-
 ### The script
 
 This produced every value above. It needs a checkout of `material-color-utilities` beside

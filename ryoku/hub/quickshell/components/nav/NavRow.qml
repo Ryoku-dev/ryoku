@@ -30,8 +30,7 @@ T.AbstractButton {
     property bool wash: false
     property bool notch: false
     // Material draws the tree as Android's Settings list: each line a segment of its group,
-    // 2 apart, and a category's icon in a coloured circle (`hue`, an index of Lithic.tonalHues)
-    property int hue: 9
+    // 2 apart, and a category's icon on a circle
     property bool groupFirst: root.depth === 0
     property bool groupLast: root.depth === 0
     // room left under the line before the next group starts
@@ -50,15 +49,14 @@ T.AbstractButton {
     readonly property bool _seg: !root._engraved && root._s.look.rows === "segmented"
     readonly property bool _top: root._seg && root.depth === 0
     readonly property bool _on: root.selected || root.holdsSelection
-    readonly property var _tone: Lithic.tonal(root.hue)
     // where a segment's words start: past the icon's circle, so a page lines up with its folder
-    readonly property real _segText: root._edgeGap + root._s.size.rowInset + root._s.size.iconPlaque + root._s.size.rowControlGap
+    readonly property real _segText: root._edgeGap + root._s.size.rowInset + root._s.size.navPlaque + root._s.size.rowControlGap
 
     signal stepped(int direction)
     signal folded(bool open)
 
     implicitHeight: root._engraved ? (root.folder || root.depth === 0 ? 34 : 30)
-        : root._top ? Math.max(root._s.size.rowHeight, root._s.size.iconPlaque + 16) + 2 + root.after
+        : root._top ? root._s.size.navHeightTop + 2 + root.after
         : root._seg ? root._s.size.navHeight + 2 + root.after
         : root._s.size.navHeight
     hoverEnabled: true
@@ -177,25 +175,26 @@ T.AbstractButton {
             }
         }
 
-        // a category's icon on one of Material's still shapes, its own by its hue, as Orion
-        // Store sets its categories; the colour still tells them apart
-        MaterialShape {
+        // the theme's own container, the accent on the open category: a colour of its own for
+        // each line ignored the wallpaper and read as a toy
+        CutRect {
             id: disc
             visible: root._top && root.glyph !== ""
             anchors.left: parent.left
             anchors.leftMargin: root._edgeGap + root._s.size.rowInset
             anchors.verticalCenter: parent.verticalCenter
             anchors.verticalCenterOffset: -root.after / 2
-            width: root._s.size.iconPlaque
+            width: root._s.size.navPlaque
             height: width
-            shape: [MaterialShape.Cookie9, MaterialShape.Cookie4, MaterialShape.Sunny][((root.hue % 3) + 3) % 3]
-            fill: root._tone.fill
+            cut: width / 2
+            fill: root._on ? Lithic.sel : Lithic.container
+            ChiselColorBehavior on fill {}
 
             Glyph {
                 anchors.centerIn: parent
                 name: root.glyph
-                size: root._s.size.iconPlaqueIcon
-                ink: root._tone.ink
+                size: root._s.size.navPlaqueIcon
+                ink: root._on ? Lithic.onSel : Lithic.containerInk
                 filled: root._on
             }
         }

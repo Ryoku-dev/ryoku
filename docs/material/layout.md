@@ -139,7 +139,7 @@ Rules:
 **The navigation drawer is no longer recommended.** Since Expressive (May 2025) the site
 sends readers to the expanded rail instead. The drawer's tokens still exist and suit a
 long index. The Hub's sidebar is a settings index and follows Android 16 Settings: grouped
-rows with coloured icon circles ([components.md](components.md#sidebar)).
+rows with icon circles in the reader's colours ([components.md](components.md#sidebar)).
 
 Source: site, rails, bars and navigation drawer pages; navigation rail guidelines.
 

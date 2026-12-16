@@ -63,10 +63,10 @@ function collect(root) {
                 && (item.fill.a * opacity > 0.04 || (item.strokeWidth > 0 && item.strokeColor.a * opacity > 0.04))) {
             const corner = value => item.rounded ? item._radius(value)
                 : Math.max(0, Math.min(value * (item._scale || 1), Math.min(item.width, item.height) / 2));
-            // a shape scrolled wholly out of its list is not under anything on screen
-            const r = rectOf(item, root);
-            if (!clip || overlap(r, clip))
-                found.shapes.push({ r: r, round: item.rounded,
+            // only the part its list still shows is under anything on screen
+            const r = rectOf(item, root), shown = clip ? overlap(r, clip) : r;
+            if (shown)
+                found.shapes.push({ r: r, shown: shown, round: item.rounded,
                     corners: [item.cutTopLeft, item.cutTopRight, item.cutBottomRight, item.cutBottomLeft].map(corner) });
         }
         if (item.down !== undefined && item.hovered !== undefined && item.autoRepeat !== undefined && item.enabled) {
@@ -108,9 +108,9 @@ function faults(root) {
             return;
         let under = null;
         found.shapes.forEach(shape => {
-            const s = shape.r;
-            if (s.w > 8 && s.h > 8 && cx > s.x && cx < s.x + s.w && cy > s.y && cy < s.y + s.h
-                    && (!under || s.w * s.h < under.r.w * under.r.h))
+            const s = shape.shown, size = shape.r;
+            if (size.w > 8 && size.h > 8 && cx > s.x && cx < s.x + s.w && cy > s.y && cy < s.y + s.h
+                    && (!under || size.w * size.h < under.r.w * under.r.h))
                 under = shape;
         });
         if (!under)

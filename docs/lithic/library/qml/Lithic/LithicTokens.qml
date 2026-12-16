@@ -199,8 +199,11 @@ QtObject {
         readonly property int navBar: 0
         readonly property int navGap: 12
         readonly property int navHeight: 40
+        readonly property int navHeightTop: 52
         readonly property int navIcon: 20
         readonly property int navInset: 12
+        readonly property int navPlaque: 36
+        readonly property int navPlaqueIcon: 20
         readonly property int newPlaqueHeight: 52
         readonly property int newPlaqueHeightCompact: 40
         readonly property int newPlaqueIcon: 21

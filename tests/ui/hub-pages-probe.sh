@@ -41,6 +41,7 @@ run_probe() {
 }
 
 run_probe hub-pages-probe HUB-PAGES-PROBE-PASS
+LITHIC_DESIGN=material run_probe hub-sidebar-probe HUB-SIDEBAR-PASS
 
 cat >"$work/bin/ryoku-hub" <<'EOF'
 #!/bin/bash

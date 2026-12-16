@@ -39,6 +39,13 @@ check() {
         timeout 150 qs -p "$work/hub/style-faults-probe.qml" >"$run/log" 2>&1 || true
 }
 
+QT_QPA_PLATFORM=offscreen QT_FORCE_STDERR_LOGGING=1 timeout 30 qml6 "$here/style-faults-check.qml" >"$work/check.log" 2>&1 || true
+if ! grep -q STYLE-FAULTS-CHECK-PASS "$work/check.log"; then
+    echo "style-faults: the checker fails its own check"
+    cat "$work/check.log"
+    exit 1
+fi
+
 failed=0
 for width in "${widths[@]}"; do
     for style in "${styles[@]}"; do check "$style" "$width" & done

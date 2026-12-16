@@ -130,8 +130,11 @@
   --lithic-size-nav-bar: 0px;
   --lithic-size-nav-gap: 12px;
   --lithic-size-nav-height: 40px;
+  --lithic-size-nav-height-top: 52px;
   --lithic-size-nav-icon: 20px;
   --lithic-size-nav-inset: 12px;
+  --lithic-size-nav-plaque: 36px;
+  --lithic-size-nav-plaque-icon: 20px;
   --lithic-size-new-plaque-height: 52px;
   --lithic-size-new-plaque-height-compact: 40px;
   --lithic-size-new-plaque-icon: 21px;

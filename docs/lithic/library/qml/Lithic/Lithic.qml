@@ -295,16 +295,6 @@ QtObject {
                        from.a + (to.a - from.a) * t);
     }
 
-    // A destination's icon colours, as Android's own Settings draws each category: { fill, ink }.
-    // Fixed hues that do not follow the wallpaper; a pastel circle (tone 80 in dark, 90 in
-    // light) under a tone 30 glyph. The table is docs/material/colours.json's tonal roles
-    readonly property var tonalHues: ["BlueVariant", "Blue", "Pink", "Orange", "Yellow", "Green", "Cyan", "Red", "Purple", "Grey"]
-    function tonal(index) {
-        var name = tonalHues[((Math.round(index) % tonalHues.length) + tonalHues.length) % tonalHues.length];
-        var roles = LithicStyles.colours[(dark ? "dark" : "light") + (contrast === "high" ? "High" : "")];
-        return { fill: Qt.color(roles["tonal" + name]), ink: Qt.color(roles["onTonal" + name]) };
-    }
-
     function alpha(c, amount) {
         var color = Qt.color(c);
         return Qt.rgba(color.r, color.g, color.b,
