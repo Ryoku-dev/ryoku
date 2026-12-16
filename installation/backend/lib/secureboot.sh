@@ -16,6 +16,22 @@ ryoku_secureboot() {
     return 0
   fi
   log "Secure Boot: making keys and signing the boot files"
-  run arch-chroot /mnt ryoku secureboot enable --installer \
-    || log "Secure Boot: warning, the boot files were not signed; run 'ryoku secureboot enable' on the installed system"
+  # The done screens read the outcome: "enrolled" when the firmware was in Setup
+  # Mode and took the keys (it leaves Setup Mode then), "signed" otherwise.
+  local result=${RYOKU_SECUREBOOT_RESULT:-/run/ryoku-secureboot} before
+  before=$(ryoku_setup_mode)
+  if run arch-chroot /mnt ryoku secureboot enable --installer; then
+    if [[ $before == 1 && $(ryoku_setup_mode) == 0 ]]; then
+      echo enrolled >"$result"
+    else
+      echo signed >"$result"
+    fi
+  else
+    log "Secure Boot: warning, the boot files were not signed; run 'ryoku secureboot enable' on the installed system"
+  fi
+}
+
+ryoku_setup_mode() {
+  local var=${RYOKU_EFIVARS:-/sys/firmware/efi/efivars}/SetupMode-8be4df61-93ca-11d2-aa0d-00e098032b8c
+  od -An -tu1 -j4 -N1 "$var" 2>/dev/null | tr -d ' '
 }

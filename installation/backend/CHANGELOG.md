@@ -1,6 +1,13 @@
 # Changelog: installation/backend/
 
 ## Unreleased
+- **A signed install can restart straight into the firmware settings.** The
+  Secure Boot step records whether the firmware took this machine's keys
+  (`/run/ryoku-secureboot`: `enrolled` or `signed`). Both installer end screens
+  then offer a restart into the firmware settings to switch Secure Boot on, say
+  when the factory keys must be cleared first, and point to Ryoku Hub › About,
+  where it can be turned on later (`lib/secureboot.sh`, `installation/tui`,
+  `installation/shinkigen`).
 - **Installs build the initramfs twice instead of four times.** pacstrap runs the
   live pacman, which reads the live hook folder, so the target's masks never
   reached it and the base transaction built two initramfs sets that later steps

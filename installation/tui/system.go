@@ -1183,6 +1183,15 @@ func keymapRelaunch(code string) bool {
 // test can see what would run instead of rebooting the machine it runs on.
 var exitCommand = exec.Command
 
+// secureBootResultPath is where backend/lib/secureboot.sh writes "enrolled" or
+// "signed". A var so a test can point it at a temp file.
+var secureBootResultPath = "/run/ryoku-secureboot"
+
+func secureBootResult() string {
+	b, _ := os.ReadFile(secureBootResultPath)
+	return strings.TrimSpace(string(b))
+}
+
 // applyExit runs the post-install action chosen on the done screen. Plain
 // reboot and poweroff exist on every live medium: systemd links them to
 // systemctl, and the Void ISO's runit, which has no systemctl, hands them to
@@ -1191,6 +1200,14 @@ var exitCommand = exec.Command
 func applyExit(action string) {
 	if os.Getenv("RYOKU_DRYRUN") != "" {
 		return
+	}
+	if action == "firmware" {
+		// Secure Boot is switched on in the firmware; a machine that cannot open
+		// its settings this way still restarts
+		if exitCommand("systemctl", "reboot", "--firmware-setup").Run() == nil {
+			return
+		}
+		action = "reboot"
 	}
 	if action != "reboot" && action != "poweroff" {
 		return

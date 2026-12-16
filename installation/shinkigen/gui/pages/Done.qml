@@ -129,7 +129,7 @@ Item {
 
         Readout {
             id: firmware
-            visible: Installer.signsBoot && Installer.answers.secureBoot === true
+            visible: Installer.secureBootResult !== ""
             unit: page.u
             tag: "SECURE BOOT"
             closed: true
@@ -137,12 +137,23 @@ Item {
             Label {
                 anchors.verticalCenter: parent.verticalCenter
                 width: parent.width
-                text: T.tr("Clear its keys in the firmware, then run %1").arg("ryoku secureboot enable")
+                text: Installer.secureBootResult === "enrolled"
+                    ? T.tr("Keys added. Switch it on in the firmware, or later in Ryoku Hub › About")
+                    : T.tr("Signed. Clear the firmware's keys, then turn it on in Ryoku Hub › About")
                 typeRole: "body"
                 inkRole: "fg2"
                 font.pixelSize: Math.round(13 * page.u)
                 elide: Text.ElideRight
             }
+        }
+
+        Switch {
+            visible: firmware.visible
+            text: T.tr("Restart into firmware settings")
+            detail: Installer.secureBootResult === "enrolled" ? T.tr("Turn Secure Boot on there")
+                : T.tr("Clear the keys there first")
+            checked: Installer.restartToFirmware
+            onToggled: Installer.restartToFirmware = !Installer.restartToFirmware
         }
 
         Item {

@@ -610,8 +610,8 @@ func stepsForVariant(variant string) []step {
 		all[index] = step{key: "secureboot", title: i18n.T("Secure Boot"), kind: kConfirm,
 			desc: []string{
 				i18n.T("Sign the boot files with keys made on this machine?"),
-				i18n.T("To turn Secure Boot on afterwards, clear its keys in"),
-				i18n.T("the firmware and run `ryoku secureboot enable`."),
+				i18n.T("Switch it on in the firmware settings when the install"),
+				i18n.T("ends, or any time later from Ryoku Hub › About."),
 			}}
 	}
 	// On the graphical relaunch (keymapRelaunch), the keyboard layout is already
@@ -1454,19 +1454,17 @@ func (m model) onKey(k string) (tea.Model, tea.Cmd) {
 			}
 			return m, nil
 		}
+		actions := m.doneActions()
+		last := len(actions) - 1
 		switch k {
 		case "up", "k":
-			m.doneSel = clamp(m.doneSel-1, 0, 2)
+			m.doneSel = clamp(m.doneSel-1, 0, last)
 		case "down", "j":
-			m.doneSel = clamp(m.doneSel+1, 0, 2)
-		case "1":
-			m.doneSel = 0
-		case "2":
-			m.doneSel = 1
-		case "3":
-			m.doneSel = 2
+			m.doneSel = clamp(m.doneSel+1, 0, last)
+		case "1", "2", "3", "4":
+			m.doneSel = clamp(int(k[0]-'1'), 0, last)
 		case "enter":
-			m.exitAction = []string{"reboot", "poweroff", "shell"}[m.doneSel]
+			m.exitAction = actions[clamp(m.doneSel, 0, last)]
 			return m, tea.Quit
 		case "q":
 			return m, tea.Quit
@@ -3997,6 +3995,15 @@ func (m model) viewCentered() string {
 		Render(padLines(strings.TrimRight(b.String(), "\n"), iw))
 }
 
+// doneActions lists the done screen's choices, as applyExit names them. Restarting
+// into the firmware settings is offered when the install signed the boot files.
+func (m model) doneActions() []string {
+	if m.signsBoot() && secureBootResult() != "" {
+		return []string{"reboot", "firmware", "poweroff", "shell"}
+	}
+	return []string{"reboot", "poweroff", "shell"}
+}
+
 func (m model) viewDone() string {
 	if m.dry {
 		return lipgloss.JoinVertical(lipgloss.Center,
@@ -4016,21 +4023,34 @@ func (m model) viewDone() string {
 	if m.variant == variantNixOS {
 		next = i18n.T("Your NixOS configuration lives in /etc/nixos.")
 	}
-	card := sty().Border(borderDouble()).BorderForeground(cGreen).Padding(1, 3).Align(lipgloss.Center).
-		Render(bold(cGreen, gCheck+"  "+i18n.T("Ryoku installed")) + "\n\n" +
-			fg(cText, m.picks["hostname"]+" · "+m.picks["username"]+" · "+system) + "\n" +
-			fg(cSub, i18n.T("encryption: ")+m.picks["encryption"]+" · "+m.picks["timezone"]) + "\n\n" +
-			fg(cSub, i18n.T("what's next")) + "\n" +
-			fg(cDim, i18n.Tf("log in as %s  ·  your configs live in ~/.config", user)) + "\n" +
-			fg(cDim, next))
-	// WIRE: doneSel 0 → reboot · 1 → poweroff · 2 → exit to a shell (applyExit)
-	opts := []struct{ label, hint string }{
-		{i18n.T("Reboot now"), i18n.T("recommended")},
-		{i18n.T("Power off"), ""},
-		{i18n.T("Exit to a shell"), i18n.T("poke around first")},
+	cardText := bold(cGreen, gCheck+"  "+i18n.T("Ryoku installed")) + "\n\n" +
+		fg(cText, m.picks["hostname"]+" · "+m.picks["username"]+" · "+system) + "\n" +
+		fg(cSub, i18n.T("encryption: ")+m.picks["encryption"]+" · "+m.picks["timezone"]) + "\n\n" +
+		fg(cSub, i18n.T("what's next")) + "\n" +
+		fg(cDim, i18n.Tf("log in as %s  ·  your configs live in ~/.config", user)) + "\n" +
+		fg(cDim, next)
+	labels := map[string][2]string{
+		"reboot":   {i18n.T("Reboot now"), i18n.T("recommended")},
+		"firmware": {i18n.T("Reboot into firmware settings"), i18n.T("turn Secure Boot on there")},
+		"poweroff": {i18n.T("Power off"), ""},
+		"shell":    {i18n.T("Exit to a shell"), i18n.T("poke around first")},
 	}
+	sb := ""
+	switch secureBootResult() {
+	case "enrolled":
+		sb = "\n\n" + fg(cSub, i18n.T("secure boot")) + "\n" +
+			fg(cDim, i18n.T("keys added: switch it on in the firmware settings")) + "\n" +
+			fg(cDim, i18n.T("or any time later from Ryoku Hub › About"))
+	case "signed":
+		sb = "\n\n" + fg(cSub, i18n.T("secure boot")) + "\n" +
+			fg(cDim, i18n.T("signed, but the firmware kept its factory keys:")) + "\n" +
+			fg(cDim, i18n.T("clear them there, then turn it on from Ryoku Hub › About"))
+		labels["firmware"] = [2]string{labels["firmware"][0], i18n.T("clear the keys there first")}
+	}
+	card := sty().Border(borderDouble()).BorderForeground(cGreen).Padding(1, 3).Align(lipgloss.Center).Render(cardText + sb)
 	var b strings.Builder
-	for i, o := range opts {
+	for i, a := range m.doneActions() {
+		o := struct{ label, hint string }{labels[a][0], labels[a][1]}
 		if i == m.doneSel {
 			b.WriteString(bold(gradColor(float64(m.phase)/float64(smallW-1)), gPrompt) + bold(cText, o.label))
 		} else {

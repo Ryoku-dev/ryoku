@@ -187,7 +187,7 @@ FocusScope {
             return;
         }
         if (root.index === root.doneIndex) {
-            Installer.power("reboot");
+            Installer.power(Installer.restartToFirmware ? "firmware" : "reboot");
             return;
         }
         root._goTo(root.index + 1);

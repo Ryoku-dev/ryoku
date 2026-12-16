@@ -1146,7 +1146,7 @@ func bridgeLangSet(code string) error {
 }
 
 func (b *bridge) power(req bridgeRequest) {
-	if req.Action != "reboot" && req.Action != "poweroff" {
+	if req.Action != "reboot" && req.Action != "poweroff" && req.Action != "firmware" {
 		b.reply(req.ID, nil, fmt.Errorf("%s", i18n.Tf("Unknown power action %q.", req.Action)))
 		return
 	}
@@ -1496,8 +1496,9 @@ type bridgeLogEvent struct {
 }
 
 type bridgeDoneEvent struct {
-	Event   string `json:"event"`
-	LogPath string `json:"logPath"`
+	Event      string `json:"event"`
+	LogPath    string `json:"logPath"`
+	SecureBoot string `json:"secureBoot"` // "enrolled", "signed" or ""
 }
 
 // bridgeFailedEvent: error is the trap's stage line (or why the run ended),
@@ -1692,7 +1693,7 @@ func (b *bridge) stream(cmd *exec.Cmd, log *os.File, logPath, disk string) {
 	b.runMu.Unlock()
 
 	if werr == nil && sawDone {
-		b.emit(bridgeDoneEvent{"done", logPath})
+		b.emit(bridgeDoneEvent{"done", logPath, secureBootResult()})
 		return
 	}
 	if failStage == "" {

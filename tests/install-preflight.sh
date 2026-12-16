@@ -141,4 +141,29 @@ for backend in installation/backend/ryoku-install void/iso/backend/ryoku-install
     END { exit !(downloads && downloads < recheck && recheck < stage && stage < carve && carve < partition) }
   ' "$root/$backend" || fail "$backend must recheck the disk before any resize or partition"
 done
+# The done screens offer a restart into the firmware settings, and say whether
+# the keys went in, from the marker ryoku_secureboot writes: "enrolled" only when
+# the firmware left Setup Mode during the signing.
+efi_byte() { printf '\007\000\000\000'; printf "\\$(printf %03o "$1")"; }
+sb_outcome() { # <SetupMode before> <after> <enable exit code>
+  local d
+  d=$(mktemp -d)
+  mkdir -p "$d/efivars" "$d/mnt/usr/lib/systemd/system"
+  : >"$d/mnt/usr/lib/systemd/system/ryoku-boot-seal.path"
+  efi_byte "$1" >"$d/efivars/SetupMode-8be4df61-93ca-11d2-aa0d-00e098032b8c"
+  (
+    log() { :; }
+    run() { efi_byte "$AFTER" >"$EFI/SetupMode-8be4df61-93ca-11d2-aa0d-00e098032b8c"; return "$CODE"; }
+    # shellcheck source=../installation/backend/lib/secureboot.sh
+    source <(sed "s#/mnt/usr#$d/mnt/usr#" "$root/installation/backend/lib/secureboot.sh")
+    AFTER=$2 CODE=$3 EFI=$d/efivars RYOKU_EFIVARS=$d/efivars RYOKU_SECUREBOOT=1 \
+      RYOKU_SECUREBOOT_RESULT=$d/result ryoku_secureboot
+  )
+  cat "$d/result" 2>/dev/null || echo none
+  rm -rf --one-file-system -- "${d:?}"
+}
+[[ $(sb_outcome 1 0 0) == enrolled ]] || fail "keys taken in Setup Mode were not reported as enrolled"
+[[ $(sb_outcome 0 0 0) == signed ]] || fail "signing without Setup Mode was not reported as signed only"
+[[ $(sb_outcome 1 0 1) == none ]] || fail "a failed signing still offered the firmware restart"
+
 echo "install-preflight: all checks passed"
