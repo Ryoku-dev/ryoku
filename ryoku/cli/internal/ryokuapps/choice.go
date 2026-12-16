@@ -73,6 +73,19 @@ func HeldPackages() []string {
 	return out
 }
 
+// OffPackages lists the packages of apps turned off, for the upgrade's
+// --ignore. A removed app is left out: it is not installed, and if someone
+// put it back by hand, ignoring it would leave it on an old version forever.
+func OffPackages() []string {
+	var out []string
+	for _, app := range catalogue {
+		if c, held := Held(app.Package); held && c == Off {
+			out = append(out, app.Package)
+		}
+	}
+	return out
+}
+
 // setChoice records a choice. On drops the entry, so a file of defaults is
 // empty. The write is a rename, so a reader never sees half a file.
 func setChoice(id string, c Choice) error {

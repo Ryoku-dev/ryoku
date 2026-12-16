@@ -53,7 +53,8 @@ func TestOffRyokuAppsAreNotUpdated(t *testing.T) {
 	upgradeIndependentApps()
 
 	args := strings.Join(systemUpgradeArgs(), " ")
-	if !strings.HasSuffix(args, "--ignore ryotunes,ryoport,ryofiles") {
+	// removed Ryoport is not ignored: if it was put back by hand it still updates
+	if !strings.HasSuffix(args, "--ignore ryotunes,ryofiles") {
 		t.Fatalf("system upgrade takes the off apps: %s", args)
 	}
 }

@@ -842,7 +842,7 @@ const RyokuOverwriteGlob = "/usr/bin/ryoku-*," +
 // by hand. It keeps the --overwrite glob so a seeded path a Ryoku package now
 // owns cannot abort the transaction here either.
 func systemUpgradeArgs() []string {
-	held := strings.Join(ryokuapps.HeldPackages(), ",")
+	held := strings.Join(ryokuapps.OffPackages(), ",")
 	switch updatePackageManager() {
 	case host.XBPS:
 		return []string{"sudo", "env", "RYOKU_MANAGED_UPDATE=1", "xbps-install", "-Syu"}
@@ -870,7 +870,7 @@ func withIgnored(args []string, held string) []string {
 // runAURUpgrade runs `yay -Sua` under the same sleep inhibitor. Release-lane
 // apps are foreign packages, which yay would otherwise take from the AUR.
 func runAURUpgrade() error {
-	return runInhibited("AUR package upgrade", withIgnored([]string{"yay", "-Sua", "--noconfirm"}, strings.Join(ryokuapps.HeldPackages(), ",")))
+	return runInhibited("AUR package upgrade", withIgnored([]string{"yay", "-Sua", "--noconfirm"}, strings.Join(ryokuapps.OffPackages(), ",")))
 }
 
 // flatpakUpdatable reports whether a flatpak update is worth attempting at all:
