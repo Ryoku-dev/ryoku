@@ -679,7 +679,7 @@ moves them together:
 | an app imported under `apps/` | the split of `apps/<name>` at that commit, pushed by the mirror job |
 | an app still in its own repository | its `unstable-dev` |
 | `Ryoku-dev/ryostore-app` | the revision `release/packages/ryoku-desktop/ryostore-source.sh` pins |
-| `Ryoku-dev/ryofiles`, `ryoku-hub-companion`, `ryoku-telemetry` | its `unstable-dev`; a missing `main` is created |
+| `Ryoku-dev/ryofiles`, `ryoku-hyprdrive`, `ryoku-hub-companion`, `ryoku-telemetry` | its `unstable-dev`; a missing `main` is created |
 
 1. Dispatch the train with `dry_run` on, the default. It changes nothing. It
    checks that each `main` is an ancestor of where it moves, that the Store pin

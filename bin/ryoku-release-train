@@ -21,7 +21,7 @@ set -euo pipefail
 owner=Ryoku-dev
 desktop=$owner/ryoku
 apps=(oni-helper ryomanager ryoni ryoport ryotunes)
-plain=(ryofiles ryoku-hub-companion ryoku-telemetry)
+plain=(ryofiles ryoku-hyprdrive ryoku-hub-companion ryoku-telemetry)
 store=$owner/ryostore-app
 root=$(git rev-parse --show-toplevel)
 resolver=$root/release/repo/resolve-ryotunes-release.sh

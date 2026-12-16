@@ -118,7 +118,7 @@ branch ryostore-app main "$store_main"
 branch ryostore-app unstable-dev "$pin"
 mkdir -p "$fake/static/repos/Ryoku-dev/ryostore-app/releases"
 echo "{\"tag_name\":\"ryostore-$pin\"}" >"$fake/static/repos/Ryoku-dev/ryostore-app/releases/latest"
-for app in ryomanager ryoni ryoport ryotunes ryofiles ryoku-hub-companion ryoku-telemetry; do
+for app in ryomanager ryoni ryoport ryotunes ryofiles ryoku-hyprdrive ryoku-hub-companion ryoku-telemetry; do
   git checkout -q --orphan "$app"
   old=$(commit "$app main")
   tip=$(commit "$app unstable-dev")
@@ -189,7 +189,7 @@ grep -q "does not match VERSION 2.0.0" "$work/out" || fail "the confirm refusal 
 [[ -z $(writes) ]] || fail "a wrong confirm moved a main"
 
 train run 2.0.0 || { cat "$work/out" "$work/err"; fail "the train did not run"; }
-for repo in ryoku ryomanager ryoni ryoport ryotunes ryostore-app ryofiles; do
+for repo in ryoku ryomanager ryoni ryoport ryotunes ryostore-app ryofiles ryoku-hyprdrive; do
   grep -q "^PATCH Ryoku-dev/$repo main [0-9a-f]\{40\} force=false$" "$fake/writes" || fail "$repo main did not fast-forward"
 done
 grep -q "^PATCH Ryoku-dev/ryoku main $target " "$fake/writes" || fail "desktop main did not move to the gate commit"
