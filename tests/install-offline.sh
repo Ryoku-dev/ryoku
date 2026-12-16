@@ -179,7 +179,7 @@ for channel in stable testing; do
       run_offline "$baked" "$online" "$variant" "" "$payload"
       [[ $rc == 0 ]] || fail "$variant $channel online=$online failed: $out"
       grep -Fq "Server = $server/\$arch" <<<"$out" || fail "$variant lost the $channel server"
-      grep -FA1 'write /mnt/var/lib/ryoku/channel-intent:' <<<"$out" | grep -Fq "| $channel" \
+      [[ $(grep -FA1 'write /mnt/var/lib/ryoku/channel-intent:' <<<"$out") == *"| $channel"* ]] \
         || fail "$variant lost the $channel update intent"
     done
   done

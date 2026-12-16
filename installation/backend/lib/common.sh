@@ -221,7 +221,7 @@ deploy_dir() {
   fi
   [[ -d $src ]] || { log "skip: $src not present"; return 0; }
   mkdir -p "$dst"
-  cp -rT "$src" "$dst"
+  cp -RT "$src" "$dst"
 }
 
 # part_dev: Nth partition device for a disk. handles the nvme/mmc 'p' separator
