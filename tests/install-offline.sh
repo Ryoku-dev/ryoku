@@ -348,26 +348,28 @@ grep -qE '^  time: ryoku_pacstrap [0-9]+\.[0-9]s$' <<<"$out" || fail "the instal
   # shellcheck source=/dev/null
   source "$root/installation/backend/lib/offline.sh"
   # shellcheck disable=SC2034  # read by the sourced offline.sh
-  RYOKU_ONLINE=0 RYOKU_OFFLINE_REPO=$tmp/real RYOKU_PACMAN_CONF=$tmp/real.conf
+  RYOKU_ONLINE=0 RYOKU_OFFLINE_REPO=$baked RYOKU_PACMAN_CONF=$tmp/offline.conf
+  # shellcheck disable=SC2329  # called by ryoku_offline_prepare
   log() { :; }
-  mkdir -p "$RYOKU_OFFLINE_REPO" "$tmp/cache" "$tmp/root/var/lib/pacman" "$tmp/pkg/usr/share/fixture"
+  ryoku_offline_prepare
+  [[ $(awk '/^CacheDir/ {print $3; exit}' "$RYOKU_PACMAN_CONF") == "$baked/" ]] ||
+    { echo "FAIL: the offline repo is not pacman's first cache dir" >&2; exit 1; }
+) || exit 1
+# The same config through a real pacman, where the host has one.
+if command -v pacman repo-add bsdtar >/dev/null && unshare -r true 2>/dev/null; then
+  repo=$tmp/real
+  mkdir -p "$repo" "$tmp/cache" "$tmp/root/var/lib/pacman" "$tmp/pkg/usr/share/fixture"
   printf 'pkgname = fixture\npkgver = 1-1\narch = any\nsize = 1\n' >"$tmp/pkg/.PKGINFO"
   echo hello >"$tmp/pkg/usr/share/fixture/hello"
-  bsdtar --zstd --uid 0 --gid 0 -C "$tmp/pkg" -cf "$RYOKU_OFFLINE_REPO/fixture-1-1-any.pkg.tar.zst" .PKGINFO usr
-  repo-add -q "$RYOKU_OFFLINE_REPO/offline.db.tar.zst" "$RYOKU_OFFLINE_REPO/fixture-1-1-any.pkg.tar.zst"
-  ryoku_offline_prepare >/dev/null
-  [[ $(awk '/^CacheDir/ {print $3; exit}' "$RYOKU_PACMAN_CONF") == "$RYOKU_OFFLINE_REPO/" ]] ||
-    { echo "FAIL: the offline repo is not pacman's first cache dir" >&2; exit 1; }
-  if ! unshare -r true 2>/dev/null; then
-    echo 'install-offline: no user namespaces, pacman check skipped'
-    exit 0
-  fi
-  sed -i "s|/mnt/var/cache/pacman/pkg/|$tmp/cache/|" "$RYOKU_PACMAN_CONF"
-  p=(unshare -r pacman --config "$RYOKU_PACMAN_CONF" --root "$tmp/root" --dbpath "$tmp/root/var/lib/pacman" --noconfirm)
-  "${p[@]}" -Sy >/dev/null && "${p[@]}" -S fixture >/dev/null ||
-    { echo 'FAIL: pacman could not install from the offline repo' >&2; exit 1; }
+  bsdtar --zstd --uid 0 --gid 0 -C "$tmp/pkg" -cf "$repo/fixture-1-1-any.pkg.tar.zst" .PKGINFO usr
+  repo-add -q "$repo/offline.db.tar.zst" "$repo/fixture-1-1-any.pkg.tar.zst"
+  sed -e "s|$baked|$repo|g" -e "s|/mnt/var/cache/pacman/pkg/|$tmp/cache/|" "$tmp/offline.conf" >"$tmp/real.conf"
+  p=(unshare -r pacman --config "$tmp/real.conf" --root "$tmp/root" --dbpath "$tmp/root/var/lib/pacman" --noconfirm)
+  "${p[@]}" -Sy >/dev/null && "${p[@]}" -S fixture >/dev/null || fail 'pacman could not install from the offline repo'
   [[ -f $tmp/root/usr/share/fixture/hello && -z $(ls -A "$tmp/cache") ]] ||
-    { echo "FAIL: pacman copied the package into its cache: $(ls -A "$tmp/cache")" >&2; exit 1; }
-) || exit 1
+    fail "pacman copied the package into its cache: $(ls -A "$tmp/cache")"
+else
+  echo 'install-offline: no pacman or user namespaces here, real pacman check skipped'
+fi
 
 echo "install-offline: OK"
