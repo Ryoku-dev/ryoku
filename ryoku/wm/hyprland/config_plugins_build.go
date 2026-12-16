@@ -2,6 +2,7 @@ package main
 
 import (
 	"bytes"
+	"encoding/json"
 	"fmt"
 	"io"
 	"os"
@@ -100,8 +101,6 @@ func readManifest(dir string) (hyprpmManifest, error) {
 	return parseHyprpmManifest(string(b))
 }
 
-// tipManifest reads hyprpm.toml as the default branch's tip has it: the pin table
-// only grows at the tip, and a pinned commit's own copy predates later pins.
 // tipRef is the remote branch a plugin builds from when nothing pins it: the
 // named branch, else the repository's default.
 func tipRef(branch string) string {
@@ -111,6 +110,43 @@ func tipRef(branch string) string {
 	return "origin/HEAD"
 }
 
+// stableTrack reports whether this box follows stable releases, as `ryoku
+// channel` decides it. A box that cannot say follows stable, like the updater.
+var stableTrack = func() bool {
+	out, err := exec.Command("ryoku", "channel", "--json").Output()
+	var c struct {
+		Stable *bool `json:"stable"`
+	}
+	if err != nil || json.Unmarshal(out, &c) != nil || c.Stable == nil {
+		return true
+	}
+	return *c.Stable
+}
+
+// trackBranch is the branch a tracking plugin builds: main on stable,
+// unstable-dev on testing, the same split as the package builds.
+func trackBranch() string {
+	if stableTrack() {
+		return "main"
+	}
+	return "unstable-dev"
+}
+
+// buildBranch is the branch a plugin builds in the clone at dir. A tracking
+// plugin whose remote lacks the track's branch builds Branch instead, so a
+// rebuild never fails on a branch the fork has not made yet.
+func buildBranch(d pluginDef, dir string) string {
+	if !d.Track {
+		return d.Branch
+	}
+	if b := trackBranch(); gitOut(dir, "rev-parse", "--verify", "--quiet", "refs/remotes/origin/"+b) != "" {
+		return b
+	}
+	return d.Branch
+}
+
+// tipManifest reads hyprpm.toml as the build branch's tip has it: the pin table
+// only grows at the tip, and a pinned commit's own copy predates later pins.
 func tipManifest(dir, branch string) (hyprpmManifest, error) {
 	text := gitOut(dir, "show", tipRef(branch)+":hyprpm.toml")
 	if text == "" {
@@ -417,13 +453,14 @@ func buildPlugins(jobs []buildJob, checkout string, log io.Writer) buildResult {
 			res.Failed[d.ID] = "no source to build from"
 			continue
 		}
-		m, err := tipManifest(dir, d.Branch)
+		branch := buildBranch(d, dir)
+		m, err := tipManifest(dir, branch)
 		if err != nil {
 			res.Failed[d.ID] = err.Error()
 			continue
 		}
 		if d.Repo != "" {
-			if commit, err = checkoutFor(dir, m, hdr.Commit, d.Branch, log); err != nil {
+			if commit, err = checkoutFor(dir, m, hdr.Commit, branch, log); err != nil {
 				res.Failed[d.ID] = err.Error()
 				continue
 			}

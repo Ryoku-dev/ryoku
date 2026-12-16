@@ -169,17 +169,20 @@ then beside its own `.so` (where a local build lays it), then the packaged
 ## Hyprdrive
 
 Hyprdrive lives in its own repository,
-[Ryoku-dev/ryoku-hyprdrive](https://github.com/Ryoku-dev/ryoku-hyprdrive), on its
-`ryoku` branch: a fork of Hyprdrive (dragosol/Hyprdrive, BSD-3-Clause) without
+[Ryoku-dev/ryoku-hyprdrive](https://github.com/Ryoku-dev/ryoku-hyprdrive): a
+fork of Hyprdrive (dragosol/Hyprdrive, BSD-3-Clause) without
 its dock, its folder stacks or its Omarchy integration. It brings the
 mission-control overview with its desktop strip and search, Mosaic layouts and
 the infinite canvas, show desktop and the other window behaviours, and one
 motion curve with motion blur. Ryoku keeps only its side here: the provider,
 the settings page and the packages. It is a bundled plugin like the others for
-building, receipts and the doctor, built from that branch rather than the
-repository's default (`Branch` in its entry: the rebuild reads that branch's
-`hyprpm.toml` and builds its tip, and the packages clone it), with three
-differences:
+building, receipts and the doctor, built from the branch that matches the
+track rather than the repository's default: `main` on stable, `unstable-dev` on
+testing. The packages pick it from `RYOKU_CHANNEL`, and a stable release
+rebuilds the package instead of taking testing's copy. On a box, the rebuild
+asks `ryoku channel` (`Track` in its entry), reads that branch's `hyprpm.toml`
+and builds its tip, and falls back to the old `ryoku` branch (`Branch`) when the
+clone has no branch for the track. It has three more differences:
 
 - **It is never loaded from `settings.lua`.** Its load, settings, binds and
   each desktop's layout live in one fenced block at the end of

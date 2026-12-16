@@ -29,8 +29,10 @@ type pluginDef struct {
 	Desc string
 	Repo string // upstream git URL; "" for a plugin authored in this repo
 	// Branch is the Repo branch Ryoku builds when it is not the repository's
-	// default (Hyprdrive: the fork's ryoku branch); "" builds the default branch.
+	// default; "" builds the default branch. With Track set the build follows
+	// the box's track (trackBranch) and Branch is only the fallback.
 	Branch        string
+	Track         bool
 	Plugin        string // the [table] in the repo's hyprpm.toml
 	Local         string // in-tree source dir for a Ryoku-authored plugin
 	Package       string // the native package that ships the .so
@@ -102,9 +104,9 @@ var bundledPlugins = []pluginDef{
 		// settings.lua; its switch and binds are on Windows > Hyprdrive.
 		ID: "hyprdrive", Name: "Hyprdrive",
 		Desc: "A mission-control overview of every window, Mosaic layouts and window motion.",
-		Repo: "https://github.com/Ryoku-dev/ryoku-hyprdrive", Branch: "ryoku", Plugin: "hyprdrive",
+		Repo: "https://github.com/Ryoku-dev/ryoku-hyprdrive", Branch: "ryoku", Track: true, Plugin: "hyprdrive",
 		Package: "ryoku-hyprdrive",
-		Docs:    "https://github.com/Ryoku-dev/ryoku-hyprdrive/tree/ryoku#readme",
+		Docs:    "https://github.com/Ryoku-dev/ryoku-hyprdrive/tree/main#readme",
 		Loaded:  "hyprdrive", ConfigSection: "hyprdrive",
 	},
 	{

@@ -1,6 +1,10 @@
 # Changelog: ryoku/
 
 ## Unreleased
+- **Rebuilding Hyprdrive follows your update track.** A stable box builds the
+  fork's `main` branch and an unstable box its `unstable-dev`, as `ryoku
+  channel` reports it. A clone with neither branch still builds the old `ryoku`
+  branch.
 - **Umbriel's shortcuts match the other window managers.** Super+wheel switches
   workspaces instead of stepping through columns. Super+H hides a window,
   Super+Alt+H shows the scratchpad, Super+Ctrl+Page Up and Page Down reorder
