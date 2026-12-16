@@ -1,0 +1,24 @@
+{
+ "rices": [
+  {
+   "accent": "#9dcbfb",
+   "author": "someone",
+   "description": "Calm 1.0.0",
+   "id": "calm",
+   "manifest": "manifest.json",
+   "manifestSha256": "455f4a81ad13d17e7b8899165154cede5e05b68e3abbd296b78e0f40a356166a",
+   "name": "Calm",
+   "path": "rices/calm",
+   "preview": "preview.webp",
+   "screenshots": [],
+   "summary": "Calm 1.0.0",
+   "surface": "#101418",
+   "tags": [
+    "test"
+   ],
+   "upstream": "https://example.test/calm",
+   "version": "1.0.0"
+  }
+ ],
+ "schema": 1
+}

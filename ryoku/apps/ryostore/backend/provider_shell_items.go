@@ -88,7 +88,7 @@ func (p shellItemProvider) Load(ctx context.Context, refresh bool) ([]Item, Sour
 		if manifest, err := loadProductManifestFrom(ctx, p.cache, p.category, entry, refresh); err == nil {
 			provides := shellProvidesSummary(manifest.Shell.Provides)
 			settings := manifest.Shell.Settings
-			item.Previews = shellComponentPreviews(*manifest.Shell, item.ID, item.Name, func(paths []string) []string { return resolveAssets(p.cache.base, entry.Path, paths) })
+			item.Previews = shellComponentPreviews(*manifest.Shell, item.ID, item.Name, func(paths []string) []string { return resolveAssets(p.cache.baseFor(entry.Path), entry.Path, paths) })
 			item.Provides, item.Settings = &provides, &settings
 			item.PartGates = shellPartGates(item.ID, *manifest.Shell)
 			setShellComponentMetadata(&item, *manifest.Shell)

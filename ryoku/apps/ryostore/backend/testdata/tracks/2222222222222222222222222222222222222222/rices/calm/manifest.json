@@ -1,0 +1,25 @@
+{
+ "category": "rices",
+ "destination": "ryoku/rices/calm",
+ "files": [
+  {
+   "destination": "preview.webp",
+   "install": true,
+   "mode": "0644",
+   "sha256": "af4b79865c58f5086fdfe5a4d07b8430b90d06d2aef9d64c5f8bda0324352eff",
+   "size": 10,
+   "source": "preview.webp"
+  },
+  {
+   "destination": "rice.json",
+   "install": true,
+   "mode": "0644",
+   "sha256": "8a25139deaeb626bb595a1cee079f923791797ce0506b516038b303ed64a0c18",
+   "size": 36,
+   "source": "rice.json"
+  }
+ ],
+ "id": "calm",
+ "schema": 1,
+ "version": "1.1.0"
+}

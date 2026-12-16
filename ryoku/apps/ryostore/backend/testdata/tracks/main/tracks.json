@@ -1,0 +1,175 @@
+{
+ "from": "2222222222222222222222222222222222222222",
+ "generatedBy": "tools/stable.py",
+ "rices": [
+  {
+   "id": "calm",
+   "stable": {
+    "commit": "1111111111111111111111111111111111111111",
+    "row": {
+     "accent": "#9dcbfb",
+     "author": "someone",
+     "description": "Calm 1.0.0",
+     "id": "calm",
+     "manifest": "manifest.json",
+     "manifestSha256": "455f4a81ad13d17e7b8899165154cede5e05b68e3abbd296b78e0f40a356166a",
+     "name": "Calm",
+     "path": "rices/calm",
+     "preview": "preview.webp",
+     "screenshots": [],
+     "summary": "Calm 1.0.0",
+     "surface": "#101418",
+     "tags": [
+      "test"
+     ],
+     "upstream": "https://example.test/calm",
+     "version": "1.0.0"
+    }
+   },
+   "unstable": {
+    "commit": "2222222222222222222222222222222222222222",
+    "row": {
+     "accent": "#9dcbfb",
+     "author": "someone",
+     "description": "Calm 1.1.0",
+     "id": "calm",
+     "manifest": "manifest.json",
+     "manifestSha256": "0c717e04f693317d9f73a3f04063d6c2a89a6fd6a8639f5e77eb4a76c119583f",
+     "name": "Calm",
+     "path": "rices/calm",
+     "preview": "preview.webp",
+     "screenshots": [],
+     "summary": "Calm 1.1.0",
+     "surface": "#101418",
+     "tags": [
+      "test"
+     ],
+     "upstream": "https://example.test/calm",
+     "version": "1.1.0"
+    }
+   }
+  },
+  {
+   "id": "bold",
+   "stable": null,
+   "unstable": {
+    "commit": "2222222222222222222222222222222222222222",
+    "row": {
+     "accent": "#9dcbfb",
+     "author": "someone",
+     "description": "Bold 0.1.0",
+     "id": "bold",
+     "manifest": "manifest.json",
+     "manifestSha256": "ee699b4e8d90c1a843832143c9758afdc683079ed5d69d57259b56ba02b0e9d8",
+     "name": "Bold",
+     "path": "rices/bold",
+     "preview": "preview.webp",
+     "screenshots": [],
+     "summary": "Bold 0.1.0",
+     "surface": "#101418",
+     "tags": [
+      "test"
+     ],
+     "upstream": "https://example.test/bold",
+     "version": "0.1.0"
+    }
+   }
+  }
+ ],
+ "schema": 2,
+ "subshells": [
+  {
+   "id": "alpha",
+   "note": "promoted",
+   "stable": {
+    "commit": "1111111111111111111111111111111111111111",
+    "row": {
+     "author": "someone",
+     "description": "Alpha 1.0.0",
+     "id": "alpha",
+     "manifest": "manifest.json",
+     "manifestSha256": "4c6597b0ca579bbbdea6affecacb816ef9e2875b0b14d582aeecf11c8b0f863f",
+     "name": "Alpha",
+     "path": "subshells/alpha",
+     "preview": "preview.webp",
+     "screenshots": [],
+     "summary": "Alpha 1.0.0",
+     "tags": [
+      "test"
+     ],
+     "upstream": "https://example.test/alpha",
+     "version": "1.0.0"
+    }
+   },
+   "unstable": {
+    "commit": "2222222222222222222222222222222222222222",
+    "row": {
+     "author": "someone",
+     "description": "Alpha 1.1.0",
+     "id": "alpha",
+     "manifest": "manifest.json",
+     "manifestSha256": "73f70a40e43fd6e00633b3d6b1265db800742f6a8311f6299a4a7343a0a9f1da",
+     "name": "Alpha",
+     "path": "subshells/alpha",
+     "preview": "preview.webp",
+     "reviewedBy": "maintainer",
+     "screenshots": [],
+     "summary": "Alpha 1.1.0",
+     "tags": [
+      "test"
+     ],
+     "upstream": "https://example.test/alpha",
+     "version": "1.1.0"
+    }
+   }
+  },
+  {
+   "id": "beta",
+   "stable": null,
+   "unstable": {
+    "commit": "2222222222222222222222222222222222222222",
+    "row": {
+     "author": "someone",
+     "description": "Beta 0.2.0",
+     "id": "beta",
+     "manifest": "manifest.json",
+     "manifestSha256": "5ab5e51278caa10a76abd2ebe905dcfcca4e328fc1be38e9b665ab07d57d30a4",
+     "name": "Beta",
+     "path": "subshells/beta",
+     "preview": "preview.webp",
+     "screenshots": [],
+     "summary": "Beta 0.2.0",
+     "tags": [
+      "test"
+     ],
+     "upstream": "https://example.test/beta",
+     "version": "0.2.0"
+    }
+   }
+  },
+  {
+   "id": "gamma",
+   "stable": {
+    "commit": "1111111111111111111111111111111111111111",
+    "row": {
+     "author": "someone",
+     "description": "Gamma 2.0.0",
+     "id": "gamma",
+     "manifest": "manifest.json",
+     "manifestSha256": "d4534f0c3ef61839f261814cb0f9ecde6b4d66ecdf884deb3dcdfdb974891458",
+     "name": "Gamma",
+     "path": "subshells/gamma",
+     "preview": "preview.webp",
+     "screenshots": [],
+     "summary": "Gamma 2.0.0",
+     "tags": [
+      "test"
+     ],
+     "upstream": "https://example.test/gamma",
+     "version": "2.0.0"
+    }
+   },
+   "unstable": null
+  }
+ ]
+}

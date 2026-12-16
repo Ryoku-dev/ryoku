@@ -1,0 +1,57 @@
+{
+ "about": "What each machine track installs from main/tracks.json. Both Store engines must agree.",
+ "stable": {
+  "rices/bold": {
+   "commit": "2222222222222222222222222222222222222222",
+   "unstable": true,
+   "version": "0.1.0"
+  },
+  "rices/calm": {
+   "commit": "1111111111111111111111111111111111111111",
+   "unstable": false,
+   "version": "1.0.0"
+  },
+  "subshells/alpha": {
+   "commit": "1111111111111111111111111111111111111111",
+   "unstable": false,
+   "version": "1.0.0"
+  },
+  "subshells/beta": {
+   "commit": "2222222222222222222222222222222222222222",
+   "unstable": true,
+   "version": "0.2.0"
+  },
+  "subshells/gamma": {
+   "commit": "1111111111111111111111111111111111111111",
+   "unstable": false,
+   "version": "2.0.0"
+  }
+ },
+ "unstable": {
+  "rices/bold": {
+   "commit": "2222222222222222222222222222222222222222",
+   "unstable": false,
+   "version": "0.1.0"
+  },
+  "rices/calm": {
+   "commit": "2222222222222222222222222222222222222222",
+   "unstable": false,
+   "version": "1.1.0"
+  },
+  "subshells/alpha": {
+   "commit": "2222222222222222222222222222222222222222",
+   "unstable": false,
+   "version": "1.1.0"
+  },
+  "subshells/beta": {
+   "commit": "2222222222222222222222222222222222222222",
+   "unstable": false,
+   "version": "0.2.0"
+  },
+  "subshells/gamma": {
+   "commit": "1111111111111111111111111111111111111111",
+   "unstable": false,
+   "version": "2.0.0"
+  }
+ }
+}

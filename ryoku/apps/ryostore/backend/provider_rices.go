@@ -39,7 +39,7 @@ func (p riceProvider) Load(ctx context.Context, refresh bool) ([]Item, SourceSta
 	active, _ := os.ReadFile(p.activePath)
 	items := make([]Item, 0, len(entries))
 	for _, entry := range entries {
-		item, err := productEntryItem(p.cache.base, "rices", entry)
+		item, err := cacheEntryItem(p.cache, "rices", entry)
 		if err != nil {
 			return nil, state, err
 		}

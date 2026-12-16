@@ -1,0 +1,39 @@
+{
+ "schema": 1,
+ "subshells": [
+  {
+   "author": "someone",
+   "description": "Alpha 1.0.0",
+   "id": "alpha",
+   "manifest": "manifest.json",
+   "manifestSha256": "4c6597b0ca579bbbdea6affecacb816ef9e2875b0b14d582aeecf11c8b0f863f",
+   "name": "Alpha",
+   "path": "subshells/alpha",
+   "preview": "preview.webp",
+   "screenshots": [],
+   "summary": "Alpha 1.0.0",
+   "tags": [
+    "test"
+   ],
+   "upstream": "https://example.test/alpha",
+   "version": "1.0.0"
+  },
+  {
+   "author": "someone",
+   "description": "Gamma 2.0.0",
+   "id": "gamma",
+   "manifest": "manifest.json",
+   "manifestSha256": "d4534f0c3ef61839f261814cb0f9ecde6b4d66ecdf884deb3dcdfdb974891458",
+   "name": "Gamma",
+   "path": "subshells/gamma",
+   "preview": "preview.webp",
+   "screenshots": [],
+   "summary": "Gamma 2.0.0",
+   "tags": [
+    "test"
+   ],
+   "upstream": "https://example.test/gamma",
+   "version": "2.0.0"
+  }
+ ]
+}

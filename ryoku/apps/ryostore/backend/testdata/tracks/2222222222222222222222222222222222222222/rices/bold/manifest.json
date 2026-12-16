@@ -1,0 +1,25 @@
+{
+ "category": "rices",
+ "destination": "ryoku/rices/bold",
+ "files": [
+  {
+   "destination": "preview.webp",
+   "install": true,
+   "mode": "0644",
+   "sha256": "c4db5834cbf5879cc26f4779b639a5a94f4c05b0d151707596490c99ef6c4993",
+   "size": 10,
+   "source": "preview.webp"
+  },
+  {
+   "destination": "rice.json",
+   "install": true,
+   "mode": "0644",
+   "sha256": "e45df5780fbfe5d47f8eeb377739941e121d28821170095efc111c1529e15795",
+   "size": 36,
+   "source": "rice.json"
+  }
+ ],
+ "id": "bold",
+ "schema": 1,
+ "version": "0.1.0"
+}

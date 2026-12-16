@@ -28,6 +28,9 @@ func catalogRevision(cat Catalog) string {
 		if tier := itemResourceTier(it); tier != "" {
 			line += "\x1ftier:" + tier
 		}
+		if it.Unstable {
+			line += "\x1funstable"
+		}
 		lines = append(lines, line)
 	}
 	sort.Strings(lines)

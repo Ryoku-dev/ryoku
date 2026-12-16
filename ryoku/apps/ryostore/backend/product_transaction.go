@@ -1155,6 +1155,7 @@ func fetchProductFileProgress(ctx context.Context, cache *Cache, rel string, siz
 	if cache == nil || !cache.hasDownload() || !validProductPath(rel) || size < 0 || size > maxProductFileSize || !productHashPattern.MatchString(expectedHash) {
 		return nil, fmt.Errorf("invalid product fetch %q", rel)
 	}
+	cache = cache.route(rel)
 	data, fetchErr := fetchProductFileLiveProgress(ctx, cache, rel, size, base, total)
 	if fetchErr == nil {
 		if err := validateProductPayload(data, size, expectedHash); err != nil {

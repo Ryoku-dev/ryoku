@@ -18,6 +18,9 @@ func loadProductRegistry(ctx context.Context, cache *Cache, category string, ref
 	if cache == nil || !validProductCategory(category) {
 		return nil, SourceState{}, fmt.Errorf("invalid %s product registry", category)
 	}
+	if entries, state, ok := loadTrackedRegistry(ctx, cache, category, refresh); ok {
+		return entries, state, nil
+	}
 	rel := category + "/registry.json"
 	raw, state, err := cache.Fetch(ctx, rel, refresh)
 	if err != nil {
@@ -60,7 +63,10 @@ func productEntryItem(base, category string, entry ProductEntry) (Item, error) {
 
 // cacheEntryItem is productEntryItem for the store a cache serves.
 func cacheEntryItem(cache *Cache, category string, entry ProductEntry) (Item, error) {
-	return sourceEntryItem(cache.source, cache.base, category, entry)
+	item, err := sourceEntryItem(cache.source, cache.baseFor(entry.Path), category, entry)
+	pin, _ := cache.pin(entry.Path + "/-")
+	item.Unstable = pin.unstable
+	return item, err
 }
 
 // sourceEntryItem reads installed state from source's own receipt, so one

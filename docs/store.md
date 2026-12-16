@@ -46,6 +46,12 @@ cannot identify unique or active users.
   files generate manifests and one `registry.json` for each category.
 - It has two branches. A machine on Ryoku's stable channel reads `main`, and one on
   the unstable channel reads `unstable-dev`, where new work lands first.
+- When `main` carries `tracks.json` (schema 2), subshells and rices come from it
+  instead: each item's stable and unstable version, each fetched from the
+  catalogue commit it is pinned to. A stable machine gets the stable version and
+  sees an item with only an unstable one marked `unstable`; Settings asks before
+  updating it. An unstable machine gets the unstable version. Without the file,
+  or with another schema, the branch's `registry.json` is read as before.
 - The `old` branch preserves the earlier catalogue for direct operations on
   legacy content. Existing `RYOSTORE_BASE` and `ryostore-base` overrides
   apply to those providers only. The desktop browser lists the v2 catalogue.

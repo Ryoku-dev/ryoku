@@ -35,6 +35,12 @@ type Cache struct {
 	source string
 	mu     sync.Mutex
 	memo   map[string]memoEntry
+	// pins sends each tracked item's files, by item path, to the catalogue
+	// commit its track names (tracks.go); tracks reads tracks.json.
+	pins     map[string]itemPin
+	pinned   map[string]*Cache
+	tracks   *Cache
+	noTracks bool
 }
 
 // memoEntry is a path's answer for this process: the bytes plus the source state
@@ -119,6 +125,9 @@ func (c *Cache) downloadClient() *http.Client {
 func (c *Cache) Fetch(ctx context.Context, rel string, refresh bool) ([]byte, SourceState, error) {
 	if rel == "" || rel == "." || !filepath.IsLocal(rel) || filepath.Clean(rel) != rel {
 		return nil, SourceState{}, fmt.Errorf("invalid cache key %q", rel)
+	}
+	if pinned := c.route(rel); pinned != c {
+		return pinned.Fetch(ctx, rel, refresh)
 	}
 	if !refresh {
 		c.mu.Lock()

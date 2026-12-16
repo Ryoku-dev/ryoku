@@ -128,6 +128,9 @@ type Item struct {
 	InstalledParts []string                        `json:"installedParts,omitempty"`
 	// advice only, install and apply still work
 	NotRecommended bool `json:"notRecommended,omitempty"`
+	// Unstable marks the unstable version a stable machine is offered for an
+	// item that has no stable one yet; the UI warns before installing it.
+	Unstable bool `json:"unstable,omitempty"`
 }
 
 // PartGate is one gated part's availability, read like the item's own.

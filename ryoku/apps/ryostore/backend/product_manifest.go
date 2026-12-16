@@ -210,18 +210,20 @@ type ProductPart struct {
 	Bytes int64    `json:"bytes"`
 }
 
+// productEntryFields are the registry row fields this client understands.
+var productEntryFields = map[string]bool{
+	"id": true, "name": true, "version": true, "path": true, "author": true,
+	"summary": true, "description": true, "tags": true, "screenshots": true,
+	"accent": true, "surface": true, "preview": true, "previewRaw": true,
+	"manifest": true, "manifestSha256": true, "official": true, "upstreamTracked": true, "origin": true, "license": true, "tagline": true,
+	"icon": true, "hosts": true, "lastUpdated": true, "downloadPaused": true,
+	"downloadPauseReason": true, "windowManager": true, "windowManagerReason": true,
+	"packageManagers": true, "packageManagersReason": true, "upstream": true,
+	"discord": true, "provides": true, "requiresQmlModules": true, "parts": true, "widgets": true, "metadata": true,
+}
+
 func (entry *ProductEntry) UnmarshalJSON(data []byte) error {
-	allowed := map[string]bool{
-		"id": true, "name": true, "version": true, "path": true, "author": true,
-		"summary": true, "description": true, "tags": true, "screenshots": true,
-		"accent": true, "surface": true, "preview": true, "previewRaw": true,
-		"manifest": true, "manifestSha256": true, "official": true, "upstreamTracked": true, "origin": true, "license": true, "tagline": true,
-		"icon": true, "hosts": true, "lastUpdated": true, "downloadPaused": true,
-		"downloadPauseReason": true, "windowManager": true, "windowManagerReason": true,
-		"packageManagers": true, "packageManagersReason": true, "upstream": true,
-		"discord": true, "provides": true, "requiresQmlModules": true, "parts": true, "widgets": true, "metadata": true,
-	}
-	if err := strictJSONFields(data, allowed); err != nil {
+	if err := strictJSONFields(data, productEntryFields); err != nil {
 		return err
 	}
 	type plain ProductEntry
