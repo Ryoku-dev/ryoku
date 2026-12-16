@@ -125,7 +125,7 @@ Item {
                 kind: "line"
                 small: true
                 glyph: "open_in_new"
-                text: root.teamPending ? I18n.tr("Go to linking") : I18n.tr("View card updates")
+                text: root.teamPending ? I18n.tr("Go to linking") : I18n.tr("View Ryoku Ember")
                 onClicked: parent.activate()
             }
         }
@@ -166,7 +166,7 @@ Item {
                 glyph: !root.signedIn ? "login" : parent.waitsForCreator || !root.cardTermsAccepted ? "open_in_new" : "link"
                 text: !root.signedIn ? I18n.tr("Sign in to link")
                     : !root.accountTermsAccepted ? I18n.tr("Review account terms")
-                    : parent.waitsForCreator ? I18n.tr("Get card updates")
+                    : parent.waitsForCreator ? I18n.tr("Get Ryoku Ember")
                     : !root.cardTermsAccepted ? I18n.tr("Review card terms")
                     : I18n.tr("Link")
                 busy: CardAccount.job.indexOf("link") === 0 || CardAccount.job === "signin"

@@ -1,7 +1,7 @@
 .pragma library
 
 var title = "Ryoku Account";
-var lead = "Use one Ryoku Account for card updates, Ember models or both. Your desktop works without an account.";
+var lead = "Ryoku Ember keeps your card up to date for friends and gives you Ember's AI models. Your desktop works without an account.";
 
 // the website the account and Ember share
 var site = "https://ai.ryoku.dev";
@@ -29,9 +29,9 @@ var rows = [
       detail: "Card updates keep your animated system card up to date on your friends' computers. Friends can see it without an account.",
       keywords: ["share card", "friends", "live card", "animated", "trading card", "system card", "binder", "online", "sync"],
       control: "custom", activatable: true },
-    { id: "creator", section: "cards", label: "Card updates",
-      detail: "Get card updates on their own or together with Ember. Eligible Ryoku members get both plans for two years.",
-      keywords: ["creator", "card updates", "animated sharing", "team badge", "card", "included"],
+    { id: "creator", section: "cards", label: "Ryoku Ember",
+      detail: "One plan for card updates and Ember's models, $5 a month or $48 a year. Eligible Ryoku members get it for two years.",
+      keywords: ["creator", "card updates", "ryoku ember", "plan", "subscription", "animated sharing", "team badge", "card", "included"],
       control: "custom", activatable: true },
     { id: "this-computer", section: "cards", label: "This computer",
       detail: "Link this computer to keep your card up to date for friends, or to check your member grant. Its private key never leaves this computer.",

@@ -196,8 +196,8 @@ Dialog {
 
         Words {
             text: CardAccount.creator
-                ? I18n.tr("Card updates are on. Once approved, friends see your design moving and kept up to date.")
-                : I18n.tr("Submitting needs a Ryoku account with card updates, or an Ember plan that includes them. Without them you can still wear the design and share it as a picture or a GIF.")
+                ? I18n.tr("You have Ryoku Ember. Once approved, friends see your design moving and kept up to date.")
+                : I18n.tr("Submitting needs a Ryoku account with Ryoku Ember. Without it you can still wear the design and share it as a picture or a GIF.")
             typeRole: "caption"
             inkRole: "fg3"
         }

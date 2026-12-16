@@ -17,7 +17,7 @@ Singleton {
     readonly property bool signedIn: status.state === "signed_in"
     readonly property bool pending: status.state === "pending"
     readonly property bool busy: job !== ""
-    // the Creator plan, or an Ember plan that includes it; the card gate takes submissions from no one else
+    // Ryoku Ember (plan id creator-ember features), or a team grant; the card gate takes submissions from no one else
     readonly property bool creator: signedIn && !!status.creator && status.creator.active === true
 
     function run(args, done) {

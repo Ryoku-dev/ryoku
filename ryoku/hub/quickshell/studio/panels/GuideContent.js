@@ -133,7 +133,7 @@ function sections(tr) {
                 { kind: "li", text: tr("Studio bakes stills at twice the card's scale and moving planes at its own, and the Motion meter reads the pixel budget while you edit. The bake and the stored precheck have the last word.") },
                 { kind: "li", text: tr("Outside Studio the same gates are: ryoku-hub design check <folder>, fix every listed error, design pack <folder> out.zip, then design wear <folder> to try it on your own card.") },
                 { kind: "li", text: tr("Preview on my card first. Wear it while review waits; friends get it only after approval.") },
-                { kind: "li", text: tr("Submit from Card Studio with a Ryoku account and card updates. The precheck weighs the lossless copy first; then the design is checked, and a person approves it or says why not.") },
+                { kind: "li", text: tr("Submit from Card Studio with a Ryoku account and Ryoku Ember. The precheck weighs the lossless copy first; then the design is checked, and a person approves it or says why not.") },
                 { kind: "li", text: tr("Sharing: pick a still or a moving card. Moving shares export as a GIF that chat apps play. A designed card's code is profile code --design. Friends' binder sync keeps your animation only where you are entitled to it; others see the resting frame.") }
             ]
         },

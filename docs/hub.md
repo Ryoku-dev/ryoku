@@ -70,7 +70,7 @@ the rest:
   ID, so a screenshot does not hand it to someone who would quote it to
   support as theirs; it grants nothing on its own.
 - **Live cards**: your system card kept online and shown on friends' desktops,
-  live and animated. Only the sharer needs an account; card updates (the `creator` plan) are $5 a month
+  live and animated. Only the sharer needs an account; card updates come with Ryoku Ember, $5 a month or $48 a year
   before tax, sold through Link (Get Creator opens the website's Cards page).
   Ryoku team members get it included: while a linked computer holds an active
   team badge, Creator reads Included with your team badge and offers no
