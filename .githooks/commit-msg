@@ -52,6 +52,13 @@ if grep -qiE 'generat[e]d with|written by (cl[a]ude|a[i]|an l[l]m)|created using
   fail "forbidden generated-content attribution phrasing found in commit message."
 fi
 
+# GitHub skips every push workflow when the pushed head's message holds one of
+# these markers anywhere, even quoted, so a hand-written commit never carries
+# one. Only CI's own bot commits do, and CI does not run this hook.
+if grep -qiE '\[(skip ci|ci skip|no ci|skip actions|actions skip)\]|^skip-checks: *true' <<<"$msg"; then
+  fail "a CI skip marker like [skip ci] is in the message; GitHub would skip every workflow. reword it."
+fi
+
 if grep -q $'\xe2\x80\x94' <<<"$msg"; then
   fail "em-dash (U+2014) found in commit message. use : or , or . instead."
 fi

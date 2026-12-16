@@ -34,6 +34,15 @@ unpinned=$(grep -n 'create-github-app-token@' "$root"/.github/workflows/*.yml \
   | grep -v '@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0$' || true)
 [[ -z $unpinned ]] || fail "an App token action is not pinned to v3.4.0 by commit: $unpinned"
 
+# A hand-written commit that names a CI skip marker, even quoted, would stop
+# every workflow for its push; the commit hook refuses it.
+for marker in '[skip ci]' '[CI Skip]' '[no ci]' '[skip actions]' '[actions skip]' 'skip-checks: true'; do
+  printf '[release] ci: plain subject\n\nquoted body\n%s\n' "$marker" >"$work/msg"
+  if bash "$root/.githooks/commit-msg" "$work/msg" 2>/dev/null; then fail "the commit hook let $marker through"; fi
+done
+printf '[release] ci: plain subject\n\nbody with no marker\n' >"$work/msg"
+bash "$root/.githooks/commit-msg" "$work/msg" || fail "the commit hook refused a plain message"
+
 # The fake API answers from branch files and the desktop clone's own objects.
 cat >"$fake/respond" <<'STUB'
 #!/usr/bin/env bash
