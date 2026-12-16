@@ -1,7 +1,7 @@
 .pragma library
 
 var title = "Ryoku Account";
-var lead = "Ryoku Ember keeps your card up to date for friends and gives you Ember's AI models. Your desktop works without an account.";
+var lead = "Ryoku Ember keeps your card up to date for friends and gives you Ember, the AI assistant in Ryoni and Oni Helper. Your desktop works without an account.";
 
 // the website the account and Ember share
 var site = "https://ai.ryoku.dev";
@@ -30,7 +30,7 @@ var rows = [
       keywords: ["share card", "friends", "live card", "animated", "trading card", "system card", "binder", "online", "sync"],
       control: "custom", activatable: true },
     { id: "creator", section: "cards", label: "Ryoku Ember",
-      detail: "One plan for card updates and Ember's models, $5 a month or $48 a year. Eligible Ryoku members get it for two years.",
+      detail: "One plan for card updates and Ember's assistant, $5 a month or $48 a year. Eligible Ryoku members get it for two years.",
       keywords: ["creator", "card updates", "ryoku ember", "plan", "subscription", "animated sharing", "team badge", "card", "included"],
       control: "custom", activatable: true },
     { id: "this-computer", section: "cards", label: "This computer",
@@ -38,12 +38,12 @@ var rows = [
       keywords: ["link", "link device", "link this computer", "unlink", "device", "card key", "online card", "team badge"],
       control: "custom", activatable: true },
 
-    { id: "ember-subscription", section: "ember", label: "Ryoku Ember",
-      detail: "Run small, specialised AI models through the Ember API. Access depends on your plan and model availability.",
-      keywords: ["ember", "subscription", "billing", "models", "inference"],
+    { id: "ember-subscription", section: "ember", label: "Ember's assistant",
+      detail: "The AI in Ryoni and Oni Helper, with an allowance that fills again each month.",
+      keywords: ["ember", "assistant", "usage", "allowance", "limit", "subscription", "billing", "ai"],
       control: "custom", activatable: true },
-    { id: "ember-about", section: "ember", label: "Model usage",
-      detail: "See completed work, pending requests and usage by API key.",
+    { id: "ember-about", section: "ember", label: "Developer API usage",
+      detail: "Requests your own code sent to Ember's tools with an API key. The assistant is not counted here.",
       keywords: ["ember", "usage", "history", "requests", "api keys"],
       control: "handoff", command: visit("/account/usage"), actionText: "View usage" }
 ];

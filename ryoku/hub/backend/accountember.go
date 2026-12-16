@@ -23,7 +23,9 @@ func accountEmber(ctx context.Context, args []string) (any, error) {
 	var saved accountEmberKey
 	found := cardAccountSecret(ctx, server, "lookup", "ember", nil, &saved) == nil && strings.HasPrefix(saved.Key, "emb_")
 	if len(args) > 0 && args[0] == "status" {
-		if !found {
+		// the Hub's usage bar asks before Ryoni ever has: make this computer's key now, the
+		// same one Ryoni would make. Not signed in or no Ember: nothing to show, not an error.
+		if !found && accountEmberMint(ctx, server, &saved) != nil {
 			return map[string]any{"connected": false}, nil
 		}
 		var status map[string]any
@@ -40,23 +42,27 @@ func accountEmber(ctx context.Context, args []string) (any, error) {
 		return nil, errors.New("account ember needs no argument, status or forget")
 	}
 	if !found {
-		_, token, e := cardAccountAccess(ctx)
-		if e != nil {
-			return nil, e
-		}
-		name, _ := os.Hostname()
-		if name == "" || len(name) > 48 {
-			name = "Ryoku computer"
-		}
-		if e = cardAccountAPI(ctx, server, token, "POST", "/v1/ember/device", map[string]string{"name": name}, &saved); e != nil {
-			return nil, e
-		}
-		if !strings.HasPrefix(saved.Key, "emb_") {
-			return nil, errors.New("the account server sent no Ember key")
-		}
-		if e = cardAccountSecret(ctx, server, "store", "ember", saved, nil); e != nil {
+		if e = accountEmberMint(ctx, server, &saved); e != nil {
 			return nil, e
 		}
 	}
 	return map[string]string{"key": saved.Key, "endpoint": endpoint, "model": "ember"}, nil
+}
+
+func accountEmberMint(ctx context.Context, server string, saved *accountEmberKey) error {
+	_, token, e := cardAccountAccess(ctx)
+	if e != nil {
+		return e
+	}
+	name, _ := os.Hostname()
+	if name == "" || len(name) > 48 {
+		name = "Ryoku computer"
+	}
+	if e = cardAccountAPI(ctx, server, token, "POST", "/v1/ember/device", map[string]string{"name": name}, saved); e != nil {
+		return e
+	}
+	if !strings.HasPrefix(saved.Key, "emb_") {
+		return errors.New("the account server sent no Ember key")
+	}
+	return cardAccountSecret(ctx, server, "store", "ember", *saved, nil)
 }

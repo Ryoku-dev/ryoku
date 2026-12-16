@@ -205,6 +205,29 @@ Item {
                 typeRole: "label"
                 inkRole: "fg2"
             }
+            // how much of this month's assistant allowance is spent, as the website shows it
+            BladeMeter {
+                readonly property var usage: CardAccount.emberUsage
+                visible: !!usage && usage.connected === true && usage.active === true
+                anchors.verticalCenter: parent.verticalCenter
+                width: 120
+                value: visible ? Math.min(1, Number(usage.usedPercent || 0) / 100) : 0
+                alertAt: 0.85
+            }
+            Label {
+                readonly property var usage: CardAccount.emberUsage
+                visible: !!usage && usage.connected === true && usage.active === true
+                anchors.verticalCenter: parent.verticalCenter
+                // the month is counted in UTC, so the date is read in UTC too, or it shows the day before
+                readonly property var resets: visible && usage.resetsAt ? new Date(Number(usage.resetsAt)) : null
+                readonly property string resetDay: resets ? Qt.locale().monthName(resets.getUTCMonth(), Locale.ShortFormat) + " " + resets.getUTCDate() : ""
+                text: !visible ? ""
+                    : (usage.reason === "limit_reached" ? I18n.tr("Used up, resets %1") : I18n.tr("%2% used, resets %1"))
+                        .replace("%1", resetDay).replace("%2", Math.round(Number(usage.usedPercent || 0)))
+                typeRole: "label"
+                numeric: true
+                inkRole: visible && usage.usedPercent >= 85 ? "amber" : "fg2"
+            }
             Plaque {
                 anchors.verticalCenter: parent.verticalCenter
                 kind: "line"
