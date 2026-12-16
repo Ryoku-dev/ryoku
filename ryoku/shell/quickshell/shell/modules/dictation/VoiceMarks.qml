@@ -253,7 +253,7 @@ Scope {
                     readonly property int inkMs: kind === "pen"
                         ? Math.max(250, Math.min(4000, root.inkLength(ink) / 900 * 1000)) : 520
                     readonly property var hand: kind === "write"
-                        ? Hand.layout(m.text ?? "", m.size > 0 ? m.size : 26, m.w ?? 0) : null
+                        ? Hand.layout(m.text ?? "", m.size > 0 ? m.size : 30, m.w ?? 0) : null
                     x: m.x ?? 0
                     y: m.y ?? 0
                     width: m.w ?? 0
@@ -262,10 +262,11 @@ Scope {
                     Shape {
                         visible: note.kind !== "note" && note.kind !== "write"
                         preferredRendererType: Shape.CurveRenderer
-                        // a soft edge under the ink, so it reads on light and dark alike
+                        // red pen with a light edge, so it reads on white pages and dark
+                        // ones alike (the theme's pale focus ink vanished on white)
                         ShapePath {
-                            strokeColor: Qt.alpha(L.Lithic.paint("menu"), 0.5)
-                            strokeWidth: stroke.strokeWidth + 2 * notesWin.s
+                            strokeColor: Qt.alpha("white", 0.85)
+                            strokeWidth: stroke.strokeWidth + 3 * notesWin.s
                             fillColor: "transparent"
                             capStyle: ShapePath.RoundCap
                             joinStyle: ShapePath.RoundJoin
@@ -274,8 +275,8 @@ Scope {
                         }
                         ShapePath {
                             id: stroke
-                            strokeColor: L.Lithic.paint("focus")
-                            strokeWidth: 3 * notesWin.s
+                            strokeColor: L.Lithic.jasper
+                            strokeWidth: 3.5 * notesWin.s
                             fillColor: "transparent"
                             capStyle: ShapePath.RoundCap
                             joinStyle: ShapePath.RoundJoin
@@ -300,8 +301,8 @@ Scope {
                         visible: note.hand !== null
                         preferredRendererType: Shape.CurveRenderer
                         ShapePath {
-                            strokeColor: Qt.alpha(L.Lithic.paint("menu"), 0.5)
-                            strokeWidth: pen.strokeWidth + 2 * notesWin.s
+                            strokeColor: Qt.alpha("white", 0.85)
+                            strokeWidth: pen.strokeWidth + 3 * notesWin.s
                             fillColor: "transparent"
                             capStyle: ShapePath.RoundCap
                             joinStyle: ShapePath.RoundJoin
@@ -310,8 +311,8 @@ Scope {
                         }
                         ShapePath {
                             id: pen
-                            strokeColor: L.Lithic.paint("focus")
-                            strokeWidth: Math.max(2.5, (note.m.size > 0 ? note.m.size : 26) / 8) * notesWin.s
+                            strokeColor: L.Lithic.jasper
+                            strokeWidth: Math.max(3, (note.m.size > 0 ? note.m.size : 30) / 6.5) * notesWin.s
                             fillColor: "transparent"
                             capStyle: ShapePath.RoundCap
                             joinStyle: ShapePath.RoundJoin

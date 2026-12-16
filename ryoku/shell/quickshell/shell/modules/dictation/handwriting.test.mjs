@@ -31,3 +31,13 @@ test("an unknown character is a space, and the length counts only ink", () => {
     assert.deepEqual(a, b);
     assert.ok(a.length > 0);
 });
+
+// The owner found joined cursive hard to read: letters are print, each one
+// standing apart instead of running into the next.
+test("letters are print, not joined script", () => {
+    for (const c of "abcdefghijklmnopqrstuvwxyz") {
+        const [advance, strokes] = glyphs[c.charCodeAt(0) - 32];
+        const xs = strokes.flat().filter((_, i) => i % 2 === 0);
+        assert.ok(Math.min(...xs) > 1 || Math.max(...xs) < advance - 1, `${c} runs edge to edge`);
+    }
+});
