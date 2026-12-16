@@ -1265,8 +1265,13 @@ if command -v sudo >/dev/null 2>&1 && command -v pacman >/dev/null 2>&1; then
     say "ryotunes from [ryoku]: $(pacman -Q ryotunes 2>/dev/null | awk '{print $2}')${1:-}"
     "$bindir/ryoku" apps reconcile ryotunes || say "  check the Ryotunes launcher with ryoku doctor"
   }
+  # Settings > Ryoku apps writes the person's off or removed choice here
+  # (ryokuapps/choice.go); a checkout deploy honours it like `ryoku update`.
+  _ryotunes_held() { grep -Eq '"ryotunes": *"(off|removed)"' "${RYOKU_APPS_FILE:-/var/lib/ryoku/apps.json}" 2>/dev/null; }
   # shellcheck disable=SC2024
-  if pacman -Q ryotunes >/dev/null 2>&1; then
+  if _ryotunes_held; then
+    say "ryotunes is turned off or removed in Settings > Ryoku apps; left as it is"
+  elif pacman -Q ryotunes >/dev/null 2>&1; then
     sudo "$bindir/ryoku-host" apps ryoku update ryotunes >"$_plog" 2>&1 ||
       say "  ryotunes kept at its installed version; see $_plog"
     _ryotunes_installed

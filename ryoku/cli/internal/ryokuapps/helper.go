@@ -244,12 +244,15 @@ func (h *Helper) ryoku(args []string) int {
 		return h.fail(exitUsage, strings.TrimSpace(host.AppsUsage))
 	}
 	verb, id := args[0], args[1]
-	if verb != "install" && verb != "update" && verb != "remove" {
+	if verb != "install" && verb != "update" && verb != "remove" && verb != "on" && verb != "off" {
 		return h.fail(exitUsage, i18n.Tf("Unknown action %q.", verb))
 	}
 	app, ok := Lookup(id)
 	if !ok {
 		return h.fail(exitUsage, i18n.Tf("%q is not a Ryoku app.", id))
+	}
+	if verb == "on" || verb == "off" {
+		return h.turn(app, Choice(verb))
 	}
 	if app.ID == "ryoni" && h.Manager != host.Pacman {
 		return h.fail(exitRefused, i18n.T("Ryoni requires a pacman system for installation from Ryoku Hub."))
@@ -257,17 +260,46 @@ func (h *Helper) ryoku(args []string) int {
 	if app.Builtin {
 		return h.fail(exitRefused, i18n.Tf("%s is part of the Ryoku desktop: it updates with Ryoku and is not installed or removed on its own.", app.Name))
 	}
-	if verb == "remove" {
-		return h.gpk("remove", h.removalManager(app), []string{app.Package}, false)
+	var code int
+	switch {
+	case verb == "remove":
+		code = h.gpk("remove", h.removalManager(app), []string{app.Package}, false)
+	case app.LaneOn(h.Manager) == LaneAppRelease:
+		code = h.release(app, verb == "update")
+	case verb == "update":
+		code = h.gpk("upgrade", h.Manager, []string{app.Package}, false)
+	default:
+		code = h.gpk("install", h.Manager, []string{app.Package}, false)
 	}
-	if app.LaneOn(h.Manager) == LaneAppRelease {
-		return h.release(app, verb == "update")
+	// Only a finished transaction moves the mark: a failed removal leaves the
+	// app on, and a failed install leaves it removed.
+	if code == exitOK && verb != "update" {
+		mark := On
+		if verb == "remove" {
+			mark = Removed
+		}
+		if err := setChoice(app.ID, mark); err != nil {
+			fmt.Fprintf(h.Stderr, "ryoku-host: %s: %v\n", app.Name, err)
+		}
 	}
-	action := "install"
-	if verb == "update" {
-		action = "upgrade"
+	return code
+}
+
+// turn records On or Off for an installed app. The account side (launcher
+// entry, user units) is `ryoku apps apply`, which Settings runs next.
+func (h *Helper) turn(app App, c Choice) int {
+	if !app.CanTurnOff() {
+		return h.fail(exitRefused, i18n.Tf("%s is part of the Ryoku desktop and stays on.", app.Name))
 	}
-	return h.gpk(action, h.Manager, []string{app.Package}, false)
+	if c == On && ChoiceOf(app.ID) == Removed {
+		return h.fail(exitRefused, i18n.Tf("%s was removed. Install it again instead.", app.Name))
+	}
+	h.events.plan(string(c), nil)
+	if err := setChoice(app.ID, c); err != nil {
+		return h.fail(exitFailure, err.Error())
+	}
+	h.events.done(true, exitOK, "")
+	return exitOK
 }
 
 // removalManager is the gpk manager that owns an installed app. A package the

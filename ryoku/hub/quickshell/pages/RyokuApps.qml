@@ -23,6 +23,14 @@ Item {
 
     function ryokuDetail(app, shown) {
         var lines = app.summary !== "" ? [I18n.tr(app.summary)] : [];
+        if (app.usedBy !== "")
+            lines.push(app.usedBy);
+        if (app.state === "removed" && !app.installed)
+            lines.push(I18n.tr("You removed it. Ryoku updates leave it off this computer until you install it here."));
+        if (app.state === "off")
+            lines.push(I18n.tr("Off: out of app search, its background service stopped, and left out of Ryoku updates."));
+        if (app.builtin && app.canTurnOff)
+            lines.push(I18n.tr("Part of the Ryoku desktop, so it can be turned off but not removed."));
         if (!app.installed) {
             // a source build or a standalone download, which the package does not know about
             if (root.store.app(app.desktopId))
@@ -34,7 +42,7 @@ Item {
             facts.push(I18n.tr("Version %1").arg(app.version));
         if (app.bytes > 0)
             facts.push(Apps.humanSize(app.bytes, I18n.tr));
-        if (!shown && app.desktopId !== "")
+        if (!shown && app.desktopId !== "" && app.state !== "off")
             facts.push(I18n.tr("Out of app search"));
         if (facts.length > 0)
             lines.push(facts.join(" · "));
@@ -57,7 +65,9 @@ Item {
                     ? I18n.tr("%1 is removed from this computer, and %2 is free again.").arg(app.name).arg(Apps.humanSize(app.bytes, I18n.tr))
                     : I18n.tr("%1 is removed from this computer.").arg(app.name))
                     + " " + I18n.tr("Settings asks for an administrator's password the first time."))
-                + " " + (app.id === "ryoni" ? I18n.tr("Your workspace and settings stay on this computer.") : I18n.tr("You can install it again here.")),
+                + " " + (app.id === "ryoni" ? I18n.tr("Your workspace and settings stay on this computer.") : I18n.tr("You can install it again here."))
+                + " " + I18n.tr("Ryoku updates leave it removed.")
+                + (app.inUse && app.usedBy !== "" ? "\n\n" + app.usedBy + " " + I18n.tr("That app is installed here and loses this part.") : ""),
             actionText: I18n.tr("Remove")
         }, () => root.store.changeRyoku(app.id, "remove"));
     }

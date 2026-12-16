@@ -11,6 +11,7 @@ import (
 	"strings"
 
 	"ryoku-cli/internal/host"
+	"ryoku-cli/internal/ryokuapps"
 	"ryoku-cli/internal/ryokumanifest"
 	"ryoku-cli/internal/sys"
 )
@@ -201,6 +202,11 @@ func nameSet(lanes [][]string) map[string]bool {
 			}
 			set[n] = true
 		}
+	}
+	// A Ryoku app turned off or removed in Settings is the person's call, so
+	// the manifest neither delivers it nor counts it missing.
+	for _, n := range ryokuapps.HeldPackages() {
+		delete(set, n)
 	}
 	return set
 }

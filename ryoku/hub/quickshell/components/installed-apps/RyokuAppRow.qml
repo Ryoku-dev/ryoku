@@ -17,6 +17,7 @@ Column {
     // ryoku-host updates and removes through gpk's progress events, which an older gpk lacks
     readonly property bool gpkOld: item.host.store.gpkOld && !item.app.checkout
     readonly property bool writes: item.app.installed && (item.app.update || item.app.removable)
+    readonly property bool off: item.app.state === "off"
 
     width: parent ? parent.width : 0
     spacing: LithicTokens.space.s1
@@ -28,7 +29,7 @@ Column {
         detail: item.host.ryokuDetail(item.app, item.shown)
 
         Plaque {
-            visible: item.app.installed && item.app.update
+            visible: item.app.installed && item.app.update && !item.off
             kind: "tonal"
             small: true
             glyph: "download"
@@ -37,6 +38,17 @@ Column {
             enabled: !item.host.store.unsettled && !item.gpkOld
             accessibleName: I18n.tr("Update %1 to %2").arg(item.app.name).arg(item.app.latest)
             onClicked: item.host.store.changeRyoku(item.app.id, "update")
+        }
+        Plaque {
+            visible: item.app.installed && item.app.canTurnOff && !item.app.checkout
+            kind: item.off ? "tonal" : "quiet"
+            small: true
+            glyph: "power_settings_new"
+            text: item.off ? I18n.tr("Turn on") : I18n.tr("Turn off")
+            busy: item.busy && (item.host.store.job.action === "on" || item.host.store.job.action === "off")
+            enabled: !item.host.store.unsettled
+            accessibleName: (item.off ? I18n.tr("Turn %1 on") : I18n.tr("Turn %1 off")).arg(item.app.name)
+            onClicked: item.host.store.changeRyoku(item.app.id, item.off ? "on" : "off")
         }
         Plaque {
             visible: item.app.installed && item.app.removable
@@ -62,7 +74,7 @@ Column {
             onClicked: item.host.store.changeRyoku(item.app.id, "install")
         }
         Toggle {
-            visible: item.app.installed && item.app.desktopId !== ""
+            visible: item.app.installed && item.app.desktopId !== "" && !item.off
             checked: item.shown
             enabled: item.host.canHide
             Accessible.name: I18n.tr("Show %1 in app search").arg(item.app.name)
@@ -74,6 +86,8 @@ Column {
         job: item.host.store.job
         target: item.target
         doing: item.host.store.job.action === "install" ? I18n.tr("Installing %1").arg(item.app.name)
+            : item.host.store.job.action === "off" ? I18n.tr("Turning %1 off").arg(item.app.name)
+            : item.host.store.job.action === "on" ? I18n.tr("Turning %1 on").arg(item.app.name)
             : item.host.store.job.action === "update"
             ? I18n.tr("Updating %1").arg(item.app.name)
             : I18n.tr("Removing %1").arg(item.app.name)
@@ -82,7 +96,9 @@ Column {
     Label {
         width: parent.width
         visible: item.app.installed && item.host.store.launcherWarning === item.target
-        text: I18n.tr("The package is installed. Run ryoku doctor to check the previous launcher.")
+        text: item.host.store.job.action === "on" || item.host.store.job.action === "off"
+            ? I18n.tr("Saved, but this account's launcher entry or background service did not follow. Run ryoku apps apply %1.").arg(item.app.id)
+            : I18n.tr("The package is installed. Run ryoku doctor to check the previous launcher.")
         typeRole: "detail"
         inkRole: "fg3"
         wrapMode: Text.Wrap

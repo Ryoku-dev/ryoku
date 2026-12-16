@@ -35,6 +35,14 @@ type App struct {
 	// Release is the GitHub release lane the app takes on pacman boxes, nil
 	// when it only comes from Ryoku's repository.
 	Release *apprelease.App
+	// UsedBy says which other Ryoku parts rely on the app. NeededBy names the
+	// packages that make it true here, so Settings warns before removing it.
+	UsedBy   string
+	NeededBy []string
+	// StopUnits are the user units Off stops and disables; StartUnits are the
+	// ones On enables again.
+	StopUnits  []string
+	StartUnits []string
 }
 
 var catalogue = [...]App{
@@ -42,19 +50,27 @@ var catalogue = [...]App{
 		ID: "ryotunes", Name: "Ryotunes", Package: "ryotunes",
 		Summary:   "The music player, in your Ryoku style and colours.",
 		DesktopID: "ryotunes.desktop", Homepage: "https://github.com/ryoku-dev/ryotunes",
-		Release: &apprelease.Ryotunes,
+		Release:    &apprelease.Ryotunes,
+		StopUnits:  []string{"ryotunesd.socket", "ryotunesd.service"},
+		StartUnits: []string{"ryotunesd.socket"},
 	},
 	{
 		ID: "ryoport", Name: "Ryoport", Package: "ryoport",
 		Summary:   "The fleet dashboard for virtual machines, SSH servers and remote consoles.",
 		DesktopID: apprelease.CheckoutDesktopID, Homepage: "https://github.com/ryoku-dev/ryoport",
-		Release: &apprelease.Ryoport,
+		Release:  &apprelease.Ryoport,
+		UsedBy:   "Used with Ryoni's machine and SSH features: virtual machines, saved SSH servers and containers.",
+		NeededBy: []string{"ryoni"},
 	},
 	{
 		ID: "ryoni", Name: "Ryoni", Package: "ryoni",
 		Summary:   "Chat with agents, manage bots and schedule work.",
 		DesktopID: "ryoku-ryoni.desktop", Homepage: "https://github.com/Ryoku-dev/ryoni",
-		Release: &apprelease.Ryoni,
+		Release:  &apprelease.Ryoni,
+		UsedBy:   "Ryoku's default coding agent. Oni Helper and Ember use it.",
+		NeededBy: []string{"oni-helper"},
+		// Ryoni's own setting switches its background service back on.
+		StopUnits: []string{"ryoni-runtime.service"},
 	},
 	{
 		ID: "ryofiles", Name: "Ryofiles (experimental)", Package: "ryofiles",
@@ -66,6 +82,7 @@ var catalogue = [...]App{
 		ID: "prowl", Name: "Prowl", Package: "prowl-engine",
 		Summary:  "Code search for the terminal and coding agents. Ryoni already has its own copy.",
 		Homepage: "https://github.com/neur0map/prowl-engine",
+		UsedBy:   "Ryoni has its own copy; install this for the terminal and other coding agents.",
 	},
 	{
 		ID: "ryomanager", Name: "RyoManager", Package: "ryomanager",
@@ -96,6 +113,10 @@ func Lookup(id string) (App, bool) {
 
 // Removable reports whether the app may be removed on its own.
 func (a App) Removable() bool { return !a.Builtin }
+
+// CanTurnOff is false for an app that is ryoku-desktop itself (Ryostore):
+// holding that package would hold the whole desktop back.
+func (a App) CanTurnOff() bool { return a.Package != desktopRoot }
 
 // LaneOn is the lane the app takes on a box with this package manager.
 func (a App) LaneOn(manager host.PackageManager) Lane {

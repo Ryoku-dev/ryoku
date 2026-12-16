@@ -62,6 +62,8 @@ func Run(m *testing.M) int {
 		"XDG_RUNTIME_DIR":          runtime,
 		"DBUS_SESSION_BUS_ADDRESS": noBus,
 		"DBUS_SYSTEM_BUS_ADDRESS":  noBus,
+		// Settings' Ryoku apps choices live in /var/lib/ryoku/apps.json.
+		"RYOKU_APPS_FILE": filepath.Join(root, "apps.json"),
 	} {
 		os.Setenv(key, value)
 	}

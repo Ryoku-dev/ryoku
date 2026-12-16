@@ -78,7 +78,8 @@ func TestListOnPacmanUnstable(t *testing.T) {
 	tunes := rowByID(t, report, "ryotunes")
 	want := Row{ID: "ryotunes", Name: "Ryotunes", Summary: tunes.Summary, Package: "ryotunes", Homepage: tunes.Homepage,
 		Installed: true, Version: "1:1.2.6-1", Latest: "1:2.0.0-1", Update: true, SizeBytes: 40 << 20,
-		Removable: true, DesktopID: "ryotunes.desktop", Lane: LaneAppRelease, Channel: "prerelease"}
+		Removable: true, DesktopID: "ryotunes.desktop", Lane: LaneAppRelease, Channel: "prerelease",
+		State: On, CanTurnOff: true}
 	if tunes != want {
 		t.Fatalf("ryotunes = %+v\nwant %+v", tunes, want)
 	}

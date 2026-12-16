@@ -13,6 +13,7 @@ import (
 
 	"ryoku-cli/internal/apprelease"
 	"ryoku-cli/internal/host"
+	"ryoku-cli/internal/ryokuapps"
 	"ryoku-cli/internal/sys"
 
 	i18n "ryoku-i18n"
@@ -96,6 +97,9 @@ func ryoportDesktopOptedOut(data []byte) bool {
 }
 
 func reconcileIndependentApp(spec appReconcileSpec, checkOnly bool) recResult {
+	if res, held := heldAppNote(spec.app.Name, spec.app.DisplayName); held {
+		return res
+	}
 	manager, err := doctorPackageManager()
 	if err != nil || manager != host.Pacman && manager != host.XBPS && manager != host.DNF {
 		return noteRes(i18n.T("%s package checks are not available on this host"), spec.app.DisplayName)
@@ -216,6 +220,19 @@ func reconcileIndependentApp(spec appReconcileSpec, checkOnly bool) recResult {
 		}
 	}
 	return fixedRes(i18n.T("%s opens the packaged app (%s)"), spec.app.Name, strings.Join(problems, "; "))
+}
+
+// heldAppNote is the plain OK a reconciler reports for a Ryoku app the person
+// turned off or removed in Settings: nothing is installed, updated or enabled.
+func heldAppNote(pkg, name string) (recResult, bool) {
+	switch choice, held := ryokuapps.Held(pkg); {
+	case !held:
+		return recResult{}, false
+	case choice == ryokuapps.Off:
+		return okRes(i18n.T("%s is turned off in Settings > Ryoku apps"), name), true
+	default:
+		return okRes(i18n.T("%s was removed in Settings > Ryoku apps; Ryoku does not put it back"), name), true
+	}
 }
 
 // heldByLegacyOwner reports an app whose binary still belongs to the older

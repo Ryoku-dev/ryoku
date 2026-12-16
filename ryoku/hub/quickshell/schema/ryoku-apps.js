@@ -1,7 +1,7 @@
 .pragma library
 
 var title = "Ryoku apps";
-var lead = "Install, update or remove optional Ryoku apps. Find your other apps in Installed apps.";
+var lead = "Install, update, turn off or remove Ryoku apps. Ryoku updates keep your choice. Find your other apps in Installed apps.";
 
 var sections = [
     { id: "installed", title: "On this computer" },
@@ -19,6 +19,9 @@ var rows = [
     { id: "remove-ryoku-app", section: "installed", label: "Remove a Ryoku app", template: true,
       detail: "Asks for your password once in each Settings session",
       keywords: ["uninstall", "delete", "get rid of"] },
+    { id: "turn-off-ryoku-app", section: "installed", label: "Turn off a Ryoku app", template: true,
+      detail: "Out of app search and updates, background stopped",
+      keywords: ["disable", "deactivate", "off", "hide", "stop updating", "ryomanager"] },
     { id: "install-ryoku-app", section: "available", label: "Install a Ryoku app", template: true,
       detail: "The ones this computer does not have yet",
       keywords: ["add", "get", "download", "ryotunes", "ryoport", "ryoni", "ryofiles", "file manager", "prowl", "code search"] }

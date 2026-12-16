@@ -202,6 +202,16 @@ the inventory confirms installation, the switch controls
 visibility in app search. Removing an optional app leaves its settings and
 personal files in place.
 
+**Turn off** and **Remove** in the same page are choices every update keeps.
+The root helper (`ryoku-host apps ryoku on|off|remove|install <app>`) writes
+them to `/var/lib/ryoku/apps.json`, one app id per entry, `off` or `removed`.
+An off app stays installed, leaves app search, has its user units stopped
+(`ryoku apps apply <app>` does the account side) and is never updated. A
+removed app is never installed again by `ryoku update`, doctor, the manifest
+or `deploy.sh` until **Install** clears the mark. RyoManager, a dependency of
+`ryoku-desktop`, can be turned off but not removed. `ryokuapps.Held` is the
+one check those paths ask.
+
 On Arch and CachyOS
 
 - **`ryoku update` installs a newer app build.** It resolves each installed

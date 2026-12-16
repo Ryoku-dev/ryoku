@@ -10,7 +10,7 @@ import (
 const AppsUsage = `Apps (pkexec action dev.ryoku.apps.manage; NDJSON progress events on stdout):
   apps install --manager <pacman|dnf|xbps> <name>...
   apps remove --manager <pacman|dnf|xbps> [--with-deps] <name>...
-  apps ryoku <install|update|remove> <app-id>
+  apps ryoku <install|update|remove|on|off> <app-id>
 `
 
 const Usage = `Usage: ryoku-host <verb> [arguments]

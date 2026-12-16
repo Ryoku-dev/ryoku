@@ -6,6 +6,7 @@ import (
 
 	"ryoku-cli/internal/apprelease"
 	"ryoku-cli/internal/host"
+	"ryoku-cli/internal/ryokuapps"
 
 	i18n "ryoku-i18n"
 )
@@ -46,7 +47,7 @@ func upgradeIndependentApps() {
 	}
 	for _, lane := range independentReleaseApps() {
 		app := lane.app
-		if externalRelease(app.Name) {
+		if _, held := ryokuapps.Held(app.Name); held || externalRelease(app.Name) {
 			continue
 		}
 		ctx, cancel := context.WithTimeout(context.Background(), 10*time.Minute)
@@ -75,7 +76,7 @@ func addIndependentAppUpdates(r *statusReport) {
 	}
 	for _, lane := range independentReleaseApps() {
 		app := lane.app
-		if externalRelease(app.Name) {
+		if _, held := ryokuapps.Held(app.Name); held || externalRelease(app.Name) {
 			continue
 		}
 		ctx, cancel := context.WithTimeout(context.Background(), 8*time.Second)

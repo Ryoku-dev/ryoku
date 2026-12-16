@@ -13,6 +13,7 @@ import (
 	"path/filepath"
 	"ryoku-cli/internal/findings"
 	"ryoku-cli/internal/host"
+	"ryoku-cli/internal/ryokuapps"
 	"ryoku-cli/internal/sys"
 	"ryoku-cli/internal/vault"
 	i18n "ryoku-i18n"
@@ -841,20 +842,35 @@ const RyokuOverwriteGlob = "/usr/bin/ryoku-*," +
 // by hand. It keeps the --overwrite glob so a seeded path a Ryoku package now
 // owns cannot abort the transaction here either.
 func systemUpgradeArgs() []string {
+	held := strings.Join(ryokuapps.HeldPackages(), ",")
 	switch updatePackageManager() {
 	case host.XBPS:
 		return []string{"sudo", "env", "RYOKU_MANAGED_UPDATE=1", "xbps-install", "-Syu"}
 	case host.DNF:
-		return []string{"sudo", "env", "RYOKU_MANAGED_UPDATE=1", host.DNFCommand(), "upgrade", "-y", "--refresh"}
+		args := []string{"sudo", "env", "RYOKU_MANAGED_UPDATE=1", host.DNFCommand(), "upgrade", "-y", "--refresh"}
+		if held != "" {
+			args = append(args, "--exclude="+held)
+		}
+		return args
 	default:
-		return []string{"sudo", "env", "SNAP_PAC_SKIP=y", "RYOKU_MANAGED_UPDATE=1",
-			"pacman", "-Syu", "--noconfirm", "--overwrite", RyokuOverwriteGlob}
+		return withIgnored([]string{"sudo", "env", "SNAP_PAC_SKIP=y", "RYOKU_MANAGED_UPDATE=1",
+			"pacman", "-Syu", "--noconfirm", "--overwrite", RyokuOverwriteGlob}, held)
 	}
 }
 
-// runAURUpgrade runs `yay -Sua` under the same sleep inhibitor.
+// withIgnored keeps the Ryoku apps turned off in Settings out of a pacman or
+// yay upgrade.
+func withIgnored(args []string, held string) []string {
+	if held == "" {
+		return args
+	}
+	return append(args, "--ignore", held)
+}
+
+// runAURUpgrade runs `yay -Sua` under the same sleep inhibitor. Release-lane
+// apps are foreign packages, which yay would otherwise take from the AUR.
 func runAURUpgrade() error {
-	return runInhibited("AUR package upgrade", []string{"yay", "-Sua", "--noconfirm"})
+	return runInhibited("AUR package upgrade", withIgnored([]string{"yay", "-Sua", "--noconfirm"}, strings.Join(ryokuapps.HeldPackages(), ",")))
 }
 
 // flatpakUpdatable reports whether a flatpak update is worth attempting at all:

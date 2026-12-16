@@ -6,6 +6,7 @@ import (
 	"strings"
 
 	"ryoku-cli/internal/host"
+	"ryoku-cli/internal/ryokuapps"
 	"ryoku-cli/internal/sys"
 )
 
@@ -117,9 +118,12 @@ func repoSync(force bool) error {
 }
 
 func repoInstalledSet(allowDowngrade bool) ([]string, int, error) {
-	var excluded map[string]bool
+	excluded := map[string]bool{}
 	if ryotunesHidden() {
-		excluded = map[string]bool{"ryotunes": true}
+		excluded["ryotunes"] = true
+	}
+	for _, pkg := range ryokuapps.HeldPackages() {
+		excluded[pkg] = true
 	}
 	return repositoryHost().RepoInstalledSet(allowDowngrade, excluded)
 }

@@ -148,11 +148,11 @@ Scope {
             }
             appJob.installKey = "";
             store.fresh = true;
-            if (ok && (action === "install" || action === "update")
-                    && (target === "ryoku:ryotunes" || target === "ryoku:ryoport")) {
-                // The privileged package helper cannot reconcile this account's launchers.
+            const launchers = target === "ryoku:ryotunes" || target === "ryoku:ryoport";
+            if (ok && target.startsWith("ryoku:") && (Apps.appliesChoice(action) || action === "update" && launchers)) {
+                // The privileged helper cannot reach this account's launcher or user units.
                 store.launcherWarning = "";
-                reconcileProc.command = ["ryoku", "apps", "reconcile", target.slice(6)];
+                reconcileProc.command = ["ryoku", "apps", Apps.appliesChoice(action) ? "apply" : "reconcile", target.slice(6)];
                 reconcileProc.running = true;
                 return;
             }

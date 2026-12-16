@@ -25,6 +25,10 @@ Row {
             var name = line.job.label;
             if (action === "install")
                 line.text = I18n.tr("%1 was installed.").arg(name);
+            else if (action === "off")
+                line.text = I18n.tr("%1 is off. Ryoku updates leave it as it is.").arg(name);
+            else if (action === "on")
+                line.text = I18n.tr("%1 is on again.").arg(name);
             else if (action === "update" && (target === "ryoku:ryotunes" || target === "ryoku:ryoport"))
                 line.text = I18n.tr("%1 was updated. If it is running, quit and reopen it.").arg(name);
             else

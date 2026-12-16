@@ -25,6 +25,9 @@ var (
 
 func reconcileRyomanagerRenderer(checkOnly bool) recResult {
 	const minimum = apprelease.RyoManagerNativeVersion
+	if res, held := heldAppNote("ryomanager", "RyoManager"); held {
+		return res
+	}
 	manager, err := doctorPackageManager()
 	if err != nil || manager != host.Pacman && manager != host.DNF && manager != host.XBPS {
 		return noteRes(i18n.T("RyoManager package checks are not available on this host"))

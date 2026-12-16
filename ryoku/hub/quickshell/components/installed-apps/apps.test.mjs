@@ -166,16 +166,17 @@ test("Ryoku's own apps are read apart and left out of the list", () => {
     assert.throws(() => A.parseRyoku("{}"));
 });
 
-test("built-ins stay in the catalogue but out of both optional app sections", () => {
+test("built-ins stay in the catalogue; only one that can be turned off is listed", () => {
     const catalogue = A.parseRyoku(JSON.stringify({ apps: [
         { id: "ryotunes", installed: true },
-        { id: "ryomanager", builtin: true, installed: true, desktop_id: "ryomanager.desktop" },
+        { id: "ryomanager", builtin: true, installed: true, desktop_id: "ryomanager.desktop", can_turn_off: true },
         { id: "ryoport", installed: false },
-        { id: "ryostore", builtin: true, installed: true, desktop_id: "ryostore.desktop" },
+        { id: "ryostore", builtin: true, installed: true, desktop_id: "ryostore.desktop", can_turn_off: false },
         { id: "other", builtin: true, installed: false }
     ] }));
     const optional = A.optionalRyoku(catalogue);
-    assert.deepEqual(plain(optional.map(a => a.id)), ["ryotunes", "ryoport"]);
+    assert.deepEqual(plain(optional.map(a => a.id)), ["ryotunes", "ryomanager", "ryoport"]);
+    assert.equal(optional[1].removable, false, "RyoManager turns off but is never removed");
     const entries = [{ id: "ryomanager" }, { id: "ryostore" }, { id: "firefox" }];
     assert.deepEqual(A.withoutRyoku(entries, catalogue), [{ id: "firefox" }]);
 });
@@ -250,4 +251,22 @@ test("Install goes directly through the package helper, except for a legacy Ryop
             assert.deepEqual(plain(A.ryokuCommand(action, a.id, a.checkout)),
                 ["pkexec", "ryoku-host", "apps", "--stdin-cancel", "ryoku", action, a.id]);
     }
+});
+
+test("each Ryoku app reads its on, off or removed choice and who uses it", () => {
+    const rows = A.parseRyoku(JSON.stringify({ apps: [
+        { id: "ryofiles", installed: true, state: "off", can_turn_off: true },
+        { id: "ryotunes", installed: false, state: "removed", can_turn_off: true },
+        { id: "ryoport", installed: true, used_by: "Used with Ryoni", in_use: true },
+        { id: "prowl", state: "bogus" }
+    ] }));
+    assert.deepEqual(plain(rows.map(a => a.state)), ["off", "removed", "on", "on"]);
+    assert.equal(rows[0].canTurnOff, true);
+    assert.equal(rows[2].usedBy, "Used with Ryoni");
+    assert.equal(rows[2].inUse, true);
+    assert.equal(rows[3].inUse, false);
+    for (const verb of ["on", "off"])
+        assert.deepEqual(plain(A.ryokuCommand(verb, "ryofiles")),
+            ["pkexec", "ryoku-host", "apps", "--stdin-cancel", "ryoku", verb, "ryofiles"]);
+    assert.deepEqual(["on", "off", "install", "update", "remove"].filter(A.appliesChoice), ["on", "off", "install"]);
 });

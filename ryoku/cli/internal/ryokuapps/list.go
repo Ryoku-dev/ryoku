@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"io"
 	"os"
+	"strings"
 	"time"
 
 	"ryoku-cli/internal/apprelease"
@@ -32,6 +33,12 @@ type Row struct {
 	DesktopID string `json:"desktop_id,omitempty"`
 	Lane      Lane   `json:"lane"`
 	Channel   string `json:"channel"`
+	// State is the person's choice: on, off or removed.
+	State      Choice `json:"state"`
+	CanTurnOff bool   `json:"can_turn_off"`
+	UsedBy     string `json:"used_by,omitempty"`
+	// InUse: a package named in NeededBy is installed here.
+	InUse bool `json:"in_use,omitempty"`
 }
 
 // Report is the whole `ryoku apps list --json` document.
@@ -85,6 +92,15 @@ func (l Lister) List(ctx context.Context) (Report, error) {
 			ID: app.ID, Name: app.Name, Summary: i18n.T(app.Summary), Package: app.Package,
 			Homepage: app.Homepage, Removable: app.Removable(), Builtin: app.Builtin,
 			DesktopID: app.DesktopID, Lane: app.LaneOn(manager), Channel: app.Channel(manager, l.Line),
+			State: ChoiceOf(app.ID), CanTurnOff: app.CanTurnOff(),
+		}
+		if app.UsedBy != "" {
+			row.UsedBy = i18n.T(app.UsedBy)
+		}
+		for _, pkg := range app.NeededBy {
+			if v, err := l.Packages.PackageVersion(pkg); err == nil && v != "" {
+				row.InUse = true
+			}
 		}
 		version, err := l.Packages.PackageVersion(app.Package)
 		row.Installed = err == nil && version != ""
@@ -141,6 +157,27 @@ func Main(args []string, stdout, stderr io.Writer) int {
 		}
 		return exitOK
 	}
+	if len(args) > 0 && args[0] == "apply" {
+		app, ok := Lookup(strings.Join(args[1:], " "))
+		if len(args) != 2 || !ok {
+			fmt.Fprintln(stderr, "usage: ryoku apps apply <app-id>")
+			return exitUsage
+		}
+		if os.Geteuid() == 0 {
+			fmt.Fprintln(stderr, "ryoku apps apply must run as the signed-in user")
+			return exitRefused
+		}
+		err := apply(app, systemctl)
+		// An install also retires the old account launcher, as `reconcile` does.
+		if err == nil && ChoiceOf(app.ID) == On && (app.ID == "ryotunes" || app.ID == "ryoport") {
+			_, err = app.ReleaseOn(apprelease.CurrentLine()).Reconcile(false)
+		}
+		if err != nil {
+			fmt.Fprintf(stderr, "ryoku apps apply: %v\n", err)
+			return exitFailure
+		}
+		return exitOK
+	}
 	if len(args) > 0 && args[0] == "checkout" {
 		return checkoutMain(args[1:], stdout, stderr)
 	}
@@ -171,6 +208,10 @@ func Main(args []string, stdout, stderr io.Writer) int {
 	for _, row := range report.Apps {
 		state := i18n.T("not installed")
 		switch {
+		case row.State == Off:
+			state = i18n.T("turned off")
+		case row.State == Removed && !row.Installed:
+			state = i18n.T("removed")
 		case row.Builtin:
 			state = i18n.T("built in")
 		case row.Update:

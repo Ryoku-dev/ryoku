@@ -118,13 +118,25 @@ function parseRyoku(text) {
         builtin: a.builtin === true,
         checkout: a.id === "ryoport" && a.checkout === true,
         desktopId: desktopId(a.desktop_id),
-        channel: String(a.channel || "stable")
+        channel: String(a.channel || "stable"),
+        // the person's choice in Settings: "on", "off" or "removed"
+        state: a.state === "off" || a.state === "removed" ? a.state : "on",
+        canTurnOff: a.can_turn_off === true,
+        usedBy: String(a.used_by || ""),
+        inUse: a.in_use === true
     }));
 }
 
-// Keep built-ins in the full catalogue so withoutRyoku can exclude their launchers too.
+// Keep built-ins in the full catalogue so withoutRyoku can exclude their launchers too. A
+// built-in that can be turned off (RyoManager) is listed for that one action.
 function optionalRyoku(catalogue) {
-    return catalogue.filter(app => !app.builtin);
+    return catalogue.filter(app => !app.builtin || app.canTurnOff);
+}
+
+// The account side of a choice runs after the root helper: hiding the launcher entry and the
+// app's user units. An install clears a removed or off mark, so it runs then too.
+function appliesChoice(action) {
+    return action === "on" || action === "off" || action === "install";
 }
 
 // Only the official catalogue can establish absence. Never use package names
