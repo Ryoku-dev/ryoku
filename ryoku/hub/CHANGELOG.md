@@ -1,6 +1,9 @@
 # Changelog: ryoku/hub/
 
 ## Unreleased
+- **About › This computer › Secure Boot** shows whether the firmware enforces
+  Secure Boot. Turning it on signs the boot files and adds this machine's keys,
+  then offers a restart into the firmware settings to switch it on there.
 - **System > System check** shows what `ryoku doctor` found. Repair one thing or all
   of it with the password asked for on the page, ignore what you do not mind, or
   hand it to Ryoni's Doctor.

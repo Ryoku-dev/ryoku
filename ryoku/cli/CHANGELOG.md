@@ -1,6 +1,8 @@
 # Ryoku CLI Changelog
 
 ## Unreleased
+- **`ryoku secureboot state`** prints Secure Boot's state as JSON without asking
+  for a password, for Ryoku Hub.
 - **`ryoku doctor` finishes in about a third of the time**, checks every repair
   after making it, and says so when the problem is still there. `--only <id>` runs
   one check.

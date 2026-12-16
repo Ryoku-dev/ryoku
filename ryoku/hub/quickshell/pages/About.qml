@@ -144,7 +144,7 @@ Item {
         schema: root.schema
         stateLine: root.stateLine
         controls: {
-            var c = { "copy-details": copyControl, "install-counts": countsControl };
+            var c = { "copy-details": copyControl, "install-counts": countsControl, "secure-boot": secureBootControl };
             Schema.rows.forEach(r => { if (r.fact) c[r.id] = factControl; });
             return c;
         }
@@ -161,6 +161,11 @@ Item {
     Component {
         id: countsControl
         InstallCounts {}
+    }
+
+    Component {
+        id: secureBootControl
+        SecureBoot {}
     }
 
     Component {

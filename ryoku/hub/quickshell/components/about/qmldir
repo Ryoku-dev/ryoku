@@ -15,3 +15,4 @@ CardOnlineSwitch 1.0 CardOnlineSwitch.qml
 InstallCounts 1.0 InstallCounts.qml
 CardViewer 1.0 CardViewer.qml
 TradingCard 1.0 TradingCard.qml
+SecureBoot 1.0 SecureBoot.qml

@@ -55,6 +55,9 @@ func Run(args []string) error {
 	case "-h", "--help", "help":
 		fmt.Print(usage())
 		return nil
+	case "state":
+		// what Ryoku Hub shows; it reads only what any user may read
+		return json.NewEncoder(os.Stdout).Encode(readState())
 	case "enable", "disable", "status", "seal":
 	default:
 		return errors.New(usage())
@@ -83,7 +86,22 @@ func Run(args []string) error {
 }
 
 func usage() string {
-	return i18n.T("Usage: ryoku secureboot <command>\n\n  status          show whether Secure Boot is on and every boot file is signed\n  enable [--yes]  make this machine's keys, sign its boot files and enroll the keys\n  disable         stop sealing the boot menu; needs Secure Boot off in the firmware\n  seal            reseal Limine after /boot/limine.conf changed (runs on its own)\n")
+	return i18n.T("Usage: ryoku secureboot <command>\n\n  status          show whether Secure Boot is on and every boot file is signed\n  state           the same in brief, as JSON, for Ryoku Hub\n  enable [--yes]  make this machine's keys, sign its boot files and enroll the keys\n  disable         stop sealing the boot menu; needs Secure Boot off in the firmware\n  seal            reseal Limine after /boot/limine.conf changed (runs on its own)\n")
+}
+
+type state struct {
+	On        bool   `json:"on"`
+	SetupMode bool   `json:"setupMode"`
+	Prepared  bool   `json:"prepared"`
+	Blocked   string `json:"blocked"`
+}
+
+func readState() state {
+	st := state{On: efiFlag("SecureBoot"), SetupMode: efiFlag("SetupMode"), Prepared: sealOn()}
+	if err := supported(false); err != nil && !st.On {
+		st.Blocked = err.Error()
+	}
+	return st
 }
 
 // enable takes "", "--yes", or "--installer": the installer runs it inside the
