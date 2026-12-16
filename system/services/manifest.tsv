@@ -22,6 +22,8 @@ greeter-guard	system	boot	ryoku-greeter-guard.service	ryoku-greeter-guard	none
 fprintd-sleep	system	boot	ryoku-fprintd-sleep.service	-	none
 snapshot-menu	system	boot	ryoku-snapshot-menu.path	-	none
 snapshot-restored	system	boot	ryoku-snapshot-restored.service	-	none
+secureboot-seal	system	on-demand	ryoku-boot-seal.service	-	preserve
+secureboot-seal-shutdown	system	on-demand	ryoku-boot-seal-shutdown.service	-	preserve
 snapper-cleanup	system	on-demand	snapper-cleanup.timer	snapper-cleanup	preserve
 ryoku-bootstrap	user	session-global	ryoku-bootstrap.service	ryoku-bootstrap	none
 ryoku-profile-scope	user	session-global	ryoku-profile-scope.service	-	none
