@@ -64,18 +64,22 @@ if ((use_stdin == 0)); then
   to="${positional[1]:-HEAD}"
 fi
 
+here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 repo="${GITHUB_REPOSITORY:-}"
 media_ref="${MEDIA_REF:-$to}"
 
 # commits a no-op merge brings in: the merge's tree is its first parent's, so
 # it only records that a pull request already landed some other way (usually
 # squashed, with the author kept), and that landing commit carries the notes.
+# An app's history brought in with git subtree already had its notes released
+# from the app's own repository.
 recorded_only() {
   local m
   while read -r m; do
     [[ $(git rev-parse "$m^{tree}") == "$(git rev-parse "$m^1^{tree}")" ]] || continue
     git rev-list "$m^1..$m^2"
   done < <(git rev-list --merges "$@")
+  "$here/ryoku-subtree-imports" "$@"
 }
 
 # commit bodies, NUL-separated so a multi-line body is read as one record.

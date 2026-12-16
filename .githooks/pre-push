@@ -61,6 +61,12 @@ while read -r local_ref local_sha remote_ref remote_sha; do
   fi
 done
 
+# An app brought in with git subtree arrives through the merge's second parent
+# with its own history, already checked in the app's repository. Sections 2 and
+# 3 judge only this push's own work; the hook never needs --no-verify for it.
+imports="$(git rev-parse --show-toplevel)/bin/ryoku-subtree-imports"
+[[ -x $imports ]] || imports=true
+
 # 2. ShellCheck shell scripts in the push (skip if shellcheck missing), with the
 #    flags the ShellCheck workflow and installation/tests/iso-preflight.sh use:
 #    a rolling box's info-level rules disagree with the runner's generation, so
@@ -72,11 +78,29 @@ if command -v shellcheck >/dev/null 2>&1; then
 	while read -r _ local_sha _ remote_sha; do
 		[[ $local_sha == "$zero" ]] && continue
 		base=$remote_sha
-		[[ $base == "$zero" || -z $base ]] && base=$empty_tree
+		range=("$remote_sha..$local_sha")
+		if [[ $base == "$zero" || -z $base ]]; then
+			base=$empty_tree
+			range=("$local_sha" --not --remotes)
+		fi
+		# a file under a subtree folder is left out unless this push's own
+		# commits touched it.
+		mapfile -t subtree_dirs < <("$imports" --dirs "$local_sha")
+		declare -A own_paths=()
+		if ((${#subtree_dirs[@]} > 0)); then
+			while IFS= read -r -d '' f; do own_paths[$f]=1; done < <(git rev-list --no-merges "${range[@]}" \
+				| grep -vxFf <("$imports" "${range[@]}") \
+				| git diff-tree --stdin --root -r --no-commit-id --name-only -z)
+		fi
 		# NUL-delimited throughout (git -z, read -d '', xargs -0) so paths with
 		# spaces or shell metacharacters are never word-split by the collector.
 		while IFS= read -r -d '' f; do
 			[[ -f $f ]] || continue
+			if [[ -z ${own_paths[$f]:-} ]]; then
+				for d in "${subtree_dirs[@]}"; do
+					[[ $f == "$d"/* ]] && continue 2
+				done
+			fi
 			case "$f" in
 				*.sh | *.bash) files+=("$f") ;;
 				*) first=; IFS= read -r first <"$f" 2>/dev/null || true; [[ $first == '#!'*bash* ]] && files+=("$f") ;;
@@ -111,9 +135,12 @@ done < <(git remote)
 while read -r _ local_sha _ remote_sha; do
   [[ $local_sha == "$zero" ]] && continue
   [[ $remote_sha == "$zero" || -z $remote_sha ]] && continue
+  declare -A imported=()
+  while read -r sha; do imported[$sha]=1; done < <("$imports" "$remote_sha..$local_sha")
   while IFS= read -r sha_subject; do
     sha="${sha_subject%% *}"
     subject="${sha_subject#* }"
+    [[ -n ${imported[$sha]:-} ]] && continue
     if ((${#trusted_remote_refs[@]} > 0)) && \
        [[ -n $(git for-each-ref --count=1 --contains "$sha" "${trusted_remote_refs[@]}" 2>/dev/null) ]]; then
       continue

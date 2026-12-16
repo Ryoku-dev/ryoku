@@ -65,6 +65,9 @@ jobs:
       - name: Verify compositor isolation
         run: bin/ryoku-dev-verify-wm-isolation --quiet
 
+      - name: Verify imported app history stays out of desktop releases
+        run: bash tests/subtree-imports.sh
+
       - name: Annotate publish lag
         if: always()
         run: |

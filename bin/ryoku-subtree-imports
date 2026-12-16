@@ -1,0 +1,31 @@
+#!/usr/bin/env bash
+# ryoku-subtree-imports: list the history a `git subtree add|merge|pull` brought in.
+#
+# Such a merge carries a git-subtree-dir: trailer, and the commits that arrive
+# only through its second parent are an app's own history, already released from
+# the app's repository. Release notes, superseded versions, the Discord feed and
+# the pre-push hook leave them out.
+#
+#   ryoku-subtree-imports [<rev-list args>...]         imported commits (default HEAD)
+#   ryoku-subtree-imports --dirs [<rev-list args>...]  each subtree merge's folder
+#
+# Runs against the repository of the current directory.
+set -euo pipefail
+
+dirs=0
+if [[ ${1:-} == --dirs ]]; then
+  dirs=1
+  shift
+fi
+(($#)) || set -- HEAD
+
+trailer='^git-subtree-dir: '
+if ((dirs)); then
+  git log --merges --grep="$trailer" --format=%B "$@" \
+    | sed -n 's|^git-subtree-dir: *\(.*[^/]\)/*$|\1|p' | sort -u
+  exit 0
+fi
+
+git log --merges --grep="$trailer" --format=%H "$@" | while read -r merge; do
+  git rev-list "$merge^1..$merge^2"
+done | sort -u

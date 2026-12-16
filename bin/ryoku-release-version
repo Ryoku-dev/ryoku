@@ -66,12 +66,16 @@ if (( superseded_mode )); then
   core=${base%%-*}
   declare -A rev_blob=() blob_core=()
   revs=()
+  # only desktop history: an app brought in with git subtree keeps its own root
+  # VERSION (ryotunes was at 2.13), which is no desktop release.
+  imported=$(cd "$ROOT" && "$ROOT/bin/ryoku-subtree-imports" HEAD)
   while read -r blob rev; do
     [[ $rev == missing ]] && continue
     rev_blob[$rev]=$blob
     blob_core[$blob]=
     revs+=("$rev")
-  done < <(git -C "$ROOT" rev-list HEAD | awk '{print $1 ":VERSION " $1}' \
+  done < <(git -C "$ROOT" rev-list HEAD | grep -vxFf <(printf '%s\n' "$imported") \
+    | awk '{print $1 ":VERSION " $1}' \
     | git -C "$ROOT" cat-file --batch-check='%(objectname) %(rest)')
   while read -r blob type size; do
     [[ $type == blob ]] || continue

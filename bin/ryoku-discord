@@ -254,13 +254,17 @@ kind_commits() {
   local from to branch="${opt[branch]:-unstable-dev}"
   from="$(git rev-parse --verify "${opt[from]}^{commit}")" || die "unknown commit: ${opt[from]}"
   to="$(git rev-parse --verify "${opt[to]}^{commit}")" || die "unknown commit: ${opt[to]}"
-  # the release bot's version bumps are bookkeeping, not news
+  # the release bot's version bumps are bookkeeping, not news, and an app's
+  # history brought in with git subtree was news in the app's own repository
+  local imported
+  imported="$("$here/ryoku-subtree-imports" "$from..$to")"
   git log --no-merges --format='%H%x1f%ae%x1f%an%x1f%s' "$from..$to" \
     | jqx -R -s --arg from "$from" --arg to "$to" --arg branch "$branch" \
-      --arg bot "$bot_email" --argjson amber "$amber" "$lib"'
-      [split("\n")[] | select(length > 0) | split("\u001f")
+      --arg bot "$bot_email" --arg imported "$imported" --argjson amber "$amber" "$lib"'
+      ($imported | split("\n") | map({key: ., value: true}) | from_entries) as $skip
+      | [split("\n")[] | select(length > 0) | split("\u001f")
         | {sha: .[0], email: .[1], name: .[2], subject: .[3]}
-        | select(.email != $bot)
+        | select(.email != $bot and ($skip[.sha] | not))
         | .subject as $subject
         | ((.subject | capture("^\\[(?<area>[A-Za-z0-9_-]+)\\]\\s*(?<rest>.*)$")) // {area: "other", rest: $subject}) as $c
         | . + {area: $c.area, rest: $c.rest}] as $commits

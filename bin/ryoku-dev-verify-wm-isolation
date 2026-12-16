@@ -18,9 +18,11 @@ cd "$repo"
 
 # excluded from every scan: this gate holds the patterns, docs must name what they
 # ban, CHANGELOGs and the generated translation catalog only mirror source that is
-# scanned at its real home, .prowl is a generated cache, and Go vendor trees carry
-# legitimate copies of the wm module.
+# scanned at its real home, .prowl is a generated cache, Go vendor trees carry
+# legitimate copies of the wm module, and the standalone apps in apps/ run on
+# any desktop, so they probe compositors on purpose.
 ex=(
+	':(exclude)apps/*'
 	':(exclude)bin/ryoku-dev-verify-wm-isolation'
 	':(exclude)*.md'
 	':(exclude)*CHANGELOG*'

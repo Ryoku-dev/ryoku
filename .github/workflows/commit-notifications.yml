@@ -82,7 +82,10 @@ jobs:
             fi
           fi
 
-          count="$(git log --no-merges --format='%ae' "${last}..${AFTER}" | grep -cvxF "$bot" || true)"
+          # An app's history brought in with git subtree is not new work here.
+          count="$(git log --no-merges --format='%H %ae' "${last}..${AFTER}" \
+            | awk -v bot="$bot" '$2 != bot { print $1 }' \
+            | grep -cvxFf <(bin/ryoku-subtree-imports "${last}..${AFTER}") || true)"
           echo "Branch ${BRANCH}: ${count} unannounced commit(s) since ${last:0:7} (threshold ${THRESHOLD})."
 
           if ((count < THRESHOLD)); then
