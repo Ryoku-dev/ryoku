@@ -237,9 +237,15 @@ ryoku_pacstrap_install() {
   # nvidia-470xx driver, which then collided with the real driver in the configure
   # stage. The concrete providers are pinned in system/packages/hardware.packages,
   # so there is nothing left to ask.
+  # pacman flags, so after the root: see ryoku_pacstrap_hookdir.
+  local -a hooks=()
+  if declare -f ryoku_pacstrap_hookdir >/dev/null; then
+    ryoku_pacstrap_hookdir
+    hooks=(--hookdir "$RYOKU_PACSTRAP_HOOKDIR")
+  fi
   local flog
   flog=$(mktemp) || flog=/dev/null
-  if run pacstrap "${pconf[@]}" -K /mnt --noconfirm "${pkgs[@]}" 2>&1 | tee -- "$flog"; then
+  if run pacstrap "${pconf[@]}" -K /mnt --noconfirm "${hooks[@]}" "${pkgs[@]}" 2>&1 | tee -- "$flog"; then
     [[ $flog == /dev/null ]] || rm -f -- "$flog"
     return 0
   fi
@@ -255,7 +261,7 @@ ryoku_pacstrap_install() {
   if declare -f ryoku_offline_active >/dev/null && ryoku_offline_active; then
     local olog; olog=$(mktemp) || olog=/dev/null
     log "pacstrap failed on the offline install; retrying once with --needed from the baked [offline] repo (no network involved)"
-    if run pacstrap "${pconf[@]}" -K /mnt --noconfirm --needed "${pkgs[@]}" >"$olog" 2>&1; then
+    if run pacstrap "${pconf[@]}" -K /mnt --noconfirm "${hooks[@]}" --needed "${pkgs[@]}" >"$olog" 2>&1; then
       [[ $olog == /dev/null ]] || { cat -- "$olog"; rm -f -- "$olog"; }
       return 0
     fi
@@ -287,7 +293,7 @@ ryoku_pacstrap_install() {
 
   local paclog
   paclog=$(mktemp) || paclog=/dev/null
-  if run pacstrap "${pconf[@]}" -K /mnt --noconfirm --needed --overwrite '*' "${pkgs[@]}" >"$paclog" 2>&1; then
+  if run pacstrap "${pconf[@]}" -K /mnt --noconfirm "${hooks[@]}" --needed --overwrite '*' "${pkgs[@]}" >"$paclog" 2>&1; then
     [[ $paclog == /dev/null ]] || { cat -- "$paclog"; rm -f -- "$paclog"; }
     return 0
   fi

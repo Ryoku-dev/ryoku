@@ -49,6 +49,8 @@ on:
       - 'void/iso/backend/**'
       - 'tests/install-offline.sh'
       - 'tests/install-hooks.sh'
+      - 'tests/install-prefetch.sh'
+      - 'ryoku/shell/ryoget/**'
       - 'tests/release-offline-builds.sh'
       - 'tests/offline-repo-integrity.sh'
       - 'installation/iso/offline-repo.sh'
@@ -106,6 +108,8 @@ on:
       - 'void/iso/backend/**'
       - 'tests/install-offline.sh'
       - 'tests/install-hooks.sh'
+      - 'tests/install-prefetch.sh'
+      - 'ryoku/shell/ryoget/**'
       - 'tests/release-offline-builds.sh'
       - 'tests/offline-repo-integrity.sh'
       - 'installation/iso/offline-repo.sh'
@@ -196,6 +200,10 @@ jobs:
       - name: Initramfs hook masking (no file conflict with the packaged limine hook)
         shell: bash
         run: bash tests/install-hooks.sh
+
+      - name: Online prefetch files ryoget downloads where pacman finds them
+        shell: bash
+        run: bash tests/install-prefetch.sh
 
       - name: Package builds resolve no dependencies over the network
         shell: bash

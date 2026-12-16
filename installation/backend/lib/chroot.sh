@@ -177,6 +177,19 @@ RYOKU_MASKED_HOOKS=(05-snap-pac-pre.hook zz-snap-pac-post.hook 80-limine-efi-dep
 # filesystem".
 RYOKU_MKINITCPIO_HOOKS=(90-mkinitcpio-install.hook 60-mkinitcpio-remove.hook)
 
+# pacstrap runs the live pacman, which reads hooks from the live HookDir and
+# not the target's, so the masks above miss it. A private --hookdir masks them
+# by name there instead: the base transaction then builds no initramfs and the
+# bootloader step builds the only one (two builds, about 14 s, saved).
+RYOKU_PACSTRAP_HOOKDIR=/run/ryoku-pacstrap-hooks
+ryoku_pacstrap_hookdir() {
+  run mkdir -p "$RYOKU_PACSTRAP_HOOKDIR"
+  local h
+  for h in "${RYOKU_MASKED_HOOKS[@]}" "${RYOKU_MKINITCPIO_HOOKS[@]}"; do
+    run ln -sfn /dev/null "$RYOKU_PACSTRAP_HOOKDIR/$h"
+  done
+}
+
 # Preserve any local hook while the install owns its override path.
 ryoku_hook_mask() {
   local p=$1

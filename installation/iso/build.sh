@@ -301,6 +301,11 @@ else
     done
     install -m0755 "$payload/installation/iso/online/ryoku-install" "$AIROOTFS/usr/local/bin/ryoku-install"
     bash "$payload/void/iso/stage-xbps.sh" "$AIROOTFS"
+    # ryoget fetches the large packages over several connections each before
+    # pacstrap (installation/backend/lib/universal.sh: ryoku_universal_prefetch).
+    log "Building ryoget from $REPO_ROOT/ryoku/shell/ryoget"
+    ( cd "$REPO_ROOT/ryoku/shell/ryoget" && CGO_ENABLED=0 go build -mod=vendor -trimpath \
+        -tags nosqlite,purego_utp -ldflags '-s -w -buildid=' -o "$AIROOTFS/usr/bin/ryoget" . )
   fi
 fi
 

@@ -219,7 +219,7 @@ main() {
   step pacstrap
   # offline install: point pacstrap at the baked [offline] repo (no-op online).
   timed ryoku_offline_prepare
-  [[ ${RYOKU_UNIVERSAL:-0} == 1 ]] || timed ryoku_rank_mirrors
+  if [[ ${RYOKU_UNIVERSAL:-0} == 1 ]]; then timed ryoku_universal_prefetch; else timed ryoku_rank_mirrors; fi
 
   # Mask the hooks that misbehave in the chroot BEFORE pacstrap, which is where
   # they do their damage (snapper with no config, limine-install against a /boot
@@ -227,12 +227,12 @@ main() {
   timed ryoku_hooks_quiet
   timed ryoku_pacstrap
 
-  # Mask the initramfs hooks only now: limine-mkinitcpio-hook owns
-  # /etc/pacman.d/hooks/90-mkinitcpio-install.hook, so a mask laid before
+  # Mask the initramfs hooks in the target only now: limine-mkinitcpio-hook
+  # owns /etc/pacman.d/hooks/90-mkinitcpio-install.hook, so a mask laid before
   # pacstrap is an unowned file at a packaged path and the transaction aborts
-  # with "exists in filesystem". The kernel's own build during pacstrap is
-  # discarded by the bootloader step's single mkinitcpio -P either way; from
-  # here on the drivers and AUR steps rebuild nothing.
+  # with "exists in filesystem". pacstrap itself ran with them masked through
+  # its private --hookdir; from here on the drivers and AUR steps rebuild
+  # nothing, and the bootloader step builds the one initramfs.
   timed ryoku_hooks_defer_mkinitcpio
 
   step configure

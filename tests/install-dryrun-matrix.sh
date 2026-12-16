@@ -293,7 +293,7 @@ cat >"$tmp/fake-kernel-chroot" <<'EOF'
 set -euo pipefail
 target=$1
 shift
-[[ $* == '/usr/share/libalpm/scripts/mkinitcpio install' ]]
+[[ $* == '/usr/bin/env PATH=/usr/bin:/usr/sbin /usr/share/libalpm/scripts/mkinitcpio install' ]]
 cat >"$RYOKU_HOOK_STDIN"
 while IFS= read -r source; do
   module_dir=${source%/vmlinuz}
@@ -311,7 +311,7 @@ chmod +x "$tmp/fake-kernel-chroot"
   RYOKU_DRYRUN='' \
     RYOKU_CACHYOS_TARGET_ROOT="$kernel_target" \
     RYOKU_TARGET_CHROOT="$tmp/fake-kernel-chroot" \
-    ryoku_cachyos_refresh_kernel_assets
+    ryoku_refresh_kernel_assets
 ) || fail "CachyOS layer kernel hook replay failed"
 grep -qxF 'usr/lib/modules/6.12-arch/vmlinuz' "$hook_input" \
   || fail "kernel hook replay omitted upgraded stock linux"

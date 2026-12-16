@@ -64,7 +64,8 @@ ryoku_universal_resolve() (
   mkdir -m 0711 "$db/sync" || die 'Cannot prepare the temporary sync directory.'
   local -a pm=(pacman --config "$RYOKU_PACMAN_CONF" --dbpath "$db" --noconfirm --noprogressbar)
   "${pm[@]}" -Sy >&2 || die 'Cannot sync the selected package repositories. Check the network and signing keys.'
-  pm+=(-Sp --print-format '%n %v')
+  # name, version, size, URL; the last two feed ryoku_universal_prefetch
+  pm+=(-Sp --print-format '%n %v %s %l')
   if ! resolved=$("${pm[@]}" "$@" 2>&1); then
     # The headers sometimes need a newer pahole than Arch serves. Only
     # qualify that package if pacman rejects the Arch-first transaction.
@@ -75,6 +76,7 @@ ryoku_universal_resolve() (
       die 'The selected packages cannot be installed together: %s' "$resolved"
     fi
   fi
+  printf '%s\n' "$resolved" >"$RYOKU_PREFETCH_LIST" 2>/dev/null || true
   desktop=$(awk '$1=="ryoku-desktop" {print $2; exit}' <<<"$resolved")
   desktop=${desktop#*:}
   core=$(<"$RYOKU_REPO/VERSION")
@@ -82,6 +84,53 @@ ryoku_universal_resolve() (
     die 'The selected repository does not provide a matching Ryoku %s desktop.' "$core"
   printf '%s' "$override"
 )
+
+RYOKU_PREFETCH_LIST=${RYOKU_PREFETCH_LIST:-/run/ryoku-prefetch.list}
+
+# ryoget fetches every package of 8 MiB or more that the preflight resolved, base
+# and desktop, several connections at a time, into the target's pacman cache
+# before pacstrap. pacman still checks each signature and fetches what ryoget
+# missed, so this is best effort and never fails the install.
+ryoku_universal_prefetch() {
+  command -v ryoget >/dev/null 2>&1 && command -v jq >/dev/null 2>&1 || return 0
+  if [[ -n ${RYOKU_DRYRUN:-} ]]; then
+    log 'DRYRUN: ryoget fetches the resolved packages of 8 MiB or more into /mnt/var/cache/pacman/pkg before pacstrap'
+    return 0
+  fi
+  [[ -s $RYOKU_PREFETCH_LIST ]] || return 0
+  local root=${RYOKU_PREFETCH_ROOT:-/mnt} home=${RYOKU_PREFETCH_HOME:-/run/ryoku-ryoget}
+  local stage=$root/var/cache/pacman/ryoget cache=$root/var/cache/pacman/pkg
+  local -a urls=()
+  mapfile -t urls < <(awk '$3 >= 8388608 && $4 ~ /^https?:\/\// {print $4}' "$RYOKU_PREFETCH_LIST")
+  ((${#urls[@]})) || return 0
+  mkdir -p "$home/config/ryoku" "$stage" "$cache" || return 0
+  printf '{"dir":"%s","maxActive":8,"connections":8,"minSplitMiB":4,"seed":false,"dht":false,"notify":false,"resumeOnStart":false,"ytdlpFallback":false,"sortByType":false}\n' \
+    "$stage" >"$home/config/ryoku/downloads.json"
+  log 'ryoget: fetching %d large packages before pacstrap' "${#urls[@]}"
+  (
+    export HOME=$home XDG_RUNTIME_DIR=$home XDG_CONFIG_HOME=$home/config XDG_STATE_HOME=$home/state
+    ryoget serve >/dev/null 2>&1 &
+    local daemon=$! _
+    trap 'kill "$daemon" 2>/dev/null' EXIT
+    for _ in {1..50}; do [[ -S $home/ryoget.sock ]] && break; sleep 0.1; done
+    printf '%s\n' "${urls[@]}" | ryoget add - --dir "$stage" >/dev/null || exit 0
+    # stop when nothing is left to fetch, or after a minute without progress
+    local json got=0 last=-1 stalled=$SECONDS
+    while json=$(ryoget list --json 2>/dev/null); do
+      jq -e 'any(.[]; .state == "queued" or .state == "resolving" or .state == "active")' \
+        <<<"$json" >/dev/null || break
+      got=$(jq '[.[].done] | add // 0' <<<"$json")
+      ((got == last)) || { last=$got; stalled=$SECONDS; }
+      ((SECONDS - stalled < 60)) || { log 'ryoget: stalled; pacman fetches the rest'; break; }
+      sleep 1
+    done
+    # pacman looks packages up by file name, so file each one under its URL's name
+    jq -r '.[] | select(.state == "done") | [.path, (.url | split("/") | last)] | @tsv' <<<"$json" |
+      while IFS=$'\t' read -r path name; do mv -f -- "$path" "$cache/$name"; done
+  )
+  log 'ryoget: %s packages ready in the cache' "$(find "$cache" -maxdepth 1 -name '*.pkg.tar.*' | wc -l)"
+  rm -rf --one-file-system -- "${stage:?}" "${home:?}"
+}
 
 ryoku_universal_preflight() {
   local list=${RYOKU_CACHYOS_MIRRORLIST:-/etc/pacman.d/cachyos-mirrorlist}

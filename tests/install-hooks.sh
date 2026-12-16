@@ -108,4 +108,18 @@ for h in zz-snap-pac-post.hook 80-limine-efi-deploy.hook; do
   [[ ! -e $hooks/$h ]] || fail "restore left the $h mask behind"
 done
 
+# 5. pacstrap runs the live pacman, which reads the live HookDir, so the target
+# masks above never reach it and the base transaction built two initramfs sets
+# the bootloader step throws away. Every pacstrap call takes the private hook
+# dir, and that dir masks the initramfs hooks by name.
+while IFS= read -r line; do
+  [[ $line == *'"${hooks[@]}"'* ]] || fail "pacstrap call without the private --hookdir: $line"
+done < <(grep -hE '^[^#]*run pacstrap' "$root/installation/backend/lib/pacstrap.sh")
+RYOKU_PACSTRAP_HOOKDIR="$tmp/pacstrap-hooks"
+ryoku_pacstrap_hookdir
+for h in 90-mkinitcpio-install.hook 60-mkinitcpio-remove.hook 80-limine-efi-deploy.hook; do
+  [[ -L $RYOKU_PACSTRAP_HOOKDIR/$h && $(readlink "$RYOKU_PACSTRAP_HOOKDIR/$h") == /dev/null ]] \
+    || fail "the pacstrap hook dir does not mask $h"
+done
+
 echo "install-hooks: OK"

@@ -244,10 +244,12 @@ ryoku_cachyos_target_uses_nvidia_dkms() {
   return 1
 }
 
-# Kernel transactions run while pacman's mkinitcpio install hook is masked.
-# Replay the packaged hook once with every installed kernel so /boot images and
-# presets cannot lag behind the modules that pacman just upgraded.
-ryoku_cachyos_refresh_kernel_assets() {
+# Kernel transactions, pacstrap included, run with mkinitcpio's install hook
+# masked. Replay the packaged hook once with every installed kernel so /boot
+# images and presets exist and match the modules. PATH skips the /usr/local/bin
+# wrapper limine-mkinitcpio-hook ships: it reads an empty stdin as "yes" and
+# builds every UKI again, which bootloader_finalize does once anyway.
+ryoku_refresh_kernel_assets() {
   if [[ -n ${RYOKU_DRYRUN:-} ]]; then
     log 'DRYRUN: feed every installed usr/lib/modules/<ver>/vmlinuz with a pkgbase to /usr/share/libalpm/scripts/mkinitcpio install so /boot kernel images and presets match the upgraded modules'
     return 0
@@ -263,19 +265,20 @@ ryoku_cachyos_refresh_kernel_assets() {
     version=${module_dir##*/}
     source="$module_dir/vmlinuz"
     if [[ ! -r $source ]]; then
-      log 'CachyOS layer: kernel %s has no packaged vmlinuz source at %s' "$(<"$pkgbase")" "$source"
+      log 'kernel %s has no packaged vmlinuz source at %s' "$(<"$pkgbase")" "$source"
       return 1
     fi
     targets+=("usr/lib/modules/$version/vmlinuz")
   done
   if (( ${#targets[@]} == 0 )); then
-    log 'CachyOS layer: no installed kernel pkgbase files were found; kernel boot assets were not refreshed'
+    log 'no installed kernel pkgbase files were found; kernel boot assets were not refreshed'
     return 1
   fi
 
-  log 'CachyOS layer: refreshing /boot images and presets for every installed kernel'
+  log 'building /boot images and presets for every installed kernel'
   printf '%s\n' "${targets[@]}" |
-    "$target_chroot" "$target" /usr/share/libalpm/scripts/mkinitcpio install
+    "$target_chroot" "$target" /usr/bin/env PATH=/usr/bin:/usr/sbin \
+      /usr/share/libalpm/scripts/mkinitcpio install
 }
 
 ryoku_cachyos_layer() {
@@ -331,7 +334,7 @@ ryoku_cachyos_activate_kernel() {
   export RYOKU_CACHYOS_LAYER_ACTIVE RYOKU_CACHYOS_DEFAULT_KERNEL
   if [[ -n ${RYOKU_DRYRUN:-} ]]; then
     log 'DRYRUN: on NVIDIA, add linux-cachyos-nvidia-open for Arch nvidia-open or verify the DKMS module with modinfo'
-    ryoku_cachyos_refresh_kernel_assets
+    ryoku_refresh_kernel_assets
     RYOKU_CACHYOS_LAYER_ACTIVE=1
     [[ ${RYOKU_KERNEL:-linux-cachyos} == linux ]] || RYOKU_CACHYOS_DEFAULT_KERNEL=1
     return 0
@@ -358,7 +361,7 @@ ryoku_cachyos_activate_kernel() {
     fi
   fi
 
-  if ! ryoku_cachyos_refresh_kernel_assets; then
+  if ! ryoku_refresh_kernel_assets; then
     log 'CachyOS layer: kernel boot assets could not be refreshed; keeping stock linux as the only boot entry'
     return 0
   fi

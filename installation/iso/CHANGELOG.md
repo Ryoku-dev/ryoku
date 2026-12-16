@@ -1,6 +1,7 @@
 # Changelog
 
 ## Unreleased
+- The universal online ISO ships `ryoget` for the installer's package prefetch.
 
 ### Added
 - **Offline packages are stored as they are in the live image.** They are

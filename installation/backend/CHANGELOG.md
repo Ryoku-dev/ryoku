@@ -1,6 +1,20 @@
 # Changelog: installation/backend/
 
 ## Unreleased
+- **Installs build the initramfs twice instead of four times.** pacstrap runs the
+  live pacman, which reads the live hook folder, so the target's masks never
+  reached it and the base transaction built two initramfs sets that later steps
+  replaced. pacstrap now gets a private `--hookdir` that masks those hooks, and
+  the bootloader step replays mkinitcpio's own hook for every kernel, which also
+  writes the presets and `/boot` kernels pacstrap used to (`lib/chroot.sh`,
+  `lib/pacstrap.sh`, `lib/bootloader.sh`). The replay keeps
+  limine-mkinitcpio-hook's `/usr/local/bin` wrapper off `PATH`; that wrapper
+  took an empty answer as "yes" and built every UKI again.
+- **The online installer downloads large packages with ryoget.** Every package
+  of 8 MiB or more that the preflight resolved, desktop included, is fetched
+  several connections at a time into the target's pacman cache before pacstrap.
+  pacman still checks each signature and fetches anything ryoget missed
+  (`lib/universal.sh`).
 - **Whole-disk installs boot the unified kernel image from the first start.** The
   check for the Limine tools ran `command`, a shell builtin, through
   `arch-chroot`, so it always failed and every install kept the plain kernel

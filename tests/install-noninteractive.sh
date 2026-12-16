@@ -53,8 +53,10 @@ done < <(grep -hE '^[^#]*run pacstrap' "$root/installation/backend/lib/pacstrap.
 while IFS= read -r line; do
   fail "chroot mkinitcpio call resolves through /usr/local/bin (the prompting wrapper): $line"
 done < <(grep -hnE '^[^#]*arch-chroot /mnt mkinitcpio' "$root/installation/backend/lib/"*.sh || true)
-grep -qE 'arch-chroot /mnt /usr/bin/mkinitcpio -P' "$root/installation/backend/lib/bootloader.sh" \
-  || fail "bootloader.sh no longer builds the initramfs via /usr/bin/mkinitcpio"
+grep -qF 'ryoku_refresh_kernel_assets ||' "$root/installation/backend/lib/bootloader.sh" \
+  || fail "bootloader.sh no longer builds the initramfs through the hook replay"
+grep -qF '/usr/bin/env PATH=/usr/bin:/usr/sbin' "$root/installation/backend/lib/cachyos.sh" \
+  || fail "the initramfs hook replay no longer keeps /usr/local/bin (the prompting wrapper) off PATH"
 
 # 4. every in-chroot pacman transaction is non-interactive.
 while IFS= read -r line; do

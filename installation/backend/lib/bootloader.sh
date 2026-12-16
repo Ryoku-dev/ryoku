@@ -42,9 +42,8 @@ ryoku_bootloader() {
 }
 
 ryoku_bootloader_own_esp() {
-  log "building initramfs via mkinitcpio -P"
   ryoku_boot_limine_conf
-  run arch-chroot /mnt /usr/bin/mkinitcpio -P
+  ryoku_refresh_kernel_assets || die 'could not build the initramfs for the installed kernels'
   ryoku_windows_entry
   ryoku_dedicated_existing_entry
   ryoku_boot_install_efi
@@ -551,11 +550,9 @@ ryoku_boot_install_efi() {
 # tar the whole ESP first so a mistake stays recoverable. this topology is
 # VM-proven; evidence at .superpowers/sdd/twostage-report.md.
 ryoku_bootloader_alongside() {
-  log "building initramfs via mkinitcpio -P (kernels on the XBOOTLDR /boot)"
   ryoku_boot_record_default_kernel
-  # /usr/bin/mkinitcpio: see the wipe branch. The wrapper's prompt would stall the
-  # install right here, with the kernels not yet on the boot partition.
-  run arch-chroot /mnt /usr/bin/mkinitcpio -P
+  # kernels land on the XBOOTLDR /boot here
+  ryoku_refresh_kernel_assets || die 'could not build the initramfs for the installed kernels'
 
   if [[ -n ${RYOKU_DRYRUN:-} ]]; then
     log "DRYRUN: install the second-stage limine at /boot/ryoku-limine.efi + seed /boot/limine.conf (branding, fslabel(RYOKUBOOT) kernels, guid() existing-OS chainload), mount the existing OS's ESP at /mnt/efi, tar it to /var/backups/ryoku/, drop the STATIC stage-1 hop at /efi/EFI/ryoku/{BOOTX64.EFI,limine.conf} (timeout 0, efi_chainload -> fslabel(RYOKUBOOT):/ryoku-limine.efi), seed /etc/kernel/cmdline + a /efi fstab line + the ryoku-limine-stage.hook that refreshes both stage loaders on limine upgrades, and register 'Ryoku' first in BootOrder; other vendors' dirs (e.g. /EFI/Microsoft) untouched"
