@@ -22,7 +22,7 @@ advisory_workflows=(
   "Trivy"
   "i18n"
   "Install test"
-  "Refresh standalone Ryotunes package"
+  "Refresh standalone app packages"
   "Testing gate"
   "Publish [ryoku] repo"
   "Publish Ryoku XBPS repo"
@@ -32,8 +32,13 @@ advisory_workflows=(
   "Build Void ISO"
   "Release Ledger"
   "Stable Release"
-  "Refresh pins"
+  "Refresh pinned upstream packages"
   "R2 retention"
+  # waits on this same gate for a pull request, so it must not wait on itself
+  "PR gate"
+  # a refused mirror push fails loudly on the commit, but the mirrors are
+  # outside the desktop packages, so it never holds back testing
+  "App mirrors"
 )
 
 usage() {

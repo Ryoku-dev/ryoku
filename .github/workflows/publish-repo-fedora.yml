@@ -9,6 +9,10 @@ on:
       - unstable-dev
     tags:
       - 'v*'
+    # apps/ ships from each app's own releases, so an app-only push has nothing
+    # to publish here. Tags ignore path filters and always publish.
+    paths-ignore:
+      - 'apps/**'
   workflow_dispatch:
     inputs:
       force_release:

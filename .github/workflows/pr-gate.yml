@@ -1,0 +1,38 @@
+name: PR gate
+
+# One check with a stable name for the rulesets to require. Path filters make
+# the set of checks on a pull request change from one to the next, so this job
+# waits for whichever required checks bin/ryoku-ci-gate finds on the head
+# commit. The gate script comes from the base branch, so a pull request is not
+# judged by its own edits to it. Only unstable-dev takes pull requests.
+
+on:
+  pull_request:
+    branches: [unstable-dev]
+
+permissions:
+  contents: read
+  actions: read
+  checks: read
+
+concurrency:
+  group: pr-gate-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  gate:
+    name: PR checks passed
+    runs-on: ubuntu-latest
+    timeout-minutes: 55
+    env:
+      GH_TOKEN: ${{ github.token }}
+      HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+    steps:
+      - name: Checkout the base branch
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.base.sha }}
+          persist-credentials: false
+
+      - name: Wait for required checks
+        run: bin/ryoku-ci-gate "$HEAD_SHA" --timeout-min 50

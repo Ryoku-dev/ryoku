@@ -67,7 +67,8 @@
 
       skwdPaper = skwdWall.packages.${system}.skwd-paper;
 
-      # Packaging edits must not invalidate the application source.
+      # Packaging edits must not invalidate the application source, and the
+      # standalone apps in apps/ come in as their own flake inputs.
       ryokuSource = builtins.path {
         name = "ryoku-upstream-source";
         path = ./.;
@@ -80,6 +81,8 @@
           in
             !(relative == "nix"
               || pkgs.lib.hasPrefix "nix/" relative
+              || relative == "apps"
+              || pkgs.lib.hasPrefix "apps/" relative
               || builtins.elem relative [ "flake.nix" "flake.lock" ]);
       };
 

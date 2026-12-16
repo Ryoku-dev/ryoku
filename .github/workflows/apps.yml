@@ -1,0 +1,240 @@
+name: Apps
+
+# Builds and tests each first-party app in apps/<name>/ with the commands from
+# that app's own CI, so app code is checked here before its mirror releases it.
+# An app runs only when its folder changed, and skips itself until it has been
+# imported. Required by bin/ryoku-ci-gate; a skipped job counts as passing.
+
+on:
+  pull_request:
+    paths:
+      - 'apps/**'
+      - '.github/workflows/apps.yml'
+  push:
+    branches: [main, unstable-dev]
+    paths:
+      - 'apps/**'
+      - '.github/workflows/apps.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# A newer push to a pull request replaces its run. Branch pushes never queue
+# behind each other: a run cancelled while pending would fail its commit's gate.
+concurrency:
+  group: apps-${{ github.event_name == 'pull_request' && github.ref || github.run_id }}
+  cancel-in-progress: true
+
+jobs:
+  changes:
+    name: Find changed apps
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      oni-helper: ${{ steps.diff.outputs.oni-helper }}
+      ryomanager: ${{ steps.diff.outputs.ryomanager }}
+      ryoni: ${{ steps.diff.outputs.ryoni }}
+      ryoport: ${{ steps.diff.outputs.ryoport }}
+      ryotunes: ${{ steps.diff.outputs.ryotunes }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          filter: blob:none
+          persist-credentials: false
+
+      - name: Compare with the base
+        id: diff
+        env:
+          PR_BASE: ${{ github.event.pull_request.base.sha }}
+          BEFORE: ${{ github.event.before }}
+        run: |
+          set -euo pipefail
+          base=${PR_BASE:-${BEFORE:-}}
+          if [[ -z $base || $base =~ ^0+$ ]] || ! git cat-file -e "$base^{commit}" 2>/dev/null; then
+            base=""
+          fi
+          for app in oni-helper ryomanager ryoni ryoport ryotunes; do
+            run=false
+            if [[ ! -d apps/$app ]]; then
+              echo "apps/$app is not imported yet."
+            elif [[ -z $base ]] || ! git diff --quiet "$base" HEAD -- "apps/$app" .github/workflows/apps.yml; then
+              run=true
+            fi
+            echo "$app=$run" >>"$GITHUB_OUTPUT"
+          done
+
+  # The commands below come from each app's own workflows: ryotunes ci.yml,
+  # ryoport ci.yml, ryomanager release.yml (without publishing), ryoni
+  # desktop-release.yml (tests and build) and oni-helper's README.
+  ryotunes:
+    name: Ryotunes
+    needs: changes
+    if: needs.changes.outputs.ryotunes == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    defaults:
+      run:
+        working-directory: apps/ryotunes
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Install Linux dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y \
+            build-essential desktop-file-utils pkg-config \
+            libwayland-dev libx11-dev libx11-xcb-dev \
+            libxkbcommon-x11-dev libgles2-mesa-dev libegl1-mesa-dev \
+            libffi-dev libxcursor-dev libvulkan-dev \
+            libasound2-dev libflac-dev libmpg123-dev libmpv-dev libvorbis-dev libogg-dev
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: apps/ryotunes/go.mod
+          cache-dependency-path: apps/ryotunes/go.sum
+      - name: Check formatting
+        run: test -z "$(gofmt -l .)"
+      - name: Vet
+        run: go vet ./...
+      - name: Test
+        run: go test ./...
+      - name: Build binaries
+        run: |
+          CGO_ENABLED=0 go build -trimpath ./cmd/ryotunes-cli ./cmd/ryotunes-sync
+          CGO_ENABLED=1 go build -trimpath -buildmode=pie ./cmd/ryotunes ./cmd/ryotunesd
+      - name: Release checks
+        run: ./release/check.sh
+
+  ryoport:
+    name: Ryoport
+    needs: changes
+    if: needs.changes.outputs.ryoport == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    defaults:
+      run:
+        working-directory: apps/ryoport
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Install Linux dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y build-essential libwayland-dev libxkbcommon-dev libxkbcommon-x11-dev libegl1-mesa-dev libgles2-mesa-dev libvulkan-dev libx11-dev libx11-xcb-dev libxcursor-dev libxfixes-dev pkg-config
+      - uses: actions/setup-go@v5
+        with:
+          go-version: '1.26.x'
+          cache-dependency-path: apps/ryoport/go.sum
+      - name: Go format
+        run: make fmt-check
+      - name: Go vet
+        run: make vet
+      - name: Unit tests
+        run: go test -race ./...
+      - name: Changelog copy
+        run: make changelog-check
+      - name: Prerelease versions
+        run: |
+          scripts/check-release.sh
+          [[ "$(RYOPORT_TAGS='v1.9.9 v2.01.0 v3.0.0' scripts/next-version.sh)" == 2.0.0 ]]
+          [[ "$(RYOPORT_TAGS='v2.0.0 v2.0.1-rc1' scripts/next-version.sh)" == 2.0.1 ]]
+          [[ "$(RYOPORT_TAGS='v2.10.9 v2.9.9' scripts/next-version.sh)" == 2.11.0 ]]
+      - name: Vendored modules
+        run: |
+          go mod vendor
+          if [[ -n "$(git status --porcelain --untracked-files=all -- go.mod go.sum vendor)" ]]; then
+            git status --short -- go.mod go.sum vendor
+            git diff -- go.mod go.sum vendor
+            echo "vendor/ is not in sync with go.mod and go.sum" >&2
+            exit 1
+          fi
+
+  ryomanager:
+    name: RyoManager
+    needs: changes
+    if: needs.changes.outputs.ryomanager == 'true'
+    runs-on: ubuntu-24.04
+    container: archlinux:latest
+    timeout-minutes: 40
+    steps:
+      - name: Install tools
+        run: pacman -Syu --noconfirm --needed base-devel git go qt6-base qt6-declarative qt6-svg dbus ttf-dejavu
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      # The version only names the test build; the app's tags live in its mirror.
+      - name: Check, test and build
+        run: |
+          # makepkg refuses to run as root
+          useradd -m builder
+          chown -R builder:builder "$GITHUB_WORKSPACE"
+          git config --system --add safe.directory "$GITHUB_WORKSPACE"
+          runuser -u builder -- apps/ryomanager/scripts/release-build.sh 0.0.0 dist
+
+  ryoni:
+    name: Ryoni
+    needs: changes
+    if: needs.changes.outputs.ryoni == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 35
+    defaults:
+      run:
+        working-directory: apps/ryoni
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: apps/ryoni/native/go.mod
+          cache: false
+      - name: Install build and validation tools
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y --no-install-recommends zstd librsvg2-bin desktop-file-utils ffmpeg iproute2 xdg-utils libgtk-3-0t64 libnss3 libasound2t64
+          npm ci --prefix engine --ignore-scripts --omit=dev --no-audit --no-fund
+          npm ci --prefix desktop --no-audit --no-fund
+      - name: Version, test and build
+        run: |
+          node --test release/version.test.mjs
+          bash release/runtime.sh
+          PATH="$PWD/out/runtime:$PATH" npm test --prefix desktop
+          npm run build --prefix desktop
+
+  oni-helper:
+    name: Oni Helper
+    needs: changes
+    if: needs.changes.outputs.oni-helper == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    defaults:
+      run:
+        working-directory: apps/oni-helper
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: apps/oni-helper/go.mod
+          cache-dependency-path: apps/oni-helper/go.sum
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - name: Go
+        run: |
+          go vet ./...
+          go test -race ./...
+          (cd browser/crx3 && go test ./...)
+      - name: Browser extension and installer
+        run: |
+          node --test ui/helper/*.test.cjs browser/test/*.mjs
+          python3 browser/test/register_test.py
+          python3 tests/test_install.py

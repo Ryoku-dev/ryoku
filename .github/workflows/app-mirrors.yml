@@ -1,0 +1,108 @@
+name: App mirrors
+
+# Each first-party app lives in apps/<name>/ and its old repository mirrors it,
+# so the app's own release workflow, tags and links keep working. A no-squash
+# `git subtree split` gives back the app's own commit IDs, so every push to a
+# mirror is a fast-forward. A mirror that moved on its own fails the job loudly
+# and is never force-pushed. Advisory in bin/ryoku-ci-gate: the mirrors are
+# outside the desktop packages, and the release train checks them before main.
+
+on:
+  push:
+    branches: [unstable-dev, main]
+    paths:
+      - 'apps/**'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  mirror:
+    name: Mirror ${{ matrix.app }}
+    if: >-
+      github.repository == 'Ryoku-dev/ryoku'
+      && (github.ref == 'refs/heads/unstable-dev' || github.ref == 'refs/heads/main')
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        app: [oni-helper, ryomanager, ryoni, ryoport, ryotunes]
+    concurrency:
+      group: app-mirror-${{ matrix.app }}-${{ github.ref_name }}
+      cancel-in-progress: false
+    env:
+      APP: ${{ matrix.app }}
+      BRANCH: ${{ github.ref_name }}
+      BEFORE: ${{ github.event.before }}
+    steps:
+      - name: Checkout (full history for the split)
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Decide whether this app needs a push
+        id: plan
+        env:
+          APP_ID: ${{ vars.RYOKU_BOT_APP_ID }}
+          HAS_KEY: ${{ secrets.RYOKU_BOT_PRIVATE_KEY != '' }}
+        run: |
+          set -euo pipefail
+          push=false
+          if [[ ! -d apps/$APP ]]; then
+            echo "apps/$APP is not in this commit; nothing to mirror."
+          elif [[ $GITHUB_EVENT_NAME == push && -n $BEFORE && ! $BEFORE =~ ^0+$ ]] \
+            && git cat-file -e "$BEFORE^{commit}" 2>/dev/null \
+            && git diff --quiet "$BEFORE" "$GITHUB_SHA" -- "apps/$APP"; then
+            echo "apps/$APP did not change in this push."
+          elif [[ -z $APP_ID || $HAS_KEY != true ]]; then
+            echo "::warning::apps/$APP changed but the release bot is not set up (vars.RYOKU_BOT_APP_ID, secrets.RYOKU_BOT_PRIVATE_KEY); Ryoku-dev/$APP was not updated."
+          else
+            push=true
+          fi
+          echo "push=$push" >>"$GITHUB_OUTPUT"
+
+      - name: Check git subtree is installed
+        if: steps.plan.outputs.push == 'true'
+        run: |
+          [[ -x "$(git --exec-path)/git-subtree" ]] \
+            || { echo "::error::git subtree is missing on this runner"; exit 1; }
+
+      - name: Get a token for the mirror
+        if: steps.plan.outputs.push == 'true'
+        id: token
+        uses: actions/create-github-app-token@v3
+        with:
+          app-id: ${{ vars.RYOKU_BOT_APP_ID }}
+          private-key: ${{ secrets.RYOKU_BOT_PRIVATE_KEY }}
+          repositories: ${{ matrix.app }}
+          permission-contents: write
+          permission-workflows: write
+
+      - name: Split and fast-forward the mirror
+        if: steps.plan.outputs.push == 'true'
+        env:
+          TOKEN: ${{ steps.token.outputs.token }}
+        run: |
+          set -euo pipefail
+          split=$(git subtree split -q --prefix="apps/$APP" "$GITHUB_SHA")
+          remote="https://x-access-token:${TOKEN}@github.com/Ryoku-dev/${APP}.git"
+          head=$(git ls-remote "$remote" "refs/heads/$BRANCH" | cut -f1)
+          if [[ $head == "$split" ]]; then
+            echo "Ryoku-dev/$APP $BRANCH is already at ${split:0:12}."
+            exit 0
+          fi
+          if [[ -n $head ]]; then
+            git fetch --no-tags -q "$remote" "refs/heads/$BRANCH"
+            if ! git merge-base --is-ancestor "$head" "$split"; then
+              echo "::error::Ryoku-dev/$APP $BRANCH (${head:0:12}) is not an ancestor of the split of apps/$APP (${split:0:12}). Someone committed to the mirror directly; bring that work into apps/$APP, never force-push the mirror."
+              exit 1
+            fi
+          else
+            echo "Ryoku-dev/$APP has no $BRANCH yet; this push creates it."
+          fi
+          git push "$remote" "$split:refs/heads/$BRANCH"
+          from=${head:0:12}
+          echo "Ryoku-dev/$APP $BRANCH: ${from:-new} -> ${split:0:12}" | tee -a "$GITHUB_STEP_SUMMARY"

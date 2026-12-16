@@ -1,6 +1,12 @@
 # Release / Packaging Changelog
 
 ## Unreleased
+- **The desktop repository is ready to hold the first-party apps in `apps/`.**
+  `apps.yml` builds and tests each app with its own CI commands,
+  `app-mirrors.yml` fast-forwards each app's repository from a `git subtree
+  split` with the release bot's token and never force-pushes, and `pr-gate.yml`
+  gives rulesets one check to require. An app-only push does not republish the
+  package repositories. Nothing runs until an app folder exists.
 - **`ryofiles` packages Clem's file manager for Arch, Fedora and Void.** It is
   experimental and nothing installs it by default. `ryofiles/make-source.sh`
   packs a commit of the Ryoku-dev fork with its Go modules; the three recipes pin
