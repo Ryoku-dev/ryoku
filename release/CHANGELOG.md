@@ -6,10 +6,12 @@
   `app-mirrors.yml` fast-forwards each app's repository from a `git subtree
   split` with the release bot's token and never force-pushes, and `pr-gate.yml`
   gives rulesets one check to require. An app-only push does not republish the
-  package repositories. Nothing runs until an app folder exists.
+  package repositories. `apps.yml` and `app-mirrors.yml` stay idle until an
+  app folder exists; `pr-gate.yml` runs on every pull request into
+  `unstable-dev`.
 - **An imported app's old history stays out of desktop releases.**
-  `bin/ryoku-subtree-imports` lists the commits a `git subtree` merge brought
-  in. Release notes, the Discord feed, the commit feed, Void's superseded
+  `bin/ryoku-subtree-imports` lists the commits a `git subtree add` or a later
+  `git subtree pull` brought in. Release notes, the Discord feed, the commit feed, Void's superseded
   versions and the pre-push subject and ShellCheck checks skip them, and the
   compositor isolation check leaves `apps/` alone.
 - **`ryofiles` packages Clem's file manager for Arch, Fedora and Void.** It is

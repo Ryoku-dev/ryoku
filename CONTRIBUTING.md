@@ -124,6 +124,10 @@ Every commit passes the hooks in `.githooks/`. Never use `--no-verify`.
   `global`, `installation`, `system`, `ryoku`, `apps`, `docs`, `test`,
   `tooling`, `release`. Shell changes use `[global]`; a change inside
   `apps/<name>/` uses `[apps]`.
+- Work committed straight to an app's repository comes back with
+  `git subtree pull --prefix=apps/<name> https://github.com/Ryoku-dev/<name>
+  <branch>`. Its commits are the app's own history, so the hooks and the
+  release notes leave them out.
 - Keep the subject short: 72 characters or fewer, no trailing period. Long or
   technical detail belongs in the body, not the subject.
 - No em-dash anywhere in text. No authorship or attribution trailers. No filler.

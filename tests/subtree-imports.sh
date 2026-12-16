@@ -142,6 +142,42 @@ else
   echo "  note: shellcheck missing, skipped the ShellCheck half"
 fi
 
+echo "a later subtree pull"
+# `git subtree pull` writes no trailer: work committed to the mirror comes back
+# through a plain merge and must be treated like the first import.
+echo 2.14.0 >"$app/VERSION"
+a commit -q -am "[ryoku] a fix made in the mirror with a subject far too long for the desktop" \
+  -m "Note: Fixed: a mirror-only fix"
+pulled=$(a rev-parse HEAD)
+if [[ -z ${NO_GIT_SUBTREE:-} && -x "$(git --exec-path)/git-subtree" ]]; then
+  d subtree pull -q --prefix=apps/app "$app" unstable-dev >/dev/null 2>&1
+else
+  d fetch -q "$app" unstable-dev
+  d merge -q --no-ff -Xsubtree=apps/app -m "Merge commit '$pulled'" FETCH_HEAD
+fi
+check "$(d rev-parse HEAD^2)" "$pulled" "the pull merges the mirror's commit"
+lacks "$(d log -1 --format=%B)" "git-subtree-dir" "the pull carries no trailer"
+d commit -q --allow-empty -m "[ryoku] bar: show the clock" -m "Note: New: a clock in the bar"
+check "$(cd "$desk" && bin/ryoku-subtree-imports "$tip..HEAD")" "$pulled" "lists the pulled commit"
+notes=$(cd "$desk" && bin/ryoku-release-notes "$tip" HEAD)
+has "$notes" "a clock in the bar" "notes after the pull stay"
+lacks "$notes" "mirror-only fix" "the pulled note is left out"
+check "$("$desk/bin/ryoku-release-version" --superseded | grep -c '^2\.14' || true)" "0" "the pulled 2.14.0 is no superseded desktop version"
+(cd "$desk" && bin/ryoku-discord commits --from "$tip" --to HEAD --dry-run) >"$work/commits.out"
+check "$(jq -r '.embeds[0].title' "$work/commits.out")" "1 new commit on unstable-dev" "the feed skips the pulled commit"
+push "$(d rev-parse HEAD)" refs/heads/unstable-dev "$tip"
+check "$?" "0" "the pull push passes with the mirror's long subject"
+# a desktop branch that holds the import is no pull: its commits stay desktop work
+pulled_tip=$(d rev-parse HEAD)
+d checkout -q -b topic
+echo hide >"$desk/dock.conf"
+d add dock.conf
+d commit -q -m "[ryoku] dock: hide on fullscreen" -m "Note: New: the dock hides on fullscreen"
+d checkout -q unstable-dev
+d merge -q --no-ff -m "Merge branch 'topic'" topic
+check "$(cd "$desk" && bin/ryoku-subtree-imports "$pulled_tip..HEAD")" "" "a desktop branch merge lists nothing"
+has "$(cd "$desk" && bin/ryoku-release-notes "$pulled_tip" HEAD)" "hides on fullscreen" "and its notes stay"
+
 echo "workflows"
 wf="$ROOT/.github/workflows"
 for name in publish-repo publish-repo-void publish-repo-fedora; do
