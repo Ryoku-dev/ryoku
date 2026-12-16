@@ -1,6 +1,9 @@
 # Changelog: system/
 
 ## Unreleased
+- **One app that fills memory is killed before the desktop freezes.** Arch and
+  CachyOS installs turn on `systemd-oomd` for apps, and the shell keeps 768M of
+  RAM and no swap (`memory/`). Updates turn it on once; disabling it sticks.
 - **Oni Helper's desktop authorization is removed.** Its browser setup now
   belongs to the standalone Ryoni application.
 - **The container helper and its polkit rule are gone.** `ryoku-docker` and

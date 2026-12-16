@@ -38,7 +38,7 @@ ryoku_bootloader() {
   fi
 
   log "enabling services: sddm, NetworkManager, bluetooth, rtkit, power-profiles-daemon"
-  run arch-chroot /mnt systemctl enable sddm.service NetworkManager.service bluetooth.service rtkit-daemon.service power-profiles-daemon.service
+  run arch-chroot /mnt systemctl enable sddm.service NetworkManager.service bluetooth.service rtkit-daemon.service power-profiles-daemon.service systemd-oomd.service
 }
 
 ryoku_bootloader_own_esp() {

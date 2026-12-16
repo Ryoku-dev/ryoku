@@ -31,6 +31,9 @@ on:
       - 'installation/backend/**'
       - 'installation/tui/**'
       - 'system/boot/limine/**'
+      - 'system/memory/**'
+      - 'system/services/manifest.tsv'
+      - 'tests/memory-protection.sh'
       - 'tests/install-partition-alongside.sh'
       - 'tests/install-resize.sh'
       - 'tests/install-windows-faststartup.sh'
@@ -85,6 +88,9 @@ on:
       - 'installation/backend/**'
       - 'installation/tui/**'
       - 'system/boot/limine/**'
+      - 'system/memory/**'
+      - 'system/services/manifest.tsv'
+      - 'tests/memory-protection.sh'
       - 'tests/install-partition-alongside.sh'
       - 'tests/install-resize.sh'
       - 'tests/install-windows-faststartup.sh'
@@ -178,6 +184,10 @@ jobs:
       - name: Offline install path (no network, baked repo, refusals before the wipe)
         shell: bash
         run: bash tests/install-offline.sh
+
+      - name: Out-of-memory rules parse and ship (system/memory)
+        shell: bash
+        run: bash tests/memory-protection.sh
 
       - name: Nothing in the install can wait for input
         shell: bash

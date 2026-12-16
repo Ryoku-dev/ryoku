@@ -366,6 +366,16 @@ EOF
   install -Dm755 "$_repo/ryoku/lockscreen/sddm/ryoku-greeter-guard" \
     "$pkgdir/usr/share/ryoku/lockscreen/ryoku-greeter-guard"
   if [[ $RYOKU_INIT_MODE == systemd ]]; then
+    # Out-of-memory rules: kill one app, keep the desktop (system/memory/README.md).
+    local mem=$_repo/system/memory unit_dir
+    install -Dm644 "$mem/oomd.conf" "$pkgdir/usr/lib/systemd/oomd.conf.d/10-ryoku.conf"
+    install -Dm644 "$mem/app.slice.conf" "$pkgdir/usr/lib/systemd/user/app.slice.d/10-ryoku-oomd.conf"
+    install -Dm644 "$mem/session.slice.conf" "$pkgdir/usr/lib/systemd/user/session.slice.d/10-ryoku-memory.conf"
+    for unit_dir in user.slice.d user-.slice.d; do
+      install -Dm644 "$mem/user-memory-low.conf" "$pkgdir/usr/lib/systemd/system/$unit_dir/10-ryoku-memory.conf"
+    done
+    install -Dm644 "$mem/user-service-memory-low.conf" \
+      "$pkgdir/usr/lib/systemd/system/user@.service.d/10-ryoku-memory.conf"
     install -Dm644 "$_repo/ryoku/lockscreen/sddm/ryoku-greeter-guard.service" \
       "$pkgdir/usr/lib/systemd/system/ryoku-greeter-guard.service"
     # Fingerprint after resume: stop fprintd before sleep so the lock's first

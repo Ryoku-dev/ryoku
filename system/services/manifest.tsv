@@ -3,6 +3,7 @@
 id	scope	activation	systemd_unit	runit_service	user_disable_rule
 bluetooth	system	enable-once	bluetooth.service	bluetoothd	preserve:/var/lib/ryoku/bluetooth-enabled
 rtkit	system	enable-once	rtkit-daemon.service	-	preserve:/var/lib/ryoku/rtkit-enabled
+oomd	system	enable-once	systemd-oomd.service	-	preserve:/var/lib/ryoku/oomd-enabled
 power-profiles	system	enable-once	power-profiles-daemon.service	power-profiles-daemon	preserve:/var/lib/ryoku/power-profiles-enabled
 wifi-regdom	system	enable-once	ryoku-wifi-regdom.service	-	preserve:/var/lib/ryoku/wifi-regdom-enabled
 ryoku-var-state	system	boot	-	ryoku-var-state	none
