@@ -35,7 +35,6 @@ jobs:
     env:
       APP: ${{ matrix.app }}
       BRANCH: ${{ github.ref_name }}
-      BEFORE: ${{ github.event.before }}
     steps:
       - name: Checkout (full history for the split)
         uses: actions/checkout@v4
@@ -43,7 +42,11 @@ jobs:
           fetch-depth: 0
           persist-credentials: false
 
-      - name: Decide whether this app needs a push
+      # Every app is checked on every apps/** push, not only the one that
+      # changed: a failed or cancelled earlier run (a newer queued job replaces a
+      # pending one in its group) is caught up by the next push. An app already
+      # at its split is a no-op.
+      - name: Decide whether this app can be mirrored
         id: plan
         env:
           APP_ID: ${{ vars.RYOKU_BOT_APP_ID }}
@@ -53,12 +56,8 @@ jobs:
           push=false
           if [[ ! -d apps/$APP ]]; then
             echo "apps/$APP is not in this commit; nothing to mirror."
-          elif [[ $GITHUB_EVENT_NAME == push && -n $BEFORE && ! $BEFORE =~ ^0+$ ]] \
-            && git cat-file -e "$BEFORE^{commit}" 2>/dev/null \
-            && git diff --quiet "$BEFORE" "$GITHUB_SHA" -- "apps/$APP"; then
-            echo "apps/$APP did not change in this push."
           elif [[ -z $APP_ID || $HAS_KEY != true ]]; then
-            echo "::warning::apps/$APP changed but the release bot is not set up (vars.RYOKU_BOT_APP_ID, secrets.RYOKU_BOT_PRIVATE_KEY); Ryoku-dev/$APP was not updated."
+            echo "::warning::the release bot is not set up (vars.RYOKU_BOT_APP_ID, secrets.RYOKU_BOT_PRIVATE_KEY); Ryoku-dev/$APP was not updated."
           else
             push=true
           fi
@@ -97,7 +96,7 @@ jobs:
           if [[ -n $head ]]; then
             git fetch --no-tags -q "$remote" "refs/heads/$BRANCH"
             if ! git merge-base --is-ancestor "$head" "$split"; then
-              echo "::error::Ryoku-dev/$APP $BRANCH (${head:0:12}) is not an ancestor of the split of apps/$APP (${split:0:12}). Someone committed to the mirror directly; bring that work into apps/$APP, never force-push the mirror."
+              echo "::error::Ryoku-dev/$APP $BRANCH (${head:0:12}) is not an ancestor of the split of apps/$APP (${split:0:12}). Someone committed to the mirror directly; bring that work in with: git subtree pull --prefix=apps/$APP https://github.com/Ryoku-dev/$APP $BRANCH (never force-push the mirror)."
               exit 1
             fi
           else

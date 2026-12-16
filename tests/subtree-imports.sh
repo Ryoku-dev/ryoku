@@ -192,6 +192,19 @@ has "$mirror" "github.repository == 'Ryoku-dev/ryoku'" "mirrors run only in the 
 has "$mirror" "fetch-depth: 0" "mirrors split from full history"
 has "$mirror" "merge-base --is-ancestor" "mirrors refuse a mirror that moved on its own"
 lacks "$mirror" "--force|--tags|\+refs|\"\+" "mirrors never force-push or push tags"
+# the plan step runs for every app on every apps/** push, so a mirror a failed
+# or cancelled run left behind is caught up by the next push
+plan=$(sed -n '/id: plan/,/>>"$GITHUB_OUTPUT"/p' "$wf/app-mirrors.yml" | sed -n '/run: |/,$p' | sed '1d;s/^ *//')
+[[ -n $plan ]] || { echo "::error::FAIL: app-mirrors.yml has no plan step" >&2; fail=1; }
+mirror_plan() { # mirror_plan APP APP_ID HAS_KEY
+  (cd "$desk" && : >"$work/out" && APP=$1 APP_ID=$2 HAS_KEY=$3 GITHUB_OUTPUT="$work/out" \
+    GITHUB_EVENT_NAME=push GITHUB_SHA=$(d rev-parse HEAD) bash -c "$plan" >"$work/plan.log" 2>&1)
+  cat "$work/out"
+}
+check "$(mirror_plan app 1 true)" "push=true" "an unchanged app is still compared with its mirror"
+check "$(mirror_plan absent 1 true)" "push=false" "an app not in the tree is skipped"
+check "$(mirror_plan app "" false)" "push=false" "no release bot, no push"
+has "$(cat "$work/plan.log")" "::warning::" "and it warns"
 gate=$(cat "$ROOT/bin/ryoku-ci-gate")
 has "$gate" '"PR gate"' "the PR gate does not wait on itself"
 has "$gate" '"App mirrors"' "a mirror failure does not hold back testing"
