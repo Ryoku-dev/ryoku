@@ -147,7 +147,7 @@ func saveScreenshot(ctx context.Context, region []int, name string, copyIt bool)
 	path := filepath.Join(dir, name[:min(len(name), 60)]+"-"+time.Now().Format("20060102-150405")+".png")
 	scale := strconv.FormatFloat(math.Max(1, out.Scale), 'f', 4, 64)
 	region4 := fmt.Sprintf("%d,%d %dx%d", x, y, w, h)
-	if res, err := exec.CommandContext(ctx, "grim", "-g", region4, "-s", scale, path).CombinedOutput(); err != nil {
+	if res, err := cleanShot(ctx, "-g", region4, "-s", scale, path); err != nil {
 		return "", fmt.Errorf("saving the screenshot failed: %s", strings.TrimSpace(string(res)+" "+err.Error()))
 	}
 	if !copyIt {
@@ -160,3 +160,17 @@ func saveScreenshot(ctx context.Context, region []int, name string, copyIt bool)
 	defer file.Close()
 	return "saved and copied " + path, wlCopy("image/png", file)
 }
+
+// cleanShot runs grim with the agent's pointer and pill tucked away, so a
+// picture the agent keeps or posts shows the screen, not the agent.
+func cleanShot(ctx context.Context, args ...string) ([]byte, error) {
+	presence := func(fn string) {
+		_ = exec.CommandContext(ctx, "ryoku-shell", "ipc", "call", "agentpresence", fn).Run()
+	}
+	presence("tuck")
+	defer presence("untuck")
+	time.Sleep(tuckFrame) // the compositor drops the layers on its next frame
+	return exec.CommandContext(ctx, "grim", args...).CombinedOutput()
+}
+
+var tuckFrame = 150 * time.Millisecond

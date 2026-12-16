@@ -657,3 +657,26 @@ func TestAppLaunchDoesNotWaitForTheApp(t *testing.T) {
 		t.Fatal("a failed launch must report an error")
 	}
 }
+
+// A saved screenshot is for keeping or posting: the agent's own pointer and
+// pill must be off the screen while grim captures, and back afterwards.
+func TestSavedShotHidesTheAgent(t *testing.T) {
+	bin, log := t.TempDir(), filepath.Join(t.TempDir(), "calls")
+	for name, line := range map[string]string{"ryoku-shell": "shell $4", "grim": "grim"} {
+		script := "#!/bin/sh\necho " + line + " >> " + log + "\n"
+		if err := os.WriteFile(filepath.Join(bin, name), []byte(script), 0o755); err != nil {
+			t.Fatal(err)
+		}
+	}
+	t.Setenv("PATH", bin+string(os.PathListSeparator)+os.Getenv("PATH"))
+	frame := tuckFrame
+	t.Cleanup(func() { tuckFrame = frame })
+	tuckFrame = 0
+	if _, err := cleanShot(context.Background(), "-g", "0,0 10x10", "x.png"); err != nil {
+		t.Fatal(err)
+	}
+	got, _ := os.ReadFile(log)
+	if string(got) != "shell tuck\ngrim\nshell untuck\n" {
+		t.Errorf("calls %q", got)
+	}
+}

@@ -22,6 +22,8 @@ Scope {
     property real flight: 1
     property var status: null
     readonly property bool working: root.status?.state === "working"
+    // hidden while save_screenshot captures, so kept pictures show no agent
+    property bool tucked: false
 
     component DartPath: ShapePath {
         fillColor: "transparent"
@@ -35,6 +37,8 @@ Scope {
         function cursor(json: string): void { root.cursor(JSON.parse(json)); }
         function status(json: string): void { root.setStatus(JSON.parse(json)); }
         function hide(): void { root.hide(); }
+        function tuck(): void { root.tucked = true; untuckLater.restart(); }
+        function untuck(): void { root.tucked = false; }
     }
 
     function cursor(e: var): void {
@@ -118,6 +122,12 @@ Scope {
         onTriggered: root.at = null
     }
     Timer {
+        id: untuckLater
+        interval: 3000
+        onTriggered: root.tucked = false
+    }
+
+    Timer {
         id: statusLife
         interval: 8000
         onTriggered: root.status = null
@@ -138,6 +148,7 @@ Scope {
             exclusionMode: ExclusionMode.Ignore
             WlrLayershell.layer: WlrLayer.Overlay
             WlrLayershell.namespace: "ryoku-agent-cursor"
+            visible: !root.tucked
             WlrLayershell.keyboardFocus: WlrKeyboardFocus.None
             mask: Region {}
 
@@ -267,6 +278,7 @@ Scope {
             exclusiveZone: 0
             implicitWidth: Math.round(pill.width + 48 * s)
             implicitHeight: Math.round(pill.height + 40 * s)
+            visible: !root.tucked
             WlrLayershell.layer: WlrLayer.Overlay
             WlrLayershell.namespace: "ryoku-agent-status"
             WlrLayershell.keyboardFocus: WlrKeyboardFocus.None
