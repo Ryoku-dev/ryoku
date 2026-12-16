@@ -72,7 +72,7 @@ jobs:
       - name: Get a token for the mirror
         if: steps.plan.outputs.push == 'true'
         id: token
-        uses: actions/create-github-app-token@v3
+        uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
         with:
           app-id: ${{ vars.RYOKU_BOT_APP_ID }}
           private-key: ${{ secrets.RYOKU_BOT_PRIVATE_KEY }}

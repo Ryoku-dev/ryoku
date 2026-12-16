@@ -2,8 +2,8 @@
 # The release train against a fake GitHub: every main moves only forward, the
 # plan refuses a Store pin main cannot reach, a push or a wrong confirm moves
 # nothing, a re-run moves nothing twice, a mirror behind its split gets one App
-# mirrors dispatch, a missing app release stops the run, and the stable app
-# refresh holds while main's VERSION is untagged.
+# mirrors dispatch, a missing app release stops the run, the stable app refresh
+# holds while main's VERSION is untagged, and App tokens come from one commit.
 set -euo pipefail
 root=$(cd "$(dirname "$0")/.." && pwd)
 work=$(mktemp -d)
@@ -28,6 +28,11 @@ unguarded=$(awk -v guard="if: \${{ github.event_name == 'workflow_dispatch' && !
 [[ -z $unguarded ]] || fail "a push could reach a step that moves: $unguarded"
 grep -q "if: \${{ github.event_name != 'workflow_dispatch' || inputs.dry_run }}" "$workflow" \
   || fail "a push does not run the plan"
+
+# Every App token that can push or move a main comes from one reviewed commit.
+unpinned=$(grep -n 'create-github-app-token@' "$root"/.github/workflows/*.yml \
+  | grep -v '@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0$' || true)
+[[ -z $unpinned ]] || fail "an App token action is not pinned to v3.4.0 by commit: $unpinned"
 
 # The fake API answers from branch files and the desktop clone's own objects.
 cat >"$fake/respond" <<'STUB'
