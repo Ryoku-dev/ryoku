@@ -34,6 +34,7 @@ file_permissions=(
   ["/root/.zlogin"]="0:0:644"
   ["/usr/local/bin/ryoku-installer-session"]="0:0:755"
   ["/usr/local/bin/ryoku-install"]="0:0:755"
+  ["/usr/bin/ryoget"]="0:0:755"
   ["/usr/local/bin/ryoku-tui"]="0:0:755"
   ["/usr/local/lib/ryoku/backend/ryoku-install"]="0:0:755"
   ["/usr/share/ryoku/system/boot/limine/ryoku-windows-entry"]="0:0:755"

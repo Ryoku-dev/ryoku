@@ -111,7 +111,8 @@ ryoku_universal_prefetch() {
     export HOME=$home XDG_RUNTIME_DIR=$home XDG_CONFIG_HOME=$home/config XDG_STATE_HOME=$home/state
     ryoget serve >/dev/null 2>&1 &
     local daemon=$! _
-    trap 'kill "$daemon" 2>/dev/null' EXIT
+    # || true: a failed kill (the daemon never started) would become the exit code
+    trap 'kill "$daemon" 2>/dev/null || true' EXIT
     for _ in {1..50}; do [[ -S $home/ryoget.sock ]] && break; sleep 0.1; done
     printf '%s\n' "${urls[@]}" | ryoget add - --dir "$stage" >/dev/null || exit 0
     # stop when nothing is left to fetch, or after a minute without progress

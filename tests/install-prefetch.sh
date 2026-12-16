@@ -68,4 +68,29 @@ for pid in $(pgrep -x ryoget || true); do
     || fail "the private ryoget daemon is still running (pid $pid)"
 done
 
+# The first online ISO shipped ryoget without its execute bit: every ryoget call
+# failed, the EXIT trap's kill of the daemon that never started failed too, and
+# that status stopped the install at pacstrap. A ryoget that cannot run must
+# leave the install going, and the ISO must ship it executable.
+printf '#!/bin/sh\necho "ryoget: Permission denied" >&2\nexit 126\n' >"$tmp/bin/ryoget"
+chmod +x "$tmp/bin/ryoget"
+# errexit must stay live, as in ryoku-install: no `|| fail` around the call
+set +e
+(
+  set -euo pipefail
+  # shellcheck disable=SC2329  # called by the sourced library
+  log() { :; }
+  # shellcheck source=../installation/backend/lib/universal.sh
+  source "$root/installation/backend/lib/universal.sh"
+  PATH="$tmp/bin:$PATH" RYOKU_PREFETCH_LIST="$tmp/list" RYOKU_PREFETCH_ROOT="$tmp/target" \
+    RYOKU_PREFETCH_HOME="$tmp/home" ryoku_universal_prefetch
+  : >"$tmp/went-on"
+) 2>/dev/null
+set -e
+[[ -e $tmp/went-on ]] || fail "a ryoget that cannot run failed the install"
+grep -qF '["/usr/bin/ryoget"]="0:0:755"' "$root/installation/iso/profiledef.sh" \
+  || fail "the ISO does not ship ryoget executable (profiledef.sh file_permissions)"
+grep -qE 'timed ryoku_universal_prefetch \|\| true' "$root/installation/backend/ryoku-install" \
+  || fail "ryoku-install lets a prefetch failure stop the install"
+
 echo "install-prefetch: OK"
