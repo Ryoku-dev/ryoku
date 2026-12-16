@@ -162,7 +162,7 @@ func TestTracksAppearOnRefresh(t *testing.T) {
 	if n := count(false); n != 2 {
 		t.Fatalf("a memoised read asked again: %d", n)
 	}
-	if n := count(true); n != 4 {
+	if n := count(true); n != 5 {
 		t.Fatalf("a refresh missed the tracks: %d", n)
 	}
 	if err := os.Remove(tracks); err != nil {
@@ -203,11 +203,11 @@ func TestTracksRemovedFromMainAreForgotten(t *testing.T) {
 		}
 		return entries, state, cache
 	}
-	if entries, _, _ := load(); len(entries) != 4 {
+	if entries, _, _ := load(); len(entries) != 5 {
 		t.Fatalf("tracked load listed %d", len(entries))
 	}
 	down.Store(true)
-	if entries, state, cache := load(); len(entries) != 4 || !state.Offline {
+	if entries, state, cache := load(); len(entries) != 5 || !state.Offline {
 		t.Fatalf("outage: %d entries, %+v", len(entries), state)
 	} else if _, pinned := cache.pin("subshells/beta/manifest.json"); !pinned {
 		t.Fatal("outage lost the pins")
@@ -246,6 +246,12 @@ func TestTrackRowsAreCheckedLikeRegistryRows(t *testing.T) {
 	if entry, commit, flagged, err := trackedEntry("subshells", catalogueTrackItem{ID: "alpha", Stable: good, Unstable: unstable}, false); err != nil ||
 		entry.Version != "1.0.0" || commit != good.Commit || flagged {
 		t.Fatalf("an unknown row field was not ignored: %+v %q %v %v", entry, commit, flagged, err)
+	}
+	future := &catalogueTrack{Commit: good.Commit, Row: row("alpha", "1.0.0")}
+	future.Row["metadata"] = json.RawMessage(`{"futureKey":1,"resourceTier":"light","resourceDelta":{"cpuPct":0.1,"futureDelta":2}}`)
+	if entry, err := trackRow("subshells", "alpha", future); err != nil || entry.Metadata == nil ||
+		entry.Metadata.ResourceTier != "light" || entry.Metadata.ResourceDelta == nil || entry.Metadata.ResourceDelta.CPUPct != 0.1 {
+		t.Fatalf("unknown metadata keys were not ignored: %+v %v", entry.Metadata, err)
 	}
 	for name, stable := range map[string]*catalogueTrack{
 		"short commit": {Commit: "1111", Row: row("alpha", "1.0.0")},
@@ -345,5 +351,30 @@ func TestUnstableOfferChangesTheRevision(t *testing.T) {
 	item.Unstable = true
 	if catalogRevision(Catalog{Items: []Item{item}}) == before {
 		t.Error("an item turning unstable kept its revision")
+	}
+}
+
+// tracks.json holds two rows per item, so it may pass the registries' 4 MiB
+// cap and still pin; past its own cap the Store reads the registry.
+func TestLargeTracksStillPin(t *testing.T) {
+	for size, want := range map[int]int{maxBody + 1: 5, tracksMaxBody + 1: 2} {
+		root := copyTracksFixture(t)
+		tracks := filepath.Join(root, "main", "tracks.json")
+		body, err := os.ReadFile(tracks)
+		if err != nil {
+			t.Fatal(err)
+		}
+		body = append(body, strings.Repeat(" ", size-len(body))...)
+		if err := os.WriteFile(tracks, body, 0o644); err != nil {
+			t.Fatal(err)
+		}
+		useTracksFixture(t, root, false)
+		entries, _, err := loadProductRegistry(context.Background(), newCatalogCache(), "subshells", true)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if len(entries) != want {
+			t.Errorf("a %d byte tracks.json listed %d, want %d", size, len(entries), want)
+		}
 	}
 }

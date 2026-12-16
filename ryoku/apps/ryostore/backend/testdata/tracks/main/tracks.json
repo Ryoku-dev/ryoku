@@ -283,6 +283,39 @@
     }
    },
    "unstable": null
+  },
+  {
+   "id": "zeta",
+   "note": "unknown metadata keys are ignored",
+   "stable": {
+    "commit": "1111111111111111111111111111111111111111",
+    "row": {
+     "author": "someone",
+     "description": "Zeta 1.0.0",
+     "id": "zeta",
+     "manifest": "manifest.json",
+     "manifestSha256": "4c6597b0ca579bbbdea6affecacb816ef9e2875b0b14d582aeecf11c8b0f863f",
+     "metadata": {
+      "futureKey": 1,
+      "resourceDelta": {
+       "cpuPct": 0.1,
+       "futureDelta": 2
+      },
+      "resourceTier": "light"
+     },
+     "name": "Zeta",
+     "path": "subshells/zeta",
+     "preview": "preview.webp",
+     "screenshots": [],
+     "summary": "Zeta 1.0.0",
+     "tags": [
+      "test"
+     ],
+     "upstream": "https://example.test/zeta",
+     "version": "1.0.0"
+    }
+   },
+   "unstable": null
   }
  ]
 }

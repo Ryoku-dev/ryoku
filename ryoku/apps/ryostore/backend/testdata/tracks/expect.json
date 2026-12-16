@@ -5,7 +5,8 @@
   "a bad item is dropped on its own; the rest of the file still counts",
   "only the track this machine installs is checked; a broken stable track never offers the unstable one",
   "the first item with an id wins; later duplicates are dropped",
-  "any explicit catalogue override (env or config file) turns tracks off"
+  "any explicit catalogue override (env or config file) turns tracks off",
+  "unknown keys in a row, its metadata or its resourceDelta are ignored"
  ],
  "stable": {
   "rices/bold": {
@@ -37,6 +38,11 @@
    "commit": "1111111111111111111111111111111111111111",
    "unstable": false,
    "version": "2.0.0"
+  },
+  "subshells/zeta": {
+   "commit": "1111111111111111111111111111111111111111",
+   "unstable": false,
+   "version": "1.0.0"
   }
  },
  "unstable": {
@@ -69,6 +75,11 @@
    "commit": "1111111111111111111111111111111111111111",
    "unstable": false,
    "version": "2.0.0"
+  },
+  "subshells/zeta": {
+   "commit": "1111111111111111111111111111111111111111",
+   "unstable": false,
+   "version": "1.0.0"
   }
  }
 }

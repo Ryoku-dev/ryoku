@@ -33,8 +33,14 @@ type ResourceDelta struct {
 	LaunchesPerMin float64 `json:"launchesPerMin"`
 }
 
+var productMetadataFields = map[string]bool{"resourceTier": true, "resourceDelta": true, "standaloneBar": true, "componentsOnly": true}
+
+var resourceDeltaFields = map[string]bool{
+	"pssMB": true, "gpuMB": true, "cpuPct": true, "wakeupsPerSec": true, "launchesPerMin": true,
+}
+
 func (m *ProductMetadata) UnmarshalJSON(data []byte) error {
-	if err := strictJSONFields(data, map[string]bool{"resourceTier": true, "resourceDelta": true, "standaloneBar": true, "componentsOnly": true}); err != nil {
+	if err := strictJSONFields(data, productMetadataFields); err != nil {
 		return err
 	}
 	type plain ProductMetadata
@@ -47,9 +53,7 @@ func (m *ProductMetadata) UnmarshalJSON(data []byte) error {
 }
 
 func (d *ResourceDelta) UnmarshalJSON(data []byte) error {
-	if err := strictJSONFields(data, map[string]bool{
-		"pssMB": true, "gpuMB": true, "cpuPct": true, "wakeupsPerSec": true, "launchesPerMin": true,
-	}); err != nil {
+	if err := strictJSONFields(data, resourceDeltaFields); err != nil {
 		return err
 	}
 	type plain ResourceDelta

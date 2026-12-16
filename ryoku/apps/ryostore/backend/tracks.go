@@ -19,6 +19,10 @@ import (
 // that serves its files. Released clients never read it.
 const tracksSchema = 2
 
+// tracks.json holds two full rows per item, so it outgrows the registries'
+// maxBody at about 160 items.
+const tracksMaxBody = 32 << 20
+
 var trackCommitPattern = regexp.MustCompile(`^[0-9a-f]{40}$`)
 
 // trackedCatalogueRoot is the repository whose main branch holds tracks.json
@@ -114,16 +118,21 @@ func trackedEntry(category string, item catalogueTrackItem, unstableMachine bool
 }
 
 // trackRow reads one track's registry row, dropping fields this client does
-// not know, then holds it to the same rules as an old registry row.
+// not know, in metadata and its resourceDelta too, then holds it to the same
+// rules as an old registry row.
 func trackRow(category, id string, track *catalogueTrack) (ProductEntry, error) {
 	if !trackCommitPattern.MatchString(track.Commit) || track.Row == nil {
 		return ProductEntry{}, fmt.Errorf("%s/%s: invalid track", category, id)
 	}
-	known := map[string]json.RawMessage{}
-	for name, value := range track.Row {
-		if productEntryFields[name] {
-			known[name] = value
+	known := knownFields(track.Row, productEntryFields)
+	var metadata map[string]json.RawMessage
+	if json.Unmarshal(known["metadata"], &metadata) == nil && metadata != nil {
+		metadata = knownFields(metadata, productMetadataFields)
+		var delta map[string]json.RawMessage
+		if json.Unmarshal(metadata["resourceDelta"], &delta) == nil && delta != nil {
+			metadata["resourceDelta"], _ = json.Marshal(knownFields(delta, resourceDeltaFields))
 		}
+		known["metadata"], _ = json.Marshal(metadata)
 	}
 	data, err := json.Marshal(known)
 	if err != nil {
@@ -139,6 +148,16 @@ func trackRow(category, id string, track *catalogueTrack) (ProductEntry, error) 
 	return entry, validateProductEntry(category, entry)
 }
 
+func knownFields(object map[string]json.RawMessage, fields map[string]bool) map[string]json.RawMessage {
+	known := map[string]json.RawMessage{}
+	for name, value := range object {
+		if fields[name] {
+			known[name] = value
+		}
+	}
+	return known
+}
+
 // tracksSource is the cache tracks.json is read through. A file found missing
 // is not asked for again until a refresh, so an old catalogue costs one
 // request per process, not one per registry read. Taking the file off main
@@ -150,7 +169,7 @@ func (c *Cache) tracksSource(base string, refresh bool) *Cache {
 		return nil
 	}
 	if c.tracks == nil || c.tracks.base != base {
-		c.tracks = &Cache{client: c.client, download: c.download, base: base, dir: c.dir, memo: map[string]memoEntry{}, dropGone: true}
+		c.tracks = &Cache{client: c.client, download: c.download, base: base, dir: c.dir, memo: map[string]memoEntry{}, dropGone: true, bodyLimit: tracksMaxBody}
 	}
 	return c.tracks
 }
