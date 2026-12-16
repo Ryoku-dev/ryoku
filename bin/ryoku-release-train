@@ -171,11 +171,11 @@ move_ref() { # <repo> <sha>: fast-forward main, or create it
   report "- $repo main moved to $(short "$sha")."
 }
 
-wait_until() { # <what> <command...>
-  local what=$1 deadline=$((SECONDS + wait_sec))
-  shift
+wait_until() { # <what> <advice on timeout> <command...>
+  local what=$1 advice=$2 deadline=$((SECONDS + wait_sec))
+  shift 2
   until "$@"; do
-    ((SECONDS < deadline)) || fatal "timed out after ${wait_sec}s waiting for $what; re-run the train once it is fixed"
+    ((SECONDS < deadline)) || fatal "timed out after ${wait_sec}s waiting for $what; $advice"
     sleep "$poll_sec"
   done
   report "- $what: done."
@@ -190,16 +190,27 @@ released() { # <app> <commit>: the release the stable publishers will take was b
 latest_is() { [[ $(get "repos/$1/releases/latest" .tag_name) == "ryostore-$2" ]]; }
 
 run_moves() {
-  local phase move step kind repo to
+  local phase move step kind repo to dispatched='' again='re-run the train once it is fixed'
   for phase in 1 2 3 4 5; do
     for move in "${moves[@]}"; do
       IFS='|' read -r step kind repo to <<<"$move"
       [[ $step == "$phase" ]] || continue
       case $kind in
         ref) move_ref "$repo" "$to" ;;
-        mirror) wait_until "$repo main at the split $(short "$to")" mirror_at "$repo" "$to" ;;
-        release) wait_until "${repo#*/} stable release from $(short "$to")" released "${repo#*/}" "$to" ;;
-        latest) wait_until "${repo#*/} Latest release ryostore-$(short "$to")" latest_is "$repo" "$to" ;;
+        mirror)
+          # Only a push to desktop main fires App mirrors, and a re-run finds
+          # main already moved, so a failed mirror run would never come back.
+          if [[ -z $dispatched ]] && ! mirror_at "$repo" "$to"; then
+            gh workflow run app-mirrors.yml --repo "$desktop" --ref main >/dev/null \
+              || fatal "could not dispatch App mirrors on main"
+            report "- ${repo#*/} main is not at the split yet; dispatched App mirrors on main."
+            dispatched=1
+          fi
+          wait_until "$repo main at the split $(short "$to")" \
+            "App mirrors was dispatched on main; fix that run, then $again" mirror_at "$repo" "$to"
+          ;;
+        release) wait_until "${repo#*/} stable release from $(short "$to")" "$again" released "${repo#*/}" "$to" ;;
+        latest) wait_until "${repo#*/} Latest release ryostore-$(short "$to")" "$again" latest_is "$repo" "$to" ;;
       esac
     done
   done

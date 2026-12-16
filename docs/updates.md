@@ -696,10 +696,12 @@ moves them together:
 
 Each move is GitHub's fast-forward-only ref update; nothing is forced. A wait
 that runs out stops the train and names what it waited for; a re-run skips
-every `main` already in place. GitHub dispatches a workflow from a branch
-other than the default only after it has run there, so a push to the train's
-own files on `unstable-dev` runs a dry run, which moves nothing. A push to
-`main` publishes nothing by itself.
+every `main` already in place. A mirror that is not at its split gets one
+dispatch of App mirrors on `main` before the wait, because only a push to the
+desktop's `main` fires that workflow and a re-run moves nothing. GitHub
+dispatches a workflow from a branch other than the default only after it has
+run there, so a push to the train's own files on `unstable-dev` runs a dry run,
+which moves nothing. A push to `main` publishes nothing by itself.
 Because a tag pushed with the workflow token cannot trigger tag-push workflows,
 Stable Release explicitly dispatches the pacman, Void, and Fedora publishers on
 that tag. Each publisher writes its frozen `releases/<tag>/` repository, moves

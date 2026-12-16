@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 # The release train against a fake GitHub: every main moves only forward, the
 # plan refuses a Store pin main cannot reach, a push or a wrong confirm moves
-# nothing, a re-run moves nothing twice, and a missing app release stops the run.
+# nothing, a re-run moves nothing twice, a mirror behind its split gets one App
+# mirrors dispatch, and a missing app release stops the run.
 set -euo pipefail
 root=$(cd "$(dirname "$0")/.." && pwd)
 work=$(mktemp -d)
@@ -70,6 +71,7 @@ esac
 STUB
 cat >"$work/bin/gh" <<'STUB'
 #!/usr/bin/env bash
+if [[ $1 == workflow ]]; then echo "$*" >>"$FAKE/dispatches"; exit 0; fi
 [[ $1 == api ]] || exit 2
 shift
 method=GET filter='' path='' fields=()
@@ -181,6 +183,7 @@ for repo in ryoku-hub-companion ryoku-telemetry; do
   grep -q "^POST Ryoku-dev/$repo main " "$fake/writes" || fail "$repo main was not created"
 done
 ! grep -q oni-helper "$fake/writes" || fail "the train wrote to a mirror"
+[[ ! -e $fake/dispatches ]] || fail "the train dispatched App mirrors for a mirror at its split"
 [[ $(grep -n ryostore-app "$fake/writes" | cut -d: -f1) -gt $(grep -n ryotunes "$fake/writes" | cut -d: -f1) ]] \
   || fail "the Store app moved before the apps released"
 
@@ -194,6 +197,18 @@ echo "{\"workflow_runs\":[{\"head_sha\":\"$bump\"}]}" >"$fake/static/repos/Ryoku
 train run 2.0.0 || { cat "$work/out" "$work/err"; fail "a re-run failed"; }
 [[ $(writes) == "$moved" ]] || fail "a re-run moved a main again"
 grep -q "Desktop target \`$target\`, main's untagged release" "$work/out" || fail "a re-run did not resume the release"
+
+# Only desktop main's push fires App mirrors. A re-run finds main moved, so it
+# dispatches App mirrors on main once and says so when the mirror stays behind.
+mirror_main=$(<"$fake/branches/Ryoku-dev/oni-helper/main")
+rm "$fake/branches/Ryoku-dev/oni-helper/main"
+if train run 2.0.0; then fail "the train passed a mirror behind its split"; fi
+[[ $(cat "$fake/dispatches") == 'workflow run app-mirrors.yml --repo Ryoku-dev/ryoku --ref main' ]] \
+  || fail "the train did not dispatch App mirrors on main exactly once"
+grep -q 'waiting for Ryoku-dev/oni-helper main at the split .*; App mirrors was dispatched on main' "$work/err" \
+  || fail "the mirror timeout does not say App mirrors was dispatched"
+[[ $(writes) == "$moved" ]] || fail "a mirror wait moved a main"
+printf '%s' "$mirror_main" >"$fake/branches/Ryoku-dev/oni-helper/main"
 
 # A stable release older than the commit main moved to stops the run, and so
 # does no release at all.
