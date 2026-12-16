@@ -530,3 +530,18 @@ func drawOnShot(note agentNote) (string, error) {
 func clearNotes(context.Context, []string) (string, error) {
 	return "cleared the notes", eraseNotes()
 }
+
+// findToMark boxes a described thing on a fresh screenshot, which drawOnShot
+// then reads, so the mark lands on it instead of on the model's guess.
+var findToMark = func(ctx context.Context, what string) (x, y, w, h int, err error) {
+	found, err := locateOnScreen(ctx, []string{what})
+	if err != nil {
+		return 0, 0, 0, 0, err
+	}
+	var spot screenSpot
+	if err = json.Unmarshal([]byte(found), &spot); err != nil {
+		return 0, 0, 0, 0, err
+	}
+	b := spot.Box
+	return b[0], b[1], b[2] - b[0], b[3] - b[1], nil
+}

@@ -365,3 +365,37 @@ func TestVoiceClearsAndWritesNotes(t *testing.T) {
 		t.Error("plain write must still type into the app")
 	}
 }
+
+// Recording a demo, the agent circled a word two to the left of the year it
+// meant: it guessed from the screenshot. annotate's find boxes the thing first.
+func TestAnnotateFindsWhatToMark(t *testing.T) {
+	t.Setenv("XDG_CONFIG_HOME", t.TempDir())
+	t.Setenv("XDG_RUNTIME_DIR", t.TempDir())
+	if err := setAgentSetting("computer_use", "true"); err != nil {
+		t.Fatal(err)
+	}
+	dir, _ := agentRuntime()
+	body, _ := json.Marshal(capture{Output: "DP-1", Width: 1920, Height: 1080, ImageWidth: 1920, ImageHeight: 1080, Scale: 1})
+	if err := os.WriteFile(filepath.Join(dir, "screen.json"), body, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	var drawn []agentNote
+	draw, find := drawNote, findToMark
+	t.Cleanup(func() { drawNote, findToMark = draw, find })
+	drawNote = func(n agentNote) error { drawn = append(drawn, n); return nil }
+	var asked string
+	findToMark = func(_ context.Context, what string) (int, int, int, int, error) {
+		asked = what
+		return 737, 284, 94, 39, nil
+	}
+	for _, tool := range mcpTools() {
+		if tool.Name == "annotate" {
+			if _, err := tool.run(context.Background(), map[string]any{"kind": "circle", "x": 10.0, "y": 10.0, "find": "the year 1991"}); err != nil {
+				t.Fatal(err)
+			}
+		}
+	}
+	if asked != "the year 1991" || len(drawn) != 1 || drawn[0].X != 737 || drawn[0].Y != 284 || drawn[0].W != 94 || drawn[0].H != 39 {
+		t.Errorf("asked %q, drew %+v", asked, drawn)
+	}
+}

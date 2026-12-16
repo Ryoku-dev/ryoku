@@ -10,6 +10,7 @@ import (
 	"fmt"
 	"io"
 	"os"
+	"slices"
 	"strings"
 	"time"
 	"unicode/utf8"
@@ -387,10 +388,11 @@ func mcpTools() []mcpTool {
 				return text(result), nil
 			}},
 		{Name: "annotate", Title: "Draw on the screen", Annotations: hints(true, false),
-			Description: "Show the user something instead of doing it. Numbered step labels with arrows are the way to explain a screen: one step per part, n counting up from 1, text saying what it is. write puts a margin note in handwriting at x,y (w wraps it), moved to the nearest clear space if x,y is on text, and the result says where; box outlines a part with a label under it; circle, arrow and underline point at a box; pen draws a freehand stroke through points; note is a short typed note. Coordinates are pixels of the newest screenshot. To circle, box or underline a word or number, find it with locate first and use its box: a guess from the screenshot often lands a line or a few words off. The drawings show in later screenshots but belong to no app: never click them. kind clear removes them all.",
+			Description: "Show the user something instead of doing it. Numbered step labels with arrows are the way to explain a screen: one step per part, n counting up from 1, text saying what it is. write puts a margin note in handwriting at x,y (w wraps it), moved to the nearest clear space if x,y is on text, and the result says where; box outlines a part with a label under it; circle, arrow and underline point at a box; pen draws a freehand stroke through points; note is a short typed note. Coordinates are pixels of the newest screenshot. To circle, box, underline or point at something, give find instead of x,y,w,h, such as \"the year 1991 in the first paragraph\": the tool finds it on screen and draws there, where a guess from the screenshot often lands a line or a few words off. The drawings show in later screenshots but belong to no app: never click them. kind clear removes them all.",
 			InputSchema: schema([]string{"kind"}, map[string]any{"kind": enumProp("What to draw", "step", "write", "box", "circle", "arrow", "underline", "pen", "note", "clear"),
 				"x": prop("integer", "Left"), "y": prop("integer", "Top"), "w": prop("integer", "Width; for write the wrap width, 0 for none"), "h": prop("integer", "Height"),
 				"text":   prop("string", "The words: a step's label, what write writes, a box's label or a note"),
+				"find":   prop("string", "For circle, box, underline and arrow: what to mark, in plain words, found on screen in place of x,y,w,h"),
 				"n":      prop("integer", "The step's number, 1 to 99"),
 				"size":   prop("integer", "Letter height for write, in screenshot pixels. Default about 26 on screen"),
 				"points": map[string]any{"type": "array", "minItems": 2, "maxItems": 400, "items": map[string]any{"type": "array", "items": map[string]any{"type": "integer"}, "minItems": 2, "maxItems": 2}, "description": "The pen's stroke, [[x, y], ...]"}}),
@@ -410,6 +412,11 @@ func mcpTools() []mcpTool {
 				var err error
 				if note.Points, err = points(args, "points"); err != nil {
 					return nil, err
+				}
+				if find := strings.TrimSpace(str(args, "find")); find != "" && slices.Contains([]string{"circle", "box", "underline", "arrow"}, note.Kind) {
+					if note.X, note.Y, note.W, note.H, err = findToMark(ctx, find); err != nil {
+						return nil, err
+					}
 				}
 				result, err := drawOnShot(note)
 				if err != nil {
