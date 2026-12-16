@@ -142,9 +142,9 @@ func runConfig(args []string) error {
 	if len(args) >= 2 && args[1] == "decide" {
 		switch {
 		case args[0] == "get" && len(args) == 2:
-			fmt.Println(cmp.Or(agentSetting("decide"), "jev"))
+			fmt.Println(cmp.Or(agentSetting("decide"), "ember"))
 			return nil
-		case args[0] == "set" && len(args) == 3 && (args[2] == "jev" || args[2] == "openai"):
+		case args[0] == "set" && len(args) == 3 && (args[2] == "jev" || args[2] == "openai" || args[2] == "ember"):
 			if args[2] == "openai" {
 				if _, err := providerKey(context.Background(), "openai"); err != nil {
 					_ = exec.Command("ryoku", "agent", "key", "set", "openai", "--ask").Start()
@@ -153,7 +153,7 @@ func runConfig(args []string) error {
 			return setAgentSetting("decide", args[2])
 		}
 	}
-	return errors.New("use ryoku agent config get computer-use|web-apps|terminals|decide, or ryoku agent config set computer-use|web-apps|terminals true|false, or decide jev|openai")
+	return errors.New("use ryoku agent config get computer-use|web-apps|terminals|decide, or ryoku agent config set computer-use|web-apps|terminals true|false, or decide jev|ember|openai")
 }
 
 func stopPath() string {
@@ -746,9 +746,9 @@ func locateOnScreen(ctx context.Context, argv []string) (string, error) {
 	if err := allowComputer(false); err != nil {
 		return "", err
 	}
-	key, err := jevKey(ctx)
+	key, err := jevAccess(ctx)
 	if err != nil {
-		return "", errors.New("finding things by picture needs a TypeSafe key: the owner can add one in Ryoku Settings › Voice and agents")
+		return "", errors.New("finding things by picture needs Ryoku Ember or a TypeSafe key: the owner can set either up in Ryoku Settings")
 	}
 	shot, err := screenshot(ctx, wm.Open(), "", defaultMaxEdge)
 	if err != nil {

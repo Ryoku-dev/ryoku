@@ -150,8 +150,8 @@ func speechPost(ctx context.Context, provider, key, path, kind string, body io.R
 	return raw, nil
 }
 
-// decide asks the owner's decision model: TypeSafe Jev, or OpenAI's
-// Decisions model when agent.conf says decide=openai.
+// decide asks the owner's decision model: TypeSafe Jev (on their own key or
+// through Ryoku Ember), or OpenAI's Decisions model when decide=openai.
 func decide(ctx context.Context, state any, questions map[string]jevQuestion) (map[string]jevAnswer, error) {
 	if agentSetting("decide") == "openai" {
 		key, err := providerKey(ctx, "openai")
@@ -160,7 +160,7 @@ func decide(ctx context.Context, state any, questions map[string]jevQuestion) (m
 		}
 		return openaiDecide(ctx, key, state, questions)
 	}
-	key, err := jevKey(ctx)
+	key, err := jevAccess(ctx)
 	if err != nil {
 		return nil, err
 	}

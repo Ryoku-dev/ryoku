@@ -146,3 +146,39 @@ func TestJevUsageIsRecorded(t *testing.T) {
 		t.Errorf("usage line %q, %v", body, err)
 	}
 }
+
+// One Ember sign-in covers Jev: without the owner's own TypeSafe key, or with
+// decide=ember, questions go to Ryoku Ember with the account's key, and a
+// TypeSafe key still goes to TypeSafe.
+func TestJevGoesThroughEmberWithoutAnOwnKey(t *testing.T) {
+	t.Setenv("XDG_CONFIG_HOME", t.TempDir())
+	t.Setenv("XDG_RUNTIME_DIR", t.TempDir())
+	hit := map[string]string{}
+	answer := func(name string) *httptest.Server {
+		return httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			hit[name] = r.Header.Get("Authorization")
+			_, _ = io.WriteString(w, `{"answers":{"q":{"choice":"a","probabilities":{"a":1}}}}`)
+		}))
+	}
+	typesafe, ember := answer("typesafe"), answer("ember")
+	defer typesafe.Close()
+	defer ember.Close()
+	oldJev, oldEmber, oldKey := jevURL, emberDecideURL, emberKey
+	t.Cleanup(func() { jevURL, emberDecideURL, emberKey = oldJev, oldEmber, oldKey })
+	jevURL, emberDecideURL = typesafe.URL, ember.URL
+	emberKey = func(context.Context) (string, error) { return "emb_device", nil }
+
+	q := map[string]jevQuestion{"q": {Type: "choice"}}
+	if _, err := decide(context.Background(), "s", q); err != nil {
+		t.Fatal(err)
+	}
+	if hit["ember"] != "Bearer emb_device" || hit["typesafe"] != "" {
+		t.Fatalf("no TypeSafe key went %v", hit)
+	}
+	if _, err := jevDecide(context.Background(), "ts_owner", "s", q); err != nil || hit["typesafe"] != "Bearer ts_owner" {
+		t.Fatalf("a TypeSafe key went %v (%v)", hit, err)
+	}
+	if err := runConfig([]string{"set", "decide", "ember"}); err != nil || agentSetting("decide") != "ember" {
+		t.Fatalf("decide ember not saved: %v", err)
+	}
+}

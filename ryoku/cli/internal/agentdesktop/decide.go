@@ -109,6 +109,37 @@ func providerKey(ctx context.Context, provider string) (string, error) {
 
 func jevKey(ctx context.Context) (string, error) { return providerKey(ctx, "typesafe") }
 
+// emberDecideURL answers Jev questions on Ryoku's TypeSafe key for a Ryoku
+// Ember account, taking their cost from the plan's month.
+var emberDecideURL = "https://ai.ryoku.dev/v1/ember/decide"
+
+// emberKey is this computer's Ryoku Ember key, from the Ryoku Account sign-in.
+var emberKey = func(ctx context.Context) (string, error) {
+	ctx, cancel := context.WithTimeout(ctx, 10*time.Second)
+	defer cancel()
+	out, err := exec.CommandContext(ctx, "ryoku-hub", "account", "ember").Output()
+	var reply struct{ Key string }
+	if err != nil || json.Unmarshal(out, &reply) != nil || !strings.HasPrefix(reply.Key, "emb_") {
+		return "", errors.New("add a TypeSafe key, or sign in to Ryoku Ember, in Ryoku Settings")
+	}
+	return reply.Key, nil
+}
+
+// jevAccess is the key Jev questions go out with: Ryoku Ember's by default,
+// the owner's own TypeSafe key first when decide=jev, each the other's fallback.
+func jevAccess(ctx context.Context) (string, error) {
+	first, second := emberKey, jevKey
+	if agentSetting("decide") == "jev" {
+		first, second = jevKey, emberKey
+	}
+	for _, key := range []func(context.Context) (string, error){first, second} {
+		if k, err := key(ctx); err == nil {
+			return k, nil
+		}
+	}
+	return "", errors.New("sign in to Ryoku Ember, or add a TypeSafe key, in Ryoku Settings")
+}
+
 func storeProviderKey(ctx context.Context, provider, key string) error {
 	key = strings.TrimSpace(key)
 	if key == "" || len(key) > 512 || strings.ContainsAny(key, " \t\r\n") {
@@ -152,7 +183,11 @@ func jevAsk(ctx context.Context, key string, request map[string]any, wait time.D
 	ctx, cancel := context.WithTimeout(ctx, wait)
 	defer cancel()
 	began := time.Now()
-	req, err := http.NewRequestWithContext(ctx, http.MethodPost, jevURL, bytes.NewReader(body))
+	url, who := jevURL, "TypeSafe"
+	if strings.HasPrefix(key, "emb_") {
+		url, who = emberDecideURL, "Ryoku Ember"
+	}
+	req, err := http.NewRequestWithContext(ctx, http.MethodPost, url, bytes.NewReader(body))
 	if err != nil {
 		return nil, err
 	}
@@ -163,11 +198,18 @@ func jevAsk(ctx context.Context, key string, request map[string]any, wait time.D
 	}
 	resp, err := http.DefaultClient.Do(req)
 	if err != nil {
-		return nil, errors.New("TypeSafe did not answer")
+		return nil, errors.New(who + " did not answer")
 	}
 	defer resp.Body.Close()
 	raw, _ := io.ReadAll(io.LimitReader(resp.Body, 1<<20))
 	switch {
+	case who == "Ryoku Ember" && resp.StatusCode != http.StatusOK:
+		// the account server says why: no plan, new terms, the month used up
+		var refusal struct{ Error struct{ Message string } }
+		if json.Unmarshal(raw, &refusal) == nil && refusal.Error.Message != "" {
+			return nil, errors.New(strings.TrimSuffix(refusal.Error.Message, "."))
+		}
+		return nil, fmt.Errorf("Ryoku Ember answered %d", resp.StatusCode)
 	case resp.StatusCode == http.StatusUnauthorized || resp.StatusCode == http.StatusForbidden:
 		return nil, errors.New("TypeSafe refused the key. Add a new one in Ryoku Settings › Voice and agents")
 	case resp.StatusCode != http.StatusOK:
@@ -181,7 +223,7 @@ func jevAsk(ctx context.Context, key string, request map[string]any, wait time.D
 		} `json:"usage"`
 	}
 	if err := json.Unmarshal(raw, &reply); err != nil {
-		return nil, errors.New("TypeSafe sent an answer Ryoku could not read")
+		return nil, errors.New(who + " sent an answer Ryoku could not read")
 	}
 	logJevUsage(reply.Usage.InputTokens, reply.Usage.OutputTokens, time.Since(began), len(reply.Answers))
 	return reply.Answers, nil

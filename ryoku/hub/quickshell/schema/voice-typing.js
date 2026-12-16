@@ -74,13 +74,13 @@ var rows = [
           { label: "This PC", value: "piper" }, { label: "OpenAI", value: "openai" }, { label: "ElevenLabs", value: "elevenlabs" }, { label: "xAI", value: "xai" }
       ], bind: vt("tts"), "default": "piper", when: { bind: vt("action"), is: ["control"], also: [{ bind: vt("speak"), is: [true] }] } },
     { id: "vt-decide", section: "control", label: "Understand other ways of saying it with",
-      detail: "When Ryoku does not know a command, a decision model matches what you said to one. TypeSafe Jev is the fastest; OpenAI's decision model uses your OpenAI key. Each gets what you say and the names of the window's buttons",
-      keywords: ["decision model", "typesafe", "jev", "openai", "api key", "paraphrase", "understand"],
+      detail: "When Ryoku does not know a command, a decision model matches what you said to one. Ryoku Ember runs TypeSafe Jev for you as part of your plan; TypeSafe Jev uses your own TypeSafe key; OpenAI uses your OpenAI key. Each gets what you say and the names of the window's buttons",
+      keywords: ["decision model", "ember", "typesafe", "jev", "openai", "api key", "paraphrase", "understand"],
       control: "segmented", options: [
-          { label: "TypeSafe Jev", value: "jev" }, { label: "OpenAI", value: "openai" }
-      ], bind: agent("decide"), "default": "jev", when: controlling },
+          { label: "Ryoku Ember", value: "ember" }, { label: "TypeSafe Jev", value: "jev" }, { label: "OpenAI", value: "openai" }
+      ], bind: agent("decide"), "default": "ember", when: controlling },
     { id: "vt-typesafe", section: "control", label: "Understand other ways of saying it",
-      detail: "Adds a TypeSafe Jev key, kept in your keyring. Ryoku then sends what you say, with the names of the focused window's buttons, to TypeSafe to match it to a command in under a second, and a screenshot when an agent asks where something is on screen",
+      detail: "Only needed without Ryoku Ember. Adds a TypeSafe Jev key, kept in your keyring. Ryoku then sends what you say, with the names of the focused window's buttons, to TypeSafe to match it to a command in under a second, and a screenshot when an agent asks where something is on screen",
       keywords: ["typesafe", "jev", "decision model", "api key", "paraphrase", "understand"],
       control: "action", command: ["ryoku", "agent", "key", "set", "typesafe", "--ask"], actionText: "Add key", when: controlling },
     { id: "vt-typesafe-remove", section: "control", label: "Remove the TypeSafe key",
