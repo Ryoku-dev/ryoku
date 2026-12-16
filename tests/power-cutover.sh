@@ -1001,7 +1001,7 @@ DEAD_SESSION=8 CUTOVER_LOG="$tmp/calls" CUTOVER_STATE="$tmp/state" \
   XDG_RUNTIME_DIR="$tmp/runtime-user" PATH="$tmp/bin:$PATH" \
   bash -c 'source "$1"; start_login_session 8 && schedule_session_rebind 8 "$1"' _ "$helper" ||
   fail "removed session did not finish its startup and rebind cleanly"
-if grep -Ev '^loginctl show-session 8( |$)' "$tmp/calls" | grep -q .; then
+if grep -Evq '^loginctl show-session 8( |$)' "$tmp/calls"; then
   fail "removed session scheduled a new rebind or guard"
 fi
 
