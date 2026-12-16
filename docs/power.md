@@ -270,18 +270,27 @@ the external output instead.
 Some people want the machine to keep running with the lid shut even without a
 dock: a long build, a download, a compile while the laptop sits closed on a
 shelf. Turn on **Keep running with the lid closed** in Settings › System ›
-Power & battery under **Lid**, or from a terminal:
+Power & battery under **Lid**, or in the Orpheus bar's power card. Its
+**Plugged in / Always** choice is available while the main switch is on.
+Reopening the card reads the saved choice from Settings. From a terminal:
 
 ```bash
 ryoku-power lid set keepRunningOnAc true
 ```
 
-With that on and the charger attached, a lid close locks the session and blanks
-the internal panel instead of suspending; opening the lid lights it again and
-leaves the output layout untouched. It applies only on AC: unplugging the charger
-while the lid is shut suspends at once, so the setting cannot quietly drain a
-battery in a bag. If the session cannot be locked, the close falls back to the
-normal suspend.
+With that on, a lid close locks the session and blanks the internal panel
+instead of suspending; opening the lid lights it again and leaves the output
+layout untouched. Under Lid > More options, **Only when plugged in** is on by
+default, including for existing settings: closing the lid on battery suspends,
+and unplugging while it is shut suspends at once. Turn this option off if you
+deliberately want it to keep running on battery as well (for example, a build
+away from an outlet). This can drain a battery or overheat a closed laptop in
+a bag. The main switch still controls whether the feature runs at all, and a
+failed lock always falls back to secure suspend. The equivalent command is:
+
+```bash
+ryoku-power lid set onlyWhenPluggedIn false
+```
 
 It is independent of Keep Awake: Keep Awake stops idle suspend, this stops the
 lid-close suspend, and neither implies the other. `ryoku-clamshell status` shows

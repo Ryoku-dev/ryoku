@@ -659,7 +659,7 @@ unset RYOKU_FAIL_PANEL_ONCE
 # The opt-in closed-lid policy: on AC a shut lid locks and blanks the panel
 # instead of suspending, and reopening lights it again without touching the
 # saved output layout.
-keep_running_cfg() { printf '{"lid":{"keepRunningOnAc":%s}}\n' "$1" >"$power_cfg"; }
+keep_running_cfg() { printf '{"lid":{"keepRunningOnAc":%s,"onlyWhenPluggedIn":%s}}\n' "$1" "${2:-true}" >"$power_cfg"; }
 hold_lid_owner() {
   sleep 60 &
   holder=$!
@@ -714,6 +714,93 @@ set_ac 0
 set_external disconnected
 set_lid closed
 keep_running_cfg true
+run_helper policy close
+expect_events 'shell suspend'
+
+# A pre-upgrade config with no subordinate key remains AC-only.
+reset_case
+set_ac 0
+set_external disconnected
+set_lid closed
+printf '{"lid":{"keepRunningOnAc":true}}\n' >"$power_cfg"
+run_helper policy close
+expect_events 'shell suspend'
+
+# Explicitly allowing battery power keeps the locked machine running.
+reset_case
+set_ac 0
+set_external disconnected
+set_lid closed
+keep_running_cfg true false
+hold_lid_owner
+run_helper lid close
+expect_events $'shell lock\nryoku wm act output.power off eDP-1'
+release_lid_owner
+
+# An AC close allowed to run on battery remains awake after unplugging.
+reset_case
+set_ac 1
+set_external disconnected
+set_lid closed
+keep_running_cfg true false
+hold_lid_owner
+run_helper lid close
+set_ac 0
+# shellcheck disable=SC2016
+bash -c '
+  source "$1"
+  DAEMON_SESSION_ACTIVE=1
+  PREV_WANTED=1
+  evaluate
+  [[ $PREV_WANTED == 1 ]]
+' _ "$helper" || { printf 'battery-allowed close suspended after unplugging\n' >&2; exit 1; }
+expect_events $'shell lock\nryoku wm act output.power off eDP-1'
+release_lid_owner
+
+# The enable and AC-only condition must come from the same config snapshot.
+# A two-read decision can combine the old enable with a new battery permission.
+reset_case
+set_ac 0
+set_external disconnected
+set_lid closed
+keep_running_cfg true false
+hold_lid_owner
+CLAMSHELL_REAL_JQ="$(command -v jq)"
+CLAMSHELL_JQ_READS="$tmp/lid-jq-reads"
+export CLAMSHELL_REAL_JQ CLAMSHELL_JQ_READS
+cat >"$bin/jq" <<'EOF'
+#!/usr/bin/env bash
+if [[ " $* " == *"$RYOKU_POWER_CONFIG"* ]]; then
+  printf 'read\n' >>"$CLAMSHELL_JQ_READS"
+fi
+exec "$CLAMSHELL_REAL_JQ" "$@"
+EOF
+chmod +x "$bin/jq"
+# shellcheck disable=SC2016
+bash -c 'source "$1"; keep_closed_desired' _ "$helper" \
+  || { printf 'battery-allowed policy was not selected\n' >&2; exit 1; }
+[[ $(wc -l <"$CLAMSHELL_JQ_READS") == 1 ]] \
+  || { printf 'lid policy read config more than once per decision\n' >&2; exit 1; }
+rm -f "$bin/jq"
+unset CLAMSHELL_REAL_JQ CLAMSHELL_JQ_READS
+release_lid_owner
+
+# Battery permission cannot bypass the lock or the main opt-in.
+reset_case
+set_ac 0
+set_external disconnected
+set_lid closed
+keep_running_cfg true false
+hold_lid_owner
+export RYOKU_SHELL_LOCK_FAIL=1
+run_helper lid close
+expect_events $'shell lock\nshell suspend'
+release_lid_owner
+reset_case
+set_ac 0
+set_external disconnected
+set_lid closed
+keep_running_cfg false false
 run_helper policy close
 expect_events 'shell suspend'
 

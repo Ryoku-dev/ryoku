@@ -491,6 +491,7 @@ func (d *daemon) bootstrap() {
 	d.startCalendar()
 	d.startPowerProfiles()
 	d.startBattery()
+	d.startLidPolicy()
 	d.startNetwork()
 	d.startDictation()
 	d.startEIS()

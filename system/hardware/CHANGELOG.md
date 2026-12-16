@@ -16,6 +16,11 @@
   150%.
 
 ### Added
+- `power/ryoku-clamshell`: **closed-lid work can continue on battery by choice.**
+  The new `onlyWhenPluggedIn` option defaults on, preserving AC-only behavior
+  for existing configs. Turning it off keeps the locked, blanked laptop running
+  after a battery close or unplug, with secure suspend on lock failure. Covered
+  by `tests/clamshell-policy.sh` and `tests/power.sh`.
 - `audio/ryoku-volume`: **the shared output-volume step is configurable.** The
   helper reads the Hub's 1-20% setting, keeps the existing five-point curve by
   default, and saves changes through `ryoku-shell`. Covered by
