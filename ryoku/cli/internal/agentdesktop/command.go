@@ -55,6 +55,7 @@ func Run(args []string, out io.Writer) error {
 			"       ryoku agent caret                     where the focused field's caret is, for the voice typing card\n")
 		return err
 	}
+	adoptSessionEnv()
 	switch args[0] {
 	case "mcp":
 		return serveMCP(os.Stdin, out)
