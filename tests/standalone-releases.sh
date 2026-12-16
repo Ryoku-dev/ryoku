@@ -59,7 +59,8 @@ for app in ryotunes ryoport ryomanager ryoni; do
        release("v2.12.0";true;$sha),release("v1.22.0";false;"main"),
        release("v1.9.0";false;"main"),release("v1.23.0";true;"main"),
        release("v1.25.0";false;"main"),release("v1.30.0";false;"feature"),
-       (release("v2.99.0";true;"unstable-dev") | .draft=true)]' >"$work/list"
+       (release("v2.99.0";true;"unstable-dev") | .draft=true)]' >"$work/all"
+    cp "$work/all" "$work/list"
     # Stable skips a release built off main or whose tag left main, and hands the
     # source builders the verified tag commit.
     [[ $(version stable) == "${epoch}1.22.0-1" ]]
@@ -84,10 +85,17 @@ for app in ryotunes ryoport ryomanager ryoni; do
     rc=0
     version testing >"$work/stdout" 2>"$work/stderr" || rc=$?
     [[ $rc == 3 && ! -s $work/stdout ]]
-    jq --arg tag "${prefix}v1.25.0" '[.[] | select(.tag_name == $tag)]' "$work/page2" >"$work/list"
+    # v1.25.0 alone is a stable release on main with a package, but its tag
+    # commit left main, so stable has nothing to take. With v1.22.0 beside it,
+    # the same list resolves, so the refusal comes from the main check.
+    jq --arg tag "${prefix}v1.25.0" '[.[] | select(.tag_name == $tag)]' "$work/all" >"$work/list"
+    [[ $(jq length "$work/list") == 1 ]]
     rc=0
     resolve stable >"$work/stdout" 2>"$work/stderr" || rc=$?
     [[ $rc == 3 && ! -s $work/stdout ]]
+    jq --arg tag "${prefix}v1.22.0" '. + [$all[0][] | select(.tag_name == $tag)]' --slurpfile all "$work/all" "$work/list" >"$work/both"
+    mv "$work/both" "$work/list"
+    [[ $(resolve stable | jq -r .tag_name) == "${prefix}v1.22.0" ]]
     echo "verified $app on the stable and testing channels, provenance, package identity and checksums"
 done
 RYOKU_APP=unknown reject import_app

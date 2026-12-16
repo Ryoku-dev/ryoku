@@ -56,6 +56,13 @@ jobs:
       - name: Verify a started publish is never cancelled
         run: bash tests/publish-concurrency.sh
 
+      # bsdtar comes from the repo-prune step above.
+      - name: Verify each channel takes only app releases from its branch
+        run: bash tests/standalone-releases.sh
+
+      - name: Verify the release train only moves mains forward
+        run: bash tests/release-train.sh
+
       - name: Verify update delivery
         run: |
           set -euo pipefail
