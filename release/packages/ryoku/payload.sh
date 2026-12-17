@@ -35,6 +35,11 @@ install)
 		done
 		install -Dm644 "$RYOKU_SRC/ryoku/cli/systemd/ryoku.tmpfiles.conf" \
 			"$destdir/usr/lib/tmpfiles.d/ryoku.conf"
+		# Easy Anti-Cheat kernel updates; pacman reads them, other managers never do.
+		for hook in 05-ryoku-eac.hook 99-ryoku-eac.hook; do
+			install -Dm644 "$RYOKU_SRC/ryoku/cli/hooks/$hook" \
+				"$destdir/usr/share/libalpm/hooks/$hook"
+		done
 	else
 		# ryoku-host translates Arch package names through this table on Void.
 		install -Dm644 "$RYOKU_SRC/void/packages/translations.tsv" \
