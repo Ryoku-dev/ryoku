@@ -15,8 +15,8 @@ import Ryoku.Ui.Singletons
 // to focus its window, the corner X to close it. It rides the shared Popout
 // blob's own hover/pin model, driven by the DockPreview singleton the dock
 // writes, so it never enters the menu state -- one instance per monitor, hosted
-// by FrameMenuManager, whose mask union makes the tiles clickable over the
-// desktop hole.
+// by DockPreviewHost on its own overlay layer so the tiles stay clickable over
+// the desktop.
 Popout {
     id: root
 

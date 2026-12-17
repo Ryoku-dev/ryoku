@@ -3,9 +3,9 @@ pragma Singleton
 import QtQuick
 import Quickshell
 
-// Shared hover state for the dock's window-preview strip. RailDock writes the
+// Shared hover state for the dock's window-preview strip. The dock writes the
 // hovered app class and the hovered icon's screen-centre on hover; the
-// DockPreviewPopout (hosted by FrameMenuManager, one per monitor) reads them to
+// DockPreviewPopout (hosted by DockPreviewHost, one per monitor) reads them to
 // grow a live preview welded to that icon. Empty `hoveredClass` = nothing
 // hovered, which lets the popout's own hover-grace melt it shut. Only the dock
 // writes here, so a second dock instance on another rail simply retargets it.
@@ -50,10 +50,6 @@ Singleton {
     // carries the icon's geometry so that output's popout opens there without
     // relying on the global hover fields.
     property var pinned: ({})
-
-    function pinFor(monitor) {
-        return root.pinned[String(monitor ?? "")] || null;
-    }
 
     function togglePinned(monitor, className, gx, gy, edge, margin) {
         const key = String(monitor ?? "");
