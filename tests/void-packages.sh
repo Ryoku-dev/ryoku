@@ -159,6 +159,8 @@ done
 add_lane bash desktop
 add_lane ryoku-keyring desktop
 add_lane ryoku-palette-bridge desktop
+# Empty transitional packages that carry v1 Rashin and Wayfire boxes to v2.
+for pkg in ryoku-desktop-wayfire ryoku-rashin; do add_lane "$pkg" optional; done
 add_lane udev desktop
 for pkg in dualsensectl dbus hidapi libusb; do add_lane "$pkg" optional; done
 # Sight installs trained data only when a recognition language is enabled.

@@ -231,6 +231,7 @@ ryoku-desktop-compositor	-	desktop	Virtual dependency provided by a compositor m
 ryoku-desktop-hyprland	-	hyprland	Ryoku's Hyprland needs GCC 15 and Void still ships GCC 14.
 ryoku-desktop-niri	@repo	desktop	Ryoku-owned package built from the checkout.
 ryoku-desktop-umbriel	@repo	desktop	Ryoku-owned package built from the checkout.
+ryoku-desktop-wayfire	-	optional	Transitional Arch package for v1 Wayfire boxes; Void never shipped Wayfire.
 ryoku-dictation	@repo	desktop	Ryoku-owned package built from the checkout.
 ryoku-hub	@repo	desktop	Ryoku-owned package built from the checkout.
 ryoku-hypr-plugins	-	hyprland	Hyprland is not packaged on Void.
@@ -240,6 +241,7 @@ ryoku-keysounds-niri	@repo	optional	Ryoku-owned package built from the checkout.
 ryoku-keysounds-profiles	@repo	optional	Ryoku-owned package built from the checkout.
 ryoku-oh-my-zsh	ryoku-oh-my-zsh	desktop	repo=ryoku
 ryoku-palette-bridge	@repo	desktop	Ryoku-owned package built from the checkout.
+ryoku-rashin	-	optional	Transitional Arch and Fedora package; Void v1 Rashin required ryoku-desktop with >=, so Void boxes upgrade without one.
 ryoku-shell	@repo	desktop	Ryoku-owned package built from the checkout.
 ryomanager	ryomanager	desktop	repo=ryoku
 ryoport	ryoport	optional	repo=ryoku

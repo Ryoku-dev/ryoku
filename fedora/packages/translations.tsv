@@ -227,6 +227,7 @@ ryoku-desktop-compositor	-	desktop	Virtual dependency provided by a Fedora compo
 ryoku-desktop-hyprland	ryoku-desktop-hyprland	hyprland	Ryoku-owned RPM.
 ryoku-desktop-niri	ryoku-desktop-niri	desktop	Ryoku-owned RPM.
 ryoku-desktop-umbriel	ryoku-desktop-umbriel	desktop	Ryoku-owned RPM.
+ryoku-desktop-wayfire	-	optional	Transitional Arch package for v1 Wayfire boxes; Fedora never shipped Wayfire.
 ryoku-dictation	ryoku-dictation	desktop	Ryoku-owned RPM.
 ryoku-hub	ryoku-hub	desktop	Ryoku-owned RPM.
 ryoku-hypr-plugins	ryoku-hypr-plugins	hyprland	Ryoku-owned RPM.
