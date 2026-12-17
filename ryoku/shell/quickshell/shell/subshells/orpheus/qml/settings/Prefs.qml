@@ -151,6 +151,8 @@ Singleton {
             sysmonItems: ["cpu", "mem", "temp"],
             actions: ["launcher", "capture", "clipboard"],
             logoAction: "settings",
+            trayCollapse: false,
+            trayPinned: [],
             trayLimit: 6,
             statusItems: ["wifi", "bluetooth", "volume", "mic"],
             aiTools: ["claude", "codex", "opencode", "grok"],
@@ -213,7 +215,20 @@ Singleton {
             ["launcher", "capture", "clipboard"]);
         case "logoAction": return choice(value,
             ["settings", "launcher", "ask", "overview", "clipboard", "capture", "wallpaper", "hub"], "settings");
-        case "trayLimit": return Math.round(clamp(value, 3, 12, 6));
+        case "trayCollapse": return flag(value, false);
+        case "trayPinned": {
+            const copy = clone(value);
+            const source = Array.isArray(copy) ? copy : [];
+            const result = [];
+            for (let i = 0; i < source.length; ++i) {
+                const entry = String(source[i] || "").trim();
+                if (entry.length === 0 || result.indexOf(entry) >= 0)
+                    continue;
+                result.push(entry);
+            }
+            return result;
+        }
+        case "trayLimit": return Math.round(clamp(value, 0, 12, 6));
         case "statusItems": return subset(value,
             ["wifi", "bluetooth", "volume", "mic"],
             ["wifi", "bluetooth", "volume", "mic"]);
@@ -254,6 +269,8 @@ Singleton {
     readonly property var sysmonItems: clean("sysmonItems", value("sysmonItems"))
     readonly property var actions: clean("actions", value("actions"))
     readonly property string logoAction: clean("logoAction", value("logoAction"))
+    readonly property bool trayCollapse: clean("trayCollapse", value("trayCollapse"))
+    readonly property var trayPinned: clean("trayPinned", value("trayPinned"))
     readonly property int trayLimit: clean("trayLimit", value("trayLimit"))
     readonly property var statusItems: clean("statusItems", value("statusItems"))
     readonly property var aiTools: clean("aiTools", value("aiTools"))

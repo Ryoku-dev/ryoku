@@ -2,6 +2,7 @@ import QtQuick
 import QtTest
 import Quickshell
 import Lithic
+import "subshells/orpheus/qml/cards" as C
 import "subshells/orpheus/qml/kit" as K
 import "subshells/orpheus/qml/launcher" as L
 import "subshells/orpheus/qml/modules" as M
@@ -56,6 +57,13 @@ ShellRoot {
                 }
             }
             L.Engine { id: engine }
+            C.TrayCard {
+                id: trayCard
+                scene: QtObject {
+                    property real cardMaxHeight: 300
+                    function closeCard() { }
+                }
+            }
             DesignScope {
                 lithicDesign: "material"
                 y: 240
@@ -179,6 +187,25 @@ ShellRoot {
                 const held = Object.values(S.Prefs._inflight).filter(entry => entry.key === "probe");
                 compare(held.length, 1);
                 compare(held[0].value, 2);
+            }
+
+            function test_trayPinsKeepEveryChosenApp() {
+                const pins = [];
+                for (let i = 0; i < 25; ++i)
+                    pins.push("app-" + i);
+                compare(S.Prefs.clean("trayPinned", pins).length, 25);
+            }
+
+            // The collapsed tray is opt-in: an update keeps the inline icons, and
+            // pinning from the card never switches the collapse on by itself.
+            function test_trayStaysInlineByDefault() {
+                compare(S.Prefs.defaults().trayCollapse, false);
+                compare(S.Prefs.clean("trayCollapse", undefined), false);
+                compare(S.Prefs.trayCollapse, false);
+                trayCard.togglePinned({ id: "nm-applet", service: ":1.7/StatusNotifierItem" });
+                compare(S.Prefs.trayPinned.indexOf("nm-applet") >= 0, true);
+                verify(!Object.prototype.hasOwnProperty.call(S.Prefs._pending, "trayCollapse"));
+                compare(S.Prefs.trayCollapse, false);
             }
 
             function cleanup() {
