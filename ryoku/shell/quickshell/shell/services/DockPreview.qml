@@ -63,10 +63,12 @@ Singleton {
     // Click-pinned preview strips, one per output: clicking a dock icon with
     // windows toggles its strip open after the pointer leaves. Each record
     // carries the icon's geometry so that output's popout opens there without
-    // relying on the global hover fields.
+    // relying on the global hover fields, and the owning dock's tag so a dock
+    // going away clears only the pin it owns (the built-in dock and a rail dock
+    // can share a monitor).
     property var pinned: ({})
 
-    function togglePinned(monitor, className, gx, gy, edge, margin) {
+    function togglePinned(monitor, className, gx, gy, edge, margin, origin) {
         const key = String(monitor ?? "");
         const cur = root.pinned[key];
         if (cur && cur.className === className) {
@@ -79,7 +81,8 @@ Singleton {
             gx: gx,
             gy: gy,
             edge: String(edge ?? "left"),
-            margin: Number(margin) || 0
+            margin: Number(margin) || 0,
+            origin: String(origin ?? "")
         };
         root.pinned = next;
     }
@@ -96,5 +99,14 @@ Singleton {
         const next = Object.assign({}, root.pinned);
         delete next[key];
         root.pinned = next;
+    }
+    // A dock clears only the pin it owns: one dock disappearing must not drop
+    // another dock's strip on the same monitor.
+    function unpinFrom(monitor, origin) {
+        const key = String(monitor ?? "");
+        const cur = root.pinned[key];
+        if (!cur || cur.origin !== String(origin ?? ""))
+            return;
+        root.unpin(key);
     }
 }

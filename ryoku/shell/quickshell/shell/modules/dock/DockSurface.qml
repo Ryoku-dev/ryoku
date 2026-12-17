@@ -110,10 +110,11 @@ PanelWindow {
     Component.onCompleted: dock.publishInset()
     // The pinned preview strip belongs to this dock, so its pin goes with the
     // surface: disabled, replaced or unloaded must not leave the strip open
-    // with no icon left to close it.
+    // with no icon left to close it. Only this dock's own pin, so a rail dock
+    // sharing the monitor keeps its strip.
     Component.onDestruction: {
         GlobalStates.setDockInset(dock.screenName, "", 0);
-        DockPreview.unpin(dock.screenName);
+        DockPreview.unpinFrom(dock.screenName, "builtin");
     }
 
     // Perp offset (the axis pointing away from the screen edge) of the band's

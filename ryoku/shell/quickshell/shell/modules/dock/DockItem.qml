@@ -237,7 +237,7 @@ Item {
                 && DockPreview.previewWindows(item.className).length > 0) {
                 const g = item.mapToGlobal(item.width / 2, item.height / 2);
                 DockPreview.togglePinned(item.band.screenName, item.className, g.x, g.y,
-                    item.band.edge, item.band.reservedDepth + 14);
+                    item.band.edge, item.band.reservedDepth + 14, "builtin");
                 return;
             }
             if (item.count === 0)

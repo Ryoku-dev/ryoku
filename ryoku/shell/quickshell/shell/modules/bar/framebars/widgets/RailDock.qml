@@ -24,8 +24,9 @@ Item {
     signal activate(string className)
     // The pinned preview strip belongs to this dock, so its pin goes with it:
     // a bar style or zone that drops the rail must not leave the strip open
-    // with no icon left to close it.
-    Component.onDestruction: DockPreview.unpin(root.monitorName)
+    // with no icon left to close it. Only this rail's own pin, tagged by its
+    // edge, so another dock's strip on the same monitor survives.
+    Component.onDestruction: DockPreview.unpinFrom(root.monitorName, "rail:" + root.edge)
 
     readonly property bool horizontal: edge === "top" || edge === "bottom"
     readonly property real cross: 48 * scale
@@ -203,7 +204,7 @@ Item {
                             && DockPreview.previewWindows(item.className).length > 0) {
                             const c = item.mapToGlobal(item.width / 2, item.height / 2);
                             DockPreview.togglePinned(root.monitorName, item.className,
-                                c.x, c.y, root.edge, 0);
+                                c.x, c.y, root.edge, 0, "rail:" + root.edge);
                             return;
                         }
                         root.activate(item.className);
