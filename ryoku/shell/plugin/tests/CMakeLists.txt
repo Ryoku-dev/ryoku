@@ -22,7 +22,7 @@ foreach(suite textcatalog fuzzyranker hubsearch)
     set_tests_properties(${suite} PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen;LANG=C.UTF-8")
 endforeach()
 
-foreach(suite playbackclock cavafeed)
+foreach(suite playbackclock cavafeed systemmonitor)
     add_executable(tst_${suite} tst_${suite}.cpp)
     target_include_directories(tst_${suite} PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/..")
     target_link_libraries(tst_${suite} PRIVATE ryoku-blobs Qt6::Test Qt6::Qml Qt6::Quick)

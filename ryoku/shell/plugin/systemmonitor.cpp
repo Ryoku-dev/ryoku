@@ -555,12 +555,18 @@ struct GpuCandidate {
     bool scanout = false;
 };
 
+// The DRM class directory. Tests point RYOKU_SYSFS_DRM at a fake tree.
+QString drmClassPath() {
+    const QString path = qEnvironmentVariable("RYOKU_SYSFS_DRM");
+    return path.isEmpty() ? QStringLiteral("/sys/class/drm") : path;
+}
+
 // True when this card drives a connected and enabled output: the GPU the
 // desktop is drawn on. A laptop in Hybrid mode scans out from its integrated
 // GPU while the discrete card sits idle, and the integrated one is the reading
 // the bar wants.
 bool cardScanout(const QString& card) {
-    const QDir drm(QStringLiteral("/sys/class/drm"));
+    const QDir drm(drmClassPath());
     const QFileInfoList entries = drm.entryInfoList(QStringList{card + QStringLiteral("-*")},
                                                     QDir::Dirs | QDir::NoDotAndDotDot);
     for (const QFileInfo& entry : entries) {
@@ -588,7 +594,7 @@ bool preferred(const GpuCandidate& a, const GpuCandidate& b) {
 QVector<GpuCandidate> discoverSysfsGpus() {
     QVector<GpuCandidate> found;
     QSet<QString> seenDevices;
-    const QDir drm(QStringLiteral("/sys/class/drm"));
+    const QDir drm(drmClassPath());
     const QFileInfoList entries = drm.entryInfoList(QStringList{QStringLiteral("card*")},
                                                     QDir::Dirs | QDir::NoDotAndDotDot, QDir::Name);
     for (const QFileInfo& entry : entries) {
@@ -646,7 +652,7 @@ QVector<GpuCandidate> discoverSysfsGpus() {
 }
 
 // A resident NVML connection can hold a discrete GPU awake. Run a short
-// query for the selected, active device and cache it between samples.
+// query per active device and cache it between samples.
 constexpr qint64 NvidiaQueryIntervalAcMs = 3000;
 constexpr qint64 NvidiaQueryIntervalBatteryMs = 10000;
 constexpr qint64 NvidiaQueryIntervalIdleMs = 60000;
@@ -717,10 +723,9 @@ private:
         return NvidiaQueryIntervalBatteryMs;
     }
 
-    // One child process, hard timeout, no state kept. `-i` names the selected
-    // card, so a second NVIDIA GPU is never queried and cannot be woken. This
-    // runs on the sample worker, so a wedged card delays a sample instead of
-    // the interface.
+    // One child process, hard timeout, no state kept. `-i` names one card, so
+    // other NVIDIA GPUs are not queried by it. This runs on the sample worker,
+    // so a wedged card delays a sample instead of the interface.
     NvidiaReading query(const QString& pciAddress) const {
         QProcess process;
         process.setProgram(m_binary);
@@ -972,14 +977,16 @@ public:
         return m_slots[m_preferredIndex].name();
     }
 
-    // Every sample: one reading per bound card. Suspended cards report 0% without
-    // waking them. `onBattery` only slows the NVIDIA cadence down. Power is read
-    // for the preferred card alone, the only reading the interface shows.
-    QVector<GpuDeviceReading> sampleAll(qint64 nowMs, bool includePower, bool onBattery) {
+    // Every sample: the preferred card, or every card when `all` is set. Polling
+    // a hybrid laptop's idle dGPU keeps it from sleeping, so only a visible
+    // per-GPU view asks for all. Suspended cards report 0% without waking.
+    // Power is read for the preferred card alone, the only one shown.
+    QVector<GpuDeviceReading> sampleAll(qint64 nowMs, bool includePower, bool onBattery, bool all) {
         QVector<GpuDeviceReading> readings;
-        readings.reserve(m_slots.size());
-        for (qsizetype i = 0; i < m_slots.size(); ++i)
-            readings.append(m_slots[i].sample(nowMs, includePower && i == m_preferredIndex, onBattery));
+        for (qsizetype i = 0; i < m_slots.size(); ++i) {
+            if (all || i == m_preferredIndex)
+                readings.append(m_slots[i].sample(nowMs, includePower && i == m_preferredIndex, onBattery));
+        }
         return readings;
     }
 
@@ -1333,6 +1340,13 @@ void SystemMonitor::setIncludeVirtualNetwork(bool include) {
     m_workerWake.notify_all();
 }
 
+// Read by the worker on its next sample, so no restart and no cleared history.
+void SystemMonitor::setAllGpus(bool all) {
+    if (m_allGpus.exchange(all, std::memory_order_relaxed) == all)
+        return;
+    emit allGpusChanged();
+}
+
 void SystemMonitor::setGpu(bool enabled) {
     if (m_gpu.load(std::memory_order_relaxed) == enabled)
         return;
@@ -1530,10 +1544,11 @@ void SystemMonitor::startWorker() {
                 result.storageTotalGiB = slow.storage.totalGiB;
 
                 if (gpuEnabled && !cancelled()) {
+                    const bool allGpus = m_allGpus.load(std::memory_order_relaxed);
                     const QVector<GpuDeviceReading> gpuReadings =
-                        gpu.sampleAll(result.monotonicMs, refreshSlow, !slow.onAc);
+                        gpu.sampleAll(result.monotonicMs, refreshSlow, !slow.onAc, allGpus);
                     result.gpus.reserve(gpuReadings.size());
-                    const int preferredIndex = gpu.preferredIndex();
+                    const int preferredIndex = allGpus ? gpu.preferredIndex() : 0;
                     for (qsizetype i = 0; i < gpuReadings.size(); ++i) {
                         QVariantMap device = gpuDeviceToVariant(gpuReadings[i]);
                         device.insert(QStringLiteral("preferred"), i == preferredIndex);
