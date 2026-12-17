@@ -114,6 +114,7 @@ Requires:       rsms-inter-fonts
 Requires:       google-noto-sans-fonts
 Requires:       google-noto-serif-fonts
 Requires:       google-noto-sans-mono-fonts
+Requires:       default-fonts-other-sans
 Requires:       google-noto-sans-cjk-fonts
 Requires:       google-noto-emoji-fonts
 Requires:       tesseract

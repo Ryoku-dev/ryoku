@@ -159,7 +159,7 @@ networkmanager	NetworkManager NetworkManager-wifi	desktop	Arch networkmanager in
 nftables	nftables	desktop	
 niri	niri	desktop	
 nodejs	nodejs24	dev	
-noto-fonts	google-noto-sans-fonts google-noto-serif-fonts google-noto-sans-mono-fonts	desktop	
+noto-fonts	google-noto-sans-fonts google-noto-serif-fonts google-noto-sans-mono-fonts default-fonts-other-sans	desktop	Arch noto-fonts carries every script; default-fonts-other-sans brings Fedora's face for each
 noto-fonts-cjk	google-noto-sans-cjk-fonts	desktop	
 noto-fonts-emoji	google-noto-emoji-fonts	desktop	
 npm	nodejs24-npm	dev	
