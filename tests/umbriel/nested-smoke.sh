@@ -1,11 +1,13 @@
 #!/usr/bin/env bash
-# Nested Umbriel smoke (P1 scaffold). Opt-in on a dev box or VM with a DRM render
-# node: set RYOKU_NESTED_SMOKE=1. Renders the shipped config through the provider
-# exactly as a deploy would, validates it against the installed compositor,
-# starts a nested instance on a private socket, exercises the seam verbs
-# (including one act round-trip) and a virtual-output round-trip against it,
-# then tears it down. Skips everywhere else so CI and a normal checkout never
-# start a session, and never touches the user's live one.
+# Nested Umbriel smoke. Opt-in on a dev box or VM with a DRM render node: set
+# RYOKU_NESTED_SMOKE=1. Renders the shipped config through the provider exactly
+# as a deploy would, validates it against the installed compositor, starts a
+# headless instance on a private runtime dir and session bus, exercises the
+# seam verbs (window acts, a release bind, a virtual-output round-trip)
+# against it, then tears it down. Skips everywhere else so CI and a normal
+# checkout never start a session. It never touches the user's live one: a
+# compositor started on the live bus would point the user manager's
+# WAYLAND_DISPLAY and XDG_CURRENT_DESKTOP at itself, so that is checked too.
 set -euo pipefail
 
 [[ "${RYOKU_NESTED_SMOKE:-0}" == 1 ]] || {
@@ -14,17 +16,44 @@ set -euo pipefail
 }
 repo="$(git rev-parse --show-toplevel)"
 command -v umbriel >/dev/null 2>&1 || { echo "nested-smoke: umbriel absent; skipped"; exit 0; }
-command -v jq >/dev/null 2>&1 || { echo "nested-smoke: jq absent; skipped"; exit 0; }
+for c in jq dbus-run-session; do
+	command -v "$c" >/dev/null 2>&1 || { echo "nested-smoke: $c absent; skipped"; exit 0; }
+done
 [[ -e /dev/dri/renderD128 ]] || { echo "nested-smoke: no DRM render node; skipped"; exit 0; }
-[[ -n "${XDG_RUNTIME_DIR:-}" ]] || { echo "nested-smoke: XDG_RUNTIME_DIR unset; skipped"; exit 0; }
+
+# Re-run inside a private session bus, with no handle to a live compositor.
+if [[ -z ${RYOKU_NESTED_SMOKE_INNER:-} ]]; then
+	before=""
+	if command -v systemctl >/dev/null 2>&1; then
+		before="$(systemctl --user show-environment 2>/dev/null || true)"
+	fi
+	status=0
+	env -u WAYLAND_DISPLAY -u WAYLAND_SOCKET -u DISPLAY -u NIRI_SOCKET -u UMBRIEL_SOCKET \
+		-u HYPRLAND_INSTANCE_SIGNATURE -u DBUS_SESSION_BUS_ADDRESS RYOKU_NESTED_SMOKE_INNER=1 \
+		dbus-run-session -- bash "${BASH_SOURCE[0]}" || status=$?
+	if [[ -n $before && "$(systemctl --user show-environment 2>/dev/null || true)" != "$before" ]]; then
+		echo "nested-smoke: the user manager's environment changed during the run" >&2
+		exit 1
+	fi
+	exit "$status"
+fi
 
 run="$(mktemp -d)"
+mkdir -m 700 "$run/rt"
+export XDG_RUNTIME_DIR="$run/rt" WLR_BACKENDS=headless WLR_LIBINPUT_NO_DEVICES=1
 pid=""
 client=""
 # shellcheck disable=SC2317
 cleanup() {
 	[[ -n $client ]] && kill "$client" 2>/dev/null || true
 	[[ -n $pid ]] && kill "$pid" || true
+	# what the compositor spawned carries the private runtime dir
+	local e
+	for e in /proc/[0-9]*/environ; do
+		grep -qzx "XDG_RUNTIME_DIR=$run/rt" "$e" 2>/dev/null || continue
+		e=${e#/proc/}
+		[[ ${e%/environ} != "$$" ]] && kill "${e%/environ}" 2>/dev/null || true
+	done
 	rm -rf "$run"
 }
 trap cleanup EXIT
@@ -36,13 +65,18 @@ bin="$run/ryoku-wm-umbriel"
 # would, and require the real compositor to accept the generated dialect.
 mkdir -p "$run/xdg/umbriel"
 cp -a "$repo/ryoku/umbriel/." "$run/xdg/umbriel/"
+umbriel config validate -c "$run/xdg/umbriel/autostart.toml" --json | jq -e '.valid == true' >/dev/null ||
+	{ echo "nested-smoke: the shipped autostart.toml does not validate" >&2; exit 1; }
+# the login helpers (keyring, power, lighting) are not for a test session
+printf '[general]\nautostart = []\n' >"$run/xdg/umbriel/autostart.toml"
 for value in true false; do
 	printf '{"desktop":{"appearance":{"titleBars":%s}}}' "$value" > "$run/store.json"
 	XDG_CONFIG_HOME="$run/xdg" "$bin" apply "$run/store.json" >/dev/null
 	umbriel config validate -c "$run/xdg/umbriel/config.toml" --json |
 		jq -e '.valid == true' >/dev/null
 done
-printf '{}' > "$run/store.json"
+# a release-only custom bind, the push-to-talk shape, renders and validates
+printf '{"desktop":{"keybinds":[{"keys":"SUPER + F9","action":"exec","value":"touch %s/released","release":true}]}}' "$run" > "$run/store.json"
 XDG_CONFIG_HOME="$run/xdg" "$bin" apply "$run/store.json" >/dev/null
 umbriel config validate -c "$run/xdg/umbriel/config.toml" --json |
 	jq -e '.valid == true' >/dev/null ||
@@ -83,6 +117,8 @@ $cand
 done
 [[ -n $sock ]] || { echo "nested-smoke: compositor socket never appeared" >&2; exit 1; }
 export UMBRIEL_SOCKET="$sock"
+display=${sock##*/umbriel-}
+export WAYLAND_DISPLAY="${display%.sock}"
 
 # Output and window changes arrive asynchronously over Wayland.
 await_state() {
@@ -107,9 +143,16 @@ await_state 'any(.outputs[]?; .name == "smoke-1" and .width == 1920 and .height 
 umbriel output-destroy smoke-1
 await_state '(.outputs | length) > 0 and all(.outputs[]?; .name != "smoke-1")'
 
+if command -v wtype >/dev/null 2>&1; then
+	wtype -s 50 -M logo -P F9 -s 300
+	[[ ! -e $run/released ]] || { echo "nested-smoke: the release bind ran on the press" >&2; exit 1; }
+	wtype -p F9 -m logo
+	for _ in $(seq 30); do [[ -e $run/released ]] && break; sleep 0.1; done
+	[[ -e $run/released ]] || { echo "nested-smoke: the release bind never ran" >&2; exit 1; }
+fi
+
 if command -v weston-simple-shm >/dev/null 2>&1; then
-	display=${sock##*/umbriel-}
-	WAYLAND_DISPLAY="${display%.sock}" weston-simple-shm &
+	weston-simple-shm &
 	client=$!
 	wid=""
 	for _ in $(seq 1 50); do
@@ -121,6 +164,17 @@ if command -v weston-simple-shm >/dev/null 2>&1; then
 	"$bin" act window.focus "$wid"
 	"$bin" act window.float "$wid"
 	await_state 'any(.windows[]?; .id == $id and .floating)' --arg id "$wid"
+	"$bin" act window.setFloating "$wid" off
+	await_state 'any(.windows[]?; .id == $id and (.floating | not))' --arg id "$wid"
+	# window-toggle-fullscreen takes no window field; a bad request fails here
+	width="$("$bin" state | jq '.outputs[0].width')"
+	"$bin" act window.fullscreen "$wid"
+	await_state 'any(.windows[]?; .id == $id and .width == $w)' --arg id "$wid" --argjson w "$width"
+	"$bin" act window.fullscreen "$wid"
+	"$bin" act app.focus org.freedesktop.weston.simple-shm
+	empty="$("$bin" state | jq -r '[.workspaces[] | select(.windows == 0)][0].id')"
+	"$bin" act window.moveToWorkspaceQuiet "$wid" "$empty"
+	await_state 'any(.windows[]?; .id == $id and .workspace == $ws)' --arg id "$wid" --arg ws "$empty"
 	"$bin" act window.close "$wid"
 	await_state '(.workspaces | length) > 0 and all(.windows[]?; .id != $id)' --arg id "$wid"
 	for _ in $(seq 1 50); do
