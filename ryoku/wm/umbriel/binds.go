@@ -4,7 +4,6 @@ import (
 	"cmp"
 	"encoding/json"
 	"fmt"
-	"os"
 	"path/filepath"
 	"sort"
 	"strings"
@@ -40,12 +39,9 @@ func runBinds(args []string) error {
 		store = s
 	} else if dir := umbrielConfigDir(); dir != "" {
 		// The seam asks with no path, as on niri: read the user's store, so the
-		// Hub and Super+K see their rebinds and custom binds. None yet is empty.
-		s, err := readStore(filepath.Join(filepath.Dir(dir), "ryoku", "desktop.json"))
-		if err != nil && !os.IsNotExist(err) {
-			return err
-		}
-		if err == nil {
+		// Hub and Super+K see their rebinds and custom binds. A missing or
+		// unreadable store leaves the shipped legend, as niri and Hyprland do.
+		if s, err := readStore(filepath.Join(filepath.Dir(dir), "ryoku", "desktop.json")); err == nil {
 			store = s
 		}
 	}

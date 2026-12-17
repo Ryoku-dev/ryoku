@@ -209,6 +209,14 @@ func TestLegendReadsTheUserStoreByDefault(t *testing.T) {
 	if r := rows["custom.0"]; r.Chord != "SUPER + slash" || r.Unhonored != "" {
 		t.Fatalf("the user's custom bind is missing from the default legend: %+v", r)
 	}
+	// A store that does not parse still leaves the shipped legend, as on niri
+	// and Hyprland, not an empty Hub page and Super+K sheet.
+	if err := os.WriteFile(filepath.Join(cfg, "ryoku", "desktop.json"), []byte("{ broken"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if r := read()["window.close"]; r.Chord != "SUPER + Q" {
+		t.Fatalf("a broken store must read as the shipped chords: %+v", r)
+	}
 }
 
 // The layout cycle bind is Umbriel-only, like Hyprdrive's on Hyprland, so it
