@@ -54,6 +54,8 @@ on:
       - 'tests/release-offline-builds.sh'
       - 'tests/offline-repo-integrity.sh'
       - 'installation/iso/offline-repo.sh'
+      - 'tests/offline-image.sh'
+      - 'installation/iso/offline-image.sh'
       - 'release/packages/*/PKGBUILD'
       - 'release/gradle-offline/**'
       - 'tests/installer-session-scale.sh'
@@ -113,6 +115,8 @@ on:
       - 'tests/release-offline-builds.sh'
       - 'tests/offline-repo-integrity.sh'
       - 'installation/iso/offline-repo.sh'
+      - 'tests/offline-image.sh'
+      - 'installation/iso/offline-image.sh'
       - 'release/packages/*/PKGBUILD'
       - 'release/gradle-offline/**'
       - 'tests/installer-session-scale.sh'
@@ -212,6 +216,10 @@ jobs:
       - name: Offline repo package integrity (no truncated package ships)
         shell: bash
         run: bash tests/offline-repo-integrity.sh
+
+      - name: Prebuilt offline system image and the repo it replaces
+        shell: bash
+        run: bash tests/offline-image.sh
 
       - name: Live installer display scale (grid stays usable on every panel)
         shell: bash

@@ -1,6 +1,13 @@
 # Changelog: installation/backend/
 
 ## Unreleased
+- **The Arch offline install unpacks a prebuilt system.** The ISO now carries
+  the common system already installed (`/usr/share/ryoku/offline/image.tar`).
+  The install unpacks it, gives it a fresh machine id and package keyring, and
+  pacstrap `--needed` adds only what the machine lacks: drivers, microcode and
+  another compositor. Apps the user deselected are removed when nothing needs
+  them (`ryoku_offline_image` and `_finish` in `lib/offline.sh`). The repo check
+  accepts the package files the image replaced (`image.files`).
 - **The online desktop download no longer waits for pacstrap.** ryoget fetches
   the large base packages before pacstrap as before, then fetches the large
   desktop packages in the background while pacstrap unpacks the base; the install

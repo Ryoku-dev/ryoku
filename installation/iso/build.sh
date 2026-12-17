@@ -292,6 +292,13 @@ if [[ $PAYLOAD_MODE == offline ]]; then
   RYOKU_VARIANT="$VARIANT" \
     "$PROFILE_DIR/offline-repo.sh" "$REPO_ROOT" "$AIROOTFS/usr/share/ryoku/offline/repo" \
       "$RYOKU_ISO_REPO_URL"
+  # the common Arch system prebuilt as one tar (offline-image.sh); the installer
+  # unpacks it instead of installing its packages. RYOKU_OFFLINE_IMAGE=0 skips it.
+  if [[ $VARIANT == plain && ${RYOKU_OFFLINE_IMAGE:-1} == 1 ]]; then
+    log "Prebuilding the installed system -> /usr/share/ryoku/offline/image.tar"
+    image=(env RYOKU_IMAGE_WORK="$STAGE_DIR" "$PROFILE_DIR/offline-image.sh" "$REPO_ROOT" "$AIROOTFS/usr/share/ryoku/offline/repo")
+    if [[ $EUID -eq 0 ]]; then "${image[@]}"; else sudo "${image[@]}"; fi
+  fi
 else
   log "Network installation: skipping the offline package repository"
   if [[ $VARIANT == universal ]]; then

@@ -225,7 +225,7 @@ grep -qF "Server = file://$baked" "$written" || fail "the in-chroot offline conf
 # (its online branch is free to use the target's own config).
 while IFS= read -r line; do
   fail "installation/backend/lib/offline.sh installs in the chroot with an unrestricted pacman: $line"
-done < <(grep -nE '^[^#]*arch-chroot /mnt pacman' "$root/installation/backend/lib/offline.sh" | grep -v -- '--config' || true)
+done < <(grep -nE '^[^#]*arch-chroot /mnt pacman([[:space:]]|$)' "$root/installation/backend/lib/offline.sh" | grep -v -- '--config' || true)
 grep -qE 'ryoku_offline_pacman -S .*"\$\{pkgs\[@\]\}"' "$root/installation/backend/lib/deploy.sh" \
   || fail "deploy.sh's offline branch does not install the desktop set through ryoku_offline_pacman"
 

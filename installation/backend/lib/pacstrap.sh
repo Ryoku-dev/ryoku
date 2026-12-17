@@ -206,6 +206,7 @@ ryoku_pacstrap() {
   ryoku_online_prepare
   log 'installing %d packages (profile=%s)' "${#base_packages[@]}" "$RYOKU_PROFILE"
   ryoku_pacstrap_install "${base_packages[@]}"
+  if declare -f ryoku_offline_image_finish >/dev/null; then ryoku_offline_image_finish; fi
 
   log "writing /etc/fstab"
   run_sh "genfstab -U /mnt >> /mnt/etc/fstab"
@@ -245,7 +246,8 @@ ryoku_pacstrap_install() {
   fi
   local flog
   flog=$(mktemp) || flog=/dev/null
-  if run pacstrap "${pconf[@]}" -K /mnt --noconfirm "${hooks[@]}" "${pkgs[@]}" 2>&1 | tee -- "$flog"; then
+  # --needed: over a prebuilt image (lib/offline.sh) only the missing packages install
+  if run pacstrap "${pconf[@]}" -K /mnt --noconfirm "${hooks[@]}" --needed "${pkgs[@]}" 2>&1 | tee -- "$flog"; then
     [[ $flog == /dev/null ]] || rm -f -- "$flog"
     return 0
   fi
