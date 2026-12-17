@@ -148,22 +148,24 @@ run_pacstrap() {
   rm -rf "$d"
 }
 
-# fails the first plain attempt, succeeds once --needed is passed.
-stub_once='pacstrap() { echo "$*" >>"$CALLS"; for a in "$@"; do [[ $a == --needed ]] && return 0; done; return 1; }'
+# fails the first attempt, succeeds on the retry. Every call passes --needed
+# (a prebuilt image may already hold the packages), so --overwrite marks the retry.
+stub_once='pacstrap() { echo "$*" >>"$CALLS"; for a in "$@"; do [[ $a == --overwrite ]] && return 0; done; return 1; }'
 # always fails, emitting a pacman-style "failed retrieving file" line to stderr.
 stub_fail=$'pacstrap() { echo "$*" >>"$CALLS"; echo "error: failed retrieving file \047core.db\047 from t2low.example : Operation too slow" >&2; return 1; }'
 
-# --- one failure -> exactly one --needed retry, then success ------------------
+# --- one failure -> exactly one retry, then success ---------------------------
 run_pacstrap "$stub_once"
-[[ $prc -eq 0 ]] || fail "pacstrap should have recovered on the --needed retry (rc=$prc)"
+[[ $prc -eq 0 ]] || fail "pacstrap should have recovered on the retry (rc=$prc)"
 [[ $(grep -c . <<<"$calls") -eq 2 ]] || fail "expected exactly two pacstrap invocations, got: [$calls]"
-[[ $(grep -c -- '--needed' <<<"$calls") -eq 1 ]] || fail "expected exactly one --needed retry, got: [$calls]"
+[[ $(grep -c -- '--needed' <<<"$calls") -eq 2 ]] || fail "every pacstrap call must pass --needed, got: [$calls]"
+[[ $(grep -c -- '--overwrite' <<<"$calls") -eq 1 ]] || fail "expected exactly one --overwrite retry, got: [$calls]"
 grep -qF 'next mirror tier' <<<"$pout" || fail "did not announce the tier fallback before the retry"
 
 # --- both attempts fail -> abort with an actionable, tier-listing message -----
 run_pacstrap "$stub_fail"
 [[ $prc -ne 0 ]] || fail "a double pacstrap failure must abort the install"
-[[ $(grep -c -- '--needed' <<<"$calls") -eq 1 ]] || fail "double failure should still retry exactly once with --needed"
+[[ $(grep -c -- '--overwrite' <<<"$calls") -eq 1 ]] || fail "double failure should still retry exactly once"
 grep -qF 'tier 1 (reflector)' <<<"$pout" || fail "final message did not list tier 1"
 grep -qF 'tier 2 (mirror-status API)' <<<"$pout" || fail "final message did not list the tier-2 fallback"
 grep -qF 'Last mirror error' <<<"$pout" || fail "final message did not extract the failing mirror URL"
@@ -218,11 +220,12 @@ run_pacstrap_offline() {
 # a pacstrap that always fails with a pacman-style file-conflict (no owner form).
 stub_conflict=$'pacstrap() { echo "$*" >>"$CALLS"; echo "error: failed to commit transaction (conflicting files)" >&2; echo "default-cursors: /usr/share/icons/default/index.theme exists in filesystem" >&2; return 1; }'
 
-# --- offline failure: retry once with --needed, surface the REAL error, and
+# --- offline failure: retry once, surface the REAL error, and
 #     never run the mirror fallback or blame the mirror tiers ------------------
 run_pacstrap_offline "$stub_conflict"
 [[ $oprc -ne 0 ]] || fail "an offline pacstrap file conflict must abort the install"
-[[ $(grep -c -- '--needed' <<<"$ocalls") -eq 1 ]] || fail "offline path should retry exactly once with --needed, got: [$ocalls]"
+[[ $(grep -c . <<<"$ocalls") -eq 2 ]] || fail "offline path should retry exactly once, got: [$ocalls]"
+[[ $(grep -c -- '--needed' <<<"$ocalls") -eq 2 ]] || fail "every offline pacstrap call must pass --needed, got: [$ocalls]"
 grep -qF 'MIRROR-FALLBACK-RAN' <<<"$opout" && fail "offline path must not run the mirror-tier fallback"
 grep -qF 'across mirror tiers' <<<"$opout" && fail "offline failure must not blame the mirror tiers"
 grep -qF 'next mirror tier' <<<"$opout" && fail "offline failure must not announce a mirror-tier drop"
@@ -281,11 +284,11 @@ run_online_prepare
 [[ $nrc -eq 0 ]] || fail "online prepare failed: $nout"
 grep -qx '\[core\]' <<<"$nconf" && grep -qx '\[extra\]' <<<"$nconf" || fail "online conf lost the live [core]/[extra]"
 grep -qx 'ParallelDownloads = 5' <<<"$nconf" || fail "online conf lost the live [options] (mirror tuning)"
-grep -A1 -x '\[multilib\]' <<<"$nconf" | grep -qx 'Include = /etc/pacman.d/mirrorlist' \
+grep -A1 -x '\[multilib\]' <<<"$nconf" | grep -x 'Include = /etc/pacman.d/mirrorlist' >/dev/null \
   || fail "online conf has no [multilib] on the live mirrorlist: $nconf"
 [[ $(grep -oE '^\[[^]]+\]' <<<"$nconf" | tail -n1) == '[ryoku]' ]] || fail "[ryoku] is not the last repository: $nconf"
-grep -A2 -x '\[ryoku\]' <<<"$nconf" | grep -qx 'SigLevel = Required' || fail "[ryoku] is not SigLevel = Required"
-grep -A2 -x '\[ryoku\]' <<<"$nconf" | grep -qxF 'Server = https://repo.ryoku.dev/stable/$arch' \
+grep -A2 -x '\[ryoku\]' <<<"$nconf" | grep -x 'SigLevel = Required' >/dev/null || fail "[ryoku] is not SigLevel = Required"
+grep -A2 -x '\[ryoku\]' <<<"$nconf" | grep -xF 'Server = https://repo.ryoku.dev/stable/$arch' >/dev/null \
   || fail "[ryoku] does not use the release server"
 grep -qx '\[cachyos\]' <<<"$nconf" && fail "plain online conf gained [cachyos]"
 [[ $nexp == "$nd/online.conf" ]] || fail "RYOKU_PACMAN_CONF does not point pacstrap at the online conf (got '$nexp')"
@@ -296,8 +299,8 @@ rm -rf "$nd"
 
 # --- test overrides of the [ryoku] source reach the online conf too -----------
 run_online_prepare 'RYOKU_REPO_SERVER="http://10.0.2.2:8710/\$arch" RYOKU_REPO_SIGLEVEL=Never'
-grep -A2 -x '\[ryoku\]' <<<"$nconf" | grep -qxF 'Server = http://10.0.2.2:8710/$arch' || fail "RYOKU_REPO_SERVER ignored"
-grep -A2 -x '\[ryoku\]' <<<"$nconf" | grep -qx 'SigLevel = Never' || fail "RYOKU_REPO_SIGLEVEL ignored"
+grep -A2 -x '\[ryoku\]' <<<"$nconf" | grep -xF 'Server = http://10.0.2.2:8710/$arch' >/dev/null || fail "RYOKU_REPO_SERVER ignored"
+grep -A2 -x '\[ryoku\]' <<<"$nconf" | grep -x 'SigLevel = Never' >/dev/null || fail "RYOKU_REPO_SIGLEVEL ignored"
 rm -rf "$nd"
 
 # Live reachability, pacstrap and target configuration must agree on the channel.
@@ -329,7 +332,7 @@ run_online_prepare 'RYOKU_VARIANT=cachyos'
 [[ $nrc -eq 0 ]] || fail "cachyos online prepare failed: $nout"
 [[ $(grep -oE '^\[[^]]+\]' <<<"$nconf" | grep -vx '\[options\]' | head -n1) == '[cachyos]' ]] \
   || fail "[cachyos] is not above [core]: $nconf"
-grep -A1 -x '\[cachyos\]' <<<"$nconf" | grep -qx "Include = $nd/cachyos-mirrorlist" || fail "[cachyos] not on the CachyOS mirrorlist"
+grep -A1 -x '\[cachyos\]' <<<"$nconf" | grep -x "Include = $nd/cachyos-mirrorlist" >/dev/null || fail "[cachyos] not on the CachyOS mirrorlist"
 rm -rf "$nd"
 run_online_prepare 'RYOKU_VARIANT=cachyos; rm -f "$D/cachyos-mirrorlist"'
 [[ $nrc -ne 0 ]] || fail "cachyos online prepare must stop without a CachyOS mirrorlist"
@@ -410,7 +413,7 @@ run_target_conf "$stock"
 [[ $trc -eq 0 ]] || fail "target conf failed: $tout"
 [[ $(sections "$tconf") == '[options] [core] [extra] [multilib] [ryoku] ' ]] \
   || fail "target repos not [multilib] then [ryoku]: $(sections "$tconf")"
-grep -A1 -x '\[multilib\]' <<<"$tconf" | grep -qx 'Include = /etc/pacman.d/mirrorlist' || fail "[multilib] not on the mirrorlist"
+grep -A1 -x '\[multilib\]' <<<"$tconf" | grep -x 'Include = /etc/pacman.d/mirrorlist' >/dev/null || fail "[multilib] not on the mirrorlist"
 grep -qx '#\[multilib\]' <<<"$tconf" || fail "the stock commented block was rewritten"
 
 # --- CachyOS's conf already enables [multilib]: not doubled -------------------
