@@ -19,6 +19,9 @@ ignore_files:
   # the typing test's word lists are frequency dictionaries of English, not prose
   # we write, so a common word in them is data.
   - ryoku/shell/quickshell/shell/modules/kit/sections/typing/assets/languages/**
+  # pages the downloader tests replay, saved as the sites served them: their
+  # field names (Pinterest's is_whitelisted_*) are the sites' API, not ours.
+  - ryoku/shell/ryoget/internal/media/services/testdata/**
 
 # `blacklist` is the exact modprobe.d directive Ryoku writes and greps for to keep
 # nouveau from racing the NVIDIA driver (system/hardware/drivers/*, the doctor's
