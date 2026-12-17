@@ -197,7 +197,7 @@ prowl-engine	prowl-engine	optional	repo=ryoku
 python	python3	desktop,dev	
 python-dbus	python3-dbus	optional	
 python-gobject	python3-gobject	desktop,optional	
-python-opencv	python3-opencv	optional	
+python-opencv	libopencv-python3	optional	
 python-pillow	python3-Pillow	optional	
 python-pip	python3-pip	dev	
 python-pipx	python3-pipx	dev	
