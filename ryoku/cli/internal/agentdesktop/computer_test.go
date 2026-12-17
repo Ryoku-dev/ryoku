@@ -415,7 +415,8 @@ func TestJevLocatePrefersTheNamedLabel(t *testing.T) {
 		t.Errorf("spot %+v, %v", spot, err)
 	}
 	for what, want := range map[string]string{"the blue Post button": "Post", `the button that says "Save as"`: "Save as",
-		"Log Out": "Log Out", "the text box for writing the post": "", "the search field": ""} {
+		"Log Out": "Log Out", "the text box for writing the post": "", "the search field": "",
+		"1991 in the sentence describing the announcement": "1991", "version 0.02 in the first official version sentence": "0.02"} {
 		if got := labelOf(what); got != want {
 			t.Errorf("labelOf(%q) = %q, want %q", what, got, want)
 		}

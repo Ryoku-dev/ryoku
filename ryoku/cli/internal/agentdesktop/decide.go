@@ -304,14 +304,15 @@ func jevBoxRequest(shot []byte, what, label string) map[string]any {
 var quotedLabel = regexp.MustCompile(`["“'‘]([^"”'’]+)["”'’]`)
 
 // labelOf is the text a description says is written on the thing: quoted,
-// or its capitalised words ("the blue Post button" names "Post").
+// or its capitalised words and numbers ("the blue Post button" names "Post",
+// "1991 in the History section" names "1991").
 func labelOf(what string) string {
 	if m := quotedLabel.FindStringSubmatch(what); m != nil {
 		return strings.TrimSpace(m[1])
 	}
 	var named []string
 	for _, word := range strings.Fields(what) {
-		if r := []rune(word); unicode.IsUpper(r[0]) {
+		if r := []rune(word); unicode.IsUpper(r[0]) || unicode.IsDigit(r[0]) {
 			named = append(named, strings.Trim(word, ".,:;!?"))
 		} else if len(named) > 0 {
 			break
