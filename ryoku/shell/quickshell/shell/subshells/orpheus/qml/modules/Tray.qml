@@ -65,13 +65,14 @@ Item {
         scene.toggleCard("tray", anchor, { overflow: true });
     }
 
+    // Pin controls belong to the collapsed tray. Without it a right-click opens
+    // the app's own menu, as it always did.
     function openIconActions(item, anchor) {
         if (!item || !item.service)
             return;
-        scene.toggleCard("tray", anchor, {
-            actions: true,
-            item: item.service
-        });
+        scene.toggleCard("tray", anchor, collapse
+            ? { actions: true, item: item.service }
+            : { item: item.service });
     }
 
     BusListModel {
@@ -93,7 +94,7 @@ Item {
             id: hostButton
 
             visible: root.present && root.collapse
-            width: visible ? K.Style.barIcon : 0
+            width: K.Style.barIcon
             height: K.Style.barH
             scale: hostPress.pressScale
 
@@ -127,7 +128,7 @@ Item {
                 required property int index
 
                 visible: root.showOnBar(trayItem.modelData, trayItem.index)
-                width: visible ? K.Style.barIcon : 0
+                width: K.Style.barIcon
                 height: K.Style.barH
                 scale: itemPress.pressScale
 
@@ -187,7 +188,7 @@ Item {
 
             K.Hint {
                 target: overflowButton
-                text: "More tray items"
+                text: I18n.tr("More tray items")
                 shown: overflowPress.hovered
             }
         }

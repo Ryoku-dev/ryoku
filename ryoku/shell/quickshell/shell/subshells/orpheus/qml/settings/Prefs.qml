@@ -151,7 +151,7 @@ Singleton {
             sysmonItems: ["cpu", "mem", "temp"],
             actions: ["launcher", "capture", "clipboard"],
             logoAction: "settings",
-            trayCollapse: true,
+            trayCollapse: false,
             trayPinned: [],
             trayLimit: 6,
             statusItems: ["wifi", "bluetooth", "volume", "mic"],
@@ -215,7 +215,7 @@ Singleton {
             ["launcher", "capture", "clipboard"]);
         case "logoAction": return choice(value,
             ["settings", "launcher", "ask", "overview", "clipboard", "capture", "wallpaper", "hub"], "settings");
-        case "trayCollapse": return flag(value, true);
+        case "trayCollapse": return flag(value, false);
         case "trayPinned": {
             const copy = clone(value);
             const source = Array.isArray(copy) ? copy : [];

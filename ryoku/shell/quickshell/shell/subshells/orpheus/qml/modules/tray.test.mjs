@@ -32,3 +32,17 @@ test("display names fall back to the translated tray label", () => {
         "StatusNotifierItem 1");
     assert.equal(displayName({ id: "org.kde.spotify_client", title: "" }, "Tray app"), "spotify client");
 });
+
+test("Electron apps sharing a chrome_status_icon id keep separate pins", () => {
+    const discord = { id: "chrome_status_icon_1", service: ":1.50/StatusNotifierItem",
+        tooltip: { title: "Discord" } };
+    const slack = { id: "chrome_status_icon_1", service: ":1.51/StatusNotifierItem",
+        tooltip: { title: "Slack" } };
+    assert.notEqual(key(discord), key(slack));
+    const pinned = nextPinned(discord, []);
+    assert.equal(isPinned(discord, pinned), true);
+    assert.equal(isPinned(slack, pinned), false);
+    const restarted = { ...discord, service: ":1.90/StatusNotifierItem" };
+    assert.equal(isPinned(restarted, pinned), true);
+    assert.equal(key({ id: "chrome_status_icon_2", title: "Signal" }), "chrome_status_icon_2:Signal");
+});

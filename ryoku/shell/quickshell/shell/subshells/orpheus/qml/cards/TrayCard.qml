@@ -74,7 +74,7 @@ K.Sheet {
         if (!item)
             return "";
         const text = String(item.tooltip && item.tooltip.description || "").trim();
-        return text || (item.status === "NeedsAttention" ? "Needs attention" : "");
+        return text || (item.status === "NeedsAttention" ? I18n.tr("Needs attention") : "");
     }
 
     function iconSource(item) {
@@ -203,8 +203,6 @@ K.Sheet {
         if (!TrayPins.key(item))
             return;
         S.Prefs.set("trayPinned", TrayPins.nextPinned(item, S.Prefs.trayPinned || []));
-        if (!S.Prefs.trayCollapse)
-            S.Prefs.set("trayCollapse", true);
     }
 
     function syncArgs() {
@@ -421,7 +419,8 @@ K.Sheet {
                     Column {
                         anchors.left: overflowIcon.right
                         anchors.leftMargin: K.Style.s3
-                        anchors.right: overflowPin.left
+                        anchors.right: root.trayCollapse ? overflowPin.left
+                            : overflowChevron.left
                         anchors.rightMargin: K.Style.s2
                         anchors.verticalCenter: parent.verticalCenter
                         spacing: K.Style.s1
@@ -443,6 +442,7 @@ K.Sheet {
 
                     Item {
                         id: overflowPin
+                        visible: root.trayCollapse
                         z: 1
                         anchors.right: overflowChevron.visible ? overflowChevron.left
                             : parent.right
