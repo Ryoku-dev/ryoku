@@ -26,6 +26,8 @@ func TestHostAllowlist(t *testing.T) {
 		{"moewalls", "https://wsrv.nl/?url=x"},
 		{"motionbgs", "https://motionbgs.com/dl/4k/1/"},
 		{"ryostore", "https://raw.githubusercontent.com/ryoku-dev/ryostore/main/x.mp4"},
+		{"ryostore", "https://github.com/ryoku-dev/ryostore/releases/download/livewalls/x.mp4"},
+		{"ryostore", "https://release-assets.githubusercontent.com/github-production-release-asset/1/x"},
 		{"repos", "https://api.github.com/repos/o/r"},
 		{"repos", "https://media.githubusercontent.com/media/o/r/main/x.mp4"},
 	}
@@ -46,6 +48,8 @@ func TestHostAllowlist(t *testing.T) {
 		{"moewalls", "https://motionbgs.com/x"},
 		{"motionbgs", "https://moewalls.com/x"},
 		{"ryostore", "https://example.com/x"},
+		{"ryostore", "https://github.com/evil/repo/releases/download/x/y.mp4"},
+		{"ryostore", "https://github.com/ryoku-dev/ryostore/archive/main.zip"},
 	}
 	for _, c := range deny {
 		if err := requireSource(c.source, c.url); err == nil {

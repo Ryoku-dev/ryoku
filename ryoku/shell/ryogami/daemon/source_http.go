@@ -130,6 +130,11 @@ func requireSource(source, raw string) error {
 	if err != nil {
 		return err
 	}
+	// The live wallpaper videos are the catalogue's own release assets.
+	if source == "ryostore" && strings.EqualFold(u.Hostname(), "github.com") &&
+		strings.HasPrefix(strings.ToLower(u.Path), "/ryoku-dev/ryostore/releases/download/") {
+		return nil
+	}
 	if !hostAllowed(source, u.Hostname()) {
 		return fmt.Errorf("blocked non-%s host: %s", source, u.Hostname())
 	}
