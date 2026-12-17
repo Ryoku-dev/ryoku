@@ -86,8 +86,12 @@ session bus (`tests/umbriel/agent-computer-use.sh`, opt-in with
   floating state and toggles only on a change. `window.moveToWorkspaceQuiet`
   focuses the window for `window-move-to-workspace-silent`, which acts on the
   focused window only, then gives focus back to the window that had it, or the
-  workspace when it held none. `window.fullscreen` focuses the window, then
-  sends the bare `window-toggle-fullscreen`: 1.1.0 rejects a window field.
+  workspace when it held none. `window.fullscreen` switches to the window's
+  workspace, focuses the window, then sends the bare `window-toggle-fullscreen`:
+  1.1.0 rejects a window field, and the toggle acts on the focused output,
+  which `window-focus` alone does not move.
+- The keyboard's window is the one the `windows` query marks `active`. Its
+  `focused` flag is each workspace's remembered window, true on several at once.
 - `releaseBinds` is claimed: a custom shortcut saved with release renders as
   `{ release = "<action>" }`, so push to talk runs as the keys are let go.
 - A new virtual keyboard can lose its first keys: Umbriel 1.1.0 dropped about
@@ -252,6 +256,7 @@ journal before committing.
 | Agent keys lost from a new virtual keyboard (wtype and `ryoku agent eis`) | fixed with a keymap settle, nested checks |
 | Programs Umbriel starts itself (keybind spawns) get no `LIBEI_SOCKET` | fixed for terminals and apps through `ryoku-app`, test and nested check |
 | Session helpers (keyring, welcome tour, night light) never ran | fixed in `autostart.toml`, parity test |
+| With two displays, `window.fullscreen` hit the other display's window, and "this window" or the quiet move's focus return could pick a window on a hidden workspace | fixed: the provider reads `active`, act and state tests, nested two-display check |
 
 The refresh, adaptive sync, TOML, wrong-type, IPC, keybind, rebind-collision
 and rebind-seed rows are faults in the port and are addressed here. The slow Hub is an open observation that

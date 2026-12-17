@@ -39,12 +39,7 @@ func runAct(args []string) error {
 		if len(rest) < 1 {
 			return fmt.Errorf("window.fullscreen: missing window id")
 		}
-		// window-toggle-fullscreen takes no selector (1.1.0 rejects a window
-		// field), so the target is focused first, as for the workspace moves.
-		if err := action("window-focus", windowField(rest[0])); err != nil {
-			return err
-		}
-		return action("window-toggle-fullscreen", nil)
+		return fullscreen(rest[0])
 
 	case wm.ActionWindowSetFloating:
 		if len(rest) != 2 || (rest[1] != "on" && rest[1] != "off") {
@@ -554,6 +549,32 @@ func listWindows() ([]uWindow, error) {
 	var wins []uWindow
 	err = json.Unmarshal(raw, &wins)
 	return wins, err
+}
+
+// fullscreen toggles one window. window-toggle-fullscreen takes no selector
+// (1.1.0 rejects a window field) and acts on the focused output, which
+// window-focus does not move, so the window's workspace is switched to first.
+func fullscreen(id string) error {
+	wins, err := listWindows()
+	if err != nil {
+		return err
+	}
+	for _, w := range wins {
+		if w.ID != id || w.Workspace == "" {
+			continue
+		}
+		ws, err := workspaceRef(w.Workspace)
+		if err != nil {
+			return fmt.Errorf("window.fullscreen: %w", err)
+		}
+		if err := action("workspace-switch", workspaceField(ws)); err != nil {
+			return err
+		}
+	}
+	if err := action("window-focus", windowField(id)); err != nil {
+		return err
+	}
+	return action("window-toggle-fullscreen", nil)
 }
 
 // setFloating is explicit where window-toggle-floating is not: the toggle is

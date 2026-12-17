@@ -7,6 +7,9 @@
   offered, and the launcher's frosted card and the Stage Editor's keyboard
   grab are on. Kit's command list no longer marks shared commands as "Only on
   Hyprland, Niri".
+- **Umbriel with two displays: agents act on the window they name.** Full
+  screen no longer hits the window on the other display, and "this window"
+  or a quiet move no longer reaches a window on a workspace you left.
 - **Umbriel runs the login helpers.** The keyring default, night light
   restore, snapshot restore offer, welcome tour and the other per-login
   helpers now start there too, and stay when you add your own autostart

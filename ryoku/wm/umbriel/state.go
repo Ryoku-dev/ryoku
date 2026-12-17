@@ -64,7 +64,9 @@ type uWindow struct {
 	W         int    `json:"w"`
 	H         int    `json:"h"`
 	Floating  bool   `json:"floating"`
-	Focused   bool   `json:"focused"`
+	// Focused is the window holding the keyboard: Umbriel's "active". Its
+	// "focused" is each workspace's remembered window, true on several at once.
+	Focused bool `json:"active"`
 }
 
 type uState struct {

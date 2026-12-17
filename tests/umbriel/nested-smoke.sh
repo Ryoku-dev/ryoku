@@ -175,6 +175,39 @@ if command -v weston-simple-shm >/dev/null 2>&1; then
 	empty="$("$bin" state | jq -r '[.workspaces[] | select(.windows == 0)][0].id')"
 	"$bin" act window.moveToWorkspaceQuiet "$wid" "$empty"
 	await_state 'any(.windows[]?; .id == $id and .workspace == $ws)' --arg id "$wid" --arg ws "$empty"
+	# A second display. window-focus moves the keyboard but not the focused
+	# output the bare toggle acts on, and Umbriel marks every workspace's
+	# remembered window "focused": the acts must still hit the window named
+	# and leave the keyboard where the user had it.
+	weston-simple-shm &
+	client2=$!
+	wid2=""
+	for _ in $(seq 1 50); do
+		wid2=$("$bin" state | jq -r --argjson pid "$client2" '.windows[]? | select(.pid == $pid) | .id')
+		[[ -n $wid2 ]] && break
+		sleep 0.1
+	done
+	[[ -n $wid2 ]] || { echo "nested-smoke: missing second test window" >&2; exit 1; }
+	umbriel output-create smoke-2 800x600@60
+	await_state 'any(.outputs[]?; .name == "smoke-2")'
+	ws2="$("$bin" state | jq -r '.workspaces[] | select(.output == "smoke-2" and .active) | .id')"
+	"$bin" act window.focus "$wid2"
+	"$bin" act window.moveToWorkspaceQuiet "$wid" "$ws2"
+	await_state 'any(.windows[]?; .id == $id and .workspace == $ws)' --arg id "$wid" --arg ws "$ws2"
+	await_state '[.windows[] | select(.focusOrder == 0) | .id] == [$id]' --arg id "$wid2"
+	width2="$("$bin" state | jq --arg id "$wid2" '.windows[] | select(.id == $id) | .width')"
+	"$bin" act window.fullscreen "$wid"
+	await_state 'any(.windows[]?; .id == $id and .width == 800)' --arg id "$wid"
+	await_state 'any(.windows[]?; .id == $id and .width == $w)' --arg id "$wid2" --argjson w "$width2"
+	"$bin" act window.fullscreen "$wid"
+	"$bin" act window.focus "$wid2"
+	"$bin" act window.moveToWorkspaceQuiet "$wid" "$empty"
+	await_state 'any(.windows[]?; .id == $id and .workspace == $ws)' --arg id "$wid" --arg ws "$empty"
+	await_state '[.windows[] | select(.focusOrder == 0) | .id] == [$id]' --arg id "$wid2"
+	kill "$client2" 2>/dev/null || true
+	umbriel output-destroy smoke-2
+	await_state 'all(.outputs[]?; .name != "smoke-2")'
+
 	"$bin" act window.close "$wid"
 	await_state '(.workspaces | length) > 0 and all(.windows[]?; .id != $id)' --arg id "$wid"
 	for _ in $(seq 1 50); do

@@ -2,6 +2,7 @@ package main
 
 import (
 	"encoding/json"
+	"slices"
 	"testing"
 )
 
@@ -32,6 +33,28 @@ func TestStateMarksOnlyTheFocusedWindowMostRecent(t *testing.T) {
 	}
 	if got := outputsOf(s, true)[0].ActiveWorkspace; got != "2" {
 		t.Fatalf("active workspace = %q, want the one the workspace list marks active", got)
+	}
+}
+
+// Umbriel 1.1.0 marks each workspace's remembered window "focused", so a
+// windows reply has several; only "active" is the keyboard's window. Reading
+// "focused" gave "close this window" a window on a workspace the user had left.
+func TestStateReadsTheKeyboardWindowAsFocused(t *testing.T) {
+	var wins []uWindow
+	raw := `[{"id":"a","workspace":"ws-4","focused":true,"active":false},
+		{"id":"b","workspace":"ws-1","focused":true,"active":true},
+		{"id":"c","workspace":"ws-1","focused":false,"active":false}]`
+	if err := json.Unmarshal([]byte(raw), &wins); err != nil {
+		t.Fatal(err)
+	}
+	var zero []string
+	for _, w := range windowsOf(uState{Windows: wins}) {
+		if w.FocusOrder == 0 {
+			zero = append(zero, w.ID)
+		}
+	}
+	if !slices.Equal(zero, []string{"b"}) {
+		t.Fatalf("windows read as focused: %v, want only b", zero)
 	}
 }
 
