@@ -17,6 +17,7 @@ build)
 	cd "$RYOKU_SRC/ryoku/shell/ryogami/daemon"
 	CGO_ENABLED=0 go build -trimpath -mod=vendor -o "$RYOKU_BUILD_DIR/ryogami" .
 	"$RYOKU_SRC/ryoku/shell/livewall/build.sh" "$RYOKU_BUILD_DIR/ryogami-live"
+	"$RYOKU_SRC/ryoku/shell/ryogami/web/build.sh" "$RYOKU_BUILD_DIR/ryogami-web"
 	RYOGAMI_PICKER_BUILD="$RYOKU_BUILD_DIR/picker-build" \
 		"$RYOKU_SRC/ryoku/shell/ryogami/picker/build.sh" "$RYOKU_BUILD_DIR/qml"
 	;;
@@ -29,6 +30,7 @@ install)
 	esac
 	install -Dm755 "$RYOKU_BUILD_DIR/ryogami" "$destdir/usr/bin/ryogami"
 	install -Dm755 "$RYOKU_BUILD_DIR/ryogami-live" "$destdir/usr/bin/ryogami-live"
+	install -Dm755 "$RYOKU_BUILD_DIR/ryogami-web" "$destdir/usr/bin/ryogami-web"
 	if [ "$init" = systemd ]; then
 		install -Dm644 "$RYOKU_SRC/ryoku/shell/systemd/user/ryogami.service" \
 			"$destdir/usr/lib/systemd/user/ryogami.service"

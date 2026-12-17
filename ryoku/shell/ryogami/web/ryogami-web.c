@@ -1,0 +1,529 @@
+/*
+ * ryogami-web: a WebKitGTK layer-shell host for Wallpaper Engine Web
+ * wallpapers. One process owns all web outputs on the session, sharing one
+ * WebKitWebContext (and therefore one WebKitNetworkProcess). Each output has
+ * its own GtkWindow/WebKitWebView (and its own WebKitWebProcess).
+ *
+ * Stdin is line based:
+ *   V<output>\t<url>\t<fit>\t<x>\t<y>\t<width>\t<height>\t<scale>\t<model>
+ *       create or replace an output's view
+ *   R<output>
+ *       destroy an output's view
+ *   P<output>\t<json>
+ *       deliver applyUserProperties/applyGeneralProperties payload to one view
+ *   A<json>
+ *       deliver a stereo audio spectrum frame to every view
+ */
+#include <gtk/gtk.h>
+#include <webkit2/webkit2.h>
+#include <gtk-layer-shell.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+
+typedef struct {
+    GtkWidget *window;
+    WebKitWebView *view;
+    gboolean loaded;
+    gboolean closing;
+    gchar *last_props;
+    gchar *pending_audio;
+    GdkMonitor *monitor;
+    gchar *url;
+    gchar *output;
+    gchar *fit;
+    gchar *model;
+    int x;
+    int y;
+    int width;
+    int height;
+    double view_scale;
+    guint recreate_source;
+    int crashes;
+    gint64 last_crash_us;
+} WebView;
+
+typedef struct {
+    gchar *line;
+} StdinLine;
+
+static GHashTable *views = NULL;
+
+static void eval_done(GObject *object, GAsyncResult *result, gpointer data);
+
+static void apply_properties(WebView *state, const gchar *json)
+{
+    if (!state || state->closing || !json || !*json)
+        return;
+    if (state->last_props != json) {
+        g_free(state->last_props);
+        state->last_props = g_strdup(json);
+    }
+    if (!state->loaded)
+        return;
+    gchar *script = g_strdup_printf(
+        "(function(f){try{var l=window.wallpaperPropertyListener;if(l&&typeof l.applyUserProperties==='function'&&f.properties)l.applyUserProperties(f.properties);if(l&&typeof l.applyGeneralProperties==='function'&&f.general)l.applyGeneralProperties(f.general);}catch(e){console.error('ryogami-web properties: '+e);}})(%s);",
+        json);
+    webkit_web_view_evaluate_javascript(state->view, script, -1, NULL, NULL, NULL, eval_done, NULL);
+    g_free(script);
+}
+
+static void apply_audio(WebView *state, const gchar *json)
+{
+    if (!state || state->closing || !json || !*json)
+        return;
+    if (!state->loaded) {
+        g_free(state->pending_audio);
+        state->pending_audio = g_strdup(json);
+        return;
+    }
+    gchar *script = g_strdup_printf(
+        "(function(a){window.__ryogamiAudioFrame=a;try{if(typeof window.__ryogamiAudioListener==='function')window.__ryogamiAudioListener(a);}catch(e){console.error('ryogami-web audio: '+e);}})(%s);",
+        json);
+    webkit_web_view_evaluate_javascript(state->view, script, -1, NULL, NULL, NULL, eval_done, NULL);
+    g_free(script);
+}
+
+static void broadcast_properties(const gchar *json)
+{
+    if (!views || !json || !*json)
+        return;
+    GHashTableIter iter;
+    gpointer value;
+    g_hash_table_iter_init(&iter, views);
+    while (g_hash_table_iter_next(&iter, NULL, &value))
+        apply_properties(value, json);
+}
+
+static void broadcast_audio(const gchar *json)
+{
+    if (!views || !json || !*json)
+        return;
+    GHashTableIter iter;
+    gpointer value;
+    g_hash_table_iter_init(&iter, views);
+    while (g_hash_table_iter_next(&iter, NULL, &value))
+        apply_audio(value, json);
+}
+
+static void destroy_view(WebView *state)
+{
+    if (!state)
+        return;
+    state->closing = TRUE;
+    if (state->recreate_source) {
+        g_source_remove(state->recreate_source);
+        state->recreate_source = 0;
+    }
+    if (views && g_hash_table_lookup(views, state->output) == state)
+        g_hash_table_remove(views, state->output);
+    if (state->view) {
+        g_signal_handlers_disconnect_by_data(state->view, state);
+        state->view = NULL;
+    }
+    if (state->window) {
+        gtk_widget_destroy(state->window);
+        state->window = NULL;
+    }
+    g_free(state->last_props);
+    g_free(state->pending_audio);
+    g_free(state->url);
+    g_free(state->output);
+    g_free(state->fit);
+    g_free(state->model);
+    g_free(state);
+}
+
+static void remove_view(const gchar *output)
+{
+    if (!views || !output || !*output)
+        return;
+    WebView *state = g_hash_table_lookup(views, output);
+    if (state)
+        destroy_view(state);
+}
+
+static void eval_done(GObject *object, GAsyncResult *result, gpointer data)
+{
+    (void)data;
+    GError *error = NULL;
+    JSCValue *value = webkit_web_view_evaluate_javascript_finish(WEBKIT_WEB_VIEW(object), result, &error);
+    if (error) {
+        g_printerr("ryogami-web: javascript: %s\n", error->message);
+        g_error_free(error);
+    }
+    if (value)
+        g_object_unref(value);
+}
+
+static void load_changed(WebKitWebView *view, WebKitLoadEvent event, gpointer data)
+{
+    (void)view;
+    WebView *state = data;
+    if (!state || state->closing || event != WEBKIT_LOAD_FINISHED)
+        return;
+    state->loaded = TRUE;
+    if (state->last_props)
+        apply_properties(state, state->last_props);
+    if (state->pending_audio) {
+        gchar *json = state->pending_audio;
+        state->pending_audio = NULL;
+        apply_audio(state, json);
+        g_free(json);
+    }
+    g_print("READY %s\n", state->output ? state->output : "");
+    fflush(stdout);
+}
+
+static void create_view(const gchar *output, const gchar *url, const gchar *fit,
+                        int x, int y, int width, int height, double view_scale,
+                        const gchar *model, const gchar *initial_props,
+                        const gchar *initial_audio, int crashes, gint64 last_crash_us);
+static gboolean recreate_crashed_view(gpointer data);
+
+static void web_process_terminated(WebKitWebView *view, WebKitWebProcessTerminationReason reason, gpointer data)
+{
+    (void)view;
+    WebView *state = data;
+    if (!state || state->closing)
+        return;
+    g_printerr("ryogami-web: web process terminated (%d) on %s\n", (int)reason, state->output ? state->output : "");
+    fflush(stderr);
+    state->loaded = FALSE;
+    gint64 now = g_get_monotonic_time();
+    if (now - state->last_crash_us > 60 * G_USEC_PER_SEC)
+        state->crashes = 0;
+    state->crashes++;
+    state->last_crash_us = now;
+    if (state->crashes > 5) {
+        g_printerr("ryogami-web: web process keeps dying on %s; restarting host\n",
+                   state->output ? state->output : "");
+        fflush(stderr);
+        exit(1);
+    }
+    if (state->recreate_source == 0) {
+        if (state->window)
+            gtk_widget_hide(state->window);
+        guint delay = 1000 * (guint)state->crashes;
+        if (delay > 8000)
+            delay = 8000;
+        state->recreate_source = g_timeout_add(delay, recreate_crashed_view, state);
+    }
+}
+
+static gboolean recreate_crashed_view(gpointer data)
+{
+    WebView *old = data;
+    if (!old || old->closing)
+        return G_SOURCE_REMOVE;
+    old->recreate_source = 0;
+    if (!views || g_hash_table_lookup(views, old->output) != old)
+        return G_SOURCE_REMOVE;
+
+    gchar *output = g_strdup(old->output);
+    gchar *url = g_strdup(old->url);
+    gchar *fit = g_strdup(old->fit);
+    gchar *model = g_strdup(old->model);
+    gchar *props = g_strdup(old->last_props);
+    gchar *audio = g_strdup(old->pending_audio);
+    int x = old->x, y = old->y, width = old->width, height = old->height;
+    double view_scale = old->view_scale;
+    int crashes = old->crashes;
+    gint64 last_crash_us = old->last_crash_us;
+    destroy_view(old);
+    create_view(output, url, fit, x, y, width, height, view_scale, model,
+                props, audio, crashes, last_crash_us);
+    g_free(output);
+    g_free(url);
+    g_free(fit);
+    g_free(model);
+    g_free(props);
+    g_free(audio);
+    return G_SOURCE_REMOVE;
+}
+
+static GdkMonitor *pick_monitor(GdkDisplay *display, int x, int y, int width, int height, const char *model)
+{
+    int count = gdk_display_get_n_monitors(display);
+    GdkMonitor *best = NULL;
+    if (width > 0 && height > 0) {
+        for (int i = 0; i < count; i++) {
+            GdkMonitor *m = gdk_display_get_monitor(display, i);
+            GdkRectangle geo;
+            gdk_monitor_get_geometry(m, &geo);
+            if (geo.x == x && geo.y == y && geo.width == width && geo.height == height) {
+                best = m;
+                break;
+            }
+        }
+    }
+    if (!best && model && *model) {
+        for (int i = 0; i < count; i++) {
+            GdkMonitor *m = gdk_display_get_monitor(display, i);
+            const char *mm = gdk_monitor_get_model(m);
+            if (mm && !strcmp(model, mm)) {
+                GdkRectangle geo;
+                gdk_monitor_get_geometry(m, &geo);
+                if (!best || (geo.width == width && geo.height == height))
+                    best = m;
+            }
+        }
+    }
+    if (!best && width > 0 && height > 0) {
+        for (int i = 0; i < count; i++) {
+            GdkMonitor *m = gdk_display_get_monitor(display, i);
+            GdkRectangle geo;
+            gdk_monitor_get_geometry(m, &geo);
+            if (geo.width == width && geo.height == height) {
+                best = m;
+                break;
+            }
+        }
+    }
+    if (!best && count > 0)
+        best = gdk_display_get_monitor(display, 0);
+    if (best) {
+        GdkRectangle geo;
+        gdk_monitor_get_geometry(best, &geo);
+        const char *mm = gdk_monitor_get_model(best);
+        g_printerr("ryogami-web: monitor %s %dx%d+%d+%d\n", mm ? mm : "?", geo.width, geo.height, geo.x, geo.y);
+    }
+    return best;
+}
+
+static gboolean window_realized(GtkWidget *widget, gpointer data)
+{
+    (void)data;
+    GdkWindow *window = gtk_widget_get_window(widget);
+    if (!window)
+        return FALSE;
+    cairo_region_t *empty = cairo_region_create();
+    gdk_window_input_shape_combine_region(window, empty, 0, 0);
+    cairo_region_destroy(empty);
+    return FALSE;
+}
+
+static gchar *build_bootstrap_js(double view_scale)
+{
+    /* GTK's fractional scaling makes screen.width report physical pixels on
+       monitors scaled below 1 (1920 on DP-1) while the CSS viewport is logical
+       (1600). Pages such as p5 wallpapers size their canvas from screen.width,
+       which shifts the content off-centre and clips it. Pin the Screen metrics
+       to the viewport so display-size and canvas-size agree. */
+    /* GTK3 Wayland rounds fractional outputs up to an integer scale factor
+       (2 on DP-1/DP-2), and WebKit reports that as devicePixelRatio. Canvas
+       wallpapers such as p5 then allocate four times the pixels and each
+       WebKitWebProcess grows by hundreds of MB. Pin devicePixelRatio to the
+       real physical/logical scale passed by the daemon so canvas backing
+       stores match the monitor instead. */
+    gchar *dpr_js = NULL;
+    if (view_scale > 0.0) {
+        char scale_buf[G_ASCII_DTOSTR_BUF_SIZE];
+        g_ascii_formatd(scale_buf, sizeof(scale_buf), "%.6g", view_scale);
+        dpr_js = g_strdup_printf(
+            "try{Object.defineProperty(window,'devicePixelRatio',{configurable:true,get:function(){return %s;}});}catch(e){}",
+            scale_buf);
+    }
+    gchar *bootstrap_js = g_strdup_printf(
+        "(function(){"
+        "%s"
+        "try{var s=window.screen;"
+        "function pin(n,v){try{Object.defineProperty(s,n,{configurable:true,get:v});}catch(e){}}"
+        "pin('width',function(){return window.innerWidth;});"
+        "pin('height',function(){return window.innerHeight;});"
+        "pin('availWidth',function(){return window.innerWidth;});"
+        "pin('availHeight',function(){return window.innerHeight;});"
+        "}catch(e){}"
+        "if(typeof window.wallpaperRegisterAudioListener!=='function'){window.wallpaperRegisterAudioListener=function(cb){if(typeof cb!=='function')return;window.__ryogamiAudioListener=cb;if(window.__ryogamiAudioFrame){try{cb(window.__ryogamiAudioFrame);}catch(e){}}};}"
+        "})();",
+        dpr_js ? dpr_js : "");
+    g_free(dpr_js);
+    return bootstrap_js;
+}
+
+static void create_view(const gchar *output, const gchar *url, const gchar *fit,
+                        int x, int y, int width, int height, double view_scale,
+                        const gchar *model, const gchar *initial_props,
+                        const gchar *initial_audio, int crashes, gint64 last_crash_us)
+{
+    if (!views || !output || !*output || !url || !*url) {
+        g_printerr("ryogami-web: invalid view spec\n");
+        return;
+    }
+    remove_view(output);
+
+    WebView *state = g_new0(WebView, 1);
+    state->output = g_strdup(output);
+    state->url = g_strdup(url);
+    state->fit = g_strdup(fit && *fit ? fit : "cover");
+    state->model = g_strdup(model ? model : "");
+    state->x = x;
+    state->y = y;
+    state->width = width;
+    state->height = height;
+    state->view_scale = view_scale;
+    state->crashes = crashes;
+    state->last_crash_us = last_crash_us;
+    if (initial_props && *initial_props)
+        state->last_props = g_strdup(initial_props);
+    if (initial_audio && *initial_audio)
+        state->pending_audio = g_strdup(initial_audio);
+
+    state->window = gtk_window_new(GTK_WINDOW_TOPLEVEL);
+    GdkDisplay *display = gtk_widget_get_display(state->window);
+    state->monitor = pick_monitor(display, x, y, width, height, state->model);
+    (void)state->fit;
+
+    gtk_layer_init_for_window(GTK_WINDOW(state->window));
+    gtk_layer_set_namespace(GTK_WINDOW(state->window), "ryogami-web");
+    gtk_layer_set_layer(GTK_WINDOW(state->window), GTK_LAYER_SHELL_LAYER_BACKGROUND);
+    if (state->monitor)
+        gtk_layer_set_monitor(GTK_WINDOW(state->window), state->monitor);
+    gtk_layer_set_anchor(GTK_WINDOW(state->window), GTK_LAYER_SHELL_EDGE_TOP, TRUE);
+    gtk_layer_set_anchor(GTK_WINDOW(state->window), GTK_LAYER_SHELL_EDGE_BOTTOM, TRUE);
+    gtk_layer_set_anchor(GTK_WINDOW(state->window), GTK_LAYER_SHELL_EDGE_LEFT, TRUE);
+    gtk_layer_set_anchor(GTK_WINDOW(state->window), GTK_LAYER_SHELL_EDGE_RIGHT, TRUE);
+    /* -1 lets the background surface ignore the panel's reserved strip and cover
+       the whole output, including the gaps between the bar islands. */
+    gtk_layer_set_exclusive_zone(GTK_WINDOW(state->window), -1);
+    gtk_layer_set_keyboard_mode(GTK_WINDOW(state->window), GTK_LAYER_SHELL_KEYBOARD_MODE_NONE);
+    gtk_window_set_decorated(GTK_WINDOW(state->window), FALSE);
+    gtk_window_set_title(GTK_WINDOW(state->window), "ryogami-web");
+    gtk_window_set_skip_taskbar_hint(GTK_WINDOW(state->window), TRUE);
+    gtk_window_set_skip_pager_hint(GTK_WINDOW(state->window), TRUE);
+    if (width > 0 && height > 0)
+        gtk_window_set_default_size(GTK_WINDOW(state->window), width, height);
+
+    WebKitUserContentManager *content = webkit_user_content_manager_new();
+    gchar *bootstrap_js = build_bootstrap_js(view_scale);
+    WebKitUserScript *bootstrap = webkit_user_script_new(
+        bootstrap_js, WEBKIT_USER_CONTENT_INJECT_TOP_FRAME,
+        WEBKIT_USER_SCRIPT_INJECT_AT_DOCUMENT_START, NULL, NULL);
+    g_free(bootstrap_js);
+    webkit_user_content_manager_add_script(content, bootstrap);
+    webkit_user_script_unref(bootstrap);
+    state->view = WEBKIT_WEB_VIEW(webkit_web_view_new_with_user_content_manager(content));
+    g_object_unref(content);
+    WebKitSettings *settings = webkit_web_view_get_settings(state->view);
+    webkit_settings_set_enable_javascript(settings, TRUE);
+    webkit_settings_set_allow_file_access_from_file_urls(settings, TRUE);
+    webkit_settings_set_allow_universal_access_from_file_urls(settings, TRUE);
+    webkit_settings_set_enable_smooth_scrolling(settings, FALSE);
+    webkit_settings_set_enable_developer_extras(settings, FALSE);
+    if (g_getenv("RYOGAMI_WEB_DEBUG"))
+        webkit_settings_set_enable_write_console_messages_to_stdout(settings, TRUE);
+    GdkRGBA black = {0.0, 0.0, 0.0, 1.0};
+    webkit_web_view_set_background_color(state->view, &black);
+
+    g_signal_connect(state->window, "realize", G_CALLBACK(window_realized), NULL);
+    g_signal_connect(state->view, "load-changed", G_CALLBACK(load_changed), state);
+    g_signal_connect(state->view, "web-process-terminated", G_CALLBACK(web_process_terminated), state);
+    gtk_container_add(GTK_CONTAINER(state->window), GTK_WIDGET(state->view));
+    g_hash_table_insert(views, g_strdup(state->output), state);
+    gtk_widget_show_all(state->window);
+
+    webkit_web_view_load_uri(state->view, url);
+}
+
+static gboolean deliver_stdin_line(gpointer data)
+{
+    StdinLine *item = data;
+    gchar *line = item->line;
+    if (line && line[0]) {
+        if (line[0] == 'V') {
+            gchar **fields = g_strsplit(line + 1, "\t", 9);
+            if (fields[0] && fields[1] && fields[8]) {
+                create_view(fields[0], fields[1], fields[2],
+                            atoi(fields[3]), atoi(fields[4]),
+                            atoi(fields[5]), atoi(fields[6]),
+                            atof(fields[7]), fields[8], NULL, NULL, 0, 0);
+            } else {
+                g_printerr("ryogami-web: malformed view command\n");
+            }
+            g_strfreev(fields);
+        } else if (line[0] == 'P') {
+            gchar *rest = line + 1;
+            if (rest[0] == '{') {
+                broadcast_properties(rest);
+            } else {
+                gchar *tab = strchr(rest, '\t');
+                if (tab) {
+                    *tab = '\0';
+                    WebView *state = views ? g_hash_table_lookup(views, rest) : NULL;
+                    if (state)
+                        apply_properties(state, tab + 1);
+                }
+            }
+        } else if (line[0] == 'A') {
+            broadcast_audio(line + 1);
+        } else if (line[0] == 'R') {
+            remove_view(line + 1);
+        } else {
+            broadcast_properties(line);
+        }
+    }
+    g_free(item->line);
+    g_free(item);
+    return G_SOURCE_REMOVE;
+}
+
+static gpointer stdin_reader(gpointer data)
+{
+    (void)data;
+    char *line = NULL;
+    size_t cap = 0;
+    ssize_t len;
+    while ((len = getline(&line, &cap, stdin)) >= 0) {
+        while (len > 0 && (line[len - 1] == '\n' || line[len - 1] == '\r'))
+            line[--len] = '\0';
+        if (len == 0)
+            continue;
+        StdinLine *item = g_new0(StdinLine, 1);
+        item->line = g_strdup(line);
+        g_idle_add(deliver_stdin_line, item);
+    }
+    free(line);
+    return NULL;
+}
+
+int main(int argc, char **argv)
+{
+    const char *url = NULL;
+    const char *output = "";
+    const char *fit = "cover";
+    const char *model = "";
+    int x = -1, y = -1, width = -1, height = -1;
+    double view_scale = 0;
+    for (int i = 1; i < argc; i++) {
+        if (!strcmp(argv[i], "--url") && i + 1 < argc)
+            url = argv[++i];
+        else if (!strcmp(argv[i], "--output") && i + 1 < argc)
+            output = argv[++i];
+        else if (!strcmp(argv[i], "--fit") && i + 1 < argc)
+            fit = argv[++i];
+        else if (!strcmp(argv[i], "--model") && i + 1 < argc)
+            model = argv[++i];
+        else if (!strcmp(argv[i], "--x") && i + 1 < argc)
+            x = atoi(argv[++i]);
+        else if (!strcmp(argv[i], "--y") && i + 1 < argc)
+            y = atoi(argv[++i]);
+        else if (!strcmp(argv[i], "--width") && i + 1 < argc)
+            width = atoi(argv[++i]);
+        else if (!strcmp(argv[i], "--height") && i + 1 < argc)
+            height = atoi(argv[++i]);
+        else if (!strcmp(argv[i], "--scale") && i + 1 < argc)
+            view_scale = atof(argv[++i]);
+    }
+
+    gtk_init(&argc, &argv);
+    views = g_hash_table_new_full(g_str_hash, g_str_equal, g_free, NULL);
+
+    if (url)
+        create_view(output, url, fit, x, y, width, height, view_scale, model,
+                    NULL, NULL, 0, 0);
+
+    GThread *reader = g_thread_new("ryogami-web-stdin", stdin_reader, NULL);
+    (void)reader;
+    gtk_main();
+    return 0;
+}
