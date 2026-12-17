@@ -539,9 +539,6 @@ func TestCompositorChoicesInstallOnlyTheirOwnVariant(t *testing.T) {
 					}
 				}
 				for _, pkg := range []string{"umbriel", "xdg-desktop-portal-umbriel"} {
-					if d.id == "fedora" {
-						pkg += "-nightly"
-					}
 					if slices.Contains(pkgs, pkg) != (id == "umbriel") {
 						t.Errorf("wrong selection of %s", pkg)
 					}
