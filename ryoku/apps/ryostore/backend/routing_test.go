@@ -292,7 +292,8 @@ func TestDesktopOpensOnlySectionsTheStoreLists(t *testing.T) {
 		if d.IsDir() && (d.Name() == "vendor" || d.Name() == "node_modules" || d.Name() == ".git") {
 			return filepath.SkipDir
 		}
-		if ext := filepath.Ext(path); d.IsDir() || (ext != ".qml" && ext != ".js") {
+		// Skip links too: qylock links Qt files the CI runner does not have.
+		if ext := filepath.Ext(path); !d.Type().IsRegular() || (ext != ".qml" && ext != ".js") {
 			return nil
 		}
 		data, err := os.ReadFile(path)
