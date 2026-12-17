@@ -197,6 +197,8 @@ journal before committing.
 | `RYOKU_WM=niri` returns after a compositor switch and breaks the desktop | fixed and verified live after a switch |
 | Ryoni's chats got no `LIBEI_SOCKET`, so OMP `/computer` had no input | fixed in Ryoni, verified on a nested 1.1.0 |
 | Programs Umbriel starts itself (keybind spawns) get no `LIBEI_SOCKET` | open, seen on 1.1.0 |
+| Hub shortcuts page and Super+K ignored the user's rebinds and custom binds | fixed, the legend reads the store, regression test |
+| Oni Helper's `--shortcuts` wrote niri config, so Umbriel had no Super+/ | fixed, see below |
 
 The refresh, adaptive sync, TOML, wrong-type, IPC, keybind, rebind-collision
 and rebind-seed rows are faults in the port and are addressed here. The slow Hub is an open observation that
@@ -210,6 +212,17 @@ manager but do not clear `RYOKU_WM`, so after a compositor switch the previous
 provider stayed forced and every Ryoku process aimed at a dead socket. Two
 drop-ins in `ryoku/shell/systemd/user/` clear it before the compositor starts,
 verified through a logout to niri and back.
+
+### App shortcuts
+
+An app that installs its own shortcuts adds them with `ryoku-hub desktop keybind
+add <keys> <command>` and takes them back with `remove`. They land in the neutral
+`desktop.keybinds` list, so Umbriel, niri and Hyprland all render them. Add
+refuses a chord the effective legend already uses. Oni Helper's `--shortcuts`
+works this way, checked on a nested Umbriel 1.1.0 by pressing Mod+/ (Alt+/ there,
+since a nested Umbriel moves Mod to Alt) and typing a question.
+Umbriel 1.1.0 still has no pointer query, so `pointerPosition` stays unclaimed and
+Oni places its menu from AT-SPI extents or its own pointer probe.
 
 An issue closes when the behaviour is fixed and verified on a live session,
 not when the report is written.

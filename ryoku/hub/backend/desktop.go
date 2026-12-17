@@ -24,6 +24,7 @@ import (
 //	desktop save|preview <json>         persist or preview the store
 //	desktop restore                     restore the saved store live
 //	desktop set-rebind <default> <pick> patch one keybind remap
+//	desktop keybind add|remove <keys> <command>  one custom shortcut, for an app's installer
 //	desktop cursors|icons|layouts       enumerate installed choices
 //	desktop icon-theme                  print the applied icon theme
 //	desktop icon-theme set <theme>      validate, remember and apply a theme
@@ -84,7 +85,7 @@ func wmSplit() (string, map[string]bool) {
 
 func runDesktop(args []string) error {
 	if len(args) == 0 {
-		return fmt.Errorf("desktop needs get|defaults|schema|unhonored|save|preview|restore|set-rebind|cursors|icons|icon-theme|layouts|variants|plugins|scheme|anim-preset")
+		return fmt.Errorf("desktop needs get|defaults|schema|unhonored|save|preview|restore|set-rebind|keybind|cursors|icons|icon-theme|layouts|variants|plugins|scheme|anim-preset")
 	}
 	switch args[0] {
 	case "get":
@@ -120,6 +121,11 @@ func runDesktop(args []string) error {
 			chosen = args[2]
 		}
 		return setRebind(args[1], chosen)
+	case "keybind":
+		if len(args) != 4 || (args[1] != "add" && args[1] != "remove") {
+			return fmt.Errorf("desktop keybind needs add|remove <keys> <command>")
+		}
+		return setCustomKeybind(args[1] == "add", args[2], args[3])
 	case "plugins":
 		return pluginsDesktop(args[1:])
 	case "hyprdrive":
@@ -404,6 +410,59 @@ func setRebind(def, chosen string) error {
 			d["keybindRebinds"] = rb
 		}
 		m["desktop"] = d
+		return commitDesktopStore(mustJSON(m), applyDesktop)
+	})
+}
+
+// setCustomKeybind adds or removes one exec entry of desktop.keybinds under the
+// file lock, then applies, so an app's installer gets a shortcut on every
+// compositor without becoming a second writer of the store. Remove drops only
+// the exact entry add wrote. Add is a no-op when that entry is already there and
+// refuses a chord the effective legend already uses, since a custom bind would
+// silently take it over.
+func setCustomKeybind(add bool, keys, command string) error {
+	keys, command = strings.TrimSpace(keys), strings.TrimSpace(command)
+	if keys == "" || command == "" {
+		return fmt.Errorf("keybind: empty keys or command")
+	}
+	norm := wm.NormChord(keys)
+	same := func(item any) bool {
+		e, _ := item.(map[string]any)
+		k, _ := e["keys"].(string)
+		a, _ := e["action"].(string)
+		v, _ := e["value"].(string)
+		return strings.EqualFold(wm.NormChord(k), norm) && (a == "exec" || a == "") && strings.TrimSpace(v) == command
+	}
+	return withDesktopLock(func() error {
+		m := readJSONMap(desktopStorePath())
+		d := childMap(m, "desktop")
+		list, _ := d["keybinds"].([]any)
+		kept := make([]any, 0, len(list)+1)
+		for _, item := range list {
+			if !same(item) {
+				kept = append(kept, item)
+			}
+		}
+		if add {
+			if len(kept) < len(list) {
+				return nil
+			}
+			if rows, err := desktopClient().Binds(); err == nil {
+				for _, r := range rows {
+					if !r.Disabled && strings.EqualFold(wm.NormChord(r.Chord), norm) {
+						return fmt.Errorf("keybind: %s is already used by %s", keys, r.Label)
+					}
+				}
+			}
+			kept = append(kept, map[string]any{"keys": keys, "action": "exec", "value": command, "release": false})
+		} else if len(kept) == len(list) {
+			return nil
+		}
+		if len(kept) == 0 {
+			delete(d, "keybinds")
+		} else {
+			d["keybinds"] = kept
+		}
 		return commitDesktopStore(mustJSON(m), applyDesktop)
 	})
 }

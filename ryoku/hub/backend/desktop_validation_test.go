@@ -50,6 +50,7 @@ func refusingProvider(t *testing.T) string {
 	script := `#!/bin/sh
 case "$1" in
 caps) echo '{"name":"refusing","supports":[]}' ;;
+binds) echo '[{"label":"Pin window","chord":"SUPER + SHIFT + P"}]' ;;
 apply)
   if [ -f "$2" ]; then cat "$2" > "$FAKE_GENERATED"; else echo absent > "$FAKE_GENERATED"; fi
   if grep -q REFUSE "$2" 2>/dev/null; then echo 'provider refused the store' >&2; exit 3; fi
@@ -147,5 +148,48 @@ func TestRefusedRebindLeavesNoTrace(t *testing.T) {
 	}
 	if err := setRebind("SUPER, Q", "SUPER, E"); err != nil {
 		t.Fatal(err)
+	}
+}
+
+// an installer's shortcut lands once, never takes a chord the legend uses, and
+// its removal leaves the user's own custom binds alone
+func TestCustomKeybindAddRemove(t *testing.T) {
+	generated := refusingProvider(t)
+	mine := `{"keys":"SUPER + Z","action":"exec","value":"kitty"}`
+	if err := saveDesktop(`{"desktop":{"gaps":4,"keybinds":[` + mine + `]}}`); err != nil {
+		t.Fatal(err)
+	}
+	for range 2 {
+		if err := setCustomKeybind(true, "SUPER + slash", "'/home/a b/oni-helper' toggle"); err != nil {
+			t.Fatal(err)
+		}
+	}
+	got := readJSONMap(desktopStorePath())
+	list, _ := childMap(got, "desktop")["keybinds"].([]any)
+	if len(list) != 2 || !strings.Contains(readOrAbsent(generated), "oni-helper' toggle") {
+		t.Fatalf("after add: keybinds %v, provider config %q", list, readOrAbsent(generated))
+	}
+	before := readOrAbsent(desktopStorePath())
+	if err := setCustomKeybind(true, "shift+super+p", "oni-helper open"); err == nil || !strings.Contains(err.Error(), "Pin window") {
+		t.Errorf("a chord the legend uses = %v, want a refusal naming its bind", err)
+	}
+	if err := setCustomKeybind(false, "SUPER + slash", "edited toggle"); err != nil {
+		t.Fatal(err)
+	}
+	if got := readOrAbsent(desktopStorePath()); got != before {
+		t.Errorf("refused add or unmatched remove changed the store: %q", got)
+	}
+	if err := setCustomKeybind(false, "super+slash", "'/home/a b/oni-helper' toggle"); err != nil {
+		t.Fatal(err)
+	}
+	list, _ = childMap(readJSONMap(desktopStorePath()), "desktop")["keybinds"].([]any)
+	if len(list) != 1 || list[0].(map[string]any)["value"] != "kitty" {
+		t.Errorf("remove took the wrong binds: %v", list)
+	}
+	if err := setCustomKeybind(false, "SUPER + Z", "kitty"); err != nil {
+		t.Fatal(err)
+	}
+	if _, ok := childMap(readJSONMap(desktopStorePath()), "desktop")["keybinds"]; ok {
+		t.Error("an emptied keybinds list stayed in the store")
 	}
 }

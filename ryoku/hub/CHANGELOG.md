@@ -1,6 +1,13 @@
 # Changelog: ryoku/hub/
 
 ## Unreleased
+- **`ryoku-hub desktop keybind add|remove <keys> <command>`** lets an app's
+  installer add one shortcut to your custom shortcuts, so it works on Umbriel,
+  niri and Hyprland alike. It refuses a key combination already in use, and
+  remove takes back only the exact shortcut it added.
+- **On Umbriel, Keyboard shortcuts and the Super+K sheet show your changes.**
+  They listed the shipped keys only, without your moved, switched-off or own
+  shortcuts.
 - **Firefox is the Hub's default browser.** The default-apps page called Zen the
   default whenever it was installed, and Chromium otherwise. It now follows
   `ryoku-app`, which opens the browser: Firefox, then Chromium, then Zen.
