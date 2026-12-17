@@ -4,7 +4,11 @@ import (
 	"bufio"
 	"bytes"
 	"context"
+	"image"
+	"image/color"
+	"image/png"
 	"math"
+	"os"
 	"os/exec"
 	"strconv"
 	"strings"
@@ -102,11 +106,18 @@ type screenWord struct {
 	box        [4]int // left, top, right, bottom
 }
 
-// readWords is every word tesseract reads in a screenshot, with its line.
+// readWords is every word tesseract reads in a screenshot, with its line. It
+// reads a copy twice the size: at the agent's scale, small print such as an
+// infobox's "0.02" was missed or read as "0,02".
 var readWords = func(ctx context.Context, path string) []screenWord {
 	ctx, cancel := context.WithTimeout(ctx, 20*time.Second)
 	defer cancel()
-	tsv, err := exec.CommandContext(ctx, "tesseract", path, "stdout", "tsv").Output()
+	big := path + ".2x.png"
+	if err := doubled(path, big); err != nil {
+		return nil
+	}
+	defer os.Remove(big)
+	tsv, err := exec.CommandContext(ctx, "tesseract", big, "stdout", "tsv").Output()
 	if err != nil {
 		return nil
 	}
@@ -118,7 +129,7 @@ var readWords = func(ctx context.Context, path string) []screenWord {
 			continue
 		}
 		if b, err := atoiAll(f[6], f[7], f[8], f[9]); err == nil {
-			words = append(words, screenWord{text: strings.TrimSpace(f[11]), line: strings.Join(f[1:5], "/"), box: [4]int{b[0], b[1], b[0] + b[2], b[1] + b[3]}})
+			words = append(words, screenWord{text: strings.TrimSpace(f[11]), line: strings.Join(f[1:5], "/"), box: [4]int{b[0] / 2, b[1] / 2, (b[0] + b[2] + 1) / 2, (b[1] + b[3] + 1) / 2}})
 		}
 	}
 	return words
@@ -165,4 +176,37 @@ func snapToWords(words []screenWord, label string, near [4]int) ([4]int, bool) {
 func sameWord(got, want string) bool {
 	rest, ok := strings.CutPrefix(got, want)
 	return want != "" && ok && (rest == "" || !unicode.IsLetter([]rune(rest)[0]) && !unicode.IsDigit([]rune(rest)[0]))
+}
+
+// doubled writes a grey copy of a PNG at twice its size, each pixel a 2x2 block.
+func doubled(from, to string) error {
+	in, err := os.Open(from)
+	if err != nil {
+		return err
+	}
+	defer in.Close()
+	src, err := png.Decode(in)
+	if err != nil {
+		return err
+	}
+	b := src.Bounds()
+	big := image.NewGray(image.Rect(0, 0, b.Dx()*2, b.Dy()*2))
+	for y := 0; y < b.Dy(); y++ {
+		for x := 0; x < b.Dx(); x++ {
+			g := color.GrayModel.Convert(src.At(b.Min.X+x, b.Min.Y+y)).(color.Gray)
+			big.SetGray(2*x, 2*y, g)
+			big.SetGray(2*x+1, 2*y, g)
+			big.SetGray(2*x, 2*y+1, g)
+			big.SetGray(2*x+1, 2*y+1, g)
+		}
+	}
+	out, err := os.Create(to)
+	if err != nil {
+		return err
+	}
+	if err := png.Encode(out, big); err != nil {
+		out.Close()
+		return err
+	}
+	return out.Close()
 }

@@ -2,6 +2,11 @@ package agentdesktop
 
 import (
 	"context"
+	"image"
+	"image/color"
+	"image/png"
+	"os"
+	"path/filepath"
 	"reflect"
 	"strings"
 	"testing"
@@ -79,5 +84,39 @@ func TestFindSnapsOntoTheNamedWords(t *testing.T) {
 	}
 	if _, ok := snapToWords(words, "Hurd", [4]int{0, 0, 10, 10}); ok {
 		t.Error("words that are not on screen leave the guess alone")
+	}
+}
+
+// Small print is read from a copy twice the size: the infobox's "0.02" was
+// missed at the agent's scale. Each pixel becomes a 2x2 block.
+func TestWordsAreReadFromADoubledCopy(t *testing.T) {
+	src := image.NewGray(image.Rect(0, 0, 3, 2))
+	src.SetGray(2, 1, color.Gray{Y: 200})
+	dir := t.TempDir()
+	from, to := filepath.Join(dir, "a.png"), filepath.Join(dir, "b.png")
+	f, _ := os.Create(from)
+	if err := png.Encode(f, src); err != nil {
+		t.Fatal(err)
+	}
+	f.Close()
+	if err := doubled(from, to); err != nil {
+		t.Fatal(err)
+	}
+	in, _ := os.Open(to)
+	defer in.Close()
+	big, err := png.Decode(in)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if b := big.Bounds(); b.Dx() != 6 || b.Dy() != 4 {
+		t.Fatalf("size %v", b)
+	}
+	for _, p := range []image.Point{{4, 2}, {5, 2}, {4, 3}, {5, 3}} {
+		if g := color.GrayModel.Convert(big.At(p.X, p.Y)).(color.Gray); g.Y != 200 {
+			t.Errorf("pixel %v = %d, want 200", p, g.Y)
+		}
+	}
+	if g := color.GrayModel.Convert(big.At(3, 3)).(color.Gray); g.Y != 0 {
+		t.Errorf("pixel 3,3 = %d, want 0", g.Y)
 	}
 }
