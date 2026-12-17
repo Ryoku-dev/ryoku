@@ -149,6 +149,9 @@ func region(args map[string]any) ([]int, error) {
 	return n, nil
 }
 
+// A freehand stroke in a drawing app needs more points than a selection does.
+const maxDragPoints = 40
+
 func points(args map[string]any, key string) ([][2]int, error) {
 	raw, _ := args[key].([]any)
 	var path [][2]int
@@ -291,16 +294,16 @@ func mcpTools() []mcpTool {
 				return withPointer(ctx, fmt.Sprintf("moved to %d,%d", x, y), func(p *pointerSession) error { return p.hover(x, y) })
 			}},
 		{Name: "drag", Title: "Drag", Annotations: hints(false, false),
-			Description: "Hold the left button along a path of screenshot points: a selection, a slider or a file onto a folder.",
-			InputSchema: schema([]string{"path"}, map[string]any{"path": map[string]any{"type": "array", "minItems": 2, "maxItems": 20,
+			Description: "Hold the left button along a path of screenshot points: a selection, a slider, a file onto a folder, or a stroke in a drawing app (two points with a shape tool, the outline with a pen tool).",
+			InputSchema: schema([]string{"path"}, map[string]any{"path": map[string]any{"type": "array", "minItems": 2, "maxItems": maxDragPoints,
 				"items": map[string]any{"type": "array", "items": map[string]any{"type": "integer"}, "minItems": 2, "maxItems": 2}, "description": "[[x, y], ...]"}}),
 			run: func(ctx context.Context, args map[string]any) ([]map[string]any, error) {
 				path, err := points(args, "path")
 				if err != nil {
 					return nil, err
 				}
-				if len(path) < 2 {
-					return nil, errors.New("a drag needs at least two points")
+				if len(path) < 2 || len(path) > maxDragPoints {
+					return nil, fmt.Errorf("a drag takes 2 to %d points", maxDragPoints)
 				}
 				end := path[len(path)-1]
 				return withPointer(ctx, fmt.Sprintf("dragged %d,%d to %d,%d", path[0][0], path[0][1], end[0], end[1]), func(p *pointerSession) error { return p.drag(path) })

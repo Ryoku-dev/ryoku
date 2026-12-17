@@ -694,3 +694,26 @@ func TestWtypeSettlesBeforeTheFirstKey(t *testing.T) {
 		t.Errorf("chord = %q", got)
 	}
 }
+
+// A freehand stroke in a drawing app needs up to 40 points; past that the
+// drag is refused before the pointer moves.
+func TestDragTakesAFreehandStroke(t *testing.T) {
+	for _, tool := range mcpTools() {
+		if tool.Name != "drag" {
+			continue
+		}
+		path := tool.InputSchema["properties"].(map[string]any)["path"].(map[string]any)
+		if path["maxItems"] != 40 {
+			t.Fatalf("drag advertises %v points", path["maxItems"])
+		}
+		long := make([]any, 41)
+		for i := range long {
+			long[i] = []any{float64(i), float64(i)}
+		}
+		if _, err := tool.run(context.Background(), map[string]any{"path": long}); err == nil || !strings.Contains(err.Error(), "2 to 40") {
+			t.Fatalf("41 points: %v", err)
+		}
+		return
+	}
+	t.Fatal("no drag tool")
+}
