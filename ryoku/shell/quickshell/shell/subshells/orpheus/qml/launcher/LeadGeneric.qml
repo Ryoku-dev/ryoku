@@ -66,7 +66,7 @@ Column {
             role: "body"
             tone: "muted"
             wrapMode: Text.Wrap
-            maximumLineCount: 2
+            maximumLineCount: 4
             elide: Text.ElideRight
         }
     }
