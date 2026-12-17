@@ -12,7 +12,8 @@
   then offers a restart into the firmware settings to switch it on there.
 - **The Lid setting can also keep running on battery.** In Power & battery,
   Keep running with the lid closed has an Only when plugged in option under
-  More options. It defaults on, so existing machines still sleep on battery.
+  More options, shown while the switch is on, with a battery warning. It
+  defaults on, so existing machines still sleep on battery.
 - **System > System check** shows what `ryoku doctor` found. Repair one thing or all
   of it with the password asked for on the page, ignore what you do not mind, or
   hand it to Ryoni's Doctor.

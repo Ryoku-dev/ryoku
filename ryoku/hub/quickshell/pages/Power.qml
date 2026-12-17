@@ -177,6 +177,8 @@ Item {
             }
             if (r.idle && r.idle !== "enabled" && r.idle !== "onDesktops")
                 out.when = { bind: { store: "power", key: "idle.enabled" }, is: [true] };
+            if (r.lid === "onlyWhenPluggedIn")
+                out.when = { bind: { store: "power", key: "lid.keepRunningOnAc" }, is: [true] };
             return out;
         }
 

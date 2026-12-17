@@ -10,10 +10,9 @@
 - **Orpheus shows each GPU in the system card.** Integrated and discrete GPUs
   have separate temperatures and usage graphs. The card can use the full
   height below the bar before it scrolls.
-- **Orpheus power card offers Plugged in or Always for a closed lid.** The
-  keep-running switch and its power condition share the saved policy through
-  the shell daemon; reopening the card reads it back. The default still
-  suspends on battery.
+- **Orpheus power card has the keep-running switch for a closed lid.** It
+  shares the saved policy through the shell daemon and says when Settings
+  also allows it on battery. The default still suspends on battery.
 - **A plain `ryoku update` on a source checkout leaves the base system alone.**
   Its Ryotunes step upgraded every system package. It now updates Ryotunes only.
 - **Edit desktop** puts wallpaper effects below the preview and the current

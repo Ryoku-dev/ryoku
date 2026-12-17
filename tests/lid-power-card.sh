@@ -6,7 +6,7 @@ tmp="$(mktemp -d)"
 trap 'rm -rf "$tmp"' EXIT
 mkdir -p "$tmp/bin" "$tmp/imports/Ryoku" "$tmp/home" "$tmp/config" "$tmp/state" "$tmp/cache" "$tmp/data" "$tmp/runtime"
 chmod 700 "$tmp/runtime"
-cp -r "$root/ryoku/ui" "$tmp/imports/Ryoku/Ui"
+cp -R "$root/ryoku/ui" "$tmp/imports/Ryoku/Ui"
 # Offscreen the compositor has no outputs; make Wm harmless for the shared UI kit.
 cat > "$tmp/imports/Ryoku/Ui/Singletons/Wm.qml" <<'QML'
 pragma Singleton

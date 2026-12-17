@@ -757,6 +757,16 @@ bash -c '
 expect_events $'shell lock\nryoku wm act output.power off eDP-1'
 release_lid_owner
 
+# Status says whether a closed lid may keep running on battery.
+run_helper status
+grep -qx 'keep-running-battery=allowed' "$tmp/helper.out" \
+  || { printf 'status did not report the battery allowance\n' >&2; exit 1; }
+keep_running_cfg true
+run_helper status
+grep -qx 'keep-running-battery=no' "$tmp/helper.out" \
+  || { printf 'status reported battery allowed while AC-only\n' >&2; exit 1; }
+keep_running_cfg true false
+
 # The enable and AC-only condition must come from the same config snapshot.
 # A two-read decision can combine the old enable with a new battery permission.
 reset_case

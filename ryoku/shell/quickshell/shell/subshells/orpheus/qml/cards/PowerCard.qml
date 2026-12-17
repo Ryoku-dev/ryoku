@@ -70,8 +70,8 @@ Item {
     }
 
     function setLid(key, enabled) {
-        if (!lidLoaded || LidPolicy.refreshing || lidWrite.running
-                || (key !== "keepRunningOnAc" && key !== "onlyWhenPluggedIn"))
+        // Running on battery with the lid shut is chosen in Settings, beside its warning.
+        if (!lidLoaded || LidPolicy.refreshing || lidWrite.running || key !== "keepRunningOnAc")
             return;
         lidError = "";
         lidWrite.command = ["ryoku-hub", "cpu", "set", "lid", key,
@@ -224,16 +224,13 @@ Item {
                     }
                 }
 
-                K.Segmented {
+                K.Label {
+                    objectName: "lidBatteryNote"
+                    visible: root.keepRunningWithLidClosed && !root.onlyWhenPluggedIn
                     width: parent.width
-                    enabled: root.lidLoaded && root.keepRunningWithLidClosed
-                        && !LidPolicy.refreshing && !lidWrite.running
-                    model: [
-                        { value: "plugged", label: I18n.tr("Plugged in") },
-                        { value: "always", label: I18n.tr("Always") }
-                    ]
-                    value: root.onlyWhenPluggedIn ? "plugged" : "always"
-                    onPicked: value => root.setLid("onlyWhenPluggedIn", value === "plugged")
+                    text: I18n.tr("Also on battery, set in Power settings")
+                    role: "caption"
+                    tone: "variant"
                 }
 
                 K.Label {
