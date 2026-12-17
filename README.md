@@ -9,19 +9,19 @@
 A hand-built Linux desktop: one shell, three compositors, four distributions,
 all from one repository.
 
-[![License: GPL-3.0](https://img.shields.io/badge/license-GPL--3.0-E2342A?style=for-the-badge)](LICENSE)
-[![Release status](https://img.shields.io/badge/dynamic/json?url=https%3A%2F%2Fiso.ryoku.dev%2Fstable%2Flatest.json&query=%24.channel&label=status&color=E2342A&style=for-the-badge)](https://ryoku.dev)
-[![Build ISO](https://github.com/ryoku-dev/ryoku/actions/workflows/build-iso.yml/badge.svg)](https://github.com/ryoku-dev/ryoku/actions/workflows/build-iso.yml)
-[![Discord](https://img.shields.io/badge/Discord-join-5865F2?style=for-the-badge&logo=discord&logoColor=white)](https://discord.gg/8KjBmUEyKA)
-[![Reddit](https://img.shields.io/badge/Reddit-r%2FRyokuArch-FF4500?style=for-the-badge&logo=reddit&logoColor=white)](https://www.reddit.com/r/RyokuArch/)
+[![License: GPL-3.0](img.shields.io/badge/license-GPL--3.0-E2342A?style=for-the-badge&labelColor=1e1e26)](LICENSE)
+[![Release status](img.shields.io/badge/dynamic/json?url=https%3A%2F%2Fiso.ryoku.dev%2Fstable%2Flatest.json&query=%24.channel&label=status&color=E2342A&labelColor=1e1e26&style=for-the-badge)](https://ryoku.dev)
+[![Build ISO](img.shields.io/github/actions/workflow/status/ryoku-dev/ryoku/build-iso.yml?branch=main&label=build%20iso&labelColor=1e1e26&style=for-the-badge)](https://github.com)
+[![Discord](img.shields.io/badge/Discord-join-5865F2?style=for-the-badge&labelColor=1e1e26&logo=discord&logoColor=white)](https://discord.gg)
+[![Reddit](img.shields.io/badge/Reddit-r%2FRyokuArch-FF4500?style=for-the-badge&labelColor=1e1e26&logo=reddit&logoColor=white)](https://reddit.com)
 
-[![Arch Linux](https://img.shields.io/badge/Arch_Linux-0d0d0d?style=for-the-badge&logo=archlinux&logoColor=white)](#editions)
-[![CachyOS](https://img.shields.io/badge/CachyOS-0d0d0d?style=for-the-badge&logo=cachyos&logoColor=white)](#editions)
-[![Void Linux](https://img.shields.io/badge/Void_Linux-0d0d0d?style=for-the-badge&logo=voidlinux&logoColor=white)](#editions)
-[![Fedora](https://img.shields.io/badge/Fedora-0d0d0d?style=for-the-badge&logo=fedora&logoColor=white)](#editions)
-[![Hyprland](https://img.shields.io/badge/Hyprland-0d0d0d?style=for-the-badge&logo=hyprland&logoColor=white)](https://hypr.land)
-[![niri](https://img.shields.io/badge/niri-0d0d0d?style=for-the-badge&logo=niri&logoColor=white)](https://github.com/YaLTeR/niri)
-[![Wayfire](https://img.shields.io/badge/Wayfire-0d0d0d?style=for-the-badge)](https://wayfire.org)
+[![Arch Linux](img.shields.io/badge/Arch_Linux-111116?style=for-the-badge&logo=archlinux&logoColor=1793D1)](#editions)
+[![CachyOS](img.shields.io/badge/CachyOS-111116?style=for-the-badge&logo=cachyos&logoColor=00AA88)](#editions)
+[![Void Linux](img.shields.io/badge/Void_Linux-111116?style=for-the-badge&logo=voidlinux&logoColor=478061)](#editions)
+[![Fedora](img.shields.io/badge/Fedora-111116?style=for-the-badge&logo=fedora&logoColor=51A2DA)](#editions)
+[![Hyprland](img.shields.io/badge/Hyprland-111116?style=for-the-badge&logo=hyprland&logoColor=58E1FF)](https://hypr.land)
+[![niri](img.shields.io/badge/niri-111116?style=for-the-badge&logo=niri&logoColor=white)](https://github.com)
+[![Wayfire](img.shields.io/badge/Wayfire-111116?style=for-the-badge&logo=wayland&logoColor=FFBC00)](https://wayfire.org)
 
 <kbd>[Download](https://ryoku.dev)</kbd> &middot; <kbd>[Showroom](https://ryoku.dev/showroom)</kbd> &middot; <kbd>[What Ryoku is](docs/ryoku.md)</kbd> &middot; <kbd>[Docs](docs/)</kbd> &middot; <kbd>[Contributing](CONTRIBUTING.md)</kbd>
 
