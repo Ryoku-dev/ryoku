@@ -1,0 +1,34 @@
+name: Void packages
+
+# Runs the Void package-name check on unstable-dev pushes that change what
+# tests/void-packages.sh reads, so a bad translation fails the Testing gate
+# instead of the stable publish. Pull requests and main keep void.yml.
+
+on:
+  push:
+    branches:
+      - unstable-dev
+    paths:
+      - 'void/**'
+      - 'system/packages/**'
+      - 'release/packages/*/PKGBUILD'
+      - 'release/repo/ryotunes-source.sh'
+      - 'installation/installerplan/components.tsv'
+      - 'ryoku/cli/internal/host/repo.go'
+      - 'tests/void-packages.sh'
+      - '.github/workflows/void-packages.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  packages-repo:
+    name: Package repository availability
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      # --repo runs the offline translation checks first
+      - name: Check Void repository packages
+        run: bash tests/void-packages.sh --repo

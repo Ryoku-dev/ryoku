@@ -171,4 +171,5 @@ tests and mirrors.
 The focused checks are `tests/void-packages.sh`, `tests/void-init.sh`,
 `tests/void-init-runit.sh`, and the Void installer tests under
 `installation/tests/`. `.github/workflows/void.yml` runs the package and init
-contracts.
+contracts on pull requests and main. `.github/workflows/void-packages.yml` runs
+the package check on unstable-dev pushes that touch what it reads.
