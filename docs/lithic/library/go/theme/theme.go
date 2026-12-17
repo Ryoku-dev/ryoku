@@ -201,9 +201,10 @@ func motionOf(spec *design.Spec) Motion {
 // script: past the named families it reaches only the CJK faces its sans-serif table lists, so
 // Devanagari, Arabic, Thai and the rest drew as boxes. These are the families the distros'
 // default fonts install (Padauk and Jomolhari on Fedora). One that is missing is skipped, and a
-// face loads only when a letter needs it.
+// face loads only when a letter needs it. Arabic UI comes first: plain Noto Sans Arabic is half
+// again as tall and pushes a row's second line out of its row.
 var scriptFamilies = []string{
-	"Noto Sans Arabic", "Noto Sans Armenian", "Noto Sans Bengali", "Noto Sans Devanagari",
+	"Noto Sans Arabic UI", "Noto Sans Arabic", "Noto Sans Armenian", "Noto Sans Bengali", "Noto Sans Devanagari",
 	"Noto Sans Ethiopic", "Noto Sans Georgian", "Noto Sans Gujarati", "Noto Sans Gurmukhi",
 	"Noto Sans Hebrew", "Noto Sans Kannada", "Noto Sans Khmer", "Noto Sans Lao",
 	"Noto Sans Malayalam", "Noto Sans Myanmar", "Padauk", "Noto Sans Oriya", "Noto Sans Sinhala",
