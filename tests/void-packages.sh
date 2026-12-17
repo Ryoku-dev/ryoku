@@ -654,6 +654,116 @@ if "$RESOLVE" --table "$fixture/bad.tsv" >"$fixture/out" 2>"$fixture/err"; then
 fi
 grep -q 'line 2' "$fixture/err" || fail "malformed-table error did not name the bad line"
 
+# The live repository pass. It runs in a Void container, and offline with a fake
+# xbps-query below. Index fetches retry because the Void mirrors and the
+# UniversalRepository redirect drop a request now and then.
+repo_check='
+	work=${REPO_WORK:-/tmp}
+	fetch_index() {
+		n=1
+		until xbps-query -i -M --repository "$2" -Rs "" > "$work/repo-$1.raw"; do
+			if [ "$n" -ge "${FETCH_ATTEMPTS:-4}" ]; then
+				printf "void-packages: failed to fetch %s repository index\n" "$1" >&2
+				return 1
+			fi
+			printf "void-packages: %s repository index fetch failed, retrying\n" "$1" >&2
+			sleep $((n * ${FETCH_DELAY:-10}))
+			n=$((n + 1))
+		done
+	}
+	base=${BASE_REPOSITORY%/}
+	for spec in \
+		"main $base" \
+		"multilib $base/multilib" \
+		"nonfree $base/nonfree" \
+		"multilib-nonfree $base/multilib/nonfree" \
+		"universal ${UNIVERSAL_REPOSITORY%/}"; do
+		set -- $spec
+		fetch_index "$1" "$2" || exit 1
+		awk "NF >= 2 { name = \$2; sub(/-[^-]*_[0-9]+$/, \"\", name); if (name != \"\") print name }" \
+			"$work/repo-$1.raw" | LC_ALL=C sort -u > "$work/repo-$1"
+		if [ ! -s "$work/repo-$1" ]; then
+			printf "void-packages: %s repository index is empty\n" "$1" >&2
+			exit 1
+		fi
+	done
+
+	: > "$work/ryoku-repository-errors"
+	for enabler in void-repo-multilib void-repo-nonfree void-repo-multilib-nonfree; do
+		if ! grep -qxF "$enabler" "$work/repo-main"; then
+			printf "void-packages: repository enabler is not in main: %s\n" "$enabler" >&2
+			printf "%s\n" "$enabler" >> "$work/ryoku-repository-errors"
+		fi
+	done
+
+	tab=$(printf "\t")
+	printf "%s\n" "$REPO_ROWS" | while IFS="$tab" read -r declared pkg; do
+		[ -n "$pkg" ] || continue
+		actual=
+		for repository in main multilib nonfree multilib-nonfree universal; do
+			if grep -qxF "$pkg" "$work/repo-$repository"; then
+				actual=$repository
+				break
+			fi
+		done
+		if [ -z "$actual" ]; then
+			printf "void-packages: not in Void repositories: %s\n" "$pkg" >&2
+			printf "%s\n" "$pkg" >> "$work/ryoku-repository-errors"
+			continue
+		fi
+		if [ "$actual" != "$declared" ]; then
+			printf "void-packages: %s declares %s, found in %s\n" "$pkg" "$declared" "$actual" >&2
+			printf "%s\n" "$pkg" >> "$work/ryoku-repository-errors"
+			continue
+		fi
+		case $actual in
+			main) enabler= ;;
+			multilib) enabler=void-repo-multilib ;;
+			nonfree) enabler=void-repo-nonfree ;;
+			multilib-nonfree) enabler=void-repo-multilib-nonfree ;;
+			universal) enabler= ;;
+		esac
+		if [ -n "$enabler" ] && ! printf "%s\n" "$RESOLVED" | grep -qxF "$enabler"; then
+			printf "void-packages: %s needs missing resolver output %s\n" "$pkg" "$enabler" >&2
+			printf "%s\n" "$pkg" >> "$work/ryoku-repository-errors"
+		fi
+	done
+	[ ! -s "$work/ryoku-repository-errors" ]
+'
+
+(
+	# A flaky index fetch is retried; a missing package name still fails on the first pass.
+	mkdir -p "$fixture/xbps/bin"
+	cat > "$fixture/xbps/bin/xbps-query" <<'STUB'
+#!/usr/bin/env bash
+count=$FAKE_XBPS/calls-${4//[^a-z]/_}
+calls=$(($(cat "$count" 2>/dev/null || echo 0) + 1))
+echo "$calls" > "$count"
+if ((calls <= FAKE_FAILS)); then
+	echo "ERROR: failed to open repository: $4: Input/output error" >&2
+	exit 1
+fi
+printf '[-] %s-1.0_1 fake\n' void-repo-multilib void-repo-nonfree void-repo-multilib-nonfree present
+STUB
+	chmod +x "$fixture/xbps/bin/xbps-query"
+	fake_check() { # failures rows
+		rm -rf "$fixture/xbps/state" && mkdir -p "$fixture/xbps/state"
+		PATH="$fixture/xbps/bin:$PATH" FAKE_XBPS="$fixture/xbps/state" FAKE_FAILS=$1 REPO_ROWS=$2 \
+			REPO_WORK="$fixture/xbps/state" FETCH_DELAY=0 RESOLVED='' \
+			BASE_REPOSITORY=https://void.invalid/current UNIVERSAL_REPOSITORY=https://universal.invalid/void \
+			sh -eu -c "$repo_check" 2>"$fixture/xbps/err"
+	}
+	calls() { cat "$fixture"/xbps/state/calls-* | sort -u | tr '\n' ' '; }
+	fake_check 2 $'main\tpresent' || fail "a fetch that failed twice then worked failed the check: $(<"$fixture/xbps/err")"
+	[[ $(calls) == '3 ' ]] || fail "index fetches were not retried: $(calls)"
+	if fake_check 0 $'main\tpresent\nmain\tmissing'; then fail "accepted a package missing from every repository"; fi
+	grep -q 'not in Void repositories: missing' "$fixture/xbps/err" || fail "missing package error is unclear: $(<"$fixture/xbps/err")"
+	[[ $(calls) == '1 ' ]] || fail "a missing package refetched the indexes: $(calls)"
+	if fake_check 99 $'main\tpresent'; then fail "accepted an index that never fetched"; fi
+	grep -q 'failed to fetch main repository index' "$fixture/xbps/err" || fail "fetch failure is unclear: $(<"$fixture/xbps/err")"
+	[[ $(calls) == '4 ' ]] || fail "fetch gave up after the wrong number of attempts: $(calls)"
+)
+
 if [[ $MODE == --repo ]]; then
 	repo_rows=$(
 		{
@@ -677,69 +787,7 @@ if [[ $MODE == --repo ]]; then
 		-e "UNIVERSAL_REPOSITORY=${VOID_UNIVERSAL_REPOSITORY:-https://universalrepo.pages.dev/void}" \
 		-e "REPO_ROWS=$repo_rows" \
 		-e "RESOLVED=$resolved" \
-		"${VOID_IMAGE:-ghcr.io/void-linux/void-glibc}" sh -eu -c '
-		base=${BASE_REPOSITORY%/}
-		for spec in \
-			"main $base" \
-			"multilib $base/multilib" \
-			"nonfree $base/nonfree" \
-			"multilib-nonfree $base/multilib/nonfree" \
-			"universal ${UNIVERSAL_REPOSITORY%/}"; do
-			set -- $spec
-			if ! xbps-query -i -M --repository "$2" -Rs "" > "/tmp/repo-$1.raw"; then
-				printf "void-packages: failed to fetch %s repository index\n" "$1" >&2
-				exit 1
-			fi
-			awk "NF >= 2 { name = \$2; sub(/-[^-]*_[0-9]+$/, \"\", name); if (name != \"\") print name }" \
-				"/tmp/repo-$1.raw" | LC_ALL=C sort -u > "/tmp/repo-$1"
-			if [ ! -s "/tmp/repo-$1" ]; then
-				printf "void-packages: %s repository index is empty\n" "$1" >&2
-				exit 1
-			fi
-		done
-
-		: > /tmp/ryoku-repository-errors
-		for enabler in void-repo-multilib void-repo-nonfree void-repo-multilib-nonfree; do
-			if ! grep -qxF "$enabler" /tmp/repo-main; then
-				printf "void-packages: repository enabler is not in main: %s\n" "$enabler" >&2
-				printf "%s\n" "$enabler" >> /tmp/ryoku-repository-errors
-			fi
-		done
-
-		tab=$(printf "\t")
-		printf "%s\n" "$REPO_ROWS" | while IFS="$tab" read -r declared pkg; do
-			[ -n "$pkg" ] || continue
-			actual=
-			for repository in main multilib nonfree multilib-nonfree universal; do
-				if grep -qxF "$pkg" "/tmp/repo-$repository"; then
-					actual=$repository
-					break
-				fi
-			done
-			if [ -z "$actual" ]; then
-				printf "void-packages: not in Void repositories: %s\n" "$pkg" >&2
-				printf "%s\n" "$pkg" >> /tmp/ryoku-repository-errors
-				continue
-			fi
-			if [ "$actual" != "$declared" ]; then
-				printf "void-packages: %s declares %s, found in %s\n" "$pkg" "$declared" "$actual" >&2
-				printf "%s\n" "$pkg" >> /tmp/ryoku-repository-errors
-				continue
-			fi
-			case $actual in
-				main) enabler= ;;
-				multilib) enabler=void-repo-multilib ;;
-				nonfree) enabler=void-repo-nonfree ;;
-				multilib-nonfree) enabler=void-repo-multilib-nonfree ;;
-				universal) enabler= ;;
-			esac
-			if [ -n "$enabler" ] && ! printf "%s\n" "$RESOLVED" | grep -qxF "$enabler"; then
-				printf "void-packages: %s needs missing resolver output %s\n" "$pkg" "$enabler" >&2
-				printf "%s\n" "$pkg" >> /tmp/ryoku-repository-errors
-			fi
-		done
-		[ ! -s /tmp/ryoku-repository-errors ]
-	' || fail "Void repository declarations or resolver enablers are wrong"
+		"${VOID_IMAGE:-ghcr.io/void-linux/void-glibc}" sh -eu -c "$repo_check" || fail "Void repository declarations or resolver enablers are wrong"
 fi
 
 # Unstable-dev pushes run this test only when they change a path it reads.
