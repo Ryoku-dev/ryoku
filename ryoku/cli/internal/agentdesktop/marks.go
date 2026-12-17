@@ -584,5 +584,10 @@ var findToMark = func(ctx context.Context, what string) (x, y, w, h int, err err
 		return 0, 0, 0, 0, err
 	}
 	b := spot.Box
+	if label := labelOf(what); label != "" {
+		if words, ok := snapToWords(readWords(ctx, spot.Path), label, b); ok {
+			b = words
+		}
+	}
 	return b[0], b[1], b[2] - b[0], b[3] - b[1], nil
 }

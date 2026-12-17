@@ -96,3 +96,73 @@ func screenLines(tsv []byte) []screenLine {
 	}
 	return lines
 }
+
+type screenWord struct {
+	text, line string
+	box        [4]int // left, top, right, bottom
+}
+
+// readWords is every word tesseract reads in a screenshot, with its line.
+var readWords = func(ctx context.Context, path string) []screenWord {
+	ctx, cancel := context.WithTimeout(ctx, 20*time.Second)
+	defer cancel()
+	tsv, err := exec.CommandContext(ctx, "tesseract", path, "stdout", "tsv").Output()
+	if err != nil {
+		return nil
+	}
+	var words []screenWord
+	scanner := bufio.NewScanner(bytes.NewReader(tsv))
+	for scanner.Scan() {
+		f := strings.SplitN(scanner.Text(), "\t", 12)
+		if len(f) != 12 || f[0] != "5" || strings.TrimSpace(f[11]) == "" {
+			continue
+		}
+		if b, err := atoiAll(f[6], f[7], f[8], f[9]); err == nil {
+			words = append(words, screenWord{text: strings.TrimSpace(f[11]), line: strings.Join(f[1:5], "/"), box: [4]int{b[0], b[1], b[0] + b[2], b[1] + b[3]}})
+		}
+	}
+	return words
+}
+
+// snapToWords moves a located box onto the words it names. Jev lands near
+// them, not on them: asked for "Linus Torvalds" it boxed "was a computer
+// science". Of the places the words appear, the nearest one wins.
+func snapToWords(words []screenWord, label string, near [4]int) ([4]int, bool) {
+	trim := func(s string) string {
+		return strings.ToLower(strings.TrimFunc(s, func(r rune) bool { return !unicode.IsLetter(r) && !unicode.IsDigit(r) }))
+	}
+	want := strings.Fields(label)
+	for i := range want {
+		want[i] = trim(want[i])
+	}
+	cx, cy := (near[0]+near[2])/2, (near[1]+near[3])/2
+	best, bestFar := [4]int{}, -1
+	for i := range words {
+		if i+len(want) > len(words) || len(want) == 0 {
+			break
+		}
+		box, ok := words[i].box, true
+		for j, w := range want {
+			got := words[i+j]
+			if got.line != words[i].line || !sameWord(trim(got.text), w) {
+				ok = false
+				break
+			}
+			box = [4]int{min(box[0], got.box[0]), min(box[1], got.box[1]), max(box[2], got.box[2]), max(box[3], got.box[3])}
+		}
+		if !ok {
+			continue
+		}
+		dx, dy := (box[0]+box[2])/2-cx, (box[1]+box[3])/2-cy
+		if far := dx*dx + dy*dy; bestFar < 0 || far < bestFar {
+			best, bestFar = box, far
+		}
+	}
+	return best, bestFar >= 0
+}
+
+// sameWord also takes a word with a footnote stuck on: "0.02.21" is still 0.02.
+func sameWord(got, want string) bool {
+	rest, ok := strings.CutPrefix(got, want)
+	return want != "" && ok && (rest == "" || !unicode.IsLetter([]rune(rest)[0]) && !unicode.IsDigit([]rune(rest)[0]))
+}
