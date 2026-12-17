@@ -15,21 +15,45 @@ permissions:
   contents: read
 
 jobs:
-  refresh:
+  # A concurrency group keeps one pending run, so a refresh queued behind a
+  # running publish would cancel the publish waiting there, without an alert.
+  # Leave a channel alone while its publish waits: that publish imports the
+  # apps itself.
+  channels:
     if: github.event_name != 'workflow_run' || github.event.workflow_run.conclusion == 'success'
+    name: Pick channels with no publish waiting
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      actions: read
+    outputs:
+      include: ${{ steps.pick.outputs.include }}
+    steps:
+      - id: pick
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          runs=$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/publish-repo.yml/runs?per_page=50")
+          include=$(jq -c '
+            [.workflow_runs[] | select(.status | IN("pending", "queued", "waiting", "requested"))
+              | if (.head_branch | test("^v[0-9]")) then "stable" else "testing" end] as $busy
+            | [{channel: "stable", ref: "main"}, {channel: "testing", ref: "unstable-dev"}]
+            | map(select(.channel as $c | $busy | index($c) | not)
+              | . + {apps: "ryotunes ryoport ryomanager ryoni"})' <<<"$runs")
+          echo "include=$include" >>"$GITHUB_OUTPUT"
+          echo "refreshing: $include"
+
+  refresh:
+    needs: channels
+    if: needs.channels.outputs.include != '[]'
     name: Refresh apps in ${{ matrix.channel }}
     runs-on: ubuntu-latest
     timeout-minutes: 20
     strategy:
       fail-fast: false
       matrix:
-        include:
-          - channel: stable
-            ref: main
-            apps: ryotunes ryoport ryomanager ryoni
-          - channel: testing
-            ref: unstable-dev
-            apps: ryotunes ryoport ryomanager ryoni
+        include: ${{ fromJSON(needs.channels.outputs.include) }}
     # Keep one writer per database. Two queued jobs in the same concurrency
     # group can cancel each other while a full publication holds the lock.
     concurrency:
