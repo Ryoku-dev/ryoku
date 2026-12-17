@@ -41,6 +41,13 @@ Item {
     property int fpsInflight: 0
     property string _loadedId: ""
     property int seedRevision: 0
+    property string _colorName: ""
+    property string _colorHex: "#FFFFFF"
+    property bool _colorOpen: false
+    property var _colorAnchor: null
+    property real _colorPopupX: 0
+    property real _colorPopupY: 0
+    readonly property real _colorPopupW: 264 * Theme.scale
 
     property real _reveal: shown ? 1 : 0
     Behavior on _reveal { NumberAnimation { duration: Theme.standard; easing.type: Theme.revealEasing } }
@@ -48,7 +55,12 @@ Item {
 
     Component.onCompleted: root._maybeFetch()
     onWeIdChanged: root._maybeFetch()
-    onShownChanged: if (root.shown) root._maybeFetch()
+    onShownChanged: {
+        if (root.shown)
+            root._maybeFetch()
+        else
+            root._closeColorPicker()
+    }
 
     function _maybeFetch() {
         if (root.weId !== "" && root.weId !== root._loadedId)
@@ -116,6 +128,18 @@ Item {
         f[name] = (f[name] || 0) + 1
         root.inflight = f
 
+        var next = root.rows.slice()
+        for (var i = 0; i < next.length; ++i) {
+            if (next[i].name === name) {
+                var row = Object.assign({}, next[i])
+                row.value = value
+                row.overridden = true
+                next[i] = row
+            }
+        }
+        root.rows = next
+        root.seedRevision++
+
         Daemon.call("workshop.setProperty", { weId: root.weId, name: name, value: value }, function(res, err) {
             var g = {}
             for (var k3 in root.inflight) g[k3] = root.inflight[k3]
@@ -124,6 +148,51 @@ Item {
             if (err && root.state)
                 root.state.toast((err && err.message) ? err.message : I18n.tr("That change could not be applied."), "error")
         })
+    }
+
+    function _weColourFromHex(hex) {
+        var s = String(hex || "").trim()
+        if (s.charAt(0) === "#")
+            s = s.substring(1)
+        if (!/^[0-9a-fA-F]{6}$/.test(s))
+            return hex
+        return (parseInt(s.substring(0, 2), 16) / 255).toFixed(3) + " "
+            + (parseInt(s.substring(2, 4), 16) / 255).toFixed(3) + " "
+            + (parseInt(s.substring(4, 6), 16) / 255).toFixed(3)
+    }
+
+    function _openColorPicker(name, hex, anchor) {
+        root._colorName = name
+        root._colorHex = hex
+        root._colorAnchor = anchor
+        root._colorOpen = true
+        Qt.callLater(root._placeColorPopup)
+    }
+
+    function _placeColorPopup() {
+        if (!root._colorOpen || !root._colorAnchor)
+            return
+        var p = root._colorAnchor.mapToItem(root, 0, 0)
+        var w = root._colorPopupW
+        var h = colorPopup.implicitHeight
+        var gap = 8 * Theme.scale
+        var pad = 12 * Theme.scale
+        root._colorPopupX = Math.max(pad, Math.min(root.width - w - pad, p.x))
+        var below = p.y + root._colorAnchor.height + gap
+        root._colorPopupY = below + h > root.height - pad
+            ? Math.max(pad, p.y - h - gap)
+            : below
+    }
+
+    function _closeColorPicker() {
+        root._colorOpen = false
+        root._colorAnchor = null
+    }
+
+    function _pickColor(hex) {
+        root._colorHex = hex
+        if (root._colorName !== "")
+            root._writeProperty(root._colorName, root._weColourFromHex(hex))
     }
 
     function _setFps(v) {           // v: null or a whole number
@@ -161,7 +230,7 @@ Item {
         return out
     }
     function _isEditable(r) {
-        return r.kind === "bool" || r.kind === "slider" || r.kind === "combo" || r.kind === "color"
+        return r.kind === "bool" || r.kind === "slider" || r.kind === "combo" || r.kind === "color" || r.kind === "text"
     }
     function _effective(r) {
         return (root.pending[r.name] !== undefined) ? root.pending[r.name] : r.value
@@ -372,6 +441,7 @@ Item {
                             seedRevision: root.seedRevision
                             available: readingCol.width
                             onCommitted: (name, value) => root._writeProperty(name, value)
+                            onColorPickerRequested: (name, hex, anchor) => root._openColorPicker(name, hex, anchor)
                         }
                     }
 
@@ -403,5 +473,32 @@ Item {
         }
     }
 
-    Keys.onEscapePressed: root.closeRequested()
+    Item {
+        id: colorOverlay
+        anchors.fill: parent
+        visible: root._colorOpen
+        z: 500
+
+        MouseArea {
+            anchors.fill: parent
+            onClicked: root._closeColorPicker()
+        }
+
+        ColorPickerPopup {
+            id: colorPopup
+            x: root._colorPopupX
+            y: root._colorPopupY
+            width: root._colorPopupW
+            value: root._colorHex
+            onPicked: (hex) => root._pickColor(hex)
+        }
+    }
+
+    Keys.onEscapePressed: {
+        if (root._colorOpen) {
+            root._closeColorPicker()
+            return
+        }
+        root.closeRequested()
+    }
 }

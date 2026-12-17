@@ -27,6 +27,14 @@ Item {
 
     visible: back.field && back.flipped >= 0 && back.cardRect.width > 4 && back.cardRect.height > 4 && back.cardKey
 
+    // Short cards on smaller logical outputs still need the Actions row; grow the panel over the card
+    // and keep the scrolling body inside it rather than clipping buttons off the bottom.
+    readonly property real _panelH: Math.max(back.cardRect.height, body.implicitHeight + 40 * Theme.scale)
+    readonly property real _panelY: {
+        var centered = back.cardRect.y - (back._panelH - back.cardRect.height) / 2
+        return Math.max(0, Math.min(back.height - back._panelH, centered))
+    }
+
     function _typeLabel(t) {
         switch (t) {
         case "video": return I18n.tr("Video")
@@ -58,9 +66,9 @@ Item {
 
     Rectangle {
         x: back.cardRect.x
-        y: back.cardRect.y
+        y: back._panelY
         width: back.cardRect.width
-        height: back.cardRect.height
+        height: back._panelH
         color: Theme.withAlpha(Theme.surface, 0.94)
         border.width: 1
         border.color: Theme.withAlpha(Theme.outline, 0.72)
@@ -240,7 +248,7 @@ Item {
                     }
                     FolioAction {
                         visible: back.isWe && back.cardKey
-                        label: I18n.tr("Scene")
+                        label: I18n.tr("Scene properties")
                         onTriggered: back.state.openSheet("sceneProperties", { row: back.flipped })
                     }
                     FolioAction {
