@@ -677,20 +677,25 @@ moves them together:
 |---|---|
 | `Ryoku-dev/ryoku` | the newest `unstable-dev` commit that passed the Testing gate |
 | an app imported under `apps/` | the split of `apps/<name>` at that commit, pushed by the mirror job |
-| an app still in its own repository | its `unstable-dev` |
+| `ryomanager`, `ryoni`, `ryoport`, `ryotunes` in their own repositories | the newest prerelease built from its `unstable-dev`, which is what testing runs |
+| `oni-helper` in its own repository | its `unstable-dev` |
 | `Ryoku-dev/ryostore-app` | the revision `release/packages/ryoku-desktop/ryostore-source.sh` pins |
 | `Ryoku-dev/ryofiles`, `ryoku-hyprdrive`, `ryoku-hub-companion`, `ryoku-telemetry` | its `unstable-dev`; a missing `main` is created |
 
 1. Dispatch the train with `dry_run` on, the default. It changes nothing. It
-   checks that each `main` is an ancestor of where it moves, that the Store pin
-   is on the Store app's `unstable-dev` (`bin/ryoku-ryostore-pin`), and that the
-   tag `v<VERSION>` does not exist yet, then writes the plan and every result to
-   the run summary.
+   checks that each `main` is an ancestor of where it moves, that each of the
+   four apps above has a prerelease from its `unstable-dev`, that the Store pin
+   is on the Store app's `unstable-dev` (`bin/ryoku-ryostore-pin`) and has its
+   `ryostore-<sha>` release, and that the tag `v<VERSION>` does not exist yet,
+   then writes the plan and every result to the run summary.
 2. Dispatch it again with `dry_run` off and `confirm` set to the target's
    `VERSION`. It checks again, fast-forwards the desktop and the standalone
    apps, and waits until each app's stable release, the one the stable
    publishers will take, was built from the commit its `main` moved to. Then it
-   moves the Store app and waits for its Latest release, then the rest.
+   moves the Store app and waits for its Latest release, then the rest. The
+   moves run in three windows (phases 1-2, 3-4 and 5), each with a fresh App
+   token because one lasts an hour, and each window checks the plan again
+   before it moves anything.
 3. It dispatches **Stable Release** on `main` with `bump_type: none`, which tags
    the `VERSION` main now carries.
 

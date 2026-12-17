@@ -64,7 +64,7 @@ check() { # <repo> <from> <to> <how> <problem or empty>
 }
 
 preflight() {
-  local app repo now expected how problem pin pin_err tip why
+  local app repo now expected how problem pin pin_err tip why rc out
   # A main whose VERSION has no tag yet is a train that stopped partway:
   # finish that release instead of moving on to a newer gate commit.
   now=$(branch_sha "$desktop" main)
@@ -118,10 +118,15 @@ preflight() {
         ryomanager|ryoni|ryoport|ryotunes)
           # What testing runs: the newest prerelease. A tip whose build failed
           # has none, and its main build would fail the same way.
-          expected=$(RYOKU_APP=$app RYOKU_CHANNEL=testing bash "$resolver" 2>/dev/null \
-            | jq -r '.ryoku_commit // empty') || expected=''
+          # Exit 3 means none is published; anything else is a failed lookup.
+          rc=0
+          out=$(RYOKU_APP=$app RYOKU_CHANNEL=testing bash "$resolver") || rc=$?
+          expected=$(jq -r '.ryoku_commit // empty' <<<"$out" 2>/dev/null) || expected=''
           how="fast-forward to its newest prerelease"
-          [[ -n $tip && -z $expected ]] && problem="no prerelease built from its unstable-dev"
+          if [[ -n $tip && -z $expected ]]; then
+            problem="no prerelease built from its unstable-dev"
+            ((rc == 0 || rc == 3)) || problem="prerelease lookup failed (exit $rc)"
+          fi
           ;;
       esac
       [[ -n $now ]] || how=${how/fast-forward to/create main at}

@@ -28,6 +28,15 @@ unguarded=$(awk -v guard="if: \${{ github.event_name == 'workflow_dispatch' && !
 [[ -z $unguarded ]] || fail "a push could reach a step that moves: $unguarded"
 grep -q "if: \${{ github.event_name != 'workflow_dispatch' || inputs.dry_run }}" "$workflow" \
   || fail "a push does not run the plan"
+# The real run moves in windows, each with a fresh token: together they must
+# run phases 1 to 5 in order, or Stable Release tags with mains left behind.
+windows=$(grep -o 'ryoku-release-train run "$CONFIRM" [0-9]-[0-9]' "$workflow" | awk '{print $NF}' | paste -sd' ')
+next=1
+for w in $windows; do
+  [[ ${w%-*} == "$next" ]] || fail "release train windows leave a gap: $windows"
+  next=$((${w#*-} + 1))
+done
+((next == 6)) || fail "release train windows do not reach phase 5: $windows"
 
 # Every App token that can push or move a main comes from one reviewed commit.
 unpinned=$(grep -n 'create-github-app-token@' "$root"/.github/workflows/*.yml \
@@ -207,6 +216,11 @@ cp "$fake/static/repos/Ryoku-dev/ryoport/releases" "$work/ryoport-releases"
 jq '[.[] | select(.prerelease | not)]' "$work/ryoport-releases" >"$fake/static/repos/Ryoku-dev/ryoport/releases"
 if train plan; then fail "the plan accepted an app with no prerelease"; fi
 grep -q "ryoport.*no prerelease built from its unstable-dev" "$work/out" || { cat "$work/out"; fail "the prerelease refusal is unclear"; }
+cp "$work/ryoport-releases" "$fake/static/repos/Ryoku-dev/ryoport/releases"
+# A lookup that errors (rate limit, network) must not read as no prerelease.
+rm "$fake/static/repos/Ryoku-dev/ryoport/releases"
+if train plan; then fail "the plan accepted a failed prerelease lookup"; fi
+grep -q "ryoport.*prerelease lookup failed" "$work/out" || { cat "$work/out"; fail "a failed lookup reads as no prerelease"; }
 cp "$work/ryoport-releases" "$fake/static/repos/Ryoku-dev/ryoport/releases"
 
 if GITHUB_EVENT_NAME=push train run 2.0.0; then fail "a push ran the train"; fi
