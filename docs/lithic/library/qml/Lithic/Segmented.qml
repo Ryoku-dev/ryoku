@@ -156,6 +156,16 @@ T.Control {
                 y: root._inset
                 width: root._segmentWidth
                 height: Math.max(0, root.height - root._inset * 2)
+                // the track's rim and the gaps look like the control, so they take the press of
+                // the nearest segment: without this a fifth of the control's height did nothing
+                containmentMask: QtObject {
+                    function contains(point: point): bool {
+                        const left = segment.index === 0 ? root._inset : root._between / 2;
+                        const right = segment.index === root._labels.length - 1 ? root._inset : root._between / 2;
+                        return point.x >= -left && point.x < segment.width + right
+                            && point.y >= -root._inset && point.y < segment.height + root._inset;
+                    }
+                }
                 hoverEnabled: true
                 focusPolicy: Qt.NoFocus
                 enabled: root.enabled
