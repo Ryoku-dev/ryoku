@@ -238,7 +238,9 @@ Admission is serialized durably: at most 20 waiting jobs globally, one inspectin
 
 Each eligible account gets eight new reservations per rolling 24 hours, measured by server time, cancellation does not refund them and 429 gives the exact earliest admission retry in seconds, other capacity failures return 503 with `Retry-After: 60`
 
-A failed job's status and the owner's detail carry its `reason`: the inspector's fixed text (`pack rejected: <rule>` when the pack broke one of its rules, `inspection could not finish` when it stopped first) or the lease expiry. Other endings show none. The supervisor keeps renewing its lease through a slow gate and gives up only when the gate refuses or the lease time has passed unanswered.
+A failed job's status and the owner's detail carry its `reason`: the inspector's fixed text (`pack rejected: <rule>` when the pack broke one of its rules, `inspection could not finish` when it stopped first) or the lease expiry. Other endings show none. The supervisor repeats a gate call that timed out, dropped or was answered busy (408, 429, 5xx), up to three tries; only the claim is asked once, because an answer lost after the gate leased the job cannot be fetched again and the lease expiry returns it. It keeps renewing its lease through a slow gate and gives up only when the gate refuses or the lease time has passed unanswered.
+
+A job gets three inspector turns. When its lease expires, or the inspector reports `failure` with `retry: true` (it does for everything except a rule the pack broke), the job goes back to the queue with its outputs deleted and its old lease dead, and the next claim takes it. The third turn that ends this way fails the job. So a slow link or a rebooted homelab never fails a card, and a pack that really harms the inspector holds it for three turns at most.
 
 Cancelled, expired, failed, rejected, changes-requested and withdrawn jobs lose their private objects immediately, failed object deletion stays charged and the alarm retries it, their full metadata and audit stay private for 24 hours after the terminal transition and are then removed from durable storage and the index
 
@@ -257,7 +259,7 @@ Worker-only routes:
 | `POST /internal/inspection/<id>/heartbeat` | `{lease}` -> `{expiresAt}`, 5-minute lease, 30-minute hard deadline |
 | `PUT /internal/inspection/<id>/objects/<name>` | `X-Ryoku-Lease`, immutable bounded raw object |
 | `POST /internal/inspection/<id>/result` | `{lease,certificate}` |
-| `POST /internal/inspection/<id>/failure` | `{lease,reason}`, reason at most 256 characters |
+| `POST /internal/inspection/<id>/failure` | `{lease,reason,retry?}`, reason at most 256 characters, `retry: true` asks for another turn |
 
 Every worker route requires `INSPECTOR_WORKER_TOKEN`. Fixed output names are `canonical` (ZIP, 8 MiB), `poster` (PNG, 8 MiB), `preview` (GIF/WebP, 24 MiB) and `report` (JSON, 8 MiB). All four are required. Only SHA-256 of the secret lease is stored or signed as `leaseSha`, raw capabilities never enter certificates, reports, R2 keys or audit records.
 

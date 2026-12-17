@@ -7,6 +7,7 @@ credential-free containers. The host never decodes images or accepts pack code.
 import argparse
 import base64
 import fcntl
+import http.client
 import io
 import json
 import os
@@ -35,6 +36,20 @@ class ContainerFailure(ValueError):
         self.stderr=stderr
 
 
+class Interrupted(Exception):
+    """The inspector's own trouble (a lost lease, a bad gate answer), never the pack's fault."""
+
+
+def ensure(ok,message):
+    if not ok:raise Interrupted(message)
+
+
+def transient(error):
+    """A gate that is slow, busy or unreachable says nothing about the pack."""
+    if isinstance(error,urllib.error.HTTPError):return error.code in (408,429) or error.code>=500
+    return isinstance(error,(OSError,http.client.HTTPException))
+
+
 class NoRedirect(urllib.request.HTTPRedirectHandler):
     def redirect_request(self,*args,**kwargs):
         raise ValueError('gate redirect refused')
@@ -56,7 +71,16 @@ class Gate:
         self.url=url.rstrip('/');self.token=token
         self.opener=urllib.request.build_opener(NoRedirect())
 
-    def request(self,method,path,body=None,lease=None,limit=256*1024,mime='application/json'):
+    def request(self,method,path,body=None,lease=None,limit=256*1024,mime='application/json',tries=3):
+        # Every call below the claim is safe to repeat: the gate answers a repeated object, result or
+        # failure with what it said the first time. The claim is not (see once()).
+        for attempt in range(1,tries+1):
+            try:return self.send(method,path,body,lease,limit,mime)
+            except Exception as error:
+                if attempt==tries or not transient(error):raise
+                time.sleep(2*attempt)
+
+    def send(self,method,path,body,lease,limit,mime):
         require(path.startswith('/internal/inspection/') and '?' not in path and '#' not in path,'internal fixed path required')
         # Cloudflare's browser integrity check refuses urllib's default signature (error 1010)
         headers={'Authorization':'Bearer '+self.token,'Accept':'application/json','User-Agent':'ryoku-inspector-supervisor/'+VERSION}
@@ -64,15 +88,15 @@ class Gate:
         if lease is not None:headers['X-Ryoku-Lease']=lease
         request=urllib.request.Request(self.url+path,data=body,headers=headers,method=method)
         with self.opener.open(request,timeout=20) as response:
-            require(response.status in (200,201,202,204),'gate response')
+            ensure(response.status in (200,201,202,204),'gate response')
             length=response.headers.get('Content-Length')
-            if length:require(length.isdigit() and int(length)<=limit,'gate length budget')
-            raw=response.read(limit+1);require(len(raw)<=limit,'gate response budget')
-            if length:require(len(raw)==int(length),'gate truncated body')
+            if length:ensure(length.isdigit() and int(length)<=limit,'gate length budget')
+            raw=response.read(limit+1);ensure(len(raw)<=limit,'gate response budget')
+            if length:ensure(len(raw)==int(length),'gate truncated body')
             return raw
 
-    def post(self,path,obj):
-        raw=self.request('POST',path,canonical(obj))
+    def post(self,path,obj,tries=3):
+        raw=self.request('POST',path,canonical(obj),tries=tries)
         return loads(raw) if raw else None
 
 
@@ -82,11 +106,11 @@ def keepalive(gate,base,lease,expires,finished,cancel,stop,every=10):
     while not finished.wait(every):
         if stop.is_set():cancel.set();return
         try:
-            response=gate.post(base+'/heartbeat',{'lease':lease})
+            response=gate.post(base+'/heartbeat',{'lease':lease},tries=1)
             require(isinstance(response,dict) and type(response.get('expiresAt')) is int and response['expiresAt']>int(time.time()),'lease renewal')
             expires=response['expiresAt']
         except Exception as error:
-            refused=isinstance(error,urllib.error.HTTPError) and error.code<500
+            refused=isinstance(error,urllib.error.HTTPError) and not transient(error)
             if refused or time.time()>=expires:cancel.set();return
 
 
@@ -101,7 +125,15 @@ def failure_reason(error):
         lines=error.stderr.strip().splitlines()
         found=CONTAINER_REASON.match(lines[-1].strip()) if lines else None
         if found:return 'pack rejected: '+found.group(1).decode()
-    return 'inspection could not finish'
+    return GENERIC_REASON
+
+
+GENERIC_REASON='inspection could not finish'
+
+
+def log(text):
+    """The guest's console is the homelab's journal. Only our own words go there, never the pack's."""
+    print('inspection '+text,flush=True)
 
 
 def framed(raw,names):
@@ -124,16 +156,17 @@ def run_container(config,input_path,stage,kind,cancel):
     args=[config['launcher'],'--renderer',config['image'],str(input_path),'/usr/local/bin/python','/opt/ryoku-inspector/worker.py',stage,'--kind',kind]
     process=subprocess.Popen(args,stdin=subprocess.DEVNULL,stdout=subprocess.PIPE,stderr=subprocess.PIPE,start_new_session=True,env={'PATH':'/usr/sbin:/usr/bin:/sbin:/bin','HOME':'/nonexistent','LANG':'C.UTF-8'})
     selector=selectors.DefaultSelector();selector.register(process.stdout,selectors.EVENT_READ,0);selector.register(process.stderr,selectors.EVENT_READ,1)
-    buffers=[bytearray(),bytearray()];caps=[sum(LIMITS.values())+8192,65536];deadline=time.monotonic()+195
+    buffers=[bytearray(),bytearray()];caps=[sum(LIMITS.values())+8192,65536];started=time.monotonic();deadline=started+195
     try:
         while selector.get_map():
-            require(not cancel.is_set(),'lease lost or shutdown')
+            ensure(not cancel.is_set(),'lease lost or shutdown')
             require(time.monotonic()<deadline,'container deadline')
             for key,_ in selector.select(.25):
                 chunk=os.read(key.fileobj.fileno(),65536)
                 if not chunk:selector.unregister(key.fileobj);continue
                 buffers[key.data].extend(chunk);require(len(buffers[key.data])<=caps[key.data],'container output cap')
         status=process.wait(timeout=5)
+        log('%s exit %d, %.1f s'%(stage,status,time.monotonic()-started))
         if status:raise ContainerFailure(status,bytes(buffers[1]))
         return framed(bytes(buffers[0]),('canonical','report') if stage=='decode' else ('poster','preview','report'))
     finally:
@@ -248,9 +281,11 @@ class Supervisor:
         p,manifest_sha=manifest(job['manifest'],self.config['audience'])
         cancel=threading.Event();finished=threading.Event()
         thread=threading.Thread(target=keepalive,args=(self.gate,base,lease,job['expiresAt'],finished,cancel,self.stop),daemon=True);thread.start()
+        began=time.monotonic();log('claimed '+job['jobId'][:8])
         try:
             original=self.gate.request('GET',job['inputPath'],lease=lease,limit=8*MIB)
-            require(sha(original)==p['originalSha'],'original hash mismatch')
+            log('input %d bytes, %.1f s'%(len(original),time.monotonic()-began))
+            ensure(sha(original)==p['originalSha'],'original hash mismatch')
             inspect_pack(original,p['kind'],p['files'])
             with tempfile.TemporaryDirectory(prefix='inspection-',dir=self.state) as directory:
                 directory=Path(directory);input_path=directory/'original.zip';input_path.write_bytes(original);input_path.chmod(0o600)
@@ -259,7 +294,7 @@ class Supervisor:
                 canonical_path=directory/'canonical.zip';canonical_path.write_bytes(decoded['canonical']);canonical_path.chmod(0o600)
                 rendered=run_container(self.config,canonical_path,'render',p['kind'],cancel)
                 render_report=check_render(rendered,decoded['canonical'],targetinfos,self.config['rendererManifestSha'],p['kind'])
-                require(not cancel.is_set() and not self.stop.is_set(),'lease lost or shutdown')
+                ensure(not cancel.is_set() and not self.stop.is_set(),'lease lost or shutdown')
                 # Authority and technical flags are constructed here, never copied from
                 # worker JSON. No classifier is configured: human review is mandatory.
                 preview_info=image_info(rendered['preview'],'preview.gif')
@@ -273,21 +308,26 @@ class Supervisor:
                 payload={'v':1,'keyId':self.config['keyId'],'jobId':job['jobId'],'leaseSha':sha(lease.encode()),'manifestSha':manifest_sha,'originalSha':p['originalSha'],'canonicalSha':sha(objects['canonical']),'files':inventory,'posterSha':sha(objects['poster']),'previewSha':sha(objects['preview']),'reportSha':sha(report),'pipelineVersion':VERSION,'policyVersion':POLICY,'inspectedAt':int(time.time()),'technical':{'archive':'pass','decode':'pass','canonical':'pass','render':'pass'},'moderation':'unreviewed'}
                 raw=canonical(payload);certificate={'payload':base64.b64encode(raw).decode(),'sig':base64.b64encode(self.key.sign(b'ryoku-inspect-v1\0'+raw)).decode()}
                 for name,data in sorted(objects.items()):
-                    require(not cancel.is_set(),'lease lost')
+                    ensure(not cancel.is_set(),'lease lost')
                     self.gate.request('PUT',base+'/objects/'+name,data,lease=lease,mime=MIME[name])
-                require(not cancel.is_set(),'lease lost')
+                ensure(not cancel.is_set(),'lease lost')
                 self.gate.post(base+'/result',{'lease':lease,'certificate':certificate})
+                log('passed in %.0f s'%(time.monotonic()-began))
         except Exception as error:
             # Never persist capabilities, original text, HTTP bodies, QML warnings,
             # keys, or hostile filenames in service logs/failure reasons.
-            try:self.gate.post(base+'/failure',{'lease':lease,'reason':failure_reason(error)})
+            reason=failure_reason(error)
+            # Only a rule the pack broke is final. Anything else was the inspector's own trouble,
+            # so the gate may put the job back for another turn (it counts them).
+            try:self.gate.post(base+'/failure',{'lease':lease,'reason':reason,**({'retry':True} if reason==GENERIC_REASON else {})})
             except Exception:pass  # Gate lease expiry is authoritative if transport died.
             raise
         finally:
             finished.set();thread.join(timeout=21)
 
     def once(self):
-        job=self.gate.post('/internal/inspection/claim',{})
+        # once only: an answer lost after the gate leased the job cannot be fetched again, the lease expiry returns it
+        job=self.gate.post('/internal/inspection/claim',{},tries=1)
         if job is None:return False
         self.handled=True
         self.process(job);return True
@@ -305,10 +345,10 @@ def main():
         try:
             supervisor.once()
         except Exception as error:
-            print('inspection rejected: '+type(error).__name__+' '+(str(getattr(error,'code','') or getattr(error,'reason',''))[:200] or failure_reason(error)),flush=True)
+            log('rejected: '+type(error).__name__+' '+(str(error)[:100] if isinstance(error,(Rule,Interrupted)) else str(getattr(error,'code','') or getattr(error,'reason',''))[:200] or failure_reason(error)))
             if not args.one_job:return 1
         if not args.one_job or supervisor.handled or time.monotonic()>=until:return 0
-        supervisor.stop.wait(5)
+        supervisor.stop.wait(10)
     return 0
 
 

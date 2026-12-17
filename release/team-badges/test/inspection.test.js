@@ -246,20 +246,75 @@ test('review claims, moderation and immutable decisions never publish without a 
   assert.equal((await f.request('GET', `/v1/published-designs/${job.id}/canonical`, undefined, null)).status, 404);
 });
 
-test('expired worker lease fails without retry and removes all private source bytes', async t => {
-  const f = await fixture(t), job = await f.reserve();
-  await f.request('PUT', job.uploadPath, job.archive, 'user', { 'Content-Type': 'application/zip' });
-  const claim = await (await f.request('POST', '/internal/inspection/claim', {}, f.env.INSPECTOR_WORKER_TOKEN)).json();
+test('the owner alone can review, approve and publish a passed inspection: nothing waits for Mika or a model', async t => {
+  const f = await fixture(t), job = await f.inspected(), base = `/v1/review/submissions/${job.id}`;
+  // no Mika credential and no model exist, as when her credits or her service are gone
+  delete f.env.MIKA_REVIEW_TOKEN; delete f.env.MIKA_REVIEW_MODELS;
+  assert.equal((await f.request('POST', `${base}/claim`, {}, OWNER)).status, 200);
+  const review = { verdict: 'clear', reason: 'Owner inspected the card', idempotencyKey: 'owner-alone', model: 'manual', coverage: { frames: [0], totalFrames: 1, durationMs: 0 }, policyVersion: 'test-policy-v1', reviewVersion: 'review-v1', canonicalSha: job.cert.canonicalSha, previewSha: job.cert.previewSha, reportSha: job.cert.reportSha, certificateSha: await digest(encoded(job.cert)) };
+  assert.equal((await f.request('POST', `${base}/content-review`, review, OWNER)).status, 200);
+  const decided = await f.request('POST', `${base}/decision`, { verdict: 'approve', reason: 'Looks right', idempotencyKey: 'owner-alone-decision' }, OWNER);
+  assert.equal(decided.status, 200); assert.equal((await decided.json()).state, 'awaiting_signature');
   const stored = await f.storage.get(`job:${job.id}`);
-  assert.equal(stored.lease, undefined);
-  assert.equal((await f.request('GET', claim.inputPath, undefined, f.env.INSPECTOR_WORKER_TOKEN, { 'X-Ryoku-Lease': 'wrong' })).status, 409);
-  assert.equal((await f.request('GET', claim.inputPath, undefined, f.env.INSPECTOR_WORKER_TOKEN, { 'X-Ryoku-Lease': claim.lease })).status, 200);
-  stored.expiresAt = now() - 1; await f.storage.put(`job:${job.id}`, stored);
-  const status = await (await f.request('GET', `/v1/submissions/${job.id}`)).json();
-  assert.equal(status.state, 'failed');
+  const signed = await envelope(f.signer, 'ryoku-design-approval-v3', { ...stored.approvalPayload, keyId: 'owner' });
+  assert.equal((await f.request('POST', `${base}/signature`, { approval: signed }, OWNER)).status, 200);
+  assert.equal((await f.request('GET', `/v1/published-designs/${job.id}/canonical`, undefined, null)).status, 200);
+});
+
+test('an inspector that goes quiet gives the job another turn, three in all, and the last failure removes every private byte', async t => {
+  const f = await fixture(t), job = await f.reserve(), token = f.env.INSPECTOR_WORKER_TOKEN;
+  await f.request('PUT', job.uploadPath, job.archive, 'user', { 'Content-Type': 'application/zip' });
+  let stored;
+  for (let turn = 1; turn <= 3; turn++) {
+    const claim = await (await f.request('POST', '/internal/inspection/claim', {}, token)).json();
+    assert.equal(claim.jobId, job.id);
+    stored = await f.storage.get(`job:${job.id}`);
+    assert.equal(stored.lease, undefined);
+    assert.equal(stored.attempts ?? 1, turn);
+    assert.equal((await f.request('GET', claim.inputPath, undefined, token, { 'X-Ryoku-Lease': 'wrong' })).status, 409);
+    assert.equal((await f.request('GET', claim.inputPath, undefined, token, { 'X-Ryoku-Lease': claim.lease })).status, 200);
+    // an output the quiet inspector had already stored goes with its lease
+    assert.equal((await f.request('PUT', `/internal/inspection/${job.id}/objects/canonical`, new Uint8Array([80, 75, 3, 4, 5]), token, { 'Content-Type': 'application/zip', 'X-Ryoku-Lease': claim.lease })).status, 200);
+    stored = await f.storage.get(`job:${job.id}`);
+    const output = stored.outputs.canonical.key;
+    stored.expiresAt = now() - 1; await f.storage.put(`job:${job.id}`, stored);
+    const status = await (await f.request('GET', `/v1/submissions/${job.id}`)).json();
+    assert.equal(await f.env.BUCKET.head(output), null);
+    if (turn < 3) {
+      assert.equal(status.state, 'queued');
+      // the lease that went quiet is dead: if that inspector comes back it cannot touch the job
+      assert.equal((await f.request('GET', claim.inputPath, undefined, token, { 'X-Ryoku-Lease': claim.lease })).status, 409);
+      assert.equal((await f.storage.get('index')).bytes, job.archive.length);
+    } else {
+      assert.equal(status.state, 'failed');
+      assert.match(status.reason, /^Inspection lease expired/);
+    }
+  }
+  stored = await f.storage.get(`job:${job.id}`);
   assert.equal(await f.env.BUCKET.head(stored.inputKey), null);
-  assert.equal((await f.request('POST', '/internal/inspection/claim', {}, f.env.INSPECTOR_WORKER_TOKEN)).status, 204);
+  assert.equal((await f.request('POST', '/internal/inspection/claim', {}, token)).status, 204);
   assert.equal((await f.storage.get('index')).bytes, 0);
+});
+
+test('a failure the inspector marks retry puts the job back, but never past the third turn; a plain failure is final', async t => {
+  const f = await fixture(t), token = f.env.INSPECTOR_WORKER_TOKEN;
+  const run = async retry => {
+    const job = await f.reserve();
+    await f.request('PUT', job.uploadPath, job.archive, 'user', { 'Content-Type': 'application/zip' });
+    const states = [];
+    for (let turn = 1; turn <= 3; turn++) {
+      const claim = await (await f.request('POST', '/internal/inspection/claim', {}, token)).json();
+      assert.equal(claim.jobId, job.id);
+      const response = await f.request('POST', `/internal/inspection/${job.id}/failure`, { lease: claim.lease, reason: 'inspection could not finish', ...(retry ? { retry: true } : {}) }, token);
+      assert.equal(response.status, 200);
+      const status = await (await f.request('GET', `/v1/submissions/${job.id}`)).json();
+      states.push(status.state);
+      if (status.state === 'failed') { assert.equal(status.reason, 'inspection could not finish'); break; }
+    }
+    return states;
+  };
+  assert.deepEqual(await run(false), ['failed']);
+  assert.deepEqual(await run(true), ['queued', 'queued', 'failed']);
 });
 
 test('global byte and retained-job backpressure is durable and carries Retry-After', async t => {

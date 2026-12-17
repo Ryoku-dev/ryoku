@@ -18,7 +18,7 @@ import zlib
 from fixtures import TEXT_SENTINEL, fixtures, signed_submission
 from policy import LIMITS, POLICY, VERSION, archive, canonical, canonical_pack, composition_text, image_info, inspect_pack, loads, manifest, pack, sha, strict_png
 from policy import Rule, require
-from supervisor import ContainerFailure, Supervisor, failure_reason, framed, check_composition, check_decode, check_render, keepalive
+from supervisor import ContainerFailure, Gate, Interrupted, Supervisor, failure_reason, framed, check_composition, check_decode, check_render, keepalive
 
 
 class ArchivePolicyTests(unittest.TestCase):
@@ -250,7 +250,7 @@ class KeepaliveTests(unittest.TestCase):
         finished,cancel,halt=threading.Event(),threading.Event(),threading.Event()
         if stop:halt.set()
         class Gate:
-            def post(self,path,body):
+            def post(self,path,body,tries=3):
                 answer=answers.pop(0)
                 if not answers:finished.set()  # the job ends after the last answer
                 if isinstance(answer,Exception):raise answer
@@ -268,6 +268,12 @@ class KeepaliveTests(unittest.TestCase):
     def test_a_refusal_from_the_gate_cancels_at_once(self):
         refusal=urllib.error.HTTPError('https://gate/x',409,'conflict',{},io.BytesIO(b'{}'))
         self.assertTrue(self.run_keepalive([refusal,{'expiresAt':int(time.time())+300}],int(time.time())+300))
+
+    def test_a_busy_gate_is_not_a_refusal(self):
+        later=int(time.time())+300
+        for code in (408,429,502,503):
+            busy=urllib.error.HTTPError('https://gate/x',code,'busy',{},io.BytesIO(b'{}'))
+            with self.subTest(code=code):self.assertFalse(self.run_keepalive([busy,{'expiresAt':later}],later))
 
     def test_shutdown_cancels(self):
         self.assertTrue(self.run_keepalive([{'expiresAt':int(time.time())+300}],int(time.time())+300,stop=True))
@@ -301,6 +307,84 @@ class FailureReasonTests(unittest.TestCase):
 
     def test_require_raises_a_rule(self):
         with self.assertRaises(Rule):require(False,'budget')
+
+    def test_the_inspectors_own_trouble_is_never_blamed_on_the_pack(self):
+        self.assertEqual(failure_reason(Interrupted('lease lost or shutdown')),'inspection could not finish')
+
+
+class GateRetryTests(unittest.TestCase):
+    """A slow, busy or unreachable gate says nothing about the pack, so a request tries again."""
+
+    def gate(self,*answers):
+        class Response:
+            status=200;headers={}
+            def __init__(self,body):self.body=body
+            def __enter__(self):return self
+            def __exit__(self,*unused):return False
+            def read(self,limit):return self.body
+        calls=[]
+        def open_(request,timeout):
+            calls.append(request.full_url);answer=answers[len(calls)-1]
+            if isinstance(answer,Exception):raise answer
+            return Response(answer)
+        gate=Gate('https://gate.test','token');gate.opener=mock.Mock(open=open_)
+        return gate,calls
+
+    def http(self,code):return urllib.error.HTTPError('https://gate.test/x',code,'x',{},io.BytesIO(b'{}'))
+
+    def test_timeouts_and_a_busy_gate_are_waited_out(self):
+        gate,calls=self.gate(urllib.error.URLError('timed out'),self.http(503),b'{}')
+        with mock.patch('supervisor.time.sleep'):self.assertEqual(gate.request('POST','/internal/inspection/x',b'{}'),b'{}')
+        self.assertEqual(len(calls),3)
+
+    def test_a_refusal_is_final(self):
+        gate,calls=self.gate(self.http(409),b'{}')
+        with mock.patch('supervisor.time.sleep'),self.assertRaises(urllib.error.HTTPError):gate.request('POST','/internal/inspection/x',b'{}')
+        self.assertEqual(len(calls),1)
+
+    def test_it_gives_up_after_three_tries(self):
+        gate,calls=self.gate(*[TimeoutError()]*5)
+        with mock.patch('supervisor.time.sleep'),self.assertRaises(TimeoutError):gate.request('GET','/internal/inspection/x')
+        self.assertEqual(len(calls),3)
+
+    def test_a_claim_is_never_repeated(self):
+        # a claim whose answer was lost may already hold the job: asking again cannot recover it
+        gate,calls=self.gate(TimeoutError(),b'{}')
+        with mock.patch('supervisor.time.sleep'),self.assertRaises(TimeoutError):gate.post('/internal/inspection/claim',{},tries=1)
+        self.assertEqual(len(calls),1)
+
+    def test_the_polling_loop_claims_once_per_turn(self):
+        worker=Supervisor.__new__(Supervisor);worker.gate=mock.Mock();worker.gate.post.return_value=None
+        self.assertFalse(worker.once())
+        worker.gate.post.assert_called_once_with('/internal/inspection/claim',{},tries=1)
+
+
+class RetryDecisionTests(unittest.TestCase):
+    """Only the pack's own rule is final: the inspector's trouble gives the job another turn."""
+
+    def failure_posts(self,get=None,rule=None):
+        worker=Supervisor.__new__(Supervisor)
+        worker.config={'audience':'https://cards.ryoku.dev','rendererManifestSha':'1'*64}
+        worker.stop=threading.Event();worker.key=mock.Mock();worker.gate=mock.Mock()
+        original=fixtures()['valid-design'];worker.gate.request.side_effect=get or [original]
+        jobid='00000000-0000-4000-8000-000000000002'
+        job={'jobId':jobid,'lease':'synthetic-test-lease-000000002','inputPath':'/internal/inspection/'+jobid+'/input','manifest':signed_submission(original,'design'),'expiresAt':int(time.time())+600}
+        with tempfile.TemporaryDirectory() as directory:
+            worker.state=Path(directory)
+            with mock.patch('supervisor.inspect_pack',side_effect=rule),self.assertRaises(Exception):worker.process(job)
+        return [call.args[1] for call in worker.gate.post.call_args_list if call.args[0].endswith('/failure')]
+
+    def test_a_pack_that_breaks_a_rule_is_final(self):
+        (post,)=self.failure_posts(rule=Rule('animation duration budget'))
+        self.assertEqual(post['reason'],'pack rejected: animation duration budget');self.assertNotIn('retry',post)
+
+    def test_a_gate_that_stopped_answering_gets_another_turn(self):
+        (post,)=self.failure_posts(get=urllib.error.URLError('timed out'))
+        self.assertEqual((post['reason'],post.get('retry')),('inspection could not finish',True))
+
+    def test_bytes_that_do_not_match_the_manifest_get_another_turn(self):
+        (post,)=self.failure_posts(get=[b'PK\x03\x04 not what was signed'])
+        self.assertEqual((post['reason'],post.get('retry')),('inspection could not finish',True))
 
 
 if __name__=='__main__':unittest.main()
