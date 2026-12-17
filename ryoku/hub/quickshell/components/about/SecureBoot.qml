@@ -10,6 +10,7 @@ import "../../Singletons"
 Column {
     id: root
 
+    readonly property bool topAligned: true
     property var st: null
     property bool busy: false
     property string note: ""
@@ -64,6 +65,7 @@ Column {
 
     Toggle {
         id: control
+        anchors.right: parent.right
         visible: root.st !== null
         enabled: !root.busy && !(root.st && root.st.blocked)
         Accessible.name: I18n.tr("Secure Boot")
@@ -72,6 +74,8 @@ Column {
     }
 
     Label {
+        anchors.right: parent.right
+        horizontalAlignment: Text.AlignRight
         visible: root.note !== ""
         text: root.note
         typeRole: "detail"
@@ -82,6 +86,7 @@ Column {
     }
 
     Plaque {
+        anchors.right: parent.right
         visible: root.st !== null && !root.st.on && !root.busy && (root.st.prepared || root.noteBad || root.note !== "")
         kind: "quiet"
         small: true

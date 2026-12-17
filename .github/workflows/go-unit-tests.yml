@@ -14,6 +14,7 @@ on:
   pull_request:
     paths:
       - 'ryoku/cli/**'
+      - 'tests/secureboot-eac.sh'
       - 'ryoku/shell/ipc/**'
       - 'ryoku/i18n/*'
       - 'ryoku/shell/ryoget/**'
@@ -30,6 +31,7 @@ on:
       - unstable-dev
     paths:
       - 'ryoku/cli/**'
+      - 'tests/secureboot-eac.sh'
       - 'ryoku/shell/ipc/**'
       - 'ryoku/i18n/*'
       - 'ryoku/shell/ryoget/**'
@@ -65,6 +67,16 @@ jobs:
           go build ./...
           go vet ./...
           go test ./...
+
+      # Drives the packaged CLI through the EAC trial, recovery and kernel
+      # update against a fake ESP and firmware, inside bubblewrap.
+      - name: Easy Anti-Cheat boot switch
+        shell: bash
+        run: |
+          sudo apt-get install -y bubblewrap
+          sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
+          curl -fsSL -o "$RUNNER_TEMP/eac-ca.crt" https://raw.githubusercontent.com/CachyOS/CachyOS-PKGBUILDS/master/eac/cachyos-eac-signing-key/cachyos-eac-ca.crt
+          bash tests/secureboot-eac.sh "$RUNNER_TEMP/eac-ca.crt"
 
   shell-ipc:
     name: shell IPC daemon

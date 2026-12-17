@@ -40,4 +40,8 @@ package() {
   RYOKU_CHANNEL="${RYOKU_CHANNEL:-stable}" \
   RYOKU_NAME="${RYOKU_NAME:-Ryoku}" \
     "$startdir/payload.sh" install "$pkgdir" systemd
+  local hook
+  for hook in 05-ryoku-eac.hook 99-ryoku-eac.hook; do
+    install -Dm644 "$_repo/ryoku/cli/hooks/$hook" "$pkgdir/usr/share/libalpm/hooks/$hook"
+  done
 }

@@ -1,0 +1,16 @@
+[Trigger]
+Operation = Install
+Operation = Upgrade
+Operation = Remove
+Type = Package
+Target = linux-cachyos-eac
+Target = linux-cachyos-eac-*
+Target = systemd-boot-cachyos-signed
+Target = cachyos-eac-signing-key
+Target = mkinitcpio
+
+[Action]
+Description = Restoring Limine before an Easy Anti-Cheat update...
+When = PreTransaction
+Exec = /usr/bin/ryoku secureboot eac before-update
+AbortOnFail

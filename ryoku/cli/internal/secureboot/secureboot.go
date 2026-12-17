@@ -55,6 +55,8 @@ func Run(args []string) error {
 	case "-h", "--help", "help":
 		fmt.Print(usage())
 		return nil
+	case "eac":
+		return runEac(args[1:])
 	case "state":
 		// what Ryoku Hub shows; it reads only what any user may read
 		return json.NewEncoder(os.Stdout).Encode(readState())
@@ -86,7 +88,7 @@ func Run(args []string) error {
 }
 
 func usage() string {
-	return i18n.T("Usage: ryoku secureboot <command>\n\n  status          show whether Secure Boot is on and every boot file is signed\n  state           the same in brief, as JSON, for Ryoku Hub\n  enable [--yes]  make this machine's keys, sign its boot files and enroll the keys\n  disable         stop sealing the boot menu; needs Secure Boot off in the firmware\n  seal            reseal Limine after /boot/limine.conf changed (runs on its own)\n")
+	return i18n.T("Usage: ryoku secureboot <command>\n\n  status          show whether Secure Boot is on and every boot file is signed\n  state           the same in brief, as JSON, for Ryoku Hub\n  enable [--yes]  make this machine's keys, sign its boot files and enroll the keys\n  disable         stop sealing the boot menu; needs Secure Boot off in the firmware\n  eac <command>   test Easy Anti-Cheat mode or restore Limine\n  seal            reseal Limine after /boot/limine.conf changed (runs on its own)\n")
 }
 
 type state struct {

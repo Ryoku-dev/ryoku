@@ -648,6 +648,31 @@ yourself, look at `/boot/limine.conf` before you reseal.
 - An install sharing another system's boot partition, Void, Fedora and NixOS are
   not covered.
 
+### Easy Anti-Cheat mode
+
+Easy Anti-Cheat v2 games such as Fortnite accept only a kernel signed by a key
+Epic trusts. Ryoku's own keys and Limine do not qualify, so this mode boots
+CachyOS's signed `systemd-boot` and `linux-cachyos-eac` from a second firmware
+entry. Limine, its menu and snapshots stay installed and untouched.
+
+```sh
+ryoku secureboot eac state     # requirements and current choice, as JSON
+ryoku secureboot eac enable    # install, trust CachyOS's certificate, queue one test boot
+ryoku secureboot eac confirm   # from the test boot: make it the default
+ryoku secureboot eac disable   # cancel the test, or put Limine first again
+```
+
+It needs x86-64 UEFI, `linux-cachyos` and an up-to-date `cachyos-settings`,
+Ryoku Secure Boot on, TPM 2.0 and an IOMMU. `enable` installs the signed kernel
+and boot manager, plus the signed NVIDIA, r8125 or ZFS module packages when the
+DKMS ones are installed, and adds CachyOS's EAC certificate to the firmware
+(checked against its fingerprint). The test boot is a one-time `BootNext`: if
+it fails or you restart without confirming, Limine starts next. `confirm` runs
+CachyOS's `eac-status` first. An update to the EAC kernel puts Limine first
+again and queues a fresh test. Turning it off leaves the CachyOS certificate
+enrolled; hibernation does not work in the EAC boot, and DKMS modules do not
+load there.
+
 ## Plugins
 
 ### `ryoku plugin`

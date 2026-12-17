@@ -1,0 +1,15 @@
+[Trigger]
+Operation = Install
+Operation = Upgrade
+Operation = Remove
+Type = Package
+Target = linux-cachyos-eac
+Target = linux-cachyos-eac-*
+Target = systemd-boot-cachyos-signed
+Target = cachyos-eac-signing-key
+Target = mkinitcpio
+
+[Action]
+Description = Preparing a new Easy Anti-Cheat test boot...
+When = PostTransaction
+Exec = /usr/bin/ryoku secureboot eac after-update
