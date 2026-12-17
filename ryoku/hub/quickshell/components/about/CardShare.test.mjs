@@ -25,6 +25,7 @@ function fixture() {
     let job = "";
     const root = {
         error: "", message: "", detail: "", output: "", renderPath: "", framesDir: "", movingDelay: 100,
+        scratch: "/private",
         captured: path => captured.push(path),
         captureFailed: reason => failures.push(reason),
         get job() { return job; },
