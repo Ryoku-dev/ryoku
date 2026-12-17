@@ -1,6 +1,21 @@
 # Changelog: ryoku/shell/
 
 ## Unreleased
+- **Umbriel 1.1: agents and shortcuts work as on the other compositors.**
+  Full screen works again (it failed on every call), agents can float, tile
+  and quietly move a window, push-to-talk shortcuts that run on release are
+  offered, and the launcher's frosted card and the Stage Editor's keyboard
+  grab are on. Kit's command list no longer marks shared commands as "Only on
+  Hyprland, Niri".
+- **Umbriel runs the login helpers.** The keyring default, night light
+  restore, snapshot restore offer, welcome tour and the other per-login
+  helpers now start there too, and stay when you add your own autostart
+  entries.
+- **A terminal opened from a keybind finds Ryoku's libei server** on a
+  compositor that drops `LIBEI_SOCKET` from what it starts, so OMP's
+  `/computer` has input there.
+- **The Game Bar's tasks card protects Umbriel and the window manager
+  providers** from being ended.
 - **Workspace numbers sit centred on their mark.** Native rasterisation snaps
   every glyph onto a whole device pixel, and the marks sit at fractional
   positions on the strip, so each number landed a different fraction off its

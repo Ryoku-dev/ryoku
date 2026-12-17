@@ -39,7 +39,30 @@ func runAct(args []string) error {
 		if len(rest) < 1 {
 			return fmt.Errorf("window.fullscreen: missing window id")
 		}
-		return action("window-toggle-fullscreen", windowField(rest[0]))
+		// window-toggle-fullscreen takes no selector (1.1.0 rejects a window
+		// field), so the target is focused first, as for the workspace moves.
+		if err := action("window-focus", windowField(rest[0])); err != nil {
+			return err
+		}
+		return action("window-toggle-fullscreen", nil)
+
+	case wm.ActionWindowSetFloating:
+		if len(rest) != 2 || (rest[1] != "on" && rest[1] != "off") {
+			return fmt.Errorf("window.setFloating: expected window id and on or off")
+		}
+		return setFloating(rest[0], rest[1] == "on")
+
+	case wm.ActionWindowMoveToWorkspaceQuiet:
+		if len(rest) < 2 {
+			return fmt.Errorf("window.moveToWorkspaceQuiet: missing window id or workspace")
+		}
+		return moveToWorkspaceQuiet(rest[0], rest[1])
+
+	case wm.ActionAppFocus:
+		if len(rest) < 1 {
+			return fmt.Errorf("app.focus: missing app id")
+		}
+		return focusApp(rest[0])
 
 	case wm.ActionWindowFloat:
 		if len(rest) < 1 {
@@ -519,6 +542,92 @@ func summon(selector string) error {
 	}
 	if err := action("window-move-to-workspace", workspaceField(target)); err != nil {
 		return err
+	}
+	return action("window-focus", windowField(id))
+}
+
+func listWindows() ([]uWindow, error) {
+	raw, err := query("windows")
+	if err != nil {
+		return nil, err
+	}
+	var wins []uWindow
+	err = json.Unmarshal(raw, &wins)
+	return wins, err
+}
+
+// setFloating is explicit where window-toggle-floating is not: the toggle is
+// sent only when the window's floating state differs from the one asked for.
+func setFloating(id string, floating bool) error {
+	wins, err := listWindows()
+	if err != nil {
+		return err
+	}
+	for _, w := range wins {
+		if w.ID == id {
+			if w.Floating == floating {
+				return nil
+			}
+			return action("window-toggle-floating", windowField(id))
+		}
+	}
+	return fmt.Errorf("window.setFloating: unknown window %q", id)
+}
+
+// moveToWorkspaceQuiet moves a window without the user's focus following it.
+// window-move-to-workspace-silent acts on the focused window only, so the
+// target is focused for the move and the focus the user had is put back: the
+// window they were in, or their workspace when it was empty.
+func moveToWorkspaceQuiet(id, wsID string) error {
+	target, err := workspaceRef(wsID)
+	if err != nil {
+		return fmt.Errorf("window.moveToWorkspaceQuiet: %w", err)
+	}
+	wins, err := listWindows()
+	if err != nil {
+		return err
+	}
+	prev, known := "", false
+	for _, w := range wins {
+		known = known || w.ID == id
+		if w.Focused {
+			prev = w.ID
+		}
+	}
+	if !known {
+		return fmt.Errorf("window.moveToWorkspaceQuiet: unknown window %q", id)
+	}
+	home, err := focusedWorkspaceRef()
+	if err != nil {
+		return fmt.Errorf("window.moveToWorkspaceQuiet: %w", err)
+	}
+	if err := action("window-focus", windowField(id)); err != nil {
+		return err
+	}
+	if err := action("window-move-to-workspace-silent", workspaceField(target)); err != nil {
+		return err
+	}
+	if prev != "" && prev != id {
+		return action("window-focus", windowField(prev))
+	}
+	return action("workspace-switch", workspaceField(home))
+}
+
+// focusApp focuses a window of an app the caller launched. Umbriel keeps no
+// focus history, so the focused match wins, then the first one listed.
+func focusApp(appID string) error {
+	wins, err := listWindows()
+	if err != nil {
+		return err
+	}
+	id := ""
+	for _, w := range wins {
+		if strings.EqualFold(w.AppID, appID) && (id == "" || w.Focused) {
+			id = w.ID
+		}
+	}
+	if id == "" {
+		return fmt.Errorf("app.focus: no window with app id %q", appID)
 	}
 	return action("window-focus", windowField(id))
 }

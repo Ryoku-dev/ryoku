@@ -176,3 +176,22 @@ func TestUmbrielChord(t *testing.T) {
 		t.Fatal("mouse drag chord should be unsupported")
 	}
 }
+
+// Umbriel 1.1 runs keybinds.<chord>.release as the keys are let go. A custom
+// bind saved with release must render as a release-only bind, or push to talk
+// would fire on the press.
+func TestRenderBindsCarriesRelease(t *testing.T) {
+	body, unh := renderBinds(nil, nil, []customBind{
+		{Keys: "SUPER + F9", Action: "exec", Value: "talk", Release: true},
+		{Keys: "SUPER + F10", Action: "exec", Value: "kitty"},
+	}, wm.NumberRowFor("us", ""))
+	if len(unh) != 0 {
+		t.Fatalf("release bind reported: %+v", unh)
+	}
+	if !strings.Contains(body, `"Mod+F9" = { release = "spawn talk" }`) {
+		t.Fatalf("release bind missing:\n%s", body)
+	}
+	if !strings.Contains(body, `"Mod+F10" = "spawn kitty"`) {
+		t.Fatalf("press bind changed:\n%s", body)
+	}
+}

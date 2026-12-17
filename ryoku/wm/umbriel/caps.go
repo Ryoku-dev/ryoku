@@ -34,6 +34,17 @@ var capsManifest = []wm.Capability{
 	// stand aside rather than draw its own Hyprland-style overview.
 	wm.CapNativeOverview,
 	wm.CapOverviewState,
+	// setFloating and the quiet move are composed from a state read, focus
+	// and the silent move, and the user's focus is put back after.
+	wm.CapTargetedWindowControl,
+	// Umbriel serves ext-image-copy-capture, so Quickshell captures an output
+	// without the second wl_output bind that takes the shell down.
+	wm.CapPersistentScreenCapture,
+	// Umbriel routes the pointer by input region whatever holds the keyboard,
+	// so an exclusive grab leaves every other surface clickable.
+	wm.CapKeyboardGrabSharesPointer,
+	// keybinds.<chord>.release runs a bind as its keys are let go.
+	wm.CapReleaseBinds,
 }
 
 // The release manifest reads this declaration without running a provider.

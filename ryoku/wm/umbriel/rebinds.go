@@ -154,12 +154,13 @@ type bindLine struct {
 }
 
 // customBind is one user shortcut from desktop.keybinds, the store list the
-// Hub's Shortcuts page writes. Release is not carried: niri drops it the same
-// way, and Umbriel fires the bind on press.
+// Hub's Shortcuts page writes. Release runs it as the keys are let go, which
+// Umbriel renders as a bind with only a release action.
 type customBind struct {
-	Keys   string
-	Action string
-	Value  string
+	Keys    string
+	Action  string
+	Value   string
+	Release bool
 }
 
 // umbrielCustomAction maps a store keybind action onto its Umbriel action
@@ -269,7 +270,11 @@ func resolvedBinds(rebinds map[string]string, disabled []string, customs []custo
 			continue
 		}
 		claimed[chord] = true
-		lines = append(lines, bindLine{chord: chord, value: tomlString(action)})
+		value := tomlString(action)
+		if k.Release {
+			value = "{ release = " + value + " }"
+		}
+		lines = append(lines, bindLine{chord: chord, value: value})
 	}
 
 	accepted := map[string]string{}

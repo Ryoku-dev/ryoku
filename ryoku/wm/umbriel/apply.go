@@ -349,7 +349,8 @@ func storeBinds(store map[string]any) (map[string]string, []string, []customBind
 						s, _ := entry[key].(string)
 						return s
 					}
-					customs = append(customs, customBind{Keys: str("keys"), Action: str("action"), Value: str("value")})
+					release, _ := entry["release"].(bool)
+					customs = append(customs, customBind{Keys: str("keys"), Action: str("action"), Value: str("value"), Release: release})
 				}
 			}
 		}

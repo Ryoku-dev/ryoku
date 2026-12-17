@@ -1,6 +1,14 @@
 package main
 
 import (
+	"encoding/json"
+	"go/ast"
+	"go/parser"
+	"go/token"
+	"os"
+	"slices"
+	"strconv"
+	"strings"
 	"testing"
 
 	wm "ryoku-wm"
@@ -53,6 +61,11 @@ func TestCapsManifestHonoursClaims(t *testing.T) {
 		wm.CapAnimations, wm.CapWindowRules, wm.CapLayerRules, wm.CapPaletteBorder,
 		wm.CapOutputHdr, wm.CapCursorSet, wm.CapTiledLayout, wm.CapStackingLayout,
 		wm.CapWindowWorkspaceMap, wm.CapWorkspaceMoveToOutput,
+		// Umbriel 1.1.0, measured in a nested session: setFloating and the
+		// quiet move, ext-image-copy-capture, region pointer routing under an
+		// exclusive keyboard grab, and release binds.
+		wm.CapTargetedWindowControl, wm.CapPersistentScreenCapture,
+		wm.CapKeyboardGrabSharesPointer, wm.CapReleaseBinds,
 	}
 	for _, c := range want {
 		found := false
@@ -68,8 +81,8 @@ func TestCapsManifestHonoursClaims(t *testing.T) {
 	}
 }
 
-// Umbriel has no action that sets a floating window's rectangle by id (its
-// resize actions act on the focused window), so window.place cannot be
+// Umbriel 1.1 moves a floating window by id, but sizes only the focused one and
+// by a fraction of the output, so window.place cannot be
 // honoured honestly. Claiming windowFloat without windowPlace is what keeps
 // the shell from calling it.
 func TestCapsDoesNotClaimWindowPlace(t *testing.T) {
@@ -89,4 +102,86 @@ func TestCapsDoesNotClaimWindowPlace(t *testing.T) {
 			t.Fatalf("capsManifest is missing %s", want)
 		}
 	}
+}
+
+// Kit's command catalog, which also feeds `ryoku agent reference` and the MCP
+// search, marks each row with the compositors it runs on and shows "Only on"
+// elsewhere. Every row that runs on both Hyprland and niri runs through the
+// seam on Umbriel too, unless it is an act this provider refuses; an act row
+// lists Umbriel exactly when this provider performs it.
+func TestKitCatalogListsWhatUmbrielRuns(t *testing.T) {
+	body, err := os.ReadFile("../../shell/quickshell/shell/modules/kit/sections/commands/catalog/ryoku-cli.json")
+	if err != nil {
+		t.Fatal(err)
+	}
+	var catalog struct {
+		Commands []struct {
+			ID, Command string
+			Compositors []string
+		}
+	}
+	if err := json.Unmarshal(body, &catalog); err != nil {
+		t.Fatal(err)
+	}
+	performed := actsPerformed(t)
+	for _, row := range catalog.Commands {
+		if len(row.Compositors) == 0 {
+			continue
+		}
+		listed := slices.Contains(row.Compositors, "umbriel")
+		fields := strings.Fields(row.Command)
+		if len(fields) >= 4 && fields[0] == "ryoku" && fields[1] == "wm" && fields[2] == "act" {
+			runs := performed[fields[3]]
+			if runs != listed {
+				t.Errorf("%s: Umbriel performs it = %v, catalog lists Umbriel = %v", row.ID, runs, listed)
+			}
+			continue
+		}
+		if slices.Contains(row.Compositors, "hyprland") && slices.Contains(row.Compositors, "niri") && !listed {
+			t.Errorf("%s runs on Hyprland and niri but the catalog leaves Umbriel out", row.ID)
+		}
+	}
+}
+
+// actsPerformed reads the action ids runAct has a case for from the source, so
+// no act runs (nightlight.off would stop the real backend).
+func actsPerformed(t *testing.T) map[string]bool {
+	t.Helper()
+	fset := token.NewFileSet()
+	values := map[string]string{}
+	seam, err := parser.ParseFile(fset, "../action.go", nil, 0)
+	if err != nil {
+		t.Fatal(err)
+	}
+	ast.Inspect(seam, func(n ast.Node) bool {
+		if spec, ok := n.(*ast.ValueSpec); ok && len(spec.Values) == 1 {
+			if lit, ok := spec.Values[0].(*ast.BasicLit); ok && lit.Kind == token.STRING {
+				values[spec.Names[0].Name], _ = strconv.Unquote(lit.Value)
+			}
+		}
+		return true
+	})
+	act, err := parser.ParseFile(fset, "act.go", nil, 0)
+	if err != nil {
+		t.Fatal(err)
+	}
+	performed := map[string]bool{}
+	for _, decl := range act.Decls {
+		if fn, ok := decl.(*ast.FuncDecl); ok && fn.Name.Name == "runAct" {
+			ast.Inspect(fn, func(n ast.Node) bool {
+				if clause, ok := n.(*ast.CaseClause); ok {
+					for _, expr := range clause.List {
+						if sel, ok := expr.(*ast.SelectorExpr); ok && values[sel.Sel.Name] != "" {
+							performed[values[sel.Sel.Name]] = true
+						}
+					}
+				}
+				return true
+			})
+		}
+	}
+	if !performed["window.focus"] {
+		t.Fatal("could not read runAct's cases")
+	}
+	return performed
 }
