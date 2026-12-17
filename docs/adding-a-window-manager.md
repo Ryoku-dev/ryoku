@@ -30,11 +30,15 @@ Ryoku needs a Wayland compositor that gives you:
 - **ext-workspace**, if it has workspaces at all, or the workspace pills go blank.
 - **session-lock**, or the lockscreen cannot cover the screen securely.
 - **screencopy**, for screenshots and screen recording.
+- **wlr virtual pointer and zwp virtual keyboard**, for dictation and for
+  agents that drive apps (`ryoku agent`, and libei clients through `ryoku agent
+  eis`). Check that keys sent right after a new keyboard's keymap arrive, and
+  that a program the compositor spawns still sees `LIBEI_SOCKET`.
 - **some way to talk to it while it runs**: a socket, a CLI, a D-Bus name. You
   need to ask what is focused and tell it to close a window.
 - **a config file you can generate**, because that is how settings are applied.
 
-Missing one of the first five is survivable and shows up as a capability that
+Missing one of the first six is survivable and shows up as a capability that
 reports false. Missing the last two is not: without them there is nothing for a
 provider to do.
 

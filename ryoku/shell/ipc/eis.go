@@ -10,8 +10,8 @@ import (
 )
 
 // The session's libei socket. Agents that bring their own computer use, such
-// as OMP, find input through LIBEI_SOCKET, because Hyprland and niri have
-// no RemoteDesktop portal. Each client gets its own `ryoku agent eis`, which
+// as OMP, find input through LIBEI_SOCKET, because none of Ryoku's
+// compositors has a RemoteDesktop portal. Each client gets its own `ryoku agent eis`, which
 // holds the protocol and checks the owner's opt-in, so nothing idles here but
 // the socket.
 

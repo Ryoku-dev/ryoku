@@ -23,8 +23,8 @@ import (
 )
 
 // An EIS server: the libei protocol that GNOME and KDE use to hand input to
-// remote desktops and agents. Hyprland and niri have no RemoteDesktop portal,
-// so agents with their own computer use (OMP or any libei client)
+// remote desktops and agents. None of Ryoku's compositors has a RemoteDesktop
+// portal, so agents with their own computer use (OMP or any libei client)
 // had no way to click or type. They reach this through LIBEI_SOCKET, and every
 // frame they send passes the same gate as ryoku agent's own tools.
 

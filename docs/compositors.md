@@ -149,6 +149,14 @@ niri only:
     columnFill  keyboardGrabSharesPointer  nativeOverview  nestedSession
     overviewBackdrop  overviewState
 
+Umbriel claims the shared set except `focusHistory` and `outputVrr`, and also:
+
+    cursorSet  keyboardGrabSharesPointer  nativeOverview  outputHdr
+    overviewState  persistentScreenCapture  releaseBinds  stackingLayout
+    targetedWindowControl  tiledLayout  titleBar  windowGeometry
+
+`docs/umbriel.md` says why each of the others is left out.
+
 
 The absences are each compositor's design, not gaps to fill later. The ones
 that change what a user sees:

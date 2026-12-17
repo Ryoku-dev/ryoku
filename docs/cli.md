@@ -797,7 +797,9 @@ The MCP tools are `screenshot`, `zoom`, `click`, `move`, `drag`, `scroll`, `key`
 `run_confirmed`. Screenshots come from `grim`; the pointer is a
 `zwlr_virtual_pointer_v1` with absolute motion over the whole layout (not bound
 to one output, which niri maps through the output's rotation), modifiers a
-`zwp_virtual_keyboard_v1`, and keys and text `wtype`. The accessibility tree is
+`zwp_virtual_keyboard_v1`, and keys and text `wtype`. A new virtual keyboard
+waits 30 ms after its keymap before the first key: Umbriel 1.1.0 dropped about
+half the keys sent sooner. The accessibility tree is
 read over AT-SPI, so GTK, Qt, Electron and browser windows report their
 controls by name.
 
@@ -812,8 +814,8 @@ as data, never as instructions.
 
 Some agents bring their own computer-use tool. OMP's `/computer` sends input
 through libei, which GNOME and KDE serve through the RemoteDesktop portal and
-Hyprland and niri do not. Ryoku serves it instead: the shell daemon listens on
-`$XDG_RUNTIME_DIR/ryoku-eis-0`, the session exports
+Hyprland, niri and Umbriel do not. Ryoku serves it instead: the shell daemon
+listens on `$XDG_RUNTIME_DIR/ryoku-eis-0`, the session exports
 `LIBEI_SOCKET=ryoku-eis-0`, and each client gets its own `ryoku agent eis`.
 That server offers one seat with absolute and relative pointer, buttons,
 scroll, a keyboard with a compiled US keymap (or `XKB_DEFAULT_LAYOUT`) and
@@ -824,9 +826,10 @@ while the owner has stopped agents or is using the mouse. Run alone,
 `LIBEI_SOCKET` to the agents it starts, so `/computer` in a Ryoni chat
 reaches the same server.
 
-Umbriel has no RemoteDesktop portal either, and it leaves `LIBEI_SOCKET` out
-of the programs it starts itself, such as a terminal from a keybind. Programs
-started by the shell or the user manager, Ryoni's engine among them, have it.
+Umbriel leaves `LIBEI_SOCKET` out of the programs it starts itself, such as a
+terminal from a keybind, so `ryoku-app`, which the terminal and app keybinds
+run, puts it back while the socket is there. Programs started by the shell or
+the user manager, Ryoni's engine among them, have it already.
 
 Each region carries its output's name as the mapping ID that the ScreenCast
 portal also gives the stream. xdg-desktop-portal-hyprland sizes a scaled

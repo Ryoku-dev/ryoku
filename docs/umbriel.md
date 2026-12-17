@@ -7,7 +7,9 @@ A phase closes with a working live session and a passing gate, not with a file
 that merely parses.
 
 Base: `0e2466da9` (hyperion, v1.1.1). Validated against Umbriel 1.0.0
-(`7bf60c5823f2`); packaging tracks each distribution's upstream stream
+(`7bf60c5823f2`), and re-validated against Umbriel 1.1.0 and
+xdg-desktop-portal-umbriel 1.1.0 for the v2 agent features (see "Computer use
+and agents" below); packaging tracks each distribution's upstream stream
 (`umbriel` in Arch `[extra]`, `umbriel>=1.0.0` in Void's UniversalRepository,
 and unpinned `umbriel-nightly` in Fedora's Terra).
 
@@ -30,12 +32,14 @@ Claimed capabilities: workspaces, window geometry, window float and
 workspace map, workspace move-to-output, window and layer rules, animations,
 palette border, cursor set, tiled layout, output power, monitor config, output
 HDR, session exit, native overview, overview state, touchpad toggle, night
-light. Adaptive sync is deliberately not claimed: Umbriel reports
+light, targeted window control, persistent screen capture, keyboard grab that
+shares the pointer, and release binds. Adaptive sync is deliberately not claimed: Umbriel reports
 `adaptive_sync: null` for every output here, so the row is hidden rather than
 offered as a control that does nothing (the writer still honours a stored VRR
-choice). `windowPlace` is not claimed either: Umbriel has no action that sets
-a floating window's rectangle by id, and `windowFloat` alone no longer
-promises one.
+choice). `windowPlace` is not claimed either: Umbriel 1.1 moves a floating
+window by id (`window-move-to --window`), but sizes only the focused window and
+by a fraction of the output, so an exact rectangle is not promised, and
+`windowFloat` alone no longer promises one.
 
 Implemented:
 
@@ -63,6 +67,52 @@ Implemented:
 
 The shell, Hub, CLI and wallpaper daemon reach Umbriel only through the seam.
 No compositor name appears outside `ryoku/wm/` and the Umbriel payload.
+
+## Computer use and agents
+
+Checked on Umbriel 1.1.0 in a headless instance with its own runtime dir and
+session bus (`tests/umbriel/agent-computer-use.sh`, opt-in with
+`RYOKU_NESTED_SMOKE=1`; `tests/umbriel/nested-smoke.sh` runs the same way).
+
+- The globals agents need are there: `zwlr_virtual_pointer_manager_v1`,
+  `zwp_virtual_keyboard_manager_v1`, `zwlr_screencopy_manager_v1` and
+  `ext_image_copy_capture_manager_v1`. `ryoku agent` screenshots, clicks,
+  types, reads AT-SPI, and its MCP server and stop bind work.
+- `persistentScreenCapture` is claimed: Quickshell captures through
+  ext-image-copy-capture there and binds no second `wl_output`.
+  `keyboardGrabSharesPointer` is claimed: a layer surface holding exclusive
+  keyboard focus leaves the pointer to every surface's input region.
+- `targetedWindowControl` is claimed. `window.setFloating` reads the window's
+  floating state and toggles only on a change. `window.moveToWorkspaceQuiet`
+  focuses the window for `window-move-to-workspace-silent`, which acts on the
+  focused window only, then gives focus back to the window that had it, or the
+  workspace when it held none. `window.fullscreen` focuses the window, then
+  sends the bare `window-toggle-fullscreen`: 1.1.0 rejects a window field.
+- `releaseBinds` is claimed: a custom shortcut saved with release renders as
+  `{ release = "<action>" }`, so push to talk runs as the keys are let go.
+- A new virtual keyboard can lose its first keys: Umbriel 1.1.0 dropped about
+  half of them. `wtype` waits 30 ms (`-s 30`) and the libei server's keyboard
+  makes a roundtrip and waits 30 ms after its keymap before the first key.
+- Umbriel drops `LIBEI_SOCKET` from every program it starts and refuses it in
+  `[environment]`. The portal has no RemoteDesktop either, so Ryoku's libei
+  server is the only input path for agents such as OMP. `ryoku-app` puts the
+  variable back while `$XDG_RUNTIME_DIR/ryoku-eis-0` exists, which covers the
+  terminal and app keybinds.
+- `pointerPosition` is not claimed: the IPC has no pointer query, and a layer
+  surface mapped under a still pointer gets no pointer enter, so Oni Helper
+  falls back to its anchor. `nestedSession` is not claimed: no caller uses
+  `ryoku wm nest` today. `screenCastPixels` is not claimed: the portal's
+  ScreenCast stream size on a scaled output was not measured.
+- A headless Umbriel started on the live session bus imports its
+  `WAYLAND_DISPLAY`, `DISPLAY` and `XDG_CURRENT_DESKTOP` into the user manager
+  and starts `umbriel-session.target`. Run test instances under
+  `dbus-run-session` with their own `XDG_RUNTIME_DIR`; the nested smoke fails
+  when the user manager's environment changes during the run.
+
+The per-login helpers the other compositors run (keyring, power, GPU, lighting,
+night light, snapshot restore, i18n, welcome tour) are in `autostart.toml`.
+`settings.toml` is read later and its `general.autostart` replaces that list,
+so `apply` writes the shipped helpers ahead of the user's own entries.
 
 ## Phase 1: keybind and input parity
 
@@ -196,9 +246,12 @@ journal before committing.
 | Hub/Settings sometimes opens slowly | reported repeatedly, not yet measured |
 | `RYOKU_WM=niri` returns after a compositor switch and breaks the desktop | fixed and verified live after a switch |
 | Ryoni's chats got no `LIBEI_SOCKET`, so OMP `/computer` had no input | fixed in Ryoni, verified on a nested 1.1.0 |
-| Programs Umbriel starts itself (keybind spawns) get no `LIBEI_SOCKET` | open, seen on 1.1.0 |
 | Hub shortcuts page and Super+K ignored the user's rebinds and custom binds | fixed, the legend reads the store, regression test |
 | Oni Helper's `--shortcuts` wrote niri config, so Umbriel had no Super+/ | fixed, see below |
+| `window.fullscreen` always failed on 1.1.0 (`unknown field "window"`) | fixed, act test and nested checks |
+| Agent keys lost from a new virtual keyboard (wtype and `ryoku agent eis`) | fixed with a keymap settle, nested checks |
+| Programs Umbriel starts itself (keybind spawns) get no `LIBEI_SOCKET` | fixed for terminals and apps through `ryoku-app`, test and nested check |
+| Session helpers (keyring, welcome tour, night light) never ran | fixed in `autostart.toml`, parity test |
 
 The refresh, adaptive sync, TOML, wrong-type, IPC, keybind, rebind-collision
 and rebind-seed rows are faults in the port and are addressed here. The slow Hub is an open observation that
