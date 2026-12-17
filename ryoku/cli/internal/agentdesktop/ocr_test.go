@@ -79,6 +79,14 @@ func TestFindSnapsOntoTheNamedWords(t *testing.T) {
 			t.Errorf("%s: got %v %v, want %v", c.find, got, ok, c.want)
 		}
 	}
+	// a Calc cell cuts a long title short, and the dash is a mark of its own
+	cells := []screenWord{
+		w("Niri", "6", 100, 500, 120, 508), w("Linux", "6", 124, 500, 150, 508), w("Window", "6", 154, 500, 190, 508),
+		w("Niri", "7", 100, 516, 120, 524), w("–", "7", 123, 516, 128, 524), w("A", "7", 131, 516, 137, 524), w("scrolla", "7", 140, 516, 176, 524),
+	}
+	if got, ok := snapToWords(cells, labelOf(`"Niri – A scrollable-tiling Wayland compositor" in Calc`), [4]int{90, 480, 200, 500}); !ok || got != [4]int{100, 516, 137, 524} {
+		t.Errorf("cut-off title: got %v %v", got, ok)
+	}
 	if _, ok := snapToWords(words, "Linu", [4]int{0, 0, 10, 10}); ok {
 		t.Error("part of a word is not the word")
 	}

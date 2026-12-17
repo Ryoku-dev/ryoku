@@ -137,39 +137,51 @@ var readWords = func(ctx context.Context, path string) []screenWord {
 
 // snapToWords moves a located box onto the words it names. Jev lands near
 // them, not on them: asked for "Linus Torvalds" it boxed "was a computer
-// science". Of the places the words appear, the nearest one wins.
+// science". Of the places the words appear, the nearest one wins. A title cut
+// short in a narrow cell still matches on its first words, two at least, and
+// marks alone such as a dash are skipped on both sides.
 func snapToWords(words []screenWord, label string, near [4]int) ([4]int, bool) {
 	trim := func(s string) string {
 		return strings.ToLower(strings.TrimFunc(s, func(r rune) bool { return !unicode.IsLetter(r) && !unicode.IsDigit(r) }))
 	}
-	want := strings.Fields(label)
-	for i := range want {
-		want[i] = trim(want[i])
+	var want []string
+	for _, w := range strings.Fields(label) {
+		if w = trim(w); w != "" {
+			want = append(want, w)
+		}
+	}
+	var seen []screenWord
+	for _, w := range words {
+		if trim(w.text) != "" {
+			seen = append(seen, w)
+		}
 	}
 	cx, cy := (near[0]+near[2])/2, (near[1]+near[3])/2
-	best, bestFar := [4]int{}, -1
-	for i := range words {
-		if i+len(want) > len(words) || len(want) == 0 {
-			break
-		}
-		box, ok := words[i].box, true
-		for j, w := range want {
-			got := words[i+j]
-			if got.line != words[i].line || !sameWord(trim(got.text), w) {
-				ok = false
-				break
+	for n := len(want); n >= min(2, len(want)) && n > 0; n-- {
+		best, bestFar := [4]int{}, -1
+		for i := 0; i+n <= len(seen); i++ {
+			box, ok := seen[i].box, true
+			for j, w := range want[:n] {
+				got := seen[i+j]
+				if got.line != seen[i].line || !sameWord(trim(got.text), w) {
+					ok = false
+					break
+				}
+				box = [4]int{min(box[0], got.box[0]), min(box[1], got.box[1]), max(box[2], got.box[2]), max(box[3], got.box[3])}
 			}
-			box = [4]int{min(box[0], got.box[0]), min(box[1], got.box[1]), max(box[2], got.box[2]), max(box[3], got.box[3])}
+			if !ok {
+				continue
+			}
+			dx, dy := (box[0]+box[2])/2-cx, (box[1]+box[3])/2-cy
+			if far := dx*dx + dy*dy; bestFar < 0 || far < bestFar {
+				best, bestFar = box, far
+			}
 		}
-		if !ok {
-			continue
-		}
-		dx, dy := (box[0]+box[2])/2-cx, (box[1]+box[3])/2-cy
-		if far := dx*dx + dy*dy; bestFar < 0 || far < bestFar {
-			best, bestFar = box, far
+		if bestFar >= 0 {
+			return best, true
 		}
 	}
-	return best, bestFar >= 0
+	return [4]int{}, false
 }
 
 // sameWord also takes a word with a footnote stuck on: "0.02.21" is still 0.02.
