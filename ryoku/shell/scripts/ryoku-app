@@ -19,6 +19,14 @@ set -euo pipefail
 unset __QUICKSHELL_CRASH_INFO_FD __QUICKSHELL_CRASH_DUMP_PID \
 	__QUICKSHELL_CRASH_DUMP_FD __QUICKSHELL_CRASH_LOG_FD __QUICKSHELL_CRASH_SIGNAL
 
+# Agents that bring their own computer use find Ryoku's libei server through
+# LIBEI_SOCKET, which the session sets. A compositor may drop it from the
+# programs it starts, so a terminal opened from a keybind would have no input
+# path; put it back while the session's socket is there.
+if [ -z "${LIBEI_SOCKET:-}" ] && [ -S "${XDG_RUNTIME_DIR:-/nonexistent}/ryoku-eis-0" ]; then
+	export LIBEI_SOCKET=ryoku-eis-0
+fi
+
 role="${1:-}"
 [ -n "$role" ] || { echo "usage: ryoku-app <role> [-- <program or target> [arg...]]" >&2; exit 2; }
 shift

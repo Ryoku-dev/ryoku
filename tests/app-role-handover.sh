@@ -51,6 +51,30 @@ expect "wezterm [start] [--] [btop]" "wezterm takes the program after start --" 
 store '{"desktop":{"apps":{"editor":"kitty -e nvim"}}}'
 expect "kitty [-e] [nvim] [notes.md]" "an editor that lives in a terminal is handed the file" editor -- notes.md
 
+echo "the session's libei socket"
+# A compositor that drops LIBEI_SOCKET from what it spawns must not leave the
+# terminal without Ryoku's libei server, the input path of agents run there.
+# shellcheck disable=SC2016 # the stub expands it itself, when it runs
+printf '#!/bin/sh\nprintf "%%s\\n" "${LIBEI_SOCKET:-unset}"\n' >"$work/bin/kitty"
+rm -f "$work/config/ryoku/desktop.json"
+mkdir -p "$work/run"
+libei() {
+	local want="$1" label="$2" got
+	shift 2
+	got=$(env -u LIBEI_SOCKET "$@" XDG_RUNTIME_DIR="$work/run" PATH="$work/bin:$PATH" \
+		XDG_CONFIG_HOME="$work/config" HOME="$work" bash "$script" terminal 2>&1 || true)
+	if [[ $got == "$want" ]]; then
+		echo "  ok: $label"
+	else
+		echo "  FAIL: $label (LIBEI_SOCKET = $got)"
+		fails=$((fails + 1))
+	fi
+}
+libei unset "with no socket nothing is invented"
+python3 -c 'import socket,sys; socket.socket(socket.AF_UNIX).bind(sys.argv[1])' "$work/run/ryoku-eis-0"
+libei ryoku-eis-0 "a dropped LIBEI_SOCKET is put back"
+libei other "a LIBEI_SOCKET already set is kept" LIBEI_SOCKET=other
+
 if ((fails > 0)); then
 	echo "app role handover: $fails failed"
 	exit 1
