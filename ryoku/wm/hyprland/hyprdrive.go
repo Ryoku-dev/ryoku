@@ -107,7 +107,6 @@ func hyprdriveDefaults() map[string]any {
 		"hyprdrive:hot_corner:delay_ms":                 150.0,
 		"hyprdrive:hot_corner:ripple":                   true,
 		"hyprdrive:mosaic:enabled":                      true,
-		"hyprdrive:mosaic:default":                      true,
 		"hyprdrive:mosaic:infinite_canvas":              true,
 		"hyprdrive:mosaic:canvas_directions":            "all",
 		"hyprdrive:mosaic:super_zoom":                   true,
@@ -329,7 +328,7 @@ func genHyprdriveBlock(o Overrides) string {
 	if tree := luaConfigTree(cfg); len(tree) > 0 {
 		fmt.Fprintf(&b, "  hl.config({ plugin = %s })\n", renderLuaTable(tree))
 	}
-	if o.Appearance.Layout == layoutMosaic {
+	if o.Appearance.Layout == layoutMosaic && mosaicOffered(h) {
 		b.WriteString("  hl.config({ general = { layout = \"mosaic\" } })\n")
 	}
 
@@ -364,7 +363,12 @@ func genHyprdriveBlock(o Overrides) string {
 	b.WriteString("  if layouts then\n")
 	b.WriteString("    for line in layouts:lines() do\n")
 	b.WriteString("      local ws, layout = line:match(\"^(-?%d+)%s+(%a+)$\")\n")
-	b.WriteString("      if ws then hl.workspace_rule({ workspace = ws, layout = layout }) end\n")
+	// With Mosaic switched off, a desktop cycled into it is Split again.
+	if mosaicOffered(h) {
+		b.WriteString("      if ws then hl.workspace_rule({ workspace = ws, layout = layout }) end\n")
+	} else {
+		b.WriteString("      if ws and layout ~= \"mosaic\" then hl.workspace_rule({ workspace = ws, layout = layout }) end\n")
+	}
 	b.WriteString("    end\n")
 	b.WriteString("    layouts:close()\n")
 	b.WriteString("  end\n")
@@ -445,6 +449,9 @@ func writeHyprdriveBlock(o Overrides) error {
 	if err != nil && !os.IsNotExist(err) {
 		return err
 	}
+	if err := clearStaleLayouts(hyprdriveLayoutsPath(), o.Appearance.Layout); err != nil {
+		return err
+	}
 	next := spliceHyprdrive(string(old), genHyprdriveBlock(o))
 	if next == string(old) {
 		return nil
@@ -478,22 +485,31 @@ func hyprdriveLayoutsPath() string {
 	return filepath.Join(dir, "ryoku", "hyprdrive-layouts")
 }
 
-// nextLayout is the cycle Dwindle -> Scrolling -> Mosaic -> Dwindle; anything
-// else (master) goes to Dwindle.
-func nextLayout(current string) string {
-	switch current {
-	case "dwindle":
+// nextLayout is the cycle Dwindle -> Scrolling -> Mosaic -> Dwindle, without
+// Mosaic while it is off; anything else (master) goes to Dwindle.
+func nextLayout(current string, mosaic bool) string {
+	switch {
+	case current == "dwindle":
 		return "scrolling"
-	case "scrolling":
+	case current == "scrolling" && mosaic:
 		return "mosaic"
 	default:
 		return "dwindle"
 	}
 }
 
+// mosaicOffered is whether Mosaic is a layout: Hyprdrive on, and the Mosaic
+// switch on its page not turned off. Window behaviour offers it on the same terms.
+func mosaicOffered(h Hyprdrive) bool {
+	on, set := h.Config["hyprdrive:mosaic:enabled"].(bool)
+	return h.Enabled && (on || !set)
+}
+
 // hyprdriveCycleLayout moves the focused desktop to the next layout, live, and
-// records it so the block replays it at every parse.
+// records it so the block replays it at every parse, until the layout on
+// Window behaviour changes.
 func hyprdriveCycleLayout() error {
+	o := loadStore(desktopStorePath())
 	out, err := ctl("activeworkspace", "-j")
 	if err != nil {
 		return err
@@ -505,19 +521,34 @@ func hyprdriveCycleLayout() error {
 	if err := json.Unmarshal(out, &ws); err != nil {
 		return fmt.Errorf("activeworkspace: %w", err)
 	}
-	layout := nextLayout(ws.TiledLayout)
+	layout := nextLayout(ws.TiledLayout, mosaicOffered(o.Plugins.Hyprdrive))
 	if err := evalLua(fmt.Sprintf("hl.workspace_rule({ workspace = %s, layout = %s })", luaStr(fmt.Sprint(ws.ID)), luaStr(layout))); err != nil {
 		return err
 	}
-	if err := recordLayout(hyprdriveLayoutsPath(), ws.ID, layout); err != nil {
+	if err := recordLayout(hyprdriveLayoutsPath(), o.Appearance.Layout, ws.ID, layout); err != nil {
 		return err
 	}
 	return printJSON(map[string]any{"workspace": ws.ID, "layout": layout})
 }
 
 // recordLayout rewrites the layouts file with this desktop's line replaced, one
-// "<workspace> <layout>" line each, in workspace order.
-func recordLayout(path string, id int, layout string) error {
+// "<workspace> <layout>" line each, in workspace order, under a "base <layout>"
+// line naming the Window behaviour layout they were cycled from.
+func recordLayout(path, base string, id int, layout string) error {
+	return editLayouts(path, func(lines map[int]string) { lines[id] = layout }, base)
+}
+
+// forgetLayout drops one desktop's recorded layout: it was just set another way.
+func forgetLayout(path string, id int) error {
+	if _, err := os.Stat(path); errors.Is(err, fs.ErrNotExist) {
+		return nil
+	}
+	return editLayouts(path, func(lines map[int]string) { delete(lines, id) }, "")
+}
+
+// editLayouts rewrites the layouts file through edit. An empty base keeps the
+// file's own.
+func editLayouts(path string, edit func(map[int]string), base string) error {
 	old, err := os.ReadFile(path)
 	if err != nil && !errors.Is(err, fs.ErrNotExist) {
 		return err
@@ -528,19 +559,40 @@ func recordLayout(path string, id int, layout string) error {
 		var l string
 		if _, err := fmt.Sscanf(line, "%d %s", &n, &l); err == nil {
 			lines[n] = l
+		} else if b, ok := strings.CutPrefix(line, "base "); ok && base == "" {
+			base = b
 		}
 	}
-	lines[id] = layout
+	edit(lines)
 	ids := make([]int, 0, len(lines))
 	for n := range lines {
 		ids = append(ids, n)
 	}
 	sort.Ints(ids)
 	var b strings.Builder
+	fmt.Fprintf(&b, "base %s\n", base)
 	for _, n := range ids {
 		fmt.Fprintf(&b, "%d %s\n", n, lines[n])
 	}
 	return atomicWrite(path, []byte(b.String()), 0o644)
+}
+
+// clearStaleLayouts removes the cycled layouts once the layout on Window
+// behaviour is no longer the one they were cycled from, so the page's choice
+// reaches every desktop again. A file with no base line predates the record.
+func clearStaleLayouts(path, layout string) error {
+	b, err := os.ReadFile(path)
+	if errors.Is(err, fs.ErrNotExist) {
+		return nil
+	}
+	if err != nil {
+		return err
+	}
+	first, _, _ := strings.Cut(string(b), "\n")
+	if first == "base "+layout {
+		return nil
+	}
+	return os.Remove(path)
 }
 
 // layoutMosaic is Hyprdrive's layout, a choice beside Split, Main and stack and
@@ -563,7 +615,7 @@ func coreLayout(layout string) string {
 // mosaicLiveLua puts a Mosaic choice on screen at once, and only while the
 // plugin is loaded: a layout Hyprland does not know is a config error.
 func mosaicLiveLua(o Overrides) string {
-	if o.Appearance.Layout != layoutMosaic || !o.Plugins.Hyprdrive.Enabled {
+	if o.Appearance.Layout != layoutMosaic || !mosaicOffered(o.Plugins.Hyprdrive) {
 		return ""
 	}
 	return `for _, p in ipairs(hl.get_loaded_plugins()) do

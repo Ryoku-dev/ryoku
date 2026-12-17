@@ -99,7 +99,7 @@ func TestRecordLayoutKeepsOneLinePerDesktop(t *testing.T) {
 		id     int
 		layout string
 	}{{3, "scrolling"}, {1, "mosaic"}, {3, "mosaic"}} {
-		if err := recordLayout(path, step.id, step.layout); err != nil {
+		if err := recordLayout(path, "dwindle", step.id, step.layout); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -107,7 +107,7 @@ func TestRecordLayoutKeepsOneLinePerDesktop(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if got := string(b); got != "1 mosaic\n3 mosaic\n" {
+	if got := string(b); got != "base dwindle\n1 mosaic\n3 mosaic\n" {
 		t.Fatalf("got %q", got)
 	}
 }
@@ -120,7 +120,7 @@ func TestRecordLayoutKeepsAFileItCannotRead(t *testing.T) {
 	if err := os.WriteFile(path, []byte("1 mosaic\n"), 0o000); err != nil {
 		t.Fatal(err)
 	}
-	if err := recordLayout(path, 3, "scrolling"); err == nil {
+	if err := recordLayout(path, "dwindle", 3, "scrolling"); err == nil {
 		t.Fatal("an unreadable layouts file was taken as empty")
 	}
 	if err := os.Chmod(path, 0o644); err != nil {
@@ -133,9 +133,107 @@ func TestRecordLayoutKeepsAFileItCannotRead(t *testing.T) {
 
 func TestNextLayoutCycles(t *testing.T) {
 	for from, to := range map[string]string{"dwindle": "scrolling", "scrolling": "mosaic", "mosaic": "dwindle", "master": "dwindle"} {
-		if got := nextLayout(from); got != to {
+		if got := nextLayout(from, true); got != to {
 			t.Fatalf("%s -> %s, want %s", from, got, to)
 		}
+	}
+}
+
+// With the Mosaic switch off on the Hyprdrive page, the cycle skips Mosaic.
+func TestNextLayoutSkipsMosaicWhenItIsOff(t *testing.T) {
+	for from, to := range map[string]string{"dwindle": "scrolling", "scrolling": "dwindle", "mosaic": "dwindle"} {
+		if got := nextLayout(from, false); got != to {
+			t.Fatalf("%s -> %s, want %s", from, got, to)
+		}
+	}
+}
+
+// Super+Shift+L's per-desktop layouts last until the layout on Window
+// behaviour changes. A file from before the record named its page layout is
+// cleared too: it is what kept the page from applying (ryoku-hyprdrive#6).
+func TestPageLayoutChangeClearsCycledLayouts(t *testing.T) {
+	t.Setenv("XDG_STATE_HOME", t.TempDir())
+	t.Setenv("XDG_CONFIG_HOME", t.TempDir())
+	path := hyprdriveLayoutsPath()
+	o := defaultOverrides()
+	o.Plugins.Hyprdrive.Enabled = true
+	o.Appearance.Layout = "dwindle"
+	if err := recordLayout(path, "dwindle", 3, "scrolling"); err != nil {
+		t.Fatal(err)
+	}
+	if err := writeHyprdriveBlock(o); err != nil {
+		t.Fatal(err)
+	}
+	if b, _ := os.ReadFile(path); string(b) != "base dwindle\n3 scrolling\n" {
+		t.Fatalf("an unrelated save touched the layouts: %q", b)
+	}
+	o.Appearance.Layout = "master"
+	if err := writeHyprdriveBlock(o); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := os.Stat(path); !os.IsNotExist(err) {
+		t.Fatalf("the page's layout change left the cycled layouts: %v", err)
+	}
+	if err := os.WriteFile(path, []byte("3 scrolling\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if err := writeHyprdriveBlock(o); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := os.Stat(path); !os.IsNotExist(err) {
+		t.Fatalf("a layouts file with no page layout survived: %v", err)
+	}
+}
+
+// Setting one desktop's layout (a display's layout on Window behaviour, the
+// bar's layout control) replaces what the cycle recorded for it.
+func TestWorkspaceLayoutForgetsTheCycledLayout(t *testing.T) {
+	t.Setenv("XDG_STATE_HOME", t.TempDir())
+	path := hyprdriveLayoutsPath()
+	if err := recordLayout(path, "dwindle", 1, "mosaic"); err != nil {
+		t.Fatal(err)
+	}
+	if err := recordLayout(path, "dwindle", 3, "scrolling"); err != nil {
+		t.Fatal(err)
+	}
+	restore := stubCtl(t, func(args ...string) ([]byte, error) { return []byte("[]"), nil })
+	defer restore()
+	if err := runAct([]string{"workspace.layout", "3", "master"}); err != nil {
+		t.Fatal(err)
+	}
+	if b, _ := os.ReadFile(path); string(b) != "base dwindle\n1 mosaic\n" {
+		t.Fatalf("layouts = %q, want desktop 3 forgotten", b)
+	}
+}
+
+// The Mosaic switch on the Hyprdrive page decides whether Mosaic is a layout:
+// off, a stored Mosaic choice is Split, as Window behaviour then shows it.
+func TestMosaicSwitchOffMakesMosaicSplit(t *testing.T) {
+	withHyprdriveCopy(t)
+	o := defaultOverrides()
+	o.Plugins.Hyprdrive.Enabled = true
+	o.Plugins.Hyprdrive.Config = map[string]any{"hyprdrive:mosaic:enabled": false}
+	o.Appearance.Layout = layoutMosaic
+	if s := genHyprdriveBlock(o); strings.Contains(s, `layout = "mosaic"`) {
+		t.Fatalf("Mosaic is off, yet the block sets it:\n%s", s)
+	}
+	if s := liveLua(o); strings.Contains(s, `layout = "mosaic"`) {
+		t.Fatalf("Mosaic is off, yet the live preview sets it:\n%s", s)
+	}
+	if s := genHyprdriveBlock(o); !strings.Contains(s, `if ws and layout ~= "mosaic" then`) {
+		t.Fatalf("Mosaic is off, yet a desktop cycled into it is replayed:\n%s", s)
+	}
+}
+
+// "New desktops use Mosaic" was read by nothing; Window behaviour's layout is
+// what new desktops use.
+func TestHyprdrivePageHasNoDeadMosaicDefault(t *testing.T) {
+	raw, err := os.ReadFile("schema.json")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if strings.Contains(string(raw), "hyprdrive:mosaic:default") {
+		t.Fatal("schema.json still offers the dead Mosaic default switch")
 	}
 }
 

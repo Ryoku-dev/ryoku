@@ -25,9 +25,11 @@ Item {
     readonly property var layoutBind: root.scoped
         ? { store: "outputtiling", key: "layout:" + root.tiling.active, fallback: Changes.value(root.layoutRow.bind) }
         : root.layoutRow.bind
-    // Hyprdrive's Mosaic is a fourth layout while Hyprdrive is on
-    readonly property bool mosaic: Settings.supports("hyprdrive")
+    readonly property bool hyprdrive: Settings.supports("hyprdrive")
         && Changes.value({ store: "desktop", key: "wm.hyprland.plugins.hyprdrive.enabled" }) === true
+    // Hyprdrive's Mosaic is a fourth layout while its Mosaic switch is on (mosaicOffered in hyprdrive.go)
+    readonly property bool mosaic: root.hyprdrive
+        && Changes.value({ store: "desktop", key: "wm.hyprland.plugins.hyprdrive.config.hyprdrive:mosaic:enabled" }) !== false
     // Umbriel's stacking layout joins the picker where the compositor offers it
     readonly property bool stacking: Settings.supports("stackingLayout")
     readonly property string layout: {
@@ -94,6 +96,9 @@ Item {
                 var layoutRow = r;
                 if (root.mosaic)
                     layoutRow = Object.assign({}, layoutRow, { options: layoutRow.options.concat([Schema.mosaicOption]) });
+                // Hyprdrive's Super+Shift+L sets one desktop's layout until the next pick here
+                if (root.hyprdrive)
+                    layoutRow = Object.assign({}, layoutRow, { detail: I18n.tr("How new windows share the screen. Super+Shift+L changes one desktop's layout until you pick here again.") });
                 if (root.stacking)
                     layoutRow = Object.assign({}, layoutRow, { options: layoutRow.options.concat([Schema.stackingOption]) });
                 if (!root.scoped)

@@ -302,7 +302,14 @@ func runAct(args []string) error {
 		if layout == "stacking" {
 			layout = coreLayout(layout)
 		}
-		return evalLua(`hl.workspace_rule({ workspace = ` + luaStr(ws) + `, layout = ` + luaStr(layout) + ` })`)
+		if err := evalLua(`hl.workspace_rule({ workspace = ` + luaStr(ws) + `, layout = ` + luaStr(layout) + ` })`); err != nil {
+			return err
+		}
+		// Hyprdrive's cycle would put its own layout back at the next parse.
+		if id, err := strconv.Atoi(ws); err == nil {
+			return forgetLayout(hyprdriveLayoutsPath(), id)
+		}
+		return nil
 
 	case wm.ActionBorderColors:
 		active, err := arg(rest, 0, "active colour")

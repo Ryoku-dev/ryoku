@@ -1,6 +1,12 @@
 # Changelog: ryoku/
 
 ## Unreleased
+- **Window behaviour sets the tiling layout again with Hyprdrive on.** A
+  desktop changed with Super+Shift+L keeps its layout only until you pick a
+  layout on Window behaviour, or set that desktop's layout another way. The
+  Mosaic switch on the Hyprdrive page now decides whether Mosaic is offered
+  and cycled, and the "New desktops use Mosaic" switch, which did nothing, is
+  gone.
 - **Rebuilding Hyprdrive follows your update track.** A stable box builds the
   fork's `main` branch and an unstable box its `unstable-dev`, as `ryoku
   channel` reports it. A clone with neither branch still builds the old `ryoku`

@@ -2359,7 +2359,7 @@
     "group": "MOSAIC",
     "key": "wm.hyprland.plugins.hyprdrive.config.hyprdrive:mosaic:enabled",
     "label": "Mosaic layout",
-    "desc": "Windows keep their own size and gather in one tight cluster; they tile only once they no longer fit",
+    "desc": "A layout on Window behaviour and in the Super+Shift+L cycle: windows keep their own size and gather in one tight cluster, and tile only once they no longer fit",
     "ctl": "sw",
     "src": "desktop.json",
     "caps": "hyprdrive",
@@ -2367,26 +2367,6 @@
     "keywords": "layout natural size cluster",
     "when": {
       "wm.hyprland.plugins.hyprdrive.enabled": [
-        true
-      ]
-    }
-  },
-  {
-    "tab": "Hyprdrive",
-    "group": "MOSAIC",
-    "key": "wm.hyprland.plugins.hyprdrive.config.hyprdrive:mosaic:default",
-    "label": "New desktops use Mosaic",
-    "desc": "A desktop with no layout of its own starts in Mosaic",
-    "ctl": "sw",
-    "src": "desktop.json",
-    "caps": "hyprdrive",
-    "page": "plugins",
-    "keywords": "default layout",
-    "when": {
-      "wm.hyprland.plugins.hyprdrive.enabled": [
-        true
-      ],
-      "wm.hyprland.plugins.hyprdrive.config.hyprdrive:mosaic:enabled": [
         true
       ]
     }
