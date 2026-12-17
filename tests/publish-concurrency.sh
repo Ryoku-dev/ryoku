@@ -34,4 +34,14 @@ check '[{"status":"in_progress","head_branch":"unstable-dev"}]' 'stable testing'
 check '[{"status":"pending","head_branch":"unstable-dev"}]' 'stable'
 check '[{"status":"queued","head_branch":"v2.0.0"}]' 'testing'
 check '[{"status":"pending","head_branch":"v2.0.0"},{"status":"waiting","head_branch":"unstable-dev"}]' ''
+
+# What a release dispatches on its tag runs beside the publishers' gates, so the
+# gate must not wait on it. The universal ISO waits for Void to publish: gated,
+# it held Void's gate until the timeout and outlasts Fedora's.
+for wf in $(grep -h 'gh workflow run\|for wf in\|for workflow in' "$root"/.github/workflows/{publish-repo,publish-repo-void,publish-repo-fedora,stable-release}.yml \
+  | grep -o '[a-z-]*\.yml' | sort -u); do
+  name=$(sed -n 's/^name: *//p' "$root/.github/workflows/$wf" | tr -d "'\"")
+  grep -qF "\"$name\"" "$root/bin/ryoku-ci-gate" \
+    || { echo "FAIL: the publish gate waits on '$name' ($wf), which a release dispatches on its tag" >&2; exit 1; }
+done
 echo "PASS: every publish runs to the end, and no refresh cancels one waiting"

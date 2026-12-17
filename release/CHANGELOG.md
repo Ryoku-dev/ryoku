@@ -1,6 +1,12 @@
 # Release / Packaging Changelog
 
 ## Unreleased
+- **The publish gate no longer waits on the universal online ISO.** The Arch
+  stable publish dispatches it on the release tag, and it waits for Void to
+  publish, so as a required check it would hold Void's and Fedora's gates
+  until they time out. It is advisory like the other ISO builds, and
+  `tests/publish-concurrency.sh` checks every workflow a release dispatches on
+  its tag is.
 - **The desktop repository is ready to hold the first-party apps in `apps/`.**
   `apps.yml` builds and tests each app with its own CI commands,
   `app-mirrors.yml` fast-forwards each app's repository from a `git subtree

@@ -30,6 +30,8 @@ advisory_workflows=(
   "Build ISO"
   "Build ISO (CachyOS)"
   "Build Void ISO"
+  # the Arch publish dispatches it on the tag, and it waits for Void to publish
+  "Build universal online ISO"
   "Release Ledger"
   "Stable Release"
   "Refresh pinned upstream packages"
