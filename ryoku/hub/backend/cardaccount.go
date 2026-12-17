@@ -8,7 +8,6 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"io"
 	"net"
 	"net/http"
 	"net/url"
@@ -493,12 +492,22 @@ func cardAccountOpen(ctx context.Context, raw string) error {
 			return errors.New("Browser destination requires HTTPS")
 		}
 	}
-	cmd := exec.CommandContext(ctx, "xdg-open", u.String())
-	cmd.Stdout = io.Discard
-	cmd.Stderr = io.Discard
-	cmd.WaitDelay = time.Second
-	if e = cmd.Run(); e != nil {
+	// xdg-open on niri or Hyprland runs a browser that was not open yet in its own foreground,
+	// so wait only for a quick failure, and in a session of its own so the browser outlives us
+	cmd := exec.Command("xdg-open", u.String())
+	cmd.SysProcAttr = &syscall.SysProcAttr{Setsid: true}
+	if e = cmd.Start(); e != nil {
 		return errors.New("The system browser could not be opened")
+	}
+	exited := make(chan error, 1)
+	go func() { exited <- cmd.Wait() }()
+	select {
+	case e = <-exited:
+		if e != nil {
+			return errors.New("The system browser could not be opened")
+		}
+	case <-time.After(3 * time.Second):
+	case <-ctx.Done():
 	}
 	return nil
 }

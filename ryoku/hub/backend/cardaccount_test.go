@@ -471,3 +471,33 @@ func TestAccountEmberStatusMakesTheComputerKeyOnce(t *testing.T) {
 		t.Fatal("status made a new key on every read", minted.Load())
 	}
 }
+
+// xdg-open on niri or Hyprland runs a browser that was not open yet in its own foreground;
+// sign-in must not wait on it (it hung until its deadline killed the browser).
+func TestCardAccountOpenDoesNotWaitForTheBrowser(t *testing.T) {
+	bin := t.TempDir()
+	opened := filepath.Join(bin, "opened")
+	script := "#!/bin/sh\necho \"$1\" > " + opened + "\nexec sleep 30\n"
+	if e := os.WriteFile(filepath.Join(bin, "xdg-open"), []byte(script), 0o755); e != nil {
+		t.Fatal(e)
+	}
+	t.Setenv("PATH", bin+string(os.PathListSeparator)+os.Getenv("PATH"))
+	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+	defer cancel()
+	start := time.Now()
+	if e := cardAccountOpen(ctx, "https://accounts.example/device"); e != nil {
+		t.Fatal(e)
+	}
+	if took := time.Since(start); took > 5*time.Second {
+		t.Fatalf("waited %v for the browser", took)
+	}
+	if got, _ := os.ReadFile(opened); strings.TrimSpace(string(got)) != "https://accounts.example/device" {
+		t.Fatalf("opened %q", got)
+	}
+	if e := os.WriteFile(filepath.Join(bin, "xdg-open"), []byte("#!/bin/sh\nexit 3\n"), 0o755); e != nil {
+		t.Fatal(e)
+	}
+	if e := cardAccountOpen(ctx, "https://accounts.example/device"); e == nil {
+		t.Fatal("a missing browser was not reported")
+	}
+}
