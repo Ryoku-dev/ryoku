@@ -25,6 +25,7 @@ class SystemMonitor : public QObject {
     Q_PROPERTY(bool includeVirtualNetwork READ includeVirtualNetwork WRITE setIncludeVirtualNetwork
                    NOTIFY includeVirtualNetworkChanged)
     Q_PROPERTY(bool gpu READ gpu WRITE setGpu NOTIFY gpuChanged)
+    Q_PROPERTY(bool allGpus READ allGpus WRITE setAllGpus NOTIFY allGpusChanged)
     Q_PROPERTY(qreal cpuPercent READ cpuPercent NOTIFY samplesChanged)
     Q_PROPERTY(qreal memoryPercent READ memoryPercent NOTIFY samplesChanged)
     Q_PROPERTY(qreal gpuPercent READ gpuPercent NOTIFY samplesChanged)
@@ -94,6 +95,8 @@ public:
     void setIncludeVirtualNetwork(bool include);
     bool gpu() const { return m_gpu.load(std::memory_order_relaxed); }
     void setGpu(bool enabled);
+    bool allGpus() const { return m_allGpus.load(std::memory_order_relaxed); }
+    void setAllGpus(bool all);
 
     bool active() const { return m_active; }
     void setActive(bool active);
@@ -154,6 +157,7 @@ signals:
     void historyLimitChanged();
     void includeVirtualNetworkChanged();
     void gpuChanged();
+    void allGpusChanged();
     void samplesChanged();
 
 private:
@@ -236,6 +240,7 @@ private:
     int m_historyLimit = 0;
     std::atomic_bool m_includeVirtualNetwork{false};
     std::atomic_bool m_gpu{true};
+    std::atomic_bool m_allGpus{false};
 
     bool m_active = false;
     std::atomic<quint64> m_generation{0};

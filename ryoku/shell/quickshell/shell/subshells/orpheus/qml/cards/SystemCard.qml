@@ -45,6 +45,7 @@ K.Sheet {
     function setLive(active) {
         Sysinfo.setActive(root, active);
         StatsFeed.setActive(root, active);
+        StatsFeed.setAllGpus(root, active);
         if (active !== watchingSession) {
             Session.watchers = Math.max(0, Session.watchers + (active ? 1 : -1));
             watchingSession = active;
