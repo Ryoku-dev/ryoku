@@ -18,11 +18,16 @@ import (
 //go:embed binds.toml
 var defaultBinds []byte
 
-// libeiGuard leads every command Umbriel spawns. Umbriel 1.1.0 drops
+// libeiGuard leads every bind Umbriel spawns. Umbriel 1.1.0 drops
 // LIBEI_SOCKET from the programs it starts and refuses it in [environment],
 // so agents there found no input; this puts it back while the session's
 // socket is up, keeping a value already set. The command follows verbatim.
-const libeiGuard = `[ -S "$XDG_RUNTIME_DIR/ryoku-eis-0" ] && export LIBEI_SOCKET="${LIBEI_SOCKET:-ryoku-eis-0}"; `
+const libeiGuard = `[ -S "$XDG_RUNTIME_DIR/ryoku-eis-0" ] && ` + libeiDefault
+
+// libeiDefault leads autostart entries without the socket check: they run
+// before the shell has made the socket, so they take the session's value
+// as the session environment sets it everywhere else.
+const libeiDefault = `export LIBEI_SOCKET="${LIBEI_SOCKET:-ryoku-eis-0}"; `
 
 // familyKeys are the keys a {n} or KP_{n} bind expands to, in catalogue order.
 // Umbriel names the number pad by key position rather than digit, so the two

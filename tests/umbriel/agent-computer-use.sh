@@ -8,7 +8,8 @@
 # screenshot, click, type, keys, AT-SPI snapshot, window focus, fullscreen,
 # floating, the quiet move, MCP, the libei server and the Super+Ctrl+Escape
 # stop bind, and checks that a terminal, a custom bind, Super+Alt+E and an
-# autostart entry the compositor spawns can find the libei server. Never touches the live session or its user manager.
+# autostart entry the compositor spawns can find the libei server. Never
+# touches the live session or its user manager.
 # HOST=headless (default) runs Umbriel's headless backend; HOST=weston nests
 # Umbriel's wayland backend inside a headless weston. KEEP=1 keeps the sandbox.
 set -uo pipefail
@@ -72,7 +73,8 @@ for _ in $(seq 50); do [[ -S $S/rt/bus ]] && break; sleep 0.1; done
 cp -a "$repo/ryoku/umbriel/." "$S/cfg/umbriel/"
 # the login helpers (keyring, power, lighting) are not for a test box
 printf '[general]\nautostart = []\n' >"$S/cfg/umbriel/autostart.toml"
-# a custom bind and an autostart entry, quoted the way users write them
+# a custom bind and an autostart entry, quoted the way users write them; the
+# entry runs before any libei socket exists, as at a real login
 jq -n --arg b "env >\"\$XDG_RUNTIME_DIR/../bind.env\" && echo \"it's ok\" >>'$S/bind.env'" \
 	--arg a "env >'$S/autostart.env'" \
 	'{desktop: {keybinds: [{keys: "SUPER + F9", action: "exec", value: $b}], autostart: [{command: $a}]}}' >"$S/store.json"
@@ -82,8 +84,6 @@ printf 'computer_use=true\n' >"$S/cfg/ryoku/agent.conf"
 
 # SCALE=2 checks the image-to-logical pointer mapping on a HiDPI output
 [[ -n "${SCALE:-}" ]] && printf '[output.%s]\nscale = %s\n' HEADLESS-1 "$SCALE" WL-1 "$SCALE" >>"$S/cfg/umbriel/user.toml"
-# the guard reads the libei socket as autostart runs: a stand-in until the server
-python3 -Ic 'import socket,sys; socket.socket(socket.AF_UNIX).bind(sys.argv[1])' "$S/rt/ryoku-eis-0"
 if [[ $host == weston ]]; then
 	pids+=("$(bg "weston --backend=headless --renderer=gl --socket=wl-host --width=1280 --height=720" weston)")
 	for _ in $(seq 50); do [[ -S $S/rt/wl-host ]] && break; sleep 0.1; done
@@ -203,7 +203,6 @@ jrun "window.move-quiet $b $empty" >/dev/null; sleep 0.3
 
 # the libei server agents with their own computer use reach through
 # LIBEI_SOCKET: a fresh keyboard per client must not lose its first keys
-rm -f "$S/rt/ryoku-eis-0"
 pids+=("$(bg "ryoku agent eis" eis)")
 for _ in $(seq 30); do [[ -S $S/rt/ryoku-eis-0 ]] && break; sleep 0.1; done
 eis_pid="$(bg "zenity --entry --title=probe-e --text=eis" zenity-e)"

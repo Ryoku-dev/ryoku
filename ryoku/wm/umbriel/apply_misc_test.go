@@ -31,7 +31,7 @@ func TestMiscEnvironmentAppsAutostart(t *testing.T) {
 	toml := renderInputToml(sections)
 	for _, want := range []string{
 		`FOO = "bar"`, `BROWSER = "helium-browser"`, `TERMINAL = "kitty"`,
-		`autostart = ["` + libeiTOML + `ryoku-shell start"]`,
+		`autostart = ["` + libeiDefaultTOML + `ryoku-shell start"]`,
 	} {
 		if !strings.Contains(toml, want) {
 			t.Errorf("rendered config missing %q:\n%s", want, toml)
@@ -94,7 +94,7 @@ func TestUserAutostartKeepsTheSessionHelpers(t *testing.T) {
 	store := map[string]any{"desktop": map[string]any{"autostart": []any{map[string]any{"command": "mine"}}}}
 	sections, _, _ := miscSettings(store)
 	got := renderInputToml(sections)
-	if want := `autostart = ["` + libeiTOML + `ryoku keyring init", "` + libeiTOML + `helper two", "` + libeiTOML + `mine"]`; !strings.Contains(got, want) {
+	if want := `autostart = ["` + libeiDefaultTOML + `ryoku keyring init", "` + libeiDefaultTOML + `helper two", "` + libeiDefaultTOML + `mine"]`; !strings.Contains(got, want) {
 		t.Fatalf("want %s in:\n%s", want, got)
 	}
 }
@@ -135,8 +135,9 @@ func TestAutostartCarriesTheSessionHelpers(t *testing.T) {
 	}
 }
 
-// Umbriel drops LIBEI_SOCKET from autostart entries too, so each one the
-// provider writes puts it back while the session's socket is there.
+// Umbriel drops LIBEI_SOCKET from autostart entries too, and they run at
+// login before the shell has made its socket, so each one the provider writes
+// takes the session's value whether the socket is there yet or not.
 func TestAutostartRestoresLibeiSocket(t *testing.T) {
 	home := t.TempDir()
 	t.Setenv("XDG_CONFIG_HOME", home)
@@ -158,10 +159,16 @@ func TestAutostartRestoresLibeiSocket(t *testing.T) {
 	if _, err := toml.Decode(renderInputToml(sections), &parsed); err != nil {
 		t.Fatal(err)
 	}
-	if want := []string{libeiGuard + "helper", libeiGuard + user}; !slices.Equal(parsed.General.Autostart, want) {
+	if want := []string{libeiDefault + "helper", libeiDefault + user}; !slices.Equal(parsed.General.Autostart, want) {
 		t.Fatalf("autostart = %q, want %q", parsed.General.Autostart, want)
 	}
 	if got := libeiRun(t, parsed.General.Autostart[1], libeiSocket(t)); got != "hx  ryoku-eis-0\nits\n" {
 		t.Fatalf("autostart entry printed %q", got)
+	}
+	if got := libeiRun(t, parsed.General.Autostart[1], t.TempDir()); got != "hx  ryoku-eis-0\nits\n" {
+		t.Fatalf("autostart entry before the socket is up printed %q", got)
+	}
+	if got := libeiRun(t, parsed.General.Autostart[1], t.TempDir(), "LIBEI_SOCKET=other"); got != "hx  other\nits\n" {
+		t.Fatalf("autostart entry replaced a set LIBEI_SOCKET: %q", got)
 	}
 }

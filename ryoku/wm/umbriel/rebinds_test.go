@@ -204,6 +204,9 @@ func TestRenderBindsCarriesRelease(t *testing.T) {
 // libeiTOML is libeiGuard as it reads inside a rendered TOML string.
 var libeiTOML = func() string { s := tomlString(libeiGuard); return s[1 : len(s)-1] }()
 
+// libeiDefaultTOML is libeiDefault as it reads inside a rendered TOML string.
+var libeiDefaultTOML = func() string { s := tomlString(libeiDefault); return s[1 : len(s)-1] }()
+
 // libeiRun runs a spawned command the way Umbriel does, through sh -c with
 // LIBEI_SOCKET dropped, and returns what it printed.
 func libeiRun(t *testing.T, cmd, runtime string, env ...string) string {

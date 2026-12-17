@@ -22,7 +22,8 @@
   now puts `LIBEI_SOCKET` back before it publishes the session environment.
 - **On Umbriel, your own shortcuts, autostart entries and Super+Alt+E find
   Ryoku's libei server.** Every command Umbriel starts for Ryoku puts
-  `LIBEI_SOCKET` back while the session's socket is up.
+  `LIBEI_SOCKET` back, autostart entries too, though they start before the
+  shell has made its socket.
 - **Fedora takes Umbriel 1.1 from Terra's stable packages.** Terra's nightly
   Umbriel stopped before 1.1; the next update swaps it and its portal for the
   stable pair on its own.

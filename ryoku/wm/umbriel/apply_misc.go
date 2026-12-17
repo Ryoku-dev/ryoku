@@ -136,11 +136,11 @@ func miscSettings(store map[string]any) (map[string]map[string]string, []wm.Unho
 				if strings.TrimSpace(cmd) == "" {
 					continue
 				}
-				cmds = append(cmds, tomlString(libeiGuard+cmd))
+				cmds = append(cmds, tomlString(libeiDefault+cmd))
 			}
 			if len(cmds) > 0 {
 				for i, cmd := range helpers {
-					helpers[i] = tomlString(libeiGuard + cmd)
+					helpers[i] = tomlString(libeiDefault + cmd)
 				}
 				put("general", "autostart", "["+strings.Join(append(helpers, cmds...), ", ")+"]")
 			}
