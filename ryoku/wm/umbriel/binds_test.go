@@ -167,6 +167,50 @@ func TestLegendListsCustomBinds(t *testing.T) {
 	}
 }
 
+// The seam asks for the legend with no store path, so the provider must read the
+// user's store itself or the Hub shows shipped chords and no custom binds.
+func TestLegendReadsTheUserStoreByDefault(t *testing.T) {
+	cfg := t.TempDir()
+	t.Setenv("XDG_CONFIG_HOME", cfg)
+	read := func() map[string]wm.BindRow {
+		var buf bytes.Buffer
+		old := stdout
+		stdout = bufio.NewWriter(&buf)
+		defer func() { stdout = old }()
+		if err := runBinds(nil); err != nil {
+			t.Fatal(err)
+		}
+		stdout.Flush()
+		var rows []wm.BindRow
+		if err := json.Unmarshal(buf.Bytes(), &rows); err != nil {
+			t.Fatal(err)
+		}
+		out := map[string]wm.BindRow{}
+		for _, r := range rows {
+			out[r.ID] = r
+		}
+		return out
+	}
+	if r := read()["window.close"]; r.Chord != "SUPER + Q" {
+		t.Fatalf("no store yet must read as the shipped chords: %+v", r)
+	}
+	store := `{"desktop": {"keybindRebinds": {"SUPER + Q": "SUPER + W"},
+		"keybinds": [{"keys": "SUPER + slash", "action": "exec", "value": "oni-helper toggle"}]}}`
+	if err := os.MkdirAll(filepath.Join(cfg, "ryoku"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(cfg, "ryoku", "desktop.json"), []byte(store), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	rows := read()
+	if r := rows["window.close"]; r.Chord != "SUPER + W" {
+		t.Fatalf("the user's rebind is missing from the default legend: %+v", r)
+	}
+	if r := rows["custom.0"]; r.Chord != "SUPER + slash" || r.Unhonored != "" {
+		t.Fatalf("the user's custom bind is missing from the default legend: %+v", r)
+	}
+}
+
 // The layout cycle bind is Umbriel-only, like Hyprdrive's on Hyprland, so it
 // lists after the catalogue with its shipped chord.
 func TestLegendListsLayoutCycleBind(t *testing.T) {
