@@ -4,11 +4,12 @@ import QtQuick
 import Quickshell
 
 // Shared hover state for the dock's window-preview strip. The dock writes the
-// hovered app class and the hovered icon's screen-centre on hover; the
-// DockPreviewPopout (hosted by DockPreviewHost, one per monitor) reads them to
-// grow a live preview welded to that icon. Empty `hoveredClass` = nothing
-// hovered, which lets the popout's own hover-grace melt it shut. Only the dock
-// writes here, so a second dock instance on another rail simply retargets it.
+// hovered app class and the hovered icon's screen-centre on hover; each
+// DockPreviewPopout (DockPreviewHost for the built-in dock, FrameMenuManager
+// for frame bars) reads them to grow a live preview welded to that icon. Empty
+// `hoveredClass` = nothing hovered, which lets the popout's own hover-grace
+// melt it shut. Only the dock writes here, so a second dock instance on another
+// rail simply retargets it.
 Singleton {
     id: root
 
