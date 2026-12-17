@@ -1,5 +1,5 @@
-import { CARD_ID, InputError, base64, cardId, cardPayload, digest, jpegDimensions, styleOwnedBy, unbase64, verifyCard, verifyCode, verifyDelete, verifyDeviceCard, verifyErase, verifyHolder, verifyUpload } from './codec.js';
-import { admitRecord, cardIndex, claimHolderRefresh, deleteRecord, dropStyledRecords, eraseRecord, expireCards, objects, readCard, reconcileIndex, reserveBadge, storeDesign, storeRecord, storedRecord } from './storage.js';
+import { CARD_ID, InputError, base64, cardId, cardPayload, digest, jpegDimensions, styleOwnedBy, unbase64, verifyCard, verifyCode, verifyDelete, verifyDesignRetire, verifyDeviceCard, verifyErase, verifyHolder, verifyUpload } from './codec.js';
+import { admitRecord, cardIndex, claimHolderRefresh, deleteRecord, designRetirement, dropStyledRecords, eraseRecord, expireCards, objects, readCard, reconcileIndex, reserveBadge, retireDesign, storeDesign, storeRecord, storedRecord } from './storage.js';
 import { inspectionPath, inspectionRoute } from './inspection-queue.js';
 import { animatedPayload, authorizeAnimatedRecord, storeAnimatedRecord } from './animated-record.js';
 import { assertCardWriteAllowed, cardContentWithdrawn, eraseCardDesigns } from './card-safety.js';
@@ -113,6 +113,11 @@ async function parseStoredCode(bucket, key, kind, env) {
   if (!object) return null;
   try { return await verifyCode(kind, await object.text(), env); } catch { return null; }
 }
+// a retired approval silences exactly the generation it names; the owner's next approval wins again
+async function retiredDesign(env, design) {
+  const retirement = await designRetirement(env, design.login);
+  return !!retirement && retirement.sha === design.sha && retirement.approvedAt >= design.approvedAt;
+}
 async function loadInventory(env) {
   const badges = [], revoked = [], designs = [];
   for await (const object of objects(env.BUCKET, 'badges/')) {
@@ -130,7 +135,7 @@ async function loadInventory(env) {
   const active = badges.filter(b => !revokedIds.has(b.id));
   for await (const object of objects(env.BUCKET, 'designs/')) {
     const design = await parseStoredCode(env.BUCKET, object.key, 'RYD', env);
-    if (design && object.key === `designs/${design.login.toLowerCase()}.txt` && active.some(b => b.login.toLowerCase() === design.login.toLowerCase()) && !await env.BUCKET.head(`design-revocations/${design.sha}.json`) && await env.BUCKET.head(`packs/${design.sha}.zip`)) designs.push(design);
+    if (design && object.key === `designs/${design.login.toLowerCase()}.txt` && active.some(b => b.login.toLowerCase() === design.login.toLowerCase()) && !await env.BUCKET.head(`design-revocations/${design.sha}.json`) && !await retiredDesign(env, design) && await env.BUCKET.head(`packs/${design.sha}.zip`)) designs.push(design);
   }
   return { badges, revoked, active, designs };
 }
@@ -378,6 +383,16 @@ async function route(request, env, ctx) {
     if (await env.BUCKET.head(`design-revocations/${pack[2]}.json`)) fail('Design withdrawn', 404);
     if (pack[1] === 'packs' && await env.BUCKET.head(`published-canonical/${pack[2]}.json`)) fail('Published designs require current publication authority', 404);
     return serveObject(env, `${pack[1]}/${pack[2]}.zip`, 'application/zip');
+  }
+  if (method === 'POST' && path === '/v1/designs/retire') {
+    const input = await jsonBody(request, DELETE_CAP), now = seconds();
+    const badge = await verifyDesignRetire(input, env, now);
+    const design = await parseStoredCode(env.BUCKET, `designs/${badge.login.toLowerCase()}.txt`, 'RYD', env);
+    if (!design || design.sha !== input.sha) fail('No such approved design', 404);
+    if (!(await inventory(env)).active.some(b => b.id === badge.id)) fail('A card design needs an active team badge on this machine', 403);
+    await retireDesign(env, badge.login, design, input.undo === true, now);
+    await refreshInventory(env, request);
+    return json({ sha: design.sha, retired: input.undo !== true });
   }
   if (method === 'POST' && path === '/v1/designs') {
     const design = await verifyCode('RYD', await textBody(request), env);

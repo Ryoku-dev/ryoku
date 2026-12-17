@@ -4,7 +4,7 @@
 // mark a friend's card verified, so the split is by route, not by data.
 const CARDS_HOST = 'cards.ryoku.dev';
 const TEAM_HOST = 'team.ryoku.dev';
-const TEAM_ROUTE = /^\/v1\/(?:list|badges|revoke|designs)$|^\/v1\/(?:pending|packs)\//;
+const TEAM_ROUTE = /^\/v1\/(?:list|badges|revoke|designs(?:\/retire)?)$|^\/v1\/(?:pending|packs)\//;
 // LEGACY: the card routes the Nov 18 gate served on team.ryoku.dev, where every released client
 // still pulls and publishes live cards. Remove once the release carrying cardsURL() has reached
 // users; newer card routes were never on team.ryoku.dev and stay cards-only.

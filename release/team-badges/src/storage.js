@@ -214,6 +214,29 @@ export async function reserveBadge(env, badge, initialActive) {
   conflict('Badge registration changed concurrently');
 }
 
+// A holder may silence the exact design approval they were given. The tombstone names its hash and
+// approval time, so any newer approval comes back by itself and the holder can put this one back.
+const retirementKey = login => `design-retirements/${login.toLowerCase()}.json`;
+export async function designRetirement(env, login) {
+  const object = await env.BUCKET.get(retirementKey(login));
+  if (!object) return null;
+  try {
+    const value = JSON.parse(await object.text());
+    return typeof value?.sha === 'string' && Number.isSafeInteger(value.approvedAt) ? value : null;
+  } catch { return null; }
+}
+export async function retireDesign(env, login, design, undo, now) {
+  const key = retirementKey(login);
+  if (undo) return await env.BUCKET.delete(key);
+  const value = JSON.stringify({ sha: design.sha, approvedAt: design.approvedAt, at: now });
+  for (let attempt = 0; attempt < ATTEMPTS; attempt++) {
+    const stored = await env.BUCKET.get(key);
+    if (stored && await stored.text() === value) return;
+    if (await env.BUCKET.put(key, value, { onlyIf: condition(stored), httpMetadata: { contentType: 'application/json' } })) return;
+  }
+  conflict('Design retirement changed concurrently');
+}
+
 export async function storeDesign(env, design) {
   const key = `designs/${design.login.toLowerCase()}.txt`;
   for (let attempt = 0; attempt < ATTEMPTS; attempt++) {

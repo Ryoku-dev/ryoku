@@ -156,7 +156,16 @@ Column {
                 onClicked: Badge.wear(root.folder)
             }
             Plaque { kind: "quiet"; text: I18n.tr("Stop wearing"); visible: !!Badge.worn; enabled: root.idle; busy: Badge.job === "unwear"; onClicked: Badge.unwear() }
+            Plaque {
+                kind: "quiet"
+                text: I18n.tr("Take it off my card")
+                visible: !!Badge.design
+                enabled: root.idle
+                busy: Badge.job === "retire"
+                onClicked: Badge.retireDesign()
+            }
         }
+        Note { visible: !!Badge.design; text: I18n.tr("Taking an approved design off your card hides it from your friends' binders too. Ryoku's next approval of a design wears again; put this one back with ryoku-hub design restore.") }
         Note { visible: !Badge.design; text: I18n.tr("A worn design stays on this machine's card. It is never sent to friends or Ryoku's servers.") }
         TextField {
             id: output

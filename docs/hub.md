@@ -762,7 +762,11 @@ while the login holds an active badge: team.ryoku.dev lists it, every machine of
 login wears it, and friends' binders show it.
 The approved design comes first: it takes the worn one's place, the private
 copy is removed, and wearing another is refused while it stands. The owner's
-Stand style is still drawn over any design on a card that wears it.
+Stand style is still drawn over any design on a card that wears it. The holder
+is not fixed to it: `ryoku-hub design retire` takes that design off their card
+for their whole login, here and in friends' binders, and `ryoku-hub design
+restore` puts the same one back. The newest signed approval timestamp per login
+wins, so Ryoku's next approval wears again by itself.
 An owner can paste a pending pack's SHA to preview it.
 The newest signed approval timestamp per login wins. Reposting the same approval
 does nothing, and an older approval or a different one with the same timestamp

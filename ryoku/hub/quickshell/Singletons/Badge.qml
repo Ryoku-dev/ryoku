@@ -221,6 +221,12 @@ Singleton {
             root.message = I18n.tr("Your card is back to its classic look.");
         });
     }
+    // takes the login's approved team design off this card, here and in friends' binders
+    function retireDesign() {
+        root.run("retire", ["ryoku-hub", "design", "retire"], function() {
+            root.message = I18n.tr("Your approved design is off your card, here and in your friends' binders. Put it back with ryoku-hub design restore.");
+        });
+    }
     function saveDesign(dir, out) {
         root.run("pack", ["ryoku-hub", "design", "pack", dir, out], function() {
             root.message = I18n.tr("Saved to %1. To have friends see it, submit it from Card Studio.").replace("%1", out);

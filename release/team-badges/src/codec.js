@@ -238,6 +238,19 @@ export async function verifyHolder(holder, cards, env, now) {
   requireThat(await verifySignature(badge.device, unbase64(holder.sig), 'ryoku-pull-v2', payload), 'Invalid holder signature');
   return badge;
 }
+// A badge holder takes their own approved team design off their card, or puts it back. Their
+// badge's device key signs the design's hash, the moment and which way, so no one else's key can
+// silence a design, and a withdrawal replayed as a restore never verifies.
+export async function verifyDesignRetire(input, env, now) {
+  requireThat(input && typeof input === 'object' && !Array.isArray(input), 'Invalid design retirement');
+  const keys = Object.keys(input).sort().join(',');
+  requireThat(keys === 'at,badge,sha,sig' || (keys === 'at,badge,sha,sig,undo' && typeof input.undo === 'boolean'), 'Invalid design retirement');
+  requireThat(typeof input.sha === 'string' && SHA.test(input.sha) && fresh(input.at, now), 'Invalid design hash or timestamp');
+  const badge = await verifyCode('RYB', input.badge, env);
+  const payload = concat(unhex(input.sha), u64(input.at), new Uint8Array([input.undo === true ? 1 : 0]));
+  requireThat(await verifySignature(badge.device, unbase64(input.sig), 'ryoku-design-retire-v1', payload), 'Invalid design retirement signature');
+  return badge;
+}
 export async function verifyUpload(header, method, path, sha, env, now) {
   requireThat(typeof header === 'string', 'Missing upload authorization');
   const match = /^([12])\.(0|[1-9][0-9]*)\.([A-Za-z0-9+/=]+)$/.exec(header);

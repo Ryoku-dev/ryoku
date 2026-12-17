@@ -261,6 +261,15 @@ func designCommand(args []string) error {
 			return err
 		}
 		return emit(status)
+	case "retire", "restore":
+		if len(args) != 1 {
+			return fmt.Errorf("usage: design retire\n       design restore")
+		}
+		out, err := designRetire(args[0] == "restore")
+		if err != nil {
+			return err
+		}
+		return emit(out)
 	case "fetch":
 		fs := flag.NewFlagSet("design fetch", flag.ContinueOnError)
 		fs.SetOutput(io.Discard)

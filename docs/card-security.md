@@ -570,6 +570,11 @@ was last shared
   and the uninstaller runs `ryoku-hub badge erase --if-any` as the desktop user
   before removing packages, capped at 25 seconds; offline or failing it prints
   that the card leaves friends' binders three months after it was last shared
+- The Ryoku Account deletes a card it linked too, with no device at hand:
+  `POST /v1/card-devices/erase` on the Account service asks the card gate
+  (`POST /internal/inspection/cards/delete`) with that card's own device public
+  key, which the gate checks derives the card id before it erases. Cards linked
+  after the deletion are untouched
 - Unlinking a computer from the Account deletes nothing
 
 ### Withdrawal, recovery and snapshots

@@ -1,6 +1,6 @@
-import { CARD_ID, InputError, digest } from './codec.js';
+import { CARD_ID, InputError, cardId, digest, unbase64 } from './codec.js';
 import { canonical, fail, fields, hex, text } from './inspection-protocol.js';
-import { putErased, readCard, reconcileIndex, storedRecord } from './storage.js';
+import { eraseRecord, putErased, readCard, reconcileIndex, storedRecord } from './storage.js';
 
 const DAY = 86400, RETENTION = 90 * DAY, CASE_CAP = 256, OWN_CAP = 32, DAILY_CAP = 8;
 const uuid = value => typeof value === 'string' && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/.test(value);
@@ -198,6 +198,22 @@ export async function eraseCardDesigns(env, id) {
   if (!response.ok) throw new InputError('Card designs could not be erased', response.status === 503 ? 503 : 502);
 }
 
+// The Account site deletes one of its own cards with no device at hand. The request names that
+// card's device public key, which the Account holds from linking, and the id must be that key's own
+// card id, so the service can only erase a key it was really given. A device erase is the same
+// shape under its own signature; this route needs the card service credential instead.
+async function deleteCard(queue, request, input) {
+  if (request.headers.get('X-Ryoku-Audience') !== queue.env.CARD_GATE_AUDIENCE) fail('Wrong card deletion audience', 403);
+  fields(input, ['cardId', 'publicKey']);
+  if (!CARD_ID.test(input.cardId)) fail('Invalid card id');
+  let device;
+  try { device = unbase64(input.publicKey); } catch { fail('Invalid card device'); }
+  if (device.length !== 32 || await cardId(device) !== input.cardId) fail('Card device mismatch', 403);
+  await eraseCardJobs(queue, { cardId: input.cardId });
+  await eraseRecord(queue.env, input.cardId, seconds());
+  return json({ cardId: input.cardId, erased: true });
+}
+
 async function closeAccount(queue, request, input) {
   if (request.headers.get('X-Ryoku-Audience') !== queue.env.CARD_GATE_AUDIENCE) fail('Wrong card closure audience', 403);
   fields(input, ['accountId', 'cardIds', 'idempotencyKey']);
@@ -276,6 +292,7 @@ export async function handleCardSafety(queue, request, readBody) {
   const path = new URL(request.url).pathname, method = request.method;
   if (path === '/internal/inspection/accounts/close' && method === 'POST') return closeAccount(queue, request, await readBody(request));
   if (path === '/internal/inspection/cards/erase' && method === 'POST') return eraseCardJobs(queue, await readBody(request));
+  if (path === '/internal/inspection/cards/delete' && method === 'POST') return deleteCard(queue, request, await readBody(request));
   if (path === '/v1/card-reports' && method === 'POST') {
     const identity = await queue.account(request, 'own'), input = await readBody(request);
     fields(input, ['cardId', 'reason', 'idempotencyKey'], ['publicationId']);

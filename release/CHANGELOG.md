@@ -1,6 +1,13 @@
 # Release / Packaging Changelog
 
 ## Unreleased
+- **A card holder can retire their own team design, and the Account can delete a
+  card.** `POST /v1/designs/retire` takes the badge device's signature over the
+  design hash, the moment and which way, writes `design-retirements/<login>.json`
+  and drops that approval from `/v1/list` and every pull at once; a newer
+  approval wears again by itself. `POST /internal/inspection/cards/delete` erases
+  one card for the Account website behind the card service token, and refuses
+  unless the id is the named device key's own card id.
 - **The stable publish gate no longer waits on the universal online ISO.** The
   Arch stable publish dispatches it on the release tag, and it waits for Void
   to publish, so as a required check it would hold Void's and Fedora's gates
