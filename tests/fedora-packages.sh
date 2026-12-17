@@ -542,6 +542,20 @@ STUB
 	! compgen -G "$target.part.*" >/dev/null || fail "left a partial source archive"
 )
 
+# Publishes stalled on git.outfoxxed.me and on Docker Hub pull limits. Quickshell
+# comes from its GitHub mirror, and the pin table must keep it there.
+qs_source=$(sed -n 's/^Source0:[[:space:]]*//p' "$SPECS/quickshell.spec")
+qs_pattern=$(awk -F'\t' '$1 == "quickshell" { print $12 }' "$ROOT/system/packages/upstream-pins.tsv")
+[[ $qs_source == https://github.com/* ]] || fail "quickshell source is not on GitHub: $qs_source"
+[[ ${qs_source%%#*} == "${qs_pattern//\{version\}/%\{version\}}" ]] \
+	|| fail "upstream-pins quickshell pattern '$qs_pattern' does not match Source0"
+grep -qxF '%autosetup -n quickshell-%{version}' "$SPECS/quickshell.spec" \
+	|| fail "quickshell must unpack the GitHub archive's quickshell-<version> folder"
+for workflow in "$ROOT"/.github/workflows/*.yml; do
+	! grep -qE '^[[:space:]]*image:[[:space:]]*(docker\.io/)?(library/)?fedora:' "$workflow" \
+		|| fail "${workflow##*/} pulls its Fedora image from Docker Hub"
+done
+
 printf 'arch\tfedora\tlanes\tnotes\nbroken\tonly-three\tdesktop\n' > "$fixture/bad.tsv"
 if "$RESOLVE" --table "$fixture/bad.tsv" >"$fixture/out" 2>"$fixture/err"; then
 	fail "resolve accepted a malformed table"

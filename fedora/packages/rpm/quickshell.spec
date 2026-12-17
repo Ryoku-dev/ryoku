@@ -2,11 +2,12 @@
 %global qt_build %(pkg-config --modversion Qt6Core 2>/dev/null || echo 0)
 Name:           quickshell
 Version:        0.3.2
-Release:        2.qt%{qt_build}%{?dist}
+Release:        3.qt%{qt_build}%{?dist}
 Summary:        Flexible toolkit for making desktop shells with Qt Quick
 License:        LGPL-3.0-only
 URL:            https://git.outfoxxed.me/quickshell/quickshell
-Source0:        %{url}/archive/v%{version}.tar.gz#/quickshell-%{version}.tar.gz
+# git.outfoxxed.me often stalls CI downloads. Its GitHub mirror serves the same tree.
+Source0:        https://github.com/quickshell-mirror/quickshell/archive/refs/tags/v%{version}.tar.gz#/quickshell-%{version}.tar.gz
 %global debug_package %{nil}
 
 BuildRequires:  cmake
@@ -40,7 +41,7 @@ Quickshell is a Qt Quick toolkit for building desktop shells. Ryoku builds the
 same release as Arch and retains RPM's generated Qt private-ABI requirements.
 
 %prep
-%autosetup -n quickshell
+%autosetup -n quickshell-%{version}
 
 %build
 test "%{qt_build}" != 0

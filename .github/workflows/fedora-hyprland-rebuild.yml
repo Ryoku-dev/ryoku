@@ -23,7 +23,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 20
     container:
-      image: fedora:latest
+      image: quay.io/fedora/fedora:latest
     steps:
       - name: Install tools
         run: dnf install -y gh jq rclone

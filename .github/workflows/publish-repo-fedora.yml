@@ -135,7 +135,7 @@ jobs:
       matrix:
         release: ${{ fromJSON(needs.prepare.outputs.releases) }}
     container:
-      image: fedora:${{ matrix.release }}
+      image: quay.io/fedora/fedora:${{ matrix.release }}
     steps:
       - name: Install checkout tools
         run: |
@@ -374,7 +374,7 @@ jobs:
           - tuned-ppd
           - power-profiles-daemon
     container:
-      image: fedora:${{ matrix.release }}
+      image: quay.io/fedora/fedora:${{ matrix.release }}
     steps:
       - name: Install checkout and gate tools
         run: dnf install -y git gnupg2 tar
