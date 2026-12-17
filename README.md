@@ -26,6 +26,7 @@ all from one repository.
   <a href="https://github.com/YaLTeR/niri"><img src="https://img.shields.io/badge/niri-161b22?style=flat-square&logo=niri&logoColor=E2342A" height="22" alt="niri" /></a>
   <a href="https://wayfire.org"><img src="https://img.shields.io/badge/Wayfire-161b22?style=flat-square&logo=wayland&logoColor=FFBC00" height="22" alt="Wayfire" /></a>
 </p>
+
 <kbd>[Download](https://ryoku.dev)</kbd> &middot; <kbd>[Showroom](https://ryoku.dev/showroom)</kbd> &middot; <kbd>[What Ryoku is](docs/ryoku.md)</kbd> &middot; <kbd>[Docs](docs/)</kbd> &middot; <kbd>[Contributing](CONTRIBUTING.md)</kbd>
 
 </div>
