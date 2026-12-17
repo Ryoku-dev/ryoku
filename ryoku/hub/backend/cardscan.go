@@ -111,6 +111,7 @@ func (l scanLine) ticks(g *image.Gray) []tickPoint {
 			}
 			points = append(points, tickPoint{float64(left+x) / 2, float64(y + 1)})
 		}
+		points = evenTicks(points)
 		for i := 0; i <= len(points)-rulerCount; i++ {
 			run := points[i : i+rulerCount]
 			pitch := (run[rulerCount-1].x - run[0].x) / (rulerCount - 1)
@@ -129,6 +130,34 @@ func (l scanLine) ticks(g *image.Gray) []tickPoint {
 		}
 	}
 	return found
+}
+
+// A tick split in two, or one too faint to cross the cut, shifts the rest of a
+// ruler by one and throws the fit far off at the card's corners. Join pieces
+// closer than half the usual pitch, and put one tick back in a double gap.
+func evenTicks(points []tickPoint) []tickPoint {
+	if len(points) < 3 {
+		return points
+	}
+	gaps := make([]float64, len(points)-1)
+	for i := range gaps {
+		gaps[i] = points[i+1].x - points[i].x
+	}
+	slices.Sort(gaps)
+	pitch := gaps[len(gaps)/2]
+	even := points[:1:1]
+	for _, p := range points[1:] {
+		last := even[len(even)-1]
+		switch gap := p.x - last.x; {
+		case gap < pitch/2:
+			even[len(even)-1] = tickPoint{(last.x + p.x) / 2, min(last.y, p.y)}
+			continue
+		case gap > 1.6*pitch && gap < 2.4*pitch:
+			even = append(even, tickPoint{(last.x + p.x) / 2, (last.y + p.y) / 2})
+		}
+		even = append(even, p)
+	}
+	return even
 }
 
 // Fit a projective transform to the two outer rulers. The middle ruler is

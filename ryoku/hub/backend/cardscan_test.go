@@ -58,7 +58,18 @@ func TestCardsScanPhoto(t *testing.T) {
 	owner := setCardMachine(t)
 	t.Setenv("XDG_CONFIG_HOME", t.TempDir())
 	d := codedDesign{kind: 2, cardID: [8]byte{6, 5, 4, 3, 2, 1}, name: "Rei", tagline: "One more turn", threads: 24, ramGb: 32, refresh: 144, width: 2560}
-	for _, dark := range []bool{true, false} {
+	// The later codes once split or lost a tick in this photo and were refused.
+	scans := []struct {
+		id   [8]byte
+		dark bool
+	}{
+		{d.cardID, true}, {d.cardID, false},
+		{[8]byte{187, 17, 109, 192, 195, 127, 168, 39}, true}, {[8]byte{107, 224, 0, 198, 42, 39, 195, 216}, true},
+		{[8]byte{196, 199, 94, 103, 125, 7, 211, 134}, false}, {[8]byte{128, 174, 252, 25, 75, 228, 183, 147}, false},
+	}
+	for _, scan := range scans {
+		d, dark := d, scan.dark
+		d.cardID = scan.id
 		path := photographedCard(t, d, dark)
 		out := captureStdout(t, func() {
 			if err := runCards([]string{"scan", path}); err != nil {
@@ -105,7 +116,7 @@ func TestCardsScanPhoto(t *testing.T) {
 		t.Fatalf("own card refusal = %v", err)
 	}
 	cards, err := storedCards()
-	if err != nil || len(cards) != 1 {
+	if err != nil || len(cards) != len(scans)-1 {
 		t.Fatalf("got %d cards, %v", len(cards), err)
 	}
 }
