@@ -163,3 +163,10 @@ func TestRyowallsHelpers(t *testing.T) {
 		t.Errorf("encPath = %q", got)
 	}
 }
+
+// The live wallpaper registry exists only on the catalogue's old branch.
+func TestRyowallsReadsTheOldCatalogueBranch(t *testing.T) {
+	if !strings.HasSuffix(ryostoreBase, "/ryostore/old") {
+		t.Fatalf("ryostoreBase = %s, want the catalogue's old branch", ryostoreBase)
+	}
+}

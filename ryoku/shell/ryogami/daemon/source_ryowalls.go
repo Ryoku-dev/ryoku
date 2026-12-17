@@ -17,8 +17,10 @@ import (
 )
 
 const (
-	ryowallsUA      = "Mozilla/5.0 (X11; Linux x86_64; rv:128.0) Gecko/20100101 Firefox/128.0"
-	ryostoreBase    = "https://raw.githubusercontent.com/ryoku-dev/ryostore/main"
+	ryowallsUA = "Mozilla/5.0 (X11; Linux x86_64; rv:128.0) Gecko/20100101 Firefox/128.0"
+	// The live wallpapers stayed on the catalogue's old branch; main and
+	// unstable-dev carry only the tracked catalogue.
+	ryostoreBase    = "https://raw.githubusercontent.com/ryoku-dev/ryostore/old"
 	motionbgsBase   = "https://motionbgs.com"
 	moewallsBase    = "https://moewalls.com"
 	ryowallsPerPage = 24
