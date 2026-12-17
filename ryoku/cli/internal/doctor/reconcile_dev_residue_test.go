@@ -33,7 +33,11 @@ func residueFixture(t *testing.T) residueLayout {
 		configHome: filepath.Join(root, "home", ".config"),
 		baseDir:    filepath.Join(root, "base"),
 		usrUnits:   filepath.Join(root, "usr-units"),
+		qmlDir:     filepath.Join(root, "home", ".local", "lib", "qt6", "qml"),
+		dataHome:   filepath.Join(root, "home", ".local", "share"),
+		usrRoot:    filepath.Join(root, "usr-root"),
 	}
+	l.ryoportRelease = filepath.Join(l.dataHome, "ryoku", "ryoport-release")
 	l.editsDir = filepath.Join(l.configHome, "ryoku", "user_edits")
 	return l
 }
@@ -336,5 +340,82 @@ func TestReloadDevUnitsUsesUserServiceSeam(t *testing.T) {
 	}
 	if len(calls[1]) != 3 || calls[1][0] != "--user" || calls[1][1] != "reset-failed" || calls[1][2] != "ryoku-shell.service" {
 		t.Fatalf("reset failed = %v, want user service seam", calls[1])
+	}
+}
+
+// A box that leaves the source lane keeps deploy.sh's Lithic module and i18n
+// catalog, and a home Ryoport build with its command links. Each shadows a
+// packaged copy, so each goes with the rest of the residue.
+func TestDevResidueClearsEveryHomeCopyWithAPackagedTwin(t *testing.T) {
+	l := residueFixture(t)
+	for _, p := range []string{"usr/lib/qt6/qml/Ryoku/Ui/qmldir", "usr/lib/qt6/qml/Lithic/qmldir", "usr/share/ryoku/i18n/langs.json"} {
+		writeFile(t, filepath.Join(l.usrRoot, p), "")
+	}
+	ryoku := filepath.Join(l.qmlDir, "Ryoku")
+	lithic := filepath.Join(l.qmlDir, "Lithic")
+	i18n := filepath.Join(l.dataHome, "ryoku", "i18n")
+	writeFile(t, filepath.Join(ryoku, "Ui", "qmldir"), "")
+	writeFile(t, filepath.Join(lithic, "qmldir"), "")
+	writeFile(t, filepath.Join(i18n, "langs.json"), "")
+	writeFile(t, filepath.Join(l.localBin, "ryoport"), "")
+	if err := os.Symlink("ryoport", filepath.Join(l.localBin, "ryossh")); err != nil {
+		t.Fatal(err)
+	}
+	twin := func(name string) bool { return name == "ryoport" || name == "ryossh" }
+
+	want := []string{ryoku, lithic, i18n, filepath.Join(l.localBin, "ryoport"), filepath.Join(l.localBin, "ryossh")}
+	if got := l.planResidue(twin); !reflect.DeepEqual(got, want) {
+		t.Fatalf("residue = %v, want %v", got, want)
+	}
+}
+
+// What has no packaged twin is the user's: their own QML module, a home
+// Lithic or catalog on a box whose packages ship none, their own tools, and
+// the Ryoport checkout release, which its own reconciler retires.
+func TestDevResidueLeavesWhatHasNoPackagedTwin(t *testing.T) {
+	l := residueFixture(t)
+	writeFile(t, filepath.Join(l.qmlDir, "Lithic", "qmldir"), "")
+	writeFile(t, filepath.Join(l.qmlDir, "Mine", "qmldir"), "")
+	writeFile(t, filepath.Join(l.dataHome, "ryoku", "i18n", "langs.json"), "")
+	writeFile(t, filepath.Join(l.localBin, "mika"), "")
+	writeFile(t, filepath.Join(l.ryoportRelease, "ryoport"), "")
+	if err := os.Symlink(filepath.Join(l.ryoportRelease, "ryoport"), filepath.Join(l.localBin, "ryoport")); err != nil {
+		t.Fatal(err)
+	}
+	twin := func(name string) bool { return name == "ryoport" }
+	if got := l.planResidue(twin); len(got) != 0 {
+		t.Fatalf("planned %v with no packaged twin to fall back on", got)
+	}
+}
+
+func TestPackagedTwinCoversRyoportButNotTheOwnersDevApps(t *testing.T) {
+	oldOwner, oldExists := devPackageOwner, devPathExists
+	t.Cleanup(func() { devPackageOwner, devPathExists = oldOwner, oldExists })
+	devPathExists = func(string) bool { return true }
+	owners := map[string]string{"/usr/bin/ryossh": "ryoport", "/usr/bin/ryoni": "ryoni", "/usr/bin/prowl": "prowl-engine"}
+	devPackageOwner = func(path string) (string, error) { return owners[path], nil }
+	for name, want := range map[string]bool{"ryossh": true, "ryoni": false, "prowl": false} {
+		if got := packagedTwin(name); got != want {
+			t.Errorf("packagedTwin(%q) = %v, want %v", name, got, want)
+		}
+	}
+}
+
+// A source-lane box runs the dev deploy: nothing it laid is residue.
+func TestDevResidueIsANoOpOnASourceLaneBox(t *testing.T) {
+	home := t.TempDir()
+	t.Setenv("HOME", home)
+	t.Setenv("XDG_DATA_HOME", "")
+	oldRepo, oldInstalled := devRepo, devPackageInstalled
+	t.Cleanup(func() { devRepo, devPackageInstalled = oldRepo, oldInstalled })
+	devRepo = func() string { return filepath.Join(home, "ryoku-arch") }
+	devPackageInstalled = func(string) bool { return true }
+	lithic := filepath.Join(home, ".local", "lib", "qt6", "qml", "Lithic", "qmldir")
+	writeFile(t, lithic, "")
+	if res := reconcileDevResidue(false); res.status != recOK {
+		t.Fatalf("status = %v (%s), want ok", res.status, res.detail)
+	}
+	if _, err := os.Stat(lithic); err != nil {
+		t.Fatalf("a source-lane box lost its deploy: %v", err)
 	}
 }

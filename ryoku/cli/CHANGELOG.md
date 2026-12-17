@@ -1,6 +1,11 @@
 # Ryoku CLI Changelog
 
 ## Unreleased
+- **Leaving the source lane clears every home copy a package now ships.** The
+  stale dev residue check also removes the home Lithic module, the home
+  translation catalog and a home Ryoport build with its `ryovm` and `ryossh`
+  links, which kept shadowing the packaged ones. Anything with no packaged copy
+  is left alone.
 - **`ryoku secureboot state`** prints Secure Boot's state as JSON without asking
   for a password, for Ryoku Hub.
 - **`ryoku doctor` finishes in about a third of the time**, checks every repair

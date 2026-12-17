@@ -6,6 +6,7 @@ import (
 	"regexp"
 	"strings"
 
+	"ryoku-cli/internal/apprelease"
 	"ryoku-cli/internal/host"
 	"ryoku-cli/internal/sys"
 
@@ -36,6 +37,7 @@ var (
 		return host.Default().PackageOwner(path)
 	}
 	devPathExists  = sys.Exists
+	devRepo        = sys.ResolveRepo
 	devService     = func(args []string) int { return host.Default().Service(args) }
 	reloadDevUnits = func(units []string) []string {
 		if devService([]string{"--user", "daemon-reload"}) != host.ExitOK {
@@ -60,18 +62,22 @@ var (
 )
 
 func reconcileDevResidue(checkOnly bool) recResult {
-	if sys.ResolveRepo() != "" {
+	if devRepo() != "" {
 		return okRes(i18n.T("checkout box; home-deployed artifacts are the live desktop"))
 	}
 	if !devPackageInstalled("ryoku-desktop") {
 		return okRes(i18n.T("not a packaged install"))
 	}
 	l := residueLayout{
-		localBin:   filepath.Join(sys.Home(), ".local", "bin"),
-		configHome: sys.ConfigHome(),
-		editsDir:   sys.UserEditsDir(),
-		baseDir:    sys.BaseConfigDir(),
-		usrUnits:   "/usr/lib/systemd/user",
+		localBin:       filepath.Join(sys.Home(), ".local", "bin"),
+		configHome:     sys.ConfigHome(),
+		editsDir:       sys.UserEditsDir(),
+		baseDir:        sys.BaseConfigDir(),
+		usrUnits:       "/usr/lib/systemd/user",
+		qmlDir:         filepath.Join(sys.Home(), ".local", "lib", "qt6", "qml"),
+		dataHome:       sys.Xdg("XDG_DATA_HOME", ".local/share"),
+		usrRoot:        "/",
+		ryoportRelease: apprelease.CheckoutDir(),
 	}
 	seen := map[string]bool{}
 	twin := func(name string) bool {
@@ -83,22 +89,7 @@ func reconcileDevResidue(checkOnly bool) recResult {
 		return v
 	}
 
-	var residue []string
-	if qml := filepath.Join(sys.Home(), ".local", "lib", "qt6", "qml", "Ryoku"); sys.Exists(qml) {
-		residue = append(residue, qml)
-	}
-	// Every ~/.local/bin entry that shadows a Ryoku-packaged /usr/bin binary.
-	// deploy.sh installs a wide, release-dependent set, so the package database
-	// is the manifest. Anything the packages never shipped is left alone.
-	entries, _ := os.ReadDir(l.localBin)
-	for _, e := range entries {
-		if twin(e.Name()) {
-			residue = append(residue, filepath.Join(l.localBin, e.Name()))
-		}
-	}
-	if w := homeRyokuWrapper(l.configHome); w != "" {
-		residue = append(residue, w)
-	}
+	residue := l.planResidue(twin)
 	heals := l.planDevUnits(twin)
 	if len(residue) == 0 && len(heals) == 0 {
 		return okRes(i18n.T("no home-deployed artifacts shadowing the packages"))
@@ -133,8 +124,9 @@ func reconcileDevResidue(checkOnly bool) recResult {
 }
 
 // packagedTwin reports whether a ~/.local/bin entry of this name shadows a
-// /usr/bin binary a Ryoku package ships. ryogami is the one package outside the
-// ryoku-* names that the dev deploy also builds into ~/.local/bin.
+// /usr/bin binary a Ryoku package ships. ryogami and ryoport are the packages
+// outside the ryoku-* names whose builds a dev box laid in ~/.local/bin (the
+// deploy and Ryoport's make install, with its ryovm and ryossh links).
 var packagedTwin = func(name string) bool {
 	usr := "/usr/bin/" + name
 	if !devPathExists(usr) {
@@ -145,7 +137,7 @@ var packagedTwin = func(name string) bool {
 		return false
 	}
 	owner = strings.TrimSpace(owner)
-	return strings.HasPrefix(owner, "ryoku") || owner == "ryogami"
+	return strings.HasPrefix(owner, "ryoku") || owner == "ryogami" || owner == "ryoport"
 }
 
 // homeRyokuCall matches a shell function that runs the CLI from ~/.local/bin,
@@ -183,6 +175,46 @@ type residueLayout struct {
 	editsDir   string // ~/.config/ryoku/user_edits
 	baseDir    string // the packaged base config materialize lays
 	usrUnits   string // /usr/lib/systemd/user
+	qmlDir     string // ~/.local/lib/qt6/qml
+	dataHome   string // ~/.local/share
+	usrRoot    string // / on a box, where the packaged twins live
+	// ryoportRelease holds the Ryoport checkout release its ~/.local/bin links
+	// name; the Ryoport reconciler retires those links with their launchers.
+	ryoportRelease string
+}
+
+// planResidue lists what the dev deploy left in the home that a package now
+// ships: the home copy outranks the packaged one, so it goes.
+func (l residueLayout) planResidue(twin func(string) bool) []string {
+	var residue []string
+	// The QML modules come first on the session's import path and the catalog
+	// first in every surface's i18n lookup.
+	for _, t := range [][2]string{
+		{filepath.Join(l.qmlDir, "Ryoku"), "usr/lib/qt6/qml/Ryoku"},
+		{filepath.Join(l.qmlDir, "Lithic"), "usr/lib/qt6/qml/Lithic"},
+		{filepath.Join(l.dataHome, "ryoku", "i18n"), "usr/share/ryoku/i18n"},
+	} {
+		if sys.Exists(t[0]) && sys.Exists(filepath.Join(l.usrRoot, t[1])) {
+			residue = append(residue, t[0])
+		}
+	}
+	// Every ~/.local/bin entry that shadows a Ryoku-packaged /usr/bin binary.
+	// deploy.sh installs a wide, release-dependent set, so the package database
+	// is the manifest. Anything the packages never shipped is left alone.
+	entries, _ := os.ReadDir(l.localBin)
+	for _, e := range entries {
+		p := filepath.Join(l.localBin, e.Name())
+		if target, err := os.Readlink(p); err == nil && filepath.Dir(target) == l.ryoportRelease {
+			continue
+		}
+		if twin(e.Name()) {
+			residue = append(residue, p)
+		}
+	}
+	if w := homeRyokuWrapper(l.configHome); w != "" {
+		residue = append(residue, w)
+	}
+	return residue
 }
 
 // unitHeal is one file to put back: relay set lays the packaged base copy over

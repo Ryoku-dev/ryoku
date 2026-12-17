@@ -38,6 +38,9 @@ func CheckoutLauncher() string {
 	return CheckoutDesktopID
 }
 
+// CheckoutDir is where the per-user Ryoport release lives.
+func CheckoutDir() string { return checkoutDir(sys.Home()) }
+
 func checkoutDir(home string) string {
 	return filepath.Join(home, ".local/share/ryoku/ryoport-release")
 }
