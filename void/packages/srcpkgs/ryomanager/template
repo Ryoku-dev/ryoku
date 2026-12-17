@@ -5,7 +5,10 @@ revision=1
 archs="x86_64"
 hostmakedepends="go pkg-config qt6-base"
 makedepends="qt6-base-devel qt6-declarative-devel"
-depends="hicolor-icon-theme qt6-declarative qt6-svg qt6-wayland"
+# Drive changes run through UDisks, which calls each file system's own tools.
+# Void's ntfs-3g carries ntfsresize and mkntfs.
+depends="hicolor-icon-theme qt6-declarative qt6-svg qt6-wayland udisks2 e2fsprogs
+ btrfs-progs ntfs-3g exfatprogs dosfstools xfsprogs f2fs-tools parted iproute2 nftables"
 short_desc="System manager for Ryoku"
 maintainer="Ryoku <releases@ryoku.dev>"
 license="GPL-3.0-only"

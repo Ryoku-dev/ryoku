@@ -742,4 +742,10 @@ if [[ $MODE == --repo ]]; then
 	' || fail "Void repository declarations or resolver enablers are wrong"
 fi
 
+# RyoManager resizes and formats through UDisks; it must carry the file system tools.
+ryomanager_depends=$(sed -n '/^depends="/,/"$/p' "$ROOT/void/packages/srcpkgs/ryomanager/template")
+for tool in udisks2 e2fsprogs btrfs-progs ntfs-3g exfatprogs dosfstools xfsprogs f2fs-tools; do
+	grep -qw -- "$tool" <<<"$ryomanager_depends" || fail "ryomanager does not depend on $tool"
+done
+
 echo "void-packages: package closure and translations are complete"

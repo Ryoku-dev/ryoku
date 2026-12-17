@@ -565,4 +565,10 @@ while IFS= read -r revoked || [[ -n $revoked ]]; do
 	[[ ${revoked^^} != "$pinned" ]] || fail "ryoku-revoked lists the current release key $pinned"
 done < "$ROOT/release/packages/ryoku-keyring/ryoku-revoked"
 
+# RyoManager resizes and formats through UDisks: a Suggests never installs the
+# file system tools, so resize asked people to install ntfsresize.
+for tool in udisks2 e2fsprogs btrfs-progs ntfsprogs exfatprogs dosfstools xfsprogs f2fs-tools; do
+	grep -qE "^Requires:[[:space:]]+$tool\$" "$SPECS/ryomanager.spec" || fail "ryomanager does not require $tool"
+done
+
 echo "fedora-packages: package closure, translations, and RPM dependencies are complete"

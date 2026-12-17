@@ -20,12 +20,19 @@ Requires:       qt6-qtdeclarative
 Requires:       hicolor-icon-theme
 Requires:       qt6-qtsvg
 Requires:       qt6-qtwayland
-Suggests:       udisks2
-Suggests:       ntfs-3g
-Suggests:       exfatprogs
-Suggests:       dosfstools
-Suggests:       iproute
-Suggests:       nftables
+# Drive changes run through UDisks, which calls each file system's own tools.
+Requires:       udisks2
+Requires:       e2fsprogs
+Requires:       btrfs-progs
+Requires:       ntfs-3g
+Requires:       ntfsprogs
+Requires:       exfatprogs
+Requires:       dosfstools
+Requires:       xfsprogs
+Requires:       f2fs-tools
+Requires:       parted
+Requires:       iproute
+Requires:       nftables
 
 %description
 RyoManager shows system performance and manages processes, services, startup
