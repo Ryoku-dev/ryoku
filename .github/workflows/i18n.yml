@@ -1,7 +1,7 @@
 name: i18n
 
-# Run this by hand from the Actions tab, or with
-# `gh workflow run i18n.yml --ref unstable-dev`, after English copy changes.
+# Run this by hand on unstable-dev (pick it in the Actions tab, or
+# `gh workflow run i18n.yml --ref unstable-dev`) after English copy changes.
 # It extracts the English source, translates only the strings each language is
 # missing, and commits the result back. Human fixes in overrides/<lang>.json
 # are preserved.
@@ -30,6 +30,8 @@ concurrency:
 jobs:
   extract:
     name: Extract English
+    # Nothing translates on another branch: its result could not be committed.
+    if: ${{ github.ref == 'refs/heads/unstable-dev' }}
     runs-on: ubuntu-latest
     timeout-minutes: 10
     outputs:
