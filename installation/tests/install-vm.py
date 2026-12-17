@@ -12,6 +12,7 @@
 # else TCG (slow). See docs/updates.md.
 import argparse
 import base64
+import collections
 import os
 import shutil
 import shlex
@@ -23,6 +24,7 @@ import sys
 import tarfile
 import tempfile
 import time
+import traceback
 
 import pexpect
 
@@ -120,12 +122,22 @@ def spawn_qemu(cmd, timeout, log_path, mode):
     return child
 
 
-def serial_tail(log_path):
+SERIAL_TAIL_LINES = 200
+
+
+def serial_tail(log_path, lines=SERIAL_TAIL_LINES):
     try:
-        with open(log_path) as serial:
-            return serial.read()[-4000:]
+        with open(log_path, errors="replace") as serial:
+            return "".join(collections.deque(serial, lines))
     except OSError as error:
         return f"(could not read {log_path}: {error})"
+
+
+# every failure path prints this: CI keeps only the step output unless the
+# workflow uploads serial.log, and an intermittent failure needs both.
+def report_serial(log_path):
+    print(f"--- serial tail (last {SERIAL_TAIL_LINES} lines; full log: {log_path}) ---\n"
+          f"{serial_tail(log_path)}", file=sys.stderr)
 
 
 def hmp_command(work, command, timeout=10):
@@ -237,7 +249,7 @@ def fail_installed_boot(child, log_path, work, message):
     if child is not None:
         close_qemu(child)
     print(f"\ninstall-vm: {message}", file=sys.stderr)
-    print(f"--- serial tail ---\n{serial_tail(log_path)}", file=sys.stderr)
+    report_serial(log_path)
     shots = screendumps(work)
     print("--- unlock screendumps ---", file=sys.stderr)
     if shots:
@@ -334,11 +346,11 @@ def check_memory_rules(child, work, args, log_path):
 
 
 def fail(child, msg):
+    log_path = getattr(child.logfile, "name", None)
+    close_qemu(child)
     print(f"\ninstall-vm: {msg}", file=sys.stderr)
-    try:
-        child.close(force=True)
-    except Exception:
-        pass
+    if log_path:
+        report_serial(log_path)
     sys.exit(1)
 
 
@@ -848,18 +860,17 @@ def main():
             print("install-vm: installed tree is missing:", file=sys.stderr)
             for item in missing:
                 print(f"  {item}", file=sys.stderr)
+            report_serial(log)
             sys.exit(1)
         print("install-vm: installed tree verified")
         if args.boot_installed:
             boot_installed(work, args, log)
-    except (pexpect.TIMEOUT, pexpect.EOF) as error:
-        try:
-            if child.logfile:
-                child.logfile.flush()
-        except Exception:
-            pass
-        print(f"\ninstall-vm: {type(error).__name__}\n--- serial tail ---\n"
-              f"{serial_tail(log)}", file=sys.stderr)
+    except Exception as error:
+        close_qemu(child)
+        if not isinstance(error, (pexpect.TIMEOUT, pexpect.EOF)):
+            traceback.print_exc()
+        print(f"\ninstall-vm: {type(error).__name__}", file=sys.stderr)
+        report_serial(log)
         sys.exit(1)
     finally:
         for server in servers:

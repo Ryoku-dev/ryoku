@@ -555,6 +555,17 @@ jobs:
           fi
           bash installation/tests/ci-boot.sh installation/tests/install-vm.py --iso "$ISO" --work "$RUNNER_TEMP/ryoku-vm" "${mode[@]}" --boot-installed
 
+      # the step prints only the last lines; an intermittent failure needs all of it.
+      - name: Upload the VM serial log
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: vm-install-serial-${{ inputs.variant }}
+          path: |
+            ${{ runner.temp }}/ryoku-vm/serial.log
+            ${{ runner.temp }}/ryoku-vm/unlock-*.png
+          if-no-files-found: ignore
+
       - name: Publish the prebuilt Arch system
         if: inputs.variant == 'universal' && inputs.publish
         env:

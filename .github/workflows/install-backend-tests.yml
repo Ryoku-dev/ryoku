@@ -85,6 +85,8 @@ on:
       - 'ryoku/shell/deploy.sh'
       - 'ryoku/shell/systemd/user/ryoku-shell.service'
       - 'installation/tests/iso-preflight.sh'
+      - 'installation/tests/install-vm.py'
+      - 'tests/install-vm-serial-tail.py'
       - 'tests/install-noninteractive.sh'
       - 'system/packages/*.packages'
       - '.github/workflows/install-backend-tests.yml'
@@ -150,6 +152,8 @@ on:
       - 'ryoku/shell/deploy.sh'
       - 'ryoku/shell/systemd/user/ryoku-shell.service'
       - 'installation/tests/iso-preflight.sh'
+      - 'installation/tests/install-vm.py'
+      - 'tests/install-vm-serial-tail.py'
       - 'tests/install-noninteractive.sh'
       - 'system/packages/*.packages'
       - '.github/workflows/install-backend-tests.yml'
@@ -176,6 +180,10 @@ jobs:
       - name: Largest free-space sizing
         shell: bash
         run: bash tests/install-largest-free.sh
+
+      - name: VM install failure prints the serial tail
+        shell: bash
+        run: python3 tests/install-vm-serial-tail.py
 
       - name: Secure Boot preflight gate
         shell: bash
