@@ -211,6 +211,49 @@ func TestGatherLimineBootKernels(t *testing.T) {
 	}
 }
 
+// The non-UKI layout copies vmlinuz to the ESP. FAT keeps file times in
+// 2-second steps, so a fresh copy reads up to 2s older than its source.
+func TestGatherLimineBootKernelsCopiedKernelOnFATNotStale(t *testing.T) {
+	esp := t.TempDir()
+	dir := filepath.Join(esp, "mid", "linux-cachyos")
+	if err := os.MkdirAll(dir, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	src := time.Date(2026, 12, 14, 12, 54, 13, 638096053, time.UTC)
+	mk := func(name string, mod time.Time) {
+		p := filepath.Join(dir, name)
+		if err := os.WriteFile(p, []byte("x"), 0o644); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.Chtimes(p, mod, mod); err != nil {
+			t.Fatal(err)
+		}
+	}
+	conf := "/Ryoku Linux\n" +
+		"  //linux-cachyos\n" +
+		"  comment: Kernel version: 7.2-cachy\n" +
+		"  protocol: linux\n" +
+		"  module_path: boot():/mid/linux-cachyos/initramfs-linux-cachyos#abc\n" +
+		"  path: boot():/mid/linux-cachyos/vmlinuz-linux-cachyos#def\n"
+	installed := map[string]installedKernel{"linux-cachyos": {version: "7.2-cachy", vmlinuz: src}}
+
+	mk("initramfs-linux-cachyos", src.Add(time.Minute))
+	mk("vmlinuz-linux-cachyos", src.Truncate(2*time.Second))
+	got := gatherLimineBootKernels(conf, esp, installed)
+	if len(got) != 1 || !got[0].imageExists || got[0].imageOlder {
+		t.Fatalf("FAT copy of vmlinuz = %+v, want present and not older than its kernel", got)
+	}
+	if stale, _ := planLimineKernelImages(installed, got); len(stale) != 0 {
+		t.Errorf("stale = %v, want none for a fresh copy on FAT", stale)
+	}
+
+	mk("vmlinuz-linux-cachyos", src.Add(-2*time.Hour))
+	got = gatherLimineBootKernels(conf, esp, installed)
+	if stale, _ := planLimineKernelImages(installed, got); len(stale) != 1 || stale[0] != "linux-cachyos" {
+		t.Errorf("stale = %v, want [linux-cachyos] for a copy hours older", stale)
+	}
+}
+
 func TestVoidKernelEntriesUseSeriesAndDracutImage(t *testing.T) {
 	for version, want := range map[string]string{
 		"6.12.58_1":    "linux6.12",

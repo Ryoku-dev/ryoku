@@ -182,7 +182,9 @@ func gatherLimineBootKernels(conf, esp string, installed map[string]installedKer
 		if e.image != "" {
 			if fi, err := limineKernelImageStat(e.image); err == nil {
 				e.imageExists = true
-				if k, ok := installed[e.name]; ok && !k.vmlinuz.IsZero() && fi.ModTime().Before(k.vmlinuz) {
+				// The ESP is FAT, which keeps file times in 2-second steps, so a
+				// fresh copy of vmlinuz can read up to 2s older than its source.
+				if k, ok := installed[e.name]; ok && !k.vmlinuz.IsZero() && fi.ModTime().Before(k.vmlinuz.Add(-2*time.Second)) {
 					e.imageOlder = true
 				}
 			} else if !errors.Is(err, os.ErrNotExist) {
