@@ -220,7 +220,12 @@ main() {
   # offline install: point pacstrap at the baked [offline] repo (no-op online).
   timed ryoku_offline_prepare
   # the prefetch is best effort: pacman fetches whatever it did not
-  if [[ ${RYOKU_UNIVERSAL:-0} == 1 ]]; then timed ryoku_universal_prefetch || true; else timed ryoku_rank_mirrors; fi
+  if [[ ${RYOKU_UNIVERSAL:-0} == 1 ]]; then
+    timed ryoku_universal_prefetch base || true
+    ryoku_universal_prefetch_start
+  else
+    timed ryoku_rank_mirrors
+  fi
 
   # Mask the hooks that misbehave in the chroot BEFORE pacstrap, which is where
   # they do their damage (snapper with no config, limine-install against a /boot
@@ -245,6 +250,7 @@ main() {
   # offline: make the baked repo resolvable in the chroot so the per-hardware
   # driver step installs with no network (a no-op online); torn down below.
   timed ryoku_offline_chroot_on
+  [[ ${RYOKU_UNIVERSAL:-0} == 1 ]] && timed ryoku_universal_prefetch_wait
   timed ryoku_deploy
   timed ryoku_network
   timed ryoku_drivers

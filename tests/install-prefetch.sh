@@ -1,9 +1,11 @@
 #!/usr/bin/env bash
-# The online installer hands the large packages to ryoget before pacstrap
-# (installation/backend/lib/universal.sh: ryoku_universal_prefetch). pacman finds
-# a cached package only by its exact file name, so every fetched file must land
-# in the target cache under its URL's name, small packages stay with pacman, and
-# no staging folder or daemon may be left behind.
+# The online installer hands the large packages to ryoget
+# (installation/backend/lib/universal.sh: ryoku_universal_prefetch): the base set
+# before pacstrap, the desktop set in the background while pacstrap unpacks.
+# pacman finds a cached package only by its exact file name, so every fetched
+# file must land in the target cache under its URL's name, small packages stay
+# with pacman, each pass takes only its own set, and no staging folder or daemon
+# may be left behind.
 set -euo pipefail
 
 here="$(cd "$(dirname "$0")" && pwd)"
@@ -30,8 +32,10 @@ mkdir -p "$tmp/bin"
 mkdir -p "$tmp/www/core" "$tmp/target"
 big=linux-firmware-1:20261124-1-any.pkg.tar.zst
 small=less-1:692-1-x86_64.pkg.tar.zst
+desk=ryoku-desktop-1:2.0.0-1-any.pkg.tar.zst
 head -c $((9 * 1024 * 1024)) /dev/urandom >"$tmp/www/core/$big"
 head -c 4096 /dev/urandom >"$tmp/www/core/$small"
+head -c $((9 * 1024 * 1024)) /dev/urandom >"$tmp/www/core/$desk"
 port=$(python3 -c 'import socket; s=socket.socket(); s.bind(("127.0.0.1", 0)); print(s.getsockname()[1])')
 python3 -m http.server "$port" --bind 127.0.0.1 --directory "$tmp/www" >/dev/null 2>&1 &
 server=$!
@@ -45,7 +49,9 @@ cat >"$tmp/list" <<EOF
 warning: some pacman warning line
 linux-firmware 1:20261124-1 $((9 * 1024 * 1024)) http://127.0.0.1:$port/core/$big
 less 1:692-1 4096 http://127.0.0.1:$port/core/$small
+ryoku-desktop 1:2.0.0-1 $((9 * 1024 * 1024)) http://127.0.0.1:$port/core/$desk
 EOF
+printf 'linux-firmware\nless\n' >"$tmp/list.base"
 
 (
   # shellcheck disable=SC2059,SC2329  # the installer's printf-style log
@@ -53,15 +59,23 @@ EOF
   # shellcheck source=../installation/backend/lib/universal.sh
   source "$root/installation/backend/lib/universal.sh"
   PATH="$tmp/bin:$PATH" RYOKU_PREFETCH_LIST="$tmp/list" RYOKU_PREFETCH_ROOT="$tmp/target" \
-    RYOKU_PREFETCH_HOME="$tmp/home" ryoku_universal_prefetch
+    RYOKU_PREFETCH_HOME="$tmp/home" ryoku_universal_prefetch base
+  [[ ! -e $tmp/target/var/cache/pacman/pkg/$desk ]] || fail "the base pass fetched a desktop package"
+  export RYOKU_PREFETCH_LIST="$tmp/list" RYOKU_PREFETCH_ROOT="$tmp/target" RYOKU_PREFETCH_HOME="$tmp/home"
+  PATH="$tmp/bin:$PATH"
+  ryoku_universal_prefetch_start
+  [[ -n $RYOKU_PREFETCH_PID ]] || fail "the desktop pass did not go to the background"
+  ryoku_universal_prefetch_wait
 ) || fail "the prefetch failed the install"
 
 cache="$tmp/target/var/cache/pacman/pkg"
 cmp -s "$tmp/www/core/$big" "$cache/$big" \
   || fail "the large package is not in the cache under its pacman file name: $(ls -A "$cache")"
+cmp -s "$tmp/www/core/$desk" "$cache/$desk" \
+  || fail "the background pass did not leave the desktop package in the cache: $(ls -A "$cache")"
 [[ ! -e $cache/$small ]] || fail "a package under 8 MiB went through ryoget instead of pacman"
-[[ ! -e $tmp/target/var/cache/pacman/ryoget ]] || fail "the ryoget staging folder was left behind"
-[[ ! -e $tmp/home ]] || fail "the private ryoget home was left behind"
+[[ -z $(compgen -G "$tmp/target/var/cache/pacman/ryoget*") ]] || fail "a ryoget staging folder was left behind"
+[[ -z $(compgen -G "$tmp/home*") ]] || fail "a private ryoget home was left behind"
 sleep 0.3
 for pid in $(pgrep -x ryoget || true); do
   ! grep -qzx "HOME=$tmp/home" "/proc/$pid/environ" 2>/dev/null \
@@ -83,7 +97,7 @@ set +e
   # shellcheck source=../installation/backend/lib/universal.sh
   source "$root/installation/backend/lib/universal.sh"
   PATH="$tmp/bin:$PATH" RYOKU_PREFETCH_LIST="$tmp/list" RYOKU_PREFETCH_ROOT="$tmp/target" \
-    RYOKU_PREFETCH_HOME="$tmp/home" ryoku_universal_prefetch
+    RYOKU_PREFETCH_HOME="$tmp/home" ryoku_universal_prefetch base
   : >"$tmp/went-on"
 ) 2>/dev/null
 set -e
@@ -94,7 +108,10 @@ grep -qF 'file_permissions["/usr/bin/ryoget"]="0:0:755"' "$root/installation/iso
   || fail "the online ISO does not ship ryoget executable (build.sh)"
 ! grep -qF '/usr/bin/ryoget' "$root/installation/iso/profiledef.sh" \
   || fail "profiledef.sh names ryoget, which the offline ISOs do not have"
-grep -qE 'timed ryoku_universal_prefetch \|\| true' "$root/installation/backend/ryoku-install" \
+grep -qE 'timed ryoku_universal_prefetch base \|\| true' "$root/installation/backend/ryoku-install" \
   || fail "ryoku-install lets a prefetch failure stop the install"
+# the deploy must not start before the background desktop pass is done
+awk '/ryoku_universal_prefetch_wait/ {w=NR} /timed ryoku_deploy/ {d=NR} END {exit !(w && w < d)}' \
+  "$root/installation/backend/ryoku-install" || fail "ryoku-install deploys without waiting for the desktop prefetch"
 
 echo "install-prefetch: OK"

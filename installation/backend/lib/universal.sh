@@ -77,6 +77,10 @@ ryoku_universal_resolve() (
     fi
   fi
   printf '%s\n' "$resolved" >"$RYOKU_PREFETCH_LIST" 2>/dev/null || true
+  # the names pacstrap installs; ryoku_universal_prefetch fetches them first.
+  # base is the caller's (ryoku_universal_preflight) array.
+  "${pm[@]}" "${base[@]}" ${override:+"$override"} 2>/dev/null |
+    awk '{print $1}' >"$RYOKU_PREFETCH_LIST.base" 2>/dev/null || true
   desktop=$(awk '$1=="ryoku-desktop" {print $2; exit}' <<<"$resolved")
   desktop=${desktop#*:}
   core=$(<"$RYOKU_REPO/VERSION")
@@ -87,26 +91,33 @@ ryoku_universal_resolve() (
 
 RYOKU_PREFETCH_LIST=${RYOKU_PREFETCH_LIST:-/run/ryoku-prefetch.list}
 
-# ryoget fetches every package of 8 MiB or more that the preflight resolved, base
-# and desktop, several connections at a time, into the target's pacman cache
-# before pacstrap. pacman still checks each signature and fetches what ryoget
-# missed, so this is best effort and never fails the install.
+# ryoku_universal_prefetch PART: ryoget fetches the resolved packages of 8 MiB or
+# more, several connections at a time, into the target's pacman cache. PART base
+# is what pacstrap installs, fetched before it; PART desktop is the rest, fetched
+# in the background while pacstrap unpacks (ryoku_universal_prefetch_start).
+# pacman still checks each signature and fetches what ryoget missed, so this is
+# best effort and never fails the install.
 ryoku_universal_prefetch() {
+  local part=${1:-base}
   command -v ryoget >/dev/null 2>&1 && command -v jq >/dev/null 2>&1 || return 0
   if [[ -n ${RYOKU_DRYRUN:-} ]]; then
-    log 'DRYRUN: ryoget fetches the resolved packages of 8 MiB or more into /mnt/var/cache/pacman/pkg before pacstrap'
+    log 'DRYRUN: ryoget fetches the %s packages of 8 MiB or more into /mnt/var/cache/pacman/pkg' "$part"
     return 0
   fi
-  [[ -s $RYOKU_PREFETCH_LIST ]] || return 0
-  local root=${RYOKU_PREFETCH_ROOT:-/mnt} home=${RYOKU_PREFETCH_HOME:-/run/ryoku-ryoget}
-  local stage=$root/var/cache/pacman/ryoget cache=$root/var/cache/pacman/pkg
+  [[ -s $RYOKU_PREFETCH_LIST && -f $RYOKU_PREFETCH_LIST.base ]] || return 0
+  local root=${RYOKU_PREFETCH_ROOT:-/mnt} home=${RYOKU_PREFETCH_HOME:-/run/ryoku-ryoget}-$part
+  local stage=$root/var/cache/pacman/ryoget-$part cache=$root/var/cache/pacman/pkg
   local -a urls=()
-  mapfile -t urls < <(awk '$3 >= 8388608 && $4 ~ /^https?:\/\// {print $4}' "$RYOKU_PREFETCH_LIST")
+  # FILENAME, not NR==FNR: an empty base list would read as the main list
+  mapfile -t urls < <(awk -v want="$part" '
+    FILENAME == ARGV[1] { base[$1]; next }
+    (($1 in base) ? "base" : "desktop") == want && $3 >= 8388608 && $4 ~ /^https?:\/\// { print $4 }
+  ' "$RYOKU_PREFETCH_LIST.base" "$RYOKU_PREFETCH_LIST")
   ((${#urls[@]})) || return 0
   mkdir -p "$home/config/ryoku" "$stage" "$cache" || return 0
   printf '{"dir":"%s","maxActive":8,"connections":8,"minSplitMiB":4,"seed":false,"dht":false,"notify":false,"resumeOnStart":false,"ytdlpFallback":false,"sortByType":false}\n' \
     "$stage" >"$home/config/ryoku/downloads.json"
-  log 'ryoget: fetching %d large packages before pacstrap' "${#urls[@]}"
+  log 'ryoget: fetching %d large %s packages' "${#urls[@]}" "$part"
   (
     export HOME=$home XDG_RUNTIME_DIR=$home XDG_CONFIG_HOME=$home/config XDG_STATE_HOME=$home/state
     ryoget serve >/dev/null 2>&1 &
@@ -115,9 +126,11 @@ ryoku_universal_prefetch() {
     trap 'kill "$daemon" 2>/dev/null || true' EXIT
     for _ in {1..50}; do [[ -S $home/ryoget.sock ]] && break; sleep 0.1; done
     printf '%s\n' "${urls[@]}" | ryoget add - --dir "$stage" >/dev/null || exit 0
-    # stop when nothing is left to fetch, or after a minute without progress
+    # stop when nothing is left to fetch, after a minute without progress, or
+    # when the installer itself has exited ($$ is the installer, even here)
     local json got=0 last=-1 stalled=$SECONDS
     while json=$(ryoget list --json 2>/dev/null); do
+      kill -0 "$$" 2>/dev/null || exit 0
       jq -e 'any(.[]; .state == "queued" or .state == "resolving" or .state == "active")' \
         <<<"$json" >/dev/null || break
       got=$(jq '[.[].done] | add // 0' <<<"$json")
@@ -131,6 +144,20 @@ ryoku_universal_prefetch() {
   )
   log 'ryoget: %s packages ready in the cache' "$(find "$cache" -maxdepth 1 -name '*.pkg.tar.*' | wc -l)"
   rm -rf --one-file-system -- "${stage:?}" "${home:?}"
+}
+
+# The desktop set downloads while pacstrap unpacks the base, so its download no
+# longer waits in line. ryoku_universal_prefetch_wait joins it before the deploy.
+RYOKU_PREFETCH_PID=
+ryoku_universal_prefetch_start() {
+  if [[ -n ${RYOKU_DRYRUN:-} ]]; then ryoku_universal_prefetch desktop; return 0; fi
+  ryoku_universal_prefetch desktop &
+  RYOKU_PREFETCH_PID=$!
+}
+ryoku_universal_prefetch_wait() {
+  [[ -n $RYOKU_PREFETCH_PID ]] || return 0
+  wait "$RYOKU_PREFETCH_PID" || true
+  RYOKU_PREFETCH_PID=
 }
 
 ryoku_universal_preflight() {

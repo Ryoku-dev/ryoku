@@ -1,6 +1,12 @@
 # Changelog: installation/backend/
 
 ## Unreleased
+- **The online desktop download no longer waits for pacstrap.** ryoget fetches
+  the large base packages before pacstrap as before, then fetches the large
+  desktop packages in the background while pacstrap unpacks the base; the install
+  waits for it just before the deploy (`ryoku_universal_prefetch_start` and
+  `_wait` in `lib/universal.sh`). A failed or stalled fetch still leaves the rest
+  to pacman.
 - **A signed install can restart straight into the firmware settings.** The
   Secure Boot step records whether the firmware took this machine's keys
   (`/run/ryoku-secureboot`: `enrolled` or `signed`). Both installer end screens
