@@ -238,6 +238,8 @@ Admission is serialized durably: at most 20 waiting jobs globally, one inspectin
 
 Each eligible account gets eight new reservations per rolling 24 hours, measured by server time, cancellation does not refund them and 429 gives the exact earliest admission retry in seconds, other capacity failures return 503 with `Retry-After: 60`
 
+A failed job's status and the owner's detail carry its `reason`: the inspector's fixed text (`pack rejected: <rule>` when the pack broke one of its rules, `inspection could not finish` when it stopped first) or the lease expiry. Other endings show none. The supervisor keeps renewing its lease through a slow gate and gives up only when the gate refuses or the lease time has passed unanswered.
+
 Cancelled, expired, failed, rejected, changes-requested and withdrawn jobs lose their private objects immediately, failed object deletion stays charged and the alarm retries it, their full metadata and audit stay private for 24 hours after the terminal transition and are then removed from durable storage and the index
 
 Nonce markers last through the signed manifest's final accepted second, freshness is checked before replay lookup so an expired signed manifest can never reopen after cleanup, account admission records expire after their rolling window and exact-hash withdrawal/revocation tombstones remain indefinitely, approved publications and live review jobs are not garbage-collected

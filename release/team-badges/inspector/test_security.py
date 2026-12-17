@@ -1,20 +1,24 @@
+import ast
 import base64
 import binascii
 import copy
 import io
 import json
+import re
 from pathlib import Path
 import unittest
 import struct
 import tempfile
 import threading
 import time
+import urllib.error
 from unittest import mock
 import zlib
 
 from fixtures import TEXT_SENTINEL, fixtures, signed_submission
 from policy import LIMITS, POLICY, VERSION, archive, canonical, canonical_pack, composition_text, image_info, inspect_pack, loads, manifest, pack, sha, strict_png
-from supervisor import Supervisor, framed, check_composition, check_decode, check_render
+from policy import Rule, require
+from supervisor import ContainerFailure, Supervisor, failure_reason, framed, check_composition, check_decode, check_render, keepalive
 
 
 class ArchivePolicyTests(unittest.TestCase):
@@ -182,6 +186,10 @@ class CompositionBoundaryTests(unittest.TestCase):
         worker.key.sign.assert_not_called()
         self.assertFalse(any(call.args[0]=='PUT' for call in worker.gate.request.call_args_list))
         self.assertTrue(all(not call.args[0].endswith('/result') for call in worker.gate.post.call_args_list))
+        # the gate hears a fixed reason, one of the two shapes, never the pack's words
+        reasons=[call.args[1]['reason'] for call in worker.gate.post.call_args_list if call.args[0].endswith('/failure')]
+        self.assertEqual(len(reasons),1)
+        self.assertRegex(reasons[0],r'\Apack rejected: [A-Za-z0-9 /_().,-]{1,100}\Z|\Ainspection could not finish\Z')
 
     def test_omitted_substituted_or_unbound_evidence_never_signed(self):
         variants=[]
@@ -234,6 +242,65 @@ class StrictPNGTests(unittest.TestCase):
         for index,raw in enumerate(variants):
             with self.subTest(variant=index),self.assertRaises(ValueError):strict_png(raw,384,384)
 
+
+class KeepaliveTests(unittest.TestCase):
+    """A job must outlive a slow gate: the lease is 300 s, so one missed renewal costs nothing."""
+
+    def run_keepalive(self,answers,expires,stop=False):
+        finished,cancel,halt=threading.Event(),threading.Event(),threading.Event()
+        if stop:halt.set()
+        class Gate:
+            def post(self,path,body):
+                answer=answers.pop(0)
+                if not answers:finished.set()  # the job ends after the last answer
+                if isinstance(answer,Exception):raise answer
+                return answer
+        keepalive(Gate(),'/internal/inspection/job','lease',expires,finished,cancel,halt,every=0.01)
+        return cancel.is_set()
+
+    def test_a_timed_out_renewal_inside_the_lease_does_not_cancel_the_job(self):
+        later=int(time.time())+300
+        self.assertFalse(self.run_keepalive([urllib.error.URLError('timed out'),TimeoutError(),{'expiresAt':later}],later))
+
+    def test_gone_quiet_until_the_lease_ran_out_cancels(self):
+        self.assertTrue(self.run_keepalive([urllib.error.URLError('timed out')]*3,int(time.time())-1))
+
+    def test_a_refusal_from_the_gate_cancels_at_once(self):
+        refusal=urllib.error.HTTPError('https://gate/x',409,'conflict',{},io.BytesIO(b'{}'))
+        self.assertTrue(self.run_keepalive([refusal,{'expiresAt':int(time.time())+300}],int(time.time())+300))
+
+    def test_shutdown_cancels(self):
+        self.assertTrue(self.run_keepalive([{'expiresAt':int(time.time())+300}],int(time.time())+300,stop=True))
+
+
+class FailureReasonTests(unittest.TestCase):
+    """What the gate keeps about a failed job: our own fixed rule text, never the pack's."""
+
+    def test_rule_text_passes_and_everything_else_is_generic(self):
+        self.assertEqual(failure_reason(Rule('animation duration budget')),'pack rejected: animation duration budget')
+        stopped=ContainerFailure(1,b'warning\ninspection failed: Rule: canonical animation budget\n')
+        self.assertEqual(failure_reason(stopped),'pack rejected: canonical animation budget')
+        for stderr in (b'inspection failed: OSError: /tmp/secret name.png',b'inspection failed: Rule: <script>',b'',b'inspection failed: Rule: '+b'x'*300):
+            with self.subTest(stderr=stderr):self.assertEqual(failure_reason(ContainerFailure(1,stderr)),'inspection could not finish')
+        for error in (urllib.error.URLError('timed out'),TimeoutError(),ValueError('hostile name.png'),KeyError('x')):
+            with self.subTest(error=error):self.assertEqual(failure_reason(error),'inspection could not finish')
+
+    def test_every_fixed_rule_text_is_safe_to_send(self):
+        here=Path(__file__).parent;unsafe=[]
+        for name in ('policy.py','worker.py','supervisor.py'):
+            tree=ast.parse((here/name).read_text())
+            own={id(n) for f in ast.walk(tree) if isinstance(f,ast.FunctionDef) and f.name=='require' for n in ast.walk(f)}
+            for node in ast.walk(tree):
+                if id(node) in own:continue
+                if isinstance(node,ast.Call) and isinstance(node.func,ast.Name) and node.func.id in ('require','Rule'):
+                    text=node.args[-1] if node.args else None
+                    if node.func.id=='require' and len(node.args)<2:continue
+                    if not (isinstance(text,ast.Constant) and isinstance(text.value,str) and re.fullmatch(r'[A-Za-z0-9 /_().,-]{1,100}',text.value)):
+                        unsafe.append(f'{name}:{node.lineno}')
+        self.assertEqual(unsafe,[])
+
+    def test_require_raises_a_rule(self):
+        with self.assertRaises(Rule):require(False,'budget')
 
 
 if __name__=='__main__':unittest.main()

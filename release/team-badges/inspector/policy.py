@@ -21,9 +21,13 @@ HEX = re.compile(r'[a-f0-9]{64}\Z')
 COMPOSITION_TEXT_FIELDS = (('name',24),('badge.title',12),('badge.kanji',4),('card.words.tagline',36),('card.words.epithet',12))
 REVIEW_IMAGE_BYTES = 768*1024
 
+class Rule(ValueError):
+    """A pack broke one of our own fixed rules; its text is safe to show."""
+
+
 def require(condition, reason):
     if not condition:
-        raise ValueError(reason)
+        raise Rule(reason)
 
 
 def sha(data):
@@ -210,7 +214,7 @@ def image_info(raw, name):
                 require(pos<len(raw),'GIF code size');pos+=1;pos=blocks(pos)
                 durations.append(delay);delay=0
                 require(len(durations)<=96,'frame budget')
-            else: raise ValueError('GIF block type')
+            else: raise Rule('GIF block type')
         fmt='GIF'
     elif raw[:4]==b'RIFF' and raw[8:12]==b'WEBP':
         require(ext=='webp' and len(raw)>=20 and int.from_bytes(raw[4:8],'little')+8==len(raw),'WebP type/length')
@@ -245,7 +249,7 @@ def image_info(raw, name):
                 require(size>=8,'JPEG SOF');h=int.from_bytes(raw[pos+3:pos+5],'big');w=int.from_bytes(raw[pos+5:pos+7],'big')
             pos+=size
         fmt='JPEG';durations=[0]
-    else:raise ValueError('unsupported image magic')
+    else:raise Rule('unsupported image magic')
     require(1<=w<=2048 and 1<=h<=2048 and 1<=len(durations)<=96,'image/frame budget')
     require(sum(durations)<=20000,'animation duration budget')
     return {'width':w,'height':h,'frames':len(durations),'durations':durations,'format':fmt,'pixels':w*h*len(durations)}
@@ -279,13 +283,13 @@ def strict_png(raw, max_width, max_height):
             require(size==0 and compressed and end==len(raw),'PNG end/trailer')
             ended=True
         else:
-            raise ValueError('PNG must be stripped IHDR/IDAT/IEND')
+            raise Rule('PNG must be stripped IHDR/IDAT/IEND')
         pos=end
     require(ended and header is not None,'PNG missing end')
     w,h,color=header;stride=w*(3 if color==2 else 4)+1;budget=stride*h
     inflater=zlib.decompressobj()
     try:pixels=inflater.decompress(compressed,budget+1)
-    except zlib.error:raise ValueError('PNG compressed stream') from None
+    except zlib.error:raise Rule('PNG compressed stream') from None
     require(len(pixels)==budget and inflater.eof and not inflater.unused_data and not inflater.unconsumed_tail,'PNG scanline budget/stream')
     require(all(pixels[offset]<=4 for offset in range(0,budget,stride)),'PNG scanline filter')
     return {'width':w,'height':h,'frames':1,'format':'PNG'}
@@ -379,5 +383,5 @@ def canonical_pack(raw,kind):
                         inner+=8+length+(length&1)
                     require(inner==end,'canonical WebP frame padding')
                 position=end+(size&1)
-        else:raise ValueError('canonical image extension')
+        else:raise Rule('canonical image extension')
     return files,infos,spec

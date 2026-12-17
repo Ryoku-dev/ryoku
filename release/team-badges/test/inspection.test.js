@@ -287,6 +287,23 @@ test('browser origins are explicit and pending originals remain issuer-authentic
   assert.equal((await call(f.env, 'GET', `/v1/packs/${sha}.zip`)).status, 404);
 });
 
+test('a failed inspection keeps why: the inspector\'s reason reaches the owner and the author, other endings show none', async t => {
+  const f = await fixture(t), job = await f.reserve();
+  await f.request('PUT', job.uploadPath, job.archive, 'user', { 'Content-Type': 'application/zip' });
+  const claim = await (await f.request('POST', '/internal/inspection/claim', {}, f.env.INSPECTOR_WORKER_TOKEN)).json();
+  const reason = 'pack rejected: animation duration budget';
+  assert.equal((await f.request('POST', `/internal/inspection/${job.id}/failure`, { lease: claim.lease, reason }, f.env.INSPECTOR_WORKER_TOKEN)).status, 200);
+  const owner = await (await f.request('GET', `/v1/review/submissions/${job.id}`, undefined, OWNER)).json();
+  assert.equal(owner.state, 'failed');
+  assert.equal(owner.reason, reason);
+  assert.equal((await (await f.request('GET', `/v1/submissions/${job.id}`)).json()).reason, reason);
+  const cancelled = await f.reserve();
+  assert.equal((await f.request('DELETE', `/v1/submissions/${cancelled.id}`)).status, 200);
+  const status = await (await f.request('GET', `/v1/submissions/${cancelled.id}`)).json();
+  assert.equal(status.state, 'cancelled');
+  assert.equal(status.reason, null);
+});
+
 test('cancel churn is charged by server time, releases bytes and never permanently exhausts another account', async t => {
   const f = await fixture(t), first = await f.reserve();
   assert.equal((await f.request('DELETE', `/v1/submissions/${first.id}`)).status, 200);

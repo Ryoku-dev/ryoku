@@ -69,7 +69,9 @@ function approvalPayload(job, decision, contentReviewSha) {
   return { v: 3, jobId: job.id, accountId: job.accountId, cardId: job.manifest.cardId, canonicalSha: job.outputs.canonical.sha, posterSha: job.outputs.poster.sha, previewSha: job.outputs.preview.sha, certificateSha: job.certificateSha, contentReviewSha, decisionId: decision.id, reviewerRole: signerRole(decision.role), approvedAt: decision.at };
 }
 function summary(job) {
-  return { id: job.id, state: job.state, kind: job.manifest.kind, cardId: job.manifest.cardId, accountId: job.accountId, createdAt: job.createdAt, updatedAt: job.updatedAt, expiresAt: job.expiresAt, moderation: job.inspection?.moderation ?? null, decision: job.decision ?? null, review: latestReview(job) };
+  return { id: job.id, state: job.state, kind: job.manifest.kind, cardId: job.manifest.cardId, accountId: job.accountId, createdAt: job.createdAt, updatedAt: job.updatedAt, expiresAt: job.expiresAt, moderation: job.inspection?.moderation ?? null, decision: job.decision ?? null, review: latestReview(job),
+    // why an inspection ended without a verdict: the inspector's fixed text, never kept for other endings (their reasons are people's words)
+    reason: job.state === 'failed' ? job.reason ?? null : null };
 }
 // what the author sees: the outcome and why, not which person or model it came from
 function authorSummary(job) {

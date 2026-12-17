@@ -23,7 +23,7 @@ import urllib.error
 import urllib.parse
 import urllib.request
 
-from policy import LIMITS, MIB, REVIEW_IMAGE_BYTES, VERSION, POLICY, canonical, canonical_pack, composition_text, exact, image_info, inspect_pack, loads, manifest, require, sha, strict_png
+from policy import LIMITS, Rule, MIB, REVIEW_IMAGE_BYTES, VERSION, POLICY, canonical, canonical_pack, composition_text, exact, image_info, inspect_pack, loads, manifest, require, sha, strict_png
 
 MIME={'canonical':'application/zip','poster':'image/png','preview':'image/gif','report':'application/json'}
 
@@ -74,6 +74,34 @@ class Gate:
     def post(self,path,obj):
         raw=self.request('POST',path,canonical(obj))
         return loads(raw) if raw else None
+
+
+def keepalive(gate,base,lease,expires,finished,cancel,stop,every=10):
+    """Renew the lease until the job ends. The gate lent it until `expires`, so a slow answer is
+    not a lost lease: give up only when the gate refuses, or the time has passed unanswered."""
+    while not finished.wait(every):
+        if stop.is_set():cancel.set();return
+        try:
+            response=gate.post(base+'/heartbeat',{'lease':lease})
+            require(isinstance(response,dict) and type(response.get('expiresAt')) is int and response['expiresAt']>int(time.time()),'lease renewal')
+            expires=response['expiresAt']
+        except Exception as error:
+            refused=isinstance(error,urllib.error.HTTPError) and error.code<500
+            if refused or time.time()>=expires:cancel.set();return
+
+
+CONTAINER_REASON=re.compile(rb'inspection failed: Rule: ([A-Za-z0-9 /_().,-]{1,100})\Z')
+
+
+def failure_reason(error):
+    """What the gate may keep about a failed job: our own fixed rule text, never the pack's.
+    The container is hostile, so its words pass only as that exact shape."""
+    if isinstance(error,Rule):return 'pack rejected: '+str(error)
+    if isinstance(error,ContainerFailure):
+        lines=error.stderr.strip().splitlines()
+        found=CONTAINER_REASON.match(lines[-1].strip()) if lines else None
+        if found:return 'pack rejected: '+found.group(1).decode()
+    return 'inspection could not finish'
 
 
 def framed(raw,names):
@@ -219,14 +247,7 @@ class Supervisor:
         require(type(job['expiresAt']) is int and job['expiresAt']>int(time.time()),'expired lease')
         p,manifest_sha=manifest(job['manifest'],self.config['audience'])
         cancel=threading.Event();finished=threading.Event()
-        def heartbeat():
-            while not finished.wait(10):
-                if self.stop.is_set():cancel.set();return
-                try:
-                    response=self.gate.post(base+'/heartbeat',{'lease':lease})
-                    require(isinstance(response,dict) and type(response.get('expiresAt')) is int and response['expiresAt']>int(time.time()),'lease renewal')
-                except Exception:cancel.set();return
-        thread=threading.Thread(target=heartbeat,daemon=True);thread.start()
+        thread=threading.Thread(target=keepalive,args=(self.gate,base,lease,job['expiresAt'],finished,cancel,self.stop),daemon=True);thread.start()
         try:
             original=self.gate.request('GET',job['inputPath'],lease=lease,limit=8*MIB)
             require(sha(original)==p['originalSha'],'original hash mismatch')
@@ -256,10 +277,10 @@ class Supervisor:
                     self.gate.request('PUT',base+'/objects/'+name,data,lease=lease,mime=MIME[name])
                 require(not cancel.is_set(),'lease lost')
                 self.gate.post(base+'/result',{'lease':lease,'certificate':certificate})
-        except Exception:
+        except Exception as error:
             # Never persist capabilities, original text, HTTP bodies, QML warnings,
             # keys, or hostile filenames in service logs/failure reasons.
-            try:self.gate.post(base+'/failure',{'lease':lease,'reason':'inspection technical failure'})
+            try:self.gate.post(base+'/failure',{'lease':lease,'reason':failure_reason(error)})
             except Exception:pass  # Gate lease expiry is authoritative if transport died.
             raise
         finally:
@@ -284,7 +305,7 @@ def main():
         try:
             supervisor.once()
         except Exception as error:
-            print('inspection rejected: '+type(error).__name__+' '+str(getattr(error,'code','') or getattr(error,'reason',''))[:200],flush=True)
+            print('inspection rejected: '+type(error).__name__+' '+(str(getattr(error,'code','') or getattr(error,'reason',''))[:200] or failure_reason(error)),flush=True)
             if not args.one_job:return 1
         if not args.one_job or supervisor.handled or time.monotonic()>=until:return 0
         supervisor.stop.wait(5)
