@@ -163,11 +163,30 @@ Item {
             compare(mode.currentIndex, 1);
         }
 
+        // a press outside an open menu only closes it, as each style's own menus do: the press
+        // used to reach whatever lay under it, a button or a row, as well
+        function test_pressOutsideOnlyClosesTheMenu() {
+            let presses = 0;
+            const under = createTemporaryObject(underButton, host);
+            under.clicked.connect(() => presses++);
+            mouseClick(firstPlace);
+            tryCompare(firstPlace, "opened", true);
+            mouseClick(under);
+            tryVerify(() => entry("60 Hz") === null);
+            compare(presses, 0, "the press that closed the menu clicked the button under it");
+            mouseClick(under);
+            compare(presses, 1, "once the menu has gone the button takes presses again");
+        }
+        Component { id: underButton; Plaque { x: 520; y: 420; text: "Under" } }
+
         function test_switchingPickersKeepsFocusInTheSecondMenu() {
             mouseClick(firstPlace);
             tryCompare(firstPlace, "opened", true);
             mouseClick(byUp);
             tryVerify(() => entry("60 Hz") === null);
+            verify(!byUp.opened, "the press that closes a menu opens nothing else");
+            verify(!firstPlace.opened);
+            mouseClick(byUp);
             verify(!firstPlace.activeFocus, "the closing picker cannot reclaim the next key");
             tryCompare(byUp, "opened", true);
             compare(host.Window.window.activeFocusItem.text, "Off");

@@ -246,6 +246,14 @@ T.Dialog {
             height: root._popupItem && root._popupItem.parent ? root._popupItem.parent.height : 0
             color: Lithic.scrim
             opacity: root._anchored ? 0.94 * root._m : 1
+            // the card grows from a smaller or larger scale, and the scrim scaled with it showed a
+            // square dark box inside the window; the inverse scale about the card's centre keeps it whole
+            transform: Scale {
+                origin.x: root._popupItem ? root._popupItem.x + root._popupItem.width / 2 : 0
+                origin.y: root._popupItem ? root._popupItem.y + root._popupItem.height / 2 : 0
+                xScale: root.scale > 0 ? 1 / root.scale : 1
+                yScale: xScale
+            }
         }
 
         DialogPlane {

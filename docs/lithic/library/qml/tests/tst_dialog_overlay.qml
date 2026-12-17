@@ -83,6 +83,26 @@ Item {
             verify(pressReachesThePage(), "after the outer dialog closes the page takes presses");
         }
 
+        // Material and Adwaita grow the card from 0.8, Fluent from 1.05; the scrim drawn with the
+        // card was scaled with it and showed as a dark square box inside the window
+        function test_scrimCoversTheWindowWhileTheCardScales() {
+            outer.open();
+            tryCompare(outer, "opened", true);
+            const scrim = outer.background.children[0];
+            for (const ratio of [0.8, 1.05]) {
+                outer.scale = ratio;
+                const from = scrim.mapToItem(host, 0, 0);
+                const to = scrim.mapToItem(host, scrim.width, scrim.height);
+                fuzzyCompare(from.x, 0, 0.5, "left edge at scale " + ratio);
+                fuzzyCompare(from.y, 0, 0.5, "top edge at scale " + ratio);
+                fuzzyCompare(to.x, host.width, 0.5, "right edge at scale " + ratio);
+                fuzzyCompare(to.y, host.height, 0.5, "bottom edge at scale " + ratio);
+            }
+            outer.scale = 1;
+            keyClick(Qt.Key_Escape);
+            tryCompare(outer, "visible", false);
+        }
+
         function test_overlayParentedPopoverLeavesNoItemBehind() {
             verify(!popover.visible);
             verify(pressReachesThePage(), "a closed popover parented to the overlay takes no presses");

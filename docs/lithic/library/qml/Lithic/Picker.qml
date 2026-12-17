@@ -152,6 +152,7 @@ T.Control {
     Popover {
         id: popover
         toggleItem: root
+        dismissOnly: true
         parent: root.overlayParent ? root.overlayParent : root.parent
         anchorItem: field
         opener: root
