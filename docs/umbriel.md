@@ -11,7 +11,13 @@ Base: `0e2466da9` (hyperion, v1.1.1). Validated against Umbriel 1.0.0
 xdg-desktop-portal-umbriel 1.1.0 for the v2 agent features (see "Computer use
 and agents" below); packaging tracks each distribution's upstream stream
 (`umbriel` in Arch `[extra]`, `umbriel>=1.0.0` in Void's UniversalRepository,
-and unpinned `umbriel-nightly` in Fedora's Terra).
+and unpinned `umbriel-nightly` in Fedora's Terra). UniversalRepository still
+serves 1.0.0 (checked 2026-12-17). Its IPC commands, actions and config fields
+match 1.1.0's apart from three new fields Ryoku does not write, so the agent
+fixes below apply there too; they were measured on 1.1.0 only. Terra's
+`umbriel-nightly` for Fedora 44 and 45 is still a 2026-12-10 snapshot
+(`3952b45`, before 1.1.0), while Terra now also ships `umbriel` 1.1.0, which
+the RPM's `Conflicts: umbriel` keeps out.
 
 ## Where we stand
 
@@ -255,6 +261,8 @@ journal before committing.
 | `window.fullscreen` always failed on 1.1.0 (`unknown field "window"`) | fixed, act test and nested checks |
 | Agent keys lost from a new virtual keyboard (wtype and `ryoku agent eis`) | fixed with a keymap settle, nested checks |
 | Programs Umbriel starts itself (keybind spawns) get no `LIBEI_SOCKET` | fixed for terminals and apps through `ryoku-app`, test and nested check |
+| On Void, the runit session start runs from Umbriel's autostart, so the shell and every app it opened got no `LIBEI_SOCKET` | fixed, the session start puts it back before publishing; runit test and a nested autostart check |
+| Custom `exec` binds, user autostart entries and `Mod+Alt+E` (yazi) spawn without `ryoku-app`, so they get no `LIBEI_SOCKET` | open |
 | Session helpers (keyring, welcome tour, night light) never ran | fixed in `autostart.toml`, parity test |
 | With two displays, `window.fullscreen` hit the other display's window, and "this window" or the quiet move's focus return could pick a window on a hidden workspace | fixed: the provider reads `active`, act and state tests, nested two-display check |
 

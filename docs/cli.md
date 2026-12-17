@@ -828,8 +828,10 @@ reaches the same server.
 
 Umbriel leaves `LIBEI_SOCKET` out of the programs it starts itself, such as a
 terminal from a keybind, so `ryoku-app`, which the terminal and app keybinds
-run, puts it back while the socket is there. Programs started by the shell or
-the user manager, Ryoni's engine among them, have it already.
+run, puts it back while the socket is there. On Void the session start runs
+from Umbriel's autostart and puts it back in the environment it publishes to
+the runit services. Programs started by the shell or the user manager, Ryoni's
+engine among them, have it already.
 
 Each region carries its output's name as the mapping ID that the ScreenCast
 portal also gives the stream. xdg-desktop-portal-hyprland sizes a scaled

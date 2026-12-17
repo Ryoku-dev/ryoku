@@ -17,6 +17,9 @@
 - **A terminal opened from a keybind finds Ryoku's libei server** on a
   compositor that drops `LIBEI_SOCKET` from what it starts, so OMP's
   `/computer` has input there.
+- **On Void with Umbriel, apps opened from the shell find Ryoku's libei
+  server.** The runit session start runs from the compositor's autostart and
+  now puts `LIBEI_SOCKET` back before it publishes the session environment.
 - **The Game Bar's tasks card protects Umbriel and the window manager
   providers** from being ended.
 - **Workspace numbers sit centred on their mark.** Native rasterisation snaps

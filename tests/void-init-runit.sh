@@ -384,6 +384,10 @@ grep -q '^ryoku-idle start wayland=wayland-session$' "$LOG" \
 	|| fail "session-start did not publish WAYLAND_DISPLAY"
 [ "$(cat "$WORK/session-env/DISPLAY")" = :9 ] \
 	|| fail "session-start did not publish DISPLAY"
+# A compositor may drop LIBEI_SOCKET from what it starts (Umbriel does), and
+# the published env is all the roster and its apps get.
+[ "$(cat "$WORK/session-env/LIBEI_SOCKET" 2>/dev/null)" = ryoku-eis-0 ] \
+	|| fail "session-start did not put back the LIBEI_SOCKET a compositor dropped"
 [ ! -e "$WORK/session-env/PWD" ] \
 	|| fail "session-start published excluded PWD"
 [ ! -e "$WORK/session-env/TURNSTILE_ENV_DIR" ] \
@@ -403,9 +407,11 @@ PATH="$WORK/bin:$PATH" \
 	RYOKU_INIT_LIB="$WORK/session-lib" \
 	RYOKU_USER_SERVICE_DIR="$WORK/session-svc" \
 	RYOKU_RUNIT_SESSION_SERVICES="$WORK/session-lib/session-services" \
-	WAYLAND_DISPLAY=wayland-session \
+	WAYLAND_DISPLAY=wayland-session LIBEI_SOCKET=other-eis \
 	/repo/void/init/session/session-start 2>"$WORK/disabled-session.log"
 sleep 1
+[ "$(cat "$WORK/session-env/LIBEI_SOCKET")" = other-eis ] \
+	|| fail "session-start replaced a LIBEI_SOCKET the session set"
 [ "$(count 'ryoku-idle start')" -eq "$disabled_before" ] \
 	|| fail "session-start resurrected a user-disabled service"
 rm "$WORK/session-svc/ryoku-idle/.ryoku-disabled"

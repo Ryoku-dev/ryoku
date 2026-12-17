@@ -21,6 +21,11 @@ wait_for_supervisor() {
 	done
 }
 
+# A compositor may drop LIBEI_SOCKET from what it starts, and the env published
+# below is all the roster and the apps it opens get; agents find input through it.
+: "${LIBEI_SOCKET:=ryoku-eis-0}"
+export LIBEI_SOCKET
+
 umask 077
 if mkdir -p "$ENV_DIR"; then
 	env | while IFS='=' read -r name value; do
