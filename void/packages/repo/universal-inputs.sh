@@ -30,10 +30,23 @@ trap 'rm -rf "$work"' EXIT
 export XBPS_ARCH=$arch XBPS_TARGET_ARCH=$arch
 mkdir -p "$work/root"
 
+# xbps-query exits 95 when it could not open the repository at all, which this
+# address does now and then. A missing package exits 2 and fails at once.
+remote_pkgver() {
+	local try status
+	for try in 1 2 3 4; do
+		status=0
+		xbps-query -r "$work/root" -i -M --repository="$url" -R -p pkgver "$1" || status=$?
+		((status == 95 && try < 4)) || return "$status"
+		printf 'UniversalRepository did not open, retrying %s\n' "$1" >&2
+		sleep $((try * 10))
+	done
+}
+
 # The remote index selects a version. Check the archive itself against the
 # pinned key before allowing xbps-src to use it in its local repository.
 for dep in "${!wanted[@]}"; do
-	version=$(xbps-query -r "$work/root" -i -M --repository="$url" -R -p pkgver "$dep")
+	version=$(remote_pkgver "$dep")
 	[[ $version =~ ^[A-Za-z0-9+_.-]+_[0-9]+$ && $(xbps-uhelper getpkgname "$version") == "${wanted[$dep]}" ]] \
 		|| { printf 'Invalid UniversalRepository result for %s: %s\n' "$dep" "$version" >&2; exit 1; }
 	file=$version.$arch.xbps

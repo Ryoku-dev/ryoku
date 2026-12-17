@@ -509,6 +509,13 @@ set -eu
 last=${!#}
 case ${0##*/} in
 	xbps-query)
+		calls=$(($(cat "$INPUT_REPO/calls" 2>/dev/null || echo 0) + 1))
+		echo "$calls" > "$INPUT_REPO/calls"
+		if ((calls <= ${FAKE_FAILS:-0})); then
+			echo "ERROR: failed to open repository: https://example.invalid: Input/output error" >&2
+			exit 95
+		fi
+		[[ ${MODE:-} != missing ]] || exit 2
 		[[ ${MODE:-} != wrong-name ]] || last=other
 		if [[ ${MODE:-} == swapped && " $* " != *' -M '* ]]; then last=second; fi
 		printf '%s-1.0_1\n' "${last%%>*}" ;;
@@ -517,10 +524,11 @@ case ${0##*/} in
 	curl)
 		[[ ${MODE:-} != interrupted ]] || exit 56
 		cp "$INPUT_REPO/${last##*/}" "${@: -2:1}" ;;
+	sleep) printf '%s ' "$1" >> "$INPUT_REPO/sleeps" ;;
 esac
 STUB
 	chmod +x "$INPUT_REPO/bin/stub"
-	for cmd in xbps-query xbps-uhelper xbps-rindex curl; do ln -s stub "$INPUT_REPO/bin/$cmd"; done
+	for cmd in xbps-query xbps-uhelper xbps-rindex curl sleep; do ln -s stub "$INPUT_REPO/bin/$cmd"; done
 	export PATH="$INPUT_REPO/bin:$PATH"
 	inputs=(bash "$INPUT_REPO/universal-inputs.sh" x86_64 "$fixture/binpkgs" "$INPUT_REPO/table")
 	"${inputs[@]}" 'other' ''
@@ -538,6 +546,19 @@ STUB
 	"${inputs[@]}" 'first>=1.0 other second' 'second' >/dev/null
 	[[ $(ls -A "$fixture/binpkgs") == $'first-1.0_1.x86_64.xbps\nsecond-1.0_1.x86_64.xbps' ]] \
 		|| fail "build cache should contain only selected dependency archives"
+
+	# An unreachable UniversalRepository is retried; a missing package fails at once.
+	rm -rf "$fixture/binpkgs" "$INPUT_REPO/calls" "$INPUT_REPO/sleeps"
+	FAKE_FAILS=2 "${inputs[@]}" 'first second' >/dev/null 2>"$fixture/err" \
+		|| fail "a briefly unreachable UniversalRepository failed the build: $(<"$fixture/err")"
+	[[ $(<"$INPUT_REPO/sleeps") == '10 20 ' ]] || fail "wrong retry waits: $(<"$INPUT_REPO/sleeps")"
+	rm -rf "$fixture/binpkgs" "$INPUT_REPO/calls" "$INPUT_REPO/sleeps"
+	if MODE=missing "${inputs[@]}" 'first' >/dev/null 2>&1; then fail "accepted a missing UniversalRepository package"; fi
+	[[ $(<"$INPUT_REPO/calls") == 1 && ! -e $INPUT_REPO/sleeps ]] || fail "a missing package was retried"
+	rm -f "$INPUT_REPO/calls"
+	if FAKE_FAILS=99 "${inputs[@]}" 'first' >/dev/null 2>&1; then fail "accepted a UniversalRepository that never opened"; fi
+	[[ $(<"$INPUT_REPO/calls") == 4 ]] || fail "gave up after the wrong number of attempts: $(<"$INPUT_REPO/calls")"
+	[[ ! -e $fixture/binpkgs ]] || fail "a failed fetch left partial build inputs"
 )
 
 (
