@@ -820,7 +820,13 @@ scroll, a keyboard with a compiled US keymap (or `XKB_DEFAULT_LAYOUT`) and
 `ei_text`, and every frame passes the same gate as the tools above: a client
 is refused with the reason while computer use is off, and its device pauses
 while the owner has stopped agents or is using the mouse. Run alone,
-`ryoku agent eis` listens on that socket itself.
+`ryoku agent eis` listens on that socket itself. Ryoni passes
+`LIBEI_SOCKET` to the agents it starts, so `/computer` in a Ryoni chat
+reaches the same server.
+
+Umbriel has no RemoteDesktop portal either, and it leaves `LIBEI_SOCKET` out
+of the programs it starts itself, such as a terminal from a keybind. Programs
+started by the shell or the user manager, Ryoni's engine among them, have it.
 
 Each region carries its output's name as the mapping ID that the ScreenCast
 portal also gives the stream. xdg-desktop-portal-hyprland sizes a scaled

@@ -195,6 +195,8 @@ journal before committing.
 | Hub hid every modelled row on Umbriel (picker, gaps) | fixed, daemon canvasses all known providers for dead keys; offers stay gated |
 | Hub/Settings sometimes opens slowly | reported repeatedly, not yet measured |
 | `RYOKU_WM=niri` returns after a compositor switch and breaks the desktop | fixed and verified live after a switch |
+| Ryoni's chats got no `LIBEI_SOCKET`, so OMP `/computer` had no input | fixed in Ryoni, verified on a nested 1.1.0 |
+| Programs Umbriel starts itself (keybind spawns) get no `LIBEI_SOCKET` | open, seen on 1.1.0 |
 
 The refresh, adaptive sync, TOML, wrong-type, IPC, keybind, rebind-collision
 and rebind-seed rows are faults in the port and are addressed here. The slow Hub is an open observation that
@@ -256,6 +258,10 @@ Done on the live Umbriel session, not just by parsing files:
   effective layout back, and a non-active workspace or monocle is refused
   with a reason; `perWorkspaceLayout` stays unclaimed as on niri, because
   Umbriel's set-layout action carries no workspace selector
+- on a nested Umbriel 1.1.0, the environment Ryoni gives OMP reached
+  `ryoku agent eis` and its libei click landed; `ryoku agent` screenshots,
+  clicks and MCP worked from that environment without `UMBRIEL_SOCKET`, and
+  an agent started before the session found it through the user manager
 
 Still to check before a PR: the packaging and delivery registrations in Phase 3.
 The compositor-switch fix is a separate change from the port.
