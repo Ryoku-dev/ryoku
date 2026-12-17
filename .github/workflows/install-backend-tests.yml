@@ -58,6 +58,8 @@ on:
       - 'installation/iso/offline-image.sh'
       - 'tests/image-warm.sh'
       - 'installation/iso/airootfs/usr/local/bin/ryoku-image-warm'
+      - 'tests/image-fetch.sh'
+      - 'installation/iso/airootfs/usr/local/bin/ryoku-image-fetch'
       - 'release/packages/*/PKGBUILD'
       - 'release/gradle-offline/**'
       - 'tests/installer-session-scale.sh'
@@ -121,6 +123,8 @@ on:
       - 'installation/iso/offline-image.sh'
       - 'tests/image-warm.sh'
       - 'installation/iso/airootfs/usr/local/bin/ryoku-image-warm'
+      - 'tests/image-fetch.sh'
+      - 'installation/iso/airootfs/usr/local/bin/ryoku-image-fetch'
       - 'release/packages/*/PKGBUILD'
       - 'release/gradle-offline/**'
       - 'tests/installer-session-scale.sh'
@@ -228,6 +232,10 @@ jobs:
       - name: The live ISO reads the image into memory only when it fits
         shell: bash
         run: bash tests/image-warm.sh
+
+      - name: The online installer's prebuilt system download
+        shell: bash
+        run: bash tests/image-fetch.sh
 
       - name: Live installer display scale (grid stays usable on every panel)
         shell: bash

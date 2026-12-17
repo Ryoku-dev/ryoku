@@ -1,6 +1,12 @@
 # Changelog
 
 ## Unreleased
+- **The online ISO downloads the prebuilt Arch system while the installer asks
+  its questions** (`ryoku-image-fetch.service`), into memory when the image fits
+  with 3 GiB to spare; otherwise the install downloads it onto the new disk. CI
+  builds the image with every universal ISO (`offline-image.sh` with a
+  pacman.conf), signs its list, installs from it in the VM test and publishes it
+  with the release as `arch-image-<channel>.asc` and `arch-image/<channel>/<id>/`.
 - **The offline image unpacks in parallel and only holds the defaults.** It is
   written as `offline/image/` in nine parts: part 0 has every directory, link
   and hard-linked file, the other eight split the plain files by size. Choices

@@ -1,0 +1,18 @@
+[Unit]
+Description=Download the prebuilt Ryoku system while the online installer asks its questions
+Wants=network-online.target
+After=network-online.target
+
+[Service]
+Type=oneshot
+ExecCondition=/usr/bin/grep -qx universal /usr/share/ryoku/variant
+ExecStart=/usr/local/bin/ryoku-image-fetch /run/ryoku-image --if-memory
+# no network yet: try again once Wi-Fi is up; 2 is "not enough memory"
+Restart=on-failure
+RestartSec=30
+RestartPreventExitStatus=2
+Nice=19
+IOSchedulingClass=idle
+
+[Install]
+WantedBy=multi-user.target

@@ -12,6 +12,11 @@ fail() { printf 'ryoku-install: %s\n' "$*" >&2; exit 2; }
 [[ $(<"$RYOKU_REPO/variant") == universal ]] && grep -Fxq mode=online "$RYOKU_REPO/.payload" ||
   fail 'The installation image does not support online target selection.'
 
+# only an Arch install uses the system the live image downloads at boot
+if [[ ${RYOKU_VARIANT:-} != plain && -z ${RYOKU_DRYRUN:-} ]]; then
+  systemctl stop ryoku-image-fetch.service 2>/dev/null || true
+  umount -q /run/ryoku-image 2>/dev/null || true
+fi
 case ${RYOKU_VARIANT:-}:${RYOKU_KERNEL:-} in
   plain:linux | plain:linux-cachyos | cachyos:linux-cachyos)
     exec "$arch" ;;

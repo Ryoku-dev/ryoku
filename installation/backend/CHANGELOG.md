@@ -1,6 +1,12 @@
 # Changelog: installation/backend/
 
 ## Unreleased
+- **The online Arch install unpacks the prebuilt system too.** It downloads the
+  parts named by a list the release key signs (`ryoku-image-fetch`), unpacks
+  them, and pacstrap `-u --needed` brings the system current and adds the rest;
+  the package prefetch is skipped. With no list, network or room it installs
+  package by package as before (`ryoku_universal_image` in `lib/universal.sh`).
+  CachyOS, Void and NixOS targets do not use it.
 - **The prebuilt system unpacks in parallel.** Part 0 of the image goes first,
   then the other parts at once, each through its own zstd and bsdtar
   (`ryoku_image_unpack` in `lib/offline.sh`). The live ISO's read-ahead is

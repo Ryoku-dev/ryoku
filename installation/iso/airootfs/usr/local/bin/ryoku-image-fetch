@@ -1,0 +1,56 @@
+#!/usr/bin/env bash
+# Download the prebuilt Arch system the online installer unpacks
+# (installation/backend/lib/universal.sh) into DIR. The parts must match a list
+# signed by the Ryoku release key; parts already in DIR are checked, not fetched.
+# --if-memory is the boot-time run: it downloads into memory only when the image
+# fits with 3 GiB to spare, so the install later reads it from there.
+# Exit 0 when every part is in DIR and checked, 2 when skipped for memory.
+set -euo pipefail
+
+dir=${1:?usage: ryoku-image-fetch DIR [--if-memory]}
+repo=${RYOKU_REPO:-/usr/share/ryoku}
+base=${RYOKU_IMAGE_BASE:-https://iso.ryoku.dev/stable}
+keyring=${RYOKU_IMAGE_KEYRING:-$repo/release/packages/ryoku-keyring/ryoku.gpg}
+say() { printf 'ryoku-image-fetch: %s\n' "$*" >&2; }
+
+channel=$(awk -F= '$1 == "channel" {print $2}' "$repo/.payload")
+mkdir -p "$dir"
+exec 9>"$dir.lock"
+flock 9 # the boot-time run and the installer share DIR
+
+list=$(curl -fsS --connect-timeout 5 --max-time 60 --retry 2 "$base/arch-image-$channel.asc" |
+  gpgv -q --keyring "$keyring" --output - - 2>/dev/null) || { say "no signed image list at $base"; exit 1; }
+grep -qvxE '[0-9a-f]{64} [0-9]+ [A-Za-z0-9._-]+/[0-9]+\.tar\.zst' <<<"$list" && { say 'malformed image list'; exit 1; }
+[[ -f $dir/ready && $(<"$dir/ready") == "$list" ]] && exit 0
+rm -f -- "$dir/ready"
+
+if [[ ${2:-} == --if-memory ]]; then
+  bytes=$(awk '{s += $2} END {print s}' <<<"$list")
+  avail=$(awk '$1 == "MemAvailable:" {print $2 * 1024}' "${RYOKU_MEMINFO:-/proc/meminfo}")
+  if ((${avail:-0} < bytes + (3 << 30))); then
+    say "skipped, $((bytes >> 20)) MiB image with $((${avail:-0} >> 20)) MiB free"
+    exit 2
+  fi
+  mountpoint -q "$dir" || mount -t tmpfs -o "size=$((bytes + (64 << 20))),mode=0700" ryoku-image "$dir"
+fi
+
+# drop what the list does not name or no longer matches, then fetch the rest
+declare -A want=()
+while read -r sum _ path; do want[${path##*/}]=$sum; done <<<"$list"
+args=()
+for f in "$dir"/*.tar.zst; do
+  [[ -e $f && -n ${want[${f##*/}]:-} ]] || rm -f -- "$f"
+done
+while read -r sum _ path; do
+  f=$dir/${path##*/}
+  [[ -f $f ]] && sha256sum -c --status <<<"$sum  $f" && continue
+  args+=(-o "$f" "$base/arch-image/$channel/$path")
+done <<<"$list"
+if ((${#args[@]})); then
+  say "downloading $((${#args[@]} / 3)) parts"
+  curl -fsS -Z --parallel-max 4 --connect-timeout 10 --retry 3 "${args[@]}" || { say 'download failed'; exit 1; }
+fi
+while read -r sum _ path; do
+  sha256sum -c --status <<<"$sum  $dir/${path##*/}" || { rm -f -- "$dir/${path##*/}"; say "part $path is damaged"; exit 1; }
+done <<<"$list"
+printf '%s' "$list" >"$dir/ready"

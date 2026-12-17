@@ -26,6 +26,9 @@ on:
     paths:
       - .github/workflows/build-iso-online.yml
       - installation/iso/online/**
+      - installation/iso/offline-image.sh
+      - installation/iso/airootfs/usr/local/bin/ryoku-image-fetch
+      - tests/image-fetch.sh
       - installation/iso/stage-variant.sh
       - installation/iso/profiledef.sh
       - tests/install-universal.sh

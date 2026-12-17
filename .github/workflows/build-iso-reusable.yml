@@ -230,6 +230,18 @@ jobs:
               # what iso-stage-check.sh probes for, so it runs (never skips) here.
               bash ../tests/iso-stage-check.sh
               ./build.sh
+              # the prebuilt Arch system the online installer downloads
+              # (ryoku-image-fetch), from the same repositories, [ryoku] verified
+              if [[ $RYOKU_VARIANT == universal ]]; then
+                rm -rf --one-file-system /work/work /work/staging # the ISO is done; free the disk
+                install -m644 /repo/release/packages/ryoku-keyring/ryoku{.gpg,-trusted} /usr/share/pacman/keyrings/
+                pacman-key --populate ryoku
+                printf "%s\n" "[options]" "Architecture = auto" "SigLevel = Required DatabaseOptional" \
+                  "ParallelDownloads = 10" "[core]" "Include = /etc/pacman.d/mirrorlist" \
+                  "[extra]" "Include = /etc/pacman.d/mirrorlist" "[multilib]" "Include = /etc/pacman.d/mirrorlist" \
+                  "[ryoku]" "Server = $RYOKU_ISO_REPO_URL" >/tmp/arch-image.conf
+                RYOKU_IMAGE_WORK=/work ./offline-image.sh /repo /tmp/arch-image.conf /repo/installation/iso/out/arch-image
+              fi
               # hand the finished ISO back to the runner user so the
               # host-side sign/checksum/upload steps can read + write next to it.
               chown -R "$HOST_UID:$HOST_GID" /repo/installation/iso/out
@@ -497,6 +509,36 @@ jobs:
           # nixos-pin.yml installs from the newest universal image.
           retention-days: ${{ inputs.variant == 'universal' && 90 || 14 }}
 
+      - name: Sign the prebuilt Arch system
+        if: inputs.variant == 'universal'
+        env:
+          GPG_PRIVATE_KEY: ${{ secrets.GPG_PRIVATE_KEY }}
+          GPG_PASSPHRASE: ${{ secrets.GPG_PASSPHRASE }}
+        run: |
+          set -euo pipefail
+          # served as arch-image-<channel>.asc and arch-image/<channel>/<id>/N.tar.zst
+          # under iso.ryoku.dev/stable/, where ryoku-image-fetch reads them
+          channel=stable
+          [[ $RYOKU_ISO_REPO_URL != */channels/testing/* ]] || channel=testing
+          id=$RYOKU_ISO_TRACKING_ID
+          out=$RUNNER_TEMP/arch-image
+          mkdir -p "$out/arch-image/$channel"
+          mv installation/iso/out/arch-image/image "$out/arch-image/$channel/$id"
+          rm -rf installation/iso/out/arch-image
+          (cd "$out/arch-image/$channel" && for f in "$id"/*.tar.zst; do
+            printf '%s %s %s\n' "$(sha256sum <"$f" | cut -d' ' -f1)" "$(stat -c %s "$f")" "$f"
+          done) >"$out/list"
+          export GNUPGHOME
+          GNUPGHOME=$(mktemp -d)
+          gpg --batch --import <<<"$GPG_PRIVATE_KEY"
+          gpg --batch --pinentry-mode loopback --passphrase-fd 3 --output "$out/arch-image-$channel.asc" \
+            --clearsign "$out/list" 3<<<"$GPG_PASSPHRASE"
+          gpgv --keyring "$PWD/release/packages/ryoku-keyring/ryoku.gpg" --output - "$out/arch-image-$channel.asc" |
+            cmp - "$out/list"
+          rm "$out/list"
+          du -sh "$out/arch-image/$channel/$id"
+          echo "RYOKU_ARCH_IMAGE=$out" >>"$GITHUB_ENV"
+
       - name: Install in a testing VM and boot the target
         if: github.ref == 'refs/heads/unstable-dev'
         timeout-minutes: 70
@@ -506,9 +548,30 @@ jobs:
           set -euo pipefail
           mode=(--offline)
           if [[ $RYOKU_VARIANT == universal ]]; then
-            mode=(--online-target plain-linux-cachyos)
+            mode=(--online-target plain-linux-cachyos --image-dir "$RYOKU_ARCH_IMAGE")
           fi
           bash installation/tests/ci-boot.sh installation/tests/install-vm.py --iso "$ISO" --work "$RUNNER_TEMP/ryoku-vm" "${mode[@]}" --boot-installed
+
+      - name: Publish the prebuilt Arch system
+        if: inputs.variant == 'universal' && inputs.publish
+        env:
+          R2_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
+          R2_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
+          R2_ENDPOINT: ${{ secrets.R2_ENDPOINT }}
+          R2_BUCKET: ${{ secrets.R2_BUCKET }}
+        run: |
+          set -euo pipefail
+          ./bin/ryoku-r2-config
+          dest="Ryoku:${R2_BUCKET:-ryoku}"
+          cd "$RYOKU_ARCH_IMAGE"
+          rclone copy arch-image "$dest/arch-image" -P
+          # the list last, so it never names parts that are not there yet
+          rclone copy . "$dest" --include 'arch-image-*.asc' -P --header-upload "Cache-Control: no-cache, must-revalidate"
+          # keep the previous image for downloads that started before this one
+          for channel in arch-image/*; do
+            rclone lsf --dirs-only "$dest/$channel" | sort -V | head -n -2 |
+              while read -r old; do rclone purge "$dest/$channel/$old"; done
+          done
 
       - name: Notify Discord of the ISO build
         # runs on success and failure; never fails the build itself.

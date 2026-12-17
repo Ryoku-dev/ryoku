@@ -403,9 +403,14 @@ def main():
                     help="installed-system boot timeout in seconds (default: 600)")
     ap.add_argument("--payload-dir", default=None,
                     help="overlay installation/backend and system from this checkout")
+    ap.add_argument("--image-dir", default=None,
+                    help="serve the signed prebuilt Arch system (arch-image-<channel>.asc and "
+                         "arch-image/) the online install must unpack")
     args = ap.parse_args()
     if args.online_target and (args.payload_dir or args.repo_dir):
         ap.error("--online-target needs the universal image and its signed channel")
+    if args.image_dir and not args.online_target:
+        ap.error("--image-dir is for --online-target")
     if args.prompt_wait < 0:
         ap.error("--prompt-wait must not be negative")
     if args.boot_timeout <= 0:
@@ -510,6 +515,12 @@ def main():
         payload_url = "http://10.0.2.2:8711/payload.tar"
         print(f"install-vm: serving installer payload from {payload_dir} at "
               f"{payload_url}")
+    if args.image_dir:
+        servers.append(subprocess.Popen(
+            ["python3", "-m", "http.server", "8712", "--bind", "127.0.0.1",
+             "--directory", os.path.abspath(args.image_dir)],
+            stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL))
+        print(f"install-vm: serving the prebuilt system from {args.image_dir}")
     print(f"install-vm: booting {args.iso} (KVM={'yes' if os.path.exists('/dev/kvm') else 'no, TCG'}); log -> {log}")
     child = spawn_qemu(qemu_cmd(work, args.iso, with_iso=True, offline=args.offline),
                        args.timeout, log, "w")
@@ -594,6 +605,8 @@ def main():
             variant, kernel = args.online_target.split("-", 1)
             env += (f" RYOKU_UNIVERSAL=1 RYOKU_ONLINE=1 RYOKU_VARIANT={variant}"
                     f" RYOKU_KERNEL={kernel}")
+            if args.image_dir:
+                env += " RYOKU_IMAGE_BASE=http://10.0.2.2:8712"
         if args.offline and not baked:
             fail(child, "requested offline install but the image has no package index")
         if baked:

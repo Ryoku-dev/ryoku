@@ -104,7 +104,7 @@ EOF
 # The offline ISO can carry the common system prebuilt (installation/iso/
 # offline-image.sh). Unpacking it replaces installing about a thousand packages;
 # pacstrap --needed then adds only what this machine needs on top.
-RYOKU_OFFLINE_IMAGE_USED=0
+RYOKU_IMAGE_USED=0
 ryoku_offline_image() {
   ryoku_offline_active || return 0
   local image=${RYOKU_OFFLINE_REPO%/*}/image
@@ -120,7 +120,7 @@ ryoku_offline_image() {
     die 'offline install: the prebuilt system on the ISO did not unpack. Check the USB or download the ISO again.'
   # the image leaves these out: every machine gets its own
   systemd-machine-id-setup --root=/mnt >/dev/null || die 'offline install: could not write a machine id.'
-  RYOKU_OFFLINE_IMAGE_USED=1
+  RYOKU_IMAGE_USED=1
 }
 
 # ryoku_image_unpack DIR TARGET: part 0 (directories, links, hard-linked files)
@@ -133,14 +133,15 @@ ryoku_image_unpack() {
       'set -o pipefail; zstd -dcq -- "$1" | bsdtar -xpf - -C "$0" --numeric-owner' "$target"
 }
 
-# After pacstrap: fill the keyring pacstrap -K created (the keyring packages came
-# with the image, so their install scripts never ran here), and take out the
-# image's apps the user deselected, unless something else needs them. Neither
-# needs a repository, so pacman reads no config.
-ryoku_offline_image_finish() {
-  ((RYOKU_OFFLINE_IMAGE_USED)) || return 0
+# After pacstrap over a prebuilt image (offline, or online in lib/universal.sh):
+# fill the keyring pacstrap -K created (the keyring packages came with the
+# image, so their install scripts never ran here), and take out the image's apps
+# the user deselected, unless something else needs them. Neither needs a
+# repository, so pacman reads no config.
+ryoku_image_finish() {
+  ((RYOKU_IMAGE_USED)) || return 0
   arch-chroot /mnt pacman-key --populate >/dev/null ||
-    die 'offline install: could not load the package signing keys into the new system.'
+    die 'could not load the package signing keys into the new system.'
   local -a drop=() unneeded=()
   local p
   IFS=, read -ra drop <<<"${RYOKU_DROP_PACKAGES:-}"
@@ -151,9 +152,9 @@ ryoku_offline_image_finish() {
     [[ " ${unneeded[*]} " == *" $p "* ]] && remove+=("$p")
   done
   ((${#remove[@]})) || return 0
-  log 'offline: removing the deselected apps: %s' "${remove[*]}"
+  log 'removing the deselected apps: %s' "${remove[*]}"
   arch-chroot /mnt pacman --config /dev/null -Rns --noconfirm "${remove[@]}" ||
-    log 'offline: warning, could not remove %s; they stay installed' "${remove[*]}"
+    log 'warning: could not remove %s; they stay installed' "${remove[*]}"
 }
 
 # ryoku_offline_pacstrap_extra: a no-op hook, kept so lib/pacstrap.sh's call site

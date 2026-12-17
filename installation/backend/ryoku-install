@@ -220,10 +220,14 @@ main() {
   # offline install: point pacstrap at the baked [offline] repo (no-op online).
   timed ryoku_offline_prepare
   timed ryoku_offline_image
-  # the prefetch is best effort: pacman fetches whatever it did not
+  # the prefetch is best effort: pacman fetches whatever it did not. A prebuilt
+  # image already holds those packages.
   if [[ ${RYOKU_UNIVERSAL:-0} == 1 ]]; then
-    timed ryoku_universal_prefetch base || true
-    ryoku_universal_prefetch_start
+    timed ryoku_universal_image
+    if ((!RYOKU_IMAGE_USED)); then
+      timed ryoku_universal_prefetch base || true
+      ryoku_universal_prefetch_start
+    fi
   else
     timed ryoku_rank_mirrors
   fi

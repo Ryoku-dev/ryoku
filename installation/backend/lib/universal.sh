@@ -160,6 +160,42 @@ ryoku_universal_prefetch_wait() {
   RYOKU_PREFETCH_PID=
 }
 
+# The online Arch install unpacks the same prebuilt system the offline ISO
+# carries, from parts matching a list the release key signs (ryoku-image-fetch);
+# pacstrap -u then brings it current. With no list, network or room it installs
+# package by package as before. An explicit RYOKU_IMAGE_BASE (the VM test) must work.
+ryoku_universal_image() {
+  [[ ${RYOKU_UNIVERSAL:-0} == 1 && $RYOKU_VARIANT == plain ]] || return 0
+  local fetch=${RYOKU_IMAGE_FETCH:-ryoku-image-fetch} ram=${RYOKU_IMAGE_RAM:-/run/ryoku-image}
+  local dir=/mnt/var/cache/ryoku-image
+  if [[ -n ${RYOKU_DRYRUN:-} ]]; then
+    log 'DRYRUN: would unpack the prebuilt system from the signed image list'
+    return 0
+  fi
+  command -v "$fetch" >/dev/null || return 0
+  # the boot-time download (ryoku-image-fetch.service) used memory when it had
+  # room; the fetch waits for it. Otherwise download onto the new disk.
+  if mountpoint -q "$ram"; then dir=$ram; else ryoku_universal_image_drop "$ram"; fi
+  if ! "$fetch" "$dir"; then
+    ryoku_universal_image_drop "$dir"
+    [[ -z ${RYOKU_IMAGE_BASE:-} ]] || die 'online install: the prebuilt system at %s did not download.' "$RYOKU_IMAGE_BASE"
+    log 'online: no prebuilt system; installing package by package'
+    return 0
+  fi
+  log 'online: unpacking the prebuilt system'
+  ryoku_image_unpack "$dir" /mnt ||
+    die 'online install: the prebuilt system did not unpack. Check the disk and run the installer again.'
+  systemd-machine-id-setup --root=/mnt >/dev/null || die 'online install: could not write a machine id.'
+  # shellcheck disable=SC2034  # read by lib/pacstrap.sh and ryoku-install
+  RYOKU_IMAGE_USED=1
+  ryoku_universal_image_drop "$dir"
+}
+ryoku_universal_image_drop() {
+  systemctl stop ryoku-image-fetch.service 2>/dev/null || true
+  umount -q -- "$1" 2>/dev/null || true
+  rm -rf --one-file-system -- "${1:?}" "$1.lock"
+}
+
 ryoku_universal_preflight() {
   local list=${RYOKU_CACHYOS_MIRRORLIST:-/etc/pacman.d/cachyos-mirrorlist}
   local -a base=() desktop=()

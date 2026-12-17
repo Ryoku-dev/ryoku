@@ -36,6 +36,7 @@ file_permissions=(
   ["/usr/local/bin/ryoku-install"]="0:0:755"
   ["/usr/local/bin/ryoku-tui"]="0:0:755"
   ["/usr/local/bin/ryoku-image-warm"]="0:0:755"
+  ["/usr/local/bin/ryoku-image-fetch"]="0:0:755"
   ["/usr/local/lib/ryoku/backend/ryoku-install"]="0:0:755"
   ["/usr/share/ryoku/system/boot/limine/ryoku-windows-entry"]="0:0:755"
 )
