@@ -623,7 +623,17 @@ func (p *pointerSession) scroll(x, y, dx, dy int) error {
 			return err
 		}
 	}
-	return p.client.roundtrip()
+	return scrolled(p.client.roundtrip())
+}
+
+// Marks sit on the screen, not the page: after a scroll they point at the wrong
+// words, so a scroll that went through wipes them.
+func scrolled(err error) error {
+	if err == nil {
+		inked.rects = nil
+		_ = eraseNotes()
+	}
+	return err
 }
 
 func (p *pointerSession) close() {

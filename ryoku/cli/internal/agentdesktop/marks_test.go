@@ -3,6 +3,7 @@ package agentdesktop
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"image"
 	"image/color"
 	"image/draw"
@@ -437,5 +438,20 @@ func TestTwoNotesInARowDoNotOverlap(t *testing.T) {
 	a, b := textBox(drawn[0], 30), textBox(drawn[1], 30)
 	if a.Overlaps(b) {
 		t.Errorf("the second note %v lands on the first %v", b, a)
+	}
+}
+
+// A circle drawn before a scroll was left over other words once the page moved.
+func TestScrollWipesTheMarks(t *testing.T) {
+	erase := eraseNotes
+	t.Cleanup(func() { eraseNotes = erase })
+	erased := 0
+	eraseNotes = func() error { erased++; return nil }
+	inked.rects = []image.Rectangle{image.Rect(0, 0, 10, 10)}
+	if err := scrolled(errors.New("no wheel")); err == nil || erased != 0 {
+		t.Fatalf("a failed scroll moved nothing and must keep the marks: erased %d", erased)
+	}
+	if err := scrolled(nil); err != nil || erased != 1 || len(inked.rects) != 0 {
+		t.Errorf("after a scroll: err %v, erased %d, notes left %d", err, erased, len(inked.rects))
 	}
 }
