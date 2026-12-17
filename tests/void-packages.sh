@@ -742,6 +742,14 @@ if [[ $MODE == --repo ]]; then
 	' || fail "Void repository declarations or resolver enablers are wrong"
 fi
 
+# Unstable-dev pushes run this test only when they change a path it reads.
+for path in 'system/packages/**' 'release/packages/*/PKGBUILD' release/repo/ryotunes-source.sh \
+	release/repo/resolve-ryotunes-release.sh installation/installerplan/components.tsv \
+	ryoku/cli/internal/host/repo.go; do
+	grep -qxF "      - '$path'" "$ROOT/.github/workflows/void-packages.yml" \
+		|| fail "void-packages.yml does not run on changes to $path"
+done
+
 # RyoManager resizes and formats through UDisks; it must carry the file system tools.
 ryomanager_depends=$(sed -n '/^depends="/,/"$/p' "$ROOT/void/packages/srcpkgs/ryomanager/template")
 for tool in udisks2 e2fsprogs btrfs-progs ntfs-3g exfatprogs dosfstools xfsprogs f2fs-tools; do
