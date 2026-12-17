@@ -56,6 +56,9 @@ jobs:
       - name: Verify a started publish is never cancelled
         run: bash tests/publish-concurrency.sh
 
+      - name: Verify ShellCheck's fallback is not older than apt's
+        run: bash tests/shellcheck-fallback.sh
+
       # bsdtar comes from the repo-prune step above.
       - name: Verify each channel takes only app releases from its branch
         run: bash tests/standalone-releases.sh

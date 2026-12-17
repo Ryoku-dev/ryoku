@@ -56,6 +56,8 @@ jobs:
       # stalled Azure apt mirror for over an hour on a job that finishes in a
       # minute, then went red when the bound cut it off. The upstream release
       # tarball is a static binary, so it stands in when apt cannot serve.
+      # Keep the pin at apt's version: v0.10.0 raised SC2120 and SC2093 false
+      # warnings on the full tree that v0.11.0 does not.
       - name: Install ShellCheck
         shell: bash
         timeout-minutes: 10
@@ -69,7 +71,7 @@ jobs:
             exit 0
           fi
           echo "::warning::apt could not serve shellcheck; falling back to the upstream release"
-          ver=v0.10.0
+          ver=v0.11.0
           url="https://github.com/koalaman/shellcheck/releases/download/${ver}/shellcheck-${ver}.linux.x86_64.tar.xz"
           curl -fsSL --retry 3 --max-time 120 "$url" \
             | sudo tar -xJ --strip-components=1 -C /usr/local/bin "shellcheck-${ver}/shellcheck"
