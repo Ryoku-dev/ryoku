@@ -269,7 +269,7 @@ journal before committing.
 | Programs Umbriel starts itself (keybind spawns) get no `LIBEI_SOCKET` | fixed for terminals and apps through `ryoku-app`, test and nested check |
 | On Void, the runit session start runs from Umbriel's autostart, so the shell and every app it opened got no `LIBEI_SOCKET` | fixed, the session start puts it back before publishing; runit test and a nested autostart check |
 | Custom `exec` binds, user autostart entries and `Mod+Alt+E` (yazi) spawn without `ryoku-app`, so they get no `LIBEI_SOCKET` | fixed: every rendered bind spawn puts it back while the socket is up, and every autostart entry puts it back before the socket exists; provider tests and nested checks |
-| Fedora's Terra nightly pair stayed on a snapshot from before 1.1.0 | fixed: the RPM takes Terra's stable 1.1.0 pair and obsoletes the nightly one; Fedora 44 container upgrade and fresh-install checks |
+| Fedora's Terra nightly pair stayed on a snapshot from before 1.1.0 | fixed: the RPM takes Terra's stable 1.1.0 pair and obsoletes the nightly one with its shell completions; Fedora 44 and 45 container upgrade and fresh-install checks |
 | Session helpers (keyring, welcome tour, night light) never ran | fixed in `autostart.toml`, parity test |
 | With two displays, `window.fullscreen` hit the other display's window, and "this window" or the quiet move's focus return could pick a window on a hidden workspace | fixed: the provider reads `active`, act and state tests, nested two-display check |
 

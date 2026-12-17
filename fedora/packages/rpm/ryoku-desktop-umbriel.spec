@@ -15,11 +15,15 @@ Requires:       ryoku-desktop = %{epoch}:%{version}-%{release}
 # The compositor and its portal come from Terra (enabled by the installer and
 # by `ryoku wm use`), not from Ryoku. Terra's stable pair and its nightly pair
 # conflict with each other; the Obsoletes move a box that took the nightly to
-# the stable pair in an ordinary upgrade, with no --allowerasing.
+# the stable pair in an ordinary upgrade, with no --allowerasing. The nightly
+# completions require umbriel-nightly by version, so they go too.
 Requires:       umbriel
 Requires:       xdg-desktop-portal-umbriel
 Obsoletes:      umbriel-nightly
 Obsoletes:      xdg-desktop-portal-umbriel-nightly
+Obsoletes:      umbriel-nightly-bash-completion
+Obsoletes:      umbriel-nightly-zsh-completion
+Obsoletes:      umbriel-nightly-fish-completion
 Requires:       xorg-x11-server-Xwayland
 # night-light backend: ryoku-wm-umbriel caps claims nightLight and reports
 # wlsunset as its process.

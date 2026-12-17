@@ -588,6 +588,13 @@ for pkg in umbriel xdg-desktop-portal-umbriel; do
 	grep -qxF "$pkg-nightly" <<<"$(spec_field "$umbriel_spec" Obsoletes)" || fail "ryoku-desktop-umbriel does not obsolete $pkg-nightly"
 	! grep -qxF "$pkg" <<<"$(spec_field "$umbriel_spec" Conflicts)" || fail "ryoku-desktop-umbriel conflicts with the $pkg it requires"
 done
+# The nightly completions require umbriel-nightly by exact version and come in
+# through zsh, fish and bash-completion, so they must go in the same swap or
+# the update stops on them.
+for shell in bash zsh fish; do
+	grep -qxF "umbriel-nightly-$shell-completion" <<<"$(spec_field "$umbriel_spec" Obsoletes)" \
+		|| fail "ryoku-desktop-umbriel does not obsolete umbriel-nightly-$shell-completion"
+done
 
 # RyoManager resizes and formats through UDisks: a Suggests never installs the
 # file system tools, so resize asked people to install ntfsresize.
