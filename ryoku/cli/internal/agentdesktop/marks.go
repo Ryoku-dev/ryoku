@@ -1,9 +1,13 @@
 package agentdesktop
 
 import (
+	"cmp"
 	"context"
 	"encoding/json"
 	"errors"
+	"image"
+	"image/color"
+	"image/draw"
 	"math"
 	"os"
 	"os/exec"
@@ -503,8 +507,13 @@ func drawOnShot(note agentNote) (string, error) {
 	}
 	drew := "drew a " + note.Kind
 	if note.Kind != "step" && note.Kind != "note" {
-		if img, err := readShot(shot.Path); err == nil && placeAndInk(img, &note, shot.Scale) {
-			drew = "drew a " + note.Kind + ", moved to a clear spot at " + strconv.Itoa(note.X) + "," + strconv.Itoa(note.Y)
+		if img, err := readShot(shot.Path); err == nil {
+			if placeAndInk(inkedSince(img, shot.Path), &note, shot.Scale) {
+				drew = "drew a " + note.Kind + ", moved to a clear spot at " + strconv.Itoa(note.X) + "," + strconv.Itoa(note.Y)
+			}
+			if note.Kind == "write" {
+				inked.rects = append(inked.rects, textBox(note, cmp.Or(note.Size, int(math.Round(30*shot.Scale)))))
+			}
 		}
 	}
 	if note.Kind == "pen" {
@@ -528,7 +537,39 @@ func drawOnShot(note agentNote) (string, error) {
 }
 
 func clearNotes(context.Context, []string) (string, error) {
+	inked.rects = nil
 	return "cleared the notes", eraseNotes()
+}
+
+// Notes written since the newest screenshot are not in it, so two notes in a row
+// landed on each other. They count as taken until the next screenshot shows them.
+var inked struct {
+	path  string
+	rects []image.Rectangle
+}
+
+func inkedSince(img image.Image, path string) image.Image {
+	if inked.path != path {
+		inked.path, inked.rects = path, nil
+	}
+	if len(inked.rects) == 0 {
+		return img
+	}
+	out := image.NewRGBA(img.Bounds())
+	draw.Draw(out, out.Bounds(), img, img.Bounds().Min, draw.Src)
+	for _, r := range inked.rects {
+		r = r.Intersect(out.Bounds())
+		for y := r.Min.Y; y < r.Max.Y; y++ {
+			for x := r.Min.X; x < r.Max.X; x++ {
+				if (x+y)%2 == 0 {
+					out.Set(x, y, color.Black)
+				} else {
+					out.Set(x, y, color.White)
+				}
+			}
+		}
+	}
+	return out
 }
 
 // findToMark boxes a described thing on a fresh screenshot, which drawOnShot

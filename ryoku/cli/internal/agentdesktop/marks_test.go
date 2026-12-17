@@ -3,6 +3,10 @@ package agentdesktop
 import (
 	"context"
 	"encoding/json"
+	"image"
+	"image/color"
+	"image/draw"
+	"image/png"
 	"os"
 	"path/filepath"
 	"reflect"
@@ -397,5 +401,41 @@ func TestAnnotateFindsWhatToMark(t *testing.T) {
 	}
 	if asked != "the year 1991" || len(drawn) != 1 || drawn[0].X != 737 || drawn[0].Y != 284 || drawn[0].W != 94 || drawn[0].H != 39 {
 		t.Errorf("asked %q, drew %+v", asked, drawn)
+	}
+}
+
+// Recording a demo, the agent wrote two notes in a row and the second landed on
+// the first: both were placed on the same screenshot, which showed neither.
+func TestTwoNotesInARowDoNotOverlap(t *testing.T) {
+	t.Setenv("XDG_CONFIG_HOME", t.TempDir())
+	t.Setenv("XDG_RUNTIME_DIR", t.TempDir())
+	if err := setAgentSetting("computer_use", "true"); err != nil {
+		t.Fatal(err)
+	}
+	dir, _ := agentRuntime()
+	page := image.NewRGBA(image.Rect(0, 0, 1200, 800))
+	draw.Draw(page, page.Bounds(), image.NewUniform(color.White), image.Point{}, draw.Src)
+	shotPath := filepath.Join(dir, "page.png")
+	f, _ := os.Create(shotPath)
+	if err := png.Encode(f, page); err != nil {
+		t.Fatal(err)
+	}
+	f.Close()
+	body, _ := json.Marshal(capture{Path: shotPath, Output: "DP-1", Width: 1200, Height: 800, ImageWidth: 1200, ImageHeight: 800, Scale: 1})
+	if err := os.WriteFile(filepath.Join(dir, "screen.json"), body, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	var drawn []agentNote
+	draw0 := drawNote
+	t.Cleanup(func() { drawNote = draw0; inked.rects = nil })
+	drawNote = func(n agentNote) error { drawn = append(drawn, n); return nil }
+	for _, text := range []string{"Latest releases", "niri v26.04"} {
+		if _, err := drawOnShot(agentNote{Kind: "write", X: 600, Y: 300, Text: text}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	a, b := textBox(drawn[0], 30), textBox(drawn[1], 30)
+	if a.Overlaps(b) {
+		t.Errorf("the second note %v lands on the first %v", b, a)
 	}
 }
