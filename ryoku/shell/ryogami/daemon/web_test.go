@@ -1,0 +1,167 @@
+package main
+
+import (
+	"encoding/json"
+	"os"
+	"path/filepath"
+	"strings"
+	"testing"
+	"time"
+)
+
+func TestWebPayloadMergesOverridesAndFps(t *testing.T) {
+	d := newSettingsDaemon(t)
+	cache := t.TempDir()
+	d.cfg.Paths.Cache = cache
+	d.store = openStore(cache)
+	d.workshop = newWorkshopLib(d)
+	root := t.TempDir()
+	if err := d.persistSetting("paths.steamWorkshop", root); err != nil {
+		t.Fatal(err)
+	}
+	if err := d.persistSetting("weRender.fps", 60); err != nil {
+		t.Fatal(err)
+	}
+	const id = "3388459280"
+	dir := filepath.Join(root, id)
+	writeWEProject(t, dir, map[string]interface{}{
+		"type": "web", "file": "index.html", "title": "Matrix Rain",
+		"general": map[string]interface{}{"properties": map[string]interface{}{
+			"color": map[string]interface{}{"type": "color", "value": "0 1 0"},
+			"speed": map[string]interface{}{"type": "slider", "value": 30},
+			"font":  map[string]interface{}{"type": "textinput", "value": "monospace"},
+		}},
+	})
+	touch(t, filepath.Join(dir, "index.html"))
+	d.workshop.props.setValue(id, "color", "1 0 0")
+	d.workshop.props.setValue(id, "font", "serif")
+
+	var payload struct {
+		Properties map[string]map[string]interface{} `json:"properties"`
+		General    map[string]interface{}            `json:"general"`
+	}
+	if err := json.Unmarshal([]byte(d.webPayloadJSON(id, dir)), &payload); err != nil {
+		t.Fatalf("payload json: %v", err)
+	}
+	if got := payload.Properties["color"]["value"]; got != "1 0 0" {
+		t.Fatalf("color override = %v", got)
+	}
+	if got := payload.Properties["speed"]["value"]; got != float64(30) {
+		t.Fatalf("speed default = %v", got)
+	}
+	if got := payload.Properties["font"]["value"]; got != "serif" {
+		t.Fatalf("font override = %v", got)
+	}
+	if got := payload.General["fps"]; got != float64(60) {
+		t.Fatalf("general fps = %v", got)
+	}
+	u, err := webURL(dir, "index.html")
+	if err != nil || u == "" {
+		t.Fatalf("webURL = %q, %v", u, err)
+	}
+	if _, err := os.Stat(dir); err != nil {
+		t.Fatal(err)
+	}
+}
+
+func TestWebManagerSharesHelperAndRoutesOutputs(t *testing.T) {
+	dir := t.TempDir()
+	logPath := filepath.Join(dir, "helper.log")
+	script := filepath.Join(dir, "fake-web")
+	if err := os.WriteFile(script, []byte("#!/bin/sh\nexec /bin/cat >> \"$FAKE_WEB_LOG\"\n"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv("FAKE_WEB_LOG", logPath)
+	t.Setenv("PATH", dir)
+
+	m := newWebManager()
+	m.bin = script
+	m.reap = false // never pkill the user's live helper from a unit test
+	defer m.Stop()
+
+	waitLog := func(want string, count int) {
+		t.Helper()
+		deadline := time.Now().Add(3 * time.Second)
+		for {
+			b, _ := os.ReadFile(logPath)
+			if strings.Count(string(b), want) >= count {
+				return
+			}
+			if time.Now().After(deadline) {
+				t.Fatalf("helper log missing %d x %q; got:\n%s", count, want, b)
+			}
+			time.Sleep(20 * time.Millisecond)
+		}
+	}
+	helperPID := func() int {
+		t.Helper()
+		m.mu.Lock()
+		defer m.mu.Unlock()
+		if m.helper == nil || m.helper.cmd == nil || m.helper.cmd.Process == nil {
+			t.Fatal("helper is not running")
+		}
+		return m.helper.cmd.Process.Pid
+	}
+	countInLog := func(sub string) int {
+		b, _ := os.ReadFile(logPath)
+		return strings.Count(string(b), sub)
+	}
+
+	props1 := `{"properties":{"a":{"value":1}},"general":{"fps":60}}`
+	if err := m.Show("3388459280", "/tmp/item", "file:///tmp/item/index.html", []string{"DP-1", "DP-2"}, props1, "Cover"); err != nil {
+		t.Fatalf("Show: %v", err)
+	}
+	waitLog("VDP-1\tfile:///tmp/item/index.html\tCover\t", 1)
+	waitLog("VDP-2\tfile:///tmp/item/index.html\tCover\t", 1)
+	waitLog("PDP-1\t"+props1, 1)
+	waitLog("PDP-2\t"+props1, 1)
+	pid := helperPID()
+
+	props2 := `{"properties":{"a":{"value":2}},"general":{"fps":60}}`
+	if err := m.Show("3388459280", "/tmp/item", "file:///tmp/item/index.html", []string{"DP-1", "DP-2"}, props2, "Cover"); err != nil {
+		t.Fatalf("Show update: %v", err)
+	}
+	waitLog("PDP-1\t"+props2, 1)
+	waitLog("PDP-2\t"+props2, 1)
+	if got := countInLog("VDP-1\t"); got != 1 {
+		t.Fatalf("property update recreated DP-1 view: %d V lines", got)
+	}
+	if got := countInLog("VDP-2\t"); got != 1 {
+		t.Fatalf("property update recreated DP-2 view: %d V lines", got)
+	}
+	if helperPID() != pid {
+		t.Fatal("property update restarted the shared helper")
+	}
+
+	props3 := `{"properties":{"a":{"value":3}},"general":{"fps":60}}`
+	if err := m.Show("3388459280", "/tmp/item", "file:///tmp/item/other.html", []string{"DP-1"}, props3, "Cover"); err != nil {
+		t.Fatalf("Show replace: %v", err)
+	}
+	waitLog("VDP-1\tfile:///tmp/item/other.html\tCover\t", 1)
+	waitLog("PDP-1\t"+props3, 1)
+	if got := countInLog("VDP-2\t"); got != 1 {
+		t.Fatalf("changing DP-1 recreated DP-2 view: %d V lines", got)
+	}
+	if helperPID() != pid {
+		t.Fatal("changing one output restarted the shared helper")
+	}
+
+	m.StopOutputs([]string{"DP-1"})
+	waitLog("RDP-1\n", 1)
+	m.mu.Lock()
+	_, stillDP2 := m.slots["DP-2"]
+	stillHelper := m.helper != nil
+	m.mu.Unlock()
+	if !stillDP2 || !stillHelper {
+		t.Fatalf("after removing DP-1: dp2=%v helper=%v", stillDP2, stillHelper)
+	}
+
+	m.StopOutputs([]string{"DP-2"})
+	m.mu.Lock()
+	remaining := len(m.slots)
+	helperGone := m.helper == nil
+	m.mu.Unlock()
+	if remaining != 0 || !helperGone {
+		t.Fatalf("after removing last output: slots=%d helperGone=%v", remaining, helperGone)
+	}
+}

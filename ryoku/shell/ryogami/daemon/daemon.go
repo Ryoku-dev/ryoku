@@ -84,6 +84,7 @@ type daemon struct {
 
 	workshop *workshopLib
 	paper    *paperClient
+	web      *webManager
 
 	scenePointer *scenePointerFeed
 }
@@ -163,6 +164,7 @@ func runDaemon() error {
 		random:         newRandomRotation(),
 		lastTransition: -1,
 		video:          newVideoPlayer(),
+		web:            newWebManager(),
 	}
 	d.surface.layouts = loadLayouts()
 	d.workspaces = newWorkspaceManager(d)
@@ -208,11 +210,13 @@ func runDaemon() error {
 	// livewall children must not outlive the daemon, and a previous daemon's
 	// orphans must not play under a fresh restore.
 	d.video.Stop()
+	d.web.Stop()
 	go func() {
 		sig := make(chan os.Signal, 1)
 		signal.Notify(sig, syscall.SIGINT, syscall.SIGTERM)
 		<-sig
 		d.video.Stop()
+		d.web.Stop()
 		d.ui.kill()
 		os.Exit(0)
 	}()
