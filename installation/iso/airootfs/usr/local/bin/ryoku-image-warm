@@ -1,0 +1,27 @@
+#!/usr/bin/env bash
+# Read the prebuilt system image (installation/iso/offline-image.sh) into the
+# page cache while the installer's questions are open, so the install unpacks it
+# from memory instead of the USB stick. Cached pages are dropped under memory
+# pressure, so this can only make the install faster, never fail it. It runs
+# only when the image fits with 2 GiB to spare and the ISO is not already in
+# memory (copytoram); the installer stops it when the unpack starts.
+set -uo pipefail
+
+dir=${RYOKU_IMAGE_DIR:-/usr/share/ryoku/offline/image}
+meminfo=${RYOKU_MEMINFO:-/proc/meminfo}
+spare_kib=$((2 * 1024 * 1024))
+
+shopt -s nullglob
+parts=("$dir"/*.tar.zst)
+((${#parts[@]})) || exit 0
+[[ ! -d ${RYOKU_COPYTORAM_DIR:-/run/archiso/copytoram} ]] || { echo "image-warm: the ISO is already in memory"; exit 0; }
+
+need_kib=$(du -ck -- "${parts[@]}" | awk 'END {print $1}')
+avail_kib=$(awk '$1 == "MemAvailable:" {print $2}' "$meminfo")
+if ((${avail_kib:-0} < need_kib + spare_kib)); then
+  echo "image-warm: skipped, $((need_kib / 1024)) MiB image with $((${avail_kib:-0} / 1024)) MiB free"
+  exit 0
+fi
+echo "image-warm: reading $((need_kib / 1024)) MiB into memory"
+cat -- "${parts[@]}" >/dev/null
+echo "image-warm: done"

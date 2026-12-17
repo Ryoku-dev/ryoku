@@ -1,6 +1,10 @@
 # Changelog: installation/backend/
 
 ## Unreleased
+- **The prebuilt system unpacks in parallel.** Part 0 of the image goes first,
+  then the other parts at once, each through its own zstd and bsdtar
+  (`ryoku_image_unpack` in `lib/offline.sh`). The live ISO's read-ahead is
+  stopped first, so it does not compete for the disk.
 - **The Arch offline install unpacks a prebuilt system.** The ISO now carries
   the common system already installed (`/usr/share/ryoku/offline/image.tar.zst`).
   The install unpacks it, gives it a fresh machine id and package keyring, and

@@ -107,19 +107,30 @@ EOF
 RYOKU_OFFLINE_IMAGE_USED=0
 ryoku_offline_image() {
   ryoku_offline_active || return 0
-  local image=${RYOKU_OFFLINE_REPO%/*}/image.tar.zst
-  [[ -f $image ]] || return 0
+  local image=${RYOKU_OFFLINE_REPO%/*}/image
+  [[ -f $image/0.tar.zst ]] || return 0
   if [[ -n ${RYOKU_DRYRUN:-} ]]; then
     log 'offline: would unpack the prebuilt system %s into /mnt' "$image"
     return 0
   fi
+  # the live ISO's read-ahead (ryoku-image-warm) has done its part; free the disk
+  systemctl stop ryoku-image-warm.service 2>/dev/null || true
   log 'offline: unpacking the prebuilt system'
-  # zstd and bsdtar on separate cores
-  zstd -dcq -- "$image" | bsdtar -xpf - -C /mnt --numeric-owner ||
+  ryoku_image_unpack "$image" /mnt ||
     die 'offline install: the prebuilt system on the ISO did not unpack. Check the USB or download the ISO again.'
   # the image leaves these out: every machine gets its own
   systemd-machine-id-setup --root=/mnt >/dev/null || die 'offline install: could not write a machine id.'
   RYOKU_OFFLINE_IMAGE_USED=1
+}
+
+# ryoku_image_unpack DIR TARGET: part 0 (directories, links, hard-linked files)
+# first, then the other parts side by side, each through its own zstd and bsdtar.
+ryoku_image_unpack() {
+  local dir=$1 target=$2
+  zstd -dcq -- "$dir/0.tar.zst" | bsdtar -xpf - -C "$target" --numeric-owner || return 1
+  find "$dir" -maxdepth 1 -name '[1-9]*.tar.zst' -print0 |
+    xargs -0 -r -n1 -P "$(nproc)" bash -c \
+      'set -o pipefail; zstd -dcq -- "$1" | bsdtar -xpf - -C "$0" --numeric-owner' "$target"
 }
 
 # After pacstrap: fill the keyring pacstrap -K created (the keyring packages came

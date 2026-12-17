@@ -1,20 +1,23 @@
 #!/usr/bin/env bash
-# Install the common system once, when the ISO is built, and ship it as one tar.
-# The installer unpacks it instead of installing about a thousand packages one
-# by one, then pacstrap adds only what the machine needs on top (drivers,
-# microcode, another compositor). The package files the tar holds leave the
-# [offline] repo, so the ISO does not carry them twice; their index entries stay,
-# so pacman --needed still knows them (installation/backend/lib/offline.sh).
+# Install the common system once, when the ISO is built, and ship it as parts of
+# one image. The installer unpacks them in parallel instead of installing about
+# a thousand packages one by one; pacstrap then adds only what the machine needs
+# on top (drivers, microcode, a choice other than the default). The package
+# files the image holds leave the [offline] repo, so the ISO does not carry them
+# twice; their index entries stay, so pacman --needed still knows them
+# (installation/backend/lib/offline.sh).
 #
-# usage: offline-image.sh <REPO_ROOT> <OFFLINE_REPO_DIR>   (root: runs pacstrap)
-# writes image.tar.zst and image.files (the package files it replaced) beside the
-# repo. The ISO stores offline/ uncompressed (profiledef.sh), so zstd does it here.
+# usage: offline-image.sh <REPO_ROOT> <OFFLINE_REPO_DIR> [OUT_DIR]   (root: pacstrap)
+# writes OUT_DIR/image/{0..8}.tar.zst and OUT_DIR/image.files (the package files
+# it replaced); OUT_DIR defaults to the repo's parent. The ISO stores offline/
+# uncompressed (profiledef.sh), so zstd compresses here.
 set -euo pipefail
 export LC_ALL=C # sort and join must agree
 
 REPO_ROOT=$1
 REPO=$2
-OUT=${REPO%/}/..
+OUT=${3:-${REPO%/}/..}
+PARTS=8
 log() { printf '\033[1;36moffline-image:\033[0m %s\n' "$*"; }
 die() { printf 'offline-image: error: %s\n' "$*" >&2; exit 1; }
 [[ $EUID -eq 0 ]] || die "needs root to run pacstrap"
@@ -28,10 +31,18 @@ cleanup() {
 }
 trap cleanup EXIT
 
-# Everything every install gets. The desktop names mirror ryoku_desktop_packages
-# (lib/deploy.sh) with Hyprland, the default compositor; tests/offline-image.sh
-# keeps the two in step.
-mapfile -t pkgs < <(grep -hvE '^[[:space:]]*(#|$)' "$REPO_ROOT"/system/packages/{base,dev}.packages)
+# Everything a fresh install gets with the installer's defaults. The desktop
+# names mirror ryoku_desktop_packages (lib/deploy.sh) with Hyprland, the default
+# compositor; tests/offline-image.sh keeps the two in step. The choices a user
+# did not take (Chromium, Zsh, Dolphin...) stay out and install only when picked.
+drops=$(RYOKU_REPO=$REPO_ROOT bash -c '
+  set -euo pipefail
+  source "$1/installation/backend/lib/common.sh"
+  source "$1/installation/backend/lib/choices.sh"
+  ryoku_choice_apply_fresh Arch >/dev/null
+  printf %s "$RYOKU_DROP_PACKAGES"' _ "$REPO_ROOT") || die "cannot read the installer's default choices"
+mapfile -t pkgs < <(grep -hvE '^[[:space:]]*(#|$)' "$REPO_ROOT"/system/packages/{base,dev}.packages |
+  grep -vxF -f <(tr , '\n' <<<"$drops"))
 pkgs+=(ryoku-keyring ryoku-desktop ryoku-desktop-hyprland ryotunes ryoport ryoni)
 
 cat >"$work/pacman.conf" <<EOF
@@ -55,7 +66,7 @@ source "$REPO_ROOT/installation/backend/lib/chroot.sh"
 RYOKU_PACSTRAP_HOOKDIR=$work/hooks
 ryoku_pacstrap_hookdir
 
-log "installing ${#pkgs[@]} packages into the image"
+log "installing ${#pkgs[@]} packages into the image (left out: $drops)"
 mkdir -m 0755 "$root"
 pacstrap -C "$work/pacman.conf" -c -G -M "$root" --noconfirm --hookdir "$work/hooks" "${pkgs[@]}"
 
@@ -75,9 +86,22 @@ pacman --config "$work/pacman.conf" --root "$root" --dbpath "$root/var/lib/pacma
 join -o 1.2 <(awk '{print $1 "@" $2, $3}' "$work/repo" | sort) \
   <(awk '{print $1 "@" $2}' "$work/installed" | sort) >"$OUT/image.files"
 
-log "writing image.tar.zst"
-# --long finds the same files across packages; 128 MiB window, zstd's default limit
-bsdtar --acls --xattrs --fflags --numeric-owner --exclude ./boot -cf - -C "$root" . |
-  zstd -q -T0 -17 --long=27 -o "$OUT/image.tar.zst"
+# Part 0 holds every directory, link and hard-linked file and unpacks first; the
+# other parts split the plain files by size and unpack side by side.
+log "writing image/ in $((PARTS + 1)) parts"
+rm -rf -- "${OUT:?}/image"
+mkdir -p "$OUT/image" "$work/lists"
+(
+  cd "$root"
+  find . -path ./boot -prune -o ! \( -type f -links 1 \) -print >"$work/lists/0"
+  find . -path ./boot -prune -o -type f -links 1 -printf '%s\t%p\n' | sort -t$'\t' -k1,1nr |
+    awk -F'\t' -v n="$PARTS" -v dir="$work/lists" '
+      { b = 1; for (i = 2; i <= n; i++) if (t[i] < t[b]) b = i; t[b] += $1; print $2 > (dir "/" b) }'
+)
+for list in "$work"/lists/*; do
+  # --long finds the same bytes across packages; 128 MiB window, zstd's default limit
+  bsdtar --acls --xattrs --fflags --numeric-owner --no-recursion -cf - -C "$root" -T "$list" |
+    zstd -q -T0 -17 --long=27 -o "$OUT/image/${list##*/}.tar.zst"
+done
 while IFS= read -r f; do rm -f -- "$REPO/$f" "$REPO/$f.sig"; done <"$OUT/image.files"
-log "image.tar.zst holds $(wc -l <"$work/installed") packages; $(wc -l <"$OUT/image.files") package files left the repo"
+log "image/ holds $(wc -l <"$work/installed") packages, $(du -sh "$OUT/image" | cut -f1); $(wc -l <"$OUT/image.files") package files left the repo"

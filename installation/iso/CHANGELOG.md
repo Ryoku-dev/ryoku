@@ -1,6 +1,14 @@
 # Changelog
 
 ## Unreleased
+- **The offline image unpacks in parallel and only holds the defaults.** It is
+  written as `offline/image/` in nine parts: part 0 has every directory, link
+  and hard-linked file, the other eight split the plain files by size. Choices
+  the installer does not default to (Chromium, Zsh, Bash's ble.sh, Dolphin,
+  Thunar) stay out of it and install only when picked.
+- **The live ISO reads the image into memory while the installer asks its
+  questions** (`ryoku-image-warm.service`), when it fits with 2 GiB to spare and
+  the ISO is not already in memory. The install then unpacks it from memory.
 - **The Arch offline ISO builds the installed system once.** `offline-image.sh`
   pacstraps the base, dev and Hyprland desktop sets from the baked repo with the
   installer's hook masks. It writes them as `offline/image.tar.zst`, compressed

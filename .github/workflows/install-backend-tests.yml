@@ -56,6 +56,8 @@ on:
       - 'installation/iso/offline-repo.sh'
       - 'tests/offline-image.sh'
       - 'installation/iso/offline-image.sh'
+      - 'tests/image-warm.sh'
+      - 'installation/iso/airootfs/usr/local/bin/ryoku-image-warm'
       - 'release/packages/*/PKGBUILD'
       - 'release/gradle-offline/**'
       - 'tests/installer-session-scale.sh'
@@ -117,6 +119,8 @@ on:
       - 'installation/iso/offline-repo.sh'
       - 'tests/offline-image.sh'
       - 'installation/iso/offline-image.sh'
+      - 'tests/image-warm.sh'
+      - 'installation/iso/airootfs/usr/local/bin/ryoku-image-warm'
       - 'release/packages/*/PKGBUILD'
       - 'release/gradle-offline/**'
       - 'tests/installer-session-scale.sh'
@@ -220,6 +224,10 @@ jobs:
       - name: Prebuilt offline system image and the repo it replaces
         shell: bash
         run: bash tests/offline-image.sh
+
+      - name: The live ISO reads the image into memory only when it fits
+        shell: bash
+        run: bash tests/image-warm.sh
 
       - name: Live installer display scale (grid stays usable on every panel)
         shell: bash

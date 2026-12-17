@@ -1,0 +1,12 @@
+[Unit]
+Description=Read the prebuilt Ryoku system image into memory while the installer asks its questions
+ConditionPathExists=/usr/share/ryoku/offline/image/0.tar.zst
+
+[Service]
+Type=simple
+ExecStart=/usr/local/bin/ryoku-image-warm
+Nice=19
+IOSchedulingClass=idle
+
+[Install]
+WantedBy=multi-user.target
