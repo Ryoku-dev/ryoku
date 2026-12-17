@@ -317,3 +317,78 @@ func TestEISRegionsMatchTheHyprlandPortal(t *testing.T) {
 		t.Fatalf("two outputs keep logical points: %+v, %v", regions, px)
 	}
 }
+
+// A compositor can drop keys that reach a new virtual keyboard before it has
+// taken the keymap: on Umbriel 1.1.0 `ryoku agent eis` typed nothing. The
+// keyboard must not be handed out until a roundtrip has followed the keymap.
+func TestVirtualKeyboardWaitsForItsKeymap(t *testing.T) {
+	dir := t.TempDir()
+	t.Setenv("XDG_RUNTIME_DIR", dir)
+	t.Setenv("WAYLAND_DISPLAY", "wayland-test")
+	ln, err := net.Listen("unix", dir+"/wayland-test")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer ln.Close()
+	type request struct{ object, opcode uint32 }
+	var mu sync.Mutex
+	var seen []request
+	go func() {
+		conn, err := ln.Accept()
+		if err != nil {
+			return
+		}
+		defer conn.Close()
+		event := func(object, opcode uint32, body []byte) {
+			head := binary.NativeEndian.AppendUint32(nil, object)
+			head = binary.NativeEndian.AppendUint32(head, uint32(8+len(body))<<16|opcode)
+			_, _ = conn.Write(append(head, body...))
+		}
+		global := func(name uint32, iface string) []byte {
+			b := binary.NativeEndian.AppendUint32(nil, name)
+			b = binary.NativeEndian.AppendUint32(b, uint32(len(iface)+1))
+			b = append(b, iface...)
+			b = append(b, make([]byte, 4-len(iface)%4)...)
+			return binary.NativeEndian.AppendUint32(b, 1)
+		}
+		header := make([]byte, 8)
+		for {
+			if _, err := io.ReadFull(conn, header); err != nil {
+				return
+			}
+			object := binary.NativeEndian.Uint32(header)
+			word := binary.NativeEndian.Uint32(header[4:])
+			body := make([]byte, word>>16-8)
+			if _, err := io.ReadFull(conn, body); err != nil {
+				return
+			}
+			mu.Lock()
+			seen = append(seen, request{object, word & 0xffff})
+			mu.Unlock()
+			switch {
+			case object == wlDisplayID && word&0xffff == 1:
+				registry := binary.NativeEndian.Uint32(body)
+				event(registry, 0, global(1, "wl_seat"))
+				event(registry, 0, global(2, "zwp_virtual_keyboard_manager_v1"))
+			case object == wlDisplayID && word&0xffff == 0:
+				event(binary.NativeEndian.Uint32(body), 0, []byte{0, 0, 0, 0})
+			}
+		}
+	}()
+	c, keyboard, err := openVirtualKeyboard(modifierKeymap)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer c.conn.Close()
+	mu.Lock()
+	defer mu.Unlock()
+	at := -1
+	for i, r := range seen {
+		if r == (request{keyboard, 0}) {
+			at = i
+		}
+	}
+	if at < 0 || at+1 >= len(seen) || seen[at+1] != (request{wlDisplayID, 0}) {
+		t.Fatalf("no roundtrip after the keymap: %v", seen)
+	}
+}

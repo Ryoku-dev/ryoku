@@ -318,11 +318,20 @@ func openVirtualKeyboard(keymap string) (*wlClient, uint32, error) {
 	}
 	err = c.sendFD(keyboard, 0, fd, uint32(1), size)
 	_ = unix.Close(fd)
+	if err == nil {
+		err = c.roundtrip()
+	}
 	if err != nil {
 		return fail(err)
 	}
+	// A compositor can still drop keys sent right after it has taken the
+	// keymap: Umbriel 1.1.0 lost about half of them, even after the roundtrip.
+	time.Sleep(keymapSettle)
 	return c, keyboard, nil
 }
+
+// keymapSettle is how long a new virtual keyboard waits before its first key.
+const keymapSettle = 30 * time.Millisecond
 
 // keymapFile puts a keymap in a memfd, NUL included, the way both Wayland and
 // libei hand keymaps across.

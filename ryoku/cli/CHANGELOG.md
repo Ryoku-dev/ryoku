@@ -1,6 +1,10 @@
 # Ryoku CLI Changelog
 
 ## Unreleased
+- **Agent keys are not lost on Umbriel.** `ryoku agent` keys and text, and
+  the libei server agents such as OMP type through, give a new virtual
+  keyboard 30 ms to take its keymap. Umbriel 1.1.0 dropped about half the keys
+  sent sooner, and `ryoku agent eis` typed nothing there.
 - **Leaving the source lane clears every home copy a package now ships.** The
   stale dev residue check also removes the home Lithic module, the home
   translation catalog and a home Ryoport build with its `ryovm` and `ryossh`

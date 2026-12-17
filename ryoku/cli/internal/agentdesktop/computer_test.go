@@ -681,3 +681,16 @@ func TestSavedShotHidesTheAgent(t *testing.T) {
 		t.Errorf("calls %q", got)
 	}
 }
+
+// wtype uploads a keymap and sends the first key at once, and Umbriel 1.1.0
+// dropped about half of those keys. Every wtype call settles first.
+func TestWtypeSettlesBeforeTheFirstKey(t *testing.T) {
+	for _, args := range [][]string{chordArgs([]string{"ctrl"}, "a", 2), typeArgs} {
+		if len(args) < 2 || args[0] != "-s" || args[1] != keymapSettleMs {
+			t.Errorf("wtype %q does not wait for its keymap first", args)
+		}
+	}
+	if got := chordArgs([]string{"ctrl", "shift"}, "t", 1); !slices.Equal(got, []string{"-s", keymapSettleMs, "-M", "ctrl", "-M", "shift", "-k", "t", "-m", "shift", "-m", "ctrl"}) {
+		t.Errorf("chord = %q", got)
+	}
+}

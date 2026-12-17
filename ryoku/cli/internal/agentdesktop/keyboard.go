@@ -87,7 +87,13 @@ func pressKey(ctx context.Context, combo string, repeat int) error {
 	if err != nil {
 		return err
 	}
-	var args []string
+	return runWtype(ctx, chordArgs(mods, key, repeat), "")
+}
+
+// chordArgs is the wtype command for one chord: modifiers down, the key
+// repeat times, modifiers up, after the keymap has settled.
+func chordArgs(mods []string, key string, repeat int) []string {
+	args := []string{"-s", keymapSettleMs}
 	for _, mod := range mods {
 		args = append(args, "-M", mod)
 	}
@@ -97,7 +103,7 @@ func pressKey(ctx context.Context, combo string, repeat int) error {
 	for _, mod := range slices.Backward(mods) {
 		args = append(args, "-m", mod)
 	}
-	return runWtype(ctx, args, "")
+	return args
 }
 
 // typeText types text into the focused window, read on stdin so it never
@@ -109,8 +115,16 @@ func typeText(ctx context.Context, text string) error {
 	if text == "" || len(text) > 20000 || !utf8.ValidString(text) {
 		return errors.New("type needs 1 to 20000 bytes of UTF-8 text")
 	}
-	return runWtype(ctx, []string{"-d", "2", "-"}, text)
+	return runWtype(ctx, typeArgs, text)
 }
+
+// keymapSettleMs is how long wtype waits between uploading its keymap and the
+// first key. A compositor can drop keys that arrive before it has taken the
+// new virtual keyboard's keymap (Umbriel 1.1.0 lost about half of them).
+const keymapSettleMs = "30"
+
+// typeArgs types stdin with a short gap between keys.
+var typeArgs = []string{"-s", keymapSettleMs, "-d", "2", "-"}
 
 func runWtype(ctx context.Context, args []string, stdin string) error {
 	cmd := exec.CommandContext(ctx, "wtype", args...)
