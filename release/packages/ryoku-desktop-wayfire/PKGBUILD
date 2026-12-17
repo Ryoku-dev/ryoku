@@ -1,0 +1,19 @@
+# Maintainer: Ryoku <releases@ryoku.dev>
+#
+# ryoku-desktop-wayfire: an empty package that only carries a v1 Wayfire box
+# over to v2. v1's variant pinned ryoku-desktop to its exact version, and v1's
+# updater upgrades only the installed packages the repo still serves, so
+# without a newer one here pacman refuses the whole v2 upgrade. It depends on
+# the Hyprland variant so that same transaction leaves a supported desktop to
+# log into; doctor then removes this and Wayfire (reconcile_retired_compositor).
+pkgname=ryoku-desktop-wayfire
+pkgver=${RYOKU_PKGVER:-0.1.0}
+pkgrel=1
+epoch=1
+pkgdesc="Transitional package: Wayfire no longer ships with Ryoku; brings in the Hyprland variant"
+arch=('any')
+url="https://ryoku.dev"
+license=('GPL-3.0-or-later')
+depends=("ryoku-desktop-hyprland")
+
+package() { :; }

@@ -66,6 +66,10 @@ jobs:
       - name: Verify Hyprdrive follows the release track
         run: bash tests/hyprdrive-track.sh
 
+      - name: Verify a v1 stable box resolves the v2 upgrade
+        # pacman resolves v1's own transaction; the runner has no pacman.
+        run: docker run --rm -v "$PWD:/w" -w /w archlinux:latest bash tests/v1-stable-upgrade.sh
+
       - name: Verify update delivery
         run: |
           set -euo pipefail

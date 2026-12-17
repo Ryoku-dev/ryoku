@@ -1,0 +1,17 @@
+# Maintainer: Ryoku <releases@ryoku.dev>
+#
+# ryoku-rashin: an empty package that only carries a v1 box over to v2.
+# v1's Rashin pinned ryoku-desktop to its exact version, and v1's updater
+# upgrades only the installed packages the repo still serves, so without a
+# newer ryoku-rashin here pacman refuses the whole v2 upgrade. This one pins
+# nothing; doctor then removes it (reconcile_retired_apps, retired Hyakki).
+pkgname=ryoku-rashin
+pkgver=${RYOKU_PKGVER:-0.1.0}
+pkgrel=1
+epoch=1
+pkgdesc="Transitional package: Rashin no longer ships with Ryoku; doctor removes this"
+arch=('any')
+url="https://ryoku.dev"
+license=('GPL-3.0-or-later')
+
+package() { :; }

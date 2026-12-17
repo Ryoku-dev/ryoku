@@ -270,6 +270,9 @@ for spec in "$SPECS"/*.spec; do
 done
 ((spec_count > 0)) || fail "no RPM specs found under $SPECS"
 
+# A transitional RPM only replaces a retired package on a box that has it, so
+# nothing installs it and no table names it (tests/v1-stable-upgrade.sh).
+spec_refs[ryoku-rashin]=1
 for pkg in "${!spec_names[@]}"; do
 	[[ -n ${mapped_rpms[$pkg]:-}${spec_refs[$pkg]:-} ]] \
 		|| fail "RPM spec is not referenced by the translation table or another RPM: $pkg"
