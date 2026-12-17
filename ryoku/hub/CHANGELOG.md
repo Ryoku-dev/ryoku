@@ -1,6 +1,9 @@
 # Changelog: ryoku/hub/
 
 ## Unreleased
+- **Firefox is the Hub's default browser.** The default-apps page called Zen the
+  default whenever it was installed, and Chromium otherwise. It now follows
+  `ryoku-app`, which opens the browser: Firefox, then Chromium, then Zen.
 - **Get more docks, launchers, lock screens, notifications, pop-ups and quick
   settings** open the subshells in Ryostore, which bring those parts now. The
   greeting styles row is gone: the Store no longer offers them.
