@@ -22,8 +22,8 @@ var rows = [
       keywords: ["dock edge", "dock size", "autohide", "magnify", "pinned apps", "stage editor"],
       control: "handoff", command: editor("dock"), actionText: "Edit" },
     { id: "dock-store", section: "dock", label: "Get more docks",
-      detail: "Find them in Ryostore; each shows up here once you have it",
-      keywords: ["store", "download", "docks"], control: "handoff",
-      command: ["ryostore", "open", "docks"], actionText: "Open Ryostore" }
+      detail: "Subshells in Ryostore bring their own; each shows up here once you have it",
+      keywords: ["store", "download", "docks", "subshells"], control: "handoff",
+      command: ["ryostore", "open", "subshells"], actionText: "Open Ryostore" }
 ];
 function row(id) { return rows.find(r => r.id === id) || null; }

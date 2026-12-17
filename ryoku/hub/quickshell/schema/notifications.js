@@ -26,9 +26,9 @@ var rows = [
       detail: "See the design in use on your desktop",
       keywords: ["try", "preview", "sample", "notify-send"], control: "custom", activatable: true },
     { id: "browse-notifications", section: "design", label: "Get more notification designs",
-      detail: "Find them in Ryostore; each shows up here once you have it",
-      keywords: ["store", "download", "ryostore"], control: "handoff",
-      command: ["ryostore", "open", "notifications"], actionText: "Open Ryostore" },
+      detail: "Subshells in Ryostore bring their own; each shows up here once you have it",
+      keywords: ["store", "download", "ryostore", "subshells"], control: "handoff",
+      command: ["ryostore", "open", "subshells"], actionText: "Open Ryostore" },
 
     { id: "critical-bypass-dnd", section: "dnd", label: "Critical alerts break through",
       detail: "Show notifications an app marks critical, like a pairing request or a dying battery, while Do Not Disturb is on. Game Mode still holds them back",
@@ -42,9 +42,9 @@ var rows = [
       detail: "See the design in use on your desktop",
       keywords: ["try", "preview", "sample", "osd"], control: "custom", activatable: true },
     { id: "browse-popups", section: "popups", label: "Get more pop-up designs",
-      detail: "Find them in Ryostore; each shows up here once you have it",
-      keywords: ["store", "download", "ryostore", "osd"], control: "handoff",
-      command: ["ryostore", "open", "osds"], actionText: "Open Ryostore" }
+      detail: "Subshells in Ryostore bring their own; each shows up here once you have it",
+      keywords: ["store", "download", "ryostore", "osd", "subshells"], control: "handoff",
+      command: ["ryostore", "open", "subshells"], actionText: "Open Ryostore" }
 ];
 
 var related = ["sounds", "quick-settings", "bar"];

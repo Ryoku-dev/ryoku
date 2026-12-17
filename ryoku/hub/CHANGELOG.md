@@ -1,6 +1,9 @@
 # Changelog: ryoku/hub/
 
 ## Unreleased
+- **Get more docks, launchers, lock screens, notifications, pop-ups and quick
+  settings** open the subshells in Ryostore, which bring those parts now. The
+  greeting styles row is gone: the Store no longer offers them.
 - **About › This computer › Secure Boot** shows whether the firmware enforces
   Secure Boot. Turning it on signs the boot files and adds this machine's keys,
   then offers a restart into the firmware settings to switch it on there.

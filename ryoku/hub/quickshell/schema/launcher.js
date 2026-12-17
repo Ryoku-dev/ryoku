@@ -22,9 +22,9 @@ var rows = [
       detail: "Choose the launcher Super+Space opens",
       keywords: ["variant", "hero", "main", "command palette", "theme", "look", "update"], names: "launcher" },
     { id: "browse-launchers", section: "style", label: "Get more launchers",
-      detail: "Find them in Ryostore; each shows up here once you have it",
-      keywords: ["store", "download", "ryostore"], control: "handoff",
-      command: ["ryostore", "open", "launchers"], actionText: "Open Ryostore" },
+      detail: "Subshells in Ryostore bring their own; each shows up here once you have it",
+      keywords: ["store", "download", "ryostore", "subshells"], control: "handoff",
+      command: ["ryostore", "open", "subshells"], actionText: "Open Ryostore" },
 
     { id: "corner-radius", section: "look", offers: "shape", label: "Corner radius",
       detail: "How rounded the launcher's corners are; the cards inside follow",

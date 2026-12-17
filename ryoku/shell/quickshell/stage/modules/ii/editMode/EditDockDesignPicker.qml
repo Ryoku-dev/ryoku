@@ -30,9 +30,9 @@ StyledFlickable {
     })).concat(root.standalone.filter(dock => dock.installed))
     readonly property var available: root.standalone.filter(dock => !dock.installed)
 
-    // New installs stay in RyoStore. An update replaces an existing view in place.
+    // New docks come with subshells in RyoStore. An update replaces an existing view in place.
     function browseStore() {
-        Spawn.runApp(["ryostore", "open", "docks"], { label: "ryostore" });
+        Spawn.runApp(["ryostore", "open", "subshells"], { label: "ryostore" });
     }
     function updateDock(id) {
         if (!id || root.updatingId !== "")

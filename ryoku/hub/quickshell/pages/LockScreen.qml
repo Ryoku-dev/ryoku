@@ -378,9 +378,9 @@ Item {
                 width: parent.width
                 glyph: "lock"
                 title: I18n.tr("No designs installed")
-                body: I18n.tr("Lock screen designs come from Ryostore, and each shows up here once you have it.")
+                body: I18n.tr("Subshells in Ryostore can bring a lock screen design, and each shows up here once you have it.")
                 actions: [{ text: I18n.tr("Open Ryostore"), kind: "line", glyph: "open_in_new" }]
-                onActionTriggered: index => Spawn.runApp(["ryostore", "open", "lockscreens"], { label: "ryostore" })
+                onActionTriggered: index => Spawn.runApp(["ryostore", "open", "subshells"], { label: "ryostore" })
             }
 
             DesignGallery {

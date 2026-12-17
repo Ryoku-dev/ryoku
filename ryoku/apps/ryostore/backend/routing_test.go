@@ -1,8 +1,10 @@
 package main
 
 import (
+	"io/fs"
 	"os"
 	"path/filepath"
+	"regexp"
 	"strings"
 	"testing"
 	"time"
@@ -268,5 +270,46 @@ func TestBarStyleSettingsHandoff(t *testing.T) {
 		if err := os.Remove(log); err != nil {
 			t.Fatal(err)
 		}
+	}
+}
+
+// Settings and the editors open the Store on a section; one the v2 Store does not list opens a
+// front page with none of what the button offered (ryostore#253)
+func TestDesktopOpensOnlySectionsTheStoreLists(t *testing.T) {
+	listed := map[string]bool{"discover": true}
+	for _, p := range browseProviders(providers()) {
+		if _, unlisted := p.(unlistedProvider); !unlisted {
+			listed[p.Category().ID] = true
+		}
+	}
+	open := regexp.MustCompile(`"ryostore",\s*"open",\s*"([^"]+)"`)
+	root := filepath.Join("..", "..", "..")
+	var bad []string
+	err := filepath.WalkDir(root, func(path string, d fs.DirEntry, err error) error {
+		if err != nil {
+			return err
+		}
+		if d.IsDir() && (d.Name() == "vendor" || d.Name() == "node_modules" || d.Name() == ".git") {
+			return filepath.SkipDir
+		}
+		if ext := filepath.Ext(path); d.IsDir() || (ext != ".qml" && ext != ".js") {
+			return nil
+		}
+		data, err := os.ReadFile(path)
+		if err != nil {
+			return err
+		}
+		for _, m := range open.FindAllStringSubmatch(string(data), -1) {
+			if !listed[m[1]] {
+				bad = append(bad, path+": "+m[1])
+			}
+		}
+		return nil
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(bad) > 0 {
+		t.Fatalf("the Store does not list these sections:\n%s", strings.Join(bad, "\n"))
 	}
 }
