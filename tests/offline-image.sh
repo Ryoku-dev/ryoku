@@ -65,8 +65,8 @@ sudo -n env RYOKU_IMAGE_WORK="$tmp" bash "$root/installation/iso/offline-image.s
   || fail "offline-image.sh failed"
 
 out=$tmp/offline
-[[ -s $out/image.tar ]] || fail "no image.tar"
-listing=$(bsdtar -tf "$out/image.tar")
+[[ -s $out/image.tar.zst ]] || fail "no image.tar.zst"
+listing=$(zstd -dcq "$out/image.tar.zst" | bsdtar -tf -)
 for want in ./usr/share/fake/ryoku-desktop ./usr/share/fake/fake-lib ./var/lib/pacman/local/ryoku-desktop-1-1/desc; do
   grep -qxF "$want" <<<"$listing" || fail "the image lacks $want"
 done

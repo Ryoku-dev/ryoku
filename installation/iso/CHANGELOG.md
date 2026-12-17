@@ -3,9 +3,10 @@
 ## Unreleased
 - **The Arch offline ISO builds the installed system once.** `offline-image.sh`
   pacstraps the base, dev and Hyprland desktop sets from the baked repo with the
-  installer's hook masks, writes them as `offline/image.tar` without `/boot`,
-  the keyring or the machine id, and removes the package files it holds from the
-  repo so the ISO does not carry them twice. `RYOKU_OFFLINE_IMAGE=0` skips it.
+  installer's hook masks. It writes them as `offline/image.tar.zst`, compressed
+  here because the ISO stores `offline/` uncompressed, without `/boot`, the
+  keyring or the machine id. The package files it holds leave the repo, so the
+  ISO does not carry them twice. `RYOKU_OFFLINE_IMAGE=0` skips it.
 - The universal online ISO ships `ryoget` for the installer's package prefetch.
 
 ### Added

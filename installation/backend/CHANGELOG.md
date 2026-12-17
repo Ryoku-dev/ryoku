@@ -2,7 +2,7 @@
 
 ## Unreleased
 - **The Arch offline install unpacks a prebuilt system.** The ISO now carries
-  the common system already installed (`/usr/share/ryoku/offline/image.tar`).
+  the common system already installed (`/usr/share/ryoku/offline/image.tar.zst`).
   The install unpacks it, gives it a fresh machine id and package keyring, and
   pacstrap `--needed` adds only what the machine lacks: drivers, microcode and
   another compositor. Apps the user deselected are removed when nothing needs

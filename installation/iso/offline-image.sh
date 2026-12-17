@@ -7,7 +7,8 @@
 # so pacman --needed still knows them (installation/backend/lib/offline.sh).
 #
 # usage: offline-image.sh <REPO_ROOT> <OFFLINE_REPO_DIR>   (root: runs pacstrap)
-# writes image.tar and image.files (the package files it replaced) beside the repo.
+# writes image.tar.zst and image.files (the package files it replaced) beside the
+# repo. The ISO stores offline/ uncompressed (profiledef.sh), so zstd does it here.
 set -euo pipefail
 export LC_ALL=C # sort and join must agree
 
@@ -74,7 +75,9 @@ pacman --config "$work/pacman.conf" --root "$root" --dbpath "$root/var/lib/pacma
 join -o 1.2 <(awk '{print $1 "@" $2, $3}' "$work/repo" | sort) \
   <(awk '{print $1 "@" $2}' "$work/installed" | sort) >"$OUT/image.files"
 
-log "writing image.tar"
-bsdtar --acls --xattrs --fflags --numeric-owner --exclude ./boot -cf "$OUT/image.tar" -C "$root" .
+log "writing image.tar.zst"
+# --long finds the same files across packages; 128 MiB window, zstd's default limit
+bsdtar --acls --xattrs --fflags --numeric-owner --exclude ./boot -cf - -C "$root" . |
+  zstd -q -T0 -17 --long=27 -o "$OUT/image.tar.zst"
 while IFS= read -r f; do rm -f -- "$REPO/$f" "$REPO/$f.sig"; done <"$OUT/image.files"
-log "image.tar holds $(wc -l <"$work/installed") packages; $(wc -l <"$OUT/image.files") package files left the repo"
+log "image.tar.zst holds $(wc -l <"$work/installed") packages; $(wc -l <"$OUT/image.files") package files left the repo"

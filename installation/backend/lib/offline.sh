@@ -107,14 +107,15 @@ EOF
 RYOKU_OFFLINE_IMAGE_USED=0
 ryoku_offline_image() {
   ryoku_offline_active || return 0
-  local image=${RYOKU_OFFLINE_REPO%/*}/image.tar
+  local image=${RYOKU_OFFLINE_REPO%/*}/image.tar.zst
   [[ -f $image ]] || return 0
   if [[ -n ${RYOKU_DRYRUN:-} ]]; then
     log 'offline: would unpack the prebuilt system %s into /mnt' "$image"
     return 0
   fi
   log 'offline: unpacking the prebuilt system'
-  bsdtar -xpf "$image" -C /mnt --numeric-owner ||
+  # zstd and bsdtar on separate cores
+  zstd -dcq -- "$image" | bsdtar -xpf - -C /mnt --numeric-owner ||
     die 'offline install: the prebuilt system on the ISO did not unpack. Check the USB or download the ISO again.'
   # the image leaves these out: every machine gets its own
   systemd-machine-id-setup --root=/mnt >/dev/null || die 'offline install: could not write a machine id.'
