@@ -230,7 +230,11 @@ Item {
                 item.launchBounce();
                 return;
             }
-            if (Dock.cfg("windowPreviews", true) && item.count > 0) {
+            // Only a class the strip can actually show takes the preview path;
+            // one still pending in the daemon falls through to activate(),
+            // whose direct toplevel focuses it.
+            if (Dock.cfg("windowPreviews", true)
+                && DockPreview.previewWindows(item.className).length > 0) {
                 const g = item.mapToGlobal(item.width / 2, item.height / 2);
                 DockPreview.togglePinned(item.band.screenName, item.className, g.x, g.y,
                     item.band.edge, item.band.reservedDepth + 14);

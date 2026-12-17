@@ -2,6 +2,8 @@ pragma Singleton
 
 import QtQuick
 import Quickshell
+import Ryoku.Ui.Singletons
+import shell.services
 
 // Shared hover state for the dock's window-preview strip. The dock writes the
 // hovered app class and the hovered icon's screen-centre on hover; each
@@ -44,6 +46,18 @@ Singleton {
     function clearHover(monitor) {
         if (root.monitorName === String(monitor ?? ""))
             root.hoveredClass = "";
+    }
+
+    // Windows the strip can list for a class, matched the way the dock counts
+    // them: through canonical ids, so a resolved or title-matched app (a
+    // Quickshell app such as Ryoku Settings) lists its windows too. A class
+    // whose only presence is a toplevel the daemon has not reported yet lists
+    // none, so a click falls through to Dock.activate() and its direct
+    // toplevel instead of opening an empty strip.
+    function previewWindows(className) {
+        if (className === "")
+            return [];
+        return (Wm.windows || []).filter(w => Dock.sameApp(Dock.classOf(w), className));
     }
 
     // Click-pinned preview strips, one per output: clicking a dock icon with

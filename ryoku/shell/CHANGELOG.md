@@ -5,7 +5,9 @@
   them.** Hovering a dock icon with open windows shows live thumbnails of each
   window, and left-clicking the icon keeps the preview strip open until it is
   clicked again. The built-in Ryoku dock and the rail dock both pin the strip,
-  and the built-in dock now hosts its preview on its own overlay layer.
+  and the built-in dock now hosts its preview on its own overlay layer. A click
+  still focuses the app when its windows are ones the strip cannot show, and a
+  pinned strip closes when its dock is turned off or replaced.
 - **Umbriel 1.1: agents and shortcuts work as on the other compositors.**
   Full screen works again (it failed on every call), agents can float, tile
   and quietly move a window, push-to-talk shortcuts that run on release are

@@ -17,6 +17,11 @@ PanelWindow {
     id: overlay
 
     required property var monitorScreen
+    // Whether this monitor's dock surface is loaded: the strip serves the dock
+    // that writes it, so with the dock disabled, replaced or still loading it
+    // closes instead of lingering over applications. A frame bar's rail dock
+    // hosts its own strip in FrameMenuManager.
+    required property bool dockLoaded
 
     readonly property string screenName: overlay.screen ? overlay.screen.name : ""
     readonly property real s: Screens.monitorScale(overlay.screen,
@@ -52,7 +57,7 @@ PanelWindow {
         id: preview
         group: blobGroup
         s: overlay.s
-        active: !Wm.outputHasFullscreen(overlay.screenName)
+        active: overlay.dockLoaded && !Wm.outputHasFullscreen(overlay.screenName)
         frameThickness: 0
         monitorName: overlay.screenName
     }

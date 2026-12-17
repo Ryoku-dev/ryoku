@@ -22,6 +22,10 @@ Item {
     required property real scale
     required property string monitorName
     signal activate(string className)
+    // The pinned preview strip belongs to this dock, so its pin goes with it:
+    // a bar style or zone that drops the rail must not leave the strip open
+    // with no icon left to close it.
+    Component.onDestruction: DockPreview.unpin(root.monitorName)
 
     readonly property bool horizontal: edge === "top" || edge === "bottom"
     readonly property real cross: 48 * scale
@@ -191,7 +195,12 @@ Item {
                 hoverEnabled: true
                 onClicked: event => {
                     if (event.button === Qt.LeftButton) {
-                        if (item.count > 0 && Dock.cfg("windowPreviews", true)) {
+                        // Only a class the strip can actually show takes the
+                        // preview path; one still pending in the daemon falls
+                        // through to activate(), whose direct toplevel focuses
+                        // it.
+                        if (Dock.cfg("windowPreviews", true)
+                            && DockPreview.previewWindows(item.className).length > 0) {
                             const c = item.mapToGlobal(item.width / 2, item.height / 2);
                             DockPreview.togglePinned(root.monitorName, item.className,
                                 c.x, c.y, root.edge, 0);

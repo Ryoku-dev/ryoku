@@ -108,7 +108,13 @@ PanelWindow {
     onExclusiveZoneChanged: dock.publishInset()
     onEdgeChanged: dock.publishInset()
     Component.onCompleted: dock.publishInset()
-    Component.onDestruction: GlobalStates.setDockInset(dock.screenName, "", 0)
+    // The pinned preview strip belongs to this dock, so its pin goes with the
+    // surface: disabled, replaced or unloaded must not leave the strip open
+    // with no icon left to close it.
+    Component.onDestruction: {
+        GlobalStates.setDockInset(dock.screenName, "", 0);
+        DockPreview.unpin(dock.screenName);
+    }
 
     // Perp offset (the axis pointing away from the screen edge) of the band's
     // resting outer corner, and the direction it slides to hide. The far edges

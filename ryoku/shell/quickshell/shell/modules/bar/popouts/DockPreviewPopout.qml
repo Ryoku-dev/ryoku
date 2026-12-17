@@ -72,12 +72,6 @@ Popout {
     onLiveMarginChanged: root.syncGeom()
     Component.onCompleted: root.syncGeom()
 
-    // Every open window of the shown class, across all workspaces. A window on
-    // a hidden workspace reports no live capture yet is real and reachable: it
-    // falls back to the app icon tile and a focus click.
-    function classWindows(className) {
-        return className === "" ? [] : (Wm.windows || []).filter(w => w.appId === className);
-    }
     function prunePin() {
         if (!root.pinRec) return;
         if (!root.previewsEnabled || Dock.countFor(root.pinRec.className) === 0)
@@ -89,7 +83,11 @@ Popout {
         target: Dock
         function onClientsChanged() { root.prunePin(); }
     }
-    readonly property var windows: root.classWindows(root.shownClass)
+    // Every open window of the shown class, across all workspaces, matched
+    // through the dock's canonical ids. A window on a hidden workspace reports
+    // no live capture yet is real and reachable: it falls back to the app icon
+    // tile and a focus click.
+    readonly property var windows: DockPreview.previewWindows(root.shownClass)
     readonly property int n: root.windows.length
     // Tiles are keyed by window id so a title or focus update does not rebuild
     // every capture; each rebuild opens and closes compositor frames.
