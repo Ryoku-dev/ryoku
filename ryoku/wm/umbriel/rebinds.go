@@ -18,6 +18,12 @@ import (
 //go:embed binds.toml
 var defaultBinds []byte
 
+// libeiGuard leads every command Umbriel spawns. Umbriel 1.1.0 drops
+// LIBEI_SOCKET from the programs it starts and refuses it in [environment],
+// so agents there found no input; this puts it back while the session's
+// socket is up, keeping a value already set. The command follows verbatim.
+const libeiGuard = `[ -S "$XDG_RUNTIME_DIR/ryoku-eis-0" ] && export LIBEI_SOCKET="${LIBEI_SOCKET:-ryoku-eis-0}"; `
+
 // familyKeys are the keys a {n} or KP_{n} bind expands to, in catalogue order.
 // Umbriel names the number pad by key position rather than digit, so the two
 // families use different spellings for the same workspace numbers.
@@ -432,10 +438,14 @@ func storeNumberRow(store map[string]any) wm.NumberRow {
 func renderBinds(rebinds map[string]string, disabled []string, customs []customBind, number wm.NumberRow) (string, []wm.Unhonored) {
 	lines, effective, _, unhonored := resolvedBinds(rebinds, disabled, customs)
 	lines = layoutLines(lines, effective, number)
+	// Values are TOML text here, shipped and custom alike, so the guard goes
+	// in escaped, right after the action's "spawn ".
+	guard := tomlString(libeiGuard)
+	guard = guard[1 : len(guard)-1]
 	var b strings.Builder
 	b.WriteString("[keybinds]\n")
 	for _, l := range lines {
-		fmt.Fprintf(&b, "%q = %s\n", l.chord, l.value)
+		fmt.Fprintf(&b, "%q = %s\n", l.chord, strings.Replace(l.value, `"spawn `, `"spawn `+guard, 1))
 	}
 	return b.String(), unhonored
 }

@@ -31,7 +31,7 @@ func TestMiscEnvironmentAppsAutostart(t *testing.T) {
 	toml := renderInputToml(sections)
 	for _, want := range []string{
 		`FOO = "bar"`, `BROWSER = "helium-browser"`, `TERMINAL = "kitty"`,
-		`autostart = ["ryoku-shell start"]`,
+		`autostart = ["` + libeiTOML + `ryoku-shell start"]`,
 	} {
 		if !strings.Contains(toml, want) {
 			t.Errorf("rendered config missing %q:\n%s", want, toml)
@@ -94,7 +94,7 @@ func TestUserAutostartKeepsTheSessionHelpers(t *testing.T) {
 	store := map[string]any{"desktop": map[string]any{"autostart": []any{map[string]any{"command": "mine"}}}}
 	sections, _, _ := miscSettings(store)
 	got := renderInputToml(sections)
-	if want := `autostart = ["ryoku keyring init", "helper two", "mine"]`; !strings.Contains(got, want) {
+	if want := `autostart = ["` + libeiTOML + `ryoku keyring init", "` + libeiTOML + `helper two", "` + libeiTOML + `mine"]`; !strings.Contains(got, want) {
 		t.Fatalf("want %s in:\n%s", want, got)
 	}
 }
@@ -132,5 +132,36 @@ func TestAutostartCarriesTheSessionHelpers(t *testing.T) {
 		if !skip.MatchString(cmd) && !slices.Contains(file.General.Autostart, cmd) {
 			t.Errorf("Umbriel's autostart lacks %q", cmd)
 		}
+	}
+}
+
+// Umbriel drops LIBEI_SOCKET from autostart entries too, so each one the
+// provider writes puts it back while the session's socket is there.
+func TestAutostartRestoresLibeiSocket(t *testing.T) {
+	home := t.TempDir()
+	t.Setenv("XDG_CONFIG_HOME", home)
+	if err := os.MkdirAll(filepath.Join(home, "umbriel"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	shipped := "[general]\nautostart = [\"helper\"]\n"
+	if err := os.WriteFile(filepath.Join(home, "umbriel", "autostart.toml"), []byte(shipped), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	user := `echo "$HOME_X  ${LIBEI_SOCKET:-unset}" && echo 'it''s'`
+	store := map[string]any{"desktop": map[string]any{"autostart": []any{map[string]any{"command": user}}}}
+	sections, _, _ := miscSettings(store)
+	var parsed struct {
+		General struct {
+			Autostart []string `toml:"autostart"`
+		} `toml:"general"`
+	}
+	if _, err := toml.Decode(renderInputToml(sections), &parsed); err != nil {
+		t.Fatal(err)
+	}
+	if want := []string{libeiGuard + "helper", libeiGuard + user}; !slices.Equal(parsed.General.Autostart, want) {
+		t.Fatalf("autostart = %q, want %q", parsed.General.Autostart, want)
+	}
+	if got := libeiRun(t, parsed.General.Autostart[1], libeiSocket(t)); got != "hx  ryoku-eis-0\nits\n" {
+		t.Fatalf("autostart entry printed %q", got)
 	}
 }

@@ -20,6 +20,9 @@
 - **On Void with Umbriel, apps opened from the shell find Ryoku's libei
   server.** The runit session start runs from the compositor's autostart and
   now puts `LIBEI_SOCKET` back before it publishes the session environment.
+- **On Umbriel, your own shortcuts, autostart entries and Super+Alt+E find
+  Ryoku's libei server.** Every command Umbriel starts for Ryoku puts
+  `LIBEI_SOCKET` back while the session's socket is up.
 - **The Game Bar's tasks card protects Umbriel and the window manager
   providers** from being ended.
 - **Workspace numbers sit centred on their mark.** Native rasterisation snaps

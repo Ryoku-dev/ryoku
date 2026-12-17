@@ -1,9 +1,14 @@
 package main
 
 import (
+	"net"
+	"os"
+	"os/exec"
+	"path/filepath"
 	"strings"
 	"testing"
 
+	"github.com/BurntSushi/toml"
 	wm "ryoku-wm"
 )
 
@@ -24,7 +29,7 @@ func TestRenderBindsShippedTable(t *testing.T) {
 
 func TestRenderBindsRebindMovesChord(t *testing.T) {
 	body, unh := renderBinds(map[string]string{"SUPER + Q": "SUPER + X"}, nil, nil, wm.NumberRowFor("us", ""))
-	if !strings.Contains(body, `"Mod+X" = { action = "spawn jq `) {
+	if !strings.Contains(body, `"Mod+X" = { action = "spawn `+libeiTOML+`jq `) {
 		t.Fatalf("rebind not rendered:\n%s", body[:400])
 	}
 	if strings.Contains(body, `"Mod+Q" =`) {
@@ -74,7 +79,7 @@ func TestRenderBindsPermutationRebindsBothLand(t *testing.T) {
 	if !strings.Contains(body, `"Mod+V" = { action = "window-toggle-floating"`) {
 		t.Fatalf("permuted float bind missing:\n%s", body[:600])
 	}
-	if !strings.Contains(body, `"Mod+G" = "spawn ryoku-shell clipboard"`) {
+	if !strings.Contains(body, `"Mod+G" = "spawn `+libeiTOML+`ryoku-shell clipboard"`) {
 		t.Fatalf("permuted clipboard bind missing:\n%s", body[:600])
 	}
 	if len(unh) != 0 {
@@ -90,7 +95,7 @@ func TestRenderBindsRebindOntoSwitchedOffChord(t *testing.T) {
 		[]string{"SUPER + C"},
 		nil, wm.NumberRowFor("us", ""),
 	)
-	if !strings.Contains(body, `"Mod+C" = { action = "spawn jq `) {
+	if !strings.Contains(body, `"Mod+C" = { action = "spawn `+libeiTOML+`jq `) {
 		t.Fatalf("rebind onto the freed chord not rendered:\n%s", body[:600])
 	}
 	if strings.Contains(body, `"Mod+Q" =`) {
@@ -114,7 +119,7 @@ func TestRenderBindsCustomBindsWinTheirChord(t *testing.T) {
 		{Keys: "SUPER + Z", Action: "workspace", Value: "3"},
 		{Keys: "SUPER + X", Action: "submap", Value: ""},
 	}, wm.NumberRowFor("us", ""))
-	if !strings.Contains(body, `"Mod+Q" = "spawn kitty"`) {
+	if !strings.Contains(body, `"Mod+Q" = "spawn `+libeiTOML+`kitty"`) {
 		t.Fatalf("custom exec bind missing:\n%s", body[:600])
 	}
 	if strings.Contains(body, "window-close") {
@@ -188,10 +193,94 @@ func TestRenderBindsCarriesRelease(t *testing.T) {
 	if len(unh) != 0 {
 		t.Fatalf("release bind reported: %+v", unh)
 	}
-	if !strings.Contains(body, `"Mod+F9" = { release = "spawn talk" }`) {
+	if !strings.Contains(body, `"Mod+F9" = { release = "spawn `+libeiTOML+`talk" }`) {
 		t.Fatalf("release bind missing:\n%s", body)
 	}
-	if !strings.Contains(body, `"Mod+F10" = "spawn kitty"`) {
+	if !strings.Contains(body, `"Mod+F10" = "spawn `+libeiTOML+`kitty"`) {
 		t.Fatalf("press bind changed:\n%s", body)
+	}
+}
+
+// libeiTOML is libeiGuard as it reads inside a rendered TOML string.
+var libeiTOML = func() string { s := tomlString(libeiGuard); return s[1 : len(s)-1] }()
+
+// libeiRun runs a spawned command the way Umbriel does, through sh -c with
+// LIBEI_SOCKET dropped, and returns what it printed.
+func libeiRun(t *testing.T, cmd, runtime string, env ...string) string {
+	t.Helper()
+	c := exec.Command("sh", "-c", cmd)
+	c.Env = append([]string{"PATH=" + os.Getenv("PATH"), "XDG_RUNTIME_DIR=" + runtime, "HOME_X=hx"}, env...)
+	out, err := c.CombinedOutput()
+	if err != nil {
+		t.Fatalf("%q: %v\n%s", cmd, err, out)
+	}
+	return string(out)
+}
+
+// libeiSocket makes the session's libei socket in a fresh runtime dir.
+func libeiSocket(t *testing.T) string {
+	t.Helper()
+	dir := t.TempDir()
+	ln, err := net.Listen("unix", filepath.Join(dir, "ryoku-eis-0"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { ln.Close() })
+	return dir
+}
+
+// Umbriel 1.1.0 drops LIBEI_SOCKET from every program it starts, so an agent
+// in a custom exec bind or the shipped Super+Alt+E yazi had no input path.
+// Every spawn puts it back while the session's socket is there, and the
+// user's command keeps its quotes, spaces, variables and &&.
+func TestRenderBindsSpawnsRestoreLibeiSocket(t *testing.T) {
+	user := `printf '%s|%s|%s\n' "a b" "$HOME_X" "${LIBEI_SOCKET:-unset}" && echo "x \"y\""`
+	body, unh := renderBinds(nil, nil, []customBind{
+		{Keys: "SUPER + F9", Action: "exec", Value: user},
+		{Keys: "SUPER + F10", Action: "exec", Value: user, Release: true},
+	}, wm.NumberRowFor("us", ""))
+	if len(unh) != 0 {
+		t.Fatalf("unexpected unhonoured: %+v", unh)
+	}
+	var parsed struct {
+		Keybinds map[string]any `toml:"keybinds"`
+	}
+	if _, err := toml.Decode(body, &parsed); err != nil {
+		t.Fatalf("rendered binds do not parse: %v\n%s", err, body)
+	}
+	actions := map[string]string{}
+	for chord, v := range parsed.Keybinds {
+		switch b := v.(type) {
+		case string:
+			actions[chord] = b
+		case map[string]any:
+			for _, key := range []string{"action", "release"} {
+				if s, ok := b[key].(string); ok {
+					actions[chord] = s
+				}
+			}
+		}
+	}
+	for _, chord := range []string{"Mod+F9", "Mod+F10", "Mod+Alt+E", "Mod+Return", "Mod+Q"} {
+		if !strings.HasPrefix(actions[chord], "spawn ") {
+			t.Fatalf("%s is not a spawn: %q", chord, actions[chord])
+		}
+	}
+	for chord, a := range actions {
+		if strings.HasPrefix(a, "spawn ") && !strings.HasPrefix(a, "spawn "+libeiGuard) {
+			t.Errorf("%s spawns without the LIBEI_SOCKET guard: %q", chord, a)
+		}
+	}
+	for _, chord := range []string{"Mod+F9", "Mod+F10"} {
+		cmd := strings.TrimPrefix(actions[chord], "spawn ")
+		if got, want := libeiRun(t, cmd, libeiSocket(t)), "a b|hx|ryoku-eis-0\nx \"y\"\n"; got != want {
+			t.Errorf("%s with the socket printed %q, want %q", chord, got, want)
+		}
+		if got, want := libeiRun(t, cmd, t.TempDir()), "a b|hx|unset\nx \"y\"\n"; got != want {
+			t.Errorf("%s without the socket printed %q, want %q", chord, got, want)
+		}
+		if got, want := libeiRun(t, cmd, libeiSocket(t), "LIBEI_SOCKET=other"), "a b|hx|other\nx \"y\"\n"; got != want {
+			t.Errorf("%s replaced a set LIBEI_SOCKET: %q, want %q", chord, got, want)
+		}
 	}
 }

@@ -106,8 +106,12 @@ session bus (`tests/umbriel/agent-computer-use.sh`, opt-in with
 - Umbriel drops `LIBEI_SOCKET` from every program it starts and refuses it in
   `[environment]`. The portal has no RemoteDesktop either, so Ryoku's libei
   server is the only input path for agents such as OMP. `ryoku-app` puts the
-  variable back while `$XDG_RUNTIME_DIR/ryoku-eis-0` exists, which covers the
-  terminal and app keybinds.
+  variable back while `$XDG_RUNTIME_DIR/ryoku-eis-0` exists, and the provider
+  leads every spawn it renders (shipped and custom binds, autostart entries
+  in `settings.toml`) with the same shell guard, keeping a value already set.
+  An autostart entry that runs before the shell's socket is up still gets
+  none, as do the static `autostart.toml` helpers when the user has no
+  entries of their own.
 - `pointerPosition` is not claimed: the IPC has no pointer query, and a layer
   surface mapped under a still pointer gets no pointer enter, so Oni Helper
   falls back to its anchor. `nestedSession` is not claimed: no caller uses
@@ -262,7 +266,7 @@ journal before committing.
 | Agent keys lost from a new virtual keyboard (wtype and `ryoku agent eis`) | fixed with a keymap settle, nested checks |
 | Programs Umbriel starts itself (keybind spawns) get no `LIBEI_SOCKET` | fixed for terminals and apps through `ryoku-app`, test and nested check |
 | On Void, the runit session start runs from Umbriel's autostart, so the shell and every app it opened got no `LIBEI_SOCKET` | fixed, the session start puts it back before publishing; runit test and a nested autostart check |
-| Custom `exec` binds, user autostart entries and `Mod+Alt+E` (yazi) spawn without `ryoku-app`, so they get no `LIBEI_SOCKET` | open |
+| Custom `exec` binds, user autostart entries and `Mod+Alt+E` (yazi) spawn without `ryoku-app`, so they get no `LIBEI_SOCKET` | fixed: every rendered spawn and autostart entry puts it back while the socket is up; provider tests and nested checks |
 | Session helpers (keyring, welcome tour, night light) never ran | fixed in `autostart.toml`, parity test |
 | With two displays, `window.fullscreen` hit the other display's window, and "this window" or the quiet move's focus return could pick a window on a hidden workspace | fixed: the provider reads `active`, act and state tests, nested two-display check |
 

@@ -73,7 +73,7 @@ func TestSettingsBindIgnoresDisable(t *testing.T) {
 	}
 	rebinds, disabled, customs, _ := storeBinds(parsed)
 	table, _ := renderBinds(rebinds, disabled, customs, wm.NumberRowFor("us", ""))
-	if !strings.Contains(table, `"Mod+Comma" = "spawn ryoku-shell hub open"`) {
+	if !strings.Contains(table, `"Mod+Comma" = "spawn `+libeiTOML+`ryoku-shell hub open"`) {
 		t.Fatalf("Super+, missing from the table:\n%s", table)
 	}
 }
@@ -91,7 +91,7 @@ func TestSubshellSettingsBindIgnoresDisable(t *testing.T) {
 	}
 	rebinds, disabled, customs, _ := storeBinds(parsed)
 	table, _ := renderBinds(rebinds, disabled, customs, wm.NumberRowFor("us", ""))
-	if !strings.Contains(table, `"Mod+Period" = "spawn ryoku-shell subshell-settings"`) {
+	if !strings.Contains(table, `"Mod+Period" = "spawn `+libeiTOML+`ryoku-shell subshell-settings"`) {
 		t.Fatalf("Super+. missing from the table:\n%s", table)
 	}
 }
