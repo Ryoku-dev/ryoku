@@ -197,6 +197,19 @@ func motionOf(spec *design.Spec) Motion {
 	}
 }
 
+// scriptFamilies follow the named faces because Gio looks system fonts up without the text's
+// script: past the named families it reaches only the CJK faces its sans-serif table lists, so
+// Devanagari, Arabic, Thai and the rest drew as boxes. These are the families the distros'
+// default fonts install (Padauk and Jomolhari on Fedora). One that is missing is skipped, and a
+// face loads only when a letter needs it.
+var scriptFamilies = []string{
+	"Noto Sans Arabic", "Noto Sans Armenian", "Noto Sans Bengali", "Noto Sans Devanagari",
+	"Noto Sans Ethiopic", "Noto Sans Georgian", "Noto Sans Gujarati", "Noto Sans Gurmukhi",
+	"Noto Sans Hebrew", "Noto Sans Kannada", "Noto Sans Khmer", "Noto Sans Lao",
+	"Noto Sans Malayalam", "Noto Sans Myanmar", "Padauk", "Noto Sans Oriya", "Noto Sans Sinhala",
+	"Noto Sans Tamil", "Noto Sans Telugu", "Noto Sans Thai", "Noto Serif Tibetan", "Jomolhari",
+}
+
 func typeOf(spec *design.Spec) Type {
 	style := func(from design.TypeStyle) TextStyle {
 		families := tokens.FontSans
@@ -205,7 +218,7 @@ func typeOf(spec *design.Spec) Type {
 			families = tokens.FontMono
 			generic = "monospace"
 		}
-		list := append(append([]string(nil), families...), generic)
+		list := append(append(append([]string(nil), families...), scriptFamilies...), generic)
 		return TextStyle{
 			Face: font.Font{Typeface: font.Typeface(strings.Join(list, ", ")), Weight: font.Weight(from.Weight - 400)},
 			Size: unit.Sp(from.Size), Line: unit.Sp(from.Line),

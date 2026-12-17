@@ -2,12 +2,18 @@ package theme
 
 import (
 	"image"
+	"io"
+	"log"
+	"os"
 	"testing"
 	"time"
 
 	"gioui.org/layout"
 	"gioui.org/text"
 	"gioui.org/unit"
+	"github.com/go-text/typesetting/fontscan"
+	"github.com/go-text/typesetting/language"
+	"golang.org/x/image/math/fixed"
 
 	"github.com/ryoku-dev/ryoku/docs/lithic/library/go/anim"
 	"github.com/ryoku-dev/ryoku/docs/lithic/library/go/design"
@@ -130,5 +136,44 @@ func TestPaintSolvesShares(t *testing.T) {
 	}
 	if got := th.Paint("none", th.R.Ground); got.A != 0 {
 		t.Errorf("none = %v", got)
+	}
+}
+
+// Gio looks system fonts up without the text's script, so lyrics in Hindi drew as boxes even
+// with a Devanagari font installed. A script this machine has no font for is skipped.
+func TestTypeReachesSystemFontsForOtherScripts(t *testing.T) {
+	cache, _ := os.UserCacheDir()
+	installed := fontscan.NewFontMap(log.New(io.Discard, "", 0))
+	if err := installed.UseSystemFonts(cache); err != nil {
+		t.Skipf("no system fonts: %v", err)
+	}
+	shaper := NewShaper(nil)
+	theme := New(palette.Signature(true), WithShaper(shaper))
+	for _, line := range []struct {
+		script language.Script
+		text   string
+	}{
+		{language.Devanagari, "प्यार करा ता फिर प्यार"}, {language.Bengali, "আমার সোনার বাংলা"},
+		{language.Tamil, "தமிழ் பாடல்"}, {language.Arabic, "مرحبا بالعالم"}, {language.Hebrew, "שלום עולם"},
+		{language.Thai, "สวัสดีครับ"}, {language.Cyrillic, "Привет мир"}, {language.Greek, "Γειά σου κόσμε"},
+		{language.Hangul, "안녕하세요"}, {language.Han, "你好世界"},
+	} {
+		letter := []rune(line.text)[0]
+		installed.SetScript(line.script)
+		if face := installed.ResolveFace(letter); face == nil {
+			continue
+		} else if _, ok := face.NominalGlyph(letter); !ok {
+			t.Logf("no %s font installed", line.script)
+			continue
+		}
+		for name, style := range map[string]TextStyle{"Body": theme.T.Body, "Title": theme.T.Title, "Mono": theme.T.Mono} {
+			shaper.LayoutString(text.Parameters{Font: style.Face, PxPerEm: fixed.I(16), MaxWidth: 1 << 20}, line.text)
+			for glyph, ok := shaper.NextGlyph(); ok; glyph, ok = shaper.NextGlyph() {
+				if uint64(glyph.ID)&(1<<32-1) == 0 {
+					t.Errorf("%s text in %s draws boxes", line.script, name)
+					break
+				}
+			}
+		}
 	}
 }

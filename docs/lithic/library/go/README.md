@@ -48,7 +48,7 @@ go palette.WatchDesktop(ctx, func(d palette.Desktop) {
 
 An app that does not belong to the desktop, a test, or a gallery picks its own colours with `theme.New(palette.FromPalette(palette.Load(palette.Dark), palette.Look{}))`, which reads no setting and draws in Lithic.
 
-`theme.New` loads Lithic's two faces, Geologica and Martian Mono, which package `fonts` embeds, so an application sets the same type on any system without installing anything; system fonts stay on for the scripts those faces do not cover. Pass `theme.WithFontCollection(faces)` to add the application's own faces beside them, and `theme.WithShaper(shaper)` when the application owns a configured shaper, which then needs `fonts.Collection()` in its collection.
+`theme.New` loads Lithic's two faces, Geologica and Martian Mono, which package `fonts` embeds, so an application sets the same type on any system without installing anything; every style's families then name the system's Noto faces for the scripts those two lack, such as Devanagari, Arabic and Thai, because Gio's system font lookup does not ask by script. Pass `theme.WithFontCollection(faces)` to add the application's own faces beside them, and `theme.WithShaper(shaper)` when the application owns a configured shaper, which then needs `fonts.Collection()` in its collection.
 
 ## Palette API
 
