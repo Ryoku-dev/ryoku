@@ -127,7 +127,8 @@ T.Popup {
 
         Item {
             anchors.fill: parent
-            layer.enabled: root._moving
+            // Qt's software renderer draws no shader effect, so a host on it gets the content unmasked
+            layer.enabled: root._moving && GraphicsInfo.api !== GraphicsInfo.Software
             layer.effect: MultiEffect {
                 maskEnabled: true
                 maskSource: mask

@@ -7,6 +7,7 @@ Item {
     width: 600
     height: 480
     readonly property var languages: Array.from({ length: 400 }, (_, index) => "Language " + index)
+    readonly property int api: GraphicsInfo.api
 
     Picker {
         id: picker
@@ -55,6 +56,16 @@ Item {
             picker.options = host.languages;
             picker.y = 210;
             picker.currentIndex = 350;
+        }
+
+        // Ryomanager draws with Qt's software renderer, which runs no shader: a menu clipped
+        // through its mask there opened as an empty box
+        function test_softwareRendererShowsTheOptions() {
+            picker.open();
+            tryCompare(picker, "opened", true);
+            if (host.api !== GraphicsInfo.Software)
+                skip("needs QT_QUICK_BACKEND=software");
+            verify(!menu().contentItem.layer.enabled, "the options sat behind a mask that draws nothing");
         }
 
         function test_longMenuShrinksBesideItsField() {

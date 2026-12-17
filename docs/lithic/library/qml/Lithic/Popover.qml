@@ -274,7 +274,8 @@ T.Popup {
         implicitWidth: children.length > 0 ? children[0].implicitWidth : 0
         implicitHeight: children.length > 0 ? children[0].implicitHeight : 0
         enabled: root.previewEmbedded || root.opened
-        layer.enabled: root._moving
+        // Qt's software renderer draws no shader effect, so a host on it gets the content unmasked
+        layer.enabled: root._moving && GraphicsInfo.api !== GraphicsInfo.Software
         layer.effect: MultiEffect {
             maskEnabled: true
             maskSource: unfoldMask
