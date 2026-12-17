@@ -11,6 +11,7 @@ ShellRoot {
     property int ticks: 0
     property bool passed: false
     property int readsBeforeRace: 0
+    property int refusedAt: 0
     readonly property string repo: Quickshell.env("RYOKU_REPO")
 
     Component.onCompleted: Shell.Battery.present = true
@@ -34,6 +35,18 @@ ShellRoot {
         onExited: code => {
             if (code !== 0)
                 probe.fail("external change failed");
+            else
+                card.item.shown = true;
+        }
+    }
+
+    // Settings is the only place that allows running on battery.
+    Process {
+        id: allowBattery
+        command: ["ryoku-power", "lid", "set", "onlyWhenPluggedIn", "false"]
+        onExited: code => {
+            if (code !== 0)
+                probe.fail("battery change failed");
             else
                 card.item.shown = true;
         }
@@ -101,7 +114,7 @@ ShellRoot {
         running: true
         onTriggered: {
             probe.ticks++;
-            if (probe.ticks > 100) {
+            if (probe.ticks > 150) {
                 probe.fail("timed out in phase " + probe.phase);
                 return;
             }
@@ -142,8 +155,11 @@ ShellRoot {
                     probe.fail("lid label typography differs from Battery health");
                     return;
                 }
-                if (!mode || !settingsButton || row.width !== mode.width
-                        || row.width !== settingsButton.width) {
+                if (mode) {
+                    probe.fail("the card offers running on battery in one tap");
+                    return;
+                }
+                if (!settingsButton || row.width !== settingsButton.width) {
                     probe.fail("power card controls have mismatched widths");
                     return;
                 }
@@ -156,10 +172,26 @@ ShellRoot {
                     return;
                 }
                 card.item.setLid("onlyWhenPluggedIn", false);
+                probe.refusedAt = probe.ticks;
                 probe.phase = 1;
             } else if (probe.phase === 1) {
-                if (card.item.onlyWhenPluggedIn)
+                if (!card.item.onlyWhenPluggedIn) {
+                    probe.fail("the card wrote the battery allowance");
                     return;
+                }
+                if (probe.ticks - probe.refusedAt < 10)
+                    return;
+                card.item.shown = false;
+                allowBattery.running = true;
+                probe.phase = 5;
+            } else if (probe.phase === 5) {
+                if (!card.item.shown || card.item.onlyWhenPluggedIn)
+                    return;
+                const note = probe.findNamed(card.item, "lidBatteryNote");
+                if (!note || !note.visible) {
+                    probe.fail("the card does not say it also runs on battery");
+                    return;
+                }
                 card.item.shown = false;
                 changeOutsideCard.running = true;
                 probe.phase = 2;
@@ -184,7 +216,7 @@ ShellRoot {
                     probe.fail("reopening during an in-flight read dropped the later refresh");
                     return;
                 }
-                console.log("PASS: saved mode, write, external refresh and queued reopen read");
+                console.log("PASS: saved mode, no battery write from the card, external refresh and queued reopen read");
                 probe.passed = true;
                 Qt.quit();
             }

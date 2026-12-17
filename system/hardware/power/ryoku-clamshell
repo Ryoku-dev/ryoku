@@ -374,6 +374,13 @@ lid_keep_running() {
   jq -e '.lid.keepRunningOnAc == true' "$POWER_CONFIG" >/dev/null 2>&1
 }
 
+# Status only: whether the user turned off "Only when plugged in".
+lid_battery_allowed() {
+  [[ -r $POWER_CONFIG ]] || return 1
+  command -v jq >/dev/null 2>&1 || return 1
+  jq -e '.lid.onlyWhenPluggedIn == false' "$POWER_CONFIG" >/dev/null 2>&1
+}
+
 lid_policy_permits_power() {
   [[ -r $POWER_CONFIG ]] || return 1
   command -v jq >/dev/null 2>&1 || return 1
@@ -1405,6 +1412,7 @@ cmd_status() {
   echo "lid=$LID_STATE_RESULT"
   clamshell_wanted && echo "clamshell=wanted" || echo "clamshell=inactive"
   lid_keep_running && echo "keep-running=on" || echo "keep-running=off"
+  lid_battery_allowed && echo "keep-running-battery=allowed" || echo "keep-running-battery=no"
   echo "session=$(session_active_state)"
   owner_monitor_ready && echo "owner-monitor=ready" || echo "owner-monitor=none"
   if inhibitor_active; then
@@ -1429,7 +1437,8 @@ stop     release this user's lid owner and stop its daemon
 session-active
          release lid ownership when this login1 session leaves the foreground,
          then reacquire it when the session becomes active again
-status   print device class, AC, external display, lid, and inhibitor state
+status   print device class, AC, external display, lid, keep-running (and on
+         battery), and inhibitor state
 
 A close with `ryoku-power lid set keepRunningOnAc true` locks the session and
 blanks the internal panel instead of suspending. By default this works on AC

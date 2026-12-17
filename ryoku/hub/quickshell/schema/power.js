@@ -142,6 +142,6 @@ var rows = [
       keywords: ["lid", "clamshell", "closed lid", "lid switch", "keep awake", "plugged in", "ac", "suspend"],
       control: "toggle" },
     { id: "lid-only-when-plugged-in", section: "lid", more: true, lid: "onlyWhenPluggedIn", label: "Only when plugged in",
-      detail: "When on, a lid close on battery sleeps. Turn off to keep running on battery too when the main switch is on",
+      detail: "Turned off, a shut laptop also keeps running on battery. It drains the battery and can overheat in a bag, so leave this on unless you need it",
       keywords: ["lid", "charger", "plugged in", "ac only", "battery", "sleep"], control: "toggle" }
 ];
