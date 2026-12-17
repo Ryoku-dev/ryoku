@@ -3,6 +3,8 @@
 # opens still takes the whole shell down, because the shell compiles its tree at start.
 # qml-loads.sh [dir...] also compiles the QML under those folders against the shell, for
 # store shells and plugins. Needs weston, like shell-style-faults.sh.
+# RYOKU_TEST_QML_PLUGINS names a plugin build to load instead of the installed one,
+# for a change that adds to the plugin and its QML together.
 set -euo pipefail
 
 here="$(cd "$(dirname "$0")" && pwd)"
@@ -35,7 +37,7 @@ check() { # check <config> [extra dir...]
     XDG_STATE_HOME="$work/home/state" XDG_CACHE_HOME="$work/home/cache" \
     DBUS_SESSION_BUS_ADDRESS="unix:path=$work/no-bus" DBUS_SYSTEM_BUS_ADDRESS="unix:path=$work/no-bus" \
     PIPEWIRE_REMOTE="$work/no-sound" WAYLAND_DISPLAY=probe QT_QPA_PLATFORM=wayland QML_LOADS_LIST="$work/$config.files" \
-    QML2_IMPORT_PATH="$work/qml:$work/quickshell:$HOME/.local/lib/qt6/qml" \
+    QML2_IMPORT_PATH="$work/qml:$work/quickshell:${RYOKU_TEST_QML_PLUGINS:-$HOME/.local/lib/qt6/qml}" \
         timeout 300 qs -p "$root/qml-loads.qml" --no-color >"$work/$config.log" 2>&1 || true
     if ! grep -q "QML-LOADS-DONE" "$work/$config.log"; then
         echo "qml-loads: $config did not finish"

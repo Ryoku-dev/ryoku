@@ -3,6 +3,7 @@
 # shape. shell-style-faults.sh [style...] checks only those. LITHIC_FAULTS_LOG keeps the log.
 # SHELL_STYLE_PICTURES=<dir> also saves a picture of every surface. Runs in a private headless
 # weston: Quickshell 0.3.2 aborts on WindowManager.windowsets with no Wayland to ask.
+# RYOKU_TEST_QML_PLUGINS names a plugin build to load, as in qml-loads.sh.
 set -euo pipefail
 
 here="$(cd "$(dirname "$0")" && pwd)"
@@ -109,7 +110,7 @@ check() {
     PIPEWIRE_REMOTE="$run/no-sound" LITHIC_DESIGN="$style" LITHIC_MODE="${LITHIC_MODE:-dark}" USER=reader \
     WAYLAND_DISPLAY=probe QT_QPA_PLATFORM=wayland QT_WAYLAND_DISABLE_WINDOWDECORATION=1 QML_XHR_ALLOW_FILE_READ=1 \
     SHELL_STYLE_PICTURES="${pictures:+$pictures/$style}" \
-    QML2_IMPORT_PATH="$work/qml:$work:$repo/ryoku/shell/quickshell:$HOME/.local/lib/qt6/qml" \
+    QML2_IMPORT_PATH="$work/qml:$work:$repo/ryoku/shell/quickshell:${RYOKU_TEST_QML_PLUGINS:-$HOME/.local/lib/qt6/qml}" \
         timeout 300 qs -p "$work/shell/shell-style-faults.qml" --no-color >"$run/log" 2>&1 || true
     kill "$weston" 2>/dev/null || true
 }
