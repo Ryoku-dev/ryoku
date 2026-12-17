@@ -19,6 +19,7 @@ const (
 	weKindColor       = "color"
 	weKindSlider      = "slider"
 	weKindCombo       = "combo"
+	weKindText        = "text"
 	weKindGroup       = "group"
 	weKindUnsupported = "unsupported"
 )
@@ -105,6 +106,8 @@ func resolveKind(declared string, entry map[string]interface{}, def interface{})
 		return weKindSlider
 	case "combo":
 		return weKindCombo
+	case "textinput", "file":
+		return weKindText
 	case "group":
 		return weKindGroup
 	case "":

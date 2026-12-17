@@ -13,10 +13,11 @@ func TestMergePropertiesPrecedenceAndKinds(t *testing.T) {
 		"speed": map[string]interface{}{"type": "slider", "value": float64(5), "min": float64(0), "max": float64(10), "order": float64(1)},
 		"flag":  map[string]interface{}{"value": true},
 		"pick":  map[string]interface{}{"value": float64(1), "options": []interface{}{map[string]interface{}{"label": "A", "value": float64(0)}}},
+		"font":  map[string]interface{}{"type": "textinput", "value": "monospace"},
 	}
 	overrides := map[string]interface{}{"tint": "0 0 0"}
 	rows := mergeProperties(declared, overrides)
-	if len(rows) != 4 {
+	if len(rows) != 5 {
 		t.Fatalf("rows=%d", len(rows))
 	}
 	if rows[0].Name != "speed" {
@@ -37,6 +38,9 @@ func TestMergePropertiesPrecedenceAndKinds(t *testing.T) {
 	}
 	if byName["pick"].Kind != weKindCombo {
 		t.Fatalf("pick kind=%s want combo", byName["pick"].Kind)
+	}
+	if byName["font"].Kind != weKindText {
+		t.Fatalf("font kind=%s want text", byName["font"].Kind)
 	}
 }
 

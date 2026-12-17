@@ -162,6 +162,18 @@ workers, a newer search from the same picker cancels the older one, a search
 gives up after 20 seconds, and download progress is sent at most eight times a
 second.
 
+## Scene properties
+
+Wallpaper Engine scenes and web projects expose their own properties in the
+picker's Scene properties panel: press `Shift+W` on the selected card, or
+right-click the card and choose **Scene properties** under Actions. Sliders,
+toggles, choices and colours apply live; clicking a colour swatch opens a
+floating picker with a saturation and brightness field, hue rail, hex field and
+swatch palette, and the hex field also stays beside the swatch for quick edits.
+Text and file-path properties are editable in place. Overrides persist per
+project and **Restore defaults** clears them together with the frame-rate
+override.
+
 ## Settings
 
 The picker's settings have five tabs: **Wallpaper** (Library, Sources,
