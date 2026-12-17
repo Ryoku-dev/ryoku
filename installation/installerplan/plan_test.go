@@ -157,7 +157,7 @@ func TestCompositorDesktopPackagesByEdition(t *testing.T) {
 		{"fedora", []string{"desktop", "hyprland"}, map[string][]string{
 			"hyprland": {"hyprland", "xdg-desktop-portal-hyprland"},
 			"niri":     {"niri", "xdg-desktop-portal-gnome"},
-			"umbriel":  {"umbriel-nightly", "xdg-desktop-portal-umbriel-nightly"},
+			"umbriel":  {"umbriel", "xdg-desktop-portal-umbriel"},
 		}},
 	} {
 		for _, selected := range resolvedPlan(t, test.edition).AvailableIDs(Compositor) {

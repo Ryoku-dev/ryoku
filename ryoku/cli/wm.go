@@ -423,10 +423,10 @@ func cmdWmUse(args []string) {
 			die(i18n.T("switched to %s but could not lay its desktop scripts (%v); run `ryoku deploy` before logging out"), name, err)
 		}
 	} else {
-		// A compositor packaged in a third-party repository (Terra nightlies
-		// on Fedora, UniversalRepository on Void) needs that repository
-		// enabled before the transaction can resolve it. Arch/extra and the
-		// distro repos need nothing.
+		// A compositor packaged in a third-party repository (Terra on
+		// Fedora, UniversalRepository on Void) needs that repository enabled
+		// before the transaction can resolve it. Arch/extra and the distro
+		// repos need nothing.
 		if source := wm.CompositorPackageSource(name); source.Repo != "" {
 			if err := sys.Sudo("ryoku-host", "repo", "enable", source.Repo); err != nil {
 				die(i18n.T("could not enable the %s repository for %s: %v"), source.Description, name, err)

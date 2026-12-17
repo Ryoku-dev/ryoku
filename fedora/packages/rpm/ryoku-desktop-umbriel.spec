@@ -12,17 +12,14 @@ BuildRequires:  coreutils
 BuildRequires:  findutils
 BuildRequires:  golang >= 1.26.4
 Requires:       ryoku-desktop = %{epoch}:%{version}-%{release}
-# The compositor comes from Terra's nightly repository (enabled by the
-# installer and by `ryoku wm use`), not from Ryoku; the nightly pair tracks
-# upstream main, so a dialect change lands there before it lands anywhere
-# else. Ryoku ships the provider and desktop around it.
-Requires:       umbriel-nightly
-Requires:       xdg-desktop-portal-umbriel-nightly
-# Terra's nightlies declare no Conflicts of their own, so without these the
-# Ryoku-built packages they replace would file-conflict (both ship the same
-# binaries) instead of being removed by the same transaction.
-Conflicts:      umbriel
-Conflicts:      xdg-desktop-portal-umbriel
+# The compositor and its portal come from Terra (enabled by the installer and
+# by `ryoku wm use`), not from Ryoku. Terra's stable pair and its nightly pair
+# conflict with each other; the Obsoletes move a box that took the nightly to
+# the stable pair in an ordinary upgrade, with no --allowerasing.
+Requires:       umbriel
+Requires:       xdg-desktop-portal-umbriel
+Obsoletes:      umbriel-nightly
+Obsoletes:      xdg-desktop-portal-umbriel-nightly
 Requires:       xorg-x11-server-Xwayland
 # night-light backend: ryoku-wm-umbriel caps claims nightLight and reports
 # wlsunset as its process.

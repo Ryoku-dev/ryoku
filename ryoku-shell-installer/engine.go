@@ -1745,7 +1745,7 @@ func stepFedoraRepo(e *engine) error {
 			}
 		}
 	}
-	// Umbriel's compositor and portal come from Terra's nightly repository,
+	// Umbriel's compositor and portal come from the Terra repository,
 	// which Ryoku does not maintain; its release package owns the repo file
 	// and signing key.
 	if e.p != nil && e.p.compositor == wm.ProviderUmbriel {

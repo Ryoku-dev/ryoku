@@ -11,7 +11,7 @@ manager supplies the runtime and build dependencies, and the installer fetches
 the pinned fonts and cursor theme its archive does not carry.
 
 Void defaults to niri. Choosing Umbriel enables UniversalRepository for the
-compositor and its portal. Fedora uses the Terra nightly packages for Umbriel.
+compositor and its portal. Fedora uses the Terra packages for Umbriel.
 Arch uses its extra repository. Hyprland needs GCC 15 and Void ships GCC 14.
 Zen Browser, LocalSend, Voxtype, asusctl, adw-gtk-theme and GPU passthrough
 are unavailable on Void. A conversion keeps the machine's existing

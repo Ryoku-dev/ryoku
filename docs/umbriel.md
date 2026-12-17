@@ -11,13 +11,14 @@ Base: `0e2466da9` (hyperion, v1.1.1). Validated against Umbriel 1.0.0
 xdg-desktop-portal-umbriel 1.1.0 for the v2 agent features (see "Computer use
 and agents" below); packaging tracks each distribution's upstream stream
 (`umbriel` in Arch `[extra]`, `umbriel>=1.0.0` in Void's UniversalRepository,
-and unpinned `umbriel-nightly` in Fedora's Terra). UniversalRepository still
+and `umbriel` 1.1.0 in Fedora's Terra). UniversalRepository still
 serves 1.0.0 (checked 2026-12-17). Its IPC commands, actions and config fields
 match 1.1.0's apart from three new fields Ryoku does not write, so the agent
-fixes below apply there too; they were measured on 1.1.0 only. Terra's
-`umbriel-nightly` for Fedora 44 and 45 is still a 2026-12-10 snapshot
-(`3952b45`, before 1.1.0), while Terra now also ships `umbriel` 1.1.0, which
-the RPM's `Conflicts: umbriel` keeps out.
+fixes below apply there too; they were measured on 1.1.0 only. Fedora used
+Terra's `umbriel-nightly` pair until 2026-12-17, but that pair stopped at a
+2026-12-10 snapshot (`3952b45`, before 1.1.0). The RPM now requires Terra's
+stable `umbriel` and `xdg-desktop-portal-umbriel` and obsoletes the nightly
+pair, so an ordinary `ryoku update` or `dnf upgrade` swaps a nightly box over.
 
 ## Where we stand
 
@@ -28,7 +29,7 @@ table is the reference for the scrolling layout.
 
 The provider is offered everywhere the others are. The compositor and its
 portal are not Ryoku builds in any lane: Arch and CachyOS take them from
-[extra], Fedora from Terra's nightly repository, and Void from the
+[extra], Fedora from the Terra repository, and Void from the
 third-party UniversalRepository, each enabled by the installer and by
 `ryoku wm use` through `ryoku-host repo enable`. The seam's package-source
 table names the source per distribution, and the Hub switch sheet and the
@@ -267,6 +268,7 @@ journal before committing.
 | Programs Umbriel starts itself (keybind spawns) get no `LIBEI_SOCKET` | fixed for terminals and apps through `ryoku-app`, test and nested check |
 | On Void, the runit session start runs from Umbriel's autostart, so the shell and every app it opened got no `LIBEI_SOCKET` | fixed, the session start puts it back before publishing; runit test and a nested autostart check |
 | Custom `exec` binds, user autostart entries and `Mod+Alt+E` (yazi) spawn without `ryoku-app`, so they get no `LIBEI_SOCKET` | fixed: every rendered spawn and autostart entry puts it back while the socket is up; provider tests and nested checks |
+| Fedora's Terra nightly pair stayed on a snapshot from before 1.1.0 | fixed: the RPM takes Terra's stable 1.1.0 pair and obsoletes the nightly one; Fedora 44 container upgrade and fresh-install checks |
 | Session helpers (keyring, welcome tour, night light) never ran | fixed in `autostart.toml`, parity test |
 | With two displays, `window.fullscreen` hit the other display's window, and "this window" or the quiet move's focus return could pick a window on a hidden workspace | fixed: the provider reads `active`, act and state tests, nested two-display check |
 

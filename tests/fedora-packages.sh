@@ -579,6 +579,16 @@ while IFS= read -r revoked || [[ -n $revoked ]]; do
 	[[ ${revoked^^} != "$pinned" ]] || fail "ryoku-revoked lists the current release key $pinned"
 done < "$ROOT/release/packages/ryoku-keyring/ryoku-revoked"
 
+# Terra's nightly Umbriel stopped before 1.1.0 and conflicts with the stable
+# pair; the Obsoletes let a plain upgrade swap a nightly box to stable.
+umbriel_spec=$SPECS/ryoku-desktop-umbriel.spec
+for pkg in umbriel xdg-desktop-portal-umbriel; do
+	[[ ${row_fedora[$pkg]:-} == "$pkg" ]] || fail "$pkg must map to Terra's stable $pkg, not '${row_fedora[$pkg]:-}'"
+	grep -qxF "$pkg" <<<"$(spec_field "$umbriel_spec" Requires)" || fail "ryoku-desktop-umbriel does not require $pkg"
+	grep -qxF "$pkg-nightly" <<<"$(spec_field "$umbriel_spec" Obsoletes)" || fail "ryoku-desktop-umbriel does not obsolete $pkg-nightly"
+	! grep -qxF "$pkg" <<<"$(spec_field "$umbriel_spec" Conflicts)" || fail "ryoku-desktop-umbriel conflicts with the $pkg it requires"
+done
+
 # RyoManager resizes and formats through UDisks: a Suggests never installs the
 # file system tools, so resize asked people to install ntfsresize.
 for tool in udisks2 e2fsprogs btrfs-progs ntfsprogs exfatprogs dosfstools xfsprogs f2fs-tools; do

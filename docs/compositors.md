@@ -6,7 +6,7 @@ provider underneath differs.
 
 Today there are three supported compositors, Hyprland, niri and Umbriel.
 Umbriel's compositor and portal come from distribution and third-party
-repositories (Arch extra, Terra nightlies on Fedora, and the third-party
+repositories (Arch extra, Terra on Fedora, and the third-party
 UniversalRepository on Void), never built by Ryoku; the seam's
 package-source table names the source per distribution so switch flows can
 say so (`docs/umbriel.md`).

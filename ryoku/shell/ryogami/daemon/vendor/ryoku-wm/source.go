@@ -69,7 +69,7 @@ func CompositorPackageSource(name string) PackageSource {
 	case ProviderUmbriel:
 		switch distroID() {
 		case "fedora":
-			return PackageSource{Description: "Terra's nightly repository", Repo: "terra"}
+			return PackageSource{Description: "the Terra repository", Repo: "terra"}
 		case "void":
 			return PackageSource{Description: "the UniversalRepository third-party repository", Repo: "universal"}
 		case "arch":

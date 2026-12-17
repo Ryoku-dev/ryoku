@@ -23,6 +23,9 @@
 - **On Umbriel, your own shortcuts, autostart entries and Super+Alt+E find
   Ryoku's libei server.** Every command Umbriel starts for Ryoku puts
   `LIBEI_SOCKET` back while the session's socket is up.
+- **Fedora takes Umbriel 1.1 from Terra's stable packages.** Terra's nightly
+  Umbriel stopped before 1.1; the next update swaps it and its portal for the
+  stable pair on its own.
 - **The Game Bar's tasks card protects Umbriel and the window manager
   providers** from being ended.
 - **Workspace numbers sit centred on their mark.** Native rasterisation snaps

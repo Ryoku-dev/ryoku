@@ -291,7 +291,7 @@ ttf-material-symbols-variable	ryoku-extras	desktop	Bundled by the Ryoku extras R
 ttf-readex-pro	ttf-readex-pro	desktop	Ryoku-owned RPM.
 ttf-rubik-vf	google-rubik-fonts	desktop	
 udev	systemd-udev	desktop	
-umbriel	umbriel-nightly	desktop	Terra nightly repository, enabled by the installer and the compositor switch.
+umbriel	umbriel	desktop	Terra repository, enabled by the installer and the compositor switch.
 upower	upower	desktop	
 util-linux	util-linux	optional	
 util-linux-libs	-	hyprland	Fedora splits these libraries; RPM soname dependencies install the required providers.
@@ -320,7 +320,7 @@ xdg-desktop-portal	xdg-desktop-portal	hyprland
 xdg-desktop-portal-gnome	xdg-desktop-portal-gnome	desktop	
 xdg-desktop-portal-gtk	xdg-desktop-portal-gtk	desktop	
 xdg-desktop-portal-hyprland	xdg-desktop-portal-hyprland	hyprland	Provided by a restricted COPR.
-xdg-desktop-portal-umbriel	xdg-desktop-portal-umbriel-nightly	desktop	Terra nightly repository, enabled by the installer and the compositor switch.
+xdg-desktop-portal-umbriel	xdg-desktop-portal-umbriel	desktop	Terra repository, enabled by the installer and the compositor switch.
 xdg-user-dirs	xdg-user-dirs	desktop	
 xdg-utils	xdg-utils	desktop	
 xorg-xcursorgen	xcursorgen	desktop	
