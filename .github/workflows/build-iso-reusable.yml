@@ -231,15 +231,17 @@ jobs:
               bash ../tests/iso-stage-check.sh
               ./build.sh
               # the prebuilt Arch system the online installer downloads
-              # (ryoku-image-fetch), from the same repositories, [ryoku] verified
+              # (ryoku-image-fetch), from the same repositories, [ryoku] verified.
+              # Its own cache: the host one holds the ryoku-cursors built above.
               if [[ $RYOKU_VARIANT == universal ]]; then
                 rm -rf --one-file-system /work/work /work/staging # the ISO is done; free the disk
                 install -m644 /repo/release/packages/ryoku-keyring/ryoku{.gpg,-trusted} /usr/share/pacman/keyrings/
                 pacman-key --populate ryoku
                 printf "%s\n" "[options]" "Architecture = auto" "SigLevel = Required DatabaseOptional" \
-                  "ParallelDownloads = 10" "[core]" "Include = /etc/pacman.d/mirrorlist" \
+                  "ParallelDownloads = 10" "CacheDir = /work/arch-image-cache/" "[core]" "Include = /etc/pacman.d/mirrorlist" \
                   "[extra]" "Include = /etc/pacman.d/mirrorlist" "[multilib]" "Include = /etc/pacman.d/mirrorlist" \
                   "[ryoku]" "Server = $RYOKU_ISO_REPO_URL" >/tmp/arch-image.conf
+                mkdir -p /work/arch-image-cache
                 RYOKU_IMAGE_WORK=/work ./offline-image.sh /repo /tmp/arch-image.conf /repo/installation/iso/out/arch-image
               fi
               # hand the finished ISO back to the runner user so the
