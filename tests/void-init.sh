@@ -208,8 +208,12 @@ grep -qF 'ryoku-host session start' "$runit_autostart" \
 	|| fail "runit Umbriel autostart does not use the host session entrypoint"
 systemd_autostart=$(stage_umbriel systemd)
 [[ -f $systemd_autostart ]] || fail "systemd payload installed no Umbriel autostart.toml"
-grep -qxF 'autostart = []' "$systemd_autostart" \
-	|| fail "systemd Umbriel autostart must stay empty: the user units start the session"
+grep -qF 'ryoku keyring init' "$runit_autostart" \
+	|| fail "runit Umbriel autostart dropped the shipped login helpers"
+! grep -qF 'ryoku-host session start' "$systemd_autostart" \
+	|| fail "systemd Umbriel autostart must not start the session: the user units do"
+grep -qF 'ryoku keyring init' "$systemd_autostart" \
+	|| fail "systemd Umbriel autostart lacks the shipped login helpers"
 
 # --- 4. roster integrity: session order and on-demand policy come only from
 # the activation manifest. The reconciler writes the per-user roster.

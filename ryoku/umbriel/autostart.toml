@@ -1,10 +1,37 @@
+
 # The login bootstrap. Ryoku's session is brought up by the shared systemd user
 # units (ryoku-session.target -> ryoku-shell.service), not by the compositor, so
-# the shell itself needs no entry here. Keep this file for the helpers a bare
-# Umbriel session would otherwise miss; entries are commands Umbriel runs once
-# when the session starts.
+# the shell itself needs no entry here. This file holds the per-login helpers
+# the other compositors' autostart runs too; each is guarded, so a missing
+# binary or a second login still lands a session. Entries run through the shell.
 #
-# Empty by default: adding a command here means owning its lifecycle on every
-# compositor variant that follows this tree.
+# Your own autostart entries (Hub > Autostart) go into settings.toml, which
+# Umbriel reads later and which replaces this list, so ryoku-wm-umbriel writes
+# these helpers there first, ahead of yours.
 [general]
-autostart = []
+autostart = [
+  # Keyring secrets and pkcs11 agents, before anything asks for a stored secret.
+  "gnome-keyring-daemon --start --components=secrets,pkcs11",
+  "gsettings set org.gnome.desktop.interface color-scheme prefer-dark",
+  "gsettings set org.gnome.desktop.interface gtk-theme adw-gtk3-dark",
+  # Folder icons tinted to the wallpaper accent.
+  "command -v ryoku-cmd-folders >/dev/null 2>&1 && ryoku-cmd-folders",
+  # Per-device Bluetooth codec memory; the watcher holds a per-user lock.
+  "command -v ryoku-bt-audio >/dev/null 2>&1 && ryoku-bt-audio watch",
+  # A blank passwordless default keyring, so no app asks for a keyring password.
+  "command -v ryoku >/dev/null 2>&1 && ryoku keyring init",
+  "command -v ryoku-gpu >/dev/null 2>&1 && ryoku-gpu persist",
+  # Battery ceiling and PCIe link policy the kernel forgets across a reboot.
+  "command -v ryoku-power >/dev/null 2>&1 && ryoku-power apply",
+  "command -v ryoku-hub >/dev/null 2>&1 && ryoku-hub lighting apply",
+  "command -v ryoku-mic >/dev/null 2>&1 && ryoku-mic",
+  "command -v ryoku-keysounds >/dev/null 2>&1 && ! pgrep -x ryoku-keysounds >/dev/null 2>&1 && ryoku-keysounds",
+  # The warm screen a reboot drops, when night light was left on.
+  "command -v ryoku-cmd-nightlight >/dev/null 2>&1 && ryoku-cmd-nightlight restore",
+  # Booted into a btrfs snapshot: offer the one-click restore.
+  "command -v limine-snapper-restore >/dev/null 2>&1 && limine-snapper-restore --notify",
+  "command -v ryoku-i18n >/dev/null 2>&1 && ryoku-i18n ensure >/dev/null 2>&1",
+  # Welcome tour (once per tour version) and the first-boot keyboard hint.
+  "command -v ryoku-session-intro >/dev/null 2>&1 && ryoku-session-intro welcome",
+  "command -v ryoku-session-intro >/dev/null 2>&1 && ryoku-session-intro keys-hint",
+]
