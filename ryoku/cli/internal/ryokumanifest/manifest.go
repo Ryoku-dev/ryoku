@@ -164,6 +164,8 @@ func (m Manifest) DeliverableOnce() []string { return m.Provisioned }
 // The hook is one of three conflicting builds of limine-entry-tool (CachyOS
 // ships the plain tool, dracut boxes carry limine-dracut-support), so pushing
 // it at a box that boots through another build fails the update every time.
+// ryoku-rashin and ryoku-desktop-wayfire are empty packages that only carry
+// v1 boxes over; doctor removes them, so converging them would loop.
 // Without this list the control manifest reads every [ryoku] PKGBUILD as a
 // requirement and offers to install all of them on every machine.
 var OptIn = []string{
@@ -173,6 +175,8 @@ var OptIn = []string{
 	"limine-snapper-sync",
 	"limine-mkinitcpio-hook",
 	"ryoku-palette-bridge",
+	"ryoku-rashin",
+	"ryoku-desktop-wayfire",
 }
 
 // IsOptIn reports whether a package name belongs to no box by default.

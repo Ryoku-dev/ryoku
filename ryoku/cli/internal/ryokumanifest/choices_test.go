@@ -67,3 +67,22 @@ func TestBuildExcludesInstallerChoicePackages(t *testing.T) {
 		}
 	}
 }
+
+// The empty packages that carry v1 Rashin and Wayfire boxes to v2 must never
+// converge: doctor removes them, and the Wayfire one pulls in Hyprland.
+func TestBuildLeavesTransitionalPackagesOut(t *testing.T) {
+	bodies := map[string]string{}
+	for _, name := range []string{"ryoku-rashin", "ryoku-desktop-wayfire"} {
+		b, err := os.ReadFile(filepath.Join("..", "..", "..", "..", "release", "packages", name, "PKGBUILD"))
+		if err != nil {
+			t.Fatal(err)
+		}
+		bodies[name] = string(b)
+	}
+	m := Build(Inputs{FirstParty: bodies})
+	for name := range bodies {
+		if lane := m.Lane(name); lane != "" {
+			t.Errorf("%s converges through %s", name, lane)
+		}
+	}
+}
