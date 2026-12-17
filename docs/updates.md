@@ -1029,7 +1029,10 @@ quiet. `tests/ryoku-discord.sh` builds every kind of message offline.
   `channels/testing/checked.json`.
 - `bin/ryoku-ci-gate` waits for every required GitHub check on a commit and is
   shared by the Testing gate and all three package publishers. Its advisory
-  workflow set is the single list of checks that do not block delivery.
+  workflow set is the single list of checks that do not block delivery. The
+  universal online ISO gates `unstable-dev` but is advisory when the gate runs
+  on a release tag, where the Arch publish dispatches it and it waits for Void
+  to publish. The NixOS pin (`nixos-pin.yml`) never blocks.
 - `bin/ryoku-dev-verify-delivery` flags orphan configs (hard fail) and reports
   the publish lag. It runs in `pre-commit`, `post-commit`, and the Delivery check
   workflow.

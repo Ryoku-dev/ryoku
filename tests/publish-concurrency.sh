@@ -35,13 +35,27 @@ check '[{"status":"pending","head_branch":"unstable-dev"}]' 'stable'
 check '[{"status":"queued","head_branch":"v2.0.0"}]' 'testing'
 check '[{"status":"pending","head_branch":"v2.0.0"},{"status":"waiting","head_branch":"unstable-dev"}]' ''
 
-# What a release dispatches on its tag runs beside the publishers' gates, so the
-# gate must not wait on it. The universal ISO waits for Void to publish: gated,
-# it held Void's gate until the timeout and outlasts Fedora's.
+# Run the gate against a fake gh: one finished check from workflow $2, gated
+# as a tag ($1 tag) or branch push. A tag run feeds the stable publishes.
+printf '#!/usr/bin/env bash\ncase "$*" in *check-runs*) cat "$FAKE_RUNS" ;; *) echo "$FAKE_WF" ;; esac\n' >"$work/bin/gh"
+gate() {
+  printf '{"check_runs":[{"app":{"slug":"github-actions"},"name":"job","status":"completed","conclusion":"failure","html_url":"https://x/actions/runs/1/job/2"}]}' >"$work/runs.json"
+  FAKE_RUNS=$work/runs.json FAKE_WF=$2 GITHUB_REF_TYPE=$1 GITHUB_REPOSITORY=o/r GH_TOKEN=x PATH="$work/bin:$PATH" \
+    "$root/bin/ryoku-ci-gate" deadbeef --grace-sec 0 >/dev/null 2>&1 && echo pass || echo block
+}
+want() { [[ $(gate "$1" "$2") == "$3" ]] || { echo "FAIL: a failed '$2' check on a $1 run should $3 the gate" >&2; exit 1; }; }
+
+# What a release dispatches on its tag runs beside the publishers' gates, so a
+# tag gate must not wait on it. The universal ISO waits for Void to publish:
+# gated, it held Void's gate until the timeout and outlasts Fedora's.
 for wf in $(grep -h 'gh workflow run\|for wf in\|for workflow in' "$root"/.github/workflows/{publish-repo,publish-repo-void,publish-repo-fedora,stable-release}.yml \
   | grep -o '[a-z-]*\.yml' | sort -u); do
-  name=$(sed -n 's/^name: *//p' "$root/.github/workflows/$wf" | tr -d "'\"")
-  grep -qF "\"$name\"" "$root/bin/ryoku-ci-gate" \
-    || { echo "FAIL: the publish gate waits on '$name' ($wf), which a release dispatches on its tag" >&2; exit 1; }
+  want tag "$(sed -n 's/^name: *//p' "$root/.github/workflows/$wf" | tr -d "'\"")" pass
 done
+# On unstable-dev the universal ISO still gates testing. The NixOS port is
+# out of the release from v2 on, so its pin never blocks.
+want branch "Build universal online ISO" block
+want branch "Test and publish the NixOS version" pass
+want tag "Test and publish the NixOS version" pass
+want branch "Desktop tests" block
 echo "PASS: every publish runs to the end, and no refresh cancels one waiting"

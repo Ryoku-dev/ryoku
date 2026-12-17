@@ -4,6 +4,7 @@
 # A GitHub Actions check is advisory when its job name or workflow name is in
 # the advisory set below. Checks from other GitHub Apps are advisory. Every new
 # GitHub Actions workflow gates by default until it is deliberately exempted.
+# On a release tag (GITHUB_REF_TYPE=tag) the universal online ISO is advisory too.
 #
 # usage: ryoku-ci-gate <sha> [--timeout-min N] [--grace-sec N] [--json]
 # exit: 0 passed, 1 failed, 2 timed out, 3 invalid usage
@@ -30,8 +31,6 @@ advisory_workflows=(
   "Build ISO"
   "Build ISO (CachyOS)"
   "Build Void ISO"
-  # the Arch publish dispatches it on the tag, and it waits for Void to publish
-  "Build universal online ISO"
   "Release Ledger"
   "Stable Release"
   "Refresh pinned upstream packages"
@@ -42,7 +41,15 @@ advisory_workflows=(
   # a refused mirror push fails loudly on the commit, but the mirrors are
   # outside the desktop packages, so it never holds back testing
   "App mirrors"
+  # the NixOS port is out of the release from v2 on
+  "Test and publish the NixOS version"
 )
+# Advisory only when the gate runs on a release tag, as the stable publishes
+# do. The Arch publish dispatches the universal ISO on the tag and it waits
+# for Void to publish, so gating it there would hold Void's and Fedora's gates.
+if [[ ${GITHUB_REF_TYPE:-} == tag ]]; then
+  advisory_workflows+=("Build universal online ISO")
+fi
 
 usage() {
   cat <<'EOF'
