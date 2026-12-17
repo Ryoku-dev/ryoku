@@ -8,9 +8,9 @@ name: i18n
 #
 # Each language is its own job, so a full catalogue pass fits the runner limit
 # and a language that fails (credits, a provider outage) does not throw away
-# the ones that finished. The commit goes back to the branch the workflow was
-# dispatched on, so translations still flow to main through the normal
-# fast-forward.
+# the ones that finished. Only a run on unstable-dev commits: it pushes with
+# the release App, which main's ruleset lets through, and main only moves by
+# the release train. Translations reach main with the next release.
 
 on:
   workflow_dispatch:
@@ -122,7 +122,7 @@ jobs:
   commit:
     name: Commit translations
     needs: [extract, translate]
-    if: ${{ always() && needs.extract.result == 'success' }}
+    if: ${{ always() && needs.extract.result == 'success' && github.ref == 'refs/heads/unstable-dev' }}
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:

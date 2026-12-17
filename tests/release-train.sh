@@ -34,6 +34,14 @@ unpinned=$(grep -n 'create-github-app-token@' "$root"/.github/workflows/*.yml \
   | grep -v '@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0$' || true)
 [[ -z $unpinned ]] || fail "an App token action is not pinned to v3.4.0 by commit: $unpinned"
 
+# The App passes main's ruleset, so a workflow that pushes with it to the ref it
+# was dispatched on must only commit on unstable-dev; main moves by the train.
+for wf in $(grep -l 'create-github-app-token@' "$root"/.github/workflows/*.yml); do
+  grep -qE 'HEAD:\$\{?GITHUB_REF_NAME|HEAD:\$\{\{ *github\.ref_name' "$wf" || continue
+  grep -q "github.ref == 'refs/heads/unstable-dev'" "$wf" \
+    || fail "${wf##*/} pushes with the App token to any dispatched ref, main included"
+done
+
 # A hand-written commit that names a CI skip marker, even quoted, would stop
 # every workflow for its push; the commit hook refuses it.
 for marker in '[skip ci]' '[CI Skip]' '[no ci]' '[skip actions]' '[actions skip]' 'skip-checks: true'; do
