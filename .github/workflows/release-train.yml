@@ -54,8 +54,10 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: bin/ryoku-release-train plan
 
-      - name: Create the release App token
-        id: app
+      # An App token lives an hour and the waits run longer, so each window of
+      # moves gets a fresh one. Each run repeats the checks before it moves.
+      - name: Create the release App token (1-2)
+        id: app1
         if: ${{ github.event_name == 'workflow_dispatch' && !inputs.dry_run }}
         uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
         with:
@@ -63,13 +65,47 @@ jobs:
           private-key: ${{ secrets.RYOKU_BOT_PRIVATE_KEY }}
           owner: Ryoku-dev
 
-      - name: Move every main
+      - name: Move the desktop and the apps, then wait for their stable releases
         if: ${{ github.event_name == 'workflow_dispatch' && !inputs.dry_run }}
         env:
           GH_TOKEN: ${{ github.token }}
-          RYOKU_TRAIN_WRITE_TOKEN: ${{ steps.app.outputs.token }}
+          RYOKU_TRAIN_WRITE_TOKEN: ${{ steps.app1.outputs.token }}
           CONFIRM: ${{ inputs.confirm }}
-        run: bin/ryoku-release-train run "$CONFIRM"
+        run: bin/ryoku-release-train run "$CONFIRM" 1-2
+
+      - name: Create the release App token (3-4)
+        id: app2
+        if: ${{ github.event_name == 'workflow_dispatch' && !inputs.dry_run }}
+        uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
+        with:
+          app-id: ${{ vars.RYOKU_BOT_APP_ID }}
+          private-key: ${{ secrets.RYOKU_BOT_PRIVATE_KEY }}
+          owner: Ryoku-dev
+
+      - name: Move the Store app, then wait for its Latest release
+        if: ${{ github.event_name == 'workflow_dispatch' && !inputs.dry_run }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RYOKU_TRAIN_WRITE_TOKEN: ${{ steps.app2.outputs.token }}
+          CONFIRM: ${{ inputs.confirm }}
+        run: bin/ryoku-release-train run "$CONFIRM" 3-4
+
+      - name: Create the release App token (5-5)
+        id: app3
+        if: ${{ github.event_name == 'workflow_dispatch' && !inputs.dry_run }}
+        uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
+        with:
+          app-id: ${{ vars.RYOKU_BOT_APP_ID }}
+          private-key: ${{ secrets.RYOKU_BOT_PRIVATE_KEY }}
+          owner: Ryoku-dev
+
+      - name: Move the remaining repositories
+        if: ${{ github.event_name == 'workflow_dispatch' && !inputs.dry_run }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RYOKU_TRAIN_WRITE_TOKEN: ${{ steps.app3.outputs.token }}
+          CONFIRM: ${{ inputs.confirm }}
+        run: bin/ryoku-release-train run "$CONFIRM" 5-5
 
       - name: Run Stable Release
         if: ${{ github.event_name == 'workflow_dispatch' && !inputs.dry_run }}

@@ -126,6 +126,8 @@ branch ryostore-app main "$store_main"
 branch ryostore-app unstable-dev "$pin"
 mkdir -p "$fake/static/repos/Ryoku-dev/ryostore-app/releases"
 echo "{\"tag_name\":\"ryostore-$pin\"}" >"$fake/static/repos/Ryoku-dev/ryostore-app/releases/latest"
+mkdir -p "$fake/static/repos/Ryoku-dev/ryostore-app/releases/tags"
+echo "{\"tag_name\":\"ryostore-$pin\"}" >"$fake/static/repos/Ryoku-dev/ryostore-app/releases/tags/ryostore-$pin"
 for app in ryomanager ryoni ryoport ryotunes ryofiles ryoku-hyprdrive ryoku-hub-companion ryoku-telemetry; do
   git checkout -q --orphan "$app"
   old=$(commit "$app main")
@@ -140,9 +142,13 @@ for app in ryomanager ryoni ryoport ryotunes ryofiles ryoku-hyprdrive ryoku-hub-
       prefix=v; [[ $app != ryoni ]] || prefix=ryoni-v
       mkdir -p "$fake/tags/Ryoku-dev/$app"
       printf '%s' "$tip" >"$fake/tags/Ryoku-dev/$app/${prefix}1.0.0"
-      jq -n --arg tag "${prefix}1.0.0" --arg asset "$app-1.0.0-1-x86_64.pkg.tar.zst" \
-        '[{draft:false, prerelease:false, tag_name:$tag, target_commitish:"main", assets:[{name:$asset}]}]' \
+      printf '%s' "$tip" >"$fake/tags/Ryoku-dev/$app/${prefix}0.9.0"
+      jq -n --arg tag "${prefix}1.0.0" --arg pre "${prefix}0.9.0" --arg asset "$app-1.0.0-1-x86_64.pkg.tar.zst" \
+        '[{draft:false, prerelease:false, tag_name:$tag, target_commitish:"main", assets:[{name:$asset}]},
+          {draft:false, prerelease:true, tag_name:$pre, target_commitish:"unstable-dev", assets:[{name:$asset}]}]' \
         >"$work/$app.releases"
+      # Ryoni's newest unstable-dev commit failed its build: no prerelease.
+      if [[ $app == ryoni ]]; then ryoni_pre=$tip; branch ryoni unstable-dev "$(commit 'ryoni tip whose build failed')"; fi
       cp "$work/$app.releases" "$fake/static/repos/Ryoku-dev/$app/releases" 2>/dev/null \
         || { mkdir -p "$fake/static/repos/Ryoku-dev/$app"; cp "$work/$app.releases" "$fake/static/repos/Ryoku-dev/$app/releases"; }
       ;;
@@ -179,6 +185,8 @@ grep -q '| Ryoku-dev/oni-helper .*mirror job pushes the split of apps/oni-helper
   || fail "an imported app did not take the mirror path"
 grep -q '| Ryoku-dev/ryoku-telemetry | none -> .* | create main at its unstable-dev | ok |' "$work/out" \
   || fail "a repository without main was not planned for creation"
+grep -q "| Ryoku-dev/ryoni | .* -> ${ryoni_pre:0:12} | fast-forward to its newest prerelease;" "$work/out" \
+  || { cat "$work/out"; fail "Ryoni was not planned to its newest prerelease"; }
 [[ -z $(writes) ]] || fail "the plan wrote to GitHub"
 
 # A Store app main that left the pin's history cannot fast-forward.
@@ -187,6 +195,19 @@ branch ryostore-app main "$stray"
 if train plan; then fail "the plan accepted a Store pin main cannot reach"; fi
 grep -q "ryostore-app.*cannot fast-forward" "$work/out" || { cat "$work/out" "$work/err"; fail "the Store pin refusal is unclear"; }
 branch ryostore-app main "$store_main"
+
+# A Store pin whose build published no release would stall the train.
+mv "$fake/static/repos/Ryoku-dev/ryostore-app/releases/tags/ryostore-$pin" "$work/pin-release"
+if train plan; then fail "the plan accepted a Store pin with no release"; fi
+grep -q "has no ryostore release" "$work/out" || { cat "$work/out"; fail "the Store release refusal is unclear"; }
+mv "$work/pin-release" "$fake/static/repos/Ryoku-dev/ryostore-app/releases/tags/ryostore-$pin"
+
+# An app with no prerelease from unstable-dev has nothing tested to release.
+cp "$fake/static/repos/Ryoku-dev/ryoport/releases" "$work/ryoport-releases"
+jq '[.[] | select(.prerelease | not)]' "$work/ryoport-releases" >"$fake/static/repos/Ryoku-dev/ryoport/releases"
+if train plan; then fail "the plan accepted an app with no prerelease"; fi
+grep -q "ryoport.*no prerelease built from its unstable-dev" "$work/out" || { cat "$work/out"; fail "the prerelease refusal is unclear"; }
+cp "$work/ryoport-releases" "$fake/static/repos/Ryoku-dev/ryoport/releases"
 
 if GITHUB_EVENT_NAME=push train run 2.0.0; then fail "a push ran the train"; fi
 grep -q 'a push only checks' "$work/err" || fail "the push refusal is unclear"
@@ -202,6 +223,7 @@ for repo in ryoku ryomanager ryoni ryoport ryotunes ryostore-app ryofiles ryoku-
 done
 grep -q "^PATCH Ryoku-dev/ryoku main $target " "$fake/writes" || fail "desktop main did not move to the gate commit"
 grep -q "^PATCH Ryoku-dev/ryostore-app main $pin " "$fake/writes" || fail "Store app main did not move to the pin"
+grep -q "^PATCH Ryoku-dev/ryoni main $ryoni_pre " "$fake/writes" || fail "Ryoni main did not stop at its newest prerelease"
 for repo in ryoku-hub-companion ryoku-telemetry; do
   grep -q "^POST Ryoku-dev/$repo main " "$fake/writes" || fail "$repo main was not created"
 done
@@ -240,7 +262,7 @@ branch ryostore-app main "$store_main"
 git rev-parse ryoport~1 | tr -d '\n' >"$fake/tags/Ryoku-dev/ryoport/v1.0.0"
 if train run 2.0.0; then fail "the train took a stale app release"; fi
 grep -q 'timed out after 0s waiting for ryoport stable release' "$work/err" || fail "the stale release error is unclear"
-echo '[]' >"$fake/static/repos/Ryoku-dev/ryoport/releases"
+jq '[.[] | select(.prerelease)]' "$work/ryoport-releases" >"$fake/static/repos/Ryoku-dev/ryoport/releases"
 if train run 2.0.0; then fail "the train ran past a missing app release"; fi
 grep -q 'timed out after 0s waiting for ryoport stable release' "$work/err" || fail "the release wait error is unclear"
 [[ $(cat "$fake/branches/Ryoku-dev/ryostore-app/main") == "$store_main" ]] || fail "the Store app moved without every app release"
