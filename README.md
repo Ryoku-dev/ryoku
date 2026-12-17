@@ -9,18 +9,23 @@
 A hand-built Linux desktop: one shell, three compositors, four distributions,
 all from one repository.
 
-[![License: GPL-3.0](https://img.shields.io/badge/license-GPL--3.0-E2342A?style=for-the-badge)](LICENSE)
-[![Release status](https://img.shields.io/badge/dynamic/json?url=https%3A%2F%2Fiso.ryoku.dev%2Fstable%2Flatest.json&query=%24.channel&label=status&color=E2342A&style=for-the-badge)](https://ryoku.dev)
-[![Build ISO](https://github.com/ryoku-dev/ryoku/actions/workflows/build-iso.yml/badge.svg)](https://github.com/ryoku-dev/ryoku/actions/workflows/build-iso.yml)
-[![Discord](https://img.shields.io/badge/Discord-join-5865F2?style=for-the-badge&logo=discord&logoColor=white)](https://discord.gg/8KjBmUEyKA)
-[![Reddit](https://img.shields.io/badge/Reddit-r%2FRyokuArch-FF4500?style=for-the-badge&logo=reddit&logoColor=white)](https://www.reddit.com/r/RyokuArch/)
+<p align="center">
+  <a href="LICENSE"><img src="https://img.shields.io/badge/license-GPL--3.0-E2342A?style=flat-square&labelColor=161b22&logo=gnu&logoColor=white" height="22" alt="License: GPL-3.0" /></a>
+  <a href="https://ryoku.dev"><img src="https://img.shields.io/badge/dynamic/json?url=https%3A%2F%2Fiso.ryoku.dev%2Fstable%2Flatest.json&query=%24.channel&label=status&color=161b22&labelColor=161b22&style=flat-square&logo=rocket&logoColor=E2342A" height="22" alt="Release status" /></a>
+  <a href="https://github.com/ryoku-dev/ryoku/actions/workflows/build-iso.yml"><img src="https://img.shields.io/github/actions/workflow/status/ryoku-dev/ryoku/build-iso.yml?label=build&color=161b22&labelColor=161b22&style=flat-square&logo=githubactions&logoColor=white" height="22" alt="Build ISO" /></a>
+  <a href="https://discord.gg/8KjBmUEyKA"><img src="https://img.shields.io/badge/Discord-join-161b22?style=flat-square&labelColor=161b22&logo=discord&logoColor=5865F2" height="22" alt="Discord" /></a>
+  <a href="https://www.reddit.com/r/RyokuArch/"><img src="https://img.shields.io/badge/Reddit-r%2FRyokuArch-161b22?style=flat-square&labelColor=161b22&logo=reddit&logoColor=FF4500" height="22" alt="Reddit" /></a>
+</p>
 
-[![Arch Linux](https://img.shields.io/badge/Arch_Linux-0d0d0d?style=for-the-badge&logo=archlinux&logoColor=white)](#editions)
-[![CachyOS](https://img.shields.io/badge/CachyOS-0d0d0d?style=for-the-badge&logo=cachyos&logoColor=white)](#editions)
-[![Void Linux](https://img.shields.io/badge/Void_Linux-0d0d0d?style=for-the-badge&logo=voidlinux&logoColor=white)](#editions)
-[![Fedora](https://img.shields.io/badge/Fedora-0d0d0d?style=for-the-badge&logo=fedora&logoColor=white)](#editions)
-[![Hyprland](https://img.shields.io/badge/Hyprland-0d0d0d?style=for-the-badge&logo=hyprland&logoColor=white)](https://hypr.land)
-[![niri](https://img.shields.io/badge/niri-0d0d0d?style=for-the-badge&logo=niri&logoColor=white)](https://github.com/YaLTeR/niri)
+<p align="center">
+  <a href="#editions"><img src="https://img.shields.io/badge/Arch_Linux-161b22?style=flat-square&logo=archlinux&logoColor=1793D1" height="22" alt="Arch Linux" /></a>
+  <a href="#editions"><img src="https://img.shields.io/badge/CachyOS-161b22?style=flat-square&logo=cachyos&logoColor=00CC99" height="22" alt="CachyOS" /></a>
+  <a href="#editions"><img src="https://img.shields.io/badge/Void_Linux-161b22?style=flat-square&logo=voidlinux&logoColor=478061" height="22" alt="Void Linux" /></a>
+  <a href="#editions"><img src="https://img.shields.io/badge/Fedora-161b22?style=flat-square&logo=fedora&logoColor=51A2DA" height="22" alt="Fedora" /></a>
+  <a href="https://hypr.land"><img src="https://img.shields.io/badge/Hyprland-161b22?style=flat-square&logo=hyprland&logoColor=58E1FF" height="22" alt="Hyprland" /></a>
+  <a href="#editions"><img src="https://img.shields.io/badge/niri-161b22?style=flat-square&logo=niri&logoColor=E2342A" height="22" alt="niri" /></a>
+  <a href="https://wayfire.org"><img src="https://img.shields.io/badge/Wayfire-161b22?style=flat-square&logo=wayland&logoColor=FFBC00" height="22" alt="Wayfire" /></a>
+</p>
 
 <kbd>[Download](https://ryoku.dev)</kbd> &middot; <kbd>[Showroom](https://ryoku.dev/showroom)</kbd> &middot; <kbd>[What Ryoku is](docs/ryoku.md)</kbd> &middot; <kbd>[Docs](docs/)</kbd> &middot; <kbd>[Contributing](CONTRIBUTING.md)</kbd>
 
