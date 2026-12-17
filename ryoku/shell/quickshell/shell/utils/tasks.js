@@ -10,9 +10,9 @@
 // names are the kernel's comm, cut at 15 characters
 const PROTECTED = [
     "systemd", "systemd-logind", "logind", "dbus-daemon", "dbus-broker",
-    "niri", "hyprland", "xwayland", "xwayland-satell", "xorg",
+    "niri", "hyprland", "umbriel", "xwayland", "xwayland-satell", "xorg",
     "qs", "quickshell",
-    "ryoku-shell", "ryoku-wm", "ryoku-wm-niri", "ryoku-host",
+    "ryoku-shell", "ryoku-wm", "ryoku-wm-niri", "ryoku-wm-hyprla", "ryoku-wm-umbrie", "ryoku-host",
     "pipewire", "pipewire-pulse", "wireplumber", "gnome-keyring-d",
     "polkitd", "swaybg", "mpvpaper", "prowl", "gpu-screen-reco"
 ];
