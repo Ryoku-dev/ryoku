@@ -38,6 +38,10 @@
 - **Orpheus shows each GPU in the system card.** Integrated and discrete GPUs
   have separate temperatures and usage graphs. The card can use the full
   height below the bar before it scrolls.
+- **Orpheus keeps the system tray in a card by default.** A tray button on the
+  bar opens every icon, chosen apps can be pinned to the bar, and right-clicking
+  a tray icon offers Pin to bar and Open menu. Turning the collapsed tray off
+  keeps the old inline icons, now with a visible-items limit from zero.
 - **Orpheus power card has the keep-running switch for a closed lid.** It
   shares the saved policy through the shell daemon and says when Settings
   also allows it on battery. The default still suspends on battery.

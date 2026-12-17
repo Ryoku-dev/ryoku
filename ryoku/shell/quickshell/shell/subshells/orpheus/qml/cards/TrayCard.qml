@@ -4,6 +4,7 @@ import QtQuick
 import Quickshell
 import shell.services
 import Ryoku.Ui.Singletons
+import "../modules/tray.js" as TrayPins
 import "../kit" as K
 import "../settings" as S
 
@@ -33,14 +34,27 @@ K.Sheet {
     readonly property var menuRows: visibleChildren(currentNode)
     readonly property bool menuHasToggles: menuRows.some(row => row && row.toggleState !== undefined)
     readonly property bool menuHasIcons: menuRows.some(row => row && !!row.iconName)
-    readonly property int trayLimit: Math.max(3, Math.min(12,
-        Number(S.Prefs.trayLimit) || 6))
-    readonly property var overflowItems: (Tray.items || []).slice(trayLimit)
+    readonly property bool trayCollapse: S.Prefs.trayCollapse
+    readonly property int trayLimit: {
+        const value = Number(S.Prefs.trayLimit);
+        return Math.max(0, Math.min(12, isFinite(value) ? value : 6));
+    }
+    readonly property var overflowItems: trayCollapse
+        ? (Tray.items || [])
+        : (Tray.items || []).slice(trayLimit)
+    readonly property var pinnedKeys: S.Prefs.trayPinned || []
+    readonly property bool actionsMode: !!(args && args.actions === true)
+    readonly property bool showingActions: actionsMode && menuService.length === 0
+        && pathIds.length === 0 && !overflowMode
 
     pageWidth: 320
     maxHeight: scene ? scene.cardMaxHeight : 0
-    title: showingOverflow ? "Tray" : displayName(currentItem)
-    backVisible: pathIds.length > 0 || (overflowMode && menuService.length > 0)
+    title: showingOverflow ? I18n.tr("Tray")
+        : showingActions ? displayName(pageColumn.actionItem)
+        : displayName(currentItem)
+    backVisible: pathIds.length > 0
+        || (overflowMode && menuService.length > 0)
+        || (actionsMode && menuService.length > 0)
     onBack: backPage()
 
     function itemForService(serviceName) {
@@ -53,19 +67,7 @@ K.Sheet {
     }
 
     function displayName(item) {
-        if (!item)
-            return "Tray app";
-        let name = String(item.title || "").trim();
-        if (!name)
-            name = String(item.tooltip && item.tooltip.title || "").trim();
-        if (!name)
-            name = String(item.id || "").trim();
-        const slash = name.lastIndexOf("/");
-        if (slash >= 0 && slash < name.length - 1)
-            name = name.substring(slash + 1);
-        name = name.replace(/^org\.(kde|ayatana|freedesktop)\./i, "")
-            .replace(/[_-]+/g, " ");
-        return name || "Tray app";
+        return TrayPins.displayName(item, I18n.tr("Tray app"));
     }
 
     function description(item) {
@@ -166,7 +168,7 @@ K.Sheet {
     function backPage() {
         if (pathIds.length > 0) {
             pathIds = pathIds.slice(0, pathIds.length - 1);
-        } else if (overflowMode && menuService.length > 0) {
+        } else if ((overflowMode || actionsMode) && menuService.length > 0) {
             menuService = "";
             fallbackItem = null;
         } else {
@@ -193,12 +195,30 @@ K.Sheet {
         scene.closeCard();
     }
 
+    function isPinned(item) {
+        return TrayPins.isPinned(item, pinnedKeys);
+    }
+
+    function togglePinned(item) {
+        if (!TrayPins.key(item))
+            return;
+        S.Prefs.set("trayPinned", TrayPins.nextPinned(item, S.Prefs.trayPinned || []));
+        if (!S.Prefs.trayCollapse)
+            S.Prefs.set("trayCollapse", true);
+    }
+
     function syncArgs() {
         pathIds = [];
         fallbackItem = requestedItem;
-        menuService = overflowMode ? "" : requestedService;
+        menuService = (overflowMode || actionsMode) ? "" : requestedService;
         if (shown && menuService)
             Tray.aboutToShow(menuService);
+    }
+
+    function openRequestedMenu() {
+        const item = currentItem || requestedItem || itemForService(requestedService);
+        if (item)
+            openMenu(item);
     }
 
     onArgsChanged: syncArgs()
@@ -213,7 +233,7 @@ K.Sheet {
     onAppGoneChanged: {
         if (!appGone)
             return;
-        if (overflowMode) {
+        if (overflowMode || actionsMode) {
             menuService = "";
             fallbackItem = null;
             pathIds = [];
@@ -252,6 +272,103 @@ K.Sheet {
 
             width: parent.width
             spacing: K.Style.s1
+
+            readonly property var actionItem: root.currentItem
+                || root.requestedItem
+                || root.itemForService(root.requestedService)
+
+            Item {
+                id: pinActionRow
+
+                visible: root.showingActions
+                width: pageColumn.width
+                height: visible ? K.Style.rowH : 0
+                scale: pinActionPress.pressScale
+
+                K.Glyph {
+                    id: pinActionIcon
+                    anchors.left: parent.left
+                    anchors.leftMargin: K.Style.s2
+                    anchors.verticalCenter: parent.verticalCenter
+                    name: "push_pin"
+                    filled: root.isPinned(pageColumn.actionItem)
+                    size: 18
+                    tone: "variant"
+                }
+
+                K.Label {
+                    anchors.left: pinActionIcon.right
+                    anchors.leftMargin: K.Style.s3
+                    anchors.right: parent.right
+                    anchors.rightMargin: K.Style.s2
+                    anchors.verticalCenter: parent.verticalCenter
+                    text: root.isPinned(pageColumn.actionItem)
+                        ? I18n.tr("Unpin from bar") : I18n.tr("Pin to bar")
+                    role: "bodyStrong"
+                }
+
+                K.Press {
+                    id: pinActionPress
+                    radius: K.Style.radius
+                    onClicked: mouse => {
+                        root.togglePinned(pageColumn.actionItem);
+                        root.scene.closeCard();
+                    }
+                }
+            }
+
+            Item {
+                id: menuActionRow
+
+                visible: root.showingActions
+                width: pageColumn.width
+                height: visible ? K.Style.rowH : 0
+                scale: menuActionPress.pressScale
+
+                Rectangle {
+                    anchors.left: parent.left
+                    anchors.right: parent.right
+                    anchors.top: parent.top
+                    height: K.Style.border
+                    color: K.Style.lineSoft
+                }
+
+                K.Glyph {
+                    id: menuActionIcon
+                    anchors.left: parent.left
+                    anchors.leftMargin: K.Style.s2
+                    anchors.verticalCenter: parent.verticalCenter
+                    name: "more_horiz"
+                    size: 18
+                    tone: "variant"
+                }
+
+                K.Label {
+                    anchors.left: menuActionIcon.right
+                    anchors.leftMargin: K.Style.s3
+                    anchors.right: menuActionChevron.left
+                    anchors.rightMargin: K.Style.s2
+                    anchors.verticalCenter: parent.verticalCenter
+                    text: I18n.tr("Open menu")
+                    role: "bodyStrong"
+                }
+
+                K.Glyph {
+                    id: menuActionChevron
+                    anchors.right: parent.right
+                    anchors.rightMargin: K.Style.s2
+                    anchors.verticalCenter: parent.verticalCenter
+                    name: "chevron_right"
+                    size: 18
+                    tone: "variant"
+                }
+
+                K.Press {
+                    id: menuActionPress
+                    radius: K.Style.radius
+                    onClicked: mouse => root.openRequestedMenu()
+                }
+            }
 
             Repeater {
                 model: root.showingOverflow ? root.overflowItems : []
@@ -304,7 +421,7 @@ K.Sheet {
                     Column {
                         anchors.left: overflowIcon.right
                         anchors.leftMargin: K.Style.s3
-                        anchors.right: overflowChevron.left
+                        anchors.right: overflowPin.left
                         anchors.rightMargin: K.Style.s2
                         anchors.verticalCenter: parent.verticalCenter
                         spacing: K.Style.s1
@@ -324,6 +441,39 @@ K.Sheet {
                         }
                     }
 
+                    Item {
+                        id: overflowPin
+                        z: 1
+                        anchors.right: overflowChevron.visible ? overflowChevron.left
+                            : parent.right
+                        anchors.rightMargin: K.Style.s2
+                        anchors.verticalCenter: parent.verticalCenter
+                        width: 28
+                        height: parent.height
+                        scale: pinPress.pressScale
+
+                        K.Glyph {
+                            anchors.centerIn: parent
+                            name: "push_pin"
+                            filled: root.isPinned(overflowRow.modelData)
+                            size: 18
+                            tone: root.isPinned(overflowRow.modelData) ? "ink" : "variant"
+                        }
+
+                        K.Press {
+                            id: pinPress
+                            radius: K.Style.radius
+                            onClicked: mouse => root.togglePinned(overflowRow.modelData)
+                        }
+
+                        K.Hint {
+                            target: overflowPin
+                            text: root.isPinned(overflowRow.modelData)
+                                ? I18n.tr("Unpin from bar") : I18n.tr("Pin to bar")
+                            shown: pinPress.hovered
+                        }
+                    }
+
                     K.Glyph {
                         id: overflowChevron
                         anchors.right: parent.right
@@ -337,6 +487,7 @@ K.Sheet {
 
                     K.Press {
                         id: overflowPress
+                        z: 0
                         radius: K.Style.radius
                         onClicked: mouse => root.activateTrayItem(overflowRow.modelData)
                         onRightClicked: root.openMenu(overflowRow.modelData)
@@ -464,13 +615,15 @@ K.Sheet {
 
             Item {
                 width: parent.width
-                height: 120
-                visible: root.showingOverflow ? root.overflowItems.length === 0
-                    : root.menuRows.length === 0
+                height: visible ? 120 : 0
+                visible: !root.showingActions && (root.showingOverflow
+                    ? root.overflowItems.length === 0
+                    : root.menuRows.length === 0)
 
                 K.Label {
                     anchors.centerIn: parent
-                    text: root.showingOverflow ? "No hidden tray items" : "No commands"
+                    text: root.showingOverflow
+                        ? I18n.tr("No hidden tray items") : I18n.tr("No commands")
                     role: "body"
                     tone: "variant"
                 }

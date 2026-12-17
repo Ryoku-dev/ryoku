@@ -603,7 +603,9 @@ Its settings use the `orpheus` namespace in `shell.json`:
 | `sysmonItems` | subset of `cpu`, `mem`, `temp`, `gpu`, `net` | `["cpu","mem","temp"]` | Choose bar readings. The system card uses the height below the bar and shows temperature and usage history for each GPU, side by side on hybrid systems. |
 | `actions` | subset of `launcher`, `ask`, `overview`, `clipboard`, `capture`, `wallpaper`, `hub` | `["launcher","capture","clipboard"]` | Choose shortcut actions. |
 | `logoAction` | `settings`, `launcher`, `ask`, `overview`, `clipboard`, `capture`, `wallpaper`, or `hub` | `settings` | Choose what a click on the logo opens. Right-click opens Orpheus settings, or the launcher when the logo opens settings. |
-| `trayLimit` | `3` to `12` | `6` | Set the visible tray item limit. |
+| `trayCollapse` | boolean | `true` | Keep tray icons inside the tray card and show a host control on the bar. |
+| `trayPinned` | list of StatusNotifier item ids | `[]` | With `trayCollapse`, pin chosen tray apps next to the host control. Pins follow the app id rather than its D-Bus connection name. |
+| `trayLimit` | `0` to `12` | `6` | When `trayCollapse` is off, set how many icons stay on the bar before overflow. `0` keeps every icon in the tray card. |
 | `statusItems` | subset of `wifi`, `bluetooth`, `volume`, `mic` | all four | Choose the icons in the Controls module. |
 | `aiTools` | subset of `claude`, `codex`, `opencode` | all three | Choose which coding agents the AI usage module counts. Modules page, AI usage. An empty list hides the module. |
 | `aiAlertAt` | `50` to `100` | `80` | Share of a window at which the AI usage icon turns to the alert colour. |

@@ -2,7 +2,10 @@ pragma ComponentBehavior: Bound
 
 import QtQuick
 import Ryoku.Ui
+import Ryoku.Ui.Singletons
+import shell.services
 import "../../kit" as K
+import "../../modules/tray.js" as TrayPins
 import "../../modules/workspaces" as W
 import ".." as S
 import "." as P
@@ -89,6 +92,24 @@ Item {
         else
             next.push(value);
         S.Prefs.set(key, next);
+    }
+
+    readonly property var trayPinChoices: {
+        const items = Tray.items || [];
+        const result = [];
+        const seen = {};
+        for (let i = 0; i < items.length; ++i) {
+            const key = TrayPins.key(items[i]);
+            if (!key || seen[key])
+                continue;
+            seen[key] = true;
+            result.push({
+                value: key,
+                label: TrayPins.displayName(items[i], I18n.tr("Tray app")),
+                icon: "apps"
+            });
+        }
+        return result;
     }
 
     Column {
@@ -377,15 +398,55 @@ Item {
 
             SettingRow {
                 width: parent.width
-                label: "Visible items"
-                desc: "Choose how many icons remain outside overflow."
+                label: I18n.tr("Collapse tray")
+                desc: I18n.tr("Keep icons in the tray card. Pin chosen ones to the bar.")
+
+                K.Switch {
+                    anchors.right: parent.right
+                    checked: S.Prefs.trayCollapse
+                    onToggled: value => S.Prefs.set("trayCollapse", value)
+                }
+            }
+
+            SettingRow {
+                width: parent.width
+                visible: S.Prefs.trayCollapse
+                label: I18n.tr("Pinned icons")
+                desc: root.trayPinChoices.length > 0
+                    ? I18n.tr("Choose which tray apps stay on the bar beside the tray module.")
+                    : I18n.tr("Open a tray app to pin it here once it appears.")
+                block: true
+
+                Flow {
+                    width: parent.width
+                    spacing: K.Style.s2
+
+                    Repeater {
+                        model: root.trayPinChoices
+                        delegate: K.Chip {
+                            required property var modelData
+                            text: modelData.label
+                            icon: modelData.icon
+                            selected: root.contains(S.Prefs.trayPinned, modelData.value)
+                            onClicked: S.Prefs.set("trayPinned",
+                                TrayPins.nextPinned(modelData.value, S.Prefs.trayPinned))
+                        }
+                    }
+                }
+            }
+
+            SettingRow {
+                width: parent.width
+                visible: !S.Prefs.trayCollapse
+                label: I18n.tr("Visible items")
+                desc: I18n.tr("How many icons stay on the bar. Zero puts every icon in the tray card.")
                 value: String(S.Prefs.trayLimit)
                 controlWidth: 58
 
                 Step {
                     anchors.right: parent.right
                     value: S.Prefs.trayLimit
-                    from: 3
+                    from: 0
                     to: 12
                     stepBy: 1
                     onModified: value => S.Prefs.set("trayLimit", value)

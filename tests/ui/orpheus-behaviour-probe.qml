@@ -181,6 +181,13 @@ ShellRoot {
                 compare(held[0].value, 2);
             }
 
+            function test_trayPinsKeepEveryChosenApp() {
+                const pins = [];
+                for (let i = 0; i < 25; ++i)
+                    pins.push("app-" + i);
+                compare(S.Prefs.clean("trayPinned", pins).length, 25);
+            }
+
             function cleanup() {
                 if (qtest_results.failed)
                     console.log("failed: " + qtest_results.functionName);

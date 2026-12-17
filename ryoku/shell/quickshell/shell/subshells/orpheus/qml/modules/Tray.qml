@@ -6,6 +6,7 @@ import Quickshell
 import Ryoku.Bus
 import Ryoku.Ui.Singletons
 import shell.services
+import "tray.js" as TrayPins
 import "../kit" as K
 import "../settings" as S
 
@@ -16,26 +17,22 @@ Item {
     required property string lane
     property bool present: trayRows.count > 0
 
+    readonly property bool collapse: S.Prefs.trayCollapse
+    readonly property var pinnedKeys: S.Prefs.trayPinned || []
     readonly property int limit: S.Prefs.trayLimit
-    readonly property bool hasOverflow: trayRows.count > limit
+    readonly property bool hasOverflow: !collapse && trayRows.count > limit
 
     implicitWidth: present ? iconRow.implicitWidth + K.Style.hitPad * 2 : 0
     implicitHeight: K.Style.barH
 
     function displayName(item) {
-        if (!item)
-            return "Tray app";
-        let name = String(item.title || "").trim();
-        if (!name)
-            name = String(item.tooltip && item.tooltip.title || "").trim();
-        if (!name)
-            name = String(item.id || "").trim();
-        const slash = name.lastIndexOf("/");
-        if (slash >= 0 && slash < name.length - 1)
-            name = name.substring(slash + 1);
-        name = name.replace(/^org\.(kde|ayatana|freedesktop)\./i, "")
-            .replace(/[_-]+/g, " ");
-        return name || "Tray app";
+        return TrayPins.displayName(item, I18n.tr("Tray app"));
+    }
+
+    function showOnBar(item, index) {
+        if (collapse)
+            return TrayPins.isPinned(item, pinnedKeys);
+        return index < limit;
     }
 
     function pointFor(item) {
@@ -64,6 +61,19 @@ Item {
         });
     }
 
+    function openHost(anchor) {
+        scene.toggleCard("tray", anchor, { overflow: true });
+    }
+
+    function openIconActions(item, anchor) {
+        if (!item || !item.service)
+            return;
+        scene.toggleCard("tray", anchor, {
+            actions: true,
+            item: item.service
+        });
+    }
+
     BusListModel {
         id: trayRows
         topic: Bus.connected ? "tray" : ""
@@ -79,6 +89,34 @@ Item {
         anchors.centerIn: parent
         spacing: 8 * K.Style.scale
 
+        Item {
+            id: hostButton
+
+            visible: root.present && root.collapse
+            width: visible ? K.Style.barIcon : 0
+            height: K.Style.barH
+            scale: hostPress.pressScale
+
+            K.Glyph {
+                anchors.centerIn: parent
+                name: "apps"
+                size: K.Style.barIcon
+                tone: "dim"
+            }
+
+            K.Press {
+                id: hostPress
+                radius: K.Style.radius
+                onClicked: mouse => root.openHost(hostButton)
+            }
+
+            K.Hint {
+                target: hostButton
+                text: I18n.tr("Tray")
+                shown: hostPress.hovered
+            }
+        }
+
         Repeater {
             model: trayRows
 
@@ -86,11 +124,10 @@ Item {
                 id: trayItem
 
                 required property var modelData
-
                 required property int index
 
-                visible: index < root.limit
-                width: K.Style.barIcon
+                visible: root.showOnBar(trayItem.modelData, trayItem.index)
+                width: visible ? K.Style.barIcon : 0
                 height: K.Style.barH
                 scale: itemPress.pressScale
 
@@ -114,8 +151,7 @@ Item {
                     id: itemPress
                     radius: K.Style.radius
                     onClicked: mouse => root.activate(trayItem.modelData, trayItem)
-                    onRightClicked: root.scene.toggleCard("tray", trayItem,
-                        { item: trayItem.modelData.service })
+                    onRightClicked: root.openIconActions(trayItem.modelData, trayItem)
                     onMiddleClicked: root.secondaryActivate(trayItem.modelData, trayItem)
                 }
 
