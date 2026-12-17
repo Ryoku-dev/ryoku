@@ -7,6 +7,7 @@ import Quickshell.Wayland
 import Lithic as L
 import Ryoku.Ui
 import Ryoku.Ui.Singletons
+import "pillplace.js" as PillPlace
 
 // The agent working on screen: a second pointer that
 // flies to each thing the agent touches, and a status pill at the top with
@@ -268,6 +269,9 @@ Scope {
             readonly property real s: Tokens.uiScaleFor(screen ? screen.name : "")
             readonly property string st: root.status?.state ?? ""
             readonly property string under: root.status?.say || root.status?.detail || ""
+            // the agent's own pointer under the pill: fade and let its click reach the app below
+            readonly property bool stepAside: root.cursorShown && root.at?.output === screen?.name
+                && PillPlace.underPill(root.at, screen?.width ?? 0, width, height, s)
 
             screen: Quickshell.screens.find(scr => scr.name === Wm.focusedOutput)
                 || Quickshell.screens.find(scr => scr.name === root.at?.output) || Quickshell.screens[0]
@@ -282,7 +286,9 @@ Scope {
             WlrLayershell.layer: WlrLayer.Overlay
             WlrLayershell.namespace: "ryoku-agent-status"
             WlrLayershell.keyboardFocus: WlrKeyboardFocus.None
-            mask: Region { item: pill }
+            mask: stepAside ? clear : solid
+            Region { id: solid; item: pill }
+            Region { id: clear }
 
             Item {
                 id: pill
@@ -292,7 +298,7 @@ Scope {
                 y: 8 * pillWin.s
                 width: row.width + pad * 2
                 height: Math.max(48 * pillWin.s, row.height + pad * 1.5)
-                opacity: shown ? 1 : 0
+                opacity: shown && !pillWin.stepAside ? 1 : 0
                 property bool shown: false
                 Component.onCompleted: shown = true
                 Behavior on opacity { NumberAnimation { duration: L.Lithic.duration(180) } }

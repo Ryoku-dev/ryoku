@@ -302,8 +302,9 @@ func screenshot(ctx context.Context, client *wm.Client, name string, maxEdge int
 		ImageHeight: int(math.Round(float64(output.Height) * scale)),
 		Scale:       scale,
 	}
-	cmd := exec.CommandContext(ctx, "grim", "-o", output.Name, "-s", strconv.FormatFloat(scale, 'f', 4, 64), shot.Path)
-	if out, err := cmd.CombinedOutput(); err != nil {
+	// the agent reads the screen, not itself: its pill hid Calc's Format menu, so
+	// it clicked Sheet and said Format was open
+	if out, err := cleanShot(ctx, "-o", output.Name, "-s", strconv.FormatFloat(scale, 'f', 4, 64), shot.Path); err != nil {
 		return capture{}, fmt.Errorf("screenshot failed: %s", strings.TrimSpace(string(out)+" "+err.Error()))
 	}
 	pruneShots(dir, shot.Path)
