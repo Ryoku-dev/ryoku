@@ -44,4 +44,46 @@ Singleton {
         if (root.monitorName === String(monitor ?? ""))
             root.hoveredClass = "";
     }
+
+    // Click-pinned preview strips, one per output: clicking a dock icon with
+    // windows toggles its strip open after the pointer leaves. Each record
+    // carries the icon's geometry so that output's popout opens there without
+    // relying on the global hover fields.
+    property var pinned: ({})
+
+    function pinFor(monitor) {
+        return root.pinned[String(monitor ?? "")] || null;
+    }
+
+    function togglePinned(monitor, className, gx, gy, edge, margin) {
+        const key = String(monitor ?? "");
+        const cur = root.pinned[key];
+        if (cur && cur.className === className) {
+            root.unpin(key);
+            return;
+        }
+        const next = Object.assign({}, root.pinned);
+        next[key] = {
+            className: String(className ?? ""),
+            gx: gx,
+            gy: gy,
+            edge: String(edge ?? "left"),
+            margin: Number(margin) || 0
+        };
+        root.pinned = next;
+    }
+
+    function unpin(monitor) {
+        const key = String(monitor ?? "");
+        const cur = root.pinned[key];
+        if (!cur)
+            return;
+        // Also drop the hover copy of that icon so clicking it again closes the
+        // strip even while the pointer stays on the icon.
+        if (root.monitorName === key && root.hoveredClass === cur.className)
+            root.hoveredClass = "";
+        const next = Object.assign({}, root.pinned);
+        delete next[key];
+        root.pinned = next;
+    }
 }

@@ -644,7 +644,7 @@ Item {
         group: root.group
         s: root.scale
         active: root.active
-        frameThickness: root.clearanceFor(DockPreview.edge)
+        frameThickness: root.clearanceFor(dockPreviewHost.edge)
         monitorName: root.monitorName
     }
 

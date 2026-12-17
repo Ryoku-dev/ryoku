@@ -190,10 +190,17 @@ Item {
                 acceptedButtons: Qt.LeftButton | Qt.RightButton
                 hoverEnabled: true
                 onClicked: event => {
-                    if (event.button === Qt.LeftButton)
+                    if (event.button === Qt.LeftButton) {
+                        if (item.count > 0 && Dock.cfg("windowPreviews", true)) {
+                            const c = item.mapToGlobal(item.width / 2, item.height / 2);
+                            DockPreview.togglePinned(root.monitorName, item.className,
+                                c.x, c.y, root.edge, 0);
+                            return;
+                        }
                         root.activate(item.className);
-                    else
+                    } else {
                         Dock.togglePin(item.className);
+                    }
                 }
                 onEntered: {
                     if (item.count > 0 && Dock.cfg("windowPreviews", true)) {
@@ -202,6 +209,7 @@ Item {
                         DockPreview.gx = c.x;
                         DockPreview.gy = c.y;
                         DockPreview.edge = root.edge;
+                        DockPreview.margin = 0;
                         DockPreview.hoveredClass = item.className;
                     }
                 }

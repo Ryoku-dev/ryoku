@@ -416,6 +416,12 @@ Scope {
                 surfaceVisible: desktop.surfaceReady && !root.itemOwnsDock
             }
 
+            // The built-in dock's hover/pinned preview strip lives on its own
+            // overlay layer, since the dock surface itself is a thin edge strip.
+            DockPreviewHost {
+                monitorScreen: perScreen.modelData
+            }
+
             // The dock's right-click context menu: a full-screen overlay on the
             // monitor that owns the open menu (the thin dock strip cannot host it).
             // The Ryoku design and docks installed from RyoStore share it.

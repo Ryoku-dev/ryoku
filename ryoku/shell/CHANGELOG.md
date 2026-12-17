@@ -1,6 +1,11 @@
 # Changelog: ryoku/shell/
 
 ## Unreleased
+- **Dock window previews are live on Umbriel, and clicking a dock icon pins
+  them.** Hovering a dock icon with open windows shows live thumbnails of each
+  window, and left-clicking the icon keeps the preview strip open until it is
+  clicked again. The built-in Ryoku dock and the rail dock both pin the strip,
+  and the built-in dock now hosts its preview on its own overlay layer.
 - **Umbriel 1.1: agents and shortcuts work as on the other compositors.**
   Full screen works again (it failed on every call), agents can float, tile
   and quietly move a window, push-to-talk shortcuts that run on release are

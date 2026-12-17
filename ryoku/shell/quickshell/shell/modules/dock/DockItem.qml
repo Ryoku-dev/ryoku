@@ -230,6 +230,12 @@ Item {
                 item.launchBounce();
                 return;
             }
+            if (Dock.cfg("windowPreviews", true) && item.count > 0) {
+                const g = item.mapToGlobal(item.width / 2, item.height / 2);
+                DockPreview.togglePinned(item.band.screenName, item.className, g.x, g.y,
+                    item.band.edge, item.band.reservedDepth + 14);
+                return;
+            }
             if (item.count === 0)
                 item.launchBounce();
             Dock.activate(item.className);
