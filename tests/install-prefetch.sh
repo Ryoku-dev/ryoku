@@ -88,8 +88,12 @@ set +e
 ) 2>/dev/null
 set -e
 [[ -e $tmp/went-on ]] || fail "a ryoget that cannot run failed the install"
-grep -qF '["/usr/bin/ryoget"]="0:0:755"' "$root/installation/iso/profiledef.sh" \
-  || fail "the ISO does not ship ryoget executable (profiledef.sh file_permissions)"
+# only the online ISO has ryoget: a row in the shared profiledef.sh failed the
+# offline builds with "Outside of valid path", so build.sh adds it to its copy
+grep -qF 'file_permissions["/usr/bin/ryoget"]="0:0:755"' "$root/installation/iso/build.sh" \
+  || fail "the online ISO does not ship ryoget executable (build.sh)"
+! grep -qF '/usr/bin/ryoget' "$root/installation/iso/profiledef.sh" \
+  || fail "profiledef.sh names ryoget, which the offline ISOs do not have"
 grep -qE 'timed ryoku_universal_prefetch \|\| true' "$root/installation/backend/ryoku-install" \
   || fail "ryoku-install lets a prefetch failure stop the install"
 

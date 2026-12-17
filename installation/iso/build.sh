@@ -306,6 +306,9 @@ else
     log "Building ryoget from $REPO_ROOT/ryoku/shell/ryoget"
     ( cd "$REPO_ROOT/ryoku/shell/ryoget" && CGO_ENABLED=0 go build -mod=vendor -trimpath \
         -tags nosqlite,purego_utp -ldflags '-s -w -buildid=' -o "$AIROOTFS/usr/bin/ryoget" . )
+    # mkarchiso copies airootfs without its modes; only this edition has ryoget,
+    # and a permission row for a file an ISO lacks fails the other builds
+    printf 'file_permissions["/usr/bin/ryoget"]="0:0:755"\n' >>"$PROFILE_STAGE/profiledef.sh"
   fi
 fi
 
