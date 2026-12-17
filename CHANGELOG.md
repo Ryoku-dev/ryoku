@@ -7,6 +7,7 @@ for finer detail.
 - Bluetooth controls stay available through a service restart, and the shell gets more CPU time when background tasks are busy (#1056, #1074).
 
 ### Changed
+- The README badges are restyled into two compact dark rows (#1136).
 - The Game Bar is drawn in the desktop's design language: its strip, cards,
   controls and charts take the style and colours chosen in Settings > Appearance
   > Style, follow a change live without a restart, and no longer keep a corner

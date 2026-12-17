@@ -23,8 +23,7 @@ all from one repository.
   <a href="#editions"><img src="https://img.shields.io/badge/Void_Linux-161b22?style=flat-square&logo=voidlinux&logoColor=478061" height="22" alt="Void Linux" /></a>
   <a href="#editions"><img src="https://img.shields.io/badge/Fedora-161b22?style=flat-square&logo=fedora&logoColor=51A2DA" height="22" alt="Fedora" /></a>
   <a href="https://hypr.land"><img src="https://img.shields.io/badge/Hyprland-161b22?style=flat-square&logo=hyprland&logoColor=58E1FF" height="22" alt="Hyprland" /></a>
-  <a href="#editions"><img src="https://img.shields.io/badge/niri-161b22?style=flat-square&logo=niri&logoColor=E2342A" height="22" alt="niri" /></a>
-  <a href="https://wayfire.org"><img src="https://img.shields.io/badge/Wayfire-161b22?style=flat-square&logo=wayland&logoColor=FFBC00" height="22" alt="Wayfire" /></a>
+  <a href="https://github.com/YaLTeR/niri"><img src="https://img.shields.io/badge/niri-161b22?style=flat-square&logo=niri&logoColor=E2342A" height="22" alt="niri" /></a>
 </p>
 
 <kbd>[Download](https://ryoku.dev)</kbd> &middot; <kbd>[Showroom](https://ryoku.dev/showroom)</kbd> &middot; <kbd>[What Ryoku is](docs/ryoku.md)</kbd> &middot; <kbd>[Docs](docs/)</kbd> &middot; <kbd>[Contributing](CONTRIBUTING.md)</kbd>
