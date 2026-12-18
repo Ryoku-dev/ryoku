@@ -166,6 +166,7 @@ func runDaemon() error {
 		video:          newVideoPlayer(),
 		web:            newWebManager(),
 	}
+	d.web.onViewLive = d.setWebViewLive
 	d.surface.layouts = loadLayouts()
 	d.workspaces = newWorkspaceManager(d)
 	d.ui = newPickerProcess(d.pickerGpuEnv, d.pickerIdleGrace)

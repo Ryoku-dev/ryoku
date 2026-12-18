@@ -285,8 +285,6 @@ static void load_changed(WebKitWebView *view, WebKitLoadEvent event, gpointer da
         return;
     if (state->load_failed) {
         state->loaded = FALSE;
-        g_print("LOST %s\n", state->output ? state->output : "");
-        fflush(stdout);
         return;
     }
     state->loaded = TRUE;
@@ -319,6 +317,8 @@ static gboolean load_failed(WebKitWebView *view, WebKitLoadEvent event,
                state->output ? state->output : "",
                error ? error->message : "unknown error");
     fflush(stderr);
+    g_print("LOST %s\n", state->output ? state->output : "");
+    fflush(stdout);
     return TRUE;
 }
 
@@ -338,6 +338,8 @@ static void web_process_terminated(WebKitWebView *view, WebKitWebProcessTerminat
     g_printerr("ryogami-web: web process terminated (%d) on %s\n", (int)reason, state->output ? state->output : "");
     fflush(stderr);
     state->loaded = FALSE;
+    g_print("LOST %s\n", state->output ? state->output : "");
+    fflush(stdout);
     gint64 now = g_get_monotonic_time();
     if (now - state->last_crash_us > 60 * G_USEC_PER_SEC)
         state->crashes = 0;

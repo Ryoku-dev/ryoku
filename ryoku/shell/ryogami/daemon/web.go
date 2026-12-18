@@ -1,6 +1,7 @@
 package main
 
 import (
+	"bytes"
 	"context"
 	"fmt"
 	"io"
@@ -15,7 +16,10 @@ import (
 	"time"
 )
 
-const webDaemon = "ryogami-web"
+const (
+	webDaemon            = "ryogami-web"
+	webPausedLoadTimeout = 5 * time.Second
+)
 
 type webSlot struct {
 	output  string
@@ -26,6 +30,49 @@ type webSlot struct {
 	viewKey string
 	viewCmd string
 	props   string
+	live    bool
+}
+
+type webOutputWriter struct {
+	mu     sync.Mutex
+	buf    []byte
+	log    *os.File
+	onLine func(string)
+}
+
+func (w *webOutputWriter) emitLocked(line string) {
+	if w.log != nil {
+		_, _ = io.WriteString(w.log, line+"\n")
+	}
+	if line != "" && w.onLine != nil {
+		w.onLine(line)
+	}
+}
+
+func (w *webOutputWriter) Write(p []byte) (int, error) {
+	w.mu.Lock()
+	defer w.mu.Unlock()
+	w.buf = append(w.buf, p...)
+	for {
+		i := bytes.IndexByte(w.buf, '\n')
+		if i < 0 {
+			break
+		}
+		line := strings.TrimSuffix(string(w.buf[:i]), "\r")
+		w.buf = w.buf[i+1:]
+		w.emitLocked(line)
+	}
+	return len(p), nil
+}
+
+func (w *webOutputWriter) flush() {
+	w.mu.Lock()
+	defer w.mu.Unlock()
+	if len(w.buf) > 0 {
+		line := strings.TrimSuffix(string(w.buf), "\r")
+		w.buf = nil
+		w.emitLocked(line)
+	}
 }
 
 type webHelper struct {
@@ -33,6 +80,9 @@ type webHelper struct {
 	stdin     io.WriteCloser
 	out       chan string
 	closeOnce sync.Once
+	logFile   *os.File
+	outWriter *webOutputWriter
+	loading   map[string]bool
 }
 
 func (h *webHelper) startWriter() {
@@ -90,6 +140,9 @@ type webManager struct {
 	deaths      int
 	deathAt     time.Time
 	paused      bool
+	loadSeq     uint64
+	pauseTimer  *time.Timer
+	onViewLive  func(output, weID string, live bool)
 	bin         string
 	log         *os.File
 	audioCancel context.CancelFunc
@@ -211,7 +264,6 @@ func (m *webManager) spawnHelperLocked() *webHelper {
 	var logFile *os.File
 	if logPath != "" {
 		if f, err := os.OpenFile(logPath, os.O_CREATE|os.O_WRONLY|os.O_APPEND, 0o644); err == nil {
-			cmd.Stdout = f
 			cmd.Stderr = f
 			logFile = f
 		}
@@ -224,6 +276,11 @@ func (m *webManager) spawnHelperLocked() *webHelper {
 		fmt.Fprintf(os.Stderr, "ryogami: %s stdin: %v\n", webDaemon, err)
 		return nil
 	}
+	h := &webHelper{cmd: cmd, stdin: stdin, logFile: logFile}
+	writer := &webOutputWriter{log: logFile}
+	writer.onLine = func(line string) { m.handleHelperLine(h, line) }
+	h.outWriter = writer
+	cmd.Stdout = writer
 	if err := cmd.Start(); err != nil {
 		if logFile != nil {
 			_ = logFile.Close()
@@ -231,16 +288,100 @@ func (m *webManager) spawnHelperLocked() *webHelper {
 		fmt.Fprintf(os.Stderr, "ryogami: launch %s: %v\n", webDaemon, err)
 		return nil
 	}
-	if logFile != nil {
-		_ = logFile.Close()
-	}
-	h := &webHelper{cmd: cmd, stdin: stdin}
 	h.startWriter()
-	if m.paused {
-		_ = syscall.Kill(-cmd.Process.Pid, syscall.SIGSTOP)
-	}
 	go m.watch(h)
 	return h
+}
+
+func (m *webManager) signalHelperLocked(h *webHelper, sig syscall.Signal) {
+	if h != nil && h.cmd != nil && h.cmd.Process != nil {
+		_ = syscall.Kill(-h.cmd.Process.Pid, sig)
+	}
+}
+
+func (m *webManager) stopPauseTimerLocked() {
+	m.loadSeq++
+	if m.pauseTimer != nil {
+		m.pauseTimer.Stop()
+		m.pauseTimer = nil
+	}
+}
+
+func (m *webManager) armPausedLoadLocked(h *webHelper, outputs []string) {
+	if !m.paused || h == nil {
+		return
+	}
+	if h.loading == nil {
+		h.loading = map[string]bool{}
+	}
+	added := false
+	for _, output := range outputs {
+		if output != "" {
+			h.loading[output] = true
+			added = true
+		}
+	}
+	if !added {
+		return
+	}
+	m.stopPauseTimerLocked()
+	seq := m.loadSeq
+	m.pauseTimer = time.AfterFunc(webPausedLoadTimeout, func() {
+		m.mu.Lock()
+		defer m.mu.Unlock()
+		if m.loadSeq != seq || !m.paused || m.helper != h || len(h.loading) == 0 {
+			return
+		}
+		m.pauseTimer = nil
+		h.loading = nil
+		m.signalHelperLocked(h, syscall.SIGSTOP)
+	})
+	m.signalHelperLocked(h, syscall.SIGCONT)
+}
+
+func (m *webManager) finishPausedLoadLocked(h *webHelper) {
+	if h == nil || !m.paused || h.loading == nil || len(h.loading) > 0 {
+		return
+	}
+	h.loading = nil
+	m.stopPauseTimerLocked()
+	m.signalHelperLocked(h, syscall.SIGSTOP)
+}
+
+func (m *webManager) handleHelperLine(h *webHelper, line string) {
+	switch {
+	case strings.HasPrefix(line, "READY "):
+		m.markViewState(h, strings.TrimSpace(strings.TrimPrefix(line, "READY ")), true)
+	case strings.HasPrefix(line, "LOST "):
+		m.markViewState(h, strings.TrimSpace(strings.TrimPrefix(line, "LOST ")), false)
+	}
+}
+
+func (m *webManager) markViewState(h *webHelper, output string, live bool) {
+	if output == "" {
+		return
+	}
+	m.mu.Lock()
+	if m.helper != h {
+		m.mu.Unlock()
+		return
+	}
+	slot := m.slots[output]
+	if slot == nil {
+		m.mu.Unlock()
+		return
+	}
+	slot.live = live
+	if h.loading != nil {
+		delete(h.loading, output)
+		m.finishPausedLoadLocked(h)
+	}
+	weID := slot.weID
+	callback := m.onViewLive
+	m.mu.Unlock()
+	if callback != nil {
+		callback(output, weID, live)
+	}
 }
 
 func (m *webManager) sortedSlotOutputsLocked() []string {
@@ -281,6 +422,9 @@ func (m *webManager) startHelperLocked() error {
 		return fmt.Errorf("%s stopped accepting commands", webDaemon)
 	}
 	m.ensureAudioLocked()
+	if m.paused {
+		m.armPausedLoadLocked(h, m.sortedSlotOutputsLocked())
+	}
 	return nil
 }
 
@@ -300,21 +444,40 @@ func (m *webManager) restartHelperLocked() error {
 		m.killHelperLocked(h)
 	}
 	m.stopAudioLocked()
+	m.stopPauseTimerLocked()
 	return m.startHelperLocked()
 }
 
 func (m *webManager) watch(h *webHelper) {
 	err := h.cmd.Wait()
+	if h.outWriter != nil {
+		h.outWriter.flush()
+	}
+	if h.logFile != nil {
+		_ = h.logFile.Close()
+	}
 	m.mu.Lock()
 	tracked := m.helper == h
+	var lost []struct{ output, weID string }
 	if tracked {
 		m.helper = nil
 		m.stopAudioLocked()
+		m.stopPauseTimerLocked()
+		h.loading = nil
+		for output, slot := range m.slots {
+			slot.live = false
+			lost = append(lost, struct{ output, weID string }{output, slot.weID})
+		}
 	}
 	m.mu.Unlock()
 	h.closeInput()
 	if !tracked {
 		return
+	}
+	for _, item := range lost {
+		if m.onViewLive != nil {
+			m.onViewLive(item.output, item.weID, false)
+		}
 	}
 	fmt.Fprintf(os.Stderr, "ryogami: %s exited unexpectedly: %v\n", webDaemon, err)
 	m.respawn()
@@ -354,11 +517,13 @@ func (m *webManager) respawn() {
 }
 
 // Show starts or updates web wallpaper views for the addressed outputs. All
-// outputs share one helper process.
-func (m *webManager) Show(weID, itemDir, entry string, outputs []string, propsJSON, fit string) error {
+// outputs share one helper process. It returns the resolved outputs and whether
+// any view was created or replaced, so the caller can publish a still without
+// resetting live views on property-only updates.
+func (m *webManager) Show(weID, itemDir, entry string, outputs []string, propsJSON, fit string) ([]string, bool, error) {
 	targets := m.targets(outputs)
 	if len(targets) == 0 {
-		return nil
+		return nil, false, nil
 	}
 	m.mu.Lock()
 	defer m.mu.Unlock()
@@ -374,12 +539,17 @@ func (m *webManager) Show(weID, itemDir, entry string, outputs []string, propsJS
 		propsChanged bool
 	}
 	var changes []slotChange
+	viewChanged := false
 	for _, output := range targets {
 		if output == "" {
 			continue
 		}
 		viewCmd, viewKey := m.viewCommand(output, itemDir, entry, fit)
 		old := m.slots[output]
+		live := false
+		if old != nil && old.viewKey == viewKey {
+			live = old.live
+		}
 		slot := &webSlot{
 			output:  output,
 			weID:    weID,
@@ -389,6 +559,7 @@ func (m *webManager) Show(weID, itemDir, entry string, outputs []string, propsJS
 			viewKey: viewKey,
 			viewCmd: viewCmd,
 			props:   propsJSON,
+			live:    live,
 		}
 		m.slots[output] = slot
 		if old != nil && old.viewKey == viewKey {
@@ -398,30 +569,49 @@ func (m *webManager) Show(weID, itemDir, entry string, outputs []string, propsJS
 			}
 			continue
 		}
+		viewChanged = true
 		changes = append(changes, slotChange{output: output, viewChanged: true, propsChanged: true})
 	}
 
 	if len(m.slots) == 0 {
-		return nil
+		return targets, false, nil
 	}
 	if m.helper == nil {
-		return m.startHelperLocked()
+		return targets, viewChanged, m.startHelperLocked()
+	}
+	if m.paused {
+		var loading []string
+		for _, change := range changes {
+			if change.viewChanged {
+				loading = append(loading, change.output)
+			}
+		}
+		if len(loading) > 0 {
+			m.armPausedLoadLocked(m.helper, loading)
+		}
 	}
 	for _, change := range changes {
 		slot := m.slots[change.output]
 		if change.viewChanged {
 			if !m.helper.enqueue(slot.viewCmd, true) {
-				return m.restartHelperLocked()
+				return targets, viewChanged, m.restartHelperLocked()
 			}
 		}
 		if change.propsChanged {
 			if !m.helper.enqueue(propsCommand(change.output, slot.props), true) {
-				return m.restartHelperLocked()
+				return targets, viewChanged, m.restartHelperLocked()
 			}
 		}
 	}
 	m.ensureAudioLocked()
-	return nil
+	return targets, viewChanged, nil
+}
+
+func (m *webManager) outputLive(output string) bool {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	slot := m.slots[output]
+	return slot != nil && slot.live
 }
 
 // StopOutputs tears down web views on the named outputs (empty or "*" means all).
@@ -433,7 +623,9 @@ func (m *webManager) StopOutputs(want []string) {
 		h := m.helper
 		m.helper = nil
 		m.stopAudioLocked()
+		m.stopPauseTimerLocked()
 		if h != nil {
+			h.loading = nil
 			m.killHelperLocked(h)
 		}
 		m.mu.Unlock()
@@ -455,7 +647,9 @@ func (m *webManager) StopOutputs(want []string) {
 		h := m.helper
 		m.helper = nil
 		m.stopAudioLocked()
+		m.stopPauseTimerLocked()
 		if h != nil {
+			h.loading = nil
 			m.killHelperLocked(h)
 		}
 		m.mu.Unlock()
@@ -468,6 +662,9 @@ func (m *webManager) StopOutputs(want []string) {
 		return
 	}
 	for _, output := range removed {
+		if m.helper.loading != nil {
+			delete(m.helper.loading, output)
+		}
 		if !m.helper.enqueue("R"+output, true) {
 			if err := m.restartHelperLocked(); err != nil {
 				fmt.Fprintf(os.Stderr, "ryogami: restart %s: %v\n", webDaemon, err)
@@ -476,6 +673,7 @@ func (m *webManager) StopOutputs(want []string) {
 			return
 		}
 	}
+	m.finishPausedLoadLocked(m.helper)
 	m.ensureAudioLocked()
 	m.mu.Unlock()
 }
@@ -528,27 +726,37 @@ func (m *webManager) Stop() {
 	h := m.helper
 	m.helper = nil
 	m.stopAudioLocked()
+	m.stopPauseTimerLocked()
 	if h != nil {
+		h.loading = nil
 		m.killHelperLocked(h)
 	}
 	m.mu.Unlock()
 	m.reapOrphans()
 }
 
-// Pause halts the helper process group in place, matching the video player.
+// Pause halts the helper process group in place, matching the video player. A
+// view selected while paused briefly resumes only until it reports ready, then
+// stops again so the chosen wallpaper is visible while still using no CPU.
 func (m *webManager) Pause(paused bool) {
-	sig := syscall.SIGCONT
-	if paused {
-		sig = syscall.SIGSTOP
-	}
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	if m.paused == paused {
 		return
 	}
 	m.paused = paused
-	if m.helper != nil && m.helper.cmd != nil && m.helper.cmd.Process != nil {
-		_ = syscall.Kill(-m.helper.cmd.Process.Pid, sig)
+	m.stopPauseTimerLocked()
+	if m.helper != nil && m.helper.loading != nil {
+		m.helper.loading = nil
+	}
+	if paused {
+		m.signalHelperLocked(m.helper, syscall.SIGSTOP)
+		m.stopAudioLocked()
+		return
+	}
+	m.signalHelperLocked(m.helper, syscall.SIGCONT)
+	if m.helper != nil && len(m.slots) > 0 {
+		m.ensureAudioLocked()
 	}
 }
 
@@ -557,4 +765,14 @@ func (m *webManager) Playing() bool {
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	return m.helper != nil && len(m.slots) > 0
+}
+
+func (d *daemon) setWebViewLive(output, weID string, live bool) {
+	if d.surface == nil || output == "" || weID == "" {
+		return
+	}
+	if d.showing(output) != "we:"+weID {
+		return
+	}
+	d.surface.setWebLive([]string{output}, live)
 }

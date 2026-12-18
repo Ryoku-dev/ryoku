@@ -2,6 +2,7 @@ package main
 
 import (
 	"encoding/json"
+	"fmt"
 	"os"
 	"path/filepath"
 	"strings"
@@ -133,7 +134,7 @@ func TestWebManagerSharesHelperAndRoutesOutputs(t *testing.T) {
 	}
 
 	props1 := `{"properties":{"a":{"value":1}},"general":{"fps":60}}`
-	if err := m.Show("3388459280", "/tmp/item", "index.html", []string{"DP-1", "DP-2"}, props1, "Cover"); err != nil {
+	if _, _, err := m.Show("3388459280", "/tmp/item", "index.html", []string{"DP-1", "DP-2"}, props1, "Cover"); err != nil {
 		t.Fatalf("Show: %v", err)
 	}
 	waitLog("VDP-1\t/tmp/item\tindex.html\tCover\t", 1)
@@ -143,7 +144,7 @@ func TestWebManagerSharesHelperAndRoutesOutputs(t *testing.T) {
 	pid := helperPID()
 
 	props2 := `{"properties":{"a":{"value":2}},"general":{"fps":60}}`
-	if err := m.Show("3388459280", "/tmp/item", "index.html", []string{"DP-1", "DP-2"}, props2, "Cover"); err != nil {
+	if _, _, err := m.Show("3388459280", "/tmp/item", "index.html", []string{"DP-1", "DP-2"}, props2, "Cover"); err != nil {
 		t.Fatalf("Show update: %v", err)
 	}
 	waitLog("PDP-1\t"+props2, 1)
@@ -159,7 +160,7 @@ func TestWebManagerSharesHelperAndRoutesOutputs(t *testing.T) {
 	}
 
 	props3 := `{"properties":{"a":{"value":3}},"general":{"fps":60}}`
-	if err := m.Show("3388459280", "/tmp/item", "other.html", []string{"DP-1"}, props3, "Cover"); err != nil {
+	if _, _, err := m.Show("3388459280", "/tmp/item", "other.html", []string{"DP-1"}, props3, "Cover"); err != nil {
 		t.Fatalf("Show replace: %v", err)
 	}
 	waitLog("VDP-1\t/tmp/item\tother.html\tCover\t", 1)
@@ -222,7 +223,7 @@ func TestWebRespawnSurvivesPartialStop(t *testing.T) {
 		return strings.Count(string(b), sub)
 	}
 	props := `{"properties":{},"general":{"fps":60}}`
-	if err := m.Show("3388459280", "/tmp/item", "index.html", []string{"DP-1", "DP-2"}, props, "Cover"); err != nil {
+	if _, _, err := m.Show("3388459280", "/tmp/item", "index.html", []string{"DP-1", "DP-2"}, props, "Cover"); err != nil {
 		t.Fatalf("Show: %v", err)
 	}
 	waitFor(func() bool {
@@ -258,5 +259,138 @@ func TestWebRespawnSurvivesPartialStop(t *testing.T) {
 	}
 	if got := countLog("VDP-1\t"); got != 1 {
 		t.Fatalf("removed DP-1 was recreated on respawn: %d V lines", got)
+	}
+}
+
+func TestWebViewStateReportsReadyAndLost(t *testing.T) {
+	m := newWebManager()
+	m.reap = false
+	h := &webHelper{}
+	m.helper = h
+	m.slots["DP-1"] = &webSlot{output: "DP-1", weID: "42", live: false}
+	type event struct {
+		output, weID string
+		live         bool
+	}
+	var events []event
+	m.onViewLive = func(output, weID string, live bool) {
+		events = append(events, event{output, weID, live})
+	}
+
+	m.handleHelperLine(h, "READY DP-1")
+	if !m.outputLive("DP-1") {
+		t.Fatal("READY did not mark DP-1 live")
+	}
+	m.handleHelperLine(h, "LOST DP-1")
+	if m.outputLive("DP-1") {
+		t.Fatal("LOST did not clear DP-1 live")
+	}
+	if len(events) != 2 || events[0] != (event{"DP-1", "42", true}) || events[1] != (event{"DP-1", "42", false}) {
+		t.Fatalf("state callbacks = %+v", events)
+	}
+	m.handleHelperLine(&webHelper{}, "READY DP-1")
+	if len(events) != 2 {
+		t.Fatal("a stale helper changed view state")
+	}
+}
+
+func TestWebPausedSelectionLoadsThenStops(t *testing.T) {
+	dir := t.TempDir()
+	logPath := filepath.Join(dir, "helper.log")
+	script := filepath.Join(dir, "fake-web")
+	body := "#!/bin/sh\nwhile IFS= read -r line; do\n" +
+		"  printf '%s\\n' \"$line\" >> \"$FAKE_WEB_LOG\"\n" +
+		"  case \"$line\" in\n" +
+		"    V*)\n" +
+		"      part=${line#V}\n" +
+		"      out=${part%%\t*}\n" +
+		"      printf 'READY %s\\n' \"$out\"\n" +
+		"      ;;\n" +
+		"  esac\n" +
+		"done\n"
+	if err := os.WriteFile(script, []byte(body), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv("FAKE_WEB_LOG", logPath)
+	t.Setenv("PATH", dir)
+
+	m := newWebManager()
+	m.bin = script
+	m.reap = false
+	defer m.Stop()
+	ready := make(chan struct{}, 1)
+	m.onViewLive = func(_ string, _ string, live bool) {
+		if live {
+			select {
+			case ready <- struct{}{}:
+			default:
+			}
+		}
+	}
+	m.Pause(true)
+	if _, _, err := m.Show("42", "/tmp/item", "index.html", []string{"DP-1"}, `{"properties":{},"general":{}}`, "Cover"); err != nil {
+		t.Fatalf("Show while paused: %v", err)
+	}
+	select {
+	case <-ready:
+	case <-time.After(3 * time.Second):
+		t.Fatal("paused selection never reported ready")
+	}
+	m.mu.Lock()
+	h := m.helper
+	pid := h.cmd.Process.Pid
+	m.mu.Unlock()
+	readState := func() string {
+		b, err := os.ReadFile(fmt.Sprintf("/proc/%d/status", pid))
+		if err != nil {
+			return ""
+		}
+		for _, line := range strings.Split(string(b), "\n") {
+			if strings.HasPrefix(line, "State:") {
+				return strings.TrimSpace(strings.TrimPrefix(line, "State:"))
+			}
+		}
+		return ""
+	}
+	deadline := time.Now().Add(2 * time.Second)
+	for !strings.HasPrefix(readState(), "T") && time.Now().Before(deadline) {
+		time.Sleep(20 * time.Millisecond)
+	}
+	if got := readState(); !strings.HasPrefix(got, "T") {
+		t.Fatalf("paused ready helper state = %q, want stopped", got)
+	}
+	if !m.outputLive("DP-1") {
+		t.Fatal("paused ready view should remain live over its still")
+	}
+	m.Pause(false)
+	deadline = time.Now().Add(2 * time.Second)
+	for strings.HasPrefix(readState(), "T") && time.Now().Before(deadline) {
+		time.Sleep(20 * time.Millisecond)
+	}
+	if got := readState(); strings.HasPrefix(got, "T") {
+		t.Fatalf("resumed helper state = %q, want running", got)
+	}
+}
+
+func TestWebSurfaceLivePreservesStill(t *testing.T) {
+	w := newWallSurface()
+	w.showWeb("/still.png", "Cover")
+	def := w.snapshot().Default
+	if def.Live || !def.web || def.Path != "/still.png" {
+		t.Fatalf("web still entry = %+v", def)
+	}
+	w.setWebLive([]string{"DP-1"}, true)
+	out, ok := w.snapshot().Outputs["DP-1"]
+	if !ok || !out.Live || out.Path != "/still.png" || out.Revision != def.Revision {
+		t.Fatalf("live override = %+v ok=%v", out, ok)
+	}
+	w.setWebLive([]string{"DP-1"}, false)
+	if out := w.snapshot().Outputs["DP-1"]; out.Live || out.Revision != def.Revision {
+		t.Fatalf("still override after LOST = %+v", out)
+	}
+	w.show("/other.png", "Cover", nil, false, false, videoClip{})
+	w.setWebLive([]string{"DP-1"}, true)
+	if w.snapshot().Default.Live {
+		t.Fatal("setWebLive changed a non-web frame")
 	}
 }

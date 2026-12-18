@@ -181,16 +181,26 @@ func (d *daemon) driveWE(weID, itemDir string, outputs []string, mute map[string
 		if d.web == nil {
 			return fmt.Errorf("web wallpaper renderer is unavailable")
 		}
-		if err := d.web.Show(weID, root, entry, outputs, propsJSON, fit); err != nil {
+		targets, viewChanged, err := d.web.Show(weID, root, entry, outputs, propsJSON, fit)
+		if err != nil {
 			return err
 		}
 		d.beginPaint(outputs, "we:"+weID)
-		still := d.weStill(weID, itemDir)
-		if len(outputs) == 0 || contains(outputs, "*") {
-			d.surface.showWeb(still, fit)
-		} else {
-			for _, out := range outputs {
-				d.surface.showOutputWeb(out, still, fit)
+		if viewChanged || len(targets) == 0 {
+			still := d.weStill(weID, itemDir)
+			if len(outputs) == 0 || contains(outputs, "*") {
+				d.surface.showWeb(still, fit)
+			} else {
+				for _, out := range outputs {
+					d.surface.showOutputWeb(out, still, fit)
+				}
+			}
+			// A property-only update keeps its live views; a fresh wildcard
+			// apply clears overrides, so restore any target that was already ready.
+			for _, out := range targets {
+				if d.web.outputLive(out) {
+					d.surface.setWebLive([]string{out}, true)
+				}
 			}
 		}
 		return nil

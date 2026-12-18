@@ -22,7 +22,7 @@ const (
 // to every helper as `A<json>` lines, matching Wallpaper Engine's
 // wallpaperRegisterAudioListener(128-float array) contract.
 func (m *webManager) ensureAudioLocked() {
-	if m.audioCancel != nil || m.helper == nil || len(m.slots) == 0 {
+	if m.paused || m.audioCancel != nil || m.helper == nil || len(m.slots) == 0 {
 		return
 	}
 	ctx, cancel := context.WithCancel(context.Background())
