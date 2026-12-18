@@ -6,6 +6,7 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
+	"slices"
 	"strings"
 	"syscall"
 	"time"
@@ -52,13 +53,31 @@ var (
 			return units
 		}
 		for _, unit := range units {
-			// The bridge is opt-in and has no later doctor check to start it.
-			// Resetting a failed unit alone leaves wallpaper clients disconnected.
-			if unit == "ryoku-palette-bridge.service" &&
-				(devService([]string{"--user", "is-enabled", unit}) == host.ExitOK ||
-					devService([]string{"--user", "is-active", unit}) == host.ExitOK) {
-				if devService([]string{"--user", "restart", unit}) != host.ExitOK {
+			switch unit {
+			case legacyAppUnit, legacyProwlUnit:
+				// A retired unit has no packaged replacement to restart into.
+				if devService([]string{"--user", "is-active", unit}) == host.ExitOK &&
+					devService([]string{"--user", "stop", unit}) != host.ExitOK {
 					return []string{unit}
+				}
+			case "ryoku-palette-bridge.service":
+				// The bridge is opt-in and has no later doctor check to start it.
+				// Resetting a failed unit alone leaves wallpaper clients disconnected.
+				if devService([]string{"--user", "is-enabled", unit}) == host.ExitOK ||
+					devService([]string{"--user", "is-active", unit}) == host.ExitOK {
+					if devService([]string{"--user", "restart", unit}) != host.ExitOK {
+						return []string{unit}
+					}
+				}
+			default:
+				// A unit still running the cleared home binary keeps that deleted
+				// inode alive until restarted. Refresh the active ones now so the
+				// packaged executable takes over without a relogin; inactive ones
+				// start from the healed unit next time.
+				if devService([]string{"--user", "is-active", unit}) == host.ExitOK {
+					if devService([]string{"--user", "restart", unit}) != host.ExitOK {
+						return []string{unit}
+					}
 				}
 			}
 		}
@@ -129,8 +148,12 @@ func reconcileDevResidue(checkOnly bool) recResult {
 	}
 	units, failed := l.applyDevUnits(heals)
 	kept = append(kept, failed...)
-	if len(units) > 0 {
-		kept = append(kept, reloadDevUnits(units)...)
+	restart := units
+	if slices.Contains(residue, filepath.Join(l.dataHome, "ryogami", "shell.qml")) && !slices.Contains(restart, ryogamiUserUnit) {
+		restart = append(restart, ryogamiUserUnit)
+	}
+	if len(restart) > 0 {
+		kept = append(kept, reloadDevUnits(restart)...)
 	}
 	var retireErr error
 	if retire {
@@ -317,12 +340,14 @@ type residueLayout struct {
 // ships: the home copy outranks the packaged one, so it goes.
 func (l residueLayout) planResidue(twin func(string) bool) []string {
 	var residue []string
-	// The QML modules come first on the session's import path and the catalog
-	// first in every surface's i18n lookup.
+	// The QML modules come first on the session's import path, the catalog
+	// first in every surface's i18n lookup, and the dev deploy's picker entry
+	// in the data home outranks the packaged /usr/share/ryogami copy.
 	for _, t := range [][2]string{
 		{filepath.Join(l.qmlDir, "Ryoku"), "usr/lib/qt6/qml/Ryoku"},
 		{filepath.Join(l.qmlDir, "Lithic"), "usr/lib/qt6/qml/Lithic"},
 		{filepath.Join(l.dataHome, "ryoku", "i18n"), "usr/share/ryoku/i18n"},
+		{filepath.Join(l.dataHome, "ryogami", "shell.qml"), "usr/share/ryogami/shell.qml"},
 	} {
 		if sys.Exists(t[0]) && sys.Exists(filepath.Join(l.usrRoot, t[1])) {
 			residue = append(residue, t[0])

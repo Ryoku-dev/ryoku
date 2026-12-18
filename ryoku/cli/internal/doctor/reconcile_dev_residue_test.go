@@ -234,7 +234,7 @@ func TestDevUnitsHomeSpecifierPreservesUnrelatedUnits(t *testing.T) {
 	}
 }
 
-func TestReloadDevUnitsRestartsOnlyOptedInPaletteBridge(t *testing.T) {
+func TestReloadDevUnitsRestartsActiveAndOptedInPaletteBridge(t *testing.T) {
 	for _, state := range []string{"enabled", "active", "disabled"} {
 		t.Run(state, func(t *testing.T) {
 			old := devService
@@ -257,13 +257,40 @@ func TestReloadDevUnitsRestartsOnlyOptedInPaletteBridge(t *testing.T) {
 			}
 			reloadDevUnits([]string{"ryoku-shell.service", "ryoku-palette-bridge.service"})
 			var want []string
-			if state != "disabled" {
+			switch state {
+			case "enabled":
 				want = []string{"ryoku-palette-bridge.service"}
+			case "active":
+				want = []string{"ryoku-shell.service", "ryoku-palette-bridge.service"}
 			}
 			if !reflect.DeepEqual(restarted, want) {
 				t.Fatalf("restarted = %v, want %v", restarted, want)
 			}
 		})
+	}
+}
+
+func TestReloadDevUnitsStopsRetiredLegacyUnits(t *testing.T) {
+	old := devService
+	t.Cleanup(func() { devService = old })
+	var calls [][]string
+	devService = func(args []string) int {
+		calls = append(calls, append([]string(nil), args...))
+		return 0
+	}
+	if failed := reloadDevUnits([]string{legacyAppUnit, legacyProwlUnit}); len(failed) != 0 {
+		t.Fatalf("failed = %v, want no failure", failed)
+	}
+	want := [][]string{
+		{"--user", "daemon-reload"},
+		{"--user", "reset-failed", legacyAppUnit, legacyProwlUnit},
+		{"--user", "is-active", legacyAppUnit},
+		{"--user", "stop", legacyAppUnit},
+		{"--user", "is-active", legacyProwlUnit},
+		{"--user", "stop", legacyProwlUnit},
+	}
+	if !reflect.DeepEqual(calls, want) {
+		t.Fatalf("service calls = %v, want %v", calls, want)
 	}
 }
 
@@ -344,14 +371,20 @@ func TestReloadDevUnitsUsesUserServiceSeam(t *testing.T) {
 	t.Cleanup(func() { devService = old })
 
 	reloadDevUnits([]string{"ryoku-shell.service"})
-	if len(calls) != 2 {
-		t.Fatalf("service calls = %v, want daemon-reload and reset-failed", calls)
+	if len(calls) != 4 {
+		t.Fatalf("service calls = %v, want daemon-reload, reset-failed, is-active and restart", calls)
 	}
 	if len(calls[0]) != 2 || calls[0][0] != "--user" || calls[0][1] != "daemon-reload" {
 		t.Fatalf("daemon reload = %v, want user service seam", calls[0])
 	}
 	if len(calls[1]) != 3 || calls[1][0] != "--user" || calls[1][1] != "reset-failed" || calls[1][2] != "ryoku-shell.service" {
 		t.Fatalf("reset failed = %v, want user service seam", calls[1])
+	}
+	if len(calls[2]) != 3 || calls[2][0] != "--user" || calls[2][1] != "is-active" || calls[2][2] != "ryoku-shell.service" {
+		t.Fatalf("is-active = %v, want user service seam", calls[2])
+	}
+	if len(calls[3]) != 3 || calls[3][0] != "--user" || calls[3][1] != "restart" || calls[3][2] != "ryoku-shell.service" {
+		t.Fatalf("restart = %v, want user service seam", calls[3])
 	}
 }
 
@@ -360,22 +393,25 @@ func TestReloadDevUnitsUsesUserServiceSeam(t *testing.T) {
 // packaged copy, so each goes with the rest of the residue.
 func TestDevResidueClearsEveryHomeCopyWithAPackagedTwin(t *testing.T) {
 	l := residueFixture(t)
-	for _, p := range []string{"usr/lib/qt6/qml/Ryoku/Ui/qmldir", "usr/lib/qt6/qml/Lithic/qmldir", "usr/share/ryoku/i18n/langs.json"} {
+	for _, p := range []string{"usr/lib/qt6/qml/Ryoku/Ui/qmldir", "usr/lib/qt6/qml/Lithic/qmldir", "usr/share/ryoku/i18n/langs.json", "usr/share/ryogami/shell.qml"} {
 		writeFile(t, filepath.Join(l.usrRoot, p), "")
 	}
 	ryoku := filepath.Join(l.qmlDir, "Ryoku")
 	lithic := filepath.Join(l.qmlDir, "Lithic")
 	i18n := filepath.Join(l.dataHome, "ryoku", "i18n")
+	ryogamiEntry := filepath.Join(l.dataHome, "ryogami", "shell.qml")
 	writeFile(t, filepath.Join(ryoku, "Ui", "qmldir"), "")
 	writeFile(t, filepath.Join(lithic, "qmldir"), "")
 	writeFile(t, filepath.Join(i18n, "langs.json"), "")
+	writeFile(t, ryogamiEntry, "import Quickshell\nimport Ryoku.Ryogami\n")
+	writeFile(t, filepath.Join(l.dataHome, "ryogami", "trash", "wallpaper.png"), "keep")
 	writeFile(t, filepath.Join(l.localBin, "ryoport"), "")
 	if err := os.Symlink("ryoport", filepath.Join(l.localBin, "ryossh")); err != nil {
 		t.Fatal(err)
 	}
 	twin := func(name string) bool { return name == "ryoport" || name == "ryossh" }
 
-	want := []string{ryoku, lithic, i18n, filepath.Join(l.localBin, "ryoport"), filepath.Join(l.localBin, "ryossh")}
+	want := []string{ryoku, lithic, i18n, ryogamiEntry, filepath.Join(l.localBin, "ryoport"), filepath.Join(l.localBin, "ryossh")}
 	if got := l.planResidue(twin); !reflect.DeepEqual(got, want) {
 		t.Fatalf("residue = %v, want %v", got, want)
 	}
