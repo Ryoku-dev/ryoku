@@ -7,7 +7,29 @@ import (
 	"strings"
 	"testing"
 	"time"
+
+	wm "ryoku-wm"
 )
+
+func TestOutputLaunchInfoKeepsLogicalDimensions(t *testing.T) {
+	prev := outputs
+	outputs = &outputCache{
+		outs: []wm.Output{{
+			Name: "DP-1", X: -1600, Y: 0, Width: 1600, Height: 900,
+			Scale: 1.2, Model: "KG272 S",
+		}},
+		probed: true,
+	}
+	t.Cleanup(func() { outputs = prev })
+
+	x, y, width, height, scale, model := outputLaunchInfo("DP-1")
+	if x != -1600 || y != 0 || width != 1600 || height != 900 {
+		t.Fatalf("launch rect = %d,%d %dx%d, want -1600,0 1600x900", x, y, width, height)
+	}
+	if scale != 1.2 || model != "KG272 S" {
+		t.Fatalf("scale=%v model=%q", scale, model)
+	}
+}
 
 func TestWebPayloadMergesOverridesAndFps(t *testing.T) {
 	d := newSettingsDaemon(t)

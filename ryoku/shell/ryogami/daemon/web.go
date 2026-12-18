@@ -4,7 +4,6 @@ import (
 	"context"
 	"fmt"
 	"io"
-	"math"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -126,10 +125,10 @@ func (w *webManager) logPath() string {
 	return managedLogPath("web")
 }
 
-// outputLaunchInfo converts the compositor's physical output rect into GDK's
-// logical monitor rect, carries the physical/logical scale so the page's
-// devicePixelRatio can match the output instead of GTK's rounded integer scale,
-// and carries the EDID model for exact monitor selection.
+// outputLaunchInfo carries GDK's logical monitor rect from the compositor
+// state (Output.Width and Height are already logical), the physical/logical
+// scale for the page's devicePixelRatio instead of GTK's rounded integer scale,
+// and the EDID model for exact monitor selection.
 func outputLaunchInfo(name string) (x, y, width, height int, scale float64, model string) {
 	for _, o := range outputs.list() {
 		if o.Name != name {
@@ -139,12 +138,7 @@ func outputLaunchInfo(name string) (x, y, width, height int, scale float64, mode
 		if scale <= 0 {
 			scale = 1
 		}
-		w := int(math.Round(float64(o.Width) / scale))
-		h := int(math.Round(float64(o.Height) / scale))
-		if w <= 0 || h <= 0 {
-			w, h = o.Width, o.Height
-		}
-		return o.X, o.Y, w, h, scale, o.Model
+		return o.X, o.Y, o.Width, o.Height, scale, o.Model
 	}
 	return -1, -1, -1, -1, 0, ""
 }
