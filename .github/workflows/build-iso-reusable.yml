@@ -230,6 +230,8 @@ jobs:
               # fast. the go/cmake/ninja/qt6 set installed just above is exactly
               # what iso-stage-check.sh probes for, so it runs (never skips) here.
               bash ../tests/iso-stage-check.sh
+              # the installer GUI, on the Qt this container just installed
+              bash /repo/tests/shinkigen-formats-picker.sh
               ./build.sh
               # the prebuilt Arch system the online installer downloads
               # (ryoku-image-fetch), from the same repositories, [ryoku] verified.

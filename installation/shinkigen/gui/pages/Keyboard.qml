@@ -416,7 +416,10 @@ Item {
                 label: T.tr("Formats")
                 labelSide: "none"
             }
+            // an exclusive grab, so the hidden Picker underneath does not toggle the
+            // menu shut on the same click (#1160)
             TapHandler {
+                gesturePolicy: TapHandler.ReleaseWithinBounds
                 onTapped: picker.opened ? picker.close() : picker.open()
             }
 
