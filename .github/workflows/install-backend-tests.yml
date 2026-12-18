@@ -38,6 +38,7 @@ on:
       - 'tests/install-resize.sh'
       - 'tests/install-windows-faststartup.sh'
       - 'tests/install-partition-whole.sh'
+      - 'tests/install-format-busy.sh'
       - 'tests/install-largest-free.sh'
       - 'tests/install-preflight.sh'
       - 'tests/install-clock-skew.sh'
@@ -105,6 +106,7 @@ on:
       - 'tests/install-resize.sh'
       - 'tests/install-windows-faststartup.sh'
       - 'tests/install-partition-whole.sh'
+      - 'tests/install-format-busy.sh'
       - 'tests/install-largest-free.sh'
       - 'tests/install-preflight.sh'
       - 'tests/install-clock-skew.sh'
@@ -176,6 +178,10 @@ jobs:
       - name: Whole-disk wipe guard and partitioning plan
         shell: bash
         run: bash tests/install-partition-whole.sh
+
+      - name: Format retries a partition udev still holds
+        shell: bash
+        run: bash tests/install-format-busy.sh
 
       - name: Largest free-space sizing
         shell: bash
