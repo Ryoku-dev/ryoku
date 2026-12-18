@@ -1106,6 +1106,13 @@ func updateStage2(pre string, withSystem bool) (err error) {
 			return err
 		}
 		onAbort("generation-guard", func() { _ = runPowerHelper("ryoku-power-cutover", "generation-guard-stop") })
+		// onAbort runs only on a signal stop. An ordinary failure below would
+		// leave the guard holding both lockscreen locks, so release it here too.
+		defer func() {
+			if err != nil {
+				_ = runPowerHelper("ryoku-power-cutover", "generation-guard-stop")
+			}
+		}()
 	}
 	// stop the shell first: a live quickshell would hot-reload the half-copied
 	// tree mid-swap, re-instantiating the new QML against whatever plugin .so
