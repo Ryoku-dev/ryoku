@@ -190,3 +190,73 @@ func TestWebManagerSharesHelperAndRoutesOutputs(t *testing.T) {
 		t.Fatalf("after removing last output: slots=%d helperGone=%v", remaining, helperGone)
 	}
 }
+
+func TestWebRespawnSurvivesPartialStop(t *testing.T) {
+	dir := t.TempDir()
+	logPath := filepath.Join(dir, "helper.log")
+	script := filepath.Join(dir, "fake-web")
+	if err := os.WriteFile(script, []byte("#!/bin/sh\nexec /bin/cat >> \"$FAKE_WEB_LOG\"\n"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv("FAKE_WEB_LOG", logPath)
+	t.Setenv("PATH", dir)
+
+	m := newWebManager()
+	m.bin = script
+	m.reap = false
+	defer m.Stop()
+
+	waitFor := func(cond func() bool, what string) {
+		t.Helper()
+		deadline := time.Now().Add(4 * time.Second)
+		for time.Now().Before(deadline) {
+			if cond() {
+				return
+			}
+			time.Sleep(20 * time.Millisecond)
+		}
+		t.Fatalf("timed out waiting for %s", what)
+	}
+	countLog := func(sub string) int {
+		b, _ := os.ReadFile(logPath)
+		return strings.Count(string(b), sub)
+	}
+	props := `{"properties":{},"general":{"fps":60}}`
+	if err := m.Show("3388459280", "/tmp/item", "index.html", []string{"DP-1", "DP-2"}, props, "Cover"); err != nil {
+		t.Fatalf("Show: %v", err)
+	}
+	waitFor(func() bool {
+		return countLog("VDP-1\t") >= 1 && countLog("VDP-2\t") >= 1
+	}, "initial views")
+
+	m.mu.Lock()
+	proc := m.helper.cmd.Process
+	m.mu.Unlock()
+	if err := proc.Kill(); err != nil {
+		t.Fatal(err)
+	}
+	waitFor(func() bool {
+		m.mu.Lock()
+		defer m.mu.Unlock()
+		return m.helper == nil
+	}, "helper exit")
+	// Both a stop for an output with no web view and a real partial stop may
+	// happen during the respawn delay; the surviving slot must still recover.
+	m.StopOutputs([]string{"UNKNOWN"})
+	m.StopOutputs([]string{"DP-1"})
+
+	waitFor(func() bool {
+		return countLog("VDP-2\t") >= 2
+	}, "respawned DP-2 view")
+	m.mu.Lock()
+	_, dp2 := m.slots["DP-2"]
+	_, dp1 := m.slots["DP-1"]
+	helperUp := m.helper != nil
+	m.mu.Unlock()
+	if !dp2 || dp1 || !helperUp {
+		t.Fatalf("after respawn: dp2=%v dp1=%v helper=%v", dp2, dp1, helperUp)
+	}
+	if got := countLog("VDP-1\t"); got != 1 {
+		t.Fatalf("removed DP-1 was recreated on respawn: %d V lines", got)
+	}
+}

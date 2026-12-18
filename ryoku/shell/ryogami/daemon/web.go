@@ -33,7 +33,6 @@ type webHelper struct {
 	stdin     io.WriteCloser
 	out       chan string
 	closeOnce sync.Once
-	gen       int64
 }
 
 func (h *webHelper) startWriter() {
@@ -86,7 +85,6 @@ func (h *webHelper) closeInput() {
 // window inside that host.
 type webManager struct {
 	mu          sync.Mutex
-	gen         int64
 	helper      *webHelper
 	slots       map[string]*webSlot
 	deaths      int
@@ -206,7 +204,7 @@ func propsCommand(output, propsJSON string) string {
 	return "P" + output + "\t" + propsJSON
 }
 
-func (m *webManager) spawnHelperLocked(gen int64) *webHelper {
+func (m *webManager) spawnHelperLocked() *webHelper {
 	cmd := exec.Command(m.bin)
 	cmd.SysProcAttr = &syscall.SysProcAttr{Setpgid: true, Pdeathsig: syscall.SIGTERM}
 	logPath := m.logPath()
@@ -236,7 +234,7 @@ func (m *webManager) spawnHelperLocked(gen int64) *webHelper {
 	if logFile != nil {
 		_ = logFile.Close()
 	}
-	h := &webHelper{cmd: cmd, stdin: stdin, gen: gen}
+	h := &webHelper{cmd: cmd, stdin: stdin}
 	h.startWriter()
 	if m.paused {
 		_ = syscall.Kill(-cmd.Process.Pid, syscall.SIGSTOP)
@@ -267,11 +265,11 @@ func (m *webManager) sendAllSlotsLocked(h *webHelper) bool {
 	return true
 }
 
-func (m *webManager) startHelperLocked(gen int64) error {
+func (m *webManager) startHelperLocked() error {
 	if len(m.slots) == 0 {
 		return nil
 	}
-	h := m.spawnHelperLocked(gen)
+	h := m.spawnHelperLocked()
 	if h == nil {
 		return fmt.Errorf("%s could not start", webDaemon)
 	}
@@ -296,22 +294,20 @@ func (m *webManager) killHelperLocked(h *webHelper) {
 	}
 }
 
-func (m *webManager) restartHelperLocked(gen int64) error {
+func (m *webManager) restartHelperLocked() error {
 	if h := m.helper; h != nil {
 		m.helper = nil
 		m.killHelperLocked(h)
 	}
 	m.stopAudioLocked()
-	return m.startHelperLocked(gen)
+	return m.startHelperLocked()
 }
 
 func (m *webManager) watch(h *webHelper) {
 	err := h.cmd.Wait()
 	m.mu.Lock()
 	tracked := m.helper == h
-	var gen int64
 	if tracked {
-		gen = h.gen
 		m.helper = nil
 		m.stopAudioLocked()
 	}
@@ -321,10 +317,10 @@ func (m *webManager) watch(h *webHelper) {
 		return
 	}
 	fmt.Fprintf(os.Stderr, "ryogami: %s exited unexpectedly: %v\n", webDaemon, err)
-	m.respawn(gen)
+	m.respawn()
 }
 
-func (m *webManager) respawn(gen int64) {
+func (m *webManager) respawn() {
 	m.mu.Lock()
 	now := time.Now()
 	if now.Sub(m.deathAt) > time.Minute {
@@ -349,10 +345,10 @@ func (m *webManager) respawn(gen int64) {
 	time.Sleep(delay)
 	m.mu.Lock()
 	defer m.mu.Unlock()
-	if m.gen != gen || m.helper != nil || len(m.slots) == 0 {
+	if m.helper != nil || len(m.slots) == 0 {
 		return
 	}
-	if err := m.startHelperLocked(gen); err != nil {
+	if err := m.startHelperLocked(); err != nil {
 		fmt.Fprintf(os.Stderr, "ryogami: respawn %s: %v\n", webDaemon, err)
 	}
 }
@@ -369,8 +365,6 @@ func (m *webManager) Show(weID, itemDir, entry string, outputs []string, propsJS
 	if strings.TrimSpace(propsJSON) == "" {
 		propsJSON = `{"properties":{},"general":{}}`
 	}
-	m.gen++
-	gen := m.gen
 	m.deaths = 0
 	m.deathAt = time.Time{}
 
@@ -411,19 +405,18 @@ func (m *webManager) Show(weID, itemDir, entry string, outputs []string, propsJS
 		return nil
 	}
 	if m.helper == nil {
-		return m.startHelperLocked(gen)
+		return m.startHelperLocked()
 	}
-	m.helper.gen = gen
 	for _, change := range changes {
 		slot := m.slots[change.output]
 		if change.viewChanged {
 			if !m.helper.enqueue(slot.viewCmd, true) {
-				return m.restartHelperLocked(gen)
+				return m.restartHelperLocked()
 			}
 		}
 		if change.propsChanged {
 			if !m.helper.enqueue(propsCommand(change.output, slot.props), true) {
-				return m.restartHelperLocked(gen)
+				return m.restartHelperLocked()
 			}
 		}
 	}
@@ -435,8 +428,6 @@ func (m *webManager) Show(weID, itemDir, entry string, outputs []string, propsJS
 func (m *webManager) StopOutputs(want []string) {
 	all := len(want) == 0 || contains(want, "*")
 	m.mu.Lock()
-	m.gen++
-	gen := m.gen
 	if all {
 		m.slots = map[string]*webSlot{}
 		h := m.helper
@@ -456,6 +447,10 @@ func (m *webManager) StopOutputs(want []string) {
 			removed = append(removed, output)
 		}
 	}
+	if len(removed) == 0 {
+		m.mu.Unlock()
+		return
+	}
 	if len(m.slots) == 0 {
 		h := m.helper
 		m.helper = nil
@@ -467,13 +462,14 @@ func (m *webManager) StopOutputs(want []string) {
 		return
 	}
 	if m.helper == nil {
+		// A respawn may already be waiting for the surviving slots; it will start
+		// the helper with the reduced slot set.
 		m.mu.Unlock()
 		return
 	}
-	m.helper.gen = gen
 	for _, output := range removed {
 		if !m.helper.enqueue("R"+output, true) {
-			if err := m.restartHelperLocked(gen); err != nil {
+			if err := m.restartHelperLocked(); err != nil {
 				fmt.Fprintf(os.Stderr, "ryogami: restart %s: %v\n", webDaemon, err)
 			}
 			m.mu.Unlock()
@@ -528,7 +524,6 @@ func (m *webManager) reapOrphans() {
 // Stop kills the helper and any orphan from an earlier daemon instance.
 func (m *webManager) Stop() {
 	m.mu.Lock()
-	m.gen++
 	m.slots = map[string]*webSlot{}
 	h := m.helper
 	m.helper = nil
