@@ -87,7 +87,7 @@ def install(args, pin, log):
         vm.fail(child, "the installer used a different version")
     print("install-vm-nixos: installed", flush=True)
     if args.memory < 8192:
-        require(child, "store spilled to the disk and the space given back",
+        require(child, "store on the disk and the space given back",
                 "! lsblk -nro PARTLABEL /dev/vda | grep -qx ryoku-nix-scratch")
         if "scratch partition at the end" not in output:
             vm.fail(child, "the installer did not use the disk for its store")
@@ -137,7 +137,7 @@ def main():
     parser.add_argument("--timeout", type=int, default=2 * 3600, help="install timeout in seconds")
     parser.add_argument("--boot-timeout", type=int, default=600)
     parser.add_argument("--low-memory", action="store_true",
-                        help="6 GiB of memory and a 60 GiB disk: the store spills to the disk")
+                        help="6 GiB of memory and a 60 GiB disk: the store goes on the disk")
     args = parser.parse_args()
     args.memory = 6144 if args.low_memory else MEMORY
     if not vm.OVMF_CODE or not vm.OVMF_VARS:

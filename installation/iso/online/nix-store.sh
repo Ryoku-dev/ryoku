@@ -1,8 +1,7 @@
 #!/usr/bin/env bash
 # Archiso limits its writable root to half of RAM. Use a new compressed
 # memory device in the installer's private mount namespace for Nix's
-# pre-erase evaluation. Never reuse a disk or an existing swap device; the
-# one exception is the scratch partition nix-disk.sh just created.
+# pre-erase evaluation. Never reuse a disk or an existing swap device.
 
 nix_store_close() {
   local rc=$?
@@ -17,7 +16,7 @@ nix_store_close() {
 }
 
 nix_store_open() {
-  local available=$1 backing=${2:-} device number
+  local available=$1 device number
   [[ ! -L /nix && ! -L /mnt ]] &&
     awk '$5 ~ /^\/(nix|mnt)(\/|$)/ {exit 1}' /proc/self/mountinfo ||
     fail 'An existing mount or link is using /nix or /mnt. Restart the live image.'
@@ -31,9 +30,6 @@ nix_store_open() {
   number=$(stat -c '%Hr:%Lr' "$device")
   [[ -b $device && ! -L $device && /sys/dev/block/$number -ef /sys/devices/virtual/block/zram$nix_index ]] ||
     fail 'The new compressed memory device could not be verified.'
-  # Must be set before the size. Pages only move there when nix-disk.sh asks.
-  [[ -z $backing ]] || printf '%s\n' "$backing" >"/sys/block/zram$nix_index/backing_dev" ||
-    fail 'Could not attach the scratch partition to compressed memory.'
   zramctl -a zstd -s 12G "$device"
   # Leave memory for evaluating the flake, the live desktop and the kernel.
   printf '%s\n' "$(((available - 2 * 1024 * 1024) * 1024))" >"/sys/block/zram$nix_index/mem_limit"

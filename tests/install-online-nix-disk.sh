@@ -12,7 +12,7 @@ trap 'rm -rf "$work"' EXIT
 mkdir "$work/bin"
 log=$work/log
 export LOG=$log FIX_MOUNTS='' FIX_TYPES=$'disk\npart' FIX_OFFLINE=0
-for name in wipefs partprobe udevadm mount umount btrfs; do
+for name in wipefs partprobe udevadm mount umount btrfs mountpoint losetup; do
   printf '#!/usr/bin/env bash\necho "%s $*" >>"$LOG"\n' "$name" >"$work/bin/$name"
 done
 cat >"$work/bin/curl" <<'SH'
@@ -45,9 +45,7 @@ run() {
   bash -c '
     set -euo pipefail
     fail() { printf "NixOS: %s\n" "$*" >&2; exit 1; }
-    nix_store_close() { echo "store closed" >>"$LOG"; }
     source installation/iso/online/nix-disk.sh
-    nix_index=999999
     '"$1"
 }
 reject() {
@@ -60,8 +58,8 @@ reject() {
 gib=1073741824
 
 export RYOKU_DISK=$work/disk
-truncate -s $((52 * gib)) "$RYOKU_DISK"
-reject 'nix_disk_partition $((6 * 1048576))' 'at least 53 GiB'
+truncate -s $((56 * gib)) "$RYOKU_DISK"
+reject 'nix_disk_partition $((6 * 1048576))' 'at least 57 GiB'
 truncate -s $((64 * gib)) "$RYOKU_DISK"
 reject 'nix_disk_partition $((3 * 1048576))' '4 GiB of free memory'
 FIX_MOUNTS=/run/media reject 'nix_disk_partition $((6 * 1048576))' 'in use'
@@ -78,7 +76,7 @@ part() { jq -r ".partitiontable.partitions[$1].$2" <<<"$table"; }
 [[ $(part 1 type) == 0FC63DAF-8483-4772-8E79-3D69D8477DE4 && $(part 1 start) == $((1025 * 2048)) ]]
 (($(part 1 size) * 512 >= 40 * gib))
 [[ $(part 2 name) == ryoku-nix-scratch ]]
-(($(part 2 size) * 512 > 11 * gib && $(part 2 start) == $(part 1 start) + $(part 1 size)))
+(($(part 2 size) * 512 > 15 * gib && $(part 2 start) == $(part 1 start) + $(part 1 size)))
 grep -qx "wipefs -aq ${RYOKU_DISK}p3" "$log"
 
 # Manual mode replaces --confirm-disk and keeps everything else.
@@ -107,11 +105,12 @@ format" ]] || { printf '%s\n' "$out" >&2; exit 1; }
 # After the install the scratch partition is gone and root reaches the end,
 # and only then does the installer report completion.
 : >"$log"
-out=$(run 'nix_disk=$RYOKU_DISK; sleep 60 & nix_disk_flusher=$!; nix_disk_finish')
+out=$(run 'nix_disk=$RYOKU_DISK nix_disk_loop=/dev/loop7; nix_disk_finish')
 [[ ${out##*$'\n'} == @@RYOKU_DONE ]]
 table=$(sfdisk -J "$RYOKU_DISK")
 [[ $(jq '.partitiontable.partitions | length' <<<"$table") == 2 ]]
 (($(part 1 start) + $(part 1 size) >= 64 * gib / 512 - 2048))
 grep -q "^btrfs filesystem resize max " "$log"
-grep -qx 'store closed' "$log"
+grep -qx 'umount /nix' "$log"
+grep -qx 'losetup -d /dev/loop7' "$log"
 echo 'install-online-nix-disk: ok'

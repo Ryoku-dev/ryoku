@@ -1,19 +1,19 @@
 #!/usr/bin/env bash
-# Sourced by nixos.sh after nix-store.sh, which sets nix_index.
-# shellcheck disable=SC2154,SC2034
 # For computers with too little free memory to hold Nix's store in
-# compressed memory alone (nix-store.sh). The store stays on a compressed
-# memory device, but older pages move to a scratch partition at the end of
-# the chosen disk. When the install succeeds, that partition is removed and
-# the root partition grows over it.
+# compressed memory (nix-store.sh). The store goes on a scratch partition at
+# the end of the chosen disk instead. When the install succeeds, that
+# partition is removed and the root partition grows over it.
 #
-# The native installer refuses a disk with anything mounted on it and only
-# formats the partitions it is given in manual mode. Memory writeback mounts
-# nothing, so its checks stay unchanged. The disk is partitioned here, before
-# the native installer's own checks, so a failure after this point leaves
-# the disk erased: the person already confirmed that.
+# The native installer refuses a disk with a mounted partition and only
+# formats the partitions it is given in manual mode. The store is mounted
+# from a loop device over the scratch partition, so no partition of the disk
+# is mounted and its checks stay unchanged. (zram writeback to the partition
+# could not keep up with downloads: writes failed at zram's memory limit.)
+# The disk is partitioned here, before the native installer's own checks, so
+# a failure after this point leaves the disk erased: the person already
+# confirmed that.
 
-nix_disk_scratch_gib=12
+nix_disk_scratch_gib=16
 
 nix_disk_part() {
   lsblk -nrpo NAME,PARTN "$nix_disk" | awk -v n="$1" '$2 == n {print $1; exit}'
@@ -63,28 +63,36 @@ nix_disk_partition() {
   udevadm settle
 }
 
-# Attach the scratch partition to the store device and keep moving pages
-# that were not touched in the last two seconds out to it.
 nix_disk_open() {
+  local part
+  [[ ! -L /nix && ! -L /mnt ]] &&
+    awk '$5 ~ /^\/(nix|mnt)(\/|$)/ {exit 1}' /proc/self/mountinfo ||
+    fail 'An existing mount or link is using /nix or /mnt. Restart the live image.'
   nix_disk_partition "$1"
-  nix_store_open "$1" "$(nix_disk_part 3)"
+  part=$(nix_disk_part 3)
+  nix_disk_loop=$(losetup -f --show "$part") || fail 'Could not open the scratch partition.'
   trap nix_disk_close EXIT
-  (
-    while sleep 2; do
-      echo all >"/sys/block/zram$nix_index/idle" || :
-      echo idle >"/sys/block/zram$nix_index/writeback" || :
-    done
-  ) >/dev/null 2>&1 &
-  nix_disk_flusher=$!
+  mkfs.ext4 -q -m 0 -O ^has_journal "$nix_disk_loop"
+  mkdir -p /nix
+  mount -o noatime "$nix_disk_loop" /nix
+  # The native disk-space check copies derivations into a second store
+  # under mktemp. Keep that copy off the live system's in-memory /tmp.
+  install -d -m0700 /nix/.work
+  export TMPDIR=/nix/.work XDG_CACHE_HOME=/nix/.cache
   # The completion event waits until the scratch partition is gone.
+  # shellcheck disable=SC2034 # read by nixos.sh
   nix_hold_done='/^@@RYOKU_DONE$/d'
 }
 
+# Unmount the store and let go of the scratch partition. Fails if the store
+# is still busy.
 nix_disk_close() {
   local rc=$?
-  kill "$nix_disk_flusher" 2>/dev/null || :
-  wait "$nix_disk_flusher" 2>/dev/null || :
-  nix_store_close || :
+  if mountpoint -q /nix && ! umount /nix; then
+    echo 'NixOS: the temporary store on the disk is still busy.' >&2
+    return 1
+  fi
+  losetup -d "$nix_disk_loop" || return 1
   return "$rc"
 }
 
@@ -109,9 +117,8 @@ nix_disk_args() {
 nix_disk_finish() {
   local root mnt=''
   trap - EXIT
-  nix_disk_close
   root=$(nix_disk_part 2)
-  if [[ ! -e /sys/block/zram$nix_index ]] && mnt=$(mktemp -d) &&
+  if nix_disk_close && mnt=$(mktemp -d /tmp/ryoku-root.XXXXXX) &&
     sfdisk -q --delete "$nix_disk" 3 && sfdisk -q -N 2 "$nix_disk" <<<', +' &&
     udevadm settle && mount -t btrfs "$root" "$mnt" && btrfs filesystem resize max "$mnt"; then
     echo "Gave the scratch partition's space back to $root."

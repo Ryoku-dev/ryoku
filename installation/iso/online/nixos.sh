@@ -92,7 +92,7 @@ else
   if ((available >= 7 * 1024 * 1024)); then
     nix_store_open "$available"
   else
-    # Less memory, such as 8 GB of RAM: part of the store goes to the disk.
+    # Less memory, such as 8 GB of RAM: the store goes on the disk.
     # shellcheck source=installation/iso/online/nix-disk.sh
     source "$RYOKU_REPO/installation/iso/online/nix-disk.sh"
     nix_disk_open "$available"
