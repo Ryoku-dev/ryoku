@@ -65,6 +65,11 @@ func runApply(args []string) error {
 		return err
 	}
 	syncHyprdriveLive(o)
+	// settings.lua no longer loads a plugin turned off, but a copy loaded by
+	// hand outlives the reload.
+	if live() {
+		unloadDisabledPlugins(o)
+	}
 	wm.PublishGreeterNumlock(o.Input.NumlockByDefault)
 	rep := wm.ApplyReport{
 		Provider: wm.ProviderHyprland,

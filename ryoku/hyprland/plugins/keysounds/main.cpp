@@ -211,7 +211,7 @@ APICALL EXPORT PLUGIN_DESCRIPTION_INFO PLUGIN_INIT(HANDLE handle) {
         throw std::runtime_error("[keysounds] version mismatch");
     }
 
-    cfg.enabled = makeShared<Config::Values::CBoolValue>("plugin:keysounds:enabled", "play a sound on every key press", true);
+    cfg.enabled = makeShared<Config::Values::CBoolValue>("plugin:keysounds:enabled", "play a sound on every key press", false);
     cfg.profile = makeShared<Config::Values::CStringValue>("plugin:keysounds:profile", "the sample profile: a directory under $XDG_DATA_HOME/ryoku/keysounds or /usr/share/ryoku/keysounds", DEFAULT_PROFILE);
     cfg.volume  = makeShared<Config::Values::CFloatValue>("plugin:keysounds:volume", "playback volume, 0 to 1", 0.6F, Config::Values::SFloatValueOptions{.min = 0.F, .max = 1.F});
     cfg.release = makeShared<Config::Values::CBoolValue>("plugin:keysounds:release", "also play the key-up sample", true);

@@ -109,31 +109,36 @@ func runPluginPending() error {
 func runPluginSync() error {
 	o := loadStore(desktopStorePath())
 	if live() {
-		loaded := loadedPlugins()
-		for _, d := range bundledPlugins {
-			if pluginEnabled(o, d.ID) {
-				continue
-			}
-			if _, on := loaded[d.Loaded]; on {
-				unloadPluginCopies(d.ID)
-			}
-		}
-		for _, id := range sortedExtraIDs(o.Plugins.Extra) {
-			if o.Plugins.Extra[id].Enabled {
-				continue
-			}
-			name := id
-			if r, ok := readReceipt(id); ok && r.Loaded != "" {
-				name = r.Loaded
-			}
-			if _, on := loaded[name]; on {
-				unloadPluginCopies(id)
-			}
-		}
+		unloadDisabledPlugins(o)
 		loadEnabledPlugins(o)
 		pushEval(genPluginConfig(o))
 	}
 	return printJSON(map[string]bool{"synced": true})
+}
+
+// unloadDisabledPlugins drops every running plugin the store turns off.
+func unloadDisabledPlugins(o Overrides) {
+	loaded := loadedPlugins()
+	for _, d := range bundledPlugins {
+		if pluginEnabled(o, d.ID) {
+			continue
+		}
+		if _, on := loaded[d.Loaded]; on {
+			unloadPluginCopies(d.ID)
+		}
+	}
+	for _, id := range sortedExtraIDs(o.Plugins.Extra) {
+		if o.Plugins.Extra[id].Enabled {
+			continue
+		}
+		name := id
+		if r, ok := readReceipt(id); ok && r.Loaded != "" {
+			name = r.Loaded
+		}
+		if _, on := loaded[name]; on {
+			unloadPluginCopies(id)
+		}
+	}
 }
 
 // printJSON writes v to the buffered stdout, compact, one object per line.

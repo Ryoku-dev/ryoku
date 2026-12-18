@@ -15,7 +15,7 @@ All under `plugin:keysounds:` (Ryoku Settings writes them into `settings.lua` fo
 
 | Key | Type | Default | What it does |
 |---|---|---|---|
-| `enabled` | bool | `true` | play a sound on every key press |
+| `enabled` | bool | `false` | play a sound on every key press; a copy loaded with no settings stays quiet |
 | `profile` | string | `cherry-mx-brown` | which switch you hear (below) |
 | `volume` | float 0..1 | `0.6` | playback volume; the samples are the 1.0 reference |
 | `release` | bool | `true` | also play the key-up sample |

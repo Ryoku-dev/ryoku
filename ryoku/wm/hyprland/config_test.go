@@ -4,6 +4,7 @@ import (
 	"bufio"
 	"bytes"
 	"fmt"
+	"io"
 	"os"
 	"path/filepath"
 	"regexp"
@@ -346,5 +347,48 @@ func TestGenConfigKeepsSecondLayoutVariantSlot(t *testing.T) {
 		if !strings.Contains(cfg, want) {
 			t.Errorf("settings.lua lacks %s\n%s", want, cfg)
 		}
+	}
+}
+
+// A plugin loaded by hand (a rebuild, the login sync) survives a reload, so a
+// Save that turns it off has to unload it or key sounds keep playing (#1148).
+func TestApplyUnloadsAPluginTurnedOff(t *testing.T) {
+	home := t.TempDir()
+	t.Setenv("HOME", home)
+	t.Setenv("XDG_DATA_HOME", filepath.Join(home, "data"))
+	config := filepath.Join(home, "config")
+	t.Setenv("XDG_CONFIG_HOME", config)
+	t.Setenv("RYOKU_GREETER_NUMLOCK_FILE", filepath.Join(home, "greeter-numlock"))
+	so := filepath.Join(home, ".local", "lib", "hyprland", "plugins", "keysounds.so")
+	store := filepath.Join(config, "ryoku", "desktop.json")
+	for _, p := range []string{so, store} {
+		if err := os.MkdirAll(filepath.Dir(p), 0o755); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := os.WriteFile(so, nil, 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(store, []byte(`{}`), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	var unloaded []string
+	defer stubCtl(t, func(args ...string) ([]byte, error) {
+		switch strings.Join(args, " ") {
+		case "plugins list -j":
+			return []byte(`[{"name":"keysounds"}]`), nil
+		case "plugin unload " + so:
+			unloaded = append(unloaded, so)
+		}
+		return nil, nil
+	})()
+	old := stdout
+	stdout = bufio.NewWriter(io.Discard)
+	t.Cleanup(func() { stdout = old })
+	if err := runApply([]string{store}); err != nil {
+		t.Fatal(err)
+	}
+	if len(unloaded) != 1 {
+		t.Fatalf("keysounds turned off but not unloaded: %v", unloaded)
 	}
 }
