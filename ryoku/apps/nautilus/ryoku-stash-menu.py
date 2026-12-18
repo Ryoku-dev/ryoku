@@ -3,6 +3,7 @@
 import json
 import locale
 import os
+import shutil
 import subprocess
 from functools import lru_cache
 from pathlib import Path
@@ -25,9 +26,11 @@ COMPRESSIBLE = (
 )
 
 
-def _scripts_dir():
-    base = os.environ.get("XDG_CONFIG_HOME") or os.path.expanduser("~/.config")
-    return os.path.join(base, "hypr", "scripts")
+# Packages put the stash helpers on PATH, a checkout in ~/.local/bin, which
+# Nautilus's own PATH may lack.
+def _helper(name):
+    local = os.path.expanduser(os.path.join("~/.local/bin", name))
+    return shutil.which(name) or (local if os.path.isfile(local) else None)
 
 
 def _local_paths(files):
@@ -52,7 +55,11 @@ def _spawn(argv, env=None):
 
 # Run one stash helper over each selected path in turn. Sequential so N package
 # installs raise their polkit prompts one at a time instead of all at once.
-def _run_each(script, paths, env=None):
+def _run_each(name, paths, env=None):
+    script = _helper(name)
+    if not script:
+        _spawn(["notify-send", "-a", "Ryoku", "--", _tr("Could not find %1.").replace("%1", name)])
+        return
     _spawn(
         ["bash", "-c", 's="$1"; shift; for f in "$@"; do bash "$s" "$f"; done', "--", script, *paths],
         env=env,
@@ -195,9 +202,9 @@ if not getattr(Nautilus, "_ryoku_stash_menu_registered", False):
         # The deck drops a stash source after installing it (it's a redundant copy
         # by then); a file the user right-clicked is theirs to keep, so hold onto it.
         def _install(self, menu, paths):
-            _run_each(os.path.join(_scripts_dir(), "stash-install.sh"), paths,
+            _run_each("stash-install.sh", paths,
                       env={"RYOKU_STASH_KEEP": "1"})
 
         def _compress(self, menu, paths):
-            _run_each(os.path.join(_scripts_dir(), "stash-compress.sh"), paths)
+            _run_each("stash-compress.sh", paths)
 

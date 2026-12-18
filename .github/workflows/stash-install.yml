@@ -11,12 +11,16 @@ on:
     paths:
       - 'ryoku/shell/scripts/stash-install.sh'
       - 'tests/stash-install.sh'
+      - 'ryoku/apps/nautilus/**'
+      - 'tests/nautilus-stash-menu.sh'
   push:
     branches:
       - main
     paths:
       - 'ryoku/shell/scripts/stash-install.sh'
       - 'tests/stash-install.sh'
+      - 'ryoku/apps/nautilus/**'
+      - 'tests/nautilus-stash-menu.sh'
   workflow_dispatch:
 
 permissions:
@@ -36,3 +40,7 @@ jobs:
       - name: Stash installer dispatch
         shell: bash
         run: bash tests/stash-install.sh
+
+      - name: Nautilus actions find the installed helpers
+        shell: bash
+        run: bash tests/nautilus-stash-menu.sh
