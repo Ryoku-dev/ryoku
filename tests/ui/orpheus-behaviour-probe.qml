@@ -3,6 +3,7 @@ import QtTest
 import Quickshell
 import Lithic
 import "subshells/orpheus/qml/cards" as C
+import "subshells/orpheus/qml/components" as B
 import "subshells/orpheus/qml/kit" as K
 import "subshells/orpheus/qml/launcher" as L
 import "subshells/orpheus/qml/modules" as M
@@ -13,7 +14,8 @@ import "modules/launcher/shared/Singletons" as LS
 // list row covered, Escape closing the card under a text field, Enter running
 // a result of the previous search, a launcher left without its providers, and
 // empty slots for workspaces that live on another screen, and a launcher row
-// that gave no answer to a press in Material.
+// that gave no answer to a press in Material, and a card that slid in from the
+// last card's drop instead of opening under the one clicked.
 ShellRoot {
     FloatingWindow {
         id: window
@@ -57,6 +59,7 @@ ShellRoot {
                 }
             }
             L.Engine { id: engine }
+            B.Body { id: body; prefs: S.Prefs; width: 400; height: 40; visible: false }
             C.TrayCard {
                 id: trayCard
                 scene: QtObject {
@@ -181,12 +184,38 @@ ShellRoot {
                 mouseRelease(lithicTrack, 60, 20);
             }
 
+            // A card opening from closed starts under its own drop; an open card
+            // still slides across to the next one.
+            function test_cardOpensUnderItsDrop() {
+                if (K.Style.still)
+                    skip("motion is reduced, so no card slides at all");
+                body.originW = 40;
+                body.originX = 300;
+                body.cardKey = "wifi";
+                tryCompare(body, "cardAnchor", 320, 2000);
+                body.cardKey = "";
+                tryVerify(() => body.cardProgress <= 0.001, 2000);
+                body.originX = 20;
+                body.cardKey = "sound";
+                compare(body.cardAnchor, 40);
+                tryVerify(() => body.cardProgress >= 0.999, 2000);
+                body.originX = 200;
+                verify(body.cardAnchor < 200);
+                tryCompare(body, "cardAnchor", 220, 2000);
+                body.cardKey = "";
+            }
+
             function test_newerWriteReplacesOlder() {
                 S.Prefs._send("orpheus.probe", 1, "probe");
                 S.Prefs._send("orpheus.probe", 2, "probe");
                 const held = Object.values(S.Prefs._inflight).filter(entry => entry.key === "probe");
                 compare(held.length, 1);
                 compare(held[0].value, 2);
+            }
+
+            function test_logoCanOpenQuickSettings() {
+                compare(S.Prefs.clean("logoAction", "quicksettings"), "quicksettings");
+                compare(S.Prefs.clean("actions", ["quicksettings"]).join(), "quicksettings");
             }
 
             function test_trayPinsKeepEveryChosenApp() {

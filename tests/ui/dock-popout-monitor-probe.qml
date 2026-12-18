@@ -3,13 +3,15 @@ import Quickshell
 import Ryoku.Blobs
 import shell.services
 import "modules/bar/popouts" as BarPopouts
+import "modules/dock" as DockParts
 
 // Probe: the DockPreviewPopout on each monitor must only show the strip when
 // that monitor's dock owns the hover. The DockPreview singleton now carries
 // `monitorName` so only the popout on that output opens; the other stays closed.
 // The popouts are built at runtime instead of being declared inline: destroy()
 // is only supported on objects the engine created from a Component, and the
-// probe has to destroy a strip to prove its hold dies with it.
+// probe has to destroy a strip to prove its hold dies with it. It also checks a
+// side dock leaves room beside its icons for the hover name, not only its height.
 ShellRoot {
     id: root
 
@@ -46,10 +48,18 @@ ShellRoot {
         }
     }
 
+    Component {
+        id: bandComponent
+        DockParts.DockBand {
+            screenName: "probe-a"
+            reservedDepth: 56
+        }
+    }
+
     QtObject {
         id: probeLogic
         property int failures: 0
-        property int checksTotal: 16
+        property int checksTotal: 19
         property int checksCompleted: 0
         function check(name, cond) {
             try {
@@ -116,6 +126,20 @@ ShellRoot {
             root.stripB = stripComponent.createObject(stage, { monitorName: "probe-b" });
             root.cardA = cardComponent.createObject(stage, { monitorName: "probe-a" });
             root.cardB = cardComponent.createObject(stage, { monitorName: "probe-b" });
+
+            // Hover name room: a bottom dock leaves the label's height, a side dock
+            // the width of its widest name, capped so a very long one elides.
+            const flat = bandComponent.createObject(stage, { edge: "bottom" });
+            const side = bandComponent.createObject(stage, { edge: "left" });
+            probeLogic.check("a bottom dock leaves the label's height", flat.labelRoom === 30);
+            probeLogic.check("a long name needs more than that and a longer one is capped",
+                side.labelWidthFor("GNU Image Manipulation Program") > 30
+                && side.labelWidthFor("GNU Image Manipulation Program ".repeat(6)) === side.labelMaxWidth);
+            probeLogic.check("a side dock leaves room for its widest name",
+                side.basePins.concat(side.running).every(cn =>
+                    side.labelRoom >= side.labelWidthFor(side.appLabel(cn)) + side.labelGap));
+            flat.destroy();
+            side.destroy();
 
             // Arm the hover as the owner of "probe-a"
             DockPreview.monitorName = "probe-a";

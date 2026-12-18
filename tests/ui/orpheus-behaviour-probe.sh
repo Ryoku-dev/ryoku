@@ -24,4 +24,4 @@ if ! grep -q 'ORPHEUS-BEHAVIOUR-PROBE-PASS' "$work/log"; then
     cat "$work/log"
     exit 1
 fi
-echo "orpheus-behaviour-probe: rows, fields, launcher and workspaces behave"
+echo "orpheus-behaviour-probe: rows, fields, launcher, workspaces and cards behave"
