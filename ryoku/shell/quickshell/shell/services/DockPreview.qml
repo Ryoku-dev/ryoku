@@ -33,6 +33,10 @@ Singleton {
     // hosted once per output, so only the popout on this output may open;
     // without it every output opens a copy, welded to the wrong icon.
     property string monitorName: ""
+    // The owning dock's tag for the current hover ("builtin" or "rail:<edge>"),
+    // so a pin started from the strip's own pin button is still cleared by the
+    // dock that owns the icon if that dock goes away.
+    property string hoverOrigin: ""
 
     // Per-output hold: the strip on that output is open, or the pointer is on
     // it. PreviewHold owns the map, so the logic lives in one place while this
@@ -60,12 +64,12 @@ Singleton {
         return (Wm.windows || []).filter(w => Dock.sameApp(Dock.classOf(w), className));
     }
 
-    // Click-pinned preview strips, one per output: clicking a dock icon with
-    // windows toggles its strip open after the pointer leaves. Each record
-    // carries the icon's geometry so that output's popout opens there without
-    // relying on the global hover fields, and the owning dock's tag so a dock
-    // going away clears only the pin it owns (the built-in dock and a rail dock
-    // can share a monitor).
+    // Pinned preview strips, one per output: clicking the strip's pin button
+    // toggles its strip open after the pointer leaves. Each record carries the
+    // icon's geometry so that output's popout opens there without relying on
+    // the global hover fields, and the owning dock's tag so a dock going away
+    // clears only the pin it owns (the built-in dock and a rail dock can share
+    // a monitor).
     property var pinned: ({})
 
     function togglePinned(monitor, className, gx, gy, edge, margin, origin) {

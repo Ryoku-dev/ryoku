@@ -111,6 +111,9 @@ Item {
     // (close button, Escape, keybind re-toggle), even under the pointer.
     readonly property bool hovered: (hoverOpen && triggerHH.hovered) || triggerHovered
         || (bodyHH.hovered && (hoverOpen || centered || closeDelay > 0 || arrivalDelay > 0))
+    // Exposed so a trigger-driven surface can keep the class it was showing
+    // while the pointer crosses from its trigger into the body.
+    readonly property bool bodyHovered: bodyHH.hovered
     // host gates this off while a centre surface is open or a window is
     // fullscreen, so an edge hover never fights a modal surface.
     property bool active: true

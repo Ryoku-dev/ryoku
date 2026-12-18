@@ -196,17 +196,9 @@ Item {
                 hoverEnabled: true
                 onClicked: event => {
                     if (event.button === Qt.LeftButton) {
-                        // Only a class the strip can actually show takes the
-                        // preview path; one still pending in the daemon falls
-                        // through to activate(), whose direct toplevel focuses
-                        // it.
-                        if (Dock.cfg("windowPreviews", true)
-                            && DockPreview.previewWindows(item.className).length > 0) {
-                            const c = item.mapToGlobal(item.width / 2, item.height / 2);
-                            DockPreview.togglePinned(root.monitorName, item.className,
-                                c.x, c.y, root.edge, 0, "rail:" + root.edge);
-                            return;
-                        }
+                        // Focusing an app from the dock drops a pinned preview,
+                        // including another app's pin from an earlier hover.
+                        DockPreview.unpin(root.monitorName);
                         root.activate(item.className);
                     } else {
                         Dock.togglePin(item.className);
@@ -220,6 +212,7 @@ Item {
                         DockPreview.gy = c.y;
                         DockPreview.edge = root.edge;
                         DockPreview.margin = 0;
+                        DockPreview.hoverOrigin = "rail:" + root.edge;
                         DockPreview.hoveredClass = item.className;
                     }
                 }
