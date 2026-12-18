@@ -6,6 +6,10 @@ It runs in Quickshell with Lithic and Ryoku.Blobs. Every image carries
 the same text installer (`ryoku-tui`). It runs in a Wayland terminal first
 and falls back to the Linux console.
 
+The Ryoku-on-NixOS offline image runs it as well. That image installs one
+prebuilt system from `/etc/ryoku/offline`, so its facts pin every answer to
+the setup in `install-values.json` and the GUI offers nothing else.
+
 Both interfaces use the edition's `ryoku-install` backend. The offline
 images carry the artwork, translations, package repository and tools
 needed for installation. Network access is optional.

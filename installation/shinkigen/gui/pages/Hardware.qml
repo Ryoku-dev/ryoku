@@ -44,7 +44,9 @@ Item {
     readonly property bool vm: page.hw.vm === true || String(page.facts.profileGuess || "") === "vm"
     readonly property bool bitlocker: page.hw.bitlocker === true
     readonly property bool voidEdition: String(page.facts.variant || "") === "void"
-    readonly property bool biosBlocks: page.firmware === "bios" && !page.voidEdition && !Installer.nixos
+    // the NixOS offline image's prebuilt system boots in UEFI mode only
+    readonly property bool biosBlocks: page.firmware === "bios" && !page.voidEdition
+        && (!Installer.nixos || page.facts.offline === true)
 
     readonly property var gpuModes: Array.isArray(page.facts.gpuModes) ? page.facts.gpuModes : []
     readonly property bool hybrid: page.gpuModes.length > 0

@@ -20,6 +20,7 @@ Item {
     property real unit: 1
     property real pixelSize: Math.round(13 * root.unit)
     property int maximumLength: 32767
+    property bool readOnly: false
 
     readonly property bool editing: input.activeFocus
     readonly property real rowHeight: Math.round(34 * root.unit)
@@ -86,6 +87,7 @@ Item {
             verticalAlignment: TextInput.AlignVCenter
             text: root.text
             maximumLength: root.maximumLength
+            readOnly: root.readOnly
             echoMode: root.secret && !root.revealed ? TextInput.Password : TextInput.Normal
             passwordCharacter: "\u2022"
             color: Lithic.fg

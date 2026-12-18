@@ -3567,6 +3567,9 @@ func (m model) fwCell() string {
 }
 
 func (m model) biosBlocked() bool {
+	if _, offline := m.nixOffline(); offline {
+		return m.hwBIOS // the prebuilt NixOS system boots in UEFI mode only
+	}
 	return m.hwBIOS && !isVoidVariant(m.variant) && m.variant != variantNixOS
 }
 

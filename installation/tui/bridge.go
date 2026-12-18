@@ -678,6 +678,9 @@ type bridgeFacts struct {
 	Limits         bridgeLimits              `json:"limits"`
 	InstallRunning bool                      `json:"installRunning"`
 	InstallLog     string                    `json:"installLog"` // the running install's log, when installRunning
+	// answers this image cannot change (the NixOS offline image's prebuilt
+	// setup), keyed like the GUI's answers
+	Fixed map[string]string `json:"fixed,omitempty"`
 }
 
 // bridgeHardware is the wizard's hardware card as data.
@@ -850,6 +853,9 @@ func (b *bridge) facts() bridgeFacts {
 		f.Components = []bridgeComponent{}
 		f.Gaming = bridgeGaming{}
 	}
+	if p, ok := m.nixOffline(); ok {
+		f.pinNixOffline(p)
+	}
 	f.Limits = bridgeLimits{UsernameRe: accountNameRe.String(), HostnameRe: hostRe.String(), MinPassword: 1}
 	// installRunning means another process's install (a GUI relaunched over a
 	// running one); this bridge's own install holds the lock too but is no
@@ -861,6 +867,44 @@ func (b *bridge) facts() bridgeFacts {
 		f.InstallRunning, f.InstallLog = installLockHeld()
 	}
 	return f
+}
+
+// pinNixOffline narrows every choice to the one setup the offline NixOS
+// image carries prebuilt.
+func (f *bridgeFacts) pinNixOffline(p nixOffline) {
+	f.Fixed = map[string]string{
+		"username": p.Username, "hostname": p.Hostname, "timezone": p.TimeZone, "locale": p.Locale,
+		"keymap": p.KeyboardLayout, "compositor": p.Compositor, "browser": p.Browser, "loginShell": p.Shell,
+	}
+	f.HostnameGuess, f.TimezoneGuess, f.Timezones = p.Hostname, p.TimeZone, []string{p.TimeZone}
+	only := func(labels []bridgeLabel, id string) []bridgeLabel {
+		for _, l := range labels {
+			if l.ID == id {
+				return []bridgeLabel{l}
+			}
+		}
+		return []bridgeLabel{{ID: id, Label: id}}
+	}
+	f.Keymaps, f.Locales = only(f.Keymaps, p.KeyboardLayout), only(f.Locales, p.Locale)
+	for kind, id := range map[string]string{installerplan.Compositor: p.Compositor, installerplan.Browser: p.Browser, installerplan.LoginShell: p.Shell} {
+		var keep []bridgeChoice
+		for _, c := range f.Choices[kind] {
+			if c.ID == id {
+				c.Default = true
+				keep = append(keep, c)
+			}
+		}
+		f.Choices[kind] = keep
+	}
+	var apps []bridgeComponent
+	for _, c := range f.Components {
+		if slices.Contains(p.OptionalApps, c.ID) {
+			c.Default, c.Locked, c.LockReason = true, true, i18n.T("Part of the offline system")
+			apps = append(apps, c)
+		}
+	}
+	f.Components = apps
+	f.Gaming = bridgeGaming{}
 }
 
 // diskFact describes one disk the way the wizard's target and layout steps

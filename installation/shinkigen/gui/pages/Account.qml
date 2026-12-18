@@ -429,6 +429,7 @@ Item {
                     placeholder: "ada"
                     mono: true
                     maximumLength: 32
+                    readOnly: "username" in Installer.fixed
                     text: String(page.a.username || "")
                     error: String(page.a.username || "").length > 0 ? page.usernameError
                         : page.shown("username", page.usernameError)
@@ -450,6 +451,7 @@ Item {
                     placeholder: "ryoku"
                     mono: true
                     maximumLength: 63
+                    readOnly: "hostname" in Installer.fixed
                     text: String(page.a.hostname || "")
                     error: page.shown("hostname", page.hostnameError)
                         || (String(page.a.hostname || "").length > 0 ? page.hostnameError : "")

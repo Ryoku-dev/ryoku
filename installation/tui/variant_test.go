@@ -8,6 +8,7 @@ import (
 	"strings"
 	"testing"
 
+	installerplan "ryoku-installerplan"
 	wm "ryoku-wm"
 )
 
@@ -453,6 +454,75 @@ func TestSecureBootKeysNeedAWholeDiskOnAnEditionThatSigns(t *testing.T) {
 		m := model{variant: tc.variant, picks: map[string]string{"disk": tc.disk, "secureboot": tc.pick}}
 		if m.signsBoot() != tc.want {
 			t.Errorf("%+v: signsBoot = %v", tc, m.signsBoot())
+		}
+	}
+}
+
+// A Ryoku-on-NixOS offline image installs one prebuilt system. Shinkigen must
+// see it as offline, offer only that setup, and hand the bundle to the backend.
+func TestNixOSOfflineImagePinsItsPrebuiltSetup(t *testing.T) {
+	dir := t.TempDir()
+	marker, nixPath := variantMarkerPath, nixOfflinePath
+	t.Cleanup(func() { variantMarkerPath, nixOfflinePath = marker, nixPath })
+	variantMarkerPath, nixOfflinePath = filepath.Join(dir, "variant"), filepath.Join(dir, "offline")
+	write := func(path, data string) {
+		t.Helper()
+		if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(path, []byte(data), 0o755); err != nil {
+			t.Fatal(err)
+		}
+	}
+	write(variantMarkerPath, "nixos\n")
+	write(filepath.Join(dir, ".payload"), "mode=offline\n")
+	h := newBridgeHarness(t, "echo @@RYOKU_DONE\n")
+	if f := h.facts(t); f.Offline || f.MediaError == "" || f.Fixed != nil {
+		t.Fatalf("missing bundle: offline=%t error=%q fixed=%v", f.Offline, f.MediaError, f.Fixed)
+	}
+
+	write(filepath.Join(nixOfflinePath, "system/bin/switch-to-configuration"), "#!/bin/sh\n")
+	write(filepath.Join(nixOfflinePath, "install-values.json"), `{"hostname":"ryoku","username":"ryoku","timeZone":"UTC",
+		"locale":"en_US.UTF-8","keyboardLayout":"us","compositor":"`+wm.ProviderNiri+`","browser":"firefox","shell":"fish",
+		"optionalApps":["prompt","fastfetch"]}`)
+	f := h.facts(t)
+	if f.Variant != variantNixOS || !f.Offline || f.MediaError != "" {
+		t.Fatalf("bundled image: variant=%q offline=%t error=%q", f.Variant, f.Offline, f.MediaError)
+	}
+	if f.Fixed["username"] != "ryoku" || f.Fixed["compositor"] != wm.ProviderNiri || f.Fixed["keymap"] != "us" {
+		t.Fatalf("fixed answers = %v", f.Fixed)
+	}
+	for kind, want := range map[string]string{installerplan.Compositor: wm.ProviderNiri, installerplan.Browser: "firefox", installerplan.LoginShell: "fish"} {
+		if got := f.Choices[kind]; len(got) != 1 || got[0].ID != want || !got[0].Default {
+			t.Errorf("%s choices = %v, want only %s", kind, got, want)
+		}
+	}
+	var apps []string
+	for _, c := range f.Components {
+		if !c.Locked || !c.Default {
+			t.Errorf("component %s can be changed", c.ID)
+		}
+		apps = append(apps, c.ID)
+	}
+	slices.Sort(apps)
+	if !slices.Equal(apps, []string{"fastfetch", "prompt"}) || !slices.Equal(f.Timezones, []string{"UTC"}) ||
+		len(f.Keymaps) != 1 || len(f.Locales) != 1 {
+		t.Fatalf("apps=%v timezones=%v keymaps=%v locales=%v", apps, f.Timezones, f.Keymaps, f.Locales)
+	}
+	if !(model{variant: variantNixOS, source: installSource{repo: nixOfflinePath}, hwBIOS: true}).biosBlocked() {
+		t.Fatal("the UEFI-only offline system was offered in BIOS mode")
+	}
+
+	msgs := h.run(t, map[string]any{"id": 1, "op": "install", "answers": bridgeAnswersFor(map[string]any{
+		"username": "ryoku", "hostname": "ryoku", "fullName": "", "confirmDisk": bridgeTestDisk,
+		"compositor": wm.ProviderNiri, "browser": "firefox", "loginShell": "fish"})})
+	if msgs[0]["ok"] != true || msgs[len(msgs)-1]["event"] != "done" {
+		t.Fatalf("offline NixOS dry run: %v", msgs)
+	}
+	env := h.backendEnv(t)
+	for _, value := range []string{"RYOKU_ONLINE=0", "RYOKU_OFFLINE_REPO=" + nixOfflinePath, "RYOKU_COMPOSITOR=" + wm.ProviderNiri, "RYOKU_CONFIRM_DISK=" + bridgeTestDisk} {
+		if !envHas(env, value) {
+			t.Errorf("missing backend handoff %q", value)
 		}
 	}
 }

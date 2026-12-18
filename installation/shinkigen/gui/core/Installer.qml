@@ -41,6 +41,8 @@ Singleton {
     property string factsError: ""
     readonly property bool dryRun: root.facts ? root.facts.dryRun === true : false
     readonly property bool online: root.facts ? root.facts.online === true : false
+    // answers this image cannot change (the NixOS offline image's prebuilt setup)
+    readonly property var fixed: root.facts?.fixed || ({})
 
     // see the contract's install.answers; seeded from the facts' defaults when they arrive,
     // over the answers a relaunch restored. Replace it whole (set/setComponent do) so every
@@ -94,6 +96,8 @@ Singleton {
     // ───────────── public API ─────────────
 
     function set(key, value) {
+        if (key in root.fixed)
+            return;
         const next = Object.assign({}, root.answers);
         next[key] = value;
         root.answers = next;
@@ -475,7 +479,7 @@ Singleton {
             delete a.layout;
         if (!has("hostname"))
             a.hostname = String(f.hostnameGuess || "ryoku");
-        return a;
+        return Object.assign(a, f.fixed || {});
     }
 
     function _loadFacts() {
