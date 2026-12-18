@@ -33,7 +33,8 @@ depends=('imagemagick' 'ffmpeg' 'quickshell'
          'qt6-multimedia' 'qt6-imageformats' 'skwd-paper-bin'
          'gtk-layer-shell' 'webkit2gtk-4.1' 'libpulse')
 makedepends=('go' 'wayland' 'wayland-protocols' 'cmake' 'ninja' 'qt6-shadertools'
-             'qt6-declarative' 'qt6-multimedia' 'vulkan-headers' 'pkgconf')
+             'qt6-declarative' 'qt6-multimedia' 'vulkan-headers' 'pkgconf'
+             'gtk3' 'gtk-layer-shell' 'webkit2gtk-4.1')
 optdepends=('yt-dlp: YouTube wallpaper source'
             'steamcmd: Steam Workshop downloads without the Steam client')
 source=()

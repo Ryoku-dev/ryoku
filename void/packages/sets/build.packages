@@ -26,4 +26,5 @@ libffi-devel
 pipewire-devel
 ffmpeg6-devel
 gtk+3-devel
+gtk-layer-shell-devel
 libwebkit2gtk41-devel

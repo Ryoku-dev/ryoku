@@ -76,6 +76,7 @@ gst-plugins-ugly	gst-plugins-ugly1	desktop
 gtk3	gtk+3	desktop	
 gtk4	-	hyprland	Hyprland is not packaged on Void.
 gtk4-layer-shell	-	hyprland	Hyprland is not packaged on Void.
+gtk-layer-shell	gtk-layer-shell	desktop	
 gum	gum	desktop	
 hidapi	hidapi	optional	
 hypr-dynamic-cursors	-	hyprland	Hyprland is not packaged on Void.

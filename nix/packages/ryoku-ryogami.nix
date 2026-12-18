@@ -18,6 +18,7 @@ let
     pkgs.ffmpeg
     pkgs.imagemagick
     pkgs.matugen
+    pkgs.pulseaudio
 
     pkgs.curl
     pkgs.inotify-tools
@@ -44,6 +45,7 @@ pkgs.stdenv.mkDerivation {
     pkgs.cmake
     pkgs.ninja
     pkgs.pkg-config
+    pkgs.wrapGAppsHook3
 
     pkgs.qt6.qtshadertools
   ];
@@ -57,6 +59,10 @@ pkgs.stdenv.mkDerivation {
     pkgs.wayland
     pkgs.wayland-protocols
     pkgs.vulkan-headers
+
+    pkgs.gtk3
+    pkgs.gtk-layer-shell
+    pkgs.webkitgtk_4_1
   ];
 
   postPatch = ''
@@ -112,6 +118,9 @@ pkgs.stdenv.mkDerivation {
       -o ryogami \
       .
 
+    # ── WebKitGTK layer-shell host ─────────────────────────
+    "$root/web/build.sh" "$root/ryogami-web"
+
     cd "$root"
 
     # ── Ryogami 0.78 picker ────────────────────────────────
@@ -144,6 +153,10 @@ pkgs.stdenv.mkDerivation {
     install -Dm755 \
       daemon/ryogami \
       "$out/bin/ryogami"
+
+    install -Dm755 \
+      ryogami-web \
+      "$out/bin/ryogami-web"
 
     # Ryogami expects this executable name. Reuse Ryoku's existing
     # Nix-built live wallpaper renderer.

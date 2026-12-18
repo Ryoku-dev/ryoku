@@ -11,11 +11,12 @@ hostmakedepends="go cmake ninja pkg-config wayland-devel wayland-protocols
  qt6-base qt6-declarative-devel qt6-shadertools"
 makedepends="wayland-devel ffmpeg6-devel qt6-base-private-devel
  qt6-declarative-devel qt6-multimedia-devel qt6-shadertools-devel
- Vulkan-Headers"
+ Vulkan-Headers gtk+3-devel gtk-layer-shell-devel libwebkit2gtk41-devel"
 # Pin Qt so generated shlib requirements match the build-host ABI.
 depends="ImageMagick ffmpeg6 quickshell qt6-base>=6.11.2
  qt6-declarative>=6.11.2 qt6-multimedia>=6.11.2 qt6-imageformats
- skwd-paper-bin"
+ skwd-paper-bin gtk+3 gtk-layer-shell libwebkit2gtk41
+ libpulseaudio pulseaudio-utils"
 distfiles="https://repo.ryoku.dev/sources/ryoku-${version}.tar.gz"
 checksum=SKIP
 wrksrc="ryoku-${version}"
