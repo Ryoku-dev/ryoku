@@ -23,13 +23,19 @@ main=a27aec31a8812a057f895bda33a5ce2546bc74ad
 gone=1111111111111111111111111111111111111111
 online=2222222222222222222222222222222222222222
 old=3333333333333333333333333333333333333333
+fork=4444444444444444444444444444444444444444
 mkdir -p "$work/bin" "$work/api"
-run() { jq -n --argjson id "$1" --arg sha "$2" --arg branch "${3:-main}" \
-  '{id: $id, run_number: ($id + 100), head_sha: $sha, head_branch: $branch, conclusion: "success",
-    path: ".github/workflows/nix-iso.yml", created_at: "2026-12-18T08:00:00Z"}'; }
-{ run 5 "$gone"; run 4 "$online"; run 3 "$main" feature; run 2 "$main"; run 1 "$old"; } |
+run() { jq -n --argjson id "$1" --arg sha "$2" --arg branch "${3:-main}" --arg event "${4:-workflow_dispatch}" \
+  --arg repo "${5:-Ryoku-dev/Ryoku-on-NixOS}" \
+  '{id: $id, run_number: ($id + 100), head_sha: $sha, head_branch: $branch, conclusion: "success", event: $event,
+    head_repository: {full_name: $repo}, path: ".github/workflows/nix-iso.yml", created_at: "2026-12-18T08:00:00Z"}'; }
+# a pull request from a fork's own main runs the fork's nix-iso.yml and could
+# upload any image under the offline name; its commit can later reach main
+{ run 7 "$fork" main pull_request someone/Ryoku-on-NixOS; run 6 "$fork" main push; run 5 "$gone"; run 4 "$online"; run 3 "$main" feature; run 2 "$main"; run 1 "$old"; } |
   jq -s '{workflow_runs: .}' >"$work/api/runs"
 art() { jq -n --arg name "$1" --argjson expired "${2:-false}" '{artifacts: [{id: 7, name: $name, expired: $expired}]}'; }
+art "ryoku-nixos-offline-$fork" >"$work/api/7"
+art "ryoku-nixos-offline-$fork" >"$work/api/6"
 art "ryoku-nixos-offline-$gone" >"$work/api/5"
 art "ryoku-nixos-online-$online" >"$work/api/4"
 art "ryoku-nixos-offline-$main" >"$work/api/3"
