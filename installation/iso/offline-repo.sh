@@ -620,6 +620,17 @@ repo-add --quiet --prevent-downgrade "$DEST/$REPO_NAME.db.tar.zst" "$DEST"/*.pkg
 # brick. catch it HERE, on the networked build host where a rebuild is cheap,
 # not at install time. doubles as a closure-completeness check: every resolved
 # dependency must be in the repo (a missing dep is the same dead end offline).
+# pacman -Sp prints a transaction without checking package conflicts, so two
+# packages that conflict by version (xf86-input-libinput 1.5.0-2 against
+# xorg-server 26.1.0-2, a mirror caught mid-update) passed the verify and failed
+# pacstrap later. A real -S into an empty root runs the check; with stdin closed
+# pacman takes the default providers and declines the install. Prints the conflict.
+txn_conflicts() { # <conf> <dbpath> <root> <pkg>...
+  local err
+  mkdir -p "$3"
+  err=$("${PAC[@]}" -S --config "$1" --dbpath "$2" --root "$3" "${@:4}" </dev/null 2>&1) || true
+  ! grep -E '^(error:|:: .* in conflict)' <<<"$err"
+}
 verify_offline_closure() {
   local vconf="$work/verify.conf" vdb="$work/verify-db"
   mkdir -p "$vdb"
@@ -659,6 +670,11 @@ EOF
 $(sed 's/^/  /' "$work/verify.err")"
     return 1
   fi
+  local conflicts
+  conflicts=$(txn_conflicts "$vconf" "$vdb" "$work/verify-root" "${pset[@]}") \
+    || die "offline verify: the pacstrap set has package conflicts in the baked repo -- pacstrap would refuse it on the target:
+$(printf '%s\n' "$conflicts" | sed 's/^/  /')
+This is usually a mirror caught mid-update (one package rebuilt before its partner). Re-run the bake once the mirrors settle."
 
   # map each resolved name to its .pkg in the repo, then list every package's
   # files in ONE pass (pacman -Qlp = "pkgname /path", metadata excluded). a path
@@ -678,7 +694,6 @@ $(sed 's/^/  /' "$work/verify.err")"
     return 1
   fi
 
-  local conflicts
   conflicts=$(pacman -Qlp "${pkgfiles[@]}" 2>/dev/null | awk '$2 !~ /\/$/ {print $2" "$1}' | sort | awk '
     { p=$1; k=$2
       if (p!=q){ if(c>1) print q"  <=  "o; q=p; o=k; c=1; s=" "k" " }
@@ -688,7 +703,7 @@ $(sed 's/^/  /' "$work/verify.err")"
 $(printf '%s\n' "$conflicts" | sed 's/^/  /')
 This is usually a transient upstream churn window (one package taking over a file another still ships). Re-run the bake once the mirrors settle, or pin/patch the offending package."
 
-  log "offline verify: pacstrap set resolves ($(grep -c . <<<"$resolved") packages) with no file conflicts"
+  log "offline verify: pacstrap set resolves ($(grep -c . <<<"$resolved") packages) with no package or file conflicts"
 }
 # A resolved dependency can be missing from the freshly baked repo when a mirror
 # is mid-sync: its db lists a package before that package's file has propagated,

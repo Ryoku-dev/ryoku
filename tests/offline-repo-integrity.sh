@@ -101,4 +101,39 @@ grep -qF '"${file_managers[@]}"' <<<"$required" \
 grep -qF 'RESOLVED["$name ${ver#*:}"]=1' "$repo" \
   || fail "offline-repo.sh no longer matches epochless package filenames; ryotunes would be dropped from the repo"
 
+# 8. the verify must catch packages that conflict by version. pacman -Sp skips
+#    that check, so xf86-input-libinput 1.5.0-2 against xorg-server 26.1.0-2
+#    "resolved" and the image and VM installs failed after the bake.
+# shellcheck disable=SC2016
+grep -qF 'txn_conflicts "$vconf" "$vdb"' <<<"$(sed -n '/^verify_offline_closure() {/,/^}/p' "$repo")" \
+  || fail "the offline verify no longer runs a real transaction to catch package conflicts"
+if command -v pacman >/dev/null && command -v repo-add >/dev/null && unshare -r true 2>/dev/null; then
+  # shellcheck disable=SC1090
+  source <(sed -n '/^txn_conflicts() {/,/^}/p' "$repo")
+  # shellcheck disable=SC2034  # read by txn_conflicts
+  PAC=(unshare -r pacman)
+  mkpkg() { # <name> <extra .PKGINFO line>
+    mkdir -p "$tmp/src/$1"
+    printf 'pkgname = %s\npkgver = 1-1\narch = any\nsize = 0\n%s\n' "$1" "$2" >"$tmp/src/$1/.PKGINFO"
+    bsdtar --zstd -cf "$tmp/repo/$1-1-1-any.pkg.tar.zst" -C "$tmp/src/$1" .PKGINFO
+  }
+  mkdir -p "$tmp/repo" "$tmp/db/sync"
+  mkpkg server 'provides = X-ABI=25'
+  mkpkg input 'conflict = X-ABI>=25'
+  mkpkg other 'depend = server'
+  repo-add -q "$tmp/repo/t.db.tar.zst" "$tmp"/repo/*.pkg.tar.zst
+  cp "$tmp/repo/t.db.tar.zst" "$tmp/db/sync/t.db"
+  printf '[options]\nArchitecture = auto\nSigLevel = Never\n[t]\nServer = file://%s/repo\n' "$tmp" >"$tmp/c.conf"
+  txn_conflicts "$tmp/c.conf" "$tmp/db" "$tmp/root" other >/dev/null \
+    || fail "a set without conflicts was reported as conflicting"
+  if out=$(txn_conflicts "$tmp/c.conf" "$tmp/db" "$tmp/root" input other); then
+    fail "two packages in conflict passed the offline verify"
+  fi
+  grep -qF 'input-1-1 and server-1-1 are in conflict' <<<"$out" \
+    || fail "the verify did not name the conflicting pair: $out"
+  [[ -z $(ls -A "$tmp/root") ]] || fail "the conflict check installed into its root"
+else
+  echo "offline-repo-integrity: no pacman, repo-add or user namespace; package conflict check not run"
+fi
+
 echo "offline-repo-integrity: OK"
