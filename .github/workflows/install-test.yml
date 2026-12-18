@@ -43,6 +43,10 @@ jobs:
           persist-credentials: false
           fetch-depth: 0
       - name: Build, install, and verify the config
+        # The app imports ask the GitHub API for releases; without a token
+        # the shared runner IP hits the anonymous rate limit (403).
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: installation/tests/container-install.sh ${{ matrix.base }}
 
   vm-install:
@@ -128,6 +132,8 @@ jobs:
           fi
       - name: Build the [ryoku] package repo for the guest
         if: steps.fetch.outputs.iso_ready == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
           # the guest pulls the desktop from this locally served repo instead of
@@ -139,7 +145,7 @@ jobs:
           pkgs="$(grep -vE '^[[:space:]]*(#|$)' release/repo/build-toolchain.packages | tr '\n' ' ')"
           docker run --rm -v "$PWD":/repo -w /repo \
             -e HOST_UID="$(id -u)" -e HOST_GID="$(id -g)" \
-            -e RYOKU_PKGS="$pkgs" \
+            -e RYOKU_PKGS="$pkgs" -e GH_TOKEN \
             archlinux:latest bash -euo pipefail -c '
               pacman -Sy --noconfirm --needed archlinux-keyring
               pacman -Su --noconfirm --needed $RYOKU_PKGS
