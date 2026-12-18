@@ -517,6 +517,21 @@ ryoku_deploy_qylock() {
   run "$RYOKU_TARGET_CHROOT" /mnt env "${env[@]}" /root/ryoku-sddm-setup
   run "$RYOKU_TARGET_CHROOT" /mnt env "${env[@]}" /root/ryoku-install-qylock
   run rm -f /mnt/root/ryoku-sddm-setup /mnt/root/ryoku-install-qylock
+  ryoku_greeter_session_pick
+}
+
+# The system image also carries Hyprland's session, and SDDM starts the first
+# one it lists, so hand the greeter the chosen session the way `ryoku wm use`
+# does. ryoku-greeter turns it into SDDM's last session on first boot (#1161).
+ryoku_greeter_session_pick() {
+  local entry=/usr/share/wayland-sessions/$RYOKU_COMPOSITOR.desktop
+  if [[ -z ${RYOKU_DRYRUN:-} && ! -f /mnt$entry ]]; then
+    log 'warning: no %s session entry; the login screen keeps its own default' "$RYOKU_COMPOSITOR"
+    return 0
+  fi
+  run install -d -m755 /mnt/var/lib/ryoku
+  write_file /mnt/var/lib/ryoku/greeter-session <<<"$entry"
+  run chmod 666 /mnt/var/lib/ryoku/greeter-session
 }
 
 ryoku_deploy_chown() {
