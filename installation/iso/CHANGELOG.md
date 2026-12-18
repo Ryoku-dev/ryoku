@@ -1,6 +1,12 @@
 # Changelog
 
 ## Unreleased
+- **NixOS installs from the universal ISO on computers with 8 GB of RAM.**
+  With less than 7 GiB free (at least 4 GiB), `online/nix-disk.sh` puts a
+  12 GiB scratch partition at the end of the disk and Nix's compressed store
+  moves older pages there by zram writeback. The native installer runs in
+  manual mode on that layout; afterwards the scratch partition is removed and
+  root grows over it. The disk needs 53 GiB on this path.
 - **The online ISO downloads the prebuilt Arch system while the installer asks
   its questions** (`ryoku-image-fetch.service`), into memory when the image fits
   with 3 GiB to spare; otherwise the install downloads it onto the new disk. CI

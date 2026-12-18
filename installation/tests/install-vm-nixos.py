@@ -52,10 +52,10 @@ def require(child, what, command, timeout=120):
 def install(args, pin, log):
     payload = os.path.join(args.work, "payload.tar")
     with tarfile.open(payload, "w") as archive:
-        for name in ("nixos.sh", "nix-store.sh"):
+        for name in ("nixos.sh", "nix-store.sh", "nix-disk.sh"):
             archive.add(os.path.join(ONLINE, name), arcname=name)
         archive.add(args.pin, arcname=f"nixos-{args.channel}.pin")
-    command = vm.qemu_cmd(args.work, args.iso, with_iso=True, memory=MEMORY)
+    command = vm.qemu_cmd(args.work, args.iso, with_iso=True, memory=args.memory)
     command += ["-drive", f"file={payload},if=virtio,format=raw,readonly=on"]
     child = vm.spawn_qemu(command, args.timeout, log, "w")
     vm.login(child)
@@ -86,6 +86,11 @@ def install(args, pin, log):
     if pin["revision"][:12] not in output:
         vm.fail(child, "the installer used a different version")
     print("install-vm-nixos: installed", flush=True)
+    if args.memory < 8192:
+        require(child, "store spilled to the disk and the space given back",
+                "! lsblk -nro PARTLABEL /dev/vda | grep -qx ryoku-nix-scratch")
+        if "scratch partition at the end" not in output:
+            vm.fail(child, "the installer did not use the disk for its store")
     # Only the test needs a login on the serial port.
     require(child, "serial console on the installed system",
             "mount LABEL=EFI /mnt && sed -i '/^options /s/$/ console=ttyS0,115200/'"
@@ -96,7 +101,7 @@ def install(args, pin, log):
 
 
 def boot(args, pin, log):
-    child = vm.spawn_qemu(vm.qemu_cmd(args.work, monitor=True, memory=MEMORY), args.boot_timeout, log, "a")
+    child = vm.spawn_qemu(vm.qemu_cmd(args.work, monitor=True, memory=args.memory), args.boot_timeout, log, "a")
     child.expect(rf"{HOST} login: ?")
     child.sendline("test")
     child.expect("Password: ?", timeout=60)
@@ -131,7 +136,10 @@ def main():
     parser.add_argument("--kernel", default="default", choices=("default", "latest", "zen"))
     parser.add_argument("--timeout", type=int, default=2 * 3600, help="install timeout in seconds")
     parser.add_argument("--boot-timeout", type=int, default=600)
+    parser.add_argument("--low-memory", action="store_true",
+                        help="6 GiB of memory and a 60 GiB disk: the store spills to the disk")
     args = parser.parse_args()
+    args.memory = 6144 if args.low_memory else MEMORY
     if not vm.OVMF_CODE or not vm.OVMF_VARS:
         sys.exit("install-vm-nixos: OVMF firmware not found")
     with open(args.pin) as lines:
@@ -142,7 +150,7 @@ def main():
     log = os.path.join(args.work, "serial.log")
     # The installer promises that 40 GiB is enough.
     subprocess.run(["qemu-img", "create", "-q", "-f", "qcow2",
-                    os.path.join(args.work, "target.qcow2"), "40G"], check=True)
+                    os.path.join(args.work, "target.qcow2"), "60G" if args.low_memory else "40G"], check=True)
     try:
         install(args, pin, log)
         boot(args, pin, log)

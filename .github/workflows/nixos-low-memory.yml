@@ -1,0 +1,56 @@
+name: Test the NixOS install with little memory
+
+# With less than 7 GiB of free memory the universal image keeps part of Nix's
+# store on a scratch partition (installation/iso/online/nix-disk.sh). This
+# installs the newest Ryoku-on-NixOS unstable-dev commit that way in a 6 GiB
+# VM, with the installer from this checkout. It publishes nothing.
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  actions: read
+
+env:
+  PORT: Ryoku-dev/Ryoku-on-NixOS
+
+jobs:
+  install:
+    name: Install NixOS in a 6 GiB VM
+    runs-on: ubuntu-latest
+    timeout-minutes: 180
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Download the newest universal image
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          run=$(gh run list -R "$GITHUB_REPOSITORY" --workflow build-iso-online.yml --branch unstable-dev \
+            --status success --limit 1 --json databaseId --jq '.[0].databaseId')
+          for _ in 1 2 3; do
+            rm -rf "$RUNNER_TEMP/iso"
+            gh run download "$run" -R "$GITHUB_REPOSITORY" -n ryoku-online-iso -D "$RUNNER_TEMP/iso" && exit 0
+            sleep 30
+          done
+          exit 1
+      - name: Write the version to test
+        run: |
+          set -euo pipefail
+          revision=$(git ls-remote "https://github.com/$PORT" refs/heads/unstable-dev | cut -f1)
+          nixpkgs=$(curl -fsS --retry 3 "https://raw.githubusercontent.com/$PORT/$revision/flake.lock" |
+            jq -er '.nodes[.nodes[.root].inputs.nixpkgs].locked.rev')
+          printf 'date=%s\nrevision=%s\nnixpkgs=%s\n' "$(date +%s)" "$revision" "$nixpkgs" | tee "$RUNNER_TEMP/nixos.pin"
+      - name: Install NixOS and boot it
+        run: |
+          bash installation/tests/ci-boot.sh installation/tests/install-vm-nixos.py --low-memory \
+            --iso "$RUNNER_TEMP"/iso/*.iso --pin "$RUNNER_TEMP/nixos.pin" --work "$RUNNER_TEMP/vm"
+      - name: Keep the log
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: nixos-low-memory-log
+          path: ${{ runner.temp }}/vm/serial.log
+          if-no-files-found: ignore

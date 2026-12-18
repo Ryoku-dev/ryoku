@@ -164,8 +164,8 @@ gate "ISO variant staging" suite_gate iso-variant-stage cachyos-repo-placement i
 gate "Shinkigen session" shinkigen_session_gate
 gate "offline install path" suite_gate install-offline install-hooks offline-repo-integrity \
   install-noninteractive
-gate "universal online installer" suite_gate install-universal install-void-online install-online-dispatch universal-iso-release \
-  nixos-iso-publish
+gate "universal online installer" suite_gate install-universal install-void-online install-online-dispatch install-online-nix-disk \
+  universal-iso-release nixos-iso-publish
 gate "boot menu" suite_gate limine-bootloader limine-windows
 gate "installer contract" suite_gate install-dryrun-matrix install-preflight \
   install-chroot-safety install-partition-whole install-largest-free \

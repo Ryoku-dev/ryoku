@@ -86,12 +86,17 @@ else
   [[ -n $hash ]] || fail 'The administrator needs a password.'
   sequence=$(disk_sequence) || fail 'Cannot identify the selected disk. Choose it again.'
   available=$(awk '/^MemAvailable:/ {print $2}' /proc/meminfo)
-  # The store peaked at 5 GiB compressed, with 2 GiB kept back for the rest.
-  ((available >= 7 * 1024 * 1024)) ||
-    fail "NixOS needs 7 GiB of free memory, this computer has $((available / 1048576)) GiB free. It needs more than 8 GB of RAM."
   # shellcheck source=installation/iso/online/nix-store.sh
   source "$RYOKU_REPO/installation/iso/online/nix-store.sh"
-  nix_store_open "$available"
+  # The store peaked at 5 GiB compressed, with 2 GiB kept back for the rest.
+  if ((available >= 7 * 1024 * 1024)); then
+    nix_store_open "$available"
+  else
+    # Less memory, such as 8 GB of RAM: part of the store goes to the disk.
+    # shellcheck source=installation/iso/online/nix-disk.sh
+    source "$RYOKU_REPO/installation/iso/online/nix-disk.sh"
+    nix_disk_open "$available"
+  fi
 fi
 
 echo 'Preparing the Ryoku NixOS installer from its pinned source.'
@@ -100,11 +105,13 @@ backend=$(nix build --no-link --no-write-lock-file --print-out-paths "$source_re
 [[ -x $backend/bin/ryoku-install-backend ]] || fail 'Missing NixOS installation tools.'
 if [[ -z ${RYOKU_DRYRUN:-} ]]; then
   [[ -n $sequence && $(disk_sequence) == "$sequence" ]] || fail 'The disk changed while downloading. Select it again.'
+  [[ -z ${nix_disk:-} ]] || nix_disk_args "$backend/bin/ryoku-install-backend"
 fi
 RYOKU_INSTALL_PASSWORD_HASH=$hash "$backend/bin/ryoku-install-backend" "${args[@]}" 2>&1 |
   sed -u -e 's/^@@RYOKU_STEP configuration$/@@RYOKU_STEP mount/' \
     -e 's/^@@RYOKU_STEP install$/@@RYOKU_STEP pacstrap/' \
-    -e 's/^@@RYOKU_STEP finalize$/@@RYOKU_STEP bootloader/'
+    -e 's/^@@RYOKU_STEP finalize$/@@RYOKU_STEP bootloader/' -e "${nix_hold_done:-}"
+[[ -z ${nix_disk:-} ]] || nix_disk_finish
 # The native dry run prints a human summary without the completion event.
 if [[ -n ${RYOKU_DRYRUN:-} ]]; then
   echo '@@RYOKU_DONE'

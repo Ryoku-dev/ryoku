@@ -34,6 +34,7 @@ on:
       - tests/install-universal.sh
       - tests/install-void-online.sh
       - tests/install-online-dispatch.sh
+      - tests/install-online-nix-disk.sh
 
 permissions:
   contents: read
