@@ -37,16 +37,47 @@ classify() {
 encode() {
   local in="$1" kind="$2" out="$3"
   case "$kind" in
-    video) ffmpeg -nostdin -hide_banner -loglevel error -y -i "$in" \
-             -c:v libx264 -crf 24 -preset medium -c:a aac -b:a 128k -movflags +faststart "$out" ;;
+    video) encode_video "$in" "$out" ;;
     jpg)   ffmpeg -nostdin -hide_banner -loglevel error -y -i "$in" -q:v 3 "$out" ;;
     webp)  ffmpeg -nostdin -hide_banner -loglevel error -y -i "$in" -c:v libwebp -quality 82 "$out" ;;
     png|bmp) magick "$in" -strip -define png:compression-level=9 "$out" ;;
   esac
 }
 
+# encode_video IN OUT: with MAX_MB set, fit the file under that size (Discord's
+# free upload limit is 10 MB) by spreading the budget over the duration and
+# encoding two-pass; without it, a constant-quality re-encode.
+encode_video() {
+  local in="$1" out="$2"
+  if [ -z "$MAX_MB" ]; then
+    ffmpeg -nostdin -hide_banner -loglevel error -y -i "$in" \
+      -c:v libx264 -crf 24 -preset medium -c:a aac -b:a 128k -movflags +faststart "$out"
+    return
+  fi
+  local dur audio_k=96 vkb
+  dur=$(ffprobe -v error -show_entries format=duration -of default=noprint_wrappers=1:nokey=1 "$in" 2>/dev/null)
+  case "$dur" in ''|*[!0-9.]*) dur=0 ;; esac
+  awk -v d="$dur" 'BEGIN{exit !(d>0)}' || { \
+    ffmpeg -nostdin -hide_banner -loglevel error -y -i "$in" -c:v libx264 -crf 28 -preset medium -c:a aac -b:a "${audio_k}k" -movflags +faststart "$out"; return; }
+  # total kilobits available minus audio, over the duration, with a small margin
+  vkb=$(awk -v mb="$MAX_MB" -v d="$dur" -v a="$audio_k" 'BEGIN{v=(mb*8*1024/d)-a; if(v<120)v=120; printf "%d", v}')
+  ffmpeg -nostdin -hide_banner -loglevel error -y -i "$in" -c:v libx264 -b:v "${vkb}k" -pass 1 -preset medium -an -f null /dev/null \
+    && ffmpeg -nostdin -hide_banner -loglevel error -y -i "$in" -c:v libx264 -b:v "${vkb}k" -pass 2 -preset medium -c:a aac -b:a "${audio_k}k" -movflags +faststart "$out"
+  rm -f ffmpeg2pass-0.log ffmpeg2pass-0.log.mbtree 2>/dev/null
+}
+
 # targets: explicit paths (from the in-shell picker) use those; no args falls
 # back to every regular file directly in the stash.
+# --discord fits videos under Discord's 10 MB free limit; --max-mb N sets another.
+MAX_MB=""
+while [ $# -gt 0 ]; do
+  case "$1" in
+    --discord) MAX_MB=10; shift ;;
+    --max-mb) MAX_MB="${2:-}"; shift 2 ;;
+    --) shift; break ;;
+    *) break ;;
+  esac
+done
 declare -a targets=()
 case "${1:-}" in
   "")

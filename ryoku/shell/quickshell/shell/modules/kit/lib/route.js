@@ -3,7 +3,7 @@
 // there, never close). A page id may itself hold ":" and "/".
 
 var BASE = "cheatsheet";
-var SECTIONS = ["downloads", "bots", "keys", "commands", "phone", "devtools", "typing"];
+var SECTIONS = ["downloads", "bots", "keys", "commands", "phone", "devtools", "typing", "tools"];
 
 // parse reads a surface id. kit is false for another surface's id; toggle is
 // true only for the bare id. An unknown section opens Kit where it was.

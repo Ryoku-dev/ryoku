@@ -12,6 +12,7 @@ var GLOBAL = [
     { op: "section", arg: 4, chord: "Ctrl+5", sequences: ["Ctrl+5"] },
     { op: "section", arg: 5, chord: "Ctrl+6", sequences: ["Ctrl+6"] },
     { op: "section", arg: 6, chord: "Ctrl+7", sequences: ["Ctrl+7"] },
+    { op: "section", arg: 7, chord: "Ctrl+8", sequences: ["Ctrl+8"] },
     { op: "sectionStep", arg: 1, chord: "Ctrl+Tab", sequences: ["Ctrl+Tab"] },
     { op: "sectionStep", arg: -1, chord: "Ctrl+Shift+Tab", sequences: ["Ctrl+Shift+Tab"] },
     { op: "pageStep", arg: 1, chord: "Ctrl+PageDown", sequences: ["Ctrl+PgDown"] },

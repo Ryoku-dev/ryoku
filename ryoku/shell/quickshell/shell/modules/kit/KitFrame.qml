@@ -59,7 +59,7 @@ FocusScope {
     readonly property var labels: ({
         downloads: I18n.tr("Downloads"), keys: I18n.tr("Keys"), commands: I18n.tr("Commands"),
         phone: I18n.tr("Phone"), devtools: I18n.tr("Dev tools"), typing: I18n.tr("Typing test"),
-        bots: I18n.tr("Bots")
+        bots: I18n.tr("Bots"), tools: I18n.tr("Tools")
     })
     readonly property var sectionView: root.views[root.section] || null
     readonly property var view: root.all ? allSlot.view : root.sectionView

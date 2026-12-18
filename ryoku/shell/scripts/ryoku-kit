@@ -3,7 +3,7 @@ set -euo pipefail
 
 usage() {
   printf 'ryoku-kit [--toggle] [--monitor NAME] [--args JSON] [--qml PATH] [section [page]]\n' >&2
-  printf '  sections: downloads keys commands phone devtools typing bots\n' >&2
+  printf '  sections: downloads keys commands phone devtools typing bots tools\n' >&2
 }
 
 action=open
@@ -38,7 +38,7 @@ fi
 section=${positionals[0]-}
 page=${positionals[1]-}
 case "$section" in
-  ''|downloads|keys|commands|phone|devtools|typing|bots) ;;
+  ''|downloads|keys|commands|phone|devtools|typing|bots|tools) ;;
   *) usage; exit 2 ;;
 esac
 entry=$(realpath -m -- "$entry")
