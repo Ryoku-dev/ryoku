@@ -25,7 +25,7 @@ jobs:
     name: "container install (${{ matrix.base }})"
     if: github.event_name != 'workflow_run' || github.event.workflow_run.conclusion == 'success'
     runs-on: ubuntu-latest
-    timeout-minutes: 90
+    timeout-minutes: 150  # builds every package from source; 84 min on a good runner
     strategy:
       fail-fast: false
       matrix:
@@ -49,7 +49,7 @@ jobs:
     name: "VM install (${{ matrix.mode }})"
     if: github.event_name != 'workflow_run' || github.event.workflow_run.conclusion == 'success'
     runs-on: ubuntu-latest
-    timeout-minutes: 90
+    timeout-minutes: 150
     strategy:
       fail-fast: false
       matrix:
