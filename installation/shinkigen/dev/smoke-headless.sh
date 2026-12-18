@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
 # Start the real QML session and bridge in a private, offline Linux namespace.
+# Given a live root, first check that its tty1 login starts the session.
 #   smoke-headless.sh /path/to/mounted/live-root
 #   smoke-headless.sh --checkout   # installed cage, qs and Ryoku.Blobs + Go
 # The checkout mode also needs Bubblewrap's --tmp-overlay support.
@@ -46,6 +47,15 @@ case ${1:-} in
 			echo "usage: $0 --checkout | <mounted live root>" >&2
 			exit 2
 		}
+		# tty1 must reach the session: root logs in there to bash, which sources
+		# Shinkigen's .zlogin. Every offline and universal image runs this.
+		no_tty1() { echo "tty1 on $1 does not start Shinkigen: $2" >&2; exit 1; }
+		cmp -s "$here/../airootfs/root/.zlogin" "$1/root/.zlogin" || no_tty1 "$1" "/root/.zlogin differs"
+		grep -qs -- '--autologin root' "$1"/etc/systemd/system/getty@tty1.service.d/autologin.conf \
+			"$1"/etc/sv/agetty-tty1/conf || no_tty1 "$1" "no root autologin"
+		grep -Eq '^root:.*:(/usr)?/bin/bash$' "$1/etc/passwd" || no_tty1 "$1" "root's shell is not bash"
+		grep -Fqx '[[ -f /root/.zlogin ]] && source /root/.zlogin' "$1/root/.bash_profile" ||
+			no_tty1 "$1" "/root/.bash_profile does not source .zlogin"
 		if $mounted; then
 			install -m755 "$backend" "$work/mock-backend"
 			backend=$work/mock-backend
