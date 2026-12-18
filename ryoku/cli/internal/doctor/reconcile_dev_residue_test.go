@@ -641,9 +641,6 @@ func TestDevResidueLeavesCheckoutMaterializedFromExplicitBase(t *testing.T) {
 			writeFile(t, filepath.Join(packageBase, "quickshell/shell/ShellBody.qml"), packageBody)
 			line := manifestLine(t, tc.base, "quickshell/shell/ShellBody.qml", tc.body)
 			writeFile(t, materialized, line)
-			if err := os.Chtimes(materialized, time.Now(), time.Now()); err != nil {
-				t.Fatal(err)
-			}
 			if tc.writeOrigin {
 				writeFile(t, filepath.Join(state, "materialized-base"), tc.base+"\n")
 			} else if err := os.Remove(filepath.Join(state, "materialized-base")); err != nil && !os.IsNotExist(err) {
