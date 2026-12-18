@@ -1,6 +1,10 @@
 # Ryoku CLI Changelog
 
 ## Unreleased
+
+- **A failed lockscreen handover no longer leaves idle lock and lid policy off.**
+  When the generation guard could not start, `ryoku update` returned with
+  `ryoku-idle` and `ryoku-clamshell` still stopped.
 - **Agent keys are not lost on Umbriel.** `ryoku agent` keys and text, and
   the libei server agents such as OMP type through, give a new virtual
   keyboard 30 ms to take its keymap. Umbriel 1.1.0 dropped about half the keys

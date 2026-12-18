@@ -1094,6 +1094,14 @@ func updateStage2(pre string, withSystem bool) (err error) {
 		// this boundary; already-loaded wrappers can still use the old daemon to
 		// complete their ordered unlock.
 		if err := runPowerHelper("ryoku-power-cutover", "generation-guard-start"); err != nil {
+			// Nothing has been replaced and the old shell is still up, so hand
+			// the idle and lid owners back instead of leaving the session with
+			// no idle lock until the next login.
+			if shellExpected {
+				if activateErr := activatePowerPolicy(); activateErr != nil {
+					fmt.Fprintf(os.Stderr, i18n.Tf("warning: could not restore the lid policy: %v\n", activateErr))
+				}
+			}
 			progress.fail(err)
 			return err
 		}
