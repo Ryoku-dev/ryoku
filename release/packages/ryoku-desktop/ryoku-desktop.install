@@ -19,6 +19,19 @@ _refresh() {
   fi
 }
 
+# The stash menu ships system-wide. A leftover per-user copy from the dev deploy
+# loop can shadow it: nautilus-python registers whichever extension loads first,
+# so an outdated user copy would win over the current system one and point at
+# stale helpers. Drop the per-user copy so the system extension is the single
+# source; the dev loop re-adds a current one when it next deploys.
+_nautilus_stash_menu() {
+  local home
+  for home in /root /home/*; do
+    [ -d "$home" ] || continue
+    rm -f "$home/.local/share/nautilus-python/extensions/ryoku-stash-menu.py"
+  done
+}
+
 _reconcile_services() {
   command -v ryoku-host >/dev/null 2>&1 || return 0
   RYOKU_HOST_INIT=systemd ryoku-host svc reconcile --system >/dev/null 2>&1 || true
@@ -168,6 +181,7 @@ pre_upgrade() {
 }
 post_install() {
   _refresh
+  _nautilus_stash_menu
   _reload_polkit_migration
   _reconcile_services
   _bluetooth_tune
@@ -180,6 +194,7 @@ post_install() {
 
 post_upgrade() {
   _refresh
+  _nautilus_stash_menu
   _reload_polkit_migration
   _reconcile_services
   _bluetooth_tune
