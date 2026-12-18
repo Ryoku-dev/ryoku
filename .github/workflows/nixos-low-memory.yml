@@ -3,8 +3,16 @@ name: Test the NixOS install with little memory
 # With less than 7 GiB of free memory the universal image keeps part of Nix's
 # store on a scratch partition (installation/iso/online/nix-disk.sh). This
 # installs the newest Ryoku-on-NixOS unstable-dev commit that way in a 6 GiB
-# VM, with the installer from this checkout. It publishes nothing.
+# VM, with the installer from this checkout. It publishes nothing. Pushes
+# that touch the NixOS steps run it; the manual run needs it on main first.
 on:
+  push:
+    branches: [unstable-dev]
+    paths:
+      - .github/workflows/nixos-low-memory.yml
+      - installation/iso/online/nixos.sh
+      - installation/iso/online/nix-*.sh
+      - installation/tests/install-vm-nixos.py
   workflow_dispatch:
 
 permissions:
