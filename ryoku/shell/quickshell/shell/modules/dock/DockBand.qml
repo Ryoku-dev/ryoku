@@ -286,6 +286,7 @@ Item {
         DockPreview.gy = g.y;
         DockPreview.edge = band.edge;
         DockPreview.margin = band.reservedDepth + 14;
+        DockPreview.hasGeom = true;
         DockPreview.hoverOrigin = "builtin";
         DockPreview.hoveredClass = Dock.cfg("windowPreviews", true) && Dock.countFor(cn) > 0 ? cn : "";
     }

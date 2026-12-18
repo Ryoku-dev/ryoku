@@ -59,7 +59,7 @@ ShellRoot {
     QtObject {
         id: probeLogic
         property int failures: 0
-        property int checksTotal: 19
+        property int checksTotal: 20
         property int checksCompleted: 0
         function check(name, cond) {
             try {
@@ -150,6 +150,17 @@ ShellRoot {
             probeLogic.check("strip on other output does not own hover", stripB.ownsHover === false);
             probeLogic.check("hovered strip shows hovered class", stripA.cls === "firefox");
             probeLogic.check("other strip shows nothing", stripB.cls === "");
+
+            // 4b. A monitor left of the primary has negative global X; its dock
+            // geometry must still reach the strip instead of falling back left.
+            DockPreview.hasGeom = true;
+            DockPreview.gx = -120;
+            DockPreview.gy = 40;
+            DockPreview.edge = "bottom";
+            DockPreview.margin = 70;
+            probeLogic.check("negative global coordinates keep the dock edge and clearance",
+                stripA.shownGx === -120 && stripA.shownGy === 40
+                && stripA.shownEdge === "bottom" && stripA.shownMargin === 70);
 
             // Scoping checks 5-7: hover handover and clears
             // 5. DockPreview.monitorName = "probe-b"; then stripB.ownsHover === true && stripA.ownsHover === false

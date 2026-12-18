@@ -212,6 +212,7 @@ Item {
                         DockPreview.gy = c.y;
                         DockPreview.edge = root.edge;
                         DockPreview.margin = 0;
+                        DockPreview.hasGeom = true;
                         DockPreview.hoverOrigin = "rail:" + root.edge;
                         DockPreview.hoveredClass = item.className;
                     }

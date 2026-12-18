@@ -22,6 +22,10 @@ Singleton {
     // into its own space to weld the strip to the icon along the rail.
     property real gx: -1
     property real gy: -1
+    // Whether gx/gy carry a real hovered icon position. Global X/Y can be
+    // negative on a monitor left of or above the primary, so -1 cannot double
+    // as the unset sentinel.
+    property bool hasGeom: false
     // The rail edge the dock sits on ("left" | "right" | "top" | "bottom"), so
     // the strip grows off the correct side.
     property string edge: "left"
@@ -48,8 +52,10 @@ Singleton {
     // dock on another output has already published its own hover by now, and
     // a stale leave must not erase it.
     function clearHover(monitor) {
-        if (root.monitorName === String(monitor ?? ""))
+        if (root.monitorName === String(monitor ?? "")) {
             root.hoveredClass = "";
+            root.hasGeom = false;
+        }
     }
 
     // Windows the strip can list for a class, matched the way the dock counts
@@ -98,8 +104,10 @@ Singleton {
             return;
         // Also drop the hover copy of that icon so clicking it again closes the
         // strip even while the pointer stays on the icon.
-        if (root.monitorName === key && root.hoveredClass === cur.className)
+        if (root.monitorName === key && root.hoveredClass === cur.className) {
             root.hoveredClass = "";
+            root.hasGeom = false;
+        }
         const next = Object.assign({}, root.pinned);
         delete next[key];
         root.pinned = next;

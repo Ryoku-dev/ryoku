@@ -59,6 +59,7 @@ Popout {
     function releaseHover() {
         hoverRelease.stop();
         root.hoverLatched = false;
+        root.hoverGeomSet = false;
     }
     onHoverClsChanged: {
         if (root.hoverCls !== "") {
@@ -80,35 +81,41 @@ Popout {
     readonly property bool previewsEnabled: Dock.cfg("windowPreviews", true)
     readonly property bool pinShown: root.pinActive && root.pinRec.className === root.shownClass
     readonly property bool hovering: root.hoverCls !== ""
-    property real hoverGx: -1
-    property real hoverGy: -1
+    property bool hoverGeomSet: false
+    property real hoverGx: 0
+    property real hoverGy: 0
     property string hoverEdge: "left"
     property real hoverMargin: 0
     readonly property real liveGx: root.hovering ? DockPreview.gx
-        : (root.hoverLatched ? root.hoverGx : (root.pinRec ? root.pinRec.gx : -1))
+        : (root.hoverLatched ? root.hoverGx : (root.pinRec ? root.pinRec.gx : 0))
     readonly property real liveGy: root.hovering ? DockPreview.gy
-        : (root.hoverLatched ? root.hoverGy : (root.pinRec ? root.pinRec.gy : -1))
+        : (root.hoverLatched ? root.hoverGy : (root.pinRec ? root.pinRec.gy : 0))
     readonly property string liveEdge: root.hovering ? DockPreview.edge
         : (root.hoverLatched ? root.hoverEdge : (root.pinRec ? root.pinRec.edge : "left"))
     readonly property real liveMargin: root.hovering ? DockPreview.margin
         : (root.hoverLatched ? root.hoverMargin : (root.pinRec ? root.pinRec.margin : 0))
-    property real shownGx: -1
-    property real shownGy: -1
+    property real shownGx: 0
+    property real shownGy: 0
     property string shownEdge: "left"
     property real shownMargin: 0
+    property bool shownGeomSet: false
     function syncGeom() {
-        if (root.hovering && DockPreview.gx >= 0) {
+        if (root.hovering && DockPreview.hasGeom) {
             root.hoverGx = DockPreview.gx;
             root.hoverGy = DockPreview.gy;
             root.hoverEdge = DockPreview.edge;
             root.hoverMargin = DockPreview.margin;
+            root.hoverGeomSet = true;
         }
-        if (root.liveGx < 0)
+        const valid = root.hovering ? DockPreview.hasGeom
+            : (root.hoverLatched ? root.hoverGeomSet : root.pinRec !== null);
+        if (!valid)
             return;
         root.shownGx = root.liveGx;
         root.shownGy = root.liveGy;
         root.shownEdge = root.liveEdge;
         root.shownMargin = root.liveMargin;
+        root.shownGeomSet = true;
     }
     onLiveGxChanged: root.syncGeom()
     onLiveGyChanged: root.syncGeom()
@@ -144,7 +151,7 @@ Popout {
         function onClientsChanged() { root.prunePin(); }
     }
     function togglePin() {
-        if (root.shownClass === "") return;
+        if (root.shownClass === "" || !root.shownGeomSet) return;
         if (root.pinShown) {
             root.releaseHover();
             DockPreview.unpin(root.monitorName);
@@ -188,7 +195,7 @@ Popout {
         // Hold the last icon's centre through the brief cls-empty tick on
         // icon-exit (so a switch between icons slides rather than snapping to a
         // sentinel); only the truly uninitialised state is -1.
-        if (root.shownGx < 0)
+        if (!root.shownGeomSet)
             return -1;
         const p = root.mapFromGlobal(root.shownGx, root.shownGy);
         return (root.edge === "left" || root.edge === "right") ? p.y : p.x;
