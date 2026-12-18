@@ -1,6 +1,10 @@
 # Ryoku CLI Changelog
 
 ## Unreleased
+- **A YubiKey 5 enrolls with user verification on.** A key with a PIN but no
+  fingerprint reader made `ryoku security-key enroll` fail with "does not support
+  built-in user verification". It now verifies the user with the key's PIN and
+  switches the policy and PAM lines to PIN verification (#1163).
 - **A stable desktop broken by an old dev deploy heals itself.** When a package
   update has laid the packaged config over an untracked checkout, `ryoku doctor`
   removes the home binaries, QML modules, translation catalog, Ryogami picker

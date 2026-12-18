@@ -59,24 +59,46 @@ func runEnroll(args []string) error {
 func enrollmentArgs(origin string, caps Capabilities) []string {
 	args := []string{"-o", origin, "-i", origin}
 	p := readPolicy()
-	if caps.AlwaysUV || caps.ClientPIN || p.PinVerification {
+	if caps.AlwaysUV || caps.ClientPIN || p.PinVerification || pinForUV(p, caps) {
 		args = append(args, "-N")
 	}
-	if p.UserVerification {
+	if p.UserVerification && !pinForUV(p, caps) {
 		args = append(args, "-V")
 	}
 	return args
 }
 
+// A key without its own verifier (a YubiKey 5 has no fingerprint reader)
+// proves the user with its PIN; pamu2fcfg -V refuses it outright (#1163).
+func pinForUV(p policy, caps Capabilities) bool {
+	return p.UserVerification && caps.Compatible && !caps.UserVerification
+}
+
 func adoptPolicyFor(caps Capabilities) {
-	if !caps.AlwaysUV && !caps.ClientPIN {
+	p := readPolicy()
+	swap := pinForUV(p, caps)
+	if !caps.AlwaysUV && !caps.ClientPIN && !swap {
 		return
 	}
-	p := readPolicy()
 	p.PinVerification = true
 	p.TouchRequired = true
+	if swap {
+		p.UserVerification = false
+	}
 	if err := writePolicy(p); err != nil {
 		fmt.Printf(i18n.T("warning: couldn't record security-key policy: %v\n"), err)
+		return
+	}
+	if !swap {
+		return
+	}
+	// The PAM lines still ask for built-in verification, which this key can't give.
+	fmt.Println(i18n.T("this key has no built-in user verification, so it asks for its PIN instead"))
+	if err := rewriteEnabledTargets(); err != nil {
+		fmt.Printf(i18n.T("note: policy saved; re-apply enabled PAM targets with sudo (%v)\n"), err)
+	}
+	if err := rewriteLock(); err != nil {
+		fmt.Printf(i18n.T("note: policy saved; could not update the lock screen (%v)\n"), err)
 	}
 }
 

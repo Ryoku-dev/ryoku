@@ -294,3 +294,42 @@ func TestDefaultModeKeepsPasswordFallback(t *testing.T) {
 		t.Fatalf("disabling must restore the original file:\n got %q\nwant %q", off, orig)
 	}
 }
+
+// #1163: a YubiKey 5 has a PIN but no built-in verifier; pamu2fcfg -V fails on it.
+func TestEnrollmentUsesPINWhenKeyLacksBuiltInUV(t *testing.T) {
+	cfg, pamd := t.TempDir(), t.TempDir()
+	t.Setenv("XDG_CONFIG_HOME", cfg)
+	t.Setenv("RYOKU_SECURITY_KEY_PAM_ROOT", pamd)
+	p := defaultPolicy()
+	p.UserVerification = true
+	if err := writePolicy(p); err != nil {
+		t.Fatal(err)
+	}
+	sudo := filepath.Join(pamd, "sudo")
+	if err := os.WriteFile(sudo, []byte(pamLine()+"\nauth include system-auth\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	yubikey := Capabilities{Compatible: true, ResidentKey: true, ClientPIN: true, UserPresence: true}
+	args := strings.Join(enrollmentArgs("pam://ryoku", yubikey), " ")
+	if strings.Contains(args, "-V") || !strings.Contains(args, "-N") {
+		t.Fatalf("a key without built-in UV must enroll with its PIN, got %q", args)
+	}
+	adoptPolicyFor(yubikey)
+	if got := readPolicy(); got.UserVerification || !got.PinVerification {
+		t.Fatalf("policy must switch to PIN verification, got %#v", got)
+	}
+	if line := pamLine(); !strings.Contains(line, "userverification=0") || !strings.Contains(line, "pinverification=1") {
+		t.Fatalf("PAM line must stop asking for built-in UV: %q", line)
+	}
+	if raw, _ := os.ReadFile(sudo); !strings.Contains(string(raw), "userverification=0") {
+		t.Fatalf("enabled PAM targets must be rewritten: %q", raw)
+	}
+	bio := Capabilities{Compatible: true, ClientPIN: true, UserPresence: true, UserVerification: true}
+	p.UserVerification = true
+	if err := writePolicy(p); err != nil {
+		t.Fatal(err)
+	}
+	if args := strings.Join(enrollmentArgs("pam://ryoku", bio), " "); !strings.Contains(args, "-V") {
+		t.Fatalf("a key with built-in UV keeps -V, got %q", args)
+	}
+}
