@@ -78,6 +78,8 @@
   lit step. It stays on while another display is connected.
 - Orpheus lets you choose what a click on the logo opens, in its settings under
   Modules > Shortcuts (`logoAction`).
+- The Orpheus logo and shortcuts module can open quick settings, in its settings
+  under Modules > Shortcuts (`quicksettings`).
 - Bluetooth devices in the sidebar, the bar menu, Kairos and Orpheus say
   Connecting or Disconnecting while the link changes, whichever surface
   started it (#173).
@@ -92,6 +94,8 @@
 - **A shell reload shows a pending update question again.** If the shell
   stays down, the question declines after 30 seconds. Stopping the daemon
   declines it immediately.
+- The Orpheus launcher shows up to four lines of an app description, so longer
+  ones are no longer cut off after two.
 - A failed Ryotunes upgrade leaves the previous launcher available.
 - The wallpaper ripple follows the expanding wave shown in the preview.
 - **Ryogami adds five Studio and nine Sand transitions.** Preview the actual

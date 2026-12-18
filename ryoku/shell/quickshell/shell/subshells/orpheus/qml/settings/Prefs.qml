@@ -211,10 +211,12 @@ Singleton {
         case "sysmonItems": return subset(value,
             ["cpu", "mem", "temp", "gpu", "net"], ["cpu", "mem", "temp"]);
         case "actions": return subset(value,
-            ["launcher", "ask", "overview", "clipboard", "capture", "wallpaper", "hub"],
+            ["launcher", "ask", "overview", "clipboard", "capture", "wallpaper", "hub",
+                "quicksettings"],
             ["launcher", "capture", "clipboard"]);
         case "logoAction": return choice(value,
-            ["settings", "launcher", "ask", "overview", "clipboard", "capture", "wallpaper", "hub"], "settings");
+            ["settings", "launcher", "ask", "overview", "clipboard", "capture", "wallpaper", "hub",
+                "quicksettings"], "settings");
         case "trayCollapse": return flag(value, false);
         case "trayPinned": {
             const copy = clone(value);
