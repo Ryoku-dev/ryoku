@@ -226,10 +226,14 @@ Item {
                 return;
             }
             if (button === Qt.MiddleButton) {
+                DockPreview.unpin(item.band.screenName);
                 Dock.launch(item.className);
                 item.launchBounce();
                 return;
             }
+            // Focusing or launching any app from the dock drops a pinned
+            // preview, including another app's pin from an earlier hover.
+            DockPreview.unpin(item.band.screenName);
             if (item.count === 0)
                 item.launchBounce();
             Dock.activate(item.className);

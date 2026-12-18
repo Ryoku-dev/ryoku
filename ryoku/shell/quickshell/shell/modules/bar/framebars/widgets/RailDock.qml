@@ -22,6 +22,11 @@ Item {
     required property real scale
     required property string monitorName
     signal activate(string className)
+    // The pinned preview strip belongs to this dock, so its pin goes with it:
+    // a bar style or zone that drops the rail must not leave the strip open
+    // with no icon left to close it. Only this rail's own pin, tagged by its
+    // edge, so another dock's strip on the same monitor survives.
+    Component.onDestruction: DockPreview.unpinFrom(root.monitorName, "rail:" + root.edge)
 
     readonly property bool horizontal: edge === "top" || edge === "bottom"
     readonly property real cross: 48 * scale
@@ -190,10 +195,14 @@ Item {
                 acceptedButtons: Qt.LeftButton | Qt.RightButton
                 hoverEnabled: true
                 onClicked: event => {
-                    if (event.button === Qt.LeftButton)
+                    if (event.button === Qt.LeftButton) {
+                        // Focusing an app from the dock drops a pinned preview,
+                        // including another app's pin from an earlier hover.
+                        DockPreview.unpin(root.monitorName);
                         root.activate(item.className);
-                    else
+                    } else {
                         Dock.togglePin(item.className);
+                    }
                 }
                 onEntered: {
                     if (item.count > 0 && Dock.cfg("windowPreviews", true)) {
@@ -202,6 +211,9 @@ Item {
                         DockPreview.gx = c.x;
                         DockPreview.gy = c.y;
                         DockPreview.edge = root.edge;
+                        DockPreview.margin = 0;
+                        DockPreview.hasGeom = true;
+                        DockPreview.hoverOrigin = "rail:" + root.edge;
                         DockPreview.hoveredClass = item.className;
                     }
                 }

@@ -635,16 +635,16 @@ Item {
         onUnpinRequested: pluginId => root.pluginUnpinRequested(pluginId)
     }
 
-    // The dock's hover window-preview strip: one self-hovering Popout per
-    // monitor, driven by the DockPreview singleton the dock writes on icon
-    // hover. Not a menu-state surface; its body mask is unioned above so the
-    // live tiles are clickable over the desktop hole.
+    // The dock's hover/pinned window-preview strip: one self-hovering Popout
+    // per monitor, driven by the DockPreview singleton the dock writes on icon
+    // hover or click. Not a menu-state surface; its body mask is unioned above
+    // so the live tiles are clickable over the desktop hole.
     DockPreviewPopout {
         id: dockPreviewHost
         group: root.group
         s: root.scale
         active: root.active
-        frameThickness: root.clearanceFor(DockPreview.edge)
+        frameThickness: root.clearanceFor(dockPreviewHost.edge)
         monitorName: root.monitorName
     }
 
