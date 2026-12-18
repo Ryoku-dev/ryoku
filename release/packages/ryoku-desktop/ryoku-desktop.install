@@ -119,11 +119,15 @@ _schedule_power_cutover() {
 # tune bluez main.conf in place (Experimental battery reporting, fast + robust
 # reconnect, AutoEnable). bluez owns the file and BlueZ has no drop-in dir, so
 # Ryoku edits it idempotently instead of shipping a conflicting copy. Re-applied
-# on upgrade in case a bluez update reset it; restart bluetoothd so keys apply now.
+# on upgrade in case a bluez update reset it. bluetoothd restarts only when the
+# file changed, since a restart drops every connected device.
 _bluetooth_tune() {
   command -v ryoku-bluetooth-tune >/dev/null 2>&1 || return 0
-  ryoku-bluetooth-tune >/dev/null 2>&1 || true
-  if [ -d /run/systemd/system ]; then
+  case "$(ryoku-bluetooth-tune 2>/dev/null)" in
+    "ryoku-bluetooth-tune: tuned"*) ;;
+    *) return 0 ;;
+  esac
+  if [ -d "${RYOKU_SYSTEMD_RUNTIME_DIR:-/run/systemd/system}" ]; then
     systemctl try-restart bluetooth.service 2>/dev/null || true
   fi
 }

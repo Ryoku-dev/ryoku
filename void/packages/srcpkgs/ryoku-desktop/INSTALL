@@ -17,14 +17,21 @@ session_running() {
 }
 
 
-tune_host() {
-	if command -v ryoku-bluetooth-tune >/dev/null 2>&1; then
-		ryoku-bluetooth-tune >/dev/null 2>&1 || true
-		if command -v sv >/dev/null 2>&1 &&
-		   sv status /etc/sv/bluetoothd 2>/dev/null | grep -q '^run:'; then
-			sv restart /etc/sv/bluetoothd >/dev/null 2>&1 || true
-		fi
+# Restart bluetoothd only when main.conf changed: a restart drops every device.
+tune_bluetooth() {
+	command -v ryoku-bluetooth-tune >/dev/null 2>&1 || return 0
+	case "$(ryoku-bluetooth-tune 2>/dev/null)" in
+		"ryoku-bluetooth-tune: tuned"*) ;;
+		*) return 0 ;;
+	esac
+	if command -v sv >/dev/null 2>&1 &&
+	   sv status /etc/sv/bluetoothd 2>/dev/null | grep -q '^run:'; then
+		sv restart /etc/sv/bluetoothd >/dev/null 2>&1 || true
 	fi
+}
+
+tune_host() {
+	tune_bluetooth
 	if command -v ryoku-wifi-regdom >/dev/null 2>&1; then
 		ryoku-wifi-regdom apply >/dev/null 2>&1 || true
 	fi

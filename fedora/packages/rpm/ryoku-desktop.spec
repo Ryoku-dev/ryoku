@@ -229,8 +229,10 @@ if [ "$1" -eq 1 ]; then
 fi
 systemctl daemon-reload >/dev/null 2>&1 || :
 RYOKU_HOST_INIT=systemd /usr/bin/ryoku-host svc reconcile --system >/dev/null 2>&1 || :
-/usr/bin/ryoku-bluetooth-tune >/dev/null 2>&1 || :
-systemctl try-restart bluetooth.service >/dev/null 2>&1 || :
+# Restart bluetoothd only when main.conf changed: a restart drops every device.
+case "$(/usr/bin/ryoku-bluetooth-tune 2>/dev/null)" in
+"ryoku-bluetooth-tune: tuned"*) systemctl try-restart bluetooth.service >/dev/null 2>&1 || : ;;
+esac
 /usr/bin/ryoku-wifi-regdom apply >/dev/null 2>&1 || :
 
 %posttrans

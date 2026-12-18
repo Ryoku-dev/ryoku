@@ -102,6 +102,8 @@ export RYOKU_TEST_SHOW_FAILS="$SHOW_FAILS"
 export RYOKU_TEST_RFKILL_UNBLOCK_STATUS=0
 export RYOKU_BLUETOOTH_STATE_FILE="$STATE"
 export RYOKU_BLUETOOTH_POWER_BIN="$POWER"
+export XDG_RUNTIME_DIR="$WORK/runtime"
+mkdir -p "$XDG_RUNTIME_DIR"
 
 assert_eq() {
   local want=$1 got=$2 label=$3
@@ -116,6 +118,7 @@ reset_commands() {
   printf '0\n' >"$POLLS"
   printf '0\n' >"$BUSY"
   printf '0\n' >"$SHOW_FAILS"
+  rm -f "$XDG_RUNTIME_DIR/ryoku-bluetooth-reset.done"
 }
 
 # No saved choice is a fresh install, which deliberately defaults to on.
@@ -167,6 +170,19 @@ RYOKU_SYSTEMD_RUNTIME="$WORK/no-systemd" "$RESET"
 assert_eq off "$(<"$LIVE")" 'off after runit login reset'
 assert_eq $'sv restart bluetoothd\nbluetoothctl list\nbluetoothctl power off\nbluetoothctl show' \
   "$(<"$LOG")" 'runit reset command sequence'
+
+# Every update restarts the session target and reruns the reset. Only the
+# first run of a login restarts bluetoothd, or connected devices drop (#1148).
+: >"$LOG"
+"$RESET"
+RYOKU_SYSTEMD_RUNTIME="$WORK/no-systemd" "$RESET"
+assert_eq '' "$(<"$LOG")" 'a later reset in the same login leaves bluetoothd alone'
+
+# Root runs the runit reset; with no user runtime dir it keeps the old
+# behaviour instead of marking root's.
+reset_commands
+env -u XDG_RUNTIME_DIR RYOKU_SYSTEMD_RUNTIME="$WORK/no-systemd" "$RESET"
+assert_eq 'sv restart bluetoothd' "$(head -n1 "$LOG")" 'reset without a runtime dir still restarts'
 
 # The login reset races bluetoothd: the controller registers a beat after the
 # restart and AutoEnable is still powering it on, so power off first finds no
