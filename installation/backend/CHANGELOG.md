@@ -1,6 +1,11 @@
 # Changelog: installation/backend/
 
 ## Unreleased
+- **Updates can trust new signing keys right after an offline install.** With
+  no network to set a hardware clock kept in local time right, the new system's
+  keyring key was dated hours ahead, and until the clock caught up gpg would not
+  use it to trust keys that keyring updates bring. That key is now made a day
+  old (`ryoku_target_keyring` in `lib/pacstrap.sh`).
 - **An install no longer stops at preflight when the clock was wrong at boot.**
   A hardware clock kept in local time (a Windows dual boot) put the clock hours
   ahead when the live keyring was made; once the clock was corrected, gpg would

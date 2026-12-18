@@ -222,11 +222,27 @@ ryoku_pacstrap_packages() {
   selected=("${kept[@]}")
 }
 
+# ryoku_target_keyring: make the target's pacman master key a day old. On the
+# current clock (what pacstrap -K does), an offline install on a hardware clock
+# kept in local time dates it hours ahead; once the clock is set right gpg will
+# not sign with it, so keyring updates cannot trust new keys. pacstrap -K keeps
+# a keyring that already exists.
+ryoku_target_keyring() {
+  local g=${RYOKU_TARGET_GNUPG:-/mnt/etc/pacman.d/gnupg}
+  [[ -z ${RYOKU_DRYRUN:-} && ! -e $g ]] || return 0
+  if ! { mkdir -p "$g" && echo "faked-system-time $(($(date +%s) - 86400))" >"$g/gpg.conf" &&
+    pacman-key --gpgdir "$g" --init >/dev/null 2>&1 && sed -i '/^faked-system-time/d' "$g/gpg.conf"; }; then
+    die 'could not create the pacman keyring of the new system.'
+  fi
+  gpgconf --homedir "$g" --kill all 2>/dev/null || true
+}
+
 ryoku_pacstrap() {
   local -a base_packages=()
   ryoku_pacstrap_packages base_packages
   ryoku_ensure_keyring
   ryoku_online_prepare
+  ryoku_target_keyring
   log 'installing %d packages (profile=%s)' "${#base_packages[@]}" "$RYOKU_PROFILE"
   ryoku_pacstrap_install "${base_packages[@]}"
   if declare -f ryoku_image_finish >/dev/null; then ryoku_image_finish; fi

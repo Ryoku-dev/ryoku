@@ -167,4 +167,29 @@ gpgconf --homedir "$kr/late" --kill all 2>/dev/null || true
 [[ $rc -ne 0 ]] || fail "populate with a master key from the future must fail: $out"
 grep -qF 'system clock moved back' <<<"$out" || fail "the trust failure did not name the clock: $out"
 
+# --- the new system's keyring, made while the clock ran ahead -----------------
+# an offline install has no network to set the clock right, so pacstrap -K dated
+# the target's master key hours ahead. On the installed system, once the clock
+# was right, gpg would not sign with it and keyring updates could not trust new
+# keys. ryoku_target_keyring makes that key a day old; here the install's clock
+# is 19016s ahead and the trust step then runs on the right time.
+rc=0
+out="$(ROOT="$root" RYOKU_TARGET_GNUPG="$kr/target" bash -c '
+  source "$ROOT/installation/backend/lib/common.sh"
+  source "$ROOT/installation/backend/lib/pacstrap.sh"
+  date() { echo $(($(command date +%s) + 19016)); }
+  pacman-key() {
+    [[ $1 == --gpgdir && $3 == --init ]] && gpg --homedir "$2" --batch --passphrase "" \
+      --quick-gen-key "Pacman Keyring Master Key <pacman@localhost>" ed25519 sign never
+  }
+  set -euo pipefail
+  ryoku_target_keyring
+' 2>&1)" || rc=$?
+[[ $rc -eq 0 ]] || fail "ryoku_target_keyring failed (rc=$rc): $out"
+grep -q faked-system-time "$kr/target/gpg.conf" && fail "the target keyring kept the faked clock in gpg.conf"
+gpg --homedir "$kr/target" --batch --quiet --import "$kr/rel.asc" 2>/dev/null
+printf 'y\ny\n' | gpg --homedir "$kr/target" --command-fd 0 --batch --quiet --lsign-key "$fpr" 2>/dev/null ||
+  fail "the new system's keyring cannot trust a key once the clock is right: its master key is from the future"
+gpgconf --homedir "$kr/target" --kill all 2>/dev/null || true
+
 echo "install-clock-skew: all checks passed"
