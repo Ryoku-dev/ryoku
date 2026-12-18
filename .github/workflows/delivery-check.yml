@@ -73,6 +73,10 @@ jobs:
         # pacman resolves v1's own transaction; the runner has no pacman.
         run: docker run --rm -v "$PWD:/w" -w /w archlinux:latest bash tests/v1-stable-upgrade.sh
 
+      - name: Verify a checkout deploy never blocks a package upgrade
+        # pacman runs the file-conflict check over seeded copies; the runner has no pacman.
+        run: docker run --rm -v "$PWD:/w" -w /w archlinux:latest bash tests/deploy-unowned-paths.sh
+
       - name: Verify update delivery
         run: |
           set -euo pipefail

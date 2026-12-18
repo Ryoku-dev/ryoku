@@ -8,6 +8,13 @@
 - **A failed update no longer leaves the screen impossible to lock.** A step
   that failed after the generation guard was taken returned with the guard still
   holding both lockscreen locks.
+- **A source checkout no longer blocks the package upgrade.** The checkout
+  deploy copied the profile units, app permissions and the voice engine into
+  `/usr` outside any package, and a later `pacman -Syu` stopped on them (#1151).
+  With `ryoku-desktop` installed the deploy now leaves each file to the package
+  and clears its old copy, every Ryoku package move overwrites those paths, and
+  the end of `ryoku update` names `ryoku update --system` when a plain
+  `pacman -Syu` would hit one.
 - **Agent keys are not lost on Umbriel.** `ryoku agent` keys and text, and
   the libei server agents such as OMP type through, give a new virtual
   keyboard 30 ms to take its keymap. Umbriel 1.1.0 dropped about half the keys

@@ -425,6 +425,18 @@ func TestRyokuInstallArgsStayInTheRyokuLane(t *testing.T) {
 		"/usr/local/share/applications/mimeapps.list",
 		"/usr/lib/environment.d/98-ryoku-dbus.conf",
 		"/usr/share/ryoku/xdg/dbus-1/services/org.freedesktop.secrets.service",
+		// #1151: what a 1.1.0 checkout box carried unowned into the 2.0 upgrade
+		"/usr/bin/ryoku-pkg-blackarch",
+		"/usr/share/polkit-1/actions/dev.ryoku.profiles.policy",
+		"/usr/lib/systemd/user/ryoku-profile-scope.service",
+		"/usr/lib/systemd/user/default.target.wants/ryoku-profile-session.service",
+		"/usr/lib/systemd/user/paths.target.wants/ryoku-profile-scope.path",
+		"/usr/lib/ryoku/dictation/libggml.so.0",
+		"/usr/lib/systemd/user/ryoku-dictate.service",
+		"/usr/share/doc/ryoku-dictation/README.md",
+		"/usr/share/licenses/ryoku-dictation/NOTICE.md",
+		"/usr/lib/initcpio/hooks/ryoku-console-keys",
+		"/usr/share/ryoku/services.tsv",
 	} {
 		covered := false
 		for _, g := range strings.Split(glob, ",") {
@@ -1002,5 +1014,28 @@ func TestDoctorBinFollowsWhatTheUpdateMoved(t *testing.T) {
 	}
 	if got := doctorBin(false); got == built {
 		t.Errorf("packaged: doctorBin ran the stale home build %q", got)
+	}
+}
+
+// #1151: a checkout box told to run a plain `sudo pacman -Syu` while an unowned
+// copy of a pending Ryoku package's file sits in /usr gets an aborted upgrade;
+// it is sent to the --system lane, which passes the overwrite glob.
+func TestSystemLaneCommandAvoidsPlainSyuOverUnownedSeeds(t *testing.T) {
+	t.Setenv("RYOKU_HOST_PKGMGR", "pacman")
+	seeded := true
+	old := unownedRyokuSeeds
+	unownedRyokuSeeds = func() bool { return seeded }
+	t.Cleanup(func() { unownedRyokuSeeds = old })
+
+	ryoku := []updateItem{{Name: "linux"}, {Name: "ryoku-desktop"}}
+	if got := systemLaneCommand(ryoku); got != "ryoku update --system" {
+		t.Errorf("with an unowned seeded copy, command = %q, want the --system lane", got)
+	}
+	if got := systemLaneCommand([]updateItem{{Name: "linux"}}); got != "sudo pacman -Syu" {
+		t.Errorf("no Ryoku package pending, command = %q, want plain -Syu", got)
+	}
+	seeded = false
+	if got := systemLaneCommand(ryoku); got != "sudo pacman -Syu" {
+		t.Errorf("nothing seeded, command = %q, want plain -Syu", got)
 	}
 }

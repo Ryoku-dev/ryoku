@@ -842,37 +842,39 @@ if command -v sudo >/dev/null 2>&1; then
     sudo install -d -m755 "$(dirname "$2")" || return 0
     sudo ln -sfn "$1" "$2" || true
   }
-  # an unowned copy of a path a newer ryoku-desktop ships blocks a plain pacman -Syu
-  _desktop_install() { # src dest mode
-    if [[ $package_manager == pacman ]] && pacman -Q ryoku-desktop >/dev/null 2>&1; then
-      local owned
-      owned=$(pacman -Qlq ryoku-desktop 2>/dev/null) || owned=
-      if [[ $'\n'$owned$'\n' != *$'\n'"$2"$'\n'* ]]; then
-        if [[ -e $2 ]] && ! pacman -Qo "$2" >/dev/null 2>&1; then
-          sudo rm -f "$2" || true
-        fi
-        return 0
-      fi
+  # An unowned copy of a path a newer ryoku-desktop ships blocks a plain
+  # pacman -Syu (#1151), so with the package installed a path it does not own
+  # yet is left to the package upgrade, and an earlier copy is cleared.
+  desktop_owned='' desktop_waits=0
+  if [[ $package_manager == pacman ]] && pacman -Q ryoku-desktop >/dev/null 2>&1; then
+    desktop_owned=$'\n'$(pacman -Qlq ryoku-desktop 2>/dev/null)$'\n'
+  fi
+  _desktop_waits() { # dest
+    [[ -n $desktop_owned && $desktop_owned != *$'\n'"$1"$'\n'* ]] || return 1
+    if [[ -e $1 || -L $1 ]] && ! pacman -Qo "$1" >/dev/null 2>&1; then
+      sudo rm -f "$1" || true
     fi
-    _priv_install "$@"
+    desktop_waits=$((desktop_waits + 1))
+  }
+  _desktop_install() { # src dest mode
+    _desktop_waits "$2" || _priv_install "$@"
+  }
+  _desktop_link() { # target dest
+    _desktop_waits "$2" || _priv_link "$@"
   }
   _priv_install "$here/../cli/ryoku-host" /usr/bin/ryoku-host 755
-  _priv_install "$repo_root/system/extras/ryoku-pkg-blackarch" \
+  _desktop_install "$repo_root/system/extras/ryoku-pkg-blackarch" \
     /usr/bin/ryoku-pkg-blackarch 755
-  _priv_install "$repo_root/system/policy/dev.ryoku.profiles.policy" \
+  _desktop_install "$repo_root/system/policy/dev.ryoku.profiles.policy" \
     /usr/share/polkit-1/actions/dev.ryoku.profiles.policy 644
-  _priv_install "$repo_root/system/policy/dev.ryoku.hosts.policy" \
+  _desktop_install "$repo_root/system/policy/dev.ryoku.hosts.policy" \
     /usr/share/polkit-1/actions/dev.ryoku.hosts.policy 644
-  _priv_install "$repo_root/system/policy/55-ryoku-profiles.rules" \
+  _desktop_install "$repo_root/system/policy/55-ryoku-profiles.rules" \
     /usr/share/polkit-1/rules.d/55-ryoku-profiles.rules 644
-  _priv_install "$repo_root/system/policy/dev.ryoku.apps.policy" \
+  _desktop_install "$repo_root/system/policy/dev.ryoku.apps.policy" \
     /usr/share/polkit-1/actions/dev.ryoku.apps.policy 644
-  _priv_install "$repo_root/system/policy/56-ryoku-apps.rules" \
+  _desktop_install "$repo_root/system/policy/56-ryoku-apps.rules" \
     /usr/share/polkit-1/rules.d/56-ryoku-apps.rules 644
-  _priv_install "$repo_root/system/policy/dev.ryoku.browser.policy" \
-    /usr/share/polkit-1/actions/dev.ryoku.browser.policy 644
-  _priv_install "$repo_root/system/policy/57-ryoku-browser.rules" \
-    /usr/share/polkit-1/rules.d/57-ryoku-browser.rules 644
   source "$here/deploy-assets.sh"
   _deploy_asset "$package_manager" "$repo_root/ryoku/apps/npm/npmrc" /usr/share/ryoku/npmrc 644
   _deploy_assets "$package_manager" "$repo_root/ryoku/assets/brand" /usr/share/ryoku/brand
@@ -890,66 +892,68 @@ if command -v sudo >/dev/null 2>&1; then
     _priv_install "$repo_root/fedora/packages/translations.tsv" \
       /usr/share/ryoku/packages/fedora.tsv 644
   fi
-  _priv_install "$here/../lockscreen/sddm/ryoku-greeter" \
+  _desktop_install "$here/../lockscreen/sddm/ryoku-greeter" \
     /usr/share/ryoku/lockscreen/ryoku-greeter 755
   # SDDM's [Wayland] SessionCommand: without it a checkout box keeps the
   # package's older wrapper and logs in with its startup and failure rules.
-  _priv_install "$here/../lockscreen/sddm/ryoku-wayland-session" \
+  _desktop_install "$here/../lockscreen/sddm/ryoku-wayland-session" \
     /usr/share/ryoku/lockscreen/ryoku-wayland-session 755
   # The login screen guard: restarts SDDM when it runs with no greeter and no
   # session. The runit copy lands with the other void/init services below.
-  _priv_install "$here/../lockscreen/sddm/ryoku-greeter-guard" \
+  _desktop_install "$here/../lockscreen/sddm/ryoku-greeter-guard" \
     /usr/share/ryoku/lockscreen/ryoku-greeter-guard 755
   if [ -d /run/systemd/system ]; then
-    for unit in ryoku-profile-scope.service ryoku-profile-scope.path \
-      ryoku-profile-session.service; do
-      _priv_install "$here/systemd/user/$unit" "/usr/lib/systemd/user/$unit" 644
-    done
-    _priv_link ../ryoku-profile-scope.service \
+    _desktop_install "$here/systemd/user/ryoku-profile-scope.service" \
+      /usr/lib/systemd/user/ryoku-profile-scope.service 644
+    _desktop_install "$here/systemd/user/ryoku-profile-scope.path" \
+      /usr/lib/systemd/user/ryoku-profile-scope.path 644
+    _desktop_install "$here/systemd/user/ryoku-profile-session.service" \
+      /usr/lib/systemd/user/ryoku-profile-session.service 644
+    _desktop_link ../ryoku-profile-scope.service \
       /usr/lib/systemd/user/default.target.wants/ryoku-profile-scope.service
-    _priv_link ../ryoku-profile-session.service \
+    _desktop_link ../ryoku-profile-session.service \
       /usr/lib/systemd/user/default.target.wants/ryoku-profile-session.service
-    _priv_link ../ryoku-profile-scope.path \
+    _desktop_link ../ryoku-profile-scope.path \
       /usr/lib/systemd/user/paths.target.wants/ryoku-profile-scope.path
     _desktop_install "$here/systemd/environment.d/98-ryoku-dbus.conf" \
       /usr/lib/environment.d/98-ryoku-dbus.conf 644
     _desktop_install "$here/xdg/dbus-1/services/org.freedesktop.secrets.service" \
       /usr/share/ryoku/xdg/dbus-1/services/org.freedesktop.secrets.service 644
-    _priv_install "$here/../lockscreen/sddm/ryoku-greeter-guard.service" \
+    _desktop_install "$here/../lockscreen/sddm/ryoku-greeter-guard.service" \
       /usr/lib/systemd/system/ryoku-greeter-guard.service 644
     sudo systemctl enable --quiet ryoku-greeter-guard.service || true
   fi
-  _priv_install "$netdir/ryoku-dns" /usr/bin/ryoku-dns 755
-  _priv_install "$netdir/50-ryoku-dns.rules" /usr/share/polkit-1/rules.d/50-ryoku-dns.rules 644
-  _priv_install "$netdir/ryoku-wifi-powersave" /usr/bin/ryoku-wifi-powersave 755
-  _priv_install "$netdir/49-ryoku-wifi-powersave.rules" /usr/share/polkit-1/rules.d/49-ryoku-wifi-powersave.rules 644
+  _desktop_install "$netdir/ryoku-dns" /usr/bin/ryoku-dns 755
+  _desktop_install "$netdir/50-ryoku-dns.rules" /usr/share/polkit-1/rules.d/50-ryoku-dns.rules 644
+  _desktop_install "$netdir/ryoku-wifi-powersave" /usr/bin/ryoku-wifi-powersave 755
+  _desktop_install "$netdir/49-ryoku-wifi-powersave.rules" /usr/share/polkit-1/rules.d/49-ryoku-wifi-powersave.rules 644
   # Game Mode pkexecs only the root-owned /usr/bin copy, so the dev box needs it
   # there too; the ~/.local/bin copy is never what polkit authorizes.
-  _priv_install "$here/../../system/hardware/power/ryoku-game-tune" /usr/bin/ryoku-game-tune 755
-  _priv_install "$here/../../system/hardware/power/53-ryoku-game-tune.rules" \
+  _desktop_install "$here/../../system/hardware/power/ryoku-game-tune" /usr/bin/ryoku-game-tune 755
+  _desktop_install "$here/../../system/hardware/power/53-ryoku-game-tune.rules" \
     /usr/share/polkit-1/rules.d/53-ryoku-game-tune.rules 644
   # ryoku-power also pkexecs only /usr/bin/ryoku-power per 47-ryoku-power.rules.
-  _priv_install "$here/../../system/hardware/power/ryoku-power" /usr/bin/ryoku-power 755
-  _priv_install "$here/../../system/hardware/power/47-ryoku-power.rules" \
+  _desktop_install "$here/../../system/hardware/power/ryoku-power" /usr/bin/ryoku-power 755
+  _desktop_install "$here/../../system/hardware/power/47-ryoku-power.rules" \
     /usr/share/polkit-1/rules.d/47-ryoku-power.rules 644
-  _priv_install "$netdir/ryoku-network-kill" /usr/bin/ryoku-network-kill 755
-  _priv_install "$netdir/55-ryoku-network-kill.rules" /usr/share/polkit-1/rules.d/55-ryoku-network-kill.rules 644
+  _desktop_install "$netdir/ryoku-network-kill" /usr/bin/ryoku-network-kill 755
+  _desktop_install "$netdir/55-ryoku-network-kill.rules" /usr/share/polkit-1/rules.d/55-ryoku-network-kill.rules 644
   if [ -d /run/systemd/system ]; then
-    _priv_install "$netdir/ryoku-network-kill-guard.service" /usr/lib/systemd/system/ryoku-network-kill-guard.service 644
-    _priv_install "$netdir/ryoku-network-kill-disconnect.service" /usr/lib/systemd/system/ryoku-network-kill-disconnect.service 644
+    _desktop_install "$netdir/ryoku-network-kill-guard.service" /usr/lib/systemd/system/ryoku-network-kill-guard.service 644
+    _desktop_install "$netdir/ryoku-network-kill-disconnect.service" /usr/lib/systemd/system/ryoku-network-kill-disconnect.service 644
     # The Machine page flips the hardware GPU MUX through ryoku-gpu-mux (a
     # root-owned firmware knob); this grant lets the one-click path work on a dev
     # box too, mirroring the packaged rule.
-    _priv_install "$here/../../system/hardware/gpu/45-ryoku-gpu-mux.rules" /usr/share/polkit-1/rules.d/45-ryoku-gpu-mux.rules 644
+    _desktop_install "$here/../../system/hardware/gpu/45-ryoku-gpu-mux.rules" /usr/share/polkit-1/rules.d/45-ryoku-gpu-mux.rules 644
     # Lid-switch policy. logind supplies the sessionless fallback; under either
     # compositor, ryoku-clamshell's verified session inhibitor takes ownership
     # and routes every non-docked close through the secure shell transaction.
-    _priv_install "$here/../../system/hardware/power/logind-ryoku-lid.conf" \
+    _desktop_install "$here/../../system/hardware/power/logind-ryoku-lid.conf" \
       /etc/systemd/logind.conf.d/10-ryoku-lid.conf 644
     # The packaged TPM rule: without it systemd fails its NvPCR units on every
     # boot of a box whose UKI is not PCR-signed, which is every Ryoku box.
     if ! cmp -s "$here/../../system/hardware/tpm/60-ryoku-tpm-nvpcr.rules" /usr/lib/udev/rules.d/60-ryoku-tpm-nvpcr.rules; then
-      _priv_install "$here/../../system/hardware/tpm/60-ryoku-tpm-nvpcr.rules" \
+      _desktop_install "$here/../../system/hardware/tpm/60-ryoku-tpm-nvpcr.rules" \
         /usr/lib/udev/rules.d/60-ryoku-tpm-nvpcr.rules 644
       sudo udevadm control --reload 2>/dev/null || true
       sudo udevadm trigger --action=change --subsystem-match=tpmrm --settle 2>/dev/null || true
@@ -965,25 +969,29 @@ if command -v sudo >/dev/null 2>&1; then
       # Boot look: lay the splash theme, Limine art and ryoku-boot-apply, then apply
       # them (set the splash, deploy the ESP wallpaper + globals, rebuild initramfs).
       bootsrc="$here/../../system/boot"
-      sudo install -d /usr/share/plymouth/themes/ryoku
-      sudo cp -a "$bootsrc/plymouth/ryoku/." /usr/share/plymouth/themes/ryoku/
-      sudo install -Dm644 "$bootsrc/limine/limine.conf" /usr/share/ryoku/boot/limine.conf
-      sudo install -Dm644 "$bootsrc/limine/default.conf" /usr/share/ryoku/boot/default.conf
-      sudo install -Dm755 "$bootsrc/ryoku-boot-apply" /usr/bin/ryoku-boot-apply
+      for f in "$bootsrc/plymouth/ryoku"/*; do
+        _desktop_install "$f" "/usr/share/plymouth/themes/ryoku/${f##*/}" 644
+      done
+      _desktop_install "$bootsrc/limine/limine.conf" /usr/share/ryoku/boot/limine.conf 644
+      _desktop_install "$bootsrc/limine/default.conf" /usr/share/ryoku/boot/default.conf 644
+      _desktop_install "$bootsrc/ryoku-boot-apply" /usr/bin/ryoku-boot-apply 755
       # the mkinitcpio install hook the HOOKS drop-in names: mkinitcpio aborts on a
       # hook it cannot find, and ryoku-boot-apply rebuilds the images right below.
-      sudo install -Dm644 "$bootsrc/mkinitcpio/install/ryoku-gpu-trim" \
-        /usr/lib/initcpio/install/ryoku-gpu-trim
+      _desktop_install "$bootsrc/mkinitcpio/install/ryoku-gpu-trim" \
+        /usr/lib/initcpio/install/ryoku-gpu-trim 644
       sudo ryoku-boot-apply || true
       say "installed and applied the boot splash + Limine theme"
     fi
   else
-    _priv_install "$here/../../system/hardware/gpu/45-ryoku-gpu-mux.rules" /usr/share/polkit-1/rules.d/45-ryoku-gpu-mux.rules 644
+    _desktop_install "$here/../../system/hardware/gpu/45-ryoku-gpu-mux.rules" /usr/share/polkit-1/rules.d/45-ryoku-gpu-mux.rules 644
     _priv_install "$here/../../system/hardware/power/logind-ryoku-lid.conf" \
       /etc/elogind/logind.conf.d/10-ryoku-lid.conf 644
     install_runit_services
     say "installed privileged network helpers + polkit rules"
     say "elogind lid policy will apply at the next boot"
+  fi
+  if ((desktop_waits)); then
+    say "$desktop_waits system file(s) such as profiles and app permissions wait for the newer ryoku-desktop: run ryoku update --system to finish"
   fi
 elif [ ! -d /run/systemd/system ]; then
   say "sudo is required to install runit services" >&2
@@ -1257,7 +1265,7 @@ if command -v sudo >/dev/null 2>&1 && command -v pacman >/dev/null 2>&1; then
   # the boot configs); once ryoku-desktop packages them an unowned copy otherwise
   # aborts the whole -Syu with "exists in filesystem" and nothing upgrades.
   # Mirrors updater.RyokuOverwriteGlob / the doctor's ryokuSystemGlobs.
-  _rovw='/usr/bin/ryoku-*,/usr/lib/systemd/system/ryoku-*,/usr/lib/initcpio/install/ryoku-*,/usr/share/polkit-1/rules.d/*ryoku*.rules,/usr/share/plymouth/themes/ryoku/*,/usr/share/ryoku/boot/*,/usr/share/ryoku/lockscreen/ryoku-*,/usr/share/ryoku/lockscreen/install-qylock,/etc/systemd/logind.conf.d/10-ryoku-lid.conf,/etc/boot/hooks/post.d/*ryoku*,/etc/modules-load.d/*ryoku*,/usr/lib/udev/rules.d/*ryoku*.rules,/usr/lib/environment.d/*ryoku*,/usr/share/ryoku/xdg/dbus-1/services/*,/usr/share/ryoku/brand/*,/usr/share/ryoku/npmrc,/usr/local/share/applications/mimeapps.list'
+  _rovw='/usr/bin/ryoku-*,/usr/lib/systemd/system/ryoku-*,/usr/lib/initcpio/install/ryoku-*,/usr/share/polkit-1/rules.d/*ryoku*.rules,/usr/share/plymouth/themes/ryoku/*,/usr/share/ryoku/boot/*,/usr/share/ryoku/lockscreen/ryoku-*,/usr/share/ryoku/lockscreen/install-qylock,/etc/systemd/logind.conf.d/10-ryoku-lid.conf,/etc/boot/hooks/post.d/*ryoku*,/etc/modules-load.d/*ryoku*,/usr/lib/udev/rules.d/*ryoku*.rules,/usr/lib/environment.d/*ryoku*,/usr/share/ryoku/xdg/dbus-1/services/*,/usr/share/ryoku/brand/*,/usr/share/ryoku/npmrc,/usr/local/share/applications/mimeapps.list,/usr/lib/systemd/user/ryoku-*,/usr/lib/systemd/user/*.wants/ryoku-*,/usr/share/polkit-1/actions/dev.ryoku.*,/usr/lib/initcpio/hooks/ryoku-*,/usr/lib/ryoku/dictation/*,/usr/share/doc/ryoku-*/*,/usr/share/licenses/ryoku-*/*,/usr/share/ryoku/services.tsv'
   # LC_ALL=C: the stray parse below reads pacman's English "exists in filesystem"
   _pac_ryotunes() { sudo env LC_ALL=C pacman -Syu --needed --noconfirm --overwrite "$_rovw" ryotunes; }
   # Only retire a checkout launcher once the replacement is installed and verified.
@@ -1600,8 +1608,7 @@ mkdir -p "$cfg/pip"; cp -a "$here/../apps/pip/pip.conf" "$cfg/pip/pip.conf"
 # /usr/share and owns no fight with any package there (#295). Needs root, so it
 # is skipped cleanly in a sudo-less env, and cmp keeps a redeploy a no-op.
 if command -v sudo >/dev/null 2>&1; then
-  cmp -s "$here/../apps/mimeapps.list" /usr/local/share/applications/mimeapps.list ||
-    sudo install -Dm644 "$here/../apps/mimeapps.list" /usr/local/share/applications/mimeapps.list || true
+  _desktop_install "$here/../apps/mimeapps.list" /usr/local/share/applications/mimeapps.list 644
   # retire the old copy this script seeded before the move; a packaged box
   # owns that path through ryoku-desktop, whose upgrade removes it, so only
   # an unowned (dev-seeded) file is touched here.
