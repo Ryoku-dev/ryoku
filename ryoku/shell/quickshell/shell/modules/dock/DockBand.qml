@@ -99,6 +99,7 @@ Item {
         font.weight: Font.DemiBold
     }
     readonly property real labelRoom: {
+        void labelMetrics.font; // a font change re-measures the names
         if (!band.labels)
             return 0;
         if (band.horizontal)
