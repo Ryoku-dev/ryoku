@@ -1,6 +1,8 @@
 package doctor
 
 import (
+	"crypto/sha256"
+	"encoding/hex"
 	"os"
 	"path/filepath"
 	"regexp"
@@ -9,6 +11,7 @@ import (
 	"ryoku-cli/internal/apprelease"
 	"ryoku-cli/internal/host"
 	"ryoku-cli/internal/sys"
+	"ryoku-cli/internal/updater"
 
 	i18n "ryoku-i18n"
 )
@@ -150,8 +153,10 @@ func reconcileDevResidue(checkOnly bool) recResult {
 
 // packageBaseLaidOverCheckout reports whether the packaged base was
 // materialized after the last dev deploy. The CLI leaves a checkout box alone,
-// so a newer manifest means the package base replaced the checkout config
-// while the home deploy still shadows the packaged binaries.
+// so a newer manifest only counts when its recorded base is the package base,
+// or, for manifests from older CLIs, its hashes match the package base. An
+// explicit RYOKU_CONFIG_BASE materialize from a checkout refreshes the manifest
+// without replacing the checkout config.
 func packageBaseLaidOverCheckout() bool {
 	if strings.TrimSpace(os.Getenv("RYOKU_REPO")) != "" {
 		return false
@@ -161,15 +166,66 @@ func packageBaseLaidOverCheckout() bool {
 	if _, err := os.Stat(deploy); err != nil {
 		deploy = filepath.Join(state, "repo")
 	}
-	laid, err := os.Stat(filepath.Join(state, "materialized"))
+	manifest := filepath.Join(state, "materialized")
+	laid, err := os.Stat(manifest)
 	if err != nil {
 		return false
 	}
 	deployed, err := os.Stat(deploy)
+	if err != nil || !laid.ModTime().After(deployed.ModTime()) {
+		return false
+	}
+	base := sys.BaseConfigDir()
+	if recorded, err := os.ReadFile(updater.MaterializeBasePath()); err == nil {
+		return sameBasePath(string(recorded), base)
+	}
+	return manifestLaidFromPackageBase(manifest, base)
+}
+
+func sameBasePath(recorded, base string) bool {
+	recorded = strings.TrimSpace(recorded)
+	if recorded == "" {
+		return false
+	}
+	return filepath.Clean(recorded) == filepath.Clean(base)
+}
+
+func manifestLaidFromPackageBase(manifestPath, base string) bool {
+	b, err := os.ReadFile(manifestPath)
 	if err != nil {
 		return false
 	}
-	return laid.ModTime().After(deployed.ModTime())
+	overlays := map[string]bool{}
+	if rels, err := sys.UserEditFiles(); err == nil {
+		for _, rel := range rels {
+			overlays[rel] = true
+		}
+	}
+	compared := 0
+	for _, line := range strings.Split(string(b), "\n") {
+		rel, want, ok := strings.Cut(strings.TrimSpace(line), "\t")
+		if !ok || rel == "" || want == "" || overlays[rel] || iconThemeLaidRels[rel] {
+			continue
+		}
+		shipped, err := os.ReadFile(filepath.Join(base, filepath.FromSlash(rel)))
+		if err != nil {
+			continue
+		}
+		sum := sha256.Sum256(shipped)
+		if hex.EncodeToString(sum[:]) != want {
+			return false
+		}
+		compared++
+	}
+	return compared > 0
+}
+
+// iconThemeLaidRels carry a projection of the chosen icon theme, so their
+// manifest hashes differ from the shipped base even when the package laid them.
+var iconThemeLaidRels = map[string]bool{
+	"gtk-3.0/settings.ini": true,
+	"gtk-4.0/settings.ini": true,
+	"qt6ct/qt6ct.conf":     true,
 }
 
 // packagedTwin reports whether a ~/.local/bin entry of this name shadows a

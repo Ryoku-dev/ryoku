@@ -1,7 +1,9 @@
 package doctor
 
 import (
+	"crypto/sha256"
 	"errors"
+	"fmt"
 	"os"
 	"path/filepath"
 	"reflect"
@@ -17,6 +19,14 @@ func writeFile(t *testing.T, p, body string) {
 	if err := os.WriteFile(p, []byte(body), 0o644); err != nil {
 		t.Fatal(err)
 	}
+}
+
+// manifestLine writes body into base at rel and returns the materialize
+// manifest line that records the shipped hash.
+func manifestLine(t *testing.T, base, rel, body string) string {
+	t.Helper()
+	writeFile(t, filepath.Join(base, filepath.FromSlash(rel)), body)
+	return fmt.Sprintf("%s\t%x\n", rel, sha256.Sum256([]byte(body)))
 }
 
 func readFile(t *testing.T, p string) string {
@@ -457,11 +467,13 @@ func TestDevResidueHealsCheckoutConfigReplacedByPackagedBase(t *testing.T) {
 	}
 	devService = func([]string) int { return 0 }
 
+	base := filepath.Join(home, "package-base")
+	t.Setenv("RYOKU_CONFIG_BASE", base)
 	writeFile(t, repoFile, filepath.Join(home, "ryoku")+"\n")
 	deployed := filepath.Join(state, "deployed")
 	materialized := filepath.Join(state, "materialized")
 	writeFile(t, deployed, "old\n")
-	writeFile(t, materialized, "quickshell/shell/ShellBody.qml\thash\n")
+	writeFile(t, materialized, manifestLine(t, base, "quickshell/shell/ShellBody.qml", "package qml\n"))
 	laidAt := time.Now().Add(-time.Hour)
 	if err := os.Chtimes(deployed, laidAt, laidAt); err != nil {
 		t.Fatal(err)
@@ -523,12 +535,14 @@ func TestDevResidueWarnsOnTrackedCheckoutConfigReplacedByPackagedBase(t *testing
 		}
 		return "", errors.New("not a ryoku package")
 	}
+	base := filepath.Join(home, "package-base")
+	t.Setenv("RYOKU_CONFIG_BASE", base)
 	writeFile(t, filepath.Join(home, ".config", "environment.d", "ryoku.conf"), "RYOKU_CHANNEL=unstable-dev\n")
 	writeFile(t, filepath.Join(state, "repo"), filepath.Join(home, "ryoku")+"\n")
 	deployed := filepath.Join(state, "deployed")
 	materialized := filepath.Join(state, "materialized")
 	writeFile(t, deployed, "old\n")
-	writeFile(t, materialized, "quickshell/shell/ShellBody.qml\thash\n")
+	writeFile(t, materialized, manifestLine(t, base, "quickshell/shell/ShellBody.qml", "package qml\n"))
 	old := time.Now().Add(-time.Hour)
 	if err := os.Chtimes(deployed, old, old); err != nil {
 		t.Fatal(err)
@@ -583,5 +597,67 @@ func TestDevResidueLeavesCheckoutWithNewerDeployThanMaterialize(t *testing.T) {
 	}
 	if _, err := os.Stat(bin); err != nil {
 		t.Fatalf("checkout lost its home binary: %v", err)
+	}
+}
+
+// An explicit base can be a checkout's config: materialize refreshes the
+// manifest without packages taking over, so its deploy must stay live.
+func TestDevResidueLeavesCheckoutMaterializedFromExplicitBase(t *testing.T) {
+	home := t.TempDir()
+	t.Setenv("HOME", home)
+	t.Setenv("XDG_CONFIG_HOME", "")
+	t.Setenv("XDG_STATE_HOME", "")
+	t.Setenv("RYOKU_REPO", "")
+	t.Setenv("RYOKU_CHANNEL", "")
+	state := filepath.Join(home, ".local", "state", "ryoku")
+	oldRepo, oldInstalled := devRepo, devPackageInstalled
+	t.Cleanup(func() { devRepo, devPackageInstalled = oldRepo, oldInstalled })
+	devRepo = func() string { return filepath.Join(home, "ryoku") }
+	devPackageInstalled = func(string) bool { return true }
+	writeFile(t, filepath.Join(state, "repo"), filepath.Join(home, "ryoku")+"\n")
+	deployed := filepath.Join(state, "deployed")
+	materialized := filepath.Join(state, "materialized")
+	old := time.Now().Add(-time.Hour)
+	writeFile(t, deployed, "old\n")
+	if err := os.Chtimes(deployed, old, old); err != nil {
+		t.Fatal(err)
+	}
+
+	packageBase := filepath.Join(home, "package-base")
+	checkoutBase := filepath.Join(home, "checkout-base")
+	t.Setenv("RYOKU_CONFIG_BASE", packageBase)
+	for _, tc := range []struct {
+		name        string
+		base        string
+		body        string
+		writeOrigin bool
+	}{
+		{"new materialize from checkout base", checkoutBase, "checkout qml\n", true},
+		{"old manifest from checkout base", checkoutBase, "checkout qml\n", false},
+		{"recorded checkout base with matching bytes", checkoutBase, "package qml\n", true},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			writeFile(t, filepath.Join(state, "materialized-base"), tc.base+"\n")
+			if !tc.writeOrigin {
+				if err := os.Remove(filepath.Join(state, "materialized-base")); err != nil && !os.IsNotExist(err) {
+					t.Fatal(err)
+				}
+			}
+			packageBody := "package qml\n"
+			writeFile(t, filepath.Join(packageBase, "quickshell/shell/ShellBody.qml"), packageBody)
+			line := manifestLine(t, tc.base, "quickshell/shell/ShellBody.qml", tc.body)
+			writeFile(t, materialized, line)
+			if err := os.Chtimes(materialized, time.Now(), time.Now()); err != nil {
+				t.Fatal(err)
+			}
+			bin := filepath.Join(home, ".local", "bin", "ryoku-shell")
+			writeFile(t, bin, "")
+			if r := reconcileDevResidue(false); r.status != recOK {
+				t.Fatalf("explicit base = %s (%s), want ok", r.status.label(), r.detail)
+			}
+			if _, err := os.Stat(bin); err != nil {
+				t.Fatalf("explicit base lost its home binary: %v", err)
+			}
+		})
 	}
 }

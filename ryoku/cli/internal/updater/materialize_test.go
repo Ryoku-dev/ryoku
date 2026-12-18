@@ -117,6 +117,10 @@ func TestMaterializeCommandLeavesCheckoutConfig(t *testing.T) {
 		t.Fatalf("materialize from an explicit base: %v", err)
 	}
 	wantFile(t, filepath.Join(dest, "quickshell/shell/shell.qml"), "explicit base\n")
+	origin := filepath.Join(sys.StateDir(), "materialized-base")
+	if got, err := os.ReadFile(origin); err != nil || strings.TrimSpace(string(got)) != base {
+		t.Fatalf("materialize base origin = %q (%v), want %q", strings.TrimSpace(string(got)), err, base)
+	}
 }
 
 func TestMaterializeSeedsExoPreferenceOnce(t *testing.T) {

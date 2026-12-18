@@ -437,6 +437,9 @@ func Materialize() error {
 	if err := writeManifest(state, managed, hashes); err != nil {
 		return fmt.Errorf(i18n.T("record manifest: %w"), err)
 	}
+	if err := os.WriteFile(materializeBasePath(), []byte(filepath.Clean(base)+"\n"), 0o644); err != nil {
+		return fmt.Errorf(i18n.T("record materialized base: %w"), err)
+	}
 	wirePlumberAfter, _ := os.ReadFile(filepath.Join(dest, wirePlumberPolicyRel))
 	if wpConfigPruned || !bytes.Equal(wirePlumberBefore, wirePlumberAfter) {
 		_ = service("--user", "try-restart", "wireplumber.service")
@@ -540,6 +543,15 @@ func writeManifest(path string, rels []string, hashes map[string]string) error {
 	}
 	return os.WriteFile(path, []byte(strings.Join(lines, "\n")+"\n"), 0o644)
 }
+
+func materializeBasePath() string {
+	return filepath.Join(sys.StateDir(), "materialized-base")
+}
+
+// MaterializeBasePath is the state file naming the config base whose files
+// Materialize last laid. Doctor reads it to tell a package update from an
+// explicit checkout base that merely refreshed the manifest.
+func MaterializeBasePath() string { return materializeBasePath() }
 
 // overlayUserEdits lays the user's override tree over the freshly materialized
 // base: a regular file under ~/.config/ryoku/user_edits wins at the mirrored
