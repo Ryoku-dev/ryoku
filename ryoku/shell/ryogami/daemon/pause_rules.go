@@ -298,6 +298,9 @@ func (d *daemon) applyPauseState(paused bool) {
 	if d.paper != nil && d.paper.running() {
 		_, _ = d.paper.exchange("paper.pause", paperPauseReq{Paused: paused}, false)
 	}
+	if d.web != nil {
+		d.web.Pause(paused)
+	}
 	if d.surface != nil {
 		d.surface.setPaused(paused)
 	}

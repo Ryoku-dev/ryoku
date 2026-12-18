@@ -318,7 +318,7 @@ func projectType(doc map[string]interface{}) string {
 	return strings.ToLower(s)
 }
 
-// Web and application projects are rejected: the renderer plays only scenes and videos.
+// Application projects are rejected; scenes, videos and web pages are supported.
 func validateProject(dir string) (string, error) {
 	project, err := resolveProject(dir)
 	if err != nil {
@@ -337,6 +337,13 @@ func validateProject(dir string) (string, error) {
 			return "", fmt.Errorf("video file is missing or unsafe")
 		}
 		return "video", nil
+	case "web":
+		file, _ := project.document["file"].(string)
+		joined, ok := safeItemJoin(project.source, file)
+		if !ok || !fileExists(joined) {
+			return "", fmt.Errorf("web entry file is missing or unsafe")
+		}
+		return "web", nil
 	default:
 		return "", fmt.Errorf("unsupported project type %q", projectType(project.document))
 	}

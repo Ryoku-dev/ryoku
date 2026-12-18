@@ -16,7 +16,7 @@ struct Entry {
     QString videoFile;
     QString videoPrev;
     QString weId;
-    QString weType;      // WE project type: "scene" | "video"
+    QString weType;      // WE project type: "scene" | "video" | "web"
     QString title;
     QString preview;
     QStringList tags;

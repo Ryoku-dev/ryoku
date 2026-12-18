@@ -1,6 +1,12 @@
 # Changelog: ryoku/shell/
 
 ## Unreleased
+- **Wallpaper Engine web wallpapers render live.** Web projects such as Matrix
+  Rain, Colorful Fluid and Black Hole Simulation now appear in the Workshop tab
+  and play on every output through one shared WebKitGTK host. Sound-reactive
+  pages receive a live stereo spectrum, properties apply live, canvases use the
+  real output scale, and a dead web view recovers without restarting the other
+  outputs.
 - **Umbriel 1.1: agents and shortcuts work as on the other compositors.**
   Full screen works again (it failed on every call), agents can float, tile
   and quietly move a window, push-to-talk shortcuts that run on release are

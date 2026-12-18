@@ -69,6 +69,9 @@ func (d *daemon) applyWallpaperReasonRecord(reason, wpType, path, mode string, o
 		if d.paper != nil {
 			_ = d.paper.stop(stopTargets(outputs))
 		}
+		if d.web != nil {
+			d.web.StopOutputs(stopTargets(outputs))
+		}
 		if !isVideo || prefs.Engine == "in_shell" {
 			d.video.StopOutputs(stopTargets(outputs))
 		}
