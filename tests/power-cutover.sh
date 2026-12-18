@@ -1613,6 +1613,38 @@ wallpaper_restart_line=$(grep -nF 'systemctl --user restart ryogami.service' \
    $wallpaper_reset_line -lt $wallpaper_restart_line ]] ||
   fail "target session did not reset each service immediately before restart"
 
+# Materialize runs the ryoku CLI beside the cutover helper, not an older home
+# build that may sit earlier on the session's PATH.
+mkdir -p "$tmp/cutover-root" "$tmp/path-shadow"
+cat >"$tmp/cutover-root/ryoku" <<'EOF'
+#!/usr/bin/env bash
+printf 'cutover-root-ryoku %s\n' "$*" >>"$CUTOVER_LOG"
+EOF
+cat >"$tmp/path-shadow/ryoku" <<'EOF'
+#!/usr/bin/env bash
+printf 'stale-path-ryoku %s\n' "$*" >>"$CUTOVER_LOG"
+EOF
+chmod +x "$tmp/cutover-root/ryoku" "$tmp/path-shadow/ryoku"
+: >"$tmp/calls"
+rm -f "$tmp/state/stopped" "$tmp/state/started"
+CUTOVER_LOG="$tmp/calls" CUTOVER_STATE="$tmp/state" \
+  RYOKU_CUTOVER_TARGET_ROOT="$tmp/cutover-root" \
+  RYOKU_CUTOVER_PROVIDER_ROOT="$tmp/bin" \
+  RYOKU_CUTOVER_INSTALLED_HELPER="$tmp/missing-cutover-helper" \
+  RYOKU_QYLOCK_INSTALLER="$tmp/missing-qylock-installer" \
+  PATH="$tmp/path-shadow:$tmp/bin:$PATH" bash -c 'source "$1"
+    target_policy_present() { return 0; }
+    start_session_lifecycle() { return 0; }
+    start_target_idle() { return 0; }
+    reload_wm_config() { return 0; }
+    start_target_clamshell() { return 0; }
+    start_target_session' _ "$helper"
+grep -qxF 'cutover-root-ryoku materialize' "$tmp/calls" \
+  || fail "target session materialized with a stale ryoku from PATH"
+if grep -q '^stale-path-ryoku ' "$tmp/calls"; then
+  fail "target session ran the PATH ryoku instead of the helper's own"
+fi
+
 : >"$tmp/calls"
 if SHELL_RESTART_FAIL=1 CUTOVER_LOG="$tmp/calls" CUTOVER_STATE="$tmp/state" \
     PATH="$tmp/bin:$PATH" bash -c 'source "$1"; restart_shell_owner' _ "$helper"; then

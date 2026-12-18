@@ -1,7 +1,16 @@
 # Ryoku CLI Changelog
 
 ## Unreleased
-
+- **A stable desktop broken by an old dev deploy heals itself.** When a package
+  update has laid the packaged config over an untracked checkout, `ryoku doctor`
+  removes the home binaries, QML modules, translation catalog, Ryogami picker
+  entry and unit drop-ins that shadow the packages, restarts the services still
+  running the old binaries and retires the stale checkout. A tracked source lane
+  is only warned about. A box already showing "BusIpcHandler is not a type"
+  recovers with `sudo pacman -Syu`, then `/usr/bin/ryoku doctor`, then
+  `ryoku reload`; run `ryoku update` only after that.
+- `ryoku materialize` records which config base it laid, so the doctor can tell
+  a package update from an explicit checkout base.
 - **A failed lockscreen handover no longer leaves idle lock and lid policy off.**
   When the generation guard could not start, `ryoku update` returned with
   `ryoku-idle` and `ryoku-clamshell` still stopped.

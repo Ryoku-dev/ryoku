@@ -1,14 +1,20 @@
 package doctor
 
 import (
+	"crypto/sha256"
+	"encoding/hex"
 	"os"
 	"path/filepath"
 	"regexp"
+	"slices"
 	"strings"
+	"syscall"
+	"time"
 
 	"ryoku-cli/internal/apprelease"
 	"ryoku-cli/internal/host"
 	"ryoku-cli/internal/sys"
+	"ryoku-cli/internal/updater"
 
 	i18n "ryoku-i18n"
 )
@@ -46,24 +52,54 @@ var (
 		if devService(append([]string{"--user", "reset-failed"}, units...)) != host.ExitOK {
 			return units
 		}
+		var failed []string
 		for _, unit := range units {
-			// The bridge is opt-in and has no later doctor check to start it.
-			// Resetting a failed unit alone leaves wallpaper clients disconnected.
-			if unit == "ryoku-palette-bridge.service" &&
-				(devService([]string{"--user", "is-enabled", unit}) == host.ExitOK ||
-					devService([]string{"--user", "is-active", unit}) == host.ExitOK) {
-				if devService([]string{"--user", "restart", unit}) != host.ExitOK {
-					return []string{unit}
+			switch unit {
+			case legacyAppUnit, legacyProwlUnit:
+				// A retired unit has no packaged replacement to restart into.
+				if devService([]string{"--user", "is-active", unit}) == host.ExitOK &&
+					devService([]string{"--user", "stop", unit}) != host.ExitOK {
+					failed = append(failed, unit)
+				}
+			case "ryoku-palette-bridge.service":
+				// The bridge is opt-in and has no later doctor check to start it.
+				// Resetting a failed unit alone leaves wallpaper clients disconnected.
+				if devService([]string{"--user", "is-enabled", unit}) == host.ExitOK ||
+					devService([]string{"--user", "is-active", unit}) == host.ExitOK {
+					if devService([]string{"--user", "restart", unit}) != host.ExitOK {
+						failed = append(failed, unit)
+					}
+				}
+			default:
+				// A unit still running the cleared home binary keeps that deleted
+				// inode alive until restarted. Refresh the active ones now so the
+				// packaged executable takes over without a relogin; inactive ones
+				// start from the healed unit next time.
+				if devService([]string{"--user", "is-active", unit}) == host.ExitOK {
+					if devService([]string{"--user", "restart", unit}) != host.ExitOK {
+						failed = append(failed, unit)
+					}
 				}
 			}
 		}
-		return nil
+		// Keep going after a failure: the drop-ins are already gone, so a unit
+		// this pass leaves stale would not be selected for repair again. Report
+		// every survivor so the next run or a manual restart can target them.
+		return failed
 	}
 )
 
 func reconcileDevResidue(checkOnly bool) recResult {
-	if devRepo() != "" {
-		return okRes(i18n.T("checkout box; home-deployed artifacts are the live desktop"))
+	retire := false
+	if repo := devRepo(); repo != "" {
+		if !packageBaseLaidOverCheckout() {
+			return okRes(i18n.T("checkout box; home-deployed artifacts are the live desktop"))
+		}
+		if ch := sys.TrackedChannel(); ch != "" {
+			return warnRes(i18n.T("the packaged base replaced the tracked %s checkout config; the source lane was left alone"), ch).
+				withFix(i18n.T("run `ryoku update` to redeploy the checkout, or `ryoku track stable` to move onto packages"))
+		}
+		retire = true
 	}
 	if !devPackageInstalled("ryoku-desktop") {
 		return okRes(i18n.T("not a packaged install"))
@@ -91,13 +127,16 @@ func reconcileDevResidue(checkOnly bool) recResult {
 
 	residue := l.planResidue(twin)
 	heals := l.planDevUnits(twin)
-	if len(residue) == 0 && len(heals) == 0 {
+	if len(residue) == 0 && len(heals) == 0 && !retire {
 		return okRes(i18n.T("no home-deployed artifacts shadowing the packages"))
 	}
 	if checkOnly {
 		what := residue
 		for _, h := range heals {
 			what = append(what, h.path)
+		}
+		if retire {
+			what = append(what, i18n.T("stale checkout pointer"))
 		}
 		return wouldRes(i18n.T("stale home-deployed artifacts shadow the packaged install: %s"), strings.Join(what, ", ")).
 			withFix(i18n.T("ryoku doctor removes them; the packaged copies take over on the next reload"))
@@ -113,14 +152,132 @@ func reconcileDevResidue(checkOnly bool) recResult {
 	}
 	units, failed := l.applyDevUnits(heals)
 	kept = append(kept, failed...)
-	if len(units) > 0 {
-		kept = append(kept, reloadDevUnits(units)...)
+	restart := units
+	if slices.Contains(residue, filepath.Join(l.dataHome, "ryogami", "shell.qml")) && !slices.Contains(restart, ryogamiUserUnit) {
+		restart = append(restart, ryogamiUserUnit)
 	}
-	if len(kept) > 0 {
-		return failRes(i18n.T("could not remove home-deployed artifact(s) or reload repaired user units: %s"), strings.Join(kept, ", ")).
+	if len(restart) > 0 {
+		kept = append(kept, reloadDevUnits(restart)...)
+	}
+	var retireErr error
+	if retire {
+		retireErr = sys.RetireSourceTracking()
+	}
+	if len(kept) > 0 || retireErr != nil {
+		what := strings.Join(kept, ", ")
+		if retireErr != nil {
+			if what != "" {
+				what += ", "
+			}
+			what += retireErr.Error()
+		}
+		return failRes(i18n.T("could not remove home-deployed artifact(s), reload repaired user units or retire the checkout: %s"), what).
 			withFix(i18n.T("remove them by hand (check ownership/permissions), then `ryoku reload`"))
 	}
+	if retire {
+		return fixedRes(i18n.T("removed %d home-deployed artifact(s) shadowing the packaged install, pointed %d user unit file(s) back at the packaged binaries and retired the stale checkout; `ryoku reload` switches to the packaged shell"), len(residue), len(heals))
+	}
 	return fixedRes(i18n.T("removed %d home-deployed artifact(s) shadowing the packaged install and pointed %d user unit file(s) back at the packaged binaries; `ryoku reload` switches to the packaged shell"), len(residue), len(heals))
+}
+
+// packageBaseLaidOverCheckout reports whether the packaged base was
+// materialized after the last dev deploy. The CLI leaves a checkout box alone,
+// so a newer manifest only counts when its recorded base is the package base,
+// or, for manifests from older CLIs, its hashes match the package base or were
+// superseded by a later package update. An explicit RYOKU_CONFIG_BASE
+// materialize from a checkout refreshes the manifest without replacing the
+// checkout config.
+func packageBaseLaidOverCheckout() bool {
+	if strings.TrimSpace(os.Getenv("RYOKU_REPO")) != "" {
+		return false
+	}
+	state := sys.StateDir()
+	deploy := filepath.Join(state, "deployed")
+	if _, err := os.Stat(deploy); err != nil {
+		deploy = filepath.Join(state, "repo")
+	}
+	manifest := filepath.Join(state, "materialized")
+	laid, err := os.Stat(manifest)
+	if err != nil {
+		return false
+	}
+	deployed, err := os.Stat(deploy)
+	if err != nil || !laid.ModTime().After(deployed.ModTime()) {
+		return false
+	}
+	base := sys.BaseConfigDir()
+	origin := updater.MaterializeBasePath()
+	if oi, err := os.Stat(origin); err == nil && !oi.ModTime().Before(laid.ModTime()) {
+		if recorded, err := os.ReadFile(origin); err == nil {
+			return sameBasePath(string(recorded), base)
+		}
+	}
+	return manifestLaidFromPackageBase(manifest, base, laid.ModTime())
+}
+
+func sameBasePath(recorded, base string) bool {
+	recorded = strings.TrimSpace(recorded)
+	if recorded == "" {
+		return false
+	}
+	return filepath.Clean(recorded) == filepath.Clean(base)
+}
+
+func manifestLaidFromPackageBase(manifestPath, base string, laidAt time.Time) bool {
+	b, err := os.ReadFile(manifestPath)
+	if err != nil {
+		return false
+	}
+	overlays := map[string]bool{}
+	if rels, err := sys.UserEditFiles(); err == nil {
+		for _, rel := range rels {
+			overlays[rel] = true
+		}
+	}
+	compared := 0
+	for _, line := range strings.Split(string(b), "\n") {
+		rel, want, ok := strings.Cut(strings.TrimSpace(line), "\t")
+		if !ok || rel == "" || want == "" || overlays[rel] || iconThemeLaidRels[rel] {
+			continue
+		}
+		shippedPath := filepath.Join(base, filepath.FromSlash(rel))
+		shipped, err := os.ReadFile(shippedPath)
+		if err != nil {
+			continue
+		}
+		sum := sha256.Sum256(shipped)
+		if hex.EncodeToString(sum[:]) != want {
+			info, err := os.Stat(shippedPath)
+			if err != nil || !fileChangedAfter(info, laidAt) {
+				return false
+			}
+		}
+		compared++
+	}
+	return compared > 0
+}
+
+// fileChangedAfter reports whether a package base file was installed or edited
+// after laidAt. An upgrade extracts the file again, which bumps its ctime even
+// when the archive preserves an older mtime. A mismatch against a base that
+// predates the manifest came from another base, such as an explicit checkout
+// base, and must not be mistaken for a later package update.
+func fileChangedAfter(info os.FileInfo, laidAt time.Time) bool {
+	if info.ModTime().After(laidAt) {
+		return true
+	}
+	if st, ok := info.Sys().(*syscall.Stat_t); ok {
+		return time.Unix(st.Ctim.Sec, st.Ctim.Nsec).After(laidAt)
+	}
+	return false
+}
+
+// iconThemeLaidRels carry a projection of the chosen icon theme, so their
+// manifest hashes differ from the shipped base even when the package laid them.
+var iconThemeLaidRels = map[string]bool{
+	"gtk-3.0/settings.ini": true,
+	"gtk-4.0/settings.ini": true,
+	"qt6ct/qt6ct.conf":     true,
 }
 
 // packagedTwin reports whether a ~/.local/bin entry of this name shadows a
@@ -187,12 +344,14 @@ type residueLayout struct {
 // ships: the home copy outranks the packaged one, so it goes.
 func (l residueLayout) planResidue(twin func(string) bool) []string {
 	var residue []string
-	// The QML modules come first on the session's import path and the catalog
-	// first in every surface's i18n lookup.
+	// The QML modules come first on the session's import path, the catalog
+	// first in every surface's i18n lookup, and the dev deploy's picker entry
+	// in the data home outranks the packaged /usr/share/ryogami copy.
 	for _, t := range [][2]string{
 		{filepath.Join(l.qmlDir, "Ryoku"), "usr/lib/qt6/qml/Ryoku"},
 		{filepath.Join(l.qmlDir, "Lithic"), "usr/lib/qt6/qml/Lithic"},
 		{filepath.Join(l.dataHome, "ryoku", "i18n"), "usr/share/ryoku/i18n"},
+		{filepath.Join(l.dataHome, "ryogami", "shell.qml"), "usr/share/ryogami/shell.qml"},
 	} {
 		if sys.Exists(t[0]) && sys.Exists(filepath.Join(l.usrRoot, t[1])) {
 			residue = append(residue, t[0])

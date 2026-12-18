@@ -46,6 +46,13 @@ fi
 # explicit environment override still wins.
 [[ -n $target_root ]] || target_root="$(dirname "$installed_helper")"
 [[ -n $provider_root ]] || provider_root="$target_root"
+ryoku_bin() {
+  if [[ -x $target_root/ryoku ]]; then
+    printf '%s\n' "$target_root/ryoku"
+  else
+    command -v ryoku
+  fi
+}
 qylock_generation_guard_unit=ryoku-qylock-generation-guard.service
 qylock_generation_guard_ready="${XDG_RUNTIME_DIR:-/tmp}/ryoku-qylock-generation-guard.ready"
 qylock_launch_lock="${XDG_RUNTIME_DIR:-/tmp}/ryoku-qylock-launch.lock"
@@ -319,7 +326,7 @@ supervise_restart() {
 reload_wm_config() {
   local rc=0 err
   # rc 4 is a compositor that watches its own config; its notice is not news.
-  err=$(ryoku wm act config.reload 2>&1 >/dev/null) || rc=$?
+  err=$("$(ryoku_bin)" wm act config.reload 2>&1 >/dev/null) || rc=$?
   if (( rc == 0 || rc == 4 )); then
     return 0
   fi
@@ -1116,10 +1123,10 @@ bind_session_environment() {
     XDG_SESSION_ID XDG_SESSION_TYPE XDG_CURRENT_DESKTOP XDG_SESSION_DESKTOP
     XDG_SEAT XDG_VTNR WAYLAND_DISPLAY DISPLAY RYOKU_WM
   )
-  if command -v ryoku >/dev/null 2>&1; then
+  if command -v ryoku >/dev/null 2>&1 || [[ -x $target_root/ryoku ]]; then
     while IFS= read -r entry; do
       [[ $entry =~ ^[A-Z][A-Z0-9_]*$ ]] && session_clear+=("$entry")
-    done < <(ryoku wm handles 2>/dev/null || true)
+    done < <("$(ryoku_bin)" wm handles 2>/dev/null || true)
   fi
   bind_user_environment
 }
@@ -2453,7 +2460,7 @@ start_target_session() {
     RYOKU_QYLOCK_USER_ONLY=1 RYOKU_QYLOCK_MODE=stage \
       RYOKU_QYLOCK_GENERATION_GUARDED=1 "$qylock_installer"
   fi
-  ryoku materialize
+  "$(ryoku_bin)" materialize
   user_daemon_reload
   start_session_lifecycle
   start_target_idle
@@ -2642,7 +2649,7 @@ user_cutover() {
       RYOKU_QYLOCK_USER_ONLY=1 RYOKU_QYLOCK_MODE=stage \
         RYOKU_QYLOCK_GENERATION_GUARDED=1 "$qylock_installer"
     fi
-    ryoku materialize
+    "$(ryoku_bin)" materialize
     user_daemon_reload
     stop_session_and_guards >/dev/null 2>&1 || true
     rm -f "$session_marker"
