@@ -31,6 +31,13 @@ ryoku_install_downloads`
 			t.Errorf("missing %q in dry run: %s", word, out)
 		}
 	}
+	// arch-chroot mounts fresh /tmp, /run and /dev in the target, hiding a
+	// helper staged there from the chroot that runs it (#1156).
+	for _, shadowed := range []string{"/mnt/tmp/", "/mnt/run/", "/mnt/dev/"} {
+		if strings.Contains(string(out), shadowed) {
+			t.Errorf("helper staged under %s, which arch-chroot hides: %s", shadowed, out)
+		}
+	}
 }
 
 func TestBackendRejectsUnknownDownloadBeforeInstall(t *testing.T) {
