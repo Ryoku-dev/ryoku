@@ -7,6 +7,8 @@ import (
 	"path/filepath"
 	"regexp"
 	"strings"
+	"syscall"
+	"time"
 
 	"ryoku-cli/internal/apprelease"
 	"ryoku-cli/internal/host"
@@ -154,9 +156,10 @@ func reconcileDevResidue(checkOnly bool) recResult {
 // packageBaseLaidOverCheckout reports whether the packaged base was
 // materialized after the last dev deploy. The CLI leaves a checkout box alone,
 // so a newer manifest only counts when its recorded base is the package base,
-// or, for manifests from older CLIs, its hashes match the package base. An
-// explicit RYOKU_CONFIG_BASE materialize from a checkout refreshes the manifest
-// without replacing the checkout config.
+// or, for manifests from older CLIs, its hashes match the package base or were
+// superseded by a later package update. An explicit RYOKU_CONFIG_BASE
+// materialize from a checkout refreshes the manifest without replacing the
+// checkout config.
 func packageBaseLaidOverCheckout() bool {
 	if strings.TrimSpace(os.Getenv("RYOKU_REPO")) != "" {
 		return false
@@ -176,10 +179,13 @@ func packageBaseLaidOverCheckout() bool {
 		return false
 	}
 	base := sys.BaseConfigDir()
-	if recorded, err := os.ReadFile(updater.MaterializeBasePath()); err == nil {
-		return sameBasePath(string(recorded), base)
+	origin := updater.MaterializeBasePath()
+	if oi, err := os.Stat(origin); err == nil && !oi.ModTime().Before(laid.ModTime()) {
+		if recorded, err := os.ReadFile(origin); err == nil {
+			return sameBasePath(string(recorded), base)
+		}
 	}
-	return manifestLaidFromPackageBase(manifest, base)
+	return manifestLaidFromPackageBase(manifest, base, laid.ModTime())
 }
 
 func sameBasePath(recorded, base string) bool {
@@ -190,7 +196,7 @@ func sameBasePath(recorded, base string) bool {
 	return filepath.Clean(recorded) == filepath.Clean(base)
 }
 
-func manifestLaidFromPackageBase(manifestPath, base string) bool {
+func manifestLaidFromPackageBase(manifestPath, base string, laidAt time.Time) bool {
 	b, err := os.ReadFile(manifestPath)
 	if err != nil {
 		return false
@@ -207,17 +213,36 @@ func manifestLaidFromPackageBase(manifestPath, base string) bool {
 		if !ok || rel == "" || want == "" || overlays[rel] || iconThemeLaidRels[rel] {
 			continue
 		}
-		shipped, err := os.ReadFile(filepath.Join(base, filepath.FromSlash(rel)))
+		shippedPath := filepath.Join(base, filepath.FromSlash(rel))
+		shipped, err := os.ReadFile(shippedPath)
 		if err != nil {
 			continue
 		}
 		sum := sha256.Sum256(shipped)
 		if hex.EncodeToString(sum[:]) != want {
-			return false
+			info, err := os.Stat(shippedPath)
+			if err != nil || !fileChangedAfter(info, laidAt) {
+				return false
+			}
 		}
 		compared++
 	}
 	return compared > 0
+}
+
+// fileChangedAfter reports whether a package base file was installed or edited
+// after laidAt. An upgrade extracts the file again, which bumps its ctime even
+// when the archive preserves an older mtime. A mismatch against a base that
+// predates the manifest came from another base, such as an explicit checkout
+// base, and must not be mistaken for a later package update.
+func fileChangedAfter(info os.FileInfo, laidAt time.Time) bool {
+	if info.ModTime().After(laidAt) {
+		return true
+	}
+	if st, ok := info.Sys().(*syscall.Stat_t); ok {
+		return time.Unix(st.Ctim.Sec, st.Ctim.Nsec).After(laidAt)
+	}
+	return false
 }
 
 // iconThemeLaidRels carry a projection of the chosen icon theme, so their

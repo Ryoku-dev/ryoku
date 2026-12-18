@@ -637,17 +637,16 @@ func TestDevResidueLeavesCheckoutMaterializedFromExplicitBase(t *testing.T) {
 		{"recorded checkout base with matching bytes", checkoutBase, "package qml\n", true},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			writeFile(t, filepath.Join(state, "materialized-base"), tc.base+"\n")
-			if !tc.writeOrigin {
-				if err := os.Remove(filepath.Join(state, "materialized-base")); err != nil && !os.IsNotExist(err) {
-					t.Fatal(err)
-				}
-			}
 			packageBody := "package qml\n"
 			writeFile(t, filepath.Join(packageBase, "quickshell/shell/ShellBody.qml"), packageBody)
 			line := manifestLine(t, tc.base, "quickshell/shell/ShellBody.qml", tc.body)
 			writeFile(t, materialized, line)
 			if err := os.Chtimes(materialized, time.Now(), time.Now()); err != nil {
+				t.Fatal(err)
+			}
+			if tc.writeOrigin {
+				writeFile(t, filepath.Join(state, "materialized-base"), tc.base+"\n")
+			} else if err := os.Remove(filepath.Join(state, "materialized-base")); err != nil && !os.IsNotExist(err) {
 				t.Fatal(err)
 			}
 			bin := filepath.Join(home, ".local", "bin", "ryoku-shell")
@@ -659,5 +658,73 @@ func TestDevResidueLeavesCheckoutMaterializedFromExplicitBase(t *testing.T) {
 				t.Fatalf("explicit base lost its home binary: %v", err)
 			}
 		})
+	}
+}
+
+// A package upgrade after the package base was laid over a stale checkout
+// changes files in today's base while the checkout guard leaves the old
+// manifest untouched. The doctor still has to recognize the package copy and
+// clear the home deploy instead of leaving its stale binaries in front.
+func TestDevResidueHealsOldManifestAfterPackageBaseChanged(t *testing.T) {
+	home := t.TempDir()
+	t.Setenv("HOME", home)
+	t.Setenv("XDG_CONFIG_HOME", "")
+	t.Setenv("XDG_STATE_HOME", "")
+	t.Setenv("RYOKU_REPO", "")
+	t.Setenv("RYOKU_CHANNEL", "")
+	state := filepath.Join(home, ".local", "state", "ryoku")
+	repoFile := filepath.Join(state, "repo")
+	oldRepo, oldInstalled := devRepo, devPackageInstalled
+	oldExists, oldOwner, oldService := devPathExists, devPackageOwner, devService
+	t.Cleanup(func() {
+		devRepo, devPackageInstalled = oldRepo, oldInstalled
+		devPathExists, devPackageOwner, devService = oldExists, oldOwner, oldService
+	})
+	devRepo = func() string {
+		if _, err := os.Stat(repoFile); err == nil {
+			return filepath.Join(home, "ryoku")
+		}
+		return ""
+	}
+	devPackageInstalled = func(string) bool { return true }
+	devPathExists = func(p string) bool { return p == "/usr/bin/ryoku-shell" }
+	devPackageOwner = func(p string) (string, error) {
+		if p == "/usr/bin/ryoku-shell" {
+			return "ryoku-shell", nil
+		}
+		return "", errors.New("not a ryoku package")
+	}
+	devService = func([]string) int { return 0 }
+
+	base := filepath.Join(home, "package-base")
+	t.Setenv("RYOKU_CONFIG_BASE", base)
+	writeFile(t, repoFile, filepath.Join(home, "ryoku")+"\n")
+	deployed := filepath.Join(state, "deployed")
+	materialized := filepath.Join(state, "materialized")
+	writeFile(t, deployed, "old\n")
+	if err := os.Chtimes(deployed, time.Now().Add(-2*time.Hour), time.Now().Add(-2*time.Hour)); err != nil {
+		t.Fatal(err)
+	}
+	rel := "quickshell/shell/ShellBody.qml"
+	writeFile(t, filepath.Join(base, filepath.FromSlash(rel)), "package 2.0.0 qml\n")
+	laidHash := manifestLine(t, base, rel, "package 2.0.0 qml\n")
+	if err := os.WriteFile(materialized, []byte(laidHash), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Chtimes(materialized, time.Now().Add(-time.Hour), time.Now().Add(-time.Hour)); err != nil {
+		t.Fatal(err)
+	}
+	writeFile(t, filepath.Join(base, filepath.FromSlash(rel)), "package 2.0.1 qml\n")
+	bin := filepath.Join(home, ".local", "bin", "ryoku-shell")
+	writeFile(t, bin, "")
+
+	if r := reconcileDevResidue(false); r.status != recFixed {
+		t.Fatalf("heal after base update = %s (%s), want fixed", r.status.label(), r.detail)
+	}
+	if _, err := os.Stat(bin); !os.IsNotExist(err) {
+		t.Fatalf("home binary survived the heal: %v", err)
+	}
+	if _, err := os.Stat(repoFile); !os.IsNotExist(err) {
+		t.Fatalf("stale checkout pointer survived the heal: %v", err)
 	}
 }
