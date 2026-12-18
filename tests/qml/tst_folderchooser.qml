@@ -215,5 +215,19 @@ Item {
             openAt(root.testsDir, true);
             compare(chooser.shownPath, root.testsDir);
         }
+
+        // a row under a resting pointer must not walk the list (#1148)
+        function test_hover_alone_does_not_scroll() {
+            const rows = openAt(root.testsDir.replace(/\/tests$/, "") + "/ryoku/shell/quickshell/shell/modules", true);
+            const view = rows.listView;
+            verify(view.contentHeight > view.height, "the folder overflows the list");
+            const second = view.itemAtIndex(1);
+            const at = second.mapToItem(rows, second.width / 2, second.height / 2);
+            mouseMove(rows, at.x, at.y);
+            wait(1500);
+            const scrolled = view.contentY;
+            mouseMove(root, 1, 1);
+            compare(scrolled, 0, "hovering the second row scrolled the list");
+        }
     }
 }

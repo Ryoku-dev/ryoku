@@ -363,7 +363,6 @@ Item {
                         anchors.fill: parent
                         hoverEnabled: true
                         cursorShape: Qt.PointingHandCursor
-                        onEntered: if (!host.chooseFiles) list.currentIndex = entry.index
                         onClicked: {
                             if (entry.fileIsDir)
                                 host.enter(entry.index);
