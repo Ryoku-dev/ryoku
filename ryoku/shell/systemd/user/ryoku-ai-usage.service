@@ -1,0 +1,8 @@
+[Unit]
+# The shell starts this only while an AI usage pill or widget is shown, so the
+# collectors (which read the coding tools' own logins) never run otherwise.
+Description=Ryoku AI usage collectors
+
+[Service]
+Type=oneshot
+ExecStart=/usr/bin/ryoku-ai-usage

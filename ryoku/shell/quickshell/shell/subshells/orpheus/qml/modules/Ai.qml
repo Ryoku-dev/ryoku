@@ -94,7 +94,8 @@ Item {
         return root.lead === null ? "-" : root.lead.used + "%";
     }
 
-    readonly property string hintText: root.shown.map(id => {
+    readonly property string hintText: (AiUsage.collectorMissing
+            ? [I18n.tr("No usage collector installed")] : []).concat(root.shown.map(id => {
         const tool = AiUsage.tool(id);
         const name = AiUsage.labels[id] || id;
         if (!tool.has5h && !tool.has7d)
@@ -102,7 +103,10 @@ Item {
         const state = tool.blocked ? "limit reached, " : "";
         return name + " " + state + root.windowText(id, false)
             + ", " + root.windowText(id, true);
-    }).join(" · ")
+    })).join(" · ")
+
+    Component.onCompleted: AiUsage.consumers += 1
+    Component.onDestruction: AiUsage.consumers -= 1
 
     implicitWidth: present ? body.implicitWidth + 2 * K.Style.hitPad : 0
     implicitHeight: K.Style.barH

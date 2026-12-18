@@ -816,7 +816,10 @@ done
 # above no longer matches it, so install it by name.
 install -m755 "$here/../../system/extras/ryostore-install" "$bindir/ryostore-install"
 install -m755 "$here/quickshell/plugins/ryoku-plugins-place" "$bindir/ryoku-plugins-place"
-# The native payload above owns the optional usage dispatcher and collectors.
+# The AI usage pill's collectors, as the ryoku-shell package ships them.
+for s in "$here/usage"/*; do
+  install -m755 "$s" "$bindir/${s##*/}"
+done
 "$bindir/ryoku" vault refresh \
   || say "vault refresh failed: run $bindir/ryoku vault refresh to retry"
 say "installed Ryoku CLI and hardware helpers"
@@ -1581,6 +1584,7 @@ if [ -d /run/systemd/system ]; then
   dev_bin_dropin ryoku-profile-scope.service
   dev_bin_dropin ryoku-profile-session.service
   dev_bin_dropin ryoku-bt-agent.service
+  dev_bin_dropin ryoku-ai-usage.service
   # Ryogami resolves the staged picker from XDG_DATA_HOME when it starts.
   dev_bin_dropin ryogami.service
   systemctl --user daemon-reload 2>/dev/null || true

@@ -1,0 +1,51 @@
+name: AI usage collector
+
+# The AI usage pill reads caches written by the collectors in ryoku/shell/usage.
+# OpenCode's local store has changed shape several times and each move emptied
+# the OpenCode card (#365); Grok's turns must be counted once; Codex limits come
+# from the Codex CLI first. The fixture tests pin each of these, and
+# tests/ai-usage-collector.sh checks the shell package still ships the
+# collectors (they were lost with Rashin once, #1150).
+
+on:
+  pull_request:
+    paths:
+      - 'ryoku/shell/usage/**'
+      - 'release/packages/ryoku-shell/payload.sh'
+      - 'tests/*-usage.sh'
+      - 'tests/ai-usage-collector.*'
+      - '.github/workflows/ai-usage-collector.yml'
+  push:
+    branches:
+      - main
+      - unstable-dev
+    paths:
+      - 'ryoku/shell/usage/**'
+      - 'release/packages/ryoku-shell/payload.sh'
+      - 'tests/*-usage.sh'
+      - 'tests/ai-usage-collector.*'
+      - '.github/workflows/ai-usage-collector.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  collectors:
+    name: The collectors read every tool's data
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: OpenCode store layouts
+        run: bash tests/opencode-usage.sh
+
+      - name: Grok turns counted once
+        run: bash tests/grok-usage.sh
+
+      - name: Codex limits
+        run: bash tests/codex-usage.sh
+
+      - name: The shell package ships them
+        run: bash tests/ai-usage-collector.sh

@@ -1,0 +1,10 @@
+#!/bin/sh
+# One refresh per start: the shell starts it while a usage pill is shown.
+exec 2>&1
+
+. "${RYOKU_INIT_LIB:-/usr/lib/ryoku/runit}/wait-for"
+load_session_env
+BIN=${RYOKU_BIN_DIR:-/usr/bin}
+
+RYOKU_AI_USAGE_BIN_DIR="$BIN" "$BIN/ryoku-ai-usage"
+exec sv down .

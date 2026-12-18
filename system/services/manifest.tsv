@@ -35,6 +35,7 @@ ryoku-hub-mobile	user	on-demand	ryoku-hub-mobile.service	ryoku-hub-mobile	preser
 ryoku-palette-bridge	user	on-demand	ryoku-palette-bridge.service	ryoku-palette-bridge	preserve
 ryoget	user	on-demand	ryoget.service	ryoget	preserve
 ryoseek	user	on-demand	ryoseek.service	ryoseek	preserve
+ryoku-ai-usage	user	on-demand	ryoku-ai-usage.service	ryoku-ai-usage	preserve
 ryoku-idle	user	session-global	ryoku-idle.service	ryoku-idle	none
 ryoku-clamshell	user	session-global	ryoku-clamshell.service	ryoku-clamshell	none
 ryoku-bt-agent	user	session-global	ryoku-bt-agent.service	ryoku-bt-agent	none

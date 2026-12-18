@@ -289,6 +289,7 @@ check_parity "$ROOT/ryoku/shell/systemd/user/ryoku-idle.service" "$INIT/user/ryo
 check_parity "$ROOT/ryoku/shell/systemd/user/ryoku-clamshell.service" "$INIT/user/ryoku-clamshell"
 check_parity "$ROOT/ryoku/shell/systemd/user/ryoku-eq.service" "$INIT/user/ryoku-eq"
 check_parity "$ROOT/ryoku/shell/systemd/user/ryoku-bt-agent.service" "$INIT/user/ryoku-bt-agent"
+check_parity "$ROOT/ryoku/shell/systemd/user/ryoku-ai-usage.service" "$INIT/user/ryoku-ai-usage"
 check_parity "$ROOT/ryoku/shell/systemd/user/ryoku-bootstrap.service" "$INIT/user/ryoku-bootstrap"
 check_parity "$ROOT/ryoku/palette-bridge/packaging/systemd/ryoku-palette-bridge.service" "$INIT/user/ryoku-palette-bridge"
 check_parity "$ROOT/ryoku/shell/ryoget/packaging/systemd/ryoget.service" "$INIT/user/ryoget"

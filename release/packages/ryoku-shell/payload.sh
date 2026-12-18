@@ -46,7 +46,13 @@ install)
 			"$destdir/usr/lib/systemd/user/ryoget.service"
 		install -Dm644 "$RYOKU_SRC/ryoku/shell/ryoget/packaging/systemd/ryoseek.service" \
 			"$destdir/usr/lib/systemd/user/ryoseek.service"
+		install -Dm644 "$RYOKU_SRC/ryoku/shell/systemd/user/ryoku-ai-usage.service" \
+			"$destdir/usr/lib/systemd/user/ryoku-ai-usage.service"
 	fi
+	# The AI usage pill's collectors; the shell starts them only while it shows.
+	for script in "$RYOKU_SRC"/ryoku/shell/usage/*; do
+		install -Dm755 "$script" "$destdir/usr/bin/${script##*/}"
+	done
 	for script in "$RYOKU_SRC"/ryoku/shell/scripts/ryoku-*; do
 		[ -f "$script" ] || continue
 		install -Dm755 "$script" "$destdir/usr/bin/${script##*/}"

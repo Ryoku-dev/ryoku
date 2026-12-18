@@ -1,6 +1,11 @@
 # Changelog: ryoku/shell/
 
 ## Unreleased
+- **The AI usage pill refreshes again** (#1150). Its collectors for Claude,
+  Codex, OpenCode and Grok left with Rashin, so the pill showed old numbers
+  for good. They ship with the shell now and run only while a usage pill is
+  shown or after you ask it to refresh. Without them the pill says no
+  collector is installed.
 - **Umbriel 1.1: agents and shortcuts work as on the other compositors.**
   Full screen works again (it failed on every call), agents can float, tile
   and quietly move a window, push-to-talk shortcuts that run on release are

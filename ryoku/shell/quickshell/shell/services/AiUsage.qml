@@ -22,6 +22,14 @@ Singleton {
 
     property var tools: ({})
     property bool refreshing: false
+    // Shown pills count themselves here, and a refresh someone asked for keeps
+    // them coming. The collectors read the coding tools' own logins, so they run
+    // only once a pill wants them.
+    property int consumers: 0
+    property bool asked: false
+    // Set when the shell has no collector to start, so a pill can say so
+    // instead of showing old numbers as if they were current.
+    property bool collectorMissing: false
     signal reloadRequested(var selected)
 
     readonly property var present: root.toolIds.filter(id => root.tool(id).has)
@@ -325,6 +333,11 @@ Singleton {
     }
 
     function refresh() {
+        root.asked = true;
+        root.collect();
+    }
+
+    function collect() {
         if (root.refreshing)
             return;
         root.refreshing = true;
@@ -404,13 +417,22 @@ Singleton {
     Process {
         id: collector
         command: ["ryoku-host", "svc", "--user", "start", "ryoku-ai-usage.service"]
-        onExited: {
+        onExited: exitCode => {
+            // ryoku-host's code for a service that does not exist
+            root.collectorMissing = exitCode === 4;
             refreshTimeout.stop();
             root.reload();
             root.refreshing = false;
         }
     }
 
+    Timer {
+        interval: 300000
+        repeat: true
+        triggeredOnStart: true
+        running: root.consumers > 0 || root.asked
+        onTriggered: root.collect()
+    }
 
     Timer {
         id: refreshTimeout
