@@ -40,7 +40,7 @@ sig="$iso_dir/$sig_name"
 }
 
 core=$iso_name
-for suffix in cachyos universal; do
+for suffix in cachyos universal nixos; do
   if [[ $iso_name == *-"$suffix".iso ]]; then
     core=${iso_name%-"$suffix".iso}.iso
     : "${RYOKU_ISO_VARIANT:=$suffix}"
@@ -51,7 +51,7 @@ if [[ $core =~ ^ryoku-([0-9]{4}\.[0-9]{2}\.[0-9]{2})-(r[0-9]+-[0-9a-f]+)-x86_64-
   tracking_id=${BASH_REMATCH[2]}
   installer_ref=${BASH_REMATCH[3]}
 else
-  echo "ryoku-iso-manifest: expected a tracked ISO name like ryoku-YYYY.MM.DD-r12-deadbee-x86_64-v1.0.0[-cachyos|-universal].iso: $iso_name" >&2
+  echo "ryoku-iso-manifest: expected a tracked ISO name like ryoku-YYYY.MM.DD-r12-deadbee-x86_64-v1.0.0[-cachyos|-universal|-nixos].iso: $iso_name" >&2
   exit 1
 fi
 

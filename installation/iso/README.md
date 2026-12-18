@@ -98,6 +98,12 @@ NixOS appears on its own, also on stable images that are already out.
 - **Try a version yourself:**
   `installation/tests/install-vm-nixos.py --iso ISO --pin FILE --work DIR`.
 
+Ryoku-on-NixOS also builds an offline image of its own: run its `nix-iso.yml`
+on `main` with `variant=offline` and `publish=false`. `publish-nixos-iso.yml`
+here picks up that run's artifact, signs it with the release key and publishes
+it with `stable/latest-nixos.json`, so the port holds neither the R2 keys nor
+the signing key. It checks every three hours and on each `unstable-dev` push.
+
 A testing build follows the testing package repositories and the NixOS
 `unstable-dev` track. A stable build follows the stable repositories and
 the NixOS `main` track. The live kernel never determines the target kernel.

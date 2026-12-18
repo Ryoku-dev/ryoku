@@ -43,6 +43,7 @@ advisory_workflows=(
   "App mirrors"
   # the NixOS port is out of the release from v2 on
   "Test and publish the NixOS version"
+  "Publish the offline NixOS ISO"
 )
 # Advisory only when the gate runs on a release tag, as the stable publishes
 # do. The Arch publish dispatches the universal ISO on the tag and it waits

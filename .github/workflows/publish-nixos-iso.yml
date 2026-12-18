@@ -1,0 +1,125 @@
+name: Publish the offline NixOS ISO
+
+# Ryoku-on-NixOS builds its offline ISO in nix-iso.yml (a manual run with
+# variant=offline, publish=false) and keeps it as an artifact. This takes the
+# newest one built on its main, signs it with the release key and publishes it
+# next to the other images as latest-nixos.json, so the port never holds the
+# R2 keys or the signing key. The schedule and the manual run start working
+# once this file is on the default branch; until then pushes do it.
+on:
+  push:
+    branches: [unstable-dev]
+  schedule:
+    - cron: '47 */3 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  actions: read
+
+concurrency:
+  group: publish-nixos-iso
+  cancel-in-progress: false
+
+env:
+  PORT: Ryoku-dev/Ryoku-on-NixOS
+
+jobs:
+  publish:
+    name: Publish the offline NixOS ISO
+    # Ryoku-on-NixOS receives a copy of this file and has nothing to publish.
+    if: github.repository == 'Ryoku-dev/ryoku'
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    env:
+      R2_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
+      R2_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
+      R2_ENDPOINT: ${{ secrets.R2_ENDPOINT }}
+      R2_BUCKET: ${{ secrets.R2_BUCKET }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - name: Install rclone
+        run: curl -fsSL https://rclone.org/install.sh | sudo bash
+
+      - name: Find a new offline build
+        id: find
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          ./bin/ryoku-r2-config
+          # Cloudflare rejects hosted runners on the public URL.
+          published=$(rclone cat "Ryoku:$R2_BUCKET/latest-nixos.json" 2>/dev/null | jq -r '.commit // empty' || true)
+          source=$(bin/ryoku-nixos-iso-source "$published")
+          read -r run number sha date <<<"$source" || true
+          if [[ -z ${sha:-} ]]; then
+            echo "::notice::No new offline NixOS ISO (published: ${published:-none})"
+            exit 0
+          fi
+          echo "::notice::Publishing the offline NixOS ISO from $PORT run $run ($sha)"
+          {
+            echo "run=$run"
+            echo "sha=$sha"
+            echo "name=ryoku-$date-r$number-${sha::7}-x86_64-main-nixos.iso"
+          } >>"$GITHUB_OUTPUT"
+          {
+            echo "RYOKU_ISO_COMMIT=$sha"
+            echo "RYOKU_ISO_RUN_ID=$run"
+            echo "RYOKU_ISO_RUN_NUMBER=$number"
+            echo "RYOKU_ISO_RUN_URL=$GITHUB_SERVER_URL/$PORT/actions/runs/$run"
+            echo "RYOKU_ISO_CHANNEL=stable"
+            echo "RYOKU_ISO_PUBLIC_BASE=https://iso.ryoku.dev/stable"
+            echo "RYOKU_ISO_NAME=$(curl -fsS --retry 3 "https://raw.githubusercontent.com/$PORT/$sha/CODENAME" | tr -d '[:space:]')"
+            echo "RYOKU_ISO_VERSION=$(curl -fsS --retry 3 "https://raw.githubusercontent.com/$PORT/$sha/VERSION" | tr -d '[:space:]')"
+          } >>"$GITHUB_ENV"
+
+      - name: Download the ISO
+        if: steps.find.outputs.sha
+        uses: actions/download-artifact@v4
+        with:
+          name: ryoku-nixos-offline-${{ steps.find.outputs.sha }}
+          repository: ${{ env.PORT }}
+          run-id: ${{ steps.find.outputs.run }}
+          github-token: ${{ github.token }}
+          path: ${{ runner.temp }}/nixos
+
+      - name: Sign the ISO
+        if: steps.find.outputs.sha
+        env:
+          GPG_PRIVATE_KEY: ${{ secrets.GPG_PRIVATE_KEY }}
+          GPG_PASSPHRASE: ${{ secrets.GPG_PASSPHRASE }}
+          NAME: ${{ steps.find.outputs.name }}
+        run: |
+          set -euo pipefail
+          images=("$RUNNER_TEMP"/nixos/*.iso)
+          [[ ${#images[@]} == 1 && -s ${images[0]} ]] || { echo "::error::Expected one ISO in the artifact"; exit 1; }
+          mkdir "$RUNNER_TEMP/out"
+          iso=$RUNNER_TEMP/out/$NAME
+          mv "${images[0]}" "$iso"
+          export GNUPGHOME
+          GNUPGHOME=$(mktemp -d)
+          gpg --batch --import <<<"$GPG_PRIVATE_KEY"
+          gpg --batch --pinentry-mode loopback --passphrase-fd 3 --output "$iso.sig" --detach-sign "$iso" 3<<<"$GPG_PASSPHRASE"
+          gpgv --keyring "$PWD/release/packages/ryoku-keyring/ryoku.gpg" "$iso.sig" "$iso"
+          ./bin/ryoku-iso-manifest "$iso"
+          cat "$iso.json"
+
+      - name: Upload to Cloudflare R2
+        if: steps.find.outputs.sha
+        env:
+          NAME: ${{ steps.find.outputs.name }}
+        run: |
+          set -euo pipefail
+          cd "$RUNNER_TEMP/out"
+          dest=Ryoku:$R2_BUCKET/
+          for file in "$NAME" "$NAME".{sig,sha256,json,js}; do
+            rclone copy "$file" "$dest" -P
+          done
+          # the pointers last, so they never name files that are not there yet
+          for file in latest-nixos.json latest-nixos.js; do
+            rclone copy "$file" "$dest" -P --header-upload 'Cache-Control: no-cache, must-revalidate'
+          done
+          echo "::notice::Published $NAME"

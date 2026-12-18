@@ -1,0 +1,25 @@
+#!/bin/bash
+# Names the offline NixOS ISO to publish: the newest successful run of the
+# port's nix-iso.yml on main that still has its ryoku-nixos-offline-<sha>
+# artifact, and whose commit is on main. Prints "<run id> <run number> <sha>
+# <YYYY.MM.DD>", or nothing when that commit is already published.
+# Usage: ryoku-nixos-iso-source <published commit or empty>
+set -euo pipefail
+
+port=${RYOKU_NIXOS_PORT:-Ryoku-dev/Ryoku-on-NixOS}
+published=${1-}
+
+runs=$(gh api "repos/$port/actions/workflows/nix-iso.yml/runs?branch=main&status=success&per_page=50" \
+  --jq '.workflow_runs[] | select(.head_branch == "main" and .path == ".github/workflows/nix-iso.yml"
+    and .conclusion == "success") | "\(.id) \(.run_number) \(.head_sha) \(.created_at[0:10] | gsub("-"; "."))"')
+
+while read -r id number sha date; do
+  [[ $sha =~ ^[0-9a-f]{40}$ ]] || continue
+  [[ -n $(gh api "repos/$port/actions/runs/$id/artifacts" \
+    --jq ".artifacts[] | select(.name == \"ryoku-nixos-offline-$sha\" and (.expired | not)) | .id") ]] || continue
+  [[ $sha != "$published" ]] || exit 0
+  # a run from a commit main no longer has (a force push) is not main's ISO
+  case $(gh api "repos/$port/compare/$sha...main" --jq .status) in
+    identical | ahead) echo "$id $number $sha $date"; exit 0 ;;
+  esac
+done <<<"$runs"
