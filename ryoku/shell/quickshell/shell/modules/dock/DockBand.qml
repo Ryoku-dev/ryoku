@@ -76,6 +76,40 @@ Item {
         return out;
     }
     readonly property bool sepShown: band.pins.length > 0 && band.running.length > 0
+
+    // ── hover label room ─────────────────────────────────────────────────────
+    // On a top or bottom dock the name label sits above or below the icon, so
+    // its height is all the surface must leave. On a side dock it sits beside
+    // the icon, so the surface must leave room for the widest name in the row
+    // or the label is clipped at the window edge. Names past the cap elide.
+    readonly property real labelGap: 8
+    readonly property real labelPad: 16
+    readonly property real labelMaxWidth: 240
+    function appLabel(cn) {
+        const e = DesktopEntries.heuristicLookup(cn);
+        return (e && e.name) ? e.name : cn;
+    }
+    function labelWidthFor(name) {
+        return Math.min(band.labelMaxWidth, Math.ceil(labelMetrics.advanceWidth(name)) + band.labelPad);
+    }
+    FontMetrics {
+        id: labelMetrics
+        font.family: Theme.fontPrimary
+        font.pixelSize: 11
+        font.weight: Font.DemiBold
+    }
+    readonly property real labelRoom: {
+        void labelMetrics.font; // a font change re-measures the names
+        if (!band.labels)
+            return 0;
+        if (band.horizontal)
+            return 22 + band.labelGap;
+        let widest = 0;
+        const names = band.basePins.concat(band.running);
+        for (let i = 0; i < names.length; ++i)
+            widest = Math.max(widest, band.labelWidthFor(band.appLabel(names[i])));
+        return widest > 0 ? widest + band.labelGap : 0;
+    }
     readonly property bool mediaShown: Dock.cfg("media", false) && Media.present
 
     // ── geometry (along the band; cross axis is always baseSize) ──────────────
@@ -350,15 +384,10 @@ Item {
     Rectangle {
         id: label
         visible: band.labels && band.hoveredApp !== null && band.labelReady
-        readonly property string appName: {
-            if (!band.hoveredApp)
-                return "";
-            const e = DesktopEntries.heuristicLookup(band.hoveredApp.cn);
-            return (e && e.name) ? e.name : band.hoveredApp.cn;
-        }
+        readonly property string appName: band.hoveredApp ? band.appLabel(band.hoveredApp.cn) : ""
         readonly property real along: band.hoveredApp ? band.hoveredApp.center : 0
-        readonly property real labelGap: 8
-        width: labelText.implicitWidth + 16
+        readonly property real labelGap: band.labelGap
+        width: labelText.width + band.labelPad
         height: 22
         radius: 6
         color: Qt.rgba(Theme.surfaceContainerHigh.r, Theme.surfaceContainerHigh.g, Theme.surfaceContainerHigh.b, 0.96)
@@ -376,6 +405,8 @@ Item {
         Text {
             id: labelText
             anchors.centerIn: parent
+            width: Math.min(implicitWidth, band.labelMaxWidth - band.labelPad)
+            elide: Text.ElideRight
             text: label.appName
             color: Theme.onSurface
             font.family: Theme.fontPrimary

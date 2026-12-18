@@ -97,6 +97,8 @@
 - The Orpheus launcher shows up to four lines of an app description, so longer
   ones are no longer cut off after two.
 - A failed Ryotunes upgrade leaves the previous launcher available.
+- App names in the dock hover label are no longer cut off when the dock is on
+  the left or right edge. Very long names end in an ellipsis.
 - The wallpaper ripple follows the expanding wave shown in the preview.
 - **Ryogami adds five Studio and nine Sand transitions.** Preview the actual
   effect, choose a Ryoku reveal by name or animate only the primary display.
