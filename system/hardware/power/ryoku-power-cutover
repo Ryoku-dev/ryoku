@@ -381,10 +381,14 @@ ensure_qylock_generation_guard() {
     case "$state" in
       active|activating)
         # Bounded: the guard only takes two flocks, so 30 s of not-ready means
-        # a stale holder owns its lock. Polling forever here is how an update
-        # hung at shell-quiesce with no way out (#273).
+        # a lock screen is up or a stale holder owns one of them. Polling
+        # forever here is how an update hung at shell-quiesce with no way out
+        # (#273).
         (( ++waited >= 300 )) && {
-          log "qylock generation guard did not become ready in 30 s; a stale holder owns its lock (fuser -v $qylock_launch_lock)" >&2
+          log "qylock generation guard did not become ready in 30 s; the screen is locked or a stale holder owns its lock (fuser -v $qylock_launch_lock $qylock_generation_lock)" >&2
+          # Never leave it queued, whoever queued it: it would take both locks
+          # at the next unlock and keep them, so no lock screen could start.
+          release_qylock_generation_guard
           return 1
         }
         sleep 0.1 ;;

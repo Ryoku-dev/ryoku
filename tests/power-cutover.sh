@@ -1727,6 +1727,41 @@ flock -n "$tmp/l-launch" -c true \
   || fail "a surviving keep-alive pinned the launch lock"
 kill -9 "$lg_keepalive" 2>/dev/null || true
 
+# A guard still queued when the wait gives up must not stay queued: it would
+# take both locks at the next unlock and never let go, so no lock screen could
+# start again.
+mkdir -p "$tmp/stuck-bin" "$tmp/stuck-runtime"
+cat >"$tmp/stuck-bin/systemctl" <<'EOS'
+#!/bin/sh
+case "$2" in
+  is-active)
+    if [ -e "$STUCK_UNIT" ]; then [ "$3" = --quiet ] || echo active; exit 0; fi
+    [ "$3" = --quiet ] || echo inactive
+    exit 3 ;;
+  stop) rm -f "$STUCK_UNIT" ;;
+esac
+EOS
+printf '#!/bin/sh\n: >"$STUCK_UNIT"\n' >"$tmp/stuck-bin/systemd-run"
+printf '#!/bin/sh\n' >"$tmp/stuck-bin/sleep" # collapse the 30 s wait
+chmod +x "$tmp/stuck-bin"/*
+stuck_guard() {
+  STUCK_UNIT="$tmp/stuck-unit" XDG_RUNTIME_DIR="$tmp/stuck-runtime" \
+    PATH="$tmp/stuck-bin:$PATH" "$helper" "$1" >"$tmp/stuck.log" 2>&1
+}
+stuck_guard generation-guard-start && fail "generation-guard-start succeeded without readiness"
+grep -q 'did not become ready' "$tmp/stuck.log" ||
+  fail "generation-guard-start did not reach its readiness timeout"
+[[ ! -e $tmp/stuck-unit ]] ||
+  fail "timed-out generation-guard-start left its guard queued"
+# The deferred cutover queues the guard before its waiter runs. The waiter stops
+# after three starts, so a guard it leaves queued has no owner left.
+: >"$tmp/stuck-unit"
+stuck_guard wait-qylock && fail "wait-qylock succeeded on a guard that never got ready"
+grep -q 'did not become ready' "$tmp/stuck.log" ||
+  fail "wait-qylock did not reach the guard readiness timeout"
+[[ ! -e $tmp/stuck-unit ]] ||
+  fail "timed-out wait-qylock left the deferred cutover's guard queued"
+
 # Inside the install chroot the guard and the cutover used to retry against the
 # live ISO's logind and fail after seconds, on every install. They must skip.
 mkdir -p "$tmp/chroot-bin"
