@@ -55,9 +55,12 @@ func TestWebPayloadMergesOverridesAndFps(t *testing.T) {
 	if got := payload.General["fps"]; got != float64(60) {
 		t.Fatalf("general fps = %v", got)
 	}
-	u, err := webURL(dir, "index.html")
-	if err != nil || u == "" {
-		t.Fatalf("webURL = %q, %v", u, err)
+	root, entry, err := webEntry(dir, "index.html")
+	if err != nil || root == "" || entry != "index.html" {
+		t.Fatalf("webEntry = %q, %q, %v", root, entry, err)
+	}
+	if _, _, err := webEntry(dir, "../outside.html"); err == nil {
+		t.Fatal("webEntry accepted a path outside the item directory")
 	}
 	if _, err := os.Stat(dir); err != nil {
 		t.Fatal(err)
@@ -108,17 +111,17 @@ func TestWebManagerSharesHelperAndRoutesOutputs(t *testing.T) {
 	}
 
 	props1 := `{"properties":{"a":{"value":1}},"general":{"fps":60}}`
-	if err := m.Show("3388459280", "/tmp/item", "file:///tmp/item/index.html", []string{"DP-1", "DP-2"}, props1, "Cover"); err != nil {
+	if err := m.Show("3388459280", "/tmp/item", "index.html", []string{"DP-1", "DP-2"}, props1, "Cover"); err != nil {
 		t.Fatalf("Show: %v", err)
 	}
-	waitLog("VDP-1\tfile:///tmp/item/index.html\tCover\t", 1)
-	waitLog("VDP-2\tfile:///tmp/item/index.html\tCover\t", 1)
+	waitLog("VDP-1\t/tmp/item\tindex.html\tCover\t", 1)
+	waitLog("VDP-2\t/tmp/item\tindex.html\tCover\t", 1)
 	waitLog("PDP-1\t"+props1, 1)
 	waitLog("PDP-2\t"+props1, 1)
 	pid := helperPID()
 
 	props2 := `{"properties":{"a":{"value":2}},"general":{"fps":60}}`
-	if err := m.Show("3388459280", "/tmp/item", "file:///tmp/item/index.html", []string{"DP-1", "DP-2"}, props2, "Cover"); err != nil {
+	if err := m.Show("3388459280", "/tmp/item", "index.html", []string{"DP-1", "DP-2"}, props2, "Cover"); err != nil {
 		t.Fatalf("Show update: %v", err)
 	}
 	waitLog("PDP-1\t"+props2, 1)
@@ -134,10 +137,10 @@ func TestWebManagerSharesHelperAndRoutesOutputs(t *testing.T) {
 	}
 
 	props3 := `{"properties":{"a":{"value":3}},"general":{"fps":60}}`
-	if err := m.Show("3388459280", "/tmp/item", "file:///tmp/item/other.html", []string{"DP-1"}, props3, "Cover"); err != nil {
+	if err := m.Show("3388459280", "/tmp/item", "other.html", []string{"DP-1"}, props3, "Cover"); err != nil {
 		t.Fatalf("Show replace: %v", err)
 	}
-	waitLog("VDP-1\tfile:///tmp/item/other.html\tCover\t", 1)
+	waitLog("VDP-1\t/tmp/item\tother.html\tCover\t", 1)
 	waitLog("PDP-1\t"+props3, 1)
 	if got := countInLog("VDP-2\t"); got != 1 {
 		t.Fatalf("changing DP-1 recreated DP-2 view: %d V lines", got)

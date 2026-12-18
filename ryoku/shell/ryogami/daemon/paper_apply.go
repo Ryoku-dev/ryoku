@@ -169,7 +169,7 @@ func (d *daemon) driveWE(weID, itemDir string, outputs []string, mute map[string
 			return err
 		}
 		file, _ := project.document["file"].(string)
-		pageURL, err := webURL(project.source, file)
+		root, entry, err := webEntry(project.source, file)
 		if err != nil {
 			return err
 		}
@@ -181,7 +181,7 @@ func (d *daemon) driveWE(weID, itemDir string, outputs []string, mute map[string
 		if d.web == nil {
 			return fmt.Errorf("web wallpaper renderer is unavailable")
 		}
-		if err := d.web.Show(weID, itemDir, pageURL, outputs, propsJSON, fit); err != nil {
+		if err := d.web.Show(weID, root, entry, outputs, propsJSON, fit); err != nil {
 			return err
 		}
 		d.beginPaint(outputs, "we:"+weID)

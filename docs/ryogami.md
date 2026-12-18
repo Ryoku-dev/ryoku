@@ -153,9 +153,12 @@ Workshop tab as soon as the first scan after a fresh install finishes.
 Web projects (Wallpaper Engine `type: "web"`, such as Matrix Rain) render
 through one `ryogami-web`, a WebKitGTK host owning one layer-shell window and
 `WebKitWebView` per output, covering the whole output including the gaps around
-the bar islands. Outputs share one `WebKitWebContext` and
-`WebKitNetworkProcess` while each keeps its own `WebKitWebProcess`, so adding a
-monitor does not duplicate the UI and network processes. If one output's web
+the bar islands. Each item is served from its own root-limited `ryogami://`
+origin with file and universal file-origin access disabled, so page scripts can
+load project assets without reading files elsewhere or bypassing CORS. Outputs
+share one `WebKitWebContext` and `WebKitNetworkProcess` while each keeps its own
+`WebKitWebProcess`, so adding a monitor does not duplicate the UI and network
+processes. If one output's web
 process dies, its view is recreated in place after a short backoff without
 disturbing the other outputs; after repeated crashes the helper exits cleanly
 for the daemon to respawn. Each project's declared properties are exposed in

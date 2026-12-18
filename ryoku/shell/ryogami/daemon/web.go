@@ -5,7 +5,6 @@ import (
 	"fmt"
 	"io"
 	"math"
-	"net/url"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -150,13 +149,28 @@ func outputLaunchInfo(name string) (x, y, width, height int, scale float64, mode
 	return -1, -1, -1, -1, 0, ""
 }
 
-func webURL(itemDir, file string) (string, error) {
+// webEntry validates a web project's entry file and returns its canonical
+// project root and entry path relative to that root. The helper serves the
+// project from a root-limited custom URI scheme rather than file://, so the
+// page cannot read files outside the project directory.
+func webEntry(itemDir, file string) (root, entry string, err error) {
 	joined, ok := safeItemJoin(itemDir, file)
 	if !ok || !fileExists(joined) {
-		return "", fmt.Errorf("web entry file is missing or unsafe")
+		return "", "", fmt.Errorf("web entry file is missing or unsafe")
 	}
-	u := url.URL{Scheme: "file", Path: joined}
-	return u.String(), nil
+	root, err = wkCanonPath(itemDir)
+	if err != nil {
+		return "", "", err
+	}
+	rel, err := filepath.Rel(root, joined)
+	if err != nil {
+		return "", "", err
+	}
+	rel = filepath.ToSlash(rel)
+	if rel == "." || rel == ".." || strings.HasPrefix(rel, "../") || strings.HasPrefix(rel, "/") {
+		return "", "", fmt.Errorf("web entry file is missing or unsafe")
+	}
+	return root, rel, nil
 }
 
 func (m *webManager) targets(outputs []string) []string {
@@ -175,12 +189,13 @@ func cleanField(s string) string {
 }
 
 // viewCommand builds the helper command that creates or replaces an output's
-// WebKitWebView and layer-shell window.
-func (m *webManager) viewCommand(output, pageURL, fit string) (cmd, key string) {
+// WebKitWebView and layer-shell window from an item root and relative entry.
+func (m *webManager) viewCommand(output, root, entry, fit string) (cmd, key string) {
 	x, y, width, height, scale, model := outputLaunchInfo(output)
 	fields := []string{
 		"V" + cleanField(output),
-		cleanField(pageURL),
+		cleanField(root),
+		cleanField(entry),
 		cleanField(fit),
 		strconv.Itoa(x),
 		strconv.Itoa(y),
@@ -350,7 +365,7 @@ func (m *webManager) respawn(gen int64) {
 
 // Show starts or updates web wallpaper views for the addressed outputs. All
 // outputs share one helper process.
-func (m *webManager) Show(weID, itemDir, pageURL string, outputs []string, propsJSON, fit string) error {
+func (m *webManager) Show(weID, itemDir, entry string, outputs []string, propsJSON, fit string) error {
 	targets := m.targets(outputs)
 	if len(targets) == 0 {
 		return nil
@@ -375,13 +390,13 @@ func (m *webManager) Show(weID, itemDir, pageURL string, outputs []string, props
 		if output == "" {
 			continue
 		}
-		viewCmd, viewKey := m.viewCommand(output, pageURL, fit)
+		viewCmd, viewKey := m.viewCommand(output, itemDir, entry, fit)
 		old := m.slots[output]
 		slot := &webSlot{
 			output:  output,
 			weID:    weID,
 			itemDir: itemDir,
-			url:     pageURL,
+			url:     entry,
 			fit:     fit,
 			viewKey: viewKey,
 			viewCmd: viewCmd,
