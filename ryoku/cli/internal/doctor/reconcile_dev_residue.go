@@ -62,8 +62,16 @@ var (
 )
 
 func reconcileDevResidue(checkOnly bool) recResult {
-	if devRepo() != "" {
-		return okRes(i18n.T("checkout box; home-deployed artifacts are the live desktop"))
+	retire := false
+	if repo := devRepo(); repo != "" {
+		if !packageBaseLaidOverCheckout() {
+			return okRes(i18n.T("checkout box; home-deployed artifacts are the live desktop"))
+		}
+		if ch := sys.TrackedChannel(); ch != "" {
+			return warnRes(i18n.T("the packaged base replaced the tracked %s checkout config; the source lane was left alone"), ch).
+				withFix(i18n.T("run `ryoku update` to redeploy the checkout, or `ryoku track stable` to move onto packages"))
+		}
+		retire = true
 	}
 	if !devPackageInstalled("ryoku-desktop") {
 		return okRes(i18n.T("not a packaged install"))
@@ -91,13 +99,16 @@ func reconcileDevResidue(checkOnly bool) recResult {
 
 	residue := l.planResidue(twin)
 	heals := l.planDevUnits(twin)
-	if len(residue) == 0 && len(heals) == 0 {
+	if len(residue) == 0 && len(heals) == 0 && !retire {
 		return okRes(i18n.T("no home-deployed artifacts shadowing the packages"))
 	}
 	if checkOnly {
 		what := residue
 		for _, h := range heals {
 			what = append(what, h.path)
+		}
+		if retire {
+			what = append(what, i18n.T("stale checkout pointer"))
 		}
 		return wouldRes(i18n.T("stale home-deployed artifacts shadow the packaged install: %s"), strings.Join(what, ", ")).
 			withFix(i18n.T("ryoku doctor removes them; the packaged copies take over on the next reload"))
@@ -116,11 +127,49 @@ func reconcileDevResidue(checkOnly bool) recResult {
 	if len(units) > 0 {
 		kept = append(kept, reloadDevUnits(units)...)
 	}
-	if len(kept) > 0 {
-		return failRes(i18n.T("could not remove home-deployed artifact(s) or reload repaired user units: %s"), strings.Join(kept, ", ")).
+	var retireErr error
+	if retire {
+		retireErr = sys.RetireSourceTracking()
+	}
+	if len(kept) > 0 || retireErr != nil {
+		what := strings.Join(kept, ", ")
+		if retireErr != nil {
+			if what != "" {
+				what += ", "
+			}
+			what += retireErr.Error()
+		}
+		return failRes(i18n.T("could not remove home-deployed artifact(s), reload repaired user units or retire the checkout: %s"), what).
 			withFix(i18n.T("remove them by hand (check ownership/permissions), then `ryoku reload`"))
 	}
+	if retire {
+		return fixedRes(i18n.T("removed %d home-deployed artifact(s) shadowing the packaged install, pointed %d user unit file(s) back at the packaged binaries and retired the stale checkout; `ryoku reload` switches to the packaged shell"), len(residue), len(heals))
+	}
 	return fixedRes(i18n.T("removed %d home-deployed artifact(s) shadowing the packaged install and pointed %d user unit file(s) back at the packaged binaries; `ryoku reload` switches to the packaged shell"), len(residue), len(heals))
+}
+
+// packageBaseLaidOverCheckout reports whether the packaged base was
+// materialized after the last dev deploy. The CLI leaves a checkout box alone,
+// so a newer manifest means the package base replaced the checkout config
+// while the home deploy still shadows the packaged binaries.
+func packageBaseLaidOverCheckout() bool {
+	if strings.TrimSpace(os.Getenv("RYOKU_REPO")) != "" {
+		return false
+	}
+	state := sys.StateDir()
+	deploy := filepath.Join(state, "deployed")
+	if _, err := os.Stat(deploy); err != nil {
+		deploy = filepath.Join(state, "repo")
+	}
+	laid, err := os.Stat(filepath.Join(state, "materialized"))
+	if err != nil {
+		return false
+	}
+	deployed, err := os.Stat(deploy)
+	if err != nil {
+		return false
+	}
+	return laid.ModTime().After(deployed.ModTime())
 }
 
 // packagedTwin reports whether a ~/.local/bin entry of this name shadows a

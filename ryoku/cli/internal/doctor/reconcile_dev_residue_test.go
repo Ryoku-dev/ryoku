@@ -1,10 +1,12 @@
 package doctor
 
 import (
+	"errors"
 	"os"
 	"path/filepath"
 	"reflect"
 	"testing"
+	"time"
 )
 
 func writeFile(t *testing.T, p, body string) {
@@ -417,5 +419,169 @@ func TestDevResidueIsANoOpOnASourceLaneBox(t *testing.T) {
 	}
 	if _, err := os.Stat(lithic); err != nil {
 		t.Fatalf("a source-lane box lost its deploy: %v", err)
+	}
+}
+
+// A dev deploy whose config the packaged base laid over is not a live
+// checkout desktop: the home binaries and QML modules now shadow a package
+// whose config they cannot host. The doctor clears them and retires the stale
+// pointer so the packaged desktop takes over.
+func TestDevResidueHealsCheckoutConfigReplacedByPackagedBase(t *testing.T) {
+	home := t.TempDir()
+	t.Setenv("HOME", home)
+	t.Setenv("XDG_CONFIG_HOME", "")
+	t.Setenv("XDG_STATE_HOME", "")
+	t.Setenv("RYOKU_REPO", "")
+	t.Setenv("RYOKU_CHANNEL", "")
+	state := filepath.Join(home, ".local", "state", "ryoku")
+	repoFile := filepath.Join(state, "repo")
+	oldRepo, oldInstalled := devRepo, devPackageInstalled
+	oldExists, oldOwner, oldService := devPathExists, devPackageOwner, devService
+	t.Cleanup(func() {
+		devRepo, devPackageInstalled = oldRepo, oldInstalled
+		devPathExists, devPackageOwner, devService = oldExists, oldOwner, oldService
+	})
+	devRepo = func() string {
+		if _, err := os.Stat(repoFile); err == nil {
+			return filepath.Join(home, "ryoku")
+		}
+		return ""
+	}
+	devPackageInstalled = func(string) bool { return true }
+	devPathExists = func(p string) bool { return p == "/usr/bin/ryoku-shell" }
+	devPackageOwner = func(p string) (string, error) {
+		if p == "/usr/bin/ryoku-shell" {
+			return "ryoku-shell", nil
+		}
+		return "", errors.New("not a ryoku package")
+	}
+	devService = func([]string) int { return 0 }
+
+	writeFile(t, repoFile, filepath.Join(home, "ryoku")+"\n")
+	deployed := filepath.Join(state, "deployed")
+	materialized := filepath.Join(state, "materialized")
+	writeFile(t, deployed, "old\n")
+	writeFile(t, materialized, "quickshell/shell/ShellBody.qml\thash\n")
+	laidAt := time.Now().Add(-time.Hour)
+	if err := os.Chtimes(deployed, laidAt, laidAt); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Chtimes(materialized, time.Now(), time.Now()); err != nil {
+		t.Fatal(err)
+	}
+	bin := filepath.Join(home, ".local", "bin", "ryoku-shell")
+	writeFile(t, bin, "")
+	dropIn := filepath.Join(home, ".config", "systemd", "user", "ryoku-shell.service.d", devBinDropIn)
+	writeFile(t, dropIn, "[Service]\nExecStart=\nExecStart=%h/.local/bin/ryoku-shell daemon\n")
+
+	if r := reconcileDevResidue(true); r.status != recWouldFix {
+		t.Fatalf("check-only = %s (%s), want would-fix", r.status.label(), r.detail)
+	}
+	if _, err := os.Stat(bin); err != nil {
+		t.Fatalf("check-only removed the home binary: %v", err)
+	}
+
+	if r := reconcileDevResidue(false); r.status != recFixed {
+		t.Fatalf("heal = %s (%s), want fixed", r.status.label(), r.detail)
+	}
+	if _, err := os.Stat(bin); !os.IsNotExist(err) {
+		t.Fatalf("home binary survived the heal: %v", err)
+	}
+	if _, err := os.Stat(dropIn); !os.IsNotExist(err) {
+		t.Fatalf("dev drop-in survived the heal: %v", err)
+	}
+	if _, err := os.Stat(repoFile); !os.IsNotExist(err) {
+		t.Fatalf("stale checkout pointer survived the heal: %v", err)
+	}
+	if r := reconcileDevResidue(false); r.status != recOK {
+		t.Fatalf("second heal = %s (%s), want ok", r.status.label(), r.detail)
+	}
+}
+
+// A tracked source lane chose its checkout deliberately; when the package base
+// lands over it, warn and let `ryoku update` redeploy instead of retiring it.
+func TestDevResidueWarnsOnTrackedCheckoutConfigReplacedByPackagedBase(t *testing.T) {
+	home := t.TempDir()
+	t.Setenv("HOME", home)
+	t.Setenv("XDG_CONFIG_HOME", "")
+	t.Setenv("XDG_STATE_HOME", "")
+	t.Setenv("RYOKU_REPO", "")
+	t.Setenv("RYOKU_CHANNEL", "")
+	state := filepath.Join(home, ".local", "state", "ryoku")
+	oldRepo, oldInstalled := devRepo, devPackageInstalled
+	oldExists, oldOwner := devPathExists, devPackageOwner
+	t.Cleanup(func() {
+		devRepo, devPackageInstalled = oldRepo, oldInstalled
+		devPathExists, devPackageOwner = oldExists, oldOwner
+	})
+	devRepo = func() string { return filepath.Join(home, "ryoku") }
+	devPackageInstalled = func(string) bool { return true }
+	devPathExists = func(p string) bool { return p == "/usr/bin/ryoku-shell" }
+	devPackageOwner = func(p string) (string, error) {
+		if p == "/usr/bin/ryoku-shell" {
+			return "ryoku-shell", nil
+		}
+		return "", errors.New("not a ryoku package")
+	}
+	writeFile(t, filepath.Join(home, ".config", "environment.d", "ryoku.conf"), "RYOKU_CHANNEL=unstable-dev\n")
+	writeFile(t, filepath.Join(state, "repo"), filepath.Join(home, "ryoku")+"\n")
+	deployed := filepath.Join(state, "deployed")
+	materialized := filepath.Join(state, "materialized")
+	writeFile(t, deployed, "old\n")
+	writeFile(t, materialized, "quickshell/shell/ShellBody.qml\thash\n")
+	old := time.Now().Add(-time.Hour)
+	if err := os.Chtimes(deployed, old, old); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Chtimes(materialized, time.Now(), time.Now()); err != nil {
+		t.Fatal(err)
+	}
+	bin := filepath.Join(home, ".local", "bin", "ryoku-shell")
+	writeFile(t, bin, "")
+
+	r := reconcileDevResidue(false)
+	if r.status != recWarn {
+		t.Fatalf("tracked lane = %s (%s), want warn", r.status.label(), r.detail)
+	}
+	if _, err := os.Stat(bin); err != nil {
+		t.Fatalf("tracked lane lost its home binary: %v", err)
+	}
+	if _, err := os.Stat(filepath.Join(state, "repo")); err != nil {
+		t.Fatalf("tracked lane lost its checkout pointer: %v", err)
+	}
+}
+
+// A checkout deployed after the last materialize still owns its config.
+func TestDevResidueLeavesCheckoutWithNewerDeployThanMaterialize(t *testing.T) {
+	home := t.TempDir()
+	t.Setenv("HOME", home)
+	t.Setenv("XDG_CONFIG_HOME", "")
+	t.Setenv("XDG_STATE_HOME", "")
+	t.Setenv("RYOKU_REPO", "")
+	t.Setenv("RYOKU_CHANNEL", "")
+	state := filepath.Join(home, ".local", "state", "ryoku")
+	oldRepo, oldInstalled := devRepo, devPackageInstalled
+	t.Cleanup(func() { devRepo, devPackageInstalled = oldRepo, oldInstalled })
+	devRepo = func() string { return filepath.Join(home, "ryoku") }
+	devPackageInstalled = func(string) bool { return true }
+	writeFile(t, filepath.Join(state, "repo"), filepath.Join(home, "ryoku")+"\n")
+	deployed := filepath.Join(state, "deployed")
+	materialized := filepath.Join(state, "materialized")
+	writeFile(t, deployed, "new\n")
+	writeFile(t, materialized, "old\n")
+	old := time.Now().Add(-time.Hour)
+	if err := os.Chtimes(materialized, old, old); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Chtimes(deployed, time.Now(), time.Now()); err != nil {
+		t.Fatal(err)
+	}
+	bin := filepath.Join(home, ".local", "bin", "ryoku-shell")
+	writeFile(t, bin, "")
+	if r := reconcileDevResidue(false); r.status != recOK {
+		t.Fatalf("checkout = %s (%s), want ok", r.status.label(), r.detail)
+	}
+	if _, err := os.Stat(bin); err != nil {
+		t.Fatalf("checkout lost its home binary: %v", err)
 	}
 }
