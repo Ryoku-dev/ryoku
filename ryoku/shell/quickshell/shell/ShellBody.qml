@@ -791,6 +791,8 @@ Scope {
             case "power":
                 powerHost.toggle(mon);
                 break;
+            // "wallpaper" is the desktop menu's and `ryoku-shell wallpaper-menu`'s id
+            case "wallpaper":
             case "wallpaper-picker":
                 wallpaperPickerHost.toggle(mon);
                 break;

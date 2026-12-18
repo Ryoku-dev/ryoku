@@ -58,7 +58,7 @@ QtObject {
               run: () => icons.setHidden(!icons.hidden) },
             { divider: true },
             { label: I18n.tr("Change wallpaper…"), glyph: "wallpaper", shortcut: "Super+W",
-              run: () => Services.ShellState.requestSurfaceActive("wallpaper", null) },
+              run: () => Services.ShellState.requestSurface("wallpaper", mon, undefined) },
             { label: I18n.tr("Display settings"), glyph: "monitor", run: () => Bus.run("hub open displays") },
             { label: I18n.tr("Settings"), glyph: "settings", run: () => Bus.run("hub open") }
         ];
