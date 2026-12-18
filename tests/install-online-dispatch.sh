@@ -29,7 +29,12 @@ cat >"$work/bin/ryoku-install-backend" <<'SH'
 #!/usr/bin/env bash
 [[ "$*" == *"--confirm-disk /dev/demo0"* && "$*" == *"--kernel $RYOKU_KERNEL "* &&
    "$*" == *--dry-run && "$*" != *fixturehash* && $RYOKU_INSTALL_PASSWORD_HASH == fixturehash ]] || exit 19
-echo "$RYOKU_INSTALL_TARGET_TRACK"
+[[ $RYOKU_INSTALL_SOURCE =~ ^github:Ryoku-dev/Ryoku-on-NixOS/[0-9a-f]{40}$ ]] || exit 22
+# Like the real backend, an explicit --source is also the branch flake.nix follows.
+track=$RYOKU_INSTALL_TARGET_TRACK
+args=("$@")
+for i in "${!args[@]}"; do [[ ${args[i]} != --source ]] || track=${args[i + 1]}; done
+echo "$track"
 echo '@@RYOKU_STEP configuration'
 echo '@@RYOKU_STEP install'
 echo '@@RYOKU_STEP finalize'

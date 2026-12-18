@@ -54,15 +54,17 @@ printf 'Ryoku-on-NixOS %s, tested %(%F)T.\n' "${pin[1]:0:12}" "${pin[0]}"
 
 source_ref=github:Ryoku-dev/Ryoku-on-NixOS/${pin[1]}
 export RYOKU_INSTALL_NIXPKGS_SOURCE=github:NixOS/nixpkgs/${pin[2]}
+# Pass the pinned source in the environment: the backend's --source would also
+# become the branch flake.nix follows, in place of the track.
+export RYOKU_INSTALL_SOURCE=$source_ref RYOKU_INSTALL_TARGET_SOURCE=$source_ref
 export RYOKU_INSTALL_TARGET_TRACK=github:Ryoku-dev/Ryoku-on-NixOS/$track
-export RYOKU_INSTALL_TARGET_SOURCE=$source_ref
 export NIX_REMOTE=local
 # The live Nix client can stall on multiplexed archive transfers.
 export NIX_CONFIG=$'experimental-features = nix-command flakes\nmax-jobs = 1\ncores = 2\nhttp-connections = 3\nhttp2 = false\nstalled-download-timeout = 25'
 unset RYOKU_INSTALL_TARGET_ROOT
 hash=${RYOKU_PASSWORD_HASH:-}
 unset RYOKU_PASSWORD_HASH
-args=(--iso --yes --source "$source_ref"
+args=(--iso --yes
   --disk "$RYOKU_DISK" --confirm-disk "$RYOKU_CONFIRM_DISK" --filesystem btrfs
   --hostname "$RYOKU_HOSTNAME" --username "$RYOKU_USERNAME"
   --timezone "$RYOKU_TIMEZONE" --locale "$RYOKU_LOCALE"
