@@ -1,6 +1,16 @@
 # Ryoku CLI Changelog
 
 ## Unreleased
+- **A stable desktop broken by an old dev deploy heals itself.** When a package
+  update has laid the packaged config over an untracked checkout, `ryoku doctor`
+  removes the home binaries, QML modules, translation catalog, Ryogami picker
+  entry and unit drop-ins that shadow the packages, restarts the services still
+  running the old binaries and retires the stale checkout. A tracked source lane
+  is only warned about. A box already showing "BusIpcHandler is not a type"
+  recovers with `sudo pacman -Syu`, then `/usr/bin/ryoku doctor`, then
+  `ryoku reload`; run `ryoku update` only after that.
+- `ryoku materialize` records which config base it laid, so the doctor can tell
+  a package update from an explicit checkout base.
 - **Agent keys are not lost on Umbriel.** `ryoku agent` keys and text, and
   the libei server agents such as OMP type through, give a new virtual
   keyboard 30 ms to take its keymap. Umbriel 1.1.0 dropped about half the keys

@@ -1,6 +1,10 @@
 # Changelog: system/
 
 ## Unreleased
+- **A package update no longer runs an old home `ryoku`.** The power-policy
+  handover called whatever `ryoku` came first on PATH, so a stale dev build in
+  `~/.local/bin` laid the packaged config over the checkout and the shell broke.
+  It now runs the `ryoku` installed beside it (`hardware/power/ryoku-power-cutover`).
 - **The power-policy handover skips the install chroot.** The package guard,
   the scheduled cutover and both pacman hooks retried against the live ISO's
   logind and failed after several seconds on every install; inside a chroot
