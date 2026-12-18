@@ -1,6 +1,12 @@
 # Changelog: installation/backend/
 
 ## Unreleased
+- **An install no longer stops at preflight when the clock was wrong at boot.**
+  A hardware clock kept in local time (a Windows dual boot) put the clock hours
+  ahead when the live keyring was made; once the clock was corrected, gpg would
+  not sign with that key and trusting the Ryoku release key failed. The installer
+  now rebuilds a keyring made in the future, and the error names the clock
+  (`ryoku_ensure_keyring` in `lib/pacstrap.sh`).
 - **Optional apps install again.** The helper that installs them was staged in
   the target's /tmp, which arch-chroot covers with a fresh tmpfs, so picking
   any optional app stopped the install at 98% (#1156). It now sits in /var/tmp

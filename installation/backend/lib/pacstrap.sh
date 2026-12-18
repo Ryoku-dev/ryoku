@@ -26,6 +26,17 @@ ryoku_ensure_keyring() {
   # service to pacstrap the way the old is-active poll did. failure is fine: the
   # populate fallback below still covers a keyring that never got built.
   run_sh 'systemctl start pacman-init.service 2>/dev/null || true'
+  # pacman-init made its master key while the clock ran ahead and the clock was
+  # stepped back since: gpg will not sign with a key from the future, so every
+  # later populate fails. Rebuild the keyring on the corrected clock.
+  if [[ -z ${RYOKU_DRYRUN:-} ]] && ryoku_keyring_from_future; then
+    local gdir=${RYOKU_LIVE_GNUPG:-/etc/pacman.d/gnupg}
+    log 'the pacman keyring was made while the system clock was ahead; rebuilding it with the corrected time'
+    gpgconf --homedir "$gdir" --kill all 2>/dev/null || true
+    find "$gdir" -mindepth 1 -delete
+    { pacman-key --init && pacman-key --populate; } \
+      || die 'could not rebuild the pacman keyring after the system clock was corrected; reboot the installer and try again.'
+  fi
   [[ -n "$(pacman-key --list-keys 2>/dev/null)" ]] && return 0
   log "initializing the pacman keyring"
   run pacman-key --init
@@ -36,6 +47,16 @@ ryoku_ensure_keyring() {
   [[ -n ${RYOKU_DRYRUN:-} ]] && return 0
   [[ -n "$(pacman-key --list-keys 2>/dev/null)" ]] || \
     die "the pacman keyring is still empty after init + populate; package signatures cannot be verified. The live image's archlinux-keyring is broken; re-download or rewrite the ISO."
+}
+
+# ryoku_keyring_from_future: true when the live keyring's master key was created
+# after now. A hardware clock kept in local time (a Windows dual boot) puts the
+# clock hours ahead at boot, and timesyncd steps it back once the network is up.
+ryoku_keyring_from_future() {
+  local created
+  created=$(gpg --homedir "${RYOKU_LIVE_GNUPG:-/etc/pacman.d/gnupg}" --batch --with-colons \
+    --list-secret-keys 2>/dev/null | awk -F: '$1 == "sec" { print $6 }' | sort -n | tail -n 1)
+  [[ -n $created ]] && ((created > $(date +%s)))
 }
 
 # ryoku_online_prepare: an online pacstrap resolves the whole base set from the
@@ -107,8 +128,10 @@ ryoku_live_trust_ryoku() {
   fi
   log 'online: trusting the Ryoku release key in the live keyring'
   ryoku_repo_key_seed "${RYOKU_LIVE_KEYRINGS:-/usr/share/pacman/keyrings}"
-  run pacman-key --populate ryoku \
-    || die 'online install: pacman-key --populate ryoku failed on the live system, so pacstrap cannot verify the [ryoku] repository. The live keyring (/etc/pacman.d/gnupg) is broken; reboot the installer and try again.'
+  run pacman-key --populate ryoku && return 0
+  ! ryoku_keyring_from_future \
+    || die 'online install: the system clock moved back after the live keyring was made, so it cannot trust the Ryoku release key. Set the right date and time and run the installer again (a Windows dual boot can keep the hardware clock in local time).'
+  die 'online install: pacman-key --populate ryoku failed on the live system, so pacstrap cannot verify the [ryoku] repository. The live keyring (/etc/pacman.d/gnupg) is broken; reboot the installer and try again.'
 }
 
 # ryoku_pacstrap_missing LOG: when pacman could not resolve names, die with them
