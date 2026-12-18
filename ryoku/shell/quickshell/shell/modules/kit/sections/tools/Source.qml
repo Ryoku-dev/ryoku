@@ -34,6 +34,7 @@ Item {
     readonly property var figure: ({ text: root.items.length ? I18n.tr("%1 ready").arg(root.items.length) : "", value: -1, tone: "" })
     readonly property var lit: root.busy ? ({ text: root.note, tone: root.lastOk ? "" : "bad" }) : null
     signal ran(string text)
+    signal picked(string id, string kind)
     function seen() { root.note = ""; }
 
     function searchAll(query) {
@@ -56,6 +57,43 @@ Item {
 
     function isVideo(path) { return /\.(mp4|mkv|mov|webm|avi|m4v)$/i.test(path); }
     function isImage(path) { return /\.(jpg|jpeg|png|webp|bmp)$/i.test(path); }
+
+    // browse opens a manual file picker so any file can be chosen, not only the
+    // ones auto-detected in Downloads and the Stash.
+    function browse(mode) {
+        if (browseJob.running)
+            return;
+        const compress = mode === "compress";
+        const filter = compress
+            ? "Media | *.mp4 *.mkv *.mov *.webm *.avi *.m4v *.jpg *.jpeg *.png *.webp *.bmp"
+            : "Installers | *.appimage *.AppImage *.flatpak *.deb *.rpm *.tar.gz *.tgz *.tar.xz *.tar.bz2 *.tar.zst *.tar";
+        browseJob.environment = Spawn.env;
+        browseJob.command = ["zenity", "--file-selection", "--title", compress ? I18n.tr("Choose media to compress") : I18n.tr("Choose an app to install"), "--file-filter", filter];
+        browseJob.running = true;
+    }
+
+    function addPicked(path) {
+        const trimmed = String(path).trim();
+        if (!trimmed)
+            return;
+        const lower = trimmed.toLowerCase();
+        let kind = "";
+        if (/\.(appimage|flatpak|deb|rpm|tar\.gz|tgz|tar\.xz|tar\.bz2|tar\.zst|tar)$/.test(lower))
+            kind = "install";
+        else if (/\.(mp4|mkv|mov|webm|avi|m4v|jpg|jpeg|png|webp|bmp)$/.test(lower))
+            kind = "compress";
+        if (!kind)
+            return;
+        const name = trimmed.slice(trimmed.lastIndexOf("/") + 1);
+        const size = 0;
+        const item = { id: trimmed, path: trimmed, title: name, kind: kind, size: size,
+            subtitle: (kind === "install" ? I18n.tr("Install") : I18n.tr("Compress")) + " · " + I18n.tr("chosen"),
+            group: kind === "install" ? I18n.tr("Install an app") : I18n.tr("Compress media") };
+        const next = root.items.filter(entry => entry.id !== trimmed).concat([item]);
+        root.items = next;
+        root.revision++;
+        root.picked(trimmed, kind);
+    }
 
     function scan() {
         if (job.running)
@@ -176,6 +214,12 @@ Item {
             }
         }
         onExited: (exitCode, exitStatus) => { root.previewBusy = false; }
+    }
+
+    Process {
+        id: browseJob
+        environment: Spawn.env
+        stdout: SplitParser { onRead: line => root.addPicked(line) }
     }
 
     onCurrentChanged: if (root.current) root.scan()

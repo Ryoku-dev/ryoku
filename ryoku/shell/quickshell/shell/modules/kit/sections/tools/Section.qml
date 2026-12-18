@@ -50,6 +50,10 @@ Item {
     readonly property var primaryAction: root.entry && !root.busy ? ({ label: root.pageId === "compress" ? I18n.tr("Compress") : I18n.tr("Install"), glyph: root.pageId === "compress" ? "compress" : "install_desktop", hint: "Enter" }) : null
     readonly property var secondaryAction: root.entry && root.pageId === "compress" && root.isVideo && !root.busy ? ({ label: I18n.tr("Compress for Discord"), glyph: "smart_display", hint: "Ctrl+Enter" }) : null
     readonly property string actionNote: root.pageId === "compress" ? I18n.tr("Writes a smaller .min copy beside the original. Discord targets under 10 MB.") : I18n.tr("Adds the app to your launcher. System packages ask for your password.")
+    readonly property var actions: [
+        { id: "browse", label: I18n.tr("Browse files…"), glyph: "folder_open", section: "" },
+        { id: "refresh", label: I18n.tr("Refresh list"), glyph: "refresh", section: "" }
+    ]
 
     signal closeRequested()
     signal hud(string text)
@@ -65,7 +69,14 @@ Item {
     function handleEscape() { return false; }
     function activate() { if (root.entry && !root.busy) source.run(root.entry.id, false); }
     function activateSecondary() { if (root.entry && root.pageId === "compress" && root.isVideo && !root.busy) source.run(root.entry.id, true); }
-    function act(id) {}
+    function act(id) {
+        if (!root.source)
+            return;
+        if (id === "browse")
+            root.source.browse(root.pageId);
+        else if (id === "refresh")
+            root.source.scan();
+    }
     function selectArgs() {
         if (!root.args.tool || root.openedTool === root.args.tool)
             return;
@@ -83,6 +94,13 @@ Item {
     Connections {
         target: root.source
         function onRan(text) { root.hud(text); }
+        function onPicked(id, kind) {
+            root.pageId = kind === "compress" ? "compress" : "install";
+            Qt.callLater(function() {
+                const index = root.rows.findIndex(row => row.id === id);
+                if (index >= 0) { root.selectedIndex = index; list.positionViewAtIndex(index, ListView.Contain); }
+            });
+        }
     }
 
     // the file list
@@ -125,6 +143,24 @@ Item {
             Column {
                 id: content
                 x: 18 * root.s; y: 18 * root.s; width: parent.width - 36 * root.s; spacing: 14 * root.s
+
+                // auto-detect cue plus manual browse and refresh, always in reach
+                Row {
+                    width: parent.width; spacing: 8 * root.s
+                    Text { anchors.verticalCenter: parent.verticalCenter; width: parent.width - browseBtn.width - refreshBtn.width - 16 * root.s; text: I18n.tr("Auto-detected from Downloads and the Stash"); color: Lithic.fg2; font.family: Look.sans; font.pixelSize: Math.round(11.5 * root.s); elide: Text.ElideRight }
+                    Shape {
+                        id: browseBtn; anchors.verticalCenter: parent.verticalCenter; height: 28 * root.s; width: browseLabel.implicitWidth + 24 * root.s; s: root.s; part: "button"; fill: browseHover.hovered ? Look.hover : Look.plate
+                        Text { id: browseLabel; anchors.centerIn: parent; text: I18n.tr("Browse…"); color: Lithic.fg; font.family: Look.sans; font.pixelSize: Math.round(12 * root.s) }
+                        HoverHandler { id: browseHover }
+                        TapHandler { onTapped: root.act("browse") }
+                    }
+                    Shape {
+                        id: refreshBtn; anchors.verticalCenter: parent.verticalCenter; height: 28 * root.s; width: 28 * root.s; s: root.s; part: "button"; fill: refreshHover.hovered ? Look.hover : Look.plate
+                        Symbol { anchors.centerIn: parent; s: root.s; size: 14; name: "refresh"; ink: Lithic.fg }
+                        HoverHandler { id: refreshHover }
+                        TapHandler { onTapped: root.act("refresh") }
+                    }
+                }
 
                 // preview art: the image itself, a grabbed video frame, an app icon, or a type glyph
                 Shape {
