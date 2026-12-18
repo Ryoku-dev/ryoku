@@ -3,7 +3,7 @@
 This scheduled Worker holds the `ryoku-iso` bucket to the release policy:
 
 - **Packages:** the six newest frozen repository directories per edition and channel: the one the channel serves now plus five to roll back to. This covers Arch and Void stable releases and unstable builds, and both channels of every Fedora release.
-- **ISOs:** the three newest versions per variant (plain, CachyOS, Void) and channel: the current release and the two before it. Only the newest build of each version stays, so a rebuild of the same tag replaces the older image. Unstable images have no release tag, so each build counts as its own version.
+- **ISOs:** the three newest versions per variant (plain, CachyOS, Void, NixOS) and channel: the current release and the two before it. Only the newest build of each version stays, so a rebuild of the same tag replaces the older image. Unstable images have no release tag, so each build counts as its own version.
 
 It removes stale incomplete snapshot uploads after 48 hours. Moving repository heads, ledgers, `latest*` pointers and the ISOs they name, the frozen directory a channel head serves, the `fedora/releases` list, `SHA256SUMS`, signing keys, unknown files, and everything outside `stable/` (such as `install.sh`) are never retention targets. ISO identity normally comes from its manifest, so older CachyOS images without a filename suffix are handled correctly. Legacy images without a manifest fall back to their filename and upload time.
 

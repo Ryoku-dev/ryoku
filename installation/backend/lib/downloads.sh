@@ -27,13 +27,15 @@ ryoku_fetch_downloads() (
   IFS=, read -r -a selected <<< "$ids"
   local runner=${RYOKU_TARGET_CHROOT:-arch-chroot}
   log 'Installing selected optional apps for %s: %s' "$RYOKU_USERNAME" "$ids"
-  local temporary backup_dir='' resolver_replaced=0 resolver_saved=0
+  # arch-chroot mounts a fresh tmpfs over the target's /tmp, which would hide
+  # the staged helper from the command it runs (#1156).
+  local stage=/mnt/var/tmp temporary backup_dir='' resolver_replaced=0 resolver_saved=0
   if [[ -n ${RYOKU_DRYRUN:-} ]]; then
-    temporary=/mnt/tmp/ryoku-install-downloads.DRYRUN
+    temporary=$stage/ryoku-install-downloads.DRYRUN
     log 'DRYRUN: lend the live resolver to the target for optional downloads, then restore it'
   else
-    temporary=$(mktemp /mnt/tmp/ryoku-install-downloads.XXXXXXXX)
-    backup_dir=$(mktemp -d /mnt/tmp/ryoku-download-resolver.XXXXXXXX)
+    temporary=$(mktemp "$stage/ryoku-install-downloads.XXXXXXXX")
+    backup_dir=$(mktemp -d "$stage/ryoku-download-resolver.XXXXXXXX")
     cleanup_downloads() {
       rm -f "$temporary"
       if (( resolver_replaced )); then

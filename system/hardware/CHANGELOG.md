@@ -63,6 +63,12 @@
   headless one exits at once.
 
 ### Fixed
+- `power/ryoku-power-cutover`: **locking the screen works after an update that
+  ran while it was locked.** `generation-guard-start` gave up after 30 s but left
+  its guard queued; the guard took the lockscreen locks at the next unlock and
+  held them, so every later lock request hung. Withdrawing it no longer waits on
+  the lock the shell's stop step already holds, so stopping the shell while
+  locked cannot hang.
 - `power/ryoku-power` hides PCIe power saving when the kernel exposes PCI
   link groups without controls. A firmware refusal during login no longer
   fails the rest of the power setup (#1013, #1032).

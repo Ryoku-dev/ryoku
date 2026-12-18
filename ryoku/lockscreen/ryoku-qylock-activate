@@ -167,7 +167,7 @@ if [[ ${1:-} == --prepare-stop ]]; then
       done
     fi
   else
-    "$power_helper" generation-guard-start
+    RYOKU_QYLOCK_MUTATION_GUARDED=1 "$power_helper" generation-guard-start
     ryoku-shell quit >/dev/null 2>&1 || true
     while lock_clients_active; do
       sleep 0.2

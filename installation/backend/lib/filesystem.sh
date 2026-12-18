@@ -18,13 +18,35 @@ RYOKU_BTRFS_OPTS="compress=zstd:1,noatime"
 
 : "${RYOKU_PACKAGE_CACHE_DIR:=/var/cache/pacman/pkg}"
 
+# ryoku_mkfs <dev> <mkfs argv...>: mkfs opens <dev> O_EXCL, and right after the
+# partition step udev is still reacting to the table and wipefs writes (settle
+# misses events udevd has not queued yet), so that open can get EBUSY. settle
+# and retry only on "busy", logging each retry; any other error fails at once.
+ryoku_mkfs() {
+  local dev=$1 out try rc
+  shift
+  [[ -z ${RYOKU_DRYRUN:-} ]] || { run "$@"; return; }
+  for try in 1 2 3 4 5; do
+    udevadm settle 2>/dev/null || true
+    rc=0
+    out=$("$@" 2>&1 </dev/null) || rc=$?
+    printf '%s\n' "$out"
+    ((rc == 0)) && return 0
+    [[ $out == *'Device or resource busy'* ]] || return "$rc"
+    ((try < 5)) || break
+    log '%s is busy, formatting it again in 1s (attempt %s of 5)' "$dev" "$((try + 1))"
+    sleep 1
+  done
+  die '%s stayed busy through 5 format attempts; something still holds it open.' "$dev"
+}
+
 ryoku_filesystems() {
   # Alongside uses a distinct label in both XBOOTLDR and dedicated-ESP modes.
   local boot_label=BOOT
   [[ ${RYOKU_DISK_STRATEGY:-} == alongside ]] && boot_label=${RYOKU_ALONGSIDE_BOOT_LABEL:-RYOKUBOOT}
   log 'formatting boot (%s, vfat, label %s) and root (%s, btrfs)' "$ESP_DEV" "$boot_label" "$ROOT_DEV"
-  run mkfs.vfat -F32 -n "$boot_label" "$ESP_DEV"
-  run mkfs.btrfs -f -L ryoku "$ROOT_DEV"
+  ryoku_mkfs "$ESP_DEV" mkfs.vfat -F32 -n "$boot_label" "$ESP_DEV"
+  ryoku_mkfs "$ROOT_DEV" mkfs.btrfs -f -L ryoku "$ROOT_DEV"
 
   log "creating subvolumes"
   run mount "$ROOT_DEV" /mnt

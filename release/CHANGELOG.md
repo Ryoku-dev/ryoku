@@ -1,6 +1,12 @@
 # Release / Packaging Changelog
 
 ## Unreleased
+- **The offline NixOS ISO publishes next to the other images.**
+  `publish-nixos-iso.yml` takes the newest offline ISO Ryoku-on-NixOS built on
+  `main` (its artifact, from a successful run whose commit `main` still has),
+  signs it with the release key and uploads it with `latest-nixos.json` and
+  `latest-nixos.js`. `bin/ryoku-iso-manifest` knows the `-nixos` suffix, so the
+  image never takes the Arch pointer. `tests/nixos-iso-publish.sh` covers both.
 - **A card holder can retire their own team design, and the Account can delete a
   card.** `POST /v1/designs/retire` takes the badge device's signature over the
   design hash, the moment and which way, writes `design-retirements/<login>.json`

@@ -451,3 +451,24 @@ test("plans the real bucket: owner policy, and nothing that must stay", async ()
   const ledgerIsos = stableLedger.releases.flatMap((release) => Object.values(release.images ?? {}).map((image) => `stable/${image.iso}`));
   assert.deepEqual(ledgerIsos.filter((iso) => deleted.has(iso)), []);
 });
+
+test("keeps the NixOS images apart and never drops the one latest-nixos names", () => {
+  const nixos = Array.from({ length: 4 }, (_, index) => ({
+    variant: "nixos",
+    ref: "main",
+    at: `2026-12-1${index + 1}T00:00:00Z`,
+    key: `stable/ryoku-2026.12.1${index + 1}-r${index + 1}-abcdef0-x86_64-main-nixos.iso`,
+    size: 7000000000,
+  }));
+  const plain = [{ variant: "plain", ref: "v2.0.0", at: "2026-12-01T00:00:00Z", key: "stable/ryoku-2026.12.01-r9-1234567-x86_64-v2.0.0.iso", size: 100 }];
+  // three newest by count, the fourth because the pointer names it
+  const facts = mergeFacts(isoFacts([...nixos, ...plain]), {
+    pointers: { "stable/latest-nixos.json": { files: { iso: "ryoku-2026.12.11-r1-abcdef0-x86_64-main-nixos.iso" } } },
+  });
+  const plan = planRetention(facts, { now: "2026-12-18T00:00:00Z" });
+  const group = plan.groups.find((item) => item.group === "isos:nixos:stable");
+
+  assert.equal(group.kept.length, 4);
+  assert.deepEqual(group.dropped, []);
+  assert.deepEqual(plan.groups.find((item) => item.group === "isos:plain:stable").kept, [plain[0].key]);
+});

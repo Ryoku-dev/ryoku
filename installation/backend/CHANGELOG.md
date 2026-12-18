@@ -1,6 +1,19 @@
 # Changelog: installation/backend/
 
 ## Unreleased
+- **Optional apps install again.** The helper that installs them was staged in
+  the target's /tmp, which arch-chroot covers with a fresh tmpfs, so picking
+  any optional app stopped the install at 98% (#1156). It now sits in /var/tmp
+  (`ryoku_fetch_downloads` in `lib/downloads.sh`).
+- **The chosen desktop starts at the first login.** The prebuilt system also
+  carries Hyprland's session, and SDDM started the first one it listed. The
+  install now hands the greeter the chosen session, as `ryoku wm use` does
+  (`ryoku_greeter_session_pick` in `lib/deploy.sh`, #1161).
+- **Formatting retries a partition that is briefly busy.** Right after the
+  partition step, mkfs could fail with "Device or resource busy" on the new ESP
+  while udev was still handling the table it had just written. The format now
+  waits for udev and tries again, up to five times, logging each retry; any
+  other mkfs error still fails at once (`ryoku_mkfs` in `lib/filesystem.sh`).
 - **The online Arch install unpacks the prebuilt system too.** It downloads the
   parts named by a list the release key signs (`ryoku-image-fetch`), unpacks
   them, and pacstrap `-u --needed` brings the system current and adds the rest;

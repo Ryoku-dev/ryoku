@@ -949,8 +949,9 @@ quiet. `tests/ryoku-discord.sh` builds every kind of message offline.
   package owns them: the privileged helpers and their polkit rules, the Plymouth
   theme, the shipped boot configs and lockscreen bundle, the boot hook,
   the modules-load and udev rules, the default-apps mimeapps map, the keyring's
-  D-Bus environment drop-in and Secret Service override, and the logind lid-switch
-  drop-in `/etc/systemd/logind.conf.d/10-ryoku-lid.conf`. An unowned
+  D-Bus environment drop-in and Secret Service override, the profile user units
+  and polkit actions, the voice engine, the service manifest, and the logind
+  lid-switch drop-in `/etc/systemd/logind.conf.d/10-ryoku-lid.conf`. An unowned
   copy collides with the package on the next transaction ("exists in
   filesystem") and aborts the whole atomic `-Syu`, so every ryoku pacman
   transaction -- `ryoku update`, the channel move, and the compositor switch
@@ -961,8 +962,13 @@ quiet. `tests/ryoku-discord.sh` builds every kind of message offline.
   the path and later updates own it normally; `deploy.sh` keeps its own copy of
   the list (`_rovw`) in sync. A plain `sudo pacman -Syu` passes no glob, so on
   a box with `ryoku-desktop` installed `deploy.sh` lays a new path through
-  `_desktop_install` only once the installed package owns it, and clears an
-  unowned copy an earlier deploy left; the package upgrade brings the file.
+  `_desktop_install` or `_desktop_link` only once the installed package owns
+  it, and clears an unowned copy an earlier deploy left; the package upgrade
+  brings the file. `ryoku/dictation/deploy.sh` does the same for the voice
+  engine while `ryoku-dictation` is not installed (#1151). Each glob entry stays
+  narrow, because `--overwrite` also lets a package replace a file another
+  package owns. `tests/deploy-unowned-paths.sh` checks every deploy destination
+  against the glob and runs the pacman transaction over seeded copies.
   Brand images and the npm defaults follow the same rule even on a checkout
   without a desktop package. Deploy and doctor remove only regular unowned
   copies matching the checkout byte for byte; local edits and owned files stay.

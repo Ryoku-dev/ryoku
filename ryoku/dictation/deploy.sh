@@ -19,6 +19,21 @@ case "$init" in
   *) printf 'dictation: unsupported init system: %s\n' "$init" >&2; exit 1 ;;
 esac
 
+# A box on an older ryoku-desktop gets the engine from the ryoku-dictation
+# package it pulls in. An unowned copy here would abort that upgrade (#1151),
+# so lay nothing and clear what an earlier deploy left.
+if [[ ${DESTDIR:-/} == / && $("$host" pkgmgr) == pacman ]] &&
+   pacman -Q ryoku-desktop >/dev/null 2>&1 && ! pacman -Q ryoku-dictation >/dev/null 2>&1; then
+  for f in /usr/bin/ryoku-dictate /usr/lib/systemd/user/ryoku-dictate.service /usr/lib/ryoku/dictation/* \
+    /usr/share/doc/ryoku-dictation/* /usr/share/licenses/ryoku-dictation/*; do
+    if [[ -e $f || -L $f ]] && ! pacman -Qo "$f" >/dev/null 2>&1; then
+      sudo rm -f "$f" || true
+    fi
+  done
+  printf 'dictation: the voice engine comes with the ryoku-dictation package, run ryoku update --system to finish\n'
+  exit 0
+fi
+
 # cmake's package probe drops CMakeFiles/ in its cwd, so it runs in a scratch dir
 probe="$(mktemp -d)"
 trap 'rm -rf "$probe"' EXIT
