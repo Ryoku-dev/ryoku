@@ -78,6 +78,14 @@ class CatalogueExtractionTest(unittest.TestCase):
                                      'accessibleName: Lithic.tr("Reset %1").arg(title)')
         self.assertEqual([body for _, body in calls], ["Dock settings", "Reset %1"])
 
+    def test_installer_gui_copy_is_catalogued(self):
+        # The graphical installer reads the shared catalogues through T.tr; its
+        # words were never extracted, so a Spanish install showed English (#1159).
+        keys = sync.extract_keys()
+        for s in ("The install stopped", "Hide log", "Change choices"):
+            self.assertIn(s, keys)
+        self.assertEqual([b for _, b in sync.TR_CALL.findall('ST.tr("x") + T.tr("y")')], ["y"])
+
     def test_catalogue_qml_and_dynamic_model_copy_are_catalogued(self):
         with tempfile.TemporaryDirectory() as store:
             qml = os.path.join(store, "barstyles", "demo", "qml", "panels")

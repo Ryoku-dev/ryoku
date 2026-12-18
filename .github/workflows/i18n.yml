@@ -19,6 +19,12 @@ on:
         description: "Re-translate every string (upgrade existing), not just missing ones"
         type: boolean
         default: false
+      engine:
+        # google is the keyless fallback for when the LLM key has no credits left
+        description: "Translation engine: llm (needs RYOKU_I18N_KEY) or google (keyless)"
+        type: choice
+        options: [llm, google]
+        default: llm
 
 permissions:
   contents: write
@@ -105,11 +111,12 @@ jobs:
           RYOKU_I18N_KEY: ${{ secrets.RYOKU_I18N_KEY }}
           RYOKU_I18N_WORKERS: '8'
           FORCE: ${{ inputs.force }}
+          ENGINE: ${{ inputs.engine }}
           LANG_CODE: ${{ matrix.lang }}
         run: |
           flag=""
           [ "$FORCE" = "true" ] && flag="--force"
-          if [ -n "$RYOKU_I18N_KEY" ]; then
+          if [ -n "$RYOKU_I18N_KEY" ] && [ "$ENGINE" != "google" ]; then
             python3 -u ryoku/i18n/tools/sync.py sync --engine llm $flag "$LANG_CODE"
           else
             python3 -u ryoku/i18n/tools/sync.py sync $flag "$LANG_CODE"

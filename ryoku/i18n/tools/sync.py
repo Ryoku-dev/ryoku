@@ -103,6 +103,8 @@ QML_ROOT = os.path.join(REPO, "ryoku")
 # the Lithic library's own words (Changed, Cancel, ...), which Ryoku's apps
 # route through Lithic.tr to I18n.tr
 LITHIC_QML_ROOT = os.path.join(REPO, "docs", "lithic", "library", "qml", "Lithic")
+# the graphical installer, which looks its words up in these catalogues through T.tr
+SHINKIGEN_QML_ROOT = os.path.join(REPO, "installation", "shinkigen", "gui")
 HUB_ROOT = os.path.join(REPO, "ryoku", "hub", "quickshell")
 KIT_COMMANDS_ROOT = os.path.join(REPO, "ryoku", "shell", "quickshell", "shell",
                              "modules", "kit", "sections", "commands", "catalog")
@@ -118,9 +120,9 @@ SH_ROOTS = [os.path.join(REPO, p) for p in
             ("installation/backend", "ryoku-shell-installer")]
 
 # QML/JS: the shared I18n lookup, catalogue translation bridges, the Lithic
-# library's lookup and Qt's qsTr marker. Quickshell has no qsTr loader, but
-# matching it still keeps a stray marker in the catalog.
-TR_CALL = re.compile(r"""(?:I18n\.tr|Translation\.tr|Lithic\.tr|qsTr)\(\s*(["'])((?:\\.|(?!\1).)*)\1""")
+# library's lookup, the installer's T.tr and Qt's qsTr marker. Quickshell has
+# no qsTr loader, but matching it still keeps a stray marker in the catalog.
+TR_CALL = re.compile(r"""(?:I18n\.tr|Translation\.tr|Lithic\.tr|(?<![\w.])T\.tr|qsTr)\(\s*(["'])((?:\\.|(?!\1).)*)\1""")
 # Go: i18n.T("..."), i18n.Tf("...", a, b) and the bare T/Tf a program dot-imports.
 GO_CALL = re.compile(r'\b(?:i18n\.)?Tf?\(\s*"((?:\\.|[^"\\])*)"')
 # shell: the installer's own helpers. log/die take the message as their first
@@ -370,6 +372,7 @@ def extract_keys(store_root=None):
     keys = set()
     _scan_qml(keys, QML_ROOT)
     _scan_qml(keys, LITHIC_QML_ROOT)
+    _scan_qml(keys, SHINKIGEN_QML_ROOT)
     for root in _catalogue_qml_roots(store_root):
         _scan_qml(keys, root, include_model_fields=True)
     _scan_hub_data(keys, HUB_ROOT)
