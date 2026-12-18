@@ -52,13 +52,14 @@ var (
 		if devService(append([]string{"--user", "reset-failed"}, units...)) != host.ExitOK {
 			return units
 		}
+		var failed []string
 		for _, unit := range units {
 			switch unit {
 			case legacyAppUnit, legacyProwlUnit:
 				// A retired unit has no packaged replacement to restart into.
 				if devService([]string{"--user", "is-active", unit}) == host.ExitOK &&
 					devService([]string{"--user", "stop", unit}) != host.ExitOK {
-					return []string{unit}
+					failed = append(failed, unit)
 				}
 			case "ryoku-palette-bridge.service":
 				// The bridge is opt-in and has no later doctor check to start it.
@@ -66,7 +67,7 @@ var (
 				if devService([]string{"--user", "is-enabled", unit}) == host.ExitOK ||
 					devService([]string{"--user", "is-active", unit}) == host.ExitOK {
 					if devService([]string{"--user", "restart", unit}) != host.ExitOK {
-						return []string{unit}
+						failed = append(failed, unit)
 					}
 				}
 			default:
@@ -76,12 +77,15 @@ var (
 				// start from the healed unit next time.
 				if devService([]string{"--user", "is-active", unit}) == host.ExitOK {
 					if devService([]string{"--user", "restart", unit}) != host.ExitOK {
-						return []string{unit}
+						failed = append(failed, unit)
 					}
 				}
 			}
 		}
-		return nil
+		// Keep going after a failure: the drop-ins are already gone, so a unit
+		// this pass leaves stale would not be selected for repair again. Report
+		// every survivor so the next run or a manual restart can target them.
+		return failed
 	}
 )
 

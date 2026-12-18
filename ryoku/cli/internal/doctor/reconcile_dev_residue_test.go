@@ -304,6 +304,51 @@ func TestDevUnitsHomeSpecifierPreservesCustomBridge(t *testing.T) {
 	}
 }
 
+func TestReloadDevUnitsContinuesAfterRestartFailure(t *testing.T) {
+	cases := []struct {
+		name       string
+		fail       map[string]bool
+		wantFailed []string
+	}{
+		{
+			name:       "first fails, later unit still restarts",
+			fail:       map[string]bool{"ryoku-shell.service": true},
+			wantFailed: []string{"ryoku-shell.service"},
+		},
+		{
+			name:       "every failure is reported",
+			fail:       map[string]bool{"ryoku-shell.service": true, "ryogami.service": true},
+			wantFailed: []string{"ryoku-shell.service", "ryogami.service"},
+		},
+	}
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			old := devService
+			t.Cleanup(func() { devService = old })
+			var restarted []string
+			devService = func(args []string) int {
+				switch args[1] {
+				case "is-active":
+					return 0
+				case "restart":
+					restarted = append(restarted, args[2])
+					if c.fail[args[2]] {
+						return 1
+					}
+				}
+				return 0
+			}
+			units := []string{"ryoku-shell.service", "ryogami.service"}
+			if failed := reloadDevUnits(units); !reflect.DeepEqual(failed, c.wantFailed) {
+				t.Fatalf("failed = %v, want %v", failed, c.wantFailed)
+			}
+			if !reflect.DeepEqual(restarted, units) {
+				t.Fatalf("restarted = %v, want every unit attempted: %v", restarted, units)
+			}
+		})
+	}
+}
+
 func TestReloadDevUnitsReportsServiceFailures(t *testing.T) {
 	for _, failAt := range []string{"daemon-reload", "reset-failed", "restart"} {
 		t.Run(failAt, func(t *testing.T) {
