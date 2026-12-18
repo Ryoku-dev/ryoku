@@ -36,6 +36,9 @@ Item {
     property real heldOriginX: originX
     property real heldOriginW: Math.max(12, originW)
     property real cardAnchor: originX + originW / 2
+    // A page opening from closed starts under the drop that opened it; only a
+    // page already open slides across to a new drop.
+    property bool anchorJump: false
 
     // Square trades the liquid fillets for crisp corners and a block wave. The
     // corner and smoothing follow the desktop design (Look): Lithic cuts its
@@ -108,7 +111,9 @@ Item {
             return;
         body.heldOriginX = body.originX;
         body.heldOriginW = Math.max(12, body.originW);
+        body.anchorJump = body.cardProgress <= 0.001;
         body.cardAnchor = body.originX + body.originW / 2;
+        body.anchorJump = false;
     }
 
     // The music wave is passive eye-candy: it runs only while the desktop has
@@ -154,7 +159,7 @@ Item {
     }
 
     Behavior on cardAnchor {
-        enabled: !K.Style.still
+        enabled: !K.Style.still && !body.anchorJump
         NumberAnimation {
             duration: K.Style.spatial
             easing.type: Easing.BezierSpline
