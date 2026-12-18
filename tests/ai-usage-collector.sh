@@ -47,6 +47,7 @@ env -u WAYLAND_DISPLAY -u DISPLAY -u HYPRLAND_INSTANCE_SIGNATURE -u NIRI_SOCKET 
     PATH="$tmp/bin:$PATH" HOME="$tmp/home" XDG_CONFIG_HOME="$tmp/config" XDG_STATE_HOME="$tmp/state" \
     XDG_CACHE_HOME="$tmp/home/.cache" XDG_DATA_HOME="$tmp/data" XDG_RUNTIME_DIR="$tmp/runtime" \
     PROBE_CALLS="$tmp/calls" PROBE_CODE_FILE="$tmp/code" \
+    PROBE_PILL="$root/ryoku/shell/quickshell/shell/subshells/orpheus/qml/modules/Ai.qml" \
     QT_QPA_PLATFORM=offscreen QS_DISABLE_CRASH_HANDLER=1 \
     QML_IMPORT_PATH="$tmp/imports:$root/ryoku/shell/quickshell:${QML_IMPORT_PATH:-}" \
     QML2_IMPORT_PATH="$tmp/imports:$root/ryoku/shell/quickshell:${QML2_IMPORT_PATH:-}" \

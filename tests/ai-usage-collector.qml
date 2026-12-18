@@ -12,6 +12,8 @@ ShellRoot {
 
     readonly property string calls: Quickshell.env("PROBE_CALLS")
     readonly property string codeFile: Quickshell.env("PROBE_CODE_FILE")
+    readonly property string pillFile: Quickshell.env("PROBE_PILL")
+    property var pill: null
     property int step: 0
     property int ticks: 0
 
@@ -42,7 +44,11 @@ ShellRoot {
                 if (probe.started() !== 0)
                     return probe.fail("the collector ran with no pill shown");
                 code.setText("4");
-                AiUsage.consumers += 1;
+                // the Orpheus AI pill itself, so it has to count itself in
+                const made = Qt.createComponent(probe.pillFile);
+                if (made.status !== Component.Ready)
+                    return probe.fail("the pill did not load: " + made.errorString());
+                probe.pill = made.createObject(null, { scene: { autoHidden: false }, lane: "right" });
                 probe.step = 1;
                 probe.ticks = 0;
                 return;
@@ -66,6 +72,14 @@ ShellRoot {
                     return probe.fail("the missing-collector note outlived the collector");
                 if (!AiUsage.tool("claude").fresh)
                     return probe.fail("fresh numbers read as stale");
+                probe.pill.destroy();
+                probe.step = 3;
+                probe.ticks = 0;
+                return;
+            case 3:
+                // a removed pill counts itself out
+                if (AiUsage.consumers !== 0)
+                    return probe.fail("a removed pill still counts as shown");
                 probe.log("PASS: the collector runs only for a shown pill and is reported when missing");
                 Qt.quit();
             }
