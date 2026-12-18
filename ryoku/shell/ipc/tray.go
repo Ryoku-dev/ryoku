@@ -2,6 +2,8 @@ package main
 
 import (
 	"bytes"
+	"crypto/sha256"
+	"encoding/hex"
 	"encoding/json"
 	"fmt"
 	"image"
@@ -376,6 +378,7 @@ func (t *trayState) removeRegistration(key string, expected *trayItem) {
 		if it.menuTimer != nil {
 			it.menuTimer.Stop()
 		}
+		t.dropCachedIcon(it.IconPath, "")
 	}
 	t.mu.Unlock()
 	if ok {
@@ -426,8 +429,7 @@ func (t *trayState) refreshItem(it *trayItem) {
 	iconPath := icon.Path
 	if icon.RGBA != nil {
 		if enc, ok := rgbaToPNG(icon.RGBA, icon.W, icon.H); ok {
-			p := filepath.Join(t.cacheDir, "icon-"+sanitizeKey(it.Service)+".png")
-			if os.WriteFile(p, enc, 0o600) == nil {
+			if p, ok := t.writeIcon(it.Service, enc); ok {
 				iconPath = p
 			}
 		}
@@ -440,6 +442,7 @@ func (t *trayState) refreshItem(it *trayItem) {
 	}
 
 	t.mu.Lock()
+	t.dropCachedIcon(it.IconPath, iconPath)
 	it.ready = true
 	it.ID = varString(props["Id"])
 	it.Title = varString(props["Title"])
@@ -454,6 +457,21 @@ func (t *trayState) refreshItem(it *trayItem) {
 	}
 	t.mu.Unlock()
 	t.publish()
+}
+
+// writeIcon stores a pixmap icon. The name follows the pixels: a new icon is
+// a new path, so the model sees a change and QML's image cache misses (#1165).
+func (t *trayState) writeIcon(service string, enc []byte) (string, bool) {
+	sum := sha256.Sum256(enc)
+	p := filepath.Join(t.cacheDir, "icon-"+sanitizeKey(service)+"-"+hex.EncodeToString(sum[:6])+".png")
+	return p, os.WriteFile(p, enc, 0o600) == nil
+}
+
+// dropCachedIcon deletes an icon this tray wrote once nothing points at it.
+func (t *trayState) dropCachedIcon(old, current string) {
+	if old != "" && old != current && filepath.Dir(old) == t.cacheDir {
+		_ = os.Remove(old)
+	}
 }
 
 // refreshMenu fetches the whole dbusmenu layout and republishes.

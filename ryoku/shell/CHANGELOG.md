@@ -1,6 +1,10 @@
 # Changelog: ryoku/shell/
 
 ## Unreleased
+- **Tray icons sent as pixels update again** (#1165). Discord's mute and call
+  icons stayed on the first one until `ryoku reload`: the cached PNG kept one
+  name, so the model saw no change and QML kept its cached image. The file is
+  now named after its contents and the old one is removed.
 - **A pop-out plugin opens under any bar style** (#1162). Orpheus, Kairos and
   most Store styles mount no frame menus, so the Emoji picker and other
   pop-out plugins had no way to open. `ryoku-shell plugin <id>` now opens one

@@ -3,6 +3,7 @@ package main
 import (
 	"bufio"
 	"bytes"
+	"os"
 	"os/exec"
 	"strings"
 	"testing"
@@ -244,4 +245,24 @@ func TestTrayPublishesOnlyReadyRegistrations(t *testing.T) {
 	if ts.items[key] != item {
 		t.Fatal("a stale read removed the replacement item")
 	}
+}
+
+func TestPixmapIconPathFollowsContent(t *testing.T) {
+	tr := &trayState{cacheDir: t.TempDir()}
+	first, ok := tr.writeIcon(":1.5/StatusNotifierItem", []byte("idle"))
+	if !ok {
+		t.Fatal("write failed")
+	}
+	second, _ := tr.writeIcon(":1.5/StatusNotifierItem", []byte("in a call"))
+	if first == second {
+		t.Fatalf("a changed icon kept its path %s", first)
+	}
+	tr.dropCachedIcon(first, second)
+	if _, err := os.Stat(first); !os.IsNotExist(err) {
+		t.Fatalf("old icon %s was not removed", first)
+	}
+	if _, err := os.Stat(second); err != nil {
+		t.Fatalf("current icon removed: %v", err)
+	}
+	tr.dropCachedIcon("/usr/share/icons/x.png", "")
 }
