@@ -1,6 +1,11 @@
 # Changelog: ryoku/shell/
 
 ## Unreleased
+- **A pop-out plugin opens under any bar style** (#1162). Orpheus, Kairos and
+  most Store styles mount no frame menus, so the Emoji picker and other
+  pop-out plugins had no way to open. `ryoku-shell plugin <id>` now opens one
+  in the middle of the focused screen there; bind it to a key, and press it
+  again, Escape or click outside to close it.
 - **The AI usage pill refreshes again** (#1150). Its collectors for Claude,
   Codex, OpenCode and Grok left with Rashin, so the pill showed old numbers
   for good. They ship with the shell now and run only while a usage pill is

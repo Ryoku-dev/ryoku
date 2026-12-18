@@ -272,6 +272,8 @@ Scope {
     Subshell.SettingsWindowHost {
         id: subshellSettingsHost
     }
+    // `ryoku-shell plugin <id>` under a style with no frame menus
+    PluginFloatHost {}
 
     // One per-monitor surface stack. Each screen gets a Scope carrying its
     // ShellState slice (st); every resident surface binds its screen and its
