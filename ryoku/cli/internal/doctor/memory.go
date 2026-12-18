@@ -377,6 +377,18 @@ func isShellMemoryHelper(cmdline string) bool {
 				return true
 			}
 		}
+	// the daemon's crash watcher and audio events, and the shell's plug
+	// OSD listener; a journalctl or pactl the user runs still counts
+	case "journalctl":
+		for _, arg := range argv[1:] {
+			if arg == "SYSLOG_IDENTIFIER=systemd-coredump" {
+				return true
+			}
+		}
+	case "pactl":
+		return len(argv) >= 2 && argv[1] == "subscribe"
+	case "udevadm":
+		return len(argv) >= 2 && argv[1] == "monitor"
 	}
 	return false
 }

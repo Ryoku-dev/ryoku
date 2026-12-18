@@ -127,6 +127,9 @@ func TestShellMemoryHelperMatchesShellWatchers(t *testing.T) {
 		{"bash", "/home/u/.config/quickshell/shell/watchers/kb_locks.sh", "watch"},
 		{"inotifywait", "-m", "-e", "modify", "/home/u/.cache/ryoku/python/recording"},
 		{"cava", "-p", "/run/user/1000/ryoku-cava-101.conf"},
+		{"/usr/bin/journalctl", "--quiet", "--no-pager", "--follow", "--lines=0", "--output=json", "MESSAGE_ID=fc2e22bc6ee647b6b90729ab34a250b1", "SYSLOG_IDENTIFIER=systemd-coredump", "COREDUMP_UID=1000"},
+		{"pactl", "subscribe"},
+		{"udevadm", "monitor", "--udev", "--subsystem-match=usb/usb_device", "--subsystem-match=block"},
 	}
 	for _, argv := range helpers {
 		if !isShellMemoryHelper(joined(argv...)) {
@@ -138,6 +141,8 @@ func TestShellMemoryHelperMatchesShellWatchers(t *testing.T) {
 		{"bash", "-c", "sleep 1"},
 		{"inotifywait", "-m", "/home/u/projects"},
 		{"cava"},
+		{"journalctl", "-f", "-u", "nginx"},
+		{"pactl", "list", "sinks"},
 	}
 	for _, argv := range notHelpers {
 		if isShellMemoryHelper(joined(argv...)) {
