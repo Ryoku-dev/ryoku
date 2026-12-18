@@ -388,7 +388,11 @@ ensure_qylock_generation_guard() {
           log "qylock generation guard did not become ready in 30 s; the screen is locked or a stale holder owns its lock (fuser -v $qylock_launch_lock $qylock_generation_lock)" >&2
           # Never leave it queued, whoever queued it: it would take both locks
           # at the next unlock and keep them, so no lock screen could start.
-          release_qylock_generation_guard
+          if [[ ${RYOKU_QYLOCK_MUTATION_GUARDED:-0} == 1 ]]; then
+            release_qylock_generation_guard_unlocked
+          else
+            release_qylock_generation_guard
+          fi
           return 1
         }
         sleep 0.1 ;;

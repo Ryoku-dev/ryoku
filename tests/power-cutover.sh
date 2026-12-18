@@ -1761,6 +1761,21 @@ grep -q 'did not become ready' "$tmp/stuck.log" ||
   fail "wait-qylock did not reach the guard readiness timeout"
 [[ ! -e $tmp/stuck-unit ]] ||
   fail "timed-out wait-qylock left the deferred cutover's guard queued"
+# ryoku-qylock-activate --prepare-stop (the shell's stop step) holds the
+# mutation lock while it starts the guard, so withdrawing a timed-out guard
+# must not wait on that lock again, or stopping the shell while locked hangs.
+mkdir -p "$tmp/stuck-home/.local/bin"
+ln -sf "$helper" "$tmp/stuck-home/.local/bin/ryoku-power-cutover"
+: >"$tmp/stuck-unit"
+stuck_rc=0
+HOME="$tmp/stuck-home" STUCK_UNIT="$tmp/stuck-unit" \
+  XDG_RUNTIME_DIR="$tmp/stuck-runtime" PATH="$tmp/stuck-bin:$PATH" \
+  timeout 20 "$here/../ryoku/lockscreen/ryoku-qylock-activate" --prepare-stop \
+  >"$tmp/stuck.log" 2>&1 || stuck_rc=$?
+(( stuck_rc != 124 )) || fail "a timed-out guard waited on its caller's mutation lock"
+(( stuck_rc != 0 )) || fail "--prepare-stop went on without the generation guard"
+[[ ! -e $tmp/stuck-unit ]] ||
+  fail "timed-out guard under --prepare-stop stayed queued"
 
 # Inside the install chroot the guard and the cutover used to retry against the
 # live ISO's logind and fail after seconds, on every install. They must skip.
