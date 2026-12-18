@@ -1,0 +1,44 @@
+name: Build release ISOs
+
+# A stable release publishes packages only. The owner decides when a release
+# also gets new ISOs; this builds all four from that release's frozen package
+# directories, so an ISO named for a release installs exactly that release.
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: The release tag, for example v2.0.3
+        required: true
+        type: string
+
+permissions:
+  contents: read
+  actions: write
+
+jobs:
+  dispatch:
+    name: Dispatch the ISO builds
+    runs-on: ubuntu-latest
+    steps:
+      - name: Dispatch the plain, CachyOS, universal and Void ISO builds
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ inputs.tag }}
+        run: |
+          set -euo pipefail
+          [[ $TAG =~ ^v[0-9]+\.[0-9]+\.[0-9]+(-[a-z0-9.]+)?$ ]] || { echo "::error::$TAG is not a release tag"; exit 1; }
+          gh api "repos/$GITHUB_REPOSITORY/git/ref/tags/$TAG" >/dev/null
+          stage=beta
+          [[ $TAG == *-alpha* ]] && stage=alpha
+          [[ $TAG != *-* ]] && stage=stable
+          arch=https://repo.ryoku.dev/stable/releases/$TAG/x86_64
+          void=https://repo.ryoku.dev/stable/void/releases/$TAG/x86_64
+          for url in "$arch" "$void"; do
+            curl -fsS -o /dev/null "$url/release.json" || { echo "::error::$url is not published yet"; exit 1; }
+          done
+          for wf in build-iso.yml build-iso-cachyos.yml build-iso-online.yml; do
+            gh workflow run "$wf" -R "$GITHUB_REPOSITORY" --ref "$TAG" -f release_stage="$stage" -f repo_url="$arch"
+            echo "::notice::Dispatched $wf on $TAG"
+          done
+          gh workflow run build-iso-void.yml -R "$GITHUB_REPOSITORY" --ref "$TAG" -f release_stage="$stage" -f repo_url="$void"
+          echo "::notice::Dispatched build-iso-void.yml on $TAG"

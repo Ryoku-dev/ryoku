@@ -474,21 +474,6 @@ jobs:
             || { echo "::error::void/releases/index.json does not list $RELEASE as latest"; exit 1; }
           echo "::notice::void/releases/index.json now lists $RELEASE as latest"
 
-      - name: Dispatch the Void release ISO build
-        if: needs.build.outputs.channel == 'stable'
-        env:
-          GH_TOKEN: ${{ github.token }}
-          RELEASE: ${{ needs.build.outputs.release }}
-        shell: bash
-        run: |
-          set -euo pipefail
-          stage=beta
-          [[ $RELEASE == *-alpha* ]] && stage=alpha
-          [[ $RELEASE != *-* ]] && stage=stable
-          gh workflow run build-iso-void.yml -R "$GITHUB_REPOSITORY" --ref "$RELEASE" \
-            -f release_stage="$stage" \
-            -f repo_url="https://repo.ryoku.dev/stable/void/releases/$RELEASE/x86_64"
-          echo "::notice::Dispatched build-iso-void.yml on $RELEASE"
       - name: Mark channel published
         env:
           R2_BUCKET: ${{ secrets.R2_BUCKET }}

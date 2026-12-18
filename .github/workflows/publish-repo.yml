@@ -436,7 +436,7 @@ jobs:
         with:
           persist-credentials: false
       - name: Install the publish tools
-        # rclone uploads, jq and bsdtar verify, gh dispatches the release ISO
+        # rclone uploads, jq and bsdtar verify, gh dispatches the announcement
         run: pacman -Syu --noconfirm --needed rclone jq libarchive github-cli
       - name: Fetch the signed repo
         uses: actions/download-artifact@v4
@@ -570,30 +570,6 @@ jobs:
           ./bin/ryoku-release-ledger "Ryoku:$R2_BUCKET" arch | jq -e --arg tag "$RELEASE" '.latest == $tag' >/dev/null \
             || { echo "::error::releases/index.json does not list $RELEASE as latest"; exit 1; }
           echo "::notice::releases/index.json now lists $RELEASE as latest"
-
-      - name: Dispatch the release ISO builds
-        if: needs.build.outputs.channel == 'stable'
-        env:
-          GH_TOKEN: ${{ github.token }}
-          RELEASE: ${{ needs.build.outputs.release }}
-          PREFIX: ${{ needs.build.outputs.prefix }}
-        run: |
-          set -euo pipefail
-          # the ISO bakes its offline package closure from the frozen release
-          # directory, not from the moving pointer, so the ISO named for a
-          # release installs exactly that release. dispatched only after the
-          # directory is verified above; the Stable Release workflow no longer
-          # races the publish by dispatching the ISO itself.
-          stage=beta
-          [[ $RELEASE == *-alpha* ]] && stage=alpha
-          [[ $RELEASE != *-* ]] && stage=stable
-          # the universal build also waits for Void's stable packages.
-          for wf in build-iso.yml build-iso-cachyos.yml build-iso-online.yml; do
-            gh workflow run "$wf" -R "$GITHUB_REPOSITORY" --ref "$RELEASE" \
-              -f release_stage="$stage" \
-              -f repo_url="https://repo.ryoku.dev/stable/$PREFIX/x86_64"
-            echo "::notice::Dispatched $wf on $RELEASE from $PREFIX"
-          done
 
       - name: Mark the channel published
         env:

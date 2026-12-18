@@ -18,9 +18,6 @@ on:
         description: 'Publish the image and latest pointer. Testing builds are always artifacts only.'
         type: boolean
         default: true
-  push:
-    tags:
-      - 'void-v*'
 
 permissions:
   contents: read
