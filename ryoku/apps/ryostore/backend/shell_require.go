@@ -4,7 +4,10 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"os"
+	"path/filepath"
 	"sort"
+	"time"
 )
 
 // shellRequirement is one selection that names something neither shipped nor
@@ -24,13 +27,16 @@ type shellRequirement struct {
 }
 
 // shellsRequireResult is one shells-require run. Kept lists the parts whose
-// owning item is listed but paused: their selection stays, Ryoku's own part
-// draws meanwhile, and a later run installs the item once it is unpaused.
+// owning item is listed but paused, and the bar or subshell this run could not
+// install: their selection stays, Ryoku's own part draws meanwhile, and a
+// later run installs the item once it can.
 type shellsRequireResult struct {
 	Missing   []shellRequirement `json:"missing"`
 	Installed []shellRequirement `json:"installed"`
 	FellBack  []shellRequirement `json:"fellBack"`
 	Kept      []shellRequirement `json:"kept"`
+	// Backup is the shell.json copy made before a bar or subshell fallback.
+	Backup string `json:"backup,omitempty"`
 }
 
 // pausedPart reports a part whose owning catalogue item is listed but paused.
@@ -40,7 +46,48 @@ func pausedPart(selection string, offer shellOffer, offered bool) bool {
 }
 
 func keptRequirementMessage(requirement shellRequirement) string {
+	if !requirement.Paused {
+		return fmt.Sprintf("keeping %s %s until it can be installed", requirement.Selection, requirement.Value)
+	}
 	return fmt.Sprintf("%s is paused; keeping %s selection until it can be installed", requirement.ID, requirement.Selection)
+}
+
+// keepUnservedShell reports a bar or subshell selection this run could not
+// judge: the catalogue did not load, or its item failed to install. Falling
+// back would lose a v1 user's bar for good over a network error, so it stays
+// and the next run retries. A retired id still falls back.
+func keepUnservedShell(requirement shellRequirement, catalogueLoaded bool, failed map[string]bool) bool {
+	if requirement.Selection != "barStyle" && requirement.Selection != "subshell" || retiredOffering("subshells", requirement.Value) {
+		return false
+	}
+	return !catalogueLoaded || failed[requirement.Category+"/"+requirement.ID]
+}
+
+// backUpShellConfig copies shell.json beside itself before a bar or subshell
+// fallback rewrites it, so the user's old choice can be restored by hand. It
+// returns the copy's path, or "" when there was nothing to back up.
+func backUpShellConfig() (string, error) {
+	path := defaultShellConfigPath()
+	raw, err := os.ReadFile(path)
+	if os.IsNotExist(err) {
+		return "", nil
+	}
+	if err != nil {
+		return "", err
+	}
+	backup := filepath.Join(filepath.Dir(path), "shell.json.before-fallback-"+time.Now().UTC().Format("20060102T150405Z"))
+	handle, err := os.OpenFile(backup, os.O_CREATE|os.O_EXCL|os.O_WRONLY, 0o600)
+	if os.IsExist(err) {
+		return backup, nil
+	}
+	if err != nil {
+		return "", err
+	}
+	_, writeErr := handle.Write(raw)
+	if err := errors.Join(writeErr, handle.Close()); err != nil {
+		return "", fmt.Errorf("back up %s: %w", path, err)
+	}
+	return backup, nil
 }
 
 // shellOffer is one catalogue item that may serve a selection.
@@ -52,11 +99,12 @@ type shellOffer struct {
 
 // shellCatalogue is what the catalogue offers, indexed by the selection value
 // each item serves; parts is keyed by kind, then contribution id. Unreachable
-// sources leave it empty.
+// sources leave it empty and loaded false.
 type shellCatalogue struct {
 	products map[string]shellOffer
 	byID     map[string]shellOffer
 	parts    map[string]map[string]shellOffer
+	loaded   bool
 }
 
 func loadShellCatalogue(ctx context.Context, cache *Cache) shellCatalogue {
@@ -69,6 +117,7 @@ func loadShellCatalogue(ctx context.Context, cache *Cache) shellCatalogue {
 		if err != nil {
 			continue
 		}
+		catalogue.loaded = true
 		for _, entry := range entries {
 			if retiredOffering(category, entry.ID) {
 				continue
@@ -315,11 +364,15 @@ func offeredContribution(ctx context.Context, cache *Cache, offer shellOffer, ki
 // resets every selection that still cannot be served.
 func runShellsRequire(install, fallback bool) (shellsRequireResult, error) {
 	ctx := context.Background()
+	if separateStderr(os.Stdout, os.Stderr) {
+		ctx = withProgress(ctx, newProgressReporter(os.Stderr))
+	}
 	cache := newCatalogCache()
 	result := shellsRequireResult{
 		Missing: []shellRequirement{}, Installed: []shellRequirement{}, FellBack: []shellRequirement{}, Kept: []shellRequirement{},
 	}
 	var failures []error
+	failed := map[string]bool{}
 	if install {
 		if err := migrateLegacyShellProducts(ctx, cache); err != nil {
 			failures = append(failures, err)
@@ -364,6 +417,7 @@ func runShellsRequire(install, fallback bool) (shellsRequireResult, error) {
 			}
 			if err != nil {
 				failures = append(failures, fmt.Errorf("install %s: %w", key, err))
+				failed[key] = true
 				continue
 			}
 			result.Installed = append(result.Installed, requirement)
@@ -374,17 +428,26 @@ func runShellsRequire(install, fallback bool) (shellsRequireResult, error) {
 		if err != nil {
 			return result, err
 		}
+		backedUp := false
 		for _, requirement := range remaining {
-			if requirement.Paused {
+			if requirement.Paused || keepUnservedShell(requirement, catalogue.loaded, failed) {
 				result.Kept = append(result.Kept, requirement)
 				continue
+			}
+			if !backedUp && (requirement.Selection == "barStyle" || requirement.Selection == "subshell") {
+				backup, err := backUpShellConfig()
+				if err != nil {
+					return result, err
+				}
+				result.Backup = backup
+				backedUp = true
 			}
 			if err := fallBackShellSelection(ctx, cache, catalogue, requirement); err != nil {
 				return result, err
 			}
 			result.FellBack = append(result.FellBack, requirement)
 		}
-		// Everything unserved has a fallback now, or waits for its paused item,
+		// Everything unserved has a fallback now, or is kept for a later run,
 		// so failed installs are settled.
 		failures = nil
 	}
@@ -395,6 +458,18 @@ func runShellsRequire(install, fallback bool) (shellsRequireResult, error) {
 		}
 	}
 	return result, errors.Join(failures...)
+}
+
+// separateStderr reports whether progress lines on stderr stay out of the
+// JSON on stdout. A caller that reads both as one stream (the doctor's
+// CombinedOutput) shares one pipe or file for them; a terminal is fine.
+func separateStderr(stdout, stderr *os.File) bool {
+	out, outErr := stdout.Stat()
+	errInfo, errErr := stderr.Stat()
+	if outErr != nil || errErr != nil {
+		return false
+	}
+	return !os.SameFile(out, errInfo) || out.Mode()&os.ModeCharDevice != 0
 }
 
 func fallBackShellSelection(ctx context.Context, cache *Cache, catalogue shellCatalogue, requirement shellRequirement) error {

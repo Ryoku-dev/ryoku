@@ -14,6 +14,7 @@ import (
 	"path/filepath"
 	"sort"
 	"strings"
+	"sync"
 	"time"
 )
 
@@ -455,19 +456,24 @@ func stageProductFiles(ctx context.Context, stage string, cache *Cache, category
 	receiptFiles := make([]ReceiptFile, 0, installFileCount)
 	stagedFiles := make([]stagedProductFile, 0, installFileCount)
 	downloadDone := int64(0)
+	install := []int{}
 	for index, file := range manifest.Files {
-		if !file.Install {
-			continue
+		if file.Install {
+			install = append(install, index)
 		}
-		var data []byte
+	}
+	err = fetchInOrder(len(install), func(n int) ([]byte, error) {
+		file := manifest.Files[install[n]]
 		if local != nil {
-			data, err = readLocalProductFile(local.root, file.Source, file.Size, file.SHA256)
-		} else {
-			rel := path.Join(entry.Path, file.Source)
-			data, err = fetchProductFileProgress(ctx, cache, rel, file.Size, file.SHA256, downloadDone, downloadTotal)
+			return readLocalProductFile(local.root, file.Source, file.Size, file.SHA256)
 		}
+		rel := path.Join(entry.Path, file.Source)
+		return fetchProductFileProgress(ctx, cache, rel, file.Size, file.SHA256, downloadDone, downloadTotal)
+	}, func(n int, data []byte, err error) error {
+		index := install[n]
+		file := manifest.Files[index]
 		if err != nil {
-			return nil, fmt.Errorf("%s/%s: files[%d] %s: %w", category, entry.ID, index, file.Source, err)
+			return fmt.Errorf("%s/%s: files[%d] %s: %w", category, entry.ID, index, file.Source, err)
 		}
 		if local == nil {
 			downloadDone += int64(len(data))
@@ -479,10 +485,10 @@ func stageProductFiles(ctx context.Context, stage string, cache *Cache, category
 		}
 		temporary := filepath.Join(payloadDir, fmt.Sprintf("%d", index))
 		if err := os.WriteFile(temporary, data, mode); err != nil {
-			return nil, err
+			return err
 		}
 		if err := os.Chmod(temporary, mode); err != nil {
-			return nil, err
+			return err
 		}
 		stagedFiles = append(stagedFiles, stagedProductFile{
 			temporary: temporary,
@@ -495,6 +501,10 @@ func stageProductFiles(ctx context.Context, stage string, cache *Cache, category
 			Mode:        file.Mode,
 			Size:        file.Size,
 		})
+		return nil
+	})
+	if err != nil {
+		return nil, err
 	}
 	if local == nil {
 		reportProgressNow(ctx, "download", downloadDone, downloadTotal)
@@ -1147,6 +1157,34 @@ func productDestinationRoot(category string) string {
 	return dataHome()
 }
 
+// productFetchWorkers is how many files an install downloads at once. An
+// item can hold thousands of small files, and one at a time each waits out a
+// full round trip. A test sets it to 1 to build one by one.
+var productFetchWorkers = 8
+
+// fetchInOrder fetches n files productFetchWorkers at a time and hands each
+// result to use in index order, so what use writes is the same as a one by
+// one download. fetch runs concurrently; use never does. The first error use
+// returns stops the run.
+func fetchInOrder(n int, fetch func(int) ([]byte, error), use func(int, []byte, error) error) error {
+	for start := 0; start < n; start += productFetchWorkers {
+		end := min(start+productFetchWorkers, n)
+		data := make([][]byte, end-start)
+		errs := make([]error, end-start)
+		var wg sync.WaitGroup
+		for i := start; i < end; i++ {
+			wg.Go(func() { data[i-start], errs[i-start] = fetch(i) })
+		}
+		wg.Wait()
+		for i := start; i < end; i++ {
+			if err := use(i, data[i-start], errs[i-start]); err != nil {
+				return err
+			}
+		}
+	}
+	return nil
+}
+
 func fetchProductFile(ctx context.Context, cache *Cache, rel string, size int64, expectedHash string) ([]byte, error) {
 	return fetchProductFileProgress(ctx, cache, rel, size, expectedHash, 0, 0)
 }
@@ -1156,6 +1194,14 @@ func fetchProductFileProgress(ctx context.Context, cache *Cache, rel string, siz
 		return nil, fmt.Errorf("invalid product fetch %q", rel)
 	}
 	cache = cache.route(rel)
+	// The manifest pins the hash, so a matching disk copy is the file itself.
+	// Reading it first lets an interrupted install resume where it stopped
+	// instead of downloading thousands of files again.
+	cached, cacheErr := readCachedProductFile(cache, rel, size, expectedHash)
+	if cached != nil {
+		reportProgress(ctx, "download", base+int64(len(cached)), total)
+		return cached, nil
+	}
 	data, fetchErr := fetchProductFileLiveProgress(ctx, cache, rel, size, base, total)
 	if fetchErr == nil {
 		if err := validateProductPayload(data, size, expectedHash); err != nil {
@@ -1164,19 +1210,31 @@ func fetchProductFileProgress(ctx context.Context, cache *Cache, rel string, siz
 		cache.writeDisk(rel, data)
 		return data, nil
 	}
+	if cacheErr != nil {
+		return nil, fmt.Errorf("%w; cached payload: %v", fetchErr, cacheErr)
+	}
+	return nil, fetchErr
+}
+
+// readCachedProductFile returns the disk copy of rel when it is a regular file
+// of the expected size and hash. No copy is (nil, nil); a copy that fails the
+// check is (nil, err).
+func readCachedProductFile(cache *Cache, rel string, size int64, expectedHash string) ([]byte, error) {
+	if cache.dir == "" {
+		return nil, nil
+	}
 	cached := filepath.Join(cache.dir, filepath.FromSlash(rel))
 	info, err := os.Lstat(cached)
-	if err != nil || !info.Mode().IsRegular() || info.Mode()&os.ModeSymlink != 0 || info.Size() > size {
-		return nil, fetchErr
+	if err != nil || !info.Mode().IsRegular() || info.Size() > size {
+		return nil, nil
 	}
-	data, err = os.ReadFile(cached)
+	data, err := os.ReadFile(cached)
 	if err != nil {
-		return nil, fetchErr
+		return nil, nil
 	}
 	if err := validateProductPayload(data, size, expectedHash); err != nil {
-		return nil, fmt.Errorf("%w; cached payload: %v", fetchErr, err)
+		return nil, err
 	}
-	reportProgress(ctx, "download", base+int64(len(data)), total)
 	return data, nil
 }
 

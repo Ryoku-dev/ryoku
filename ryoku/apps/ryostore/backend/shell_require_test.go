@@ -5,6 +5,7 @@ import (
 	"os"
 	"path/filepath"
 	"reflect"
+	"strings"
 	"testing"
 )
 
@@ -155,6 +156,76 @@ func TestShellsRequireFallsBackBarStyleThatNothingOffers(t *testing.T) {
 		t.Fatalf("fell back = %v", got)
 	}
 	if style := f.readConfig("shell.json")["barStyle"]; style != shellFallbackID {
+		t.Fatalf("barStyle = %v", style)
+	}
+	// a real fallback keeps the old file beside the new one, and names it
+	backups, _ := filepath.Glob(defaultShellConfigPath() + ".before-fallback-*")
+	if len(backups) != 1 {
+		t.Fatalf("backups = %v", backups)
+	}
+	if result.Backup != backups[0] {
+		t.Fatalf("result backup = %q, want %q", result.Backup, backups[0])
+	}
+	if raw, err := os.ReadFile(backups[0]); err != nil || !strings.Contains(string(raw), `"vanished"`) {
+		t.Fatalf("backup = %q, %v", raw, err)
+	}
+}
+
+// A v1 box had qsbar selected; v2 moved it to the Store. When the catalogue
+// cannot be read the bar stays selected for the next run, instead of becoming
+// Orpheus for good. A retired bar still falls back.
+func TestShellsRequireKeepsBarStyleWhenCatalogueUnreachable(t *testing.T) {
+	f := newShellFixture(t)
+	f.addShipped("orpheus", shippedTOML("orpheus"))
+	if err := os.Remove(filepath.Join(f.catalogue, "subshells", "registry.json")); err != nil {
+		t.Fatal(err)
+	}
+	f.writeConfig("shell.json", map[string]any{"barStyle": "qsbar", "qsbar": map[string]any{"opacity": 0.8}})
+	result, err := runShellsRequire(true, true)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := requirementKeys(result.Kept); !reflect.DeepEqual(got, []string{"barStyle=qsbar"}) || len(result.FellBack) != 0 {
+		t.Fatalf("kept = %v, fell back = %v", got, requirementKeys(result.FellBack))
+	}
+	if style := f.readConfig("shell.json")["barStyle"]; style != "qsbar" {
+		t.Fatalf("barStyle = %v", style)
+	}
+	if got := keptRequirementMessage(result.Kept[0]); got != "keeping barStyle qsbar until it can be installed" {
+		t.Fatalf("kept message = %q", got)
+	}
+	if backups, _ := filepath.Glob(defaultShellConfigPath() + ".before-fallback-*"); len(backups) != 0 {
+		t.Fatalf("a kept selection was backed up: %v", backups)
+	}
+
+	f.writeConfig("shell.json", map[string]any{"barStyle": "sumi"})
+	retired, err := runShellsRequire(true, true)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := requirementKeys(retired.FellBack); !reflect.DeepEqual(got, []string{"barStyle=sumi"}) {
+		t.Fatalf("retired bar fell back = %v", got)
+	}
+}
+
+func TestShellsRequireKeepsBarStyleWhenInstallFails(t *testing.T) {
+	f := newShellFixture(t)
+	f.addShipped("orpheus", shippedTOML("orpheus"))
+	f.addCatalogueItem("subshells", "qsbar", testShellManifest(), defaultShellFiles(), nil)
+	// the published file no longer matches its manifest hash, so the install fails
+	writeShellTestFile(t, filepath.Join(f.catalogue, "subshells", "qsbar", "qml", "Scene.qml"), "broken\n", 0o644)
+	f.writeConfig("shell.json", map[string]any{"barStyle": "qsbar"})
+	result, err := runShellsRequire(true, true)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if productInstalled("subshells", "qsbar") {
+		t.Fatal("a broken item was installed")
+	}
+	if got := requirementKeys(result.Kept); !reflect.DeepEqual(got, []string{"barStyle=qsbar"}) || len(result.FellBack) != 0 {
+		t.Fatalf("kept = %v, fell back = %v", got, requirementKeys(result.FellBack))
+	}
+	if style := f.readConfig("shell.json")["barStyle"]; style != "qsbar" {
 		t.Fatalf("barStyle = %v", style)
 	}
 }

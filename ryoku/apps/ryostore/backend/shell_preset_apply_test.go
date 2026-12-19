@@ -241,3 +241,29 @@ file = "data/presets/demo-manga.json"
 		t.Fatalf("a named preset reset a part it does not name: %v", designs)
 	}
 }
+
+// Chroma's preset names its desktop widget set. Widgets are switched on per
+// widget, not by one setting, so the apply skips that kind and writes the
+// rest instead of failing with "cannot be selected", and the preset then
+// reads as the one in use.
+func TestShellsApplyPresetNamingDesktopWidgetsAppliesTheRest(t *testing.T) {
+	f, _ := namedPresetFixture(t)
+	writeShellTestFile(t, filepath.Join(f.shipped, "subshells", "demo", "data", "presets", "demo-manga.json"),
+		`{"components":{"bar":"demo","launcher":"demo-search","desktopWidgets":"demo-widgets"}}`, 0o644)
+	if err := runInternal([]string{"shells-apply", "demo", "demo-manga"}); err != nil {
+		t.Fatal(err)
+	}
+	if shell, launcher := f.readConfig("shell.json"), f.readConfig("launcher.json"); shell["barStyle"] != "demo" || launcher["variant"] != "demo-search" {
+		t.Fatalf("preset parts not written: shell=%v launcher=%v", shell, launcher)
+	}
+	components := map[string]string{"bar": "demo", "launcher": "demo-search", "desktopWidgets": "demo-widgets"}
+	if !presetSelected(components, readShellSelections()) {
+		t.Fatal("the applied preset does not read as selected")
+	}
+	// a kind components.json does not know is still refused
+	writeShellTestFile(t, filepath.Join(f.shipped, "subshells", "demo", "data", "presets", "demo-manga.json"),
+		`{"components":{"launcher":"demo-search","nosuchkind":"x"}}`, 0o644)
+	if err := runInternal([]string{"shells-apply", "demo", "demo-manga"}); err == nil {
+		t.Fatal("a preset naming an unknown kind applied")
+	}
+}

@@ -305,11 +305,13 @@ func TestProductTransactionHashFailureRollsBack(t *testing.T) {
 		t.Fatal(err)
 	}
 	bad := newTransactionFixture(t, "2.0.0", []byte("version two!\n"), []byte("tampered two\n"))
+	// A disk copy that matches the manifest is used before the network, so
+	// this one is stale: the source is the only place left to read from.
 	cachedPayload := filepath.Join(bad.cache.dir, "plugins", "demo", "content", "Plugin.qml")
 	if err := os.MkdirAll(filepath.Dir(cachedPayload), 0o755); err != nil {
 		t.Fatal(err)
 	}
-	if err := os.WriteFile(cachedPayload, []byte("version two!\n"), 0o644); err != nil {
+	if err := os.WriteFile(cachedPayload, []byte("stale copy!!\n"), 0o644); err != nil {
 		t.Fatal(err)
 	}
 	if err := installProduct(ctx, bad.cache, "plugins", bad.entry); err == nil || !strings.Contains(err.Error(), "hash") {
@@ -326,8 +328,8 @@ func TestProductTransactionHashFailureRollsBack(t *testing.T) {
 	if revision := readRevisionForTest(t); revision.Revision != 1 || revision.Operation != "install" {
 		t.Fatalf("revision advanced after failed update: %#v", revision)
 	}
-	if raw, err := os.ReadFile(cachedPayload); err != nil || string(raw) != "version two!\n" {
-		t.Fatalf("valid payload cache was replaced by rejected bytes: %q, err=%v", raw, err)
+	if raw, err := os.ReadFile(cachedPayload); err != nil || string(raw) != "stale copy!!\n" {
+		t.Fatalf("payload cache was replaced by rejected bytes: %q, err=%v", raw, err)
 	}
 }
 

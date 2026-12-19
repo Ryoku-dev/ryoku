@@ -71,6 +71,11 @@ func (p *progressReporter) report(stage string, done, total int64, force bool) {
 	if stage == p.stage && done == p.done && total == p.total {
 		return
 	}
+	// Parallel downloads each count from the same base, so a slower file can
+	// report less than a faster one already did; the bar must not step back.
+	if !force && stage == p.stage && total == p.total && done < p.done {
+		return
+	}
 	now := p.now()
 	stageChanged := stage != p.stage
 	if !force && !stageChanged && !p.lastAt.IsZero() && now.Sub(p.lastAt) < p.interval {

@@ -1,6 +1,9 @@
 # Changelog: ryoku/apps/
 
 ## Unreleased
+- `ryostore/`: **"Healing the system" during an update finishes faster and picks up where it stopped.** Store items download eight files at a time, files already downloaded are not fetched again after an interrupted run, and the download progress reaches the update screen once the doctor passes it through (#1149).
+- `ryostore/`: **An update no longer swaps your Store bar for Orpheus over a network error.** When the catalogue cannot be read or the bar fails to install, QS Bar, Python, Nomarchy or Iris stays selected and the next update installs it; when a bar really does fall back, `shell.json` is first copied to `shell.json.before-fallback-<time>`.
+- `ryostore/`: **Chroma applies again.** A subshell preset that names its desktop widget set no longer stops with "preset component desktopWidgets cannot be selected".
 - `ryostore/`: **Open Ryostore opens the store again.** `ryostore open` passed the window an option it does not have, so it closed at once.
 - `ryostore/`: **Reading the catalogue takes about half the time**, and `ryostore catalog --category <c> --installed` lists only what this computer has, with pictures from the local cache.
 - The desktop catalogue now comes from `Ryoku-dev/ryostore`. Existing

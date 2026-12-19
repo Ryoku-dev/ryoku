@@ -34,29 +34,33 @@ func stageShellBundle(ctx context.Context, stage string, cache *Cache, entry Pro
 	members := make([]ReceiptFile, 0, len(files)+1)
 	downloadDone := int64(0)
 	reportProgressNow(ctx, "download", 0, downloadTotal)
+	install := []int{}
 	for index, file := range files {
-		if !file.Install {
-			continue
+		if file.Install {
+			install = append(install, index)
 		}
-		var data []byte
-		reused, fromInstall := reuse[shellReuseKey(file)]
+	}
+	// Files download in parallel but go into the tar in this sorted order, so
+	// the bundle and its hash are the same as a one by one build.
+	err = fetchInOrder(len(install), func(n int) ([]byte, error) {
+		file := files[install[n]]
+		if reused, fromInstall := reuse[shellReuseKey(file)]; fromInstall {
+			return readReusedShellFile(reused, file)
+		}
 		switch {
-		case fromInstall:
-			data, err = readReusedShellFile(reused, file)
 		case offline:
-			err = fmt.Errorf("not in the installed bundle")
+			return nil, fmt.Errorf("not in the installed bundle")
 		case local != nil:
-			data, err = readLocalProductFile(local.root, file.Source, file.Size, file.SHA256)
-		default:
-			data, err = fetchProductFileProgress(ctx, cache, path.Join(entry.Path, file.Source), file.Size, file.SHA256, downloadDone, downloadTotal)
+			return readLocalProductFile(local.root, file.Source, file.Size, file.SHA256)
 		}
+		return fetchProductFileProgress(ctx, cache, path.Join(entry.Path, file.Source), file.Size, file.SHA256, downloadDone, downloadTotal)
+	}, func(n int, data []byte, err error) error {
+		index := install[n]
+		file := files[index]
 		if err != nil {
-			_ = tarWriter.Close()
-			_ = gzipWriter.Close()
-			_ = handle.Close()
-			return nil, fmt.Errorf("%s/%s: files[%d] %s: %w", manifest.Category, entry.ID, index, file.Source, err)
+			return fmt.Errorf("%s/%s: files[%d] %s: %w", manifest.Category, entry.ID, index, file.Source, err)
 		}
-		if !fromInstall {
+		if _, fromInstall := reuse[shellReuseKey(file)]; !fromInstall {
 			downloadDone += int64(len(data))
 			reportProgress(ctx, "download", downloadDone, downloadTotal)
 		}
@@ -69,21 +73,22 @@ func stageShellBundle(ctx context.Context, stage string, cache *Cache, entry Pro
 			Typeflag: tar.TypeReg, ModTime: time.Unix(0, 0),
 		}
 		if err := tarWriter.WriteHeader(header); err != nil {
-			_ = tarWriter.Close()
-			_ = gzipWriter.Close()
-			_ = handle.Close()
-			return nil, err
+			return err
 		}
 		if _, err := tarWriter.Write(data); err != nil {
-			_ = tarWriter.Close()
-			_ = gzipWriter.Close()
-			_ = handle.Close()
-			return nil, err
+			return err
 		}
 		members = append(members, ReceiptFile{
 			Source: file.Source, Destination: file.Destination, SHA256: file.SHA256,
 			Mode: file.Mode, Size: file.Size, ArchiveMember: true,
 		})
+		return nil
+	})
+	if err != nil {
+		_ = tarWriter.Close()
+		_ = gzipWriter.Close()
+		_ = handle.Close()
+		return nil, err
 	}
 	if err := tarWriter.Close(); err != nil {
 		_ = gzipWriter.Close()
