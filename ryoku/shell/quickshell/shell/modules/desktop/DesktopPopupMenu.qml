@@ -17,9 +17,13 @@ Item {
     anchors.fill: parent
 
     // The host surface is mapped and takes keys only while this is true.
-    readonly property bool showing: host._opening || pop.visible || sub.visible || dialog.visible
+    readonly property bool showing: host._opening || host._handoff || pop.visible || sub.visible || dialog.visible
 
     property bool _opening: false
+    // Held from the menu closing until its dialog is open. The menu hides
+    // before `closed` fires, and without this `showing` dips, the surface
+    // unmaps and the dialog opens with no window, so it never shows (#1164).
+    property bool _handoff: false
     property var rows: []
     property var subRows: []
     property int subIndex: -1
@@ -29,6 +33,7 @@ Item {
         dialog.close();
         sub.close();
         host._after = null;
+        host._handoff = false;
         host.rows = items;
         point.x = x;
         point.y = y;
@@ -59,6 +64,7 @@ Item {
     }
     function close() {
         host._opening = false;
+        host._handoff = false;
         sub.close();
         pop.close();
         dialog.close();
@@ -84,8 +90,9 @@ Item {
             host._openSub(index, false);
             return;
         }
+        host._handoff = !!entry.dialog;
         host._after = entry.dialog
-            ? () => host._openDialog(entry.dialog)
+            ? () => { host._openDialog(entry.dialog); host._handoff = false; }
             : (typeof entry.run === "function" ? entry.run : null);
         sub.close();
         pop.close();

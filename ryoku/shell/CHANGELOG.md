@@ -1,6 +1,18 @@
 # Changelog: ryoku/shell/
 
 ## Unreleased
+- **Joining a 5 GHz network from the Wi-Fi list no longer locks it to 2.4 GHz.**
+  Under the iwd backend NetworkManager lists networks you are not on with a
+  made-up 2.4 GHz entry, and the shell saved that band into the profile. It now
+  skips the band lock when the entry is not real.
+- **The shell no longer calls the removed Voxtype setup at login.** The systemd
+  unit, the niri autostart and the Void service still ran `ryoku-hub voxtype`,
+  which no longer exists and only failed quietly.
+- **"Show the bar on" works with every bar style.** Turning a display off in
+  Ryoku Settings > Bar did nothing on Orpheus and Kairos; their bar now
+  leaves that display and comes back when it is turned on again.
+- **Add app in the desktop right-click menu opens its picker again** (#1164).
+  The menu closed before the picker opened and the picker never appeared.
 - **Tray icons sent as pixels update again** (#1165). Discord's mute and call
   icons stayed on the first one until `ryoku reload`: the cached PNG kept one
   name, so the model saw no change and QML kept its cached image. The file is

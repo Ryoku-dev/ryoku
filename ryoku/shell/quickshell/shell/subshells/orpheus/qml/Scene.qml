@@ -590,14 +590,21 @@ Item {
     }
 
     // The output an IPC request lands on: the focused one, or the first screen
-    // while the compositor has not reported focus.
+    // while the compositor has not reported focus. A screen whose bar is off
+    // hosts no Scene, so the request goes to the first bar-on screen instead.
     function requestOutput() {
         const screens = Quickshell.screens;
+        let first = "";
         for (let i = 0; i < screens.length; ++i) {
-            if (screens[i] && screens[i].name === Wm.focusedOutput)
-                return Wm.focusedOutput;
+            const name = screens[i] ? screens[i].name : "";
+            if (name === "" || !Tokens.barEnabledFor(name))
+                continue;
+            if (name === Wm.focusedOutput)
+                return name;
+            if (first === "")
+                first = name;
         }
-        return screens.length > 0 && screens[0] ? screens[0].name : "";
+        return first;
     }
 
     Connections {

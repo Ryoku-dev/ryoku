@@ -9,7 +9,8 @@ Singleton {
     property bool open: false
     property var screen: null
 
-    // every Scene hears this and only the one on the focused output answers
+    // every Scene hears this; the focused output answers, or the first bar-on
+    // output when the focused one's bar is off and hosts no Scene
     signal quickSettingsRequested()
 
     function show(target) {

@@ -2,6 +2,7 @@ pragma ComponentBehavior: Bound
 
 import QtQuick
 import Quickshell
+import Ryoku.Ui.Singletons
 import shell.services
 
 Scope {
@@ -15,7 +16,12 @@ Scope {
     readonly property bool primaryScreen: root.modelData
         && ShellState.screens.length > 0
         && ShellState.screens[0].name === root.modelData.name
-    readonly property bool shouldHost: !root.retainedPrimaryHosted || root.primaryScreen
+    // Ryoku Settings can turn the bar off per display. A primary-hosted item
+    // fans out to every screen and filters them itself, so it still needs its
+    // host on the primary screen even when that screen's bar is off.
+    readonly property bool shouldHost: root.retainedPrimaryHosted
+        ? root.primaryScreen
+        : !root.modelData || Tokens.barEnabledFor(root.modelData.name)
 
     // Each scene field is set before retainedEntry: the entry change loads the
     // scene at once, and a load that fails right away must already see the id

@@ -44,10 +44,18 @@ Item {
         target: S.SettingsState
         function onQuickSettingsRequested() {
             var name = scene.modelData ? String(scene.modelData.name) : "";
+            if (name === "" || !Tokens.barEnabledFor(name))
+                return;
+            // The focused screen hosts no Scene while its bar is off, so the
+            // request goes to the first bar-on screen instead of being lost.
             var focused = String(Wm.focusedOutput || "");
-            var mine = focused.length > 0 ? focused === name
-                : Quickshell.screens.length > 0 && String(Quickshell.screens[0].name) === name;
-            if (mine)
+            var target = focused.length > 0 && Tokens.barEnabledFor(focused) ? focused : "";
+            for (var i = 0; target === "" && i < Quickshell.screens.length; ++i) {
+                var other = String(Quickshell.screens[i].name);
+                if (Tokens.barEnabledFor(other))
+                    target = other;
+            }
+            if (name === target)
                 scene.toggleQuickSettings();
         }
     }
