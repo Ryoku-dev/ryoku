@@ -53,7 +53,7 @@ socket and one place that knows how to talk to the components:
 | `suspend` | from the active login1 session, require compositor-secure qylock, release its sleep block, then ask login1 to suspend |
 | `unlock-prepare session <id>` | internal qylock handoff: require this daemon to own the named active session, acquire the hard block, and reject unlock while login1 is entering sleep |
 | `wallpaper [next\|init\|set <path>]` | change the wallpaper and retheme |
-| `voice` | toggle Voxtype transcription and its live mic surface |
+| `voice` | toggle voice typing and its live mic surface |
 | `visualizer`, `visualizer-overlay` | toggle the desktop audio visualizer or its overlay mode |
 | `reload`, `status`, `ping`, `quit` | manage the daemon |
 
@@ -93,9 +93,9 @@ idle/dim), `upower` (battery state), `wireplumber` (`wpctl`), `pipewire-pulse`
 The frame-surface tools use `grim`/`slurp`, `hyprpicker`, `curl`/`jq`, `mpv`,
 `tesseract`, `zbar`, `gpu-screen-recorder`, and the night-light backend
 (`hyprsunset` on Hyprland, `wlsunset` on niri, reached through the wm seam).
-The ``Super+` `` voice dictation drives `voxtype` (optional, from `voxtype-bin`)
-for the transcription and `wtype` to type it into the focused app; pick the
-engine and model in Ryoku Settings > Apps > Voice typing.
+The ``Super+` `` voice dictation is Ryoku's own `ryoku-dictation`, which
+transcribes on the machine and types into the focused app; pick the model in
+Ryoku Settings > Apps > Voice typing.
 The keybinds open `kitty` (terminal) and `nautilus` (files). Fonts: JetBrains
 Mono Nerd and Noto; cursor: Bibata. The lock is qylock, from `ryoku/`.
 

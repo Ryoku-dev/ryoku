@@ -346,12 +346,17 @@ func (l residueLayout) planResidue(twin func(string) bool) []string {
 	var residue []string
 	// The QML modules come first on the session's import path, the catalog
 	// first in every surface's i18n lookup, and the dev deploy's picker entry
-	// in the data home outranks the packaged /usr/share/ryogami copy.
+	// in the data home outranks the packaged /usr/share/ryogami copy. Its app
+	// launchers outrank the packaged ones too: a v1 ryostore.desktop still runs
+	// the retired `qs -c ryostore`, so the Store never opens from the launcher.
 	for _, t := range [][2]string{
 		{filepath.Join(l.qmlDir, "Ryoku"), "usr/lib/qt6/qml/Ryoku"},
 		{filepath.Join(l.qmlDir, "Lithic"), "usr/lib/qt6/qml/Lithic"},
 		{filepath.Join(l.dataHome, "ryoku", "i18n"), "usr/share/ryoku/i18n"},
 		{filepath.Join(l.dataHome, "ryogami", "shell.qml"), "usr/share/ryogami/shell.qml"},
+		{filepath.Join(l.dataHome, "applications", "ryostore.desktop"), "usr/share/applications/ryostore.desktop"},
+		{filepath.Join(l.dataHome, "applications", "ryoku-hub.desktop"), "usr/share/applications/ryoku-hub.desktop"},
+		{filepath.Join(l.dataHome, "applications", "ryoku-card-studio.desktop"), "usr/share/applications/ryoku-card-studio.desktop"},
 	} {
 		if sys.Exists(t[0]) && sys.Exists(filepath.Join(l.usrRoot, t[1])) {
 			residue = append(residue, t[0])

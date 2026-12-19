@@ -57,5 +57,7 @@ done
 want branch "Build universal online ISO" block
 want branch "Test and publish the NixOS version" pass
 want tag "Test and publish the NixOS version" pass
+want branch "Test the NixOS install with little memory" pass
+want tag "Test the NixOS install with little memory" pass
 want branch "Desktop tests" block
 echo "PASS: every publish runs to the end, and no refresh cancels one waiting"

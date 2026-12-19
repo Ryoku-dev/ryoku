@@ -44,6 +44,9 @@ advisory_workflows=(
   # the NixOS port is out of the release from v2 on
   "Test and publish the NixOS version"
   "Publish the offline NixOS ISO"
+  # installs the port's own unstable-dev head, so a port break never holds
+  # back a desktop publish
+  "Test the NixOS install with little memory"
 )
 # Advisory only when the gate runs on a release tag, as the stable publishes
 # do. The Arch publish dispatches the universal ISO on the tag and it waits

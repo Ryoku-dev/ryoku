@@ -1,6 +1,21 @@
 # Ryoku CLI Changelog
 
 ## Unreleased
+- **`ryoku doctor` clears wrong Wi-Fi band locks.** While the Wi-Fi backend is
+  iwd, it removes the band lock the shell used to save on joined networks, which
+  could keep a 5 GHz network on 2.4 GHz or make a join fail.
+- **"Healing the system" no longer waits forever** (#1149). When `ryoku doctor`
+  installs your selected shells and parts from RyoStore during an update, it now
+  says which items it is installing, shows RyoStore's own messages, and gives up
+  with a warning after 20 minutes; the next run carries on from there.
+- **Voxtype no longer restarts forever on upgraded boxes.** Installs from
+  before Ryoku's own dictation kept running Voxtype beside it, and after
+  removing `voxtype-bin` its service retried every two seconds. `ryoku doctor`
+  now removes Ryoku's restart drop-in, turns `voxtype.service` off once its
+  binary is gone, and says `voxtype-bin` can be removed.
+- **RyoStore opens from the launcher after an upgrade from v1.** `ryoku doctor`
+  removes the per-user RyoStore, Hub and Card Studio launchers an old dev deploy
+  left in `~/.local/share/applications` when the package ships the same entry.
 - **A YubiKey 5 enrolls with user verification on.** A key with a PIN but no
   fingerprint reader made `ryoku security-key enroll` fail with "does not support
   built-in user verification". It now verifies the user with the key's PIN and

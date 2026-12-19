@@ -172,4 +172,11 @@ if grep -RIsqE 'fish[[:space:]]+-c' "$ROOT/ryoku"; then
   exit 1
 fi
 
+# ryoku-hub lost its voxtype command when ryoku-dictation replaced Voxtype; a
+# unit, autostart or command catalog still calling it only fails when run.
+if grep -RIsqE 'ryoku-hub"?[[:space:]]+voxtype' "$ROOT/ryoku/shell/systemd" "$ROOT/ryoku/niri" "$ROOT/void/init" "$ROOT/ryoku/shell/quickshell/shell/modules/kit/sections/commands/catalog"; then
+  echo "::error::a shipped unit, autostart or command catalog still runs the removed 'ryoku-hub voxtype' command" >&2
+  exit 1
+fi
+
 echo "shell-tool-availability: all ${#need[@]} gated feature packages are shipped and reach every install path (ISO, update, shell installer)"

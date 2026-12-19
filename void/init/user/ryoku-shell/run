@@ -19,7 +19,6 @@ export QT_FFMPEG_DECODING_HW_DEVICE_TYPES=
 "$BIN/ryoku-qylock-activate" || exec sv down .
 
 # Runit has no post-start hook; run these jobs without delaying startup.
-( "$BIN/ryoku-power-cutover" qylock-guards-stop >/dev/null 2>&1 || true
-  "$BIN/ryoku-hub" voxtype ensure >/dev/null 2>&1 || true ) &
+( "$BIN/ryoku-power-cutover" qylock-guards-stop >/dev/null 2>&1 || true ) &
 
 exec "$BIN/ryoku-shell" daemon

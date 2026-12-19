@@ -66,10 +66,6 @@ spawn-sh-at-startup "command -v ryoku-cmd-nightlight >/dev/null 2>&1 && ryoku-cm
 // snapshot and exits silently.
 spawn-sh-at-startup "command -v limine-snapper-restore >/dev/null 2>&1 && limine-snapper-restore --notify"
 
-// Seed voxtype's config and user service with the built-in hotkey off (the shell
-// owns Super+` and the mic wave); starts unless dictation was turned off in the Hub.
-spawn-sh-at-startup "command -v voxtype >/dev/null 2>&1 && command -v ryoku-hub >/dev/null 2>&1 && ryoku-hub voxtype ensure >/dev/null 2>&1"
-
 // Seed the empty AI-translation key file so Language > Generate with AI can read it.
 spawn-sh-at-startup "command -v ryoku-i18n >/dev/null 2>&1 && ryoku-i18n ensure >/dev/null 2>&1"
 

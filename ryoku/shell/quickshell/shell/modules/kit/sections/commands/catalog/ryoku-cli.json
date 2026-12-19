@@ -5635,52 +5635,6 @@
       ]
     },
     {
-      "id": "ryoku.ryoku-hub.voxtype.get",
-      "group": "ryoku-input",
-      "title": "Read dictation settings",
-      "command": "ryoku-hub voxtype get",
-      "description": "Prints voice-dictation configuration and installed model state.",
-      "tool": "ryoku-hub",
-      "level": "advanced"
-    },
-    {
-      "id": "ryoku.ryoku-hub.voxtype.set",
-      "group": "ryoku-input",
-      "title": "Save dictation settings",
-      "command": "ryoku-hub voxtype set <json>",
-      "description": "Validates and writes voice-dictation settings, then updates its user service.",
-      "tool": "ryoku-hub",
-      "level": "advanced"
-    },
-    {
-      "id": "ryoku.ryoku-hub.voxtype.ensure",
-      "group": "ryoku-input",
-      "title": "Ensure dictation is installed",
-      "command": "ryoku-hub voxtype ensure",
-      "description": "Installs or repairs the voice-dictation service and selected model.",
-      "tool": "ryoku-hub",
-      "level": "advanced"
-    },
-    {
-      "id": "ryoku.ryoku-hub.voxtype.download",
-      "group": "ryoku-input",
-      "title": "Download a dictation model",
-      "command": "ryoku-hub voxtype download <preset-key>",
-      "description": "Downloads the selected Whisper model into the user's model directory.",
-      "tool": "ryoku-hub",
-      "level": "advanced"
-    },
-    {
-      "id": "ryoku.ryoku-hub.voxtype.rmmodel",
-      "group": "ryoku-input",
-      "title": "Remove a dictation model",
-      "command": "ryoku-hub voxtype rmmodel <preset-key>",
-      "description": "Deletes the selected downloaded dictation model.",
-      "tool": "ryoku-hub",
-      "level": "advanced",
-      "danger": true
-    },
-    {
       "id": "ryoku.ryoku-hub.phone.status",
       "group": "ryoku-phone",
       "title": "Check phone integration",

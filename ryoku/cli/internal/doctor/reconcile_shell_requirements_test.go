@@ -2,9 +2,12 @@ package doctor
 
 import (
 	"fmt"
+	"os"
+	"path/filepath"
 	"reflect"
 	"strings"
 	"testing"
+	"time"
 )
 
 func TestReconcileShellRequirements(t *testing.T) {
@@ -148,5 +151,102 @@ func TestReconcileShellRequirementsCheckSkipsPaused(t *testing.T) {
 	output = `{"missing":[` + paused + `,` + gone + `]}`
 	if result := reconcileShellRequirements(true); result.status != recWouldFix {
 		t.Fatalf("mixed check status = %v: %s", result.status, result.detail)
+	}
+}
+
+// An install that outlives its deadline is killed and ends as a warning, so
+// the update moves on instead of sitting at "Healing the system" for good.
+func TestReconcileShellRequirementsInstallDeadline(t *testing.T) {
+	originalTimeout := shellRequirementTimeout
+	t.Cleanup(func() { shellRequirementTimeout = originalTimeout })
+	shellRequirementTimeout = 300 * time.Millisecond
+
+	bin := t.TempDir()
+	script := `#!/bin/sh
+case " $* " in
+*" --install "*) exec sleep 30 ;;
+esac
+echo '{"missing":[{"selection":"desktopWidgets","id":"ii-p3drovfx"}]}'
+`
+	if err := os.WriteFile(filepath.Join(bin, "ryostore"), []byte(script), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv("PATH", bin+string(os.PathListSeparator)+os.Getenv("PATH"))
+
+	start := time.Now()
+	result := reconcileShellRequirements(false)
+	if elapsed := time.Since(start); elapsed > 10*time.Second {
+		t.Fatalf("took %s, want the deadline to stop it", elapsed)
+	}
+	if result.status != recWarn {
+		t.Fatalf("status = %v: %s", result.status, result.detail)
+	}
+}
+
+func TestInstallingShellItems(t *testing.T) {
+	missing := []shellRequirement{
+		{Selection: "desktopWidgets", ID: "ii-p3drovfx"},
+		{Selection: "bar", ID: "ii-p3drovfx"},
+		{Selection: "dock", ID: "held", Paused: true},
+		{Selection: "lock"},
+	}
+	if got, want := installingShellItems(missing), []string{"ii-p3drovfx", "lock"}; !reflect.DeepEqual(got, want) {
+		t.Fatalf("items = %#v, want %#v", got, want)
+	}
+}
+
+// A bar kept because the catalogue failed is not a paused part: the note
+// names what stays selected instead of saying "wait for paused store items".
+func TestReconcileShellRequirementsKeptBarIsNotPaused(t *testing.T) {
+	original := shellRequirementCommand
+	t.Cleanup(func() { shellRequirementCommand = original })
+
+	kept := `{"selection":"barStyle","value":"qsbar"}`
+	responses := [][]byte{
+		[]byte(`{"missing":[` + kept + `]}`),
+		[]byte(`{"missing":[` + kept + `],"installed":[],"fellBack":[],"kept":[` + kept + `]}`),
+	}
+	shellRequirementCommand = func(name string, args ...string) ([]byte, error) {
+		if len(responses) == 0 {
+			return nil, fmt.Errorf("unexpected command")
+		}
+		output := responses[0]
+		responses = responses[1:]
+		return output, nil
+	}
+	result := reconcileShellRequirements(false)
+	if result.status != recNote {
+		t.Fatalf("status = %v: %s", result.status, result.detail)
+	}
+	if !strings.Contains(result.detail, "barStyle qsbar") || strings.Contains(result.detail, "paused") {
+		t.Fatalf("detail = %q, want the kept bar named, not a paused note", result.detail)
+	}
+}
+
+// A real fallback names what it replaced and where the old shell.json was
+// saved, so the user can find the choice the update overwrote.
+func TestReconcileShellRequirementsNamesFallbackAndBackup(t *testing.T) {
+	original := shellRequirementCommand
+	t.Cleanup(func() { shellRequirementCommand = original })
+
+	responses := [][]byte{
+		[]byte(`{"missing":[{"selection":"barStyle","value":"vanished"}]}`),
+		[]byte(`{"missing":[],"installed":[],"fellBack":[{"selection":"barStyle","value":"vanished"}],"kept":[],"backup":"/home/reader/.config/ryoku/shell.json.before-fallback-20261218T120000Z"}`),
+		{},
+	}
+	shellRequirementCommand = func(name string, args ...string) ([]byte, error) {
+		if len(responses) == 0 {
+			return nil, fmt.Errorf("unexpected command")
+		}
+		output := responses[0]
+		responses = responses[1:]
+		return output, nil
+	}
+	result := reconcileShellRequirements(false)
+	if result.status != recFixed {
+		t.Fatalf("status = %v: %s", result.status, result.detail)
+	}
+	if !strings.Contains(result.detail, "barStyle vanished") || !strings.Contains(result.detail, "shell.json.before-fallback-20261218T120000Z") {
+		t.Fatalf("detail = %q, want the fallen-back bar and its backup named", result.detail)
 	}
 }

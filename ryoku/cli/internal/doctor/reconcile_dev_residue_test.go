@@ -481,6 +481,32 @@ func TestDevResidueLeavesWhatHasNoPackagedTwin(t *testing.T) {
 	}
 }
 
+// A v1 deploy left per-user launchers that outrank the packaged ones; the
+// Store's still ran `qs -c ryostore`, so it never opened. They go only when the
+// package ships the same entry.
+func TestDevResidueClearsHomeLaunchersWithAPackagedTwin(t *testing.T) {
+	l := residueFixture(t)
+	apps := filepath.Join(l.dataHome, "applications")
+	store := filepath.Join(apps, "ryostore.desktop")
+	hub := filepath.Join(apps, "ryoku-hub.desktop")
+	studio := filepath.Join(apps, "ryoku-card-studio.desktop")
+	writeFile(t, store, "[Desktop Entry]\nExec=env DISABLE_MANGOHUD=1 flock -n -o /tmp/ryostore.lock qs -c ryostore\n")
+	writeFile(t, hub, "[Desktop Entry]\n")
+	writeFile(t, studio, "[Desktop Entry]\n")
+	writeFile(t, filepath.Join(apps, "mine.desktop"), "[Desktop Entry]\n")
+	twin := func(string) bool { return false }
+
+	if got := l.planResidue(twin); len(got) != 0 {
+		t.Fatalf("planned %v with no packaged launcher to fall back on", got)
+	}
+	for _, name := range []string{"ryostore.desktop", "ryoku-hub.desktop", "ryoku-card-studio.desktop"} {
+		writeFile(t, filepath.Join(l.usrRoot, "usr", "share", "applications", name), "[Desktop Entry]\n")
+	}
+	if got, want := l.planResidue(twin), []string{store, hub, studio}; !reflect.DeepEqual(got, want) {
+		t.Fatalf("residue = %v, want %v", got, want)
+	}
+}
+
 func TestPackagedTwinCoversRyoportButNotTheOwnersDevApps(t *testing.T) {
 	oldOwner, oldExists := devPackageOwner, devPathExists
 	t.Cleanup(func() { devPackageOwner, devPathExists = oldOwner, oldExists })
