@@ -2854,9 +2854,6 @@ func BeginReloadCover() {
 // stopShell quiesces the desktop for a config swap: ask the daemon to quit,
 // wait for it to go, then drop orphaned surfaces still holding a config's
 // single-instance lock (one survivor kills the fresh daemon's components).
-// The component list mirrors shell/ipc/daemon.go; "plugins" and "wallpaper"
-// are retired resident components, still reaped on boxes whose live daemon
-// predates their removal.
 func stopShell() error {
 	if !sys.Has("ryoku-shell") {
 		return nil
@@ -2878,6 +2875,16 @@ func stopShell() error {
 	if !stopped {
 		return fmt.Errorf("pre-upgrade ryoku-shell did not stop")
 	}
+	reapSessionInstances()
+	return nil
+}
+
+// reapSessionInstances drops the survivors the daemon quit never touches: its
+// orphaned components, the detached video players, and the session-resident
+// instances under their own locks. The component list mirrors
+// shell/ipc/daemon.go; "plugins" and "wallpaper" are retired resident
+// components, still reaped on boxes whose live daemon predates their removal.
+func reapSessionInstances() {
 	// the pattern is anchored: quickshell is a general-purpose tool, and a bare
 	// "qs -c wallpaper" would also match a user's own longer config name
 	// ("qs -c wallpaperclock"). the daemon always spawns the config name as the
@@ -2902,8 +2909,11 @@ func stopShell() error {
 	// advisory and frees with the process.
 	_ = exec.Command("pkill", "-f", "hub/quickshell").Run()
 	_ = exec.Command("pkill", "-f", "qs -c hub($| )").Run()
+	// Kit is the same: ryoku-kit starts one session-resident instance and every
+	// later Super+K reuses it over IPC, so a tab this update shipped only showed
+	// after a relogin. The next Super+K starts it fresh on the new QML.
+	_ = exec.Command("pkill", "-f", `qs -p .*/quickshell/shell/kit\.qml$`).Run()
 	time.Sleep(200 * time.Millisecond)
-	return nil
 }
 
 // startShell brings the shell daemon back up through the host service seam
