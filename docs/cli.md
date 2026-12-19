@@ -434,6 +434,9 @@ still requires them. Status reports `enabled`, `ours` and `keyring`.
 
 ### `ryoku materialize`
 
+`--help`, `-h` or `help` prints usage; any other argument is an error, and
+neither touches `~/.config`.
+
 Lays Ryoku's base configs into `~/.config`, declaratively and override-safe. It
 copies every file the package ships under the base config dir (clobbering the
 previous Ryoku copy), prunes files a past release shipped but this one dropped

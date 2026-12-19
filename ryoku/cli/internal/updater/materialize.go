@@ -215,7 +215,20 @@ func applyGenerated(configHome string) {
 // installed package's base can be another line entirely: laying it would swap
 // the deployed shell for the package's until the next deploy. Such a box takes
 // its config from `ryoku update` alone; an explicit RYOKU_CONFIG_BASE still wins.
-func MaterializeCommand() error {
+func MaterializeCommand(args []string) error {
+	// Asking about the command must never run it: help prints usage and any
+	// other argument errors out before anything is laid.
+	if len(args) > 0 {
+		switch args[0] {
+		case "-h", "--help", "help":
+			fmt.Print(i18n.T("Usage: ryoku materialize\n\n" +
+				"  Lay Ryoku's base configs into ~/.config: clobbers Ryoku-owned\n" +
+				"  files, prunes dropped ones, keeps user files and user_edits.\n"))
+			return nil
+		default:
+			return fmt.Errorf(i18n.T("materialize takes no arguments: %s"), strings.Join(args, " "))
+		}
+	}
 	if os.Getenv("RYOKU_CONFIG_BASE") == "" {
 		if repo := sys.ResolveRepo(); repo != "" {
 			fmt.Printf(i18n.T("this box runs its desktop from the checkout at %s; `ryoku update` lays its config, so the package's base was left alone\n"), repo)

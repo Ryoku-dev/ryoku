@@ -102,7 +102,7 @@ func TestMaterializeCommandLeavesCheckoutConfig(t *testing.T) {
 	t.Setenv("XDG_CONFIG_HOME", dest)
 	t.Setenv("RYOKU_CONFIG_BASE", "")
 	writeFile(t, filepath.Join(dest, "quickshell/shell/shell.qml"), "deployed\n")
-	if err := MaterializeCommand(); err != nil {
+	if err := MaterializeCommand(nil); err != nil {
 		t.Fatalf("materialize on a checkout box: %v", err)
 	}
 	wantFile(t, filepath.Join(dest, "quickshell/shell/shell.qml"), "deployed\n")
@@ -113,7 +113,7 @@ func TestMaterializeCommandLeavesCheckoutConfig(t *testing.T) {
 	base := t.TempDir()
 	t.Setenv("RYOKU_CONFIG_BASE", base)
 	writeFile(t, filepath.Join(base, "quickshell/shell/shell.qml"), "explicit base\n")
-	if err := MaterializeCommand(); err != nil {
+	if err := MaterializeCommand(nil); err != nil {
 		t.Fatalf("materialize from an explicit base: %v", err)
 	}
 	wantFile(t, filepath.Join(dest, "quickshell/shell/shell.qml"), "explicit base\n")
@@ -121,6 +121,37 @@ func TestMaterializeCommandLeavesCheckoutConfig(t *testing.T) {
 	if got, err := os.ReadFile(origin); err != nil || strings.TrimSpace(string(got)) != base {
 		t.Fatalf("materialize base origin = %q (%v), want %q", strings.TrimSpace(string(got)), err, base)
 	}
+}
+
+// `ryoku materialize --help` used to ignore its arguments and re-lay the
+// base configs, the exact action the user was asking about. Help words print
+// usage and any other argument errors out; neither may touch the config.
+func TestMaterializeCommandRejectsArgs(t *testing.T) {
+	base, dest := t.TempDir(), t.TempDir()
+	t.Setenv("RYOKU_CONFIG_BASE", base)
+	t.Setenv("XDG_CONFIG_HOME", dest)
+	t.Setenv("XDG_STATE_HOME", t.TempDir())
+	writeFile(t, filepath.Join(base, "quickshell/shell/shell.qml"), "base\n")
+	writeFile(t, filepath.Join(dest, "quickshell/shell/shell.qml"), "user\n")
+
+	for _, args := range [][]string{{"--help"}, {"-h"}, {"help"}, {"--bogus"}} {
+		err := MaterializeCommand(args)
+		if args[0] == "--bogus" {
+			if err == nil {
+				t.Fatalf("materialize %v: want an error", args)
+			}
+		} else if err != nil {
+			t.Fatalf("materialize %v: %v", args, err)
+		}
+		wantFile(t, filepath.Join(dest, "quickshell/shell/shell.qml"), "user\n")
+		if sys.Exists(filepath.Join(sys.StateDir(), "materialized")) {
+			t.Fatalf("materialize %v laid the base", args)
+		}
+	}
+	if err := MaterializeCommand(nil); err != nil {
+		t.Fatalf("materialize with no arguments: %v", err)
+	}
+	wantFile(t, filepath.Join(dest, "quickshell/shell/shell.qml"), "base\n")
 }
 
 func TestMaterializeSeedsExoPreferenceOnce(t *testing.T) {

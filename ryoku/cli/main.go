@@ -13,7 +13,7 @@
 //	ryoku snapshots         list snapper snapshots
 //	ryoku boot-menu         Fedora's GRUB snapshot menu: sync; restore (from a look boot); restored
 //	ryoku status            version, commits behind the channel, snapshot count
-//	ryoku materialize       lay the base configs into ~/.config (override-safe)
+//	ryoku materialize       lay the base configs into ~/.config (override-safe); --help prints usage
 //	ryoku reset [path]      drop a user_edits override, back to the Ryoku default
 //	ryoku vault            inspect, refresh, wire, or migrate the shared machine map
 //	ryoku reload            restart the shell + reload Hyprland
@@ -64,7 +64,7 @@ func main() {
 	case "update":
 		err = updater.Update(os.Args[2:])
 	case "materialize":
-		err = updater.MaterializeCommand()
+		err = updater.MaterializeCommand(os.Args[2:])
 	case "reset":
 		err = updater.Reset(os.Args[2:])
 	case "owner":
