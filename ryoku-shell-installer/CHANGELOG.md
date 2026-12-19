@@ -18,6 +18,13 @@
   Hyprland and niri. Void also offers niri. Wayfire has been retired.
 
 ### Fixed
+- **The Fedora installer no longer upgrades the whole system (#1183).** It
+  refreshes the package cache only; the install guide asks you to upgrade
+  Fedora yourself first, so a failed install cannot leave you on a new kernel
+  and a moved boot entry. Where the full upgrade stays (Arch, CachyOS, Void,
+  Debian), the plan now says the base system and kernel are upgraded and the
+  default boot entry may change, and a failed install lists the steps it
+  already finished.
 - **Layouts carried over from KDE or GNOME come with a way to switch (#875).**
   Those desktops keep the switch in their own shortcuts, so the pair arrived
   with none. The installer adds Alt+Shift unless a switch key came along.

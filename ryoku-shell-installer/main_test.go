@@ -453,6 +453,103 @@ func TestFedoraPlanKeepsNouveauAndSkipsAUR(t *testing.T) {
 	}
 }
 
+// The plan must say what the sysupgrade step does before the user confirms:
+// a full upgrade on Arch, CachyOS, Void and Debian, cache refresh only on
+// Fedora (#1183).
+func TestPlanDisclosesSystemUpgrade(t *testing.T) {
+	for _, c := range []struct {
+		name    string
+		distro  *distro
+		want    []string
+		notWant string
+	}{
+		{"arch", archLinux, []string{"kernel", "boot entry"}, ""},
+		{"cachyos", detectDistro("cachyos", "arch"), []string{"kernel", "boot entry"}, ""},
+		{"void", voidLinux, []string{"kernel", "boot entry"}, ""},
+		{"debian", debianLinux, []string{"kernel", "boot entry"}, ""},
+		{"fedora", fedoraLinux, []string{"cache", "upgrade"}, "boot entry"},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			f := &facts{distro: c.distro}
+			items := buildItems(f, defaultPlan(f))
+			var row *planItem
+			for i := range items {
+				if items[i].label == "System upgrade" {
+					row = &items[i]
+				}
+			}
+			if row == nil {
+				t.Fatalf("%s plan has no System upgrade row", c.name)
+			}
+			if !row.locked || row.on == nil || !*row.on {
+				t.Fatalf("%s System upgrade row must be locked on", c.name)
+			}
+			for _, w := range c.want {
+				if !strings.Contains(row.detail, w) {
+					t.Errorf("%s upgrade detail lacks %q: %s", c.name, w, row.detail)
+				}
+			}
+			if c.notWant != "" && strings.Contains(row.detail, c.notWant) {
+				t.Errorf("%s upgrade detail must not claim %q: %s", c.name, c.notWant, row.detail)
+			}
+		})
+	}
+}
+
+// A failed install must show the steps it already finished, so persistent
+// changes like a system upgrade stay visible (#1183).
+func TestFailedScreenListsCompletedSteps(t *testing.T) {
+	f := &facts{distroName: "Fedora Linux 45", hostname: "fedora"}
+	p := defaultPlan(f)
+	e := &engine{
+		f: f, p: p,
+		steps: []estep{
+			{id: "sysupgrade", title: "Updating the system"},
+			{id: "tools", title: "Installing installer tools"},
+			{id: "payload", title: "Fetching the Ryoku payload"},
+		},
+		state: &runState{Completed: []string{"sysupgrade", "tools"}},
+	}
+	m := model{w: 100, h: 40, f: f, p: p, eng: e, failIdx: 2, failMsg: "the package transaction failed"}
+	view := m.viewFailed()
+	var doneLine string
+	for _, line := range strings.Split(view, "\n") {
+		if strings.Contains(line, "Already done:") {
+			doneLine = line
+		}
+	}
+	if doneLine == "" {
+		t.Fatalf("failure screen does not list the finished steps:\n%s", view)
+	}
+	if !strings.Contains(doneLine, "Updating the system") || !strings.Contains(doneLine, "Installing installer tools") {
+		t.Fatalf("finished-step list misses a completed step: %s", doneLine)
+	}
+	if strings.Contains(doneLine, "Fetching the Ryoku payload") {
+		t.Fatalf("finished-step list includes the failed step: %s", doneLine)
+	}
+	e.state = nil
+	if strings.Contains(m.viewFailed(), "Already done:") {
+		t.Fatal("no run state, no finished-step list")
+	}
+
+	// a long finished list stays bounded on the smallest terminal
+	e.steps = make([]estep, 15)
+	e.state = &runState{}
+	for i := range e.steps {
+		e.steps[i] = estep{id: string(rune('a' + i)), title: "Installing a bounded step title"}
+		e.state.Completed = append(e.state.Completed, e.steps[i].id)
+	}
+	m.w, m.h = minTermW, minTermH
+	m.failIdx = 14
+	view = m.viewFailed()
+	if width := lipgloss.Width(view); width > minTermW {
+		t.Errorf("failed width = %d, want <= %d", width, minTermW)
+	}
+	if height := lipgloss.Height(view); height > minTermH-2 {
+		t.Errorf("failed height = %d, want <= %d with footer room", height, minTermH-2)
+	}
+}
+
 func TestScreensFitMinimumTerminal(t *testing.T) {
 	f := &facts{
 		distroName:  "Arch Linux",

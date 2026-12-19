@@ -139,6 +139,42 @@ func TestStepsPerDistro(t *testing.T) {
 	}
 }
 
+// Fedora stops at the cache refresh: a full upgrade can replace the kernel
+// and move the default boot entry even when the install later fails (#1183).
+// The other distros keep their full upgrade.
+func TestSysupgradePerDistro(t *testing.T) {
+	for _, c := range []struct {
+		d       *distro
+		want    string
+		notWant string
+	}{
+		{archLinux, "pacman -Syu --noconfirm", ""},
+		{voidLinux, "xbps-install -Syu", ""},
+		{debianLinux, "apt-get -y dist-upgrade", ""},
+		{fedoraLinux, "makecache --refresh", "upgrade"},
+	} {
+		events := make(chan any, 16)
+		e := &engine{f: &facts{distro: c.d}, p: &plan{}, dry: true, events: events}
+		if err := stepSysupgrade(e); err != nil {
+			t.Fatalf("%s: %v", c.d.id, err)
+		}
+		close(events)
+		var lines []string
+		for ev := range events {
+			if line, ok := ev.(evLine); ok {
+				lines = append(lines, line.line)
+			}
+		}
+		out := strings.Join(lines, "\n")
+		if !strings.Contains(out, c.want) {
+			t.Errorf("%s sysupgrade never runs %q:\n%s", c.d.id, c.want, out)
+		}
+		if c.notWant != "" && strings.Contains(out, c.notWant) {
+			t.Errorf("%s sysupgrade must not run %q:\n%s", c.d.id, c.notWant, out)
+		}
+	}
+}
+
 func TestInstallArgs(t *testing.T) {
 	got := strings.Join(archLinux.installArgs([]string{"git"}), " ")
 	if got != "pacman -Syu --needed --noconfirm git" {

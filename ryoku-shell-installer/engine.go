@@ -1105,6 +1105,12 @@ func stepSysupgrade(e *engine) error {
 			return err
 		}
 	}
+	// Fedora stops at the cache refresh: a full upgrade can replace the kernel
+	// and move the default boot entry even when the install later fails. The
+	// install guide asks users to upgrade Fedora themselves first.
+	if d.id == "fedora" {
+		return nil
+	}
 	if d.id == "void" {
 		if err := e.sudo(append(append([]string{}, d.updateCmd...), "xbps")...); err != nil {
 			return err

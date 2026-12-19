@@ -204,6 +204,14 @@ func buildItems(f *facts, p *plan, editionPlans ...editionCompositorPlan) []plan
 			on:     &p.resume,
 		})
 	}
+	// the sysupgrade step runs before any conflict check, so the plan says what
+	// it changes before the user confirms; on Fedora it only refreshes the cache
+	upgradeDetail := i18n.T("upgrades the base system and kernel; the default boot entry may change")
+	if f.distro != nil && f.distro.id == "fedora" {
+		upgradeDetail = i18n.T("refreshes the package cache only; upgrade Fedora yourself first (sudo dnf upgrade --refresh)")
+	}
+	upgradeOn := true
+	it = append(it, planItem{label: "System upgrade", detail: upgradeDetail, on: &upgradeOn, locked: true})
 	if f.hasNvidia && (f.distro == nil || f.distro.id != "fedora") {
 		d := i18n.T("installs the proprietary driver, blacklists nouveau, rebuilds the initramfs")
 		if f.nouveauLive {
@@ -1092,12 +1100,40 @@ func (m model) viewFailed() string {
 	if m.eng != nil && m.failIdx < len(m.eng.steps) {
 		step = m.eng.steps[m.failIdx].title
 	}
+	// finished steps are the persistent changes a failed install leaves behind;
+	// cap the list so the smallest terminal still fits the log and retry rows
+	var doneLines []string
+	if m.eng != nil && m.eng.state != nil && len(m.eng.state.Completed) > 0 {
+		var done []string
+		for _, id := range m.eng.state.Completed {
+			title := id
+			for _, s := range m.eng.steps {
+				if s.id == id {
+					title = s.title
+					break
+				}
+			}
+			done = append(done, title)
+		}
+		doneLines = wrapWords(strings.Join(done, ", "), valueW)
+		if len(doneLines) > 3 {
+			doneLines = doneLines[:3]
+			doneLines[2] = truncWords(doneLines[2]+" …", valueW)
+		}
+	}
 	var b strings.Builder
 	b.WriteString(bold(cText, gBad+" "+i18n.T("Install failed")) + "\n\n")
 	b.WriteString(labeledRow(i18n.T("Step:"), truncWords(step, valueW), labelW) + "\n")
-	b.WriteString(labeledRow(i18n.T("Error:"), truncWords(m.failMsg, valueW), labelW) + "\n\n")
-	b.WriteString(labeledRow(i18n.T("Recent log:"), "", labelW) + "\n")
-	logRows := clamp(m.h-18, 3, 6)
+	b.WriteString(labeledRow(i18n.T("Error:"), truncWords(m.failMsg, valueW), labelW) + "\n")
+	if len(doneLines) > 0 {
+		b.WriteString(labeledRow(i18n.T("Already done:"), doneLines[0], labelW) + "\n")
+		doneIndent := strings.Repeat(" ", labelW)
+		for _, line := range doneLines[1:] {
+			b.WriteString(doneIndent + fg(cText, line) + "\n")
+		}
+	}
+	b.WriteString("\n" + labeledRow(i18n.T("Recent log:"), "", labelW) + "\n")
+	logRows := clamp(m.h-18-len(doneLines), 3, 6)
 	tail := m.logTail
 	if len(tail) > logRows {
 		tail = tail[len(tail)-logRows:]
