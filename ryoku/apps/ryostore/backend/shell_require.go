@@ -39,10 +39,12 @@ type shellsRequireResult struct {
 	Backup string `json:"backup,omitempty"`
 }
 
-// pausedPart reports a part whose owning catalogue item is listed but paused.
-// The bar and the subshell still fall back, as do parts nothing offers.
-func pausedPart(selection string, offer shellOffer, offered bool) bool {
-	return offered && selection != "barStyle" && selection != "subshell" && offer.Entry.DownloadPaused
+// pausedPart reports a selection whose owning catalogue item is listed but
+// paused. A paused bar or subshell keeps its selection like a paused part:
+// the Store cannot install it this run, but a later run can. Only selections
+// nothing offers fall back.
+func pausedPart(offer shellOffer, offered bool) bool {
+	return offered && offer.Entry.DownloadPaused
 }
 
 func keptRequirementMessage(requirement shellRequirement) string {
@@ -246,7 +248,7 @@ func findMissingShellSelections(ctx context.Context, cache *Cache, catalogue she
 		if offered {
 			requirement.Category, requirement.ID = offer.Category, offer.Entry.ID
 			requirement.Available = offer.Installable && runsHere
-			requirement.Paused = runsHere && pausedPart(selection, offer, offered)
+			requirement.Paused = runsHere && pausedPart(offer, offered)
 			requirement.Part = offeredPart(offer.Entry, part)
 		}
 		missing = append(missing, requirement)

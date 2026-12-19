@@ -223,6 +223,30 @@ func TestReconcileShellRequirementsKeptBarIsNotPaused(t *testing.T) {
 	}
 }
 
+// A paused bar keeps its selection like a paused part: doctor only notes it,
+// and the note covers shells, not only parts.
+func TestReconcileShellRequirementsPausedBarIsKept(t *testing.T) {
+	original := shellRequirementCommand
+	t.Cleanup(func() { shellRequirementCommand = original })
+
+	paused := `{"selection":"barStyle","value":"qsbar","category":"subshells","id":"qsbar","paused":true}`
+	var calls int
+	shellRequirementCommand = func(name string, args ...string) ([]byte, error) {
+		calls++
+		return []byte(`{"missing":[` + paused + `]}`), nil
+	}
+	result := reconcileShellRequirements(false)
+	if result.status != recNote {
+		t.Fatalf("status = %v: %s", result.status, result.detail)
+	}
+	if calls != 1 {
+		t.Fatalf("calls = %d, want the listing only", calls)
+	}
+	if !strings.Contains(result.detail, "shells or parts") {
+		t.Fatalf("detail = %q, want the note to cover a kept bar", result.detail)
+	}
+}
+
 // A real fallback names what it replaced and where the old shell.json was
 // saved, so the user can find the choice the update overwrote.
 func TestReconcileShellRequirementsNamesFallbackAndBackup(t *testing.T) {

@@ -16,8 +16,8 @@ import (
 )
 
 // shellRequirement is one selection ryostore reports; the fields name it.
-// Paused marks a part whose store item is listed but paused: ryostore keeps
-// its selection and Ryoku's own part draws until the item can be installed.
+// Paused marks a selection whose store item is listed but paused: ryostore
+// keeps it and Ryoku's own part draws until the item can be installed.
 type shellRequirement struct {
 	Selection string `json:"selection"`
 	Value     string `json:"value"`
@@ -27,9 +27,10 @@ type shellRequirement struct {
 }
 
 // shellRequirementResult is one `ryostore internal shells-require` run. Kept
-// lists the parts whose owning store item is listed but paused, and the bar
-// or subshell this run could not install: their selection stays and a later
-// run installs it. Backup names the shell.json copy made before a fallback.
+// lists the selections whose owning store item is listed but paused, and the
+// bar or subshell this run could not install: their selection stays and a
+// later run installs it. Backup names the shell.json copy made before a
+// fallback.
 type shellRequirementResult struct {
 	Missing   []shellRequirement `json:"missing"`
 	Installed []shellRequirement `json:"installed"`
@@ -145,8 +146,8 @@ func reportShellRequirementFix(current, fixed shellRequirementResult) recResult 
 			return warnRes(i18n.T("selected shells or parts remain unavailable")).
 				withFix(i18n.T("ryostore internal shells-require --install --fallback"))
 		}
-		// A kept bar or subshell is not a paused part: say what stays selected
-		// so an unreachable catalogue does not read as "wait for paused items".
+		// A kept bar or subshell that is not paused is named, so an unreachable
+		// catalogue does not read as "wait for paused items".
 		var kept []shellRequirement
 		for _, requirement := range fixed.Kept {
 			if !requirement.Paused {
@@ -209,5 +210,5 @@ func installingShellItems(missing []shellRequirement) []string {
 }
 
 func pausedShellPartsNote(count int) recResult {
-	return noteRes(i18n.T("%d selected parts wait for paused store items; Ryoku's own parts draw meanwhile"), count)
+	return noteRes(i18n.T("%d selected shells or parts wait for paused store items; Ryoku's own parts draw meanwhile"), count)
 }

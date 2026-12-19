@@ -144,6 +144,38 @@ func TestPausedWidgetSetKeepsItsSelectionUntilUnpaused(t *testing.T) {
 	}
 }
 
+// A paused bar item cannot install this run, but a later run can, so the
+// user's barStyle is kept rather than rewritten to Orpheus, like a paused part.
+func TestPausedBarKeepsItsSelectionUntilUnpaused(t *testing.T) {
+	f := newShellFixture(t)
+	f.addShipped("orpheus", shippedTOML("orpheus"))
+	f.addCatalogueItem("subshells", "qsbar", testShellManifest(), defaultShellFiles(), func(entry *ProductEntry) {
+		entry.DownloadPaused = true
+	})
+	f.writeConfig("shell.json", map[string]any{"barStyle": "qsbar", "qsbar": map[string]any{"height": 30}})
+	before := f.readConfig("shell.json")
+
+	paused, err := runShellsRequire(true, true)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(paused.Installed) != 0 || len(paused.FellBack) != 0 || !reflect.DeepEqual(requirementKeys(paused.Kept), []string{"barStyle=qsbar"}) {
+		t.Fatalf("paused run = %#v", paused)
+	}
+	if got := f.readConfig("shell.json"); !reflect.DeepEqual(got, before) {
+		t.Fatalf("shell.json = %v, want kept %v", got, before)
+	}
+
+	f.addCatalogueItem("subshells", "qsbar", testShellManifest(), defaultShellFiles(), nil)
+	unpaused, err := runShellsRequire(true, true)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !reflect.DeepEqual(requirementKeys(unpaused.Installed), []string{"barStyle=qsbar"}) || len(unpaused.Kept) != 0 || len(unpaused.FellBack) != 0 {
+		t.Fatalf("unpaused run = %#v", unpaused)
+	}
+}
+
 func TestShellsRequireFallsBackBarStyleThatNothingOffers(t *testing.T) {
 	f := newShellFixture(t)
 	f.addShipped("orpheus", shippedTOML("orpheus"))
