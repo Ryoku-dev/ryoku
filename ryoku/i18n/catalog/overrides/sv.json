@@ -4,5 +4,10 @@
   "Focus flash": "Fokusblixt",
   "Power mode": "Energiläge",
   "Recording": "Inspelning",
-  "Workspaces": "Arbetsytor"
+  "Workspaces": "Arbetsytor",
+  "%1 in %2": "%1 i %2",
+  "Fog": "Dimma",
+  "Thunderstorm": "Åska",
+  "Snow": "Snö",
+  "Rain": "Regn"
 }

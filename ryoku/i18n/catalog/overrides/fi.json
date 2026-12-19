@@ -4,5 +4,7 @@
   "Desktop": "Työpöytä",
   "Keyring": "Avainnippu",
   "Quick settings": "Pika-asetukset",
-  "Recording": "Tallennus"
+  "Recording": "Tallennus",
+  "%1 in %2": "%1 kohteessa %2",
+  "Snow": "Lunta"
 }

@@ -3,5 +3,10 @@
   "Dock": "程序坞",
   "Keyring": "密钥环",
   "Night light": "夜灯",
-  "Recording": "录制"
+  "Recording": "录制",
+  "%1 in %2": "%2有%1",
+  "Fog": "雾",
+  "Thunderstorm": "雷暴",
+  "Snow": "雪",
+  "Rain": "雨"
 }

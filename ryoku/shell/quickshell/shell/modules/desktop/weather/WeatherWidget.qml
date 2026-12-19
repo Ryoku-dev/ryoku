@@ -133,7 +133,7 @@ Item {
 
             Text {
                 anchors.horizontalCenter: parent.horizontalCenter
-                text: Svc.Weather.condition
+                text: Svc.Weather.conditionText
                 color: root.ink
                 font.family: Theme.font
                 font.pixelSize: 24 * root.s

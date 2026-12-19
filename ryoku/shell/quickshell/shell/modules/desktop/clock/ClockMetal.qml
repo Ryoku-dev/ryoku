@@ -23,7 +23,7 @@ Item {
     readonly property var dp: Clk.dateParts(Now.date, Svc.Config.formatLoc)
 
     readonly property string wx: Svc.Weather.available
-        ? (Svc.Weather.condition + " , " + Svc.Weather.tempNow + "\u00b0" + (Svc.Weather.temp.slice(-1)))
+        ? (Svc.Weather.conditionText + " , " + Svc.Weather.tempNow + "\u00b0" + (Svc.Weather.temp.slice(-1)))
         : ""
     readonly property string meta: (Config.clock24h ? "" : (face.t.ampm + "  |  "))
         + face.dp.weekday

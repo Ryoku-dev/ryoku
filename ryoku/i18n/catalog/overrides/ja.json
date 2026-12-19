@@ -1,4 +1,6 @@
 {
   "Accent": "アクセントカラー",
-  "Recording": "録画"
+  "Recording": "録画",
+  "%1 in %2": "%2は%1",
+  "Snow": "雪"
 }

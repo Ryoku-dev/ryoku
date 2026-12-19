@@ -21,5 +21,10 @@
   "the discrete GPU does not drive the panel yet has never runtime-suspended and is drawing %.1f W: the driver reports runtime D3 %q": "ayrık GPU paneli sürmüyor ancak çalışma zamanında hiç askıya alınmadı ve %.1f W tüketiyor: sürücü çalışma zamanı D3 durumunu %q olarak bildiriyor",
   "the discrete GPU does not drive the panel yet has never runtime-suspended, with the card open in %s": "ayrık GPU paneli sürmüyor ancak çalışma zamanında hiç askıya alınmadı; kartı açık tutan işlemler: %s",
   "the discrete GPU does not drive the panel yet has never runtime-suspended: the driver reports runtime D3 %q": "ayrık GPU paneli sürmüyor ancak çalışma zamanında hiç askıya alınmadı: sürücü çalışma zamanı D3 durumunu %q olarak bildiriyor",
-  "the installed NVIDIA branch uses the kernel suspend path and does not ship an elogind sleep hook": "kurulu NVIDIA dalı çekirdek askıya alma yolunu kullanır ve bir elogind uyku kancası sağlamaz"
+  "the installed NVIDIA branch uses the kernel suspend path and does not ship an elogind sleep hook": "kurulu NVIDIA dalı çekirdek askıya alma yolunu kullanır ve bir elogind uyku kancası sağlamaz",
+  "%1 in %2": "%2: %1",
+  "Fog": "Sis",
+  "Thunderstorm": "Fırtına",
+  "Snow": "Kar",
+  "Rain": "Yağmur"
 }

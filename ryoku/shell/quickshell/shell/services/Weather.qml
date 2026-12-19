@@ -40,6 +40,18 @@ Singleton {
     readonly property bool isDay: root.current ? root.current.isDay : true
     readonly property string city: frame.city || ""
     readonly property string condition: root.current ? Model.labelFor(root.current.code) : ""
+    // lib/weather.js labels stay English; this is the word the UI shows
+    readonly property string conditionText: {
+        switch (root.condition) {
+        case "Clear": return I18n.tr("Clear sky");
+        case "Cloudy": return I18n.tr("Cloudy");
+        case "Fog": return I18n.tr("Fog");
+        case "Thunder": return I18n.tr("Thunderstorm");
+        case "Snow": return I18n.tr("Snow");
+        case "Rain": return I18n.tr("Rain");
+        default: return root.condition;
+        }
+    }
     readonly property string glyph: root.current ? Model.glyphFor(root.current.code) : "cloud"
 
     function apply(f) {

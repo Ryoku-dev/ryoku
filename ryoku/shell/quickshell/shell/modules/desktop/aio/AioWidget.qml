@@ -110,7 +110,7 @@ Item {
             }
             Text {
                 x: 150; y: 128
-                text: Weather.condition; color: w.dim
+                text: Weather.conditionText; color: w.dim
                 font.family: Theme.display; font.pixelSize: 24; font.weight: Font.Medium
             }
 

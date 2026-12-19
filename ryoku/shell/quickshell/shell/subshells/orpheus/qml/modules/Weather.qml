@@ -13,9 +13,9 @@ Item {
     readonly property var current: Weather.current
     readonly property string place: Weather.location.length > 0
         ? Weather.location : Weather.city
-    readonly property string hintText: Weather.condition.length > 0
-        && place.length > 0 ? Weather.condition + ", " + place
-        : Weather.condition.length > 0 ? Weather.condition : place
+    readonly property string hintText: Weather.conditionText.length > 0
+        && place.length > 0 ? Weather.conditionText + ", " + place
+        : Weather.conditionText.length > 0 ? Weather.conditionText : place
 
     implicitWidth: present ? content.implicitWidth + 2 * K.Style.hitPad : 0
     implicitHeight: K.Style.barH

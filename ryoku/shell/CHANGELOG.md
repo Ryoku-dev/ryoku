@@ -1,6 +1,10 @@
 # Changelog: ryoku/shell/
 
 ## Unreleased
+- **The Kairos glance weather line speaks your language** (#1170). The condition
+  word and the "%1 in %2" sentence stayed English in every non-English UI. The
+  shared weather service now translates the condition for every surface, and
+  the sentence and the missing weather words are in all catalogs.
 - **Joining a 5 GHz network from the Wi-Fi list no longer locks it to 2.4 GHz.**
   Under the iwd backend NetworkManager lists networks you are not on with a
   made-up 2.4 GHz entry, and the shell saved that band into the profile. It now

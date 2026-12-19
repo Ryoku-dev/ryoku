@@ -519,7 +519,7 @@ Item {
                             anchors.right: weatherHighLow.left
                             anchors.rightMargin: K.Style.s2
                             anchors.verticalCenter: parent.verticalCenter
-                            text: Ryoku.Weather.condition
+                            text: Ryoku.Weather.conditionText
                             role: "body"
                             tone: "variant"
                         }

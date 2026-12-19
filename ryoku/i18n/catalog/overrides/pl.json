@@ -10,5 +10,10 @@
   "Keyring": "Baza kluczy",
   "Look": "Wygląd",
   "Rashin": "Rashin",
-  "System": "System"
+  "System": "System",
+  "%1 in %2": "%1 w %2",
+  "Fog": "Mgła",
+  "Thunderstorm": "Burza",
+  "Snow": "Śnieg",
+  "Rain": "Deszcz"
 }

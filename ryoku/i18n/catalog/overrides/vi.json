@@ -3,5 +3,10 @@
   "Credits": "Ghi công",
   "Desktop": "Màn hình nền",
   "Palette": "Bảng màu",
-  "Recording": "Ghi hình"
+  "Recording": "Ghi hình",
+  "%1 in %2": "%1 ở %2",
+  "Fog": "Sương mù",
+  "Thunderstorm": "Dông",
+  "Snow": "Tuyết",
+  "Rain": "Mưa"
 }

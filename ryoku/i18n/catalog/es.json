@@ -130,6 +130,7 @@
   "%1 icons, display disconnected": "Iconos %1, pantalla desconectada",
   "%1 images converted": "%1 imágenes convertidas",
   "%1 in": "%1 en",
+  "%1 in %2": "%1 en %2",
   "%1 in history": "%1 en la historia",
   "%1 in this family. (template — dynamic count of shaders in the selected family)": "%1 in this family. (template - dynamic count of shaders in the selected family)",
   "%1 installed": "%1 instalado",

@@ -1,4 +1,9 @@
 {
   "App shortcuts": "應用程式快速鍵",
-  "Recording": "錄製"
+  "Recording": "錄製",
+  "%1 in %2": "%2有%1",
+  "Fog": "霧",
+  "Thunderstorm": "雷雨",
+  "Snow": "雪",
+  "Rain": "雨"
 }

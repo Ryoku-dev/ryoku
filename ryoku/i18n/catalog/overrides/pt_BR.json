@@ -311,5 +311,10 @@
   "· TAB": "· TAB",
   "ΛVΛLON": "ΛVΛLON",
   "⏎  ENTER": "⏎  ENTER",
-  "❯ fastfetch": "❯ fastfetch"
+  "❯ fastfetch": "❯ fastfetch",
+  "%1 in %2": "%1 em %2",
+  "Fog": "Nevoeiro",
+  "Thunderstorm": "Tempestade",
+  "Snow": "Neve",
+  "Rain": "Chuva"
 }

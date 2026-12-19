@@ -5,5 +5,10 @@
   "Focus flash": "Flash de focalizare",
   "Mouse": "Mouse",
   "Recording": "Înregistrare",
-  "Tuning presets": "Presetări de tuning"
+  "Tuning presets": "Presetări de tuning",
+  "%1 in %2": "%1 în %2",
+  "Fog": "Ceață",
+  "Thunderstorm": "Furtună",
+  "Snow": "Zăpadă",
+  "Rain": "Ploaie"
 }

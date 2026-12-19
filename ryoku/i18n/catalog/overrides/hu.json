@@ -5,5 +5,7 @@
   "Design": "Dizájn",
   "Keyring": "Kulcstartó",
   "Low power mode": "Energiatakarékos mód",
-  "Palette": "Paletta"
+  "Palette": "Paletta",
+  "%1 in %2": "%2: %1",
+  "Snow": "Hó"
 }

@@ -2,5 +2,10 @@
   "Accent": "Акцентний колір",
   "App shortcuts": "Клавіші програм",
   "Voice typing": "Голосове введення",
-  "Wallpaper": "Шпалери"
+  "Wallpaper": "Шпалери",
+  "%1 in %2": "%1 у %2",
+  "Fog": "Туман",
+  "Thunderstorm": "Гроза",
+  "Snow": "Сніг",
+  "Rain": "Дощ"
 }

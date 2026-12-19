@@ -33,8 +33,8 @@ Item {
         if (!Weather.available)
             return Weather.status === "loading" ? I18n.tr("Getting the weather") : I18n.tr("Weather unavailable");
         if (glance.showLocation && glance.place.length > 0)
-            return I18n.tr("%1 in %2").replace("%1", Weather.condition).replace("%2", glance.place);
-        return Weather.condition;
+            return I18n.tr("%1 in %2").replace("%1", Weather.conditionText).replace("%2", glance.place);
+        return Weather.conditionText;
     }
 
     Clock { id: clock }

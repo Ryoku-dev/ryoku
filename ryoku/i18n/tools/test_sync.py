@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
 
+import email.message
 import io
 import json
 import os
@@ -203,7 +204,7 @@ class LLMUnavailableTest(unittest.TestCase):
                 json.dump({"Power limit": "Power limit"}, fh)
 
             error = urllib.error.HTTPError(
-                "https://example.invalid", 402, "Payment Required", {},
+                "https://example.invalid", 402, "Payment Required", email.message.Message(),
                 io.BytesIO(b"insufficient credits"))
             stderr = io.StringIO()
             with mock.patch.object(sync, "TRANS", trans), \
@@ -291,6 +292,14 @@ class ShippedOverridesTest(unittest.TestCase):
         for lang, overrides in self._overrides():
             for k, v in overrides.items():
                 self.assertEqual(sync._ph(v), sync._ph(k), f"{lang}: {k!r}")
+
+    def test_weather_words_are_translated_everywhere(self):
+        # the kairos glance showed English weather words and "%1 in %2" (#1170)
+        keys = ("%1 in %2", "Clear sky", "Cloudy", "Fog", "Thunderstorm", "Snow", "Rain")
+        for lang in sync.TARGETS:
+            catalog = sync.load_json(os.path.join(sync.TRANS, f"{lang}.json"))
+            missing = [k for k in keys if k not in catalog]
+            self.assertEqual(missing, [], f"{lang}: run `sync.py overrides`")
 
     def test_settings_titles_are_nouns(self):
         wrong = {("de", "Displays"): "Zeigt an", ("pl", "Displays"): "Wyświetla",
