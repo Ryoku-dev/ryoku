@@ -8,9 +8,10 @@
 - **The shell no longer calls the removed Voxtype setup at login.** The systemd
   unit, the niri autostart and the Void service still ran `ryoku-hub voxtype`,
   which no longer exists and only failed quietly.
-- **"Show the bar on" works with every bar style.** Turning a display off in
-  Ryoku Settings > Bar did nothing on Orpheus and Kairos; their bar now
-  leaves that display and comes back when it is turned on again.
+- **"Show the bar on" works on Orpheus and Kairos.** Turning a display off in
+  Ryoku Settings > Bar did nothing there; their bar now leaves that display
+  and comes back when it is turned on again. Store bar styles still need to
+  follow the setting themselves.
 - **Add app in the desktop right-click menu opens its picker again** (#1164).
   The menu closed before the picker opened and the picker never appeared.
 - **Tray icons sent as pixels update again** (#1165). Discord's mute and call
