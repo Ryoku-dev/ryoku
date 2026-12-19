@@ -391,7 +391,9 @@ func TestSettingsWindowSchemaAndDefaults(t *testing.T) {
 	}
 }
 
-// A second layout's variant rides its own slot of kb_variant (",winkeys").
+// A second layout's variant rides its own slot of kb_variant (",winkeys"), and
+// the switch key stays in kb_options: the Hub writes all three and the config
+// has to carry them through untouched.
 func TestGenConfigKeepsSecondLayoutVariantSlot(t *testing.T) {
 	o := defaultOverrides()
 	o.inputSaved = true

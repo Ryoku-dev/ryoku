@@ -1,11 +1,11 @@
 # Changelog: ryoku/hyprland/
 
 ## Unreleased
-- **Longer keyboard shortcuts no longer trigger a shorter modifier shortcut.**
-  Modifier-only shortcuts fire on release when no longer chord was used.
 - **A hand-edited touchpad gesture cannot break the generated config.** Every
   field of a gesture row is written as a quoted Lua string
   (`../wm/hyprland/config_settings.go`).
+- **Longer keyboard shortcuts no longer trigger a shorter modifier shortcut.**
+  Modifier-only shortcuts fire on release when no longer chord was used.
 
 ### Changed
 - **The brightness keys step by the Ryoku Settings value.** `modules/binds.lua`
