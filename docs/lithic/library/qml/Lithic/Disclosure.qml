@@ -21,7 +21,14 @@ T.Control {
 
     Accessible.role: Accessible.Grouping
     Accessible.name: accessibleName
-    Accessible.expanded: open
+    // The expanded accessibility state only exists on Qt 6.12; Void ships
+    // 6.11, where a direct binding stops the component loading. A Binding
+    // only warns when the property is missing.
+    Binding {
+        target: root.Accessible
+        property: "expanded"
+        value: root.open
+    }
 
     contentItem: Item {
         implicitWidth: trigger.implicitWidth

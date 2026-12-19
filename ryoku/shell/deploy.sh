@@ -112,13 +112,16 @@ converge_void_packages() {
   local table="$repo_root/void/packages/translations.tsv"
   local resolved pkg arch void _lanes notes
   local repo_configured=0
+  local universal_configured=0
   local -a resolve_args=(--lane desktop --session --build)
   local -a ledger_names=()
   local -a missing_repos=()
   local -a missing_ryoku=()
+  local -a missing_universal=()
   local -a missing=()
   local -A checkout_packages=()
   local -A ryoku_repo_packages=()
+  local -A universal_repo_packages=()
 
   while IFS=$'\t' read -r arch void _lanes notes; do
     [[ $arch != arch && $arch != \#* && -n $arch ]] || continue
@@ -128,12 +131,24 @@ converge_void_packages() {
       for pkg in $void; do
         ryoku_repo_packages["$pkg"]=1
       done
+    elif [[ $notes == repo=universal ]]; then
+      for pkg in $void; do
+        universal_repo_packages["$pkg"]=1
+      done
     fi
   done <"$table"
 
   if command -v ryoku-host >/dev/null 2>&1 &&
      ryoku-host repo channel >/dev/null 2>&1; then
     repo_configured=1
+  fi
+
+  # UniversalRepository is opt-in (Umbriel or the CachyOS kernel). Mirror
+  # universalRepoEnabled() in ryoku/cli/internal/host/xbps_enablers.go: the
+  # file must hold the exact repository line, not merely exist.
+  if grep -qxF 'repository=https://universalrepo.pages.dev/void' \
+    "${RYOKU_XBPS_CONFIG_DIR:-/etc/xbps.d}/ryoku-universal.repo" 2>/dev/null; then
+    universal_configured=1
   fi
 
   if [[ -f $ledger ]]; then
@@ -155,6 +170,10 @@ converge_void_packages() {
       missing_ryoku+=("$pkg")
       continue
     fi
+    if [[ -n ${universal_repo_packages[$pkg]:-} && $universal_configured -eq 0 ]]; then
+      missing_universal+=("$pkg")
+      continue
+    fi
     if ! xbps-query "$pkg" >/dev/null 2>&1; then
       if [[ $pkg == void-repo-* ]]; then
         missing_repos+=("$pkg")
@@ -166,6 +185,9 @@ converge_void_packages() {
 
   if (( ${#missing_ryoku[@]} > 0 )); then
     say "Ryoku repository is not configured; continuing without: ${missing_ryoku[*]}"
+  fi
+  if (( ${#missing_universal[@]} > 0 )); then
+    say "UniversalRepository is not configured; continuing without: ${missing_universal[*]}"
   fi
   (( ${#missing_repos[@]} + ${#missing[@]} > 0 )) || return 0
   command -v sudo >/dev/null 2>&1 || {

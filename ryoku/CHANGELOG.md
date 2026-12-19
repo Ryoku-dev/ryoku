@@ -1,6 +1,11 @@
 # Changelog: ryoku/
 
 ## Unreleased
+- **The shell loads on Void again** (#1181). A setting card and Lithic's
+  disclosure group set an accessibility state that only Qt 6.12 has, and Void
+  ships Qt 6.11, so the whole shell refused to load. The state is now set
+  through a binding that older Qt ignores with a warning, and a lint keeps
+  6.12-only properties out of shipped QML.
 - **Window behaviour sets the tiling layout again with Hyprdrive on.** A
   desktop changed with Super+Shift+L keeps its layout only until you pick a
   layout on Window behaviour, or set that desktop's layout another way. The

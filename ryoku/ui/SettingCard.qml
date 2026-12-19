@@ -33,7 +33,14 @@ Item {
 
         Accessible.role: card.collapsible ? Accessible.Button : Accessible.Heading
         Accessible.name: text
-        Accessible.expanded: card.expanded
+        // The expanded accessibility state only exists on Qt 6.12; Void ships
+        // 6.11, where a direct binding stops the component loading. A Binding
+        // only warns when the property is missing.
+        Binding {
+            target: header.Accessible
+            property: "expanded"
+            value: card.expanded
+        }
 
         background: L.FocusRing { keyboardFocusVisible: header.visualFocus; part: "row" }
         contentItem: Item {

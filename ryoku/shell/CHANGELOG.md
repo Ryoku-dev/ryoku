@@ -1,6 +1,11 @@
 # Changelog: ryoku/shell/
 
 ## Unreleased
+- **Recovery no longer stops on Umbriel packages on a niri Void install**
+  (#1181). The deploy asked xbps to install umbriel and its portal even when
+  UniversalRepository was not configured, and the failed install stopped
+  recovery before it could rebuild the shell. Those packages are now skipped
+  with a "continuing without" note unless the repository is configured.
 - **The Kairos glance weather line speaks your language** (#1170). The condition
   word and the "%1 in %2" sentence stayed English in every non-English UI. The
   shared weather service now translates the condition for every surface, and
