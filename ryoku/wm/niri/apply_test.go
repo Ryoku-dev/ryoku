@@ -105,7 +105,7 @@ func TestApplyWritesKeysoundsConf(t *testing.T) {
 	niriHome(t)
 	store := writeStore(t, `{"wm":{"niri":{"keysounds":{"enabled":false,"profile":"topre","volume":0.25,"release":false}}}}`)
 	capApply(t, store)
-	b, err := os.ReadFile(keysoundsConfPath())
+	b, err := os.ReadFile(wm.KeysoundsConfPath())
 	if err != nil {
 		t.Fatalf("apply wrote no keysounds conf: %v", err)
 	}
@@ -117,12 +117,10 @@ func TestApplyWritesKeysoundsConf(t *testing.T) {
 	}
 }
 
-// TestKeysoundsDefaultsOn: a box whose provider has never applied (fresh login,
-// nothing saved yet) still sounds, matching the Hyprland plugin's defaults.
-func TestKeysoundsDefaultsOn(t *testing.T) {
+func TestKeysoundsDefaultsOff(t *testing.T) {
 	k := defaultStore().Niri.Keysounds
-	if !k.Enabled || !k.Release || k.Profile != "cherry-mx-brown" || k.Volume != 0.6 {
-		t.Fatalf("keysounds defaults = %+v, want enabled/release on, cherry-mx-brown at 0.6", k)
+	if k.Enabled || !k.Release || k.Profile != "cherry-mx-brown" || k.Volume != 0.6 {
+		t.Fatalf("keysounds defaults = %+v, want disabled with release on, cherry-mx-brown at 0.6", k)
 	}
 }
 

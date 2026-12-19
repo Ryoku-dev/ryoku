@@ -1,6 +1,10 @@
 # Changelog: ryoku/
 
 ## Unreleased
+- **Key sounds are available on Umbriel and stay off until you enable them.**
+  Umbriel's settings now include key sounds, with sound profile, volume and a
+  key release switch. The engine starts silent on both niri and Umbriel until
+  you turn key sounds on.
 - **Window behaviour sets the tiling layout again with Hyprdrive on.** A
   desktop changed with Super+Shift+L keeps its layout only until you pick a
   layout on Window behaviour, or set that desktop's layout another way. The

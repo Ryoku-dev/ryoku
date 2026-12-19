@@ -162,6 +162,9 @@ func TestSchemaRowsAreConsumed(t *testing.T) {
 			t.Fatal(err)
 		}
 		key, _ := row["key"].(string)
+		if key == "" {
+			continue
+		}
 		parts := strings.Split(strings.TrimPrefix(key, "wm.umbriel."), ".")
 		node := store["wm"].(map[string]any)["umbriel"].(map[string]any)
 		for _, part := range parts[:len(parts)-1] {
@@ -175,12 +178,19 @@ func TestSchemaRowsAreConsumed(t *testing.T) {
 		node[parts[len(parts)-1]] = "test"
 	}
 	_, _, mapped := renderSettings(store)
+	_, _, ksMapped := keysoundsSettings(store)
+	for k := range ksMapped {
+		mapped[k] = true
+	}
 	for _, item := range raw {
 		var row map[string]any
 		if err := json.Unmarshal(item, &row); err != nil {
 			t.Fatal(err)
 		}
 		key, _ := row["key"].(string)
+		if key == "" {
+			continue
+		}
 		if !mapped[key] {
 			t.Fatalf("schema row %q has no writer", key)
 		}
@@ -244,6 +254,7 @@ func TestUnconsumedLeavesReported(t *testing.T) {
 func TestPreviewDoesNotWrite(t *testing.T) {
 	dir := t.TempDir()
 	t.Setenv("XDG_CONFIG_HOME", dir)
+	t.Setenv("XDG_STATE_HOME", t.TempDir())
 	store := t.TempDir() + "/store.json"
 	if err := os.WriteFile(store, []byte(`{"desktop":{}}`), 0o644); err != nil {
 		t.Fatal(err)
@@ -330,6 +341,7 @@ func TestReadStoreRejectsANullStore(t *testing.T) {
 func TestApplySeedsMissingIncludesWithoutStore(t *testing.T) {
 	home := t.TempDir()
 	t.Setenv("XDG_CONFIG_HOME", home)
+	t.Setenv("XDG_STATE_HOME", t.TempDir())
 	store := filepath.Join(home, "ryoku", "desktop.json")
 	var buf bytes.Buffer
 	old := stdout
@@ -392,6 +404,7 @@ func TestApplyRefusesBrokenStore(t *testing.T) {
 		t.Run(kind, func(t *testing.T) {
 			home := t.TempDir()
 			t.Setenv("XDG_CONFIG_HOME", home)
+			t.Setenv("XDG_STATE_HOME", t.TempDir())
 			store := filepath.Join(home, "ryoku", "desktop.json")
 			if err := os.MkdirAll(filepath.Dir(store), 0o755); err != nil {
 				t.Fatal(err)

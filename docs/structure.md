@@ -83,13 +83,13 @@ truth for the live desktop.
   model catalogue. The desktop reaches it only through `ryoku-shell`
   (`ipc/dictate.go`), and Settings through `ryoku-hub dictation`. See
   `docs/dictation.md`.
-- `keysounds/` the key-press sounds both compositors share: `profiles.txt`
+- `keysounds/` the key-press sounds every compositor shares: `profiles.txt`
   (the Mechvibes packs the eleven shipped profiles are cut from) and
   `ryoku-keysounds-import`, the tool a user runs on any pack from mechvibes.com.
-  `main.rs` is the standalone engine niri runs in place of Hyprland's plugin: it
-  reads the keyboard from evdev and plays through libcanberra, no crates. The
-  Hyprland plugin reads the same samples; `usage.md` is the user's guide. See
-  `docs/hyprland-plugins.md`.
+  `main.rs` is the standalone engine niri and Umbriel run in place of Hyprland's
+  plugin: it reads the keyboard from evdev and plays through libcanberra, no
+  crates, and stays off until enabled. The Hyprland plugin reads the same
+  samples; `usage.md` is the user's guide. See `docs/hyprland-plugins.md`.
 - `lockscreen/` `qylock/` (the lock theme and its quickshell lockscreen),
   `install-qylock`, and `sddm/` (the greeter setup).
 - `shell/` the desktop shell subsystem: `quickshell/` (the QML UI. Every surface
@@ -313,8 +313,8 @@ serves them with no release infrastructure.
     `ryotunes`, `ryogami` the wallpaper daemon), the `ryoku-desktop` umbrella,
     `ryoku-keyring`, the `gpk` package manager, and the on-demand key sounds:
     `ryoku-keysounds-profiles` (the samples and the importer, shared) and
-    `ryoku-keysounds-niri` (niri's standalone engine, installed from Ryoku
-    Settings > Desktop > Sounds, never by default).
+    `ryoku-keysounds-niri` (the standalone engine for niri and Umbriel,
+    installed from Ryoku Settings > Desktop > Sounds, never by default).
   - Hyprland plugins: `hypr-dynamic-cursors`, `ryoku-hypr-plugins`, `hyprglass`,
     `imgborders`, `ryoku-keysounds`; each lays an `.abi` receipt beside its
     `.so` (see `docs/hyprland-plugins.md`).

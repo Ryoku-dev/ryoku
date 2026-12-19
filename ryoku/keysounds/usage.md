@@ -1,18 +1,19 @@
 # Key sounds
 
-A sound on every key press, in every app. Both Ryoku desktops have it: Hyprland
-through its `keysounds` plugin, niri through a small engine (`ryoku-keysounds`)
-that reads the keyboard directly.
+A sound on every key press, in every app. Every Ryoku desktop has it: Hyprland
+through its `keysounds` plugin, niri and Umbriel through a small engine
+(`ryoku-keysounds`) that reads the keyboard directly.
 
-It is not installed by default. Turn it on when you want it.
+It is not installed by default, and stays off until you enable it.
 
-## Turn it on (niri)
+## Turn it on (niri and Umbriel)
 
 1. Open **Ryoku Settings > Desktop > Sounds** (`ryoku-shell hub open sounds`).
 2. Under **Key sounds**, press **Install engine**. The install runs in a terminal
    (it asks for your password) and the engine starts straight away, so keys sound
    before your next login.
-3. The button becomes **INSTALLED**. From then on the session starts the engine
+3. Turn on **Play a sound on every key press**. The engine is off by default.
+4. The button becomes **INSTALLED**. From then on the session starts the engine
    on its own.
 
 On Hyprland the feature is a plugin; its settings are in the same **Key sounds**

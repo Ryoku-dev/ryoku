@@ -52,9 +52,6 @@ extern "C" {
     fn ca_context_play(ctx: *mut std::ffi::c_void, id: u32, ...) -> c_int;
 }
 
-/// The settings the provider writes and the daemon reads: `key=value` lines,
-/// `#` comments ignored. The defaults match the companion plugin, so a box
-/// whose provider has never run still sounds.
 struct Settings {
     enabled: bool,
     profile: String,
@@ -64,7 +61,7 @@ struct Settings {
 
 impl Default for Settings {
     fn default() -> Self {
-        Settings { enabled: true, profile: DEFAULT_PROFILE.to_string(), volume: 0.6, release: true }
+        Settings { enabled: false, profile: DEFAULT_PROFILE.to_string(), volume: 0.6, release: true }
     }
 }
 
@@ -245,6 +242,10 @@ fn bucket<'a>(bank: &'a Bank, code: u16, pressed: bool) -> &'a [String] {
     generic.map(Vec::as_slice).unwrap_or(&[])
 }
 
+fn should_play(settings: &Settings, pressed: bool) -> bool {
+    settings.enabled && (pressed || settings.release)
+}
+
 fn play(state: &State, code: u16, pressed: bool) {
     if state.ctx.is_null() || state.settings.volume <= 0.0 {
         return;
@@ -312,8 +313,9 @@ fn read_device(link: PathBuf, real: PathBuf, state: Arc<Mutex<State>>, live: Arc
                         continue;
                     }
                     let state = state.lock().unwrap();
-                    if state.settings.enabled {
-                        play(&state, code, value == KEY_PRESS);
+                    let pressed = value == KEY_PRESS;
+                    if should_play(&state.settings, pressed) {
+                        play(&state, code, pressed);
                     }
                 }
                 Ok(_) => {}
@@ -396,4 +398,24 @@ fn main() {
         thread::spawn(move || watch_settings(state));
     }
     watch_devices(state, live);
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn release_switch_gates_release_sounds() {
+        let mut s = Settings::default();
+        s.enabled = true;
+        s.release = true;
+        assert!(should_play(&s, true));
+        assert!(should_play(&s, false));
+        s.release = false;
+        assert!(should_play(&s, true));
+        assert!(!should_play(&s, false));
+        s.enabled = false;
+        assert!(!should_play(&s, true));
+        assert!(!should_play(&s, false));
+    }
 }

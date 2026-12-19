@@ -572,5 +572,103 @@
   "pct": true,
   "adv": true,
   "page": "windowmanager"
+ },
+ {
+  "tab": "Behaviour",
+  "group": "KEY SOUNDS",
+  "key": "",
+  "label": "Keyboard sounds",
+  "desc": "Installs a small sound engine that plays a sound on every key press, in every app, without slowing the window manager",
+  "ctl": "install",
+  "pkg": "ryoku-keysounds-niri",
+  "launch": "ryoku-keysounds",
+  "actionLabel": "Install sound engine",
+  "src": "desktop.json",
+  "page": "windowmanager"
+ },
+ {
+  "tab": "Behaviour",
+  "group": "KEY SOUNDS",
+  "key": "wm.umbriel.keysounds.enabled",
+  "label": "Play a sound on every key press",
+  "desc": "A sound plays in every app and window as you type",
+  "ctl": "sw",
+  "src": "desktop.json",
+  "page": "windowmanager"
+ },
+ {
+  "tab": "Behaviour",
+  "group": "KEY SOUNDS",
+  "key": "wm.umbriel.keysounds.profile",
+  "label": "Sound profile",
+  "desc": "Which keyboard switch you hear; sound packs you add show here too",
+  "ctl": "seg",
+  "src": "desktop.json",
+  "opts": [
+   "cherry-mx-blue",
+   "cherry-mx-brown",
+   "cherry-mx-black",
+   "cherry-mx-red",
+   "topre",
+   "creamy",
+   "nk-cream",
+   "holy-panda",
+   "tealios",
+   "crystal-purple",
+   "oreo"
+  ],
+  "optLabels": {
+   "cherry-mx-blue": "Cherry MX Blue",
+   "cherry-mx-brown": "Cherry MX Brown",
+   "cherry-mx-black": "Cherry MX Black",
+   "cherry-mx-red": "Cherry MX Red",
+   "topre": "Topre",
+   "creamy": "Creamy",
+   "nk-cream": "NK Cream",
+   "holy-panda": "Holy Panda",
+   "tealios": "Tealios",
+   "crystal-purple": "Crystal Purple",
+   "oreo": "Oreo"
+  },
+  "when": {
+   "wm.umbriel.keysounds.enabled": [
+    true
+   ]
+  },
+  "page": "windowmanager"
+ },
+ {
+  "tab": "Behaviour",
+  "group": "KEY SOUNDS",
+  "key": "wm.umbriel.keysounds.volume",
+  "label": "Volume",
+  "desc": "How loud the key sounds play",
+  "ctl": "slid",
+  "src": "desktop.json",
+  "lo": 0,
+  "hi": 1,
+  "unit": "%",
+  "pct": true,
+  "when": {
+   "wm.umbriel.keysounds.enabled": [
+    true
+   ]
+  },
+  "page": "windowmanager"
+ },
+ {
+  "tab": "Behaviour",
+  "group": "KEY SOUNDS",
+  "key": "wm.umbriel.keysounds.release",
+  "label": "Key release sound",
+  "desc": "Also play a softer sound when you let go of a key",
+  "ctl": "sw",
+  "src": "desktop.json",
+  "when": {
+   "wm.umbriel.keysounds.enabled": [
+    true
+   ]
+  },
+  "page": "windowmanager"
  }
 ]
