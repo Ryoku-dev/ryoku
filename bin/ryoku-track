@@ -65,6 +65,7 @@ case "$package_manager" in
       qt6-qtbase-devel qt6-qtbase-private-devel qt6-qtdeclarative-devel
       qt6-qtmultimedia-devel qt6-qtquick3d-devel wayland-protocols-devel
       ffmpeg-free-devel gtk3-devel webkit2gtk4.1-devel
+      pipewire-devel libdrm-devel libxkbcommon-x11-devel
       gcc gcc-c++ make meson glm-devel pkgconf-pkg-config ryoku-extras vulkan-headers
     )
     command -v ryoku-host >/dev/null 2>&1 || {
