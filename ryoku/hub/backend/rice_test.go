@@ -70,6 +70,117 @@ func TestShellCaptureOmitsPersonalAndOverlaysWhole(t *testing.T) {
 	}
 }
 
+// capture holds back the author's private and behavior-only shell blocks:
+// oni (prompt history, fullAccess, harness/model), phone, sounds, batteryAlerts,
+// audio and clipboard retention. barStyle, gamebar and notifications are look
+// and still travel.
+func TestRiceCaptureOmitsPrivateShellBlocks(t *testing.T) {
+	dir := t.TempDir()
+	t.Setenv("XDG_CONFIG_HOME", dir)
+	if err := os.MkdirAll(filepath.Join(dir, "ryoku"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	writeDesktopStore(t, `{"appearance":{"rounding":10}}`)
+	store := `{"barStyle":"noctalia","gamebar":{"dim":0.4},"notifications":{"notification_position":"Left"},` +
+		`"oni":{"history":["testing hello?"],"fullAccess":true,"harness":"opencode","model":"opencode/big-pickle"},` +
+		`"phone":{"enabled":false,"scrcpy":{"wirelessIp":"192.168.1.20"}},"sounds":{"volume":"bell"},` +
+		`"batteryAlerts":{"enabled":false},"audio":{"boost":true},"clipboard":{"readPictures":true,"pruneWeekly":true}}`
+	if err := os.WriteFile(shellStorePath(), []byte(store), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	r, err := captureRice("Private", nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, k := range []string{"oni", "phone", "sounds", "batteryAlerts", "audio", "clipboard"} {
+		if _, ok := r.Look["shell"][k]; ok {
+			t.Fatalf("captured shell carries private block %s: %v", k, r.Look["shell"])
+		}
+	}
+	if r.Look["shell"]["barStyle"] != "noctalia" {
+		t.Fatalf("capture lost barStyle: %v", r.Look["shell"])
+	}
+	if gb, ok := r.Look["shell"]["gamebar"].(map[string]any); !ok || gb["dim"] != 0.4 {
+		t.Fatalf("capture lost gamebar: %v", r.Look["shell"])
+	}
+	if _, ok := r.Look["shell"]["notifications"]; !ok {
+		t.Fatalf("capture lost notifications look: %v", r.Look["shell"])
+	}
+}
+
+// a rice saved before the shell filter existed (like store PR 258) carries the
+// author's oni history and phone/sounds/batteryAlerts/audio/clipboard settings.
+// apply must drop them so the recipient's stay, while barStyle and gamebar land.
+func TestRiceApplyDropsPrivateShellBlocks(t *testing.T) {
+	home := t.TempDir()
+	t.Setenv("HOME", home)
+	t.Setenv("XDG_CONFIG_HOME", filepath.Join(home, ".config"))
+	t.Setenv("XDG_CACHE_HOME", filepath.Join(home, ".cache"))
+	t.Setenv("XDG_RUNTIME_DIR", filepath.Join(home, "run"))
+	t.Setenv("RYOKU_SYSTEM_RICES_DIR", t.TempDir())
+	if err := os.MkdirAll(filepath.Join(home, ".config", "ryoku"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	recipient := `{"barStyle":"orpheus","phone":{"enabled":true},"sounds":{"volume":"chime"},` +
+		`"oni":{"history":["mine"]},"clipboard":{"readPictures":false}}`
+	if err := os.WriteFile(shellStorePath(), []byte(recipient), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	r := Rice{
+		Schema: riceSchema, Slug: "legacy", Name: "Legacy",
+		Color: RiceColor{Mode: "wallpaper"},
+		Look: map[string]map[string]any{
+			"hypr": {}, "launcher": {},
+			"shell": {
+				"barStyle":      "noctalia",
+				"gamebar":       map[string]any{"dim": 0.4},
+				"oni":           map[string]any{"history": []any{"testing hello?"}, "fullAccess": true},
+				"phone":         map[string]any{"enabled": false},
+				"sounds":        map[string]any{"volume": "bell"},
+				"batteryAlerts": map[string]any{"enabled": false},
+				"audio":         map[string]any{"boost": true},
+				"clipboard":     map[string]any{"readPictures": true},
+			},
+		},
+	}
+	if err := saveRice(r); err != nil {
+		t.Fatal(err)
+	}
+
+	origRun, origReload := riceRun, riceReload
+	riceRun = func(string, ...string) error { return nil }
+	riceReload = func() {}
+	t.Cleanup(func() { riceRun, riceReload = origRun, origReload })
+
+	if err := applyRice("legacy", nil); err != nil {
+		t.Fatal(err)
+	}
+	got := readJSONMap(shellStorePath())
+	if phone, ok := got["phone"].(map[string]any); !ok || phone["enabled"] != true {
+		t.Fatalf("legacy rice turned the recipient's phone off: %v", got["phone"])
+	}
+	if oni, ok := got["oni"].(map[string]any); !ok || oni["history"].([]any)[0] != "mine" {
+		t.Fatalf("legacy rice overwrote the recipient's oni block: %v", got["oni"])
+	}
+	if sounds, ok := got["sounds"].(map[string]any); !ok || sounds["volume"] != "chime" {
+		t.Fatalf("legacy rice overwrote the recipient's sounds: %v", got["sounds"])
+	}
+	if clip, ok := got["clipboard"].(map[string]any); !ok || clip["readPictures"] != false {
+		t.Fatalf("legacy rice overwrote the recipient's clipboard settings: %v", got["clipboard"])
+	}
+	for _, k := range []string{"batteryAlerts", "audio"} {
+		if _, ok := got[k]; ok {
+			t.Fatalf("legacy rice injected %s the recipient never had: %v", k, got[k])
+		}
+	}
+	if got["barStyle"] != "noctalia" {
+		t.Fatalf("apply lost barStyle: %v", got["barStyle"])
+	}
+	if gb, ok := got["gamebar"].(map[string]any); !ok || gb["dim"] != 0.4 {
+		t.Fatalf("apply lost gamebar: %v", got["gamebar"])
+	}
+}
+
 // a rice round-trips through save/load, and listRices skips the reserved backup
 // slots so they never appear as browsable rices.
 func TestSaveLoadListRice(t *testing.T) {

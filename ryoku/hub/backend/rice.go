@@ -128,7 +128,12 @@ var riceRyogamiLook = []string{"components", "display", "effects", "features", "
 // shell / launcher capture: the author's weather city and unit, locale, UI
 // language, the units/weather block, and per-monitor scaling never travel, and
 // the launcher hero travels as a bundled asset rather than an absolute path.
-var riceShellOmit = []string{"weatherLocation", "weatherUnit", "formatLocale", "language", "general", "displays"}
+// The behavior-only blocks stay with the recipient too: oni (a retired block
+// that still holds the author's prompt history and agent access), phone, sounds,
+// batteryAlerts, audio and clipboard retention are settings, not look. Held
+// back at capture and ignored at apply, so rices saved before this filter
+// existed cannot overwrite them either.
+var riceShellOmit = []string{"weatherLocation", "weatherUnit", "formatLocale", "language", "general", "displays", "oni", "phone", "sounds", "batteryAlerts", "audio", "clipboard"}
 var riceLauncherOmit = []string{"heroImage"}
 
 // riceInputOmit keeps the author's keyboard out of the input layer: layout,
@@ -1329,7 +1334,7 @@ func layRice(r Rice, dir string, layers []string) error {
 			}
 		}
 	}
-	if err := overlayStore(shellStorePath(), r.Look["shell"], nil); err != nil {
+	if err := overlayStore(shellStorePath(), omit(r.Look["shell"], riceShellOmit), nil); err != nil {
 		return fmt.Errorf("apply shell look: %w", err)
 	}
 	if err := overlayStore(launcherStorePath(), r.Look["launcher"], nil); err != nil {
