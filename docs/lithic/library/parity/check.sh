@@ -3,6 +3,9 @@
 # any stack paints a role differently. Run it after touching tokens.json's palette
 # groups, palette/*.go, web/palette.js or Lithic.qml.
 set -euo pipefail
+# The probes report through console.log, which is debug output; Fedora's
+# qtlogging.ini turns all debug output off, so every probe looked silent there.
+export QT_LOGGING_RULES="qml.debug=true${QT_LOGGING_RULES:+;$QT_LOGGING_RULES}"
 
 here=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
 library=$(dirname "$here")
