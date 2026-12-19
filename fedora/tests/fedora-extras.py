@@ -41,6 +41,18 @@ class Extras(unittest.TestCase):
                     extra.install('material-symbols', Path(directory))
             self.assertFalse((Path(directory) / 'share/fonts/MaterialSymbolsRounded.ttf').exists())
 
+    def test_every_material_symbols_cut_installs_as_its_own_font(self):
+        font = b'\x00\x01\x00\x00cut'
+        for name, filename in (('material-symbols', 'MaterialSymbolsRounded.ttf'),
+                               ('material-symbols-sharp', 'MaterialSymbolsSharp.ttf'),
+                               ('material-symbols-outlined', 'MaterialSymbolsOutlined.ttf')):
+            self.assertIn(name, extra.FONTS)
+            with tempfile.TemporaryDirectory() as directory:
+                root = Path(directory)
+                with patch.object(extra, 'download', return_value=font):
+                    extra.install(name, root)
+                self.assertEqual((root / 'share/fonts' / filename).read_bytes(), font)
+
     def test_cursor_aliases_remain_links(self):
         import io
         import tarfile
