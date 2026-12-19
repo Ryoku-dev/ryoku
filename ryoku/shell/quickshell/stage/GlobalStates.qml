@@ -183,6 +183,23 @@ Singleton {
         root.dockInsets = next;
     }
 
+    // The desktop lifts its whole surface, wallpaper included, to the Top layer
+    // for text entry. Changing a surface's layer re-maps it to the top of that
+    // layer, so when the desktop drops back to Bottom it lands above the dock
+    // and hides it. The dock reads this to lift along with the desktop and then
+    // re-map back above it (screen name -> true while lifted).
+    property var desktopLifted: ({})
+    function setDesktopLifted(screenName, lifted) {
+        if (!screenName)
+            return;
+        const next = Object.assign({}, root.desktopLifted);
+        if (lifted)
+            next[screenName] = true;
+        else
+            delete next[screenName];
+        root.desktopLifted = next;
+    }
+
     // Each bar surface publishes its exclusive zone the same way, keyed by its
     // own source as well (screen name -> source -> { side, thickness }): the
     // frame bars hold up to four edges at once, and a bar being torn down must

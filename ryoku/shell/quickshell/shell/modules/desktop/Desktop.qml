@@ -172,7 +172,14 @@ Scope {
     Component.onCompleted: {
         root.deckFrostLayered = root.deckFrostBlur > 0.01;
         root.requestContributedSync();
+        Stage.GlobalStates.setDesktopLifted(root.monitorName, root.layerLifted);
     }
+    // The wallpaper surface lifts to Top for text entry. A layer change re-maps
+    // it to the top of its layer, so dropping back to Bottom lands it over the
+    // dock. Publish the lift so the dock stays above it (see DockSurface).
+    readonly property bool layerLifted: root.stageComposing || win.kbWanted > 0
+    onLayerLiftedChanged: Stage.GlobalStates.setDesktopLifted(root.monitorName, layerLifted)
+    Component.onDestruction: Stage.GlobalStates.setDesktopLifted(root.monitorName, false)
     readonly property real deckFrostFloor: Math.max(0, Math.min(0.6,
         root.deckFrost - 1))
     readonly property rect deckFocusRect: {

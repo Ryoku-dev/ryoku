@@ -59,7 +59,31 @@ PanelWindow {
     visible: Dock.cfg("enabled", false)
     // `screen` is PanelWindow's own property, set per monitor from shell.qml.
     WlrLayershell.namespace: "ryoku-dock"
-    WlrLayershell.layer: dock.stageEditing ? WlrLayer.Overlay : (dock.autohide ? WlrLayer.Top : WlrLayer.Bottom)
+    // Lift along with the desktop while it is raised for text entry. The drop is
+    // held back a beat: the desktop returns to Bottom in the same tick and nothing
+    // orders the two surface commits, so dropping at once can re-map the dock first
+    // and let the desktop land over it again (see dropDelay).
+    WlrLayershell.layer: (dock.stageEditing || dock.desktopLiftHeld)
+        ? WlrLayer.Overlay : (dock.autohide ? WlrLayer.Top : WlrLayer.Bottom)
+    // True while the desktop is lifted, and for a short grace after it drops.
+    property bool desktopLiftHeld: false
+    readonly property bool desktopLifted: GlobalStates.desktopLifted[dock.screenName] === true
+    onDesktopLiftedChanged: {
+        if (desktopLifted) {
+            dropDelay.stop();
+            dock.desktopLiftHeld = true;
+        } else {
+            dropDelay.restart();
+        }
+    }
+    // The desktop's layer change must reach the compositor before the dock's, or
+    // the desktop re-maps above the dock. No cheap signal reports that commit, so
+    // wait a beat longer than a frame before dropping back.
+    Timer {
+        id: dropDelay
+        interval: 250
+        onTriggered: dock.desktopLiftHeld = false
+    }
     exclusionMode: ExclusionMode.Normal
     // A pinned (non-autohide) dock reserves its depth; an autohiding one floats
     // over the desktop and reserves nothing.
@@ -107,7 +131,10 @@ PanelWindow {
     }
     onExclusiveZoneChanged: dock.publishInset()
     onEdgeChanged: dock.publishInset()
-    Component.onCompleted: dock.publishInset()
+    Component.onCompleted: {
+        dock.publishInset();
+        dock.desktopLiftHeld = dock.desktopLifted;
+    }
     Component.onDestruction: GlobalStates.setDockInset(dock.screenName, "", 0)
 
     // Perp offset (the axis pointing away from the screen edge) of the band's

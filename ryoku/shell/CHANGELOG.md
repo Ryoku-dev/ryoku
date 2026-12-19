@@ -14,6 +14,11 @@
   follow the setting themselves.
 - **Add app in the desktop right-click menu opens its picker again** (#1164).
   The menu closed before the picker opened and the picker never appeared.
+- **Creating or deleting a desktop folder no longer hides the dock** (#1164).
+  The folder's rename dialog lifts the whole desktop surface above windows and
+  back down; dropping back re-stacked the desktop's wallpaper over the dock, so
+  the dock vanished even though it was enabled. The dock now lifts with the
+  desktop and settles back above it.
 - **Tray icons sent as pixels update again** (#1165). Discord's mute and call
   icons stayed on the first one until `ryoku reload`: the cached PNG kept one
   name, so the model saw no change and QML kept its cached image. The file is
