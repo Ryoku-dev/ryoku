@@ -1,7 +1,8 @@
 
 Ryoku @RYOKU_NAME@ @RYOKU_VERSION@ Void installer (live)  (@RYOKU_COMMIT@)
 
-Shinkigen starts on tty1. Run ryoku-installer-session for the text installer.
+Shinkigen starts on tty1. If you quit it, run shinkigen-session on tty1 to
+start it again. Run ryoku-installer-session for the text installer.
 Serial and secondary consoles remain root recovery shells.
 Run `ryoku-install` there for unattended or manual installs.
 The payload is under /usr/share/ryoku.

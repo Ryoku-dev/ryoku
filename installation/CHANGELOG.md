@@ -1,6 +1,9 @@
 # Changelog: installation/
 
 ## Unreleased
+- **Quitting Shinkigen says how to start it again.** The shell it leaves you
+  in now names `shinkigen-session` (run it on tty1), not only the text
+  installer.
 - **Offline installs read packages straight from the image.** pacman used to
   copy every package into the new system's cache first, which wrote gigabytes
   during the install and left them on the disk.

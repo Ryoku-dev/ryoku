@@ -1,11 +1,12 @@
 
 Ryoku @RYOKU_NAME@ @RYOKU_VERSION@ installer (live)  (@RYOKU_COMMIT@)
 
-The Shinkigen installer starts automatically on the first console. This serial
-or secondary console is a plain root shell. The text installer is the boot
-menu's "Ryoku installer (text)" entry, or run `ryoku-installer-session`. To
-install by hand, set the RYOKU_* answers and run `ryoku-install` (see
-/usr/share/ryoku for the payload).
+The Shinkigen installer starts automatically on the first console. If you quit
+it, run `shinkigen-session` on tty1 to start it again. This serial or secondary
+console is a plain root shell. The text installer is the boot menu's "Ryoku
+installer (text)" entry, or run `ryoku-installer-session`. To install by hand,
+set the RYOKU_* answers and run `ryoku-install` (see /usr/share/ryoku for the
+payload).
 
 Wiping a whole disk that already holds partitions also needs
 RYOKU_WIPE_CONFIRMED=1 (the installers' erase confirmation); a blank disk

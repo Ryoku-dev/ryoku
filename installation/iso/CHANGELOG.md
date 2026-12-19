@@ -1,6 +1,8 @@
 # Changelog
 
 ## Unreleased
+- **The live ISO's welcome text says how to restart Shinkigen**: run
+  `shinkigen-session` on tty1. The Void ISO says the same.
 - **NixOS installs from the universal ISO on computers with 8 GB of RAM.**
   With less than 7 GiB free (at least 4 GiB), `online/nix-disk.sh` puts a
   16 GiB scratch partition at the end of the disk and mounts Nix's store

@@ -181,6 +181,7 @@ If the install FAILED, the backend log with the actual error is at
   /var/log/ryoku-install.log      (read it with 'cat', or share it for help)
 For GUI output, use `journalctl -t shinkigen -t shinkigen-gui` on systemd,
 or read /var/log/shinkigen.log on runit.
+To start the Shinkigen installer again, run `shinkigen-session` on tty1.
 To use the text installer instead, run `ryoku-installer-session`.
 To install by hand: set the RYOKU_* answers and run `ryoku-install`
 (see /etc/motd and /usr/share/ryoku).

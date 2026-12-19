@@ -194,6 +194,7 @@ has() { grep -q -- "$1" "$case_dir/events"; }
 lacks() { ! grep -q -- "$1" "$case_dir/events"; }
 nth_launch() { [[ $(grep '^launch' "$case_dir/events" | sed -n "${1}p") == "launch $2" ]]; }
 notice() { grep -q 'you are at a plain root shell' "$case_dir/stderr"; }
+relaunch_hint() { grep -qF "run \`shinkigen-session\`" "$case_dir/stderr"; }
 nth_lite() { [[ $(grep '^lite=' "$case_dir/events" | sed -n "${1}p") == "lite=$2" ]]; }
 
 # ── scenarios ────────────────────────────────────────────────────────────────
@@ -202,6 +203,7 @@ run_session
 check "one launch" launches 1
 check "no text installer" lacks text-installer
 check "recovery notice" notice
+check "the notice says how to start Shinkigen again" relaunch_hint
 check "bare-metal GPU launch is not lite (an inherited SHINKIGEN_LITE is dropped)" nth_lite 1 0
 
 setup exit77 "quiet" "exit 77"
@@ -209,6 +211,7 @@ run_session
 check "one launch" launches 1
 check "no text installer" lacks text-installer
 check "recovery notice" notice
+check "the notice says how to start Shinkigen again" relaunch_hint
 
 setup exit76 "quiet" "exit 76"
 run_session

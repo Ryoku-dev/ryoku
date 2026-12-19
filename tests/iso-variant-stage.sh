@@ -84,6 +84,10 @@ grep -qx 'iso_application="Ryoku Linux Installer (CachyOS)"' \
   "$tmp/cachyos/profiledef.sh" || fail 'CachyOS iso_application is absent'
 grep -q 'installer (CachyOS edition, live)' "$tmp/cachyos/airootfs/etc/motd" \
   || fail 'CachyOS edition is absent from the motd'
+# quitting Shinkigen drops to a shell; the motd must say how to start it again
+for motd in "$tmp/cachyos/airootfs/etc/motd" "$ROOT/void/iso/rootfs/etc/motd"; do
+  grep -q 'shinkigen-session' "$motd" || fail "${motd#"$tmp"/} does not say how to restart Shinkigen"
+done
 for config in "${boot_configs[@]}"; do
   while IFS= read -r title; do
     [[ $title == *'Ryoku Linux installer (CachyOS)'* ]] \
