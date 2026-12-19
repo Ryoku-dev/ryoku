@@ -659,11 +659,6 @@ func genStartHook(o Overrides) string {
 	return "hl.on(\"hyprland.start\", function()\n" + strings.Join(lines, "\n") + "\nend)\n"
 }
 
-// Keep preview compatible with sessions that have yet to load the updated Lua config.
-func keyboardOptionsLua(options string) string {
-	return fmt.Sprintf("kb_options = (package.loaded[\"modules.shortcut_release\"] or { xkb_options = function(value) return value end }).xkb_options(%s)", luaStr(options))
-}
-
 // fullConfigLua sets every appearance/input leaf explicitly (not only diffs) so
 // the preview eval forces the exact state, including a value moved back to its
 // default.
@@ -1133,4 +1128,9 @@ func liveLua(o Overrides) string {
 	return fullConfigLua(o, follow) + genMotion(o, true) + genAnimatedBorder(o, follow, true) +
 		genAnimBlock(o) + genLayoutWorkspaceAnimation(o) + genGestureLive(o) + genPluginConfig(o) +
 		fmt.Sprintf("hl.exec_cmd(%s)\n", luaStr(fmt.Sprintf("hyprctl setcursor %s %d", o.Cursor.Theme, o.Cursor.Size)))
+}
+
+// Keep preview compatible with sessions that have yet to load the updated Lua config.
+func keyboardOptionsLua(options string) string {
+	return fmt.Sprintf("kb_options = (package.loaded[\"modules.shortcut_release\"] or { xkb_options = function(value) return value end }).xkb_options(%s)", luaStr(options))
 }
