@@ -179,6 +179,7 @@ func TestWifiConnectSettings(t *testing.T) {
 		{name: "open network", ssid: "cafe"},
 		{name: "wpa2 with bssid pins band a", ssid: "home", password: "hunter2", bssid: "AA:BB:CC:DD:EE:FF", ap: wpa2, wantSecurity: true, wantKeyMgmt: "wpa-psk", wantBandKey: true, wantBand: "a"},
 		{name: "wpa3 uses sae", ssid: "secure", password: "hunter2", bssid: "AA:BB:CC:DD:EE:FF", ap: wpa3, wantSecurity: true, wantKeyMgmt: "sae", wantBandKey: true, wantBand: "a"},
+		{name: "iwd placeholder ap omits band", ssid: "fast5", password: "hunter2", bssid: "00:01:02:00:00:05", ap: &apInfo{Security: "Wpa2", Bssid: "00:01:02:00:00:05", Frequency: 2417}, wantSecurity: true, wantKeyMgmt: "wpa-psk"},
 		{name: "nil ap omits band", ssid: "roam", password: "hunter2", bssid: "AA:BB:CC:DD:EE:FF", wantSecurity: true, wantKeyMgmt: "wpa-psk"},
 		{name: "empty bssid omits band", ssid: "roam", password: "hunter2", ap: wpa2, wantSecurity: true, wantKeyMgmt: "wpa-psk"},
 		{name: "hidden open network", ssid: "secret", hidden: true},
@@ -355,6 +356,26 @@ func TestNmBandForFrequency(t *testing.T) {
 	for _, c := range cases {
 		if got := nmBandForFrequency(c.mhz); got != c.want {
 			t.Errorf("nmBandForFrequency(%d) = %q, want %q", c.mhz, got, c.want)
+		}
+	}
+}
+
+// apBandLock refuses the placeholder BSSID and 2417 MHz NetworkManager's iwd
+// backend reports for networks it is not joined to; only real AP data locks.
+func TestApBandLock(t *testing.T) {
+	cases := []struct {
+		ap   *apInfo
+		want string
+	}{
+		{nil, ""},
+		{&apInfo{Bssid: "00:01:02:00:00:05", Frequency: 2417}, ""},
+		{&apInfo{Bssid: "00:01:02:00:00:0A", Frequency: 2417}, ""},
+		{&apInfo{Bssid: "AA:BB:CC:DD:EE:FF", Frequency: 5180}, "a"},
+		{&apInfo{Bssid: "AA:BB:CC:DD:EE:FF", Frequency: 2437}, "bg"},
+	}
+	for _, c := range cases {
+		if got := apBandLock(c.ap); got != c.want {
+			t.Errorf("apBandLock(%+v) = %q, want %q", c.ap, got, c.want)
 		}
 	}
 }

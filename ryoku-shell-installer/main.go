@@ -247,8 +247,20 @@ func buildItems(f *facts, p *plan, editionPlans ...editionCompositorPlan) []plan
 			on:     &p.azertyBE,
 		})
 	}
-	if len(f.otherNet) > 0 {
-		it = append(it, planItem{label: "Switch to NetworkManager", detail: i18n.Tf("disables %s (at reboot)", strings.Join(f.otherNet, ", ")), on: &p.switchNet})
+	if netSwitchUseful(f) {
+		var parts []string
+		if len(f.otherNet) > 0 {
+			// runit stops a service as soon as its link goes; systemd waits for the reboot.
+			if hostInit() == initRunit {
+				parts = append(parts, i18n.Tf("stops and disables %s during the install", strings.Join(f.otherNet, ", ")))
+			} else {
+				parts = append(parts, i18n.Tf("disables %s (at reboot)", strings.Join(f.otherNet, ", ")))
+			}
+		}
+		if !f.nmEnabled {
+			parts = append(parts, i18n.T("enables NetworkManager with the iwd Wi-Fi backend"))
+		}
+		it = append(it, planItem{label: "Switch to NetworkManager", detail: strings.Join(parts, "; "), on: &p.switchNet})
 	}
 	if len(f.rivalPkgs) > 0 {
 		it = append(it, planItem{label: "Remove rival shells", detail: i18n.Tf("uninstalls %s", strings.Join(f.rivalPkgs, ", ")), on: &p.rivals})

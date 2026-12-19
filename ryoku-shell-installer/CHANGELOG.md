@@ -1,6 +1,13 @@
 # Changelog: ryoku-shell-installer
 
 ## Unreleased
+- **The installer no longer moves a working NetworkManager to iwd.** On a box
+  that already runs NetworkManager, the Wi-Fi backend stays as it is. The
+  NetworkManager switch now shows in the plan whenever it changes anything, and
+  on Void it says the old services stop during the install, not at reboot.
+- **Wi-Fi works after a Void install that switched to NetworkManager.** When the
+  installer picks iwd on Void it now also sets iwd to run, as the Void ISO does,
+  so NetworkManager is not left with no Wi-Fi after the reboot.
 - **RyoManager is installed on every system** and is no longer a choice.
 - **Ryoni is now independent.** The desktop installer no longer bundles it or
   offers a first-login switch, `--ryoni`, or `RYOKU_RYONI`.

@@ -815,7 +815,7 @@ func (n *networkState) wifiConnect(ssid, password, bssid string, hidden bool, ea
 	nmBand := ""
 	if ap != nil {
 		apSec = ap.Security
-		nmBand = nmBandForFrequency(ap.Frequency)
+		nmBand = apBandLock(ap)
 	}
 
 	if profiles := wifiProfiles(ssid, n.savedConnections()); len(profiles) > 0 {
@@ -1462,6 +1462,17 @@ func nmBandForFrequency(mhz int) string {
 	}
 }
 
+// apBandLock is the band to lock a profile to for ap, or "" for none.
+// NetworkManager's iwd backend lists every network it is not joined to with a
+// made-up BSSID (00:01:02:00:00:xx) at 2417 MHz, so a lock from that data
+// would pin a 5 GHz network to 2.4 GHz, or to a band the listing never shows.
+func apBandLock(ap *apInfo) string {
+	if ap == nil || strings.HasPrefix(strings.ToLower(ap.Bssid), "00:01:02:00:00:") {
+		return ""
+	}
+	return nmBandForFrequency(ap.Frequency)
+}
+
 // apFrame flattens an apInfo into the JSON object the QML reveal binds to.
 func apFrame(a *apInfo) map[string]any {
 	return map[string]any{
@@ -1632,7 +1643,7 @@ func wifiConnectSettings(ssid, password, bssid string, ap *apInfo, hidden bool, 
 		wireless["hidden"] = dbus.MakeVariant(true)
 	}
 	if bssid != "" && ap != nil {
-		if band := nmBandForFrequency(ap.Frequency); band != "" {
+		if band := apBandLock(ap); band != "" {
 			wireless["band"] = dbus.MakeVariant(band)
 		}
 	}

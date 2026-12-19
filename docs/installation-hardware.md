@@ -440,9 +440,13 @@ domain on every update and heals a box that has drifted back to `00`.
   infer your country, set it by hand with `ryoku-wifi-regdom set <CC>` (for
   example `ryoku-wifi-regdom set US`); `ryoku-wifi-regdom status` prints the
   domain in force.
-- **Pick the band.** The shell's Wi-Fi list and Ryoku Settings > Connections > Wi-Fi & internet now
-  show each band of a dual-band network as its own entry. Pick the 5 GHz one and
-  the saved profile is locked to that band, so it never drops back to 2.4 GHz.
+- **Pick the band.** Under the wpa_supplicant backend, the shell's Wi-Fi list and
+  Ryoku Settings > Connections > Wi-Fi & internet show each band of a dual-band
+  network as its own entry. Pick the 5 GHz one and the saved profile is locked to
+  that band, so it never drops back to 2.4 GHz. Under iwd, the default, there is
+  no band entry: NetworkManager does not see the bands of a network you are not
+  joined to, so nothing is locked and iwd prefers 5 GHz on its own. `ryoku doctor`
+  clears band locks left on Wi-Fi profiles while the backend is iwd.
 - **WPA3 networks.** The shell now joins WPA3-SAE networks with the right key
   management. If one still refuses, open Ryoku Settings > Connections > Wi-Fi & internet and switch
   the Wi-Fi backend from iwd to wpa_supplicant, which handles a few WPA3 edge

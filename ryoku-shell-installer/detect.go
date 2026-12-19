@@ -13,6 +13,7 @@ import (
 	"os/user"
 	"path/filepath"
 	"regexp"
+	"sort"
 	"strings"
 	"syscall"
 	"time"
@@ -44,6 +45,7 @@ type facts struct {
 	currentDM string   // enabled display-manager unit ("" = none)
 	otherNet  []string // enabled network stacks other than NetworkManager
 	nmEnabled bool
+	nmBackend string // wifi.backend NetworkManager's config names ("" = NM's default)
 
 	aurHelper        string
 	rivalPkgs        []string // conflicting shell packages installed
@@ -333,6 +335,8 @@ func detect() *facts {
 		}
 	}
 
+	f.nmBackend = nmWifiBackend("/")
+
 	for _, h := range []string{"yay", "paru"} {
 		if has(h) {
 			f.aurHelper = h
@@ -534,6 +538,42 @@ func (f *facts) detectSecureBoot() {
 
 func runitServiceName(unit string) string {
 	return strings.TrimSuffix(unit, ".service")
+}
+
+// nmWifiBackend reads wifi.backend the way NetworkManager merges its config:
+// NetworkManager.conf first, then every conf.d drop-in by file name, a name in
+// /etc hiding the same name in /usr/lib, the last setting winning.
+func nmWifiBackend(root string) string {
+	files := []string{filepath.Join(root, "etc/NetworkManager/NetworkManager.conf")}
+	dropins := map[string]string{}
+	for _, dir := range []string{"usr/lib/NetworkManager/conf.d", "etc/NetworkManager/conf.d"} {
+		matches, _ := filepath.Glob(filepath.Join(root, dir, "*.conf"))
+		for _, m := range matches {
+			dropins[filepath.Base(m)] = m
+		}
+	}
+	names := make([]string, 0, len(dropins))
+	for name := range dropins {
+		names = append(names, name)
+	}
+	sort.Strings(names)
+	for _, name := range names {
+		files = append(files, dropins[name])
+	}
+	backend := ""
+	for _, file := range files {
+		data, err := os.ReadFile(file)
+		if err != nil {
+			continue
+		}
+		for _, line := range strings.Split(string(data), "\n") {
+			key, value, ok := strings.Cut(strings.TrimSpace(line), "=")
+			if ok && strings.TrimSpace(key) == "wifi.backend" {
+				backend = strings.ToLower(strings.TrimSpace(value))
+			}
+		}
+	}
+	return backend
 }
 
 func runitServiceEnabled(service string) bool {

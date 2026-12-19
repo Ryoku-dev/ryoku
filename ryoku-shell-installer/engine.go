@@ -361,7 +361,7 @@ func defaultPlanWithEdition(f *facts, edition editionCompositorPlan, compositorC
 	p := &plan{
 		nvidia:      nvidia,
 		switchDM:    true,
-		switchNet:   true,
+		switchNet:   netSwitchUseful(f),
 		rivals:      true,
 		softOff:     true,
 		aur:         aur,
@@ -2780,39 +2780,74 @@ fi`); err != nil {
 			strings.Join(e.f.desktops, ", "))
 	}
 
-	if e.p.switchNet {
-		if e.usesRunit() {
-			for _, service := range []string{"dhcpcd", "wpa_supplicant"} {
-				disableRunitService(e, service)
-			}
-			for _, service := range e.f.otherNet {
-				e.recordRestore("sudo ln -s /etc/sv/" + service + " /etc/runit/runsvdir/default/" + service)
-			}
-		} else {
-			for _, n := range e.f.otherNet {
-				if err := e.sudo("systemctl", "disable", n); err != nil {
-					e.say(i18n.Tf("warning: could not disable %s", n))
-					continue
-				}
-				e.recordRestore("sudo systemctl enable " + n)
-			}
-			if !e.f.nmEnabled {
-				if err := e.sudo("systemctl", "enable", "NetworkManager.service"); err != nil {
-					return err
-				}
-				e.recordRestore("sudo systemctl disable NetworkManager.service")
-			}
+	return switchNetworkStack(e)
+}
+
+// netSwitchUseful: the NetworkManager switch has work to do only when another
+// stack is enabled or NetworkManager is not. On a box that already runs it the
+// switch stays off, so nothing changes there without the plan showing it.
+func netSwitchUseful(f *facts) bool {
+	return len(f.otherNet) > 0 || !f.nmEnabled
+}
+
+func switchNetworkStack(e *engine) error {
+	if !e.p.switchNet {
+		e.say(i18n.T("keeping your current network stack"))
+		return nil
+	}
+	if e.usesRunit() {
+		for _, service := range []string{"dhcpcd", "wpa_supplicant"} {
+			disableRunitService(e, service)
 		}
-		// iwd backend pin, Ryoku network policy. takes effect at the next NM
-		// restart (reboot), so the live wifi connection is never dropped.
-		if err := e.sudoSh(`install -Dm644 /dev/stdin /etc/NetworkManager/conf.d/wifi-backend.conf <<'EOF'
+		for _, service := range e.f.otherNet {
+			e.recordRestore("sudo ln -s /etc/sv/" + service + " /etc/runit/runsvdir/default/" + service)
+		}
+	} else {
+		for _, n := range e.f.otherNet {
+			if err := e.sudo("systemctl", "disable", n); err != nil {
+				e.say(i18n.Tf("warning: could not disable %s", n))
+				continue
+			}
+			e.recordRestore("sudo systemctl enable " + n)
+		}
+		if !e.f.nmEnabled {
+			if err := e.sudo("systemctl", "enable", "NetworkManager.service"); err != nil {
+				return err
+			}
+			e.recordRestore("sudo systemctl disable NetworkManager.service")
+		}
+	}
+	// iwd is Ryoku's default backend, but a NetworkManager that already works
+	// keeps the one it has: moving it to iwd behind the user's back can break
+	// Wi-Fi that worked. Pin only a newly enabled NM, or one already on iwd.
+	if e.f.nmEnabled && e.f.nmBackend != "iwd" {
+		return nil
+	}
+	if err := e.sudoSh(`install -Dm644 /dev/stdin /etc/NetworkManager/conf.d/wifi-backend.conf <<'EOF'
 [device]
 wifi.backend=iwd
 EOF`); err != nil {
-			return err
-		}
-	} else {
-		e.say(i18n.T("keeping your current network stack"))
+		return err
+	}
+	if !e.usesRunit() {
+		return nil
+	}
+	// Void's iwd has no D-Bus activation file, so it runs only while this
+	// marker exists; without it NM has an iwd backend and no iwd after reboot.
+	// Same marker the Void ISO and ryoku-wifi-backend write.
+	if err := e.sudo("mkdir", "-p", "/var/lib/ryoku"); err != nil {
+		return err
+	}
+	if err := e.sudo("touch", "/var/lib/ryoku/wifi-iwd.enabled"); err != nil {
+		return err
+	}
+	e.recordRestore("sudo rm -f /var/lib/ryoku/wifi-iwd.enabled")
+	host := e.ryokuTool("ryoku-host")
+	if host == "" {
+		host = "ryoku-host"
+	}
+	if err := e.sudo(host, "svc", "reconcile", "--system"); err != nil {
+		e.say(i18n.T("warning: could not supervise iwd now; ryoku doctor retries it"))
 	}
 	return nil
 }
