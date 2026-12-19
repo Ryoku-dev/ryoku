@@ -234,6 +234,92 @@ func TestRiceInputLayerPreservesInstallerKeyboard(t *testing.T) {
 	}
 }
 
+// a rice published with the author's keyboard in the input layer (like the old
+// Yuk rice) must not switch the recipient's layout: kbLayout, kbVariant,
+// kbOptions and numlockByDefault are ignored at apply, for "input" and "all".
+func TestRiceInputLayerDropsKeyboardKeys(t *testing.T) {
+	home := t.TempDir()
+	t.Setenv("HOME", home)
+	t.Setenv("XDG_CONFIG_HOME", filepath.Join(home, ".config"))
+	t.Setenv("XDG_CACHE_HOME", filepath.Join(home, ".cache"))
+	t.Setenv("XDG_RUNTIME_DIR", filepath.Join(home, "run"))
+	t.Setenv("RYOKU_SYSTEM_RICES_DIR", t.TempDir())
+	store := `{"input":{"kbLayout":"it","kbOptions":"","numlockByDefault":true,"naturalScroll":false}}`
+	writeDesktopStore(t, store)
+	r := Rice{
+		Schema: riceSchema, Slug: "yuk", Name: "Yuk",
+		Color: RiceColor{Mode: "wallpaper"},
+		Look: map[string]map[string]any{
+			"hypr": {}, "shell": {}, "launcher": {},
+		},
+		Layers: map[string]json.RawMessage{
+			"input": json.RawMessage(`{"kbLayout":"us,br","kbVariant":"intl","kbOptions":"grp:alt_shift_toggle","numlockByDefault":false,"naturalScroll":true}`),
+		},
+	}
+	if err := saveRice(r); err != nil {
+		t.Fatal(err)
+	}
+
+	origRun, origReload := riceRun, riceReload
+	riceRun = func(string, ...string) error { return nil }
+	riceReload = func() {}
+	t.Cleanup(func() { riceRun, riceReload = origRun, origReload })
+
+	for _, layers := range [][]string{{"input"}, {"all"}} {
+		writeDesktopStore(t, store)
+		if err := applyRice("yuk", layers); err != nil {
+			t.Fatal(err)
+		}
+		input := readHyprSections()["input"].(map[string]any)
+		if input["kbLayout"] != "it" || input["kbOptions"] != "" || input["numlockByDefault"] != true || input["kbVariant"] != nil {
+			t.Fatalf("layers %v: rice overwrote the keyboard: %v", layers, input)
+		}
+		if input["naturalScroll"] != true {
+			t.Fatalf("layers %v: pointer settings did not apply: %v", layers, input)
+		}
+	}
+}
+
+// capture holds the keyboard back like the shell's regional keys, and an input
+// section left with only keyboard keys captures no layer at all.
+func TestRiceCaptureOmitsKeyboardKeys(t *testing.T) {
+	root := t.TempDir()
+	t.Setenv("HOME", root)
+	t.Setenv("XDG_CONFIG_HOME", filepath.Join(root, "config"))
+	t.Setenv("XDG_STATE_HOME", filepath.Join(root, "state"))
+	t.Setenv("XDG_CACHE_HOME", filepath.Join(root, "cache"))
+	t.Setenv("RYOKU_SYSTEM_RICES_DIR", t.TempDir())
+	if err := os.MkdirAll(filepath.Join(root, "config", "ryoku"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	writeDesktopStore(t, `{"input":{"kbLayout":"it","kbVariant":"intl","kbOptions":"caps:escape","numlockByDefault":true,"naturalScroll":true}}`)
+	r, err := captureRice("Keyboard", []string{"input"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	var input map[string]any
+	if err := json.Unmarshal(r.Layers["input"], &input); err != nil {
+		t.Fatal(err)
+	}
+	for _, k := range []string{"kbLayout", "kbVariant", "kbOptions", "numlockByDefault"} {
+		if _, ok := input[k]; ok {
+			t.Fatalf("captured input layer carries %s: %v", k, input)
+		}
+	}
+	if input["naturalScroll"] != true {
+		t.Fatalf("captured input layer lost pointer settings: %v", input)
+	}
+
+	writeDesktopStore(t, `{"input":{"kbLayout":"it"}}`)
+	r2, err := captureRice("Only Keyboard", []string{"input"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if r2.Layers != nil {
+		t.Fatalf("keyboard-only input section captured a layer: %v", r2.Layers)
+	}
+}
+
 func TestRiceWindowSectionsSelectActiveProvider(t *testing.T) {
 	r := Rice{Look: map[string]map[string]any{
 		"hypr": {

@@ -131,6 +131,12 @@ var riceRyogamiLook = []string{"components", "display", "effects", "features", "
 var riceShellOmit = []string{"weatherLocation", "weatherUnit", "formatLocale", "language", "general", "displays"}
 var riceLauncherOmit = []string{"heroImage"}
 
+// riceInputOmit keeps the author's keyboard out of the input layer: layout,
+// variant, options and numlock default belong to the recipient's machine.
+// Held back at capture and ignored at apply, so rices published before this
+// filter existed cannot switch the keyboard either.
+var riceInputOmit = []string{"kbLayout", "kbVariant", "kbOptions", "numlockByDefault"}
+
 // readJSONMap reads a store file into a generic map; a missing or torn file
 // reads as an empty map so an overlay still lands on a fresh key set.
 func readJSONMap(path string) map[string]any {
@@ -731,7 +737,13 @@ func captureRice(name string, layers []string) (Rice, error) {
 		for _, l := range layers {
 			if allowed(l, riceHyprLayers) {
 				v, ok := hy[l]
-				if !ok || isEmptyLayer(v) {
+				if !ok {
+					continue
+				}
+				if m, isMap := v.(map[string]any); l == "input" && isMap {
+					v = omit(m, riceInputOmit)
+				}
+				if isEmptyLayer(v) {
 					continue
 				}
 				if b, err := json.Marshal(v); err == nil {
@@ -1303,6 +1315,7 @@ func layRice(r Rice, dir string, layers []string) error {
 			if json.Unmarshal(raw, &v) == nil {
 				if l == "input" {
 					if incoming, ok := v.(map[string]any); ok {
+						incoming = omit(incoming, riceInputOmit)
 						current, _ := readHyprSections()[l].(map[string]any)
 						v = jsonMerge(current, incoming)
 					}
