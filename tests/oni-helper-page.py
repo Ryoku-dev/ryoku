@@ -20,6 +20,8 @@ ShellRoot {
     property var page
     property int stage: 0
     property int attempts: 0
+    property bool sawMasterBusy: false
+    property bool sawBrowserBusy: false
     function fail(msg) { console.log("FAIL " + stage + " " + msg); Qt.quit(); }
     function control(id) {
         return page.children[0].rowItems["oni-" + id].rowControl;
@@ -44,7 +46,23 @@ ShellRoot {
                 return;
             }
             var p = test.page;
-            if (p.busy || !p.loaded || !p.children[0].layout.length)
+            if (p.busy) {
+                // While a switch job runs, its row must say what is happening.
+                if (p.job === "switch") {
+                    var master = p.schema.rows.find(r => r.id === "oni-enabled");
+                    var sel = p.schema.rows.find(r => r.id === "oni-selections");
+                    if (test.stage === 2 && !test.sawMasterBusy) {
+                        if (!master || master.detail !== "Turning on…") { test.fail("master detail while turning on: " + (master && master.detail)); return; }
+                        test.sawMasterBusy = true;
+                    }
+                    if (test.stage === 3 && !test.sawBrowserBusy) {
+                        if (!sel || sel.detail !== "Saving…") { test.fail("browser detail while saving: " + (sel && sel.detail)); return; }
+                        test.sawBrowserBusy = true;
+                    }
+                }
+                return;
+            }
+            if (!p.loaded || !p.children[0].layout.length)
                 return;
             if (p.failure && test.stage !== 9) { test.fail(p.failure); return; }
             switch (test.stage++) {
@@ -86,6 +104,7 @@ ShellRoot {
                 break;
             case 9:
                 if (p.failure !== "Browser unavailable") { test.fail("error hidden"); return; }
+                if (!test.sawMasterBusy || !test.sawBrowserBusy) { test.fail("busy detail never observed"); return; }
                 console.log("PASS Oni Helper");
                 Qt.quit();
             }
@@ -95,7 +114,7 @@ ShellRoot {
 """
 
 COMMAND = """
-import sys, json
+import sys, json, time
 from pathlib import Path
 home = Path.home()
 cmd = Path(sys.argv[0]).name
@@ -116,8 +135,10 @@ if args == ['browser', 'status']:
     print(json.dumps(dict(preferences=dict(enabled=(home / 'on').exists(), browser=(home / 'auto').exists()),
                           connected=dict(firefox=True))))
 elif args == ['enable']:
+    time.sleep(0.6)
     (home / 'on').touch()
 elif args == ['browser', 'enable']:
+    time.sleep(0.6)
     (home / 'auto').touch()
 elif args[:2] == ['browser', 'open'] and not (home / 'firefox').exists():
     sys.exit('Browser unavailable')

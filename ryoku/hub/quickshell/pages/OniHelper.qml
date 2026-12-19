@@ -20,6 +20,9 @@ Item {
     property bool missing: false
     property bool loaded: false
     property string pendingRow: ""
+    // Which switch is moving and which way, while its job runs.
+    property var switchJob: null
+    onJobChanged: if (!job) switchJob = null
     readonly property var browser: browsers.find(b => b.id === selectedId) || browsers[0] || null
     readonly property bool active: !!prefs && prefs.enabled && prefs.browser
     readonly property bool live: active && !!browser && browser.registered && connected[browser.id] === true
@@ -110,6 +113,7 @@ Item {
     function changeSwitch(selections, on) {
         if (root.busy || !root.prefs || (selections && !root.prefs.enabled))
             return;
+        root.switchJob = { selections: selections, on: on };
         var argv = selections ? ["oni-helper", "browser"] : ["oni-helper"];
         root.run("switch", argv.concat(on ? "enable" : "disable"));
     }
@@ -178,6 +182,14 @@ Item {
             var b = root.browser;
             rows = Schema.rows.map(function(row) {
                 switch (row.id) {
+                case "oni-enabled":
+                    return root.switchJob && !root.switchJob.selections
+                        ? Object.assign({}, row, { detail: root.switchJob.on ? I18n.tr("Turning on…") : I18n.tr("Turning off…") })
+                        : row;
+                case "oni-selections":
+                    return root.switchJob && root.switchJob.selections
+                        ? Object.assign({}, row, { detail: I18n.tr("Saving…") })
+                        : row;
                 case "oni-model":
                     return Object.assign({}, row, { detail: root.prefs.configured
                         ? (root.prefs.harness === "pi" ? "Pi" : root.prefs.harness.toUpperCase()) + " · " + root.prefs.model
