@@ -1,6 +1,9 @@
 # Changelog: ryoku/hub/
 
 ## Unreleased
+- **Screen capture's folder fields show the default as `~/Pictures/Screenshots`**
+  and `~/Videos/Recordings`. The full path ran past the field's edge in the
+  wider styles.
 - **Take an approved team design off your card.** Badge › Your card design has
   **Take it off my card** (`ryoku-hub design retire`, and `design restore` to put
   it back). Your own picture, words and style show again, here and in your
