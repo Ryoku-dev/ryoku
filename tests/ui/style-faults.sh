@@ -3,6 +3,9 @@
 # In a wide and a narrow window. style-faults.sh [style...] checks only those;
 # STYLE_FAULTS_WIDTH=1000 checks one width, STYLE_FAULTS_LOG=<path> keeps the logs.
 set -euo pipefail
+# The probes report through console.log, which is debug output; Fedora's
+# qtlogging.ini turns all debug output off, so every probe looked silent there.
+export QT_LOGGING_RULES="qml.debug=true${QT_LOGGING_RULES:+;$QT_LOGGING_RULES}"
 
 here="$(cd "$(dirname "$0")" && pwd)"
 repo="$here/../.."
