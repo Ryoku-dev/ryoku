@@ -71,6 +71,9 @@ Implemented:
   `keyboardLayoutSwitch`, so the rows for more than one layout are shown and work live.
 - provider input rows and the neutral focus row, written by `apply_wm.go` and
   declared in `schema.json`
+- Key sounds settings, declared in `schema.json` and written from
+  `wm.umbriel.keysounds` to the neutral `$XDG_STATE_HOME/ryoku/keysounds.conf`
+  by `apply_keysounds.go`, with the engine off until enabled
 
 The shell, Hub, CLI and wallpaper daemon reach Umbriel only through the seam.
 No compositor name appears outside `ryoku/wm/` and the Umbriel payload.

@@ -5,9 +5,9 @@ compositor sees every key before any application does, so one plugin covers
 every window with no per-app hook and nothing grabbing your input.
 
 Turn it on under Ryoku Settings > Desktop > Sounds > Key sounds. The package is
-`ryoku-keysounds`; the plugin loads as `keysounds.so`. On niri, which has no
-plugins, the same feature comes from the optional `ryoku-keysounds-niri` engine
-under Ryoku Settings > Desktop > Sounds.
+`ryoku-keysounds`; the plugin loads as `keysounds.so`. On niri and Umbriel,
+which have no plugins, the same feature comes from the optional
+`ryoku-keysounds-niri` engine under Ryoku Settings > Desktop > Sounds.
 
 ## Settings
 
@@ -26,9 +26,9 @@ Every shipped profile is a recording of the real switch, cut from the
 MIT-licensed [Mechvibes](https://github.com/hainguyents13/mechvibes) packs at
 build time (`ryoku/keysounds/profiles.txt` maps each to its pack; the licence
 ships beside the samples). The samples are their own package,
-`ryoku-keysounds-profiles`, shared with niri's key-sounds daemon; this plugin
-depends on it and reads the profiles from `/usr/share/ryoku/keysounds`. Named
-for the switch, nothing more:
+`ryoku-keysounds-profiles`, shared with the standalone key-sounds daemon; this
+plugin depends on it and reads the profiles from `/usr/share/ryoku/keysounds`.
+Named for the switch, nothing more:
 
 | Profile | Switch | Character |
 |---|---|---|

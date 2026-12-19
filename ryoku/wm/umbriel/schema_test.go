@@ -4,6 +4,8 @@ import (
 	"bufio"
 	"bytes"
 	"encoding/json"
+	"os"
+	"path/filepath"
 	"sort"
 	"strings"
 	"testing"
@@ -59,6 +61,9 @@ func TestSchemaRowsUseUmbrielDomain(t *testing.T) {
 			t.Fatal(err)
 		}
 		key, _ := row["key"].(string)
+		if key == "" && row["ctl"] == "install" {
+			continue
+		}
 		if !strings.HasPrefix(key, "wm.umbriel.") {
 			t.Fatalf("schema key %q is not in the Umbriel domain", key)
 		}
@@ -83,6 +88,9 @@ func TestSchemaRowsMatchDefaultsLeaves(t *testing.T) {
 		}
 		key, _ := row["key"].(string)
 		rowKeys[key] = true
+		if key == "" {
+			continue
+		}
 		// Curve and window-style leaves are deliberately unseeded: a seeded
 		// default there shadows the neutral wobble/style writers in stores
 		// the daemon already seeded. Absence inherits the global curve.
@@ -102,6 +110,50 @@ func TestSchemaRowsMatchDefaultsLeaves(t *testing.T) {
 	sort.Strings(missing)
 	if len(missing) > 0 {
 		t.Errorf("defaults leaves without a schema row: %s", strings.Join(missing, ", "))
+	}
+}
+
+func TestSchemaListInstalledProfiles(t *testing.T) {
+	data := t.TempDir()
+	t.Setenv("XDG_DATA_HOME", data)
+	if err := os.MkdirAll(filepath.Join(data, "ryoku", "keysounds", "my-pack"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	var buf bytes.Buffer
+	old := stdout
+	stdout = bufio.NewWriter(&buf)
+	defer func() { stdout = old }()
+	if err := runSchema(); err != nil {
+		t.Fatal(err)
+	}
+	stdout.Flush()
+	var rows []map[string]any
+	if err := json.Unmarshal(buf.Bytes(), &rows); err != nil {
+		t.Fatal(err)
+	}
+	var opts []string
+	for _, row := range rows {
+		if row["key"] == profileRowKey {
+			raw, _ := json.Marshal(row["opts"])
+			if err := json.Unmarshal(raw, &opts); err != nil {
+				t.Fatal(err)
+			}
+		}
+	}
+	if len(opts) == 0 {
+		t.Fatalf("no %s row in the schema", profileRowKey)
+	}
+	seen := map[string]bool{}
+	for _, name := range opts {
+		if seen[name] {
+			t.Errorf("profile %q listed twice in %v", name, opts)
+		}
+		seen[name] = true
+	}
+	for _, want := range []string{"my-pack", "cherry-mx-brown"} {
+		if !seen[want] {
+			t.Errorf("profile %q missing from %v", want, opts)
+		}
 	}
 }
 

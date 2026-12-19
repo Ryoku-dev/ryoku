@@ -55,7 +55,7 @@ func runApply(args []string) error {
 	if err := writeOverlayKdl("rebinds.kdl", []byte(binds)); err != nil {
 		return err
 	}
-	if err := writeKeysounds(s.Niri.Keysounds); err != nil {
+	if err := wm.WriteKeysoundsConf(s.Niri.Keysounds); err != nil {
 		return err
 	}
 	wm.PublishGreeterNumlock(s.Input.NumlockByDefault)

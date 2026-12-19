@@ -89,10 +89,15 @@ func runApply(args []string) error {
 		return err
 	}
 	settingsBody, settingsUnhonored, mapped := renderSettings(store)
+	keysounds, keysoundsUnhonored, keysoundsMapped := keysoundsSettings(store)
+	for k := range keysoundsMapped {
+		mapped[k] = true
+	}
 	rebinds, disabled, customs, malformed := storeBinds(store)
 	bindsTable, bindUnhonored := renderBinds(rebinds, disabled, customs, storeNumberRow(store))
 	bindUnhonored = append(malformed, bindUnhonored...)
 	unhonored := append(settingsUnhonored, bindUnhonored...)
+	unhonored = append(unhonored, keysoundsUnhonored...)
 	unhonored = append(unhonored, unconsumedLeaves(store, mapped)...)
 	report := wm.ApplyReport{
 		Provider:  "umbriel",
@@ -101,6 +106,9 @@ func runApply(args []string) error {
 	if !preview {
 		report.Written, err = writeGenerated(settingsBody, bindsTable, seed)
 		if err != nil {
+			return err
+		}
+		if err := wm.WriteKeysoundsConf(keysounds); err != nil {
 			return err
 		}
 		numlock, _ := storeGet(store, "desktop.input.numlockByDefault")

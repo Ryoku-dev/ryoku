@@ -155,12 +155,13 @@ The samples and the importer are their own package, `ryoku-keysounds-profiles`,
 installed under `/usr/share/ryoku/keysounds/`; the plugin package
 (`ryoku-keysounds`) ships only the `.so` and its rebuild source under
 `/usr/share/ryoku/hypr-plugins/keysounds/`, and depends on the profiles. niri
-has no plugin system, so it reuses the same samples through
+and Umbriel have no plugin system, so they reuse the same samples through
 `ryoku/keysounds/main.rs`: a small standalone engine (evdev in, libcanberra
-out, no crates) that the niri provider writes its settings for, shipped as the
+out, no crates) that their providers write settings for, shipped as the
 package `ryoku-keysounds-niri`. Both read the one copy of the samples on disk.
-The Hyprland package arrives with the Hyprland desktop; niri installs its
-engine on demand from Ryoku Settings > Desktop > Sounds.
+The Hyprland package arrives with the Hyprland desktop; niri and Umbriel install
+their engine on demand from Ryoku Settings > Desktop > Sounds, and it stays off
+until enabled there.
 
 The plugin looks for a profile in the user's `~/.local/share/ryoku/keysounds/`,
 then beside its own `.so` (where a local build lays it), then the packaged
