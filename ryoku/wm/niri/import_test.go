@@ -1,6 +1,7 @@
 package main
 
 import (
+	"os"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -47,6 +48,7 @@ func TestParseKDLRejectsMalformedInput(t *testing.T) {
 }
 
 func TestScanNiriImportRichTree(t *testing.T) {
+	t.Setenv("XDG_CONFIG_HOME", t.TempDir())
 	scan, err := scanNiriImport(filepath.Join("testdata", "rich"))
 	if err != nil {
 		t.Fatal(err)
@@ -107,6 +109,48 @@ func TestScanNiriImportRichTree(t *testing.T) {
 	}
 	if got := importSliceLen(scan.Patch, "desktop", "autostart"); got != 2 {
 		t.Fatalf("autostart rows = %d", got)
+	}
+}
+
+// The shipped niri autostart is Ryoku's own session plumbing, not user data.
+// An import must leave its spawns out of desktop.autostart: on another
+// compositor they would start helpers the provider already ships, including
+// the niri key-sound daemon whose conf no Hyprland switch writes. The user's
+// own spawns must still be imported.
+func TestScanNiriImportSkipsShippedAutostart(t *testing.T) {
+	shipped, err := os.ReadFile(filepath.Join("..", "..", "niri", "autostart.kdl"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	configHome := t.TempDir()
+	t.Setenv("XDG_CONFIG_HOME", configHome)
+	if err := os.MkdirAll(filepath.Join(configHome, "niri"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(configHome, "niri", "autostart.kdl"), shipped, 0o644); err != nil {
+		t.Fatal(err)
+	}
+	source := t.TempDir()
+	if err := os.WriteFile(filepath.Join(source, "autostart.kdl"), shipped, 0o644); err != nil {
+		t.Fatal(err)
+	}
+	entry := "include \"autostart.kdl\"\nspawn-at-startup \"my-app\" \"--flag\"\nspawn-sh-at-startup \"echo hello\"\n"
+	if err := os.WriteFile(filepath.Join(source, "config.kdl"), []byte(entry), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	scan, err := scanNiriImport(source)
+	if err != nil {
+		t.Fatal(err)
+	}
+	rows, _ := importValue(scan.Patch, "desktop", "autostart").([]any)
+	var commands []string
+	for _, row := range rows {
+		entry, _ := row.(map[string]any)
+		cmd, _ := entry["command"].(string)
+		commands = append(commands, cmd)
+	}
+	if len(commands) != 2 || commands[0] != "my-app --flag" || commands[1] != "echo hello" {
+		t.Fatalf("autostart = %q, want only the user's own spawns", commands)
 	}
 }
 

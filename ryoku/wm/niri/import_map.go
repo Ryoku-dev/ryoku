@@ -10,17 +10,18 @@ import (
 )
 
 type niriImportMapper struct {
-	desktop  map[string]any
-	niri     map[string]any
-	items    []niriImportItem
-	losses   []niriImportLoss
-	binds    []niriImportBind
-	conflict []niriImportConflict
-	preserve []string
+	desktop          map[string]any
+	niri             map[string]any
+	items            []niriImportItem
+	losses           []niriImportLoss
+	binds            []niriImportBind
+	conflict         []niriImportConflict
+	preserve         []string
+	shippedAutostart map[string]bool
 }
 
 func mapNiriImport(nodes []*kdlNode) niriImportScan {
-	m := &niriImportMapper{desktop: map[string]any{}, niri: map[string]any{}}
+	m := &niriImportMapper{desktop: map[string]any{}, niri: map[string]any{}, shippedAutostart: niriImportShippedAutostart()}
 	for _, node := range nodes {
 		m.mapTop(node)
 	}
@@ -411,16 +412,28 @@ func (m *niriImportMapper) mapSpawn(node *kdlNode) {
 		m.keep(node, "exec", "A startup command without arguments cannot be mapped.")
 		return
 	}
-	command := node.Args[0].String()
+	command := spawnCommand(node)
+	// The shipped session helpers are Ryoku's own, not user data: niri still
+	// runs them from the shipped include and every other compositor ships its
+	// own, so they must not land in the shared autostart.
+	if m.shippedAutostart[command] {
+		return
+	}
+	appendNested(m.desktop, map[string]any{"command": command}, "autostart")
+	m.item(node, "exec", true)
+}
+
+// spawnCommand is the shell command a spawn node runs, in the form the
+// autostart store keeps.
+func spawnCommand(node *kdlNode) string {
 	if node.Name == "spawn-at-startup" {
 		parts := make([]string, 0, len(node.Args))
 		for _, arg := range node.Args {
 			parts = append(parts, shellQuote(arg.String()))
 		}
-		command = strings.Join(parts, " ")
+		return strings.Join(parts, " ")
 	}
-	appendNested(m.desktop, map[string]any{"command": command}, "autostart")
-	m.item(node, "exec", true)
+	return node.Args[0].String()
 }
 
 func (m *niriImportMapper) mapCursor(node *kdlNode) {

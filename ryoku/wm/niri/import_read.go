@@ -120,6 +120,28 @@ func scanNiriImport(source string) (niriImportScan, error) {
 	return scan, nil
 }
 
+// niriImportShippedAutostart indexes the commands of the deployed shipped
+// autostart.kdl, the file the update owns, so an import can leave Ryoku's own
+// session helpers out of desktop.autostart. Missing or unreadable, there is
+// nothing to skip.
+func niriImportShippedAutostart() map[string]bool {
+	set := map[string]bool{}
+	body, err := os.ReadFile(filepath.Join(niriConfigDir(), "autostart.kdl"))
+	if err != nil {
+		return set
+	}
+	nodes, err := parseKDL("autostart.kdl", string(body))
+	if err != nil {
+		return set
+	}
+	for _, node := range nodes {
+		if (node.Name == "spawn-at-startup" || node.Name == "spawn-sh-at-startup") && len(node.Args) > 0 {
+			set[spawnCommand(node)] = true
+		}
+	}
+	return set
+}
+
 func findNiriImportEntry(source string) (entry, root string, err error) {
 	abs, err := filepath.Abs(source)
 	if err != nil {

@@ -392,3 +392,23 @@ func TestApplyUnloadsAPluginTurnedOff(t *testing.T) {
 		t.Fatalf("keysounds turned off but not unloaded: %v", unloaded)
 	}
 }
+
+// An import of a niri config can leave niri's key-sound daemon line in the
+// shared autostart. Hyprland plays key sounds through its own plugin, whose
+// switch never writes the daemon's conf, so settings.lua must not start the
+// daemon and must keep the user's own entries.
+func TestGenStartHookSkipsNiriKeysoundsDaemon(t *testing.T) {
+	o := defaultOverrides()
+	o.Autostart = []Autostart{
+		{Command: "command -v ryoku-keysounds >/dev/null 2>&1 && ! pgrep -x ryoku-keysounds >/dev/null 2>&1 && ryoku-keysounds"},
+		{Command: "ryoku-keysounds"},
+		{Command: "kitty"},
+	}
+	lua := genLua(o, false)
+	if strings.Contains(lua, "ryoku-keysounds") {
+		t.Fatalf("settings.lua starts the niri key-sound daemon:\n%s", lua)
+	}
+	if !strings.Contains(lua, `hl.exec_cmd("kitty")`) {
+		t.Fatalf("the user's own autostart entry was lost:\n%s", lua)
+	}
+}

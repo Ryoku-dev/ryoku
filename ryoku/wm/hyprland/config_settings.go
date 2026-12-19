@@ -595,12 +595,27 @@ func genStartHook(o Overrides) string {
 		if strings.TrimSpace(a.Command) == "" {
 			continue
 		}
+		if startsKeysoundsDaemon(a.Command) {
+			continue
+		}
 		lines = append(lines, fmt.Sprintf("  hl.exec_cmd(%s)", luaStr(a.Command)))
 	}
 	if len(lines) == 0 {
 		return ""
 	}
 	return "hl.on(\"hyprland.start\", function()\n" + strings.Join(lines, "\n") + "\nend)\n"
+}
+
+// startsKeysoundsDaemon reports whether an autostart command runs the niri
+// key-sound daemon, bare or behind the shipped guard line. An import of a
+// niri config can leave that line in the shared autostart; Hyprland plays key
+// sounds through its own plugin, and the daemon reads a conf the plugin's
+// switch never writes, so it must not start here.
+func startsKeysoundsDaemon(command string) bool {
+	cmd := strings.TrimSpace(command)
+	return cmd == "ryoku-keysounds" ||
+		strings.HasPrefix(cmd, "ryoku-keysounds ") ||
+		strings.HasSuffix(cmd, "&& ryoku-keysounds")
 }
 
 // fullConfigLua sets every appearance/input leaf explicitly (not only diffs) so
