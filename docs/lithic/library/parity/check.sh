@@ -7,7 +7,7 @@ set -euo pipefail
 here=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
 library=$(dirname "$here")
 js=${LITHIC_JS:-node}
-qml=${LITHIC_QML:-qml6}
+qml=${LITHIC_QML:-$(qmake6 -query QT_HOST_BINS)/qml}
 edition=$(sed -n 's/^ID=//p' /etc/os-release 2>/dev/null | tr -d '"')
 work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
