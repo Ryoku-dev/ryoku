@@ -14,6 +14,9 @@ POLLS="$WORK/polls"
 BUSY="$WORK/busy"
 STATE="$WORK/state/bluetooth-power"
 SHOW_FAILS="$WORK/show-fails"
+DEVICE="$WORK/device"
+TRUSTED="$WORK/trusted"
+CONNECT_FAILS="$WORK/connect-fails"
 
 cat >"$WORK/bin/rfkill" <<'EOF'
 #!/usr/bin/env bash
@@ -69,6 +72,34 @@ case ${1:-} in
     if IFS= read -r state <"$RYOKU_TEST_LIVE"; then :; fi
     [[ $state == on ]] && printf 'Powered: yes\n' || printf 'Powered: no\n'
     ;;
+  devices)
+    state=disconnected
+    if IFS= read -r state <"$RYOKU_TEST_DEVICE"; then :; fi
+    if [[ ${2:-} == Connected && $state == connected ]]; then
+      printf 'Device %s Test Headset\n' "$RYOKU_TEST_DEVICE_ADDR"
+    fi
+    ;;
+  info)
+    trusted=no
+    if IFS= read -r trusted <"$RYOKU_TEST_TRUSTED"; then :; fi
+    state=disconnected
+    if IFS= read -r state <"$RYOKU_TEST_DEVICE"; then :; fi
+    printf '\tTrusted: %s\n' "$trusted"
+    if [[ $state == connected ]]; then
+      printf '\tConnected: yes\n'
+    else
+      printf '\tConnected: no\n'
+    fi
+    ;;
+  connect)
+    fails=0
+    if IFS= read -r fails <"$RYOKU_TEST_CONNECT_FAILS"; then :; fi
+    if ((fails > 0)); then
+      printf '%s\n' "$((fails - 1))" >"$RYOKU_TEST_CONNECT_FAILS"
+      exit 1
+    fi
+    printf 'connected\n' >"$RYOKU_TEST_DEVICE"
+    ;;
 esac
 EOF
 cat >"$WORK/bin/systemctl" <<'EOF'
@@ -76,12 +107,14 @@ cat >"$WORK/bin/systemctl" <<'EOF'
 set -eu
 printf 'systemctl %s\n' "$*" >>"$RYOKU_TEST_LOG"
 printf '%s\n' "${RYOKU_TEST_AUTOENABLE:-on}" >"$RYOKU_TEST_LIVE"
+printf 'disconnected\n' >"$RYOKU_TEST_DEVICE"
 EOF
 cat >"$WORK/bin/sv" <<'EOF'
 #!/usr/bin/env bash
 set -eu
 printf 'sv %s\n' "$*" >>"$RYOKU_TEST_LOG"
 printf 'on\n' >"$RYOKU_TEST_LIVE"
+printf 'disconnected\n' >"$RYOKU_TEST_DEVICE"
 EOF
 cat >"$WORK/bin/timeout" <<'EOF'
 #!/usr/bin/env bash
@@ -102,8 +135,19 @@ export RYOKU_TEST_SHOW_FAILS="$SHOW_FAILS"
 export RYOKU_TEST_RFKILL_UNBLOCK_STATUS=0
 export RYOKU_BLUETOOTH_STATE_FILE="$STATE"
 export RYOKU_BLUETOOTH_POWER_BIN="$POWER"
+export RYOKU_TEST_DEVICE="$DEVICE"
+export RYOKU_TEST_TRUSTED="$TRUSTED"
+export RYOKU_TEST_DEVICE_ADDR='AA:BB:CC:DD:EE:FF'
+export RYOKU_TEST_CONNECT_FAILS="$CONNECT_FAILS"
+# Run the reconnect job inline and without its settle delay so the suite stays
+# fast and deterministic; the detached path is exercised separately below.
+export RYOKU_BLUETOOTH_RECONNECT_SYNC=1
+export RYOKU_BLUETOOTH_RECONNECT_DELAY=0
 export XDG_RUNTIME_DIR="$WORK/runtime"
 mkdir -p "$XDG_RUNTIME_DIR"
+printf 'disconnected\n' >"$DEVICE"
+printf 'yes\n' >"$TRUSTED"
+printf '0\n' >"$CONNECT_FAILS"
 
 assert_eq() {
   local want=$1 got=$2 label=$3
@@ -118,8 +162,13 @@ reset_commands() {
   printf '0\n' >"$POLLS"
   printf '0\n' >"$BUSY"
   printf '0\n' >"$SHOW_FAILS"
+  printf 'disconnected\n' >"$DEVICE"
+  printf 'yes\n' >"$TRUSTED"
+  printf '0\n' >"$CONNECT_FAILS"
   rm -f "$XDG_RUNTIME_DIR/ryoku-bluetooth-reset.done"
 }
+
+# --- power persistence baseline ---
 
 # No saved choice is a fresh install, which deliberately defaults to on.
 printf 'off\n' >"$LIVE"
@@ -160,7 +209,7 @@ assert_eq $'bluetoothctl list\nbluetoothctl power off\nbluetoothctl show\nblueto
 reset_commands
 "$RESET"
 assert_eq off "$(<"$LIVE")" 'off after systemd login reset'
-assert_eq $'systemctl restart bluetooth.service\nbluetoothctl list\nbluetoothctl power off\nbluetoothctl show' \
+assert_eq $'bluetoothctl devices Connected\nsystemctl restart bluetooth.service\nbluetoothctl list\nbluetoothctl power off\nbluetoothctl show' \
   "$(<"$LOG")" 'systemd reset command sequence'
 
 # Void has no systemd-rfkill boot restore, so its login reset applies the same
@@ -168,7 +217,7 @@ assert_eq $'systemctl restart bluetooth.service\nbluetoothctl list\nbluetoothctl
 reset_commands
 RYOKU_SYSTEMD_RUNTIME="$WORK/no-systemd" "$RESET"
 assert_eq off "$(<"$LIVE")" 'off after runit login reset'
-assert_eq $'sv restart bluetoothd\nbluetoothctl list\nbluetoothctl power off\nbluetoothctl show' \
+assert_eq $'bluetoothctl devices Connected\nsv restart bluetoothd\nbluetoothctl list\nbluetoothctl power off\nbluetoothctl show' \
   "$(<"$LOG")" 'runit reset command sequence'
 
 # Every update restarts the session target and reruns the reset. Only the
@@ -182,7 +231,7 @@ assert_eq '' "$(<"$LOG")" 'a later reset in the same login leaves bluetoothd alo
 # behaviour instead of marking root's.
 reset_commands
 env -u XDG_RUNTIME_DIR RYOKU_SYSTEMD_RUNTIME="$WORK/no-systemd" "$RESET"
-assert_eq 'sv restart bluetoothd' "$(head -n1 "$LOG")" 'reset without a runtime dir still restarts'
+assert_eq 'sv restart bluetoothd' "$(grep '^sv restart' "$LOG")" 'reset without a runtime dir still restarts'
 
 # The login reset races bluetoothd: the controller registers a beat after the
 # restart and AutoEnable is still powering it on, so power off first finds no
@@ -192,7 +241,7 @@ reset_commands
 printf '1\n' >"$BUSY"
 "$RESET" || { printf 'FAIL: login reset failed on a late, busy controller\n' >&2; exit 1; }
 assert_eq off "$(<"$LIVE")" 'off after a late, busy controller'
-assert_eq $'systemctl restart bluetooth.service\nbluetoothctl list\nbluetoothctl list\nbluetoothctl power off\nbluetoothctl list\nbluetoothctl power off\nbluetoothctl show' \
+assert_eq $'bluetoothctl devices Connected\nsystemctl restart bluetooth.service\nbluetoothctl list\nbluetoothctl list\nbluetoothctl power off\nbluetoothctl list\nbluetoothctl power off\nbluetoothctl show' \
   "$(<"$LOG")" 'late, busy controller command sequence'
 export RYOKU_TEST_APPEAR_AFTER=1
 
@@ -225,14 +274,14 @@ printf '2\n' >"$BUSY"
 RYOKU_TEST_AUTOENABLE=off "$RESET" || { printf 'FAIL: login reset failed on a busy power-on\n' >&2; exit 1; }
 assert_eq on "$(<"$LIVE")" 'on after a busy power-on'
 assert_eq on "$(<"$STATE")" 'saved on choice survives a busy power-on'
-assert_eq $'systemctl restart bluetooth.service\nrfkill unblock bluetooth\nbluetoothctl list\nbluetoothctl power on\nbluetoothctl show\nbluetoothctl list\nbluetoothctl power on\nbluetoothctl show\nbluetoothctl list\nbluetoothctl power on' \
+assert_eq $'bluetoothctl devices Connected\nsystemctl restart bluetooth.service\nrfkill unblock bluetooth\nbluetoothctl list\nbluetoothctl power on\nbluetoothctl show\nbluetoothctl list\nbluetoothctl power on\nbluetoothctl show\nbluetoothctl list\nbluetoothctl power on' \
   "$(<"$LOG")" 'busy power-on command sequence'
 
 # A Busy answer while AutoEnable has already powered the radio is not a failure.
 reset_commands
 printf '1\n' >"$BUSY"
 "$RESET" || { printf 'FAIL: login reset failed on a radio AutoEnable already powered\n' >&2; exit 1; }
-assert_eq $'systemctl restart bluetooth.service\nrfkill unblock bluetooth\nbluetoothctl list\nbluetoothctl power on\nbluetoothctl show' \
+assert_eq $'bluetoothctl devices Connected\nsystemctl restart bluetooth.service\nrfkill unblock bluetooth\nbluetoothctl list\nbluetoothctl power on\nbluetoothctl show' \
   "$(<"$LOG")" 'busy but powered command sequence'
 
 # A slow controller registers well after the restart; the saved on choice
@@ -264,5 +313,66 @@ sleep 0.3
 wait "$reset_pid" || { printf 'FAIL: login reset failed after a newer off\n' >&2; exit 1; }
 assert_eq off "$(<"$LIVE")" 'off chosen during a login power-on stays off'
 assert_eq off "$(<"$STATE")" 'off choice saved during a login power-on'
+
+# --- #1179 reconnect regression ---
+# A device that was connected and trusted before the login restart must be
+# reconnected after the radio is restored, and only when the saved choice is on.
+
+# Connected + trusted + saved on: the reset reconnects it after power restore.
+"$POWER" on
+reset_commands
+printf 'connected\n' >"$DEVICE"
+printf 'yes\n' >"$TRUSTED"
+"$RESET"
+assert_eq connected "$(<"$DEVICE")" 'trusted device reconnected after the login reset'
+assert_eq $'bluetoothctl devices Connected\nbluetoothctl info AA:BB:CC:DD:EE:FF\nsystemctl restart bluetooth.service\nrfkill unblock bluetooth\nbluetoothctl list\nbluetoothctl power on\nbluetoothctl connect AA:BB:CC:DD:EE:FF' \
+  "$(<"$LOG")" 'reconnect follows the restart and power restore'
+
+# A failed first connect is retried once, then left alone.
+"$POWER" on
+reset_commands
+printf 'connected\n' >"$DEVICE"
+printf 'yes\n' >"$TRUSTED"
+printf '1\n' >"$CONNECT_FAILS"
+"$RESET"
+assert_eq connected "$(<"$DEVICE")" 'reconnect retries once'
+assert_eq 2 "$(grep -c 'bluetoothctl connect' "$LOG")" 'one retry on a failed connect'
+
+# Saved off: the device is left disconnected, no connect is issued.
+"$POWER" off
+reset_commands
+printf 'connected\n' >"$DEVICE"
+printf 'yes\n' >"$TRUSTED"
+"$RESET"
+assert_eq disconnected "$(<"$DEVICE")" 'saved off leaves the device disconnected'
+assert_eq '' "$(grep 'bluetoothctl connect' "$LOG" || :)" 'no reconnect when the saved choice is off'
+
+# Untrusted: the device is not reconnected even with the radio on.
+"$POWER" on
+reset_commands
+printf 'connected\n' >"$DEVICE"
+printf 'no\n' >"$TRUSTED"
+"$RESET"
+assert_eq disconnected "$(<"$DEVICE")" 'untrusted device left disconnected'
+assert_eq '' "$(grep 'bluetoothctl connect' "$LOG" || :)" 'no reconnect for an untrusted device'
+
+# A second reset in the same login (marker present) does nothing at all.
+: >"$LOG"
+printf 'connected\n' >"$DEVICE"
+"$RESET"
+assert_eq '' "$(<"$LOG")" 'a later reset in the same login does not reconnect'
+assert_eq connected "$(<"$DEVICE")" 'a later reset leaves the device as it was'
+
+# The detached path (runit, no systemd scope) still reconnects in the background.
+"$POWER" on
+reset_commands
+printf 'connected\n' >"$DEVICE"
+printf 'yes\n' >"$TRUSTED"
+RYOKU_BLUETOOTH_RECONNECT_SYNC='' RYOKU_SYSTEMD_RUNTIME="$WORK/no-systemd" "$RESET"
+deadline=$((SECONDS + 5))
+while [[ $(<"$DEVICE") != connected ]] && ((SECONDS < deadline)); do
+  sleep 0.1
+done
+assert_eq connected "$(<"$DEVICE")" 'detached reconnect runs in the background'
 
 printf 'bluetooth power persistence checks passed\n'

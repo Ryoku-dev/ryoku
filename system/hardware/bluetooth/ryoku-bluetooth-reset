@@ -6,11 +6,43 @@ power_helper="${RYOKU_BLUETOOTH_POWER_BIN:-ryoku-bluetooth-power}"
 restart_status=0
 restore_status=0
 
+# The login restart drops every connected device (#1179). Bring back the ones
+# that were connected and trusted, once the radio is restored, in the background
+# so the unit's TimeoutStartSec does not cut the reconnect short.
+reconnect_devices() {
+  # WirePlumber needs a beat to re-register its media endpoints with the new
+  # bluetoothd, or the link can come up without A2DP.
+  sleep "${RYOKU_BLUETOOTH_RECONNECT_DELAY:-3}"
+  local addr
+  for addr in "$@"; do
+    timeout 15 bluetoothctl connect "$addr" ||
+      timeout 15 bluetoothctl connect "$addr" || :
+  done
+}
+
+# Internal: the detached job re-execs this script to reconnect, nothing else.
+if [[ ${1:-} == reconnect ]]; then
+  shift
+  reconnect_devices "$@"
+  exit 0
+fi
+
 # Once per login: updates restart the session and rerun this, and restarting
 # bluetoothd then drops every connected device. Runit runs it as root, so with
 # no user runtime dir it restarts as before rather than mark root's.
 marker=${XDG_RUNTIME_DIR:+$XDG_RUNTIME_DIR/ryoku-bluetooth-reset.done}
 [[ -n $marker && -e $marker ]] && exit 0
+
+# Record what the restart is about to drop, so it can be brought back below.
+# Trusted is the filter: a device the user untrusted is left alone.
+reconnect=()
+while read -r _ addr _; do
+  [[ -n $addr ]] || continue
+  if bluetoothctl info "$addr" 2>/dev/null |
+    command grep -q '^[[:space:]]*Trusted:[[:space:]]*yes'; then
+    reconnect+=("$addr")
+  fi
+done < <(bluetoothctl devices Connected 2>/dev/null)
 
 if [[ -d $systemd_runtime ]]; then
   systemctl restart bluetooth.service || restart_status=$?
@@ -26,4 +58,21 @@ if ((restart_status != 0)); then
   exit "$restart_status"
 fi
 [[ -n $marker ]] && : >"$marker"
+
+if ((restore_status == 0)) && ((${#reconnect[@]})) &&
+  [[ $("$power_helper" state) == on ]]; then
+  if [[ -n ${RYOKU_BLUETOOTH_RECONNECT_SYNC:-} ]]; then
+    reconnect_devices "${reconnect[@]}"
+  elif [[ -d $systemd_runtime ]] && command -v systemd-run >/dev/null 2>&1; then
+    # A oneshot unit's cgroup is killed when it exits, so the reconnect runs
+    # as its own transient user service to outlive this script.
+    if ! systemd-run --user --quiet --collect "$0" reconnect "${reconnect[@]}"; then
+      reconnect_devices "${reconnect[@]}" &
+      disown
+    fi
+  else
+    reconnect_devices "${reconnect[@]}" &
+    disown
+  fi
+fi
 exit "$restore_status"
