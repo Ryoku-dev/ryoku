@@ -39,20 +39,75 @@ func pactlSinkInputs() []sinkInput {
 	return got
 }
 
-// pactlSinkIndex maps a sink name to its numeric index, since sink-inputs report
-// the index while the default sink is reported by name.
-func pactlSinkIndex(name string) string {
+// pactlSinks maps each sink's numeric index to its name, since sink-inputs
+// report the index while the default sink and PipeWire links use names.
+func pactlSinks() map[string]string {
 	out, err := exec.Command("pactl", "list", "short", "sinks").Output()
 	if err != nil {
-		return ""
+		return nil
 	}
+	got := map[string]string{}
 	for _, line := range strings.Split(strings.TrimSpace(string(out)), "\n") {
 		f := strings.Fields(line)
-		if len(f) >= 2 && f[1] == name {
-			return f[0]
+		if len(f) >= 2 {
+			got[f[0]] = f[1]
 		}
 	}
-	return ""
+	return got
+}
+
+// pwLinkNodes reads `pw-link -l` once into a node-level graph: an unindented
+// line names a port, the "|->" lines under it name the ports it feeds, and a
+// node is a port name without its channel suffix. Nil when pw-link is absent
+// or fails, so callers fall back to judging by sink alone.
+func pwLinkNodes() map[string][]string {
+	out, err := exec.Command("pw-link", "-l").Output()
+	if err != nil {
+		return nil
+	}
+	node := func(port string) string {
+		if i := strings.LastIndex(port, ":"); i >= 0 {
+			return port[:i]
+		}
+		return port
+	}
+	graph := map[string][]string{}
+	var cur string
+	for _, line := range strings.Split(string(out), "\n") {
+		t := strings.TrimSpace(line)
+		switch {
+		case strings.HasPrefix(t, "|->"):
+			if cur != "" {
+				from := node(cur)
+				graph[from] = append(graph[from], node(strings.TrimSpace(t[3:])))
+			}
+		case t == "" || strings.HasPrefix(t, "|<-"):
+		default:
+			cur = t
+		}
+	}
+	return graph
+}
+
+// sinkReaches reports whether audio fed into node from arrives at node to
+// through the link graph. The visited set keeps cycles finite.
+func sinkReaches(graph map[string][]string, from, to string) bool {
+	seen := map[string]bool{from: true}
+	queue := []string{from}
+	for len(queue) > 0 {
+		n := queue[0]
+		queue = queue[1:]
+		if n == to {
+			return true
+		}
+		for _, next := range graph[n] {
+			if !seen[next] {
+				seen[next] = true
+				queue = append(queue, next)
+			}
+		}
+	}
+	return false
 }
 
 func reconcileAudioRouting(checkOnly bool) recResult {
@@ -67,7 +122,13 @@ func reconcileAudioRouting(checkOnly bool) recResult {
 	if def == "" {
 		return okRes(i18n.T("no default sink set"))
 	}
-	idx := pactlSinkIndex(def)
+	sinks := pactlSinks()
+	idx := ""
+	for i, name := range sinks {
+		if name == def {
+			idx = i
+		}
+	}
 	if idx == "" {
 		return okRes(i18n.T("default sink %s not listed"), def)
 	}
@@ -77,8 +138,20 @@ func reconcileAudioRouting(checkOnly bool) recResult {
 		return okRes(i18n.T("nothing playing"))
 	}
 	var stranded []string
+	var links map[string][]string
+	loaded := false
 	for _, in := range inputs {
 		if in.sink == idx {
+			return okRes(i18n.T("playback is on the default sink"))
+		}
+		// Effects sinks like Easy Effects take a stream on a virtual sink and
+		// link its audio back into the default sink, possibly through filter
+		// nodes. That sound is on the default already, and moving the stream
+		// would only fight the effect, which links it straight back.
+		if !loaded {
+			links, loaded = pwLinkNodes(), true
+		}
+		if links != nil && sinkReaches(links, sinks[in.sink], def) {
 			return okRes(i18n.T("playback is on the default sink"))
 		}
 		stranded = append(stranded, in.id)
