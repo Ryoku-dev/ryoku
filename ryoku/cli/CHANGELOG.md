@@ -1,6 +1,10 @@
 # Ryoku CLI Changelog
 
 ## Unreleased
+- **`ryoku doctor` checks every Material Symbols cut.** It looked only for
+  Rounded, so a box missing Sharp passed while Lithic showed icon names instead
+  of icons. It now requires Rounded, Sharp and Outlined, the cuts the styles
+  draw with.
 - **`ryoku doctor` clears wrong Wi-Fi band locks.** While the Wi-Fi backend is
   iwd, it removes the band lock the shell used to save on joined networks, which
   could keep a 5 GHz network on 2.4 GHz or make a join fail.

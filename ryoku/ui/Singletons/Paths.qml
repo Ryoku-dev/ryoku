@@ -43,6 +43,11 @@ Singleton {
         return paths.videosDir + "/Recordings";
     }
 
+    // A path as people read it, with ~ for home, so a long one fits its field.
+    function tilde(p: string): string {
+        return paths.home.length > 0 && p.indexOf(paths.home + "/") === 0 ? "~" + p.slice(paths.home.length) : p;
+    }
+
     // The Screen capture page's `directory` key; empty means "wherever the default
     // says", so a user who never touches it keeps following XDG_VIDEOS_DIR.
     property string configuredDir: ""

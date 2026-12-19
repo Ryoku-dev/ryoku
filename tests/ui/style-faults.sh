@@ -3,6 +3,9 @@
 # In a wide and a narrow window. style-faults.sh [style...] checks only those;
 # STYLE_FAULTS_WIDTH=1000 checks one width, STYLE_FAULTS_LOG=<path> keeps the logs.
 set -euo pipefail
+# The probes report through console.log, which is debug output; Fedora's
+# qtlogging.ini turns all debug output off, so every probe looked silent there.
+export QT_LOGGING_RULES="qml.debug=true${QT_LOGGING_RULES:+;$QT_LOGGING_RULES}"
 
 here="$(cd "$(dirname "$0")" && pwd)"
 repo="$here/../.."
@@ -11,6 +14,7 @@ trap 'rm -rf "$work"' EXIT
 styles=("$@")
 ((${#styles[@]})) || styles=(lithic material adwaita fluent)
 read -ra widths <<<"${STYLE_FAULTS_WIDTH:-1280 680}"
+qml="$(qmake6 -query QT_HOST_BINS)/qml"
 
 mkdir -p "$work/Ryoku" "$work/bin" "$work/qml"
 ln -s "$repo/ryoku/ui" "$work/Ryoku/Ui"
@@ -39,7 +43,7 @@ check() {
         timeout 150 qs -p "$work/hub/style-faults-probe.qml" >"$run/log" 2>&1 || true
 }
 
-QT_QPA_PLATFORM=offscreen QT_FORCE_STDERR_LOGGING=1 timeout 30 qml6 "$here/style-faults-check.qml" >"$work/check.log" 2>&1 || true
+QT_QPA_PLATFORM=offscreen QT_FORCE_STDERR_LOGGING=1 timeout 30 "$qml" "$here/style-faults-check.qml" >"$work/check.log" 2>&1 || true
 if ! grep -q STYLE-FAULTS-CHECK-PASS "$work/check.log"; then
     echo "style-faults: the checker fails its own check"
     cat "$work/check.log"

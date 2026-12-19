@@ -6,6 +6,9 @@
 # RYOKU_TEST_QML_PLUGINS names a plugin build to load instead of the installed one,
 # for a change that adds to the plugin and its QML together.
 set -euo pipefail
+# The probes report through console.log, which is debug output; Fedora's
+# qtlogging.ini turns all debug output off, so every probe looked silent there.
+export QT_LOGGING_RULES="qml.debug=true${QT_LOGGING_RULES:+;$QT_LOGGING_RULES}"
 
 here="$(cd "$(dirname "$0")" && pwd)"
 repo="$(cd "$here/../.." && pwd)"

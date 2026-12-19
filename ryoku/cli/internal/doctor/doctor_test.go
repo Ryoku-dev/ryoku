@@ -3450,3 +3450,16 @@ func TestVoidReportSaysUnreadableOnlyForSupervisedSystemServices(t *testing.T) {
 		t.Fatalf("systemd report missing %q", want)
 	}
 }
+
+func TestMissingIconFamiliesNamesEveryAbsentCut(t *testing.T) {
+	onlyRounded := "Noto Sans,Noto Sans Regular\nMaterial Symbols Rounded\n"
+	got := missingIconFamilies(onlyRounded)
+	want := []string{"Material Symbols Sharp", "Material Symbols Outlined"}
+	if !reflect.DeepEqual(got, want) {
+		t.Fatalf("missing = %v, want %v", got, want)
+	}
+	all := "Material Symbols Sharp\nMaterial Symbols Outlined\nMaterial Symbols Rounded,Material Symbols Rounded Light\n"
+	if got := missingIconFamilies(all); len(got) != 0 {
+		t.Fatalf("missing = %v, want none", got)
+	}
+}

@@ -70,11 +70,12 @@ After displayed copy changes, regenerate translations by dispatching the
   `RYOKU_KEYRING_INTEROP`) and calls `useLiveSession(t)` after the check.
 - QML: `qmllint` when available. After a change to the parts library or
   Settings, `tests/ui/style-faults.sh` draws every Settings page in the four
-  styles and fails on words that overlap, spill or leave their shape.
+  styles and fails on words that overlap, spill or leave their shape (it needs
+  `qmake6`, to find Qt's `qml` runner).
   `tests/ui/shell-style-faults.sh` does the same for the shell's own panels (it
   needs `weston`); `SHELL_STYLE_ONLY=osd,sidebar` draws only those.
   `tests/ui/qml-loads.sh` compiles every QML file of the shell and Settings, opened
-  or not: run it after changing a part others use, and give it the store's folder to
+  or not (it needs `weston` too): run it after changing a part others use, and give it the store's folder to
   check the store shells too.
 - Test behavior, not just that it parses. Exercise the actual change on the
   running system.
