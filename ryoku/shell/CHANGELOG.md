@@ -135,6 +135,8 @@
 - Bluetooth headsets follow the volume step and playback state. Scans keep the
   selected device in view, and a reconnect keeps mouse button mappings.
 - External displays remember brightness, and night light retries a slow login.
+- The Orpheus bar no longer flickers when a card, the launcher or its settings
+  open while no music is playing.
 - Shell tools take separate locks for each user. The lock screen runs in its
   own session scope when available.
 - Kit scores typing by word and restarts a timed test with Enter. Screenshot
