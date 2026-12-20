@@ -12,14 +12,16 @@ import { setTimeout as sleep } from "node:timers/promises";
 import electron from "electron";
 
 const app = join(import.meta.dirname, "..");
-const headless = ["--ozone-platform=headless", "--ozone-override-screen-size=1600,1000"];
+// no GPU: its process outlives the app and would write driver caches into the deleted root
+const headless = ["--ozone-platform=headless", "--ozone-override-screen-size=1600,1000", "--disable-gpu"];
 const hasHub = (() => { try { execFileSync("ryoku-hub", ["studio", "help"]); return true; } catch { return false; } })();
 
 async function root(t) {
   const dir = await mkdtemp(join(tmpdir(), "card-studio-ui-"));
-  t.after(() => rm(dir, { recursive: true, force: true, maxRetries: 3 }));
+  // Electron's helper processes can still write for a moment after the app has exited
+  t.after(() => sleep(500).then(() => rm(dir, { recursive: true, force: true, maxRetries: 3 })));
   const env = { ...process.env, HOME: dir, XDG_CONFIG_HOME: join(dir, "config"), XDG_DATA_HOME: join(dir, "data"),
-    XDG_STATE_HOME: join(dir, "state"), XDG_CACHE_HOME: join(dir, "cache"), XDG_RUNTIME_DIR: join(dir, "run") };
+    XDG_STATE_HOME: join(dir, "state"), XDG_CACHE_HOME: join(dir, "cache"), XDG_RUNTIME_DIR: join(dir, "run"), TMPDIR: dir };
   delete env.ELECTRON_RUN_AS_NODE;
   await mkdir(env.XDG_RUNTIME_DIR, { mode: 0o700 });
   const hub = (...args) => JSON.parse(execFileSync("ryoku-hub", ["studio", ...args], { env, encoding: "utf8" }));

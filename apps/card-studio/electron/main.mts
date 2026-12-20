@@ -2,7 +2,7 @@
 // change and the shell bus for `ryoku-shell studio open`. `--job <json>` runs headless instead
 // and exits with the job's answer.
 import { app, BrowserWindow, dialog, session, type Event } from "electron";
-import { mkdtempSync, rmSync } from "node:fs";
+import { mkdirSync, readdirSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { startBus } from "./bus.mts";
@@ -36,11 +36,20 @@ const job = jobArg(process.argv);
 if (job !== undefined) runHeadless(job);
 else runApp();
 
+// Chromium writes to its folder while it shuts down, so a job cannot remove its own: each job
+// removes those of jobs whose process is gone.
 function runHeadless(text: string): void {
-  const state = mkdtempSync(join(tmpdir(), "card-studio-job-"));
+  const alive = (pid: number) => {
+    try { return process.kill(pid, 0); } catch (error) { return (error as NodeJS.ErrnoException).code === "EPERM"; }
+  };
+  for (const name of readdirSync(tmpdir())) {
+    const pid = Number(/^card-studio-job-(\d+)$/.exec(name)?.[1]);
+    if (pid && pid !== process.pid && !alive(pid)) rmSync(join(tmpdir(), name), { recursive: true, force: true });
+  }
+  const state = join(tmpdir(), `card-studio-job-${process.pid}`);
+  mkdirSync(state, { mode: 0o700 });
   app.setPath("userData", state);
   app.on("window-all-closed", () => undefined);
-  app.on("quit", () => rmSync(state, { recursive: true, force: true }));
   const finish = (code: number, answer: unknown) => {
     process.stdout.write(JSON.stringify(answer) + "\n");
     app.exit(code);
