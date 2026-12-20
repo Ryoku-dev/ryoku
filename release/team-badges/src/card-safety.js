@@ -1,3 +1,4 @@
+import { purgeScenes } from './scene-storage.js';
 import { CARD_ID, InputError, cardId, digest, unbase64 } from './codec.js';
 import { canonical, fail, fields, hex, text } from './inspection-protocol.js';
 import { eraseRecord, putErased, readCard, reconcileIndex, storedRecord } from './storage.js';
@@ -172,6 +173,7 @@ async function retireSnapshot(queue, id, snapshot) {
     if (!(await readCard(await queue.env.BUCKET.get(`cards/${id}.json`))).erased) return;
   }
   if (pictureKey) await queue.env.BUCKET.delete(pictureKey);
+  await purgeScenes(queue.env, id);
   await reconcileIndex(queue.env, [id], now, { tombstones: { [id]: updated } });
 }
 // A device erasing its card takes every design submitted for it too, from any account: the

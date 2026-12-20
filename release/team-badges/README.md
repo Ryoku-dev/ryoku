@@ -150,6 +150,43 @@ Content-Length: 57
 
 It answers `{"active":true,"role":"<role>","login":"<github login>"}` when a verified, unrevoked badge in the memoized inventory names that device key (role is `tester`, `contributor`, `nixos`, `core` or `founder`; a machine with several active badges answers with the highest role), otherwise `{"active":false}`, always `Cache-Control: no-store`. A revocation through this isolate counts at once, through another within the 30-second memo. A missing or wrong token or audience is 401, compared in constant time before the body is read; an unset bridge token or audience is 503. The Content-Type must be exactly `application/json` (415 otherwise) with an explicit `Content-Length`. A body that is not exactly one `device` key holding canonical, padded standard base64 of 32 bytes is 400. The route is `cards.ryoku.dev` and loopback only (404 on `team.ryoku.dev`) and skips the per-address rate limits, because every Account lookup leaves from the same few addresses; the token gates it instead.
 
+## Playable editions
+
+Hub can opt in to hosting a playable print when sharing a PNG or GIF. The sticker identifies
+one edition. Anyone with that sticker can retrieve its unreviewed copy for 30 days from the
+signed timestamp, even without an account. Keep private art out of shared prints. There is
+no listing or lookup by card alone. Sharing an edition grants no role, approval, live card
+or automatic updates. A reader with no network or an expired link can keep the picture.
+
+Use `PUT /v1/scenes/<cardId>/<edition>` on the cards host. The path uses 16 and 24 lowercase
+hex digits respectively. Send the full playable PNG as `application/octet-stream` with
+`Content-Length` up to 8 MiB. Hub emits 8-bit non-interlaced RGB or RGBA at most 4096 pixels
+per side and 8,388,608 pixels total. The gate checks the PNG signature, header and chunk
+layout (IHDR, IDAT, IEND). Only the reader decodes the pixels and validates the scene.
+
+* `X-Ryoku-Device` carries the 32-byte Ed25519 public key that derives the card ID.
+* `X-Ryoku-Time` is decimal Unix seconds, within five minutes of the gate's clock.
+* `X-Ryoku-Signature` signs `ryoku-scene-share-v1`, a NUL, then the UTF-8 values
+  `cardId`, `edition`, timestamp and lowercase SHA-256 hex of the PNG joined by single
+  newlines without a trailing newline. The key and signature use padded standard base64.
+
+An active team badge for this exact key is sufficient. Otherwise the authenticated Account
+bridge must confirm a linked device, current consent and paid Ember via `scene-share`.
+Creator alone does not qualify. Bridge failures stop only uploads that depend on it.
+Success returns 201 and `{"id","edition","sha"}`. An identical retry returns 200 without
+extending expiry. A different print under the same active edition returns 409. A card
+can hold 12 active editions, with a 429 for further editions. Existing rate limits apply.
+
+`GET` on that exact path returns a no-store binary attachment with the three original
+signature headers. Readers must verify the signature, sticker and payload before playback.
+Erasing a card removes its editions. Revoking a badge removes editions authorized by that
+badge. R2 stores conditional slots under `scene-shares/<cardId>/`. Expired editions are
+unavailable immediately and the daily cleanup reclaims storage in batches.
+
+For a deployment check without sharing a real card, send an empty unauthenticated PUT to
+`/v1/scenes/0000000000000000/000000000000000000000000` as `application/octet-stream`.
+Expect 400 `Invalid scene timestamp` and 404 on GET. This check writes no object.
+
 ## Live cards
 
 A classic (`"v":2`) record that carries `device`, the base64 Ed25519 public key of the machine, needs no badge: it is accepted when the key derives the card id and signs the record. A record without `device` (older clients) still needs an active badge for its id, and a device record may not name a key other than the one an active badge already holds for that id. Device records stay live when a badge is revoked; only team status goes away. Styled `"v":3` and worded `"v":4` records always need the badge, see below.

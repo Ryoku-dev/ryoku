@@ -99,10 +99,10 @@ export class Bucket {
   }
   async head(key) { return this.data.has(key) ? { key, ...this.metadata.get(key) } : null; }
   async delete(keys) { for (const key of [keys].flat()) { this.data.delete(key); this.metadata.delete(key); } }
-  async list({ prefix, cursor }) {
+  async list({ prefix, cursor, include }) {
     const matches = [...this.data.keys()].filter(key => key.startsWith(prefix)).sort();
     const start = Number(cursor || 0), end = start + 2;
-    return { objects: matches.slice(start, end).map(key => ({ key })), truncated: end < matches.length, cursor: end < matches.length ? String(end) : undefined };
+    return { objects: matches.slice(start, end).map(key => ({ key, ...(include?.includes('customMetadata') ? this.metadata.get(key) : {}) })), truncated: end < matches.length, cursor: end < matches.length ? String(end) : undefined };
   }
 }
 // each route on the hostname that serves it in production

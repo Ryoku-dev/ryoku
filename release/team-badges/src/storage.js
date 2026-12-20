@@ -1,3 +1,4 @@
+import { purgeScenes } from './scene-storage.js';
 import { InputError, verifyCode } from './codec.js';
 
 const ATTEMPTS = 8;
@@ -55,6 +56,7 @@ export async function eraseRecord(env, id, now) {
       if (!await putErased(env, id, stored?.etag, pictureKey, updated, now)) continue;
     }
     if (pictureKey) await env.BUCKET.delete(pictureKey);
+    await purgeScenes(env, id);
     await reconcileIndex(env, [id], now, { tombstones: { [id]: updated } });
     return;
   }

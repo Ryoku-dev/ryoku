@@ -5,6 +5,8 @@ import { animatedPayload, authorizeAnimatedRecord, storeAnimatedRecord } from '.
 import { assertCardWriteAllowed, cardContentWithdrawn, eraseCardDesigns } from './card-safety.js';
 import { servedOn } from './hosts.js';
 import { assertAccountBridge, badgeHolder } from './badge-holder.js';
+import { getScene, putScene } from './scene-share.js';
+import { expireScenes, purgeScenes } from './scene-storage.js';
 export { InspectionQueue } from './inspection-queue.js';
 
 const TEXT_CAP = 2400; // At most 600 characters, including Unicode whitespace.
@@ -315,6 +317,9 @@ async function route(request, env, ctx) {
   const batch = method === 'POST' && path === '/v1/cards/batch';
   // a batch takes its read limit once it knows whether a holder spent an early refresh on it
   if (!batch && await limited(request, method === 'GET' || method === 'HEAD' ? env.READ_LIMITER : env.WRITE_LIMITER)) return refused(false);
+  const scene = /^\/v1\/scenes\/([0-9a-f]{16})\/([0-9a-f]{24})$/.exec(path);
+  if (scene && method === 'PUT') return putScene(request, env, scene[1], scene[2], seconds(), bodyBytes, inventory);
+  if (scene && method === 'GET') return getScene(env, scene[1], scene[2], seconds());
   if (inspectionPath(path)) return inspectionRoute(request, env);
   if (batch) return pullCards(request, env);
   if (method === 'GET' && path === '/v1/list') return cachedResponse(request, ctx, async () => {
@@ -337,7 +342,10 @@ async function route(request, env, ctx) {
       await env.BUCKET.put(`revoked/${revoke.id}.txt`, revoke.code);
     }
     await refreshInventory(env, request);
-    if (badge) await withdrawStyles(env, await inventory(env), [badge.cardId], seconds());
+    if (badge) {
+      await purgeScenes(env, badge.cardId, badge.id);
+      await withdrawStyles(env, await inventory(env), [badge.cardId], seconds());
+    }
     return json({ id: revoke.id });
   }
   // Card records and pictures are read fresh: an edge copy outlived a change in every data
@@ -416,5 +424,6 @@ export default {
     // read fresh: a revocation stored without the route still takes its styled record down
     const data = await loadInventory(env);
     await withdrawStyles(env, data, data.badges.map(b => b.cardId), now);
+    await expireScenes(env, now);
   },
 };

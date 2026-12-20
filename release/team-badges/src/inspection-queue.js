@@ -1,3 +1,4 @@
+import { cardEligibility } from './card-eligibility.js';
 import { InputError, base64, unbase64, digest, verifyCode } from './codec.js';
 import { objects } from './storage.js';
 import { LIMITS, STAFF_ACTOR, fail, fields, text, hex, submission, certificate, approval, staffDecision, canonical } from './inspection-protocol.js';
@@ -453,14 +454,7 @@ export class InspectionQueue {
     if (p.v !== 3 || p.jobId !== job.id || p.accountId !== job.accountId || p.cardId !== job.manifest.cardId || p.canonicalSha !== job.outputs.canonical.sha || p.posterSha !== job.outputs.poster.sha || p.previewSha !== job.outputs.preview.sha || p.certificateSha !== certified.sha || job.certificateSha !== certified.sha || job.outputs.poster.type !== 'image/png') fail('Publication provenance mismatch', 403);
     // Badge entitlement replaces only Creator billing, never the Account binding
     // or current consent. In particular, policy_required must fail for badge holders.
-    const env = this.env;
-    if (!env.ACCOUNTS_URL || !env.CARD_GATE_TOKEN || env.CARD_GATE_TOKEN.length < 32 || !env.CARD_GATE_AUDIENCE || [env.INSPECTOR_WORKER_TOKEN, env.MIKA_REVIEW_TOKEN, env.OWNER_REVIEW_TOKEN, env.STAFF_REVIEW_TOKEN, env.DESIGN_SIGNER_TOKEN].includes(env.CARD_GATE_TOKEN)) fail('Eligibility authority unavailable', 503);
-    const origin = new URL(env.ACCOUNTS_URL);
-    if (origin.protocol !== 'https:' || origin.pathname !== '/' || origin.search || origin.username || origin.password) fail('Invalid eligibility authority', 503);
-    const response = await fetch(new URL('/internal/cards/eligibility', origin), { method: 'POST', redirect: 'manual', signal: AbortSignal.timeout(10000), headers: { Authorization: `Bearer ${env.CARD_GATE_TOKEN}`, 'X-Ryoku-Audience': env.CARD_GATE_AUDIENCE, 'Content-Type': 'application/json' }, body: JSON.stringify({ cardId: job.manifest.cardId, action: 'animated-share' }) });
-    if (!response.ok) fail('Current Account binding required', response.status === 403 ? 403 : 503);
-    const raw = await response.text(); if (raw.length > 4096) fail('Invalid eligibility response', 503);
-    let identity; try { identity = JSON.parse(raw); } catch { fail('Invalid eligibility response', 503); }
+    const identity = await cardEligibility(this.env, job.manifest.cardId, 'animated-share');
     if (identity.accountId !== job.accountId || identity.cardId !== job.manifest.cardId || !['creator', 'creator_required'].includes(identity.reason) || typeof identity.active !== 'boolean' || (identity.active && identity.reason !== 'creator')) fail('Current Account binding and consent required', 403);
     if (!identity.active && !await this.badge(job.manifest)) fail('Active Creator or verified badge required', 403);
     // a withdrawal may finish while a public read waits for the Account service
