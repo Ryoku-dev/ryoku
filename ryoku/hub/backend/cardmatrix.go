@@ -15,6 +15,7 @@ import (
 // authenticates the payload. No QR or general-purpose barcode parser runs.
 const (
 	matrixField    = 52
+	matrixSeal     = 14
 	matrixSide     = matrixField + 6 // dark locator, quiet band, timing marks
 	matrixParity   = 26
 	matrixBlock    = matrixField * matrixField / 16
@@ -61,7 +62,7 @@ func matrixDecode(code []byte) ([]byte, error) {
 		}
 	}
 	n := int(binary.BigEndian.Uint16(frame[:]))
-	if n < len(playableMagic) || n > matrixCapacity || string(frame[2:2+len(playableMagic)]) != playableMagic || !bytes.Equal(frame[2+n:], make([]byte, matrixCapacity-n)) {
+	if n < len(playableMagic) || n > matrixCapacity || !hasPlayableMagic(frame[2:2+n]) || !bytes.Equal(frame[2+n:], make([]byte, matrixCapacity-n)) {
 		return nil, errScenePrint
 	}
 	return frame[2 : 2+n], nil
@@ -73,6 +74,29 @@ func matrixMask(i int) bool {
 	return (uint32(i)*0x9e3779b9^uint32(i*i)*0x85ebca6b)>>31 != 0
 }
 
+// The v2 seal displaces 14 × 14 modules. Route those bits into four
+// 49-cell strips beside the field, preserving both parity blocks intact.
+func matrixCell(i int, inlay bool) (int, int) {
+	const inset = (matrixField - matrixSeal) / 2
+	const strip = matrixSeal * matrixSeal / 4
+	x, y := i%matrixField, i/matrixField
+	if !inlay || x < inset || x >= inset+matrixSeal || y < inset || y >= inset+matrixSeal {
+		return x, y
+	}
+	n := (y-inset)*matrixSeal + x - inset
+	t := 1 + n%strip
+	switch n / strip {
+	case 0:
+		return t, -2
+	case 1:
+		return matrixField, t
+	case 2:
+		return matrixField - 1 - t, matrixField + 1
+	default:
+		return -1, matrixField - 1 - t
+	}
+}
+
 func matrixStyle(scene studioScene) studioSticker {
 	s := scene.Sticker
 	if s.Color == "" && scene.Preset == "dragon" {
@@ -82,7 +106,7 @@ func matrixStyle(scene studioScene) studioSticker {
 }
 
 func paintMatrix(img *image.NRGBA, payload []byte, sticker studioSticker) error {
-	if img == nil || len(payload) > matrixCapacity || !bytes.HasPrefix(payload, []byte(playableMagic)) || validateSticker(sticker) != nil {
+	if img == nil || len(payload) > matrixCapacity || !hasPlayableMagic(payload) || validateSticker(sticker) != nil {
 		return errScenePrint
 	}
 	b := img.Bounds()
@@ -94,8 +118,8 @@ func paintMatrix(img *image.NRGBA, payload []byte, sticker studioSticker) error 
 		pitch = 4
 	}
 	unit := max(2, int(math.Round(float64(b.Dx()*pitch)/cardW)))
-	w, h := (matrixSide+2)*unit, (matrixSide+8)*unit
-	if b.Dx() < w || b.Dy() < h {
+	w := (matrixSide + 2) * unit
+	if min(b.Dx(), b.Dy()) < w {
 		return errScenePrint
 	}
 	x, y := sticker.X, sticker.Y
@@ -103,7 +127,7 @@ func paintMatrix(img *image.NRGBA, payload []byte, sticker studioSticker) error 
 		x, y = .965, .975
 	}
 	left := b.Min.X + int(math.Round(float64(b.Dx()-w)*x))
-	top := b.Min.Y + int(math.Round(float64(b.Dy()-h)*y)) + 6*unit
+	top := b.Min.Y + int(math.Round(float64(b.Dy()-w)*y))
 	plain := sticker.Finish == "plain"
 	white := color.NRGBA{255, 255, 255, 255}
 	dark, light := color.NRGBA{A: 255}, white
@@ -127,7 +151,6 @@ func paintMatrix(img *image.NRGBA, payload []byte, sticker studioSticker) error 
 	fill(1, 1, matrixSide, matrixSide, dark)
 	if plain {
 		fill(2, 2, matrixSide-2, matrixSide-2, light)
-		fill(4, 4, matrixField, matrixField, dark)
 	} else {
 		matrixBezel(img, left, top, w, unit, dark, light)
 	}
@@ -144,11 +167,15 @@ func paintMatrix(img *image.NRGBA, payload []byte, sticker studioSticker) error 
 		fill(4+i, y, 1, 1, tick)
 	}
 	code := matrixEncode(payload)
+	inlay := bytes.HasPrefix(payload, []byte(playableMagic))
 	for i := range matrixField * matrixField {
+		x, y := matrixCell(i, inlay)
 		if (code[i/8]&(128>>uint(i%8)) != 0) == matrixMask(i) {
+			if plain {
+				fill(4+x, 4+y, 1, 1, dark)
+			}
 			continue
 		}
-		x, y := i%matrixField, i/matrixField
 		if plain {
 			fill(4+x, 4+y, 1, 1, light)
 			continue
@@ -174,7 +201,9 @@ func paintMatrix(img *image.NRGBA, payload []byte, sticker studioSticker) error 
 			}
 		}
 	}
-	matrixMark(img, left+w/2, top, unit, dark, light)
+	if inlay {
+		matrixMark(img, left+w/2, top+w/2, unit, dark, light)
+	}
 	return nil
 }
 
@@ -207,41 +236,42 @@ func matrixBezel(img *image.NRGBA, left, top, w, unit int, dark, light color.NRG
 	}
 }
 
-// A small-print version of Lithic's two-part RyokuMark, with a
-// supersampled cut stroke so the logo stays crisp at three pixels per unit.
-func matrixMark(img *image.NRGBA, cx, top, u int, ink, paper color.NRGBA) {
+// The cut 力 from RyokuMark, supersampled to keep the two breaks in
+// the strokes legible even in a small GIF.
+func matrixMark(img *image.NRGBA, cx, cy, u int, ink, paper color.NRGBA) {
 	stroke := func(x, y float64) bool {
 		switch {
-		case y >= 9 && y < 14 && (x >= 26-y && x < 51-y*.35 || x >= 53-y*.35 && x < 58-y*.35):
+		case y >= 9 && y < 14.4 && x >= 26-y && x < 53-y*.55:
 			return true
-		case y >= 16 && y < 47 && x >= 41-max(y-36, 0)*.8 && x < 46-max(y-38, 0)*.7:
+		case y >= 15.6 && y < 47.3 && x >= 40.5-max(y-36.5, 0)*.8 && x < 46-max(y-38, 0)*.75:
 			return true
-		case y < 1 || y >= 47 || (y >= 36 && y < 37):
+		case y < 1 || y >= 47.3 || (y >= 37 && y < 38.5):
 			return false
 		}
 		bend := max(y-25, 0)
-		centre := 31.5 - .315*y - .029*bend*bend
-		return math.Abs(x-centre) < 3+.5*min(1, bend/9)-.5*max(y-42, 0)
+		centre := 31.9 - .345*y - .028*bend*bend
+		return math.Abs(x-centre) < 3+min(1, bend/10)-.75*max(y-42, 0)
 	}
-	for y := -6 * u; y < 0; y++ {
-		half := 7*u - max(0, -y-4*u)
+	white := color.NRGBA{255, 255, 255, 255}
+	half := matrixSeal * u / 2
+	for y := -half; y < half; y++ {
 		for x := -half; x < half; x++ {
-			c := ink
-			if y == -6*u || x == -half || x == half-1 {
-				c = paper
-			} else {
-				n := 0
-				for j := range 4 {
-					for k := range 4 {
-						if stroke(28+2.5*(float64(4*x+k)+.5)/float64(u), 24+2.5*(float64(4*(y+3*u)+j)+.5)/float64(u)) {
-							n++
-						}
+			dx, dy := math.Abs(float64(x)+.5), math.Abs(float64(y)+.5)
+			edge := max(dx, dy, dx+dy-4*float64(u)) / float64(u)
+			c := matrixBlend(ink, paper, max(0, 1-math.Abs(edge-5.8)*float64(u)))
+			n, a := 0, 0
+			for j := range 4 {
+				for k := range 4 {
+					s, t := 28+1.5*(float64(4*x+k)+.5)/float64(u), 24+1.5*(float64(4*y+j)+.5)/float64(u)
+					if stroke(s, t) {
+						n++
+					} else if t >= 9 && t < 14.4 && s >= 55-t*.55 && s < 60-t*.55 {
+						a++
 					}
 				}
-				mix := func(a, b uint8) uint8 { return uint8((int(a)*(16-n) + int(b)*n) / 16) }
-				c = color.NRGBA{mix(ink.R, paper.R), mix(ink.G, paper.G), mix(ink.B, paper.B), 255}
 			}
-			img.SetNRGBA(cx+x, top+y, c)
+			c = matrixBlend(c, white, float64(n)/16)
+			img.SetNRGBA(cx+x, cy+y, matrixBlend(c, paper, float64(a)/16))
 		}
 	}
 }
@@ -351,16 +381,22 @@ func readMatrix(img image.Image) ([]byte, error) {
 			if found != nil || topMiss > 7 || bottomMiss > 7 {
 				return nil, errScenePrint
 			}
-			var code [matrixBlock * 2]byte
-			for i := range matrixField * matrixField {
-				if darkAt(3+i%matrixField, 3+i/matrixField) == matrixMask(i) {
-					code[i/8] |= 128 >> uint(i%8)
+			for _, inlay := range []bool{true, false} {
+				var code [matrixBlock * 2]byte
+				for i := range matrixField * matrixField {
+					x, y := matrixCell(i, inlay)
+					if darkAt(3+x, 3+y) == matrixMask(i) {
+						code[i/8] |= 128 >> uint(i%8)
+					}
+				}
+				packet, err := matrixDecode(code[:])
+				if err == nil && bytes.HasPrefix(packet, []byte(playableMagic)) == inlay {
+					found = packet
+					break
 				}
 			}
-			var err error
-			found, err = matrixDecode(code[:])
-			if err != nil {
-				return nil, err
+			if found == nil {
+				return nil, errScenePrint
 			}
 			at = image.Pt(lo, top)
 		}

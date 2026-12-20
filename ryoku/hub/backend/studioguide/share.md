@@ -11,12 +11,15 @@ The image includes your card identity, profile and machine specs.
     ryoku-hub studio render <id> card.png
     ryoku-hub studio render <id> card.gif
 
-Your friend can choose **Paste a card** in Binder. For built-in scenes
-like Moonfang, a readable Ryoku sticker on one frame restores the controls.
-Photo finishes can use a copied frame as their base. For separate artwork,
-depth layers or custom animation, send the original file. If chat changes it, download
-the original and choose **Open a card**. Binder checks the signed scene.
-A copied sticker cannot verify the surrounding chat picture or grant a role.
+Send the original attachment. In Binder, your friend can copy the file
+and choose **Paste a card**, or download it and choose **Open a card**.
+Screenshots, cropped stickers, extracted GIF frames and converted previews
+fail the original-file check. Keep the attachment intact.
+
+Look for the 力 in the middle of the Ryoku sticker on new playable files.
+Binder checks the signature and credits the original display name and
+signing device under the username. An unchanged forward keeps that credit.
+The creator chooses the name. Only a separate team check can verify a pin.
 
 For custom artwork that must survive a chat conversion, Studio offers
 **Advanced → Hosted PNG** and **Hosted GIF**. Confirm first. Hosting

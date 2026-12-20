@@ -134,35 +134,44 @@ Two interleaved Reed–Solomon blocks protect up to 284 bytes in a
 canonical padding. It rejects multiple codes. It has no general QR,
 link or command handler.
 
-The v1 sticker carries the device public key, optional badge ID, card
-code, SHA-256 digest of the canonical scene and public artwork, and an
-optional compact recipe. An Ed25519 signature under
-`ryoku-playable-sticker-v1` covers the packet. Binder verifies the
-signature and the device-derived card ID before interpreting any
-controls. A device can introduce its own key offline. This establishes
-continuity with that key only. It does not certify a real-world identity,
-a team role, the hardware claims or a reviewed publication.
+The current sticker, RYM 2, reserves a 14 × 14 space for the Ryoku 力.
+Four strips along the border carry the displaced bits. The logo adds no
+authority. RYM 1 and 2 both carry the device public key, optional badge ID,
+card code, SHA-256 digest of the canonical scene and public artwork, and
+an optional compact recipe. An Ed25519 signature under
+`ryoku-playable-sticker-v1` covers the packet including its version.
+Binder checks the signature and device-derived card ID before interpreting
+the allowlisted controls. It credits the signed display name and device
+under the username, even when a newer profile has a different name.
 
-Built-in presets use an allowlist of local renderers, enum values and
-bounded controls. A frame copied from chat can restore these from the
-sticker alone. For photo finishes the copied frame supplies unverified
-background pixels. An eight-byte poster identifier separates cards with
-identical settings. Only the full print signature authenticates the image. Slider precision follows the editor steps. Any surrounding
-picture can be substituted in a chat copy. A sticker alone cannot
-authenticate those pixels or issue a pin. Binder rechecks the saved
-packet against the stored settings and art when reopening. Pasting an
-unsigned legacy image cannot replace an active signed sticker edition.
+An offline device can introduce its own key and choose its own name.
+The checks establish continuity with that key. They cannot identify a chat
+sender, distinguish an unchanged forward or certify the name, hardware,
+team role or review status. A team pin requires independent verification.
+A traded print cannot be exported as the recipient's own card in Binder.
 
-The original PNG uses a versioned RYSC 2 lossless print signed over the
-complete decoded pixels. The original GIF contains this PNG in the first
-`RYOKUPNG001` application block immediately after its global color table.
-The exporter signs the SHA-256 hashes of the GIF without the block and of
-the embedded PNG under `ryoku-playable-gif-v1`. The entire file must fit
-the 9 MiB GIF limit. Binder verifies this binding, checks the same sticker
-in both pictures and decodes the embedded PNG through the media worker.
-If a chat conversion discards the block, only a signed compact recipe
-can restore playback. Custom artwork requires the original image or a
-separately authorized hosted edition.
+New imports require the full RYSC 2 signed pixels and authenticated scene.
+RYM 2 PNGs also require a private `ryOK` chunk immediately before IEND.
+It contains an Ed25519 signature under `ryoku-playable-png-v1` over the
+SHA-256 digest of the entire encoded PNG excluding that chunk. A lossless
+screenshot can reproduce the pixels but lacks that file signature.
+The reader checks the fixed chunk size, CRC, final IEND and signature.
+
+The GIF carries a clean RYSC 2 PNG in the first `RYOKUPNG001` application
+block after its global color table. The exporter signs the SHA-256 hashes
+of the GIF without the block and of the embedded PNG under
+`ryoku-playable-gif-v1`. The entire file must fit the 9 MiB GIF limit.
+Binder checks the signatures, the same sticker in both pictures and the
+embedded PNG through the media worker. A single frame cannot be imported.
+
+The original file check runs on open, paste and scan. New shares travel as
+attachments so chat clients can preserve the bytes. Binder saves a clean
+poster and rechecks the signed settings and artwork on reopen. Only the
+local archive may restore a previously collected RYM 1 compact frame.
+Earlier RYM 1 PNGs have only the pixel signature and remain readable with
+their complete signed pixels. Old stickers, Classic and explicit hosted
+editions have their own import rules. An unsigned legacy picture cannot
+replace an active device-signed edition.
 
 The legacy `.ryokucard` and older interactive PNG use RYSC 1. Low
 blue bits carry the card ID, profile, hardware, validated renderer settings

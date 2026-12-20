@@ -47,28 +47,19 @@ func TestPlayableStickerOfflineCopyAndReopen(t *testing.T) {
 	spec.Yaw = -21
 	spec.Sticker.Back = true
 	img := signedSample(t, d, spec, nil, "")
+	path := savePlayablePNG(t, img)
 	packet, err := readMatrix(img)
 	if err != nil {
 		t.Fatal(err)
 	}
 	setCardMachine(t)
-	frame := frameWithPacket(t, packet, spec.Sticker)
-	// The original, one chat frame, and just the sticker work without a
-	// hosted edition, signed-in account, network, or team badge.
-	var original string
-	for i, pic := range []image.Image{frame.SubImage(image.Rect(413, 640, 630, 880)), frame, img, frame} {
-		got, err := addCard(saveScenePicture(t, pic))
+	for range 2 {
+		got, err := addCard(path)
 		if err != nil {
 			t.Fatal(err)
 		}
-		if len(got.Editions) != 0 {
-			t.Fatal("duplicate frames consumed edition slots")
-		}
-		if i == 2 {
-			original = got.PrintRev
-		}
-		if i == 3 && got.PrintRev != original {
-			t.Fatal("pasted frame replaced an intact print")
+		if len(got.Editions) != 0 || got.SceneCreator != d.name {
+			t.Fatal("lost creator or duplicated a forwarded edition")
 		}
 		if !got.SceneSticker || !reflect.DeepEqual(got.Scene, &spec) || got.Name != "moon" || got.Signed || got.Verified || got.ScenePin != nil || got.Badge != nil {
 			t.Fatal("wrong scene or trust level")
@@ -92,9 +83,9 @@ func TestPlayableRejectsLegacyReplacement(t *testing.T) {
 	studioTestHome(t)
 	d := codedDesign{kind: 2, cardID: setCardMachine(t)}
 	spec := testScene()
-	pic := signedSample(t, d, spec, nil, "")
+	path := savePlayablePNG(t, signedSample(t, d, spec, nil, ""))
 	setCardMachine(t)
-	if _, err := addCard(saveScenePicture(t, pic)); err != nil {
+	if _, err := addCard(path); err != nil {
 		t.Fatal(err)
 	}
 	old := testSceneImage()
@@ -107,7 +98,7 @@ func TestPlayableRejectsLegacyReplacement(t *testing.T) {
 	}
 }
 
-func TestPlayableVectorStickerWithoutCapturedFrames(t *testing.T) {
+func TestPreviouslyCollectedVectorStickerReopensOffline(t *testing.T) {
 	studioTestHome(t)
 	d := codedDesign{kind: 2, cardID: setCardMachine(t)}
 	seed, err := badgeExistingDeviceSeed()
@@ -123,11 +114,14 @@ func TestPlayableVectorStickerWithoutCapturedFrames(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		if _, err = addCard(saveScenePicture(t, frameWithPacket(t, packet, spec.Sticker))); err != nil {
-			t.Fatal(err)
+		packet = legacyPacket(packet, seed)
+		frame := frameWithPacket(t, packet, spec.Sticker)
+		if _, err = addCard(saveScenePicture(t, frame)); !errors.Is(err, errOriginalRequired) {
+			t.Fatal("imported a frame as a new card", err)
 		}
-		if list, err := storedCards(); err != nil || len(list) != 1 || !reflect.DeepEqual(list[0].Scene, &spec) {
-			t.Fatal("lost vector loop", err)
+		local, err := readCardImage(nil, frame, true)
+		if err != nil || !reflect.DeepEqual(local.scene, &spec) {
+			t.Fatal("lost saved vector loop", err)
 		}
 	}
 }
@@ -179,24 +173,24 @@ func TestPlayableTamperAndMixedCodesFailClosed(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	setCardMachine(t)
-	reject := func(pic image.Image) {
-		t.Helper()
-		if _, err := importCard(saveScenePicture(t, pic), true); err == nil {
-			t.Fatal("accepted altered card")
-		}
-	}
-	// The image signature covers pixels outside the code and embedded payload.
+	// Exercise the inner pixel and sticker checks even with an authentic
+	// outer file signature. No altered image should reach the Binder.
 	pic.Pix[pic.PixOffset(320, 321)] ^= 8
-	reject(pic)
+	changed := savePlayablePNG(t, pic)
 	pic.Pix[pic.PixOffset(320, 321)] ^= 8
 	pic.Pix[pic.PixOffset(8, 8)] ^= 1
-	reject(pic)
+	damaged := savePlayablePNG(t, pic)
 	mixed := frameWithPacket(t, packet, spec.Sticker)
 	putSticker(t, mixed, image.Pt(35, 50), 3, d)
-	reject(mixed)
+	two := savePlayablePNG(t, mixed)
 	packet[len(packet)-1] ^= 1
-	reject(frameWithPacket(t, packet, spec.Sticker))
+	forged := savePlayablePNG(t, frameWithPacket(t, packet, spec.Sticker))
+	setCardMachine(t)
+	for path, want := range map[string]error{changed: errStickerSignature, damaged: errStickerSignature, two: errMultipleCards, forged: errStickerSignature} {
+		if _, err := importCard(path, true); !errors.Is(err, want) {
+			t.Fatalf("expected %v, got %v", want, err)
+		}
+	}
 	if cards, err := storedCards(); err != nil || len(cards) > 0 {
 		t.Fatal("stored rejected card", err)
 	}
@@ -226,19 +220,21 @@ func TestPlayableBadgeNeedsExactPrintAndTeam(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	path := savePlayablePNG(t, full)
 	setCardMachine(t)
-	for i, pic := range []image.Image{frameWithPacket(t, packet, spec.Sticker), full, frameWithPacket(t, packet, spec.Sticker)} {
-		entry, err := addCard(saveScenePicture(t, pic))
-		if err != nil {
-			t.Fatal(err)
-		}
-		if entry.ScenePin != nil {
-			t.Fatal("sticker issued a team badge")
-		}
-		live := recordEnrichCard(entry, s, s.team())
-		if (live.ScenePin != nil) != (i > 0) {
-			t.Fatal("wrong team attribution for picture", i)
-		}
+	entry, err := addCard(path)
+	if err != nil || entry.ScenePin != nil {
+		t.Fatal("sticker issued a team badge", err)
+	}
+	if live := recordEnrichCard(entry, s, s.team()); live.ScenePin == nil {
+		t.Fatal("lost verified team pin")
+	}
+	if _, err = addCard(saveScenePicture(t, frameWithPacket(t, packet, spec.Sticker))); !errors.Is(err, errOriginalRequired) {
+		t.Fatal("accepted a screenshot of a team card", err)
+	}
+	list, err := storedCards()
+	if err != nil || len(list) != 1 || recordEnrichCard(list[0], s, s.team()).ScenePin == nil {
+		t.Fatal("lost original team pin after rejected paste", err)
 	}
 }
 
@@ -258,7 +254,7 @@ func TestPlayableCustomGIFCompanion(t *testing.T) {
 	}
 	art := encoded.Bytes()
 	full := signedSample(t, d, spec, art, "")
-	path := saveScenePicture(t, full)
+	path := savePlayablePNG(t, full)
 	dir := t.TempDir()
 	for i := range 3 {
 		n := studioNRGBA(testSceneImage())
@@ -287,7 +283,7 @@ func TestPlayableCustomGIFCompanion(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err = openCardImage(nil, frame); !errors.Is(err, errMissingPrint) {
+	if _, err = openCardImage(nil, frame); !errors.Is(err, errOriginalRequired) {
 		t.Fatal("lost artwork must request the original", err)
 	}
 	swapped := signedSample(t, d, spec, nil, "")
@@ -313,9 +309,35 @@ func TestPlayableCustomGIFCompanion(t *testing.T) {
 			t.Fatal("truncated GIF extension", n)
 		}
 	}
+	bin := t.TempDir()
+	t.Setenv("PATH", bin+":"+os.Getenv("PATH"))
+	t.Setenv("CLIP_FILE", filepath.Join(bin, "uri"))
+	if err = os.WriteFile(filepath.Join(bin, "wl-copy"), []byte("#!/bin/sh\n[ \"$2\" = text/uri-list ] && cat > \"$CLIP_FILE\"\n"), 0700); err != nil {
+		t.Fatal(err)
+	}
+	var first string
+	for range 2 {
+		if err = writeMovingImage(dir, 100, "ryoku-card-art", "--copy", "", path); err != nil {
+			t.Fatal(err)
+		}
+		uri, err := os.ReadFile(os.Getenv("CLIP_FILE"))
+		if err != nil {
+			t.Fatal(err)
+		}
+		queued, ok := clipboardFile(string(uri))
+		if !ok || queued == first || filepath.Ext(queued) != ".gif" {
+			t.Fatal("overwrote a queued GIF")
+		}
+		if first == "" {
+			first = queued
+		}
+	}
 	setCardMachine(t)
+	if original, err := addCard(first); err != nil || !original.SceneOriginal {
+		t.Fatal("lost queued GIF", err)
+	}
 	entry, err := addCard(dst)
-	if err != nil || !entry.SceneSticker || entry.SceneArtRev == "" || !reflect.DeepEqual(entry.Scene, &spec) {
+	if err != nil || !entry.SceneSticker || entry.SceneCreator != d.name || entry.SceneArtRev == "" || !reflect.DeepEqual(entry.Scene, &spec) {
 		t.Fatal("lost custom art", err)
 	}
 	if list, err := storedCards(); err != nil || len(list) != 1 || list[0].Scene == nil {
@@ -340,7 +362,7 @@ func TestPlayableIgnoresOrdinaryQR(t *testing.T) {
 	}
 }
 
-func TestPlayablePhotoKeepsFoilOnChatFrame(t *testing.T) {
+func TestPlayablePhotoKeepsFoilOnlyOnOriginal(t *testing.T) {
 	studioTestHome(t)
 	d := codedDesign{kind: 2, cardID: setCardMachine(t)}
 	spec := testScene()
@@ -359,9 +381,16 @@ func TestPlayablePhotoKeepsFoilOnChatFrame(t *testing.T) {
 			t.Fatal(err)
 		}
 		packets = append(packets, packet)
-		copy, err := openCardImage(nil, frameWithPacket(t, packet, spec.Sticker))
-		if err != nil || copy.full || !reflect.DeepEqual(copy.scene, &spec) {
-			t.Fatal("lost foil on a single chat frame", err)
+		raw, err := os.ReadFile(savePlayablePNG(t, full))
+		if err != nil {
+			t.Fatal(err)
+		}
+		got, err := openCardImage(raw, full)
+		if err != nil || !got.full || !reflect.DeepEqual(got.scene, &spec) {
+			t.Fatal("lost foil in original", err)
+		}
+		if _, err := openCardImage(nil, frameWithPacket(t, packet, spec.Sticker)); !errors.Is(err, errOriginalRequired) {
+			t.Fatal("accepted a single chat frame", err)
 		}
 	}
 	if bytes.Equal(packets[0], packets[1]) {

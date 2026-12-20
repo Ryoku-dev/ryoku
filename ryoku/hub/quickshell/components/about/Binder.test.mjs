@@ -109,3 +109,13 @@ test("a shared print can open only its own certificate without switching to clas
     assert.doesNotMatch(source, /Show signed card/);
     assert.match(source, /Show classic card/);
 });
+
+test("a screenshot or preview directs the receiver to the original attachment", () => {
+    const fn = source.match(/^    function refusal\([^]*?^    \}/m)[0];
+    const refusal = vm.runInNewContext("(" + fn + ")", { I18n: { tr: s => s } });
+    const message = refusal("ryoku-hub: This copy is missing the original Ryoku file signature.", 1, "add");
+    assert.match(message, /original PNG or GIF/i);
+    assert.match(message, /screenshot/i);
+    assert.match(message, /Open a card/);
+    assert.match(refusal("not a Ryoku card", 1, "add"), /original/i);
+});

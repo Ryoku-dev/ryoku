@@ -22,8 +22,8 @@ Preserve their current design by creating a project or duplicating its ID.
    the pin. Do not handle device keys or add a role to project data.
 5. Render locally by default. A Free canvas PNG or GIF includes a signed
    Ryoku sticker, personal profile and system specs. Share the original
-   for custom art. For built-in scenes, check that a copied chat frame
-   also restores the controls. Only after the owner approves hosting,
+   file as an attachment. Verify that a chat screenshot and an extracted
+   frame are refused. Only after the owner approves hosting,
    use `ryoku-hub studio render ID card.png --linked` or the same command
    with `card.gif`. Each upload needs an active team badge or a paid Ember
    subscription. Anyone with the image can retrieve its profile, specs
@@ -101,7 +101,8 @@ layer with `path`, `pathTo` and `motion=morph:1:1:0`. For pixel work use
   Use the original lossless PNG on a build with playable cards to test
   interaction. Keep the clean export and the project layout intact.
 * Open an original file in a separate test profile with `ryoku-hub cards add FILE`.
-  Check `sceneSticker` and the expected `scene.preset`. Repeat with
+  Check `sceneSticker`, `sceneOriginal`, the display name in `sceneCreator`
+  and the expected `scene.preset`. Repeat with
   `ryoku-hub cards list`. A sticker alone grants no role. The sender needs
   a verified team badge and the matching print to display `scenePin`. It gives the print
   no review status. Do not collect the owner's own test prints in their

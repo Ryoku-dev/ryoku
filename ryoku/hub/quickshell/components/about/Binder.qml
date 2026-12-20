@@ -188,8 +188,8 @@ Item {
         var e = String(err || "");
         if (/media inspection|media validation|GIF:|WebP:|requires bubblewrap|card media runtime/i.test(e))
             return e;
-        if (/needs the original artwork/i.test(e))
-            return I18n.tr("The chat preview lost the custom artwork. Open the original PNG or GIF to play this card.");
+        if (/missing the original Ryoku file signature|needs the original artwork/i.test(e))
+            return I18n.tr("Screenshots and chat previews lose the file signature. Download the original PNG or GIF, then choose Open a card.");
         if (/failed verification/i.test(e))
             return I18n.tr("Binder could not verify the Ryoku sticker or picture. Ask for the original PNG or GIF.");
         if (/more than one card code/i.test(e))
@@ -201,15 +201,15 @@ Item {
         if (/your own card/i.test(e))
             return I18n.tr("That is your own card; your binder holds your friends'.");
         if (/no picture|clipboard.*empty/i.test(e))
-            return I18n.tr("The clipboard holds no picture. Copy a friend's card picture, then paste it here.");
+            return I18n.tr("Copy a friend’s original card file, then paste it here.");
         if (/older Ryoku/i.test(e))
             return I18n.tr("That card was made by an older Ryoku. Ask your friend to update Ryoku and share their card again.");
         if (/newer Ryoku/i.test(e))
             return I18n.tr("That card was made by a newer Ryoku. Update Ryoku, then add it again.");
         if (/too small to read/i.test(e))
-            return I18n.tr("That copy is too small to read, likely the chat's preview. Open the picture at full size first, or save it and use Open a card.");
+            return I18n.tr("That copy is too small to read. Download the original file, then choose Open a card.");
         if (/card code|not a Ryoku card/i.test(e))
-            return I18n.tr("That card could not be read. Ask for the whole card picture, not a crop or part of a screenshot.");
+            return I18n.tr("That card could not be read. Ask for the original PNG or GIF as a file attachment.");
         if (/no space left/i.test(e))
             return I18n.tr("The disk is full. Free some space, then try again.");
         if (/permission denied|read-only|operation not permitted/i.test(e))
@@ -458,6 +458,29 @@ Item {
             sourceComponent: root.inspecting ? detail : collection
         }
     }
+    // Keep the signing device legible even when a long display name is cut short.
+    component CreatorCredit: Row {
+        id: credit
+        required property var entry
+        required property bool showPrint
+        visible: showPrint && entry?.sceneSticker === true
+        spacing: LithicTokens.space.s2
+        Label {
+            visible: !!credit.entry?.sceneCreator
+            width: Math.min(implicitWidth, Math.max(0, credit.parent.width - device.width - credit.spacing))
+            text: I18n.tr("Original by %1").replace("%1", () => credit.entry?.sceneCreator || "")
+            textFormat: Text.PlainText
+            typeRole: "caption"
+            elide: Text.ElideRight
+        }
+        Label {
+            id: device
+            text: I18n.tr("Device %1").replace("%1", String(credit.entry?.id || "").slice(0, 8))
+            textFormat: Text.PlainText
+            typeRole: "caption"
+            inkRole: "fg2"
+        }
+    }
     Component {
         id: collection
         Item {
@@ -501,7 +524,7 @@ Item {
                 Label { width: parent.width; text: I18n.tr("A place for your friends' cards"); typeRole: "title"; horizontalAlignment: Text.AlignHCenter; wrapMode: Text.Wrap; elide: Text.ElideNone }
                 Label {
                     width: parent.width
-                    text: I18n.tr("Paste a friend’s PNG or GIF to play it here. For custom artwork, open the original file. Older .ryokucard files still work.")
+                    text: I18n.tr("Paste or open a friend’s original PNG or GIF to play it here. Older .ryokucard files still work.")
                     typeRole: "body"
                     inkRole: "fg2"
                     horizontalAlignment: Text.AlignHCenter
@@ -519,7 +542,7 @@ Item {
                 visible: root.entries.length > 0
                 clip: true
                 cellWidth: cardWidth + 48
-                cellHeight: cardWidth * 880 / 630 + 84
+                cellHeight: cardWidth * 880 / 630 + 84 + (root.entries.some(e => e.sceneSticker) ? LithicTokens.space.s5 : 0)
                 model: root.entries
                 boundsBehavior: Flickable.StopAtBounds
                 delegate: Item {
@@ -540,25 +563,33 @@ Item {
                         cardsStoreRoot: root.cardsStoreRoot
                         onChosen: root.show(slot.modelData, false)
                     }
-                    Label {
+                    Column {
                         anchors.top: thumbnail.bottom
                         anchors.topMargin: 14
                         width: parent.width - 16
                         anchors.horizontalCenter: parent.horizontalCenter
-                        text: slot.modelData.name
-                        typeRole: "label"
-                        font.weight: Font.DemiBold
-                        horizontalAlignment: Text.AlignHCenter
-                        elide: Text.ElideRight
-                    }
-                    Label {
-                        anchors.top: thumbnail.bottom
-                        anchors.topMargin: 38
-                        width: parent.width
-                        text: (thumbnail.showPrint && slot.modelData.scene ? "▶  " : "") + slot.rarity.tier.mark + "  " + I18n.tr(slot.rarity.tier.name) + "  ·  " + I18n.tr("%1 pts").replace("%1", slot.rarity.points)
-                        typeRole: "caption"
-                        horizontalAlignment: Text.AlignHCenter
-                        ink: slot.rarity.level >= 2 ? Lithic.gold : Lithic.fg2
+                        spacing: LithicTokens.space.s1
+                        Label {
+                            width: parent.width
+                            text: slot.modelData.name
+                            textFormat: Text.PlainText
+                            typeRole: "label"
+                            font.weight: Font.DemiBold
+                            horizontalAlignment: Text.AlignHCenter
+                            elide: Text.ElideRight
+                        }
+                        CreatorCredit {
+                            anchors.horizontalCenter: parent.horizontalCenter
+                            entry: slot.modelData
+                            showPrint: thumbnail.showPrint
+                        }
+                        Label {
+                            width: parent.width
+                            text: (thumbnail.showPrint && slot.modelData.scene ? "▶  " : "") + slot.rarity.tier.mark + "  " + I18n.tr(slot.rarity.tier.name) + "  ·  " + I18n.tr("%1 pts").replace("%1", slot.rarity.points)
+                            typeRole: "caption"
+                            horizontalAlignment: Text.AlignHCenter
+                            ink: slot.rarity.level >= 2 ? Lithic.gold : Lithic.fg2
+                        }
                     }
                 }
             }
@@ -639,7 +670,15 @@ Item {
                         wrapMode: Text.Wrap
                         elide: Text.ElideNone
                     }
-                    Label { width: parent.width; text: root.selected.name; typeRole: "name"; elide: Text.ElideRight }
+                    Column {
+                        width: parent.width
+                        spacing: LithicTokens.space.s1
+                        Label { width: parent.width; text: root.selected.name; textFormat: Text.PlainText; typeRole: "name"; elide: Text.ElideRight }
+                        CreatorCredit {
+                            entry: root.selected
+                            showPrint: detailRoot.printShown
+                        }
+                    }
                     Label {
                         width: parent.width
                         text: I18n.tr("Traded card · added %1").replace("%1", Qt.formatDate(new Date(root.selected.added), "yyyy-MM-dd"))
@@ -652,9 +691,10 @@ Item {
                         width: parent.width
                         text: !detailRoot.printShown ? root.verification(root.selected)
                             : !root.selected.scene ? I18n.tr("Still picture · The sticker identifies the card. This copy has no interactive scene. The artwork is unverified.")
-                            : root.selected.scenePin ? I18n.tr("Team pin verified for %1. This print is shared directly.").replace("%1", root.selected.scenePin.login)
-                            : root.selected.sceneSigned ? I18n.tr("Shared directly and signed by the card owner’s device.")
-                            : root.selected.sceneSticker ? I18n.tr("Device-signed scene. The chat picture is unverified.")
+                            : root.selected.scenePin ? I18n.tr("Team pin verified for %1.").replace("%1", root.selected.scenePin.login)
+                            : root.selected.sceneSticker && root.selected.sceneOriginal ? I18n.tr("Original file verified at import. The creator chose this display name.")
+                            : root.selected.sceneSigned ? I18n.tr("Signed by the card owner’s device.")
+                            : root.selected.sceneSticker ? I18n.tr("The device signed the scene settings. The picture is unverified.")
                             : I18n.tr("Shared print · The sticker identifies the card. The artwork is unverified.")
                         textFormat: Text.PlainText
                         typeRole: "detail"

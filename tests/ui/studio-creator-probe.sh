@@ -41,5 +41,5 @@ test "$(ryoku-hub studio list | jq length)" -eq 3
 # A second offline profile should get the scene straight from the shared picture.
 env HOME="$work/friend" XDG_DATA_HOME="$work/friend/data" XDG_CONFIG_HOME="$work/friend/config" \
     XDG_STATE_HOME="$work/friend/state" XDG_CACHE_HOME="$work/friend/cache" \
-    ryoku-hub cards add "$XDG_PICTURES_DIR"/*.png | jq -e '.sceneSticker == true and .scene.preset == "dragon" and .scene.sticker.back' >/dev/null
+    ryoku-hub cards add "$XDG_PICTURES_DIR"/*.png | jq -e '.sceneSticker and .sceneOriginal and .sceneCreator == .name and .scene.preset == "dragon" and .scene.sticker.back' >/dev/null
 grep CREATOR-PASS "$work/log"

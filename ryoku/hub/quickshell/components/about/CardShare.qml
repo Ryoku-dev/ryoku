@@ -142,6 +142,7 @@ Item {
             sealed: root.job !== "sync" && !drawnCard.sticker
             // The local encoder places one signed sticker on every chat frame.
             omitExportSticker: root.signsImage(drawnCard)
+            exportLegacySticker: !drawnCard.omitExportSticker
             forceFrontCode: root.linked || root.stickerOnly || !root.still || root.frontCode
         }
     }
@@ -579,8 +580,8 @@ Item {
                 root.message = moving ? I18n.tr("Linked GIF copied. Friends can paste it into Binder to play.")
                                       : I18n.tr("Linked PNG copied. Friends can paste it into Binder to play.");
             else if (root.signedImage && job === "copy")
-                root.message = moving ? I18n.tr("GIF copied. Send the original to keep custom artwork playable.")
-                                      : I18n.tr("PNG copied. Send the original to keep custom artwork playable.");
+                root.message = moving ? I18n.tr("GIF file copied. Send it as an attachment to keep the card playable.")
+                                      : I18n.tr("PNG file copied. Send it as an attachment to keep the card playable.");
             else if (job === "copyFile")
                 root.message = I18n.tr("Playable file copied. Send it as an attachment. Your friend can choose Open a card in Binder.");
             else if (job === "copy")

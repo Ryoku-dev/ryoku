@@ -155,6 +155,8 @@ Item {
     property bool editingPin: false
     property bool previewPin: false
     property bool forceFrontCode: false
+    // A screen capture of a preview or a traded scene must not double as a legacy card.
+    property bool exportLegacySticker: false
     // Signed image exports stamp the same matrix on every frame in the encoder.
     property bool omitExportSticker: false
     readonly property bool placeFront: card.forceFrontCode && !!card.sticker && (card.sticker.back || card.sticker.hidden)

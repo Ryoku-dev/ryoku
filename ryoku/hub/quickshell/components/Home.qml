@@ -701,8 +701,9 @@ Item {
                     kind: "quiet"
                     small: true
                     glyph: homeShare.error !== "" && shareSaid.running ? "error" : root.shareDone ? "check" : "share"
-                    text: topBar.width < 530 ? "" : root.shareDone ? I18n.tr("Copied") : I18n.tr("Share")
-                    accessibleName: I18n.tr("Copy your system card to share it")
+                    text: topBar.width < 530 ? "" : !root.shareDone ? I18n.tr("Share")
+                        : homeShare.signedImage ? I18n.tr("File copied") : I18n.tr("Copied")
+                    accessibleName: root.shareDone ? homeShare.message : I18n.tr("Copy your system card to share it")
                     busy: homeShare.job === "copy"
                     onClicked: {
                         if (homeShare.job !== "")

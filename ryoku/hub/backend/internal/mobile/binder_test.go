@@ -29,6 +29,14 @@ func TestBinderAccess(t *testing.T) {
 	f.expect(401, token, "POST", "binder", "picture")
 }
 
+func TestBinderOriginalRequired(t *testing.T) {
+	for _, reason := range []string{"missing the original Ryoku file signature", "the Ryoku sticker or its original picture failed verification"} {
+		if got := scanMessage(reason); !strings.Contains(got, "original PNG or GIF") {
+			t.Fatal(got)
+		}
+	}
+}
+
 func TestBinderCards(t *testing.T) {
 	f := setup(t)
 	token, _ := f.pair()

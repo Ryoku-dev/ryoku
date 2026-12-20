@@ -230,7 +230,7 @@ Item {
                 Section {
                     title: I18n.tr("Play a card")
                     glyph: "collections_bookmark"
-                    detail: I18n.tr("Paste a card image to play it in Binder. For custom artwork, open the original PNG or GIF. Older .ryokucard files still work.")
+                    detail: I18n.tr("Paste or open the original PNG or GIF to play it in Binder. Older .ryokucard files still work.")
                     Choice {
                         text: I18n.tr("Paste a card")
                         glyph: "content_paste"

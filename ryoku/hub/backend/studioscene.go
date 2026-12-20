@@ -228,7 +228,6 @@ func writeSceneImage(rendered, dst, settings, code, layer string, signed bool) e
 	if !mount {
 		scene.PinAccent = ""
 	}
-	var embedded image.Image
 	if signed {
 		if edition != "" {
 			return errScenePrint
@@ -237,16 +236,19 @@ func writeSceneImage(rendered, dst, settings, code, layer string, signed bool) e
 		if mount {
 			badgeID = badge.ID
 		}
-		embedded, err = signPlayableImage(img, levels, scene, overlay, badgeID)
-	} else {
-		embedded, err = attachScenePrint(img, levels, scene, overlay)
-		if err == nil && (mount || edition != "") {
-			badgeID := ""
-			if mount {
-				badgeID = badge.ID
-			}
-			signScenePrint(embedded, badgeID)
+		embedded, err := signPlayableImage(img, levels, scene, overlay, badgeID)
+		if err != nil {
+			return err
 		}
+		return writePlayablePNG(embedded, dst)
+	}
+	embedded, err := attachScenePrint(img, levels, scene, overlay)
+	if err == nil && (mount || edition != "") {
+		badgeID := ""
+		if mount {
+			badgeID = badge.ID
+		}
+		signScenePrint(embedded, badgeID)
 	}
 	if err != nil {
 		return err

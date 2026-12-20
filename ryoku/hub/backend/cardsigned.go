@@ -12,15 +12,20 @@ import (
 )
 
 const (
-	photoRecipe    = 0x20
-	playableDomain = "ryoku-playable-sticker-v1"
-	playableMagic  = "RYM\x01"
+	photoRecipe         = 0x20
+	playableDomain      = "ryoku-playable-sticker-v1"
+	legacyPlayableMagic = "RYM\x01"
+	playableMagic       = "RYM\x02"
 )
 
 var (
 	errStickerSignature = errors.New("the Ryoku sticker or its original picture failed verification. Ask for the original PNG or GIF")
-	errMissingPrint     = errors.New("this sticker needs the original artwork. Open the original PNG or GIF from the chat")
+	errOriginalRequired = errors.New("This copy is missing the original Ryoku file signature. Ask for the original PNG or GIF as a file.")
 )
+
+func hasPlayableMagic(raw []byte) bool {
+	return bytes.HasPrefix(raw, []byte(playableMagic)) || bytes.HasPrefix(raw, []byte(legacyPlayableMagic))
+}
 
 // The embedded key identifies a device only. Team badges and reviewed designs
 // still require their respective external trust roots. No URLs or instructions
@@ -87,7 +92,7 @@ func stickerPacket(seed []byte, badgeID string, d codedDesign, scene studioScene
 
 func parseStickerPacket(raw []byte) (playableSticker, error) {
 	const header = len(playableMagic) + ed25519.PublicKeySize
-	if len(raw) < header+2+sha256.Size+ed25519.SignatureSize || len(raw) > matrixCapacity || string(raw[:len(playableMagic)]) != playableMagic {
+	if len(raw) < header+2+sha256.Size+ed25519.SignatureSize || len(raw) > matrixCapacity || !hasPlayableMagic(raw) {
 		return playableSticker{}, errStickerSignature
 	}
 	pub := raw[len(playableMagic):header]
@@ -162,7 +167,7 @@ func signPlayableImage(img image.Image, levels [][]int, scene studioScene, art [
 	}
 	scenePinBits(n, signDomain(seed, scenePinDomain, scenePinPayload(n, badgeID)))
 	// Reject ambiguous layouts before the user sends the image.
-	gift, err := openCardImage(nil, n)
+	gift, err := readCardImage(nil, n, true)
 	if err != nil {
 		return nil, err
 	}
@@ -183,10 +188,16 @@ type cardImage struct {
 }
 
 func openCardImage(raw []byte, img image.Image) (cardImage, error) {
+	return readCardImage(raw, img, false)
+}
+
+// Only local render checks and Binder's normalized archive have no original
+// container. Imports (including manual scans) must authenticate the file.
+func readCardImage(raw []byte, img image.Image, local bool) (cardImage, error) {
 	gift := cardImage{img: img}
 	packet, err := readMatrix(img)
 	hasPrint := hasGIFPrint(raw)
-	if errors.Is(err, errNoMatrix) && !hasPrint {
+	if errors.Is(err, errNoMatrix) && !hasPrint && !hasPNGProof(raw) {
 		gift.design, gift.sticker, gift.scene, gift.art, err = readLegacyPrint(img)
 		return gift, err
 	}
@@ -196,6 +207,16 @@ func openCardImage(raw []byte, img image.Image) (cardImage, error) {
 	s, err := parseStickerPacket(packet)
 	if err != nil {
 		return cardImage{}, err
+	}
+	legacy := bytes.HasPrefix(packet, []byte(legacyPlayableMagic))
+	if !local && !hasPrint {
+		if !legacy || hasPNGProof(raw) {
+			if err := verifyPNGProof(raw, s.device); err != nil {
+				return cardImage{}, err
+			}
+		} else if !bytes.HasPrefix(raw, []byte("\x89PNG\r\n\x1a\n")) {
+			return cardImage{}, errOriginalRequired
+		}
 	}
 	if _, _, e := readVisibleCard(img); !errors.Is(e, errNoCardCode) && !errors.Is(e, errSmallCardCode) {
 		return cardImage{}, errMultipleCards
@@ -223,13 +244,10 @@ func openCardImage(raw []byte, img image.Image) (cardImage, error) {
 		return cardImage{}, errStickerSignature
 	}
 	if scene == nil {
-		// A chat copy can supply the photo, never the controls. Recreate
-		// only the settings authorized by the signed sticker.
-		if hasPrint {
-			return cardImage{}, errStickerSignature
-		}
-		if len(s.recipe) == 0 {
-			return cardImage{}, errMissingPrint
+		// A previously collected v1 frame can reopen offline. A sticker on
+		// its own no longer authorizes a new import, even with a valid recipe.
+		if !local || !legacy || len(s.recipe) == 0 {
+			return cardImage{}, errOriginalRequired
 		}
 		spec, err := parseCompactScene(s.recipe)
 		if err != nil {
@@ -267,8 +285,11 @@ func storedStickerMatches(entry binderCard, art []byte) bool {
 		old, ok := previousSticker(filepath.Join(cardsDir(), entry.ID+".png"), entry.PrintRev, entry.StickerProof)
 		return ok && old.full && reflect.DeepEqual(old.scene, entry.Scene) && bytes.Equal(art, old.art)
 	}
-	spec, err := parseCompactScene(s.recipe)
-	return err == nil && reflect.DeepEqual(spec, *entry.Scene)
+	if bytes.HasPrefix(entry.StickerProof, []byte(legacyPlayableMagic)) {
+		spec, err := parseCompactScene(s.recipe)
+		return err == nil && reflect.DeepEqual(spec, *entry.Scene)
+	}
+	return false
 }
 
 func previousSticker(path, rev string, packet []byte) (cardImage, bool) {
@@ -280,6 +301,6 @@ func previousSticker(path, rev string, packet []byte) (cardImage, bool) {
 	if err != nil {
 		return cardImage{}, false
 	}
-	old, err := openCardImage(nil, img)
+	old, err := readCardImage(nil, img, true)
 	return old, err == nil && bytes.Equal(old.packet, packet)
 }

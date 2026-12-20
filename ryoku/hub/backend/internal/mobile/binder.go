@@ -199,6 +199,8 @@ func receiveCard(ctx context.Context, w http.ResponseWriter, r *http.Request, pa
 
 func scanMessage(reason string) string {
 	switch {
+	case strings.Contains(reason, "original Ryoku file signature"), strings.Contains(reason, "Ryoku sticker"):
+		return "Open the original PNG or GIF in Binder. Screenshots and previews can’t verify this card."
 	case strings.Contains(reason, "your own card"):
 		return "That’s your card. Scan a friend’s card instead."
 	case strings.Contains(reason, "owner deleted"):

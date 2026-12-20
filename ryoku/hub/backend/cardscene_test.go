@@ -196,6 +196,15 @@ func TestScenePrintCorruption(t *testing.T) {
 }
 
 func TestScenePrintCopyFile(t *testing.T) {
+	for _, tc := range []struct{ flag, dest, ext string }{
+		{"--scene", "--copy-file", ".ryokucard"},
+		{"--signed-scene", "--copy", ".png"},
+	} {
+		t.Run(tc.ext, func(t *testing.T) { testCopySceneFile(t, tc.flag, tc.dest, tc.ext) })
+	}
+}
+
+func testCopySceneFile(t *testing.T, flag, dest, ext string) {
 	studioTestHome(t)
 	t.Chdir(t.TempDir())
 	id := setCardMachine(t)
@@ -220,7 +229,7 @@ func TestScenePrintCopyFile(t *testing.T) {
 		scene := testScene()
 		scene.Preset = preset
 		settings, _ := json.Marshal(scene)
-		if err := runProfile([]string{"card", "--scene", string(settings), string(code), "-", rendered, "--copy-file"}); err != nil {
+		if err := runProfile([]string{"card", flag, string(settings), string(code), "-", rendered, dest}); err != nil {
 			t.Fatal(err)
 		}
 		uri, err := os.ReadFile(clip)
@@ -228,7 +237,7 @@ func TestScenePrintCopyFile(t *testing.T) {
 			t.Fatal(err)
 		}
 		path, ok := clipboardFile(string(uri))
-		if !ok || filepath.Ext(path) != ".ryokucard" || filepath.Dir(path) != filepath.Join(os.Getenv("XDG_CACHE_HOME"), "ryoku", "card-share") {
+		if !ok || filepath.Ext(path) != ext || filepath.Dir(path) != filepath.Join(os.Getenv("XDG_CACHE_HOME"), "ryoku", "card-share") {
 			t.Fatalf("bad card URI %q", uri)
 		}
 		if st, err := os.Stat(path); err != nil || st.Mode().Perm() != 0600 {
@@ -248,7 +257,7 @@ func TestScenePrintCopyFile(t *testing.T) {
 	setCardMachine(t)
 	for path, preset := range map[string]string{first: "pond", "--clipboard": "city"} {
 		entry, err := addCard(path)
-		if err != nil || entry.Scene == nil || entry.Scene.Preset != preset {
+		if err != nil || entry.Scene == nil || entry.Scene.Preset != preset || entry.SceneOriginal != (ext == ".png") {
 			t.Fatal("lost queued scene", preset, err)
 		}
 	}

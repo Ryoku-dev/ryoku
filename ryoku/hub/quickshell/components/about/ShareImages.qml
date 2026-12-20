@@ -85,7 +85,7 @@ Column {
         wrapMode: Text.Wrap
         elide: Text.ElideNone
         text: root.free
-            ? I18n.tr("Both include your profile and machine specs. Friends can paste a frame with the whole sticker into Binder to play built-in scenes. For custom artwork, send the original file unchanged.")
+            ? I18n.tr("Both files include your profile and machine specs. Send the original as an attachment. Binder checks the file signature and keeps your creator credit when someone forwards it.")
             : I18n.tr("Both include your profile and machine specs. Friends can paste the picture into Binder to collect your classic card.")
     }
     Label {

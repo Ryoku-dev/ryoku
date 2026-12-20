@@ -183,8 +183,8 @@ func TestMovingCardShrinksOnlySignedChatPreview(t *testing.T) {
 	spec := testScene()
 	spec.Sticker.Back = true
 	full := signedSample(t, codedDesign{kind: 2, cardID: owner}, spec, nil, "")
-	signed := saveScenePicture(t, full)
-	original, err := os.ReadFile(signed)
+	signed := savePlayablePNG(t, full)
+	original, err := pngBytes(full)
 	if err != nil {
 		t.Fatal(err)
 	}

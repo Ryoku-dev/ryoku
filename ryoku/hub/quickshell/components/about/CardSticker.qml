@@ -8,6 +8,7 @@ Rectangle {
     id: root
     required property var host
     required property var settings
+    readonly property var levels: host.exportLegacySticker ? host.code?.levels : null
     readonly property int unit: settings.large ? 4 : 3
     readonly property int side: 37 * unit
     readonly property bool orbit: decorated && settings.finish === "orbit"
@@ -42,7 +43,7 @@ Rectangle {
         // native tick levels, high bit first, matching cardsticker.go.
         Repeater {
             model: {
-                var levels = root.host.code ? root.host.code.levels : null;
+                var levels = root.levels;
                 var runs = [];
                 if (!levels || levels.length !== 3)
                     return runs;
@@ -95,20 +96,20 @@ Rectangle {
         }
         fragmentShader: Qt.resolvedUrl("../../shaders/sticker.frag.qsb")
     }
-    // An engraved tab in the decorative band above row 7. Keep the
-    // complete locator and every data cell unobstructed, even at 3 px.
+    // Legacy exports fit the mark above the data. Live cards use a central seal.
     CutRect {
-        visible: root.orbit
+        visible: !root.levels || root.orbit
         anchors.horizontalCenter: parent.horizontalCenter
-        width: 12 * root.unit
-        height: 6 * root.unit
-        cut: 1.4 * root.unit
+        y: root.levels ? 0 : (root.width - height) / 2
+        width: (root.levels ? 12 : 25) * root.unit
+        height: root.levels ? 6 * root.unit : width
+        cut: (root.levels ? 1.4 : 5) * root.unit
         fill: root.backing
         strokeColor: root.lettering
         strokeWidth: 1
         RyokuMark {
             anchors.centerIn: parent
-            width: 5 * root.unit
+            width: (root.levels ? 5 : 16) * root.unit
             height: width
             ink: root.lettering
             accent: root.trim

@@ -115,7 +115,7 @@ func stampMovingFrames(path string, frames [][]byte, w, h int) ([]byte, error) {
 	if err != nil {
 		return nil, err
 	}
-	gift, err := openCardImage(nil, img)
+	gift, err := openCardImage(raw, img)
 	if err != nil {
 		return nil, err
 	}

@@ -62,6 +62,8 @@ type binderCard struct {
 	Scene         *studioScene     `json:"scene,omitempty"`
 	StickerProof  []byte           `json:"stickerProof,omitempty"`
 	SceneSticker  bool             `json:"sceneSticker,omitempty"`
+	SceneOriginal bool             `json:"sceneOriginal,omitempty"`
+	SceneCreator  string           `json:"sceneCreator,omitempty"`
 	SceneSigned   bool             `json:"sceneSigned,omitempty"`
 	ScenePin      *badgeView       `json:"scenePin,omitempty"`
 	SceneArtRev   string           `json:"sceneArtRev,omitempty"`
@@ -114,6 +116,14 @@ func cardPicture(path string) ([]byte, error) {
 	if path != "--clipboard" {
 		return readPictureFile(path)
 	}
+	// A file manager can offer the signed attachment alongside a re-encoded
+	// preview. Only accept one local file, never a network URL.
+	list, err := readLimitedCommand(exec.Command("wl-paste", "--no-newline", "--type", "text/uri-list"), 64<<10)
+	if err == nil {
+		if path, ok := clipboardFile(string(list)); ok {
+			return readPictureFile(path)
+		}
+	}
 	// Prefer the full GIF over an application's flattened PNG preview.
 	for _, kind := range []string{"image/gif", "image/png", "image/jpeg"} {
 		raw, err := readLimitedCommand(exec.Command("wl-paste", "--no-newline", "--type", kind), maxPictureBytes)
@@ -122,13 +132,6 @@ func cardPicture(path string) ([]byte, error) {
 		}
 		if errors.Is(err, errPictureTooLarge) {
 			return nil, err
-		}
-	}
-	// a moving card is copied as its file, since chat apps play only a file they receive
-	list, err := readLimitedCommand(exec.Command("wl-paste", "--no-newline", "--type", "text/uri-list"), 64<<10)
-	if err == nil {
-		if path, ok := clipboardFile(string(list)); ok {
-			return readPictureFile(path)
 		}
 	}
 	return nil, fmt.Errorf("the clipboard holds no picture: %w", errNoCardCode)
@@ -172,7 +175,7 @@ func collectCard(path string, scan bool, choice editionChoice) (binderCard, erro
 	if err != nil {
 		return entry, errors.Join(errNoCardCode, err)
 	}
-	gift, err := openCardImage(raw, img)
+	gift, err := readCardImage(raw, img, choice.id != "")
 	if gift.img == nil {
 		return entry, err
 	}
@@ -233,15 +236,10 @@ func collectCard(path string, scan bool, choice editionChoice) (binderCard, erro
 	} else if !os.IsNotExist(err) {
 		return binderCard{}, err
 	}
-	// A crop, a GIF frame and the original may all describe one edition.
-	// Keep the best available poster and never drop an exact-print signature
-	// just because someone pasted a smaller copy of the same sticker.
+	// Upgrade an old frame-only collection to its full original in place.
 	if choice.id == "" && previous.SceneSticker && entry.ID == previous.ID && bytes.Equal(gift.packet, previous.StickerProof) && len(gift.packet) > 0 {
-		if old, ok := previousSticker(imagePath, previous.PrintRev, gift.packet); ok && (!old.full || !gift.full) {
-			if old.full || !gift.full && old.img.Bounds().Dx()*old.img.Bounds().Dy() >= img.Bounds().Dx()*img.Bounds().Dy() {
-				img, scene, art = old.img, old.scene, old.art
-			}
-			previous.PrintRev = "" // No duplicate archive for the lower quality copy.
+		if old, ok := previousSticker(imagePath, previous.PrintRev, gift.packet); ok && !old.full {
+			previous.PrintRev = ""
 		}
 	}
 	var picture bytes.Buffer
@@ -252,7 +250,7 @@ func collectCard(path string, scan bool, choice editionChoice) (binderCard, erro
 		}
 		entry.PrintRev = pictureRev(picture.Bytes())
 		entry.Scene = scene
-		entry.SceneSticker = len(gift.packet) > 0
+		entry.creditSticker(gift.packet)
 		entry.StickerProof = gift.packet
 		if len(art) > 0 {
 			entry.SceneArtRev = pictureRev(art)
@@ -348,6 +346,16 @@ func collectCard(path string, scan bool, choice editionChoice) (binderCard, erro
 	return result, nil
 }
 
+// Capture the signed name before a newer record can replace the display
+// name. Rebuild credit from the verified packet on every Binder read.
+func (entry *binderCard) creditSticker(packet []byte) {
+	if len(packet) != 0 {
+		entry.SceneSticker = true
+		entry.SceneOriginal = bytes.HasPrefix(packet, []byte(playableMagic))
+		entry.SceneCreator = entry.Name
+	}
+}
+
 func entryForDesign(d codedDesign, levels [][]int) binderCard {
 	return binderCard{
 		ID:   hex.EncodeToString(d.cardID[:]),
@@ -411,7 +419,9 @@ func storedCards() ([]binderCard, error) {
 				safe.PrintRev = entry.PrintRev
 				safe.Editions = printRevisions(editions[entry.ID], entry.PrintRev)
 				safe.Scene, safe.SceneArtRev = storedScene(entry)
-				safe.SceneSticker = entry.SceneSticker && safe.Scene != nil
+				if safe.Scene != nil {
+					safe.creditSticker(entry.StickerProof)
+				}
 			} else {
 				safe.Hero = cardHero{Kind: "custom", File: expected}
 				if validPictureRev(entry.Hero.Rev) {

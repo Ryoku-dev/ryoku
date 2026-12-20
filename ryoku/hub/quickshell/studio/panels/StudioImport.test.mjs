@@ -71,7 +71,7 @@ test("Studio paste opens the playable print in Binder without importing a projec
     skip: !available && "requires Quickshell, Xvfb and the Ryoku QML modules"
 }, t => {
     const temp = mkdtempSync(join(tmpdir(), "ryoku-studio-import-"));
-    t.after(() => rmSync(temp, { recursive: true, force: true }));
+    t.after(() => rmSync(temp, { recursive: true, force: true, maxRetries: 3 }));
     const cards = join(temp, "data/ryoku/cards");
     mkdirSync(cards, { recursive: true });
     mkdirSync(join(temp, "runtime"), { mode: 0o700 });
@@ -80,7 +80,7 @@ test("Studio paste opens the playable print in Binder without importing a projec
 echo "$@" >> "$HOME/calls"
 case "$*" in
   "cards list") echo '{"cards":[]}' ;;
-  "cards add --clipboard") echo '{"id":"aabbccddeeff0011","printRev":"abcdef000012","name":"Test","epithet":"","hero":{"kind":"default"},"hw":{"width":1920,"threads":12,"ramGb":16,"refresh":60},"scene":{"preset":"pond","sticker":{"enabled":true,"details":false,"back":true}}}' ;;
+  "cards add --clipboard") echo '{"id":"aabbccddeeff0011","printRev":"abcdef000012","name":"Test","sceneSticker":true,"sceneOriginal":true,"sceneCreator":"<b>Luna</b>","epithet":"","hero":{"kind":"default"},"hw":{"width":1920,"threads":12,"ramGb":16,"refresh":60},"scene":{"preset":"pond","sticker":{"enabled":true,"details":false,"back":true}}}' ;;
   *) echo '{}' ;;
 esac
 `, { mode: 0o700 });
@@ -107,6 +107,7 @@ ShellRoot {
             }
             Timer {
                 property int tick: 0
+                property bool checkGrid: false
                 interval: 100
                 running: true
                 repeat: true
@@ -121,11 +122,25 @@ ShellRoot {
                 onTriggered: {
                     if (++tick === 2)
                         find(panel, i => i.visible && i.text === "Paste a card" && !!i.clicked).clicked();
+                    const credit = find(host, i => i.visible && i.text === "Original by <b>Luna</b>");
+                    const device = find(host, i => i.visible && i.text === "Device aabbccdd");
+                    if (checkGrid && credit && device && !device.truncated && credit.x + credit.width <= device.x) {
+                        console.log("GRID_CREDIT");
+                        Qt.quit();
+                        return;
+                    }
                     const focused = find(host, i => i.playable && i.visible && !i.interactive);
                     if (focused && panel.binderOpen && focused.entry.scene.preset === "pond") {
+                        const verified = find(host, i => i.visible && String(i.text).startsWith("Original file verified at import."));
+                        if (credit && device && verified && credit.textFormat === Text.PlainText && !device.truncated)
+                            console.log("ORIGINAL_CREDIT");
+                        const card = find(focused, i => !!i.stickerItem);
+                        if (card && card.stickerItem.levels === null)
+                            console.log("PREVIEW_WITHOUT_CODE");
                         focused.replay();
                         console.log("PLAYING_IMPORT", focused.entry.id);
-                        Qt.quit();
+                        checkGrid = true;
+                        find(host, i => i.visible && i.text === "Back" && !!i.clicked).clicked();
                     }
                     if (tick > 60) Qt.quit();
                 }
@@ -140,10 +155,13 @@ ShellRoot {
             XDG_CONFIG_HOME: join(temp, "config"), XDG_CACHE_HOME: join(temp, "cache"),
             XDG_DATA_HOME: join(temp, "data"), XDG_RUNTIME_DIR: join(temp, "runtime"),
             QML_IMPORT_PATH: imports, QML2_IMPORT_PATH: imports, QML_XHR_ALLOW_FILE_READ: "1",
-            QT_QPA_PLATFORM: "xcb", QT_QUICK_BACKEND: "software", WAYLAND_DISPLAY: "" }
+            QT_QPA_PLATFORM: "xcb", QT_QUICK_BACKEND: "software", MESA_SHADER_CACHE_DISABLE: "true", WAYLAND_DISPLAY: "" }
     });
     const log = result.stdout + result.stderr;
     assert.match(log, /PLAYING_IMPORT aabbccddeeff0011/, log);
+    assert.match(log, /ORIGINAL_CREDIT/, log);
+    assert.match(log, /PREVIEW_WITHOUT_CODE/, log);
+    assert.match(log, /GRID_CREDIT/, log);
     assert.doesNotMatch(log, /UNEXPECTED_PROJECT|UNEXPECTED_ART|TypeError|ReferenceError/);
     const calls = readFileSync(join(temp, "calls"), "utf8").trim().split("\n");
     assert.deepEqual(calls.filter(line => /^(studio |cards )/.test(line)), ["cards list", "cards add --clipboard"]);

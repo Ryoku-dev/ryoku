@@ -15,7 +15,7 @@ import (
 
 func matrixTestPayload(n int) []byte {
 	p := make([]byte, n)
-	copy(p, "RYM\x01")
+	copy(p, playableMagic)
 	for i := 4; i < n; i++ {
 		p[i] = byte(i*13 + i/7)
 	}
@@ -68,6 +68,40 @@ func TestMatrixChat(t *testing.T) {
 	}
 }
 
+func TestMatrixInlay(t *testing.T) {
+	// Every data cell must survive even if the entire logo is covered.
+	// Spending error-correction bytes on branding breaks small GIFs.
+	p := matrixTestPayload(matrixCapacity)
+	img := image.NewNRGBA(image.Rect(0, 0, 630, 880))
+	if err := paintMatrix(img, p, studioSticker{Finish: "plain"}); err != nil {
+		t.Fatal(err)
+	}
+	const unit = 3
+	if img.NRGBAAt(30*unit, 28*unit-1).R < 200 || img.NRGBAAt(30*unit, 30*unit).R > 50 {
+		t.Error("expected the horizontal stroke across the dark enamel centre")
+	}
+	draw.Draw(img, image.Rect(23*unit, 23*unit, 37*unit, 37*unit), image.White, image.Point{}, draw.Src)
+	code := matrixEncode(p)
+	for i := range matrixField * matrixField {
+		x, y := matrixCell(i, true)
+		dark := img.NRGBAAt((4+x)*unit+1, (4+y)*unit+1).R < 128
+		if (dark == matrixMask(i)) != (code[i/8]&(128>>uint(i%8)) != 0) {
+			t.Fatalf("inlay consumed a correction bit at %d, %d", x, y)
+		}
+	}
+	got, err := readMatrix(img)
+	if err != nil || !bytes.Equal(got, p) {
+		t.Fatalf("inlay covered a data cell: %v", err)
+	}
+	copy(p, legacyPlayableMagic)
+	if err := paintMatrix(img, p, studioSticker{Finish: "plain"}); err != nil {
+		t.Fatal(err)
+	}
+	if got, err = readMatrix(img); err != nil || !bytes.Equal(got, p) {
+		t.Fatalf("legacy sticker: %v", err)
+	}
+}
+
 func TestMatrixRejectsDamageAndMultiple(t *testing.T) {
 	p := matrixTestPayload(220)
 	img := image.NewNRGBA(image.Rect(0, 0, 630, 880))
@@ -103,7 +137,7 @@ func TestMatrixOnlyRyoku(t *testing.T) {
 	if _, err := readMatrix(img); !errors.Is(err, errNoMatrix) {
 		t.Errorf("ordinary picture: %v", err)
 	}
-	for _, p := range [][]byte{nil, []byte("https://example.org"), []byte("RYM\x02"), matrixTestPayload(285)} {
+	for _, p := range [][]byte{nil, []byte("https://example.org"), []byte("RYM\x03"), matrixTestPayload(285)} {
 		if err := paintMatrix(img, p, studioSticker{}); err == nil {
 			t.Errorf("encoded invalid payload of length %d", len(p))
 		}
@@ -147,7 +181,7 @@ func TestMatrixCanonicalFraming(t *testing.T) {
 	for i, b := range rsEncode(even[:], matrixParity) {
 		dirty[i*2] = b
 	}
-	for _, code := range [][]byte{dirty, dirty[1:], matrixEncode([]byte("https://example.org")), matrixEncode([]byte("RYM\x02"))} {
+	for _, code := range [][]byte{dirty, dirty[1:], matrixEncode([]byte("https://example.org")), matrixEncode([]byte("RYM\x03"))} {
 		if _, err := matrixDecode(code); !errors.Is(err, errScenePrint) {
 			t.Errorf("accepted malformed matrix: %v", err)
 		}

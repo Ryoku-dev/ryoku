@@ -21,9 +21,10 @@ it on this machine's card and sends nothing.
 ## Choose the output with the owner
 
 - For chat, choose **Share PNG** or **Share GIF**. Both carry a Free canvas
-  design for offline playback. Paste the image in Binder. One readable
-  sticker can restore a built-in scene. Send the original file to include
-  custom artwork. Older .ryokucard files still open through Studio → Import.
+  design for offline playback. Send the original file as an attachment.
+  Paste the file in Binder or choose Open a card. Screenshots and single
+  GIF frames fail verification. The original credit stays on forwarded files.
+  Older .ryokucard files still open through Studio → Import.
 - For custom art in chats that resize pictures, Studio's **Advanced** menu
   offers **Hosted PNG** and **Hosted GIF**. These host an edition for
   30 days. It requires a team badge or paid Ember. Get consent before hosting.

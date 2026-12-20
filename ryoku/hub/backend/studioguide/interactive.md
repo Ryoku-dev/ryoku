@@ -148,27 +148,28 @@ chat or **Share GIF** for a loop. Copy or save either image. On Free
 canvas both carry the playable card, profile, hardware specs and device
 identity. They work without a subscription or an upload.
 
-Ask a friend to copy the image and choose **Paste a card** in Binder.
-They can also open the original image with **Open a card**. A built-in
-scene such as Moonfang can play even from one copied GIF frame. Keep the
-Ryoku sticker upright, clear and complete. It appears on the shared image
+Send the original PNG or GIF as a file attachment. Your friend can copy
+the file and choose **Paste a card** in Binder or download it and choose
+**Open a card**. The 力 sits in the center of the new Ryoku sticker.
+This sticker appears on the shared image
 even if you put it on the back of the card in Studio. Playback uses your
 chosen placement. Drag to orbit or use the arrow keys. Moonfang looks
 around on its own. Other scenes also support wheel zoom and Space.
 Controls stay local. The grid uses posters. Reduced motion pauses automatic
 animation and software graphics may display a still.
 
-For your own artwork, send the original PNG or GIF as a file attachment.
-A chat preview may discard pixels or data the card needs. If Binder asks
-for the original, download it from the chat and open that file. Some
-layers travel as a flattened image or animation. The editable project and
-its code stay on your machine.
+Binder checks the file and the device signature before adding a new
+playable card. A screenshot, a cropped sticker or a single GIF frame
+cannot stand in for the attachment. If the chat converts the picture,
+download the original file. Some layers travel as a flattened image or
+animation. The editable project and its code stay on your machine.
 
-The sticker carries a device signature over the card and playback settings.
-Binder only interprets Ryoku card formats. It never opens a URL from the
-sticker. A copied sticker can appear on a different picture, so a readable
-sticker alone cannot verify its surroundings, issue a badge or establish that
-a person owns an account. Use the original for team pin verification.
+Below the username, Binder credits the name on the original card and
+shows the signing device ID. That credit stays with an unchanged forward.
+The creator chooses the display name. Binder cannot tell who forwarded
+the file or verify an account from that name. Team pins require a separate
+check. The sticker reader only understands Ryoku card data and never
+opens a URL from a sticker.
 
 ### Advanced options
 

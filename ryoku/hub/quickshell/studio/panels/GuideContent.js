@@ -26,7 +26,7 @@ function sections(tr) {
         {
             title: tr("Place the code and team pin"),
             blocks: [
-                { kind: "p", text: tr("Clear the selection. In Layout and sticker, choose Free canvas. Keep the system code on Back and choose Show back to move it, or choose Front to place it over the artwork. Drag it or use the position sliders. Orbit puts the Ryoku mark on the rim.") },
+                { kind: "p", text: tr("Clear the selection. In Layout and sticker, choose Free canvas. Keep the system code on Back and choose Show back to move it, or choose Front to place it over the artwork. Drag it or use the position sliders. Share PNG and Share GIF put the Ryoku mark inside the code.") },
                 { kind: "p", text: tr("In Words and badge, choose Seal, Halo or Crest. Set the size and drag the pin on the front. The pin stays clear of the system code. Draw its centre on the Emblem plane.") },
                 { kind: "note", text: tr("A pin preview is for arranging the design. A friend’s binder shows a genuine team pin on a shared print only when the matching device signed that print and Ryoku verifies the team badge. This check is separate from design review.") }
             ]
@@ -36,7 +36,8 @@ function sections(tr) {
             blocks: [
                 { kind: "p", text: tr("Choose Share PNG for a still picture or Share GIF for a loop in chat. Copy or save either one. Both carry your Free canvas design for Binder without an account or an upload.") },
                 { kind: "note", text: tr("Shared images include your card ID, profile and system specs. The sticker appears on the shared image so friends can scan it. Binder restores your chosen sticker position and visibility during playback.") },
-                { kind: "p", text: tr("For built-in scenes, friends can paste a frame with the whole sticker into Binder. If you added custom artwork, send the original PNG or GIF as an attachment. Resizing or chat compression can remove the artwork data. Open the original in Binder to recover it.") },
+                { kind: "p", text: tr("Send the original PNG or GIF as a file attachment. Friends can paste the file into Binder or download it and choose Open a card. Screenshots, single frames and compressed previews lose the file signature.") },
+                { kind: "p", text: tr("If someone forwards the original file, Binder still shows the name you signed and your device ID. The signature identifies the device. A team pin has its own verification.") },
                 { kind: "p", text: tr("To let a sticker retrieve custom artwork, choose Advanced and use Hosted PNG or Hosted GIF. An active team badge or Ember subscription is required to upload. Anyone with the sticker can retrieve that edition, including your profile and specs, for 30 days. Reuse the saved image to keep one of your 12 slots.") },
                 { kind: "p", text: tr("Binder also reads classic ruler cards and older .ryokucard files. To let a friend edit your original layers and source pictures, choose Advanced and Save project.") }
             ]

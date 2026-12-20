@@ -138,6 +138,10 @@ func writeMovingImage(dir string, delay int, name, dst, link, signed string) err
 	if dst != "--copy" {
 		return atomicWrite(dst, gif, 0o644)
 	}
+	if signed != "" {
+		// The chat may still be waiting to read the previous attachment.
+		name = "Ryoku-" + rand.Text()
+	}
 	// a chat app plays a GIF only when it receives the file: an image on the clipboard pastes
 	// as one still frame, so the clipboard names the file instead
 	return copyCardFile(name+".gif", gif)
@@ -273,7 +277,7 @@ func cardShareFile(filename string) (string, error) {
 		if old.Name() == filename || filepath.Ext(old.Name()) != ext || !old.Type().IsRegular() {
 			continue
 		}
-		if ext == ".ryokucard" {
+		if ext != ".gif" || strings.HasPrefix(old.Name(), "Ryoku-") {
 			st, err := old.Info()
 			if err != nil || !strings.HasPrefix(old.Name(), "Ryoku-") || time.Since(st.ModTime()) < 24*time.Hour {
 				continue

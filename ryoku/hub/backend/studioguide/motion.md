@@ -80,9 +80,9 @@ Choose **Share PNG** for a still in chat or **Share GIF** for a loop.
 Both include your card ID, profile and system specs. Both carry Free canvas
 playback without hosting or a subscription. In a friend's binder choose
 **Paste a card** or **Open a card**. If a reviewed card is shown, choose
-**Play shared card**. A single intact sticker can restore built-in scenes.
-For custom layers send the original file as an attachment so chat compression
-does not discard the artwork.
+**Play shared card**. Send the original file as an attachment for every
+playable scene. A screenshot, a converted chat preview or an extracted
+frame loses the file signature. An intact forward keeps its original credit.
 
 A team badge holder or paid Ember subscriber can also choose
 **Advanced → Hosted PNG** or **Hosted GIF**. Anyone with that sticker

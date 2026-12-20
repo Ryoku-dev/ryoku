@@ -325,6 +325,8 @@ test("interactive Copy sends the original PNG and skips hidden motion, emblems a
     assert.deepEqual(cmd.slice(0, 4), ["ryoku-hub", "profile", "card", "--signed-scene"]);
     assert.deepEqual(JSON.parse(cmd[4]), { preset: "pond", sticker: { enabled: true, back: true } });
     assert.deepEqual(cmd.slice(5), ["[[0,2]]", "-", "/private/card.png", "--copy"]);
+    f.calls[1].done(true, "", "", 0);
+    assert.match(f.root.message, /PNG.*attachment/i);
 });
 
 test("signed GIF stages a private scene, adds its sticker to the frames and never uploads", () => {
@@ -350,7 +352,7 @@ test("signed GIF stages a private scene, adds its sticker to the frames and neve
         "--frames", "/private/gif", "--delay", "100", "--name", "ryoku-card-user", "--copy"]);
     send.done(true, "", "", 0);
     assert.equal(f.root.job, "");
-    assert.match(f.root.message, /GIF/);
+    assert.match(f.root.message, /GIF.*attachment/i);
     assert.deepEqual(f.calls.at(-2).argv, ["rm", "-rf", "--", "/private/gif"]);
     assert.deepEqual(f.calls.at(-1).argv, ["rm", "-f", "--", "/private/gif.png"]);
     assert.ok(f.calls.every(c => !c.argv.includes("--linked")));
