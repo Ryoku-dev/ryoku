@@ -2,7 +2,7 @@
 
 Name:           ryofiles
 Version:        0.13.0.r89
-Release:        1%{?dist}
+Release:        2%{?dist}
 Summary:        Experimental file manager in your Ryoku style
 # upstream has not chosen a licence yet
 License:        LicenseRef-Not-Stated
@@ -16,7 +16,7 @@ BuildRequires:  golang >= 1.25
 Requires:       ryoku-desktop
 Requires:       quickshell
 Requires:       bubblewrap
-Requires:       ffmpeg-free
+Requires:       /usr/bin/ffmpeg
 Requires:       glib2
 Requires:       hicolor-icon-theme
 Requires:       poppler-utils

@@ -266,11 +266,17 @@ for spec in "$SPECS"/*.spec; do
 	[[ -z ${spec_names[$name]:-} ]] || fail "duplicate RPM spec name: $name"
 	spec_names[$name]=1
 	spec_paths[$name]=$spec
+	# Fedora and RPM Fusion both provide the commands, but their packages conflict.
+	if grep -Eq '^Requires:[[:space:]]+ffmpeg-free([[:space:]]|$)' "$spec"; then
+		fail "$name must require /usr/bin/ffmpeg to accept RPM Fusion"
+	fi
 	while IFS= read -r dep; do
 		[[ -n $dep ]] && spec_refs[$dep]=1
 	done < <({ spec_field "$spec" Requires; spec_field "$spec" Recommends; spec_field "$spec" Suggests; })
 done
 ((spec_count > 0)) || fail "no RPM specs found under $SPECS"
+grep -Fxq /usr/bin/ffprobe < <(spec_field "$SPECS/ryoku-hub.spec" Requires) \
+	|| fail "Hub media tools require /usr/bin/ffprobe"
 
 # A transitional RPM only replaces a retired package on a box that has it, so
 # nothing installs it and no table names it (tests/v1-stable-upgrade.sh).

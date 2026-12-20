@@ -27,7 +27,8 @@ Requires:       libgcc
 Requires:       libstdc++
 Requires:       bubblewrap
 Requires:       libwebp-tools
-Requires:       ffmpeg-free
+Requires:       /usr/bin/ffmpeg
+Requires:       /usr/bin/ffprobe
 Requires:       openh264
 Requires:       pipewire
 Requires:       libsecret
