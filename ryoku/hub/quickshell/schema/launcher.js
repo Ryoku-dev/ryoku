@@ -8,6 +8,7 @@ var sections = [
     { id: "look", title: "Look" },
     { id: "results", title: "Results" },
     { id: "own", title: "Your own entries" },
+    { id: "radio", title: "Radio stations" },
     { id: "greeting", title: "Greeting" }
 ];
 
@@ -51,6 +52,9 @@ var rows = [
     { id: "own-entries", section: "own", label: "Your own launcher entries", template: true,
       detail: "Add a command, a script or a web address to the launcher with a name and an icon",
       keywords: ["add app", "add entry", "custom app", "desktop file", "AppImage", "script", "web app", "shortcut"] },
+    { id: "add-station", section: "radio", label: "Add station", template: true,
+      detail: "Save a stream for the launcher's @ search",
+      keywords: ["radio", "favorites", "station", "stream URL"] },
     { id: "columns", section: "results", offers: "grid", label: "Apps per row",
       detail: "How many apps each row of the grid holds; fewer fit on a narrow screen",
       keywords: ["columns", "grid"], control: "stepper", min: 3, max: 16,

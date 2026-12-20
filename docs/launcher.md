@@ -233,11 +233,26 @@ never by an edit to the routing.
 | snippets | (default) | text expander (`{date}`/`{clipboard}`/`{selection}`/`{cursor}`) + quicklinks (`{query}`) |
 | packages | `install`/`remove`/`search` | GPK across every package manager |
 | mpris | (default, media words) | now-playing + transport for any player |
+| radio | `@` | saved and built-in radio stations, `@add` to save a stream, `@stop` to stop |
 | script | per-script keyword | run rofi-script / dmenu scripts |
 
 Ranking and protocol logic live as testable JavaScript in `shared/lib/` and each
 provider's folder (`fuzzy.js`, `dispatch.js`, `rofiscript.js`, `wave.js`,
 per-provider parsers), each with a `.test.mjs` run by `node`.
+
+### Radio favourites
+
+Type `@add` in the launcher or open **Settings → App launcher → Radio stations**.
+Enter a name and a direct HTTP or HTTPS audio link, then choose **Add station**.
+Ryoku checks for audio before saving. Type `@` to see your stations first.
+
+To rename, reorder or remove stations, edit `~/.config/ryoku/radio/stations.conf`
+under your config directory (`XDG_CONFIG_HOME`). Each line follows
+`id|label|kind|source|fallback-id|art`, for example
+`jazz|Night Jazz|direct|https://radio.example/jazz.mp3||`. Use `direct` for
+streams or `youtube` for live channels. A matching id overrides a built-in.
+Remove that line to restore the original. Updates leave this file alone.
+`RYOKU_RADIO_STATIONS` can select another file.
 
 ## Media
 

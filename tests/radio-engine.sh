@@ -23,6 +23,8 @@ export RYOKU_RADIO_LOCK_FILE="$work/lock"
 export RYOKU_RADIO_MPV="$work/bin/mpv"
 export RYOKU_RADIO_YTDLP="$work/bin/yt-dlp"
 export RYOKU_RADIO_RESOLVE_TIMEOUT=5
+export XDG_CONFIG_HOME="$work/config"
+unset RYOKU_RADIO_STATIONS
 
 mkdir -p "$work/bin"
 cat >"$work/bin/mpv" <<EOF
@@ -37,6 +39,13 @@ cat >"$work/bin/yt-dlp" <<EOF
 echo "https://resolved.example/hls.m3u8"
 EOF
 chmod +x "$work/bin/mpv" "$work/bin/yt-dlp"
+export PATH="$work/bin:$PATH"
+cat >"$work/bin/ffprobe" <<'EOF'
+#!/bin/bash
+[[ ${!#} == https://stream.example/* ]] || exit 1
+echo mp3
+EOF
+chmod +x "$work/bin/ffprobe"
 
 fail=0; pass=0
 ok()  { printf 'PASS %s\n' "$1"; pass=$((pass + 1)); }
@@ -61,6 +70,45 @@ if "$radio" stations | jq -se '
   ok "stations catalog shape"
 else
   bad "stations catalog shape" "$("$radio" stations)"
+fi
+
+# ---- the station list is user data, even on the first install ---------------
+config="$XDG_CONFIG_HOME/ryoku/radio/stations.conf"
+if "$radio" add "Rádio Jazz" "https://stream.example/jazz?a=1&b=2" && [ -s "$config" ]; then
+  ok "add a station in the user's config"
+else
+  bad "add a station" "missing $config"
+  exit 1
+fi
+cp "$config" "$work/before"
+if "$radio" add "Repeat" "https://stream.example/jazz?a=1&b=2" 2>/dev/null ||
+   "$radio" add "Invalid|Name" "https://stream.example/other" 2>/dev/null ||
+   "$radio" add "Invalid" "file:///etc/passwd" 2>/dev/null ||
+   "$radio" add "Offline" "https://offline.example/test" 2>/dev/null ||
+   ! cmp -s "$work/before" "$config"; then
+  bad "failed checks preserve stations" "an invalid add changed the file"
+else
+  ok "duplicates, invalid rows and dead URLs leave stations intact"
+fi
+install -m755 "$radio" "$work/bin/ryoku-cmd-radio"
+id="$(ryoku-cmd-radio stations | jq -r 'select(.label=="Rádio Jazz") | .id')"
+if [ -n "$id" ] && ryoku-cmd-radio start "$id" && wait_played 1 &&
+   grep -Fxq 'https://stream.example/jazz?a=1&b=2' "$work/played.log"; then
+  ok "a fresh copy of the script plays the saved stream"
+else
+  bad "station after redeploy" "$id"
+fi
+"$radio" stop
+: >"$work/played.log"
+printf '%s\n' '# comment' '' 'bad|Bad|direct|--help||' 'local|Community|direct|https://radio.example/local||' >"$work/custom"
+printf 'lofi|My Lofi|direct|https://radio.example/lofi||' >>"$work/custom"
+RYOKU_RADIO_STATIONS="$work/custom" "$radio" add "Soul" "https://stream.example/soul"
+if RYOKU_RADIO_STATIONS="$work/custom" "$radio" stations | jq -se '
+    .[0].id=="local" and [ .[] | select(.id=="lofi") | .label ] == ["My Lofi"]
+    and any(.label=="Soul") and any(.id=="groove") and all(.id!="bad" and .label!="Rádio Jazz")' >/dev/null; then
+  ok "custom file and built-ins coexist, ignoring malformed rows"
+else
+  bad "custom station file" "unexpected list"
 fi
 
 # ---- off status --------------------------------------------------------------

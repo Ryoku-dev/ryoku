@@ -132,7 +132,8 @@ Item {
         bodies: ({
             style: styleBody,
             results: ["hiddenApps", "pinnedApps", "sections"].some(c => styles.supports(c)) ? resultsBody : null,
-            own: ownBody
+            own: ownBody,
+            radio: radioBody
         })
     }
 
@@ -196,6 +197,11 @@ Item {
     readonly property var entries: Changes.value(root.entriesBind) || []
     function setEntries(list, notice) {
         Changes.set(root.entriesBind, list, "Your own entries", "launcher", notice);
+    }
+
+    Component {
+        id: radioBody
+        RadioStationForm {}
     }
 
     Component {

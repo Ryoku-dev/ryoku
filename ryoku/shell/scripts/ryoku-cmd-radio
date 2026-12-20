@@ -19,6 +19,7 @@ lock_file="${RYOKU_RADIO_LOCK_FILE:-$runtime_dir/ryoku-radio.lock}"
 mpv_bin="${RYOKU_RADIO_MPV:-mpv}"
 ytdlp_bin="${RYOKU_RADIO_YTDLP:-yt-dlp}"
 resolve_timeout="${RYOKU_RADIO_RESOLVE_TIMEOUT:-25}"
+stations_file="${RYOKU_RADIO_STATIONS:-${XDG_CONFIG_HOME:-$HOME/.config}/ryoku/radio/stations.conf}"
 
 # id|label|kind|source|fallback-id|art — kind is youtube (resolve at play
 # time; art is the stream's own thumbnail, fetched alongside the URL) or
@@ -26,13 +27,56 @@ resolve_timeout="${RYOKU_RADIO_RESOLVE_TIMEOUT:-25}"
 # Fallback names the station tried when this one's resolve comes up empty:
 # youtube stations fall back to a direct one, so a broken yt-dlp or a YouTube
 # outage degrades to plain Icecast instead of silence.
-stations() {
+builtin_stations() {
 	cat <<'EOF'
 lofi|Lofi Girl|youtube|https://www.youtube.com/@LofiGirl/live|groove|
 chillhop|Chillhop Radio|youtube|https://www.youtube.com/@ChillhopMusic/live|fluid|
 groove|SomaFM Groove Salad|direct|https://ice1.somafm.com/groovesalad-256-mp3||https://somafm.com/img3/groovesalad-400.jpg
 fluid|SomaFM Fluid|direct|https://ice1.somafm.com/fluid-128-mp3||https://somafm.com/img3/fluid-400.jpg
 EOF
+}
+
+stations() {
+	# Personal stations lead. A matching id replaces a stale built-in URL.
+	local file="$stations_file"
+	[ -f "$file" ] && [ -r "$file" ] || file=/dev/null
+	builtin_stations | awk -F'|' '
+		{ sub(/\r$/, "") }
+		NF == 6 && $1 ~ /^[a-zA-Z0-9_-]+$/ && $2 ~ /[^[:space:]]/ &&
+		$3 ~ /^(direct|youtube)$/ && $4 ~ /^https?:\/\/[^[:space:]]+$/ &&
+		$5 ~ /^[a-zA-Z0-9_-]*$/ && !seen[$1]++ { print }
+	' "$file" -
+}
+
+save_station() {
+	local label="$1" url="$2" hash separator=""
+	if stations | cut -d'|' -f4 | grep -Fx -- "$url" >/dev/null; then
+		echo "This station is already listed." >&2
+		return 3
+	fi
+	hash="$(printf '%s' "$url" | sha256sum)"
+	umask 077
+	mkdir -p -- "$(dirname -- "$stations_file")"
+	# Preserve hand-written rows, including a last line without a newline.
+	if [ -s "$stations_file" ] && [ -n "$(tail -c1 -- "$stations_file")" ]; then separator=$'\n'; fi
+	printf '%suser-%s|%s|direct|%s||\n' "$separator" "${hash:0:16}" "$label" "$url" >>"$stations_file"
+}
+
+cmd_add() {
+	local label="${1:-}" url="${2:-}" codec
+	if [[ ! "$label" =~ [^[:space:]] || "$label" =~ [[:cntrl:]\|] ||
+		! "$url" =~ ^https?://[^[:space:]\|]+$ ]]; then
+		echo "Enter a name and an HTTP or HTTPS stream URL." >&2
+		return 2
+	fi
+	# A stalled stream must not block stop or resume. Lock only for the write.
+	if ! codec="$(timeout 10 ffprobe -v quiet -protocol_whitelist http,https,tcp,tls,crypto \
+		-select_streams a:0 -show_entries stream=codec_name -of csv=p=0 "$url")" || [ -z "$codec" ]; then
+		echo "Could not play this stream. Check the address and try again." >&2
+		return 4
+	fi
+	with_lock save_station "$label" "$url"
+	printf '%s\n' "${codec%%$'\n'*}"
 }
 
 station_field() { # $1 id, $2 field no
@@ -43,6 +87,7 @@ usage() {
 	cat <<'EOF'
 Usage:
   ryoku-cmd-radio stations          # known stations, one JSON row each
+  ryoku-cmd-radio add "Name" URL    # check a stream and save it to your stations
   ryoku-cmd-radio status            # {"on":…,"station":…,"label":…,"live":…,"fellBack":…,"aside":…}
   ryoku-cmd-radio start [id]        # tune in (default: lofi); replaces any current station
   ryoku-cmd-radio stop [--aside]    # tune out; --aside remembers the station for resume
@@ -91,10 +136,7 @@ resolve_stream() { # $1 id
 }
 
 cmd_stations() {
-	stations | while IFS='|' read -r id label kind src fb art; do
-		jq -cn --arg id "$id" --arg label "$label" --arg kind "$kind" --arg fallback "$fb" --arg art "$art" \
-			'{id:$id,label:$label,kind:$kind,fallback:$fallback,art:$art}'
-	done
+	stations | jq -Rc 'split("|") | {id:.[0],label:.[1],kind:.[2],fallback:.[4],art:.[5]}'
 }
 
 cmd_status() {
@@ -225,6 +267,7 @@ cmd_supervise() {
 
 case "${1:-}" in
 	stations)   cmd_stations ;;
+	add)        cmd_add "${2:-}" "${3:-}" ;;
 	status)     cmd_status ;;
 	start)      with_lock do_start "${2:-}" ;;
 	stop)       with_lock do_stop "${2:-}" ;;

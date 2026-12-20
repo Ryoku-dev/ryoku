@@ -71,6 +71,9 @@ Provider {
         var t = (text || "").trim();
         if (Radio.availabilityKnown && !Radio.available)
             return missingPlayerRow();
+        // Read once after typing settles, including the first search after
+        // Settings creates the user's radio directory.
+        refresh.restart();
         // "@stop" / "@off" tunes out, or lets a parked station go, from
         // anywhere, no list browsing needed; "@resume" picks a parked one up.
         if (t === "stop" || t === "off") {
@@ -116,21 +119,42 @@ Provider {
         var out = [];
         for (var i = 0; i < rows.length; i++)
             out.push(rowFor(rows[i]));
+        var add = I18n.tr("Add station");
+        if (add.toLowerCase().startsWith(t.toLowerCase()) || t.toLowerCase() === "add")
+            out.push({
+                id: "radio-action:add",
+                title: add,
+                subtitle: I18n.tr("Save a stream in App launcher settings"),
+                icon: "add",
+                type: "Radio",
+                score: rows.length,
+                actions: [{ id: "add", name: add, icon: "add", execute: function () {
+                    Spawn.run(["ryoku-shell", "hub", "open", "launcher/add-station"]);
+                } }]
+            });
         return out;
     }
 
-    // the station catalog never changes at runtime; one read at load.
+    Timer {
+        id: refresh
+        interval: 200
+        onTriggered: stationsProc.running = true
+    }
     Process {
         id: stationsProc
+        property string lastCatalog: ""
         running: true
         command: ["ryoku-cmd-radio", "stations"]
         stdout: StdioCollector {
             onStreamFinished: {
+                if (text === stationsProc.lastCatalog)
+                    return;
                 var rows = [];
                 var lines = text.split("\n").filter(l => l.trim().length > 0);
                 try {
                     for (const l of lines)
                         rows.push(JSON.parse(l));
+                    stationsProc.lastCatalog = text;
                     tuner.stations = rows;
                     Dispatcher.notifyAsync();
                 } catch (e) {}

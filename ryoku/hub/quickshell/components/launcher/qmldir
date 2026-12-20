@@ -6,3 +6,4 @@ SectionOrder 1.0 SectionOrder.qml
 LauncherThumbs 1.0 LauncherThumbs.qml
 EntriesStore 1.0 EntriesStore.qml
 EntryEditor 1.0 EntryEditor.qml
+RadioStationForm 1.0 RadioStationForm.qml
