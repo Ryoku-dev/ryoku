@@ -99,9 +99,18 @@ func writeMovingImage(dir string, delay int, name, dst, link, signed string) err
 			return err
 		}
 	}
-	// fewer colours first only when the full palette would not fit a chat upload
-	for _, colours := range []int{256, 128, 64} {
-		gif, err = encodeMovingCard(frames, w, h, delay, colours)
+	// Try every native palette first. A signed print carries the full artwork
+	// separately, so only its chat preview may shrink to fit the upload limit.
+	for _, attempt := range [...]struct{ width, colours int }{
+		{w, 256}, {w, 128}, {w, 64}, {525, 128}, {420, 64},
+	} {
+		if attempt.width == w {
+			gif, err = encodeMovingCard(frames, w, h, delay, attempt.colours)
+		} else if print != nil {
+			gif, err = encodeMovingPreview(frames, w, h, delay, attempt.colours, attempt.width)
+		} else {
+			break
+		}
 		if err == nil && print != nil {
 			gif, err = embedGIFPrint(gif, print)
 		}
@@ -198,9 +207,17 @@ func readMovingFrames(dir string) ([][]byte, int, int, error) {
 // counted on every other frame at half size: the full count took most of the share's time
 // and gave the same colours.
 func encodeMovingCard(frames [][]byte, w, h, delay, colours int) ([]byte, error) {
+	return encodeMovingPreview(frames, w, h, delay, colours, w)
+}
+
+func encodeMovingPreview(frames [][]byte, w, h, delay, colours, width int) ([]byte, error) {
 	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Minute)
 	defer cancel()
-	filter := "[0:v]split[a][b];[a]scale=iw/2:-1:flags=neighbor,select='not(mod(n\\,2))',palettegen=max_colors=" + strconv.Itoa(colours) + ":stats_mode=diff[p];[b][p]paletteuse=dither=bayer:bayer_scale=5:diff_mode=rectangle"
+	filter := "[0:v]"
+	if width < w {
+		filter += fmt.Sprintf("scale=%d:-1:flags=lanczos,", width)
+	}
+	filter += "split[a][b];[a]scale=iw/2:-1:flags=neighbor,select='not(mod(n\\,2))',palettegen=max_colors=" + strconv.Itoa(colours) + ":stats_mode=diff[p];[b][p]paletteuse=dither=bayer:bayer_scale=5:diff_mode=rectangle"
 	cmd := exec.CommandContext(ctx, "ffmpeg", "-hide_banner", "-loglevel", "error",
 		"-f", "rawvideo", "-pix_fmt", "rgba", "-s", fmt.Sprintf("%dx%d", w, h), "-framerate", fmt.Sprintf("1000/%d", delay), "-i", "pipe:0",
 		"-filter_complex", filter, "-loop", "0", "-map_metadata", "-1", "-f", "gif", "pipe:1")

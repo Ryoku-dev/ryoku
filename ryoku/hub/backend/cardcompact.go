@@ -92,7 +92,9 @@ func compactScene(s studioScene) ([]byte, error) {
 	}
 	if s.Preset == "print" {
 		id := slices.Index(compactVectors, s.Builtin)
-		if id < 0 {
+		// Selector zero is the photograph in the pasted frame. A positive
+		// selector identifies a bundled vector animation.
+		if id < 0 && s.Builtin != "" {
 			return nil, errScenePrint
 		}
 		b = binary.BigEndian.AppendUint16(append(b, byte(id+1)), uint16(s.LoopMS))
@@ -136,11 +138,15 @@ func parseCompactScene(b []byte) (studioScene, error) {
 		}
 	}
 	if s.Preset == "print" {
-		if len(rest) != 3 || rest[0] == 0 || int(rest[0]) > len(compactVectors) {
+		if len(rest) != 3 || int(rest[0]) > len(compactVectors) {
 			return studioScene{}, errScenePrint
 		}
-		s.Builtin = compactVectors[rest[0]-1]
 		s.LoopMS = int(binary.BigEndian.Uint16(rest[1:]))
+		if rest[0] != 0 {
+			s.Builtin = compactVectors[rest[0]-1]
+		} else if s.LoopMS != 0 {
+			return studioScene{}, errScenePrint
+		}
 		rest = rest[3:]
 	}
 	if b[0]&compactMesh != 0 {

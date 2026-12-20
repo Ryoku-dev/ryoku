@@ -172,3 +172,103 @@ esac
 		t.Fatalf("did not retry the oversized palette: %v", err)
 	}
 }
+
+func TestMovingCardShrinksOnlySignedChatPreview(t *testing.T) {
+	real, err := exec.LookPath("ffmpeg")
+	if err != nil {
+		t.Skip("ffmpeg is not installed")
+	}
+	studioTestHome(t)
+	owner := setCardMachine(t)
+	spec := testScene()
+	spec.Sticker.Back = true
+	full := signedSample(t, codedDesign{kind: 2, cardID: owner}, spec, nil, "")
+	signed := saveScenePicture(t, full)
+	original, err := os.ReadFile(signed)
+	if err != nil {
+		t.Fatal(err)
+	}
+	frames := t.TempDir()
+	for i := range 3 {
+		frame := testSceneImage()
+		draw.Draw(frame, image.Rect(80, 90, 165, 195), image.NewUniform(color.RGBA{R: byte(i * 103), A: 255}), image.Point{}, draw.Src)
+		raw, err := pngBytes(frame)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if err = os.WriteFile(filepath.Join(frames, fmt.Sprintf("frame-%03d.png", i)), raw, 0600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	pixels, w, h, err := readMovingFrames(frames)
+	if err != nil {
+		t.Fatal(err)
+	}
+	native, err := encodeMovingCard(pixels, w, h, 100, 256)
+	if err != nil {
+		t.Fatal(err)
+	}
+	config, err := gif.DecodeConfig(bytes.NewReader(native))
+	if err != nil || config.Width != w || config.Height != h || hasGIFPrint(native) {
+		t.Fatal("native encoder changed the card", err)
+	}
+	// At the native resolution the GIF alone fits exactly, but adding the
+	// signed PNG crosses the cap. Run the real encoder for the smaller GIF.
+	bin := t.TempDir()
+	t.Setenv("REAL_FFMPEG", real)
+	t.Setenv("PREVIEW_LIMIT", fmt.Sprint(movingCardBytes))
+	t.Setenv("PATH", bin+":"+os.Getenv("PATH"))
+	fake := `#!/bin/sh
+case "$*" in
+ *"scale=$PREVIEW_WIDTH:-1"*) exec "$REAL_FFMPEG" "$@" ;;
+esac
+cat >/dev/null
+printf 'GIF89a%0*d' "$((PREVIEW_LIMIT-6))" 0
+`
+	if err = os.WriteFile(filepath.Join(bin, "ffmpeg"), []byte(fake), 0700); err != nil {
+		t.Fatal(err)
+	}
+	for _, width := range []int{525, 420} {
+		t.Setenv("PREVIEW_WIDTH", fmt.Sprint(width))
+		dst := filepath.Join(bin, "result.gif")
+		if err = writeMovingImage(frames, 100, "ryoku-card", dst, "", signed); err != nil {
+			t.Fatal(width, err)
+		}
+		raw, err := os.ReadFile(dst)
+		if err != nil || len(raw) > movingCardBytes {
+			t.Fatal(len(raw), err)
+		}
+		g, err := gif.DecodeAll(bytes.NewReader(raw))
+		if err != nil {
+			t.Fatal(err)
+		}
+		if len(g.Image) != len(pixels) || g.LoopCount != 0 || g.Config.Width != width || g.Config.Height != (width*h+w/2)/w {
+			t.Fatalf("bad GIF layout: %dx%d %d frames", g.Config.Width, g.Config.Height, len(g.Image))
+		}
+		for _, delay := range g.Delay {
+			if delay != 10 {
+				t.Errorf("changed GIF timing: %v", g.Delay)
+			}
+		}
+		packet, err := readMatrix(g.Image[0])
+		if err != nil {
+			t.Fatal(err)
+		}
+		sticker, err := parseStickerPacket(packet)
+		if err != nil {
+			t.Fatal(err)
+		}
+		print, err := gifPrint(raw, sticker.device)
+		if err != nil || !bytes.Equal(print, original) {
+			t.Fatal("signed PNG changed", err)
+		}
+	}
+	// A legacy GIF has no signed full-resolution companion. Do not
+	// rescale its machine-readable ticks after all three palettes fail.
+	t.Setenv("PREVIEW_LIMIT", fmt.Sprint(movingCardBytes+1))
+	t.Setenv("PREVIEW_WIDTH", "525")
+	err = writeMovingCard(frames, 100, "legacy", filepath.Join(bin, "legacy.gif"))
+	if err == nil || !strings.Contains(err.Error(), "too large") {
+		t.Fatalf("legacy fallback: %v", err)
+	}
+}

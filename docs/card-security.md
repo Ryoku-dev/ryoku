@@ -145,7 +145,9 @@ a team role, the hardware claims or a reviewed publication.
 
 Built-in presets use an allowlist of local renderers, enum values and
 bounded controls. A frame copied from chat can restore these from the
-sticker alone. Slider precision follows the editor steps. Any surrounding
+sticker alone. For photo finishes the copied frame supplies unverified
+background pixels. An eight-byte poster identifier separates cards with
+identical settings. Only the full print signature authenticates the image. Slider precision follows the editor steps. Any surrounding
 picture can be substituted in a chat copy. A sticker alone cannot
 authenticate those pixels or issue a pin. Binder rechecks the saved
 packet against the stored settings and art when reopening. Pasting an

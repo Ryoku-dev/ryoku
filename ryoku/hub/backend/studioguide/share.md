@@ -13,7 +13,8 @@ The image includes your card identity, profile and machine specs.
 
 Your friend can choose **Paste a card** in Binder. For built-in scenes
 like Moonfang, a readable Ryoku sticker on one frame restores the controls.
-For custom artwork, send the original file. If chat changes it, download
+Photo finishes can use a copied frame as their base. For separate artwork,
+depth layers or custom animation, send the original file. If chat changes it, download
 the original and choose **Open a card**. Binder checks the signed scene.
 A copied sticker cannot verify the surrounding chat picture or grant a role.
 
@@ -26,7 +27,9 @@ Anyone with the image can retrieve its edition, profile and specs for
     ryoku-hub studio render <id> card.png --linked
     ryoku-hub studio render <id> card.gif --linked
 
-Older .ryokucard files, Classic rulers and legacy stickers still open.
+If a GIF is too large, the exporter can shrink its preview while preserving
+the original signed print and frame timing. Older .ryokucard files, Classic
+rulers and legacy stickers still open.
 For older readers, render a still with `--front` or choose a Classic card.
 
 Read `studio guide interactive` for playback, privacy and offline editions.

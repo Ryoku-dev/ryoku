@@ -85,7 +85,7 @@ func TestCompactSceneControls(t *testing.T) {
 
 func TestCompactSceneRejectsUnrepresentableInput(t *testing.T) {
 	for _, change := range []func(*studioScene){
-		func(s *studioScene) { s.Preset = "print" },
+		func(s *studioScene) { s.Preset = "unknown" },
 		func(s *studioScene) { s.Preset = "cloud"; s.Cloud = "AAAAAAAA" },
 		func(s *studioScene) { s.Cloud = "AAAAAAAA" },
 		func(s *studioScene) { s.LoopMS = 3000 },
@@ -123,7 +123,7 @@ func TestCompactSceneVectorLoops(t *testing.T) {
 			if err != nil || !reflect.DeepEqual(got, s) {
 				t.Fatalf("%s %d: scene mismatch: %+v, %v", name, ms, got, err)
 			}
-			for _, tail := range [][]byte{nil, {1}, {1, 2}, {3, 4, 0}, {1, 3, 231}, {2, 23, 113}, {1, 4, 0, 0}} {
+			for _, tail := range [][]byte{nil, {1}, {1, 2}, {0, 4, 0}, {3, 4, 0}, {1, 3, 231}, {2, 23, 113}, {1, 4, 0, 0}} {
 				if _, err := parseCompactScene(append(bytes.Clone(raw[:24]), tail...)); err == nil {
 					t.Fatalf("accepted invalid vector data %x", tail)
 				}

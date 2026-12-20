@@ -12,6 +12,7 @@ import (
 )
 
 const (
+	photoRecipe    = 0x20
 	playableDomain = "ryoku-playable-sticker-v1"
 	playableMagic  = "RYM\x01"
 )
@@ -53,7 +54,7 @@ func sceneRecipe(scene studioScene, art []byte) []byte {
 	return recipe
 }
 
-func stickerPacket(seed []byte, badgeID string, d codedDesign, scene studioScene, art []byte) ([]byte, error) {
+func stickerPacket(seed []byte, badgeID string, d codedDesign, scene studioScene, art, poster []byte) ([]byte, error) {
 	if len(seed) != ed25519.SeedSize {
 		return nil, errStickerSignature
 	}
@@ -68,7 +69,15 @@ func stickerPacket(seed []byte, badgeID string, d codedDesign, scene studioScene
 	data = append(data, byte(len(code)))
 	data = append(data, code...)
 	data = append(data, sceneDigest(d, scene, art)...)
-	data = append(data, sceneRecipe(scene, art)...)
+	recipe := sceneRecipe(scene, art)
+	if scene.Preset == "print" && scene.Builtin == "" && len(recipe) > 0 {
+		// Two photos can have identical filters and no separate artwork.
+		// Distinguish their editions without trusting pixels from a chat copy.
+		id := sha256.Sum256(poster)
+		data = append(data, photoRecipe)
+		data = append(data, id[:8]...)
+	}
+	data = append(data, recipe...)
 	packet := append(data, signDomain(seed, playableDomain, data)...)
 	if len(packet) > matrixCapacity {
 		return nil, errScenePrint
@@ -104,7 +113,21 @@ func parseStickerPacket(raw []byte) (playableSticker, error) {
 	if err != nil || d.kind != 2 || d.gallerySrc != "" || !bytes.Equal(d.bytes(), fields[:size]) || d.cardID != cardID(pub) {
 		return playableSticker{}, errStickerSignature
 	}
-	return playableSticker{pub, badge, d, fields[size : size+sha256.Size], fields[size+sha256.Size:]}, nil
+	recipe := fields[size+sha256.Size:]
+	if len(recipe) > 0 {
+		photo := recipe[0] == photoRecipe
+		if photo {
+			if len(recipe) < 9 {
+				return playableSticker{}, errStickerSignature
+			}
+			recipe = recipe[9:]
+		}
+		spec, e := parseCompactScene(recipe)
+		if e != nil || photo != (spec.Preset == "print" && spec.Builtin == "") {
+			return playableSticker{}, errStickerSignature
+		}
+	}
+	return playableSticker{pub, badge, d, fields[size : size+sha256.Size], recipe}, nil
 }
 
 func signPlayableImage(img image.Image, levels [][]int, scene studioScene, art []byte, badgeID string) (image.Image, error) {
@@ -121,11 +144,11 @@ func signPlayableImage(img image.Image, levels [][]int, scene studioScene, art [
 	if err != nil {
 		return nil, err
 	}
-	packet, err := stickerPacket(seed, badgeID, d, scene, art)
+	base := studioNRGBA(img)
+	packet, err := stickerPacket(seed, badgeID, d, scene, art, base.Pix)
 	if err != nil {
 		return nil, err
 	}
-	base := studioNRGBA(img)
 	if err = paintMatrix(base, packet, matrixStyle(scene)); err != nil {
 		return nil, err
 	}
@@ -200,8 +223,8 @@ func openCardImage(raw []byte, img image.Image) (cardImage, error) {
 		return cardImage{}, errStickerSignature
 	}
 	if scene == nil {
-		// Chat clients often send only the pixels of a single frame. Ignore
-		// the surrounding art for playback. Reconstruct ONLY a signed recipe.
+		// A chat copy can supply the photo, never the controls. Recreate
+		// only the settings authorized by the signed sticker.
 		if hasPrint {
 			return cardImage{}, errStickerSignature
 		}
@@ -215,7 +238,9 @@ func openCardImage(raw []byte, img image.Image) (cardImage, error) {
 		gift.scene = &spec
 		return gift, nil
 	}
-	if d != s.design || !bytes.Equal(sceneRecipe(*scene, art), s.recipe) {
+	// Early signed photo prints carried the complete authenticated body
+	// without a compact recipe. Verify any recipe that does accompany it.
+	if d != s.design || len(s.recipe) > 0 && !bytes.Equal(sceneRecipe(*scene, art), s.recipe) {
 		return cardImage{}, errStickerSignature
 	}
 	gift.scene, gift.art, gift.full = scene, art, true

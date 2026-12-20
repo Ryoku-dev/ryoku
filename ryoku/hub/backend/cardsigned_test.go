@@ -119,7 +119,7 @@ func TestPlayableVectorStickerWithoutCapturedFrames(t *testing.T) {
 	for _, kind := range []string{"puppet", "morph"} {
 		spec := testScene()
 		spec.Preset, spec.Builtin, spec.LoopMS = "print", kind, 3000
-		packet, err := stickerPacket(seed, "", d, spec, []byte("vector fallback"))
+		packet, err := stickerPacket(seed, "", d, spec, []byte("vector fallback"), nil)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -141,7 +141,7 @@ func TestPlayablePacketBindsDeviceAndRecipe(t *testing.T) {
 	}
 	defer clear(seed)
 	spec := testScene()
-	packet, err := stickerPacket(seed, "", d, spec, nil)
+	packet, err := stickerPacket(seed, "", d, spec, nil, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -337,5 +337,34 @@ func TestPlayableIgnoresOrdinaryQR(t *testing.T) {
 		if _, err := importCard(dst, manual); !errors.Is(err, errNoCardCode) && !errors.Is(err, errSmallCardCode) {
 			t.Fatalf("ordinary QR accepted or routed: %v", err)
 		}
+	}
+}
+
+func TestPlayablePhotoKeepsFoilOnChatFrame(t *testing.T) {
+	studioTestHome(t)
+	d := codedDesign{kind: 2, cardID: setCardMachine(t)}
+	spec := testScene()
+	spec.Preset, spec.Finish, spec.FoilMask, spec.Mood = "print", "glass", "ink", "noir"
+	levels, _ := encodeLevels(d)
+	var packets [][]byte
+	for i := range 2 {
+		pic := studioNRGBA(testSceneImage())
+		pic.Pix[pic.PixOffset(180, 160)] += byte(i)
+		full, err := signPlayableImage(pic, levels, spec, nil, "")
+		if err != nil {
+			t.Fatal(err)
+		}
+		packet, err := readMatrix(full)
+		if err != nil {
+			t.Fatal(err)
+		}
+		packets = append(packets, packet)
+		copy, err := openCardImage(nil, frameWithPacket(t, packet, spec.Sticker))
+		if err != nil || copy.full || !reflect.DeepEqual(copy.scene, &spec) {
+			t.Fatal("lost foil on a single chat frame", err)
+		}
+	}
+	if bytes.Equal(packets[0], packets[1]) {
+		t.Fatal("different artwork with the same controls collapsed into one edition")
 	}
 }
