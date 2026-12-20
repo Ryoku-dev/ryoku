@@ -4,6 +4,7 @@ Name=Card Studio
 GenericName=Card designer
 Comment=Design and personalise your Ryoku system card
 Exec=ryoku-shell studio open
+StartupWMClass=ryoku-card-studio
 Terminal=false
 Icon=ryoku-card-studio
 Categories=Graphics;Settings;

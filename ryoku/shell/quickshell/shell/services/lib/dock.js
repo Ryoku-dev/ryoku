@@ -81,6 +81,8 @@ function dockRevealed(state) {
  * of its own and falls back to the title map. */
 function classOf(appId, title, titleMap) {
     const id = typeof appId === "string" ? appId.trim() : "";
+    if (id === "ryoku-card-classic")
+        return "ryoku-card-studio";
     if (id && id !== "org.quickshell")
         return id;
     const map = titleMap && typeof titleMap === "object" ? titleMap : {};

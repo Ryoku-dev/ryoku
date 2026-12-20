@@ -3,6 +3,7 @@ package main
 import (
 	"context"
 	"os"
+	"path/filepath"
 	"reflect"
 	"strconv"
 	"strings"
@@ -443,6 +444,18 @@ func fakeHubLaunch(t *testing.T, start func()) (func() int, func() []string) {
 	return fakeLaunch(t, &hubLaunch, start)
 }
 
+func fakeStudioLaunch(t *testing.T) (func() int, func() []string) {
+	t.Helper()
+	var launch func(string, string) (func() error, error)
+	count, starts := fakeLaunch(t, &launch, nil)
+	prev := studioLaunch
+	studioLaunch = func(_ studioTarget, scales, start string) (func() error, error) {
+		return launch(scales, start)
+	}
+	t.Cleanup(func() { studioLaunch = prev })
+	return count, starts
+}
+
 func fakeLaunch(t *testing.T, launch *func(string, string) (func() error, error), start func()) (func() int, func() []string) {
 	t.Helper()
 	prev := *launch
@@ -497,7 +510,7 @@ func TestQsSelectStudio(t *testing.T) {
 func TestStudioOpenWarmCallsItsIpc(t *testing.T) {
 	t.Setenv("XDG_CONFIG_HOME", "/cfg")
 	calls := fakeQs(t, func(context.Context, int) ([]byte, []byte, error) { return nil, nil, nil })
-	launches, _ := fakeLaunch(t, &studioLaunch, nil)
+	launches, _ := fakeStudioLaunch(t)
 	d := &daemon{wmc: wm.OpenNamed("does-not-exist")}
 	for _, tc := range []struct{ line, section string }{
 		{"studio open picture", "picture"},
@@ -525,7 +538,90 @@ func TestStudioOpenWarmCallsItsIpc(t *testing.T) {
 	}
 }
 
-// a cold open starts the one studio on its section, Design when none is named
+func TestStudioOpenWithElectron(t *testing.T) {
+	bin := t.TempDir()
+	t.Setenv("PATH", bin+":"+os.Getenv("PATH"))
+	t.Setenv("XDG_CONFIG_HOME", "/cfg")
+	t.Setenv("FOCUS", filepath.Join(bin, "focus"))
+	writeCommandStub(t, bin, "ryoku-card-studio", "exit 1")
+	writeCommandStub(t, bin, "ryoku-wm-test", `echo "$*" >> "$FOCUS"`)
+	calls := fakeQs(t, func(context.Context, int) ([]byte, []byte, error) { return nil, nil, nil })
+	bus := fakeBusClient(t, "studio", 4701, "studio")
+	d := &daemon{wmc: wm.OpenNamed("test")}
+	for _, section := range []string{"design", "picture", "adjust", "words", "layout", "badge", "share", "submit"} {
+		classic := section != "design" && section != "share" && section != "submit"
+		appID := "ryoku-card-studio"
+		if classic {
+			appID = "ryoku-card-classic"
+		}
+		beforeBus, beforeQS := len(bus.cmds()), len(calls())
+		if got := d.dispatch("studio open " + section + " 0123456789ab"); got != "ok" {
+			t.Fatal(got)
+		}
+		focus := func() string {
+			data, _ := os.ReadFile(os.Getenv("FOCUS"))
+			return strings.TrimSpace(string(data))
+		}
+		hubWaitFor(t, func() bool { return focus() != "" })
+		if got := focus(); got != "act app.focus "+appID {
+			t.Fatalf("%s focus = %q, want %s", section, got, appID)
+		}
+		if err := os.Remove(os.Getenv("FOCUS")); err != nil {
+			t.Fatal(err)
+		}
+		arg := section + "/0123456789ab"
+		cmds, qs := bus.cmds()[beforeBus:], calls()[beforeQS:]
+		if classic {
+			want := [][]string{{"-p", "/cfg/quickshell/hub/studio/classic.qml", "ipc", "call", "studio", "open", arg}}
+			if len(cmds) != 0 || !reflect.DeepEqual(qs, want) {
+				t.Fatalf("%s: bus %+v, qs %q", section, cmds, qs)
+			}
+		} else if len(qs) != 0 || len(cmds) != 1 || !sameBusCmd(cmds[0], busCmd{Target: "studio", Fn: "open", Args: []string{arg}}) {
+			t.Fatalf("%s: bus %+v, qs %q", section, cmds, qs)
+		}
+	}
+}
+
+func TestStudioColdCommands(t *testing.T) {
+	for _, tc := range []struct {
+		installed              bool
+		section, lock, command string
+	}{
+		{false, "picture", "ryoku-card-studio", "qs -p /cfg/quickshell/hub/studio picture"},
+		{false, "design", "ryoku-card-studio", "qs -p /cfg/quickshell/hub/studio design"},
+		{true, "words/0123456789ab", "ryoku-card-classic", "qs -p /cfg/quickshell/hub/studio/classic.qml words/0123456789ab"},
+		{true, "design/0123456789ab", "ryoku-card-studio", "ryoku-card-studio --section design --project 0123456789ab"},
+		{true, "create", "ryoku-card-studio", "ryoku-card-studio --section create"},
+	} {
+		t.Run(tc.command, func(t *testing.T) {
+			bin := t.TempDir()
+			t.Setenv("PATH", bin+":"+os.Getenv("PATH"))
+			t.Setenv("XDG_CONFIG_HOME", "/cfg")
+			t.Setenv("XDG_RUNTIME_DIR", bin)
+			t.Setenv("RYOKU_STUDIO_START", "")
+			t.Setenv("LOG", filepath.Join(bin, "log"))
+			writeCommandStub(t, bin, "qs", `echo "qs $* $RYOKU_STUDIO_START" > "$LOG"`)
+			if tc.installed {
+				writeCommandStub(t, bin, "ryoku-card-studio", `echo "ryoku-card-studio $*" > "$LOG"`)
+			}
+			wait, err := studioLaunch(studioRoute(tc.section), "", tc.section)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if err := wait(); err != nil {
+				t.Fatal(err)
+			}
+			if b, err := os.ReadFile(os.Getenv("LOG")); err != nil || strings.TrimSpace(string(b)) != tc.command {
+				t.Fatalf("launch = %q, want %q: %v", b, tc.command, err)
+			}
+			if _, err := os.Stat(qsLockPath(tc.lock)); err != nil {
+				t.Fatal(err)
+			}
+		})
+	}
+}
+
+// a cold open starts the one studio on its section, Create when none is named
 func TestStudioOpenColdStartsOnTheSection(t *testing.T) {
 	for _, tc := range []struct{ line, start string }{
 		{"studio open words", "words"},
@@ -539,7 +635,7 @@ func TestStudioOpenColdStartsOnTheSection(t *testing.T) {
 			calls := fakeQs(t, func(context.Context, int) ([]byte, []byte, error) {
 				return nil, []byte("No running instances for this config.\n"), nil
 			})
-			launches, starts := fakeLaunch(t, &studioLaunch, nil)
+			launches, starts := fakeStudioLaunch(t)
 			d := &daemon{wmc: wm.OpenNamed("does-not-exist")}
 			if got := d.dispatch(tc.line); got != "ok" {
 				t.Fatalf("dispatch = %q, want ok", got)
@@ -562,7 +658,7 @@ func TestStudioOpenWithoutTheDaemonLaunchesOnTheSection(t *testing.T) {
 	fakeQs(t, func(context.Context, int) ([]byte, []byte, error) {
 		return nil, []byte("No running instances for this config.\n"), nil
 	})
-	launches, starts := fakeLaunch(t, &studioLaunch, nil)
+	launches, starts := fakeStudioLaunch(t)
 	if err := sendCommand("studio open badge"); err != nil {
 		t.Fatalf("studio open with the daemon down: %v", err)
 	}
@@ -691,7 +787,10 @@ func TestStudioAndHubUseShellGarbageCollection(t *testing.T) {
 		if want != "0" {
 			t.Setenv(gcTimeLimitEnv, want)
 		}
-		for _, launch := range []func(string, string) (func() error, error){studioLaunch, hubLaunch} {
+		qmlStudio := func(scales, start string) (func() error, error) {
+			return studioLaunch(studioTarget{appID: "ryoku-card-studio", config: "studio"}, scales, start)
+		}
+		for _, launch := range []func(string, string) (func() error, error){qmlStudio, hubLaunch} {
 			wait, err := launch("", "")
 			if err != nil {
 				t.Fatal(err)
