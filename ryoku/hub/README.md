@@ -167,10 +167,16 @@ as independent designs. Read `ryoku-hub studio guide interactive` for a tour.
 
 Use `ryoku-shell studio open [section] [design id]` with create, design,
 resources, assistant, import, current, picture, adjust, words, layout, badge,
-submit or share. Projects are kept in `~/.local/share/ryoku/card-studio/`. The studio lives
-in `quickshell/studio/` (deployed to `~/.config/quickshell/hub/studio`), with its
-backend under `ryoku-hub studio`, which can set everything the window can:
-`ryoku-hub studio guide` explains it to a person or an agent.
+submit or share. When the shell finds `ryoku-card-studio` on `PATH`, it opens
+the Electron app for designs, sharing and submissions. Picture, Adjust,
+Words, Layout and Badge still open in a separate Quickshell window.
+Without the launcher, the Quickshell editor in `quickshell/studio/` handles
+every section.
+
+Both editors use `ryoku-hub studio`. Projects stay under
+`$XDG_DATA_HOME/ryoku/card-studio/projects/`, normally
+`~/.local/share/ryoku/card-studio/projects/`. Run `ryoku-hub studio guide`
+for the commands.
 
 Resources brings designs from outside sites into your design: press a site's
 Copy to clipboard button, paste what it copied into the studio and press
@@ -195,7 +201,10 @@ works is in `docs/hub.md`.
 ## Deploy
 
 `ryoku/shell/deploy.sh` builds `ryoku-hub` onto `PATH` and copies the quickshell
-config to `~/.config/quickshell/hub`. The installer installs the prebuilt binary
+config to `~/.config/quickshell/hub`. With Node and npm available, the dev
+deploy builds changed versions of `apps/card-studio` into
+`~/.local/lib/ryoku-card-studio` and links the launcher in `~/.local/bin`.
+The installer installs the prebuilt binary
 and the config; `installation/iso/build.sh` prebuilds the binary into the image
 payload. The `Super + ,` keybind and the float/centre window rule live in
 `ryoku/hyprland/modules/binds.lua` and `window_rules.lua`.

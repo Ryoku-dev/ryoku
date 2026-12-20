@@ -411,10 +411,16 @@ with no slab:
   read-out is in; the button says Copied, and a copy that failed says why on
   the bar, left of the buttons.
 
-Customise opens **Card Studio**, the card's own app (its own window,
-`quickshell/studio/`). It opens from Settings Home › Customise, from the
-launcher as **Card Studio**, or with
+Open **Card Studio** from Settings Home › Customise, from the launcher,
+or with
 `ryoku-shell studio open [create|design|resources|assistant|import|current|picture|adjust|words|layout|badge|submit|share] [design id]`.
+
+When `ryoku-card-studio` is on `PATH`, the shell opens the Electron
+editor for designs, sharing and submissions. The classic card controls
+(`picture`, `adjust`, `words`, `layout` and `badge`) open in a separate
+Quickshell window. Opening another section brings the right window forward.
+Without the Electron app, Quickshell handles every section in one window.
+
 The launcher starts in **Create** with Playable, GIF loops and Classic examples.
 Previewing a template creates no project. Customise opens **Your card → Current**
 on the card shown at Home. **Design** holds the canvas and its layers. Compact
