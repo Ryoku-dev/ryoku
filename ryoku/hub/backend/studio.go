@@ -1223,11 +1223,27 @@ func studioWebPAsset(data []byte) (studioAsset, error) {
 	return a, nil
 }
 
+type studioConflict string
+
+func (studioConflict) Error() string { return "conflict" }
+
+func studioMD5(dir string) (string, error) {
+	raw, err := readBoundedFile(filepath.Join(dir, "project.json"), studioProjectLimit)
+	if err != nil {
+		return "", err
+	}
+	return fmt.Sprintf("%x", md5.Sum(raw)), nil
+}
+
 func runStudio(args []string) error {
 	out, err := studioCommand(args, os.Stdin)
 	enc := json.NewEncoder(os.Stdout)
 	if err != nil {
-		_ = enc.Encode(map[string]string{"error": err.Error()})
+		answer := map[string]string{"error": err.Error()}
+		if disk, ok := err.(studioConflict); ok {
+			answer["md5"] = string(disk)
+		}
+		_ = enc.Encode(answer)
 		return err
 	}
 	if text, ok := out.(studioText); ok {
@@ -1282,7 +1298,13 @@ func studioCommand(args []string, stdin io.Reader) (any, error) {
 		p, _, err := studioLoad(args[1])
 		return p, err
 	case "save", "validate":
-		if err := need(2, args[0]+" <id>"); err != nil {
+		base := ""
+		if args[0] == "save" && len(args) == 4 && args[2] == "--base" {
+			if b, err := hex.DecodeString(args[3]); err != nil || len(b) != md5.Size {
+				return nil, errors.New("--base needs a project.json md5")
+			}
+			base = strings.ToLower(args[3])
+		} else if err := need(2, args[0]+" <id>"); err != nil {
 			return nil, err
 		}
 		dir, err := studioDir(args[1])
@@ -1292,6 +1314,20 @@ func studioCommand(args []string, stdin io.Reader) (any, error) {
 		raw, err := readBounded(stdin, studioProjectLimit)
 		if err != nil {
 			return nil, err
+		}
+		if base != "" {
+			lock, err := studioLock(dir)
+			if err != nil {
+				return nil, err
+			}
+			defer lock.Close()
+			disk, err := studioMD5(dir)
+			if err != nil {
+				return nil, err
+			}
+			if disk != base {
+				return nil, studioConflict(disk)
+			}
 		}
 		p, err := studioDecode(raw, dir)
 		if err != nil {
@@ -1308,8 +1344,8 @@ func studioCommand(args []string, stdin io.Reader) (any, error) {
 			return nil, err
 		}
 		// what is on disk now, so the window can tell its own save from someone else's edit
-		written, err := readBoundedFile(filepath.Join(dir, "project.json"), studioProjectLimit)
-		return map[string]any{"ok": true, "md5": fmt.Sprintf("%x", md5.Sum(written))}, err
+		written, err := studioMD5(dir)
+		return map[string]any{"ok": true, "md5": written}, err
 	case "rename":
 		if err := need(3, "rename <id> <name>"); err != nil {
 			return nil, err

@@ -35,7 +35,7 @@ Designs
   ryoku-hub studio import-project <file.ryokuproject>          open a new editable copy
   ryoku-hub studio load|duplicate|delete <id>
   ryoku-hub studio rename <id> <name>
-  ryoku-hub studio save <id> < project.json      the whole project at once
+  ryoku-hub studio save <id> [--base md5] < project.json   refuse a changed base
 
 Settings and layers
   ryoku-hub studio get <id> [path]               as in card.palette.ink or layers.l5f32.x

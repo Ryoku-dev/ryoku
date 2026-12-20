@@ -2,6 +2,7 @@ package main
 
 import (
 	"bytes"
+	"crypto/md5"
 	"encoding/json"
 	"fmt"
 	"image"
@@ -14,6 +15,7 @@ import (
 	"path/filepath"
 	"reflect"
 	"strings"
+	"syscall"
 	"testing"
 	"time"
 )
@@ -81,6 +83,96 @@ func TestStudioSaveLoadRoundTrip(t *testing.T) {
 	got, _, _ = studioLoad(id)
 	if got.Layers[0].SkewX != 60 || got.Layers[0].Motion[0].Speed != 4 {
 		t.Fatal("ranges were not held", got.Layers[0])
+	}
+}
+
+func TestStudioSaveBase(t *testing.T) {
+	studioTestHome(t)
+	id, dir := studioTestCreate(t, "Original")
+	path := filepath.Join(dir, "project.json")
+	raw, err := os.ReadFile(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	base := fmt.Sprintf("%x", md5.Sum(raw))
+	args := []string{"save", id, "--base", base}
+	candidate := bytes.Replace(raw, []byte("Original"), []byte("Local"), 1)
+	got, err := studioCommand(args, bytes.NewReader(candidate))
+	if err != nil {
+		t.Fatal(err)
+	}
+	saved, err := os.ReadFile(path)
+	if err != nil || !bytes.Equal(saved, candidate) || !reflect.DeepEqual(got, map[string]any{"ok": true, "md5": fmt.Sprintf("%x", md5.Sum(saved))}) {
+		t.Fatalf("save: %v, disk %s, %v", got, saved, err)
+	}
+
+	in, err := os.Open(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer in.Close()
+	args[3] = fmt.Sprintf("%x", md5.Sum(saved))
+	studioSay(t, "set", id, "name=Outside")
+	disk, err := os.ReadFile(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	previous := os.Stdin
+	os.Stdin = in
+	defer func() { os.Stdin = previous }()
+	out := captureStdout(t, func() { err = runStudio(args) })
+	if err == nil || out != fmt.Sprintf(`{"error":"conflict","md5":"%x"}`+"\n", md5.Sum(disk)) {
+		t.Fatalf("stale save: %q, %v", out, err)
+	}
+	if after, err := os.ReadFile(path); err != nil || !bytes.Equal(after, disk) {
+		t.Fatalf("stale save replaced the outside edit: %s, %v", after, err)
+	}
+}
+
+func TestStudioSaveBaseAndSetWaitForProjectLock(t *testing.T) {
+	studioTestHome(t)
+	id, dir := studioTestCreate(t, "Original")
+	raw, err := os.ReadFile(filepath.Join(dir, "project.json"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	lock, err := os.Open(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer lock.Close()
+	if err := syscall.Flock(int(lock.Fd()), syscall.LOCK_EX); err != nil {
+		t.Fatal(err)
+	}
+
+	save := make(chan error, 1)
+	set := make(chan error, 1)
+	go func() {
+		_, err := studioCommand([]string{"save", id, "--base", fmt.Sprintf("%x", md5.Sum(raw))}, bytes.NewReader(raw))
+		save <- err
+	}()
+	go func() {
+		_, err := studioCommand([]string{"set", id, "name=Outside"}, nil)
+		set <- err
+	}()
+	select {
+	case err := <-save:
+		t.Fatalf("save bypassed the lock: %v", err)
+	case err := <-set:
+		t.Fatalf("set bypassed the lock: %v", err)
+	case <-time.After(100 * time.Millisecond):
+	}
+	if err := syscall.Flock(int(lock.Fd()), syscall.LOCK_UN); err != nil {
+		t.Fatal(err)
+	}
+	if err := <-set; err != nil {
+		t.Fatal(err)
+	}
+	if err := <-save; err != nil && err.Error() != "conflict" {
+		t.Fatal(err)
+	}
+	if p, _, err := studioLoad(id); err != nil || p.Name != "Outside" {
+		t.Fatalf("lost the concurrent set: %q, %v", p.Name, err)
 	}
 }
 

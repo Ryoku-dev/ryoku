@@ -36,20 +36,30 @@ var studioTextKeys = map[string]bool{
 	"ink": true, "accent": true, "plate": true, "rim": true, "tagline": true, "epithet": true, "title": true, "kanji": true,
 }
 
+// Lock the directory because each write replaces project.json.
+func studioLock(dir string) (*os.File, error) {
+	lock, err := os.Open(dir)
+	if err != nil {
+		return nil, err
+	}
+	if err := syscall.Flock(int(lock.Fd()), syscall.LOCK_EX); err != nil {
+		lock.Close()
+		return nil, err
+	}
+	return lock, nil
+}
+
 // studioEdit changes one project under a lock, so two edits at once never lose one
 func studioEdit(id string, change func(doc map[string]any, dir string) error) (studioProject, error) {
 	dir, err := studioDir(id)
 	if err != nil {
 		return studioProject{}, err
 	}
-	lock, err := os.Open(dir)
+	lock, err := studioLock(dir)
 	if err != nil {
 		return studioProject{}, err
 	}
 	defer lock.Close()
-	if err = syscall.Flock(int(lock.Fd()), syscall.LOCK_EX); err != nil {
-		return studioProject{}, err
-	}
 	p, _, err := studioLoad(id)
 	if err != nil {
 		return p, err
