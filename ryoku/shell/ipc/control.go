@@ -407,7 +407,7 @@ type studioTarget struct {
 func studioRoute(section string) studioTarget {
 	const appID = "ryoku-card-studio"
 	launcher, err := exec.LookPath(appID)
-	if err != nil {
+	if err != nil || os.Getenv("RYOKU_CARD_STUDIO") == "qml" {
 		return studioTarget{appID: appID, config: "studio"}
 	}
 	name, _, _ := strings.Cut(section, "/")
@@ -423,12 +423,19 @@ var studioLaunch = func(target studioTarget, screenScales, start string) (func()
 	if target.launcher == "" {
 		return qsLaunch(target.appID, target.config, "RYOKU_STUDIO_START", screenScales, start, errStudioStarting)
 	}
+	return launchLocked(target.appID, target.command(start), os.Environ(), errStudioStarting)
+}
+
+func (target studioTarget) command(start string) []string {
+	if start == "" {
+		return []string{target.launcher}
+	}
 	section, project, _ := strings.Cut(start, "/")
 	command := []string{target.launcher, "--section", section}
 	if project != "" {
 		command = append(command, "--project", project)
 	}
-	return launchLocked(target.appID, command, os.Environ(), errStudioStarting)
+	return command
 }
 
 // studioSection keeps a named Card Studio section; "" (no section) stays empty
@@ -446,24 +453,43 @@ func studioSection(name string) string {
 // once instead of retrying a studio that is not there. Raising the window is
 // the compositor's job (ActionAppFocus), which Quickshell cannot do itself.
 func studioOpen(target studioTarget, section string) bool {
-	if target.config == "studio" && busServing("studio", "studio") {
+	if target.launcher != "" {
+		if !busServing("studio", "studio") {
+			return false
+		}
 		_, err := ipcInvoke("studio", "studio", "open", "", []string{section})
 		return err == nil
 	}
-	_, err := qsIpcOnce(ipcArgv(target.config, "studio", "open", section))
+	_, err := qsIpcOnce(ipcArgv(target.config, target.config, "open", section))
 	return err == nil
 }
 
-// studioAwait hands a section to the studio another open is starting, once it answers.
-func studioAwait(target studioTarget, section string) bool {
-	deadline := time.Now().Add(studioStartWait)
-	for time.Now().Before(deadline) {
-		if studioOpen(target, section) {
-			return true
+// The winner already sent its section at launch. An empty open confirms
+// readiness without resetting it. Only a lock loser needs to hand off its request.
+func studioAwait(target studioTarget, section string, wait func() error) bool {
+	exited := make(chan error, 1)
+	go func() { exited <- wait() }()
+	deadline := time.NewTimer(studioStartWait)
+	defer deadline.Stop()
+	tick := time.NewTicker(150 * time.Millisecond)
+	defer tick.Stop()
+	intent := ""
+	for {
+		select {
+		case <-deadline.C:
+			return false
+		case err := <-exited:
+			if errors.Is(err, errStudioStarting) {
+				intent = section
+			} else if err != nil || target.launcher == "" {
+				return false
+			}
+		case <-tick.C:
+			if studioOpen(target, intent) {
+				return true
+			}
 		}
-		time.Sleep(150 * time.Millisecond)
 	}
-	return false
 }
 
 func studioStart(section string) string {
@@ -511,7 +537,7 @@ func (d *daemon) studio(args []string) string {
 		if err != nil {
 			return
 		}
-		if errors.Is(wait(), errStudioStarting) && studioAwait(target, section) {
+		if studioAwait(target, section, wait) {
 			_ = d.wmc.Act(wm.ActionAppFocus, target.appID)
 		}
 	}()
@@ -525,6 +551,16 @@ func directStudio(args []string) error {
 		return fmt.Errorf("studio: expected open [section] [project id]")
 	}
 	target := studioRoute(section)
+	// Without the daemon there is no bus registry. A second Electron
+	// process passes the request to the owner via its single-instance lock.
+	if target.launcher != "" {
+		command := target.command(section)
+		cmd := exec.Command(command[0], command[1:]...)
+		if err := cmd.Start(); err != nil {
+			return err
+		}
+		return cmd.Process.Release()
+	}
 	if studioOpen(target, section) {
 		return nil
 	}

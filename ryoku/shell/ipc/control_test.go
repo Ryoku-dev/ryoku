@@ -572,13 +572,126 @@ func TestStudioOpenWithElectron(t *testing.T) {
 		arg := section + "/0123456789ab"
 		cmds, qs := bus.cmds()[beforeBus:], calls()[beforeQS:]
 		if classic {
-			want := [][]string{{"-p", "/cfg/quickshell/hub/studio/classic.qml", "ipc", "call", "studio", "open", arg}}
+			want := [][]string{{"-p", "/cfg/quickshell/hub/studio/classic.qml", "ipc", "call", "studio-classic", "open", arg}}
 			if len(cmds) != 0 || !reflect.DeepEqual(qs, want) {
 				t.Fatalf("%s: bus %+v, qs %q", section, cmds, qs)
 			}
 		} else if len(qs) != 0 || len(cmds) != 1 || !sameBusCmd(cmds[0], busCmd{Target: "studio", Fn: "open", Args: []string{arg}}) {
 			t.Fatalf("%s: bus %+v, qs %q", section, cmds, qs)
 		}
+	}
+}
+
+func TestStudioQMLOverride(t *testing.T) {
+	bin := t.TempDir()
+	t.Setenv("PATH", bin+":"+os.Getenv("PATH"))
+	writeCommandStub(t, bin, "ryoku-card-studio", "exit 1")
+	t.Setenv("RYOKU_CARD_STUDIO", "qml")
+	bus := fakeBusClient(t, "studio", 4702, "studio")
+	calls := fakeQs(t, func(context.Context, int) ([]byte, []byte, error) { return nil, nil, nil })
+	for _, section := range []string{"picture", "design"} {
+		target := studioRoute(section)
+		if target.launcher != "" || target.config != "studio" || !studioOpen(target, section) {
+			t.Fatalf("override routed %s to %+v", section, target)
+		}
+	}
+	if len(calls()) != 2 || len(bus.cmds()) != 0 {
+		t.Fatalf("override sent qs %v and bus %v", calls(), bus.cmds())
+	}
+}
+
+func TestDirectStudioUsesElectronSingleInstance(t *testing.T) {
+	bin := t.TempDir()
+	t.Setenv("PATH", bin+":"+os.Getenv("PATH"))
+	t.Setenv("LOG", filepath.Join(bin, "log"))
+	writeCommandStub(t, bin, "ryoku-card-studio", `echo "$*" > "$LOG"`)
+	writeCommandStub(t, bin, "flock", "exit 75")
+	if err := directStudio([]string{"open", "assistant", "0123456789ab"}); err != nil {
+		t.Fatal(err)
+	}
+	hubWaitFor(t, func() bool {
+		b, _ := os.ReadFile(os.Getenv("LOG"))
+		return string(b) == "--section assistant --project 0123456789ab\n"
+	})
+	if b, _ := os.ReadFile(os.Getenv("LOG")); string(b) != "--section assistant --project 0123456789ab\n" {
+		t.Fatalf("direct open lost its arguments: %q", b)
+	}
+}
+
+func TestStudioColdFocusAndReconnect(t *testing.T) {
+	bin := t.TempDir()
+	t.Setenv("PATH", bin+":"+os.Getenv("PATH"))
+	t.Setenv("FOCUS", filepath.Join(bin, "focus"))
+	writeCommandStub(t, bin, "ryoku-card-studio", "exit 1")
+	writeCommandStub(t, bin, "ryoku-wm-test", `echo "$*" >> "$FOCUS"`)
+	d := &daemon{wmc: wm.OpenNamed("test")}
+	focused := func() string {
+		raw, _ := os.ReadFile(os.Getenv("FOCUS"))
+		return string(raw)
+	}
+	launched := make(chan string, 3)
+	quit := make(chan struct{})
+	prev := studioLaunch
+	defer func() { close(quit); studioLaunch = prev }()
+	studioLaunch = func(target studioTarget, _, start string) (func() error, error) {
+		launched <- start
+		return func() error {
+			if start == "share" {
+				return errStudioStarting
+			}
+			<-quit
+			return nil
+		}, nil
+	}
+	for _, section := range []string{"design", "share"} {
+		d.studio([]string{"open", section})
+		select {
+		case got := <-launched:
+			if got != section {
+				t.Fatal(got)
+			}
+		case <-time.After(2 * time.Second):
+			t.Fatalf("no launch for %s", section)
+		}
+	}
+	if focused() != "" {
+		t.Fatal("focused before startup")
+	}
+	bus := fakeBusClient(t, "studio", 4703, "studio")
+	hubWaitFor(t, func() bool { return strings.Count(focused(), "act app.focus ryoku-card-studio") == 2 })
+	if cmds := bus.cmds(); len(cmds) != 2 || strings.Count(focused(), "act app.focus ryoku-card-studio") != 2 ||
+		!((cmds[0].Args[0] == "" && cmds[1].Args[0] == "share") || (cmds[1].Args[0] == "" && cmds[0].Args[0] == "share")) {
+		t.Fatalf("cold race: commands %v, focus %q", cmds, focused())
+	}
+	bus.conn.Close()
+	busWaitFor(t, "old client to leave", func() bool { return !busServing("studio", "studio") })
+	d = &daemon{wmc: wm.OpenNamed("test")}
+	reconnected := fakeBusClient(t, "studio", 4703, "studio")
+	d.studio([]string{"open", "assistant"})
+	hubWaitFor(t, func() bool { return strings.Count(focused(), "act app.focus ryoku-card-studio") == 3 })
+	if got := reconnected.cmds(); len(got) != 1 || got[0].Args[0] != "assistant" || len(launched) != 0 {
+		t.Fatalf("restart: commands %v, focus %q", got, focused())
+	}
+}
+
+func TestStudioClassicColdFocus(t *testing.T) {
+	bin := t.TempDir()
+	t.Setenv("PATH", bin+":"+os.Getenv("PATH"))
+	t.Setenv("FOCUS", filepath.Join(bin, "focus"))
+	writeCommandStub(t, bin, "ryoku-card-studio", "exit 1")
+	writeCommandStub(t, bin, "ryoku-wm-test", `echo "$*" > "$FOCUS"`)
+	calls := fakeQs(t, func(_ context.Context, n int) ([]byte, []byte, error) {
+		if n == 1 {
+			return nil, []byte("No running instances"), nil
+		}
+		return nil, nil, nil
+	})
+	_, starts := fakeStudioLaunch(t)
+	d := &daemon{wmc: wm.OpenNamed("test")}
+	d.studio([]string{"open", "layout"})
+	hubWaitFor(t, func() bool { b, _ := os.ReadFile(os.Getenv("FOCUS")); return len(b) > 0 })
+	if b, _ := os.ReadFile(os.Getenv("FOCUS")); string(b) != "act app.focus ryoku-card-classic\n" || len(calls()) != 2 || !reflect.DeepEqual(starts(), []string{"layout"}) {
+		t.Fatalf("classic cold: qs %v, start %v, focus %q", calls(), starts(), b)
 	}
 }
 

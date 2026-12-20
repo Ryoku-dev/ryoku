@@ -14,6 +14,7 @@ import "panels"
 FocusScope {
     id: root
 
+    readonly property bool classic: Quickshell.env("RYOKU_STUDIO_CLASSIC") === "1"
     readonly property var places: [
         { label: I18n.tr("Create"), glyph: "add", sections: ["create"] },
         { label: I18n.tr("Design"), glyph: "brush", sections: ["design", "resources"] },
@@ -32,7 +33,7 @@ FocusScope {
     // the section each place was left on
     property var visited: ({})
     readonly property string asked: Quickshell.env("RYOKU_STUDIO_START") || ""
-    property string section: root.known(root.asked.split("/")[0]) ? root.asked.split("/")[0] : "create"
+    property string section: root.classic ? "picture" : root.known(root.asked.split("/")[0]) ? root.asked.split("/")[0] : "create"
     // the card editor is built the first time one of its sections shows
     property bool editorWanted: false
     property bool projectsStarted: false
@@ -51,15 +52,23 @@ FocusScope {
     // a section, or "section/project id"; an unknown one changes nothing
     function go(where) {
         var parts = String(where || "").split("/");
-        if (!root.known(parts[0]))
+        if (!root.known(parts[0]) || (root.classic && !root.cardSection(parts[0])))
             return;
-        if (/^[0-9a-f]{12}$/.test(parts[1] || "")) {
+        if (!root.classic && /^[0-9a-f]{12}$/.test(parts[1] || "")) {
             if (root.projectsStarted)
                 projects.openProject(parts[1]);
             else
                 projects.wanted = parts[1];
         }
         root.section = parts[0];
+    }
+    // The native host owns profile edits only. Keep project navigation
+    // in the editor that owns the draft and its unsaved changes.
+    function navigate(name) {
+        if (root.classic && !["picture", "adjust", "words", "layout", "badge"].includes(name))
+            Quickshell.execDetached(["ryoku-shell", "studio", "open", name]);
+        else
+            root.section = name;
     }
     function placeOf(name) {
         return root.places.find(p => p.sections.indexOf(name) >= 0);
@@ -219,9 +228,9 @@ FocusScope {
                 shareOut.open();
                 return;
             }
-            root.section = place.sections[0] === "current" ? "current" : root.visited[place.label] || place.sections[0];
+            root.navigate(place.sections[0] === "current" ? "current" : root.visited[place.label] || place.sections[0]);
         }
-        onHomeTriggered: root.section = "create"
+        onHomeTriggered: root.navigate("create")
     }
 
     Item {
@@ -242,7 +251,7 @@ FocusScope {
                 root.section = "design";
                 projects.open();
             }
-            onImportRequested: root.section = "import"
+            onImportRequested: root.navigate("import")
         }
         StudioImport {
             id: importPanel
@@ -288,7 +297,7 @@ FocusScope {
             anchors.topMargin: cardTabs.y + cardTabs.height + LithicTokens.space.s4
             visible: root.section === "current"
             onEditRequested: { if (Badge.live) root.editWornPicture(""); else root.section = "picture"; }
-            onSectionRequested: name => root.section = name
+            onSectionRequested: name => root.navigate(name)
             onShareRequested: {
                 if (Badge.live)
                     projects.switchTo(Badge.live.id, () => {
@@ -611,7 +620,7 @@ FocusScope {
             Binding on currentIndex {
                 value: root.place.sections.indexOf(root.section)
             }
-            onActivated: index => root.section = root.place.sections[index]
+            onActivated: index => root.navigate(root.place.sections[index])
         }
         Loader {
             id: editorLoader
@@ -629,7 +638,7 @@ FocusScope {
                         hosted: true
                         hostActive: editorLoader.visible
                         hub: studioHost
-                        onImportRequested: root.section = "import"
+                        onImportRequested: root.navigate("import")
                         onAddPictureToDesign: path => root.editWornPicture(path)
                         onTakeOffDesign: {
                             const id = Badge.live?.id;
@@ -760,24 +769,59 @@ FocusScope {
         }, name);
     }
 
+    function canAddPicture(project) {
+        if (!project.face)
+            return true;
+        studioHost.say(I18n.tr("This design draws its own face. Choose the standard face before adding a picture."), "", null);
+        return false;
+    }
+
+    // A second project editor could overwrite the running editor's draft.
+    // Make the same locked changes as a CLI caller and let the editor reload.
+    function editFromClassic(id, path) {
+        const open = () => Quickshell.execDetached(["ryoku-shell", "studio", "open", "design", id]);
+        if (!path) {
+            open();
+            return;
+        }
+        const fail = (out, err) => studioHost.say(studioProject.explain(I18n.tr("That file could not be added."), out, err), "", null);
+        const imported = (ok, out, err) => {
+            let asset = "";
+            try { asset = JSON.parse(out).asset; } catch (e) {}
+            if (!ok || !asset || Badge.live?.id !== id) {
+                fail(out, err);
+                return;
+            }
+            Changes.run(["ryoku-hub", "studio", "add", id, "image", "src=" + asset],
+                (added, reply, error) => added ? open() : fail(reply, error));
+        };
+        Changes.run(["ryoku-hub", "studio", "load", id], (ok, out, err) => {
+            let project = null;
+            try { project = JSON.parse(out); } catch (e) {}
+            if (!ok || !project)
+                fail(out, err);
+            else if (Badge.live?.id === id && root.canAddPicture(project))
+                Changes.run(["ryoku-hub", "studio", "import", id, path], imported, { timeout: 120000 });
+        });
+    }
+
     // The last open project may be different from the one on Home. Flush
     // that project first, then add the picture as a single undoable layer.
     function editWornPicture(path) {
         const id = Badge.live?.id;
         if (!id || projects.switching || publish.baking)
             return;
+        if (root.classic) {
+            root.editFromClassic(id, path);
+            return;
+        }
         root.projectsStarted = true;
         projects.switchTo(id, () => {
             if (Badge.live?.id !== id || studioProject.projectId !== id)
                 return;
             root.beginEditing(!path);
-            if (!path)
-                return;
-            if (studioProject.data.face) {
-                studioHost.say(I18n.tr("This design draws its own face. Choose the standard face before adding a picture."), "", null);
-                return;
-            }
-            studioProject.importFile(path);
+            if (path && root.canAddPicture(studioProject.data))
+                studioProject.importFile(path);
         });
     }
     function takeFiles(files, spot) {
@@ -789,7 +833,7 @@ FocusScope {
         id: studioHost
         anchors.fill: parent
         sections: root.sections
-        onSectionRequested: name => root.section = name
+        onSectionRequested: name => root.navigate(name)
     }
     CanvasMenu {
         id: canvasMenu
