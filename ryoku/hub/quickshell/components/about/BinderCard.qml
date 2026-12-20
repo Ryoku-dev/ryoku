@@ -11,6 +11,9 @@ Item {
     property bool showPrint: !root.entry.signed
     signal chosen()
     readonly property bool playable: !root.interactive && root.showPrint && !!root.entry.scene
+    readonly property bool previewOnly: root.playable && face.sceneFallback
+    readonly property bool canOrbit: root.playable && face.worldShown && !root.previewOnly && !root.paused && !root.flipped
+    onCanOrbitChanged: if (canOrbit) forceActiveFocus()
     property alias paused: face.scenePaused
     property alias flipped: face.flipped
     function flip() { face.flip(); }
@@ -18,7 +21,7 @@ Item {
     height: width * 880 / 630
     activeFocusOnTab: root.interactive || root.playable
     Keys.onPressed: event => {
-        if (root.playable && event.modifiers === Qt.NoModifier)
+        if (root.canOrbit && event.modifiers === Qt.NoModifier)
             event.accepted = face.navigateScene(event.key);
     }
     Accessible.role: root.interactive ? Accessible.Button : Accessible.Graphic
@@ -27,7 +30,7 @@ Item {
     Keys.onEnterPressed: if (root.interactive) root.chosen()
     Keys.onSpacePressed: event => {
         if (root.interactive) root.chosen();
-        else event.accepted = root.playable && face.navigateScene(Qt.Key_Space);
+        else event.accepted = root.canOrbit && face.navigateScene(Qt.Key_Space);
     }
 
     readonly property bool pointed: root.visible && pointer.containsMouse && !Lithic.reduceMotion

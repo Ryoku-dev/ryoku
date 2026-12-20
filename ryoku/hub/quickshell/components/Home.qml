@@ -77,12 +77,11 @@ Item {
         Quickshell.execDetached(["ryoku-shell", "studio", "open", tab || "picture"]);
     }
 
-    // Share on the top bar copies the system card as a picture that carries its design. A card
-    // that may move asks which: a moving GIF, or a still picture for chats that refuse GIFs
+    // A file attachment keeps the scene intact through chat image processing.
     property bool shareDone: false
-    function shareCard(still) {
+    function shareCard(format) {
         root.shareDone = false;
-        homeShare.take("copy", still);
+        homeShare.take(format === "file" ? "copyFile" : "copy", format !== "gif");
     }
     Popover {
         id: shareForms
@@ -94,13 +93,18 @@ Item {
         Menu {
             id: shareFormMenu
             focus: true
-            items: [
-                { label: I18n.tr("Moving card (GIF)"), glyph: "gif_box" },
-                { label: I18n.tr("Still card (picture)"), glyph: "image" }
+            menuWidth: homeCard.framed ? 260 : Lithic.style.size.menuWidthMin
+            items: homeCard.framed ? [
+                { label: I18n.tr("Playable file for Binder"), glyph: "attach_file", format: "file" },
+                { label: I18n.tr("Interactive PNG"), glyph: "image", format: "png" },
+                { label: I18n.tr("GIF for chat"), glyph: "gif_box", format: "gif" }
+            ] : [
+                { label: I18n.tr("Moving card (GIF)"), glyph: "gif_box", format: "gif" },
+                { label: I18n.tr("Still card (picture)"), glyph: "image", format: "png" }
             ]
             onTriggered: index => {
                 shareForms.close();
-                root.shareCard(index === 1);
+                root.shareCard(shareFormMenu.items[index].format);
             }
         }
     }
@@ -108,7 +112,7 @@ Item {
         id: homeShare
         hub: root.hub
         onJobChanged: {
-            if (homeShare.job === "" && homeShare.last === "copy") {
+            if (homeShare.job === "" && (homeShare.last === "copy" || homeShare.last === "copyFile")) {
                 root.shareDone = homeShare.error === "";
                 shareSaid.restart();
             }
@@ -702,12 +706,12 @@ Item {
                     glyph: homeShare.error !== "" && shareSaid.running ? "error" : root.shareDone ? "check" : "share"
                     text: topBar.width < 530 ? "" : root.shareDone ? I18n.tr("Copied") : I18n.tr("Share")
                     accessibleName: I18n.tr("Copy your system card to share it")
-                    busy: homeShare.job === "copy"
+                    busy: homeShare.job === "copy" || homeShare.job === "copyFile"
                     onClicked: {
                         if (homeShare.job !== "")
                             return;
                         if (!homeShare.mayMove) {
-                            root.shareCard(false);
+                            root.shareCard("gif");
                             return;
                         }
                         shareForms.toggle();

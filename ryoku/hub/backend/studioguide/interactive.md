@@ -102,7 +102,10 @@ against the matching team badge. An offline reader without that information
 can still play the art. Registration, publication and review are separate.
 Local emblem artwork stays private. A print cannot issue a badge.
 
-Choose **Share** and save a playable card or copy the **Interactive PNG**.
+On Home, choose **Share → Playable file for Binder**. In Studio, choose
+**Share → Copy playable file** or **Save playable card**. Paste the file
+into chat as an attachment. If the chat cannot paste files, attach the
+saved .ryokucard. You can also send the original **Interactive PNG**.
 Both contain the same personal card ID, profile and hardware information
 even when no code is visible. Send as an original file. In the other
 person's binder, use **Open a card** or paste the unchanged PNG. Open its
@@ -121,8 +124,11 @@ If a friend sees “That card could not be read”, check their Ryoku version.
 * **For interaction**, update to a build with playable cards and paste the
   original PNG again. The code can stay on the back.
 
-A visible sticker may preserve the card identity through resizing. A
-screenshot, JPEG or GIF cannot reliably carry the interactive scene.
+A visible sticker may preserve the card identity through resizing. A GIF,
+screenshot or compressed preview can show the right art but have no scene.
+If Binder reports a still picture, download the .ryokucard attachment and
+choose **Open a card**. A renderer warning means the file has a scene but
+the current graphics setup can only display the preview.
 A binder stores up to 12 editions under one card per friend. **Refresh**
 checks their online card. To receive a new direct edition, open its original file.
 If the interactive print's team pin verifies, the grid shows its poster and

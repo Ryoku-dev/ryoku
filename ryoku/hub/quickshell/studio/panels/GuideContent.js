@@ -34,7 +34,7 @@ function sections(tr) {
         {
             title: tr("Send a playable card"),
             blocks: [
-                { kind: "p", text: tr("Anyone can share a Free canvas design. Open Share and choose Save playable card for a .ryokucard file, or copy or save the Interactive PNG. Send the original file. Resizing, screenshots and chat compression can remove playback.") },
+                { kind: "p", text: tr("Anyone can share a Free canvas design. In Share, choose Copy playable file or Save playable card. Send the .ryokucard as an attachment. You can also send the original Interactive PNG. Resizing, screenshots and chat compression can remove playback.") },
                 { kind: "note", text: tr("Both formats carry your card ID, profile and system specs even when the code is on the back. Include front code adds a visible sticker that can help recover the card identity if the image changes.") },
                 { kind: "p", text: tr("In the binder, choose Open a card for either file or Paste a card for an unchanged PNG. Open the print to play. If a signed card appears first, choose Show shared picture or Show shared prints. A GIF plays in chat and imports as a still. Classic ruler cards still scan.") }
             ]

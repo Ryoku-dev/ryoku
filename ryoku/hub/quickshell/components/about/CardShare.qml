@@ -90,7 +90,7 @@ Item {
         root.message = "";
         root.last = job;
         root.stickerOnly = job !== "sync" && stickerOnly === true;
-        root.still = still === true || root.stickerOnly;
+        root.still = still === true || root.stickerOnly || job === "copyFile" || job === "portable";
         root.job = job;
         stillLoader.active = true;
         if (!SysInfo.loaded && !SysInfo.loading)
@@ -139,6 +139,10 @@ Item {
 
     function draw(job) {
         var card = stillLoader.item;
+        if ((job === "copyFile" || job === "portable") && (!card.sticker || root.stickerOnly)) {
+            root.fail(I18n.tr("Choose Free canvas before sharing a playable file."));
+            return;
+        }
         if (job !== "sync" && !root.still && (card.animates || root.forceMoving)) {
             root.drawMoving(job);
             return;
@@ -158,6 +162,8 @@ Item {
         return "ryoku-card-" + (name || "card");
     }
     function destination(job, extension) {
+        if (job === "copyFile")
+            return "--copy-file";
         if (job === "copy")
             return "--copy";
         if (root.output !== "")
@@ -480,7 +486,7 @@ Item {
         var e = String(err || "");
         if (/no space left/i.test(e))
             return I18n.tr("The disk is full, so the card could not be saved. Free some space, then press Retry.");
-        if (job === "copy" && /wl-copy/i.test(e))
+        if ((job === "copy" || job === "copyFile") && /wl-copy/i.test(e))
             return I18n.tr("The card could not be put on the clipboard. Save it instead, or press Retry.");
         if (/too large to send in a chat/i.test(e))
             return I18n.tr("The moving card came out too large to send in a chat, so it was not shared.");
@@ -508,9 +514,11 @@ Item {
                 root.fail(root.refusal(job, err));
                 return;
             }
-            if (job === "copy")
-                root.message = moving ? I18n.tr("Copied, moving. Paste it into a chat; friends can paste it into their binder.")
-                                      : I18n.tr("Copied. Send the picture to a friend; they can paste it into their binder.");
+            if (job === "copyFile")
+                root.message = I18n.tr("Playable file copied. Send it as an attachment. Your friend can choose Open a card in Binder.");
+            else if (job === "copy")
+                root.message = moving ? I18n.tr("GIF copied. It moves in chat and opens as a still in Binder.")
+                                      : I18n.tr("Picture copied. Send the original without resizing it.");
             else
                 root.message = I18n.tr("Saved to %1").replace("%1", root.tilde(dst));
             root.cleanup();
@@ -519,7 +527,7 @@ Item {
     }
 
     function retry() {
-        if (root.last === "copy" || root.last === "save" || root.last === "portable")
+        if (root.last === "copy" || root.last === "copyFile" || root.last === "save" || root.last === "portable")
             root.take(root.last, root.still, root.stickerOnly);
     }
 

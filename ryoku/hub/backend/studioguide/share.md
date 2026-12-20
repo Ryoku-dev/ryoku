@@ -3,6 +3,10 @@
 Wear a project locally with `ryoku-hub studio wear ID`. Remove it with
 `ryoku-hub studio unwear`. Nothing is sent by either command.
 
+For Free canvas, choose **Share → Playable file for Binder** on Home or
+**Share → Copy playable file** in Studio. Send the .ryokucard as an
+attachment. The recipient downloads it and chooses **Binder → Open a card**.
+
 Anyone can export a Free canvas project with `studio render ID card.ryokucard`
 or `studio render ID card.png`. Send the original file or paste the lossless PNG
 into a binder. Use `--front` for a visible system sticker. A GIF plays in chat

@@ -195,6 +195,65 @@ func TestScenePrintCorruption(t *testing.T) {
 	}
 }
 
+func TestScenePrintCopyFile(t *testing.T) {
+	studioTestHome(t)
+	t.Chdir(t.TempDir())
+	id := setCardMachine(t)
+	t.Setenv("XDG_CACHE_HOME", filepath.Join(t.TempDir(), "cache with spaces"))
+	bin := t.TempDir()
+	t.Setenv("PATH", bin+string(os.PathListSeparator)+os.Getenv("PATH"))
+	clip := filepath.Join(bin, "uri")
+	t.Setenv("CARD_CLIPBOARD_TEST", clip)
+	for name, cmd := range map[string]string{
+		"wl-copy":  `[ "$2" = text/uri-list ] && cat > "$CARD_CLIPBOARD_TEST"`,
+		"wl-paste": `[ "$3" = text/uri-list ] && cat "$CARD_CLIPBOARD_TEST"`,
+	} {
+		if err := os.WriteFile(filepath.Join(bin, name), []byte("#!/bin/sh\n"+cmd+"\n"), 0700); err != nil {
+			t.Fatal(err)
+		}
+	}
+	levels, _ := encodeLevels(codedDesign{kind: 2, cardID: id})
+	code, _ := json.Marshal(levels)
+	rendered := saveScenePicture(t, testSceneImage())
+	copyFile := func(preset string) string {
+		t.Helper()
+		scene := testScene()
+		scene.Preset = preset
+		settings, _ := json.Marshal(scene)
+		if err := runProfile([]string{"card", "--scene", string(settings), string(code), "-", rendered, "--copy-file"}); err != nil {
+			t.Fatal(err)
+		}
+		uri, err := os.ReadFile(clip)
+		if err != nil {
+			t.Fatal(err)
+		}
+		path, ok := clipboardFile(string(uri))
+		if !ok || filepath.Ext(path) != ".ryokucard" || filepath.Dir(path) != filepath.Join(os.Getenv("XDG_CACHE_HOME"), "ryoku", "card-share") {
+			t.Fatalf("bad card URI %q", uri)
+		}
+		if st, err := os.Stat(path); err != nil || st.Mode().Perm() != 0600 {
+			t.Fatal("expected a private file", err)
+		}
+		return path
+	}
+	first := copyFile("pond")
+	if copyFile("city") == first {
+		t.Fatal("overwrote a queued card")
+	}
+	for _, dst := range []string{"--copy-file", "still.ryokucard"} {
+		if err := runProfile([]string{"card", rendered, dst}); err == nil {
+			t.Fatal("exported a plain image as a playable file", dst)
+		}
+	}
+	setCardMachine(t)
+	for path, preset := range map[string]string{first: "pond", "--clipboard": "city"} {
+		entry, err := addCard(path)
+		if err != nil || entry.Scene == nil || entry.Scene.Preset != preset {
+			t.Fatal("lost queued scene", preset, err)
+		}
+	}
+}
+
 func TestScenePrintClipboardKeepsSignedIdentitySeparate(t *testing.T) {
 	owner, _, device := badgeTestKeys(t)
 	setCardMachine(t)

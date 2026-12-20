@@ -3,6 +3,7 @@ package main
 import (
 	"bytes"
 	"context"
+	"crypto/rand"
 	"errors"
 	"fmt"
 	"image"
@@ -14,6 +15,7 @@ import (
 	"path/filepath"
 	"regexp"
 	"strconv"
+	"strings"
 	"time"
 )
 
@@ -41,6 +43,10 @@ func writeCardPixels(img image.Image, dst string) error {
 	card := clean.Bytes()
 	if len(card) > maxPictureBytes {
 		return fmt.Errorf("card PNG is too large")
+	}
+	if dst == "--copy-file" {
+		// A chat client may wait until Send to read an earlier attachment.
+		return copyCardFile("Ryoku-"+rand.Text()+".ryokucard", card)
 	}
 	if dst != "--copy" {
 		return atomicWrite(dst, card, 0o644)
@@ -103,11 +109,15 @@ func writeMovingCard(dir string, delay int, name, dst string) error {
 	}
 	// a chat app plays a GIF only when it receives the file: an image on the clipboard pastes
 	// as one still frame, so the clipboard names the file instead
-	path, err := movingCardShareFile(name)
+	return copyCardFile(name+".gif", gif)
+}
+
+func copyCardFile(filename string, data []byte) error {
+	path, err := cardShareFile(filename)
 	if err != nil {
 		return err
 	}
-	if err = atomicWrite(path, gif, 0o600); err != nil {
+	if err = atomicWrite(path, data, 0o600); err != nil {
 		return err
 	}
 	cmd := exec.Command("wl-copy", "--type", "text/uri-list")
@@ -205,9 +215,8 @@ func checkMovingCard(gif []byte) error {
 	return nil
 }
 
-// movingCardShareFile is where a copied moving card waits for the chat app to read it; it is
-// replaced by the next copy, so only the last one is kept
-func movingCardShareFile(name string) (string, error) {
+// Keep the last GIF and allow a day for queued playable attachments to be sent.
+func cardShareFile(filename string) (string, error) {
 	base, err := os.UserCacheDir()
 	if err != nil {
 		return "", err
@@ -219,11 +228,19 @@ func movingCardShareFile(name string) (string, error) {
 	if st, err := os.Lstat(dir); err != nil || !st.IsDir() || st.Mode()&os.ModeSymlink != 0 {
 		return "", errors.New("unsafe card share folder")
 	}
-	stale, _ := filepath.Glob(filepath.Join(dir, "*.gif"))
-	for _, old := range stale {
-		if filepath.Base(old) != name+".gif" {
-			_ = os.Remove(old)
+	ext := filepath.Ext(filename)
+	files, _ := os.ReadDir(dir)
+	for _, old := range files {
+		if old.Name() == filename || filepath.Ext(old.Name()) != ext || !old.Type().IsRegular() {
+			continue
 		}
+		if ext == ".ryokucard" {
+			st, err := old.Info()
+			if err != nil || !strings.HasPrefix(old.Name(), "Ryoku-") || time.Since(st.ModTime()) < 24*time.Hour {
+				continue
+			}
+		}
+		_ = os.Remove(filepath.Join(dir, old.Name()))
 	}
-	return filepath.Join(dir, name+".gif"), nil
+	return filepath.Join(dir, filename), nil
 }

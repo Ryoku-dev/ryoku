@@ -290,6 +290,7 @@ func usage() {
 	fmt.Fprintln(os.Stderr, "  ryoku-hub profile export <path>")
 	fmt.Fprintln(os.Stderr, "  ryoku-hub profile import <path.ryoprofile>")
 	fmt.Fprintln(os.Stderr, "  ryoku-hub profile card <rendered.png> <path>|--copy")
+	fmt.Fprintln(os.Stderr, "  ryoku-hub profile card --scene <settings> <code> <layer>|- <rendered.png> <path>|--copy|--copy-file")
 	fmt.Fprintln(os.Stderr, "  ryoku-hub profile picture <path>")
 	fmt.Fprintln(os.Stderr, "  ryoku-hub profile cutout <path>|--clear")
 	fmt.Fprintln(os.Stderr, "  ryoku-hub profile wallpaper")

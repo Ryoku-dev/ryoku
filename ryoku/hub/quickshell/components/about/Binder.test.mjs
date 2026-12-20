@@ -79,4 +79,9 @@ test("pasted scenes play immediately and only a verified scene takes precedence 
     }
     root.show({ ...record, scene:null }, true);
     assert.equal(root.printChosen, false, "legacy still imports preserve the signed view");
+    assert.match(root.message, /still.*\.ryokucard/i);
+    root.show(record, true);
+    assert.doesNotMatch(root.message, /still/i);
+    root.show({ id:record.id }, true);
+    assert.doesNotMatch(root.message, /still/i, "ordinary Classic cards are not damaged prints");
 });

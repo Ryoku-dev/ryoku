@@ -514,6 +514,9 @@ func runProfile(args []string) error {
 		if len(args) == 7 && args[1] == "--scene" {
 			return writeSceneCard(args[5], args[6], args[2], args[3], args[4])
 		}
+		if dst := args[len(args)-1]; dst == "--copy-file" || strings.EqualFold(filepath.Ext(dst), ".ryokucard") {
+			return errors.New("a playable card requires a scene. Choose Free canvas in Card Studio")
+		}
 		// profile card --frames DIR --delay MS --name NAME (PATH|--copy): a moving card as a GIF
 		if len(args) == 8 && args[1] == "--frames" && args[3] == "--delay" && args[5] == "--name" {
 			delay, err := strconv.Atoi(args[4])
@@ -522,7 +525,7 @@ func runProfile(args []string) error {
 			}
 			return writeMovingCard(args[2], delay, args[6], args[7])
 		}
-		if len(args) < 3 {
+		if len(args) != 3 {
 			return fmt.Errorf("profile card needs the rendered picture and a path or --copy")
 		}
 		return writeCard(args[1], args[2])

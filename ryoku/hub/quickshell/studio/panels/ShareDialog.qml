@@ -34,7 +34,7 @@ Dialog {
             spacing: LithicTokens.space.s2
             Plaque {
                 small: true
-                kind: way.still ? "line" : "gold"
+                kind: way.still || root.free ? "line" : "gold"
                 glyph: "content_copy"
                 text: I18n.tr("Copy")
                 accessibleName: I18n.tr("Copy: %1").replace("%1", way.title)
@@ -64,9 +64,17 @@ Dialog {
             width: parent.width
             spacing: LithicTokens.space.s2
             Plaque {
+                text: I18n.tr("Copy playable file")
+                glyph: "attach_file"
+                kind: "gold"
+                enabled: !share.job
+                busy: share.job === "copyFile"
+                onClicked: share.take("copyFile", true)
+            }
+            Plaque {
                 text: I18n.tr("Save playable card")
                 glyph: "download"
-                kind: "gold"
+                kind: "line"
                 busy: share.job === "portable"
                 enabled: !share.job
                 onClicked: share.take("portable", true, false)

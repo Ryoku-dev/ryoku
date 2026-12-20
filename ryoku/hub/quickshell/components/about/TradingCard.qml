@@ -80,6 +80,7 @@ Item {
     readonly property var sceneSettings: card.portableScene || (card.sticker && card.liveDesign && card.liveDesign.scene ? card.liveDesign.scene : ({}))
     readonly property bool sceneActive: !!card.sticker && !!card.sceneSettings.preset && !card.ownFace
     readonly property bool worldShown: card.sceneActive && card.sceneSettings.preset !== "print"
+    readonly property bool sceneFallback: card.worldShown && (world.status === Loader.Error || !!world.item?.fallback)
     readonly property bool posterOnly: !!card.portableScene && !card.worldShown
         && !card.portableScene.loopMs && !card.portableScene.parallax
     readonly property real sceneTime: card.liveHost && (card.capturing || !card.live)

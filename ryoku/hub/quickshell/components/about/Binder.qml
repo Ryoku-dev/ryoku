@@ -167,7 +167,9 @@ Item {
         root.selected = entry;
         root.printChosen = fresh ? !!entry.scene : root.pinnedScene(entry);
         root.inspecting = true;
-        root.message = fresh ? I18n.tr("Added to your binder") : "";
+        root.message = !fresh ? "" : entry.printRev && !entry.scene
+            ? I18n.tr("Added as a still picture. To play it, ask for the original .ryokucard file and choose Open a card.")
+            : I18n.tr("Added to your binder");
         if (fresh && root.opened && !Lithic.reduceMotion)
             arrive.restart();
     }
@@ -473,7 +475,7 @@ Item {
                 Label { width: parent.width; text: I18n.tr("A place for your friends' cards"); typeRole: "title"; horizontalAlignment: Text.AlignHCenter; wrapMode: Text.Wrap; elide: Text.ElideNone }
                 Label {
                     width: parent.width
-                    text: I18n.tr("Ask a friend to press Share on their Home and send you the picture. Copy the picture, then press Paste a card here. Their card comes alive in your binder.")
+                    text: I18n.tr("For an interactive card, ask a friend to send the playable file from Share. Choose Open a card for the .ryokucard file or paste an original PNG.")
                     typeRole: "body"
                     inkRole: "fg2"
                     horizontalAlignment: Text.AlignHCenter
@@ -527,7 +529,7 @@ Item {
                         anchors.top: thumbnail.bottom
                         anchors.topMargin: 38
                         width: parent.width
-                        text: slot.rarity.tier.mark + "  " + I18n.tr(slot.rarity.tier.name) + "  ·  " + I18n.tr("%1 pts").replace("%1", slot.rarity.points)
+                        text: (thumbnail.showPrint && slot.modelData.scene ? "▶  " : "") + slot.rarity.tier.mark + "  " + I18n.tr(slot.rarity.tier.name) + "  ·  " + I18n.tr("%1 pts").replace("%1", slot.rarity.points)
                         typeRole: "caption"
                         horizontalAlignment: Text.AlignHCenter
                         ink: slot.rarity.level >= 2 ? Lithic.gold : Lithic.fg2
@@ -585,6 +587,7 @@ Item {
                             small: true
                             kind: "line"
                             glyph: focusedCard.paused ? "play_arrow" : "pause"
+                            visible: !focusedCard.previewOnly
                             text: focusedCard.paused ? I18n.tr("Play") : I18n.tr("Pause")
                             onClicked: focusedCard.paused = !focusedCard.paused
                         }
@@ -592,9 +595,21 @@ Item {
                             small: true
                             kind: "quiet"
                             glyph: "replay"
+                            visible: !focusedCard.previewOnly
                             text: I18n.tr("Replay")
                             onClicked: focusedCard.replay()
                         }
+                    }
+                    Label {
+                        width: parent.width
+                        visible: text !== ""
+                        text: focusedCard.previewOnly ? I18n.tr("This file contains a scene, but the 3D renderer is unavailable. Showing a still preview.")
+                            : focusedCard.canOrbit ? I18n.tr("Drag to rotate, scroll to zoom, or use the arrow keys.")
+                            : ""
+                        typeRole: "detail"
+                        inkRole: "fg2"
+                        wrapMode: Text.Wrap
+                        elide: Text.ElideNone
                     }
                     Label { width: parent.width; text: root.selected.name; typeRole: "name"; elide: Text.ElideRight }
                     Label {
@@ -608,8 +623,9 @@ Item {
                     Label {
                         width: parent.width
                         text: !detailRoot.printShown ? root.verification(root.selected)
+                            : !root.selected.scene ? I18n.tr("Still picture · The sticker identifies the card. This copy has no interactive scene. The artwork is unverified.")
                             : root.selected.scenePin ? I18n.tr("Team pin verified for %1. This print is shared directly.").replace("%1", root.selected.scenePin.login)
-                            : I18n.tr("Shared picture · the sticker identifies the card. The artwork is unverified.")
+                            : I18n.tr("Shared print · The sticker identifies the card. The artwork is unverified.")
                         textFormat: Text.PlainText
                         typeRole: "detail"
                         ink: !detailRoot.printShown && root.badgeVerified(root.selected) ? Lithic.gold : Lithic.fg2

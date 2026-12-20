@@ -166,6 +166,36 @@ test("interactive Copy sends the original PNG and skips hidden motion, emblems a
     assert.deepEqual(cmd.slice(5), ["[[0,2]]", "-", "/private/card.png", "--copy"]);
 });
 
+test("copying a playable file sends the scene as a file even when the preview animates", () => {
+    const f = sceneFixture([]);
+    f.loader.item.publicArtwork = null;
+    f.loader.item.animates = true;
+    f.root.take("copyFile", false);
+    assert.equal(f.root.still, true);
+    f.root.draw("copyFile");
+    f.calls[0].done(true, "/private/scene.png");
+    const cmd = f.calls[1].argv;
+    assert.equal(cmd[3], "--scene");
+    assert.equal(JSON.parse(cmd[4]).preset, "pond");
+    assert.equal(cmd.at(-1), "--copy-file");
+    f.calls[1].done(false, "", "wl-copy failed", 1);
+    assert.match(f.root.error, /clipboard/);
+    f.root.retry();
+    assert.equal(f.root.job, "copyFile");
+    assert.equal(f.root.still, true);
+});
+
+test("a playable export cannot quietly fall back to sharing a plain picture", () => {
+    for (const job of ["copyFile", "portable"]) {
+        const f = fixture();
+        f.root.take(job, true);
+        f.root.draw(job);
+        assert.equal(f.calls.length, 0);
+        assert.match(f.root.error, /Free canvas/);
+        assert.equal(f.root.job, "");
+    }
+});
+
 test("portable visible movement samples a single loop of the art and cleans up private files", () => {
     const f = sceneFixture([{ plane: "art0", kind: "image", src: "bird.webp" }]);
     f.root.sampleCount = 48;
