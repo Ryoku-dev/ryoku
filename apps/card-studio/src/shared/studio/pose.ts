@@ -2,7 +2,6 @@
 // the layer's box in plane pixels before the mirror, its centre and size, and the matrix the box
 // is drawn through about its centre. The box's opacity and the morph come from Motion.at.
 import * as Motion from "@hub/studio/editor/Motion.js";
-import type { Part } from "@hub/studio/editor/Motion.js";
 
 export interface Pose {
   cx: number; cy: number; w: number; h: number;
@@ -12,7 +11,7 @@ export interface Pose {
   a11: number; a12: number; a21: number; a22: number;
 }
 
-export function layerPose(layer: Part, parts: Readonly<Record<string, Part>> | null | undefined,
+export function layerPose(layer: Motion.Part, parts: Readonly<Record<string, Motion.Part>> | null | undefined,
   planeWidth: number, planeHeight: number, time: number, loop: number): Pose {
   const m = Motion.at(layer, time, loop);
   const joint = Motion.joint(layer, m, parts, planeWidth, planeHeight, time, loop);

@@ -28,9 +28,10 @@ LayerItem's pose (`pose.ts`). Scenes import their generators directly:
 `@hub/components/about/scenes/Dragon.js` and its neighbours. Node tests cannot resolve `~/`, so import
 the barrel by its relative path (`../shared/studio/index.ts`).
 
-The Hub files behave as in QML with three differences: ES modules are strict (none of these files
-needs sloppy mode, checked against undeclared names), each file is one instance for the whole app
-(those without `.pragma library` keep no state, so nothing changes), and Qt vectors are plain objects.
+The Hub files behave as in QML with three differences: ES modules are strict (today's files assign no
+undeclared name; one that did would throw here and still run in QML), each file is one instance for
+the whole app (those without `.pragma library` keep no state, so nothing changes), and Qt vectors are
+plain objects. `electron/` code cannot import `@hub/`: tsc builds it without the plugin or the hook.
 
 **Another Hub file.** Check it is plain JS (no QML items or context), add its `.d.ts` here and its path
 to the list in `test/qmljs.test.ts`, which imports every listed file through the hook and checks each
