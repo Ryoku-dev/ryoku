@@ -429,7 +429,8 @@ Dialog {
                 anchors.bottom: parent.bottom
                 width: parent.width
                 horizontalAlignment: Text.AlignHCenter
-                text: drag.world ? I18n.tr("Drag to look around, scroll to zoom")
+                text: drag.world && liveCard.sceneSettings?.preset === "dragon" ? I18n.tr("Drag sideways to orbit, up or down to change elevation")
+                    : drag.world ? I18n.tr("Drag to look around, scroll to zoom")
                     : root.custom ? I18n.tr("Drag your picture to move it, scroll to zoom")
                     : I18n.tr("Choose your own picture to frame and adjust it")
                 typeRole: "caption"

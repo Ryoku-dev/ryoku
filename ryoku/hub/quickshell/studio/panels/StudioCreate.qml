@@ -30,7 +30,7 @@ Item {
     readonly property bool compact: width < 1050 || height < 660
     readonly property bool busy: !!projects.working || projects.switching
     readonly property string hint: ({
-        dragon: I18n.tr("Watch the dragon breathe. Drag to turn its head or tap to wake it."),
+        dragon: I18n.tr("Drag sideways to circle the dragon in 3D. Drag vertically to look down from above or return to its side. Watch it breathe and glance around on its own."),
         tidepool: I18n.tr("Drag the current through a school of jellyfish. Tap to send a pulse of light."),
         garden: I18n.tr("Tug the branches. Add your Aseprite frames and tune the wind and falling leaves."),
         pond: I18n.tr("Orbit the lantern bridge, zoom into the shrine or tap the water to make ripples."),

@@ -530,7 +530,7 @@ func studioSchema() any {
 			"name": "1..24 characters", "loop": "1..6 seconds, what every motion repeats in", "face": "a .qml file of the project that draws the whole card on this machine; unset to go back",
 			"card.scene.preset": strings.Join(scenePresets, " | ") + " (enable Free canvas first)",
 			"card.scene.finish": strings.Join(sceneFinishes, " | "), "card.scene.filter": strings.Join(sceneFilters, " | "),
-			"card.scene.yaw": "-60..60 degrees", "card.scene.pitch": "-25..25 degrees", "card.scene.zoom": "0.75..1.4",
+			"card.scene.yaw": "-60..60 degrees", "card.scene.pitch": "-25..25 degrees", "card.scene.zoom": "0.75..1.4, ignored in dragon (fixed camera distance, drag to orbit 360 degrees)",
 			"card.scene.night": "true for night lighting", "card.scene.wind": "-1..1, zero is automatic",
 			"card.scene.amount": "0..1 motion", "card.scene.strength": "0..1 surface intensity", "card.scene.grain": "0..1 cell size",
 			"card.scene.mood": "noir, tide, ember or signal",

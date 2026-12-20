@@ -67,7 +67,11 @@ Item {
         case Qt.Key_Right: view.turn(5, 0); break;
         case Qt.Key_Up: view.turn(0, 4); break;
         case Qt.Key_Down: view.turn(0, -4); break;
-        case Qt.Key_Space: view.tap(.5, .55); break;
+        case Qt.Key_Space:
+            if (view.orbitOnly)
+                return false;
+            view.tap(.5, .55);
+            break;
         default: return false;
         }
         return true;
@@ -124,7 +128,12 @@ Item {
             card.replayScene();
     }
     function replayScene() {
-        if (Lithic.reduceMotion || card.sceneSettings.reveal === "none")
+        if (Lithic.reduceMotion)
+            return;
+        // Restart the creature's loop in place, keeping the viewer's angle.
+        if (world.item?.orbitOnly && card.sceneTime < 0 && motionClock.running)
+            motionClock.restart();
+        if (card.sceneSettings.reveal === "none")
             return;
         if (world.item && world.item.replay)
             world.item.replay();
@@ -238,6 +247,7 @@ Item {
     property real elapsed: 0
     readonly property real clock: card.capturing ? card.captureAt : card.classicMoving ? card.elapsed : 0
     NumberAnimation on elapsed {
+        id: motionClock
         from: 0
         to: 3600
         duration: 3600000

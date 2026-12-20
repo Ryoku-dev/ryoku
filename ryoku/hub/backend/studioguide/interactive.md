@@ -12,7 +12,7 @@ the design on Home, use **Your card → Current → Edit this design**.
 | A normal machine card | Pick **Classic**. Keep the portrait window, hardware and signed badge. To change the underlying portrait use **Your card → Classic picture**. |
 | A photo or a GIF | Pick **Picture or GIF**. Select the layer, then use **Size and place → Fit** to recover cropped edges or **Fill** for a full card. |
 | An animated drawing | Try **GIF loops → Dream keeper**. Select an ear or the tail in Layers. Change its pivot or motion and watch how it follows its parent. |
-| A scene | Choose **Playable**. Tap or drag the preview. Use the scroll wheel to zoom. |
+| A scene | Choose **Playable** and drag the preview. Most scenes also support taps and wheel zoom. |
 | Someone else's card | Go to **Import → Paste a card** or **Open a card**. The card opens in Binder. |
 | Editable source | Use **Import → Open project** for a .ryokuproject. This creates a new local design. |
 
@@ -53,7 +53,7 @@ return to editing. **Opening shot** sets the arrival animation.
 
 | Template ID | Try this |
 | --- | --- |
-| dragon | Try Moonfang. Watch it breathe, drag to guide it and tap to wake it. |
+| dragon | In Moonfang, drag sideways to circle the dragon through 360°. Drag vertically to move between side and overhead views. Even when you stop dragging, the dragon breathes, turns its head and looks around. |
 | tidepool | Try Moon jelly. Move through the water and tap to send a ripple through the school. |
 | fox | Open Dream keeper under GIF loops. Each part of the fox is an editable shape. |
 | pond | Orbit the bridge, tap the water and watch the fish through the ripples. |
@@ -166,8 +166,10 @@ Both contain the same personal card ID, profile and hardware information
 even when no code is visible. Send as an original file. In the other
 person's binder, use **Open a card** or paste the unchanged PNG. Open its
 detail view to play. A newly pasted scene opens immediately, even if
-the friend also has a signed online card. Drag to orbit, scroll to zoom or focus the scene and
-use arrow keys and Space. Flip to inspect the system sticker. Changes made
+the friend also has a signed online card. Drag to orbit or focus the scene
+and use the arrow keys. Moonfang has a fixed camera distance and moves
+on its own. Other scenes also support wheel zoom and Space to interact.
+Flip to inspect the system sticker. Changes made
 by a visitor stay local. A grid uses posters. Reduced motion stops automatic
 animation. Software graphics may use a still.
 

@@ -8,10 +8,13 @@ equivalent below creates a new copy of Lantern garden and opens it.
     id=$(ryoku-hub studio create --template puppet | jq -er .id)
     ryoku-hub studio open "$id"
 
-**Play** runs the design in the editor. Drag in a scene to orbit and scroll
-to zoom. Dragging a colour point in Mesh gradient edits the design.
+**Play** runs the design in the editor. In Moonfang, drag sideways to orbit
+the dragon through 360° or vertically to look down from above. The camera
+stays at a fixed distance as the dragon breathes and looks around on its own.
+Other scenes support wheel zoom and Space to interact. Dragging a colour point
+in Mesh gradient edits the design.
 **Preview** fits the whole card and lets you try the scene. Use the arrow
-keys to turn and Space to interact. Escape discards the preview's camera
+keys to turn. Escape discards the preview's camera
 and mesh changes and restores the editor selection.
 
 ## Move a layer

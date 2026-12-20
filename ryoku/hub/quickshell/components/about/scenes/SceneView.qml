@@ -21,9 +21,10 @@ Item {
     readonly property bool night: !!settings?.night
     readonly property real wind: settings?.wind || 0
     readonly property real amount: settings?.amount ?? 0.8
-    readonly property real zoom: (settings?.zoom || 1) * pinch
-    readonly property real yaw: (settings?.yaw || 0) + pan + opening * 32
-    readonly property real pitch: (settings?.pitch || 0) + lift + opening * 10
+    readonly property bool orbitOnly: preset === "dragon"
+    readonly property real zoom: orbitOnly ? 1 : (settings?.zoom || 1) * pinch
+    readonly property real yaw: (settings?.yaw || 0) + pan + (orbitOnly ? 0 : opening * 32)
+    readonly property real pitch: (settings?.pitch || 0) + lift + (orbitOnly ? 0 : opening * 10)
     readonly property real seconds: reducedMotion ? 0 : time >= 0 ? time : elapsed
     readonly property real phase: seconds * Math.PI / 3
     readonly property var defaultMesh: [
@@ -61,15 +62,27 @@ Item {
     }
 
     function replay() {
+        if (orbitOnly) {
+            elapsed = 0;
+            return;
+        }
         if (!reducedMotion)
             reveal.restart();
     }
     function turn(dx, dy) {
+        if (orbitOnly) {
+            pan = (pan + dx) % 360;
+            const base = settings?.pitch || 0;
+            lift = Math.min(45 - base, Math.max(-14 - base, lift + dy));
+            return;
+        }
         const reach = preset === "cloud" ? 180 : 66;
         pan = Math.min(reach, Math.max(-reach, pan + dx));
         lift = Math.min(25, Math.max(-25, lift + dy));
     }
     function tap(x, y) {
+        if (orbitOnly)
+            return;
         touch = Qt.point(x, y);
         if (scene && (preset === "pond" || preset === "city" || preset === "aurora"))
             ground = scene.hitGround(x * width, y * height);
@@ -140,7 +153,7 @@ Item {
                 root.bend = Math.max(-37,Math.min(37,(origin.x - mouse.x)*152 / width));
                 return;
             }
-            root.turn((previous.x - mouse.x) * 130 / width, (mouse.y - previous.y) * 88 / height);
+            root.turn((previous.x - mouse.x) * (root.orbitOnly ? 280 : 130) / width, (mouse.y - previous.y) * 88 / height);
             previous = Qt.point(mouse.x, mouse.y);
         }
         onCanceled: root.bend = 0
@@ -150,8 +163,16 @@ Item {
             if (branchDrag || Math.hypot(mouse.x - origin.x, mouse.y - origin.y) < 5)
                 root.tap(mouse.x / width, mouse.y / height);
         }
-        onWheel: wheel => root.pinch = Math.max(0.8, Math.min(1.6, root.pinch + wheel.angleDelta.y / 1200))
+        onWheel: wheel => {
+            if (root.orbitOnly) {
+                wheel.accepted = false;
+                return;
+            }
+            root.pinch = Math.max(0.8, Math.min(1.6, root.pinch + wheel.angleDelta.y / 1200));
+        }
         onDoubleClicked: {
+            if (root.orbitOnly)
+                return;
             root.pan = root.lift = 0;
             root.pinch = 1;
             root.replay();

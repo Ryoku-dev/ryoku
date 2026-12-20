@@ -624,6 +624,8 @@ Item {
                         width: parent.width
                         visible: text !== ""
                         text: focusedCard.previewOnly ? I18n.tr("This file contains a scene, but the 3D renderer is unavailable. Showing a still preview.")
+                            : focusedCard.canOrbit && focusedCard.entry.scene?.preset === "dragon"
+                                ? I18n.tr("Drag sideways to circle the dragon. Drag vertically to switch between side and overhead views. You can also use the arrow keys.")
                             : focusedCard.canOrbit ? I18n.tr("Drag to rotate, scroll to zoom, or use the arrow keys.")
                             : ""
                         typeRole: "detail"

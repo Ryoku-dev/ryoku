@@ -11,7 +11,7 @@ function sections(tr) {
             blocks: [
                 { kind: "p", text: tr("Open Design, then Designs. Choose Lantern garden for hanging puppets, Lunar tide for SVG morphs or Pixel Play for a garden you can touch. Each template opens as a new design.") },
                 { kind: "li", text: tr("Click outside the artwork to show The card. In Interactive scene, choose a world or 2D art. A world fills the card on its own. Hide an opaque background layer to see it.") },
-                { kind: "li", text: tr("Play runs the editor. Drag to turn a scene, scroll to zoom or pull a branch in Pixel Play. In Mesh gradient, dragging a colour point edits the design.") },
+                { kind: "li", text: tr("Press Play to interact. Drag to orbit Moonfang while the dragon looks around on its own. In other scenes you can scroll to zoom, pull a branch in Pixel Play or drag a colour point in Mesh gradient.") },
                 { kind: "li", text: tr("Preview fits the whole card. Try the arrow keys and Space. Press Escape to return to editing. Camera and mesh changes made in Preview disappear when you leave.") }
             ]
         },

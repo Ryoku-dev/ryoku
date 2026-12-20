@@ -43,36 +43,38 @@ test("cloud decoding preserves all bytes and rejects malformed and excessive poi
         assert.equal(cloud(malformed).length, 0);
 });
 
-test("Moonfang loops seamlessly, blinks, breathes and follows touches", () => {
+test("Moonfang looks in both directions, blinks, breathes and loops independently", () => {
     const dragon = {};
     vm.runInNewContext(readFileSync(new URL("Dragon.js", scenes), "utf8"), dragon);
-    const frame = (t, wave = 0) => dragon.pose(t, 0, 0, 1, .2, .8, wave, .6, .45);
-    const rest = frame(0), end = frame(2 * Math.PI), awake = frame(0, .6);
-    for (const key of ["dx", "dy", "tilt", "gape", "lid", "flare"])
+    const rest = dragon.pose(0), end = dragon.pose(2 * Math.PI);
+    for (const key of ["yaw", "nod", "roll", "gape", "lid", "rise", "gaze"])
         assert.ok(Math.abs(rest[key] - end[key]) < 1e-6, key + " must loop");
-    assert.ok(frame(4.48).lid < .03 && rest.lid > .99);
-    assert.ok(Math.abs(frame(1.5).gape - rest.gape) > .04);
-    assert.ok(awake.dy < rest.dy - 5 && awake.gape > rest.gape + .1);
-    assert.ok(awake.flare > rest.flare && awake.dx > rest.dx);
+    assert.ok(dragon.pose(3.71).lid < .06 && rest.lid > .99);
+    const left = dragon.pose(1.65), right = dragon.pose(4.8);
+    assert.ok(left.yaw > 12 && right.yaw < -12 && left.gaze > .9 && right.gaze < -.9);
+    assert.ok(right.gape > left.gape + 5);
+    assert.ok(Math.abs(left.rise - rest.rise) > 1);
 });
 
-test("Moonfang keeps its throat rooted and closes the mouth at the rotating hinge", () => {
-    const dragon = {};
-    vm.runInNewContext(readFileSync(new URL("Dragon.js", scenes), "utf8"), dragon);
-    for (const direction of [-1, 0, 1]) {
-        for (let frame = 0; frame <= 60; ++frame) {
-            const t = frame * Math.PI / 30;
-            const pose = dragon.pose(t, 66 * direction, 25 * direction, 1, .2, .8, frame / 60, .7, .42);
-            const nape = dragon.neckPoint(pose, 168, 150);
-            assert.equal(nape[0], 168 + pose.dx);
-            assert.equal(nape[1], 150 + pose.dy);
-            assert.deepEqual([...dragon.neckPoint(pose, 207, 262)], [207, 262]);
-            assert.deepEqual([...dragon.hinge(pose, 157, 162)], [157, 162]);
-            const [x, y] = dragon.hinge(pose, 55, 217);
-            assert.ok(Math.abs(Math.hypot(x - 157, y - 162) - Math.hypot(102, 55)) < 1e-6);
-            assert.ok(y > 212 && y < 250, "jaw clears the torches");
+test("Moonfang builds complete bounded joint meshes for both renderers", () => {
+    const parts = {};
+    for (const name of ["DragonMesh", "Dragon", "DragonBody", "DragonIsland"]) {
+        const module = {};
+        vm.runInNewContext(readFileSync(new URL(name + ".js", scenes), "utf8").replace(/^\.pragma library/m, ""), module);
+        Object.assign(parts, module);
+    }
+    let count = 0;
+    for (const name of ["island", "body", "skull", "jaw", "iris", "pupil", "flame"]) {
+        const { triangles } = parts.part(name, parts[name]);
+        assert.ok(triangles.length > 0);
+        count += triangles.length;
+        for (const [a,b,c,color] of triangles) {
+            assert.match(color, /^#[0-9a-f]{6}$/i);
+            for (const vertex of [a,b,c])
+                assert.ok(vertex.length === 3 && vertex.every(n => Math.abs(n) <= 200));
         }
     }
+    assert.ok(count < 16000);
 });
 
 const runner = "/usr/lib/qt6/bin/qmltestrunner";
@@ -116,7 +118,7 @@ Item {
         function test_illustrations() {
             card.interactive = true;
             card.playing = true;
-            for (const preset of ["dragon", "tidepool"]) {
+            for (const preset of ["dragon", "tidepool", "dragon"]) {
                 card.time = 0;
                 card.settings = { preset, night:true, amount:.8 };
                 tryCompare(card, "ready", true);
@@ -126,7 +128,27 @@ Item {
                 card.time = 1.25;
                 tryVerify(() => !start.equals(grabImage(card)), 2000, preset + " needs idle motion");
                 mouseClick(card, 300, 420);
-                tryVerify(() => card.ripple > .1);
+                if (preset === "dragon") {
+                    compare(card.ripple, 0);
+                    mouseWheel(card, 315, 430, 0, 120);
+                    compare(card.pinch, 1);
+                    // Wheel scrolling belongs to the page. Restore its crop
+                    // before comparing two renders of the same camera pose.
+                    tryCompare(page, "moving", false);
+                    page.contentY = 200;
+                    waitForRendering(card);
+                    const pose = JSON.stringify(card.scene.pose);
+                    const front = grabImage(card);
+                    card.turn(180, 0);
+                    compare(card.pan, 180);
+                    tryVerify(() => !front.equals(grabImage(card)), 2000, "back of dragon");
+                    card.turn(180, 0);
+                    compare(card.pan, 0);
+                    tryVerify(() => front.equals(grabImage(card)), 2000, "full revolution");
+                    compare(JSON.stringify(card.scene.pose), pose);
+                } else {
+                    tryVerify(() => card.ripple > .1);
+                }
                 mouseDrag(card, 300, 420, 80, 40);
                 verify(card.pan < 0 && card.lift > 0);
                 card.reducedMotion = true;

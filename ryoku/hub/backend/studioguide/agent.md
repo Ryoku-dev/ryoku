@@ -38,8 +38,11 @@ art by hand, return to **Design** in the same session.
 An external agent can run `ryoku-hub studio open ID assistant` or
 `ryoku-hub studio open ID design`. Keep that project open. Use the CLI
 for edits and check the result with `studio get ID` and a local render.
-Try `dragon` and `tidepool` for interactive illustrations, or `fox` for
-a layered rig. Read the project before targeting any individual part.
+Try `dragon` for a 3D orbit, `tidepool` for an interactive illustration or
+`fox` for a layered rig. In Moonfang, horizontal drags orbit 360° and
+vertical drags change elevation. Camera distance stays fixed. Breathing,
+head movement and gaze are automatic. Read the project before targeting
+any individual part.
 
 For an editable handoff, run `ryoku-hub studio export-project ID draft.ryokuproject`
 after checking for private source pictures, hidden layers and cropped content.
