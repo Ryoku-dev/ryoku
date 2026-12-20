@@ -419,9 +419,17 @@ When `ryoku-card-studio` is on `PATH`, the shell opens the Electron
 editor for designs, sharing and submissions. The classic card controls
 (`picture`, `adjust`, `words`, `layout` and `badge`) open in a separate
 Quickshell window. Opening another section brings the right window forward.
-Without the Electron app, Quickshell handles every section in one window.
-To use that window for the whole session even with Electron installed, set
-`RYOKU_CARD_STUDIO=qml` in the environment that starts the shell daemon.
+Quickshell handles every section in one window if the launcher is missing.
+If Electron lacks WebGL2 or fails in the first ten seconds, the launcher
+opens that Quickshell window on the requested section. Quickshell honours
+`displays.ui_scale`. The Electron editor does not apply this setting yet.
+
+Close Card Studio and run `ryoku-shell studio use qml` to keep using
+Quickshell. Run `ryoku-shell studio use electron` to return to Electron
+when installed. The shell checks `$XDG_CONFIG_HOME/ryoku/card-studio-qml`
+on every open, so switching needs no daemon restart. The first command
+creates the marker and the second removes it. Setting `RYOKU_CARD_STUDIO`
+to `qml` or `electron` in the daemon's environment overrides the marker.
 
 The launcher starts in **Create** with Playable, GIF loops and Classic examples.
 Previewing a template creates no project. Customise opens **Your card → Current**
