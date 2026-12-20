@@ -3,18 +3,27 @@ name: Apps
 # Builds and tests each first-party app in apps/<name>/ with the commands from
 # that app's own CI, so app code is checked here before its mirror releases it.
 # An app runs only when its folder changed, and skips itself until it has been
-# imported. Required by bin/ryoku-ci-gate; a skipped job counts as passing.
+# imported. Card Studio also runs when the Hub files its build imports change.
+# Required by bin/ryoku-ci-gate; a skipped job counts as passing.
 
 on:
   pull_request:
     paths:
       - 'apps/**'
       - '.github/workflows/apps.yml'
+      - 'ryoku/hub/quickshell/studio/**'
+      - 'ryoku/hub/quickshell/components/about/**'
+      - 'ryoku/hub/quickshell/registry/rarity.js'
+      - 'ryoku/hub/quickshell/shaders/**'
   push:
     branches: [main, unstable-dev]
     paths:
       - 'apps/**'
       - '.github/workflows/apps.yml'
+      - 'ryoku/hub/quickshell/studio/**'
+      - 'ryoku/hub/quickshell/components/about/**'
+      - 'ryoku/hub/quickshell/registry/rarity.js'
+      - 'ryoku/hub/quickshell/shaders/**'
   workflow_dispatch:
 
 permissions:
@@ -57,11 +66,16 @@ jobs:
           if [[ -z $base || $base =~ ^0+$ ]] || ! git cat-file -e "$base^{commit}" 2>/dev/null; then
             base=""
           fi
+          # Card Studio's build imports the Hub's studio JS, scenes and shaders from this tree
+          hub=(ryoku/hub/quickshell/studio ryoku/hub/quickshell/components/about
+            ryoku/hub/quickshell/registry/rarity.js ryoku/hub/quickshell/shaders)
           for app in card-studio oni-helper ryomanager ryoni ryoport ryotunes; do
             run=false
+            paths=("apps/$app" .github/workflows/apps.yml)
+            if [[ $app == card-studio ]]; then paths+=("${hub[@]}"); fi
             if [[ ! -d apps/$app ]]; then
               echo "apps/$app is not imported yet."
-            elif [[ -z $base ]] || ! git diff --quiet "$base" HEAD -- "apps/$app" .github/workflows/apps.yml; then
+            elif [[ -z $base ]] || ! git diff --quiet "$base" HEAD -- "${paths[@]}"; then
               run=true
             fi
             echo "$app=$run" >>"$GITHUB_OUTPUT"
