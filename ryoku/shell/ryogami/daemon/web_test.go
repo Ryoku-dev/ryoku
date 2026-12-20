@@ -610,6 +610,22 @@ func TestWebPausedPropertyEditBrieflyResumesHelper(t *testing.T) {
 	m.SetAudio(&unmute, &volume, []string{"DP-1"})
 	waitLog("SDP-1\t0\t60")
 	waitStopped()
+
+	if _, _, err := m.Show("42", "/tmp/item", "index.html", []string{"DP-1", "DP-2"}, props2, "Cover"); err != nil {
+		t.Fatalf("paused second output: %v", err)
+	}
+	waitLog("VDP-2\t")
+	waitStopped()
+	m.StopOutputs([]string{"DP-2"})
+	waitLog("RDP-2")
+	waitStopped()
+	m.mu.Lock()
+	_, hasDP1 := m.slots["DP-1"]
+	_, hasDP2 := m.slots["DP-2"]
+	m.mu.Unlock()
+	if !hasDP1 || hasDP2 {
+		t.Fatalf("after paused removal: DP-1=%v DP-2=%v", hasDP1, hasDP2)
+	}
 }
 
 func TestDriveWEWebMissingHelperKeepsStill(t *testing.T) {
@@ -699,8 +715,8 @@ func TestSetAudioRoutesToWebManager(t *testing.T) {
 	saveJSON(filepath.Join(d.cfg.Paths.Cache, "outputs.json"), map[string]map[string]interface{}{
 		"*": {"type": "we", "path": "/tmp/item", "mute": true, "volume": 40},
 	})
-	if _, _, err := m.ShowWithAudio("42", "/tmp/item", "index.html", []string{"DP-1"}, `{"properties":{},"general":{}}`, "Cover",
-		map[string]bool{"DP-1": true}, map[string]int{"DP-1": 40}); err != nil {
+	if _, _, err := m.ShowWithAudio("42", "/tmp/item", "index.html", []string{"DP-1", "DP-2"}, `{"properties":{},"general":{}}`, "Cover",
+		map[string]bool{"DP-1": true, "DP-2": true}, map[string]int{"DP-1": 40, "DP-2": 40}); err != nil {
 		t.Fatalf("Show: %v", err)
 	}
 	unmute := false
@@ -710,11 +726,91 @@ func TestSetAudioRoutesToWebManager(t *testing.T) {
 	for {
 		b, _ := os.ReadFile(logPath)
 		if strings.Contains(string(b), "SDP-1\t0\t25") {
+			if strings.Contains(string(b), "SDP-2") {
+				t.Fatalf("audio change for DP-1 reached DP-2; log:\n%s", b)
+			}
 			break
 		}
 		if time.Now().After(deadline) {
 			t.Fatalf("daemon audio change did not reach web helper; log:\n%s", b)
 		}
 		time.Sleep(20 * time.Millisecond)
+	}
+	m.mu.Lock()
+	dp1, dp2 := m.slots["DP-1"], m.slots["DP-2"]
+	got1Mute, got1Vol := dp1.mute, dp1.volume
+	got2Mute, got2Vol := dp2.mute, dp2.volume
+	m.mu.Unlock()
+	if got1Mute || got1Vol != 25 {
+		t.Fatalf("DP-1 audio = mute %v volume %d, want false 25", got1Mute, got1Vol)
+	}
+	if !got2Mute || got2Vol != 40 {
+		t.Fatalf("DP-2 audio = mute %v volume %d, want true 40", got2Mute, got2Vol)
+	}
+}
+
+func TestRestoreDuckedAudioUsesEffectiveAssignments(t *testing.T) {
+	prev := outputs
+	outputs = &outputCache{outs: []wm.Output{
+		{Name: "DP-1", Width: 1600, Height: 900, Scale: 1},
+		{Name: "DP-2", Width: 1600, Height: 900, Scale: 1},
+	}, probed: true}
+	t.Cleanup(func() { outputs = prev })
+
+	dir := t.TempDir()
+	logPath := filepath.Join(dir, "helper.log")
+	script := filepath.Join(dir, "fake-web")
+	if err := os.WriteFile(script, []byte("#!/bin/sh\nexec /bin/cat >> \"$FAKE_WEB_LOG\"\n"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv("FAKE_WEB_LOG", logPath)
+	t.Setenv("PATH", dir)
+
+	d, _, cache := newWorkshopScanDaemon(t)
+	d.surface = newWallSurface()
+	d.web = newWebManager()
+	d.web.bin = script
+	d.web.reap = false
+	defer d.web.Stop()
+	m := d.web
+	if _, _, err := m.ShowWithAudio("42", "/tmp/item", "index.html", []string{"DP-1", "DP-2"}, `{"properties":{},"general":{}}`, "Cover",
+		map[string]bool{"DP-1": true, "DP-2": true}, map[string]int{"DP-1": 10, "DP-2": 10}); err != nil {
+		t.Fatalf("Show: %v", err)
+	}
+	saveJSON(filepath.Join(cache, "outputs.json"), map[string]map[string]interface{}{
+		"*": {"type": "we", "path": "/tmp/item", "mute": true, "volume": 30},
+	})
+	d.workspaces = newWorkspaceManager(d)
+	target := workspaceTarget{Provider: "test", ID: "ws-2", Name: "two", Output: "DP-2"}
+	key := workspaceKey(target.Provider, target.ID)
+	d.workspaces.active = map[string]workspaceTarget{"DP-2": target}
+	d.workspaces.state.Assignments = map[string]workspaceWall{
+		key: {Provider: "test", ID: "ws-2", Name: "two", Output: "DP-2", Type: "we", WeID: "42", Mute: false, Volume: 70},
+	}
+	if err := os.WriteFile(logPath, nil, 0o644); err != nil {
+		t.Fatal(err)
+	}
+	d.restoreDuckedAudio()
+	deadline := time.Now().Add(3 * time.Second)
+	for {
+		b, _ := os.ReadFile(logPath)
+		if strings.Contains(string(b), "SDP-1\t1\t30") && strings.Contains(string(b), "SDP-2\t0\t70") {
+			break
+		}
+		if time.Now().After(deadline) {
+			t.Fatalf("duck restore did not use effective assignments; log:\n%s", b)
+		}
+		time.Sleep(20 * time.Millisecond)
+	}
+	m.mu.Lock()
+	dp1, dp2 := m.slots["DP-1"], m.slots["DP-2"]
+	got1Mute, got1Vol := dp1.mute, dp1.volume
+	got2Mute, got2Vol := dp2.mute, dp2.volume
+	m.mu.Unlock()
+	if !got1Mute || got1Vol != 30 {
+		t.Fatalf("DP-1 restored mute %v volume %d, want true 30", got1Mute, got1Vol)
+	}
+	if got2Mute || got2Vol != 70 {
+		t.Fatalf("DP-2 restored mute %v volume %d, want false 70", got2Mute, got2Vol)
 	}
 }

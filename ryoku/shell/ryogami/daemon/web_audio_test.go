@@ -111,3 +111,51 @@ func TestAudioLoopStreamsSpectrumFrames(t *testing.T) {
 		}
 	}
 }
+
+func TestAudioLoopRetriesMissingParec(t *testing.T) {
+	dir := t.TempDir()
+	pcm := make([]byte, webAudioWindow*2*4)
+	for i := 0; i < webAudioWindow; i++ {
+		v := float32(0.5 * math.Sin(2*math.Pi*1000*float64(i)/float64(webAudioRate)))
+		binary.LittleEndian.PutUint32(pcm[i*8:], math.Float32bits(v))
+		binary.LittleEndian.PutUint32(pcm[i*8+4:], math.Float32bits(v))
+	}
+	pcmPath := filepath.Join(dir, "pcm.bin")
+	if err := os.WriteFile(pcmPath, pcm, 0o644); err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv("PATH", dir)
+
+	m := newWebManager()
+	out := make(chan string, 4)
+	m.helper = &webHelper{out: out}
+	m.slots["DP-2"] = &webSlot{}
+	ctx, cancel := context.WithCancel(context.Background())
+	done := make(chan struct{})
+	go func() {
+		m.audioLoop(ctx)
+		close(done)
+	}()
+	defer func() {
+		cancel()
+		select {
+		case <-done:
+		case <-time.After(2 * time.Second):
+			t.Error("audioLoop did not stop after cancel")
+		}
+	}()
+
+	time.Sleep(100 * time.Millisecond)
+	script := "#!/bin/sh\nexec /bin/cat " + pcmPath + "\n"
+	if err := os.WriteFile(filepath.Join(dir, "parec"), []byte(script), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	select {
+	case line := <-out:
+		if !strings.HasPrefix(line, "A[") {
+			t.Fatalf("unexpected audio line %q", line)
+		}
+	case <-time.After(4 * time.Second):
+		t.Fatal("audioLoop did not pick up parec after it appeared")
+	}
+}

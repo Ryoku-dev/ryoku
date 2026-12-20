@@ -492,6 +492,9 @@ func (m *webManager) startHelperLocked() error {
 		return fmt.Errorf("%s could not start", webDaemon)
 	}
 	m.helper = h
+	if m.paused {
+		m.signalHelperLocked(h, syscall.SIGCONT)
+	}
 	if !m.sendAllSlotsLocked(h) {
 		m.helper = nil
 		m.killHelperLocked(h)
@@ -840,6 +843,9 @@ func (m *webManager) StopOutputs(want []string) {
 		}
 	}
 	m.finishPausedLoadLocked(m.helper)
+	if m.paused {
+		m.armPausedUpdateLocked(m.helper)
+	}
 	m.ensureAudioLocked()
 	m.mu.Unlock()
 }

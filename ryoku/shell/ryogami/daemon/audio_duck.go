@@ -5,7 +5,7 @@ import (
 	"context"
 	"io"
 	"os/exec"
-	"path/filepath"
+	"sort"
 	"strings"
 	"sync"
 	"syscall"
@@ -161,22 +161,43 @@ func (d *daemon) evaluateDuck(ctx context.Context) {
 }
 
 func (d *daemon) restoreDuckedAudio() {
-	state := map[string]map[string]interface{}{}
-	loadJSON(filepath.Join(d.config().cacheDir(), "outputs.json"), &state)
+	states := d.outputsState()
 	def := wallAudioDefaults()
-	if len(state) == 0 {
+	if len(states) == 0 {
 		m, vol := def.mute, def.volume
 		d.surface.setAudio(&m, &vol, nil)
+		if d.paper != nil {
+			_ = d.paper.setAudio(&m, &vol, nil)
+		}
 		if d.web != nil {
 			d.web.SetAudio(&m, &vol, nil)
 		}
 		return
 	}
-	for out, e := range state {
-		m, vol := entryAudio(e, def)
+	names := make([]string, 0, len(states))
+	for name := range states {
+		names = append(names, name)
+	}
+	sort.Strings(names)
+	for _, name := range names {
+		entry, ok := states[name].(map[string]interface{})
+		if !ok {
+			continue
+		}
+		m, okMute := entry["mute"].(bool)
+		vol, okVol := entry["volume"].(int)
+		if !okVol {
+			if f, isFloat := entry["volume"].(float64); isFloat {
+				vol = clampVolume(int(f))
+				okVol = true
+			}
+		}
+		if !okMute || !okVol {
+			continue
+		}
 		var outs []string
-		if out != "*" {
-			outs = []string{out}
+		if name != "*" {
+			outs = []string{name}
 		}
 		d.surface.setAudio(&m, &vol, outs)
 		if d.paper != nil {

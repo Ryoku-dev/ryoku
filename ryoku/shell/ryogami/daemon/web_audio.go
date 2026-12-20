@@ -38,15 +38,18 @@ func (m *webManager) stopAudioLocked() {
 }
 
 func (m *webManager) audioLoop(ctx context.Context) {
-	bin, err := exec.LookPath("parec")
-	if err != nil {
-		return
-	}
 	analyzer := newSpectrumAnalyzer()
 	buf := make([]byte, webAudioWindow*2*4)
 	left := make([]float64, webAudioWindow)
 	right := make([]float64, webAudioWindow)
 	for ctx.Err() == nil {
+		bin, err := exec.LookPath("parec")
+		if err != nil {
+			if !sleepCtx(ctx, 2*time.Second) {
+				return
+			}
+			continue
+		}
 		cmd := exec.CommandContext(ctx, bin,
 			"--device=@DEFAULT_MONITOR@",
 			"--format=float32le",

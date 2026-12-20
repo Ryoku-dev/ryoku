@@ -554,6 +554,7 @@ static gchar *build_audio_bootstrap_js(double audio_volume)
         "(function(){"
         "var vol=%s;"
         "function clamp(v){v=Number(v);if(!isFinite(v))return 0;return v<0?0:(v>1?1:v);}"
+        "try{if(window.parent&&window.parent!==window&&typeof window.parent.__ryogamiAudioVolume==='number')vol=window.parent.__ryogamiAudioVolume;}catch(e){}"
         "window.__ryogamiAudioVolume=clamp(vol);"
         "var base=typeof WeakMap==='function'?new WeakMap():null;"
         "var desc=null;"
@@ -576,7 +577,11 @@ static gchar *build_audio_bootstrap_js(double audio_volume)
         "}else{window.__ryogamiApplyMediaVolume=function(){};}"
         "}else{window.__ryogamiApplyMediaVolume=function(){};}"
         "var contexts=[];"
-        "window.__ryogamiApplyContextsVolume=function(){for(var i=0;i<contexts.length;i++){var g=contexts[i];if(g&&g.gain){try{g.gain.value=window.__ryogamiAudioVolume;}catch(e){}}}};"
+        "var hasWeakRef=typeof WeakRef==='function';"
+        "function pruneContexts(){if(!hasWeakRef)return;var live=[];for(var i=0;i<contexts.length;i++){var g=null;try{g=contexts[i].deref();}catch(e){}if(g)live.push(contexts[i]);}contexts=live;}"
+        "function registerContext(master){if(hasWeakRef){try{if(contexts.length>=64)pruneContexts();contexts.push(new WeakRef(master));return;}catch(e){}}contexts.push(master);}"
+        "function eachContext(fn){if(hasWeakRef)pruneContexts();for(var i=0;i<contexts.length;i++){var g=hasWeakRef?contexts[i].deref():contexts[i];if(g){try{fn(g);}catch(e){}}}}"
+        "window.__ryogamiApplyContextsVolume=function(){eachContext(function(g){g.gain.value=window.__ryogamiAudioVolume;});};"
         "var NativeAC=window.AudioContext||window.webkitAudioContext;"
         "if(typeof NativeAC==='function'){"
         "var WrappedAC=function(){"
@@ -589,7 +594,9 @@ static gchar *build_audio_bootstrap_js(double audio_volume)
         "master.gain.value=window.__ryogamiAudioVolume;"
         "master.connect(dest);"
         "Object.defineProperty(ctx,'destination',{configurable:true,get:function(){return master;}});"
-        "contexts.push(master);"
+        "registerContext(master);"
+        "var close=ctx.close;"
+        "if(typeof close==='function'){ctx.close=function(){for(var i=contexts.length-1;i>=0;i--){var entry=contexts[i];var g=entry;try{if(entry&&typeof entry.deref==='function')g=entry.deref();}catch(e){g=null;}if(g===master){contexts.splice(i,1);}}return close.apply(ctx,arguments);};}"
         "}catch(e){}"
         "return ctx;"
         "};"
@@ -597,12 +604,12 @@ static gchar *build_audio_bootstrap_js(double audio_volume)
         "try{window.AudioContext=WrappedAC;}catch(e){}"
         "try{if(window.webkitAudioContext)window.webkitAudioContext=WrappedAC;}catch(e){}"
         "}"
-        "window.__ryogamiSetAudioVolume=function(v){window.__ryogamiAudioVolume=clamp(v);if(typeof window.__ryogamiApplyMediaVolume==='function')window.__ryogamiApplyMediaVolume();window.__ryogamiApplyContextsVolume();};"
+        "window.__ryogamiSetAudioVolume=function(v){var c=clamp(v);window.__ryogamiAudioVolume=c;if(typeof window.__ryogamiApplyMediaVolume==='function')window.__ryogamiApplyMediaVolume();window.__ryogamiApplyContextsVolume();for(var i=0;i<window.frames.length;i++){try{var f=window.frames[i];if(f&&typeof f.__ryogamiSetAudioVolume==='function')f.__ryogamiSetAudioVolume(c);}catch(e){}}};"
         "})();",
         vol_buf);
 }
 
-static gchar *build_bootstrap_js(double view_scale, double audio_volume)
+static gchar *build_bootstrap_js(double view_scale)
 {
     /* GTK's fractional scaling makes screen.width report physical pixels on
        monitors scaled below 1 (1920 on DP-1) while the CSS viewport is logical
@@ -623,10 +630,8 @@ static gchar *build_bootstrap_js(double view_scale, double audio_volume)
             "try{Object.defineProperty(window,'devicePixelRatio',{configurable:true,get:function(){return %s;}});}catch(e){}",
             scale_buf);
     }
-    gchar *audio_js = build_audio_bootstrap_js(audio_volume);
     gchar *bootstrap_js = g_strdup_printf(
         "(function(){"
-        "%s"
         "%s"
         "try{var s=window.screen;"
         "function pin(n,v){try{Object.defineProperty(s,n,{configurable:true,get:v});}catch(e){}}"
@@ -637,9 +642,8 @@ static gchar *build_bootstrap_js(double view_scale, double audio_volume)
         "}catch(e){}"
         "if(typeof window.wallpaperRegisterAudioListener!=='function'){window.wallpaperRegisterAudioListener=function(cb){if(typeof cb!=='function')return;window.__ryogamiAudioListener=cb;if(window.__ryogamiAudioFrame){try{cb(window.__ryogamiAudioFrame);}catch(e){}}};}"
         "})();",
-        dpr_js ? dpr_js : "", audio_js);
+        dpr_js ? dpr_js : "");
     g_free(dpr_js);
-    g_free(audio_js);
     return bootstrap_js;
 }
 
@@ -763,13 +767,20 @@ static void create_view(const gchar *output, const gchar *root, const gchar *ent
         gtk_window_set_default_size(GTK_WINDOW(state->window), width, height);
 
     WebKitUserContentManager *content = webkit_user_content_manager_new();
-    gchar *bootstrap_js = build_bootstrap_js(view_scale, state->volume / 100.0);
+    gchar *bootstrap_js = build_bootstrap_js(view_scale);
     WebKitUserScript *bootstrap = webkit_user_script_new(
         bootstrap_js, WEBKIT_USER_CONTENT_INJECT_TOP_FRAME,
         WEBKIT_USER_SCRIPT_INJECT_AT_DOCUMENT_START, NULL, NULL);
     g_free(bootstrap_js);
     webkit_user_content_manager_add_script(content, bootstrap);
     webkit_user_script_unref(bootstrap);
+    gchar *audio_js = build_audio_bootstrap_js(state->volume / 100.0);
+    WebKitUserScript *audio_script = webkit_user_script_new(
+        audio_js, WEBKIT_USER_CONTENT_INJECT_ALL_FRAMES,
+        WEBKIT_USER_SCRIPT_INJECT_AT_DOCUMENT_START, NULL, NULL);
+    g_free(audio_js);
+    webkit_user_content_manager_add_script(content, audio_script);
+    webkit_user_script_unref(audio_script);
     state->view = WEBKIT_WEB_VIEW(webkit_web_view_new_with_user_content_manager(content));
     g_object_unref(content);
     WebKitSettings *settings = webkit_web_view_get_settings(state->view);
