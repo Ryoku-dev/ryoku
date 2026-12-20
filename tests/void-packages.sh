@@ -411,6 +411,9 @@ build=$(check_resolve_output --lane hyprland --build)
 while IFS= read -r pkg; do
 	grep -qxF "$pkg" <<< "$build" || fail "--build omitted $pkg"
 done < <(package_lines "$PACKAGES/sets/build.packages")
+for pkg in pipewire-devel libdrm-devel qt6-quick3d-devel; do
+	grep -qxF "$pkg" <<< "$build" || fail "Hub and Blobs source builds need $pkg"
+done
 
 fixture=$(mktemp -d)
 trap 'rm -rf "$fixture"' EXIT

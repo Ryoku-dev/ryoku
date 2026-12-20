@@ -7,6 +7,7 @@ qt6-base-devel
 qt6-base-private-devel
 qt6-declarative-devel
 qt6-multimedia-devel
+qt6-quick3d-devel
 qt6-shadertools-devel
 qt6-svg-devel
 qt6-qt5compat-devel
@@ -17,10 +18,12 @@ Vulkan-Headers
 python3
 libxkbcommon-devel
 libglvnd-devel
+libdrm-devel
 libX11-devel
 libXcursor-devel
 libXfixes-devel
 libffi-devel
+pipewire-devel
 ffmpeg6-devel
 gtk+3-devel
 libwebkit2gtk41-devel
