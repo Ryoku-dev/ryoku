@@ -27,6 +27,12 @@ Item {
         }
         return out;
     }
+    readonly property var parts: {
+        var byId = {};
+        for (var i = 0; i < entries.length; ++i)
+            byId[entries[i].layer.id] = entries[i].layer;
+        return byId;
+    }
     readonly property bool empty: root.entries.length === 0
     // every picture loaded and on the frame for `time`, so a grab is the frame
     readonly property bool captureReady: {
@@ -92,6 +98,7 @@ Item {
             width: root.width
             height: root.height
             spec: entry ? entry.layer : null
+            parts: root.parts
             mirrored: entry ? entry.mirrored : false
             library: root.library
             time: root.time

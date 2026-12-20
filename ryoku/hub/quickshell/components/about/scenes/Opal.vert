@@ -1,0 +1,7 @@
+VARYING vec3 eye;
+VARYING vec3 dir;
+void MAIN() {
+    eye=normalize(CAMERA_POSITION-(MODEL_MATRIX*vec4(VERTEX,1.)).xyz);
+    dir=normalize(NORMAL_MATRIX*NORMAL);
+    POSITION=MODELVIEWPROJECTION_MATRIX*vec4(VERTEX,1.);
+}

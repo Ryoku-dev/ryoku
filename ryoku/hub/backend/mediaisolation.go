@@ -387,6 +387,8 @@ func runMediaWorker(args []string) error {
 	var out inspectedMedia
 	if mode == shrinkMode {
 		out, err = shrinkStill(raw)
+	} else if mode == "aseprite" {
+		out, err = inspectAseprite(raw)
 	} else {
 		out, err = canonicalMedia(raw, mode == "video")
 	}

@@ -3,6 +3,7 @@ import QtQuick.Effects
 import QtQuick.Shapes
 import Lithic
 import "Motion.js" as Motion
+import "Morph.js" as Morph
 import "Pen.js" as Pen
 
 // one layer of a Card Studio plane, drawn in the plane's box (this Item fills the plane): a
@@ -13,6 +14,7 @@ Item {
     id: root
     property var spec: null
     property var library: null
+    property var parts: null
     property real time: 0
     property real loop: 2.4
     // what the reader's own QML may read besides the time
@@ -35,12 +37,13 @@ Item {
         var l = root.spec, m = root.motion;
         if (!l || !m)
             return null;
-        var rotation = (l.rotation + m.rotation) * Math.PI / 180;
+        var joint = Motion.joint(l, m, root.parts, root.width, root.height, root.time, root.loop);
+        var rotation = (l.rotation + joint.rotation) * Math.PI / 180;
         var skew = Math.tan(Math.max(-80, Math.min(80, l.skewX + m.skewX)) * Math.PI / 180);
         var sx = (l.flipX ? -1 : 1) * m.scale, sy = (l.flipY ? -1 : 1) * m.scale;
         var c = Math.cos(rotation), s = Math.sin(rotation);
         return {
-            cx: (l.x + m.dx) * root.width, cy: (l.y + m.dy) * root.height,
+            cx: joint.x, cy: joint.y,
             w: Math.max(1, l.w * root.width), h: Math.max(1, l.h * root.height),
             rotation: rotation, skew: skew, sx: sx, sy: sy,
             a11: c * sx, a12: (c * skew - s) * sy, a21: s * sx, a22: (s * skew + c) * sy
@@ -112,10 +115,10 @@ Item {
                 // frames follow the studio's clock, never their own playback
                 playing: false
                 fillMode: Image.Stretch
-                smooth: true
-                mipmap: true
+                smooth: !root.spec || !root.spec.pixelPerfect
+                mipmap: smooth
                 asynchronous: true
-                cache: false
+                cache: !!root.assetInfo && root.assetInfo.frames > 1
             }
             Binding {
                 when: raster.frameCount > 1
@@ -128,7 +131,7 @@ Item {
                 readonly property var role: Lithic.type[({ display: "name", text: "body", mono: "mono" })[root.spec ? root.spec.font : ""] || "body"]
                 readonly property int lines: words.text.split("\n").length
                 anchors.fill: parent
-                visible: root.kind === "text"
+                visible: root.kind === "text" && !root.spec.textPath
                 text: words.visible ? root.spec.text : ""
                 textFormat: Text.PlainText
                 renderType: Text.QtRendering
@@ -145,6 +148,19 @@ Item {
             }
             Loader {
                 anchors.fill: parent
+                active: root.kind === "text" && !!root.spec.textPath
+                sourceComponent: CurvedLetters { spec: root.spec; role: words.role }
+            }
+            Loader {
+                id: contours
+                active: root.kind === "path" && !!root.spec.pathTo && root.motion.morph !== undefined
+                sourceComponent: MorphContours {
+                    start: root.spec ? root.spec.path || "" : ""
+                    end: root.spec ? root.spec.pathTo || "" : ""
+                }
+            }
+            Loader {
+                anchors.fill: parent
                 active: root.kind === "path"
                 sourceComponent: Shape {
                     preferredRendererType: Shape.CurveRenderer
@@ -154,7 +170,11 @@ Item {
                         strokeWidth: root.lineWidth > 0 ? root.lineWidth : -1
                         capStyle: ShapePath.RoundCap
                         joinStyle: ShapePath.RoundJoin
-                        PathSvg { path: Pen.scaled(root.spec ? root.spec.path : "", box.width, box.height) }
+                        PathSvg {
+                            path: contours.item && contours.item.match && root.motion
+                                ? Morph.frame(contours.item.match, root.motion.morph || 0, box.width, box.height)
+                                : Pen.scaled(root.spec ? root.spec.path : "", box.width, box.height)
+                        }
                     }
                 }
             }

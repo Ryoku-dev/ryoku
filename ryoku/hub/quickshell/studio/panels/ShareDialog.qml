@@ -59,6 +59,26 @@ Dialog {
         width: parent.width
         spacing: LithicTokens.space.s4
 
+        Flow {
+            visible: root.free
+            width: parent.width
+            spacing: LithicTokens.space.s2
+            Plaque {
+                text: I18n.tr("Save playable card")
+                glyph: "download"
+                kind: "gold"
+                busy: share.job === "portable"
+                enabled: !share.job
+                onClicked: share.take("portable", true, false)
+            }
+            Plaque {
+                text: I18n.tr("Include front code")
+                glyph: "qr_code"
+                kind: share.frontCode ? "on" : "quiet"
+                enabled: !share.job
+                onClicked: share.frontCode = !share.frontCode
+            }
+        }
         Slab {
             width: parent.width
             Column {
@@ -70,15 +90,15 @@ Dialog {
                 }
                 Way {
                     still: true
-                    title: I18n.tr("Still card")
-                    detail: I18n.tr("A picture, for chats that refuse GIFs")
+                    title: root.free ? I18n.tr("Interactive PNG") : I18n.tr("Still card")
+                    detail: root.free ? I18n.tr("Includes your profile and specs in the pixels. Paste the original PNG into a binder to play. Resizing can remove the data.") : I18n.tr("A picture, for chats that refuse GIFs")
                 }
                 Way {
                     visible: root.free
                     sticker: true
                     still: true
                     title: I18n.tr("System sticker")
-                    detail: I18n.tr("Includes your card identity and specs. Paste upright on one design. Keep the square intact.")
+                    detail: I18n.tr("Includes your card identity and specs. Paste upright on one design. Keep the whole sticker intact.")
                 }
             }
         }

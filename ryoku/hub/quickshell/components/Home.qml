@@ -608,7 +608,7 @@ Item {
                         transformOrigin: Item.TopLeft
                         scale: homeCard.scaleTo
                         foil: Qt.vector2d(root.tiltX, root.tiltY)
-                        live: root.pointed && Ambient.on
+                        live: Ambient.on && (root.pointed || root.shown && !root.preview && sceneActive)
                     }
                 }
             }

@@ -28,6 +28,10 @@ func writeCard(rendered, dst string) error {
 	if err != nil {
 		return fmt.Errorf("card picture: %w", err)
 	}
+	return writeCardPixels(img, dst)
+}
+
+func writeCardPixels(img image.Image, dst string) error {
 	// A render file is still an input boundary: carrying its original bytes
 	// would also share text chunks, EXIF, profiles and any trailing payload.
 	var clean bytes.Buffer

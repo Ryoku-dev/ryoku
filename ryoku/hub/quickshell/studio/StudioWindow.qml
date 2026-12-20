@@ -408,6 +408,7 @@ FocusScope {
                         overlayParent: studioHost
                     }
                     CardSettingsPanel {
+                        canvas: stage
                         anchors.fill: parent
                         visible: studioProject.selected.length === 0
                         project: studioProject
@@ -526,7 +527,7 @@ FocusScope {
     ImageChooser {
         id: pictures
         inspectImages: true
-        extraFilters: ["*.svg"]
+        extraFilters: ["*.svg", "*.ase", "*.aseprite"]
         overlayParent: studioHost
         title: I18n.tr("Choose a picture or GIF for the card")
         currentFolder: "file://" + Paths.picturesDir

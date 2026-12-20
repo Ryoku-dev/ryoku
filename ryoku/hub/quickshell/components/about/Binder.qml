@@ -168,6 +168,10 @@ Item {
         var e = String(err || "");
         if (/media inspection|media validation|GIF:|WebP:|requires bubblewrap|card media runtime/i.test(e))
             return e;
+        if (/edition limit/i.test(e))
+            return I18n.tr("You can keep 12 prints per friend. Open their shared picture and remove one print to make room.");
+        if (action === "edition")
+            return I18n.tr("This print could not be opened. Check the saved card, then reopen your binder.");
         if (/your own card/i.test(e))
             return I18n.tr("That is your own card; your binder holds your friends'.");
         if (/no picture|clipboard.*empty/i.test(e))
@@ -234,11 +238,48 @@ Item {
             }
         });
     }
+    function choosePrint(step, discard) {
+        const card = root.selected;
+        if (root.job !== "" || !card || !card.editions || card.editions.length < 2)
+            return;
+        const n = card.editions.length;
+        const target = card.editions[(card.editions.indexOf(card.printRev) + step + n) % n];
+        const args = ["ryoku-hub", "cards", "edition", card.id, target];
+        if (discard)
+            args.push("--discard-current", card.printRev);
+        function openPrint() {
+            if (root.job !== "" || root.selected !== card)
+                return;
+            root.run("edition", args, function(out) {
+                try {
+                    const next = JSON.parse(out);
+                    root.entries = root.ordered(root.entries.map(e => e.id === next.id ? next : e));
+                    if (root.selected && root.selected.id === next.id)
+                        root.selected = next;
+                    if (discard)
+                        root.message = I18n.tr("Print removed");
+                } catch (e) {
+                    root.error = I18n.tr("Reopen the binder to see this print.");
+                }
+            });
+        }
+        if (discard)
+            root.hub.confirm({
+                title: I18n.tr("Remove this print?"),
+                text: I18n.tr("Your friend's other prints and their signed card stay in your binder."),
+                actionText: I18n.tr("Remove print"),
+                destructive: true
+            }, openPrint);
+        else
+            openPrint();
+    }
     function remove() {
         var card = root.selected;
         root.hub.confirm({
             title: I18n.tr("Remove %1's card?").replace("%1", card.name || I18n.tr("this")),
-            text: I18n.tr("It leaves your binder. To have it again, ask them for their card picture."),
+            text: card.editions && card.editions.length > 1
+                ? I18n.tr("All %1 prints from this friend will leave your binder.").replace("%1", card.editions.length)
+                : I18n.tr("It leaves your binder. To have it again, ask them for their card picture."),
             actionText: I18n.tr("Remove card"),
             destructive: true
         }, function () {
@@ -294,6 +335,7 @@ Item {
     }
     ImageChooser {
         id: chooser
+        extraFilters: ["*.ryokucard"]
         inspectImages: true
         // Telegram and WhatsApp save a shared moving card as a short video
         videos: true
@@ -434,7 +476,8 @@ Item {
             }
             GridView {
                 id: grid
-                readonly property real cardWidth: 248
+                readonly property var editions: root.selected.editions || []
+            readonly property real cardWidth: 248
                 readonly property int columns: Math.max(1, Math.min(root.entries.length, Math.floor(parent.width / (cardWidth + 48))))
                 anchors.fill: parent
                 // the cards stand centred, as a binder page is laid out
@@ -492,8 +535,10 @@ Item {
             id: detailRoot
             property bool printChosen: false
             readonly property bool printShown: !!root.selected.printRev && (printChosen || !root.selected.signed)
+            readonly property var editions: root.selected.editions || []
             readonly property real cardWidth: Math.min(430, width * 0.43, height * 630 / 880)
             BinderCard {
+                id: focusedCard
                 anchors.left: parent.left
                 anchors.verticalCenter: parent.verticalCenter
                 width: detailRoot.cardWidth
@@ -519,6 +564,32 @@ Item {
                     width: parent.width
                     spacing: LithicTokens.space.s4
                     Plaque { kind: "quiet"; small: true; glyph: "arrow_back"; text: I18n.tr("Back"); onClicked: { root.inspecting = false; root.message = ""; } }
+                    Flow {
+                        width: parent.width
+                        visible: focusedCard.playable
+                        spacing: LithicTokens.space.s2
+                        Plaque {
+                            small: true
+                            kind: "line"
+                            glyph: "flip"
+                            text: focusedCard.flipped ? I18n.tr("Front") : I18n.tr("Back of card")
+                            onClicked: focusedCard.flip()
+                        }
+                        Plaque {
+                            small: true
+                            kind: "line"
+                            glyph: focusedCard.paused ? "play_arrow" : "pause"
+                            text: focusedCard.paused ? I18n.tr("Play") : I18n.tr("Pause")
+                            onClicked: focusedCard.paused = !focusedCard.paused
+                        }
+                        Plaque {
+                            small: true
+                            kind: "quiet"
+                            glyph: "replay"
+                            text: I18n.tr("Replay")
+                            onClicked: focusedCard.replay()
+                        }
+                    }
                     Label { width: parent.width; text: root.selected.name; typeRole: "name"; elide: Text.ElideRight }
                     Label {
                         width: parent.width
@@ -548,8 +619,41 @@ Item {
                     }
                     Plaque {
                         visible: !!root.selected.printRev && !!root.selected.signed
-                        text: detailRoot.printShown ? I18n.tr("Show signed card") : I18n.tr("Show shared picture")
+                        text: detailRoot.printShown ? I18n.tr("Show signed card")
+                            : detailRoot.editions.length > 1 ? I18n.tr("Show shared prints (%1)").replace("%1", detailRoot.editions.length)
+                            : I18n.tr("Show shared picture")
                         onClicked: detailRoot.printChosen = !detailRoot.printChosen
+                    }
+                    Flow {
+                        width: parent.width
+                        spacing: LithicTokens.space.s2
+                        visible: detailRoot.printShown && detailRoot.editions.length > 1
+                        Plaque {
+                            kind: "line"
+                            small: true
+                            glyph: "chevron_left"
+                            text: I18n.tr("Previous")
+                            enabled: root.job === ""
+                            onClicked: root.choosePrint(-1, false)
+                        }
+                        Plaque {
+                            kind: "line"
+                            small: true
+                            glyph: "chevron_right"
+                            text: I18n.tr("Print %1 of %2").replace("%1", detailRoot.editions.indexOf(root.selected.printRev) + 1).replace("%2", detailRoot.editions.length)
+                            accessibleName: I18n.tr("Next print")
+                            enabled: root.job === ""
+                            busy: root.job === "edition"
+                            onClicked: root.choosePrint(1, false)
+                        }
+                        Plaque {
+                            kind: "quiet"
+                            small: true
+                            glyph: "delete"
+                            text: I18n.tr("Remove this print")
+                            enabled: root.job === ""
+                            onClicked: root.choosePrint(1, true)
+                        }
                     }
                     Plaque {
                         visible: !detailRoot.printShown && root.badgeVerified(root.selected)

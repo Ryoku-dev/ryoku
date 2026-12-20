@@ -143,6 +143,7 @@ Scope {
         }
         CardShare {
             id: share
+            frontCode: !!root.job.front
             hub: null
             host: stage.design
             output: root.job.out || ""

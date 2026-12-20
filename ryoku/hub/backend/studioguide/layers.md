@@ -11,7 +11,17 @@ Kinds:
   display, text or mono, or `family="Any installed font"`, `weight`, `italic`,
   `align`, `spacing`.
 - `image`: first `studio import <id> picture.png`, then `src=` the name it
-  answers with. PNG, JPEG, GIF, WebP or SVG; GIF and WebP keep moving.
+  answers with. PNG and JPEG work for stills. GIF, WebP and Aseprite
+  can keep moving. For SVG, use `studio paste <id> --add < drawing.svg`.
+
+  For pixel art, import a local `.ase` or `.aseprite` in RGB color mode.
+  Studio composites the visible layers into one PNG or looping lossless WebP
+  with the sprite’s frame timing. Use normal blending and up to 64 ungrouped
+  layers. Flatten tilemaps, reference layers and custom Z order in a copy
+  first. Raw, compressed and linked cels work. Use up to 96 frames of
+  10–10,000 ms each, 60 seconds total and 1,024 pixels per side. The file
+  limit is 16 MiB. Width × height × frame count must fit 8,388,608 pixels
+  and the original cels together must fit 16,777,216 pixels.
 - `path`: your own drawing. `path="M0 0L1000 500L0 1000Z"` is SVG path data in
   a box of 1000 by 1000 that stretches over the layer. `stroke=0` fills it,
   `stroke=20` draws it as a line 20 thousandths of the plane wide.

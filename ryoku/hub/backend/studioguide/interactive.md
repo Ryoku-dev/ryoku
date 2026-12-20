@@ -1,0 +1,108 @@
+# Make a playable Ryoku card
+
+## Start with a scene
+
+Open **Card Studio** and start a design from a template. You can also run
+`ryoku-hub studio create --template garden` and open the returned ID with
+`ryoku-hub studio open ID`. Use a recent Ryoku build on both machines.
+
+Click empty space to show **The card**. Open **Interactive scene**. Selecting
+a world turns on Free canvas. A world can fill the whole card by itself.
+An opaque background layer covers the world, so hide that layer to see it.
+Choose **2D art** if your picture is the whole scene. Use **Play** to
+interact, then pause to arrange your layers, code and pin. **Opening shot**
+sets the arrival animation. Replay it after changing your camera.
+
+| Template ID | Try this |
+| --- | --- |
+| pond | Orbit the bridge, tap the water and watch the fish through the ripples. |
+| garden | Try Pixel Play. Pull a branch, then release it. Change wind and atmosphere. |
+| city | Switch to night and follow the light moving down the street. |
+| aurora | Orbit the waves and change elevation. |
+| cosmos | Rotate the star cloud. Its particles live at different depths. |
+| mesh | Move a colour while playing. Adjust the four colours and their start and end positions. |
+| ascii | Move the pointer through the lit characters. Reduce cell size to recover detail. |
+| press | Adjust halftone spacing. Try Dither for a two-colour print. |
+| morph | Select a shape. Change its target in SVG morph, then edit timing in Motion. |
+| puppet | Follow a lantern from its cord down to the tassel. Change a pivot and watch its children follow. |
+
+Use **Import PLY points** for a small sculpture. Export ASCII PLY 1.0
+with 1 to 4,096 vertices in a file up to 1 MiB. Provide float or double
+x, y, z, and optionally uchar red, green, blue. Omit faces. Ryoku centres
+and scales the points. The file cannot supply a shader or texture URL.
+
+## Build a 2D piece
+
+Import a picture, draw a shape, paste an SVG or place type. Use **background**
+for a full-page illustration and **frame** for an engraving above it. Use
+art0 through art3 for separately moving planes. The sides of these planes
+can be cropped to fill the card. Inspect the result at both tilt extremes.
+
+* For sprites, choose an RGB .ase or .aseprite file. Start with at most 96
+  frames and 1,024 pixels on either side. Keep the flattened loop under
+  8,388,608 pixels. Use ungrouped normal layers. Studio composites visible
+  layers and keeps the timing. Import parts separately to rig them. Switch
+  on pixel-perfect sampling and snap to a whole multiple of the source size.
+* In **Motion**, choose **Puppet**. Set the pivot where the part hangs.
+  Give the next part a parent on the same plane. It inherits rotation and
+  travel. Its own scale, mask and colour stay independent. Set the child's
+  phase a little later for a follow-through effect.
+* For curved words choose a text path preset or copy a drawn contour.
+  Morph between two open paths or two closed contours in a 1,000-unit square.
+* Under **Foil and pixels**, pick a cinematic light, then start with low foil
+  intensity. Try a spot over an eye, Ink for darker lines or Rim for a frame.
+  The system code stays above the effects. Choose Original to remove a filter.
+
+## Separate a photograph
+
+Select an unlocked still and open **Depth from picture**. With **Lasso**,
+click around the outline or draw it, then trace the cutout. This works
+offline without any extra Python packages. The source remains hidden in
+the layer stack. Unhide it or use Undo to try a different contour.
+
+The optional local tools use Python 3 with NumPy, OpenCV and ONNX Runtime.
+Use distribution packages or install the packages in a virtual environment
+and launch Studio with that environment on PATH. A terminal setup is below.
+
+    python3 -m venv "$HOME/.local/share/ryoku-depth"
+    source "$HOME/.local/share/ryoku-depth/bin/activate"
+    python -m pip install numpy opencv-python-headless onnxruntime
+    ryoku-hub studio depth install
+
+The **Get models** action downloads roughly 40 MB of pinned model weights
+from Hugging Face and checks each digest. The CPU runs Depth Anything V2
+Small and SlimSAM locally. The card never sends your picture to a model
+service. The recipient needs no weights. Mark the subject with **Keep**,
+then mark stray background with **Remove**. Cut out isolates the subject.
+Depth map creates a separate greyscale layer. Parallax creates a repaired
+backdrop and a moving foreground from a background or art layer. Check
+edges, especially on ink drawings, hands and hair. Use the Depth controls
+to reduce travel if an edge shows.
+
+## Wear and share
+
+Wear the design locally to see it on Home. In **Layout and sticker**, leave
+the code on Back, or select Front and drag it. An eligible badge holder can
+change the pin mount and size and drag it separately. Only a current signed
+badge supplies a role. Empty mounts, screenshots and copied files cannot
+issue one.
+
+Choose **Share** and save a playable card or copy the **Interactive PNG**.
+Both contain the same personal card ID, profile and hardware information
+even when no code is visible. Send as an original file. In the other
+person's binder, use **Open a card** or paste the unchanged PNG. Open its
+detail view to play. Drag to orbit, scroll to zoom or focus the scene and
+use arrow keys and Space. Flip to inspect the system sticker. Changes made
+by a visitor stay local. A grid uses posters. Reduced motion stops automatic
+animation. Software graphics may use a still.
+
+Use **Include front code** for an image likely to be resized. A readable
+sticker can still recover identity when conversion destroys the interactive
+data. A screenshot, JPEG or GIF cannot reliably carry an interactive scene.
+A binder stores up to 12 editions per friend. When a signed card also exists,
+choose **Show shared picture** or **Show shared prints** to see the editions.
+
+A portable file is a snapshot. Creator review remains the channel for
+approved updates. Its Classic version can take a still from an empty
+background plane. Check the pack before submitting. No scene script or
+custom shader travels through review.

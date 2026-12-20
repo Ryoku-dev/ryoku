@@ -17,12 +17,18 @@ Column {
         accessibleName: I18n.tr("Card layout")
         model: [I18n.tr("Classic"), I18n.tr("Free canvas")]
         Binding on currentIndex { value: root.sticker.enabled ? 1 : 0 }
-        onActivated: index => root.project.setCard({ sticker: { enabled: index === 1 } }, "")
+        onActivated: index => {
+            root.project.previewBack = false;
+            var patch = { enabled: index === 1 };
+            if (patch.enabled && !root.sticker.finish && !root.sticker.x && !root.sticker.y)
+                Object.assign(patch, { finish: "orbit", back: true, x: .5, y: .5 });
+            root.project.setCard({ sticker: patch }, "");
+        }
     }
     Label {
         width: parent.width
         text: root.sticker.enabled
-            ? I18n.tr("Drag the sticker anywhere. Share the whole picture or copy the sticker onto your own artwork.")
+            ? I18n.tr("The code carries your profile and hardware on either side. Drag to place it or use the sliders.")
             : I18n.tr("Free canvas replaces the fixed stats and code rows with a movable system sticker.")
         typeRole: "detail"
         inkRole: "fg2"
@@ -33,6 +39,27 @@ Column {
         width: parent.width
         visible: !!root.sticker.enabled
         spacing: LithicTokens.space.s3
+        Label {
+            width: parent.width
+            text: I18n.tr("System code")
+            typeRole: "label"
+        }
+        Segmented {
+            width: parent.width
+            accessibleName: I18n.tr("System code")
+            model: [I18n.tr("Back"), I18n.tr("Front")]
+            Binding on currentIndex { value: root.sticker.back || root.sticker.hidden ? 0 : 1 }
+            onActivated: index => {
+                root.project.setCard({ sticker: { back: index === 0, hidden: false } }, "");
+                root.project.previewBack = index === 0;
+            }
+        }
+        Plaque {
+            small: true
+            kind: "line"
+            text: root.project.previewBack ? I18n.tr("Show front") : I18n.tr("Show back")
+            onClicked: root.project.previewBack = !root.project.previewBack
+        }
         Segmented {
             width: parent.width
             accessibleName: I18n.tr("Sticker finish")

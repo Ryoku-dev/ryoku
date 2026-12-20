@@ -104,7 +104,7 @@ Item {
         interval: settle.tries > 0 ? 50 : (root.frame === 0 ? 60 : 0)
         onTriggered: {
             var step = root.plan[root.planeIndex];
-            var item = root.canvas.planeItem(step.name);
+            var item = step.world ? root.canvas.cardItem.reviewBackdrop : root.canvas.planeItem(step.name);
             var ready = !!item && item.captureReady !== false;
             if (!ready && ++settle.tries < 80) {
                 settle.restart();

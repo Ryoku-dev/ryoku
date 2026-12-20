@@ -37,7 +37,7 @@ QtObject {
         }
         var at = { plane: root.plane || project.homePlane() };
         var line = text.trim();
-        if (/^(file:\/\/)?\/[^\n]+\.(png|jpe?g|webp|gif|svg|qml)$/i.test(line)) {
+        if (/^(file:\/\/)?\/[^\n]+\.(png|jpe?g|webp|gif|svg|ase|aseprite|qml)$/i.test(line)) {
             project.importFile(line, null, at);
             return;
         }

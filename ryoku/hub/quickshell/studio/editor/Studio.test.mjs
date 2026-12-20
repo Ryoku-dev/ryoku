@@ -200,3 +200,16 @@ test("each set of QML files gets its own spelling of the same path", () => {
         assert.equal(new URL(url).pathname.replace(/\/+/g, "/"), "/home/a/p/qml/Rain.qml");
     assert.equal(at({}).length > 0 && S.qmlUrl({ dir: "/p", data: {} }, "../x.qml"), "");
 });
+
+test("puppet links exclude descendants and release a separated parent", () => {
+    const root = {id:"root", plane:"frame"};
+    const middle = {id:"middle", plane:"frame", parentPart:"root"};
+    const tip = {id:"tip", plane:"frame", parentPart:"middle"};
+    const other = {id:"other", plane:"art1"};
+    const parts = [root,middle,tip,other];
+    assert.deepEqual(plain(S.rigParents(parts,root)),[]);
+    assert.deepEqual(plain(S.rigParents(parts,middle)),[root]);
+    assert.equal(S.releaseParts([middle,tip])[0].parentPart,"");
+    assert.equal(S.releaseParts([middle,tip])[1].parentPart,"middle");
+    assert.equal(middle.parentPart,"root");
+});

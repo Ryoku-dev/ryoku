@@ -93,6 +93,19 @@ function clamp(v, lo, hi) {
     return n < lo ? lo : (n > hi ? hi : n);
 }
 
+// Fit imported pixel art to whole pixels of the exported plane. Keep the
+// nearest top-left pixel when the source has an odd number of texels.
+function pixelFit(layer, asset, size, factor) {
+    if (!asset || !size || !layer || factor < 1 || factor !== Math.round(factor))
+        return null;
+    var w = asset.width * factor, h = asset.height * factor;
+    var x = Math.round(layer.x * size.width - w / 2), y = Math.round(layer.y * size.height - h / 2);
+    if (w / size.width < LIMITS.sizeMin || h / size.height < LIMITS.sizeMin
+        || w / size.width > LIMITS.sizeMax || h / size.height > LIMITS.sizeMax)
+        return null;
+    return { w: w / size.width, h: h / size.height, x: (x + w / 2) / size.width, y: (y + h / 2) / size.height };
+}
+
 function framesFor(loop) {
     return Math.round(clamp(loop, LIMITS.loopMin, LIMITS.loopMax) * FPS);
 }
@@ -125,7 +138,7 @@ function newId(taken, prefix) {
 function clampMotion(m) {
     return {
         preset: String(m.preset || ""),
-        amount: clamp(m.amount === undefined ? 1 : m.amount, 0, LIMITS.amountMax),
+        amount: clamp(m.amount === undefined ? 1 : m.amount, 0, m.preset === "morph" ? 1 : LIMITS.amountMax),
         speed: Math.round(clamp(m.speed === undefined ? 1 : m.speed, LIMITS.speedMin, LIMITS.speedMax)),
         phase: clamp(m.phase || 0, 0, 1)
     };
@@ -152,7 +165,10 @@ function clampLayer(layer) {
     var o = layer.outline || {};
     out.outline = { width: clamp(o.width || 0, 0, LIMITS.outline), color: String(o.color || "#000000") };
     var motion = Array.isArray(layer.motion) ? layer.motion.slice(0, LIMITS.motions) : [];
-    out.motion = motion.map(clampMotion);
+    // A mixed selection can copy a path's motions onto non-path layers.
+    if (out.kind !== "path")
+        delete out.pathTo;
+    out.motion = motion.filter(m => m.preset !== "morph" || !!out.pathTo).map(clampMotion);
     clampStyle(out, layer);
     return out;
 }
@@ -230,18 +246,25 @@ function planeAnimated(project, name) {
 // the planes a bake draws, bottom first, each with its frame count and baked size
 function bakePlan(project) {
     var out = [];
+    var scene = project && project.card && project.card.scene;
     for (var i = 0; i < planes.length; i++) {
         var name = planes[i];
-        if (planeLayers(project, name).length === 0)
+        var drawn = planeLayers(project, name).length > 0;
+        var world = !drawn && name === "background" && scene && scene.preset && scene.preset !== "print"
+            && project.card.sticker && project.card.sticker.enabled && !project.face;
+        if (!world && !drawn)
             continue;
         var moving = planeAnimated(project, name);
         var size = bakedSize(name, moving);
-        out.push({
+        var step = {
             name: name,
             frames: moving ? framesFor(project.loop) : 1,
             width: size.width,
             height: size.height
-        });
+        };
+        if (world)
+            step.world = true;
+        out.push(step);
     }
     return out;
 }
@@ -302,4 +325,29 @@ function reorder(layers, ids, how) {
         }
     }
     return out;
+}
+
+// A parent must be on the same plane and outside this part's subtree.
+function rigParents(layers, chosen) {
+    if (!chosen)
+        return [];
+    var parts = {};
+    layers.forEach(l => parts[l.id] = l);
+    return layers.filter(l => {
+        if (l.plane !== chosen.plane)
+            return false;
+        for (var i = 0; l && i < layers.length; i++) {
+            if (l.id === chosen.id)
+                return false;
+            l = parts[l.parentPart];
+        }
+        return !l;
+    });
+}
+
+function releaseParts(layers) {
+    var planes = {};
+    layers.forEach(l => planes[l.id] = l.plane);
+    return layers.map(l => l.parentPart && planes[l.parentPart] !== l.plane
+        ? Object.assign({}, l, { parentPart: "" }) : l);
 }

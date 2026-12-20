@@ -14,6 +14,9 @@ QtObject {
     property string projectId: ""
     property var data: null
     property var selected: []
+    // Editor views only, never part of a wearable or shared project.
+    property bool previewBack: false
+    property bool previewPin: false
     readonly property bool canUndo: root.undoStack.length > 0
     readonly property bool canRedo: root.redoStack.length > 0
     property bool busy: root.jobs > 0
@@ -140,6 +143,8 @@ QtObject {
                 parsed.assets = {};
             root.autosave.stop();
             root.diskSum = "";
+            root.previewBack = false;
+            root.previewPin = false;
             root.projectId = id;
             root.data = parsed;
             root.selected = [];
@@ -227,6 +232,8 @@ QtObject {
         root.lastKey = coalesceKey || "";
         root.lastAt = now;
         var layersMoved = next.layers !== root.data.layers;
+        if (layersMoved && next.layers.some(l => !!l.parentPart))
+            next = root.withFields(next, { layers: Studio.releaseParts(next.layers) });
         root.data = next;
         root.touched(layersMoved);
     }
@@ -398,7 +405,7 @@ QtObject {
             return [];
         var by = offset === undefined ? 0.03 : offset;
         var taken = root.data.layers.map(l => l.id);
-        var groups = {};
+        var groups = {}, links = {};
         var out = [];
         var fresh = [];
         for (var i = 0; i < root.data.layers.length; i++) {
@@ -414,12 +421,17 @@ QtObject {
                     groups[l.group] = Studio.newId(root.data.layers.map(x => x.group).concat(Object.keys(groups).map(g => groups[g])), "g");
                 copy.group = groups[l.group];
             }
+            links[l.id] = copy.id;
             taken.push(copy.id);
             fresh.push(copy.id);
             out.push(copy);
         }
         if (fresh.length === 0)
             return [];
+        out.forEach(l => {
+            if (fresh.includes(l.id) && links[l.parentPart])
+                l.parentPart = links[l.parentPart];
+        });
         out = out.concat(root.data.layers.slice(out.length - fresh.length));
         root.commit(root.withFields(root.data, { layers: out }), "");
         root.selected = fresh;
@@ -472,7 +484,7 @@ QtObject {
     function pasteLayers(specs) {
         if (!root.data || !Array.isArray(specs) || root.full(root.data.layers.length + specs.length - 1))
             return 0;
-        var work = root.data, fresh = [], groups = {};
+        var work = root.data, fresh = [], groups = {}, links = {};
         specs.forEach(spec => {
             if (!root.plainObject(spec) || spec.kind === "image" && !(work.assets || {})[spec.src] || spec.kind === "qml" && !(work.qml || {})[spec.src])
                 return;
@@ -481,9 +493,14 @@ QtObject {
                 groups[spec.group] = Studio.newId(work.layers.map(l => l.group).concat(Object.keys(groups).map(g => groups[g])), "g");
             var made = root.makeLayer(Object.assign({}, spec, { x: spec.x + aside, y: spec.y + aside, group: groups[spec.group] || "" }), work);
             work = root.withFields(work, { layers: work.layers.concat([made]) });
+            links[spec.id] = made.id;
             fresh.push(made.id);
         });
         if (fresh.length > 0) {
+            work.layers.forEach(l => {
+                if (fresh.includes(l.id) && l.parentPart)
+                    l.parentPart = links[l.parentPart] || "";
+            });
             root.commit(work, "");
             root.selected = fresh;
         }

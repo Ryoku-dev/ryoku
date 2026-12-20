@@ -56,7 +56,11 @@ type cardHardware struct {
 }
 
 type binderCard struct {
+	Editions []string `json:"editions,omitempty"`
 	// Full artwork from the shared picture, always separate from signed data.
+	Scene         *studioScene     `json:"scene,omitempty"`
+	SceneArtRev   string           `json:"sceneArtRev,omitempty"`
+	SceneLevels   [][]int          `json:"sceneLevels,omitempty"`
 	PrintRev      string           `json:"printRev,omitempty"`
 	ID            string           `json:"id"`
 	Added         time.Time        `json:"added"`
@@ -149,6 +153,10 @@ func addCard(path string) (binderCard, error) {
 }
 
 func importCard(path string, scan bool) (binderCard, error) {
+	return collectCard(path, scan, editionChoice{})
+}
+
+func collectCard(path string, scan bool, choice editionChoice) (binderCard, error) {
 	var entry binderCard
 	raw, err := cardPicture(path)
 	if err != nil {
@@ -158,7 +166,7 @@ func importCard(path string, scan bool) (binderCard, error) {
 	if err != nil {
 		return entry, errors.Join(errNoCardCode, err)
 	}
-	d, sticker, err := readSharedCard(img)
+	d, sticker, scene, art, err := readSharedPrint(img)
 	if scan && (errors.Is(err, errNoCardCode) || errors.Is(err, errSmallCardCode)) {
 		img, d, err = scanCard(img)
 	}
@@ -184,8 +192,9 @@ func importCard(path string, scan bool) (binderCard, error) {
 	}
 	jsonPath := filepath.Join(dir, entry.ID+".json")
 	imagePath := filepath.Join(dir, entry.ID+".png")
-	if old, err := readBoundedFile(jsonPath, 64<<10); err == nil {
-		var previous binderCard
+	artPath := filepath.Join(dir, entry.ID+".scene.png")
+	var previous binderCard
+	if old, err := readBoundedFile(jsonPath, 96<<10); err == nil {
 		if err := json.Unmarshal(old, &previous); err != nil {
 			return binderCard{}, err
 		}
@@ -200,6 +209,10 @@ func importCard(path string, scan bool) (binderCard, error) {
 			return binderCard{}, err
 		}
 		entry.PrintRev = pictureRev(picture.Bytes())
+		entry.Scene = scene
+		if len(art) > 0 {
+			entry.SceneArtRev = pictureRev(art)
+		}
 	case d.kind == 1:
 		entry.Hero = cardHero{Kind: "gallery", Source: d.gallerySrc + ".png"}
 	case d.kind == 2:
@@ -218,7 +231,15 @@ func importCard(path string, scan bool) (binderCard, error) {
 		}
 		entry.Hero = cardHero{Kind: "custom", File: imagePath, Rev: pictureRev(picture.Bytes())}
 	}
-	s, err := binderPullAdded(entry.ID)
+	var s pullState
+	if choice.id != "" {
+		if entry.ID != choice.id || entry.PrintRev != choice.rev || pictureRev(raw) != choice.rev || previous.ID != entry.ID || !validPictureRev(previous.PrintRev) || choice.discard != "" && previous.PrintRev != choice.discard {
+			return binderCard{}, errors.New("edition does not match this card")
+		}
+		s, err = pullLoad()
+	} else {
+		s, err = binderPullAdded(entry.ID)
+	}
 	if err != nil {
 		return binderCard{}, err
 	}
@@ -232,7 +253,16 @@ func importCard(path string, scan bool) (binderCard, error) {
 	if err != nil {
 		return binderCard{}, err
 	}
-	before, err := snapshotFiles(jsonPath, imagePath)
+	if info, e := os.Lstat(artPath); e == nil && (!info.Mode().IsRegular() || info.Size() > maxSceneArtBytes) {
+		return binderCard{}, errScenePrint
+	} else if e != nil && !os.IsNotExist(e) {
+		return binderCard{}, e
+	}
+	before, err := snapshotFiles(jsonPath, imagePath, artPath)
+	if err != nil {
+		return binderCard{}, err
+	}
+	backup, err := retainPrint(&entry, previous, choice)
 	if err != nil {
 		return binderCard{}, err
 	}
@@ -245,10 +275,28 @@ func importCard(path string, scan bool) (binderCard, error) {
 		}
 	}
 	if err == nil {
+		if len(art) > 0 {
+			err = atomicWrite(artPath, art, 0o644)
+		} else {
+			err = removeIfPresent(artPath)
+		}
+	}
+	if err == nil {
 		err = atomicWrite(jsonPath, encoded, 0o644)
 	}
 	if err != nil {
-		return binderCard{}, errors.Join(err, before.restore())
+		// If restoring the active files fails, retain the recoverable print.
+		restoreErr := before.restore()
+		if backup != "" && restoreErr == nil {
+			err = errors.Join(err, removeIfPresent(backup))
+		}
+		return binderCard{}, errors.Join(err, restoreErr)
+	}
+	if entry.PrintRev != "" {
+		_ = removeIfPresent(editionPath(entry.ID, entry.PrintRev))
+		if choice.discard != "" {
+			_ = removeIfPresent(editionPath(entry.ID, choice.discard))
+		}
 	}
 	return recordEnrichCard(entry, s, s.team()), nil
 }
@@ -277,12 +325,13 @@ func storedCards() ([]binderCard, error) {
 	if err != nil {
 		return nil, err
 	}
+	editions := editionIndex(files)
 	// a saved card that can't be trusted is left out on its own: the rest of the binder still opens
 	for _, file := range files {
 		if !file.Type().IsRegular() || !strings.HasSuffix(file.Name(), ".json") || !validCardID(strings.TrimSuffix(file.Name(), ".json")) {
 			continue
 		}
-		raw, err := readBoundedFile(filepath.Join(cardsDir(), file.Name()), 64<<10)
+		raw, err := readBoundedFile(filepath.Join(cardsDir(), file.Name()), 96<<10)
 		if err != nil {
 			continue
 		}
@@ -313,6 +362,8 @@ func storedCards() ([]binderCard, error) {
 					continue
 				}
 				safe.PrintRev = entry.PrintRev
+				safe.Editions = printRevisions(editions[entry.ID], entry.PrintRev)
+				safe.Scene, safe.SceneArtRev = storedScene(entry)
 			} else {
 				safe.Hero = cardHero{Kind: "custom", File: expected}
 				if validPictureRev(entry.Hero.Rev) {
@@ -325,15 +376,35 @@ func storedCards() ([]binderCard, error) {
 	return cards, nil
 }
 
+// A missing or changed overlay should leave the complete still on display.
+func storedScene(entry binderCard) (*studioScene, string) {
+	if entry.Scene == nil || entry.Scene.Preset == "" || !entry.Scene.Sticker.Enabled || validateStudioScene(*entry.Scene) != nil {
+		return nil, ""
+	}
+	if entry.Scene.LoopMS != 0 && entry.SceneArtRev == "" {
+		return nil, ""
+	}
+	if entry.SceneArtRev != "" {
+		art, err := readBoundedFile(filepath.Join(cardsDir(), entry.ID+".scene.png"), maxSceneArtBytes)
+		if err != nil || !validPictureRev(entry.SceneArtRev) || pictureRev(art) != entry.SceneArtRev {
+			return nil, ""
+		}
+	}
+	return entry.Scene, entry.SceneArtRev
+}
+
 func removeCard(id string) error {
 	if !validCardID(id) {
 		return fmt.Errorf("invalid card id: %s", id)
+	}
+	if err := removePrefixed(cardsDir(), id+"-edition-"); err != nil {
+		return err
 	}
 	// the approved animation's hero files carry their digest, so every one of them goes
 	if err := removePrefixed(cardsDir(), id+"-approved-"); err != nil {
 		return err
 	}
-	for _, ext := range []string{".json", ".png", "-record.png", "-record.sha"} {
+	for _, ext := range []string{".json", ".png", ".scene.png", "-record.png", "-record.sha"} {
 		if err := os.Remove(filepath.Join(cardsDir(), id+ext)); err != nil && !os.IsNotExist(err) {
 			return err
 		}
@@ -376,7 +447,7 @@ func removePrefixed(dir, prefix string) error {
 
 func runCards(args []string) error {
 	if len(args) == 0 {
-		return fmt.Errorf("cards needs add|scan|render|list|refresh|remove")
+		return fmt.Errorf("cards needs add|scan|render|list|refresh|edition|remove")
 	}
 	switch args[0] {
 	case "add", "scan":
@@ -398,6 +469,18 @@ func runCards(args []string) error {
 			return err
 		}
 		return printJSON(view)
+	case "edition":
+		discard := ""
+		if len(args) == 5 && args[3] == "--discard-current" && validPictureRev(args[4]) {
+			discard = args[4]
+		} else if len(args) != 3 {
+			return errors.New("cards edition needs a card id and print revision [--discard-current REV]")
+		}
+		entry, err := chooseEdition(args[1], args[2], discard)
+		if err != nil {
+			return err
+		}
+		return printJSON(entry)
 	case "render":
 		return renderCard(args[1:])
 	case "remove":

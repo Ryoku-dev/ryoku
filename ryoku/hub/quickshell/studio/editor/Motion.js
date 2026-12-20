@@ -10,6 +10,7 @@ var FPS = 12;
 // label is the English name, translated where it is shown
 var presets = [
     { id: "spin", label: "Spin", axis: "rotation" },
+    { id: "puppet", label: "Puppet", axis: "rotation" },
     { id: "sway", label: "Sway", axis: "rotation" },
     { id: "pulse", label: "Pulse", axis: "scale" },
     { id: "bob", label: "Bob", axis: "position" },
@@ -20,7 +21,8 @@ var presets = [
     { id: "blink", label: "Blink", axis: "opacity" },
     { id: "shimmer", label: "Shimmer", axis: "opacity" },
     { id: "bounce", label: "Bounce", axis: "position" },
-    { id: "float", label: "Float", axis: "position" }
+    { id: "float", label: "Float", axis: "position" },
+    { id: "morph", label: "SVG morph", axis: "path" }
 ];
 
 function frac(x) {
@@ -53,9 +55,16 @@ function apply(out, m, t, loop) {
     var u = frac(p * speed + phase);
     var a = 2 * Math.PI * u;
     switch (m.preset) {
+    case "morph":
+        out.morph = clamp(amount, 0, 1) * (1 - Math.cos(a)) / 2;
+        break;
     case "spin":
         // whole turns only, so the last frame meets the first
         out.rotation += 360 * Math.round(amount) * u;
+        break;
+    case "puppet":
+        // The second harmonic gives the pull of a gust and a slower return.
+        out.rotation += amount * (16 * Math.sin(a) + 3 * Math.sin(2 * a));
         break;
     case "sway":
         out.rotation += 25 * amount * Math.sin(a);
@@ -136,7 +145,8 @@ function assetFrame(info, t) {
         steps.push(d);
         total += d;
     }
-    var ms = (Number(t) || 0) * 1000;
+    // The project clock can land a few femtoseconds before a frame boundary.
+    var ms = (Number(t) || 0) * 1000 + 1e-6;
     ms = ms - Math.floor(ms / total) * total;
     for (var j = 0; j < count; j++) {
         if (ms < steps[j])
@@ -144,4 +154,33 @@ function assetFrame(info, t) {
         ms -= steps[j];
     }
     return count - 1;
+}
+
+// Pose the part in its own joint, then carry it through the joints above it.
+// Parents transfer rigid motion only. A pulse, skew, mask or fade remains local.
+function joint(layer, motion, parts, w, h, t, loop) {
+    var x = layer.x * w, y = layer.y * h, degrees = 0;
+    var part = layer, m = motion;
+    for (var i = 0; part && i < 64; i++) {
+        if (m.rotation) {
+            // Transform the local anchor through the part's resting pose.
+            var py = ((part.pivotY ?? .5) - .5) * part.h * h * (part.flipY ? -1 : 1);
+            var px = ((part.pivotX ?? .5) - .5) * part.w * w * (part.flipX ? -1 : 1)
+                + Math.tan(part.skewX * Math.PI / 180) * py;
+            var base = part.rotation * Math.PI / 180;
+            var ax = part.x * w + px * Math.cos(base) - py * Math.sin(base);
+            var ay = part.y * h + px * Math.sin(base) + py * Math.cos(base);
+            var angle = m.rotation * Math.PI / 180;
+            var dx = x - ax, dy = y - ay;
+            x = ax + dx * Math.cos(angle) - dy * Math.sin(angle);
+            y = ay + dx * Math.sin(angle) + dy * Math.cos(angle);
+            degrees += m.rotation;
+        }
+        x += m.dx * w;
+        y += m.dy * h;
+        part = parts && part.parentPart ? parts[part.parentPart] : null;
+        if (part)
+            m = at(part, t, loop);
+    }
+    return { x: x, y: y, rotation: degrees };
 }

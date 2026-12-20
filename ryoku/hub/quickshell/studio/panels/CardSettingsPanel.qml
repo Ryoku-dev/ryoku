@@ -8,6 +8,7 @@ import Ryoku.Ui.Singletons
 Item {
     id: root
     property var project: null
+    required property var canvas
     property Item overlayParent: null
     property var opened: ({})
     signal qmlRequested()
@@ -45,6 +46,18 @@ Item {
                     inkRole: "fg2"
                     wrapMode: Text.Wrap
                     elide: Text.ElideNone
+                }
+                Fold {
+                    memory: root.opened
+                    key: "scene"
+                    text: I18n.tr("Interactive scene")
+                    sourceComponent: SceneControls { project: root.project; canvas: root.canvas; overlayParent: root.overlayParent; swatches: root.swatches }
+                }
+                Fold {
+                    memory: root.opened
+                    key: "surface"
+                    text: I18n.tr("Foil and pixels")
+                    sourceComponent: SceneControls { project: root.project; canvas: root.canvas; surface: true }
                 }
                 Fold {
                     memory: root.opened

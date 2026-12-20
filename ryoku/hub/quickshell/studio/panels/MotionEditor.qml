@@ -11,6 +11,7 @@ import "../editor/Motion.js" as Motion
 Column {
     id: root
     property var edit: null
+    property Item overlayParent: null
     readonly property var motion: root.edit.first ? root.edit.first.motion || [] : []
     readonly property bool differs: root.edit.common(l => l.motion || []) === undefined
     readonly property bool full: root.motion.length >= Studio.LIMITS.motions
@@ -43,7 +44,8 @@ Column {
         width: parent.width
         spacing: LithicTokens.space.s1
         Repeater {
-            model: Motion.presets
+            // Path controls choose the target and turn the morph on or off.
+            model: Motion.presets.filter(p => p.axis !== "path")
             delegate: Plaque {
                 required property var modelData
                 readonly property bool on: root.motion.some(m => m.preset === modelData.id)
@@ -55,6 +57,12 @@ Column {
                 onClicked: root.flip(modelData.id)
             }
         }
+    }
+    Loader {
+        width: parent.width
+        active: root.edit.one
+        visible: active
+        sourceComponent: PuppetControls { edit: root.edit; overlayParent: root.overlayParent }
     }
     Repeater {
         model: root.motion.length
@@ -74,7 +82,7 @@ Column {
                 width: parent.width
                 title: I18n.tr("Amount")
                 from: 0
-                to: Studio.LIMITS.amountMax
+                to: entry.now.preset === "morph" ? 1 : Studio.LIMITS.amountMax
                 stepSize: 0.05
                 value: entry.now.amount
                 shown: Math.round(value * 100) + "%"

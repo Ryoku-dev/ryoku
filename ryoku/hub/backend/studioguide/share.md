@@ -1,18 +1,15 @@
 # Showing it to people
 
-- **Your own card**: `studio wear <id>`. Live, at once, with no limits. Nothing
-  is sent. `studio unwear` takes it off.
-- **A picture or a GIF**: `studio render <id> card.png` or `card.gif`. Post it
-  anywhere. The GIF plays wherever GIFs play.
-- **A friend's binder**: a friend can add that picture or GIF to their binder in
-  Ryoku. It reads the card's code from it and keeps a still picture: a GIF does
-  not move in someone else's binder, and it does not update when you change the
-  design.
-- **A card that moves and updates for friends** goes through review first:
-  `studio guide submit`. Only a submission that was approved does this.
+Wear a project locally with `ryoku-hub studio wear ID`. Remove it with
+`ryoku-hub studio unwear`. Nothing is sent by either command.
 
-Tell the person whose card it is which of these they are getting. Someone who
-only wants it on their own machine needs none of the submission's rules.
+Anyone can export a Free canvas project with `studio render ID card.ryokucard`
+or `studio render ID card.png`. Send the original file or paste the lossless PNG
+into a binder. Use `--front` for a visible system sticker. A GIF plays in chat
+and imports as a still. Classic ruler cards and sticker scans still work.
+
+Read `studio guide interactive` for playback, privacy and offline editions.
+Read `studio guide submit` for Creator review and approved automatic updates.
 
 ## Free canvas
 

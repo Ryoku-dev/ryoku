@@ -93,6 +93,19 @@ Item {
                     }
                 }
 
+                Loader {
+                    width: parent.width
+                    active: root.pictures && edit.layers.every(l => !/\.svg$/.test(l.src))
+                    visible: active
+                    sourceComponent: PixelControls { edit: edit }
+                }
+                Fold {
+                    memory: root.opened
+                    key: "assist"
+                    visible: edit.one && root.pictures && !!edit.first && /\.png$/.test(edit.first.src)
+                    text: I18n.tr("Depth from picture")
+                    sourceComponent: DepthAssist { project: root.project; picture: edit.first }
+                }
                 PartRow {
                     visible: root.pictures
                     width: parent.width
@@ -146,6 +159,15 @@ Item {
                         onMoved: (v, key) => edit.set({ fill: { angle: v } }, key)
                     }
                 }
+                Loader {
+                    width: parent.width
+                    active: edit.one && edit.all(["path", "text"])
+                    visible: active
+                    sourceComponent: MorphControls {
+                        edit: edit
+                        overlayParent: root.overlayParent
+                    }
+                }
                 SliderRow {
                     visible: edit.all(["path"])
                     width: parent.width
@@ -172,7 +194,7 @@ Item {
                     memory: root.opened
                     key: "motion"
                     text: root.tally(I18n.tr("Motion"), root.motions)
-                    sourceComponent: MotionEditor { edit: edit }
+                    sourceComponent: MotionEditor { edit: edit; overlayParent: root.overlayParent }
                 }
                 Fold {
                     memory: root.opened

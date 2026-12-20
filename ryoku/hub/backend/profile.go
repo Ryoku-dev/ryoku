@@ -511,6 +511,9 @@ func runProfile(args []string) error {
 	case "code":
 		return printCardCode(args[1:])
 	case "card":
+		if len(args) == 7 && args[1] == "--scene" {
+			return writeSceneCard(args[5], args[6], args[2], args[3], args[4])
+		}
 		// profile card --frames DIR --delay MS --name NAME (PATH|--copy): a moving card as a GIF
 		if len(args) == 8 && args[1] == "--frames" && args[3] == "--delay" && args[5] == "--name" {
 			delay, err := strconv.Atoi(args[4])

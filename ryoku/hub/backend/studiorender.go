@@ -18,6 +18,7 @@ import (
 )
 
 type studioRenderJob struct {
+	Front   bool    `json:"front,omitempty"`
 	Action  string  `json:"action"` // still, moving or bake
 	Project string  `json:"project"`
 	Card    string  `json:"card,omitempty"`
@@ -154,7 +155,7 @@ func studioLogTail(log []byte) string {
 
 // studioExport draws a project into a picture file: a PNG of the card or of one plane at a
 // moment of its loop, or a GIF of the moving card for a chat
-func studioExport(id, out, plane string, at float64) (any, error) {
+func studioExport(id, out, plane string, at float64, front bool) (any, error) {
 	full, err := filepath.Abs(out)
 	if err != nil {
 		return nil, err
@@ -162,8 +163,20 @@ func studioExport(id, out, plane string, at float64) (any, error) {
 	if st, err := os.Stat(filepath.Dir(full)); err != nil || !st.IsDir() {
 		return nil, fmt.Errorf("the folder %s is not there", filepath.Dir(full))
 	}
-	job := studioRenderJob{Project: id, Out: full, Plane: plane, At: at}
+	job := studioRenderJob{Project: id, Out: full, Plane: plane, At: at, Front: front}
 	switch strings.ToLower(filepath.Ext(full)) {
+	case ".ryokucard":
+		if plane != "" {
+			return nil, errors.New("a portable card needs the whole canvas")
+		}
+		p, _, err := studioLoad(id)
+		if err != nil {
+			return nil, err
+		}
+		if !p.Card.Sticker.Enabled {
+			return nil, errors.New("choose Free canvas to export a portable card")
+		}
+		job.Action = "still"
 	case ".png":
 		job.Action = "still"
 	case ".gif":
@@ -172,7 +185,7 @@ func studioExport(id, out, plane string, at float64) (any, error) {
 		}
 		job.Action = "moving"
 	default:
-		return nil, errors.New("render writes a .png or a .gif")
+		return nil, errors.New("render writes a .png, .ryokucard or .gif")
 	}
 	if _, ok := studioPlaneSizes[plane]; plane != "" && plane != "sticker" && !ok {
 		return nil, fmt.Errorf("unknown plane %q", plane)

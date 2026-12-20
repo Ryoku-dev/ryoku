@@ -1,5 +1,8 @@
 # Designing a system card
 
+For playable cards, run `ryoku-hub studio guide interactive`. Assistants can
+follow `ryoku-hub studio guide agent` for complete command examples.
+
 A design is a project: colours, words, effects and up to 64 layers on seven
 planes of a 630 by 880 card. Everything the Card Studio window can set, these
 commands can set. Answers are JSON. An open window shows a change at once, and

@@ -20,11 +20,11 @@ import (
 //go:embed studioguide/*.md
 var studioGuides embed.FS
 
-var studioGuideOrder = []string{"start", "layers", "motion", "qml", "share", "submit", "card"}
+var studioGuideOrder = []string{"start", "interactive", "agent", "layers", "motion", "qml", "share", "submit", "card"}
 
 const studioUsage = `Card Studio: design the system card. Answers are JSON; a failed command answers {"error": "..."}.
 
-  ryoku-hub studio guide [start|layers|motion|qml|share|submit|card]   how to use all of this
+  ryoku-hub studio guide [start|interactive|agent|layers|motion|qml|share|submit|card]   how to use all of this
   ryoku-hub studio schema                        every setting, its range and its choices
 
 Designs
@@ -45,11 +45,13 @@ Settings and layers
   ryoku-hub studio remove <id> <layer,layer|all>
   ryoku-hub studio order <id> <layer> front|back|forward|backward
   ryoku-hub studio import <id> <picture or .qml file>
+  ryoku-hub studio depth install | <id> <layer> cutout|map|parallax|lasso [x,y,1 x,y,0 ...]
+  ryoku-hub studio cloud <id> <points.ply>       import up to 4096 XYZ or XYZRGB points
   ryoku-hub studio paste <id> --add [--plane NAME] [--mode auto|layers|picture] < pasted text
 
 Look and use
   ryoku-hub studio check <id>                    can it be submitted, and what to change
-  ryoku-hub studio render <id> <file.png|file.gif> [--at SECONDS] [--plane NAME|sticker]
+  ryoku-hub studio render <id> <file.png|file.gif|file.ryokucard> [--at SECONDS] [--front] [--plane NAME|sticker]
   ryoku-hub studio wear <id>                     this machine's card draws the design, live
   ryoku-hub studio unwear
   ryoku-hub studio worn
@@ -64,6 +66,13 @@ func studioCLI(args []string, stdin io.Reader) (any, error) {
 	switch args[0] {
 	case "help", "--help", "-h":
 		return studioText(studioUsage), nil
+	case "cloud":
+		if len(rest) != 2 {
+			return usage("cloud <id> <points.ply>")
+		}
+		return studioCloud(rest[0], rest[1])
+	case "depth":
+		return studioDepth(rest)
 	case "guide":
 		topic := studioGuideOrder[0]
 		if len(rest) > 0 {
@@ -161,15 +170,16 @@ func studioCLI(args []string, stdin io.Reader) (any, error) {
 		return studioCheck(rest[0])
 	case "render":
 		if len(rest) < 2 {
-			return usage("render <id> <file.png|file.gif> [--at SECONDS] [--plane NAME]")
+			return usage("render <id> <file.png|file.gif|file.ryokucard> [--at SECONDS] [--front] [--plane NAME]")
 		}
 		fs := flag.NewFlagSet("studio render", flag.ContinueOnError)
 		fs.SetOutput(io.Discard)
 		at, plane := fs.Float64("at", 0, ""), fs.String("plane", "", "")
+		front := fs.Bool("front", false, "")
 		if err := fs.Parse(rest[2:]); err != nil || fs.NArg() != 0 {
-			return usage("render <id> <file.png|file.gif> [--at SECONDS] [--plane NAME]")
+			return usage("render <id> <file.png|file.gif|file.ryokucard> [--at SECONDS] [--front] [--plane NAME]")
 		}
-		return studioExport(rest[0], rest[1], *plane, *at)
+		return studioExport(rest[0], rest[1], *plane, *at, *front)
 	case "pack":
 		if len(rest) != 1 {
 			return usage("pack <id>")
@@ -368,7 +378,7 @@ func studioTemplates() ([]studioTemplate, error) {
 		if err != nil {
 			return nil, err
 		}
-		moves := slices.ContainsFunc(p.Layers, func(l studioLayer) bool { return len(l.Motion) > 0 })
+		moves := p.Card.Scene.Preset != "" || slices.ContainsFunc(p.Layers, func(l studioLayer) bool { return len(l.Motion) > 0 })
 		out = append(out, studioTemplate{ID: id, Name: p.Name, Moves: moves, Thumb: strings.TrimSuffix(file, ".json") + ".png"})
 	}
 	return out, nil
@@ -434,7 +444,7 @@ func studioCheck(id string) (studioCheckResult, error) {
 	most, art := int64(0), false
 	for _, plane := range slices.Sorted(maps.Keys(studioPlaneSizes)) {
 		drawn, moves := studioMoves(p, plane)
-		if !drawn {
+		if !drawn && !(plane == "background" && p.Face == "" && p.Card.Sticker.Enabled && p.Card.Scene.Preset != "" && p.Card.Scene.Preset != "print") {
 			continue
 		}
 		frames := 1
@@ -470,7 +480,7 @@ func studioCheck(id string) (studioCheckResult, error) {
 		problem("nothing is drawn on any plane", "add a layer with studio add, or start from a template")
 	}
 	if p.Card.Sticker.Enabled {
-		r.Notes = append(r.Notes, "the free layout travels in a shared picture or GIF. A reviewed design uses the standard layout")
+		r.Notes = append(r.Notes, "share the original PNG or .ryokucard for interaction. Creator review uses Classic and a static scene backdrop when the background plane is empty")
 	}
 	if p.Face != "" {
 		r.Notes = append(r.Notes, "the card's own QML face stays on this machine; a submission uses Ryoku's card with these planes, colours and words")
@@ -503,6 +513,17 @@ func studioSchema() any {
 	return map[string]any{
 		"project": map[string]string{
 			"name": "1..24 characters", "loop": "1..6 seconds, what every motion repeats in", "face": "a .qml file of the project that draws the whole card on this machine; unset to go back",
+			"card.scene.preset": strings.Join(scenePresets, " | ") + " (enable Free canvas first)",
+			"card.scene.finish": strings.Join(sceneFinishes, " | "), "card.scene.filter": strings.Join(sceneFilters, " | "),
+			"card.scene.yaw": "-60..60 degrees", "card.scene.pitch": "-25..25 degrees", "card.scene.zoom": "0.75..1.4",
+			"card.scene.night": "true for night lighting", "card.scene.wind": "-1..1, zero is automatic",
+			"card.scene.amount": "0..1 motion", "card.scene.strength": "0..1 surface intensity", "card.scene.grain": "0..1 cell size",
+			"card.scene.mood": "noir, tide, ember or signal",
+			"card.scene.mesh": "four {color,x,y,toX,toY} stops in 0..1", "card.scene.foilMask": "spot, rim or ink",
+			"card.scene.spotX": "0..1", "card.scene.spotY": "0..1", "card.scene.radius": "0..1",
+			"card.scene.reveal": "rise, turn or none", "card.sticker.back": "put the code on the reverse",
+			"card.sticker.pinX": "0..1", "card.sticker.pinY": "0..1", "card.sticker.pinMoved": "use the custom pin location",
+			"card.sticker.pinStyle": "seal, halo, crest", "card.sticker.pinSize": "0.6..1.4",
 			"card.sticker.finish": "foil (default), prism, orbit or plain",
 			"card.sticker.color":  "#rrggbb, optional trim colour", "card.sticker.enabled": "true for a free layout with a movable system code", "card.sticker.x": "0..1, left to right", "card.sticker.y": "0..1, top to bottom", "card.sticker.large": "true for larger cells", "card.sticker.details": "true for name and hardware",
 			"card.palette.ink": "#rrggbb, words", "card.palette.accent": "#rrggbb", "card.palette.plate": "#rrggbb, the card itself", "card.palette.rim": "#rrggbb, edges",
@@ -523,7 +544,13 @@ func studioSchema() any {
 			"mask": "a library shape an image or qml layer shows through", "motion": "up to 3, as preset:amount:speed:phase with commas between, or JSON; none clears",
 			"text": "0..160 characters, line breaks allowed", "font": strings.Join(keys(studioFonts), "|"), "family": "an installed font's name instead", "weight": "100..900",
 			"italic": "true|false", "align": "left|center|right", "spacing": "-0.2..1, between letters as a share of their size",
-			"path": "SVG path data starting with M, in a box of 1000 by 1000", "stroke": "0 fills the path, else a line 1..400 thousandths of the plane wide",
+			"textPath":     "lay words along one SVG contour in 1000 by 1000, empty for a straight line",
+			"pivotX":       "0..1, horizontal rotation anchor, defaults to 0.5",
+			"pivotY":       "0..1, vertical anchor for motion=puppet or another rotation, defaults to 0.5",
+			"parentPart":   "layer ID on the same plane whose rotation and travel this part follows, empty to release",
+			"pixelPerfect": "true for nearest-neighbour scaling of bitmap images and pixel animations",
+			"pathTo":       "single SVG contour for motion=morph:1:1:0, same open or closed form as path, amount 0..1",
+			"path":         "SVG path data starting with M, in a box of 1000 by 1000", "stroke": "0 fills the path, else a line 1..400 thousandths of the plane wide",
 		},
 		"planes": planes, "kinds": keys(studioKinds), "motions": keys(studioPresets),
 		"motionRanges": map[string]string{"amount": "0..2", "speed": "1..4 whole turns a loop", "phase": "0..1"},

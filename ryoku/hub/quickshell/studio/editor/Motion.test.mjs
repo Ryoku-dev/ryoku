@@ -112,3 +112,27 @@ test("assetFrame treats missing delays as 100 ms and stills as frame 0", () => {
     assert.equal(assetFrame({ frames: 1, durations: [100] }, 5), 0);
     assert.equal(assetFrame(null, 5), 0);
 });
+
+test("a scrubbed frame lands on its duration boundary despite rounding", () => {
+    const frames = [100, 100, 100, 100];
+    assert.equal(assetFrame(frames, 0.19999999999999998), 2);
+    assert.equal(assetFrame(frames, 0.199999), 1);
+    assert.equal(assetFrame(frames, 0.39999999999999996), 0);
+});
+
+test("puppet hinges stay attached across nested parts and loop exactly", () => {
+    const base = { id:"base", w:.1, h:.4, x:.5, y:.3, pivotY:0, rotation:0, skewX:0, motion:[{preset:"puppet"}] };
+    const tip = {...base, id:"tip", y:.7, parentPart:"base", motion:[{preset:"puppet",phase:.1}]};
+    const end = {...base,id:"end",y:.9,parentPart:"tip",motion:[]};
+    const joint = (l,t) => context.joint(l,at(l,t,2),{base,tip,end},1000,1000,t,2);
+    for (const t of [0,.25,.5,.75,1,1.25,1.75,2]) {
+        const a=joint(base,t), b=joint(tip,t), c=joint(end,t);
+        const offset = (p,sign) => [p.x-sign*200*Math.sin(p.rotation*Math.PI/180),p.y+sign*200*Math.cos(p.rotation*Math.PI/180)];
+        const same=(a,b)=>assert.ok(Math.hypot(a[0]-b[0],a[1]-b[1]) < 1e-6);
+        same(offset(a,-1),[500,100]);
+        same(offset(a,1),offset(b,-1));
+        same(offset(b,1),[c.x,c.y]);
+    }
+    assert.notEqual(joint(base,.5).x,500);
+    assert.deepEqual(joint(end,0),joint(end,2));
+});

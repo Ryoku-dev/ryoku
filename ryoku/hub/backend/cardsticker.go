@@ -14,6 +14,11 @@ const stickerSide = 33
 var errMultipleCards = errors.New("more than one card code found: share one card at a time")
 
 func readSharedCard(img image.Image) (codedDesign, bool, error) {
+	d, print, _, _, err := readSharedPrint(img)
+	return d, print, err
+}
+
+func readVisibleCard(img image.Image) (codedDesign, bool, error) {
 	_, classic, err := readCard(img)
 	if err != nil && !errors.Is(err, errNoCardCode) && !errors.Is(err, errSmallCardCode) {
 		return codedDesign{}, false, err

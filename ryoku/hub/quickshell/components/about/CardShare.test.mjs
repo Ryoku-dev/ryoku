@@ -5,6 +5,9 @@ import vm from "node:vm";
 
 const source = fs.readFileSync(new URL("CardShare.qml", import.meta.url), "utf8");
 
+const studio = vm.createContext({});
+vm.runInContext(fs.readFileSync(new URL("../../studio/editor/Studio.js", import.meta.url), "utf8").replace(/^\.pragma library/m, ""), studio);
+
 function fixture() {
     const calls = [];
     const results = [];
@@ -37,7 +40,7 @@ function fixture() {
         }
     };
     const context = vm.createContext({
-        root, stillLoader: loader, ready: timer, settle: timer,
+        root, stillLoader: loader, ready: timer, settle: timer, Studio: studio,
         I18n: { tr: text => text }, Quickshell: { env: () => "/private" },
         Paths: { picturesDir: "/pictures" }, Qt: { size() {}, formatDateTime: () => "stamp" },
         SysInfo: { loaded: true, sysUser: "user" }, CardCode: { code: {} },
@@ -55,7 +58,9 @@ function fixture() {
         root.draw(kind);
         assert.deepEqual(calls.at(-1).argv, ["mktemp", "--suffix=.png", "/private/ryoku-card-XXXXXXXX"]);
     }
-    return { calls, root, loader, results, saved, captured, failures, start };
+    const tick = source.match(/id: settle[^]*?onTriggered: \{([^]*?)\n        \}\n    \}/)[1];
+    const captureFrame = vm.runInContext("(function () {" + tick + "})", context);
+    return { calls, root, loader, results, saved, captured, failures, start, captureFrame };
 }
 
 test("failed copy reports its error before Home reads the result and removes the private render", () => {
@@ -133,4 +138,54 @@ test("only an explicit sticker export captures the sticker, never a sync", () =>
     f.calls.at(-1).done(true, "/private/sync.png");
     assert.equal(grabs, 1);
     assert.deepEqual(f.captured, ["/private/sync.png"]);
+});
+
+function sceneFixture(layers) {
+    const f = fixture();
+    const card = f.loader.item;
+    Object.assign(card, {
+        captureReady: true, worldShown: true, sceneSettings: { preset: "pond" },
+        sticker: { enabled: true, back: true }, code: { levels: [[0, 2]] },
+        publicArtwork: { grabToImage: card.grabToImage }
+    });
+    f.root.live = f.root.host = { loop: 1.92, doc: { layers, assets: { "bird.webp": { frames: 48 } } } };
+    return f;
+}
+
+test("interactive Copy sends the original PNG and skips hidden motion, emblems and custom faces", () => {
+    const f = sceneFixture([
+        { plane: "art0", kind: "image", visible: false, src: "bird.webp" },
+        { plane: "emblem", kind: "qml" }
+    ]);
+    f.loader.item.publicArtwork = null;
+    f.start("copy");
+    f.calls[0].done(true, "/private/card.png");
+    const cmd = f.calls[1].argv;
+    assert.deepEqual(cmd.slice(0, 4), ["ryoku-hub", "profile", "card", "--scene"]);
+    assert.deepEqual(JSON.parse(cmd[4]), { preset: "pond", sticker: { enabled: true, back: true } });
+    assert.deepEqual(cmd.slice(5), ["[[0,2]]", "-", "/private/card.png", "--copy"]);
+});
+
+test("portable visible movement samples a single loop of the art and cleans up private files", () => {
+    const f = sceneFixture([{ plane: "art0", kind: "image", src: "bird.webp" }]);
+    f.root.sampleCount = 48;
+    f.start("portable");
+    f.calls[0].done(true, "/private/card.png");
+    assert.deepEqual(f.calls[1].argv.slice(0, 2), ["mktemp", "-d"]);
+    f.calls[1].done(true, "/private/art");
+    for (let i = 0; i < 48; ++i) {
+        assert.equal(Math.floor(f.root.host.time * 1000 / 40), i);
+        f.captureFrame();
+    }
+    assert.equal(f.saved.length, 50);
+    assert.equal(f.saved[1], "/private/art/still.png");
+    assert.equal(f.saved[49], "/private/art/frame-047.png");
+    const cmd = f.calls[2].argv;
+    assert.deepEqual(cmd.slice(0, 4), ["ryoku-hub", "profile", "card", "--scene"]);
+    assert.equal(JSON.parse(cmd[4]).loopMs, 1920);
+    assert.deepEqual(cmd.slice(6), ["/private/art", "/private/card.png", "/pictures/ryoku-card-user-stamp.ryokucard"]);
+    f.calls[2].done(true, "", "", 0);
+    assert.equal(f.root.host.time, 0);
+    assert.equal(f.root.sceneCapture, null);
+    assert.deepEqual(f.calls[3].argv, ["rm", "-rf", "--", "/private/art"]);
 });

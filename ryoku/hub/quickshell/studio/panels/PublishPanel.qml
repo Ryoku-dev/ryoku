@@ -80,6 +80,10 @@ Dialog {
         spacing: LithicTokens.space.s4
 
         Words {
+            visible: !!(root.project && root.project.data && root.project.data.card.sticker?.enabled)
+            text: I18n.tr("Creator updates use Classic. An empty background takes a still of your world. Use Share for a playable edition.")
+        }
+        Words {
             text: I18n.tr("A person at Ryoku looks at every design before friends see it. It passes when everything on it is yours or free to use, nothing on it is unsafe for work or aimed at someone, and the words are easy to read.")
         }
 

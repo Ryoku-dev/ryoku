@@ -1,0 +1,71 @@
+# Instructions for a Card Studio assistant
+
+Ask what the art should communicate, what can appear on the front, and
+whether the owner wants local wear, a portable edition or a reviewed
+publication. Reuse decisions already made. Work from the person's art.
+Preserve their current design by creating a project or duplicating its ID.
+
+1. Read `ryoku-hub studio guide interactive`, `ryoku-hub studio schema`
+   and `ryoku-hub studio templates`. Use `studio get ID` before editing.
+   Call the installed CLI for every edit. It validates fields, locks saves
+   and keeps undo history compatible with the window.
+2. Pick an image-free world or use a full-bleed background for a complete
+   picture. Check whether the light, period and perspective fit the subject.
+   Keep important silhouettes intact. Never add a title by default.
+3. Render more than one moment. Inspect the original at full resolution
+   and at binder size. Check the subject's feet, face, trim and pin. Keep
+   the back readable. Try reduced motion and the original lossless file.
+4. Explain that prints carry personal profile and system data. Keep local
+   paths, unapproved art, identifiers and collected files out of public
+   repositories. Never sign in, attest, approve or submit for the owner.
+
+## Start with an interactive world
+
+The shell examples use jq. Run commands from a writable output folder.
+
+    id=$(ryoku-hub studio create --template pond --name "Evening rain" | jq -er .id)
+    ryoku-hub studio set "$id" card.scene.night=true card.scene.yaw=15 card.scene.amount=0.85
+    ryoku-hub studio set "$id" card.scene.finish=glass card.scene.foilMask=rim card.scene.strength=0.28
+    ryoku-hub studio set "$id" card.sticker.back=true card.sticker.pinMoved=true card.sticker.pinX=0.1 card.sticker.pinY=0.08 card.sticker.pinStyle=halo
+    ryoku-hub studio render "$id" dusk.ryokucard --at 1.25
+    ryoku-hub studio render "$id" dusk.png --at 3
+    ryoku-hub studio render "$id" dusk-front.png --front
+    ryoku-hub studio open "$id"
+
+To use your own point set, run `ryoku-hub studio cloud "$id" model.ply`.
+Use `card.scene.filter=ascii`, pixel, dither, press or duotone. Set an
+empty string to clear a filter. Use decimal values with a leading zero.
+
+## Draw with layers
+
+    id=$(ryoku-hub studio create --name "Ink tide" | jq -er .id)
+    ryoku-hub studio set "$id" loop=4 card.sticker.enabled=true card.sticker.back=true card.sticker.finish=orbit card.sticker.x=0.5 card.sticker.y=0.5 card.scene.preset=print card.scene.mood=tide card.scene.amount=0.75
+    asset=$(ryoku-hub studio import "$id" illustration.png | jq -er .asset)
+    layer=$(ryoku-hub studio add "$id" image plane=background src="$asset" w=1 h=1 | jq -er .id)
+    ryoku-hub studio depth "$id" "$layer" lasso 0.1,0.1,1 0.9,0.1,1 0.8,0.9,1 0.2,0.9,1
+    ryoku-hub studio render "$id" ink.png --at 0.5
+
+Match the source aspect ratio when setting w and h. The lasso coordinates
+above are just an example. For automatic depth, let the owner decide about
+the model download, then use `studio depth ID LAYER parallax 0.48,0.5,1
+0.9,0.2,0`. The final number on each mark means subject (1) or background
+(0). Use cutout or map instead of parallax for a single new layer.
+
+For an articulated part use `motion=puppet:1:1:0 pivotX=0.5 pivotY=0`.
+Set `parentPart=ID` on the next layer. For a vector tween, create a path
+layer with `path`, `pathTo` and `motion=morph:1:1:0`. For pixel work use
+`pixelPerfect=true` on an imported sprite. Set loop to the animation length.
+
+## Check the result
+
+* Open an original file in a separate test profile with `ryoku-hub cards add FILE`.
+  Verify the expected scene and absence of invented trust. A file alone
+  does not sign a card. Do not collect the owner's own test prints in their
+  everyday binder.
+* Native worlds and shaders run on the reader. A composite animation can
+  carry 48 samples in a bounded 224 KiB layer. Dense art may use smaller
+  frames or a still. Check scene.loopMs for sampled loops. The shipped
+  Lunar tide and Lantern garden drawings can also play natively when unchanged.
+* Use `ryoku-hub studio wear ID` only for the requested design. Use
+  `ryoku-hub studio check ID` and `ryoku-hub studio pack ID` for the separate
+  Classic review format. An interactive file does not depend on Creator.

@@ -1,8 +1,10 @@
 import QtQuick
 import Quickshell
+import Quickshell.Io
 import Lithic
 import Ryoku.Ui.Singletons
 import "../../Singletons"
+import "../../studio/editor/Studio.js" as Studio
 import ".."
 
 // Copy and Save draw only the owner's card. Friends collect the picture in their binder.
@@ -21,6 +23,7 @@ Item {
     // the card goes out still even when it moves: some chats refuse GIFs
     property bool still: false
     property bool stickerOnly: false
+    property bool frontCode: false
     // the card may move (a design, or a moving picture), so the reader is offered both forms;
     // a Secret rare's shine moves too but is only known once the card is drawn, and goes moving
     readonly property bool mayMove: Badge.dressed || !!root.host || /\.(gif|webp)$/.test(CardMedia.file)
@@ -45,7 +48,10 @@ Item {
     function cleanup() {
         ready.stop();
         settle.stop();
+        if (root.host && root.framesDir !== "")
+            root.host.time = 0;
         root.dropFrames();
+        root.sceneCapture = null;
         if (root.renderPath !== "")
             Changes.run(["rm", "-f", "--", root.renderPath]);
         root.renderPath = "";
@@ -124,7 +130,8 @@ Item {
                 value: root.host ? root.host.design : null
             }
             design: root.job === "sync" ? Badge.design : Badge.ownDesign
-            sealed: root.job !== "sync"
+            sealed: root.job !== "sync" && !drawnCard.sticker
+            forceFrontCode: root.stickerOnly || !root.still || root.frontCode
         }
     }
 
@@ -175,13 +182,101 @@ Item {
                 root.captured(rendered);
                 return;
             }
-            var dst = root.destination(job, ".png");
-            root.run(job, dst, ["ryoku-hub", "profile", "card", rendered, dst], false);
+            var dst = root.destination(job, job === "portable" ? ".ryokucard" : ".png");
+            if (root.stickerOnly || !card.sticker) {
+                root.run(job, dst, ["ryoku-hub", "profile", "card", rendered, dst], false);
+                return;
+            }
+            const stamp = Object.assign({}, card.sticker);
+            if (root.frontCode) {
+                stamp.x = card.stampX;
+                stamp.y = card.stampY;
+                stamp.back = false;
+                stamp.hidden = false;
+            }
+            const scene = Object.assign({}, card.sceneSettings, {sticker: stamp});
+            if (!card.worldShown)
+                scene.preset = "print";
+            // Only visible artwork is public. Never capture a face, badge,
+            // hidden plane, project data, or the diorama behind the artwork.
+            const art = card.publicArtwork;
+            const target = card.worldShown ? art : card.publicComposite;
+            const doc = root.live ? root.live.doc : null;
+            const loop = target && doc && Studio.planes.some(p => p !== "emblem" && Studio.planeAnimated(doc, p));
+            if (loop)
+                scene.loopMs = Math.round(root.live.loop * 1000);
+            if (loop && !card.worldShown)
+                scene.builtin = root.vectorTemplate(doc);
+            const args = ["ryoku-hub", "profile", "card", "--scene", JSON.stringify(scene), JSON.stringify(card.code.levels)];
+            if (loop) {
+                root.sceneCapture = {item: target, args: args, dst: dst, loopMs: scene.loopMs};
+                root.drawMoving(job);
+                return;
+            }
+            if (!art) {
+                root.run(job, dst, args.concat(["-", rendered, dst]), false);
+                return;
+            }
+            root.withFrames(() => {
+                const layer = root.framesDir + "/still.png";
+                root.grabArtwork(art, layer, () => root.run(job, dst, args.concat([layer, rendered, dst]), false));
+            });
         }, size);
         if (!ok) {
             root.fail(I18n.tr("The card could not be drawn into a picture. Try again."));
         }
     }
+
+    Component {
+        id: templateFile
+        FileView { blockLoading: true; printErrors: false }
+    }
+    function vectorTemplate(doc) {
+        if (!doc?.layers?.length || doc.card.effects?.length || doc.layers.some(l => l.kind !== "path" || l.plane !== "background"))
+            return "";
+        // Some projects omit default values and object field order varies across a save.
+        function normalized(value) {
+            if (Array.isArray(value))
+                return value.map(normalized);
+            if (!value || typeof value !== "object")
+                return value;
+            var out = {};
+            for (const key of Object.keys(value).sort()) {
+                if (key !== "stroke" || value[key])
+                    out[key] = normalized(value[key]);
+            }
+            return out;
+        }
+        const shape = JSON.stringify(normalized(doc.layers));
+        for (const kind of ["puppet", "morph"]) {
+            const file = templateFile.createObject(root, {path: Qt.resolvedUrl("../../studio/templates/" + kind + ".json")});
+            try {
+                const template = JSON.parse(file.text());
+                if (shape === JSON.stringify(normalized(template.layers)) && template.loop === doc.loop)
+                    return kind;
+            } catch (error) {
+                continue;
+            } finally {
+                file.destroy();
+            }
+        }
+        return "";
+    }
+
+    function grabArtwork(art, layer, done) {
+        if (!art.grabToImage(shot => {
+            if (shot.saveToFile(layer))
+                done();
+            else
+                root.fail(I18n.tr("The artwork could not be saved."));
+        }, Qt.size(630, 880)))
+            root.fail(I18n.tr("The artwork could not be saved."));
+    }
+
+    // A portable loop contains 48 evenly spaced samples of the Studio timeline.
+    // The encoder can keep this still when the loop exceeds the transport budget.
+    property var sceneCapture: null
+    readonly property int sampleCount: root.sceneCapture ? 48 : root.movingFrames
 
     // A moving card leaves as a GIF chat apps play: frames a tenth of a second apart, a
     // 2.4 second loop that tilts the card once around, the first frame the still card so the
@@ -193,21 +288,40 @@ Item {
     readonly property int movingDelay: Math.round(root.movingSeconds * 100 / root.movingFrames) * 10
     property string framesDir: ""
     property int frame: 0
-    function drawMoving(job) {
+    function withFrames(done) {
         Changes.run(["mktemp", "-d", root.scratch + "/ryoku-card-frames-XXXXXXXX"], function(ok, out) {
             if (!ok) {
                 root.fail(I18n.tr("A temporary folder for the moving card could not be created. Check the free space and try again."));
                 return;
             }
             root.framesDir = out.trim();
-            root.frame = 0;
-            root.pose(0);
-            settle.tries = 0;
-            settle.restart();
+            done();
         });
+    }
+    function drawMoving(job) {
+        root.withFrames(() => {
+            root.frame = 0;
+            if (root.sceneCapture && stillLoader.item.worldShown)
+                root.grabArtwork(root.sceneCapture.item, root.framesDir + "/still.png", root.startFrames);
+            else
+                root.startFrames();
+        });
+    }
+    function startFrames() {
+        root.pose(0);
+        settle.tries = 0;
+        settle.restart();
     }
     function pose(i) {
         var card = stillLoader.item;
+        if (root.sceneCapture) {
+            // Stay on the requested side of exact frame boundaries. In
+            // binary seconds 5 * 1.92 / 48 can land just before 200 ms.
+            card.captureAt = (i * root.sceneCapture.loopMs / root.sampleCount + 1e-6) / 1000;
+            if (root.host)
+                root.host.time = card.captureAt;
+            return;
+        }
         var turn = 2 * Math.PI * i / root.movingFrames;
         card.foil = Qt.vector2d(0.5 * Math.sin(turn), 0.3 * Math.sin(2 * turn));
         card.captureAt = i * root.movingSeconds / root.movingFrames;
@@ -222,7 +336,7 @@ Item {
     Timer {
         id: settle
         property int tries: 0
-        interval: root.frame === 0 ? 60 : (settle.tries > 0 ? 16 : 0)
+        interval: root.frame === 0 ? 60 : (root.sceneCapture || settle.tries > 0 ? 16 : 0)
         onTriggered: {
             var card = stillLoader.item;
             if (!card.captureReady && ++settle.tries < 40) {
@@ -234,25 +348,32 @@ Item {
                 return;
             }
             var path = root.framesDir + "/frame-" + ("00" + root.frame).slice(-3) + ".png";
-            var ok = card.grabToImage(function (result) {
+            const target = root.sceneCapture ? root.sceneCapture.item : card;
+            const size = root.sceneCapture ? Qt.size(252, 352) : Qt.size(card.designWidth, card.designHeight);
+            var ok = target.grabToImage(function (result) {
                 if (!result.saveToFile(path)) {
                     root.fail(I18n.tr("The moving card could not be drawn. Try again."));
                     return;
                 }
-                if (++root.frame < root.movingFrames) {
+                if (++root.frame < root.sampleCount) {
                     root.pose(root.frame);
                     settle.tries = 0;
                     settle.restart();
                     return;
                 }
                 root.finishMoving();
-            }, Qt.size(card.designWidth, card.designHeight));
+            }, size);
             if (!ok) {
                 root.fail(I18n.tr("The moving card could not be drawn. Try again."));
             }
         }
     }
     function finishMoving() {
+        if (root.sceneCapture) {
+            const c = root.sceneCapture;
+            root.run(root.job, c.dst, c.args.concat([root.framesDir, root.renderPath, c.dst]), false);
+            return;
+        }
         var dst = root.destination(root.job, ".gif");
         var argv = ["ryoku-hub", "profile", "card", "--frames", root.framesDir, "--delay", String(root.movingDelay), "--name", root.fileName(), dst];
         root.run(root.job, dst, argv, true);
@@ -315,7 +436,7 @@ Item {
     }
 
     function retry() {
-        if (root.last === "copy" || root.last === "save")
+        if (root.last === "copy" || root.last === "save" || root.last === "portable")
             root.take(root.last, root.still, root.stickerOnly);
     }
 

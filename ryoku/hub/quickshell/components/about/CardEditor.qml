@@ -341,7 +341,7 @@ Dialog {
                         transformOrigin: Item.TopLeft
                         scale: cardHolder.scaleTo
                         foil: Qt.vector2d(tiltX.value, tiltY.value)
-                        live: root.showing && (cardHolder.pointed || root.previewTier >= 0)
+                        live: root.showing && (cardHolder.pointed || root.previewTier >= 0 || cardHolder.visible && sceneActive)
                         showLevel: root.previewTier
                     }
                 }
@@ -376,10 +376,12 @@ Dialog {
                 // your own picture is framed by hand: drag moves it, the wheel zooms it
                 MouseArea {
                     id: drag
+                    readonly property bool world: cardHolder.visible && liveCard.worldShown
+                    acceptedButtons: drag.world ? Qt.NoButton : Qt.LeftButton
                     anchors.fill: parent
                     hoverEnabled: true
                     readonly property Item figure: root.shownView === "card" ? liveCard.figure : (homePlate.item ? homePlate.item.figureItem : null)
-                    cursorShape: root.custom ? (pressed ? Qt.ClosedHandCursor : Qt.OpenHandCursor) : Qt.ArrowCursor
+                    cursorShape: root.custom && !drag.world ? (pressed ? Qt.ClosedHandCursor : Qt.OpenHandCursor) : Qt.ArrowCursor
                     property real ox: 0
                     property real oy: 0
                     // the figure's size on screen, scales and all
@@ -401,7 +403,7 @@ Dialog {
                         root.setHero({ focalX: root.round(fx), focalY: root.round(fy) }, I18n.tr("Card framing"));
                     }
                     onWheel: w => {
-                        if (!root.custom) {
+                        if (drag.world || !root.custom) {
                             w.accepted = false;
                             return;
                         }
@@ -416,7 +418,8 @@ Dialog {
                 anchors.bottom: parent.bottom
                 width: parent.width
                 horizontalAlignment: Text.AlignHCenter
-                text: root.custom ? I18n.tr("Drag your picture to move it, scroll to zoom")
+                text: drag.world ? I18n.tr("Drag to look around, scroll to zoom")
+                    : root.custom ? I18n.tr("Drag your picture to move it, scroll to zoom")
                     : I18n.tr("Choose your own picture to frame and adjust it")
                 typeRole: "caption"
                 inkRole: "fg3"

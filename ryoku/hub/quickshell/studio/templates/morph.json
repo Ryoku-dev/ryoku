@@ -1,0 +1,1896 @@
+{
+ "version": 1,
+ "name": "Lunar tide",
+ "loop": 4,
+ "card": {
+  "sticker": {
+   "enabled": true,
+   "back": true,
+   "x": 0.5,
+   "y": 0.5,
+   "finish": "orbit",
+   "color": "#ffd593",
+   "pinStyle": "halo"
+  },
+  "palette": {
+   "ink": "#ffeec8",
+   "accent": "#ffd593",
+   "plate": "#08152d",
+   "rim": "#135275"
+  },
+  "effects": [],
+  "words": {},
+  "badge": {
+   "accent": "#ffd593"
+  }
+ },
+ "planes": {
+  "background": {},
+  "frame": {},
+  "emblem": {},
+  "art0": {
+   "depth": 0,
+   "blend": "normal"
+  },
+  "art1": {
+   "depth": 0.35,
+   "blend": "normal"
+  },
+  "art2": {
+   "depth": 0.7,
+   "blend": "normal"
+  },
+  "art3": {
+   "depth": 1,
+   "blend": "normal"
+  }
+ },
+ "layers": [
+  {
+   "id": "l0001",
+   "name": "Midnight",
+   "plane": "background",
+   "kind": "path",
+   "src": "",
+   "text": "",
+   "font": "display",
+   "x": 0.5,
+   "y": 0.5,
+   "w": 1,
+   "h": 1,
+   "rotation": 0,
+   "skewX": 0,
+   "flipX": false,
+   "flipY": false,
+   "opacity": 1,
+   "color": "#08152d",
+   "outline": {
+    "width": 0,
+    "color": "#000000"
+   },
+   "mirror": false,
+   "visible": true,
+   "locked": false,
+   "group": "",
+   "motion": [],
+   "path": "M0 0H1000V1000H0Z",
+   "fill": {
+    "color": "#463970",
+    "angle": 62,
+    "kind": "linear"
+   }
+  },
+  {
+   "id": "l0002",
+   "name": "Afterglow",
+   "plane": "background",
+   "kind": "path",
+   "src": "",
+   "text": "",
+   "font": "display",
+   "x": 0.5,
+   "y": 0.315,
+   "w": 1,
+   "h": 0.64,
+   "rotation": 0,
+   "skewX": 0,
+   "flipX": false,
+   "flipY": false,
+   "opacity": 1,
+   "color": "#151c42",
+   "outline": {
+    "width": 0,
+    "color": "#000000"
+   },
+   "mirror": false,
+   "visible": true,
+   "locked": false,
+   "group": "",
+   "motion": [],
+   "path": "M0 0H1000V1000H0Z",
+   "fill": {
+    "color": "#ff7468",
+    "angle": 88,
+    "kind": "linear"
+   }
+  },
+  {
+   "id": "l0003",
+   "name": "Rose halo",
+   "plane": "background",
+   "kind": "path",
+   "src": "",
+   "text": "",
+   "font": "display",
+   "x": 0.595,
+   "y": 0.348,
+   "w": 0.766,
+   "h": 0.54839,
+   "rotation": 0,
+   "skewX": 0,
+   "flipX": false,
+   "flipY": false,
+   "opacity": 0.14,
+   "color": "#ff9d6f",
+   "outline": {
+    "width": 0,
+    "color": "#000000"
+   },
+   "mirror": false,
+   "visible": true,
+   "locked": false,
+   "group": "",
+   "motion": [],
+   "path": "M500 0A500 500 0 1 1 500 1000A500 500 0 1 1 500 0Z",
+   "fill": {
+    "color": "#a4406d",
+    "angle": 90,
+    "kind": "radial"
+   }
+  },
+  {
+   "id": "l0004",
+   "name": "Stardust",
+   "plane": "background",
+   "kind": "path",
+   "src": "",
+   "text": "",
+   "font": "display",
+   "x": 0.5,
+   "y": 0.5,
+   "w": 1,
+   "h": 1,
+   "rotation": 0,
+   "skewX": 0,
+   "flipX": false,
+   "flipY": false,
+   "opacity": 0.78,
+   "color": "#ffeec8",
+   "outline": {
+    "width": 0,
+    "color": "#000000"
+   },
+   "mirror": false,
+   "visible": true,
+   "locked": false,
+   "group": "",
+   "motion": [
+    {
+     "preset": "shimmer",
+     "amount": 0.58,
+     "speed": 2,
+     "phase": 0.18
+    }
+   ],
+   "path": "M825 85l2 2l-2 2l-2 -2ZM114 340l2 2l-2 2l-2 -2ZM765 58l2 2l-2 2l-2 -2ZM205 285l2 2l-2 2l-2 -2ZM108 326l1 1l-1 1l-1 -1ZM902 154l1 1l-1 1l-1 -1ZM176 189l2 2l-2 2l-2 -2ZM343 370l2 2l-2 2l-2 -2ZM464 47l1 1l-1 1l-1 -1ZM914 214l3 3l-3 3l-3 -3ZM20 154l2 2l-2 2l-2 -2ZM873 306l3 3l-3 3l-3 -3ZM173 286l2 2l-2 2l-2 -2ZM666 172l1 1l-1 1l-1 -1ZM608 14l3 3l-3 3l-3 -3ZM264 3l3 3l-3 3l-3 -3ZM99 321l2 2l-2 2l-2 -2ZM544 99l3 3l-3 3l-3 -3ZM895 269l2 2l-2 2l-2 -2ZM86 202l2 2l-2 2l-2 -2ZM253 296l3 3l-3 3l-3 -3ZM109 64l3 3l-3 3l-3 -3ZM301 180l3 3l-3 3l-3 -3ZM345 95l2 2l-2 2l-2 -2ZM353 401l2 2l-2 2l-2 -2ZM345 381l1 1l-1 1l-1 -1ZM405 144l2 2l-2 2l-2 -2ZM460 201l3 3l-3 3l-3 -3ZM830 27l1 1l-1 1l-1 -1ZM13 2l2 2l-2 2l-2 -2ZM743 45l1 1l-1 1l-1 -1ZM118 167l1 1l-1 1l-1 -1ZM113 321l3 3l-3 3l-3 -3ZM636 14l1 1l-1 1l-1 -1ZM890 157l2 2l-2 2l-2 -2ZM511 91l3 3l-3 3l-3 -3ZM699 49l2 2l-2 2l-2 -2ZM258 233l2 2l-2 2l-2 -2ZM207 283l3 3l-3 3l-3 -3ZM902 63l2 2l-2 2l-2 -2ZM19 101l1 1l-1 1l-1 -1ZM39 197l1 1l-1 1l-1 -1ZM971 106l3 3l-3 3l-3 -3ZM488 141l2 2l-2 2l-2 -2ZM554 130l3 3l-3 3l-3 -3ZM166 315l2 2l-2 2l-2 -2ZM193 128l2 2l-2 2l-2 -2ZM96 392l3 3l-3 3l-3 -3ZM27 98l1 1l-1 1l-1 -1ZM49 274l2 2l-2 2l-2 -2ZM973 164l2 2l-2 2l-2 -2ZM325 225l3 3l-3 3l-3 -3ZM257 248l3 3l-3 3l-3 -3ZM193 106l1 1l-1 1l-1 -1ZM277 364l3 3l-3 3l-3 -3ZM119 237l1 1l-1 1l-1 -1ZM474 21l2 2l-2 2l-2 -2ZM384 223l2 2l-2 2l-2 -2ZM56 160l2 2l-2 2l-2 -2ZM113 302l1 1l-1 1l-1 -1ZM933 251l2 2l-2 2l-2 -2ZM366 103l1 1l-1 1l-1 -1ZM853 342l3 3l-3 3l-3 -3ZM984 197l3 3l-3 3l-3 -3ZM695 25l2 2l-2 2l-2 -2ZM325 187l2 2l-2 2l-2 -2ZM514 26l1 1l-1 1l-1 -1ZM195 54l2 2l-2 2l-2 -2ZM26 138l2 2l-2 2l-2 -2ZM312 2l1 1l-1 1l-1 -1ZM85 181l2 2l-2 2l-2 -2ZM232 83l3 3l-3 3l-3 -3ZM255 303l1 1l-1 1l-1 -1ZM280 145l3 3l-3 3l-3 -3ZM156 167l2 2l-2 2l-2 -2ZM905 138l2 2l-2 2l-2 -2ZM521 38l3 3l-3 3l-3 -3ZM104 56l2 2l-2 2l-2 -2ZM825 110l1 1l-1 1l-1 -1ZM304 123l3 3l-3 3l-3 -3ZM884 73l2 2l-2 2l-2 -2ZM53 73l1 1l-1 1l-1 -1ZM101 65l3 3l-3 3l-3 -3ZM722 158l1 1l-1 1l-1 -1ZM211 264l2 2l-2 2l-2 -2ZM394 12l2 2l-2 2l-2 -2ZM192 225l2 2l-2 2l-2 -2ZM78 231l3 3l-3 3l-3 -3ZM799 182l3 3l-3 3l-3 -3ZM747 150l2 2l-2 2l-2 -2ZM313 65l2 2l-2 2l-2 -2ZM842 222l2 2l-2 2l-2 -2ZM145 129l2 2l-2 2l-2 -2ZM56 140l3 3l-3 3l-3 -3ZM504 186l1 1l-1 1l-1 -1ZM54 76l3 3l-3 3l-3 -3ZM773 56l2 2l-2 2l-2 -2Z"
+  },
+  {
+   "id": "l0005",
+   "name": "Sparks",
+   "plane": "background",
+   "kind": "path",
+   "src": "",
+   "text": "",
+   "font": "display",
+   "x": 0.5,
+   "y": 0.5,
+   "w": 1,
+   "h": 1,
+   "rotation": 0,
+   "skewX": 0,
+   "flipX": false,
+   "flipY": false,
+   "opacity": 1,
+   "color": "#ffd593",
+   "outline": {
+    "width": 0,
+    "color": "#000000"
+   },
+   "mirror": false,
+   "visible": true,
+   "locked": false,
+   "group": "",
+   "motion": [
+    {
+     "preset": "pulse",
+     "amount": 0.3,
+     "speed": 1,
+     "phase": 0.1
+    }
+   ],
+   "path": "M170 161l2 6 12 2 -12 2 -2 6 -2 -6 -12 -2 12 -2ZM849 103l2 4 10 2 -10 2 -2 4 -2 -4 -10 -2 10 -2ZM372 82l2 9 15 2 -15 2 -2 9 -2 -9 -15 -2 15 -2ZM726 52l2 5 11 2 -11 2 -2 5 -2 -5 -11 -2 11 -2ZM74 235l2 3 9 2 -9 2 -2 3 -2 -3 -9 -2 9 -2ZM908 212l2 7 13 2 -13 2 -2 7 -2 -7 -13 -2 13 -2ZM238 321l2 6 12 2 -12 2 -2 6 -2 -6 -12 -2 12 -2Z"
+  },
+  {
+   "id": "l0006",
+   "name": "Orrery",
+   "plane": "background",
+   "kind": "path",
+   "src": "",
+   "text": "",
+   "font": "display",
+   "x": 0.595,
+   "y": 0.348,
+   "w": 0.738,
+   "h": 0.52834,
+   "rotation": 0,
+   "skewX": 0,
+   "flipX": false,
+   "flipY": false,
+   "opacity": 0.34,
+   "color": "#ffd593",
+   "outline": {
+    "width": 0,
+    "color": "#000000"
+   },
+   "mirror": false,
+   "visible": true,
+   "locked": false,
+   "group": "",
+   "motion": [],
+   "path": "M500 0A500 500 0 1 1 500 1000A500 500 0 1 1 500 0Z",
+   "stroke": 1
+  },
+  {
+   "id": "l0007",
+   "name": "Orrery",
+   "plane": "background",
+   "kind": "path",
+   "src": "",
+   "text": "",
+   "font": "display",
+   "x": 0.595,
+   "y": 0.348,
+   "w": 0.688,
+   "h": 0.49255,
+   "rotation": 0,
+   "skewX": 0,
+   "flipX": false,
+   "flipY": false,
+   "opacity": 0.5,
+   "color": "#ffd593",
+   "outline": {
+    "width": 0,
+    "color": "#000000"
+   },
+   "mirror": false,
+   "visible": true,
+   "locked": false,
+   "group": "",
+   "motion": [],
+   "path": "M500 0A500 500 0 1 1 500 1000A500 500 0 1 1 500 0Z",
+   "stroke": 1
+  },
+  {
+   "id": "l0008",
+   "name": "Orrery",
+   "plane": "background",
+   "kind": "path",
+   "src": "",
+   "text": "",
+   "font": "display",
+   "x": 0.595,
+   "y": 0.348,
+   "w": 0.552,
+   "h": 0.39518,
+   "rotation": 0,
+   "skewX": 0,
+   "flipX": false,
+   "flipY": false,
+   "opacity": 0.9,
+   "color": "#ffd593",
+   "outline": {
+    "width": 0,
+    "color": "#000000"
+   },
+   "mirror": false,
+   "visible": true,
+   "locked": false,
+   "group": "",
+   "motion": [],
+   "path": "M500 0A500 500 0 1 1 500 1000A500 500 0 1 1 500 0Z",
+   "stroke": 1
+  },
+  {
+   "id": "l0009",
+   "name": "Orrery",
+   "plane": "background",
+   "kind": "path",
+   "src": "",
+   "text": "",
+   "font": "display",
+   "x": 0.595,
+   "y": 0.348,
+   "w": 0.536,
+   "h": 0.38373,
+   "rotation": 0,
+   "skewX": 0,
+   "flipX": false,
+   "flipY": false,
+   "opacity": 0.5,
+   "color": "#ffd593",
+   "outline": {
+    "width": 0,
+    "color": "#000000"
+   },
+   "mirror": false,
+   "visible": true,
+   "locked": false,
+   "group": "",
+   "motion": [],
+   "path": "M500 0A500 500 0 1 1 500 1000A500 500 0 1 1 500 0Z",
+   "stroke": 2
+  },
+  {
+   "id": "l0010",
+   "name": "Moon dial",
+   "plane": "background",
+   "kind": "path",
+   "src": "",
+   "text": "",
+   "font": "display",
+   "x": 0.5,
+   "y": 0.5,
+   "w": 1,
+   "h": 1,
+   "rotation": 0,
+   "skewX": 0,
+   "flipX": false,
+   "flipY": false,
+   "opacity": 0.66,
+   "color": "#ffd593",
+   "outline": {
+    "width": 0,
+    "color": "#000000"
+   },
+   "mirror": false,
+   "visible": true,
+   "locked": false,
+   "group": "",
+   "motion": [],
+   "path": "M887 348L936 348M887 355L896 356M886 363L895 363M885 370L894 371M884 377L893 378M883 384L911 388M881 391L889 393M878 399L887 400M876 406L884 407M873 413L881 415M869 420L897 427M866 426L874 429M862 433L870 436M857 440L866 442M853 446L861 449M848 453L890 470M843 459L850 462M837 465L845 469M831 471L839 475M825 477L832 481M819 482L841 496M812 488L819 492M805 493L812 498M798 498L804 503M790 503L796 508M783 508L801 524M775 513L780 518M767 517L772 522M758 521L763 527M750 525L755 531M741 529L766 559M732 533L736 538M723 536L727 542M714 539L717 545M704 542L708 548M695 544L705 564M685 547L688 553M675 549L678 555M666 551L668 557M656 553L658 559M646 554L651 574M636 555L637 561M626 556L626 562M615 557L616 563M605 557L606 563M595 557L595 592M585 557L584 563M575 557L574 563M564 556L564 562M554 555L553 561M544 554L539 574M534 553L532 559M524 551L522 557M515 549L512 555M505 547L502 553M495 544L485 564M486 542L482 548M476 539L473 545M467 536L463 542M458 533L454 538M449 529L425 559M440 525L435 531M432 521L427 527M423 517L418 522M415 513L410 518M407 508L389 524M400 503L394 508M392 498L386 503M385 493L378 498M378 488L371 492M371 482L349 496M365 477L358 481M359 471L351 475M353 465L345 469M347 459L340 462M342 453L300 470M337 446L329 449M333 440L324 442M328 433L320 436M324 426L316 429M321 420L293 427M317 413L309 415M314 406L306 407M312 399L303 400M309 391L301 393M307 384L279 388M306 377L297 378M305 370L296 371M304 363L295 363M303 355L294 356M303 348L254 348M303 341L294 340M304 333L295 333M305 326L296 325M306 319L297 318M307 312L279 308M309 305L301 303M312 297L303 296M314 290L306 289M317 283L309 281M321 276L293 269M324 270L316 267M328 263L320 260M333 256L324 254M337 250L329 247M342 243L300 226M347 237L340 234M353 231L345 227M359 225L351 221M365 219L358 215M371 214L349 200M378 208L371 204M385 203L378 198M392 198L386 193M400 193L394 188M407 188L389 172M415 183L410 178M423 179L418 174M432 175L427 169M440 171L435 165M449 167L424 137M458 163L454 158M467 160L463 154M476 157L473 151M486 154L482 148M495 152L485 132M505 149L502 143M515 147L512 141M524 145L522 139M534 143L532 137M544 142L539 122M554 141L553 135M564 140L564 134M575 139L574 133M585 139L584 133M595 139L595 104M605 139L606 133M615 139L616 133M626 140L626 134M636 141L637 135M646 142L651 122M656 143L658 137M666 145L668 139M675 147L678 141M685 149L688 143M695 152L705 132M704 154L708 148M714 157L717 151M723 160L727 154M732 163L736 158M741 167L766 137M750 171L755 165M758 175L763 169M767 179L772 174M775 183L780 178M783 188L801 172M790 193L796 188M798 198L804 193M805 203L812 198M812 208L819 204M819 214L841 200M825 219L832 215M831 225L839 221M837 231L845 227M843 237L850 234M848 243L890 226M853 250L861 247M857 256L866 254M862 263L870 260M866 270L874 267M869 276L897 269M873 283L881 281M876 290L884 289M878 297L887 296M881 305L889 303M883 312L911 308M884 319L893 318M885 326L894 325M886 333L895 333M887 341L896 340",
+   "stroke": 1.2
+  },
+  {
+   "id": "l0011",
+   "name": "Paper moon",
+   "plane": "background",
+   "kind": "path",
+   "src": "",
+   "text": "",
+   "font": "display",
+   "x": 0.595,
+   "y": 0.348,
+   "w": 0.482,
+   "h": 0.34507,
+   "rotation": 0,
+   "skewX": 0,
+   "flipX": false,
+   "flipY": false,
+   "opacity": 1,
+   "color": "#fffad7",
+   "outline": {
+    "width": 0,
+    "color": "#000000"
+   },
+   "mirror": false,
+   "visible": true,
+   "locked": false,
+   "group": "",
+   "motion": [],
+   "path": "M500 0A500 500 0 1 1 500 1000A500 500 0 1 1 500 0Z",
+   "fill": {
+    "color": "#ffac5a",
+    "angle": 90,
+    "kind": "linear"
+   }
+  },
+  {
+   "id": "l0012",
+   "name": "Gilded rim",
+   "plane": "background",
+   "kind": "path",
+   "src": "",
+   "text": "",
+   "font": "display",
+   "x": 0.595,
+   "y": 0.348,
+   "w": 0.486,
+   "h": 0.34793,
+   "rotation": 0,
+   "skewX": 0,
+   "flipX": false,
+   "flipY": false,
+   "opacity": 1,
+   "color": "#ffeec8",
+   "outline": {
+    "width": 0,
+    "color": "#000000"
+   },
+   "mirror": false,
+   "visible": true,
+   "locked": false,
+   "group": "",
+   "motion": [],
+   "path": "M500 0A500 500 0 1 1 500 1000A500 500 0 1 1 500 0Z",
+   "stroke": 2.5
+  },
+  {
+   "id": "l0013",
+   "name": "Moon grain",
+   "plane": "background",
+   "kind": "path",
+   "src": "",
+   "text": "",
+   "font": "display",
+   "x": 0.5,
+   "y": 0.5,
+   "w": 1,
+   "h": 1,
+   "rotation": 0,
+   "skewX": 0,
+   "flipX": false,
+   "flipY": false,
+   "opacity": 0.45,
+   "color": "#fffdea",
+   "outline": {
+    "width": 0,
+    "color": "#000000"
+   },
+   "mirror": false,
+   "visible": true,
+   "locked": false,
+   "group": "",
+   "motion": [],
+   "path": "M457 269q35 -1 70 0ZM458 257q60 -3 120 0ZM524 384q82 -4 164 0ZM547 327q74 -3 148 0ZM560 365q74 -1 148 0ZM499 407q82 -4 164 0ZM575 451q33 -3 66 0ZM540 332q64 -3 128 0ZM460 361q29 -2 58 0ZM535 362q31 -2 62 0ZM552 451q56 -3 112 0ZM502 241q79 -2 158 0ZM583 406q43 -1 86 0ZM492 401q55 -2 110 0ZM397 305q73 -4 146 0ZM474 241q28 -2 56 0ZM400 380q68 -4 136 0ZM636 403q30 -2 60 0ZM390 386q83 -2 166 0ZM615 268q61 -2 122 0ZM425 422q67 -4 134 0ZM529 381q42 -1 84 0ZM490 444q32 -1 64 0ZM491 316q32 -3 64 0ZM499 311q22 -1 44 0ZM415 324q51 -2 102 0ZM483 365q21 -1 42 0ZM503 273q42 -4 84 0ZM474 464q67 -3 134 0ZM517 272q32 -2 64 0ZM614 246q37 -3 74 0ZM572 459q40 -3 80 0ZM571 387q30 -2 60 0ZM637 382q44 -4 88 0ZM487 236q30 -3 60 0ZM526 311q28 -4 56 0ZM451 370q32 -2 64 0ZM488 310q32 -3 64 0ZM443 376q46 -2 92 0ZM450 303q67 -2 134 0ZM490 398q30 -1 60 0ZM525 442q39 -3 78 0ZM498 442q36 -3 72 0ZM560 399q77 -3 154 0ZM493 458q85 -3 170 0ZM608 342q66 -4 132 0ZM509 248q54 -4 108 0Z"
+  },
+  {
+   "id": "l0014",
+   "name": "Eastern clouds",
+   "plane": "background",
+   "kind": "path",
+   "src": "",
+   "text": "",
+   "font": "display",
+   "x": 0.5,
+   "y": 0.5,
+   "w": 1,
+   "h": 1,
+   "rotation": 0,
+   "skewX": 0,
+   "flipX": false,
+   "flipY": false,
+   "opacity": 0.8,
+   "color": "#ffd593",
+   "outline": {
+    "width": 0,
+    "color": "#000000"
+   },
+   "mirror": false,
+   "visible": true,
+   "locked": false,
+   "group": "",
+   "motion": [
+    {
+     "preset": "drift",
+     "amount": 0.64,
+     "speed": 1,
+     "phase": 0
+    }
+   ],
+   "path": "M-120 296H24Q40 281 84 292Q139 262 222 287H302Q347 294 410 290L540 302H200L108 307H-120ZM180 316H476L394 320H255ZM701 399H884Q918 377 970 392L1100 381V414H905L858 409H566Z"
+  },
+  {
+   "id": "l0015",
+   "name": "Sunlit vapour",
+   "plane": "background",
+   "kind": "path",
+   "src": "",
+   "text": "",
+   "font": "display",
+   "x": 0.5,
+   "y": 0.5,
+   "w": 1,
+   "h": 1,
+   "rotation": 0,
+   "skewX": 0,
+   "flipX": false,
+   "flipY": false,
+   "opacity": 0.68,
+   "color": "#ffeec8",
+   "outline": {
+    "width": 0,
+    "color": "#000000"
+   },
+   "mirror": false,
+   "visible": true,
+   "locked": false,
+   "group": "",
+   "motion": [
+    {
+     "preset": "drift",
+     "amount": 0.66,
+     "speed": 1,
+     "phase": 0.5
+    }
+   ],
+   "path": "M-40 265H62L73 260H147L174 264H241L294 269H-40ZM676 370H880L938 361H1060V372H924L832 377ZM710 388H834L792 391Z"
+  },
+  {
+   "id": "l0016",
+   "name": "Mauve range",
+   "plane": "background",
+   "kind": "path",
+   "src": "",
+   "text": "",
+   "font": "display",
+   "x": 0.5,
+   "y": 0.5,
+   "w": 1,
+   "h": 1,
+   "rotation": 0,
+   "skewX": 0,
+   "flipX": false,
+   "flipY": false,
+   "opacity": 1,
+   "color": "#a64c68",
+   "outline": {
+    "width": 0,
+    "color": "#000000"
+   },
+   "mirror": false,
+   "visible": true,
+   "locked": false,
+   "group": "",
+   "motion": [],
+   "path": "M0 445L124 430L158 448L237 420L281 434L415 389L518 420L548 415L651 442L752 409L820 423L889 399L1000 424V624H0Z",
+   "fill": {
+    "color": "#ffc880",
+    "angle": 90,
+    "kind": "linear"
+   }
+  },
+  {
+   "id": "l0017",
+   "name": "Fuji",
+   "plane": "background",
+   "kind": "path",
+   "src": "",
+   "text": "",
+   "font": "display",
+   "x": 0.5,
+   "y": 0.5,
+   "w": 1,
+   "h": 1,
+   "rotation": 0,
+   "skewX": 0,
+   "flipX": false,
+   "flipY": false,
+   "opacity": 1,
+   "color": "#464173",
+   "outline": {
+    "width": 0,
+    "color": "#000000"
+   },
+   "mirror": false,
+   "visible": true,
+   "locked": false,
+   "group": "",
+   "motion": [],
+   "path": "M110 582Q321 518 491 384L535 362L576 355L617 357L659 361L702 379Q831 475 1000 513V599Z",
+   "fill": {
+    "color": "#fa8170",
+    "angle": 78,
+    "kind": "linear"
+   }
+  },
+  {
+   "id": "l0018",
+   "name": "Snow cap",
+   "plane": "background",
+   "kind": "path",
+   "src": "",
+   "text": "",
+   "font": "display",
+   "x": 0.5,
+   "y": 0.5,
+   "w": 1,
+   "h": 1,
+   "rotation": 0,
+   "skewX": 0,
+   "flipX": false,
+   "flipY": false,
+   "opacity": 1,
+   "color": "#ffe3ab",
+   "outline": {
+    "width": 0,
+    "color": "#000000"
+   },
+   "mirror": false,
+   "visible": true,
+   "locked": false,
+   "group": "",
+   "motion": [],
+   "path": "M317 493Q432 431 491 384L535 362L576 355L617 357L659 361L702 379L788 435L713 407L736 428L662 396L687 425L634 405L610 449L600 400L548 443L554 408L456 462L523 403L489 412L462 426Z",
+   "fill": {
+    "color": "#ffa47b",
+    "angle": 75,
+    "kind": "linear"
+   }
+  },
+  {
+   "id": "l0019",
+   "name": "Indigo slopes",
+   "plane": "background",
+   "kind": "path",
+   "src": "",
+   "text": "",
+   "font": "display",
+   "x": 0.5,
+   "y": 0.5,
+   "w": 1,
+   "h": 1,
+   "rotation": 0,
+   "skewX": 0,
+   "flipX": false,
+   "flipY": false,
+   "opacity": 1,
+   "color": "#424376",
+   "outline": {
+    "width": 0,
+    "color": "#000000"
+   },
+   "mirror": false,
+   "visible": true,
+   "locked": false,
+   "group": "",
+   "motion": [],
+   "path": "M0 450L105 464L162 453L329 506L476 530L601 501L676 501L780 465L824 476L870 464L949 448L1000 458V626H0Z",
+   "fill": {
+    "color": "#9d5273",
+    "angle": 90,
+    "kind": "linear"
+   }
+  },
+  {
+   "id": "l0020",
+   "name": "Distant mist",
+   "plane": "background",
+   "kind": "path",
+   "src": "",
+   "text": "",
+   "font": "display",
+   "x": 0.5,
+   "y": 0.5,
+   "w": 1,
+   "h": 1,
+   "rotation": 0,
+   "skewX": 0,
+   "flipX": false,
+   "flipY": false,
+   "opacity": 1,
+   "color": "#322d56",
+   "outline": {
+    "width": 0,
+    "color": "#000000"
+   },
+   "mirror": false,
+   "visible": true,
+   "locked": false,
+   "group": "",
+   "motion": [],
+   "path": "M0 516L186 502L248 514L317 541L478 559L667 553L764 528L814 523L916 494L1000 505V604H0Z",
+   "fill": {
+    "color": "#ff8d6b",
+    "angle": 90,
+    "kind": "linear"
+   }
+  },
+  {
+   "id": "l0021",
+   "name": "Violet cape",
+   "plane": "background",
+   "kind": "path",
+   "src": "",
+   "text": "",
+   "font": "display",
+   "x": 0.5,
+   "y": 0.5,
+   "w": 1,
+   "h": 1,
+   "rotation": 0,
+   "skewX": 0,
+   "flipX": false,
+   "flipY": false,
+   "opacity": 1,
+   "color": "#222449",
+   "outline": {
+    "width": 0,
+    "color": "#000000"
+   },
+   "mirror": false,
+   "visible": true,
+   "locked": false,
+   "group": "",
+   "motion": [],
+   "path": "M1000 474L936 489L905 499L882 503L801 532L753 542L735 550L614 584H1000Z",
+   "fill": {
+    "color": "#743357",
+    "angle": 90,
+    "kind": "linear"
+   }
+  },
+  {
+   "id": "l0022",
+   "name": "Sea",
+   "plane": "background",
+   "kind": "path",
+   "src": "",
+   "text": "",
+   "font": "display",
+   "x": 0.5,
+   "y": 0.5,
+   "w": 1,
+   "h": 1,
+   "rotation": 0,
+   "skewX": 0,
+   "flipX": false,
+   "flipY": false,
+   "opacity": 1,
+   "color": "#c2566e",
+   "outline": {
+    "width": 0,
+    "color": "#000000"
+   },
+   "mirror": false,
+   "visible": true,
+   "locked": false,
+   "group": "",
+   "motion": [],
+   "path": "M0 577H1000V1000H0Z",
+   "fill": {
+    "color": "#062440",
+    "angle": 86,
+    "kind": "linear"
+   }
+  },
+  {
+   "id": "l0023",
+   "name": "Horizon",
+   "plane": "background",
+   "kind": "path",
+   "src": "",
+   "text": "",
+   "font": "display",
+   "x": 0.5,
+   "y": 0.5,
+   "w": 1,
+   "h": 1,
+   "rotation": 0,
+   "skewX": 0,
+   "flipX": false,
+   "flipY": false,
+   "opacity": 1,
+   "color": "#ffd593",
+   "outline": {
+    "width": 0,
+    "color": "#000000"
+   },
+   "mirror": false,
+   "visible": true,
+   "locked": false,
+   "group": "",
+   "motion": [],
+   "path": "M0 577H1000L650 580H504Z"
+  },
+  {
+   "id": "l0024",
+   "name": "Moon path",
+   "plane": "background",
+   "kind": "path",
+   "src": "",
+   "text": "",
+   "font": "display",
+   "x": 0.5,
+   "y": 0.5,
+   "w": 1,
+   "h": 1,
+   "rotation": 0,
+   "skewX": 0,
+   "flipX": false,
+   "flipY": false,
+   "opacity": 0.86,
+   "color": "#ffeec8",
+   "outline": {
+    "width": 0,
+    "color": "#000000"
+   },
+   "mirror": false,
+   "visible": true,
+   "locked": false,
+   "group": "",
+   "motion": [
+    {
+     "preset": "shimmer",
+     "amount": 0.4,
+     "speed": 2,
+     "phase": 0.1
+    }
+   ],
+   "path": "M509 581q73 -3 146 0l-59 3ZM502 586q90 -3 179 0l-72 3ZM506 592q76 -3 152 0l-61 3ZM441 599q119 -3 238 0l-95 3ZM504 605q86 -3 172 0l-69 3ZM455 611q117 -3 234 0l-94 3ZM490 615q69 -3 138 0l-55 3ZM506 618q93 -3 186 0l-74 3ZM461 623q108 -3 215 0l-86 3ZM513 627q86 -3 173 0l-69 3ZM508 632q58 -3 116 0l-46 3ZM463 636q102 -3 203 0l-81 3ZM527 640q61 -3 121 0l-48 3ZM480 644q91 -3 183 0l-73 3ZM493 650q81 -3 161 0l-64 3ZM497 654q84 -3 169 0l-67 3ZM534 660q49 -3 97 0l-39 3ZM503 665q89 -3 178 0l-71 3ZM468 668q102 -3 204 0l-82 3ZM479 672q81 -3 162 0l-65 3ZM484 675q88 -3 176 0l-70 3ZM502 682q70 -3 140 0l-56 3ZM509 689q62 -3 124 0l-49 3ZM540 695q46 -3 92 0l-37 3ZM543 699q54 -3 108 0l-43 3ZM557 703q42 -3 83 0l-33 3ZM535 707q36 -3 73 0l-29 3ZM544 711q47 -3 94 0l-38 3ZM508 715q84 -3 168 0l-67 3ZM508 722q72 -3 144 0l-58 3ZM482 725q80 -3 160 0l-64 3ZM505 731q81 -3 162 0l-65 3ZM536 735q53 -3 106 0l-42 3ZM535 740q35 -3 69 0l-28 3ZM543 745q46 -3 92 0l-37 3ZM551 749q22 -3 44 0l-17 3ZM516 754q70 -3 141 0l-56 3ZM569 759q24 -3 48 0l-19 3ZM564 765q24 -3 48 0l-19 3ZM537 768q54 -3 108 0l-43 3ZM529 775q32 -3 64 0l-26 3ZM583 780q16 -3 31 0l-12 3ZM581 783q17 -3 33 0l-13 3Z",
+   "fill": {
+    "color": "#fd875d",
+    "angle": 90,
+    "kind": "linear"
+   }
+  },
+  {
+   "id": "l0025",
+   "name": "Temple island",
+   "plane": "background",
+   "kind": "path",
+   "src": "",
+   "text": "",
+   "font": "display",
+   "x": 0.5,
+   "y": 0.5,
+   "w": 1,
+   "h": 1,
+   "rotation": 0,
+   "skewX": 0,
+   "flipX": false,
+   "flipY": false,
+   "opacity": 1,
+   "color": "#151932",
+   "outline": {
+    "width": 0,
+    "color": "#000000"
+   },
+   "mirror": false,
+   "visible": true,
+   "locked": false,
+   "group": "",
+   "motion": [],
+   "path": "M0 375L18 390L27 384L67 432L119 452L126 469L165 484L284 485L350 508L353 523L381 543L388 568L443 593L386 603L0 631Z",
+   "fill": {
+    "color": "#402344",
+    "angle": 76,
+    "kind": "linear"
+   }
+  },
+  {
+   "id": "l0026",
+   "name": "Temple walls",
+   "plane": "background",
+   "kind": "path",
+   "src": "",
+   "text": "",
+   "font": "display",
+   "x": 0.5,
+   "y": 0.5,
+   "w": 1,
+   "h": 1,
+   "rotation": 0,
+   "skewX": 0,
+   "flipX": false,
+   "flipY": false,
+   "opacity": 1,
+   "color": "#191532",
+   "outline": {
+    "width": 0,
+    "color": "#000000"
+   },
+   "mirror": false,
+   "visible": true,
+   "locked": false,
+   "group": "",
+   "motion": [],
+   "path": "M163 490V458H271V490ZM176 453V417H258V453ZM184 416V378H250V416ZM213 361L217 301L222 361Z"
+  },
+  {
+   "id": "l0027",
+   "name": "Three-storey pagoda",
+   "plane": "background",
+   "kind": "path",
+   "src": "",
+   "text": "",
+   "font": "display",
+   "x": 0.5,
+   "y": 0.5,
+   "w": 1,
+   "h": 1,
+   "rotation": 0,
+   "skewX": 0,
+   "flipX": false,
+   "flipY": false,
+   "opacity": 1,
+   "color": "#10132b",
+   "outline": {
+    "width": 0,
+    "color": "#000000"
+   },
+   "mirror": false,
+   "visible": true,
+   "locked": false,
+   "group": "",
+   "motion": [],
+   "path": "M118 451Q131 463 209 430H225Q303 463 316 451L304 463L252 468H182L130 463ZM134 411Q147 423 209 390H225Q287 423 300 411L288 423L252 428H182L146 423ZM152 372Q165 384 209 351H225Q269 384 282 372L270 384L252 389H182L164 384Z"
+  },
+  {
+   "id": "l0028",
+   "name": "Lanterns",
+   "plane": "background",
+   "kind": "path",
+   "src": "",
+   "text": "",
+   "font": "display",
+   "x": 0.5,
+   "y": 0.5,
+   "w": 1,
+   "h": 1,
+   "rotation": 0,
+   "skewX": 0,
+   "flipX": false,
+   "flipY": false,
+   "opacity": 1,
+   "color": "#ffd593",
+   "outline": {
+    "width": 0,
+    "color": "#000000"
+   },
+   "mirror": false,
+   "visible": true,
+   "locked": false,
+   "group": "",
+   "motion": [
+    {
+     "preset": "shimmer",
+     "amount": 0.45,
+     "speed": 3,
+     "phase": 0.18
+    }
+   ],
+   "path": "M197 392H207V404H197ZM215 392H220V404H215ZM228 392H238V404H228ZM188 432H199V443H188ZM207 432H216V443H207ZM228 432H240V443H228ZM174 471H184V480H174ZM196 471H206V480H196ZM225 471H235V480H225ZM248 471H258V480H248Z"
+  },
+  {
+   "id": "l0029",
+   "name": "Pines",
+   "plane": "background",
+   "kind": "path",
+   "src": "",
+   "text": "",
+   "font": "display",
+   "x": 0.5,
+   "y": 0.5,
+   "w": 1,
+   "h": 1,
+   "rotation": 0,
+   "skewX": 0,
+   "flipX": false,
+   "flipY": false,
+   "opacity": 1,
+   "color": "#141733",
+   "outline": {
+    "width": 0,
+    "color": "#000000"
+   },
+   "mirror": false,
+   "visible": true,
+   "locked": false,
+   "group": "",
+   "motion": [],
+   "path": "M4 308L33 357L19 354L47 390L30 387L54 428L10 422L10 447L-2 447L-2 422L-46 428L-22 387L-39 390L-11 354L-25 357ZM85 352L111 395L98 392L123 424L108 422L129 457L90 452L90 474L80 474L80 452L41 457L62 422L47 424L72 392L59 395ZM298 424L317 456L308 454L326 478L315 476L331 502L302 499L302 515L294 515L294 499L265 502L281 476L270 478L288 454L279 456ZM363 489L375 510L369 508L381 524L374 523L384 540L365 537L365 548L361 548L361 537L342 540L352 523L345 524L357 508L351 510ZM933 488L940 499L936 498L943 506L939 506L944 515L934 513L934 519L932 519L932 513L922 515L927 506L923 506L930 498L926 499ZM979 417L993 440L986 438L999 455L991 454L1002 473L982 470L982 482L976 482L976 470L956 473L967 454L959 455L972 438L965 440Z"
+  },
+  {
+   "id": "l0030",
+   "name": "Cypress",
+   "plane": "background",
+   "kind": "path",
+   "src": "",
+   "text": "",
+   "font": "display",
+   "x": 0.5,
+   "y": 0.5,
+   "w": 1,
+   "h": 1,
+   "rotation": 0,
+   "skewX": 0,
+   "flipX": false,
+   "flipY": false,
+   "opacity": 1,
+   "color": "#0c142b",
+   "outline": {
+    "width": 0,
+    "color": "#000000"
+   },
+   "mirror": false,
+   "visible": true,
+   "locked": false,
+   "group": "",
+   "motion": [],
+   "path": "M53 373L72 405L63 403L81 426L70 424L85 450L57 447L57 463L49 463L49 447L21 450L36 424L25 426L43 403L34 405ZM125 408L143 438L135 437L152 459L142 458L156 483L128 479L128 495L122 495L122 479L94 483L108 458L98 459L115 437L107 438ZM333 461L345 481L339 479L350 494L344 493L353 509L335 507L335 517L331 517L331 507L313 509L322 493L316 494L327 479L321 481ZM952 445L963 463L958 462L968 475L962 474L970 488L954 486L954 495L950 495L950 486L934 488L943 474L937 475L947 462L942 463ZM995 398L1011 425L1004 424L1019 444L1010 442L1023 465L998 462L998 476L992 476L992 462L967 465L980 442L971 444L986 424L979 425Z"
+  },
+  {
+   "id": "l0031",
+   "name": "Shelter",
+   "plane": "background",
+   "kind": "path",
+   "src": "",
+   "text": "",
+   "font": "display",
+   "x": 0.5,
+   "y": 0.5,
+   "w": 1,
+   "h": 1,
+   "rotation": 0,
+   "skewX": 0,
+   "flipX": false,
+   "flipY": false,
+   "opacity": 1,
+   "color": "#0a132c",
+   "outline": {
+    "width": 0,
+    "color": "#000000"
+   },
+   "mirror": false,
+   "visible": true,
+   "locked": false,
+   "group": "",
+   "motion": [],
+   "path": "M0 435L59 463L117 506L160 510L216 552L244 557L286 591L341 596L403 607L259 635L0 686Z",
+   "fill": {
+    "color": "#192848",
+    "angle": 90,
+    "kind": "linear"
+   }
+  },
+  {
+   "id": "l0032",
+   "name": "Swallow",
+   "plane": "background",
+   "kind": "path",
+   "src": "",
+   "text": "",
+   "font": "display",
+   "x": 0.49,
+   "y": 0.253,
+   "w": 0.083,
+   "h": 0.02988,
+   "rotation": 0,
+   "skewX": 0,
+   "flipX": false,
+   "flipY": false,
+   "opacity": 1,
+   "color": "#08152d",
+   "outline": {
+    "width": 0,
+    "color": "#000000"
+   },
+   "mirror": false,
+   "visible": true,
+   "locked": false,
+   "group": "",
+   "motion": [
+    {
+     "preset": "morph",
+     "amount": 1,
+     "speed": 2,
+     "phase": 0.06
+    }
+   ],
+   "path": "M0 96Q237 89 471 540L533 525Q701 139 1000 0Q748 206 546 813L498 984L435 752Q205 218 0 96Z",
+   "pathTo": "M0 788Q227 243 471 326L531 298Q747 140 1000 720Q712 353 546 535L498 717L435 535Q183 374 0 788Z"
+  },
+  {
+   "id": "l0033",
+   "name": "Swallow",
+   "plane": "background",
+   "kind": "path",
+   "src": "",
+   "text": "",
+   "font": "display",
+   "x": 0.592,
+   "y": 0.285,
+   "w": 0.105,
+   "h": 0.0378,
+   "rotation": 0,
+   "skewX": 0,
+   "flipX": false,
+   "flipY": false,
+   "opacity": 1,
+   "color": "#08152d",
+   "outline": {
+    "width": 0,
+    "color": "#000000"
+   },
+   "mirror": false,
+   "visible": true,
+   "locked": false,
+   "group": "",
+   "motion": [
+    {
+     "preset": "morph",
+     "amount": 1,
+     "speed": 2,
+     "phase": 0.39
+    }
+   ],
+   "path": "M0 96Q237 89 471 540L533 525Q701 139 1000 0Q748 206 546 813L498 984L435 752Q205 218 0 96Z",
+   "pathTo": "M0 788Q227 243 471 326L531 298Q747 140 1000 720Q712 353 546 535L498 717L435 535Q183 374 0 788Z"
+  },
+  {
+   "id": "l0034",
+   "name": "Swallow",
+   "plane": "background",
+   "kind": "path",
+   "src": "",
+   "text": "",
+   "font": "display",
+   "x": 0.679,
+   "y": 0.242,
+   "w": 0.066,
+   "h": 0.02376,
+   "rotation": 0,
+   "skewX": 0,
+   "flipX": false,
+   "flipY": false,
+   "opacity": 1,
+   "color": "#08152d",
+   "outline": {
+    "width": 0,
+    "color": "#000000"
+   },
+   "mirror": false,
+   "visible": true,
+   "locked": false,
+   "group": "",
+   "motion": [
+    {
+     "preset": "morph",
+     "amount": 1,
+     "speed": 2,
+     "phase": 0.65
+    }
+   ],
+   "path": "M0 96Q237 89 471 540L533 525Q701 139 1000 0Q748 206 546 813L498 984L435 752Q205 218 0 96Z",
+   "pathTo": "M0 788Q227 243 471 326L531 298Q747 140 1000 720Q712 353 546 535L498 717L435 535Q183 374 0 788Z"
+  },
+  {
+   "id": "l0035",
+   "name": "Lantern boat",
+   "plane": "background",
+   "kind": "path",
+   "src": "",
+   "text": "",
+   "font": "display",
+   "x": 0.5,
+   "y": 0.5,
+   "w": 1,
+   "h": 1,
+   "rotation": 0,
+   "skewX": 0,
+   "flipX": false,
+   "flipY": false,
+   "opacity": 1,
+   "color": "#100f26",
+   "outline": {
+    "width": 0,
+    "color": "#000000"
+   },
+   "mirror": false,
+   "visible": true,
+   "locked": false,
+   "group": "",
+   "motion": [
+    {
+     "preset": "bob",
+     "amount": 0.066,
+     "speed": 2,
+     "phase": 0.33
+    },
+    {
+     "preset": "drift",
+     "amount": 0.24,
+     "speed": 1,
+     "phase": 0
+    }
+   ],
+   "path": "M634 610Q701 620 771 603L748 620L671 627Z M704 615L703 496L707 492L709 612Z"
+  },
+  {
+   "id": "l0036",
+   "name": "Ochre sails",
+   "plane": "background",
+   "kind": "path",
+   "src": "",
+   "text": "",
+   "font": "display",
+   "x": 0.5,
+   "y": 0.5,
+   "w": 1,
+   "h": 1,
+   "rotation": 0,
+   "skewX": 0,
+   "flipX": false,
+   "flipY": false,
+   "opacity": 1,
+   "color": "#ffd593",
+   "outline": {
+    "width": 0,
+    "color": "#000000"
+   },
+   "mirror": false,
+   "visible": true,
+   "locked": false,
+   "group": "",
+   "motion": [
+    {
+     "preset": "bob",
+     "amount": 0.066,
+     "speed": 2,
+     "phase": 0.33
+    },
+    {
+     "preset": "drift",
+     "amount": 0.24,
+     "speed": 1,
+     "phase": 0
+    }
+   ],
+   "path": "M700 506L700 600L630 604Q674 577 700 506Z M713 522Q737 574 762 591L714 599Z",
+   "fill": {
+    "color": "#ff7649",
+    "angle": 90,
+    "kind": "linear"
+   }
+  },
+  {
+   "id": "l0037",
+   "name": "Silk",
+   "plane": "background",
+   "kind": "path",
+   "src": "",
+   "text": "",
+   "font": "display",
+   "x": 0.5,
+   "y": 0.5,
+   "w": 1,
+   "h": 1,
+   "rotation": 0,
+   "skewX": 0,
+   "flipX": false,
+   "flipY": false,
+   "opacity": 1,
+   "color": "#ffeec8",
+   "outline": {
+    "width": 0,
+    "color": "#000000"
+   },
+   "mirror": false,
+   "visible": true,
+   "locked": false,
+   "group": "",
+   "motion": [
+    {
+     "preset": "bob",
+     "amount": 0.066,
+     "speed": 2,
+     "phase": 0.33
+    },
+    {
+     "preset": "drift",
+     "amount": 0.24,
+     "speed": 1,
+     "phase": 0
+    }
+   ],
+   "path": "M699 508Q697 572 659 602L631 604Q678 563 699 508ZM714 523Q763 592 762 590L742 594Q717 559 714 523Z"
+  },
+  {
+   "id": "l0038",
+   "name": "Rigging",
+   "plane": "background",
+   "kind": "path",
+   "src": "",
+   "text": "",
+   "font": "display",
+   "x": 0.5,
+   "y": 0.5,
+   "w": 1,
+   "h": 1,
+   "rotation": 0,
+   "skewX": 0,
+   "flipX": false,
+   "flipY": false,
+   "opacity": 1,
+   "color": "#ff9864",
+   "outline": {
+    "width": 0,
+    "color": "#000000"
+   },
+   "mirror": false,
+   "visible": true,
+   "locked": false,
+   "group": "",
+   "motion": [
+    {
+     "preset": "bob",
+     "amount": 0.066,
+     "speed": 2,
+     "phase": 0.33
+    },
+    {
+     "preset": "drift",
+     "amount": 0.24,
+     "speed": 1,
+     "phase": 0
+    }
+   ],
+   "path": "M682 550L700 549 M672 569L700 567 M654 587L700 585 M714 570L733 567 M714 585L750 581 M616 632L792 622 M674 637L724 632",
+   "stroke": 1.2
+  },
+  {
+   "id": "l0039",
+   "name": "Tide 1",
+   "plane": "background",
+   "kind": "path",
+   "src": "",
+   "text": "",
+   "font": "display",
+   "x": 0.5,
+   "y": 0.5,
+   "w": 1,
+   "h": 1,
+   "rotation": 0,
+   "skewX": 0,
+   "flipX": false,
+   "flipY": false,
+   "opacity": 1,
+   "color": "#664362",
+   "outline": {
+    "width": 0,
+    "color": "#000000"
+   },
+   "mirror": false,
+   "visible": true,
+   "locked": false,
+   "group": "",
+   "motion": [
+    {
+     "preset": "morph",
+     "amount": 1,
+     "speed": 1,
+     "phase": 0.87
+    }
+   ],
+   "path": "M-80 664L-56 665L-32 665L-8 664L16 663L40 662L64 661L88 660L112 660L136 660L160 659L184 658L208 655L232 652L256 647L280 642L304 637L328 633L352 631L376 629L400 630L424 633L448 637L472 643L496 648L520 653L544 658L568 661L592 662L616 663L640 663L664 662L688 662L712 661L736 661L760 662L784 662L808 662L832 661L856 659L880 656L904 651L928 646L952 641L976 636L1000 632L1024 630L1048 629L1072 631L1096 634L1120 639V1040H-80Z",
+   "fill": {
+    "color": "#092641",
+    "angle": 83,
+    "kind": "linear"
+   },
+   "pathTo": "M-80 655L-56 652L-32 648L-8 643L16 638L40 634L64 631L88 630L112 630L136 633L160 637L184 642L208 648L232 653L256 657L280 661L304 662L328 663L352 663L376 662L400 662L424 661L448 661L472 662L496 662L520 662L544 661L568 659L592 656L616 652L640 647L664 641L688 636L712 632L736 630L760 629L784 631L808 634L832 638L856 644L880 649L904 653L928 657L952 659L976 660L1000 661L1024 661L1048 661L1072 661L1096 662L1120 663V1040H-80Z"
+  },
+  {
+   "id": "l0040",
+   "name": "Foam 1",
+   "plane": "background",
+   "kind": "path",
+   "src": "",
+   "text": "",
+   "font": "display",
+   "x": 0.5,
+   "y": 0.5,
+   "w": 1,
+   "h": 1,
+   "rotation": 0,
+   "skewX": 0,
+   "flipX": false,
+   "flipY": false,
+   "opacity": 0.87,
+   "color": "#ffd593",
+   "outline": {
+    "width": 0,
+    "color": "#000000"
+   },
+   "mirror": false,
+   "visible": true,
+   "locked": false,
+   "group": "",
+   "motion": [
+    {
+     "preset": "morph",
+     "amount": 1,
+     "speed": 1,
+     "phase": 0.87
+    }
+   ],
+   "path": "M-80 664L-56 665L-32 665L-8 664L16 663L40 662L64 661L88 660L112 660L136 660L160 659L184 658L208 655L232 652L256 647L280 642L304 637L328 633L352 631L376 629L400 630L424 633L448 637L472 643L496 648L520 653L544 658L568 661L592 662L616 663L640 663L664 662L688 662L712 661L736 661L760 662L784 662L808 662L832 661L856 659L880 656L904 651L928 646L952 641L976 636L1000 632L1024 630L1048 629L1072 631L1096 634L1120 639V1040H-80Z",
+   "stroke": 1.67,
+   "pathTo": "M-80 655L-56 652L-32 648L-8 643L16 638L40 634L64 631L88 630L112 630L136 633L160 637L184 642L208 648L232 653L256 657L280 661L304 662L328 663L352 663L376 662L400 662L424 661L448 661L472 662L496 662L520 662L544 661L568 659L592 656L616 652L640 647L664 641L688 636L712 632L736 630L760 629L784 631L808 634L832 638L856 644L880 649L904 653L928 657L952 659L976 660L1000 661L1024 661L1048 661L1072 661L1096 662L1120 663V1040H-80Z"
+  },
+  {
+   "id": "l0041",
+   "name": "Tide 2",
+   "plane": "background",
+   "kind": "path",
+   "src": "",
+   "text": "",
+   "font": "display",
+   "x": 0.5,
+   "y": 0.5,
+   "w": 1,
+   "h": 1,
+   "rotation": 0,
+   "skewX": 0,
+   "flipX": false,
+   "flipY": false,
+   "opacity": 1,
+   "color": "#285576",
+   "outline": {
+    "width": 0,
+    "color": "#000000"
+   },
+   "mirror": false,
+   "visible": true,
+   "locked": false,
+   "group": "",
+   "motion": [
+    {
+     "preset": "morph",
+     "amount": 1,
+     "speed": 2,
+     "phase": 0.5
+    }
+   ],
+   "path": "M-80 713L-56 712L-32 710L-8 710L16 709L40 709L64 708L88 705L112 701L136 696L160 689L184 682L208 675L232 669L256 665L280 664L304 666L328 670L352 677L376 685L400 693L424 701L448 707L472 711L496 713L520 714L544 714L568 713L592 712L616 712L640 712L664 712L688 713L712 712L736 711L760 707L784 702L808 695L832 688L856 680L880 672L904 667L928 664L952 664L976 667L1000 672L1024 679L1048 687L1072 694L1096 701L1120 706V1040H-80Z",
+   "fill": {
+    "color": "#071e3a",
+    "angle": 83,
+    "kind": "linear"
+   },
+   "pathTo": "M-80 675L-56 669L-32 665L-8 664L16 665L40 670L64 676L88 684L112 693L136 700L160 707L184 711L208 713L232 714L256 714L280 713L304 712L328 712L352 712L376 712L400 713L424 712L448 711L472 708L496 703L520 696L544 688L568 680L592 673L616 667L640 664L664 664L688 666L712 672L736 678L760 686L784 694L808 700L832 705L856 709L880 710L904 711L928 711L952 711L976 711L1000 712L1024 714L1048 715L1072 716L1096 715L1120 713V1040H-80Z"
+  },
+  {
+   "id": "l0042",
+   "name": "Foam 2",
+   "plane": "background",
+   "kind": "path",
+   "src": "",
+   "text": "",
+   "font": "display",
+   "x": 0.5,
+   "y": 0.5,
+   "w": 1,
+   "h": 1,
+   "rotation": 0,
+   "skewX": 0,
+   "flipX": false,
+   "flipY": false,
+   "opacity": 0.87,
+   "color": "#ffd593",
+   "outline": {
+    "width": 0,
+    "color": "#000000"
+   },
+   "mirror": false,
+   "visible": true,
+   "locked": false,
+   "group": "",
+   "motion": [
+    {
+     "preset": "morph",
+     "amount": 1,
+     "speed": 2,
+     "phase": 0.5
+    }
+   ],
+   "path": "M-80 713L-56 712L-32 710L-8 710L16 709L40 709L64 708L88 705L112 701L136 696L160 689L184 682L208 675L232 669L256 665L280 664L304 666L328 670L352 677L376 685L400 693L424 701L448 707L472 711L496 713L520 714L544 714L568 713L592 712L616 712L640 712L664 712L688 713L712 712L736 711L760 707L784 702L808 695L832 688L856 680L880 672L904 667L928 664L952 664L976 667L1000 672L1024 679L1048 687L1072 694L1096 701L1120 706V1040H-80Z",
+   "stroke": 2.34,
+   "pathTo": "M-80 675L-56 669L-32 665L-8 664L16 665L40 670L64 676L88 684L112 693L136 700L160 707L184 711L208 713L232 714L256 714L280 713L304 712L328 712L352 712L376 712L400 713L424 712L448 711L472 708L496 703L520 696L544 688L568 680L592 673L616 667L640 664L664 664L688 666L712 672L736 678L760 686L784 694L808 700L832 705L856 709L880 710L904 711L928 711L952 711L976 711L1000 712L1024 714L1048 715L1072 716L1096 715L1120 713V1040H-80Z"
+  },
+  {
+   "id": "l0043",
+   "name": "Tide 3",
+   "plane": "background",
+   "kind": "path",
+   "src": "",
+   "text": "",
+   "font": "display",
+   "x": 0.5,
+   "y": 0.5,
+   "w": 1,
+   "h": 1,
+   "rotation": 0,
+   "skewX": 0,
+   "flipX": false,
+   "flipY": false,
+   "opacity": 1,
+   "color": "#267494",
+   "outline": {
+    "width": 0,
+    "color": "#000000"
+   },
+   "mirror": false,
+   "visible": true,
+   "locked": false,
+   "group": "",
+   "motion": [
+    {
+     "preset": "morph",
+     "amount": 1,
+     "speed": 1,
+     "phase": 0.3999999999999999
+    }
+   ],
+   "path": "M-80 714L-56 706L-32 702L-8 703L16 709L40 719L64 732L88 747L112 760L136 772L160 780L184 786L208 788L232 788L256 786L280 785L304 784L328 784L352 784L376 785L400 785L424 783L448 779L472 771L496 761L520 748L544 734L568 721L592 711L616 704L640 702L664 705L688 712L712 723L736 736L760 749L784 761L808 770L832 777L856 781L880 782L904 783L928 782L952 783L976 784L1000 786L1024 789L1048 790L1072 790L1096 788L1120 782V1040H-80Z",
+   "fill": {
+    "color": "#061c33",
+    "angle": 83,
+    "kind": "linear"
+   },
+   "pathTo": "M-80 788L-56 788L-32 786L-8 785L16 784L40 784L64 784L88 785L112 785L136 784L160 779L184 772L208 762L232 749L256 735L280 722L304 711L328 704L352 702L376 704L400 711L424 722L448 735L472 748L496 760L520 770L544 777L568 781L592 782L616 783L640 782L664 783L688 784L712 786L736 788L760 790L784 791L808 788L832 782L856 773L880 761L904 746L928 732L952 719L976 709L1000 703L1024 703L1048 707L1072 715L1096 726L1120 738V1040H-80Z"
+  },
+  {
+   "id": "l0044",
+   "name": "Foam 3",
+   "plane": "background",
+   "kind": "path",
+   "src": "",
+   "text": "",
+   "font": "display",
+   "x": 0.5,
+   "y": 0.5,
+   "w": 1,
+   "h": 1,
+   "rotation": 0,
+   "skewX": 0,
+   "flipX": false,
+   "flipY": false,
+   "opacity": 0.87,
+   "color": "#8ff9ed",
+   "outline": {
+    "width": 0,
+    "color": "#000000"
+   },
+   "mirror": false,
+   "visible": true,
+   "locked": false,
+   "group": "",
+   "motion": [
+    {
+     "preset": "morph",
+     "amount": 1,
+     "speed": 1,
+     "phase": 0.3999999999999999
+    }
+   ],
+   "path": "M-80 714L-56 706L-32 702L-8 703L16 709L40 719L64 732L88 747L112 760L136 772L160 780L184 786L208 788L232 788L256 786L280 785L304 784L328 784L352 784L376 785L400 785L424 783L448 779L472 771L496 761L520 748L544 734L568 721L592 711L616 704L640 702L664 705L688 712L712 723L736 736L760 749L784 761L808 770L832 777L856 781L880 782L904 783L928 782L952 783L976 784L1000 786L1024 789L1048 790L1072 790L1096 788L1120 782V1040H-80Z",
+   "stroke": 3.0100000000000002,
+   "pathTo": "M-80 788L-56 788L-32 786L-8 785L16 784L40 784L64 784L88 785L112 785L136 784L160 779L184 772L208 762L232 749L256 735L280 722L304 711L328 704L352 702L376 704L400 711L424 722L448 735L472 748L496 760L520 770L544 777L568 781L592 782L616 783L640 782L664 783L688 784L712 786L736 788L760 790L784 791L808 788L832 782L856 773L880 761L904 746L928 732L952 719L976 709L1000 703L1024 703L1048 707L1072 715L1096 726L1120 738V1040H-80Z"
+  },
+  {
+   "id": "l0045",
+   "name": "Swell 3",
+   "plane": "background",
+   "kind": "path",
+   "src": "",
+   "text": "",
+   "font": "display",
+   "x": 0.5,
+   "y": 0.515,
+   "w": 1,
+   "h": 1,
+   "rotation": 0,
+   "skewX": 0,
+   "flipX": false,
+   "flipY": false,
+   "opacity": 0.56,
+   "color": "#81e3e0",
+   "outline": {
+    "width": 0,
+    "color": "#000000"
+   },
+   "mirror": false,
+   "visible": true,
+   "locked": false,
+   "group": "",
+   "motion": [
+    {
+     "preset": "morph",
+     "amount": 1,
+     "speed": 1,
+     "phase": 0.3999999999999999
+    }
+   ],
+   "path": "M-80 714L-56 706L-32 702L-8 703L16 709L40 719L64 732L88 747L112 760L136 772L160 780L184 786L208 788L232 788L256 786L280 785L304 784L328 784L352 784L376 785L400 785L424 783L448 779L472 771L496 761L520 748L544 734L568 721L592 711L616 704L640 702L664 705L688 712L712 723L736 736L760 749L784 761L808 770L832 777L856 781L880 782L904 783L928 782L952 783L976 784L1000 786L1024 789L1048 790L1072 790L1096 788L1120 782V1040H-80Z",
+   "stroke": 1,
+   "pathTo": "M-80 788L-56 788L-32 786L-8 785L16 784L40 784L64 784L88 785L112 785L136 784L160 779L184 772L208 762L232 749L256 735L280 722L304 711L328 704L352 702L376 704L400 711L424 722L448 735L472 748L496 760L520 770L544 777L568 781L592 782L616 783L640 782L664 783L688 784L712 786L736 788L760 790L784 791L808 788L832 782L856 773L880 761L904 746L928 732L952 719L976 709L1000 703L1024 703L1048 707L1072 715L1096 726L1120 738V1040H-80Z"
+  },
+  {
+   "id": "l0046",
+   "name": "Tide 4",
+   "plane": "background",
+   "kind": "path",
+   "src": "",
+   "text": "",
+   "font": "display",
+   "x": 0.5,
+   "y": 0.5,
+   "w": 1,
+   "h": 1,
+   "rotation": 0,
+   "skewX": 0,
+   "flipX": false,
+   "flipY": false,
+   "opacity": 1,
+   "color": "#32a7ab",
+   "outline": {
+    "width": 0,
+    "color": "#000000"
+   },
+   "mirror": false,
+   "visible": true,
+   "locked": false,
+   "group": "",
+   "motion": [
+    {
+     "preset": "morph",
+     "amount": 1,
+     "speed": 1,
+     "phase": 0.26
+    }
+   ],
+   "path": "M-80 802L-56 820L-32 835L-8 846L16 854L40 857L64 857L88 854L112 850L136 847L160 844L184 843L208 842L232 841L256 839L280 835L304 828L328 817L352 804L376 790L400 775L424 763L448 754L472 750L496 753L520 761L544 774L568 789L592 806L616 821L640 834L664 844L688 849L712 851L736 851L760 849L784 847L808 846L832 846L856 847L880 848L904 848L928 845L952 840L976 830L1000 817L1024 802L1048 786L1072 771L1096 759L1120 752V1040H-80Z",
+   "fill": {
+    "color": "#052041",
+    "angle": 83,
+    "kind": "linear"
+   },
+   "pathTo": "M-80 842L-56 841L-32 840L-8 836L16 829L40 818L64 805L88 791L112 776L136 763L160 754L184 751L208 753L232 760L256 773L280 788L304 805L328 820L352 834L376 843L400 849L424 851L448 851L472 849L496 847L520 846L544 846L568 847L592 848L616 848L640 846L664 840L688 831L712 818L736 803L760 787L784 772L808 760L832 752L856 750L880 754L904 764L928 777L952 792L976 807L1000 821L1024 832L1048 839L1072 843L1096 845L1120 845V1040H-80Z"
+  },
+  {
+   "id": "l0047",
+   "name": "Foam 4",
+   "plane": "background",
+   "kind": "path",
+   "src": "",
+   "text": "",
+   "font": "display",
+   "x": 0.5,
+   "y": 0.5,
+   "w": 1,
+   "h": 1,
+   "rotation": 0,
+   "skewX": 0,
+   "flipX": false,
+   "flipY": false,
+   "opacity": 0.87,
+   "color": "#8ff9ed",
+   "outline": {
+    "width": 0,
+    "color": "#000000"
+   },
+   "mirror": false,
+   "visible": true,
+   "locked": false,
+   "group": "",
+   "motion": [
+    {
+     "preset": "morph",
+     "amount": 1,
+     "speed": 1,
+     "phase": 0.26
+    }
+   ],
+   "path": "M-80 802L-56 820L-32 835L-8 846L16 854L40 857L64 857L88 854L112 850L136 847L160 844L184 843L208 842L232 841L256 839L280 835L304 828L328 817L352 804L376 790L400 775L424 763L448 754L472 750L496 753L520 761L544 774L568 789L592 806L616 821L640 834L664 844L688 849L712 851L736 851L760 849L784 847L808 846L832 846L856 847L880 848L904 848L928 845L952 840L976 830L1000 817L1024 802L1048 786L1072 771L1096 759L1120 752V1040H-80Z",
+   "stroke": 3.68,
+   "pathTo": "M-80 842L-56 841L-32 840L-8 836L16 829L40 818L64 805L88 791L112 776L136 763L160 754L184 751L208 753L232 760L256 773L280 788L304 805L328 820L352 834L376 843L400 849L424 851L448 851L472 849L496 847L520 846L544 846L568 847L592 848L616 848L640 846L664 840L688 831L712 818L736 803L760 787L784 772L808 760L832 752L856 750L880 754L904 764L928 777L952 792L976 807L1000 821L1024 832L1048 839L1072 843L1096 845L1120 845V1040H-80Z"
+  },
+  {
+   "id": "l0048",
+   "name": "Swell 4",
+   "plane": "background",
+   "kind": "path",
+   "src": "",
+   "text": "",
+   "font": "display",
+   "x": 0.5,
+   "y": 0.515,
+   "w": 1,
+   "h": 1,
+   "rotation": 0,
+   "skewX": 0,
+   "flipX": false,
+   "flipY": false,
+   "opacity": 0.56,
+   "color": "#81e3e0",
+   "outline": {
+    "width": 0,
+    "color": "#000000"
+   },
+   "mirror": false,
+   "visible": true,
+   "locked": false,
+   "group": "",
+   "motion": [
+    {
+     "preset": "morph",
+     "amount": 1,
+     "speed": 1,
+     "phase": 0.26
+    }
+   ],
+   "path": "M-80 802L-56 820L-32 835L-8 846L16 854L40 857L64 857L88 854L112 850L136 847L160 844L184 843L208 842L232 841L256 839L280 835L304 828L328 817L352 804L376 790L400 775L424 763L448 754L472 750L496 753L520 761L544 774L568 789L592 806L616 821L640 834L664 844L688 849L712 851L736 851L760 849L784 847L808 846L832 846L856 847L880 848L904 848L928 845L952 840L976 830L1000 817L1024 802L1048 786L1072 771L1096 759L1120 752V1040H-80Z",
+   "stroke": 1,
+   "pathTo": "M-80 842L-56 841L-32 840L-8 836L16 829L40 818L64 805L88 791L112 776L136 763L160 754L184 751L208 753L232 760L256 773L280 788L304 805L328 820L352 834L376 843L400 849L424 851L448 851L472 849L496 847L520 846L544 846L568 847L592 848L616 848L640 846L664 840L688 831L712 818L736 803L760 787L784 772L808 760L832 752L856 750L880 754L904 764L928 777L952 792L976 807L1000 821L1024 832L1048 839L1072 843L1096 845L1120 845V1040H-80Z"
+  },
+  {
+   "id": "l0049",
+   "name": "Tide 5",
+   "plane": "background",
+   "kind": "path",
+   "src": "",
+   "text": "",
+   "font": "display",
+   "x": 0.5,
+   "y": 0.5,
+   "w": 1,
+   "h": 1,
+   "rotation": 0,
+   "skewX": 0,
+   "flipX": false,
+   "flipY": false,
+   "opacity": 1,
+   "color": "#145574",
+   "outline": {
+    "width": 0,
+    "color": "#000000"
+   },
+   "mirror": false,
+   "visible": true,
+   "locked": false,
+   "group": "",
+   "motion": [
+    {
+     "preset": "morph",
+     "amount": 1,
+     "speed": 1,
+     "phase": 0.8200000000000001
+    }
+   ],
+   "path": "M-80 923L-56 922L-32 921L-8 920L16 917L40 910L64 900L88 886L112 869L136 850L160 833L184 819L208 811L232 809L256 814L280 826L304 843L328 863L352 883L376 902L400 916L424 926L448 931L472 933L496 931L520 929L544 927L568 926L592 927L616 928L640 929L664 928L688 923L712 915L736 901L760 884L784 865L808 845L832 828L856 815L880 809L904 810L928 817L952 831L976 848L1000 867L1024 886L1048 901L1072 913L1096 920L1120 924V1040H-80Z",
+   "fill": {
+    "color": "#040e26",
+    "angle": 83,
+    "kind": "linear"
+   },
+   "pathTo": "M-80 811L-56 809L-32 814L-8 825L16 842L40 862L64 882L88 901L112 915L136 926L160 931L184 933L208 931L232 929L256 927L280 926L304 927L328 928L352 929L376 928L400 924L424 915L448 902L472 886L496 866L520 847L544 829L568 816L592 809L616 809L640 817L664 830L688 847L712 866L736 884L760 900L784 912L808 920L832 924L856 925L880 925L904 925L928 926L952 928L976 932L1000 935L1024 937L1048 935L1072 929L1096 918L1120 902V1040H-80Z"
+  },
+  {
+   "id": "l0050",
+   "name": "Foam 5",
+   "plane": "background",
+   "kind": "path",
+   "src": "",
+   "text": "",
+   "font": "display",
+   "x": 0.5,
+   "y": 0.5,
+   "w": 1,
+   "h": 1,
+   "rotation": 0,
+   "skewX": 0,
+   "flipX": false,
+   "flipY": false,
+   "opacity": 0.87,
+   "color": "#8ff9ed",
+   "outline": {
+    "width": 0,
+    "color": "#000000"
+   },
+   "mirror": false,
+   "visible": true,
+   "locked": false,
+   "group": "",
+   "motion": [
+    {
+     "preset": "morph",
+     "amount": 1,
+     "speed": 1,
+     "phase": 0.8200000000000001
+    }
+   ],
+   "path": "M-80 923L-56 922L-32 921L-8 920L16 917L40 910L64 900L88 886L112 869L136 850L160 833L184 819L208 811L232 809L256 814L280 826L304 843L328 863L352 883L376 902L400 916L424 926L448 931L472 933L496 931L520 929L544 927L568 926L592 927L616 928L640 929L664 928L688 923L712 915L736 901L760 884L784 865L808 845L832 828L856 815L880 809L904 810L928 817L952 831L976 848L1000 867L1024 886L1048 901L1072 913L1096 920L1120 924V1040H-80Z",
+   "stroke": 4.35,
+   "pathTo": "M-80 811L-56 809L-32 814L-8 825L16 842L40 862L64 882L88 901L112 915L136 926L160 931L184 933L208 931L232 929L256 927L280 926L304 927L328 928L352 929L376 928L400 924L424 915L448 902L472 886L496 866L520 847L544 829L568 816L592 809L616 809L640 817L664 830L688 847L712 866L736 884L760 900L784 912L808 920L832 924L856 925L880 925L904 925L928 926L952 928L976 932L1000 935L1024 937L1048 935L1072 929L1096 918L1120 902V1040H-80Z"
+  },
+  {
+   "id": "l0051",
+   "name": "Swell 5",
+   "plane": "background",
+   "kind": "path",
+   "src": "",
+   "text": "",
+   "font": "display",
+   "x": 0.5,
+   "y": 0.515,
+   "w": 1,
+   "h": 1,
+   "rotation": 0,
+   "skewX": 0,
+   "flipX": false,
+   "flipY": false,
+   "opacity": 0.56,
+   "color": "#81e3e0",
+   "outline": {
+    "width": 0,
+    "color": "#000000"
+   },
+   "mirror": false,
+   "visible": true,
+   "locked": false,
+   "group": "",
+   "motion": [
+    {
+     "preset": "morph",
+     "amount": 1,
+     "speed": 1,
+     "phase": 0.8200000000000001
+    }
+   ],
+   "path": "M-80 923L-56 922L-32 921L-8 920L16 917L40 910L64 900L88 886L112 869L136 850L160 833L184 819L208 811L232 809L256 814L280 826L304 843L328 863L352 883L376 902L400 916L424 926L448 931L472 933L496 931L520 929L544 927L568 926L592 927L616 928L640 929L664 928L688 923L712 915L736 901L760 884L784 865L808 845L832 828L856 815L880 809L904 810L928 817L952 831L976 848L1000 867L1024 886L1048 901L1072 913L1096 920L1120 924V1040H-80Z",
+   "stroke": 1,
+   "pathTo": "M-80 811L-56 809L-32 814L-8 825L16 842L40 862L64 882L88 901L112 915L136 926L160 931L184 933L208 931L232 929L256 927L280 926L304 927L328 928L352 929L376 928L400 924L424 915L448 902L472 886L496 866L520 847L544 829L568 816L592 809L616 809L640 817L664 830L688 847L712 866L736 884L760 900L784 912L808 920L832 924L856 925L880 925L904 925L928 926L952 928L976 932L1000 935L1024 937L1048 935L1072 929L1096 918L1120 902V1040H-80Z"
+  },
+  {
+   "id": "l0052",
+   "name": "Seigaiha",
+   "plane": "background",
+   "kind": "path",
+   "src": "",
+   "text": "",
+   "font": "display",
+   "x": 0.5,
+   "y": 0.5,
+   "w": 1,
+   "h": 1,
+   "rotation": 0,
+   "skewX": 0,
+   "flipX": false,
+   "flipY": false,
+   "opacity": 0.36,
+   "color": "#55d7d4",
+   "outline": {
+    "width": 0,
+    "color": "#000000"
+   },
+   "mirror": false,
+   "visible": true,
+   "locked": false,
+   "group": "",
+   "motion": [],
+   "path": "M-107 966Q-100 956.9 -93 966M-114 966Q-100 947.8 -86 966M-121 966Q-100 938.7 -79 966M-128 966Q-100 929.6 -72 966M-135 966Q-100 920.5 -65 966M-142 966Q-100 911.4 -58 966M-149 966Q-100 902.3 -51 966M-156 966Q-100 893.2 -44 966M9 966Q16 956.9 23 966M2 966Q16 947.8 30 966M-5 966Q16 938.7 37 966M-12 966Q16 929.6 44 966M-19 966Q16 920.5 51 966M-26 966Q16 911.4 58 966M-33 966Q16 902.3 65 966M-40 966Q16 893.2 72 966M125 966Q132 956.9 139 966M118 966Q132 947.8 146 966M111 966Q132 938.7 153 966M104 966Q132 929.6 160 966M97 966Q132 920.5 167 966M90 966Q132 911.4 174 966M83 966Q132 902.3 181 966M76 966Q132 893.2 188 966M241 966Q248 956.9 255 966M234 966Q248 947.8 262 966M227 966Q248 938.7 269 966M220 966Q248 929.6 276 966M213 966Q248 920.5 283 966M206 966Q248 911.4 290 966M199 966Q248 902.3 297 966M192 966Q248 893.2 304 966M357 966Q364 956.9 371 966M350 966Q364 947.8 378 966M343 966Q364 938.7 385 966M336 966Q364 929.6 392 966M329 966Q364 920.5 399 966M322 966Q364 911.4 406 966M315 966Q364 902.3 413 966M308 966Q364 893.2 420 966M473 966Q480 956.9 487 966M466 966Q480 947.8 494 966M459 966Q480 938.7 501 966M452 966Q480 929.6 508 966M445 966Q480 920.5 515 966M438 966Q480 911.4 522 966M431 966Q480 902.3 529 966M424 966Q480 893.2 536 966M589 966Q596 956.9 603 966M582 966Q596 947.8 610 966M575 966Q596 938.7 617 966M568 966Q596 929.6 624 966M561 966Q596 920.5 631 966M554 966Q596 911.4 638 966M547 966Q596 902.3 645 966M540 966Q596 893.2 652 966M705 966Q712 956.9 719 966M698 966Q712 947.8 726 966M691 966Q712 938.7 733 966M684 966Q712 929.6 740 966M677 966Q712 920.5 747 966M670 966Q712 911.4 754 966M663 966Q712 902.3 761 966M656 966Q712 893.2 768 966M821 966Q828 956.9 835 966M814 966Q828 947.8 842 966M807 966Q828 938.7 849 966M800 966Q828 929.6 856 966M793 966Q828 920.5 863 966M786 966Q828 911.4 870 966M779 966Q828 902.3 877 966M772 966Q828 893.2 884 966M937 966Q944 956.9 951 966M930 966Q944 947.8 958 966M923 966Q944 938.7 965 966M916 966Q944 929.6 972 966M909 966Q944 920.5 979 966M902 966Q944 911.4 986 966M895 966Q944 902.3 993 966M888 966Q944 893.2 1000 966M-49 1005Q-42 995.9 -35 1005M-56 1005Q-42 986.8 -28 1005M-63 1005Q-42 977.7 -21 1005M-70 1005Q-42 968.6 -14 1005M-77 1005Q-42 959.5 -7 1005M-84 1005Q-42 950.4 0 1005M-91 1005Q-42 941.3 7 1005M-98 1005Q-42 932.2 14 1005M67 1005Q74 995.9 81 1005M60 1005Q74 986.8 88 1005M53 1005Q74 977.7 95 1005M46 1005Q74 968.6 102 1005M39 1005Q74 959.5 109 1005M32 1005Q74 950.4 116 1005M25 1005Q74 941.3 123 1005M18 1005Q74 932.2 130 1005M183 1005Q190 995.9 197 1005M176 1005Q190 986.8 204 1005M169 1005Q190 977.7 211 1005M162 1005Q190 968.6 218 1005M155 1005Q190 959.5 225 1005M148 1005Q190 950.4 232 1005M141 1005Q190 941.3 239 1005M134 1005Q190 932.2 246 1005M299 1005Q306 995.9 313 1005M292 1005Q306 986.8 320 1005M285 1005Q306 977.7 327 1005M278 1005Q306 968.6 334 1005M271 1005Q306 959.5 341 1005M264 1005Q306 950.4 348 1005M257 1005Q306 941.3 355 1005M250 1005Q306 932.2 362 1005M415 1005Q422 995.9 429 1005M408 1005Q422 986.8 436 1005M401 1005Q422 977.7 443 1005M394 1005Q422 968.6 450 1005M387 1005Q422 959.5 457 1005M380 1005Q422 950.4 464 1005M373 1005Q422 941.3 471 1005M366 1005Q422 932.2 478 1005M531 1005Q538 995.9 545 1005M524 1005Q538 986.8 552 1005M517 1005Q538 977.7 559 1005M510 1005Q538 968.6 566 1005M503 1005Q538 959.5 573 1005M496 1005Q538 950.4 580 1005M489 1005Q538 941.3 587 1005M482 1005Q538 932.2 594 1005M647 1005Q654 995.9 661 1005M640 1005Q654 986.8 668 1005M633 1005Q654 977.7 675 1005M626 1005Q654 968.6 682 1005M619 1005Q654 959.5 689 1005M612 1005Q654 950.4 696 1005M605 1005Q654 941.3 703 1005M598 1005Q654 932.2 710 1005M763 1005Q770 995.9 777 1005M756 1005Q770 986.8 784 1005M749 1005Q770 977.7 791 1005M742 1005Q770 968.6 798 1005M735 1005Q770 959.5 805 1005M728 1005Q770 950.4 812 1005M721 1005Q770 941.3 819 1005M714 1005Q770 932.2 826 1005M879 1005Q886 995.9 893 1005M872 1005Q886 986.8 900 1005M865 1005Q886 977.7 907 1005M858 1005Q886 968.6 914 1005M851 1005Q886 959.5 921 1005M844 1005Q886 950.4 928 1005M837 1005Q886 941.3 935 1005M830 1005Q886 932.2 942 1005M995 1005Q1002 995.9 1009 1005M988 1005Q1002 986.8 1016 1005M981 1005Q1002 977.7 1023 1005M974 1005Q1002 968.6 1030 1005M967 1005Q1002 959.5 1037 1005M960 1005Q1002 950.4 1044 1005M953 1005Q1002 941.3 1051 1005M946 1005Q1002 932.2 1058 1005M-107 1044Q-100 1034.9 -93 1044M-114 1044Q-100 1025.8 -86 1044M-121 1044Q-100 1016.7 -79 1044M-128 1044Q-100 1007.6 -72 1044M-135 1044Q-100 998.5 -65 1044M-142 1044Q-100 989.4 -58 1044M-149 1044Q-100 980.3 -51 1044M-156 1044Q-100 971.2 -44 1044M9 1044Q16 1034.9 23 1044M2 1044Q16 1025.8 30 1044M-5 1044Q16 1016.7 37 1044M-12 1044Q16 1007.6 44 1044M-19 1044Q16 998.5 51 1044M-26 1044Q16 989.4 58 1044M-33 1044Q16 980.3 65 1044M-40 1044Q16 971.2 72 1044M125 1044Q132 1034.9 139 1044M118 1044Q132 1025.8 146 1044M111 1044Q132 1016.7 153 1044M104 1044Q132 1007.6 160 1044M97 1044Q132 998.5 167 1044M90 1044Q132 989.4 174 1044M83 1044Q132 980.3 181 1044M76 1044Q132 971.2 188 1044M241 1044Q248 1034.9 255 1044M234 1044Q248 1025.8 262 1044M227 1044Q248 1016.7 269 1044M220 1044Q248 1007.6 276 1044M213 1044Q248 998.5 283 1044M206 1044Q248 989.4 290 1044M199 1044Q248 980.3 297 1044M192 1044Q248 971.2 304 1044M357 1044Q364 1034.9 371 1044M350 1044Q364 1025.8 378 1044M343 1044Q364 1016.7 385 1044M336 1044Q364 1007.6 392 1044M329 1044Q364 998.5 399 1044M322 1044Q364 989.4 406 1044M315 1044Q364 980.3 413 1044M308 1044Q364 971.2 420 1044M473 1044Q480 1034.9 487 1044M466 1044Q480 1025.8 494 1044M459 1044Q480 1016.7 501 1044M452 1044Q480 1007.6 508 1044M445 1044Q480 998.5 515 1044M438 1044Q480 989.4 522 1044M431 1044Q480 980.3 529 1044M424 1044Q480 971.2 536 1044M589 1044Q596 1034.9 603 1044M582 1044Q596 1025.8 610 1044M575 1044Q596 1016.7 617 1044M568 1044Q596 1007.6 624 1044M561 1044Q596 998.5 631 1044M554 1044Q596 989.4 638 1044M547 1044Q596 980.3 645 1044M540 1044Q596 971.2 652 1044M705 1044Q712 1034.9 719 1044M698 1044Q712 1025.8 726 1044M691 1044Q712 1016.7 733 1044M684 1044Q712 1007.6 740 1044M677 1044Q712 998.5 747 1044M670 1044Q712 989.4 754 1044M663 1044Q712 980.3 761 1044M656 1044Q712 971.2 768 1044M821 1044Q828 1034.9 835 1044M814 1044Q828 1025.8 842 1044M807 1044Q828 1016.7 849 1044M800 1044Q828 1007.6 856 1044M793 1044Q828 998.5 863 1044M786 1044Q828 989.4 870 1044M779 1044Q828 980.3 877 1044M772 1044Q828 971.2 884 1044M937 1044Q944 1034.9 951 1044M930 1044Q944 1025.8 958 1044M923 1044Q944 1016.7 965 1044M916 1044Q944 1007.6 972 1044M909 1044Q944 998.5 979 1044M902 1044Q944 989.4 986 1044M895 1044Q944 980.3 993 1044M888 1044Q944 971.2 1000 1044",
+   "stroke": 1.1
+  }
+ ]
+}

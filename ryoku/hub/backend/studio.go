@@ -38,6 +38,7 @@ const (
 	studioAssetLimit   = 64
 	studioProjectLimit = 256 << 10
 	studioAssetSide    = 1024
+	studioStillSide    = 2048
 	studioTextLimit    = 160
 	studioPathLimit    = 16 << 10
 	studioQMLLimit     = 512 << 10
@@ -58,7 +59,7 @@ var (
 	studioAligns         = map[string]bool{"": true, "left": true, "center": true, "right": true}
 	studioFonts          = map[string]bool{"display": true, "text": true, "mono": true}
 	studioBlends         = map[string]bool{"normal": true, "screen": true, "add": true}
-	studioPresets        = map[string]bool{"spin": true, "sway": true, "pulse": true, "bob": true, "drift": true, "orbit": true, "wobble": true, "flicker": true, "blink": true, "shimmer": true, "bounce": true, "float": true}
+	studioPresets        = map[string]bool{"spin": true, "sway": true, "pulse": true, "bob": true, "drift": true, "orbit": true, "wobble": true, "flicker": true, "blink": true, "shimmer": true, "bounce": true, "float": true, "morph": true, "puppet": true}
 	studioDefaultPalette = designPalette{Ink: "#f5efe6", Accent: "#ff7a1a", Plate: "#14110f", Rim: "#3a2f27"}
 )
 
@@ -77,15 +78,23 @@ type studioProject struct {
 	Assets map[string]studioAsset `json:"assets,omitempty"`
 }
 type studioSticker struct {
-	Finish  string  `json:"finish,omitempty"`
-	Color   string  `json:"color,omitempty"`
-	Enabled bool    `json:"enabled"`
-	X       float64 `json:"x"`
-	Y       float64 `json:"y"`
-	Large   bool    `json:"large"`
-	Details bool    `json:"details"`
+	Back     bool    `json:"back,omitempty"`
+	Hidden   bool    `json:"hidden,omitempty"`
+	PinX     float64 `json:"pinX,omitempty"`
+	PinY     float64 `json:"pinY,omitempty"`
+	PinMoved bool    `json:"pinMoved,omitempty"`
+	PinSize  float64 `json:"pinSize,omitempty"`
+	PinStyle string  `json:"pinStyle,omitempty"`
+	Finish   string  `json:"finish,omitempty"`
+	Color    string  `json:"color,omitempty"`
+	Enabled  bool    `json:"enabled"`
+	X        float64 `json:"x"`
+	Y        float64 `json:"y"`
+	Large    bool    `json:"large"`
+	Details  bool    `json:"details"`
 }
 type studioCard struct {
+	Scene   studioScene    `json:"scene"`
 	Sticker studioSticker  `json:"sticker"`
 	Palette designPalette  `json:"palette"`
 	Effects []designEffect `json:"effects"`
@@ -134,6 +143,10 @@ type studioLayer struct {
 	Locked   bool           `json:"locked"`
 	Group    string         `json:"group"`
 	Motion   []studioMotion `json:"motion"`
+	// The pivot defaults to the centre. Zero explicitly anchors a part to its edge.
+	PivotX     *float64 `json:"pivotX,omitempty"`
+	PivotY     *float64 `json:"pivotY,omitempty"`
+	ParentPart string   `json:"parentPart,omitempty"`
 	// Fill runs the layer's colour into a second one; Adjust tunes and blurs it; Mask shows a
 	// picture through a library shape
 	Fill   *studioFill   `json:"fill,omitempty"`
@@ -141,13 +154,17 @@ type studioLayer struct {
 	Adjust *studioAdjust `json:"adjust,omitempty"`
 	Mask   string        `json:"mask,omitempty"`
 	// text: an installed font instead of one of Ryoku's three, and how its letters are set
-	Family  string  `json:"family,omitempty"`
-	Weight  int     `json:"weight,omitempty"`
-	Italic  bool    `json:"italic,omitempty"`
-	Align   string  `json:"align,omitempty"`
-	Spacing float64 `json:"spacing,omitempty"`
+	Family   string  `json:"family,omitempty"`
+	Weight   int     `json:"weight,omitempty"`
+	Italic   bool    `json:"italic,omitempty"`
+	Align    string  `json:"align,omitempty"`
+	Spacing  float64 `json:"spacing,omitempty"`
+	TextPath string  `json:"textPath,omitempty"`
+	// Bitmap images use nearest-neighbour sampling at any size.
+	PixelPerfect bool `json:"pixelPerfect,omitempty"`
 	// path: SVG path data in a box of 1000 by 1000, filled, or drawn as a line Stroke wide
 	Path   string  `json:"path,omitempty"`
+	PathTo string  `json:"pathTo,omitempty"`
 	Stroke float64 `json:"stroke,omitempty"`
 }
 type studioFill struct {
@@ -297,18 +314,17 @@ func studioValidate(p *studioProject, dir string) error {
 		}
 		plane.Depth = designClamp(plane.Depth)
 	}
-	switch c.Sticker.Finish {
-	case "", "foil", "prism", "orbit", "plain":
-	default:
-		return fmt.Errorf("sticker finish must be foil, prism, orbit or plain")
+	if err := validateSticker(c.Sticker); err != nil {
+		return err
 	}
-	if c.Sticker.Color != "" {
-		if err := designColor(&c.Sticker.Color); err != nil {
-			return fmt.Errorf("sticker colour: %w", err)
-		}
+	if err := validateStudioScene(c.Scene); err != nil {
+		return err
 	}
-	if c.Sticker.X < 0 || c.Sticker.X > 1 || c.Sticker.Y < 0 || c.Sticker.Y > 1 {
-		return fmt.Errorf("sticker positions must be between 0 and 1")
+	if c.Scene.LoopMS != 0 || c.Scene.Builtin != "" {
+		return errors.New("the atlas clock belongs to a shared print")
+	}
+	if c.Scene.Sticker != (studioSticker{}) {
+		return errors.New("set sticker placement on card.sticker")
 	}
 	if p.Face != "" && !studioHasQML(dir, p.Face) {
 		return fmt.Errorf("card face %q is not in this project; bring it in with studio import", p.Face)
@@ -325,7 +341,7 @@ func studioValidate(p *studioProject, dir string) error {
 		if !studioAssetPattern.MatchString(name) || !studioHasAsset(dir, name) {
 			return fmt.Errorf("unknown picture %q", name)
 		}
-		if asset.Width < 1 || asset.Height < 1 || asset.Width > studioAssetSide || asset.Height > studioAssetSide || asset.Frames < 1 || asset.Frames > mediaFrameLimit || len(asset.Durations) != asset.Frames {
+		if asset.Width < 1 || asset.Height < 1 || asset.Width > studioImportLimit(asset.Frames) || asset.Height > studioImportLimit(asset.Frames) || asset.Frames < 1 || asset.Frames > mediaFrameLimit || len(asset.Durations) != asset.Frames {
 			return fmt.Errorf("picture %q has an invalid description", name)
 		}
 		for _, ms := range asset.Durations {
@@ -351,7 +367,7 @@ func studioValidate(p *studioProject, dir string) error {
 	if p.Layers == nil {
 		p.Layers = []studioLayer{}
 	}
-	return nil
+	return studioCheckRig(p.Layers)
 }
 
 func studioValidateLayer(l *studioLayer, dir string) error {
@@ -409,6 +425,9 @@ func studioValidateLayer(l *studioLayer, dir string) error {
 			return fmt.Errorf("QML file %q is not in this project; bring it in with studio import", l.Src)
 		}
 	}
+	if l.PathTo != "" && (l.Kind != "path" || !studioMorphContour(l.PathTo) || !studioMorphContour(l.Path) || studioMorphClosed(l.Path) != studioMorphClosed(l.PathTo)) {
+		return errors.New("path and pathTo need single SVG contours, both open or both closed, up to 16 KB each")
+	}
 	if err := studioValidateStyle(l); err != nil {
 		return err
 	}
@@ -431,12 +450,20 @@ func studioValidateLayer(l *studioLayer, dir string) error {
 	if len(l.Motion) > 3 {
 		return errors.New("a layer can have at most 3 motions")
 	}
+	morph := false
 	for i := range l.Motion {
 		m := &l.Motion[i]
 		if !studioPresets[m.Preset] {
 			return fmt.Errorf("unknown motion %q", m.Preset)
 		}
 		m.Amount = studioClamp(m.Amount, 0, 2)
+		if m.Preset == "morph" {
+			if l.PathTo == "" || morph {
+				return errors.New("use morph once on a path layer with a pathTo target")
+			}
+			morph = true
+			m.Amount = designClamp(m.Amount)
+		}
 		// whole cycles per loop keep the loop seamless
 		m.Speed = studioClamp(math.Round(m.Speed), 1, 4)
 		m.Phase = designClamp(m.Phase)
@@ -453,8 +480,15 @@ func studioValidateStyle(l *studioLayer) error {
 		l.Path, l.Stroke = "", 0
 	}
 	l.Stroke = studioClamp(l.Stroke, 0, 400)
+	if l.Kind != "image" || strings.HasSuffix(l.Src, ".svg") {
+		l.PixelPerfect = false
+	}
 	if l.Kind != "text" {
+		l.TextPath = ""
 		l.Family, l.Weight, l.Italic, l.Align, l.Spacing = "", 0, false, "", 0
+	}
+	if l.TextPath != "" && !studioMorphContour(l.TextPath) {
+		return errors.New("textPath needs one SVG contour, up to 16 KB")
 	}
 	if !studioFamilyPattern.MatchString(l.Family) {
 		return errors.New("invalid font family name")
@@ -817,18 +851,23 @@ func studioFrames(id string) (string, error) {
 var errStudioNotPicture = errors.New("Pick a picture or a GIF")
 
 // studioImport passes the file through the media sandbox once, then works only on the sandbox's
-// canonical output: it plays every frame onto a full canvas, scales it to fit 1024 px, and keeps
+// canonical output: it plays every frame onto a full canvas, scales it to the Studio limit, and keeps
 // a still as PNG and an animation as lossless animated WebP, named by their content
 func studioImport(id, path string) (studioImported, error) {
 	dir, err := studioDir(id)
 	if err != nil {
 		return studioImported{}, err
 	}
-	raw, err := readOwnPicture(path)
-	if err != nil {
-		return studioImported{}, err
+	var got studioImported
+	switch strings.ToLower(filepath.Ext(path)) {
+	case ".ase", ".aseprite":
+		got, err = studioImportAse(dir, path)
+	default:
+		var raw []byte
+		if raw, err = readOwnPicture(path); err == nil {
+			got, err = studioImportBytes(dir, raw)
+		}
 	}
-	got, err := studioImportBytes(dir, raw)
 	if err != nil {
 		return got, err
 	}
@@ -886,7 +925,7 @@ func studioImportBytes(dir string, raw []byte) (studioImported, error) {
 		return out, err
 	}
 	defer os.RemoveAll(scratch)
-	w, h := studioFit(media.Width, media.Height, studioAssetSide)
+	w, h := studioFit(media.Width, media.Height, studioImportLimit(media.Frames))
 	var files []string
 	var durations []int
 	var still *image.NRGBA
@@ -956,6 +995,13 @@ func studioKeepAsset(dir string, data []byte, ext string) (string, error) {
 		return "", err
 	}
 	return name, atomicWrite(target, data, 0o600)
+}
+
+func studioImportLimit(frames int) int {
+	if frames == 1 {
+		return studioStillSide
+	}
+	return studioAssetSide
 }
 
 func studioFit(w, h, side int) (int, int) {

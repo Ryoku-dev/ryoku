@@ -1,0 +1,62 @@
+{
+ "version": 1,
+ "name": "Terminal rain",
+ "loop": 6,
+ "card": {
+  "scene": {
+   "preset": "city",
+   "night": false,
+   "amount": 0.84,
+   "wind": 0.28,
+   "zoom": 1,
+   "pitch": 0,
+   "yaw": 15,
+   "finish": "spectrum",
+   "filter": "ascii",
+   "grain": 0.2,
+   "strength": 0.35,
+   "reveal": "rise"
+  },
+  "sticker": {
+   "enabled": true,
+   "finish": "orbit",
+   "back": true,
+   "x": 0.5,
+   "y": 0.5,
+   "pinStyle": "crest"
+  },
+  "palette": {
+   "ink": "#fff4de",
+   "accent": "#90ffac",
+   "plate": "#0b121e",
+   "rim": "#90ffac"
+  },
+  "effects": [],
+  "words": {},
+  "badge": {
+   "accent": "#90ffac"
+  }
+ },
+ "planes": {
+  "background": {},
+  "frame": {},
+  "emblem": {},
+  "art0": {
+   "depth": 0,
+   "blend": "normal"
+  },
+  "art1": {
+   "depth": 0.35,
+   "blend": "normal"
+  },
+  "art2": {
+   "depth": 0.7,
+   "blend": "normal"
+  },
+  "art3": {
+   "depth": 1,
+   "blend": "normal"
+  }
+ },
+ "layers": []
+}

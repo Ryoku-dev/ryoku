@@ -1,6 +1,7 @@
 pragma ComponentBehavior: Bound
 
 import QtQuick
+import Lithic
 
 // Keep an opaque, scannable base under the foil, including on software renderers.
 Rectangle {
@@ -93,6 +94,25 @@ Rectangle {
             return 0.57 - 0.76 * Math.sin(phase * 2 * Math.PI) + h.tilt.x * 0.23 - h.tilt.y * 0.16;
         }
         fragmentShader: Qt.resolvedUrl("../../shaders/sticker.frag.qsb")
+    }
+    // An engraved tab in the decorative band above row 7. Keep the
+    // complete locator and every data cell unobstructed, even at 3 px.
+    CutRect {
+        visible: root.orbit
+        anchors.horizontalCenter: parent.horizontalCenter
+        width: 12 * root.unit
+        height: 6 * root.unit
+        cut: 1.4 * root.unit
+        fill: root.backing
+        strokeColor: root.lettering
+        strokeWidth: 1
+        RyokuMark {
+            anchors.centerIn: parent
+            width: 5 * root.unit
+            height: width
+            ink: root.lettering
+            accent: root.trim
+        }
     }
     Repeater {
         model: root.plain || root.orbit ? 0 : 4
