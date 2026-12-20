@@ -20,6 +20,41 @@ function unpin(pinned, className) {
     return (Array.isArray(pinned) ? pinned : []).filter(value => value !== className);
 }
 
+function plainId(value) {
+    return String(value ?? "").trim().replace(/\.desktop$/i, "");
+}
+
+/** Quickshell desktop ids drop one `.desktop` from the file name, so an app
+ * installed as `ai.opencode.desktop.desktop` has the id `ai.opencode.desktop`.
+ * Look up the value as given first, then toggle the suffix so both that id and
+ * a stored pin stripped to `ai.opencode` still find the entry. */
+function entryIdCandidates(value) {
+    const raw = String(value ?? "").trim();
+    if (!raw) return [];
+    if (/\.desktop$/i.test(raw)) {
+        const bare = raw.replace(/\.desktop$/i, "");
+        return bare ? [raw, bare] : [raw];
+    }
+    return [raw, raw + ".desktop"];
+}
+
+
+function findEntry(value, lookup) {
+    if (typeof lookup !== "function") return null;
+    for (const id of entryIdCandidates(value)) {
+        const entry = lookup(id);
+        if (entry) return entry;
+    }
+    return null;
+}
+
+function canonicalId(value, lookup) {
+    const raw = String(value ?? "").trim();
+    if (!raw) return "";
+    const entry = findEntry(raw, lookup);
+    return entry && entry.id ? String(entry.id) : plainId(raw).toLowerCase();
+}
+
 function resolve(pinned, activeClients) {
     const active = classes(activeClients);
     const configured = Array.isArray(pinned) ? pinned.filter(value => typeof value === "string" && value) : [];
@@ -53,4 +88,6 @@ function classOf(appId, title, titleMap) {
     return mapped || id;
 }
 
-if (typeof module !== "undefined" && module && module.exports) module.exports = { pin, unpin, resolve, dockRevealed, classOf };
+if (typeof module !== "undefined" && module && module.exports) module.exports = {
+    pin, unpin, resolve, dockRevealed, classOf, plainId, entryIdCandidates, findEntry, canonicalId
+};

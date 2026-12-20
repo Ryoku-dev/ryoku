@@ -1,6 +1,11 @@
 # Changelog: ryoku/shell/
 
 ## Unreleased
+- **Dock icons for apps whose desktop id ends in `.desktop` launch and group
+  again.** The dock stripped `.desktop` from every id before asking the desktop
+  database, so an id like `ai.opencode.desktop` (from
+  `ai.opencode.desktop.desktop`) resolved to nothing and its pinned icon did
+  nothing when no window was open. The dock now tries the id as given first.
 - Orpheus settings, quick controls, the calendar and the session menu now use the desktop language, with Spanish translations for the missing labels (#1187).
 - About counts physical CPU cores separately from hardware threads (#1186).
 - **Recovery no longer stops on Umbriel packages on a niri Void install**
