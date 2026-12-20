@@ -76,12 +76,14 @@ QtObject {
 
     // what the project's file held when this window last read or wrote it
     property string diskSum: ""
+    property string outsideSum: ""
+    property bool conflict: false
 
     signal layersChanged()
     signal saved(bool ok)
 
-    // an edit from outside (the ryoku-hub studio commands) shows here as one Undo step; work not
-    // saved yet stays, and is saved over it
+    // Outside edits become one undo step when the draft is clean.
+    // While it is dirty, only the save response can advance its base.
     property FileView watcher: FileView {
         path: root.dir === "" ? "" : root.dir + "/project.json"
         // A render uses one project revision from its first frame to its last.
@@ -96,12 +98,16 @@ QtObject {
     }
     function takeOutside(written) {
         var sum = Qt.md5(written);
-        if (!root.data || sum === root.diskSum || root.saving)
+        if (!root.data || sum === root.diskSum)
             return;
-        var first = root.diskSum === "";
-        root.diskSum = sum;
-        if (first || root.dirty || root.jobs > 0)
+        if (root.dirty || root.saving || root.jobs > 0 || root.conflict) {
+            root.outsideSum = sum;
             return;
+        }
+        if (root.diskSum === "") {
+            root.diskSum = sum;
+            return;
+        }
         var next = null;
         try {
             next = JSON.parse(written);
@@ -110,6 +116,8 @@ QtObject {
         }
         if (!root.plainObject(next) || !Array.isArray(next.layers) || !root.plainObject(next.card))
             return;
+        root.diskSum = sum;
+        root.outsideSum = "";
         next.assets = root.plainObject(next.assets) ? next.assets : {};
         root.undoStack = root.undoStack.concat([root.data]).slice(-Studio.LIMITS.undo);
         root.redoStack = [];
@@ -144,6 +152,12 @@ QtObject {
 
     function explain(lead, out, err) {
         var why = root.backendReason(out, err);
+        if (why === "busy")
+            return I18n.tr("This design is already being packed. Wait for it to finish and try again.");
+        if (why === "changed")
+            return I18n.tr("The design changed while it was being drawn. Try again with the latest version.");
+        if (why === "conflict")
+            return I18n.tr("Someone else saved this design. Your changes are still here. Save a copy or reload their version.");
         return why === "" ? lead : lead + " " + why;
     }
 
@@ -166,16 +180,20 @@ QtObject {
     function load(id, done) {
         root.error = "";
         root.jobs++;
-        Changes.run(["ryoku-hub", "studio", "load", id], function (ok, out, err) {
+        var draft = root.data;
+        Changes.run(["ryoku-hub", "studio", "load", id, "--with-base"], function (ok, out, err) {
             var parsed = null;
-            if (ok) {
+            var revision = "";
+            if (ok && draft === root.data) {
                 try {
-                    parsed = JSON.parse(out);
+                    var result = JSON.parse(out);
+                    parsed = result.project;
+                    revision = result.md5;
                 } catch (e) {
                     parsed = null;
                 }
             }
-            if (!root.plainObject(parsed) || !Array.isArray(parsed.layers)) {
+            if (!revision || !root.plainObject(parsed) || !Array.isArray(parsed.layers)) {
                 root.jobs--;
                 root.error = root.explain(I18n.tr("This project could not be opened."), out, err);
                 if (done)
@@ -185,7 +203,9 @@ QtObject {
             if (!root.plainObject(parsed.assets))
                 parsed.assets = {};
             root.autosave.stop();
-            root.diskSum = "";
+            root.diskSum = revision;
+            root.outsideSum = "";
+            root.conflict = false;
             root.previewBack = false;
             root.previewPin = false;
             root.video = null;
@@ -196,6 +216,7 @@ QtObject {
             root.redoStack = [];
             root.lastKey = "";
             root.dirty = false;
+            root.watcher.reload();
             root.layersChanged();
             // Only initial load owns an editor job. A watcher recheck after
             // saving still gates exports but must leave the assistant usable.
@@ -207,8 +228,8 @@ QtObject {
         }, { timeout: 15000 });
     }
 
-    function save() {
-        if (!root.data || root.projectId === "")
+    function save(asCopy) {
+        if (!root.data || root.projectId === "" || (root.conflict && !asCopy))
             return;
         root.autosave.stop();
         if (root.saving) {
@@ -218,23 +239,47 @@ QtObject {
         var snapshot = root.data;
         var id = root.projectId;
         root.saving = true;
+        var args = ["ryoku-hub", "studio", "save", id];
+        if (asCopy)
+            args.push("--copy");
+        else if (root.diskSum)
+            args.push("--base", root.diskSum);
         var p = root.writer.createObject(root, {
-            command: ["ryoku-hub", "studio", "save", id],
+            command: args,
             input: JSON.stringify(snapshot)
         });
         p.finished.connect(function (ok, out, err) {
             p.destroy();
             root.saving = false;
-            if (ok && id === root.projectId) {
-                try { root.diskSum = JSON.parse(out).md5 || root.diskSum; } catch (e) {}
-                root.watcher.reload();
-            }
-            if (ok && id === root.projectId && snapshot === root.data) {
-                root.dirty = false;
+            var res = null;
+            try { res = JSON.parse(out); } catch (e) {}
+            ok = !!(ok && id === root.projectId && res && res.md5 && (!asCopy || res.id));
+            if (ok) {
+                root.diskSum = res.md5;
+                root.outsideSum = "";
+                root.conflict = false;
+                if (asCopy)
+                    root.projectId = res.id;
+                root.dirty = snapshot !== root.data;
                 root.error = "";
-            }
-            if (!ok)
+                if (asCopy && res.dropped?.length && !root.dirty) {
+                    root.load(res.id, loaded => {
+                        if (loaded)
+                            root.error = I18n.tr("Some files were missing from the copy: %1").replace("%1", res.dropped.join(", "));
+                    });
+                } else if (root.dirty) {
+                    root.autosave.restart();
+                }
+                root.watcher.reload();
+            } else {
+                if (res && res.error === "conflict") {
+                    root.autosave.stop();
+                    root.outsideSum = res.md5 || root.outsideSum;
+                    root.conflict = true;
+                    root.dirty = true;
+                }
                 root.error = root.explain(I18n.tr("Your changes could not be saved."), out, err);
+            }
             var again = root.saveAgain;
             root.saveAgain = false;
             if (ok && (again || (root.dirty && root.flushWaiters.length > 0))) {
@@ -252,6 +297,10 @@ QtObject {
 
     // save now instead of after the autosave delay; done(ok) once the disk holds this state
     function flush(done) {
+        if (root.conflict) {
+            done(false);
+            return;
+        }
         if (!root.dirty && !root.saving) {
             done(true);
             return;
@@ -263,7 +312,8 @@ QtObject {
 
     function touched(layersMoved) {
         root.dirty = true;
-        root.autosave.restart();
+        if (!root.conflict)
+            root.autosave.restart();
         if (layersMoved)
             root.layersChanged();
     }
@@ -661,7 +711,10 @@ QtObject {
             }, { timeout: 15000 });
             return;
         }
-        Changes.run(["ryoku-hub", "studio", "import", id, file], function (ok, out, err) {
+        var args = ["ryoku-hub", "studio", "import", id, file];
+        if (!/\.qml$/i.test(file))
+            args.push("--file-only");
+        Changes.run(args, function (ok, out, err) {
             root.jobs--;
             var res = null;
             if (ok) {
@@ -680,6 +733,8 @@ QtObject {
                 done(null);
                 return;
             }
+            if (res.qml && res.base === root.diskSum)
+                root.diskSum = res.md5;
             var withFile = res.qml ? root.withQml(res) : root.withPicture(res);
             var base = file.replace(/^.*\//, "").replace(/\.[^.]*$/, "");
             const layout = cover && res.asset ? Studio.framePicture(at.plane, res, true) : {};

@@ -33,7 +33,8 @@ Designs
   ryoku-hub studio create [--name N] [--template T | --from-worn]
   ryoku-hub studio export-project <id> <file.ryokuproject>     save editable layers and art, without QML
   ryoku-hub studio import-project <file.ryokuproject>          open a new editable copy
-  ryoku-hub studio load|duplicate|delete <id>
+  ryoku-hub studio load <id> [--with-base]
+  ryoku-hub studio duplicate|delete <id>
   ryoku-hub studio rename <id> <name>
   ryoku-hub studio save <id> [--base md5] < project.json   refuse a changed base
   ryoku-hub studio save <id> --copy [--name N] < project.json   recover a draft with its assets

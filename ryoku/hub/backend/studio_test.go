@@ -608,3 +608,29 @@ func TestStudioRecoverMissingPictures(t *testing.T) {
 		}
 	}
 }
+
+func TestStudioLoadWithBaseAndQMLImport(t *testing.T) {
+	home := studioCLIHome(t)
+	id, dir := studioTestCreate(t, "Studio")
+	data, _ := json.MarshalIndent(studioNewProject("External"), "", "  ")
+	if err := os.WriteFile(filepath.Join(dir, "project.json"), data, 0600); err != nil {
+		t.Fatal(err)
+	}
+	var loaded struct {
+		Project studioProject
+		MD5     string
+	}
+	if err := json.Unmarshal([]byte(studioSay(t, "load", id, "--with-base")), &loaded); err != nil ||
+		loaded.MD5 != fmt.Sprintf("%x", md5.Sum(data)) || loaded.Project.Name != "External" {
+		t.Fatal("base must describe the original bytes", err)
+	}
+	path := filepath.Join(home, "Rain.qml")
+	if err := os.WriteFile(path, []byte("import QtQuick\nItem {}"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	answer, err := studioImportQML(id, path)
+	disk, _ := studioMD5(dir)
+	if err != nil || answer["base"] != loaded.MD5 || answer["md5"] != disk || disk == loaded.MD5 {
+		t.Fatal("QML import lost its revisions", answer, err)
+	}
+}

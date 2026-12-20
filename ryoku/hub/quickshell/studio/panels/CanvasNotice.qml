@@ -11,11 +11,13 @@ CutRect {
     property var canvas: null
     readonly property var broken: root.canvas && root.canvas.problems.length > 0 ? root.canvas.problems[0] : null
     readonly property var culprit: root.broken && root.broken.layer !== "" && root.project ? root.project.layer(root.broken.layer) : null
+    readonly property bool conflict: !!root.project && root.project.conflict
     readonly property string text: root.project && root.project.error !== "" ? root.project.error
+        : root.conflict ? I18n.tr("This design changed elsewhere. Save a copy or reload their version.")
         : !root.broken ? "" : (root.culprit ? I18n.tr("%1 does not load:").replace("%1", root.culprit.name) : I18n.tr("The card's own QML does not load, so Ryoku draws it:"))
             + " " + root.broken.problem
 
-    height: said.implicitHeight + 2 * LithicTokens.space.s3
+    height: said.implicitHeight + 2 * LithicTokens.space.s3 + (choices.visible ? choices.implicitHeight + choices.spacing : 0)
     part: "menu"
     shadow: "menu"
     fill: Lithic.paint("menu")
@@ -34,9 +36,30 @@ CutRect {
         elide: Text.ElideNone
         maximumLineCount: 5
     }
+    Flow {
+        id: choices
+        visible: root.conflict
+        enabled: root.conflict && !root.project.saving && !root.project.busy
+        x: said.x
+        y: said.y + said.implicitHeight + spacing
+        width: said.width
+        spacing: LithicTokens.space.s2
+        Plaque {
+            kind: "gold"
+            small: true
+            text: I18n.tr("Save mine as a copy")
+            onClicked: root.project.save(true)
+        }
+        Plaque {
+            kind: "line"
+            small: true
+            text: I18n.tr("Reload theirs")
+            onClicked: root.project.load(root.project.projectId)
+        }
+    }
     IconButton {
         id: gone
-        visible: !!root.project && root.project.error !== ""
+        visible: !root.conflict && !!root.project && root.project.error !== ""
         anchors.right: parent.right
         anchors.top: parent.top
         anchors.margins: LithicTokens.space.s1

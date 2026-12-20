@@ -570,16 +570,21 @@ func studioDecode(raw []byte, dir string) (studioProject, error) {
 }
 
 func studioLoad(id string) (studioProject, string, error) {
+	p, dir, _, err := studioLoadRevision(id)
+	return p, dir, err
+}
+
+func studioLoadRevision(id string) (studioProject, string, string, error) {
 	dir, err := studioDir(id)
 	if err != nil {
-		return studioProject{}, "", err
+		return studioProject{}, "", "", err
 	}
 	raw, err := readBoundedFile(filepath.Join(dir, "project.json"), studioProjectLimit)
 	if err != nil {
-		return studioProject{}, "", err
+		return studioProject{}, "", "", err
 	}
 	p, err := studioDecode(raw, dir)
-	return p, dir, err
+	return p, dir, fmt.Sprintf("%x", md5.Sum(raw)), err
 }
 
 func studioWrite(dir string, p studioProject) error {
@@ -927,19 +932,28 @@ func studioImportQML(id, path string) (map[string]string, error) {
 	}
 	sum := sha256.Sum256(raw)
 	version := hex.EncodeToString(sum[:4])
-	_, err = studioEdit(id, func(doc map[string]any, dir string) error {
-		if err := atomicWrite(filepath.Join(dir, "qml", name), raw, 0o600); err != nil {
-			return err
-		}
-		files, _ := doc["qml"].(map[string]any)
-		if files == nil {
-			files = map[string]any{}
-			doc["qml"] = files
-		}
-		files[name] = version
-		return nil
-	})
-	return map[string]string{"qml": name, "version": version}, err
+	dir, err := studioDir(id)
+	if err != nil {
+		return nil, err
+	}
+	lock, err := studioLock(dir)
+	if err != nil {
+		return nil, err
+	}
+	defer lock.Close()
+	p, _, base, err := studioLoadRevision(id)
+	if err != nil {
+		return nil, err
+	}
+	if err := atomicWrite(filepath.Join(dir, "qml", name), raw, 0o600); err != nil {
+		return nil, err
+	}
+	if p.QML == nil {
+		p.QML = map[string]string{}
+	}
+	p.QML[name] = version
+	digest, err := studioWriteDigest(dir, p)
+	return map[string]string{"qml": name, "version": version, "base": base, "md5": digest}, err
 }
 
 func studioImportBytes(dir string, raw []byte) (studioImported, error) {
@@ -1300,7 +1314,11 @@ func studioCommand(args []string, stdin io.Reader) (any, error) {
 		}
 		return map[string]string{"id": id, "dir": dir}, nil
 	case "load":
-		if err := need(2, "load <id>"); err != nil {
+		if len(args) == 3 && args[2] == "--with-base" {
+			p, _, digest, err := studioLoadRevision(args[1])
+			return map[string]any{"project": p, "md5": digest}, err
+		}
+		if err := need(2, "load <id> [--with-base]"); err != nil {
 			return nil, err
 		}
 		p, _, err := studioLoad(args[1])

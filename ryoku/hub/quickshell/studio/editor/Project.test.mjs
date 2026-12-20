@@ -1,0 +1,129 @@
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import test from "node:test";
+import vm from "node:vm";
+
+const source = readFileSync(new URL("Project.qml", import.meta.url), "utf8");
+const baker = readFileSync(new URL("Baker.qml", import.meta.url), "utf8");
+const notice = readFileSync(new URL("../panels/CanvasNotice.qml", import.meta.url), "utf8");
+
+function methods(file, root, names, Changes = {}) {
+    const context = vm.createContext({ root, Changes, Qt: { md5: s => "sum:" + s },
+        Studio: { LIMITS: { undo: 200 } }, I18n: { tr: s => s } });
+    for (const name of names) {
+        const body = file.match(new RegExp("^    function " + name + "\\([^]*?^    }", "m"))[0];
+        vm.runInContext(body, context);
+        root[name] = context[name];
+    }
+    return root;
+}
+
+function project() {
+    const root = {
+        projectId: "0123456789ab", data: { name: "Mine", layers: [], card: {} },
+        diskSum: "base", outsideSum: "", jobs: 0, dirty: false, conflict: false, saving: false, videoRequest: 0,
+        flushWaiters: [], undoStack: [], selected: [], error: "", layersChanged() {}, saved() {},
+        autosave: { stop() { this.running = false; }, restart() { this.running = true; } },
+        watcher: { reload() {} },
+        writer: { createObject(parent, options) {
+            root.request = options;
+            return { destroy() {}, finished: { connect(cb) { root.finish = cb; } } };
+        } }
+    };
+    const Changes = { run(args, cb) { root.loadArgs = Array.from(args); root.loaded = cb; } };
+    return methods(source, root, ["takeOutside", "plainObject", "save", "load", "loadVideo", "flush", "touched", "backendReason", "explain"], Changes);
+}
+
+const theirs = JSON.stringify({ name: "Theirs", layers: [], card: {} });
+
+test("dirty and busy drafts keep their base until a clean outside read", () => {
+    const p = project();
+    p.jobs = 1;
+    p.takeOutside(theirs);
+    assert.equal(p.diskSum, "base");
+    assert.equal(p.outsideSum, "sum:" + theirs);
+    p.jobs = 0;
+    p.takeOutside(theirs);
+    assert.equal(p.diskSum, "sum:" + theirs);
+    assert.equal(p.data.name, "Theirs");
+    assert.equal(p.undoStack[0].name, "Mine");
+    p.touched(false);
+    p.takeOutside(theirs + " ");
+    p.save();
+    assert.deepEqual(Array.from(p.request.command), ["ryoku-hub", "studio", "save", p.projectId, "--base", "sum:" + theirs]);
+    p.finish(true, '{"md5":"saved"}');
+    assert.equal(p.diskSum, "saved");
+    assert.equal(p.dirty, false);
+});
+
+test("a conflict keeps the window open until the draft is saved as a copy", () => {
+    const p = project();
+    const results = [];
+    p.touched(false);
+    p.takeOutside(theirs);
+    p.flush(ok => results.push(ok));
+    p.flush(ok => results.push(ok));
+    assert.equal(p.request.command.at(-1), "base");
+    p.finish(false, '{"error":"conflict","md5":"newer"}');
+    assert.equal(p.conflict, true);
+    assert.equal(p.outsideSum, "newer");
+    assert.equal(p.diskSum, "base");
+    assert.equal(p.data.name, "Mine");
+    assert.equal(p.dirty, true);
+    const previous = p.request;
+    p.touched(false);
+    p.flush(ok => results.push(ok));
+    p.save();
+    assert.equal(p.autosave.running, false);
+    assert.equal(p.request, previous);
+    assert.deepEqual(results, [false, false, false]);
+    assert.match(notice, /Save mine as a copy/);
+    assert.match(notice, /Reload theirs/);
+    p.save(true);
+    assert.deepEqual(Array.from(p.request.command), ["ryoku-hub", "studio", "save", p.projectId, "--copy"]);
+    assert.equal(JSON.parse(p.request.input).name, "Mine");
+    p.finish(true, '{"id":"ba9876543210","md5":"copy","dropped":[]}');
+    assert.equal(p.conflict, false);
+    assert.equal(p.projectId, "ba9876543210");
+    assert.equal(p.diskSum, "copy");
+    assert.equal(p.dirty, false);
+});
+
+test("reloading the same project takes the loaded revision, even without a watcher event", () => {
+    const p = project();
+    p.conflict = p.dirty = true;
+    p.load(p.projectId);
+    assert.equal(p.loadArgs.at(-1), "--with-base");
+    p.loaded(true, JSON.stringify({ project: JSON.parse(theirs), md5: "theirs" }));
+    assert.equal(p.data.name, "Theirs");
+    assert.equal(p.diskSum, "theirs");
+    assert.equal(p.conflict, false);
+    assert.equal(p.dirty, false);
+});
+
+test("baker and editor translate refusals into sentences", () => {
+    const p = project();
+    const b = methods(baker, { project: p }, ["explain"]);
+    for (const error of ["busy", "changed", "conflict"]) {
+        for (const host of [p, b]) {
+            const message = host.explain("", JSON.stringify({ error }), "");
+            assert.match(message, /[.!]$/);
+            assert.notEqual(message.trim(), error);
+        }
+    }
+});
+
+test("importing a picture leaves the base alone and a local QML import only advances its own base", () => {
+    for (const [file, base, expected] of [["art.gif", "base", "base"], ["Rain.qml", "base", "new"], ["Rain.qml", "outside", "base"]]) {
+        const p = project();
+        Object.assign(p, { full: () => false, homePlane: () => "art0", makeLayer: spec => spec, commit: data => { p.data = data; } });
+        const Changes = { run(args, done) {
+            assert.equal(args.includes("--file-only"), file === "art.gif");
+            done(true, JSON.stringify(file === "art.gif" ? { asset: "image.webp", frames: 3 } : { qml: file, version: "1", base, md5: "new" }));
+        } };
+        methods(source, p, ["importFile", "withFields", "withQml", "withPicture"], Changes);
+        p.importFile(file);
+        assert.equal(p.data.layers.length, 1);
+        assert.equal(p.diskSum, expected);
+    }
+});

@@ -33,15 +33,7 @@ Item {
     readonly property size thumbSize: Qt.size(315, 440)
 
     function explain(lead, out, err) {
-        var why = "";
-        try {
-            var o = JSON.parse(out);
-            why = o && o.error ? String(o.error) : "";
-        } catch (e) {
-        }
-        if (why === "")
-            why = String(err || "").trim();
-        return why === "" ? lead : lead + " " + why;
+        return root.project.explain(lead, out, err);
     }
 
     function bake() {
@@ -226,7 +218,7 @@ Item {
             }
             root.result = res;
             if (!ok || !res || !res.ok) {
-                root.stop(res && res.error ? String(res.error) : root.explain(I18n.tr("The design could not be packed."), out, err));
+                root.stop(root.explain(I18n.tr("The design could not be packed."), out, err));
                 return;
             }
             root.progress = 1;
