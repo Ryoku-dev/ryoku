@@ -1140,31 +1140,35 @@ deploy_card_studio() {
 
   piece app-card-studio "Card Studio"
   tree=$(git -C "$repo_root" rev-parse HEAD:apps/card-studio 2>/dev/null) || tree=
-  if [[ -n $tree && -f $stamp && $(<"$stamp") == "$tree" && -x $target/electron/electron && -x $launcher ]]; then
+  if [[ -n $tree && -f $stamp && $(<"$stamp") == "$tree" && -x $target/current/electron/electron && -x $launcher ]]; then
     piece_end skipped
   elif [[ -n $tree ]] && (
-    cd "$app" && npm ci --prefer-offline && npm run build || exit 1
-    mkdir -p "$HOME/.local/lib" || exit 1
-    tmp=$(mktemp -d "$target.XXXXXX") || exit 1
+    mkdir -p "$target" || exit 1
+    tmp=$(mktemp -d "$target/.stage.XXXXXX") || exit 1
     trap 'rm -rf -- "$tmp"' EXIT
-    release/stage.sh "$tmp/app" || exit 1
-    if [[ -d $target ]]; then
-      mv -T "$target" "$tmp/old" || exit 1
+    if [[ ! -d $target/$tree ]]; then
+      cd "$app" && npm ci --prefer-offline && npm run build || exit 1
+      release/stage.sh "$tmp/app" && mv -T "$tmp/app" "$target/$tree" || exit 1
     fi
-    if ! mv -T "$tmp/app" "$target"; then
-      [[ ! -d $tmp/old ]] || mv -T "$tmp/old" "$target" || trap - EXIT
-      exit 1
+    [[ -x $target/$tree/electron/electron && -x $target/$tree/bin/ryoku-card-studio ]] || exit 1
+
+    # Each process resolves its own version. Switch one symlink once the
+    # new bundle is complete and retain the last working tree for rollback.
+    current=$(readlink "$target/current" || true)
+    previous=$(readlink "$target/previous" || true)
+    if [[ -n $current && $current != "$tree" ]]; then
+      ln -s -- "$current" "$tmp/previous" && mv -Tf "$tmp/previous" "$target/previous" || exit 1
     fi
-    ln -sfnT "$target/bin/ryoku-card-studio" "$launcher" && printf '%s\n' "$tree" >"$stamp"
+    ln -s "$tree" "$tmp/current" && mv -Tf "$tmp/current" "$target/current" || exit 1
+    ln -sfnT "$target/current/bin/ryoku-card-studio" "$launcher" || exit 1
+    printf '%s\n' "$tree" >"$stamp" || exit 1
+    if [[ $previous =~ ^[0-9a-f]{40}$ && $previous != "$tree" && $previous != "$current" && $current != "$tree" ]]; then
+      rm -rf -- "${target:?}/${previous:?}"
+    fi
   ); then
     piece_end
   else
-    # Leave the previous bundle intact. Only withdraw our own link so
-    # the shell can still open the Quickshell editor after a failed build.
-    if [[ $(readlink "$launcher") == "$target/bin/ryoku-card-studio" ]]; then
-      rm -f -- "$launcher" || true
-    fi
-    say "warning: could not install Card Studio, keeping the Quickshell editor" >&2
+    say "warning: Card Studio build failed, keeping the previous install or Quickshell" >&2
     piece_end failed
   fi
 }

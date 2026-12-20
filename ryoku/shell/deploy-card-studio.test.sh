@@ -20,12 +20,13 @@ cat >"$work/tools/npm" <<'STUB'
 set -eu
 echo "$*" >>"$HOME/npm.log"
 case "$*" in
-  "ci --prefer-offline") ;;
+  "ci --prefer-offline") [[ ! -e $HOME/fail-ci ]] ;;
   "run build")
     [[ ! -e $HOME/fail ]] || exit 1
     mkdir -p dist dist-native dist-electron node_modules/electron/dist
     cp package.json dist/index.html
     touch dist-electron/main.mjs dist-electron/preload.cjs
+    if [[ -e $HOME/fail-stage ]]; then rm dist-electron/preload.cjs; fi
     cp /usr/bin/true dist-native/lithic-desktop-json
     printf '#!/bin/sh\necho "$@"\n' >node_modules/electron/dist/electron
     chmod +x node_modules/electron/dist/electron
@@ -57,7 +58,9 @@ grep -qi warning "$work/log"
 [[ ! -e $bindir/ryoku-card-studio ]]
 rm "$HOME/fail" "$HOME/npm.log"
 deploy_card_studio
-[[ $("$bindir/ryoku-card-studio" --section design) == "$target --section design" ]]
+first=$(git rev-parse HEAD:apps/card-studio)
+[[ $(readlink "$target/current") == "$first" ]]
+[[ $("$bindir/ryoku-card-studio" --section design) == "$target/$first --section design" ]]
 [[ $(cat "$state_dir/card-studio.tree") == "$(git rev-parse HEAD:apps/card-studio)" ]]
 [[ $(cat "$HOME/npm.log") == $'ci --prefer-offline\nrun build' ]]
 [[ $(cat "$project") == "keep me" ]]
@@ -66,12 +69,24 @@ deploy_card_studio
 [[ $(wc -l <"$HOME/npm.log") == 2 ]]
 echo '{"version":"2"}' >"$app/package.json"
 git -c user.name=Test -c user.email=test@example.invalid commit -qam 'New app'
-touch "$HOME/fail"
-deploy_card_studio 2>"$work/log"
-grep -qi warning "$work/log"
-[[ $(cat "$target/package.json") == '{}' && ! -x $bindir/ryoku-card-studio ]]
-rm "$HOME/fail"
+second=$(git rev-parse HEAD:apps/card-studio)
+for failure in fail-ci fail fail-stage; do
+  touch "$HOME/$failure"
+  deploy_card_studio 2>"$work/log"
+  grep -qi warning "$work/log"
+  [[ $(cat "$state_dir/card-studio.tree") == "$first" ]]
+  [[ $("$bindir/ryoku-card-studio") == "$target/$first" && ! -e $target/$second ]]
+  [[ $(cat "$project") == "keep me" ]]
+  rm "$HOME/$failure"
+done
 deploy_card_studio
-cmp "$target/dist/index.html" "$app/package.json"
-[[ -x $bindir/ryoku-card-studio && $(cat "$project") == "keep me" ]]
+cmp "$target/current/dist/index.html" "$app/package.json"
+[[ $(readlink "$target/current") == "$second" && $(readlink "$target/previous") == "$first" ]]
+[[ $("$bindir/ryoku-card-studio") == "$target/$second" ]]
+git restore --source=HEAD^ -- apps/card-studio/package.json
+git -c user.name=Test -c user.email=test@example.invalid commit -qam 'Rollback'
+touch "$HOME/fail-ci"
+deploy_card_studio
+[[ $(readlink "$target/previous") == "$second" && $(cat "$project") == "keep me" ]]
+[[ $("$bindir/ryoku-card-studio") == "$target/$first" ]]
 echo "Card Studio deploy passed"
