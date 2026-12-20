@@ -45,3 +45,10 @@ test("removing one print needs confirmation for the same active revision", () =>
     f.actions[2].done();
     assert.equal(f.actions.length, 3);
 });
+
+test("the Hub module exports every card component for packaged Settings", () => {
+    const directory = new URL("./", import.meta.url);
+    const registry = new Set(fs.readFileSync(new URL("qmldir", directory), "utf8").trim().split("\n"));
+    for (const file of fs.readdirSync(directory).filter(name => name.endsWith(".qml")))
+        assert.ok(registry.has(file.slice(0, -4) + " 1.0 " + file), file + " missing from the Hub registry");
+});

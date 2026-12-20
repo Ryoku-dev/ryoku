@@ -1,5 +1,10 @@
 CardBarcode 1.0 CardBarcode.qml
 CardSticker 1.0 CardSticker.qml
+CardPin 1.0 CardPin.qml
+CardReverse 1.0 CardReverse.qml
+SceneLens 1.0 SceneLens.qml
+SceneOverlay 1.0 SceneOverlay.qml
+VectorLoop 1.0 VectorLoop.qml
 CardEditor 1.0 CardEditor.qml
 CardFigure 1.0 CardFigure.qml
 CardStore 1.0 CardStore.qml
