@@ -1,9 +1,35 @@
 #!/usr/bin/env bash
-set -euo pipefail
+set -uo pipefail
 root="$(dirname "$(dirname "$(realpath -- "$0")")")"
-unset ELECTRON_RUN_AS_NODE __QUICKSHELL_CRASH_INFO_FD __QUICKSHELL_CRASH_DUMP_PID __QUICKSHELL_CRASH_SIGNAL
+unset RYOKU_STUDIO_CLASSIC ELECTRON_RUN_AS_NODE __QUICKSHELL_CRASH_INFO_FD __QUICKSHELL_CRASH_DUMP_PID __QUICKSHELL_CRASH_SIGNAL
 electron="$root/electron/electron"
 if [[ ! -x $electron ]]; then
   electron="$root/node_modules/electron/dist/electron"
 fi
-exec "$electron" "$root" "$@"
+
+# Keep the launcher's flock through a fallback. Bash otherwise makes
+# asynchronous children ignore INT, including the one we forward.
+started=$SECONDS
+stopping=
+env --default-signal=INT "$electron" "$root" "$@" &
+pid=$!
+# shellcheck disable=SC2329
+forward() {
+  stopping=1
+  interrupted=1
+  kill -s "$1" "$pid" 2>/dev/null
+}
+trap 'forward TERM' TERM
+trap 'forward INT' INT
+trap 'forward HUP' HUP
+while :; do
+  interrupted=
+  wait "$pid"
+  status=$?
+  [[ -n $interrupted ]] || break
+done
+if [[ -z $stopping && -n ${RYOKU_STUDIO_QML:-} ]] && command -v qs >/dev/null &&
+   (( status == 78 || (status != 0 && SECONDS - started < 10) )); then
+  exec qs -p "$RYOKU_STUDIO_QML"
+fi
+exit "$status"
