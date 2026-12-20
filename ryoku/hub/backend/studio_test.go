@@ -498,7 +498,21 @@ func TestStudioImportAnimatedGIF(t *testing.T) {
 	if err := os.WriteFile(path, raw.Bytes(), 0o600); err != nil {
 		t.Fatal(err)
 	}
+	before, _ := studioMD5(dir)
+	var entry studioImported
+	if err := json.Unmarshal([]byte(studioSay(t, "import", id, path, "--file-only")), &entry); err != nil {
+		t.Fatal(err)
+	}
+	if after, err := studioMD5(dir); err != nil || after != before || !studioHasAsset(dir, entry.Asset) {
+		t.Fatal("file-only import must leave the project alone and keep the picture", err)
+	}
+	if _, err := studioCommand([]string{"import", id, "face.qml", "--file-only"}, nil); err == nil {
+		t.Fatal("file-only accepted QML")
+	}
 	got, err := studioImport(id, path)
+	if !reflect.DeepEqual(entry, got) {
+		t.Fatalf("file-only lost the animation: %+v vs %+v", entry, got)
+	}
 	if err != nil {
 		t.Fatal(err)
 	}

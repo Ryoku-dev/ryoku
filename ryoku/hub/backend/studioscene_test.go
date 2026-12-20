@@ -1,6 +1,7 @@
 package main
 
 import (
+	"encoding/json"
 	"image"
 	"image/color"
 	"image/draw"
@@ -53,6 +54,19 @@ func TestStudioHDAndLocalLasso(t *testing.T) {
 		if _, err = studioDepth(append([]string{id, l.ID}, args...)); err == nil {
 			t.Errorf("accepted %v", args)
 		}
+	}
+	before, _ := studioMD5(dir)
+	var patch struct {
+		Layers []studioLayer
+		Assets map[string]studioAsset
+		Hide   string
+	}
+	if err := json.Unmarshal([]byte(studioSay(t, "depth", id, l.ID, "lasso", "0,0,1", "1,0,1", "0,1,1", "--patch")), &patch); err != nil {
+		t.Fatal(err)
+	}
+	if after, err := studioMD5(dir); err != nil || after != before || len(patch.Layers) != 1 || patch.Hide != l.ID ||
+		patch.Assets[patch.Layers[0].Src].Frames != 1 || !studioHasAsset(dir, patch.Layers[0].Src) {
+		t.Fatalf("invalid depth patch: %+v, %v", patch, err)
 	}
 	// No network or Python dependency for a hand drawn mask.
 	if _, err = studioDepth([]string{id, l.ID, "lasso", "0,0,1", "1,0,1", "0,1,1"}); err != nil {

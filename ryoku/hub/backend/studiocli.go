@@ -47,7 +47,7 @@ Settings and layers
   ryoku-hub studio update <id> <layer,layer|all> key=value...
   ryoku-hub studio remove <id> <layer,layer|all>
   ryoku-hub studio order <id> <layer> front|back|forward|backward
-  ryoku-hub studio import <id> <picture or .qml file>
+  ryoku-hub studio import <id> <picture or .qml file> [--file-only]   file only for pictures
   ryoku-hub studio video inspect <id> <local-video>           prepare a private preview, up to 60 seconds
   ryoku-hub studio video set <id> <poster-ms> <revision>      use this video and cover frame
   ryoku-hub studio video get <id>                             read its dimensions, sound and size
@@ -56,8 +56,8 @@ Settings and layers
   ryoku-hub studio music set <id> <start-ms> <length-ms> [revision]   attach a 5 to 60 second clip
   ryoku-hub studio music get <id>                             read a saved clip
   ryoku-hub studio music remove|cancel <id> [revision]        remove a clip or discard a preview
-  ryoku-hub studio depth install | <id> <layer> cutout|map|parallax|lasso [x,y,1 x,y,0 ...]
-  ryoku-hub studio cloud <id> <points.ply>       import up to 4096 XYZ or XYZRGB points
+  ryoku-hub studio depth install | <id> <layer> cutout|map|parallax|lasso [x,y,1 x,y,0 ...] [--patch]
+  ryoku-hub studio cloud <id> <points.ply> [--patch]   import up to 4096 XYZ or XYZRGB points
   ryoku-hub studio paste <id> --add [--plane NAME] [--mode auto|layers|picture] < pasted text
 
 Look and use
@@ -89,10 +89,11 @@ func studioCLI(args []string, stdin io.Reader) (any, error) {
 		}
 		return studioImportProject(rest[0])
 	case "cloud":
-		if len(rest) != 2 {
-			return usage("cloud <id> <points.ply>")
+		patch := len(rest) == 3 && rest[2] == "--patch"
+		if len(rest) != 2 && !patch {
+			return usage("cloud <id> <points.ply> [--patch]")
 		}
-		return studioCloud(rest[0], rest[1])
+		return studioCloud(rest[0], rest[1], patch)
 	case "depth":
 		return studioDepth(rest)
 	case "guide":

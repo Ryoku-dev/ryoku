@@ -2,6 +2,7 @@ package main
 
 import (
 	"encoding/base64"
+	"encoding/json"
 	"os"
 	"path/filepath"
 	"strings"
@@ -25,10 +26,25 @@ end_header
 
 func TestStudioCloudRoundTrip(t *testing.T) {
 	studioCLIHome(t)
-	id, _ := studioTestCreate(t, "Stars")
+	id, dir := studioTestCreate(t, "Stars")
 	path := filepath.Join(t.TempDir(), "stars.ply")
 	if err := os.WriteFile(path, []byte(cloudFixture), 0600); err != nil {
 		t.Fatal(err)
+	}
+	before, _ := studioMD5(dir)
+	var patch struct {
+		Card   studioCard
+		Points int
+		Layers []studioLayer
+		Assets map[string]studioAsset
+		Hide   string
+	}
+	if err := json.Unmarshal([]byte(studioSay(t, "cloud", id, path, "--patch")), &patch); err != nil {
+		t.Fatal(err)
+	}
+	if after, err := studioMD5(dir); err != nil || after != before || patch.Points != 2 || patch.Card.Scene.Preset != "cloud" ||
+		!patch.Card.Sticker.Enabled || !patch.Card.Sticker.Back || len(patch.Layers) != 0 || len(patch.Assets) != 0 || patch.Hide != "" {
+		t.Fatalf("invalid cloud patch: %+v, %v", patch, err)
 	}
 	if got := studioSay(t, "cloud", id, path); got != `{"points":2}` {
 		t.Fatalf("import returned %s", got)
@@ -41,7 +57,7 @@ func TestStudioCloudRoundTrip(t *testing.T) {
 		t.Fatal(err)
 	}
 	cloud := p.Card.Scene.Cloud
-	if p.Card.Scene.Preset != "cloud" || !p.Card.Sticker.Enabled || len(p.Assets) != 0 || validateSceneCloud(cloud) != nil {
+	if cloud != patch.Card.Scene.Cloud || p.Card.Scene.Preset != "cloud" || !p.Card.Sticker.Enabled || len(p.Assets) != 0 || validateSceneCloud(cloud) != nil {
 		t.Fatal("point data must travel with the scene without asset references")
 	}
 	packed, _ := base64.StdEncoding.DecodeString(cloud)
@@ -53,13 +69,13 @@ func TestStudioCloudRoundTrip(t *testing.T) {
 	if err := os.Symlink("/dev/zero", link); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := studioCloud(id, link); err == nil {
+	if _, err := studioCloud(id, link, false); err == nil {
 		t.Fatal("accepted a symlink")
 	}
 	if err := os.WriteFile(path, make([]byte, (1<<20)+1), 0600); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := studioCloud(id, path); err == nil {
+	if _, err := studioCloud(id, path, false); err == nil {
 		t.Fatal("accepted oversize input")
 	}
 	p, _, err = studioLoad(id)

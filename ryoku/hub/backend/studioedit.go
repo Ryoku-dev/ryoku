@@ -59,6 +59,12 @@ func studioLock(dir string) (*os.File, error) {
 
 // studioEdit changes one project under a lock, so two edits at once never lose one
 func studioEdit(id string, change func(doc map[string]any, dir string) error) (studioProject, error) {
+	return studioEditProject(id, false, change)
+}
+
+// Patch clients apply the same validated edit in memory, then save
+// their draft against its own base. Only a plain edit writes here.
+func studioEditProject(id string, patch bool, change func(doc map[string]any, dir string) error) (studioProject, error) {
 	dir, err := studioDir(id)
 	if err != nil {
 		return studioProject{}, err
@@ -87,6 +93,9 @@ func studioEdit(id string, change func(doc map[string]any, dir string) error) (s
 	next, err := studioDecode(raw, dir)
 	if err != nil {
 		return p, err
+	}
+	if patch {
+		return next, nil
 	}
 	return next, studioWrite(dir, next)
 }

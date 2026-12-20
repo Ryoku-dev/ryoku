@@ -869,10 +869,10 @@ func studioDelete(id string) error {
 
 var errStudioNotPicture = errors.New("Pick a picture or a GIF")
 
-// studioImport passes the file through the media sandbox once, then works only on the sandbox's
+// studioImportFile passes the file through the media sandbox once, then works only on the sandbox's
 // canonical output: it plays every frame onto a full canvas, scales it to the Studio limit, and keeps
 // a still as PNG and an animation as lossless animated WebP, named by their content
-func studioImport(id, path string) (studioImported, error) {
+func studioImportFile(id, path string) (studioImported, error) {
 	dir, err := studioDir(id)
 	if err != nil {
 		return studioImported{}, err
@@ -887,6 +887,11 @@ func studioImport(id, path string) (studioImported, error) {
 			got, err = studioImportBytes(dir, raw)
 		}
 	}
+	return got, err
+}
+
+func studioImport(id, path string) (studioImported, error) {
+	got, err := studioImportFile(id, path)
 	if err != nil {
 		return got, err
 	}
@@ -1309,14 +1314,21 @@ func studioCommand(args []string, stdin io.Reader) (any, error) {
 		}
 		return ok, studioDelete(args[1])
 	case "import":
-		if err := need(3, "import <id> <file>"); err != nil {
-			return nil, err
+		fileOnly := len(args) == 4 && args[3] == "--file-only"
+		if len(args) != 3 && !fileOnly {
+			return nil, errors.New("usage: studio import <id> <file> [--file-only]")
 		}
 		switch strings.ToLower(filepath.Ext(args[2])) {
 		case ".qml":
+			if fileOnly {
+				return nil, errStudioNotPicture
+			}
 			return studioImportQML(args[1], args[2])
 		case ".svg":
 			return nil, fmt.Errorf("an SVG goes in with: ryoku-hub studio paste %s --add < %s", args[1], args[2])
+		}
+		if fileOnly {
+			return studioImportFile(args[1], args[2])
 		}
 		return studioImport(args[1], args[2])
 	case "paste":

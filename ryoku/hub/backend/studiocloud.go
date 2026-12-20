@@ -26,7 +26,7 @@ func validateSceneCloud(data string) error {
 	return errors.New("use 1 to 4096 XYZRGB points")
 }
 
-func studioCloud(id, path string) (any, error) {
+func studioCloud(id, path string, patch bool) (any, error) {
 	if !strings.EqualFold(filepath.Ext(path), ".ply") {
 		return nil, errors.New("choose an ASCII .ply point cloud")
 	}
@@ -38,18 +38,23 @@ func studioCloud(id, path string) (any, error) {
 	if err != nil {
 		return nil, err
 	}
-	_, err = studioEdit(id, func(doc map[string]any, _ string) error {
+	fields := map[string]any{"scene": map[string]string{"preset": "cloud", "cloud": data}}
+	_, err = studioEditProject(id, patch, func(doc map[string]any, _ string) error {
 		card := doc["card"].(map[string]any)
 		scene := card["scene"].(map[string]any)
 		scene["preset"], scene["cloud"] = "cloud", data
 		sticker := card["sticker"].(map[string]any)
 		if sticker["enabled"] != true {
 			sticker["enabled"], sticker["back"] = true, true
+			fields["sticker"] = map[string]bool{"enabled": true, "back": true}
 		}
 		return nil
 	})
 	if err != nil {
 		return nil, err
+	}
+	if patch {
+		return map[string]any{"points": len(data) / 8, "card": fields, "layers": []studioLayer{}, "hide": "", "assets": map[string]studioAsset{}}, nil
 	}
 	return map[string]int{"points": len(data) / 8}, nil
 }

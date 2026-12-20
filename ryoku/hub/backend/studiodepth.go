@@ -50,6 +50,10 @@ func studioDepth(args []string) (any, error) {
 		_, err := studioDepthWorker("install", nil, nil)
 		return map[string]bool{"installed": err == nil}, err
 	}
+	patch := len(args) > 3 && args[len(args)-1] == "--patch"
+	if patch {
+		args = args[:len(args)-1]
+	}
 	if len(args) < 3 || len(args) > 515 || (len(args) > 35 && args[2] != "lasso") || !slices.Contains([]string{"cutout", "map", "parallax", "lasso"}, args[2]) {
 		return nil, errors.New("usage: ryoku-hub studio depth install | <id> <layer> cutout|map|parallax|lasso [x,y,1 x,y,0 ...]")
 	}
@@ -125,7 +129,9 @@ func studioDepth(args []string) (any, error) {
 		return nil, err
 	}
 	next := "l" + made[:4]
-	_, err = studioEdit(id, func(doc map[string]any, _ string) error {
+	var additions []any
+	pictures := map[string]studioAsset{got.Asset: got.studioAsset}
+	_, err = studioEditProject(id, patch, func(doc map[string]any, _ string) error {
 		layers, _ := doc["layers"].([]any)
 		i := studioIndex(layers, layer)
 		if i < 0 || studioIndex(layers, next) >= 0 {
@@ -135,14 +141,13 @@ func studioDepth(args []string) (any, error) {
 		if src["src"] != old.Src || src["plane"] != old.Plane || src["locked"] == true {
 			return errors.New("the picture changed during depth extraction")
 		}
-		pictures := map[string]studioAsset{got.Asset: got.studioAsset}
 		top := maps.Clone(src)
 		top["id"], top["src"], top["name"], top["visible"] = next, got.Asset, "Subject", true
 		if mode == "map" {
 			top["name"] = "Depth map"
 		}
 		src["visible"] = false
-		additions := []any{top}
+		additions = []any{top}
 		if mode == "parallax" {
 			pictures[back.Asset] = back.studioAsset
 			far := maps.Clone(src)
@@ -183,6 +188,9 @@ func studioDepth(args []string) (any, error) {
 	})
 	if err != nil {
 		return nil, err
+	}
+	if patch {
+		return map[string]any{"layers": additions, "hide": layer, "assets": pictures}, nil
 	}
 	return map[string]string{"layer": next, "asset": got.Asset, "original": layer}, nil
 }
