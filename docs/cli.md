@@ -208,7 +208,7 @@ Hub flow because they change the machine.
 
 ### `ryoku apps list [--json]`
 
-Reports Ryoku's own apps: Ryotunes, Ryoport, Ryoni (pacman), Ryofiles (experimental), Prowl, RyoManager and Ryostore. Each row
+Reports Ryoku's own apps: Ryotunes, Ryoport, Ryoni (pacman), Hikari, Ryofiles (experimental), Prowl, RyoManager and Ryostore. Each row
 carries the installed version, the newest one this box can take, whether that
 is an update, the installed size, whether the app may be removed on its own,
 its lane and its channel. It never changes the system. `--json` prints
@@ -217,10 +217,10 @@ its lane and its channel. It never changes the system. `--json` prints
 `removable`, `builtin`, `desktop_id`, `lane`, `channel` and `checkout`. Empty
 values are left out.
 
-`lane` is `apprelease` for Ryotunes, Ryoport and Ryoni on Arch and CachyOS, which
+`lane` is `apprelease` for Ryotunes, Ryoport, Ryoni and Hikari on Arch and CachyOS, which
 install the verified package from the app's GitHub release, and `repo` for
 everything Ryoku's own repository serves (every app on Fedora and Void).
-`channel` is `prerelease` for those three on the unstable channel, where they
+`channel` is `prerelease` for those four on the unstable channel, where they
 follow each app's `unstable-dev` branch. The native Fedora and Void packages
 follow the system repository. RyoManager and Ryostore are built in: they
 update with Ryoku and cannot be removed.
@@ -229,7 +229,9 @@ When `checkout` is true, an older desktop package still owns the Ryoport
 commands. The Hub can run
 `ryoku apps checkout [--stdin-cancel] install|update|remove ryoport`
 as the signed-in user. The command checks package ownership again before
-changing the account. After installing a standalone package,
+changing the account. Turning a checkout install off or on records the same
+choice as any other install (`ryoku-host apps ryoku on|off ryoport`), then
+`ryoku apps apply ryoport` hides or restores its launcher. After installing a standalone package,
 `ryoku apps reconcile ryotunes` or `ryoku apps reconcile ryoport` checks
 the new binary and launcher before it retires recognized legacy files.
 
@@ -401,7 +403,7 @@ themselves so the kept authentication belongs to their process:
   on, its compositor variants, gpk, polkit or the package manager is refused
   with exit 3.
 - `apps ryoku <install|update|remove> <app-id>` does the same for one app of
-  the catalogue `ryoku apps list` reports. Ryotunes, Ryoport and Ryoni install and
+  the catalogue `ryoku apps list` reports. Ryotunes, Ryoport, Ryoni and Hikari install and
   update through the verified GitHub release lane on Arch and CachyOS; every
   other case is a gpk install, upgrade or remove. RyoManager and Ryostore are built in and refused (exit 3).
   The release line is read from the calling account (`PKEXEC_UID`).

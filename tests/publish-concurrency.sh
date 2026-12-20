@@ -35,6 +35,11 @@ check '[{"status":"pending","head_branch":"unstable-dev"}]' 'stable'
 check '[{"status":"queued","head_branch":"v2.0.0"}]' 'testing'
 check '[{"status":"pending","head_branch":"v2.0.0"},{"status":"waiting","head_branch":"unstable-dev"}]' ''
 
+# The refresh covers every independently released app, Hikari included.
+pick '[]' >/dev/null
+apps=$(jq -r '.[0].apps' <<<"$(sed -n 's/^include=//p' "$work/out")")
+[[ " $apps " == *" hikari "* ]] || { echo "FAIL: the app refresh leaves out hikari: $apps" >&2; exit 1; }
+
 # Run the gate against a fake gh: one finished check from workflow $2, gated
 # as a tag ($1 tag) or branch push. A tag run feeds the stable publishes.
 printf '#!/usr/bin/env bash\ncase "$*" in *check-runs*) cat "$FAKE_RUNS" ;; *) echo "$FAKE_WF" ;; esac\n' >"$work/bin/gh"

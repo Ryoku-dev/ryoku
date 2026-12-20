@@ -156,7 +156,7 @@ How a sync merges and how to resolve a conflicted one is in the port's
 
 ### Independent apps by edition
 
-Five apps have their own repositories, each with the same two branches:
+Six apps have their own repositories, each with the same two branches:
 
 | App | Repository | How it reaches a box |
 |---|---|---|
@@ -164,6 +164,7 @@ Five apps have their own repositories, each with the same two branches:
 | Ryotunes | `Ryoku-dev/ryotunes` | an optional package |
 | Ryoport | `Ryoku-dev/ryoport` | an optional package |
 | Ryoni | `Ryoku-dev/ryoni` | an optional package on Arch and CachyOS |
+| Hikari | `Ryoku-dev/hikari` | an optional package, never installed by default |
 | Ryostore | `Ryoku-dev/ryostore-app` | built in: pinned in `release/packages/ryoku-desktop/ryostore-source.sh`, then updates itself |
 
 A push to an app's `main` publishes a stable release, and Ryoku's stable
@@ -181,7 +182,7 @@ releases: Ryostore reads the one that matches the machine's channel. See
 [store.md](store.md#catalogue-boundaries).
 
 Arch and CachyOS import the official prebuilt packages of RyoManager, Ryotunes,
-Ryoport and Ryoni into both mutable `[ryoku]` channels. Void and Fedora build
+Ryoport, Ryoni and Hikari into both mutable `[ryoku]` channels. Void and Fedora build
 RyoManager, Ryotunes and Ryoport from the same releases in their signed native
 repositories, so XBPS and DNF update them with the rest of the Ryoku package
 set. Both channels build Ryotunes 2 from the release's tag commit and refuse a
@@ -228,7 +229,7 @@ On Arch and CachyOS
   unavailable rather than being called up to date.
 - The release client trusts only each app's `ryoku-dev` release path. Ryotunes
   retains its epoch-1 package identity; Ryoport uses `ryoport <version>-1`
-  without an epoch.
+  without an epoch, as does Hikari with `hikari <version>-1`.
 - When an older desktop package owns the Ryoport commands on a testing
   checkout, the Hub installs the verified release for that account in
   `~/.local/share/ryoku/ryoport-release`. The commands in `~/.local/bin`
@@ -239,7 +240,7 @@ On Arch and CachyOS
   recognized Ryoku copies. Use `ryoku doctor --check` to preview repairs.
 - The hourly workflow runs from the default branch. Stable uses the
   importer from `main`; testing checks out `unstable-dev`. Each refreshes
-  Ryotunes, RyoManager, Ryoport and Ryoni in sequence under its channel's
+  Ryotunes, RyoManager, Ryoport, Ryoni and Hikari in sequence under its channel's
   database lock. Each package keeps its upstream bytes and receives a Ryoku
   signature. Frozen release snapshots stay unchanged.
 - The Hub and Ryostore use `ryoku-host apps ryoku install|update <app>`
@@ -677,14 +678,14 @@ moves them together:
 |---|---|
 | `Ryoku-dev/ryoku` | the newest `unstable-dev` commit that passed the Testing gate |
 | an app imported under `apps/` | the split of `apps/<name>` at that commit, pushed by the mirror job |
-| `ryomanager`, `ryoni`, `ryoport`, `ryotunes` in their own repositories | the newest prerelease built from its `unstable-dev`, which is what testing runs |
+| `hikari`, `ryomanager`, `ryoni`, `ryoport`, `ryotunes` in their own repositories | the newest prerelease built from its `unstable-dev`, which is what testing runs |
 | `oni-helper` in its own repository | its `unstable-dev` |
 | `Ryoku-dev/ryostore-app` | the revision `release/packages/ryoku-desktop/ryostore-source.sh` pins |
 | `Ryoku-dev/ryofiles`, `ryoku-hyprdrive`, `ryoku-hub-companion`, `ryoku-telemetry` | its `unstable-dev`; a missing `main` is created |
 
 1. Dispatch the train with `dry_run` on, the default. It changes nothing. It
    checks that each `main` is an ancestor of where it moves, that each of the
-   four apps above has a prerelease from its `unstable-dev`, that the Store pin
+   five apps above has a prerelease from its `unstable-dev`, that the Store pin
    is on the Store app's `unstable-dev` (`bin/ryoku-ryostore-pin`) and has its
    `ryostore-<sha>` release, and that the tag `v<VERSION>` does not exist yet,
    then writes the plan and every result to the run summary.

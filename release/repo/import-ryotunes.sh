@@ -2,14 +2,14 @@
 # Import one independently released Ryoku app package, verify its release
 # checksum and pacman identity, and preserve the official package bytes.
 #
-# RYOKU_APP selects ryotunes (default), ryoport, ryomanager or ryoni. Only Ryotunes
-# carries an epoch (1). Asset filenames are epochless for all of them.
+# RYOKU_APP selects ryotunes (default), ryoport, ryomanager, ryoni or hikari. Only
+# Ryotunes carries an epoch (1). Asset filenames are epochless for all of them.
 #
 # usage:
 #   RYOKU_APP=ryoport import-ryotunes.sh <OUT_DIR>
 #
 # env:
-#   RYOKU_APP                 ryotunes (default), ryoport, ryomanager or ryoni
+#   RYOKU_APP                 ryotunes (default), ryoport, ryomanager, ryoni or hikari
 #   RYOKU_CHANNEL             testing or unstable-dev for unstable-dev builds,
 #                             anything else for releases from main
 #   RYOKU_REPO_KEY            optional signing key
@@ -28,6 +28,7 @@ case "$APP" in
   ryoport) REPO=${RYOKU_RYOPORT_REPO:-ryoku-dev/ryoport}; WANT_EPOCH= ;;
   ryomanager) REPO=${RYOKU_RYOMANAGER_REPO:-ryoku-dev/ryomanager}; WANT_EPOCH= ;;
   ryoni) REPO=${RYOKU_RYONI_REPO:-ryoku-dev/ryoni}; WANT_EPOCH= ;;
+  hikari) REPO=${RYOKU_HIKARI_REPO:-ryoku-dev/hikari}; WANT_EPOCH= ;;
   *) printf 'import-app: error: unsupported app %s\n' "$APP" >&2; exit 1 ;;
 esac
 API=${RYOKU_GITHUB_API:-https://api.github.com}
@@ -40,7 +41,7 @@ die() { printf 'import-app: error: %s\n' "$*" >&2; exit 1; }
 
 RESOLVE_ONLY=${RYOKU_IMPORT_RESOLVE_ONLY:-}
 OUT_DIR=${1:-}
-[[ -n $OUT_DIR || -n $RESOLVE_ONLY ]] || die "usage: RYOKU_APP=<ryotunes|ryoport|ryomanager|ryoni> import-ryotunes.sh <OUT_DIR>"
+[[ -n $OUT_DIR || -n $RESOLVE_ONLY ]] || die "usage: RYOKU_APP=<ryotunes|ryoport|ryomanager|ryoni|hikari> import-ryotunes.sh <OUT_DIR>"
 
 for tool in curl jq bsdtar sha256sum; do
   command -v "$tool" >/dev/null 2>&1 || die "$tool not found (need curl, jq, bsdtar, sha256sum)"

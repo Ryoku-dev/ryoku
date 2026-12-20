@@ -199,7 +199,7 @@ done
 # Import after mirror adoption: verified official bytes must not be replaced by
 # a cached distro build. The shared importer verifies checksum/identity/epoch
 # and re-signs the unchanged package; the scheduled refresh uses it too.
-for app in ryotunes ryoport ryomanager ryoni; do
+for app in ryotunes ryoport ryomanager ryoni hikari; do
   log "Importing $app from its GitHub release channel"
   RYOKU_APP=$app RYOKU_REPO_KEY="$KEY_ID" \
     "$SCRIPT_DIR/import-ryotunes.sh" "$ARCH_DIR" >/dev/null \

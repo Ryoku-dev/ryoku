@@ -21,7 +21,7 @@ set -euo pipefail
 
 owner=Ryoku-dev
 desktop=$owner/ryoku
-apps=(oni-helper ryomanager ryoni ryoport ryotunes)
+apps=(hikari oni-helper ryomanager ryoni ryoport ryotunes)
 plain=(ryofiles ryoku-hyprdrive ryoku-hub-companion ryoku-telemetry)
 store=$owner/ryostore-app
 root=$(git rev-parse --show-toplevel)
@@ -115,7 +115,7 @@ preflight() {
       expected=$tip
       how="fast-forward to its unstable-dev"
       case $app in
-        ryomanager|ryoni|ryoport|ryotunes)
+        hikari|ryomanager|ryoni|ryoport|ryotunes)
           # What testing runs: the newest prerelease. A tip whose build failed
           # has none, and its main build would fail the same way.
           # Exit 3 means none is published; anything else is a failed lookup.
@@ -138,7 +138,7 @@ preflight() {
       moves+=("1|ref|$repo|$expected")
     fi
     case $app in
-      ryomanager|ryoni|ryoport|ryotunes) how+="; wait for its stable release"; moves+=("2|release|$repo|$expected") ;;
+      hikari|ryomanager|ryoni|ryoport|ryotunes) how+="; wait for its stable release"; moves+=("2|release|$repo|$expected") ;;
     esac
     check "$repo" "$now" "$expected" "$how" "$problem"
   done
