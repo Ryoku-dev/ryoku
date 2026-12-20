@@ -1,6 +1,7 @@
 pragma ComponentBehavior: Bound
 
 import QtQuick
+import Ryoku.Ui.Singletons
 import QtQuick.Shapes
 import Ryoku.Ui
 import "../../kit" as K
@@ -139,19 +140,19 @@ Item {
 
         P.PageHead {
             width: parent.width
-            title: "Bar"
-            description: "Shape the bar and choose when it stays in view."
+            title: I18n.tr("Bar")
+            description: I18n.tr("Shape the bar and choose when it stays in view.")
         }
 
         SettingCard {
             width: parent.width
-            title: "BAR SHAPE"
+            title: I18n.tr("BAR SHAPE")
             collapsible: false
 
             SettingRow {
                 width: parent.width
-                label: "Shape"
-                desc: "Choose how the bar spans the top edge."
+                label: I18n.tr("Shape")
+                desc: I18n.tr("Choose how the bar spans the top edge.")
                 block: true
 
                 Flow {
@@ -162,9 +163,9 @@ Item {
 
                     Repeater {
                         model: [
-                            { value: "islands", label: "Islands" },
-                            { value: "fused", label: "Fused" },
-                            { value: "full", label: "Full" }
+                            { value: "islands", label: I18n.tr("Islands") },
+                            { value: "fused", label: I18n.tr("Fused") },
+                            { value: "full", label: I18n.tr("Full") }
                         ]
 
                         delegate: K.Tile {
@@ -183,8 +184,8 @@ Item {
 
             SettingRow {
                 width: parent.width
-                label: "Form"
-                desc: "Choose a liquid edge, or crisp corners with a block wave."
+                label: I18n.tr("Form")
+                desc: I18n.tr("Choose a liquid edge, or crisp corners with a block wave.")
                 block: true
                 divider: true
 
@@ -196,8 +197,8 @@ Item {
 
                     Repeater {
                         model: [
-                            { value: "liquid", label: "Liquid" },
-                            { value: "square", label: "Square" }
+                            { value: "liquid", label: I18n.tr("Liquid") },
+                            { value: "square", label: I18n.tr("Square") }
                         ]
 
                         delegate: K.Tile {
@@ -217,13 +218,13 @@ Item {
 
         SettingCard {
             width: parent.width
-            title: "APPEARANCE"
+            title: I18n.tr("APPEARANCE")
             collapsible: false
 
             SettingRow {
                 width: parent.width
-                label: "Size"
-                desc: "Scale the bar and its modules together."
+                label: I18n.tr("Size")
+                desc: I18n.tr("Scale the bar and its modules together.")
                 value: String(Math.round(S.Prefs.scale * 100))
                 unit: "%"
                 controlWidth: Math.min(250, width * 0.42)
@@ -241,8 +242,8 @@ Item {
 
             SettingRow {
                 width: parent.width
-                label: "Opacity"
-                desc: "Let the wallpaper show through the bar."
+                label: I18n.tr("Opacity")
+                desc: I18n.tr("Let the wallpaper show through the bar.")
                 value: String(Math.round(S.Prefs.opacity * 100))
                 unit: "%"
                 controlWidth: Math.min(250, width * 0.42)
@@ -261,8 +262,8 @@ Item {
 
             SettingRow {
                 width: parent.width
-                label: "Outline"
-                desc: "Trace the bar's edge with a subtle rim."
+                label: I18n.tr("Outline")
+                desc: I18n.tr("Trace the bar's edge with a subtle rim.")
                 controlWidth: 54
                 divider: true
 
@@ -276,21 +277,21 @@ Item {
 
         SettingCard {
             width: parent.width
-            title: "VISIBILITY"
+            title: I18n.tr("VISIBILITY")
             collapsible: false
 
             SettingRow {
                 width: parent.width
-                label: "Auto-hide"
-                desc: "Choose when the bar leaves the screen."
+                label: I18n.tr("Auto-hide")
+                desc: I18n.tr("Choose when the bar leaves the screen.")
                 block: true
 
                 K.Segmented {
                     anchors.fill: parent
                     model: [
-                        { value: "off", label: "Off", icon: "visibility" },
-                        { value: "smart", label: "With windows", icon: "web_asset" },
-                        { value: "always", label: "Always", icon: "visibility_off" }
+                        { value: "off", label: I18n.tr("Off"), icon: "visibility" },
+                        { value: "smart", label: I18n.tr("With windows"), icon: "web_asset" },
+                        { value: "always", label: I18n.tr("Always"), icon: "visibility_off" }
                     ]
                     value: S.Prefs.autoHide
                     onPicked: value => S.Prefs.set("autoHide", value)
@@ -299,8 +300,8 @@ Item {
 
             SettingRow {
                 width: parent.width
-                label: "Peek on hover"
-                desc: "Open the voice page after a short pause."
+                label: I18n.tr("Peek on hover")
+                desc: I18n.tr("Open the voice page after a short pause.")
                 controlWidth: 54
                 divider: true
 
@@ -313,8 +314,8 @@ Item {
 
             SettingRow {
                 width: parent.width
-                label: "Switch pages on hover"
-                desc: "Move to another module while a page is open."
+                label: I18n.tr("Switch pages on hover")
+                desc: I18n.tr("Move to another module while a page is open.")
                 controlWidth: 54
                 divider: true
 
@@ -327,8 +328,8 @@ Item {
 
             SettingRow {
                 width: parent.width
-                label: "Show recording in the bar"
-                desc: "Mark a screen recording beside the bar. Off shows Ryoku's floating recording pill."
+                label: I18n.tr("Show recording in the bar")
+                desc: I18n.tr("Mark a screen recording beside the bar. Off shows Ryoku's floating recording pill.")
                 controlWidth: 54
                 divider: true
 

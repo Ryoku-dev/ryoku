@@ -1,6 +1,7 @@
 pragma ComponentBehavior: Bound
 
 import QtQuick
+import Ryoku.Ui.Singletons
 import Quickshell.Bluetooth
 import shell.services
 import "../../kit" as K
@@ -18,7 +19,7 @@ Item {
 
     readonly property var adapter: Bluetooth.defaultAdapter
     readonly property bool wifiConnected: Network.wifiPresent && Network.wifiRadio
-        && Network.wifiConnectivity === "Connected"
+        && Network.wifiConnectivity === I18n.tr("Connected")
     readonly property var bluetoothDevice: {
         if (!adapter || !adapter.enabled)
             return null;
@@ -31,14 +32,14 @@ Item {
         return null;
     }
     readonly property string wifiSubtitle: {
-        if (!Network.wifiPresent) return "Unavailable";
-        if (!Network.wifiRadio) return "Off";
-        return wifiConnected ? (Network.activeSsid || "Connected") : "Not connected";
+        if (!Network.wifiPresent) return I18n.tr("Unavailable");
+        if (!Network.wifiRadio) return I18n.tr("Off");
+        return wifiConnected ? (Network.activeSsid || I18n.tr("Connected")) : I18n.tr("Not connected");
     }
     readonly property string bluetoothSubtitle: {
-        if (!adapter) return "Unavailable";
-        if (!adapter.enabled) return "Off";
-        return bluetoothDevice ? BtLink.label(bluetoothDevice) : "Not connected";
+        if (!adapter) return I18n.tr("Unavailable");
+        if (!adapter.enabled) return I18n.tr("Off");
+        return bluetoothDevice ? BtLink.label(bluetoothDevice) : I18n.tr("Not connected");
     }
     readonly property var sinkAudio: Audio.sink && Audio.sink.audio ? Audio.sink.audio : null
     readonly property real volume: sinkAudio ? sinkAudio.volume : 0
@@ -62,10 +63,10 @@ Item {
         ? Devices.backlightPct / 100 : ddcLevel >= 0 ? ddcLevel / 100 : 0.5
     readonly property var profileOptions: (PowerProfiles.profiles || []).map(function(name) {
         if (name === "power-saver")
-            return { value: name, label: "Saver", icon: "battery_saver" };
+            return { value: name, label: I18n.tr("Saver"), icon: "battery_saver" };
         if (name === "performance")
-            return { value: name, label: "Performance", icon: "bolt" };
-        return { value: name, label: "Balanced", icon: "balance" };
+            return { value: name, label: I18n.tr("Performance"), icon: "bolt" };
+        return { value: name, label: I18n.tr("Balanced"), icon: "balance" };
     })
 
     function setVolume(value) {
@@ -370,7 +371,7 @@ Item {
             spacing: K.Style.s2
 
             K.Label {
-                text: "Connect"
+                text: I18n.tr("Connect")
                 role: "micro"
             }
 
@@ -403,28 +404,28 @@ Item {
                 QuickToggle {
                     width: (parent.width - K.Style.s2 * 3) / 4
                     icon: "do_not_disturb_on"
-                    label: "DND"
+                    label: I18n.tr("DND")
                     active: Toggles.dnd
                     onToggled: Toggles.toggleDnd()
                 }
                 QuickToggle {
                     width: (parent.width - K.Style.s2 * 3) / 4
                     icon: "nightlight"
-                    label: "Night light"
+                    label: I18n.tr("Night light")
                     active: Toggles.nightOn
                     onToggled: Toggles.toggleNight()
                 }
                 QuickToggle {
                     width: (parent.width - K.Style.s2 * 3) / 4
                     icon: "coffee"
-                    label: "Awake"
+                    label: I18n.tr("Awake")
                     active: Toggles.keepAwake
                     onToggled: Toggles.toggleCaffeine()
                 }
                 QuickToggle {
                     width: (parent.width - K.Style.s2 * 3) / 4
                     icon: Toggles.micMuted ? "mic_off" : "mic"
-                    label: "Mic"
+                    label: I18n.tr("Mic")
                     active: Toggles.micMuted
                     available: Audio.source !== null
                     onToggled: Toggles.toggleMic()
@@ -437,14 +438,14 @@ Item {
             spacing: K.Style.s2
 
             K.Label {
-                text: "Levels"
+                text: I18n.tr("Levels")
                 role: "micro"
             }
 
             LevelRow {
                 width: parent.width
                 icon: page.volumeMuted || page.volume <= 0 ? "volume_off" : "volume_up"
-                label: "Volume"
+                label: I18n.tr("Volume")
                 value: page.volume
                 muted: page.volumeMuted
                 toggleEnabled: true
@@ -458,7 +459,7 @@ Item {
                 visible: page.brightnessAvailable
                 width: parent.width
                 icon: "light_mode"
-                label: "Brightness"
+                label: I18n.tr("Brightness")
                 value: page.brightnessValue
                 available: page.brightnessReady
                 onAdjusted: value => page.setBrightness(value)
@@ -472,7 +473,7 @@ Item {
             spacing: K.Style.s2
 
             K.Label {
-                text: "Power"
+                text: I18n.tr("Power")
                 role: "micro"
             }
 
@@ -502,7 +503,7 @@ Item {
                 }
                 K.Label {
                     width: parent.width
-                    text: "Up " + Session.uptimeText
+                    text: I18n.tr("Up %1").arg(Session.uptimeText)
                     role: "caption"
                     tone: "muted"
                     numeric: true

@@ -1,6 +1,7 @@
 pragma ComponentBehavior: Bound
 
 import QtQuick
+import Ryoku.Ui.Singletons
 import Quickshell
 import shell.services as Ryoku
 import shell.barkit as Pill
@@ -114,8 +115,8 @@ Item {
 
     function eventTime(event) {
         if (!event || !event.time)
-            return "All day";
-        return event.endTime ? event.time + " to " + event.endTime : event.time;
+            return I18n.tr("All day");
+        return event.endTime ? I18n.tr("%1 to %2").arg(event.time).arg(event.endTime) : event.time;
     }
 
     function temperature(value, fallback) {
@@ -204,7 +205,7 @@ Item {
                         }
                         K.Button {
                             visible: !root.viewingTodayMonth
-                            text: "Today"
+                            text: I18n.tr("Today")
                             onClicked: root.returnToToday()
                         }
                         K.IconButton {
@@ -360,7 +361,7 @@ Item {
                                 anchors.left: parent.left
                                 anchors.verticalCenter: parent.verticalCenter
                                 width: K.Style.s7 + K.Style.s5
-                                text: "All day"
+                                text: I18n.tr("All day")
                                 role: "caption"
                                 tone: "muted"
                                 numeric: true
@@ -370,7 +371,7 @@ Item {
                                 anchors.leftMargin: K.Style.s7 + K.Style.s5
                                 anchors.right: parent.right
                                 anchors.verticalCenter: parent.verticalCenter
-                                text: String(holidayRow.modelData.name || "Holiday")
+                                text: String(holidayRow.modelData.name || I18n.tr("Holiday"))
                                 role: "body"
                                 elide: Text.ElideRight
                             }
@@ -444,14 +445,14 @@ Item {
                                 && root.selectedEvents.length === 0
                             anchors.left: parent.left
                             anchors.verticalCenter: parent.verticalCenter
-                            text: "Nothing on this day"
+                            text: I18n.tr("Nothing on this day")
                             role: "body"
                             tone: "variant"
                         }
 
                         K.Button {
                             anchors.right: parent.right
-                            text: "Add event"
+                            text: I18n.tr("Add event")
                             variant: "outline"
                             onClicked: root.addingEvent = true
                         }
@@ -461,7 +462,7 @@ Item {
                         id: eventInput
                         visible: root.addingEvent
                         width: parent.width
-                        placeholder: "Time and event"
+                        placeholder: I18n.tr("Time and event")
                         onAccepted: raw => {
                             if (Ryoku.Events.addEntry(root.selectedKey, raw)) {
                                 eventInput.text = "";

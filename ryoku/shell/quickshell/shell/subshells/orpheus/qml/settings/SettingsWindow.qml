@@ -73,11 +73,11 @@ Scope {
             readonly property real screenOriginY: Math.max(0, Math.min(height,
                 root.origin.y - (root.targetScreen ? root.targetScreen.y : 0)))
             readonly property var routes: [
-                { id: "bar", label: "Bar", kana: "帯" },
-                { id: "layout", label: "Layout", kana: "配置" },
-                { id: "modules", label: "Modules", kana: "部品" },
-                { id: "sound", label: "Sound", kana: "音" },
-                { id: "about", label: "About", kana: "情報" }
+                { id: "bar", label: I18n.tr("Bar"), kana: "帯" },
+                { id: "layout", label: I18n.tr("Layout"), kana: "配置" },
+                { id: "modules", label: I18n.tr("Modules"), kana: "部品" },
+                { id: "sound", label: I18n.tr("Sound"), kana: "音" },
+                { id: "about", label: I18n.tr("About"), kana: "情報" }
             ]
             readonly property bool moduleDragActive: currentPage === "layout"
                 && pageLoader.item && pageLoader.item.dragActive === true
@@ -351,7 +351,7 @@ Scope {
 
                             K.Label {
                                 width: parent.width
-                                text: K.Look.lithic ? "//SETTINGS_" : "Settings"
+                                text: K.Look.lithic ? "//" + I18n.tr("Settings").toUpperCase() + "_" : I18n.tr("Settings")
                                 role: "tag"
                                 tone: "faint"
                             }
@@ -472,8 +472,8 @@ Scope {
                         K.Label {
                             anchors.verticalCenter: parent.verticalCenter
                             width: parent.width - 6 - parent.spacing
-                            text: S.Prefs.saveState === "failed" ? "Not saved"
-                                : S.Prefs.saveState === "saving" ? "Saving" : "Saved"
+                            text: S.Prefs.saveState === "failed" ? I18n.tr("Not saved")
+                                : S.Prefs.saveState === "saving" ? I18n.tr("Saving") : I18n.tr("Saved")
                             role: "micro"
                             tone: S.Prefs.saveState === "failed" ? "alert" : "muted"
                         }

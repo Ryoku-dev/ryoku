@@ -1,6 +1,7 @@
 pragma ComponentBehavior: Bound
 
 import QtQuick
+import Ryoku.Ui.Singletons
 import Ryoku.Ui
 import "../../kit" as K
 import "../../modules/Registry.js" as Registry
@@ -31,10 +32,10 @@ Item {
 
     readonly property var laneNames: ["left", "center", "right", "hidden"]
     readonly property var laneTitles: ({
-        left: "Left",
-        center: "Centre",
-        right: "Right",
-        hidden: "Not shown"
+        left: I18n.tr("Left"),
+        center: I18n.tr("Centre"),
+        right: I18n.tr("Right"),
+        hidden: I18n.tr("Not shown")
     })
     readonly property var draggedEntry: Registry.find(dragId)
 
@@ -308,8 +309,8 @@ Item {
 
         P.PageHead {
             width: parent.width
-            title: "Layout"
-            description: "Arrange modules across the bar or return them to the shelf."
+            title: I18n.tr("Layout")
+            description: I18n.tr("Arrange modules across the bar or return them to the shelf.")
         }
 
         Item {
@@ -319,7 +320,7 @@ Item {
             K.Button {
                 id: resetButton
                 anchors.right: parent.right
-                text: "RESET LAYOUT"
+                text: I18n.tr("RESET LAYOUT")
                 enabled: !root.dragActive
                 onClicked: root.commit(Registry.defaultLayout)
             }
@@ -327,7 +328,7 @@ Item {
 
         SettingCard {
             width: parent.width
-            title: "MODULE LANES"
+            title: I18n.tr("MODULE LANES")
             collapsible: false
 
             Item {
@@ -485,7 +486,7 @@ Item {
 
                                                     K.Label {
                                                         text: moduleChip.entry
-                                                            ? moduleChip.entry.label : moduleChip.moduleId
+                                                            ? I18n.tr(moduleChip.entry.label) : moduleChip.moduleId
                                                         role: "body"
                                                         tone: "ink"
                                                     }
@@ -610,7 +611,7 @@ Item {
                                     K.Label {
                                         visible: lanePanel.modules.length === 0 && !root.dragActive
                                         text: lanePanel.lane === "hidden"
-                                            ? "Every module is shown" : "Drop a module here"
+                                            ? I18n.tr("Every module is shown") : I18n.tr("Drop a module here")
                                         role: "caption"
                                         tone: "faint"
                                         height: 32
@@ -626,7 +627,7 @@ Item {
 
         K.Label {
             width: parent.width
-            text: "Drag modules between lanes. Right-click one to remove it."
+            text: I18n.tr("Drag modules between lanes. Right-click one to remove it.")
             color: K.Style.inkFaint
             font.family: K.Style.font
             font.pixelSize: 12
@@ -666,7 +667,7 @@ Item {
             }
 
             K.Label {
-                text: root.draggedEntry ? root.draggedEntry.label : root.dragId
+                text: root.draggedEntry ? I18n.tr(root.draggedEntry.label) : root.dragId
                 role: "bodyStrong"
                 tone: "onBone"
             }

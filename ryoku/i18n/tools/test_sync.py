@@ -33,6 +33,21 @@ class InstalledLayoutTest(unittest.TestCase):
             self.assertEqual(out.split(), ["en", "es"])
 
 
+class OrpheusTranslationTest(unittest.TestCase):
+    def test_settings_and_cards_have_spanish_copy(self):
+        root = os.path.join(sync.QML_ROOT, "shell", "quickshell", "shell",
+                            "subshells", "orpheus", "qml")
+        keys = set()
+        sync._scan_qml(keys, root)
+        spanish = sync.load_json(os.path.join(sync.TRANS, "es.json"))
+        for key in ("Shape the bar and choose when it stays in view.",
+                    "Drop a module here", "Alert level", "Hold to run",
+                    "Nothing on this day", "Levels", "Up %1"):
+            self.assertIn(key, keys)
+            self.assertNotEqual(spanish[key], key)
+            self.assertEqual(sync._ph(spanish[key]), sync._ph(key))
+
+
 class CopyDetectionTest(unittest.TestCase):
     def test_leading_placeholder_sentence_is_copy(self):
         self.assertTrue(sync._copy("%d orphaned package(s)"))

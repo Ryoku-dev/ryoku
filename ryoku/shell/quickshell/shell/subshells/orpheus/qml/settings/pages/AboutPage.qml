@@ -1,6 +1,7 @@
 pragma ComponentBehavior: Bound
 
 import QtQuick
+import Ryoku.Ui.Singletons
 import Ryoku.Ui
 import shell.barkit as Pill
 import "../../kit" as K
@@ -23,8 +24,8 @@ Item {
 
         P.PageHead {
             width: parent.width
-            title: "About"
-            description: "The identity and place of Ryoku's default bar."
+            title: I18n.tr("About")
+            description: I18n.tr("The identity and place of Ryoku's default bar.")
         }
 
         Column {
@@ -42,7 +43,7 @@ Item {
 
             K.Label {
                 width: parent.width
-                text: "Ryoku's liquid bar grows pages from the frame and moves with what is playing."
+                text: I18n.tr("Ryoku's liquid bar grows pages from the frame and moves with what is playing.")
                 role: "body"
                 tone: "muted"
                 wrapMode: Text.WordWrap
@@ -51,19 +52,19 @@ Item {
 
         SettingCard {
             width: parent.width
-            title: "DETAILS"
+            title: I18n.tr("DETAILS")
             collapsible: false
 
             SettingRow {
                 width: parent.width
-                label: "Version"
+                label: I18n.tr("Version")
                 value: "5"
                 controlWidth: 0
             }
 
             SettingRow {
                 width: parent.width
-                label: "Part of Ryoku"
+                label: I18n.tr("Part of Ryoku")
                 controlWidth: 32
                 divider: true
 
@@ -81,7 +82,7 @@ Item {
 
         K.Label {
             width: parent.width
-            text: "Made by neur0map"
+            text: I18n.tr("Made by neur0map")
             role: "body"
             tone: "faint"
             horizontalAlignment: Text.AlignHCenter

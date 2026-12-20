@@ -440,7 +440,7 @@ Singleton {
         delete inflight[id];
         prefs._inflight = inflight;
         if (ok !== true) {
-            prefs.saveError = String(error || "The shell service refused the change.");
+            prefs.saveError = String(error || I18n.tr("The shell service refused the change."));
             console.warn("orpheus: could not save " + entry.path + ": " + prefs.saveError);
             const refused = {};
             if (entry.key === "")
@@ -492,7 +492,7 @@ Singleton {
             }
             inflight[ids[i]] = entry;
             if (entry.tries === 3) {
-                prefs.saveError = "The shell service is not answering.";
+                prefs.saveError = I18n.tr("The shell service is not answering.");
                 console.warn("orpheus: still saving " + entry.path);
             }
         }

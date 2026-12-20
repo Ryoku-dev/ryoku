@@ -428,7 +428,7 @@ K.Sheet {
 
             K.Label {
                 width: parent.width
-                text: "Up " + Session.uptimeText
+                text: I18n.tr("Up %1").arg(Session.uptimeText)
                 role: "caption"
                 tone: "dim"
                 numeric: true

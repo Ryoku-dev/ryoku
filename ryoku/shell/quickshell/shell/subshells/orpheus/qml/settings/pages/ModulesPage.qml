@@ -40,18 +40,18 @@ Item {
         return rows;
     }
     readonly property var workspaceStyles: [
-        { value: "dots", label: "Dots" },
-        { value: "numbers", label: "Numbers" },
-        { value: "kanji", label: "Kanji" },
-        { value: "greek", label: "Greek" },
-        { value: "dashes", label: "Dashes" },
-        { value: "icons", label: "Icons" }
+        { value: "dots", label: I18n.tr("Dots") },
+        { value: "numbers", label: I18n.tr("Numbers") },
+        { value: "kanji", label: I18n.tr("Kanji") },
+        { value: "greek", label: I18n.tr("Greek") },
+        { value: "dashes", label: I18n.tr("Dashes") },
+        { value: "icons", label: I18n.tr("Icons") }
     ]
     readonly property var statusChoices: [
         { value: "wifi", label: "Wi-Fi", icon: "wifi" },
         { value: "bluetooth", label: "Bluetooth", icon: "bluetooth" },
-        { value: "volume", label: "Volume", icon: "volume_up" },
-        { value: "mic", label: "Microphone", icon: "mic" }
+        { value: "volume", label: I18n.tr("Volume"), icon: "volume_up" },
+        { value: "mic", label: I18n.tr("Microphone"), icon: "mic" }
     ]
     readonly property var aiChoices: [
         { value: "claude", label: "Claude", icon: "auto_awesome" },
@@ -60,21 +60,21 @@ Item {
         { value: "grok", label: "Grok", icon: "auto_awesome" }
     ]
     readonly property var readingChoices: [
-        { value: "cpu", label: "Processor", icon: "memory" },
-        { value: "mem", label: "Memory", icon: "data_usage" },
-        { value: "temp", label: "Temperature", icon: "device_thermostat" },
-        { value: "gpu", label: "Graphics", icon: "developer_board" },
-        { value: "net", label: "Network", icon: "swap_vert" }
+        { value: "cpu", label: I18n.tr("Processor"), icon: "memory" },
+        { value: "mem", label: I18n.tr("Memory"), icon: "data_usage" },
+        { value: "temp", label: I18n.tr("Temperature"), icon: "device_thermostat" },
+        { value: "gpu", label: I18n.tr("Graphics"), icon: "developer_board" },
+        { value: "net", label: I18n.tr("Network"), icon: "swap_vert" }
     ]
     readonly property var actionChoices: [
-        { value: "launcher", label: "Launcher", icon: "search" },
-        { value: "ask", label: "Ask", icon: "auto_awesome" },
-        { value: "overview", label: "Overview", icon: "view_quilt" },
-        { value: "clipboard", label: "Clipboard", icon: "content_paste" },
-        { value: "capture", label: "Screenshot", icon: "screenshot_region" },
-        { value: "wallpaper", label: "Wallpaper", icon: "wallpaper" },
-        { value: "hub", label: "Ryoku Settings", icon: "settings" },
-        { value: "quicksettings", label: "Quick settings", icon: "tune" }
+        { value: "launcher", label: I18n.tr("Launcher"), icon: "search" },
+        { value: "ask", label: I18n.tr("Ask"), icon: "auto_awesome" },
+        { value: "overview", label: I18n.tr("Overview"), icon: "view_quilt" },
+        { value: "clipboard", label: I18n.tr("Clipboard"), icon: "content_paste" },
+        { value: "capture", label: I18n.tr("Screenshot"), icon: "screenshot_region" },
+        { value: "wallpaper", label: I18n.tr("Wallpaper"), icon: "wallpaper" },
+        { value: "hub", label: I18n.tr("Ryoku Settings"), icon: "settings" },
+        { value: "quicksettings", label: I18n.tr("Quick settings"), icon: "tune" }
     ]
 
     implicitHeight: content.implicitHeight
@@ -120,19 +120,19 @@ Item {
 
         P.PageHead {
             width: parent.width
-            title: "Modules"
-            description: "Choose what each module shows and how much room it takes."
+            title: I18n.tr("Modules")
+            description: I18n.tr("Choose what each module shows and how much room it takes.")
         }
 
         SettingCard {
             width: parent.width
-            title: "WORKSPACES"
+            title: I18n.tr("WORKSPACES")
             collapsible: false
 
             SettingRow {
                 width: parent.width
-                label: "Style"
-                desc: "Choose how workspaces are drawn in the strip."
+                label: I18n.tr("Style")
+                desc: I18n.tr("Choose how workspaces are drawn in the strip.")
                 block: true
 
                 Flow {
@@ -167,8 +167,8 @@ Item {
 
             SettingRow {
                 width: parent.width
-                label: "Show empty"
-                desc: "Keep unused workspaces visible in the strip."
+                label: I18n.tr("Show empty")
+                desc: I18n.tr("Keep unused workspaces visible in the strip.")
                 controlWidth: 54
                 divider: true
 
@@ -182,8 +182,8 @@ Item {
             SettingRow {
                 width: parent.width
                 visible: S.Prefs.workspaceShowEmpty
-                label: "Spare workspace at the end"
-                desc: "Show one extra empty workspace after the last one in use. Off stops the strip at the last workspace that exists."
+                label: I18n.tr("Spare workspace at the end")
+                desc: I18n.tr("Show one extra empty workspace after the last one in use. Off stops the strip at the last workspace that exists.")
                 controlWidth: 54
                 divider: true
 
@@ -196,8 +196,8 @@ Item {
 
             SettingRow {
                 width: parent.width
-                label: "Carousel"
-                desc: "Keep the first and last workspace fixed, and slide the ones between them."
+                label: I18n.tr("Carousel")
+                desc: I18n.tr("Keep the first and last workspace fixed, and slide the ones between them.")
                 controlWidth: 54
                 divider: true
 
@@ -211,8 +211,8 @@ Item {
             SettingRow {
                 width: parent.width
                 visible: S.Prefs.workspaceCarousel
-                label: "Max width"
-                desc: "How wide the strip may grow before the middle starts to slide. It moves only when the active workspace reaches either end."
+                label: I18n.tr("Max width")
+                desc: I18n.tr("How wide the strip may grow before the middle starts to slide. It moves only when the active workspace reaches either end.")
                 value: String(Math.round(S.Prefs.workspaceCarouselWidth))
                 unit: "px"
                 controlWidth: 58
@@ -231,8 +231,8 @@ Item {
             SettingRow {
                 width: parent.width
                 visible: S.Prefs.workspaceCarousel
-                label: "Preview"
-                desc: "Eleven workspaces, with 5 active. The ends stay where they are."
+                label: I18n.tr("Preview")
+                desc: I18n.tr("Eleven workspaces, with 5 active. The ends stay where they are.")
                 block: true
                 divider: true
 
@@ -263,13 +263,13 @@ Item {
 
         SettingCard {
             width: parent.width
-            title: "VOICE"
+            title: I18n.tr("VOICE")
             collapsible: false
 
             SettingRow {
                 width: parent.width
-                label: "Date"
-                desc: "Show the date beside the idle time."
+                label: I18n.tr("Date")
+                desc: I18n.tr("Show the date beside the idle time.")
                 controlWidth: 54
                 K.Switch {
                     anchors.right: parent.right
@@ -280,8 +280,8 @@ Item {
 
             SettingRow {
                 width: parent.width
-                label: "Seconds"
-                desc: "Include seconds in the idle clock."
+                label: I18n.tr("Seconds")
+                desc: I18n.tr("Include seconds in the idle clock.")
                 controlWidth: 54
                 divider: true
                 K.Switch {
@@ -294,7 +294,7 @@ Item {
             SettingRow {
                 width: parent.width
                 label: "12-hour clock"
-                desc: "Use a shorter clock cycle."
+                desc: I18n.tr("Use a shorter clock cycle.")
                 controlWidth: 54
                 divider: true
                 K.Switch {
@@ -306,8 +306,8 @@ Item {
 
             SettingRow {
                 width: parent.width
-                label: "Weather in the voice"
-                desc: "Show current weather while the voice is idle."
+                label: I18n.tr("Weather in the voice")
+                desc: I18n.tr("Show current weather while the voice is idle.")
                 controlWidth: 54
                 divider: true
                 K.Switch {
@@ -319,8 +319,8 @@ Item {
 
             SettingRow {
                 width: parent.width
-                label: "Spin cover"
-                desc: "Turn the artwork while music is playing."
+                label: I18n.tr("Spin cover")
+                desc: I18n.tr("Turn the artwork while music is playing.")
                 controlWidth: 54
                 divider: true
                 K.Switch {
@@ -332,8 +332,8 @@ Item {
 
             SettingRow {
                 width: parent.width
-                label: "Wavy progress"
-                desc: "Use a moving wave for playback progress."
+                label: I18n.tr("Wavy progress")
+                desc: I18n.tr("Use a moving wave for playback progress.")
                 controlWidth: 54
                 divider: true
                 K.Switch {
@@ -345,8 +345,8 @@ Item {
 
             SettingRow {
                 width: parent.width
-                label: "Title width"
-                desc: "Limit the room used by the current track title."
+                label: I18n.tr("Title width")
+                desc: I18n.tr("Limit the room used by the current track title.")
                 value: String(Math.round(S.Prefs.mediaWidth))
                 unit: "px"
                 controlWidth: 58
@@ -365,13 +365,13 @@ Item {
 
         SettingCard {
             width: parent.width
-            title: "STATUS ICONS"
+            title: I18n.tr("STATUS ICONS")
             collapsible: false
 
             SettingRow {
                 width: parent.width
-                label: "Visible icons"
-                desc: "Choose what appears in the status cluster."
+                label: I18n.tr("Visible icons")
+                desc: I18n.tr("Choose what appears in the status cluster.")
                 block: true
 
                 Flow {
@@ -394,7 +394,7 @@ Item {
 
         SettingCard {
             width: parent.width
-            title: "TRAY"
+            title: I18n.tr("TRAY")
             collapsible: false
 
             SettingRow {
@@ -457,13 +457,13 @@ Item {
 
         SettingCard {
             width: parent.width
-            title: "WINDOW"
+            title: I18n.tr("WINDOW")
             collapsible: false
 
             SettingRow {
                 width: parent.width
-                label: "Title width"
-                desc: "Limit the room used by the focused window."
+                label: I18n.tr("Title width")
+                desc: I18n.tr("Limit the room used by the focused window.")
                 value: String(Math.round(S.Prefs.windowWidth))
                 unit: "px"
                 controlWidth: 58
@@ -481,13 +481,13 @@ Item {
 
         SettingCard {
             width: parent.width
-            title: "SYSTEM READINGS"
+            title: I18n.tr("SYSTEM READINGS")
             collapsible: false
 
             SettingRow {
                 width: parent.width
-                label: "Readouts"
-                desc: "Choose the figures shown by the system module."
+                label: I18n.tr("Readouts")
+                desc: I18n.tr("Choose the figures shown by the system module.")
                 block: true
 
                 Flow {
@@ -509,13 +509,13 @@ Item {
 
         SettingCard {
             width: parent.width
-            title: "AI USAGE"
+            title: I18n.tr("AI USAGE")
             collapsible: false
 
             SettingRow {
                 width: parent.width
-                label: "Tools"
-                desc: "Choose which coding agents the module counts. A tool with no usage data stays hidden; none selected hides the module."
+                label: I18n.tr("Tools")
+                desc: I18n.tr("Choose which coding agents the module counts. A tool with no usage data stays hidden; none selected hides the module.")
                 block: true
 
                 Flow {
@@ -536,8 +536,8 @@ Item {
 
             SettingRow {
                 width: parent.width
-                label: "Alert level"
-                desc: "Turn the icon red once a window is this full. Pace and trend details are always shown when reset data is available."
+                label: I18n.tr("Alert level")
+                desc: I18n.tr("Turn the icon red once a window is this full. Pace and trend details are always shown when reset data is available.")
                 value: String(S.Prefs.aiAlertAt)
                 unit: "%"
                 controlWidth: 58
@@ -555,20 +555,20 @@ Item {
 
         SettingCard {
             width: parent.width
-            title: "SHORTCUTS"
+            title: I18n.tr("SHORTCUTS")
             collapsible: false
 
             SettingRow {
                 width: parent.width
-                label: "Logo click"
-                desc: "Choose what the logo opens. Right-click then opens Orpheus settings, or the launcher when the logo opens settings."
+                label: I18n.tr("Logo click")
+                desc: I18n.tr("Choose what the logo opens. Right-click then opens Orpheus settings, or the launcher when the logo opens settings.")
                 block: true
 
                 Flow {
                     width: parent.width
                     spacing: K.Style.s2
                     Repeater {
-                        model: [{ value: "settings", label: "Orpheus settings", icon: "tune" }].concat(root.actionChoices)
+                        model: [{ value: "settings", label: I18n.tr("Orpheus settings"), icon: "tune" }].concat(root.actionChoices)
                         delegate: K.Chip {
                             required property var modelData
                             text: modelData.label
@@ -582,8 +582,8 @@ Item {
 
             SettingRow {
                 width: parent.width
-                label: "Actions"
-                desc: "Choose the shortcuts shown in the actions module."
+                label: I18n.tr("Actions")
+                desc: I18n.tr("Choose the shortcuts shown in the actions module.")
                 block: true
                 divider: true
 

@@ -1,6 +1,8 @@
 # Changelog: ryoku/shell/
 
 ## Unreleased
+- Orpheus settings, quick controls, the calendar and the session menu now use the desktop language, with Spanish translations for the missing labels (#1187).
+- About counts physical CPU cores separately from hardware threads (#1186).
 - **Recovery no longer stops on Umbriel packages on a niri Void install**
   (#1181). The deploy asked xbps to install umbriel and its portal even when
   UniversalRepository was not configured, and the failed install stopped
