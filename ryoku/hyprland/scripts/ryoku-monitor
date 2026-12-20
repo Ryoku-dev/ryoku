@@ -546,6 +546,7 @@ current_layout() {
         (.colorManagementPreset // "srgb") as $p
         | if ($p == "hdr" or $p == "hdredid") then "hdr"
           elif ($p == "" or $p == "srgb" or $p == "auto") then "srgb"
+          elif $p == "edid" then "edid"
           else "wide" end),
       sdrbrightness: (.sdrBrightness // 1),
       disabled
@@ -687,6 +688,7 @@ cmd_list() {
       (.colorManagementPreset // "srgb") as $p
       | if ($p == "hdr" or $p == "hdredid") then "hdr"
         elif ($p == "" or $p == "srgb" or $p == "auto") then "srgb"
+        elif $p == "edid" then "edid"
         else "wide" end ),
     sdrbrightness: (.sdrBrightness // 1.0),
     modes: (.availableModes // []),

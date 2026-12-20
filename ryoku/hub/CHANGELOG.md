@@ -1,6 +1,8 @@
 # Changelog: ryoku/hub/
 
 ## Unreleased
+- **Displays › Colour has Accurate**, the colours the panel reports in its EDID.
+  On Hyprland, Wide is BT.2020 and washes out a DCI-P3 panel.
 - **Screen capture's folder fields show the default as `~/Pictures/Screenshots`**
   and `~/Videos/Recordings`. The full path ran past the field's edge in the
   wider styles.

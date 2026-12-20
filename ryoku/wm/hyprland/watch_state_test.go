@@ -79,6 +79,25 @@ func TestMonitorOutputsMirrorReadsSourceName(t *testing.T) {
 	}
 }
 
+// Accurate is the edid preset. Folding it into wide would make the Displays
+// page show Wide and write Hyprland's BT.2020 preset back on the next Apply.
+func TestMonitorOutputsColourModeKeepsEdid(t *testing.T) {
+	outputs := monitorOutputs([]hyprMonitor{
+		{ID: 0, Name: "eDP-1", ColorManagementPreset: "edid"},
+		{ID: 1, Name: "DP-1", ColorManagementPreset: "wide"},
+		{ID: 2, Name: "DP-2", ColorManagementPreset: "dcip3"},
+	}, true)
+	want := []string{"edid", "wide", "wide"}
+	if len(outputs) != len(want) {
+		t.Fatalf("got %d outputs, want %d", len(outputs), len(want))
+	}
+	for i, o := range outputs {
+		if o.ColorMode != want[i] {
+			t.Errorf("%s colour mode = %q, want %q", o.Name, o.ColorMode, want[i])
+		}
+	}
+}
+
 func TestWorkspaceFramesCarryNumericRank(t *testing.T) {
 	restore := stubCtl(t, func(args ...string) ([]byte, error) {
 		if args[0] != "workspaces" {
