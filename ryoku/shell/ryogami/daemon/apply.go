@@ -772,6 +772,9 @@ func (d *daemon) setAudio(mute *bool, volume *int, requested []string) {
 	if d.paper != nil && len(weOutputs) > 0 {
 		_ = d.paper.setAudio(mute, volume, paperAudioTargets(weOutputs))
 	}
+	if d.web != nil && len(weOutputs) > 0 {
+		d.web.SetAudio(mute, volume, weOutputs)
+	}
 }
 
 // deleteWallpaper removes the source for good, as skwd does, drops the row and

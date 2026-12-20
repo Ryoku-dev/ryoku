@@ -119,7 +119,7 @@ func (w *wallSurface) showWeb(pic, fit string) {
 	w.showEntry(pic, fit, nil, false, false, false, false, videoClip{}, true)
 }
 
-func commitMatchingPreview(e *frameEntry, pic, fit string, live, isVideo, preview bool, clip videoClip) bool {
+func commitMatchingPreview(e *frameEntry, pic, fit string, live, isVideo, preview bool, clip videoClip, web bool) bool {
 	if preview || !e.Preview || e.Path != pic || live || clip.path != "" {
 		return false
 	}
@@ -128,6 +128,7 @@ func commitMatchingPreview(e *frameEntry, pic, fit string, live, isVideo, previe
 	e.Video = isVideo
 	e.VideoPath = ""
 	e.Preview = false
+	e.web = web
 	e.Mute = clip.mute
 	e.Volume = clip.volume
 	e.Transition = nil
@@ -137,7 +138,7 @@ func commitMatchingPreview(e *frameEntry, pic, fit string, live, isVideo, previe
 func (w *wallSurface) showEntry(pic, fit string, tr interface{}, live, isVideo, preview, pointer bool, clip videoClip, web bool) {
 	w.mu.Lock()
 	defer w.mu.Unlock()
-	if commitMatchingPreview(&w.def, pic, fit, live, isVideo, preview, clip) {
+	if commitMatchingPreview(&w.def, pic, fit, live, isVideo, preview, clip, web) {
 		w.outputs = map[string]frameEntry{}
 		w.publishLocked()
 		return
@@ -179,7 +180,7 @@ func (w *wallSurface) showOutputEntry(name, pic, fit string, tr interface{}, liv
 	}
 	w.mu.Lock()
 	defer w.mu.Unlock()
-	if current, ok := w.outputs[name]; ok && commitMatchingPreview(&current, pic, fit, live, isVideo, preview, clip) {
+	if current, ok := w.outputs[name]; ok && commitMatchingPreview(&current, pic, fit, live, isVideo, preview, clip, web) {
 		w.outputs[name] = current
 		w.publishLocked()
 		return
@@ -237,6 +238,39 @@ func (w *wallSurface) setWebLive(outputs []string, live bool) {
 	if changed {
 		w.publishLocked()
 	}
+}
+
+// hasPreview reports whether any addressed output still paints a preview.
+// A committed apply supersedes the preview state before the renderer runs, so
+// a reused live view must repaint the frame when this is true.
+func (w *wallSurface) hasPreview(outputs []string) bool {
+	w.mu.Lock()
+	defer w.mu.Unlock()
+	all := len(outputs) == 0 || contains(outputs, "*")
+	if all {
+		if w.def.Preview {
+			return true
+		}
+		for _, e := range w.outputs {
+			if e.Preview {
+				return true
+			}
+		}
+		return false
+	}
+	for _, output := range outputs {
+		if output == "" {
+			continue
+		}
+		if e, ok := w.outputs[output]; ok {
+			if e.Preview {
+				return true
+			}
+		} else if w.def.Preview {
+			return true
+		}
+	}
+	return false
 }
 
 // republish re-emits the frame with fresh revisions, busting the downstream

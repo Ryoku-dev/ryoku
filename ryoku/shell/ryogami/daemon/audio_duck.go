@@ -152,6 +152,9 @@ func (d *daemon) evaluateDuck(ctx context.Context) {
 		if d.paper != nil {
 			_ = d.paper.setAudio(&m, nil, nil)
 		}
+		if d.web != nil {
+			d.web.SetAudio(&m, nil, nil)
+		}
 		return
 	}
 	d.restoreDuckedAudio()
@@ -164,6 +167,9 @@ func (d *daemon) restoreDuckedAudio() {
 	if len(state) == 0 {
 		m, vol := def.mute, def.volume
 		d.surface.setAudio(&m, &vol, nil)
+		if d.web != nil {
+			d.web.SetAudio(&m, &vol, nil)
+		}
 		return
 	}
 	for out, e := range state {
@@ -175,6 +181,9 @@ func (d *daemon) restoreDuckedAudio() {
 		d.surface.setAudio(&m, &vol, outs)
 		if d.paper != nil {
 			_ = d.paper.setAudio(&m, &vol, outs)
+		}
+		if d.web != nil {
+			d.web.SetAudio(&m, &vol, outs)
 		}
 	}
 }

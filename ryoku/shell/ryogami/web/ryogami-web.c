@@ -5,12 +5,14 @@
  * its own GtkWindow/WebKitWebView (and its own WebKitWebProcess).
  *
  * Stdin is line based:
- *   V<output>\t<root>\t<entry>\t<fit>\t<x>\t<y>\t<width>\t<height>\t<scale>\t<model>\t<gen>
+ *   V<output>\t<root>\t<entry>\t<fit>\t<x>\t<y>\t<width>\t<height>\t<scale>\t<model>\t<mute>\t<volume>\t<gen>
  *       create or replace an output's view from an item root and entry path
  *   R<output>
  *       destroy an output's view
  *   P<output>\t<json>
  *       deliver applyUserProperties/applyGeneralProperties payload to one view
+ *   S<output>\t<mute>\t<volume>
+ *       set one view's audio mute flag (0/1) and volume (0-100)
  *   A<json>
  *       deliver a stereo audio spectrum frame to every view
  *
@@ -36,6 +38,8 @@ typedef struct {
     gboolean loaded;
     gboolean closing;
     gboolean load_failed;
+    gboolean muted;
+    int volume;
     gchar *last_props;
     gchar *pending_audio;
     GdkMonitor *monitor;
@@ -68,6 +72,7 @@ typedef struct {
 static GHashTable *views = NULL;
 static GHashTable *scheme_roots = NULL;
 static guint next_host_id = 0;
+static GSocketListener *proxy_sink = NULL;
 
 static void free_scheme_root(gpointer data)
 {
@@ -113,6 +118,40 @@ static void apply_audio(WebView *state, const gchar *json)
         json);
     webkit_web_view_evaluate_javascript(state->view, script, -1, NULL, NULL, NULL, eval_done, NULL);
     g_free(script);
+}
+
+static void apply_volume_script(WebView *state)
+{
+    if (!state || state->closing || !state->loaded || !state->view)
+        return;
+    double scale = state->volume / 100.0;
+    if (scale < 0.0)
+        scale = 0.0;
+    if (scale > 1.0)
+        scale = 1.0;
+    char vol_buf[G_ASCII_DTOSTR_BUF_SIZE];
+    g_ascii_formatd(vol_buf, sizeof(vol_buf), "%.6g", scale);
+    gchar *script = g_strdup_printf(
+        "if(typeof window.__ryogamiSetAudioVolume==='function')window.__ryogamiSetAudioVolume(%s);",
+        vol_buf);
+    webkit_web_view_evaluate_javascript(state->view, script, -1, NULL, NULL, NULL, eval_done, NULL);
+    g_free(script);
+}
+
+static void set_audio_state(WebView *state, gboolean muted, int volume)
+{
+    if (!state || state->closing)
+        return;
+    if (volume < 0)
+        volume = 0;
+    if (volume > 100)
+        volume = 100;
+    state->muted = muted;
+    state->volume = volume;
+    if (!state->view)
+        return;
+    webkit_web_view_set_is_muted(state->view, state->muted || state->volume <= 0);
+    apply_volume_script(state);
 }
 
 static void broadcast_properties(const gchar *json)
@@ -199,7 +238,7 @@ static void handle_scheme_request(WebKitURISchemeRequest *request, gpointer data
                 continue;
             seen++;
             gboolean last = seen == count;
-            int flags = O_RDONLY | O_CLOEXEC | O_NOFOLLOW;
+            int flags = O_RDONLY | O_CLOEXEC | O_NOFOLLOW | O_NONBLOCK;
             if (!last)
                 flags |= O_DIRECTORY;
             int next = openat(current, part, flags);
@@ -319,6 +358,7 @@ static void load_changed(WebKitWebView *view, WebKitLoadEvent event, gpointer da
         return;
     if (event == WEBKIT_LOAD_STARTED) {
         state->load_failed = FALSE;
+        state->loaded = FALSE;
         return;
     }
     if (event != WEBKIT_LOAD_FINISHED)
@@ -330,6 +370,7 @@ static void load_changed(WebKitWebView *view, WebKitLoadEvent event, gpointer da
     state->loaded = TRUE;
     if (state->last_props)
         apply_properties(state, state->last_props);
+    apply_volume_script(state);
     if (state->pending_audio) {
         gchar *json = state->pending_audio;
         state->pending_audio = NULL;
@@ -367,8 +408,8 @@ static gboolean load_failed(WebKitWebView *view, WebKitLoadEvent event,
 static void create_view(const gchar *output, const gchar *root, const gchar *entry,
                         const gchar *fit, int x, int y, int width, int height,
                         double view_scale, const gchar *model, gint64 view_gen,
-                        const gchar *initial_props, const gchar *initial_audio,
-                        int crashes, gint64 last_crash_us);
+                        gboolean muted, int volume, const gchar *initial_props,
+                        const gchar *initial_audio, int crashes, gint64 last_crash_us);
 static gboolean recreate_crashed_view(gpointer data);
 
 static void web_process_terminated(WebKitWebView *view, WebKitWebProcessTerminationReason reason, gpointer data)
@@ -423,11 +464,13 @@ static gboolean recreate_crashed_view(gpointer data)
     int x = old->x, y = old->y, width = old->width, height = old->height;
     double view_scale = old->view_scale;
     gint64 view_gen = old->view_gen;
+    gboolean muted = old->muted;
+    int volume = old->volume;
     int crashes = old->crashes;
     gint64 last_crash_us = old->last_crash_us;
     destroy_view(old);
     create_view(output, root, entry, fit, x, y, width, height, view_scale, model,
-                view_gen, props, audio, crashes, last_crash_us);
+                view_gen, muted, volume, props, audio, crashes, last_crash_us);
     g_free(output);
     g_free(root);
     g_free(entry);
@@ -499,7 +542,45 @@ static gboolean window_realized(GtkWidget *widget, gpointer data)
     return FALSE;
 }
 
-static gchar *build_bootstrap_js(double view_scale)
+static gchar *build_audio_bootstrap_js(double audio_volume)
+{
+    if (audio_volume < 0.0)
+        audio_volume = 0.0;
+    if (audio_volume > 1.0)
+        audio_volume = 1.0;
+    char vol_buf[G_ASCII_DTOSTR_BUF_SIZE];
+    g_ascii_formatd(vol_buf, sizeof(vol_buf), "%.6g", audio_volume);
+    return g_strdup_printf(
+        "(function(){"
+        "var vol=%s;"
+        "function clamp(v){v=Number(v);if(!isFinite(v))return 0;return v<0?0:(v>1?1:v);}"
+        "window.__ryogamiAudioVolume=clamp(vol);"
+        "var base=typeof WeakMap==='function'?new WeakMap():null;"
+        "var desc=null;"
+        "function baseVol(el){if(base&&base.has(el))return base.get(el);var v=1;try{v=desc.get.call(el);}catch(e){}if(!isFinite(v))v=1;if(base)base.set(el,v);return v;}"
+        "function apply(el){if(!el||!desc)return;try{desc.set.call(el,clamp(baseVol(el)*window.__ryogamiAudioVolume));}catch(e){}}"
+        "if(window.HTMLMediaElement&&HTMLMediaElement.prototype){"
+        "var proto=HTMLMediaElement.prototype;"
+        "desc=Object.getOwnPropertyDescriptor(proto,'volume');"
+        "if(desc&&desc.get&&desc.set&&!proto.__ryogamiVolumePatched){"
+        "Object.defineProperty(proto,'__ryogamiVolumePatched',{value:true});"
+        "Object.defineProperty(proto,'volume',{configurable:true,enumerable:desc.enumerable,"
+        "get:function(){return baseVol(this);},"
+        "set:function(v){v=Number(v);if(!isFinite(v))return;v=clamp(v);if(base)base.set(this,v);try{desc.set.call(this,clamp(v*window.__ryogamiAudioVolume));}catch(e){}}});"
+        "var play=proto.play;"
+        "if(typeof play==='function'){proto.play=function(){apply(this);return play.apply(this,arguments);};}"
+        "window.__ryogamiApplyMediaVolume=function(){try{var els=document.querySelectorAll('audio,video');for(var i=0;i<els.length;i++)apply(els[i]);}catch(e){}};"
+        "document.addEventListener('play',function(e){if(e&&e.target)apply(e.target);},true);"
+        "try{new MutationObserver(function(){window.__ryogamiApplyMediaVolume();}).observe(document,{childList:true,subtree:true});}catch(e){}"
+        "try{window.__ryogamiApplyMediaVolume();}catch(e){}"
+        "}else{window.__ryogamiApplyMediaVolume=function(){};}"
+        "}else{window.__ryogamiApplyMediaVolume=function(){};}"
+        "window.__ryogamiSetAudioVolume=function(v){window.__ryogamiAudioVolume=clamp(v);if(typeof window.__ryogamiApplyMediaVolume==='function')window.__ryogamiApplyMediaVolume();};"
+        "})();",
+        vol_buf);
+}
+
+static gchar *build_bootstrap_js(double view_scale, double audio_volume)
 {
     /* GTK's fractional scaling makes screen.width report physical pixels on
        monitors scaled below 1 (1920 on DP-1) while the CSS viewport is logical
@@ -520,8 +601,10 @@ static gchar *build_bootstrap_js(double view_scale)
             "try{Object.defineProperty(window,'devicePixelRatio',{configurable:true,get:function(){return %s;}});}catch(e){}",
             scale_buf);
     }
+    gchar *audio_js = build_audio_bootstrap_js(audio_volume);
     gchar *bootstrap_js = g_strdup_printf(
         "(function(){"
+        "%s"
         "%s"
         "try{var s=window.screen;"
         "function pin(n,v){try{Object.defineProperty(s,n,{configurable:true,get:v});}catch(e){}}"
@@ -532,8 +615,9 @@ static gchar *build_bootstrap_js(double view_scale)
         "}catch(e){}"
         "if(typeof window.wallpaperRegisterAudioListener!=='function'){window.wallpaperRegisterAudioListener=function(cb){if(typeof cb!=='function')return;window.__ryogamiAudioListener=cb;if(window.__ryogamiAudioFrame){try{cb(window.__ryogamiAudioFrame);}catch(e){}}};}"
         "})();",
-        dpr_js ? dpr_js : "");
+        dpr_js ? dpr_js : "", audio_js);
     g_free(dpr_js);
+    g_free(audio_js);
     return bootstrap_js;
 }
 
@@ -584,8 +668,8 @@ static gboolean decide_policy(WebKitWebView *view, WebKitPolicyDecision *decisio
 static void create_view(const gchar *output, const gchar *root, const gchar *entry,
                         const gchar *fit, int x, int y, int width, int height,
                         double view_scale, const gchar *model, gint64 view_gen,
-                        const gchar *initial_props, const gchar *initial_audio,
-                        int crashes, gint64 last_crash_us)
+                        gboolean muted, int volume, const gchar *initial_props,
+                        const gchar *initial_audio, int crashes, gint64 last_crash_us)
 {
     if (!views || !output || !*output || !root || !*root || !entry || !*entry) {
         g_printerr("ryogami-web: invalid view spec\n");
@@ -615,6 +699,8 @@ static void create_view(const gchar *output, const gchar *root, const gchar *ent
     state->height = height;
     state->view_scale = view_scale;
     state->view_gen = view_gen;
+    state->muted = muted;
+    state->volume = volume < 0 ? 0 : (volume > 100 ? 100 : volume);
     state->crashes = crashes;
     state->last_crash_us = last_crash_us;
     if (initial_props && *initial_props)
@@ -655,7 +741,7 @@ static void create_view(const gchar *output, const gchar *root, const gchar *ent
         gtk_window_set_default_size(GTK_WINDOW(state->window), width, height);
 
     WebKitUserContentManager *content = webkit_user_content_manager_new();
-    gchar *bootstrap_js = build_bootstrap_js(view_scale);
+    gchar *bootstrap_js = build_bootstrap_js(view_scale, state->volume / 100.0);
     WebKitUserScript *bootstrap = webkit_user_script_new(
         bootstrap_js, WEBKIT_USER_CONTENT_INJECT_TOP_FRAME,
         WEBKIT_USER_SCRIPT_INJECT_AT_DOCUMENT_START, NULL, NULL);
@@ -670,8 +756,11 @@ static void create_view(const gchar *output, const gchar *root, const gchar *ent
     webkit_settings_set_allow_universal_access_from_file_urls(settings, FALSE);
     webkit_settings_set_enable_smooth_scrolling(settings, FALSE);
     webkit_settings_set_enable_developer_extras(settings, FALSE);
+    webkit_settings_set_enable_webrtc(settings, FALSE);
+    webkit_settings_set_enable_media_stream(settings, FALSE);
     if (g_getenv("RYOGAMI_WEB_DEBUG"))
         webkit_settings_set_enable_write_console_messages_to_stdout(settings, TRUE);
+    webkit_web_view_set_is_muted(state->view, state->muted || state->volume <= 0);
     GdkRGBA black = {0.0, 0.0, 0.0, 1.0};
     webkit_web_view_set_background_color(state->view, &black);
 
@@ -698,17 +787,37 @@ static gboolean deliver_stdin_line(gpointer data)
     if (line && line[0]) {
         if (line[0] == 'V') {
             gchar **fields = g_strsplit(line + 1, "\t", -1);
-            if (g_strv_length(fields) >= 11 && fields[0] && fields[9] && fields[10]) {
-                gint64 view_gen = g_ascii_strtoll(fields[10], NULL, 10);
+            guint count = g_strv_length(fields);
+            if (count >= 13 && fields[0] && fields[9] && fields[12]) {
                 create_view(fields[0], fields[1], fields[2], fields[3],
                             atoi(fields[4]), atoi(fields[5]),
                             atoi(fields[6]), atoi(fields[7]),
-                            atof(fields[8]), fields[9], view_gen,
+                            atof(fields[8]), fields[9],
+                            g_ascii_strtoll(fields[12], NULL, 10),
+                            atoi(fields[10]) != 0, atoi(fields[11]),
                             NULL, NULL, 0, 0);
+            } else if (count >= 11 && fields[0] && fields[9] && fields[10]) {
+                create_view(fields[0], fields[1], fields[2], fields[3],
+                            atoi(fields[4]), atoi(fields[5]),
+                            atoi(fields[6]), atoi(fields[7]),
+                            atof(fields[8]), fields[9],
+                            g_ascii_strtoll(fields[10], NULL, 10),
+                            TRUE, 100, NULL, NULL, 0, 0);
             } else {
                 g_printerr("ryogami-web: malformed view command\n");
             }
             g_strfreev(fields);
+        } else if (line[0] == 'S') {
+            gchar *rest = line + 1;
+            gchar *tab = strchr(rest, '\t');
+            if (tab) {
+                *tab = '\0';
+                WebView *state = views ? g_hash_table_lookup(views, rest) : NULL;
+                gchar **values = g_strsplit(tab + 1, "\t", -1);
+                if (state && g_strv_length(values) >= 2)
+                    set_audio_state(state, atoi(values[0]) != 0, atoi(values[1]));
+                g_strfreev(values);
+            }
         } else if (line[0] == 'P') {
             gchar *rest = line + 1;
             if (rest[0] == '{') {
@@ -754,6 +863,69 @@ static gpointer stdin_reader(gpointer data)
     return NULL;
 }
 
+static void proxy_sink_accepted(GObject *source, GAsyncResult *result, gpointer data)
+{
+    (void)data;
+    GError *error = NULL;
+    GSocketConnection *connection = g_socket_listener_accept_finish(
+        G_SOCKET_LISTENER(source), result, NULL, &error);
+    if (connection) {
+        GSocket *socket = g_socket_connection_get_socket(connection);
+        if (socket)
+            g_socket_close(socket, NULL);
+        g_object_unref(connection);
+    }
+    if (error)
+        g_error_free(error);
+    if (proxy_sink)
+        g_socket_listener_accept_async(proxy_sink, NULL, proxy_sink_accepted, NULL);
+}
+
+static gchar *start_network_sink(void)
+{
+    GError *error = NULL;
+    GSocketAddress *addr = g_inet_socket_address_new_from_string("127.0.0.1", 0);
+    if (!addr)
+        return NULL;
+    proxy_sink = g_socket_listener_new();
+    GSocketAddress *effective = NULL;
+    gboolean ok = g_socket_listener_add_address(
+        proxy_sink, addr, G_SOCKET_TYPE_STREAM, G_SOCKET_PROTOCOL_TCP,
+        NULL, &effective, &error);
+    g_object_unref(addr);
+    if (!ok || !effective) {
+        if (error)
+            g_error_free(error);
+        g_clear_object(&proxy_sink);
+        return NULL;
+    }
+    guint16 port = g_inet_socket_address_get_port(G_INET_SOCKET_ADDRESS(effective));
+    g_object_unref(effective);
+    g_socket_listener_accept_async(proxy_sink, NULL, proxy_sink_accepted, NULL);
+    return g_strdup_printf("http://127.0.0.1:%u", (unsigned)port);
+}
+
+static void isolate_network(WebKitWebContext *context)
+{
+    gchar *proxy_uri = start_network_sink();
+    if (!proxy_uri)
+        proxy_uri = g_strdup("http://127.0.0.1:1");
+    WebKitWebsiteDataManager *manager = webkit_web_context_get_website_data_manager(context);
+    WebKitNetworkProxySettings *settings = webkit_network_proxy_settings_new(proxy_uri, NULL);
+    if (!settings) {
+        g_printerr("ryogami-web: cannot configure network sink\n");
+        g_free(proxy_uri);
+        return;
+    }
+    const gchar *schemes[] = {"http", "https", "ws", "wss"};
+    for (gsize i = 0; i < G_N_ELEMENTS(schemes); i++)
+        webkit_network_proxy_settings_add_proxy_for_scheme(settings, schemes[i], proxy_uri);
+    webkit_website_data_manager_set_network_proxy_settings(
+        manager, WEBKIT_NETWORK_PROXY_MODE_CUSTOM, settings);
+    webkit_network_proxy_settings_free(settings);
+    g_free(proxy_uri);
+}
+
 int main(int argc, char **argv)
 {
     const char *root = NULL;
@@ -794,10 +966,11 @@ int main(int argc, char **argv)
     WebKitSecurityManager *security = webkit_web_context_get_security_manager(context);
     webkit_security_manager_register_uri_scheme_as_cors_enabled(security, "ryogami");
     webkit_security_manager_register_uri_scheme_as_secure(security, "ryogami");
+    isolate_network(context);
 
     if (root && entry)
         create_view(output, root, entry, fit, x, y, width, height, view_scale, model, 0,
-                    NULL, NULL, 0, 0);
+                    TRUE, 100, NULL, NULL, 0, 0);
 
     GThread *reader = g_thread_new("ryogami-web-stdin", stdin_reader, NULL);
     (void)reader;

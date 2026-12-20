@@ -421,3 +421,283 @@ func TestWebSurfaceLivePreservesStill(t *testing.T) {
 		t.Fatal("setWebLive changed a non-web frame")
 	}
 }
+
+func TestWebAudioSettingsReachHelper(t *testing.T) {
+	dir := t.TempDir()
+	logPath := filepath.Join(dir, "helper.log")
+	script := filepath.Join(dir, "fake-web")
+	if err := os.WriteFile(script, []byte("#!/bin/sh\nexec /bin/cat >> \"$FAKE_WEB_LOG\"\n"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv("FAKE_WEB_LOG", logPath)
+	t.Setenv("PATH", dir)
+
+	m := newWebManager()
+	m.bin = script
+	m.reap = false
+	defer m.Stop()
+
+	waitLog := func(want string) {
+		t.Helper()
+		deadline := time.Now().Add(3 * time.Second)
+		for {
+			b, _ := os.ReadFile(logPath)
+			if strings.Contains(string(b), want) {
+				return
+			}
+			if time.Now().After(deadline) {
+				t.Fatalf("helper log missing %q; got:\n%s", want, b)
+			}
+			time.Sleep(20 * time.Millisecond)
+		}
+	}
+	const props = `{"properties":{},"general":{"fps":60}}`
+	if _, _, err := m.ShowWithAudio("42", "/tmp/item", "index.html", []string{"DP-1"}, props, "Cover",
+		map[string]bool{"DP-1": false}, map[string]int{"DP-1": 35}); err != nil {
+		t.Fatalf("Show: %v", err)
+	}
+	waitLog("VDP-1\t/tmp/item\tindex.html\tCover\t")
+	b, _ := os.ReadFile(logPath)
+	var viewLine string
+	for _, line := range strings.Split(string(b), "\n") {
+		if strings.HasPrefix(line, "VDP-1\t") {
+			viewLine = line
+			break
+		}
+	}
+	fields := strings.Split(viewLine, "\t")
+	if len(fields) != 13 || fields[10] != "0" || fields[11] != "35" {
+		t.Fatalf("view command audio fields = %#v (line %q)", fields, viewLine)
+	}
+
+	if _, _, err := m.ShowWithAudio("42", "/tmp/item", "index.html", []string{"DP-1"}, props, "Cover",
+		map[string]bool{"DP-1": true}, map[string]int{"DP-1": 20}); err != nil {
+		t.Fatalf("Show audio update: %v", err)
+	}
+	waitLog("SDP-1\t1\t20")
+	if got := strings.Count(string(mustReadFile(t, logPath)), "VDP-1\t"); got != 1 {
+		t.Fatalf("audio update recreated the view: %d V lines", got)
+	}
+
+	unmute := false
+	vol := 55
+	m.SetAudio(&unmute, &vol, []string{"DP-1"})
+	waitLog("SDP-1\t0\t55")
+	m.mu.Lock()
+	slot := m.slots["DP-1"]
+	gotMute, gotVol := slot.mute, slot.volume
+	m.mu.Unlock()
+	if gotMute || gotVol != 55 {
+		t.Fatalf("slot audio = mute %v volume %d, want false 55", gotMute, gotVol)
+	}
+
+	if muted, got := webOutputAudio("DP-1", map[string]bool{"*": false}, map[string]int{"*": 30}, wallAudio{mute: true, volume: 100}); muted || got != 30 {
+		t.Fatalf("wildcard audio = %v %d, want false 30", muted, got)
+	}
+}
+
+func mustReadFile(t *testing.T, path string) []byte {
+	t.Helper()
+	b, err := os.ReadFile(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return b
+}
+
+func TestWebPausedPropertyEditBrieflyResumesHelper(t *testing.T) {
+	dir := t.TempDir()
+	logPath := filepath.Join(dir, "helper.log")
+	script := filepath.Join(dir, "fake-web")
+	body := "#!/bin/sh\nwhile IFS= read -r line; do\n" +
+		"  printf '%s\\n' \"$line\" >> \"$FAKE_WEB_LOG\"\n" +
+		"  case \"$line\" in\n" +
+		"    V*)\n" +
+		"      part=${line#V}\n" +
+		"      out=${part%%\t*}\n" +
+		"      gen=${line##*\t}\n" +
+		"      printf 'READY %s %s\\n' \"$out\" \"$gen\"\n" +
+		"      ;;\n" +
+		"  esac\n" +
+		"done\n"
+	if err := os.WriteFile(script, []byte(body), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv("FAKE_WEB_LOG", logPath)
+	t.Setenv("PATH", dir)
+
+	m := newWebManager()
+	m.bin = script
+	m.reap = false
+	defer m.Stop()
+	ready := make(chan struct{}, 1)
+	m.onViewLive = func(_ string, _ string, live bool) {
+		if live {
+			select {
+			case ready <- struct{}{}:
+			default:
+			}
+		}
+	}
+	m.Pause(true)
+	props1 := `{"properties":{"a":{"value":1}},"general":{}}`
+	if _, _, err := m.Show("42", "/tmp/item", "index.html", []string{"DP-1"}, props1, "Cover"); err != nil {
+		t.Fatalf("Show while paused: %v", err)
+	}
+	select {
+	case <-ready:
+	case <-time.After(3 * time.Second):
+		t.Fatal("paused selection never reported ready")
+	}
+	m.mu.Lock()
+	h := m.helper
+	pid := h.cmd.Process.Pid
+	m.mu.Unlock()
+	readState := func() string {
+		b, err := os.ReadFile(fmt.Sprintf("/proc/%d/status", pid))
+		if err != nil {
+			return ""
+		}
+		for _, line := range strings.Split(string(b), "\n") {
+			if strings.HasPrefix(line, "State:") {
+				return strings.TrimSpace(strings.TrimPrefix(line, "State:"))
+			}
+		}
+		return ""
+	}
+	waitStopped := func() {
+		t.Helper()
+		deadline := time.Now().Add(2 * time.Second)
+		for !strings.HasPrefix(readState(), "T") && time.Now().Before(deadline) {
+			time.Sleep(20 * time.Millisecond)
+		}
+		if got := readState(); !strings.HasPrefix(got, "T") {
+			t.Fatalf("paused helper state = %q, want stopped", got)
+		}
+	}
+	waitStopped()
+
+	props2 := `{"properties":{"a":{"value":2}},"general":{}}`
+	if _, _, err := m.Show("42", "/tmp/item", "index.html", []string{"DP-1"}, props2, "Cover"); err != nil {
+		t.Fatalf("paused property update: %v", err)
+	}
+	deadline := time.Now().Add(2 * time.Second)
+	for {
+		b, _ := os.ReadFile(logPath)
+		if strings.Contains(string(b), "PDP-1\t"+props2) {
+			break
+		}
+		if time.Now().After(deadline) {
+			t.Fatalf("paused helper did not process property update; log:\n%s", b)
+		}
+		time.Sleep(20 * time.Millisecond)
+	}
+	waitStopped()
+}
+
+func TestDriveWEWebMissingHelperKeepsStill(t *testing.T) {
+	prev := outputs
+	outputs = &outputCache{outs: []wm.Output{{Name: "DP-1", Width: 1600, Height: 900, Scale: 1}}, probed: true}
+	t.Cleanup(func() { outputs = prev })
+
+	d, root, _ := newWorkshopScanDaemon(t)
+	d.surface = newWallSurface()
+	d.video = newVideoPlayer()
+	d.web = newWebManager()
+	d.web.bin = filepath.Join(t.TempDir(), "missing-web")
+	d.web.reap = false
+	defer d.web.Stop()
+	const id = "3739550944"
+	dir := writeWorkshopItem(t, root, id, `{"type":"web","file":"index.html","preview":"preview.jpg"}`,
+		map[string]string{"index.html": "<html></html>", "preview.jpg": "x"})
+	if err := d.driveWE(id, dir, nil, nil, nil, nil); err != nil {
+		t.Fatalf("missing web helper should keep the still, got error: %v", err)
+	}
+	frame := d.surface.snapshot().Default
+	if frame.Preview || frame.Live || !frame.web || frame.Path != filepath.Join(dir, "preview.jpg") {
+		t.Fatalf("fallback frame = %+v", frame)
+	}
+}
+
+func TestWebCommitReplacesPreviewWhenViewReused(t *testing.T) {
+	prev := outputs
+	outputs = &outputCache{outs: []wm.Output{{Name: "DP-1", Width: 1600, Height: 900, Scale: 1}}, probed: true}
+	t.Cleanup(func() { outputs = prev })
+
+	dir := t.TempDir()
+	logPath := filepath.Join(dir, "helper.log")
+	script := filepath.Join(dir, "fake-web")
+	if err := os.WriteFile(script, []byte("#!/bin/sh\nexec /bin/cat >> \"$FAKE_WEB_LOG\"\n"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv("FAKE_WEB_LOG", logPath)
+	t.Setenv("PATH", dir)
+
+	d, root, _ := newWorkshopScanDaemon(t)
+	d.surface = newWallSurface()
+	d.video = newVideoPlayer()
+	d.web = newWebManager()
+	d.web.bin = script
+	d.web.reap = false
+	defer d.web.Stop()
+	const id = "3739550945"
+	itemDir := writeWorkshopItem(t, root, id, `{"type":"web","file":"index.html","preview":"preview.jpg"}`,
+		map[string]string{"index.html": "<html></html>", "preview.jpg": "x"})
+	if err := d.driveWE(id, itemDir, nil, nil, nil, nil); err != nil {
+		t.Fatalf("initial web apply: %v", err)
+	}
+	if err := d.previewWallpaper(filepath.Join(itemDir, "preview.jpg"), nil); err != nil {
+		t.Fatalf("preview: %v", err)
+	}
+	if !d.surface.snapshot().Default.Preview {
+		t.Fatal("preview did not publish")
+	}
+	if err := d.driveWE(id, itemDir, nil, nil, nil, nil); err != nil {
+		t.Fatalf("re-commit web wallpaper: %v", err)
+	}
+	frame := d.surface.snapshot().Default
+	if frame.Preview || !frame.web || frame.Live || frame.Path != filepath.Join(itemDir, "preview.jpg") {
+		t.Fatalf("committed web frame still covered by preview: %+v", frame)
+	}
+}
+
+func TestSetAudioRoutesToWebManager(t *testing.T) {
+	dir := t.TempDir()
+	logPath := filepath.Join(dir, "helper.log")
+	script := filepath.Join(dir, "fake-web")
+	if err := os.WriteFile(script, []byte("#!/bin/sh\nexec /bin/cat >> \"$FAKE_WEB_LOG\"\n"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv("FAKE_WEB_LOG", logPath)
+	t.Setenv("PATH", dir)
+
+	m := newWebManager()
+	m.bin = script
+	m.reap = false
+	defer m.Stop()
+	d := newSettingsDaemon(t)
+	d.cfg.Paths.Cache = t.TempDir()
+	d.surface = newWallSurface()
+	d.web = m
+	saveJSON(filepath.Join(d.cfg.Paths.Cache, "outputs.json"), map[string]map[string]interface{}{
+		"*": {"type": "we", "path": "/tmp/item", "mute": true, "volume": 40},
+	})
+	if _, _, err := m.ShowWithAudio("42", "/tmp/item", "index.html", []string{"DP-1"}, `{"properties":{},"general":{}}`, "Cover",
+		map[string]bool{"DP-1": true}, map[string]int{"DP-1": 40}); err != nil {
+		t.Fatalf("Show: %v", err)
+	}
+	unmute := false
+	vol := 25
+	d.setAudio(&unmute, &vol, []string{"DP-1"})
+	deadline := time.Now().Add(3 * time.Second)
+	for {
+		b, _ := os.ReadFile(logPath)
+		if strings.Contains(string(b), "SDP-1\t0\t25") {
+			break
+		}
+		if time.Now().After(deadline) {
+			t.Fatalf("daemon audio change did not reach web helper; log:\n%s", b)
+		}
+		time.Sleep(20 * time.Millisecond)
+	}
+}

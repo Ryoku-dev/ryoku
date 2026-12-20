@@ -17,8 +17,9 @@ import (
 )
 
 const (
-	webDaemon            = "ryogami-web"
-	webPausedLoadTimeout = 5 * time.Second
+	webDaemon             = "ryogami-web"
+	webPausedLoadTimeout  = 5 * time.Second
+	webPausedPropertyHold = 300 * time.Millisecond
 )
 
 type webSlot struct {
@@ -31,6 +32,8 @@ type webSlot struct {
 	viewCmd string
 	viewGen int64
 	props   string
+	mute    bool
+	volume  int
 	live    bool
 }
 
@@ -239,7 +242,7 @@ func cleanField(s string) string {
 // WebKitWebView and layer-shell window from an item root and relative entry.
 // The view generation lets the helper tag READY and LOST messages so late
 // messages from a replaced view cannot change its successor.
-func (m *webManager) viewCommand(output, root, entry, fit string, viewGen int64) (cmd, key string) {
+func (m *webManager) viewCommand(output, root, entry, fit string, viewGen int64, muted bool, volume int) (cmd, key string) {
 	x, y, width, height, scale, model := outputLaunchInfo(output)
 	fields := []string{
 		"V" + cleanField(output),
@@ -254,13 +257,41 @@ func (m *webManager) viewCommand(output, root, entry, fit string, viewGen int64)
 		cleanField(model),
 	}
 	key = strings.Join(fields, "\t")
-	fields = append(fields, strconv.FormatInt(viewGen, 10))
+	muteFlag := "0"
+	if muted {
+		muteFlag = "1"
+	}
+	fields = append(fields, muteFlag, strconv.Itoa(clampVolume(volume)), strconv.FormatInt(viewGen, 10))
 	cmd = strings.Join(fields, "\t")
 	return cmd, key
 }
 
 func propsCommand(output, propsJSON string) string {
 	return "P" + output + "\t" + propsJSON
+}
+
+func audioCommand(output string, muted bool, volume int) string {
+	muteFlag := "0"
+	if muted {
+		muteFlag = "1"
+	}
+	return "S" + cleanField(output) + "\t" + muteFlag + "\t" + strconv.Itoa(clampVolume(volume))
+}
+
+func webOutputAudio(output string, mute map[string]bool, volume map[string]int, def wallAudio) (bool, int) {
+	muted := def.mute
+	if v, ok := mute[output]; ok {
+		muted = v
+	} else if v, ok := mute["*"]; ok {
+		muted = v
+	}
+	vol := def.volume
+	if v, ok := volume[output]; ok {
+		vol = clampVolume(v)
+	} else if v, ok := volume["*"]; ok {
+		vol = clampVolume(v)
+	}
+	return muted, vol
 }
 
 func (m *webManager) spawnHelperLocked() *webHelper {
@@ -340,6 +371,30 @@ func (m *webManager) armPausedLoadLocked(h *webHelper, outputs []string) {
 		}
 		m.pauseTimer = nil
 		h.loading = nil
+		m.signalHelperLocked(h, syscall.SIGSTOP)
+	})
+	m.signalHelperLocked(h, syscall.SIGCONT)
+}
+
+// armPausedPropertyLocked briefly resumes a stopped helper so property edits
+// reach the loaded document and repaint before it freezes again.
+func (m *webManager) armPausedPropertyLocked(h *webHelper) {
+	if !m.paused || h == nil {
+		return
+	}
+	if len(h.loading) > 0 {
+		m.signalHelperLocked(h, syscall.SIGCONT)
+		return
+	}
+	m.stopPauseTimerLocked()
+	seq := m.loadSeq
+	m.pauseTimer = time.AfterFunc(webPausedPropertyHold, func() {
+		m.mu.Lock()
+		defer m.mu.Unlock()
+		if m.loadSeq != seq || !m.paused || m.helper != h || len(h.loading) > 0 {
+			return
+		}
+		m.pauseTimer = nil
 		m.signalHelperLocked(h, syscall.SIGSTOP)
 	})
 	m.signalHelperLocked(h, syscall.SIGCONT)
@@ -467,6 +522,9 @@ func (m *webManager) restartHelperLocked() error {
 	}
 	m.stopAudioLocked()
 	m.stopPauseTimerLocked()
+	for _, slot := range m.slots {
+		slot.live = false
+	}
 	return m.startHelperLocked()
 }
 
@@ -543,6 +601,15 @@ func (m *webManager) respawn() {
 // any view was created or replaced, so the caller can publish a still without
 // resetting live views on property-only updates.
 func (m *webManager) Show(weID, itemDir, entry string, outputs []string, propsJSON, fit string) ([]string, bool, error) {
+	return m.show(weID, itemDir, entry, outputs, propsJSON, fit, nil, nil)
+}
+
+// ShowWithAudio is Show with the requested per-output mute and volume maps.
+func (m *webManager) ShowWithAudio(weID, itemDir, entry string, outputs []string, propsJSON, fit string, mute map[string]bool, volume map[string]int) ([]string, bool, error) {
+	return m.show(weID, itemDir, entry, outputs, propsJSON, fit, mute, volume)
+}
+
+func (m *webManager) show(weID, itemDir, entry string, outputs []string, propsJSON, fit string, mute map[string]bool, volume map[string]int) ([]string, bool, error) {
 	targets := m.targets(outputs)
 	if len(targets) == 0 {
 		return nil, false, nil
@@ -554,11 +621,13 @@ func (m *webManager) Show(weID, itemDir, entry string, outputs []string, propsJS
 	}
 	m.deaths = 0
 	m.deathAt = time.Time{}
+	def := wallAudioDefaults()
 
 	type slotChange struct {
 		output       string
 		viewChanged  bool
 		propsChanged bool
+		audioChanged bool
 	}
 	var changes []slotChange
 	viewChanged := false
@@ -566,7 +635,8 @@ func (m *webManager) Show(weID, itemDir, entry string, outputs []string, propsJS
 		if output == "" {
 			continue
 		}
-		_, viewKey := m.viewCommand(output, itemDir, entry, fit, 0)
+		muted, vol := webOutputAudio(output, mute, volume, def)
+		_, viewKey := m.viewCommand(output, itemDir, entry, fit, 0, muted, vol)
 		old := m.slots[output]
 		live := false
 		viewCmd := ""
@@ -578,7 +648,7 @@ func (m *webManager) Show(weID, itemDir, entry string, outputs []string, propsJS
 		} else {
 			m.viewSeq++
 			viewGen = m.viewSeq
-			viewCmd, _ = m.viewCommand(output, itemDir, entry, fit, viewGen)
+			viewCmd, _ = m.viewCommand(output, itemDir, entry, fit, viewGen, muted, vol)
 		}
 		slot := &webSlot{
 			output:  output,
@@ -590,13 +660,19 @@ func (m *webManager) Show(weID, itemDir, entry string, outputs []string, propsJS
 			viewCmd: viewCmd,
 			viewGen: viewGen,
 			props:   propsJSON,
+			mute:    muted,
+			volume:  vol,
 			live:    live,
 		}
 		m.slots[output] = slot
 		if old != nil && old.viewKey == viewKey {
 			propsChanged := old.weID != weID || old.itemDir != itemDir || old.props != propsJSON
-			if propsChanged {
-				changes = append(changes, slotChange{output: output, propsChanged: true})
+			audioChanged := old.mute != muted || old.volume != vol
+			if audioChanged {
+				slot.viewCmd, _ = m.viewCommand(output, itemDir, entry, fit, viewGen, muted, vol)
+			}
+			if propsChanged || audioChanged {
+				changes = append(changes, slotChange{output: output, propsChanged: propsChanged, audioChanged: audioChanged})
 			}
 			continue
 		}
@@ -612,13 +688,18 @@ func (m *webManager) Show(weID, itemDir, entry string, outputs []string, propsJS
 	}
 	if m.paused {
 		var loading []string
+		needProps := false
 		for _, change := range changes {
 			if change.viewChanged {
 				loading = append(loading, change.output)
+			} else if change.propsChanged {
+				needProps = true
 			}
 		}
 		if len(loading) > 0 {
 			m.armPausedLoadLocked(m.helper, loading)
+		} else if needProps {
+			m.armPausedPropertyLocked(m.helper)
 		}
 	}
 	for _, change := range changes {
@@ -633,9 +714,60 @@ func (m *webManager) Show(weID, itemDir, entry string, outputs []string, propsJS
 				return targets, viewChanged, m.restartHelperLocked()
 			}
 		}
+		if change.audioChanged {
+			if !m.helper.enqueue(audioCommand(change.output, slot.mute, slot.volume), true) {
+				return targets, viewChanged, m.restartHelperLocked()
+			}
+		}
 	}
 	m.ensureAudioLocked()
 	return targets, viewChanged, nil
+}
+
+// SetAudio updates the audio settings of live web slots addressed by outputs
+// (empty or "*" means all) without recreating their views.
+func (m *webManager) SetAudio(mute *bool, volume *int, outputs []string) {
+	if mute == nil && volume == nil {
+		return
+	}
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	if len(m.slots) == 0 {
+		return
+	}
+	all := len(outputs) == 0 || contains(outputs, "*")
+	var changed []string
+	for _, output := range m.sortedSlotOutputsLocked() {
+		if !all && !contains(outputs, output) {
+			continue
+		}
+		slot := m.slots[output]
+		muted, vol := slot.mute, slot.volume
+		if mute != nil {
+			muted = *mute
+		}
+		if volume != nil {
+			vol = clampVolume(*volume)
+		}
+		if muted == slot.mute && vol == slot.volume {
+			continue
+		}
+		slot.mute, slot.volume = muted, vol
+		slot.viewCmd, _ = m.viewCommand(slot.output, slot.itemDir, slot.url, slot.fit, slot.viewGen, muted, vol)
+		changed = append(changed, output)
+	}
+	if len(changed) == 0 || m.helper == nil {
+		return
+	}
+	for _, output := range changed {
+		slot := m.slots[output]
+		if !m.helper.enqueue(audioCommand(output, slot.mute, slot.volume), true) {
+			if err := m.restartHelperLocked(); err != nil {
+				fmt.Fprintf(os.Stderr, "ryogami: restart %s: %v\n", webDaemon, err)
+			}
+			return
+		}
+	}
 }
 
 func (m *webManager) outputLive(output string) bool {

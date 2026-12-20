@@ -3,6 +3,7 @@ package main
 import (
 	"encoding/json"
 	"fmt"
+	"os"
 	"path/filepath"
 	"time"
 )
@@ -178,16 +179,8 @@ func (d *daemon) driveWE(weID, itemDir string, outputs []string, mute map[string
 			_ = d.paper.stop(stopTargets(outputs))
 		}
 		propsJSON := d.webPayloadJSON(weID, itemDir)
-		if d.web == nil {
-			return fmt.Errorf("web wallpaper renderer is unavailable")
-		}
-		targets, viewChanged, err := d.web.Show(weID, root, entry, outputs, propsJSON, fit)
-		if err != nil {
-			return err
-		}
-		d.beginPaint(outputs, "we:"+weID)
-		if viewChanged || len(targets) == 0 {
-			still := d.weStill(weID, itemDir)
+		still := d.weStill(weID, itemDir)
+		publishStill := func() {
 			if len(outputs) == 0 || contains(outputs, "*") {
 				d.surface.showWeb(still, fit)
 			} else {
@@ -195,6 +188,22 @@ func (d *daemon) driveWE(weID, itemDir string, outputs []string, mute map[string
 					d.surface.showOutputWeb(out, still, fit)
 				}
 			}
+		}
+		if d.web == nil {
+			fmt.Fprintf(os.Stderr, "ryogami: web wallpaper renderer is unavailable; keeping the still\n")
+			d.beginPaint(outputs, "we:"+weID)
+			publishStill()
+			return nil
+		}
+		targets, viewChanged, err := d.web.ShowWithAudio(weID, root, entry, outputs, propsJSON, fit, mute, volume)
+		d.beginPaint(outputs, "we:"+weID)
+		if err != nil {
+			fmt.Fprintf(os.Stderr, "ryogami: web wallpaper renderer failed; keeping the still: %v\n", err)
+			publishStill()
+			return nil
+		}
+		if viewChanged || len(targets) == 0 || d.surface.hasPreview(outputs) {
+			publishStill()
 			// A property-only update keeps its live views; a fresh wildcard
 			// apply clears overrides, so restore any target that was already ready.
 			for _, out := range targets {

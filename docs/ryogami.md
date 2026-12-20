@@ -155,12 +155,15 @@ through one `ryogami-web`, a WebKitGTK host owning one layer-shell window and
 `WebKitWebView` per output, covering the whole output including the gaps around
 the bar islands. Each item is served from its own root-limited `ryogami://`
 origin with file and universal file-origin access disabled, so page scripts can
-load project assets without reading files elsewhere or bypassing CORS. Outputs
-share one `WebKitWebContext` and `WebKitNetworkProcess` while each keeps its own
-`WebKitWebProcess`, so adding a monitor does not duplicate the UI and network
-processes. If one output's web process dies, its view is recreated in place
-after a short backoff without disturbing the other outputs; after repeated
-crashes the helper exits cleanly for the daemon to respawn. The item's still
+load project assets without reading files elsewhere or bypassing CORS. A local
+sink proxy blocks page requests outside `ryogami://`, so a project cannot reach
+localhost services or the internet, and the picker's mute and volume controls
+apply to its audio. Outputs share one `WebKitWebContext` and
+`WebKitNetworkProcess` while each keeps its own `WebKitWebProcess`, so adding a
+monitor does not duplicate the UI and network processes. If one output's web
+process dies, its view is recreated in place after a short backoff without
+disturbing the other outputs; after repeated crashes the helper exits cleanly
+for the daemon to respawn. The item's still
 stays painted until the view reports ready, including while playback is paused
 or recovering after a crash. Each project's declared properties are exposed in
 Scene properties and applied live through `applyUserProperties` (with
