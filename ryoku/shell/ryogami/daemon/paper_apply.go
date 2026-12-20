@@ -1,7 +1,9 @@
 package main
 
 import (
+	"encoding/json"
 	"fmt"
+	"os"
 	"path/filepath"
 	"time"
 )
@@ -127,12 +129,109 @@ func (d *daemon) applyWEReason(reason, weID string, outputs []string, mute map[s
 	return nil
 }
 
+// webPayloadJSON builds the Wallpaper Engine web event payload: every declared
+// property as {value: ...} with stored overrides applied, plus the general fps
+// setting scripts read through applyGeneralProperties.
+func (d *daemon) webPayloadJSON(weID, itemDir string) string {
+	project, err := resolveProject(itemDir)
+	if err != nil {
+		return `{"properties":{},"general":{}}`
+	}
+	declared := project.declarations()
+	overrides := d.workshop.props.overrides(weID)
+	values := make(map[string]map[string]interface{}, len(declared))
+	for name, raw := range declared {
+		entry, ok := raw.(map[string]interface{})
+		if !ok {
+			continue
+		}
+		value, has := overrides[name]
+		if !has {
+			value = entry["value"]
+		}
+		values[name] = map[string]interface{}{"value": value}
+	}
+	for name, value := range overrides {
+		if _, ok := values[name]; !ok {
+			values[name] = map[string]interface{}{"value": value}
+		}
+	}
+	payload := map[string]interface{}{
+		"properties": values,
+		"general": map[string]interface{}{
+			"fps": uint32(d.workshop.sceneFps(weID)),
+		},
+	}
+	b, err := json.Marshal(payload)
+	if err != nil {
+		return `{"properties":{},"general":{}}`
+	}
+	return string(b)
+}
+
 // No guards, persistence or hooks: restore and live property edits repaint through it.
 func (d *daemon) driveWE(weID, itemDir string, outputs []string, mute map[string]bool, volume map[string]int, tr *pickedTransition) error {
 	fit := contentFit()
+	weType, err := validateProject(itemDir)
+	if err != nil {
+		return err
+	}
+	if weType == "web" {
+		project, err := resolveProject(itemDir)
+		if err != nil {
+			return err
+		}
+		file, _ := project.document["file"].(string)
+		root, entry, err := webEntry(project.source, file)
+		if err != nil {
+			return err
+		}
+		d.video.StopOutputs(stopTargets(outputs))
+		if d.paper != nil {
+			_ = d.paper.stop(stopTargets(outputs))
+		}
+		propsJSON := d.webPayloadJSON(weID, itemDir)
+		still := d.weStill(weID, itemDir)
+		publishStill := func() {
+			if len(outputs) == 0 || contains(outputs, "*") {
+				d.surface.showWeb(still, fit)
+			} else {
+				for _, out := range outputs {
+					d.surface.showOutputWeb(out, still, fit)
+				}
+			}
+		}
+		if d.web == nil {
+			fmt.Fprintf(os.Stderr, "ryogami: web wallpaper renderer is unavailable; keeping the still\n")
+			d.beginPaint(outputs, "we:"+weID)
+			publishStill()
+			return nil
+		}
+		targets, viewChanged, err := d.web.ShowWithAudio(weID, root, entry, outputs, propsJSON, fit, mute, volume)
+		d.beginPaint(outputs, "we:"+weID)
+		if err != nil {
+			fmt.Fprintf(os.Stderr, "ryogami: web wallpaper renderer failed; keeping the still: %v\n", err)
+			publishStill()
+			return nil
+		}
+		if viewChanged || len(targets) == 0 || d.surface.hasPreview(outputs) {
+			publishStill()
+			// A property-only update keeps its live views; a fresh wildcard
+			// apply clears overrides, so restore any target that was already ready.
+			for _, out := range targets {
+				if d.web.outputLive(out) {
+					d.surface.setWebLive([]string{out}, true)
+				}
+			}
+		}
+		return nil
+	}
 	// skwd-paper owns the screen from here on: drop any ryogami-live player on
 	// these outputs, or its background surface keeps committing underneath the
 	// scene and the two producers fight over the output.
+	if d.web != nil {
+		d.web.StopOutputs(stopTargets(outputs))
+	}
 	d.video.StopOutputs(stopTargets(outputs))
 	props := d.workshop.props.overrides(weID)
 	policy := d.buildRendererPolicy()

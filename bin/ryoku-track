@@ -48,13 +48,13 @@ say "Installing build tools and matugen"
 package_manager=$(host_pkgmgr)
 case "$package_manager" in
   pacman)
-    sudo pacman -S --needed --noconfirm git go cmake ninja meson glm qt6-shadertools wayland base-devel matugen vulkan-headers
+    sudo pacman -S --needed --noconfirm git go cmake ninja meson glm qt6-shadertools wayland base-devel matugen vulkan-headers pkgconf gtk3 gtk-layer-shell webkit2gtk-4.1 libpulse
     ;;
   xbps)
     # system/packages/resolve cannot translate an explicit list; these names come
     # from void/packages/translations.tsv, void/packages/sets/build.packages and
     # the Hyprland plugin builds.
-    void_tools=(git go cmake ninja meson glm qt6-shadertools-devel wayland-devel base-devel matugen Vulkan-Headers)
+    void_tools=(git go cmake ninja meson glm qt6-shadertools-devel wayland-devel base-devel matugen Vulkan-Headers gtk+3-devel gtk-layer-shell-devel libwebkit2gtk41-devel)
     sudo xbps-install -Sy "${void_tools[@]}"
     ;;
   dnf)
@@ -64,7 +64,7 @@ case "$package_manager" in
       git golang cmake ninja-build qt6-qtshadertools-devel wayland-devel
       qt6-qtbase-devel qt6-qtbase-private-devel qt6-qtdeclarative-devel
       qt6-qtmultimedia-devel qt6-qtquick3d-devel wayland-protocols-devel
-      ffmpeg-free-devel gtk3-devel webkit2gtk4.1-devel
+      ffmpeg-free-devel gtk3-devel gtk-layer-shell-devel webkit2gtk4.1-devel
       pipewire-devel libdrm-devel libxkbcommon-x11-devel
       gcc gcc-c++ make meson glm-devel pkgconf-pkg-config ryoku-extras vulkan-headers
     )

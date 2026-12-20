@@ -237,12 +237,20 @@ func TestValidateProjectTypes(t *testing.T) {
 		t.Fatalf("video: type=%q err=%v", ty, err)
 	}
 
-	for _, bad := range []string{"web", "application"} {
-		dir := filepath.Join(root, bad)
-		writeWEProject(t, dir, map[string]interface{}{"type": bad})
-		if _, err := validateProject(dir); err == nil {
-			t.Fatalf("%s project should be rejected", bad)
-		}
+	web := filepath.Join(root, "3")
+	writeWEProject(t, web, map[string]interface{}{"type": "web", "file": "index.html"})
+	if _, err := validateProject(web); err == nil {
+		t.Fatal("web project without entry file should fail")
+	}
+	touch(t, filepath.Join(web, "index.html"))
+	if ty, err := validateProject(web); err != nil || ty != "web" {
+		t.Fatalf("web: type=%q err=%v", ty, err)
+	}
+
+	application := filepath.Join(root, "application")
+	writeWEProject(t, application, map[string]interface{}{"type": "application"})
+	if _, err := validateProject(application); err == nil {
+		t.Fatal("application project should be rejected")
 	}
 }
 

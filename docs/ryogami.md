@@ -147,8 +147,34 @@ Ryogami looks for Wallpaper Engine in every library Steam lists in
 `libraryfolders.vdf`, so an install on a second drive or under Flatpak Steam
 shows its Workshop scenes, and scenes render with that install's `assets`
 folder. **Workshop directory** and **WE assets directory** in Settings > Wallpaper > Sources
-override both. Scenes already on disk show up in the Workshop tab as soon as
-the first scan after a fresh install finishes.
+override both. Scenes, videos and web projects already on disk show up in the
+Workshop tab as soon as the first scan after a fresh install finishes.
+
+Web projects (Wallpaper Engine `type: "web"`, such as Matrix Rain) render
+through one `ryogami-web`, a WebKitGTK host owning one layer-shell window and
+`WebKitWebView` per output, covering the whole output including the gaps around
+the bar islands. Each item is served from its own root-limited `ryogami://`
+origin with file and universal file-origin access disabled, so page scripts can
+load project assets without reading files elsewhere or bypassing CORS. A local
+sink proxy blocks page requests outside `ryogami://`, so a project cannot reach
+localhost services or the internet, and the picker's mute and volume controls
+apply to its audio. Outputs share one `WebKitWebContext` and
+`WebKitNetworkProcess` while each keeps its own `WebKitWebProcess`, so adding a
+monitor does not duplicate the UI and network processes. If one output's web
+process dies, its view is recreated in place after a short backoff without
+disturbing the other outputs; after repeated crashes the helper exits cleanly
+for the daemon to respawn. The item's still
+stays painted until the view reports ready, including while playback is paused
+or recovering after a crash. Each project's declared properties are exposed in
+Scene properties and applied live through `applyUserProperties` (with
+`applyGeneralProperties` for the configured FPS); scene and web property
+overrides persist together. Pages that call
+`window.wallpaperRegisterAudioListener` receive a 128-value stereo spectrum
+(64 log-spaced bands per channel) captured from the default PulseAudio/PipeWire
+sink monitor while a web wallpaper runs. `ryogami-web` pins `screen` metrics to
+the CSS viewport and `devicePixelRatio` to the output's real physical/logical
+scale so canvas wallpapers stay sharp without allocating four times the
+pixels.
 
 Scenes that follow the cursor (camera parallax, mouse-driven effects) react
 while the pointer is over the desktop, the same way Stage's Parallax does. The

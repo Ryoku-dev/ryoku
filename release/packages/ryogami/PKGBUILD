@@ -26,12 +26,15 @@ license=('GPL-3.0-or-later')
 # colour extraction, the livewall transcode) and quickshell (spawns the picker).
 # Video wallpapers play through the bundled ryogami-live, built here from
 # ryoku/shell/livewall. qt6-multimedia backs the picker's video previews,
-# qt6-imageformats decodes WebP/AVIF thumbnails, and Wallpaper Engine scenes
-# render through skwd-paper.
+# qt6-imageformats decodes WebP/AVIF thumbnails, Wallpaper Engine scenes
+# render through skwd-paper, and web projects render through the bundled
+# WebKitGTK layer-shell host (webkit2gtk-4.1 + gtk-layer-shell).
 depends=('imagemagick' 'ffmpeg' 'quickshell'
-         'qt6-multimedia' 'qt6-imageformats' 'skwd-paper-bin')
+         'qt6-multimedia' 'qt6-imageformats' 'skwd-paper-bin'
+         'gtk-layer-shell' 'webkit2gtk-4.1' 'libpulse')
 makedepends=('go' 'wayland' 'wayland-protocols' 'cmake' 'ninja' 'qt6-shadertools'
-             'qt6-declarative' 'qt6-multimedia' 'vulkan-headers')
+             'qt6-declarative' 'qt6-multimedia' 'vulkan-headers' 'pkgconf'
+             'gtk3' 'gtk-layer-shell' 'webkit2gtk-4.1')
 optdepends=('yt-dlp: YouTube wallpaper source'
             'steamcmd: Steam Workshop downloads without the Steam client')
 source=()

@@ -69,6 +69,9 @@ func (d *daemon) applyWallpaperReasonRecord(reason, wpType, path, mode string, o
 		if d.paper != nil {
 			_ = d.paper.stop(stopTargets(outputs))
 		}
+		if d.web != nil {
+			d.web.StopOutputs(stopTargets(outputs))
+		}
 		if !isVideo || prefs.Engine == "in_shell" {
 			d.video.StopOutputs(stopTargets(outputs))
 		}
@@ -731,10 +734,13 @@ func (d *daemon) setAudio(mute *bool, volume *int, requested []string) {
 	state := map[string]map[string]interface{}{}
 	loadJSON(filepath.Join(cacheDir, "outputs.json"), &state)
 	claimed := map[string]bool{}
-	var weOutputs []string
+	var liveOutputs []string
 	if d.workspaces != nil {
-		claimed, weOutputs = d.workspaces.setAudio(mute, volume, requested)
+		var workspaceOutputs []string
+		claimed, workspaceOutputs = d.workspaces.setAudio(mute, volume, requested)
+		liveOutputs = append(liveOutputs, workspaceOutputs...)
 	}
+	allRequested := len(requested) == 0 || contains(requested, "*")
 	allClaimed := len(requested) > 0
 	for _, output := range requested {
 		if !claimed[output] {
@@ -746,6 +752,7 @@ func (d *daemon) setAudio(mute *bool, volume *int, requested []string) {
 	if _, shared := state["*"]; shared && len(outputs) > 0 && !allClaimed {
 		outputs = append(outputs, "*")
 	}
+	var stateWeOutputs []string
 	for k, e := range state {
 		if claimed[k] || (k == "*" && allClaimed) {
 			continue
@@ -760,14 +767,30 @@ func (d *daemon) setAudio(mute *bool, volume *int, requested []string) {
 			e["volume"] = *volume
 		}
 		state[k] = e
-		if e["type"] == "we" {
-			weOutputs = append(weOutputs, k)
+		if e["type"] == "we" && k != "*" {
+			stateWeOutputs = append(stateWeOutputs, k)
 		}
 	}
 	saveJSON(filepath.Join(cacheDir, "outputs.json"), state)
 	d.surface.setAudio(mute, volume, requested)
-	if d.paper != nil && len(weOutputs) > 0 {
-		_ = d.paper.setAudio(mute, volume, paperAudioTargets(weOutputs))
+	var targets []string
+	if !allRequested {
+		liveOutputs = append(liveOutputs, requested...)
+		liveOutputs = append(liveOutputs, stateWeOutputs...)
+		seen := map[string]bool{}
+		for _, output := range liveOutputs {
+			if output == "" || output == "*" || seen[output] {
+				continue
+			}
+			seen[output] = true
+			targets = append(targets, output)
+		}
+	}
+	if d.paper != nil && (allRequested || len(targets) > 0) {
+		_ = d.paper.setAudio(mute, volume, paperAudioTargets(targets))
+	}
+	if d.web != nil && (allRequested || len(targets) > 0) {
+		d.web.SetAudio(mute, volume, targets)
 	}
 }
 

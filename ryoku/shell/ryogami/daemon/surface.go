@@ -25,7 +25,9 @@ type frameEntry struct {
 	// downstream readers must not treat the entry as the wallpaper.
 	Preview bool `json:"preview,omitempty"`
 	// a scene renderer under the desktop surface never sees the pointer itself
-	Pointer    bool        `json:"pointer,omitempty"`
+	Pointer bool `json:"pointer,omitempty"`
+	// web marks a kind:we entry served by ryogami-web; only its READY state flips Live.
+	web        bool
 	Mute       bool        `json:"mute"`
 	Volume     int         `json:"volume"`
 	Transition interface{} `json:"transition"`
@@ -102,18 +104,22 @@ type videoClip struct {
 // video's still; clip.path, when set, is the in-shell clip (video_engine
 // "in_shell") and carries its audio.
 func (w *wallSurface) show(pic, fit string, tr interface{}, live, isVideo bool, clip videoClip) {
-	w.showEntry(pic, fit, tr, live, isVideo, false, false, clip)
+	w.showEntry(pic, fit, tr, live, isVideo, false, false, clip, false)
 }
 
 func (w *wallSurface) showPreview(pic, fit string, tr interface{}, live, isVideo bool, clip videoClip) {
-	w.showEntry(pic, fit, tr, live, isVideo, true, false, clip)
+	w.showEntry(pic, fit, tr, live, isVideo, true, false, clip, false)
 }
 
 func (w *wallSurface) showScene(pic, fit string) {
-	w.showEntry(pic, fit, nil, true, false, false, true, videoClip{})
+	w.showEntry(pic, fit, nil, true, false, false, true, videoClip{}, false)
 }
 
-func commitMatchingPreview(e *frameEntry, pic, fit string, live, isVideo, preview bool, clip videoClip) bool {
+func (w *wallSurface) showWeb(pic, fit string) {
+	w.showEntry(pic, fit, nil, false, false, false, false, videoClip{}, true)
+}
+
+func commitMatchingPreview(e *frameEntry, pic, fit string, live, isVideo, preview bool, clip videoClip, web bool) bool {
 	if preview || !e.Preview || e.Path != pic || live || clip.path != "" {
 		return false
 	}
@@ -122,16 +128,17 @@ func commitMatchingPreview(e *frameEntry, pic, fit string, live, isVideo, previe
 	e.Video = isVideo
 	e.VideoPath = ""
 	e.Preview = false
+	e.web = web
 	e.Mute = clip.mute
 	e.Volume = clip.volume
 	e.Transition = nil
 	return true
 }
 
-func (w *wallSurface) showEntry(pic, fit string, tr interface{}, live, isVideo, preview, pointer bool, clip videoClip) {
+func (w *wallSurface) showEntry(pic, fit string, tr interface{}, live, isVideo, preview, pointer bool, clip videoClip, web bool) {
 	w.mu.Lock()
 	defer w.mu.Unlock()
-	if commitMatchingPreview(&w.def, pic, fit, live, isVideo, preview, clip) {
+	if commitMatchingPreview(&w.def, pic, fit, live, isVideo, preview, clip, web) {
 		w.outputs = map[string]frameEntry{}
 		w.publishLocked()
 		return
@@ -145,30 +152,35 @@ func (w *wallSurface) showEntry(pic, fit string, tr interface{}, live, isVideo, 
 	w.def.Mute = clip.mute
 	w.def.Volume = clip.volume
 	w.def.Pointer = pointer
+	w.def.web = web
 	w.outputs = map[string]frameEntry{}
 	w.publishLocked()
 }
 
 // showOutput writes one per-output override, leaving the rest intact.
 func (w *wallSurface) showOutput(name, pic, fit string, tr interface{}, live, isVideo bool, clip videoClip) {
-	w.showOutputEntry(name, pic, fit, tr, live, isVideo, false, false, clip)
+	w.showOutputEntry(name, pic, fit, tr, live, isVideo, false, false, clip, false)
 }
 
 func (w *wallSurface) showOutputPreview(name, pic, fit string, tr interface{}, live, isVideo bool, clip videoClip) {
-	w.showOutputEntry(name, pic, fit, tr, live, isVideo, true, false, clip)
+	w.showOutputEntry(name, pic, fit, tr, live, isVideo, true, false, clip, false)
 }
 
 func (w *wallSurface) showOutputScene(name, pic, fit string) {
-	w.showOutputEntry(name, pic, fit, nil, true, false, false, true, videoClip{})
+	w.showOutputEntry(name, pic, fit, nil, true, false, false, true, videoClip{}, false)
 }
 
-func (w *wallSurface) showOutputEntry(name, pic, fit string, tr interface{}, live, isVideo, preview, pointer bool, clip videoClip) {
+func (w *wallSurface) showOutputWeb(name, pic, fit string) {
+	w.showOutputEntry(name, pic, fit, nil, false, false, false, false, videoClip{}, true)
+}
+
+func (w *wallSurface) showOutputEntry(name, pic, fit string, tr interface{}, live, isVideo, preview, pointer bool, clip videoClip, web bool) {
 	if name == "" {
 		return
 	}
 	w.mu.Lock()
 	defer w.mu.Unlock()
-	if current, ok := w.outputs[name]; ok && commitMatchingPreview(&current, pic, fit, live, isVideo, preview, clip) {
+	if current, ok := w.outputs[name]; ok && commitMatchingPreview(&current, pic, fit, live, isVideo, preview, clip, web) {
 		w.outputs[name] = current
 		w.publishLocked()
 		return
@@ -182,8 +194,83 @@ func (w *wallSurface) showOutputEntry(name, pic, fit string, tr interface{}, liv
 	e.Mute = clip.mute
 	e.Volume = clip.volume
 	e.Pointer = pointer
+	e.web = web
 	w.outputs[name] = e
 	w.publishLocked()
+}
+
+// setWebLive flips the yield flag on web wallpaper entries after the helper
+// reports a view ready or lost, without changing their revision or reloading
+// the still image. Named outputs without an override inherit the default.
+func (w *wallSurface) setWebLive(outputs []string, live bool) {
+	w.mu.Lock()
+	defer w.mu.Unlock()
+	changed := false
+	all := len(outputs) == 0 || contains(outputs, "*")
+	set := func(e *frameEntry) {
+		if e.web && e.Live != live {
+			e.Live = live
+			changed = true
+		}
+	}
+	if all {
+		set(&w.def)
+		for k, e := range w.outputs {
+			set(&e)
+			w.outputs[k] = e
+		}
+	} else {
+		for _, output := range outputs {
+			if output == "" {
+				continue
+			}
+			if e, ok := w.outputs[output]; ok {
+				set(&e)
+				w.outputs[output] = e
+			} else if w.def.web {
+				e := w.def
+				e.Live = live
+				w.outputs[output] = e
+				changed = true
+			}
+		}
+	}
+	if changed {
+		w.publishLocked()
+	}
+}
+
+// hasPreview reports whether any addressed output still paints a preview.
+// A committed apply supersedes the preview state before the renderer runs, so
+// a reused live view must repaint the frame when this is true.
+func (w *wallSurface) hasPreview(outputs []string) bool {
+	w.mu.Lock()
+	defer w.mu.Unlock()
+	all := len(outputs) == 0 || contains(outputs, "*")
+	if all {
+		if w.def.Preview {
+			return true
+		}
+		for _, e := range w.outputs {
+			if e.Preview {
+				return true
+			}
+		}
+		return false
+	}
+	for _, output := range outputs {
+		if output == "" {
+			continue
+		}
+		if e, ok := w.outputs[output]; ok {
+			if e.Preview {
+				return true
+			}
+		} else if w.def.Preview {
+			return true
+		}
+	}
+	return false
 }
 
 // republish re-emits the frame with fresh revisions, busting the downstream
@@ -209,14 +296,7 @@ func (w *wallSurface) republish() {
 func (w *wallSurface) setAudio(mute *bool, volume *int, outputs []string) {
 	w.mu.Lock()
 	defer w.mu.Unlock()
-	set := func(e *frameEntry) {
-		if mute != nil {
-			e.Mute = *mute
-		}
-		if volume != nil {
-			e.Volume = *volume
-		}
-	}
+	set := frameAudioSetter(mute, volume)
 	set(&w.def)
 	all := len(outputs) == 0 || contains(outputs, "*")
 	for k, e := range w.outputs {
@@ -224,6 +304,42 @@ func (w *wallSurface) setAudio(mute *bool, volume *int, outputs []string) {
 			set(&e)
 			w.outputs[k] = e
 		}
+	}
+	w.publishLocked()
+}
+
+func frameAudioSetter(mute *bool, volume *int) func(*frameEntry) {
+	return func(e *frameEntry) {
+		if mute != nil {
+			e.Mute = *mute
+		}
+		if volume != nil {
+			e.Volume = *volume
+		}
+	}
+}
+
+// setAudioForOutput restores one output's effective audio without touching
+// the shared default another monitor inherits. A named output with its own
+// override keeps that override; one inheriting the default updates the default.
+func (w *wallSurface) setAudioForOutput(output string, mute *bool, volume *int) {
+	w.mu.Lock()
+	defer w.mu.Unlock()
+	set := frameAudioSetter(mute, volume)
+	if output == "" || output == "*" {
+		set(&w.def)
+		for k, e := range w.outputs {
+			set(&e)
+			w.outputs[k] = e
+		}
+		w.publishLocked()
+		return
+	}
+	if e, ok := w.outputs[output]; ok {
+		set(&e)
+		w.outputs[output] = e
+	} else {
+		set(&w.def)
 	}
 	w.publishLocked()
 }

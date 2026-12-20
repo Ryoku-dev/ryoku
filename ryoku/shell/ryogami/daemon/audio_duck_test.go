@@ -3,9 +3,12 @@ package main
 import (
 	"context"
 	"io"
+	"path/filepath"
 	"sync"
 	"testing"
 	"time"
+
+	wm "ryoku-wm"
 )
 
 type fakePactl struct {
@@ -151,5 +154,37 @@ func TestParseOtherAudioIgnoresEventSounds(t *testing.T) {
 	}
 	if !parseOtherAudio(event+music, wallpaperAudioBins) {
 		t.Fatal("music beside a key sound no longer counts")
+	}
+}
+
+func TestRestoreDuckedAudioKeepsSharedFrameAudio(t *testing.T) {
+	prev := outputs
+	outputs = &outputCache{outs: []wm.Output{
+		{Name: "DP-1", Width: 1600, Height: 900, Scale: 1},
+		{Name: "DP-2", Width: 1600, Height: 900, Scale: 1},
+	}, probed: true}
+	t.Cleanup(func() { outputs = prev })
+
+	d := newSettingsDaemon(t)
+	d.cfg.Paths.Cache = t.TempDir()
+	d.surface = newWallSurface()
+	saveJSON(filepath.Join(d.cfg.Paths.Cache, "outputs.json"), map[string]map[string]interface{}{
+		"*":    {"type": "video", "path": "/walls/shared.mp4", "mute": true, "volume": 30},
+		"DP-2": {"type": "video", "path": "/walls/workspace.mp4", "mute": false, "volume": 70},
+	})
+	d.surface.show("/walls/shared.mp4", "Cover", nil, false, true, videoClip{})
+	d.surface.showOutput("DP-2", "/walls/workspace.mp4", "Cover", nil, false, true, videoClip{})
+	muted := true
+	d.surface.setAudio(&muted, nil, nil)
+
+	d.restoreDuckedAudio()
+
+	snap := d.surface.snapshot()
+	if !snap.Default.Mute || snap.Default.Volume != 30 {
+		t.Fatalf("shared default audio = mute %v volume %d, want true 30", snap.Default.Mute, snap.Default.Volume)
+	}
+	ws, ok := snap.Outputs["DP-2"]
+	if !ok || ws.Mute || ws.Volume != 70 {
+		t.Fatalf("DP-2 audio = %+v ok=%v, want mute false volume 70", ws, ok)
 	}
 }

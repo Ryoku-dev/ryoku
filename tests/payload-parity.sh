@@ -107,6 +107,7 @@ prepare_prebuilt() {
     ryogami)
       fake_binary "$dir/ryogami"
       fake_binary "$dir/ryogami-live"
+      fake_binary "$dir/ryogami-web"
       mkdir -p "$dir/qml/Ryoku/Ryogami"
       printf 'module Ryoku.Ryogami\n' > "$dir/qml/Ryoku/Ryogami/qmldir"
       fake_binary "$dir/qml/Ryoku/Ryogami/libryogami-picker.so"

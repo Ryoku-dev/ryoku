@@ -15,6 +15,9 @@ BuildRequires:  findutils
 BuildRequires:  golang >= 1.26.4
 BuildRequires:  gcc
 BuildRequires:  pkgconf-pkg-config
+BuildRequires:  gtk3-devel
+BuildRequires:  gtk-layer-shell-devel
+BuildRequires:  webkit2gtk4.1-devel
 BuildRequires:  qt6-qtbase-devel
 BuildRequires:  qt6-qtbase-private-devel
 BuildRequires:  qt6-qtdeclarative-devel
@@ -32,6 +35,11 @@ Requires:       ImageMagick
 Requires:       qt6-qtmultimedia
 Requires:       qt6-qtimageformats
 Requires:       skwd-paper-bin
+Requires:       gtk3
+Requires:       gtk-layer-shell
+Requires:       webkit2gtk4.1
+Requires:       pulseaudio-libs
+Requires:       pulseaudio-utils
 Suggests:       yt-dlp
 
 %description
