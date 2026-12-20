@@ -27,6 +27,12 @@ Dialog {
     // the tab to open on
     property string tab: "picture"
     property bool hosted: false
+    signal addPictureToDesign(string path)
+    signal takeOffDesign()
+    readonly property bool editingPicture: root.tab === "picture" || root.tab === "adjust"
+    readonly property bool covered: root.hosted && (!!Badge.live || !!Badge.ownDesign?.spec?.card || !!Badge.ownDesign?.card)
+    readonly property string layerSource: root.custom ? CardMedia.file
+        : root.hero.kind === "gallery" && root.gallery.includes(root.hero.source) ? Ryodecors.dir + root.hero.source : ""
     property bool hostActive: true
     // what the editor's live parts run on: a dialog while it is open, a hosted body always
     readonly property bool showing: root.hosted ? root.hostActive : root.opened
@@ -338,6 +344,10 @@ Dialog {
                     ]
                     TradingCard {
                         id: liveCard
+                        // Picture and Adjust edit the classic figure. A worn
+                        // full-card design would otherwise hide every change.
+                        wearsLive: !(root.editingPicture && root.covered)
+                        design: root.editingPicture && root.covered ? null : Badge.ownDesign
                         transformOrigin: Item.TopLeft
                         scale: cardHolder.scaleTo
                         foil: Qt.vector2d(tiltX.value, tiltY.value)
@@ -459,6 +469,44 @@ Dialog {
                     id: page
                     width: flick.width - LithicTokens.space.s4
                     spacing: LithicTokens.space.s5
+                    Column {
+                        width: parent.width
+                        visible: root.covered && ["picture", "adjust", "words", "layout"].includes(root.tab)
+                        spacing: LithicTokens.space.s2
+                        Label {
+                            width: parent.width
+                            wrapMode: Text.Wrap
+                            elide: Text.ElideNone
+                            typeRole: "detail"
+                            text: !root.editingPicture || root.shownView === "home" ? I18n.tr("Your current design covers some classic card settings.")
+                                : Badge.live ? I18n.tr("Classic preview. Add the picture as a layer to see it on your current design.")
+                                : I18n.tr("Classic preview. Your current design covers this picture. Manage that design in Badge.")
+                        }
+                        Flow {
+                            width: parent.width
+                            spacing: LithicTokens.space.s2
+                            Plaque {
+                                visible: !!Badge.live && root.editingPicture
+                                small: true
+                                glyph: "image"
+                                kind: "gold"
+                                text: root.layerSource ? I18n.tr("Add picture to design") : I18n.tr("Edit current design")
+                                enabled: !root.adopting && !CardMedia.busy
+                                onClicked: root.addPictureToDesign(root.layerSource)
+                            }
+                            Plaque {
+                                small: true
+                                kind: "line"
+                                text: Badge.live ? I18n.tr("Take off design") : I18n.tr("Manage design")
+                                onClicked: {
+                                    if (Badge.live)
+                                        root.takeOffDesign();
+                                    else
+                                        root.tab = "badge";
+                                }
+                            }
+                        }
+                    }
                     BadgeTab {
                         visible: root.tab === "badge"
                         width: parent.width
@@ -607,12 +655,16 @@ Dialog {
                         Column {
                             width: parent.width
                             SettingRow {
+                                id: lookRow
                                 width: parent.width
                                 first: true
                                 title: I18n.tr("Look")
                                 detail: I18n.tr("How your picture is drawn")
+                                stacked: width < lookChoice.implicitWidth + 200
                                 Segmented {
-                                    model: [I18n.tr("Photo"), I18n.tr("Black & white"), I18n.tr("Dots")]
+                                    id: lookChoice
+                                    width: lookRow.stacked ? parent.width : implicitWidth
+                                    model: [I18n.tr("Photo"), page.width < 400 ? I18n.tr("Mono") : I18n.tr("Black & white"), I18n.tr("Dots")]
                                     Binding on currentIndex {
                                         value: root.style === "photo" ? 0 : root.style === "mono" ? 1 : 2
                                     }
@@ -621,11 +673,15 @@ Dialog {
                                 }
                             }
                             SettingRow {
+                                id: fitRow
                                 width: parent.width
                                 title: I18n.tr("Frame")
                                 detail: I18n.tr("Fill the figure's space, or show the whole picture")
+                                stacked: width < fitChoice.implicitWidth + 200
                                 Segmented {
-                                    model: [I18n.tr("Fill"), I18n.tr("Whole picture")]
+                                    id: fitChoice
+                                    width: fitRow.stacked ? parent.width : implicitWidth
+                                    model: [I18n.tr("Fill"), page.width < 400 ? I18n.tr("Fit") : I18n.tr("Whole picture")]
                                     Binding on currentIndex {
                                         value: root.hero.fit === true ? 1 : 0
                                     }
@@ -648,6 +704,7 @@ Dialog {
                                     required property var modelData
                                     visible: !modelData.look || modelData.look === root.style
                                     width: parent.width
+                                    stacked: width < 400
                                     title: modelData.label
                                     readonly property real current: root.hero[modelData.key] !== undefined ? root.hero[modelData.key] : modelData.fallback
                                     changed: Math.abs(tune.current - modelData.fallback) > 0.001
@@ -657,7 +714,7 @@ Dialog {
                                         root.setHero(p, tune.modelData.label);
                                     }
                                     Slider {
-                                        width: 200
+                                        width: tune.stacked ? parent.width : 200
                                         from: tune.modelData.from
                                         to: tune.modelData.to
                                         value: tune.current
@@ -953,13 +1010,23 @@ Dialog {
 
                         // a moving card can go out as a GIF or as a still picture
                         Slab {
-                            visible: share.mayMove || liveCard.animates
+                            visible: !!liveCard.sticker
+                            width: parent.width
+                            LinkImagesRow {
+                                id: hosting
+                                enabled: !share.job
+                            }
+                        }
+                        Slab {
+                            visible: share.mayMove || liveCard.animates || !!liveCard.sticker
                             width: parent.width
                             SettingRow {
                                 width: parent.width
                                 first: true
                                 title: I18n.tr("Send as")
-                                detail: root.shareStill ? I18n.tr("A still picture, for chats that don't take GIFs") : I18n.tr("A moving GIF that plays in chat apps")
+                                stacked: width < 400
+                                detail: hosting.linked ? (root.shareStill ? I18n.tr("Linked PNG") : I18n.tr("Linked GIF"))
+                                    : root.shareStill ? I18n.tr("A still picture, for chats that don't take GIFs") : I18n.tr("A moving GIF that plays in chat apps")
                                 Segmented {
                                     model: [I18n.tr("Moving"), I18n.tr("Still")]
                                     Binding on currentIndex {
@@ -980,7 +1047,7 @@ Dialog {
                                 text: I18n.tr("Copy")
                                 busy: share.job === "copy"
                                 enabled: share.job === ""
-                                onClicked: share.take("copy", root.shareStill)
+                                onClicked: share.take("copy", root.shareStill, false, hosting.linked)
                             }
                             Plaque {
                                 kind: "line"
@@ -988,7 +1055,7 @@ Dialog {
                                 text: I18n.tr("Save")
                                 busy: share.job === "save"
                                 enabled: share.job === ""
-                                onClicked: share.take("save", root.shareStill)
+                                onClicked: share.take("save", root.shareStill, false, hosting.linked)
                             }
                             Plaque {
                                 visible: !root.hosted
@@ -1018,7 +1085,7 @@ Dialog {
                             elide: Text.ElideNone
                         }
                         Plaque {
-                            visible: share.error.length > 0
+                            visible: share.error.length > 0 && share.linked === hosting.linked
                             kind: "quiet"
                             small: true
                             glyph: "refresh"

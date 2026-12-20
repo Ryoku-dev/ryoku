@@ -29,9 +29,9 @@ Scope {
     FloatingWindow {
         id: win
         title: I18n.tr("Card Studio")
-        implicitWidth: 1400
-        implicitHeight: 900
-        minimumSize: Qt.size(1100, 720)
+        implicitWidth: Math.min(1400, screen.width)
+        implicitHeight: Math.min(900, screen.height)
+        minimumSize: Qt.size(Math.min(960, screen.width), Math.min(540, screen.height))
         color: Lithic.ground
 
         // closed, the studio is gone: nothing of it runs until it opens again

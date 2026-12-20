@@ -35,6 +35,9 @@ Item {
         : ProfileStore.get("hero", ({}))
     readonly property string kind: hero.config.kind || "default"
     readonly property bool stock: hero.kind === "default"
+    // The software renderer can load the images but cannot draw their shaders.
+    readonly property bool software: GraphicsInfo.api === GraphicsInfo.Software
+    readonly property bool dithered: !hero.software && hero.kind === "custom" && hero.style === "dither"
     // the stock photograph is cut to its marble: whoever sizes the figure by it reads this
     readonly property real stockAspect: 665 / 874
     readonly property string src: hero.config.source || ""
@@ -119,7 +122,7 @@ Item {
     Item {
         id: framed
         anchors.fill: parent
-        visible: false
+        visible: hero.software && hero.kind === "custom"
         clip: true
         Image {
             id: customImage
@@ -170,21 +173,21 @@ Item {
     MultiEffect {
         id: adjusted
         anchors.fill: parent
-        visible: hero.kind === "custom" && hero.style !== "dither"
-        source: framed
+        visible: !hero.software && hero.kind === "custom" && !hero.dithered
+        source: hero.software ? null : framed
         brightness: hero.brightness
         contrast: hero.contrast
         saturation: hero.style === "mono" ? -1 : hero.saturation
     }
     ShaderEffectSource {
         id: adjustedTexture
-        sourceItem: hero.kind === "custom" && hero.style === "dither" ? adjusted : null
+        sourceItem: hero.dithered ? adjusted : null
         hideSource: true
         live: true
     }
     ShaderEffect {
         anchors.fill: parent
-        visible: hero.kind === "custom" && hero.style === "dither"
+        visible: hero.dithered
         property variant src: adjustedTexture
         property color ink: hero.ink
         property color accent: hero.ink
@@ -201,7 +204,7 @@ Item {
     Image {
         id: inked
         anchors.fill: parent
-        visible: false
+        visible: hero.software && hero.kind === "gallery"
         source: hero.kind === "gallery" ? hero.gallerySource : ""
         fillMode: Image.PreserveAspectFit
         sourceSize.width: 1600
@@ -212,8 +215,8 @@ Item {
     }
     MultiEffect {
         anchors.fill: parent
-        visible: hero.kind === "gallery"
-        source: inked
+        visible: !hero.software && hero.kind === "gallery"
+        source: hero.software ? null : inked
         colorization: 1
         colorizationColor: hero.ink
     }

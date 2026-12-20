@@ -14,6 +14,7 @@ Singleton {
     id: store
 
     property var data: ({})
+    readonly property string profileDir: (Quickshell.env("XDG_CONFIG_HOME") || (Quickshell.env("HOME") + "/.config")) + "/ryoku"
     // the outcome of the write in progress, and the error of a failed write
     // whose file has not been read back yet
     property var outcome: null
@@ -25,9 +26,20 @@ Singleton {
         store.pictureRevision++;
     }
 
+    // Studio can replace the file without changing a single profile field.
+    // Watch its name only. CardMedia gets the checked pixels from the backend.
+    FileView {
+        readonly property var hero: store.get("hero", ({}))
+        path: hero.kind === "custom" && /^[a-z0-9_-]+\.[a-z0-9]+$/.test(hero.source || "")
+            ? store.profileDir + "/profile/" + hero.source : ""
+        preload: false
+        watchChanges: true
+        onFileChanged: store.pictureReplaced()
+    }
+
     FileView {
         id: file
-        path: (Quickshell.env("XDG_CONFIG_HOME") || (Quickshell.env("HOME") + "/.config")) + "/ryoku/profile.json"
+        path: store.profileDir + "/profile.json"
         blockLoading: true
         // a write finishes inside setText, so each one reports its own outcome:
         // async writes coalesce and report a superseded write as saved

@@ -47,18 +47,32 @@ ShellRoot {
             cardsStoreRoot: Quickshell.env("HOME")
         }
     }
+    Component {
+        id: pocket
+        About.BinderCard {
+            width: 248
+            cardsStoreRoot: Quickshell.env("HOME")
+            showPrint: true
+        }
+    }
     function checkPrint(studio) {
         const sticker = { enabled:true, back:false, pinMoved:true, pinX:.1, pinY:.1, pinStyle:"halo" };
         const scene = { preset:"print", sticker, reveal:"none", pinAccent:"#ffae34" };
         const badge = { role:"tester" };
         const entry = { id:"0011223344556677", printRev:"abcde0123456", hero:{}, hw:{ threads:4, ramGb:8, refresh:60, width:1920 },
-            name:"Test", epithet:"", scene, badge, signed:true, verified:true, badgeCheck:"ok", style:"stand" };
+            name:"Test", epithet:"", scene, levels:[[0],[1],[2]], badge, signed:true, verified:true, badgeCheck:"ok", style:"stand" };
         const card = traded.createObject(studio, { traded:entry });
         check(card.posterOnly && !card.stickerItem.visible && !card.badgePinItem, "poster contains its code and cannot borrow a signed record's badge");
         card.traded = Object.assign({}, entry, { scene:Object.assign({}, scene, { loopMs:2000 }), scenePin:badge });
         check(!card.posterOnly && card.stickerItem.visible && card.classic, "animated print restores the front code independently of the signed style");
         check(card.badgePinItem && !card.badgePinItem.sample && card.pinBadge.role === "tester", "device-verified print gets its pin");
         check(card.badgePinItem.badgeSpec.accent === scene.pinAccent, "the pin keeps the maker's colour");
+        const thumb = pocket.createObject(studio, { entry: card.traded });
+        const poster = find(thumb, it => it instanceof About.TradingCard);
+        check(thumb.rim > 0 && poster.badgePinItem && !poster.portableScene, "grid frames a verified print and keeps its pin without running a scene");
+        thumb.showPrint = false;
+        check(thumb.rim === 0 && !poster.badgePinItem, "classic cards keep their own frame");
+        thumb.destroy();
         card.traded = Object.assign({}, entry, { scene:Object.assign({}, scene, { sticker:Object.assign({}, sticker, { back:true }), loopMs:2000 }) });
         check(!card.badgePinItem && !card.stickerItem.visible, "switching editions clears the pin and respects the back");
         card.destroy();
@@ -248,6 +262,15 @@ ShellRoot {
         check(ProfileStore.get("text.name", "") === "Private fixture", "name applied");
         editor.setHero({kind: "custom", style: "dither"}, "test picture");
         studio.go("adjust");
+        const originalWidth = studio.width;
+        studio.width = 960;
+        const look = control(studio, "Look", "select");
+        check(look.x >= 0 && look.width <= look.parent.width, "picture controls fit a scaled laptop");
+        Badge.live = { id:"0123456789ab", dir:Quickshell.env("HOME") };
+        const classic = find(studio, it => it.visible && it instanceof About.TradingCard);
+        check(editor.covered && classic && !classic.wearsLive && !classic.design, "a worn design cannot hide the picture being adjusted");
+        Badge.live = null;
+        studio.width = originalWidth;
         const ink = control(studio, "Ink the dark parts", "toggled");
         ink.click();
         check(ink.checked && ProfileStore.get("hero.invert", false), "invert ink");

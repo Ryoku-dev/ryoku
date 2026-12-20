@@ -461,26 +461,6 @@ FocusScope {
             }
             onActivated: index => root.section = root.place.sections[index]
         }
-        // a worn design draws the whole card, so nothing changed here would show on it
-        Row {
-            visible: cardTabs.visible && !!Badge.live && root.place.sections[0] === "picture"
-            anchors.right: parent.right
-            anchors.rightMargin: LithicTokens.space.s5
-            anchors.verticalCenter: cardTabs.verticalCenter
-            spacing: LithicTokens.space.s3
-            Label {
-                anchors.verticalCenter: parent.verticalCenter
-                text: I18n.tr("Your card wears a design, which covers these settings")
-                typeRole: "detail"
-                inkRole: "fg2"
-            }
-            Plaque {
-                small: true
-                kind: "line"
-                text: I18n.tr("Take it off")
-                onClicked: wear.put("", () => studioHost.say(I18n.tr("Your card is back to how it was."), "", null))
-            }
-        }
         Loader {
             id: editorLoader
             anchors.fill: parent
@@ -497,6 +477,12 @@ FocusScope {
                         hosted: true
                         hostActive: editorLoader.visible
                         hub: studioHost
+                        onAddPictureToDesign: path => root.editWornPicture(path)
+                        onTakeOffDesign: {
+                            const id = Badge.live?.id;
+                            if (id)
+                                wear.put("", () => studioHost.say(I18n.tr("Design removed from your card."), I18n.tr("Undo"), () => wear.put(id, () => {})));
+                        }
                         // the editor moves on by itself too (a new picture opens Adjust)
                         onTabChanged: if (root.cardSection(root.section) && hostedEditor.tab !== root.section) root.section = hostedEditor.tab
                         Binding on tab {
@@ -547,6 +533,27 @@ FocusScope {
         onAccepted: root.takeFiles([String(programs.selectedFile)], stage.spotFor(null))
     }
     // one after the other, as each is added to the project on disk
+    // The last open project may be different from the one on Home. Flush
+    // that project first, then add the picture as a single undoable layer.
+    function editWornPicture(path) {
+        const id = Badge.live?.id;
+        if (!id || projects.switching || publish.baking)
+            return;
+        root.projectsStarted = true;
+        projects.switchTo(id, () => {
+            if (Badge.live?.id !== id || studioProject.projectId !== id)
+                return;
+            root.previewing = false;
+            root.section = "design";
+            if (!path)
+                return;
+            if (studioProject.data.face) {
+                studioHost.say(I18n.tr("This design draws its own face. Choose the standard face before adding a picture."), "", null);
+                return;
+            }
+            studioProject.importFile(path);
+        });
+    }
     function takeFiles(files, spot) {
         if (files.length > 0)
             studioProject.importFile(files[0], answer => { if (answer) root.takeFiles(files.slice(1), spot); }, spot);
