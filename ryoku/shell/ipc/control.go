@@ -141,6 +141,10 @@ func qsLockPath(name string) string {
 // qsLaunch starts the one flock-guarded instance of a Quickshell app; start
 // goes to it in startVar so a cold launch builds that page first.
 func qsLaunch(lock, config, startVar, screenScales, start string, busy error) (func() error, error) {
+	return launchLocked(lock, append([]string{"qs"}, qsSelect(config)...), qsEnvironment(startVar, screenScales, start), busy)
+}
+
+func qsEnvironment(startVar, screenScales, start string) []string {
 	env := qsAppEnv()
 	if screenScales != "" {
 		env = append(env, "QT_SCREEN_SCALE_FACTORS="+screenScales)
@@ -148,7 +152,7 @@ func qsLaunch(lock, config, startVar, screenScales, start string, busy error) (f
 	if start != "" {
 		env = append(env, startVar+"="+start)
 	}
-	return launchLocked(lock, append([]string{"qs"}, qsSelect(config)...), env, busy)
+	return env
 }
 
 func launchLocked(lock string, command, env []string, busy error) (func() error, error) {
@@ -399,15 +403,51 @@ func directHub(args []string) error {
 }
 
 var studioStartWait = 10 * time.Second
+var studioLauncher = func() (string, error) { return exec.LookPath("ryoku-card-studio") }
 
 type studioTarget struct {
 	appID, config, launcher string
 }
 
+func studioMarker() string { return filepath.Join(ryokuConfigDir(), "card-studio-qml") }
+
+func studioUse(args []string) error {
+	if len(args) != 2 || args[1] != "qml" && args[1] != "electron" {
+		return errors.New("studio: expected use qml|electron")
+	}
+	if ryokuConfigDir() == "" {
+		return errors.New("studio: cannot find the configuration folder")
+	}
+	if args[1] == "electron" {
+		err := os.Remove(studioMarker())
+		if os.IsNotExist(err) {
+			return nil
+		}
+		return err
+	}
+	if err := os.MkdirAll(ryokuConfigDir(), 0700); err != nil {
+		return err
+	}
+	f, err := os.OpenFile(studioMarker(), os.O_CREATE|os.O_EXCL|os.O_WRONLY, 0600)
+	if os.IsExist(err) {
+		return nil
+	}
+	if err != nil {
+		return err
+	}
+	return f.Close()
+}
+
 func studioRoute(section string) studioTarget {
 	const appID = "ryoku-card-studio"
-	launcher, err := exec.LookPath(appID)
-	if err != nil || os.Getenv("RYOKU_CARD_STUDIO") == "qml" {
+	launcher, err := studioLauncher()
+	mode := os.Getenv("RYOKU_CARD_STUDIO")
+	if mode != "qml" && mode != "electron" {
+		if _, err := os.Stat(studioMarker()); err == nil {
+			mode = "qml"
+		}
+	}
+	if err != nil || mode == "qml" {
 		return studioTarget{appID: appID, config: "studio"}
 	}
 	name, _, _ := strings.Cut(section, "/")
@@ -423,7 +463,12 @@ var studioLaunch = func(target studioTarget, screenScales, start string) (func()
 	if target.launcher == "" {
 		return qsLaunch(target.appID, target.config, "RYOKU_STUDIO_START", screenScales, start, errStudioStarting)
 	}
-	return launchLocked(target.appID, target.command(start), os.Environ(), errStudioStarting)
+	return launchLocked(target.appID, target.command(start), studioEnvironment(screenScales, start), errStudioStarting)
+}
+
+func studioEnvironment(screenScales, start string) []string {
+	env := qsEnvironment("RYOKU_STUDIO_START", screenScales, start)
+	return append(env, "RYOKU_STUDIO_QML="+qsSelect("studio")[1])
 }
 
 func (target studioTarget) command(start string) []string {
@@ -453,10 +498,7 @@ func studioSection(name string) string {
 // once instead of retrying a studio that is not there. Raising the window is
 // the compositor's job (ActionAppFocus), which Quickshell cannot do itself.
 func studioOpen(target studioTarget, section string) bool {
-	if target.launcher != "" {
-		if !busServing("studio", "studio") {
-			return false
-		}
+	if target.launcher != "" && busServing("studio", "studio") {
 		_, err := ipcInvoke("studio", "studio", "open", "", []string{section})
 		return err == nil
 	}
@@ -523,6 +565,12 @@ func studioArgs(args []string) (string, bool) {
 // studio opens Ryoku Card Studio, its own app beside Settings: a running one
 // switches to the section and comes forward, a cold one starts on it.
 func (d *daemon) studio(args []string) string {
+	if len(args) > 0 && args[0] == "use" {
+		if err := studioUse(args); err != nil {
+			return "err " + err.Error()
+		}
+		return "ok"
+	}
 	section, ok := studioArgs(args)
 	if !ok {
 		return "err studio: expected open [design|resources|picture|adjust|words|layout|badge|submit|share] [project id]"
@@ -546,25 +594,30 @@ func (d *daemon) studio(args []string) string {
 
 // directStudio runs `studio open` with the daemon down, like directHub.
 func directStudio(args []string) error {
+	if len(args) > 0 && args[0] == "use" {
+		return studioUse(args)
+	}
 	section, ok := studioArgs(args)
 	if !ok {
 		return fmt.Errorf("studio: expected open [section] [project id]")
 	}
 	target := studioRoute(section)
+	if studioOpen(target, section) {
+		return nil
+	}
+	raw, _, _ := loadSettingsFile(filepath.Join(ryokuConfigDir(), "shell.json"))
+	scales, start := hubScreenScales(raw), studioStart(section)
 	// Without the daemon there is no bus registry. A second Electron
 	// process passes the request to the owner via its single-instance lock.
 	if target.launcher != "" {
-		command := target.command(section)
+		command := target.command(start)
 		cmd := exec.Command(command[0], command[1:]...)
+		cmd.Env = studioEnvironment(scales, start)
 		if err := cmd.Start(); err != nil {
 			return err
 		}
 		return cmd.Process.Release()
 	}
-	if studioOpen(target, section) {
-		return nil
-	}
-	raw, _, _ := loadSettingsFile(filepath.Join(ryokuConfigDir(), "shell.json"))
-	_, err := studioLaunch(target, hubScreenScales(raw), studioStart(section))
+	_, err := studioLaunch(target, scales, start)
 	return err
 }

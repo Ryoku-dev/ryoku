@@ -1,4 +1,5 @@
 //@ pragma Env QML_XHR_ALLOW_FILE_READ=1
+//@ pragma Env RYOKU_STUDIO_CLASSIC=0
 //@ pragma AppId ryoku-card-studio
 import Quickshell
 

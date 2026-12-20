@@ -180,6 +180,7 @@ func usage() {
 	fmt.Fprintln(os.Stderr, "usage:")
 	fmt.Fprintln(os.Stderr, "  ryoku-shell daemon")
 	fmt.Fprintln(os.Stderr, "  ryoku-shell <launcher|clipboard|settings|cheatsheet|tools>")
+	fmt.Fprintln(os.Stderr, "  ryoku-shell studio use qml|electron")
 	fmt.Fprintln(os.Stderr, "  ryoku-shell studio open [create|design|resources|assistant|import|current|picture|adjust|words|layout|badge|submit|share]")
 	fmt.Fprintln(os.Stderr, "  ryoku-shell subshell-settings [monitor]")
 	fmt.Fprintln(os.Stderr, "  ryoku-shell <overview|power|wallpaper-picker>")
