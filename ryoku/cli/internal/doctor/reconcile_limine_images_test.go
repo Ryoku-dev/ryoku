@@ -284,6 +284,47 @@ func TestVoidKernelEntriesUseSeriesAndDracutImage(t *testing.T) {
 	}
 }
 
+func TestVoidKernelNamesMatchLimineHook(t *testing.T) {
+	origDir, origStat, origRead := limineModulesDir, limineStat, limineReadFile
+	t.Cleanup(func() { limineModulesDir, limineStat, limineReadFile = origDir, origStat, origRead })
+	limineModulesDir = t.TempDir()
+	for _, version := range []string{"7.3.10_1", "7.3.9_1", "7.3.8-cachyos_1"} {
+		if err := os.Mkdir(filepath.Join(limineModulesDir, version), 0o755); err != nil {
+			t.Fatal(err)
+		}
+	}
+	limineStat = func(path string) (os.FileInfo, error) {
+		return os.Stat(filepath.Join(limineModulesDir, strings.TrimPrefix(path, "/boot/vmlinuz-")))
+	}
+	limineReadFile = func(path string) ([]byte, error) {
+		if path != "/etc/ryoku/void-kernel" {
+			t.Fatal(path)
+		}
+		return []byte("linux-cachyos\n"), nil
+	}
+	installed, err := installedVoidKernelVersions()
+	if err != nil {
+		t.Fatal(err)
+	}
+	entries := []limineBootKernel{
+		{name: "linux7.3", version: "7.3.10_1"},
+		{name: "linux7.3-7.3.9_1", version: "7.3.9_1"},
+		{name: "linux-cachyos", version: "7.3.8-cachyos_1"},
+	}
+	if stale, stray := planLimineKernelImages(installed, entries); len(stale)+len(stray) != 0 {
+		t.Fatalf("healthy Void kernels marked stale %v or stray %v", stale, stray)
+	}
+	limineReadFile = func(string) ([]byte, error) { return nil, os.ErrNotExist }
+	entries[2].name = "linux7.3-7.3.8-cachyos_1"
+	installed, err = installedVoidKernelVersions()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if stale, stray := planLimineKernelImages(installed, entries); len(stale)+len(stray) != 0 {
+		t.Fatalf("unselected CachyOS kernel should use the series name: stale %v stray %v", stale, stray)
+	}
+}
+
 func TestVoidLimineSnapshotDefaults(t *testing.T) {
 	source := `TARGET_OS_NAME="Old"
 ESP_PATH="/boot"

@@ -4,7 +4,9 @@ import (
 	"errors"
 	"fmt"
 	"os"
+	"os/exec"
 	"path/filepath"
+	"regexp"
 	"sort"
 	"strings"
 	"time"
@@ -69,7 +71,8 @@ type incompleteKernel struct {
 // errors, or an unavailable modules directory are returned as errors.
 func installedKernelVersions() (map[string]installedKernel, []incompleteKernel, error) {
 	if xbpsHost() {
-		return installedVoidKernelVersions(), nil, nil
+		kernels, err := installedVoidKernelVersions()
+		return kernels, nil, err
 	}
 	out := map[string]installedKernel{}
 	ents, err := os.ReadDir(limineModulesDir)
@@ -127,25 +130,53 @@ func installedKernelVersions() (map[string]installedKernel, []incompleteKernel, 
 	return out, incomplete, nil
 }
 
-func installedVoidKernelVersions() map[string]installedKernel {
-	out := map[string]installedKernel{}
-	dirs, _ := filepath.Glob("/usr/lib/modules/*")
+// Match 50-ryoku-limine: the newest kernel gets the short name and
+// retained versions get their own entries, including on CachyOS installs.
+func installedVoidKernelVersions() (map[string]installedKernel, error) {
+	choice, err := limineReadFile("/etc/ryoku/void-kernel")
+	if err != nil && !errors.Is(err, os.ErrNotExist) {
+		return nil, err
+	}
+	cachy := strings.TrimSpace(string(choice)) == "linux-cachyos"
+	dirs, err := os.ReadDir(limineModulesDir)
+	if err != nil {
+		return nil, err
+	}
+	var versions []string
 	for _, dir := range dirs {
-		version := filepath.Base(dir)
+		if dir.IsDir() || dir.Type()&os.ModeSymlink != 0 {
+			versions = append(versions, dir.Name())
+		}
+	}
+	cmd := exec.Command("sort", "-zVr")
+	cmd.Stdin = strings.NewReader(strings.Join(versions, "\x00"))
+	sorted, err := cmd.Output()
+	if err != nil {
+		return nil, err
+	}
+	out := map[string]installedKernel{}
+	unsafe := regexp.MustCompile(`[^a-zA-Z0-9._-]`)
+	for _, version := range strings.Split(string(sorted), "\x00") {
 		name := voidKernelEntryName(version)
+		if cachy && strings.Contains(version, "-cachyos") {
+			name = "linux-cachyos"
+		}
 		if name == "" {
 			continue
 		}
-		fi, err := os.Stat("/boot/vmlinuz-" + version)
-		if err != nil {
+		fi, err := limineStat("/boot/vmlinuz-" + version)
+		if errors.Is(err, os.ErrNotExist) {
 			continue
 		}
-		if previous, ok := out[name]; ok && previous.version > version {
-			continue
+		if err != nil {
+			return nil, err
+		}
+		if _, ok := out[name]; ok {
+			name += "-" + unsafe.ReplaceAllString(version, "_")
 		}
 		out[name] = installedKernel{version: version, vmlinuz: fi.ModTime()}
 	}
-	return out
+	return out, nil
 }
 
 func voidKernelEntryName(version string) string {
