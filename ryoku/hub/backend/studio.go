@@ -573,17 +573,25 @@ func studioLoad(id string) (studioProject, string, error) {
 }
 
 func studioWrite(dir string, p studioProject) error {
+	_, err := studioWriteDigest(dir, p)
+	return err
+}
+
+func studioWriteDigest(dir string, p studioProject) (string, error) {
 	if err := studioValidate(&p, dir); err != nil {
-		return err
+		return "", err
 	}
 	raw, err := json.Marshal(p)
 	if err != nil {
-		return err
+		return "", err
 	}
 	if len(raw) > studioProjectLimit {
-		return errors.New("project.json exceeds 256 KB")
+		return "", errors.New("project.json exceeds 256 KB")
 	}
-	return atomicWrite(filepath.Join(dir, "project.json"), raw, 0o600)
+	if err := atomicWrite(filepath.Join(dir, "project.json"), raw, 0o600); err != nil {
+		return "", err
+	}
+	return fmt.Sprintf("%x", md5.Sum(raw)), nil
 }
 
 func studioList() ([]studioListed, error) {
@@ -744,12 +752,11 @@ func studioSeedWords(p *studioProject) {
 }
 
 func studioRename(id, name string) error {
-	p, dir, err := studioLoad(id)
-	if err != nil {
-		return err
-	}
-	p.Name = name
-	return studioWrite(dir, p)
+	_, err := studioEdit(id, func(doc map[string]any, _ string) error {
+		doc["name"] = name
+		return nil
+	})
+	return err
 }
 
 func studioDuplicate(id string) (string, error) {
@@ -759,28 +766,8 @@ func studioDuplicate(id string) (string, error) {
 	}
 	p.Name = studioClip(p.Name, 19) + " copy"
 	newID, _, err := studioInstall(func(tmp string) error {
-		entries, err := os.ReadDir(filepath.Join(dir, "assets"))
-		if err != nil && !os.IsNotExist(err) {
+		if err := studioCopyFiles(dir, tmp); err != nil {
 			return err
-		}
-		for _, entry := range entries {
-			if !entry.Type().IsRegular() || !studioAssetPattern.MatchString(entry.Name()) {
-				continue
-			}
-			if err = studioCopy(filepath.Join(dir, "assets", entry.Name()), filepath.Join(tmp, "assets", entry.Name()), maxPictureBytes); err != nil {
-				return err
-			}
-		}
-		if err = studioCopyQML(dir, tmp); err != nil {
-			return err
-		}
-		if err = duplicateStudioVideo(dir, tmp); err != nil {
-			return err
-		}
-		if studioRegular(filepath.Join(dir, "music.opus")) {
-			if err = studioCopy(filepath.Join(dir, "music.opus"), filepath.Join(tmp, "music.opus"), maxMusicBytes); err != nil {
-				return err
-			}
 		}
 		if studioRegular(filepath.Join(dir, "thumb.png")) {
 			if err = studioCopy(filepath.Join(dir, "thumb.png"), filepath.Join(tmp, "thumb.png"), maxPictureBytes); err != nil {
@@ -790,6 +777,30 @@ func studioDuplicate(id string) (string, error) {
 		return studioWrite(tmp, p)
 	})
 	return newID, err
+}
+
+func studioCopyFiles(dir, tmp string) error {
+	entries, err := os.ReadDir(filepath.Join(dir, "assets"))
+	if err != nil && !os.IsNotExist(err) {
+		return err
+	}
+	for _, entry := range entries {
+		if !entry.Type().IsRegular() || !studioAssetPattern.MatchString(entry.Name()) {
+			continue
+		}
+		if err = studioCopy(filepath.Join(dir, "assets", entry.Name()), filepath.Join(tmp, "assets", entry.Name()), maxPictureBytes); err != nil {
+			return err
+		}
+	}
+	if studioRegular(filepath.Join(dir, "music.opus")) {
+		if err = studioCopy(filepath.Join(dir, "music.opus"), filepath.Join(tmp, "music.opus"), maxMusicBytes); err != nil {
+			return err
+		}
+	}
+	if err = duplicateStudioVideo(dir, tmp); err != nil {
+		return err
+	}
+	return studioCopyQML(dir, tmp)
 }
 
 // studioCopyQML keeps the project's own QML and the plain files beside it, one folder deep
@@ -841,12 +852,18 @@ func studioDelete(id string) error {
 	if err != nil {
 		return err
 	}
+	// the music lock is its own; taking it inside the save lock would wait forever
 	if _, err = runStudioMusic([]string{"cancel", id}); err != nil {
 		return err
 	}
 	if err = studioDiscard(videoPreviewDir(id)); err != nil {
 		return err
 	}
+	lock, err := studioLock(dir)
+	if err != nil {
+		return err
+	}
+	defer lock.Close()
 	return studioDiscard(dir)
 }
 
@@ -1223,18 +1240,6 @@ func studioWebPAsset(data []byte) (studioAsset, error) {
 	return a, nil
 }
 
-type studioConflict string
-
-func (studioConflict) Error() string { return "conflict" }
-
-func studioMD5(dir string) (string, error) {
-	raw, err := readBoundedFile(filepath.Join(dir, "project.json"), studioProjectLimit)
-	if err != nil {
-		return "", err
-	}
-	return fmt.Sprintf("%x", md5.Sum(raw)), nil
-}
-
 func runStudio(args []string) error {
 	out, err := studioCommand(args, os.Stdin)
 	enc := json.NewEncoder(os.Stdout)
@@ -1298,54 +1303,7 @@ func studioCommand(args []string, stdin io.Reader) (any, error) {
 		p, _, err := studioLoad(args[1])
 		return p, err
 	case "save", "validate":
-		base := ""
-		if args[0] == "save" && len(args) == 4 && args[2] == "--base" {
-			if b, err := hex.DecodeString(args[3]); err != nil || len(b) != md5.Size {
-				return nil, errors.New("--base needs a project.json md5")
-			}
-			base = strings.ToLower(args[3])
-		} else if err := need(2, args[0]+" <id>"); err != nil {
-			return nil, err
-		}
-		dir, err := studioDir(args[1])
-		if err != nil {
-			return nil, err
-		}
-		raw, err := readBounded(stdin, studioProjectLimit)
-		if err != nil {
-			return nil, err
-		}
-		if base != "" {
-			lock, err := studioLock(dir)
-			if err != nil {
-				return nil, err
-			}
-			defer lock.Close()
-			disk, err := studioMD5(dir)
-			if err != nil {
-				return nil, err
-			}
-			if disk != base {
-				return nil, studioConflict(disk)
-			}
-		}
-		p, err := studioDecode(raw, dir)
-		if err != nil {
-			return nil, err
-		}
-		if args[0] == "validate" {
-			doc, err := studioDoc(p)
-			if err != nil {
-				return nil, err
-			}
-			return p, studioKnownSources(doc)
-		}
-		if err = studioWrite(dir, p); err != nil {
-			return nil, err
-		}
-		// what is on disk now, so the window can tell its own save from someone else's edit
-		written, err := studioMD5(dir)
-		return map[string]any{"ok": true, "md5": written}, err
+		return studioSave(args, stdin)
 	case "rename":
 		if err := need(3, "rename <id> <name>"); err != nil {
 			return nil, err

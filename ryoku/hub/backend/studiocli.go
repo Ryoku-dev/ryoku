@@ -36,6 +36,7 @@ Designs
   ryoku-hub studio load|duplicate|delete <id>
   ryoku-hub studio rename <id> <name>
   ryoku-hub studio save <id> [--base md5] < project.json   refuse a changed base
+  ryoku-hub studio save <id> --copy [--name N] < project.json   recover a draft with its assets
 
 Settings and layers
   ryoku-hub studio get <id> [path]               as in card.palette.ink or layers.l5f32.x

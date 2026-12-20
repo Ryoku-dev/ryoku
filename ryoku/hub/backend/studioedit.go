@@ -46,6 +46,14 @@ func studioLock(dir string) (*os.File, error) {
 		lock.Close()
 		return nil, err
 	}
+	// Delete may have moved the folder while we waited. An atomic save
+	// must never recreate a deleted project without its assets.
+	held, err := lock.Stat()
+	current, statErr := os.Lstat(dir)
+	if err != nil || statErr != nil || !os.SameFile(held, current) {
+		lock.Close()
+		return nil, errors.New("this project no longer exists")
+	}
 	return lock, nil
 }
 

@@ -145,8 +145,13 @@ func TestStudioSaveBaseAndSetWaitForProjectLock(t *testing.T) {
 		t.Fatal(err)
 	}
 
+	plain := make(chan error, 1)
 	save := make(chan error, 1)
 	set := make(chan error, 1)
+	go func() {
+		_, err := studioCommand([]string{"save", id}, strings.NewReader("{}"))
+		plain <- err
+	}()
 	go func() {
 		_, err := studioCommand([]string{"save", id, "--base", fmt.Sprintf("%x", md5.Sum(raw))}, bytes.NewReader(raw))
 		save <- err
@@ -156,6 +161,8 @@ func TestStudioSaveBaseAndSetWaitForProjectLock(t *testing.T) {
 		set <- err
 	}()
 	select {
+	case err := <-plain:
+		t.Fatalf("plain save bypassed the lock: %v", err)
 	case err := <-save:
 		t.Fatalf("save bypassed the lock: %v", err)
 	case err := <-set:
@@ -165,6 +172,9 @@ func TestStudioSaveBaseAndSetWaitForProjectLock(t *testing.T) {
 	if err := syscall.Flock(int(lock.Fd()), syscall.LOCK_UN); err != nil {
 		t.Fatal(err)
 	}
+	if err := <-plain; err == nil {
+		t.Fatal("invalid plain save succeeded")
+	}
 	if err := <-set; err != nil {
 		t.Fatal(err)
 	}
@@ -173,6 +183,50 @@ func TestStudioSaveBaseAndSetWaitForProjectLock(t *testing.T) {
 	}
 	if p, _, err := studioLoad(id); err != nil || p.Name != "Outside" {
 		t.Fatalf("lost the concurrent set: %q, %v", p.Name, err)
+	}
+}
+
+func TestStudioSaveCopyKeepsDraftAndAssets(t *testing.T) {
+	studioTestHome(t)
+	id, dir := studioTestCreate(t, "Disk")
+	const asset = "1234567890abcdef.png"
+	if err := os.WriteFile(filepath.Join(dir, "assets", asset), []byte("picture"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	draft := studioNewProject("Unsaved")
+	draft.Card.Words.Tagline = "draft"
+	layer := studioTestLayer("image")
+	layer.Kind, layer.Src = "image", asset
+	draft.Layers = []studioLayer{layer}
+	raw, _ := json.Marshal(draft)
+	args := []string{"save", id, "--copy", "--name", "Recovered"}
+	if _, err := studioCommand(args, strings.NewReader(`{"unknown":true}`)); err == nil {
+		t.Fatal("accepted an invalid draft")
+	}
+	out, err := studioCommand(args, bytes.NewReader(raw))
+	if err != nil {
+		t.Fatal(err)
+	}
+	copy := out.(map[string]string)
+	if copy["id"] == id || copy["dir"] != filepath.Join(studioRoot(), copy["id"]) {
+		t.Fatal(copy)
+	}
+	got, _, err := studioLoad(copy["id"])
+	if err != nil || got.Name != "Recovered" || got.Card.Words.Tagline != "draft" {
+		t.Fatalf("draft = %+v, %v", got, err)
+	}
+	saved, err := os.ReadFile(filepath.Join(copy["dir"], "project.json"))
+	if err != nil || fmt.Sprintf("%x", md5.Sum(saved)) != copy["md5"] {
+		t.Fatalf("digest = %q, %v", copy["md5"], err)
+	}
+	if content, err := os.ReadFile(filepath.Join(copy["dir"], "assets", asset)); err != nil || string(content) != "picture" {
+		t.Fatalf("asset = %q, %v", content, err)
+	}
+	if original, _, err := studioLoad(id); err != nil || original.Name != "Disk" || len(original.Layers) != 0 {
+		t.Fatal("copy changed the original")
+	}
+	if projects, err := studioList(); err != nil || len(projects) != 2 {
+		t.Fatal("failed draft left a project behind")
 	}
 }
 
