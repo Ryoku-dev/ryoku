@@ -171,12 +171,21 @@ submit or share. When the shell finds `ryoku-card-studio` on `PATH`, it opens
 the Electron app for designs, sharing and submissions. Picture, Adjust,
 Words, Layout and Badge still open in a separate Quickshell window.
 Without the launcher, the Quickshell editor in `quickshell/studio/` handles
-every section.
+every section. Set `RYOKU_CARD_STUDIO=qml` in the shell daemon's environment
+to use that editor for the whole session. When the daemon is down,
+`ryoku-shell` reads the setting itself.
 
 Both editors use `ryoku-hub studio`. Projects stay under
 `$XDG_DATA_HOME/ryoku/card-studio/projects/`, normally
 `~/.local/share/ryoku/card-studio/projects/`. Run `ryoku-hub studio guide`
 for the commands.
+
+To save an edit safely, pass the MD5 of the original `project.json` bytes to
+`ryoku-hub studio save <id> --base <md5>` and send the edited JSON on stdin.
+Keep the MD5 returned on success for the next save. On a conflict, use
+`studio save <id> --copy [--name <name>]` with the same input to keep a new
+project with its own assets. A pack that reports `busy` or `changed` leaves
+the last pack in place. Retry after the other bake or edit finishes.
 
 Resources brings designs from outside sites into your design: press a site's
 Copy to clipboard button, paste what it copied into the studio and press
@@ -202,8 +211,10 @@ works is in `docs/hub.md`.
 
 `ryoku/shell/deploy.sh` builds `ryoku-hub` onto `PATH` and copies the quickshell
 config to `~/.config/quickshell/hub`. With Node and npm available, the dev
-deploy builds changed versions of `apps/card-studio` into
-`~/.local/lib/ryoku-card-studio` and links the launcher in `~/.local/bin`.
+deploy keeps each build in `~/.local/lib/ryoku-card-studio/<tree hash>/`.
+The launcher in `~/.local/bin` follows `current`, which switches only after
+staging succeeds. A failed build keeps the working version. Deploying the
+tree marked `previous` again rolls back without rebuilding.
 The installer installs the prebuilt binary
 and the config; `installation/iso/build.sh` prebuilds the binary into the image
 payload. The `Super + ,` keybind and the float/centre window rule live in

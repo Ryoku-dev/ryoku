@@ -420,6 +420,8 @@ editor for designs, sharing and submissions. The classic card controls
 (`picture`, `adjust`, `words`, `layout` and `badge`) open in a separate
 Quickshell window. Opening another section brings the right window forward.
 Without the Electron app, Quickshell handles every section in one window.
+To use that window for the whole session even with Electron installed, set
+`RYOKU_CARD_STUDIO=qml` in the environment that starts the shell daemon.
 
 The launcher starts in **Create** with Playable, GIF loops and Classic examples.
 Previewing a template creates no project. Customise opens **Your card → Current**

@@ -111,7 +111,7 @@ Source: `ryoku/shell/ipc/main.go` and `ryoku/shell/ipc/daemon.go`. Most verbs ar
 | `ryoku-shell launcher`, `clipboard`, `settings`, `cheatsheet`, `tools`, `overview`, `power`, `wallpaper-picker`, `visualizer`, `visualizer-overlay` | Open or toggle the named surface; each word after the first is a separate `ryoku-shell` command. |
 | `ryoku-shell quicksettings`, `ryoku-shell screenshot`, `ryoku-shell ask [web\|downloads]` | Open the corresponding desktop surface. |
 | `ryoku-shell subshell-settings [monitor]` | Open the active subshell's settings. |
-| `ryoku-shell studio open [create\|design\|resources\|assistant\|import\|current\|picture\|adjust\|words\|layout\|badge\|submit\|share] [design id]` | Open Card Studio, optionally at a section and on a design. With the Electron app installed, classic card controls open in a separate Quickshell window. Otherwise Quickshell handles every section. |
+| `ryoku-shell studio open [create\|design\|resources\|assistant\|import\|current\|picture\|adjust\|words\|layout\|badge\|submit\|share] [design id]` | Open Card Studio, optionally at a section and on a design. With the Electron app installed, classic card controls open in a separate Quickshell window. Quickshell handles every section if the launcher is missing or the shell daemon runs with `RYOKU_CARD_STUDIO=qml`. |
 | `ryoku-shell plugin <id>` | Open a plugin surface. |
 | `ryoku-shell lock`, `ryoku-shell suspend` | **Session action:** lock or suspend. |
 | `ryoku-shell audio <up\|down\|mute\|set-step 1-20>`, `ryoku-shell brightness <up\|down>` | **Mutates:** change audio or brightness. |
@@ -213,6 +213,7 @@ inspection. Consult each handler for exact nested syntax and availability.
 | `ryoku-hub cards list` | List cards. `cards add <path>\|--clipboard`, `refresh` and `remove <id>` change local cards or access the network. |
 | `ryoku-hub studio guide [topic]`, `ryoku-hub studio schema` | How to design a system card, every setting with its range, and what a submission must pass. Start here. |
 | `ryoku-hub studio list`, `templates`, `library`, `get <id> [path]`, `check <id>`, `worn` | Inspect designs. `create`, `set`, `unset`, `add`, `update`, `remove`, `order`, `import`, `paste`, `duplicate`, `rename` and `delete` change them, and an open Card Studio shows it. |
+| `ryoku-hub studio save <id> --base <md5>`, `ryoku-hub studio save <id> --copy [--name <name>]` | Read a project from stdin. Save only if the original file still matches its MD5, or make a new project with a copy of the assets. |
 | `ryoku-hub studio render <id> <file.png\|file.gif>`, `wear <id>`, `unwear`, `pack <id>`, `open <id>` | Draw a design to a file, put it on this machine's card, pack it, or open it. `submit <id>` packs it and opens Submit, where a person confirms and sends it. |
 | `ryoku-hub matugen` | Palette operations; inspect `ryoku/hub/backend/main.go` and its handler before use. |
 | `ryoku-hub reload-cover import <path>`, `ryoku-hub reload-cover prune [<managed-path>]` | **Mutates:** import or prune managed reload-cover files. |
