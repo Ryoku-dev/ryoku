@@ -36,9 +36,9 @@ The face is an Item of 630 by 880. Besides the four above it may declare
 `property var planes`, the drawn planes by name, each an Item to put in a
 `ShaderEffectSource { sourceItem: face.planes.art1 }`, and `property var card`,
 the card it stands on: `card.name`, `card.tagline`, `card.power`, `card.tier.name`,
-`card.threads`, `card.ramGb`, `card.typeLine`, `card.foil` for the tilt. Ryoku still
-draws the card code's marks over it at 550, 608 and 666 from the top, which is what
-makes a shared picture readable to a friend's binder. A face that fails to load
+`card.threads`, `card.ramGb`, `card.typeLine`, `card.foil` for the tilt. Classic draws the
+card code at 550, 608 and 666 from the top. Free canvas draws one movable
+sticker above the face instead. See `studio guide share`. A face that fails to load
 leaves Ryoku's card in its place. Card Studio shows what Qt said, and
 `studio render` answers with it under `problems`.
 

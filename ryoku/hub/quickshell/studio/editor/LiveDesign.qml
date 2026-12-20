@@ -52,7 +52,7 @@ Item {
         var c = JSON.parse(root.cardKey);
         var design = {
             name: c.name, palette: c.card.palette, effects: c.card.effects || [], words: c.card.words, badge: c.card.badge,
-            background: null, frame: null, emblem: null, art: [], face: c.face, host: root
+            background: null, frame: null, emblem: null, art: [], sticker: c.card.sticker || null, face: c.face, host: root
         };
         JSON.parse(root.planesKey).forEach(p => {
             var item = root.planeItem(p.name);
@@ -62,7 +62,7 @@ Item {
                 design[p.name] = item;
         });
         // as the bake does, so the window is not empty while there is an emblem
-        if (design.art.length === 0 && design.emblem)
+        if (design.art.length === 0 && design.emblem && !(design.sticker && design.sticker.enabled))
             design.art.push({ name: "emblem", item: emblemArt, depth: 0, blend: "normal" });
         return design;
     }

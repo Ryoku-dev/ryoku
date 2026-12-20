@@ -457,6 +457,8 @@ QtObject {
 
     // the art plane a new layer joins: the front one in use that draws its layers as they are
     function homePlane() {
+        if (root.data.card.sticker && root.data.card.sticker.enabled)
+            return "frame";
         for (var i = 3; i > 0; i--) {
             var name = "art" + i, plane = root.data.planes[name] || {};
             if ((plane.blend || "normal") === "normal" && root.data.layers.some(l => l.plane === name && l.visible))

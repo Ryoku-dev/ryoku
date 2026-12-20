@@ -148,3 +148,27 @@ func TestBinderOpensACardAChatAppTurnedIntoVideo(t *testing.T) {
 		t.Fatalf("video card opened as %s %q", entry.ID, entry.Name)
 	}
 }
+
+func TestMovingCardRetriesOversizedPalette(t *testing.T) {
+	owner := setCardMachine(t)
+	dir := movingCardTestFrames(t, owner, 2)
+	// Cross the encoder's bounded pipe on purpose. The second invocation
+	// should get a smaller palette without raising the upload cap.
+	bin := t.TempDir()
+	t.Setenv("PATH", bin+":"+os.Getenv("PATH"))
+	fake := `#!/bin/sh
+cat >/dev/null
+case "$*" in
+ *max_colors=256*) printf '%010000000d' 0 ;;
+ *max_colors=128*) echo "second palette" >&2; exit 1 ;;
+ *) exit 1 ;;
+esac
+`
+	if err := os.WriteFile(filepath.Join(bin, "ffmpeg"), []byte(fake), 0700); err != nil {
+		t.Fatal(err)
+	}
+	err := writeMovingCard(dir, 100, "ryoku-card-test", filepath.Join(bin, "card.gif"))
+	if err == nil || !strings.Contains(err.Error(), "second palette") {
+		t.Fatalf("did not retry the oversized palette: %v", err)
+	}
+}

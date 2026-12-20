@@ -959,6 +959,19 @@ card's window. A card that wears a design is coded as an own picture too
 is set), so the design's art still comes back instead of a stock or gallery
 figure. No hidden profile or full-size picture is attached to a share.
 
+**Free canvas** in Card Studio's Layout and sticker panel replaces the
+three rulers with one movable system sticker. Its 29 by 29 field carries
+the same tick data, two bits per tick. The square outline locates it in
+an upright image of any aspect ratio (`backend/cardsticker.go`). Keep
+one sticker per design. Share can also export the sticker as a PNG to
+place on artwork outside Studio. Older clients need a Classic card.
+
+The binder stores a sticker picture's whole first frame as a local PNG,
+including any surrounding pixels. Its revision travels separately from
+the signed card. The sticker checks data integrity only. A signed record
+still takes precedence, with Show shared picture available in the detail
+view. Server review continues to use the classic layout.
+
 **Binder** (`components/about/Binder.qml`) collects friends' cards. Ask a friend
 to press Share on their Home and send the picture, then **Paste a card** or
 **Open a card** here (`ryoku-hub cards add <path>|--clipboard`). Pictures Qt can

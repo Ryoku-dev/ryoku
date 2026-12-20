@@ -110,3 +110,27 @@ test("moving copies report a timeout and remove their frame directory", () => {
     assert.match(f.results[0].error, /too long/);
     assert.deepEqual(f.calls[1].argv, ["rm", "-rf", "--", "/private/frames"]);
 });
+
+test("only an explicit sticker export captures the sticker, never a sync", () => {
+    const f = fixture();
+    let grabs = 0;
+    f.loader.item.stickerItem = {
+        width: 123, height: 166,
+        grabToImage(done) {
+            grabs++;
+            done({ saveToFile() { return true; } });
+            return true;
+        }
+    };
+    f.root.take("copy", true, true);
+    f.root.draw("copy");
+    f.calls[0].done(true, "/private/sticker.png");
+    assert.equal(grabs, 1);
+    assert.deepEqual(f.calls[1].argv, ["ryoku-hub", "profile", "card", "/private/sticker.png", "--copy"]);
+    f.calls[1].done(true, "", "", 0);
+    f.root.take("sync", true, true);
+    f.root.draw("sync");
+    f.calls.at(-1).done(true, "/private/sync.png");
+    assert.equal(grabs, 1);
+    assert.deepEqual(f.captured, ["/private/sync.png"]);
+});

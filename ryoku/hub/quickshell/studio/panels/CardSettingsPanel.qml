@@ -46,6 +46,16 @@ Item {
                     wrapMode: Text.Wrap
                     elide: Text.ElideNone
                 }
+                Fold {
+                    memory: root.opened
+                    key: "sticker"
+                    text: I18n.tr("Layout and sticker")
+                    sourceComponent: StickerControls {
+                        project: root.project
+                        swatches: root.swatches
+                        overlayParent: root.overlayParent
+                    }
+                }
                 CardColours {
                     width: parent.width
                     project: root.project

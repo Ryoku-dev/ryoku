@@ -76,7 +76,16 @@ type studioProject struct {
 	Layers []studioLayer          `json:"layers"`
 	Assets map[string]studioAsset `json:"assets,omitempty"`
 }
+type studioSticker struct {
+	Color   string  `json:"color,omitempty"`
+	Enabled bool    `json:"enabled"`
+	X       float64 `json:"x"`
+	Y       float64 `json:"y"`
+	Large   bool    `json:"large"`
+	Details bool    `json:"details"`
+}
 type studioCard struct {
+	Sticker studioSticker  `json:"sticker"`
 	Palette designPalette  `json:"palette"`
 	Effects []designEffect `json:"effects"`
 	Words   designWords    `json:"words"`
@@ -286,6 +295,14 @@ func studioValidate(p *studioProject, dir string) error {
 			return fmt.Errorf("invalid art blend %q", plane.Blend)
 		}
 		plane.Depth = designClamp(plane.Depth)
+	}
+	if c.Sticker.Color != "" {
+		if err := designColor(&c.Sticker.Color); err != nil {
+			return fmt.Errorf("sticker colour: %w", err)
+		}
+	}
+	if c.Sticker.X < 0 || c.Sticker.X > 1 || c.Sticker.Y < 0 || c.Sticker.Y > 1 {
+		return fmt.Errorf("sticker positions must be between 0 and 1")
 	}
 	if p.Face != "" && !studioHasQML(dir, p.Face) {
 		return fmt.Errorf("card face %q is not in this project; bring it in with studio import", p.Face)

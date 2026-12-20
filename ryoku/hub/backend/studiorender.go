@@ -174,7 +174,7 @@ func studioExport(id, out, plane string, at float64) (any, error) {
 	default:
 		return nil, errors.New("render writes a .png or a .gif")
 	}
-	if _, ok := studioPlaneSizes[plane]; plane != "" && !ok {
+	if _, ok := studioPlaneSizes[plane]; plane != "" && plane != "sticker" && !ok {
 		return nil, fmt.Errorf("unknown plane %q", plane)
 	}
 	var answer struct {

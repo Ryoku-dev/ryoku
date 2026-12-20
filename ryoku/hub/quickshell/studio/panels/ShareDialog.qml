@@ -13,6 +13,7 @@ Dialog {
     property var project: null
     property var library: null
     property var host: null
+    readonly property bool free: !!(root.project && root.project.data && root.project.data.card.sticker && root.project.data.card.sticker.enabled)
     signal reviewRequested()
 
     title: I18n.tr("Share your card")
@@ -26,7 +27,8 @@ Dialog {
     component Way: SettingRow {
         id: way
         property bool still: false
-        readonly property bool mine: share.job !== "" && share.still === way.still
+        property bool sticker: false
+        readonly property bool mine: share.job !== "" && share.still === way.still && share.stickerOnly === way.sticker
         width: parent ? parent.width : 0
         Row {
             spacing: LithicTokens.space.s2
@@ -38,7 +40,7 @@ Dialog {
                 accessibleName: I18n.tr("Copy: %1").replace("%1", way.title)
                 busy: way.mine && share.job === "copy"
                 enabled: share.job === ""
-                onClicked: share.take("copy", way.still)
+                onClicked: share.take("copy", way.still, way.sticker)
             }
             Plaque {
                 small: true
@@ -48,7 +50,7 @@ Dialog {
                 accessibleName: I18n.tr("Save: %1").replace("%1", way.title)
                 busy: way.mine && share.job === "save"
                 enabled: share.job === ""
-                onClicked: share.take("save", way.still)
+                onClicked: share.take("save", way.still, way.sticker)
             }
         }
     }
@@ -71,6 +73,13 @@ Dialog {
                     title: I18n.tr("Still card")
                     detail: I18n.tr("A picture, for chats that refuse GIFs")
                 }
+                Way {
+                    visible: root.free
+                    sticker: true
+                    still: true
+                    title: I18n.tr("System sticker")
+                    detail: I18n.tr("Includes your card identity and specs. Paste upright on one design. Keep the square intact.")
+                }
             }
         }
         Label {
@@ -88,7 +97,7 @@ Dialog {
                 width: parent.width
                 first: true
                 title: I18n.tr("Send the design itself")
-                detail: I18n.tr("A person looks at it first. Once approved it shows on your card in friends' binders.")
+                detail: root.free ? I18n.tr("Review uses the classic layout. Share a picture to keep the free canvas. Friends need a sticker-aware Ryoku version.") : I18n.tr("A person looks at it first. Once approved it shows on your card in friends' binders.")
                 Plaque {
                     small: true
                     kind: "line"

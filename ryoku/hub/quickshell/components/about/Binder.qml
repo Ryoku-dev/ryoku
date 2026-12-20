@@ -490,6 +490,8 @@ Item {
         id: detail
         Item {
             id: detailRoot
+            property bool printChosen: false
+            readonly property bool printShown: !!root.selected.printRev && (printChosen || !root.selected.signed)
             readonly property real cardWidth: Math.min(430, width * 0.43, height * 630 / 880)
             BinderCard {
                 anchors.left: parent.left
@@ -498,6 +500,7 @@ Item {
                 entry: root.selected
                 cardsStoreRoot: root.cardsStoreRoot
                 interactive: false
+                showPrint: detailRoot.printShown
                 opacity: 0.5 + 0.5 * root.arrival
                 scale: 0.94 + 0.06 * root.arrival
             }
@@ -527,9 +530,9 @@ Item {
                     }
                     Label {
                         width: parent.width
-                        text: root.verification(root.selected)
+                        text: detailRoot.printShown ? I18n.tr("Shared picture · the sticker identifies the card. The artwork is unverified.") : root.verification(root.selected)
                         typeRole: "detail"
-                        ink: root.badgeVerified(root.selected) ? Lithic.gold : Lithic.fg2
+                        ink: !detailRoot.printShown && root.badgeVerified(root.selected) ? Lithic.gold : Lithic.fg2
                         wrapMode: Text.Wrap
                         elide: Text.ElideNone
                     }
@@ -544,7 +547,12 @@ Item {
                         elide: Text.ElideNone
                     }
                     Plaque {
-                        visible: root.badgeVerified(root.selected)
+                        visible: !!root.selected.printRev && !!root.selected.signed
+                        text: detailRoot.printShown ? I18n.tr("Show signed card") : I18n.tr("Show shared picture")
+                        onClicked: detailRoot.printChosen = !detailRoot.printChosen
+                    }
+                    Plaque {
+                        visible: !detailRoot.printShown && root.badgeVerified(root.selected)
                         small: true
                         kind: "line"
                         text: I18n.tr("View certificate")

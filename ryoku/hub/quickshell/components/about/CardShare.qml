@@ -20,6 +20,7 @@ Item {
     property string renderPath: ""
     // the card goes out still even when it moves: some chats refuse GIFs
     property bool still: false
+    property bool stickerOnly: false
     // the card may move (a design, or a moving picture), so the reader is offered both forms;
     // a Secret rare's shine moves too but is only known once the card is drawn, and goes moving
     readonly property bool mayMove: Badge.dressed || !!root.host || /\.(gif|webp)$/.test(CardMedia.file)
@@ -74,13 +75,14 @@ Item {
     }
 
     // the card is drawn once the machine's full read-out and the card's code are in
-    function take(job, still) {
+    function take(job, still, stickerOnly) {
         if (root.job !== "")
             return;
         root.error = "";
         root.message = "";
         root.last = job;
-        root.still = still === true;
+        root.stickerOnly = job !== "sync" && stickerOnly === true;
+        root.still = still === true || root.stickerOnly;
         root.job = job;
         stillLoader.active = true;
         if (!SysInfo.loaded && !SysInfo.loading)
@@ -154,7 +156,13 @@ Item {
         return Paths.picturesDir + "/" + root.fileName() + "-" + Qt.formatDateTime(new Date(), "yyyyMMdd-HHmmss-zzz") + extension;
     }
     function drawStill(job, card, rendered) {
-        var ok = card.grabToImage(function (result) {
+        var target = root.stickerOnly ? card.stickerItem : card;
+        if (!target) {
+            root.fail(I18n.tr("Choose Free canvas before exporting a sticker."));
+            return;
+        }
+        var size = root.stickerOnly ? Qt.size(target.width * 4, target.height * 4) : Qt.size(card.designWidth * 2, card.designHeight * 2);
+        var ok = target.grabToImage(function (result) {
             if (!result.saveToFile(rendered)) {
                 root.fail(I18n.tr("The card could not be drawn into a picture. Try again."));
                 return;
@@ -169,7 +177,7 @@ Item {
             }
             var dst = root.destination(job, ".png");
             root.run(job, dst, ["ryoku-hub", "profile", "card", rendered, dst], false);
-        }, Qt.size(card.designWidth * 2, card.designHeight * 2));
+        }, size);
         if (!ok) {
             root.fail(I18n.tr("The card could not be drawn into a picture. Try again."));
         }
@@ -308,7 +316,7 @@ Item {
 
     function retry() {
         if (root.last === "copy" || root.last === "save")
-            root.take(root.last, root.still);
+            root.take(root.last, root.still, root.stickerOnly);
     }
 
 }

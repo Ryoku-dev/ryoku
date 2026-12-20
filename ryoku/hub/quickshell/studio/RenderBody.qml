@@ -163,6 +163,8 @@ Scope {
             stage.renderAt((root.job.at || 0) % loop);
             if (root.job.action === "bake")
                 baker.bake();
+            else if (root.job.plane === "sticker")
+                share.take("save", true, true);
             else if (root.job.plane)
                 plane.restart();
             else

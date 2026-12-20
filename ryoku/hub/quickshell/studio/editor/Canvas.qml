@@ -55,7 +55,7 @@ Item {
     signal filesDropped(var files, point at)
 
     // the card's own order, topmost first, for picking
-    readonly property var pickOrder: ["emblem", "art3", "art2", "art1", "art0", "frame", "background"]
+    readonly property var pickOrder: card.sticker ? ["frame", "art3", "art2", "art1", "art0", "background"] : ["emblem", "art3", "art2", "art1", "art0", "frame", "background"]
 
     readonly property var marks: {
         // mapToItem is not tracked: name the view geometry the marks follow
@@ -109,7 +109,7 @@ Item {
     // the emblem plane rides the seal, which only a badge holder's card wears; focused, any
     // plane is drawn alone
     function planeOnView(name) {
-        return !!canvas.focusPlane || name !== "emblem" || card.sealShown;
+        return !!canvas.focusPlane || name !== "emblem" || (!card.sticker && card.sealShown);
     }
     function planeToView(name, x, y) {
         var size = Studio.planeSize(name);
@@ -147,6 +147,8 @@ Item {
         if (canvas.focusPlane)
             return canvas.focusPlane;
         var only = canvas.selected.length === 1 ? canvas.project.layer(canvas.selected[0]) : null;
+        if (card.sticker)
+            return only ? only.plane : "frame";
         var inWindow = true;
         if (at) {
             var c = card.mapFromItem(canvas, at.x, at.y), box = card.livePlaneBox("art0");
@@ -267,6 +269,14 @@ Item {
         if (!canvas.project || !canvas.doc)
             return;
         words.finish();
+        if (!canvas.focusPlane && canvas.tool === "select" && button === Qt.LeftButton && card.stickerItem) {
+            var offset = card.stickerItem.mapFromItem(canvas, at.x, at.y);
+            if (card.stickerItem.contains(offset)) {
+                canvas.project.select([]);
+                canvas.gesture = { kind: "sticker", offset: offset, key: "sticker:" + (++canvas.serial) };
+                return;
+            }
+        }
         var hit = canvas.hitAt(at.x, at.y);
         if (button === Qt.RightButton) {
             if (hit && canvas.selected.indexOf(hit.id) < 0)
@@ -323,6 +333,16 @@ Item {
         canvas.pointer = at;
         if (!g) {
             canvas.hover(at);
+            return;
+        }
+        if (g.kind === "sticker") {
+            if (card.stickerItem) {
+                var p = card.mapFromItem(canvas, at.x, at.y);
+                canvas.project.setCard({ sticker: {
+                    x: canvas.clamp((p.x - g.offset.x) / (card.width - card.stickerItem.width), 0, 1),
+                    y: canvas.clamp((p.y - g.offset.y) / (card.height - card.stickerItem.height), 0, 1)
+                } }, g.key);
+            }
             return;
         }
         if (g.kind === "pan") {
@@ -769,7 +789,7 @@ Item {
         cursorShape: canvas.gesture && canvas.gesture.kind === "pan" ? Qt.ClosedHandCursor
             : canvas.tool === "hand" || canvas.spaceHeld ? Qt.OpenHandCursor
             : canvas.tool === "text" ? Qt.IBeamCursor : canvas.making ? Qt.CrossCursor
-            : canvas.gesture && canvas.gesture.kind === "move" ? Qt.SizeAllCursor : Qt.ArrowCursor
+            : canvas.gesture && (canvas.gesture.kind === "move" || canvas.gesture.kind === "sticker") ? Qt.SizeAllCursor : Qt.ArrowCursor
         onPressed: mouse => canvas.press(Qt.point(mouse.x, mouse.y), mouse.button, mouse.modifiers)
         onPositionChanged: mouse => canvas.drag(Qt.point(mouse.x, mouse.y), mouse.modifiers)
         onReleased: mouse => canvas.release(Qt.point(mouse.x, mouse.y), mouse.modifiers)

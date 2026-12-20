@@ -54,6 +54,11 @@ Item {
         badge: card.liveDesign.badge
     } : null
     readonly property var liveHost: card.liveDesign ? card.liveDesign.host || null : null
+    readonly property var sticker: card.liveDesign && card.liveDesign.sticker && card.liveDesign.sticker.enabled ? card.liveDesign.sticker : null
+    readonly property Item stickerItem: stickerLoader.item
+    property bool showPrint: !!card.traded && !card.traded.signed
+    readonly property bool sharedPrint: card.showPrint && !!card.traded && /^[0-9a-f]{12}$/.test(card.traded.printRev || "")
+        && /^[0-9a-f]{16}$/.test(card.traded.id) && card.cardsStoreRoot.charAt(0) === "/"
     // the reader's own QML drawing the whole face; until it loads, or if it cannot, Ryoku's stands
     readonly property bool ownFace: ownFaceLoader.status === Loader.Ready
     readonly property string faceProblem: ownFaceLoader.status === Loader.Error ? Qt.createComponent(ownFaceLoader.source).errorString().trim().replace(/file:\/\/\S*\//g, "") : ""
@@ -90,7 +95,7 @@ Item {
     // something on the card moves, so Share sends it moving
     readonly property bool animates: card.classic && (card.secret || card.designEffects.length > 0 || artLayers.moves || (!!card.liveHost && card.liveHost.moves)
         || background.moves || frameOverlay.moves || (!card.cardSpec && cardFigure.sharesMotion))
-    readonly property bool captureReady: card.imagesReady && (!!card.cardSpec || cardFigure.motionReady)
+    readonly property bool captureReady: card.sharedPrint ? printImage.status === Image.Ready : card.imagesReady && (!!card.cardSpec || cardFigure.motionReady)
     // Keep decoding while transparent; hiding the item would stop its motion.
     // Never flash the default face or a partly loaded set of animated layers.
     opacity: card.captureReady
@@ -142,6 +147,8 @@ Item {
     // units: background and frame cover their boxes, art planes sit in the window at their
     // depth, the emblem in the seal's centre
     function livePlaneRect(name, aspect, depth) {
+        if (card.sticker && name !== "emblem")
+            return name.indexOf("art") === 0 ? freeArt.planeRect(aspect, depth) : Qt.rect(0, 0, card.width, card.height);
         if (name === "emblem")
             return badgeSeal.mapToItem(card, Qt.rect(badgeSeal.size * 0.365, badgeSeal.size * 0.365, badgeSeal.size * 0.27, badgeSeal.size * 0.27));
         var box = name === "background" ? liveBackground : name === "frame" ? liveFrame : null;
@@ -149,6 +156,8 @@ Item {
     }
     // the box that clips plane `name` on this card, in card units
     function livePlaneBox(name) {
+        if (card.sticker && name !== "emblem")
+            return Qt.rect(0, 0, card.width, card.height);
         if (name === "emblem")
             return card.livePlaneRect(name, 1, 0);
         var box = name === "background" ? liveBackground : name === "frame" ? liveFrame : artLayers;
@@ -243,7 +252,7 @@ Item {
     Item {
         id: classicFace
         anchors.fill: parent
-        visible: card.classic && !card.ownFace
+        visible: card.classic && !card.ownFace && !card.sticker && !card.sharedPrint
 
         // the card's border and its face. A Secret rare's border is cut like a diamond
         CutRect {
@@ -797,6 +806,40 @@ Item {
         }
     }
 
+    Rectangle {
+        id: free
+        anchors.fill: parent
+        visible: !!card.sticker && !card.ownFace
+        color: card.plate
+        LivePlane {
+            anchors.fill: parent
+            plane: free.visible ? card.liveDesign.background || null : null
+        }
+        ArtLayers {
+            id: freeArt
+            anchors.fill: parent
+            planes: free.visible ? card.liveDesign.art || [] : []
+            live: card.classicMoving
+            at: card.capturing ? card.captureAt : -1
+            tilt: card.tilt
+            time: card.clock * card.glitchSpeed
+            glitch: card.glitchStrength
+        }
+        LivePlane {
+            anchors.fill: parent
+            plane: free.visible ? card.liveDesign.frame || null : null
+        }
+        DesignEffects {
+            anchors.fill: parent
+            effects: free.visible ? card.designEffects : []
+            accent: card.accent
+            ink: card.ink
+            time: card.clock
+            tilt: card.tilt
+            looped: card.capturing
+        }
+    }
+
     // a project's own QML in place of the face: only ever this machine's, from its own folder
     Loader {
         id: ownFaceLoader
@@ -815,7 +858,7 @@ Item {
                 planes: card.liveHost ? card.liveHost.planeItems : ({}), card: card
             })
             Binding {
-                when: card.ownFace && modelData in ownFaceLoader.item
+                when: !!ownFaceLoader.item && modelData in ownFaceLoader.item
                 target: ownFaceLoader.item
                 property: modelData
                 value: given[modelData]
@@ -826,9 +869,28 @@ Item {
     // a badge holder's Stand card, drawn from this card's facts
     Loader {
         id: standFace
-        active: !card.classic
+        active: !card.classic && !card.sharedPrint
         sourceComponent: StandCard {
             host: card
+        }
+    }
+
+    Image {
+        id: printImage
+        anchors.fill: parent
+        visible: card.sharedPrint
+        fillMode: Image.PreserveAspectFit
+        sourceSize: Qt.size(1260, 1760)
+        source: card.sharedPrint ? cardFigure.fileUrl(card.cardsStoreRoot + "/" + card.traded.id + ".png") + "?v=" + card.traded.printRev : ""
+    }
+    Loader {
+        id: stickerLoader
+        active: !!card.sticker
+        x: active ? Math.round((card.width - width) * (card.sticker.x || 0)) : 0
+        y: active ? Math.round((card.height - height) * (card.sticker.y || 0)) : 0
+        sourceComponent: CardSticker {
+            host: card
+            settings: card.sticker || ({})
         }
     }
 
@@ -837,7 +899,7 @@ Item {
     // opens as a card (Singletons/CardCode.qml, backend/cardcode.go). Where they stand,
     // the card keeps clear. The window above stays where the code reads an own picture
     Repeater {
-        model: card.code ? card.code.ys.length : 0
+        model: !card.sharedPrint && !card.sticker && card.code ? card.code.ys.length : 0
         delegate: Item {
             id: ruler
             required property int index

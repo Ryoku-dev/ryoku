@@ -13,3 +13,26 @@
 
 Tell the person whose card it is which of these they are getting. Someone who
 only wants it on their own machine needs none of the submission's rules.
+
+## Free canvas
+
+In The card, open Layout and sticker and choose Free canvas. The frame and
+background cover the whole card. The art planes cover it too, cropping their
+sides to fit. Drag the system sticker or use the position sliders. Its trim
+follows the accent until you choose a sticker trim colour. Code only hides
+the printed details but still carries
+the usual card identity, profile text and hardware.
+
+    ryoku-hub studio set <id> card.sticker.enabled=true card.sticker.x=0.92 card.sticker.y=0.94 card.sticker.details=true
+    ryoku-hub studio render <id> sticker.png --plane sticker
+
+Share offers Copy and Save for the sticker alone. Place one sticker upright
+on a design of any shape. Keep its square, margin and contrast intact. Use
+Large if a chat will shrink it. Send just the finished picture, since the
+binder stores the whole first frame, including anything around the sticker.
+
+Friends need a version that reads stickers. Older versions read Classic.
+A sticker can be copied. Only the signed record vouches for a card, and a
+shared picture never grants a badge. When a signed record exists, open the
+card and choose Show shared picture to view the print. Review still uses
+the classic layout and never sends a custom QML face.

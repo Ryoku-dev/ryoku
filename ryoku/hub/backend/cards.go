@@ -56,6 +56,8 @@ type cardHardware struct {
 }
 
 type binderCard struct {
+	// Full artwork from the shared picture, always separate from signed data.
+	PrintRev      string           `json:"printRev,omitempty"`
 	ID            string           `json:"id"`
 	Added         time.Time        `json:"added"`
 	Name          string           `json:"name"`
@@ -156,7 +158,7 @@ func importCard(path string, scan bool) (binderCard, error) {
 	if err != nil {
 		return entry, errors.Join(errNoCardCode, err)
 	}
-	_, d, err := readCard(img)
+	d, sticker, err := readSharedCard(img)
 	if scan && (errors.Is(err, errNoCardCode) || errors.Is(err, errSmallCardCode)) {
 		img, d, err = scanCard(img)
 	}
@@ -192,10 +194,15 @@ func importCard(path string, scan bool) (binderCard, error) {
 		return binderCard{}, err
 	}
 	var picture bytes.Buffer
-	switch d.kind {
-	case 1:
+	switch {
+	case sticker:
+		if err := png.Encode(&picture, img); err != nil {
+			return binderCard{}, err
+		}
+		entry.PrintRev = pictureRev(picture.Bytes())
+	case d.kind == 1:
 		entry.Hero = cardHero{Kind: "gallery", Source: d.gallerySrc + ".png"}
-	case 2:
+	case d.kind == 2:
 		// Only the visible window travels with the card, never the original photo.
 		s := float64(img.Bounds().Dx()) / cardW
 		r := image.Rect(int(float64(windowRect.Min.X)*s), int(float64(windowRect.Min.Y)*s),
@@ -229,7 +236,7 @@ func importCard(path string, scan bool) (binderCard, error) {
 	if err != nil {
 		return binderCard{}, err
 	}
-	if entry.Hero.Kind == "custom" {
+	if entry.PrintRev != "" || entry.Hero.Kind == "custom" {
 		err = atomicWrite(imagePath, picture.Bytes(), 0o644)
 	} else {
 		err = os.Remove(imagePath)
@@ -289,21 +296,28 @@ func storedCards() ([]binderCard, error) {
 		}
 		safe := entryForDesign(d, entry.Levels)
 		safe.Added = entry.Added
-		if d.kind == 1 {
+		if entry.PrintRev == "" && d.kind == 1 {
 			safe.Hero = cardHero{Kind: "gallery", Source: d.gallerySrc + ".png"}
 		}
-		if d.kind == 2 {
+		if d.kind == 2 || entry.PrintRev != "" {
 			expected, err := filepath.Abs(filepath.Join(cardsDir(), entry.ID+".png"))
-			if err != nil || entry.Hero.File != expected {
+			if err != nil || (entry.PrintRev == "" && entry.Hero.File != expected) {
 				continue
 			}
 			info, err := os.Lstat(expected)
 			if err != nil || !info.Mode().IsRegular() {
 				continue
 			}
-			safe.Hero = cardHero{Kind: "custom", File: expected}
-			if validPictureRev(entry.Hero.Rev) {
-				safe.Hero.Rev = entry.Hero.Rev
+			if entry.PrintRev != "" {
+				if !validPictureRev(entry.PrintRev) {
+					continue
+				}
+				safe.PrintRev = entry.PrintRev
+			} else {
+				safe.Hero = cardHero{Kind: "custom", File: expected}
+				if validPictureRev(entry.Hero.Rev) {
+					safe.Hero.Rev = entry.Hero.Rev
+				}
 			}
 		}
 		cards = append(cards, safe)

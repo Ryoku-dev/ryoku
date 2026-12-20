@@ -78,6 +78,9 @@ func writeMovingCard(dir string, delay int, name, dst string) error {
 	// fewer colours first only when the full palette would not fit a chat upload
 	for _, colours := range []int{256, 128, 64} {
 		gif, err = encodeMovingCard(frames, w, h, delay, colours)
+		if errors.Is(err, errPictureTooLarge) {
+			continue
+		}
 		if err != nil {
 			return err
 		}
@@ -85,7 +88,7 @@ func writeMovingCard(dir string, delay int, name, dst string) error {
 			break
 		}
 	}
-	if len(gif) > movingCardBytes {
+	if errors.Is(err, errPictureTooLarge) || len(gif) > movingCardBytes {
 		return fmt.Errorf("the moving card is too large to send in a chat; share the still card instead")
 	}
 	if err = checkMovingCard(gif); err != nil {
@@ -168,12 +171,12 @@ func encodeMovingCard(frames [][]byte, w, h, delay, colours int) ([]byte, error)
 	cmd.Stdin = bytes.NewReader(bytes.Join(frames, nil))
 	var stderr bytes.Buffer
 	cmd.Stderr = &stderr
-	gif, err := readLimitedCommand(cmd, maxPictureBytes)
+	gif, err := readLimitedCommand(cmd, movingCardBytes)
 	if errors.Is(err, exec.ErrNotFound) {
 		return nil, errors.New("sharing a moving card needs ffmpeg; update Ryoku")
 	}
 	if err != nil {
-		return nil, fmt.Errorf("ffmpeg: %v: %s", err, bytes.TrimSpace(stderr.Bytes()))
+		return nil, fmt.Errorf("ffmpeg: %w: %s", err, bytes.TrimSpace(stderr.Bytes()))
 	}
 	return gif, nil
 }
@@ -184,7 +187,7 @@ func checkMovingCard(gif []byte) error {
 	if err != nil {
 		return fmt.Errorf("the moving card could not be read back: %w", err)
 	}
-	_, d, err := readCard(img)
+	d, _, err := readSharedCard(img)
 	if err != nil {
 		return fmt.Errorf("the moving card's code could not be read back; share the still card instead")
 	}

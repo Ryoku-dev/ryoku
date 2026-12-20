@@ -8,6 +8,7 @@ Item {
     required property var entry
     required property string cardsStoreRoot
     property bool interactive: true
+    property bool showPrint: !root.entry.signed
     signal chosen()
     height: width * 880 / 630
     activeFocusOnTab: root.interactive
@@ -26,6 +27,7 @@ Item {
     ]
     TradingCard {
         traded: root.entry
+        showPrint: root.showPrint
         cardsStoreRoot: root.cardsStoreRoot
         transformOrigin: Item.TopLeft
         scale: root.width / designWidth

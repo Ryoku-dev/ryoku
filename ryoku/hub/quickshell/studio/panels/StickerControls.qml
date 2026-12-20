@@ -1,0 +1,73 @@
+pragma ComponentBehavior: Bound
+
+import QtQuick
+import Lithic
+import Ryoku.Ui.Singletons
+
+Column {
+    id: root
+    required property var project
+    required property var swatches
+    property Item overlayParent: null
+    readonly property var sticker: root.project.data.card.sticker || ({})
+    spacing: LithicTokens.space.s3
+
+    Segmented {
+        width: parent.width
+        accessibleName: I18n.tr("Card layout")
+        model: [I18n.tr("Classic"), I18n.tr("Free canvas")]
+        Binding on currentIndex { value: root.sticker.enabled ? 1 : 0 }
+        onActivated: index => root.project.setCard({ sticker: { enabled: index === 1 } }, "")
+    }
+    Label {
+        width: parent.width
+        text: root.sticker.enabled
+            ? I18n.tr("Drag the sticker anywhere. Share the whole picture or copy the sticker onto your own artwork.")
+            : I18n.tr("Free canvas replaces the fixed stats and code rows with a movable system sticker.")
+        typeRole: "detail"
+        inkRole: "fg2"
+        wrapMode: Text.Wrap
+        elide: Text.ElideNone
+    }
+    Column {
+        width: parent.width
+        visible: !!root.sticker.enabled
+        spacing: LithicTokens.space.s3
+        Segmented {
+            width: parent.width
+            accessibleName: I18n.tr("Sticker size")
+            model: [I18n.tr("Compact"), I18n.tr("Large")]
+            Binding on currentIndex { value: root.sticker.large ? 1 : 0 }
+            onActivated: index => root.project.setCard({ sticker: { large: index === 1 } }, "")
+        }
+        Segmented {
+            width: parent.width
+            accessibleName: I18n.tr("Sticker details")
+            model: [I18n.tr("Code only"), I18n.tr("With specs")]
+            Binding on currentIndex { value: root.sticker.details ? 1 : 0 }
+            onActivated: index => root.project.setCard({ sticker: { details: index === 1 } }, "")
+        }
+        ColourRow {
+            width: parent.width
+            title: I18n.tr("Sticker trim")
+            swatches: root.swatches
+            overlayParent: root.overlayParent
+            value: root.sticker.color || root.project.data.card.palette.accent
+            onPicked: hex => root.project.setCard({ sticker: { color: hex } }, "")
+        }
+        Repeater {
+            model: ["x", "y"]
+            delegate: SliderRow {
+                required property string modelData
+                width: root.width
+                title: modelData === "x" ? I18n.tr("Horizontal position") : I18n.tr("Vertical position")
+                from: 0
+                to: 1
+                stepSize: 0.01
+                value: root.sticker[modelData] || 0
+                shown: Math.round(value * 100) + "%"
+                onMoved: (v, key) => root.project.setCard({ sticker: { [modelData]: v } }, key)
+            }
+        }
+    }
+}
