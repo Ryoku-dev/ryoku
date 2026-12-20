@@ -118,7 +118,7 @@ pkgs.stdenv.mkDerivation {
       -o ryogami \
       .
 
-    # ── WebKitGTK layer-shell host ─────────────────────────
+    # WebKitGTK layer-shell host
     "$root/web/build.sh" "$root/ryogami-web"
 
     cd "$root"
