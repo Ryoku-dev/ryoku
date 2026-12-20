@@ -56,6 +56,25 @@ test("Moonfang loops seamlessly, blinks, breathes and follows touches", () => {
     assert.ok(awake.flare > rest.flare && awake.dx > rest.dx);
 });
 
+test("Moonfang keeps its throat rooted and closes the mouth at the rotating hinge", () => {
+    const dragon = {};
+    vm.runInNewContext(readFileSync(new URL("Dragon.js", scenes), "utf8"), dragon);
+    for (const direction of [-1, 0, 1]) {
+        for (let frame = 0; frame <= 60; ++frame) {
+            const t = frame * Math.PI / 30;
+            const pose = dragon.pose(t, 66 * direction, 25 * direction, 1, .2, .8, frame / 60, .7, .42);
+            const nape = dragon.neckPoint(pose, 168, 150);
+            assert.equal(nape[0], 168 + pose.dx);
+            assert.equal(nape[1], 150 + pose.dy);
+            assert.deepEqual([...dragon.neckPoint(pose, 207, 262)], [207, 262]);
+            assert.deepEqual([...dragon.hinge(pose, 157, 162)], [157, 162]);
+            const [x, y] = dragon.hinge(pose, 55, 217);
+            assert.ok(Math.abs(Math.hypot(x - 157, y - 162) - Math.hypot(102, 55)) < 1e-6);
+            assert.ok(y > 212 && y < 250, "jaw clears the torches");
+        }
+    }
+});
+
 const runner = "/usr/lib/qt6/bin/qmltestrunner";
 const available = existsSync(runner) && existsSync("/usr/bin/xvfb-run")
     && existsSync("/usr/lib/qt6/qml/QtQuick3D/qmldir");

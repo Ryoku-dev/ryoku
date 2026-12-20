@@ -118,7 +118,7 @@ function pose(t, yaw, pitch, zoom, wind, amount, ripple, x, y) {
         zoom: .4 + .6 * zoom, dx: sweep*4-look*14+(x-.5)*wake*21,
         dy: breath*3.5+Math.sin(t-.68)*4+pitch*.51-urge*11,
         tilt: .043*sweep-.038*breath+urge*.085+pitch*.0015,
-        gape: .033+.047*breath+.17*urge,
+        gape: .08+.056*breath+.18*urge,
         lid: 1-blink*.985, flare: urge+.5+breath*.24 };
 }
 
@@ -144,7 +144,8 @@ function horn(c, x,y,scale, spin) {
 function fangs(c) {
     for (let i=0;i<11;i++) {
         const x = 42+i*8.6, y = 202-i*4.2;
-        const h = i === 0 ? 35 : i<3 ? 15 : i%3 === 0 ? 11 : 8;
+        const h = [36,23,15,18,14,12,20,12,13,16,9][i];
+        poly(c,ink,[x-3,y-4,x+11,y-7,x+9,y+8,x+4,y+h+2,x,y+h*.7]);
         poly(c,denim,[x-2,y-4,x+10,y-6,x+7,y+5,x+4,y+h,x+1,y+h*.64]);
         poly(c,ice,[x-1,y-4,x+7,y-5,x+4,y+h-2,x+1,y+h*.63]);
         poly(c,ivory,[x-1,y-1,x+4,y-3,x+3,y+h*.8,x+1,y+h*.63]);
@@ -152,22 +153,42 @@ function fangs(c) {
     }
 }
 
+function hinge(m, x, y) {
+    const cs=Math.cos(m.gape), sn=Math.sin(m.gape);
+    return [157+(x-157)*cs+(y-162)*sn,162-(x-157)*sn+(y-162)*cs];
+}
+
 function jaw(c, m) {
+    const chin=hinge(m,55,217), cheek=hinge(m,137,180), tongue=hinge(m,90,204);
+    poly(c,ink,[40,201,121,151,163,156,165,169,cheek[0],cheek[1],
+        tongue[0],tongue[1],chin[0],chin[1],47,216]);
+    poly(c,"#44142a",[50,201,105,173,148,161,cheek[0],cheek[1]-1,
+        tongue[0],tongue[1]-1,chin[0],chin[1]-4]);
+    poly(c,"#8d2430",[79,192,140,162,cheek[0],cheek[1]-4,108,182,96,190]);
+    glow(c,"#ff4b14",101,188,27,.16+m.wake*.76);
     c.save();
     c.translate(157,162);
     c.rotate(-m.gape);
     c.translate(-157,-162);
     poly(c,ink,[159,149,178,170,152,178,105,209,55,228,49,220,50,209,92,184,128,167]);
+    poly(c,"#963043",[53,213,79,196,100,193,130,172,140,172,111,196,64,216]);
+    poly(c,coral,[67,206,80,198,97,195,77,202]);
     for (let i=0;i<8;i++) {
-        const x=56+i*10, y=216-i*5, tip=y-9-i%3;
+        const x=56+i*10, y=216-i*5, tip=y-[15,10,12,9,11,12,8,9][i];
         poly(c,denim,[x-1,y,x+1,tip,x+6,y-3,x+10,y-5,x+10,y]);
         poly(c,ice,[x,y-1,x+1,tip,x+4,y-4]);
+        poly(c,fire,[x+1,tip,x+3,y-6,x+1,y-4]);
     }
     poly(c,denim,[53,213,94,197,135,175,159,155,173,168,146,179,105,205,59,225,51,221]);
     poly(c,ice,[56,214,86,202,112,193,143,176,154,175,103,205,57,225,52,221]);
     poly(c,pearl,[53,214,61,212,59,215,104,197,125,193,106,203,57,225,52,221]);
     poly(c,ivory,[54,218,61,215,59,219,90,209,79,215,57,224,53,221]);
     poly(c,blue,[95,205,132,185,121,193,107,201]);
+    poly(c,denim,[113,194,145,170,165,167,136,181,140,181,119,194,100,208]);
+    poly(c,slate,[98,208,138,180,160,175,143,184,150,185,136,192,125,201,125,196]);
+    poly(c,ice,[125,194,148,177,156,176,140,184]);
+    poly(c,pearl,[51,213,53,203,60,215,70,219,59,226,52,224,49,220]);
+    poly(c,honey,[49,219,51,210,52,221,64,223,57,226,51,223]);
     c.restore();
 }
 
@@ -220,6 +241,11 @@ function skull(c, m) {
     poly(c,denim,[134,161,141,161,146,165,141,164]);
     poly(c,slate,[151,162,156,155,155,161,151,168]);
     poly(c,blue,[27,206,30,209,31,223,35,232,30,230,26,218]);
+    // Old fractures catch the reflected torchlight along the cheek.
+    poly(c,denim,[54,164,52,174,56,170,58,180,55,175,51,177]);
+    poly(c,blue,[68,169,72,179,68,178,69,183,64,178,69,177]);
+    poly(c,ink,[94,133,102,127,118,116,109,125,122,124,113,131,103,130]);
+    poly(c,ice,[85,140,103,124,116,118,109,124,100,127,97,133]);
     for(let i=0;i<50;i++) {
         const x=49+noise(i)*42;
         box(c,i%3 ? blue : pearl,x,179-(x-49)*.57-11*noise(i+70),i%3===0 ? 2:1,1);
@@ -227,58 +253,122 @@ function skull(c, m) {
     for(let i=0;i<22;i++)
         box(c,i%3 ? slate : ice,116+noise(i)*34,115+noise(i+156)*13,1+i%2,1);
 
-    // Keep the iris centred in its socket as the lid closes.
-    const cx = 122-m.look*3+m.wake*(m.x/252-.5)*6, cy=149+Math.sin(m.t)*1.6;
-    glow(c,coral,cx,cy,24,(.16+m.flare*.22)*m.lid);
-    const r=8+m.flare*.6;
-    oval(c,rust,cx,cy,r+1,(r+1)*m.lid);
-    oval(c,honey,cx,cy,r,r*m.lid);
-    oval(c,fire,cx-1,cy-1,r-2,(r-2)*m.lid);
-    if (m.lid>.17) {
-        poly(c,"#90402e",[cx-2,cy-6*m.lid,cx,cy,cx-1,cy+6*m.lid,cx-3,cy]);
-        box(c,ivory,cx+2,cy-4*m.lid,2,2);
+    // A raked orbit under a projecting brow. The upper eyelid cuts across
+    // the iris as the dragon blinks, while the slit tracks the pointer.
+    const cx=122-m.look*3+m.wake*(m.x/252-.5)*6;
+    const lid = m.lid, h = (6.3 + m.flare)*lid;
+    poly(c,"#020616",[96,143,108,136,147,124,164,126,141,146,132,155,110,159,100,154]);
+    glow(c,"#ff481b",cx,149,26,(.34+.38*m.flare)*lid);
+    if (lid > .05) {
+        poly(c,"#db3216",[104,154,118,149-h,140,135,134,145+h*.55,125,149+h,113,154+h*.49]);
+        poly(c,coral,[105,154,116,151-h,137,137,131,145+h*.53,123,149+h*.86,114,154+h*.33]);
+        poly(c,"#ffcd67",[107,154,118,150-h*.83,135,138,127,149+h*.34,121,150+h*.58,112,155]);
+        poly(c,ivory,[110,154,120,149-h*.47,129,144,125,150,117,153]);
+        const cy = 149-(cx-122)*.39;
+        poly(c,"#270b15",[cx-2,cy-h,cx+1,cy-h*.8,cx+2,cy,cx+1,cy+h*.89,cx-2,cy+h*.25]);
+        box(c,fire,cx+3,cy-h*.67,2,1);
     }
-    if (m.lid<.5) thread(c,ice,1,[109,148,114,151,126,150,135,146]);
+    poly(c,ink,[94,139,118,131,155,119,137,137,119,146,102,155,93,152]);
+    poly(c,denim,[88,137,99,131,118,134,142,121,163,109,139,134,117,144,102,152,96,150]);
+    poly(c,blue,[82,139,100,131,120,134,152,117,127,136,109,144,98,143]);
+    poly(c,ice,[90,135,99,128,105,135,121,134,137,127,125,135,104,142,97,140]);
+    poly(c,pearl,[76,149,95,131,99,134,105,138,97,139,96,136]);
+    poly(c,slate,[101,155,109,158,123,157,112,162,103,163]);
+    poly(c,blue,[122,158,138,149,146,136,143,148,157,142,139,155]);
+    poly(c,ice,[137,149,151,133,145,144]);
+    if (m.lid<.35)
+        thread(c,blue,1,[103,154,114,154,130,147,136,139]);
 }
 
 function whiskers(c,m) {
+    const wind = m.wind*5;
     for (let i=0;i<3;i++) {
-        const y=Math.sin(m.t+i*1.2)*6+m.wind*7;
-        thread(c,i===1 ? blue : denim,1,[108,128,76,94-i*5,102+y,81,60+y*2,56-i*6]);
-        thread(c,i===1 ? ice : blue,1,[176,144,199,144-i*8,239+y,120,217+y*2,74-i*9]);
+        const y=Math.sin(m.t+i*1.2)*5+wind;
+        thread(c,i===1 ? blue : denim,1,[109,127,84,110-i*5,97+y,94,64+y,71-i*8]);
+        thread(c,i===1 ? ice : blue,1,[176,140,210,133-i*8,218+y,112,238+y,72-i*6]);
     }
-    // Long barbel, with a second filament that lags its motion.
-    for(let i=0; i<2; i++) {
-        const f=7*Math.sin(m.t*2-i*.7)+m.wind*12;
-        thread(c,i ? blue : ice,1,[57,181,24,184,7,153+f,18,139+f,
-            26,128+f,27,140+f,21,143+f]);
-        thread(c,i ? denim : ice,1,[85,175,123,207,191,187,194,217+f,
-            197,242+f,166,235+f,175,221+f]);
-    }
+    // A pair of trailing blades behind the jaw.
+    poly(c,ink,[140,162,165,151,181,171,212,192,177,185,195,200,163,187,147,176]);
+    poly(c,slate,[145,166,158,156,183,176,204,189,171,177,184,194,161,181]);
+    poly(c,blue,[142,166,157,159,178,176,196,186,169,176,158,172]);
+    poly(c,ice,[139,165,149,162,161,171,174,177,154,173]);
+    poly(c,denim,[155,175,173,186,184,194,167,187]);
+}
+
+// The nape follows the skull, the breast stays braced on the bank. Weight
+// each vertex by height so every plate shares the same moving silhouette.
+function neckPoint(m, x, y) {
+    const a = Math.max(0, Math.min(1, (253-y)/101));
+    const w = a*a*(3 - 2*a);
+    const swell = Math.sin(m.t*2+.4)*2.5 * Math.sin(a*Math.PI);
+    return [x + (m.dx - (y-150)*m.tilt)*w - swell,
+            y + (m.dy + (x-168)*m.tilt)*w];
 }
 
 function spine(c,m) {
-    const x = 170+m.dx, y = 141+m.dy;
-    const arc = [207,270,205,234,304+4*m.look,158,x,y];
-    thread(c,ink,37,arc);
-    thread(c,slate,32,arc);
-    thread(c,blue,25,arc);
-    thread(c,ice,15,arc);
-    thread(c,pearl,7,arc);
-    // The vertebrae follow the same cubic as the silhouette.
-    for(let i=1;i<13;i++) {
-        const u=i/13,v=1-u;
-        const px=207*v*v*v+3*205*u*v*v+3*arc[4]*u*u*v+x*u*u*u;
-        const py=270*v*v*v+3*234*u*v*v+3*158*u*u*v+y*u*u*u;
-        const angle=Math.atan2(-36*v*v-152*u*v+(y-158)*u*u,-2*v*v+2*(arc[4]-205)*u*v+(x-arc[4])*u*u);
-        c.save();
-        c.translate(px,py);
-        c.rotate(angle);
-        poly(c,slate,[-4,14,2,8,5,-15,6,-15,5,5,2,13]);
-        poly(c,denim,[-10,13,-3,14,-20,28,-16,18]);
-        poly(c,ice,[-10,13,-7,14,-18,23]);
-        poly(c,ivory,[-6,-1,1,-6,-2,0]);
-        c.restore();
+    function scale(color, pts) {
+        for (let i = 0; i < pts.length; i += 2) {
+            const p = neckPoint(m,pts[i],pts[i+1]);
+            pts[i] = p[0];
+            pts[i+1] = p[1];
+        }
+        poly(c,color,pts);
+    }
+
+    // Broad, foreshortened shoulders behind the talons.
+    poly(c,ink,[-24,177,5,198,24,217,32,241,62,254,4,272,-21,271]);
+    poly(c,slate,[-15,191,12,213,23,235,12,230,22,249,-12,260]);
+    poly(c,denim,[-9,197,12,215,16,227,5,218,8,231,-7,226]);
+    scale(ink,[144,132,183,115,213,119,238,106,232,128,269,111,259,139,289,136,
+        282,251,245,267,131,263,134,245,166,223,183,203,185,185,172,175,145,166]);
+    scale(deep,[166,132,210,126,231,120,225,137,262,123,249,145,275,142,278,244,
+        217,244,157,243,183,215,195,193,182,171]);
+    // A narrow strip of moonlight grazes the back. Overlapping dark scales
+    // break up the edge rather than crossing the throat in parallel bands.
+    scale(slate,[177,131,224,124,217,138,257,119,240,147,270,134,270,179,233,188,217,171]);
+    scale(blue,[206,136,233,117,221,138,258,118,237,144,224,146,244,129,218,142]);
+    scale(ice,[222,134,250,121,233,132,218,143]);
+    scale(denim,[227,159,265,135,251,158,233,178,255,168,236,194,219,198,231,182,231,169]);
+    scale(blue,[226,170,244,147,262,143,244,153,235,172,232,162]);
+    scale(denim,[240,188,265,168,266,192,244,215,219,225,232,209,222,210]);
+    scale(slate,[227,220,256,194,245,218,266,211,264,233,212,243,199,236]);
+    scale(ink,[158,149,218,142,227,153,215,165,229,167,213,199,220,194,214,209,
+        183,238,167,235,189,205,195,185,174,167]);
+    // Lobed throat scutes widen where the neck sweeps into the chest.
+    scale(denim,[151,161,176,158,207,170,213,182,195,178,206,194,196,211,172,239,
+        131,254,123,244,157,225,177,205,183,188,177,177]);
+    scale(blue,[148,161,171,160,199,174,188,172,198,181,205,195,188,183,181,174]);
+    scale(ice,[148,163,164,163,187,173,197,185,174,172]);
+    scale(deep,[171,175,196,182,206,198,186,190,183,183]);
+    scale(ice,[176,175,193,182,196,189,181,185]);
+    scale(blue,[183,188,197,193,203,203,195,202,180,196]);
+    scale(pearl,[182,187,191,191,195,197,180,193]);
+    scale(deep,[180,196,194,201,200,211,178,204]);
+    scale(blue,[178,197,193,204,194,209,172,204]);
+    scale(ice,[180,195,187,201,174,201]);
+    scale(slate,[170,206,185,211,194,224,166,216]);
+    scale(ice,[172,204,186,210,190,217,172,212,164,214]);
+    scale(pearl,[171,203,178,208,168,209,161,216]);
+    scale(ink,[171,214,190,224,168,218,151,221]);
+    scale(blue,[163,213,179,222,184,229,160,223,143,232]);
+    scale(ice,[160,213,172,221,157,219,143,229]);
+    scale(blue,[146,227,170,229,150,233,125,245]);
+    scale(honey,[173,203,164,213,147,226,137,231,154,216]);
+    scale(ink,[127,244,153,237,171,236,195,224,185,240,215,235,231,247,115,254]);
+    scale(slate,[159,238,202,211,223,202,202,228,224,220,214,230,184,241,198,226]);
+    scale(deep,[153,232,190,236,218,219,265,206,280,260,191,269,134,256,111,251]);
+    scale(denim,[122,244,153,231,169,232,146,240,154,242,139,250]);
+    scale(slate,[142,250,177,231,213,225,183,243,201,240,171,251]);
+    scale(blue,[130,240,143,234,157,232,137,240]);
+    scale(rust,[123,244,143,230,158,226,141,235,152,233,139,242]);
+    scale(honey,[126,241,152,224,144,233]);
+    scale(denim,[175,244,186,232,205,218,226,215,207,219,191,237,190,230]);
+    scale(blue,[186,233,201,219,216,217,203,221]);
+    scale(slate,[211,234,237,214,264,200,247,222,248,214,235,224,240,217]);
+    scale(denim,[219,230,239,212,258,207,242,214]);
+    for (let i=0; i<34; ++i) {
+        const p=neckPoint(m,222+noise(i+57)*38,152+noise(i+20)*81);
+        box(c,i%6 ? slate : blue,p[0],p[1],i%3+1,1);
     }
 }
 
