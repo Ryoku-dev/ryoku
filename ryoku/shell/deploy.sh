@@ -918,6 +918,7 @@ if command -v sudo >/dev/null 2>&1; then
     /usr/share/polkit-1/actions/dev.ryoku.apps.policy 644
   _desktop_install "$repo_root/system/policy/56-ryoku-apps.rules" \
     /usr/share/polkit-1/rules.d/56-ryoku-apps.rules 644
+  # shellcheck source=SCRIPTDIR/deploy-assets.sh
   source "$here/deploy-assets.sh"
   _deploy_asset "$package_manager" "$repo_root/ryoku/apps/npm/npmrc" /usr/share/ryoku/npmrc 644
   _deploy_assets "$package_manager" "$repo_root/ryoku/assets/brand" /usr/share/ryoku/brand
@@ -1131,6 +1132,43 @@ else
   say "skipping Hyprland compositor plugins (Hyprland headers not found)"
   piece_end skipped
 fi
+
+deploy_card_studio() {
+  local app="$repo_root/apps/card-studio" target="$HOME/.local/lib/ryoku-card-studio"
+  local launcher="$bindir/ryoku-card-studio" stamp="$state_dir/card-studio.tree" tree
+  [[ -d $app ]] && command -v node >/dev/null && command -v npm >/dev/null || return 0
+
+  piece app-card-studio "Card Studio"
+  tree=$(git -C "$repo_root" rev-parse HEAD:apps/card-studio 2>/dev/null) || tree=
+  if [[ -n $tree && -f $stamp && $(<"$stamp") == "$tree" && -x $target/electron/electron && -x $launcher ]]; then
+    piece_end skipped
+  elif [[ -n $tree ]] && (
+    cd "$app" && npm ci --prefer-offline && npm run build || exit 1
+    mkdir -p "$HOME/.local/lib" || exit 1
+    tmp=$(mktemp -d "$target.XXXXXX") || exit 1
+    trap 'rm -rf -- "$tmp"' EXIT
+    release/stage.sh "$tmp/app" || exit 1
+    if [[ -d $target ]]; then
+      mv -T "$target" "$tmp/old" || exit 1
+    fi
+    if ! mv -T "$tmp/app" "$target"; then
+      [[ ! -d $tmp/old ]] || mv -T "$tmp/old" "$target" || trap - EXIT
+      exit 1
+    fi
+    ln -sfnT "$target/bin/ryoku-card-studio" "$launcher" && printf '%s\n' "$tree" >"$stamp"
+  ); then
+    piece_end
+  else
+    # Leave the previous bundle intact. Only withdraw our own link so
+    # the shell can still open the Quickshell editor after a failed build.
+    if [[ $(readlink "$launcher") == "$target/bin/ryoku-card-studio" ]]; then
+      rm -f -- "$launcher" || true
+    fi
+    say "warning: could not install Card Studio, keeping the Quickshell editor" >&2
+    piece_end failed
+  fi
+}
+deploy_card_studio
 
 # Compile first-party Qt apps before the copy-only module and config phases.
 # Their later install loop still owns launchers, icons and Quickshell trees.
