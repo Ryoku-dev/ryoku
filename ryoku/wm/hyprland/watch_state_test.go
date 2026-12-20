@@ -88,6 +88,9 @@ func TestMonitorOutputsColourModeKeepsEdid(t *testing.T) {
 		{ID: 2, Name: "DP-2", ColorManagementPreset: "dcip3"},
 	}, true)
 	want := []string{"edid", "wide", "wide"}
+	if len(outputs) != len(want) {
+		t.Fatalf("got %d outputs, want %d", len(outputs), len(want))
+	}
 	for i, o := range outputs {
 		if o.ColorMode != want[i] {
 			t.Errorf("%s colour mode = %q, want %q", o.Name, o.ColorMode, want[i])
