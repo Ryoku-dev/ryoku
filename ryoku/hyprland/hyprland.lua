@@ -18,6 +18,12 @@ end
 
 require("modules.env")
 require("modules.quirks")
+-- The native rules keep layout and variant selection in Settings. Explicit
+-- keyboard/user rules and custom keymap files still take precedence.
+local default_rules = os.getenv("XKB_DEFAULT_RULES")
+if not default_rules or default_rules == "" or default_rules == "evdev" then
+    hl.config({ input = { kb_rules = "ryoku" } })
+end
 -- keyboard.lua is user-owned and seeded once, so an update never repairs it. a
 -- hard require made a torn one fail the whole config: emergency mode, black
 -- outputs, and a login loop no snapshot fixed, since ~/.config rides /home.

@@ -647,6 +647,9 @@ say "installed $bindir/ryoku-shell"
 # other provider already on PATH. deploy routes the config-swap pause and reload
 # below through whichever one is live.
 piece wm "compositor providers"
+for component in rules compat; do
+  install -Dm644 "$here/../xkb/$component/ryoku" "$cfg/xkb/$component/ryoku"
+done
 for p in "$here/../wm"/*/; do
   [[ -f "$p/main.go" ]] || continue
   name=${p%/}; name=${name##*/}

@@ -204,6 +204,7 @@ type Keybind struct {
 	Action  string `json:"action"`
 	Value   string `json:"value"`
 	Release bool   `json:"release,omitempty"`
+	Repeat  *bool  `json:"repeat,omitempty"`
 }
 
 // AnimCurve = a user bezier; only the two control points are stored.

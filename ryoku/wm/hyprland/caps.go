@@ -54,6 +54,7 @@ var capsManifest = []wm.Capability{
 	wm.CapOutputPower,
 	wm.CapOutputVrr,
 	wm.CapKeyboardLayoutSwitch,
+	wm.CapBindRepeat,
 	wm.CapMonitorConfig,
 	wm.CapOutputMirror,
 	wm.CapOutputHdr,

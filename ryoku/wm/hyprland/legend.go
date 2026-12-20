@@ -306,6 +306,9 @@ func customRow(i int, k Keybind) (wm.BindRow, bool) {
 // window actions; any other action produces no bind, so the row is reported with
 // a reason instead of silently doing nothing.
 func customUnhonored(k Keybind) (string, bool) {
+	if wm.ModifiersOnly(k.Keys) {
+		return "Hyprland cannot run this modifier-only release shortcut.", true
+	}
 	switch k.Action {
 	case "exec", "", "close", "fullscreen", "togglefloating":
 		return "", false

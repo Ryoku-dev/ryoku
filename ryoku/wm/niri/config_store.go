@@ -124,6 +124,7 @@ type Keybind struct {
 	Action  string `json:"action"`
 	Value   string `json:"value"`
 	Release bool   `json:"release,omitempty"`
+	Repeat  *bool  `json:"repeat,omitempty"`
 }
 
 // Windows is the neutral window-behaviour block. TameMaximizeOnOpen resets a

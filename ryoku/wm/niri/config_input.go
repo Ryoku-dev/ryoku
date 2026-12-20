@@ -23,7 +23,11 @@ func writeInput(b *strings.Builder, in Input, n Niri) {
 			fmt.Fprintf(b, "            variant %s\n", kdlStr(in.KbVariant))
 		}
 		if in.KbOptions != "" {
-			fmt.Fprintf(b, "            options %s\n", kdlStr(in.KbOptions))
+			options := in.KbOptions
+			if native, selected := splitLayoutToggle(options); selected && niriReleaseBinds() {
+				options = native
+			}
+			fmt.Fprintf(b, "            options %s\n", kdlStr(options))
 		}
 		b.WriteString("        }\n")
 	}

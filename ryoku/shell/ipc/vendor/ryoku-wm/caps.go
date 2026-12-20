@@ -146,6 +146,8 @@ const (
 	// beside one that runs as the same keys go down (push to talk). Without it
 	// every shortcut runs on the press and the choice is not offered.
 	CapReleaseBinds Capability = "releaseBinds"
+	CapBindRepeat   Capability = "bindRepeat"
+	CapCleanRelease Capability = "cleanReleaseBinds"
 )
 
 // All is every capability, so a caps payload can carry an explicit boolean for
@@ -165,7 +167,7 @@ func All() []Capability {
 		CapTiledLayout, CapStackingLayout, CapPerWorkspaceLayout, CapColumnFill, CapSessionExit, CapNightLight,
 		CapTouchpadToggle, CapPaletteBorder, CapPersistentScreenCapture,
 		CapKeyboardGrabSharesPointer, CapNestedSession, CapPointerPosition, CapHyprdrive,
-		CapReleaseBinds, CapScreenCastPixels,
+		CapReleaseBinds, CapBindRepeat, CapCleanRelease, CapScreenCastPixels,
 	}
 }
 

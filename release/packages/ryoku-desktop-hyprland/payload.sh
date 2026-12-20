@@ -21,6 +21,8 @@ install_payload() {
   # leaf scripts. A package update must move them as one config generation.
   install -d "$cfg/hypr"
   cp -a "$_repo/ryoku/hyprland/." "$cfg/hypr/"
+  install -Dm644 "$_repo/ryoku/xkb/rules/ryoku" "$cfg/xkb/rules/ryoku"
+  install -Dm644 "$_repo/ryoku/xkb/compat/ryoku" "$cfg/xkb/compat/ryoku"
 
   install -Dm644 "$_repo/ryoku/hyprland/hyprland-portals.conf" \
     "$cfg/xdg-desktop-portal/hyprland-portals.conf"

@@ -1,0 +1,4 @@
+! include evdev
+
+! option = compat
+  grp:alt_shift_toggle = +ryoku(release)
