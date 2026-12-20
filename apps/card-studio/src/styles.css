@@ -1,0 +1,203 @@
+@import "tailwindcss";
+@custom-variant dark (&:where(.dark, .dark *));
+
+/* Tailwind names for the colour roles, as Ryoni maps them (ryoni desktop/src/styles.css). */
+@theme inline {
+  --color-background: var(--paper);
+  --color-foreground: var(--ink);
+  --color-muted: var(--surface);
+  --color-muted-foreground: var(--muted);
+  --color-border: var(--line);
+  --color-input: var(--edge);
+  --color-ring: var(--focus);
+  --color-popover: var(--surface);
+  --color-card: var(--surface);
+  --color-primary: var(--action);
+  --color-primary-foreground: var(--on-action);
+  --color-accent: var(--hover);
+  --color-secondary: var(--raised);
+  --color-secondary-foreground: var(--ink);
+  --color-destructive: var(--danger-fill);
+  --color-destructive-foreground: var(--danger);
+  --color-warning: var(--warning);
+  --color-warning-foreground: var(--warning);
+  --color-warning-surface: var(--surface);
+  --font-sans: "Geologica", system-ui, sans-serif;
+  --font-mono: "Martian Mono", ui-monospace, monospace;
+}
+
+/* Lithic's faces, the same files as docs/lithic/library/go/fonts (OFL, see licenses/). */
+@font-face { font-family: "Geologica"; font-weight: 400; font-display: block; src: url("/fonts/Geologica-Regular.ttf") format("truetype"); }
+@font-face { font-family: "Geologica"; font-weight: 500; font-display: block; src: url("/fonts/Geologica-Medium.ttf") format("truetype"); }
+@font-face { font-family: "Geologica"; font-weight: 700; font-display: block; src: url("/fonts/Geologica-Bold.ttf") format("truetype"); }
+@font-face { font-family: "Martian Mono"; font-weight: 400; font-display: block; src: url("/fonts/MartianMono-Regular.ttf") format("truetype"); }
+@font-face { font-family: "Martian Mono"; font-weight: 700; font-display: block; src: url("/fonts/MartianMono-Bold.ttf") format("truetype"); }
+
+/* The app's own palette, used only until the desktop's look arrives. The surface steps follow
+   T3 Code's palette, MIT, by way of Ryoni. See licenses/t3code-MIT.txt. */
+:root {
+  font-family: "Geologica", system-ui, sans-serif;
+  --control-radius: 8px;
+  --native-panel-radius: 12px;
+  --rail-width: 64px;
+  --paper: #fcfcfd;
+  --rail: #f7f7f8;
+  --surface: #ffffff;
+  --raised: #f1f1f3;
+  --hover: #18181b0d;
+  --nav-hover: #18181b0a;
+  --selection: #18181b14;
+  --ink: #18181b;
+  --muted: #5d5d66;
+  --subtle: #71717a;
+  --line: #e4e4e8;
+  --edge: #d4d4d9;
+  --action: #2b50dd;
+  --on-action: #ffffff;
+  --focus: #2b50dd;
+  --success: #0b7a4b;
+  --danger: #b91c30;
+  --danger-fill: #c9223a;
+  --warning: #9a5b08;
+  --scrim: #18181b52;
+  color-scheme: light;
+}
+:root.dark {
+  --paper: #050506;
+  --rail: #101012;
+  --surface: #131315;
+  --raised: #1d1d20;
+  --hover: #ffffff0f;
+  --nav-hover: #ffffff0b;
+  --selection: #ffffff17;
+  --ink: #f4f4f5;
+  --muted: #a4a4ad;
+  --subtle: #85858f;
+  --line: #ffffff14;
+  --edge: #ffffff24;
+  --action: #3f66ee;
+  --on-action: #ffffff;
+  --focus: #8ca6ff;
+  --success: #45d08f;
+  --danger: #fb7d8b;
+  --danger-fill: #cf3049;
+  --warning: #f3b54a;
+  --scrim: #000000a3;
+  color-scheme: dark;
+}
+
+* { scrollbar-color: var(--edge) transparent; scrollbar-width: thin; }
+html, body, #root { height: 100%; margin: 0; }
+body { color: var(--ink); background: var(--paper); overflow: hidden; font-size: 14px; }
+button:not(:disabled) { cursor: pointer; }
+:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+
+/* The rail, after Ryoni's (ryoni desktop/src/workspace.css). */
+.app-shell { display: flex; height: 100%; min-height: 0; overflow: hidden; }
+.activity-rail {
+  display: flex; flex-direction: column; align-items: center; flex: 0 0 var(--rail-width);
+  padding: 9px 5px; gap: 6px; background: var(--rail);
+}
+.activity-rail .rail-action {
+  display: flex; flex-direction: column; justify-content: center; gap: 4px; width: 100%; height: 50px;
+  border-radius: var(--control-radius); color: var(--muted); font-size: 10px; font-weight: 500; line-height: 1;
+  transition: background-color 100ms, color 100ms;
+}
+.activity-rail .rail-action svg { width: 20px; height: 20px; }
+.activity-rail .rail-action:hover { background: var(--nav-hover); color: var(--ink); }
+.activity-rail .rail-action:active { scale: 1; }
+.activity-rail .rail-action[aria-current="page"] { background: var(--selection); color: var(--ink); }
+.activity-rail .rail-end { margin-top: auto; }
+.section { flex: 1; min-width: 0; overflow: auto; }
+
+.placeholder { display: flex; flex-direction: column; gap: 16px; max-width: 720px; padding: 32px 40px; }
+.placeholder h1 { margin: 0; font-size: 24px; font-weight: 700; }
+.placeholder p { margin: 0; color: var(--muted); }
+.placeholder-row { display: flex; align-items: center; gap: 8px; color: var(--muted); }
+.placeholder-field { display: flex; flex-direction: column; gap: 6px; color: var(--muted); }
+.placeholder-field input {
+  height: 36px; padding: 0 10px; border: 1px solid var(--edge); border-radius: var(--control-radius);
+  background: var(--surface); color: var(--ink); font: inherit;
+}
+.design-list { display: flex; flex-direction: column; gap: 2px; margin: 0; padding: 0; list-style: none; }
+.design-row {
+  display: grid; grid-template-columns: 40px 1fr auto; align-items: center; gap: 12px; width: 100%; padding: 6px 8px;
+  border: 0; border-radius: var(--control-radius); background: none; color: var(--ink); font: inherit; text-align: start;
+}
+.design-row:hover { background: var(--nav-hover); }
+.design-row :is(img, .design-thumb) { width: 40px; height: 56px; border-radius: calc(var(--control-radius) / 2); background: var(--raised); object-fit: cover; }
+.design-row time { color: var(--subtle); font-size: 12px; }
+
+.toasts { position: fixed; inset: auto 16px 16px auto; z-index: 150; display: flex; flex-direction: column; gap: 8px; max-width: min(420px, calc(100vw - 32px)); }
+.toast {
+  display: flex; align-items: center; gap: 10px; padding: 10px 10px 10px 14px; border: 1px solid var(--line);
+  border-radius: var(--control-radius); background: var(--raised); color: var(--ink); box-shadow: 0 4px 16px var(--scrim);
+}
+.toast[data-error] { color: var(--danger); }
+.toast span { flex: 1; }
+.toast button { display: grid; place-items: center; padding: 4px; border: 0; border-radius: var(--control-radius); background: none; color: inherit; }
+.toast button:hover { background: var(--hover); }
+
+.dialog-backdrop { position: fixed; inset: 0; z-index: 140; background: var(--scrim); }
+.dialog-popup {
+  position: fixed; top: 50%; left: 50%; z-index: 141; translate: -50% -50%; display: flex; flex-direction: column; gap: 10px;
+  width: min(440px, calc(100vw - 32px)); padding: 20px; border: 1px solid var(--line); border-radius: var(--native-panel-radius);
+  background: var(--surface); color: var(--ink);
+}
+.dialog-title { margin: 0; font-size: 16px; font-weight: 700; }
+.dialog-body { margin: 0; color: var(--muted); }
+.dialog-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; margin-top: 8px; }
+
+.harness { display: block; }
+
+/* The desktop's style, as Ryoni wears it (ryoni desktop/src/ryoku-native.css, the parts these
+   pieces use). Every corner and paint comes from the exporter's --lithic-* tokens. */
+:root[data-ryoku-reduced-motion] *, :root[data-ryoku-reduced-motion] *::before, :root[data-ryoku-reduced-motion] *::after {
+  animation-duration: .01ms !important;
+  transition-duration: .01ms !important;
+  scroll-behavior: auto !important;
+}
+/* Lithic cuts its corners; pictures of a card stay as they are. */
+:root[data-ryoku-look="lithic"] *:not(img, canvas) { corner-shape: bevel; }
+:root[data-ryoku-look] {
+  --state-hover: color-mix(in srgb, currentColor var(--lithic-alpha-hover-ink), transparent);
+  --state-press: color-mix(in srgb, currentColor var(--lithic-alpha-press-row), transparent);
+  & [data-slot="button"] {
+    --corner: min(var(--lithic-corner-button), 20px);
+    border-radius: var(--corner);
+    box-shadow: none;
+    transition: border-radius var(--lithic-motion-press) var(--lithic-motion-curve-tint),
+      background-color var(--lithic-motion-hover-out) var(--lithic-motion-curve-tint),
+      color var(--lithic-motion-hover-out) var(--lithic-motion-curve-tint);
+    &::before { display: none; }
+    &:active:not([aria-haspopup]) { scale: 1; --corner: var(--lithic-corner-button-press); }
+    &:hover { background-image: linear-gradient(var(--state-hover) 0 0); }
+    &:active { background-image: linear-gradient(var(--state-press) 0 0); }
+    &[data-variant="outline"] {
+      background-color: var(--lithic-paint-button-line);
+      border-color: var(--lithic-paint-button-line-stroke);
+      color: var(--lithic-paint-button-line-ink);
+    }
+  }
+  & :is([data-slot="button"], .rail-action, .design-row):focus-visible {
+    outline: var(--lithic-size-focus-ring-width) solid var(--lithic-paint-focus);
+    outline-offset: var(--lithic-size-focus-ring-gap);
+    box-shadow: none;
+  }
+  & .rail-action {
+    border-radius: min(var(--lithic-corner-rail-item), 16px);
+    &:hover { background: linear-gradient(var(--state-hover) 0 0); }
+    &[aria-current="page"] { background: var(--lithic-paint-rail-on); color: var(--lithic-paint-rail-on-ink); }
+  }
+  & .design-row { border-radius: min(var(--lithic-corner-nav), 23px); }
+  & .placeholder-field input {
+    border-color: var(--lithic-paint-field-stroke);
+    border-radius: max(var(--lithic-corner-field), var(--control-radius));
+    background: var(--lithic-paint-field);
+    &:focus { border-color: var(--lithic-paint-field-focus); }
+  }
+  & .dialog-popup { border-radius: var(--lithic-corner-dialog); border-color: var(--lithic-paint-dialog-stroke); background: var(--lithic-paint-dialog); }
+}
+:root[data-ryoku-look="material"] :is([data-slot="button"], .rail-action):is(:focus-visible, :active) {
+  background-image: linear-gradient(var(--state-press) 0 0);
+}

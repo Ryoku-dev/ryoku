@@ -1,0 +1,95 @@
+// The window: the rail of places, the section it shows, toasts and questions. It follows deep
+// links (studio:app:open), outside edits (studio:project:changed) and quitting (studio:app:quit).
+import { CardsIcon } from "@phosphor-icons/react";
+import { useEffect } from "react";
+import { sectionFor, sections } from "../sections/registry.ts";
+import * as core from "../shared/api/core.ts";
+import { listen } from "../shared/bridge.ts";
+import { checkSchema } from "../shared/limits.ts";
+import { store } from "../store/index.ts";
+import { Button } from "../ui/button";
+import { TooltipProvider } from "../ui/tooltip";
+import { ask, DialogHost } from "./dialogs.tsx";
+import { followLook } from "./look.ts";
+import { navigate, useRoute } from "./router.ts";
+import { toast, Toasts } from "./toasts.tsx";
+
+declare global {
+  // scripts/shot.mjs waits for one of these
+  interface Window { __harnessReady?: boolean; __harnessError?: string; __harnessInfo?: unknown }
+}
+
+const fail = (error: Error) => toast(error.message, { error: true });
+
+function go({ section, project }: core.Target) {
+  navigate(section);
+  if (project) store.open(project).then(ok => { if (!ok) toast("The open design could not be saved, so it stays open."); }, fail);
+}
+
+// Quit waits for the design to reach the disk; when it cannot, the person chooses.
+async function quit() {
+  let saved = await store.flush();
+  if (!saved && !store.snapshot().error) saved = await store.flush();
+  while (!saved) {
+    const choice = await ask({
+      title: "Your latest changes are not saved",
+      body: store.snapshot().error ?? undefined,
+      actions: ["Try again", "Quit without saving", "Keep open"],
+    });
+    if (choice === 0) saved = await store.flush();
+    else if (choice === 1) break;
+    else return core.quitReady(false);
+  }
+  return core.quitReady(true);
+}
+
+export function Shell() {
+  const route = useRoute();
+  useEffect(() => {
+    const stops: (() => void)[] = [];
+    void (async () => {
+      stops.push(await followLook());
+      stops.push(listen<core.Target>("studio:app:open", go));
+      stops.push(listen<{ id: string; md5: string }>("studio:project:changed", ({ id, md5 }) => {
+        if (id === store.snapshot().id) store.outside(md5).catch(fail);
+      }));
+      stops.push(listen("studio:app:quit", () => void quit().catch(fail)));
+      const first = await core.ready();
+      go({ ...first, section: first.section || "create" });
+      core.schema().then(schema => {
+        const problems = checkSchema(schema);
+        if (problems.length) toast(`This ryoku-hub does not match Card Studio (${problems[0]}). Run ryoku update.`, { error: true });
+      }, fail);
+      // every face now, so no text waits invisible for its font (font-display: block)
+      await Promise.all(Array.from(document.fonts, face => face.load().catch(() => undefined)));
+      requestAnimationFrame(() => requestAnimationFrame(() => { window.__harnessReady = true; }));
+    })().catch(error => {
+      window.__harnessError = String(error?.message ?? error);
+      fail(error);
+    });
+    return () => { for (const stop of stops) stop(); };
+  }, []);
+
+  const current = route ? sectionFor(route) : null;
+  return <TooltipProvider delay={400}>
+    <div className="app-shell">
+      <nav className="activity-rail" aria-label="Places">
+        {sections.filter(section => section.order >= 0).map(section => (
+          <Button key={section.id} className="rail-action" variant="ghost-muted" size="icon" title={section.title}
+            tooltipSide="right" aria-current={current?.id === section.id ? "page" : undefined} onClick={() => navigate(section.id)}>
+            <section.icon weight="fill" />
+            <span>{section.title}</span>
+          </Button>
+        ))}
+        <Button className="rail-action rail-end" variant="ghost-muted" size="icon" title="Classic card" tooltipSide="right"
+          onClick={() => core.openClassic("picture").catch(fail)}>
+          <CardsIcon weight="fill" />
+          <span>Classic</span>
+        </Button>
+      </nav>
+      <main className="section">{current && <current.Component />}</main>
+    </div>
+    <Toasts />
+    <DialogHost />
+  </TooltipProvider>;
+}

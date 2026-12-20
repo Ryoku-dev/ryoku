@@ -1,0 +1,38 @@
+.app-tooltip-positioner { z-index: 145; max-width: var(--available-width); }
+.app-tooltip {
+  --tooltip-paper: color-mix(in srgb, var(--ink) 93%, var(--surface));
+  --tooltip-ink: var(--paper);
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  max-width: min(270px, var(--available-width));
+  padding: 4px 7px;
+  border: 1px solid color-mix(in srgb, var(--tooltip-ink) 14%, var(--tooltip-paper));
+  border-radius: var(--control-radius);
+  background: var(--tooltip-paper);
+  color: var(--tooltip-ink);
+  box-shadow: 0 2px 7px color-mix(in srgb, var(--scrim) 65%, transparent);
+  font-size: 11px;
+  font-weight: 500;
+  line-height: 1.36;
+  overflow-wrap: anywhere;
+  transition: opacity 95ms ease;
+}
+.dark .app-tooltip {
+  --tooltip-paper: color-mix(in srgb, var(--raised) 82%, var(--ink));
+  --tooltip-ink: var(--ink);
+}
+.app-tooltip[data-starting-style], .app-tooltip[data-ending-style] { opacity: 0; }
+.app-tooltip[data-instant] { transition: none; }
+.app-tooltip kbd {
+  flex: none;
+  padding: 0 3px;
+  border: 1px solid color-mix(in srgb, var(--tooltip-ink) 19%, var(--tooltip-paper));
+  border-radius: max(2px, calc(var(--control-radius) - 2px));
+  color: color-mix(in srgb, var(--tooltip-ink) 80%, var(--tooltip-paper));
+  font-size: 10px;
+  white-space: nowrap;
+}
+@media (prefers-reduced-motion: reduce) {
+  .app-tooltip { transition: none; }
+}
