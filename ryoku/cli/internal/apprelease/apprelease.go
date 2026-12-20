@@ -48,6 +48,10 @@ var (
 		Name: "ryomanager", DisplayName: "RyoManager", Repo: "ryoku-dev/ryomanager",
 		Binary: "/usr/bin/ryomanager",
 	}
+	Hikari = App{
+		Name: "hikari", DisplayName: "Hikari", Repo: "ryoku-dev/hikari",
+		Binary: "/usr/bin/hikari-ui",
+	}
 )
 
 // CurrentLine follows the configured package channel or the deployed checkout.
@@ -112,6 +116,10 @@ func (a App) validate() error {
 		return nil
 	case a.Name == "ryomanager" && a.DisplayName == "RyoManager" &&
 		a.Repo == "ryoku-dev/ryomanager" && a.Epoch == "" && a.Binary == "/usr/bin/ryomanager" &&
+		a.LegacyOwner == "":
+		return nil
+	case a.Name == "hikari" && a.DisplayName == "Hikari" &&
+		a.Repo == "ryoku-dev/hikari" && a.Epoch == "" && a.Binary == "/usr/bin/hikari-ui" &&
 		a.LegacyOwner == "":
 		return nil
 	default:

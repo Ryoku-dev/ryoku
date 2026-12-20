@@ -73,6 +73,14 @@ var catalogue = [...]App{
 		StopUnits: []string{"ryoni-runtime.service"},
 	},
 	{
+		ID: "hikari", Name: "Hikari", Package: "hikari",
+		Summary:   "The game launcher for Steam, Epic, GOG, Amazon, Heroic and more, plus mods.",
+		DesktopID: "hikari.desktop", Homepage: "https://github.com/Ryoku-dev/hikari",
+		Release:    &apprelease.Hikari,
+		StopUnits:  []string{"hikarid.service"},
+		StartUnits: []string{"hikarid.service"},
+	},
+	{
 		ID: "ryofiles", Name: "Ryofiles (experimental)", Package: "ryofiles",
 		Summary:   "A file manager in your Ryoku style. It is at an early stage and has not had a security review, so keep backups.",
 		DesktopID: "ryofiles.desktop", Homepage: "https://github.com/Ryoku-dev/ryofiles",

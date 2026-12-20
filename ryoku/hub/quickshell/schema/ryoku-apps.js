@@ -11,8 +11,8 @@ var sections = [
 // template rows feed search only; the page draws the apps itself
 var rows = [
     { id: "installed-ryoku-apps", section: "installed", label: "Installed Ryoku apps", template: true,
-      detail: "Ryotunes, Ryoport, Ryoni, Ryofiles and Prowl",
-      keywords: ["ryotunes", "ryoport", "ryoni", "ryofiles", "file manager", "prowl", "bots", "agents", "automation", "music", "own apps"] },
+      detail: "Ryotunes, Ryoport, Ryoni, Hikari, Ryofiles and Prowl",
+      keywords: ["ryotunes", "ryoport", "ryoni", "hikari", "ryofiles", "file manager", "prowl", "bots", "agents", "automation", "music", "games", "game launcher", "steam", "epic", "gog", "heroic", "mods", "own apps"] },
     { id: "update-ryoku-app", section: "installed", label: "Update a Ryoku app", template: true,
       detail: "When a newer version is ready",
       keywords: ["upgrade", "new version", "preview", "prerelease"] },
@@ -24,7 +24,7 @@ var rows = [
       keywords: ["disable", "deactivate", "off", "hide", "stop updating", "ryomanager"] },
     { id: "install-ryoku-app", section: "available", label: "Install a Ryoku app", template: true,
       detail: "The ones this computer does not have yet",
-      keywords: ["add", "get", "download", "ryotunes", "ryoport", "ryoni", "ryofiles", "file manager", "prowl", "code search"] }
+      keywords: ["add", "get", "download", "ryotunes", "ryoport", "ryoni", "hikari", "ryofiles", "file manager", "prowl", "code search", "games", "game launcher", "steam", "epic", "gog", "heroic", "mods"] }
 ];
 
 var related = ["oni-helper", "installed-apps", "default-apps", "updates"];

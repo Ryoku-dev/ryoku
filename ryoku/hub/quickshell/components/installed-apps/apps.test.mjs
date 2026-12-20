@@ -185,7 +185,7 @@ test("an install count needs explicit absence and a known optional Ryoku app", (
     const read = row => A.parseRyoku(JSON.stringify({ apps: [row] }))[0];
     for (const [id, key] of Object.entries({
         ryotunes: "apps/ryotunes", ryoport: "apps/ryoport", ryoni: "apps/ryoni",
-        ryofiles: "apps/ryofiles", prowl: "tools/prowl-engine", "oni-helper": "apps/oni-helper",
+        hikari: "apps/hikari", ryofiles: "apps/ryofiles", prowl: "tools/prowl-engine", "oni-helper": "apps/oni-helper",
         ryomanager: "apps/ryomanager", ryostore: "apps/ryostore-app"
     })) {
         const absent = read({ id, installed: false });
@@ -269,4 +269,48 @@ test("each Ryoku app reads its on, off or removed choice and who uses it", () =>
         assert.deepEqual(plain(A.ryokuCommand(verb, "ryofiles")),
             ["pkexec", "ryoku-host", "apps", "--stdin-cancel", "ryoku", verb, "ryofiles"]);
     assert.deepEqual(["on", "off", "install", "update", "remove"].filter(A.appliesChoice), ["on", "off", "install"]);
+});
+
+test("a checkout install turns off and on through the root helper like any other install", () => {
+    // The package verbs still take the account checkout path; on and off are a
+    // recorded choice the root helper writes regardless of where the app came from.
+    for (const verb of ["on", "off"])
+        assert.deepEqual(plain(A.ryokuCommand(verb, "ryoport", true)),
+            ["pkexec", "ryoku-host", "apps", "--stdin-cancel", "ryoku", verb, "ryoport"]);
+    for (const verb of ["install", "update", "remove"])
+        assert.deepEqual(plain(A.ryokuCommand(verb, "ryoport", true)),
+            ["ryoku", "apps", "checkout", "--stdin-cancel", verb, "ryoport"]);
+});
+
+test("Hikari reads as an optional Ryoku app on the release lane", () => {
+    const [app] = A.parseRyoku(JSON.stringify({ schema: 1, apps: [{
+        id: "hikari", name: "Hikari", package: "hikari", desktop_id: "hikari.desktop",
+        installed: false, removable: true, builtin: false, can_turn_off: true,
+        lane: "apprelease", channel: "prerelease"
+    }] }));
+    assert.equal(app.id, "hikari");
+    assert.equal(app.desktopId, "hikari");
+    assert.equal(app.removable, true);
+    assert.equal(app.canTurnOff, true);
+    assert.equal(app.builtin, false);
+    assert.equal(A.newInstallKey(app, "install"), "apps/hikari");
+    assert.deepEqual(plain(A.ryokuCommand("install", "hikari")),
+        ["pkexec", "ryoku-host", "apps", "--stdin-cancel", "ryoku", "install", "hikari"]);
+});
+
+test("the row shows Turn off for every app the catalogue allows, a checkout included", () => {
+    const row = fs.readFileSync(new URL("RyokuAppRow.qml", import.meta.url), "utf8");
+    const visibleOf = marker => {
+        const idx = row.indexOf(marker);
+        assert.notEqual(idx, -1, "missing control: " + marker);
+        const start = row.lastIndexOf("Plaque {", idx);
+        const line = row.slice(start, idx).split("\n").find(l => l.trim().startsWith("visible:"));
+        assert.ok(line, "no visible binding for " + marker);
+        return line.trim();
+    };
+    const off = visibleOf('I18n.tr("Turn off")');
+    assert.ok(off.includes("item.app.canTurnOff"), "Turn off follows canTurnOff: " + off);
+    assert.ok(!off.includes("checkout"), "Turn off must show for a checkout install too: " + off);
+    assert.equal(visibleOf('text: I18n.tr("Remove")'), "visible: item.app.installed && item.app.removable");
+    assert.equal(visibleOf('text: I18n.tr("Install")'), "visible: !item.app.installed");
 });

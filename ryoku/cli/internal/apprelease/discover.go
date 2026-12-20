@@ -76,7 +76,7 @@ func validTag(app App, tag string) bool {
 }
 
 func validPkgrel(app App, pkgrel string) bool {
-	if app.Name == Ryoport.Name || app.Name == RyoManager.Name {
+	if app.Name == Ryoport.Name || app.Name == RyoManager.Name || app.Name == Hikari.Name {
 		return pkgrel == "1"
 	}
 	return pkgRelRe.MatchString(pkgrel)
