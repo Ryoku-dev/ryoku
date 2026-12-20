@@ -580,8 +580,8 @@ Item {
                 }
             }
 
-            // the system card in the figure's place, when Home shows the card; it turns toward
-            // the pointer and its foil slides, as on the studio's preview
+            // A free canvas has its own camera and foil. Keep its frame steady
+            // so dragging the scene never moves the surface under the pointer.
             Item {
                 id: homeCard
                 visible: root.cardView
@@ -597,19 +597,35 @@ Item {
                 x: !root.roomy ? Math.round((plate.width - width) / 2)
                     : Math.round((root.heroLeft ? root.gutter : column.x + column.width + LithicTokens.space.s5) + (homeCard.room - width) / 2)
                 y: root.roomy ? Math.round(homeCard.crown + (homeCard.maxHeight - height) / 2) : homeCard.crown
+                readonly property bool framed: !!cardLoader.item?.sticker
                 transform: [
-                    Rotation { origin.x: homeCard.width / 2; origin.y: homeCard.height / 2; axis { x: 0; y: 1; z: 0 } angle: root.tiltX * 9 },
-                    Rotation { origin.x: homeCard.width / 2; origin.y: homeCard.height / 2; axis { x: 1; y: 0; z: 0 } angle: -root.tiltY * 6 }
+                    Rotation { origin.x: homeCard.width / 2; origin.y: homeCard.height / 2; axis { x: 0; y: 1; z: 0 } angle: homeCard.framed ? 0 : root.tiltX * 9 },
+                    Rotation { origin.x: homeCard.width / 2; origin.y: homeCard.height / 2; axis { x: 1; y: 0; z: 0 } angle: homeCard.framed ? 0 : -root.tiltY * 6 }
                 ]
-                Loader {
-                    id: cardLoader
-                    active: root.cardView
-                    sourceComponent: TradingCard {
-                        transformOrigin: Item.TopLeft
-                        scale: homeCard.scaleTo
-                        foil: Qt.vector2d(root.tiltX, root.tiltY)
-                        live: Ambient.on && (root.pointed || root.shown && !root.preview && sceneActive)
+                CutClip {
+                    anchors.fill: parent
+                    cut: homeCard.framed ? rim.cut * Lithic.scaleOf(rim) : 0
+                    behind: root.preview ? Lithic.ground : Tone.pane
+                    Loader {
+                        id: cardLoader
+                        active: root.cardView
+                        sourceComponent: TradingCard {
+                            transformOrigin: Item.TopLeft
+                            scale: homeCard.scaleTo
+                            foil: Qt.vector2d(root.tiltX, root.tiltY)
+                            // Input starts on the first press, even if the ambient clock is stopped.
+                            sceneInteractive: root.shown && !root.preview
+                            live: Ambient.on && (root.pointed || root.shown && !root.preview && sceneActive)
+                        }
                     }
+                }
+                CutRect {
+                    id: rim
+                    visible: homeCard.framed
+                    anchors.fill: parent
+                    part: "card"
+                    strokeWidth: Lithic.style.size.hairline
+                    strokeColor: Lithic.mix(Lithic.edge, Lithic.gold, 0.45)
                 }
             }
 

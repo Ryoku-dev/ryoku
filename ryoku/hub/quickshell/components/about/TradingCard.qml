@@ -72,6 +72,7 @@ Item {
         }
         return true;
     }
+    property bool sceneInteractive: card.live || !!card.liveHost?.playing
     property bool scenePaused: false
     readonly property var portableScene: card.sharedPrint && card.sceneFocused && card.traded.scene ? card.traded.scene : null
     readonly property var sticker: card.portableScene ? card.portableScene.sticker
@@ -939,7 +940,7 @@ Item {
                 source: active ? Qt.resolvedUrl("scenes/SceneView.qml") : ""
                 Binding { target: world.item; property: "settings"; value: card.sceneSettings; when: !!world.item }
                 Binding { target: world.item; property: "playing"; value: card.scenePlaying; when: !!world.item }
-                Binding { target: world.item; property: "interactive"; value: !card.reverse && !card.scenePaused && (card.live || !!card.liveHost?.playing); when: !!world.item }
+                Binding { target: world.item; property: "interactive"; value: !card.reverse && !card.scenePaused && card.sceneInteractive; when: !!world.item }
                 Binding { target: world.item; property: "time"; value: card.sceneClock; when: !!world.item }
                 Binding { target: world.item; property: "reducedMotion"; value: Lithic.reduceMotion; when: !!world.item }
             }

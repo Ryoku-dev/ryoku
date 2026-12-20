@@ -59,6 +59,7 @@ Item {
             MouseArea {
                 id: pointer
                 anchors.fill: parent
+                preventStealing: true
                 cursorShape: pressed ? Qt.ClosedHandCursor : Qt.OpenHandCursor
                 property var original
                 property point start

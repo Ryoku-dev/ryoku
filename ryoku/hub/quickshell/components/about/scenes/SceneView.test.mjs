@@ -61,13 +61,22 @@ Item {
     property bool software: false
     property var result: null
     width: 630; height: 880
-    Scenes.SceneView {
-        id: card
+    // Like Hub Home, start with room to scroll in both directions.
+    Flickable {
+        id: page
         anchors.fill: parent
-        interactive: true
-        time: .35
-        onMeshEdited: points => { result = points; }
-        settings: ({ preset: "garden", wind: .4, amount: .75 })
+        contentHeight: height + 400
+        contentY: 200
+        boundsBehavior: Flickable.StopAtBounds
+        Scenes.SceneView {
+            id: card
+            y: 200
+            width: page.width; height: page.height
+            interactive: true
+            time: .35
+            onMeshEdited: points => { result = points; }
+            settings: ({ preset: "garden", wind: .4, amount: .75 })
+        }
     }
     TestCase {
         name: "RyokuScene"
@@ -84,6 +93,13 @@ Item {
                 compare(card.preset, "pond");
                 return;
             }
+            card.settings = { preset: "pond" };
+            waitForRendering(card);
+            mouseDrag(card, 315, 320, 0, 160);
+            verify(card.lift > 14, "a long downward drag tilts the camera");
+            compare(page.contentY, 200, "the card keeps the drag");
+            verify(!page.moving);
+            card.settings = { preset: "garden", wind: .4, amount: .75 };
             waitForPolish(card);
             mousePress(card, 187, 347);
             verify(card.grabbed >= 0);
@@ -115,6 +131,7 @@ Item {
             compare(card.lift, 0);
             waitForRendering(card);
             mouseDrag(card, 95, 123, 53, 46);
+            compare(page.contentY, 200, "the mesh keeps the drag");
             verify(result !== null);
             verify(result[0].x > .2 && result[0].toX > .44);
             compare(result[2].color, "#16ded2");
@@ -129,7 +146,7 @@ Item {
                 card.settings = { preset, amount: .8, night: true };
                 tryCompare(card, "ready", true);
                 waitForRendering(card);
-                const snap = grabImage(card);
+                const snap = grabImage(page);
                 verify(snap.red(280,310) > 1);
                 if (preset === "pond") {
                     mouseClick(card, 219, 640);
@@ -138,17 +155,20 @@ Item {
             }
             card.settings = { preset:"cloud", cloud:"gICA////" };
             waitForRendering(card);
-            const cloud = grabImage(card);
+            const cloud = grabImage(page);
             verify(cloud.green(315,440)>120);
             card.time = 1.5;
             for (const preset of card.worlds) {
                 card.settings = { preset, wind:-1, amount:.8, cloud:"gICA////" };
                 waitForRendering(card);
-                const west = grabImage(card);
+                const west = grabImage(page);
                 card.settings = Object.assign({},card.settings,{wind:1});
                 waitForRendering(card);
-                verify(!west.equals(grabImage(card)), "wind must affect " + preset);
+                verify(!west.equals(grabImage(page)), "wind must affect " + preset);
             }
+            card.interactive = false;
+            mouseDrag(card, 315, 320, 0, 160);
+            verify(page.contentY < 200, "a passive card still lets Home scroll");
         }
     }
 }

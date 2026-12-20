@@ -195,6 +195,10 @@ ShellRoot {
                 const width = sizes[sizeIndex - 1];
                 const card = find(studio, it => "scaleTo" in it && "crown" in it);
                 check(card && card.visible && card.width > 0 && card.x >= 0 && card.x + card.width <= width + 1, "card bounds at " + width);
+                const world = find(card, it => "pan" in it && "tap" in it);
+                const rim = find(card, it => it.part === "card" && it.visible && it.strokeWidth > 0);
+                check(world && world.preset === "pond" && world.interactive, "Home accepts scene input before ambient playback at " + width);
+                check(rim && rim.width === card.width && rim.height === card.height, "Home fits the frame to the scene at " + width);
                 check(toggle.x >= 0, "toggle bounds at " + width);
             }
             if (sizeIndex < sizes.length) {

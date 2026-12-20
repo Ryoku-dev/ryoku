@@ -22,6 +22,12 @@ done
 printf '%s\n' '{"heroSide":"left","homeView":"card","blocks":{"telemetry":false},"keep":"fixture"}' >"$work/config/ryoku/profile.json"
 
 for reopen in 0 1; do
+    if [[ $reopen == 1 ]]; then
+        studio="$work/data/ryoku/card-studio"
+        mkdir -p "$studio/projects/0123456789ab"
+        cp "$work/hub/studio/templates/pond.json" "$studio/projects/0123456789ab/project.json"
+        printf '%s\n' '{"project":"0123456789ab"}' >"$studio/worn.json"
+    fi
     env -u HYPRLAND_INSTANCE_SIGNATURE -u NIRI_SOCKET -u WAYLAND_DISPLAY -u DISPLAY \
         PATH="$work/bin:$PATH" HOME="$work/home" XDG_RUNTIME_DIR="$work/run" \
         XDG_CONFIG_HOME="$work/config" XDG_STATE_HOME="$work/state" XDG_DATA_HOME="$work/data" \

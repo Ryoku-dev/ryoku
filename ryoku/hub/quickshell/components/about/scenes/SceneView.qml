@@ -123,6 +123,7 @@ Item {
     MouseArea {
         anchors.fill: parent
         enabled: root.interactive && !root.fallback
+        preventStealing: true
         cursorShape: pressed ? Qt.ClosedHandCursor : Qt.OpenHandCursor
         property point origin
         property bool branchDrag: false

@@ -5,6 +5,7 @@ singleton LithicStyles 1.0 LithicStyles.qml
 Blade 1.0 Blade.qml
 ChiselColorBehavior 1.0 ChiselColorBehavior.qml
 ChiselNumberBehavior 1.0 ChiselNumberBehavior.qml
+CutClip 1.0 CutClip.qml
 CutRect 1.0 CutRect.qml
 DesignScope 1.0 DesignScope.qml
 Flake 1.0 Flake.qml
@@ -16,7 +17,6 @@ Notch 1.0 Notch.qml
 SpatialShape 1.0 SpatialShape.qml
 Spatial 1.0 spatial.js
 internal ColorSwatch ColorSwatch.qml
-internal CutClip CutClip.qml
 internal FieldSurface FieldSurface.qml
 internal PlaqueRecipe PlaqueRecipe.qml
 internal RevealBand RevealBand.qml
