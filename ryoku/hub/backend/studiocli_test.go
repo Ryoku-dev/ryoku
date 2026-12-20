@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 )
@@ -164,6 +165,17 @@ func TestStudioGuideHasEveryTopic(t *testing.T) {
 		}
 	}
 	schema := studioSchema().(map[string]any)
+	caps, _ := schema["capabilities"].([]string)
+	for _, name := range []string{"save-base", "save-copy", "save-copy-missing", "import-file-only", "render-base", "render-copy", "pack-lease", "depth-patch", "cloud-patch"} {
+		if !slices.Contains(caps, name) {
+			t.Errorf("missing capability %s", name)
+		}
+	}
+	for _, line := range strings.Split(studioSay(t, "guide", "agent"), "\\n") {
+		if strings.Contains(line, "studio render ") && !strings.Contains(line, "--plane") {
+			t.Errorf("agent instructed to render a whole card: %s", line)
+		}
+	}
 	if len(schema["planes"].(map[string]any)) != len(studioPlaneSizes) {
 		t.Error("the schema misses a plane")
 	}

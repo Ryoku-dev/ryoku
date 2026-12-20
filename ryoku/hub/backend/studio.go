@@ -1249,7 +1249,7 @@ func runStudio(args []string) error {
 	if err != nil {
 		answer := map[string]string{"error": err.Error()}
 		if disk, ok := err.(studioConflict); ok {
-			answer["md5"] = string(disk)
+			answer["md5"] = disk.md5
 		}
 		_ = enc.Encode(answer)
 		return err

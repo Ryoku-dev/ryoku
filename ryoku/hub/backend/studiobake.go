@@ -186,7 +186,7 @@ func studioBakeFrames(ctx context.Context, dir, framesDir, base string, p studio
 		studioTooMuchMotion(&result, heaviest)
 		return result, nil
 	}
-	baked, err := studioBakePlanes(framesDir, req)
+	baked, err := studioBakePlanes(ctx, framesDir, req)
 	if err != nil {
 		return result, err
 	}
@@ -316,13 +316,13 @@ func studioPackSpec(p studioProject, baked map[string]studioBaked) designSpec {
 
 // studioBakePlanes encodes every requested plane, each on its own: img2webp works one frame at
 // a time, so planes are what run side by side
-func studioBakePlanes(framesDir string, req studioBakeRequest) (map[string]studioBaked, error) {
+func studioBakePlanes(parent context.Context, framesDir string, req studioBakeRequest) (map[string]studioBaked, error) {
 	scratch, err := os.MkdirTemp("", "ryoku-studio-bake-")
 	if err != nil {
 		return nil, err
 	}
 	defer os.RemoveAll(scratch)
-	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Minute)
+	ctx, cancel := context.WithTimeout(parent, 5*time.Minute)
 	defer cancel()
 	var mu sync.Mutex
 	var wg sync.WaitGroup
@@ -470,6 +470,8 @@ func studioSegmentDistance(px, py float64, a, b [2]float64) float64 {
 	return math.Hypot(px-a[0]-t*dx, py-a[1]-t*dy)
 }
 
+var studioExchange = unix.Renameat2
+
 // studioInstallPack replaces pack/ whole: the new pack is laid beside it and swapped in
 func studioInstallPack(d designPack) error {
 	tmp, err := os.MkdirTemp(filepath.Dir(d.root), ".pack-")
@@ -483,7 +485,13 @@ func studioInstallPack(d designPack) error {
 		}
 	}
 	// A cancellation must leave either the old pack or the complete new one.
-	err = unix.Renameat2(unix.AT_FDCWD, tmp, unix.AT_FDCWD, d.root, unix.RENAME_EXCHANGE)
+	err = studioExchange(unix.AT_FDCWD, tmp, unix.AT_FDCWD, d.root, unix.RENAME_EXCHANGE)
+	if err == unix.EINVAL || err == unix.ENOSYS || err == unix.EOPNOTSUPP {
+		if err := studioDiscard(d.root); err != nil {
+			return err
+		}
+		return os.Rename(tmp, d.root)
+	}
 	if os.IsNotExist(err) {
 		return os.Rename(tmp, d.root)
 	}

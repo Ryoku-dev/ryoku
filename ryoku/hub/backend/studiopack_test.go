@@ -4,8 +4,11 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"image"
 	"os"
 	"path/filepath"
+	"strings"
+	"syscall"
 	"testing"
 	"time"
 )
@@ -116,5 +119,46 @@ func TestStudioBakeRefusesEarlierFrames(t *testing.T) {
 	studioSay(t, "set", id, "name=Late")
 	if got := studioSay(t, "bake", id); got != `{"ok":false,"error":"changed"}` {
 		t.Fatalf("bake used frames from an earlier revision: %s", got)
+	}
+}
+
+func TestStudioPackExchangeFallback(t *testing.T) {
+	original := studioExchange
+	t.Cleanup(func() { studioExchange = original })
+	for _, failure := range []error{syscall.EINVAL, syscall.ENOSYS, syscall.EOPNOTSUPP, syscall.EACCES} {
+		studioExchange = func(int, string, int, string, uint) error { return failure }
+		dir := filepath.Join(t.TempDir(), "pack")
+		if err := os.Mkdir(dir, 0700); err != nil {
+			t.Fatal(err)
+		}
+		old := filepath.Join(dir, "old")
+		if err := os.WriteFile(old, nil, 0600); err != nil {
+			t.Fatal(err)
+		}
+		err := studioInstallPack(designPack{root: dir, names: []string{"new"}, files: map[string][]byte{"new": []byte("pack")}})
+		if failure == syscall.EACCES {
+			if err != failure || !studioRegular(old) {
+				t.Fatal("unexpected swap error discarded the previous pack")
+			}
+		} else if err != nil || studioRegular(old) || !studioRegular(filepath.Join(dir, "new")) {
+			t.Fatalf("swap error %v: %v", failure, err)
+		}
+	}
+}
+
+func TestStudioBakeEncoderHonoursCancellation(t *testing.T) {
+	dir := t.TempDir()
+	t.Setenv("PATH", dir)
+	if err := os.WriteFile(filepath.Join(dir, "img2webp"), []byte("#!/bin/sh\nexit 1\n"), 0700); err != nil {
+		t.Fatal(err)
+	}
+	for i := range 2 {
+		studioTestFrame(t, dir, "art0", i, 560, 390, image.Rect(0, 0, 10, 10))
+	}
+	ctx, cancel := context.WithCancel(t.Context())
+	cancel()
+	_, err := studioBakePlanes(ctx, dir, studioBakeRequest{Planes: map[string]studioBakePlaneRequest{"art0": {Frames: 2}}})
+	if err == nil || !strings.Contains(err.Error(), "context canceled") {
+		t.Fatalf("encoder ignored cancellation: %v", err)
 	}
 }

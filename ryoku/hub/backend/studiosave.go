@@ -12,9 +12,19 @@ import (
 	"strings"
 )
 
-type studioConflict string
+type studioConflict struct {
+	code string
+	md5  string
+}
 
-func (studioConflict) Error() string { return "conflict" }
+func (c studioConflict) Error() string { return c.code }
+
+func studioBase(value string) (string, error) {
+	if b, err := hex.DecodeString(value); err != nil || len(b) != md5.Size {
+		return "", errors.New("--base needs a project.json md5")
+	}
+	return strings.ToLower(value), nil
+}
 
 func studioMD5(dir string) (string, error) {
 	raw, err := readBoundedFile(filepath.Join(dir, "project.json"), studioProjectLimit)
@@ -32,10 +42,11 @@ func studioSave(args []string, stdin io.Reader) (any, error) {
 	case args[0] == "validate":
 		return nil, errors.New("usage: studio validate <id>")
 	case len(args) == 4 && args[2] == "--base":
-		if b, err := hex.DecodeString(args[3]); err != nil || len(b) != md5.Size {
-			return nil, errors.New("--base needs a project.json md5")
+		var err error
+		base, err = studioBase(args[3])
+		if err != nil {
+			return nil, err
 		}
-		base = strings.ToLower(args[3])
 	case (len(args) == 3 || len(args) == 5 && args[3] == "--name") && args[2] == "--copy":
 		draft = true
 		if len(args) == 5 {
@@ -71,7 +82,7 @@ func studioSave(args []string, stdin io.Reader) (any, error) {
 			return nil, err
 		}
 		if disk != base {
-			return nil, studioConflict(disk)
+			return nil, studioConflict{"conflict", disk}
 		}
 	}
 	p, err := studioDecode(raw, dir)

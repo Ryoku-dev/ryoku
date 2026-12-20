@@ -7,13 +7,16 @@ package main
 import (
 	"bytes"
 	"context"
+	"crypto/rand"
 	"encoding/json"
 	"errors"
 	"fmt"
 	"os"
 	"os/exec"
+	"os/signal"
 	"path/filepath"
 	"strings"
+	"syscall"
 	"time"
 )
 
@@ -67,7 +70,27 @@ func studioDisplay() (string, error) {
 	return "", errors.New("drawing a card needs a running Ryoku desktop; log in, then try again")
 }
 
-func studioRender(job studioRenderJob, answer any) error {
+func studioRender(job studioRenderJob, base string, answer any) error {
+	if base != "" {
+		dir, err := studioDir(job.Project)
+		if err != nil {
+			return err
+		}
+		lock, err := studioLock(dir)
+		if err != nil {
+			return err
+		}
+		// The renderer opens the project again in a child process.
+		// Hold this revision until the child has finished reading it.
+		defer lock.Close()
+		disk, err := studioMD5(dir)
+		if err != nil {
+			return err
+		}
+		if disk != base {
+			return studioConflict{"changed", disk}
+		}
+	}
 	p, dir, err := studioLoad(job.Project)
 	if err != nil {
 		return err
@@ -80,7 +103,12 @@ func studioRender(job studioRenderJob, answer any) error {
 	if job.Linked && (!p.Card.Sticker.Enabled || p.Face != "") {
 		return errors.New("choose Free canvas without a custom face to share a linked card")
 	}
-	return runRenderer(job, answer, 6*time.Minute)
+	if strings.EqualFold(filepath.Ext(job.Out), ".ryokucard") && !p.Card.Sticker.Enabled {
+		return errors.New("choose Free canvas to export a portable card")
+	}
+	ctx, cancel := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
+	defer cancel()
+	return runRendererContext(ctx, job, answer, 6*time.Minute)
 }
 
 func runRenderer(job studioRenderJob, answer any, timeout time.Duration) error {
@@ -120,6 +148,10 @@ func runRendererContext(parentCtx context.Context, job studioRenderJob, answer a
 	ctx, cancel := context.WithTimeout(parentCtx, timeout)
 	defer cancel()
 	cmd := exec.CommandContext(ctx, "qs", "-p", filepath.Join(app, "render.qml"))
+	if job.Project != "" {
+		cmd.SysProcAttr = &syscall.SysProcAttr{Setpgid: true}
+		cmd.Cancel = func() error { return syscall.Kill(-cmd.Process.Pid, syscall.SIGKILL) }
+	}
 	cmd.WaitDelay = time.Second
 	for _, kv := range os.Environ() {
 		if !strings.HasPrefix(kv, "__QUICKSHELL") {
@@ -177,7 +209,7 @@ func studioLogTail(log []byte) string {
 
 // studioExport draws a project into a picture file: a PNG of the card or of one plane at a
 // moment of its loop, or a GIF of the moving card for a chat
-func studioExport(id, out, plane string, at float64, front, linked bool) (any, error) {
+func studioExport(id, out, plane string, at float64, front, linked bool, base string, copyFile bool) (any, error) {
 	full, err := filepath.Abs(out)
 	if err != nil {
 		return nil, err
@@ -194,13 +226,6 @@ func studioExport(id, out, plane string, at float64, front, linked bool) (any, e
 	case ".ryokucard":
 		if plane != "" {
 			return nil, errors.New("a portable card needs the whole canvas")
-		}
-		p, _, err := studioLoad(id)
-		if err != nil {
-			return nil, err
-		}
-		if !p.Card.Sticker.Enabled {
-			return nil, errors.New("choose Free canvas to export a portable card")
 		}
 		job.Action = "still"
 	case ".png":
@@ -219,7 +244,7 @@ func studioExport(id, out, plane string, at float64, front, linked bool) (any, e
 	var answer struct {
 		Problems []studioQMLProblem `json:"problems"`
 	}
-	if err = studioRender(job, &answer); err != nil {
+	if err = studioRender(job, base, &answer); err != nil {
 		return nil, err
 	}
 	st, err := os.Stat(full)
@@ -227,6 +252,16 @@ func studioExport(id, out, plane string, at float64, front, linked bool) (any, e
 		return nil, errors.New("the picture was not written")
 	}
 	result := map[string]any{"file": full, "bytes": st.Size()}
+	if copyFile {
+		data, err := readBoundedFile(full, maxPictureBytes)
+		if err != nil {
+			return nil, err
+		}
+		if err := copyCardFile("Ryoku-"+rand.Text()+ext, data); err != nil {
+			return nil, err
+		}
+		result["copied"] = true
+	}
 	if len(answer.Problems) > 0 {
 		result["problems"] = answer.Problems
 	}

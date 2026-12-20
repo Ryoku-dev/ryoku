@@ -12,23 +12,19 @@ Preserve their current design by creating a project or duplicating its ID.
 2. Pick an image-free world or use a full-bleed background for a complete
    picture. Check whether the light, period and perspective fit the subject.
    Keep important silhouettes intact. Never add a title by default.
-3. Render more than one moment. Inspect the original at full resolution
-   and at binder size. Check the subject's feet, face, trim and pin. Keep
-   the back readable. Try reduced motion and the original lossless file.
+3. Inspect only individual art planes. They carry no card identity.
+   Run `ryoku-hub studio render ID art.png --plane art0 --at 0.5`
+   for a populated plane. Check several moments at full resolution and
+   binder size. A scene with no layers can have an empty background plane.
 4. Explain that prints carry personal profile and system data. Keep local
    paths, unapproved art, identifiers and collected files out of public
    repositories. Never sign in, attest, approve or submit for the owner.
    A badge holder's normal Studio export includes a device signature for
    the pin. Do not handle device keys or add a role to project data.
-5. Render locally by default. A Free canvas PNG or GIF includes a signed
-   Ryoku sticker, personal profile and system specs. Share the original
-   file as an attachment. Verify that a chat screenshot and an extracted
-   frame are refused. Only after the owner approves hosting,
-   use `ryoku-hub studio render ID card.png --linked` or the same command
-   with `card.gif`. Each upload needs an active team badge or a paid Ember
-   subscription. Anyone with the image can retrieve its profile, specs
-   and scene for 30 days. Reuse saved files to conserve the 12 slots.
-   Check the linked image in another Binder and confirm it shows Replay.
+5. Whole-card renders are for the owner to open locally only. They can
+   include the signed Ryoku sticker, personal profile and system specs.
+   Never inspect a whole card, send it to a model or upload it. Ask the
+   owner to check the pin, back, playback and reduced motion locally.
 
 ## Edit alongside the person
 
@@ -40,7 +36,7 @@ art by hand, return to **Design** in the same session.
 
 An external agent can run `ryoku-hub studio open ID assistant` or
 `ryoku-hub studio open ID design`. Keep that project open. Use the CLI
-for edits and check the result with `studio get ID` and a local render.
+for edits and check the result with `studio get ID` and a local art plane.
 Try `dragon` for a 3D orbit, `tidepool` for an interactive illustration or
 `fox` for a layered rig. In Moonfang, horizontal drags orbit 360° and
 vertical drags change elevation. Camera distance stays fixed. Breathing,
@@ -60,9 +56,6 @@ The shell examples use jq. Run commands from a writable output folder.
     ryoku-hub studio set "$id" card.scene.night=true card.scene.yaw=15 card.scene.amount=0.85
     ryoku-hub studio set "$id" card.scene.finish=glass card.scene.foilMask=rim card.scene.strength=0.28
     ryoku-hub studio set "$id" card.sticker.back=true card.sticker.pinMoved=true card.sticker.pinX=0.1 card.sticker.pinY=0.08 card.sticker.pinStyle=halo
-    ryoku-hub studio render "$id" dusk.ryokucard --at 1.25
-    ryoku-hub studio render "$id" dusk.png --at 3
-    ryoku-hub studio render "$id" dusk-front.png --front
     ryoku-hub studio open "$id"
 
 To use your own point set, run `ryoku-hub studio cloud "$id" model.ply`.
@@ -76,7 +69,7 @@ empty string to clear a filter. Use decimal values with a leading zero.
     asset=$(ryoku-hub studio import "$id" illustration.png | jq -er .asset)
     layer=$(ryoku-hub studio add "$id" image plane=background src="$asset" w=1 h=1 | jq -er .id)
     ryoku-hub studio depth "$id" "$layer" lasso 0.1,0.1,1 0.9,0.1,1 0.8,0.9,1 0.2,0.9,1
-    ryoku-hub studio render "$id" ink.png --at 0.5
+    ryoku-hub studio render "$id" ink.png --plane background --at 0.5
 
 Match the source aspect ratio when setting w and h. The lasso coordinates
 above are just an example. For automatic depth, let the owner decide about
@@ -135,7 +128,7 @@ Use `studio music cancel ID REVISION` to discard an unused preview or
 its own copy. Only the original signed Free canvas PNG or GIF carries
 the audio to Binder. Test playback on a separate profile before delivery.
 
-## Check the result
+## Local checks for the owner
 
 * Test the recipient's reader too. For Ryoku 2.0.6, export a separate
   PNG with `--front` for a full-art still. Ryoku 2.0.5 requires Classic.

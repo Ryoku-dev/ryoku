@@ -62,7 +62,7 @@ Settings and layers
 
 Look and use
   ryoku-hub studio check <id>                    can it be submitted, and what to change
-  ryoku-hub studio render <id> <file.png|file.gif|file.ryokucard> [--at SECONDS] [--front] [--plane NAME|sticker]
+  ryoku-hub studio render <id> <file.png|file.gif|file.ryokucard> [--at SECONDS] [--front] [--plane NAME|sticker] [--base md5] [--copy]
   ryoku-hub studio render <id> <file.png|file.gif> --linked   upload the playable Free canvas scene
   ryoku-hub studio wear <id>                     this machine's card draws the design, live
   ryoku-hub studio unwear
@@ -192,7 +192,7 @@ func studioCLI(args []string, stdin io.Reader) (any, error) {
 		}
 		return studioCheck(rest[0])
 	case "render":
-		const renderUsage = "render <id> <file.png|file.gif|file.ryokucard> [--at SECONDS] [--front] [--plane NAME|--linked]"
+		const renderUsage = "render <id> <file.png|file.gif|file.ryokucard> [--at SECONDS] [--front] [--plane NAME|--linked] [--base md5] [--copy]"
 		if len(rest) < 2 {
 			return usage(renderUsage)
 		}
@@ -201,10 +201,17 @@ func studioCLI(args []string, stdin io.Reader) (any, error) {
 		at, plane := fs.Float64("at", 0, ""), fs.String("plane", "", "")
 		front := fs.Bool("front", false, "")
 		linked := fs.Bool("linked", false, "")
+		copyFile := fs.Bool("copy", false, "")
+		var base string
+		fs.Func("base", "", func(value string) error {
+			var err error
+			base, err = studioBase(value)
+			return err
+		})
 		if err := fs.Parse(rest[2:]); err != nil || fs.NArg() != 0 {
 			return usage(renderUsage)
 		}
-		return studioExport(rest[0], rest[1], *plane, *at, *front, *linked)
+		return studioExport(rest[0], rest[1], *plane, *at, *front, *linked, base, *copyFile)
 	case "pack":
 		if len(rest) != 1 {
 			return usage("pack <id>")
@@ -536,6 +543,7 @@ func studioSchema() any {
 	}
 	keys := func(m map[string]bool) []string { return slices.Sorted(maps.Keys(m)) }
 	return map[string]any{
+		"capabilities": []string{"save-base", "save-copy", "save-copy-missing", "import-file-only", "render-base", "render-copy", "pack-lease", "depth-patch", "cloud-patch"},
 		"project": map[string]string{
 			"name": "1..24 characters", "loop": "1..6 seconds, what every motion repeats in", "face": "a .qml file of the project that draws the whole card on this machine; unset to go back",
 			"card.scene.preset": strings.Join(scenePresets, " | ") + " (enable Free canvas first)",
