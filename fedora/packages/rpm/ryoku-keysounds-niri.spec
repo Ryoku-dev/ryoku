@@ -2,7 +2,7 @@ Name:           ryoku-keysounds-niri
 Version:        0.1
 Epoch:          1
 Release:        1%{?dist}
-Summary:        niri key-press sounds (evdev + libcanberra engine)
+Summary:        niri and Umbriel key-press sounds (evdev + libcanberra engine)
 License:        GPL-3.0-or-later
 URL:            https://ryoku.dev
 Source0:        ryoku-%{version}.tar.gz

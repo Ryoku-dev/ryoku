@@ -205,6 +205,7 @@ func runDefaults() error {
         "bottomLeft": {"enabled": false, "delayMs": 500, "action": ""},
         "bottomRight": {"enabled": false, "delayMs": 500, "action": ""}
       },
+      "keysounds": {"enabled": false, "profile": "cherry-mx-brown", "volume": 0.6, "release": true},
       "layerRules": []
     }
   }

@@ -51,3 +51,29 @@ func TestKeysoundsUserDirFollowsDataHome(t *testing.T) {
 		t.Errorf("KeysoundsUserDir() = %q", got)
 	}
 }
+
+func TestDefaultKeysoundsIsOff(t *testing.T) {
+	k := DefaultKeysounds()
+	if k.Enabled || !k.Release || k.Profile != "cherry-mx-brown" || k.Volume != 0.6 {
+		t.Errorf("DefaultKeysounds() = %+v, want disabled with release on", k)
+	}
+}
+
+func TestWriteKeysoundsConf(t *testing.T) {
+	state := t.TempDir()
+	t.Setenv("XDG_STATE_HOME", state)
+	if got, want := KeysoundsConfPath(), filepath.Join(state, "ryoku", "keysounds.conf"); got != want {
+		t.Fatalf("KeysoundsConfPath() = %q, want %q", got, want)
+	}
+	k := Keysounds{Enabled: true, Profile: "topre\nforged=1", Volume: 0.25, Release: false}
+	if err := WriteKeysoundsConf(k); err != nil {
+		t.Fatal(err)
+	}
+	b, err := os.ReadFile(KeysoundsConfPath())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if want := "enabled=true\nprofile=topreforged=1\nvolume=0.25\nrelease=false\n"; string(b) != want {
+		t.Errorf("conf = %q, want %q", b, want)
+	}
+}

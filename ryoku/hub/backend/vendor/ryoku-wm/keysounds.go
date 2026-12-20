@@ -2,10 +2,69 @@ package wm
 
 import (
 	"encoding/json"
+	"fmt"
 	"os"
 	"path/filepath"
 	"sort"
+	"strconv"
+	"strings"
 )
+
+type Keysounds struct {
+	Enabled bool    `json:"enabled"`
+	Profile string  `json:"profile"`
+	Volume  float64 `json:"volume"`
+	Release bool    `json:"release"`
+}
+
+func DefaultKeysounds() Keysounds {
+	return Keysounds{Enabled: false, Profile: "cherry-mx-brown", Volume: 0.6, Release: true}
+}
+
+func KeysoundsConfPath() string {
+	dir := os.Getenv("XDG_STATE_HOME")
+	if dir == "" {
+		home, _ := os.UserHomeDir()
+		dir = filepath.Join(home, ".local", "state")
+	}
+	return filepath.Join(dir, "ryoku", "keysounds.conf")
+}
+
+func WriteKeysoundsConf(k Keysounds) error {
+	profile := strings.NewReplacer("\n", "", "\r", "").Replace(k.Profile)
+	body := fmt.Sprintf("enabled=%s\nprofile=%s\nvolume=%s\nrelease=%s\n",
+		strconv.FormatBool(k.Enabled), profile,
+		strconv.FormatFloat(k.Volume, 'f', -1, 64), strconv.FormatBool(k.Release))
+	path := KeysoundsConfPath()
+	dir := filepath.Dir(path)
+	if err := os.MkdirAll(dir, 0o755); err != nil {
+		return err
+	}
+	f, err := os.CreateTemp(dir, ".tmp-*")
+	if err != nil {
+		return err
+	}
+	tmp := f.Name()
+	if _, err := f.WriteString(body); err != nil {
+		f.Close()
+		os.Remove(tmp)
+		return err
+	}
+	if err := f.Chmod(0o644); err != nil {
+		f.Close()
+		os.Remove(tmp)
+		return err
+	}
+	if err := f.Close(); err != nil {
+		os.Remove(tmp)
+		return err
+	}
+	if err := os.Rename(tmp, path); err != nil {
+		os.Remove(tmp)
+		return err
+	}
+	return nil
+}
 
 // KeysoundsUserDir is where a user's own key sound profiles live, one folder
 // each, beside the shipped ones; every provider's key sound engine reads it.

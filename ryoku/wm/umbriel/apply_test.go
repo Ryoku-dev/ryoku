@@ -15,6 +15,7 @@ import (
 func TestApplyHandsNumlockToTheGreeter(t *testing.T) {
 	dir := t.TempDir()
 	t.Setenv("XDG_CONFIG_HOME", dir)
+	t.Setenv("XDG_STATE_HOME", t.TempDir())
 	t.Setenv("RYOKU_GREETER_NUMLOCK_FILE", filepath.Join(dir, "numlock"))
 	old := stdout
 	stdout = bufio.NewWriter(io.Discard)

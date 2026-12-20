@@ -5,6 +5,8 @@ import (
 	"encoding/json"
 	"sort"
 	"strings"
+
+	wm "ryoku-wm"
 )
 
 //go:embed schema*.json
@@ -21,10 +23,13 @@ func runSchema() error {
 	if err != nil {
 		return err
 	}
+	rows = wm.WithInstalledKeysounds(rows, profileRowKey, wm.KeysoundsUserDir(), wm.KeysoundsShippedDir)
 	enc := json.NewEncoder(stdout)
 	enc.SetIndent("", "  ")
 	return enc.Encode(rows)
 }
+
+const profileRowKey = "wm.umbriel.keysounds.profile"
 
 // loadSchemaRows reads every embedded schema*.json array and concatenates
 // them in a stable filename order, so the row set is deterministic across
