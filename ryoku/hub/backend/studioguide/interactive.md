@@ -112,9 +112,17 @@ use arrow keys and Space. Flip to inspect the system sticker. Changes made
 by a visitor stay local. A grid uses posters. Reduced motion stops automatic
 animation. Software graphics may use a still.
 
-Use **Include front code** for an image likely to be resized. A readable
-sticker can still recover identity when conversion destroys the interactive
-data. A screenshot, JPEG or GIF cannot reliably carry an interactive scene.
+If a friend sees “That card could not be read”, check their Ryoku version.
+
+* **Ryoku 2.0.6** can collect a full-size still. In **Share**, turn on
+  **Include front code** and send the **Interactive PNG**. A code on the
+  back alone is invisible to this reader.
+* **Ryoku 2.0.5** needs a Classic card. Its binder cannot read stickers.
+* **For interaction**, update to a build with playable cards and paste the
+  original PNG again. The code can stay on the back.
+
+A visible sticker may preserve the card identity through resizing. A
+screenshot, JPEG or GIF cannot reliably carry the interactive scene.
 A binder stores up to 12 editions per friend. When a signed card also exists,
 choose **Show shared picture** or **Show shared prints** to see the editions.
 

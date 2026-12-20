@@ -45,7 +45,9 @@ func TestScenePrintRoundTrip(t *testing.T) {
 		if visible {
 			putSticker(t, img, img.Bounds().Min.Add(image.Pt(405, 396)), 3, d)
 		}
-		out, err := attachScenePrint(img, levels, testScene())
+		scene := testScene()
+		scene.Sticker.Back = !visible
+		out, err := attachScenePrint(img, levels, scene)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -67,8 +69,17 @@ func TestScenePrintRoundTrip(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		got, print, err := readSharedCard(reloaded)
-		if err != nil || got != d || !print {
+		// The 2.0.6 binder can only see the printed face. A modern
+		// round trip alone would pass even if the front sticker broke.
+		face, sticker, err := readVisibleCard(reloaded)
+		if visible && (err != nil || !sticker || face != d) {
+			t.Fatalf("front sticker lost its identity: %+v, %v", face, err)
+		}
+		if !visible && !errors.Is(err, errNoCardCode) {
+			t.Fatalf("unexpected code on clean face: %+v, %v", face, err)
+		}
+		got, print, imported, _, err := readSharedPrint(reloaded)
+		if err != nil || got != d || !print || !reflect.DeepEqual(imported, &scene) {
 			t.Fatalf("visible %v, got %+v: %v", visible, got, err)
 		}
 	}

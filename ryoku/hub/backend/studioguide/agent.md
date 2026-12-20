@@ -65,6 +65,10 @@ layer with `path`, `pathTo` and `motion=morph:1:1:0`. For pixel work use
 
 ## Check the result
 
+* Test the recipient's reader too. For Ryoku 2.0.6, export a separate
+  PNG with `--front` for a full-art still. Ryoku 2.0.5 requires Classic.
+  Use the original lossless PNG on a build with playable cards to test
+  interaction. Keep the clean export and the project layout intact.
 * Open an original file in a separate test profile with `ryoku-hub cards add FILE`.
   Verify the expected scene and absence of invented trust. A recipient needs
   a matching verified team badge to display `scenePin`. It gives the print
