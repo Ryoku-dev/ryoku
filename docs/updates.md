@@ -173,8 +173,9 @@ and the testing channel and `unstable-dev` take that. Before a release is
 used, the package resolver (`release/repo/resolve-ryotunes-release.sh`) checks
 that its tag commit is on the app's `main` for stable or `unstable-dev` for
 testing, and hands the source builders that commit. Hikari promotes the same
-tag to stable. Testing can keep using it while the tag points to the tip of
-Hikari's `main` and that commit is on `unstable-dev`. An app's `main` moves only
+tag to stable. On testing, both the package builder and the Hub can keep
+using that release while its target and tag point to the tip of Hikari's
+`main` and that commit is on `unstable-dev`. An app's `main` moves only
 with a Ryoku release: the release train fast-forwards it (see
 [Publishing](#publishing-releases-and-channels)). Ryostore builds one pinned
 revision on both channels, and the train fast-forwards its `main` to that pin.

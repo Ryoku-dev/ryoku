@@ -1,6 +1,46 @@
 package apprelease
 
-import "testing"
+import (
+	"context"
+	"strings"
+	"testing"
+)
+
+func TestHikariInstallAfterPromotion(t *testing.T) {
+	other := strings.Repeat("b", 40)
+	promoted := listRelease{tag: "v0.10.2"}
+	for _, tc := range []struct {
+		name, main, comparison string
+		releases               []listRelease
+		want                   string
+	}{
+		{"only stable", tagCommit, "identical", []listRelease{promoted}, "0.10.2-1"},
+		{"older preview", tagCommit, "ahead", []listRelease{promoted, {tag: "v0.10.1", prerelease: true}}, "0.10.2-1"},
+		{"newer preview", tagCommit, "ahead", []listRelease{promoted, {tag: "v0.10.3", prerelease: true}}, "0.10.3-1"},
+		{"off main", other, "ahead", []listRelease{promoted}, ""},
+		{"unpinned stable", tagCommit, "ahead", []listRelease{{tag: "v0.10.2", target: "main"}}, ""},
+		{"draft", tagCommit, "ahead", []listRelease{{tag: "v0.10.2", draft: true}}, ""},
+		{"off unstable", tagCommit, "diverged", []listRelease{promoted}, ""},
+		{"wrong tag", tagCommit, "ahead", []listRelease{{tag: "v0.10.2", commit: other}}, ""},
+		{"no checksum", tagCommit, "ahead", []listRelease{{tag: "v0.10.2", missingChecksum: true}}, ""},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			f := &listFixture{app: Hikari, mainSHA: tc.main, comparison: tc.comparison, releases: tc.releases}
+			srv := f.server()
+			defer srv.Close()
+			var rec recorder
+			c := lineClient(t, srv, Hikari.OnLine(UnstableLine), "", &rec)
+			st, err := c.Ensure(context.Background())
+			if tc.want == "" {
+				if err == nil || rec.installs != 0 {
+					t.Fatalf("accepted invalid release: %+v", st)
+				}
+			} else if err != nil || st.Installed != tc.want || rec.installs != 1 {
+				t.Fatalf("install = %+v, err = %v, want %s", st, err, tc.want)
+			}
+		})
+	}
+}
 
 // Hikari follows the same release contract as Ryoport: a vX.Y.Z tag, one
 // hikari-<ver>-1-x86_64.pkg.tar.zst asset and its sha256 sidecar, no epoch.

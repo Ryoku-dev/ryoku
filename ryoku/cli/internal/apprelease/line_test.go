@@ -35,6 +35,7 @@ type listRelease struct {
 // line must never read.
 type listFixture struct {
 	app         App
+	mainSHA     string
 	comparison  string
 	compareHits int32
 	latest      *ghRelease
@@ -53,6 +54,8 @@ func (f *listFixture) server() *httptest.Server {
 	sum := sha256.Sum256(payload)
 	return httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		switch {
+		case strings.HasSuffix(r.URL.Path, "/commits/main") && f.mainSHA != "":
+			_ = json.NewEncoder(w).Encode(map[string]string{"sha": f.mainSHA})
 		case strings.Contains(r.URL.Path, "/commits/"):
 			for _, rel := range f.releases {
 				if filepath.Base(r.URL.Path) == rel.tag {

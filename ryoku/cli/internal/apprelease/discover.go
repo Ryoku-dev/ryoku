@@ -262,9 +262,12 @@ func (c *Client) fetchLatest(ctx context.Context) (relInfo, error) {
 // GitHub lists by date, so examine the greatest version first on each page.
 // A stale source-only tag or a release cut from another branch must not mask
 // a usable app build. Only a verified candidate can reach the download path.
-// A release proven on an earlier check (known) is not proven again: GitHub gives
+// A prerelease proven on an earlier check (known) is not proven again: GitHub gives
 // a whole household 60 anonymous requests an hour, and the proof costs two.
 func (c *Client) fetchNewestOnLine(ctx context.Context, known relInfo) (relInfo, error) {
+	var mainCommit struct {
+		SHA string `json:"sha"`
+	}
 	for page := 1; page <= maxListPages; page++ {
 		var list []ghRelease
 		path := fmt.Sprintf("/releases?per_page=%d&page=%d", listPageSize, page)
@@ -273,7 +276,12 @@ func (c *Client) fetchNewestOnLine(ctx context.Context, known relInfo) (relInfo,
 		}
 		var candidates []ghRelease
 		for _, gr := range list {
-			if gr.Draft || !gr.Prerelease || !validTag(c.app, gr.TagName) {
+			if gr.Draft || !validTag(c.app, gr.TagName) {
+				continue
+			}
+			// Hikari promotes its prerelease in place. As in the package
+			// builder, only a commit-pinned release at main can replace it.
+			if !gr.Prerelease && (c.app.Name != Hikari.Name || !commitRe.MatchString(gr.Target)) {
 				continue
 			}
 			candidates = append(candidates, gr)
@@ -284,7 +292,19 @@ func (c *Client) fetchNewestOnLine(ctx context.Context, known relInfo) (relInfo,
 			if err != nil {
 				continue
 			}
-			if known.Tag == rel.Tag && known.Version == rel.Version && (gr.Target == UnstableLine || gr.Target == known.Commit) {
+			if !gr.Prerelease {
+				if mainCommit.SHA == "" {
+					if err := c.getJSON(ctx, "/commits/main", maxListBytes, &mainCommit); err != nil {
+						return relInfo{}, err
+					}
+					if !commitRe.MatchString(mainCommit.SHA) {
+						return relInfo{}, fmt.Errorf("%s main has no valid commit", c.app.Repo)
+					}
+				}
+				if gr.Target != mainCommit.SHA {
+					continue
+				}
+			} else if known.Tag == rel.Tag && known.Version == rel.Version && (gr.Target == UnstableLine || gr.Target == known.Commit) {
 				return known, nil
 			}
 			rel.Commit, err = c.branchCommit(ctx, gr)
