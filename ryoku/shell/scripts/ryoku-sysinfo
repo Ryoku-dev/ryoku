@@ -62,7 +62,11 @@ uname -m
 uname -r
 echo "${SHELL##*/}"
 grep -m1 'model name' /proc/cpuinfo | sed 's/.*: //; s/ *@ .*//; s/([^)]*)//; s/ w\/.*//' | xargs | cut -c1-26
-echo "$(nproc)C / $(nproc --all)T"
+cores=$(lscpu -a -p=SOCKET,CORE 2>/dev/null | awk -F, '
+    $1 ~ /^[0-9]+$/ && $2 ~ /^[0-9]+$/ && !seen[$1,$2]++ { count++ }
+    END { if (count) print count }
+')
+echo "${cores:+${cores}C / }$(nproc --all)T"
 echo "${gpu1:--}"
 echo "$gpu2"
 free -h --si | awk '/Mem:/{print $3" / "$2}'
