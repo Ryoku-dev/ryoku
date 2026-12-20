@@ -13,7 +13,8 @@ ShaderEffect {
     readonly property real moodIndex: Math.max(0, ["", "noir", "tide", "ember", "signal"].indexOf(settings.mood))
     property vector4d light: Qt.vector4d(moodIndex, settings.amount ?? .8, settings.wind || 0, printed ? 1 : 0)
     readonly property real finishIndex: Math.max(0, ["", "spectrum", "shatter", "emboss", "silk", "radial", "glass", "hologram"].indexOf(settings.finish))
-    readonly property real effectIndex: printed ? 0 : Math.max(0, ["", "ascii", "pixel", "dither", "press", "duotone"].indexOf(settings.filter))
+    readonly property real effectIndex: printed && settings.filter !== "ascii" ? 0
+        : Math.max(0, ["", "ascii", "pixel", "dither", "press", "duotone"].indexOf(settings.filter))
     readonly property bool applied: (finishIndex > 0 || effectIndex > 0 || moodIndex > 0) && GraphicsInfo.api !== GraphicsInfo.Software
     visible: applied
     property var source: ShaderEffectSource {

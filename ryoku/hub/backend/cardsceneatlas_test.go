@@ -126,7 +126,7 @@ func TestSceneCaptureScalingOnlyForLocalArt(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := sceneArtwork(unscaled, false); err == nil {
+	if _, err := sceneArtwork(unscaled, testScene()); err == nil {
 		t.Fatal("accepted an oversized received overlay")
 	}
 }

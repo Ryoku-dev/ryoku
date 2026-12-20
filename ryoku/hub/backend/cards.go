@@ -59,6 +59,7 @@ type binderCard struct {
 	Editions []string `json:"editions,omitempty"`
 	// Full artwork from the shared picture, always separate from signed data.
 	Scene         *studioScene     `json:"scene,omitempty"`
+	ScenePin      *badgeView       `json:"scenePin,omitempty"`
 	SceneArtRev   string           `json:"sceneArtRev,omitempty"`
 	SceneLevels   [][]int          `json:"sceneLevels,omitempty"`
 	PrintRev      string           `json:"printRev,omitempty"`
@@ -381,7 +382,7 @@ func storedScene(entry binderCard) (*studioScene, string) {
 	if entry.Scene == nil || entry.Scene.Preset == "" || !entry.Scene.Sticker.Enabled || validateStudioScene(*entry.Scene) != nil {
 		return nil, ""
 	}
-	if entry.Scene.LoopMS != 0 && entry.SceneArtRev == "" {
+	if (entry.Scene.LoopMS != 0 || entry.Scene.Parallax != nil) && entry.SceneArtRev == "" {
 		return nil, ""
 	}
 	if entry.SceneArtRev != "" {

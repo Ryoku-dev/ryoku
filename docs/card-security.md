@@ -126,6 +126,26 @@ worded v4 records have extra active-badge and style-ownership requirements. The
 receiver maps the card ID to verified badge information where available, and
 re-checks both the record signature and picture digest.
 
+### Playable prints and pins
+
+An interactive PNG and a `.ryokucard` use the same lossless pixels. Low
+blue bits carry the card ID, profile, hardware, validated renderer settings
+and optional bounded image data. The checksum detects transport damage.
+The recipient uses installed renderers. No project path, QML, custom shader
+or model is loaded from the print. A parallax pair exposes both cropped
+planes separately, including areas that can be covered at rest.
+
+If this device holds a team badge, the exporter signs the print under
+`ryoku-scene-pin-v1`. It puts the signature in the first 512 opaque pixels'
+low red bits. The signed message binds the badge ID, dimensions and SHA-256
+of the RGBA pixels with those signature bits cleared. The binder requires
+the matching public key from its verified team list. It checks the stored
+image against the signature, the scene, the card code and any separate art
+before supplying a pin. A missing badge, a different edition or an altered
+picture cannot inherit a pin from the online record. The pin authenticates
+the author of this print only. It grants no role or approval and leaves
+the record, publication and Classic scanning paths unchanged.
+
 ### Private intake and exact publication
 
 New custom designs and hero animations use authenticated reservation, private

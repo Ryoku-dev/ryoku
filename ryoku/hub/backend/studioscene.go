@@ -22,28 +22,30 @@ type meshNode struct {
 	ToY   float64 `json:"toY"`
 }
 type studioScene struct {
-	Builtin  string        `json:"builtin,omitempty"`
-	Mood     string        `json:"mood,omitempty"`
-	Cloud    string        `json:"cloud,omitempty"`
-	FoilMask string        `json:"foilMask,omitempty"`
-	SpotX    float64       `json:"spotX,omitempty"`
-	SpotY    float64       `json:"spotY,omitempty"`
-	Radius   float64       `json:"radius,omitempty"`
-	Mesh     []meshNode    `json:"mesh,omitempty"`
-	LoopMS   int           `json:"loopMs,omitempty"` // portable artwork only
-	Preset   string        `json:"preset"`
-	Night    bool          `json:"night"`
-	Yaw      float64       `json:"yaw"`
-	Pitch    float64       `json:"pitch"`
-	Zoom     float64       `json:"zoom"`
-	Wind     float64       `json:"wind"`
-	Amount   float64       `json:"amount"`
-	Finish   string        `json:"finish"`
-	Filter   string        `json:"filter"`
-	Grain    float64       `json:"grain"`
-	Strength float64       `json:"strength"`
-	Reveal   string        `json:"reveal"`
-	Sticker  studioSticker `json:"sticker,omitzero"`
+	PinAccent string         `json:"pinAccent,omitempty"`
+	Parallax  *sceneParallax `json:"parallax,omitempty"`
+	Builtin   string         `json:"builtin,omitempty"`
+	Mood      string         `json:"mood,omitempty"`
+	Cloud     string         `json:"cloud,omitempty"`
+	FoilMask  string         `json:"foilMask,omitempty"`
+	SpotX     float64        `json:"spotX,omitempty"`
+	SpotY     float64        `json:"spotY,omitempty"`
+	Radius    float64        `json:"radius,omitempty"`
+	Mesh      []meshNode     `json:"mesh,omitempty"`
+	LoopMS    int            `json:"loopMs,omitempty"` // portable artwork only
+	Preset    string         `json:"preset"`
+	Night     bool           `json:"night"`
+	Yaw       float64        `json:"yaw"`
+	Pitch     float64        `json:"pitch"`
+	Zoom      float64        `json:"zoom"`
+	Wind      float64        `json:"wind"`
+	Amount    float64        `json:"amount"`
+	Finish    string         `json:"finish"`
+	Filter    string         `json:"filter"`
+	Grain     float64        `json:"grain"`
+	Strength  float64        `json:"strength"`
+	Reveal    string         `json:"reveal"`
+	Sticker   studioSticker  `json:"sticker,omitzero"`
 }
 
 var scenePresets = []string{"pond", "city", "garden", "aurora", "cosmos", "cloud", "mesh", "print"}
@@ -77,6 +79,14 @@ func validateSticker(s studioSticker) error {
 }
 
 func validateStudioScene(s studioScene) error {
+	if s.PinAccent != "" && designColor(&s.PinAccent) != nil {
+		return errors.New("invalid pin colour")
+	}
+	if s.Parallax != nil {
+		if err := s.Parallax.validate(s); err != nil {
+			return err
+		}
+	}
 	if s.Builtin != "" && (s.Preset != "print" || s.LoopMS == 0 || (s.Builtin != "morph" && s.Builtin != "puppet")) {
 		return errors.New("unknown vector loop")
 	}
@@ -209,9 +219,17 @@ func writeSceneCard(rendered, dst, settings, code, layer string) error {
 	if err != nil {
 		return err
 	}
+	badge, err := badgeActive()
+	mount := err == nil && cardID(badge.device) == id
+	if !mount {
+		scene.PinAccent = ""
+	}
 	embedded, err := attachScenePrint(img, levels, scene, overlay)
 	if err != nil {
 		return err
+	}
+	if mount {
+		mountScenePin(embedded, badge)
 	}
 	return writeCardPixels(embedded, dst)
 }

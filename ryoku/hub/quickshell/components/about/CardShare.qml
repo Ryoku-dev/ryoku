@@ -48,6 +48,8 @@ Item {
     function cleanup() {
         ready.stop();
         settle.stop();
+        depthReady.stop();
+        root.depthCapture = null;
         if (root.host && root.framesDir !== "")
             root.host.time = 0;
         root.dropFrames();
@@ -195,6 +197,8 @@ Item {
                 stamp.hidden = false;
             }
             const scene = Object.assign({}, card.sceneSettings, {sticker: stamp});
+            if (card.liveDesign?.badge?.accent)
+                scene.pinAccent = card.liveDesign.badge.accent;
             if (!card.worldShown)
                 scene.preset = "print";
             // Only visible artwork is public. Never capture a face, badge,
@@ -207,10 +211,22 @@ Item {
                 scene.loopMs = Math.round(root.live.loop * 1000);
             if (loop && !card.worldShown)
                 scene.builtin = root.vectorTemplate(doc);
+            const pair = !loop && target && doc ? root.depthPair(card) : null;
+            if (pair)
+                scene.parallax = pair.settings;
             const args = ["ryoku-hub", "profile", "card", "--scene", JSON.stringify(scene), JSON.stringify(card.code.levels)];
             if (loop) {
                 root.sceneCapture = {item: target, args: args, dst: dst, loopMs: scene.loopMs};
                 root.drawMoving(job);
+                return;
+            }
+            if (pair) {
+                root.withFrames(() => {
+                    const layer = root.framesDir + "/depth.png";
+                    root.depthCapture = { planes: pair.planes, path: layer,
+                        done: () => root.run(job, dst, args.concat([layer, rendered, dst]), false) };
+                    depthReady.restart();
+                });
                 return;
             }
             if (!art) {
@@ -261,6 +277,73 @@ Item {
             }
         }
         return "";
+    }
+
+    // LiveDesign contains only visible planes. A hidden source photo,
+    // the badge and any Studio tooling are deliberately outside this pair.
+    function depthPair(card) {
+        const d = card.liveDesign;
+        if (!d || d.face || d.frame || d.effects?.length || !d.art?.length)
+            return null;
+        const layers = d.art.slice();
+        if (d.background)
+            layers.unshift({ item: d.background, depth: 0, flat: true });
+        if (layers.length !== 2 || layers[0].depth === layers[1].depth)
+            return null;
+        const settings = {back: layers[0].depth, front: layers[1].depth,
+            blend: d.background ? "normal" : layers[1].blend || "normal"};
+        if (!card.worldShown)
+            settings.plate = d.palette.plate;
+        return {planes: layers, settings: settings};
+    }
+
+    // Invert design-art.frag's cover transform. Include exactly the margin
+    // exposed at maximum tilt and none of the unused sides of a wide image.
+    function depthCrop(plane) {
+        const w = plane.item.width, h = plane.item.height;
+        if (plane.flat)
+            return Qt.rect(0, 0, w, h);
+        const aspect = (630 / 880) / (w / h);
+        const zoom = 1.025 + plane.depth * 0.12;
+        const dx = Math.min(1, aspect) / zoom + 0.07 * plane.depth;
+        const dy = Math.min(1, 1 / aspect) / zoom + 0.07 * plane.depth;
+        return Qt.rect(w * (1 - dx) / 2, h * (1 - dy) / 2, w * dx, h * dy);
+    }
+
+    property var depthCapture: null
+    Item {
+        id: depthSheet
+        width: 1260
+        height: 880
+        Repeater {
+            model: root.depthCapture ? root.depthCapture.planes : []
+            delegate: ShaderEffectSource {
+                required property int index
+                required property var modelData
+                x: index * 630
+                width: 630
+                height: 880
+                sourceItem: modelData.item
+                sourceRect: root.depthCrop(modelData)
+                smooth: true
+            }
+        }
+    }
+    Timer {
+        id: depthReady
+        interval: 60
+        onTriggered: {
+            const pending = root.depthCapture;
+            if (!pending) return;
+            if (!depthSheet.grabToImage(shot => {
+                if (root.depthCapture !== pending) return;
+                if (shot.saveToFile(pending.path))
+                    pending.done();
+                else
+                    root.fail(I18n.tr("The artwork could not be saved."));
+            }, Qt.size(1260, 880)))
+                root.fail(I18n.tr("The artwork could not be saved."));
+        }
     }
 
     function grabArtwork(art, layer, done) {

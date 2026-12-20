@@ -55,6 +55,7 @@ void MAIN() {
     vec2 pos = fract(stars) - vec2(fract(id*9.),fract(id*56.));
     sky += (.75+.25*sin(phase*3.+id*419.))*step(.91,id)*exp(-length(pos)*14.)*smoothstep(.01,.035,dist-radius);
     if (polar) {
+        uv.x -= wind * .14 * sin(phase);
         for (int i=0;i<3;i++) {
             float n=float(i);
             float t = n + uv.x*4.2 + phase;

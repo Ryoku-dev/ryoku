@@ -55,6 +55,7 @@ func listCards(refresh bool) (binderView, error) {
 // the verified mark, team design, card style and the owner's own words, comes only from what the
 // gate vouched for
 func recordEnrichCard(entry binderCard, s pullState, list teamVerifiedList) binderCard {
+	entry.ScenePin = nil
 	entry.Badge, entry.Design, entry.Verified, entry.BadgeCheck, entry.Style, entry.StandName = nil, nil, false, "none", "", ""
 	entry.Signed, entry.Publication, entry.ApprovalState = false, "", ""
 	if s.Checked == 0 {
@@ -64,6 +65,7 @@ func recordEnrichCard(entry binderCard, s pullState, list teamVerifiedList) bind
 	b, badged := teamBadgeForCardID(list, entry.ID)
 	if badged {
 		entry.BadgeCheck = "unverified"
+		entry.ScenePin = verifiedScenePin(entry, b)
 	}
 	r, d, picture, e := recordCached(entry.ID, list)
 	if e != nil {
@@ -81,6 +83,7 @@ func recordEnrichCard(entry binderCard, s pullState, list teamVerifiedList) bind
 	safe.PrintRev, safe.Editions = entry.PrintRev, entry.Editions
 	if entry.Scene != nil {
 		safe.Scene, safe.SceneArtRev, safe.SceneLevels = entry.Scene, entry.SceneArtRev, entry.Levels
+		safe.ScenePin = entry.ScenePin
 	}
 	if d.kind == 1 {
 		safe.Hero = cardHero{Kind: "gallery", Source: d.gallerySrc + ".png"}

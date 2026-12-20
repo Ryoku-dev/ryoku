@@ -52,3 +52,24 @@ test("the Hub module exports every card component for packaged Settings", () => 
     for (const file of fs.readdirSync(directory).filter(name => name.endsWith(".qml")))
         assert.ok(registry.has(file.slice(0, -4) + " 1.0 " + file), file + " missing from the Hub registry");
 });
+
+test("a newly pasted scene plays immediately even if the owner also has a signed card", () => {
+    const root = { entries: [], opened: false, ordered: entries => entries };
+    const context = vm.createContext({ root, I18n: { tr: s => s } });
+    for (const name of ["show", "addPicture"]) {
+        const fn = source.match(new RegExp("^    function " + name + "\\([^]*?^    }", "m"))[0];
+        vm.runInContext(fn, context);
+        root[name] = context[name];
+    }
+    const record = { id:"0011223344556677", signed:true, printRev:"123456abcdef", scene:{preset:"pond"} };
+    root.run = (_, args, done) => {
+        assert.equal(args.at(-1), "--clipboard");
+        done(JSON.stringify(record));
+    };
+    root.addPicture("");
+    assert.ok(root.inspecting && root.printChosen);
+    root.show(record, false);
+    assert.equal(root.printChosen, false, "normal opens still default to the signed card");
+    root.show({ ...record, scene:null }, true);
+    assert.equal(root.printChosen, false, "legacy still imports preserve the signed view");
+});

@@ -18,6 +18,8 @@ Preserve their current design by creating a project or duplicating its ID.
 4. Explain that prints carry personal profile and system data. Keep local
    paths, unapproved art, identifiers and collected files out of public
    repositories. Never sign in, attest, approve or submit for the owner.
+   A badge holder's normal Studio export includes a device signature for
+   the pin. Do not handle device keys or add a role to project data.
 
 ## Start with an interactive world
 
@@ -50,6 +52,11 @@ above are just an example. For automatic depth, let the owner decide about
 the model download, then use `studio depth ID LAYER parallax 0.48,0.5,1
 0.9,0.2,0`. The final number on each mark means subject (1) or background
 (0). Use cutout or map instead of parallax for a single new layer.
+For a portable parallax pair, keep just two visible still planes at
+different depths, with no frame or classic effects. Native scene finishes
+are fine. Remove private information from both planes. The receiver can
+extract them separately. Check `scene.parallax` in the imported result
+and try both tilt extremes. Hidden layers stay in the project.
 
 For an articulated part use `motion=puppet:1:1:0 pivotX=0.5 pivotY=0`.
 Set `parentPart=ID` on the next layer. For a vector tween, create a path
@@ -59,8 +66,9 @@ layer with `path`, `pathTo` and `motion=morph:1:1:0`. For pixel work use
 ## Check the result
 
 * Open an original file in a separate test profile with `ryoku-hub cards add FILE`.
-  Verify the expected scene and absence of invented trust. A file alone
-  does not sign a card. Do not collect the owner's own test prints in their
+  Verify the expected scene and absence of invented trust. A recipient needs
+  a matching verified team badge to display `scenePin`. It gives the print
+  no review status. Do not collect the owner's own test prints in their
   everyday binder.
 * Native worlds and shaders run on the reader. A composite animation can
   carry 48 samples in a bounded 224 KiB layer. Dense art may use smaller

@@ -16,6 +16,7 @@ Item {
     property var library: null
     property real time: 0
     property bool playing: false
+    property bool previewing: false
     property string focusPlane: ""
     // select, hand, shape, line, draw, pen or text; a tool that makes something hands back to
     // select once it has, unless Shift is held
@@ -659,6 +660,11 @@ Item {
     clip: true
 
     Keys.onPressed: event => {
+        if (canvas.previewing) {
+            if (player.item && event.modifiers === Qt.NoModifier)
+                event.accepted = player.item.navigateScene(event.key);
+            return;
+        }
         var ctrl = event.modifiers & Qt.ControlModifier, shift = event.modifiers & Qt.ShiftModifier;
         var step = shift ? 10 : 1;
         if (event.key === Qt.Key_Space) {
@@ -726,7 +732,7 @@ Item {
         event.accepted = true;
     }
     Keys.onReleased: event => {
-        if (event.key !== Qt.Key_Space || event.isAutoRepeat)
+        if (canvas.previewing || !canvas.spaceHeld || event.key !== Qt.Key_Space || event.isAutoRepeat)
             return;
         // held it pans, tapped it plays
         canvas.spaceHeld = false;
@@ -763,8 +769,35 @@ Item {
         playing: canvas.playing && !canvas.pinned
     }
 
+    // Preview borrows the rendered layers but owns its camera and mesh.
+    // Dropping the player discards gestures, including an unfinished drag.
+    Loader {
+        id: player
+        active: canvas.previewing
+        anchors.centerIn: parent
+        width: Studio.CARD.width
+        height: Studio.CARD.height
+        scale: Math.min(canvas.width / width, canvas.height / height) * .94
+        onLoaded: {
+            canvas.forceActiveFocus();
+            if (item.sceneActive && !item.flipped)
+                item.replayScene();
+        }
+        sourceComponent: TradingCard {
+            liveDesign: drawn.design
+            wearsLive: false
+            captureAt: canvas.time
+            editingPin: true
+            flipped: !!canvas.project && !!canvas.project.previewBack
+            foil: hover.hovered && !Lithic.reduceMotion
+                ? Qt.vector2d(2 * hover.point.position.x / width - 1, 2 * hover.point.position.y / height - 1)
+                : Qt.vector2d(0, 0)
+            HoverHandler { id: hover }
+        }
+    }
     Item {
         id: stage
+        visible: !canvas.previewing
         readonly property var size: canvas.focusPlane ? Studio.planeSize(canvas.focusPlane) : Studio.CARD
         readonly property real room: Math.max(1, canvas.height - canvas.footRoom)
         readonly property real fitScale: Math.min(canvas.width / stage.size.width, stage.room / stage.size.height) * 0.94
@@ -778,12 +811,13 @@ Item {
         TradingCard {
             id: card
             opacity: canvas.focusPlane ? 0 : 1
-            liveDesign: drawn.design
+            // Release the world while its preview is running.
+            liveDesign: canvas.previewing ? null : drawn.design
             wearsLive: false
             captureAt: canvas.time
             editingPin: !canvas.pinned
             onMeshEdited: points => {
-                if (canvas.playingScene)
+                if (!canvas.previewing && canvas.playingScene)
                     canvas.project.setCard({ scene: { mesh: points } }, "");
             }
             foil: canvas.playingScene && track.hovered
@@ -808,6 +842,7 @@ Item {
 
     MouseArea {
         anchors.fill: parent
+        enabled: !canvas.previewing
         acceptedButtons: Qt.LeftButton | Qt.MiddleButton | Qt.RightButton
         hoverEnabled: true
         preventStealing: true
@@ -843,6 +878,7 @@ Item {
 
     DropArea {
         id: drops
+        enabled: !canvas.previewing
         anchors.fill: parent
         keys: ["text/uri-list"]
         onDropped: drop => {
@@ -861,10 +897,12 @@ Item {
     }
 
     Guides {
+        visible: !canvas.previewing
         anchors.fill: parent
         lines: canvas.guides
     }
     Sketch {
+        visible: !canvas.previewing
         anchors.fill: parent
         gesture: canvas.gesture
         penPoints: canvas.penPoints
@@ -874,7 +912,7 @@ Item {
     }
     TransformHandles {
         anchors.fill: parent
-        visible: !card.reverse && !canvas.playingScene && canvas.tool === "select" && words.layerId === ""
+        visible: !canvas.previewing && !card.reverse && !canvas.playingScene && canvas.tool === "select" && words.layerId === ""
         outlines: canvas.marks.outlines
         corners: canvas.marks.held
         several: canvas.marks.several

@@ -5,7 +5,6 @@ from pathlib import Path
 import sys
 import tempfile
 
-cache = Path(sys.argv[1])
 sam = "Xenova/slimsam-77-uniform/resolve/5850ab45f587c112167512ffef949107115e26a0/onnx/"
 models = [
     ("onnx-community/depth-anything-v2-small/resolve/4472b7362082ad9968fee890ca0f1e5aca36b93d/onnx/",
@@ -16,6 +15,7 @@ models = [
 
 
 def model(index, install=False):
+    cache = Path(sys.argv[1])
     repo, name, expected = models[index]
     dest = cache / name
     limit = 32 << 20
@@ -39,20 +39,10 @@ def model(index, install=False):
 try:
     import numpy as np
     import cv2
-    import onnxruntime as ort
+    if __name__ == "__main__":
+        import onnxruntime as ort
 except ImportError:
     sys.exit("Depth needs Python with numpy, opencv-python-headless and onnxruntime.")
-
-if sys.argv[2] == "install":
-    for i in range(len(models)):
-        model(i, True)
-    sys.exit(0)
-
-cv2.setNumThreads(2)
-options = ort.SessionOptions()
-options.intra_op_num_threads = min(4, os.cpu_count() or 1)
-options.inter_op_num_threads = 1
-options.log_severity_level = 3
 
 
 def run(index, **inputs):
@@ -96,41 +86,72 @@ def subject(prompts):
     return np.clip(mask * 1.4 + .5, 0, 1)
 
 
-image = cv2.imdecode(np.frombuffer(sys.stdin.buffer.read(), dtype=np.uint8), cv2.IMREAD_UNCHANGED)
-if image.ndim == 2:
-    image = cv2.cvtColor(image, cv2.COLOR_GRAY2BGRA)
-if image.shape[2] == 3:
-    image = cv2.cvtColor(image, cv2.COLOR_BGR2BGRA)
-if image.dtype == np.uint16:
-    image = (image >> 8).astype(np.uint8)
-h, w = image.shape[:2]
-mode = sys.argv[2]
-if mode == "map":
-    image[:, :, :3] = (depth() * 255).astype(np.uint8)[:, :, None]
-else:
-    prompts = [tuple(map(float, p.split(","))) for p in sys.argv[3:]]
-    mask = subject(prompts)
-    # Discard unrelated islands when tapping a foreground object. Keep every
-    # component the artist selected, including isolated details.
-    _, groups = cv2.connectedComponents((mask > .25).astype(np.uint8))
-    chosen = {int(groups[min(h - 1, int(y * h)), min(w - 1, int(x * w))])
-              for x, y, keep in prompts if keep} - {0}
-    if chosen:
-        mask *= cv2.dilate(np.isin(groups, list(chosen)).astype(np.uint8), np.ones((3, 3), np.uint8))
-    if mode == "parallax":
-        # Use depth to recover near details separated from the subject. Repair the
-        # exposed rim of the background where the parallax plane moves away.
-        d = depth()
-        near = np.median(d[mask > .5]) if mask.max() > .5 else .5
-        rim = cv2.dilate(mask, np.ones((11, 11), np.uint8))
-        mask = np.maximum(mask, rim * np.clip((d - near) * 12., 0, 1))
-        back = image.copy()
-        border = (cv2.dilate(mask, np.ones((9, 9), np.uint8)) -
-                  cv2.erode(mask, np.ones((47, 47), np.uint8))) > .15
-        back[:, :, :3] = cv2.inpaint(back[:, :, :3], border.astype(np.uint8), 4, cv2.INPAINT_TELEA)
-        import struct
-        png = cv2.imencode(".png", back)[1].tobytes()
-        sys.stdout.buffer.write(struct.pack(">I", len(png)) + png)
-    image[:, :, 3] = (image[:, :, 3] * mask).astype(np.uint8)
-    image[image[:, :, 3] == 0] = 0
-sys.stdout.buffer.write(cv2.imencode(".png", image)[1].tobytes())
+def repair_backdrop(image, mask):
+    # At full tilt the subject can move by 8% of the card width. Fill its
+    # entire footprint, including the feathered edge, to avoid a second copy.
+    # Bound the inpainting cost and keep original pixels outside the repair.
+    h, w = mask.shape
+    scale = min(1, 768 / max(w, h))
+    size = (max(1, round(w * scale)), max(1, round(h * scale)))
+    hole = cv2.dilate((mask > .05).astype(np.uint8), np.ones((9, 9), np.uint8))
+    small = cv2.resize(image, size, interpolation=cv2.INTER_AREA)
+    # Pixels touching the subject must not feed its colour back into the fill.
+    missing = cv2.resize(hole * 255, size, interpolation=cv2.INTER_AREA)
+    missing = cv2.dilate(missing, np.ones((3, 3), np.uint8))
+    if missing.all():
+        return np.zeros_like(image)
+    small[:, :, :3] = cv2.inpaint(small[:, :, :3], missing, 3, cv2.INPAINT_NS)
+    if small[:, :, 3].min() < 255:
+        small[:, :, 3] = cv2.inpaint(small[:, :, 3], missing, 3, cv2.INPAINT_NS)
+    back = image.copy()
+    cv2.copyTo(cv2.resize(small, (w, h)), hole, back)
+    back[back[:, :, 3] == 0] = 0
+    return back
+
+
+if __name__ == "__main__":
+    if sys.argv[2] == "install":
+        for i in range(len(models)):
+            model(i, True)
+        sys.exit(0)
+
+    cv2.setNumThreads(2)
+    options = ort.SessionOptions()
+    options.intra_op_num_threads = min(4, os.cpu_count() or 1)
+    options.inter_op_num_threads = 1
+    options.log_severity_level = 3
+
+    image = cv2.imdecode(np.frombuffer(sys.stdin.buffer.read(), dtype=np.uint8), cv2.IMREAD_UNCHANGED)
+    if image.ndim == 2:
+        image = cv2.cvtColor(image, cv2.COLOR_GRAY2BGRA)
+    if image.shape[2] == 3:
+        image = cv2.cvtColor(image, cv2.COLOR_BGR2BGRA)
+    if image.dtype == np.uint16:
+        image = (image >> 8).astype(np.uint8)
+    h, w = image.shape[:2]
+    mode = sys.argv[2]
+    if mode == "map":
+        image[:, :, :3] = (depth() * 255).astype(np.uint8)[:, :, None]
+    else:
+        prompts = [tuple(map(float, p.split(","))) for p in sys.argv[3:]]
+        mask = subject(prompts)
+        # Discard unrelated islands when tapping a foreground object. Keep every
+        # component the artist selected, including isolated details.
+        _, groups = cv2.connectedComponents((mask > .25).astype(np.uint8))
+        chosen = {int(groups[min(h - 1, int(y * h)), min(w - 1, int(x * w))])
+                  for x, y, keep in prompts if keep} - {0}
+        if chosen:
+            mask *= cv2.dilate(np.isin(groups, list(chosen)).astype(np.uint8), np.ones((3, 3), np.uint8))
+        if mode == "parallax":
+            # Use depth to recover near details separated from the subject.
+            d = depth()
+            near = np.median(d[mask > .5]) if mask.max() > .5 else .5
+            rim = cv2.dilate(mask, np.ones((11, 11), np.uint8))
+            mask = np.maximum(mask, rim * np.clip((d - near) * 12., 0, 1))
+            back = repair_backdrop(image, mask)
+            import struct
+            png = cv2.imencode(".png", back)[1].tobytes()
+            sys.stdout.buffer.write(struct.pack(">I", len(png)) + png)
+        image[:, :, 3] = (image[:, :, 3] * mask).astype(np.uint8)
+        image[image[:, :, 3] == 0] = 0
+    sys.stdout.buffer.write(cv2.imencode(".png", image)[1].tobytes())

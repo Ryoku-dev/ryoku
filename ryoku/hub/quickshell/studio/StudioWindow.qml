@@ -102,6 +102,8 @@ FocusScope {
         } else {
             studioProject.select(root.previousSelection);
             stage.playing = root.wasPlaying;
+            if (root.section === "design")
+                stage.forceActiveFocus();
         }
     }
     function publishToFriends(pack) {
@@ -238,7 +240,7 @@ FocusScope {
                         anchors.verticalCenter: parent.verticalCenter
                         text: studioProject.data ? studioProject.data.name : ""
                         maximumLength: 24
-                        enabled: studioProject.projectId !== ""
+                        enabled: studioProject.projectId !== "" && !root.previewing
                         Accessible.name: I18n.tr("Design name")
                         onEditingFinished: {
                             var n = text.trim();
@@ -293,7 +295,10 @@ FocusScope {
                         glyph: "share"
                         text: I18n.tr("Share")
                         enabled: studioProject.projectId !== ""
-                        onClicked: shareOut.open()
+                        onClicked: {
+                            root.previewing = false;
+                            shareOut.open();
+                        }
                     }
                     WearPlaque {
                         id: wear
@@ -358,7 +363,7 @@ FocusScope {
                     Editor.Canvas {
                         id: stage
                         anchors.fill: parent
-                        enabled: !root.previewing
+                        previewing: root.previewing
                         project: studioProject
                         library: studioLibrary
                         footRoom: root.previewing ? 0 : tools.height + LithicTokens.space.s3

@@ -7,9 +7,12 @@ import QtQuick
 Item {
     id: root
     property alias source: sheet.source
-    readonly property alias status: sheet.status
+    property var parallax: null
+    property vector2d tilt: Qt.vector2d(0, 0)
+    readonly property int status: parallax && (GraphicsInfo.api === GraphicsInfo.Software || depth.status === ShaderEffect.Error)
+        ? Image.Error : sheet.status
     property int fillMode: Image.PreserveAspectFit
-    property alias mipmap: sheet.mipmap
+    property bool mipmap: false
     property int loopMs: 0
     property bool playing: false
     readonly property bool animated: loopMs >= 1000 && loopMs <= 6000
@@ -27,6 +30,8 @@ Item {
     }
     Image {
         id: sheet
+        visible: !root.parallax
+        mipmap: root.mipmap && !root.parallax
         x: -(root.frame % 8) * root.width
         y: -Math.floor(root.frame / 8) * root.height
         width: root.width * (root.animated ? 8 : 1)
@@ -35,5 +40,16 @@ Item {
         // already composed to fit the card, even after integral downsampling.
         fillMode: root.animated ? Image.Stretch : root.fillMode
         cache: !root.animated
+    }
+    ShaderEffect {
+        id: depth
+        anchors.fill: parent
+        visible: !!root.parallax && GraphicsInfo.api !== GraphicsInfo.Software
+        property var source: visible ? sheet : null
+        property vector4d camera: Qt.vector4d(root.tilt.x, root.tilt.y, root.parallax?.back || 0, root.parallax?.front || 0)
+        property color plate: root.parallax?.plate || "transparent"
+        property vector2d options: Qt.vector2d(root.parallax?.blend === "screen" ? 1 : root.parallax?.blend === "add" ? 2 : 0,
+            0.5 / Math.max(1, sheet.sourceSize.width))
+        fragmentShader: Qt.resolvedUrl("../../shaders/scene-depth.frag.qsb")
     }
 }

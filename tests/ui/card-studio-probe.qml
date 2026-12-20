@@ -1,11 +1,16 @@
 pragma ComponentBehavior: Bound
 
 import QtQuick
+import QtTest as Testing
 import Quickshell
 import Lithic
 import Ryoku.Ui.Singletons
 import "Singletons"
 import "components"
+import "components/about" as About
+// The probe loads through qs: rather than Studio’s file: URL. Let Quickshell
+// discover the types normally resolved by SceneView’s relative file imports.
+import "components/about/scenes" as Scenes
 import "studio"
 import "studio/panels"
 
@@ -32,6 +37,31 @@ ShellRoot {
         const found = find(parent, it => it.visible && (prop !== "toggled" || it instanceof Toggle) && prop in it && it.Accessible.name === label);
         check(found, "missing " + label);
         return found;
+    }
+    Component {
+        id: traded
+        About.TradingCard {
+            sceneFocused: true
+            showPrint: true
+            wearsLive: false
+            cardsStoreRoot: Quickshell.env("HOME")
+        }
+    }
+    function checkPrint(studio) {
+        const sticker = { enabled:true, back:false, pinMoved:true, pinX:.1, pinY:.1, pinStyle:"halo" };
+        const scene = { preset:"print", sticker, reveal:"none", pinAccent:"#ffae34" };
+        const badge = { role:"tester" };
+        const entry = { id:"0011223344556677", printRev:"abcde0123456", hero:{}, hw:{ threads:4, ramGb:8, refresh:60, width:1920 },
+            name:"Test", epithet:"", scene, badge, signed:true, verified:true, badgeCheck:"ok", style:"stand" };
+        const card = traded.createObject(studio, { traded:entry });
+        check(card.posterOnly && !card.stickerItem.visible && !card.badgePinItem, "poster contains its code and cannot borrow a signed record's badge");
+        card.traded = Object.assign({}, entry, { scene:Object.assign({}, scene, { loopMs:2000 }), scenePin:badge });
+        check(!card.posterOnly && card.stickerItem.visible && card.classic, "animated print restores the front code independently of the signed style");
+        check(card.badgePinItem && !card.badgePinItem.sample && card.pinBadge.role === "tester", "device-verified print gets its pin");
+        check(card.badgePinItem.badgeSpec.accent === scene.pinAccent, "the pin keeps the maker's colour");
+        card.traded = Object.assign({}, entry, { scene:Object.assign({}, scene, { sticker:Object.assign({}, sticker, { back:true }), loopMs:2000 }) });
+        check(!card.badgePinItem && !card.stickerItem.visible, "switching editions clears the pin and respects the back");
+        card.destroy();
     }
     // the canvas as a pointer and the keys drive it, on a design of its own
     function canvas(studio) {
@@ -96,6 +126,61 @@ ShellRoot {
         project.setPalette({ ink: "#eeeeee", accent: "#00ff88", plate: "#101010", rim: "#333333" });
         check(project.layer(first).color === "#00ff88", "layers in the card's accent follow it");
         check(control(studio, "Use on my card", "put").enabled, "the design can be worn");
+    }
+    function preview(studio) {
+        const stage = find(studio, it => "penPoints" in it && "hitAt" in it);
+        const project = stage.project;
+        const original = project.data;
+        project.setCard({ sticker: { enabled: true, back: true, details: false, large: false, finish: "orbit" }, scene: { preset: "mesh" } }, "");
+        const selection = project.selected.join();
+        const before = JSON.stringify(project.data);
+        stage.playing = false;
+        stage.focusPlane = "art0";
+        studio.togglePreview();
+        const card = find(studio, it => it.visible && it.enabled && it.worldShown && "navigateScene" in it);
+        check(card && stage.playing && !studio.editing, "Preview exposes an interactive whole card");
+        const view = find(card, it => "meshEdited" in it && "pan" in it);
+        check(view && view.interactive, "Preview accepts scene gestures");
+        check(events.keyClick(Qt.Key_Right, 0, 1) && view.pan > 0, "Preview arrows turn the camera");
+        const previousTool = stage.tool;
+        events.keyClick(Qt.Key_Space, 0, 1);
+        events.keyClick(Qt.Key_T, 0, 1);
+        events.keyClick(Qt.Key_A, Qt.ControlModifier, 1);
+        check(stage.playing && stage.tool === previousTool && !project.selected.length, "Preview ignores editor shortcuts");
+        const moved = view.mesh.points.slice();
+        if (view.fallback) {
+            // The software renderer uses a still. Exercise the same release
+            // signal without pretending the still has draggable handles.
+            moved[0] = view.mesh.shift(moved[0], .1, .1);
+            view.mesh.local = moved;
+            view.meshEdited(moved);
+        } else {
+            const pan = view.pan;
+            const drag = (x, y, dx, dy) => {
+                events.mousePress(view, x, y, Qt.LeftButton, 0, 1);
+                events.mouseMove(view, x + dx, y + dy, 10, Qt.LeftButton, 0);
+                events.mouseRelease(view, x + dx, y + dy, Qt.LeftButton, 0, 1);
+            };
+            drag(view.width / 2, view.height / 2, 70, 85);
+            events.mouseWheel(view, view.width / 2, view.height / 2, 0, 0, 0, 120, 1);
+            check(view.pan !== pan && view.pinch > 1, "Preview receives camera drag and zoom");
+            const p = view.mesh.projected[0];
+            drag(p.x * view.width, p.y * view.height, 60, 35);
+            check(view.mesh.local && view.mesh.local[0].x !== moved[0].x, "Preview receives mesh gestures");
+            moved[0] = view.mesh.local[0];
+        }
+        check(JSON.stringify(project.data) === before, "Preview mesh drag left the design untouched");
+        studio.togglePreview();
+        check(!stage.playing && stage.focusPlane === "art0" && project.selected.join() === selection,
+            "Preview restores selection, playback and plane focus");
+        stage.focusPlane = "";
+        stage.playing = true;
+        const editView = find(stage.cardItem, it => "meshEdited" in it && "pan" in it);
+        check(editView && !editView.mesh.local && editView.pan === 0, "Preview leaves no temporary camera or mesh state");
+        editView.meshEdited(moved);
+        check(project.data.card.scene.mesh[0].x === moved[0].x, "editing a mesh still updates its design");
+        stage.playing = false;
+        project.data = original;
     }
     property int sizeIndex: 0
     function run() {
@@ -179,7 +264,9 @@ ShellRoot {
         studio.go("nowhere/else");
         check(studio.section === "submit", "unknown sections change nothing");
         studio.go("design");
+        checkPrint(studio);
         canvas(studio);
+        preview(studio);
         studio.togglePreview();
         studio.go("layout");
         check(!studio.previewing && editor.shownView === "home", "left preview");
@@ -219,6 +306,7 @@ ShellRoot {
 
         Item {
             id: host
+            Testing.TestEvent { id: events }
             anchors.fill: parent
             readonly property Item overlayItem: host
             readonly property string sizeClass: "expanded"

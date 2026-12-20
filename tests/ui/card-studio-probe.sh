@@ -11,6 +11,7 @@ ln -s "$repo/docs/lithic/library/qml/Lithic" "$work/qml/Lithic"
 ln -s "$repo/docs/lithic/library/go" "$work/go"
 cp -a "$repo/ryoku/hub/quickshell" "$work/hub"
 cp "$here/card-studio-probe.qml" "$work/hub/Probe.qml"
+cp "$work/hub/studio/templates/pond.png" "$work/home/0011223344556677.png"
 
 # Only the isolated profile is real. Do not publish a card, open another app
 # or reach a running desktop when exercising the Studio controls.

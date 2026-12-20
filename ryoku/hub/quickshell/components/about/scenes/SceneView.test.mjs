@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
-import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
-import { tmpdir } from "node:os";
+import { copyFileSync, existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { homedir, tmpdir } from "node:os";
 import { join } from "node:path";
 import test from "node:test";
 import vm from "node:vm";
@@ -95,8 +95,18 @@ Item {
             compare(card.bend, 0);
             mouseDrag(card, 340, 100, 86, 28);
             verify(card.pan < 0 && card.lift > 0);
+            card.time = -1;
+            card.playing = true;
             card.replay();
-            tryVerify(() => card.opening > 0);
+            card.tap(.5,.65);
+            tryVerify(() => card.opening > 0 && card.opening < .99);
+            card.playing = false;
+            const held = [card.opening, card.ripple, card.seconds];
+            wait(130);
+            compare([card.opening, card.ripple, card.seconds], held);
+            card.playing = true;
+            tryVerify(() => card.opening < held[0] && card.ripple < held[1]);
+            card.time = .35;
             card.reducedMotion = true;
             compare(card.seconds, 0);
             compare(card.opening, 0);
@@ -130,6 +140,15 @@ Item {
             waitForRendering(card);
             const cloud = grabImage(card);
             verify(cloud.green(315,440)>120);
+            card.time = 1.5;
+            for (const preset of card.worlds) {
+                card.settings = { preset, wind:-1, amount:.8, cloud:"gICA////" };
+                waitForRendering(card);
+                const west = grabImage(card);
+                card.settings = Object.assign({},card.settings,{wind:1});
+                waitForRendering(card);
+                verify(!west.equals(grabImage(card)), "wind must affect " + preset);
+            }
         }
     }
 }
@@ -138,9 +157,166 @@ Item {
         if (backend)
             writeFileSync(testFile, readFileSync(testFile, "utf8").replace("software: false", "software: true"));
         const result = spawnSync("/usr/bin/xvfb-run", ["-a", runner, "-input", testFile], {
-            encoding: "utf8", timeout: 30000,
+            encoding: "utf8", timeout: 60000,
             env: { ...process.env, QT_QPA_PLATFORM: "xcb", QT_SCALE_FACTOR: "1", QT_QUICK_BACKEND: backend, LIBGL_ALWAYS_SOFTWARE: "1" }
         });
         assert.equal(result.status, 0, [result.stderr, result.stdout].join("\n"));
     }
+});
+
+// Quickshell provides the real Hub singletons. Keep the test window on a
+// private X server, with a disposable profile and no connection to a session.
+const imports = join(homedir(), ".local/lib/qt6/qml");
+const shell = available && existsSync("/usr/bin/qs") && existsSync(join(imports, "Lithic/qmldir"))
+    && existsSync(join(imports, "Ryoku/Ui/Singletons/qmldir"));
+test("binder opens prints and worlds, pausing the lens, camera and ripple together", {
+    skip: shell ? false : "requires Quickshell and local Ryoku QML modules"
+}, t => {
+    const temp = mkdtempSync(join(tmpdir(), "ryoku-card-clock-"));
+    t.after(() => rmSync(temp, { recursive: true, force: true }));
+    copyFileSync(new URL("../../../studio/templates/pond.png", scenes), join(temp, "0011223344556677.png"));
+    const source = join(temp, "shell.qml");
+    writeFileSync(source, `
+//@ pragma ShellId ryoku-card-clock-test
+import QtQuick
+import Quickshell
+import "${new URL("..", scenes).href.slice(0,-1)}" as About
+
+ShellRoot {
+    FloatingWindow {
+        visible: true
+        implicitWidth: 630
+        implicitHeight: 880
+        About.TradingCard {
+            id: card
+            sceneFocused: true
+            scenePaused: true
+            live: !scenePaused
+            wearsLive: false
+            cardsStoreRoot: Quickshell.env("HOME")
+            traded: ({
+                id:"0011223344556677", printRev:"abcde0123456", name:"Test", epithet:"", hero:{},
+                hw:{ threads:4, ramGb:8, refresh:60, width:1920 },
+                scene:{ preset:"print", mood:"signal", amount:.6, reveal:"turn", sticker:{ enabled:true, back:true } }
+            })
+        }
+        Timer {
+            interval: 200
+            running: true
+            repeat: true
+            property int step: 0
+            function find(item, key) {
+                if (item[key] !== undefined) return item;
+                for (const child of item.children) {
+                    const match = find(child,key);
+                    if (match) return match;
+                }
+                return null;
+            }
+            onTriggered: {
+                const lens = find(card, "moodIndex");
+                const view = find(card, "opening");
+                const frame = [lens.seconds, lens.scale, view?.opening, view?.ripple];
+                console.log("CLOCK", JSON.stringify(frame));
+                switch (step++) {
+                case 0: card.scenePaused = false; break;
+                case 1: card.scenePaused = true; break;
+                case 2: card.scenePaused = false; break;
+                case 3:
+                    card.traded = Object.assign({}, card.traded, {printRev:"abcde0123457",
+                        scene:Object.assign({},card.traded.scene,{preset:"pond"})});
+                    break;
+                case 4: view.tap(.5,.68); break;
+                case 5: card.scenePaused = true; break;
+                case 6: card.scenePaused = false; break;
+                case 7: card.replayScene(); break;
+                case 8: Qt.quit(); break;
+                }
+            }
+        }
+    }
+}
+`);
+    const result = spawnSync("/usr/bin/xvfb-run", ["-a", "/usr/bin/qs", "-p", source], {
+        encoding: "utf8", timeout: 20000,
+        env: { ...process.env, HOME: temp, XDG_DATA_HOME: join(temp, "data"), XDG_CONFIG_HOME: join(temp, "config"),
+            QML_IMPORT_PATH: imports, QML2_IMPORT_PATH: imports, QT_QPA_PLATFORM: "xcb", QT_QUICK_BACKEND: "",
+            WAYLAND_DISPLAY: "", LIBGL_ALWAYS_SOFTWARE: "1" }
+    });
+    const log = result.stderr + result.stdout;
+    const frames = [...log.matchAll(/CLOCK (\[[^\n]+?\])/g)].map(m => JSON.parse(m[1]));
+    assert.equal(frames.length, 9, log);
+    assert.ok(frames[0][1] < 1 && frames[1][1] > frames[0][1], "the print opens through its live lens");
+    assert.deepEqual(frames[2], frames[1]);
+    assert.ok(frames[3][0] > frames[2][0]);
+    assert.ok(frames[5][2] > 0 && frames[5][3] > 0);
+    assert.deepEqual(frames[6], frames[5]);
+    assert.ok(frames[7][0] > frames[6][0] && frames[7][2] < frames[6][2] && frames[7][3] < frames[6][3]);
+    assert.ok(frames[8][2] > frames[7][2], "replay restarts the entrance");
+});
+
+test("the cinematic rain loop closes and a static ASCII print still follows the pointer", {
+    skip: available ? false : "requires Qt 6 Quick Test and Xvfb"
+}, t => {
+    const temp = mkdtempSync(join(tmpdir(), "ryoku-scene-lens-"));
+    t.after(() => rmSync(temp, { recursive: true, force: true }));
+    const file = join(temp, "tst_lens.qml");
+    writeFileSync(file, `
+import QtQuick
+import QtTest
+import "${new URL("..", scenes).href.slice(0,-1)}" as About
+Item {
+    id: stage
+    width: 630; height: 880
+    Rectangle { id: background; anchors.fill: parent; color: "#505469" }
+    About.SceneLens {
+        id: lens
+        anchors.fill: parent
+        input: background
+        settings: ({mood:"noir", amount:1})
+        tilt: Qt.vector2d(0, 0)
+        seconds: 0
+    }
+    TestCase {
+        name: "StudioLens"
+        when: windowShown
+        function test_cinema() {
+            for (const mood of ["noir", "ember"]) {
+                lens.settings = {mood, amount:1};
+                lens.seconds = 0;
+                waitForRendering(stage);
+                const start = grabImage(stage);
+                lens.seconds = 1;
+                waitForRendering(stage);
+                verify(!start.equals(grabImage(stage)), mood + " moves");
+                lens.seconds = 6;
+                waitForRendering(stage);
+                const end = grabImage(stage);
+                let worst = 0;
+                for (let x = 0; x < 630; x += 3)
+                    for (let y = 0; y < 880; y += 7)
+                        worst = Math.max(worst, Math.abs(start.red(x, y) - end.red(x, y)));
+                verify(worst <= 1, mood + " jumps by " + worst + " at the loop boundary");
+            }
+        }
+        function test_print() {
+            lens.settings = {filter:"ascii"};
+            lens.printed = true;
+            lens.tilt = Qt.vector2d(-.5, 0);
+            waitForRendering(stage);
+            const left = grabImage(stage);
+            lens.tilt = Qt.vector2d(.5, 0);
+            waitForRendering(stage);
+            const right = grabImage(stage);
+            verify(left.green(158,440) > right.green(158,440));
+            verify(left.green(472,440) < right.green(472,440));
+        }
+    }
+}
+`);
+    const result = spawnSync("/usr/bin/xvfb-run", ["-a", runner, "-input", file], {
+        encoding: "utf8", timeout: 30000,
+        env: { ...process.env, QT_QPA_PLATFORM: "xcb", QT_SCALE_FACTOR: "1", QT_QUICK_BACKEND: "", LIBGL_ALWAYS_SOFTWARE: "1" }
+    });
+    assert.equal(result.status, 0, result.stderr + result.stdout);
 });

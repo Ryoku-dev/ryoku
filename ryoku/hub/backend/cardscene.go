@@ -31,18 +31,18 @@ var errScenePrint = errors.New("damaged or unsupported interactive card. Send th
 
 // Only a flattened PNG of the visible overlay can accompany a preset.
 // Pass it through the same media worker as the outer print, in both directions.
-func sceneArtwork(raw []byte, loop bool) ([]byte, error) {
-	if len(raw) == 0 && !loop {
+func sceneArtwork(raw []byte, scene studioScene) ([]byte, error) {
+	if len(raw) == 0 && scene.LoopMS == 0 && scene.Parallax == nil {
 		return nil, nil
 	}
-	if len(raw) > maxSceneArtBytes || len(raw) < 24 || !bytes.HasPrefix(raw, []byte("\x89PNG\r\n\x1a\n")) || !sceneArtSize(int(binary.BigEndian.Uint32(raw[16:])), int(binary.BigEndian.Uint32(raw[20:])), loop) {
+	if len(raw) > maxSceneArtBytes || len(raw) < 24 || !bytes.HasPrefix(raw, []byte("\x89PNG\r\n\x1a\n")) || !sceneArtSize(int(binary.BigEndian.Uint32(raw[16:])), int(binary.BigEndian.Uint32(raw[20:])), scene) {
 		return nil, errScenePrint
 	}
 	art, err := inspectMedia(context.Background(), raw, false)
 	if err != nil {
 		return nil, fmt.Errorf("scene overlay: %w", err)
 	}
-	if art.Extension != "png" || art.Frames != 1 || !sceneArtSize(art.Width, art.Height, loop) || len(art.Poster) > maxSceneArtBytes {
+	if art.Extension != "png" || art.Frames != 1 || !sceneArtSize(art.Width, art.Height, scene) || len(art.Poster) > maxSceneArtBytes {
 		return nil, errScenePrint
 	}
 	return art.Poster, nil
@@ -67,7 +67,7 @@ func attachScenePrint(img image.Image, levels [][]int, scene studioScene, overla
 	if len(overlayBytes) == 1 {
 		overlay = overlayBytes[0]
 	}
-	art, err := sceneArtwork(overlay, scene.LoopMS != 0)
+	art, err := sceneArtwork(overlay, scene)
 	if err != nil {
 		return nil, err
 	}
@@ -140,7 +140,7 @@ func readScenePrint(img image.Image) (codedDesign, *studioScene, []byte, error) 
 	if err != nil {
 		return codedDesign{}, nil, nil, errScenePrint
 	}
-	art, err := sceneArtwork(frame[sceneHeader+metaLen:len(frame)-4], envelope.Scene.LoopMS != 0)
+	art, err := sceneArtwork(frame[sceneHeader+metaLen:len(frame)-4], envelope.Scene)
 	if err != nil {
 		return codedDesign{}, nil, nil, err
 	}

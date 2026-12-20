@@ -36,7 +36,8 @@ float glyph(vec2 p,float y){
 float weather(vec2 pos,float phase,float lane,float lengthY,float slope){
     vec2 cell=vec2(pos.x+pos.y*slope,pos.y)*vec2(lane,4.);
     float seed=jitter(vec2(floor(cell.x),lane));
-    cell.y+=seed*1.7-phase*(4.+floor(seed*3.));
+    // A lane repeats every two rows. Advance by whole pairs each loop.
+    cell.y+=seed*1.7-phase*2.*floor(seed*4.);
     float chance=jitter(vec2(floor(cell.x),mod(floor(cell.y),2.)));
     vec2 r=fract(cell)-vec2(.12+.76*chance,.5);
     return step(.52,seed)*exp(-r.x*r.x*1700.-r.y*r.y/lengthY)*(.28+chance*.72);
@@ -101,17 +102,23 @@ void main(){
     vec2 block=pos/size;
     vec2 p=fract(block)-.5;
     vec2 at=uv;
-    if(mode>0.&&mode<5.)at=(floor(block)+.5)*size/vec2(630.,880.);
+    if(mode>0.&&mode<5.&&light.w<.5)at=(floor(block)+.5)*size/vec2(630.,880.);
     vec3 rgb=texture(source,at).rgb;
     float l=grey(rgb);
     vec3 dark=vec3(.027,.028,.06);
     if(mode==1.){
         vec2 q=(uv-.5-tilt*.5)*vec2(1.,1.4);
         float scan=1.-smoothstep(.06,.26,length(q));
-        l=clamp(l+.15*scan*(.65+.35*sin(t*3.+length(q)*55.)),0.,1.);
-        float a=glyph(p,l)*step(abs(p.x),.413)*step(abs(p.y),.408);
-        vec3 neon=mix(vec3(.15,.92,.82),vec3(1.,.82,.47),smoothstep(.28,.7,l));
-        rgb=mix(dark+rgb*.10,neon*.56+rgb*.64,a);
+        float trace=scan*(.65+.35*sin(t*3.+length(q)*55.));
+        if(light.w>.5){
+            // The printed glyphs are already sharp. Relight their ink in place.
+            rgb+=trace*vec3(.19,.69,.56)*smoothstep(.05,.48,l)*(1.-rgb);
+        }else{
+            l=clamp(l+.15*trace,0.,1.);
+            float a=glyph(p,l)*step(abs(p.x),.413)*step(abs(p.y),.408);
+            vec3 neon=mix(vec3(.15,.92,.82),vec3(1.,.82,.47),smoothstep(.28,.7,l));
+            rgb=mix(dark+rgb*.10,neon*.56+rgb*.64,a);
+        }
     }else if(mode==2.){
         rgb=floor(rgb*8.+.5)/8.;
     }else if(mode==3.){

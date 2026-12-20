@@ -107,6 +107,7 @@ View3D {
                         fragmentShader: Qt.resolvedUrl("Sky.frag")
                         property bool night: view.host.night
                         property int scene: view.presetId
+                        property real wind: view.host.wind
                         property real phase: view.host.phase
                         property real yaw: view.host.yaw
                         property real pitch: view.host.pitch
@@ -162,6 +163,9 @@ View3D {
         active: view.splats
         sourceComponent: Node {
             y: 124
+            // Advect the constellation as a single volume so imported
+            // silhouettes never shear. Return exactly to its origin at six seconds.
+            x: view.host.wind * 16 * (1 - Math.cos(view.host.phase))
             eulerRotation.z: view.cloud ? 0 : 44 + 3 * Math.sin(view.host.phase)
             eulerRotation.x: view.cloud ? 0 : 9
             Batch {

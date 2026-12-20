@@ -40,9 +40,9 @@ function fixture() {
         }
     };
     const context = vm.createContext({
-        root, stillLoader: loader, ready: timer, settle: timer, Studio: studio,
+        root, stillLoader: loader, ready: timer, settle: timer, depthReady: timer, Studio: studio,
         I18n: { tr: text => text }, Quickshell: { env: () => "/private" },
-        Paths: { picturesDir: "/pictures" }, Qt: { size() {}, formatDateTime: () => "stamp" },
+        Paths: { picturesDir: "/pictures" }, Qt: { size() {}, rect: (x, y, w, h) => ({x, y, w, h}), formatDateTime: () => "stamp" },
         SysInfo: { loaded: true, sysUser: "user" }, CardCode: { code: {} },
         Changes: {
             run(argv, done, options) { calls.push({ argv: [...argv], done, options }); },
@@ -188,4 +188,44 @@ test("portable visible movement samples a single loop of the art and cleans up p
     assert.equal(f.root.host.time, 0);
     assert.equal(f.root.sceneCapture, null);
     assert.deepEqual(f.calls[3].argv, ["rm", "-rf", "--", "/private/art"]);
+});
+
+test("a two-plane print sends only the visible art at its two authored depths", () => {
+    const f = sceneFixture([
+        { plane: "background", visible: false, kind: "image", src: "hidden.webp" },
+        { plane: "art0", visible: true, kind: "image", src: "repaired.png" },
+        { plane: "art3", visible: true, kind: "image", src: "cutout.png" }
+    ]);
+    const card = f.loader.item;
+    const art = [
+        { depth: 0.15, item: { width: 1120, height: 780 } },
+        { depth: 1, blend: "screen", item: { width: 1120, height: 780 } }
+    ];
+    card.worldShown = false;
+    card.publicComposite = {};
+    card.liveDesign = { art, palette: { plate: "#123456" } };
+    f.start("copy");
+    f.calls[0].done(true, "/private/card.png");
+    f.calls[1].done(true, "/private/pair");
+    const capture = f.root.depthCapture;
+    assert.equal(capture.planes.length, 2);
+    const crop = f.root.depthCrop(art[1]);
+    assert.ok(crop.x > 200 && crop.y > 0 && crop.w < 600 && crop.h < 780);
+    capture.done();
+    const cmd = f.calls[2].argv;
+    assert.deepEqual(JSON.parse(cmd[4]).parallax, { back: .15, front: 1, blend: "screen", plate: "#123456" });
+    assert.ok(!cmd.join(" ").includes("hidden.webp"));
+    assert.deepEqual(cmd.slice(-3), ["/private/pair/depth.png", "/private/card.png", "--copy"]);
+});
+
+test("a full background stays fixed and an extra frame retains the composite path", () => {
+    const f = fixture();
+    const bg = { width: 1260, height: 1760 };
+    const card = { worldShown: true, liveDesign: { background: bg, art: [{ depth: 1, blend: "add" }] } };
+    const pair = f.root.depthPair(card);
+    assert.equal(pair.settings.blend, "normal");
+    assert.equal(pair.settings.back, 0);
+    assert.deepEqual(f.root.depthCrop(pair.planes[0]), { x: 0, y: 0, w: 1260, h: 1760 });
+    card.liveDesign.frame = {};
+    assert.equal(f.root.depthPair(card), null);
 });

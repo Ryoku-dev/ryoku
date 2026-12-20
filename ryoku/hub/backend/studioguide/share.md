@@ -31,7 +31,8 @@ Large if a chat will shrink it. Send just the finished picture, since the
 binder stores the whole first frame, including anything around the sticker.
 
 Friends need a version that reads stickers. Older versions read Classic.
-A sticker can be copied. Only the signed record vouches for a card, and a
-shared picture never grants a badge. When a signed record exists, open the
-card and choose Show shared picture to view the print. Review still uses
-the classic layout and never sends a custom QML face.
+A sticker can be copied. A print can show a team pin only when its device
+signature matches a verified badge. It never grants a badge. A newly added
+scene plays first. To revisit it alongside a signed record, choose Show
+shared picture or Show shared prints. Review still uses the classic layout
+and never sends a custom QML face.

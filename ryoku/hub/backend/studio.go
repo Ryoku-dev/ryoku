@@ -320,8 +320,8 @@ func studioValidate(p *studioProject, dir string) error {
 	if err := validateStudioScene(c.Scene); err != nil {
 		return err
 	}
-	if c.Scene.LoopMS != 0 || c.Scene.Builtin != "" {
-		return errors.New("the atlas clock belongs to a shared print")
+	if c.Scene.LoopMS != 0 || c.Scene.Builtin != "" || c.Scene.Parallax != nil || c.Scene.PinAccent != "" {
+		return errors.New("playback and pin metadata belong to a shared print")
 	}
 	if c.Scene.Sticker != (studioSticker{}) {
 		return errors.New("set sticker placement on card.sticker")

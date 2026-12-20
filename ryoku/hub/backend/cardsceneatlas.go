@@ -17,8 +17,11 @@ const sceneCols, sceneRows = 8, 6
 
 var sceneTiles = [...]image.Point{{252, 352}, {189, 264}, {126, 176}, {90, 126}}
 
-func sceneArtSize(w, h int, loop bool) bool {
-	if !loop {
+func sceneArtSize(w, h int, scene studioScene) bool {
+	if scene.Parallax != nil {
+		return slices.Contains(depthSheets, image.Pt(w, h))
+	}
+	if scene.LoopMS == 0 {
 		return w > 0 && h > 0 && w <= 630 && h <= 880
 	}
 	for _, tile := range sceneTiles {
@@ -43,6 +46,9 @@ func sceneCaptureSize(w, h int, tile image.Point) bool {
 // Only the local exporter opens a directory. Capture uses just the visible
 // planes, without the UI, a badge, private project data or a scene backdrop.
 func publicSceneArt(layer string, scene *studioScene) ([]byte, error) {
+	if scene.Parallax != nil {
+		return publicDepthPair(layer)
+	}
 	if scene.LoopMS == 0 {
 		return publicOverlay(layer)
 	}

@@ -79,6 +79,7 @@ Item {
     NumberAnimation {
         id: reveal
         target: root
+        paused: running && !root.playing
         property: "opening"
         from: 1
         to: 0
@@ -88,6 +89,7 @@ Item {
     NumberAnimation {
         id: wave
         target: root
+        paused: running && !root.playing
         property: "ripple"
         from: 1
         to: 0

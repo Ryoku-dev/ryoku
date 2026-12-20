@@ -18,6 +18,7 @@ Item {
     property var selected: null
     property string job: ""
     property bool inspecting: false
+    property bool printChosen: false
     property string error: ""
     property string message: ""
     // the last pull of friends' card records, in the card service's epoch seconds
@@ -159,6 +160,7 @@ Item {
     }
     function show(entry, fresh) {
         root.selected = entry;
+        root.printChosen = fresh && !!entry.scene;
         root.inspecting = true;
         root.message = fresh ? I18n.tr("Added to your binder") : "";
         if (fresh && root.opened && !Lithic.reduceMotion)
@@ -476,8 +478,7 @@ Item {
             }
             GridView {
                 id: grid
-                readonly property var editions: root.selected.editions || []
-            readonly property real cardWidth: 248
+                readonly property real cardWidth: 248
                 readonly property int columns: Math.max(1, Math.min(root.entries.length, Math.floor(parent.width / (cardWidth + 48))))
                 anchors.fill: parent
                 // the cards stand centred, as a binder page is laid out
@@ -533,8 +534,7 @@ Item {
         id: detail
         Item {
             id: detailRoot
-            property bool printChosen: false
-            readonly property bool printShown: !!root.selected.printRev && (printChosen || !root.selected.signed)
+            readonly property bool printShown: !!root.selected.printRev && (root.printChosen || !root.selected.signed)
             readonly property var editions: root.selected.editions || []
             readonly property real cardWidth: Math.min(430, width * 0.43, height * 630 / 880)
             BinderCard {
@@ -601,7 +601,10 @@ Item {
                     }
                     Label {
                         width: parent.width
-                        text: detailRoot.printShown ? I18n.tr("Shared picture · the sticker identifies the card. The artwork is unverified.") : root.verification(root.selected)
+                        text: !detailRoot.printShown ? root.verification(root.selected)
+                            : root.selected.scenePin ? I18n.tr("Team pin verified for %1. This print is shared directly.").replace("%1", root.selected.scenePin.login)
+                            : I18n.tr("Shared picture · the sticker identifies the card. The artwork is unverified.")
+                        textFormat: Text.PlainText
                         typeRole: "detail"
                         ink: !detailRoot.printShown && root.badgeVerified(root.selected) ? Lithic.gold : Lithic.fg2
                         wrapMode: Text.Wrap
@@ -622,7 +625,7 @@ Item {
                         text: detailRoot.printShown ? I18n.tr("Show signed card")
                             : detailRoot.editions.length > 1 ? I18n.tr("Show shared prints (%1)").replace("%1", detailRoot.editions.length)
                             : I18n.tr("Show shared picture")
-                        onClicked: detailRoot.printChosen = !detailRoot.printChosen
+                        onClicked: root.printChosen = !root.printChosen
                     }
                     Flow {
                         width: parent.width

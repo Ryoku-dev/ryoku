@@ -23,6 +23,7 @@ Node {
             fragmentShader: Qt.resolvedUrl("Field.frag")
             property real phase: field.clock
             property real amplitude: field.host.amount
+            property real wind: field.host.wind
             property bool night: field.host.night
             property real impact: field.host.ripple
             property vector2d target: field.host.ground

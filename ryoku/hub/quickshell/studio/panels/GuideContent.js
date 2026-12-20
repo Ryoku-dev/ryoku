@@ -7,16 +7,47 @@
 function sections(tr) {
     return [
         {
-            title: tr("What a design pack is"),
+            title: tr("Start with an editable card"),
             blocks: [
-                { kind: "p", text: tr("A card design is data: one design.json plus flat images with lowercase names. It repaints your card. Ryoku still draws the name, the hardware figures, the tick rulers and the code, so the card keeps sharing after you dress it. Nothing in a pack runs: QML, scripts and shaders are refused by the check and by review. That is a security boundary, not a bug. A fully custom card face is a card style, which only the project maintainer can integrate.") },
-                { kind: "p", text: tr("With a design on, your own picture is hidden: the pack's art is the window. Bring a figure.") },
-                { kind: "p", text: tr("What you wear stays private to you. Friends see a pack only after review approves it, and an approved pack always outranks a worn one.") },
-                { kind: "p", text: tr("QML of your own draws on this machine's card and in the pictures and GIFs you share. A submission carries the pictures its layers draw, never the QML.") }
+                { kind: "p", text: tr("Open Design, then Designs. Choose Lantern garden for hanging puppets, Lunar tide for SVG morphs or Pixel Play for a garden you can touch. Each template opens as a new design.") },
+                { kind: "li", text: tr("Click outside the artwork to show The card. In Interactive scene, choose a world or 2D art. A world fills the card on its own. Hide an opaque background layer to see it.") },
+                { kind: "li", text: tr("Play runs the editor. Drag to turn a scene, scroll to zoom or pull a branch in Pixel Play. In Mesh gradient, dragging a colour point edits the design.") },
+                { kind: "li", text: tr("Preview fits the whole card. Try the arrow keys and Space. Press Escape to return to editing. Camera and mesh changes made in Preview disappear when you leave.") }
             ]
         },
         {
-            title: tr("The ceilings"),
+            title: tr("Move a part or change its shape"),
+            blocks: [
+                { kind: "li", text: tr("Select a layer and open Motion. Choose Puppet and set its pivot at the joint. Select a second part on the same plane and use Attach to a layer. It follows the first part’s movement and turns. Adjust its phase for a delayed swing.") },
+                { kind: "li", text: tr("On a path layer, turn on SVG morph. Pick a shape or copy another drawing. Pair two open paths or two closed outlines. Tune the speed and amount under Motion.") },
+                { kind: "li", text: tr("Choose Text on a path to bend words around a curve. For sprites, switch on Pixel perfect and snap the image to a whole multiple of its source size.") }
+            ]
+        },
+        {
+            title: tr("Place the code and team pin"),
+            blocks: [
+                { kind: "p", text: tr("Clear the selection. In Layout and sticker, choose Free canvas. Keep the system code on Back and choose Show back to move it, or choose Front to place it over the artwork. Drag it or use the position sliders. Orbit puts the Ryoku mark on the rim.") },
+                { kind: "p", text: tr("In Words and badge, choose Seal, Halo or Crest. Set the size and drag the pin on the front. The pin stays clear of the system code. Draw its centre on the Emblem plane.") },
+                { kind: "note", text: tr("A pin preview is for arranging the design. A friend’s binder shows a genuine team pin on a shared print only when the matching device signed that print and Ryoku verifies the team badge. This check is separate from design review.") }
+            ]
+        },
+        {
+            title: tr("Send a playable card"),
+            blocks: [
+                { kind: "p", text: tr("Anyone can share a Free canvas design. Open Share and choose Save playable card for a .ryokucard file, or copy or save the Interactive PNG. Send the original file. Resizing, screenshots and chat compression can remove playback.") },
+                { kind: "note", text: tr("Both formats carry your card ID, profile and system specs even when the code is on the back. Include front code adds a visible sticker that can help recover the card identity if the image changes.") },
+                { kind: "p", text: tr("In the binder, choose Open a card for either file or Paste a card for an unchanged PNG. Open the print to play. If a signed card appears first, choose Show shared picture or Show shared prints. A GIF plays in chat and imports as a still. Classic ruler cards still scan.") }
+            ]
+        },
+        {
+            title: tr("Creator review and automatic updates"),
+            blocks: [
+                { kind: "p", text: tr("A playable file is a snapshot. To update friends’ cards automatically, submit a Classic design pack for review through Creator or an Ember plan that includes Creator. A team badge alone does not give access to submission.") },
+                { kind: "p", text: tr("A reviewed pack contains design.json and flat images. Ryoku draws the name, hardware figures and code over its artwork. QML layers are rendered as pictures. The custom QML face, scripts and shaders stay on your computer.") }
+            ]
+        },
+        {
+            title: tr("Review limits"),
             blocks: [
                 {
                     kind: "table",
@@ -39,7 +70,7 @@ function sections(tr) {
             ]
         },
         {
-            title: tr("Where your art shows"),
+            title: tr("Where art shows on Classic cards"),
             blocks: [
                 { kind: "p", text: tr("The card is 630 by 880 units. Your art fills the window at x 35, y 112, 560 by 390. Background and frame paint the whole card, but Ryoku's plates cover the header (28, 22, 574 by 74), the window and the bottom block (28, 530, 574 by 332). Around them only margins and thin bands show through.") },
                 { kind: "li", text: tr("Design the background for its bands, not the card: real work near the edges, flat colour where a plate will cover it.") },
@@ -84,8 +115,8 @@ function sections(tr) {
         {
             title: tr("Moving layers: the expensive kind of motion"),
             blocks: [
-                { kind: "p", text: tr("In Studio a plane can loop. Twelve motions, spin, sway, pulse, bob, drift, orbit, wobble, flicker, blink, shimmer, bounce and float, up to three per plane, over a loop of one to six seconds. The bake renders those planes as animated WebP at twelve frames a second, cut so the last frame flows into the first. The card plays them at ten frames a second while pointed at, and holds frame zero at rest: make frame zero the best frame.") },
-                { kind: "li", text: tr("Only planes with a motion bake as animations. A moving plane costs its full canvas times every frame against the 64 million pixel budget, and every frame re-encodes lossless against the canonical 8 MiB.") },
+                { kind: "p", text: tr("Each layer can combine up to three motions over a loop of one to six seconds. A moving plane bakes as animated WebP at twelve frames per second for review. Make the first frame work as a still, too.") },
+                { kind: "li", text: tr("Layer motion, moving pictures and QML can all make a plane animate. Every frame counts toward the 64 million pixel budget. The stored pack must fit in 8 MiB after lossless encoding.") },
                 { kind: "li", text: tr("Short loops win. One second is twelve frames; six seconds is seventy-two that read nearly the same. Keep flames, glyphs and sparkles at one to two seconds.") },
                 { kind: "li", text: tr("Animate small things, not the window. Flames in one corner, a glyph band, a bobbing cutout, all on their own 560 by 390 or smaller image that is mostly empty. A full-window moving scene is the classic refused pack.") },
                 { kind: "li", text: tr("Zero the colour under transparency: a fully transparent pixel must also be black-transparent. The lossless encoder keeps the colour you leave there, so an uncleaned transparent layer costs as much as an opaque one.") },
@@ -132,9 +163,8 @@ function sections(tr) {
             blocks: [
                 { kind: "li", text: tr("Studio bakes stills at twice the card's scale and moving planes at its own, and the Motion meter reads the pixel budget while you edit. The bake and the stored precheck have the last word.") },
                 { kind: "li", text: tr("Outside Studio the same gates are: ryoku-hub design check <folder>, fix every listed error, design pack <folder> out.zip, then design wear <folder> to try it on your own card.") },
-                { kind: "li", text: tr("Preview on my card first. Wear it while review waits; friends get it only after approval.") },
-                { kind: "li", text: tr("Submit from Card Studio with a Ryoku account and Ryoku Ember. The precheck weighs the lossless copy first; then the design is checked, and a person approves it or says why not.") },
-                { kind: "li", text: tr("Sharing: pick a still or a moving card. Moving shares export as a GIF that chat apps play. A designed card's code is profile code --design. Friends' binder sync keeps your animation only where you are entitled to it; others see the resting frame.") }
+                { kind: "li", text: tr("Choose Use on my card to wear the design locally while review is pending.") },
+                { kind: "li", text: tr("Submit from Card Studio with your Ryoku account. Review the pack, confirm your rights and send it for review. A person approves it or explains what to change.") }
             ]
         },
         {

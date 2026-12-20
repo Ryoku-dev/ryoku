@@ -2,7 +2,8 @@
 
 ## Start with a scene
 
-Open **Card Studio** and start a design from a template. You can also run
+Open **Card Studio → Design → Designs** and select a ready-made template.
+Each selection creates an editable copy. You can also run
 `ryoku-hub studio create --template garden` and open the returned ID with
 `ryoku-hub studio open ID`. Use a recent Ryoku build on both machines.
 
@@ -10,8 +11,9 @@ Click empty space to show **The card**. Open **Interactive scene**. Selecting
 a world turns on Free canvas. A world can fill the whole card by itself.
 An opaque background layer covers the world, so hide that layer to see it.
 Choose **2D art** if your picture is the whole scene. Use **Play** to
-interact, then pause to arrange your layers, code and pin. **Opening shot**
-sets the arrival animation. Replay it after changing your camera.
+interact, then pause to arrange your layers, code and pin. **Preview**
+lets you explore without saving camera or mesh changes. Press Escape to
+return to editing. **Opening shot** sets the arrival animation.
 
 | Template ID | Try this |
 | --- | --- |
@@ -79,19 +81,33 @@ backdrop and a moving foreground from a background or art layer. Check
 edges, especially on ink drawings, hands and hair. Use the Depth controls
 to reduce travel if an edge shows.
 
+For interactive depth on a friend's PC, use two visible still planes at
+different depths. The backdrop can be the background or another art plane.
+Keep the frame empty and use **Foil and pixels** for finishing touches.
+An extra frame, more planes, classic effects or a moving layer cause the
+exporter to combine the artwork. That composite loses separate depth.
+The two cropped planes can be read individually. Remove private marks
+before layering. Hidden originals stay on the editing machine.
+
 ## Wear and share
 
-Wear the design locally to see it on Home. In **Layout and sticker**, leave
-the code on Back, or select Front and drag it. An eligible badge holder can
-change the pin mount and size and drag it separately. Only a current signed
-badge supplies a role. Empty mounts, screenshots and copied files cannot
-issue one.
+Wear the design locally to see it on Home. Clear the selection and open
+**Layout and sticker**. Leave the code on Back, or select Front and drag
+it. In **Words and badge**, choose Seal, Halo or Crest. Set its size and
+drag the pin independently on the front. It moves clear of the code.
+
+For a badge holder, Studio signs the exact print with this device. The
+recipient sees the pin in detail view when Ryoku can verify the print
+against the matching team badge. An offline reader without that information
+can still play the art. Registration, publication and review are separate.
+Local emblem artwork stays private. A print cannot issue a badge.
 
 Choose **Share** and save a playable card or copy the **Interactive PNG**.
 Both contain the same personal card ID, profile and hardware information
 even when no code is visible. Send as an original file. In the other
 person's binder, use **Open a card** or paste the unchanged PNG. Open its
-detail view to play. Drag to orbit, scroll to zoom or focus the scene and
+detail view to play. A newly pasted scene opens immediately, even if
+the friend also has a signed online card. Drag to orbit, scroll to zoom or focus the scene and
 use arrow keys and Space. Flip to inspect the system sticker. Changes made
 by a visitor stay local. A grid uses posters. Reduced motion stops automatic
 animation. Software graphics may use a still.
