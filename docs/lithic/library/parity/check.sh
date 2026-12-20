@@ -3,11 +3,14 @@
 # any stack paints a role differently. Run it after touching tokens.json's palette
 # groups, palette/*.go, web/palette.js or Lithic.qml.
 set -euo pipefail
+# The probes report through console.log, which is debug output; Fedora's
+# qtlogging.ini turns all debug output off, so every probe looked silent there.
+export QT_LOGGING_RULES="qml.debug=true${QT_LOGGING_RULES:+;$QT_LOGGING_RULES}"
 
 here=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
 library=$(dirname "$here")
 js=${LITHIC_JS:-node}
-qml=${LITHIC_QML:-qml6}
+qml=${LITHIC_QML:-$(qmake6 -query QT_HOST_BINS)/qml}
 edition=$(sed -n 's/^ID=//p' /etc/os-release 2>/dev/null | tr -d '"')
 work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT

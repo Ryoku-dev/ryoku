@@ -81,10 +81,31 @@ var (
 		return nonEmptyLines(out)
 	}
 	doctorMaterialSymbolsVisible = func() bool {
-		out, err := exec.Command("fc-list", ":family=Material Symbols Rounded", "family").Output()
-		return err == nil && strings.Contains(string(out), "Material Symbols Rounded")
+		out, err := exec.Command("fc-list", ":", "family").Output()
+		return err == nil && len(missingIconFamilies(string(out))) == 0
 	}
 )
+
+// iconFamilies are the Material Symbols cuts the styles draw with: Lithic asks
+// for Sharp, the other three for Rounded, and a few parts for Outlined. one
+// missing cut leaves that style's glyphs as plain ligature names.
+var iconFamilies = []string{"Material Symbols Rounded", "Material Symbols Sharp", "Material Symbols Outlined"}
+
+func missingIconFamilies(fcList string) []string {
+	present := map[string]bool{}
+	for _, line := range nonEmptyLines(fcList) {
+		for _, family := range strings.Split(line, ",") {
+			present[strings.TrimSpace(family)] = true
+		}
+	}
+	var missing []string
+	for _, family := range iconFamilies {
+		if !present[family] {
+			missing = append(missing, family)
+		}
+	}
+	return missing
+}
 
 var errSystemServiceHealthUnavailable = errors.New("system service health unavailable")
 

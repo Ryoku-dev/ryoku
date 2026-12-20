@@ -12,7 +12,8 @@ docs/lithic/library/parity/check.sh
 
 Run it after changing the palette groups in `tokens.json`, anything in `go/palette`,
 `web/palette.js`, or the role resolution in `Lithic.qml`. It needs `go`, `node` (or set
-`LITHIC_JS=bun`) and `qml6` (or set `LITHIC_QML`).
+`LITHIC_JS=bun`) and `qmake6`, which says where Qt's `qml` runner is (or set
+`LITHIC_QML`).
 
 Each case writes real config and cache files into a temporary home, then compares what
 each stack paints for a mode and a look (contrast and tint, standard and off unless named).

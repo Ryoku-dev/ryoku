@@ -241,7 +241,7 @@ Item {
             property var row: null
             width: Lithic.style.size.settingsControlMax
             path: row ? (Changes.value(row.bind) || "") : ""
-            placeholder: root.videosDir
+            placeholder: Paths.tilde(root.videosDir)
             accessibleName: I18n.tr("Save recordings to")
             // a landing focuses the field itself, which is no Tab stop; its text box is
             onActiveFocusChanged: if (activeFocus) nextItemInFocusChain(true).forceActiveFocus(Qt.OtherFocusReason)
@@ -256,7 +256,7 @@ Item {
             property var row: null
             width: Lithic.style.size.settingsControlMax
             path: row ? (Changes.value(row.bind) || "") : ""
-            placeholder: root.shotsDir
+            placeholder: Paths.tilde(root.shotsDir)
             accessibleName: I18n.tr("Save screenshots to")
             // a landing focuses the field itself, which is no Tab stop; its text box is
             onActiveFocusChanged: if (activeFocus) nextItemInFocusChain(true).forceActiveFocus(Qt.OtherFocusReason)
