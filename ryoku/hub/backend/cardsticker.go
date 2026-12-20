@@ -19,17 +19,28 @@ func readSharedCard(img image.Image) (codedDesign, bool, error) {
 }
 
 func readVisibleCard(img image.Image) (codedDesign, bool, error) {
+	d, sticker, _, err := readVisibleCode(img)
+	return d, sticker, err
+}
+
+func readEditionSticker(img image.Image) (codedDesign, string, error) {
+	d, _, edition, err := readVisibleCode(img)
+	return d, edition, err
+}
+
+func readVisibleCode(img image.Image) (codedDesign, bool, string, error) {
 	_, classic, err := readCard(img)
 	if err != nil && !errors.Is(err, errNoCardCode) && !errors.Is(err, errSmallCardCode) {
-		return codedDesign{}, false, err
+		return codedDesign{}, false, "", err
 	}
 	b := img.Bounds()
 	if min(b.Dx(), b.Dy()) < 2*stickerSide {
-		return classic, false, err
+		return classic, false, "", err
 	}
 	g := image.NewGray(image.Rect(0, 0, b.Dx(), b.Dy()))
 	draw.Draw(g, g.Bounds(), img, b.Min, draw.Src)
 	var found bool
+	var edition string
 	var last image.Point
 	// Look for the uninterrupted top edge, with paper on both sides. Bound
 	// decoding work even for an image filled with fake borders.
@@ -60,26 +71,26 @@ func readVisibleCard(img image.Image) (codedDesign, bool, error) {
 			}
 			attempts++
 			if attempts > 64 {
-				return codedDesign{}, false, errNoCardCode
+				return codedDesign{}, false, "", errNoCardCode
 			}
-			d, e := decodeLevels(stickerLevels(g, left, top, size))
+			d, locator, e := decodeEditionLevels(stickerLevels(g, left, top, size))
 			if errors.Is(e, errNoCardCode) {
 				continue
 			}
 			if e != nil {
-				return codedDesign{}, false, e
+				return codedDesign{}, false, "", e
 			}
-			if found && last.Y == top && last.X >= left-1 && last.X <= left+1 && d == classic {
+			if found && last.Y == top && last.X >= left-1 && last.X <= left+1 && d == classic && locator == edition {
 				continue
 			}
 			if err == nil {
-				return codedDesign{}, false, errMultipleCards
+				return codedDesign{}, false, "", errMultipleCards
 			}
 			last = image.Pt(left, top)
-			classic, found, err = d, true, nil
+			classic, found, edition, err = d, true, locator, nil
 		}
 	}
-	return classic, found, err
+	return classic, found, edition, err
 }
 
 func stickerBorder(g *image.Gray, x, y, size int) bool {

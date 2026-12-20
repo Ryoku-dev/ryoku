@@ -74,6 +74,10 @@ var (
 // apps play. Every frame carries the card's code, and the GIF is read back as a friend's binder
 // would before it is handed out, so a card that would not open is never shared.
 func writeMovingCard(dir string, delay int, name, dst string) error {
+	return writeMovingCardLinked(dir, delay, name, dst, "")
+}
+
+func writeMovingCardLinked(dir string, delay int, name, dst, link string) error {
 	if delay < 20 || delay > 1000 {
 		return fmt.Errorf("frame delay must be 20 to 1000 ms")
 	}
@@ -103,6 +107,11 @@ func writeMovingCard(dir string, delay int, name, dst string) error {
 	}
 	if err = checkMovingCard(gif); err != nil {
 		return err
+	}
+	if link != "" {
+		if _, err = uploadSceneLink(link, gif); err != nil {
+			return err
+		}
 	}
 	if dst != "--copy" {
 		return atomicWrite(dst, gif, 0o644)

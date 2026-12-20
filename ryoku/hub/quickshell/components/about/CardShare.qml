@@ -24,6 +24,7 @@ Item {
     property bool still: false
     property bool stickerOnly: false
     property bool frontCode: false
+    property bool linked: false
     // the card may move (a design, or a moving picture), so the reader is offered both forms;
     // a Secret rare's shine moves too but is only known once the card is drawn, and goes moving
     readonly property bool mayMove: Badge.dressed || !!root.host || /\.(gif|webp)$/.test(CardMedia.file)
@@ -45,8 +46,7 @@ Item {
     signal captured(string path)
     signal captureFailed(string reason)
 
-    function cleanup() {
-        ready.stop();
+    function releaseFrames() {
         settle.stop();
         depthReady.stop();
         root.depthCapture = null;
@@ -54,6 +54,12 @@ Item {
             root.host.time = 0;
         root.dropFrames();
         root.sceneCapture = null;
+    }
+    function cleanup() {
+        ready.stop();
+        root.releaseFrames();
+        if (stillLoader.item)
+            stillLoader.item.exportCode = null;
         if (root.renderPath !== "")
             Changes.run(["rm", "-f", "--", root.renderPath]);
         root.renderPath = "";
@@ -83,13 +89,15 @@ Item {
     }
 
     // the card is drawn once the machine's full read-out and the card's code are in
-    function take(job, still, stickerOnly) {
+    function take(job, still, stickerOnly, linked) {
         if (root.job !== "")
             return;
         root.error = "";
+        root.detail = "";
         root.message = "";
         root.last = job;
         root.stickerOnly = job !== "sync" && stickerOnly === true;
+        root.linked = linked === true && (job === "copy" || job === "save") && !root.stickerOnly;
         root.still = still === true || root.stickerOnly || job === "copyFile" || job === "portable";
         root.job = job;
         stillLoader.active = true;
@@ -133,17 +141,35 @@ Item {
             }
             design: root.job === "sync" ? Badge.design : Badge.ownDesign
             sealed: root.job !== "sync" && !drawnCard.sticker
-            forceFrontCode: root.stickerOnly || !root.still || root.frontCode
+            forceFrontCode: root.linked || root.stickerOnly || !root.still || root.frontCode
         }
     }
 
     function draw(job) {
         var card = stillLoader.item;
-        if ((job === "copyFile" || job === "portable") && (!card.sticker || root.stickerOnly)) {
+        if ((root.linked || job === "copyFile" || job === "portable") && (!card.sticker || root.stickerOnly)) {
             root.fail(I18n.tr("Choose Free canvas before sharing a playable file."));
             return;
         }
-        if (job !== "sync" && !root.still && (card.animates || root.forceMoving)) {
+        if (root.linked && !card.exportCode) {
+            const original = card.code;
+            Changes.run(["ryoku-hub", "profile", "code", "--edition", JSON.stringify(original.levels)], function(ok, out) {
+                let code;
+                try { code = ok && JSON.parse(out); } catch (error) { code = null; }
+                if (!code || !/^[0-9a-f]{24}$/.test(code.edition) || !Array.isArray(code.levels)
+                    || code.levels.length !== 3 || !code.levels.every(row => Array.isArray(row) && row.length === 138
+                        && row.every(level => Number.isInteger(level) && level >= 0 && level <= 3))) {
+                    root.fail(I18n.tr("The playable sticker could not be created. Update Ryoku and try again."));
+                    return;
+                }
+                card.exportCode = Object.assign({}, original, {levels: code.levels});
+                // Let the sticker rebuild its ink before grabbing the picture.
+                ready.tries = 0;
+                ready.restart();
+            }, { timeout: 10000 });
+            return;
+        }
+        if (!root.linked && job !== "sync" && !root.still && (card.animates || root.forceMoving)) {
             root.drawMoving(job);
             return;
         }
@@ -190,12 +216,20 @@ Item {
                 root.captured(rendered);
                 return;
             }
-            var dst = root.destination(job, job === "portable" ? ".ryokucard" : ".png");
+            // A linked image stages a complete playable print privately before
+            // encoding the chat GIF or handing either format to the clipboard.
+            var dst = root.linked ? rendered : root.destination(job, job === "portable" ? ".ryokucard" : ".png");
+            if (root.linked && (!card.sticker || !card.exportCode)) {
+                root.fail(I18n.tr("The design changed during export. Try sharing the card again."));
+                return;
+            }
             if (root.stickerOnly || !card.sticker) {
                 root.run(job, dst, ["ryoku-hub", "profile", "card", rendered, dst], false);
                 return;
             }
             const stamp = Object.assign({}, card.sticker);
+            // Linked previews always show the locator. Playback retains the
+            // authored layout unless the sender explicitly requested a front code.
             if (root.frontCode) {
                 stamp.x = card.stampX;
                 stamp.y = card.stampY;
@@ -464,7 +498,10 @@ Item {
             return;
         }
         var dst = root.destination(root.job, ".gif");
-        var argv = ["ryoku-hub", "profile", "card", "--frames", root.framesDir, "--delay", String(root.movingDelay), "--name", root.fileName(), dst];
+        var argv = ["ryoku-hub", "profile", "card"];
+        if (root.linked)
+            argv.push("--linked", root.renderPath);
+        argv.push("--frames", root.framesDir, "--delay", String(root.movingDelay), "--name", root.fileName(), dst);
         root.run(root.job, dst, argv, true);
     }
     function dropFrames() {
@@ -484,6 +521,12 @@ Item {
 
     function refusal(job, err) {
         var e = String(err || "");
+        if (/scene upload requires/i.test(e))
+            return I18n.tr("An active team badge or Ember subscription is required to host a playable card.");
+        if (/scene limit/i.test(e))
+            return I18n.tr("You have reached the limit of 12 hosted scenes. You can still share a playable file.");
+        if (/scene upload/i.test(e))
+            return I18n.tr("The scene could not be uploaded. Check your connection and try again.");
         if (/no space left/i.test(e))
             return I18n.tr("The disk is full, so the card could not be saved. Free some space, then press Retry.");
         if ((job === "copy" || job === "copyFile") && /wl-copy/i.test(e))
@@ -514,7 +557,20 @@ Item {
                 root.fail(root.refusal(job, err));
                 return;
             }
-            if (job === "copyFile")
+            if (root.linked && argv[3] === "--scene") {
+                root.releaseFrames();
+                if (!root.still) {
+                    root.drawMoving(job);
+                    return;
+                }
+                const output = root.destination(job, ".png");
+                root.run(job, output, ["ryoku-hub", "profile", "card", "--linked", root.renderPath, output], false);
+                return;
+            }
+            if (root.linked && job === "copy")
+                root.message = moving ? I18n.tr("Linked GIF copied. Friends can paste it into Binder to play.")
+                                      : I18n.tr("Linked PNG copied. Friends can paste it into Binder to play.");
+            else if (job === "copyFile")
                 root.message = I18n.tr("Playable file copied. Send it as an attachment. Your friend can choose Open a card in Binder.");
             else if (job === "copy")
                 root.message = moving ? I18n.tr("GIF copied. It moves in chat and opens as a still in Binder.")
@@ -523,12 +579,12 @@ Item {
                 root.message = I18n.tr("Saved to %1").replace("%1", root.tilde(dst));
             root.cleanup();
             root.job = "";
-        }, { timeout: moving ? 120000 : 30000 });
+        }, { timeout: moving || argv[3] === "--linked" ? 120000 : 30000 });
     }
 
     function retry() {
         if (root.last === "copy" || root.last === "copyFile" || root.last === "save" || root.last === "portable")
-            root.take(root.last, root.still, root.stickerOnly);
+            root.take(root.last, root.still, root.stickerOnly, root.linked);
     }
 
 }

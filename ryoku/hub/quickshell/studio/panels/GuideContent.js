@@ -36,7 +36,8 @@ function sections(tr) {
             blocks: [
                 { kind: "p", text: tr("Anyone can share a Free canvas design. In Share, choose Copy playable file or Save playable card. Send the .ryokucard as an attachment. You can also send the original Interactive PNG. Resizing, screenshots and chat compression can remove playback.") },
                 { kind: "note", text: tr("Both formats carry your card ID, profile and system specs even when the code is on the back. Include front code adds a visible sticker that can help recover the card identity if the image changes.") },
-                { kind: "p", text: tr("In the binder, choose Open a card for either file or Paste a card for an unchanged PNG. Open the print to play. If a signed card appears first, choose Show shared picture or Show shared prints. A GIF plays in chat and imports as a still. Classic ruler cards still scan.") }
+                { kind: "p", text: tr("With a team badge or an Ember subscription, choose Share → Link images. Each linked PNG or GIF hosts one edition for 30 days. Anyone with the sticker can retrieve the art, profile and specs. Reuse the saved image to keep one of your 12 slots.") },
+                { kind: "p", text: tr("In Binder, paste a linked PNG or GIF, paste an unchanged interactive PNG or open a playable file. Choose Play shared card if the classic card opens first. Unlinked GIFs open as stills. Classic ruler cards still scan.") }
             ]
         },
         {

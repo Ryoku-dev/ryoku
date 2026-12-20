@@ -19,6 +19,7 @@ Item {
     property string job: ""
     property bool inspecting: false
     property bool printChosen: false
+    readonly property bool showingPrint: !!root.selected?.printRev && (root.printChosen || !root.selected.signed)
     property string error: ""
     property string message: ""
     // the last pull of friends' card records, in the card service's epoch seconds
@@ -42,8 +43,9 @@ Item {
     Certificate {
         id: certificate
         parent: root.parent
-        badge: root.selected && root.badgeVerified(root.selected) ? root.selected.badge : null
-        spec: certificate.badge && root.selected.design && root.selected.design.spec ? root.selected.design.spec.badge : null
+        badge: root.showingPrint ? root.selected.scenePin || null
+            : root.selected && root.badgeVerified(root.selected) ? root.selected.badge : null
+        spec: !root.showingPrint && certificate.badge && root.selected.design && root.selected.design.spec ? root.selected.design.spec.badge : null
     }
 
     // the rarest cards lead the binder; cards as rare as each other, the newest first
@@ -158,17 +160,19 @@ Item {
         arrive.stop();
         root.arrival = 1;
     }
-    // Only the pin on this exact print vouches for its scene. A reviewed
+    // Only a signature over this exact print vouches for its scene. A reviewed
     // publication still takes priority when returning to the binder.
     function pinnedScene(entry) {
-        return !!entry.printRev && !!entry.scene && !!entry.scenePin && !entry.publication;
+        return !!entry.printRev && !!entry.scene && (!!entry.scenePin || entry.sceneSigned === true) && !entry.publication;
     }
     function show(entry, fresh) {
         root.selected = entry;
         root.printChosen = fresh ? !!entry.scene : root.pinnedScene(entry);
         root.inspecting = true;
-        root.message = !fresh ? "" : entry.printRev && !entry.scene
-            ? I18n.tr("Added as a still picture. To play it, ask for the original .ryokucard file and choose Open a card.")
+        root.message = !fresh ? "" : entry.linkUnavailable
+            ? I18n.tr("Saved the still picture. Try pasting again when online. After 30 days, ask for a new link or the .ryokucard file.")
+            : entry.printRev && !entry.scene
+            ? I18n.tr("Added as a still picture. Ask for a linked PNG or GIF, or open the original .ryokucard file to play.")
             : I18n.tr("Added to your binder");
         if (fresh && root.opened && !Lithic.reduceMotion)
             arrive.restart();
@@ -475,7 +479,7 @@ Item {
                 Label { width: parent.width; text: I18n.tr("A place for your friends' cards"); typeRole: "title"; horizontalAlignment: Text.AlignHCenter; wrapMode: Text.Wrap; elide: Text.ElideNone }
                 Label {
                     width: parent.width
-                    text: I18n.tr("For an interactive card, ask a friend to send the playable file from Share. Choose Open a card for the .ryokucard file or paste an original PNG.")
+                    text: I18n.tr("Paste a linked PNG or GIF to play a friend's card. You can also open a .ryokucard file or an original interactive PNG offline.")
                     typeRole: "body"
                     inkRole: "fg2"
                     horizontalAlignment: Text.AlignHCenter
@@ -542,7 +546,7 @@ Item {
         id: detail
         Item {
             id: detailRoot
-            readonly property bool printShown: !!root.selected.printRev && (root.printChosen || !root.selected.signed)
+            readonly property bool printShown: root.showingPrint
             readonly property var editions: root.selected.editions || []
             readonly property real cardWidth: Math.min(430, width * 0.43, height * 630 / 880)
             BinderCard {
@@ -625,10 +629,11 @@ Item {
                         text: !detailRoot.printShown ? root.verification(root.selected)
                             : !root.selected.scene ? I18n.tr("Still picture · The sticker identifies the card. This copy has no interactive scene. The artwork is unverified.")
                             : root.selected.scenePin ? I18n.tr("Team pin verified for %1. This print is shared directly.").replace("%1", root.selected.scenePin.login)
+                            : root.selected.sceneSigned ? I18n.tr("Shared directly and signed by the card owner’s device.")
                             : I18n.tr("Shared print · The sticker identifies the card. The artwork is unverified.")
                         textFormat: Text.PlainText
                         typeRole: "detail"
-                        ink: !detailRoot.printShown && root.badgeVerified(root.selected) ? Lithic.gold : Lithic.fg2
+                        ink: certificate.badge ? Lithic.gold : Lithic.fg2
                         wrapMode: Text.Wrap
                         elide: Text.ElideNone
                     }
@@ -642,12 +647,28 @@ Item {
                         wrapMode: Text.Wrap
                         elide: Text.ElideNone
                     }
-                    Plaque {
-                        visible: !!root.selected.printRev && !!root.selected.signed
-                        text: detailRoot.printShown ? I18n.tr("Show signed card")
-                            : detailRoot.editions.length > 1 ? I18n.tr("Show shared prints (%1)").replace("%1", detailRoot.editions.length)
-                            : I18n.tr("Show shared picture")
-                        onClicked: root.printChosen = !root.printChosen
+                    Flow {
+                        width: parent.width
+                        spacing: LithicTokens.space.s2
+                        visible: !!certificate.badge || (!!root.selected.printRev && !!root.selected.signed)
+                        Plaque {
+                            visible: !!certificate.badge
+                            small: true
+                            kind: "line"
+                            glyph: "verified"
+                            text: I18n.tr("View certificate")
+                            onClicked: certificate.open()
+                        }
+                        Plaque {
+                            visible: !!root.selected.printRev && !!root.selected.signed
+                            small: true
+                            kind: detailRoot.printShown ? "quiet" : "gold"
+                            text: detailRoot.printShown ? (root.selected.publication ? I18n.tr("Show reviewed card") : I18n.tr("Show classic card"))
+                                : root.selected.scene ? I18n.tr("Play shared card")
+                                : detailRoot.editions.length > 1 ? I18n.tr("Show shared prints (%1)").replace("%1", detailRoot.editions.length)
+                                : I18n.tr("Show shared picture")
+                            onClicked: root.printChosen = !root.printChosen
+                        }
                     }
                     Flow {
                         width: parent.width
@@ -679,13 +700,6 @@ Item {
                             enabled: root.job === ""
                             onClicked: root.choosePrint(1, true)
                         }
-                    }
-                    Plaque {
-                        visible: !detailRoot.printShown && root.badgeVerified(root.selected)
-                        small: true
-                        kind: "line"
-                        text: I18n.tr("View certificate")
-                        onClicked: certificate.open()
                     }
                     Label { text: I18n.tr(Rarity.of(root.selected.hw).tier.name) + " · " + I18n.tr("%1 pts").replace("%1", Rarity.of(root.selected.hw).points); typeRole: "label"; ink: Lithic.gold }
                     BinderCompare { width: parent.width; entry: root.selected }

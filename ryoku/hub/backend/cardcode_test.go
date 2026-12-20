@@ -2,6 +2,7 @@ package main
 
 import (
 	"bytes"
+	"encoding/hex"
 	"encoding/json"
 	"errors"
 	"image"
@@ -307,6 +308,68 @@ func TestProfileCodeDesignSharesOwnPicture(t *testing.T) {
 
 // A crop is not a card; a whole card shrunk below the code's resolution says it is too small,
 // so the reader knows to open the full picture rather than ask for another.
+func TestProfileEditionCodePreservesLegacyBody(t *testing.T) {
+	d := codedDesign{kind: 2, name: "abcdefghijklmn", tagline: "12345678901234力abc", epithet: "1234567", gpu: "12345678", cardID: [8]byte{1, 2, 3}, igpu: true}
+	levels, err := encodeLevels(d)
+	if err != nil {
+		t.Fatal(err)
+	}
+	raw, _ := json.Marshal(levels)
+	var previous string
+	for range 2 {
+		out := captureStdout(t, func() {
+			err = runProfile([]string{"code", "--edition", string(raw)})
+		})
+		if err != nil {
+			t.Fatal(err)
+		}
+		var code struct {
+			Levels  [][]int
+			Edition string
+		}
+		if err := json.Unmarshal([]byte(out), &code); err != nil {
+			t.Fatal(err)
+		}
+		id, err := hex.DecodeString(code.Edition)
+		if err != nil || len(id) != 12 || hex.EncodeToString(id) != code.Edition || previous == code.Edition {
+			t.Fatal("expected a fresh 12-byte edition locator")
+		}
+		previous = code.Edition
+		// An old reader checks only the original body's length and CRC.
+		frame, err := rsDecode(codewordFromLevels(code.Levels), codeParity)
+		if err != nil {
+			t.Fatal(err)
+		}
+		expected := d
+		expected.tagline = "12345678901234"
+		n := int(frame[0])
+		if !bytes.Equal(frame[1:n+1], expected.bytes()) || crc16(frame[:n+1]) != uint16(frame[n+1])<<8|uint16(frame[n+2]) {
+			t.Fatal("profile changed or a UTF-8 character was split")
+		}
+		// One misread cell in the locator itself is covered by the normal parity.
+		code.Levels[2][42] ^= 1
+		if got, id, err := decodeEditionLevels(code.Levels); err != nil || got != expected || id != code.Edition {
+			t.Fatal("locator was not recovered")
+		}
+	}
+	if got, err := decodeLevels(levels); err != nil || got != d {
+		t.Fatal("original levels changed")
+	}
+}
+
+func TestProfileEditionRequiresFreeCanvasLevels(t *testing.T) {
+	stock, err := encodeLevels(codedDesign{name: "stock"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	raw, _ := json.Marshal(stock)
+	for _, args := range [][]string{{"--edition"}, {"--edition", "{"}, {"--edition", "[[]]"}, {"--edition", string(raw)}} {
+		if printCardCode(args) == nil {
+			t.Fatal("accepted invalid edition arguments")
+		}
+	}
+}
+
 func TestCardCodeRefusesWhatItCannotRead(t *testing.T) {
 	levels, _ := encodeLevels(codedDesign{name: "x"})
 	paper, ink := color.RGBA{18, 12, 0, 255}, color.RGBA{226, 214, 196, 255}

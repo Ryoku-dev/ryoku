@@ -18,6 +18,7 @@ import (
 )
 
 type studioRenderJob struct {
+	Linked  bool    `json:"linked,omitempty"`
 	Front   bool    `json:"front,omitempty"`
 	Action  string  `json:"action"` // still, moving or bake
 	Project string  `json:"project"`
@@ -66,8 +67,12 @@ func studioDisplay() (string, error) {
 }
 
 func studioRender(job studioRenderJob, answer any) error {
-	if _, _, err := studioLoad(job.Project); err != nil {
+	p, _, err := studioLoad(job.Project)
+	if err != nil {
 		return err
+	}
+	if job.Linked && (!p.Card.Sticker.Enabled || p.Face != "") {
+		return errors.New("choose Free canvas without a custom face to share a linked card")
 	}
 	return runRenderer(job, answer, 6*time.Minute)
 }
@@ -155,7 +160,7 @@ func studioLogTail(log []byte) string {
 
 // studioExport draws a project into a picture file: a PNG of the card or of one plane at a
 // moment of its loop, or a GIF of the moving card for a chat
-func studioExport(id, out, plane string, at float64, front bool) (any, error) {
+func studioExport(id, out, plane string, at float64, front, linked bool) (any, error) {
 	full, err := filepath.Abs(out)
 	if err != nil {
 		return nil, err
@@ -163,8 +168,12 @@ func studioExport(id, out, plane string, at float64, front bool) (any, error) {
 	if st, err := os.Stat(filepath.Dir(full)); err != nil || !st.IsDir() {
 		return nil, fmt.Errorf("the folder %s is not there", filepath.Dir(full))
 	}
-	job := studioRenderJob{Project: id, Out: full, Plane: plane, At: at, Front: front}
-	switch strings.ToLower(filepath.Ext(full)) {
+	ext := strings.ToLower(filepath.Ext(full))
+	if linked && (plane != "" || (ext != ".png" && ext != ".gif")) {
+		return nil, errors.New("--linked needs a whole PNG or GIF card")
+	}
+	job := studioRenderJob{Project: id, Out: full, Plane: plane, At: at, Front: front, Linked: linked}
+	switch ext {
 	case ".ryokucard":
 		if plane != "" {
 			return nil, errors.New("a portable card needs the whole canvas")

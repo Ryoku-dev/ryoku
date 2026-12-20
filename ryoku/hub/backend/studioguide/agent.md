@@ -20,6 +20,12 @@ Preserve their current design by creating a project or duplicating its ID.
    repositories. Never sign in, attest, approve or submit for the owner.
    A badge holder's normal Studio export includes a device signature for
    the pin. Do not handle device keys or add a role to project data.
+5. Render locally by default. Only after the owner approves hosting,
+   use `ryoku-hub studio render ID card.png --linked` or the same command
+   with `card.gif`. Each upload needs an active team badge or a paid Ember
+   subscription. Anyone with the image can retrieve its profile, specs
+   and scene for 30 days. Reuse saved files to conserve the 12 slots.
+   Check the linked image in another Binder and confirm it shows Replay.
 
 ## Start with an interactive world
 

@@ -28,3 +28,11 @@ test("no pin or scanner edge is clipped when the two are dragged together", () =
         }
     }
 });
+test("a thumbnail pin clears the front sticker even when the scene puts it on the back", () => {
+    const sticker = { back:true, finish:"orbit", large:true, details:true, pinMoved:true, pinX:1, pinY:1 };
+    const code = vmScope.posterCode(sticker, 630, 880);
+    const pos = vmScope.position(sticker, 116, 630, 880, code);
+    assert.ok(pos.x + 116 < code.x || pos.y + 116 < code.y);
+    assert.equal(code.width, 196);
+    assert.equal(code.height, 239);
+});

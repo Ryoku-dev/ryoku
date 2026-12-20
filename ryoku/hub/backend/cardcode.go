@@ -9,6 +9,7 @@ package main
 // hands it with the levels to components/about/TradingCard.qml.
 
 import (
+	"crypto/rand"
 	"encoding/hex"
 	"encoding/json"
 	"errors"
@@ -244,11 +245,34 @@ func encodeLevels(d codedDesign) ([][]int, error) {
 	return encodeFrame(d.bytes())
 }
 
+// Old readers ignore the bytes after the CRC. Put the locator there so the
+// same Reed-Solomon parity protects the profile and the edition in a chat image.
+const editionMarker = "RYE\x01"
+const editionBytes = 12
+
+func encodeEditionLevels(d codedDesign, edition [editionBytes]byte) ([][]int, error) {
+	if d.kind != 2 || d.gallerySrc != "" {
+		return nil, errors.New("a playable edition needs a Free canvas code")
+	}
+	padding := append([]byte(editionMarker), edition[:]...)
+	body := d.bytes()
+	if extra := len(body) + 3 + len(padding) + codeParity - codeBytes(); extra > 0 {
+		d.tagline = clip(d.tagline, len(d.tagline)-extra)
+		body = d.bytes()
+	}
+	return encodePaddedFrame(body, padding)
+}
+
 // encodeFrame frames a body with its length, CRC and parity and lays it out as tick levels
 func encodeFrame(body []byte) ([][]int, error) {
+	return encodePaddedFrame(body, nil)
+}
+
+func encodePaddedFrame(body, padding []byte) ([][]int, error) {
 	frame := append([]byte{byte(len(body))}, body...)
 	c := crc16(frame)
 	frame = append(frame, byte(c>>8), byte(c))
+	frame = append(frame, padding...)
 	room := codeBytes() - codeParity
 	if len(frame) > room {
 		return nil, fmt.Errorf("the card's words are too long for its code")
@@ -278,17 +302,22 @@ func encodeFrame(body []byte) ([][]int, error) {
 }
 
 func decodeLevels(levels [][]int) (codedDesign, error) {
+	d, _, err := decodeEditionLevels(levels)
+	return d, err
+}
+
+func decodeEditionLevels(levels [][]int) (codedDesign, string, error) {
 	if len(levels) != len(rulerY) {
-		return codedDesign{}, errNoCardCode
+		return codedDesign{}, "", errNoCardCode
 	}
 	ticks := make([]int, 0, dataTicks())
 	for _, row := range levels {
 		if len(row) != rulerCount {
-			return codedDesign{}, errNoCardCode
+			return codedDesign{}, "", errNoCardCode
 		}
 		for _, level := range row {
 			if level < 0 || level > 3 {
-				return codedDesign{}, errNoCardCode
+				return codedDesign{}, "", errNoCardCode
 			}
 		}
 		ticks = append(ticks, row[1:len(row)-1]...)
@@ -298,20 +327,25 @@ func decodeLevels(levels [][]int) (codedDesign, error) {
 		code = append(code, byte(ticks[i]<<6|ticks[i+1]<<4|ticks[i+2]<<2|ticks[i+3]))
 	}
 	if len(code) != codeBytes() {
-		return codedDesign{}, errNoCardCode
+		return codedDesign{}, "", errNoCardCode
 	}
 	frame, err := rsDecode(code, codeParity)
 	if err != nil {
-		return codedDesign{}, errNoCardCode
+		return codedDesign{}, "", errNoCardCode
 	}
 	n := int(frame[0])
 	if n+3 > len(frame) {
-		return codedDesign{}, errNoCardCode
+		return codedDesign{}, "", errNoCardCode
 	}
 	if crc16(frame[:1+n]) != uint16(frame[1+n])<<8|uint16(frame[2+n]) {
-		return codedDesign{}, errNoCardCode
+		return codedDesign{}, "", errNoCardCode
 	}
-	return parseDesign(frame[1 : 1+n])
+	d, err := parseDesign(frame[1 : 1+n])
+	padding := frame[n+3:]
+	if err == nil && d.kind == 2 && frame[1]>>4 == codeVersion && len(padding) >= len(editionMarker)+editionBytes && string(padding[:len(editionMarker)]) == editionMarker {
+		return d, hex.EncodeToString(padding[len(editionMarker) : len(editionMarker)+editionBytes]), nil
+	}
+	return d, "", err
 }
 
 func luma(c color.Color) float64 {
@@ -443,6 +477,25 @@ func readCard(img image.Image) ([][]int, codedDesign, error) {
 
 // printCardCode prints the rulers' geometry and levels for the current profile.
 func printCardCode(args []string) error {
+	if len(args) > 0 && args[0] == "--edition" {
+		var levels [][]int
+		if len(args) != 2 || len(args[1]) > 4096 || json.Unmarshal([]byte(args[1]), &levels) != nil {
+			return errors.New("profile code --edition needs card levels")
+		}
+		d, err := decodeLevels(levels)
+		if err != nil {
+			return err
+		}
+		var edition [editionBytes]byte
+		if _, err := rand.Read(edition[:]); err != nil {
+			return err
+		}
+		levels, err = encodeEditionLevels(d, edition)
+		if err != nil {
+			return err
+		}
+		return printJSON(map[string]any{"levels": levels, "edition": hex.EncodeToString(edition[:])})
+	}
 	d, err := cardDesignArgs(args)
 	if err != nil {
 		return err

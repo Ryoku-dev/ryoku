@@ -196,7 +196,7 @@ func writeSceneCard(rendered, dst, settings, code, layer string) error {
 	if err := validateStudioScene(scene); err != nil {
 		return err
 	}
-	d, err := decodeLevels(levels)
+	d, edition, err := decodeEditionLevels(levels)
 	if err != nil {
 		return err
 	}
@@ -229,7 +229,17 @@ func writeSceneCard(rendered, dst, settings, code, layer string) error {
 		return err
 	}
 	if mount {
-		mountScenePin(embedded, badge)
+		signScenePrint(embedded, badge.ID)
+	} else if edition != "" {
+		signScenePrint(embedded, "")
+	}
+	if dst == rendered {
+		// The linked export stages its playable PNG in the private capture file.
+		body, err := pngBytes(embedded)
+		if err != nil {
+			return err
+		}
+		return atomicWrite(dst, body, 0600)
 	}
 	return writeCardPixels(embedded, dst)
 }

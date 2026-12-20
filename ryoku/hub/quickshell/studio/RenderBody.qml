@@ -169,7 +169,7 @@ Scope {
             else if (root.job.plane)
                 plane.restart();
             else
-                share.take("save", root.job.action === "still");
+                share.take("save", root.job.action === "still", false, root.job.linked === true);
         }
         Timer {
             id: plane

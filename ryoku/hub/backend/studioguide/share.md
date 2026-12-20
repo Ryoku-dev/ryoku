@@ -3,13 +3,23 @@
 Wear a project locally with `ryoku-hub studio wear ID`. Remove it with
 `ryoku-hub studio unwear`. Nothing is sent by either command.
 
-For Free canvas, choose **Share → Playable file for Binder** on Home or
+For a Free canvas chat image, choose **Linked PNG** or **Linked GIF**
+on Home, or **Share → Link images** in Studio. Keep the front sticker
+intact. Anyone can paste it into Binder and play the scene. Hosting
+requires a team badge or a paid Ember subscription on a linked device.
+The upload includes your profile and specs. Anyone with the image can
+retrieve the edition for 30 days. The limit is 12 active editions per card.
+
+    ryoku-hub studio render <id> card.png --linked
+    ryoku-hub studio render <id> card.gif --linked
+
+For offline sharing, choose **Share → Playable file for Binder** on Home or
 **Share → Copy playable file** in Studio. Send the .ryokucard as an
 attachment. The recipient downloads it and chooses **Binder → Open a card**.
 
 Anyone can export a Free canvas project with `studio render ID card.ryokucard`
 or `studio render ID card.png`. Send the original file or paste the lossless PNG
-into a binder. Use `--front` for a visible system sticker. A GIF plays in chat
+into a binder. Use `--front` for a visible system sticker. An unlinked GIF plays in chat
 and imports as a still. Classic ruler cards and sticker scans still work.
 
 Read `studio guide interactive` for playback, privacy and offline editions.
@@ -37,6 +47,6 @@ binder stores the whole first frame, including anything around the sticker.
 Friends need a version that reads stickers. Older versions read Classic.
 A sticker can be copied. A print can show a team pin only when its device
 signature matches a verified badge. It never grants a badge. A newly added
-scene plays first. To revisit it alongside a signed record, choose Show
-shared picture or Show shared prints. Review still uses the classic layout
+scene plays first. To revisit it alongside a signed record, choose Play
+shared card. Review still uses the classic layout
 and never sends a custom QML face.

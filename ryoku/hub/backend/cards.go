@@ -56,9 +56,11 @@ type cardHardware struct {
 }
 
 type binderCard struct {
-	Editions []string `json:"editions,omitempty"`
+	Editions        []string `json:"editions,omitempty"`
+	LinkUnavailable bool     `json:"linkUnavailable,omitempty"`
 	// Full artwork from the shared picture, always separate from signed data.
 	Scene         *studioScene     `json:"scene,omitempty"`
+	SceneSigned   bool             `json:"sceneSigned,omitempty"`
 	ScenePin      *badgeView       `json:"scenePin,omitempty"`
 	SceneArtRev   string           `json:"sceneArtRev,omitempty"`
 	SceneLevels   [][]int          `json:"sceneLevels,omitempty"`
@@ -168,6 +170,14 @@ func collectCard(path string, scan bool, choice editionChoice) (binderCard, erro
 		return entry, errors.Join(errNoCardCode, err)
 	}
 	d, sticker, scene, art, err := readSharedPrint(img)
+	// A chat conversion can leave the recognizable header of a damaged
+	// scene. Only an intact linked sticker can recover that specific print.
+	edition := ""
+	if choice.id == "" && scene == nil && (err == nil && sticker || errors.Is(err, errScenePrint)) {
+		if visible, locator, readErr := readEditionSticker(img); readErr == nil && locator != "" {
+			d, sticker, edition, err = visible, true, locator, nil
+		}
+	}
 	if scan && (errors.Is(err, errNoCardCode) || errors.Is(err, errSmallCardCode)) {
 		img, d, err = scanCard(img)
 	}
@@ -180,6 +190,14 @@ func collectCard(path string, scan bool, choice editionChoice) (binderCard, erro
 	}
 	if d.cardID == owner {
 		return entry, fmt.Errorf("you cannot add your own card to the binder")
+	}
+	unavailable := false
+	if edition != "" {
+		if hosted, spec, overlay, e := fetchSceneLink(d, edition); e == nil {
+			img, scene, art = hosted, spec, overlay
+		} else {
+			unavailable = true
+		}
 	}
 	levels, err := encodeLevels(d)
 	if err != nil {
@@ -299,7 +317,9 @@ func collectCard(path string, scan bool, choice editionChoice) (binderCard, erro
 			_ = removeIfPresent(editionPath(entry.ID, choice.discard))
 		}
 	}
-	return recordEnrichCard(entry, s, s.team()), nil
+	result := recordEnrichCard(entry, s, s.team())
+	result.LinkUnavailable = unavailable
+	return result, nil
 }
 
 func entryForDesign(d codedDesign, levels [][]int) binderCard {

@@ -13,6 +13,7 @@ Dialog {
     property var project: null
     property var library: null
     property var host: null
+    readonly property bool linked: root.free && hosting.linked
     readonly property bool free: !!(root.project && root.project.data && root.project.data.card.sticker && root.project.data.card.sticker.enabled)
     signal reviewRequested()
 
@@ -20,6 +21,7 @@ Dialog {
     dialogWidth: 560
     actions: [{ text: I18n.tr("Close"), kind: "quiet" }]
     onAboutToShow: {
+        hosting.linked = false;
         share.message = "";
         share.error = "";
     }
@@ -40,7 +42,7 @@ Dialog {
                 accessibleName: I18n.tr("Copy: %1").replace("%1", way.title)
                 busy: way.mine && share.job === "copy"
                 enabled: share.job === ""
-                onClicked: share.take("copy", way.still, way.sticker)
+                onClicked: share.take("copy", way.still, way.sticker, root.linked && !way.sticker)
             }
             Plaque {
                 small: true
@@ -50,7 +52,7 @@ Dialog {
                 accessibleName: I18n.tr("Save: %1").replace("%1", way.title)
                 busy: way.mine && share.job === "save"
                 enabled: share.job === ""
-                onClicked: share.take("save", way.still, way.sticker)
+                onClicked: share.take("save", way.still, way.sticker, root.linked && !way.sticker)
             }
         }
     }
@@ -80,6 +82,7 @@ Dialog {
                 onClicked: share.take("portable", true, false)
             }
             Plaque {
+                visible: !root.linked
                 text: I18n.tr("Include front code")
                 glyph: "qr_code"
                 kind: share.frontCode ? "on" : "quiet"
@@ -91,15 +94,23 @@ Dialog {
             width: parent.width
             Column {
                 width: parent.width
+                LinkImagesRow {
+                    id: hosting
+                    visible: root.free
+                    enabled: !share.job
+                    onLinkedChanged: if (linked) share.frontCode = false
+                }
                 Way {
-                    first: true
-                    title: I18n.tr("Moving card")
-                    detail: I18n.tr("A GIF for any chat, your own QML included. In a friend's binder the card stands still.")
+                    first: !root.free
+                    title: root.linked ? I18n.tr("Linked GIF") : I18n.tr("Moving card")
+                    detail: root.linked ? I18n.tr("Moves in chat. Paste a frame with the whole sticker into Binder to play.")
+                        : I18n.tr("Moves in chat and opens as a still in Binder.")
                 }
                 Way {
                     still: true
-                    title: root.free ? I18n.tr("Interactive PNG") : I18n.tr("Still card")
-                    detail: root.free ? I18n.tr("Includes your profile and specs in the pixels. Paste the original PNG into a binder to play. Resizing can remove the data.") : I18n.tr("A picture, for chats that refuse GIFs")
+                    title: root.linked ? I18n.tr("Linked PNG") : root.free ? I18n.tr("Interactive PNG") : I18n.tr("Still card")
+                    detail: root.linked ? I18n.tr("The original plays offline. Binder can recover the scene from the front sticker if chat resizes it.")
+                        : root.free ? I18n.tr("Includes your profile and specs in the pixels. Paste the original PNG into a binder to play. Resizing can remove the data.") : I18n.tr("A picture, for chats that refuse GIFs")
                 }
                 Way {
                     visible: root.free

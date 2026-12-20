@@ -146,6 +146,26 @@ picture cannot inherit a pin from the online record. The pin authenticates
 the author of this print only. It grants no role or approval and leaves
 the record, publication and Classic scanning paths unchanged.
 
+### Linked editions
+
+Choosing a linked export puts a random 96-bit edition ID in the sticker's
+protected padding. The uploader signs the card ID, edition, timestamp and
+SHA-256 of a lossless playable PNG under `ryoku-scene-share-v1`. The gate
+accepts a matching active team device or a linked paid Ember subscription.
+There are 12 active slots per card, each capped at 8 MiB and 30 days.
+The image is a bearer link. Its holder can retrieve the print, including
+its profile, machine data and rendered art. Copies already saved can outlive
+the link.
+
+Binder prefers an intact embedded scene. During import it can use the
+sticker to request that exact edition from the card service. It verifies
+the sender, signature, timestamp, pixels, sticker and inner identity before
+using the installed scene renderer. Failed lookups keep the still. The
+sticker supplies no URL. A non-team linked print binds its pixels to the
+owner's device with an empty badge ID. Binder can match this signature
+against a verified Classic record without granting a pin. Direct sharing
+does not change the reviewed publication or update an existing edition.
+
 ### Private intake and exact publication
 
 New custom designs and hero animations use authenticated reservation, private

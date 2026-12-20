@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"image"
 	"image/png"
+	"os"
 	"path/filepath"
 	"testing"
 )
@@ -82,5 +83,65 @@ func TestScenePinRequiresTheBadgeAndThisExactPrint(t *testing.T) {
 	unsigned, err := addCard(saveScenePicture(t, old))
 	if err != nil || unsigned.Scene == nil || recordEnrichCard(unsigned, s, s.team()).ScenePin != nil {
 		t.Fatal("old prints play without a pin", err)
+	}
+}
+
+func TestLinkedSceneMatchesClassicRecordWithoutGrantingBadge(t *testing.T) {
+	studioTestHome(t)
+	d := codedDesign{kind: 2, cardID: setCardMachine(t), name: "print"}
+	seed, err := badgeExistingDeviceSeed()
+	if err != nil {
+		t.Fatal(err)
+	}
+	levels, err := encodeEditionLevels(d, [12]byte{9})
+	if err != nil {
+		t.Fatal(err)
+	}
+	img := testSceneImage()
+	putStickerLevels(img, image.Pt(351, 501), 4, levels)
+	print := saveScenePicture(t, img)
+	art := image.NewNRGBA(image.Rect(0, 0, 161, 270))
+	art.Pix[3] = 255
+	code, _ := json.Marshal(levels)
+	settings, _ := json.Marshal(testScene())
+	if err = writeSceneCard(print, print, string(settings), string(code), saveScenePicture(t, art)); err != nil {
+		t.Fatal(err)
+	}
+	live := d
+	live.name = "live"
+	record, err := recordSign(live, nil, seed, 1000, recordLook{})
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	setCardMachine(t)
+	g := newFakeGate(t)
+	g.records[record.ID] = record
+	entry, err := addCard(print)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv("RYOKU_CARDS_URL", "http://127.0.0.1:1")
+	view := listed(t)
+	if len(view.Cards) != 1 {
+		t.Fatal("lost the linked print")
+	}
+	for _, card := range []binderCard{entry, view.Cards[0]} {
+		if !card.Signed || card.Name != live.name || !card.SceneSigned || card.SceneArtRev == "" || card.ScenePin != nil || card.Badge != nil || card.Verified || card.Publication != "" {
+			t.Fatal("the owner's linked print must survive alongside a classic record without a badge or approval")
+		}
+	}
+	if recordEnrichCard(entry, pullState{}, teamVerifiedList{}).SceneSigned {
+		t.Fatal("trusted the stored sceneSigned flag")
+	}
+	if err = os.WriteFile(filepath.Join(cardsDir(), record.ID+".scene.png"), []byte("changed"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	if listed(t).Cards[0].SceneSigned {
+		t.Fatal("trusted an edited sidecar")
+	}
+	legacy, err := addCard(savedEdition(t, d, 0))
+	if err != nil || !legacy.Signed || legacy.SceneSigned || legacy.Scene == nil {
+		t.Fatal("unsigned legacy print gained a device signature", err)
 	}
 }

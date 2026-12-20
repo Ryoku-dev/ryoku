@@ -79,8 +79,17 @@ Item {
 
     // A file attachment keeps the scene intact through chat image processing.
     property bool shareDone: false
-    function shareCard(format) {
+    function shareCard(format, linked) {
         root.shareDone = false;
+        if (linked) {
+            root.hub.confirm({
+                title: I18n.tr("Share a playable edition?"),
+                text: I18n.tr("Ryoku will host this card, including your profile and machine specs, for 30 days. Anyone with the image can play it in Binder. Uploads require a team badge or an Ember subscription."),
+                actionText: I18n.tr("Upload and copy"),
+                destructive: false
+            }, () => homeShare.take("copy", format === "png", false, true));
+            return;
+        }
         homeShare.take(format === "file" ? "copyFile" : "copy", format !== "gif");
     }
     Popover {
@@ -95,6 +104,9 @@ Item {
             focus: true
             menuWidth: homeCard.framed ? 260 : Lithic.style.size.menuWidthMin
             items: homeCard.framed ? [
+                { label: I18n.tr("Linked PNG"), glyph: "image", format: "png", linked: true },
+                { label: I18n.tr("Linked GIF"), glyph: "gif_box", format: "gif", linked: true },
+                { divider: true },
                 { label: I18n.tr("Playable file for Binder"), glyph: "attach_file", format: "file" },
                 { label: I18n.tr("Interactive PNG"), glyph: "image", format: "png" },
                 { label: I18n.tr("GIF for chat"), glyph: "gif_box", format: "gif" }
@@ -104,7 +116,8 @@ Item {
             ]
             onTriggered: index => {
                 shareForms.close();
-                root.shareCard(shareFormMenu.items[index].format);
+                const item = shareFormMenu.items[index];
+                root.shareCard(item.format, item.linked);
             }
         }
     }
@@ -115,6 +128,13 @@ Item {
             if (homeShare.job === "" && (homeShare.last === "copy" || homeShare.last === "copyFile")) {
                 root.shareDone = homeShare.error === "";
                 shareSaid.restart();
+                if (homeShare.linked && !root.shareDone)
+                    root.hub.confirm({
+                        title: I18n.tr("Copy a playable file instead?"),
+                        text: homeShare.error,
+                        actionText: I18n.tr("Copy file"),
+                        destructive: false
+                    }, () => root.shareCard("file"));
             }
         }
     }
@@ -549,7 +569,7 @@ Item {
                     Translate { x: root.tiltX * 10; y: root.tiltY * 5 }
                 ]
                 // lit from the pointer while it is on the plate
-                layer.enabled: root.depthOn && root.lightStrength > 0.6
+                layer.enabled: !figure.software && root.depthOn && root.lightStrength > 0.6
                 layer.effect: ShaderEffect {
                     property color tint: Lithic.sel
                     property vector2d texel: Qt.vector2d(1 / Math.max(1, figure.width), 1 / Math.max(1, figure.height))
@@ -710,7 +730,7 @@ Item {
                     onClicked: {
                         if (homeShare.job !== "")
                             return;
-                        if (!homeShare.mayMove) {
+                        if (!homeCard.framed && !homeShare.mayMove) {
                             root.shareCard("gif");
                             return;
                         }

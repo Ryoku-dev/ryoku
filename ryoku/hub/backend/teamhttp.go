@@ -65,6 +65,7 @@ func cardsExchange(method, path, contentType string, body []byte, header http.He
 // teamReply carries the gate's clock with its answer, so a record can be stamped in the
 // gate's time when this computer's clock is off
 type teamReply struct {
+	header http.Header
 	body   []byte
 	status int
 	date   time.Time
@@ -93,7 +94,7 @@ func gateExchange(base, method, path, contentType string, body []byte, header ht
 		return teamReply{}, e
 	}
 	defer resp.Body.Close()
-	reply := teamReply{status: resp.StatusCode}
+	reply := teamReply{status: resp.StatusCode, header: resp.Header}
 	reply.date, _ = http.ParseTime(resp.Header.Get("Date"))
 	// Cloudflare's bot check answers before the gate does, with a page meant for a browser
 	if resp.Header.Get("Cf-Mitigated") == "challenge" {

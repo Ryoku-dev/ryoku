@@ -40,25 +40,53 @@ Item {
         Rotation { origin.x: root.width / 2; origin.y: root.height / 2; axis { x: 0; y: 1; z: 0 } angle: tiltX.value * 7 },
         Rotation { origin.x: root.width / 2; origin.y: root.height / 2; axis { x: 1; y: 0; z: 0 } angle: -tiltY.value * 5 }
     ]
-    TradingCard {
-        id: face
-        sceneFocused: root.playable
-        traded: root.entry
-        showPrint: root.showPrint
-        cardsStoreRoot: root.cardsStoreRoot
-        transformOrigin: Item.TopLeft
-        scale: root.width / designWidth
-        foil: Qt.vector2d(tiltX.value, tiltY.value)
-        live: root.playable ? root.visible && !root.paused : root.pointed
+    // Full-art prints have no baked-in border. Keep the sleeve outside the
+    // print so the sticker, pin and pointer coordinates stay exactly in place.
+    readonly property real rim: face.sharedPrint ? Math.max(3, Math.round(width / 68)) : 0
+    readonly property color trim: face.pinSettings?.color || face.printScene?.pinAccent || Lithic.gold
+    CutRect {
+        id: sleeve
+        visible: root.rim > 0
+        anchors.fill: parent
+        anchors.margins: -root.rim
+        part: "card"
+        fill: Lithic.mix(root.trim, Lithic.fg, 0.24 + (tiltX.value - tiltY.value) * 0.1)
+        strokeWidth: Lithic.style.size.hairline
+        strokeColor: Lithic.mix(root.trim, Lithic.ground, 0.48)
+    }
+    CutClip {
+        anchors.fill: parent
+        cut: face.sharedPrint ? lip.cut * Lithic.scaleOf(lip) : 0
+        behind: sleeve.fill
+        TradingCard {
+            id: face
+            sceneFocused: root.playable
+            traded: root.entry
+            showPrint: root.showPrint
+            cardsStoreRoot: root.cardsStoreRoot
+            transformOrigin: Item.TopLeft
+            scale: root.width / designWidth
+            foil: Qt.vector2d(tiltX.value, tiltY.value)
+            live: root.playable ? root.visible && !root.paused : root.pointed
+        }
+    }
+    CutRect {
+        id: lip
+        visible: face.sharedPrint
+        anchors.fill: parent
+        anchors.margins: -Lithic.style.size.hairline
+        part: "card"
+        strokeWidth: Lithic.style.size.hairline
+        strokeColor: Lithic.mix(Lithic.ground, root.trim, 0.16)
     }
     CutRect {
         anchors.fill: parent
-        anchors.margins: -4
-        cut: 10
+        anchors.margins: -root.rim - LithicTokens.space.s1
+        part: "card"
         fill: "transparent"
         strokeWidth: 2
         strokeColor: Lithic.gold
-        visible: root.activeFocus
+        visible: root.activeFocus && root.interactive
     }
     MouseArea {
         id: pointer

@@ -74,7 +74,8 @@ Item {
     }
     property bool sceneInteractive: card.live || !!card.liveHost?.playing
     property bool scenePaused: false
-    readonly property var portableScene: card.sharedPrint && card.sceneFocused && card.traded.scene ? card.traded.scene : null
+    readonly property var printScene: card.sharedPrint ? card.traded.scene || null : null
+    readonly property var portableScene: card.sceneFocused ? card.printScene : null
     readonly property var sticker: card.portableScene ? card.portableScene.sticker
         : card.liveDesign && card.liveDesign.sticker && card.liveDesign.sticker.enabled ? card.liveDesign.sticker : null
     readonly property var sceneSettings: card.portableScene || (card.sticker && card.liveDesign && card.liveDesign.scene ? card.liveDesign.scene : ({}))
@@ -223,7 +224,10 @@ Item {
         return 0;
     }
     readonly property var hw: card.traded ? card.traded.hw : null
-    readonly property var code: card.traded ? { x: 40, ys: [550, 608, 666], pitch: 4, tick: 2, unit: 2.5, levels: card.sharedPrint && card.traded.sceneLevels ? card.traded.sceneLevels : card.traded.levels } : CardCode.code
+    // Only CardShare's offscreen card gets an edition code. Home and sync
+    // keep the ordinary identity even while a linked GIF is being drawn.
+    property var exportCode: null
+    readonly property var code: card.traded ? { x: 40, ys: [550, 608, 666], pitch: 4, tick: 2, unit: 2.5, levels: card.sharedPrint && card.traded.sceneLevels ? card.traded.sceneLevels : card.traded.levels } : card.exportCode || CardCode.code
     // a tier to show instead of the machine's own (About's rarity ladder previews them), or -1
     property int showLevel: -1
     // the figure, for whoever lets the reader drag it to frame it
@@ -1064,16 +1068,20 @@ Item {
     }
     // A signed online record for the same ID cannot vouch for a shared picture.
     readonly property var pinBadge: card.traded
-        ? (card.portableScene ? card.traded.scenePin || null : null) : card.badge
+        ? (card.printScene ? card.traded.scenePin || null : null) : card.badge
+    readonly property var pinSettings: card.printScene?.sticker || card.sticker
     Loader {
         id: pinLoader
-        active: !!card.sticker && !card.reverse && card.sealed
+        active: !!card.pinSettings && !card.reverse && card.sealed
             && (!card.capturing || card.editingPin)
             && (!!card.pinBadge || (!card.traded && card.editingPin && card.previewPin))
-        width: active ? Math.round(116 * (card.sticker.pinSize || 1)) : 0
+        width: active ? Math.round(116 * (card.pinSettings.pinSize || 1)) : 0
         height: width
+        readonly property var stamp: active && card.printScene && !card.sceneFocused
+            ? PinLayout.posterCode(card.pinSettings, card.width, card.height)
+            : stickerLoader.front ? stickerLoader : null
         readonly property var anchor: active
-            ? PinLayout.position(card.sticker, width, card.width, card.height, stickerLoader.front ? stickerLoader : null)
+            ? PinLayout.position(card.pinSettings, width, card.width, card.height, stamp)
             : null
         x: anchor ? anchor.x : 0
         y: anchor ? anchor.y : 0

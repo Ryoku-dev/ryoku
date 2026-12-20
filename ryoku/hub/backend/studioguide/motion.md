@@ -80,7 +80,12 @@ Choose **Include front code** for a visible sticker that can recover the
 card ID if resizing strips playback.
 In a friend's binder use **Open a card** for either file or **Paste a card**
 for the original PNG. Open the print to play it. If a signed card is shown,
-choose **Show shared picture** or **Show shared prints** first.
+choose **Play shared card** first.
+
+For playback through chat, a team badge holder or paid Ember subscriber
+can choose **Share → Link images** before copying a PNG or GIF. Anyone
+with the sticker can retrieve this edition, profile and specs for 30 days.
+After import the scene plays offline. A plain GIF carries only the preview.
 
 Ryoku displays a genuine team pin on a shared print only when the matching
 device signed that print and the team badge verifies. A pin preview issues

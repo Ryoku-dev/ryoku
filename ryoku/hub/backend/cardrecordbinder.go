@@ -1,6 +1,7 @@
 package main
 
 import (
+	"encoding/base64"
 	"slices"
 	"sort"
 )
@@ -55,7 +56,7 @@ func listCards(refresh bool) (binderView, error) {
 // the verified mark, team design, card style and the owner's own words, comes only from what the
 // gate vouched for
 func recordEnrichCard(entry binderCard, s pullState, list teamVerifiedList) binderCard {
-	entry.ScenePin = nil
+	entry.ScenePin, entry.SceneSigned = nil, false
 	entry.Badge, entry.Design, entry.Verified, entry.BadgeCheck, entry.Style, entry.StandName = nil, nil, false, "none", "", ""
 	entry.Signed, entry.Publication, entry.ApprovalState = false, "", ""
 	if s.Checked == 0 {
@@ -84,6 +85,13 @@ func recordEnrichCard(entry binderCard, s pullState, list teamVerifiedList) bind
 	if entry.Scene != nil {
 		safe.Scene, safe.SceneArtRev, safe.SceneLevels = entry.Scene, entry.SceneArtRev, entry.Levels
 		safe.ScenePin = entry.ScenePin
+		// recordCached authenticated this key. A device signature can select
+		// the shared print over a classic record, never a reviewed publication.
+		if !badged && r.V != 5 {
+			if device, err := base64.StdEncoding.DecodeString(r.Device); err == nil {
+				safe.SceneSigned = verifiedScenePrint(entry, device, "")
+			}
+		}
 	}
 	if d.kind == 1 {
 		safe.Hero = cardHero{Kind: "gallery", Source: d.gallerySrc + ".png"}

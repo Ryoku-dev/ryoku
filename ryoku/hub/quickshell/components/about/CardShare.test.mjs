@@ -5,6 +5,28 @@ import vm from "node:vm";
 
 const source = fs.readFileSync(new URL("CardShare.qml", import.meta.url), "utf8");
 
+test("Home only uploads a linked image after confirmation", () => {
+    const home = fs.readFileSync(new URL("../Home.qml", import.meta.url), "utf8");
+    const ask = home.match(/^    function shareCard\([^]*?^    \}/m)[0];
+    const calls = [];
+    let accept;
+    const root = { hub: { confirm(options, done) {
+        assert.match(options.text, /30 days/);
+        assert.match(options.text, /team badge or an Ember/);
+        accept = done;
+    } } };
+    const share = vm.runInNewContext("(" + ask + ")", {root, homeShare: {take: (...args) => calls.push(args)}, I18n:{tr:s=>s}});
+    share("png", true);
+    assert.equal(calls.length, 0);
+    accept();
+    share("gif", true);
+    assert.equal(calls.length, 1);
+    accept();
+    share("png");
+    share("file");
+    assert.deepEqual(calls, [["copy", true, false, true], ["copy", false, false, true], ["copy", true], ["copyFile", true]]);
+});
+
 const studio = vm.createContext({});
 vm.runInContext(fs.readFileSync(new URL("../../studio/editor/Studio.js", import.meta.url), "utf8").replace(/^\.pragma library/m, ""), studio);
 
@@ -42,7 +64,7 @@ function fixture() {
     const context = vm.createContext({
         root, stillLoader: loader, ready: timer, settle: timer, depthReady: timer, Studio: studio,
         I18n: { tr: text => text }, Quickshell: { env: () => "/private" },
-        Paths: { picturesDir: "/pictures" }, Qt: { size() {}, rect: (x, y, w, h) => ({x, y, w, h}), formatDateTime: () => "stamp" },
+        Paths: { picturesDir: "/pictures" }, Qt: { size() {}, vector2d: (x,y) => ({x,y}), rect: (x, y, w, h) => ({x, y, w, h}), formatDateTime: () => "stamp" },
         SysInfo: { loaded: true, sysUser: "user" }, CardCode: { code: {} },
         Changes: {
             run(argv, done, options) { calls.push({ argv: [...argv], done, options }); },
@@ -151,6 +173,130 @@ function sceneFixture(layers) {
     f.root.live = f.root.host = { loop: 1.92, doc: { layers, assets: { "bird.webp": { frames: 48 } } } };
     return f;
 }
+
+const edition = { levels: Array.from({length: 3}, () => Array(138).fill(1)), edition: "0123456789abcdef01234567" };
+
+function beginLinked(f, job, still) {
+    const card = f.loader.item;
+    const original = card.code;
+    Object.defineProperty(card, "code", { get: () => card.exportCode || original });
+    Object.assign(card, {stampX: .965, stampY: .975, animates: true});
+    f.root.take(job, still, false, true);
+    f.root.draw(job);
+    assert.deepEqual(f.calls[0].argv, ["ryoku-hub", "profile", "code", "--edition", "[[0,2]]"]);
+    f.calls[0].done(true, JSON.stringify(edition), "", 0);
+    assert.deepEqual(original.levels, [[0,2]]);
+    assert.equal(JSON.stringify(card.code.levels), JSON.stringify(edition.levels));
+    f.root.draw(job);
+    f.calls[1].done(true, "/private/linked.png");
+    assert.deepEqual(card.sticker, {enabled:true, back:true});
+}
+
+test("linked PNG embeds the exact sticker and public art before sending the private print", () => {
+    const f = sceneFixture([]);
+    beginLinked(f, "copy", true);
+    f.calls[2].done(true, "/private/art");
+    const embed = f.calls[3];
+    assert.equal(embed.argv[3], "--scene");
+    assert.deepEqual(JSON.parse(embed.argv[4]).sticker, { enabled:true, back:true });
+    assert.deepEqual(embed.argv.slice(5), [JSON.stringify(edition.levels), "/private/art/still.png", "/private/linked.png", "/private/linked.png"]);
+    embed.done(true, "", "", 0);
+    const send = f.calls.at(-1);
+    assert.deepEqual(send.argv, ["ryoku-hub", "profile", "card", "--linked", "/private/linked.png", "--copy"]);
+    send.done(true, "", "", 0);
+    assert.equal(f.root.job, "");
+    assert.match(f.root.message, /PNG/);
+    assert.deepEqual(f.calls.at(-1).argv, ["rm", "-f", "--", "/private/linked.png"]);
+    assert.deepEqual(f.loader.item.code.levels, [[0,2]]);
+});
+
+test("linked GIF captures a playable loop, then a separate full card animation for chat", () => {
+    const f = sceneFixture([{ plane: "art0", kind: "image", src: "bird.webp" }]);
+    Object.assign(f.root, {sampleCount:48, movingFrames:24, movingSeconds:2.4});
+    beginLinked(f, "save", false);
+    f.calls[2].done(true, "/private/art");
+    for (let i=0; i<48; ++i) f.captureFrame();
+    const embed = f.calls[3];
+    assert.equal(embed.argv[3], "--scene");
+    assert.equal(JSON.parse(embed.argv[4]).loopMs, 1920);
+    assert.equal(embed.argv[5], JSON.stringify(edition.levels));
+    assert.deepEqual(embed.argv.slice(-3), ["/private/art", "/private/linked.png", "/private/linked.png"]);
+    embed.done(true, "", "", 0);
+    assert.equal(f.root.sceneCapture, null);
+    assert.deepEqual(f.calls[4].argv, ["rm", "-rf", "--", "/private/art"]);
+    f.root.sampleCount = 24;
+    f.calls[5].done(true, "/private/gif");
+    assert.equal(f.root.host.time, 0);
+    for (let i=0; i<24; ++i) f.captureFrame();
+    const send = f.calls[6];
+    assert.deepEqual(send.argv, ["ryoku-hub", "profile", "card", "--linked", "/private/linked.png",
+        "--frames", "/private/gif", "--delay", "100", "--name", "ryoku-card-user", "/pictures/ryoku-card-user-stamp.gif"]);
+    send.done(false, "", "scene upload requires an active plan", 1);
+    assert.match(f.root.error, /team badge or Ember/);
+    assert.equal(f.root.host.time, 0);
+    assert.deepEqual(f.calls.at(-2).argv, ["rm", "-rf", "--", "/private/gif"]);
+    assert.deepEqual(f.calls.at(-1).argv, ["rm", "-f", "--", "/private/linked.png"]);
+    assert.equal(f.root.message, "");
+});
+
+test("a bare diorama GIF and PNG use one private scene each and keep the sticker on the original back", () => {
+    for (const still of [false, true]) {
+        const f = sceneFixture([]);
+        f.loader.item.publicArtwork = null;
+        f.root.host = null;
+        Object.assign(f.root, {sampleCount:24, movingFrames:24, movingSeconds:2.4});
+        beginLinked(f, "copy", still);
+        const embed = f.calls[2];
+        assert.equal(JSON.parse(embed.argv[4]).sticker.back, true);
+        assert.deepEqual(embed.argv.slice(-3), ["-", "/private/linked.png", "/private/linked.png"]);
+        embed.done(true, "", "", 0);
+        if (!still) {
+            f.calls.at(-1).done(true, "/private/gif");
+            for (let i=0; i<24; ++i) f.captureFrame();
+        }
+        const send = f.calls.at(-1);
+        assert.deepEqual(send.argv.slice(3,5), ["--linked", "/private/linked.png"]);
+        assert.equal(send.argv.includes("--frames"), !still);
+        assert.equal(send.argv.at(-1), "--copy");
+        send.done(true, "", "", 0);
+        assert.match(f.root.message, still ? /PNG/ : /GIF/);
+        assert.equal(f.loader.item.sticker.back, true);
+    }
+});
+
+test("only an explicit front code moves the sticker during linked playback", () => {
+    const f = sceneFixture([]);
+    f.loader.item.publicArtwork = null;
+    f.root.frontCode = true;
+    beginLinked(f, "copy", true);
+    assert.deepEqual(JSON.parse(f.calls[2].argv[4]).sticker, { enabled:true, back:false, hidden:false, x:.965, y:.975 });
+});
+
+test("linked failures stop before sharing and the next offline job stays offline", () => {
+    const f = sceneFixture([]);
+    f.loader.item.publicArtwork = null;
+    beginLinked(f, "copy", true);
+    f.calls[2].done(false, "", "scene limit", 1);
+    assert.match(f.root.error, /12/);
+    assert.match(f.root.refusal("copy", "scene upload failed"), /connection/);
+    assert.ok(f.calls.every(c => !c.argv.includes("--linked")));
+    f.root.retry();
+    f.root.draw("copy");
+    assert.equal(f.calls.at(-1).argv[3], "--edition");
+    f.calls.at(-1).done(true, "{}", "", 0);
+    assert.ok(f.root.error);
+    f.start("copy");
+    f.calls.at(-1).done(true, "/private/plain.png");
+    assert.equal(f.calls.at(-1).argv.at(-1), "--copy");
+    assert.equal(f.calls.at(-1).argv[5], "[[0,2]]");
+    for (const job of ["sync", "portable", "copyFile"]) {
+        const other = sceneFixture([]);
+        other.root.take(job, true, false, true);
+        other.root.draw(job);
+        assert.equal(other.calls[0].argv[0], "mktemp");
+        assert.equal(other.root.linked, false);
+    }
+});
 
 test("interactive Copy sends the original PNG and skips hidden motion, emblems and custom faces", () => {
     const f = sceneFixture([

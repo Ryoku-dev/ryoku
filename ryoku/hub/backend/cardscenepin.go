@@ -12,9 +12,10 @@ import (
 
 const scenePinDomain = "ryoku-scene-pin-v1"
 
-// The regular scene reader uses blue bits. A badge holder also signs the
-// complete print, including that scene, using the low red bit of the first
-// 512 opaque pixels. No role, certificate or key comes from the picture.
+// The regular scene reader uses blue bits. Signed prints use the low red
+// bit of the first 512 opaque pixels for a signature over the complete
+// print. An empty badge ID binds a linked scene only to its owner's device.
+// No role, certificate or public key comes from the picture.
 func scenePinBits(img *image.NRGBA, replace []byte) []byte {
 	sig := make([]byte, ed25519.SignatureSize)
 	bit := 0
@@ -43,7 +44,7 @@ func scenePinPayload(img *image.NRGBA, badgeID string) []byte {
 	return append(payload, digest[:]...)
 }
 
-func mountScenePin(img image.Image, b badgeInfo) {
+func signScenePrint(img image.Image, badgeID string) {
 	seed, err := badgeExistingDeviceSeed()
 	if err != nil {
 		return
@@ -53,40 +54,47 @@ func mountScenePin(img image.Image, b badgeInfo) {
 	if !ok || scenePinBits(n, nil) == nil {
 		return
 	}
-	scenePinBits(n, signDomain(seed, scenePinDomain, scenePinPayload(n, b.ID)))
+	scenePinBits(n, signDomain(seed, scenePinDomain, scenePinPayload(n, badgeID)))
 }
 
 // Only the current verified team list can supply a pin. Recheck the actual
 // pixels and sidecar on refresh, including when a signed record also exists.
 func verifiedScenePin(entry binderCard, b badgeInfo) *badgeView {
-	if entry.Scene == nil || !validPictureRev(entry.PrintRev) || !validCardID(entry.ID) || b.CardID != entry.ID {
+	if b.ID == "" || b.CardID != entry.ID || !verifiedScenePrint(entry, b.device, b.ID) {
 		return nil
+	}
+	return badgeViewFor(b, false)
+}
+
+func verifiedScenePrint(entry binderCard, device []byte, badgeID string) bool {
+	if entry.Scene == nil || !validPictureRev(entry.PrintRev) || len(device) != ed25519.PublicKeySize || cardIDText(device) != entry.ID {
+		return false
 	}
 	raw, err := readPictureFile(filepath.Join(cardsDir(), entry.ID+".png"))
 	if err != nil || pictureRev(raw) != entry.PrintRev {
-		return nil
+		return false
 	}
 	img, err := decodePicture(raw)
 	if err != nil {
-		return nil
+		return false
 	}
 	n := studioNRGBA(img)
 	sig := scenePinBits(n, nil)
-	if !verifyDomain(b.device, scenePinDomain, scenePinPayload(n, b.ID), sig) {
-		return nil
+	if !verifyDomain(device, scenePinDomain, scenePinPayload(n, badgeID), sig) {
+		return false
 	}
 	d, scene, art, err := readScenePrint(img)
 	expected, levelErr := decodeLevels(entry.Levels)
-	if err != nil || levelErr != nil || d != expected || d.cardID != cardID(b.device) || !reflect.DeepEqual(scene, entry.Scene) {
-		return nil
+	if err != nil || levelErr != nil || d != expected || d.cardID != cardID(device) || !reflect.DeepEqual(scene, entry.Scene) {
+		return false
 	}
 	if len(art) > 0 {
 		stored, err := readBoundedFile(filepath.Join(cardsDir(), entry.ID+".scene.png"), maxSceneArtBytes)
 		if err != nil || !bytes.Equal(art, stored) || pictureRev(art) != entry.SceneArtRev {
-			return nil
+			return false
 		}
 	} else if entry.SceneArtRev != "" {
-		return nil
+		return false
 	}
-	return badgeViewFor(b, false)
+	return true
 }

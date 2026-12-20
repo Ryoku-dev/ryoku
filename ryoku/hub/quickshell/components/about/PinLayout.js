@@ -1,5 +1,16 @@
 .pragma library
 
+// A linked poster can have a baked-in front sticker even when the live
+// scene keeps it on the back. Reserve its full footprint without drawing it.
+function posterCode(sticker, width, height) {
+    var unit = sticker.large ? 4 : 3;
+    var w = sticker.finish === "orbit" ? 49 * unit : 37 * unit + 12;
+    var h = w + (sticker.details ? 43 : 0);
+    var forced = sticker.back || sticker.hidden;
+    return { x: Math.round((width - w) * (forced ? .965 : sticker.x || 0)),
+             y: Math.round((height - h) * (forced ? .975 : sticker.y || 0)), width: w, height: h };
+}
+
 // The code owns every pixel in its box. If its size, position or side
 // changes, move the pin to the nearest free edge without losing its anchor.
 function position(sticker, size, width, height, code) {

@@ -20,9 +20,11 @@ QtObject {
     readonly property string cutout: current ? String(checked.cutout || "") : ""
     readonly property string digest: current ? String(checked.digest || "") : ""
 
-    onRequestedSourceChanged: root.refresh()
-    onRevisionChanged: root.refresh()
-    Component.onCompleted: root.refresh()
+    // ProfileStore updates its bindings before writing profile.json. The
+    // inspector reads that file, so let the synchronous write finish first.
+    onRequestedSourceChanged: Qt.callLater(root.refresh)
+    onRevisionChanged: Qt.callLater(root.refresh)
+    Component.onCompleted: Qt.callLater(root.refresh)
 
     function refresh(): void {
         root.generation++;

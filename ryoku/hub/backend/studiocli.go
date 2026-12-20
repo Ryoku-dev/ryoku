@@ -52,6 +52,7 @@ Settings and layers
 Look and use
   ryoku-hub studio check <id>                    can it be submitted, and what to change
   ryoku-hub studio render <id> <file.png|file.gif|file.ryokucard> [--at SECONDS] [--front] [--plane NAME|sticker]
+  ryoku-hub studio render <id> <file.png|file.gif> --linked   upload the playable Free canvas scene
   ryoku-hub studio wear <id>                     this machine's card draws the design, live
   ryoku-hub studio unwear
   ryoku-hub studio worn
@@ -169,17 +170,19 @@ func studioCLI(args []string, stdin io.Reader) (any, error) {
 		}
 		return studioCheck(rest[0])
 	case "render":
+		const renderUsage = "render <id> <file.png|file.gif|file.ryokucard> [--at SECONDS] [--front] [--plane NAME|--linked]"
 		if len(rest) < 2 {
-			return usage("render <id> <file.png|file.gif|file.ryokucard> [--at SECONDS] [--front] [--plane NAME]")
+			return usage(renderUsage)
 		}
 		fs := flag.NewFlagSet("studio render", flag.ContinueOnError)
 		fs.SetOutput(io.Discard)
 		at, plane := fs.Float64("at", 0, ""), fs.String("plane", "", "")
 		front := fs.Bool("front", false, "")
+		linked := fs.Bool("linked", false, "")
 		if err := fs.Parse(rest[2:]); err != nil || fs.NArg() != 0 {
-			return usage("render <id> <file.png|file.gif|file.ryokucard> [--at SECONDS] [--front] [--plane NAME]")
+			return usage(renderUsage)
 		}
-		return studioExport(rest[0], rest[1], *plane, *at, *front)
+		return studioExport(rest[0], rest[1], *plane, *at, *front, *linked)
 	case "pack":
 		if len(rest) != 1 {
 			return usage("pack <id>")

@@ -71,6 +71,10 @@ test("pasted scenes play immediately and only a verified scene takes precedence 
     root.show(record, false);
     assert.equal(root.printChosen, false, "an ordinary print cannot cover a signed card");
     const pinned = { ...record, scenePin:{login:"artist"} };
+    root.show({ ...record, sceneSigned:true }, false);
+    assert.equal(root.printChosen, true, "a device-signed edition stays playable without a team pin");
+    root.show({ ...record, sceneSigned:true, publication:"reviewed" }, false);
+    assert.equal(root.printChosen, false, "device signatures cannot displace a reviewed publication");
     root.show(pinned, false);
     assert.equal(root.printChosen, true, "reopening keeps the verified interactive print visible");
     for (const other of [{ scenePin:null, verified:true }, { scene:null }, { printRev:"" }, { publication:"reviewed" }]) {
@@ -80,8 +84,24 @@ test("pasted scenes play immediately and only a verified scene takes precedence 
     root.show({ ...record, scene:null }, true);
     assert.equal(root.printChosen, false, "legacy still imports preserve the signed view");
     assert.match(root.message, /still.*\.ryokucard/i);
+    root.show({ ...record, scene:null, linkUnavailable:true }, true);
+    assert.match(root.message, /online.*30 days/);
     root.show(record, true);
     assert.doesNotMatch(root.message, /still/i);
     root.show({ id:record.id }, true);
     assert.doesNotMatch(root.message, /still/i, "ordinary Classic cards are not damaged prints");
+});
+
+test("a shared print can open only its own certificate without switching to classic", () => {
+    const root = { showingPrint:true, badgeVerified: () => true,
+        selected:{ badge:{login:"classic"}, scenePin:{login:"print"} } };
+    const binding = source.match(/id: certificate\s+parent: root.parent\s+badge: ([^]*?)\n        spec:/)[1];
+    const shown = () => vm.runInNewContext(binding, {root});
+    assert.equal(shown().login, "print");
+    root.selected.scenePin = null;
+    assert.equal(shown(), null);
+    root.showingPrint = false;
+    assert.equal(shown().login, "classic");
+    assert.doesNotMatch(source, /Show signed card/);
+    assert.match(source, /Show classic card/);
 });

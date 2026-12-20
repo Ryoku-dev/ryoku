@@ -9,12 +9,12 @@ import "../badge"
 Item {
     id: root
     required property var host
-    readonly property var settings: host.sticker || ({})
+    readonly property var settings: host.pinSettings || ({})
     readonly property bool sample: !host.pinBadge
     readonly property bool halo: settings.pinStyle === "halo"
     readonly property bool crest: settings.pinStyle === "crest"
-    readonly property var badgeSpec: host.portableScene
-        ? {accent: host.portableScene.pinAccent || ""} : host.designSpec ? host.designSpec.badge : null
+    readonly property var badgeSpec: host.printScene
+        ? {accent: host.printScene.pinAccent || ""} : host.designSpec ? host.designSpec.badge : null
     readonly property color trim: badgeSpec && badgeSpec.accent || host.accent
     readonly property color light: Qt.tint(trim, Qt.rgba(1, 1, 1, .67))
     readonly property color dark: Qt.tint(trim, Qt.rgba(0, 0, 0, .91))
