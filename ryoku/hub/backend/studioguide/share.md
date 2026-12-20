@@ -20,7 +20,8 @@ In The card, open Layout and sticker and choose Free canvas. The frame and
 background cover the whole card. The art planes cover it too, cropping their
 sides to fit. Drag the system sticker or use the position sliders. Its trim
 uses the card accent until you pick a colour. Foil takes that colour
-through the code. Prism reflects a spectrum. Plain keeps the original
+through the code. Prism reflects a spectrum. Orbit surrounds the same
+data with a round, engraved rim on supported GPUs. Plain keeps the original
 black ink on white. Code only hides the printed details but still carries
 the usual card identity, profile text and hardware.
 
@@ -28,7 +29,7 @@ the usual card identity, profile text and hardware.
     ryoku-hub studio render <id> sticker.png --plane sticker
 
 Share offers Copy and Save for the sticker alone. Place one sticker upright
-on a design of any shape. Keep its square, margin and contrast intact. Use
+on a design of any shape. Keep the entire sticker and its contrast intact. Use
 Large if a chat will shrink it. Send just the finished picture, since the
 binder stores the whole first frame, including anything around the sticker.
 

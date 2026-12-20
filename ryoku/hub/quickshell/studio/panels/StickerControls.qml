@@ -36,9 +36,9 @@ Column {
         Segmented {
             width: parent.width
             accessibleName: I18n.tr("Sticker finish")
-            model: [I18n.tr("Foil"), I18n.tr("Prism"), I18n.tr("Plain")]
+            model: [I18n.tr("Foil"), I18n.tr("Prism"), I18n.tr("Orbit"), I18n.tr("Plain")]
             id: finish
-            readonly property var finishes: ["foil", "prism", "plain"]
+            readonly property var finishes: ["foil", "prism", "orbit", "plain"]
             Binding on currentIndex { value: Math.max(0, finish.finishes.indexOf(root.sticker.finish)) }
             onActivated: index => root.project.setCard({ sticker: { finish: finish.finishes[index] } }, "")
         }

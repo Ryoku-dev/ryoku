@@ -298,9 +298,9 @@ func studioValidate(p *studioProject, dir string) error {
 		plane.Depth = designClamp(plane.Depth)
 	}
 	switch c.Sticker.Finish {
-	case "", "foil", "prism", "plain":
+	case "", "foil", "prism", "orbit", "plain":
 	default:
-		return fmt.Errorf("sticker finish must be foil, prism or plain")
+		return fmt.Errorf("sticker finish must be foil, prism, orbit or plain")
 	}
 	if c.Sticker.Color != "" {
 		if err := designColor(&c.Sticker.Color); err != nil {

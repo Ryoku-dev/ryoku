@@ -139,6 +139,10 @@ func TestStudioStickerSettings(t *testing.T) {
 	if err != nil || p.Card.Sticker != (studioSticker{Finish: "prism", Enabled: true, Details: true, X: .35, Y: 1}) {
 		t.Fatal(p.Card.Sticker, err)
 	}
+	p.Card.Sticker.Finish = "orbit"
+	if err := studioTestSave(id, p); err != nil {
+		t.Fatal("rejected round sticker", err)
+	}
 	p.Card.Sticker.Finish = "unknown"
 	if err := studioTestSave(id, p); err == nil {
 		t.Fatal("accepted unsupported finish")

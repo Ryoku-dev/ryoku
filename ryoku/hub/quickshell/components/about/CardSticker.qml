@@ -9,15 +9,17 @@ Rectangle {
     required property var settings
     readonly property int unit: settings.large ? 4 : 3
     readonly property int side: 37 * unit
-    width: side + 12
+    readonly property bool orbit: decorated && settings.finish === "orbit"
+    width: orbit ? 49 * unit : side + 12
     height: width + (settings.details ? 43 : 0)
     readonly property color trim: settings.color || host.accent
     readonly property bool plain: settings.finish === "plain"
     readonly property bool decorated: !plain && GraphicsInfo.api !== GraphicsInfo.Software
     readonly property color lettering: plain ? host.ink : Qt.tint(trim, Qt.rgba(1, 1, 1, 0.78))
-    color: plain ? host.plate : Qt.rgba(0.035 + trim.r * 0.065, 0.035 + trim.g * 0.065, 0.055 + trim.b * 0.065, 1)
+    color: orbit ? "transparent" : backing
+    readonly property color backing: plain ? host.plate : Qt.rgba(0.035 + trim.r * 0.065, 0.035 + trim.g * 0.065, 0.055 + trim.b * 0.065, 1)
     radius: plain ? 0 : 7
-    border.width: plain ? 2 : 1
+    border.width: orbit ? 0 : plain ? 2 : 1
     border.color: trim
 
     Rectangle {
@@ -71,10 +73,15 @@ Rectangle {
         }
     }
     ShaderEffect {
-        anchors.fill: paper
+        x: root.orbit ? 0 : paper.x
+        y: x
+        width: root.orbit ? root.width : paper.width
+        height: width
+        property real orbit: root.orbit ? 1 : 0
         visible: root.decorated
         property var source: ShaderEffectSource {
             sourceItem: root.decorated ? paper : null
+            hideSource: root.orbit
             textureSize: Qt.size(148, 148)
             smooth: false
         }
@@ -88,7 +95,7 @@ Rectangle {
         fragmentShader: Qt.resolvedUrl("../../shaders/sticker.frag.qsb")
     }
     Repeater {
-        model: root.plain ? 0 : 4
+        model: root.plain || root.orbit ? 0 : 4
         delegate: Rectangle {
             required property int index
             x: index % 2 ? root.width - 7 : 2
@@ -106,10 +113,19 @@ Rectangle {
             }
         }
     }
+    Rectangle {
+        visible: root.orbit && root.settings.details
+        y: root.width - 3
+        width: root.width
+        height: root.height - y
+        radius: 9
+        color: root.backing
+        border.color: root.trim
+    }
     Item {
         visible: root.settings.details && !root.plain
         x: root.width - 17
-        y: root.side + 19
+        y: root.width + 7
         Repeater {
             model: 4
             delegate: Rectangle {
@@ -127,8 +143,8 @@ Rectangle {
     Text {
         visible: root.settings.details
         x: 9
-        y: root.side + 8
-        width: root.side - 24
+        y: root.width - 4
+        width: root.width - 36
         text: root.host.name
         textFormat: Text.PlainText
         color: root.lettering
@@ -140,8 +156,8 @@ Rectangle {
     Text {
         visible: root.settings.details
         x: 9
-        y: root.side + 30
-        width: root.side - 6
+        y: root.width + 18
+        width: root.width - 18
         text: root.host.threads + "T · " + root.host.ramGb + " GB · " + root.host.refresh + " Hz"
         color: root.lettering
         renderType: Text.CurveRendering

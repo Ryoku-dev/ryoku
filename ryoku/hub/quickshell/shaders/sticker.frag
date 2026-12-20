@@ -10,6 +10,7 @@ layout(std140, binding = 0) uniform buf {
     vec4 tint;
     float prism;
     float sweep;
+    float orbit;
 };
 layout(binding = 1) uniform sampler2D source;
 
@@ -35,6 +36,50 @@ void main() {
     float luma = dot(metal, vec3(0.299, 0.587, 0.114));
     metal = mix(metal, vec3(1.0), max(0.0, 0.76 - luma) / max(0.01, 1.0 - luma));
     vec3 enamel = vec3(0.026, 0.030, 0.052) + hue * (0.055 + glint * 0.13);
+    if (orbit > 0.5) {
+        // Keep the original 33-cell locator and every payload centre in
+        // place. Extend the stippling outside it to form a circular seal.
+        vec2 point = (uv - 0.5) * 49.0;
+        float r = length(point);
+        vec2 grid = point + 18.5;
+        vec2 at = floor(grid);
+        float dotMask = 1.0 - smoothstep(0.425, 0.555, length(fract(grid) - 0.5));
+        float grain = fract(dot(at, vec2(0.379, 0.613)) + at.x * at.y * 0.073);
+        float pattern = step(0.48, grain) * dotMask;
+        if (all(greaterThanEqual(at, vec2(4.0))) && all(lessThan(at, vec2(33.0))))
+            pattern = bright(at) * dotMask;
+
+        // Only the upper edge is continuous. The other three need
+        // dark centres, so leave enamel between the rows of studs.
+        if (at.y == 1.0 && abs(point.x) < 1.5)
+            pattern = 1.0;
+        if (at.y == 2.0 && at.x >= 1.0 && at.x <= 35.0)
+            pattern = at.x == 1.0 || at.x == 35.0 ? 1.0 : 0.0;
+        if (at.y == 3.0 && at.x >= 3.0 && at.x <= 33.0)
+            pattern = max(dotMask, 1.0 - smoothstep(0.30, 0.48, abs(fract(grid.y) - 0.5)));
+        bool side = (at.x == 2.0 || at.x == 34.0) && at.y >= 3.0 && at.y <= 34.0;
+        bool bottom = at.y == 34.0 && at.x >= 2.0 && at.x <= 34.0;
+        if (side || bottom)
+            pattern = 0.0;
+
+        float a = atan(point.y, point.x + 0.0001);
+        float ray = 0.5 + 0.5 * cos(4.0 * a - sweep * 3.0);
+        float facet = pow(ray, 6.0);
+        vec3 gold = mix(hue * (0.58 + 0.42 * ray), metal, facet);
+        vec3 ink = mix(enamel, metal, pattern);
+        // Even the corners of the locator must stay below the reader's
+        // threshold when the rim catches a highlight.
+        bool locator = all(greaterThanEqual(at, vec2(2.0))) && all(lessThanEqual(at, vec2(34.0)));
+        if (r > 22.55 && !locator && !(at.y == 2.0 && abs(point.x) < 17.5)) {
+            float ticks = smoothstep(0.40, 0.85, cos(96.0 * a));
+            float rim = 1.0 - smoothstep(0.10, 0.28, abs(r - 22.8));
+            rim += ticks * smoothstep(23.0, 23.1, r) * (1.0 - smoothstep(23.4, 23.5, r));
+            rim += smoothstep(23.55, 23.7, r) * (1.0 - smoothstep(23.95, 24.14, r));
+            ink = mix(enamel, gold, rim);
+        }
+        fragColor = vec4(ink, 1.0) * (1.0 - smoothstep(24.15, 24.45, r)) * qt_Opacity;
+        return;
+    }
 
     float mask;
     if (edge < 4.0) {
