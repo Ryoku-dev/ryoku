@@ -13,7 +13,7 @@
     "allowImportingTsExtensions": true,
     "erasableSyntaxOnly": true,
     "baseUrl": ".",
-    "paths": { "~/*": ["src/*"] }
+    "paths": { "~/*": ["src/*"], "@hub/*": ["src/qmljs/*"] }
   },
   "include": ["src", "test", "vite.config.ts"]
 }

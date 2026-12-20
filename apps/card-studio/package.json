@@ -7,7 +7,7 @@
   "scripts": {
     "build": "tsc --noEmit && tsc -p tsconfig.electron.json && vite build && go -C ../../docs/lithic/library/go build -trimpath -o \"$PWD/dist-native/lithic-desktop-json\" ./cmd/lithic-desktop-json",
     "check": "tsc --noEmit && tsc -p tsconfig.electron.json --noEmit",
-    "test": "node --test 'test/*.test.ts' 'test/*.test.mts'",
+    "test": "node --import ./src/qmljs/hook.mjs --test 'test/*.test.ts' 'test/*.test.mts'",
     "test:ui": "node --test --test-concurrency=1 'test/*-ui.test.mjs'",
     "start": "electron ."
   },
