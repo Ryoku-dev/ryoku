@@ -77,6 +77,7 @@ type studioProject struct {
 	Assets map[string]studioAsset `json:"assets,omitempty"`
 }
 type studioSticker struct {
+	Finish  string  `json:"finish,omitempty"`
 	Color   string  `json:"color,omitempty"`
 	Enabled bool    `json:"enabled"`
 	X       float64 `json:"x"`
@@ -295,6 +296,11 @@ func studioValidate(p *studioProject, dir string) error {
 			return fmt.Errorf("invalid art blend %q", plane.Blend)
 		}
 		plane.Depth = designClamp(plane.Depth)
+	}
+	switch c.Sticker.Finish {
+	case "", "foil", "prism", "plain":
+	default:
+		return fmt.Errorf("sticker finish must be foil, prism or plain")
 	}
 	if c.Sticker.Color != "" {
 		if err := designColor(&c.Sticker.Color); err != nil {

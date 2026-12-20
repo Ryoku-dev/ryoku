@@ -28,7 +28,7 @@ var studioPartDefaults = map[string]string{
 // settings whose value is always text, so `text=2026` stays words and not a number
 var studioTextKeys = map[string]bool{
 	"id": true, "name": true, "plane": true, "kind": true, "src": true, "text": true, "font": true, "group": true,
-	"color": true, "mask": true, "family": true, "align": true, "path": true, "face": true, "blend": true, "preset": true,
+	"color": true, "mask": true, "family": true, "align": true, "path": true, "face": true, "finish": true, "blend": true, "preset": true,
 	"ink": true, "accent": true, "plate": true, "rim": true, "tagline": true, "epithet": true, "title": true, "kanji": true,
 }
 

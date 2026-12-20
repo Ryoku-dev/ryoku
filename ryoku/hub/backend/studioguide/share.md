@@ -19,11 +19,12 @@ only wants it on their own machine needs none of the submission's rules.
 In The card, open Layout and sticker and choose Free canvas. The frame and
 background cover the whole card. The art planes cover it too, cropping their
 sides to fit. Drag the system sticker or use the position sliders. Its trim
-follows the accent until you choose a sticker trim colour. Code only hides
-the printed details but still carries
+uses the card accent until you pick a colour. Foil takes that colour
+through the code. Prism reflects a spectrum. Plain keeps the original
+black ink on white. Code only hides the printed details but still carries
 the usual card identity, profile text and hardware.
 
-    ryoku-hub studio set <id> card.sticker.enabled=true card.sticker.x=0.92 card.sticker.y=0.94 card.sticker.details=true
+    ryoku-hub studio set <id> card.sticker.enabled=true card.sticker.finish=prism card.sticker.x=0.92 card.sticker.y=0.94 card.sticker.details=true
     ryoku-hub studio render <id> sticker.png --plane sticker
 
 Share offers Copy and Save for the sticker alone. Place one sticker upright

@@ -35,6 +35,15 @@ Column {
         spacing: LithicTokens.space.s3
         Segmented {
             width: parent.width
+            accessibleName: I18n.tr("Sticker finish")
+            model: [I18n.tr("Foil"), I18n.tr("Prism"), I18n.tr("Plain")]
+            id: finish
+            readonly property var finishes: ["foil", "prism", "plain"]
+            Binding on currentIndex { value: Math.max(0, finish.finishes.indexOf(root.sticker.finish)) }
+            onActivated: index => root.project.setCard({ sticker: { finish: finish.finishes[index] } }, "")
+        }
+        Segmented {
+            width: parent.width
             accessibleName: I18n.tr("Sticker size")
             model: [I18n.tr("Compact"), I18n.tr("Large")]
             Binding on currentIndex { value: root.sticker.large ? 1 : 0 }

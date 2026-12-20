@@ -503,7 +503,8 @@ func studioSchema() any {
 	return map[string]any{
 		"project": map[string]string{
 			"name": "1..24 characters", "loop": "1..6 seconds, what every motion repeats in", "face": "a .qml file of the project that draws the whole card on this machine; unset to go back",
-			"card.sticker.color": "#rrggbb, optional trim colour", "card.sticker.enabled": "true for a free layout with a movable system code", "card.sticker.x": "0..1, left to right", "card.sticker.y": "0..1, top to bottom", "card.sticker.large": "true for larger cells", "card.sticker.details": "true for name and hardware",
+			"card.sticker.finish": "foil (default), prism or plain",
+			"card.sticker.color":  "#rrggbb, optional trim colour", "card.sticker.enabled": "true for a free layout with a movable system code", "card.sticker.x": "0..1, left to right", "card.sticker.y": "0..1, top to bottom", "card.sticker.large": "true for larger cells", "card.sticker.details": "true for name and hardware",
 			"card.palette.ink": "#rrggbb, words", "card.palette.accent": "#rrggbb", "card.palette.plate": "#rrggbb, the card itself", "card.palette.rim": "#rrggbb, edges",
 			"card.words.tagline": "0..36 characters", "card.words.epithet": "0..12 characters",
 			"card.badge.title": "0..12 characters", "card.badge.kanji": "0..4 characters", "card.badge.accent": "#rrggbb",

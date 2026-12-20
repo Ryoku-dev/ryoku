@@ -131,14 +131,19 @@ func TestStickerBinderKeepsWholePrintUnverified(t *testing.T) {
 func TestStudioStickerSettings(t *testing.T) {
 	studioTestHome(t)
 	id, _ := studioTestCreate(t, "Free")
-	_, err := studioCommand([]string{"set", id, "card.sticker.enabled=true", "card.sticker.details=true", "card.sticker.x=0.35", "card.sticker.y=1"}, nil)
+	_, err := studioCommand([]string{"set", id, "card.sticker.enabled=true", "card.sticker.finish=prism", "card.sticker.details=true", "card.sticker.x=0.35", "card.sticker.y=1"}, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
 	p, _, err := studioLoad(id)
-	if err != nil || p.Card.Sticker != (studioSticker{Enabled: true, Details: true, X: .35, Y: 1}) {
+	if err != nil || p.Card.Sticker != (studioSticker{Finish: "prism", Enabled: true, Details: true, X: .35, Y: 1}) {
 		t.Fatal(p.Card.Sticker, err)
 	}
+	p.Card.Sticker.Finish = "unknown"
+	if err := studioTestSave(id, p); err == nil {
+		t.Fatal("accepted unsupported finish")
+	}
+	p.Card.Sticker.Finish = "foil"
 	p.Card.Sticker.X = -0.1
 	if err := studioTestSave(id, p); err == nil {
 		t.Fatal("accepted a clipped sticker")
