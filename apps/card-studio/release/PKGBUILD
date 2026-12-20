@@ -1,0 +1,17 @@
+# shellcheck shell=bash disable=SC2034
+pkgname=ryoku-card-studio
+pkgver=${CARD_STUDIO_VERSION:?set CARD_STUDIO_VERSION}
+pkgrel=1
+pkgdesc='Design and animate Ryoku system cards'
+arch=('x86_64')
+url='https://ryoku.dev'
+license=('GPL-3.0-or-later')
+depends=('ryoku-shell' 'ryoku-hub' 'bash' 'coreutils' 'glib2' 'gtk3' 'nss' 'alsa-lib' 'libxss'
+         'libxkbcommon' 'mesa' 'util-linux' 'xdg-utils' 'libnotify' 'libcups')
+options=('!strip' '!debug' '!purge')
+
+package() {
+    install -d "${pkgdir:?}/opt" "$pkgdir/usr/bin"
+    cp -a "${CARD_STUDIO_BUNDLE:?set CARD_STUDIO_BUNDLE}" "$pkgdir/opt/$pkgname"
+    ln -s "/opt/$pkgname/bin/$pkgname" "$pkgdir/usr/bin/$pkgname"
+}

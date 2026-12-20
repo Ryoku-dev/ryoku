@@ -1,0 +1,9 @@
+#!/usr/bin/env bash
+set -euo pipefail
+root="$(dirname "$(dirname "$(realpath -- "$0")")")"
+unset ELECTRON_RUN_AS_NODE __QUICKSHELL_CRASH_INFO_FD __QUICKSHELL_CRASH_DUMP_PID __QUICKSHELL_CRASH_SIGNAL
+electron="$root/electron/electron"
+if [[ ! -x $electron ]]; then
+  electron="$root/node_modules/electron/dist/electron"
+fi
+exec "$electron" "$root" "$@"
