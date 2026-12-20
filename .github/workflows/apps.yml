@@ -10,6 +10,8 @@ on:
   pull_request:
     paths:
       - 'apps/**'
+      - 'ryoku/shell/deploy.sh'
+      - 'ryoku/shell/deploy-card-studio.test.sh'
       - '.github/workflows/apps.yml'
       - 'ryoku/hub/quickshell/studio/**'
       - 'ryoku/hub/quickshell/components/about/**'
@@ -19,6 +21,8 @@ on:
     branches: [main, unstable-dev]
     paths:
       - 'apps/**'
+      - 'ryoku/shell/deploy.sh'
+      - 'ryoku/shell/deploy-card-studio.test.sh'
       - '.github/workflows/apps.yml'
       - 'ryoku/hub/quickshell/studio/**'
       - 'ryoku/hub/quickshell/components/about/**'
@@ -72,8 +76,10 @@ jobs:
           for app in card-studio oni-helper ryomanager ryoni ryoport ryotunes; do
             run=false
             paths=("apps/$app" .github/workflows/apps.yml)
-            if [[ $app == card-studio ]]; then paths+=("${hub[@]}"); fi
-            if [[ ! -d apps/$app ]]; then
+            if [[ $app == card-studio ]]; then
+              paths+=("${hub[@]}" ryoku/shell/deploy.sh ryoku/shell/deploy-card-studio.test.sh)
+            fi
+            if [[ ! -d apps/$app || ( $app == card-studio && ! -f apps/$app/package.json ) ]]; then
               echo "apps/$app is not imported yet."
             elif [[ -z $base ]] || ! git diff --quiet "$base" HEAD -- "${paths[@]}"; then
               run=true

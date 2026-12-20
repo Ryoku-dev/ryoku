@@ -12,7 +12,7 @@ app="$repo_root/apps/card-studio"
 target="$HOME/.local/lib/ryoku-card-studio"
 mkdir -p "$work/tools" "$bindir" "$state_dir" "$(dirname "$project")" "$app/licenses"
 printf 'keep me\n' >"$project"
-cp -a "$here"/../../apps/card-studio/{bin,release} "$app/"
+cp -a "$here"/../../apps/card-studio/{bin,release,.gitignore} "$app/"
 echo '{}' >"$app/package.json"
 echo 'notice' >"$app/licenses/NOTICE"
 cat >"$work/tools/npm" <<'STUB'
@@ -52,6 +52,10 @@ cd "$repo_root"
 git init -q -b cs/wp1
 git add apps
 git -c user.name=Test -c user.email=test@example.invalid commit -qm 'First tree'
+mv "$app/package.json" "$work/package.json"
+deploy_card_studio 2>"$work/log"
+[[ ! -s $work/log && ! -e $HOME/npm.log && ! -e $bindir/ryoku-card-studio ]]
+mv "$work/package.json" "$app/package.json"
 touch "$HOME/fail"
 deploy_card_studio 2>"$work/log"
 grep -qi warning "$work/log"
@@ -67,6 +71,15 @@ first=$(git rev-parse HEAD:apps/card-studio)
 git -c user.name=Test -c user.email=test@example.invalid commit --allow-empty -qm 'Unchanged app'
 deploy_card_studio
 [[ $(wc -l <"$HOME/npm.log") == 2 ]]
+echo 'local edit' >"$app/untracked.ts"
+deploy_card_studio
+dirty=$(readlink "$target/current")
+[[ $dirty != "$first" && $(wc -l <"$HOME/npm.log") == 4 ]]
+[[ $(git status --porcelain) == "?? apps/card-studio/untracked.ts" ]]
+rm "$app/untracked.ts"
+deploy_card_studio
+[[ $(readlink "$target/current") == "$first" && $(wc -l <"$HOME/npm.log") == 4 ]]
+[[ -z $(git status --porcelain) ]]
 echo '{"version":"2"}' >"$app/package.json"
 git -c user.name=Test -c user.email=test@example.invalid commit -qam 'New app'
 second=$(git rev-parse HEAD:apps/card-studio)
@@ -89,4 +102,21 @@ touch "$HOME/fail-ci"
 deploy_card_studio
 [[ $(readlink "$target/previous") == "$second" && $(cat "$project") == "keep me" ]]
 [[ $("$bindir/ryoku-card-studio") == "$target/$first" ]]
+# Exercise the workflow's change filter on commits that touch only
+# deployment. A checkout without the app must still skip its npm job.
+workflow="$here/../../.github/workflows/apps.yml"
+sed -n '/^          set -euo pipefail$/,/^          done$/p' "$workflow" | sed -n '1,/^          done$/p' >"$work/changes.sh"
+mkdir -p ryoku/shell
+for path in ryoku/shell/deploy.sh ryoku/shell/deploy-card-studio.test.sh; do
+  [[ $(grep -Fc "      - '$path'" "$workflow") == 2 ]]
+  touch "$path"
+  git add "$path"
+  git -c user.name=Test -c user.email=test@example.invalid commit -qm 'Deploy only'
+  PR_BASE=HEAD^ GITHUB_OUTPUT="$work/result" bash "$work/changes.sh" >/dev/null
+  grep -qx card-studio=true "$work/result"
+  rm "$work/result"
+done
+rm "$app/package.json"
+PR_BASE=HEAD^ GITHUB_OUTPUT="$work/result" bash "$work/changes.sh" >/dev/null
+grep -qx card-studio=false "$work/result"
 echo "Card Studio deploy passed"

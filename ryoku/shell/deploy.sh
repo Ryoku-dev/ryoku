@@ -1136,10 +1136,19 @@ fi
 deploy_card_studio() {
   local app="$repo_root/apps/card-studio" target="$HOME/.local/lib/ryoku-card-studio"
   local launcher="$bindir/ryoku-card-studio" stamp="$state_dir/card-studio.tree" tree
-  [[ -d $app ]] && command -v node >/dev/null && command -v npm >/dev/null || return 0
+  [[ -f $app/package.json ]] && command -v node >/dev/null && command -v npm >/dev/null || return 0
 
   piece app-card-studio "Card Studio"
-  tree=$(git -C "$repo_root" rev-parse HEAD:apps/card-studio 2>/dev/null) || tree=
+  # The build sees unstaged and new sources. Hash them without
+  # changing the checkout's staging area or including ignored output.
+  tree=$(
+    index=$(mktemp -d) || exit 1
+    trap 'rm -rf -- "$index"' EXIT
+    export GIT_INDEX_FILE="$index/index"
+    git -C "$repo_root" read-tree HEAD &&
+      git -C "$repo_root" add -A -- apps/card-studio &&
+      git -C "$repo_root" write-tree --prefix=apps/card-studio/
+  ) 2>/dev/null || tree=
   if [[ -n $tree && -f $stamp && $(<"$stamp") == "$tree" && -x $target/current/electron/electron && -x $launcher ]]; then
     piece_end skipped
   elif [[ -n $tree ]] && (
