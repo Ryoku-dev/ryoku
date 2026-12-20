@@ -69,6 +69,7 @@ var capsManifest = []wm.Capability{
 	wm.CapOutputPower,
 	wm.CapOutputVrr,
 	wm.CapKeyboardLayoutSwitch,
+	wm.CapBindRepeat,
 	wm.CapMonitorConfig,
 	wm.CapWindowFloat,
 	wm.CapWindowPlace,
@@ -109,14 +110,17 @@ var compositorPackages = []string{
 	"wlsunset",
 }
 
-// The manifest is fixed, not probed: niri does not gain features while running,
-// and caps is read during startup.
+// Release shortcuts depend on the parser in the running session.
 func runCaps() error {
+	supports := capsManifest
+	if niriReleaseBinds() {
+		supports = append(append([]wm.Capability(nil), supports...), wm.CapReleaseBinds, wm.CapCleanRelease)
+	}
 	caps := wm.Caps{
 		Name:     wm.ProviderNiri,
 		Version:  probeVersion(),
 		Instance: instanceHandle(),
-		Supports: capsManifest,
+		Supports: supports,
 		// Workspaces are created and removed per output as windows come and
 		// go, so presenting them as numbered slots would be a lie.
 		WorkspaceModel: wm.WorkspaceModelDynamic,

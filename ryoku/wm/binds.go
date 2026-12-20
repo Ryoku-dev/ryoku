@@ -493,6 +493,16 @@ var modifierOrder = map[string]int{
 	"SHIFT": 3,
 }
 
+// ModifiersOnly identifies a logical modifier chord, not side-specific keysyms.
+func ModifiersOnly(chord string) bool {
+	for _, token := range strings.Split(chord, "+") {
+		if _, ok := modifierOrder[strings.ToUpper(strings.TrimSpace(token))]; !ok {
+			return false
+		}
+	}
+	return true
+}
+
 // NormChord is a chord's clash-detection form: modifiers upper-cased and put in
 // canonical order, single spaces, the key last. Two chords that bind the same
 // keys in a different spelling normalise to the same string.

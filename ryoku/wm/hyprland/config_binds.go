@@ -18,7 +18,7 @@ import (
 var hasProgram = wm.HasProgram
 
 func genKeybind(k Keybind) string {
-	if strings.TrimSpace(k.Keys) == "" {
+	if strings.TrimSpace(k.Keys) == "" || wm.ModifiersOnly(k.Keys) {
 		return ""
 	}
 	var dsp string
@@ -40,6 +40,9 @@ func genKeybind(k Keybind) string {
 	bind := func(keys string) string {
 		if k.Release {
 			return fmt.Sprintf("hl.bind(%s, %s, { release = true })\n", luaStr(keys), dsp)
+		}
+		if k.Repeat != nil && *k.Repeat {
+			return fmt.Sprintf("hl.bind(%s, %s, { repeating = true })\n", luaStr(keys), dsp)
 		}
 		return fmt.Sprintf("hl.bind(%s, %s)\n", luaStr(keys), dsp)
 	}

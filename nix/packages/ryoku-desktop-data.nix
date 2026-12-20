@@ -40,6 +40,8 @@ pkgs.stdenv.mkDerivation {
 
     mkdir -p "$cfg/hypr"
     cp -a ryoku/hyprland/. "$cfg/hypr/"
+    install -Dm644 ryoku/xkb/rules/ryoku "$cfg/xkb/rules/ryoku"
+    install -Dm644 ryoku/xkb/compat/ryoku "$cfg/xkb/compat/ryoku"
 
     # Qt QML modules are exposed through the system profile on NixOS.
     substituteInPlace "$cfg/hypr/modules/env.lua" \

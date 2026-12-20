@@ -16,7 +16,7 @@ Column {
     readonly property bool runs: item.action === "exec"
     readonly property bool releases: Settings.supports("releaseBinds")
     // where every shortcut runs on the press, two on the same keys always clash
-    readonly property var holder: ({ kind: "custom", index: item.customIndex, release: item.releases ? item.entry.release === true : undefined })
+    readonly property var holder: ({ kind: "custom", index: item.customIndex, release: item.releases && !Settings.supports("cleanReleaseBinds") ? item.entry.release === true : undefined })
     readonly property string rowId: "custom." + item.customIndex
     property string attempt: ""
     property string attemptNote: ""
@@ -84,6 +84,7 @@ Column {
             width: Math.min(Math.max(implicitWidth, 200),
                             Lithic.style.size.settingsControlMax - remove.width - LithicTokens.space.s2)
             enabled: item.host.ready
+            modifiersAlone: item.entry.release === true && Settings.supports("cleanReleaseBinds")
             accessibleName: I18n.tr("Keys for %1").arg(settingRow.title)
             chord: item.fieldChord()
             conflict: item.attemptNote.length > 0 ? item.attemptNote : item.standingNote
@@ -124,13 +125,13 @@ Column {
     Flow {
         id: choices
         // a narrow window gives the command a line of its own
-        readonly property real rest: width - actionPicker.width - spacing - (item.releases ? momentPicker.width + spacing : 0)
+        readonly property real rest: width - actionPicker.width - spacing - (momentPicker.visible ? momentPicker.width + spacing : 0) - (repeatPicker.visible ? repeatPicker.width + spacing : 0)
         width: parent.width
         spacing: LithicTokens.space.s2
 
         Picker {
             id: actionPicker
-            width: 200
+            width: Math.min(200, choices.width)
             options: item.host.actionOptions.map(o => I18n.tr(o.label))
             currentIndex: item.host.actionOptions.findIndex(o => o.key === item.action)
             overlayParent: item.host.hub.overlayItem
@@ -141,14 +142,49 @@ Column {
 
         Picker {
             id: momentPicker
-            visible: item.releases
-            width: 170
-            options: [I18n.tr("When pressed"), I18n.tr("When released")]
+            visible: item.releases || item.entry.release === true
+            width: Math.min(170, choices.width)
+            options: [I18n.tr("When pressed"), { label: Settings.supports("cleanReleaseBinds") ? I18n.tr("On release if used alone") : I18n.tr("When released"), disabled: !item.releases }]
             currentIndex: item.entry.release === true ? 1 : 0
             overlayParent: item.host.hub.overlayItem
             enabled: item.host.ready
             Accessible.name: I18n.tr("When %1 runs").arg(settingRow.title)
-            onActivated: index => item.host.patchCustom(item.customIndex, "release", index === 1)
+            onActivated: index => {
+                momentPicker.currentIndex = Qt.binding(() => item.entry.release === true ? 1 : 0);
+                const next = index === 1;
+                if (next && !item.releases)
+                    return;
+                if (!next && /^(SUPER|CTRL|ALT|SHIFT)(\s*\+\s*(SUPER|CTRL|ALT|SHIFT))*$/i.test(item.entry.keys || "")) {
+                    item.attemptNote = I18n.tr("Use a release shortcut for modifier keys alone.");
+                    return;
+                }
+                const proposed = Object.assign({}, item.holder);
+                if (proposed.release !== undefined)
+                    proposed.release = next;
+                const h = Binds.clash(item.host.holders, item.entry.keys || "", proposed);
+                if (h) {
+                    item.attemptNote = I18n.tr("Already used by %1").arg(item.host.holderName(h));
+                    return;
+                }
+                item.attemptNote = "";
+                item.host.patchCustom(item.customIndex, "release", next);
+            }
+        }
+
+        Picker {
+            id: repeatPicker
+            visible: Settings.supports("bindRepeat") && item.entry.release !== true
+            width: Math.min(170, choices.width)
+            options: [I18n.tr("System default"), I18n.tr("Run once"), I18n.tr("Repeat while held")]
+            readonly property int savedIndex: item.entry.repeat == null ? 0 : (item.entry.repeat ? 2 : 1)
+            currentIndex: savedIndex
+            overlayParent: item.host.hub.overlayItem
+            enabled: item.host.ready
+            Accessible.name: I18n.tr("Shortcut repeat")
+            onActivated: index => {
+                repeatPicker.currentIndex = Qt.binding(() => repeatPicker.savedIndex);
+                item.host.patchCustom(item.customIndex, "repeat", index === 0 ? null : index === 2);
+            }
         }
 
         TextField {

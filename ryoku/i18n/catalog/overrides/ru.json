@@ -5,5 +5,14 @@
   "Fog": "Туман",
   "Thunderstorm": "Гроза",
   "Snow": "Снег",
-  "Rain": "Дождь"
+  "Rain": "Дождь",
+  "On release if used alone": "При отпускании без других клавиш",
+  "System default": "Как в системе",
+  "Run once": "Один раз",
+  "Repeat while held": "Повторять при удержании",
+  "Shortcut repeat": "Повтор сочетания",
+  "This version of niri does not support release shortcuts.": "Эта версия niri не поддерживает сочетания при отпускании.",
+  "Another shortcut already uses these keys.": "Эти клавиши заняты другим сочетанием.",
+  "Hyprland cannot run this modifier-only release shortcut.": "Hyprland не поддерживает это сочетание из одних модификаторов при отпускании.",
+  "Use a release shortcut for modifier keys alone.": "Для сочетания из одних модификаторов выберите срабатывание при отпускании."
 }

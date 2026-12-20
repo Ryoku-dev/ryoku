@@ -69,6 +69,8 @@ Singleton {
         pointerPosition: false,
         hyprdrive: false,
         releaseBinds: false,
+        bindRepeat: false,
+        cleanReleaseBinds: false,
         screenCastPixels: false
     })
     property var _caps: root.emptyCaps

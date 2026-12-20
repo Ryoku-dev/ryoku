@@ -1,0 +1,5 @@
+partial xkb_compatibility "release" {
+    override interpret ISO_Next_Group+AnyOfOrNone(all) {
+        action = LockGroup(group=+1, lockOnRelease);
+    };
+};

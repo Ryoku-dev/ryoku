@@ -250,7 +250,7 @@ func resolveBinds(s niriStore) ([]outBind, []wm.Unhonored) {
 	defs := defaultBinds()
 	var report []wm.Unhonored
 	number := wm.NumberRowFor(s.Input.KbLayout, s.Input.KbVariant)
-	claimed := map[string]bool{}
+	claimed := layoutSwitchClaims(s.Input.KbOptions)
 	var out []outBind
 	// The number pad works whichever way NumLock sits: a resolved bind on a
 	// KP_<digit> chord also wants its NumLock-off twin, and one on a top-row
@@ -268,10 +268,10 @@ func resolveBinds(s niriStore) ([]outBind, []wm.Unhonored) {
 	}
 	var twins []pendingTwin
 	emit := func(hubChord, niriChord, action string, locked, noRepeat, ignoreInhibitor bool, cooldownMs int) {
-		if niriChord == "" || claimed[niriChord] {
+		if niriChord == "" || claimed[wm.NormChord(niriChord)] {
 			return
 		}
-		claimed[niriChord] = true
+		claimed[wm.NormChord(niriChord)] = true
 		out = append(out, outBind{
 			chord: niriChord, action: action,
 			locked: locked, noRepeat: noRepeat, ignoreInhibitor: ignoreInhibitor, cooldownMs: cooldownMs,
@@ -281,7 +281,7 @@ func resolveBinds(s niriStore) ([]outBind, []wm.Unhonored) {
 		}
 	}
 
-	// Priority 1: user custom binds win every chord they take.
+	// Priority 1: custom binds win every chord except the layout switch.
 	for i, k := range s.Keybinds {
 		action, reason := customAction(k)
 		if action == "" {
@@ -295,7 +295,14 @@ func resolveBinds(s niriStore) ([]outBind, []wm.Unhonored) {
 			report = append(report, wm.Unhonored{Key: fmt.Sprintf("desktop.keybinds[%d]", i), Reason: "Niri can't use this key combination."})
 			continue
 		}
-		emit(k.Keys, niriChord, action, false, false, false, 0)
+		if claimed[wm.NormChord(niriChord)] {
+			report = append(report, wm.Unhonored{Key: fmt.Sprintf("desktop.keybinds[%d]", i), Reason: "Another shortcut already uses these keys."})
+			continue
+		}
+		if k.Release {
+			action = "release { " + action + "; }"
+		}
+		emit(k.Keys, niriChord, action, false, !k.Release && k.Repeat != nil && !*k.Repeat, false, 0)
 	}
 
 	cat := wm.ShippedBinds()
@@ -363,6 +370,7 @@ func resolveBinds(s niriStore) ([]outBind, []wm.Unhonored) {
 		}
 	}
 
+	out, report = addLayoutSwitchBind(s.Input.KbOptions, out, report)
 	return out, report
 }
 
@@ -465,6 +473,7 @@ func bindRows(s niriStore) []wm.BindRow {
 	// Custom binds from desktop.keybinds, in store order. A degenerate bind with
 	// no command is dropped, mirroring resolveBinds; the rest list, marked
 	// unhonored when niri cannot express the action or the chord.
+	claimed := layoutSwitchClaims(s.Input.KbOptions)
 	for i, k := range s.Keybinds {
 		action, reason := customAction(k)
 		if action == "" && reason == "" {
@@ -485,8 +494,12 @@ func bindRows(s niriStore) []wm.BindRow {
 		case action == "":
 			row.Unhonored = reason
 		default:
-			if _, ok := toNiriChord(chord); !ok {
+			if normalized, ok := toNiriChord(chord); !ok {
 				row.Unhonored = "Niri can't use this key combination."
+			} else if claimed[wm.NormChord(normalized)] {
+				row.Unhonored = "Another shortcut already uses these keys."
+			} else {
+				claimed[wm.NormChord(normalized)] = true
 			}
 		}
 		rows = append(rows, row)
@@ -540,6 +553,13 @@ func effectiveChord(def string, rebinds map[string]string) (string, bool) {
 // or a plugin toggle from another compositor) yields a reason so the bind is
 // reported, not dropped. An empty exec is degenerate and dropped silently.
 func customAction(k Keybind) (action, reason string) {
+	if k.Release && !niriReleaseBinds() {
+		return "", "This version of niri does not support release shortcuts."
+	}
+	last := strings.Split(k.Keys, "+")
+	if _, modifier := niriMod(strings.TrimSpace(last[len(last)-1])); modifier && !k.Release {
+		return "", "Use a release shortcut for modifier keys alone."
+	}
 	switch k.Action {
 	case "exec", "":
 		if strings.TrimSpace(k.Value) == "" {
@@ -633,6 +653,9 @@ func niriMod(tok string) (string, bool) {
 // and the punctuation names niri's xkb parser accepts pass through unchanged. A
 // pointer button has no key name, so it fails.
 func niriKey(tok string) (string, bool) {
+	if m, ok := niriMod(tok); ok {
+		return m, true
+	}
 	switch tok {
 	case "mouse_up":
 		return "WheelScrollUp", true

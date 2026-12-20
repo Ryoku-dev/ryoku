@@ -102,6 +102,15 @@ so compositors cannot drift apart visually. The `ctl` field is the shared
 control vocabulary; a row whose control needs a bespoke editor names the page
 that draws it.
 
+Custom shortcuts in Settings can run on press, on release, or repeat while
+held, depending on provider capabilities. The recorded chord is checked again
+when its timing changes. Ordinary release timing (Hyprland) does not promise
+that another key cancels the action. For Alt+Shift layout switching, the
+shipped Hyprland XKB rules and niri builds with native release shortcuts switch
+only on release when the chord is used alone. Older niri builds retain the
+regular XKB layout switch and report that custom release shortcuts are
+unavailable.
+
 `binds` is `schema`'s keybind twin: the provider declares the chords only it
 offers and Ryoku folds them into a section in Kit's Keys tab titled with the
 compositor's name, so a scrolling-tiler action niri has and Hyprland lacks is

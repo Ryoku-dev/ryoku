@@ -809,7 +809,15 @@ func TestApplyKeepsSecondLayoutVariantSlot(t *testing.T) {
 	store := writeStore(t, `{"desktop":{"input":{"kbLayout":"us,ir","kbVariant":",winkeys","kbOptions":"grp:alt_shift_toggle"}}}`)
 	capApply(t, store)
 	settings := readGen(t, dir, "settings.kdl")
-	for _, want := range []string{`layout "us,ir"`, `variant ",winkeys"`, `options "grp:alt_shift_toggle"`} {
+	option := `options "grp:alt_shift_toggle"`
+	if niriReleaseBinds() {
+		option = `options ""`
+	}
+	binds := readGen(t, dir, "rebinds.kdl")
+	if got := strings.Contains(binds, `release { switch-layout "next"; }`); got != niriReleaseBinds() {
+		t.Errorf("release layout binding present = %t; parser support = %t", got, niriReleaseBinds())
+	}
+	for _, want := range []string{`layout "us,ir"`, `variant ",winkeys"`, option} {
 		if !strings.Contains(settings, want) {
 			t.Errorf("settings.kdl lacks %s\n%s", want, settings)
 		}

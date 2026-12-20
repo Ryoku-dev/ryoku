@@ -1,6 +1,11 @@
 # Changelog: ryoku/
 
 ## Unreleased
+- **Custom shortcuts have timing and repeat controls.** Settings offers the
+  modes the compositor can run and warns when a chord conflicts. With the
+  shipped Hyprland keyboard rules or a niri build that supports release
+  shortcuts, Alt+Shift switches layouts on release without switching during
+  another key chord. Older niri builds retain the regular XKB layout switch.
 - **The shell loads on Void again** (#1181). A setting card and Lithic's
   disclosure group set an accessibility state that only Qt 6.12 has, and Void
   ships Qt 6.11, so the whole shell refused to load. The state is now set
