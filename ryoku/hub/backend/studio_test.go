@@ -196,6 +196,9 @@ func TestStudioSaveCopyKeepsDraftAndAssets(t *testing.T) {
 	if err := os.WriteFile(filepath.Join(dir, "music.opus"), []byte("clip"), 0600); err != nil {
 		t.Fatal(err)
 	}
+	if err := os.WriteFile(filepath.Join(dir, "thumb.png"), []byte("thumb"), 0600); err != nil {
+		t.Fatal(err)
+	}
 	draft := studioNewProject("Unsaved")
 	draft.Card.Words.Tagline = "draft"
 	layer := studioTestLayer("image")
@@ -210,23 +213,26 @@ func TestStudioSaveCopyKeepsDraftAndAssets(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	copy := out.(map[string]string)
-	if copy["id"] == id || copy["dir"] != filepath.Join(studioRoot(), copy["id"]) {
+	copy := out.(studioRecovery)
+	if copy.ID == id || copy.Dir != filepath.Join(studioRoot(), copy.ID) {
 		t.Fatal(copy)
 	}
-	got, _, err := studioLoad(copy["id"])
+	if content, err := os.ReadFile(filepath.Join(copy.Dir, "thumb.png")); err != nil || string(content) != "thumb" || len(copy.Dropped) != 0 {
+		t.Fatalf("thumb = %q, %v, dropped %v", content, err, copy.Dropped)
+	}
+	got, _, err := studioLoad(copy.ID)
 	if err != nil || got.Name != "Recovered" || got.Card.Words.Tagline != "draft" {
 		t.Fatalf("draft = %+v, %v", got, err)
 	}
-	saved, err := os.ReadFile(filepath.Join(copy["dir"], "project.json"))
-	if err != nil || fmt.Sprintf("%x", md5.Sum(saved)) != copy["md5"] {
-		t.Fatalf("digest = %q, %v", copy["md5"], err)
+	saved, err := os.ReadFile(filepath.Join(copy.Dir, "project.json"))
+	if err != nil || fmt.Sprintf("%x", md5.Sum(saved)) != copy.MD5 {
+		t.Fatalf("digest = %q, %v", copy.MD5, err)
 	}
-	if content, err := os.ReadFile(filepath.Join(copy["dir"], "assets", asset)); err != nil || string(content) != "picture" {
+	if content, err := os.ReadFile(filepath.Join(copy.Dir, "assets", asset)); err != nil || string(content) != "picture" {
 		t.Fatalf("asset = %q, %v", content, err)
 	}
 	// a recovered draft keeps its music clip, as a duplicate does
-	if content, err := os.ReadFile(filepath.Join(copy["dir"], "music.opus")); err != nil || string(content) != "clip" {
+	if content, err := os.ReadFile(filepath.Join(copy.Dir, "music.opus")); err != nil || string(content) != "clip" {
 		t.Fatalf("music = %q, %v", content, err)
 	}
 	if original, _, err := studioLoad(id); err != nil || original.Name != "Disk" || len(original.Layers) != 0 {
@@ -554,5 +560,51 @@ func TestStudioBakeShowsTheEmblemWhereThereIsNoArt(t *testing.T) {
 	}
 	if art.NRGBAAt(560, 390).A == 0 || art.NRGBAAt(20, 20).A != 0 {
 		t.Fatal("the emblem is not in the middle of the card's window")
+	}
+}
+
+func TestStudioRecoverMissingPictures(t *testing.T) {
+	studioTestHome(t)
+	id, dir := studioTestCreate(t, "Disk")
+	const asset = "1234567890abcdef.png"
+	draft := studioNewProject("Draft")
+	draft.Assets = map[string]studioAsset{asset: {Width: 1, Height: 1, Frames: 1, Durations: []int{0}}}
+	picture, child := studioTestLayer("parent"), studioTestLayer("child")
+	picture.Kind, picture.Src, child.ParentPart = "image", asset, picture.ID
+	draft.Layers = []studioLayer{picture, child}
+	raw, _ := json.Marshal(draft)
+	for _, gone := range []bool{false, true} {
+		if gone {
+			if err := studioDelete(id); err != nil {
+				t.Fatal(err)
+			}
+		}
+		answer, err := studioCommand([]string{"save", id, "--copy"}, bytes.NewReader(raw))
+		if err != nil {
+			t.Fatal(err)
+		}
+		var copy struct {
+			ID      string
+			Dropped []string
+		}
+		data, _ := json.Marshal(answer)
+		if err := json.Unmarshal(data, &copy); err != nil || !reflect.DeepEqual(copy.Dropped, []string{asset, picture.ID}) {
+			t.Fatalf("missing picture and layer not listed: %s, %v", data, err)
+		}
+		p, _, err := studioLoad(copy.ID)
+		if err != nil || p.Name != "Draft" || len(p.Assets) != 0 || len(p.Layers) != 1 || p.Layers[0].ID != child.ID || p.Layers[0].ParentPart != "" {
+			t.Fatalf("recovered draft: %+v, %v", p, err)
+		}
+	}
+	if _, err := os.Lstat(dir); !os.IsNotExist(err) {
+		t.Fatal("recovery recreated the old project")
+	}
+	if err := os.Symlink(t.TempDir(), dir); err != nil {
+		t.Fatal(err)
+	}
+	for _, bad := range []string{"../invalid", id} {
+		if _, err := studioCommand([]string{"save", bad, "--copy"}, bytes.NewReader(raw)); err == nil {
+			t.Fatal("accepted unsafe source", bad)
+		}
 	}
 }

@@ -52,7 +52,7 @@ func studioLock(dir string) (*os.File, error) {
 	current, statErr := os.Lstat(dir)
 	if err != nil || statErr != nil || !os.SameFile(held, current) {
 		lock.Close()
-		return nil, errors.New("this project no longer exists")
+		return nil, errStudioGone
 	}
 	return lock, nil
 }

@@ -219,6 +219,8 @@ func (p *studioPlanes) art() []*studioArtPlane {
 
 func studioRoot() string { return filepath.Join(dataHome(), "ryoku", "card-studio", "projects") }
 
+var errStudioGone = errors.New("this project no longer exists")
+
 // studioDir names an existing project's folder; an id is never a path and the folder is never a link
 func studioDir(id string) (string, error) {
 	if !studioIDPattern.MatchString(id) {
@@ -227,7 +229,7 @@ func studioDir(id string) (string, error) {
 	dir := filepath.Join(studioRoot(), id)
 	st, err := os.Lstat(dir)
 	if os.IsNotExist(err) {
-		return "", errors.New("this project no longer exists")
+		return "", errStudioGone
 	}
 	if err != nil {
 		return "", err
@@ -543,7 +545,7 @@ func studioHasAsset(dir, name string) bool {
 	return err == nil && st.Mode().IsRegular()
 }
 
-func studioDecode(raw []byte, dir string) (studioProject, error) {
+func studioParse(raw []byte) (studioProject, error) {
 	var p studioProject
 	if len(raw) > studioProjectLimit {
 		return p, errors.New("project.json exceeds 256 KB")
@@ -555,6 +557,14 @@ func studioDecode(raw []byte, dir string) (studioProject, error) {
 	}
 	if dec.More() {
 		return p, errors.New("project.json: trailing data")
+	}
+	return p, nil
+}
+
+func studioDecode(raw []byte, dir string) (studioProject, error) {
+	p, err := studioParse(raw)
+	if err != nil {
+		return p, err
 	}
 	return p, studioValidate(&p, dir)
 }
@@ -769,11 +779,6 @@ func studioDuplicate(id string) (string, error) {
 		if err := studioCopyFiles(dir, tmp); err != nil {
 			return err
 		}
-		if studioRegular(filepath.Join(dir, "thumb.png")) {
-			if err = studioCopy(filepath.Join(dir, "thumb.png"), filepath.Join(tmp, "thumb.png"), maxPictureBytes); err != nil {
-				return err
-			}
-		}
 		return studioWrite(tmp, p)
 	})
 	return newID, err
@@ -799,6 +804,11 @@ func studioCopyFiles(dir, tmp string) error {
 	}
 	if err = duplicateStudioVideo(dir, tmp); err != nil {
 		return err
+	}
+	if thumb := filepath.Join(dir, "thumb.png"); studioRegular(thumb) {
+		if err := studioCopy(thumb, filepath.Join(tmp, "thumb.png"), maxPictureBytes); err != nil {
+			return err
+		}
 	}
 	return studioCopyQML(dir, tmp)
 }

@@ -6,7 +6,9 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 )
 
@@ -43,19 +45,25 @@ func studioSave(args []string, stdin io.Reader) (any, error) {
 		return nil, errors.New("usage: studio save <id> [--base md5 | --copy [--name N]]")
 	}
 	dir, err := studioDir(args[1])
-	if err != nil {
+	if err != nil && !(draft && errors.Is(err, errStudioGone)) {
 		return nil, err
 	}
 	raw, err := readBounded(stdin, studioProjectLimit)
 	if err != nil {
 		return nil, err
 	}
-	if args[0] == "save" {
+	if args[0] == "save" && dir != "" {
 		lock, err := studioLock(dir)
-		if err != nil {
+		if err == nil {
+			defer lock.Close()
+		} else if draft && (errors.Is(err, errStudioGone) || errors.Is(err, os.ErrNotExist)) {
+			dir = ""
+		} else {
 			return nil, err
 		}
-		defer lock.Close()
+	}
+	if draft {
+		return studioRecover(raw, dir, name)
 	}
 	if base != "" {
 		disk, err := studioMD5(dir)
@@ -77,21 +85,74 @@ func studioSave(args []string, stdin io.Reader) (any, error) {
 		}
 		return p, studioKnownSources(doc)
 	}
-	if draft {
-		if name != "" {
-			p.Name = name
-		}
-		var digest string
-		id, dst, err := studioInstall(func(tmp string) error {
+	digest, err := studioWriteDigest(dir, p)
+	return map[string]any{"ok": true, "md5": digest}, err
+}
+
+type studioRecovery struct {
+	ID      string   `json:"id"`
+	Dir     string   `json:"dir"`
+	MD5     string   `json:"md5"`
+	Dropped []string `json:"dropped"`
+}
+
+func studioRecover(raw []byte, dir, name string) (studioRecovery, error) {
+	result := studioRecovery{Dropped: []string{}}
+	p, err := studioParse(raw)
+	if err != nil {
+		return result, err
+	}
+	if name != "" {
+		p.Name = name
+	}
+	result.ID, result.Dir, err = studioInstall(func(tmp string) error {
+		if dir != "" {
 			if err := studioCopyFiles(dir, tmp); err != nil {
 				return err
 			}
-			var err error
-			digest, err = studioWriteDigest(tmp, p)
-			return err
+		}
+		// Check the files that survived the copy. Invalid names still
+		// go through normal validation and never become paths here.
+		missing := func(src string) bool {
+			return studioAssetPattern.MatchString(src) && !studioHasAsset(tmp, src)
+		}
+		missingQML := func(src string) bool {
+			return studioQMLPattern.MatchString(src) && !studioHasQML(tmp, src)
+		}
+		for key := range p.Assets {
+			if missing(key) {
+				result.Dropped = append(result.Dropped, key)
+				delete(p.Assets, key)
+			}
+		}
+		for key := range p.QML {
+			if missingQML(key) {
+				result.Dropped = append(result.Dropped, key)
+				delete(p.QML, key)
+			}
+		}
+		if missingQML(p.Face) {
+			result.Dropped = append(result.Dropped, p.Face)
+			p.Face = ""
+		}
+		removed := map[string]bool{}
+		p.Layers = slices.DeleteFunc(p.Layers, func(l studioLayer) bool {
+			if l.Kind == "image" && missing(l.Src) || l.Kind == "qml" && missingQML(l.Src) {
+				result.Dropped = append(result.Dropped, l.ID)
+				removed[l.ID] = true
+				return true
+			}
+			return false
 		})
-		return map[string]string{"id": id, "dir": dst, "md5": digest}, err
-	}
-	digest, err := studioWriteDigest(dir, p)
-	return map[string]any{"ok": true, "md5": digest}, err
+		for i, l := range p.Layers {
+			if removed[l.ParentPart] {
+				p.Layers[i].ParentPart = ""
+			}
+		}
+		slices.Sort(result.Dropped)
+		result.Dropped = slices.Compact(result.Dropped)
+		result.MD5, err = studioWriteDigest(tmp, p)
+		return err
+	})
+	return result, err
 }
