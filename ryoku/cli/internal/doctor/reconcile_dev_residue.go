@@ -362,12 +362,30 @@ func (l residueLayout) planResidue(twin func(string) bool) []string {
 			residue = append(residue, t[0])
 		}
 	}
+	// The dev launcher selects Electron even before the package ships.
+	// Only the deploy's link and bundle belong to us.
+	studio := filepath.Join(l.localBin, "..", "lib", "ryoku-card-studio")
+	launcher := filepath.Join(l.localBin, "ryoku-card-studio")
+	if target, err := os.Readlink(launcher); err == nil {
+		if !filepath.IsAbs(target) {
+			target = filepath.Join(l.localBin, target)
+		}
+		if strings.HasPrefix(filepath.Clean(target), studio+string(filepath.Separator)) {
+			residue = append(residue, launcher)
+		}
+	}
+	if info, err := os.Lstat(studio); err == nil && info.IsDir() {
+		residue = append(residue, studio)
+	}
 	// Every ~/.local/bin entry that shadows a Ryoku-packaged /usr/bin binary.
 	// deploy.sh installs a wide, release-dependent set, so the package database
 	// is the manifest. Anything the packages never shipped is left alone.
 	entries, _ := os.ReadDir(l.localBin)
 	for _, e := range entries {
 		p := filepath.Join(l.localBin, e.Name())
+		if p == launcher {
+			continue
+		}
 		if target, err := os.Readlink(p); err == nil && filepath.Dir(target) == l.ryoportRelease {
 			continue
 		}

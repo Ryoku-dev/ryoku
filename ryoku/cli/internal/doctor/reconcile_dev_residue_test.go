@@ -832,3 +832,47 @@ func TestDevResidueHealsOldManifestAfterPackageBaseChanged(t *testing.T) {
 		t.Fatalf("stale checkout pointer survived the heal: %v", err)
 	}
 }
+
+func TestDevResidueCardStudio(t *testing.T) {
+	for _, target := range []string{"absolute", "relative", "dangling", "other", "regular", "absent"} {
+		t.Run(target, func(t *testing.T) {
+			l := residueFixture(t)
+			link := filepath.Join(l.localBin, "ryoku-card-studio")
+			bundle := filepath.Join(l.localBin, "..", "lib", "ryoku-card-studio")
+			dest := filepath.Join(bundle, "current", "bin", "ryoku-card-studio")
+			if err := os.MkdirAll(l.localBin, 0700); err != nil {
+				t.Fatal(err)
+			}
+			if target != "dangling" {
+				writeFile(t, dest, "dev")
+			}
+			switch target {
+			case "regular":
+				writeFile(t, link, "my launcher")
+			case "absent":
+			default:
+				if target == "relative" {
+					dest = "../lib/ryoku-card-studio/current/bin/ryoku-card-studio"
+				} else if target == "other" {
+					dest = bundle + "-mine/bin/ryoku-card-studio"
+				}
+				if err := os.Symlink(dest, link); err != nil {
+					t.Fatal(err)
+				}
+			}
+			for _, packaged := range []bool{false, true} {
+				got := l.planResidue(func(string) bool { return packaged })
+				want := []string{}
+				if target == "absolute" || target == "relative" || target == "dangling" {
+					want = append(want, link)
+				}
+				if target != "dangling" {
+					want = append(want, bundle)
+				}
+				if !reflect.DeepEqual(got, want) {
+					t.Fatalf("packaged=%t: residue = %v, want %v", packaged, got, want)
+				}
+			}
+		})
+	}
+}
