@@ -123,6 +123,9 @@ preflight() {
           out=$(RYOKU_APP=$app RYOKU_CHANNEL=testing bash "$resolver") || rc=$?
           expected=$(jq -r '.ryoku_commit // empty' <<<"$out" 2>/dev/null) || expected=''
           how="fast-forward to its newest prerelease"
+          if [[ $app == hikari && -n $expected ]] && jq -e '.prerelease == false' <<<"$out" >/dev/null; then
+            how="keep the promoted Hikari release at main"
+          fi
           if [[ -n $tip && -z $expected ]]; then
             problem="no prerelease built from its unstable-dev"
             ((rc == 0 || rc == 3)) || problem="prerelease lookup failed (exit $rc)"

@@ -84,6 +84,7 @@ case "$method $path" in
     [[ -f $f ]] && jq -n --arg s "$(<"$f")" '{commit:{sha:$s}}' ;;
   "GET repos/"*/*/commits/*)
     repo=${path#repos/}; f=$FAKE/tags/${repo%/commits/*}/${path##*/commits/}
+    if [[ $path == */commits/main ]]; then f=$FAKE/branches/${repo%/commits/*}/main; fi
     [[ -f $f ]] && jq -n --arg s "$(<"$f")" '{sha:$s}' ;;
   "PATCH repos/"*/*/git/refs/heads/main)
     repo=${path#repos/}; repo=${repo%/git/refs/heads/main}; f=$FAKE/branches/$repo/main
@@ -249,12 +250,18 @@ done
 # A re-run finishes the untagged release on main, even after the version bot
 # put a newer commit through the gate.
 moved=$(writes)
+# Hikari promotes its one prerelease in place. Later phases must still see
+# that package at main, even when there is no prerelease left.
+jq --arg sha "$(<"$fake/branches/Ryoku-dev/hikari/main")" \
+  '[.[] | select(.prerelease == false) | .target_commitish=$sha]' \
+  "$work/hikari.releases" >"$fake/static/repos/Ryoku-dev/hikari/releases"
 echo 2.0.1 >VERSION
 git add VERSION && bump=$(commit 'release: bump unstable to 2.0.1')
 git update-ref refs/remotes/origin/unstable-dev "$bump"
 echo "{\"workflow_runs\":[{\"head_sha\":\"$bump\"}]}" >"$fake/static/repos/Ryoku-dev/ryoku/actions/workflows/testing-gate.yml/runs"
 train run 2.0.0 || { cat "$work/out" "$work/err"; fail "a re-run failed"; }
 [[ $(writes) == "$moved" ]] || fail "a re-run moved a main again"
+grep -q 'keep the promoted Hikari release at main' "$work/out" || fail "missing promoted Hikari release"
 grep -q "Desktop target \`$target\`, main's untagged release" "$work/out" || fail "a re-run did not resume the release"
 
 # Only desktop main's push fires App mirrors. A re-run finds main moved, so it

@@ -37,9 +37,10 @@ release_api() {
 # releases built anywhere else. A release with only source is not usable.
 for ((page = 1; page <= 10; page++)); do
   list=$(release_api "releases?per_page=100&page=$page")
-  candidates=$(jq -ec --argjson preview "$preview" --arg prefix "$prefix" '
+  candidates=$(jq -ec --argjson preview "$preview" --arg prefix "$prefix" --arg app "$app" '
     if type != "array" then error("invalid release list") else . end
-    | [ .[] | select(.draft == false and .prerelease == $preview
+    | [ .[] | select(.draft == false and (.prerelease == $preview
+        or ($app == "hikari" and .prerelease == false and ((.target_commitish // "") | test("^[0-9a-f]{40}$"))))
         and (.tag_name | type == "string")
         and (.tag_name | test("^" + $prefix + "(0|[1-9][0-9]*)[.](0|[1-9][0-9]*)[.](0|[1-9][0-9]*)$"))
         and any(.assets[]?; .name | endswith(".pkg.tar.zst"))) ]
@@ -50,6 +51,12 @@ for ((page = 1; page <= 10; page++)); do
     [[ $target == "$branch" || $target =~ ^[0-9a-f]{40}$ ]] || continue
     sha=$(release_api "commits/$tag" | jq -er '.sha | select(test("^[0-9a-f]{40}$"))')
     [[ $target == "$branch" || $sha == "$target" ]] || continue
+    # Hikari promotes its prerelease in place. Keep that package available
+    # to testing only at the exact main commit, still on unstable-dev below.
+    if [[ $preview == true ]] && jq -e '.prerelease == false' <<<"$release" >/dev/null; then
+      main=$(release_api commits/main | jq -er '.sha')
+      [[ $sha == "$main" ]] || continue
+    fi
     comparison=$(release_api "compare/$sha...$branch?per_page=1")
     if jq -e --arg sha "$sha" '
       (.status == "ahead" or .status == "identical")

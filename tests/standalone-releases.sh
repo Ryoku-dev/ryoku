@@ -18,6 +18,7 @@ case "${!#}" in
     */commits/*v2.12.0) echo "{\"sha\":\"$GOOD\"}" ;;
     */commits/*v1.22.0) echo "{\"sha\":\"$MAIN\"}" ;;
     */commits/*v1.25.0) echo "{\"sha\":\"$OLD\"}" ;;
+    */hikari/commits/main) jq -n --arg sha "$MAIN" '{sha:$sha}' ;;
     */compare/"$MAIN"...main\?per_page=1)
         echo "{\"status\":\"ahead\",\"base_commit\":{\"sha\":\"$MAIN\"},\"merge_base_commit\":{\"sha\":\"$MAIN\"}}" ;;
     */compare/"$OLD"...main\?per_page=1)
@@ -67,6 +68,12 @@ for app in ryotunes ryoport ryomanager ryoni hikari; do
     [[ $(resolve stable | jq -r .ryoku_commit) == "$MAIN" ]]
     [[ $(version testing) == "${epoch}2.12.0-1" ]]
     [[ $(version unstable-dev) == "${epoch}2.12.0-1" ]]
+    # A stable tag on unstable-dev alone is never enough, even for Hikari.
+    jq --arg sha "$GOOD" '[.[] | select(.target_commitish == $sha) | .prerelease=false]' "$work/all" >"$work/list"
+    rc=0
+    resolve testing >"$work/stdout" 2>"$work/stderr" || rc=$?
+    [[ $rc == 3 && ! -s $work/stdout ]]
+    cp "$work/all" "$work/list"
     printf 'pkgname = %s\npkgver = %s2.12.0-1\narch = x86_64\n' "$app" "$epoch" >"$work/.PKGINFO"
     (cd "$work" && bsdtar --zstd -cf "$asset" .PKGINFO && sha256sum "$asset" >"$asset.sha256")
     cmp "$work/$asset" "$(import_app)"
