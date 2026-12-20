@@ -709,6 +709,25 @@ func TestVoiceControlRunsWhatWasHeard(t *testing.T) {
 	t.Fatalf("the reply never reached the card: %+v", readFrame(t, d))
 }
 
+func TestPreviousIdleKeepsPendingFollowUp(t *testing.T) {
+	d := &daemon{quit: make(chan struct{})}
+	defer close(d.quit)
+	// A fast answer starts the next capture before the stream drains
+	// the previous command's final idle event.
+	frame := dictationFrame{State: "transcribing", Reply: "Volume 60%"}
+	d.voiceFollowUp.Store(true)
+	d.voiceCapture.Store(true)
+	d.enterState(&frame, "idle", true)
+	d.enterState(&frame, "recording", true)
+	if !d.voiceCapture.Load() || frame.Action != "control" || frame.Reply != "Volume 60%" {
+		t.Fatalf("previous idle lost the follow-up: %+v", frame)
+	}
+	d.enterState(&frame, "idle", true)
+	if d.voiceCapture.Load() {
+		t.Fatal("an empty follow-up kept listening")
+	}
+}
+
 // follow_up=true listens once more after an answer, without the shortcut,
 // and the card keeps the answer up while it listens
 func TestFollowUpListensAfterTheAnswer(t *testing.T) {

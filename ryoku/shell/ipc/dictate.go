@@ -386,6 +386,11 @@ func (d *daemon) enterState(frame *dictationFrame, value string, stream bool) {
 	// a capture that ends without words. Only the stream knows: a status
 	// pull can see idle while the capture's words are still queued in it.
 	ending := before == "recording" || before == "transcribing" || before == "loading"
+	// A fast answer can queue the next capture before this stream reads
+	// the previous turn's idle. Recording consumes the follow-up flag.
+	if value == "idle" && d.voiceFollowUp.Load() {
+		return
+	}
 	if stream && (value == "idle" || value == "error") && ending && d.voiceCapture.Swap(false) {
 		frame.Working = false
 	}
@@ -810,8 +815,8 @@ func (d *daemon) followUp(turn int64) {
 	if d.voiceTurn.Load() != turn {
 		return
 	}
-	d.voiceCapture.Store(true)
 	d.voiceFollowUp.Store(true)
+	d.voiceCapture.Store(true)
 	if _, err := d.dictateCommand("start capture 5000"); err != nil {
 		d.voiceCapture.Store(false)
 		d.voiceFollowUp.Store(false)
