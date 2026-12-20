@@ -29,6 +29,7 @@ type webSlot struct {
 	fit     string
 	viewKey string
 	viewCmd string
+	viewGen int64
 	props   string
 	live    bool
 }
@@ -137,6 +138,7 @@ type webManager struct {
 	mu          sync.Mutex
 	helper      *webHelper
 	slots       map[string]*webSlot
+	viewSeq     int64
 	deaths      int
 	deathAt     time.Time
 	paused      bool
@@ -235,7 +237,9 @@ func cleanField(s string) string {
 
 // viewCommand builds the helper command that creates or replaces an output's
 // WebKitWebView and layer-shell window from an item root and relative entry.
-func (m *webManager) viewCommand(output, root, entry, fit string) (cmd, key string) {
+// The view generation lets the helper tag READY and LOST messages so late
+// messages from a replaced view cannot change its successor.
+func (m *webManager) viewCommand(output, root, entry, fit string, viewGen int64) (cmd, key string) {
 	x, y, width, height, scale, model := outputLaunchInfo(output)
 	fields := []string{
 		"V" + cleanField(output),
@@ -249,8 +253,10 @@ func (m *webManager) viewCommand(output, root, entry, fit string) (cmd, key stri
 		strconv.FormatFloat(scale, 'f', -1, 64),
 		cleanField(model),
 	}
+	key = strings.Join(fields, "\t")
+	fields = append(fields, strconv.FormatInt(viewGen, 10))
 	cmd = strings.Join(fields, "\t")
-	return cmd, cmd
+	return cmd, key
 }
 
 func propsCommand(output, propsJSON string) string {
@@ -348,16 +354,32 @@ func (m *webManager) finishPausedLoadLocked(h *webHelper) {
 	m.signalHelperLocked(h, syscall.SIGSTOP)
 }
 
+func helperViewState(line, prefix string) (output string, viewGen int64, ok bool) {
+	fields := strings.Fields(strings.TrimSpace(strings.TrimPrefix(line, prefix)))
+	if len(fields) != 2 {
+		return "", 0, false
+	}
+	viewGen, err := strconv.ParseInt(fields[1], 10, 64)
+	if err != nil {
+		return "", 0, false
+	}
+	return fields[0], viewGen, true
+}
+
 func (m *webManager) handleHelperLine(h *webHelper, line string) {
 	switch {
 	case strings.HasPrefix(line, "READY "):
-		m.markViewState(h, strings.TrimSpace(strings.TrimPrefix(line, "READY ")), true)
+		if output, viewGen, ok := helperViewState(line, "READY "); ok {
+			m.markViewState(h, output, viewGen, true)
+		}
 	case strings.HasPrefix(line, "LOST "):
-		m.markViewState(h, strings.TrimSpace(strings.TrimPrefix(line, "LOST ")), false)
+		if output, viewGen, ok := helperViewState(line, "LOST "); ok {
+			m.markViewState(h, output, viewGen, false)
+		}
 	}
 }
 
-func (m *webManager) markViewState(h *webHelper, output string, live bool) {
+func (m *webManager) markViewState(h *webHelper, output string, viewGen int64, live bool) {
 	if output == "" {
 		return
 	}
@@ -367,7 +389,7 @@ func (m *webManager) markViewState(h *webHelper, output string, live bool) {
 		return
 	}
 	slot := m.slots[output]
-	if slot == nil {
+	if slot == nil || slot.viewGen != viewGen {
 		m.mu.Unlock()
 		return
 	}
@@ -544,11 +566,19 @@ func (m *webManager) Show(weID, itemDir, entry string, outputs []string, propsJS
 		if output == "" {
 			continue
 		}
-		viewCmd, viewKey := m.viewCommand(output, itemDir, entry, fit)
+		_, viewKey := m.viewCommand(output, itemDir, entry, fit, 0)
 		old := m.slots[output]
 		live := false
+		viewCmd := ""
+		var viewGen int64
 		if old != nil && old.viewKey == viewKey {
 			live = old.live
+			viewCmd = old.viewCmd
+			viewGen = old.viewGen
+		} else {
+			m.viewSeq++
+			viewGen = m.viewSeq
+			viewCmd, _ = m.viewCommand(output, itemDir, entry, fit, viewGen)
 		}
 		slot := &webSlot{
 			output:  output,
@@ -558,6 +588,7 @@ func (m *webManager) Show(weID, itemDir, entry string, outputs []string, propsJS
 			fit:     fit,
 			viewKey: viewKey,
 			viewCmd: viewCmd,
+			viewGen: viewGen,
 			props:   propsJSON,
 			live:    live,
 		}

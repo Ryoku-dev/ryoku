@@ -5,7 +5,7 @@
  * its own GtkWindow/WebKitWebView (and its own WebKitWebProcess).
  *
  * Stdin is line based:
- *   V<output>\t<root>\t<entry>\t<fit>\t<x>\t<y>\t<width>\t<height>\t<scale>\t<model>
+ *   V<output>\t<root>\t<entry>\t<fit>\t<x>\t<y>\t<width>\t<height>\t<scale>\t<model>\t<gen>
  *       create or replace an output's view from an item root and entry path
  *   R<output>
  *       destroy an output's view
@@ -13,15 +13,22 @@
  *       deliver applyUserProperties/applyGeneralProperties payload to one view
  *   A<json>
  *       deliver a stereo audio spectrum frame to every view
+ *
+ * Stdout reports "READY <output> <gen>" and "LOST <output> <gen>" so the
+ * daemon can ignore state messages from superseded views.
  */
 #include <gtk/gtk.h>
 #include <webkit2/webkit2.h>
 #include <gtk-layer-shell.h>
-#include <glib/gstdio.h>
+#include <gio/gunixinputstream.h>
+#include <errno.h>
+#include <fcntl.h>
 #include <limits.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <sys/stat.h>
+#include <unistd.h>
 
 typedef struct {
     GtkWidget *window;
@@ -43,10 +50,16 @@ typedef struct {
     int width;
     int height;
     double view_scale;
+    gint64 view_gen;
     guint recreate_source;
     int crashes;
     gint64 last_crash_us;
 } WebView;
+
+typedef struct {
+    gchar *path;
+    int fd;
+} SchemeRoot;
 
 typedef struct {
     gchar *line;
@@ -55,6 +68,17 @@ typedef struct {
 static GHashTable *views = NULL;
 static GHashTable *scheme_roots = NULL;
 static guint next_host_id = 0;
+
+static void free_scheme_root(gpointer data)
+{
+    SchemeRoot *root = data;
+    if (!root)
+        return;
+    if (root->fd >= 0)
+        close(root->fd);
+    g_free(root->path);
+    g_free(root);
+}
 
 static void eval_done(GObject *object, GAsyncResult *result, gpointer data);
 
@@ -134,8 +158,8 @@ static void handle_scheme_request(WebKitURISchemeRequest *request, gpointer data
     }
     const gchar *host = g_uri_get_host(uri);
     const gchar *path = g_uri_get_path(uri);
-    const gchar *root = (host && scheme_roots) ? g_hash_table_lookup(scheme_roots, host) : NULL;
-    if (!root || !path || path[0] != '/') {
+    SchemeRoot *root = (host && scheme_roots) ? g_hash_table_lookup(scheme_roots, host) : NULL;
+    if (!root || root->fd < 0 || !path || path[0] != '/') {
         g_uri_unref(uri);
         finish_request_error(request, G_IO_ERROR_NOT_FOUND, "Not found");
         return;
@@ -148,73 +172,89 @@ static void handle_scheme_request(WebKitURISchemeRequest *request, gpointer data
         finish_request_error(request, G_IO_ERROR_NOT_FOUND, "Not found");
         return;
     }
-    gboolean safe = TRUE;
+
     gchar **parts = g_strsplit(rel, "/", -1);
+    gboolean safe = TRUE;
+    guint count = 0;
+    const gchar *last_name = NULL;
     for (guint i = 0; parts[i]; i++) {
+        if (!parts[i][0] || !strcmp(parts[i], "."))
+            continue;
         if (!strcmp(parts[i], "..")) {
             safe = FALSE;
             break;
         }
+        count++;
+        last_name = parts[i];
     }
-    gchar *candidate = safe ? g_build_filename(root, rel, NULL) : NULL;
+
+    int file_fd = -1;
+    if (safe && count > 0) {
+        int current = root->fd;
+        gboolean close_current = FALSE;
+        guint seen = 0;
+        for (guint i = 0; parts[i] && seen < count; i++) {
+            const gchar *part = parts[i];
+            if (!part[0] || !strcmp(part, "."))
+                continue;
+            seen++;
+            gboolean last = seen == count;
+            int flags = O_RDONLY | O_CLOEXEC | O_NOFOLLOW;
+            if (!last)
+                flags |= O_DIRECTORY;
+            int next = openat(current, part, flags);
+            if (close_current)
+                close(current);
+            close_current = FALSE;
+            current = -1;
+            if (next < 0)
+                break;
+            if (last) {
+                file_fd = next;
+                break;
+            }
+            current = next;
+            close_current = TRUE;
+        }
+        if (close_current && current >= 0)
+            close(current);
+    }
+
+    gint64 size = -1;
+    gchar *mime = NULL;
+    if (file_fd >= 0) {
+        struct stat st;
+        if (fstat(file_fd, &st) == 0 && S_ISREG(st.st_mode)) {
+            size = (gint64)st.st_size;
+            gchar *guessed = g_content_type_guess(last_name ? last_name : "", NULL, 0, NULL);
+            if (guessed) {
+                mime = g_content_type_get_mime_type(guessed);
+                g_free(guessed);
+            }
+        } else {
+            close(file_fd);
+            file_fd = -1;
+        }
+    }
     g_strfreev(parts);
-    char resolved[PATH_MAX];
-    if (!candidate || !realpath(candidate, resolved) || !g_file_test(resolved, G_FILE_TEST_IS_REGULAR)) {
-        g_free(candidate);
-        g_uri_unref(uri);
-        finish_request_error(request, G_IO_ERROR_NOT_FOUND, "Not found");
-        return;
-    }
-    g_free(candidate);
-    size_t root_len = strlen(root);
-    gboolean inside = strncmp(resolved, root, root_len) == 0 &&
-        (root_len == 1 ? resolved[0] == '/' : (resolved[root_len] == '/' || resolved[root_len] == '\0'));
-    if (!inside) {
-        g_uri_unref(uri);
+    g_uri_unref(uri);
+    if (file_fd < 0) {
+        g_free(mime);
         finish_request_error(request, G_IO_ERROR_NOT_FOUND, "Not found");
         return;
     }
 
-    GFile *file = g_file_new_for_path(resolved);
-    GFileInfo *info = g_file_query_info(file,
-        G_FILE_ATTRIBUTE_STANDARD_SIZE "," G_FILE_ATTRIBUTE_STANDARD_CONTENT_TYPE,
-        G_FILE_QUERY_INFO_NONE, NULL, NULL);
-    gint64 size = -1;
-    gchar *mime = NULL;
-    if (info) {
-        size = g_file_info_get_size(info);
-        const gchar *content_type = g_file_info_get_content_type(info);
-        if (content_type)
-            mime = g_content_type_get_mime_type(content_type);
-        g_object_unref(info);
-    }
-    if (size < 0) {
-        GStatBuf st;
-        if (g_stat(resolved, &st) == 0)
-            size = st.st_size;
-    }
-    GFileInputStream *stream = g_file_read(file, NULL, &error);
-    g_object_unref(file);
+    GInputStream *stream = g_unix_input_stream_new(file_fd, TRUE);
     if (!stream) {
+        close(file_fd);
         g_free(mime);
-        g_uri_unref(uri);
         finish_request_error(request, G_IO_ERROR_NOT_FOUND, "Not found");
-        if (error)
-            g_error_free(error);
         return;
     }
-    if (!mime) {
-        gchar *guessed = g_content_type_guess(resolved, NULL, 0, NULL);
-        if (guessed) {
-            mime = g_content_type_get_mime_type(guessed);
-            g_free(guessed);
-        }
-    }
-    webkit_uri_scheme_request_finish(request, G_INPUT_STREAM(stream), size,
+    webkit_uri_scheme_request_finish(request, stream, size,
                                      (mime && *mime) ? mime : "application/octet-stream");
     g_free(mime);
     g_object_unref(stream);
-    g_uri_unref(uri);
 }
 
 static void destroy_view(WebView *state)
@@ -296,7 +336,8 @@ static void load_changed(WebKitWebView *view, WebKitLoadEvent event, gpointer da
         apply_audio(state, json);
         g_free(json);
     }
-    g_print("READY %s\n", state->output ? state->output : "");
+    g_print("READY %s %" G_GINT64_FORMAT "\n",
+            state->output ? state->output : "", state->view_gen);
     fflush(stdout);
 }
 
@@ -317,14 +358,15 @@ static gboolean load_failed(WebKitWebView *view, WebKitLoadEvent event,
                state->output ? state->output : "",
                error ? error->message : "unknown error");
     fflush(stderr);
-    g_print("LOST %s\n", state->output ? state->output : "");
+    g_print("LOST %s %" G_GINT64_FORMAT "\n",
+            state->output ? state->output : "", state->view_gen);
     fflush(stdout);
     return TRUE;
 }
 
 static void create_view(const gchar *output, const gchar *root, const gchar *entry,
                         const gchar *fit, int x, int y, int width, int height,
-                        double view_scale, const gchar *model,
+                        double view_scale, const gchar *model, gint64 view_gen,
                         const gchar *initial_props, const gchar *initial_audio,
                         int crashes, gint64 last_crash_us);
 static gboolean recreate_crashed_view(gpointer data);
@@ -338,7 +380,8 @@ static void web_process_terminated(WebKitWebView *view, WebKitWebProcessTerminat
     g_printerr("ryogami-web: web process terminated (%d) on %s\n", (int)reason, state->output ? state->output : "");
     fflush(stderr);
     state->loaded = FALSE;
-    g_print("LOST %s\n", state->output ? state->output : "");
+    g_print("LOST %s %" G_GINT64_FORMAT "\n",
+            state->output ? state->output : "", state->view_gen);
     fflush(stdout);
     gint64 now = g_get_monotonic_time();
     if (now - state->last_crash_us > 60 * G_USEC_PER_SEC)
@@ -379,11 +422,12 @@ static gboolean recreate_crashed_view(gpointer data)
     gchar *audio = g_strdup(old->pending_audio);
     int x = old->x, y = old->y, width = old->width, height = old->height;
     double view_scale = old->view_scale;
+    gint64 view_gen = old->view_gen;
     int crashes = old->crashes;
     gint64 last_crash_us = old->last_crash_us;
     destroy_view(old);
     create_view(output, root, entry, fit, x, y, width, height, view_scale, model,
-                props, audio, crashes, last_crash_us);
+                view_gen, props, audio, crashes, last_crash_us);
     g_free(output);
     g_free(root);
     g_free(entry);
@@ -539,7 +583,7 @@ static gboolean decide_policy(WebKitWebView *view, WebKitPolicyDecision *decisio
 
 static void create_view(const gchar *output, const gchar *root, const gchar *entry,
                         const gchar *fit, int x, int y, int width, int height,
-                        double view_scale, const gchar *model,
+                        double view_scale, const gchar *model, gint64 view_gen,
                         const gchar *initial_props, const gchar *initial_audio,
                         int crashes, gint64 last_crash_us)
 {
@@ -550,6 +594,11 @@ static void create_view(const gchar *output, const gchar *root, const gchar *ent
     char resolved_root[PATH_MAX];
     if (!realpath(root, resolved_root)) {
         g_printerr("ryogami-web: invalid root %s\n", root);
+        return;
+    }
+    int root_fd = open(resolved_root, O_RDONLY | O_DIRECTORY | O_CLOEXEC | O_NOFOLLOW);
+    if (root_fd < 0) {
+        g_printerr("ryogami-web: cannot open root %s\n", resolved_root);
         return;
     }
     remove_view(output);
@@ -565,6 +614,7 @@ static void create_view(const gchar *output, const gchar *root, const gchar *ent
     state->width = width;
     state->height = height;
     state->view_scale = view_scale;
+    state->view_gen = view_gen;
     state->crashes = crashes;
     state->last_crash_us = last_crash_us;
     if (initial_props && *initial_props)
@@ -572,9 +622,12 @@ static void create_view(const gchar *output, const gchar *root, const gchar *ent
     if (initial_audio && *initial_audio)
         state->pending_audio = g_strdup(initial_audio);
     if (!scheme_roots)
-        scheme_roots = g_hash_table_new_full(g_str_hash, g_str_equal, g_free, g_free);
+        scheme_roots = g_hash_table_new_full(g_str_hash, g_str_equal, g_free, free_scheme_root);
     state->host = g_strdup_printf("w%u", ++next_host_id);
-    g_hash_table_replace(scheme_roots, g_strdup(state->host), g_strdup(state->root));
+    SchemeRoot *scheme_root = g_new0(SchemeRoot, 1);
+    scheme_root->path = g_strdup(state->root);
+    scheme_root->fd = root_fd;
+    g_hash_table_replace(scheme_roots, g_strdup(state->host), scheme_root);
 
     state->window = gtk_window_new(GTK_WINDOW_TOPLEVEL);
     GdkDisplay *display = gtk_widget_get_display(state->window);
@@ -645,11 +698,13 @@ static gboolean deliver_stdin_line(gpointer data)
     if (line && line[0]) {
         if (line[0] == 'V') {
             gchar **fields = g_strsplit(line + 1, "\t", -1);
-            if (g_strv_length(fields) >= 10 && fields[0] && fields[9]) {
+            if (g_strv_length(fields) >= 11 && fields[0] && fields[9] && fields[10]) {
+                gint64 view_gen = g_ascii_strtoll(fields[10], NULL, 10);
                 create_view(fields[0], fields[1], fields[2], fields[3],
                             atoi(fields[4]), atoi(fields[5]),
                             atoi(fields[6]), atoi(fields[7]),
-                            atof(fields[8]), fields[9], NULL, NULL, 0, 0);
+                            atof(fields[8]), fields[9], view_gen,
+                            NULL, NULL, 0, 0);
             } else {
                 g_printerr("ryogami-web: malformed view command\n");
             }
@@ -733,7 +788,7 @@ int main(int argc, char **argv)
 
     gtk_init(&argc, &argv);
     views = g_hash_table_new_full(g_str_hash, g_str_equal, g_free, NULL);
-    scheme_roots = g_hash_table_new_full(g_str_hash, g_str_equal, g_free, g_free);
+    scheme_roots = g_hash_table_new_full(g_str_hash, g_str_equal, g_free, free_scheme_root);
     WebKitWebContext *context = webkit_web_context_get_default();
     webkit_web_context_register_uri_scheme(context, "ryogami", handle_scheme_request, NULL, NULL);
     WebKitSecurityManager *security = webkit_web_context_get_security_manager(context);
@@ -741,7 +796,7 @@ int main(int argc, char **argv)
     webkit_security_manager_register_uri_scheme_as_secure(security, "ryogami");
 
     if (root && entry)
-        create_view(output, root, entry, fit, x, y, width, height, view_scale, model,
+        create_view(output, root, entry, fit, x, y, width, height, view_scale, model, 0,
                     NULL, NULL, 0, 0);
 
     GThread *reader = g_thread_new("ryogami-web-stdin", stdin_reader, NULL);

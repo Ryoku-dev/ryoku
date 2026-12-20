@@ -142,6 +142,12 @@ func TestWebManagerSharesHelperAndRoutesOutputs(t *testing.T) {
 	waitLog("PDP-1\t"+props1, 1)
 	waitLog("PDP-2\t"+props1, 1)
 	pid := helperPID()
+	m.mu.Lock()
+	firstGen := m.slots["DP-1"].viewGen
+	m.mu.Unlock()
+	if firstGen == 0 {
+		t.Fatal("Show did not assign a view generation")
+	}
 
 	props2 := `{"properties":{"a":{"value":2}},"general":{"fps":60}}`
 	if _, _, err := m.Show("3388459280", "/tmp/item", "index.html", []string{"DP-1", "DP-2"}, props2, "Cover"); err != nil {
@@ -158,6 +164,12 @@ func TestWebManagerSharesHelperAndRoutesOutputs(t *testing.T) {
 	if helperPID() != pid {
 		t.Fatal("property update restarted the shared helper")
 	}
+	m.mu.Lock()
+	sameGen := m.slots["DP-1"].viewGen
+	m.mu.Unlock()
+	if sameGen != firstGen {
+		t.Fatalf("property update changed view generation: %d -> %d", firstGen, sameGen)
+	}
 
 	props3 := `{"properties":{"a":{"value":3}},"general":{"fps":60}}`
 	if _, _, err := m.Show("3388459280", "/tmp/item", "other.html", []string{"DP-1"}, props3, "Cover"); err != nil {
@@ -170,6 +182,12 @@ func TestWebManagerSharesHelperAndRoutesOutputs(t *testing.T) {
 	}
 	if helperPID() != pid {
 		t.Fatal("changing one output restarted the shared helper")
+	}
+	m.mu.Lock()
+	nextGen := m.slots["DP-1"].viewGen
+	m.mu.Unlock()
+	if nextGen <= firstGen {
+		t.Fatalf("replacing the page kept view generation %d", firstGen)
 	}
 
 	m.StopOutputs([]string{"DP-1"})
@@ -267,7 +285,7 @@ func TestWebViewStateReportsReadyAndLost(t *testing.T) {
 	m.reap = false
 	h := &webHelper{}
 	m.helper = h
-	m.slots["DP-1"] = &webSlot{output: "DP-1", weID: "42", live: false}
+	m.slots["DP-1"] = &webSlot{output: "DP-1", weID: "42", viewGen: 42, live: false}
 	type event struct {
 		output, weID string
 		live         bool
@@ -277,18 +295,26 @@ func TestWebViewStateReportsReadyAndLost(t *testing.T) {
 		events = append(events, event{output, weID, live})
 	}
 
-	m.handleHelperLine(h, "READY DP-1")
+	m.handleHelperLine(h, "READY DP-1 41")
+	if m.outputLive("DP-1") || len(events) != 0 {
+		t.Fatal("a superseded view generation changed DP-1")
+	}
+	m.handleHelperLine(h, "READY DP-1 42")
 	if !m.outputLive("DP-1") {
 		t.Fatal("READY did not mark DP-1 live")
 	}
-	m.handleHelperLine(h, "LOST DP-1")
+	m.handleHelperLine(h, "LOST DP-1 41")
+	if !m.outputLive("DP-1") {
+		t.Fatal("a superseded LOST cleared the current view")
+	}
+	m.handleHelperLine(h, "LOST DP-1 42")
 	if m.outputLive("DP-1") {
 		t.Fatal("LOST did not clear DP-1 live")
 	}
 	if len(events) != 2 || events[0] != (event{"DP-1", "42", true}) || events[1] != (event{"DP-1", "42", false}) {
 		t.Fatalf("state callbacks = %+v", events)
 	}
-	m.handleHelperLine(&webHelper{}, "READY DP-1")
+	m.handleHelperLine(&webHelper{}, "READY DP-1 42")
 	if len(events) != 2 {
 		t.Fatal("a stale helper changed view state")
 	}
@@ -304,7 +330,8 @@ func TestWebPausedSelectionLoadsThenStops(t *testing.T) {
 		"    V*)\n" +
 		"      part=${line#V}\n" +
 		"      out=${part%%\t*}\n" +
-		"      printf 'READY %s\\n' \"$out\"\n" +
+		"      gen=${line##*\t}\n" +
+		"      printf 'READY %s %s\\n' \"$out\" \"$gen\"\n" +
 		"      ;;\n" +
 		"  esac\n" +
 		"done\n"
