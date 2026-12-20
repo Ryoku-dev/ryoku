@@ -5,26 +5,39 @@ import vm from "node:vm";
 
 const source = fs.readFileSync(new URL("CardShare.qml", import.meta.url), "utf8");
 
-test("Home only uploads a linked image after confirmation", () => {
+test("Home only offers PNG and GIF, with no path to a silent upload", () => {
     const home = fs.readFileSync(new URL("../Home.qml", import.meta.url), "utf8");
     const ask = home.match(/^    function shareCard\([^]*?^    \}/m)[0];
+    const menu = home.slice(home.indexOf("id: shareFormMenu"), home.indexOf("id: homeShare"));
+    assert.deepEqual([...menu.matchAll(/label: I18n.tr\("([^"]+)"\)/g)].map(m => m[1]), ["Share PNG", "Share GIF"]);
+    const calls = [];
+    const share = vm.runInNewContext("(" + ask + ")", {root: {}, homeShare: {take: (...args) => calls.push(args)}});
+    share("png", true);
+    share("gif");
+    share("file");
+    assert.deepEqual(calls, [["copy", true], ["copy", false]]);
+});
+
+test("Studio only uploads when each advanced hosting request is confirmed", () => {
+    const panel = fs.readFileSync(new URL("ShareImages.qml", import.meta.url), "utf8");
+    const send = panel.match(/^    function send\([^]*?^    \}/m)[0];
     const calls = [];
     let accept;
-    const root = { hub: { confirm(options, done) {
+    const root = { exporter: { take(...args) { calls.push(args); }, hub: { confirm(options, done) {
         assert.match(options.text, /30 days/);
         assert.match(options.text, /team badge or an Ember/);
         accept = done;
-    } } };
-    const share = vm.runInNewContext("(" + ask + ")", {root, homeShare: {take: (...args) => calls.push(args)}, I18n:{tr:s=>s}});
-    share("png", true);
+    } } } };
+    const run = vm.runInNewContext("(" + send + ")", {root, I18n: {tr:s=>s}});
+    run("copy", true, false, true);
     assert.equal(calls.length, 0);
     accept();
-    share("gif", true);
+    run("save", false, false, true);
     assert.equal(calls.length, 1);
     accept();
-    share("png");
-    share("file");
-    assert.deepEqual(calls, [["copy", true, false, true], ["copy", false, false, true], ["copy", true], ["copyFile", true]]);
+    run("copy", true, false, false);
+    run("save", false, false, false);
+    assert.deepEqual(calls, [["copy", true, false, true], ["save", false, false, true], ["copy", true, false], ["save", false, false]]);
 });
 
 const studio = vm.createContext({});
@@ -281,6 +294,8 @@ test("linked failures stop before sharing and the next offline job stays offline
     assert.match(f.root.refusal("copy", "scene upload failed"), /connection/);
     assert.ok(f.calls.every(c => !c.argv.includes("--linked")));
     f.root.retry();
+    assert.equal(f.root.job, "");
+    f.root.take("copy", true, false, true);
     f.root.draw("copy");
     assert.equal(f.calls.at(-1).argv[3], "--edition");
     f.calls.at(-1).done(true, "{}", "", 0);
@@ -307,9 +322,109 @@ test("interactive Copy sends the original PNG and skips hidden motion, emblems a
     f.start("copy");
     f.calls[0].done(true, "/private/card.png");
     const cmd = f.calls[1].argv;
-    assert.deepEqual(cmd.slice(0, 4), ["ryoku-hub", "profile", "card", "--scene"]);
+    assert.deepEqual(cmd.slice(0, 4), ["ryoku-hub", "profile", "card", "--signed-scene"]);
     assert.deepEqual(JSON.parse(cmd[4]), { preset: "pond", sticker: { enabled: true, back: true } });
     assert.deepEqual(cmd.slice(5), ["[[0,2]]", "-", "/private/card.png", "--copy"]);
+});
+
+test("signed GIF stages a private scene, adds its sticker to the frames and never uploads", () => {
+    const f = sceneFixture([]);
+    const card = f.loader.item;
+    card.sticker.hidden = true;
+    card.publicArtwork = null;
+    Object.assign(f.root, {sampleCount:24, movingFrames:24, movingSeconds:2.4, forceMoving:true});
+    f.root.take("copy", false);
+    f.root.draw("copy");
+    assert.ok(f.root.signedImage);
+    assert.match(source, /omitExportSticker: root.signsImage\(drawnCard\)/);
+    f.calls[0].done(true, "/private/gif.png");
+    const embed = f.calls[1];
+    assert.equal(embed.argv[3], "--signed-scene");
+    assert.deepEqual(JSON.parse(embed.argv[4]).sticker, {enabled:true, back:true, hidden:true});
+    assert.deepEqual(embed.argv.slice(-3), ["-", "/private/gif.png", "/private/gif.png"]);
+    embed.done(true, "", "", 0);
+    f.calls.at(-1).done(true, "/private/gif");
+    for (let i=0; i<24; ++i) f.captureFrame();
+    const send = f.calls.at(-1);
+    assert.deepEqual(send.argv, ["ryoku-hub", "profile", "card", "--signed-frames", "/private/gif.png",
+        "--frames", "/private/gif", "--delay", "100", "--name", "ryoku-card-user", "--copy"]);
+    send.done(true, "", "", 0);
+    assert.equal(f.root.job, "");
+    assert.match(f.root.message, /GIF/);
+    assert.deepEqual(f.calls.at(-2).argv, ["rm", "-rf", "--", "/private/gif"]);
+    assert.deepEqual(f.calls.at(-1).argv, ["rm", "-f", "--", "/private/gif.png"]);
+    assert.ok(f.calls.every(c => !c.argv.includes("--linked")));
+});
+
+test("a custom GIF signs the visible artwork loop before rendering chat frames locally", () => {
+    const f = sceneFixture([{ plane: "art0", kind: "image", src: "bird.webp" }]);
+    Object.assign(f.root, {sampleCount:48, movingFrames:24, movingSeconds:2.4});
+    f.root.take("save", false);
+    f.root.draw("save");
+    f.calls[0].done(true, "/private/stage.png");
+    f.calls[1].done(true, "/private/art");
+    for (let i=0; i<48; ++i) f.captureFrame();
+    const embed = f.calls[2];
+    assert.equal(embed.argv[3], "--signed-scene");
+    assert.equal(JSON.parse(embed.argv[4]).loopMs, 1920);
+    assert.deepEqual(embed.argv.slice(-3), ["/private/art", "/private/stage.png", "/private/stage.png"]);
+    embed.done(true, "", "", 0);
+    assert.equal(f.root.sceneCapture, null);
+    assert.deepEqual(f.calls[3].argv, ["rm", "-rf", "--", "/private/art"]);
+    f.root.sampleCount = 24;
+    f.calls[4].done(true, "/private/frames");
+    for (let i=0; i<24; ++i) f.captureFrame();
+    const send = f.calls[5];
+    assert.deepEqual(send.argv.slice(3,7), ["--signed-frames", "/private/stage.png", "--frames", "/private/frames"]);
+    assert.equal(send.argv.at(-1), "/pictures/ryoku-card-user-stamp.gif");
+    send.done(true, "", "", 0);
+    assert.equal(f.root.host.time, 0);
+    assert.ok(f.calls.every(c => !c.argv.includes("--linked")));
+});
+
+test("a custom local face with a sticker shares only its signed raster print", () => {
+    const f = sceneFixture([{ plane:"art0", kind:"image", src:"bird.webp" }]);
+    Object.assign(f.loader.item, {
+        ownFace: true, worldShown: false,
+        publicArtwork: null, publicComposite: null,
+        liveDesign: { face:"file:///private/LocalFace.qml" }
+    });
+    f.start("copy");
+    f.calls[0].done(true, "/private/stage.png");
+    const cmd = f.calls[1].argv;
+    assert.equal(cmd[3], "--signed-scene");
+    assert.deepEqual(JSON.parse(cmd[4]), { preset:"print", sticker:{ enabled:true, back:true } });
+    assert.deepEqual(cmd.slice(-3), ["-", "/private/stage.png", "--copy"]);
+    assert.ok(!cmd.join(" ").includes("LocalFace.qml"));
+    assert.deepEqual(f.saved, ["/private/stage.png"]);
+});
+
+test("a failed signature stops GIF export without a still, linked upload or unsigned fallback", () => {
+    const f = sceneFixture([]);
+    f.loader.item.publicArtwork = null;
+    f.root.take("save", false);
+    f.root.draw("save");
+    f.calls[0].done(true, "/private/card.png");
+    assert.equal(f.calls[1].argv[3], "--signed-scene");
+    f.calls[1].done(false, "", "could not sign", 1);
+    assert.ok(f.root.error);
+    assert.equal(f.root.message, "");
+    assert.equal(f.root.job, "");
+    assert.deepEqual(f.calls[2].argv, ["rm", "-f", "--", "/private/card.png"]);
+    assert.equal(f.calls.length, 3);
+});
+
+test("signed prints and legacy front and archive output keep separate paths", () => {
+    for (const option of [{}, {frontCode:true}, {output:"/private/backup.ryokucard"}]) {
+        const f = sceneFixture([]);
+        Object.assign(f.root, option);
+        Object.assign(f.loader.item, {publicArtwork:null, worldShown:false, sceneSettings:{}});
+        f.start("save");
+        f.calls[0].done(true, "/private/card.png");
+        const cmd = f.calls[1].argv;
+        assert.equal(cmd[3], Object.keys(option).length ? "--scene" : "--signed-scene");
+        assert.equal(JSON.parse(cmd[4]).preset, "print");
+    }
 });
 
 test("copying a playable file sends the scene as a file even when the preview animates", () => {

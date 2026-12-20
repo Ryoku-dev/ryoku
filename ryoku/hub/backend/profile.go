@@ -511,11 +511,13 @@ func runProfile(args []string) error {
 	case "code":
 		return printCardCode(args[1:])
 	case "card":
-		if len(args) == 7 && args[1] == "--scene" {
-			return writeSceneCard(args[5], args[6], args[2], args[3], args[4])
+		if len(args) == 7 && (args[1] == "--scene" || args[1] == "--signed-scene") {
+			return writeSceneImage(args[5], args[6], args[2], args[3], args[4], args[1] == "--signed-scene")
 		}
-		var link string
-		if len(args) > 1 && args[1] == "--linked" {
+		var link, signed string
+		if len(args) == 10 && args[1] == "--signed-frames" && args[2] != "" && args[3] == "--frames" {
+			signed, args = args[2], args[2:]
+		} else if len(args) > 1 && args[1] == "--linked" {
 			if len(args) == 4 {
 				return shareLinkedPNG(args[2], args[3])
 			}
@@ -533,7 +535,7 @@ func runProfile(args []string) error {
 			if err != nil {
 				return fmt.Errorf("profile card --delay takes milliseconds")
 			}
-			return writeMovingCardLinked(args[2], delay, args[6], args[7], link)
+			return writeMovingImage(args[2], delay, args[6], args[7], link, signed)
 		}
 		if len(args) != 3 {
 			return fmt.Errorf("profile card needs the rendered picture and a path or --copy")

@@ -5,7 +5,7 @@ here="$(cd "$(dirname "$0")" && pwd)"
 repo="$here/../.."
 work="$(mktemp -d)"
 trap 'rm -rf "$work"' EXIT
-mkdir -p "$work"/{bin,qml,home,run,cache,data,state,config/ryoku,Ryoku}
+mkdir -p "$work"/{bin,qml,home,run,cache,data,state,config/ryoku,Ryoku,pictures,friend}
 chmod 700 "$work/run"
 ln -s "$repo/ryoku/ui" "$work/Ryoku/Ui"
 ln -s "$repo/docs/lithic/library/qml/Lithic" "$work/qml/Lithic"
@@ -18,6 +18,7 @@ for tool in ryoku ryoku-shell ryostore ryoku-host ryoku-ryoni-engine xdg-open; d
     chmod +x "$work/bin/$tool"
 done
 export PATH="$work/bin:$PATH" QML2_IMPORT_PATH="$work/qml:$work:$HOME/.local/lib/qt6/qml"
+export XDG_PICTURES_DIR="$work/pictures"
 export HOME="$work/home" XDG_RUNTIME_DIR="$work/run" XDG_CONFIG_HOME="$work/config"
 export XDG_STATE_HOME="$work/state" XDG_DATA_HOME="$work/data" XDG_CACHE_HOME="$work/cache"
 RYOKU_SHELL_DIR="$(realpath "$repo/ryoku/shell")"
@@ -37,4 +38,8 @@ fi
 # Browsing and creating must not silently change the card on Home.
 jq -e --arg id "$worn" '.project == $id' "$XDG_DATA_HOME/ryoku/card-studio/worn.json" >/dev/null
 test "$(ryoku-hub studio list | jq length)" -eq 3
+# A second offline profile should get the scene straight from the shared picture.
+env HOME="$work/friend" XDG_DATA_HOME="$work/friend/data" XDG_CONFIG_HOME="$work/friend/config" \
+    XDG_STATE_HOME="$work/friend/state" XDG_CACHE_HOME="$work/friend/cache" \
+    ryoku-hub cards add "$XDG_PICTURES_DIR"/*.png | jq -e '.sceneSticker == true and .scene.preset == "dragon" and .scene.sticker.back' >/dev/null
 grep CREATOR-PASS "$work/log"

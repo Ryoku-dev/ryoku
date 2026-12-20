@@ -2,6 +2,7 @@ pragma ComponentBehavior: Bound
 import QtQuick
 import Quickshell
 import "components/about/scenes"
+import "components/about" as About
 import "studio"
 import "studio/panels"
 
@@ -71,9 +72,43 @@ ShellRoot {
                         return;
                     probe.check(stage.playing && stage.project.data.card.scene.preset === "dragon", "play after create");
                     probe.check(stage.width > 425, "room to play on laptop");
+                    const share = probe.find(studio, it => it.accessibleName === "Share" && "click" in it);
+                    probe.check(share && share.enabled, "project Share button");
+                    share.click();
+                } else if (step >= 6 && step <= 8) {
+                    const overlay = studio.Window.window.contentItem;
+                    const panel = probe.find(overlay, it => it instanceof About.ShareImages && it.projectTools);
+                    if (!panel || panel.height <= 0)
+                        return;
+                    const scroll = probe.find(overlay, it => "cancelFlick" in it && probe.find(it, child => child === panel));
+                    probe.check(panel.free && panel.exporter && scroll && scroll.height > 0 && scroll.height < studio.height, "compact Share dialog");
+                    if (step === 6) {
+                        probe.check(!panel.advanced && !panel.exporter.linked, "project starts with local sharing");
+                        const save = probe.find(panel, it => it.accessibleName === "Save: Share PNG");
+                        probe.check(save && save.enabled, "save local PNG");
+                        save.click();
+                        ++step;
+                        return;
+                    }
+                    if (step === 7) {
+                        probe.check(!panel.exporter.error, panel.exporter.detail || panel.exporter.error);
+                        if (panel.exporter.job || !panel.exporter.message)
+                            return;
+                        probe.check(panel.exporter.signedImage && !panel.exporter.linked, "playable PNG without upload");
+                        panel.advanced = true;
+                        ++step;
+                        return;
+                    }
+                    if (scroll.contentHeight <= scroll.height)
+                        return;
+                    const project = probe.find(panel.parent, it => it.accessibleName === "Save project");
+                    probe.check(project && project.enabled, "project tools on the scrollable advanced panel");
+                    const close = probe.find(overlay, it => it.accessibleName === "Close" && "click" in it);
+                    probe.check(close, "share action at laptop height");
+                    close.click();
                     studio.go("create");
                     studio.make("", "Photograph", true, "file://" + Quickshell.env("HOME") + "/Test%20picture.png");
-                } else if (step === 6) {
+                } else if (step === 9) {
                     if (!stage?.project.data?.layers?.length || stage.project.busy)
                         return;
                     const layer = stage.project.data.layers[0];
@@ -81,7 +116,7 @@ ShellRoot {
                     probe.check(studio.inspecting && stage.project.selected[0] === layer.id, "immediate picture controls");
                     stage.project.flush(ok => {
                         if (ok)
-                            console.log("CREATOR-PASS preview, current card, GIF, interactive project, compact picture");
+                            console.log("CREATOR-PASS preview, current card, GIF, interactive project, PNG to Binder, compact picture");
                         Qt.quit();
                     });
                     running = false;

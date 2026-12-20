@@ -84,7 +84,7 @@ func recordEnrichCard(entry binderCard, s pullState, list teamVerifiedList) bind
 	safe.PrintRev, safe.Editions = entry.PrintRev, entry.Editions
 	if entry.Scene != nil {
 		safe.Scene, safe.SceneArtRev, safe.SceneLevels = entry.Scene, entry.SceneArtRev, entry.Levels
-		safe.ScenePin = entry.ScenePin
+		safe.ScenePin, safe.SceneSticker = entry.ScenePin, entry.SceneSticker
 		// recordCached authenticated this key. A device signature can select
 		// the shared print over a classic record, never a reviewed publication.
 		if !badged && r.V != 5 {

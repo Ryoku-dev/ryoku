@@ -78,6 +78,10 @@ func writeMovingCard(dir string, delay int, name, dst string) error {
 }
 
 func writeMovingCardLinked(dir string, delay int, name, dst, link string) error {
+	return writeMovingImage(dir, delay, name, dst, link, "")
+}
+
+func writeMovingImage(dir string, delay int, name, dst, link, signed string) error {
 	if delay < 20 || delay > 1000 {
 		return fmt.Errorf("frame delay must be 20 to 1000 ms")
 	}
@@ -88,10 +92,19 @@ func writeMovingCardLinked(dir string, delay int, name, dst, link string) error 
 	if err != nil {
 		return err
 	}
-	var gif []byte
+	var gif, print []byte
+	if signed != "" {
+		print, err = stampMovingFrames(signed, frames, w, h)
+		if err != nil {
+			return err
+		}
+	}
 	// fewer colours first only when the full palette would not fit a chat upload
 	for _, colours := range []int{256, 128, 64} {
 		gif, err = encodeMovingCard(frames, w, h, delay, colours)
+		if err == nil && print != nil {
+			gif, err = embedGIFPrint(gif, print)
+		}
 		if errors.Is(err, errPictureTooLarge) {
 			continue
 		}
@@ -210,7 +223,7 @@ func checkMovingCard(gif []byte) error {
 	if err != nil {
 		return fmt.Errorf("the moving card could not be read back: %w", err)
 	}
-	d, _, err := readSharedCard(img)
+	gift, err := openCardImage(gif, img)
 	if err != nil {
 		return fmt.Errorf("the moving card's code could not be read back; share the still card instead")
 	}
@@ -218,7 +231,7 @@ func checkMovingCard(gif []byte) error {
 	if err != nil {
 		return err
 	}
-	if d.cardID != own {
+	if gift.design.cardID != own {
 		return errors.New("the moving card read back as another card")
 	}
 	return nil

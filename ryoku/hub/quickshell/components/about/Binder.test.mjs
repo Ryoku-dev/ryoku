@@ -70,6 +70,10 @@ test("pasted scenes play immediately and only a verified scene takes precedence 
     assert.ok(root.inspecting && root.printChosen);
     root.show(record, false);
     assert.equal(root.printChosen, false, "an ordinary print cannot cover a signed card");
+    root.show({ ...record, sceneSticker:true }, false);
+    assert.equal(root.printChosen, true, "an offline sticker restores the playable version");
+    root.show({ ...record, sceneSticker:true, publication:"reviewed" }, false);
+    assert.equal(root.printChosen, false, "a sticker cannot displace a reviewed publication");
     const pinned = { ...record, scenePin:{login:"artist"} };
     root.show({ ...record, sceneSigned:true }, false);
     assert.equal(root.printChosen, true, "a device-signed edition stays playable without a team pin");

@@ -25,9 +25,7 @@ Item {
     property bool stickerOnly: false
     property bool frontCode: false
     property bool linked: false
-    // the card may move (a design, or a moving picture), so the reader is offered both forms;
-    // a Secret rare's shine moves too but is only known once the card is drawn, and goes moving
-    readonly property bool mayMove: Badge.dressed || !!root.host || /\.(gif|webp)$/.test(CardMedia.file)
+    property bool signedImage: false
     // a Card Studio project to draw instead of what the card wears: its LiveDesign
     property var host: null
     // a GIF even of a card on which only the tilt moves
@@ -96,6 +94,7 @@ Item {
         root.detail = "";
         root.message = "";
         root.last = job;
+        root.signedImage = false;
         root.stickerOnly = job !== "sync" && stickerOnly === true;
         root.linked = linked === true && (job === "copy" || job === "save") && !root.stickerOnly;
         root.still = still === true || root.stickerOnly || job === "copyFile" || job === "portable";
@@ -141,12 +140,19 @@ Item {
             }
             design: root.job === "sync" ? Badge.design : Badge.ownDesign
             sealed: root.job !== "sync" && !drawnCard.sticker
+            // The local encoder places one signed sticker on every chat frame.
+            omitExportSticker: root.signsImage(drawnCard)
             forceFrontCode: root.linked || root.stickerOnly || !root.still || root.frontCode
         }
     }
 
+    function signsImage(card) {
+        return (root.job === "copy" || root.job === "save") && !!card.sticker
+            && !root.linked && !root.stickerOnly && !root.frontCode && !/\.ryokucard$/i.test(root.output);
+    }
     function draw(job) {
         var card = stillLoader.item;
+        root.signedImage = root.signsImage(card);
         if ((root.linked || job === "copyFile" || job === "portable") && (!card.sticker || root.stickerOnly)) {
             root.fail(I18n.tr("Choose Free canvas before sharing a playable file."));
             return;
@@ -169,7 +175,7 @@ Item {
             }, { timeout: 10000 });
             return;
         }
-        if (!root.linked && job !== "sync" && !root.still && (card.animates || root.forceMoving)) {
+        if (!root.linked && !root.signedImage && job !== "sync" && !root.still && (card.animates || root.forceMoving)) {
             root.drawMoving(job);
             return;
         }
@@ -216,10 +222,10 @@ Item {
                 root.captured(rendered);
                 return;
             }
-            // A linked image stages a complete playable print privately before
-            // encoding the chat GIF or handing either format to the clipboard.
-            var dst = root.linked ? rendered : root.destination(job, job === "portable" ? ".ryokucard" : ".png");
-            if (root.linked && (!card.sticker || !card.exportCode)) {
+            // A GIF needs the exact same signed print as its PNG counterpart.
+            const stage = root.linked || (root.signedImage && !root.still);
+            const dst = stage ? rendered : root.destination(job, job === "portable" ? ".ryokucard" : ".png");
+            if (root.signedImage !== root.signsImage(card) || (root.linked && (!card.sticker || !card.exportCode))) {
                 root.fail(I18n.tr("The design changed during export. Try sharing the card again."));
                 return;
             }
@@ -228,8 +234,8 @@ Item {
                 return;
             }
             const stamp = Object.assign({}, card.sticker);
-            // Linked previews always show the locator. Playback retains the
-            // authored layout unless the sender explicitly requested a front code.
+            // The shared preview shows a sticker. Playback keeps its authored
+            // position and visibility unless --front explicitly overrides them.
             if (root.frontCode) {
                 stamp.x = card.stampX;
                 stamp.y = card.stampY;
@@ -254,7 +260,7 @@ Item {
             const pair = !loop && target && doc ? root.depthPair(card) : null;
             if (pair)
                 scene.parallax = pair.settings;
-            const args = ["ryoku-hub", "profile", "card", "--scene", JSON.stringify(scene), JSON.stringify(card.code.levels)];
+            const args = ["ryoku-hub", "profile", "card", root.signedImage ? "--signed-scene" : "--scene", JSON.stringify(scene), JSON.stringify(card.code.levels)];
             if (loop) {
                 root.sceneCapture = {item: target, args: args, dst: dst, loopMs: scene.loopMs};
                 root.drawMoving(job);
@@ -501,6 +507,8 @@ Item {
         var argv = ["ryoku-hub", "profile", "card"];
         if (root.linked)
             argv.push("--linked", root.renderPath);
+        else if (root.signedImage)
+            argv.push("--signed-frames", root.renderPath);
         argv.push("--frames", root.framesDir, "--delay", String(root.movingDelay), "--name", root.fileName(), dst);
         root.run(root.job, dst, argv, true);
     }
@@ -524,7 +532,7 @@ Item {
         if (/scene upload requires/i.test(e))
             return I18n.tr("An active team badge or Ember subscription is required to host a playable card.");
         if (/scene limit/i.test(e))
-            return I18n.tr("You have reached the limit of 12 hosted scenes. You can still share a playable file.");
+            return I18n.tr("You have reached the limit of 12 hosted scenes. You can still share a PNG or GIF.");
         if (/scene upload/i.test(e))
             return I18n.tr("The scene could not be uploaded. Check your connection and try again.");
         if (/no space left/i.test(e))
@@ -557,7 +565,7 @@ Item {
                 root.fail(root.refusal(job, err));
                 return;
             }
-            if (root.linked && argv[3] === "--scene") {
+            if ((root.signedImage && !root.still && argv[3] === "--signed-scene") || (root.linked && argv[3] === "--scene")) {
                 root.releaseFrames();
                 if (!root.still) {
                     root.drawMoving(job);
@@ -570,6 +578,9 @@ Item {
             if (root.linked && job === "copy")
                 root.message = moving ? I18n.tr("Linked GIF copied. Friends can paste it into Binder to play.")
                                       : I18n.tr("Linked PNG copied. Friends can paste it into Binder to play.");
+            else if (root.signedImage && job === "copy")
+                root.message = moving ? I18n.tr("GIF copied. Send the original to keep custom artwork playable.")
+                                      : I18n.tr("PNG copied. Send the original to keep custom artwork playable.");
             else if (job === "copyFile")
                 root.message = I18n.tr("Playable file copied. Send it as an attachment. Your friend can choose Open a card in Binder.");
             else if (job === "copy")
@@ -583,8 +594,11 @@ Item {
     }
 
     function retry() {
+        // Upload consent applies to one attempt only.
+        if (root.linked)
+            return;
         if (root.last === "copy" || root.last === "copyFile" || root.last === "save" || root.last === "portable")
-            root.take(root.last, root.still, root.stickerOnly, root.linked);
+            root.take(root.last, root.still, root.stickerOnly);
     }
 
 }

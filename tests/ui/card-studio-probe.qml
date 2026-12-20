@@ -292,6 +292,23 @@ ShellRoot {
             check(editor.showing === editing, "editor lifecycle " + name);
             if (editing)
                 check(editor.tab === name, "tab " + name);
+            if (name === "share") {
+                const panel = find(studio, it => it.visible && it instanceof About.ShareImages);
+                check(panel && panel.exporter && panel.exporter.forceMoving, "Share uses the card renderer even for still designs");
+                const choices = () => ["Share PNG", "Share GIF", "Hosted PNG", "Hosted GIF", "Legacy sticker"]
+                    .filter(label => find(panel, it => it.visible && it instanceof SettingRow && it.title === label));
+                check(choices().join() === "Share PNG,Share GIF", "only two local image formats on Share");
+                panel.free = true;
+                control(panel, "Advanced", "clicked").click();
+                check(choices().length === 5, "hosting and the standalone sticker stay under Advanced");
+                control(panel, "Copy: Hosted PNG", "clicked").click();
+                const confirm = find(studio, it => it instanceof Confirm && it.actionText === "Upload and copy");
+                check(confirm && confirm.yes && !panel.exporter.job, "hosting waits for new consent");
+                confirm.cancelled();
+                confirm.close();
+                check(!confirm.yes && !panel.exporter.job && !panel.exporter.linked, "cancelling never enables hosting");
+                panel.advanced = false;
+            }
         });
         function visit(section) {
             rail.destinationTriggered(studio.places.findIndex(p => p.sections[0] === section), null);

@@ -167,10 +167,10 @@ Item {
         arrive.stop();
         root.arrival = 1;
     }
-    // Only a signature over this exact print vouches for its scene. A reviewed
+    // A device signature can cover the print or its playable controls. A reviewed
     // publication still takes priority when returning to the binder.
     function pinnedScene(entry) {
-        return !!entry.printRev && !!entry.scene && (!!entry.scenePin || entry.sceneSigned === true) && !entry.publication;
+        return !!entry.printRev && !!entry.scene && (!!entry.scenePin || entry.sceneSigned === true || entry.sceneSticker === true) && !entry.publication;
     }
     function show(entry, fresh) {
         root.selected = entry;
@@ -179,7 +179,7 @@ Item {
         root.message = !fresh ? "" : entry.linkUnavailable
             ? I18n.tr("Saved the still picture. Try pasting again when online. After 30 days, ask for a new link or the .ryokucard file.")
             : entry.printRev && !entry.scene
-            ? I18n.tr("Added as a still picture. Ask for a linked PNG or GIF, or open the original .ryokucard file to play.")
+            ? I18n.tr("Added as a still picture. Ask for a new PNG or GIF from Share, or open the original .ryokucard file to play.")
             : I18n.tr("Added to your binder");
         if (fresh && root.opened && !Lithic.reduceMotion)
             arrive.restart();
@@ -188,6 +188,12 @@ Item {
         var e = String(err || "");
         if (/media inspection|media validation|GIF:|WebP:|requires bubblewrap|card media runtime/i.test(e))
             return e;
+        if (/needs the original artwork/i.test(e))
+            return I18n.tr("The chat preview lost the custom artwork. Open the original PNG or GIF to play this card.");
+        if (/failed verification/i.test(e))
+            return I18n.tr("Binder could not verify the Ryoku sticker or picture. Ask for the original PNG or GIF.");
+        if (/more than one card code/i.test(e))
+            return I18n.tr("This picture has more than one card code. Ask for a single card.");
         if (/edition limit/i.test(e))
             return I18n.tr("You can keep 12 prints per friend. Open their shared picture and remove one print to make room.");
         if (action === "edition")
@@ -495,7 +501,7 @@ Item {
                 Label { width: parent.width; text: I18n.tr("A place for your friends' cards"); typeRole: "title"; horizontalAlignment: Text.AlignHCenter; wrapMode: Text.Wrap; elide: Text.ElideNone }
                 Label {
                     width: parent.width
-                    text: I18n.tr("Paste a linked PNG or GIF to play a friend's card. You can also open a .ryokucard file or an original interactive PNG offline.")
+                    text: I18n.tr("Paste a friend’s PNG or GIF to play it here. For custom artwork, open the original file. Older .ryokucard files still work.")
                     typeRole: "body"
                     inkRole: "fg2"
                     horizontalAlignment: Text.AlignHCenter
@@ -648,6 +654,7 @@ Item {
                             : !root.selected.scene ? I18n.tr("Still picture · The sticker identifies the card. This copy has no interactive scene. The artwork is unverified.")
                             : root.selected.scenePin ? I18n.tr("Team pin verified for %1. This print is shared directly.").replace("%1", root.selected.scenePin.login)
                             : root.selected.sceneSigned ? I18n.tr("Shared directly and signed by the card owner’s device.")
+                            : root.selected.sceneSticker ? I18n.tr("Device-signed scene. The chat picture is unverified.")
                             : I18n.tr("Shared print · The sticker identifies the card. The artwork is unverified.")
                         textFormat: Text.PlainText
                         typeRole: "detail"

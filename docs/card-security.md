@@ -128,14 +128,48 @@ re-checks both the record signature and picture digest.
 
 ### Playable prints and pins
 
-An interactive PNG and a `.ryokucard` use the same lossless pixels. Low
+Free canvas image sharing uses the Ryoku matrix in `cardmatrix.go`.
+Two interleaved Reed–Solomon blocks protect up to 284 bytes in a
+52 × 52 field. The reader checks the opposing timing patterns and
+canonical padding. It rejects multiple codes. It has no general QR,
+link or command handler.
+
+The v1 sticker carries the device public key, optional badge ID, card
+code, SHA-256 digest of the canonical scene and public artwork, and an
+optional compact recipe. An Ed25519 signature under
+`ryoku-playable-sticker-v1` covers the packet. Binder verifies the
+signature and the device-derived card ID before interpreting any
+controls. A device can introduce its own key offline. This establishes
+continuity with that key only. It does not certify a real-world identity,
+a team role, the hardware claims or a reviewed publication.
+
+Built-in presets use an allowlist of local renderers, enum values and
+bounded controls. A frame copied from chat can restore these from the
+sticker alone. Slider precision follows the editor steps. Any surrounding
+picture can be substituted in a chat copy. A sticker alone cannot
+authenticate those pixels or issue a pin. Binder rechecks the saved
+packet against the stored settings and art when reopening. Pasting an
+unsigned legacy image cannot replace an active signed sticker edition.
+
+The original PNG uses a versioned RYSC 2 lossless print signed over the
+complete decoded pixels. The original GIF contains this PNG in the first
+`RYOKUPNG001` application block immediately after its global color table.
+The exporter signs the SHA-256 hashes of the GIF without the block and of
+the embedded PNG under `ryoku-playable-gif-v1`. The entire file must fit
+the 9 MiB GIF limit. Binder verifies this binding, checks the same sticker
+in both pictures and decodes the embedded PNG through the media worker.
+If a chat conversion discards the block, only a signed compact recipe
+can restore playback. Custom artwork requires the original image or a
+separately authorized hosted edition.
+
+The legacy `.ryokucard` and older interactive PNG use RYSC 1. Low
 blue bits carry the card ID, profile, hardware, validated renderer settings
 and optional bounded image data. The checksum detects transport damage.
 The recipient uses installed renderers. No project path, QML, custom shader
 or model is loaded from the print. A parallax pair exposes both cropped
 planes separately, including areas that can be covered at rest.
 
-If this device holds a team badge, the exporter signs the print under
+All new signed images and legacy team prints use
 `ryoku-scene-pin-v1`. It puts the signature in the first 512 opaque pixels'
 low red bits. The signed message binds the badge ID, dimensions and SHA-256
 of the RGBA pixels with those signature bits cleared. The binder requires

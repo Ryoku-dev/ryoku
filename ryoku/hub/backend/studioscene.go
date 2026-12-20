@@ -182,6 +182,10 @@ func publicOverlay(path string) ([]byte, error) {
 }
 
 func writeSceneCard(rendered, dst, settings, code, layer string) error {
+	return writeSceneImage(rendered, dst, settings, code, layer, false)
+}
+
+func writeSceneImage(rendered, dst, settings, code, layer string, signed bool) error {
 	var scene studioScene
 	var levels [][]int
 	if len(settings) > maxSceneSettingsBytes || len(code) > 4096 || json.Unmarshal([]byte(settings), &scene) != nil || json.Unmarshal([]byte(code), &levels) != nil || scene.Preset == "" || !scene.Sticker.Enabled {
@@ -224,14 +228,28 @@ func writeSceneCard(rendered, dst, settings, code, layer string) error {
 	if !mount {
 		scene.PinAccent = ""
 	}
-	embedded, err := attachScenePrint(img, levels, scene, overlay)
+	var embedded image.Image
+	if signed {
+		if edition != "" {
+			return errScenePrint
+		}
+		badgeID := ""
+		if mount {
+			badgeID = badge.ID
+		}
+		embedded, err = signPlayableImage(img, levels, scene, overlay, badgeID)
+	} else {
+		embedded, err = attachScenePrint(img, levels, scene, overlay)
+		if err == nil && (mount || edition != "") {
+			badgeID := ""
+			if mount {
+				badgeID = badge.ID
+			}
+			signScenePrint(embedded, badgeID)
+		}
+	}
 	if err != nil {
 		return err
-	}
-	if mount {
-		signScenePrint(embedded, badge.ID)
-	} else if edition != "" {
-		signScenePrint(embedded, "")
 	}
 	if dst == rendered {
 		// The linked export stages its playable PNG in the private capture file.

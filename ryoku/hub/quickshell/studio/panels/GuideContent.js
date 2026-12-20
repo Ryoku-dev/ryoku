@@ -34,16 +34,17 @@ function sections(tr) {
         {
             title: tr("Send a playable card"),
             blocks: [
-                { kind: "p", text: tr("Anyone can share a Free canvas design. In Share, choose Copy playable file or Save playable card. Send the .ryokucard as an attachment. You can also send the original Interactive PNG. Resizing, screenshots and chat compression can remove playback.") },
-                { kind: "note", text: tr("Both formats carry your card ID, profile and system specs even when the code is on the back. Include front code adds a visible sticker that can help recover the card identity if the image changes.") },
-                { kind: "p", text: tr("With a team badge or an Ember subscription, choose Share → Link images. Each linked PNG or GIF hosts one edition for 30 days. Anyone with the sticker can retrieve the art, profile and specs. Reuse the saved image to keep one of your 12 slots.") },
-                { kind: "p", text: tr("In Binder, paste a linked PNG or GIF, paste an unchanged interactive PNG or open a playable file. Choose Play shared card if the classic card opens first. Unlinked GIFs open as stills. Classic ruler cards still scan.") }
+                { kind: "p", text: tr("Choose Share PNG for a still picture or Share GIF for a loop in chat. Copy or save either one. Both carry your Free canvas design for Binder without an account or an upload.") },
+                { kind: "note", text: tr("Shared images include your card ID, profile and system specs. The sticker appears on the shared image so friends can scan it. Binder restores your chosen sticker position and visibility during playback.") },
+                { kind: "p", text: tr("For built-in scenes, friends can paste a frame with the whole sticker into Binder. If you added custom artwork, send the original PNG or GIF as an attachment. Resizing or chat compression can remove the artwork data. Open the original in Binder to recover it.") },
+                { kind: "p", text: tr("To let a sticker retrieve custom artwork, choose Advanced and use Hosted PNG or Hosted GIF. An active team badge or Ember subscription is required to upload. Anyone with the sticker can retrieve that edition, including your profile and specs, for 30 days. Reuse the saved image to keep one of your 12 slots.") },
+                { kind: "p", text: tr("Binder also reads classic ruler cards and older .ryokucard files. To let a friend edit your original layers and source pictures, choose Advanced and Save project.") }
             ]
         },
         {
             title: tr("Review and automatic updates"),
             blocks: [
-                { kind: "p", text: tr("Refresh checks the online card. For each new playable scene, send the original PNG or .ryokucard file. For automatic updates, submit a Classic design pack for review with Card updates or an Ember plan that includes it. A team badge alone does not give access to submission.") },
+                { kind: "p", text: tr("Refresh checks the online card. For each new playable scene, send the new PNG or GIF. For automatic updates, submit a Classic design pack for review with Card updates or an Ember plan that includes it. A team badge alone does not give access to submission.") },
                 { kind: "p", text: tr("A reviewed pack contains design.json and flat images. Ryoku draws the name, hardware figures and code over its artwork. QML layers are rendered as pictures. The custom QML face, scripts and shaders stay on your computer.") }
             ]
         },

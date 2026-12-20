@@ -60,6 +60,8 @@ type binderCard struct {
 	LinkUnavailable bool     `json:"linkUnavailable,omitempty"`
 	// Full artwork from the shared picture, always separate from signed data.
 	Scene         *studioScene     `json:"scene,omitempty"`
+	StickerProof  []byte           `json:"stickerProof,omitempty"`
+	SceneSticker  bool             `json:"sceneSticker,omitempty"`
 	SceneSigned   bool             `json:"sceneSigned,omitempty"`
 	ScenePin      *badgeView       `json:"scenePin,omitempty"`
 	SceneArtRev   string           `json:"sceneArtRev,omitempty"`
@@ -112,7 +114,8 @@ func cardPicture(path string) ([]byte, error) {
 	if path != "--clipboard" {
 		return readPictureFile(path)
 	}
-	for _, kind := range []string{"image/png", "image/jpeg", "image/gif"} {
+	// Prefer the full GIF over an application's flattened PNG preview.
+	for _, kind := range []string{"image/gif", "image/png", "image/jpeg"} {
 		raw, err := readLimitedCommand(exec.Command("wl-paste", "--no-newline", "--type", kind), maxPictureBytes)
 		if err == nil && len(raw) > 0 {
 			return raw, nil
@@ -169,7 +172,11 @@ func collectCard(path string, scan bool, choice editionChoice) (binderCard, erro
 	if err != nil {
 		return entry, errors.Join(errNoCardCode, err)
 	}
-	d, sticker, scene, art, err := readSharedPrint(img)
+	gift, err := openCardImage(raw, img)
+	if gift.img == nil {
+		return entry, err
+	}
+	img, d, sticker, scene, art := gift.img, gift.design, gift.sticker, gift.scene, gift.art
 	// A chat conversion can leave the recognizable header of a damaged
 	// scene. Only an intact linked sticker can recover that specific print.
 	edition := ""
@@ -217,9 +224,25 @@ func collectCard(path string, scan bool, choice editionChoice) (binderCard, erro
 		if err := json.Unmarshal(old, &previous); err != nil {
 			return binderCard{}, err
 		}
+		// Keep old Ryoku formats readable, but don't let an unsigned print
+		// impersonate a device and displace its authenticated edition.
+		if previous.SceneSticker && len(gift.packet) == 0 && choice.id == "" && (edition == "" || unavailable) {
+			return binderCard{}, errStickerSignature
+		}
 		entry.Added = previous.Added
 	} else if !os.IsNotExist(err) {
 		return binderCard{}, err
+	}
+	// A crop, a GIF frame and the original may all describe one edition.
+	// Keep the best available poster and never drop an exact-print signature
+	// just because someone pasted a smaller copy of the same sticker.
+	if choice.id == "" && previous.SceneSticker && entry.ID == previous.ID && bytes.Equal(gift.packet, previous.StickerProof) && len(gift.packet) > 0 {
+		if old, ok := previousSticker(imagePath, previous.PrintRev, gift.packet); ok && (!old.full || !gift.full) {
+			if old.full || !gift.full && old.img.Bounds().Dx()*old.img.Bounds().Dy() >= img.Bounds().Dx()*img.Bounds().Dy() {
+				img, scene, art = old.img, old.scene, old.art
+			}
+			previous.PrintRev = "" // No duplicate archive for the lower quality copy.
+		}
 	}
 	var picture bytes.Buffer
 	switch {
@@ -229,6 +252,8 @@ func collectCard(path string, scan bool, choice editionChoice) (binderCard, erro
 		}
 		entry.PrintRev = pictureRev(picture.Bytes())
 		entry.Scene = scene
+		entry.SceneSticker = len(gift.packet) > 0
+		entry.StickerProof = gift.packet
 		if len(art) > 0 {
 			entry.SceneArtRev = pictureRev(art)
 		}
@@ -318,6 +343,7 @@ func collectCard(path string, scan bool, choice editionChoice) (binderCard, erro
 		}
 	}
 	result := recordEnrichCard(entry, s, s.team())
+	result.StickerProof = nil
 	result.LinkUnavailable = unavailable
 	return result, nil
 }
@@ -385,6 +411,7 @@ func storedCards() ([]binderCard, error) {
 				safe.PrintRev = entry.PrintRev
 				safe.Editions = printRevisions(editions[entry.ID], entry.PrintRev)
 				safe.Scene, safe.SceneArtRev = storedScene(entry)
+				safe.SceneSticker = entry.SceneSticker && safe.Scene != nil
 			} else {
 				safe.Hero = cardHero{Kind: "custom", File: expected}
 				if validPictureRev(entry.Hero.Rev) {
@@ -402,14 +429,19 @@ func storedScene(entry binderCard) (*studioScene, string) {
 	if entry.Scene == nil || entry.Scene.Preset == "" || !entry.Scene.Sticker.Enabled || validateStudioScene(*entry.Scene) != nil {
 		return nil, ""
 	}
-	if (entry.Scene.LoopMS != 0 || entry.Scene.Parallax != nil) && entry.SceneArtRev == "" {
+	if (entry.Scene.LoopMS != 0 || entry.Scene.Parallax != nil) && entry.SceneArtRev == "" && !(entry.SceneSticker && entry.Scene.Builtin != "" && entry.Scene.Parallax == nil) {
 		return nil, ""
 	}
+	var art []byte
 	if entry.SceneArtRev != "" {
-		art, err := readBoundedFile(filepath.Join(cardsDir(), entry.ID+".scene.png"), maxSceneArtBytes)
+		var err error
+		art, err = readBoundedFile(filepath.Join(cardsDir(), entry.ID+".scene.png"), maxSceneArtBytes)
 		if err != nil || !validPictureRev(entry.SceneArtRev) || pictureRev(art) != entry.SceneArtRev {
 			return nil, ""
 		}
+	}
+	if (entry.SceneSticker || len(entry.StickerProof) > 0) && !storedStickerMatches(entry, art) {
+		return nil, ""
 	}
 	return entry.Scene, entry.SceneArtRev
 }

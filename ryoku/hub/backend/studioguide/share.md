@@ -3,24 +3,31 @@
 Wear a project locally with `ryoku-hub studio wear ID`. Remove it with
 `ryoku-hub studio unwear`. Nothing is sent by either command.
 
-For a Free canvas chat image, choose **Linked PNG** or **Linked GIF**
-on Home, or **Share → Link images** in Studio. Keep the front sticker
-intact. Anyone can paste it into Binder and play the scene. Hosting
+Open **Share** on Home or in Studio. Choose **Share PNG** for a still
+picture in chat or **Share GIF** for an animated preview. Both carry a
+Free canvas design into Binder. Neither requires a subscription or upload.
+The image includes your card identity, profile and machine specs.
+
+    ryoku-hub studio render <id> card.png
+    ryoku-hub studio render <id> card.gif
+
+Your friend can choose **Paste a card** in Binder. For built-in scenes
+like Moonfang, a readable Ryoku sticker on one frame restores the controls.
+For custom artwork, send the original file. If chat changes it, download
+the original and choose **Open a card**. Binder checks the signed scene.
+A copied sticker cannot verify the surrounding chat picture or grant a role.
+
+For custom artwork that must survive a chat conversion, Studio offers
+**Advanced → Hosted PNG** and **Hosted GIF**. Confirm first. Hosting
 requires a team badge or a paid Ember subscription on a linked device.
-The upload includes your profile and specs. Anyone with the image can
-retrieve the edition for 30 days. The limit is 12 active editions per card.
+Anyone with the image can retrieve its edition, profile and specs for
+30 days. The limit is 12 active editions per card.
 
     ryoku-hub studio render <id> card.png --linked
     ryoku-hub studio render <id> card.gif --linked
 
-For offline sharing, choose **Share → Playable file for Binder** on Home or
-**Share → Copy playable file** in Studio. Send the .ryokucard as an
-attachment. The recipient downloads it and chooses **Binder → Open a card**.
-
-Anyone can export a Free canvas project with `studio render ID card.ryokucard`
-or `studio render ID card.png`. Send the original file or paste the lossless PNG
-into a binder. Use `--front` for a visible system sticker. An unlinked GIF plays in chat
-and imports as a still. Classic ruler cards and sticker scans still work.
+Older .ryokucard files, Classic rulers and legacy stickers still open.
+For older readers, render a still with `--front` or choose a Classic card.
 
 Read `studio guide interactive` for playback, privacy and offline editions.
 Read `studio guide submit` for design review and approved automatic updates.
@@ -53,7 +60,7 @@ the usual card identity, profile text and hardware.
     ryoku-hub studio set <id> card.sticker.enabled=true card.sticker.finish=prism card.sticker.x=0.92 card.sticker.y=0.94 card.sticker.details=true
     ryoku-hub studio render <id> sticker.png --plane sticker
 
-Share offers Copy and Save for the sticker alone. Place one sticker upright
+Advanced offers Copy and Save for a legacy identity sticker. It carries no scene. Place one sticker upright
 on a design of any shape. Keep the entire sticker and its contrast intact. Use
 Large if a chat will shrink it. Send just the finished picture, since the
 binder stores the whole first frame, including anything around the sticker.

@@ -76,19 +76,18 @@ choose **Free canvas**. Leave the code on Back or choose Front. **Show back**
 lets you drag the code on the reverse. Under **Words and badge**, choose
 the pin style and size and drag the pin on the front. Pause playback first.
 
-In **Share**, choose **Save playable card** for a .ryokucard file, or
-copy or save the **Interactive PNG**. Both include the card ID, profile
-and system specs even with the code on the back. Send the original file.
-Choose **Include front code** for a visible sticker that can recover the
-card ID if resizing strips playback.
-In a friend's binder use **Open a card** for either file or **Paste a card**
-for the original PNG. Open the print to play it. If a signed card is shown,
-choose **Play shared card** first.
+Choose **Share PNG** for a still in chat or **Share GIF** for a loop.
+Both include your card ID, profile and system specs. Both carry Free canvas
+playback without hosting or a subscription. In a friend's binder choose
+**Paste a card** or **Open a card**. If a reviewed card is shown, choose
+**Play shared card**. A single intact sticker can restore built-in scenes.
+For custom layers send the original file as an attachment so chat compression
+does not discard the artwork.
 
-For playback through chat, a team badge holder or paid Ember subscriber
-can choose **Share → Link images** before copying a PNG or GIF. Anyone
-with the sticker can retrieve this edition, profile and specs for 30 days.
-After import the scene plays offline. A plain GIF carries only the preview.
+A team badge holder or paid Ember subscriber can also choose
+**Advanced → Hosted PNG** or **Hosted GIF**. Anyone with that sticker
+can retrieve the edition, profile and specs for 30 days. After import the
+scene plays offline.
 
 Ryoku displays a genuine team pin on a shared print only when the matching
 device signed that print and the team badge verifies. A pin preview issues

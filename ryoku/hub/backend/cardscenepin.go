@@ -66,6 +66,16 @@ func verifiedScenePin(entry binderCard, b badgeInfo) *badgeView {
 	return badgeViewFor(b, false)
 }
 
+func validSceneSignature(img image.Image, device []byte, badgeID string) bool {
+	n := studioNRGBA(img)
+	sig := scenePinBits(n, nil)
+	if sig == nil {
+		return false
+	}
+	defer scenePinBits(n, sig)
+	return verifyDomain(device, scenePinDomain, scenePinPayload(n, badgeID), sig)
+}
+
 func verifiedScenePrint(entry binderCard, device []byte, badgeID string) bool {
 	if entry.Scene == nil || !validPictureRev(entry.PrintRev) || len(device) != ed25519.PublicKeySize || cardIDText(device) != entry.ID {
 		return false
@@ -78,12 +88,11 @@ func verifiedScenePrint(entry binderCard, device []byte, badgeID string) bool {
 	if err != nil {
 		return false
 	}
-	n := studioNRGBA(img)
-	sig := scenePinBits(n, nil)
-	if !verifyDomain(device, scenePinDomain, scenePinPayload(n, badgeID), sig) {
-		return false
+	magic := sceneMagic
+	if entry.SceneSticker {
+		magic = signedSceneMagic
 	}
-	d, scene, art, err := readScenePrint(img)
+	d, scene, art, err := readSceneVersion(img, magic, &playableSticker{device: device, badgeID: badgeID})
 	expected, levelErr := decodeLevels(entry.Levels)
 	if err != nil || levelErr != nil || d != expected || d.cardID != cardID(device) || !reflect.DeepEqual(scene, entry.Scene) {
 		return false

@@ -155,6 +155,8 @@ Item {
     property bool editingPin: false
     property bool previewPin: false
     property bool forceFrontCode: false
+    // Signed image exports stamp the same matrix on every frame in the encoder.
+    property bool omitExportSticker: false
     readonly property bool placeFront: card.forceFrontCode && !!card.sticker && (card.sticker.back || card.sticker.hidden)
     readonly property real stampX: card.placeFront ? .965 : card.sticker?.x || 0
     readonly property real stampY: card.placeFront ? .975 : card.sticker?.y || 0
@@ -1107,7 +1109,7 @@ Item {
     }
     Loader {
         id: stickerLoader
-        active: !!card.sticker
+        active: !!card.sticker && !card.omitExportSticker
         readonly property bool front: active && (card.forceFrontCode || (!card.sticker.back && !card.sticker.hidden))
         visible: active && (card.reverse || (front && !card.posterOnly))
         x: active ? Math.round((card.width - width) * card.stampX) : 0

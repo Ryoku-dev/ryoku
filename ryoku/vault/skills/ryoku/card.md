@@ -20,10 +20,12 @@ it on this machine's card and sends nothing.
 
 ## Choose the output with the owner
 
-- For chat, save a still PNG or animated GIF. An ordinary GIF imports as a still.
-- For playable scenes, send a .ryokucard or the original interactive PNG from
-  a Free canvas design. Anyone can open these through Studio → Import or Binder.
-- For chat services that resize images, **Link images** hosts an edition for
+- For chat, choose **Share PNG** or **Share GIF**. Both carry a Free canvas
+  design for offline playback. Paste the image in Binder. One readable
+  sticker can restore a built-in scene. Send the original file to include
+  custom artwork. Older .ryokucard files still open through Studio → Import.
+- For custom art in chats that resize pictures, Studio's **Advanced** menu
+  offers **Hosted PNG** and **Hosted GIF**. These host an edition for
   30 days. It requires a team badge or paid Ember. Get consent before hosting.
   Anyone with the image can retrieve the art, profile and specs.
 - To collaborate, share a .ryokuproject. Check for private source images before

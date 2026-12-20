@@ -17,6 +17,7 @@ import (
 // reader independent for pictures that have been resized or recompressed.
 const (
 	sceneMagic            = "RYSC\x01"
+	signedSceneMagic      = "RYSC\x02"
 	sceneHeader           = len(sceneMagic) + 2 + 4
 	maxSceneArtBytes      = 224 << 10
 	maxSceneSettingsBytes = 40 << 10
@@ -49,7 +50,22 @@ func sceneArtwork(raw []byte, scene studioScene) ([]byte, error) {
 }
 
 func attachScenePrint(img image.Image, levels [][]int, scene studioScene, overlayBytes ...[]byte) (image.Image, error) {
-	if img == nil || !validPictureSize(img.Bounds().Dx(), img.Bounds().Dy()) || len(overlayBytes) > 1 || scene.Preset == "" || !scene.Sticker.Enabled {
+	if len(overlayBytes) > 1 {
+		return nil, errScenePrint
+	}
+	var overlay []byte
+	if len(overlayBytes) == 1 {
+		overlay = overlayBytes[0]
+	}
+	art, err := sceneArtwork(overlay, scene)
+	if err != nil {
+		return nil, err
+	}
+	return attachSceneVersion(img, levels, scene, sceneMagic, art)
+}
+
+func attachSceneVersion(img image.Image, levels [][]int, scene studioScene, magic string, art []byte) (image.Image, error) {
+	if img == nil || !validPictureSize(img.Bounds().Dx(), img.Bounds().Dy()) || scene.Preset == "" || !scene.Sticker.Enabled {
 		return nil, errScenePrint
 	}
 	if err := validateStudioScene(scene); err != nil {
@@ -63,15 +79,7 @@ func attachScenePrint(img image.Image, levels [][]int, scene studioScene, overla
 	if err != nil || len(meta) > maxSceneSettingsBytes {
 		return nil, errScenePrint
 	}
-	var overlay []byte
-	if len(overlayBytes) == 1 {
-		overlay = overlayBytes[0]
-	}
-	art, err := sceneArtwork(overlay, scene)
-	if err != nil {
-		return nil, err
-	}
-	payload := binary.BigEndian.AppendUint16([]byte(sceneMagic), uint16(len(meta)))
+	payload := binary.BigEndian.AppendUint16([]byte(magic), uint16(len(meta)))
 	payload = binary.BigEndian.AppendUint32(payload, uint32(len(art)))
 	payload = append(payload, meta...)
 	payload = append(payload, art...)
@@ -95,6 +103,10 @@ func attachScenePrint(img image.Image, levels [][]int, scene studioScene, overla
 // Read the small header first. The cap on pixels inspected also bounds work
 // when an image contains no opaque pixels.
 func readScenePrint(img image.Image) (codedDesign, *studioScene, []byte, error) {
+	return readSceneVersion(img, sceneMagic, nil)
+}
+
+func readSceneVersion(img image.Image, magic string, auth *playableSticker) (codedDesign, *studioScene, []byte, error) {
 	b := img.Bounds()
 	frame := make([]byte, sceneHeader)
 	bit, metaLen, artLen := 0, 0, 0
@@ -105,10 +117,22 @@ func readScenePrint(img image.Image) (codedDesign, *studioScene, []byte, error) 
 		}
 		frame[bit/8] |= byte(blue>>8&1) << uint(bit%8)
 		bit++
-		if bit == len(sceneMagic)*8 && string(frame[:len(sceneMagic)]) != sceneMagic {
+		if bit == len(sceneMagic)*8 && string(frame[:len(sceneMagic)]) != magic {
+			// Never fall through from a recognized signed print to the legacy reader.
+			if string(frame[:len(sceneMagic)]) == signedSceneMagic {
+				return codedDesign{}, nil, nil, errStickerSignature
+			}
+			if string(frame[:4]) == "RYSC" {
+				return codedDesign{}, nil, nil, errScenePrint
+			}
 			return codedDesign{}, nil, nil, nil
 		}
 		if bit == sceneHeader*8 {
+			// Before allocating for a payload, parsing JSON or inspecting its
+			// artwork, authenticate the exact pixels of a signed original.
+			if magic == signedSceneMagic && auth == nil || auth != nil && !validSceneSignature(img, auth.device, auth.badgeID) {
+				return codedDesign{}, nil, nil, errStickerSignature
+			}
 			metaLen = int(binary.BigEndian.Uint16(frame[len(sceneMagic):]))
 			artLen = int(binary.BigEndian.Uint32(frame[len(sceneMagic)+2:]))
 			if metaLen == 0 || metaLen > maxSceneSettingsBytes || artLen < 0 || artLen > maxSceneArtBytes {
@@ -140,7 +164,13 @@ func readScenePrint(img image.Image) (codedDesign, *studioScene, []byte, error) 
 	if err != nil {
 		return codedDesign{}, nil, nil, errScenePrint
 	}
-	art, err := sceneArtwork(frame[sceneHeader+metaLen:len(frame)-4], envelope.Scene)
+	// Check wire bytes before the recipient's PNG encoder can change
+	// their representation. Only the worker's cleaned image goes to disk.
+	overlay := frame[sceneHeader+metaLen : len(frame)-4]
+	if auth != nil && len(auth.digest) != 0 && !bytes.Equal(sceneDigest(d, envelope.Scene, overlay), auth.digest) {
+		return codedDesign{}, nil, nil, errStickerSignature
+	}
+	art, err := sceneArtwork(overlay, envelope.Scene)
 	if err != nil {
 		return codedDesign{}, nil, nil, err
 	}
@@ -148,6 +178,11 @@ func readScenePrint(img image.Image) (codedDesign, *studioScene, []byte, error) 
 }
 
 func readSharedPrint(img image.Image) (codedDesign, bool, *studioScene, []byte, error) {
+	gift, err := openCardImage(nil, img)
+	return gift.design, gift.sticker, gift.scene, gift.art, err
+}
+
+func readLegacyPrint(img image.Image) (codedDesign, bool, *studioScene, []byte, error) {
 	visible, sticker, err := readVisibleCard(img)
 	if err != nil && !errors.Is(err, errNoCardCode) && !errors.Is(err, errSmallCardCode) {
 		return codedDesign{}, false, nil, nil, err

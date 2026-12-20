@@ -76,20 +76,12 @@ Item {
         Quickshell.execDetached(["ryoku-shell", "studio", "open", tab || "current"]);
     }
 
-    // A file attachment keeps the scene intact through chat image processing.
     property bool shareDone: false
-    function shareCard(format, linked) {
-        root.shareDone = false;
-        if (linked) {
-            root.hub.confirm({
-                title: I18n.tr("Share a playable edition?"),
-                text: I18n.tr("Ryoku will host this card, including your profile and machine specs, for 30 days. Anyone with the image can play it in Binder. Uploads require a team badge or an Ember subscription."),
-                actionText: I18n.tr("Upload and copy"),
-                destructive: false
-            }, () => homeShare.take("copy", format === "png", false, true));
+    function shareCard(format) {
+        if (format !== "png" && format !== "gif")
             return;
-        }
-        homeShare.take(format === "file" ? "copyFile" : "copy", format !== "gif");
+        root.shareDone = false;
+        homeShare.take("copy", format === "png");
     }
     Popover {
         id: shareForms
@@ -101,39 +93,25 @@ Item {
         Menu {
             id: shareFormMenu
             focus: true
-            menuWidth: homeCard.framed ? 260 : Lithic.style.size.menuWidthMin
-            items: homeCard.framed ? [
-                { label: I18n.tr("Linked PNG"), glyph: "image", format: "png", linked: true },
-                { label: I18n.tr("Linked GIF"), glyph: "gif_box", format: "gif", linked: true },
-                { divider: true },
-                { label: I18n.tr("Playable file for Binder"), glyph: "attach_file", format: "file" },
-                { label: I18n.tr("Interactive PNG"), glyph: "image", format: "png" },
-                { label: I18n.tr("GIF for chat"), glyph: "gif_box", format: "gif" }
-            ] : [
-                { label: I18n.tr("Moving card (GIF)"), glyph: "gif_box", format: "gif" },
-                { label: I18n.tr("Still card (picture)"), glyph: "image", format: "png" }
+            menuWidth: Lithic.style.size.menuWidthMin
+            items: [
+                { label: I18n.tr("Share PNG"), glyph: "image", format: "png" },
+                { label: I18n.tr("Share GIF"), glyph: "gif_box", format: "gif" }
             ]
             onTriggered: index => {
                 shareForms.close();
-                const item = shareFormMenu.items[index];
-                root.shareCard(item.format, item.linked);
+                root.shareCard(shareFormMenu.items[index].format);
             }
         }
     }
     CardShare {
         id: homeShare
         hub: root.hub
+        forceMoving: true
         onJobChanged: {
-            if (homeShare.job === "" && (homeShare.last === "copy" || homeShare.last === "copyFile")) {
+            if (homeShare.job === "" && homeShare.last === "copy") {
                 root.shareDone = homeShare.error === "";
                 shareSaid.restart();
-                if (homeShare.linked && !root.shareDone)
-                    root.hub.confirm({
-                        title: I18n.tr("Copy a playable file instead?"),
-                        text: homeShare.error,
-                        actionText: I18n.tr("Copy file"),
-                        destructive: false
-                    }, () => root.shareCard("file"));
             }
         }
     }
@@ -725,14 +703,10 @@ Item {
                     glyph: homeShare.error !== "" && shareSaid.running ? "error" : root.shareDone ? "check" : "share"
                     text: topBar.width < 530 ? "" : root.shareDone ? I18n.tr("Copied") : I18n.tr("Share")
                     accessibleName: I18n.tr("Copy your system card to share it")
-                    busy: homeShare.job === "copy" || homeShare.job === "copyFile"
+                    busy: homeShare.job === "copy"
                     onClicked: {
                         if (homeShare.job !== "")
                             return;
-                        if (!homeCard.framed && !homeShare.mayMove) {
-                            root.shareCard("gif");
-                            return;
-                        }
                         shareForms.toggle();
                     }
                 }

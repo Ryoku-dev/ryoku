@@ -50,8 +50,8 @@ Item {
                 typeRole: "body"
                 ink: Lithic.fg2
                 text: preview.interactive && preview.card?.sceneSettings?.preset === "dragon"
-                    ? I18n.tr("Drag sideways to circle the dragon or vertically to look down from above. The dragon moves and breathes on its own. Send a playable copy to keep the interaction in Binder.")
-                    : preview.interactive ? I18n.tr("Drag to explore, scroll to zoom or tap the scene. Send a playable copy to keep the interaction in Binder.")
+                    ? I18n.tr("Drag sideways to circle the dragon or vertically to look down from above. The dragon moves and breathes on its own. Share a PNG or GIF so friends can play in Binder.")
+                    : preview.interactive ? I18n.tr("Drag to explore, scroll to zoom or tap the scene. Share a PNG or GIF so friends can play in Binder.")
                     : Badge.live ? I18n.tr("This design follows your edits. Open it to change the layers, animation or finish.")
                                  : I18n.tr("Choose a picture or GIF for the portrait. Create a design to use the entire card.")
                 wrapMode: Text.Wrap

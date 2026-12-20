@@ -47,8 +47,6 @@ Dialog {
     property string imageError: ""
     // a tier the Share tab's ladder previews on the card, or -1
     property int previewTier: -1
-    // Copy and Save send the card still even when it moves: some chats refuse GIFs
-    property bool shareStill: false
 
     Component.onCompleted: {
         Changes.ensureStore("card", Qt.resolvedUrl("CardStore.qml"));
@@ -275,6 +273,7 @@ Dialog {
     }
     CardShare {
         id: share
+        forceMoving: true
         parent: root.parent
         hub: root.hub
         pageId: root.pageId
@@ -876,35 +875,18 @@ Dialog {
                         width: parent.width
                         spacing: LithicTokens.space.s3
 
-                        Flow {
-                            visible: !!liveCard.sticker
-                            spacing: LithicTokens.space.s2
+                        ShareImages {
                             width: parent.width
-                            Plaque {
-                                text: I18n.tr("Save playable card")
-                                glyph: "download"
-                                kind: "gold"
-                                busy: share.job === "portable"
-                                enabled: !share.job
-                                onClicked: share.take("portable", true)
-                            }
-                            Plaque {
-                                visible: root.hosted
-                                text: I18n.tr("Import")
-                                glyph: "file_open"
-                                kind: "line"
-                                enabled: !share.job
-                                onClicked: root.importRequested()
-                            }
+                            free: !!liveCard.sticker
+                            exporter: share
                         }
-                        Label {
-                            visible: !!liveCard.sticker
-                            width: parent.width
-                            typeRole: "body"
-                            inkRole: "fg2"
-                            wrapMode: Text.Wrap
-                            elide: Text.ElideNone
-                            text: I18n.tr("Send the .ryokucard file for offline playback. It includes your profile and machine specs. Open it in Import or Binder.")
+                        Plaque {
+                            visible: root.hosted
+                            text: I18n.tr("Import")
+                            glyph: "file_open"
+                            kind: "line"
+                            enabled: !share.job
+                            onClicked: root.importRequested()
                         }
                         Label {
                             width: parent.width
@@ -1040,55 +1022,9 @@ Dialog {
                             }
                         }
 
-                        // a moving card can go out as a GIF or as a still picture
-                        Slab {
-                            visible: !!liveCard.sticker
-                            width: parent.width
-                            LinkImagesRow {
-                                id: hosting
-                                enabled: !share.job
-                            }
-                        }
-                        Slab {
-                            visible: share.mayMove || liveCard.animates || !!liveCard.sticker
-                            width: parent.width
-                            SettingRow {
-                                width: parent.width
-                                first: true
-                                title: I18n.tr("Send as")
-                                stacked: width < 400
-                                detail: hosting.linked ? (root.shareStill ? I18n.tr("Linked PNG") : I18n.tr("Linked GIF"))
-                                    : root.shareStill ? I18n.tr("A still picture, for chats that don't take GIFs") : I18n.tr("A moving GIF that plays in chat apps")
-                                Segmented {
-                                    model: [I18n.tr("Moving"), I18n.tr("Still")]
-                                    Binding on currentIndex {
-                                        value: root.shareStill ? 1 : 0
-                                    }
-                                    accessibleName: I18n.tr("Send as")
-                                    onActivated: index => root.shareStill = index === 1
-                                }
-                            }
-                        }
-
                         Flow {
                             width: parent.width
                             spacing: LithicTokens.space.s2
-                            Plaque {
-                                kind: "gold"
-                                glyph: "content_copy"
-                                text: I18n.tr("Copy")
-                                busy: share.job === "copy"
-                                enabled: share.job === ""
-                                onClicked: share.take("copy", root.shareStill, false, hosting.linked)
-                            }
-                            Plaque {
-                                kind: "line"
-                                glyph: "image"
-                                text: I18n.tr("Save")
-                                busy: share.job === "save"
-                                enabled: share.job === ""
-                                onClicked: share.take("save", root.shareStill, false, hosting.linked)
-                            }
                             Plaque {
                                 visible: !root.hosted
                                 kind: "quiet"
@@ -1106,23 +1042,6 @@ Dialog {
                                 text: I18n.tr("Back to stock")
                                 onClicked: share.reset()
                             }
-                        }
-                        Label {
-                            width: parent.width
-                            visible: share.message.length > 0 || share.error.length > 0
-                            text: share.error.length > 0 ? share.error : share.message
-                            typeRole: "detail"
-                            ink: share.error.length > 0 ? Lithic.jasper : Lithic.fg2
-                            wrapMode: Text.Wrap
-                            elide: Text.ElideNone
-                        }
-                        Plaque {
-                            visible: share.error.length > 0 && share.linked === hosting.linked
-                            kind: "quiet"
-                            small: true
-                            glyph: "refresh"
-                            text: I18n.tr("Retry")
-                            onClicked: share.retry()
                         }
                         Label {
                             width: parent.width

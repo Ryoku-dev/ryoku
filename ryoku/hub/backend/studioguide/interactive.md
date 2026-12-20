@@ -143,50 +143,49 @@ Local emblem artwork stays private. A print cannot issue a badge.
 
 ### Share through chat
 
-On Home, choose **Share → Linked PNG** or **Linked GIF** and confirm.
-In Studio, choose **Share → Link images**, then copy or save the linked
-PNG or GIF. Keep the whole front sticker readable. The other person can
-paste the image into Binder. Even a single GIF frame can open the scene.
-Playback uses the design's original sticker position.
+In Studio or on Home, open **Share**. Pick **Share PNG** for a still in
+chat or **Share GIF** for a loop. Copy or save either image. On Free
+canvas both carry the playable card, profile, hardware specs and device
+identity. They work without a subscription or an upload.
 
+Ask a friend to copy the image and choose **Paste a card** in Binder.
+They can also open the original image with **Open a card**. A built-in
+scene such as Moonfang can play even from one copied GIF frame. Keep the
+Ryoku sticker upright, clear and complete. It appears on the shared image
+even if you put it on the back of the card in Studio. Playback uses your
+chosen placement. Drag to orbit or use the arrow keys. Moonfang looks
+around on its own. Other scenes also support wheel zoom and Space.
+Controls stay local. The grid uses posters. Reduced motion pauses automatic
+animation and software graphics may display a still.
+
+For your own artwork, send the original PNG or GIF as a file attachment.
+A chat preview may discard pixels or data the card needs. If Binder asks
+for the original, download it from the chat and open that file. Some
+layers travel as a flattened image or animation. The editable project and
+its code stay on your machine.
+
+The sticker carries a device signature over the card and playback settings.
+Binder only interprets Ryoku card formats. It never opens a URL from the
+sticker. A copied sticker can appear on a different picture, so a readable
+sticker alone cannot verify its surroundings, issue a badge or establish that
+a person owns an account. Use the original for team pin verification.
+
+### Advanced options
+
+For custom artwork that needs to survive a chat conversion, choose
+**Advanced → Hosted PNG** or **Hosted GIF** and confirm the upload.
 Hosting needs an active team badge **or** a paid Ember subscription on
 a linked device. Anyone with the image can retrieve this edition, including
 its card ID, profile, hardware and visible art, for 30 days. A device can
-host up to 12 editions at once. Each linked export creates a new edition.
-Resend a saved image to reuse it. Once imported, the card plays offline.
-An old picture without a link cannot retrieve a scene.
+host up to 12 editions at once. Each hosted export creates a new edition.
+Resend the saved image to reuse it. Once imported, the card plays offline.
 
-### Send a file without hosting
+**Advanced** also keeps the original .ryokucard format and an identity-only
+legacy sticker. Older Ryoku cards still open in current Binder. Update
+both machines for new stickers. For a Ryoku 2.0.6 reader, render a still
+with `ryoku-hub studio render ID still.png --front`. Ryoku 2.0.5 requires
+a Classic card.
 
-On Home, choose **Share → Playable file for Binder**. In Studio, choose
-**Share → Copy playable file** or **Save playable card**. Paste the file
-into chat as an attachment. If the chat cannot paste files, attach the
-saved .ryokucard. You can also send the original **Interactive PNG**.
-Both contain the same personal card ID, profile and hardware information
-even when no code is visible. Send as an original file. In the other
-person's binder, use **Open a card** or paste the unchanged PNG. Open its
-detail view to play. A newly pasted scene opens immediately, even if
-the friend also has a signed online card. Drag to orbit or focus the scene
-and use the arrow keys. Moonfang has a fixed camera distance and moves
-on its own. Other scenes also support wheel zoom and Space to interact.
-Flip to inspect the system sticker. Changes made
-by a visitor stay local. A grid uses posters. Reduced motion stops automatic
-animation. Software graphics may use a still.
-
-If a friend sees “That card could not be read”, check their Ryoku version.
-
-* **Ryoku 2.0.6** can collect a full-size still. In **Share**, turn on
-  **Include front code** and send the **Interactive PNG**. A code on the
-  back alone is invisible to this reader.
-* **Ryoku 2.0.5** needs a Classic card. Its binder cannot read stickers.
-* **For interaction**, update to a build with playable cards and paste the
-  original PNG again. The code can stay on the back.
-
-A visible sticker may preserve the card identity through resizing. An unlinked GIF,
-screenshot or compressed preview can show the right art but have no scene.
-If Binder reports a still picture, download the .ryokucard attachment and
-choose **Open a card**. A renderer warning means the file has a scene but
-the current graphics setup can only display the preview.
 A binder stores up to 12 editions under one card per friend. **Refresh**
 checks their online card. To receive a new direct edition, open its original file.
 When the print signature verifies, the grid shows its framed poster and
@@ -209,7 +208,4 @@ areas cropped out of the rendered card. Check those first. The receiver
 chooses **Import → Open project**. Imports never change the worn design.
 The archive limit is 32 MiB. Projects with custom QML stay on your PC.
 
-Use a GIF to show a layered animation in chat. A playable file preserves
-supported scenes and interactions. Some layers are flattened into a
-picture for Binder. Use the editable project to preserve individual layers,
-rigs and motion tracks.
+Use the editable project to preserve individual layers, rigs and motion tracks.
