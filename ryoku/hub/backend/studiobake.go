@@ -26,6 +26,8 @@ import (
 	"strings"
 	"sync"
 	"time"
+
+	"golang.org/x/sys/unix"
 )
 
 var studioPlaneSizes = map[string][2]int{
@@ -73,11 +75,11 @@ type studioBakePlane struct {
 }
 type studioBakeResult struct {
 	OK       bool                       `json:"ok"`
-	Pack     string                     `json:"pack"`
-	Bytes    int64                      `json:"bytes"`
-	Stored   int64                      `json:"stored"`
-	Limit    int64                      `json:"limit"`
-	Planes   map[string]studioBakePlane `json:"planes"`
+	Pack     string                     `json:"pack,omitzero"`
+	Bytes    int64                      `json:"bytes,omitzero"`
+	Stored   int64                      `json:"stored,omitzero"`
+	Limit    int64                      `json:"limit,omitzero"`
+	Planes   map[string]studioBakePlane `json:"planes,omitzero"`
 	Heaviest string                     `json:"heaviest,omitempty"`
 	Error    string                     `json:"error"`
 }
@@ -144,13 +146,8 @@ func studioReadBakeRequest(dir string, loop float64) (studioBakeRequest, error) 
 	return req, nil
 }
 
-func studioBake(id string) (studioBakeResult, error) {
+func studioBakeFrames(ctx context.Context, dir, framesDir, base string, p studioProject) (studioBakeResult, error) {
 	result := studioBakeResult{Limit: submissionStoredLimit, Planes: map[string]studioBakePlane{}}
-	p, dir, err := studioLoad(id)
-	if err != nil {
-		return result, err
-	}
-	framesDir := filepath.Join(dir, "frames")
 	req, err := studioReadBakeRequest(framesDir, p.Loop)
 	if err != nil {
 		return result, err
@@ -252,6 +249,21 @@ func studioBake(id string) (studioBakeResult, error) {
 	if d.bytes > designZipLimit || submissionStoredPrecheck(d) != nil {
 		studioTooHeavy(&result, heaviest)
 		return result, nil
+	}
+	lock, err := studioLock(dir)
+	if err != nil {
+		return result, err
+	}
+	defer lock.Close()
+	disk, err := studioMD5(dir)
+	if err != nil {
+		return result, err
+	}
+	if disk != base {
+		return studioBakeResult{Error: "changed"}, nil
+	}
+	if err = ctx.Err(); err != nil {
+		return result, err
 	}
 	if err = studioInstallPack(d); err != nil {
 		return result, err
@@ -470,8 +482,10 @@ func studioInstallPack(d designPack) error {
 			return err
 		}
 	}
-	if err = studioDiscard(d.root); err != nil {
-		return err
+	// A cancellation must leave either the old pack or the complete new one.
+	err = unix.Renameat2(unix.AT_FDCWD, tmp, unix.AT_FDCWD, d.root, unix.RENAME_EXCHANGE)
+	if os.IsNotExist(err) {
+		return os.Rename(tmp, d.root)
 	}
-	return os.Rename(tmp, d.root)
+	return err
 }

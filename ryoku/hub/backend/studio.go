@@ -867,18 +867,6 @@ func studioDelete(id string) error {
 	return studioDiscard(dir)
 }
 
-func studioFrames(id string) (string, error) {
-	dir, err := studioDir(id)
-	if err != nil {
-		return "", err
-	}
-	frames := filepath.Join(dir, "frames")
-	if err = studioDiscard(frames); err != nil {
-		return "", err
-	}
-	return frames, os.Mkdir(frames, 0o700)
-}
-
 var errStudioNotPicture = errors.New("Pick a picture or a GIF")
 
 // studioImport passes the file through the media sandbox once, then works only on the sandbox's

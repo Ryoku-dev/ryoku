@@ -26,6 +26,7 @@ type studioRenderJob struct {
 	Out     string  `json:"out,omitempty"`
 	Plane   string  `json:"plane,omitempty"`
 	At      float64 `json:"at"`
+	Frames  string  `json:"frames,omitempty"`
 	Answer  string  `json:"answer"`
 }
 
@@ -83,6 +84,10 @@ func studioRender(job studioRenderJob, answer any) error {
 }
 
 func runRenderer(job studioRenderJob, answer any, timeout time.Duration) error {
+	return runRendererContext(context.Background(), job, answer, timeout)
+}
+
+func runRendererContext(parentCtx context.Context, job studioRenderJob, answer any, timeout time.Duration) error {
 	app, err := studioAppDir()
 	if err != nil {
 		return err
@@ -112,7 +117,7 @@ func runRenderer(job studioRenderJob, answer any, timeout time.Duration) error {
 	if err != nil {
 		return err
 	}
-	ctx, cancel := context.WithTimeout(context.Background(), timeout)
+	ctx, cancel := context.WithTimeout(parentCtx, timeout)
 	defer cancel()
 	cmd := exec.CommandContext(ctx, "qs", "-p", filepath.Join(app, "render.qml"))
 	cmd.WaitDelay = time.Second
@@ -133,6 +138,9 @@ func runRenderer(job studioRenderJob, answer any, timeout time.Duration) error {
 	var log bytes.Buffer
 	cmd.Stdout, cmd.Stderr = &log, &log
 	runErr := cmd.Run()
+	if parentCtx.Err() != nil {
+		return parentCtx.Err()
+	}
 	got, err := readBoundedFile(job.Answer, 1<<20)
 	if err != nil {
 		if errors.Is(runErr, exec.ErrNotFound) {
@@ -223,11 +231,4 @@ func studioExport(id, out, plane string, at float64, front, linked bool) (any, e
 		result["problems"] = answer.Problems
 	}
 	return result, nil
-}
-
-// studioPack draws and bakes a project into the design pack a submission sends
-func studioPack(id string) (studioBakeResult, error) {
-	var r studioBakeResult
-	err := studioRender(studioRenderJob{Action: "bake", Project: id}, &r)
-	return r, err
 }

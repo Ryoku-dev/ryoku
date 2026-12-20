@@ -136,6 +136,7 @@ Scope {
         }
         Editor.Baker {
             id: baker
+            preparedFrames: root.job.frames || ""
             project: project
             canvas: stage
             onDone: result => root.answer(result)

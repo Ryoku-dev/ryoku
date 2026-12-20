@@ -23,6 +23,8 @@ Item {
     property int frame: 0
     property int drawn: 0
     property int total: 1
+    // A headless pack holds its own lease and finishes encoding in Go.
+    property string preparedFrames: ""
     property string framesDir: ""
     property string projectId: ""
     property bool wasPlaying: false
@@ -61,6 +63,10 @@ Item {
                 root.stop(I18n.tr("Your changes could not be saved, so the design was not baked. Try again."));
                 return;
             }
+            if (root.preparedFrames !== "") {
+                root.drawFrames(root.preparedFrames);
+                return;
+            }
             Changes.run(["ryoku-hub", "studio", "frames", root.projectId], function (ok, out, err) {
                 var dir = "";
                 try {
@@ -72,22 +78,26 @@ Item {
                     root.stop(root.explain(I18n.tr("A folder for the frames could not be made. Check the free space and try again."), out, err));
                     return;
                 }
-                root.framesDir = dir;
-                if (root.plan.length === 0) {
-                    root.thumb();
-                    return;
-                }
-                Changes.run(["mkdir", "-p", "--"].concat(root.plan.map(p => dir + "/" + p.name)), function (ok, out, err) {
-                    if (!ok) {
-                        root.stop(root.explain(I18n.tr("A folder for the frames could not be made. Check the free space and try again."), out, err));
-                        return;
-                    }
-                    root.planeIndex = 0;
-                    root.frame = 0;
-                    root.pose();
-                }, { timeout: 10000 });
+                root.drawFrames(dir);
             }, { timeout: 30000 });
         });
+    }
+
+    function drawFrames(dir) {
+        root.framesDir = dir;
+        if (root.plan.length === 0) {
+            root.thumb();
+            return;
+        }
+        Changes.run(["mkdir", "-p", "--"].concat(root.plan.map(p => dir + "/" + p.name)), function (ok, out, err) {
+            if (!ok) {
+                root.stop(root.explain(I18n.tr("A folder for the frames could not be made. Check the free space and try again."), out, err));
+                return;
+            }
+            root.planeIndex = 0;
+            root.frame = 0;
+            root.pose();
+        }, { timeout: 10000 });
     }
 
     function pose() {
@@ -202,6 +212,11 @@ Item {
     }
 
     function pack() {
+        if (root.preparedFrames !== "") {
+            root.restore();
+            root.done({ ok: true });
+            return;
+        }
         Changes.run(["ryoku-hub", "studio", "bake", root.projectId], function (ok, out, err) {
             var res = null;
             try {

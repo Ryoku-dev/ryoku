@@ -84,7 +84,8 @@ QtObject {
     // saved yet stays, and is saved over it
     property FileView watcher: FileView {
         path: root.dir === "" ? "" : root.dir + "/project.json"
-        watchChanges: true
+        // A render uses one project revision from its first frame to its last.
+        watchChanges: !Quickshell.env("RYOKU_STUDIO_JOB")
         printErrors: false
         onFileChanged: {
             reload();
