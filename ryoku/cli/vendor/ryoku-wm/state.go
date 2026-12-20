@@ -165,7 +165,7 @@ type OutputLayout struct {
 	Transform int     `json:"transform,omitempty"`
 	VRR       bool    `json:"vrr,omitempty"`
 	// Mirror is another output's name to clone this one onto, governed by
-	// CapOutputMirror. ColorMode ("srgb"|"wide"|"hdr") and SdrBrightness are the
+	// CapOutputMirror. ColorMode ("srgb"|"edid"|"wide"|"hdr") and SdrBrightness are the
 	// colour pipeline, governed by CapOutputHdr. A provider without the behaviour
 	// reports the field unhonored rather than dropping it silently, so a profile
 	// carried across a compositor switch says what it could not keep.

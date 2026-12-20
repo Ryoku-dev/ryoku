@@ -64,7 +64,7 @@ func outputsUnhonored(layout []wm.OutputLayout) []wm.Unhonored {
 			out = append(out, wm.Unhonored{Key: "output." + o.Name + ".mirror", Reason: "Umbriel has no output mirroring control."})
 		}
 		switch o.ColorMode {
-		case "", "srgb", "wide", "hdr":
+		case "", "srgb", "edid", "wide", "hdr":
 		default:
 			out = append(out, wm.Unhonored{Key: "output." + o.Name + ".colorMode", Reason: "Umbriel cannot express this colour mode."})
 		}
@@ -110,7 +110,7 @@ func monitorsToml(layout []wm.OutputLayout) []byte {
 		switch o.ColorMode {
 		case "hdr":
 			b.WriteString("hdr = \"on\"\n")
-		case "wide":
+		case "edid", "wide":
 			b.WriteString("sdr_gamut = \"native\"\n")
 		case "srgb":
 			b.WriteString("sdr_gamut = \"srgb\"\n")

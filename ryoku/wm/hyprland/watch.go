@@ -427,6 +427,8 @@ func hyprColorMode(preset string) string {
 		return "hdr"
 	case "", "srgb", "auto":
 		return "srgb"
+	case "edid":
+		return "edid"
 	}
 	return "wide"
 }

@@ -996,8 +996,8 @@ Item {
 
                             Segmented {
                                 id: colourSeg
-                                readonly property var keys: ["srgb", "wide", "hdr"]
-                                model: [I18n.tr("Standard"), I18n.tr("Wide"), I18n.tr("HDR")]
+                                readonly property var keys: ["srgb", "edid", "wide", "hdr"]
+                                model: [I18n.tr("Standard"), I18n.tr("Accurate"), I18n.tr("Wide"), I18n.tr("HDR")]
                                 currentIndex: { page.tick; return page.sel ? Math.max(0, colourSeg.keys.indexOf(page.sel.colorMode)) : 0; }
                                 accessibleName: I18n.tr("Colour")
                                 onActivated: index => {
