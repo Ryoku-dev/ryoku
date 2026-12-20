@@ -264,8 +264,12 @@ ShellRoot {
         studio.go("adjust");
         const originalWidth = studio.width;
         studio.width = 960;
-        const look = control(studio, "Look", "select");
-        check(look.x >= 0 && look.width <= look.parent.width, "picture controls fit a scaled laptop");
+        for (const [label, prop] of [["Look", "select"], ["Frame", "select"], ["Zoom", "from"]]) {
+            const choice = control(studio, label, prop);
+            const row = find(studio, it => it.visible && it instanceof SettingRow && it.title === label);
+            const start = choice.mapToItem(row, 0, 0).x;
+            check(row && start >= 0 && start + choice.width <= row.width + 1, label + " fits the picture panel at laptop width");
+        }
         Badge.live = { id:"0123456789ab", dir:Quickshell.env("HOME") };
         const classic = find(studio, it => it.visible && it instanceof About.TradingCard);
         check(editor.covered && classic && !classic.wearsLive && !classic.design, "a worn design cannot hide the picture being adjusted");

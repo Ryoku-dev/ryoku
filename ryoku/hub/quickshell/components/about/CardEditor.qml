@@ -663,7 +663,7 @@ Dialog {
                                 stacked: width < lookChoice.implicitWidth + 200
                                 Segmented {
                                     id: lookChoice
-                                    width: lookRow.stacked ? parent.width : implicitWidth
+                                    width: lookRow.stacked ? lookRow.width : implicitWidth
                                     model: [I18n.tr("Photo"), page.width < 400 ? I18n.tr("Mono") : I18n.tr("Black & white"), I18n.tr("Dots")]
                                     Binding on currentIndex {
                                         value: root.style === "photo" ? 0 : root.style === "mono" ? 1 : 2
@@ -680,7 +680,7 @@ Dialog {
                                 stacked: width < fitChoice.implicitWidth + 200
                                 Segmented {
                                     id: fitChoice
-                                    width: fitRow.stacked ? parent.width : implicitWidth
+                                    width: fitRow.stacked ? fitRow.width : implicitWidth
                                     model: [I18n.tr("Fill"), page.width < 400 ? I18n.tr("Fit") : I18n.tr("Whole picture")]
                                     Binding on currentIndex {
                                         value: root.hero.fit === true ? 1 : 0
@@ -714,7 +714,7 @@ Dialog {
                                         root.setHero(p, tune.modelData.label);
                                     }
                                     Slider {
-                                        width: tune.stacked ? parent.width : 200
+                                        width: tune.stacked ? tune.width : 200
                                         from: tune.modelData.from
                                         to: tune.modelData.to
                                         value: tune.current
