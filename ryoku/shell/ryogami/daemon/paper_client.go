@@ -8,6 +8,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"strings"
 	"sync"
 	"sync/atomic"
 	"syscall"
@@ -108,6 +109,12 @@ func (pc *paperClient) binary() string {
 
 func (pc *paperClient) apply(req paperApplyRequest) error {
 	_, err := pc.exchange("paper.apply", req, true)
+	// A partial repaint must keep the current global policy. Replacing
+	// everything here would stop wallpapers on the other monitors.
+	if err != nil && !req.ReplaceAll && req.Policy != nil && strings.HasPrefix(err.Error(), "paper apply_rejected:") && strings.Contains(err.Error(), "policy requires replace_all") {
+		req.Policy = nil
+		_, err = pc.exchange("paper.apply", req, true)
+	}
 	pc.workersChanged()
 	return err
 }

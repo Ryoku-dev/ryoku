@@ -7,10 +7,38 @@ import (
 	"net"
 	"os"
 	"path/filepath"
+	"reflect"
 	"strings"
 	"testing"
 	"time"
+
+	wm "ryoku-wm"
 )
+
+func TestWePolicyChangePreservesOtherDisplays(t *testing.T) {
+	prev := outputs.list()
+	t.Cleanup(func() { outputs.set(prev) })
+	outputs.set([]wm.Output{{Name: "DP-1"}, {Name: "DP-2"}})
+	d := &daemon{}
+	enabled := false
+	policy := &paperRendererPolicy{TransitionsEnabled: &enabled}
+	for _, tc := range []struct {
+		targets []string
+		all     bool
+	}{
+		{nil, true}, {[]string{"*"}, true}, {[]string{"DP-2", "DP-1"}, true},
+		{[]string{"DP-1"}, false}, {[]string{"DP-2", "DP-2"}, false},
+	} {
+		req := d.buildWeApply("/we/9", "fill", tc.targets, nil, nil, nil, policy)
+		if req.ReplaceAll != tc.all || req.Policy != policy {
+			t.Errorf("%v: replace_all=%v, policy=%v", tc.targets, req.ReplaceAll, req.Policy)
+		}
+	}
+	outputs.set(nil)
+	if d.buildWeApply("/we/9", "fill", []string{"DP-1"}, nil, nil, nil, policy).ReplaceAll {
+		t.Fatal("unknown display list must not clear other outputs")
+	}
+}
 
 func TestBuildWeApplyManifest(t *testing.T) {
 	d := &daemon{}
@@ -124,6 +152,11 @@ func TestPaperRuntimeIsPrivate(t *testing.T) {
 
 func fakePaper(t *testing.T) {
 	t.Helper()
+	servePaper(t, func(paperRequest) string { return `"result":{}` })
+}
+
+func servePaper(t *testing.T, response func(paperRequest) string) {
+	t.Helper()
 	sock := filepath.Join(t.TempDir(), "paper.sock")
 	t.Setenv("SKWD_PAPER_V2_SOCKET", sock)
 	ln, err := net.Listen("unix", sock)
@@ -139,11 +172,38 @@ func fakePaper(t *testing.T) {
 			}
 			var req paperRequest
 			if line, err := bufio.NewReader(conn).ReadBytes('\n'); err == nil && json.Unmarshal(line, &req) == nil {
-				_, _ = fmt.Fprintf(conn, "{\"id\":%d,\"result\":{}}\n", req.ID)
+				_, _ = fmt.Fprintf(conn, "{\"id\":%d,%s}\n", req.ID, response(req))
 			}
 			_ = conn.Close()
 		}
 	}()
+}
+
+func TestPartialPolicyRejectionKeepsOtherWallpapers(t *testing.T) {
+	applies := make(chan map[string]any, 2)
+	servePaper(t, func(req paperRequest) string {
+		params := req.Params.(map[string]any)
+		applies <- params
+		if params["policy"] != nil {
+			return `"error":{"code":"apply_rejected","message":"changing renderer policy requires replace_all"}`
+		}
+		return `"result":{}`
+	})
+	req := paperApplyRequest{
+		Assignments: []paperAssignment{newWeAssignment("/we/9", "fit", []string{"DP-1"}, true, 40, nil)},
+		Policy:      map[string]any{"transitions_enabled": false},
+	}
+	if err := newPaperClient(nil).apply(req); err != nil {
+		t.Fatal(err)
+	}
+	if len(applies) != 2 {
+		t.Fatalf("got %d requests, want a retry", len(applies))
+	}
+	first, second := <-applies, <-applies
+	delete(first, "policy")
+	if second["replace_all"] != nil || !reflect.DeepEqual(first, second) {
+		t.Fatalf("partial retry changed assignments: %v", second)
+	}
 }
 
 // A Workshop switch reveals the item's still with the picked shader, then

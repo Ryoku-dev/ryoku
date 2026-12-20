@@ -56,7 +56,19 @@ func (d *daemon) buildWeApply(itemDir, fill string, outputs []string, mute map[s
 			assignments = append(assignments, newWeAssignment(itemDir, fill, []string{out}, m, vol, props))
 		}
 	}
-	return paperApplyRequest{Assignments: assignments, Policy: policy}
+	// Paper only accepts a new renderer policy with a complete manifest.
+	all := len(outputs) == 0 || contains(outputs, "*")
+	if !all && policy != nil {
+		connected := connectedOutputNames()
+		all = len(connected) > 0
+		for _, name := range connected {
+			if !contains(outputs, name) {
+				all = false
+				break
+			}
+		}
+	}
+	return paperApplyRequest{Assignments: assignments, Policy: policy, ReplaceAll: all && policy != nil}
 }
 
 func (d *daemon) applyWE(weID string, outputs []string, mute map[string]bool, volume map[string]int) error {
