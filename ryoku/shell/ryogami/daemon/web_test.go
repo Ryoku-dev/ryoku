@@ -577,21 +577,38 @@ func TestWebPausedPropertyEditBrieflyResumesHelper(t *testing.T) {
 	}
 	waitStopped()
 
+	waitLog := func(want string) {
+		t.Helper()
+		deadline := time.Now().Add(2 * time.Second)
+		for {
+			b, _ := os.ReadFile(logPath)
+			if strings.Contains(string(b), want) {
+				return
+			}
+			if time.Now().After(deadline) {
+				t.Fatalf("paused helper did not process %q; log:\n%s", want, b)
+			}
+			time.Sleep(20 * time.Millisecond)
+		}
+	}
 	props2 := `{"properties":{"a":{"value":2}},"general":{}}`
 	if _, _, err := m.Show("42", "/tmp/item", "index.html", []string{"DP-1"}, props2, "Cover"); err != nil {
 		t.Fatalf("paused property update: %v", err)
 	}
-	deadline := time.Now().Add(2 * time.Second)
-	for {
-		b, _ := os.ReadFile(logPath)
-		if strings.Contains(string(b), "PDP-1\t"+props2) {
-			break
-		}
-		if time.Now().After(deadline) {
-			t.Fatalf("paused helper did not process property update; log:\n%s", b)
-		}
-		time.Sleep(20 * time.Millisecond)
+	waitLog("PDP-1\t" + props2)
+	waitStopped()
+
+	if _, _, err := m.ShowWithAudio("42", "/tmp/item", "index.html", []string{"DP-1"}, props2, "Cover",
+		map[string]bool{"DP-1": true}, map[string]int{"DP-1": 25}); err != nil {
+		t.Fatalf("paused audio update: %v", err)
 	}
+	waitLog("SDP-1\t1\t25")
+	waitStopped()
+
+	unmute := false
+	volume := 60
+	m.SetAudio(&unmute, &volume, []string{"DP-1"})
+	waitLog("SDP-1\t0\t60")
 	waitStopped()
 }
 

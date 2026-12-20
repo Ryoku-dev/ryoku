@@ -376,9 +376,9 @@ func (m *webManager) armPausedLoadLocked(h *webHelper, outputs []string) {
 	m.signalHelperLocked(h, syscall.SIGCONT)
 }
 
-// armPausedPropertyLocked briefly resumes a stopped helper so property edits
-// reach the loaded document and repaint before it freezes again.
-func (m *webManager) armPausedPropertyLocked(h *webHelper) {
+// armPausedUpdateLocked briefly resumes a stopped helper so property or audio
+// edits reach the loaded document before it freezes again.
+func (m *webManager) armPausedUpdateLocked(h *webHelper) {
 	if !m.paused || h == nil {
 		return
 	}
@@ -688,18 +688,18 @@ func (m *webManager) show(weID, itemDir, entry string, outputs []string, propsJS
 	}
 	if m.paused {
 		var loading []string
-		needProps := false
+		needUpdate := false
 		for _, change := range changes {
 			if change.viewChanged {
 				loading = append(loading, change.output)
-			} else if change.propsChanged {
-				needProps = true
+			} else if change.propsChanged || change.audioChanged {
+				needUpdate = true
 			}
 		}
 		if len(loading) > 0 {
 			m.armPausedLoadLocked(m.helper, loading)
-		} else if needProps {
-			m.armPausedPropertyLocked(m.helper)
+		} else if needUpdate {
+			m.armPausedUpdateLocked(m.helper)
 		}
 	}
 	for _, change := range changes {
@@ -758,6 +758,9 @@ func (m *webManager) SetAudio(mute *bool, volume *int, outputs []string) {
 	}
 	if len(changed) == 0 || m.helper == nil {
 		return
+	}
+	if m.paused {
+		m.armPausedUpdateLocked(m.helper)
 	}
 	for _, output := range changed {
 		slot := m.slots[output]
