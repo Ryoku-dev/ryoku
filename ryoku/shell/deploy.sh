@@ -734,6 +734,21 @@ piece_end
 install -m755 "$here/ryogami/daemon/ryogami" "$bindir/ryogami"
 say "installed $bindir/ryogami"
 
+# Build ryogami-web, the WebKitGTK layer-shell host for Wallpaper Engine web
+# wallpapers. Needs GTK3, WebKitGTK and gtk-layer-shell development files
+# (build-time only); skip cleanly when absent so a plain config deploy still
+# works (web wallpapers keep their still frame).
+piece web "ryogami-web, the web wallpaper host"
+if command -v cc >/dev/null 2>&1 && command -v pkg-config >/dev/null 2>&1 &&
+   pkg-config --exists gtk+-3.0 webkit2gtk-4.1 gtk-layer-shell-0 2>/dev/null &&
+   "$here/ryogami/web/build.sh" "$bindir/ryogami-web"; then
+  say "installed $bindir/ryogami-web"
+  piece_end
+else
+  say "skipped ryogami-web (GTK3/WebKitGTK/gtk-layer-shell dev libs absent; web wallpapers keep the still)"
+  piece_end skipped
+fi
+
 # The daemon finds the picker entry from the session's XDG data home at runtime.
 datadir="${XDG_DATA_HOME:-$HOME/.local/share}"
 install -Dm644 "$here/ryogami/picker/shell.qml" "$datadir/ryogami/shell.qml"
