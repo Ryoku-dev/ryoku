@@ -24,6 +24,12 @@ var (
 	upgradeRyoportRelease = func(ctx context.Context) (apprelease.Status, error) {
 		return apprelease.Ryoport.OnLine(apprelease.CurrentLine()).Upgrade(ctx)
 	}
+	checkHikariRelease = func(ctx context.Context) (apprelease.Status, error) {
+		return apprelease.Hikari.OnLine(apprelease.CurrentLine()).Check(ctx)
+	}
+	upgradeHikariRelease = func(ctx context.Context) (apprelease.Status, error) {
+		return apprelease.Hikari.OnLine(apprelease.CurrentLine()).Upgrade(ctx)
+	}
 )
 
 type independentReleaseApp struct {
@@ -32,10 +38,11 @@ type independentReleaseApp struct {
 	upgrade func(context.Context) (apprelease.Status, error)
 }
 
-func independentReleaseApps() [2]independentReleaseApp {
-	return [2]independentReleaseApp{
+func independentReleaseApps() [3]independentReleaseApp {
+	return [3]independentReleaseApp{
 		{apprelease.Ryotunes, checkRyotunesRelease, upgradeRyotunesRelease},
 		{apprelease.Ryoport, checkRyoportRelease, upgradeRyoportRelease},
+		{apprelease.Hikari, checkHikariRelease, upgradeHikariRelease},
 	}
 }
 

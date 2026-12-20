@@ -41,7 +41,7 @@ reject() {
     "$@" >"$work/stdout" 2>"$work/stderr" || status=$?
     if (( status != 1 )); then cat "$work/stderr"; echo "expected rejection, got $status"; exit 1; fi
 }
-for app in ryotunes ryoport ryomanager ryoni; do
+for app in ryotunes ryoport ryomanager ryoni hikari; do
     export RYOKU_APP="$app" RYOKU_CHANNEL=testing
     epoch=''
     prefix=''

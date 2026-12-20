@@ -667,6 +667,7 @@ func TestAppReleaseContracts(t *testing.T) {
 	}{
 		{Ryotunes, "v1.0.5", "ryotunes-1.0.5-1-x86_64.pkg.tar.zst", "1:1.0.5-1"},
 		{Ryoport, "v1.2.3", "ryoport-1.2.3-1-x86_64.pkg.tar.zst", "1.2.3-1"},
+		{Hikari, "v0.3.0", "hikari-0.3.0-1-x86_64.pkg.tar.zst", "0.3.0-1"},
 	} {
 		name, version, err := resolveAsset(test.app, test.tag, []asset{{Name: test.asset}})
 		if err != nil {

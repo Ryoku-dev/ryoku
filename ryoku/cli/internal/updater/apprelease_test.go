@@ -12,9 +12,11 @@ func TestNativePackageManagersSkipStandaloneAppLanes(t *testing.T) {
 		t.Run(manager, func(t *testing.T) {
 			oldTunesCheck, oldTunesUpgrade := checkRyotunesRelease, upgradeRyotunesRelease
 			oldPortCheck, oldPortUpgrade := checkRyoportRelease, upgradeRyoportRelease
+			oldHikariCheck, oldHikariUpgrade := checkHikariRelease, upgradeHikariRelease
 			t.Cleanup(func() {
 				checkRyotunesRelease, upgradeRyotunesRelease = oldTunesCheck, oldTunesUpgrade
 				checkRyoportRelease, upgradeRyoportRelease = oldPortCheck, oldPortUpgrade
+				checkHikariRelease, upgradeHikariRelease = oldHikariCheck, oldHikariUpgrade
 			})
 			t.Setenv("RYOKU_HOST_PKGMGR", manager)
 			unexpected := func(context.Context) (apprelease.Status, error) {
@@ -23,6 +25,7 @@ func TestNativePackageManagersSkipStandaloneAppLanes(t *testing.T) {
 			}
 			checkRyotunesRelease, upgradeRyotunesRelease = unexpected, unexpected
 			checkRyoportRelease, upgradeRyoportRelease = unexpected, unexpected
+			checkHikariRelease, upgradeHikariRelease = unexpected, unexpected
 
 			upgradeIndependentApps()
 			report := statusReport{}
@@ -47,8 +50,10 @@ func TestIndependentReleasesRespectSearchChoice(t *testing.T) {
 				pointLauncherAt(t, nil)
 			}
 			oldT, oldTU, oldP, oldPU := checkRyotunesRelease, upgradeRyotunesRelease, checkRyoportRelease, upgradeRyoportRelease
+			oldH, oldHU := checkHikariRelease, upgradeHikariRelease
 			t.Cleanup(func() {
 				checkRyotunesRelease, upgradeRyotunesRelease, checkRyoportRelease, upgradeRyoportRelease = oldT, oldTU, oldP, oldPU
+				checkHikariRelease, upgradeHikariRelease = oldH, oldHU
 			})
 			calls := map[string]int{}
 			action := func(id string) func(context.Context) (apprelease.Status, error) {
@@ -59,6 +64,7 @@ func TestIndependentReleasesRespectSearchChoice(t *testing.T) {
 			}
 			checkRyotunesRelease, upgradeRyotunesRelease = action("tunes check"), action("tunes upgrade")
 			checkRyoportRelease, upgradeRyoportRelease = action("port check"), action("port upgrade")
+			checkHikariRelease, upgradeHikariRelease = action("hikari check"), action("hikari upgrade")
 			var r statusReport
 			addIndependentAppUpdates(&r)
 			upgradeIndependentApps()
@@ -66,7 +72,8 @@ func TestIndependentReleasesRespectSearchChoice(t *testing.T) {
 			if hidden {
 				want = 0
 			}
-			if calls["tunes check"] != want || calls["tunes upgrade"] != want || calls["port check"] != 1 || calls["port upgrade"] != 1 || !r.Available || len(r.Updates) != want+1 || r.Updates[len(r.Updates)-1].Name != "ryoport" {
+			if calls["tunes check"] != want || calls["tunes upgrade"] != want || calls["port check"] != 1 || calls["port upgrade"] != 1 ||
+				calls["hikari check"] != 1 || calls["hikari upgrade"] != 1 || !r.Available || len(r.Updates) != want+2 || r.Updates[len(r.Updates)-1].Name != "hikari" {
 				t.Fatalf("actions %+v, report %+v", calls, r)
 			}
 		})

@@ -177,6 +177,7 @@ jobs:
               --filter '- ryotunes-*.xbps' \
               --filter '- ryoport-*.xbps' \
               --filter '- ryomanager-*.xbps' \
+              --filter '- hikari-*.xbps' \
               --filter '+ *.xbps' \
               --filter '- *' \
               --ignore-existing || true

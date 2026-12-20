@@ -72,7 +72,7 @@ func TestListOnPacmanUnstable(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if report.Schema != 1 || len(report.Apps) != 7 {
+	if report.Schema != 1 || len(report.Apps) != 8 {
 		t.Fatalf("report = %+v", report)
 	}
 	tunes := rowByID(t, report, "ryotunes")
@@ -91,6 +91,10 @@ func TestListOnPacmanUnstable(t *testing.T) {
 	if ryoni.Installed || !ryoni.Removable || ryoni.Lane != LaneAppRelease || ryoni.Channel != "prerelease" || ryoni.DesktopID != "ryoku-ryoni.desktop" {
 		t.Fatalf("ryoni = %+v", ryoni)
 	}
+	hikari := rowByID(t, report, "hikari")
+	if hikari.Installed || !hikari.Removable || hikari.Builtin || !hikari.CanTurnOff || hikari.Lane != LaneAppRelease || hikari.Channel != "prerelease" || hikari.DesktopID != "hikari.desktop" {
+		t.Fatalf("hikari = %+v", hikari)
+	}
 	if files := rowByID(t, report, "ryofiles"); files.Installed || files.Builtin || !files.Removable || files.Lane != LaneRepo || files.Name != "Ryofiles (experimental)" {
 		t.Fatalf("ryofiles = %+v", files)
 	}
@@ -108,7 +112,7 @@ func TestListOnPacmanUnstable(t *testing.T) {
 	if !store.Builtin || store.Removable || !store.Installed || store.Update || store.SizeBytes != 0 || store.Version != "1.1.0-1" {
 		t.Fatalf("ryostore = %+v", store)
 	}
-	if strings.Join(asked, ",") != "ryotunes@unstable-dev,ryoport@unstable-dev,ryoni@unstable-dev" {
+	if strings.Join(asked, ",") != "ryotunes@unstable-dev,ryoport@unstable-dev,ryoni@unstable-dev,hikari@unstable-dev" {
 		t.Fatalf("release lookups = %v", asked)
 	}
 }
@@ -174,7 +178,7 @@ func TestCatalogue(t *testing.T) {
 			t.Errorf("%s summary has an em-dash", app.ID)
 		}
 	}
-	for _, id := range []string{"ryotunes", "ryoport", "ryoni", "ryofiles", "prowl", "ryomanager", "ryostore"} {
+	for _, id := range []string{"ryotunes", "ryoport", "ryoni", "hikari", "ryofiles", "prowl", "ryomanager", "ryostore"} {
 		if _, ok := Lookup(id); !ok {
 			t.Errorf("%s missing", id)
 		}

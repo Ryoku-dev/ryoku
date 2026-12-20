@@ -40,7 +40,7 @@ Column {
             onClicked: item.host.store.changeRyoku(item.app.id, "update")
         }
         Plaque {
-            visible: item.app.installed && item.app.canTurnOff && !item.app.checkout
+            visible: item.app.installed && item.app.canTurnOff
             kind: item.off ? "tonal" : "quiet"
             small: true
             glyph: "power_settings_new"

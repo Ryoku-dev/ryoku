@@ -86,6 +86,12 @@ a security review yet, so keep backups. Ryoku builds the `ryofiles` package from
 the [Ryoku-dev fork](https://github.com/Ryoku-dev/ryofiles), unchanged;
 `release/packages/ryofiles/make-source.sh` packs a newer commit.
 
+[Hikari](https://github.com/Ryoku-dev/hikari) is the game launcher for Steam,
+Epic, GOG, Amazon, Heroic and more, plus mods. It is optional and no edition
+installs it for you: not the installer, the ISO or `ryoku-desktop`. Install it
+from **Apps → Ryoku apps**; its `hikarid` user service can be turned off and the
+app removed from the same page.
+
 The desktop package also includes two ready-to-apply rices: **Default** and
 **NOC**. Each carries its own wallpaper, preview, shell look, and Fastfetch
 style.

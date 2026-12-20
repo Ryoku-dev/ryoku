@@ -203,6 +203,7 @@ jobs:
               --filter '- ryotunes-*.rpm' \
               --filter '- ryoport-*.rpm' \
               --filter '- ryomanager-*.rpm' \
+              --filter '- hikari-*.rpm' \
               --filter '- ryoku-hyprdrive-*.rpm' \
               --filter '- *-debuginfo-*.rpm' \
               --filter '- *-debugsource-*.rpm' \

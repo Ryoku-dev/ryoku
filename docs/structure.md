@@ -48,7 +48,7 @@ truth for the live desktop.
   own `~/.config/mimeapps.list` (what "Set as default" writes), which always
   wins, and above the distro's, which no Ryoku package should fight over.
   `chromium-flags.conf` pins Chromium's keyring and Wayland backend.
-  RyoManager, Ryotunes, Ryoport and Ryoni are not under `ryoku/apps/`; each has
+  RyoManager, Ryotunes, Ryoport, Ryoni and Hikari are not under `ryoku/apps/`; each has
   its own repository and package (see [updates.md](updates.md)).
 - `hyprland/` the Hyprland config, authored in **Lua**. `hyprland.lua` is the
   entry point and `require`s each module. `keyboard.lua`, `gpu.lua`,

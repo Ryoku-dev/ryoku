@@ -1,7 +1,8 @@
 name: Refresh standalone app packages
 
-# Ryotunes, Ryoport, RyoManager and Ryoni release independently of distro tags. Keep both mutable
-# pacman channels current without rebuilding the desktop or changing snapshots.
+# Ryotunes, Ryoport, RyoManager, Ryoni and Hikari release independently of
+# distro tags. Keep both mutable pacman channels current without rebuilding
+# the desktop or changing snapshots.
 # Stable holds while main's VERSION has no tag, so apps ship with their train.
 on:
   schedule:
@@ -36,11 +37,12 @@ jobs:
           set -euo pipefail
           runs=$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/publish-repo.yml/runs?per_page=50")
           include=$(jq -c '
-            [.workflow_runs[] | select(.status | IN("pending", "queued", "waiting", "requested"))
+            "ryotunes ryoport ryomanager ryoni hikari" as $apps
+            | [.workflow_runs[] | select(.status | IN("pending", "queued", "waiting", "requested"))
               | if (.head_branch | test("^v[0-9]")) then "stable" else "testing" end] as $busy
             | [{channel: "stable", ref: "main"}, {channel: "testing", ref: "unstable-dev"}]
             | map(select(.channel as $c | $busy | index($c) | not)
-              | . + {apps: "ryotunes ryoport ryomanager ryoni"})' <<<"$runs")
+              | . + {apps: $apps})' <<<"$runs")
           echo "include=$include" >>"$GITHUB_OUTPUT"
           echo "refreshing: $include"
 

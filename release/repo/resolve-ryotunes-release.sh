@@ -13,6 +13,7 @@ case $app in
   ryoport) repo=${RYOKU_RYOPORT_REPO:-Ryoku-dev/ryoport} ;;
   ryomanager) repo=${RYOKU_RYOMANAGER_REPO:-Ryoku-dev/ryomanager} ;;
   ryoni) repo=${RYOKU_RYONI_REPO:-Ryoku-dev/ryoni}; prefix=ryoni-v ;;
+  hikari) repo=${RYOKU_HIKARI_REPO:-Ryoku-dev/hikari} ;;
   *) printf 'Unsupported standalone app %s\n' "$app" >&2; exit 1 ;;
 esac
 api=${RYOKU_GITHUB_API:-https://api.github.com}

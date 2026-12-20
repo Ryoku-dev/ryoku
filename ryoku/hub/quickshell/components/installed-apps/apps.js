@@ -148,6 +148,7 @@ function newInstallKey(app, action) {
     case "ryotunes":
     case "ryoport":
     case "ryoni":
+    case "hikari":
     case "ryofiles":
     case "ryomanager":
     case "oni-helper":
@@ -337,7 +338,9 @@ function removal(app, apps) {
 }
 
 function ryokuCommand(verb, id, checkout) {
-    if (id === "ryoport" && checkout === true)
+    // On and off are a recorded choice the root helper writes for any install,
+    // a source checkout included; only the package verbs take the checkout path.
+    if (id === "ryoport" && checkout === true && verb !== "on" && verb !== "off")
         return ["ryoku", "apps", "checkout", "--stdin-cancel", verb, id];
     return ["pkexec", "ryoku-host", "apps", "--stdin-cancel", "ryoku", verb, id];
 }

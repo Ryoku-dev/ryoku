@@ -40,14 +40,19 @@ func TestOffRyokuAppsAreNotUpdated(t *testing.T) {
 	t.Setenv("RYOKU_HOST_PKGMGR", "pacman")
 	pointLauncherAt(t, nil)
 	oldT, oldTU, oldP, oldPU := checkRyotunesRelease, upgradeRyotunesRelease, checkRyoportRelease, upgradeRyoportRelease
+	oldH, oldHU := checkHikariRelease, upgradeHikariRelease
 	t.Cleanup(func() {
 		checkRyotunesRelease, upgradeRyotunesRelease, checkRyoportRelease, upgradeRyoportRelease = oldT, oldTU, oldP, oldPU
+		checkHikariRelease, upgradeHikariRelease = oldH, oldHU
 	})
 	never := func(context.Context) (apprelease.Status, error) {
 		t.Fatal("an app turned off or removed in Settings was checked or upgraded")
 		return apprelease.Status{}, nil
 	}
 	checkRyotunesRelease, upgradeRyotunesRelease, checkRyoportRelease, upgradeRyoportRelease = never, never, never, never
+	// Hikari is on here but absent on this box: the lane reads it and moves on.
+	absent := func(context.Context) (apprelease.Status, error) { return apprelease.Status{}, nil }
+	checkHikariRelease, upgradeHikariRelease = absent, absent
 	var r statusReport
 	addIndependentAppUpdates(&r)
 	upgradeIndependentApps()
