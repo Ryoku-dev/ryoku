@@ -32,6 +32,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 5
     outputs:
+      card-studio: ${{ steps.diff.outputs.card-studio }}
       oni-helper: ${{ steps.diff.outputs.oni-helper }}
       ryomanager: ${{ steps.diff.outputs.ryomanager }}
       ryoni: ${{ steps.diff.outputs.ryoni }}
@@ -56,7 +57,7 @@ jobs:
           if [[ -z $base || $base =~ ^0+$ ]] || ! git cat-file -e "$base^{commit}" 2>/dev/null; then
             base=""
           fi
-          for app in oni-helper ryomanager ryoni ryoport ryotunes; do
+          for app in card-studio oni-helper ryomanager ryoni ryoport ryotunes; do
             run=false
             if [[ ! -d apps/$app ]]; then
               echo "apps/$app is not imported yet."
@@ -208,6 +209,38 @@ jobs:
           bash release/runtime.sh
           PATH="$PWD/out/runtime:$PATH" npm test --prefix desktop
           npm run build --prefix desktop
+
+  card-studio:
+    name: Card Studio
+    needs: changes
+    if: needs.changes.outputs.card-studio == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    defaults:
+      run:
+        working-directory: apps/card-studio
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: docs/lithic/library/go/go.mod
+          cache: false
+      - name: Check, test and build
+        run: |
+          npm ci
+          npm run check
+          npm test
+          npm run build
+      - name: Test launch and deployment
+        run: |
+          node --test release/launchers.test.mjs
+          bash ../../ryoku/shell/deploy-card-studio.test.sh
+          release/stage.sh "$RUNNER_TEMP/ryoku-card-studio"
 
   oni-helper:
     name: Oni Helper
