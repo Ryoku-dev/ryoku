@@ -414,16 +414,18 @@ with no slab:
 Customise opens **Card Studio**, the card's own app (its own window,
 `quickshell/studio/`). It opens from Settings Home › Customise, from the
 launcher as **Card Studio**, or with
-`ryoku-shell studio open [design|resources|picture|adjust|words|layout|badge|submit|share] [design id]`.
-The Customise button opens it on Design; search and the other ways in open it
-on their own section. The rail has four places: **Design** (the canvas, with
-Resources behind **Bring in from other sites**), **Your card** (Picture, Adjust,
-Words and Layout as tabs), **Badge**, and **Share** (Share and Submit). All but
-Design are the card editor (`components/about/CardEditor.qml`), which moved out
-of Settings. Everything about the reader's look and system card lives there.
-Their preview shows the card or Home's plate as they will be; the tabs are:
+`ryoku-shell studio open [create|design|resources|assistant|import|current|picture|adjust|words|layout|badge|submit|share] [design id]`.
+The launcher starts in **Create** with Playable, GIF loops and Classic examples.
+Previewing a template creates no project. Customise opens **Your card → Current**
+on the card shown at Home. **Design** holds the canvas and its layers. Compact
+windows share a panel for Add, Layers and Edit. **Assistant** previews a Ryoni
+proposal against this project before one undoable Apply. **Import** routes
+received images and .ryokucard files to Binder. A .ryokuproject instead opens
+an independent, editable design. Badge and Share keep their own destinations.
 
-- **Picture**: the stock Caracalla, the reader's own picture, chosen by eye in
+The remaining tabs of **Your card** control the classic artwork and Home.
+
+- **Classic picture** offers the stock Caracalla or a picture chosen in
   `components/ImageChooser.qml` (a folder's pictures as thumbnails with a large
   preview, and Pictures, Wallpapers, Downloads and Home to jump to), or a
   gallery figure. A badge holder's picture may move (see Moving pictures

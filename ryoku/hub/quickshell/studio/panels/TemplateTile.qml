@@ -6,6 +6,7 @@ import Ryoku.Ui.Singletons
 Column {
     id: root
     property var template: ({ id: "", name: "", moves: false, thumb: "" })
+    property bool selected: false
     signal picked()
 
     width: 208
@@ -33,8 +34,8 @@ Column {
             anchors.fill: parent
             cut: LithicTokens.cut.small
             fill: over.hovered ? Lithic.hoverPlane(Lithic.field) : Lithic.field
-            strokeColor: over.hovered ? Lithic.sel : Lithic.vein
-            strokeWidth: Lithic.style.size.hairline
+            strokeColor: root.selected ? Lithic.gold : over.hovered ? Lithic.sel : Lithic.vein
+            strokeWidth: root.selected ? 2 * Lithic.style.size.hairline : Lithic.style.size.hairline
             Image {
                 anchors.fill: parent
                 anchors.margins: LithicTokens.space.s1
@@ -68,6 +69,7 @@ Column {
     Label {
         width: root.width
         text: I18n.tr(root.template.name)
+        ink: root.selected ? Lithic.gold : Lithic.fg
         typeRole: "label"
         elide: Text.ElideRight
     }

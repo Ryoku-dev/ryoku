@@ -150,12 +150,19 @@ Item {
         return I18n.tr("This card is a picture. It changes only when they send you a new one.");
     }
 
-    function open() {
+    // Studio can ask for a paste or a file. Wait for the collection first so
+    // the list response cannot replace a card we just added.
+    property string pendingImport: ""
+    function open(action) {
+        root.pendingImport = action || "";
+        if (root.pendingImport)
+            root.inspecting = false;
         root.opened = true;
         root.forceActiveFocus();
         root.load();
     }
     function close() {
+        root.pendingImport = "";
         root.opened = false;
         arrive.stop();
         root.arrival = 1;
@@ -231,8 +238,17 @@ Item {
         if (root.job !== "")
             return;
         root.run("list", ["ryoku-hub", "cards", "list"], function (out) {
+            const action = root.pendingImport;
+            root.pendingImport = "";
             try { root.take(out); }
-            catch (e) { root.error = I18n.tr("Your binder could not be read. Close it and open it again to retry."); }
+            catch (e) {
+                root.error = I18n.tr("Your binder could not be read. Close it and open it again to retry.");
+                return;
+            }
+            if (root.opened && action === "paste")
+                root.add("");
+            else if (root.opened && action === "file")
+                chooser.open();
         });
     }
     function add(file) {

@@ -406,7 +406,7 @@ var studioLaunch = func(screenScales, start string) (func() error, error) {
 // so a running studio keeps the one it shows, anything unknown is Design.
 func studioSection(name string) string {
 	switch name {
-	case "", "design", "resources", "picture", "adjust", "words", "layout", "badge", "submit", "share":
+	case "", "create", "current", "assistant", "import", "design", "resources", "picture", "adjust", "words", "layout", "badge", "submit", "share":
 		return name
 	}
 	return "design"
@@ -439,7 +439,7 @@ func studioAwait(section string) bool {
 
 func studioStart(section string) string {
 	if section == "" {
-		return "design"
+		return "create"
 	}
 	return section
 }

@@ -31,6 +31,8 @@ Designs
   ryoku-hub studio list
   ryoku-hub studio templates
   ryoku-hub studio create [--name N] [--template T | --from-worn]
+  ryoku-hub studio export-project <id> <file.ryokuproject>     save editable layers and art, without QML
+  ryoku-hub studio import-project <file.ryokuproject>          open a new editable copy
   ryoku-hub studio load|duplicate|delete <id>
   ryoku-hub studio rename <id> <name>
   ryoku-hub studio save <id> < project.json      the whole project at once
@@ -67,6 +69,16 @@ func studioCLI(args []string, stdin io.Reader) (any, error) {
 	switch args[0] {
 	case "help", "--help", "-h":
 		return studioText(studioUsage), nil
+	case "export-project":
+		if len(rest) != 2 {
+			return usage("export-project <id> <file.ryokuproject>")
+		}
+		return studioExportProject(rest[0], rest[1])
+	case "import-project":
+		if len(rest) != 1 {
+			return usage("import-project <file.ryokuproject>")
+		}
+		return studioImportProject(rest[0])
 	case "cloud":
 		if len(rest) != 2 {
 			return usage("cloud <id> <points.ply>")

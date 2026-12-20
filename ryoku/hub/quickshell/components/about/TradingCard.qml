@@ -244,7 +244,7 @@ Item {
         loops: Animation.Infinite
         running: (!!card.portableScene && !Lithic.reduceMotion)
             || (card.classicMoving && (card.secret || card.sceneActive || card.designEffects.length > 0 || !!liveWear.item))
-        paused: running && !!card.portableScene && !card.scenePlaying
+        paused: running && (card.scenePaused || (!!card.portableScene && !card.scenePlaying))
     }
     readonly property real shimmerSeed: Math.random() * 100
     readonly property real sweepAt: card.classicMoving || card.capturing ? Shimmer.at(card.clock, card.shimmerSeed, card.capturing) : -1
@@ -362,7 +362,7 @@ Item {
         source: liveWear.active ? Qt.resolvedUrl("../../studio/editor/LiveWear.qml") : ""
         onLoaded: {
             liveWear.item.folder = Qt.binding(() => Badge.live ? Badge.live.dir : "");
-            liveWear.item.time = Qt.binding(() => card.clock % Math.max(1, liveWear.item.loop));
+            liveWear.item.time = Qt.binding(() => card.clock % Math.max(1, liveWear.item?.loop || 1));
             liveWear.item.playing = Qt.binding(() => card.classicMoving);
         }
     }

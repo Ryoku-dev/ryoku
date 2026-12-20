@@ -1,9 +1,45 @@
 # Make a playable Ryoku card
 
+## Choose a starting point
+
+Open **Card Studio → Create**. Explore an example before making a copy.
+**Create design** opens the selected example in Design. Nothing replaces
+your Home card until you choose **Use on my card**. To continue editing
+the design on Home, use **Your card → Current → Edit this design**.
+
+| Start with | What to do |
+| --- | --- |
+| A normal machine card | Pick **Classic**. Keep the portrait window, hardware and signed badge. To change the underlying portrait use **Your card → Classic picture**. |
+| A photo or a GIF | Pick **Picture or GIF**. Select the layer, then use **Size and place → Fit** to recover cropped edges or **Fill** for a full card. |
+| An animated drawing | Try **GIF loops → Dream keeper**. Select an ear or the tail in Layers. Change its pivot or motion and watch how it follows its parent. |
+| A scene | Choose **Playable**. Tap or drag the preview. Use the scroll wheel to zoom. |
+| Someone else's card | Go to **Import → Paste a card** or **Open a card**. The card opens in Binder. |
+| Editable source | Use **Import → Open project** for a .ryokuproject. This creates a new local design. |
+
+On small displays **Add**, **Layers** and **Edit** share a panel. Select
+one or more unlocked layers to try **Breathe**, **Glide**, **Breeze**
+or **Firefly**. The last one staggers successive layers. The presets
+replace motion tracks and keep SVG morphs. Use Undo to compare or restore.
+On the main canvas, **Preview** hides the tools. Escape brings them back.
+
+## Build with Ryoni
+
+Open a design, choose **Assistant** and pick a connected model. Use
+**Card** for the design, **Selection** for chosen layers, or **Ask** for
+advice. Try “Move these stars in staggered orbits and keep the fox still.”
+Switch between **Original** and **Preview**. **Apply** makes one undoable
+edit. **Discard** leaves the design alone. Saving updates Home if you
+are editing the worn design. Change projects or models to clear the chat.
+
+The chosen provider receives your prompt, recent conversation, available
+design tools and layout data, including colours and motion. Artwork,
+custom QML, filenames, saved text and hardware details stay out of the
+automatic context. Anything you type goes to the provider. Its usage
+charges can apply. Manual creation works without Ryoni or an account.
+
 ## Start with a scene
 
-Open **Card Studio → Design → Designs** and select a ready-made template.
-Each selection creates an editable copy. You can also run
+Use **Create → Playable** or run
 `ryoku-hub studio create --template garden` and open the returned ID with
 `ryoku-hub studio open ID`. Use a recent Ryoku build on both machines.
 
@@ -17,6 +53,9 @@ return to editing. **Opening shot** sets the arrival animation.
 
 | Template ID | Try this |
 | --- | --- |
+| dragon | Try Moonfang. Watch it breathe, drag to guide it and tap to wake it. |
+| tidepool | Try Moon jelly. Move through the water and tap to send a ripple through the school. |
+| fox | Open Dream keeper under GIF loops. Each part of the fox is an editable shape. |
 | pond | Orbit the bridge, tap the water and watch the fish through the ripples. |
 | garden | Try Pixel Play. Pull a branch, then release it. Change wind and atmosphere. |
 | city | Switch to night and follow the light moving down the street. |
@@ -158,3 +197,17 @@ A portable file is a snapshot. Automatic updates deliver reviewed Classic packs.
 An empty background plane can capture a still of your scene.
 Check the pack before submitting. No scene script or
 custom shader travels through review.
+
+
+### Let someone edit a copy
+
+In Design choose **Share → Save project**. A .ryokuproject contains the
+design and its referenced source pictures, including hidden layers and
+areas cropped out of the rendered card. Check those first. The receiver
+chooses **Import → Open project**. Imports never change the worn design.
+The archive limit is 32 MiB. Projects with custom QML stay on your PC.
+
+Use a GIF to show a layered animation in chat. A playable file preserves
+supported scenes and interactions. Some layers are flattened into a
+picture for Binder. Use the editable project to preserve individual layers,
+rigs and motion tracks.

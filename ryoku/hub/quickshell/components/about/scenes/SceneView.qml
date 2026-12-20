@@ -10,11 +10,12 @@ Item {
     property bool interactive: false
     property real time: -1
     property bool reducedMotion: false
-    readonly property bool ready: stage.status === Loader.Ready || (fallback
+    readonly property bool ready: (stage.status === Loader.Ready && (!illustration || !!stage.item?.drawn)) || (fallback
         && (preset === "cloud" ? !!poster.image?.complete : still.status === Image.Ready))
     readonly property var scene: stage.item
-    readonly property bool fallback: GraphicsInfo.api === GraphicsInfo.Software || stage.status === Loader.Error
-    readonly property var worlds: ["pond", "city", "garden", "aurora", "cosmos", "mesh", "cloud"]
+    readonly property bool illustration: preset === "dragon" || preset === "tidepool"
+    readonly property bool fallback: (!illustration && GraphicsInfo.api === GraphicsInfo.Software) || stage.status === Loader.Error
+    readonly property var worlds: ["pond", "city", "garden", "aurora", "cosmos", "mesh", "cloud", "dragon", "tidepool"]
     readonly property string preset: worlds.includes(settings?.preset) ? settings.preset : "pond"
     readonly property string cloud: preset === "cloud" ? settings?.cloud || "" : ""
     readonly property bool night: !!settings?.night
@@ -102,8 +103,9 @@ Item {
     Loader {
         id: stage
         anchors.fill: parent
-        active: root.GraphicsInfo.api !== GraphicsInfo.Software
-        source: Qt.resolvedUrl("World.qml")
+        active: root.illustration || root.GraphicsInfo.api !== GraphicsInfo.Software
+        source: root.preset === "dragon" ? Qt.resolvedUrl("Dragon.qml")
+            : root.preset === "tidepool" ? Qt.resolvedUrl("Tidepool.qml") : Qt.resolvedUrl("World.qml")
         readonly property var stateData: root
     }
     Image {

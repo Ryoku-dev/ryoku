@@ -501,6 +501,10 @@ func TestStudioOpenWarmCallsItsIpc(t *testing.T) {
 	d := &daemon{wmc: wm.OpenNamed("does-not-exist")}
 	for _, tc := range []struct{ line, section string }{
 		{"studio open picture", "picture"},
+		{"studio open create", "create"},
+		{"studio open current", "current"},
+		{"studio open import", "import"},
+		{"studio open assistant 0123456789ab", "assistant/0123456789ab"},
 		{"studio open resources", "resources"},
 		{"studio open", ""},
 		{"studio open emblem", "design"},
@@ -526,7 +530,7 @@ func TestStudioOpenColdStartsOnTheSection(t *testing.T) {
 	for _, tc := range []struct{ line, start string }{
 		{"studio open words", "words"},
 		{"studio open resources", "resources"},
-		{"studio open", "design"},
+		{"studio open", "create"},
 		{"studio open nonsense", "design"},
 		{"studio open submit 0123456789ab", "submit/0123456789ab"},
 	} {

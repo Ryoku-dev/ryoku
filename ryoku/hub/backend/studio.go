@@ -1263,8 +1263,8 @@ func studioCommand(args []string, stdin io.Reader) (any, error) {
 		}
 		p, _, err := studioLoad(args[1])
 		return p, err
-	case "save":
-		if err := need(2, "save <id>"); err != nil {
+	case "save", "validate":
+		if err := need(2, args[0]+" <id>"); err != nil {
 			return nil, err
 		}
 		dir, err := studioDir(args[1])
@@ -1278,6 +1278,13 @@ func studioCommand(args []string, stdin io.Reader) (any, error) {
 		p, err := studioDecode(raw, dir)
 		if err != nil {
 			return nil, err
+		}
+		if args[0] == "validate" {
+			doc, err := studioDoc(p)
+			if err != nil {
+				return nil, err
+			}
+			return p, studioKnownSources(doc)
 		}
 		if err = studioWrite(dir, p); err != nil {
 			return nil, err

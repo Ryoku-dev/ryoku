@@ -20,6 +20,59 @@ Item {
     readonly property int motions: edit.first && edit.first.motion ? edit.first.motion.length : 0
     readonly property int worn: !edit.first ? 0 : [edit.first.shadow, edit.first.adjust, edit.first.mask, edit.first.outline.width > 0].filter(p => !!p).length
 
+    // These are ordinary Studio tracks. The detailed Motion controls can tune
+    // each one afterwards, and Undo restores the whole selection in one step.
+    readonly property var looks: [
+        { title: I18n.tr("Breathe"), glyph: "favorite", tracks: [["pulse", .28, 1, 0], ["bob", .12, 1, .08]] },
+        { title: I18n.tr("Glide"), glyph: "waves", tracks: [["drift", .72, 1, 0], ["float", .4, 2, .2]] },
+        { title: I18n.tr("Breeze"), glyph: "air", tracks: [["puppet", .55, 2, 0], ["wobble", .22, 1, .08]] },
+        { title: I18n.tr("Firefly"), glyph: "flare", stagger: true, tracks: [["orbit", .7, 1, 0], ["shimmer", .96, 2, 0], ["pulse", .42, 2, .25]] }
+    ]
+    readonly property bool moving: edit.layers.some(l => l.motion?.length)
+    property var motionEdit: null
+    readonly property bool currentEdit: !!motionEdit && motionEdit.data === project?.data
+        && motionEdit.selection === edit.ids.join(",")
+
+    component MotionButton: IconButton {
+        id: button
+        Tooltip { anchorItem: button; text: button.accessibleName }
+    }
+
+    function quickMotion(look) {
+        if (!edit.first || edit.locked || (!look && !root.moving))
+            return;
+        const before = root.project.data;
+        const ids = edit.ids;
+        let changed = false;
+        const layers = before.layers.map(layer => {
+            const index = ids.indexOf(layer.id);
+            if (index < 0)
+                return layer;
+            const current = layer.motion || [];
+            // Keep each path's own morph and its timing when styling a group.
+            // Clear removes motion only, leaving paths and parent links intact.
+            const offset = look?.stagger ? index / ids.length : 0;
+            const motion = look ? current.filter(m => m.preset === "morph").concat(
+                look.tracks.map(([preset, amount, speed, phase]) => ({
+                    preset, amount, speed, phase: (phase + offset) % 1
+                }))) : [];
+            const next = root.project.patched(layer, { motion });
+            if (JSON.stringify(next.motion) === JSON.stringify(current))
+                return layer;
+            changed = true;
+            return next;
+        });
+        if (changed) {
+            root.project.commit(Object.assign({}, before, { layers }), "");
+            root.motionEdit = { data: root.project.data, selection: ids.join(","), title: look?.title };
+        }
+        if (look && root.canvas) {
+            root.project.previewBack = false;
+            if (!Lithic.reduceMotion)
+                root.canvas.playing = true;
+        }
+    }
+
     function tally(title, count) {
         return count > 0 ? title + " · " + count : title;
     }
@@ -81,6 +134,62 @@ Item {
                     width: parent.width
                     edit: edit
                     canvas: root.canvas
+                }
+
+                Column {
+                    width: parent.width
+                    spacing: LithicTokens.space.s1
+                    Row {
+                        width: parent.width
+                        Label {
+                            width: Math.max(0, parent.width - playback.width - undoMotion.width - clearMotion.width)
+                            anchors.verticalCenter: parent.verticalCenter
+                            typeRole: "label"
+                            text: I18n.tr("Quick motion")
+                            elide: Text.ElideRight
+                        }
+                        MotionButton {
+                            id: playback
+                            glyph: root.canvas?.playing ? "pause" : "play_arrow"
+                            accessibleName: root.canvas?.playing ? I18n.tr("Pause motion") : I18n.tr("Preview motion")
+                            enabled: !!root.canvas
+                            onClicked: root.canvas.playing = !root.canvas.playing
+                        }
+                        MotionButton {
+                            id: undoMotion
+                            glyph: "undo"
+                            accessibleName: I18n.tr("Undo quick motion")
+                            enabled: root.currentEdit && root.project.canUndo
+                            onClicked: root.project.undo()
+                        }
+                        MotionButton {
+                            id: clearMotion
+                            glyph: "motion_photos_off"
+                            accessibleName: I18n.tr("Clear motion")
+                            enabled: root.moving
+                            onClicked: root.quickMotion(null)
+                        }
+                    }
+                    Grid {
+                        id: styles
+                        width: parent.width
+                        columns: 2
+                        spacing: LithicTokens.space.s1
+                        Repeater {
+                            model: root.looks
+                            delegate: Plaque {
+                                required property var modelData
+                                width: Math.floor((styles.width - styles.spacing) / 2)
+                                small: true
+                                glyph: modelData.glyph
+                                readonly property bool picked: root.currentEdit && modelData.title === root.motionEdit.title
+                                kind: picked ? "on" : "line"
+                                text: modelData.title
+                                Accessible.checked: picked
+                                onClicked: root.quickMotion(modelData)
+                            }
+                        }
+                    }
                 }
 
                 Loader {

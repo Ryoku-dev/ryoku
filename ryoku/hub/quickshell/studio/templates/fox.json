@@ -1,0 +1,2083 @@
+{
+ "version": 1,
+ "name": "Dream keeper",
+ "loop": 6,
+ "card": {
+  "sticker": {
+   "enabled": true,
+   "back": true,
+   "x": 0.5,
+   "y": 0.5,
+   "finish": "orbit",
+   "color": "#ffd593",
+   "pinStyle": "halo"
+  },
+  "palette": {
+   "ink": "#ffeec8",
+   "accent": "#ffd593",
+   "plate": "#08152d",
+   "rim": "#135275"
+  },
+  "effects": [],
+  "words": {},
+  "badge": {
+   "accent": "#ffd593"
+  }
+ },
+ "planes": {
+  "background": {},
+  "frame": {},
+  "emblem": {},
+  "art0": {
+   "depth": 0,
+   "blend": "normal"
+  },
+  "art1": {
+   "depth": 0.35,
+   "blend": "normal"
+  },
+  "art2": {
+   "depth": 0.7,
+   "blend": "normal"
+  },
+  "art3": {
+   "depth": 1,
+   "blend": "normal"
+  }
+ },
+ "layers": [
+  {
+   "id": "l0001",
+   "name": "Indigo sky",
+   "plane": "background",
+   "kind": "path",
+   "src": "",
+   "text": "",
+   "font": "display",
+   "x": 0.5,
+   "y": 0.5,
+   "w": 1,
+   "h": 1,
+   "rotation": 0,
+   "skewX": 0,
+   "flipX": false,
+   "flipY": false,
+   "opacity": 1,
+   "color": "#0c1233",
+   "outline": {
+    "width": 0,
+    "color": "#000000"
+   },
+   "mirror": false,
+   "visible": true,
+   "locked": false,
+   "group": "",
+   "motion": [],
+   "path": "M0 0H1000V1000H0Z",
+   "fill": {
+    "color": "#843777",
+    "kind": "linear",
+    "angle": 90
+   }
+  },
+  {
+   "id": "l0002",
+   "name": "Milky Way 1",
+   "plane": "background",
+   "kind": "path",
+   "src": "",
+   "text": "",
+   "font": "display",
+   "x": 0.5,
+   "y": 0.40341,
+   "w": 1,
+   "h": 0.80682,
+   "rotation": 0,
+   "skewX": 0,
+   "flipX": false,
+   "flipY": false,
+   "opacity": 0.69,
+   "color": "#fff0c4",
+   "outline": {
+    "width": 0,
+    "color": "#000000"
+   },
+   "mirror": false,
+   "visible": true,
+   "locked": false,
+   "group": "",
+   "motion": [
+    {
+     "preset": "shimmer",
+     "amount": 1.9,
+     "speed": 1,
+     "phase": 0
+    }
+   ],
+   "path": "M0 497l2 2 -2 2 -2 -2ZM357 712l2 2 -2 2 -2 -2ZM123 158l2 2 -2 2 -2 -2ZM894 896l2 2 -2 2 -2 -2ZM907 757l2 2 -2 2 -2 -2ZM287 867l2 2 -2 2 -2 -2ZM788 655l2 2 -2 2 -2 -2ZM16 62l2 2 -2 2 -2 -2ZM752 144l2 2 -2 2 -2 -2ZM285 268l2 2 -2 2 -2 -2ZM932 47l2 2 -2 2 -2 -2ZM191 676l2 2 -2 2 -2 -2ZM77 10l2 2 -2 2 -2 -2ZM747 422l2 2 -2 2 -2 -2ZM904 321l2 2 -2 2 -2 -2ZM296 480l2 2 -2 2 -2 -2ZM987 900l2 2 -2 2 -2 -2ZM986 234l2 2 -2 2 -2 -2ZM20 370l2 2 -2 2 -2 -2ZM830 939l2 2 -2 2 -2 -2ZM694 666l2 2 -2 2 -2 -2ZM731 312l2 2 -2 2 -2 -2ZM379 379l2 2 -2 2 -2 -2ZM1 807l2 2 -2 2 -2 -2ZM181 290l2 2 -2 2 -2 -2ZM563 75l2 2 -2 2 -2 -2ZM518 221l2 2 -2 2 -2 -2ZM826 162l2 2 -2 2 -2 -2ZM244 53l2 2 -2 2 -2 -2ZM275 149l2 2 -2 2 -2 -2ZM188 584l2 2 -2 2 -2 -2ZM810 60l2 2 -2 2 -2 -2ZM746 384l2 2 -2 2 -2 -2ZM57 722l2 2 -2 2 -2 -2ZM8 399l2 2 -2 2 -2 -2ZM513 297l2 2 -2 2 -2 -2Z"
+  },
+  {
+   "id": "l0003",
+   "name": "Milky Way 2",
+   "plane": "background",
+   "kind": "path",
+   "src": "",
+   "text": "",
+   "font": "display",
+   "x": 0.5,
+   "y": 0.40341,
+   "w": 1,
+   "h": 0.80682,
+   "rotation": 0,
+   "skewX": 0,
+   "flipX": false,
+   "flipY": false,
+   "opacity": 0.69,
+   "color": "#fff0c4",
+   "outline": {
+    "width": 0,
+    "color": "#000000"
+   },
+   "mirror": false,
+   "visible": true,
+   "locked": false,
+   "group": "",
+   "motion": [
+    {
+     "preset": "shimmer",
+     "amount": 1.9,
+     "speed": 2,
+     "phase": 0.21
+    }
+   ],
+   "path": "M265 361l2 2 -2 2 -2 -2ZM65 822l2 2 -2 2 -2 -2ZM879 950l2 2 -2 2 -2 -2ZM469 632l2 2 -2 2 -2 -2ZM729 380l2 2 -2 2 -2 -2ZM301 79l2 2 -2 2 -2 -2ZM497 959l2 2 -2 2 -2 -2ZM988 781l2 2 -2 2 -2 -2ZM990 881l2 2 -2 2 -2 -2ZM431 818l2 2 -2 2 -2 -2ZM669 750l2 2 -2 2 -2 -2ZM231 72l2 2 -2 2 -2 -2ZM830 987l2 2 -2 2 -2 -2ZM117 890l2 2 -2 2 -2 -2ZM209 888l2 2 -2 2 -2 -2ZM457 386l2 2 -2 2 -2 -2ZM921 859l2 2 -2 2 -2 -2ZM246 626l2 2 -2 2 -2 -2ZM155 469l2 2 -2 2 -2 -2ZM152 216l2 2 -2 2 -2 -2ZM537 922l2 2 -2 2 -2 -2ZM872 997l2 2 -2 2 -2 -2ZM36 40l2 2 -2 2 -2 -2ZM579 476l2 2 -2 2 -2 -2ZM729 215l2 2 -2 2 -2 -2ZM57 870l2 2 -2 2 -2 -2ZM511 485l2 2 -2 2 -2 -2ZM820 556l2 2 -2 2 -2 -2ZM437 31l2 2 -2 2 -2 -2ZM853 387l2 2 -2 2 -2 -2ZM856 944l2 2 -2 2 -2 -2ZM330 365l2 2 -2 2 -2 -2ZM495 801l2 2 -2 2 -2 -2ZM157 64l2 2 -2 2 -2 -2ZM212 151l2 2 -2 2 -2 -2ZM567 813l2 2 -2 2 -2 -2Z"
+  },
+  {
+   "id": "l0004",
+   "name": "Milky Way 3",
+   "plane": "background",
+   "kind": "path",
+   "src": "",
+   "text": "",
+   "font": "display",
+   "x": 0.5,
+   "y": 0.40341,
+   "w": 1,
+   "h": 0.80682,
+   "rotation": 0,
+   "skewX": 0,
+   "flipX": false,
+   "flipY": false,
+   "opacity": 0.69,
+   "color": "#fff0c4",
+   "outline": {
+    "width": 0,
+    "color": "#000000"
+   },
+   "mirror": false,
+   "visible": true,
+   "locked": false,
+   "group": "",
+   "motion": [
+    {
+     "preset": "shimmer",
+     "amount": 1.9,
+     "speed": 3,
+     "phase": 0.42
+    }
+   ],
+   "path": "M683 765l2 2 -2 2 -2 -2ZM695 731l2 2 -2 2 -2 -2ZM790 280l2 2 -2 2 -2 -2ZM817 259l2 2 -2 2 -2 -2ZM395 793l2 2 -2 2 -2 -2ZM66 954l2 2 -2 2 -2 -2ZM408 372l2 2 -2 2 -2 -2ZM811 256l2 2 -2 2 -2 -2ZM709 50l2 2 -2 2 -2 -2ZM397 860l2 2 -2 2 -2 -2ZM539 130l2 2 -2 2 -2 -2ZM103 696l2 2 -2 2 -2 -2ZM2 794l2 2 -2 2 -2 -2ZM493 825l2 2 -2 2 -2 -2ZM751 80l2 2 -2 2 -2 -2ZM350 939l2 2 -2 2 -2 -2ZM808 565l2 2 -2 2 -2 -2ZM880 649l2 2 -2 2 -2 -2ZM641 592l2 2 -2 2 -2 -2ZM370 700l2 2 -2 2 -2 -2ZM381 88l2 2 -2 2 -2 -2ZM912 268l2 2 -2 2 -2 -2ZM752 354l2 2 -2 2 -2 -2ZM954 611l2 2 -2 2 -2 -2ZM407 532l2 2 -2 2 -2 -2ZM361 781l2 2 -2 2 -2 -2ZM76 20l2 2 -2 2 -2 -2ZM347 667l2 2 -2 2 -2 -2ZM91 340l2 2 -2 2 -2 -2ZM756 132l2 2 -2 2 -2 -2ZM174 495l2 2 -2 2 -2 -2ZM211 772l2 2 -2 2 -2 -2ZM965 865l2 2 -2 2 -2 -2ZM958 653l2 2 -2 2 -2 -2ZM361 863l2 2 -2 2 -2 -2ZM516 595l2 2 -2 2 -2 -2Z"
+  },
+  {
+   "id": "l0005",
+   "name": "North star 1",
+   "plane": "background",
+   "kind": "path",
+   "src": "",
+   "text": "",
+   "font": "display",
+   "x": 0.15476,
+   "y": 0.2598,
+   "w": 0.03968,
+   "h": 0.03778,
+   "rotation": 0,
+   "skewX": 0,
+   "flipX": false,
+   "flipY": false,
+   "opacity": 1,
+   "color": "#fff0c4",
+   "outline": {
+    "width": 0,
+    "color": "#000000"
+   },
+   "mirror": false,
+   "visible": true,
+   "locked": false,
+   "group": "",
+   "motion": [
+    {
+     "preset": "pulse",
+     "amount": 1.6,
+     "speed": 2,
+     "phase": 0
+    },
+    {
+     "preset": "shimmer",
+     "amount": 1.6,
+     "speed": 3,
+     "phase": 0
+    }
+   ],
+   "path": "M500 0Q551 460 1000 500Q551 540 500 1000Q449 540 0 500Q449 460 500 0Z"
+  },
+  {
+   "id": "l0006",
+   "name": "North star 2",
+   "plane": "background",
+   "kind": "path",
+   "src": "",
+   "text": "",
+   "font": "display",
+   "x": 0.79444,
+   "y": 0.12536,
+   "w": 0.01746,
+   "h": 0.01663,
+   "rotation": 0,
+   "skewX": 0,
+   "flipX": false,
+   "flipY": false,
+   "opacity": 1,
+   "color": "#fff0c4",
+   "outline": {
+    "width": 0,
+    "color": "#000000"
+   },
+   "mirror": false,
+   "visible": true,
+   "locked": false,
+   "group": "",
+   "motion": [
+    {
+     "preset": "pulse",
+     "amount": 1.6,
+     "speed": 2,
+     "phase": 0.1
+    },
+    {
+     "preset": "shimmer",
+     "amount": 1.6,
+     "speed": 3,
+     "phase": 0.19
+    }
+   ],
+   "path": "M500 0Q551 460 1000 500Q551 540 500 1000Q449 540 0 500Q449 460 500 0Z"
+  },
+  {
+   "id": "l0007",
+   "name": "North star 3",
+   "plane": "background",
+   "kind": "path",
+   "src": "",
+   "text": "",
+   "font": "display",
+   "x": 0.3,
+   "y": 0.1299,
+   "w": 0.02222,
+   "h": 0.02116,
+   "rotation": 0,
+   "skewX": 0,
+   "flipX": false,
+   "flipY": false,
+   "opacity": 1,
+   "color": "#fff0c4",
+   "outline": {
+    "width": 0,
+    "color": "#000000"
+   },
+   "mirror": false,
+   "visible": true,
+   "locked": false,
+   "group": "",
+   "motion": [
+    {
+     "preset": "pulse",
+     "amount": 1.6,
+     "speed": 2,
+     "phase": 0.2
+    },
+    {
+     "preset": "shimmer",
+     "amount": 1.6,
+     "speed": 3,
+     "phase": 0.38
+    }
+   ],
+   "path": "M500 0Q551 460 1000 500Q551 540 500 1000Q449 540 0 500Q449 460 500 0Z"
+  },
+  {
+   "id": "l0008",
+   "name": "North star 4",
+   "plane": "background",
+   "kind": "path",
+   "src": "",
+   "text": "",
+   "font": "display",
+   "x": 0.84444,
+   "y": 0.58064,
+   "w": 0.0381,
+   "h": 0.03627,
+   "rotation": 0,
+   "skewX": 0,
+   "flipX": false,
+   "flipY": false,
+   "opacity": 1,
+   "color": "#fff0c4",
+   "outline": {
+    "width": 0,
+    "color": "#000000"
+   },
+   "mirror": false,
+   "visible": true,
+   "locked": false,
+   "group": "",
+   "motion": [
+    {
+     "preset": "pulse",
+     "amount": 1.6,
+     "speed": 2,
+     "phase": 0.30000000000000004
+    },
+    {
+     "preset": "shimmer",
+     "amount": 1.6,
+     "speed": 3,
+     "phase": 0.5700000000000001
+    }
+   ],
+   "path": "M500 0Q551 460 1000 500Q551 540 500 1000Q449 540 0 500Q449 460 500 0Z"
+  },
+  {
+   "id": "l0009",
+   "name": "North star 5",
+   "plane": "background",
+   "kind": "path",
+   "src": "",
+   "text": "",
+   "font": "display",
+   "x": 0.20476,
+   "y": 0.61244,
+   "w": 0.04762,
+   "h": 0.04534,
+   "rotation": 0,
+   "skewX": 0,
+   "flipX": false,
+   "flipY": false,
+   "opacity": 1,
+   "color": "#fff0c4",
+   "outline": {
+    "width": 0,
+    "color": "#000000"
+   },
+   "mirror": false,
+   "visible": true,
+   "locked": false,
+   "group": "",
+   "motion": [
+    {
+     "preset": "pulse",
+     "amount": 1.6,
+     "speed": 2,
+     "phase": 0.4
+    },
+    {
+     "preset": "shimmer",
+     "amount": 1.6,
+     "speed": 3,
+     "phase": 0.76
+    }
+   ],
+   "path": "M500 0Q551 460 1000 500Q551 540 500 1000Q449 540 0 500Q449 460 500 0Z"
+  },
+  {
+   "id": "l0010",
+   "name": "North star 6",
+   "plane": "background",
+   "kind": "path",
+   "src": "",
+   "text": "",
+   "font": "display",
+   "x": 0.65476,
+   "y": 0.09844,
+   "w": 0.03968,
+   "h": 0.03778,
+   "rotation": 0,
+   "skewX": 0,
+   "flipX": false,
+   "flipY": false,
+   "opacity": 1,
+   "color": "#fff0c4",
+   "outline": {
+    "width": 0,
+    "color": "#000000"
+   },
+   "mirror": false,
+   "visible": true,
+   "locked": false,
+   "group": "",
+   "motion": [
+    {
+     "preset": "pulse",
+     "amount": 1.6,
+     "speed": 2,
+     "phase": 0.5
+    },
+    {
+     "preset": "shimmer",
+     "amount": 1.6,
+     "speed": 3,
+     "phase": 0.95
+    }
+   ],
+   "path": "M500 0Q551 460 1000 500Q551 540 500 1000Q449 540 0 500Q449 460 500 0Z"
+  },
+  {
+   "id": "l0011",
+   "name": "North star 7",
+   "plane": "background",
+   "kind": "path",
+   "src": "",
+   "text": "",
+   "font": "display",
+   "x": 0.39127,
+   "y": 0.22005,
+   "w": 0.02063,
+   "h": 0.01965,
+   "rotation": 0,
+   "skewX": 0,
+   "flipX": false,
+   "flipY": false,
+   "opacity": 1,
+   "color": "#fff0c4",
+   "outline": {
+    "width": 0,
+    "color": "#000000"
+   },
+   "mirror": false,
+   "visible": true,
+   "locked": false,
+   "group": "",
+   "motion": [
+    {
+     "preset": "pulse",
+     "amount": 1.6,
+     "speed": 2,
+     "phase": 0.6000000000000001
+    },
+    {
+     "preset": "shimmer",
+     "amount": 1.6,
+     "speed": 3,
+     "phase": 0.14000000000000012
+    }
+   ],
+   "path": "M500 0Q551 460 1000 500Q551 540 500 1000Q449 540 0 500Q449 460 500 0Z"
+  },
+  {
+   "id": "l0012",
+   "name": "North star 8",
+   "plane": "background",
+   "kind": "path",
+   "src": "",
+   "text": "",
+   "font": "display",
+   "x": 0.87619,
+   "y": 0.29581,
+   "w": 0.02222,
+   "h": 0.02116,
+   "rotation": 0,
+   "skewX": 0,
+   "flipX": false,
+   "flipY": false,
+   "opacity": 1,
+   "color": "#fff0c4",
+   "outline": {
+    "width": 0,
+    "color": "#000000"
+   },
+   "mirror": false,
+   "visible": true,
+   "locked": false,
+   "group": "",
+   "motion": [
+    {
+     "preset": "pulse",
+     "amount": 1.6,
+     "speed": 2,
+     "phase": 0.7000000000000001
+    },
+    {
+     "preset": "shimmer",
+     "amount": 1.6,
+     "speed": 3,
+     "phase": 0.33000000000000007
+    }
+   ],
+   "path": "M500 0Q551 460 1000 500Q551 540 500 1000Q449 540 0 500Q449 460 500 0Z"
+  },
+  {
+   "id": "l0013",
+   "name": "North star 9",
+   "plane": "background",
+   "kind": "path",
+   "src": "",
+   "text": "",
+   "font": "display",
+   "x": 0.55079,
+   "y": 0.15415,
+   "w": 0.01587,
+   "h": 0.01511,
+   "rotation": 0,
+   "skewX": 0,
+   "flipX": false,
+   "flipY": false,
+   "opacity": 1,
+   "color": "#fff0c4",
+   "outline": {
+    "width": 0,
+    "color": "#000000"
+   },
+   "mirror": false,
+   "visible": true,
+   "locked": false,
+   "group": "",
+   "motion": [
+    {
+     "preset": "pulse",
+     "amount": 1.6,
+     "speed": 2,
+     "phase": 0.8
+    },
+    {
+     "preset": "shimmer",
+     "amount": 1.6,
+     "speed": 3,
+     "phase": 0.52
+    }
+   ],
+   "path": "M500 0Q551 460 1000 500Q551 540 500 1000Q449 540 0 500Q449 460 500 0Z"
+  },
+  {
+   "id": "l0014",
+   "name": "Halo 1",
+   "plane": "background",
+   "kind": "path",
+   "src": "",
+   "text": "",
+   "font": "display",
+   "x": 0.5,
+   "y": 0.44318,
+   "w": 0.72381,
+   "h": 0.51818,
+   "rotation": 0,
+   "skewX": 0,
+   "flipX": false,
+   "flipY": false,
+   "opacity": 0.042,
+   "color": "#f5b66e",
+   "outline": {
+    "width": 0,
+    "color": "#000000"
+   },
+   "mirror": false,
+   "visible": true,
+   "locked": false,
+   "group": "",
+   "motion": [
+    {
+     "preset": "pulse",
+     "amount": 0.35,
+     "speed": 1,
+     "phase": 0
+    }
+   ],
+   "path": "M500 0C776 0 1000 224 1000 500C1000 776 776 1000 500 1000C224 1000 0 776 0 500C0 224 224 0 500 0Z"
+  },
+  {
+   "id": "l0015",
+   "name": "Halo 2",
+   "plane": "background",
+   "kind": "path",
+   "src": "",
+   "text": "",
+   "font": "display",
+   "x": 0.5,
+   "y": 0.44318,
+   "w": 0.82857,
+   "h": 0.59318,
+   "rotation": 0,
+   "skewX": 0,
+   "flipX": false,
+   "flipY": false,
+   "opacity": 0.042,
+   "color": "#f5b66e",
+   "outline": {
+    "width": 0,
+    "color": "#000000"
+   },
+   "mirror": false,
+   "visible": true,
+   "locked": false,
+   "group": "",
+   "motion": [
+    {
+     "preset": "pulse",
+     "amount": 0.35,
+     "speed": 1,
+     "phase": 0.13
+    }
+   ],
+   "path": "M500 0C776 0 1000 224 1000 500C1000 776 776 1000 500 1000C224 1000 0 776 0 500C0 224 224 0 500 0Z"
+  },
+  {
+   "id": "l0016",
+   "name": "Halo 3",
+   "plane": "background",
+   "kind": "path",
+   "src": "",
+   "text": "",
+   "font": "display",
+   "x": 0.5,
+   "y": 0.44318,
+   "w": 0.93333,
+   "h": 0.66818,
+   "rotation": 0,
+   "skewX": 0,
+   "flipX": false,
+   "flipY": false,
+   "opacity": 0.042,
+   "color": "#f5b66e",
+   "outline": {
+    "width": 0,
+    "color": "#000000"
+   },
+   "mirror": false,
+   "visible": true,
+   "locked": false,
+   "group": "",
+   "motion": [
+    {
+     "preset": "pulse",
+     "amount": 0.35,
+     "speed": 1,
+     "phase": 0.26
+    }
+   ],
+   "path": "M500 0C776 0 1000 224 1000 500C1000 776 776 1000 500 1000C224 1000 0 776 0 500C0 224 224 0 500 0Z"
+  },
+  {
+   "id": "l0017",
+   "name": "Orbit",
+   "plane": "background",
+   "kind": "path",
+   "src": "",
+   "text": "",
+   "font": "display",
+   "x": 0.5,
+   "y": 0.44318,
+   "w": 0.94286,
+   "h": 0.675,
+   "rotation": 0,
+   "skewX": 0,
+   "flipX": false,
+   "flipY": false,
+   "opacity": 0.42,
+   "color": "#fdd8b2",
+   "outline": {
+    "width": 0,
+    "color": "#000000"
+   },
+   "mirror": false,
+   "visible": true,
+   "locked": false,
+   "group": "",
+   "motion": [],
+   "path": "M500 0C776 0 1000 224 1000 500C1000 776 776 1000 500 1000C224 1000 0 776 0 500C0 224 224 0 500 0Z",
+   "stroke": 1.4
+  },
+  {
+   "id": "l0018",
+   "name": "Harvest crescent",
+   "plane": "background",
+   "kind": "path",
+   "src": "",
+   "text": "",
+   "font": "display",
+   "x": 0.5,
+   "y": 0.44318,
+   "w": 0.7873,
+   "h": 0.56364,
+   "rotation": 0,
+   "skewX": 0,
+   "flipX": false,
+   "flipY": false,
+   "opacity": 1,
+   "color": "#fff6be",
+   "outline": {
+    "width": 0,
+    "color": "#000000"
+   },
+   "mirror": false,
+   "visible": true,
+   "locked": false,
+   "group": "",
+   "motion": [],
+   "path": "M792 90C1015 222 1077 549 899 800C757 1010 428 1075 202 902C94 819 28 705 8 566C70 757 264 850 470 795C795 720 943 366 792 90Z",
+   "fill": {
+    "color": "#ffa33d",
+    "kind": "linear",
+    "angle": 90
+   }
+  },
+  {
+   "id": "l0019",
+   "name": "Moonlight",
+   "plane": "background",
+   "kind": "path",
+   "src": "",
+   "text": "",
+   "font": "display",
+   "x": 0.5,
+   "y": 0.44261,
+   "w": 0.78413,
+   "h": 0.5625,
+   "rotation": 0,
+   "skewX": 0,
+   "flipX": false,
+   "flipY": false,
+   "opacity": 1,
+   "color": "#fff7cc",
+   "outline": {
+    "width": 0,
+    "color": "#000000"
+   },
+   "mirror": false,
+   "visible": true,
+   "locked": false,
+   "group": "",
+   "motion": [],
+   "path": "M803 90Q1083 421 882 772Q794 911 621 973Q841 867 902 683Q997 383 803 90Z"
+  },
+  {
+   "id": "l0026",
+   "name": "Sleeping fox",
+   "plane": "background",
+   "kind": "path",
+   "src": "",
+   "text": "",
+   "font": "display",
+   "x": 0.46349,
+   "y": 0.50227,
+   "w": 0.55556,
+   "h": 0.27273,
+   "rotation": 0,
+   "skewX": 0,
+   "flipX": false,
+   "flipY": false,
+   "opacity": 1,
+   "color": "#ffb431",
+   "outline": {
+    "width": 0,
+    "color": "#000000"
+   },
+   "mirror": false,
+   "visible": true,
+   "locked": false,
+   "group": "",
+   "motion": [
+    {
+     "preset": "pulse",
+     "amount": 0.205,
+     "speed": 2,
+     "phase": 0.2
+    }
+   ],
+   "path": "M5 731C12 310 243 6 614 41C911 62 1097 496 886 826C672 1062 139 1042 5 731Z",
+   "fill": {
+    "color": "#cf332b",
+    "kind": "linear",
+    "angle": 75
+   },
+   "pivotX": 0.52,
+   "pivotY": 0.88
+  },
+  {
+   "id": "l0027",
+   "name": "Flank",
+   "plane": "background",
+   "kind": "path",
+   "src": "",
+   "text": "",
+   "font": "display",
+   "x": 0.55317,
+   "y": 0.51875,
+   "w": 0.30952,
+   "h": 0.1875,
+   "rotation": 0,
+   "skewX": 0,
+   "flipX": false,
+   "flipY": false,
+   "opacity": 1,
+   "color": "#bf392a",
+   "outline": {
+    "width": 0,
+    "color": "#000000"
+   },
+   "mirror": false,
+   "visible": true,
+   "locked": false,
+   "group": "",
+   "motion": [],
+   "path": "M4 852Q203 218 901 276Q765 272 679 378Q862 282 966 377Q819 357 755 465Q940 419 977 544C908 985 264 1176 4 852Z",
+   "parentPart": "l0026"
+  },
+  {
+   "id": "l0028",
+   "name": "Dozing",
+   "plane": "background",
+   "kind": "path",
+   "src": "",
+   "text": "",
+   "font": "display",
+   "x": 0.35952,
+   "y": 0.50398,
+   "w": 0.37619,
+   "h": 0.19659,
+   "rotation": 0,
+   "skewX": 0,
+   "flipX": false,
+   "flipY": false,
+   "opacity": 1,
+   "color": "#ff9941",
+   "outline": {
+    "width": 0,
+    "color": "#000000"
+   },
+   "mirror": false,
+   "visible": true,
+   "locked": false,
+   "group": "",
+   "motion": [
+    {
+     "preset": "bob",
+     "amount": 0.35,
+     "speed": 2,
+     "phase": 0.15
+    },
+    {
+     "preset": "sway",
+     "amount": 0.07,
+     "speed": 1,
+     "phase": 0.23
+    }
+   ],
+   "path": "M40 431Q132 32 499 50Q869 19 948 439L998 455L928 506L997 525Q736 658 623 886Q529 1062 353 892Q249 682 2 538L62 506L2 457Z",
+   "fill": {
+    "color": "#e4462d",
+    "kind": "linear",
+    "angle": 90
+   },
+   "parentPart": "l0026"
+  },
+  {
+   "id": "l0029",
+   "name": "Left ear",
+   "plane": "background",
+   "kind": "path",
+   "src": "",
+   "text": "",
+   "font": "display",
+   "x": 0.25952,
+   "y": 0.4125,
+   "w": 0.15079,
+   "h": 0.16136,
+   "rotation": 0,
+   "skewX": 0,
+   "flipX": false,
+   "flipY": false,
+   "opacity": 1,
+   "color": "#f56c28",
+   "outline": {
+    "width": 0,
+    "color": "#000000"
+   },
+   "mirror": false,
+   "visible": true,
+   "locked": false,
+   "group": "",
+   "motion": [
+    {
+     "preset": "puppet",
+     "amount": 0.22,
+     "speed": 2,
+     "phase": 0.63
+    }
+   ],
+   "path": "M178 968Q-32 708 35 59Q428 137 931 796Z",
+   "parentPart": "l0028",
+   "pivotX": 0.5,
+   "pivotY": 0.83
+  },
+  {
+   "id": "l0030",
+   "name": "Sable point",
+   "plane": "background",
+   "kind": "path",
+   "src": "",
+   "text": "",
+   "font": "display",
+   "x": 0.26111,
+   "y": 0.41364,
+   "w": 0.15079,
+   "h": 0.16136,
+   "rotation": 0,
+   "skewX": 0,
+   "flipX": false,
+   "flipY": false,
+   "opacity": 1,
+   "color": "#28213f",
+   "outline": {
+    "width": 0,
+    "color": "#000000"
+   },
+   "mirror": false,
+   "visible": true,
+   "locked": false,
+   "group": "",
+   "motion": [],
+   "path": "M38 513Q17 280 35 59Q290 109 528 345L363 275L409 363L202 283L163 452L101 353Z",
+   "parentPart": "l0029"
+  },
+  {
+   "id": "l0031",
+   "name": "Ear tuft",
+   "plane": "background",
+   "kind": "path",
+   "src": "",
+   "text": "",
+   "font": "display",
+   "x": 0.25079,
+   "y": 0.41648,
+   "w": 0.09841,
+   "h": 0.09886,
+   "rotation": 0,
+   "skewX": 0,
+   "flipX": false,
+   "flipY": false,
+   "opacity": 1,
+   "color": "#943044",
+   "outline": {
+    "width": 0,
+    "color": "#000000"
+   },
+   "mirror": false,
+   "visible": true,
+   "locked": false,
+   "group": "",
+   "motion": [],
+   "path": "M180 979Q-5 736 42 50Q530 182 976 935L610 724L636 876L404 699L385 922Z",
+   "fill": {
+    "color": "#ffc07a",
+    "kind": "linear",
+    "angle": 90
+   },
+   "parentPart": "l0029"
+  },
+  {
+   "id": "l0032",
+   "name": "Right ear",
+   "plane": "background",
+   "kind": "path",
+   "src": "",
+   "text": "",
+   "font": "display",
+   "x": 0.46587,
+   "y": 0.4,
+   "w": 0.15079,
+   "h": 0.16136,
+   "rotation": 0,
+   "skewX": 0,
+   "flipX": true,
+   "flipY": false,
+   "opacity": 1,
+   "color": "#f56c28",
+   "outline": {
+    "width": 0,
+    "color": "#000000"
+   },
+   "mirror": false,
+   "visible": true,
+   "locked": false,
+   "group": "",
+   "motion": [
+    {
+     "preset": "puppet",
+     "amount": 0.22,
+     "speed": 2,
+     "phase": 0.26
+    }
+   ],
+   "path": "M178 968Q-32 708 35 59Q428 137 931 796Z",
+   "parentPart": "l0028",
+   "pivotX": 0.5,
+   "pivotY": 0.83
+  },
+  {
+   "id": "l0033",
+   "name": "Sable point",
+   "plane": "background",
+   "kind": "path",
+   "src": "",
+   "text": "",
+   "font": "display",
+   "x": 0.46746,
+   "y": 0.40114,
+   "w": 0.15079,
+   "h": 0.16136,
+   "rotation": 0,
+   "skewX": 0,
+   "flipX": true,
+   "flipY": false,
+   "opacity": 1,
+   "color": "#28213f",
+   "outline": {
+    "width": 0,
+    "color": "#000000"
+   },
+   "mirror": false,
+   "visible": true,
+   "locked": false,
+   "group": "",
+   "motion": [],
+   "path": "M38 513Q17 280 35 59Q290 109 528 345L363 275L409 363L202 283L163 452L101 353Z",
+   "parentPart": "l0032"
+  },
+  {
+   "id": "l0034",
+   "name": "Ear tuft",
+   "plane": "background",
+   "kind": "path",
+   "src": "",
+   "text": "",
+   "font": "display",
+   "x": 0.4746,
+   "y": 0.40398,
+   "w": 0.09841,
+   "h": 0.09886,
+   "rotation": 0,
+   "skewX": 0,
+   "flipX": true,
+   "flipY": false,
+   "opacity": 1,
+   "color": "#943044",
+   "outline": {
+    "width": 0,
+    "color": "#000000"
+   },
+   "mirror": false,
+   "visible": true,
+   "locked": false,
+   "group": "",
+   "motion": [],
+   "path": "M180 979Q-5 736 42 50Q530 182 976 935L610 724L636 876L404 699L385 922Z",
+   "fill": {
+    "color": "#ffc07a",
+    "kind": "linear",
+    "angle": 90
+   },
+   "parentPart": "l0032"
+  },
+  {
+   "id": "l0035",
+   "name": "Cream cheeks",
+   "plane": "background",
+   "kind": "path",
+   "src": "",
+   "text": "",
+   "font": "display",
+   "x": 0.35794,
+   "y": 0.54489,
+   "w": 0.36667,
+   "h": 0.12841,
+   "rotation": 0,
+   "skewX": 0,
+   "flipX": false,
+   "flipY": false,
+   "opacity": 1,
+   "color": "#fff0c4",
+   "outline": {
+    "width": 0,
+    "color": "#000000"
+   },
+   "mirror": false,
+   "visible": true,
+   "locked": false,
+   "group": "",
+   "motion": [],
+   "path": "M0 172Q308 -55 447 459Q512 524 553 459Q708 -63 1000 172L936 194L998 239Q793 476 650 766Q503 1153 342 769Q238 498 0 242L82 205Z",
+   "parentPart": "l0028"
+  },
+  {
+   "id": "l0036",
+   "name": "Blink",
+   "plane": "background",
+   "kind": "path",
+   "src": "",
+   "text": "",
+   "font": "display",
+   "x": 0.35397,
+   "y": 0.5,
+   "w": 0.24762,
+   "h": 0.03409,
+   "rotation": 0,
+   "skewX": 0,
+   "flipX": false,
+   "flipY": false,
+   "opacity": 1,
+   "color": "#28213f",
+   "outline": {
+    "width": 0,
+    "color": "#000000"
+   },
+   "mirror": false,
+   "visible": true,
+   "locked": false,
+   "group": "",
+   "motion": [],
+   "path": "M0 60Q117 766 340 312Q205 1003 0 60ZM660 312Q902 730 1000 60Q833 992 660 312Z",
+   "parentPart": "l0028"
+  },
+  {
+   "id": "l0037",
+   "name": "Nose",
+   "plane": "background",
+   "kind": "path",
+   "src": "",
+   "text": "",
+   "font": "display",
+   "x": 0.35794,
+   "y": 0.54943,
+   "w": 0.04603,
+   "h": 0.01932,
+   "rotation": 0,
+   "skewX": 0,
+   "flipX": false,
+   "flipY": false,
+   "opacity": 1,
+   "color": "#28213f",
+   "outline": {
+    "width": 0,
+    "color": "#000000"
+   },
+   "mirror": false,
+   "visible": true,
+   "locked": false,
+   "group": "",
+   "motion": [],
+   "path": "M20 260Q10 5 500 12Q986 5 980 260Q484 1420 20 260Z",
+   "parentPart": "l0028"
+  },
+  {
+   "id": "l0038",
+   "name": "Blush",
+   "plane": "background",
+   "kind": "path",
+   "src": "",
+   "text": "",
+   "font": "display",
+   "x": 0.25952,
+   "y": 0.51477,
+   "w": 0.03968,
+   "h": 0.00909,
+   "rotation": 0,
+   "skewX": 0,
+   "flipX": false,
+   "flipY": false,
+   "opacity": 1,
+   "color": "#ff9866",
+   "outline": {
+    "width": 0,
+    "color": "#000000"
+   },
+   "mirror": false,
+   "visible": true,
+   "locked": false,
+   "group": "",
+   "motion": [],
+   "path": "M500 0C776 0 1000 224 1000 500C1000 776 776 1000 500 1000C224 1000 0 776 0 500C0 224 224 0 500 0Z",
+   "parentPart": "l0028"
+  },
+  {
+   "id": "l0039",
+   "name": "Blush",
+   "plane": "background",
+   "kind": "path",
+   "src": "",
+   "text": "",
+   "font": "display",
+   "x": 0.45317,
+   "y": 0.51477,
+   "w": 0.03968,
+   "h": 0.00909,
+   "rotation": 0,
+   "skewX": 0,
+   "flipX": false,
+   "flipY": false,
+   "opacity": 1,
+   "color": "#ff9866",
+   "outline": {
+    "width": 0,
+    "color": "#000000"
+   },
+   "mirror": false,
+   "visible": true,
+   "locked": false,
+   "group": "",
+   "motion": [],
+   "path": "M500 0C776 0 1000 224 1000 500C1000 776 776 1000 500 1000C224 1000 0 776 0 500C0 224 224 0 500 0Z",
+   "parentPart": "l0028"
+  },
+  {
+   "id": "l0040",
+   "name": "Brush",
+   "plane": "background",
+   "kind": "path",
+   "src": "",
+   "text": "",
+   "font": "display",
+   "x": 0.43492,
+   "y": 0.55227,
+   "w": 0.63175,
+   "h": 0.23864,
+   "rotation": 0,
+   "skewX": 0,
+   "flipX": false,
+   "flipY": false,
+   "opacity": 1,
+   "color": "#fa8224",
+   "outline": {
+    "width": 0,
+    "color": "#000000"
+   },
+   "mirror": false,
+   "visible": true,
+   "locked": false,
+   "group": "",
+   "motion": [
+    {
+     "preset": "puppet",
+     "amount": 0.175,
+     "speed": 1,
+     "phase": 0
+    }
+   ],
+   "path": "M862 25C1195 423 847 1058 389 991C88 972 33 681 13 406C242 676 565 298 689 436Q883 337 862 25Z",
+   "fill": {
+    "color": "#df3623",
+    "kind": "linear",
+    "angle": 48
+   },
+   "parentPart": "l0026",
+   "pivotX": 0.92,
+   "pivotY": 0.24
+  },
+  {
+   "id": "l0041",
+   "name": "Tail flame",
+   "plane": "background",
+   "kind": "path",
+   "src": "",
+   "text": "",
+   "font": "display",
+   "x": 0.29048,
+   "y": 0.59545,
+   "w": 0.34603,
+   "h": 0.15682,
+   "rotation": 0,
+   "skewX": 0,
+   "flipX": false,
+   "flipY": false,
+   "opacity": 1,
+   "color": "#fff0c4",
+   "outline": {
+    "width": 0,
+    "color": "#000000"
+   },
+   "mirror": false,
+   "visible": true,
+   "locked": false,
+   "group": "",
+   "motion": [],
+   "path": "M12 82C172 258 473 132 987 63L798 215L912 224L695 418L852 437L601 579L733 627L489 703L511 792C219 684 72 534 12 82Z",
+   "parentPart": "l0040"
+  },
+  {
+   "id": "l0042",
+   "name": "Gold whisk",
+   "plane": "background",
+   "kind": "path",
+   "src": "",
+   "text": "",
+   "font": "display",
+   "x": 0.54921,
+   "y": 0.60455,
+   "w": 0.30159,
+   "h": 0.08636,
+   "rotation": 0,
+   "skewX": 0,
+   "flipX": false,
+   "flipY": false,
+   "opacity": 1,
+   "color": "#ffba4c",
+   "outline": {
+    "width": 0,
+    "color": "#000000"
+   },
+   "mirror": false,
+   "visible": true,
+   "locked": false,
+   "group": "",
+   "motion": [],
+   "path": "M0 961Q831 927 1000 14Q976 834 0 961Z",
+   "parentPart": "l0040"
+  },
+  {
+   "id": "l0043",
+   "name": "Distant ridges 1",
+   "plane": "background",
+   "kind": "path",
+   "src": "",
+   "text": "",
+   "font": "display",
+   "x": 0.5,
+   "y": 0.80682,
+   "w": 1,
+   "h": 0.38636,
+   "rotation": 0,
+   "skewX": 0,
+   "flipX": false,
+   "flipY": false,
+   "opacity": 1,
+   "color": "#563262",
+   "outline": {
+    "width": 0,
+    "color": "#000000"
+   },
+   "mirror": false,
+   "visible": true,
+   "locked": false,
+   "group": "",
+   "motion": [],
+   "path": "M0 1000V170L0 98L67 225L133 240L200 369L267 527L333 605L400 606L467 510L533 574L600 503L667 547L733 551L800 454L867 305L933 231L1000 237V1000Z"
+  },
+  {
+   "id": "l0044",
+   "name": "Distant ridges 2",
+   "plane": "background",
+   "kind": "path",
+   "src": "",
+   "text": "",
+   "font": "display",
+   "x": 0.5,
+   "y": 0.8358,
+   "w": 1,
+   "h": 0.32841,
+   "rotation": 0,
+   "skewX": 0,
+   "flipX": false,
+   "flipY": false,
+   "opacity": 1,
+   "color": "#372550",
+   "outline": {
+    "width": 0,
+    "color": "#000000"
+   },
+   "mirror": false,
+   "visible": true,
+   "locked": false,
+   "group": "",
+   "motion": [],
+   "path": "M0 1000V180L0 122L67 269L133 333L200 456L267 379L333 505L400 645L467 618L533 612L600 516L667 587L733 425L800 484L867 226L933 337L1000 239V1000Z"
+  },
+  {
+   "id": "l0045",
+   "name": "Distant ridges 3",
+   "plane": "background",
+   "kind": "path",
+   "src": "",
+   "text": "",
+   "font": "display",
+   "x": 0.5,
+   "y": 0.86477,
+   "w": 1,
+   "h": 0.27045,
+   "rotation": 0,
+   "skewX": 0,
+   "flipX": false,
+   "flipY": false,
+   "opacity": 1,
+   "color": "#191d41",
+   "outline": {
+    "width": 0,
+    "color": "#000000"
+   },
+   "mirror": false,
+   "visible": true,
+   "locked": false,
+   "group": "",
+   "motion": [],
+   "path": "M0 1000V190L0 251L67 282L133 224L200 299L267 498L333 574L400 458L467 650L533 656L600 631L667 590L733 538L800 390L867 371L933 300L1000 166V1000Z"
+  },
+  {
+   "id": "l0046",
+   "name": "Distant ridges 4",
+   "plane": "background",
+   "kind": "path",
+   "src": "",
+   "text": "",
+   "font": "display",
+   "x": 0.5,
+   "y": 0.89375,
+   "w": 1,
+   "h": 0.2125,
+   "rotation": 0,
+   "skewX": 0,
+   "flipX": false,
+   "flipY": false,
+   "opacity": 1,
+   "color": "#0e142d",
+   "outline": {
+    "width": 0,
+    "color": "#000000"
+   },
+   "mirror": false,
+   "visible": true,
+   "locked": false,
+   "group": "",
+   "motion": [],
+   "path": "M0 1000V200L0 158L67 333L133 234L200 307L267 468L333 488L400 463L467 463L533 544L600 468L667 440L733 439L800 448L867 400L933 146L1000 127V1000Z"
+  },
+  {
+   "id": "l0047",
+   "name": "Pines",
+   "plane": "background",
+   "kind": "path",
+   "src": "",
+   "text": "",
+   "font": "display",
+   "x": 0.5,
+   "y": 0.82784,
+   "w": 1,
+   "h": 0.34432,
+   "rotation": 0,
+   "skewX": 0,
+   "flipX": false,
+   "flipY": false,
+   "opacity": 1,
+   "color": "#0c132e",
+   "outline": {
+    "width": 0,
+    "color": "#000000"
+   },
+   "mirror": false,
+   "visible": true,
+   "locked": false,
+   "group": "",
+   "motion": [],
+   "path": "M0 212l-27 229h9l-20 169h11l-24 189h12L-51 1000H51l-26 -201h12l-20 -189h10l-20 -169h11ZM46 191l-26 235h9l-19 174h10l-23 194h12L-2 1000H94l-24 -206h12l-19 -194h10l-19 -174h10ZM92 327l-24 195h8l-18 145h10l-22 162h11L47 1000H138l-23 -172h11l-18 -162h9l-18 -145h10ZM138 395l-23 175h8l-17 130h9l-20 145h11L95 1000H181l-22 -154h11l-17 -145h9l-17 -130h9ZM184 448l-22 160h7l-16 119h9l-19 132h10L144 1000H224l-20 -141h10l-16 -132h8l-16 -119h9ZM230 498l-20 146h7l-15 108h8l-18 120h9L192 1000H268l-19 -128h9l-15 -120h8l-15 -108h8ZM276 562l-19 127h6l-14 94h8l-17 105h9L241 1000H311l-18 -112h9l-14 -105h7l-14 -94h8ZM322 619l-17 110h6l-13 82h7l-15 91h8L290 1000H355l-16 -97h8l-13 -91h7l-13 -82h7ZM368 654l-16 100h6l-12 74h6l-14 83h7L338 1000H398l-15 -88h7l-12 -83h6l-12 -74h6Z"
+  },
+  {
+   "id": "l0048",
+   "name": "Pines",
+   "plane": "background",
+   "kind": "path",
+   "src": "",
+   "text": "",
+   "font": "display",
+   "x": 0.5,
+   "y": 0.84659,
+   "w": 1,
+   "h": 0.30682,
+   "rotation": 0,
+   "skewX": 0,
+   "flipX": true,
+   "flipY": false,
+   "opacity": 1,
+   "color": "#0c132e",
+   "outline": {
+    "width": 0,
+    "color": "#000000"
+   },
+   "mirror": false,
+   "visible": true,
+   "locked": false,
+   "group": "",
+   "motion": [],
+   "path": "M0 155l-27 245h9l-20 182h11l-24 203h12L-51 1000H51l-26 -215h12l-20 -203h10l-20 -182h11ZM46 282l-26 208h9l-19 154h10l-23 172h12L-2 1000H94l-24 -183h12l-19 -172h10l-19 -154h10ZM92 389l-24 177h8l-18 131h10l-22 147h11L47 1000H138l-23 -156h11l-18 -147h9l-18 -131h10ZM138 410l-23 171h8l-17 127h9l-20 142h11L95 1000H181l-22 -150h11l-17 -142h9l-17 -127h9ZM184 492l-22 147h7l-16 109h9l-19 122h10L144 1000H224l-20 -130h10l-16 -122h8l-16 -109h9ZM230 474l-20 153h7l-15 113h8l-18 126h9L192 1000H268l-19 -134h9l-15 -126h8l-15 -113h8ZM276 622l-19 110h6l-14 81h8l-17 91h9L241 1000H311l-18 -96h9l-14 -91h7l-14 -81h8ZM322 549l-17 131h6l-13 97h7l-15 108h8L290 1000H355l-16 -115h8l-13 -108h7l-13 -97h7ZM368 591l-16 119h6l-12 88h6l-14 98h7L338 1000H398l-15 -104h7l-12 -98h6l-12 -88h6Z"
+  },
+  {
+   "id": "l0049",
+   "name": "Firefly 1",
+   "plane": "background",
+   "kind": "path",
+   "src": "",
+   "text": "",
+   "font": "display",
+   "x": 0.25786,
+   "y": 0.65771,
+   "w": 0.00476,
+   "h": 0.00341,
+   "rotation": 0,
+   "skewX": 0,
+   "flipX": false,
+   "flipY": false,
+   "opacity": 1,
+   "color": "#fff0c4",
+   "outline": {
+    "width": 0,
+    "color": "#000000"
+   },
+   "mirror": false,
+   "visible": true,
+   "locked": false,
+   "group": "",
+   "motion": [
+    {
+     "preset": "orbit",
+     "amount": 1.8,
+     "speed": 1,
+     "phase": 0
+    },
+    {
+     "preset": "shimmer",
+     "amount": 1.8,
+     "speed": 2,
+     "phase": 0
+    }
+   ],
+   "path": "M500 0C776 0 1000 224 1000 500C1000 776 776 1000 500 1000C224 1000 0 776 0 500C0 224 224 0 500 0Z"
+  },
+  {
+   "id": "l0050",
+   "name": "Firefly 2",
+   "plane": "background",
+   "kind": "path",
+   "src": "",
+   "text": "",
+   "font": "display",
+   "x": 0.26216,
+   "y": 0.72614,
+   "w": 0.00635,
+   "h": 0.00455,
+   "rotation": 0,
+   "skewX": 0,
+   "flipX": false,
+   "flipY": false,
+   "opacity": 1,
+   "color": "#fff0c4",
+   "outline": {
+    "width": 0,
+    "color": "#000000"
+   },
+   "mirror": false,
+   "visible": true,
+   "locked": false,
+   "group": "",
+   "motion": [
+    {
+     "preset": "orbit",
+     "amount": 1.8,
+     "speed": 1,
+     "phase": 0.12
+    },
+    {
+     "preset": "shimmer",
+     "amount": 1.8,
+     "speed": 2,
+     "phase": 0.12
+    }
+   ],
+   "path": "M500 0C776 0 1000 224 1000 500C1000 776 776 1000 500 1000C224 1000 0 776 0 500C0 224 224 0 500 0Z"
+  },
+  {
+   "id": "l0051",
+   "name": "Firefly 3",
+   "plane": "background",
+   "kind": "path",
+   "src": "",
+   "text": "",
+   "font": "display",
+   "x": 0.64975,
+   "y": 0.6372,
+   "w": 0.00794,
+   "h": 0.00568,
+   "rotation": 0,
+   "skewX": 0,
+   "flipX": false,
+   "flipY": false,
+   "opacity": 1,
+   "color": "#fff0c4",
+   "outline": {
+    "width": 0,
+    "color": "#000000"
+   },
+   "mirror": false,
+   "visible": true,
+   "locked": false,
+   "group": "",
+   "motion": [
+    {
+     "preset": "orbit",
+     "amount": 1.8,
+     "speed": 1,
+     "phase": 0.24
+    },
+    {
+     "preset": "shimmer",
+     "amount": 1.8,
+     "speed": 2,
+     "phase": 0.24
+    }
+   ],
+   "path": "M500 0C776 0 1000 224 1000 500C1000 776 776 1000 500 1000C224 1000 0 776 0 500C0 224 224 0 500 0Z"
+  },
+  {
+   "id": "l0052",
+   "name": "Firefly 4",
+   "plane": "background",
+   "kind": "path",
+   "src": "",
+   "text": "",
+   "font": "display",
+   "x": 0.13861,
+   "y": 0.7455,
+   "w": 0.00476,
+   "h": 0.00341,
+   "rotation": 0,
+   "skewX": 0,
+   "flipX": false,
+   "flipY": false,
+   "opacity": 1,
+   "color": "#fff0c4",
+   "outline": {
+    "width": 0,
+    "color": "#000000"
+   },
+   "mirror": false,
+   "visible": true,
+   "locked": false,
+   "group": "",
+   "motion": [
+    {
+     "preset": "orbit",
+     "amount": 1.8,
+     "speed": 1,
+     "phase": 0.36
+    },
+    {
+     "preset": "shimmer",
+     "amount": 1.8,
+     "speed": 2,
+     "phase": 0.36
+    }
+   ],
+   "path": "M500 0C776 0 1000 224 1000 500C1000 776 776 1000 500 1000C224 1000 0 776 0 500C0 224 224 0 500 0Z"
+  },
+  {
+   "id": "l0053",
+   "name": "Firefly 5",
+   "plane": "background",
+   "kind": "path",
+   "src": "",
+   "text": "",
+   "font": "display",
+   "x": 0.32858,
+   "y": 0.64378,
+   "w": 0.00635,
+   "h": 0.00455,
+   "rotation": 0,
+   "skewX": 0,
+   "flipX": false,
+   "flipY": false,
+   "opacity": 1,
+   "color": "#fff0c4",
+   "outline": {
+    "width": 0,
+    "color": "#000000"
+   },
+   "mirror": false,
+   "visible": true,
+   "locked": false,
+   "group": "",
+   "motion": [
+    {
+     "preset": "orbit",
+     "amount": 1.8,
+     "speed": 1,
+     "phase": 0.48
+    },
+    {
+     "preset": "shimmer",
+     "amount": 1.8,
+     "speed": 2,
+     "phase": 0.48
+    }
+   ],
+   "path": "M500 0C776 0 1000 224 1000 500C1000 776 776 1000 500 1000C224 1000 0 776 0 500C0 224 224 0 500 0Z"
+  },
+  {
+   "id": "l0054",
+   "name": "Firefly 6",
+   "plane": "background",
+   "kind": "path",
+   "src": "",
+   "text": "",
+   "font": "display",
+   "x": 0.31658,
+   "y": 0.70206,
+   "w": 0.00794,
+   "h": 0.00568,
+   "rotation": 0,
+   "skewX": 0,
+   "flipX": false,
+   "flipY": false,
+   "opacity": 1,
+   "color": "#fff0c4",
+   "outline": {
+    "width": 0,
+    "color": "#000000"
+   },
+   "mirror": false,
+   "visible": true,
+   "locked": false,
+   "group": "",
+   "motion": [
+    {
+     "preset": "orbit",
+     "amount": 1.8,
+     "speed": 1,
+     "phase": 0.6
+    },
+    {
+     "preset": "shimmer",
+     "amount": 1.8,
+     "speed": 2,
+     "phase": 0.6
+    }
+   ],
+   "path": "M500 0C776 0 1000 224 1000 500C1000 776 776 1000 500 1000C224 1000 0 776 0 500C0 224 224 0 500 0Z"
+  },
+  {
+   "id": "l0055",
+   "name": "Firefly 7",
+   "plane": "background",
+   "kind": "path",
+   "src": "",
+   "text": "",
+   "font": "display",
+   "x": 0.46584,
+   "y": 0.9539,
+   "w": 0.00476,
+   "h": 0.00341,
+   "rotation": 0,
+   "skewX": 0,
+   "flipX": false,
+   "flipY": false,
+   "opacity": 1,
+   "color": "#fff0c4",
+   "outline": {
+    "width": 0,
+    "color": "#000000"
+   },
+   "mirror": false,
+   "visible": true,
+   "locked": false,
+   "group": "",
+   "motion": [
+    {
+     "preset": "orbit",
+     "amount": 1.8,
+     "speed": 1,
+     "phase": 0.72
+    },
+    {
+     "preset": "shimmer",
+     "amount": 1.8,
+     "speed": 2,
+     "phase": 0.72
+    }
+   ],
+   "path": "M500 0C776 0 1000 224 1000 500C1000 776 776 1000 500 1000C224 1000 0 776 0 500C0 224 224 0 500 0Z"
+  },
+  {
+   "id": "l0056",
+   "name": "Firefly 8",
+   "plane": "background",
+   "kind": "path",
+   "src": "",
+   "text": "",
+   "font": "display",
+   "x": 0.4945,
+   "y": 0.68181,
+   "w": 0.00635,
+   "h": 0.00455,
+   "rotation": 0,
+   "skewX": 0,
+   "flipX": false,
+   "flipY": false,
+   "opacity": 1,
+   "color": "#fff0c4",
+   "outline": {
+    "width": 0,
+    "color": "#000000"
+   },
+   "mirror": false,
+   "visible": true,
+   "locked": false,
+   "group": "",
+   "motion": [
+    {
+     "preset": "orbit",
+     "amount": 1.8,
+     "speed": 1,
+     "phase": 0.84
+    },
+    {
+     "preset": "shimmer",
+     "amount": 1.8,
+     "speed": 2,
+     "phase": 0.84
+    }
+   ],
+   "path": "M500 0C776 0 1000 224 1000 500C1000 776 776 1000 500 1000C224 1000 0 776 0 500C0 224 224 0 500 0Z"
+  },
+  {
+   "id": "l0020",
+   "name": "Moon thread",
+   "plane": "background",
+   "kind": "path",
+   "src": "",
+   "text": "",
+   "font": "display",
+   "x": 0.34627,
+   "y": 0.74205,
+   "w": 0.01,
+   "h": 0.10455,
+   "rotation": 0,
+   "skewX": 0,
+   "flipX": false,
+   "flipY": false,
+   "opacity": 1,
+   "color": "#f5ab61",
+   "outline": {
+    "width": 0,
+    "color": "#000000"
+   },
+   "mirror": false,
+   "visible": true,
+   "locked": false,
+   "group": "",
+   "motion": [],
+   "path": "M0 0H244V1000H0Z"
+  },
+  {
+   "id": "l0021",
+   "name": "Moon thread",
+   "plane": "background",
+   "kind": "path",
+   "src": "",
+   "text": "",
+   "font": "display",
+   "x": 0.605,
+   "y": 0.77841,
+   "w": 0.01,
+   "h": 0.15227,
+   "rotation": 0,
+   "skewX": 0,
+   "flipX": false,
+   "flipY": false,
+   "opacity": 1,
+   "color": "#f5ab61",
+   "outline": {
+    "width": 0,
+    "color": "#000000"
+   },
+   "mirror": false,
+   "visible": true,
+   "locked": false,
+   "group": "",
+   "motion": [],
+   "path": "M0 0H244V1000H0Z"
+  },
+  {
+   "id": "l0022",
+   "name": "Moon thread",
+   "plane": "background",
+   "kind": "path",
+   "src": "",
+   "text": "",
+   "font": "display",
+   "x": 0.67643,
+   "y": 0.725,
+   "w": 0.01,
+   "h": 0.09091,
+   "rotation": 0,
+   "skewX": 0,
+   "flipX": false,
+   "flipY": false,
+   "opacity": 1,
+   "color": "#f5ab61",
+   "outline": {
+    "width": 0,
+    "color": "#000000"
+   },
+   "mirror": false,
+   "visible": true,
+   "locked": false,
+   "group": "",
+   "motion": [],
+   "path": "M0 0H244V1000H0Z"
+  },
+  {
+   "id": "l0023",
+   "name": "Wish",
+   "plane": "background",
+   "kind": "path",
+   "src": "",
+   "text": "",
+   "font": "display",
+   "x": 0.34286,
+   "y": 0.81045,
+   "w": 0.05079,
+   "h": 0.04364,
+   "rotation": 0,
+   "skewX": 0,
+   "flipX": false,
+   "flipY": false,
+   "opacity": 1,
+   "color": "#fff0c4",
+   "outline": {
+    "width": 0,
+    "color": "#000000"
+   },
+   "mirror": false,
+   "visible": true,
+   "locked": false,
+   "group": "",
+   "motion": [
+    {
+     "preset": "puppet",
+     "amount": 0.4,
+     "speed": 2,
+     "phase": 0.36
+    },
+    {
+     "preset": "shimmer",
+     "amount": 1.1,
+     "speed": 2,
+     "phase": 0.7931818181818182
+    }
+   ],
+   "path": "M500 0Q551 460 1000 500Q551 540 500 1000Q449 540 0 500Q449 460 500 0Z",
+   "pivotX": 0.5,
+   "pivotY": 0
+  },
+  {
+   "id": "l0024",
+   "name": "Wish",
+   "plane": "background",
+   "kind": "path",
+   "src": "",
+   "text": "",
+   "font": "display",
+   "x": 0.60159,
+   "y": 0.8775,
+   "w": 0.06667,
+   "h": 0.05727,
+   "rotation": 0,
+   "skewX": 0,
+   "flipX": false,
+   "flipY": false,
+   "opacity": 1,
+   "color": "#fff0c4",
+   "outline": {
+    "width": 0,
+    "color": "#000000"
+   },
+   "mirror": false,
+   "visible": true,
+   "locked": false,
+   "group": "",
+   "motion": [
+    {
+     "preset": "puppet",
+     "amount": 0.4,
+     "speed": 2,
+     "phase": 0.6316666666666667
+    },
+    {
+     "preset": "shimmer",
+     "amount": 1.1,
+     "speed": 2,
+     "phase": 0.8534090909090909
+    }
+   ],
+   "path": "M500 0Q551 460 1000 500Q551 540 500 1000Q449 540 0 500Q449 460 500 0Z",
+   "pivotX": 0.5,
+   "pivotY": 0
+  },
+  {
+   "id": "l0025",
+   "name": "Wish",
+   "plane": "background",
+   "kind": "path",
+   "src": "",
+   "text": "",
+   "font": "display",
+   "x": 0.67302,
+   "y": 0.77864,
+   "w": 0.03492,
+   "h": 0.03,
+   "rotation": 0,
+   "skewX": 0,
+   "flipX": false,
+   "flipY": false,
+   "opacity": 1,
+   "color": "#fff0c4",
+   "outline": {
+    "width": 0,
+    "color": "#000000"
+   },
+   "mirror": false,
+   "visible": true,
+   "locked": false,
+   "group": "",
+   "motion": [
+    {
+     "preset": "puppet",
+     "amount": 0.4,
+     "speed": 2,
+     "phase": 0.7066666666666667
+    },
+    {
+     "preset": "shimmer",
+     "amount": 1.1,
+     "speed": 2,
+     "phase": 0.7681818181818182
+    }
+   ],
+   "path": "M500 0Q551 460 1000 500Q551 540 500 1000Q449 540 0 500Q449 460 500 0Z",
+   "pivotX": 0.5,
+   "pivotY": 0
+  }
+ ]
+}

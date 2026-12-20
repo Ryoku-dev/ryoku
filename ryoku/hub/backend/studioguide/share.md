@@ -25,6 +25,20 @@ and imports as a still. Classic ruler cards and sticker scans still work.
 Read `studio guide interactive` for playback, privacy and offline editions.
 Read `studio guide submit` for design review and approved automatic updates.
 
+## Editable projects
+
+To let another person change your layers, choose **Design → Share → Save project**.
+Check every referenced picture, including hidden layers and areas outside the
+crop. The file includes these sources. The recipient chooses **Import → Open
+project** and gets a separate design. The size limit is 32 MiB and projects
+with QML are excluded.
+
+    ryoku-hub studio export-project <id> draft.ryokuproject
+    ryoku-hub studio import-project draft.ryokuproject
+
+For playback use **Import → Open a card** or **Paste a card**. Received
+cards stay in Binder.
+
 ## Free canvas
 
 In The card, open Layout and sticker and choose Free canvas. The frame and

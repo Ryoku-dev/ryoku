@@ -27,6 +27,25 @@ Preserve their current design by creating a project or duplicating its ID.
    and scene for 30 days. Reuse saved files to conserve the 12 slots.
    Check the linked image in another Binder and confirm it shows Replay.
 
+## Edit alongside the person
+
+For embedded assistance, open **Assistant** and choose a Ryoni, Pi or OMP
+model configured in Ryoni. Studio provides the installed schema, allowed
+tools, layer geometry and current selection. Use the selected scope and
+preview proposed edits. Applying is the user's decision. To change the
+art by hand, return to **Design** in the same session.
+
+An external agent can run `ryoku-hub studio open ID assistant` or
+`ryoku-hub studio open ID design`. Keep that project open. Use the CLI
+for edits and check the result with `studio get ID` and a local render.
+Try `dragon` and `tidepool` for interactive illustrations, or `fox` for
+a layered rig. Read the project before targeting any individual part.
+
+For an editable handoff, run `ryoku-hub studio export-project ID draft.ryokuproject`
+after checking for private source pictures, hidden layers and cropped content.
+Use `ryoku-hub studio import-project draft.ryokuproject` to make an independent
+copy. The project format excludes custom QML. A .ryokucard belongs in Binder.
+
 ## Start with an interactive world
 
 The shell examples use jq. Run commands from a writable output folder.

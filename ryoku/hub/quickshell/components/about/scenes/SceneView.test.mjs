@@ -43,6 +43,19 @@ test("cloud decoding preserves all bytes and rejects malformed and excessive poi
         assert.equal(cloud(malformed).length, 0);
 });
 
+test("Moonfang loops seamlessly, blinks, breathes and follows touches", () => {
+    const dragon = {};
+    vm.runInNewContext(readFileSync(new URL("Dragon.js", scenes), "utf8"), dragon);
+    const frame = (t, wave = 0) => dragon.pose(t, 0, 0, 1, .2, .8, wave, .6, .45);
+    const rest = frame(0), end = frame(2 * Math.PI), awake = frame(0, .6);
+    for (const key of ["dx", "dy", "tilt", "gape", "lid", "flare"])
+        assert.ok(Math.abs(rest[key] - end[key]) < 1e-6, key + " must loop");
+    assert.ok(frame(4.48).lid < .03 && rest.lid > .99);
+    assert.ok(Math.abs(frame(1.5).gape - rest.gape) > .04);
+    assert.ok(awake.dy < rest.dy - 5 && awake.gape > rest.gape + .1);
+    assert.ok(awake.flare > rest.flare && awake.dx > rest.dx);
+});
+
 const runner = "/usr/lib/qt6/bin/qmltestrunner";
 const available = existsSync(runner) && existsSync("/usr/bin/xvfb-run")
     && existsSync("/usr/lib/qt6/qml/QtQuick3D/qmldir");
@@ -81,6 +94,28 @@ Item {
     TestCase {
         name: "RyokuScene"
         when: windowShown
+        function test_illustrations() {
+            card.interactive = true;
+            card.playing = true;
+            for (const preset of ["dragon", "tidepool"]) {
+                card.time = 0;
+                card.settings = { preset, night:true, amount:.8 };
+                tryCompare(card, "ready", true);
+                compare(card.fallback, false);
+                waitForRendering(card);
+                const start = grabImage(card);
+                card.time = 1.25;
+                tryVerify(() => !start.equals(grabImage(card)), 2000, preset + " needs idle motion");
+                mouseClick(card, 300, 420);
+                tryVerify(() => card.ripple > .1);
+                mouseDrag(card, 300, 420, 80, 40);
+                verify(card.pan < 0 && card.lift > 0);
+                card.reducedMotion = true;
+                compare(card.ripple, 0);
+                compare(card.seconds, 0);
+                card.reducedMotion = false;
+            }
+        }
         function test_camera() {
             tryCompare(card, "ready", true);
             compare(card.fallback, software);

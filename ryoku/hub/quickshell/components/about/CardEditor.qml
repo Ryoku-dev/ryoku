@@ -29,6 +29,7 @@ Dialog {
     property bool hosted: false
     signal addPictureToDesign(string path)
     signal takeOffDesign()
+    signal importRequested()
     readonly property bool editingPicture: root.tab === "picture" || root.tab === "adjust"
     readonly property bool covered: root.hosted && (!!Badge.live || !!Badge.ownDesign?.spec?.card || !!Badge.ownDesign?.card)
     readonly property string layerSource: root.custom ? CardMedia.file
@@ -874,6 +875,36 @@ Dialog {
                         width: parent.width
                         spacing: LithicTokens.space.s3
 
+                        Flow {
+                            visible: !!liveCard.sticker
+                            spacing: LithicTokens.space.s2
+                            width: parent.width
+                            Plaque {
+                                text: I18n.tr("Save playable card")
+                                glyph: "download"
+                                kind: "gold"
+                                busy: share.job === "portable"
+                                enabled: !share.job
+                                onClicked: share.take("portable", true)
+                            }
+                            Plaque {
+                                visible: root.hosted
+                                text: I18n.tr("Import")
+                                glyph: "file_open"
+                                kind: "line"
+                                enabled: !share.job
+                                onClicked: root.importRequested()
+                            }
+                        }
+                        Label {
+                            visible: !!liveCard.sticker
+                            width: parent.width
+                            typeRole: "body"
+                            inkRole: "fg2"
+                            wrapMode: Text.Wrap
+                            elide: Text.ElideNone
+                            text: I18n.tr("Send the .ryokucard file for offline playback. It includes your profile and machine specs. Open it in Import or Binder.")
+                        }
                         Label {
                             width: parent.width
                             text: I18n.tr("Your machine draws a %1 card").replace("%1", I18n.tr(liveCard.rarity.tier.name))

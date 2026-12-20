@@ -1,0 +1,62 @@
+{
+ "version": 1,
+ "name": "Moon jelly",
+ "loop": 6,
+ "card": {
+  "scene": {
+   "preset": "tidepool",
+   "night": true,
+   "amount": 0.84,
+   "wind": 0.12,
+   "zoom": 1,
+   "pitch": 0,
+   "yaw": 0,
+   "finish": "",
+   "filter": "",
+   "grain": 0.2,
+   "strength": 0.35,
+   "reveal": "rise"
+  },
+  "sticker": {
+   "enabled": true,
+   "finish": "orbit",
+   "back": true,
+   "x": 0.5,
+   "y": 0.5,
+   "pinStyle": "crest"
+  },
+  "palette": {
+   "ink": "#fff4de",
+   "accent": "#7beff9",
+   "plate": "#091436",
+   "rim": "#7beff9"
+  },
+  "effects": [],
+  "words": {},
+  "badge": {
+   "accent": "#7beff9"
+  }
+ },
+ "planes": {
+  "background": {},
+  "frame": {},
+  "emblem": {},
+  "art0": {
+   "depth": 0,
+   "blend": "normal"
+  },
+  "art1": {
+   "depth": 0.35,
+   "blend": "normal"
+  },
+  "art2": {
+   "depth": 0.7,
+   "blend": "normal"
+  },
+  "art3": {
+   "depth": 1,
+   "blend": "normal"
+  }
+ },
+ "layers": []
+}

@@ -273,6 +273,10 @@ ShellRoot {
         Badge.live = { id:"0123456789ab", dir:Quickshell.env("HOME") };
         const classic = find(studio, it => it.visible && it instanceof About.TradingCard);
         check(editor.covered && classic && !classic.wearsLive && !classic.design, "a worn design cannot hide the picture being adjusted");
+        studio.go("current");
+        const active = find(studio, it => it.visible && it instanceof About.TradingCard);
+        check(active && active.wearsLive && active.sceneInteractive && !studio.projectsStarted, "current shows the Home card without loading an unrelated project");
+        studio.go("adjust");
         Badge.live = null;
         studio.width = originalWidth;
         const ink = control(studio, "Ink the dark parts", "toggled");
@@ -280,17 +284,23 @@ ShellRoot {
         check(ink.checked && ProfileStore.get("hero.invert", false), "invert ink");
         control(studio, "Frame", "select").select(1);
         check(ProfileStore.get("hero.fit", false), "whole picture");
-        studio.sections.forEach((name, i) => {
+        studio.sections.forEach(name => {
             studio.go(name);
             const place = studio.places.findIndex(p => p.sections.indexOf(name) >= 0);
             check(studio.section === name && rail.currentIndex === place, "section " + name);
-            check(editor.showing === (i > 1), "editor lifecycle " + name);
-            if (i > 1)
+            const editing = ["picture", "adjust", "words", "layout", "badge", "share", "submit"].includes(name);
+            check(editor.showing === editing, "editor lifecycle " + name);
+            if (editing)
                 check(editor.tab === name, "tab " + name);
         });
-        rail.destinationTriggered(0, null);
+        function visit(section) {
+            rail.destinationTriggered(studio.places.findIndex(p => p.sections[0] === section), null);
+        }
+        visit("current");
+        check(studio.section === "current" && !editor.showing, "Your card always opens the active card");
+        visit("design");
         check(studio.section === "design", "Design opens on the canvas");
-        rail.destinationTriggered(3, null);
+        visit("share");
         check(studio.section === "submit", "another place opens where it was left");
         studio.go("nowhere/else");
         check(studio.section === "submit", "unknown sections change nothing");

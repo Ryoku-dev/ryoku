@@ -92,7 +92,7 @@ Column {
         Choices {
             field: "preset"
             options: [["", I18n.tr("Off")], ["print", I18n.tr("2D art")], ["pond", I18n.tr("Koi pond")],
-                ["city", I18n.tr("City")], ["garden", I18n.tr("Pixel Play")], ["aurora", I18n.tr("Aurora")], ["cosmos", I18n.tr("Star cloud")], ["mesh", I18n.tr("Mesh gradient")]].concat(root.scene.cloud ? [["cloud", I18n.tr("Point cloud")]] : [])
+                ["city", I18n.tr("City")], ["garden", I18n.tr("Pixel Play")], ["dragon", I18n.tr("Moonfang")], ["tidepool", I18n.tr("Moon jelly")], ["aurora", I18n.tr("Aurora")], ["cosmos", I18n.tr("Star cloud")], ["mesh", I18n.tr("Mesh gradient")]].concat(root.scene.cloud ? [["cloud", I18n.tr("Point cloud")]] : [])
         }
         Plaque {
             kind: "line"
@@ -159,6 +159,8 @@ Column {
             spacing: LithicTokens.space.s2
             Note {
                 text: root.scene.preset === "mesh" ? I18n.tr("Play and drag a colour. Tune its two positions above.") : root.scene.preset === "garden" ? I18n.tr("Play, then pull the branches to shake leaves loose.")
+                    : root.scene.preset === "tidepool" ? I18n.tr("Drag to shift the current. Tap to stir the water.")
+                    : root.scene.preset === "dragon" ? I18n.tr("Drag to guide the dragon. Tap to wake it or send ripples across the pool.")
                     : I18n.tr("Play and drag to orbit. Pause to arrange layers and pins.")
             }
             Segmented {
@@ -168,7 +170,7 @@ Column {
                 Binding on currentIndex { value: root.scene.night ? 1 : 0 }
                 onActivated: index => root.edit("night", index === 1)
             }
-            Dial { title: I18n.tr("Orbit"); field: "yaw"; from: -60; to: 60; stepSize: 1 }
+            Dial { title: root.scene.preset === "dragon" ? I18n.tr("Gaze") : I18n.tr("Orbit"); field: "yaw"; from: -60; to: 60; stepSize: 1 }
             Dial { title: I18n.tr("Elevation"); field: "pitch"; from: -25; to: 25; stepSize: 1 }
             Dial { title: I18n.tr("Zoom"); field: "zoom"; from: .75; to: 1.4; fallback: 1 }
             Dial { title: I18n.tr("Wind"); field: "wind"; from: -1 }

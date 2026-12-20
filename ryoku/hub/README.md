@@ -157,13 +157,17 @@ ranking is `HubSearchIndex` from `Ryoku.Text`, with a synonym table in
 the profile plate. It follows **Layout** in Card Studio. Both save immediately
 and support Undo. Only the sharing controls change what friends can see.
 
-**Customise** opens Card Studio on **Design**. You can also use the launcher entry
-**Card Studio** or `ryoku-shell studio open [section] [design id]`, with `section`
-one of design, resources, picture, adjust, words, layout, badge, submit or share.
-Design is a canvas with the live card on it: start from a ready-made design, drag
-in shapes, icons, pictures and words, draw with the pen, and the side panel shows
-what fits the selection. The rest is Your card (picture, words, layout), Badge and
-Share. Projects are kept in `~/.local/share/ryoku/card-studio/`. The studio lives
+**Customise** opens **Your card → Current** with the design on Home.
+Launch **Card Studio** directly to browse Playable, GIF loops and Classic under
+**Create**. Choose **Design** to draw and animate. On a small screen, Add,
+Layers and Edit share one panel. **Assistant** opens Ryoni with the same
+project and a model picker. Check its preview and apply or discard changes.
+**Import** opens received cards in Binder and editable .ryokuproject files
+as independent designs. Read `ryoku-hub studio guide interactive` for a tour.
+
+Use `ryoku-shell studio open [section] [design id]` with create, design,
+resources, assistant, import, current, picture, adjust, words, layout, badge,
+submit or share. Projects are kept in `~/.local/share/ryoku/card-studio/`. The studio lives
 in `quickshell/studio/` (deployed to `~/.config/quickshell/hub/studio`), with its
 backend under `ryoku-hub studio`, which can set everything the window can:
 `ryoku-hub studio guide` explains it to a person or an agent.

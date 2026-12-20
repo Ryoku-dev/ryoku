@@ -75,6 +75,18 @@ function planeSize(name) {
     return p ? { width: p.baked.width, height: p.baked.height } : null;
 }
 
+// Fractions of the target plane, preserving the source aspect even at the
+// maximum allowed magnification. A later Fit recovers every cropped edge.
+function framePicture(plane, source, cover) {
+    const size = planeSize(plane);
+    if (!size || !(source?.width > 0 && source?.height > 0))
+        return {};
+    const aspect = source.width * size.height / (source.height * size.width);
+    const h = Math.min(cover ? Math.max(1, 1 / aspect) : Math.min(1, 1 / aspect),
+                       LIMITS.sizeMax, LIMITS.sizeMax / aspect);
+    return { x: .5, y: .5, w: h * aspect, h: h };
+}
+
 function bakedSize(name, moving) {
     var p = TABLE[name];
     var s = p ? (moving ? p.moving : p.baked) : null;

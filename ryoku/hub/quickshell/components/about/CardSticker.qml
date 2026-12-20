@@ -134,7 +134,7 @@ Rectangle {
         }
     }
     Rectangle {
-        visible: root.orbit && root.settings.details
+        visible: root.orbit && !!root.settings.details
         y: root.width - 3
         width: root.width
         height: root.height - y
@@ -143,7 +143,7 @@ Rectangle {
         border.color: root.trim
     }
     Item {
-        visible: root.settings.details && !root.plain
+        visible: !!root.settings.details && !root.plain
         x: root.width - 17
         y: root.width + 7
         Repeater {
@@ -161,7 +161,7 @@ Rectangle {
         }
     }
     Text {
-        visible: root.settings.details
+        visible: !!root.settings.details
         x: 9
         y: root.width - 4
         width: root.width - 36
@@ -174,7 +174,7 @@ Rectangle {
         elide: Text.ElideRight
     }
     Text {
-        visible: root.settings.details
+        visible: !!root.settings.details
         x: 9
         y: root.width + 18
         width: root.width - 18

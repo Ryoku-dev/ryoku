@@ -10,20 +10,21 @@ import "../components/about"
 import "editor" as Editor
 import "panels"
 
-// the studio: a rail of four places beside the one on show. Design is the canvas with what can go
-// on it at the left and what is chosen at the right; the others are the card editor's tabs,
-// grouped. Every section keeps its own name for `ryoku-shell studio open`
+// Every section also has a stable address for ryoku-shell studio open.
 FocusScope {
     id: root
 
     readonly property var places: [
+        { label: I18n.tr("Create"), glyph: "add", sections: ["create"] },
         { label: I18n.tr("Design"), glyph: "brush", sections: ["design", "resources"] },
-        { label: I18n.tr("Your card"), glyph: "badge", sections: ["picture", "adjust", "words", "layout"] },
+        { label: I18n.tr("Assistant"), glyph: "auto_awesome", sections: ["assistant"] },
+        { label: I18n.tr("Your card"), glyph: "badge", sections: ["current", "picture", "adjust", "words", "layout"] },
         { label: I18n.tr("Badge"), glyph: "military_tech", sections: ["badge"] },
+        { label: I18n.tr("Import"), glyph: "file_open", sections: ["import"] },
         { label: I18n.tr("Share"), glyph: "share", sections: ["share", "submit"] }
     ]
     readonly property var sectionNames: ({
-        picture: I18n.tr("Picture"), adjust: I18n.tr("Adjust"), words: I18n.tr("Words"), layout: I18n.tr("Layout"),
+        current: I18n.tr("Current"), picture: I18n.tr("Classic picture"), adjust: I18n.tr("Adjust"), words: I18n.tr("Words"), layout: I18n.tr("Layout"),
         share: I18n.tr("Share"), submit: I18n.tr("Submit")
     })
     readonly property var sections: [].concat(...root.places.map(p => p.sections))
@@ -31,10 +32,11 @@ FocusScope {
     // the section each place was left on
     property var visited: ({})
     readonly property string asked: Quickshell.env("RYOKU_STUDIO_START") || ""
-    property string section: root.known(root.asked.split("/")[0]) ? root.asked.split("/")[0] : "design"
+    property string section: root.known(root.asked.split("/")[0]) ? root.asked.split("/")[0] : "create"
     // the card editor is built the first time one of its sections shows
     property bool editorWanted: false
     property bool projectsStarted: false
+    property bool creating: false
     property string pendingPack: ""
     property var previousSelection: []
     property bool wasPlaying: false
@@ -42,20 +44,22 @@ FocusScope {
     // Preview: the card alone, playing, with nothing selected
     property bool previewing: false
     property bool quitting: false
-    // the left side: 0 what can be added, 1 the layers
+    // Short displays share one side panel across Add, Layers and Edit.
     property int leftTab: 0
+    property bool inspecting: false
 
     // a section, or "section/project id"; an unknown one changes nothing
     function go(where) {
         var parts = String(where || "").split("/");
-        if (root.known(parts[0]))
-            root.section = parts[0];
+        if (!root.known(parts[0]))
+            return;
         if (/^[0-9a-f]{12}$/.test(parts[1] || "")) {
             if (root.projectsStarted)
                 projects.openProject(parts[1]);
             else
                 projects.wanted = parts[1];
         }
+        root.section = parts[0];
     }
     function placeOf(name) {
         return root.places.find(p => p.sections.indexOf(name) >= 0);
@@ -64,14 +68,14 @@ FocusScope {
         return root.sections.indexOf(name) >= 0;
     }
     function cardSection(name) {
-        return root.known(name) && name !== "design" && name !== "resources";
+        return ["picture", "adjust", "words", "layout", "badge", "share", "submit"].includes(name);
     }
     function undo() {
         if (publish.baking || projects.switching || root.previewing)
             return;
         if (root.cardSection(root.section))
             Changes.undo("");
-        else
+        else if (root.editsProject && !root.creating)
             studioProject.undo();
     }
     // the design and every card change are on disk before the process goes
@@ -123,7 +127,7 @@ FocusScope {
             root.visited[root.placeOf(root.section).label] = root.section;
         if (root.cardSection(root.section))
             root.editorWanted = true;
-        else
+        else if (root.editsProject && !root.creating)
             root.startProjects();
     }
     function startProjects() {
@@ -158,9 +162,10 @@ FocusScope {
     }
     Shortcut {
         sequences: [StandardKey.Redo]
-        enabled: !root.cardSection(root.section) && !root.previewing && !publish.baking && !projects.switching
+        enabled: root.editsProject && !root.previewing && !publish.baking && !projects.switching
         onActivated: studioProject.redo()
     }
+    readonly property bool editsProject: ["design", "resources", "assistant"].includes(root.section)
     readonly property bool editing: root.section === "design" && !root.previewing && !publish.baking && !projects.switching && !projects.visible
     Shortcut {
         sequences: [StandardKey.Copy]
@@ -206,8 +211,11 @@ FocusScope {
         Binding on currentIndex {
             value: root.places.indexOf(root.place)
         }
-        onDestinationTriggered: index => root.section = root.visited[root.places[index].label] || root.places[index].sections[0]
-        onHomeTriggered: root.section = "design"
+        onDestinationTriggered: index => {
+            const place = root.places[index];
+            root.section = place.sections[0] === "current" ? "current" : root.visited[place.label] || place.sections[0];
+        }
+        onHomeTriggered: root.section = "create"
     }
 
     Item {
@@ -216,7 +224,77 @@ FocusScope {
         width: parent.width - x
         height: parent.height
 
-        // Design: the emblem editor
+        StudioCreate {
+            anchors.fill: parent
+            anchors.margins: LithicTokens.space.s5
+            visible: root.section === "create"
+            projects: projects
+            library: studioLibrary
+            onBuild: (key, name, play) => root.make(key, name, play, "")
+            onChoosePicture: cover.open()
+            onOpenProjects: {
+                root.section = "design";
+                projects.open();
+            }
+            onImportRequested: root.section = "import"
+        }
+        StudioImport {
+            id: importPanel
+            anchors.fill: parent
+            anchors.margins: LithicTokens.space.s4
+            visible: root.section === "import"
+            hub: studioHost
+            project: studioProject
+            onArtworkRequested: {
+                if (studioProject.projectId) {
+                    root.section = "design";
+                    pictures.open();
+                } else
+                    cover.open();
+            }
+            onProjectImported: id => root.openDesign(id, true)
+        }
+        Item {
+            anchors.fill: parent
+            anchors.margins: LithicTokens.space.s5
+            visible: root.section === "assistant"
+            StudioPreview {
+                width: parent.width - assistant.width - LithicTokens.space.s5
+                height: parent.height
+                project: assistant.previewProject || studioProject
+                library: studioLibrary
+            }
+            StudioAssistant {
+                id: assistant
+                anchors.right: parent.right
+                width: Math.min(parent.width * .56, 580)
+                height: parent.height
+                project: studioProject
+                library: studioLibrary
+                canvas: stage
+                overlayParent: studioHost
+                active: visible
+            }
+        }
+        StudioCurrent {
+            anchors.fill: parent
+            anchors.margins: LithicTokens.space.s5
+            anchors.topMargin: cardTabs.y + cardTabs.height + LithicTokens.space.s4
+            visible: root.section === "current"
+            onEditRequested: { if (Badge.live) root.editWornPicture(""); else root.section = "picture"; }
+            onSectionRequested: name => root.section = name
+            onShareRequested: {
+                if (Badge.live)
+                    projects.switchTo(Badge.live.id, () => {
+                        root.projectsStarted = true;
+                        shareOut.open();
+                    });
+                else
+                    root.section = "share";
+            }
+        }
+
+        // Design keeps the same editing session when the assistant is open.
         Item {
             id: design
             anchors.fill: parent
@@ -314,7 +392,16 @@ FocusScope {
                 anchors.topMargin: LithicTokens.space.s3
                 anchors.bottom: parent.bottom
                 width: parent.width
-                readonly property real side: root.previewing ? 0 : Math.max(264, Math.min(330, width * 0.23))
+                readonly property bool compact: width < 1050
+                readonly property bool inspect: compact && root.inspecting
+                readonly property real side: root.previewing ? 0 : compact ? Math.min(322, width * .39) : Math.max(276, Math.min(330, width * 0.23))
+                Connections {
+                    target: studioProject
+                    function onSelectedChanged() {
+                        if (columns.compact && studioProject.selected.length && !root.previewing)
+                            root.inspecting = true;
+                    }
+                }
                 readonly property real gap: root.previewing ? 0 : LithicTokens.space.s3
 
                 Pane {
@@ -325,15 +412,25 @@ FocusScope {
                     Segmented {
                         id: leftTabs
                         width: parent.width
-                        model: [I18n.tr("Add"), I18n.tr("Layers")]
+                        model: [I18n.tr("Add"), I18n.tr("Layers")].concat(columns.compact ? [I18n.tr("Edit")] : [])
                         accessibleName: I18n.tr("Left side")
                         Binding on currentIndex {
-                            value: root.leftTab
+                            value: columns.inspect ? 2 : root.leftTab
                         }
-                        onActivated: index => root.leftTab = index
+                        onActivated: index => {
+                            root.inspecting = index === 2;
+                            if (!root.inspecting)
+                                root.leftTab = index;
+                        }
+                    }
+                    Item {
+                        id: compactInspector
+                        visible: columns.inspect
+                        anchors.fill: parent
+                        anchors.topMargin: leftTabs.height + LithicTokens.space.s3
                     }
                     LibraryPanel {
-                        visible: root.leftTab === 0
+                        visible: !columns.inspect && root.leftTab === 0
                         anchors.fill: parent
                         anchors.topMargin: leftTabs.height + LithicTokens.space.s3
                         project: studioProject
@@ -344,7 +441,7 @@ FocusScope {
                         onResourcesRequested: root.section = "resources"
                     }
                     LayersPanel {
-                        visible: root.leftTab === 1
+                        visible: !columns.inspect && root.leftTab === 1
                         anchors.fill: parent
                         anchors.topMargin: leftTabs.height + LithicTokens.space.s3
                         project: studioProject
@@ -357,7 +454,7 @@ FocusScope {
                 Pane {
                     kind: "work"
                     x: columns.side + columns.gap
-                    width: parent.width - 2 * (columns.side + columns.gap)
+                    width: parent.width - (columns.compact ? 1 : 2) * (columns.side + columns.gap)
                     height: parent.height
 
                     Editor.Canvas {
@@ -397,14 +494,19 @@ FocusScope {
                 }
 
                 Pane {
-                    visible: !root.previewing
+                    visible: !root.previewing && !columns.compact
                     x: parent.width - width
                     width: columns.side
                     height: parent.height
                     inset: LithicTokens.space.s3
 
-                    // what is chosen, or the card's own settings while nothing is
+                    Item {
+                        id: inspector
+                        anchors.fill: parent
+                    }
+                    // Keep one set of controls and selection state across a resize.
                     PropertiesPanel {
+                        parent: columns.compact ? compactInspector : inspector
                         anchors.fill: parent
                         visible: studioProject.selected.length > 0
                         project: studioProject
@@ -413,6 +515,7 @@ FocusScope {
                         overlayParent: studioHost
                     }
                     CardSettingsPanel {
+                        parent: columns.compact ? compactInspector : inspector
                         canvas: stage
                         anchors.fill: parent
                         visible: studioProject.selected.length === 0
@@ -452,7 +555,7 @@ FocusScope {
         // the card editor's tabs, hosted: its body fills this item and follows the rail
         Tabs {
             id: cardTabs
-            visible: root.cardSection(root.section) && root.place.sections.length > 1
+            visible: root.section === "current" || (root.cardSection(root.section) && root.place.sections.length > 1)
             x: LithicTokens.space.s5
             y: LithicTokens.space.s4
             model: root.place.sections.map(s => root.sectionNames[s] || s)
@@ -477,6 +580,7 @@ FocusScope {
                         hosted: true
                         hostActive: editorLoader.visible
                         hub: studioHost
+                        onImportRequested: root.section = "import"
                         onAddPictureToDesign: path => root.editWornPicture(path)
                         onTakeOffDesign: {
                             const id = Badge.live?.id;
@@ -498,6 +602,11 @@ FocusScope {
 
     ProjectsPanel {
         id: projects
+        onErrorChanged: if (error) {
+            root.creating = false;
+            if (!projects.visible && root.section !== "create")
+                studioHost.say(error, "", null);
+        }
         project: studioProject
         canvas: stage
         host: studioHost
@@ -514,6 +623,19 @@ FocusScope {
         library: studioLibrary
         host: studioHost
         onReviewRequested: publish.start()
+        onProjectRequested: {
+            root.section = "import";
+            Qt.callLater(() => importPanel.saveProject());
+        }
+    }
+    ImageChooser {
+        id: cover
+        inspectImages: true
+        extraFilters: ["*.svg", "*.ase", "*.aseprite"]
+        overlayParent: studioHost
+        title: I18n.tr("Start with a picture or GIF")
+        currentFolder: "file://" + Paths.picturesDir
+        onAccepted: root.make("", I18n.tr("My artwork"), true, String(cover.selectedFile))
     }
     ImageChooser {
         id: pictures
@@ -532,7 +654,33 @@ FocusScope {
         currentFolder: "file://" + Quickshell.env("HOME")
         onAccepted: root.takeFiles([String(programs.selectedFile)], stage.spotFor(null))
     }
-    // one after the other, as each is added to the project on disk
+    function beginEditing(play) {
+        root.projectsStarted = true;
+        root.creating = false;
+        root.section = "design";
+        root.inspecting = true;
+        stage.focusPlane = "";
+        stage.fit();
+        stage.time = 0;
+        stage.playing = play && !Lithic.reduceMotion;
+        stage.forceActiveFocus();
+    }
+    function openDesign(id, play) {
+        projects.switchTo(id, () => root.beginEditing(play));
+    }
+    function make(key, name, play, path) {
+        if (projects.switching || projects.working || publish.baking)
+            return;
+        root.creating = true;
+        projects.create(key ? ["--template", key] : [], () => {
+            if (!key)
+                studioProject.setCard({ sticker: { enabled: true, finish: "orbit", back: true, x: .5, y: .5 } });
+            root.beginEditing(play);
+            if (path)
+                studioProject.importFile(path, null, { plane: "background" }, true);
+        }, name);
+    }
+
     // The last open project may be different from the one on Home. Flush
     // that project first, then add the picture as a single undoable layer.
     function editWornPicture(path) {
@@ -543,8 +691,7 @@ FocusScope {
         projects.switchTo(id, () => {
             if (Badge.live?.id !== id || studioProject.projectId !== id)
                 return;
-            root.previewing = false;
-            root.section = "design";
+            root.beginEditing(!path);
             if (!path)
                 return;
             if (studioProject.data.face) {

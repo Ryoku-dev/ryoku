@@ -16,6 +16,7 @@ Dialog {
     readonly property bool linked: root.free && hosting.linked
     readonly property bool free: !!(root.project && root.project.data && root.project.data.card.sticker && root.project.data.card.sticker.enabled)
     signal reviewRequested()
+    signal projectRequested()
 
     title: I18n.tr("Share your card")
     dialogWidth: 560
@@ -102,13 +103,13 @@ Dialog {
                 }
                 Way {
                     first: !root.free
-                    title: root.linked ? I18n.tr("Linked GIF") : I18n.tr("Moving card")
+                    title: root.linked ? I18n.tr("Linked GIF") : I18n.tr("Animated GIF")
                     detail: root.linked ? I18n.tr("Moves in chat. Paste a frame with the whole sticker into Binder to play.")
                         : I18n.tr("Moves in chat and opens as a still in Binder.")
                 }
                 Way {
                     still: true
-                    title: root.linked ? I18n.tr("Linked PNG") : root.free ? I18n.tr("Interactive PNG") : I18n.tr("Still card")
+                    title: root.linked ? I18n.tr("Linked PNG") : root.free ? I18n.tr("Interactive PNG") : I18n.tr("Still PNG")
                     detail: root.linked ? I18n.tr("The original plays offline. Binder can recover the scene from the front sticker if chat resizes it.")
                         : root.free ? I18n.tr("Includes your profile and specs in the pixels. Paste the original PNG into a binder to play. Resizing can remove the data.") : I18n.tr("A picture, for chats that refuse GIFs")
                 }
@@ -132,20 +133,39 @@ Dialog {
         }
         Slab {
             width: parent.width
-            SettingRow {
+            Column {
                 width: parent.width
-                first: true
-                title: I18n.tr("Send the design itself")
-                detail: root.free ? I18n.tr("Review uses the classic layout. Share a picture to keep the free canvas. Friends need a sticker-aware Ryoku version.") : I18n.tr("A person looks at it first. Once approved it shows on your card in friends' binders.")
-                Plaque {
-                    small: true
-                    kind: "line"
-                    glyph: "publish"
-                    text: I18n.tr("Get it ready")
-                    enabled: share.job === ""
-                    onClicked: {
-                        root.close();
-                        root.reviewRequested();
+                SettingRow {
+                    width: parent.width
+                    first: true
+                    title: I18n.tr("Editable project")
+                    detail: I18n.tr("Includes layers and source pictures. Send this only to someone you want to edit a copy.")
+                    Plaque {
+                        small: true
+                        kind: "line"
+                        glyph: "save"
+                        text: I18n.tr("Save project")
+                        enabled: !share.job
+                        onClicked: {
+                            root.close();
+                            root.projectRequested();
+                        }
+                    }
+                }
+                SettingRow {
+                    width: parent.width
+                    title: I18n.tr("Submit for review")
+                    detail: root.free ? I18n.tr("Review uses the classic layout. Share a picture to keep the free canvas. Friends need a sticker-aware Ryoku version.") : I18n.tr("A person looks at it first. Once approved it shows on your card in friends' binders.")
+                    Plaque {
+                        small: true
+                        kind: "line"
+                        glyph: "publish"
+                        text: I18n.tr("Get it ready")
+                        enabled: share.job === ""
+                        onClicked: {
+                            root.close();
+                            root.reviewRequested();
+                        }
                     }
                 }
             }

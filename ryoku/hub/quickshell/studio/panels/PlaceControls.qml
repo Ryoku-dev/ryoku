@@ -37,6 +37,22 @@ Column {
 
     spacing: LithicTokens.space.s3
 
+    Row {
+        visible: root.edit.all(["image"])
+        spacing: LithicTokens.space.s2
+        Repeater {
+            model: [I18n.tr("Fill"), I18n.tr("Fit")]
+            delegate: Plaque {
+                required property int index
+                required property string modelData
+                text: modelData
+                kind: "line"
+                small: true
+                enabled: !root.edit.locked
+                onClicked: root.edit.setEach(l => Studio.framePicture(l.plane, root.edit.project.assetInfo(l.src), index === 0), "")
+            }
+        }
+    }
     Label {
         width: parent.width
         text: I18n.tr("In percent of the plane the layer is on")

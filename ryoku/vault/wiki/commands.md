@@ -111,7 +111,7 @@ Source: `ryoku/shell/ipc/main.go` and `ryoku/shell/ipc/daemon.go`. Most verbs ar
 | `ryoku-shell launcher`, `clipboard`, `settings`, `cheatsheet`, `tools`, `overview`, `power`, `wallpaper-picker`, `visualizer`, `visualizer-overlay` | Open or toggle the named surface; each word after the first is a separate `ryoku-shell` command. |
 | `ryoku-shell quicksettings`, `ryoku-shell screenshot`, `ryoku-shell ask [web\|downloads]` | Open the corresponding desktop surface. |
 | `ryoku-shell subshell-settings [monitor]` | Open the active subshell's settings. |
-| `ryoku-shell studio open [design\|resources\|picture\|adjust\|words\|layout\|badge\|submit\|share] [design id]` | Open Card Studio, optionally at a section and on a design. |
+| `ryoku-shell studio open [create\|design\|resources\|assistant\|import\|current\|picture\|adjust\|words\|layout\|badge\|submit\|share] [design id]` | Open Card Studio, optionally at a section and on a design. |
 | `ryoku-shell plugin <id>` | Open a plugin surface. |
 | `ryoku-shell lock`, `ryoku-shell suspend` | **Session action:** lock or suspend. |
 | `ryoku-shell audio <up\|down\|mute\|set-step 1-20>`, `ryoku-shell brightness <up\|down>` | **Mutates:** change audio or brightness. |

@@ -71,10 +71,9 @@ Item {
 
     function focusRow(rowId) {}
 
-    // the look is personalised in Card Studio, its own window, opened on a section: "design"
-    // (the emblem editor), "picture", "adjust", "words", "layout", "badge", "submit" or "share"
+    // Customise starts with the same card the reader is looking at here.
     function customise(tab) {
-        Quickshell.execDetached(["ryoku-shell", "studio", "open", tab || "picture"]);
+        Quickshell.execDetached(["ryoku-shell", "studio", "open", tab || "current"]);
     }
 
     // A file attachment keeps the scene intact through chat image processing.

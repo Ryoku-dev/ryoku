@@ -48,7 +48,7 @@ type studioScene struct {
 	Sticker   studioSticker  `json:"sticker,omitzero"`
 }
 
-var scenePresets = []string{"pond", "city", "garden", "aurora", "cosmos", "cloud", "mesh", "print"}
+var scenePresets = []string{"pond", "city", "garden", "dragon", "tidepool", "aurora", "cosmos", "cloud", "mesh", "print"}
 var sceneFinishes = []string{"spectrum", "shatter", "emboss", "silk", "radial", "glass", "hologram"}
 var sceneFilters = []string{"ascii", "pixel", "dither", "press", "duotone"}
 

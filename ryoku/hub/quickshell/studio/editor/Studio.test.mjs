@@ -213,3 +213,21 @@ test("puppet links exclude descendants and release a separated parent", () => {
     assert.equal(S.releaseParts([middle,tip])[1].parentPart,"middle");
     assert.equal(middle.parentPart,"root");
 });
+
+test("a photo or GIF can cover a card without distortion, then fit whole", () => {
+    for (const plane of ["background", "frame", "art0"]) {
+        const target = S.planeSize(plane);
+        for (const source of [{width: 1600, height: 900}, {width: 512, height: 1050}, {width: 630, height: 880}]) {
+            const fill = S.framePicture(plane, source, true);
+            const fit = S.framePicture(plane, source, false);
+            assert.equal(Math.round(Math.min(fill.w, fill.h) * 1000), 1000);
+            assert.equal(Math.round(Math.max(fit.w, fit.h) * 1000), 1000);
+            for (const p of [fit, fill]) {
+                assert.equal(p.x, .5);
+                assert.equal(p.y, .5);
+                assert.ok(Math.abs((p.w * target.width) / (p.h * target.height) - source.width / source.height) < 1e-10);
+            }
+        }
+    }
+    assert.equal(S.framePicture("background", {width: 5000, height: 300}, true).w, S.LIMITS.sizeMax);
+});

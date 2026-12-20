@@ -580,7 +580,7 @@ QtObject {
     // brings a file into the project and adds it as a layer: a picture, decoded, or the reader's
     // own QML, copied and run on this machine only. `at` may hold the plane and the centre for
     // it; callback(answer) gets the backend's answer, or null when it could not be added
-    function importFile(path, callback, at) {
+    function importFile(path, callback, at, cover) {
         var done = callback || function () {};
         if (!root.data || root.projectId === "" || root.full(root.data.layers.length)) {
             done(null);
@@ -632,7 +632,8 @@ QtObject {
             }
             var withFile = res.qml ? root.withQml(res) : root.withPicture(res);
             var base = file.replace(/^.*\//, "").replace(/\.[^.]*$/, "");
-            var made = root.makeLayer(Object.assign({ plane: root.homePlane(), name: base }, at || {},
+            const layout = cover && res.asset ? Studio.framePicture(at.plane, res, true) : {};
+            var made = root.makeLayer(Object.assign({ plane: root.homePlane(), name: base }, at || {}, layout,
                 res.qml ? { kind: "qml", src: res.qml } : { kind: "image", src: res.asset }), withFile);
             root.commit(root.withFields(withFile, { layers: withFile.layers.concat([made]) }), "");
             root.selected = [made.id];
