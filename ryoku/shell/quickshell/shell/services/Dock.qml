@@ -72,21 +72,23 @@ Singleton {
     // title. Ryoku's own apps set `//@ pragma AppId` and resolve by app id.
     readonly property var quickshellApps: ({ "Ryoku Settings": "ryoku-hub", "Ryostore": "ryostore", "Ryotunes": "ryotunes" })
     function plainId(value) {
-        return String(value ?? "").trim().replace(/\.desktop$/i, "");
+        return DockList.plainId(value);
+    }
+    function _desktopEntry(id) {
+        void root.iconRev
+        return DesktopEntries.heuristicLookup(id)
     }
     function entryFor(value) {
-        void root.iconRev
-        return DesktopEntries.heuristicLookup(root.plainId(value))
+        return DockList.findEntry(value, id => root._desktopEntry(id));
     }
     function canonicalId(value) {
-        const id = root.plainId(value);
-        if (id.length === 0)
+        const raw = String(value ?? "").trim();
+        if (raw.length === 0)
             return "";
-        const key = id.toLowerCase();
+        const key = raw.toLowerCase();
         if (root._canonicalIds.has(key))
             return root._canonicalIds.get(key);
-        const entry = root.entryFor(id);
-        const canonical = entry?.id ? root.plainId(entry.id) : key;
+        const canonical = DockList.canonicalId(raw, id => root._desktopEntry(id));
         root._canonicalIds.set(key, canonical);
         return canonical;
     }

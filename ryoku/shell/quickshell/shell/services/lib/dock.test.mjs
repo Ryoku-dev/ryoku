@@ -1,6 +1,9 @@
 import { createRequire } from "node:module";
 const require = createRequire(import.meta.url);
-const { pin, unpin, resolve, dockRevealed, classOf } = require("./dock.js");
+const {
+    pin, unpin, resolve, dockRevealed, classOf,
+    plainId, entryIdCandidates, findEntry, canonicalId
+} = require("./dock.js");
 
 let failed = 0;
 function eq(actual, expected, msg) {
@@ -46,6 +49,37 @@ eq(classOf("org.quickshell", "Configuración Ryoku", titleMap), "org.quickshell"
     "an unknown Quickshell title keeps the generic id");
 eq(classOf("firefox", "Firefox", titleMap), "firefox", "a normal app keeps its own id");
 eq(classOf("", "", titleMap), "", "a window with no identity resolves to nothing");
+
+// a desktop file named ai.opencode.desktop.desktop yields the id ai.opencode.desktop
+const desktopEntries = {
+    "ai.opencode.desktop": { id: "ai.opencode.desktop", name: "OpenCode" },
+    "firefox": { id: "firefox", name: "Firefox" },
+    "org.gnome.Nautilus": { id: "org.gnome.Nautilus", name: "Files" }
+};
+const lookup = id => desktopEntries[id] || null;
+
+eq(plainId(" ai.opencode.desktop "), "ai.opencode", "plainId strips one .desktop suffix");
+eq(entryIdCandidates("ai.opencode.desktop"), ["ai.opencode.desktop", "ai.opencode"],
+    "a desktop id ending in .desktop tries itself before the stripped form");
+eq(entryIdCandidates("firefox.desktop"), ["firefox.desktop", "firefox"],
+    "a class or pin with a .desktop suffix tries the bare id after itself");
+eq(entryIdCandidates("ai.opencode"), ["ai.opencode", "ai.opencode.desktop"],
+    "a stored id stripped of .desktop also tries the real entry id");
+eq(entryIdCandidates(""), [], "an empty value has no lookup candidates");
+eq(findEntry("ai.opencode", lookup)?.id, "ai.opencode.desktop",
+    "a stripped pin finds the entry whose own id ends in .desktop");
+eq(findEntry("ai.opencode.desktop", lookup)?.id, "ai.opencode.desktop",
+    "an id ending in .desktop resolves through heuristic lookup");
+eq(canonicalId("ai.opencode", lookup), "ai.opencode.desktop",
+    "a stored stripped pin canonicalizes to the entry's real id");
+eq(canonicalId("ai.opencode.desktop", lookup), "ai.opencode.desktop",
+    "an id ending in .desktop keeps its real id");
+eq(canonicalId("firefox.desktop", lookup), "firefox",
+    "a window class with a .desktop suffix canonicalizes to the entry id");
+eq(canonicalId("org.gnome.Nautilus", lookup), "org.gnome.Nautilus",
+    "a reverse-DNS desktop id keeps its case");
+eq(canonicalId("Unknown.App.desktop", lookup), "unknown.app",
+    "a value with no entry falls back to its lowercased plain id");
 
 if (failed > 0) { console.log("\n" + failed + " test(s) FAILED"); process.exit(1); }
 console.log("\nAll tests PASSED");
