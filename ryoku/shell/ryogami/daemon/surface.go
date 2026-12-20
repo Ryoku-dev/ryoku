@@ -296,14 +296,7 @@ func (w *wallSurface) republish() {
 func (w *wallSurface) setAudio(mute *bool, volume *int, outputs []string) {
 	w.mu.Lock()
 	defer w.mu.Unlock()
-	set := func(e *frameEntry) {
-		if mute != nil {
-			e.Mute = *mute
-		}
-		if volume != nil {
-			e.Volume = *volume
-		}
-	}
+	set := frameAudioSetter(mute, volume)
 	set(&w.def)
 	all := len(outputs) == 0 || contains(outputs, "*")
 	for k, e := range w.outputs {
@@ -311,6 +304,42 @@ func (w *wallSurface) setAudio(mute *bool, volume *int, outputs []string) {
 			set(&e)
 			w.outputs[k] = e
 		}
+	}
+	w.publishLocked()
+}
+
+func frameAudioSetter(mute *bool, volume *int) func(*frameEntry) {
+	return func(e *frameEntry) {
+		if mute != nil {
+			e.Mute = *mute
+		}
+		if volume != nil {
+			e.Volume = *volume
+		}
+	}
+}
+
+// setAudioForOutput restores one output's effective audio without touching
+// the shared default another monitor inherits. A named output with its own
+// override keeps that override; one inheriting the default updates the default.
+func (w *wallSurface) setAudioForOutput(output string, mute *bool, volume *int) {
+	w.mu.Lock()
+	defer w.mu.Unlock()
+	set := frameAudioSetter(mute, volume)
+	if output == "" || output == "*" {
+		set(&w.def)
+		for k, e := range w.outputs {
+			set(&e)
+			w.outputs[k] = e
+		}
+		w.publishLocked()
+		return
+	}
+	if e, ok := w.outputs[output]; ok {
+		set(&e)
+		w.outputs[output] = e
+	} else {
+		set(&w.def)
 	}
 	w.publishLocked()
 }

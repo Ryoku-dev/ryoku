@@ -525,8 +525,19 @@ func (m *webManager) restartHelperLocked() error {
 	}
 	m.stopAudioLocked()
 	m.stopPauseTimerLocked()
-	for _, slot := range m.slots {
+	var lost []struct{ output, weID string }
+	for _, output := range m.sortedSlotOutputsLocked() {
+		slot := m.slots[output]
+		if !slot.live {
+			continue
+		}
 		slot.live = false
+		lost = append(lost, struct{ output, weID string }{output, slot.weID})
+	}
+	for _, item := range lost {
+		if m.onViewLive != nil {
+			m.onViewLive(item.output, item.weID, false)
+		}
 	}
 	return m.startHelperLocked()
 }

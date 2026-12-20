@@ -199,7 +199,7 @@ func (d *daemon) restoreDuckedAudio() {
 		if name != "*" {
 			outs = []string{name}
 		}
-		d.surface.setAudio(&m, &vol, outs)
+		d.surface.setAudioForOutput(name, &m, &vol)
 		if d.paper != nil {
 			_ = d.paper.setAudio(&m, &vol, outs)
 		}

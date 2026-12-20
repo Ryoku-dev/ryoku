@@ -814,3 +814,54 @@ func TestRestoreDuckedAudioUsesEffectiveAssignments(t *testing.T) {
 		t.Fatalf("DP-2 restored mute %v volume %d, want false 70", got2Mute, got2Vol)
 	}
 }
+
+func TestRestartHelperPublishesLostBeforeReplacement(t *testing.T) {
+	dir := t.TempDir()
+	script := filepath.Join(dir, "fake-web")
+	if err := os.WriteFile(script, []byte("#!/bin/sh\nexec /bin/cat\n"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	m := newWebManager()
+	m.bin = script
+	m.reap = false
+	defer m.Stop()
+	m.slots = map[string]*webSlot{
+		"DP-1": {
+			output: "DP-1", weID: "42", live: true,
+			viewCmd: "VDP-1\t/tmp/item\tindex.html\tCover\t0\t0\t1600\t900\t1\tModel\t1\t100\t1",
+		},
+		"DP-2": {
+			output: "DP-2", weID: "42", live: false,
+			viewCmd: "VDP-2\t/tmp/item\tindex.html\tCover\t0\t0\t1600\t900\t1\tModel\t1\t100\t2",
+		},
+	}
+	type event struct {
+		output, weID string
+		live         bool
+	}
+	var events []event
+	sawNoHelper := false
+	m.onViewLive = func(output, weID string, live bool) {
+		if m.helper == nil {
+			sawNoHelper = true
+		}
+		events = append(events, event{output, weID, live})
+	}
+	m.helper = &webHelper{}
+
+	m.mu.Lock()
+	err := m.restartHelperLocked()
+	m.mu.Unlock()
+	if err != nil {
+		t.Fatalf("restartHelperLocked: %v", err)
+	}
+	if len(events) != 1 || events[0] != (event{"DP-1", "42", false}) {
+		t.Fatalf("lost callbacks = %+v, want DP-1 false", events)
+	}
+	if !sawNoHelper {
+		t.Fatal("lost callback fired after the replacement helper started")
+	}
+	if m.outputLive("DP-1") {
+		t.Fatal("restarted slot still reports live")
+	}
+}
