@@ -9,7 +9,7 @@ into a binder. Use `--front` for a visible system sticker. A GIF plays in chat
 and imports as a still. Classic ruler cards and sticker scans still work.
 
 Read `studio guide interactive` for playback, privacy and offline editions.
-Read `studio guide submit` for Creator review and approved automatic updates.
+Read `studio guide submit` for design review and approved automatic updates.
 
 ## Free canvas
 

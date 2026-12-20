@@ -84,6 +84,6 @@ choose **Show shared picture** or **Show shared prints** first.
 
 Ryoku displays a genuine team pin on a shared print only when the matching
 device signed that print and the team badge verifies. A pin preview issues
-no role. Creator review is separate and provides approved automatic updates.
+no role. The Card updates plan provides automatic updates after design review.
 See `ryoku-hub studio guide interactive` for scenes and playback and
 `ryoku-hub studio guide submit` for review limits.

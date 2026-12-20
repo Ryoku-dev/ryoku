@@ -40,9 +40,9 @@ function sections(tr) {
             ]
         },
         {
-            title: tr("Creator review and automatic updates"),
+            title: tr("Review and automatic updates"),
             blocks: [
-                { kind: "p", text: tr("A playable file is a snapshot. To update friends’ cards automatically, submit a Classic design pack for review through Creator or an Ember plan that includes Creator. A team badge alone does not give access to submission.") },
+                { kind: "p", text: tr("Refresh checks the online card. For each new playable scene, send the original PNG or .ryokucard file. For automatic updates, submit a Classic design pack for review with Card updates or an Ember plan that includes it. A team badge alone does not give access to submission.") },
                 { kind: "p", text: tr("A reviewed pack contains design.json and flat images. Ryoku draws the name, hardware figures and code over its artwork. QML layers are rendered as pictures. The custom QML face, scripts and shaders stay on your computer.") }
             ]
         },

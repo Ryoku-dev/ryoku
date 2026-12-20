@@ -123,10 +123,14 @@ If a friend sees “That card could not be read”, check their Ryoku version.
 
 A visible sticker may preserve the card identity through resizing. A
 screenshot, JPEG or GIF cannot reliably carry the interactive scene.
-A binder stores up to 12 editions per friend. When a signed card also exists,
-choose **Show shared picture** or **Show shared prints** to see the editions.
+A binder stores up to 12 editions under one card per friend. **Refresh**
+checks their online card. To receive a new direct edition, open its original file.
+If the interactive print's team pin verifies, the grid shows its poster and
+reopening plays it. **Show signed card** switches to the online version.
+A reviewed publication still opens first. From the online version, choose
+**Show shared picture** or **Show shared prints** to see the editions.
 
-A portable file is a snapshot. Creator review remains the channel for
-approved updates. Its Classic version can take a still from an empty
-background plane. Check the pack before submitting. No scene script or
+A portable file is a snapshot. Automatic updates deliver reviewed Classic packs.
+An empty background plane can capture a still of your scene.
+Check the pack before submitting. No scene script or
 custom shader travels through review.

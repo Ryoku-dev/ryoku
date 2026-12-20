@@ -53,10 +53,10 @@ test("the Hub module exports every card component for packaged Settings", () => 
         assert.ok(registry.has(file.slice(0, -4) + " 1.0 " + file), file + " missing from the Hub registry");
 });
 
-test("a newly pasted scene plays immediately even if the owner also has a signed card", () => {
+test("pasted scenes play immediately and only a verified scene takes precedence over a classic record on reopen", () => {
     const root = { entries: [], opened: false, ordered: entries => entries };
     const context = vm.createContext({ root, I18n: { tr: s => s } });
-    for (const name of ["show", "addPicture"]) {
+    for (const name of ["pinnedScene", "show", "addPicture"]) {
         const fn = source.match(new RegExp("^    function " + name + "\\([^]*?^    }", "m"))[0];
         vm.runInContext(fn, context);
         root[name] = context[name];
@@ -69,7 +69,14 @@ test("a newly pasted scene plays immediately even if the owner also has a signed
     root.addPicture("");
     assert.ok(root.inspecting && root.printChosen);
     root.show(record, false);
-    assert.equal(root.printChosen, false, "normal opens still default to the signed card");
+    assert.equal(root.printChosen, false, "an ordinary print cannot cover a signed card");
+    const pinned = { ...record, scenePin:{login:"artist"} };
+    root.show(pinned, false);
+    assert.equal(root.printChosen, true, "reopening keeps the verified interactive print visible");
+    for (const other of [{ scenePin:null, verified:true }, { scene:null }, { printRev:"" }, { publication:"reviewed" }]) {
+        root.show({ ...pinned, ...other }, false);
+        assert.equal(root.printChosen, false, JSON.stringify(other));
+    }
     root.show({ ...record, scene:null }, true);
     assert.equal(root.printChosen, false, "legacy still imports preserve the signed view");
 });

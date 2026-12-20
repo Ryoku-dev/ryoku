@@ -158,9 +158,14 @@ Item {
         arrive.stop();
         root.arrival = 1;
     }
+    // Only the pin on this exact print vouches for its scene. A reviewed
+    // publication still takes priority when returning to the binder.
+    function pinnedScene(entry) {
+        return !!entry.printRev && !!entry.scene && !!entry.scenePin && !entry.publication;
+    }
     function show(entry, fresh) {
         root.selected = entry;
-        root.printChosen = fresh && !!entry.scene;
+        root.printChosen = fresh ? !!entry.scene : root.pinnedScene(entry);
         root.inspecting = true;
         root.message = fresh ? I18n.tr("Added to your binder") : "";
         if (fresh && root.opened && !Lithic.reduceMotion)
@@ -503,6 +508,7 @@ Item {
                         Behavior on y { NumberAnimation { duration: Tone.move; easing.type: Easing.OutCubic } }
                         width: grid.cardWidth
                         entry: slot.modelData
+                        showPrint: !entry.signed || root.pinnedScene(entry)
                         cardsStoreRoot: root.cardsStoreRoot
                         onChosen: root.show(slot.modelData, false)
                     }

@@ -2,8 +2,8 @@
 
 A submission goes to Ryoku's server. It is opened and redrawn on an isolated
 machine, an AI check looks it over, and a person approves it or says why not. Only
-then do friends see it. It needs a Ryoku account with the Creator plan, or an Ember
-plan that includes Creator. A team badge does not stand in for it.
+then do friends see it. It needs a Ryoku account with the Card updates plan
+or an Ember plan that includes it. A team badge does not stand in for it.
 
     ryoku-hub studio check <id>     # what to change, before anything is drawn
     ryoku-hub studio pack <id>      # draws and packs it; "ok": true means it fits

@@ -80,4 +80,4 @@ layer with `path`, `pathTo` and `motion=morph:1:1:0`. For pixel work use
   Lunar tide and Lantern garden drawings can also play natively when unchanged.
 * Use `ryoku-hub studio wear ID` only for the requested design. Use
   `ryoku-hub studio check ID` and `ryoku-hub studio pack ID` for the separate
-  Classic review format. An interactive file does not depend on Creator.
+  Classic review format. Anyone can share an interactive file without a plan.
