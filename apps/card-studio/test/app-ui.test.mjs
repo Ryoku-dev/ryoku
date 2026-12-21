@@ -85,13 +85,15 @@ function fakeBus(path) {
   const lines = [];
   let conn;
   const server = createServer(socket => {
-    conn = socket;
+    // card-facts joins the bus as a second client (Your card's facts): commands go to the studio one
     let buffer = "";
     socket.setEncoding("utf8");
     socket.on("data", chunk => {
       buffer += chunk;
       for (let end = buffer.indexOf("\n"); end >= 0; end = buffer.indexOf("\n")) {
-        lines.push(buffer.slice(0, end));
+        const line = buffer.slice(0, end);
+        if (/^bus \{[^}]*"client":"studio"/.test(line)) conn = socket;
+        lines.push(line);
         buffer = buffer.slice(end + 1);
       }
     });
