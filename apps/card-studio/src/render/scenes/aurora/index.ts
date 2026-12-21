@@ -8,17 +8,11 @@ import opalVert from "@hub/components/about/scenes/Opal.vert?raw";
 import * as THREE from "three";
 import { qtDefault, qtEuler, qtMesh, qtShader } from "../_world/qt.ts";
 import { worldScene } from "../_world/world.ts";
+import { fieldGeometry, haloGeometry } from "./geometry.ts";
 
 export default worldScene("aurora", world => {
-  // 176 x 176 quads in the XZ plane, built into the geometry: Field.vert reads VERTEX.xz itself
-  const grid = new THREE.PlaneGeometry(1500, 1500, 176, 176).rotateX(-Math.PI / 2);
-  const index = grid.index!.array;
-  for (let i = 0; i < index.length; i += 6) { // Qt cuts each quad along the other diagonal, which the grid lines show
-    const [a, b, c, d] = [index[i], index[i + 1], index[i + 4], index[i + 2]];
-    index.set([a, b, c, a, c, d], i);
-  }
   const field = new THREE.Mesh(
-    grid,
+    fieldGeometry(),
     qtShader(fieldVert, fieldFrag, {
       phase: ["float", 0], amplitude: ["float", 0], wind: ["float", 0], night: ["bool", false],
       impact: ["float", 0], target: ["vec2", new THREE.Vector2()],
@@ -30,8 +24,7 @@ export default worldScene("aurora", world => {
   sphere.scale.setScalar(1.58);
   hover.add(sphere);
   const halos = [0, 1, 2].map(index => {
-    // Qt's TorusGeometry lies flat in XZ (measured against Aurora.qml), three's in XY
-    const halo = new THREE.Mesh(new THREE.TorusGeometry(96 + 13 * index, index === 1 ? 1.4 : 0.65, 6, 112).rotateX(Math.PI / 2),
+    const halo = new THREE.Mesh(haloGeometry(index),
       qtDefault(index === 1 ? "#adffef" : "#f5c6fa", false));
     hover.add(halo);
     return halo;
