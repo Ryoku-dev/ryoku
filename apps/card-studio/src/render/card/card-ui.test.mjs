@@ -18,6 +18,7 @@ if (!process.versions.electron) {
   // helpers and a fake ryoku-hub come first on PATH. The fake logs every call.
   async function mainBox(t) {
     const box = await sandbox();
+    box.mockEngine();
     t.after(() => box.close());
     const bin = join(box.root, "bin"), stub = join(box.root, "stub");
     for (const dir of [bin, stub, join(box.env.XDG_CONFIG_HOME, "ryoku", "profile")]) mkdirSync(dir, { recursive: true });
@@ -108,6 +109,7 @@ if (!process.versions.electron) {
   });
   test("the packaged main process can gather the code without Vite or the source tree", async t => {
     const box = await sandbox();
+    box.mockEngine();
     t.after(() => box.close());
     for (const name of ["hub.mjs", "paths.mjs", "card-facts.mjs"])
       copyFileSync(join("dist-electron", name), join(box.root, name));
@@ -146,6 +148,7 @@ if (!process.versions.electron) {
       build: { write: false, lib: { entry, name: "Proof", formats: ["iife"] } },
     });
     const box = await sandbox();
+    box.mockEngine();
     t.after(() => box.close());
     const script = join(box.root, "proof.js");
     writeFileSync(script, bundle.output[0].code);

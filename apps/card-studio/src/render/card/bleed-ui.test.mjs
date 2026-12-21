@@ -39,6 +39,7 @@ function pixels(png) {
 
 test("a tilted card draws into its margin when it bleeds", { timeout: 180_000 }, async t => {
   const box = await sandbox();
+  box.mockEngine();
   t.after(() => box.close());
   const shoot = async name => {
     const out = join(box.root, name + ".png");

@@ -12,6 +12,8 @@ export interface Box {
   spawn(command: string, args?: string[], options?: SpawnOptions): ChildProcess;
   run(command: string, args?: string[], options?: SpawnOptions & { input?: string | Buffer }):
     Promise<{ code: number | null; signal: NodeJS.Signals | null; stdout: string; stderr: string }>;
+  /** Replace the failing ryoku-ryoni-engine with a quiet one; without it a run that reaches the engine makes close() throw. */
+  mockEngine(): void;
   close(): Promise<void>;
 }
 

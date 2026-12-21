@@ -15,6 +15,7 @@ const hub = async (box, ...args) => {
 
 test("Back to stock then undo restores the real profile, and cards render own draws a PNG", { timeout: 600_000 }, async t => {
   const box = await sandbox({ gpu: true });
+  box.mockEngine();
   const saved = { ...process.env };
   t.after(async () => {
     for (const key of Object.keys(process.env)) if (!(key in saved)) delete process.env[key];
@@ -56,6 +57,7 @@ test("Back to stock then undo restores the real profile, and cards render own dr
 // read back from the PNG's own chunks (ryMU, ryVD).
 test("a worn music design and a worn video design share a PNG that carries the clip", { timeout: 600_000 }, async t => {
   const box = await sandbox({ gpu: true });
+  box.mockEngine();
   const saved = { ...process.env };
   t.after(async () => {
     for (const key of Object.keys(process.env)) if (!(key in saved)) delete process.env[key];

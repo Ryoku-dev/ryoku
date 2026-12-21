@@ -77,6 +77,7 @@ function png() {
 
 test("Your card: pick, tune and undo, refuse a word, switch layout, wear and take off", { timeout: 300_000 }, async t => {
   const box = await sandbox();
+  box.mockEngine();
   t.after(() => box.close());
   const hub = async (...args) => {
     const { code, stdout, stderr } = await box.run("ryoku-hub", args);

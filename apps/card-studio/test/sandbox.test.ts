@@ -96,8 +96,34 @@ test("a boxed child gets the box's roots, the worktree's ryoku-hub and none of t
   // the private runtime dir: the child's own, 0700, and no ryoku-shell.sock to reach the shell bus
   assert.equal(statSync(seen.env.XDG_RUNTIME_DIR).mode & 0o777, 0o700);
   assert.deepEqual(readdirSync(seen.env.XDG_RUNTIME_DIR), []);
-  assert.equal(seen.env.PATH.split(":")[0], hubDir());
+  assert.equal(seen.env.PATH.split(":")[0], join(box.root, "engine-guard"));
+  assert.equal(seen.env.PATH.split(":")[1], hubDir());
   assert.ok(statSync(join(hubDir(), "ryoku-hub")).mode & 0o100);
+});
+
+test("a run that reaches the real Ryoni engine fails loudly, and a mock engine is quiet", { timeout: 300_000 }, async () => {
+  const loud = await sandbox();
+  const hit = await loud.run("ryoku-ryoni-engine", ["oni-helper"]);
+  assert.equal(hit.code, 97);
+  assert.match(hit.stderr, /real Ryoni engine/);
+  await assert.rejects(loud.close(), /reached the real Ryoni engine/);
+  const quiet = await sandbox();
+  quiet.mockEngine();
+  const answer = await quiet.run("ryoku-ryoni-engine", ["rpc"], { input: "{}" });
+  assert.equal(answer.code, 0, answer.stderr);
+  assert.equal(answer.stdout.trim(), "{}");
+  await quiet.close();
+});
+
+// every journey that starts the app can open the AI chat, so it mocks the engine (or brings its own)
+test("each journey that starts Electron mocks the Ryoni engine", () => {
+  const journeys = globSync(["test/*-ui.test.mjs", "src/**/*-ui.test.mjs"], { cwd: app });
+  const bare = journeys.filter(file => {
+    const text = readFileSync(join(app, file), "utf8");
+    return /await sandbox\(/.test(text) && !/mockEngine\(\)|"ryoku-ryoni-engine"/.test(text);
+  });
+  assert.ok(journeys.length > 5);
+  assert.deepEqual(bare, []);
 });
 
 const weston = (process.env.PATH ?? "").split(":").some(dir => existsSync(join(dir, "weston")));

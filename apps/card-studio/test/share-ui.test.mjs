@@ -83,6 +83,7 @@ esac
 
 async function launch(t, { section, project, style, open = true, worn = false, setup }) {
   const box = await sandbox();
+  box.mockEngine();
   t.after(() => box.close());
   const fake = await fakes(box);
   const pictures = join(box.root, "pictures");

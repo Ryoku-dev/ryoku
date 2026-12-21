@@ -16,6 +16,7 @@ if (process.release.name === "node" && !process.versions.electron) {
   const { default: electron } = await import("electron");
   test("flows: create, design management, archive, sharing, audio and video", { timeout: 330_000 }, async () => {
     const box = await sandbox({ gpu: true });
+    box.mockEngine();
     try {
       const { root, env } = box;
       const qml = join(env.XDG_CONFIG_HOME, "quickshell", "hub");

@@ -16,9 +16,14 @@
 // kills before it deletes the box, as does an exit or Ctrl-C. Four boxes at most run at once
 // across all worktrees. Nothing run here needs a session bus (Electron logs that it has none and
 // carries on); a run that does can wrap its command in dbus-run-session inside the box.
+//
+// The box never reaches the real Ryoni engine: a ryoku-ryoni-engine that fails and leaves a mark
+// comes first on PATH, close() throws when the mark is there, and box.mockEngine() swaps in a quiet
+// stand-in for a journey that can open the AI chat. A journey with a mock of its own puts it before
+// box.env.PATH, as test/assistant-ui.test.mjs does.
 import { execFileSync, spawn } from "node:child_process";
 import { once } from "node:events";
-import { chmodSync, copyFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync } from "node:fs";
+import { chmodSync, copyFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { constants, homedir, tmpdir } from "node:os";
 import { basename, join } from "node:path";
 import { setTimeout as sleep } from "node:timers/promises";
@@ -116,7 +121,12 @@ export async function sandbox({ gpu = false } = {}) {
     mkdirSync(env[key]);
     chmodSync(env[key], 0o700);
   }
-  env.PATH = `${hub}:${env.PATH || "/usr/bin:/bin"}`;
+  // the real engine is a Ryoni run on the owner's models: a journey that reaches it has missed its mock
+  const guard = join(root, "engine-guard"), reached = join(root, "real-engine-reached");
+  mkdirSync(guard);
+  const engine = join(guard, "ryoku-ryoni-engine");
+  writeFileSync(engine, `#!/bin/sh\necho "$*" >> "${reached}"\necho "sandbox: this run reached the real Ryoni engine; put a mock first on PATH (box.mockEngine())" >&2\nexit 97\n`, { mode: 0o755 });
+  env.PATH = `${guard}:${hub}:${env.PATH || "/usr/bin:/bin"}`;
   const owner = process.env.HOME || homedir();
   mkdirSync(join(env.XDG_CONFIG_HOME, "quickshell"));
   symlinkSync(join(process.env.XDG_CONFIG_HOME || join(owner, ".config"), "quickshell", "hub"), join(env.XDG_CONFIG_HOME, "quickshell", "hub"));
@@ -143,12 +153,18 @@ export async function sandbox({ gpu = false } = {}) {
       const [code, signal] = await once(child, "close");
       return { code, signal, ...out };
     },
+    // a quiet engine: no models, and a chat turn that ends at once
+    mockEngine() {
+      writeFileSync(engine, `#!/bin/sh\ncat >/dev/null\ncase "$1" in\n  rpc) echo '{}' ;;\n  *) echo '{"done":true}' ;;\nesac\n`, { mode: 0o755 });
+    },
     close: () => closing ??= (async () => {
       await stopGroups(groups);
       release();
+      const hit = existsSync(reached);
       rmSync(root, { recursive: true, force: true, maxRetries: 3 });
       open.delete(leave);
       if (!open.size) for (const name of SIGNALS) process.off(name, quit);
+      if (hit) throw new Error("sandbox: a journey reached the real Ryoni engine; call box.mockEngine() or put a mock first on PATH");
     })(),
   };
   if (gpu) {

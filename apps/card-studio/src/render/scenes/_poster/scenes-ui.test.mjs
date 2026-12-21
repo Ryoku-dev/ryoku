@@ -27,6 +27,7 @@ if (!process.versions.electron) {
       build: { write: false, lib: { entry: "scenes-ui", name: "Scenes", formats: ["iife"] }, rollupOptions: { input: "scenes-ui" } },
     });
     const box = await sandbox();
+    box.mockEngine();
     t.after(() => box.close());
     const script = join(box.root, "scenes.js");
     writeFileSync(script, bundle.output[0].code);

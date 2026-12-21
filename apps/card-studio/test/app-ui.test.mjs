@@ -17,6 +17,7 @@ const screen = "--ozone-override-screen-size=1600,1000";
 
 async function boxed(t) {
   const box = await sandbox();
+  box.mockEngine();
   t.after(() => box.close());
   const hub = async (...args) => {
     const { code, stdout, stderr } = await box.run("ryoku-hub", ["studio", ...args]);

@@ -131,6 +131,7 @@ const near = (a, b) => Math.abs(a - b) < 1e-6;
 
 test("Design makes, moves, undoes, reopens, takes a GIF, meets outside edits and deletes, and pastes layers", { timeout: 600_000 }, async t => {
   const box = await sandbox();
+  box.mockEngine();
   t.after(() => box.close());
   const hub = hubOf(box);
   const layer = async (id, layerId) => (await hub("load", id)).layers.find(l => l.id === layerId);
@@ -444,6 +445,7 @@ frames[0].save(${JSON.stringify(gif)}, save_all=True, append_images=frames[1:], 
 // wait, with their reason, where Python lacks their packages
 test("Depth traces a cutout by hand, and the local models say why they wait", { timeout: 300_000 }, async t => {
   const box = await sandbox();
+  box.mockEngine();
   t.after(() => box.close());
   const hub = hubOf(box);
   const id = (await hub("create", "--name", "Depth")).id;
@@ -517,6 +519,7 @@ img.save(${JSON.stringify(png)})`]);
 // theirs stays where it was
 test("quitting while a conflict is open saves the draft as a copy and leaves theirs", { timeout: 300_000 }, async t => {
   const box = await sandbox();
+  box.mockEngine();
   t.after(() => box.close());
   const hub = hubOf(box);
   const id = (await hub("create", "--name", "Quit", "--template", "paper")).id;
@@ -549,6 +552,7 @@ test("quitting while a conflict is open saves the draft as a copy and leaves the
 // the open design still turns into a video card, its poster drawn as the art, and back on remove
 test("a video set from outside makes the open design a video card, and removing it brings the layers back", { timeout: 300_000 }, async t => {
   const box = await sandbox();
+  box.mockEngine();
   t.after(() => box.close());
   const hub = hubOf(box);
   const clip = join(box.env.HOME, "clip.mp4");
@@ -598,6 +602,7 @@ test("Exact preview shows the saved revision as Ryoku draws it and leaves no fil
   let box;
   try {
     box = await sandbox({ gpu: true });
+    box.mockEngine();
   } catch (error) {
     return t.skip(String(error.message).split("\n")[0]);
   }
