@@ -27,10 +27,8 @@ or unwear. The profile can arrive before its badge. Pass the snapshot as
   after `tsc -p tsconfig.electron.json`. It writes `dist-electron/card-rarity.mjs`
   with the same Hub transform as Vite. Without it a packaged app's
   `cardProfile()` rejects, because the Node hook is not shipped.
-- Tests: add `src/render/card/*.test.ts` (with the hook) to `npm test` and
-  `src/render/card/card-ui.test.mjs` to `test:ui`, and run `test:ui` in CI.
-  Add `docs/lithic/library/qml/Lithic/**` to the apps.yml path filter, since
-  the card reads RyokuMark.qml and its type table follows LithicStyles.qml.
+- CI: add `docs/lithic/library/qml/Lithic/**` to the apps.yml path filter,
+  since the card reads RyokuMark.qml and its type table follows LithicStyles.qml.
 - Entrance: for a focused print, pass `entranceScale(sceneOf(source), ms)` as
   `CardState.entrance`, with `ms` counted from when it was shown and again from
   0 on Replay. Every other card keeps 1, as Binder tiles do in the Hub.
