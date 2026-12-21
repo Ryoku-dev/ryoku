@@ -52,7 +52,7 @@ if (!process.versions.electron) {
     assert.ok(bright > 5000, "missing skull");
     const code = readFileSync(process.argv.at(-1), "utf8");
     const result = await page.executeJavaScript(code + "\n(" + checkScenes.toString() + ")(Scenes)");
-    assert.deepEqual(result, { drawn: true, pairs: 6, cloud: true, resized: true, glow: true, tap: true, paused: true, sealed: true, eye: true });
+    assert.deepEqual(result, { drawn: true, pairs: 6, cloud: true, resized: true, glow: true, tap: true, paused: true, sharp: true, sealed: true, eye: true });
     app.exit(0);
   }).catch(error => { console.error(error); app.exit(1); });
 }
@@ -135,6 +135,29 @@ async function checkScenes({ THREE, blit, createPoster, dragon, tidepool }) {
   const paused = same(moving, read(jelly.render(wave), 630, 880));
   jelly.dispose();
 
+  // Qt paints Moon jelly's canvases at the window's pixel ratio: at ratio 2 the
+  // same picture with far more fine detail, also after the window moves there
+  const detail = pixels => {
+    let sum = 0;
+    for (let y = 1; y < 1759; y++) for (let x = 1; x < 1259; x++) {
+      const i = (y * 1260 + x) * 4 + 1;
+      const edge = 4 * pixels[i] - pixels[i - 4] - pixels[i + 4] - pixels[i - 5040] - pixels[i + 5040];
+      sum += edge * edge;
+    }
+    return sum / (1258 * 1758);
+  };
+  const screen = { ...ctx, dpr: 1 };
+  const moved = tidepool.create(screen, { preset: "tidepool" });
+  const ratio2 = tidepool.create({ ...ctx, dpr: 2 }, { preset: "tidepool" });
+  for (const scene of [moved, ratio2]) scene.resize(1260, 1760);
+  const one = read(moved.render(night), 1260, 1760);
+  screen.dpr = 2;
+  const two = read(moved.render(night), 1260, 1760);
+  const apart = one.reduce((sum, v, i) => sum + Math.abs(v - two[i]), 0) / one.length;
+  const sharp = same(two, read(ratio2.render(night), 1260, 1760)) && detail(two) > 3 * detail(one) && apart < 4;
+  moved.dispose();
+  ratio2.dispose();
+
   // three only logs a shader that does not compile, so Moonfang's ready refuses
   // one: here a Qt Quick 3D built-in the shim has no name for, as a Hub edit could bring
   const moonfang = async context => {
@@ -156,5 +179,5 @@ async function checkScenes({ THREE, blit, createPoster, dragon, tidepool }) {
   const pixel = at(read(face, 504, 704), 504, 704, 198, 258);
   const eye = face.image.width === 504 && face.image.height === 704 && pixel[0] > 240 && pixel[2] < 200;
   soft.dispose();
-  return { drawn, pairs, cloud, resized, glow, tap: !same(calm, moving), paused, sealed, eye };
+  return { drawn, pairs, cloud, resized, glow, tap: !same(calm, moving), paused, sharp, sealed, eye };
 }
