@@ -13,7 +13,7 @@ Node 24 or newer, npm and Go. From `apps/card-studio`:
 npm ci
 node node_modules/electron/install.js   # only when npm skipped install scripts (an allow-scripts list)
 npm run check      # tsc for the renderer and for electron/
-npm test           # node --test: units, no display (run it isolated, R1 below)
+npm test           # node --test: units; worldref.test.ts draws World.qml in boxed westons (R1 below)
 npm run build      # dist-electron/ (main, preload), dist/ (renderer), dist-native/lithic-desktop-json
 npm start          # the app, a real window
 npm run test:ui    # after a build: the real main process, headless, against the real ryoku-hub
@@ -35,11 +35,13 @@ private headless weston. Nothing runs on the owner's session, hidden windows inc
 
 **QML references.** `notes/card-studio-electron/qmlref.sh <template|project.json> <plane|card> <seconds>
 <out.png>` in the owner's ryoku-dev tree renders through the Hub's QML (`ryoku-hub studio render`) in a
-private headless weston with temporary HOME and XDG roots. A plane name renders that plane alone; `card`
-is the whole card through CardShare, a signed share. A layerless scene template renders an empty
-background plane, so compare scenes as whole cards. QML references and any picture of a classic face
-carry this machine's identity (user name, hardware, serial): keep them local, never commit or upload
-them. Goldens in this repo are SwiftShader renders of synthetic fixtures at device pixel ratio 1.
+private headless weston. ryoku-hub, the qs it starts and weston get only PATH, LANG and the QML import
+path from the caller, temporary HOME and XDG roots and a private runtime dir (its qmlref.test.sh checks
+that). A plane name renders that plane alone; `card` is the whole card through CardShare, a signed share.
+A layerless scene template renders an empty background plane, so compare scenes as whole cards. QML
+references and any picture of a classic face carry this machine's identity (user name, hardware, serial):
+keep them local, never commit or upload them. Goldens in this repo are SwiftShader renders of synthetic
+fixtures at device pixel ratio 1.
 
 The UI font is Lithic's: Geologica for text and Martian Mono for code (`public/fonts`, the same files
 as `docs/lithic/library/go/fonts`, checked by `test/fonts.test.ts`).
