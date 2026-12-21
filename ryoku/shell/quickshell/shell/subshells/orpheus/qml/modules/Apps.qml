@@ -154,6 +154,7 @@ Item {
                 }
 
                 Image {
+                    id: appIcon
                     anchors.centerIn: parent
                     width: K.Style.barIcon
                     height: K.Style.barIcon
@@ -170,7 +171,7 @@ Item {
 
                 K.Glyph {
                     anchors.centerIn: parent
-                    visible: appItem.iconSource.length === 0
+                    visible: !appIcon.visible
                     name: "apps"
                     size: K.Style.barIcon
                     tone: "dim"
