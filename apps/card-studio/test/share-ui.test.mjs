@@ -95,7 +95,8 @@ async function launch(t, { section, project, style }) {
     const made = await box.run("ryoku-hub", ["studio", "create", "--name", "Fox card"]);
     id = JSON.parse(made.stdout).id;
   }
-  const args = [screen, "--remote-debugging-port=0", app, "--section", section, "--project", id];
+  // `share/<id>` opens that design and its Share dialog (WP7), so the Share place is opened without one
+  const args = [screen, "--remote-debugging-port=0", app, "--section", section, ...(section === "share" ? [] : ["--project", id])];
   const child = box.spawn(electron, args, {
     stdio: ["ignore", "pipe", "pipe"],
     env: { PATH: `${fake.dir}:${box.env.PATH}`, REAL_PATH: box.env.PATH, XDG_PICTURES_DIR: pictures },
