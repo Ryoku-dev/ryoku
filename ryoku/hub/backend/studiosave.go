@@ -118,7 +118,8 @@ func studioRecover(raw []byte, dir, name string) (studioRecovery, error) {
 	}
 	result.ID, result.Dir, err = studioInstall(func(tmp string) error {
 		if dir != "" {
-			if err := studioCopyFiles(dir, tmp); err != nil {
+			lost := func(name string) { result.Dropped = append(result.Dropped, name) }
+			if err := studioCopyFiles(dir, tmp, lost); err != nil {
 				return err
 			}
 		}

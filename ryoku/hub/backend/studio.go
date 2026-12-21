@@ -781,7 +781,7 @@ func studioDuplicate(id string) (string, error) {
 	}
 	p.Name = studioClip(p.Name, 19) + " copy"
 	newID, _, err := studioInstall(func(tmp string) error {
-		if err := studioCopyFiles(dir, tmp); err != nil {
+		if err := studioCopyFiles(dir, tmp, nil); err != nil {
 			return err
 		}
 		return studioWrite(tmp, p)
@@ -789,7 +789,17 @@ func studioDuplicate(id string) (string, error) {
 	return newID, err
 }
 
-func studioCopyFiles(dir, tmp string) error {
+// studioCopyFiles copies a project's files. With lost, a file that cannot be
+// copied is named there and left out, so a recovered draft keeps the rest.
+func studioCopyFiles(dir, tmp string, lost func(name string)) error {
+	keep := func(src, dst string) error {
+		err := studioCopy(src, dst, maxPictureBytes)
+		if err != nil && lost != nil {
+			lost(filepath.Base(src))
+			return os.RemoveAll(dst)
+		}
+		return err
+	}
 	entries, err := os.ReadDir(filepath.Join(dir, "assets"))
 	if err != nil && !os.IsNotExist(err) {
 		return err
@@ -798,7 +808,7 @@ func studioCopyFiles(dir, tmp string) error {
 		if !entry.Type().IsRegular() || !studioAssetPattern.MatchString(entry.Name()) {
 			continue
 		}
-		if err = studioCopy(filepath.Join(dir, "assets", entry.Name()), filepath.Join(tmp, "assets", entry.Name()), maxPictureBytes); err != nil {
+		if err = keep(filepath.Join(dir, "assets", entry.Name()), filepath.Join(tmp, "assets", entry.Name())); err != nil {
 			return err
 		}
 	}
@@ -811,15 +821,15 @@ func studioCopyFiles(dir, tmp string) error {
 		return err
 	}
 	if thumb := filepath.Join(dir, "thumb.png"); studioRegular(thumb) {
-		if err := studioCopy(thumb, filepath.Join(tmp, "thumb.png"), maxPictureBytes); err != nil {
+		if err := keep(thumb, filepath.Join(tmp, "thumb.png")); err != nil {
 			return err
 		}
 	}
-	return studioCopyQML(dir, tmp)
+	return studioCopyQML(dir, tmp, keep)
 }
 
 // studioCopyQML keeps the project's own QML and the plain files beside it, one folder deep
-func studioCopyQML(src, dst string) error {
+func studioCopyQML(src, dst string, keep func(src, dst string) error) error {
 	entries, err := os.ReadDir(filepath.Join(src, "qml"))
 	if os.IsNotExist(err) {
 		return nil
@@ -834,7 +844,7 @@ func studioCopyQML(src, dst string) error {
 		if !entry.Type().IsRegular() {
 			continue
 		}
-		if err = studioCopy(filepath.Join(src, "qml", entry.Name()), filepath.Join(dst, "qml", entry.Name()), maxPictureBytes); err != nil {
+		if err = keep(filepath.Join(src, "qml", entry.Name()), filepath.Join(dst, "qml", entry.Name())); err != nil {
 			return err
 		}
 	}

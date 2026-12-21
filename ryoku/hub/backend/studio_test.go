@@ -609,6 +609,58 @@ func TestStudioRecoverMissingPictures(t *testing.T) {
 	}
 }
 
+// One file a recovery cannot copy is left out and listed; the copy still
+// happens, since Save mine as a copy is the only way to keep the draft.
+func TestStudioRecoverSkipsFilesItCannotCopy(t *testing.T) {
+	studioTestHome(t)
+	id, dir := studioTestCreate(t, "Disk")
+	const kept, heavy = "1234567890abcdef.png", "fedcba0987654321.png"
+	if err := os.WriteFile(filepath.Join(dir, "assets", kept), []byte("picture"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.MkdirAll(filepath.Join(dir, "qml"), 0700); err != nil {
+		t.Fatal(err)
+	}
+	for _, name := range []string{filepath.Join("assets", heavy), filepath.Join("qml", "clip.mp4")} {
+		f, err := os.Create(filepath.Join(dir, name))
+		if err == nil {
+			err = f.Truncate(maxPictureBytes + 1)
+			f.Close()
+		}
+		if err != nil {
+			t.Fatal(err)
+		}
+	}
+	draft := studioNewProject("Draft")
+	draft.Assets = map[string]studioAsset{}
+	var layers []studioLayer
+	for i, src := range []string{kept, heavy} {
+		draft.Assets[src] = studioAsset{Width: 1, Height: 1, Frames: 1, Durations: []int{0}}
+		l := studioTestLayer(fmt.Sprintf("l%d", i))
+		l.Kind, l.Src = "image", src
+		layers = append(layers, l)
+	}
+	draft.Layers = layers
+	raw, _ := json.Marshal(draft)
+	answer, err := studioCommand([]string{"save", id, "--copy"}, bytes.NewReader(raw))
+	if err != nil {
+		t.Fatal(err)
+	}
+	copy := answer.(studioRecovery)
+	if want := []string{"clip.mp4", heavy, layers[1].ID}; !reflect.DeepEqual(copy.Dropped, want) {
+		t.Fatalf("dropped %v, want %v", copy.Dropped, want)
+	}
+	p, _, err := studioLoad(copy.ID)
+	if err != nil || len(p.Layers) != 1 || p.Layers[0].Src != kept || len(p.Assets) != 1 {
+		t.Fatalf("recovered draft: %+v, %v", p, err)
+	}
+	for name, want := range map[string]bool{filepath.Join("assets", kept): true, filepath.Join("assets", heavy): false, filepath.Join("qml", "clip.mp4"): false} {
+		if studioRegular(filepath.Join(copy.Dir, name)) != want {
+			t.Errorf("%s copied: %v", name, !want)
+		}
+	}
+}
+
 func TestStudioLoadWithBaseAndQMLImport(t *testing.T) {
 	home := studioCLIHome(t)
 	id, dir := studioTestCreate(t, "Studio")
