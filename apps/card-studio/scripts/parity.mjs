@@ -62,12 +62,12 @@ if (!process.versions.electron) {
     const names = readdirSync(templates).filter(f => f.endsWith(".json")).map(f => f.slice(0, -5))
       .filter(name => JSON.parse(readFileSync(join(templates, `${name}.json`), "utf8")).layers?.length && (!only.length || only.includes(name))).sort();
     for (const name of [...names, ...fixtures]) {
-      const made = await qml.run("ryoku-hub", ["studio", "create", ...(fixtures.includes(name) ? [] : ["--template", name])]);
+      const made = await hub(qml, ["studio", "create", ...(fixtures.includes(name) ? [] : ["--template", name])]);
       const id = JSON.parse(made.stdout.split("\n")[0]).id;
       let assets = {};
       if (fixtures.includes(name)) assets = await bringIn(qml, id, join(out, `${name}.web.json`));
       // the project as Go saved it (it clamps what the template leaves loose): both sides draw this
-      const project = (await qml.run("ryoku-hub", ["studio", "load", id])).stdout;
+      const project = (await hub(qml, ["studio", "load", id])).stdout;
       writeFileSync(join(out, `${name}.json`), project);
       const planes = [...new Set(JSON.parse(project).layers.filter(l => l.visible).map(l => l.plane))];
       for (const plane of planes) for (const at of times) {
@@ -172,18 +172,25 @@ async function bringIn(box, id, file) {
   const project = JSON.parse(readFileSync(file, "utf8"));
   const names = {};
   for (const [name, path] of [["00000000000000a1.png", "still.png"], ["00000000000000a2.webp", "anim.webp"]]) {
-    const got = await box.run("ryoku-hub", ["studio", "import", id, fileURLToPath(new URL(`../src/render/core/fixtures/${path}`, import.meta.url))]);
+    const got = await hub(box, ["studio", "import", id, fileURLToPath(new URL(`../src/render/core/fixtures/${path}`, import.meta.url))]);
     const asset = JSON.parse(got.stdout.split("\n")[0]).asset;
     if (!asset) throw new Error(`studio import ${path}: ${got.stdout}${got.stderr}`);
     names[name] = asset;
   }
-  const kept = JSON.parse((await box.run("ryoku-hub", ["studio", "load", id])).stdout).assets;
+  const kept = JSON.parse((await hub(box, ["studio", "load", id])).stdout).assets;
   project.layers = project.layers.filter(layer => !/\.svg$/.test(layer.src) && layer.kind !== "qml");
   for (const layer of project.layers) layer.src = names[layer.src] ?? layer.src;
   project.assets = kept;
-  const saved = await box.run("ryoku-hub", ["studio", "save", id], { input: JSON.stringify(project) });
-  if (saved.code !== 0 || /"error"/.test(saved.stdout)) throw new Error(`studio save: ${saved.stdout}${saved.stderr}`);
+  const saved = await hub(box, ["studio", "save", id], { input: JSON.stringify(project) });
+  if (/"error"/.test(saved.stdout)) throw new Error(`studio save: ${saved.stdout}`);
   return Object.fromEntries(Object.entries(names).map(([fixture, go]) => [go, fixture]));
+}
+
+// ryoku-hub in the box, failing with its own words
+async function hub(box, args, options) {
+  const got = await box.run("ryoku-hub", args, options);
+  if (got.code !== 0) throw new Error(`ryoku-hub ${args.slice(0, 2).join(" ")}: ${got.stdout}${got.stderr}`);
+  return got;
 }
 
 // ---- PNG in and out: 8-bit RGB or RGBA, not interlaced, which is what both renderers write ----
