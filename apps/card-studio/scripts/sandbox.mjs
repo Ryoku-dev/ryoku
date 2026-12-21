@@ -23,17 +23,37 @@
 // box.env.PATH, as test/assistant-ui.test.mjs does.
 import { execFileSync, spawn } from "node:child_process";
 import { once } from "node:events";
-import { chmodSync, copyFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
+import { chmodSync, copyFileSync, existsSync, lstatSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { constants, homedir, tmpdir } from "node:os";
-import { basename, join } from "node:path";
+import { basename, isAbsolute, join } from "node:path";
 import { setTimeout as sleep } from "node:timers/promises";
 import { fileURLToPath } from "node:url";
 
-const SHARED = "/var/tmp/card-studio-wt";
 const REPO = fileURLToPath(new URL("../../../", import.meta.url));
 const KEEP = /^(PATH|LANG|LC_[A-Z]+|TERM|TZ)$/;
 export const SWIFTSHADER = ["--ozone-platform=headless", "--use-gl=angle", "--use-angle=swiftshader", "--enable-unsafe-swiftshader"];
 export const GPU = ["--ozone-platform=wayland"];
+
+// The cache every worktree of this user shares: the built ryoku-hub, the run slots and the parity
+// output. It lives under the XDG cache dir, mode 0700 and owned by the caller, so another user
+// cannot plant a ryoku-hub that a later run puts first on PATH.
+export function sharedDir() {
+  const dir = join(process.env.XDG_CACHE_HOME || join(homedir(), ".cache"), "ryoku-card-studio-dev");
+  mkdirSync(dir, { recursive: true, mode: 0o700 });
+  const info = lstatSync(dir);
+  if (!info.isDirectory() || info.uid !== process.getuid()) throw new Error(`sandbox: ${dir} is not a folder of yours`);
+  if (info.mode & 0o077) chmodSync(dir, 0o700);
+  return dir;
+}
+
+// A shared machine may ask runs to queue for a display: CARD_STUDIO_GATE names the program that
+// waits (exit 0 = go). Nothing runs when it is unset.
+function gate() {
+  const program = process.env.CARD_STUDIO_GATE;
+  if (!program) return;
+  if (!isAbsolute(program)) throw new Error("sandbox: CARD_STUDIO_GATE must be an absolute path");
+  execFileSync(program, { stdio: "inherit" });
+}
 
 // ryoku-hub from this worktree, built once per content of ryoku/hub/backend. The tree id comes from
 // the working tree through a copy of the index, so uncommitted Go never reuses an older binary.
@@ -48,7 +68,7 @@ export function hubDir() {
   } finally {
     rmSync(index, { force: true });
   }
-  const dir = join(SHARED, ".hub-cache", tree);
+  const dir = join(sharedDir(), ".hub-cache", tree);
   if (!existsSync(join(dir, "ryoku-hub"))) {
     mkdirSync(dir, { recursive: true });
     // one build per tree at a time; whoever waited finds it built
@@ -60,7 +80,7 @@ export function hubDir() {
 
 // One of four slots, held by a flock child until the box closes or this process ends.
 async function takeSlot() {
-  const slots = join(SHARED, ".slots");
+  const slots = join(sharedDir(), ".slots");
   mkdirSync(slots, { recursive: true });
   for (let waited = false; ; waited = true) {
     for (let n = 0; n < 4; n++) {
@@ -106,6 +126,7 @@ async function stopGroups(groups) {
 }
 
 export async function sandbox({ gpu = false } = {}) {
+  gate();
   const hub = hubDir();
   const release = await takeSlot();
   const root = mkdtempSync(join(tmpdir(), "card-studio-box-"));

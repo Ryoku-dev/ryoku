@@ -14,7 +14,7 @@ import { crc32, deflateSync, inflateSync } from "node:zlib";
 const SCRIPT = fileURLToPath(import.meta.url);
 
 if (!process.versions.electron) {
-  const { sandbox } = await import("./sandbox.mjs");
+  const { sandbox, sharedDir } = await import("./sandbox.mjs");
   const { default: electron } = await import("electron");
   const args = process.argv.slice(2);
   const option = (name, fallback) => { const at = args.indexOf(name); return at >= 0 ? args[at + 1] : fallback; };
@@ -41,7 +41,7 @@ if (!process.versions.electron) {
 
   if (args.includes("--goldens")) {
     const goldens = fileURLToPath(new URL("../src/render/core/goldens/", import.meta.url));
-    const out = resolve(option("--out", "/var/tmp/card-studio-wt/goldens-wp2"));
+    const out = resolve(option("--out", join(sharedDir(), "goldens-wp2")));
     mkdirSync(out, { recursive: true });
     const shots = ["_kinds", "_styles"].flatMap(name => [0, 1.25].map(at => ({ name, at, file: `${name}-background-${at}.png` })));
     const box = await sandbox();
@@ -68,7 +68,7 @@ if (!process.versions.electron) {
     process.exit(differ ? 1 : 0);
   }
 
-  const out = resolve(option("--out", "/var/tmp/card-studio-wt/parity-wp2"));
+  const out = resolve(option("--out", join(sharedDir(), "parity-wp2")));
   const times = option("--at", "0,1.25").split(",").map(Number);
   const only = option("--only", "")?.split(",").filter(Boolean) ?? [];
   const fixtures = args.includes("--fixtures") ? ["_kinds", "_styles"] : [];

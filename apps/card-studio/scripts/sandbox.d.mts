@@ -4,6 +4,7 @@ import type { ChildProcess, SpawnOptions } from "node:child_process";
 export const SWIFTSHADER: string[];
 export const GPU: string[];
 export function hubDir(): string;
+export function sharedDir(): string;
 
 export interface Box {
   root: string;

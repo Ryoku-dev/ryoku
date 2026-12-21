@@ -3,12 +3,12 @@
 import assert from "node:assert/strict";
 import { existsSync, globSync, readdirSync, readFileSync, statSync } from "node:fs";
 import { execFileSync } from "node:child_process";
-import { chmod, mkdtemp, rm, symlink, writeFile } from "node:fs/promises";
+import { chmod, mkdir, mkdtemp, rm, symlink, writeFile } from "node:fs/promises";
 import { once } from "node:events";
 import { tmpdir } from "node:os";
 import { dirname, join, relative, resolve } from "node:path";
 import { test } from "node:test";
-import { GPU, hubDir, sandbox, SWIFTSHADER } from "../scripts/sandbox.mjs";
+import { GPU, hubDir, sandbox, sharedDir, SWIFTSHADER } from "../scripts/sandbox.mjs";
 
 const app = join(import.meta.dirname, "..");
 const WRAPPER = ["scripts/sandbox.mjs", "scripts/sandbox.d.mts"];
@@ -168,4 +168,44 @@ test("close stops what a child started and removes the box", { timeout: 300_000 
 test("npm test runs one test file at a time, as each box starts a weston of its own", () => {
   const script = JSON.parse(readFileSync(join(app, "package.json"), "utf8")).scripts.test as string;
   assert.match(script, /--test-concurrency=1\b/);
+});
+
+test("the shared cache lives under the XDG cache dir, private to its owner", async (t) => {
+  const cache = await mkdtemp(join(tmpdir(), "card-studio-xdg-"));
+  const before = process.env.XDG_CACHE_HOME;
+  process.env.XDG_CACHE_HOME = cache;
+  t.after(async () => {
+    if (before === undefined) delete process.env.XDG_CACHE_HOME; else process.env.XDG_CACHE_HOME = before;
+    await rm(cache, { recursive: true, force: true });
+  });
+  const dir = join(cache, "ryoku-card-studio-dev");
+  await mkdir(dir, { mode: 0o755 });
+  await chmod(dir, 0o755);
+  assert.equal(sharedDir(), dir);
+  assert.equal(statSync(dir).mode & 0o777, 0o700);
+});
+
+test("no tracked script names a path in /var/tmp", () => {
+  for (const file of ["scripts/sandbox.mjs", "scripts/parity.mjs"]) {
+    assert.doesNotMatch(readFileSync(join(app, file), "utf8"), /\/var\/tmp/, file);
+  }
+});
+
+test("a gate runs only when CARD_STUDIO_GATE names one", async (t) => {
+  const dir = await mkdtemp(join(tmpdir(), "card-studio-gate-"));
+  const before = process.env.CARD_STUDIO_GATE;
+  t.after(async () => {
+    if (before === undefined) delete process.env.CARD_STUDIO_GATE; else process.env.CARD_STUDIO_GATE = before;
+    await rm(dir, { recursive: true, force: true });
+  });
+  const gate = join(dir, "gate.sh");
+  await writeFile(gate, `#!/bin/sh\necho ran >> "${dir}/ran"\n`, { mode: 0o755 });
+  delete process.env.CARD_STUDIO_GATE;
+  await (await sandbox()).close();
+  assert.equal(existsSync(join(dir, "ran")), false);
+  process.env.CARD_STUDIO_GATE = gate;
+  await (await sandbox()).close();
+  assert.equal(readFileSync(join(dir, "ran"), "utf8"), "ran\n");
+  process.env.CARD_STUDIO_GATE = "gate.sh";
+  await assert.rejects(sandbox(), /absolute/);
 });
