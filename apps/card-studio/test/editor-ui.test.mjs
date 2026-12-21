@@ -247,7 +247,10 @@ frames[0].save(${JSON.stringify(gif)}, save_all=True, append_images=frames[1:], 
   await size(960, 540);
   const card = await until(() => view.evaluate(`(() => {
     const r = document.querySelector(".stage").getBoundingClientRect();
-    return document.querySelector(".ed-workspace[data-compact]") && Math.min(r.width / 630, r.height / 880) * 0.94 * 630;
+    // the card's canvas fills the stage (it once kept CardCanvas's height of 0)
+    const drawn = document.querySelector(".stage-card canvas").getBoundingClientRect();
+    return document.querySelector(".ed-workspace[data-compact]") && drawn.width === r.width && drawn.height === r.height &&
+      Math.min(r.width / 630, r.height / 880) * 0.94 * 630;
   })()`), "the compact workspace");
   assert.ok(card >= 300, `the card is ${card} px wide at 960x540`);
   t.diagnostic(`the card at 960x540: ${Math.round(card)} px wide`);
@@ -264,6 +267,7 @@ frames[0].save(${JSON.stringify(gif)}, save_all=True, append_images=frames[1:], 
         document.documentElement.classList.contains("dark") === ${mode === "dark"}`), `${design} ${mode}`);
       for (const [name, width, height] of [["compact", 960, 540], ["wide", 1440, 900]]) {
         await size(width, height);
+        await view.send("Input.dispatchMouseEvent", { type: "mouseMoved", x: width - 4, y: height - 4 }); // no hover in the picture
         await sleep(600);
         const shot = await view.send("Page.captureScreenshot", { format: "png" });
         await writeFile(join(out, `wp6-${design}-${mode}-${name}.png`), Buffer.from(shot.data, "base64"));
