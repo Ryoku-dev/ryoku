@@ -31,7 +31,9 @@ func TestVideoCardCodec(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	if info.Width != 128 || info.Height != 240 || !info.Audio || info.DurationMS != 2000 || len(clip) > maxVideoBytes || bytes.Contains(clip, []byte("secret-take")) {
+	// AAC pads its last frame: some ffmpeg builds (GitHub's runner) report the
+	// 2 s clip as 2020 ms, and the poster clamps to the last video frame anyway.
+	if info.Width != 128 || info.Height != 240 || !info.Audio || info.DurationMS < 2000 || info.DurationMS > 2050 || len(clip) > maxVideoBytes || bytes.Contains(clip, []byte("secret-take")) {
 		t.Fatalf("unexpected output %+v, %d bytes", info, len(clip))
 	}
 	if got, err := checkVideo(clip); err != nil || got != info {

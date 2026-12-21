@@ -7,6 +7,7 @@ import (
 	"errors"
 	"os"
 	"path/filepath"
+	"strconv"
 	"testing"
 )
 
@@ -26,10 +27,11 @@ func TestSignedVideoThumbnail(t *testing.T) {
 	id, dir := studioTestCreate(t, "cinema")
 	source := movieFixture(t, "private-take.mp4", "testsrc2=s=240x128:r=30", "-f", "lavfi", "-i", "sine=frequency=520", "-c:v", "libx264", "-c:a", "aac", "-t", "2")
 	draft := videoTestCall(t, "inspect", id, source)
-	if !draft.Audio || draft.DurationMS != 2000 || videoTestCall(t, "get", id) != nil {
+	// up to one padded AAC frame past 2 s, as in TestVideoCardCodec
+	if !draft.Audio || draft.DurationMS < 2000 || draft.DurationMS > 2050 || videoTestCall(t, "get", id) != nil {
 		t.Fatal("preview leaked into design")
 	}
-	if _, err := runStudioVideo([]string{"set", id, "2000", draft.Revision}); err == nil {
+	if _, err := runStudioVideo([]string{"set", id, strconv.Itoa(draft.DurationMS), draft.Revision}); err == nil {
 		t.Fatal("accepted frame after end")
 	}
 	first, err := os.ReadFile(draft.Poster)
