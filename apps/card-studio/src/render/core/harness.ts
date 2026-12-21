@@ -53,9 +53,9 @@ export async function harnessPlane(ctx: RenderContext, name: string, query: URLS
   if (!PLANES.includes(plane)) throw new Error(`There is no plane ${plane}.`);
   const project = await loadTemplate(ctx, template);
   window.__harnessProject = project;
-  const fixture = (_id: string, file: string) => ASSETS[window.__harnessAssets?.[file] ?? file] ?? "";
-  const view = template in FIXTURES || template === "_given" ? { ...ctx, assetUrl: fixture } : ctx;
-  const planes = createPlaneRenderer(view);
+  // a fixture's pictures are files of the app, for every view in this window (views= too)
+  if (template in FIXTURES || template === "_given") ctx.assetUrl = (_id, file) => ASSETS[window.__harnessAssets?.[file] ?? file] ?? "";
+  const planes = createPlaneRenderer(ctx);
   const { width, height } = ctx.renderer.domElement;
   const seconds = Number(query.get("t")) || 0;
   const draw = (at = project) => {
@@ -77,7 +77,7 @@ export async function harnessPlane(ctx: RenderContext, name: string, query: URLS
   if (frames) Object.assign(window.__harnessInfo as object, { drag: await drag(ctx, project, frames, draw) });
   if (query.get("views")) Object.assign(window.__harnessInfo as object, { views: await views(project, plane) });
   const rounds = Number(query.get("share")) || 0;
-  if (rounds) Object.assign(window.__harnessInfo as object, { share: await share(view, project, plane, seconds, rounds) });
+  if (rounds) Object.assign(window.__harnessInfo as object, { share: await share(ctx, project, plane, seconds, rounds) });
 }
 
 // ---- the drag: every layer moves a little each frame, through the window's frame scheduler ----
