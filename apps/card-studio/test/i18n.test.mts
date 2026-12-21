@@ -151,6 +151,28 @@ test("a folder without langs.json is passed over for the next one, as in I18n.qm
   assert.deepEqual(start(t).now(), { lang: "en", dir: "ltr", words: {} });
 });
 
+test("a shell.json caught half written, or gone, keeps the language in force, as the daemon does", async t => {
+  const place = await machine(t, { LANG: "es_ES.UTF-8" });
+  const settings = join(place.config, "shell.json");
+  await put(settings, { language: "ar" });
+  await put(join(place.catalogue, "ar.json"), { Save: "حفظ" });
+  const { now, sent } = start(t);
+  assert.equal(now().lang, "ar");
+  // written in place, as an editor does, so the half there does not parse; then not an object
+  for (const text of ['{"language": "العر', "[]", ""]) {
+    await writeFile(settings, text);
+    await sleep(300);
+  }
+  await rm(settings);
+  await sleep(300);
+  assert.equal(sent.length, 0);
+  assert.equal(now().lang, "ar");
+  // a whole file is read as ever
+  await put(settings, { language: "es" });
+  await until(() => sent.length, "the change to Spanish");
+  assert.equal(sent[0].lang, "es");
+});
+
 test("a language change reaches the window live, once, and so do generated words", async t => {
   const place = await machine(t);
   await put(join(place.config, "shell.json"), { language: "es" });

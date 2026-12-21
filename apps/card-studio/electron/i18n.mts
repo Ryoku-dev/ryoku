@@ -42,13 +42,20 @@ function languages(dir: string): Language[] | null {
   }
 }
 
+// The last good language of each shell.json. While the file cannot be read or is not a JSON
+// object (a hand edit caught half way), the settings daemon and the Hub keep their last good
+// settings, so the language in force stays here too. With none yet it is auto.
+const good = new Map<string, string>();
 function setting(): string {
+  const path = join(xdg.config(), "ryoku", "shell.json");
   try {
-    const value = (JSON.parse(readFileSync(join(xdg.config(), "ryoku", "shell.json"), "utf8")) as { language?: unknown } | null)?.language;
-    return typeof value === "string" ? value : "";
-  } catch {
-    return "";
-  }
+    const settings: unknown = JSON.parse(readFileSync(path, "utf8"));
+    if (settings && typeof settings === "object" && !Array.isArray(settings)) {
+      const value = (settings as { language?: unknown }).language;
+      good.set(path, typeof value === "string" ? value : "");
+    }
+  } catch { /* keep the last good one */ }
+  return good.get(path) ?? "";
 }
 
 // Qt.locale() on Linux: LC_ALL, then LC_MESSAGES, then LANG, without ".UTF-8" or "@euro"
