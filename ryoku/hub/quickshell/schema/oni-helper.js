@@ -17,7 +17,7 @@ var rows = [
       detail: "Ryoku Ember from your Ryoku Account unless you choose another model in Ryoni.",
       keywords: ["ryoni settings", "ember", "ryoku ember", "pi", "omp", "provider"] },
     { id: "oni-selections", section: "helper", label: "Show on browser selections", control: "custom", activatable: true,
-      detail: "Show actions when you select text on a page. Text goes to your model only when you ask.",
+      detail: "Show actions when you select text on a page. Text goes to your model only when you ask. Answers stay in memory for two hours after their last use.",
       keywords: ["automatic", "bubble", "menu"] },
     { id: "oni-browser", section: "extension", label: "Browser", control: "custom",
       keywords: ["Chromium", "Chrome", "Brave", "Vivaldi", "Edge", "Firefox", "Zen", "LibreWolf"] },

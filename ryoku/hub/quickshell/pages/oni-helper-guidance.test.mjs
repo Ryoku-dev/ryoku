@@ -9,7 +9,7 @@ const zen = { name: 'Zen', family: 'firefox', available: true, registered: true,
 const tr = text => text;
 
 test('Zen gets a signed or unsigned Gecko step and never a Chromium restart', () => {
-    assert.equal(guidance.browserStep(zen, '', tr), 'Open Ryoku in Zen and choose Add.');
+    assert.equal(guidance.browserStep(zen, '', tr), 'Open Ryoku in Zen and choose Add. Sends: your selected text · site name.');
     assert.equal(guidance.browserStep({ ...zen, pending: true }, '', tr), 'Restart Zen to load Ryoku.');
     assert.match(guidance.browserStep({ ...zen, signed: false }, '', tr), /Load Temporary Add-on/);
 });
@@ -30,4 +30,11 @@ test('a sandboxed browser says why it cannot connect', () => {
 test('built-in Oni models have readable names', () => {
     assert.equal(guidance.modelName({ configured: true, harness: 'ryoni', provider: 'ember', model: 'ember' }, tr), 'Ryoku Ember');
     assert.equal(guidance.modelName({ configured: true, harness: 'ryoni', provider: 'pool', model: 'auto' }, tr), 'Ryoni Auto');
+});
+
+test('the selections row says how long answers stay', () => {
+    const schema = {};
+    runInNewContext(readFileSync(new URL('../schema/oni-helper.js', import.meta.url), 'utf8').replace(/^\.pragma .*$/m, ''), schema);
+    const row = schema.rows.find(entry => entry.id === 'oni-selections');
+    assert.match(row.detail, /Answers stay in memory for two hours after their last use/);
 });

@@ -6,6 +6,11 @@
   Quickshell "classic" window and its rail button are gone. If Electron cannot
   start or has no WebGL2, the Quickshell Studio opens the same section;
   `RYOKU_CARD_STUDIO=qml` or `ryoku-shell studio use qml` keeps it for good.
+- **Oni says what a question carries, in one set of words.** The browser approval
+  step and the **Show on browser selections** row now state
+  **Sends: your selected text · site name**, the same line the helper composer
+  shows before you press Send, and the selections row says answers stay in memory
+  for two hours after their last use.
 - **Flatpak browsers show up with the reason.** A Zen or Firefox from Flathub was
   left out of Settings › Oni Helper entirely, so turning on browser selections
   looked like it had worked. The row now says its sandbox does not read this

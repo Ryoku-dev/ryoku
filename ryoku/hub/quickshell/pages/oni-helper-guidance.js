@@ -21,7 +21,7 @@ function browserStep(browser, state, tr) {
     if (browser.automatic)
         return tr(gecko ? "Install the signed Ryoku extension in %1." : "Install Ryoku in %1 and approve it when prompted.").replace("%1", browser.name);
     if (gecko && browser.signed)
-        return tr("Open Ryoku in %1 and choose Add.").replace("%1", browser.name);
+        return tr("Open Ryoku in %1 and choose Add. Sends: your selected text · site name.").replace("%1", browser.name);
     if (browser.installed)
         return tr("Reload the Ryoku extension or open %1 to connect.").replace("%1", browser.name);
     return gecko ? tr("Choose Load Temporary Add-on and select manifest.json.")
