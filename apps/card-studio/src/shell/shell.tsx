@@ -5,6 +5,8 @@ import { CardsIcon } from "@phosphor-icons/react";
 import { useEffect } from "react";
 import { startDesign } from "../flows/design-project.ts";
 import { openShare } from "../flows/share.tsx";
+import { finish as finishMusic } from "../flows/music/index.tsx";
+import { finish as finishVideo } from "../flows/video/index.tsx";
 import { AssistantSidebar, AssistantToggle } from "../assistant/index.tsx";
 import { sectionFor, sections } from "../sections/registry.ts";
 import * as core from "../shared/api/core.ts";
@@ -17,6 +19,7 @@ import { TooltipProvider } from "../ui/tooltip";
 import { ask, DialogHost } from "./dialogs.tsx";
 import { followLook } from "./look.ts";
 import { planOpen } from "./open-target.ts";
+import { finishMedia } from "./quit.ts";
 import { navigate, useRoute } from "./router.ts";
 import { toast, Toasts } from "./toasts.tsx";
 
@@ -36,12 +39,15 @@ function go({ section, project }: core.Target) {
   else if (plan.start) startDesign().catch(fail);
 }
 
-// Quit waits for the design to reach the disk; when it cannot, the person chooses. A conflict
+// Quit waits for the design to reach the disk, then for the Video and Music dialogs' jobs; when it cannot, the person chooses. A conflict
 // or a deleted design offers the copy (R21), never an export.
 async function quit() {
   for (;;) {
     const reason = await store.flush().then(() => null, (error: Error) => error.message);
-    if (reason === null) return core.quitReady(true);
+    if (reason === null) {
+      await finishMedia([finishVideo, finishMusic]);
+      return core.quitReady(true);
+    }
     const copy = !!store.conflict;
     const choice = await ask({
       title: tr("Your latest changes are not saved"),

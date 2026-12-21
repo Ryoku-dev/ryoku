@@ -10,6 +10,7 @@ import { registerWords, tr } from "./i18n.mts";
 import { check, createContext } from "./ipc/context.mts";
 import { registerAll } from "./ipc/index.mts";
 import { xdg } from "./paths.mts";
+import { QUIT_WAIT_MS } from "./quit.mts";
 import { registerScheme, serveScheme } from "./protocol.mts";
 import { argvTarget, checkTarget, parseOpen, type Target } from "./target.mts";
 import { look, registerTheme } from "./theme.mts";
@@ -52,8 +53,8 @@ function runApp(): void {
   }
   app.on("second-instance", (_event, argv, _cwd, data) => present(checkTarget(data) ?? argvTarget(argv)));
 
-  // Quit waits for the window to say its design is saved. A window that does not answer in
-  // 30 s gets a native question, so a stuck save never traps the person.
+  // Quit waits for the window to say its design is saved and its media jobs are done. A window
+  // that does not answer in QUIT_WAIT_MS gets a native question, so a stuck save never traps the person.
   let leaving = false;
   let waiting: NodeJS.Timeout | undefined;
   function holdQuit(event: Event): void {
@@ -78,7 +79,7 @@ function runApp(): void {
         leaving = true;
         app.quit();
       }
-    }, 30_000);
+    }, QUIT_WAIT_MS);
   }
   ctx.handle("studio:app:ready", () => {
     ready = true;
