@@ -2,7 +2,8 @@
 // them only through scripts/sandbox.mjs, and a boxed child sees the box and nothing of the session.
 import assert from "node:assert/strict";
 import { existsSync, globSync, readdirSync, readFileSync, statSync } from "node:fs";
-import { chmod, mkdtemp, rm, writeFile } from "node:fs/promises";
+import { execFileSync } from "node:child_process";
+import { chmod, mkdtemp, rm, symlink, writeFile } from "node:fs/promises";
 import { once } from "node:events";
 import { tmpdir } from "node:os";
 import { dirname, join, relative, resolve } from "node:path";
@@ -109,6 +110,20 @@ test("--gpu gives the child the box's own weston", { skip: !weston && "weston is
   assert.ok(statSync(join(seen.env.XDG_RUNTIME_DIR, "wl-box")).isSocket());
   assert.ok(seen.env.XDG_RUNTIME_DIR.startsWith(box.root + "/"));
   for (const key of Object.keys(SESSION)) if (key !== "WAYLAND_DISPLAY") assert.equal(seen.env[key], undefined, key);
+});
+
+test("--gpu without a weston on PATH is an error with a reason, not a crash", { timeout: 60_000 }, async t => {
+  const bin = await mkdtemp(join(tmpdir(), "card-studio-nowes-"));
+  t.after(() => rm(bin, { recursive: true, force: true }));
+  // only what the box itself needs; the real PATH is back before the assertion
+  for (const tool of ["git", "flock", "sh", "cat"]) await symlink(execFileSync("which", [tool], { encoding: "utf8" }).trim(), join(bin, tool));
+  const path = process.env.PATH;
+  process.env.PATH = bin;
+  try {
+    await assert.rejects(sandbox({ gpu: true }), /private weston did not start[^]*weston/);
+  } finally {
+    process.env.PATH = path;
+  }
 });
 
 test("close stops what a child started and removes the box", { timeout: 300_000 }, async () => {

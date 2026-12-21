@@ -155,11 +155,13 @@ export async function sandbox({ gpu = false } = {}) {
     // weston.sh from docs/material/working.md, on the box's own runtime dir
     const weston = box.spawn("weston", ["--backend=headless", "--renderer=gl", "--width=2560", "--height=1600", "--socket=wl-box", "--idle-time=0",
       `--log=${join(root, "weston.log")}`], { stdio: "ignore" });
-    for (let i = 0; i < 100 && !existsSync(join(env.XDG_RUNTIME_DIR, "wl-box")) && weston.exitCode === null; i++) await sleep(50);
+    let missing = "";
+    weston.on("error", error => { missing = error.message; }); // no weston on this machine: a message, not a crash
+    for (let i = 0; i < 100 && !existsSync(join(env.XDG_RUNTIME_DIR, "wl-box")) && weston.exitCode === null && !missing; i++) await sleep(50);
     if (!existsSync(join(env.XDG_RUNTIME_DIR, "wl-box"))) {
       const log = existsSync(join(root, "weston.log")) ? readFileSync(join(root, "weston.log"), "utf8").trim().split("\n").slice(-5).join("\n") : "";
       await box.close();
-      throw new Error(`sandbox: the private weston did not start\n${log}`);
+      throw new Error(`sandbox: the private weston did not start\n${missing || log}`);
     }
     env.WAYLAND_DISPLAY = "wl-box";
   }
