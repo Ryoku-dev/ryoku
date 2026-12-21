@@ -2,27 +2,30 @@
 // with QuickActions, WordsControls, PixelControls, MotionEditor, PuppetControls, EffectControls and
 // PlaceControls for what is chosen; CardSettingsPanel.qml with SceneControls, StickerControls,
 // CardColours, CardEffects, CardWords, CardDepth and CardOwnQml when nothing is.
+import { Menu } from "@base-ui/react/menu";
 import * as Arrange from "@hub/studio/editor/Arrange.js";
+import * as Morph from "@hub/studio/editor/Morph.js";
 import * as Motion from "@hub/studio/editor/Motion.js";
 import * as Studio from "@hub/studio/editor/Studio.js";
 import * as Palettes from "@hub/studio/panels/Palettes.js";
 import * as PlaneNames from "@hub/studio/panels/PlaneNames.js";
 import {
-  AlignBottomIcon, AlignCenterHorizontalIcon, AlignCenterVerticalIcon, AlignLeftIcon, AlignRightIcon, AlignTopIcon, ArrowsInLineHorizontalIcon,
-  ArrowsInLineVerticalIcon, CopyIcon, FlipHorizontalIcon, LockIcon, LockOpenIcon, SelectionPlusIcon, SelectionSlashIcon, StackMinusIcon,
-  StackPlusIcon, TextAlignCenterIcon, TextAlignLeftIcon, TextAlignRightIcon, TextItalicIcon, TrashIcon, XCircleIcon,
+  AlignBottomIcon, AlignCenterHorizontalIcon, AlignCenterVerticalIcon, AlignLeftIcon, AlignRightIcon, AlignTopIcon, ArrowCounterClockwiseIcon,
+  ArrowsInLineHorizontalIcon, ArrowsInLineVerticalIcon, CopyIcon, FlipHorizontalIcon, LockIcon, LockOpenIcon, PauseIcon, PlayIcon, SelectionPlusIcon,
+  SelectionSlashIcon, StackMinusIcon, StackPlusIcon, TextAlignCenterIcon, TextAlignLeftIcon, TextAlignRightIcon, TextItalicIcon, TrashIcon, XCircleIcon,
 } from "@phosphor-icons/react";
 import { useState } from "react";
 import * as core from "../shared/api/core.ts";
 import { tr } from "../shared/i18n.ts";
 import type { Card, Effect, Layer, Project, Sticker } from "../shared/project.ts";
+import { useLook } from "../shell/look.ts";
 import { toast } from "../shell/toasts.tsx";
 import { store, useStore } from "../store/index.ts";
 import { Button } from "../ui/button";
 import * as act from "./actions.ts";
 import * as api from "./api.ts";
 import { lastStage } from "./canvas.tsx";
-import { Choice, Colour, Field, Fold, IconButton, Slider, Switch } from "./controls.tsx";
+import { Choice, Colour, Field, Fold, IconButton, NumberField, Slider, Switch, type Swatch } from "./controls.tsx";
 import { DepthAssist } from "./depth.tsx";
 import * as edits from "./edits.ts";
 import * as geo from "./geometry.ts";
@@ -32,6 +35,7 @@ const fail = (error: unknown) => toast(error instanceof Error ? error.message : 
 const same = <T,>(layers: Layer[], read: (l: Layer) => T): T | undefined =>
   layers.length && layers.every(l => JSON.stringify(read(l)) === JSON.stringify(read(layers[0]))) ? read(layers[0]) : undefined;
 const pct = (v: number) => tr("%1%", Math.round(v * 100));
+const tidy = (v: number, places: number) => Math.round(v * 10 ** places) / 10 ** places;
 
 // ---- what is chosen
 
@@ -76,18 +80,80 @@ const LOOKS = [
   { title: () => tr("Breeze"), tracks: [["puppet", .55, 2, 0], ["wobble", .22, 1, .08]] },
   { title: () => tr("Firefly"), stagger: true, tracks: [["orbit", .7, 1, 0], ["shimmer", .96, 2, 0], ["pulse", .42, 2, .25]] },
 ] as const;
-// a look's tracks on every chosen layer, keeping each path's own morph; null clears motion
-function quickMotion(ids: string[], look: typeof LOOKS[number] | null) {
-  store.change(act.keyFor("motion"), p => ({
-    ...p, layers: p.layers.map(l => {
+// a look's tracks on every chosen layer, keeping each path's own morph; null clears motion. The
+// last one stays marked, with Undo quick motion, while the design is as it left it
+let motionEdit: { project: Project; selection: string; look: string } | null = null;
+function quickMotion(ids: string[], look: typeof LOOKS[number] | null, reduced: boolean) {
+  const before = store.project;
+  store.change(act.keyFor("motion"), p => {
+    let changed = false;
+    const layers = p.layers.map(l => {
       const at = ids.indexOf(l.id);
       if (at < 0) return l;
       const offset = look && "stagger" in look ? at / ids.length : 0;
       const motion = look ? [...l.motion.filter(m => m.preset === "morph"), ...look.tracks.map(([preset, amount, speed, phase]) => ({ preset, amount, speed, phase: (phase + offset) % 1 }))] : [];
-      return edits.patched(p, l, { motion });
-    }),
-  }));
-  if (look) update({ back: false, playing: true });
+      const next = edits.patched(p, l, { motion });
+      if (JSON.stringify(next.motion) === JSON.stringify(l.motion)) return l;
+      changed = true;
+      return next;
+    });
+    return changed ? { ...p, layers } : p;
+  });
+  if (store.project !== before) motionEdit = { project: store.project!, selection: ids.join(","), look: look?.title() ?? "" };
+  if (look) update(reduced ? { back: false } : { back: false, playing: true });
+}
+
+// Text on a path, or a drawing's SVG morph (MorphControls.qml): a ready shape, or another drawing's
+// outline copied by value, so changing that drawing later never breaks this one
+function MorphControls({ project, layer }: { project: Project; layer: Layer }) {
+  const lettering = layer.kind === "text";
+  const motion = layer.motion ?? [];
+  const target = (lettering ? layer.textPath : layer.pathTo) || "";
+  const on = lettering ? !!target : motion.some(m => m.preset === "morph");
+  const full = !lettering && !on && motion.length >= Studio.LIMITS.motions;
+  const single = lettering || Morph.single(layer.path || "");
+  const closed = Morph.closed(layer.path || "");
+  const shapes = lettering ? edits.LETTERING : closed ? edits.CLOSED : edits.OPEN;
+  const drawings = project.layers.filter(l => l.kind === "path" && l.id !== layer.id && Morph.single(l.path || "") && (lettering || Morph.closed(l.path || "") === closed));
+  const choose = (path: string) => set([layer.id], lettering ? { textPath: path } : { pathTo: path });
+  return <>
+    <Switch label={lettering ? tr("Text on a path") : tr("SVG morph")} checked={on} disabled={full || !single}
+      onChange={next => lettering ? choose(next ? shapes[0].path : "") : set([layer.id], edits.morphPatch(layer, next, shapes))} />
+    {on && <div className="ed-chips">
+      {shapes.map(shape => <button key={shape.path} type="button" className="ed-chip" aria-pressed={target === shape.path} onClick={() => choose(shape.path)}>{shape.label()}</button>)}
+      {drawings.length > 0 && <Menu.Root>
+        <Menu.Trigger render={<Button size="compact" variant="outline" />}>{tr("Copy another drawing")}</Menu.Trigger>
+        <Menu.Portal>
+          <Menu.Positioner sideOffset={4} className="ed-pop-positioner">
+            <Menu.Popup className="ed-menu">
+              {drawings.map(d => <Menu.Item key={d.id} className="ed-menu-item" onClick={() => choose(d.path!)}>{d.name}</Menu.Item>)}
+            </Menu.Popup>
+          </Menu.Positioner>
+        </Menu.Portal>
+      </Menu.Root>}
+    </div>}
+    {(on || full || !single) && <p className="ed-note">{lettering ? tr("Resize the text box to change the curve. Draw a path to use your own.")
+      : !single ? tr("Draw one continuous path to morph it.") : full ? tr("Turn off a motion to make room for a morph.")
+      : tr("Press Space to watch. Set the speed and amount under Motion.")}</p>}
+  </>;
+}
+
+// Pixel perfect, and for one picture the whole multiples of its pixels that fit the plane it bakes
+// on (PixelControls.qml)
+function PixelControls({ project, layers }: { project: Project; layers: Layer[] }) {
+  const on = layers.every(l => l.pixelPerfect);
+  const first = layers[0];
+  const asset = project.assets?.[first.src] ?? null;
+  const size = Studio.bakedSize(first.plane, Studio.planeAnimated(project, first.plane));
+  const fits = layers.length === 1 && asset ? [1, 2, 4, 8, 16].map(n => [n, Studio.pixelFit(first, asset, size, n)] as const).filter(([, box]) => box) : [];
+  return <>
+    <Switch label={tr("Pixel perfect")} checked={on} onChange={next => set(layers.map(l => l.id), { pixelPerfect: next })} />
+    {on && layers.length === 1 && asset && size && <p className="ed-note">{tr("%1 × %2 source pixels. Snap to a whole multiple on the exported plane.", asset.width, asset.height)}</p>}
+    {on && fits.length > 0 && <div className="ed-chips">
+      {fits.map(([n, box]) => <button key={n} type="button" className="ed-chip" aria-pressed={first.w === box!.w && first.h === box!.h}
+        onClick={() => set([first.id], { ...box! })}>{tr("%1×", n)}</button>)}
+    </div>}
+  </>;
 }
 
 const MASKS = ["circle", "square", "hexagon", "diamond", "shield", "star-5", "octagon", "triangle", "flame", "splatter-1", "splatter-2", "crescent", "banner", "burst-12", "cut-rect", "ellipse"].map(id => `shape/${id}`);
@@ -95,6 +161,8 @@ const MASKS = ["circle", "square", "hexagon", "diamond", "shield", "star-5", "oc
 function LayerControls() {
   const chosen = useChosen();
   const playing = useSession(s => s.playing);
+  const canUndo = useStore(s => s.canUndo);
+  const reduced = !!useLook()?.reduceMotion;
   const [keep, setKeep] = useState(true);
   if (!chosen || !chosen.layers.length) return null;
   const { project, layers, ids } = chosen;
@@ -108,6 +176,12 @@ function LayerControls() {
   const motion = first.motion ?? [];
   const differs = same(layers, l => l.motion) === undefined;
   const others = project.layers.filter(l => l.plane === first.plane && !ids.includes(l.id));
+  const swatches: Swatch[] = [{ label: tr("Ink"), color: palette.ink }, { label: tr("Accent"), color: palette.accent }, { label: tr("Plate"), color: palette.plate }, { label: tr("Rim"), color: palette.rim }];
+  const lastLook = motionEdit && motionEdit.project === project && motionEdit.selection === ids.join(",") ? motionEdit.look : null;
+  const resize = (side: "w" | "h", v: number, key: string) => setEach(ids, l => {
+    const other = side === "w" ? "h" : "w", tidy = (n: number) => Math.round(Studio.clamp(n, Studio.LIMITS.sizeMin, Studio.LIMITS.sizeMax) * 1e4) / 1e4;
+    return keep ? { [side]: tidy(v), [other]: tidy(l[other] * v / l[side]) } : { [side]: tidy(v) };
+  }, key || undefined);
 
   return <div className="ed-inspector">
     <header className="ed-inspector-head">
@@ -136,9 +210,13 @@ function LayerControls() {
       </div>
       <div className="ed-looks">
         <span>{tr("Quick motion")}</span>
-        {LOOKS.map(look => <Button key={look.title()} size="compact" variant="outline" onClick={() => quickMotion(ids, look)}>{look.title()}</Button>)}
-        <IconButton icon={XCircleIcon} label={tr("Clear motion")} disabled={!layers.some(l => l.motion.length)} onClick={() => quickMotion(ids, null)} />
-        <span className="ed-sr">{playing ? tr("Pause motion") : ""}</span>
+        <IconButton icon={playing ? PauseIcon : PlayIcon} label={playing ? tr("Pause motion") : tr("Preview motion")} onClick={() => update({ playing: !playing })} />
+        <IconButton icon={ArrowCounterClockwiseIcon} label={tr("Undo quick motion")} disabled={lastLook === null || !canUndo} onClick={() => store.undo()} />
+        <IconButton icon={XCircleIcon} label={tr("Clear motion")} disabled={!layers.some(l => l.motion.length)} onClick={() => quickMotion(ids, null, reduced)} />
+        <div className="ed-look-grid">
+          {LOOKS.map(look => <Button key={look.title()} size="compact" variant="outline" aria-pressed={lastLook === look.title()}
+            onClick={() => quickMotion(ids, look, reduced)}>{look.title()}</Button>)}
+        </div>
       </div>
 
       {all("text") && <>
@@ -158,25 +236,23 @@ function LayerControls() {
         </div>
         <Slider label={tr("Space between letters")} value={first.spacing ?? 0} min={Studio.LIMITS.spacingMin} max={Studio.LIMITS.spacingMax} step={0.5}
           onChange={v => set(ids, { spacing: v }, "spacing")} />
-        <Choice label={tr("Text on a path")} value={(first.textPath ?? "") as string}
-          options={[["", tr("Off")], ["arch", tr("Arch")], ["bowl", tr("Bowl")], ["wave", tr("Wave")], ["ring", tr("Ring")]]}
-          onChange={textPath => set(ids, { textPath })} />
       </>}
-      {pictures && <Switch label={tr("Pixel perfect")} checked={!!first.pixelPerfect} onChange={on => set(ids, { pixelPerfect: on })} />}
+      {pictures && layers.every(l => !/\.svg$/.test(l.src)) && <PixelControls project={project} layers={layers} />}
       {one && pictures && /\.png$/.test(first.src) && <Fold title={tr("Depth from picture")}><DepthAssist picture={first} /></Fold>}
 
       {pictures && <Switch label={tr("Its own colours")} checked={colour === ""} onChange={on => set(ids, { color: on ? "" : palette.ink, fill: null })} />}
       {!all("qml") && !(pictures && colour === "") && <>
-        <Colour label={tr("Colour")} value={colour ?? palette.ink} onChange={hex => set(ids, { color: hex }, "colour")} />
+        <Colour label={tr("Colour")} value={colour} swatches={swatches} onChange={hex => set(ids, { color: hex }, "colour")} />
         <Switch label={tr("Run into a second colour")} checked={!!fill} onChange={on => set(ids, { fill: on ? {} : null })} />
         {fill && <>
-          <Colour label={tr("Second colour")} value={fill.color} onChange={hex => set(ids, { fill: { color: hex } }, "fill")} />
+          <Colour label={tr("Second colour")} value={fill.color} swatches={swatches} onChange={hex => set(ids, { fill: { color: hex } }, "fill")} />
           <Choice label={tr("How it runs")} value={fill.kind === "radial" ? "radial" : "linear"} options={[["linear", tr("Across")], ["radial", tr("Outward")]]}
             onChange={kind => set(ids, { fill: { kind } })} />
           {fill.kind !== "radial" && <Slider label={tr("Direction")} value={(fill.angle + 360) % 360} min={0} max={360} step={1} shown={`${Math.round(fill.angle)}°`}
             onChange={angle => set(ids, { fill: { angle } }, "angle")} />}
         </>}
       </>}
+      {one && all("path", "text") && <MorphControls project={project} layer={first} />}
       {all("path") && <Slider label={tr("Line width")} value={first.stroke ?? 0} min={0} max={80} step={1} shown={first.stroke ? String(Math.round(first.stroke)) : tr("Filled")}
         onChange={v => set(ids, { stroke: v }, "stroke")} />}
       <Slider label={tr("Opacity")} value={first.opacity} min={0} max={1} shown={same(layers, l => l.opacity) === undefined ? tr("Mixed") : pct(first.opacity)}
@@ -218,12 +294,12 @@ function LayerControls() {
         {shadow && <>
           <Slider label={tr("Softness")} value={shadow.blur} min={0} max={1} onChange={v => set(ids, { shadow: { blur: v } }, "blur")} />
           <Slider label={tr("Strength")} value={shadow.strength} min={0} max={1} onChange={v => set(ids, { shadow: { strength: v } }, "strength")} />
-          <Colour label={tr("Colour")} value={shadow.color} onChange={hex => set(ids, { shadow: { color: hex } }, "shadowColour")} />
+          <Colour label={tr("Colour")} value={shadow.color} swatches={swatches} onChange={hex => set(ids, { shadow: { color: hex } }, "shadowColour")} />
         </>}
         <Switch label={tr("Outline")} checked={first.outline.width > 0} onChange={on => set(ids, { outline: { width: on ? 0.03 : 0 } })} />
         {first.outline.width > 0 && <>
           <Slider label={tr("Width")} value={first.outline.width} min={0.002} max={Studio.LIMITS.outline} step={0.001} onChange={v => set(ids, { outline: { width: v } }, "outline")} />
-          <Colour label={tr("Colour")} value={first.outline.color} onChange={hex => set(ids, { outline: { color: hex } }, "outlineColour")} />
+          <Colour label={tr("Colour")} value={first.outline.color} swatches={swatches} onChange={hex => set(ids, { outline: { color: hex } }, "outlineColour")} />
         </>}
         <Switch label={tr("Cut to a shape")} checked={!!first.mask} onChange={on => set(ids, { mask: on ? "shape/circle" : "" })} />
         {first.mask && <div className="ed-chips">
@@ -242,16 +318,15 @@ function LayerControls() {
             onClick={() => setEach(ids, l => Studio.framePicture(l.plane, project.assets?.[l.src] ?? null, i === 0))}>{label}</Button>)}
         </div>}
         <p className="ed-note">{tr("In percent of the plane the layer is on")}</p>
-        <Slider label={tr("Left to right")} value={first.x} min={-0.5} max={1.5} shown={pct(first.x)} onChange={v => set(ids, { x: v }, "x")} />
-        <Slider label={tr("Top to bottom")} value={first.y} min={-0.5} max={1.5} shown={pct(first.y)} onChange={v => set(ids, { y: v }, "y")} />
-        {(["w", "h"] as const).map(side => <Slider key={side} label={side === "w" ? tr("Width") : tr("Height")} value={first[side]} min={Studio.LIMITS.sizeMin} max={Math.min(3, Studio.LIMITS.sizeMax)}
-          shown={pct(first[side])} onChange={v => setEach(ids, l => {
-            const other = side === "w" ? "h" : "w";
-            return keep ? { [side]: v, [other]: Math.min(Studio.LIMITS.sizeMax, Math.max(Studio.LIMITS.sizeMin, l[other] * v / l[side])) } : { [side]: v };
-          }, `size${side}`)} />)}
+        <div className="ed-place">
+          <NumberField label={tr("Left to right")} value={same(layers, l => l.x)} factor={100} from={-1} to={2} onCommit={(v, k) => set(ids, { x: tidy(v, 4) }, k || undefined)} />
+          <NumberField label={tr("Top to bottom")} value={same(layers, l => l.y)} factor={100} from={-1} to={2} onCommit={(v, k) => set(ids, { y: tidy(v, 4) }, k || undefined)} />
+          <NumberField label={tr("Width")} value={same(layers, l => l.w)} factor={100} from={Studio.LIMITS.sizeMin} to={Studio.LIMITS.sizeMax} onCommit={(v, k) => resize("w", v, k)} />
+          <NumberField label={tr("Height")} value={same(layers, l => l.h)} factor={100} from={Studio.LIMITS.sizeMin} to={Studio.LIMITS.sizeMax} onCommit={(v, k) => resize("h", v, k)} />
+          <NumberField label={tr("Turn")} value={same(layers, l => l.rotation)} unit="°" onCommit={(v, k) => set(ids, { rotation: tidy(((v + 180) % 360 + 360) % 360 - 180, 2) }, k || undefined)} />
+          <NumberField label={tr("Slant")} value={same(layers, l => l.skewX)} unit="°" from={-Studio.LIMITS.skew} to={Studio.LIMITS.skew} onCommit={(v, k) => set(ids, { skewX: tidy(v, 1) }, k || undefined)} />
+        </div>
         <Switch label={tr("Keep the proportions")} checked={keep} onChange={setKeep} />
-        <Slider label={tr("Turn")} value={first.rotation} min={-180} max={180} step={1} shown={`${Math.round(first.rotation)}°`} onChange={v => set(ids, { rotation: v }, "rotation")} />
-        <Slider label={tr("Slant")} value={first.skewX} min={-Studio.LIMITS.skew} max={Studio.LIMITS.skew} step={1} shown={`${Math.round(first.skewX)}°`} onChange={v => set(ids, { skewX: v }, "skew")} />
         <Switch label={tr("Flip upside down")} checked={first.flipY} onChange={on => set(ids, { flipY: on })} />
         <Switch label={tr("Mirrored copy on the other side")} checked={first.mirror} onChange={on => set(ids, { mirror: on })} />
         <Choice label={tr("Plane of the card")} value={first.plane} options={Studio.planes.map(p => [p, PlaneNames.label(p, tr)] as const)}
@@ -305,6 +380,7 @@ export function CardControls({ video }: { video: boolean }) {
   const card = project.card, scene = card.scene ?? {} as Card["scene"], s = card.sticker ?? {} as Sticker, palette = card.palette;
   const active = !!(s.enabled && scene.preset), effects = card.effects ?? [];
   const ratio = contrast(palette.ink, palette.plate);
+  const swatches: Swatch[] = [{ label: tr("Words"), color: palette.ink }, { label: tr("Accent"), color: palette.accent }, { label: tr("Plate"), color: palette.plate }, { label: tr("Border"), color: palette.rim }];
   const choices = (field: string, options: readonly (readonly [string, string])[]) => <div className="ed-chips" role="radiogroup">
     {options.map(([id, name]) => <button key={id} type="button" role="radio" className="ed-chip" aria-checked={(active ? (scene as unknown as Record<string, string>)[field] || "" : "") === id}
       onClick={() => sceneEdit(field, id)}>{tr(name)}</button>)}
@@ -346,7 +422,7 @@ export function CardControls({ video }: { video: boolean }) {
         {scene.preset === "mesh" && mesh.length > 0 && <div role="group" aria-label={tr("Gradient stop")}>
           <Choice label={tr("Gradient stop")} value={String(stop)} options={mesh.map((_, i) => [String(i), String(i + 1)] as const)} onChange={v => setStop(Number(v))} />
           {node && <>
-            <Colour label={tr("Stop colour")} value={node.color} onChange={color => sceneEdit("mesh", mesh.map((n, i) => i === stop ? { ...n, color } : n), "mesh-colour")} />
+            <Colour label={tr("Stop colour")} value={node.color} swatches={swatches} onChange={color => sceneEdit("mesh", mesh.map((n, i) => i === stop ? { ...n, color } : n), "mesh-colour")} />
             {([["x", tr("Start X")], ["y", tr("Start Y")], ["toX", tr("End X")], ["toY", tr("End Y")]] as const).map(([k, label]) =>
               <Slider key={k} label={label} value={node[k]} min={0} max={1} onChange={v => sceneEdit("mesh", mesh.map((n, i) => i === stop ? { ...n, [k]: v } : n), `mesh-${k}`)} />)}
           </>}
@@ -390,7 +466,7 @@ export function CardControls({ video }: { video: boolean }) {
           onChange={finish => setCard({ sticker: { finish } })} />
         <Choice label={tr("Sticker size")} value={s.large ? "large" : "compact"} options={[["compact", tr("Compact")], ["large", tr("Large")]]} onChange={v => setCard({ sticker: { large: v === "large" } })} />
         <Choice label={tr("Sticker details")} value={s.details ? "specs" : "code"} options={[["code", tr("Code only")], ["specs", tr("With specs")]]} onChange={v => setCard({ sticker: { details: v === "specs" } })} />
-        <Colour label={tr("Sticker trim")} value={s.color || palette.accent} onChange={color => setCard({ sticker: { color } }, "trim")} />
+        <Colour label={tr("Sticker trim")} value={s.color || palette.accent} swatches={swatches} onChange={color => setCard({ sticker: { color } }, "trim")} />
         <Slider label={tr("Horizontal position")} value={s.x} min={0} max={1} onChange={x => setCard({ sticker: { x } }, "stickerX")} />
         <Slider label={tr("Vertical position")} value={s.y} min={0} max={1} onChange={y => setCard({ sticker: { y } }, "stickerY")} />
       </>}
@@ -404,7 +480,7 @@ export function CardControls({ video }: { video: boolean }) {
         </button>)}
       </div>
       {([["ink", tr("Words")], ["accent", tr("Accent")], ["plate", tr("Plate")], ["rim", tr("Border")]] as const).map(([role, label]) =>
-        <Colour key={role} label={label} value={palette[role]} onChange={hex => store.change(`palette:${role}`, p => edits.setPalette(p, { ...p.card.palette, [role]: hex }))} />)}
+        <Colour key={role} label={label} value={palette[role]} swatches={swatches} onChange={hex => store.change(`palette:${role}`, p => edits.setPalette(p, { ...p.card.palette, [role]: hex }))} />)}
       {ratio < 4.5 && <p className="ed-note" role="status">{tr("The words are hard to read on this plate: contrast %1 to 1. A card sent to friends needs 4.5 to 1.", ratio.toFixed(1))}</p>}
     </Fold>
     {!video && <Fold title={tr("Finishes")}>
@@ -421,7 +497,7 @@ export function CardControls({ video }: { video: boolean }) {
           <strong>{tr(EFFECTS.find(x => x[0] === e.id)?.[1] ?? e.id)}</strong>
           <Slider label={tr("Strength")} value={e.strength} min={0} max={1} onChange={v => change({ strength: v }, "effect-strength")} />
           <Slider label={tr("Speed")} value={e.speed} min={0} max={1} onChange={v => change({ speed: v }, "effect-speed")} />
-          <Colour label={tr("Colour")} value={e.color} onChange={color => change({ color }, "effect-colour")} />
+          <Colour label={tr("Colour")} value={e.color} swatches={swatches} onChange={color => change({ color }, "effect-colour")} />
         </div>;
       })}
     </Fold>}
@@ -439,7 +515,7 @@ export function CardControls({ video }: { video: boolean }) {
       </>}
       <Field label={tr("Badge title")} value={card.badge.title} max={12} onChange={title => setCard({ badge: { title } }, "badgeTitle")} />
       <Field label={tr("Badge kanji, up to four")} value={card.badge.kanji} max={4} onChange={kanji => setCard({ badge: { kanji } }, "kanji")} />
-      <Colour label={tr("Badge colour")} value={card.badge.accent || palette.accent} onChange={accent => setCard({ badge: { accent } }, "badgeColour")} />
+      <Colour label={tr("Badge colour")} value={card.badge.accent || palette.accent} swatches={swatches} onChange={accent => setCard({ badge: { accent } }, "badgeColour")} />
     </Fold>
     {!video && <Fold title={tr("Depth")}>
       {!project.layers.some(l => l.plane.startsWith("art")) ? <p className="ed-note">{tr("Put something in the card's window first. Each art plane then has its own depth.")}</p> : <>

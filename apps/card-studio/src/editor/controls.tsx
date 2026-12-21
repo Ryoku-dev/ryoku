@@ -2,7 +2,9 @@
 // screen readers (G24) and takes its corner and paint from editor.css in the four styles.
 import { CaretDownIcon, type Icon } from "@phosphor-icons/react";
 import { useState, type ReactNode } from "react";
+import { tr } from "../shared/i18n.ts";
 import { Button } from "../ui/button";
+import { parseHex } from "./edits.ts";
 
 /** An icon-only button: its name is the tooltip and the accessible name. */
 export function IconButton({ icon: Glyph, label, on, shortcut, className, ...props }: {
@@ -47,11 +49,67 @@ export function Slider({ label, value, min, max, step = 0.01, shown, disabled, o
   </label>;
 }
 
-export function Colour({ label, value, disabled, onChange }: { label: string; value: string; disabled?: boolean; onChange(next: string): void }) {
-  return <label className="ed-row ed-colour">
+export type Swatch = { label: string; color: string };
+/** A colour: one of the card's own with a press, or any other picked or typed (ColourRow.qml).
+ * value is undefined while the chosen layers differ. */
+export function Colour({ label, value, swatches = [], onChange }: {
+  label: string; value: string | undefined; swatches?: readonly Swatch[]; onChange(next: string): void;
+}) {
+  const hex = parseHex(value ?? "") ?? "";
+  const [typed, setTyped] = useState<string | null>(null);
+  const [wrong, setWrong] = useState(false);
+  function commit() {
+    if (typed === null || typed === hex) return setTyped(null);
+    const next = parseHex(typed);
+    setWrong(!next);
+    if (!next) return;
+    setTyped(null);
+    onChange(next);
+  }
+  return <div className="ed-colour" role="group" aria-label={label}>
+    <span>{value === undefined ? tr("%1: mixed", label) : label}</span>
+    <div className="ed-colour-line">
+      {swatches.map(s => <button key={s.label} type="button" className="ed-swatch" title={s.label} aria-label={s.label}
+        aria-pressed={!!hex && hex === parseHex(s.color)} style={{ background: s.color }} onClick={() => onChange(s.color)} />)}
+      <input type="color" value={hex || "#ffffff"} aria-label={label} onChange={event => onChange(event.target.value)} />
+      <input className="ed-hex" value={typed ?? hex} aria-label={tr("%1 hex", label)} aria-invalid={wrong || undefined} spellCheck={false}
+        onChange={event => { setTyped(event.target.value); setWrong(false); }} onBlur={commit}
+        onKeyDown={event => {
+          if (event.key === "Enter") commit();
+          else if (event.key === "Escape") { setTyped(null); setWrong(false); }
+        }} />
+    </div>
+    {wrong && <p className="ed-note" role="status">{tr("Use a colour like #ce5e32")}</p>}
+  </div>;
+}
+
+/** A number typed, or stepped with the arrow keys (Shift for ten), shown times factor (NumberField.qml).
+ * Held arrows are one undo step until the field is left; a typed number is a step of its own. */
+export function NumberField({ label, value, factor = 1, unit = "", from = -1e9, to = 1e9, onCommit }: {
+  label: string; value: number | undefined; factor?: number; unit?: string; from?: number; to?: number; onCommit(next: number, key: string): void;
+}) {
+  const shown = value === undefined ? "" : `${Math.round(value * factor * 10) / 10}${unit}`;
+  const [typed, setTyped] = useState<string | null>(null);
+  const [visit, setVisit] = useState(0);
+  const send = (next: number, key: string) => onCommit(Math.max(from, Math.min(to, next)), key);
+  return <label className="ed-field">
     <span>{label}</span>
-    <input type="color" value={/^#[0-9a-f]{6}$/i.test(value) ? value : "#000000"} aria-label={label} disabled={disabled}
-      onChange={event => onChange(event.target.value)} />
+    <input data-slot="input-group" value={typed ?? shown} placeholder={tr("Mixed")} aria-label={label} inputMode="decimal" spellCheck={false}
+      onFocus={() => setVisit(visit + 1)} onChange={event => setTyped(event.target.value)}
+      onKeyDown={event => {
+        const by = event.key === "ArrowUp" ? 1 : event.key === "ArrowDown" ? -1 : 0;
+        if (by) {
+          event.preventDefault();
+          setTyped(null);
+          send((value ?? 0) + by * (event.shiftKey ? 10 : 1) / factor, `step-${label}-${visit}`);
+        } else if (event.key === "Escape") setTyped(null);
+        else if (event.key === "Enter") event.currentTarget.blur();
+      }}
+      onBlur={() => {
+        const next = parseFloat((typed ?? "").replace(",", "."));
+        setTyped(null);
+        if (typed !== null && typed !== shown && !isNaN(next)) send(next / factor, "");
+      }} />
   </label>;
 }
 

@@ -306,6 +306,44 @@ export function addPasted(p: Project, res: unknown, target: PlaneName): Pasted {
 
 export const layerOf = (p: Project | null, id: string): Layer | null => p?.layers.find(l => l.id === id) ?? null;
 
+// a typed colour as ColorField.qml reads it: three or six hex digits, the # optional; else null
+export function parseHex(text: string): string | null {
+  let v = String(text ?? "").trim().replace(/^#/, "");
+  if (!/^[0-9a-f]+$/i.test(v)) return null;
+  if (v.length === 3) v = [...v].map(d => d + d).join("");
+  return v.length === 6 ? `#${v.toLowerCase()}` : null;
+}
+
+// MorphControls.qml's ready drawings in the 1000 unit square, each one contour as Go wants a
+// textPath: curves for words to sit on, and closed or open shapes for a drawing to morph into
+export type Shape = { label: () => string; path: string };
+const WAVE = "M0 500C220 -850 780 1850 1000 500", ARCH = "M0 1000Q500 -1000 1000 1000";
+export const LETTERING: Shape[] = [
+  { label: () => tr("Arch"), path: ARCH },
+  { label: () => tr("Bowl"), path: "M0 0Q500 2000 1000 0" },
+  { label: () => tr("Wave"), path: WAVE },
+  { label: () => tr("Ring"), path: "M500 1000A500 500 0 1 1 500 0A500 500 0 1 1 500 1000Z" },
+];
+export const CLOSED: Shape[] = [
+  { label: () => tr("Circle"), path: "M500 0A500 500 0 1 1 500 1000A500 500 0 1 1 500 0Z" },
+  { label: () => tr("Star"), path: "M500 0L610 368L1000 368L683 592L802 971L500 742L198 971L317 592L0 368L390 368Z" },
+  { label: () => tr("Spark"), path: "M500 0Q552 448 1000 500Q552 552 500 1000Q448 552 0 500Q448 448 500 0Z" },
+  { label: () => tr("Heart"), path: "M500 978C-480 286 265 -266 500 198C735 -266 1480 286 500 978Z" },
+];
+export const OPEN: Shape[] = [
+  { label: () => tr("Wave"), path: WAVE },
+  { label: () => tr("Bolt"), path: "M0 740L450 90L410 580L688 380L660 936L1000 100" },
+  { label: () => tr("Arc"), path: ARCH },
+  { label: () => tr("Line"), path: "M0 500L1000 500" },
+];
+
+// SVG morph on or off for a drawing: its morph motion, and a target other than itself
+export function morphPatch(layer: Layer, on: boolean, shapes: readonly Shape[]): Spec {
+  const motion = layer.motion.filter(m => m.preset !== "morph");
+  if (on) motion.push({ preset: "morph", amount: 1, speed: 1, phase: 0 });
+  return { motion, pathTo: layer.pathTo || shapes.find(s => s.path !== layer.path)!.path };
+}
+
 // a layer and the rest of its group, leaving out locked ones (Canvas.qml idsFor)
 export function idsFor(p: Project, id: string): string[] {
   const layer = layerOf(p, id);

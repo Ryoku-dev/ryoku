@@ -1,4 +1,5 @@
 // How edits behave (parity.md G6): Project.qml's rules as src/editor/edits.ts ports them.
+import * as Morph from "@hub/studio/editor/Morph.js";
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import * as edits from "../src/editor/edits.ts";
@@ -125,4 +126,29 @@ test("the budget fixtures: three moving art planes fit, a moving background and 
   const over = { ...design(["background", "art0", "art1"].map(moving)), loop: 6 };
   assert.deepEqual([Studio.budget(fits).pixels, Studio.budget(fits).fraction <= 1], [47_436_544, true]);
   assert.deepEqual([Studio.budget(over).pixels, Studio.budget(over).fraction > 1], [71_628_544, true]);
+});
+
+test("a typed colour takes three or six hex digits, with or without #", () => {
+  assert.equal(edits.parseHex("#CE5E32"), "#ce5e32");
+  assert.equal(edits.parseHex(" c33 "), "#cc3333");
+  for (const wrong of ["", "#12345", "red", "#ce5e3", "#ce5e32ff", "#ggg"]) assert.equal(edits.parseHex(wrong), null, wrong);
+});
+
+// textPath once took "arch" and the like, which Go refuses (one SVG contour), so every save failed
+test("the ready shapes are one contour each: curves for words, and closed or open drawings to morph into", () => {
+  for (const shape of [...edits.LETTERING, ...edits.CLOSED, ...edits.OPEN]) assert.ok(Morph.single(shape.path), shape.label());
+  assert.ok(edits.CLOSED.every(shape => Morph.closed(shape.path)));
+  assert.ok(edits.OPEN.every(shape => !Morph.closed(shape.path)));
+  assert.deepEqual(edits.LETTERING.map(shape => shape.label()), ["Arch", "Bowl", "Wave", "Ring"]);
+});
+
+test("SVG morph adds one morph motion and a target other than the drawing itself", () => {
+  const line = edits.OPEN[3].path;
+  const [layer] = design([{ id: "p", kind: "path", path: line, motion: [{ preset: "pulse", amount: 1, speed: 1, phase: 0 }] } as Partial<Layer>]).layers;
+  const on = edits.morphPatch(layer, true, edits.OPEN);
+  assert.deepEqual(on.motion!.map(m => m.preset), ["pulse", "morph"]);
+  assert.equal(on.pathTo, edits.OPEN[0].path);
+  const off = edits.morphPatch({ ...layer, motion: on.motion!, pathTo: edits.OPEN[1].path }, false, edits.OPEN);
+  assert.deepEqual([off.motion!.map(m => m.preset), off.pathTo], [["pulse"], edits.OPEN[1].path]);
+  assert.equal(edits.morphPatch({ ...layer, path: edits.OPEN[0].path }, true, edits.OPEN).pathTo, edits.OPEN[1].path, "never itself");
 });

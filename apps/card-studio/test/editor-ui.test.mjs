@@ -74,9 +74,15 @@ async function devtools(port) {
       for (let i = 1; i <= 5; i++) await mouse("mouseMoved", { x: at.x + dx * i / 5, y: at.y });
       return () => mouse("mouseReleased", { x: at.x + dx, y: at.y });
     },
+    // typed into the field `label` names, all its text chosen first, and Enter
+    async type(label, text) {
+      await evaluate(`(() => { const f = document.querySelector('input[aria-label="${label}"]'); f.scrollIntoView({ block: "nearest" }); f.focus(); f.select(); })()`);
+      await send("Input.insertText", { text });
+      await view.key("Enter");
+    },
     async key(key, modifiers = 0) {
       const code = key.length === 1 ? `Key${key.toUpperCase()}` : key;
-      const vk = key.length === 1 ? key.toUpperCase().charCodeAt(0) : { ArrowRight: 39, Escape: 27, Backspace: 8 }[key];
+      const vk = key.length === 1 ? key.toUpperCase().charCodeAt(0) : { ArrowRight: 39, Escape: 27, Backspace: 8, Enter: 13 }[key];
       for (const type of ["rawKeyDown", "keyUp"]) await send("Input.dispatchKeyEvent", { type, key, code, windowsVirtualKeyCode: vk, modifiers });
     },
   };
@@ -214,6 +220,30 @@ test("Design makes, moves, undoes, reopens, takes a GIF, meets outside edits and
   await view.click(button("Layers"));
   const shown = () => view.evaluate(`[...document.querySelectorAll(".ed-layer-row .ed-layer-name")].map(e => e.textContent).sort()`);
   assert.deepEqual(await until(shown, "the layer rows"), (await hub("load", a)).layers.map(l => l.name).sort());
+
+  // the inspector's own parts, each saved: words on a ready curve Go takes (once "arch", which
+  // every save refused), a quick motion and its Undo, a typed place and a typed colour
+  await view.click(ROW(text.name));
+  const curve = `document.querySelector('[role=switch][aria-label="Text on a path"]')`;
+  await view.click(curve);
+  await until(async () => (await layer(a, text.id)).textPath === "M0 1000Q500 -1000 1000 1000", "the arch on disk");
+  await view.click(`[...document.querySelectorAll(".ed-chip")].find(b => b.textContent === "Wave")`);
+  await until(async () => (await layer(a, text.id)).textPath === "M0 500C220 -850 780 1850 1000 500", "the wave on disk");
+  await view.click(curve);
+  await until(async () => !(await layer(a, text.id)).textPath, "the words off the curve");
+  await view.click(button("Breathe"));
+  await until(async () => (await layer(a, text.id)).motion.map(m => m.preset).join() === "pulse,bob", "Breathe on disk");
+  assert.equal(await view.evaluate(`${button("Breathe")}.getAttribute("aria-pressed")`), "true");
+  await view.click(button("Pause motion"));
+  await view.click(button("Undo quick motion"));
+  await until(async () => (await layer(a, text.id)).motion.length === 0, "Undo quick motion on disk");
+  await view.click(button("Size and place"));
+  const across = Math.round(moved.x * 100) + 5;
+  await view.type("Left to right", String(across));
+  await until(async () => near((await layer(a, text.id)).x, across / 100), "a typed place on disk");
+  await view.type("Colour hex", "c33");
+  await until(async () => (await layer(a, text.id)).color === "#cc3333", "a typed colour on disk");
+  assert.equal(await view.evaluate(ALERT), "");
 
   // an animated GIF let go over the card is added and saved; the next save still finds its base
   const gif = join(box.env.HOME, "moving.gif");
@@ -431,6 +461,13 @@ img.save(${JSON.stringify(png)})`]);
   assert.ok(cutout.subject.visible);
   await until(async () => (await view.evaluate(`document.querySelector(".ed-depth [role=status]")?.textContent`)) === "New layers added. The original is hidden.", "the status");
   assert.equal(await view.evaluate(ALERT), "");
+
+  // Pixel perfect snaps the picture to whole multiples of its 96 x 64 pixels on its plane
+  await view.click(`document.querySelector('[role=switch][aria-label="Pixel perfect"]')`);
+  await until(async () => (await view.evaluate("document.body.innerText")).includes("96 × 64 source pixels."), "the pixel caption");
+  await view.click(`[...document.querySelectorAll(".ed-chip")].find(b => b.textContent === "2×")`);
+  await until(() => view.evaluate(`[...document.querySelectorAll(".ed-chip")].find(b => b.textContent === "2×")?.getAttribute("aria-pressed") === "true"`), "2× chosen");
+  await until(async () => { const l = (await hub("load", id)).layers.find(x => x.id === picture.id); return l.pixelPerfect && l.w !== picture.w; }, "the snap on disk");
   const out = process.env.CARD_STUDIO_SHOTS;
   if (out) {
     await view.evaluate(`document.querySelector(".ed-depth-picture")?.scrollIntoView({ block: "center" })`);
