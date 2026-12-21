@@ -1,18 +1,17 @@
 // SceneView.qml at 24b9a5eb3. There are six pairs of shipped stills.
-// The illustrations and the portable cloud supply their own canvas.
+// Moonfang falls back to its soft renderer and the cloud draws its own
+// points. Moon jelly has no still, in QML either.
 import { LinearFilter } from "three";
 import { tr } from "../../../shared/i18n.ts";
 import type { CardScene } from "../../../shared/project.ts";
 import type { RenderContext, SceneInstance, SceneModule } from "../../core/types.ts";
 import { softDragon } from "../dragon/soft.ts";
-import tidepool from "../tidepool/index.ts";
 import { canvas, textureFor } from "./canvas.ts";
 import { cloudPoster } from "./cloud.ts";
 
 export function createPoster(ctx: RenderContext, settings: CardScene): SceneInstance {
   const { preset } = settings;
   if (preset === "dragon") return softDragon(ctx);
-  if (preset === "tidepool") return tidepool.create(ctx);
   if (!["pond", "city", "garden", "aurora", "cosmos", "mesh", "cloud"].includes(preset))
     throw new Error(tr("This scene has no poster."));
 

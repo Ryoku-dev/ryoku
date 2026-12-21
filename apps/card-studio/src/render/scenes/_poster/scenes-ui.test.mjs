@@ -52,7 +52,7 @@ if (!process.versions.electron) {
     assert.ok(bright > 5000, "missing skull");
     const code = readFileSync(process.argv.at(-1), "utf8");
     const result = await page.executeJavaScript(code + "\n(" + checkScenes.toString() + ")(Scenes)");
-    assert.deepEqual(result, { drawn: true, pairs: 6, cloud: true, resized: true, glow: true, tap: true, paused: true, sharp: true, sealed: true, eye: true });
+    assert.deepEqual(result, { drawn: true, pairs: 6, cloud: true, resized: true, glow: true, tap: true, paused: true, sharp: true, sealed: true, unposted: true, eye: true });
     app.exit(0);
   }).catch(error => { console.error(error); app.exit(1); });
 }
@@ -173,11 +173,15 @@ async function checkScenes({ THREE, blit, createPoster, dragon, tidepool }) {
   const sealed = await moonfang(ctx) && !await moonfang(edited);
   edited.renderer.dispose();
 
+  // Moon jelly has no still to fall back to, in QML as here
+  let unposted = false;
+  try { createPoster(ctx, { preset: "tidepool" }); } catch (error) { unposted = /no poster/.test(error.message); }
+
   const soft = createPoster(ctx, { preset: "dragon" });
   soft.resize(504, 704);
   const face = soft.render(state);
   const pixel = at(read(face, 504, 704), 504, 704, 198, 258);
   const eye = face.image.width === 504 && face.image.height === 704 && pixel[0] > 240 && pixel[2] < 200;
   soft.dispose();
-  return { drawn, pairs, cloud, resized, glow, tap: !same(calm, moving), paused, sharp, sealed, eye };
+  return { drawn, pairs, cloud, resized, glow, tap: !same(calm, moving), paused, sharp, sealed, unposted, eye };
 }

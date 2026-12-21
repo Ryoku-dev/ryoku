@@ -8,9 +8,13 @@ result follows the same `SceneInstance` lifetime as a live world. Await
 Print and cards without a world bypass this helper.
 
 Both stills for a world load through `studio://posters` so a night change
-is immediate. Cloud draws the card's own points. Dragon and tidepool use
-their canvas renderers. The app's startup gate still hands off to QML if
-WebGL2 is missing.
+is immediate. Cloud draws the card's own points. Moonfang falls back to
+its canvas renderer, which also covers shaders that do not link (its
+`ready` rejects). Moon jelly has no poster and `create` throws, as QML
+has no still for it. `SceneView.poster()` differs here: it names
+`dragon.webp` and `tidepool.webp`, which do not exist, so try this helper
+first. The app's startup gate hands off to QML when WebGL2 is missing,
+so every scene and poster gets a renderer.
 
 ## Checks
 
