@@ -10,6 +10,7 @@ import { finish as finishVideo } from "../flows/video/index.tsx";
 import { AssistantSidebar, AssistantToggle } from "../assistant/index.tsx";
 import { sectionFor, sections } from "../sections/registry.ts";
 import * as core from "../shared/api/core.ts";
+import * as shared from "../shared/api/share.ts";
 import { listen } from "../shared/bridge.ts";
 import { tr, useWords, wordsDir } from "../shared/i18n.ts";
 import { checkSchema } from "../shared/limits.ts";
@@ -20,6 +21,7 @@ import { ask, DialogHost } from "./dialogs.tsx";
 import { followLook } from "./look.ts";
 import { planOpen } from "./open-target.ts";
 import { finishMedia } from "./quit.ts";
+import { railTarget } from "./rail.ts";
 import { navigate, useRoute } from "./router.ts";
 import { toast, Toasts } from "./toasts.tsx";
 
@@ -37,6 +39,13 @@ function go({ section, project }: core.Target) {
   if (plan.load) store.open(plan.load).then(() => { if (plan.share) openShare(store); }, fail);
   else if (plan.share) openShare(store);
   else if (plan.start) startDesign().catch(fail);
+}
+
+// A click on the rail: Share is the design's share dialog when the open or worn design has a video (G30)
+async function railTo(place: string) {
+  const target = await railTarget(place, { open: { id: store.id, video: !!store.video }, worn: shared.state });
+  if (target.project) go(target);
+  else navigate(place);
 }
 
 // Quit waits for the design to reach the disk, then for the Video and Music dialogs' jobs; when it cannot, the person chooses. A conflict
@@ -94,7 +103,7 @@ export function Shell() {
       <nav className="activity-rail" aria-label={tr("Places")}>
         {sections.filter(section => section.order >= 0).map(section => (
           <Button key={section.id} className="rail-action" variant="ghost-muted" size="icon" title={section.title}
-            tooltipSide="inline-end" aria-current={(current?.id === "resources" ? "design" : current?.id) === section.id ? "page" : undefined} onClick={() => navigate(section.id)}>
+            tooltipSide="inline-end" aria-current={(current?.id === "resources" ? "design" : current?.id) === section.id ? "page" : undefined} onClick={() => void railTo(section.id).catch(fail)}>
             <section.icon weight="fill" />
             <span>{section.title}</span>
           </Button>
