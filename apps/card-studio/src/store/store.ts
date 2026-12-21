@@ -107,6 +107,16 @@ export function createProjectStore(deps: StoreDeps): EditorStore {
     preview = null;
     emit();
   }
+  // a swap of the open design: a drag in hand or its gesture would otherwise land on the new one
+  function drop() {
+    dragging = null;
+    if (live) {
+      live = null;
+      emitLive();
+    }
+    gesture?.end();
+    gesture = null;
+  }
   function set(next: Project | null) {
     project = next;
     live = null;
@@ -204,7 +214,12 @@ export function createProjectStore(deps: StoreDeps): EditorStore {
     const target = revision;
     for (;;) {
       if (conflict) throw new Error(conflict.gone ? GONE() : CHANGED());
-      if (!project || project === saved || onDisk >= target) return;
+      if (!project || project === saved || onDisk >= target) {
+        // Undo can make the project the saved object while its newer write is still in flight
+        if (inflight) await inflight;
+        else return;
+        continue;
+      }
       if (readOnly) throw new Error(readOnly);
       if (gesture) {
         await gesture.ended;
@@ -278,6 +293,7 @@ export function createProjectStore(deps: StoreDeps): EditorStore {
   }
   function adopt(next: string, loaded: { project: Project; md5: string }, history: Step[]) {
     clearTimeout(timer);
+    drop();
     id = next;
     saved = loaded.project;
     md5 = loaded.md5;
@@ -358,7 +374,10 @@ export function createProjectStore(deps: StoreDeps): EditorStore {
     },
     // the open design is saved first: refused while a conflict is open or its save fails
     async open(next) {
-      if (project) await flush();
+      if (project) {
+        commit(); // a drag in hand lands first: nobody is left to release it
+        await flush();
+      }
       adopt(next, await read(next), []);
     },
     select(ids) {
@@ -422,6 +441,7 @@ export function createProjectStore(deps: StoreDeps): EditorStore {
       }
       if (theirs.gone) {
         clearTimeout(timer);
+        drop();
         id = md5 = saved = null;
         conflict = null;
         undos = [];

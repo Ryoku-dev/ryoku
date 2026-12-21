@@ -585,3 +585,38 @@ test("an answer asked of one design never lands in the next one opened", async t
   assert.equal(store.project!.name, "second");
   assert.equal(store.canUndo, false);
 });
+
+test("a project swapped mid-drag drops the drag and its gesture, and flush and open never wait on one", async t => {
+  clock(t);
+  const hub = await opened(design("start"));
+  const { store } = hub;
+  // an open() lands the drag in hand first, then saves it, instead of waiting for a pointerup
+  store.begin("drag");
+  store.drag("move", rename("dragged"));
+  await store.open(ID);
+  assert.equal(store.gesturing, false);
+  assert.deepEqual(names(hub.saves()), ["dragged"]);
+  // a swap by someone else's write (reload theirs) ends the gesture and the late release adds nothing
+  store.begin("drag");
+  store.drag("move", rename("late"));
+  hub.outside(design("theirs"));
+  await store.resolve("theirs");
+  assert.equal(store.gesturing, false);
+  assert.equal(store.live, null);
+  store.commit();
+  assert.equal(store.project!.name, "theirs", "the release did not re-apply the edit");
+  assert.equal(store.dirty, false);
+});
+
+test("flush waits for a save in flight even when Undo made the project the saved object again", async t => {
+  clock(t);
+  const hub = await opened(design("start"));
+  const { store } = hub;
+  store.change("name", rename("edited"));
+  t.mock.timers.tick(800); // the autosave of "edited" starts
+  store.undo();
+  assert.equal(store.dirty, false, "the saved object is back");
+  await store.flush();
+  assert.equal(store.saving, false, "flush returned before the write finished");
+  assert.deepEqual(names(hub.saves()), ["edited", "start"], "the disk ends on what the person last saw");
+});

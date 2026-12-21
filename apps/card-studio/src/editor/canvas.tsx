@@ -113,6 +113,12 @@ export function EditorCanvas({ onDrop, onMenu }: { onDrop(files: File[], at: edi
   }, [playing, reduceMotion, loop]);
 
   const editing = !previewing && !video;
+  // a pointerup is ignored once the stage stops editing or goes away: end the gesture here, or
+  // flush, undo and autosave wait on a drag nobody can finish
+  useEffect(() => {
+    if (!editing && gesture.current) { gesture.current = null; store.commit(); }
+  }, [editing]);
+  useEffect(() => () => { gesture.current = null; store.commit(); }, []);
   const at = geo.place(size.width, size.height, editing ? zoom : 1, editing ? pan : { x: 0, y: 0 }, editing ? focus : "");
   const stage: geo.Stage | null = shown ? { project: shown, get seconds() { return session().seconds; }, focus: editing ? focus : "", back, previewPin, profile, left: at.left, top: at.top, scale: at.scale } : null;
   last = stage;
