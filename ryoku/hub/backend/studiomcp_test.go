@@ -875,6 +875,12 @@ func TestStudioMCPPrivateScopes(t *testing.T) {
 			t.Errorf("%v: refused=%t %q", op, refused, text)
 		}
 	}
+	// a selected layer that is gone is refused without naming the layers left out of the selection
+	gone := studioMCPSession(t, "--project", id, "--private", "--scope", "selection", "--selected", "curve,gone")
+	text, refused := gone.try("studio_edit", studioOps(map[string]any{"op": "edit", "id": "gone", "fields": map[string]any{"opacity": 0.5}}))
+	if !refused || slices.ContainsFunc([]string{"words", "photo", "prog", "held"}, func(l string) bool { return strings.Contains(text, l) }) {
+		t.Errorf("a missing selected layer: refused=%t %q", refused, text)
+	}
 }
 
 func TestStudioMCPRenderAnswersAnImage(t *testing.T) {

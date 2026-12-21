@@ -987,6 +987,10 @@ func (b *studioBatch) layer(doc map[string]any, name string) (string, error) {
 	layers, _ := doc["layers"].([]any)
 	i := slices.IndexFunc(layers, func(l any) bool { m, _ := l.(map[string]any); return m["id"] == name })
 	if i < 0 {
+		// a selection session knows only its own layers, so this names no other
+		if b.s.scope == "selection" {
+			return "", fmt.Errorf("there is no layer %q in this design", name)
+		}
 		return "", studioNoSetting("layers."+name, doc["layers"])
 	}
 	l := layers[i].(map[string]any)
