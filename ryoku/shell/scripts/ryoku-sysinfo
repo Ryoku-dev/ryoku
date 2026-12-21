@@ -12,22 +12,32 @@ clean_gpu() {
         awk '{ s = $0; if (length(s) > 30) { s = substr(s, 1, 31); if (s ~ /[ \/]/) sub(/[ \/][^ \/]*$/, "", s); else s = substr(s, 1, 30); sub(/[ \/,-]+$/, "", s) } print s }'
 }
 
-# installed memory in GiB: the kernel's online memory blocks still count what the
-# firmware and integrated graphics reserve, which MemTotal leaves out, so a 32 GiB
-# machine reads 32, not the 31 of MemTotal or the 33 of decimal gigabytes. without
-# those blocks, MemTotal rounds up to the next even GiB
+# installed memory in GiB. the firmware's own table of memory modules, which udev reads
+# for every user, gives the exact size. without it, the kernel's memory blocks still count
+# most of what the firmware and integrated graphics reserve, which MemTotal leaves out;
+# both are estimates, so they round up to the next whole GiB
 installed_gib() {
-    local d=/sys/devices/system/memory size n=0 b
-    if read -r size < "$d/block_size_bytes" 2>/dev/null; then
-        for b in "$d"/memory*/online; do
-            [ "$(cat "$b" 2>/dev/null)" = 1 ] && n=$((n + 1))
+    local d=${RYOKU_MEMORY_PATH:-/sys/devices/system/memory} size n=0 b state
+    local modules
+    modules=$(udevadm info -q property -p "${RYOKU_DMI_PATH:-/sys/devices/virtual/dmi/id}" 2>/dev/null |
+        awk -F= '/^MEMORY_DEVICE_[0-9]+_SIZE=[0-9]+$/ { t += $2 } END { if (t > 0) printf "%d\n", int(t / 1073741824 + 0.5) }')
+    if [ -n "$modules" ]; then
+        echo "$modules"
+        return
+    fi
+    if read -r size 2>/dev/null < "$d/block_size_bytes"; then
+        for b in "$d"/memory[0-9]*; do
+            [ -d "$b" ] || continue
+            state=1
+            [ -e "$b/online" ] && read -r state < "$b/online"
+            [ "$state" = 1 ] && n=$((n + 1))
         done
         if [ "$n" -gt 0 ]; then
-            awk -v n="$n" -v s="$((16#$size))" 'BEGIN { printf "%d\n", n * s / 1073741824 + 0.5 }'
+            echo $(((n * 16#$size + 1073741823) / 1073741824))
             return
         fi
     fi
-    awk '/^MemTotal:/ { g = int($2 / 2097152) + ($2 % 2097152 > 0); printf "%d\n", 2 * g }' /proc/meminfo
+    awk '/^MemTotal:/ { printf "%d\n", int($2 / 1048576) + ($2 % 1048576 > 0) }' "${RYOKU_MEMINFO_PATH:-/proc/meminfo}"
 }
 
 gpus=$(lspci 2>/dev/null | grep -iE 'vga compatible|3d controller|display controller')
