@@ -103,7 +103,7 @@ function Create() {
         {options.map(template => <TemplateTile key={template.id} template={template} picked={id === template.id} disabled={busy} choose={() => setPicked(template.id)} />)}
       </div></div>
       <div className="flow-selection">
-        <h2>{selected ? tr(selected.name) : tr("Choose a design")}</h2>
+        <h2>{selected ? selected.name : tr("Choose a design")}</h2>
         <p role={error || readOnly ? "alert" : undefined}>{error || readOnly || (id ? hint(id, category) : tr("You can also start with a picture or a blank canvas."))}</p>
         <div className="flow-actions">
           <Button size="compact" disabled={busy || !project || !!readOnly} onClick={() => void act(() => makeDesign({ template: selected, playing: category !== "classic" && !reduced }))}>{tr("Create design")}</Button>

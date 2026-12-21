@@ -118,7 +118,9 @@ test("Card Studio lists designs, follows the bus and a second launch, pastes, an
   t.after(() => view.close());
   const text = () => view.evaluate("document.body.innerText");
 
-  // a cold start shows Create with both designs from the real ryoku-hub
+  // a cold start shows Create; My designs lists both designs from the real ryoku-hub
+  await until(async () => (await text())?.includes("My designs"), "the Create section");
+  await view.evaluate(`[...document.querySelectorAll("button")].find(b => b.textContent.trim() === "My designs").click()`);
   await until(async () => (await text())?.includes("Second design"), "the designs list");
   assert.match(await text(), /First design/);
 

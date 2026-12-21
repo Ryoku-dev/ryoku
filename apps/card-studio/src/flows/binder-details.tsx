@@ -65,17 +65,17 @@ export function Compare({ entry }: { entry: Received }) {
   const their = entry.hw;
   const ownScore = Rarity.of(mine).points, theirScore = rarity(entry).points;
   const power = (machine: typeof mine) => machine && Rarity.power(machine.threads, machine.ramGb, Rarity.discrete(machine.gpuClass, machine.gpu));
-  const rows: [string, number | undefined, number | undefined, string][] = [
-    [tr("Threads"), mine?.threads, their.threads, "%1"], [tr("Memory"), mine?.ramGb, their.ramGb, "%1 GB"],
-    [tr("Refresh rate"), mine?.refresh, their.refresh, "%1 Hz"], [tr("Display width"), mine?.width, their.width, "%1 px"],
-    [tr("Graphics class"), mine?.gpuClass, their.gpuClass, "%1 / 5"], [tr("Rarity points"), mine ? ownScore : undefined, theirScore, "%1"],
-    [tr("Power"), power(mine), power(their), "%1"],
+  const rows: [string, number | undefined, number | undefined, (n: number) => string][] = [
+    [tr("Threads"), mine?.threads, their.threads, n => tr("%1", n)], [tr("Memory"), mine?.ramGb, their.ramGb, n => tr("%1 GB", n)],
+    [tr("Refresh rate"), mine?.refresh, their.refresh, n => tr("%1 Hz", n)], [tr("Display width"), mine?.width, their.width, n => tr("%1 px", n)],
+    [tr("Graphics class"), mine?.gpuClass, their.gpuClass, n => tr("%1 / 5", n)], [tr("Rarity points"), mine ? ownScore : undefined, theirScore, n => tr("%1", n)],
+    [tr("Power"), power(mine), power(their), n => tr("%1", n)],
   ];
   return <section><h3>{tr("Compare")}</h3><table className="flow-compare">
     <thead><tr><th>{tr("Machine")}</th><th>{tr("Yours")}</th><th>{entry.name}</th></tr></thead>
     <tbody>{rows.map(([label, ours, theirs, unit]) => <tr key={label}><th scope="row">{label}</th>
-      <td data-win={ours !== undefined && theirs !== undefined && ours > theirs || undefined}>{ours === undefined ? "…" : tr(unit, ours)}</td>
-      <td data-win={ours !== undefined && theirs !== undefined && theirs > ours || undefined}>{theirs === undefined ? "…" : tr(unit, theirs)}</td></tr>)}</tbody>
+      <td data-win={ours !== undefined && theirs !== undefined && ours > theirs || undefined}>{ours === undefined ? "…" : unit(ours)}</td>
+      <td data-win={ours !== undefined && theirs !== undefined && theirs > ours || undefined}>{theirs === undefined ? "…" : unit(theirs)}</td></tr>)}</tbody>
   </table><p>{failed ? tr("Your machine could not be read.") : !facts ? tr("Reading your machine…") : ownScore === theirScore ? tr("Your cards share the same rarity score.")
     : ownScore > theirScore ? tr("Your machine earns the higher rarity score.") : tr("Their machine earns the higher rarity score.")}</p></section>;
 }
