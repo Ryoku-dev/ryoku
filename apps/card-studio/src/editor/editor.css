@@ -148,7 +148,8 @@
 .ed-search input { flex: 1; min-width: 0; height: 30px; border: 0; background: none; color: var(--ink); font: inherit; outline: none; }
 .ed-search:focus-within { border-color: var(--focus); }
 .ed-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(64px, 1fr)); gap: 6px; align-content: start; flex: 1; overflow: auto; }
-.ed-cell { aspect-ratio: 1; padding: 10px; border: 1px solid var(--line); border-radius: var(--control-radius); background: var(--raised); }
+.ed-grid > div { display: flex; min-width: 0; }
+.ed-cell { flex: 1; min-width: 0; aspect-ratio: 1; padding: 10px; border: 1px solid var(--line); border-radius: var(--control-radius); background: var(--raised); }
 .ed-cell:hover { background: var(--hover); }
 .ed-cell img { width: 100%; height: 100%; object-fit: contain; }
 .ed-add-foot { display: flex; flex-direction: column; gap: 4px; color: var(--subtle); }

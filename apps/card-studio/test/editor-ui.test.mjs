@@ -153,6 +153,12 @@ test("Design makes, moves, undoes, reopens, takes a GIF, meets outside edits and
     await until(async () => (await view.evaluate(NAME)) === name, `${name} in Design`);
   };
   await opened(a, "Journey");
+  // the library is a list named as in QML, each button in a list item
+  await until(() => view.evaluate(`(() => {
+    const list = document.querySelector(".ed-grid[role=list]");
+    return list?.getAttribute("aria-label") === "Library" && list.children.length > 0 &&
+      [...list.children].every(item => item.getAttribute("role") === "listitem" && item.querySelector("button.ed-cell"));
+  })()`), "the library list");
 
   // a new text layer, saved
   await view.click(button("Add text"));

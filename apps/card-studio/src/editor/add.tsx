@@ -75,12 +75,14 @@ export function AddPane() {
     </div>}
     {library.error && <p className="ed-note" role="alert">{library.error}</p>}
     {entries.length > 0
-      ? <div className="ed-grid" role="list" aria-label={tr("Press to add, or drag onto the card")} onKeyDown={gridKeys}>
-        {entries.map(e => <button key={`${e.kind}:${e.src}:${e.name}`} type="button" role="listitem" className="ed-cell" title={e.name} aria-label={e.name}
-          disabled={!ready} draggable={ready} onFocus={() => setFocused(e.src)} onClick={() => add(e)}
-          onDragStart={event => event.dataTransfer.setData(PIECE, JSON.stringify({ kind: e.kind, src: e.src, name: e.name, ...(e.motion.length ? { motion: e.motion } : {}) }))}>
-          {e.kind === "image" ? <img alt="" src={e.art} draggable={false} /> : <i className="ed-glyph" style={{ maskImage: `url("${e.art}")` }} />}
-        </button>)}
+      ? <div className="ed-grid" role="list" aria-label={tr("Library")} title={tr("Press to add, or drag onto the card")} onKeyDown={gridKeys}>
+        {entries.map(e => <div key={`${e.kind}:${e.src}:${e.name}`} role="listitem">
+          <button type="button" className="ed-cell" title={e.name} aria-label={e.name}
+            disabled={!ready} draggable={ready} onFocus={() => setFocused(e.src)} onClick={() => add(e)}
+            onDragStart={event => event.dataTransfer.setData(PIECE, JSON.stringify({ kind: e.kind, src: e.src, name: e.name, ...(e.motion.length ? { motion: e.motion } : {}) }))}>
+            {e.kind === "image" ? <img alt="" src={e.art} draggable={false} /> : <i className="ed-glyph" style={{ maskImage: `url("${e.art}")` }} />}
+          </button>
+        </div>)}
       </div>
       : tab === "pictures" && !q
         ? <div className="ed-empty"><ImageIcon aria-hidden="true" /><strong>{tr("No pictures yet")}</strong>
