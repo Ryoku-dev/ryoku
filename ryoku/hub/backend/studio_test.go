@@ -193,6 +193,9 @@ func TestStudioSaveCopyKeepsDraftAndAssets(t *testing.T) {
 	if err := os.WriteFile(filepath.Join(dir, "assets", asset), []byte("picture"), 0600); err != nil {
 		t.Fatal(err)
 	}
+	if err := os.WriteFile(filepath.Join(dir, "music.opus"), []byte("clip"), 0600); err != nil {
+		t.Fatal(err)
+	}
 	draft := studioNewProject("Unsaved")
 	draft.Card.Words.Tagline = "draft"
 	layer := studioTestLayer("image")
@@ -221,6 +224,10 @@ func TestStudioSaveCopyKeepsDraftAndAssets(t *testing.T) {
 	}
 	if content, err := os.ReadFile(filepath.Join(copy["dir"], "assets", asset)); err != nil || string(content) != "picture" {
 		t.Fatalf("asset = %q, %v", content, err)
+	}
+	// a recovered draft keeps its music clip, as a duplicate does
+	if content, err := os.ReadFile(filepath.Join(copy["dir"], "music.opus")); err != nil || string(content) != "clip" {
+		t.Fatalf("music = %q, %v", content, err)
 	}
 	if original, _, err := studioLoad(id); err != nil || original.Name != "Disk" || len(original.Layers) != 0 {
 		t.Fatal("copy changed the original")
