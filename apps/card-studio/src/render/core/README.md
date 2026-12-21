@@ -51,8 +51,8 @@ moment; a paused view keeps the moment it stopped on, and under reduced motion n
 `CardCanvas` draws the card into its own target, blits that into the top left corner of the shared
 canvas (which only grows) and copies the corner into its own 2D canvas. Measured with
 `share=100` (three views, 630x880, 315x440 and 158x220, the time to share one frame of all three,
-`gl.finish()` after): the corner way takes a median 0.4 ms on the GPU (p95 0.7) and 0.5 ms on
-SwiftShader; resizing the shared canvas to each view in turn takes 8 ms on the GPU (p95 12.3) and
+`gl.finish()` after): the corner way takes a median 0.5 ms on the GPU (p95 1.2) and 0.5 ms on
+SwiftShader; resizing the shared canvas to each view in turn takes 10 ms on the GPU (p95 14.8) and
 26 ms on SwiftShader, since every resize reallocates its drawing buffer.
 
 ## Measurements
@@ -60,9 +60,10 @@ SwiftShader; resizing the shared canvas to each view in turn takes 8 ms on the G
 `node scripts/parity.mjs --drag 240` runs on a mapped window in the sandbox's private weston:
 
 - `drag=240`: the `_drag` fixture (64 layers: glowing icons, gradient shapes, outlined paths, text)
-  moved every frame through the scheduler. On an RTX 4060 the frame builds in 1.3 ms of CPU (median;
-  p95 3.5, max 8.4) and 0.47 ms of GPU by timer query (p95 12.0); 0 frames in the 2 s after.
-- `views=1`: three `CardCanvas` views draw 119 frames in 2 s of play and 0 in 2 s at rest.
+  moved every frame through the scheduler. On an RTX 4060 the frame builds in 1.2 ms of CPU (median;
+  p95 3.4, max 5.9) and 0.34 ms of GPU by timer query (median; p95 16.6, a tail not looked into);
+  0 frames in the 2 s after.
+- `views=1`: three `CardCanvas` views draw 120 frames in 2 s of play and 0 in 2 s at rest.
 - `share=100`: the numbers above.
 
 A hidden window (`scripts/shot.mjs`) gets about one animation frame a second, so frame counts only
