@@ -3,7 +3,7 @@
 import { DirectionProvider } from "@base-ui/react/direction-provider";
 import { CardsIcon } from "@phosphor-icons/react";
 import { useEffect } from "react";
-import { AssistantSidebar, AssistantToggle, asProjectStore } from "../assistant/index.tsx";
+import { AssistantSidebar, AssistantToggle } from "../assistant/index.tsx";
 import { sectionFor, sections } from "../sections/registry.ts";
 import * as core from "../shared/api/core.ts";
 import { listen } from "../shared/bridge.ts";
@@ -82,7 +82,7 @@ export function Shell() {
       <nav className="activity-rail" aria-label={tr("Places")}>
         {sections.filter(section => section.order >= 0).map(section => (
           <Button key={section.id} className="rail-action" variant="ghost-muted" size="icon" title={section.title}
-            tooltipSide="inline-end" aria-current={current?.id === section.id ? "page" : undefined} onClick={() => navigate(section.id)}>
+            tooltipSide="inline-end" aria-current={(current?.id === "resources" ? "design" : current?.id) === section.id ? "page" : undefined} onClick={() => navigate(section.id)}>
             <section.icon weight="fill" />
             <span>{section.title}</span>
           </Button>
@@ -95,7 +95,7 @@ export function Shell() {
         <AssistantToggle />
       </nav>
       <main className="section">{current && <current.Component />}</main>
-      <AssistantSidebar store={asProjectStore(store)} />
+      <AssistantSidebar store={store} />
     </div>
     <Toasts />
     <DialogHost />
