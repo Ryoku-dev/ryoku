@@ -17,7 +17,6 @@ import { makeDesign, startDesign } from "../../flows/design-project.ts";
 import { openDesigns } from "../../flows/designs.tsx";
 import { TemplateTile } from "../../flows/templates.tsx";
 import type { Section } from "../registry.ts";
-import { tr } from "../../shared/i18n.ts";
 
 const collections = {
   playable: ["dragon", "tidepool", "pond", "garden", "ascii", "press", "mesh", "aurora", "cosmos", "city"],

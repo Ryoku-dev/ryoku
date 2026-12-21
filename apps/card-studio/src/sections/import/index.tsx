@@ -17,7 +17,6 @@ import { useLook } from "../../shell/look.ts";
 import { useStore } from "../../store/index.ts";
 import { Button } from "../../ui/button.tsx";
 import type { Section } from "../registry.ts";
-import { tr } from "../../shared/i18n.ts";
 
 function ImportSample() {
   const [project, setProject] = useState<Project | null>(null);
