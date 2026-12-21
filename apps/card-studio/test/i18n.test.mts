@@ -22,7 +22,7 @@ async function machine(t: { after(fn: () => unknown): void }, env: Record<string
   await mkdir(place.config, { recursive: true });
   await mkdir(place.data);
   await writeFile(join(place.catalogue, "langs.json"), table);
-  for (const name of ["LC_ALL", "LC_MESSAGES", "LANG"]) delete process.env[name];
+  for (const name of ["LC_ALL", "LC_MESSAGES", "LANG", "LANGUAGE"]) delete process.env[name];
   Object.assign(process.env, { RYOKU_I18N_DIR: place.catalogue, XDG_CONFIG_HOME: join(root, "config"), XDG_DATA_HOME: place.data, ...env });
   return place;
 }
@@ -75,10 +75,12 @@ test("the language is shell.json's, else the system locale's, else English", asy
     ["", { LANG: "ar_SA.UTF-8" }, "ar"],
     [7, { LANG: "ar_SA.UTF-8" }, "ar"],
     ["Klingon", { LANG: "de_AT.UTF-8" }, "de"],
-    // LC_ALL, then LC_MESSAGES, then LANG, as Qt.locale() reads them (measured, Qt 6)
+    // LC_ALL, then LC_MESSAGES, then LANG, as docs/i18n.md and the Go runtime read them; Go
+    // does not read LANGUAGE either
     ["auto", { LC_ALL: "fr_FR.UTF-8", LC_MESSAGES: "de_DE.UTF-8", LANG: "es_ES.UTF-8" }, "fr"],
     ["auto", { LC_MESSAGES: "de_DE.UTF-8", LANG: "es_ES.UTF-8" }, "de"],
     ["auto", { LC_ALL: "", LANG: "es_ES.UTF-8" }, "es"],
+    ["auto", { LANG: "es_ES.UTF-8", LANGUAGE: "de" }, "es"],
     ["auto", { LANG: "C.UTF-8" }, "en"],
     ["auto", { LC_ALL: "C", LANG: "es_ES.UTF-8" }, "en"],
     ["auto", {}, "en"],

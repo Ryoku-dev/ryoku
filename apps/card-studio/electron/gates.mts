@@ -1,4 +1,4 @@
-// The two checks that decide whether this Electron app may run as the Studio, as pure functions.
+// The two checks that decide whether this Electron app may run as the Studio.
 import { tr } from "./i18n.mts";
 
 // R5: WebGL2 is there when the GPU feature list does not switch WebGL off and the window made a

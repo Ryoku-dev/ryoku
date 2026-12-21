@@ -58,7 +58,9 @@ function setting(): string {
   return good.get(path) ?? "";
 }
 
-// Qt.locale() on Linux: LC_ALL, then LC_MESSAGES, then LANG, without ".UTF-8" or "@euro"
+// LC_ALL, then LC_MESSAGES, then LANG, without ".UTF-8" or "@euro", as docs/i18n.md and the Go
+// runtime read them. Qt.locale() reads these three in the same order (Qt 6.12, measured), but a
+// LANGUAGE that names another language wins there, which Go and this do not follow.
 const systemLocale = () => (process.env.LC_ALL || process.env.LC_MESSAGES || process.env.LANG || "").split(/[.@]/)[0];
 
 // A language's catalogue is over 1 MB, so a file is parsed again only when it changed. A missing
@@ -138,7 +140,7 @@ const places = (): [string, (name: string | null) => boolean][] => [
 ];
 
 /** Reads the words in force, then calls `changed` with the new ones after every change. */
-export function followWords(changed: (words: Words) => void): () => void {
+function followWords(changed: (words: Words) => void): () => void {
   let watchers: FSWatcher[] = [];
   let timer: NodeJS.Timeout | undefined;
   const soon = () => {
