@@ -13,7 +13,7 @@ capture and the plane harness.
 | `layer.ts` | One layer: its body rasterised per content and texel step, then shadow, outline ring and tone drawn through its pose |
 | `planes.ts` | `createPlaneRenderer` (the `PlaneRenderer` contract), `planeEntries`, `qmlLayers` |
 | `canvas.tsx` | `CardCanvas` (the `CardCanvasProps` contract) |
-| `view.ts` | What a card view shows and where (`fit`), apart from React so the tests reach it |
+| `view.ts` | What a card view shows and where (`fit`, `cardState`), apart from React so the tests reach it |
 | `capture.ts` | `capturePng`: a card or plane at exact pixels to PNG bytes in memory |
 | `harness.ts` | `#/harness/plane/<template>/<plane>`, the synthetic fixtures and the measurements below |
 | `fixtures/` | Made-up pictures for the fixtures: a still PNG, a four-frame animated WebP, an SVG |
@@ -52,6 +52,9 @@ moment; a paused view keeps the moment it stopped on, and under reduced motion n
 It fits the card, or with `focusPlane` the plane alone over the plate at the plane's bake size
 and aspect, as the editor's stage is (Canvas.qml). An explicit `view` counts in those units: card
 units for the card, plane units for a focused plane. Focused, the pointer drives no world.
+`profile`, `editingPin` and `previewPin` are taken as extra props (`CardViewProps` in `view.ts`)
+until `CardCanvasProps` carries them: the classic face and the worn badge read the profile, and
+the editor's pin reads the two flags.
 
 ## Sharing the renderer
 

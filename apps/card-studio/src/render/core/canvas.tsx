@@ -13,8 +13,7 @@ import card, { designOf, worldShown } from "../card/index.ts";
 import { createSceneView } from "../scenes/view.ts";
 import { applyLook, blit, clock, createRenderContext, onFrame, redraw, target } from "./context.ts";
 import { createPlaneRenderer } from "./planes.ts";
-import type { CardCanvasProps, CardState } from "./types.ts";
-import { fit } from "./view.ts";
+import { cardState, type CardViewProps, fit } from "./view.ts";
 
 const CARD = Studio.CARD;
 const clamp = (value: number) => Math.max(-1, Math.min(1, value));
@@ -24,7 +23,7 @@ const raw = (hex: string) => {
   return new THREE.Color().setRGB((n >> 16 & 255) / 255, (n >> 8 & 255) / 255, (n & 255) / 255, THREE.LinearSRGBColorSpace);
 };
 
-export function CardCanvas(props: CardCanvasProps) {
+export function CardCanvas(props: CardViewProps) {
   const frame = useRef<HTMLDivElement>(null);
   const canvas = useRef<HTMLCanvasElement>(null);
   const latest = useRef(props);
@@ -67,10 +66,7 @@ export function CardCanvas(props: CardCanvasProps) {
       const focus = project && p.source.kind === "design" ? p.focusPlane ?? null : null;
       view.update({ settings: project?.card.scene ?? null, playing: running, interactive: !!p.interactive && world && !focus, time: seconds * 6 / loop, reducedMotion: ctx.reducedMotion, scene: cardRenderer.world() });
       view.advance(dt);
-      const state: CardState = {
-        source: p.source, profile: null, seconds, playing: !!p.playing, scene: world ? view.state() : null,
-        tilt: { ...tilt }, turn: p.turn ?? 0, entrance: 1, capturing: false, editingPin: false, previewPin: false,
-      };
+      const state = cardState(p, seconds, world ? view.state() : null, tilt);
 
       // fit the card or the focus plane, or follow the explicit view
       const dpr = devicePixelRatio;

@@ -2,7 +2,12 @@
 // focused stage follows ryoku/hub/quickshell/studio/editor/Canvas.qml at 0ed936273 (unchanged
 // at origin/unstable-dev 3dd4b8264).
 import * as Studio from "@hub/studio/editor/Studio.js";
-import type { CardCanvasProps, PlaneName } from "./types.ts";
+import type { CardProfile } from "../../shared/api/card.ts";
+import type { CardCanvasProps, CardState, PlaneName, SceneState } from "./types.ts";
+
+/** CardCanvasProps and what it does not carry yet (asked of types.ts): this machine's card for
+ *  the classic face and the worn badge, and the editor's pin (Canvas.qml binds both flags). */
+export type CardViewProps = CardCanvasProps & { profile?: CardProfile | null; editingPin?: boolean; previewPin?: boolean };
 
 // ponytail: the whole card at the zoomed size, capped; drawing only what shows needs a view
 // rect in CardRenderer.render
@@ -20,5 +25,13 @@ export function fit(focus: PlaneName | null, view: CardCanvasProps["view"], widt
     left: view ? -view.x * scale : (width - size.width * scale) / 2,
     top: view ? -view.y * scale : (height - size.height * scale) / 2,
     w: Math.max(1, Math.round(size.width * pixels)), h: Math.max(1, Math.round(size.height * pixels)),
+  };
+}
+
+/** The card a view draws at `seconds`; a view is never a bake, so it never captures. */
+export function cardState(p: CardViewProps, seconds: number, scene: SceneState | null, tilt: { x: number; y: number }): CardState {
+  return {
+    source: p.source, profile: p.profile ?? null, seconds, playing: !!p.playing, scene, tilt: { ...tilt },
+    turn: p.turn ?? 0, entrance: 1, capturing: false, editingPin: !!p.editingPin, previewPin: !!p.previewPin,
   };
 }

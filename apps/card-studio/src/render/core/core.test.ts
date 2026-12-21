@@ -5,12 +5,13 @@ import * as Studio from "@hub/studio/editor/Studio.js";
 import assert from "node:assert/strict";
 import test from "node:test";
 import * as THREE from "three";
+import type { CardProfile } from "../../shared/api/card.ts";
 import { blurPlan, blurWeights, maskEdges, pieceMaterial, uvBox } from "./effect.ts";
 import { outlineOffsets } from "./layer.ts";
 import { planeEntries, qmlLayers } from "./planes.ts";
 import { cssFont, fitText, fontReady, texels, typeface, webpBackground, type Metrics } from "./raster.ts";
 import type { Layer } from "../../shared/project.ts";
-import { fit } from "./view.ts";
+import { cardState, fit } from "./view.ts";
 
 const close = (a: number, b: number, what: string, within = 1e-9) => assert.ok(Math.abs(a - b) < within, `${what}: ${a} vs ${b}`);
 
@@ -166,4 +167,15 @@ test("a focused plane is drawn at its own aspect and no finer than its bake", ()
   assert.deepEqual([zoomed.left, zoomed.top, zoomed.scale, zoomed.w], [-200, -100, 2, 512]);
   const card = fit(null, null, 315, 880, 2);
   assert.deepEqual([card.size.width, card.size.height, card.scale, card.top, card.w, card.h], [630, 880, 0.5, 220, 630, 880]);
+});
+
+test("a view hands the card this machine's card and the editor's pin, and never captures", () => {
+  // found in review: the view once drew every card with no profile and no pin
+  const profile = { facts: {} } as unknown as CardProfile;
+  const state = cardState({ source: { kind: "classic" }, profile, editingPin: true, previewPin: true, playing: true, turn: 1 }, 1.5, null, { x: 0.2, y: -0.1 });
+  assert.equal(state.profile, profile);
+  assert.deepEqual([state.editingPin, state.previewPin, state.capturing, state.playing, state.turn, state.seconds], [true, true, false, true, 1, 1.5]);
+  assert.deepEqual(state.tilt, { x: 0.2, y: -0.1 });
+  const bare = cardState({ source: { kind: "classic" } }, 0, null, { x: 0, y: 0 });
+  assert.deepEqual([bare.profile, bare.editingPin, bare.previewPin], [null, false, false]);
 });
