@@ -124,6 +124,37 @@ test("Your card: pick, tune and undo, refuse a word, switch layout, wear and tak
   assert.equal(await view.evaluate("getComputedStyle(document.querySelector('.card-body')).flexDirection"), "row");
   assert.equal(await view.evaluate("document.querySelector('.card-controls').getBoundingClientRect().bottom <= innerHeight"), true);
 
+  // The card's canvas bleeds 200 card units past its frame so a turn is not cut off, and it once
+  // took the pointer there: the tabs, the view choice and the play row did nothing. Nothing may
+  // cover them, and real presses (not element.click()) must reach them.
+  const covered = () => view.evaluate(`[...document.querySelectorAll(".card-tabs [role=tab], .card-preview [role=radio], .card-controls button")]
+    .filter(el => { const r = el.getBoundingClientRect(); return r.width > 0 && !el.contains(document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2)); })
+    .map(el => (el.getAttribute("aria-label") ?? el.innerText).trim())`);
+  const press = async (selector, text) => {
+    const at = await until(() => view.evaluate(`(() => {
+      const hit = [...document.querySelectorAll(${JSON.stringify(selector)})].find(el => (el.getAttribute("aria-label") ?? el.innerText).trim() === ${JSON.stringify(text)});
+      const r = hit?.getBoundingClientRect();
+      return r && r.width > 0 ? { x: r.left + r.width / 2, y: r.top + r.height / 2 } : null;
+    })()`), `${text} on screen`);
+    for (const type of ["mousePressed", "mouseReleased"])
+      await view.send("Input.dispatchMouseEvent", { type, x: at.x, y: at.y, button: "left", clickCount: 1 });
+  };
+  const chosen = selector => view.evaluate(`document.querySelector(${JSON.stringify(selector)})?.innerText.trim()`);
+  assert.deepEqual(await covered(), [], "the tabs, the view choice and the play row are not under the card");
+  await press('[role="tab"]', "Words");
+  await until(async () => (await chosen("[role=tab][aria-selected=true]")) === "Words", "Words by a real press");
+  await press('[role="tab"]', "Card");
+  await until(async () => (await chosen("[role=tab][aria-selected=true]")) === "Card", "Card by a real press");
+  await press(".card-preview [role=radio]", "Home");
+  await until(async () => (await chosen(".card-preview [role=radio][aria-checked=true]")) === "Home", "Home by a real press");
+  await press(".card-preview [role=radio]", "The card");
+  await until(async () => (await chosen(".card-preview [role=radio][aria-checked=true]")) === "The card", "the card by a real press");
+  await until(() => view.evaluate("!!document.querySelector('.current .card-stage canvas')"), "the card again");
+  await press(".card-controls button", "Pause");
+  await until(() => view.evaluate("!!document.querySelector('.card-controls button[aria-label=Play]')"), "Pause by a real press");
+  await press(".card-controls button", "Play");
+  await until(() => view.evaluate("!!document.querySelector('.card-controls button[aria-label=Pause]')"), "Play by a real press");
+
   // a gallery picture, then undo and redo it, all through Go
   await tab("Picture");
   await until(() => click(".tile", "moon"), "the moon tile");

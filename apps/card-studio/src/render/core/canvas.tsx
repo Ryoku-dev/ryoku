@@ -40,7 +40,7 @@ export function CardCanvas(props: CardCanvasProps) {
   useEffect(() => {
     const ctx = createRenderContext();
     const { renderer } = ctx;
-    const host = canvas.current!;
+    const host = canvas.current!, box = frame.current!;
     const paint = host.getContext("2d")!;
     const planes = createPlaneRenderer(ctx);
     const cardRenderer = card.create(ctx, planes);
@@ -123,7 +123,7 @@ export function CardCanvas(props: CardCanvasProps) {
         : { left: "0", top: "0", width: "100%", height: "100%" });
       paint.clearRect(0, 0, cw, ch);
       paint.drawImage(shared, 0, 0, w, h, place.left * dpr, place.top * dpr, at.extent.width * place.scale * dpr, at.extent.height * place.scale * dpr);
-      host.style.cursor = view.cursor();
+      box.style.cursor = view.cursor();
 
       const done = cardRenderer.ready();
       if (done && !ready) p.onReady?.();
@@ -134,12 +134,16 @@ export function CardCanvas(props: CardCanvasProps) {
     const stop = onFrame(draw);
 
     // the pointer turns the world while pressed and tilts the card while it hovers (R9); the
-    // scene view ignores it unless the card is interactive and shows a world
-    const at = (event: MouseEvent) => [(event.offsetX - place.left - place.bx) / place.scale, (event.offsetY - place.top - place.by) / place.scale] as const;
+    // scene view ignores it unless the card is interactive and shows a world. The frame takes the
+    // pointer, not the canvas: a bleeding canvas reaches 200 card units past it, over the controls.
+    const at = (event: MouseEvent) => {
+      const r = box.getBoundingClientRect();
+      return [(event.clientX - r.left - place.left) / place.scale, (event.clientY - r.top - place.top) / place.scale] as const;
+    };
     const listeners: [string, (event: never) => void, AddEventListenerOptions?][] = [
       ["pointerdown", (event: PointerEvent) => {
         if (event.button !== 0 || !latest.current.interactive) return;
-        host.setPointerCapture(event.pointerId);
+        box.setPointerCapture(event.pointerId);
         view.press(...at(event));
         tilt.x = tilt.y = 0;
         redraw(draw);
@@ -188,11 +192,11 @@ export function CardCanvas(props: CardCanvasProps) {
       redraw(draw);
     };
     window.addEventListener("keydown", key, true);
-    for (const [type, listener, options] of listeners) host.addEventListener(type, listener as EventListener, options);
+    for (const [type, listener, options] of listeners) box.addEventListener(type, listener as EventListener, options);
     const resize = new ResizeObserver(() => redraw(draw));
     resize.observe(frame.current!);
     return () => {
-      for (const [type, listener] of listeners) host.removeEventListener(type, listener as EventListener);
+      for (const [type, listener] of listeners) box.removeEventListener(type, listener as EventListener);
       window.removeEventListener("keydown", key, true);
       resize.disconnect();
       stop();
@@ -205,6 +209,6 @@ export function CardCanvas(props: CardCanvasProps) {
 
   // the frame takes its size from className; the canvas fills it, whatever its pixels
   return <div ref={frame} className={props.className} style={{ position: "relative" }}>
-    <canvas ref={canvas} role="img" aria-label={designOf(props.source)?.name || tr("Card")} style={{ position: "absolute", left: 0, top: 0, width: "100%", height: "100%" }} />
+    <canvas ref={canvas} role="img" aria-label={designOf(props.source)?.name || tr("Card")} style={{ position: "absolute", left: 0, top: 0, width: "100%", height: "100%", pointerEvents: "none" }} />
   </div>;
 }
