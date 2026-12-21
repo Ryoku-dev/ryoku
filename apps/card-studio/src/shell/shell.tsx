@@ -5,6 +5,7 @@ import { useEffect } from "react";
 import { sectionFor, sections } from "../sections/registry.ts";
 import * as core from "../shared/api/core.ts";
 import { listen } from "../shared/bridge.ts";
+import { useWords, wordsDir } from "../shared/i18n.ts";
 import { checkSchema } from "../shared/limits.ts";
 import { store } from "../store/index.ts";
 import { Button } from "../ui/button";
@@ -45,13 +46,14 @@ async function quit() {
 
 export function Shell() {
   const route = useRoute();
+  useWords(); // a language change redraws every word
   useEffect(() => {
     const stops: (() => void)[] = [];
     void (async () => {
       stops.push(await followLook());
       stops.push(listen<core.Target>("studio:app:open", go));
-      stops.push(listen<{ id: string; md5: string }>("studio:project:changed", ({ id, md5 }) => {
-        if (id === store.snapshot().id) store.outside(md5).catch(fail);
+      stops.push(listen<core.ProjectChanged>("studio:project:changed", ({ id, md5 }) => {
+        if (id === store.snapshot().id) store.outside(md5 ?? "").catch(fail); // WP6 replaces this store (R20, R21)
       }));
       stops.push(listen("studio:app:quit", () => void quit().catch(fail)));
       const first = await core.ready();
@@ -72,7 +74,7 @@ export function Shell() {
 
   const current = route ? sectionFor(route) : null;
   return <TooltipProvider delay={400}>
-    <div className="app-shell">
+    <div className="app-shell" dir={wordsDir()}>
       <nav className="activity-rail" aria-label="Places">
         {sections.filter(section => section.order >= 0).map(section => (
           <Button key={section.id} className="rail-action" variant="ghost-muted" size="icon" title={section.title}

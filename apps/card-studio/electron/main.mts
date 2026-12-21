@@ -21,8 +21,8 @@ app.commandLine.appendSwitch("class", "ryoku-card-studio");
 app.commandLine.appendSwitch("host-resolver-rules", "MAP * ~NOTFOUND");
 registerScheme();
 
-// the launcher's sign to open the classic card window instead (R5)
-const NO_WEBGL2 = 75;
+// the launcher's sign to open the QML Studio instead (R5); 75 is the shell's qsLockBusy
+const NO_WEBGL2 = 78;
 
 let win: BrowserWindow | null = null;
 const ctx = createContext(() => win ?? BrowserWindow.getAllWindows()[0] ?? null);

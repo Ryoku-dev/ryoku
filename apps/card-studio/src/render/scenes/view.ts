@@ -5,26 +5,9 @@
 // SceneView.qml's. Card settings supply numbers, never paths (:4).
 import type { CardScene, MeshNode } from "../../shared/project.ts";
 
-// ponytail: SceneState as the WP0b contract has it, declared here until core/types.ts carries
-// it; then this becomes an import from there.
-export interface SceneState {
-  seconds: number;                  // 0 under reduced motion, else the scene clock in 0..6
-  phase: number;                    // seconds * PI / 3, one cycle per 6 s
-  yaw: number;                      // settings.yaw + pan + opening * 32 (dragon: no opening)
-  pitch: number;                    // settings.pitch + lift + opening * 10 (dragon: no opening)
-  zoom: number;                     // dragon 1, else (settings.zoom || 1) * pinch
-  opening: number;                  // reveal, 1 to 0 over 1800 ms OutCubic
-  ripple: number;                   // tap wave, 1 to 0 over 1700 ms
-  touch: { x: number; y: number };  // last tap, 0..1 of the view
-  ground: { x: number; y: number }; // hitGround() of the last tap (pond, city, aurora)
-  grabbed: number;                  // garden: branch under the press, else -1
-  bend: number;                     // garden: live bend, -37..37
-  releaseBend: number;              // garden: bend handed back on release
-  night: boolean;
-  wind: number;                     // settings.wind || 0
-  amount: number;                   // settings.amount ?? 0.8
-  reducedMotion: boolean;
-}
+import type { SceneState } from "../core/types.ts";
+
+export type { SceneState };
 
 /** What the host binds (TradingCard.qml:960-964), plus what Qt knew by itself. */
 export interface SceneViewInputs {

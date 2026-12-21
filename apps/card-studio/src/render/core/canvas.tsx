@@ -3,10 +3,11 @@
 // animates, and once after a change, a resize or a load: never at rest.
 import { useEffect, useRef } from "react";
 import { useLook } from "../../shell/look.ts";
-import card, { worldShown } from "../card/index.ts";
+import card, { designOf, worldShown } from "../card/index.ts";
 import { createSceneView } from "../scenes/view.ts";
 import { applyLook, blit, createRenderContext, onFrame } from "./context.ts";
 import { createPlaneRenderer } from "./planes.ts";
+import { tr } from "../../shared/i18n.ts";
 import type { CardCanvasProps, CardState, Rect } from "./types.ts";
 
 const CARD: Rect = { x: 0, y: 0, width: 630, height: 880 };
@@ -39,22 +40,24 @@ export function CardCanvas(props: CardCanvasProps) {
 
     const stop = onFrame(now => {
       const p = latest.current;
-      const loop = Math.max(1, p.project.loop);
+      const project = designOf(p.source);
+      const loop = Math.max(1, project?.loop ?? 6);
       const dt = last ? Math.min((now - last) / 1000, 0.1) : 0;
       const running = !!p.playing && !ctx.reducedMotion;
       last = running ? now : 0;
       if (running && p.seconds === undefined) clock = (clock + dt) % loop;
       const seconds = p.seconds ?? clock;
-      const world = worldShown(p.project);
-      view.update({ settings: p.project.card.scene, playing: running, interactive: !!p.interactive && world, time: seconds * 6 / loop, reducedMotion: ctx.reducedMotion });
+      const world = worldShown(project);
+      view.update({ settings: project?.card.scene ?? null, playing: running, interactive: !!p.interactive && world, time: seconds * 6 / loop, reducedMotion: ctx.reducedMotion, scene: renderer.world() });
       view.advance(dt);
       const state: CardState = {
-        project: p.project, projectId: p.projectId, profile: null, seconds, playing: !!p.playing, scene: world ? view.state() : null,
+        source: p.source, profile: null, seconds, playing: !!p.playing, scene: world ? view.state() : null,
         tilt: { ...tilt }, turn: p.turn ?? 0, entrance: 1, capturing: false, editingPin: false, previewPin: false,
       };
 
       // fit the box (the card, or the focus plane's box) or follow the explicit view
-      const box = p.focusPlane ? renderer.planeBox(state, p.focusPlane) : CARD;
+      const focus = project && p.source.kind === "design" ? p.focusPlane : null;
+      const box = focus ? renderer.planeBox(state, focus) : CARD;
       const dpr = devicePixelRatio;
       const [width, height] = [frame.current!.clientWidth, frame.current!.clientHeight];
       place.scale = p.view ? p.view.zoom : Math.min(width / box.width, height / box.height);
@@ -63,11 +66,11 @@ export function CardCanvas(props: CardCanvasProps) {
       const pixels = Math.min(place.scale * dpr, CAP / Math.max(box.width, box.height));
       const [w, h] = [Math.max(1, Math.round(box.width * pixels)), Math.max(1, Math.round(box.height * pixels))];
       if (ctx.renderer.domElement.width !== w || ctx.renderer.domElement.height !== h) ctx.renderer.setSize(w, h, false);
-      if (p.focusPlane) {
+      if (focus && project && p.source.kind === "design") {
         ctx.renderer.setRenderTarget(null);
-        ctx.renderer.setClearColor(p.project.card.palette.plate, 1);
+        ctx.renderer.setClearColor(project.card.palette.plate, 1);
         ctx.renderer.clear();
-        const texture = planes.plane(p.project, p.projectId, p.focusPlane, seconds, w, h);
+        const texture = planes.plane(project, p.source.projectId, focus, seconds, w, h);
         if (texture) blit(ctx.renderer, texture);
       } else {
         renderer.render(state, null);
@@ -137,6 +140,6 @@ export function CardCanvas(props: CardCanvasProps) {
 
   // the frame takes its size from className; the canvas fills it, whatever its pixels
   return <div ref={frame} className={props.className} style={{ position: "relative" }}>
-    <canvas ref={canvas} role="img" aria-label={props.project.name} style={{ position: "absolute", inset: 0, width: "100%", height: "100%" }} />
+    <canvas ref={canvas} role="img" aria-label={designOf(props.source)?.name || tr("Card")} style={{ position: "absolute", inset: 0, width: "100%", height: "100%" }} />
   </div>;
 }

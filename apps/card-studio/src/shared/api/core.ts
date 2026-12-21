@@ -30,8 +30,10 @@ export const info = () => call<{ version: string; electron: string; chrome: stri
 
 export const readText = () => call<string>("studio:core:read-text");
 export const writeText = (text: string) => call<void>("studio:core:write-text", { text });
-export const readPng = () => call<Uint8Array | null>("studio:core:read-png");
-export const writePng = (png: Uint8Array) => call<void>("studio:core:write-png", { png });
+// the clipboard's picture saved to a private 0600 file (GIF, then WebP, PNG, JPEG), or null
+export const pasteFile = () => call<{ path: string; type: string } | null>("studio:core:paste-file");
+// what this ryoku-hub supports (design.md R23); readOnly is the English reason when it is too old
+export const capabilities = () => call<{ capabilities: string[]; readOnly: string | null }>("studio:core:capabilities");
 
 // a path, or null when the person cancels
 export const openFile = (kind: FileKind) => call<string | null>("studio:core:open-file", { kind });
@@ -39,6 +41,13 @@ export const saveFile = (kind: FileKind, name: string) => call<string | null>("s
 export const openExternal = (url: string) => call<void>("studio:core:open-external", { url });
 export const openClassic = (section: "picture" | "adjust" | "words" | "layout" | "badge") =>
   call<void>("studio:core:open-classic", { section });
+
+// studio:project:changed: the open design's project.json changed on disk (R20), could not be
+// read, or disappeared (R21). md5 is always the newest on disk.
+export type ProjectChanged =
+  | { id: string; md5: string; project: Project }
+  | { id: string; md5: string; project: null; error: string }
+  | { id: string; md5: null; gone: true };
 
 export const ready = () => call<Target>("studio:app:ready");
 export const quitReady = (quit: boolean) => call<void>("studio:app:quit-ready", { quit });

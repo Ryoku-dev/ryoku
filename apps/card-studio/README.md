@@ -17,22 +17,21 @@ npm test           # node --test: units, no display (run it isolated, R1 below)
 npm run build      # dist-electron/ (main, preload), dist/ (renderer), dist-native/lithic-desktop-json
 npm start          # the app, a real window
 npm run test:ui    # after a build: the real main process, headless, against the real ryoku-hub
-node scripts/shot.mjs '#/harness/scene/_demo?t=1' out.png [--size 630x880] [--swiftshader]
+node scripts/shot.mjs '#/harness/scene/_demo?t=1' out.png [--size 630x880] [--gpu]
 ```
 
-`shot.mjs` loads a route of the built app in a hidden window (`show: false`), waits for
-`window.__harnessReady` with nothing `aria-busy` or animating, captures the page and exits non-zero on
-`window.__harnessError` or after 30 s. `'#/'` shoots the shell. `--swiftshader` draws WebGL on the
-CPU on Chromium's headless platform, so it needs no display. It never joins the shell bus.
+`shot.mjs` runs inside the sandbox (below): it loads a route of the built app in a hidden window with
+background throttling off, waits for `window.__harnessReady` with nothing `aria-busy` or animating,
+captures the page (`stayHidden`) and exits non-zero on `window.__harnessError` or after 30 s. `'#/'`
+shoots the shell. By default WebGL runs on SwiftShader on Chromium's headless platform (no display);
+`--gpu` uses the real GPU in the sandbox's private headless weston and fails loudly on a software
+renderer. It prints `{out, size, webgl, renderer, info}` and never joins the shell bus.
 
 **Isolation (design.md R1).** Every Electron or `ryoku-hub` run, in a test, a journey, a shot or by hand,
 goes through `scripts/sandbox.mjs`: a private `XDG_RUNTIME_DIR` with no `ryoku-shell.sock` (a test window
 on the owner's bus would take their `studio open` clicks), a fresh Electron `--user-data-dir`, temporary
 `HOME` and XDG roots, the worktree's own `ryoku-hub` first on PATH, and mapped windows only inside its
-private headless weston. Until the sandbox is in a branch, run `shot.mjs` only with `--swiftshader`, a
-private `XDG_RUNTIME_DIR` and temporary XDG roots (set `RYOKU_SHELL_DIR` to the tree's `ryoku/shell` so
-studio:// finds the Hub's templates), and `npm test` with no `ryoku-hub` reachable. Nothing runs on the
-owner's session, hidden windows included.
+private headless weston. Nothing runs on the owner's session, hidden windows included.
 
 **QML references.** `notes/card-studio-electron/qmlref.sh <template|project.json> <plane|card> <seconds>
 <out.png>` in the owner's ryoku-dev tree renders through the Hub's QML (`ryoku-hub studio render`) in a
@@ -45,15 +44,44 @@ them. Goldens in this repo are SwiftShader renders of synthetic fixtures at devi
 The UI font is Lithic's: Geologica for text and Martian Mono for code (`public/fonts`, the same files
 as `docs/lithic/library/go/fonts`, checked by `test/fonts.test.ts`).
 
+**Words.** Every string a person reads goes through `tr("English")` from `src/shared/i18n.ts`: the English
+is the key of Ryoku's one catalogue (`docs/i18n.md`), `%1`..`%9` take arguments, a sentence is never built
+from pieces, and brand kana (力) are never wrapped. The shell redraws on a language change (`useWords`) and
+sets `dir` from `wordsDir()`.
+
 ### Runtime and sandbox (WP0b-B)
 
-The integrator fills this from WP0b-B's report: `scripts/sandbox.mjs`, its flags and its test.
+- **Sandbox:** `node scripts/sandbox.mjs [--gpu] -- <command...>`, or in code
+  `const box = await sandbox({gpu}); box.spawn(cmd, args, opts)` / `await box.run(cmd, args, {input})`, then
+  `await box.close()`. The child environment is an allowlist (PATH, LANG, LC_*, TERM, TZ) plus temp HOME,
+  XDG roots and TMPDIR, a private 0700 `XDG_RUNTIME_DIR` with no `ryoku-shell.sock`, `quickshell/hub`
+  linked read-only, `QML_IMPORT_PATH`/`QML2_IMPORT_PATH` and `RYOKU_STUDIO_SURFACE=window` (so `studio
+  render` works in the private weston). The worktree's `ryoku-hub` comes first on PATH, built once into
+  `/var/tmp/card-studio-wt/.hub-cache/<tree id of ryoku/hub/backend>/` (uncommitted Go included). A command
+  named `electron` gets the mode switches and `--user-data-dir=<box>/electron`. Every child leads its own
+  process group; `close()`, exit, Ctrl-C, SIGTERM and SIGHUP kill the group and delete the box. At most 4
+  boxes run at once (flock on `.slots/0..3`). `test/sandbox.test.ts` fails when a script or test imports
+  `node:child_process` or loads `electron/hub.mts` without a fake `ryoku-hub` first on PATH.
+- **Start-up order:** window, then ready-to-show plus the preload's `studio:app:webgl {webgl2}` report, then
+  `hasWebGL2`, then `show()`, then the shell bus. No WebGL2, or nothing within 20 s, exits 78 before the bus
+  is joined; the launcher (`bin/ryoku-card-studio`) then opens the QML Studio (R5). `--user-data-dir`
+  replaces `$XDG_STATE_HOME/ryoku/card-studio`.
+- **ryoku-hub runner** (`electron/hub.mts`): each child leads its own process group; a timeout or cancel sends
+  SIGTERM to the group, then SIGKILL after 2 s. Timeouts: render 390 s, pack 690 s, bake and depth 315 s,
+  paste 40 s, import and import-project 195 s, the rest 20 s. `studio submit` is never run. `run(argv,
+  {output})` counts a written file with empty stdout as success.
+- **Watcher** (`electron/watch.mts`): `watchProject(dir, base, cb)` sends `{md5, bytes}` from one read, or
+  `{gone: true}` once; reads are serialized and debounced at 100 ms.
+- **Writes:** Electron writes nothing under `$XDG_DATA_HOME/ryoku/card-studio`: only Chromium state in
+  userData and the paste files (0600, under `$XDG_RUNTIME_DIR/card-studio-paste-*`, deleted at quit).
+- **Look:** `src/styles/ryoku-native.css` is Ryoni's file byte for byte (Ryoni d37fa5e); update it only by
+  copying again.
 
 ## Main process (`electron/`)
 
 | File | Does |
 |---|---|
-| `main.mts` | app id `ryoku-card-studio`, one instance, one window, quit handshake, `--job <json>` mode |
+| `main.mts` | app id `ryoku-card-studio`, one instance, one window, the WebGL2 gate (exit 78), quit handshake |
 | `window.mts` | the window: sandboxed, no navigation, no popups; `trustedFrame()` |
 | `protocol.mts`, `paths.mts` | `studio://` (below) and the XDG folders |
 | `hub.mts` | the one `ryoku-hub` runner |
@@ -75,9 +103,9 @@ share`; anything else is `design`, `""` keeps the current section.
 and rejects with `HubError {kind, message, data}`: kind `error` (exit 1 with `{"error"}`, data is the
 answer), `conflict` (a save whose base changed, `data.md5` is the disk's), `refusal` (exit 0 with
 `ok:false` or `canSubmit:false`, data is the report), `timeout`, `missing`, `canceled`, `output`, or
-`input` (stdin over 256 KiB, 4 MiB for `paste`). Timeouts: 20 s, 120 s for `import`,
-`export-project`, `import-project` and `cloud`, 300 s for `bake` and `pack`, 310 s for `depth`, 6 min
-for `render`. Writes to one project run one at a time.
+`input` (stdin over 256 KiB, 4 MiB for `paste`). Timeouts sit above Go's own deadlines (R4): render
+390 s, pack 690 s, bake and depth 315 s, import and import-project 195 s, paste 40 s, the rest 20 s; a
+timeout or cancel stops the whole process group. Writes to one project run one at a time.
 
 **studio://** (GET only, `nosniff`, a MIME allowlist, real paths must stay inside their root):
 
@@ -118,14 +146,15 @@ Validate every field with `check` (`object`, `id`, `md5`, `text`, `oneOf`) or th
 |---|---|---|
 | `studio:core:projects` | | `[{id, name, updated, thumb: boolean}]` |
 | `studio:core:create` | `{name?, template?, fromWorn?}` | `{id}` |
-| `studio:core:load` | `{id}` | `{project, md5}`; md5 of project.json, read before the load; starts watching it |
-| `studio:core:save` | `{id, project, base?}` | `{md5, ok}`; `--base` when given (an older ryoku-hub saves without it) |
+| `studio:core:load` | `{id}` | `{project, md5}` from one read of project.json (validated by `studio validate`); starts watching it |
+| `studio:core:save` | `{id, project, base}` | `{md5, ok}`; always `studio save --base` (R19) |
 | `studio:core:rename` / `duplicate` / `delete` | `{id, name?}` | the hub's answer |
 | `studio:core:schema` | | `ryoku-hub studio schema` |
 | `studio:core:guide` | `{topic?}` | text |
 | `studio:core:info` | | `{version, electron, chrome}` |
 | `studio:core:read-text` / `write-text` | `{text}` | clipboard text |
-| `studio:core:read-png` / `write-png` | `{png: Uint8Array}` | clipboard picture as PNG bytes, or null |
+| `studio:core:paste-file` | | the clipboard picture saved to a private 0600 file `{path, type}` (GIF, WebP, PNG, JPEG first), or null |
+| `studio:core:capabilities` | | `{capabilities, readOnly}`; readOnly is the English reason unless save-base, save-copy, import-file-only, render-base, render-copy and pack-lease are all listed (R23) |
 | `studio:core:open-file` / `save-file` | `{kind, name?}` | a path or null; kinds `picture qml project cloud png gif card` |
 | `studio:core:open-external` | `{url}` | https links the studio offers only |
 | `studio:core:open-classic` | `{section}` | `ryoku-shell studio open picture\|adjust\|words\|layout\|badge` |
@@ -134,10 +163,8 @@ Validate every field with `check` (`object`, `id`, `md5`, `text`, `oneOf`) or th
 | `studio:app:quit-ready` | `{quit}` | after `studio:app:quit`: true quits, false keeps the window |
 
 Main sends `studio:app:open {section, project}`, `studio:app:quit`, `studio:theme:changed` (a look or
-null) and `studio:project:changed {id, md5}`.
-
-`card-studio --job <json>` starts no window or bus: main calls `runJob(ctx, job)` from
-`electron/ipc/bake.mts` and prints its answer as one JSON line (exit 0), or `{"error"}` (exit 1).
+null) and `studio:project:changed` (`core.ProjectChanged`): `{id, md5, project}`, `{id, md5, project: null,
+error}` when the bytes do not validate, or `{id, md5: null, gone: true}` (R20, R21).
 
 ## Renderer (`src/`)
 
@@ -160,7 +187,17 @@ null) and `studio:project:changed {id, md5}`.
 
 ### Hub JS bridge (WP0b-D)
 
-The integrator fills this from WP0b-D's report: the import paths, `src/qmljs/`, `src/shared/studio/`.
+`@hub/<path>` is `ryoku/hub/quickshell/<path>`, run from the tree (never copied or edited) through the Vite
+plugin `ryoku-hub-js` and, for `node --test`, the hook `src/qmljs/hook.mjs` (tests load it with `--import`).
+The transform blanks `.pragma library`, turns `.import "X.js" as Y` into an import, shims `Qt.vector3d` and
+`vector4d`, exports every top-level name and keeps line numbers; it refuses anything else loudly. Types are
+in `src/qmljs/<path>.d.ts`. The modules: `@hub/studio/editor/{Studio,Motion,Arrange,Lettering,Morph,Pen}.js`,
+`@hub/studio/panels/{Palettes,PlaneNames,AssistantTools,GuideContent,Resources}.js`,
+`@hub/components/about/{PinLayout,Shimmer}.js`, `@hub/registry/rarity.js` and
+`@hub/components/about/scenes/{Diorama,Pond,City,Garden,Cosmos,Dragon,DragonMesh,DragonBody,DragonIsland,DragonSoft,Tidepool}.js`.
+`src/shared/studio/index.ts` is the barrel (the QML aliases, plus `layerPose`, LayerItem's pose); code that
+`node --test` loads imports it by relative path. `electron/` cannot import `@hub/` (tsc builds it without
+the plugin). Vite's cache is `.vite/`, gitignored.
 
 ## Contracts
 
@@ -222,8 +259,19 @@ by field (`src/store/merge.ts`); design.md R20 supersedes that: nothing is merge
 
 ### SceneView (WP0b-C)
 
-The integrator fills this from WP0b-C's report: `createSceneView`'s inputs, the pointer and keys, and
-who feeds it the scene instance's `hitGround` and `branchAt`.
+`src/render/scenes/view.ts` ports `scenes/SceneView.qml`, one per shown world:
+`createSceneView({settings, playing, interactive, time, reducedMotion, width, height, webgl2, failed, scene})`,
+then `update(changes)` on any change. A new preset resets pan, lift and pinch and stops the reveal and
+ripple; reduced motion stops them. Each frame: `advance(dtSeconds)`, then `instance.render(view.state())`.
+`needsFrames()` is true only while its own clock, the reveal or the ripple moves. `time` is the scene clock
+in 0..6 from the host (TradingCard's `sceneClock`), or -1 for the view's own. Pointer positions are in the
+units of `width` and `height` (a card's world: 630 x 880 card units): `press`, `move`, `release`, `cancel`,
+`wheel(angleDeltaY)` in Qt units (120 a notch; false lets the page scroll, as for the dragon),
+`doubleClick()`, `cursor()` for CSS, and `key(event.key)` after the card's own refusal (back shown or
+paused). `scene` is the running instance from `CardRenderer.world()`, which CardCanvas passes on every
+frame: `hitGround` for pond, city and aurora taps, `branchAt` for garden presses, both in view units.
+`fallback` and `poster()` give `<preset>[-night].webp` under studio://posters, `"CloudPoster"`, or null.
+`worlds`, `defaultMesh` and `projectMesh(settings, state)` (the mesh preset's four points) are exported.
 
 ## Harness
 

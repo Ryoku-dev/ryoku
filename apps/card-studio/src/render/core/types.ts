@@ -3,7 +3,7 @@
 // receives numbers, colours and textures: never paths or code from a card (studioscene.go:15-16).
 // The project store's contract is in src/shared/store.ts.
 import type * as THREE from "three";
-import type { CardProfile } from "../../shared/api/card.ts"; // owned by the card area (WP3)
+import type { BinderEntry, CardProfile, DesignSpec } from "../../shared/api/card.ts"; // owned by the card area (WP3)
 import type { CardScene, PlaneName, Project } from "../../shared/project.ts";
 
 export type { PlaneName };
@@ -90,12 +90,22 @@ export interface PlaneRenderer {
   dispose(): void;
 }
 
-// ---- the card (a port of TradingCard.qml for a Studio design) ----
+// ---- what a card view draws (design.md R31) ----
+
+export type CardSource =
+  | { kind: "design"; projectId: string; project: Project }   // a Studio design: Design, previews, a worn design
+  | { kind: "pack"; spec: DesignSpec; base: string }          // a baked design pack (badge status design or worn); images under studio://pack/<base>/
+  | { kind: "classic" }                                        // this machine's classic face, from CardState.profile
+  | { kind: "print"; entry: BinderEntry }                      // a received card from `cards list`; files under studio://cards/
+  | { kind: "still"; url: string };                            // a QML still (`cards render own still`) for what the web cannot draw yet (Stand style, an own QML face)
+// DesignSpec and BinderEntry are the Go answers typed in src/shared/api/card.ts (WP3): be/design.go and the
+// binderCard of be/cards.go. Never read <id>.json from the Binder folder: `cards list` verifies.
+
+// ---- the card (a port of TradingCard.qml) ----
 
 export interface CardState {
-  project: Project;
-  projectId: string;
-  profile: CardProfile | null;      // classic face data; null draws neutral placeholders
+  source: CardSource;
+  profile: CardProfile | null;      // this machine's card data (profile, facts, code, badge); null draws neutral placeholders
   seconds: number;                  // the Studio timeline in 0..loop; scenes run at seconds * 6 / loop
   playing: boolean;
   scene: SceneState | null;         // from the host's SceneView; null when no world is shown
@@ -111,6 +121,7 @@ export interface CardRenderer {
   renderWorld(state: CardState, out: THREE.WebGLRenderTarget): boolean; // the bake's "world" step (TradingCard.reviewBackdrop); false when no world
   planeRect(state: CardState, name: PlaneName, aspect: number, depth: number): Rect; // TradingCard.livePlaneRect, card units
   planeBox(state: CardState, name: PlaneName): Rect;                                   // TradingCard.livePlaneBox, card units
+  world(): Pick<SceneInstance, "hitGround" | "branchAt"> | null; // the running scene, for the host's SceneView (taps, garden grabs)
   ready(): boolean;
   dispose(): void;
 }
@@ -121,8 +132,7 @@ export interface CardModule {
 // ---- the React view every surface uses (core: src/render/core/canvas.tsx) ----
 
 export interface CardCanvasProps {
-  project: Project;
-  projectId: string;
+  source: CardSource;
   seconds?: number;                 // a fixed time; omitted, the shared clock runs while playing
   playing?: boolean;
   interactive?: boolean;            // the pointer drives the scene and the tilt (never under reduced motion or a drag, R9)

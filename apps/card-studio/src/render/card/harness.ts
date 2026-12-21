@@ -17,7 +17,7 @@ export async function harnessCard(ctx: RenderContext, name: string, query: URLSe
   // the Studio timeline drives the scene: one 6 s cycle per loop (TradingCard.sceneTime)
   const view = createSceneView({ settings: project.card.scene, time: seconds * 6 / Math.max(1, project.loop), reducedMotion: ctx.reducedMotion });
   const state: CardState = {
-    project, projectId: "", profile: null, seconds, playing: false, scene: worldShown(project) ? view.state() : null,
+    source: { kind: "design", projectId: "", project }, profile: null, seconds, playing: false, scene: worldShown(project) ? view.state() : null,
     tilt: { x, y }, turn: query.get("back") === "1" ? 1 : 0, entrance: 1, capturing: true, editingPin: false, previewPin: false,
   };
   const renderer = card.create(ctx, createPlaneRenderer(ctx));

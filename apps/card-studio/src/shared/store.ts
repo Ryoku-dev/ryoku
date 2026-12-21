@@ -1,5 +1,6 @@
 // The project store contract (design.md R6, R19 to R23) and an in-memory fake. WP6 builds the
 // real store on Go; the flows (WP7) and the AI chat panel (WP8) code against the fake meanwhile.
+import { tr } from "./i18n.ts";
 import type { Project } from "./project.ts";
 
 export interface StoreConflict {
@@ -47,8 +48,8 @@ export interface FakeProjectStore extends ProjectStore {
 const UNDO_STEPS = 200;
 const COALESCE_MS = 1000;
 const AUTOSAVE_MS = 800;
-const CHANGED = "This design changed outside Card Studio. Choose which version to keep first.";
-const GONE = "This design was deleted outside Card Studio. Save it as a new design first.";
+const CHANGED = () => tr("This design changed outside Card Studio. Choose which version to keep first.");
+const GONE = () => tr("This design was deleted outside Card Studio. Save it as a new design first.");
 
 // The fake's md5: FNV-1a of the JSON as 32 hex digits, the same for the same bytes
 function hash(project: Project): string {
@@ -176,7 +177,7 @@ export function createFakeStore(start: Project, startId: string): FakeProjectSto
     clearTimeout(timer);
     const target = revision;
     for (;;) {
-      if (conflict) throw new Error(conflict.gone ? GONE : CHANGED);
+      if (conflict) throw new Error(conflict.gone ? GONE() : CHANGED());
       if (!project || project === saved || onDisk >= target) return;
       if (gesture) {
         await gesture.ended;
@@ -229,7 +230,7 @@ export function createFakeStore(start: Project, startId: string): FakeProjectSto
     async open(next) {
       if (project) await flush();
       const found = disk.get(next);
-      if (!found) throw new Error(`There is no design ${next}.`);
+      if (!found) throw new Error(tr("There is no design %1.", next));
       id = next;
       saved = structuredClone(found.project);
       md5 = found.md5;
@@ -287,7 +288,7 @@ export function createFakeStore(start: Project, startId: string): FakeProjectSto
       if (!conflict || !project) return;
       const theirs = conflict;
       if (choice === "mine") {
-        if (theirs.gone) throw new Error(GONE);
+        if (theirs.gone) throw new Error(GONE());
         // saved over theirs by the person's choice: their md5 becomes the base
         saved = theirs.project;
         md5 = theirs.md5;

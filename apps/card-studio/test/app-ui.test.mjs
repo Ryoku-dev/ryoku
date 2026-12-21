@@ -160,7 +160,7 @@ test("Card Studio lists designs, follows the bus and a second launch, pastes, an
   assert.deepEqual((await readdir(box.env.XDG_RUNTIME_DIR)).filter(name => name.startsWith("card-studio-paste-")), []);
 });
 
-test("without WebGL2 Card Studio exits 75 before it joins the bus", { timeout: 120_000 }, async t => {
+test("without WebGL2 Card Studio exits 78 before it joins the bus", { timeout: 120_000 }, async t => {
   const { box } = await boxed(t);
   const bus = fakeBus(join(box.env.XDG_RUNTIME_DIR, "ryoku-shell.sock"));
   t.after(() => bus.close());
@@ -168,7 +168,7 @@ test("without WebGL2 Card Studio exits 75 before it joins the bus", { timeout: 1
   let stderr = "";
   child.stderr.on("data", chunk => { stderr += chunk; });
   const [code] = await once(child, "exit");
-  assert.equal(code, 75, stderr);
+  assert.equal(code, 78, stderr);
   assert.match(stderr, /no WebGL2/);
   assert.deepEqual(bus.lines, []);
 });
