@@ -1,0 +1,27 @@
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import test from 'node:test';
+import { runInNewContext } from 'node:vm';
+
+const guidance = {};
+runInNewContext(readFileSync(new URL('./oni-helper-guidance.js', import.meta.url), 'utf8').replace(/^\.pragma .*$/m, ''), guidance);
+const zen = { name: 'Zen', family: 'firefox', available: true, registered: true, signed: true };
+const tr = text => text;
+
+test('Zen gets a signed or unsigned Gecko step and never a Chromium restart', () => {
+    assert.equal(guidance.browserStep(zen, '', tr), 'Open Ryoku in Zen and choose Add.');
+    assert.equal(guidance.browserStep({ ...zen, pending: true }, '', tr), 'Restart Zen to load Ryoku.');
+    assert.match(guidance.browserStep({ ...zen, signed: false }, '', tr), /Load Temporary Add-on/);
+});
+
+test('palette, consent and real selection are different states', () => {
+    assert.match(guidance.browserStep(zen, 'palette-only', tr), /Open the Ryoku menu in Zen and turn on Help with selections/);
+    assert.match(guidance.browserStep(zen, 'helper-off', tr), /^Helper off/);
+    assert.match(guidance.browserStep(zen, 'awaiting-selection', tr), /^Connected\. Select text/);
+    assert.match(guidance.browserStep(zen, 'ready', tr), /^Ready\. Oni received a selection/);
+});
+
+test('built-in Oni models have readable names', () => {
+    assert.equal(guidance.modelName({ configured: true, harness: 'ryoni', provider: 'ember', model: 'ember' }, tr), 'Ryoku Ember');
+    assert.equal(guidance.modelName({ configured: true, harness: 'ryoni', provider: 'pool', model: 'auto' }, tr), 'Ryoni Auto');
+});

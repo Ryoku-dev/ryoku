@@ -11,7 +11,7 @@ var sections = [
 var rows = [
     { id: "oni-enabled", section: "helper", label: "Enable Oni Helper", control: "custom", activatable: true,
       detail: "Open Oni from the app launcher or with your keyboard shortcut.",
-      keywords: ["disable", "super /", "assistant", "system helper"] },
+      keywords: ["disable", "assistant", "system helper"] },
     { id: "oni-model", section: "helper", label: "Harness and model", control: "action",
       command: ["oni-helper", "settings"], actionText: "Open Ryoni",
       detail: "Ryoku Ember from your Ryoku Account unless you choose another model in Ryoni.",
