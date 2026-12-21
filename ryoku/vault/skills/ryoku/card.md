@@ -20,6 +20,13 @@ card ID, profile and system specs: leave it for them to open, and never look at 
 or upload it yourself. Finish with `studio wear <id>`, which puts it on this
 machine's card and sends nothing.
 
+An agent harness can work the same loop as tools: `ryoku agent setup <harness>
+--write` registers `ryoku-studio`, which is `ryoku-hub studio mcp`. Its tools are
+studio_guide, studio_schema, studio_library, studio_templates, studio_list,
+studio_get, studio_check, studio_render (answers the picture), studio_create,
+studio_duplicate, studio_open, studio_wear and studio_edit, the one write: up to 64
+operations as one locked save and one undo step, with dryRun to check them first.
+
 ## Choose the output with the owner
 
 - **Share → Add video** makes a local video card from a clip up to 60

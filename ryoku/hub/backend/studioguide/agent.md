@@ -28,15 +28,24 @@ Preserve their current design by creating a project or duplicating its ID.
 
 ## Edit alongside the person
 
-For embedded assistance, open **Assistant** and choose a Ryoni, Pi or OMP
-model configured in Ryoni. Studio provides the installed schema, allowed
+For embedded assistance, open **Assistant** and choose a model from any
+harness Ryoni runs. Studio provides the installed schema, allowed
 tools, layer geometry and current selection. Use the selected scope and
 preview proposed edits. Applying is the user's decision. To change the
 art by hand, return to **Design** in the same session.
 
+An agent harness gets Card Studio as tools from `ryoku-hub studio mcp`,
+which `ryoku agent setup HARNESS --write` registers as `ryoku-studio`:
+studio_guide, studio_schema, studio_library, studio_templates,
+studio_list, studio_get, studio_check, studio_render, studio_create,
+studio_duplicate, studio_open, studio_wear and studio_edit. studio_edit
+is the one write: up to 64 operations as one locked save and one undo
+step, answering the values it stored. dryRun checks a batch first.
+
 An external agent can run `ryoku-hub studio open ID assistant` or
-`ryoku-hub studio open ID design`. Keep that project open. Use the CLI
-for edits and check the result with `studio get ID` and a local art plane.
+`ryoku-hub studio open ID design`. Keep that project open. Use studio_edit
+or the CLI for edits and check the result with `studio get ID` and a
+local art plane.
 Try `dragon` for a 3D orbit, `tidepool` for an interactive illustration or
 `fox` for a layered rig. In Moonfang, horizontal drags orbit 360° and
 vertical drags change elevation. Camera distance stays fixed. Breathing,
