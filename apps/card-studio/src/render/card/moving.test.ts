@@ -90,3 +90,28 @@ test("a missing render file is broken, so the placeholder can say so", async () 
   assert.equal(m.pending(face), false);
   m.dispose();
 });
+
+test("a face freed while its render is still fetching leaves no decoder behind", async () => {
+  fake();
+  let opened = 0;
+  g.ImageDecoder = class { constructor() { opened++; } tracks = { ready: Promise.resolve(), selectedTrack: { frameCount: 6 } }; close() {} };
+  const m = moving(ctx());
+  m.layer(face, "", 0);
+  m.end(); m.end(); // a frame that did not use the layer frees the entry before the fetch lands
+  await settle();
+  assert.equal(opened, 0);
+});
+
+test("the thumbnail is fetched again when the face revision changes", async () => {
+  fake({ thumb: true });
+  let fetched = 0;
+  const base = g.fetch as (u: string) => Promise<unknown>;
+  g.fetch = (u: string) => { if (u.endsWith("thumb.png")) fetched++; return base(u); };
+  const m = moving(ctx());
+  const url = "studio://project/aaaaaaaaaaaa/thumb.png";
+  m.layer(face, url, 0); await settle();
+  m.layer(face, url, 0);
+  assert.equal(fetched, 1);
+  m.layer({ ...face, url: face.url.replace(/0+\.webp$/, "1.webp") }, url, 0); await settle();
+  assert.equal(fetched, 2);
+});

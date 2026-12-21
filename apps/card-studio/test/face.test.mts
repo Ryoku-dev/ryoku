@@ -24,6 +24,7 @@ case "$6" in
   *9) echo '{"error":"changed","md5":"x"}'; exit 1 ;;
   *8) sleep 5 ;;
   *7) sleep 0.4 ;;
+  *a) echo webp > "$4"; echo '{"file":"'$4'","bytes":5,"fps":12,"frames":72,"width":630,"height":880,"loop":6,"problems":[{"problem":"face did not load"}]}'; exit 0 ;;
 esac
 echo webp > "$4"
 echo "end $6" >> "${log}"
@@ -57,6 +58,12 @@ test("older revisions are pruned, the newest two stay", async () => {
 test("an older Hub without render-webp answers a failure, not a render", async () => {
   const answer = await faceRender("aaaaaaaaaaaa", md(4), async () => false, root);
   assert.ok(answer && "failed" in answer);
+});
+
+test("a face that did not load is a failure and is not cached", async () => {
+  const answer = await faceRender("ffffffffffff", md(10), yes, root);
+  assert.deepEqual(answer, { failed: "face did not load" });
+  assert.deepEqual(await readdir(join(root, "ffffffffffff")), []);
 });
 
 test("a stale base is quiet", async () => {

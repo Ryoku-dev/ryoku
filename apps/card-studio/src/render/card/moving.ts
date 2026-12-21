@@ -34,7 +34,10 @@ export function moving(ctx: RenderContext) {
     try {
       const response = await fetch(url);
       if (!response.ok) throw new Error("face");
-      e.decoder = new ImageDecoder({ data: await response.arrayBuffer(), type: "image/webp" });
+      const data = await response.arrayBuffer();
+      // the entry may have been freed while this fetched; a decoder made now would never close
+      if (entries.get(url) !== e) return;
+      e.decoder = new ImageDecoder({ data, type: "image/webp" });
       await e.decoder.tracks.ready;
       e.count = e.decoder.tracks.selectedTrack!.frameCount;
     } catch { e.error = true; }
@@ -49,20 +52,24 @@ export function moving(ctx: RenderContext) {
       for (const [i, f] of e.frames) if (e.frames.size > KEEP && !keep.includes(i) && i !== e.shown) { f.close(); e.frames.delete(i); }
     }).catch(() => { e.error = true; }).finally(() => { e.pending.delete(index); ctx.invalidate(); });
   }
-  function thumb(url: string) {
-    if (!thumbs.has(url)) {
-      thumbs.set(url, null);
+  // The picture is asked again when the design's face revision changes (the Hub rewrites the
+  // thumbnail on save), and only a few stay.
+  function thumb(url: string, revision: string) {
+    const key = `${url}|${revision}`;
+    if (!thumbs.has(key)) {
+      for (const [k, old] of thumbs) if (k.startsWith(`${url}|`) || thumbs.size >= 8) { old?.close(); thumbs.delete(k); }
+      thumbs.set(key, null);
       void fetch(url).then(r => r.ok ? r.blob() : Promise.reject(new Error("thumb"))).then(blob => createImageBitmap(blob))
-        .then(bitmap => { thumbs.set(url, bitmap); ctx.invalidate(); }, () => undefined);
+        .then(bitmap => { if (thumbs.has(key)) { thumbs.set(key, bitmap); ctx.invalidate(); } else bitmap.close(); }, () => undefined);
     }
-    return thumbs.get(url) ?? null;
+    return thumbs.get(key) ?? null;
   }
 
   return {
     /** The key and painter of the face layer: the thumbnail until a frame is here, then the frames
      *  for `seconds`, the second one faded in by how far the moment is between them. */
     layer(face: Moving | null, thumbUrl: string, seconds: number) {
-      const under = thumbUrl ? thumb(thumbUrl) : null;
+      const under = thumbUrl ? thumb(thumbUrl, face?.url ?? "") : null;
       let a = -1, b = -1, mix = 0;
       const e = face ? entries.get(face.url) ?? (() => {
         const made: Entry = { count: 0, frames: new Map(), pending: new Set(), error: false, shown: -1 };

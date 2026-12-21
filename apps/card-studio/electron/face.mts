@@ -12,8 +12,8 @@ export interface Face { url: string; fps: number; frames: number; loop: number }
 export type FaceAnswer = Face | { failed: string } | null;
 
 export const CAPABILITY = "render-webp";
-// Go stops a render after 6 min, so it always reports first
-const TIMEOUT = 390_000;
+// Go gives the draw 6 min and the encode 2 more, so it always reports first
+const TIMEOUT = 510_000;
 const KEEP = 2;
 
 const stem = (md5: string) => `${md5}.webp`;
@@ -59,6 +59,9 @@ export function faceRender(id: string, md5: string, capable: () => Promise<boole
       const done = await studio("render", [id, part, "--base", md5], { timeout: TIMEOUT, signal: controller.signal }) as Partial<Face>;
       if (controller.signal.aborted) return null;
       if (!valid(done)) throw new HubError("ryoku-hub gave a face Card Studio cannot read.", "output");
+      // a problem with no layer is the face itself: its QML did not load, so the loop is blank
+      const broken = (done as { problems?: { layer?: string; problem: string }[] }).problems?.find(p => !p.layer);
+      if (broken) throw new HubError(broken.problem, "output");
       const meta = { fps: done.fps, frames: done.frames, loop: done.loop };
       await writeFile(join(dir, `${md5}.json.part`), JSON.stringify(meta), { mode: 0o600 });
       await rename(join(dir, `${md5}.json.part`), join(dir, `${md5}.json`));
