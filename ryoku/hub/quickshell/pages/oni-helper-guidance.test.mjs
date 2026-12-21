@@ -96,3 +96,9 @@ test('a leftover system policy is named per browser with a verb to run', () => {
     assert.match(page, /Take the Ryoku extension out of %1/, "each browser gets its own control");
 });
 
+// A system browser the read could not answer for is never called clear.
+test('the disconnect says what may remain', () => {
+    const page = readFileSync(new URL('./OniHelper.qml', import.meta.url), 'utf8');
+    assert.match(page, /b\.unknown/, "the row ignores an unknown read");
+    assert.match(page, /may still hold the extension/i);
+});

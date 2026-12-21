@@ -6,6 +6,11 @@
   Quickshell "classic" window and its rail button are gone. If Electron cannot
   start or has no WebGL2, the Quickshell Studio opens the same section;
   `RYOKU_CARD_STUDIO=qml` or `ryoku-shell studio use qml` keeps it for good.
+- **A browser Settings could not read is not called clear.** The Oni Helper row
+  took a failed status read as "nothing installed", so a disconnect said the browser
+  was done and the confirmation promised only what a home install needs. An unread
+  browser keeps its action and says it may still hold the extension.
+
 - **A leftover system policy is named, browser by browser, with a button.** The
   uninstaller exits 0 after printing what it could not take back; the Ryoni removal
   closed the dialog and said nothing. Each browser left with a policy now gets a row
