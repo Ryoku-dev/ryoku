@@ -21,6 +21,9 @@ app.setDesktopName("ryoku-card-studio.desktop");
 app.commandLine.appendSwitch("class", "ryoku-card-studio");
 // the window needs no network; links open in the person's browser
 app.commandLine.appendSwitch("host-resolver-rules", "MAP * ~NOTFOUND");
+// the window needs no network and no second service process: the network service runs inside the
+// browser process, which leaves out one process and about 80 MiB of resident memory (R15)
+app.commandLine.appendSwitch("enable-features", "NetworkServiceInProcess2");
 registerScheme();
 
 // the launcher's sign to open the QML Studio instead (R5); 75 is the shell's qsLockBusy
