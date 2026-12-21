@@ -376,6 +376,69 @@ frames[0].save(${JSON.stringify(gif)}, save_all=True, append_images=frames[1:], 
   await capture("guide-material-dark-wide");
 });
 
+// Depth from picture (R16): the lasso is Go's own, so it cuts without Python; the local models
+// wait, with their reason, where Python lacks their packages
+test("Depth traces a cutout by hand, and the local models say why they wait", { timeout: 300_000 }, async t => {
+  const box = await sandbox();
+  t.after(() => box.close());
+  const hub = hubOf(box);
+  const id = (await hub("create", "--name", "Depth")).id;
+  const png = join(box.env.HOME, "subject.png");
+  const made = await box.run("python3", ["-I", "-c", `from PIL import Image, ImageDraw
+img = Image.new("RGB", (96, 64), "navy")
+ImageDraw.Draw(img).ellipse((24, 12, 72, 52), fill="orange")
+img.save(${JSON.stringify(png)})`]);
+  assert.equal(made.code, 0, made.stderr);
+  const { bus, view } = await launch(t, box);
+  await view.send("Emulation.setDeviceMetricsOverride", { width: 1440, height: 900, deviceScaleFactor: 1, mobile: false });
+  await until(async () => (await view.evaluate("document.body?.innerText"))?.includes("Depth"), "the designs list");
+  bus.open(`design/${id}`);
+  await until(async () => (await view.evaluate(NAME)) === "Depth", "the design");
+  const stage = await view.centre(`document.querySelector(".stage")`);
+  const data = { items: [], files: [png], dragOperationsMask: 1 };
+  for (const type of ["dragEnter", "dragOver", "drop"]) await view.send("Input.dispatchDragEvent", { type, x: stage.x, y: stage.y, data });
+  const picture = await until(async () => (await hub("load", id)).layers.find(l => l.kind === "image"), "the picture on disk");
+  assert.equal(picture.name, "subject", "named after its file");
+
+  await view.click(button("Depth from picture"));
+  const ready = await view.evaluate(`window.studio.invoke("studio:editor:depth-ready").then(r => r.value)`);
+  const cut = `[...document.querySelectorAll(".ed-depth button")].find(b => b.textContent === "Cut out")`;
+  await until(async () => (await view.evaluate(`${cut}?.disabled`)) === (ready !== null), "the local models' state");
+  if (ready) assert.ok((await view.evaluate(`document.querySelector(".ed-depth").innerText`)).includes(ready));
+  assert.ok(await view.evaluate(`!!document.querySelector('[role=tablist][aria-label="Subject marks"]')`));
+
+  await view.click(`[...document.querySelectorAll('[role=tablist][aria-label="Selection method"] [role=tab]')].find(b => b.textContent === "Lasso")`);
+  const box2 = await until(() => view.evaluate(`(() => {
+    const e = document.querySelector(".ed-depth-picture[data-tracing]");
+    e?.scrollIntoView({ block: "nearest" });
+    const r = e?.querySelector("img")?.complete && e.getBoundingClientRect();
+    return r && r.width > 10 && { x: r.x, y: r.y, w: r.width, h: r.height };
+  })()`), "the picture to trace");
+  for (const [fx, fy] of [[0.25, 0.2], [0.75, 0.2], [0.75, 0.8], [0.25, 0.8]]) {
+    const at = { x: box2.x + box2.w * fx, y: box2.y + box2.h * fy };
+    for (const type of ["mousePressed", "mouseReleased"]) {
+      await view.send("Input.dispatchMouseEvent", { type, ...at, button: "left", buttons: type === "mousePressed" ? 1 : 0, clickCount: 1 });
+    }
+  }
+  assert.equal(await view.evaluate(`document.querySelectorAll(".ed-depth-picture i").length`), 4);
+  await view.click(button("Trace cutout"));
+  const cutout = await until(async () => {
+    const p = await hub("load", id);
+    const subject = p.layers.find(l => l.name === "Subject");
+    return subject && { subject, original: p.layers.find(l => l.id === picture.id) };
+  }, "the traced layer on disk");
+  assert.equal(cutout.original.visible, false);
+  assert.ok(cutout.subject.visible);
+  await until(async () => (await view.evaluate(`document.querySelector(".ed-depth [role=status]")?.textContent`)) === "New layers added. The original is hidden.", "the status");
+  assert.equal(await view.evaluate(ALERT), "");
+  const out = process.env.CARD_STUDIO_SHOTS;
+  if (out) {
+    await view.evaluate(`document.querySelector(".ed-depth-picture")?.scrollIntoView({ block: "center" })`);
+    await sleep(600);
+    await writeFile(join(out, "wp6-depth-lasso.png"), Buffer.from((await view.send("Page.captureScreenshot", { format: "png" })).data, "base64"));
+  }
+});
+
 // A video card (G27, R40): `studio video set` touches project.json's time and leaves its bytes, and
 // the open design still turns into a video card, its poster drawn as the art, and back on remove
 test("a video set from outside makes the open design a video card, and removing it brings the layers back", { timeout: 300_000 }, async t => {

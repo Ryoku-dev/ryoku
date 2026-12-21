@@ -115,6 +115,13 @@
 .ed-chip-shape { padding: 4px; }
 .ed-chip-shape .ed-glyph { width: 20px; height: 20px; }
 .ed-track { display: flex; flex-direction: column; gap: 6px; padding: 8px; border-radius: var(--control-radius); background: var(--raised); }
+.ed-depth { display: flex; flex-direction: column; gap: 8px; }
+.ed-depth-picture { position: relative; align-self: center; cursor: crosshair; touch-action: none; }
+.ed-depth-picture img { display: block; max-width: 100%; max-height: 250px; user-select: none; }
+/* the marks as DepthAssist.qml draws them: kept in the accent, left out in ink, ringed by the ground */
+.ed-depth-picture i { position: absolute; box-sizing: border-box; width: 10px; height: 10px; border: 2px solid var(--paper); border-radius: 50%; background: var(--ink); translate: -50% -50%; pointer-events: none; }
+.ed-depth-picture i[data-keep] { background: var(--action); }
+.ed-depth-picture[data-tracing] i { width: 4px; height: 4px; border: 0; }
 .ed-inspector { display: flex; flex-direction: column; gap: 10px; }
 .ed-inspector-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
 .ed-inspector-head h2 { overflow: hidden; margin: 0; font-size: 15px; font-weight: 700; text-overflow: ellipsis; white-space: nowrap; }

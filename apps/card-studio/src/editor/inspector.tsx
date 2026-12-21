@@ -12,7 +12,7 @@ import {
   ArrowsInLineVerticalIcon, CopyIcon, FlipHorizontalIcon, LockIcon, LockOpenIcon, SelectionPlusIcon, SelectionSlashIcon, StackMinusIcon,
   StackPlusIcon, TextAlignCenterIcon, TextAlignLeftIcon, TextAlignRightIcon, TextItalicIcon, TrashIcon, XCircleIcon,
 } from "@phosphor-icons/react";
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import * as core from "../shared/api/core.ts";
 import { tr } from "../shared/i18n.ts";
 import type { Card, Effect, Layer, Project, Sticker } from "../shared/project.ts";
@@ -23,6 +23,7 @@ import * as act from "./actions.ts";
 import * as api from "./api.ts";
 import { lastStage } from "./canvas.tsx";
 import { Choice, Colour, Field, Fold, IconButton, Slider, Switch } from "./controls.tsx";
+import { DepthAssist } from "./depth.tsx";
 import * as edits from "./edits.ts";
 import * as geo from "./geometry.ts";
 import { update, useSession } from "./session.ts";
@@ -95,9 +96,6 @@ function LayerControls() {
   const chosen = useChosen();
   const playing = useSession(s => s.playing);
   const [keep, setKeep] = useState(true);
-  const [depthWhy, setDepthWhy] = useState<string | null | undefined>(undefined);
-  const [busy, setBusy] = useState(false);
-  useEffect(() => { api.depthReady().then(setDepthWhy, () => setDepthWhy(tr("Depth needs Python with numpy, opencv-python-headless and onnxruntime."))); }, []);
   if (!chosen || !chosen.layers.length) return null;
   const { project, layers, ids } = chosen;
   const first = layers[0], one = layers.length === 1, locked = layers.some(l => l.locked);
@@ -110,16 +108,6 @@ function LayerControls() {
   const motion = first.motion ?? [];
   const differs = same(layers, l => l.motion) === undefined;
   const others = project.layers.filter(l => l.plane === first.plane && !ids.includes(l.id));
-  async function depth(mode: api.DepthMode) {
-    setBusy(true);
-    try {
-      await store.flush();
-      const res = await api.depth(store.id!, first.id, mode, []);
-      let stale = false;
-      store.change(act.keyFor("depth"), p => edits.applyPatch(p, res) ?? (stale = true, p));
-      if (stale) fail(tr("The design changed while the points were read. Try again."));
-    } catch (error) { fail(error); } finally { setBusy(false); }
-  }
 
   return <div className="ed-inspector">
     <header className="ed-inspector-head">
@@ -175,13 +163,7 @@ function LayerControls() {
           onChange={textPath => set(ids, { textPath })} />
       </>}
       {pictures && <Switch label={tr("Pixel perfect")} checked={!!first.pixelPerfect} onChange={on => set(ids, { pixelPerfect: on })} />}
-      {one && pictures && /\.png$/.test(first.src) && <Fold title={tr("Depth from picture")}>
-        {depthWhy && <p className="ed-note">{depthWhy}</p>}
-        <div className="ed-chips">
-          {(["cutout", "parallax", "map"] as const).map(mode => <Button key={mode} size="compact" variant="outline" disabled={busy || depthWhy !== null}
-            onClick={() => void depth(mode)}>{{ cutout: tr("Cut out"), parallax: tr("Parallax"), map: tr("Depth map") }[mode]}</Button>)}
-        </div>
-      </Fold>}
+      {one && pictures && /\.png$/.test(first.src) && <Fold title={tr("Depth from picture")}><DepthAssist picture={first} /></Fold>}
 
       {pictures && <Switch label={tr("Its own colours")} checked={colour === ""} onChange={on => set(ids, { color: on ? "" : palette.ink, fill: null })} />}
       {!all("qml") && !(pictures && colour === "") && <>
@@ -332,14 +314,19 @@ export function CardControls({ video }: { video: boolean }) {
   const mesh = scene.mesh ?? [];
   const node = mesh[stop];
   async function importCloud() {
+    const asked = store.id;
     const file = await core.openFile("cloud").catch(() => null);
-    if (!file) return;
+    if (!file || !asked) return;
     try {
       await store.flush();
-      const res = await api.cloud(store.id!, file);
-      let stale = false;
-      store.change(act.keyFor("cloud"), p => edits.applyPatch(p, res) ?? (stale = true, p));
-      if (stale) fail(tr("The design changed while the points were read. Try again."));
+      const res = await api.cloud(asked, file);
+      let made = false;
+      store.changeFor(asked, act.keyFor("cloud"), p => {
+        const next = edits.applyPatch(p, res);
+        made = !!next;
+        return next ?? p;
+      });
+      if (!made) fail(tr("The design changed while the points were read. Try again."));
     } catch (error) { fail(error); }
   }
   const hint = scene.preset === "garden" ? tr("Play, then pull the branches to shake leaves loose.")
