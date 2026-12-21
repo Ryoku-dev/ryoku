@@ -10,7 +10,7 @@ import { registerWords, tr } from "./i18n.mts";
 import { check, createContext } from "./ipc/context.mts";
 import { registerAll } from "./ipc/index.mts";
 import { xdg } from "./paths.mts";
-import { onQuitWaitPause, QUIT_WAIT_MS, quitWaitPaused, whileAsking, windowAsking } from "./quit.mts";
+import { createQuit, whileAsking, windowAsking } from "./quit.mts";
 import { registerScheme, serveScheme } from "./protocol.mts";
 import { argvTarget, checkTarget, parseOpen, type Target } from "./target.mts";
 import { look, registerTheme } from "./theme.mts";
@@ -56,43 +56,24 @@ function runApp(): void {
   }
   app.on("second-instance", (_event, argv, _cwd, data) => present(checkTarget(data) ?? argvTarget(argv)));
 
-  // Quit waits for the window to say its design is saved and its media jobs are done. A window
-  // that does not answer in QUIT_WAIT_MS gets a native question, so a stuck save never traps the
-  // person. The wait is paused while a question is on screen, and a second close during a quit does nothing.
-  let leaving = false;
-  let quitting = false;
-  let waiting: NodeJS.Timeout | undefined;
-  function arm(): void {
-    clearTimeout(waiting);
-    waiting = undefined;
-    if (!quitting || quitWaitPaused()) return;
-    waiting = setTimeout(async () => {
-      waiting = undefined;
+  // Quit waits for the window to say its design is saved and its media jobs are done (quit.mts).
+  // A second close during a quit does nothing; after "Keep open" it starts the quit again.
+  const quit = createQuit({
+    usable: () => ready && !!win && !win.webContents.isCrashed(),
+    tell: () => ctx.send("studio:app:quit"),
+    ask: async () => {
       const owner = win;
       const choice = owner && await whileAsking(dialog.showMessageBox(owner, {
         type: "warning", title: "Card Studio", message: tr("Card Studio is not answering"),
         detail: tr("Your latest changes may not be saved."), buttons: [tr("Keep open"), tr("Quit without saving")],
         defaultId: 0, cancelId: 0, noLink: true,
       }));
-      if (!choice || choice.response === 1) {
-        leaving = true;
-        app.quit();
-      }
-    }, QUIT_WAIT_MS);
-  }
-  onQuitWaitPause(arm); // a question closing starts the whole wait again
+      return !choice || choice.response === 1;
+    },
+    exit: () => app.quit(),
+  });
   function holdQuit(event: Event): void {
-    if (leaving) return;
-    event.preventDefault();
-    if (quitting) return;
-    if (!ready || !win || win.webContents.isCrashed()) {
-      leaving = true;
-      app.quit();
-      return;
-    }
-    quitting = true;
-    ctx.send("studio:app:quit");
-    arm();
+    if (quit.close() === "hold") event.preventDefault();
   }
   ctx.handle("studio:app:ready", () => {
     ready = true;
@@ -103,14 +84,7 @@ function runApp(): void {
   // the window's own question is on screen (or answered): the quit watchdog waits for it
   ctx.handle("studio:app:asking", payload => windowAsking(check.object(payload).asking === true));
   // {quit: true} once saved or the person chose to discard; {quit: false} keeps the window
-  ctx.handle("studio:app:quit-ready", payload => {
-    quitting = false;
-    arm();
-    if (check.object(payload).quit === true) {
-      leaving = true;
-      app.quit();
-    }
-  });
+  ctx.handle("studio:app:quit-ready", payload => quit.done(check.object(payload).quit === true));
   app.on("before-quit", holdQuit);
   app.on("window-all-closed", () => app.quit());
   // the preload's one report: did this window get a real WebGL2 context
@@ -136,12 +110,11 @@ function runApp(): void {
     win.webContents.on("render-process-gone", (_event, details) => {
       console.error(`card-studio: the window stopped (${details.reason})`);
       ready = false;
-      quitting = false;
       windowAsking(false);
+      quit.done(false);
       if (!win || win.isDestroyed() || details.reason === "clean-exit") return;
       if (reloaded) {
-        leaving = true;
-        app.quit();
+        quit.done(true);
       } else {
         reloaded = true;
         win.webContents.reload();
