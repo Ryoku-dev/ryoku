@@ -24,14 +24,14 @@ before(async () => {
   await writeFile(join(dir, "ryoku-hub"), `#!/bin/sh
 echo "$*" >> "$FAKE_HUB_LOG"
 case "$1 $2" in
-  "studio worn") [ "$FAKE_WORN" = none ] && echo '{"live":null}' || echo '{"live":{"id":"${ID}","name":"Fox","dir":"/x"}}' ;;
+  "studio worn") [ "$FAKE_WORN" = broken ] && { echo '{"error":"hub busy"}'; exit 1; }; [ "$FAKE_WORN" = none ] && echo '{"live":null}' || echo '{"live":{"id":"${ID}","name":"Fox","dir":"/x"}}' ;;
   "studio get") echo "\${FAKE_FREE:-false}" ;;
-  "studio video") case "$FAKE_VIDEO" in yes) echo '{"revision":"aaaaaaaaaaaaaaaaaaaaaaaa"}' ;; fail) echo '{"error":"damaged"}'; exit 1 ;; *) echo '{}' ;; esac ;;
-  "cards render") printf 'FAKE' > "$5"; echo "{\\"file\\":\\"$5\\"}" ;;
+  "studio video") case "$FAKE_VIDEO" in yes) echo "{\\"revision\\":\\"$(cat "$FAKE_HUB_LOG.rev" 2>/dev/null || echo aaaaaaaaaaaaaaaaaaaaaaaa)\\"}" ;; fail) echo '{"error":"damaged"}'; exit 1 ;; *) echo '{}' ;; esac ;;
+  "cards render") printf 'FAKE' > "$5"; [ "$FAKE_VIDEO_BUMP" = 1 ] && echo bbbbbbbbbbbbbbbbbbbbbbbb > "$FAKE_HUB_LOG.rev"; echo "{\\"file\\":\\"$5\\"}" ;;
   "studio render") printf 'FAKE' > "$4"; echo '{"ok":true}' ;;
   "cards copy") [ "$FAKE_COPY" = fail ] && { echo '{"error":"wl-copy: exit status 1"}'; exit 1; }; echo '{"copied":true}' ;;
-  "profile get") echo '{"hero":{"zoom":2},"text":{"name":"Ada","epithets":["a","b"]},"style":"mono"}' ;;
-  "profile reset") echo '{}' ;;
+  "profile get") if [ -e "$FAKE_HUB_LOG.reset" ]; then echo '{"hero":{"zoom":1},"text":{"name":"Stock","tagline":"fresh"},"badge":"on"}'; else echo '{"hero":{"zoom":2},"text":{"name":"Ada","epithets":["a","b"]},"style":"mono"}'; fi ;;
+  "profile reset") touch "$FAKE_HUB_LOG.reset"; echo '{}' ;;
   "profile set") echo '{}' ;;
   "badge status") echo '{"online":true,"request":"r","badge":null,"owner":false}' ;;
   "badge sync") echo '{"published":true}' ;;
@@ -55,7 +55,10 @@ esac
 after(() => rm(dir, { recursive: true, force: true }));
 beforeEach(async () => {
   await writeFile(log, "");
-  for (const name of ["FAKE_WORN", "FAKE_FREE", "FAKE_VIDEO", "FAKE_COPY", "FAKE_CHECK"]) delete process.env[name];
+  for (const name of await readdir(pictures)) await rm(join(pictures, name));
+  await rm(`${log}.rev`, { force: true });
+  await rm(`${log}.reset`, { force: true });
+  for (const name of ["FAKE_VIDEO_BUMP", "FAKE_WORN", "FAKE_FREE", "FAKE_VIDEO", "FAKE_COPY", "FAKE_CHECK"]) delete process.env[name];
 });
 
 type Handler = (payload: unknown, event?: unknown) => unknown;
@@ -106,12 +109,28 @@ test("a failed clipboard offer says so and still removes the private file", asyn
 test("a worn video card shares the signed PNG only, and waits for the video check", async () => {
   process.env.FAKE_VIDEO = "yes";
   const call = area(share.register);
-  assert.deepEqual(await call("studio:share:state"), { worn: { id: ID, name: "Fox" }, free: false, video: true, videoFailed: false });
+  assert.deepEqual(await call("studio:share:state"), { worn: { id: ID, name: "Fox" }, free: false, video: true, videoFailed: false, revision: "aaaaaaaaaaaaaaaaaaaaaaaa" });
   await fails(call("studio:share:own", { job: "save", still: false }), "input", /Share a video as the original PNG/);
   await call("studio:share:own", { job: "save", still: true });
   process.env.FAKE_VIDEO = "fail";
   await fails(call("studio:share:own", { job: "save", still: true }), "input", /Could not verify the saved video/);
   assert.equal(((await call("studio:share:state")) as { videoFailed: boolean }).videoFailed, true);
+});
+
+test("a video that changes while the card draws is not offered, and the file goes", async () => {
+  process.env.FAKE_VIDEO = "yes";
+  process.env.FAKE_VIDEO_BUMP = "1";
+  const call = area(share.register);
+  await fails(call("studio:share:own", { job: "save", still: true }), "input", /The video changed\. Share the card again/);
+  assert.deepEqual(await readdir(pictures), []);
+});
+
+test("a failed `studio worn` is not read as nothing worn", async () => {
+  process.env.FAKE_WORN = "broken";
+  const call = area(share.register);
+  assert.equal(((await call("studio:share:state")) as { videoFailed: boolean }).videoFailed, true);
+  await fails(call("studio:share:own", { job: "save", still: true }), "input", /Could not verify the saved video/);
+  assert.deepEqual(await readdir(pictures), []);
 });
 
 test("the Advanced rows need the worn Free canvas design, and the sticker is its own plane", async () => {
@@ -136,6 +155,9 @@ test("Back to stock keeps the old profile, and the undo writes it back through p
   assert.deepEqual((await calls()).slice(-2), ["profile get", "profile reset"]);
   await call("studio:share:restore", { profile: before });
   assert.equal((await calls()).at(-1), 'profile set hero={"zoom":2} text.name=Ada text.epithets=["a","b"] style="mono"');
+  // stock wrote text.tagline and badge that the old profile never had: they are unset, not left behind
+  const unsets = (await calls()).filter(line => line.startsWith("profile unset"));
+  assert.deepEqual(unsets, ["profile unset text.tagline", "profile unset badge"]);
   await call("studio:share:restore", { profile: {} });
   assert.equal((await calls()).filter(line => line.startsWith("profile set")).length, 1);
 });

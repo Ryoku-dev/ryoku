@@ -124,7 +124,7 @@ export function Share() {
     </>}
 
     {rarity && <section className="sb-rarity" aria-label={tr("Rarity")}>
-      <h2>{tr("Your machine draws a %1 card", tierName(rarity.tier))}</h2>
+      <h2>{(["uncommon", "ultra-rare", "epic"].includes(rarity.tier.id) ? tr("Your machine draws an %1 card", tierName(rarity.tier)) : tr("Your machine draws a %1 card", tierName(rarity.tier)))}</h2>
       <p className="sb-note">{rarity.next
         ? tr("%1 points. %2 more for %3.", rarity.points, rarity.toNext, tierName(rarity.next))
         : tr("%1 points, the rarest card there is.", rarity.points)}</p>

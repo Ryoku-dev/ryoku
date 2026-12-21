@@ -29,7 +29,8 @@ test("the result line for each kind of share", () => {
 });
 
 test("the explainer follows the worn design", () => {
-  assert.match(explainer(true, true), /includes your video/);
+  assert.doesNotMatch(explainer(true, true) + explainer(false, true), /video, its sound|music clip/);
+  assert.match(explainer(true, true), /original PNG/);
   assert.match(explainer(false, true), /Binder verifies the signature/);
   assert.match(explainer(false, false), /collect your classic card/);
 });

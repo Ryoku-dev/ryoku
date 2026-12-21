@@ -3,11 +3,11 @@
 - **Share** (`share/index.tsx`): the system card's place. Share PNG and Share GIF run `cards render own
   still|moving <path>`; Copy renders into a private folder under `$XDG_RUNTIME_DIR` and then runs `cards copy
   <file>` (never Electron's image clipboard), Save writes `ryoku-card-<user>-<stamp>.<ext>` into Pictures.
-  A worn video design offers the PNG only; the music clip and the video ride inside Go's signed render.
+  A worn video design offers the PNG only; the video and music clip do NOT ride in this PNG: `cards render own` never builds a clip (only `profile card --signed-scene ... --video-project|--music-project` does, from scene settings this app cannot make). Integrator request in the report.
   Advanced (worn Free canvas design) makes the Legacy sticker and the `.ryokucard` with `studio render <id>`.
   Hosted shares of the own card have no Go path and are left out. Rarity comes from the card facts through
   the Hub's `registry/rarity.js`. Back to stock runs `profile reset` and keeps the old profile for Undo,
-  written back through `profile set` (`text.*` keys one by one).
+  written back through `profile set` (`text.*` keys one by one), and what stock added that the old profile lacked goes through `profile unset`.
 - **Submit** (`submit/index.tsx`): `studio check`, `studio pack` (shown as PublishPanel shows them), then
   `account submission prepare`, the whole draft, three consents, `submit <nonce> <sha> rights policy review`
   and the job actions. After select or clear it asks `studio:profile:publish` (WP10a) to send the record.

@@ -39,16 +39,19 @@ export function shareName(ext: string, now = new Date()): string {
   return `ryoku-card-${user}-${stamp}.${ext}`;
 }
 
-export interface Worn { worn: { id: string; name: string } | null; free: boolean; video: boolean; videoFailed: boolean }
+export interface Worn { worn: { id: string; name: string } | null; free: boolean; video: boolean; videoFailed: boolean; revision: string }
 
 export async function wornState(): Promise<Worn> {
-  const { live } = await studio("worn").catch(() => ({ live: null })) as { live: { id: string; name: string } | null };
-  if (!live) return { worn: null, free: false, video: false, videoFailed: false };
+  // a failed `studio worn` is not "nothing worn": the video guard must not be skipped on a guess
+  const answer = await studio("worn").then(value => value as { live: { id: string; name: string } | null }, () => null);
+  if (!answer) return { worn: null, free: false, video: false, videoFailed: true, revision: "" };
+  const { live } = answer;
+  if (!live) return { worn: null, free: false, video: false, videoFailed: false, revision: "" };
   const [free, video] = await Promise.all([
     studio("get", [live.id, "card.sticker.enabled"]).then(value => value === true, () => false),
-    studio("video", ["get", live.id]).then(value => ({ has: !!(value as { revision?: string })?.revision, failed: false }), () => ({ has: false, failed: true })),
+    studio("video", ["get", live.id]).then(value => ({ revision: String((value as { revision?: string })?.revision || ""), failed: false }), () => ({ revision: "", failed: true })),
   ]);
-  return { worn: { id: live.id, name: live.name }, free, video: video.has, videoFailed: video.failed };
+  return { worn: { id: live.id, name: live.name }, free, video: !!video.revision, videoFailed: video.failed, revision: video.revision };
 }
 
 const shown = (path: string) => {
@@ -87,8 +90,15 @@ export function register(ctx: Context): void {
     // CardShare.draw: a video card is the signed PNG only, and waits for the video check
     if (now.videoFailed) throw refuse(tr("Could not verify the saved video. Reopen Video before sharing."));
     if (now.video && !still) throw refuse(tr("Share a video as the original PNG."));
-    return deliver(job, still ? "png" : "gif", path =>
-      run(["cards", "render", "own", still ? "still" : "moving", path], { timeout: 90_000 }));
+    // CardShare.run: a card drawn for one video revision is not offered if the video changed meanwhile
+    return deliver(job, still ? "png" : "gif", async path => {
+      await run(["cards", "render", "own", still ? "still" : "moving", path], { timeout: 90_000 });
+      const after = await wornState();
+      if (after.revision !== now.revision || after.videoFailed !== now.videoFailed) {
+        await rm(path, { force: true });
+        throw refuse(tr("The video changed. Share the card again."));
+      }
+    });
   });
 
   // the Advanced rows: Legacy sticker and .ryokucard, made from the worn design as the design
@@ -118,6 +128,14 @@ export function register(ctx: Context): void {
   ctx.handle("studio:share:restore", async payload => {
     const { profile } = object(payload);
     const old = object(profile);
+    // what stock wrote that the old profile never had goes through `profile unset` (R33)
+    const stock = await run(["profile", "get"]).then(value => object(value), () => ({} as Record<string, unknown>));
+    const oldText = object(old.text ?? {});
+    for (const [key, value] of Object.entries(stock)) {
+      if (key === "text" && value && typeof value === "object") {
+        for (const name of Object.keys(value)) if (!(name in oldText)) await run(["profile", "unset", `text.${name}`]);
+      } else if (!(key in old)) await run(["profile", "unset", key]);
+    }
     const pairs: string[] = [];
     for (const [key, value] of Object.entries(old)) {
       if (key === "text" && value && typeof value === "object") {
