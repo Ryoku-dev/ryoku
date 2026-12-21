@@ -70,7 +70,7 @@ func TestActEmitsLuaDialect(t *testing.T) {
 		{"workspace layout", []string{"workspace.layout", "9", "master"},
 			[]string{"eval", `hl.workspace_rule({ workspace = "9", layout = "master" })`}},
 		{"border colours", []string{"decoration.borderColors", "#f3701e", "#0e0d0b"},
-			[]string{"eval", `hl.config({general={["col.active_border"]="rgb(f3701e)",["col.inactive_border"]="rgb(0e0d0b)"}})`}},
+			[]string{"eval", `hl.config({general={["col.active_border"]="rgb(f3701e)",["col.inactive_border"]="rgb(0e0d0b)"}}); ` + refreshGroupbar}},
 		{"clear shader", []string{"decoration.screenShader"},
 			[]string{"eval", `hl.config({ decoration = { screen_shader = "" } })`}},
 		// Top-level hyprctl commands are not keywords and work unchanged.

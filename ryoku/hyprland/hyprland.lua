@@ -58,6 +58,7 @@ require("modules.autostart")
 -- modules so the GUI's tweaks override the defaults, before user.lua so a
 -- hand-written user file still wins.
 optional("settings")
+require("modules.groupbar")()
 
 -- Power Saver strips compositor blur and shadow (the heaviest present-time GPU
 -- cost). After settings so the active power profile wins over the Hub's

@@ -24,6 +24,8 @@ hl.bind(K(mod .. " + SHIFT + P"), hl.dsp.window.pin())                          
 hl.bind(K(mod .. " + A"),         function() hl.dispatch(hl.dsp.window.float({ action = "toggle" })); hl.dispatch(hl.dsp.window.resize({ x = 1000, y = 660, exact = true })); hl.dispatch(hl.dsp.window.center()) end) -- float at 1000x660, centred (press again to tile back)
 hl.bind(K(mod .. " + R"),         function() hl.dispatch(hl.dsp.submap("resize")); hl.dispatch(hl.dsp.exec_cmd("hyprctl notify -1 2200 0 'Resize mode: arrows or hjkl resize, Esc exits'")) end) -- resize mode (arrows/hjkl resize, Esc exits)
 hl.bind(K(mod .. " + T"),         hl.dsp.group.toggle())                            -- Group windows (tabbed)
+hl.bind(K(mod .. " + SHIFT + bracketleft"),  hl.dsp.group.prev())
+hl.bind(K(mod .. " + SHIFT + bracketright"), hl.dsp.group.next())
 hl.bind(K(mod .. " + D"),         hl.dsp.window.fullscreen({ mode = "maximized" })) -- Maximise
 hl.bind(K(mod .. " + C"),         hl.dsp.window.center())                           -- Centre
 hl.bind(K("ALT + Tab"),           hl.dsp.focus({ last = true }))                    -- Last window

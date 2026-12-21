@@ -1,6 +1,7 @@
 # Changelog: ryoku/hyprland/
 
 ## Unreleased
+- Group tabs follow the desktop palette and align with the window edges.
 - Game Mode respects tearing and variable refresh rate settings. Parsec
   and Unreal Editor windows stay opaque.
 - **Caps, Num and Scroll Lock ask the shell to show their pop-up.** The bind

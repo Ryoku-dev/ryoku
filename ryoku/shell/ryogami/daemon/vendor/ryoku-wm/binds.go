@@ -191,6 +191,8 @@ var catalogue = []CatalogBind{
 	{ID: "window.resize", Category: "Windows", Label: "Resize mode", Hint: "Resize the window with the arrow keys; Escape stops", Chord: "SUPER + R", Kind: BindWM},
 	{ID: "window.presetHeight", Category: "Windows", Label: "Step window height", Hint: "Cycle the window through its preset heights", Chord: "SUPER + SHIFT + R", Kind: BindWM},
 	{ID: "column.tabbed", Category: "Windows", Label: "Stack windows as tabs", Hint: "Stack the column into tabs, one window showing at a time", Chord: "SUPER + T", Kind: BindWM},
+	{ID: "column.previousTab", Category: "Windows", Label: "Previous tab", Hint: "Focus the previous window in the group", Chord: "SUPER + SHIFT + bracketleft", Kind: BindWM},
+	{ID: "column.nextTab", Category: "Windows", Label: "Next tab", Hint: "Focus the next window in the group", Chord: "SUPER + SHIFT + bracketright", Kind: BindWM},
 	{ID: "column.maximize", Category: "Windows", Label: "Maximise", Hint: "Fill the screen width, keeping gaps and bar", Chord: "SUPER + D", Kind: BindWM},
 	{ID: "column.center", Category: "Windows", Label: "Centre", Hint: "Centre the focused window on screen", Chord: "SUPER + C", Kind: BindWM},
 	{ID: "window.focusPrevious", Category: "Windows", Label: "Last window", Hint: "Switch to the previously focused window", Chord: "ALT + Tab", Kind: BindWM},

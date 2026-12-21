@@ -58,6 +58,8 @@
 
 # Window state and layout
 "Mod+T" = { action = "column-toggle-tabbed", repeat = false }
+"Mod+Shift+bracketleft" = "window-focus-up"
+"Mod+Shift+bracketright" = "window-focus-down"
 "Mod+Shift+T" = { action = "window-focus-switch-floating", repeat = false }
 "Mod+F" = { action = "window-toggle-fullscreen", repeat = false }
 "Mod+Ctrl+F" = { action = "window-toggle-maximize", repeat = false }

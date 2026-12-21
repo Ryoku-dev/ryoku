@@ -324,7 +324,7 @@ func runAct(args []string) error {
 		// not override it, so the live push is skipped when the store pins the
 		// colours. genConfig already keeps col.active_border in settings.lua then.
 		if !loadStore(desktopStorePath()).Appearance.BorderFollowsPalette {
-			return nil
+			return evalLua(refreshGroupbar)
 		}
 		return setBorderColors(active, inactive)
 
@@ -648,6 +648,9 @@ var touchpadNotify = func(title, body string) {
 	_ = exec.Command("notify-send", "-a", "Ryoku", title, body).Run()
 }
 
+// Older installations may not have loaded the groupbar module yet.
+const refreshGroupbar = `local apply = package.loaded["modules.groupbar"]; if type(apply) == "function" then apply() end`
+
 // eval, not keyword: under the Lua config provider a reload re-runs
 // decoration.lua and reverts col.active_border to the login value.
 // hypr-colors.lua is updated first so a simultaneous config reload picks up
@@ -670,7 +673,7 @@ func setBorderColors(active, inactive string) error {
 			fmt.Fprintf(os.Stderr, "ryoku-wm: %s: %v\n", wm.ActionBorderColors, err)
 		}
 	}
-	return evalLua("hl.config({general={" + strings.Join(parts, ",") + "}})")
+	return evalLua("hl.config({general={" + strings.Join(parts, ",") + "}}); " + refreshGroupbar)
 }
 
 // writeHyprColorsLua keeps ~/.cache/ryoku/hypr-colors.lua consistent with the

@@ -1,6 +1,7 @@
 # Changelog: ryoku/
 
 ## Unreleased
+- Use Super+Shift+[ and Super+Shift+] to switch between grouped windows.
 - **Custom shortcuts have timing and repeat controls.** Settings offers the
   modes the compositor can run and warns when a chord conflicts. With the
   shipped Hyprland keyboard rules or a niri build that supports release

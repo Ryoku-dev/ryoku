@@ -1396,17 +1396,17 @@ func borderColorsForDesktop() (active, inactive string, ok bool) {
 // applyBorderColors lands the desktop's border colours on the live compositor.
 // The provider owns the colour literal format, any config-time palette file it
 // persists, and whether the store has pinned a fixed colour (then the act no-ops).
-func (d *daemon) applyBorderColors() {
+func (d *daemon) applyBorderColors() bool {
 	d.borderMu.Lock()
 	defer d.borderMu.Unlock()
 	active, inactive, ok := borderColorsForDesktop()
 	if !ok {
-		return
+		return false
 	}
 	if d.wmc == nil || !d.wmc.Can(wm.CapPaletteBorder) {
-		return
+		return false
 	}
-	_ = d.wmc.Act(wm.ActionBorderColors, active, inactive)
+	return d.wmc.Act(wm.ActionBorderColors, active, inactive) == nil
 }
 
 // paletteBorderColors reads the active (primary, the palette's accent) and
@@ -1717,18 +1717,19 @@ func matugenThemeSig(frame []byte) string {
 	return doc.Theme.Theme
 }
 
-// matugenColoursSig fingerprints theme.colours ("ryoku" vs "wallpaper") so
-// flipping colour families updates window borders without re-running matugen.
+// Refresh window decorations when the shell changes their palette or shape.
 func matugenColoursSig(frame []byte) string {
 	var doc struct {
 		Theme struct {
-			Colours string `json:"colours"`
+			Colours  string `json:"colours"`
+			Design   string `json:"design"`
+			Contrast string `json:"contrast"`
 		} `json:"theme"`
 	}
-	if json.Unmarshal(frame, &doc) != nil || doc.Theme.Colours == "" {
-		return "ryoku"
+	if json.Unmarshal(frame, &doc) != nil {
+		return ""
 	}
-	return doc.Theme.Colours
+	return doc.Theme.Colours + ":" + doc.Theme.Design + ":" + doc.Theme.Contrast
 }
 
 // fontSig fingerprints the frame's UI and terminal font keys, so a change to

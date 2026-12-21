@@ -1,6 +1,7 @@
 # Changelog: ryoku/shell/
 
 ## Unreleased
+- Palette changes update window borders and tabs live when the compositor supports it.
 - **Dock icons for apps whose desktop id ends in `.desktop` launch and group
   again.** The dock stripped `.desktop` from every id before asking the desktop
   database, so an id like `ai.opencode.desktop` (from
