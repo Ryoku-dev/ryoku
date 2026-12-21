@@ -20,7 +20,7 @@ export const store: EditorStore = createProjectStore({
 
 // An older ryoku-hub cannot save safely, so the app opens read only and says why (R23)
 core.capabilities().then(({ readOnly }) => store.setReadOnly(readOnly && tr(readOnly)), () => undefined);
-listen<{ id: string }>("studio:editor:touched", ({ id }) => store.touched(id));
+listen<{ id: string; video: string }>("studio:editor:touched", ({ id, video }) => store.touched(id, video));
 
 // select must return the same value for the same state (a field, not a new object)
 export const useStore = <T>(select: (store: EditorStore) => T): T =>

@@ -23,6 +23,7 @@ export function Notices() {
   const error = useStore(s => s.error);
   const readOnly = useStore(s => s.readOnly);
   const videoFailed = useStore(s => s.videoFailed);
+  const dirty = useStore(s => s.dirty);
   const project = useStore(s => s.project);
   const id = useStore(s => s.id);
   const [comparing, setComparing] = useState(false);
@@ -59,7 +60,7 @@ export function Notices() {
     {!conflict && error && <div className="ed-notice" role="alert" data-error>
       <p>{error}</p>
       <div className="ed-notice-actions">
-        <Button size="compact" variant="outline" onClick={() => void store.flush().catch(fail)}>{tr("Try again")}</Button>
+        {dirty && <Button size="compact" variant="outline" onClick={() => void store.flush().catch(fail)}>{tr("Try again")}</Button>}
         <Button size="compact" variant="ghost-muted" onClick={() => store.dismiss()}>{tr("Dismiss")}</Button>
       </div>
     </div>}

@@ -66,6 +66,18 @@ test("pasted layers keep their links among themselves and skip pictures this des
   assert.notEqual(x.group, "gg");
 });
 
+test("a full design takes the copies that fit and says it is full; a paste that does not fit takes none", () => {
+  const p = design(Array.from({ length: 63 }, (_, i) => ({ id: `f${i}` })));
+  const copied = edits.duplicate(p, ["f0", "f1"]);
+  assert.equal(copied.ids.length, 1);
+  assert.equal(copied.full, true);
+  assert.equal(copied.project.layers.length, 64);
+  const pasted = edits.pasteLayers(p, [{ id: "x", kind: "shape" }, { id: "y", kind: "shape" }]);
+  assert.deepEqual([pasted.project, pasted.ids, pasted.full], [p, [], true]);
+  assert.equal(edits.pasteLayers(p, [{ id: "x", kind: "shape" }]).ids.length, 1);
+  assert.equal(edits.pasteLayers(p, "not layers").full, undefined);
+});
+
 test("ungroup dissolves the whole group, and order restacks within each plane", () => {
   const p = design([{ id: "a", group: "g" }, { id: "b", group: "g" }, { id: "c", plane: "art1" }, { id: "d" }]);
   assert.deepEqual(edits.ungroup(p, ["a"]).layers.map(l => l.group), ["", "", "", ""]);

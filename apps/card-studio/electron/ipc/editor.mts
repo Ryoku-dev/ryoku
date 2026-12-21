@@ -110,7 +110,8 @@ export function register(ctx: Context): void {
   on("worn", () => studio("worn"));
 
   // `studio video set` and `remove` touch project.json's time and leave its bytes, which core's
-  // watcher compares, so the open design's folder is followed here for that touch alone
+  // watcher compares, so the open design's folder is followed here for that touch alone. The
+  // video folder's mark (swapped whole by set, gone after remove) tells it from a save's touch
   let unfollow = () => {};
   on("follow", p => {
     unfollow();
@@ -118,8 +119,11 @@ export function register(ctx: Context): void {
     const file = join(projectsDir(), id, "project.json");
     let last = 0;
     let timer: NodeJS.Timeout | undefined;
-    const look = () => stat(file).then(info => {
-      if (last && info.mtimeMs !== last) ctx.send("studio:editor:touched", { id });
+    const look = () => stat(file).then(async info => {
+      if (last && info.mtimeMs !== last) {
+        const video = await stat(join(projectsDir(), id, "video")).then(dir => `${dir.ino}:${dir.ctimeMs}`, () => "");
+        ctx.send("studio:editor:touched", { id, video });
+      }
       last = info.mtimeMs;
     }, () => undefined);
     let watcher: ReturnType<typeof watch> | undefined;

@@ -29,8 +29,11 @@ export interface EditorStore extends ProjectStore {
   setReadOnly(reason: string | null): void;
   /** studio:project:changed for the open design: buffered while an own write runs (R20). */
   disk(event: ProjectChanged): void;
-  /** project.json was touched without new bytes, as `studio video set` does: read the video again. */
-  touched(id: string): void;
+  /** project.json was touched without new bytes, as `studio video set` does. `video` marks the
+   * video folder: a touch that leaves it alone, as every save does, reads nothing again. */
+  touched(id: string, video?: string): void;
+  /** change() for an answer asked of design `asked`: false, and nothing changes, once another is open. */
+  changeFor(asked: string, key: string, edit: (project: Project) => Project): boolean;
   refreshVideo(): Promise<void>;
   dismiss(): void; // the person closed the error notice
 }
@@ -41,7 +44,6 @@ const AUTOSAVE_MS = 800;
 const GONE_WORDS = "this project no longer exists";
 const CHANGED = () => tr("This design changed outside Card Studio. Choose which version to keep first.");
 const GONE = () => tr("This design was deleted outside Card Studio. Save it as a new design first.");
-const VIDEO = () => tr("The saved video could not be verified. Choose a replacement before sharing.");
 
 type Step = { project: Project; selection: readonly string[] };
 type Gesture = { stepped: boolean; ended: Promise<void>; end(): void };
@@ -82,6 +84,7 @@ export function createProjectStore(deps: StoreDeps): EditorStore {
   let video: Video | null = null;
   let videoFailed = false;
   let videoAsked = 0;
+  let videoMark: string | undefined;
   let timer: ReturnType<typeof setTimeout> | undefined;
   const listeners = new Set<() => void>();
   const outsiders = new Set<(revision: number) => void>();
@@ -211,6 +214,19 @@ export function createProjectStore(deps: StoreDeps): EditorStore {
     schedule();
   }
 
+  function change(key: string, edit: (current: Project) => Project) {
+    if (!project || readOnly) return;
+    const next = edit(project);
+    if (next === project) return;
+    const at = now();
+    if (gesture ? !gesture.stepped : !key || key !== lastKey || at - lastAt > COALESCE_MS) push();
+    if (gesture) gesture.stepped = true;
+    else lastKey = key;
+    lastAt = at;
+    set(released(next));
+    if (!gesture) schedule();
+  }
+
   function commit() {
     if (!gesture) return;
     gesture.end();
@@ -247,6 +263,7 @@ export function createProjectStore(deps: StoreDeps): EditorStore {
     error = null;
     video = null;
     videoFailed = false;
+    videoMark = undefined;
     set(saved);
     onDisk = revision;
     release();
@@ -272,7 +289,7 @@ export function createProjectStore(deps: StoreDeps): EditorStore {
     if (gone && !conflict?.gone) {
       raise({ md5: null, project: null, gone: true });
       heard();
-    } else if (failed && !gone) error = VIDEO();
+    }
     emit();
   }
 
@@ -315,18 +332,7 @@ export function createProjectStore(deps: StoreDeps): EditorStore {
       selection = ids.filter(has);
       emit();
     },
-    change(key, edit) {
-      if (!project || readOnly) return;
-      const next = edit(project);
-      if (next === project) return;
-      const at = now();
-      if (gesture ? !gesture.stepped : !key || key !== lastKey || at - lastAt > COALESCE_MS) push();
-      if (gesture) gesture.stepped = true;
-      else lastKey = key;
-      lastAt = at;
-      set(released(next));
-      if (!gesture) schedule();
-    },
+    change,
     begin() {
       commit();
       let end = () => {};
@@ -400,8 +406,15 @@ export function createProjectStore(deps: StoreDeps): EditorStore {
       if (writes > 0) held.push(event);
       else absorb(event);
     },
-    touched(changed) {
-      if (changed === id && !saving) void refreshVideo();
+    touched(changed, mark) {
+      if (changed !== id || mark !== undefined && mark === videoMark) return;
+      videoMark = mark;
+      void refreshVideo();
+    },
+    changeFor(asked, key, edit) {
+      if (asked !== id) return false;
+      change(key, edit);
+      return true;
     },
     refreshVideo,
     dismiss() {

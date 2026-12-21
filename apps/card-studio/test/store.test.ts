@@ -488,9 +488,44 @@ test("the video is read on open, after a touch and after an outside edit; a fail
   store.touched(ID);
   await settle();
   assert.equal(store.videoFailed, true);
-  assert.match(store.error!, /could not be verified/);
+  assert.equal(store.error, null, "a video that fails its check is no failed save: one notice says it");
   videos.set(ID, new Error(GONE));
   store.touched(ID);
   await settle();
   assert.equal(store.conflict!.gone, true, "a design gone under its video check is gone");
+});
+
+test("a touch that leaves the video folder alone, as every save does, reads no video", async t => {
+  clock(t);
+  const { store, videos } = await opened(design("start"));
+  await settle();
+  let reads = 0;
+  const get = videos.get.bind(videos);
+  videos.get = key => (reads++, get(key));
+  store.touched(ID, "11:100");
+  await settle();
+  store.touched(ID, "11:100");
+  store.touched(ID, "11:100");
+  await settle();
+  assert.equal(reads, 1, "the same mark again is a save's touch");
+  store.touched(ID, "12:200");
+  store.touched("fedcba987654", "13:300");
+  await settle();
+  assert.equal(reads, 2, "a new mark of the open design is a new video");
+});
+
+test("an answer asked of one design never lands in the next one opened", async t => {
+  clock(t);
+  const hub = fakeHub(design("first"));
+  const { store } = hub;
+  await store.open(ID);
+  assert.equal(store.changeFor(ID, "picture", rename("with picture")), true);
+  assert.equal(store.project!.name, "with picture");
+  await store.flush();
+  const other = hub.outside(design("second"), "fedcba987654");
+  assert.ok(other);
+  await store.open("fedcba987654");
+  assert.equal(store.changeFor(ID, "picture", rename("late picture")), false);
+  assert.equal(store.project!.name, "second");
+  assert.equal(store.canUndo, false);
 });

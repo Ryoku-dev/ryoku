@@ -161,8 +161,9 @@ export function homePlane(p: Project): PlaneName {
 
 // layers copied in this design or another, pasted a little aside. Pictures and QML stay with the
 // design they were added to, so those only paste where it has them
-export function pasteLayers(p: Project, specs: unknown): { project: Project; ids: string[] } {
-  if (!Array.isArray(specs) || full(p.layers.length + specs.length - 1)) return { project: p, ids: [] };
+export function pasteLayers(p: Project, specs: unknown): { project: Project; ids: string[]; full?: boolean } {
+  if (!Array.isArray(specs)) return { project: p, ids: [] };
+  if (full(p.layers.length + specs.length - 1)) return { project: p, ids: [], full: true };
   let work = p;
   const fresh: string[] = [];
   const groups: Record<string, string> = {};
