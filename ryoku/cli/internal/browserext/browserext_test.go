@@ -347,6 +347,35 @@ func TestFirefoxPolicyFileRyokuCreatedIsDeleted(t *testing.T) {
 	}
 }
 
+// A kill between the policy rename and the record must not leave a policy that
+// no removal ever takes back, so the entry is noted before the file is written.
+func TestInterruptedPolicyWriteStaysRecorded(t *testing.T) {
+	e := testEnv(t)
+	shipPackage(t, e, "1.1.0")
+	root := firefoxRoot(t, e)
+	dist := filepath.Join(root, "distribution")
+	write(t, dist, "not a directory")
+	dst := filepath.Join(dist, "policies.json")
+	b, _ := ByID("firefox")
+	if err := e.InstallSystem(b); err == nil {
+		t.Fatal("a policy that cannot be written must fail the install")
+	}
+	if got := e.RecordedBrowsers(); len(got) != 1 || got[0] != "firefox" {
+		t.Fatalf("record = %v, want the interrupted policy noted before the write", got)
+	}
+	// The killed child's rename landed after all; removal still knows it.
+	if err := os.Remove(dist); err != nil {
+		t.Fatal(err)
+	}
+	write(t, dst, `{"policies":{"ExtensionSettings":{"ryoku-theme@ryoku.arch":{"installation_mode":"normal_installed","install_url":"file:///usr/share/ryoku/browser/ryoku-theme.xpi"}}}}`)
+	if err := e.RemoveSystem(b); err != nil {
+		t.Fatal(err)
+	}
+	if e.policyHasEntry(dst) {
+		t.Fatal("the interrupted policy survived removal")
+	}
+}
+
 func TestPolicyTheAdminSetIsNeverRemoved(t *testing.T) {
 	e := testEnv(t)
 	shipPackage(t, e, "1.1.0")

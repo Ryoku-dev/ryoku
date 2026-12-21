@@ -1,6 +1,10 @@
 # Ryoku CLI Changelog
 
 ## Unreleased
+- **A system policy is always recorded.** `ryoku browser install` now notes the
+  policy entry before it writes the file, so an install killed in the middle
+  cannot leave an add-on that `ryoku browser remove` never takes back.
+
 - **One Ryoku browser extension.** `ryoku doctor` no longer puts the palette-only
   theme add-on in Zen. Oni Helper's signed add-on is the one Ryoku extension; a
   Zen that already carries the old entry is switched to it, and a Zen that never

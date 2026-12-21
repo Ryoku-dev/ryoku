@@ -446,6 +446,17 @@ func (e Env) InstallSystem(b Browser) error {
 			// place (an admin's) stays unrecorded.
 			continue
 		}
+		// A policy is noted before it lands: a kill between the rename and the
+		// record would otherwise leave a file removal never takes back. revert()
+		// ignores an entry whose file is missing, so a note for a write that
+		// never happened costs nothing.
+		if t.Kind == "policy" && !t.Theme {
+			rec.add(recordEntry{Browser: b.ID, Kind: "policy", Path: t.Path,
+				Created: !exists(t.Path), Pref: t.Pref && !policySignaturesOff(t.Path)})
+			if err := writeRecord(e.Sys(e.Record), rec); err != nil {
+				return err
+			}
+		}
 		if err := e.apply(b, t, &rec); err != nil {
 			return fmt.Errorf("add the %s extension at %s: %w", b.Name, t.Path, err)
 		}
