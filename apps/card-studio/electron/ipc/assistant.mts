@@ -68,22 +68,24 @@ export function rpc(payload: unknown): Promise<unknown> {
   });
 }
 
-// What oni-helper takes from the Studio: the triple, plain text messages, and the Card Studio
-// tools only in the one shape Ryoni accepts. No pictures ever leave from here.
+// What oni-helper takes from the Studio: the triple, plain text messages in its order (a system
+// one only first, the person's last, none empty), and the Card Studio tools only in the one shape
+// Ryoni accepts. No pictures ever leave from here.
 function chatRequest(value: unknown): Fields {
   const { harness, provider, model, messages, tools } = fields(value, "this message");
   if (!HARNESSES.includes(harness as string) || typeof provider !== "string" || !PROVIDER.test(provider)
     || typeof model !== "string" || !MODEL.test(model) || !Array.isArray(messages) || !messages.length || messages.length > 64) {
     throw new Error("Ryoni does not take this request.");
   }
-  const request: Fields = {
-    harness, provider, model,
-    messages: messages.map(item => {
-      const { role, content } = fields(item, "a message");
-      if (!["system", "user", "assistant"].includes(role as string) || typeof content !== "string") throw new Error("Ryoni does not take this message.");
-      return { role, content };
-    }),
-  };
+  const said = messages.map((item, index) => {
+    const { role, content } = fields(item, "a message");
+    if (!(role === "user" || role === "assistant" || (role === "system" && index === 0)) || typeof content !== "string" || !content.trim()) {
+      throw new Error("Ryoni does not take this message.");
+    }
+    return { role, content };
+  });
+  if (said.at(-1)!.role !== "user") throw new Error("Ryoni does not take this message.");
+  const request: Fields = { harness, provider, model, messages: said };
   if (tools !== undefined) {
     const { kind, project, scope, selected } = fields(tools, "the Card Studio tools");
     if (kind !== "card-studio" || typeof project !== "string" || !/^[0-9a-f]{12}$/.test(project)

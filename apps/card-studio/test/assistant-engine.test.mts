@@ -92,6 +92,9 @@ test("a request Ryoni would refuse never starts the engine", () => {
   refused({ messages: [] });
   refused({ messages: Array(65).fill({ role: "user", content: "x" }) });
   refused({ messages: [{ role: "tool", content: "x" }] });
+  refused({ messages: [{ role: "user", content: "x" }, { role: "system", content: "rules" }, { role: "user", content: "x" }] });
+  refused({ messages: [{ role: "system", content: "rules" }, { role: "assistant", content: "x" }] });
+  refused({ messages: [{ role: "system", content: "rules" }, { role: "user", content: "  " }] });
   refused({ messages: [{ role: "user", content: [{ type: "image_url", image_url: { url: "data:image/png;base64,x" } }] }] });
   refused({ tools: { kind: "card-studio", project: ID, scope: "card" } });
   refused({ tools: { kind: "card-studio", project: "../etc", scope: "card", selected: [] } });
