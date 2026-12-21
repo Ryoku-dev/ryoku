@@ -205,3 +205,17 @@ test("Card Studio speaks the desktop's language and follows a change with no res
   child.kill("SIGTERM");
   assert.equal(await Promise.race([exited, sleep(15_000, "still running", { ref: false })]), 0);
 });
+
+test("a shot speaks the language and catalogue it is handed", { timeout: 120_000 }, async t => {
+  const { box } = await boxed(t);
+  // a language only this catalogue has, so the installed /usr/share/ryoku/i18n cannot answer for it
+  const catalogue = join(box.root, "i18n");
+  await mkdir(catalogue);
+  await writeFile(join(catalogue, "langs.json"), JSON.stringify({ languages: [{ code: "xx", name: "Test", native: "Test" }] }));
+  // shot.mjs boxes itself again in here, as it does when run from a terminal
+  const out = join(box.root, "shell.png");
+  const { code, stdout, stderr } = await box.run(process.execPath, [join(app, "scripts/shot.mjs"), "#/", out, "--size", "960x600"],
+    { env: { LANG: "xx_XX.UTF-8", RYOKU_I18N_DIR: catalogue } });
+  assert.equal(code, 0, stderr);
+  assert.equal(JSON.parse(stdout.trim().split("\n").at(-1)).lang, "xx");
+});

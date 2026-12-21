@@ -6,6 +6,9 @@
 // Under node this starts Electron on itself in a sandbox (scripts/sandbox.mjs): SwiftShader on the
 // headless platform, or with --gpu the box's own weston, where it fails unless WebGL2 runs on the
 // GPU. --swiftshader, the default, is still accepted. Under Electron it does the work.
+// The words are main's, as in the app: a box has no shell.json, so LANG (the caller's) picks the
+// language, and RYOKU_I18N_DIR passes into the box to name a catalogue. Pin LANG for a golden that
+// shows words; the line printed at the end names the language the page spoke.
 import { writeFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -30,7 +33,8 @@ if (!process.versions.electron) {
   const switches = ["--force-device-scale-factor=1"];
   if (!gpu) switches.push(`--ozone-override-screen-size=${Math.max(width, 1920)},${Math.max(height, 1080) + 100}`);
   const job = JSON.stringify({ route, out: resolve(out), width, height, gpu });
-  const child = box.spawn(electron, [...switches, fileURLToPath(import.meta.url)], { stdio: "inherit", env: { CARD_STUDIO_SHOT: job } });
+  const child = box.spawn(electron, [...switches, fileURLToPath(import.meta.url)],
+    { stdio: "inherit", env: { CARD_STUDIO_SHOT: job, RYOKU_I18N_DIR: process.env.RYOKU_I18N_DIR } });
   const code = await new Promise(done => child.once("error", () => done(1)).once("exit", done));
   await box.close();
   process.exit(code ?? 1);
@@ -43,6 +47,7 @@ if (!process.versions.electron) {
   const { createContext } = await import(new URL("ipc/context.mjs", built).href);
   const { registerAll } = await import(new URL("ipc/index.mjs", built).href);
   const { registerTheme } = await import(new URL("theme.mjs", built).href);
+  const { registerWords } = await import(new URL("i18n.mjs", built).href);
   const finish = code => app.exit(code);
   registerScheme();
   app.on("window-all-closed", () => undefined);
@@ -52,6 +57,7 @@ if (!process.versions.electron) {
     const ctx = createContext(() => win);
     registerAll(ctx);
     registerTheme(ctx);
+    registerWords(ctx);
     ctx.handle("studio:app:ready", () => ({ section: "", project: null }));
     ctx.handle("studio:app:quit-ready", () => undefined);
     win = openWindow({ route: job.route, hidden: true, width: job.width, height: job.height });
@@ -61,7 +67,7 @@ if (!process.versions.electron) {
       seen = await win.webContents.executeJavaScript(`({
         ready: !!window.__harnessReady && !document.querySelector('[aria-busy="true"]') &&
           document.getAnimations().every(animation => animation.playState !== "running"),
-        error: window.__harnessError ?? null, info: window.__harnessInfo ?? null,
+        error: window.__harnessError ?? null, info: window.__harnessInfo ?? null, lang: document.documentElement.lang,
       })`).catch(() => null);
       if (seen?.ready || seen?.error) break;
       await new Promise(done => setTimeout(done, 100));
@@ -83,7 +89,7 @@ if (!process.versions.electron) {
     }
     const image = await win.webContents.capturePage(undefined, { stayHidden: true });
     writeFileSync(job.out, image.toPNG());
-    console.log(JSON.stringify({ out: job.out, size: image.getSize(), webgl, renderer, info: seen.info }));
+    console.log(JSON.stringify({ out: job.out, size: image.getSize(), webgl, renderer, lang: seen.lang, info: seen.info }));
     finish(0);
   }).catch(error => {
     console.error(`shot: ${error?.stack ?? error}`);
