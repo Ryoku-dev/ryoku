@@ -555,8 +555,12 @@ test("Exact preview shows the saved revision as Ryoku draws it and leaves no fil
   bus.open(`design/${id}`);
   await until(async () => (await view.evaluate(NAME)) === "Exact", "the design");
   assert.equal(await view.evaluate(`document.querySelector(".ed-exact")`), null, "nothing is drawn until asked");
+  // an edit not yet saved: Exact preview saves it first and draws that revision
+  const before = await hub("load", id, "--with-base");
+  await view.click(button("Add text"));
   await view.click(button("Exact preview"));
-  const { md5 } = await hub("load", id, "--with-base");
+  const { md5 } = await until(async () => { const now = await hub("load", id, "--with-base"); return now.md5 !== before.md5 && now; }, "the edit saved");
+  assert.ok((await hub("load", id)).layers.some(l => l.kind === "text"));
   const shown = await until(() => view.evaluate(`(() => {
     const img = document.querySelector(".ed-exact img");
     return img?.complete && img.naturalWidth > 0 && { width: img.naturalWidth, caption: document.querySelector(".ed-exact figcaption").textContent };
