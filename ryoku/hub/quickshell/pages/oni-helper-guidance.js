@@ -28,6 +28,17 @@ function browserStep(browser, state, tr) {
         : tr("Turn on Developer mode, choose Load unpacked and select the copied folder.");
 }
 
+// The uninstaller and the hub verb both end their line with the terminal command.
+// Where the page shows the control that runs that very command, the sentence is the
+// step twice, so the owner gets the line without it. The tool's own output keeps it.
+function plainNote(line) {
+    return String(line || "")
+        .replace(/\s*Run ryoku browser remove [a-z-]+ to take it back\./g, "")
+        .replace(/,?\s*or run ryoku browser remove [a-z-]+\./gi, ".")
+        .replace(/\.\.+/g, ".")
+        .trim();
+}
+
 // The uninstaller's own line names files and Python. The owner gets what failed
 // and the one control that finishes it; the tool line goes to the log.
 function removalNote(tr) {

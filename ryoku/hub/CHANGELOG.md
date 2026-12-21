@@ -6,6 +6,11 @@
   Quickshell "classic" window and its rail button are gone. If Electron cannot
   start or has no WebGL2, the Quickshell Studio opens the same section;
   `RYOKU_CARD_STUDIO=qml` or `ryoku-shell studio use qml` keeps it for good.
+- **A leftover is shown one next step.** The helper ends its browser line with the
+  terminal command, and the page put that sentence straight above the control that
+  runs it. The shown note drops the command now; the tool's own output keeps it for
+  anyone reading it in a terminal.
+
 - **A policy Ryoku did not write is a line, not a button.** The removal dialog built
   its rows from the uninstaller's note and asked for a password for any Ryoku-id
   entry, including one the record has nothing for. The revert leaves such a file byte

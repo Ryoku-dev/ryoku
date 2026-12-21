@@ -118,7 +118,8 @@ Item {
             }
             if (data && Array.isArray(data.browsers)) {
                 root.browsers = data.browsers;
-                root.notice = data.message || "";
+                // Each row already carries the control the sentence ends with.
+                root.notice = Guidance.plainNote(data.message || "");
             }
             if (next) {
                 root.job = "";

@@ -159,3 +159,25 @@ test('the danger control runs the uninstaller once per dialog', () => {
     assert.equal(guidance.removalLabel({ left: ['firefox'], error: '' }, text => text), 'Remove Ryoni anyway');
     assert.equal(guidance.removalLabel({ left: [], error: 'failed' }, text => text), 'Remove Ryoni anyway');
 });
+
+// The uninstaller and the hub verb both end their line with the terminal command.
+// Where the page shows the control that does the same thing, that is one step twice.
+test('a leftover is shown one next step, not a sentence and a command', () => {
+    const held = 'Firefox still holds the Ryoku extension that Ryoku\'s system setup added. '
+        + 'Run ryoku browser remove firefox to take it back.';
+    assert.equal(guidance.plainNote(held),
+        'Firefox still holds the Ryoku extension that Ryoku\'s system setup added.');
+    const refused = 'Zen is still connected to Oni. Press Disconnect again and allow the '
+        + 'administrator prompt, or run ryoku browser remove zen.';
+    assert.equal(guidance.plainNote(refused),
+        'Zen is still connected to Oni. Press Disconnect again and allow the administrator prompt.');
+    // Anything else the helper says is left as it is, and the tool line keeps its
+    // command for whoever reads it in a terminal.
+    assert.equal(guidance.plainNote('Restart Zen to load Ryoku.'), 'Restart Zen to load Ryoku.');
+    assert.equal(guidance.plainNote(''), '');
+    assert.match(held, /ryoku browser remove firefox/);
+    const page = readFileSync(new URL('./OniHelper.qml', import.meta.url), 'utf8');
+    assert.match(page, /Guidance\.plainNote\(data\.message/, "the row shows the tool's command");
+    const dialog = readFileSync(new URL('./RyokuApps.qml', import.meta.url), 'utf8');
+    assert.doesNotMatch(dialog, /ryoku browser remove/, "the removal dialog repeats a command");
+});
