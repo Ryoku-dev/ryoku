@@ -3,6 +3,7 @@
 // 1050 px, or for a video card, one side pane holds Add, Layers and Edit (R10, G3, G27).
 import { XIcon } from "@phosphor-icons/react";
 import { useEffect, useRef, useState } from "react";
+import { AssistantPanel, setAssistantOpen, useAssistantOpen } from "../assistant/index.tsx";
 import { tr } from "../shared/i18n.ts";
 import { store, useStore } from "../store/index.ts";
 import { Button } from "../ui/button";
@@ -65,6 +66,8 @@ export function Workspace() {
   const previewing = useSession(s => s.previewing);
   const tab = useSession(s => s.tab);
   const compact = width < COMPACT || video;
+  // below 1050 px the chat is the side pane's AI tab while it is open (R29); a video card has no tabs
+  const ai = compact && !video && useAssistantOpen();
 
   useEffect(() => {
     const observer = new ResizeObserver(([entry]) => setWidth(entry.contentRect.width));
@@ -82,20 +85,24 @@ export function Workspace() {
     update({ ...DEFAULTS, tab: keep });
   }, [id]);
   // choosing a layer in the compact pane shows its controls (G3)
-  useEffect(() => { if (compact && selected && !session().previewing) update({ tab: "edit" }); }, [compact, selected]);
+  useEffect(() => { if (compact && selected && !session().previewing && !ai) update({ tab: "edit" }); }, [compact, selected]);
   useEffect(() => { if (!compact && tab === "edit") update({ tab: "layers" }); }, [compact, tab]);
 
   const side = previewing ? 0 : compact ? Math.min(322, width * .39) : Math.max(276, Math.min(330, width * .23));
-  const tabs: [Tab, string][] = [["add", tr("Add")], ["layers", tr("Layers")], ...(compact ? [["edit", tr("Edit")] as [Tab, string]] : [])];
+  const tabs: [Tab, string][] = [["add", tr("Add")], ["layers", tr("Layers")], ...(compact ? [["edit", tr("Edit")] as [Tab, string]] : []), ...(ai ? [["ai", tr("AI")] as [Tab, string]] : [])];
+  const shownTab: Tab = ai ? "ai" : tab === "ai" ? "layers" : tab;
+  // leaving the AI tab closes the chat, so the rail button and the pane agree
+  const pick = (next: Tab) => { if (ai && next !== "ai") setAssistantOpen(false); update({ tab: next }); };
   return <div ref={root} className="ed-workspace" data-compact={compact || undefined} data-previewing={previewing || undefined}>
     <TopBar width={width} compact={compact} />
     <div className="ed-columns" style={{ ["--side" as string]: `${side}px` }}>
       {!previewing && <aside className="ed-pane" aria-label={tr("Left side")}>
         {video ? <VideoPane /> : <>
-          <Segmented<Tab> label={tr("Left side")} value={tab} options={tabs} onChange={next => update({ tab: next })} />
-          {tab === "add" && <AddPane />}
-          {tab === "layers" && <LayersPane />}
-          {tab === "edit" && <div className="ed-pane-body"><Inspector /></div>}
+          <Segmented<Tab> label={tr("Left side")} value={shownTab} options={tabs} onChange={pick} />
+          {shownTab === "add" && <AddPane />}
+          {shownTab === "layers" && <LayersPane />}
+          {shownTab === "edit" && <div className="ed-pane-body"><Inspector /></div>}
+          {shownTab === "ai" && <AssistantPanel store={store} />}
         </>}
       </aside>}
       <div className="ed-centre">
