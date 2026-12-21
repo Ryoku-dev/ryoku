@@ -192,6 +192,42 @@ class CatalogueExtractionTest(unittest.TestCase):
         self.assertEqual(args, ["sync", "--engine", "llm"])
 
 
+class CardStudioExtractionTest(unittest.TestCase):
+    def test_tr_calls_in_the_apps_typescript_are_catalogued(self):
+        with tempfile.TemporaryDirectory() as app:
+            def put(rel, text):
+                path = os.path.join(app, rel)
+                os.makedirs(os.path.dirname(path), exist_ok=True)
+                with open(path, "w", encoding="utf-8") as fh:
+                    fh.write(text)
+            put("src/sections/a.tsx", r"""<Button title={tr("Save")}>{tr('It\'s saved')}</Button>
+toast(tr("Ready in %1 minutes", n)); words.tr("Member call");
+tr(
+  "Across lines",
+  n);
+tr("Say \"hi\"\nthen \u00e9 \x41 \u{1F600} \uD83D\uDE00");
+attr("Not a word"); ctr("Nor this"); $tr("Nor that"); tr(`Template`);
+""")
+            put("electron/gates.mts", 'reason: tr("Update Ryoku to edit designs here.")\n')
+            put("src/vendor/lib/x.ts", 'tr("Vendored")\n')
+            put("src/shell/shell.test.tsx", 'tr("In a test")\n')
+            put("src/test/helper.ts", 'tr("In a test folder")\n')
+            put("src/legacy.js", 'tr("Plain JavaScript")\n')
+            put("test/app.test.ts", 'tr("Outside src")\n')
+            keys = set()
+            sync._scan_app(keys, app)
+        self.assertEqual(keys, {"Save", "It's saved", "Ready in %1 minutes", "Member call", "Across lines",
+                                'Say "hi"\nthen \u00e9 A \U0001F600 \U0001F600',
+                                "Update Ryoku to edit designs here."})
+
+    def test_card_studio_words_reach_the_catalogue(self):
+        keys = sync.extract_keys()
+        for s in ("Update Ryoku to edit designs here.",
+                  "This design changed outside Card Studio. Choose which version to keep first.",
+                  "There is no design %1."):
+            self.assertIn(s, keys)
+
+
 class ShortcutCatalogueExtractionTest(unittest.TestCase):
     def test_bind_row_copy_is_catalogued(self):
         row = '{ID: "shell.launcher", Category: "Shell", Label: "App launcher", Hint: "Open apps", Chord: "SUPER + Space"}'

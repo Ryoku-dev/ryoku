@@ -118,11 +118,19 @@ GO_ROOTS = [os.path.join(REPO, p) for p in
              "ryoku/apps/ryostore/backend", "ryoku/oni/app")]
 SH_ROOTS = [os.path.join(REPO, p) for p in
             ("installation/backend", "ryoku-shell-installer")]
+# Card Studio, the Electron app: tr("...") in its TypeScript, the main process's included
+APP_ROOT = os.path.join(REPO, "apps", "card-studio")
 
 # QML/JS: the shared I18n lookup, catalogue translation bridges, the Lithic
 # library's lookup, the installer's T.tr and Qt's qsTr marker. Quickshell has
 # no qsTr loader, but matching it still keeps a stray marker in the catalog.
 TR_CALL = re.compile(r"""(?:I18n\.tr|Translation\.tr|Lithic\.tr|(?<![\w.])T\.tr|qsTr)\(\s*(["'])((?:\\.|(?!\1).)*)\1""")
+# Card Studio's TypeScript: tr("...") or tr('...'), a bare call or a member of a module
+# (i18n.tr), never the end of a longer name (attr, ctr)
+APP_CALL = re.compile(r"""(?<![\w$])tr\(\s*(["'])((?:\\[\s\S]|(?!\1)[^\\\n])*)\1""")
+JS_ESCAPE = re.compile(r"\\(u\{[0-9a-fA-F]+\}|u[0-9a-fA-F]{4}|x[0-9a-fA-F]{2}|\r\n|[\s\S])")
+JS_ESCAPES = {"n": "\n", "t": "\t", "r": "\r", "b": "\b", "f": "\f", "v": "\v", "0": "\0",
+              "\n": "", "\r": "", "\r\n": ""}
 # Go: i18n.T("..."), i18n.Tf("...", a, b) and the bare T/Tf a program dot-imports.
 GO_CALL = re.compile(r'\b(?:i18n\.)?Tf?\(\s*"((?:\\.|[^"\\])*)"')
 # shell: the installer's own helpers. log/die take the message as their first
@@ -245,6 +253,36 @@ def _scan_qml(keys, root_dir, include_model_fields=False):
                 for body in QML_MODEL_FIELD.findall(text):
                     s = _unescape(body).strip()
                     if s and not _noise(s) and not _brand(s):
+                        keys.add(s)
+
+
+def _js_unescape(lit):
+    """A JavaScript string literal's body as the string it makes: \\' and \\x41 and \\u{1F600}
+    are not JSON, so _unescape would hand them back as written."""
+    def one(m):
+        e = m.group(1)
+        if len(e) > 1 and e[0] in "ux":
+            return chr(int(e.strip("u{}x"), 16))
+        return JS_ESCAPES.get(e, e)
+    # \\uD83D\\uDE00 arrives as two halves; joining them makes the one character
+    return JS_ESCAPE.sub(one, lit).encode("utf-16", "surrogatepass").decode("utf-16")
+
+
+def _scan_app(keys, app_root):
+    """tr("...") in Card Studio's src and electron. Tests are not shipped copy and src/vendor is
+    other people's code."""
+    for sub in ("src", "electron"):
+        for root, dirs, files in os.walk(os.path.join(app_root, sub)):
+            dirs[:] = [d for d in dirs if d not in ("test", "tests", "__tests__")
+                       and os.path.join(root, d) != os.path.join(app_root, "src", "vendor")]
+            for f in files:
+                if not f.endswith((".ts", ".tsx", ".mts")) or re.search(r"\.(test|spec)\.", f):
+                    continue
+                with open(os.path.join(root, f), encoding="utf-8") as fh:
+                    text = fh.read()
+                for _, body in APP_CALL.findall(text):
+                    s = _js_unescape(body).strip()
+                    if s:
                         keys.add(s)
 
 
@@ -378,6 +416,7 @@ def extract_keys(store_root=None):
     _scan_hub_data(keys, HUB_ROOT)
     _scan_command_catalogue(keys, KIT_COMMANDS_ROOT)
     _scan_launcher_actions(keys, LAUNCHER_ACTIONS)
+    _scan_app(keys, APP_ROOT)
     pages = os.path.join(HUB_ROOT, "pages")
     if os.path.isdir(pages):
         for f in os.listdir(pages):
