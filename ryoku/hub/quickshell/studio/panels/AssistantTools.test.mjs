@@ -40,6 +40,19 @@ test("picker filters disabled runtimes, roles and invalid identifiers, preservin
     assert.ok(choices[0].preferred);
     assert.equal(tools.choices({harnesses:[{...h,id:"ryoni",models:[]}]},[])[0].key, "ryoni/ember/ember");
 });
+test("Claude Code and Codex rows come only when Ryoni's oni-helper names them, signed in", () => {
+    const h = {installed:true, enabled:true, models:[{provider:"anthropic", id:"opus"}]};
+    const harnesses = [{...h,id:"claude"}, {...h,id:"codex",models:[{provider:"openai", id:"gpt"}]}, {...h,id:"opencode"}];
+    const keys = status => Array.from(tools.choices(status, []), m => m.key);
+    assert.deepEqual(keys({harnesses}), [], "an older Ryoni takes only its three runtimes");
+    const oniHelper = {harnesses:["ryoni","pi","omp","claude","codex"], tools:["card-studio"]};
+    assert.deepEqual(keys({harnesses, oniHelper}), ["claude/anthropic/opus", "codex/openai/gpt"]);
+    assert.deepEqual(keys({harnesses, oniHelper:{harnesses:["claude"]}}), ["claude/anthropic/opus"]);
+    assert.deepEqual(keys({harnesses:[{...harnesses[0],signedIn:false}, harnesses[1]], oniHelper}), ["codex/openai/gpt"]);
+    assert.deepEqual(keys({harnesses:[{...harnesses[0],id:"opencode"}], oniHelper:{harnesses:["opencode"]}}), [], "a runtime the Studio cannot name");
+    assert.equal(tools.choices({harnesses, oniHelper}, [])[0].label, "opus · anthropic · Claude Code");
+    assert.equal(tools.choices({harnesses, oniHelper}, [])[1].label, "gpt · openai · Codex");
+});
 test("context shares editable geometry, never filenames, text, image/program data or hidden project fields", () => {
     const guide = tools.skill(schema, data, [layer.id], library, "drift", "selection");
     assert.ok(guide.includes("tidepool") && guide.includes("dragon") && guide.includes("l1234"));

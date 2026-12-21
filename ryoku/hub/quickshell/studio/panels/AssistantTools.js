@@ -1,11 +1,16 @@
 .pragma library
 
-// Ryoni's selection assistant accepts these three runtimes over stdin. A model
-// key includes its provider and runtime so refresh cannot silently switch one.
+const RUNTIMES = {ryoni: "Ryoni", pi: "Pi", omp: "OMP", claude: "Claude Code", codex: "Codex"};
+
+// Ryoni's selection assistant takes the runtimes its harnesses answer names in
+// oniHelper, and an older Ryoni without it these three. A model key includes its
+// provider and runtime so refresh cannot silently switch one.
 function choices(status, omp) {
     const choices = [];
+    const taken = Array.isArray(status.oniHelper?.harnesses) ? status.oniHelper.harnesses : ["ryoni", "pi", "omp"];
     for (const h of status.harnesses || []) {
-        if (!["ryoni", "pi", "omp"].includes(h.id) || !h.enabled || !h.installed || h.problem || (h.id === "pi" && h.signedIn === false))
+        if (!RUNTIMES[h.id] || !taken.includes(h.id) || !h.enabled || !h.installed || h.problem
+            || (["pi", "claude", "codex"].includes(h.id) && h.signedIn === false))
             continue;
         const rows = h.id === "omp" ? omp : (h.models || []).slice();
         if (h.id === "ryoni" && !rows.some(m => m.provider === "ember" && m.id === "ember"))
@@ -13,7 +18,7 @@ function choices(status, omp) {
         for (const m of rows || []) {
             if (m.role || !/^[\w][\w.-]{0,127}$/.test(m.provider || "") || !/^[\w][\w.\-:@/+\[\]]{0,255}$/.test(m.id || ""))
                 continue;
-            const runtime = h.id === "ryoni" ? "Ryoni" : h.id === "pi" ? "Pi" : "OMP";
+            const runtime = RUNTIMES[h.id];
             choices.push({
                 harness: h.id, provider: m.provider, model: m.id, key: [h.id, m.provider, m.id].join("/"),
                 label: (m.name || m.id) + " · " + m.provider + " · " + runtime,
