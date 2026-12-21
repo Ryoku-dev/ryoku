@@ -58,7 +58,7 @@ source "$work/step.sh"
 # shellcheck disable=SC2329
 say() { echo "$*"; }
 # shellcheck disable=SC2329
-piece() { :; }
+piece() { echo "$*" >>"$HOME/pieces.log"; }
 # shellcheck disable=SC2329
 piece_end() { :; }
 # shellcheck disable=SC2329
@@ -97,6 +97,13 @@ for tool in go node npm; do
   grep -q "needs $tool" "$work/out"
   rm "$HOME/no-$tool"
 done
+# A machine with none of the three never builds it, so it hears nothing
+touch "$HOME/no-go" "$HOME/no-node" "$HOME/no-npm"
+: >"$HOME/notes.log"
+rm -f "$HOME/pieces.log"
+deploy_card_studio >"$work/out" 2>"$work/log"
+[[ ! -s $work/out && ! -s $work/log && ! -s $HOME/notes.log && ! -e $HOME/pieces.log && ! -e $HOME/npm.log ]]
+rm "$HOME/no-go" "$HOME/no-node" "$HOME/no-npm"
 touch "$HOME/fail"
 deploy_card_studio 2>"$work/log"
 grep -qi warning "$work/log"
@@ -106,7 +113,7 @@ failed_at=$(<"$failed")
 rm "$HOME/fail" "$HOME/npm.log"
 touch "$HOME/hang-ci"
 : >"$HOME/notes.log"
-deploy_card_studio 2>"$work/log"
+deploy_card_studio >"$work/out" 2>"$work/log"
 [[ ! -e $HOME/npm.log ]] && grep -q "failed to build" "$HOME/notes.log"
 [[ $(<"$failed") == "$failed_at" ]]
 # After a day it tries again, and the timeout bounds a hung npm

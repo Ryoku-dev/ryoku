@@ -1139,8 +1139,10 @@ deploy_card_studio() {
   local failed="$state_dir/card-studio.failed" limit="${RYOKU_CARD_STUDIO_TIMEOUT:-900}" lacking="" tool ftree fwhen rc
   [[ -f $app/package.json ]] || return 0
 
-  piece app-card-studio "Card Studio"
   for tool in node npm go; do command -v "$tool" >/dev/null || lacking+=" $tool"; done
+  # A machine with none of the three never builds it, so it hears nothing.
+  [[ $lacking != " node npm go" ]] || return 0
+  piece app-card-studio "Card Studio"
   if [[ -n $lacking ]]; then
     say "Card Studio skipped: needs${lacking} on PATH; the QML Studio stays"
     piece_note "Card Studio skipped: needs${lacking}"
