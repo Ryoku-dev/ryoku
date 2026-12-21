@@ -126,7 +126,8 @@ This example takes 0:32 through 0:47. Pick 5–60 seconds within the track.
 Use `studio music cancel ID REVISION` to discard an unused preview or
 `studio music remove ID` to clear a saved clip. A local duplicate keeps
 its own copy. Only the original signed Free canvas PNG or GIF carries
-the audio to Binder. Test playback on a separate profile before delivery.
+the audio to Binder. Ask the owner to test playback on a separate profile
+before delivery.
 
 ## Local checks for the owner
 
