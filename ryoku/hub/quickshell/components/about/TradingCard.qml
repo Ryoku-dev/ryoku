@@ -1151,7 +1151,7 @@ Item {
     // opens as a card (Singletons/CardCode.qml, backend/cardcode.go). Where they stand,
     // the card keeps clear. The window above stays where the code reads an own picture
     Repeater {
-        model: !card.sharedPrint && !card.sticker && card.code ? card.code.ys.length : 0
+        model: !card.sharedPrint && !card.sticker && !card.omitExportSticker && card.code ? card.code.ys.length : 0
         delegate: Item {
             id: ruler
             required property int index

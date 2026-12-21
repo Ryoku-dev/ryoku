@@ -200,13 +200,16 @@ Scope {
             property int count: 1
             property int tries: 0
             property size size: Qt.size(630, 880)
-            interval: looper.tries > 0 ? 50 : (looper.frame === 0 ? 60 : 0)
+            // each frame settles a moment: faces own images and animations lag the clock
+            interval: looper.tries > 0 ? 50 : 60
 
             function begin() {
                 var s = root.job.plane ? Studio.bakedSize(root.job.plane, true) : null;
                 looper.size = s ? Qt.size(s.width, s.height) : Qt.size(630, 880);
                 looper.count = Studio.framesFor(project.data.loop);
+                // the whole front is drawn bare: no sticker, no pin or seal, no code rulers
                 stage.cardItem.omitExportSticker = true;
+                stage.cardItem.sealed = false;
                 looper.frame = 0;
                 looper.pose();
             }
@@ -238,7 +241,7 @@ Scope {
                     if (++looper.frame < looper.count)
                         looper.pose();
                     else
-                        root.answer({ frames: looper.count, width: looper.size.width, height: looper.size.height, loop: project.data.loop, problems: stage.problems });
+                        root.answer({ frames: looper.count, width: looper.size.width, height: looper.size.height, loop: looper.count / Studio.FPS, problems: stage.problems });
                 }, looper.size);
                 if (!grabbed)
                     root.fail("the card could not be drawn");
