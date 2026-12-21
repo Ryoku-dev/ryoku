@@ -1,6 +1,11 @@
 # Ryoku CLI Changelog
 
 ## Unreleased
+- **`ryoku doctor` records the Zen policy it migrates.** Switching an old palette
+  entry to the Oni add-on left a policy no removal knew about, so
+  `ryoku browser remove zen` could not take it back. The note now lands in the
+  same record the root verb writes, before the policy is rewritten.
+
 - **Admin prompts name the packaged host.** `pkexec` resolved a bare
   `ryoku-host` through the caller's PATH, which any account can fill with
   `~/.local/bin/ryoku-host`. Every prompt now names `/usr/bin/ryoku-host`, the

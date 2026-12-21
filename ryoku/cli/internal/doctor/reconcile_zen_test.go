@@ -92,6 +92,11 @@ func TestReconcileZen(t *testing.T) {
 // A Zen that already carries the retired desktop palette entry is switched to the
 // packaged Oni add-on; the administrator's other entries keep their place.
 func TestReconcileZenMigratesLegacyPolicy(t *testing.T) {
+	// The note it records is checked by TestReconcileZenRecordsTheMigratedPolicy;
+	// here the root record stays out of the way.
+	previous := recordOniPolicy
+	recordOniPolicy = func(string, string) error { return nil }
+	t.Cleanup(func() { recordOniPolicy = previous })
 	xpi := filepath.Join(t.TempDir(), "ryoku-1.4.0.xpi")
 	root := t.TempDir()
 	if err := os.WriteFile(filepath.Join(root, "application.ini"), nil, 0o644); err != nil {
@@ -139,6 +144,92 @@ func TestReconcileZenMigratesLegacyPolicy(t *testing.T) {
 	}
 	if r := reconcileZenInto([]string{root}, false, xpi); r.status != recOK {
 		t.Fatalf("second apply: status %v, want ok (idempotent)", r.status)
+	}
+}
+
+// The entry doctor migrated into a Zen the distribution owns is noted in the
+// record `ryoku browser remove zen` reads, so removal takes it back.
+func TestReconcileZenRecordsTheMigratedPolicy(t *testing.T) {
+	root := t.TempDir()
+	if err := os.WriteFile(filepath.Join(root, "application.ini"), nil, 0o644); err != nil {
+		t.Fatal(err)
+	}
+	dst := filepath.Join(root, "distribution", "policies.json")
+	if err := os.MkdirAll(filepath.Dir(dst), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	legacy := `{"policies":{"ExtensionSettings":{"` + browserext.FirefoxExtID +
+		`":{"installation_mode":"normal_installed","install_url":"file:///usr/share/ryoku/browser/ryoku-theme.xpi"}}}}`
+	if err := os.WriteFile(dst, []byte(legacy), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	var notes []string
+	previous := recordOniPolicy
+	recordOniPolicy = func(browser, path string) error { notes = append(notes, browser+" "+path); return nil }
+	t.Cleanup(func() { recordOniPolicy = previous })
+
+	// A read-only pass reports the migration and records nothing.
+	if r := reconcileZenInto([]string{root}, true, "ryoku.xpi"); r.status != recWouldFix {
+		t.Fatalf("check-only: status %v, want todo", r.status)
+	}
+	if len(notes) != 0 {
+		t.Fatalf("a read-only pass recorded %v", notes)
+	}
+	// Without a packaged add-on doctor applies its own keys but migrates nothing,
+	// so there is no entry of ours to note.
+	if r := reconcileZenInto([]string{root}, false, ""); r.status != recFixed {
+		t.Fatalf("no package: status %v, want fixed", r.status)
+	}
+	if len(notes) != 0 {
+		t.Fatalf("a Zen left alone was recorded %v", notes)
+	}
+	xpi := filepath.Join(t.TempDir(), "ryoku-1.4.0.xpi")
+	if r := reconcileZenInto([]string{root}, false, xpi); r.status != recFixed {
+		t.Fatalf("apply: status %v, want fixed", r.status)
+	}
+	if len(notes) != 1 || notes[0] != "zen "+dst {
+		t.Fatalf("record calls = %v, want the one migrated policy", notes)
+	}
+	// A second run has nothing to migrate and writes the record no further.
+	if r := reconcileZenInto([]string{root}, false, xpi); r.status != recOK {
+		t.Fatalf("second apply: status %v, want ok", r.status)
+	}
+	if len(notes) != 1 {
+		t.Fatalf("record calls after a settled Zen = %v", notes)
+	}
+}
+
+// The real note names the packaged path and the browser the verb removes, in the
+// shape ryoku-host reads, and it lands in the record before the policy is asked
+// to change.
+func TestRecordOniRecordNotesTheSystemPolicy(t *testing.T) {
+	previous := browserRoot
+	browserRoot = t.TempDir()
+	t.Cleanup(func() { browserRoot = previous })
+	record := filepath.Join(browserRoot, browserext.OniRecord)
+	if err := os.MkdirAll(filepath.Dir(record), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	const dst = "/usr/lib/zen-browser-bin/distribution/policies.json"
+	for range 2 {
+		if err := recordOniRecord("zen", dst); err != nil {
+			t.Fatal(err)
+		}
+	}
+	body, err := os.ReadFile(record)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var doc struct {
+		Entries []struct {
+			Browser, Kind, Path string
+		}
+	}
+	if err := json.Unmarshal(body, &doc); err != nil {
+		t.Fatalf("record is not the shape ryoku-host reads: %v", err)
+	}
+	if len(doc.Entries) != 1 || doc.Entries[0].Browser != "zen" || doc.Entries[0].Kind != "policy" || doc.Entries[0].Path != dst {
+		t.Fatalf("record = %s", body)
 	}
 }
 

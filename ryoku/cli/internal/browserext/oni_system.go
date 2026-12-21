@@ -18,9 +18,9 @@ import (
 
 const oniPackages = "/opt/ryoni/oni-helper/browser/packages"
 
-// oniRecord is where the root half notes the policies it added, so a later
+// OniRecord is where the root half notes the policies it added, so a later
 // removal takes back exactly those and nothing an administrator set.
-const oniRecord = "/var/lib/ryoku/oni-browser.json"
+const OniRecord = "/var/lib/ryoku/oni-browser.json"
 const retiredPaletteXPI = "file:///usr/share/ryoku/browser/ryoku-theme.xpi"
 const oniUsage = "usage: ryoku browser status|install|remove firefox|zen"
 
@@ -146,7 +146,7 @@ func (e Env) oniSystem(verb, id string) (oniSystemStatus, error) {
 	e = e.Defaults()
 	e.Home, e.ConfigHome, e.DataHome = "", "", ""
 	e.LookPath = func(string) (string, error) { return "", os.ErrNotExist }
-	e.Record = oniRecord
+	e.Record = OniRecord
 	if e.signedXPI = e.OniPackage(); e.signedXPI == "" {
 		return result, nil
 	}

@@ -55,6 +55,35 @@ func reconcileZen(checkOnly bool) recResult {
 	return reconcileZenInto(zenInstallRoots(), checkOnly, doctorBrowserEnv().OniPackage())
 }
 
+// recordOniPolicy notes a migrated entry in the record the root browser verb
+// reads, so `ryoku browser remove zen` takes the add-on back with the rest. It is
+// a var so the reconciler's test can watch it without writing to /var.
+var recordOniPolicy = recordOniRecord
+
+func recordOniRecord(browser, path string) error {
+	env := doctorBrowserEnv()
+	env.Record = browserext.OniRecord
+	file := env.Sys(env.Record)
+	body, err := os.ReadFile(file)
+	if err != nil && !os.IsNotExist(err) {
+		return err
+	}
+	next, changed, err := browserext.RecordSystemPolicy(body, browser, path)
+	if err != nil || !changed {
+		return err
+	}
+	return sys.WriteRootFile(file, string(next), "0644")
+}
+
+// systemInstall reports whether a Zen install sits outside the person's own
+// home, which is the case the root verb's record takes back. A Zen unpacked in
+// the home belongs to Oni Helper's disconnect, and doctor writes it as the user.
+func systemInstall(root string) bool {
+	home := homeDir()
+	return home == "" || !strings.HasPrefix(filepath.Clean(root)+string(filepath.Separator),
+		filepath.Clean(home)+string(filepath.Separator))
+}
+
 func reconcileZenInto(roots []string, checkOnly bool, oniXPI string) recResult {
 	var present, pending, did []string
 	seen := map[string]bool{}
@@ -77,6 +106,14 @@ func reconcileZenInto(roots []string, checkOnly bool, oniXPI string) recResult {
 		if checkOnly {
 			pending = append(pending, root)
 			continue
+		}
+		// Only a migrated entry is Ryoku's to take back, and it is noted before the
+		// policy lands so no removal can miss it.
+		if systemInstall(root) && browserext.OniZenPolicyUpgrade(cur, oniXPI) != nil {
+			if err := recordOniPolicy("zen", dst); err != nil {
+				return failRes(i18n.T("could not record the Zen policy at %s: %v"), dst, err).
+					withFix(i18n.T("ryoku doctor"))
+			}
 		}
 		if err := writeZenPolicy(dst, append(merged, '\n')); err != nil {
 			return failRes(i18n.T("could not write the Zen policy at %s: %v"), dst, err).

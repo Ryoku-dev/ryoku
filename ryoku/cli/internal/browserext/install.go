@@ -336,10 +336,38 @@ func readRecord(path string) (record, error) {
 	if err != nil {
 		return r, err
 	}
-	if err := json.Unmarshal(b, &r); err != nil {
-		return record{}, fmt.Errorf("read %s: %w", path, err)
+	return parseRecord(b)
+}
+
+func parseRecord(body []byte) (record, error) {
+	var r record
+	if err := json.Unmarshal(body, &r); err != nil {
+		return record{}, fmt.Errorf("read the browser record: %w", err)
 	}
 	return r, nil
+}
+
+// RecordSystemPolicy returns the system record with a policy entry for browser
+// noted, for a writer that is not root (the doctor's migrated Zen policy). It
+// reports whether the entry was new, so a repeat run writes nothing.
+func RecordSystemPolicy(body []byte, browser, path string) ([]byte, bool, error) {
+	r := record{}
+	if len(bytes.TrimSpace(body)) > 0 {
+		var err error
+		if r, err = parseRecord(body); err != nil {
+			return nil, false, err
+		}
+	}
+	before, err := json.Marshal(r)
+	if err != nil {
+		return nil, false, err
+	}
+	r.add(recordEntry{Browser: browser, Kind: "policy", Path: path})
+	next, err := json.Marshal(r)
+	if err != nil {
+		return nil, false, err
+	}
+	return next, !bytes.Equal(before, next), nil
 }
 
 func writeRecord(path string, r record) error {

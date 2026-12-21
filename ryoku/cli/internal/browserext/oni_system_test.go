@@ -39,7 +39,7 @@ func TestOniSystemPolicy(t *testing.T) {
 			t.Fatalf("%s reinstall: %+v, %v", id, got, err)
 		}
 		// A policy on disk always has its record, or removal would never see it.
-		if got := recordedBrowsers(e.Sys(oniRecord)); len(got) != 1 || got[0] != id {
+		if got := recordedBrowsers(e.Sys(OniRecord)); len(got) != 1 || got[0] != id {
 			t.Fatalf("%s record = %v", id, got)
 		}
 		if got, err := e.oniSystem("remove", id); err != nil || got.Installed {
@@ -63,6 +63,28 @@ func TestOniEscalateNamesThePackagedHost(t *testing.T) {
 	if len(cmd.Args) != 5 || cmd.Args[0] != "pkexec" || cmd.Args[1] != "/usr/bin/ryoku-host" ||
 		cmd.Args[2] != "browser" || cmd.Args[3] != "install" || cmd.Args[4] != "firefox" {
 		t.Fatalf("argv = %q", cmd.Args)
+	}
+}
+
+// The doctor notes a policy it migrated from a process that is not root, so the
+// record has to come back in the shape ryoku-host reads and stay one entry.
+func TestRecordSystemPolicyIsIdempotent(t *testing.T) {
+	const path = "/usr/lib/zen-browser-bin/distribution/policies.json"
+	next, changed, err := RecordSystemPolicy(nil, "zen", path)
+	if err != nil || !changed {
+		t.Fatalf("first note: changed=%v err=%v", changed, err)
+	}
+	want := recordEntry{Browser: "zen", Kind: "policy", Path: path}
+	if rec, err := parseRecord(next); err != nil || len(rec.Entries) != 1 || rec.Entries[0] != want {
+		t.Fatalf("record = %+v, err = %v", rec, err)
+	}
+	if again, changed, err := RecordSystemPolicy(next, "zen", path); err != nil || changed || !bytes.Equal(again, next) {
+		t.Fatalf("second note: changed=%v err=%v body=%s", changed, err, again)
+	}
+	// Another browser's entry is kept beside it.
+	more, changed, err := RecordSystemPolicy(next, "firefox", "/usr/lib/firefox/distribution/policies.json")
+	if rec, err := parseRecord(more); err != nil || !changed || len(rec.Entries) != 2 {
+		t.Fatalf("record = %+v, changed = %v, err = %v", rec, changed, err)
 	}
 }
 
