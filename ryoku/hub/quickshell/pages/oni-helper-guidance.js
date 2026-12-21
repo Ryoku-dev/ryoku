@@ -34,6 +34,30 @@ function removalNote(tr) {
     return tr("Oni Helper was not removed, so its shortcut and browser connections may still be here. Press Remove Ryoni anyway to continue.");
 }
 
+// The uninstaller writes one line per browser whose system policy it could not
+// take back, and each line ends with the verb that finishes it. Both apps read
+// those lines: a person gets one row per browser, with a button on it.
+function leftoverBrowsers(stderr) {
+    const known = { firefox: true, zen: true };
+    const out = [];
+    const text = String(stderr || "");
+    for (const match of text.matchAll(/ryoku browser remove ([a-z-]+)/g))
+        if (known[match[1]] && out.indexOf(match[1]) === -1) out.push(match[1]);
+    return out;
+}
+
+// The names go in one sentence; the lines the tool wrote stay in the log.
+function leftoverNote(browsers, tr) {
+    const names = { firefox: tr("Firefox"), zen: tr("Zen") };
+    const who = browsers.map(id => names[id]).join(", ");
+    return tr("%1 still hold the Ryoku extension that Ryoku's system setup added.").replace("%1", who)
+        + " " + tr("Oni Helper is off this account. Take each one back below, or run it yourself.");
+}
+
+function browserName(id) {
+    return id === "firefox" ? "Firefox" : id === "zen" ? "Zen" : id;
+}
+
 function modelName(prefs, tr) {
     if (!prefs.configured)
         return tr("Choose a model in Ryoni.");

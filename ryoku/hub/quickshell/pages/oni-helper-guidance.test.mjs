@@ -72,3 +72,27 @@ test('the browser page waits on the prompt and re-reads the browser', () => {
     assert.match(page, /if \(root\.privileged\(action\)\)\s*\n\s*root\.refresh\(\)/);
     assert.match(page, /Ryoku's system setup added the extension here/);
 });
+
+// A successful uninstall can leave a system policy behind, and it exits 0. Both
+// browsers must be named, and the owner must not need a terminal to finish it.
+test('a leftover system policy is named per browser with a verb to run', () => {
+    const note = ['Firefox still holds the Ryoku extension that Ryoku\'s system setup added. '
+        + 'Run ryoku browser remove firefox to take it back.',
+        'Zen may still hold the Ryoku extension that Ryoku\'s system setup added. '
+        + 'Run ryoku browser remove zen to take it back.'].join('\n');
+    assert.equal(String(guidance.leftoverBrowsers(note)), 'firefox,zen');
+    assert.equal(String(guidance.leftoverBrowsers('')), '');
+    assert.equal(String(guidance.leftoverBrowsers('run ryoku browser remove opera')), '', "only the two Ryoku can set up");
+    const line = guidance.leftoverNote(['firefox', 'zen'], text => text);
+    assert.match(line, /Firefox/);
+    assert.match(line, /Zen/);
+    assert.doesNotMatch(line, /\//, "a sentence for people names no path");
+    assert.equal(guidance.browserName('firefox'), 'Firefox');
+    const page = readFileSync(new URL('./RyokuApps.qml', import.meta.url), 'utf8');
+    assert.match(page, /Guidance\.leftoverBrowsers\(err\)/, "the uninstaller's note is dropped");
+    assert.match(page, /\["ryoku", "browser", "remove", item\.id\]/, "the row runs the privileged verb");
+    assert.match(page, /\["ryoku", "browser", "status", item\.id\]/, "the answer comes from the read after it");
+    assert.match(page, /timeout: 120000/, "the password prompt is not cut short");
+    assert.match(page, /Take the Ryoku extension out of %1/, "each browser gets its own control");
+});
+

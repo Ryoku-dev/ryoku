@@ -33,6 +33,9 @@ Item {
     readonly property bool busy: job !== ""
     readonly property bool sandboxed: !!browser && browser.reason !== ""
     readonly property bool canInstall: !!browser && browser.automatic && !browser.installed && !live
+    // A state the helper could not read is not a clean one: the row keeps its action
+    // and says what may remain instead of "Oni reads nothing more".
+    readonly property bool unread: !!browser && browser.unknown === true
 
     function focusRow(id) {
         if (!root.loaded || !page.layout.length)
@@ -169,7 +172,8 @@ Item {
             title: I18n.tr("Disconnect %1?").arg(b.name),
             text: (root.gecko ? I18n.tr("Firefox, Zen and LibreWolf share this connection.") + " " : "")
                 + I18n.tr("Oni will stop receiving selections through this browser connection.")
-                + " " + (b.system ? I18n.tr("Ryoku's system setup added the extension here, so Settings asks for an administrator's password to take it back.")
+                + " " + (b.unknown ? I18n.tr("Settings could not read this browser, so it may still hold the extension. Disconnect asks for an administrator's password to take it back.")
+                        : b.system ? I18n.tr("Ryoku's system setup added the extension here, so Settings asks for an administrator's password to take it back.")
                                   : I18n.tr("You can remove the extension in the browser.")),
             actionText: I18n.tr("Disconnect")
         }, () => root.run("remove", ["oni-helper", "browser", "remove", b.id]));
@@ -210,7 +214,9 @@ Item {
                         : I18n.tr("Setup applies to the selected browser for this account.") });
                 case "oni-install":
                     return Object.assign({}, row, { label: root.live ? I18n.tr("Ready")
-                        : b.registered && !root.canInstall ? I18n.tr("Browser connection") : row.label, detail: root.guidance(b) });
+                        : b.registered && !root.canInstall ? I18n.tr("Browser connection") : row.label,
+                        detail: root.unread ? I18n.tr("%1 may still hold the Ryoku extension. Press Disconnect and allow the administrator prompt.")
+                            .arg(b.name) : root.guidance(b) });
                 case "oni-path":
                     return root.live || root.sandboxed ? null : Object.assign({}, row, { label: root.gecko
                         ? b.signed ? "Signed extension" : "Extension manifest" : row.label, detail: b.path });

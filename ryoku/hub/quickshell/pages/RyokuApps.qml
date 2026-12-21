@@ -23,6 +23,10 @@ Item {
     readonly property var more: root.apps.filter(a => !a.installed)
     property bool removingOni: false
     property string removalError: ""
+    // System browsers whose Ryoku policy outlived the uninstaller, each with the
+    // answer of the read that follows its own removal.
+    property var removalLeft: []
+    property string removalDone: ""
 
     function ryokuDetail(app, shown) {
         var lines = app.summary !== "" ? [I18n.tr(app.summary)] : [];
@@ -65,6 +69,8 @@ Item {
             return;
         root.removalError = "";
         if (app.id === "ryoni" && app.inUse) {
+            root.removalLeft = [];
+            root.removalDone = "";
             removeOni.checked = true;
             removeRyoni.opener = root.hub.pointerOpener();
             removeRyoni.open();
@@ -92,7 +98,7 @@ Item {
             { text: I18n.tr("Cancel"), kind: "quiet", closeOnTrigger: true, enabled: !root.removingOni },
             // A failed Oni removal must not strand the person: the same control
             // finishes Ryoni once the row says what was left behind.
-            { text: root.removalError !== "" ? I18n.tr("Remove Ryoni anyway") : I18n.tr("Remove"),
+            { text: root.removalError !== "" || root.removalLeft.length > 0 ? I18n.tr("Remove Ryoni anyway") : I18n.tr("Remove"),
               kind: "danger", closeOnTrigger: false, busy: root.removingOni, enabled: !root.removingOni }
         ]
         onActionTriggered: index => {
@@ -100,8 +106,9 @@ Item {
                 root.removalError = "";
                 return;
             }
-            if (root.removalError !== "" || !removeOni.checked) {
+            if (root.removalError !== "" || root.removalLeft.length > 0 || !removeOni.checked) {
                 root.removalError = "";
+                root.removalLeft = [];
                 removeRyoni.close();
                 root.store.changeRyoku("ryoni", "remove");
                 return;
@@ -114,8 +121,16 @@ Item {
                     root.removalError = Guidance.removalNote(I18n.tr);
                     return;
                 }
-                removeRyoni.close();
-                root.store.changeRyoku("ryoni", "remove");
+                console.warn("oni-helper removal notes:", String(err).trim());
+                // The uninstaller exits 0 with a line per browser it could not take
+                // the policy out of. Every one is said, and each gets a button.
+                root.removalLeft = Guidance.leftoverBrowsers(err).map(id => ({ id: id, text: "" }));
+                if (root.removalLeft.length === 0) {
+                    removeRyoni.close();
+                    root.store.changeRyoku("ryoni", "remove");
+                    return;
+                }
+                root.removalError = "";
             }, { timeout: 120000 });
         }
         Label {
@@ -132,6 +147,40 @@ Item {
             wrapMode: Text.Wrap
             elide: Text.ElideNone
         }
+        Repeater {
+            model: root.removalLeft
+            delegate: Column {
+                required property var modelData
+                required property int index
+                width: parent.width
+                spacing: 2
+                Label {
+                    width: parent.width
+                    text: modelData.text !== "" ? modelData.text
+                        : Guidance.leftoverNote([modelData.id], text => I18n.tr(text))
+                    wrapMode: Text.Wrap
+                    elide: Text.ElideNone
+                }
+                Row {
+                    spacing: 8
+                    Plaque {
+                        enabled: !modelData.busy
+                        kind: "gold"
+                        small: true
+                        text: modelData.busy ? I18n.tr("Taking it back") : I18n.tr("Take it back")
+                        Accessible.name: I18n.tr("Take the Ryoku extension out of %1").arg(Guidance.browserName(modelData.id))
+                        onClicked: root.takeBack(index)
+                    }
+                }
+            }
+        }
+        Label {
+            width: parent.width
+            visible: root.removalDone !== ""
+            text: root.removalDone
+            wrapMode: Text.Wrap
+            elide: Text.ElideNone
+        }
         SettingRow {
             width: parent.width
             title: I18n.tr("Remove Oni Helper too")
@@ -141,6 +190,36 @@ Item {
                 Accessible.name: I18n.tr("Remove Oni Helper too")
             }
         }
+    }
+
+    // Ryoku's own privileged verb takes the system policy back; the state read
+    // after it is what the row says, never the verb's own line.
+    function takeBack(index) {
+        var item = root.removalLeft[index];
+        if (!item || item.busy)
+            return;
+        var left = root.removalLeft.slice();
+        left[index] = { id: item.id, busy: true, text: item.text };
+        root.removalLeft = left;
+        Changes.run(["ryoku", "browser", "remove", item.id], function () {
+            Changes.run(["ryoku", "browser", "status", item.id], function (ok, out) {
+                var data = null;
+                try { data = JSON.parse(out); } catch (_) { data = null; }
+                var name = Guidance.browserName(item.id);
+                var done = false;
+                var text;
+                if (!data)
+                    text = I18n.tr("%1 was not answered. It may still hold the Ryoku extension.").arg(name);
+                else if (data.held === true || data.installed === true)
+                    text = I18n.tr("%1 still holds the Ryoku extension. Allow the administrator prompt, or remove it in %1.").arg(name);
+                else { done = true; text = I18n.tr("%1 no longer holds the Ryoku extension.").arg(name); }
+                var rows = root.removalLeft.slice();
+                rows[index] = { id: item.id, text: text, done: done };
+                root.removalLeft = rows.filter(entry => !entry.done);
+                if (root.removalLeft.length === 0)
+                    root.removalDone = I18n.tr("Every browser is clear again. Remove Ryoni when you are ready.");
+            }, { timeout: 15000 });
+        }, { timeout: 120000 });
     }
 
     function focusRow(rowId) {

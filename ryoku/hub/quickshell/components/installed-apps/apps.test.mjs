@@ -194,7 +194,9 @@ test("a failed Oni removal still lets Ryoni go", () => {
     assert.match(page, /root\.removalError = Guidance\.removalNote\(I18n\.tr\)/);
     assert.doesNotMatch(page, /root\.removalError = err\.trim\(\)/, "the uninstaller's raw line must not reach the row");
     assert.match(page, /Remove Ryoni anyway/);
-    assert.match(page, /if \(root\.removalError !== "" \|\| !removeOni\.checked\) \{[\s\S]*?changeRyoku\("ryoni", "remove"\)/);
+    // The second press of the danger control finishes Ryoni, whether the removal
+    // failed or it succeeded with a system policy left behind.
+    assert.match(page, /if \(root\.removalError !== "" \|\| root\.removalLeft\.length > 0 \|\| !removeOni\.checked\) \{[\s\S]*?changeRyoku\("ryoni", "remove"\)/);
 });
 
 test("Oni Helper stays visible as an optional account app", () => {
