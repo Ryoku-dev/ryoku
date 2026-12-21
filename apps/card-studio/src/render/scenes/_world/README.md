@@ -63,15 +63,15 @@ Counts are Diorama's, by day and by night alike. The clear colour is `#1e1938`, 
 | `lens` | the PerspectiveCamera: a child of it rides with the camera, as World's sky does |
 | `settings` | the card's `CardScene` from the last `update()` |
 | `pieces` | `Diorama.draw(preset, night, cloud)`; a new object when night or cloud change, so a part that builds from pieces rebuilds when `world.pieces !== last` |
-| `width`, `height` | the view as `resize()` gave it: the units of `hitGround`, `branchAt` and `project` |
-| `project(point)` | View3D.mapFrom3DScene: a world point to view units, from the pose of the last render |
+| `width`, `height` | the view in card units, 630 x 880: the units of `hitGround`, `branchAt` and `project` |
+| `project(point)` | View3D.mapFrom3DScene: a world point to card units, from the pose of the last render |
 
 ### `Part`, what a part gives back
 
 | member | meaning |
 |---|---|
 | `frame?(state)` | before each draw: set uniforms, transforms and visibility from `SceneState`, as the QML bindings do |
-| `branchAt?(x, y)` | garden: the branch under a view point, or -1 (Grove.qml:24-37) |
+| `branchAt?(x, y)` | garden: the branch under a point in card units, or -1 (Grove.qml:24-37) |
 | `dispose?()` | only for what the rig does not free: it frees the geometry and materials of everything drawn under `world.scene` (meshes and their instance buffers, points, lines, sprites), never `qtMesh`; a texture stays its maker's |
 
 `lensPlane(material, z, sx, sy)` is a `#Rectangle` under the camera at `z` with Qt's scale:
@@ -155,15 +155,15 @@ must have no own rotation or scale, as all of World's do.
 - `branchAt(x, y)` is the part's. Grove's `view.mapFrom3DScene(tip.scenePosition)` is
   `world.project(tip.getWorldPosition(v))`, and its reach `view.width * .127` is
   `world.width * .127`. `getWorldPosition` brings the node's matrices up to date itself.
-- All three use the units of the last `resize()`, whatever they are, as long as SceneView uses the
-  same: the picture does not depend on them.
+- All three work in card units, 630 x 880, as SceneView does on every host (World's View3D fills
+  the card in QML); `resize()` gives the pixels a card draws at and changes none of them.
 
 ## Sizes
 
 `render()` returns World's explicit target, 1260 x 1760 (garden 252 x 352 with nearest filtering,
 as View3D's `smooth: !garden`), whatever `resize()` said: the texture is scaled where it is drawn, as
-QML scales the View3D. It is opaque, so premultiplied as it stands. `resize(w, h)` only sets the
-picking units. The renderer's render target and clear colour are handed back as they were.
+QML scales the View3D. It is opaque, so premultiplied as it stands. `resize()` does nothing. The
+renderer's render target and clear colour are handed back as they were.
 
 ## Seeing it, and checking it against Qt
 

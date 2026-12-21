@@ -20,7 +20,7 @@ export async function harnessScene(ctx: RenderContext, name: string, query: URLS
   await scene.ready;
   const { width, height } = ctx.renderer.domElement;
   scene.resize(width, height);
-  const view = createSceneView({ settings, time: number("t", 0), width, height, scene });
+  const view = createSceneView({ settings, time: number("t", 0), scene }); // in card units, as on a card
   const tap = query.get("tap")?.split(",").map(Number);
   if (tap) view.tap(tap[0], tap[1]);
   ctx.renderer.setRenderTarget(null);

@@ -266,11 +266,12 @@ then `update(changes)` on any change. A new preset resets pan, lift and pinch an
 ripple; reduced motion stops them. Each frame: `advance(dtSeconds)`, then `instance.render(view.state())`.
 `needsFrames()` is true only while its own clock, the reveal or the ripple moves. `time` is the scene clock
 in 0..6 from the host (TradingCard's `sceneClock`), or -1 for the view's own. Pointer positions are in the
-units of `width` and `height` (a card's world: 630 x 880 card units): `press`, `move`, `release`, `cancel`,
+units of `width` and `height`, card units (630 x 880) on every host: `press`, `move`, `release`, `cancel`,
 `wheel(angleDeltaY)` in Qt units (120 a notch; false lets the page scroll, as for the dragon),
 `doubleClick()`, `cursor()` for CSS, and `key(event.key)` after the card's own refusal (back shown or
 paused). `scene` is the running instance from `CardRenderer.world()`, which CardCanvas passes on every
-frame: `hitGround` for pond, city and aurora taps, `branchAt` for garden presses, both in view units.
+frame: `hitGround` for pond, city and aurora taps, `branchAt` for garden presses, both in card units
+whatever size the scene draws at (`resize()` gives only its pixels).
 `fallback` and `poster()` give `<preset>[-night].webp` under studio://posters, `"CloudPoster"`, or null.
 `worlds`, `defaultMesh` and `projectMesh(settings, state)` (the mesh preset's four points) are exported.
 

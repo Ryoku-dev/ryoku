@@ -47,10 +47,10 @@ export interface SceneState {
 export interface SceneInstance {
   ready: Promise<void>;                          // resolves once a complete frame can be drawn
   update(settings: CardScene): void;             // settings changed; rebuild only what they change
-  resize(width: number, height: number): void;   // pixels of the scene view
-  render(state: SceneState): THREE.Texture;      // premultiplied, at the size given to resize
-  hitGround?(x: number, y: number): { x: number; y: number }; // view pixels to the ground (World.hitGround)
-  branchAt?(x: number, y: number): number;       // garden only: branch under a view pixel, or -1
+  resize(width: number, height: number): void;   // pixels to draw at
+  render(state: SceneState): THREE.Texture;      // premultiplied, at the size given to resize or the scene's own (World: 1260 x 1760)
+  hitGround?(x: number, y: number): { x: number; y: number }; // a point in card units (SceneView's, 630 x 880) to the ground (World.hitGround)
+  branchAt?(x: number, y: number): number;       // garden only: branch under a point in card units, or -1
   dispose(): void;
 }
 export interface SceneModule {

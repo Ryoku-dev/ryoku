@@ -16,8 +16,8 @@ export interface SceneViewInputs {
   interactive: boolean;                // the pointer drives the camera (:140)
   time: number;                        // scene seconds from the host, or -1 for the view's own clock
   reducedMotion: boolean;
-  width: number;                       // the view's size, in the units pointer positions arrive in
-  height: number;
+  width: number;                       // the view's size in card units, 630 x 880 on every host: pointer
+  height: number;                      // positions arrive in them, and the scene's picks take them
   webgl2: boolean;                     // false is Qt's software backend: worlds show their poster
   failed: boolean;                     // the scene could not be created or drawn (Loader.Error)
   scene: SceneHits | null;             // the running scene instance

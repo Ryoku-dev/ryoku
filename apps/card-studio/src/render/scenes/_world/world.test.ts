@@ -6,8 +6,12 @@ import { test } from "node:test";
 import * as Diorama from "@hub/components/about/scenes/Diorama.js";
 import * as THREE from "three";
 import { hub } from "../../../qmljs/transform.mjs";
+import type { CardScene } from "../../../shared/project.ts";
+import type { RenderContext } from "../../core/types.ts";
+import { createSceneView } from "../view.ts";
 import { disposeTree, qtBatch, qtColor, qtDefault, qtEuler, qtMesh, qtShader, qtSrgb } from "./qt.ts";
 import { createRig } from "./rig.ts";
+import { worldScene } from "./world.ts";
 
 const close = (actual: number, expected: number, within: number, what: string) =>
   assert.ok(Math.abs(actual - expected) <= within, `${what}: ${actual} is not ${expected}`);
@@ -90,6 +94,24 @@ test("the camera rig and hitGround follow World.qml (:19-26, :41-51)", () => {
     const back = rig.project(new THREE.Vector3(at.x, height, at.y), 630, 880);
     close(back.x, 200, 1e-6, "x"), close(back.y, 700, 1e-6, "y");
   }
+});
+
+test("a tap meets the ground under it whatever size the card draws the world at", () => {
+  // CardCanvas runs SceneView in card units, and the card sizes the scene to its pixels (twice
+  // the card's units at a pixel ratio of 2): the tap must still land where it was
+  const settings = { preset: "city", yaw: 10 } as CardScene;
+  const scene = worldScene("city").create({} as RenderContext, settings); // nothing here draws
+  const rig = createRig(1);
+  rig.pose({ yaw: 10, pitch: 0, zoom: 1, opening: 0 });
+  const under = rig.hitGround(0.5 * 630, 0.7 * 880, 630, 880);
+  for (const [w, h] of [[630, 880], [1260, 1760], [300, 419]]) {
+    scene.resize(w, h);
+    const view = createSceneView({ settings, scene });
+    view.tap(0.5, 0.7);
+    const { ground } = view.state();
+    assert.ok(Math.hypot(ground.x - under.x, ground.y - under.y) < 1e-9, `${w} x ${h}: ${ground.x}, ${ground.y}`);
+  }
+  scene.dispose();
 });
 
 test("Diorama gives the same pieces for the same input, tinted #rrggbb", () => {

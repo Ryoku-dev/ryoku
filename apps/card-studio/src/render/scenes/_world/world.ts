@@ -26,7 +26,7 @@ export interface World {
   readonly lens: THREE.PerspectiveCamera; // the camera: its children ride with it, as World's planes do
   readonly settings: CardScene;           // the card's scene settings at the last update()
   readonly pieces: Pieces;                // Diorama.draw(preset, night, cloud): a new object when they change
-  readonly width: number;                 // the view as resize() gave it: the units of hitGround and branchAt
+  readonly width: number;                 // the view in card units, 630 x 880: the units of hitGround and branchAt
   readonly height: number;
   project(point: THREE.Vector3): { x: number; y: number }; // View3D.mapFrom3DScene, in those units
 }
@@ -65,7 +65,8 @@ export function worldScene(preset: WorldPreset, part?: (world: World) => Part): 
       const rig = createRig(id);
       scene.add(rig.root);
       let settings = initial;
-      let width = 630, height = 880;
+      // SceneView's units on every host: the card's, as World's View3D fills the card in QML
+      const width = 630, height = 880;
       rig.pose({ yaw: settings.yaw || 0, pitch: settings.pitch || 0, zoom: settings.zoom || 1, opening: 0 });
 
       // the sky (:99-115) for every preset but the mesh, whose plane takes its place; the
@@ -109,8 +110,7 @@ export function worldScene(preset: WorldPreset, part?: (world: World) => Part): 
         preset, scene, lens: rig.lens,
         get settings() { return settings; },
         get pieces() { return pieces; },
-        get width() { return width; },
-        get height() { return height; },
+        width, height,
         project: point => rig.project(point, width, height),
       };
       const extra = part?.(world);
@@ -122,12 +122,8 @@ export function worldScene(preset: WorldPreset, part?: (world: World) => Part): 
           settings = next;
           if (rebuild) build();
         },
-        // the view's size in the units SceneView hands hitGround and branchAt; the picture
-        // stays at World's explicit size
-        resize(w, h) {
-          width = w;
-          height = h;
-        },
+        // the picture stays at World's explicit size, and picks come in card units
+        resize() {},
         render(state) {
           rig.pose(state);
           const u = (material: THREE.ShaderMaterial, values: Record<string, unknown>) => {
