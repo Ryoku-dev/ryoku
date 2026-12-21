@@ -46,12 +46,51 @@ function leftoverBrowsers(stderr) {
     return out;
 }
 
+// One leftover row marked busy, found by its browser id. The list shrinks as the
+// answers land, so the place a row had when its prompt opened is not the place it
+// has when the answer comes back.
+function leftBusy(rows, id) {
+    const out = [];
+    for (let i = 0; i < rows.length; ++i) {
+        const row = rows[i];
+        out.push(row.id === id ? { id: row.id, text: row.text, busy: true } : row);
+    }
+    return out;
+}
+
+// One leftover answered. A row that came clear leaves the list; the rest keep the
+// line the read gave them, so two browsers left behind never share one answer.
+function leftAnswer(rows, id, answer) {
+    const out = [];
+    for (let i = 0; i < rows.length; ++i) {
+        const row = rows[i];
+        if (row.id !== id) {
+            out.push(row);
+            continue;
+        }
+        if (!answer.done)
+            out.push({ id: row.id, text: answer.text });
+    }
+    return out;
+}
+
 // The names go in one sentence; the lines the tool wrote stay in the log.
 function leftoverNote(browsers, tr) {
     const names = { firefox: tr("Firefox"), zen: tr("Zen") };
     const who = browsers.map(id => names[id]).join(", ");
     return tr("%1 still hold the Ryoku extension that Ryoku's system setup added.").replace("%1", who)
         + " " + tr("Oni Helper is off this account. Take each one back below, or run it yourself.");
+}
+
+// The step the dialog's danger control takes. The uninstaller runs once: after it
+// ran, the second press finishes the Ryoni removal instead of running a removal
+// that already happened.
+function removalStep(state) {
+    return state.error || (state.left || []).length > 0 || state.ran || !state.check ? "ryoni" : "uninstaller";
+}
+
+function removalLabel(state, tr) {
+    return state.error || (state.left || []).length > 0 ? tr("Remove Ryoni anyway") : tr("Remove");
 }
 
 function browserName(id) {

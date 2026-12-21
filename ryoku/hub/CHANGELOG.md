@@ -6,6 +6,13 @@
   Quickshell "classic" window and its rail button are gone. If Electron cannot
   start or has no WebGL2, the Quickshell Studio opens the same section;
   `RYOKU_CARD_STUDIO=qml` or `ryoku-shell studio use qml` keeps it for good.
+- **A take-back answers the row it belongs to.** The removal dialog wrote each
+  answer to the place the row had when its prompt opened, so two browsers started
+  together left one stuck on "Taking it back" while the other's answer landed on the
+  wrong row. Rows are found by browser id now, and the dialog's danger control runs
+  the Oni uninstaller once: after it has run in this dialog, the control finishes the
+  Ryoni removal instead of running a removal that already happened.
+
 - **A browser Settings could not read is not called clear.** The Oni Helper row
   took a failed status read as "nothing installed", so a disconnect said the browser
   was done and the confirmation promised only what a home install needs. An unread

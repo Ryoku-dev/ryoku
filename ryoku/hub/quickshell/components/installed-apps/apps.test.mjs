@@ -185,7 +185,7 @@ test("Ryoni removal offers to remove Oni with the option checked", () => {
     const page = fs.readFileSync(new URL("../../pages/RyokuApps.qml", import.meta.url), "utf8");
     assert.match(page, /app\.id === "ryoni" && app\.inUse/);
     assert.match(page, /removeOni\.checked = true/);
-    assert.match(page, /\|\| !removeOni\.checked\) \{[\s\S]*?changeRyoku\("ryoni", "remove"\)/);
+    assert.match(page, /check: removeOni\.checked \}\) === "ryoni"\) \{[\s\S]*?changeRyoku\("ryoni", "remove"\)/);
     assert.match(page, /Remove Oni Helper too/);
 });
 
@@ -193,10 +193,11 @@ test("a failed Oni removal still lets Ryoni go", () => {
     const page = fs.readFileSync(new URL("../../pages/RyokuApps.qml", import.meta.url), "utf8");
     assert.match(page, /root\.removalError = Guidance\.removalNote\(I18n\.tr\)/);
     assert.doesNotMatch(page, /root\.removalError = err\.trim\(\)/, "the uninstaller's raw line must not reach the row");
-    assert.match(page, /Remove Ryoni anyway/);
-    // The second press of the danger control finishes Ryoni, whether the removal
-    // failed or it succeeded with a system policy left behind.
-    assert.match(page, /if \(root\.removalError !== "" \|\| root\.removalLeft\.length > 0 \|\| !removeOni\.checked\) \{[\s\S]*?changeRyoku\("ryoni", "remove"\)/);
+    // The second press of the danger control finishes Ryoni: the removal failed, it
+    // succeeded with a system policy left behind, or it already ran in this dialog.
+    assert.match(page, /Guidance\.removalLabel\(\{ error: root\.removalError, left: root\.removalLeft \}/);
+    assert.match(page, /Guidance\.removalStep\(\{[\s\S]*?ran: root\.removalRan,[\s\S]*?\}\) === "ryoni"\) \{[\s\S]*?changeRyoku\("ryoni", "remove"\)/);
+    assert.match(page, /root\.removalRan = false;\n\s+removeRyoni\.close\(\)/, "the dialog keeps a removal it already ran");
 });
 
 test("Oni Helper stays visible as an optional account app", () => {

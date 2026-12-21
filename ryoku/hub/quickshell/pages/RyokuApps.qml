@@ -27,6 +27,8 @@ Item {
     // answer of the read that follows its own removal.
     property var removalLeft: []
     property string removalDone: ""
+    // The uninstaller has run in this dialog. A second press must not run it again.
+    property bool removalRan: false
 
     function ryokuDetail(app, shown) {
         var lines = app.summary !== "" ? [I18n.tr(app.summary)] : [];
@@ -71,6 +73,7 @@ Item {
         if (app.id === "ryoni" && app.inUse) {
             root.removalLeft = [];
             root.removalDone = "";
+            root.removalRan = false;
             removeOni.checked = true;
             removeRyoni.opener = root.hub.pointerOpener();
             removeRyoni.open();
@@ -98,7 +101,7 @@ Item {
             { text: I18n.tr("Cancel"), kind: "quiet", closeOnTrigger: true, enabled: !root.removingOni },
             // A failed Oni removal must not strand the person: the same control
             // finishes Ryoni once the row says what was left behind.
-            { text: root.removalError !== "" || root.removalLeft.length > 0 ? I18n.tr("Remove Ryoni anyway") : I18n.tr("Remove"),
+            { text: Guidance.removalLabel({ error: root.removalError, left: root.removalLeft }, text => I18n.tr(text)),
               kind: "danger", closeOnTrigger: false, busy: root.removingOni, enabled: !root.removingOni }
         ]
         onActionTriggered: index => {
@@ -106,17 +109,19 @@ Item {
                 root.removalError = "";
                 return;
             }
-            if (root.removalError !== "" || root.removalLeft.length > 0 || !removeOni.checked) {
+            if (Guidance.removalStep({ error: root.removalError, left: root.removalLeft,
+                ran: root.removalRan, check: removeOni.checked }) === "ryoni") {
                 root.removalError = "";
                 root.removalLeft = [];
+                root.removalRan = false;
                 removeRyoni.close();
                 root.store.changeRyoku("ryoni", "remove");
                 return;
             }
             root.removingOni = true;
             Changes.run(["/bin/sh", "-c", 'file="$HOME/.local/share/oni-helper/uninstall.sh"; [ -f "$file" ] || file=/opt/ryoni/oni-helper/uninstall.sh; exec /bin/sh "$file"'], (ok, out, err) => {
-                root.removingOni = false;
                 if (!ok) {
+                    root.removingOni = false;
                     console.warn("oni-helper removal failed:", String(err).trim());
                     root.removalError = Guidance.removalNote(I18n.tr);
                     return;
@@ -124,6 +129,7 @@ Item {
                 console.warn("oni-helper removal notes:", String(err).trim());
                 // The uninstaller exits 0 with a line per browser it could not take
                 // the policy out of. Every one is said, and each gets a button.
+                root.removalRan = true;
                 root.removalLeft = Guidance.leftoverBrowsers(err).map(id => ({ id: id, text: "" }));
                 if (root.removalLeft.length === 0) {
                     removeRyoni.close();
@@ -151,7 +157,6 @@ Item {
             model: root.removalLeft
             delegate: Column {
                 required property var modelData
-                required property int index
                 width: parent.width
                 spacing: 2
                 Label {
@@ -169,7 +174,7 @@ Item {
                         small: true
                         text: modelData.busy ? I18n.tr("Taking it back") : I18n.tr("Take it back")
                         Accessible.name: I18n.tr("Take the Ryoku extension out of %1").arg(Guidance.browserName(modelData.id))
-                        onClicked: root.takeBack(index)
+                        onClicked: root.takeBack(modelData.id)
                     }
                 }
             }
@@ -192,30 +197,30 @@ Item {
         }
     }
 
-    // Ryoku's own privileged verb takes the system policy back; the state read
-    // after it is what the row says, never the verb's own line.
-    function takeBack(index) {
-        var item = root.removalLeft[index];
-        if (!item || item.busy)
+    // Ryoku's own privileged verb takes the system policy back; the state read after
+    // it is what the row says, never the verb's own line. Rows are answered by their
+    // browser id, because the list shrinks while a prompt is still open.
+    function takeBack(id) {
+        var row = null;
+        for (var i = 0; i < root.removalLeft.length; ++i)
+            if (root.removalLeft[i].id === id)
+                row = root.removalLeft[i];
+        if (!row || row.busy)
             return;
-        var left = root.removalLeft.slice();
-        left[index] = { id: item.id, busy: true, text: item.text };
-        root.removalLeft = left;
-        Changes.run(["ryoku", "browser", "remove", item.id], function () {
-            Changes.run(["ryoku", "browser", "status", item.id], function (ok, out) {
+        root.removalLeft = Guidance.leftBusy(root.removalLeft, id);
+        Changes.run(["ryoku", "browser", "remove", id], function () {
+            Changes.run(["ryoku", "browser", "status", id], function (ok, out) {
                 var data = null;
                 try { data = JSON.parse(out); } catch (_) { data = null; }
-                var name = Guidance.browserName(item.id);
-                var done = false;
-                var text;
+                var name = Guidance.browserName(id);
+                var answer;
                 if (!data)
-                    text = I18n.tr("%1 was not answered. It may still hold the Ryoku extension.").arg(name);
+                    answer = { text: I18n.tr("%1 was not answered. It may still hold the Ryoku extension.").arg(name) };
                 else if (data.held === true || data.installed === true)
-                    text = I18n.tr("%1 still holds the Ryoku extension. Allow the administrator prompt, or remove it in %1.").arg(name);
-                else { done = true; text = I18n.tr("%1 no longer holds the Ryoku extension.").arg(name); }
-                var rows = root.removalLeft.slice();
-                rows[index] = { id: item.id, text: text, done: done };
-                root.removalLeft = rows.filter(entry => !entry.done);
+                    answer = { text: I18n.tr("%1 still holds the Ryoku extension. Allow the administrator prompt, or remove it in %1.").arg(name) };
+                else
+                    answer = { text: I18n.tr("%1 no longer holds the Ryoku extension.").arg(name), done: true };
+                root.removalLeft = Guidance.leftAnswer(root.removalLeft, id, answer);
                 if (root.removalLeft.length === 0)
                     root.removalDone = I18n.tr("Every browser is clear again. Remove Ryoni when you are ready.");
             }, { timeout: 15000 });
