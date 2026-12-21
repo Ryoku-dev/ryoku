@@ -250,6 +250,10 @@ if (!process.versions.electron) {
     // the sweep covers the seal and lies under the rulers, as in TradingCard.qml
     assert.deepEqual(result.layers.seal, [255, 0, 255, 255]);
     assert.notDeepEqual(result.layers.ruler, [255, 0, 255, 255]);
+    assert.ok(result.clock.loop[0] > 0 && result.clock.loop[0] === result.clock.loop[1], String(result.clock.loop));
+    assert.ok(result.clock.seal);
+    assert.equal(result.reduced, 2.5);
+    assert.equal(result.idle[3], 255);
     assert.match(kanji?.font ?? "", /900 .*"Noto Sans CJK JP"/);
     assert.ok(Math.abs(kanji.turn - Math.PI / 4) < .01);
     for (const [name, shifts] of Object.entries(result.shifts))
@@ -318,7 +322,8 @@ async function exercise(api, entry, extra) {
   }
   const yellow = new api.DataTexture(new Uint8Array([255, 255, 0, 255]), 1, 1);
   yellow.needsUpdate = true;
-  const planes = { plane: (doc, _id, name) => name === "background" && doc.name ? yellow : null, ready: () => true };
+  const times = [];
+  const planes = { plane: (doc, _id, name, seconds) => { times.push(seconds); return name === "background" && doc.name ? yellow : null; }, ready: () => true };
   const view = api.card.create(ctx, planes);
   const blank = { profile: null, seconds: 0, playing: false, scene: null, tilt: { x: 0, y: 0 },
     turn: 0, entrance: 1, capturing: true, editingPin: false, previewPin: false };
@@ -422,6 +427,41 @@ async function exercise(api, entry, extra) {
   magenta = false;
   const layers = { seal: at(554, 130), ruler: at(300, 549) };
   layered.dispose(); full.dispose();
+  // Live play at 10 frames a second while the host's timeline wraps at 6 s: a
+  // 4 s vector loop and the seal's 90 s turn keep going instead of starting over
+  const real = performance.now.bind(performance);
+  let now = 0;
+  performance.now = () => now;
+  const turns = [], rotate = CanvasRenderingContext2D.prototype.rotate;
+  const clocked = api.card.create(ctx, planes), looped = { kind: "print", entry: { ...entry, scene: { preset: "print", builtin: "morph", loopMs: 4000 } } };
+  const sealed = { kind: "classic" }, live = { ...blank, capturing: false, playing: true, profile: own };
+  await api.settle(() => clocked.render({ ...blank, source: looped }, out), clocked.ready);
+  const loop = [];
+  for (let i = 0; i <= 60; i++) {
+    now += 100; times.length = 0;
+    clocked.render({ ...live, source: looped, seconds: (i * .1) % 6 }, out);
+    loop.push(times.at(-1));
+  }
+  clocked.dispose();
+  const sealing = api.card.create(ctx, planes);
+  await api.settle(() => sealing.render({ ...blank, source: sealed, profile: own }, out), sealing.ready);
+  for (let i = 0; i <= 60; i++) {
+    now += 100;
+    if (i === 60) CanvasRenderingContext2D.prototype.rotate = function (angle) { turns.push(angle); return rotate.call(this, angle); };
+    sealing.render({ ...live, source: sealed, seconds: (i * .1) % 6 }, out);
+  }
+  CanvasRenderingContext2D.prototype.rotate = rotate;
+  sealing.dispose();
+  performance.now = real;
+  const clock = { loop: [loop[20], loop[60]], seal: turns.some(angle => Math.abs(angle - Math.PI * 2 * 6 / 90) < 1e-9) };
+  // reduced motion still shows the design's moment; a print shown without focus keeps its size
+  ctx.reducedMotion = true;
+  times.length = 0;
+  await sample(design, { seconds: 2.5, capturing: false });
+  const reduced = times.at(-1);
+  ctx.reducedMotion = false;
+  const idle = await sample({ kind: "print", entry: { ...entry, scene: { preset: "print", reveal: "turn", loopMs: 4000 } } },
+    { capturing: false, playing: true }, [1, 88]);
   api.setWords({ dir: "ltr", words: {} });
   page.dispose();
   window.wearAgain = async () => {
@@ -431,5 +471,5 @@ async function exercise(api, entry, extra) {
   };
   return { still, print, atlas, vector, mono, frame0, frame1, fallback, shifts, pack, world, record, motion, designed, tradedArt,
     worn: [await wear(extra.worn[0])], words: { said, printed, stuck }, arabic: arabic && { direction: arabic.direction, align: arabic.align, x: Math.round(arabic.x) },
-    elided, material, crest, layers };
+    elided, material, crest, layers, clock, reduced, idle };
 }

@@ -111,6 +111,22 @@ export function planeRect(state: CardState, name: PlaneName, aspect: number, dep
   return name === "emblem" || stickerOf(state.source) ? box : cover(box, aspect);
 }
 
+// TradingCard's arrival for a focused print, from .78 (a turn reveal) or 1.15
+// to 1 over 900 ms OutCubic. The host knows focus, so it drives CardState.entrance.
+export function entranceScale(settings: CardScene | null, ms: number): number {
+  if (!settings || settings.reveal === "none" || (settings.reveal !== "turn" && settings.preset !== "print")) return 1;
+  return 1 + (settings.reveal === "turn" ? -.22 : .15) * Math.max(0, 1 - ms / 900) ** 3;
+}
+
+// A sparkle's opacity: after a pause of .4 s per index it dims to .15 and comes
+// back to .95 over 700 ms InOutSine each, rests, and repeats from where it rests
+export function glimmer(time: number, index: number, moving: boolean): number {
+  if (!moving) return .85;
+  const period = 2.6 + index * .4, t = time % period - index * .4, from = time < period ? .85 : .95;
+  const ease = (x: number) => (1 - Math.cos(Math.PI * x)) / 2;
+  return t < 0 ? from : t < .7 ? from + (.15 - from) * ease(t / .7) : t < 1.4 ? .15 + .8 * ease(t / .7 - 1) : .95;
+}
+
 export function phase(seconds: number, loopMs: number): number {
   return loopMs >= 1000 && loopMs <= 6000 ? (seconds * 1000 % loopMs) / loopMs : 0;
 }

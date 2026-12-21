@@ -20,7 +20,7 @@ export default {
     const g = painter(ctx), files = images(ctx), stage = worlds(ctx, g, files, planes);
     let seed: number | undefined;
     let turn = 0, start = 0, to = 0, from = 0;
-    let edition = "", entered = 0, previous = 0;
+    let edition = "", live = 0, last = 0;
 
     function motion(input: CardState): CardState {
       const now = performance.now(), s = stickerOf(input.source);
@@ -35,19 +35,17 @@ export default {
           if (turn !== to) ctx.invalidate();
         }
       }
-      const source = input.source, settings = sceneOf(source);
-      let entrance = input.entrance;
-      const id = source.kind === "print" && settings && !reduced && !input.capturing
-        ? source.entry.id + "/" + source.entry.printRev : "";
-      if (id !== edition) { edition = id; entered = 0; previous = 0; }
-      if (id && settings && entrance === 1 && settings.reveal !== "none" &&
-          (settings.reveal === "turn" || settings.preset === "print")) {
-        if (previous && input.playing && turn < .5) entered += Math.min(100, now - previous);
-        previous = input.playing && turn < .5 && stage.ready() && files.ready() ? now : 0;
-        entrance = 1 + (settings.reveal === "turn" ? -.22 : .15) * Math.max(0, 1 - entered / 900) ** 3;
-      }
-      if (reduced && !input.capturing) return { ...input, turn, entrance: 1, playing: false, seconds: 0, tilt: { x: 0, y: 0 } };
-      return { ...input, turn, entrance };
+      // TradingCard's own clock runs on while the card plays, so a loop longer
+      // than the host's timeline and the seal's 90 s turn never start over.
+      // A design keeps the host's timeline, and a capture its exact moment.
+      const source = input.source, running = input.playing && !reduced && !input.capturing;
+      const id = source.kind === "print" ? source.entry.id + "/" + source.entry.printRev : source.kind;
+      if (id !== edition) { edition = id; live = 0; }
+      if (running && last) live += Math.min(100, now - last);
+      last = running ? now : 0;
+      const seconds = source.kind === "design" || input.capturing ? input.seconds : live / 1000;
+      if (reduced && !input.capturing) return { ...input, turn, seconds, entrance: 1, playing: false, tilt: { x: 0, y: 0 } };
+      return { ...input, turn, seconds };
     }
 
     function classic(out: WebGLRenderTarget, state: CardState, f: Face, a: ReturnType<typeof artwork>, seal: () => void) {
@@ -120,7 +118,7 @@ export default {
         const spec = source.kind === "print" && s ? { accent: settings?.pinAccent } : packOf(state)?.spec.badge ?? project?.card.badge ?? null;
         const custom = a.mark();
         const box = s ? mount : inset(mount, -18);
-        const time = state.playing ? seconds : 0, spin = ctx.reducedMotion ? 0 : project ? phase : a.clock / 8;
+        const time = capturing ? 0 : live / 1000, spin = ctx.reducedMotion ? 0 : project ? phase : a.clock / 8;
         const key = JSON.stringify([badge?.role, spec, s, !!custom, f.accent, f.gloss, time, spin]);
         g.draw(g.canvas("emblem", key, box, p => {
           if (!s) { p.shadowColor = alpha(ctx.colors.ground, .8); p.shadowBlur = 12; p.shadowOffsetY = 5; }

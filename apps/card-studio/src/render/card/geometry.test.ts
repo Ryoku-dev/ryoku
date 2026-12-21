@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import type { CardState } from "../core/types.ts";
-import { art, card, corner, flipProgress, phase, pinBox, planeBox, planeRect, rect, stampBox, TYPE } from "./geometry.ts";
+import { art, card, corner, entranceScale, flipProgress, glimmer, phase, pinBox, planeBox, planeRect, rect, stampBox, TYPE } from "./geometry.ts";
 
 const classic = { source: { kind: "classic" }, profile: null } as CardState;
 const sticker = { enabled: true, x: .5, y: .5, large: false, details: true, pinX: .5, pinY: .5, pinMoved: true, pinStyle: "halo" };
@@ -53,4 +53,22 @@ test("the face's type tokens match each style's in LithicStyles.qml", async () =
     const { type } = JSON.parse(new RegExp("readonly property var " + style + ": \\((\\{.*\\})\\)\\s*$", "m").exec(qml)![1]);
     assert.deepEqual(TYPE[style], { name: type.name.weight, title: type.title.weight, line: type.name.line }, style);
   }
+});
+
+test("a sparkle dims and brightens in turn, then rests bright, as TradingCard's glimmer does", () => {
+  const near = (a: number, b: number) => Math.abs(a - b) < 1e-9;
+  assert.equal(glimmer(5, 2, false), .85);
+  // the first pulse leaves .85, every later one rests at .95 and starts from it
+  for (const [time, value] of [[0, .85], [.35, .5], [.7, .15], [1.4, .95], [2, .95], [2.6, .95], [3.3, .15]])
+    assert.ok(near(glimmer(time, 0, true), value), String(time));
+  assert.ok(near(glimmer(.2, 1, true), .85) && near(glimmer(3.2, 1, true), .95));
+});
+
+test("a focused print arrives from its reveal scale over 900 ms", () => {
+  const turn = { preset: "print", reveal: "turn" }, settle = { preset: "print", reveal: "" };
+  assert.deepEqual([0, 450, 900, 2000].map(ms => entranceScale(turn as never, ms)), [.78, 1 - .22 / 8, 1, 1]);
+  assert.equal(entranceScale(settle as never, 0), 1.15);
+  assert.equal(entranceScale({ preset: "city", reveal: "" } as never, 0), 1);
+  assert.equal(entranceScale({ preset: "print", reveal: "none" } as never, 0), 1);
+  assert.equal(entranceScale(null, 0), 1);
 });

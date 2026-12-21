@@ -5,7 +5,7 @@ import * as Rarity from "@hub/registry/rarity.js";
 import { tr } from "../../shared/i18n.ts";
 import type { CardState, RenderContext } from "../core/types.ts";
 import { alpha, label, mark, mix, shape, type Pen } from "./drawing.ts";
-import { designOf, packOf, rarity, rect, TYPE, windowBox } from "./geometry.ts";
+import { designOf, glimmer, packOf, rarity, rect, TYPE, windowBox } from "./geometry.ts";
 
 export function face(ctx: RenderContext, state: CardState) {
   const { source } = state;
@@ -151,8 +151,7 @@ export function ornaments(p: Pen, ctx: RenderContext, f: Face, time: number, mov
     p.translate(30 + 570 * x + (f.secret ? Math.sin(time * .9 + i) * 6 : 0),
       104 + 400 * (f.secret ? (y + 1 - rise * .35) % 1 : y));
     if (f.secret) p.rotate(time * (i % 2 ? 40 : -30) * Math.PI / 180);
-    const glimmer = time % (2.6 + i * .4) - i * .4;
-    p.globalAlpha = moving && glimmer >= 0 && glimmer <= 1.4 ? .55 + .4 * Math.cos(glimmer * Math.PI / .7) : .85;
+    p.globalAlpha = glimmer(time, i, moving);
     const color = f.secret ? [f.gold, f.fg, ctx.colors.jade, f.lapis][i % 4] : i % 2 ? f.gold : f.fg;
     label(p, "✦", 0, 0, size, color, size * 2, 400, "center");
     p.restore();
