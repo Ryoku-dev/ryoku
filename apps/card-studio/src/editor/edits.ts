@@ -149,6 +149,9 @@ export function order(p: Project, ids: readonly string[], how: Restack): Project
 }
 
 // the art plane a new layer joins: the front one in use that draws its layers as they are
+/** A picture main will take (electron/ipc/editor.mts: 32 MiB); checked before the file is read. */
+export const fitsPicture = (file: { size: number }) => file.size <= 32 << 20;
+
 export function homePlane(p: Project): PlaneName {
   if (p.card.sticker?.enabled) return "frame";
   for (let i = 3; i > 0; i--) {

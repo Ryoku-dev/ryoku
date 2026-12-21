@@ -144,6 +144,11 @@ export async function takeFiles(files: readonly File[], at: edits.Spec) {
       fail(tr("%1 is not a picture Card Studio can add.", file.name));
       continue;
     }
+    // main refuses what is larger too, but only after this much has been read into memory
+    if (!edits.fitsPicture(file)) {
+      fail(tr("That picture is larger than Card Studio takes (32 MiB)."));
+      continue;
+    }
     try {
       took(await api.importBytes(id, file.name, new Uint8Array(await file.arrayBuffer()), (at.plane as PlaneName) || "art0"), { name: baseName(file.name), ...at }, false, id);
     } catch (error) {
