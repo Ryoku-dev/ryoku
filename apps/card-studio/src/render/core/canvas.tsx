@@ -46,7 +46,7 @@ export function CardCanvas(props: CardCanvasProps) {
     // the world covers the card, so the scene view works in card units
     const view = createSceneView({ width: CARD.width, height: CARD.height });
     const tilt = { x: 0, y: 0 };
-    const place = { left: 0, top: 0, scale: 1 }; // what is drawn: its top left and CSS px per unit
+    const place = { left: 0, top: 0, scale: 1, bx: 0, by: 0 }; // what is drawn: its top left, CSS px per unit, and the margin px the canvas reaches past the frame
     let out: THREE.WebGLRenderTarget | null = null;
     let shown = 0; // the clock's time when this view last played
     let last = 0;
@@ -85,7 +85,9 @@ export function CardCanvas(props: CardCanvasProps) {
       // fit the card or the focus plane, or follow the explicit view
       const dpr = devicePixelRatio;
       const [width, height] = [frame.current!.clientWidth, frame.current!.clientHeight];
-      const at = fit(focus, p.view, width, height, dpr);
+      const at = fit(focus, p.view, width, height, dpr, p.bleed);
+      // the margin of a turning card is drawn, not clipped: the canvas reaches past the frame by it
+      [place.bx, place.by] = [at.margin.x * at.scale, at.margin.y * at.scale];
       [place.left, place.top, place.scale] = [at.left, at.top, at.scale];
       const { w, h } = at;
       out ??= target(w, h);
@@ -113,10 +115,13 @@ export function CardCanvas(props: CardCanvasProps) {
       blit(renderer, out.texture);
       renderer.setScissorTest(false);
       renderer.setViewport(0, 0, shared.width, shared.height);
-      const [cw, ch] = [Math.round(width * dpr), Math.round(height * dpr)];
+      const [cw, ch] = [Math.round((width + 2 * place.bx) * dpr), Math.round((height + 2 * place.by) * dpr)];
       if (host.width !== cw || host.height !== ch) [host.width, host.height] = [cw, ch];
+      Object.assign(host.style, place.bx || place.by
+        ? { left: `${-place.bx}px`, top: `${-place.by}px`, width: `${width + 2 * place.bx}px`, height: `${height + 2 * place.by}px` }
+        : { left: "0", top: "0", width: "100%", height: "100%" });
       paint.clearRect(0, 0, cw, ch);
-      paint.drawImage(shared, 0, 0, w, h, place.left * dpr, place.top * dpr, at.size.width * place.scale * dpr, at.size.height * place.scale * dpr);
+      paint.drawImage(shared, 0, 0, w, h, place.left * dpr, place.top * dpr, at.extent.width * place.scale * dpr, at.extent.height * place.scale * dpr);
       host.style.cursor = view.cursor();
 
       const done = cardRenderer.ready();
@@ -129,7 +134,7 @@ export function CardCanvas(props: CardCanvasProps) {
 
     // the pointer turns the world while pressed and tilts the card while it hovers (R9); the
     // scene view ignores it unless the card is interactive and shows a world
-    const at = (event: MouseEvent) => [(event.offsetX - place.left) / place.scale, (event.offsetY - place.top) / place.scale] as const;
+    const at = (event: MouseEvent) => [(event.offsetX - place.left - place.bx) / place.scale, (event.offsetY - place.top - place.by) / place.scale] as const;
     const listeners: [string, (event: never) => void, AddEventListenerOptions?][] = [
       ["pointerdown", (event: PointerEvent) => {
         if (event.button !== 0 || !latest.current.interactive) return;
@@ -199,6 +204,6 @@ export function CardCanvas(props: CardCanvasProps) {
 
   // the frame takes its size from className; the canvas fills it, whatever its pixels
   return <div ref={frame} className={props.className} style={{ position: "relative" }}>
-    <canvas ref={canvas} role="img" aria-label={designOf(props.source)?.name || tr("Card")} style={{ position: "absolute", inset: 0, width: "100%", height: "100%" }} />
+    <canvas ref={canvas} role="img" aria-label={designOf(props.source)?.name || tr("Card")} style={{ position: "absolute", left: 0, top: 0, width: "100%", height: "100%" }} />
   </div>;
 }

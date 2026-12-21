@@ -78,7 +78,7 @@ function Create() {
   return <section className="flow-place flow-create" aria-label={tr("Create")}>
     <div className="flow-create-stage">
       {project && <CardCanvas key={`${category}:${id}`} className="flow-sample-card" source={{ kind: "design", projectId: "", project }} replay={replay}
-        playing={playing && !reduced && !turn} interactive={playing && !reduced && !turn} turn={turn ? 1 : 0} />}
+        playing={playing && !reduced && !turn} interactive={playing && !reduced && !turn} turn={turn ? 1 : 0} bleed />}
       {project && <div className="flow-actions">
         {category !== "classic" && !reduced && <>
           <IconButton label={playing ? tr("Pause") : tr("Play")} icon={playing ? PauseIcon : PlayIcon} disabled={busy || turn} onClick={() => setPlaying(!playing)} />

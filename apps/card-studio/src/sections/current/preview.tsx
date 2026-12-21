@@ -73,7 +73,7 @@ export function Preview({ face, card, hero, view, onView, onHero, classic, reduc
       onPointerCancel={() => { drag.current = null; }}>
       {view === "card"
         ? <CardCanvas key={run} className="card-view" source={source} profile={card}
-            playing={playing && !reduced} turn={back ? 1 : 0} interactive={!reduced} />
+            playing={playing && !reduced} turn={back ? 1 : 0} interactive={!reduced} bleed />
         : <HomePlate card={card} hero={hero} />}
     </div>
     <p className="card-hint">{hintFor({ world, dragon, custom: hero.kind === "custom" })}</p>

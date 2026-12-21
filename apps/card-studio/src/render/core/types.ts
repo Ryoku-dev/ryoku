@@ -122,6 +122,9 @@ export interface CardState {
   capturing: boolean;               // a bake or share frame: deterministic, no random seeds
   editingPin: boolean;
   previewPin: boolean;
+  /** `out` holds the card plus BLEED on every side, so a flipped or tilted card is not cut off; the card's
+   *  own pixels stay those of its box. Omitted, `out` is the card alone. */
+  bleed?: boolean;
 }
 export interface CardRenderer {
   render(state: CardState, out: THREE.WebGLRenderTarget | null): void; // the whole card at out's size
@@ -145,6 +148,7 @@ export interface CardCanvasProps {
   playing?: boolean;
   interactive?: boolean;            // the pointer drives the scene and the tilt (never under reduced motion or a drag, R9)
   turn?: number;
+  bleed?: boolean;                  // draw the room a turn needs around the card (BLEED), outside the frame without a clip
   entrance?: number;                // a focused print's arrival scale, entranceScale(sceneOf(source), ms); omitted, 1 (the host drives it)
   focusPlane?: PlaneName | null;    // one plane alone over the plate, at the plane's aspect (editor)
   // CSS px per unit and the point at the top left, in card units (plane units with focusPlane); null fits

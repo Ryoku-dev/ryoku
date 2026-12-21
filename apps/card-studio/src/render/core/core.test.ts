@@ -412,6 +412,15 @@ test("a focused plane is drawn at its own aspect and no finer than its bake", ()
   assert.deepEqual([card.size.width, card.size.height, card.scale, card.top, card.w, card.h], [630, 880, 0.5, 220, 630, 880]);
 });
 
+test("a bleeding view draws the card's margin and keeps the card where it was", () => {
+  const plain = fit(null, null, 315, 880, 2), bled = fit(null, null, 315, 880, 2, true);
+  assert.deepEqual([bled.left, bled.top, bled.scale], [plain.left, plain.top, plain.scale]);
+  assert.deepEqual([bled.margin, bled.extent], [{ x: 32, y: 200 }, { width: 694, height: 1280 }]);
+  assert.deepEqual([bled.w, bled.h], [694, 1280]);
+  // a focused plane never bleeds
+  assert.deepEqual(fit("art1", null, 600, 600, 1, true).margin, { x: 0, y: 0 });
+});
+
 test("a view hands the card this machine's card and the editor's pin, and never captures", () => {
   // found in review: the view once drew every card with no profile and no pin; the contract
   // carries them, so a host passes them as props

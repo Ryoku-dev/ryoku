@@ -8,7 +8,7 @@ import { artwork } from "./artwork.ts";
 import { alpha, label, mix, shape } from "./drawing.ts";
 import { emblem } from "./emblem.ts";
 import { beat, bottom, face, markBox, rulers, sparkles, tierMark, top, type Face } from "./face.ts";
-import { art, buildsWorld, card, centred, designOf, flipProgress, inset, packOf, pinBadge, pinBox, planeBox, planeRect, rect, sceneOf, seal, stickerOf } from "./geometry.ts";
+import { art, BLEED, buildsWorld, card, centred, designOf, flipProgress, inset, packOf, pinBadge, pinBox, planeBox, planeRect, rect, sceneOf, seal, stickerOf } from "./geometry.ts";
 import { FACE, images } from "./images.ts";
 import { painter } from "./painter.ts";
 import { reverse, sticker } from "./sticker.ts";
@@ -171,13 +171,18 @@ export default {
     return {
       render(input, out) {
         g.begin(out);
+        const wide = !!input.bleed && !!out;
+        const [ew, eh] = [card.width + 2 * BLEED.x, card.height + 2 * BLEED.y];
+        // the card keeps the pixels its box would have had; `out` is bigger by the margin
+        if (wide) g.pixels.set(Math.round(out.width * card.width / ew), Math.round(out.height * card.height / eh));
         const state = motion(input), surface = g.target("card");
         renderCard(state, surface, false);
         const { turn, tilt } = state;
         const flip = (turn >= .5 ? turn - 1 : turn) * Math.PI;
         const x = state.capturing ? 0 : tilt.x * 7, y = state.capturing ? 0 : -tilt.y * 5;
         g.clear(out);
-        g.draw(surface.texture, out, card, undefined, { angle: [flip + x * Math.PI / 180, y * Math.PI / 180] });
+        g.draw(surface.texture, out, wide ? rect(BLEED.x, BLEED.y, card.width, card.height) : card, undefined,
+          { angle: [flip + x * Math.PI / 180, y * Math.PI / 180], ...(wide && { extent: rect(0, 0, ew, eh) }) });
         files.end();
       },
       renderWorld(state, out) {

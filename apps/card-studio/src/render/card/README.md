@@ -28,16 +28,19 @@ or unwear. The profile can arrive before its badge. Pass the snapshot as
   writes `dist-electron/card-rarity.mjs` with the same Hub transform as Vite, as
   a packaged app has no Node hook. `release/stage.sh` refuses a build without it.
 
+## Room to turn
+
+`CardState.bleed` (`CardCanvas bleed`) asks for `BLEED` around the card, 200 card units above and below and 32 at
+each side: `out` is that much bigger, the card keeps its own pixels, and the view's canvas reaches past its frame
+by the margin without a clip (`fit()` returns `margin` and `extent`). Create, Your card and the focused Binder
+print pass it; the Design stage does not.
+
 ## Still needed outside this folder
 
 - Entrance: for a focused print, pass `entranceScale(sceneOf(source), ms)` as
   `CardState.entrance`, with `ms` counted from when it was shown and again from
   0 on Replay. Every other card keeps 1, as Binder tiles do in the Hub. A tile passes
   `focused: false` on its print source: it keeps the exact poster and builds no world.
-- Room to turn: Qt draws a flipped or tilted card outside its box, and the near
-  edge of a flip reaches 1.44 times the card's height. `render()` needs a margin
-  in its contract, and the host an `out` about 200 card units taller above and
-  below and 32 wider at each side, drawn without a clip.
 
 ## Checks
 

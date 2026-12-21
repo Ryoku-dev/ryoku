@@ -4,6 +4,8 @@ import * as Rarity from "@hub/registry/rarity.js";
 import type { CardProfile } from "../../shared/api/card.ts";
 import { tr } from "../../shared/i18n.ts";
 import type { ScenePreset } from "../../shared/project.ts";
+import * as THREE from "three";
+import { blit } from "../core/context.ts";
 import { loadTemplate, settle } from "../core/harness.ts";
 import { createPlaneRenderer } from "../core/planes.ts";
 import type { CardState, CardVideo, RenderContext, Style } from "../core/types.ts";
@@ -59,8 +61,15 @@ export async function harnessCard(ctx: RenderContext, name: string, query: URLSe
   const source: CardState["source"] = name === "classic" ? { kind: "classic" } : { kind: "design", projectId: "", project, video: film(query.get("video")) };
   const state: CardState = {
     source, profile: fixture(), seconds, playing: false, scene: worldShown(designOf(source)) ? view.state() : null, tilt: { x, y },
-    turn: query.get("back") === "1" ? 1 : 0, entrance: 1, capturing: true, editingPin: previewPin, previewPin,
+    turn: query.get("turn") !== null ? Number(query.get("turn")) : query.get("back") === "1" ? 1 : 0, entrance: 1, capturing: query.get("live") !== "1",
+    editingPin: previewPin, previewPin, bleed: query.get("bleed") === "1",
   };
   const planes = createPlaneRenderer(ctx), renderer = card.create(ctx, planes);
-  await settle(() => renderer.render(state, null), () => renderer.ready());
+  // live=1 draws as a view does (tilt and a flip move the card); bleed=1: the whole canvas is the card and its margin (w=694 h=1280), drawn through a target as a view does
+  const size = ctx.renderer.getDrawingBufferSize(new THREE.Vector2());
+  const out = state.bleed ? new THREE.WebGLRenderTarget(size.x, size.y, { depthBuffer: false }) : null;
+  await settle(() => {
+    renderer.render(state, out);
+    if (out) { ctx.renderer.setClearColor(0, 0); ctx.renderer.setRenderTarget(null); ctx.renderer.clear(); blit(ctx.renderer, out.texture); }
+  }, () => renderer.ready());
 }

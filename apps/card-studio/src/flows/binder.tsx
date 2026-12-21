@@ -131,7 +131,7 @@ function Detail({ entry, busy, choosePrint, index, remove, usePicture }: {
     <div className="flow-binder-stage">
       <div className="flow-binder-card" hidden={videoOpen} aria-label={entry.name}>
         <CardCanvas className="flow-sample-card" source={{ kind: "print", entry: source }} turn={back ? 1 : 0} replay={replay}
-          playing={motion && playing && !back && !reduced} interactive={motion && playing && !back && !reduced} sceneKeys />
+          playing={motion && playing && !back && !reduced} interactive={motion && playing && !back && !reduced} sceneKeys bleed />
       </div>
       <div className="flow-actions">
         {!videoOpen && sticker && <Button size="compact" variant="outline" onClick={() => setBack(!back)}>{back ? tr("Front") : tr("Back of card")}</Button>}

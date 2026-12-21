@@ -8,6 +8,9 @@ import type { CardSource, CardState, PlaneName, Rect, Style } from "../core/type
 
 export const rect = (x: number, y: number, width: number, height = width): Rect => ({ x, y, width, height });
 export const card = rect(0, 0, 630, 880);
+/** Room a turning card needs around its box, in card units: a flip's near edge reaches 1.44 times the
+ *  card's height, so 200 above and below, and 32 at each side (WP3-F3). `CardState.bleed` asks for it. */
+export const BLEED = { x: 32, y: 200 };
 export const windowBox = rect(30, 104, 570, 400);
 export const art = rect(33, 107, 564, 394);
 export const seal = rect(502, 78, 104);
