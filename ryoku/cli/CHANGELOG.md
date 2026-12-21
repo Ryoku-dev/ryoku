@@ -1,6 +1,9 @@
 # Ryoku CLI Changelog
 
 ## Unreleased
+- **`ryoku browser` help lists `remove`.** The usage line named only
+  `status|install`, so the way to take a system add-on back was undocumented.
+
 - **`ryoku doctor` records the Zen policy it migrates.** Switching an old palette
   entry to the Oni add-on left a policy no removal knew about, so
   `ryoku browser remove zen` could not take it back. The note now lands in the
