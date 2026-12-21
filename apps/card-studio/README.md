@@ -49,7 +49,9 @@ as `docs/lithic/library/go/fonts`, checked by `test/fonts.test.ts`).
 **Words.** Every string a person reads goes through `tr("English")` from `src/shared/i18n.ts`: the English
 is the key of Ryoku's one catalogue (`docs/i18n.md`), `%1`..`%9` take arguments, a sentence is never built
 from pieces, and brand kana (力) are never wrapped. The shell redraws on a language change (`useWords`) and
-sets `dir` from `wordsDir()`.
+sets `dir` from `wordsDir()`, and Base UI's DirectionProvider too. Main finds the catalogue and the language
+as I18n.qml does (`electron/i18n.mts`, whose own `tr` names main's texts) and follows shell.json live. A
+section's title is `get title() { return tr("Create"); }`: `sync.py extract` finds only literal calls.
 
 ### Runtime and sandbox (WP0b-B)
 
@@ -156,11 +158,12 @@ Validate every field with `check` (`object`, `id`, `md5`, `text`, `oneOf`) or th
 | `studio:core:info` | | `{version, electron, chrome}` |
 | `studio:core:read-text` / `write-text` | `{text}` | clipboard text |
 | `studio:core:paste-file` | | the clipboard picture saved to a private 0600 file `{path, type}` (GIF, WebP, PNG, JPEG first), or null |
-| `studio:core:capabilities` | | `{capabilities, readOnly}`; readOnly is the English reason unless save-base, save-copy, import-file-only, render-base, render-copy and pack-lease are all listed (R23) |
+| `studio:core:capabilities` | | `{capabilities, readOnly}`; readOnly is the reason, in the language in force when asked, unless save-base, save-copy, import-file-only, render-base, render-copy and pack-lease are all listed (R23) |
 | `studio:core:open-file` / `save-file` | `{kind, name?}` | a path or null; kinds `picture qml project cloud png gif card` |
 | `studio:core:open-external` | `{url}` | https links the studio offers only |
 | `studio:core:open-classic` | `{section}` | `ryoku-shell studio open picture\|adjust\|words\|layout\|badge` |
 | `studio:theme:get` | | the look or null |
+| `studio:words:get` | | `{lang, dir, words}`: the language in force, its direction and its words |
 | `studio:app:ready` | | the first target `{section, project}` (call once, when listening) |
 | `studio:app:quit-ready` | `{quit}` | after `studio:app:quit`: true quits, false keeps the window |
 | `studio:assistant:rpc` | `{op, refresh?}` | Ryoni's answer to `harnesses`, `providers` or `omp-model-picker` (main rebuilds the request), or null when `ryoku-ryoni-engine` is missing or fails |
@@ -169,7 +172,8 @@ Validate every field with `check` (`object`, `id`, `md5`, `text`, `oneOf`) or th
 | `studio:assistant:validate` | `{id, project}` | the candidate through `ryoku-hub studio validate` on stdin; nothing is written |
 
 Main sends `studio:app:open {section, project}`, `studio:app:quit`, `studio:theme:changed` (a look or
-null) and `studio:project:changed` (`core.ProjectChanged`): `{id, md5, project}`, `{id, md5, project: null,
+null), `studio:words:changed {lang, dir, words}` after a language or catalogue change and
+`studio:project:changed` (`core.ProjectChanged`): `{id, md5, project}`, `{id, md5, project: null,
 error}` when the bytes do not validate, or `{id, md5: null, gone: true}` (R20, R21). For the AI chat panel
 it sends `studio:assistant:line {turn, line}` for every whole line of a reply, then
 `studio:assistant:exit {turn, code, timedOut}` (0 is the only clean exit); events keep their order, so
