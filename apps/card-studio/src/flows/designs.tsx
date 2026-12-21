@@ -7,6 +7,7 @@ import { setName as renameProject } from "../editor/edits.ts";
 import { CardCanvas } from "../render/core/canvas.tsx";
 import * as core from "../shared/api/core.ts";
 import * as api from "../shared/api/flows.ts";
+import { useFaceRender } from "../shared/face.ts";
 import { tr } from "../shared/i18n.ts";
 import type { Project, ProjectEntry } from "../shared/project.ts";
 import { ask } from "../shell/dialogs.tsx";
@@ -48,9 +49,11 @@ function Thumb({ entry, current }: { entry: ProjectEntry; current: boolean }) {
     return () => { stopped = true; observer.disconnect(); if (url) URL.revokeObjectURL(url); };
   }, [entry.id, current]);
   const data = openProject ?? project;
+  // the open design draws live, so its QML face comes from the Hub's render like on Design
+  const face = useFaceRender(entry.id, current && !!data?.face, revision);
   return <span ref={host} className="flow-project-image">
     {data && (current || !source) ? <CardCanvas key={`${entry.id}:${revision}:${video?.revision ?? ""}`} className="flow-thumb-card"
-      source={{ kind: "design", projectId: entry.id, project: data, video: video && {
+      source={{ kind: "design", projectId: entry.id, project: data, face: current ? face : undefined, video: video && {
         cover: `studio://video/cover/${entry.id}.png?v=${video.revision}`, width: video.width, height: video.height,
       } }} seconds={0} onReady={() => {
         const canvas = host.current?.querySelector("canvas");

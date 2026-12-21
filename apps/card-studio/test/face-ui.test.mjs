@@ -184,6 +184,24 @@ test("A QML face draws as the Hub renders it on Design and on Your card, and sti
   assert.ok(Math.max(...hues.map(h => apart(h, hues[0]))) > 30, "the face moves with the timeline");
   await save(design, "design-playing");
 
+  // Designs: the open design's own tile draws live, so it needs the face too, not the plain plate
+  await until(() => press(design, "Designs"), "Designs");
+  // the tile sits low in the scrolled list, so it is brought into view and found again each try
+  const tile = () => design.evaluate(`(() => {
+    const c = document.querySelector(".flow-tile[aria-current] canvas");
+    c?.scrollIntoView({ block: "center" });
+    const r = c?.getBoundingClientRect();
+    return r && r.width ? { x: r.x + r.width / 2, y: r.y + r.height * 0.7 } : null;
+  })()`);
+  await until(tile, "the open design's tile");
+  const tiled = await until(async () => {
+    const at = await tile();
+    const c3 = at && colour(decode(await design.shot()), at.x, at.y);
+    return c3 && c3.sat > 0.85 && c3;
+  }, "the face on its tile", 60_000);
+  console.log(`Designs tile: hue ${tiled.hue.toFixed(0)}`);
+  await save(design, "designs-tile");
+
   // Your card: wear it, the same face
   await design.stop();
   await hub("wear", id);
