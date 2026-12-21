@@ -8,6 +8,11 @@ var sections = [
     { id: "extension", title: "Browser extension" }
 ];
 
+// The two sentences Oni Helper, its add-on and Ryoni all repeat word for word.
+// A pill action sends on the click, so waiting for Send is not the only gate.
+var carries = "Nothing leaves this computer until you press Send or pick an action.";
+var keeps = "Answers stay in memory for two hours after their last use and are dropped the next time you ask.";
+
 var rows = [
     { id: "oni-enabled", section: "helper", label: "Enable Oni Helper", control: "custom", activatable: true,
       detail: "Open Oni from the app launcher or with your keyboard shortcut.",
@@ -17,7 +22,7 @@ var rows = [
       detail: "Ryoku Ember from your Ryoku Account unless you choose another model in Ryoni.",
       keywords: ["ryoni settings", "ember", "ryoku ember", "pi", "omp", "provider"] },
     { id: "oni-selections", section: "helper", label: "Show on browser selections", control: "custom", activatable: true,
-      detail: "Show actions when you select text on a page. Text goes to your model only when you ask. Answers stay in memory for two hours after their last use.",
+      detail: "Show actions when you select text on a page. " + carries + " " + keeps,
       keywords: ["automatic", "bubble", "menu"] },
     { id: "oni-browser", section: "extension", label: "Browser", control: "custom",
       keywords: ["Chromium", "Chrome", "Brave", "Vivaldi", "Edge", "Firefox", "Zen", "LibreWolf"] },

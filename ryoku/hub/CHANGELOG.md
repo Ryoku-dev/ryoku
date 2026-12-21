@@ -6,6 +6,12 @@
   Quickshell "classic" window and its rail button are gone. If Electron cannot
   start or has no WebGL2, the Quickshell Studio opens the same section;
   `RYOKU_CARD_STUDIO=qml` or `ryoku-shell studio use qml` keeps it for good.
+- **Oni says when text actually leaves.** The **Show on browser selections** row
+  promised nothing goes to the model until you ask. A pill action sends the
+  selection on the click, so the row now reads
+  **Nothing leaves this computer until you press Send or pick an action**, and it
+  says the answers are dropped on the next ask.
+
 - **Oni says what a question carries, in one set of words.** The browser approval
   step and the **Show on browser selections** row now state
   **Sends: your selected text · site name**, the same line the helper composer

@@ -32,9 +32,19 @@ test('built-in Oni models have readable names', () => {
     assert.equal(guidance.modelName({ configured: true, harness: 'ryoni', provider: 'pool', model: 'auto' }, tr), 'Ryoni Auto');
 });
 
+// The pill sends the selection on the click, so the row may not promise a Send gate.
+test('the selections row says when text leaves this computer', () => {
+    const schema = {};
+    runInNewContext(readFileSync(new URL('../schema/oni-helper.js', import.meta.url), 'utf8').replace(/^\.pragma .*$/m, ''), schema);
+    const row = schema.rows.find(entry => entry.id === 'oni-selections');
+    assert.match(row.detail, /Nothing leaves this computer until you press Send or pick an action\./);
+    assert.doesNotMatch(row.detail, /only when you ask/);
+});
+
 test('the selections row says how long answers stay', () => {
     const schema = {};
     runInNewContext(readFileSync(new URL('../schema/oni-helper.js', import.meta.url), 'utf8').replace(/^\.pragma .*$/m, ''), schema);
     const row = schema.rows.find(entry => entry.id === 'oni-selections');
     assert.match(row.detail, /Answers stay in memory for two hours after their last use/);
 });
+
