@@ -31,6 +31,7 @@ echo "$*" >>"$HOME/npm.log"
 case "$*" in
   "ci --prefer-offline")
     [[ ! -e $HOME/hang-ci ]] || sleep 30
+    [[ ! -e $HOME/interrupt-ci ]] || exit 130
     [[ ! -e $HOME/fail-ci ]]
     # An editor saves while the build runs
     [[ ! -e $HOME/edit-during-ci ]] || echo '{"edit":"half"}' >package.json
@@ -116,11 +117,24 @@ touch "$HOME/hang-ci"
 deploy_card_studio >"$work/out" 2>"$work/log"
 [[ ! -e $HOME/npm.log ]] && grep -q "failed to build" "$HOME/notes.log"
 [[ $(<"$failed") == "$failed_at" ]]
+# The skip line says how to retry now
+grep -q 'RYOKU_CARD_STUDIO_RETRY=1' "$work/out" && grep -q 'card-studio.failed' "$work/out"
 # After a day it tries again, and the timeout bounds a hung npm
 echo "${failed_at% *} $(($(date +%s) - 90000))" >"$failed"
 SECONDS=0
 RYOKU_CARD_STUDIO_TIMEOUT=1 deploy_card_studio 2>"$work/log"
 ((SECONDS < 20)) && grep -qi warning "$work/log" && [[ $(<"$HOME/npm.log") == "ci --prefer-offline" ]]
+rm "$HOME/hang-ci" "$HOME/npm.log" "$failed"
+# An update the person interrupted is not a failed tree: nothing is remembered
+touch "$HOME/interrupt-ci"
+deploy_card_studio 2>"$work/log"
+[[ ! -e $failed ]] && [[ $(<"$HOME/npm.log") == "ci --prefer-offline" ]]
+rm "$HOME/interrupt-ci" "$HOME/npm.log"
+# A remembered failure can be skipped once with RYOKU_CARD_STUDIO_RETRY=1
+echo "$(git rev-parse HEAD >/dev/null; key) $(date +%s)" >"$failed"
+touch "$HOME/hang-ci"
+RYOKU_CARD_STUDIO_RETRY=1 RYOKU_CARD_STUDIO_TIMEOUT=1 deploy_card_studio 2>"$work/log"
+[[ $(<"$HOME/npm.log") == "ci --prefer-offline" ]]
 rm "$HOME/hang-ci" "$HOME/npm.log" "$failed"
 deploy_card_studio
 first=$(key)

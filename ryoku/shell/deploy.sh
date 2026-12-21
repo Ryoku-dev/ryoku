@@ -1168,12 +1168,12 @@ deploy_card_studio() {
   tree=$(card_studio_key) || tree=
   if [[ -n $tree && -f $stamp && $(<"$stamp") == "$tree" && -x $target/current/electron/electron && -x $launcher ]]; then
     piece_end skipped
-  elif [[ -n $tree && -f $failed ]] && read -r ftree fwhen <"$failed" && [[ $ftree == "$tree" && $fwhen =~ ^[0-9]+$ ]] &&
+  elif [[ -z ${RYOKU_CARD_STUDIO_RETRY:-} && -n $tree && -f $failed ]] && read -r ftree fwhen <"$failed" && [[ $ftree == "$tree" && $fwhen =~ ^[0-9]+$ ]] &&
     (($(date +%s) - fwhen < 86400)); then
     # A tree that could not build (offline, no cache) would stall every
     # update; a newer tree has another key and tries at once.
-    say "Card Studio skipped: this version failed to build less than a day ago"
-    piece_note "Card Studio skipped: this version failed to build less than a day ago"
+    say "Card Studio skipped: this version failed to build less than a day ago (retry now with RYOKU_CARD_STUDIO_RETRY=1, or delete ${failed/#"$HOME"/\~})"
+    piece_note "Card Studio skipped: this version failed to build less than a day ago (RYOKU_CARD_STUDIO_RETRY=1 retries now)"
     piece_end skipped
   elif [[ -n $tree ]] && (
     mkdir -p "$target" || exit 1
@@ -1183,7 +1183,7 @@ deploy_card_studio() {
       # A cold cache or no network makes npm and Electron's download retry
       # for minutes, so each step is bounded.
       cd "$app" && timeout -k 10 "$limit" npm ci --prefer-offline && timeout -k 10 "$limit" npm run build &&
-        timeout -k 10 "$limit" release/stage.sh "$tmp/app" || exit 1
+        timeout -k 10 "$limit" release/stage.sh "$tmp/app" || exit $?
       # An edit saved meanwhile is not in $tree, and later deploys of
       # $tree would reuse this bundle without building again.
       if [[ $(card_studio_key) != "$tree" ]]; then
@@ -1218,8 +1218,9 @@ deploy_card_studio() {
     piece_end
   else
     rc=$?
-    # Status 3 is an edit saved mid-build: the tree is fine, so do not remember it.
-    [[ -z $tree || $rc == 3 ]] || printf '%s %s\n' "$tree" "$(date +%s)" >"$failed"
+    # Status 3 is an edit saved mid-build, 130 and 143 an interrupted update:
+    # the tree is fine, so do not remember it.
+    [[ -z $tree || $rc == 3 || $rc == 130 || $rc == 143 ]] || printf '%s %s\n' "$tree" "$(date +%s)" >"$failed"
     say "warning: Card Studio build failed, keeping the previous install or Quickshell" >&2
     piece_note "Card Studio build failed; the previous install or the QML Studio stays"
     piece_end failed
