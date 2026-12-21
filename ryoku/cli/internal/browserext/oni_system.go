@@ -13,7 +13,6 @@ import (
 	"os/exec"
 	"path/filepath"
 	"regexp"
-	"slices"
 	"strings"
 )
 
@@ -136,10 +135,15 @@ func (e Env) trustedChain(path string) error {
 type oniSystemStatus struct {
 	Available bool `json:"available"`
 	Installed bool `json:"installed"`
-	// Held says a Ryoku entry is still here in the policy or the record, at any
-	// packaged version. That is the question a removal asks: an entry the browser
-	// offers from an older bundle is still Ryoku's to take back.
+	// Held says Ryoku recorded a Ryoku entry for this browser, at any packaged
+	// version. That is the question a removal asks: only a recorded entry is one the
+	// revert takes back, and an entry the browser offers from an older bundle is
+	// still Ryoku's.
 	Held bool `json:"held"`
+	// Foreign names the policy file that holds a Ryoku entry Ryoku never wrote. The
+	// revert leaves it byte for byte, so a password changes nothing: only the
+	// administrator can remove it, and the app says so instead of offering a button.
+	Foreign string `json:"foreign,omitempty"`
 }
 
 // oniSystem reports or does the root half for one system Gecko browser.
@@ -159,6 +163,10 @@ func (e Env) oniSystem(verb, id string) (oniSystemStatus, error) {
 	}
 	roots := e.geckoRoots(b)
 	if len(roots) == 0 {
+		// The browser can be gone with the record still noting what was added to it.
+		// That note is the only proof there is something to clear, so the read says
+		// it holds one and the removal reaches the root half to drop it.
+		result.Held = len(e.oniRecorded(id)) > 0
 		return result, nil
 	}
 	if e.signedXPI != "" {
@@ -171,11 +179,11 @@ func (e Env) oniSystem(verb, id string) (oniSystemStatus, error) {
 			return result, err
 		}
 	}
-	installed, held, err := e.oniSeen(b, id)
+	installed, held, foreign, err := e.oniSeen(b, id)
 	if err != nil {
 		return oniSystemStatus{}, err
 	}
-	result = oniSystemStatus{Available: true, Installed: installed, Held: held}
+	result = oniSystemStatus{Available: true, Installed: installed, Held: held, Foreign: foreign}
 	if verb == "status" || result.Installed && verb == "install" {
 		return result, nil
 	}
@@ -190,11 +198,11 @@ func (e Env) oniSystem(verb, id string) (oniSystemStatus, error) {
 			if err := e.RemoveSystem(b); err != nil {
 				return oniSystemStatus{}, err
 			}
-			if installed, held, err = e.oniSeen(b, id); err != nil {
+			if installed, held, foreign, err = e.oniSeen(b, id); err != nil {
 				return oniSystemStatus{}, err
 			}
 		}
-		return oniSystemStatus{Available: true, Installed: installed, Held: held}, nil
+		return oniSystemStatus{Available: true, Installed: installed, Held: held, Foreign: foreign}, nil
 	}
 	if err := e.InstallSystem(b); err != nil {
 		return oniSystemStatus{}, err
@@ -204,10 +212,13 @@ func (e Env) oniSystem(verb, id string) (oniSystemStatus, error) {
 }
 
 // oniSeen reads what the policy files and the record hold for b: installed when
-// every policy target names this packaged add-on, held when any of them keeps a
-// Ryoku entry at any version, or the record still notes one.
-func (e Env) oniSeen(b Browser, id string) (installed, held bool, err error) {
+// every policy target names this packaged add-on, held when Ryoku recorded one, at
+// any version, and foreign with the path of a file that keeps a Ryoku entry Ryoku
+// never wrote.
+func (e Env) oniSeen(b Browser, id string) (installed, held bool, foreign string, err error) {
 	targets := e.PolicyTargets(b)
+	notes := e.oniRecorded(id)
+	held = len(notes) > 0
 	installed = len(targets) > 0 && e.signedXPI != ""
 	for _, path := range targets {
 		if err = e.trustedPath(path, false, true); err != nil {
@@ -215,19 +226,35 @@ func (e Env) oniSeen(b Browser, id string) (installed, held bool, err error) {
 		}
 		body, rerr := os.ReadFile(path)
 		if rerr != nil && !os.IsNotExist(rerr) {
-			return false, false, rerr
+			return false, false, "", rerr
 		}
 		var entry string
 		if entry, err = oniPolicyEntry(body); err != nil {
-			return false, false, err
+			return false, false, "", err
 		}
-		held = held || entry != ""
+		if entry != "" && !notes[filepath.Clean(path)] && foreign == "" {
+			foreign = path
+		}
 		installed = installed && entry == e.xpiURL()
 	}
-	if !held {
-		held = slices.Contains(recordedBrowsers(e.Sys(e.Record)), id)
+	return installed, held, foreign, nil
+}
+
+// oniRecorded lists the policy paths the root record notes for one browser, by the
+// path it wrote. An entry found in a file outside that list is the administrator's,
+// and the revert leaves it as it is.
+func (e Env) oniRecorded(id string) map[string]bool {
+	out := map[string]bool{}
+	rec, err := readRecord(e.Sys(e.Record))
+	if err != nil {
+		return out
 	}
-	return installed, held, nil
+	for _, ent := range rec.Entries {
+		if ent.Browser == id {
+			out[filepath.Clean(ent.Path)] = true
+		}
+	}
+	return out
 }
 
 // oniPolicyEntry is the install_url of the Ryoku entry an admin left, or "" when

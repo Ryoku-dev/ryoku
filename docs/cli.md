@@ -243,6 +243,8 @@ Reports or writes the `ExtensionSettings` policy of a Firefox or Zen that the
 distribution owns (`/usr/lib/firefox`, `/opt/zen-browser-bin`), which a user
 installer cannot reach. Only the signed add-on inside the system Ryoni package
 is a source, and an entry an administrator set another way is left alone.
+The read answers `held` for an entry the record notes, and `foreign` with the file
+that holds one Ryoku never wrote, which only the administrator can remove.
 `status` is read-only; `install` and `remove` run the root half under
 `dev.ryoku.browser.manage`, so the first one asks for an administrator's
 password and keeps it for the session. Oni Helper calls `install` when it sets

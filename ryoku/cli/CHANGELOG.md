@@ -9,8 +9,16 @@
 - **A removal takes a system policy back after Ryoni is gone.** `ryoku browser
   status` answered `available: false` once the packaged add-on left with Ryoni,
   so `ryoku browser remove` replied without asking root and the root-owned
-  Firefox or Zen policy stayed for good. The status now reports `held`: any
-  Ryoku entry in a policy or the record, at any packaged version.
+  Firefox or Zen policy stayed for good. The status now reports `held`: a Ryoku
+  entry the record notes, at any packaged version, and it says `held` when the
+  browser is gone but the record still notes the entry.
+
+- **A policy Ryoku did not write is not offered as a password prompt.** `held`
+  counted any Ryoku-id entry, so `ryoku browser remove` asked root for an entry
+  the record has nothing for. The revert leaves that file byte for byte, which is
+  right, and the next read said `held` again: the prompt came back forever. The
+  status now answers `foreign` with the path of the file that holds such an
+  entry, and the removal settles it with a read.
 
 - **`ryoku browser` help lists `remove`.** The usage line named only
   `status|install`, so the way to take a system add-on back was undocumented.

@@ -66,16 +66,16 @@ func TestOniSystemRemovesAfterThePackageLeft(t *testing.T) {
 	write(t, root+"/application.ini", "[App]")
 	policy := root + "/distribution/policies.json"
 	write(t, policy, `{"policies":{"DisableTelemetry":true}}`)
-	if got := oniAnswer(t, e, "install", "firefox"); !got["installed"] {
+	if got := oniAnswer(t, e, "install", "firefox"); got["installed"] != true {
 		t.Fatalf("install: %v", got)
 	}
 	if err := os.RemoveAll(e.Sys(oniPackages)); err != nil {
 		t.Fatal(err)
 	}
-	if got := oniAnswer(t, e, "status", "firefox"); !got["available"] || !got["held"] {
+	if got := oniAnswer(t, e, "status", "firefox"); got["available"] != true || got["held"] != true {
 		t.Fatalf("status with the package gone: %v", got)
 	}
-	if got := oniAnswer(t, e, "remove", "firefox"); got["held"] || got["installed"] {
+	if got := oniAnswer(t, e, "remove", "firefox"); got["held"] == true || got["installed"] == true {
 		t.Fatalf("remove with the package gone: %v", got)
 	}
 	if entry := policyEntryURL(policy); entry != "" {
@@ -86,9 +86,11 @@ func TestOniSystemRemovesAfterThePackageLeft(t *testing.T) {
 	}
 }
 
-// A policy that names another packaged version is not the installed one, but it
-// is still a Ryoku entry, so a removal answers that it holds something.
-func TestOniSystemHoldsAnOtherVersionEntry(t *testing.T) {
+// An entry Ryoku never recorded is not Ryoku's to take back. The revert works from
+// the record and leaves an administrator's file byte for byte, so asking root for it
+// changes nothing and the next read says the same again, forever. The read names the
+// file that holds it instead, and the removal answers without a password.
+func TestOniSystemReportsAnUnrecordedEntryAsForeign(t *testing.T) {
 	e := testEnv(t)
 	write(t, e.Sys(oniPackages+"/ryoku-1.3.0.xpi"), "fixture packaged XPI")
 	root := e.Sys("/usr/lib/firefox")
@@ -97,22 +99,73 @@ func TestOniSystemHoldsAnOtherVersionEntry(t *testing.T) {
 	stale := `{"policies":{"ExtensionSettings":{"ryoku-theme@ryoku.arch":` +
 		`{"installation_mode":"normal_installed","install_url":"file:///opt/ryoni/oni-helper/browser/packages/ryoku-1.2.0.xpi"}}}}`
 	write(t, policy, stale)
-	if got := oniAnswer(t, e, "status", "firefox"); got["installed"] || !got["held"] {
-		t.Fatalf("status with an older entry: %v", got)
+	if got := oniAnswer(t, e, "status", "firefox"); got["installed"] == true || got["held"] == true ||
+		got["foreign"] != policy {
+		t.Fatalf("status of an entry Ryoku did not write = %v, want foreign %s", got, policy)
 	}
-	// Nothing of ours is recorded, so the removal leaves the administrator's file
-	// alone and still says the entry is here.
-	if got := oniAnswer(t, e, "remove", "firefox"); !got["held"] {
-		t.Fatalf("remove of an unrecorded entry: %v", got)
+	if got := oniAnswer(t, e, "remove", "firefox"); got["held"] == true || got["foreign"] != policy {
+		t.Fatalf("remove of an entry Ryoku did not write = %v", got)
 	}
 	if data, err := os.ReadFile(policy); err != nil || string(data) != stale {
 		t.Fatalf("the removal rewrote a policy it never wrote: %s", data)
+	}
+	// Nothing of ours is recorded, so the person's half settles this with a read.
+	if status, err := e.oniSystem("status", "firefox"); err != nil || !oniAnswersAlone("remove", status) {
+		t.Fatalf("remove of a foreign entry answers alone = %v, err %v", oniAnswersAlone("remove", status), err)
+	}
+}
+
+// A recorded entry at another packaged version is not the installed one, and it is
+// still Ryoku's to take back.
+func TestOniSystemHoldsARecordedEntryOfAnyVersion(t *testing.T) {
+	e := testEnv(t)
+	write(t, e.Sys(oniPackages+"/ryoku-1.3.0.xpi"), "fixture packaged XPI")
+	root := e.Sys("/usr/lib/firefox")
+	write(t, root+"/application.ini", "[App]")
+	policy := root + "/distribution/policies.json"
+	write(t, policy, `{"policies":{"DisableTelemetry":true}}`)
+	if got := oniAnswer(t, e, "install", "firefox"); got["installed"] != true {
+		t.Fatalf("install: %v", got)
+	}
+	older := `{"policies":{"ExtensionSettings":{"ryoku-theme@ryoku.arch":` +
+		`{"installation_mode":"normal_installed","install_url":"file:///opt/ryoni/oni-helper/browser/packages/ryoku-1.2.0.xpi"}}}}`
+	write(t, policy, older)
+	if got := oniAnswer(t, e, "status", "firefox"); got["installed"] == true || got["held"] != true {
+		t.Fatalf("status of a recorded older entry = %v", got)
+	}
+	if got := oniAnswer(t, e, "remove", "firefox"); got["held"] == true || got["foreign"] != nil {
+		t.Fatalf("remove of a recorded older entry = %v", got)
+	}
+	if entry := policyEntryURL(policy); entry != "" {
+		t.Fatalf("the recorded entry was left behind: %s", entry)
+	}
+}
+
+// The browser can be uninstalled while its record still notes the policy. That note
+// is the only proof there is something to clear, so the read says it holds one.
+func TestOniSystemHoldsWhatTheRecordNotesWithoutTheBrowser(t *testing.T) {
+	e := testEnv(t)
+	write(t, e.Sys(oniPackages+"/ryoku-1.3.0.xpi"), "fixture packaged XPI")
+	root := e.Sys("/usr/lib/firefox")
+	write(t, root+"/application.ini", "[App]")
+	write(t, root+"/distribution/policies.json", `{"policies":{"DisableTelemetry":true}}`)
+	if got := oniAnswer(t, e, "install", "firefox"); got["installed"] != true {
+		t.Fatalf("install: %v", got)
+	}
+	if err := os.RemoveAll(root); err != nil {
+		t.Fatal(err)
+	}
+	if got := oniAnswer(t, e, "status", "firefox"); got["held"] != true {
+		t.Fatalf("status with the browser gone and the record noting it = %v", got)
+	}
+	if status, err := e.oniSystem("status", "firefox"); err != nil || oniAnswersAlone("remove", status) {
+		t.Fatalf("remove of a noted entry answers alone = %v, err %v", oniAnswersAlone("remove", status), err)
 	}
 }
 
 // oniAnswer is what `ryoku browser <verb> <id>` prints, as the helper reads it.
 // The root half is called directly: a test never hands anything to pkexec.
-func oniAnswer(t *testing.T, e Env, verb, id string) map[string]bool {
+func oniAnswer(t *testing.T, e Env, verb, id string) map[string]any {
 	t.Helper()
 	got, err := e.oniSystem(verb, id)
 	if err != nil {
@@ -122,7 +175,7 @@ func oniAnswer(t *testing.T, e Env, verb, id string) map[string]bool {
 	if err != nil {
 		t.Fatal(err)
 	}
-	var out map[string]bool
+	var out map[string]any
 	if err := json.Unmarshal(body, &out); err != nil {
 		t.Fatalf("%s %s: %v (%s)", verb, id, err, body)
 	}
@@ -140,6 +193,7 @@ func TestOniRemovalAsksRootOnlyForSomethingToTakeBack(t *testing.T) {
 	}{
 		{`{"available":false,"installed":false,"held":false}`, true, false},
 		{`{"available":true,"installed":false,"held":false}`, true, false},
+		{`{"available":true,"installed":false,"held":false,"foreign":"/usr/lib/firefox/distribution/policies.json"}`, true, false},
 		{`{"available":true,"installed":false,"held":true}`, false, false},
 		{`{"available":false,"installed":false,"held":true}`, false, false},
 		{`{"available":true,"installed":true,"held":true}`, false, true},
