@@ -69,67 +69,16 @@ the rest:
   approval only while it shows. The `ra_` account ID stays hidden behind Show
   ID, so a screenshot does not hand it to someone who would quote it to
   support as theirs; it grants nothing on its own.
-- **Live cards**: your system card kept online and shown on friends' desktops,
-  live and animated. Only the sharer needs an account; card updates come with Ryoku Ember, $5 a month or $48 a year
-  before tax, sold through Link (Get Creator opens the website's Cards page).
-  Ryoku team members get it included: while a linked computer holds an active
-  team badge, Creator reads Included with your team badge and offers no
-  purchase. **This computer** links this computer's card in one click once
-  Creator is active, or at once on a computer with its own team badge (the link
-  is what turns team Creator on; until then Creator reads Included once this
-  computer is linked), and the account and online-card terms are accepted on
-  the website. Without either it reads Needs Creator, since a link only shows
-  the card live while Creator is active. Unlink asks first.
-- **Ryoku Ember**: a proposed subscription that would include Creator. It is
-  not available yet; existing Creator subscriptions stay unchanged. The
-  account service remains at `https://ai.ryoku.dev`.
-
-Settings signs in to Ryoku's own account service, `https://ai.ryoku.dev`;
-`RYOKU_ACCOUNTS_URL` points it at another one, such as a local test server. While
-signed out, **This computer** reads Sign in to link. Link asks the service for a
-challenge bound to this account, card and origin, and signs it with the exact
-`LINK <cardID>` confirmation the service discloses; the private seed never
-leaves the computer, and unlinking leaves offline cards alone.
-
-The card studio's **Submit** tab sends a design or picture for online review under
-the account, and leads to the Ryoku Account page while signed out. The offline
-picture and design tools stay independent of it.
-
-Submissions start with a local design folder or ZIP, or a PNG, JPEG, GIF or WebP.
-The local sandbox checks every asset before a preview is shown, then the separate
-rights, policy and review confirmations authorize a detached signature over the
-original archive hash, complete inventory, current policy version and fresh nonce.
-The signature asserts assent and exact bytes, not proof that a local check happened.
-The job UUID and service state stay visible, with immutable upload retry and cancel
-for eligible jobs, and queued or awaiting signature never means approved
-
-Selecting an approved publication does not enable live-card sync, and the existing
-sharing toggle stays off by default. Publication still needs current entitlement,
-independent technical inspection and authorized review, not just a local preview
 
 The native commands all start with `ryoku-hub account`:
 
 ```text
 status | signin | poll | cancel | signout | website
-link
-link <displayed challengeID> "LINK <cardID>"
-unlink <displayed accountID> <displayed cardID>
-submission prepare <design|hero> <path>
-submission submit <displayed nonce> <displayed originalSha> rights policy review
-submission <upload|status|cancel|select> <displayed job UUID>
-submission clear
 ```
 
 They need an unlocked Secret Service keyring and `secret-tool`, keep bearer and
 refresh tokens out of QML, argv and local state files, and use a cross-process lock
 for rotating refresh tokens rather than adding an account daemon
-
-Each configured server needs its derived `ryoku-server-<origin hash>` scope created
-and assigned to the public device-grant OAuth application in Clerk's dashboard.
-Unknown scopes are refused, not replaced with an unscoped sign-in. Account, Clerk,
-the Gate bridge and its inspection/restricted approval keys must be configured
-separately before submissions can run, and these private-test sources do not
-authorize a public launch or live billing
 
 ## Independent applications
 
@@ -459,9 +408,7 @@ The remaining tabs of **Your card** control the classic artwork and Home.
   size and ink (dots), and Reset. Dragging the picture on the preview moves it
   and the wheel zooms it. A new picture starts as a photo filling its frame.
 - **Words**: the name, the line under it and the big words; with the Stand
-  card style (its owner only), the Stand's name too. A badge holder's line and
-  Stand's name reach friends' binders with their live card (see "A badge
-  holder's own words" below).
+  card style (its owner only), the Stand's name too.
 - **Layout**: whether Home shows the plate or the card (`homeView`), the
   plate's parts and the figure's side. There is no choice of card style here.
 - **Badge**: the badge and certificate, request code, activation, and your own
@@ -711,8 +658,7 @@ the Ryoku Discord and paste the returned code into Activate. Core, NixOS and
 founder badges are given, changed and taken back in Ryoku Centre, on its Team
 page. One given there needs no code: with the card online, this machine finds its
 own badge in the signed team list the next time it checks, and a changed badge
-replaces the old one the same way. Card designs do not go through Discord; see
-[Submitting a card for other people](card-security.md).
+replaces the old one the same way. Card designs do not go through Discord.
 Codes are signed and tied to this machine's device key, not unlocked by a setting
 or by copying the codebase. The 16-hex card id comes from the first eight bytes
 of SHA-256 over `ryoku-card-id-v1`, a zero byte and the device public key, not
@@ -771,29 +717,6 @@ its still are drawn without it, nothing of it goes to Ryoku's servers, and
 friends' binders show the classic card on the live record. **Stop wearing**
 (`ryoku-hub design unwear`) removes it.
 
-**Have friends see it.** **Submit** in Card Studio sends the design to
-`cards.ryoku.dev`. It needs a Ryoku Account with a Creator plan, or an Ember plan
-that includes Creator; a badge alone does not submit. The pack is opened only in an
-isolated virtual machine, which re-encodes every picture and draws the real card.
-An AI check then gives its opinion, and a maintainer approves or declines it in a
-private Discord channel or in Ryoku Centre. Nothing shows to friends until then.
-Submit shows where the design is, and why if it was declined.
-
-A team design linked to a badge is the owner's to approve. An approval counts only
-while the login holds an active badge: team.ryoku.dev lists it, every machine of that
-login wears it, and friends' binders show it.
-The approved design comes first: it takes the worn one's place, the private
-copy is removed, and wearing another is refused while it stands. The owner's
-Stand style is still drawn over any design on a card that wears it. The holder
-is not fixed to it: `ryoku-hub design retire` takes that design off their card
-for their whole login, here and in friends' binders, and `ryoku-hub design
-restore` puts the same one back. The newest signed approval timestamp per login
-wins, so Ryoku's next approval wears again by itself.
-An owner can paste a pending pack's SHA to preview it.
-The newest signed approval timestamp per login wins. Reposting the same approval
-does nothing, and an older approval or a different one with the same timestamp
-cannot replace it.
-
 A design contains `design.json` and flat PNG, JPEG or WebP files. Animated WebP
 is allowed. There is no QML, JavaScript, shader, executable, external URL or
 subdirectory. The JSON gives the badge its centre mark, code word, kanji (up to
@@ -815,108 +738,6 @@ deterministic zip. Fetching a design verifies its hash before extraction.
 
 Settings reads badge status on opening, after badge or design actions and
 every ten minutes while open.
-
-**Live cards.** Anyone can keep their card online: the switch **Keep my card up
-to date for friends** (`components/about/CardOnlineSwitch.qml`, on the studio's
-Share and Badge tabs, with an info button that explains it plainly) runs
-`ryoku-hub badge online on|off` and starts off for everyone, badge holders too. While it
-is on, Settings publishes a signed card record three seconds after profile or
-hardware-code changes settle, and only once the machine's full read-out and the
-card's code (with its distro) are in; Settings starts the read-out for it when
-no page has. Published sooner, a record carried no threads, refresh rate or
-width and dropped the card's rarity in every binder. The record carries the
-machine's public key (`device`), whose hash is the card id, so it needs no
-badge: only that machine can sign it, and binders check the signature
-themselves. Turning the switch off sends a DELETE signed by the same key. A
-custom picture is drawn into a fresh temporary still without the seal, which
-overlaps the figure's corner and would leave a clipped copy in the picture; the
-backend crops and bounds it, then the temporary still is deleted. A local
-design preview is never published. Each record is stamped after the last one
-this machine published, so a clock that stepped back can't get it refused as
-older. When the gate refuses a record because this computer's clock is more
-than ten minutes off, it is stamped again in the gate's time from its `Date`
-header; when a gate replica hasn't seen a badge published a moment ago, it is
-sent again six seconds later. Any other refusal is shown with the gate's
-reason. A sync or status error clears itself once the next one succeeds.
-cards.ryoku.dev deletes a record nobody has changed in 90 days; binders keep the
-copy they have.
-
-**Two hostnames.** Ryoku's gate answers on two hostnames. `cards.ryoku.dev` is
-the card service: everyone's live cards, Creator designs, submissions, reviews
-and card safety. `team.ryoku.dev` serves only org members who hold a signed
-badge certificate: the badge list, issuing and revoking badges, and team design
-packs. The backend reaches them through `cardsURL()` and `teamURL()`
-(`backend/teamhttp.go`); `RYOKU_CARDS_URL` and `RYOKU_TEAM_URL` point them at
-another HTTPS origin, or a loopback gate for tests. A failed request names the
-hostname that failed. A submission and its approved publication are bound to
-the cards origin.
-
-A card with a style is published as a version 3 record (version 4 when it
-carries words too). It has the version 2 fields plus `style`, signed with the
-domain `ryoku-card-v3` over the version 2 payload, then the style's byte length
-as two big-endian bytes, then the style in UTF-8. Only a machine whose badge's
-login owns the style builds one. A classic card stays version 2 and never says
-`classic`. cards.ryoku.dev refuses a styled record from a machine without an
-active badge, and from one whose badges' logins don't own the style ("This card
-style belongs to another badge holder"); it withholds and deletes a stored one
-once its badges stop owning the style. A binder draws a friend's style only when
-the gate vouches for an active badge on that card whose device signed the
-record and whose login owns the style. A style id it doesn't know yet is drawn
-classic, and a card added from its picture alone is always classic.
-
-**A badge holder's own words.** A holder's live card also carries their motto
-(the line under the name, up to 128 characters) and, with the Stand style, the
-Stand's name from Words (up to 64), as a version 4 record: the version 2 fields,
-an optional `style`, and `tagline` and `standName`, each present only when set.
-It is signed with the domain `ryoku-card-v4` over the version 2 payload, then
-the style, the tagline and the Stand's name, each as its UTF-8 byte length in
-two big-endian bytes followed by its bytes (an absent one is length 0). A style
-alone stays version 3, so binders from before words keep reading it. The words
-go out trimmed, in NFC and cut to their cap (`backend/cardwords.go`); the stock
-motto, an empty line, and words that break the rule are not sent, and a Stand's
-name goes only with the Stand style. Words may not hold markup (`<`, `>`, `&`),
-control or format characters (bidi overrides and isolates, zero-width spaces
-and joiners, the soft hyphen), line or paragraph separators, private-use
-characters, non-characters, Hangul fillers, the replacement character or
-spaces at either end, and must be in NFC: cards.ryoku.dev and the binder apply
-the same rule. Changing the words publishes the card again. cards.ryoku.dev
-refuses a worded record from a machine without an active badge, and withholds
-and deletes it as it does a styled one. A friend's binder shows the words only
-when the gate vouches for an active badge on that card whose device signed the
-record: the classic card's flavour box then holds the whole motto, and the
-Stand card's balloon and 『』 name read the friend's own. Otherwise the flavour
-box keeps the card code's line (its first 20 bytes) or, when the card carries
-none, Ryoku's motto with its gloss, and the Stand is named after that.
-
-**The binder's check.** One request (`POST /v1/cards/batch`,
-`backend/cardpull.go`) carries every card id with the version the binder holds,
-and returns only the records that changed, the active badges and approved card
-designs for those cards, and the server's next check time. The binder asks nothing
-before that time (`$XDG_CACHE_HOME/ryoku/team/pull.json`); all times are the
-server's UTC epoch seconds, adjusted by the measured offset, so a time zone or
-clock change on the reader's machine buys no extra check, and the gate rate
-limits checks per address on its side. A badge holder's **Refresh** may check
-early: it asks at once, whatever the next check time or a pause says, with a
-proof signed by the badge's device over the badge id, the proof's time and the
-exact batch (`ryoku-pull-v2`). cards.ryoku.dev gives each badge ten early
-refreshes per UTC day, counted on its side per badge id, so neither the clock,
-the time zone, a reinstall nor a second address buys more; an early refresh
-skips the schedule and the per-address limits, and the gate takes each proof
-once. Every answer to a proof says how many are left (`holderLeft`), and the
-binder's line under its header says it plainly, with the time they come back
-(the gate's next UTC midnight). Once they are used, Refresh keeps the usual
-schedule until then. Opening the binder, or a check that is due anyway, never
-spends one. When Cloudflare's daily request cap is reached, the binder says
-updates are paused and resume at the next UTC midnight, taken from the server's
-`Date` header; a holder with early refreshes left can still press Refresh to
-ask again. Cards show as
-**Live** (its owner's changes reach you), **no longer online** (the last
-version you got, after its owner turned the switch off or left it unchanged for
-90 days), or a picture only. Verified badges still show their role, issuer,
-date and certificate. Records and pictures are kept in
-`$XDG_CACHE_HOME/ryoku/team` (`record-<card id>.json` and `.jpg`), so an
-unchanged picture isn't downloaded again and the last verified copy stands in
-whenever the gate can't answer.
 
 A card's picture file is rewritten in place when it changes, and Qt keeps an
 image it has loaded by its URL, so the figure's URL carries a revision: a
