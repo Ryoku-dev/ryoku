@@ -5,7 +5,7 @@ import { app, BrowserWindow, clipboard, dialog, shell } from "electron";
 import { execFile } from "node:child_process";
 import { randomUUID } from "node:crypto";
 import { mkdtempSync, rmSync } from "node:fs";
-import { readFile, writeFile } from "node:fs/promises";
+import { readFile, stat, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { FILE_KINDS, fileFilter, fileFolder } from "../files.mts";
 import { access } from "../gates.mts";
@@ -83,6 +83,10 @@ export function register(ctx: Context): void {
         };
         if (live) ctx.send("studio:project:changed", { id, ...change });
       });
+    }, () => {
+      // the video folder's mark (swapped whole by set, gone after remove) tells a video change from a save's touch
+      void stat(join(dir, "video")).then(info => `${info.ino}:${info.ctimeMs}`, () => "")
+        .then(video => { if (live) ctx.send("studio:editor:touched", { id, video }); });
     });
     unwatch = () => { live = false; stop(); };
     return { project, md5: base };

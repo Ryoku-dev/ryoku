@@ -7,12 +7,7 @@ import { tr } from "../shared/i18n.ts";
 import { createProjectStore, type EditorStore } from "./store.ts";
 
 export const store: EditorStore = createProjectStore({
-  // every load follows the design's folder for the touch a video change makes
-  async load(id) {
-    const loaded = await core.load(id);
-    void api.follow(id).catch(() => undefined);
-    return loaded;
-  },
+  load: core.load,
   save: core.save,
   copy: api.copy,
   video: api.video,

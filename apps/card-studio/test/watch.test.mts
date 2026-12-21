@@ -1,6 +1,6 @@
 // The watcher hands over the exact bytes it hashed, and says "gone" when the design disappears.
 import assert from "node:assert/strict";
-import { mkdir, mkdtemp, rename, rm, writeFile } from "node:fs/promises";
+import { mkdir, mkdtemp, rename, rm, utimes, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
@@ -51,4 +51,17 @@ test("a deleted or moved design is gone, once", async t => {
     await sleep(400);
     assert.deepEqual(seen(events), ["gone"]);
   }
+});
+
+test("a touch that leaves the bytes alone reaches `touched`, not `changed` (a video change)", async t => {
+  const dir = await folder(t, "{}");
+  const events: DiskEvent[] = [];
+  let touches = 0;
+  t.after(watchProject(dir, md5(Buffer.from("{}")), event => events.push(event), () => { touches++; }));
+  await sleep(300);
+  assert.equal(touches, 0, "starting is not a touch");
+  const later = new Date(Date.now() + 5000);
+  await utimes(join(dir, "project.json"), later, later);
+  await sleep(400);
+  assert.deepEqual([events.length, touches], [0, 1]);
 });

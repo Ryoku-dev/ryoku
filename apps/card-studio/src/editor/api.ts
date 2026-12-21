@@ -16,7 +16,6 @@ export interface Patch { layers: unknown[]; hide: string; assets: Record<string,
 
 export const copy = (id: string, project: Project) => call<{ id: string; md5: string; dropped: string[] }>("studio:editor:copy", { id, project });
 export const video = (id: string) => call<Video | null>("studio:editor:video", { id });
-export const follow = (id: string) => call<void>("studio:editor:follow", { id });
 export const importFile = (id: string, file: string, plane: PlaneName) => call<Imported>("studio:editor:import", { id, file, plane });
 export const importBytes = (id: string, name: string, bytes: Uint8Array, plane: PlaneName) =>
   call<Imported>("studio:editor:import-bytes", { id, name, bytes, plane });

@@ -4,8 +4,7 @@
 // each answer itself through `save --base`. The only project.json writer here is the recovered
 // copy (`save --copy`), which makes a new design.
 import { execFile } from "node:child_process";
-import { watch } from "node:fs";
-import { mkdtemp, readFile, rm, stat, writeFile } from "node:fs/promises";
+import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { HubError, studio } from "../hub.mts";
 import { projectsDir, readContained, xdg } from "../paths.mts";
@@ -108,36 +107,4 @@ export function register(ctx: Context): void {
   });
   on("wear", p => p.id === "" ? studio("unwear") : studio("wear", [check.id(p.id)]));
   on("worn", () => studio("worn"));
-
-  // `studio video set` and `remove` touch project.json's time and leave its bytes, which core's
-  // watcher compares, so the open design's folder is followed here for that touch alone. The
-  // video folder's mark (swapped whole by set, gone after remove) tells it from a save's touch
-  let unfollow = () => {};
-  on("follow", p => {
-    unfollow();
-    const id = check.id(p.id);
-    const file = join(projectsDir(), id, "project.json");
-    let last = 0;
-    let timer: NodeJS.Timeout | undefined;
-    const look = () => stat(file).then(async info => {
-      if (last && info.mtimeMs !== last) {
-        const video = await stat(join(projectsDir(), id, "video")).then(dir => `${dir.ino}:${dir.ctimeMs}`, () => "");
-        ctx.send("studio:editor:touched", { id, video });
-      }
-      last = info.mtimeMs;
-    }, () => undefined);
-    let watcher: ReturnType<typeof watch> | undefined;
-    try {
-      watcher = watch(join(projectsDir(), id), () => {
-        clearTimeout(timer);
-        timer = setTimeout(look, 150);
-      });
-      watcher.on("error", () => undefined);
-    } catch { /* the folder is gone; core's watcher says so */ }
-    void look();
-    unfollow = () => {
-      clearTimeout(timer);
-      watcher?.close();
-    };
-  });
 }

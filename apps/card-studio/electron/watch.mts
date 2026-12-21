@@ -4,7 +4,7 @@
 // R20); "gone" (R21) lets the store keep the work when the folder or project.json is deleted.
 import { createHash } from "node:crypto";
 import { watch } from "node:fs";
-import { readFile } from "node:fs/promises";
+import { readFile, stat } from "node:fs/promises";
 import { join } from "node:path";
 
 export type DiskEvent = { md5: string; bytes: Buffer } | { gone: true };
@@ -12,10 +12,12 @@ export const md5 = (bytes: Buffer) => createHash("md5").update(bytes).digest("he
 
 // Reports every state after `base` (the md5 main loaded), a change that landed before the watch
 // started included. Go renames a temp file over project.json, which would end a watch on the file
-// itself, so this watches the folder and reads the file again after any event in it.
-export function watchProject(dir: string, base: string, changed: (event: DiskEvent) => void): () => void {
+// itself, so this watches the folder and reads the file again after any event in it. `touched`
+// hears a write that left the bytes alone (`studio video set` and `remove` only touch the time).
+export function watchProject(dir: string, base: string, changed: (event: DiskEvent) => void, touched?: () => void): () => void {
   let timer: NodeJS.Timeout | undefined;
   let last = base;
+  let mtime = 0;
   // one read at a time, so an older read never reports after a newer one
   let reading = Promise.resolve();
   const look = async () => {
@@ -31,10 +33,12 @@ export function watchProject(dir: string, base: string, changed: (event: DiskEve
       return;
     }
     const sum = md5(bytes);
+    const time = await stat(join(dir, "project.json")).then(info => info.mtimeMs, () => 0);
     if (sum !== last) {
       last = sum;
       changed({ md5: sum, bytes });
-    }
+    } else if (mtime && time && time !== mtime) touched?.();
+    mtime = time || mtime;
   };
   const soon = () => {
     clearTimeout(timer);
