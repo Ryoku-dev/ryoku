@@ -138,10 +138,9 @@
 .ed-looks > span:first-child { flex: 1; color: var(--muted); font-size: 12px; }
 .ed-look-grid { display: grid; flex-basis: 100%; grid-template-columns: 1fr 1fr; gap: 4px; }
 .ed-palettes { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; }
-.ed-palette { display: grid; grid-template-columns: repeat(4, 1fr); height: 28px; padding: 2px; overflow: hidden; border: 1px solid var(--edge); border-radius: var(--control-radius); background: var(--surface); }
+/* the stripes are clipped by the plate's own corner: one part, one shape */
+.ed-palette { display: grid; grid-template-columns: repeat(4, 1fr); height: 28px; padding: 0; overflow: hidden; border: 1px solid var(--edge); border-radius: var(--control-radius); background: var(--surface); }
 .ed-palette[aria-pressed="true"] { outline: 2px solid var(--action); outline-offset: 1px; }
-.ed-palette i:first-child { border-start-start-radius: calc(var(--control-radius) - 3px); border-end-start-radius: calc(var(--control-radius) - 3px); }
-.ed-palette i:last-child { border-start-end-radius: calc(var(--control-radius) - 3px); border-end-end-radius: calc(var(--control-radius) - 3px); }
 
 /* Add and Layers */
 .ed-add-row { display: flex; gap: 6px; }
@@ -205,11 +204,15 @@ input.ed-layer-name { height: 28px; padding: 0 6px; }
     &:is(:focus, :focus-within) { border-color: var(--lithic-paint-field-focus); }
   }
   & .ed-search input { background: none; }
+  /* a chip's corner is held to half its 28 px height, as every corner is */
   & .ed-chip {
-    border-color: var(--lithic-paint-button-line-stroke); border-radius: min(var(--lithic-corner-button), 14px);
-    background: var(--lithic-paint-button-line); color: var(--lithic-paint-button-line-ink);
+    border-color: var(--lithic-paint-chip-stroke); border-radius: min(var(--lithic-corner-chip), 14px);
+    background: var(--lithic-paint-chip); color: var(--lithic-paint-chip-ink);
     &:hover { background-image: linear-gradient(var(--state-hover) 0 0); }
-    &:is([aria-pressed="true"], [aria-checked="true"]) { border-color: transparent; background: var(--lithic-paint-button-tonal); color: var(--lithic-paint-button-tonal-ink); }
+    &:active { border-radius: min(var(--lithic-corner-chip-press), 14px); }
+    &:is([aria-pressed="true"], [aria-checked="true"]) {
+      border-color: transparent; border-radius: min(var(--lithic-corner-chip-on), 14px); background: var(--lithic-paint-chip-on); color: var(--lithic-paint-chip-on-ink);
+    }
   }
   & .ed-swatch { border-radius: var(--lithic-corner-swatch); }
   & .ed-swatch[aria-pressed="true"] { border-color: var(--lithic-paint-swatch-ring); }

@@ -167,10 +167,19 @@ test("Design makes, moves, undoes, reopens, takes a GIF, meets outside edits and
     return inside && { on: track.getAttribute("aria-checked") === "true", start: k.left - t.left, end: t.right - k.right };
   })()`;
   const knob = (on, what) => until(async () => { const k = await view.evaluate(KNOB); return k && k.on === on && (on ? k.end < k.start : k.start < k.end) && k; }, what);
+  // a chip wears the style's chip corner, chosen or not, held to half its 28 px height (chips once
+  // wore the button's: rounder than Material's chip, squarer than Adwaita's)
+  const CHIP = `(() => {
+    const px = value => parseFloat(value), root = getComputedStyle(document.documentElement);
+    const corner = chosen => px(getComputedStyle(document.querySelector(".ed-chip[aria-checked='" + chosen + "']")).borderTopLeftRadius);
+    const want = token => Math.min(px(root.getPropertyValue(token)), 14);
+    return corner(false) === want("--lithic-corner-chip") && corner(true) === want("--lithic-corner-chip-on");
+  })()`;
   for (const design of ["material", "adwaita", "fluent", "lithic"]) {
     await wear(design, "dark");
     await until(() => view.evaluate(`document.documentElement.dataset.ryokuLook === ${JSON.stringify(design)}`), design);
     await knob(false, `the knob off in ${design}`);
+    await until(() => view.evaluate(CHIP), `the chip corners in ${design}`);
   }
   await view.click(`document.querySelector('[role=switch][aria-label="Run into a second colour"]')`);
   await knob(true, "the knob on");
