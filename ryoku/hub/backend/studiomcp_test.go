@@ -204,14 +204,38 @@ func TestStudioMCPListsToolsInBothModes(t *testing.T) {
 		t.Fatal("render offers a hosted link")
 	}
 
-	for name, tool := range studioMCPSession(t, "--project", id).tools() {
+	// a pinned session works on its own design, so it lists no tool for any other
+	pinned := studioMCPSession(t, "--project", id)
+	tools = pinned.tools()
+	for name, tool := range tools {
 		if _, ok := studioToolProps(tool)["id"]; ok {
 			t.Errorf("pinned %s still takes an id", name)
 		}
 	}
+	if got := slices.Sorted(maps.Keys(tools)); !slices.Equal(got, []string{"studio_check", "studio_edit", "studio_get", "studio_guide",
+		"studio_library", "studio_open", "studio_render", "studio_schema", "studio_wear"}) {
+		t.Fatalf("pinned tools = %v", got)
+	}
+	rules := pinned.call("initialize", map[string]any{})["result"].(map[string]any)["instructions"].(string)
+	if !strings.Contains(rules, "one design") || strings.Contains(rules, "studio_create") {
+		t.Fatalf("pinned instructions = %q", rules)
+	}
+	if text, refused := pinned.try("studio_get", map[string]any{"id": id}); !refused || !strings.Contains(text, "studio_get takes no id") {
+		t.Fatalf("a pinned get took an id: %q", text)
+	}
+	// ask is advice only, in every mode
+	ask := studioMCPSession(t, "--scope", "ask")
+	if got := slices.Sorted(maps.Keys(ask.tools())); !slices.Equal(got, []string{"studio_check", "studio_get", "studio_guide", "studio_library",
+		"studio_list", "studio_render", "studio_schema", "studio_templates"}) {
+		t.Fatalf("ask tools = %v", got)
+	}
+	if rules := ask.call("initialize", map[string]any{})["result"].(map[string]any)["instructions"].(string); !strings.Contains(rules, "Advice only") ||
+		strings.Contains(rules, "studio_edit") || strings.Contains(rules, "studio_wear") {
+		t.Fatalf("ask instructions = %q", rules)
+	}
 
 	private := studioMCPSession(t, "--project", id, "--private")
-	rules := private.call("initialize", map[string]any{})["result"].(map[string]any)["instructions"].(string)
+	rules = private.call("initialize", map[string]any{})["result"].(map[string]any)["instructions"].(string)
 	if !strings.Contains(rules, "```studio block") || !strings.HasSuffix(rules, "Scope: whole project.") {
 		t.Fatalf("private instructions = %q", rules)
 	}
@@ -224,18 +248,22 @@ func TestStudioMCPListsToolsInBothModes(t *testing.T) {
 		t.Fatalf("private edit = %v", edit)
 	}
 	schema := private.tool("studio_schema", nil)
-	if strings.Contains(schema, `"face"`) || strings.Contains(schema, `"locked"`) || !strings.Contains(schema, "for add only") {
+	if strings.Contains(schema, `"face"`) || strings.Contains(schema, `"locked"`) || !strings.Contains(schema, "for add only") ||
+		!strings.Contains(schema, `"kinds":["icon","path","shape","text"]`) {
 		t.Fatalf("private schema = %s", schema)
 	}
 
-	ask := studioMCPSession(t, "--project", id, "--private", "--scope", "ask")
+	ask = studioMCPSession(t, "--project", id, "--private", "--scope", "ask")
 	if _, ok := ask.tools()["studio_edit"]; ok {
 		t.Fatal("ask lists an edit")
+	}
+	if rules := ask.call("initialize", map[string]any{})["result"].(map[string]any)["instructions"].(string); strings.Contains(rules, "studio_edit") {
+		t.Fatalf("private ask instructions name an edit: %q", rules)
 	}
 	if m := ask.call("tools/call", map[string]any{"name": "studio_edit", "arguments": studioOps(map[string]any{"op": "set", "fields": map[string]any{"loop": 2}})}); m["error"] == nil {
 		t.Fatalf("ask ran an edit: %v", m)
 	}
-	selection := studioMCPSession(t, "--project", id, "--private", "--scope", "selection", "--selected", "a,b")
+	selection := studioMCPSession(t, "--project", id, "--private", "--scope", "selection", "--selected", "a", "--selected", "b")
 	ops = studioToolProps(selection.tools()["studio_edit"])["ops"].(map[string]any)
 	if kinds := ops["items"].(map[string]any)["anyOf"].([]any); len(kinds) != 1 || !strings.Contains(fmt.Sprint(kinds[0]), "One of the selected layers: a, b") {
 		t.Fatalf("selection ops = %v", kinds)
@@ -420,6 +448,17 @@ func TestStudioMCPDryRunWritesNothing(t *testing.T) {
 	}
 	if !strings.Contains(text, `"dryRun":true`) || !strings.Contains(text, `"loop":4`) || !strings.Contains(text, `"y":-4`) {
 		t.Fatalf("dry run answer = %s", text)
+	}
+	for _, flag := range []map[string]any{{"dryRun": "true"}, {"dryRun": 1}, {"dryrun": true}, {"dry_run": true}} {
+		args := studioOps(map[string]any{"op": "set", "fields": map[string]any{"loop": 5}})
+		args["id"] = id
+		maps.Copy(args, flag)
+		if text, refused := s.try("studio_edit", args); !refused || !strings.Contains(text, "dry") {
+			t.Errorf("%v: refused=%t %s", flag, refused, text)
+		}
+	}
+	if after, _ := os.ReadFile(filepath.Join(dir, "project.json")); writes() != 0 || !bytes.Equal(before, after) {
+		t.Fatal("a dryRun that is not true or false wrote the project")
 	}
 }
 
@@ -686,6 +725,10 @@ func TestStudioMCPPrivateProjection(t *testing.T) {
 		map[string]any{"op": "set", "fields": map[string]any{"card.palette.ink": "#eeeeee", "card.scene.mesh": []any{}}},
 		map[string]any{"op": "effects", "items": []any{map[string]any{"id": "foil", "color": "#ffd98a", "strength": 0.4}}})
 	args["dryRun"] = false
+	if text, refused := s.try("studio_edit", args); !refused || !strings.Contains(text, "takes no dryRun") {
+		t.Fatalf("a private edit took dryRun: %s", text)
+	}
+	delete(args, "dryRun")
 	text := s.tool("studio_edit", args)
 	if n := writes(); n != 0 || !strings.Contains(text, `"dryRun":true`) || !strings.Contains(text, `"x":0.25`) {
 		t.Fatalf("private edit wrote %d times: %s", n, text)
