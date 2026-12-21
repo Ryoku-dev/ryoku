@@ -64,8 +64,9 @@ Settings and layers
 
 Look and use
   ryoku-hub studio check <id>                    can it be submitted, and what to change
-  ryoku-hub studio render <id> <file.png|file.gif|file.ryokucard> [--at SECONDS] [--front] [--plane NAME|sticker] [--base md5] [--copy]
+  ryoku-hub studio render <id> <file.png|file.gif|file.webp|file.ryokucard> [--at SECONDS] [--front] [--plane NAME|sticker] [--base md5] [--copy]
   ryoku-hub studio render <id> <file.png|file.gif> --linked   upload the playable Free canvas scene
+  ryoku-hub studio render <id> <file.webp> [--plane NAME] [--base md5]   one loop of the face (or one plane) as a lossy animated WebP
   ryoku-hub studio wear <id>                     this machine's card draws the design, live
   ryoku-hub studio unwear
   ryoku-hub studio worn
@@ -194,7 +195,7 @@ func studioCLI(args []string, stdin io.Reader) (any, error) {
 		}
 		return studioCheck(rest[0])
 	case "render":
-		const renderUsage = "render <id> <file.png|file.gif|file.ryokucard> [--at SECONDS] [--front] [--plane NAME|--linked] [--base md5] [--copy]"
+		const renderUsage = "render <id> <file.png|file.gif|file.webp|file.ryokucard> [--at SECONDS] [--front] [--plane NAME|--linked] [--base md5] [--copy]"
 		if len(rest) < 2 {
 			return usage(renderUsage)
 		}
@@ -545,7 +546,7 @@ func studioSchema() any {
 	}
 	keys := func(m map[string]bool) []string { return slices.Sorted(maps.Keys(m)) }
 	return map[string]any{
-		"capabilities": []string{"save-base", "save-copy", "save-copy-missing", "import-file-only", "render-base", "render-copy", "pack-lease", "depth-patch", "cloud-patch"},
+		"capabilities": []string{"save-base", "save-copy", "save-copy-missing", "import-file-only", "render-base", "render-copy", "pack-lease", "depth-patch", "cloud-patch", "render-webp"},
 		"project": map[string]string{
 			"name": "1..24 characters", "loop": "1..6 seconds, what every motion repeats in", "face": "a .qml file of the project that draws the whole card on this machine; unset to go back",
 			"card.scene.preset": strings.Join(scenePresets, " | ") + " (enable Free canvas first)",

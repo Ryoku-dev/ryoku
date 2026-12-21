@@ -11,6 +11,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"image/png"
 	"os"
 	"os/exec"
 	"os/signal"
@@ -98,7 +99,7 @@ func studioRender(job studioRenderJob, base string, answer any) error {
 	if err != nil {
 		return err
 	}
-	if job.Action == "moving" || job.Linked {
+	if job.Action == "moving" || job.Action == "loop" || job.Linked {
 		if _, e := os.Lstat(filepath.Join(dir, "video")); !os.IsNotExist(e) {
 			return errors.New("video cards share as the original PNG")
 		}
@@ -276,8 +277,16 @@ func studioExport(id, out, plane string, at float64, front, linked bool, base st
 			return nil, errors.New("a GIF shows the whole card; use .png for one plane")
 		}
 		job.Action = "moving"
+	case ".webp":
+		if linked || front || copyFile || plane == "sticker" {
+			return nil, errors.New("a WebP loop takes no --linked, --front, --copy or sticker plane")
+		}
+		if _, ok := studioPlaneSizes[plane]; plane != "" && !ok {
+			return nil, fmt.Errorf("unknown plane %q", plane)
+		}
+		return studioExportLoop(job, base, full)
 	default:
-		return nil, errors.New("render writes a .png, .ryokucard or .gif")
+		return nil, errors.New("render writes a .png, .ryokucard, .gif or .webp")
 	}
 	if _, ok := studioPlaneSizes[plane]; plane != "" && plane != "sticker" && !ok {
 		return nil, fmt.Errorf("unknown plane %q", plane)
@@ -306,5 +315,65 @@ func studioExport(id, out, plane string, at float64, front, linked bool, base st
 	if len(answer.Problems) > 0 {
 		result["problems"] = answer.Problems
 	}
+	return result, nil
+}
+
+// studioExportLoop has the renderer draw one PNG per frame of the loop (the card's face alone, or
+// one plane), then encodes them as a lossy animated WebP written whole and renamed into place
+func studioExportLoop(job studioRenderJob, base, full string) (any, error) {
+	frames, err := os.MkdirTemp("", "ryoku-studio-loop-")
+	if err != nil {
+		return nil, err
+	}
+	defer os.RemoveAll(frames)
+	job.Action, job.Frames = "loop", frames
+	var answer struct {
+		Frames   int                `json:"frames"`
+		Width    int                `json:"width"`
+		Height   int                `json:"height"`
+		Loop     float64            `json:"loop"`
+		Problems []studioQMLProblem `json:"problems"`
+	}
+	if err := studioRender(job, base, &answer); err != nil {
+		return nil, err
+	}
+	if answer.Frames < 1 || answer.Frames > studioFPS*6 || answer.Width < 1 || answer.Height < 1 {
+		return nil, errors.New("the renderer answered with no usable frames")
+	}
+	paths := make([]string, answer.Frames)
+	durations := make([]int, answer.Frames)
+	for i := range paths {
+		paths[i] = filepath.Join(frames, fmt.Sprintf("%04d.png", i))
+		durations[i] = 1000 / studioFPS
+		raw, err := readBoundedFile(paths[i], studioFrameBytes)
+		if err != nil {
+			return nil, fmt.Errorf("frame %d: %w", i, err)
+		}
+		cfg, err := png.DecodeConfig(bytes.NewReader(raw))
+		if err != nil || cfg.Width != answer.Width || cfg.Height != answer.Height {
+			return nil, fmt.Errorf("frame %d is not a %dx%d picture", i, answer.Width, answer.Height)
+		}
+	}
+	tmp, err := os.CreateTemp(filepath.Dir(full), ".ryoku-loop-*.webp")
+	if err != nil {
+		return nil, err
+	}
+	tmp.Close()
+	defer os.Remove(tmp.Name())
+	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Minute)
+	defer cancel()
+	data, err := studioAnimatedWebP(ctx, paths, durations, tmp.Name(), maxPictureBytes, true)
+	if err != nil {
+		return nil, err
+	}
+	if err := os.Rename(tmp.Name(), full); err != nil {
+		return nil, err
+	}
+	result := map[string]any{"file": full, "bytes": len(data), "fps": studioFPS, "frames": answer.Frames,
+		"width": answer.Width, "height": answer.Height, "loop": answer.Loop}
+	if answer.Problems == nil {
+		answer.Problems = []studioQMLProblem{}
+	}
+	result["problems"] = answer.Problems
 	return result, nil
 }

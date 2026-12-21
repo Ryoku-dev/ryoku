@@ -1,12 +1,19 @@
 package main
 
 import (
+	"bytes"
 	"encoding/json"
 	"fmt"
+	"image"
+	"image/color"
+	"image/draw"
+	"image/png"
 	"net/url"
 	"os"
 	"os/exec"
+	"path"
 	"path/filepath"
+	"slices"
 	"strings"
 	"syscall"
 	"testing"
@@ -274,5 +281,175 @@ wait
 				time.Sleep(10 * time.Millisecond)
 			}
 		}
+	}
+}
+
+// fakeLoopQS stands in for the renderer: it saves the job and, unless it is told to fail, writes
+// `frames` small PNGs (two alternating pictures) into the job's frames folder and the answer
+func fakeLoopQS(t *testing.T, home string, frames int, answer string) {
+	t.Helper()
+	for i, c := range []color.NRGBA{{200, 0, 0, 255}, {0, 0, 200, 255}} {
+		img := image.NewNRGBA(image.Rect(0, 0, 8, 12))
+		draw.Draw(img, img.Bounds(), image.NewUniform(c), image.Point{}, draw.Src)
+		var buf bytes.Buffer
+		if err := png.Encode(&buf, img); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(filepath.Join(home, fmt.Sprintf("pic%d.png", i)), buf.Bytes(), 0600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	script := fmt.Sprintf(`#!/bin/sh
+printf '%%s' "$RYOKU_STUDIO_JOB" > "$HOME/job"
+answer=$(printf '%%s' "$RYOKU_STUDIO_JOB" | sed 's/.*"answer":"\([^"]*\)".*/\1/')
+dir=$(printf '%%s' "$RYOKU_STUDIO_JOB" | sed 's/.*"frames":"\([^"]*\)".*/\1/')
+i=0
+while [ $i -lt %d ] && [ -d "$dir" ]; do
+  cp "$HOME/pic$((i %% 2)).png" "$dir/$(printf %%04d $i).png"
+  i=$((i+1))
+done
+printf '%%s' '%s' > "$answer"
+`, frames, answer)
+	if err := os.WriteFile(filepath.Join(home, "qs"), []byte(script), 0700); err != nil {
+		t.Fatal(err)
+	}
+}
+
+func TestStudioRenderWebPLoop(t *testing.T) {
+	home := studioCLIHome(t)
+	id, dir := studioTestCreate(t, "Loop")
+	tmp := filepath.Join(home, "tmp")
+	if err := os.Mkdir(tmp, 0700); err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv("TMPDIR", tmp)
+	t.Setenv("WAYLAND_DISPLAY", "wayland-test")
+	t.Setenv("PATH", home+":"+os.Getenv("PATH"))
+	out := filepath.Join(home, "loop.webp")
+	clean := func() {
+		t.Helper()
+		for _, d := range []string{tmp, home} {
+			left, _ := filepath.Glob(filepath.Join(d, "*ryoku-*loop-*"))
+			if len(left) > 0 {
+				t.Errorf("temp files left behind: %v", left)
+			}
+		}
+	}
+	_, encErr := exec.LookPath("img2webp")
+	haveEncoder := encErr == nil
+
+	t.Run("face", func(t *testing.T) {
+		fakeLoopQS(t, home, 12, `{"frames":12,"width":8,"height":12,"loop":1,"problems":[{"problem":"face did not load"}]}`)
+		var answer map[string]any
+		if err := json.Unmarshal([]byte(studioSay(t, "render", id, out)), &answer); err != nil {
+			t.Fatal(err)
+		}
+		for key, want := range map[string]float64{"fps": 12, "frames": 12, "width": 8, "height": 12, "loop": 1} {
+			if answer[key] != want {
+				t.Errorf("%s = %v, want %v", key, answer[key], want)
+			}
+		}
+		problems, _ := answer["problems"].([]any)
+		if answer["file"] != out || len(problems) != 1 {
+			t.Errorf("answer: %v", answer)
+		}
+		raw, _ := os.ReadFile(path.Join(home, "job"))
+		var job studioRenderJob
+		if err := json.Unmarshal(raw, &job); err != nil || job.Action != "loop" || job.Plane != "" || job.Frames == "" {
+			t.Errorf("job: %s, %v", raw, err)
+		}
+		clean()
+		if !haveEncoder {
+			t.Skip("img2webp is not installed, so the written WebP was not checked")
+		}
+		data, err := os.ReadFile(out)
+		if err != nil || int(answer["bytes"].(float64)) != len(data) {
+			t.Fatalf("file: %d bytes, %v", len(data), err)
+		}
+		asset, err := studioWebPAsset(data)
+		if err != nil || asset.Frames != 12 || asset.Width != 8 || asset.Height != 12 {
+			t.Errorf("webp: %+v, %v", asset, err)
+		}
+	})
+
+	t.Run("plane", func(t *testing.T) {
+		fakeLoopQS(t, home, 12, `{"frames":12,"width":8,"height":12,"loop":1}`)
+		var answer map[string]any
+		if err := json.Unmarshal([]byte(studioSay(t, "render", id, out, "--plane", "art0")), &answer); err != nil {
+			t.Fatal(err)
+		}
+		if p, ok := answer["problems"].([]any); !ok || len(p) != 0 {
+			t.Errorf("problems must be an empty list: %v", answer["problems"])
+		}
+		raw, _ := os.ReadFile(path.Join(home, "job"))
+		if !strings.Contains(string(raw), `"plane":"art0"`) || !strings.Contains(string(raw), `"action":"loop"`) {
+			t.Errorf("job: %s", raw)
+		}
+		clean()
+	})
+
+	t.Run("refused", func(t *testing.T) {
+		os.Remove(filepath.Join(home, "job"))
+		for reason, args := range map[string][]string{
+			"--linked":      {"render", id, out, "--linked"},
+			"unknown plane": {"render", id, out, "--plane", "nope"},
+			"sticker plane": {"render", id, out, "--plane", "sticker"},
+			"--front":       {"render", id, out, "--front"},
+			"--copy":        {"render", id, out, "--copy"},
+			"folder":        {"render", id, filepath.Join(home, "none", "x.webp")},
+		} {
+			if _, err := studioCommand(args, nil); err == nil {
+				t.Errorf("%s: %v was accepted", reason, args)
+			}
+		}
+		if _, err := os.Stat(filepath.Join(home, "job")); !os.IsNotExist(err) {
+			t.Error("a refused render reached Quickshell")
+		}
+		clean()
+	})
+
+	t.Run("stale base", func(t *testing.T) {
+		os.Remove(out)
+		fakeLoopQS(t, home, 12, `{"frames":12,"width":8,"height":12,"loop":1}`)
+		sum, _ := studioMD5(dir)
+		stale := strings.Repeat("0", 32)
+		var err error
+		got := captureStdout(t, func() { err = runStudio([]string{"render", id, out, "--base", stale}) })
+		if err == nil || got != fmt.Sprintf(`{"error":"changed","md5":"%s"}`+"\n", sum) || studioRegular(out) {
+			t.Fatalf("stale loop: %s, %v", got, err)
+		}
+		if result := studioSay(t, "render", id, out, "--base", sum); !strings.Contains(result, `"frames":12`) {
+			t.Error(result)
+		}
+		clean()
+	})
+
+	t.Run("failures leave nothing", func(t *testing.T) {
+		os.Remove(out)
+		for name, c := range map[string]struct {
+			frames int
+			answer string
+		}{
+			"renderer error": {12, `{"error":"the card could not be drawn"}`},
+			"missing frames": {5, `{"frames":12,"width":8,"height":12,"loop":1}`},
+			"wrong size":     {12, `{"frames":12,"width":9,"height":12,"loop":1}`},
+			"no frames":      {0, `{"frames":0,"width":8,"height":12,"loop":1}`},
+		} {
+			fakeLoopQS(t, home, c.frames, c.answer)
+			if _, err := studioCommand([]string{"render", id, out}, nil); err == nil {
+				t.Errorf("%s: no error", name)
+			}
+			if studioRegular(out) {
+				t.Errorf("%s: wrote a file", name)
+			}
+			clean()
+		}
+	})
+}
+
+func TestStudioWebPCapability(t *testing.T) {
+	caps, _ := studioSchema().(map[string]any)["capabilities"].([]string)
+	if !slices.Contains(caps, "render-webp") {
+		t.Error("render-webp is not announced")
 	}
 }

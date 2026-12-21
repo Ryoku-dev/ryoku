@@ -1034,7 +1034,7 @@ func studioImportBytes(dir string, raw []byte) (studioImported, error) {
 		out.studioAsset = studioAsset{Width: w, Height: h, Frames: 1, Durations: []int{0}}
 	} else {
 		ext = "webp"
-		data, err = studioAnimatedWebP(ctx, files, durations, filepath.Join(scratch, "out.webp"), maxPictureBytes)
+		data, err = studioAnimatedWebP(ctx, files, durations, filepath.Join(scratch, "out.webp"), maxPictureBytes, false)
 		if err == nil {
 			out.studioAsset, err = studioWebPAsset(data)
 		}
@@ -1227,14 +1227,18 @@ func studioWebPFrames(ctx context.Context, data []byte, scratch string, emit fun
 	return nil
 }
 
-// studioAnimatedWebP encodes our own PNG frames as one lossless animated WebP; img2webp also
+// studioAnimatedWebP encodes our own PNG frames as one animated WebP, lossless unless lossy is
+// set (a long loop of a whole card would not fit a picture otherwise); img2webp also
 // stores only what changed between frames and merges frames that repeat
-func studioAnimatedWebP(ctx context.Context, files []string, durations []int, out string, limit int64) ([]byte, error) {
+func studioAnimatedWebP(ctx context.Context, files []string, durations []int, out string, limit int64, lossy bool) ([]byte, error) {
 	tool, err := exec.LookPath("img2webp")
 	if err != nil {
 		return nil, errors.New("Card Studio needs img2webp; update Ryoku")
 	}
 	args := []string{"-loop", "0", "-lossless"}
+	if lossy {
+		args = []string{"-loop", "0", "-lossy", "-q", "85"}
+	}
 	for i, file := range files {
 		args = append(args, "-d", strconv.Itoa(durations[i]), file)
 	}

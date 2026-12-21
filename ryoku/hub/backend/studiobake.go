@@ -385,7 +385,7 @@ func studioEncodePlane(ctx context.Context, framesDir, scratch, plane string, fr
 	for i := range durations {
 		durations[i] = 1000 / studioFPS
 	}
-	data, err := studioAnimatedWebP(ctx, paths, durations, filepath.Join(scratch, plane+".webp"), designTotalLimit)
+	data, err := studioAnimatedWebP(ctx, paths, durations, filepath.Join(scratch, plane+".webp"), designTotalLimit, false)
 	if err != nil {
 		return studioBaked{}, err
 	}

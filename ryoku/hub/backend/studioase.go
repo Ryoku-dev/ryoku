@@ -241,7 +241,7 @@ func studioImportAse(dir, path string) (studioImported, error) {
 			return out, err
 		}
 	}
-	data, err := studioAnimatedWebP(ctx, files, m.Durations, filepath.Join(scratch, "out.webp"), maxPictureBytes)
+	data, err := studioAnimatedWebP(ctx, files, m.Durations, filepath.Join(scratch, "out.webp"), maxPictureBytes, false)
 	if err != nil {
 		return out, err
 	}

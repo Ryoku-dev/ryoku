@@ -1058,6 +1058,9 @@ Item {
         }
     }
 
+    // the face alone, for a render that wants it without the card's chrome
+    readonly property Item faceItem: ownFaceLoader
+
     // a project's own QML in place of the face: only ever this machine's, from its own folder
     Loader {
         id: ownFaceLoader
