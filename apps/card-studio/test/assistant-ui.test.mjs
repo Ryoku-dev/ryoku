@@ -170,7 +170,8 @@ test("the AI chat sidebar opens by link and shortcut, proposes, applies once, un
   await view.evaluate("document.activeElement.blur()");
   await shot("lithic-dark-start");
 
-  // the pressed toggle wears the selected container, and the look's hover layer draws over it
+  // the pressed toggle wears the selected container, and the look's hover layer draws over it. The
+  // look's colours land just before, and the rail eases its fill over 100 ms, so wait for it.
   const toggleFill = () => view.evaluate(`(() => {
     const probe = document.body.appendChild(document.createElement("i"));
     probe.style.backgroundColor = "var(--selection)";
@@ -179,7 +180,7 @@ test("the AI chat sidebar opens by link and shortcut, proposes, applies once, un
     const style = getComputedStyle(document.querySelector("[data-assistant-toggle]"));
     return { selected: style.backgroundColor === selected, layer: style.backgroundImage };
   })()`);
-  assert.deepEqual(await toggleFill(), { selected: true, layer: "none" });
+  await until(async () => { const fill = await toggleFill(); return fill.selected && fill.layer === "none"; }, "the pressed toggle's fill");
   const toggle = await view.evaluate("(() => { const r = document.querySelector('[data-assistant-toggle]').getBoundingClientRect(); return { x: r.x + r.width / 2, y: r.y + r.height / 2 }; })()");
   await view.send("Input.dispatchMouseEvent", { type: "mouseMoved", x: toggle.x, y: toggle.y });
   const hovered = await toggleFill();
@@ -280,7 +281,8 @@ test("the AI chat sidebar opens by link and shortcut, proposes, applies once, un
     return !!button;
   })()`);
   const offered = () => again.view.evaluate("[...document.querySelectorAll('.assistant-sidebar button')].some(b => b.innerText.trim() === 'Start a design')");
-  assert.equal(await place(), "Create");
+  // the first place follows the look, so it may come a moment after the caption
+  await until(async () => (await place()) === "Create", "the first place, Create");
   assert.equal(await offered(), false, "Create is where a design starts");
   assert.equal(await press(".activity-rail", "Design"), true);
   await until(offered, "the offer outside Create");
