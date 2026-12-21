@@ -64,7 +64,7 @@
 .ed-exact img { grid-column: 1 / -1; width: 100%; }
 .ed-exact figcaption { align-self: center; color: var(--muted); font-size: 12px; }
 
-.ed-timeline { flex: 0 0 auto; display: flex; flex-direction: column; gap: 4px; max-height: 136px; overflow: auto; padding: 8px 12px; border: 1px solid var(--line); border-radius: var(--native-panel-radius); background: var(--surface); }
+.ed-timeline { flex: none; display: flex; flex-direction: column; gap: 4px; box-sizing: border-box; height: 96px; overflow: auto; padding: 8px 12px; border: 1px solid var(--line); border-radius: var(--native-panel-radius); background: var(--surface); }
 .ed-timeline-row { display: grid; grid-template-columns: minmax(80px, 160px) 1fr; align-items: center; gap: 8px; }
 .ed-timeline-name { overflow: hidden; padding: 2px 6px; border: 0; border-radius: var(--control-radius); background: none; color: var(--ink); font: inherit; font-size: 12px; text-align: start; text-overflow: ellipsis; white-space: nowrap; }
 .ed-timeline-name:hover { background: var(--hover); }
@@ -199,4 +199,47 @@ input.ed-layer-name { height: 28px; padding: 0 6px; }
     outline: var(--lithic-size-focus-ring-width) solid var(--lithic-paint-focus); outline-offset: var(--lithic-size-focus-ring-gap);
   }
   & .stage:focus-visible { outline-offset: calc(-1 * var(--lithic-size-focus-ring-width)); }
+}
+
+/* Resources and its guide (src/sections/resources) */
+.rs-page { height: 100%; overflow: auto; padding: 16px 24px; box-sizing: border-box; }
+.rs-column { display: flex; flex-direction: column; gap: 20px; max-width: 960px; margin: 0 auto; color: var(--ink); }
+.rs-column :is(h1, h2, h3, p) { margin: 0; }
+.rs-column h1 { font-size: 22px; }
+.rs-column h2 { font-size: 17px; }
+.rs-column h3 { font-size: 14px; }
+.rs-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.rs-section { display: flex; flex-direction: column; gap: 10px; }
+.rs-section ul { margin: 0; padding-inline-start: 20px; list-style: disc; }
+.rs-section li + li { margin-top: 6px; }
+.rs-muted { color: var(--muted); font-size: 13px; }
+.rs-subtle { color: var(--subtle); font-size: 12px; }
+.rs-label { color: var(--muted); font-size: 12px; }
+.rs-error { color: var(--danger); }
+.rs-slab { display: flex; flex-direction: column; gap: 8px; padding: 12px 14px; border: 1px solid var(--line); border-radius: var(--native-panel-radius); background: var(--surface); }
+.rs-slab[data-warning] { border-color: var(--warning); }
+.rs-split { flex-direction: row; align-items: center; gap: 12px; }
+.rs-split > div { flex: 1; display: flex; flex-direction: column; gap: 4px; }
+.rs-mark { flex: none; width: 24px; height: 24px; color: var(--warning); }
+.rs-sites { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 12px; }
+.rs-site p { font-size: 13px; }
+.rs-buttons { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.rs-well { box-sizing: border-box; width: 100%; height: 180px; margin: 0; padding: 10px 12px; resize: none; border: 1px solid var(--edge); border-radius: var(--control-radius);
+  background: var(--surface); color: var(--ink); font: 12px/1.5 ui-monospace, monospace; overflow-wrap: anywhere; }
+.rs-well:focus { border-color: var(--focus); outline: none; }
+p.rs-well { color: var(--muted); }
+.rs-settings .ed-choice select { max-width: 50%; }
+.rs-table { width: 100%; border-collapse: collapse; font-size: 13px; }
+.rs-table th { padding: 4px 8px 6px 0; border-bottom: 1px solid var(--edge); color: var(--subtle); font-size: 12px; font-weight: 500; text-align: start; }
+.rs-table td { padding: 6px 8px 6px 0; color: var(--muted); vertical-align: top; }
+.rs-code { display: flex; flex-direction: column; gap: 8px; }
+.rs-code pre { max-height: 420px; margin: 0; padding: 10px 12px; overflow: auto; border: 1px solid var(--edge); border-radius: var(--control-radius); background: var(--surface); font-size: 12px; }
+.rs-flip:dir(rtl) { scale: -1 1; }
+:root[data-ryoku-look] {
+  & .rs-slab { border-color: var(--native-pane-stroke); }
+  & .rs-slab[data-warning] { border-color: var(--warning); }
+  & :is(.rs-well, .rs-code pre) {
+    border-color: var(--lithic-paint-field-stroke); border-radius: max(var(--lithic-corner-field), var(--control-radius)); background: var(--lithic-paint-field);
+  }
+  & .rs-well:focus { border-color: var(--lithic-paint-field-focus); }
 }

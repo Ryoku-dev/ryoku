@@ -49,8 +49,10 @@ async function devtools(port) {
   };
   const mouse = (type, { x, y }, held = true) => send("Input.dispatchMouseEvent",
     { type, x, y, button: held || type === "mouseReleased" ? "left" : "none", buttons: held && type !== "mouseReleased" ? 1 : 0, clickCount: 1 });
+  // scrolled into view first, as a person would
   const centre = expression => evaluate(`(() => {
     const element = ${expression};
+    element?.scrollIntoView({ block: "nearest" });
     const r = element?.getBoundingClientRect();
     return r && r.width ? { x: r.x + r.width / 2, y: r.y + r.height / 2 } : null;
   })()`);
@@ -221,7 +223,11 @@ frames[0].save(${JSON.stringify(gif)}, save_all=True, append_images=frames[1:], 
 
   // deleted outside while a drag holds unsaved work: the draft is saved as a new design, without
   // the GIF, whose file went with the folder; the message names what was lost
+  // choosing a layer leaves the card where it is (the timeline's rows once moved it)
+  const stageBox = `JSON.stringify(document.querySelector(".stage").getBoundingClientRect())`;
+  const unchosen = await view.evaluate(stageBox);
   await view.click(ROW(text.name));
+  assert.equal(await view.evaluate(stageBox), unchosen);
   const let_go = await view.hold(OUTLINE, 40);
   await hub("delete", copy);
   await until(async () => (await view.evaluate(ALERT)).includes("deleted outside Card Studio"), "the deleted banner");
@@ -242,6 +248,19 @@ frames[0].save(${JSON.stringify(gif)}, save_all=True, append_images=frames[1:], 
   await view.key("v", CTRL);
   await until(async () => (await hub("load", fresh)).layers.filter(l => l.text === "Your words").length === 2, "the pasted layer on disk");
   assert.equal(await view.evaluate(ALERT), "");
+
+  // an SVG from another site through Resources: read by studio paste, added as one picture
+  await view.click(button("Add"));
+  await view.click(button("Bring in from other sites"));
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M2 2h20v20H2z" fill="#c33"/></svg>`;
+  await view.evaluate(`window.studio.invoke("studio:core:write-text", { text: ${JSON.stringify(svg)} })`);
+  await view.click(button("Paste from clipboard"));
+  await until(async () => (await view.evaluate(`document.querySelector("textarea.rs-well")?.value`)) === svg, "the pasted SVG");
+  await view.click(button("Add to my design"));
+  await until(async () => (await view.evaluate("document.body.innerText")).includes("Added it to Art 1 as one picture."), "the report line");
+  await until(async () => (await hub("load", fresh)).layers.some(l => l.kind === "image" && l.src.endsWith(".svg")), "the SVG on disk");
+  await view.click(button("Show in Design"));
+  await until(() => view.evaluate(NAME), "Design again");
 
   // the narrow window keeps a card at least 300 px wide beside one pane (R10)
   await size(960, 540);
@@ -274,4 +293,19 @@ frames[0].save(${JSON.stringify(gif)}, save_all=True, append_images=frames[1:], 
       }
     }
   }
+  // Resources and its guide in two looks
+  const capture = async name => writeFile(join(out, `wp6-${name}.png`), Buffer.from((await view.send("Page.captureScreenshot", { format: "png" })).data, "base64"));
+  bus.open("resources");
+  await until(async () => (await view.evaluate("document.body.innerText")).includes("Where designs come from"), "Resources");
+  await sleep(600);
+  await capture("resources-fluent-light-wide");
+  await wear("material", "dark");
+  await size(960, 540);
+  await sleep(800);
+  await capture("resources-material-dark-compact");
+  await view.click(button("Open the design guide"));
+  await until(async () => (await view.evaluate("document.body.innerText")).includes("Design guide"), "the guide");
+  await size(1440, 900);
+  await sleep(600);
+  await capture("guide-material-dark-wide");
 });

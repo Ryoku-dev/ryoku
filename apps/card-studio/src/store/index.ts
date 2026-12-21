@@ -3,6 +3,7 @@ import { useSyncExternalStore } from "react";
 import * as api from "../editor/api.ts";
 import * as core from "../shared/api/core.ts";
 import { listen } from "../shared/bridge.ts";
+import { tr } from "../shared/i18n.ts";
 import { createProjectStore, type EditorStore } from "./store.ts";
 
 export const store: EditorStore = createProjectStore({
@@ -18,7 +19,7 @@ export const store: EditorStore = createProjectStore({
 });
 
 // An older ryoku-hub cannot save safely, so the app opens read only and says why (R23)
-core.capabilities().then(({ readOnly }) => store.setReadOnly(readOnly), () => undefined);
+core.capabilities().then(({ readOnly }) => store.setReadOnly(readOnly && tr(readOnly)), () => undefined);
 listen<{ id: string }>("studio:editor:touched", ({ id }) => store.touched(id));
 
 // select must return the same value for the same state (a field, not a new object)
