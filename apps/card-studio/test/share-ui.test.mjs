@@ -3,7 +3,7 @@
 // card and account verbs, wl-copy and ryoku-shell are fakes too: nothing is uploaded, no account is
 // touched, nothing reaches the desktop. SHOTS=<dir> also saves a picture of each place at 960 x 540.
 import assert from "node:assert/strict";
-import { chmod, mkdir, readdir, readFile, writeFile } from "node:fs/promises";
+import { chmod, mkdir, readdir, readFile, rm, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { test } from "node:test";
 import { setTimeout as sleep } from "node:timers/promises";
@@ -52,7 +52,8 @@ echo "$*" >> "${dir}/log"
 online=$(cat "${dir}/online" 2>/dev/null || echo true)
 status() { echo "{\\"online\\":$online,\\"request\\":\\"req-code\\",\\"owner\\":true,\\"badge\\":{\\"role\\":\\"tester\\",\\"login\\":\\"ada\\",\\"issuer\\":\\"neur0map\\",\\"issued\\":\\"2026-01-02\\"},\\"design\\":null,\\"worn\\":null}"; }
 case "$1 $2" in
-  "studio worn") echo '{"live":null}' ;;
+  "studio worn") [ -f "${dir}/worn" ] && echo "{\\"live\\":{\\"id\\":\\"$(cat "${dir}/worn")\\",\\"name\\":\\"Fox card\\"}}" || echo '{"live":null}' ;;
+  "studio video") if [ "$3" = get ] && [ -f "${dir}/video" ]; then echo '{"revision":"0123456789ab","durationMs":2000,"width":720,"height":1280,"posterMs":0}'; else PATH="$REAL_PATH" exec ryoku-hub "$@"; fi ;;
   "cards render") printf 'FAKEPNG' > "$5"; echo "{\\"file\\":\\"$5\\"}" ;;
   "cards copy") echo '{"copied":true}' ;;
   "badge status") status ;;
@@ -80,7 +81,7 @@ esac
   return { dir, log: async () => (await readFile(join(dir, "log"), "utf8").catch(() => "")).trim().split("\n") };
 }
 
-async function launch(t, { section, project, style }) {
+async function launch(t, { section, project, style, open = true, worn = false }) {
   const box = await sandbox();
   t.after(() => box.close());
   const fake = await fakes(box);
@@ -95,8 +96,10 @@ async function launch(t, { section, project, style }) {
     const made = await box.run("ryoku-hub", ["studio", "create", "--name", "Fox card"]);
     id = JSON.parse(made.stdout).id;
   }
+  // a worn design is one the fake hub answers `studio worn` with; a file named video gives it a video
+  if (worn) await writeFile(join(fake.dir, "worn"), id);
   // `share/<id>` opens that design and its Share dialog (WP7), so the Share place is opened without one
-  const args = [screen, "--remote-debugging-port=0", app, "--section", section, ...(section === "share" ? [] : ["--project", id])];
+  const args = [screen, "--remote-debugging-port=0", app, "--section", section, ...(section === "share" || !open ? [] : ["--project", id])];
   const child = box.spawn(electron, args, {
     stdio: ["ignore", "pipe", "pipe"],
     env: { PATH: `${fake.dir}:${box.env.PATH}`, REAL_PATH: box.env.PATH, XDG_PICTURES_DIR: pictures },
@@ -244,4 +247,25 @@ test("Material at 960 x 540: Share, Submit and Badge", { timeout: 240_000, skip:
     await ui.shot(`${section}-material`);
     ui.kill();
   }
+});
+
+test("the rail's Share opens the worn design's share dialog when it has a video, and the Share place when it has none", { timeout: 240_000 }, async t => {
+  // no design is open: only the fake hub's `studio worn` knows the Fox card
+  const ui = await launch(t, { section: "create", open: false, worn: true });
+  if (!ui) return;
+  await ui.wait(/My designs/, "Create");
+  await writeFile(join(ui.fake.dir, "video"), "1");
+  await ui.click("Share");
+  await ui.wait(/Edit video/, "the design's share dialog with its Video row");
+  assert.equal(await ui.view.evaluate("document.querySelector('.activity-rail [aria-current=page]')?.innerText.trim()"), "Design");
+  await ui.shot("rail-share-video");
+  ui.kill();
+  // the same worn design with no video: the rail's Share stays the Share place
+  const plain = await launch(t, { section: "create", open: false, worn: true });
+  if (!plain) return;
+  await plain.wait(/My designs/, "Create");
+  await plain.click("Share");
+  await plain.wait(/Share PNG/, "the Share place");
+  assert.ok(!/Edit video/.test(await plain.text()), "no design dialog without a video");
+  plain.kill();
 });
