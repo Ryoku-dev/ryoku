@@ -44,7 +44,7 @@ function Ready({ id, name, ember, onPack }: { id: string; name: string; ember: b
     setBusy("check");
     try {
       // what the disk holds is what gets checked (R22)
-      if (!(await store.flush())) throw new Error(store.snapshot().error ?? tr("The open design could not be saved, so it stays open."));
+      await store.flush();
       const found = await account.check(id);
       if (!Array.isArray(found.problems)) throw new Error(tr("The design could not be checked. Try again."));
       setReport(found);
