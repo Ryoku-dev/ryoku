@@ -328,6 +328,9 @@
   levels and keeps the Hyprdrive swipe on the plugin page.
 - Umbriel users can turn title bars on or off in Window Manager.
 ### Fixed
+- **Installing or removing the voice engine from Settings now asks for your
+  password.** The terminal runs the package operation with `sudo`, as the
+  Sounds page does (`quickshell/components/voice-typing/DictationStore.qml`).
 - A rice you export no longer contains your city and coordinates. The Python bar saved them there for its weather.
 - **Settings pages scroll with the mouse wheel again.** Wheel and trackpad
   steps move the page at once, and no step is lost while a search result is
