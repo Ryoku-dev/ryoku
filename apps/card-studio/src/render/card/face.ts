@@ -32,7 +32,8 @@ export function face(ctx: RenderContext, state: CardState) {
   const serial = /^[a-f0-9]{16}$/.test(id) ? id.slice(0, 6) : "";
   const power = Rarity.power(threads, ram, Rarity.discrete(entry?.hw.gpuClass ?? f?.graphicsClass ?? 0, entry?.hw.gpu ?? f?.strongestGpu ?? ""));
   const stock = tr("For the sake of power and beauty.");
-  const tagline = entry ? entry.tagline.trim() || stock : words?.tagline ?? profile?.profile.text?.tagline ?? stock;
+  // a design's own words come first, a received card's included
+  const tagline = words?.tagline !== undefined ? words.tagline : entry ? entry.tagline.trim() || stock : profile?.profile.text?.tagline ?? stock;
   // the reader's own setting, on every card they look at
   const gloss = state.profile?.facts?.gloss ?? true;
   const hero = entry?.hero ?? profile?.profile.hero;

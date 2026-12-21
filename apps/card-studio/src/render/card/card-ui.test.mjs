@@ -222,6 +222,7 @@ if (!process.versions.electron) {
     assert.deepEqual(result.print, [0, 0, 255, 255]);
     assert.deepEqual(result.atlas, [0, 255, 0, 255]);
     assert.deepEqual(result.vector, [255, 255, 0, 255]);
+    assert.deepEqual(result.poster, [255, 0, 0, 255]);
     assert.equal(result.mono[0], result.mono[1]);
     assert.ok(result.mono[0] > 50 && result.mono[0] < 100);
     assert.deepEqual(result.frame0, [255, 0, 0, 255]);
@@ -242,6 +243,9 @@ if (!process.versions.electron) {
     for (const [name, list] of Object.entries(result.words)) assert.ok(!list.some(w => w.text.includes("Ж")), name);
     assert.ok(printed.some(w => w.text === "8 GB") && !printed.some(w => w.text.includes("力の機械")));
     assert.ok(stuck.some(w => /^\d+T · \d+ GB · \d+ Hz$/.test(w.text)));
+    // a received card's design speaks before its holder's own line, as TradingCard's designTagline
+    const tradedTexts = result.words.tradedWords.map(w => w.text);
+    assert.ok(tradedTexts.includes("Design words") && !tradedTexts.includes("Holder words"), tradedTexts.join("|"));
     const kanji = said.find(w => w.text === "試験");
     // Qt sets each text's direction from its first letter and elides whole graphemes
     assert.deepEqual(result.arabic, { direction: "rtl", align: "right", x: 432 });
@@ -264,7 +268,6 @@ if (!process.versions.electron) {
     assert.ok(result.gpu.raster <= .4 + 1e-9, String(result.gpu.raster));
     assert.equal(result.gpu.error, 0);
     assert.ok(result.gpu.upload < 1260 * 1760 / 8, String(result.gpu.upload));
-    // a look's colour carries alpha digits, and a world step keeps the card's own pictures
     assert.deepEqual(result.gpu.ink, [255, 0, 0, 255]);
     assert.equal(result.gpu.interleaved, true);
     assert.match(kanji?.font ?? "", /900 .*"Noto Sans CJK JP"/);
@@ -356,6 +359,8 @@ async function exercise(api, entry, extra) {
   const atlas = await sample(source, { seconds: 2 });
   entry.scene.builtin = "morph";
   const vector = await sample(source);
+  // a print without a loop or parallax shows its poster
+  const poster = await sample({ kind: "print", entry: { ...entry, scene: { preset: "print" } } });
   const mono = await sample({ kind: "classic" }, { profile: {
     profile: { hero: { kind: "custom", style: "mono" } }, media: { poster: "poster.png" },
   } });
@@ -410,6 +415,9 @@ async function exercise(api, entry, extra) {
     badge: { badge: { role: "tester" } }, code: null, designCode: null };
   const said = await words({ kind: "classic" }, { profile: own });
   const printed = await words({ kind: "print", entry: { ...extra.friend, hw: { ...extra.friend.hw, ramGb: 8 } } }, { profile: { ...own, facts: { ...facts, gloss: false } } });
+  const { design: traded } = extra.designed;
+  const tradedWords = await words({ kind: "print", entry: { ...extra.designed, tagline: "Holder words",
+    design: { ...traded, spec: { ...traded.spec, card: { ...traded.spec.card, words: { tagline: "Design words" } } } } } });
   project.card.sticker.details = true;
   const stuck = await words(design);
   const named = name => words({ kind: "classic" }, { profile: { ...own, profile: { ...own.profile, text: { name } } } });
@@ -537,7 +545,7 @@ async function exercise(api, entry, extra) {
     view.dispose(); yellow.dispose(); out.dispose(); ctx.renderer.dispose();
     return again;
   };
-  return { still, print, atlas, vector, mono, frame0, frame1, fallback, shifts, pack, world, record, motion, designed, tradedArt,
-    worn: [await wear(extra.worn[0])], words: { said, printed, stuck }, arabic: arabic && { direction: arabic.direction, align: arabic.align, x: Math.round(arabic.x) },
+  return { still, print, atlas, vector, poster, mono, frame0, frame1, fallback, shifts, pack, world, record, motion, designed, tradedArt,
+    worn: [await wear(extra.worn[0])], words: { said, printed, stuck, tradedWords }, arabic: arabic && { direction: arabic.direction, align: arabic.align, x: Math.round(arabic.x) },
     elided, material, crest, layers, clock, reduced, idle, gpu };
 }

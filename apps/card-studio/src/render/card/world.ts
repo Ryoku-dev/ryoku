@@ -102,7 +102,7 @@ export function worlds(ctx: RenderContext, g: Painter, images: Images, planes: P
     if (d) {
       const params = { camera: [x, y, d.back || 0, d.front || 0], plate: d.plate || "transparent",
         options: [blend(d.blend), .5 / Math.max(1, width)] };
-      if (!g.pass("scene-depth", out, card, params, image) && !g.pass("parallax", out, card, params, image) && poster)
+      if (!g.pass("scene-depth", out, card, params, image) && poster)
         g.draw(poster, out);
       return;
     }
