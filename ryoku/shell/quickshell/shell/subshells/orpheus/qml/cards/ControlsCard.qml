@@ -26,6 +26,7 @@ Item {
     }
     readonly property real bodyLimit: Math.max(0,
         Number(scene && scene.cardMaxHeight || 520) - 40 - (detailPage ? 52 : 0))
+    readonly property bool scrollable: contentScroller.contentHeight > contentScroller.height + 0.5
 
     implicitWidth: sheet.implicitWidth
     implicitHeight: sheet.implicitHeight
