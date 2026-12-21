@@ -5,7 +5,7 @@
 // rail's own line (parity.md G23) — opens the Card tab every time.
 import { useEffect, useMemo, useRef, useState } from "react";
 import { ArrowClockwiseIcon, ArrowCounterClockwiseIcon, IdentificationCardIcon } from "@phosphor-icons/react";
-import { useRoute } from "../../shell/router.ts";
+import { useRoute, useVisits } from "../../shell/router.ts";
 import { useLook } from "../../shell/look.ts";
 import { tr } from "../../shared/i18n.ts";
 import { Button } from "../../ui/button.tsx";
@@ -31,6 +31,7 @@ function YourCard() {
   const edits = useEdits();
   const look = useLook();
   const route = useRoute();
+  const visits = useVisits();
   const [tab, setTab] = useState(() => tabFor(route, ids) ?? "card");
   // the scene's play state is shared with the Card tab's music button
   const [playing, setPlaying] = useState(true);
@@ -39,7 +40,7 @@ function YourCard() {
   const form = useRef<HTMLDivElement>(null);
   const [narrow, setNarrow] = useState(false);
   // coming back to the place, by the rail or by a link, opens the tab that link names (G23)
-  useEffect(() => { setTab(tabFor(route, ids) ?? "card"); }, [route]);
+  useEffect(() => { setTab(tabFor(route, ids) ?? "card"); }, [route, visits]);
   // a 960 x 540 window leaves the form a narrow column, where the choices shorten
   useEffect(() => {
     const box = form.current;

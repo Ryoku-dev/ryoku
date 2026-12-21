@@ -21,6 +21,7 @@ import { ask, DialogHost } from "./dialogs.tsx";
 import { followLook } from "./look.ts";
 import { planOpen } from "./open-target.ts";
 import { finishMedia } from "./quit.ts";
+import { RyokuMark } from "./mark.tsx";
 import { railTarget } from "./rail.ts";
 import { navigate, useRoute } from "./router.ts";
 import { toast, Toasts } from "./toasts.tsx";
@@ -45,7 +46,7 @@ function go({ section, project }: core.Target) {
 async function railTo(place: string) {
   const target = await railTarget(place, { open: { id: store.id, video: !!store.video }, worn: shared.state });
   if (target.project) go(target);
-  else navigate(place);
+  else navigate(place, true);
 }
 
 // Quit waits for the design to reach the disk, then for the Video and Music dialogs' jobs; when it cannot, the person chooses. A conflict
@@ -101,6 +102,8 @@ export function Shell() {
   return <DirectionProvider direction={wordsDir()}><TooltipProvider delay={400}>
     <div className="app-shell" dir={wordsDir()}>
       <nav className="activity-rail" aria-label={tr("Places")}>
+        <Button className="rail-mark" variant="ghost-muted" size="icon" title={tr("Create")} aria-label={tr("Create")} tooltipSide="inline-end"
+          onClick={() => navigate("create", true)}><RyokuMark /></Button>
         {sections.filter(section => section.order >= 0).map(section => (
           <Button key={section.id} className="rail-action" variant="ghost-muted" size="icon" title={section.title}
             tooltipSide="inline-end" aria-current={(current?.id === "resources" ? "design" : current?.id) === section.id ? "page" : undefined} onClick={() => void railTo(section.id).catch(fail)}>

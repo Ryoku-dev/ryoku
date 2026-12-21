@@ -130,6 +130,18 @@ test("Your card: pick, tune and undo, refuse a word, switch layout, wear and tak
   assert.equal(await click('button[aria-label="Redo"]'), true);
   await until(async () => (await hero()).source === "moon.png", "the redo");
 
+  // G23: the rail's Your card line opens the Card tab every time, even from the Picture tab it is on,
+  // and the brand mark at its top goes to Create
+  const selected = () => view.evaluate("document.querySelector('[role=tab][aria-selected=true]')?.innerText.trim()");
+  assert.equal(await selected(), "Picture");
+  assert.equal(await click(".activity-rail .rail-action", "Your card"), true);
+  await until(async () => (await selected()) === "Card", "the Card tab from the rail");
+  await tab("Picture");
+  assert.equal(await click(".activity-rail .rail-mark"), true);
+  await until(() => view.evaluate("document.querySelector('.activity-rail [aria-current=page]')?.innerText.trim() === 'Create'"), "Create from the brand mark");
+  assert.equal(await click(".activity-rail .rail-action", "Your card"), true);
+  await until(async () => (await selected()) === "Card", "the Card tab after leaving");
+
   // your own picture: Go keeps it, then a slider moves and one undo puts it back
   const kept = await hub("profile", "picture", picture);
   assert.match(kept.source, /^hero\.[a-z0-9]+$/);

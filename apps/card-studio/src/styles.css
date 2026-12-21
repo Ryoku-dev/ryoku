@@ -123,6 +123,9 @@ button:not(:disabled) { cursor: pointer; }
 .activity-rail .rail-action:active { scale: 1; }
 .activity-rail .rail-action[aria-current="page"] { background: var(--selection); color: var(--ink); }
 .activity-rail .rail-end { margin-top: auto; }
+.activity-rail .rail-mark { width: 100%; height: 42px; margin-bottom: 4px; border-radius: var(--control-radius); color: var(--ink); --mark-accent: var(--action); }
+.activity-rail .rail-mark svg { width: 24px; height: 24px; }
+.activity-rail .rail-mark:hover { background: var(--nav-hover); }
 .section { flex: 1; min-width: 0; overflow: auto; }
 
 .placeholder { display: flex; flex-direction: column; gap: 16px; max-width: 720px; padding: 32px 40px; }
