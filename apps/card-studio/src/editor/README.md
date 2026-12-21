@@ -52,4 +52,3 @@ The Design workspace, the project store it edits and the Resources section (WP6)
 - Importing a QML layer.
 - Depth's local models stay off with their reason when Python lacks its packages (R16); this PC
   has them, so the tests check that state only against `depth-ready`.
-- After an Apply from the AI tab, reset the back and the focus plane, as AssistantSession.qml did.

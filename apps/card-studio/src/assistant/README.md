@@ -45,7 +45,7 @@ models), `studio:assistant:send` `{turn, request}` (answers once the engine star
   AI tab of the side pane while `useAssistantOpen()` is true; the rail button and Ctrl+Alt+B open
   Design there. `setAssistantOpen(false)` when the person leaves the tab.
 - Draw `store.preview ?? store.project` on the canvas. If the canvas has its own view state (back
-  face, focus plane), reset it after an Apply, as `AssistantSession.qml` did.
+  face, focus plane), `Session.apply()` already resets the editor session's `back` and `focus` after an Apply.
 - A proposal never changes qml layers or the face (`propose()` refuses them), and the caption says
   custom QML is hidden in the preview, as the QML Studio's was. If the canvas draws them (a saved
   still), drop `hidesCode` and that caption in `index.tsx`.

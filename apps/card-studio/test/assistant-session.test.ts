@@ -5,6 +5,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { Session, type Engine, type Exit, type Library } from "../src/assistant/session.ts";
 import type { Project } from "../src/shared/project.ts";
+import { DEFAULTS, session as view, update } from "../src/editor/session.ts";
 import { createFakeStore } from "../src/shared/store.ts";
 import { Tools } from "../src/shared/studio/index.ts";
 
@@ -450,6 +451,15 @@ test("a proposal shows live, never saves, and applies once as one undo step", as
   session.undo();
   assert.equal(store.project, before, "one undo step takes it all back");
   assert.equal(session.canUndo, false);
+});
+
+test("Apply turns the stage back to the front and out of a plane's focus, as AssistantSession.qml did", async () => {
+  const { session } = await propose();
+  update({ back: true, focus: "art1" });
+  session.apply();
+  assert.equal(view().back, false);
+  assert.equal(view().focus, "");
+  update(DEFAULTS);
 });
 
 test("a change, a drag, an outside edit or another selection makes the proposal stale", async () => {

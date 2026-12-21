@@ -8,6 +8,7 @@ import { tr } from "../shared/i18n.ts";
 import type { Project } from "../shared/project.ts";
 import type { ProjectStore } from "../shared/store.ts";
 import { Studio, Tools } from "../shared/studio/index.ts";
+import { update } from "../editor/session.ts";
 import { editing } from "./editing.ts";
 
 export interface Library { items: LibraryItem[]; byId: Record<string, LibraryItem> }
@@ -421,6 +422,7 @@ export class Session {
     if (this.store.preview !== p.data) this.store.setPreview(p.data);
     if (!this.store.applyPreview()) return this.fail(tr("The design changed. Send your request again to keep your latest edits."));
     this.store.select(p.select ? [p.select] : p.selected);
+    update({ back: false, focus: "" }); // the stage shows the front, whole, as AssistantSession.qml did
     this.applied = this.store.project;
     const turn = this.turn;
     this.store.flush().catch((error: Error) => {
