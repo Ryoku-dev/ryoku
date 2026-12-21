@@ -3,7 +3,6 @@ package doctor
 import (
 	"bytes"
 	_ "embed"
-	"encoding/json"
 	"os"
 	"path/filepath"
 	"strings"
@@ -17,51 +16,22 @@ import (
 // zenPolicies is the base Ryoku Zen policy, embedded in the ryoku binary. It is a
 // Firefox enterprise policies.json (Zen is a Firefox fork and honours it on
 // Linux): the Wayland / hardware-decode / privacy pref defaults, set as defaults
-// the user can still override. It ships no extensions of its own; the
-// palette-follow Ryoku theme extension is added on top only when its signed xpi
-// is present, see zenPolicyBytes. The policy is merged into whatever the Zen
-// package already ships in policies.json, so the packager's own keys survive.
+// the user can still override. Oni sets up the extension separately. The
+// policy merges into what Zen already ships, so the packager's keys survive.
 //
 //go:embed zen_policies.json
 var zenPolicies []byte
 
-// zenThemeXPI is where the AMO-signed Ryoku theme extension is shipped once a
-// release signs it. Zen enforces extension signing (a branded release build), so
-// an unsigned extension cannot load and this file only exists after a signing
-// pass; until then the theme extension is simply omitted. Overridable in tests.
-var zenThemeXPI = "/usr/share/ryoku/browser/ryoku-theme.xpi"
-
-// zenPolicyBytes returns the policy to write. Without the signed theme xpi it is
-// the embedded payload verbatim; when the xpi is present it also installs the
-// Ryoku palette-follow extension from that local file, so signing the extension
-// in a release lights the browser theme up with no further change here.
-func zenPolicyBytes() []byte {
+func zenPolicyBytes(current []byte, oniXPI string) []byte {
 	base := bytes.TrimSpace(zenPolicies)
-	if !sys.Exists(zenThemeXPI) {
-		return base
+	// Only an exact legacy Ryoku policy migrates. Keep an administrator's
+	// policy and leave new Zen installs for the explicit Oni setup path.
+	if upgrade := browserext.OniZenPolicyUpgrade(current, oniXPI); upgrade != nil {
+		if merged, err := browserext.MergePolicy(base, upgrade); err == nil {
+			return merged
+		}
 	}
-	var doc map[string]any
-	if err := json.Unmarshal(base, &doc); err != nil {
-		return base
-	}
-	pol, _ := doc["policies"].(map[string]any)
-	if pol == nil {
-		return base
-	}
-	ext, _ := pol["ExtensionSettings"].(map[string]any)
-	if ext == nil {
-		ext = map[string]any{}
-		pol["ExtensionSettings"] = ext
-	}
-	ext["ryoku-theme@ryoku.arch"] = map[string]any{
-		"installation_mode": "normal_installed",
-		"install_url":       "file://" + zenThemeXPI,
-	}
-	out, err := json.MarshalIndent(doc, "", "  ")
-	if err != nil {
-		return base
-	}
-	return out
+	return base
 }
 
 // zenInstallRoots lists the Zen installs, each holding application.ini. The
@@ -82,11 +52,10 @@ func zenInstallRoots() []string {
 // the default browser and never edits a user profile, so a Zen user's own
 // choices stand.
 func reconcileZen(checkOnly bool) recResult {
-	return reconcileZenInto(zenInstallRoots(), checkOnly)
+	return reconcileZenInto(zenInstallRoots(), checkOnly, doctorBrowserEnv().OniPackage())
 }
 
-func reconcileZenInto(roots []string, checkOnly bool) recResult {
-	want := zenPolicyBytes()
+func reconcileZenInto(roots []string, checkOnly bool, oniXPI string) recResult {
 	var present, pending, did []string
 	seen := map[string]bool{}
 	for _, root := range roots {
@@ -97,7 +66,7 @@ func reconcileZenInto(roots []string, checkOnly bool) recResult {
 		present = append(present, root)
 		dst := filepath.Join(root, "distribution", "policies.json")
 		cur, _ := os.ReadFile(dst)
-		merged, err := browserext.MergePolicy(cur, want)
+		merged, err := browserext.MergePolicy(cur, zenPolicyBytes(cur, oniXPI))
 		if err != nil {
 			return failRes(i18n.T("could not merge the Zen policy at %s: %v"), dst, err).
 				withFix(i18n.T("ryoku doctor"))

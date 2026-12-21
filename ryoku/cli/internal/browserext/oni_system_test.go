@@ -1,6 +1,7 @@
 package browserext
 
 import (
+	"bytes"
 	"os"
 	"path/filepath"
 	"testing"
@@ -31,6 +32,18 @@ func TestOniSystemPolicy(t *testing.T) {
 		}
 		if data, err := os.ReadFile(policy); err != nil || string(data) != foreign {
 			t.Fatalf("%s changed policy after refusing install: %v", id, err)
+		}
+		// Disconnect takes back only what this added.
+		write(t, policy, `{"policies":{"DisableTelemetry":true}}`)
+		if got, err := e.oniSystem("install", id); err != nil || !got.Installed {
+			t.Fatalf("%s reinstall: %+v, %v", id, got, err)
+		}
+		if got, err := e.oniSystem("remove", id); err != nil || got.Installed {
+			t.Fatalf("%s remove: %+v, %v", id, got, err)
+		}
+		if data, err := os.ReadFile(policy); err != nil || !bytes.Contains(data, []byte(`"DisableTelemetry": true`)) ||
+			policyEntryURL(policy) != "" {
+			t.Fatalf("%s after remove: %s", id, data)
 		}
 	}
 }

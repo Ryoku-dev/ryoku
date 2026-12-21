@@ -1,6 +1,10 @@
 # Ryoku CLI Changelog
 
 ## Unreleased
+- **One Ryoku browser extension.** `ryoku doctor` no longer puts the palette-only
+  theme add-on in Zen. Oni Helper's signed add-on is the one Ryoku extension; a
+  Zen that already carries the old entry is switched to it, and a Zen that never
+  had one is set up by Oni Helper instead.
 - **`ryoku browser status|install|remove firefox|zen`** writes the signed Ryoku
   extension policy into a Firefox or Zen that the distribution owns, through the
   new `dev.ryoku.browser.manage` action. A browser outside your home used to need
