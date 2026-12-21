@@ -4,7 +4,7 @@
 // private XDG_RUNTIME_DIR.
 import assert from "node:assert/strict";
 import { once } from "node:events";
-import { chmod, mkdir, readdir, readFile, writeFile } from "node:fs/promises";
+import { chmod, mkdir, readdir, readFile, rename, writeFile } from "node:fs/promises";
 import { createServer } from "node:net";
 import { join } from "node:path";
 import { test } from "node:test";
@@ -171,4 +171,37 @@ test("without WebGL2 Card Studio exits 78 before it joins the bus", { timeout: 1
   assert.equal(code, 78, stderr);
   assert.match(stderr, /no WebGL2/);
   assert.deepEqual(bus.lines, []);
+});
+
+// the desktop's language as the settings daemon writes it: a whole file renamed over shell.json
+async function speak(box, language) {
+  const dir = join(box.env.XDG_CONFIG_HOME, "ryoku");
+  await mkdir(dir, { recursive: true });
+  await writeFile(join(dir, "shell.json.part"), JSON.stringify({ language }));
+  await rename(join(dir, "shell.json.part"), join(dir, "shell.json"));
+}
+
+test("Card Studio speaks the desktop's language and follows a change with no restart", { timeout: 120_000 }, async t => {
+  const { box } = await boxed(t);
+  // Ryoku's table of languages, in a catalogue folder of the box's own (RYOKU_I18N_DIR)
+  const catalogue = join(box.root, "i18n");
+  await mkdir(catalogue);
+  await writeFile(join(catalogue, "langs.json"), await readFile(join(app, "../../ryoku/i18n/langs.json")));
+  await speak(box, "Español");
+  const child = box.spawn(electron, [screen, "--remote-debugging-port=0", app],
+    { stdio: ["ignore", "pipe", "pipe"], env: { RYOKU_I18N_DIR: catalogue } });
+  let stderr = "";
+  child.stderr.on("data", chunk => { stderr += chunk; });
+  const exited = new Promise(done => child.on("exit", code => done(code)));
+  const port = await until(() => /DevTools listening on ws:\/\/127\.0\.0\.1:(\d+)\//.exec(stderr)?.[1], "DevTools");
+  const view = await page(port);
+  t.after(() => view.close());
+  const spoken = () => view.evaluate("`${document.documentElement.lang} ${document.documentElement.dir}`");
+
+  await until(async () => (await spoken()) === "es ltr", "the page in Spanish");
+  await speak(box, "العربية");
+  await until(async () => (await spoken()) === "ar rtl", "the page in Arabic, right to left");
+
+  child.kill("SIGTERM");
+  assert.equal(await Promise.race([exited, sleep(15_000, "still running", { ref: false })]), 0);
 });

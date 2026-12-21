@@ -6,6 +6,7 @@ import { join } from "node:path";
 import { setTimeout as sleep } from "node:timers/promises";
 import { startBus } from "./bus.mts";
 import { hasWebGL2 } from "./gates.mts";
+import { registerWords, tr } from "./i18n.mts";
 import { check, createContext } from "./ipc/context.mts";
 import { registerAll } from "./ipc/index.mts";
 import { xdg } from "./paths.mts";
@@ -68,8 +69,8 @@ function runApp(): void {
     waiting = setTimeout(async () => {
       const owner = win;
       const choice = owner && await dialog.showMessageBox(owner, {
-        type: "warning", title: "Card Studio", message: "Card Studio is not answering",
-        detail: "Your latest changes may not be saved.", buttons: ["Keep open", "Quit without saving"],
+        type: "warning", title: "Card Studio", message: tr("Card Studio is not answering"),
+        detail: tr("Your latest changes may not be saved."), buttons: [tr("Keep open"), tr("Quit without saving")],
         defaultId: 0, cancelId: 0, noLink: true,
       });
       waiting = undefined;
@@ -106,8 +107,9 @@ function runApp(): void {
     session.defaultSession.setPermissionCheckHandler(() => false);
     registerAll(ctx);
     const stopTheme = registerTheme(ctx);
+    const stopWords = registerWords(ctx);
     let stopBus = () => {};
-    app.on("will-quit", () => { stopBus(); stopTheme(); });
+    app.on("will-quit", () => { stopBus(); stopTheme(); stopWords(); });
     const paper = (await look())?.variables["--paper"];
     win = openWindow({ background: /^#[0-9a-f]{6}/.test(paper ?? "") ? paper!.slice(0, 7) : "#050506" });
     win.on("close", holdQuit);
