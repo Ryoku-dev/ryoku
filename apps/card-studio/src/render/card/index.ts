@@ -82,7 +82,7 @@ export default {
       g.draw(g.canvas("bottom", key, card, p => bottom(p, ctx, f)), out);
       // sprites, so a moving face uploads none of its rasters again
       const sparkleTime = !f.design && f.level >= 4 || f.secret ? clock : 0;
-      g.draw(g.canvas("tier mark", key, markBox, p => tierMark(p, f)), out, centred(markBox, 28 * beat(f, sparkleTime, state.playing)));
+      g.draw(g.canvas("tier mark", key, markBox, p => tierMark(p, ctx, f)), out, centred(markBox, 28 * beat(f, sparkleTime, state.playing)));
       for (const s of sparkles(ctx, f, sparkleTime, state.playing)) {
         const spark = g.canvas("sparkle " + s.size, "", rect(0, 0, s.size * 2), p => label(p, "✦", s.size, s.size, s.size, "#ffffff", s.size * 2, 400, "center"));
         g.draw(spark, out, centred(rect(s.x, s.y, 0), s.size * 2), undefined, { ink: s.color, opacity: s.opacity, turn: s.turn });

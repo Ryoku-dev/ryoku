@@ -28,10 +28,13 @@ export function corner(style: Style, cut: number, box: Rect): number {
   return Math.min(radius, box.width / 2, box.height / 2);
 }
 
-// LithicStyles.qml: the name role's weight and line, and the title role's weight
-export const TYPE: Record<Style, { name: number; title: number; line: number }> = {
-  lithic: { name: 700, title: 500, line: 56 }, material: { name: 400, title: 500, line: 44 },
-  adwaita: { name: 700, title: 700, line: 40 }, fluent: { name: 700, title: 500, line: 52 },
+// LithicStyles.qml: the weight and FixedHeight line of each role the card's words use
+const t = (weight: number, line: number) => ({ weight, line });
+export const TYPE: Record<Style, Record<"name" | "title" | "label" | "detail" | "proof" | "monoSm", { weight: number; line: number }>> = {
+  lithic: { name: t(700, 56), title: t(500, 20), label: t(500, 16), detail: t(400, 18), proof: t(400, 21), monoSm: t(400, 15) },
+  material: { name: t(400, 44), title: t(500, 24), label: t(500, 20), detail: t(400, 20), proof: t(400, 24), monoSm: t(400, 16) },
+  adwaita: { name: t(700, 40), title: t(700, 20), label: t(700, 20), detail: t(400, 18), proof: t(400, 21), monoSm: t(400, 16) },
+  fluent: { name: t(700, 52), title: t(500, 20), label: t(400, 20), detail: t(400, 16), proof: t(400, 20), monoSm: t(400, 16) },
 };
 
 export const designOf = (source: CardSource): Project | null => source.kind === "design" ? source.project : null;

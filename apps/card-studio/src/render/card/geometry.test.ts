@@ -51,7 +51,8 @@ test("the face's type tokens match each style's in LithicStyles.qml", async () =
   const qml = await readFile(new URL("../../../../../docs/lithic/library/qml/Lithic/LithicStyles.qml", import.meta.url), "utf8");
   for (const style of ["lithic", "material", "adwaita", "fluent"] as const) {
     const { type } = JSON.parse(new RegExp("readonly property var " + style + ": \\((\\{.*\\})\\)\\s*$", "m").exec(qml)![1]);
-    assert.deepEqual(TYPE[style], { name: type.name.weight, title: type.title.weight, line: type.name.line }, style);
+    for (const [role, token] of Object.entries(TYPE[style]))
+      assert.deepEqual(token, { weight: type[role].weight, line: type[role].line }, style + " " + role);
   }
 });
 

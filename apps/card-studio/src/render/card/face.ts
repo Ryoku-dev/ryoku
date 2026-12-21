@@ -89,17 +89,20 @@ export function top(p: Pen, ctx: RenderContext, f: Face) {
   }
   const head = tr("Ryoku machine") + "  ·  " + f.tier + (f.gloss ? "  ·  力の機械" : "");
   label(p, head.toUpperCase(), 34, 36, 12, f.muted, 562, 400, "left", true, 1.6);
-  label(p, f.name, 32, 68, 42, f.secret && !f.design ? f.shine : f.ink, 400, TYPE[style].name, "start");
+  label(p, f.name, 32, 68, 42, f.secret && !f.design ? f.shine : f.ink, 400, TYPE[style].name.weight, "start");
   const w = label(p, String(f.power), 596, 68, 44, f.shine, 120, 900, "right");
-  label(p, "力", 590 - w, 74, 22, f.accent, 32, TYPE[style].title, "right");
+  label(p, "力", 590 - w, 74, 22, f.accent, 32, TYPE[style].title.weight, "right");
   shape(p, windowBox, 8, style, f.design ? f.plate : f.ground, f.border, 3);
 }
 
 export function bottom(p: Pen, ctx: RenderContext, f: Face) {
   const { style } = ctx;
   const { ink, muted, quiet, accent, plate, code } = f;
-  // the numbers centre a name-role line, so a shorter one sits lower
-  const drop = (56 - TYPE[style].line) / 2;
+  // Qt keeps a label's text at the top of its fixed line. A centred label sits lower by
+  // half of what its line is shorter than Lithic's, the style these positions follow
+  const type = TYPE[style], lithic = TYPE.lithic;
+  const lower = (role: keyof typeof type) => (lithic[role].line - type[role].line) / 2;
+  const drop = lower("name"), column = lower("label") + lower("detail");
   shape(p, rect(54, 498, 522, 30), 6, style, f.design ? plate : mix(f.ground, f.gold, .22),
     f.design ? alpha(accent, .5) : alpha(f.fg, .25));
   label(p, "No. " + f.serial + "    " + f.type, 315, 513, 11, ink, 498, 400, "center", true);
@@ -108,22 +111,24 @@ export function bottom(p: Pen, ctx: RenderContext, f: Face) {
     const y = (code?.ys[i] ?? 550 + i * 58) + 12;
     shape(p, rect(40, y + 7, 30), 6, style, alpha(accent, .18));
     glyph(p, move.glyph, 55, y + 22, accent);
-    label(p, move.title, 84, y + 14, 19, ink, 370, 700);
-    label(p, move.detail || "-", 84, y + 34, 13, muted, 386, 400, "start");
+    label(p, move.title, 84, y + 14 + column, 19, ink, 370, 700);
+    label(p, move.detail || "-", 84, y + 34 + column + type.label.line - lithic.label.line, 13, muted, 386, 400, "start");
     const width = label(p, move.unit, 590, y + 20 + drop, 11, muted, 80, 400, "right", true);
     label(p, String(move.amount), 586 - width, y + 14 + drop, 30, f.shine, 100, 900, "right");
   });
   f.traits.forEach(([title, value], i) => {
     const x = 40 + 550 / 3 * i;
     label(p, title.toUpperCase(), x, 741, 10, quiet, 175, 400, "left", true, 1.2);
-    label(p, value, x, 760, 13, ink, 175, 400, "start", true);
+    label(p, value, x, 760 + type.monoSm.line - lithic.monoSm.line, 13, ink, 175, 400, "start", true);
   });
   shape(p, rect(40, 780, 550, 46), 6, style, f.design ? plate : "", alpha(f.design ? accent : f.gold, .6));
-  label(p, f.tagline, 54, 803, 14, muted, f.stockGloss ? 420 : 526, 400, "start", false, 0, true);
+  label(p, f.tagline, 54, 803 + lower("proof"), 14, muted, f.stockGloss ? 420 : 526, 400, "start", false, 0, true);
   if (f.stockGloss) label(p, "力と美のために", 576, 803, 12, quiet, 96, 400, "right");
   mark(p, rect(40, 838, 16, 14), muted, accent);
   label(p, f.release, 64, 845, 10, muted, 255, 400, "start", true);
-  label(p, f.tier + "  ·  " + tr("%1 pts", f.points), 572, 845, 10, f.design ? accent : f.level >= 3 ? f.metal : f.fg2,
+  // the rarity row is as tall as its mark's label line and centres these words in it
+  const row = (t: typeof type) => Math.max(t.monoSm.line, t.label.line) - t.monoSm.line;
+  label(p, f.tier + "  ·  " + tr("%1 pts", f.points), 572, 845 + (row(type) - row(lithic)) / 2, 10, f.design ? accent : f.level >= 3 ? f.metal : f.fg2,
     248, 400, "right", true, 1.2);
 }
 
@@ -140,8 +145,8 @@ export function rulers(p: Pen, f: Face) {
 
 // The tier mark, still; it beats as a sprite of this box
 export const markBox = rect(572, 831, 28, 28);
-export function tierMark(p: Pen, f: Face) {
-  label(p, f.glyph, 586, 845, 15, f.design ? f.accent : f.level >= 2 ? f.metal : f.fg2, 28, 400, "center");
+export function tierMark(p: Pen, ctx: RenderContext, f: Face) {
+  label(p, f.glyph, 586, 845, 15, f.design ? f.accent : f.level >= 2 ? f.metal : f.fg2, 28, TYPE[ctx.style].label.weight, "center");
 }
 export function beat(f: Face, time: number, moving: boolean) {
   const t = time % 2.18;

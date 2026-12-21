@@ -251,8 +251,10 @@ if (!process.versions.electron) {
     assert.deepEqual(result.arabic, { direction: "rtl", align: "right", x: 432 });
     assert.equal(result.elided.at(-1), "…");
     assert.equal(result.elided.slice(0, -1).replaceAll("👨‍👩‍👧", ""), "");
-    // Material: the name's own weight, the title weight of 力, and the numbers centred on a 44 px line
-    assert.deepEqual(result.material, { name: "400", power: "500", amount: 582 });
+    // Material: the name's own weight, the title weight of 力, and the numbers centred on a 44 px line.
+    // The move words, tagline and rarity sit on Material's lines too, and the mark takes its label weight
+    assert.deepEqual(result.material, { name: "400", power: "500", amount: 582, title: 573, detail: 597, trait: 761,
+      tagline: 801.5, points: 846.5, mark: "500" });
     assert.ok(Math.abs(result.crest - 116 * .72 * .1) < 1e-6, String(result.crest));
     // the sweep covers the seal and lies under the rulers, as in TradingCard.qml
     assert.deepEqual(result.layers.seal, [255, 0, 255, 255]);
@@ -433,7 +435,11 @@ async function exercise(api, entry, extra) {
     const weight = /^(?:italic )?(\d00|bold) /.exec(typed.find(w => w.text === text)?.font ?? "")?.[1];
     return weight === "bold" ? "700" : weight ?? "400";
   };
-  const material = { name: fontOf("Friend"), power: fontOf("力"), amount: typed.find(w => w.text === "32" && w.font.startsWith("900 30px"))?.y };
+  const yOf = test => typed.find(w => test(w.text))?.y;
+  const material = { name: fontOf("Friend"), power: fontOf("力"), amount: typed.find(w => w.text === "32" && w.font.startsWith("900 30px"))?.y,
+    title: yOf(t => t === "Processor"), detail: yOf(t => t === "32 threads"), trait: yOf(t => t === "2026-01-01"),
+    tagline: yOf(t => t === "For the sake of power and beauty."), points: yOf(t => t.endsWith(" P")),
+    mark: /^(\d00|bold) /.exec(typed.find(w => / 15px /.test(w.font))?.font ?? "")?.[1] ?? "400" };
   // a crest pin's rim, as CardPin.qml rounds it
   const radii = [], round = CanvasRenderingContext2D.prototype.roundRect;
   CanvasRenderingContext2D.prototype.roundRect = function (x, y, w, h, r) { radii.push([w, r]); return round.call(this, x, y, w, h, r); };
