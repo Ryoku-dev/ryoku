@@ -216,6 +216,9 @@ test("Your card: pick, tune and undo, refuse a word, switch layout, wear and tak
   const before = await layers();
   await until(() => click("button", "Add picture to design"), "Add picture to design");
   await until(() => view.evaluate("!!document.querySelector('input[aria-label=\"Design name\"]')"), "Design");
+  await until(async () => (await layers()) === before + 1, "the picture as a layer");
+  await view.evaluate("document.body.dispatchEvent(new KeyboardEvent('keydown', { key: 'z', ctrlKey: true, bubbles: true }))");
+  await until(async () => (await layers()) === before, "one undo takes the layer away");
   assert.equal(await click(".activity-rail .rail-action", "Your card"), true);
   await until(async () => (await selected()) === "Card", "Your card again");
   await tab("Adjust");
