@@ -23,7 +23,9 @@
 .ed-stage-wrap { position: relative; flex: 1; min-height: 0; overflow: hidden; border-radius: var(--native-panel-radius); background: var(--rail); }
 
 /* the stage and what is drawn over the card */
-.stage { position: absolute; inset: 0; touch-action: none; outline: none; }
+/* Its own layer: a drag repaints the stage every frame, and on the page's one layer that raster
+   covers the panels beside it (GPU main thread 80 to 90 % against 25 % while a layer moves) */
+.stage { position: absolute; inset: 0; touch-action: none; outline: none; will-change: transform; }
 .stage:focus-visible { outline: 2px solid var(--focus); outline-offset: -2px; }
 .stage-card { width: 100%; height: 100%; } /* CardCanvas keeps its frame position: relative */
 .stage[data-dropping]::after { content: ""; position: absolute; inset: 0; border: 2px solid var(--action); background: color-mix(in srgb, var(--action) 12%, transparent); pointer-events: none; }

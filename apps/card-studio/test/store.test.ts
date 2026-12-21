@@ -172,6 +172,49 @@ test("a gesture shows each change at once, holds autosave and is one step", asyn
   assert.deepEqual(names(saves()), ["c", "d"]);
 });
 
+test("a drag shows through live, tells only the live listeners and reaches the project once, as one step", async t => {
+  clock(t);
+  const { store, saves } = await opened(design("start"));
+  store.change("name", rename("before"));
+  let told = 0, drawn = 0;
+  store.subscribe(() => { told++; });
+  store.subscribeLive(() => { drawn++; });
+  store.begin("drag");
+  const settled = told;
+  for (const name of ["a", "b", "c"]) {
+    store.drag("move", rename(name));
+    assert.equal(store.live!.name, name);
+    assert.equal(store.project!.name, "before", "the project waits for the release");
+    t.mock.timers.tick(900);
+  }
+  assert.equal(told, settled, "nothing that reads the store is told while the pointer moves");
+  assert.equal(drawn, 3);
+  assert.equal(store.dirty, true, "a drag in hand is unsaved work");
+  await settle();
+  assert.deepEqual(saves(), [], "no autosave mid-drag");
+  store.commit();
+  assert.equal(store.live, null);
+  assert.equal(store.project!.name, "c");
+  assert.equal(drawn, 4, "the live listeners hear the end");
+  t.mock.timers.tick(800);
+  await settle();
+  assert.deepEqual(names(saves()), ["c"]);
+  store.undo();
+  assert.equal(store.project!.name, "before", "one undo step");
+  store.redo();
+  assert.equal(store.project!.name, "c");
+
+  // outside a gesture it is a plain change; a drag that ends where it began adds no step
+  store.drag("name", rename("d"));
+  assert.equal(store.project!.name, "d");
+  assert.equal(store.live, null);
+  store.begin("drag");
+  store.drag("move", project => project);
+  store.commit();
+  store.undo();
+  assert.equal(store.project!.name, "c", "the unmoved drag left no step");
+});
+
 test("flush resolves once the disk holds the revision; later edits stay dirty", async t => {
   clock(t);
   const { store, saves } = await opened(design("start"));
@@ -288,6 +331,19 @@ test("a late read of the state a save replaced is not someone else's (R20)", asy
   assert.equal(store.conflict, null);
   assert.equal(store.project!.name, "mine", "theirs, read before the save, is not adopted");
   assert.equal(hub.disk.get(ID)!.project.name, "mine");
+});
+
+test("an outside edit while a drag is in hand raises a conflict, and the release still lands", async t => {
+  clock(t);
+  const hub = await opened(design("start"));
+  const { store } = hub;
+  store.begin("drag");
+  store.drag("move", rename("dragged"));
+  hub.outside(design("theirs"));
+  assert.equal(store.conflict!.project!.name, "theirs", "the drag is unsaved work, not a clean design");
+  assert.equal(store.project!.name, "start");
+  store.commit();
+  assert.equal(store.project!.name, "dragged", "the draft stays");
 });
 
 test("an outside edit while dirty raises one conflict that follows the newest write", async t => {

@@ -35,6 +35,7 @@ export function CardCanvas(props: CardCanvasProps) {
   useEffect(() => applyLook(createRenderContext(), look), [look]);
   // a new prop draws this view again, and only this one
   useEffect(() => { if (drawn.current) redraw(drawn.current); });
+  useEffect(() => props.follow?.(() => { if (drawn.current) redraw(drawn.current); }), [props.follow]);
 
   useEffect(() => {
     const ctx = createRenderContext();

@@ -147,6 +147,8 @@ export interface CardCanvasProps {
   seconds?: number;                 // a fixed time; omitted, the shared clock runs while playing
   /** The moment, read at every frame: a timeline that moves on its own, with no new props each frame. */
   at?: () => number;
+  /** Subscribes `draw` to something that changes `source` in place (the editor's drag): it draws this view once more. */
+  follow?: (draw: () => void) => () => void;
   playing?: boolean;
   interactive?: boolean;            // the pointer drives the scene and the tilt (never under reduced motion or a drag, R9)
   turn?: number;

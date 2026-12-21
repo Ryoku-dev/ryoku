@@ -24,6 +24,12 @@ export interface EditorStore extends ProjectStore {
   readonly canUndo: boolean;
   readonly canRedo: boolean;
   readonly gesturing: boolean;
+  /** The design as a drag shows it: set by drag(), null at rest. Nothing that reads the store is told. */
+  readonly live: Project | null;
+  /** change() for a pointer gesture: the edit shows through `live` and reaches `project` once, at commit. */
+  drag(key: string, edit: (project: Project) => Project): void;
+  /** Called on every drag() and when a drag ends; for what draws the design itself. */
+  subscribeLive(fn: () => void): () => void;
   readonly video: Video | null;
   readonly videoFailed: boolean; // the saved video could not be verified: sharing waits for a new one
   setReadOnly(reason: string | null): void;
@@ -86,10 +92,14 @@ export function createProjectStore(deps: StoreDeps): EditorStore {
   let videoAsked = 0;
   let videoMark: string | undefined;
   let timer: ReturnType<typeof setTimeout> | undefined;
+  let dragging: { key: string; edit: (project: Project) => Project } | null = null;
+  let live: Project | null = null;
   const listeners = new Set<() => void>();
+  const liveListeners = new Set<() => void>();
   const outsiders = new Set<(revision: number) => void>();
 
   const emit = () => { for (const fn of [...listeners]) fn(); };
+  const emitLive = () => { for (const fn of [...liveListeners]) fn(); };
   const heard = () => { for (const fn of [...outsiders]) fn(revision); };
   const has = (layer: string) => !!project?.layers.some(item => item.id === layer);
   function touch() {
@@ -99,6 +109,7 @@ export function createProjectStore(deps: StoreDeps): EditorStore {
   }
   function set(next: Project | null) {
     project = next;
+    live = null;
     selection = selection.filter(has);
     touch();
   }
@@ -137,7 +148,7 @@ export function createProjectStore(deps: StoreDeps): EditorStore {
       return;
     }
     if (stale.includes(event.md5) || conflict?.md5 === event.md5 && (conflict.project || !event.project)) return;
-    if (!conflict && event.project && project === saved) {
+    if (!conflict && event.project && project === saved && !dragging) {
       push();
       saved = event.project;
       md5 = event.md5;
@@ -227,8 +238,24 @@ export function createProjectStore(deps: StoreDeps): EditorStore {
     if (!gesture) schedule();
   }
 
+  // the pointer's edit, shown at once through `live` and applied to the project as one change
+  function drag(key: string, edit: (current: Project) => Project) {
+    if (!gesture) return change(key, edit);
+    if (!project || readOnly) return;
+    dragging = { key, edit };
+    live = released(edit(project));
+    emitLive();
+  }
+
   function commit() {
     if (!gesture) return;
+    if (dragging) {
+      const { key, edit } = dragging;
+      dragging = null;
+      change(key, edit);
+      live = null;
+      emitLive();
+    }
     gesture.end();
     gesture = null;
     // an autosave that came due during the gesture waited for it
@@ -298,7 +325,7 @@ export function createProjectStore(deps: StoreDeps): EditorStore {
     get project() { return project; },
     get revision() { return revision; },
     get md5() { return md5; },
-    get dirty() { return project !== saved; },
+    get dirty() { return project !== saved || !!dragging; },
     get saving() { return saving; },
     get conflict() { return conflict; },
     get error() { return error; },
@@ -308,12 +335,18 @@ export function createProjectStore(deps: StoreDeps): EditorStore {
     get canUndo() { return undos.length > 0; },
     get canRedo() { return redos.length > 0; },
     get gesturing() { return !!gesture; },
+    get live() { return live; },
     get video() { return video; },
     get videoFailed() { return videoFailed; },
     subscribe(fn) {
       listeners.add(fn);
       return () => { listeners.delete(fn); };
     },
+    subscribeLive(fn) {
+      liveListeners.add(fn);
+      return () => { liveListeners.delete(fn); };
+    },
+    drag,
     onOutside(fn) {
       outsiders.add(fn);
       return () => { outsiders.delete(fn); };

@@ -5,7 +5,7 @@ import * as PinLayout from "@hub/components/about/PinLayout.js";
 import * as Arrange from "@hub/studio/editor/Arrange.js";
 import * as Pen from "@hub/studio/editor/Pen.js";
 import * as Studio from "@hub/studio/editor/Studio.js";
-import { useEffect, useMemo, useRef, useState, type KeyboardEvent, type PointerEvent as ReactPointerEvent } from "react";
+import { useEffect, useMemo, useRef, useState, useSyncExternalStore, type KeyboardEvent, type PointerEvent as ReactPointerEvent } from "react";
 import { pinBox } from "../render/card/geometry.ts";
 import { worldShown } from "../render/card/index.ts";
 import { CardCanvas } from "../render/core/canvas.tsx";
@@ -65,7 +65,9 @@ function useCover(): CardVideo | null {
 
 export function EditorCanvas({ onDrop, onMenu }: { onDrop(files: File[], at: edits.Spec): void; onMenu(at: Point): void }) {
   const saved = useStore(s => s.project);
-  const shown = useStore(s => s.preview ?? s.project);
+  const base = useStore(s => s.preview ?? s.project);
+  // a drag moves layers here, ahead of the store: only this stage and the card follow it
+  const shown = useSyncExternalStore(store.subscribeLive, () => store.live) ?? base;
   const id = useStore(s => s.id);
   const selection = useStore(s => s.selection);
   const readOnly = useStore(s => !!s.readOnly);
@@ -212,7 +214,7 @@ export function EditorCanvas({ onDrop, onMenu }: { onDrop(files: File[], at: edi
 
   function drag(event: ReactPointerEvent) {
     const g = gesture.current, point = pointOf(event), s = live();
-    if (g || tool === "pen") setPointer(point);
+    if (tool === "pen" || g?.kind === "turn" || g?.kind === "size") setPointer(point);
     if (!g) {
       if (!(tool === "pen" && penPoints.points.length) && s) setHovered(tool === "select" && !space.current.held && !playingScene ? geo.hitAt(s, point.x, point.y)?.id ?? "" : "");
       return;
@@ -225,7 +227,7 @@ export function EditorCanvas({ onDrop, onMenu }: { onDrop(files: File[], at: edi
     if (g.kind === "sticker" || g.kind === "pin") {
       const cx = (point.x - s.left) / s.scale, cy = (point.y - s.top) / s.scale;
       const x = clamp((cx - g.offset.x) / (Studio.CARD.width - g.width), 0, 1), y = clamp((cy - g.offset.y) / (Studio.CARD.height - g.height), 0, 1);
-      store.change(g.key, p => edits.setCard(p, { sticker: g.kind === "pin" ? { pinX: x, pinY: y, pinMoved: true } : { x, y } }));
+      store.drag(g.key, p => edits.setCard(p, { sticker: g.kind === "pin" ? { pinX: x, pinY: y, pinMoved: true } : { x, y } }));
       return;
     }
     if (g.kind === "make") return keepMaking(g, point, event.shiftKey);
@@ -263,9 +265,9 @@ export function EditorCanvas({ onDrop, onMenu }: { onDrop(files: File[], at: edi
     const snap = event.ctrlKey ? { dx: 0, dy: 0, lines: [] } : geo.snapLead(s, lead, g.pose, new Set(g.starts.keys()), dx, dy);
     dx += snap.dx;
     dy += snap.dy;
-    setGuides(snap.lines);
+    setGuides(now => now.length || snap.lines.length ? snap.lines : now);
     const leadScale = geo.planeScale(s, lead.plane);
-    store.change("move", p => ({
+    store.drag("move", p => ({
       ...p, layers: p.layers.map(l => {
         const start = g.starts.get(l.id);
         if (!start) return l;
@@ -349,7 +351,7 @@ export function EditorCanvas({ onDrop, onMenu }: { onDrop(files: File[], at: edi
       });
       setReadout(`${Math.round(k * 100)}%`);
     }
-    store.change("handle", p => ({ ...p, layers: p.layers.map(l => patches.has(l.id) ? edits.patched(p, l, patches.get(l.id)!) : l) }));
+    store.drag("handle", p => ({ ...p, layers: p.layers.map(l => patches.has(l.id) ? edits.patched(p, l, patches.get(l.id)!) : l) }));
   }
 
   // ---- tools that make a layer
@@ -530,11 +532,11 @@ export function EditorCanvas({ onDrop, onMenu }: { onDrop(files: File[], at: edi
   // a new element only when what the card shows changes, so a hover never draws the card again.
   // Preview draws on a card of its own, so turning the world there is dropped on leaving (G2)
   const focusShown = editing && focus ? focus : null;
-  const card = useMemo(() => shown && id && <CardCanvas key={editing ? "edit" : "preview"} className="stage-card" source={{ kind: "design", projectId: id, project: shown, video: cover }} profile={profile}
-    seconds={seconds} at={moment} playing={playing} turn={back ? 1 : 0} focusPlane={focusShown}
+  const card = useMemo(() => base && id && <CardCanvas key={editing ? "edit" : "preview"} className="stage-card" source={{ kind: "design", projectId: id, get project() { return store.live ?? base; }, video: cover }} profile={profile}
+    follow={store.subscribeLive} seconds={seconds} at={moment} playing={playing} turn={back ? 1 : 0} focusPlane={focusShown}
     view={{ zoom: at.scale, x: -at.left / at.scale, y: -at.top / at.scale }}
     interactive={!editing || playingScene} editingPin previewPin={previewPin} replay={editing ? undefined : 0} sceneKeys={!editing} />,
-  [shown, id, cover, profile, seconds, playing, back, focusShown, editing, at.scale, at.left, at.top, playingScene, previewPin]);
+  [base, id, cover, profile, seconds, playing, back, focusShown, editing, at.scale, at.left, at.top, playingScene, previewPin]);
 
   return <div ref={frame} className="stage" tabIndex={0} aria-label={tr("Card")} data-dropping={dropping || undefined}
     style={{ cursor }}
