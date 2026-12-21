@@ -34,7 +34,7 @@ case "$1 $2" in
   "profile get") if [ -e "$FAKE_HUB_LOG.reset" ]; then echo '{"hero":{"zoom":1},"text":{"name":"Stock","tagline":"fresh"},"badge":"on"}'; else echo '{"hero":{"zoom":2},"text":{"name":"Ada","epithets":["a","b"]},"style":"mono"}'; fi ;;
   "profile reset") touch "$FAKE_HUB_LOG.reset"; echo '{}' ;;
   "profile set") echo '{}' ;;
-  "badge status") echo '{"online":true,"request":"r","badge":null,"owner":false}' ;;
+  "badge status") [ "$FAKE_OWNER" = 1 ] && owner=true || owner=false; echo "{\\"online\\":true,\\"request\\":\\"r\\",\\"badge\\":null,\\"owner\\":$owner}" ;;
   "badge sync") echo '{"published":true}' ;;
   "design wear") echo '{"worn":{"name":"X"}}' ;;
   "design unwear") echo '{}' ;;
@@ -67,7 +67,7 @@ beforeEach(async () => {
   for (const name of await readdir(pictures)) await rm(join(pictures, name));
   await rm(`${log}.rev`, { force: true });
   await rm(`${log}.reset`, { force: true });
-  for (const name of ["FAKE_VIDEO_BUMP", "FAKE_WORN", "FAKE_FREE", "FAKE_VIDEO", "FAKE_COPY", "FAKE_CHECK"]) delete process.env[name];
+  for (const name of ["FAKE_VIDEO_BUMP", "FAKE_WORN", "FAKE_FREE", "FAKE_VIDEO", "FAKE_COPY", "FAKE_CHECK", "FAKE_OWNER"]) delete process.env[name];
 });
 
 type Handler = (payload: unknown, event?: unknown) => unknown;
@@ -178,6 +178,7 @@ test("badge jobs are checked, and each ends with a fresh badge status", async ()
   assert.deepEqual((await calls()).slice(-2), ["design unwear", "badge status"]);
   await call("studio:badge:job", { action: "wear", folder: "/home/me/Designs/fox" });
   assert.ok((await calls()).includes("design wear /home/me/Designs/fox"));
+  process.env.FAKE_OWNER = "1";
   await call("studio:badge:job", { action: "issue", request: "abc", login: "ada", role: "tester", program: " v2 " });
   assert.ok((await calls()).includes("badge issue --issuer owner --request abc --login ada --role tester --program v2"));
   for (const bad of [{ action: "check", folder: "relative" }, { action: "activate", code: "--help" }, { action: "issue", request: "a", login: "b", role: "king" },
@@ -186,6 +187,23 @@ test("badge jobs are checked, and each ends with a fresh badge status", async ()
   }
   await call("studio:badge:job", { action: "online", on: false });
   assert.ok((await calls()).includes("badge online off"));
+});
+
+// the owner verbs are refused unless `badge status` says this machine holds the owner key
+test("issue, revoke and fetch need the owner's machine; erase and retire stay for everyone", async () => {
+  const call = area(badge.register);
+  const owners = [{ action: "issue", request: "abc", login: "ada", role: "tester" }, { action: "revoke", code: "x1" }, { action: "fetch", sha: "abc123" }];
+  for (const job of owners) {
+    await fails(call("studio:badge:job", job), "input", /owner/i);
+    process.env.FAKE_OWNER = "1";
+    await call("studio:badge:job", job);
+    delete process.env.FAKE_OWNER;
+  }
+  const lines = await calls();
+  assert.equal(lines.filter(line => /^badge (issue|revoke)|^design fetch/.test(line)).length, 3, "only the owner's three reached the hub");
+  await call("studio:badge:job", { action: "erase" });
+  await call("studio:badge:job", { action: "retire" });
+  assert.ok((await calls()).includes("design retire"));
 });
 
 test("a wear that answers with no worn design is an unreadable answer", async () => {

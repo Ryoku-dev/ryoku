@@ -29,6 +29,8 @@ const absolute = (value: unknown): string => {
   if (!s.startsWith("/")) throw refuse("Expected a full path.");
   return s;
 };
+// what only the owner's machine may ask for: `badge status` says owner when the issuer key is here
+const OWNER = ["issue", "revoke", "fetch"];
 const ROLES = ["tester", "contributor", "nixos", "core", "founder"];
 
 export function argvFor(input: Record<string, unknown>): string[] {
@@ -74,6 +76,9 @@ export function register(ctx: Context): void {
   ctx.handle("studio:badge:job", async payload => {
     const input = object(payload);
     const argv = argvFor(input);
+    if (OWNER.includes(String(input.action)) && (await status() as { owner?: unknown } | null)?.owner !== true) {
+      throw refuse("Owner tools work only on the owner's machine.");
+    }
     const sync = input.action === "sync";
     let result: unknown;
     try {
