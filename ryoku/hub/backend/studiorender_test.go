@@ -233,42 +233,46 @@ wait
 		}
 		return
 	}
-	ready := filepath.Join(t.TempDir(), "pids")
-	cmd := exec.CommandContext(t.Context(), os.Args[0], "-test.run=^TestStudioRenderTermination$")
-	cmd.Env = append(os.Environ(), "TEST_STUDIO_PIDS="+ready)
-	if err := cmd.Start(); err != nil {
-		t.Fatal(err)
-	}
-	defer cmd.Process.Kill()
-	var qs, child int
-	deadline := time.Now().Add(5 * time.Second)
-	for {
-		data, _ := os.ReadFile(ready)
-		if n, _ := fmt.Sscan(string(data), &qs, &child); n == 2 {
-			break
+	// SIGTERM cancels the renderer's group. SIGKILL leaves the caller no
+	// time for that, and the group must still die with it.
+	for _, sig := range []syscall.Signal{syscall.SIGTERM, syscall.SIGKILL} {
+		ready := filepath.Join(t.TempDir(), "pids")
+		cmd := exec.CommandContext(t.Context(), os.Args[0], "-test.run=^TestStudioRenderTermination$")
+		cmd.Env = append(os.Environ(), "TEST_STUDIO_PIDS="+ready, "TMPDIR="+t.TempDir())
+		if err := cmd.Start(); err != nil {
+			t.Fatal(err)
 		}
-		if time.Now().After(deadline) {
-			t.Fatal("renderer never started")
-		}
-		time.Sleep(10 * time.Millisecond)
-	}
-	if err := cmd.Process.Signal(syscall.SIGTERM); err != nil {
-		t.Fatal(err)
-	}
-	if err := cmd.Wait(); err != nil {
-		t.Fatal(err)
-	}
-	for _, pid := range []int{qs, child} {
+		var qs, child int
+		deadline := time.Now().Add(5 * time.Second)
 		for {
-			stat, err := os.ReadFile(fmt.Sprintf("/proc/%d/stat", pid))
-			if os.IsNotExist(err) || strings.Contains(string(stat), ") Z ") {
+			data, _ := os.ReadFile(ready)
+			if n, _ := fmt.Sscan(string(data), &qs, &child); n == 2 {
 				break
 			}
 			if time.Now().After(deadline) {
-				syscall.Kill(pid, syscall.SIGKILL)
-				t.Fatalf("renderer process %d survived SIGTERM", pid)
+				cmd.Process.Kill()
+				t.Fatal("renderer never started")
 			}
 			time.Sleep(10 * time.Millisecond)
+		}
+		if err := cmd.Process.Signal(sig); err != nil {
+			t.Fatal(err)
+		}
+		if err := cmd.Wait(); err != nil && sig == syscall.SIGTERM {
+			t.Fatal(err)
+		}
+		for _, pid := range []int{qs, child} {
+			for {
+				stat, err := os.ReadFile(fmt.Sprintf("/proc/%d/stat", pid))
+				if os.IsNotExist(err) || strings.Contains(string(stat), ") Z ") {
+					break
+				}
+				if time.Now().After(deadline) {
+					syscall.Kill(pid, syscall.SIGKILL)
+					t.Fatalf("renderer process %d survived %v", pid, sig)
+				}
+				time.Sleep(10 * time.Millisecond)
+			}
 		}
 	}
 }

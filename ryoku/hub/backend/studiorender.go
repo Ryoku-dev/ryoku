@@ -160,7 +160,7 @@ func runRendererContext(parentCtx context.Context, job studioRenderJob, answer a
 	defer cancel()
 	cmd := exec.CommandContext(ctx, "qs", "-p", filepath.Join(app, "render.qml"))
 	if job.Project != "" {
-		cmd.SysProcAttr = &syscall.SysProcAttr{Setpgid: true}
+		cmd.SysProcAttr = &syscall.SysProcAttr{Setpgid: true, Pdeathsig: syscall.SIGKILL}
 		cmd.Cancel = func() error { return syscall.Kill(-cmd.Process.Pid, syscall.SIGKILL) }
 	}
 	cmd.WaitDelay = time.Second
@@ -180,7 +180,15 @@ func runRendererContext(parentCtx context.Context, job studioRenderJob, answer a
 	}
 	var log bytes.Buffer
 	cmd.Stdout, cmd.Stderr = &log, &log
-	runErr := cmd.Run()
+	runErr := cmd.Start()
+	if runErr == nil {
+		stop := func() {}
+		if job.Project != "" {
+			stop = studioGuardGroup(cmd.Process.Pid)
+		}
+		runErr = cmd.Wait()
+		stop()
+	}
 	if parentCtx.Err() != nil {
 		return parentCtx.Err()
 	}
@@ -201,6 +209,28 @@ func runRendererContext(parentCtx context.Context, job studioRenderJob, answer a
 		return errors.New(failed.Error)
 	}
 	return json.Unmarshal(got, answer)
+}
+
+// studioGuardGroup ends a renderer's process group when this process ends, also
+// by SIGKILL: Pdeathsig reaches qs alone, not the uploads it started. A shell in
+// the group waits on a pipe only this process can write, then kills the group.
+func studioGuardGroup(pgid int) func() {
+	r, w, err := os.Pipe()
+	if err != nil {
+		return func() {}
+	}
+	defer r.Close()
+	guard := exec.Command("/bin/sh", "-c", "read -r _; kill -9 0")
+	guard.Stdin = r
+	guard.SysProcAttr = &syscall.SysProcAttr{Setpgid: true, Pgid: pgid}
+	if guard.Start() != nil {
+		w.Close()
+		return func() {}
+	}
+	return func() {
+		w.Close()
+		_ = guard.Wait()
+	}
 }
 
 // studioLogTail keeps the lines of a failed run that say why
