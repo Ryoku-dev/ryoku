@@ -541,7 +541,11 @@ Item {
         if ((job === "copy" || job === "copyFile") && /wl-copy/i.test(e))
             return I18n.tr("The card could not be put on the clipboard. Save it instead, or press Retry.");
         if (/too large to send in a chat/i.test(e))
-            return I18n.tr("The moving card came out too large to send in a chat, so it was not shared.");
+            return I18n.tr("The GIF is too large to send. Try Share PNG or shorten your music clip.");
+        if (/picture exceeds the size limit/i.test(e))
+            return I18n.tr("The card is too large. Shorten the music clip or reduce the artwork size.");
+        if (/music|audio/i.test(e))
+            return I18n.tr("The music could not be included. Choose the clip again or remove it in Card Studio.");
         if (/could not be read back|read back as another card/i.test(e))
             return I18n.tr("The moving card's code did not come out readable, so it was not shared. Press Retry.");
         if (/needs ffmpeg/i.test(e))
@@ -554,6 +558,14 @@ Item {
     }
 
     function run(job, dst, argv, moving) {
+        // A GIF carries the same signed print once. Hosted and classic
+        // previews must never receive a project reference or its clip.
+        if (root.signedImage && argv[3] === "--signed-scene") {
+            const project = root.live && root.live.project;
+            const id = String(project && project.dir || "").split("/").pop();
+            if (/^[a-f0-9]{12}$/.test(id))
+                argv = argv.concat(["--music-project", id]);
+        }
         Changes.run(argv, function (ok, out, err, code) {
             if (code === -1) {
                 root.fail(err === Changes.missingText(argv[0])

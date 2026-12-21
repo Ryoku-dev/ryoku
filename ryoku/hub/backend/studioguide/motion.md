@@ -1,5 +1,12 @@
 # Animate a card
 
+Use **Design → Music** to select a 5–60 second excerpt. Drag its ends
+on the waveform, preview the cut and choose **Save clip**. The visual
+loop and audio length are independent. Friends can press **Play music**
+in Binder after opening the original signed Free canvas PNG or GIF.
+See `studio guide interactive` for trimming and `studio guide agent`
+for the local commands.
+
 In Card Studio, open **Design**, then **Designs**. Choose **Lantern garden**
 for a hinged puppet, **Lunar tide** for SVG morphing, or **Pixel Play** for
 an interactive garden. Each choice creates an editable copy. The terminal

@@ -329,8 +329,26 @@ test("interactive Copy sends the original PNG and skips hidden motion, emblems a
     assert.match(f.root.message, /PNG.*attachment/i);
 });
 
+test("only the signed print can request its project's music", () => {
+    for (const dir of ["/private/0123abcdef45", "/private/untrusted", ""]) {
+        const f = sceneFixture([]);
+        f.root.live.project = { dir };
+        f.loader.item.publicArtwork = null;
+        f.start("copy");
+        f.calls[0].done(true, "/private/out.png");
+        const cmd = f.calls[1].argv;
+        assert.deepEqual(cmd.slice(9), dir.endsWith("abcdef45") ? ["--music-project", "0123abcdef45"] : []);
+        assert.ok(!cmd[4].includes("private"));
+    }
+    const linked = sceneFixture([]);
+    linked.root.live.project = { dir: "/private/0123abcdef45" };
+    beginLinked(linked, "copy", true);
+    assert.ok(!linked.calls.at(-1).argv.includes("--music-project"));
+});
+
 test("signed GIF stages a private scene, adds its sticker to the frames and never uploads", () => {
     const f = sceneFixture([]);
+    f.root.live.project = { dir: "/private/0123abcdef45" };
     const card = f.loader.item;
     card.sticker.hidden = true;
     card.publicArtwork = null;
@@ -343,7 +361,7 @@ test("signed GIF stages a private scene, adds its sticker to the frames and neve
     const embed = f.calls[1];
     assert.equal(embed.argv[3], "--signed-scene");
     assert.deepEqual(JSON.parse(embed.argv[4]).sticker, {enabled:true, back:true, hidden:true});
-    assert.deepEqual(embed.argv.slice(-3), ["-", "/private/gif.png", "/private/gif.png"]);
+    assert.deepEqual(embed.argv.slice(-5), ["-", "/private/gif.png", "/private/gif.png", "--music-project", "0123abcdef45"]);
     embed.done(true, "", "", 0);
     f.calls.at(-1).done(true, "/private/gif");
     for (let i=0; i<24; ++i) f.captureFrame();

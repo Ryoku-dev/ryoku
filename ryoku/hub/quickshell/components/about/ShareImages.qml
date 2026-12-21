@@ -85,7 +85,7 @@ Column {
         wrapMode: Text.Wrap
         elide: Text.ElideNone
         text: root.free
-            ? I18n.tr("Both files include your profile and machine specs. Send the original as an attachment. Binder checks the file signature and keeps your creator credit when someone forwards it.")
+            ? I18n.tr("Send the original as an attachment. Both files include your profile, machine specs and any music clip. Binder verifies the signature, keeps your creator credit and lets friends tap to listen.")
             : I18n.tr("Both include your profile and machine specs. Friends can paste the picture into Binder to collect your classic card.")
     }
     Label {

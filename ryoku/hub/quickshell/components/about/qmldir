@@ -18,6 +18,8 @@ Binder 1.0 Binder.qml
 BinderCard 1.0 BinderCard.qml
 BinderCompare 1.0 BinderCompare.qml
 CardMotion 1.0 CardMotion.qml
+CardMusic 1.0 CardMusic.qml
+CardMusicPlayer 1.0 CardMusicPlayer.qml
 CardOnlineSwitch 1.0 CardOnlineSwitch.qml
 InstallCounts 1.0 InstallCounts.qml
 CardViewer 1.0 CardViewer.qml

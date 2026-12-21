@@ -94,6 +94,23 @@ Set `parentPart=ID` on the next layer. For a vector tween, create a path
 layer with `path`, `pathTo` and `motion=morph:1:1:0`. For pixel work use
 `pixelPerfect=true` on an imported sprite. Set loop to the animation length.
 
+## Add an optional soundtrack
+
+Use only a local recording and range chosen by the owner. The built-in
+chat cannot pick files. Direct the person to **Design → Music**, or use
+the local CLI with permission. Keep the path and waveform out of prompts.
+Use a Free canvas project for sharing. Times are milliseconds.
+
+    rev=$(ryoku-hub studio music inspect "$id" "$song" | jq -er .revision)
+    ryoku-hub studio music set "$id" 32000 15000 "$rev" | jq .durationMs
+    ryoku-hub studio music get "$id" | jq .durationMs
+
+This example takes 0:32 through 0:47. Pick 5–60 seconds within the track.
+Use `studio music cancel ID REVISION` to discard an unused preview or
+`studio music remove ID` to clear a saved clip. A local duplicate keeps
+its own copy. Only the original signed Free canvas PNG or GIF carries
+the audio to Binder. Test playback on a separate profile before delivery.
+
 ## Check the result
 
 * Test the recipient's reader too. For Ryoku 2.0.6, export a separate

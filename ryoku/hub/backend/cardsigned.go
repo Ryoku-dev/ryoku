@@ -183,6 +183,7 @@ type cardImage struct {
 	sticker bool
 	scene   *studioScene
 	art     []byte
+	music   []byte // signed clip, carried once in the print
 	packet  []byte
 	full    bool
 }
@@ -230,6 +231,7 @@ func readCardImage(raw []byte, img image.Image, local bool) (cardImage, error) {
 		if err != nil {
 			return cardImage{}, errStickerSignature
 		}
+		raw = companion
 		inner, e := readMatrix(img)
 		if e != nil || !bytes.Equal(packet, inner) {
 			return cardImage{}, errStickerSignature
@@ -262,6 +264,10 @@ func readCardImage(raw []byte, img image.Image, local bool) (cardImage, error) {
 		return cardImage{}, errStickerSignature
 	}
 	gift.scene, gift.art, gift.full = scene, art, true
+	gift.music, err = readCardMusic(raw, packet, s.device)
+	if err != nil {
+		return cardImage{}, err
+	}
 	return gift, nil
 }
 

@@ -36,6 +36,7 @@ ShellRoot {
         repeat: true
         property int step: 0
         property int tries: 0
+        property int musicStep: 0
         onTriggered: {
             try {
                 probe.check(++tries < 130, "timed out at " + step);
@@ -77,9 +78,25 @@ ShellRoot {
                     share.click();
                 } else if (step >= 6 && step <= 8) {
                     const overlay = studio.Window.window.contentItem;
+                    if (musicStep === 1) {
+                        const music = Array.from(studio.data).find(item => item instanceof MusicDialog);
+                        if (!music?.opened || music.job)
+                            return;
+                        probe.check(music.returnToShare && music.free && !music.total, "music belongs to this share");
+                        music.close();
+                        ++musicStep;
+                        return;
+                    }
                     const panel = probe.find(overlay, it => it instanceof About.ShareImages && it.projectTools);
                     if (!panel || panel.height <= 0)
                         return;
+                    if (musicStep === 0) {
+                        const add = probe.find(overlay, it => it.accessibleName === "Add music" && "click" in it);
+                        probe.check(add && add.enabled, "add music from Share");
+                        add.click();
+                        ++musicStep;
+                        return;
+                    }
                     const scroll = probe.find(overlay, it => "cancelFlick" in it && probe.find(it, child => child === panel));
                     probe.check(panel.free && panel.exporter && scroll && scroll.height > 0 && scroll.height < studio.height, "compact Share dialog");
                     if (step === 6) {

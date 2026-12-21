@@ -7,6 +7,12 @@ Open **Share** on Home or in Studio. Choose **Share PNG** for a still
 picture in chat or **Share GIF** for an animated preview. Both carry a
 Free canvas design into Binder. Neither requires a subscription or upload.
 The image includes your card identity, profile and machine specs.
+It also includes the saved 5–60 second clip from **Design → Music**.
+Use **Remove clip** before sharing if you want a silent copy. Chat
+previews are silent. Open the original in Binder and choose **Play music**
+to listen offline. An older reader may display the card without audio.
+Only signed Free canvas PNGs and GIFs carry music. Hosted, Classic,
+legacy, review and editable project exports omit it.
 
     ryoku-hub studio render <id> card.png
     ryoku-hub studio render <id> card.gif

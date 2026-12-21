@@ -47,6 +47,10 @@ Settings and layers
   ryoku-hub studio remove <id> <layer,layer|all>
   ryoku-hub studio order <id> <layer> front|back|forward|backward
   ryoku-hub studio import <id> <picture or .qml file>
+  ryoku-hub studio music inspect <id> <local-song>            preview the waveform privately
+  ryoku-hub studio music set <id> <start-ms> <length-ms> [revision]   attach a 5 to 60 second clip
+  ryoku-hub studio music get <id>                             read a saved clip
+  ryoku-hub studio music remove|cancel <id> [revision]        remove a clip or discard a preview
   ryoku-hub studio depth install | <id> <layer> cutout|map|parallax|lasso [x,y,1 x,y,0 ...]
   ryoku-hub studio cloud <id> <points.ply>       import up to 4096 XYZ or XYZRGB points
   ryoku-hub studio paste <id> --add [--plane NAME] [--mode auto|layers|picture] < pasted text

@@ -3,6 +3,7 @@ pragma ComponentBehavior: Bound
 import QtQuick
 import Lithic
 import Ryoku.Ui.Singletons
+import "../../Singletons"
 import "../../components/about"
 import "../editor" as Editor
 
@@ -16,6 +17,8 @@ Dialog {
     readonly property bool free: !!(root.project && root.project.data && root.project.data.card.sticker && root.project.data.card.sticker.enabled)
     signal reviewRequested()
     signal projectRequested()
+    signal musicRequested()
+    property int clipMs: 0
 
     title: I18n.tr("Share your card")
     dialogWidth: 560
@@ -25,6 +28,14 @@ Dialog {
         scroll.contentY = 0;
         share.message = "";
         share.error = "";
+        root.clipMs = 0;
+        const id = root.project?.projectId;
+        if (id)
+            Changes.run(["ryoku-hub", "studio", "music", "get", id], (ok, out) => {
+                if (ok && root.visible && root.project?.projectId === id) {
+                    try { root.clipMs = JSON.parse(out).durationMs || 0; } catch (e) {}
+                }
+            });
     }
 
     Item {
@@ -50,6 +61,25 @@ Dialog {
                     exporter: share
                     projectTools: true
                     onAdvancedChanged: if (!advanced) scroll.contentY = 0
+                }
+                SettingRow {
+                    width: parent.width
+                    stacked: width > 0 && width < 400
+                    title: root.clipMs ? I18n.tr("Music · %1 s").arg((root.clipMs / 1000).toFixed(1)) : I18n.tr("Music")
+                    detail: !root.free ? I18n.tr("Switch to Free canvas to share audio.")
+                        : root.clipMs ? I18n.tr("Signed PNGs and GIFs include this clip for playback in Binder.")
+                        : I18n.tr("Add a 5–60 second clip for friends to play in Binder.")
+                    Plaque {
+                        small: true
+                        kind: "line"
+                        glyph: "music_note"
+                        text: root.clipMs ? I18n.tr("Listen or edit") : I18n.tr("Add music")
+                        enabled: !share.job
+                        onClicked: {
+                            root.close();
+                            root.musicRequested();
+                        }
+                    }
                 }
                 Slab {
                     visible: formats.advanced

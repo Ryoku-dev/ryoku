@@ -660,7 +660,7 @@ Item {
                 }
                 Toggle {
                     id: showCard
-                    anchors.right: expandPlaque.left
+                    anchors.right: homeMusic.visible ? homeMusic.left : expandPlaque.left
                     anchors.rightMargin: LithicTokens.space.s3
                     anchors.verticalCenter: parent.verticalCenter
                     text: I18n.tr("Show card")
@@ -668,6 +668,17 @@ Item {
                     Binding on checked { value: root.cardView }
                     onToggled: Changes.set({ store: "card", key: "homeView", fallback: "plate" },
                         checked ? "card" : "plate", I18n.tr("Home view"), "")
+                }
+                CardMusic {
+                    id: homeMusic
+                    anchors.right: expandPlaque.left
+                    anchors.rightMargin: LithicTokens.space.s2
+                    anchors.verticalCenter: parent.verticalCenter
+                    compact: true
+                    owner: true
+                    activeView: root.shown && !root.preview && root.cardView && !!cardLoader.item?.liveDesign
+                        && !viewerLoader.item?.opened && !binderLoader.item?.opened
+                        && x > showCard.implicitWidth + LithicTokens.space.s3
                 }
                 Plaque {
                     id: expandPlaque

@@ -377,6 +377,9 @@ func runMediaWorker(args []string) error {
 	if len(args) == 1 {
 		mode = args[0]
 	}
+	if mode == musicInspect || mode == musicEncode || mode == musicDecode {
+		return runMusicWorker(mode)
+	}
 	if mode == shrinkMode {
 		limit = maxOwnPictureBytes
 	}

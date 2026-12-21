@@ -10,7 +10,6 @@ import (
 	"image"
 	_ "image/gif"
 	_ "image/jpeg"
-	"image/png"
 	"net/url"
 	"os"
 	"os/exec"
@@ -69,6 +68,7 @@ type binderCard struct {
 	SceneArtRev   string           `json:"sceneArtRev,omitempty"`
 	SceneLevels   [][]int          `json:"sceneLevels,omitempty"`
 	PrintRev      string           `json:"printRev,omitempty"`
+	MusicRev      string           `json:"musicRev,omitempty"`
 	ID            string           `json:"id"`
 	Added         time.Time        `json:"added"`
 	Name          string           `json:"name"`
@@ -242,13 +242,21 @@ func collectCard(path string, scan bool, choice editionChoice) (binderCard, erro
 			previous.PrintRev = ""
 		}
 	}
-	var picture bytes.Buffer
+	var picture []byte
 	switch {
 	case sticker:
-		if err := png.Encode(&picture, img); err != nil {
+		print, err := pngBytes(img)
+		if err != nil {
 			return binderCard{}, err
 		}
-		entry.PrintRev = pictureRev(picture.Bytes())
+		picture = withMusic(print, gift.music)
+		if len(picture) > maxPictureBytes {
+			return binderCard{}, errPictureTooLarge
+		}
+		if len(gift.music) != 0 {
+			entry.MusicRev = pictureRev(gift.music)
+		}
+		entry.PrintRev = pictureRev(picture)
 		entry.Scene = scene
 		entry.creditSticker(gift.packet)
 		entry.StickerProof = gift.packet
@@ -268,10 +276,11 @@ func collectCard(path string, scan bool, choice editionChoice) (binderCard, erro
 		if !ok {
 			return binderCard{}, errNoCardCode
 		}
-		if err := png.Encode(&picture, sub.SubImage(r)); err != nil {
+		picture, err = pngBytes(sub.SubImage(r))
+		if err != nil {
 			return binderCard{}, err
 		}
-		entry.Hero = cardHero{Kind: "custom", File: imagePath, Rev: pictureRev(picture.Bytes())}
+		entry.Hero = cardHero{Kind: "custom", File: imagePath, Rev: pictureRev(picture)}
 	}
 	var s pullState
 	if choice.id != "" {
@@ -309,7 +318,7 @@ func collectCard(path string, scan bool, choice editionChoice) (binderCard, erro
 		return binderCard{}, err
 	}
 	if entry.PrintRev != "" || entry.Hero.Kind == "custom" {
-		err = atomicWrite(imagePath, picture.Bytes(), 0o644)
+		err = atomicWrite(imagePath, picture, 0o644)
 	} else {
 		err = os.Remove(imagePath)
 		if os.IsNotExist(err) {
@@ -421,6 +430,9 @@ func storedCards() ([]binderCard, error) {
 				safe.Scene, safe.SceneArtRev = storedScene(entry)
 				if safe.Scene != nil {
 					safe.creditSticker(entry.StickerProof)
+					if safe.SceneOriginal && validPictureRev(entry.MusicRev) {
+						safe.MusicRev = entry.MusicRev
+					}
 				}
 			} else {
 				safe.Hero = cardHero{Kind: "custom", File: expected}
@@ -480,6 +492,9 @@ func removeCard(id string) error {
 	if err := removePrefixed(cache, "animation-"+id+"-"); err != nil {
 		return err
 	}
+	if err := removePrefixed(cache, "card-audio-"+id+"-"); err != nil {
+		return err
+	}
 	for _, ext := range []string{".json", ".jpg"} {
 		if err := os.Remove(filepath.Join(cache, "record-"+id+ext)); err != nil && !os.IsNotExist(err) {
 			return err
@@ -510,9 +525,18 @@ func removePrefixed(dir, prefix string) error {
 
 func runCards(args []string) error {
 	if len(args) == 0 {
-		return fmt.Errorf("cards needs add|scan|render|list|refresh|edition|remove")
+		return fmt.Errorf("cards needs add|scan|render|list|refresh|edition|music|remove")
 	}
 	switch args[0] {
+	case "music":
+		if len(args) != 3 {
+			return errors.New("cards music needs a card id and music revision")
+		}
+		path, err := playCardMusic(args[1], args[2])
+		if err != nil {
+			return err
+		}
+		return printJSON(map[string]string{"source": path})
 	case "add", "scan":
 		if len(args) != 2 {
 			return fmt.Errorf("cards %s needs a picture path or --clipboard", args[0])

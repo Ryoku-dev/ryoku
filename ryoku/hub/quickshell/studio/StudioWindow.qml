@@ -91,7 +91,7 @@ FocusScope {
                 root.saveFailed();
                 return;
             }
-            Changes.flush(() => Qt.quit());
+            music.finish(() => Changes.flush(() => Qt.quit()));
         });
     }
     function togglePreview() {
@@ -158,15 +158,16 @@ FocusScope {
 
     Shortcut {
         sequences: [StandardKey.Undo]
+        enabled: !music.visible
         onActivated: root.undo()
     }
     Shortcut {
         sequences: [StandardKey.Redo]
-        enabled: root.editsProject && !root.previewing && !publish.baking && !projects.switching
+        enabled: root.editsProject && !root.previewing && !publish.baking && !projects.switching && !music.visible
         onActivated: studioProject.redo()
     }
     readonly property bool editsProject: ["design", "resources", "assistant"].includes(root.section)
-    readonly property bool editing: root.section === "design" && !root.previewing && !publish.baking && !projects.switching && !projects.visible
+    readonly property bool editing: root.section === "design" && !root.previewing && !publish.baking && !projects.switching && !projects.visible && !music.visible
     Shortcut {
         sequences: [StandardKey.Copy]
         enabled: root.editing
@@ -332,7 +333,8 @@ FocusScope {
                         id: projectList
                         kind: "quiet"
                         glyph: "folder_open"
-                        text: I18n.tr("Designs")
+                        accessibleName: I18n.tr("Designs")
+                        text: topBar.width < 820 ? "" : accessibleName
                         onClicked: {
                             root.previewing = false;
                             projects.open();
@@ -363,9 +365,21 @@ FocusScope {
                     spacing: LithicTokens.space.s2
 
                     Plaque {
+                        kind: "quiet"
+                        glyph: "music_note"
+                        accessibleName: I18n.tr("Music")
+                        text: topBar.width < 960 ? "" : accessibleName
+                        enabled: studioProject.projectId !== "" && !projects.switching
+                        onClicked: {
+                            root.previewing = false;
+                            music.open();
+                        }
+                    }
+                    Plaque {
                         kind: root.previewing ? "on" : "quiet"
                         glyph: "visibility"
-                        text: I18n.tr("Preview")
+                        accessibleName: I18n.tr("Preview")
+                        text: topBar.width < 820 ? "" : accessibleName
                         onClicked: root.togglePreview()
                     }
                     Plaque {
@@ -617,11 +631,26 @@ FocusScope {
         canvas: stage
         onPublishRequested: pack => root.publishToFriends(pack)
     }
+    MusicDialog {
+        id: music
+        project: studioProject
+        overlayParent: studioHost
+        property bool returnToShare: false
+        onClosed: {
+            if (music.returnToShare && music.owner === music.design && !root.quitting)
+                Qt.callLater(() => shareOut.open());
+            music.returnToShare = false;
+        }
+    }
     ShareDialog {
         id: shareOut
         project: studioProject
         library: studioLibrary
         host: studioHost
+        onMusicRequested: {
+            music.returnToShare = true;
+            music.open();
+        }
         onReviewRequested: publish.start()
         onProjectRequested: {
             root.section = "import";

@@ -44,7 +44,7 @@ func TestPlayableNeedsOriginalEvenWithPerfectPixels(t *testing.T) {
 func savePlayablePNG(t *testing.T, pic image.Image) string {
 	t.Helper()
 	path := filepath.Join(t.TempDir(), "original.png")
-	if err := writePlayablePNG(pic, path); err != nil {
+	if err := writePlayablePNG(pic, path, nil); err != nil {
 		t.Fatal(err)
 	}
 	return path

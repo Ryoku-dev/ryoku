@@ -113,7 +113,15 @@ Item {
                 root.face.flipped = false;
                 root.face.scenePaused = false;
                 root.face.replayScene();
+                music.replay();
             }
+        }
+        CardMusic {
+            id: music
+            compact: true
+            owner: true
+            activeView: root.opened && !!root.face?.liveDesign
+            scenePaused: !!root.face?.scenePaused
         }
     }
 }

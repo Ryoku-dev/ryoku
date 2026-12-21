@@ -132,5 +132,9 @@ func stampMovingFrames(path string, frames [][]byte, w, h int) ([]byte, error) {
 			return nil, err
 		}
 	}
-	return pngBytes(img)
+	print, err := pngBytes(img)
+	if err != nil {
+		return nil, err
+	}
+	return withMusic(print, gift.music), nil
 }

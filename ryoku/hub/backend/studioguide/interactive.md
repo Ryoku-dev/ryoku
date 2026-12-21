@@ -141,6 +141,26 @@ against the matching team badge. An offline reader without that information
 can still play the art. Registration, publication and review are separate.
 Local emblem artwork stays private. A print cannot issue a badge.
 
+### Pick a soundtrack
+
+In **Design**, choose **Music** (the note on compact screens) or open
+**Share → Add music**. Choose a local MP3, M4A, AAC, OGG, Opus, WAV or
+FLAC recording from 5 seconds to 10 minutes long, up to 128 MiB.
+
+1. Move **Start** to find the part you want. Drag the selected waveform
+   left or right to slide the whole cut. Drag either end to trim it.
+2. Set **Length** between 5 and 60 seconds. Use the plus and minus
+   buttons for 0.1 second adjustments. Preview the loop before saving.
+3. Choose **Save clip**. For a Classic design, use **Switch to Free canvas**
+   and check the new layout before sharing. Choose the source song again
+   to make a different cut, or use **Remove clip** to go silent.
+
+The project keeps only the selected audio after saving. A 15 second clip
+adds about 177 KiB, a full minute about 708 KiB. Send the original Free
+canvas PNG or GIF. Chat previews stay silent. In an updated Binder, open
+the card and choose **Play music**. Leaving the card stops the audio.
+Classic, hosted, legacy, editable project and review exports omit music.
+
 ### Share through chat
 
 In Studio or on Home, open **Share**. Pick **Share PNG** for a still in

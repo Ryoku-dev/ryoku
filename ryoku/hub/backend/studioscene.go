@@ -182,10 +182,10 @@ func publicOverlay(path string) ([]byte, error) {
 }
 
 func writeSceneCard(rendered, dst, settings, code, layer string) error {
-	return writeSceneImage(rendered, dst, settings, code, layer, false)
+	return writeSceneImage(rendered, dst, settings, code, layer, false, nil)
 }
 
-func writeSceneImage(rendered, dst, settings, code, layer string, signed bool) error {
+func writeSceneImage(rendered, dst, settings, code, layer string, signed bool, music []byte) error {
 	var scene studioScene
 	var levels [][]int
 	if len(settings) > maxSceneSettingsBytes || len(code) > 4096 || json.Unmarshal([]byte(settings), &scene) != nil || json.Unmarshal([]byte(code), &levels) != nil || scene.Preset == "" || !scene.Sticker.Enabled {
@@ -240,7 +240,7 @@ func writeSceneImage(rendered, dst, settings, code, layer string, signed bool) e
 		if err != nil {
 			return err
 		}
-		return writePlayablePNG(embedded, dst)
+		return writePlayablePNG(embedded, dst, music)
 	}
 	embedded, err := attachScenePrint(img, levels, scene, overlay)
 	if err == nil && (mount || edition != "") {

@@ -654,8 +654,28 @@ Item {
                             glyph: "replay"
                             visible: !focusedCard.previewOnly
                             text: I18n.tr("Replay")
-                            onClicked: focusedCard.replay()
+                            onClicked: {
+                                focusedCard.replay();
+                                sharedMusic.replay();
+                            }
                         }
+                        CardMusic {
+                            id: sharedMusic
+                            cacheRoot: Quickshell.env("XDG_CACHE_HOME") || (Quickshell.env("HOME") + "/.cache")
+                            compact: facts.width < 170
+                            entry: root.selected
+                            activeView: root.opened && root.inspecting && detailRoot.printShown && focusedCard.playable
+                            scenePaused: focusedCard.paused
+                        }
+                    }
+                    Label {
+                        width: parent.width
+                        visible: sharedMusic.visible && sharedMusic.failed
+                        text: sharedMusic.mediaMissing ? I18n.tr("Music playback needs Qt Multimedia.") : I18n.tr("This clip could not be played.")
+                        typeRole: "detail"
+                        inkRole: "fg2"
+                        wrapMode: Text.Wrap
+                        elide: Text.ElideNone
                     }
                     Label {
                         width: parent.width

@@ -82,6 +82,7 @@ func recordEnrichCard(entry binderCard, s pullState, list teamVerifiedList) bind
 	safe := entryForDesign(d, levels)
 	safe.Added = entry.Added
 	safe.PrintRev, safe.Editions = entry.PrintRev, entry.Editions
+	safe.MusicRev = entry.MusicRev
 	if entry.Scene != nil {
 		safe.Scene, safe.SceneArtRev, safe.SceneLevels = entry.Scene, entry.SceneArtRev, entry.Levels
 		safe.ScenePin, safe.SceneSticker = entry.ScenePin, entry.SceneSticker

@@ -45,19 +45,27 @@ func verifyPNGProof(raw, device []byte) error {
 	return nil
 }
 
-func writePlayablePNG(img image.Image, dst string) error {
+func writePlayablePNG(img image.Image, dst string, music []byte) error {
 	raw, err := pngBytes(img)
 	if err != nil {
 		return err
-	}
-	if len(raw)+pngProofSize > maxPictureBytes {
-		return errPictureTooLarge
 	}
 	seed, err := badgeExistingDeviceSeed()
 	if err != nil {
 		return err
 	}
 	defer clear(seed)
+	if len(music) != 0 {
+		packet, err := readMatrix(img)
+		if err != nil {
+			return err
+		}
+		proof := signDomain(seed, musicDomain, musicPayload(packet, music))
+		raw = withMusic(raw, append(proof, music...))
+	}
+	if len(raw)+pngProofSize > maxPictureBytes {
+		return errPictureTooLarge
+	}
 	digest := sha256.Sum256(raw)
 	start := len(raw) - len(pngEnd)
 	out := binary.BigEndian.AppendUint32(raw[:start], ed25519.SignatureSize)

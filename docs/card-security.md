@@ -164,6 +164,58 @@ of the GIF without the block and of the embedded PNG under
 Binder checks the signatures, the same sticker in both pictures and the
 embedded PNG through the media worker. A single frame cannot be imported.
 
+### Optional audio in a signed print
+
+Studio inspects a local recording of up to 128 MiB and ten minutes in a
+media sandbox. Trimming reads the selected PCM interval from a private WAV
+preview. Save or cancel removes the preview. The project keeps the saved
+5–60 second clip in a separate file. Source paths, tags and full recordings
+are excluded from the protocol. Classic, hosted, review and project archive
+exports omit the clip.
+
+An RYM 2 print can carry one private `ryMU` chunk immediately after IHDR.
+Its first 64 bytes sign the exact sticker packet followed by the SHA-256
+digest of the remaining bytes under `ryoku-playable-audio-v1`. Those bytes
+are one bounded Ogg Opus stream (stereo, 48 kHz, 96 kbps, at most 720 KiB).
+The PNG proof or GIF companion proof covers the complete chunk. GIFs
+carry it only in the embedded print. Older readers can ignore the chunk.
+
+Import checks the signature, framing, length and stream layout without
+opening a player. Binder keeps the authenticated clip in its normalized
+poster, which has no original-file proof. Choosing **Play music** checks
+the active print, creator, sticker and audio again. An isolated decoder
+must return exactly the expected PCM length. The player receives a
+locally constructed WAV. The next playback replaces this cache, and
+removing the card clears its cached audio.
+
+#### Integrating an editor
+
+Use the existing `ryoku-hub studio music` commands with argument arrays
+in the trusted host. A project ID is twelve lowercase hex characters.
+Use a native file chooser. Keep file paths and raw audio local to the
+host. A web renderer can receive the peaks and an opaque preview handle.
+Never give a model, remote page or imported project a tool for reading
+arbitrary paths.
+
+| Arguments following `studio music` | Result |
+| --- | --- |
+| `inspect ID ABSOLUTE_PATH` | Local preview, duration in ms, 1,200 normalized peaks and a preview revision |
+| `set ID START_MS LENGTH_MS REVISION` | Trim and atomically replace the saved clip, returning its own revision |
+| `get ID` | Saved clip or an empty object |
+| `cancel ID REVISION` | Remove just this pending preview |
+| `remove ID REVISION` | Remove just this saved clip |
+
+The result fields are `source`, `durationMs`, `peaks` and `revision`.
+Treat revisions as opaque strings. Finish any pending preview cleanup
+when navigating away or closing. A clip belongs to a project independently
+of its JSON document. Keep it when duplicating a local project. Show a
+Free canvas switch on Classic projects and state which exports omit audio.
+The standard `studio render ID OUTPUT` path includes the clip automatically
+for signed PNGs and GIFs. A custom capture host must pass
+`--music-project ID` on the `profile card --signed-scene` step only.
+
+### Opening and preserving editions
+
 The original file check runs on open, paste and scan. New shares travel as
 attachments so chat clients can preserve the bytes. Binder saves a clean
 poster and rechecks the signed settings and artwork on reopen. Only the
