@@ -2,9 +2,10 @@
 // verb is Go's; each job ends with a fresh `badge status`, as Badge.run does, so the window
 // shows what the disk now holds.
 import { homedir } from "node:os";
-import { join } from "node:path";
+import { dirname, join } from "node:path";
 import { cardCodeFlags, cardFacts } from "../card-facts.mts";
 import { HubError, run } from "../hub.mts";
+import { grant, granted } from "../picks.mts";
 import { published } from "../profile-edit.mts";
 import type { Context } from "./context.mts";
 
@@ -24,11 +25,15 @@ const argument = (value: unknown, max = 4096): string => {
   if (!s || s.startsWith("-")) throw refuse("That is not a usable value.");
   return s;
 };
-const absolute = (value: unknown): string => {
-  const s = argument(value);
-  if (!s.startsWith("/")) throw refuse("Expected a full path.");
-  return s;
+// a pack goes to a .zip in a folder the person chose, or in Downloads where the field starts
+const packTarget = (value: unknown): string => {
+  const file = argument(value);
+  const folder = dirname(file);
+  if (!file.startsWith("/") || !/\.zip$/i.test(file)) throw refuse("Choose a .zip file name in the save folder.");
+  if (folder !== downloads()) granted(folder);
+  return file;
 };
+const downloads = () => join(process.env.HOME || homedir(), "Downloads");
 // what only the owner's machine may ask for: `badge status` says owner when the issuer key is here
 const OWNER = ["issue", "revoke", "fetch"];
 const ROLES = ["tester", "contributor", "nixos", "core", "founder"];
@@ -41,9 +46,9 @@ export function argvFor(input: Record<string, unknown>): string[] {
     case "sync": return ["badge", "sync"];
     case "unwear": return ["design", "unwear"];
     case "retire": return ["design", "retire"];
-    case "check": return ["design", "check", absolute(input.folder)];
-    case "wear": return ["design", "wear", absolute(input.folder)];
-    case "pack": return ["design", "pack", absolute(input.folder), absolute(input.out)];
+    case "check": return ["design", "check", granted(input.folder)];
+    case "wear": return ["design", "wear", granted(input.folder)];
+    case "pack": return ["design", "pack", granted(input.folder), packTarget(input.out)];
     case "fetch": return ["design", "fetch", argument(input.sha, 128), "--pending", "--issuer", "owner"];
     case "revoke": return ["badge", "revoke", "--issuer", "owner", argument(input.code)];
     case "issue": {
@@ -63,14 +68,14 @@ export function register(ctx: Context): void {
   ctx.handle("studio:badge:status", payload => status(object(payload ?? {}).fresh === true));
 
   // where a saved design pack starts: Downloads, as BadgeTab.qml's field does
-  ctx.handle("studio:badge:downloads", () => join(process.env.HOME || homedir(), "Downloads"));
+  ctx.handle("studio:badge:downloads", () => downloads());
 
   ctx.handle("studio:badge:folder", async (_payload, event) => {
     const { BrowserWindow, dialog } = await import("electron");
     const win = BrowserWindow.fromWebContents(event.sender);
     const options = { properties: ["openDirectory" as const] };
     const { canceled, filePaths } = await (win ? dialog.showOpenDialog(win, options) : dialog.showOpenDialog(options));
-    return canceled ? null : filePaths[0] ?? null;
+    return canceled ? null : grant(filePaths[0] ?? null);
   });
 
   ctx.handle("studio:badge:job", async payload => {

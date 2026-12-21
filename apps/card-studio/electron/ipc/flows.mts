@@ -9,6 +9,7 @@ import { join } from "node:path";
 import { cardFacts } from "../card-facts.mts";
 import { listedCards } from "../card-protocol.mts";
 import { HubError, run, studio } from "../hub.mts";
+import { grant, granted } from "../picks.mts";
 import { profileRun } from "../profile-edit.mts";
 import { projectsDir, readContained, xdg } from "../paths.mts";
 import { check, Refused, type Context } from "./context.mts";
@@ -58,12 +59,7 @@ const path = (value: unknown) => {
   return text;
 };
 // Files Go reads must come from the person's own pick in the file dialog, never a name the window made up.
-const picked = new Set<string>();
-const pickedFile = (value: unknown) => {
-  const text = path(value);
-  if (!picked.has(text)) throw new Refused("Choose that file again.");
-  return text;
-};
+const pickedFile = granted;
 
 // a whole number in the range Go itself accepts, so a bad one reads as a refusal and not as a call
 const number = (value: unknown, from: number, to: number) => {
@@ -139,8 +135,7 @@ export function register(ctx: Context): void {
       properties: ["openFile" as const], filters: [{ name, extensions: [...extensions] }] };
     const { canceled, filePaths } = win ? await whileAsking(dialog.showOpenDialog(win, options)) : await whileAsking(dialog.showOpenDialog(options));
     const file = canceled ? null : filePaths[0] ?? null;
-    if (file) { picked.add(file); if (picked.size > 16) picked.delete(picked.values().next().value!); }
-    return file;
+    return grant(file);
   });
 
   // names only: the window reaches the picture and the project through studio://templates

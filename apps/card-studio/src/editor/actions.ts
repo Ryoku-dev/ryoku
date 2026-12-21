@@ -105,16 +105,12 @@ export async function paste(plane?: PlaneName) {
   const target = plane || planeFor(p);
   const line = text.trim();
   try {
-    if (/^(file:\/\/)?\/[^\n]+\.(png|jpe?g|webp|gif|svg|bmp|ase|aseprite)$/i.test(line)) {
-      const file = decodeURI(line.replace(/^file:\/\//, ""));
-      return took(await api.importFile(id, file, target), { plane: target, name: baseName(file) }, false, id);
-    }
     if (/<svg[\s>]/i.test(text) || Resources.hasLink(text) || Resources.looksBattlefield(text)) {
       return took({ paste: await api.paste(id, text, target) }, { plane: target }, false, id);
     }
     // a copied picture often comes with text of its own, so the picture is asked for first
     const file = await core.pasteFile();
-    if (file) return took(await api.importFile(id, file.path, target), { plane: target, name: tr("Picture") }, false, id);
+    if (file) return took(await api.importFile(id, file.path, target), { plane: target, name: file.type === "file" ? baseName(file.path) : tr("Picture") }, false, id);
     if (id !== store.id) return fail(STALE());
     if (line) add({ kind: "text", text: line.slice(0, 160), plane: target });
   } catch (error) {

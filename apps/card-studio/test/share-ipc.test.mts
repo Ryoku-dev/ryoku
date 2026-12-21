@@ -11,6 +11,7 @@ import { setTimeout as sleep } from "node:timers/promises";
 import { HubError } from "../electron/hub.mts";
 import * as account from "../electron/ipc/account.mts";
 import * as badge from "../electron/ipc/badge.mts";
+import { grant } from "../electron/picks.mts";
 import * as share from "../electron/ipc/share.mts";
 
 let dir = "", log = "", pictures = "", runtime = "";
@@ -176,13 +177,15 @@ test("badge jobs are checked, and each ends with a fresh badge status", async ()
   const done = await call("studio:badge:job", { action: "unwear" }) as { status: { online: boolean } };
   assert.equal(done.status.online, true);
   assert.deepEqual((await calls()).slice(-2), ["design unwear", "badge status"]);
+  await fails(call("studio:badge:job", { action: "wear", folder: "/home/me/Designs/fox" }), "input", /again/);
+  grant("/home/me/Designs/fox");
   await call("studio:badge:job", { action: "wear", folder: "/home/me/Designs/fox" });
   assert.ok((await calls()).includes("design wear /home/me/Designs/fox"));
   process.env.FAKE_OWNER = "1";
   await call("studio:badge:job", { action: "issue", request: "abc", login: "ada", role: "tester", program: " v2 " });
   assert.ok((await calls()).includes("badge issue --issuer owner --request abc --login ada --role tester --program v2"));
   for (const bad of [{ action: "check", folder: "relative" }, { action: "activate", code: "--help" }, { action: "issue", request: "a", login: "b", role: "king" },
-    { action: "rm" }, { action: "pack", folder: "/a", out: "b" }]) {
+    { action: "rm" }, { action: "pack", folder: "/home/me/Designs/fox", out: "b" }]) {
     await fails(call("studio:badge:job", bad), "input");
   }
   await call("studio:badge:job", { action: "online", on: false });
@@ -206,8 +209,21 @@ test("issue, revoke and fetch need the owner's machine; erase and retire stay fo
   assert.ok((await calls()).includes("design retire"));
 });
 
+test("a design pack is a .zip in a folder the person chose or in Downloads", async () => {
+  const call = area(badge.register);
+  grant("/home/me/Designs/fox");
+  const pack = (out: string) => call("studio:badge:job", { action: "pack", folder: "/home/me/Designs/fox", out });
+  await fails(pack("/home/me/.bashrc"), "input");
+  await fails(pack("/home/me/Documents/fox.zip"), "input", /again/);
+  await pack(`${dir}/Downloads/fox.zip`);
+  grant("/home/me/Saved");
+  await pack("/home/me/Saved/fox.zip");
+  assert.ok((await calls()).includes("design pack /home/me/Designs/fox /home/me/Saved/fox.zip"));
+});
+
 test("a wear that answers with no worn design is an unreadable answer", async () => {
   const call = area(badge.register);
+  grant("/x");
   // the fake answers design wear with no worn design: the tab treats that as an unreadable answer
   const stub = await readFile(join(dir, "ryoku-hub"), "utf8");
   await writeFile(join(dir, "ryoku-hub"), stub.replace(`"design wear") echo '{"worn":{"name":"X"}}'`, `"design wear") echo '{}'`));

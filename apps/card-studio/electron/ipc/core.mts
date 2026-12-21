@@ -11,6 +11,7 @@ import { FILE_KINDS, fileFilter, fileFolder } from "../files.mts";
 import { access } from "../gates.mts";
 import { HubError, studio } from "../hub.mts";
 import { projectsDir, xdg } from "../paths.mts";
+import { grant } from "../picks.mts";
 import { md5, watchProject } from "../watch.mts";
 import { check, Refused, type Context } from "./context.mts";
 import { tr } from "../i18n.mts";
@@ -42,6 +43,14 @@ const wlPaste = (args: string[]) => new Promise<Buffer | null>((resolve, reject)
     else resolve(error ? null : stdout);
   });
 });
+
+// a picture file copied in a file manager: main reads the copy itself, so the window cannot name
+// a path of its own (the copy comes as text/uri-list, which write-text cannot make)
+async function copiedFile(offered: string[]) {
+  const list = offered.includes("text/uri-list") && await wlPaste(["--type", "text/uri-list"]);
+  const line = String(list || "").split(/\r?\n/).find(entry => /^file:\/\/\/[^\0]+\.(png|jpe?g|webp|gif|svg|bmp|ase|aseprite)$/i.test(entry));
+  return line ? { path: grant(decodeURI(line.slice(7))), type: "file" } : null;
+}
 
 export function register(ctx: Context): void {
   const on = (name: string, fn: (payload: Record<string, unknown>, win: BrowserWindow | null) => unknown) =>
@@ -118,7 +127,8 @@ export function register(ctx: Context): void {
     const offered = String(await wlPaste(["--list-types"]) ?? "").split("\n");
     const type = PICTURES.find(kind => offered.includes(kind));
     const bytes = type && await wlPaste(["--type", type]);
-    if (!type || !bytes?.length) return null;
+    if (!type) return copiedFile(offered);
+    if (!bytes?.length) return null;
     if (!pastes) {
       pastes = mkdtempSync(join(xdg.runtime(), "card-studio-paste-"));
       app.once("will-quit", () => rmSync(pastes, { recursive: true, force: true }));
@@ -127,7 +137,7 @@ export function register(ctx: Context): void {
     await writeFile(path, bytes, { mode: 0o600 });
     kept.push(path);
     while (kept.length > 4) rmSync(kept.shift()!, { force: true });
-    return { path, type };
+    return { path: grant(path), type };
   });
 
   on("open-file", async (p, win) => {
@@ -135,7 +145,7 @@ export function register(ctx: Context): void {
     const folder = fileFolder(kind);
     const options = { properties: ["openFile" as const], filters: [fileFilter(kind)], ...folder && { defaultPath: app.getPath(folder) } };
     const { canceled, filePaths } = await whileAsking(win ? dialog.showOpenDialog(win, options) : dialog.showOpenDialog(options));
-    return canceled ? null : filePaths[0] ?? null;
+    return canceled ? null : grant(filePaths[0] ?? null);
   });
   on("save-file", async (p, win) => {
     const filter = fileFilter(check.oneOf(p.kind, FILE_KINDS));

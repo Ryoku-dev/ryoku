@@ -5,15 +5,9 @@ import { join } from "node:path";
 import { argument, PATH, profileRun, published } from "../profile-edit.mts";
 import { run, studio } from "../hub.mts";
 import { xdg } from "../paths.mts";
+import { grant, granted } from "../picks.mts";
 import { check, Refused } from "./context.mts";
 import type { Context } from "./context.mts";
-
-// a file the person chose through the dialog, or one Electron wrote for them
-function localPath(value: unknown): string {
-  const path = check.text(value, 4096);
-  if (!path.startsWith("/") || path.includes("\0")) throw new Refused("Expected an absolute path.");
-  return path;
-}
 
 function setting(value: unknown): string {
   const path = check.text(value, 128);
@@ -41,14 +35,19 @@ export function register(ctx: Context): void {
   // WP10b asks for the same debounced publish after a publication is selected or cleared
   ctx.handle("studio:profile:publish", () => (published.schedule(), null));
 
-  ctx.handle("studio:profile:picture", payload => write("picture", [localPath(check.object(payload).path)]));
+  ctx.handle("studio:profile:picture", payload => write("picture", [granted(check.object(payload).path)]));
   ctx.handle("studio:profile:cutout", payload => {
     const { clear, path } = check.object(payload);
-    return write("cutout", [clear === true ? "--clear" : localPath(path)]);
+    return write("cutout", [clear === true ? "--clear" : granted(path)]);
   });
-  ctx.handle("studio:profile:wallpaper", () => run(["profile", "wallpaper"]));
+  // the live wallpaper's own file is Go's answer, so "Use my live wallpaper" may name it
+  ctx.handle("studio:profile:wallpaper", async () => {
+    const wall = await run(["profile", "wallpaper"]) as { path?: unknown } | null;
+    if (typeof wall?.path === "string") grant(wall.path);
+    return wall;
+  });
   // the chooser judges a file by its bytes before the person keeps it
-  ctx.handle("studio:profile:inspect", payload => run(["media", "preview", localPath(check.object(payload).path)], { timeout: 40_000 }));
+  ctx.handle("studio:profile:inspect", payload => run(["media", "preview", granted(check.object(payload).path)], { timeout: 40_000 }));
 
   // R39 and R40: the worn design's own clip, played only through studio://. Go has to name the
   // file it verified under the design, or the button stays away.

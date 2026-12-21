@@ -4,10 +4,11 @@
 // each answer itself through `save --base`. The only project.json writer here is the recovered
 // copy (`save --copy`), which makes a new design.
 import { execFile } from "node:child_process";
-import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
+import { mkdtemp, readFile, rm, stat, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { HubError, studio } from "../hub.mts";
 import { projectsDir, readContained, xdg } from "../paths.mts";
+import { granted } from "../picks.mts";
 import { check, Refused, type Context } from "./context.mts";
 
 const PLANES = ["background", "art0", "art1", "art2", "art3", "frame", "emblem"] as const;
@@ -19,11 +20,6 @@ const SVG_BYTES = 4 << 20;      // what studio paste takes
 // the worker's own words when its Python packages are missing (studiodepth.py)
 const NO_PYTHON = "Depth needs Python with numpy, opencv-python-headless and onnxruntime.";
 
-const path = (value: unknown) => {
-  const text = check.text(value, 4096);
-  if (!text.startsWith("/")) throw new Refused("Expected a full path.");
-  return text;
-};
 // a private folder in the run's runtime dir for files that live only while one call runs
 async function scratch<T>(use: (dir: string) => Promise<T>): Promise<T> {
   const dir = await mkdtemp(join(xdg.runtime(), "card-studio-editor-"));
@@ -37,8 +33,10 @@ async function scratch<T>(use: (dir: string) => Promise<T>): Promise<T> {
 // as a pasted picture would (Project.qml importFile)
 async function importFile(id: string, file: string, plane: string) {
   if (/\.svg$/i.test(file)) {
-    const text = await readFile(file, "utf8").catch(() => { throw new HubError("That file could not be read.", "error"); });
-    if (Buffer.byteLength(text) > SVG_BYTES) throw new Refused("That drawing is larger than Card Studio takes (4 MiB).");
+    // the size is read before the file, so a huge file never lands in memory
+    const unreadable = () => new HubError("That file could not be read.", "error");
+    if ((await stat(file).catch(() => { throw unreadable(); })).size > SVG_BYTES) throw new Refused("That drawing is larger than Card Studio takes (4 MiB).");
+    const text = await readFile(file, "utf8").catch(() => { throw unreadable(); });
     return { paste: await studio("paste", [id, "--plane", plane, "--mode", "picture"], { stdin: text }) };
   }
   if (!PICTURE.test(file)) throw new Refused("Choose a picture: PNG, JPEG, WebP, GIF, BMP, SVG or Aseprite.");
@@ -66,7 +64,7 @@ export function register(ctx: Context): void {
     const cover = await readContained(projectsDir(), `${id}/video/poster.png`);
     return { ...video, cover: cover && cover.length <= PICTURE_BYTES ? `studio://project/${id}/video/poster.png?v=${video.revision}` : null };
   });
-  on("import", p => importFile(check.id(p.id), path(p.file), check.oneOf(p.plane ?? "art0", PLANES)));
+  on("import", p => importFile(check.id(p.id), granted(p.file), check.oneOf(p.plane ?? "art0", PLANES)));
   // a dropped file's own bytes (the window cannot name its path), kept only while Go reads them
   on("import-bytes", p => {
     const id = check.id(p.id);
@@ -94,7 +92,7 @@ export function register(ctx: Context): void {
     return studio("depth", [check.id(p.id), check.text(p.layer, 64), check.oneOf(p.mode, DEPTH), ...points, "--patch"]);
   });
   on("depth-install", () => studio("depth", ["install"]));
-  on("cloud", p => studio("cloud", [check.id(p.id), path(p.file), "--patch"]));
+  on("cloud", p => studio("cloud", [check.id(p.id), granted(p.file), "--patch"]));
   // Exact preview: the QML card at the revision the window saved, read into memory, never kept
   on("render", p => {
     const id = check.id(p.id);
