@@ -255,6 +255,20 @@ test("an outside edit that lands during a job is taken when the job ends", () =>
     }
 });
 
+test("an outside edit that lands while a load checks its video is taken when the check ends", () => {
+    const p = project();
+    p.load(p.projectId);
+    p.loaded(true, JSON.stringify({ project: JSON.parse(theirs), md5: "theirs" }));
+    assert.deepEqual(p.loadArgs.slice(2, 4), ["video", "get"]);
+    p.disk = JSON.stringify({ name: "Newer", layers: [], card: {} });
+    p.takeOutside(p.disk);
+    assert.equal(p.data.name, "Theirs");
+    p.loaded(true, "{}");
+    assert.equal(p.jobs, 0);
+    assert.equal(p.data.name, "Newer");
+    assert.deepEqual(Array.from(p.undoStack, s => s.name), ["Theirs"]);
+});
+
 test("Reload theirs keeps the draft one Undo away", () => {
     const p = project();
     p.undoStack = [{ name: "Older" }];

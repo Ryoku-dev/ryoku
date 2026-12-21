@@ -226,7 +226,7 @@ QtObject {
             // Only initial load owns an editor job. A watcher recheck after
             // saving still gates exports but must leave the assistant usable.
             root.loadVideo(verified => {
-                root.jobs--;
+                root.jobDone();
                 if (done)
                     done(verified);
             });
