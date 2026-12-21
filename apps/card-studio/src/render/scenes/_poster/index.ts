@@ -25,8 +25,13 @@ export function createPoster(ctx: RenderContext, settings: CardScene): SceneInst
     image.src = ctx.appUrl(`posters/${preset}${suffix}.webp`);
     return image;
   });
+  // a frame asked for before the stills decode stays blank, and redraws after
+  let loaded = !stills.length;
   return {
-    ready: Promise.all(stills.map(image => image.decode())).then(() => ctx.invalidate()),
+    ready: Promise.all(stills.map(image => image.decode())).then(() => {
+      loaded = true;
+      ctx.invalidate();
+    }),
     update(next) {
       if (points !== (next.cloud ?? "")) {
         points = next.cloud ?? "";
@@ -43,7 +48,7 @@ export function createPoster(ctx: RenderContext, settings: CardScene): SceneInst
     },
     render(state) {
       const key = preset === "cloud" ? [state.night, state.yaw, state.pitch, state.zoom].join() : String(state.night);
-      if (key === last) return texture;
+      if (key === last || !loaded) return texture;
       if (preset === "cloud") cloudPoster(c, points, state);
       else {
         const image = stills[Number(state.night)];

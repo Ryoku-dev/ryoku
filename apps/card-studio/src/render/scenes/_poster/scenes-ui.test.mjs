@@ -51,7 +51,7 @@ if (!process.versions.electron) {
     assert.ok(bright > 5000, "missing skull");
     const code = readFileSync(process.argv.at(-1), "utf8");
     const result = await page.executeJavaScript(code + "\n(" + checkScenes.toString() + ")(Scenes)");
-    assert.deepEqual(result, { pairs: 6, cloud: true, resized: true, glow: true, tap: true, paused: true, eye: true });
+    assert.deepEqual(result, { drawn: true, pairs: 6, cloud: true, resized: true, glow: true, tap: true, paused: true, eye: true });
     app.exit(0);
   }).catch(error => { console.error(error); app.exit(1); });
 }
@@ -80,6 +80,14 @@ async function checkScenes({ THREE, blit, createPoster, tidepool }) {
   const at = (pixels, w, h, x, y) => pixels.subarray(((h - 1 - y) * w + x) * 4, ((h - 1 - y) * w + x) * 4 + 4);
   const state = { night: false, phase: 0, yaw: 0, pitch: 0, zoom: 1, wind: 0.12, amount: 0.84, ripple: 0, touch: { x: 0.33, y: 0.64 } };
   const night = { ...state, night: true };
+
+  // a frame asked for before the stills load must not stay blank once they have
+  const early = createPoster(ctx, { preset: "pond" });
+  early.resize(126, 176);
+  read(early.render(state), 126, 176);
+  await early.ready;
+  const drawn = read(early.render(state), 126, 176).some((v, i) => i % 4 === 3 && v === 255);
+  early.dispose();
 
   let pairs = 0;
   for (const preset of ["pond", "city", "aurora", "garden", "mesh", "cosmos"]) {
@@ -132,5 +140,5 @@ async function checkScenes({ THREE, blit, createPoster, tidepool }) {
   const pixel = at(read(face, 504, 704), 504, 704, 198, 258);
   const eye = face.image.width === 504 && face.image.height === 704 && pixel[0] > 240 && pixel[2] < 200;
   soft.dispose();
-  return { pairs, cloud, resized, glow, tap: !same(calm, moving), paused, eye };
+  return { drawn, pairs, cloud, resized, glow, tap: !same(calm, moving), paused, eye };
 }
