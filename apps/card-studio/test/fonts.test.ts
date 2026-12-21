@@ -13,3 +13,12 @@ test("the bundled fonts and their licenses match docs/lithic", { skip: !existsSy
     assert.ok(readFileSync(join(import.meta.dirname, "../licenses", license)).equals(readFileSync(join(lithic, license))), license);
   }
 });
+
+// Geologica has no Arabic or Hebrew, and fontconfig's fallback for Arabic and Persian is Noto
+// Nastaliq Urdu, too tall for the rail: every stack that starts with Geologica names these next.
+test("the text stacks fall back to Noto Sans Arabic and Noto Sans Hebrew, not fontconfig's pick", () => {
+  const css = readFileSync(join(import.meta.dirname, "../src/styles.css"), "utf8");
+  const stacks = [...css.matchAll(/(?:font-family|--font-sans):\s*("Geologica",[^;]*);/g)].map(match => match[1]);
+  assert.equal(stacks.length, 2);
+  for (const stack of stacks) assert.match(stack, /^"Geologica", "Noto Sans Arabic", "Noto Sans Hebrew", /, stack);
+});

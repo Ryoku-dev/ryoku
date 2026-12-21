@@ -34,8 +34,10 @@
   --color-sidebar-control-surface: var(--surface);
   --color-sidebar-border: var(--line);
 }
+/* Geologica has no Arabic or Hebrew. Left to fontconfig, Chromium draws Arabic and Persian in
+   Noto Nastaliq Urdu, whose tall strokes run into the rail's icons, so both stacks name the faces. */
 @theme inline {
-  --font-sans: "Geologica", system-ui, sans-serif;
+  --font-sans: "Geologica", "Noto Sans Arabic", "Noto Sans Hebrew", system-ui, sans-serif;
   --font-mono: "Martian Mono", ui-monospace, monospace;
 }
 
@@ -49,7 +51,7 @@
 /* The app's own palette, used only until the desktop's look arrives. The surface steps follow
    T3 Code's palette, MIT, by way of Ryoni. See licenses/t3code-MIT.txt. */
 :root {
-  font-family: "Geologica", system-ui, sans-serif;
+  font-family: "Geologica", "Noto Sans Arabic", "Noto Sans Hebrew", system-ui, sans-serif;
   --control-radius: 8px;
   --native-panel-radius: 12px;
   --rail-width: 64px;
