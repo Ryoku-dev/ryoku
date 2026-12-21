@@ -566,11 +566,7 @@ func TestStudioOpenWithElectron(t *testing.T) {
 	bus := fakeBusClient(t, "studio", 4701, "studio")
 	d := &daemon{wmc: wm.OpenNamed("test")}
 	for _, section := range []string{"design", "picture", "adjust", "words", "layout", "badge", "share", "submit"} {
-		classic := section != "design" && section != "share" && section != "submit"
-		appID := "ryoku-card-studio"
-		if classic {
-			appID = "ryoku-card-classic"
-		}
+		const appID = "ryoku-card-studio"
 		beforeBus, beforeQS := len(bus.cmds()), len(calls())
 		if got := d.dispatch("studio open " + section + " 0123456789ab"); got != "ok" {
 			t.Fatal(got)
@@ -588,12 +584,7 @@ func TestStudioOpenWithElectron(t *testing.T) {
 		}
 		arg := section + "/0123456789ab"
 		cmds, qs := bus.cmds()[beforeBus:], calls()[beforeQS:]
-		if classic {
-			want := [][]string{{"-p", "/cfg/quickshell/hub/studio/classic.qml", "ipc", "call", "studio-classic", "open", arg}}
-			if len(cmds) != 0 || !reflect.DeepEqual(qs, want) {
-				t.Fatalf("%s: bus %+v, qs %q", section, cmds, qs)
-			}
-		} else if len(qs) != 0 || len(cmds) != 1 || !sameBusCmd(cmds[0], busCmd{Target: "studio", Fn: "open", Args: []string{arg}}) {
+		if len(qs) != 0 || len(cmds) != 1 || !sameBusCmd(cmds[0], busCmd{Target: "studio", Fn: "open", Args: []string{arg}}) {
 			t.Fatalf("%s: bus %+v, qs %q", section, cmds, qs)
 		}
 	}
@@ -608,7 +599,7 @@ func TestStudioQMLOverride(t *testing.T) {
 	bus := fakeBusClient(t, "studio", 4702, "studio")
 	calls := fakeQs(t, func(context.Context, int) ([]byte, []byte, error) { return nil, nil, nil })
 	for _, section := range []string{"picture", "design"} {
-		target := studioRoute(section)
+		target := studioRoute()
 		if target.launcher != "" || target.config != "studio" || !studioOpen(target, section) {
 			t.Fatalf("override routed %s to %+v", section, target)
 		}
@@ -700,7 +691,7 @@ func TestStudioColdFocusAndReconnect(t *testing.T) {
 	}
 }
 
-func TestStudioClassicColdFocus(t *testing.T) {
+func TestStudioFormSectionOpensElectronCold(t *testing.T) {
 	bin := t.TempDir()
 	stubStudioLauncher(t, bin)
 	t.Setenv("PATH", bin+":"+os.Getenv("PATH"))
@@ -717,8 +708,8 @@ func TestStudioClassicColdFocus(t *testing.T) {
 	d := &daemon{wmc: wm.OpenNamed("test")}
 	d.studio([]string{"open", "layout"})
 	hubWaitFor(t, func() bool { b, _ := os.ReadFile(os.Getenv("FOCUS")); return len(b) > 0 })
-	if b, _ := os.ReadFile(os.Getenv("FOCUS")); string(b) != "act app.focus ryoku-card-classic\n" || len(calls()) != 2 || !reflect.DeepEqual(starts(), []string{"layout"}) {
-		t.Fatalf("classic cold: qs %v, start %v, focus %q", calls(), starts(), b)
+	if b, _ := os.ReadFile(os.Getenv("FOCUS")); string(b) != "act app.focus ryoku-card-studio\n" || len(calls()) != 2 || !reflect.DeepEqual(starts(), []string{"layout"}) {
+		t.Fatalf("form section cold: qs %v, start %v, focus %q", calls(), starts(), b)
 	}
 }
 
@@ -729,7 +720,7 @@ func TestStudioColdCommands(t *testing.T) {
 	}{
 		{false, "picture", "ryoku-card-studio", "qs -p /cfg/quickshell/hub/studio picture"},
 		{false, "design", "ryoku-card-studio", "qs -p /cfg/quickshell/hub/studio design"},
-		{true, "words/0123456789ab", "ryoku-card-classic", "qs -p /cfg/quickshell/hub/studio/classic.qml words/0123456789ab"},
+		{true, "words/0123456789ab", "ryoku-card-studio", "ryoku-card-studio --section words --project 0123456789ab"},
 		{true, "design/0123456789ab", "ryoku-card-studio", "ryoku-card-studio --section design --project 0123456789ab"},
 		{true, "create", "ryoku-card-studio", "ryoku-card-studio --section create"},
 	} {
@@ -747,7 +738,7 @@ func TestStudioColdCommands(t *testing.T) {
 				stubStudioLauncher(t, "")
 			}
 			t.Setenv("XDG_CONFIG_HOME", "/cfg")
-			wait, err := studioLaunch(studioRoute(tc.section), "", tc.section)
+			wait, err := studioLaunch(studioRoute(), "", tc.section)
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -967,7 +958,7 @@ func TestStudioUse(t *testing.T) {
 			for _, override := range []string{"", "qml", "electron"} {
 				t.Setenv("RYOKU_CARD_STUDIO", override)
 				want := installed != "" && (override == "electron" || override == "" && mode == "electron")
-				if got := studioRoute("design"); (got.launcher != "") != want {
+				if got := studioRoute(); (got.launcher != "") != want {
 					t.Fatalf("installed %q, marker %s, override %q: %+v", installed, mode, override, got)
 				}
 			}
@@ -976,7 +967,7 @@ func TestStudioUse(t *testing.T) {
 			t.Fatal(err)
 		}
 		t.Setenv("RYOKU_CARD_STUDIO", "")
-		if studioRoute("picture").config != "studio" {
+		if studioRoute().config != "studio" {
 			t.Fatal("direct switch ignored")
 		}
 		if err := directStudio([]string{"use", "electron"}); err != nil {
@@ -1032,7 +1023,7 @@ func TestStudioLaunchEnvironment(t *testing.T) {
 				t.Fatal(err)
 			}
 		} else {
-			wait, err := studioLaunch(studioRoute(""), "DP-1=0.8", studioStart(""))
+			wait, err := studioLaunch(studioRoute(), "DP-1=0.8", studioStart(""))
 			if err != nil {
 				t.Fatal(err)
 			}

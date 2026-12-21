@@ -78,7 +78,7 @@ Scope {
     // "section/id", and raises its window
     // through the window manager; an empty section keeps the one on show
     IpcHandler {
-        target: studio.classic ? "studio-classic" : "studio"
+        target: "studio"
         function open(section: string): void {
             studio.go(section);
         }

@@ -1,7 +1,6 @@
 // The window: the rail of places, the section it shows, toasts and questions. It follows deep
 // links (studio:app:open), outside edits (studio:project:changed) and quitting (studio:app:quit).
 import { DirectionProvider } from "@base-ui/react/direction-provider";
-import { CardsIcon } from "@phosphor-icons/react";
 import { useEffect } from "react";
 import { startDesign } from "../flows/design-project.ts";
 import { openShare } from "../flows/share.tsx";
@@ -111,11 +110,6 @@ export function Shell() {
             <span>{section.title}</span>
           </Button>
         ))}
-        <Button className="rail-action rail-end" variant="ghost-muted" size="icon" title={tr("Classic card")} tooltipSide="inline-end"
-          onClick={() => core.openClassic("picture").catch(fail)}>
-          <CardsIcon weight="fill" />
-          <span>{tr("Classic")}</span>
-        </Button>
         <AssistantToggle />
       </nav>
       <main className="section">{current && <current.Component />}</main>

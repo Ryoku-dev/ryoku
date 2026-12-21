@@ -168,10 +168,10 @@ as independent designs. Read `ryoku-hub studio guide interactive` for a tour.
 Use `ryoku-shell studio open [section] [design id]` with create, design,
 resources, assistant, import, current, picture, adjust, words, layout, badge,
 submit or share. When the shell finds `ryoku-card-studio` on `PATH`, it opens
-the Electron app for designs, sharing and submissions. Picture, Adjust,
-Words, Layout and Badge still open in a separate Quickshell window.
-Without the launcher, the Quickshell editor in `quickshell/studio/` handles
-every section. Set `RYOKU_CARD_STUDIO=qml` in the shell daemon's environment
+the Electron app for every section, Picture, Adjust, Words, Layout and Badge
+included (they are tabs of Your card). Without the launcher, or when it
+falls back, the Quickshell editor in `quickshell/studio/` handles every
+section. Set `RYOKU_CARD_STUDIO=qml` in the shell daemon's environment
 to use that editor for the whole session. When the daemon is down,
 `ryoku-shell` reads the setting itself.
 

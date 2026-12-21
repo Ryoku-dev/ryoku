@@ -40,8 +40,6 @@ export const capabilities = () => call<{ capabilities: string[]; readOnly: strin
 export const openFile = (kind: FileKind) => call<string | null>("studio:core:open-file", { kind });
 export const saveFile = (kind: FileKind, name: string) => call<string | null>("studio:core:save-file", { kind, name });
 export const openExternal = (url: string) => call<void>("studio:core:open-external", { url });
-export const openClassic = (section: "picture" | "adjust" | "words" | "layout" | "badge") =>
-  call<void>("studio:core:open-classic", { section });
 
 // studio:project:changed: the open design's project.json changed on disk (R20), could not be
 // read, or disappeared (R21). md5 is always the newest on disk.

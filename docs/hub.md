@@ -416,10 +416,9 @@ or with
 `ryoku-shell studio open [create|design|resources|assistant|import|current|picture|adjust|words|layout|badge|submit|share] [design id]`.
 
 When `ryoku-card-studio` is on `PATH`, the shell opens the Electron
-editor for designs, sharing and submissions. The classic card controls
-(`picture`, `adjust`, `words`, `layout` and `badge`) open in a separate
-Quickshell window. Opening another section brings the right window forward.
-Quickshell handles every section in one window if the launcher is missing.
+editor for every section, including the classic card controls (`picture`,
+`adjust`, `words`, `layout` and `badge`, tabs of Your card). Quickshell handles
+every section in one window if the launcher is missing.
 If Electron lacks WebGL2 or fails in the first ten seconds, the launcher
 opens that Quickshell window on the requested section. Quickshell honours
 `displays.ui_scale`. The Electron editor does not apply this setting yet.

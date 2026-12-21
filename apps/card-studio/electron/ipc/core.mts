@@ -15,7 +15,6 @@ import { md5, watchProject } from "../watch.mts";
 import { check, Refused, type Context } from "./context.mts";
 
 const GUIDES = ["start", "interactive", "agent", "layers", "motion", "qml", "share", "submit", "card"] as const;
-const CLASSIC = ["picture", "adjust", "words", "layout", "badge"] as const;
 // the sites the studio's Resources list and a hosted share link point at
 const LINKS = new Set(["en.emblemsbf.com", "en.gtalogo.com", "icon-sets.iconify.design", "cards.ryoku.dev"]);
 
@@ -146,9 +145,4 @@ export function register(ctx: Context): void {
     }
     await shell.openExternal(url.href);
   });
-  // the classic card places are the Hub's QML window; the shell routes them there
-  on("open-classic", p => new Promise<void>((resolve, reject) => {
-    execFile("ryoku-shell", ["studio", "open", check.oneOf(p.section, CLASSIC)], { timeout: 15_000 },
-      error => error ? reject(new HubError("The classic card window did not open.", "error")) : resolve());
-  }));
 }

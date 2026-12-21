@@ -47,8 +47,6 @@ eq(classOf("org.quickshell", "Ryotunes", titleMap), "ryotunes",
     "a Quickshell app without an app id falls back to the title map");
 eq(classOf("org.quickshell", "Configuración Ryoku", titleMap), "org.quickshell",
     "an unknown Quickshell title keeps the generic id");
-eq(classOf("ryoku-card-classic", "Card Studio", titleMap), "ryoku-card-studio",
-    "classic edits share Card Studio's launcher and icon");
 eq(classOf("firefox", "Firefox", titleMap), "firefox", "a normal app keeps its own id");
 eq(classOf("", "", titleMap), "", "a window with no identity resolves to nothing");
 

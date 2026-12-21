@@ -5,7 +5,7 @@ root="$(dirname "$(dirname "$(realpath -- "$0")")")"
 # them, and a headless --job never opens a window.
 qml=${RYOKU_STUDIO_QML:-} lock=${RYOKU_STUDIO_LOCK:-}
 for arg; do case $arg in --job | --job=*) qml= ;; esac; done
-unset RYOKU_STUDIO_QML RYOKU_STUDIO_LOCK RYOKU_STUDIO_CLASSIC ELECTRON_RUN_AS_NODE __QUICKSHELL_CRASH_INFO_FD __QUICKSHELL_CRASH_DUMP_PID __QUICKSHELL_CRASH_SIGNAL
+unset RYOKU_STUDIO_QML RYOKU_STUDIO_LOCK ELECTRON_RUN_AS_NODE __QUICKSHELL_CRASH_INFO_FD __QUICKSHELL_CRASH_DUMP_PID __QUICKSHELL_CRASH_SIGNAL
 electron="$root/electron/electron"
 if [[ ! -x $electron ]]; then
   electron="$root/node_modules/electron/dist/electron"

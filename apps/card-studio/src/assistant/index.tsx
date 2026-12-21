@@ -101,7 +101,7 @@ function reveal(): void {
 
 export function AssistantToggle() {
   const pressed = useAssistantOpen();
-  return <Button className="rail-action" variant="ghost-muted" size="icon" title={tr("Assistant")} tooltipSide="inline-end"
+  return <Button className="rail-action rail-end" variant="ghost-muted" size="icon" title={tr("Assistant")} tooltipSide="inline-end"
     tooltipShortcut="Ctrl+Alt+B" aria-pressed={pressed} data-assistant-toggle onClick={toggle}>
     <SparkleIcon weight="fill" />
     <span>{tr("Assistant")}</span>

@@ -161,7 +161,6 @@ Validate every field with `check` (`object`, `id`, `md5`, `text`, `oneOf`) or th
 | `studio:core:capabilities` | | `{capabilities, readOnly}`; readOnly is the reason, in the language in force when asked, unless save-base, save-copy, import-file-only, render-base, render-copy and pack-lease are all listed (R23) |
 | `studio:core:open-file` / `save-file` | `{kind, name?}` | a path or null; kinds `picture qml project cloud png gif card song video` (`electron/files.mts`; songs start in Music, videos in Videos) |
 | `studio:core:open-external` | `{url}` | https links the studio offers only |
-| `studio:core:open-classic` | `{section}` | `ryoku-shell studio open picture\|adjust\|words\|layout\|badge` |
 | `studio:theme:get` | | the look or null |
 | `studio:words:get` | | `{lang, dir, words}`: the language in force, its direction and its words |
 | `studio:app:ready` | | the first target `{section, project}` (call once, when listening) |

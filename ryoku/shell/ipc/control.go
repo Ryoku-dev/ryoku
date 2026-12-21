@@ -9,7 +9,6 @@ import (
 	"os/exec"
 	"path/filepath"
 	"regexp"
-	"slices"
 	"sort"
 	"strconv"
 	"strings"
@@ -438,7 +437,7 @@ func studioUse(args []string) error {
 	return f.Close()
 }
 
-func studioRoute(section string) studioTarget {
+func studioRoute() studioTarget {
 	const appID = "ryoku-card-studio"
 	launcher, err := studioLauncher()
 	mode := os.Getenv("RYOKU_CARD_STUDIO")
@@ -449,12 +448,6 @@ func studioRoute(section string) studioTarget {
 	}
 	if err != nil || mode == "qml" {
 		return studioTarget{appID: appID, config: "studio"}
-	}
-	name, _, _ := strings.Cut(section, "/")
-	const classicSharing = false
-	if slices.Contains([]string{"picture", "adjust", "words", "layout", "badge"}, name) ||
-		classicSharing && (name == "share" || name == "submit") {
-		return studioTarget{appID: "ryoku-card-classic", config: "studio-classic"}
 	}
 	return studioTarget{appID: appID, config: "studio", launcher: launcher}
 }
@@ -579,7 +572,7 @@ func (d *daemon) studio(args []string) string {
 		return "err studio: expected open [design|resources|picture|adjust|words|layout|badge|submit|share] [project id]"
 	}
 	go func() {
-		target := studioRoute(section)
+		target := studioRoute()
 		if studioOpen(target, section) {
 			_ = d.wmc.Act(wm.ActionAppFocus, target.appID)
 			return
@@ -604,7 +597,7 @@ func directStudio(args []string) error {
 	if !ok {
 		return fmt.Errorf("studio: expected open [section] [project id]")
 	}
-	target := studioRoute(section)
+	target := studioRoute()
 	if studioOpen(target, section) {
 		return nil
 	}
