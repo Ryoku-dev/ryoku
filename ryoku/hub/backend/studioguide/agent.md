@@ -91,25 +91,25 @@ layer with `path`, `pathTo` and `motion=morph:1:1:0`. For pixel work use
 
 Use a local file chosen by the owner. Keep the project ID, preview and
 revision together. Run commands with separate arguments. The clip must
-be at most 60 seconds, including audio. Show the normalized preview and
-confirm the cover time with the owner when no frame was specified.
+be at most 60 seconds, including audio. Ask the owner to watch the
+normalized preview and confirm the cover time when no frame was specified.
 
     ryoku-hub studio video inspect "$id" "$absolute_video" > "$private_dir/preview.json"
     revision=$(jq -er .revision "$private_dir/preview.json")
     cover=$(jq -er '(.durationMs / 3 | floor)' "$private_dir/preview.json")
     ryoku-hub studio video set "$id" "$cover" "$revision"
     ryoku-hub studio video get "$id"
-    ryoku-hub studio render "$id" "$private_dir/card.png"
 
 Use a private working directory. The example chooses a frame one third
 of the way through. `set` also accepts the saved revision to change just
 the cover. `cancel ID REVISION` after `studio video` discards the preview.
 `remove ID REVISION` restores the artwork and its separate music. A local
-duplicate retains the movie. An editable archive omits it. Do not send
-or upload a card unless asked. The PNG contains the entire clip, audio,
-profile and machine specs. Verify on a separate profile through Binder.
-Use the original PNG locally. GIF, hosted and sticker-only exports are
-unavailable while a video is active.
+duplicate retains the movie. An editable archive omits it. Check the
+result with `studio video get ID`. The owner makes the original PNG with
+**Share PNG**. It contains the entire clip, audio, profile and machine
+specs, so never open, send or upload it. Ask the owner to test playback
+on a separate profile through Binder. GIF, hosted and sticker-only
+exports are unavailable while a video is active.
 
 ## Add an optional soundtrack
 
