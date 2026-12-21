@@ -167,17 +167,28 @@ func TestSetupCodexLeavesOtherFormsAlone(t *testing.T) {
 	if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
 		t.Fatal(err)
 	}
-	for _, config := range []string{
-		"model = \"x\"\n\n[mcp_servers]\nryoku = { command = \"ryoku\", args = [\"agent\", \"mcp\"] }\n",
-		"mcp_servers.ryoku-studio.command = \"ryoku-hub\"\n",
-		"[mcp_servers.\"ryoku\"]\ncommand = \"ryoku\"\n",
+	// each config and the one server it lacks, whose block the refusal must give
+	for config, missing := range map[string]string{
+		"model = \"x\"\n\n[mcp_servers]\nryoku = { command = \"ryoku\", args = [\"agent\", \"mcp\"] }\n":          "ryoku-studio",
+		"mcp_servers.ryoku-studio.command = \"ryoku-hub\"\n":                                                      "ryoku",
+		"[mcp_servers.\"ryoku\"]\ncommand = \"ryoku\"\n":                                                          "ryoku-studio",
+		"[mcp_servers]\nryoku = { command = \"ryoku\" }\n\n[mcp_servers.ryoku-studio]\ncommand = \"ryoku-hub\"\n": "",
 	} {
 		if err := os.WriteFile(path, []byte(config), 0o644); err != nil {
 			t.Fatal(err)
 		}
 		var out bytes.Buffer
-		if err := runSetup([]string{"codex", "--write"}, &out); err == nil || !strings.Contains(err.Error(), "left alone") {
-			t.Errorf("%q: %v", config, err)
+		err := runSetup([]string{"codex", "--write"}, &out)
+		switch {
+		case missing == "" && err != nil:
+			t.Errorf("%q lacks nothing: %v", config, err)
+		case missing != "" && (err == nil || !strings.Contains(err.Error(), "left alone") || !strings.Contains(err.Error(), "[mcp_servers."+missing+"]")):
+			t.Errorf("%q: want the %s block, got %v", config, missing, err)
+		}
+		for _, s := range servers {
+			if s.name != missing && err != nil && strings.Contains(err.Error(), "[mcp_servers."+s.name+"]") {
+				t.Errorf("%q: asks for %s, which it has", config, s.name)
+			}
 		}
 		if body, _ := os.ReadFile(path); string(body) != config {
 			t.Errorf("config.toml changed:\n%s", body)

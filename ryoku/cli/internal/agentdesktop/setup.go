@@ -124,22 +124,26 @@ func runSetup(args []string, out io.Writer) error {
 		if len(body) > 0 && !strings.HasSuffix(string(body), "\n") {
 			body = append(body, '\n')
 		}
-		added := []string{}
+		added, other, blocks := []string{}, []string{}, ""
 		for _, s := range servers {
 			switch {
 			case strings.Contains(string(body), "[mcp_servers."+s.name+"]"):
 			case codexNamed(s.name).Match(body):
-				// a second table for a server Codex has some other way stops it loading the file
-				return fmt.Errorf("%s already names %s in a form setup does not edit, so it was left alone. Check that entry, or add it by hand as:\n\n%s", h.file, s.name, codexBlock(s))
+				other = append(other, s.name)
 			default:
-				body, added = append(body, "\n"+codexBlock(s)...), append(added, s.name)
+				added, blocks = append(added, s.name), blocks+"\n"+codexBlock(s)
 			}
 		}
-		if len(added) == 0 {
+		switch {
+		case len(added) == 0:
 			_, err := fmt.Fprintln(out, "Codex already has the ryoku and ryoku-studio servers.")
 			return err
+		case len(other) > 0:
+			// a server Codex has some other way may sit in an inline mcp_servers, which no table can
+			// join: a table added beside it would stop Codex loading the file
+			return fmt.Errorf("%s already names %s in a form setup does not edit, so it was left alone. Add %s by hand, in that form:\n%s", h.file, strings.Join(other, " and "), strings.Join(added, " and "), blocks)
 		}
-		return writeSetup(h.file, body, added, out)
+		return writeSetup(h.file, append(body, blocks...), added, out)
 	}
 	entries := map[string]any{}
 	for _, s := range servers {
