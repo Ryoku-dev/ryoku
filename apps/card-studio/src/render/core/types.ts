@@ -142,6 +142,7 @@ export interface CardCanvasProps {
   playing?: boolean;
   interactive?: boolean;            // the pointer drives the scene and the tilt (never under reduced motion or a drag, R9)
   turn?: number;
+  entrance?: number;                // a focused print's arrival scale, entranceScale(sceneOf(source), ms); omitted, 1 (the host drives it)
   focusPlane?: PlaneName | null;    // one plane alone over the plate, at the plane's aspect (editor)
   // CSS px per unit and the point at the top left, in card units (plane units with focusPlane); null fits
   view?: { zoom: number; x: number; y: number } | null;

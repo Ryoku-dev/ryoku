@@ -27,7 +27,7 @@ export function fit(focus: PlaneName | null, view: CardCanvasProps["view"], widt
 export function cardState(p: CardCanvasProps, seconds: number, scene: SceneState | null, tilt: { x: number; y: number }): CardState {
   return {
     source: p.source, profile: p.profile ?? null, seconds, playing: !!p.playing, scene, tilt: { ...tilt },
-    turn: p.turn ?? 0, entrance: 1, capturing: false, editingPin: !!p.editingPin, previewPin: !!p.previewPin,
+    turn: p.turn ?? 0, entrance: p.entrance ?? 1, capturing: false, editingPin: !!p.editingPin, previewPin: !!p.previewPin,
   };
 }
 
