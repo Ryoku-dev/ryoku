@@ -550,8 +550,12 @@ func (s studioMCP) projection(p studioProject) (map[string]any, error) {
 }
 
 func (s studioMCP) opsSchema() map[string]any {
+	colours := "colours #rrggbb or ink, accent, plate or rim"
+	if s.private {
+		colours = "true and false as they are, colours #rrggbb"
+	}
 	fields := map[string]any{"type": "object", "minProperties": 1,
-		"description": `Dotted keys from studio_schema, as in {"x":0.5,"shadow.blur":0.4}: numbers as numbers, colours #rrggbb or ink, accent, plate or rim`}
+		"description": `Dotted keys from studio_schema, as in {"x":0.5,"shadow.blur":0.4}: numbers as numbers, ` + colours}
 	layer := studioProp("string", "A layer id from studio_get, or the as of an earlier add in this call")
 	if s.scope == "selection" {
 		layer = studioProp("string", "One of the selected layers: "+strings.Join(s.selected, ", "))
@@ -794,16 +798,29 @@ func (b *studioBatch) set(doc map[string]any, fields map[string]any) error {
 	return nil
 }
 
-// plain keeps a private session to the values the AI chat panel takes (AssistantTools.js patch),
-// so a dry run never passes what the panel would refuse
+// plain keeps a private session to values the AI chat panel stores as they are (AssistantTools.js
+// patch) and studio validate then takes: words only where a setting is words, colours as #rrggbb.
+// The CLI's reading of "0.25" or accent would pass a dry run the panel then refuses
 func (b *studioBatch) plain(key string, v any) error {
 	if !b.s.private {
 		return nil
 	}
-	_, list := v.([]any)
-	_, object := v.(map[string]any)
-	if v == nil || object || list != (key == "motion" || key == "card.scene.mesh") {
-		return fmt.Errorf("%s takes a number, true, false or words; motion and card.scene.mesh take a list", key)
+	name := key[strings.LastIndex(key, ".")+1:]
+	words, isWords := v.(string)
+	_, isList := v.([]any)
+	_, isNumber := v.(float64)
+	_, isBool := v.(bool)
+	switch {
+	case key == "motion" || key == "card.scene.mesh":
+		if !isList {
+			return fmt.Errorf("%s takes a list", key)
+		}
+	case studioTextKeys[name] && !isWords:
+		return fmt.Errorf("%s takes words", key)
+	case name == "color" && slices.Contains([]string{"ink", "accent", "plate", "rim"}, words):
+		return fmt.Errorf("%s takes #rrggbb, not %s", key, words)
+	case !studioTextKeys[name] && !isNumber && !isBool:
+		return fmt.Errorf("%s takes a number, true or false", key)
 	}
 	return nil
 }
@@ -843,6 +860,9 @@ func (b *studioBatch) effects(doc map[string]any, items []map[string]any) error 
 		}
 		for _, key := range []string{"id", "color", "speed", "strength"} {
 			if v, ok := item[key]; ok {
+				if err := b.plain(key, v); err != nil {
+					return err
+				}
 				typed, err := studioTyped(key, v)
 				if err == nil {
 					effect[key], err = studioValue(doc, key, typed)
@@ -909,14 +929,14 @@ func (b *studioBatch) add(doc map[string]any, op studioOp) error {
 	return nil
 }
 
-// layer finds the layer an operation names, by its id or an earlier add's as. Locked and QML
-// layers stay as their owner left them
+// layer finds the layer an operation names, by its id or an earlier add's as, never by its place
+// in the list, as the AI chat panel finds it. Locked and QML layers stay as their owner left them
 func (b *studioBatch) layer(doc map[string]any, name string) (string, error) {
 	if id, ok := b.aliases[name]; ok {
 		name = id
 	}
 	layers, _ := doc["layers"].([]any)
-	i := studioIndex(layers, name)
+	i := slices.IndexFunc(layers, func(l any) bool { m, _ := l.(map[string]any); return m["id"] == name })
 	if i < 0 {
 		return "", studioNoSetting("layers."+name, doc["layers"])
 	}

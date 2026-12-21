@@ -443,6 +443,7 @@ func TestStudioMCPEditRefusals(t *testing.T) {
 		"a later refusal":      {[]map[string]any{{"op": "set", "fields": map[string]any{"loop": 2}}, edit(held, map[string]any{"x": 0.2})}, "operation 2 (edit)"},
 		"an unknown operation": {[]map[string]any{{"op": "paint"}}, "unknown operation"},
 		"a misspelt field":     {[]map[string]any{{"op": "set", "feilds": map[string]any{"loop": 2}}}, "unknown field"},
+		"a layer by its place": {[]map[string]any{edit("0", map[string]any{"x": 0.2})}, `there is no setting "layers.0"`},
 	} {
 		text, refused := s.try("studio_edit", studioOps(c.ops...))
 		if !refused || !strings.Contains(text, c.want) {
@@ -629,8 +630,9 @@ func TestStudioMCPPrivateProjection(t *testing.T) {
 
 	// edits are dry runs, answered with the same projection
 	writes := studioWrites(t, dir)
-	args := studioOps(map[string]any{"op": "edit", "id": "words", "fields": map[string]any{"x": 0.25, "text": "New words"}},
-		map[string]any{"op": "set", "fields": map[string]any{"card.palette.ink": "#eeeeee", "card.scene.mesh": []any{}}})
+	args := studioOps(map[string]any{"op": "edit", "id": "words", "fields": map[string]any{"x": 0.25, "text": "New words", "visible": false, "color": "#112233"}},
+		map[string]any{"op": "set", "fields": map[string]any{"card.palette.ink": "#eeeeee", "card.scene.mesh": []any{}}},
+		map[string]any{"op": "effects", "items": []any{map[string]any{"id": "foil", "color": "#ffd98a", "strength": 0.4}}})
 	args["dryRun"] = false
 	text := s.tool("studio_edit", args)
 	if n := writes(); n != 0 || !strings.Contains(text, `"dryRun":true`) || !strings.Contains(text, `"x":0.25`) {
@@ -647,18 +649,25 @@ func TestStudioMCPPrivateProjection(t *testing.T) {
 		op   map[string]any
 		want string
 	}{
-		"the name":         {map[string]any{"op": "set", "fields": map[string]any{"name": "x"}}, "not a setting this chat may change"},
-		"the face":         {map[string]any{"op": "set", "fields": map[string]any{"face": ""}}, "not a setting this chat may change"},
-		"an effect path":   {map[string]any{"op": "set", "fields": map[string]any{"card.effects.foil.strength": 1}}, "not a setting"},
-		"a layer path":     {map[string]any{"op": "set", "fields": map[string]any{"layers.words.x": 1}}, "not a setting"},
-		"a source":         {map[string]any{"op": "edit", "id": "words", "fields": map[string]any{"src": "shape/circle"}}, "not a layer setting"},
-		"the lock":         {map[string]any{"op": "edit", "id": "words", "fields": map[string]any{"locked": true}}, "not a layer setting"},
-		"unset":            {map[string]any{"op": "unset", "path": "loop"}, "unknown operation"},
-		"an object":        {map[string]any{"op": "edit", "id": "words", "fields": map[string]any{"shadow.blur": map[string]any{}}}, "takes a number"},
-		"motion as words":  {map[string]any{"op": "edit", "id": "words", "fields": map[string]any{"motion": "spin"}}, "take a list"},
-		"a locked layer":   {map[string]any{"op": "edit", "id": "held", "fields": map[string]any{"x": 0.1}}, "is locked"},
-		"a QML layer":      {map[string]any{"op": "edit", "id": "prog", "fields": map[string]any{"x": 0.1}}, "is QML"},
-		"a QML layer gone": {map[string]any{"op": "remove", "id": "prog"}, "is QML"},
+		"the name":        {map[string]any{"op": "set", "fields": map[string]any{"name": "x"}}, "not a setting this chat may change"},
+		"the face":        {map[string]any{"op": "set", "fields": map[string]any{"face": ""}}, "not a setting this chat may change"},
+		"an effect path":  {map[string]any{"op": "set", "fields": map[string]any{"card.effects.foil.strength": 1}}, "not a setting"},
+		"a layer path":    {map[string]any{"op": "set", "fields": map[string]any{"layers.words.x": 1}}, "not a setting"},
+		"a source":        {map[string]any{"op": "edit", "id": "words", "fields": map[string]any{"src": "shape/circle"}}, "not a layer setting"},
+		"the lock":        {map[string]any{"op": "edit", "id": "words", "fields": map[string]any{"locked": true}}, "not a layer setting"},
+		"unset":           {map[string]any{"op": "unset", "path": "loop"}, "unknown operation"},
+		"an object":       {map[string]any{"op": "edit", "id": "words", "fields": map[string]any{"shadow.blur": map[string]any{}}}, "takes a number"},
+		"motion as words": {map[string]any{"op": "edit", "id": "words", "fields": map[string]any{"motion": "spin"}}, "takes a list"},
+		// the panel stores values as they are and studio validate refuses these, so the dry run does
+		"a palette name":       {map[string]any{"op": "edit", "id": "words", "fields": map[string]any{"color": "accent"}}, "color takes #rrggbb"},
+		"true as words":        {map[string]any{"op": "edit", "id": "words", "fields": map[string]any{"visible": "false"}}, "visible takes a number, true or false"},
+		"a number as words":    {map[string]any{"op": "edit", "id": "words", "fields": map[string]any{"x": "0.25"}}, "x takes a number, true or false"},
+		"an effect's name":     {map[string]any{"op": "effects", "items": []any{map[string]any{"id": "foil", "color": "accent"}}}, "color takes #rrggbb"},
+		"words as a number":    {map[string]any{"op": "set", "fields": map[string]any{"card.words.tagline": 5}}, "takes words"},
+		"a layer by its place": {map[string]any{"op": "edit", "id": "0", "fields": map[string]any{"x": 0.3}}, `there is no setting "layers.0"`},
+		"a locked layer":       {map[string]any{"op": "edit", "id": "held", "fields": map[string]any{"x": 0.1}}, "is locked"},
+		"a QML layer":          {map[string]any{"op": "edit", "id": "prog", "fields": map[string]any{"x": 0.1}}, "is QML"},
+		"a QML layer gone":     {map[string]any{"op": "remove", "id": "prog"}, "is QML"},
 	} {
 		if text, refused := s.try("studio_edit", studioOps(c.op)); !refused || !strings.Contains(text, c.want) {
 			t.Errorf("%s: refused=%t %q", name, refused, text)
