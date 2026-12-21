@@ -809,7 +809,7 @@ mouse and keyboard like a person. It is off until the owner turns it on in
 | --- | --- |
 | `ryoku agent mcp` | Every operation and the computer-use tools, served over MCP on stdio |
 | `ryoku agent setup <claude\|codex\|omp\|omp-ryoni\|pi\|opencode\|cursor\|gemini> [--write]` | Show, or with `--write` add, the `ryoku` and `ryoku-studio` MCP entries in that agent's own config; `omp-ryoni` is Ryoni's OMP profile, written only once Ryoni has made it |
-| `ryoku-hub studio mcp [--project ID] [--private] [--scope card\|selection\|ask] [--selected id,id]` | Card Studio's tools over MCP on stdio; `studio_edit` is the one write, a batch of up to 64 operations saved as one undo step. `--private` is the Studio chat's mode: a snapshot without words or files, and edits only checked, never saved |
+| `ryoku-hub studio mcp [--project ID] [--private] [--scope card\|selection\|ask] [--selected id,id]` | Card Studio's tools over MCP on stdio; `studio_edit` is the one write, a batch of up to 64 operations saved as one undo step. `--project` keeps a session to that one design, `--scope ask` lists only the tools that read, and `--private` is the Studio chat's mode: a snapshot without words or files, and edits only checked, never saved |
 | `ryoku agent key set\|clear\|status <typesafe\|openai\|groq\|xai\|elevenlabs> [--ask]` | API keys in the keyring; `clear all` forgets every one |
 | `ryoku agent speech transcribe <openai\|groq\|xai\|elevenlabs> <wav>` / `say <openai\|elevenlabs\|xai> <text> <out>` | Hosted speech-to-text and voices with those keys, for `stt=` and `tts=` in `dictation.conf` |
 | `ryoku agent config get\|set decide [jev\|openai]` | The decision model voice asks about other ways of saying a command |
