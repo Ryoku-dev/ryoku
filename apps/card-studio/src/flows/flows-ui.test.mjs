@@ -37,9 +37,9 @@ if (process.release.name === "node" && !process.versions.electron) {
       const exported = join(root, "sample.ryokuproject");
       const archive = await hub("studio", "create", "--template", "morph", "--name", "Archive source");
       await hub("studio", "export-project", archive.id, exported);
-      const shots = process.env.CARD_STUDIO_WP7_SHOTS;
+      const shots = process.env.CARD_STUDIO_WP7_SHOTS, g25 = process.env.CARD_STUDIO_G25_SHOTS;
       const artwork = fileURLToPath(new URL("../render/core/fixtures/still.png", import.meta.url));
-      const sender = await box.run(electron, [self], { env: { WP7_TEST: JSON.stringify({ root, song, video, pictures, exported, artwork, shots }) } });
+      const sender = await box.run(electron, [self], { env: { WP7_TEST: JSON.stringify({ root, song, video, pictures, exported, artwork, shots, g25 }) } });
       assert.equal(sender.code, 0, sender.stderr);
       const outcome = JSON.parse(sender.stdout.trim().split("\n").at(-1));
       assert.ok(outcome.id && outcome.videoFile && outcome.stillFile && outcome.musicFile);
@@ -123,6 +123,28 @@ if (process.release.name === "node" && !process.versions.electron) {
       assert.deepEqual(png.getSize(), { width: 960, height: 540 });
       await writeFile(join(data.shots, `wp7-${name}.png`), png.toPNG());
     };
+    // G25: the place as it stands, at 960 x 540 in Lithic dark and Material light, with every
+    // control inside the window; the picture is kept only when CARD_STUDIO_G25_SHOTS names a folder
+    const g25Looks = async place => {
+      for (const [design, mode] of [["lithic", "dark"], ["material", "light"]]) {
+        step = `${place} in ${design} ${mode}`;
+        await wear(design, mode);
+        await wait(() => js(`document.documentElement.dataset.ryokuLook === ${JSON.stringify(design)} && document.documentElement.classList.contains('dark') === ${mode === "dark"}`), step);
+        await sleep(300);
+        assert.deepEqual(await js(`[...document.querySelectorAll('.flow-dialog button, .flow-dialog input, .section button, .section input')]
+          .filter(el => el.offsetWidth && (r => r.right > innerWidth + 1 || r.left < -1)(el.getBoundingClientRect()))
+          .map(el => el.getAttribute('aria-label') || el.textContent.trim())`), [], step);
+        const dialog = await js(`(() => { const r = document.querySelector('.flow-dialog')?.getBoundingClientRect();
+          return !r || (r.left >= 0 && r.right <= innerWidth && r.top >= 0 && r.bottom <= innerHeight); })()`);
+        assert.equal(dialog, true, `${step}: the dialog leaves the window`);
+        if (!data.g25) continue;
+        const png = await win.webContents.capturePage(undefined, { stayHidden: true });
+        assert.deepEqual(png.getSize(), { width: 960, height: 540 });
+        await writeFile(join(data.g25, `final-g25-${place}-${design}-${mode}.png`), png.toPNG());
+      }
+      await wear("lithic", "dark");
+      await wait(() => js(`document.documentElement.dataset.ryokuLook === 'lithic' && document.documentElement.classList.contains('dark')`), "Lithic dark");
+    };
     const invoke = async (channel, payload) => {
       const answer = await js(`window.studio.invoke(${JSON.stringify(channel)}, ${JSON.stringify(payload) ?? "undefined"})`);
       assert.equal(answer.ok, true, JSON.stringify(answer.error));
@@ -172,6 +194,7 @@ if (process.release.name === "node" && !process.versions.electron) {
     await wait(() => js(`document.querySelector('.flow-create canvas')?.width > 100 && document.querySelector('.flow-tile img')?.naturalWidth > 0`), "template canvas and thumbnail");
     await click("Pause");
     await shot("create");
+    await g25Looks("create");
     const count = (await projects()).length;
     await click("GIF loops");
     assert.equal((await projects()).length, count);
@@ -206,6 +229,7 @@ if (process.release.name === "node" && !process.versions.electron) {
     await click("Import");
     await text("Editable projects");
     await shot("import");
+    await g25Looks("import");
     await click("Open project");
     await wait(async () => (await projects()).filter(p => p.name === "Archive source").length === 2 && (await nameValue()) === "Archive source", "archive imported");
     await click("Create"); await click("Picture or GIF");
@@ -229,6 +253,7 @@ if (process.release.name === "node" && !process.versions.electron) {
     await wear("lithic", "dark");
     await wait(() => js(`document.documentElement.dataset.ryokuLook === 'lithic' && document.documentElement.classList.contains('dark')`), "Lithic dark");
     await shot("share");
+    await g25Looks("share-dialog");
     await click("Advanced");
     await click("Save: Hosted PNG");
     await text("Host this card on Ryoku?");
@@ -249,6 +274,7 @@ if (process.release.name === "node" && !process.versions.electron) {
     await click("Stop preview");
     await wait(() => js(`document.querySelector('audio')?.paused`), "audition stopped");
     await shot("music");
+    await g25Looks("music");
     await click("Save clip");
     await text("Clip saved to this design.", 25_000);
     assert.equal((await invoke("studio:flows:music", { id: base.id, action: "get" })).durationMs, 8000);
@@ -268,6 +294,7 @@ if (process.release.name === "node" && !process.versions.electron) {
     await click("Pause video");
     await click("Forward 0.1 seconds");
     await shot("video");
+    await g25Looks("video");
     await click("Save video");
     await text("Thumbnail in chat · Play video in Binder", 30_000);
     assert.ok((await invoke("studio:flows:video", { id: base.id, action: "get" })).posterMs > 100);

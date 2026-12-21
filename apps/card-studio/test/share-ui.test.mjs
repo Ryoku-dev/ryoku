@@ -77,11 +77,14 @@ esac
 `);
   await writeFile(join(dir, "wl-copy"), `#!/bin/sh\necho "wl-copy $*" >> "${dir}/log"\n`);
   await writeFile(join(dir, "ryoku-shell"), `#!/bin/sh\necho "ryoku-shell $*" >> "${dir}/log"\n`);
-  for (const name of ["ryoku-hub", "wl-copy", "ryoku-shell"]) await chmod(join(dir, name), 0o755);
+  // the card reads this machine's specs through these two; a journey must never show them
+  await writeFile(join(dir, "ryoku-sysinfo"), "#!/bin/sh\nprintf 'Mira\\nhost\\nKite\\nx86_64\\n6.19\\nsh\\nSample CPU\\n2C / 4T\\nSample GPU\\n\\n1 / 8 GB\\n10\\n10 / 128 GB\\n7\\n2h\\n916\\n1280x720\\n60 Hz\\n'\n");
+  await writeFile(join(dir, "ryoku-profile-stats"), "#!/bin/sh\nprintf '0 0\\n0 0\\n'\n");
+  for (const name of ["ryoku-hub", "wl-copy", "ryoku-shell", "ryoku-sysinfo", "ryoku-profile-stats"]) await chmod(join(dir, name), 0o755);
   return { dir, log: async () => (await readFile(join(dir, "log"), "utf8").catch(() => "")).trim().split("\n") };
 }
 
-async function launch(t, { section, project, style, open = true, worn = false, setup }) {
+async function launch(t, { section, project, style, mode, open = true, worn = false, setup }) {
   const box = await sandbox();
   box.mockEngine();
   t.after(() => box.close());
@@ -91,6 +94,7 @@ async function launch(t, { section, project, style, open = true, worn = false, s
   if (style) {
     await mkdir(join(box.env.XDG_CONFIG_HOME, "ryoku"), { recursive: true });
     await writeFile(join(box.env.XDG_CONFIG_HOME, "ryoku", "shell.json"), JSON.stringify({ theme: { design: style } }));
+    if (mode) await writeFile(join(box.env.XDG_CONFIG_HOME, "ryoku", "matugen.json"), JSON.stringify({ mode }));
   }
   let id = project;
   if (!id) {
@@ -140,11 +144,11 @@ async function launch(t, { section, project, style, open = true, worn = false, s
       Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value").set.call(input, ${JSON.stringify(value)});
       input.dispatchEvent(new Event("input", { bubbles: true }));
     })()`),
-    shot: async name => {
+    shot: async (name, file = `wp10b-${name}.png`) => {
       if (!process.env.SHOTS) return;
       await view.evaluate("new Promise(done => requestAnimationFrame(() => requestAnimationFrame(done)))");
       const { result } = await view.send("Page.captureScreenshot", { format: "png" });
-      await writeFile(join(process.env.SHOTS, `wp10b-${name}.png`), Buffer.from(result.data, "base64"));
+      await writeFile(join(process.env.SHOTS, file), Buffer.from(result.data, "base64"));
     },
     overflow: () => view.evaluate(`(() => { const main = document.querySelector("main.section"); return main.scrollWidth <= main.clientWidth; })()`),
     kill: () => child.kill("SIGTERM"),
@@ -240,14 +244,21 @@ test("Submit: check and pack, the exact draft, three consents, then the signed w
   ui.kill();
 });
 
-test("Material at 960 x 540: Share, Submit and Badge", { timeout: 240_000, skip: !process.env.SHOTS }, async t => {
-  for (const section of ["share", "submit", "badge"]) {
-    const ui = await launch(t, { section, style: "material" });
-    if (!ui) return;
-    await ui.wait(section === "badge" ? /Tester/ : /Share PNG|Submit/, section);
-    assert.ok(await ui.overflow());
-    await ui.shot(`${section}-material`);
-    ui.kill();
+// G25: nothing is cut off or out of reach at 960 x 540, in the two looks that differ most. Each
+// place is its own subtest, so its box closes before the next opens (four boxes at most at once).
+test("960 x 540 in Lithic dark and Material light: Share, Submit and Badge", { timeout: 900_000, skip: !process.env.SHOTS }, async t => {
+  for (const [style, mode] of [["lithic", "dark"], ["material", "light"]]) for (const section of ["share", "submit", "badge"]) {
+    await t.test(`${section} in ${style} ${mode}`, async sub => {
+      const ui = await launch(sub, { section, style, mode });
+      if (!ui) return;
+      await ui.wait(section === "badge" ? /Tester/ : /Share PNG|Submit/, section);
+      await until(() => ui.view.evaluate(`document.documentElement.dataset.ryokuLook === ${JSON.stringify(style)} && document.documentElement.classList.contains("dark") === ${mode === "dark"}`), `${style} ${mode}`);
+      assert.ok(await ui.overflow(), `${section} scrolls sideways in ${style} ${mode}`);
+      // every control sits inside the window's width, and the page itself never scrolls sideways
+      assert.deepEqual(await ui.view.evaluate(`[...document.querySelectorAll("main button, main input")].filter(el => el.offsetWidth && el.getBoundingClientRect().right > innerWidth + 1).map(el => el.innerText || el.getAttribute("aria-label"))`), [], `${section} ${style} ${mode}`);
+      await ui.shot(section, `final-g25-${section}-${style}-${mode}.png`);
+      ui.kill();
+    });
   }
 });
 
