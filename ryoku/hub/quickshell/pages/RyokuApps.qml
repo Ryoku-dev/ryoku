@@ -5,6 +5,7 @@ import "../Singletons"
 import "../components"
 import "../components/installed-apps"
 import "../components/installed-apps/apps.js" as Apps
+import "oni-helper-guidance.js" as Guidance
 import "../schema/ryoku-apps.js" as Schema
 
 // Optional Ryoku apps, installed ones first.
@@ -88,13 +89,20 @@ Item {
         parent: root.hub.overlayItem
         title: I18n.tr("Remove Ryoni?")
         actions: [
-            { text: I18n.tr("Cancel"), kind: "quiet", closeOnTrigger: true },
-            { text: I18n.tr("Remove"), kind: "danger", closeOnTrigger: true }
+            { text: I18n.tr("Cancel"), kind: "quiet", closeOnTrigger: true, enabled: !root.removingOni },
+            // A failed Oni removal must not strand the person: the same control
+            // finishes Ryoni once the row says what was left behind.
+            { text: root.removalError !== "" ? I18n.tr("Remove Ryoni anyway") : I18n.tr("Remove"),
+              kind: "danger", closeOnTrigger: false, busy: root.removingOni, enabled: !root.removingOni }
         ]
         onActionTriggered: index => {
-            if (index !== 1)
+            if (index !== 1) {
+                root.removalError = "";
                 return;
-            if (!removeOni.checked) {
+            }
+            if (root.removalError !== "" || !removeOni.checked) {
+                root.removalError = "";
+                removeRyoni.close();
                 root.store.changeRyoku("ryoni", "remove");
                 return;
             }
@@ -102,15 +110,25 @@ Item {
             Changes.run(["/bin/sh", "-c", 'file="$HOME/.local/share/oni-helper/uninstall.sh"; [ -f "$file" ] || file=/opt/ryoni/oni-helper/uninstall.sh; exec /bin/sh "$file"'], (ok, out, err) => {
                 root.removingOni = false;
                 if (!ok) {
-                    root.removalError = err.trim() || I18n.tr("Could not remove Oni Helper. Ryoni was not removed.");
+                    console.warn("oni-helper removal failed:", String(err).trim());
+                    root.removalError = Guidance.removalNote(I18n.tr);
                     return;
                 }
+                removeRyoni.close();
                 root.store.changeRyoku("ryoni", "remove");
             }, { timeout: 120000 });
         }
         Label {
             width: parent.width
             text: I18n.tr("Your workspace and settings stay here. If you keep Oni Helper, it can no longer use Ryoni models.")
+            wrapMode: Text.Wrap
+            elide: Text.ElideNone
+        }
+        Label {
+            width: parent.width
+            visible: root.removalError !== ""
+            text: root.removalError
+            ink: Lithic.jasper
             wrapMode: Text.Wrap
             elide: Text.ElideNone
         }

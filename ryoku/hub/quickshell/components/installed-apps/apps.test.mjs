@@ -185,8 +185,16 @@ test("Ryoni removal offers to remove Oni with the option checked", () => {
     const page = fs.readFileSync(new URL("../../pages/RyokuApps.qml", import.meta.url), "utf8");
     assert.match(page, /app\.id === "ryoni" && app\.inUse/);
     assert.match(page, /removeOni\.checked = true/);
-    assert.match(page, /if \(!removeOni\.checked\)[\s\S]*changeRyoku\("ryoni", "remove"\)/);
+    assert.match(page, /\|\| !removeOni\.checked\) \{[\s\S]*?changeRyoku\("ryoni", "remove"\)/);
     assert.match(page, /Remove Oni Helper too/);
+});
+
+test("a failed Oni removal still lets Ryoni go", () => {
+    const page = fs.readFileSync(new URL("../../pages/RyokuApps.qml", import.meta.url), "utf8");
+    assert.match(page, /root\.removalError = Guidance\.removalNote\(I18n\.tr\)/);
+    assert.doesNotMatch(page, /root\.removalError = err\.trim\(\)/, "the uninstaller's raw line must not reach the row");
+    assert.match(page, /Remove Ryoni anyway/);
+    assert.match(page, /if \(root\.removalError !== "" \|\| !removeOni\.checked\) \{[\s\S]*?changeRyoku\("ryoni", "remove"\)/);
 });
 
 test("Oni Helper stays visible as an optional account app", () => {

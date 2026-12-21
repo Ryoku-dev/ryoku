@@ -48,3 +48,13 @@ test('the selections row says how long answers stay', () => {
     assert.match(row.detail, /Answers stay in memory for two hours after their last use/);
 });
 
+// The uninstaller's own line is a tool message. The owner gets a sentence and the
+// one control that finishes the removal.
+test('a failed Oni removal is said in plain words with one way on', () => {
+    const note = guidance.removalNote(text => text);
+    assert.equal(typeof note, 'string');
+    assert.match(note, /Oni Helper was not removed/);
+    assert.match(note, /Remove Ryoni anyway/);
+    assert.doesNotMatch(note, /\//, "the note must not name a path");
+    assert.doesNotMatch(note, /Traceback|non-zero|\bCommand \['/, "the note must not carry tool output");
+});

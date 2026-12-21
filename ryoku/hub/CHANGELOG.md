@@ -6,6 +6,10 @@
   Quickshell "classic" window and its rail button are gone. If Electron cannot
   start or has no WebGL2, the Quickshell Studio opens the same section;
   `RYOKU_CARD_STUDIO=qml` or `ryoku-shell studio use qml` keeps it for good.
+- **A failed Oni removal no longer blocks Ryoni.** Settings showed the
+  uninstaller's raw line and stopped. It now says what may still be here and
+  offers **Remove Ryoni anyway**; the tool line goes to the log.
+
 - **Oni says when text actually leaves.** The **Show on browser selections** row
   promised nothing goes to the model until you ask. A pill action sends the
   selection on the click, so the row now reads

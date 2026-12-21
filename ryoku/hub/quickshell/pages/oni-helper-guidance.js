@@ -28,6 +28,12 @@ function browserStep(browser, state, tr) {
         : tr("Turn on Developer mode, choose Load unpacked and select the copied folder.");
 }
 
+// The uninstaller's own line names files and Python. The owner gets what failed
+// and the one control that finishes it; the tool line goes to the log.
+function removalNote(tr) {
+    return tr("Oni Helper was not removed, so its shortcut and browser connections may still be here. Press Remove Ryoni anyway to continue.");
+}
+
 function modelName(prefs, tr) {
     if (!prefs.configured)
         return tr("Choose a model in Ryoni.");
