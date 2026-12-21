@@ -30,7 +30,7 @@ renderer. It prints `{out, size, webgl, renderer, info}` and never joins the she
 **Shared machines.** The built `ryoku-hub`, the run slots and the parity output live in
 `$XDG_CACHE_HOME/ryoku-card-studio-dev` (default `~/.cache`), made 0700 and refused if another user owns it.
 A run waits for a free display only when `CARD_STUDIO_GATE` names an absolute path to a program that
-exits 0 when it may go; this PC's agents set it to `/var/tmp/sandbox-gate.sh`. Unset, nothing waits.
+exits 0 when it may go, such as the gate script a shared machine keeps for its agents. Unset, nothing waits.
 
 **Journeys.** `npm run test:ui` needs weston, Quickshell (`qs`) and the installed Hub QML and Lithic, so it
 runs on a Ryoku desktop and not in CI, which runs `check`, `test`, `build` and the launch and deployment tests.

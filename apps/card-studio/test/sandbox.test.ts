@@ -185,8 +185,11 @@ test("the shared cache lives under the XDG cache dir, private to its owner", asy
   assert.equal(statSync(dir).mode & 0o777, 0o700);
 });
 
-test("no tracked script names a path in /var/tmp", () => {
-  for (const file of ["scripts/sandbox.mjs", "scripts/parity.mjs"]) {
+test("no tracked script, README or doc names a path in /var/tmp", () => {
+  const notes = readdirSync(app, { recursive: true, encoding: "utf8" })
+    .filter(file => file.endsWith(".md") && !/(^|\/)(node_modules|dist[^/]*)\//.test(file));
+  assert.ok(notes.includes("README.md"));
+  for (const file of ["scripts/sandbox.mjs", "scripts/parity.mjs", ...notes]) {
     assert.doesNotMatch(readFileSync(join(app, file), "utf8"), /\/var\/tmp/, file);
   }
 });
