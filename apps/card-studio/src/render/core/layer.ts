@@ -83,6 +83,20 @@ function raster(old: Raster | undefined, key: string, w: number, h: number, pad:
   return { key, canvas, texture, rect };
 }
 
+// Pen.scaled rewrites every number of a path and the key below glues it to the rest: a still path
+// at a size does both once, not at every frame (56 path layers were 6 % of a core at 165 Hz)
+const scaledPaths = new Map<string, string>();
+function scaledPath(path: string, w: number, h: number): string {
+  const key = `${w}x${h} ${path}`;
+  let data = scaledPaths.get(key);
+  if (data === undefined) {
+    if (scaledPaths.size >= 512) scaledPaths.clear();
+    scaledPaths.set(key, data = Pen.scaled(path, w, h));
+  }
+  return data;
+}
+const pathKeys = new WeakMap<Kept, { data: string; lineWidth: number; size: string; key: string }>();
+
 /** The layer's body (LayerItem's `body` Item), or null when it draws nothing. */
 function body(f: Frame, layer: Layer, motion: Motion.Offset, pose: Pose, pad: number, lineWidth: number, kept: Kept): Raster | null {
   const { w, h } = pose;
@@ -138,9 +152,13 @@ function body(f: Frame, layer: Layer, motion: Motion.Offset, pose: Pose, pad: nu
     case "path": {
       // MorphContours: the points matched once per pair of paths, the frame drawn per moment
       const match = layer.pathTo && motion.morph !== undefined ? morphMatch(layer.path ?? "", layer.pathTo) : null;
-      const data = match ? Morph.frame(match, motion.morph || 0, w, h) : Pen.scaled(layer.path ?? "", w, h);
+      const data = match ? Morph.frame(match, motion.morph || 0, w, h) : scaledPath(layer.path ?? "", w, h);
       if (!data) return null;
-      return draw(`path ${data} ${lineWidth} ${size}`, c => drawPath(c, data, lineWidth));
+      // the same string again, so the raster's key check is a pointer compare
+      let known = pathKeys.get(kept);
+      if (known?.data !== data || known.lineWidth !== lineWidth || known.size !== size)
+        pathKeys.set(kept, known = { data, lineWidth, size, key: `path ${data} ${lineWidth} ${size}` });
+      return draw(known.key, c => drawPath(c, data, lineWidth));
     }
     default: // qml: the reader's own QML runs on this machine only; the card badges it
       return null;
