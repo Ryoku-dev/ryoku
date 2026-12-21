@@ -1,13 +1,14 @@
 import assert from "node:assert/strict";
-import { execFileSync, spawn } from "node:child_process";
-import { copyFileSync, mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
+import { execFileSync, spawn, spawnSync } from "node:child_process";
+import { copyFileSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { once } from "node:events";
 import test from "node:test";
 
 test("the launcher resolves symlinks and prefers the bundled Electron", (t) => {
-  const root = mkdtempSync(join(tmpdir(), "card studio "));
+  // GNU env reads any word holding '=' as an assignment, so the bundle path holds one
+  const root = mkdtempSync(join(tmpdir(), "card studio a=b "));
   t.after(() => rmSync(root, { recursive: true, force: true }));
   const launcher = join(root, "bin/ryoku-card-studio");
   const link = join(root, "launch");
@@ -19,11 +20,13 @@ test("the launcher resolves symlinks and prefers the bundled Electron", (t) => {
     mkdirSync(join(root, dir), { recursive: true });
     const electron = join(root, dir, "electron");
     writeFileSync(electron, '#!/bin/sh\n[ -z "$ELECTRON_RUN_AS_NODE$__QUICKSHELL_CRASH_INFO_FD" ] || exit 1\nprintf "%s\\n" "$0" "$@"\n', { mode: 0o755 });
-    const out = execFileSync(link, args, {
-      encoding: "utf8",
-      env: { ...process.env, RYOKU_STUDIO_QML: "", ELECTRON_RUN_AS_NODE: "1", __QUICKSHELL_CRASH_INFO_FD: "9" },
-    });
-    assert.deepEqual(out.split("\n"), [electron, root, ...args, ""]);
+    for (const argv of [args, []]) {
+      const out = execFileSync(link, argv, {
+        encoding: "utf8",
+        env: { ...process.env, RYOKU_STUDIO_QML: "", ELECTRON_RUN_AS_NODE: "1", __QUICKSHELL_CRASH_INFO_FD: "9" },
+      });
+      assert.deepEqual(out.split("\n"), [electron, root, ...argv, ""]);
+    }
   }
 });
 
@@ -36,7 +39,7 @@ function fixture(t, script) {
   copyFileSync(new URL("../bin/ryoku-card-studio", import.meta.url), launcher);
   writeFileSync(join(root, "electron/electron"), "#!/bin/sh\n" + script, { mode: 0o755 });
   writeFileSync(join(root, "bin/qs"), `#!/bin/sh
-[ -z "$ELECTRON_RUN_AS_NODE$RYOKU_STUDIO_CLASSIC" ] || exit 2
+[ -z "$ELECTRON_RUN_AS_NODE$RYOKU_STUDIO_CLASSIC$RYOKU_STUDIO_QML$RYOKU_STUDIO_LOCK" ] || exit 2
 printf '%s\\n' "$@" "$RYOKU_STUDIO_START" "$QT_SCREEN_SCALE_FACTORS"
 `, { mode: 0o755 });
   const env = {
@@ -72,6 +75,27 @@ while :; do sleep 0.02; done
     assert.deepEqual(await exited, [19, null]);
   });
 }
+
+test("a failed job answers alone: no QML window, and Electron never sees the fallback", (t) => {
+  for (const job of [["--job", '{"kind":"bake"}'], ['--job={"kind":"bake"}']]) {
+    const { launcher, env } = fixture(t, `[ -z "$RYOKU_STUDIO_QML$RYOKU_STUDIO_LOCK" ] || exit 3
+echo '{"error":"no job"}'
+exit 1
+`);
+    const run = spawnSync(launcher, job, { encoding: "utf8", env: { ...env, RYOKU_STUDIO_LOCK: join(env.HOME, "lock") } });
+    assert.deepEqual([run.status, run.stdout], [1, '{"error":"no job"}\n']);
+  }
+});
+
+test("fallbacks under the launcher's lock start one QML Studio", { timeout: 10000 }, async (t) => {
+  const { launcher, env } = fixture(t, "exit 1\n");
+  writeFileSync(join(env.HOME, "bin/qs"), '#!/bin/sh\necho "$$" >> "$HOME/qs.log"\nsleep 2\n', { mode: 0o755 });
+  const lock = { ...env, RYOKU_STUDIO_LOCK: join(env.HOME, "ryoku-card-studio.lock") };
+  const runs = [0, 1].map(() => spawn(launcher, { env: lock, stdio: "ignore" }));
+  const codes = await Promise.all(runs.map(async (run) => (await once(run, "exit"))[0]));
+  assert.deepEqual(codes.sort(), [0, 75]);
+  assert.equal(readFileSync(join(env.HOME, "qs.log"), "utf8").trim().split("\n").length, 1);
+});
 
 test("a later crash returns the Electron status", (t) => {
   const { launcher, env } = fixture(t, "sleep 10.1\nexit 17\n");

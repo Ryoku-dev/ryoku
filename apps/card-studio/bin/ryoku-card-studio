@@ -1,17 +1,22 @@
 #!/usr/bin/env bash
 set -uo pipefail
 root="$(dirname "$(dirname "$(realpath -- "$0")")")"
-unset RYOKU_STUDIO_CLASSIC ELECTRON_RUN_AS_NODE __QUICKSHELL_CRASH_INFO_FD __QUICKSHELL_CRASH_DUMP_PID __QUICKSHELL_CRASH_SIGNAL
+# The fallback and its lock stay here: Electron's children never inherit
+# them, and a headless --job never opens a window.
+qml=${RYOKU_STUDIO_QML:-} lock=${RYOKU_STUDIO_LOCK:-}
+for arg; do case $arg in --job | --job=*) qml= ;; esac; done
+unset RYOKU_STUDIO_QML RYOKU_STUDIO_LOCK RYOKU_STUDIO_CLASSIC ELECTRON_RUN_AS_NODE __QUICKSHELL_CRASH_INFO_FD __QUICKSHELL_CRASH_DUMP_PID __QUICKSHELL_CRASH_SIGNAL
 electron="$root/electron/electron"
 if [[ ! -x $electron ]]; then
   electron="$root/node_modules/electron/dist/electron"
 fi
 
 # Keep the launcher's flock through a fallback. Bash otherwise makes
-# asynchronous children ignore INT, including the one we forward.
+# asynchronous children ignore INT, including the one we forward. env reads
+# a path holding '=' as an assignment, so bash runs Electron.
 started=$SECONDS
 stopping=
-env --default-signal=INT "$electron" "$root" "$@" &
+env --default-signal=INT "$BASH" -c 'exec "$@"' _ "$electron" "$root" "$@" &
 pid=$!
 # shellcheck disable=SC2329
 forward() {
@@ -28,8 +33,10 @@ while :; do
   status=$?
   [[ -n $interrupted ]] || break
 done
-if [[ -z $stopping && -n ${RYOKU_STUDIO_QML:-} ]] && command -v qs >/dev/null &&
+if [[ -z $stopping && -n $qml ]] && command -v qs >/dev/null &&
    (( status == 78 || (status != 0 && SECONDS - started < 10) )); then
-  exec qs -p "$RYOKU_STUDIO_QML"
+  # Opened without the daemon's flock, two quick opens share this lock
+  [[ -z $lock ]] || exec flock -n -E 75 -o "$lock" qs -p "$qml"
+  exec qs -p "$qml"
 fi
 exit "$status"
