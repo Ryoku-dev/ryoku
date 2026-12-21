@@ -1,29 +1,134 @@
-// src/render/core/types.ts (owned by renderer core; others import, never edit)
-import type { CardScene } from "../../shared/project.ts";
+// The contracts between the renderer areas (notes/card-studio-electron/contracts.ts, WP0b). Areas
+// import these types; only the integrator changes them (ask in your report). A scene or pass
+// receives numbers, colours and textures: never paths or code from a card (studioscene.go:15-16).
+// The project store's contract is in src/shared/store.ts.
+import type * as THREE from "three";
+import type { CardProfile } from "../../shared/api/card.ts"; // owned by the card area (WP3)
+import type { CardScene, PlaneName, Project } from "../../shared/project.ts";
+
+export type { PlaneName };
+export type Style = "lithic" | "material" | "adwaita" | "fluent";
+export interface Rect { x: number; y: number; width: number; height: number }
 
 export interface RenderContext {
-  renderer: import("three").WebGLRenderer;   // shared, one per window
+  renderer: THREE.WebGLRenderer;   // one per window, shared by every card view; autoClear is off
   dpr: number;
   reducedMotion: boolean;
-  assetUrl(name: string): string;            // studio:// URL for a project asset
-  libraryUrl(id: string): string;            // studio:// URL for a library SVG
-  appUrl(path: string): string;              // studio:// URL for shipped files (posters, fonts)
+  style: Style;                    // card corners: Lithic cuts at 45 degrees, the others round (Lithic.qml:125-137)
+  dark: boolean;
+  colors: Record<string, string>;  // Lithic tokens the card reads (fg, fg2, sel, gold, jasper, jade, lapis, ground, ...) as CSS colours
+  assetUrl(projectId: string, name: string): string;   // studio://project/<id>/asset/<16hex>.<ext>
+  libraryUrl(id: string): string;  // studio://library/<set>/<name>.svg
+  appUrl(path: string): string;    // studio://app/..., studio://templates/..., studio://posters/...
+  invalidate(): void;              // ask for one more frame; async loads call it when they land
 }
-export interface SceneInput { yaw: number; pitch: number; zoom: number; pointer: { x: number; y: number; down: boolean } | null; taps: number; }
+
+// ---- scenes: src/render/scenes/<preset>/index.ts default-exports a SceneModule ----
+
+/** What SceneView (src/render/scenes/view.ts, a port of scenes/SceneView.qml) hands a scene each frame. */
+export interface SceneState {
+  seconds: number;                  // 0 under reduced motion, else the scene clock in 0..6
+  phase: number;                    // seconds * PI / 3, one cycle per 6 s
+  yaw: number;                      // settings.yaw + pan + opening * 32 (dragon: no opening)
+  pitch: number;                    // settings.pitch + lift + opening * 10 (dragon: no opening)
+  zoom: number;                     // dragon 1, else (settings.zoom || 1) * pinch
+  opening: number;                  // reveal, 1 to 0 over 1800 ms OutCubic
+  ripple: number;                   // tap wave, 1 to 0 over 1700 ms
+  touch: { x: number; y: number };  // last tap, 0..1 of the view
+  ground: { x: number; y: number }; // hitGround() of the last tap (pond, city, aurora)
+  grabbed: number;                  // garden: branch under the press, else -1
+  bend: number;                     // garden: live bend, -37..37
+  releaseBend: number;              // garden: bend handed back on release
+  night: boolean;
+  wind: number;                     // settings.wind || 0
+  amount: number;                   // settings.amount ?? 0.8
+  reducedMotion: boolean;
+}
 export interface SceneInstance {
-  ready: Promise<void>;
-  resize(width: number, height: number): void;          // target pixels
-  render(seconds: number, input: SceneInput): import("three").Texture; // texture to composite
+  ready: Promise<void>;                          // resolves once a complete frame can be drawn
+  update(settings: CardScene): void;             // settings changed; rebuild only what they change
+  resize(width: number, height: number): void;   // pixels of the scene view
+  render(state: SceneState): THREE.Texture;      // premultiplied, at the size given to resize
+  hitGround?(x: number, y: number): { x: number; y: number }; // view pixels to the ground (World.hitGround)
+  branchAt?(x: number, y: number): number;       // garden only: branch under a view pixel, or -1
   dispose(): void;
 }
 export interface SceneModule {
-  preset: string;                                         // card.scene.preset value
-  interactive: boolean;                                   // takes drag, wheel, taps
+  preset: string;                                // card.scene.preset
   create(ctx: RenderContext, settings: CardScene): SceneInstance;
 }
-export interface PassModule {                              // effects, finishes, filters, moods, lens
-  id: string;
-  create(ctx: RenderContext): { render(input: import("three").Texture, seconds: number, params: Record<string, unknown>, out: import("three").WebGLRenderTarget | null): void; dispose(): void };
+
+// ---- passes: src/render/fx/<id>/index.ts default-exports a PassModule ----
+
+/**
+ * One Qt ShaderEffect ported to WebGL2. `params` holds the QML item's custom properties under
+ * the names and units its .frag declares: colours as CSS strings, vector2d as [x, y], samplers as
+ * THREE.Texture. `size` stays in the item's units (card design units), as the QML binds it.
+ * Reserved keys:
+ *   rect     [x, y, w, h] in `out` pixels where the item sits (default: all of `out`)
+ *   opacity  qt_Opacity, the item's opacity, such as an effect's strength (default 1)
+ *   blend    "over" draws premultiplied source-over onto `out` (default); "replace" overwrites
+ * `input` binds the shader's `source` sampler, null when it has none. Output is premultiplied.
+ * `out` null draws to the canvas.
+ */
+export interface PassModule {
+  id: string; // the shader's name: foil, sweep, diamond, design-atmosphere, design-art, scene, sticker, plate, rim, light, scene-depth
+  create(ctx: RenderContext): {
+    render(input: THREE.Texture | null, params: Record<string, unknown>, out: THREE.WebGLRenderTarget | null): void;
+    dispose(): void;
+  };
 }
-// src/render/scenes/<preset>/index.ts: export default satisfies SceneModule
-// src/render/fx/<id>/index.ts:        export default satisfies PassModule
+
+// ---- planes: layers to textures (core, a port of PlaneView.qml and LayerItem.qml) ----
+
+export interface PlaneRenderer {
+  /** Plane `name` at `seconds`, `width` x `height` pixels: the bake size when baking, else the
+   *  pixels on screen capped at the still bake size. Null when the plane has no visible layers.
+   *  The texture stays valid until the next call for the same plane. */
+  plane(project: Project, projectId: string, name: PlaneName, seconds: number, width: number, height: number): THREE.Texture | null;
+  ready(): boolean;   // every picture, font and library piece the last calls needed has loaded
+  dispose(): void;
+}
+
+// ---- the card (a port of TradingCard.qml for a Studio design) ----
+
+export interface CardState {
+  project: Project;
+  projectId: string;
+  profile: CardProfile | null;      // classic face data; null draws neutral placeholders
+  seconds: number;                  // the Studio timeline in 0..loop; scenes run at seconds * 6 / loop
+  playing: boolean;
+  scene: SceneState | null;         // from the host's SceneView; null when no world is shown
+  tilt: { x: number; y: number };   // foil and parallax shift, -1..1
+  turn: number;                     // flip: 0 front, 1 back
+  entrance: number;                 // entrance scale, 1 at rest
+  capturing: boolean;               // a bake or share frame: deterministic, no random seeds
+  editingPin: boolean;
+  previewPin: boolean;
+}
+export interface CardRenderer {
+  render(state: CardState, out: THREE.WebGLRenderTarget | null): void; // the whole card at out's size
+  renderWorld(state: CardState, out: THREE.WebGLRenderTarget): boolean; // the bake's "world" step (TradingCard.reviewBackdrop); false when no world
+  planeRect(state: CardState, name: PlaneName, aspect: number, depth: number): Rect; // TradingCard.livePlaneRect, card units
+  planeBox(state: CardState, name: PlaneName): Rect;                                   // TradingCard.livePlaneBox, card units
+  ready(): boolean;
+  dispose(): void;
+}
+export interface CardModule {
+  create(ctx: RenderContext, planes: PlaneRenderer): CardRenderer;
+}
+
+// ---- the React view every surface uses (core: src/render/core/canvas.tsx) ----
+
+export interface CardCanvasProps {
+  project: Project;
+  projectId: string;
+  seconds?: number;                 // a fixed time; omitted, the shared clock runs while playing
+  playing?: boolean;
+  interactive?: boolean;            // the pointer drives the scene and the tilt (never under reduced motion or a drag, R9)
+  turn?: number;
+  focusPlane?: PlaneName | null;    // one plane alone over the plate, at the plane's aspect (editor)
+  view?: { zoom: number; x: number; y: number } | null; // CSS px per card unit and the card point at the top left; null fits
+  onReady?(): void;
+  className?: string;
+}
