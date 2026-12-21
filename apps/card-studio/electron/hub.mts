@@ -28,9 +28,11 @@ export interface RunOptions {
 const DEFAULT_TIMEOUT = 20_000;
 // Above Go's own deadlines (design.md R4), so Go always reports first: render draws for up to 6 min,
 // pack draws 6 min then encodes 5, bake and depth encode or run a model for 5, paste fetches a
-// link for 20 s, import decodes a picture for up to 3 min (mediaDeadline).
+// link for 20 s, import decodes a picture for up to 3 min (mediaDeadline). export-project has no
+// deadline of its own: it gets the 120 s the QML Studio waited for an editable copy.
 export const TIMEOUTS: Record<string, number> = {
   render: 390_000, pack: 690_000, bake: 315_000, depth: 315_000, paste: 40_000, import: 195_000, "import-project": 195_000,
+  "export-project": 120_000,
 };
 const TEXT = new Set(["help", "guide"]);
 const STDIN_LIMIT: Record<string, number> = { paste: 4 << 20 };

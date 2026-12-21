@@ -69,5 +69,7 @@ test("a file written and nothing printed is how profile card succeeds", async ()
 test("deadlines sit above Go's own", () => {
   assert.deepEqual(TIMEOUTS, {
     render: 390_000, pack: 690_000, bake: 315_000, depth: 315_000, paste: 40_000, import: 195_000, "import-project": 195_000,
+    // Save editable copy: the QML Studio gave it 120 s, the runner's default is 20 s
+    "export-project": 120_000,
   });
 });
