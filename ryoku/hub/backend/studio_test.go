@@ -632,10 +632,11 @@ func TestStudioRecoverSkipsFilesItCannotCopy(t *testing.T) {
 	if err := os.MkdirAll(filepath.Join(dir, "qml"), 0700); err != nil {
 		t.Fatal(err)
 	}
-	for _, name := range []string{filepath.Join("assets", heavy), filepath.Join("qml", "clip.mp4")} {
+	// a music clip has its own, smaller bound
+	for name, size := range map[string]int64{filepath.Join("assets", heavy): maxPictureBytes + 1, filepath.Join("qml", "clip.mp4"): maxPictureBytes + 1, "music.opus": maxMusicBytes + 1} {
 		f, err := os.Create(filepath.Join(dir, name))
 		if err == nil {
-			err = f.Truncate(maxPictureBytes + 1)
+			err = f.Truncate(size)
 			f.Close()
 		}
 		if err != nil {
@@ -658,14 +659,14 @@ func TestStudioRecoverSkipsFilesItCannotCopy(t *testing.T) {
 		t.Fatal(err)
 	}
 	copy := answer.(studioRecovery)
-	if want := []string{"clip.mp4", heavy, layers[1].ID}; !reflect.DeepEqual(copy.Dropped, want) {
+	if want := []string{"clip.mp4", heavy, layers[1].ID, "music.opus"}; !reflect.DeepEqual(copy.Dropped, want) {
 		t.Fatalf("dropped %v, want %v", copy.Dropped, want)
 	}
 	p, _, err := studioLoad(copy.ID)
 	if err != nil || len(p.Layers) != 1 || p.Layers[0].Src != kept || len(p.Assets) != 1 {
 		t.Fatalf("recovered draft: %+v, %v", p, err)
 	}
-	for name, want := range map[string]bool{filepath.Join("assets", kept): true, filepath.Join("assets", heavy): false, filepath.Join("qml", "clip.mp4"): false} {
+	for name, want := range map[string]bool{filepath.Join("assets", kept): true, filepath.Join("assets", heavy): false, filepath.Join("qml", "clip.mp4"): false, "music.opus": false} {
 		if studioRegular(filepath.Join(copy.Dir, name)) != want {
 			t.Errorf("%s copied: %v", name, !want)
 		}

@@ -792,14 +792,15 @@ func studioDuplicate(id string) (string, error) {
 // studioCopyFiles copies a project's files. With lost, a file that cannot be
 // copied is named there and left out, so a recovered draft keeps the rest.
 func studioCopyFiles(dir, tmp string, lost func(name string)) error {
-	keep := func(src, dst string) error {
-		err := studioCopy(src, dst, maxPictureBytes)
+	keepUpTo := func(src, dst string, limit int64) error {
+		err := studioCopy(src, dst, limit)
 		if err != nil && lost != nil {
 			lost(filepath.Base(src))
 			return os.RemoveAll(dst)
 		}
 		return err
 	}
+	keep := func(src, dst string) error { return keepUpTo(src, dst, maxPictureBytes) }
 	entries, err := os.ReadDir(filepath.Join(dir, "assets"))
 	if err != nil && !os.IsNotExist(err) {
 		return err
@@ -812,8 +813,8 @@ func studioCopyFiles(dir, tmp string, lost func(name string)) error {
 			return err
 		}
 	}
-	if studioRegular(filepath.Join(dir, "music.opus")) {
-		if err = studioCopy(filepath.Join(dir, "music.opus"), filepath.Join(tmp, "music.opus"), maxMusicBytes); err != nil {
+	if music := filepath.Join(dir, "music.opus"); studioRegular(music) {
+		if err = keepUpTo(music, filepath.Join(tmp, "music.opus"), maxMusicBytes); err != nil {
 			return err
 		}
 	}
