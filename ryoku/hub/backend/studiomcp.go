@@ -644,8 +644,15 @@ func (s studioMCP) edit(args map[string]any) ([]map[string]any, error) {
 	for _, item := range lib.Items {
 		b.known[item.ID] = true
 	}
+	// the parts that follow another layer, which let go of it when it moves plane or goes
+	parts := []string{}
 	// one studioEditProject is one lock, one write and one Undo step in an open Studio
 	p, err := studioEditProject(s.id(args), dry, func(doc map[string]any, _ string) error {
+		for _, l := range doc["layers"].([]any) {
+			if l := l.(map[string]any); l["parentPart"] != nil {
+				parts = append(parts, fmt.Sprint(l["id"]))
+			}
+		}
 		for i, op := range ops {
 			if err := b.apply(doc, op); err != nil {
 				return fmt.Errorf("operation %d (%s): %w", i+1, op.Op, err)
@@ -659,6 +666,11 @@ func (s studioMCP) edit(args map[string]any) ([]map[string]any, error) {
 	doc, err := studioDoc(p)
 	if err != nil {
 		return nil, err
+	}
+	for _, id := range parts {
+		if l, ok := studioStep(doc["layers"], id); ok && l.(map[string]any)["parentPart"] == nil && !slices.Contains(b.layers, id) {
+			b.layers = append(b.layers, id)
+		}
 	}
 	values, layers := map[string]any{}, map[string]any{}
 	for _, path := range b.paths {
@@ -709,13 +721,18 @@ func (b *studioBatch) apply(doc map[string]any, op studioOp) error {
 		return b.set(doc, op.Fields)
 	case op.Op == "unset" && !s.private:
 		id, key, err := b.target(doc, op.Path)
-		if err != nil {
+		switch {
+		case err != nil:
 			return err
+		case id != "" && key == "":
+			op.Path = "layers." + id
+			b.removed = append(b.removed, id)
+		case id != "":
+			op.Path = "layers." + id + "." + key
+			fallthrough
+		default:
+			b.paths = append(b.paths, op.Path)
 		}
-		if id != "" {
-			op.Path = strings.TrimSuffix("layers."+id+"."+key, ".")
-		}
-		b.paths = append(b.paths, op.Path)
 		return studioUnset(doc, op.Path)
 	case op.Op == "effects":
 		return b.effects(doc, op.Items)
@@ -766,7 +783,7 @@ func (b *studioBatch) set(doc map[string]any, fields map[string]any) error {
 		return errors.New("set needs fields")
 	}
 	if preset, _ := fields["card.scene.preset"].(string); preset != "" {
-		studioFreeCanvas(doc)
+		b.paths = append(b.paths, studioFreeCanvas(doc)...)
 	}
 	for _, path := range slices.Sorted(maps.Keys(fields)) {
 		if b.s.private && !b.s.settings[path] {
@@ -826,9 +843,15 @@ func (b *studioBatch) plain(key string, v any) error {
 }
 
 // studioFreeCanvas is what the window does when a scene preset is set: the card turns into a
-// free canvas, and a scene that had no preset starts from the window's values
-func studioFreeCanvas(doc map[string]any) {
-	card := doc["card"].(map[string]any)
+// free canvas, and a scene that had no preset starts from the window's values. It answers the
+// paths it changed; without a scene the preset's own put names what is missing
+func studioFreeCanvas(doc map[string]any) []string {
+	card, _ := doc["card"].(map[string]any)
+	scene, _ := card["scene"].(map[string]any)
+	if scene == nil {
+		return nil
+	}
+	changed := []string{}
 	sticker, _ := card["sticker"].(map[string]any)
 	if sticker["enabled"] != true {
 		if finish, _ := sticker["finish"].(string); finish != "" {
@@ -836,10 +859,13 @@ func studioFreeCanvas(doc map[string]any) {
 		} else {
 			card["sticker"] = map[string]any{"finish": "orbit", "back": true, "x": 0.5, "y": 0.5, "enabled": true}
 		}
+		changed = append(changed, "card.sticker")
 	}
-	if scene, _ := card["scene"].(map[string]any); scene["preset"] == nil || scene["preset"] == "" {
+	if scene["preset"] == nil || scene["preset"] == "" {
 		maps.Copy(scene, map[string]any{"zoom": 1.0, "amount": 0.8, "strength": 0.58, "grain": 0.3})
+		changed = append(changed, "card.scene.zoom", "card.scene.amount", "card.scene.strength", "card.scene.grain")
 	}
+	return changed
 }
 
 func (b *studioBatch) effects(doc map[string]any, items []map[string]any) error {
@@ -848,6 +874,10 @@ func (b *studioBatch) effects(doc map[string]any, items []map[string]any) error 
 	}
 	if len(items) > 6 {
 		return errors.New("a card can have at most 6 effects")
+	}
+	card, _ := doc["card"].(map[string]any)
+	if card == nil {
+		return studioNoSetting("card.effects", doc)
 	}
 	accent, _ := studioValue(doc, "color", "accent")
 	list := []any{}
@@ -874,7 +904,7 @@ func (b *studioBatch) effects(doc map[string]any, items []map[string]any) error 
 		}
 		list = append(list, effect)
 	}
-	doc["card"].(map[string]any)["effects"] = list
+	card["effects"] = list
 	b.paths = append(b.paths, "card.effects")
 	return nil
 }
@@ -951,11 +981,21 @@ func (b *studioBatch) layer(doc map[string]any, name string) (string, error) {
 	return id, nil
 }
 
-// fields sets a layer's settings as `studio update` does
+// fields sets a layer's settings as `studio update` does. A library layer's new source is an
+// item of its own kind, as an add's is
 func (b *studioBatch) fields(doc map[string]any, id string, fields map[string]any) error {
 	pairs, err := b.pairs(fields)
 	if err != nil {
 		return err
+	}
+	if src, ok := fields["src"]; ok {
+		l, _ := studioStep(doc["layers"], id)
+		if kind, _ := l.(map[string]any)["kind"].(string); kind == "shape" || kind == "icon" {
+			name, _ := src.(string)
+			if err := b.library(name, kind); err != nil {
+				return fmt.Errorf("src: %w", err)
+			}
+		}
 	}
 	return studioPairs(doc, id, pairs)
 }

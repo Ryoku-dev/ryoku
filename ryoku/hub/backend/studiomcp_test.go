@@ -354,6 +354,51 @@ func TestStudioMCPEditBatchWritesOnceAndAnswersStoredValues(t *testing.T) {
 	}
 }
 
+// what a batch changes on its own shows in the answer too: the Free canvas a scene preset turns on,
+// the parts a moved or removed parent lets go of, and a layer unset whole
+func TestStudioMCPEditAnswersWhatItChangedOnItsOwn(t *testing.T) {
+	studioCLIHome(t)
+	id, _, err := studioCreate("Rig", "", false)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var body, arm studioLayer
+	for _, l := range []*studioLayer{&body, &arm} {
+		if err := json.Unmarshal([]byte(studioSay(t, "add", id, "shape", "src=shape/circle")), l); err != nil {
+			t.Fatal(err)
+		}
+	}
+	studioSay(t, "update", id, arm.ID, "parentPart="+body.ID)
+	s := studioMCPSession(t, "--project", id)
+	var answer struct {
+		Values  map[string]any            `json:"values"`
+		Layers  map[string]map[string]any `json:"layers"`
+		Removed []string                  `json:"removed"`
+	}
+	text := s.tool("studio_edit", studioOps(
+		map[string]any{"op": "set", "fields": map[string]any{"card.scene.preset": "print"}},
+		map[string]any{"op": "edit", "id": body.ID, "fields": map[string]any{"plane": "art1"}},
+	))
+	if err := json.Unmarshal([]byte(text), &answer); err != nil {
+		t.Fatal(err, text)
+	}
+	sticker, _ := answer.Values["card.sticker"].(map[string]any)
+	if sticker["enabled"] != true || answer.Values["card.scene.zoom"] != 1.0 || answer.Values["card.scene.amount"] != 0.8 ||
+		answer.Values["card.scene.strength"] != 0.58 || answer.Values["card.scene.grain"] != 0.3 {
+		t.Fatalf("the Free canvas is not in the answer: %s", text)
+	}
+	if l, ok := answer.Layers[arm.ID]; !ok || l["parentPart"] != nil {
+		t.Fatalf("the released part is not in the answer: %s", text)
+	}
+	text = s.tool("studio_edit", studioOps(map[string]any{"op": "unset", "path": "layers." + arm.ID}))
+	if err := json.Unmarshal([]byte(text), &answer); err != nil {
+		t.Fatal(err, text)
+	}
+	if !slices.Equal(answer.Removed, []string{arm.ID}) || strings.Contains(text, `"layers.`+arm.ID+`"`) {
+		t.Fatalf("unset of a whole layer = %s", text)
+	}
+}
+
 func TestStudioMCPDryRunWritesNothing(t *testing.T) {
 	studioCLIHome(t)
 	id, dir, err := studioCreate("Dry", "", false)
@@ -444,6 +489,13 @@ func TestStudioMCPEditRefusals(t *testing.T) {
 		"an unknown operation": {[]map[string]any{{"op": "paint"}}, "unknown operation"},
 		"a misspelt field":     {[]map[string]any{{"op": "set", "feilds": map[string]any{"loop": 2}}}, "unknown field"},
 		"a layer by its place": {[]map[string]any{edit("0", map[string]any{"x": 0.2})}, `there is no setting "layers.0"`},
+		"an icon on a shape":   {[]map[string]any{edit(free, map[string]any{"src": "tabler/heart"})}, "src: tabler/heart is a library icon, not a shape"},
+		// a model's own JSON reached a nil map or a number here and the call answered a Go panic
+		"a preset without its scene": {[]map[string]any{{"op": "unset", "path": "card.scene"}, {"op": "set", "fields": map[string]any{"card.scene.preset": "print"}}},
+			`operation 2 (set): there is no setting "card.scene"`},
+		"a preset on no card": {[]map[string]any{{"op": "set", "fields": map[string]any{"card": 5}}, {"op": "set", "fields": map[string]any{"card.scene.preset": "print"}}},
+			`operation 2 (set): there is no setting "card.scene"`},
+		"effects on no card": {[]map[string]any{{"op": "unset", "path": "card"}, {"op": "effects", "items": []any{}}}, `operation 2 (effects): there is no setting "card.effects"`},
 	} {
 		text, refused := s.try("studio_edit", studioOps(c.ops...))
 		if !refused || !strings.Contains(text, c.want) {
