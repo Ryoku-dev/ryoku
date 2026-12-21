@@ -19,7 +19,6 @@ type cardfileReport struct {
 	OK       bool          `json:"ok"`
 	Manifest *cardManifest `json:"manifest"`
 	Checks   []cardCheck   `json:"checks"`
-	Changed  bool          `json:"-"`
 	Older    bool          `json:"-"`
 	zip      []byte
 	author   []byte
@@ -107,6 +106,12 @@ func cardfileZipRows(r *cardfileReport, zipb, pub []byte) {
 	if s.hasMan {
 		m := s.manifest
 		r.Manifest = &m
+		// The id is derived from the key, so nobody can sign a card that claims someone else's.
+		if m.CardID != cardIDText(pub) {
+			r.add("card-id", "Card id", "fail", "The card id does not belong to the key that signed this card.")
+		} else {
+			r.add("card-id", "Card id", "pass", "The card id belongs to the key that signed this card.")
+		}
 	}
 	local := cardfileQtVersion()
 	if len(s.imports) > 0 {
@@ -227,8 +232,8 @@ func cardfileAuthorRows(r *cardfileReport, m cardManifest, pub []byte) {
 	case !ok:
 		r.add("author-first", "First card from this author", "pass", "You have not added a card with this card id before.")
 	case prev.Key != key:
-		r.Changed = true
-		r.add("author-changed", "Different author than the card you have", "warn", fmt.Sprintf("A card you added before as %q with this card id was signed by another key. Add this one only if you know why.", prev.Name))
+		// Two keys can only share an id if someone ground one out to match.
+		r.add("author-changed", "Different author than the card you have", "fail", fmt.Sprintf("The card you added before as %q has this card id and another key. This one is a forgery.", prev.Name))
 	default:
 		r.add("author-same", "Known author", "pass", fmt.Sprintf("Same author as %q, added earlier.", prev.Name))
 		if m.Seq < prev.Seq {

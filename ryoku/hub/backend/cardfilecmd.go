@@ -10,12 +10,13 @@ import (
 	"io/fs"
 	"os"
 	"path/filepath"
+	"slices"
 	"sort"
 	"strings"
 	"time"
 )
 
-const cardfileUsage = "usage: ryoku-hub cardfile make <folder> <out.ryocard> | check <file> | accept [--replace-author] [--allow-older] <file>  (QR text on stdin for check and accept)"
+const cardfileUsage = "usage: ryoku-hub cardfile make <folder> <out.ryocard> | check <file> | accept [--allow-older] <file>  (QR text on stdin for check and accept)"
 
 // cardfileCommand runs ryoku-hub cardfile. The QR text always comes from stdin, never from argv.
 func cardfileCommand(args []string, stdin io.Reader, out io.Writer) error {
@@ -26,24 +27,21 @@ func cardfileCommand(args []string, stdin io.Reader, out io.Writer) error {
 	case args[0] == "make" && len(args) == 3:
 		return cardfileMake(args[1], args[2], out)
 	case args[0] == "check" && len(args) == 2:
-		return cardfileRead(stdin, func(qr string) error { return cardfileCheckOrAccept(false, args[1], qr, cardfileForce{}, out) })
+		return cardfileRead(stdin, func(qr string) error { return cardfileCheckOrAccept(false, args[1], qr, false, out) })
 	case args[0] == "accept":
-		var force cardfileForce
+		older := false
 		var files []string
 		for _, a := range args[1:] {
-			switch a {
-			case "--replace-author":
-				force.author = true
-			case "--allow-older":
-				force.older = true
-			default:
+			if a == "--allow-older" {
+				older = true
+			} else {
 				files = append(files, a)
 			}
 		}
 		if len(files) != 1 {
 			return errors.New(cardfileUsage)
 		}
-		return cardfileRead(stdin, func(qr string) error { return cardfileCheckOrAccept(true, files[0], qr, force, out) })
+		return cardfileRead(stdin, func(qr string) error { return cardfileCheckOrAccept(true, files[0], qr, older, out) })
 	}
 	return errors.New(cardfileUsage)
 }
@@ -55,9 +53,6 @@ func cardfileRead(stdin io.Reader, run func(qr string) error) error {
 	}
 	return run(string(qr))
 }
-
-// cardfileForce lets the owner knowingly replace a pinned author or install an older card.
-type cardfileForce struct{ author, older bool }
 
 func cardfilePrint(out io.Writer, v any) error {
 	return json.NewEncoder(out).Encode(v)
@@ -75,7 +70,7 @@ func cardfileLoad(path, qr string) (cardfileReport, []byte) {
 	return cardfileInspect(sealed, qr), sealed
 }
 
-func cardfileCheckOrAccept(accept bool, path, qr string, force cardfileForce, out io.Writer) error {
+func cardfileCheckOrAccept(accept bool, path, qr string, allowOlder bool, out io.Writer) error {
 	r, sealed := cardfileLoad(path, qr)
 	if !accept {
 		return cardfilePrint(out, r)
@@ -85,11 +80,7 @@ func cardfileCheckOrAccept(accept bool, path, qr string, force cardfileForce, ou
 		cardfilePrint(out, reply)
 		return errors.New("the card did not pass its checks and was not added")
 	}
-	if r.Changed && !force.author {
-		cardfilePrint(out, reply)
-		return errors.New("another key signed a card with this card id before; add --replace-author to replace it")
-	}
-	if r.Older && !force.older {
+	if r.Older && !allowOlder {
 		cardfilePrint(out, reply)
 		return errors.New("you already have a newer version of this card; add --allow-older to replace it")
 	}
@@ -136,10 +127,10 @@ func cardfileFolderZip(dir string, m cardManifest) ([]byte, error) {
 		return nil, e
 	}
 	sort.Strings(names)
-	if !slicesHas(names, m.Entry) {
+	if !slices.Contains(names, m.Entry) {
 		return nil, fmt.Errorf("the folder has no %s", m.Entry)
 	}
-	if slicesHas(names, "manifest.json") {
+	if slices.Contains(names, "manifest.json") {
 		return nil, errors.New("the folder has its own manifest.json; make writes it")
 	}
 	manifest, e := json.Marshal(m)
@@ -173,15 +164,6 @@ func cardfileFolderZip(dir string, m cardManifest) ([]byte, error) {
 		return nil, e
 	}
 	return buf.Bytes(), nil
-}
-
-func slicesHas(list []string, s string) bool {
-	for _, x := range list {
-		if x == s {
-			return true
-		}
-	}
-	return false
 }
 
 // cardfileMake builds the card from a folder, signs and seals it, and runs the receiver's checks on the result.

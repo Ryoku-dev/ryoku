@@ -528,24 +528,26 @@ func TestCardfileAuthorPinning(t *testing.T) {
 	cardfileRecordAuthor(r5)
 	cfWantState(t, cardfileInspect(sealed, qr), "seq-older", "warn")
 
-	// The same cardId signed by another key.
+	// Someone else's card id under your own key.
 	b := cfNewAuthor()
 	zb := cfZip(t, cfFile{name: "manifest.json", body: cfManifest(a.id, 9, "Ember Card")}, cfFile{name: "Card.qml", body: cfQML})
-	sb, qb, e := cardfileSeal(zb, b.seed)
-	if e != nil {
+	sb, qb := cfSeal(t, b, zb)
+	rb := cardfileInspect(sb, qb)
+	cfWantState(t, rb, "card-id", "fail")
+	cfWantState(t, rb, "author-changed", "fail")
+	if rb.OK || cardfileRecordAuthor(rb) == nil {
+		t.Fatal("a card id claimed by another key was accepted")
+	}
+
+	// A ground-out id: it matches the key, but another key is pinned for it.
+	raw, _ := json.Marshal(map[string]cardfileAuthor{b.id: {Key: "someone-else", Name: "Pinned"}})
+	if e := os.WriteFile(cardfileAuthorsPath(), raw, 0600); e != nil {
 		t.Fatal(e)
 	}
-	rb := cardfileInspect(sb, qb)
-	if !rb.OK {
-		t.Fatal("changed author is a red row, not a block", rb.Checks)
-	}
-	cfWantState(t, rb, "author-changed", "warn")
-	if cfFind(rb, "author-first") != nil || cfFind(rb, "author-same") != nil {
-		t.Fatal("changed author also shown as known", rb.Checks)
-	}
-	if e := cardfileRecordAuthor(rb); e != nil || !rb.Changed {
-		t.Fatal("report must flag the changed author", e)
-	}
+	sg, qg := cfSeal(t, b, cfGood(t, b))
+	rg := cardfileInspect(sg, qg)
+	cfWantState(t, rg, "card-id", "pass")
+	cfWantState(t, rg, "author-changed", "fail")
 }
 
 func TestCardfileBadge(t *testing.T) {

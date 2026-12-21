@@ -215,14 +215,11 @@ func TestCardfileAcceptGuards(t *testing.T) {
 	fb := filepath.Join(t.TempDir(), "b.ryocard")
 	os.WriteFile(fb, sb, 0600)
 	if _, e := cfRun(t, qb, "accept", fb); e == nil {
-		t.Fatal("another author replaced a pinned card without a flag")
+		t.Fatal("another author replaced a pinned card")
 	}
 	known, _ := cardfileLoadAuthors()
 	if known[a.id].Key == base64.RawURLEncoding.EncodeToString(b.pub) {
 		t.Fatal("author re-pinned by a refused accept")
-	}
-	if _, e := cfRun(t, qb, "accept", "--replace-author", fb); e != nil {
-		t.Fatal(e)
 	}
 }
 
