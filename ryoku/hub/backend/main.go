@@ -138,6 +138,11 @@ func main() {
 			fmt.Fprintln(os.Stderr, "ryoku-hub:", err)
 			os.Exit(1)
 		}
+	case "cardfile":
+		if err := cardfileCommand(args[1:], os.Stdin, os.Stdout); err != nil {
+			fmt.Fprintln(os.Stderr, "ryoku-hub:", err)
+			os.Exit(1)
+		}
 	case "design":
 		if err := designCommand(args[1:]); err != nil {
 			fmt.Fprintln(os.Stderr, "ryoku-hub:", err)
@@ -234,6 +239,7 @@ func usage() {
 	fmt.Fprintln(os.Stderr, "  ryoku-hub config set <key> <value>")
 	fmt.Fprintln(os.Stderr, "  ryoku-hub account status|signin|poll|cancel|signout|website|link|unlink|submission")
 	fmt.Fprintln(os.Stderr, "  ryoku-hub badge status|activate|sync|issue|revoke|inspect|holder|list")
+	fmt.Fprintln(os.Stderr, "  ryoku-hub cardfile make|check|accept")
 	fmt.Fprintln(os.Stderr, "  ryoku-hub design check|pack|upload-pending|fetch|approve")
 	fmt.Fprintln(os.Stderr, "  ryoku-hub shell get|set|loaders <fish|bash|zsh>")
 	fmt.Fprintln(os.Stderr, "  ryoku-hub desktop get|defaults|cursors|icons|layouts")
