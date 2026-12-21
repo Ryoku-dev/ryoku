@@ -1,6 +1,7 @@
 // The desktop's look: the Lithic exporter built from docs/lithic/library/go reads the same
 // files Lithic.qml reads and prints {design, dark, reduceMotion, variables}.
 import { execFile } from "node:child_process";
+import { readFile } from "node:fs/promises";
 import { watch } from "node:fs";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -11,17 +12,30 @@ export interface Look {
   design: "lithic" | "material" | "adwaita" | "fluent";
   dark: boolean;
   reduceMotion: boolean;
+  motionScale: number; // shell.json theme.motion.scale, as Lithic.motionScale: 1 when absent or not above 0
   variables: Record<string, string>;
 }
 
 const exporter = fileURLToPath(new URL("../dist-native/lithic-desktop-json", import.meta.url));
 let current: Promise<Look | null> | undefined;
 
+/** Lithic.qml's `pace`: shell.json theme.motion.scale when it is a number above 0, else 1. */
+export async function readMotionScale(file = join(xdg.config(), "ryoku", "shell.json")): Promise<number> {
+  try {
+    const scale = JSON.parse(await readFile(file, "utf8"))?.theme?.motion?.scale;
+    return typeof scale === "number" && scale > 0 ? scale : 1;
+  } catch { return 1; }
+}
+
 // null when the exporter is missing or fails: the window then wears its own dark palette
 function read(): Promise<Look | null> {
   return new Promise(resolve => {
     execFile(exporter, [], { timeout: 3000 }, (error, stdout) => {
-      try { resolve(error ? null : JSON.parse(stdout)); } catch { resolve(null); }
+      if (error) return resolve(null);
+      try {
+        const parsed = JSON.parse(stdout) as Look;
+        void readMotionScale().then(motionScale => resolve({ ...parsed, motionScale }));
+      } catch { resolve(null); }
     });
   });
 }

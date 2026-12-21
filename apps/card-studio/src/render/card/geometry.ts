@@ -142,10 +142,11 @@ export function planeRect(state: CardState, name: PlaneName, aspect: number, dep
 }
 
 // TradingCard's arrival for a focused print, from .78 (a turn reveal) or 1.15
-// to 1 over 900 ms OutCubic. The host knows focus, so it drives CardState.entrance.
-export function entranceScale(settings: CardScene | null, ms: number): number {
+// to 1 over 900 ms OutCubic, times the look's motion scale. The host knows focus, so it drives
+// CardState.entrance.
+export function entranceScale(settings: CardScene | null, ms: number, motionScale = 1): number {
   if (!settings || settings.reveal === "none" || (settings.reveal !== "turn" && settings.preset !== "print")) return 1;
-  return 1 + (settings.reveal === "turn" ? -.22 : .15) * Math.max(0, 1 - ms / 900) ** 3;
+  return 1 + (settings.reveal === "turn" ? -.22 : .15) * Math.max(0, 1 - ms / (900 * motionScale)) ** 3;
 }
 
 // A sparkle's opacity: after a pause of .4 s per index it dims to .15 and comes
@@ -161,7 +162,7 @@ export function phase(seconds: number, loopMs: number): number {
   return loopMs >= 1000 && loopMs <= 6000 ? (seconds * 1000 % loopMs) / loopMs : 0;
 }
 
-export function flipProgress(ms: number) {
-  const t = Math.min(1, Math.max(0, ms / 390));
+export function flipProgress(ms: number, motionScale = 1) {
+  const t = Math.min(1, Math.max(0, ms / (390 * motionScale)));
   return t < .5 ? 4 * t ** 3 : 1 - 4 * (1 - t) ** 3;
 }

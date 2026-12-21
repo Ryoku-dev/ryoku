@@ -201,7 +201,7 @@ function fakePage(t: TestContext, broken = -1): Page {
 // a context whose renderer draws nothing: planes are laid out and loaded, never drawn
 const nothing = new Proxy({}, { get: () => () => undefined }) as unknown as THREE.WebGLRenderer;
 const context = (invalidate: () => void): RenderContext => ({
-  renderer: nothing, dpr: 1, reducedMotion: false, style: "lithic", dark: true, colors: {},
+  renderer: nothing, dpr: 1, reducedMotion: false, motionScale: 1, style: "lithic", dark: true, colors: {},
   assetUrl: (id, name) => `studio://project/${id}/asset/${name}`, libraryUrl: id => `studio://library/${id}.svg`,
   appUrl: path => `studio://app/${path}`, invalidate,
 });

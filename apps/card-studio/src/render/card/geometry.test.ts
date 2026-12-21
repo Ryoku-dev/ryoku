@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import type { Project } from "../../shared/project.ts";
+import type { CardScene, Project } from "../../shared/project.ts";
 import type { CardSource, CardState } from "../core/types.ts";
 import { art, card, corner, designOf, entranceScale, flipProgress, glimmer, markPaths, phase, pinBox, planeBox, planeRect, rect, sceneOf,
   stampBox, stickerOf, TYPE, worldOf, worldShown } from "./geometry.ts";
@@ -37,7 +37,7 @@ test("a moved pin clears the stamp, and the live emblem stays on its new centre"
 });
 
 test("a flip swaps halfway, an atlas wraps, and corner steps follow the desktop", () => {
-  assert.deepEqual([0, 97.5, 195, 292.5, 390].map(flipProgress), [0, .0625, .5, .9375, 1]);
+  assert.deepEqual([0, 97.5, 195, 292.5, 390].map(ms => flipProgress(ms)), [0, .0625, .5, .9375, 1]);
   assert.deepEqual([0, 1, 3.99, 4].map(t => Math.floor(phase(t, 4000) * 48)), [0, 12, 47, 0]);
   assert.deepEqual((["lithic", "material", "adwaita", "fluent"] as const).map(s => corner(s, 22, card)), [22, 28, 18, 8]);
 });
@@ -113,4 +113,12 @@ test("a received print turns a world only when its scene is not the flat print p
   assert.equal(worldOf(print({ preset: "print" })), false);
   assert.equal(worldOf(print(undefined)), false);
   assert.equal(worldOf({ kind: "classic" } as CardSource), false);
+});
+
+test("the look's motion scale stretches the flip and the entrance", () => {
+  assert.deepEqual([0, 195, 390, 780].map(ms => flipProgress(ms, 2)), [0, .0625, .5, 1]);
+  assert.equal(flipProgress(195), .5);
+  const turn = { reveal: "turn" } as CardScene;
+  assert.equal(entranceScale(turn, 900, 2) < entranceScale(turn, 900), true);
+  assert.equal(entranceScale(turn, 450, 1).toFixed(6), entranceScale(turn, 900, 2).toFixed(6));
 });

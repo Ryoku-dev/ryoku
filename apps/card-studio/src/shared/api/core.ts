@@ -8,6 +8,7 @@ export interface Look {
   design: "lithic" | "material" | "adwaita" | "fluent";
   dark: boolean;
   reduceMotion: boolean;
+  motionScale: number;
   variables: Record<string, string>;
 }
 export type FileKind = "picture" | "qml" | "project" | "cloud" | "png" | "gif" | "card" | "song" | "video";

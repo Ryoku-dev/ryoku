@@ -79,8 +79,8 @@ export function CardCanvas(props: CardCanvasProps) {
         entranceAt = performance.now();
         view.replay();
       }
-      const arriving = !ctx.reducedMotion && now - entranceAt < 900;
-      if (arriving) state.entrance = entranceScale(project?.card.scene ?? null, now - entranceAt);
+      const arriving = !ctx.reducedMotion && now - entranceAt < 900 * ctx.motionScale;
+      if (arriving) state.entrance = entranceScale(project?.card.scene ?? null, now - entranceAt, ctx.motionScale);
 
       // fit the card or the focus plane, or follow the explicit view
       const dpr = devicePixelRatio;

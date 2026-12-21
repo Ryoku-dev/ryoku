@@ -14,6 +14,7 @@ export interface RenderContext {
   renderer: THREE.WebGLRenderer;   // one per window, shared by every card view; autoClear is off
   dpr: number;
   reducedMotion: boolean;
+  motionScale: number;             // Lithic.motionScale: the card scales its 390 ms flip and 900 ms entrance by it
   style: Style;                    // card corners: Lithic cuts at 45 degrees, the others round (Lithic.qml:125-137)
   dark: boolean;
   colors: Record<string, string>;  // Lithic tokens the card reads (fg, fg2, sel, gold, jasper, jade, lapis, ground, ...) as CSS colours

@@ -31,7 +31,7 @@ export default {
       } else {
         if (target !== to) { start = now; from = turn; to = target; }
         if (turn !== to) {
-          turn = from + (to - from) * flipProgress(now - start);
+          turn = from + (to - from) * flipProgress(now - start, ctx.motionScale);
           if (turn !== to) ctx.invalidate();
         }
       }

@@ -40,9 +40,6 @@ or unwear. The profile can arrive before its badge. Pass the snapshot as
   edge of a flip reaches 1.44 times the card's height. `render()` needs a margin
   in its contract, and the host an `out` about 200 card units taller above and
   below and 32 wider at each side, drawn without a clip.
-- Motion scale: export `Lithic.motionScale` with the look and add it to the
-  render context. The card scales its 390 ms flip by it and the host the 900 ms
-  entrance.
 
 ## Checks
 

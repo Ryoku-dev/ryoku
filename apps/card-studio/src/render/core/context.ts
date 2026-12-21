@@ -96,6 +96,7 @@ export function createRenderContext(): RenderContext {
     renderer,
     dpr: devicePixelRatio,
     reducedMotion: false,
+    motionScale: 1,
     style: "lithic",
     dark: true,
     colors: {},
@@ -126,6 +127,7 @@ export function applyLook(ctx: RenderContext, look: Look | null): void {
   ctx.style = look?.design ?? "lithic";
   ctx.dark = look?.dark ?? true;
   ctx.reducedMotion = look?.reduceMotion ?? false;
+  ctx.motionScale = look?.motionScale && look.motionScale > 0 ? look.motionScale : 1;
   ctx.colors = Object.fromEntries(Object.entries(ROLES).map(([role, name]) => [role, css.getPropertyValue(name).trim()]));
   ctx.invalidate();
 }
