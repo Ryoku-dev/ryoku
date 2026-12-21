@@ -117,14 +117,14 @@ function runApp(): void {
       ready = false;
     });
     // R5: the studio draws with WebGL2; without it (or a window that never paints) the launcher
-    // opens the classic card window. R28: the bus serves only once the window is up to be seen.
+    // opens the QML Studio. R28: the bus serves only once the window is up to be seen.
     const report = await Promise.race([
       Promise.all([webgl, once(win, "ready-to-show"), app.getGPUInfo("basic")]).then(([report]) => report),
       sleep(20_000, null),
     ]);
     if (!win || win.isDestroyed()) return; // quit while it started
     if (!hasWebGL2(app.getGPUFeatureStatus(), report)) {
-      console.error("card-studio: this session has no WebGL2, so the classic card window opens instead");
+      console.error("card-studio: this session has no WebGL2, so the QML Studio opens instead");
       app.exit(NO_WEBGL2);
       return;
     }
