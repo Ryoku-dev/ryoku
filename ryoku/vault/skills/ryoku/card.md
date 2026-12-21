@@ -29,8 +29,8 @@ machine's card and sends nothing.
   for the preview and revision commands.
 - **Design → Music** trims a local song to 5–60 seconds. Use
   `ryoku-hub studio guide agent` for the CLI. Only the saved excerpt rides
-  in the original signed Free canvas PNG or GIF. Open it in Binder and choose
-  **Play music** to listen. Chat previews and hosted copies are silent.
+  in the original signed Free canvas PNG or GIF. The owner opens it in Binder
+  and chooses **Play music**. Chat previews and hosted copies are silent.
 - For chat, choose **Share PNG** or **Share GIF**. Both carry a Free canvas
   design for offline playback. Send the original file as an attachment.
   Paste the file in Binder or choose Open a card. Screenshots and single
