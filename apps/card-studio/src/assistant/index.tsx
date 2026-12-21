@@ -90,6 +90,13 @@ function toggle(): void {
   setAssistantOpen(!open);
 }
 
+// the assistant deep link: open it, and the message field takes the focus
+function reveal(): void {
+  if (open) return void document.querySelector<HTMLElement>(".assistant textarea")?.focus();
+  focusNext = true;
+  setAssistantOpen(true);
+}
+
 export function AssistantToggle() {
   const pressed = useAssistantOpen();
   return <Button className="rail-action" variant="ghost-muted" size="icon" title={tr("Assistant")} tooltipSide="right"
@@ -104,12 +111,7 @@ export function AssistantSidebar({ store }: { store: ProjectStore }) {
   const shown = useAssistantOpen();
   const roomy = useWide();
   const route = useRoute();
-  useEffect(() => {
-    if (route === "assistant") {
-      focusNext = true;
-      setAssistantOpen(true);
-    }
-  }, [route]);
+  useEffect(() => { if (route === "assistant") reveal(); }, [route]);
   useEffect(() => {
     const key = (event: globalThis.KeyboardEvent) => {
       if (event.code !== "KeyB" || !event.ctrlKey || !event.altKey || event.shiftKey || event.metaKey) return;
@@ -117,11 +119,7 @@ export function AssistantSidebar({ store }: { store: ProjectStore }) {
       toggle();
     };
     window.addEventListener("keydown", key);
-    const stop = listen<core.Target>("studio:app:open", target => {
-      if (target.section !== "assistant") return;
-      focusNext = true;
-      setAssistantOpen(true);
-    });
+    const stop = listen<core.Target>("studio:app:open", target => { if (target.section === "assistant") reveal(); });
     return () => {
       window.removeEventListener("keydown", key);
       stop();
