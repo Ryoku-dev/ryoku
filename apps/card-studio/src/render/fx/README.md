@@ -46,8 +46,8 @@ one cell per choice side by side, each cell the pass's item. A fixture's name (`
 `paper`, `sheet`, `words`, `checker`; `fixtures.ts`, all made up) becomes that picture, and `input=<name>`
 binds the input sampler (default `checker`). `t` is the clock: `time`, and for sweep `pos` as a looped
 card has it. `target=1` draws into a render target first and lays it over the ground, as a card would
-(the same pixels as drawing on the canvas, for every pass). A shader that fails to compile fails the
-route.
+(on the GPU the same pixels as drawing on the canvas for every pass, within one level in 255 under
+SwiftShader). A shader that fails to compile fails the route.
 
 ```
 node scripts/shot.mjs '#/harness/fx/foil?w=945&h=440&shift=-1,-0.6|0,0|1,0.6&c1=%23d9a441' out.png --size 945x440
