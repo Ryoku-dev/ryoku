@@ -7,6 +7,7 @@ import { randomUUID } from "node:crypto";
 import { mkdtempSync, rmSync } from "node:fs";
 import { readFile, writeFile } from "node:fs/promises";
 import { join } from "node:path";
+import { FILE_KINDS, fileFilter } from "../files.mts";
 import { access } from "../gates.mts";
 import { HubError, studio } from "../hub.mts";
 import { projectsDir, xdg } from "../paths.mts";
@@ -15,17 +16,6 @@ import { check, Refused, type Context } from "./context.mts";
 
 const GUIDES = ["start", "interactive", "agent", "layers", "motion", "qml", "share", "submit", "card"] as const;
 const CLASSIC = ["picture", "adjust", "words", "layout", "badge"] as const;
-// what a file dialog offers, by what the caller wants the file for
-const FILES = {
-  picture: { name: "Pictures", extensions: ["png", "jpg", "jpeg", "webp", "gif", "svg"] },
-  qml: { name: "QML", extensions: ["qml"] },
-  project: { name: "Card Studio designs", extensions: ["ryokuproject"] },
-  cloud: { name: "Point clouds", extensions: ["ply"] },
-  png: { name: "PNG pictures", extensions: ["png"] },
-  gif: { name: "GIF animations", extensions: ["gif"] },
-  card: { name: "Ryoku cards", extensions: ["ryokucard"] },
-};
-const KINDS = Object.keys(FILES) as (keyof typeof FILES)[];
 // the sites the studio's Resources list and a hosted share link point at
 const LINKS = new Set(["en.emblemsbf.com", "en.gtalogo.com", "icon-sets.iconify.design", "cards.ryoku.dev"]);
 
@@ -132,12 +122,12 @@ export function register(ctx: Context): void {
   });
 
   on("open-file", async (p, win) => {
-    const options = { properties: ["openFile" as const], filters: [FILES[check.oneOf(p.kind, KINDS)]] };
+    const options = { properties: ["openFile" as const], filters: [fileFilter(check.oneOf(p.kind, FILE_KINDS))] };
     const { canceled, filePaths } = await (win ? dialog.showOpenDialog(win, options) : dialog.showOpenDialog(options));
     return canceled ? null : filePaths[0] ?? null;
   });
   on("save-file", async (p, win) => {
-    const filter = FILES[check.oneOf(p.kind, KINDS)];
+    const filter = fileFilter(check.oneOf(p.kind, FILE_KINDS));
     const name = check.text(p.name ?? "card", 120).replace(/[/\\]/g, "-");
     const options = { defaultPath: join(app.getPath("pictures"), `${name}.${filter.extensions[0]}`), filters: [filter] };
     const { canceled, filePath } = await (win ? dialog.showSaveDialog(win, options) : dialog.showSaveDialog(options));

@@ -9,6 +9,7 @@ import { join } from "node:path";
 import { test } from "node:test";
 import { setTimeout as sleep } from "node:timers/promises";
 import { fold, registerWords, tr, type Words } from "../electron/i18n.mts";
+import { fileFilter } from "../electron/files.mts";
 
 const table = readFileSync(new URL("../../../ryoku/i18n/langs.json", import.meta.url), "utf8");
 const langs = JSON.parse(table).languages;
@@ -226,4 +227,16 @@ test("a language change reaches the window live, once, and so do generated words
   await put(join(place.config, "shell.json"), { language: "ar" });
   await sleep(400);
   assert.equal(sent.length, 7);
+});
+
+test("a file dialog's filters are named in the words in force when it opens", async t => {
+  // the dialog module loaded above, before these words existed; main loads it the same way
+  const place = await machine(t);
+  await put(join(place.config, "shell.json"), { language: "es" });
+  await put(join(place.catalogue, "es.json"), { Pictures: "Imágenes" });
+  const { sent } = start(t);
+  assert.deepEqual(fileFilter("picture"), { name: "Imágenes", extensions: ["png", "jpg", "jpeg", "webp", "gif", "svg"] });
+  await put(join(place.config, "shell.json"), { language: "en" });
+  await until(() => sent.length, "the change to English");
+  assert.equal(fileFilter("picture").name, "Pictures");
 });
