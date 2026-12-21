@@ -608,11 +608,13 @@ func directStudio(args []string) error {
 	raw, _, _ := loadSettingsFile(filepath.Join(ryokuConfigDir(), "shell.json"))
 	scales, start := hubScreenScales(raw), studioStart(section)
 	// Without the daemon there is no bus registry. A second Electron
-	// process passes the request to the owner via its single-instance lock.
+	// process passes the request to the owner via its single-instance lock,
+	// and a bare open keeps the section it shows. No flock holds the lock
+	// here, so the launcher's QML fallback takes it.
 	if target.launcher != "" {
-		command := target.command(start)
+		command := target.command(section)
 		cmd := exec.Command(command[0], command[1:]...)
-		cmd.Env = studioEnvironment(scales, start)
+		cmd.Env = append(studioEnvironment(scales, start), "RYOKU_STUDIO_LOCK="+qsLockPath(target.appID))
 		if err := cmd.Start(); err != nil {
 			return err
 		}

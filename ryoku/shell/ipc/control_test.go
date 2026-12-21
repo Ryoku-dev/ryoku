@@ -1018,7 +1018,7 @@ func TestStudioLaunchEnvironment(t *testing.T) {
 	fakeQs(t, func(context.Context, int) ([]byte, []byte, error) { return nil, []byte("No running instances"), nil })
 	t.Setenv("LOG", filepath.Join(bin, "log"))
 	t.Setenv("XDG_RUNTIME_DIR", bin)
-	writeCommandStub(t, bin, "ryoku-card-studio", `echo "$*|$RYOKU_STUDIO_START|$QT_SCREEN_SCALE_FACTORS|$RYOKU_STUDIO_QML" > "$LOG"`)
+	writeCommandStub(t, bin, "ryoku-card-studio", `echo "$*|$RYOKU_STUDIO_START|$QT_SCREEN_SCALE_FACTORS|$RYOKU_STUDIO_QML|$RYOKU_STUDIO_LOCK" > "$LOG"`)
 	if err := os.MkdirAll(ryokuConfigDir(), 0700); err != nil {
 		t.Fatal(err)
 	}
@@ -1045,7 +1045,13 @@ func TestStudioLaunchEnvironment(t *testing.T) {
 			got, _ = os.ReadFile(os.Getenv("LOG"))
 			return len(got) > 0
 		})
-		if want := "--section create|create|DP-1=0.8|" + qsSelect("studio")[1] + "\n"; string(got) != want {
+		// A bare direct open keeps a running window's section, and its
+		// fallback takes the lock the daemon's flock would have held.
+		want := "--section create|create|DP-1=0.8|" + qsSelect("studio")[1] + "|\n"
+		if direct {
+			want = "|create|DP-1=0.8|" + qsSelect("studio")[1] + "|" + qsLockPath("ryoku-card-studio") + "\n"
+		}
+		if string(got) != want {
 			t.Fatalf("direct=%v: %q, want %q", direct, got, want)
 		}
 	}
