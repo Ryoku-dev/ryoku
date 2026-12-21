@@ -270,6 +270,41 @@ func TestStudioMCPListsToolsInBothModes(t *testing.T) {
 	}
 }
 
+// what MCP asks of the JSON-RPC around the tools: a version the server knows, no null ids, no
+// batches, and no answer to the client's own answers
+func TestStudioMCPProtocolEdges(t *testing.T) {
+	studioCLIHome(t)
+	in := strings.Join([]string{
+		`{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"1.0"}}`,
+		`{"jsonrpc":"2.0","id":2,"method":"initialize","params":{"protocolVersion":"2025-03-26"}}`,
+		`{"jsonrpc":"2.0","id":null,"method":"ping"}`,
+		`{"jsonrpc":"2.0","id":7,"result":{}}`,
+		`[{"jsonrpc":"2.0","id":3,"method":"ping"}]`,
+		`not json`,
+		`{"jsonrpc":"2.0","id":4,"method":"ping"}`,
+	}, "\n") + "\n"
+	var out bytes.Buffer
+	if err := runStudioMCP(nil, strings.NewReader(in), &out); err != nil {
+		t.Fatal(err)
+	}
+	want := []string{`"id":1,`, `"protocolVersion":"2025-06-18"`, `"id":2,`, `"protocolVersion":"2025-03-26"`,
+		`"error":{"code":-32600`, `"error":{"code":-32600`, `"error":{"code":-32700`, `"id":4,`, `"result":{}`}
+	lines := strings.Split(strings.TrimSpace(out.String()), "\n")
+	if len(lines) != 6 {
+		t.Fatalf("answers = %q", out.String())
+	}
+	for i, at := range []int{0, 0, 1, 1, 2, 3, 4, 5, 5} {
+		if !strings.Contains(lines[at], want[i]) {
+			t.Errorf("answer %d = %s, want %s", at+1, lines[at], want[i])
+		}
+	}
+	for _, line := range lines[2:5] {
+		if !strings.Contains(line, `"id":null`) {
+			t.Errorf("an invalid message's answer has an id: %s", line)
+		}
+	}
+}
+
 func TestStudioMCPFlags(t *testing.T) {
 	studioCLIHome(t)
 	id, _, err := studioCreate("Flags", "", false)

@@ -164,14 +164,19 @@ func (s studioMCP) serve(in io.Reader, out io.Writer) error {
 			continue
 		}
 		var msg studioRPC
-		if json.Unmarshal(line, &msg) != nil {
-			if err := fail(json.RawMessage("null"), -32700, "parse error"); err != nil {
+		if json.Unmarshal(line, &msg) != nil || string(msg.ID) == "null" {
+			// a batch, which MCP dropped, and a null id, which it never allows, are invalid requests
+			code, text := -32600, "invalid request"
+			if !json.Valid(line) {
+				code, text = -32700, "parse error"
+			}
+			if err := fail(json.RawMessage("null"), code, text); err != nil {
 				return err
 			}
 			continue
 		}
-		if len(msg.ID) == 0 {
-			continue // a notification needs no answer
+		if len(msg.ID) == 0 || msg.Method == "" {
+			continue // a notification, or the client's answer to a request, needs no answer
 		}
 		switch msg.Method {
 		case "initialize":
@@ -180,7 +185,7 @@ func (s studioMCP) serve(in io.Reader, out io.Writer) error {
 			}
 			_ = json.Unmarshal(msg.Params, &params)
 			version := studioMCPProtocol
-			if params.ProtocolVersion != "" && params.ProtocolVersion <= studioMCPProtocol {
+			if slices.Contains([]string{"2024-11-05", "2025-03-26"}, params.ProtocolVersion) {
 				version = params.ProtocolVersion
 			}
 			err = reply(msg.ID, map[string]any{
