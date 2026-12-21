@@ -67,7 +67,7 @@ export function register(ctx: Context): void {
     const design = check.id(id);
     const { revision, width, height } = (await studio("video", ["get", design])) as { revision?: string, width?: number, height?: number };
     return typeof revision === "string" && /^[0-9a-f]{24}$/.test(revision)
-      ? { url: `studio://video/clip/${design}.mp4`, revision, width: width || 0, height: height || 0 } : null;
+      ? { url: `studio://video/clip/${design}.mp4`, cover: `studio://video/cover/${design}.png`, revision, width: width || 0, height: height || 0 } : null;
   });
 
   // the card follows the worn design; ipc/card.mts reads badge status once afterwards (R32)

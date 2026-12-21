@@ -1,12 +1,93 @@
-import { IdentificationCardIcon } from "@phosphor-icons/react";
-import { Placeholder } from "../../shell/placeholder.tsx";
-import type { Section } from "../registry.ts";
+// Your card (design.md R33): one place, six tabs, and the card itself beside them. The classic QML
+// window's sections come here, so the whole system card is edited in this one window.
+// The tabs are files in tabs/, each one a column of the form; badge.tsx is WP10b's.
+// Deep links: `picture`, `adjust`, `words`, `layout` and `badge` open that tab, and `current` — the
+// rail's own line (parity.md G23) — opens the Card tab every time.
+import { useEffect, useMemo, useRef, useState } from "react";
+import { ArrowClockwiseIcon, ArrowCounterClockwiseIcon, IdentificationCardIcon } from "@phosphor-icons/react";
+import { useRoute } from "../../shell/router.ts";
+import { useLook } from "../../shell/look.ts";
 import { tr } from "../../shared/i18n.ts";
+import { Button } from "../../ui/button.tsx";
+import { useCard, useFace } from "./card.ts";
+import { Covered, takeOff } from "./banner.tsx";
+import { heroOf } from "./hero.ts";
+import { useEdits } from "./edit.ts";
+import { Preview } from "./preview.tsx";
+import { Provide, type Current } from "./context.ts";
+import { tabFor, type Tab } from "./tabs.ts";
+import "./current.css";
+import type { Section } from "../registry.ts";
 
-const Current = () => <Placeholder title="Your card" about="What this machine wears arrives with the flows package." />;
+const files = import.meta.glob<{ default: Tab }>("./tabs/*.tsx", { eager: true });
+export const tabs: Tab[] = Object.values(files).map(file => file.default).sort((a, b) => a.order - b.order);
+const ids = tabs.map(tab => tab.id);
 
-// the classic places open the Hub's classic window through the shell; a link that reaches here lands on Your card
+function YourCard() {
+  const card = useCard();
+  const face = useFace(card);
+  const edits = useEdits();
+  const look = useLook();
+  const route = useRoute();
+  const [tab, setTab] = useState(() => tabFor(route, ids) ?? "card");
+  const [view, setView] = useState<"card" | "home">("card");
+  const form = useRef<HTMLDivElement>(null);
+  const [narrow, setNarrow] = useState(false);
+  // coming back to the place, by the rail or by a link, opens the tab that link names (G23)
+  useEffect(() => { setTab(tabFor(route, ids) ?? "card"); }, [route]);
+  // a 960 x 540 window leaves the form a narrow column, where the choices shorten
+  useEffect(() => {
+    const box = form.current;
+    if (!box) return;
+    const seen = new ResizeObserver(() => setNarrow(box.clientWidth < 400));
+    seen.observe(box);
+    return () => seen.disconnect();
+  }, []);
+
+  const active = tabs.find(entry => entry.id === tab) ?? tabs[0];
+  const hero = heroOf(card?.profile.hero);
+  const editing = active.id === "picture" || active.id === "adjust";
+  const worn = !!card?.worn.live || !!card?.badge?.design?.spec?.card || !!card?.badge?.worn;
+  const classic = editing && worn;
+
+  const choose = (name: string) => {
+    setTab(name);
+    setView(name === "layout" ? "home" : "card");
+  };
+
+  const place = useMemo<Current>(() => ({
+    card, face, hero, view, classic, editing, narrow, tab: active.id, onTab: choose, onView: setView, edits,
+  }), [card, face, hero, view, classic, editing, narrow, active.id, edits]);
+
+  return <Provide value={place}>
+    <div className="current">
+      <nav className="card-tabs" aria-label={tr("Your card")}>
+        <div role="tablist" aria-label={tr("Your card")}>
+          {tabs.map(entry => <button type="button" role="tab" key={entry.id} id={`tab-${entry.id}`}
+            aria-selected={entry.id === active.id} data-on={entry.id === active.id || undefined}
+            onClick={() => choose(entry.id)}>{entry.title}</button>)}
+        </div>
+        <span className="card-tab-tools">
+          <Button variant="ghost-muted" size="icon-sm" disabled={!edits.canUndo} onClick={() => void edits.undo()}
+            aria-label={tr("Undo")} title={tr("Undo")}><ArrowCounterClockwiseIcon /></Button>
+          <Button variant="ghost-muted" size="icon-sm" disabled={!edits.canRedo} onClick={() => void edits.redo()}
+            aria-label={tr("Redo")} title={tr("Redo")}><ArrowClockwiseIcon /></Button>
+        </span>
+      </nav>
+      <div className="card-body">
+        <Preview face={face} card={card} hero={hero} view={view} onView={setView} reduced={!!look?.reduceMotion}
+          classic={classic} onHero={(patch, label) => void edits.setHero(patch, label)} />
+        <div className="card-form" ref={form} role="tabpanel" id={`panel-${active.id}`} aria-labelledby={`tab-${active.id}`}>
+          <Covered card={card} editing={editing} onUnwear={() => takeOff(card)} />
+          <active.Component />
+        </div>
+      </div>
+    </div>
+  </Provide>;
+}
+
 export default {
-  id: "current", aliases: ["picture", "adjust", "words", "layout", "badge"], get title() { return tr("Your card"); },
-  icon: IdentificationCardIcon, order: 1, Component: Current,
+  id: "current", aliases: ["picture", "adjust", "words", "layout", "badge"],
+  get title() { return tr("Your card"); },
+  icon: IdentificationCardIcon, order: 1, Component: YourCard,
 } satisfies Section;

@@ -8,7 +8,7 @@ export interface SavedCutout { cutout: string; width?: number; height?: number }
 export interface Wallpaper { video: boolean; path?: string; bytes?: number; size?: string; limit?: number }
 export interface Preview { extension?: string; width?: number; height?: number; frames?: number; durations?: number[] }
 export interface MusicClip { url: string }
-export interface VideoClip { url: string; revision: string; width: number; height: number }
+export interface VideoClip { url: string; cover: string; revision: string; width: number; height: number }
 
 /** A profile change: [[path, value]] pairs, written as one validated atomic file. */
 export const setProfile = (pairs: [string, unknown][]) => call<unknown>("studio:profile:set", { pairs });

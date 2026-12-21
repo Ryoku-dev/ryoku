@@ -1,0 +1,76 @@
+// CardEditor.qml's covered banner (27-36, 473-509) and StudioWindow.qml's wear row, ported at
+// cs/base 538ac4736 (parity.md G18). While a design is worn it covers the classic card's picture, so
+// the forms say so and offer the way out: add the picture to the design, or take the design off.
+import { ImageSquareIcon, PencilSimpleIcon, SignOutIcon, WrenchIcon } from "@phosphor-icons/react";
+import { navigate } from "../../shell/router.ts";
+import { toast } from "../../shell/toasts.tsx";
+import { tr } from "../../shared/i18n.ts";
+import { store } from "../../store/index.ts";
+import { unwearDesign, wearDesign } from "../../shared/api/profile.ts";
+import type { CardProfile } from "../../shared/api/card.ts";
+import { Button } from "../../ui/button.tsx";
+import { wore } from "./card.ts";
+import { galleryTile } from "./hero.ts";
+
+/** The picture the forms hold, as a source a design can take: the custom figure or a gallery tile. */
+export function layerSource(card: CardProfile | null): string {
+  const hero = card?.profile.hero ?? {};
+  if (hero.kind === "custom") return card?.media.poster ? "studio://hero/poster.png" : "";
+  return hero.kind === "gallery" && galleryTile(hero.source ?? "") ? `studio://hero/gallery/${hero.source}` : "";
+}
+
+/** A design's pack or live wear hides the classic card's own figure and picture. */
+export const covered = (card: CardProfile | null) =>
+  !!card?.worn.live || !!card?.badge?.design?.spec?.card || !!card?.badge?.worn;
+
+export function Covered({ card, editing, onUnwear }: { card: CardProfile | null; editing: boolean; onUnwear: () => void }) {
+  if (!covered(card)) return null;
+  const worn = !!card?.worn.live;
+  const source = layerSource(card);
+  return <div className="covered">
+    <p>{!editing ? tr("Your current design covers some classic card settings.")
+      : worn ? tr("Classic preview. Add the picture as a layer to see it on your current design.")
+        : tr("Classic preview. Your current design covers this picture. Manage that design in Badge.")}</p>
+    <div className="covered-actions">
+      {worn && editing && <Button size="sm" variant="default" onClick={() => void openWorn(source)}>
+        {source ? <ImageSquareIcon /> : <PencilSimpleIcon />}
+        <span>{source ? tr("Add picture to design") : tr("Edit current design")}</span>
+      </Button>}
+      {worn
+        ? <Button size="sm" variant="outline" onClick={onUnwear}><SignOutIcon /><span>{tr("Take off design")}</span></Button>
+        : <Button size="sm" variant="outline" onClick={() => navigate("badge")}><WrenchIcon /><span>{tr("Manage design")}</span></Button>}
+    </div>
+  </div>;
+}
+
+// the chosen picture becomes one undoable layer once the design is open; the editor takes the file
+// from `pending`, which WP6's add reads on the design it opens (src/editor/README.md)
+async function openWorn(source: string) {
+  const id = store.snapshot().id;
+  if (!id) return;
+  const opened = await store.open(id).catch(() => false);
+  if (!opened) return void toast(tr("The open design could not be saved, so it stays open."), { error: true });
+  pending.value = source;
+  navigate("design");
+}
+
+/** The picture a worn design should take, set once and cleared by whoever adds it. */
+export const pending = { value: "" };
+
+/** Take off what is worn, and offer to put it straight back (StudioWindow.qml:646). */
+export function takeOff(card: CardProfile | null) {
+  const id = card?.worn.live?.id ?? "";
+  if (!id) return;
+  void unwearDesign().then(async () => {
+    await wore();
+    toast(tr("Design removed from your card."), { action: { label: tr("Undo"), run: () => void wear(id, () => undefined) } });
+  }, error => toast((error as Error).message, { error: true }));
+}
+
+/** Wear a design here, then read badge status once (R32). `done` answers "" or why not. */
+export function wear(id: string, done: (why: string) => void = () => undefined) {
+  void wearDesign(id).then(async () => {
+    await wore();
+    done("");
+  }, error => done((error as Error).message));
+}
