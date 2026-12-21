@@ -80,7 +80,7 @@ export function register(ctx: Context): void {
     const { BrowserWindow, dialog } = await import("electron");
     const win = BrowserWindow.fromWebContents(event.sender);
     const options = { properties: ["openDirectory" as const] };
-    const { canceled, filePaths } = await (win ? dialog.showOpenDialog(win, options) : dialog.showOpenDialog(options));
+    const { canceled, filePaths } = await whileAsking(win ? dialog.showOpenDialog(win, options) : dialog.showOpenDialog(options));
     return canceled ? null : grant(filePaths[0] ?? null);
   });
 
