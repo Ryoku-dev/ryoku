@@ -33,7 +33,7 @@ interface Status {
   harnesses?: Harness[]; defaultHarness?: string;
   oniHelper?: { tools?: unknown };
 }
-interface Sent { id: string; revision: number; selected: readonly string[]; scope: Scope; tools: boolean }
+interface Sent { id: string; revision: number; selected: readonly string[]; scope: Scope; tools: boolean; plain: unknown }
 
 const PROMPT = 4000;
 const REPLY = 65536;
@@ -93,6 +93,7 @@ export class Session {
   private complete = false;
   private running: number | null = null; // the turn whose engine has not exited yet
   private sent: Sent | null = null;
+  private again = 0; // the turn sent without Ryoni's tools once the engine that refused them exits
   private offered: unknown[] = []; // the tools Ryoni's oni-helper takes (R38)
   private projectId: string | null;
   private listeners = new Set<() => void>();
@@ -282,7 +283,8 @@ export class Session {
     // Ryoni's tools read the design from the disk, so the disk holds this revision first (R22)
     const tools = this.tools
       ? { kind: "card-studio", project: store.id!, scope, selected: selected.filter(id => LAYER.test(id)).slice(0, 64) } : undefined;
-    this.sent = { id: store.id!, revision: store.revision, selected, scope, tools: !!tools };
+    const plain = { harness: model.harness, provider: model.provider, model: model.model, messages };
+    this.sent = { id: store.id!, revision: store.revision, selected, scope, tools: !!tools, plain };
     this.stream = "";
     this.steps = [];
     this.error = "";
@@ -290,18 +292,20 @@ export class Session {
     this.complete = false;
     this.state = "reply";
     this.emit();
-    const request = { harness: model.harness, provider: model.provider, model: model.model, messages, ...(tools && { tools }) };
     (tools ? store.flush() : Promise.resolve()).then(() => {
-      if (turn !== this.turn) return;
-      this.running = turn;
-      this.engine.send(turn, request).catch(() => {
-        if (this.running === turn) this.running = null;
-        if (turn === this.turn) this.fail(tr("Ryoni could not finish this reply. Check your connection and model."));
-      });
+      if (turn === this.turn) this.start(turn, tools ? { ...plain, tools } : plain);
     }, (error: Error) => {
       if (turn === this.turn) this.fail(error?.message || tr("Studio could not save the changes. Use Undo or retry saving."));
     });
     return true;
+  }
+
+  private start(turn: number, request: unknown): void {
+    this.running = turn;
+    this.engine.send(turn, request).catch(() => {
+      if (this.running === turn) this.running = null;
+      if (turn === this.turn) this.fail(tr("Ryoni could not finish this reply. Check your connection and model."));
+    });
   }
 
   private receive(line: string): void {
@@ -312,6 +316,16 @@ export class Session {
       if (value && typeof value === "object" && !Array.isArray(value)) frame = value;
     } catch { /* unreadable */ }
     if (!frame || frame.error || this.complete) {
+      // Ryoni lists its tools from its own server but starts them from this engine's PATH, which
+      // can lack `ryoku-hub studio mcp`: the turn goes once more without them, after this engine
+      // exits (main runs one reply at a time)
+      if (frame?.error && frame.code === "tools" && this.sent!.tools && !this.complete) {
+        this.sent!.tools = false;
+        this.again = ++this.turn;
+        this.stream = "";
+        this.steps = [];
+        return this.emit();
+      }
       const coded = frame?.error ? codeText(frame.code) : null;
       return this.fail(coded ?? (frame?.error ? String(frame.error).slice(0, 400) : tr("Ryoni returned an unreadable reply. Update Ryoni and try again.")));
     }
@@ -324,6 +338,10 @@ export class Session {
 
   private exited({ turn, code, timedOut }: Exit): void {
     if (this.running === turn) this.running = null;
+    if (this.again === this.turn && this.running === null) {
+      this.again = 0;
+      this.start(this.turn, this.sent!.plain);
+    }
     if (turn !== this.turn || this.state !== "reply") return this.emit();
     if (timedOut) return this.fail(tr("Ryoni timed out. Try a shorter request."));
     this.finished(code === 0);

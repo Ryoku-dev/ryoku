@@ -25,7 +25,9 @@ models), `studio:assistant:send` `{turn, request}` (answers once the engine star
 - The model sees `Tools.skill`'s projection only: no project text, names, file names, paths, QML or
   point clouds. `tools: {kind:"card-studio", project, scope, selected}` goes along only when the
   harnesses answer's `oniHelper.tools` holds `card-studio`; such a turn saves the design first (R22),
-  and only then are `{"tool","ok"}` frames read, one quiet line each.
+  and only then are `{"tool","ok"}` frames read, one quiet line each. When Ryoni cannot start them
+  (code `tools`: the `ryoku-hub` on its PATH has no `studio mcp`), the turn goes once more without
+  them after that engine exits.
 - An error frame's `code` picks the Studio's words; without a code, Ryoni's own text shows. R38's
   "Update Ryoni to use this model" has no case: the list holds only runtimes `oniHelper` names, a
   runtime it stops naming leaves the list at the next refresh, and an older Ryoni sends no code.

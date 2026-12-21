@@ -257,7 +257,6 @@ test("error codes read in the Studio's words; without a code, Ryoni's text", asy
     [{ error: "Oni Helper could not read this selection.", code: "invalid" }, "Ryoni could not read this request. Try a shorter request."],
     [{ error: "Choose an available model in Ryoni Settings.", code: "unavailable" }, "Your model is unavailable. Choose another to start a new conversation."],
     [{ error: "x", code: "credit" }, "The API credit balance is too low. Add credit or choose another model."],
-    [{ error: "x", code: "tools" }, "Card Studio tools are unavailable. Update Ryoku and try again."],
     [{ error: "x", code: "ember-signin" }, "Sign in to your Ryoku Account in Ryoku Settings, or choose another model."],
     [{ error: "Something new went wrong." }, "Something new went wrong."],
     [{ error: "y".repeat(500), code: "brand-new" }, "y".repeat(400)],
@@ -278,6 +277,55 @@ test("error codes read in the Studio's words; without a code, Ryoni's text", asy
   assert.equal(session.error, "Your model is unavailable. Choose another to start a new conversation.");
   assert.equal(session.send("Hi"), false);
   assert.equal(fake.calls.send.length, 0);
+});
+
+test("tools Ryoni cannot start: the turn goes once more without them, after that engine exits", async () => {
+  const refused = JSON.stringify({ error: "Card Studio tools are unavailable. Update Ryoku and try again.", code: "tools" });
+  const { session, fake, store } = await open();
+  const first = await ask(session, fake, "Add a sun");
+  const { tools, ...plain } = first.request;
+  assert.ok(tools);
+  fake.line(first.turn, refused);
+  assert.equal(session.error, "");
+  assert.equal(session.busy, true);
+  await settle();
+  assert.equal(fake.calls.send.length, 1, "main runs one reply at a time");
+  fake.exit(first.turn, 1);
+  await settle();
+  const second = fake.calls.send[1];
+  assert.deepEqual(second.request, plain);
+  assert.notEqual(second.turn, first.turn);
+  reply(fake, second.turn, block(SUN));
+  await settle();
+  assert.ok(session.proposal && !session.proposal.stale);
+  assert.equal(store.preview, session.proposal.data);
+
+  // only once: tool frames no longer count, and a second refusal reads in the Studio's words
+  const twice = await open();
+  const turn = (await ask(twice.session, twice.fake, "Add a sun")).turn;
+  twice.fake.line(turn, refused);
+  twice.fake.exit(turn, 1);
+  await settle();
+  twice.fake.line(twice.fake.calls.send[1].turn, refused);
+  assert.equal(twice.session.error, "Card Studio tools are unavailable. Update Ryoku and try again.");
+  assert.equal(twice.fake.calls.send.length, 2);
+  const steps = await open();
+  const turn2 = (await ask(steps.session, steps.fake, "Add a sun")).turn;
+  steps.fake.line(turn2, refused);
+  steps.fake.exit(turn2, 1);
+  await settle();
+  steps.fake.line(steps.fake.calls.send[1].turn, '{"tool":"studio_get","ok":true}');
+  assert.equal(steps.session.error, "The reply was incomplete or too long. Ask for a smaller change.");
+
+  // Stop before that engine exits sends nothing more
+  const stopped = await open();
+  const turn3 = (await ask(stopped.session, stopped.fake, "Add a sun")).turn;
+  stopped.fake.line(turn3, refused);
+  stopped.session.stop();
+  stopped.fake.exit(turn3, 1);
+  await settle();
+  assert.equal(stopped.fake.calls.send.length, 1);
+  assert.equal(stopped.session.ready, true);
 });
 
 test("a design or model switch cancels the reply and starts a new conversation", async () => {
