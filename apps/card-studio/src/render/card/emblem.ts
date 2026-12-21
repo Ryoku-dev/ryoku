@@ -20,7 +20,7 @@ export function emblem(p: Pen, box: Rect, style: Style, badge: BadgeView | null 
     if (crest) p.rotate(Math.PI / 4);
     for (const margin of [0, 3]) {
       const start = margin - w / 2;
-      p.beginPath(); p.roundRect(start, start, -2 * start, -2 * start, side * (crest ? .1 : .5));
+      p.beginPath(); p.roundRect(start, start, -2 * start, -2 * start, w * (crest ? .1 : .5));
       if (!margin) { p.fillStyle = dark; p.fill(); }
       p.lineWidth = margin ? 2 : 1; p.strokeStyle = margin ? trim : light; p.stroke();
     }

@@ -7,7 +7,7 @@ import type { CardModule, CardState } from "../core/types.ts";
 import { artwork } from "./artwork.ts";
 import { alpha, label, mix, shape } from "./drawing.ts";
 import { emblem } from "./emblem.ts";
-import { bottom, face, ornaments, top, type Face } from "./face.ts";
+import { bottom, face, ornaments, rulers, top, type Face } from "./face.ts";
 import { art, card, designOf, flipProgress, inset, packOf, pinBadge, pinBox, planeBox, planeRect, rect, sceneOf, seal, stickerOf } from "./geometry.ts";
 import { images } from "./images.ts";
 import { painter } from "./painter.ts";
@@ -50,7 +50,7 @@ export default {
       return { ...input, turn, entrance };
     }
 
-    function classic(out: WebGLRenderTarget, state: CardState, f: Face, a: ReturnType<typeof artwork>) {
+    function classic(out: WebGLRenderTarget, state: CardState, f: Face, a: ReturnType<typeof artwork>, seal: () => void) {
       const { style, colors } = ctx;
       const { clock, shift } = a;
       const key = JSON.stringify(f);
@@ -80,6 +80,7 @@ export default {
         }), out, art);
         a.figure(out);
       }
+      seal();
       g.draw(g.canvas("bottom", key, card, p => bottom(p, ctx, f)), out);
       const sparkleTime = !f.design && f.level >= 4 || f.secret ? clock : 0;
       g.draw(g.canvas("ornaments", key + sparkleTime + state.playing, card, p =>
@@ -88,6 +89,7 @@ export default {
         const pos = Shimmer.at(clock, state.capturing ? 0 : seed!, state.capturing);
         if (pos > -.5) g.pass("sweep", out, card, { shift, tint: f.gold, pos, cut: 22, opacity: .45 });
       }
+      if (f.code?.levels?.length) g.draw(g.canvas("rulers", key, card, p => rulers(p, f)), out);
     }
 
     function renderCard(state: CardState, out: WebGLRenderTarget, review: boolean): boolean {
@@ -106,6 +108,26 @@ export default {
       const a = artwork(ctx, g, files, planes, state, f, capturing ? 0 : seed!);
       const phase = project ? seconds / Math.max(1, project.loop) : 0;
       const back = !!s && state.turn >= .5;
+      const badge = source.kind === "print" && !s
+        ? !source.entry.printRev && source.entry.verified && source.entry.badgeCheck === "ok" ? source.entry.badge : null
+        : pinBadge(state);
+      const mount = s ? pinBox(state) : badge && !project?.face ? seal : null;
+      // the classic face lays its seal over the window and under the words below it
+      let sealed = false;
+      function stamp() {
+        sealed = true;
+        if (!mount) return;
+        const spec = source.kind === "print" && s ? { accent: settings?.pinAccent } : packOf(state)?.spec.badge ?? project?.card.badge ?? null;
+        const custom = a.mark();
+        const box = s ? mount : inset(mount, -18);
+        const time = state.playing ? seconds : 0, spin = ctx.reducedMotion ? 0 : project ? phase : a.clock / 8;
+        const key = JSON.stringify([badge?.role, spec, s, !!custom, f.accent, f.gloss, time, spin]);
+        g.draw(g.canvas("emblem", key, box, p => {
+          if (!s) { p.shadowColor = alpha(ctx.colors.ground, .8); p.shadowBlur = 12; p.shadowOffsetY = 5; }
+          emblem(p, mount, ctx.style, badge, spec, s, !!custom, f.accent, f.gloss, time, spin);
+        }, 2), out, box);
+        if (custom) g.draw(custom, out, planeBox(state, "emblem"));
+      }
       if (back) {
         g.draw(g.canvas("back", JSON.stringify([s, f.accent]), card, p => reverse(p, ctx.style, s, f.accent)), out);
       } else if (project?.face) {
@@ -127,24 +149,8 @@ export default {
         }
         lens(g, composite.texture, out, state, printed);
         if (review) return true;
-      } else classic(out, state, f, a);
-
-      const badge = source.kind === "print" && !s
-        ? !source.entry.printRev && source.entry.verified && source.entry.badgeCheck === "ok" ? source.entry.badge : null
-        : pinBadge(state);
-      const mount = s ? pinBox(state) : badge && !project?.face ? seal : null;
-      if (mount) {
-        const spec = source.kind === "print" && s ? { accent: settings?.pinAccent } : packOf(state)?.spec.badge ?? project?.card.badge ?? null;
-        const custom = a.mark();
-        const box = s ? mount : inset(mount, -18);
-        const time = state.playing ? seconds : 0, spin = ctx.reducedMotion ? 0 : project ? phase : a.clock / 8;
-        const key = JSON.stringify([badge?.role, spec, s, !!custom, f.accent, f.gloss, time, spin]);
-        g.draw(g.canvas("emblem", key, box, p => {
-          if (!s) { p.shadowColor = alpha(ctx.colors.ground, .8); p.shadowBlur = 12; p.shadowOffsetY = 5; }
-          emblem(p, mount, ctx.style, badge, spec, s, !!custom, f.accent, f.gloss, time, spin);
-        }, 2), out, box);
-        if (custom) g.draw(custom, out, planeBox(state, "emblem"));
-      }
+      } else classic(out, state, f, a, stamp);
+      if (!sealed) stamp();
       if (s && (back || (!s.back && !s.hidden && !printed))) {
         const { name, threads, ram, refresh, ink, plate, accent } = f;
         sticker(g, out, ctx.style, s, { name, threads, ram, refresh, ink, plate, accent }, phase, tilt);

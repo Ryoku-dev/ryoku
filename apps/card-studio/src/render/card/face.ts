@@ -5,7 +5,7 @@ import * as Rarity from "@hub/registry/rarity.js";
 import { tr } from "../../shared/i18n.ts";
 import type { CardState, RenderContext } from "../core/types.ts";
 import { alpha, label, mark, mix, shape, type Pen } from "./drawing.ts";
-import { designOf, packOf, rarity, rect, windowBox } from "./geometry.ts";
+import { designOf, packOf, rarity, rect, TYPE, windowBox } from "./geometry.ts";
 
 export function face(ctx: RenderContext, state: CardState) {
   const { source } = state;
@@ -88,15 +88,17 @@ export function top(p: Pen, ctx: RenderContext, f: Face) {
   }
   const head = tr("Ryoku machine") + "  ·  " + f.tier + (f.gloss ? "  ·  力の機械" : "");
   label(p, head.toUpperCase(), 34, 36, 12, f.muted, 562, 400, "left", true, 1.6);
-  label(p, f.name, 32, 68, 42, f.secret && !f.design ? f.shine : f.ink, 400, 900);
+  label(p, f.name, 32, 68, 42, f.secret && !f.design ? f.shine : f.ink, 400, TYPE[style].name, "start");
   const w = label(p, String(f.power), 596, 68, 44, f.shine, 120, 900, "right");
-  label(p, "力", 590 - w, 74, 22, f.accent, 32, 700, "right");
+  label(p, "力", 590 - w, 74, 22, f.accent, 32, TYPE[style].title, "right");
   shape(p, windowBox, 8, style, f.design ? f.plate : f.ground, f.border, 3);
 }
 
 export function bottom(p: Pen, ctx: RenderContext, f: Face) {
   const { style } = ctx;
   const { ink, muted, quiet, accent, plate, code } = f;
+  // the numbers centre a name-role line, so a shorter one sits lower
+  const drop = (56 - TYPE[style].line) / 2;
   shape(p, rect(54, 498, 522, 30), 6, style, f.design ? plate : mix(f.ground, f.gold, .22),
     f.design ? alpha(accent, .5) : alpha(f.fg, .25));
   label(p, "No. " + f.serial + "    " + f.type, 315, 513, 11, ink, 498, 400, "center", true);
@@ -106,26 +108,31 @@ export function bottom(p: Pen, ctx: RenderContext, f: Face) {
     shape(p, rect(40, y + 7, 30), 6, style, alpha(accent, .18));
     glyph(p, move.glyph, 55, y + 22, accent);
     label(p, move.title, 84, y + 14, 19, ink, 370, 700);
-    label(p, move.detail || "-", 84, y + 34, 13, muted, 386);
-    const width = label(p, move.unit, 590, y + 20, 11, muted, 80, 400, "right", true);
-    label(p, String(move.amount), 586 - width, y + 14, 30, f.shine, 100, 900, "right");
+    label(p, move.detail || "-", 84, y + 34, 13, muted, 386, 400, "start");
+    const width = label(p, move.unit, 590, y + 20 + drop, 11, muted, 80, 400, "right", true);
+    label(p, String(move.amount), 586 - width, y + 14 + drop, 30, f.shine, 100, 900, "right");
   });
   f.traits.forEach(([title, value], i) => {
     const x = 40 + 550 / 3 * i;
     label(p, title.toUpperCase(), x, 741, 10, quiet, 175, 400, "left", true, 1.2);
-    label(p, value, x, 760, 13, ink, 175, 400, "left", true);
+    label(p, value, x, 760, 13, ink, 175, 400, "start", true);
   });
   shape(p, rect(40, 780, 550, 46), 6, style, f.design ? plate : "", alpha(f.design ? accent : f.gold, .6));
-  label(p, f.tagline, 54, 803, 14, muted, f.stockGloss ? 420 : 526, 400, "left", false, 0, true);
+  label(p, f.tagline, 54, 803, 14, muted, f.stockGloss ? 420 : 526, 400, "start", false, 0, true);
   if (f.stockGloss) label(p, "力と美のために", 576, 803, 12, quiet, 96, 400, "right");
   mark(p, rect(40, 838, 16, 14), muted, accent);
-  label(p, f.release, 64, 845, 10, muted, 255, 400, "left", true);
+  label(p, f.release, 64, 845, 10, muted, 255, 400, "start", true);
   label(p, f.tier + "  ·  " + tr("%1 pts", f.points), 572, 845, 10, f.design ? accent : f.level >= 3 ? f.metal : f.fg2,
     248, 400, "right", true, 1.2);
+}
+
+// the card's last child in TradingCard.qml, over the sparkles and the sweep
+export function rulers(p: Pen, f: Face) {
+  const { code } = f;
   code?.levels?.forEach((row, i) => {
     const y = code.ys[i];
-    p.fillStyle = plate; p.fillRect(code.x - 4, y - 2, 558, 14);
-    p.fillStyle = f.design ? ink : f.level >= 5 ? f.metal : f.fg2;
+    p.fillStyle = f.plate; p.fillRect(code.x - 4, y - 2, 558, 14);
+    p.fillStyle = f.design ? f.ink : f.level >= 5 ? f.metal : f.fg2;
     row.forEach((level, j) => p.fillRect(code.x + j * code.pitch, y, code.tick, (level + 1) * code.unit));
   });
 }

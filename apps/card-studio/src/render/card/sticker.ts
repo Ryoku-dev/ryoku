@@ -56,7 +56,7 @@ export function sticker(g: Painter, out: WebGLRenderTarget, style: Style, s: Sti
     }
     if (!plain) for (const [dx, dy] of [[0, -5], [5, 0], [0, 5], [-5, 0]])
       jewel(p, x + width - 17 + dx, y + width + 7 + dy, 5, dy === -5 ? lettering : trim);
-    label(p, details.name, x + 9, y + width + 7, 17, lettering, width - 36, 700);
+    label(p, details.name, x + 9, y + width + 7, 17, lettering, width - 36, 700, "start");
     const line = details.threads + "T · " + details.ram + " GB · " + details.refresh + " Hz";
     label(p, line, x + 9, y + width + 26, Math.max(8, Math.min(11, (width - 18) / line.length * 1.8)), lettering, width - 18);
   }), out, box);

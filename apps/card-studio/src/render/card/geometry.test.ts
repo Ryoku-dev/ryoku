@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import type { CardState } from "../core/types.ts";
-import { art, card, corner, flipProgress, phase, pinBox, planeBox, planeRect, rect, stampBox } from "./geometry.ts";
+import { art, card, corner, flipProgress, phase, pinBox, planeBox, planeRect, rect, stampBox, TYPE } from "./geometry.ts";
 
 const classic = { source: { kind: "classic" }, profile: null } as CardState;
 const sticker = { enabled: true, x: .5, y: .5, large: false, details: true, pinX: .5, pinY: .5, pinMoved: true, pinStyle: "halo" };
@@ -44,4 +44,13 @@ test("preview stickers accept neither a ruler nor a card profile", async () => {
   const { readFile } = await import("node:fs/promises");
   const renderer = await readFile(new URL("./sticker.ts", import.meta.url), "utf8");
   assert.doesNotMatch(renderer, /\b(levels|code|CardCode|CardProfile|CardState|BinderEntry)\b/);
+});
+
+test("the face's type tokens match each style's in LithicStyles.qml", async () => {
+  const { readFile } = await import("node:fs/promises");
+  const qml = await readFile(new URL("../../../../../docs/lithic/library/qml/Lithic/LithicStyles.qml", import.meta.url), "utf8");
+  for (const style of ["lithic", "material", "adwaita", "fluent"] as const) {
+    const { type } = JSON.parse(new RegExp("readonly property var " + style + ": \\((\\{.*\\})\\)\\s*$", "m").exec(qml)![1]);
+    assert.deepEqual(TYPE[style], { name: type.name.weight, title: type.title.weight, line: type.name.line }, style);
+  }
 });

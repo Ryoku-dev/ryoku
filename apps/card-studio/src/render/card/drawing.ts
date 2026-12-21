@@ -1,7 +1,6 @@
 // CutRect.qml and RyokuMark.qml at 1f47947a0. The mark uses the two
 // shipped SVG paths. Only static build input, no QML engine or project code.
 import brand from "../../../../../docs/lithic/library/qml/Lithic/RyokuMark.qml?raw";
-import { wordsDir } from "../../shared/i18n.ts";
 import type { Rect, Style } from "../core/types.ts";
 import { corner } from "./geometry.ts";
 
@@ -54,13 +53,21 @@ export function mark(p: Pen, box: Rect, ink: string, accent: string) {
   p.restore();
 }
 
+// Qt gives each text the direction of its first letter. A "start" label sits in
+// a box of width max at x, as a Text of that width does, so right to left
+// text lines up at the right edge. Elision keeps whole graphemes.
+const rtl = /^\P{L}*[\p{Script=Hebrew}\p{Script=Arabic}\p{Script=Syriac}\p{Script=Thaana}\p{Script=Nko}\p{Script=Adlam}]/u;
+const graphemes = new Intl.Segmenter();
+
 export function label(p: Pen, text: string, x: number, y: number, size: number, ink: string, max: number,
   weight = 400, align: CanvasTextAlign = "left", mono = false, spacing = 0, italic = false) {
   p.font = (italic ? "italic " : "") + weight + " " + size + "px " + (mono ? '"Martian Mono"' : "Geologica") + ", sans-serif";
-  p.direction = wordsDir();
+  const right = rtl.test(text);
+  p.direction = right ? "rtl" : "ltr";
+  if (align === "start") [align, x] = right ? ["right", x + max] : ["left", x];
   p.textAlign = align; p.textBaseline = "middle"; p.letterSpacing = spacing + "px"; p.fillStyle = ink;
   if (p.measureText(text).width > max) {
-    const letters = Array.from(text);
+    const letters = Array.from(graphemes.segment(text), part => part.segment);
     let lo = 0, hi = letters.length;
     while (lo < hi) {
       const mid = Math.ceil((lo + hi) / 2);

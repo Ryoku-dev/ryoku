@@ -22,6 +22,12 @@ export function corner(style: Style, cut: number, box: Rect): number {
   return Math.min(radius, box.width / 2, box.height / 2);
 }
 
+// LithicStyles.qml: the name role's weight and line, and the title role's weight
+export const TYPE: Record<Style, { name: number; title: number; line: number }> = {
+  lithic: { name: 700, title: 500, line: 56 }, material: { name: 400, title: 500, line: 44 },
+  adwaita: { name: 700, title: 700, line: 40 }, fluent: { name: 700, title: 500, line: 52 },
+};
+
 export const designOf = (source: CardSource): Project | null => source.kind === "design" ? source.project : null;
 export function worldShown(project: Project | null): boolean {
   const preset = project?.card.scene?.preset;

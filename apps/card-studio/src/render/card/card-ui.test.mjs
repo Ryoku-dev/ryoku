@@ -240,6 +240,16 @@ if (!process.versions.electron) {
     assert.ok(printed.some(w => w.text === "8 GB") && !printed.some(w => w.text.includes("力の機械")));
     assert.ok(stuck.some(w => /^\d+T · \d+ GB · \d+ Hz$/.test(w.text)));
     const kanji = said.find(w => w.text === "試験");
+    // Qt sets each text's direction from its first letter and elides whole graphemes
+    assert.deepEqual(result.arabic, { direction: "rtl", align: "right", x: 432 });
+    assert.equal(result.elided.at(-1), "…");
+    assert.equal(result.elided.slice(0, -1).replaceAll("👨‍👩‍👧", ""), "");
+    // Material: the name's own weight, the title weight of 力, and the numbers centred on a 44 px line
+    assert.deepEqual(result.material, { name: "400", power: "500", amount: 582 });
+    assert.ok(Math.abs(result.crest - 116 * .72 * .1) < 1e-6, String(result.crest));
+    // the sweep covers the seal and lies under the rulers, as in TradingCard.qml
+    assert.deepEqual(result.layers.seal, [255, 0, 255, 255]);
+    assert.notDeepEqual(result.layers.ruler, [255, 0, 255, 255]);
     assert.match(kanji?.font ?? "", /900 .*"Noto Sans CJK JP"/);
     assert.ok(Math.abs(kanji.turn - Math.PI / 4) < .01);
     for (const [name, shifts] of Object.entries(result.shifts))
@@ -298,8 +308,13 @@ function makePictures() {
 async function exercise(api, entry, extra) {
   const ctx = api.createRenderContext(), out = new api.WebGLRenderTarget(126, 176);
   const calls = {};
+  let magenta = false;
   for (const id of ["foil", "diamond", "sweep", "design-art", "scene", "sticker"]) {
-    api.passes[id] = { create: () => ({ dispose() {}, render(input, params) { calls[id] = params; } }) };
+    api.passes[id] = { create: () => ({ dispose() {}, render(input, params, out) {
+      calls[id] = params;
+      if (id !== "sweep" || !magenta) return;
+      ctx.renderer.setRenderTarget(out); ctx.renderer.setClearColor(0xff00ff, 1); ctx.renderer.clear(); ctx.renderer.setClearColor(0, 0);
+    } }) };
   }
   const yellow = new api.DataTexture(new Uint8Array([255, 255, 0, 255]), 1, 1);
   yellow.needsUpdate = true;
@@ -376,6 +391,37 @@ async function exercise(api, entry, extra) {
   const printed = await words({ kind: "print", entry: { ...extra.friend, hw: { ...extra.friend.hw, ramGb: 8 } } }, { profile: { ...own, facts: { ...facts, gloss: false } } });
   project.card.sticker.details = true;
   const stuck = await words(design);
+  const named = name => words({ kind: "classic" }, { profile: { ...own, profile: { ...own.profile, text: { name } } } });
+  const arabic = (await named("مرحبا بالعالم")).find(w => w.text === "مرحبا بالعالم");
+  const elided = (await named("👨‍👩‍👧".repeat(30))).find(w => w.text.endsWith("…") && w.text.includes("👨"))?.text ?? "";
+  const strong = { ...extra.friend, levels: [[1, 2, 3], [0], [2]], badge: { role: "tester" },
+    hw: { threads: 32, ramGb: 64, refresh: 240, width: 3840, gpuClass: 4, gpu: "RTX 4090", distro: "", wm: "" } };
+  ctx.style = "material";
+  const typed = await words({ kind: "print", entry: { ...strong, hero: { kind: "default", source: "", file: "" } } });
+  ctx.style = "lithic";
+  // a canvas writes 400 as nothing and 700 as bold
+  const fontOf = text => {
+    const weight = /^(?:italic )?(\d00|bold) /.exec(typed.find(w => w.text === text)?.font ?? "")?.[1];
+    return weight === "bold" ? "700" : weight ?? "400";
+  };
+  const material = { name: fontOf("Friend"), power: fontOf("力"), amount: typed.find(w => w.text === "32" && w.font.startsWith("900 30px"))?.y };
+  // a crest pin's rim, as CardPin.qml rounds it
+  const radii = [], round = CanvasRenderingContext2D.prototype.roundRect;
+  CanvasRenderingContext2D.prototype.roundRect = function (x, y, w, h, r) { radii.push([w, r]); return round.call(this, x, y, w, h, r); };
+  project.card.sticker.pinStyle = "crest";
+  try { await words(design, { capturing: false, profile: own }); } finally { CanvasRenderingContext2D.prototype.roundRect = round; }
+  const crest = radii.find(([w]) => Math.abs(w - 116 * .72) < 1e-6)?.[1];
+  // a Holographic received card with a tester seal, swept at .6 s
+  const full = new api.WebGLRenderTarget(630, 880), dot = new Uint8Array(4), at = (x, y) => {
+    ctx.renderer.readRenderTargetPixels(full, x, 879 - y, 1, 1, dot);
+    return Array.from(dot);
+  };
+  const layered = api.card.create(ctx, planes);
+  magenta = true;
+  await api.settle(() => layered.render({ ...blank, source: { kind: "print", entry: { ...strong, hero: { kind: "default", source: "", file: "" } } }, seconds: .6 }, full), layered.ready);
+  magenta = false;
+  const layers = { seal: at(554, 130), ruler: at(300, 549) };
+  layered.dispose(); full.dispose();
   api.setWords({ dir: "ltr", words: {} });
   page.dispose();
   window.wearAgain = async () => {
@@ -384,5 +430,6 @@ async function exercise(api, entry, extra) {
     return again;
   };
   return { still, print, atlas, vector, mono, frame0, frame1, fallback, shifts, pack, world, record, motion, designed, tradedArt,
-    worn: [await wear(extra.worn[0])], words: { said, printed, stuck } };
+    worn: [await wear(extra.worn[0])], words: { said, printed, stuck }, arabic: arabic && { direction: arabic.direction, align: arabic.align, x: Math.round(arabic.x) },
+    elided, material, crest, layers };
 }
