@@ -100,7 +100,8 @@ if (process.release.name === "node" && !process.versions.electron) {
     win = openWindow({ hidden: true, width: 960, height: 540 });
     win.show();
     const js = (script, user = false) => win.webContents.executeJavaScript(script, user).catch(error => {
-      throw new Error(`${step}: renderer failed evaluating ${script.slice(0, 180)}`, { cause: error });
+      // the cause goes in the message: this child's stderr is all the parent test prints
+      throw new Error(`${step}: renderer failed evaluating ${script.slice(0, 180)}: ${error?.message ?? error}`, { cause: error });
     });
     const button = name => `[...(document.querySelector('[role=alertdialog]') ?? document.querySelector('.flow-dialog') ?? document.querySelector('.section') ?? document).querySelectorAll('button'), ...document.querySelectorAll('.activity-rail button, [role=menuitem]')].find(b => !b.disabled && b.offsetWidth && (b.getAttribute('aria-label') === ${JSON.stringify(name)} || b.textContent.trim() === ${JSON.stringify(name)}))`;
     const click = async name => {

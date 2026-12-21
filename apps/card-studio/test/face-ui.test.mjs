@@ -142,7 +142,8 @@ test("A QML face draws as the Hub renders it on Design and on Your card, and sti
     return r && c && r.width ? { x: r.x + r.width / 2, y: r.y + r.height * 0.7, w: r.width, h: r.height } : null;
   })()`);
   const look_ = async view => { const c = await until(() => centre(view), "the card"); return colour(decode(await view.shot()), c.x, c.y); };
-  const text = view => view.evaluate("document.body.innerText");
+  // a window just opened may not have built its body yet
+  const text = view => view.evaluate("document.body?.innerText ?? ''");
   const requested = Date.now();
   const cache = join(box.env.XDG_CACHE_HOME, "ryoku", "card-studio-face", id);
   const shots = process.env.CARD_STUDIO_SHOTS;
