@@ -618,5 +618,8 @@ test("Exact preview shows the saved revision as Ryoku draws it and leaves no fil
   })()`), "the exact picture", 120_000);
   assert.equal(shown.caption, `Exact preview, revision ${md5.slice(0, 8)}`);
   assert.ok(shown.width > 100);
+  // beside the card, never over it (it once sat over the stage's corner, on the card)
+  assert.ok(await view.evaluate(`document.querySelector(".ed-exact").getBoundingClientRect().left >= document.querySelector(".stage").getBoundingClientRect().right`),
+    "the exact picture beside the card");
   assert.deepEqual((await readdir(box.env.XDG_RUNTIME_DIR)).filter(name => name.startsWith("card-studio-editor-")), []);
 });

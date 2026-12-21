@@ -61,6 +61,8 @@
 .ed-compare figure { margin: 0; text-align: center; color: var(--muted); font-size: 12px; }
 .ed-compare-card { aspect-ratio: 630 / 880; }
 .ed-exact { position: absolute; top: 8px; inset-inline-end: 8px; z-index: 1; display: grid; grid-template-columns: 1fr auto; gap: 4px; width: min(34%, 260px); margin: 0; padding: 8px; }
+/* Exact preview stands beside the card, never over it: the stage gives it the end column */
+.ed-stage-wrap:has(> .ed-exact) .stage { inset-inline-end: calc(min(34%, 260px) + 16px); }
 .ed-exact img { grid-column: 1 / -1; width: 100%; }
 .ed-exact figcaption { align-self: center; color: var(--muted); font-size: 12px; }
 
