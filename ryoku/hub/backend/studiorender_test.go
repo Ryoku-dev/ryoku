@@ -447,6 +447,63 @@ func TestStudioRenderWebPLoop(t *testing.T) {
 	})
 }
 
+// A SIGTERM while the frames are being encoded must end the run through its cleanups: the
+// frame folder and the half-written WebP go, and the encoder does not outlive it.
+func TestStudioRenderLoopTerminatedWhileEncoding(t *testing.T) {
+	if work := os.Getenv("TEST_STUDIO_WORK"); work != "" {
+		home := studioCLIHome(t)
+		id, _ := studioTestCreate(t, "Encode")
+		t.Setenv("WAYLAND_DISPLAY", "wayland-test")
+		t.Setenv("PATH", home+":"+os.Getenv("PATH"))
+		fakeLoopQS(t, home, 12, `{"frames":12,"width":8,"height":12,"loop":1}`)
+		stub := "#!/bin/sh\necho $$ > \"$TEST_STUDIO_WORK/started\"\nexec sleep 30\n"
+		if err := os.WriteFile(filepath.Join(home, "img2webp"), []byte(stub), 0700); err != nil {
+			t.Fatal(err)
+		}
+		_, err := studioCommand([]string{"render", id, filepath.Join(work, "out", "loop.webp")}, nil)
+		if err == nil {
+			t.Fatal("a terminated encode reported success")
+		}
+		return
+	}
+	work := t.TempDir()
+	for _, d := range []string{"out", "tmp"} {
+		if err := os.Mkdir(filepath.Join(work, d), 0700); err != nil {
+			t.Fatal(err)
+		}
+	}
+	cmd := exec.CommandContext(t.Context(), os.Args[0], "-test.run=^TestStudioRenderLoopTerminatedWhileEncoding$")
+	cmd.Env = append(os.Environ(), "TEST_STUDIO_WORK="+work, "TMPDIR="+filepath.Join(work, "tmp"))
+	if err := cmd.Start(); err != nil {
+		t.Fatal(err)
+	}
+	var pid int
+	deadline := time.Now().Add(10 * time.Second)
+	for {
+		data, _ := os.ReadFile(filepath.Join(work, "started"))
+		if n, _ := fmt.Sscan(string(data), &pid); n == 1 {
+			break
+		}
+		if time.Now().After(deadline) {
+			cmd.Process.Kill()
+			t.Fatal("the encoder never started")
+		}
+		time.Sleep(10 * time.Millisecond)
+	}
+	if err := cmd.Process.Signal(syscall.SIGTERM); err != nil {
+		t.Fatal(err)
+	}
+	if err := cmd.Wait(); err != nil {
+		t.Fatalf("the run did not end cleanly: %v", err)
+	}
+	for _, pattern := range []string{"tmp/ryoku-studio-loop-*", "out/.ryoku-loop-*", "out/*"} {
+		if left, _ := filepath.Glob(filepath.Join(work, pattern)); len(left) > 0 {
+			t.Errorf("%s left behind: %v", pattern, left)
+		}
+	}
+	syscall.Kill(pid, syscall.SIGKILL)
+}
+
 func TestStudioWebPCapability(t *testing.T) {
 	caps, _ := studioSchema().(map[string]any)["capabilities"].([]string)
 	if !slices.Contains(caps, "render-webp") {

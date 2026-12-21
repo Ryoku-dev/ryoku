@@ -321,6 +321,10 @@ func studioExport(id, out, plane string, at float64, front, linked bool, base st
 // studioExportLoop has the renderer draw one PNG per frame of the loop (the card's face alone, or
 // one plane), then encodes them as a lossy animated WebP written whole and renamed into place
 func studioExportLoop(job studioRenderJob, base, full string) (any, error) {
+	// Held to the end so a SIGTERM during the encode ends this function and its deferred
+	// cleanups run, instead of the default handler killing the process with files behind.
+	sig, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
+	defer stop()
 	frames, err := os.MkdirTemp("", "ryoku-studio-loop-")
 	if err != nil {
 		return nil, err
@@ -360,7 +364,7 @@ func studioExportLoop(job studioRenderJob, base, full string) (any, error) {
 	}
 	tmp.Close()
 	defer os.Remove(tmp.Name())
-	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Minute)
+	ctx, cancel := context.WithTimeout(sig, 2*time.Minute)
 	defer cancel()
 	data, err := studioAnimatedWebP(ctx, paths, durations, tmp.Name(), maxPictureBytes, true)
 	if err != nil {
