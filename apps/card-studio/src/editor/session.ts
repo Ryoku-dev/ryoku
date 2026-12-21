@@ -22,6 +22,12 @@ export interface Session {
   exact: { url: string; revision: string } | null; // the QML picture beside the canvas
 }
 
+// the stage's one-letter keys (Canvas.qml, and StudioWindow.qml's I); the tool plates hint the same
+export const STAGE_KEYS: Record<string, { tool: Tool; shape?: string } | "picture"> = {
+  v: { tool: "select" }, h: { tool: "hand" }, r: { tool: "shape", shape: "shape/square" }, o: { tool: "shape", shape: "shape/circle" },
+  l: { tool: "line" }, p: { tool: "pen" }, b: { tool: "draw" }, t: { tool: "text" }, i: "picture",
+};
+
 export const DEFAULTS: Session = {
   tool: "select", shape: "shape/square", playing: false, seconds: 0, zoom: 1, pan: { x: 0, y: 0 }, focus: "",
   back: false, previewPin: false, previewing: false, kept: null, tab: "add", exact: null,

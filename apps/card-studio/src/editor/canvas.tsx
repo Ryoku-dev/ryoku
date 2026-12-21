@@ -20,7 +20,7 @@ import * as edits from "./edits.ts";
 import * as geo from "./geometry.ts";
 import { pieceOf } from "./library.ts";
 import { useProfile } from "./profile.ts";
-import { session, update, useSession, type Tool } from "./session.ts";
+import { session, STAGE_KEYS, update, useSession, type Tool } from "./session.ts";
 
 type Point = geo.Point;
 type Start = { x: number; y: number; plane: PlaneName };
@@ -37,10 +37,6 @@ type Handle = { sx: number; sy: number; start: Point; layers: Layer[]; pose: Pos
 // a library piece dragged from Add: {kind, src, name, motion}
 export const PIECE = "application/x-ryoku-piece";
 const MAKING: Tool[] = ["shape", "line", "draw", "pen", "text"];
-const TOOL_KEYS: Record<string, { tool: Tool; shape?: string }> = {
-  v: { tool: "select" }, h: { tool: "hand" }, r: { tool: "shape", shape: "shape/square" }, o: { tool: "shape", shape: "shape/circle" },
-  l: { tool: "line" }, p: { tool: "pen" }, b: { tool: "draw" }, t: { tool: "text" },
-};
 const clamp = (v: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, v));
 const editable = (target: EventTarget | null) => target instanceof HTMLElement && (target.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(target.tagName));
 
@@ -462,9 +458,10 @@ export function EditorCanvas({ onDrop, onMenu }: { onDrop(files: File[], at: edi
     else if (ctrl && key === "0") update({ zoom: 1, pan: { x: 0, y: 0 } });
     else if (ctrl && (key === "=" || key === "+")) zoomAt(1.25, { x: size.width / 2, y: size.height / 2 });
     else if (ctrl && key === "-") zoomAt(0.8, { x: size.width / 2, y: size.height / 2 });
-    else if (!ctrl && !event.altKey && TOOL_KEYS[key.toLowerCase()]) {
-      const t = TOOL_KEYS[key.toLowerCase()];
-      update(t.shape ? { tool: t.tool, shape: t.shape } : { tool: t.tool });
+    else if (!ctrl && !event.altKey && STAGE_KEYS[key.toLowerCase()]) {
+      const t = STAGE_KEYS[key.toLowerCase()];
+      if (t === "picture") void act.choosePicture();
+      else update(t.shape ? { tool: t.tool, shape: t.shape } : { tool: t.tool });
     } else return;
     event.preventDefault();
   }

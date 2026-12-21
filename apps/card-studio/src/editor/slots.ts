@@ -1,6 +1,7 @@
 // Dialogs the Design top bar opens that other packages own (WP7: Designs, Music, Video, Share).
 // Each registers its opener here; until one has, its button is off. The video dialog's
-// finish() is the shell's (G12, G30), not this bar's.
+// finish() is the shell's (G12, G30), not this bar's. Each shows as a modal dialog
+// (aria-modal), which is what stops Design's Undo, Redo and clipboard keys meanwhile.
 export interface Slots {
   designs?(): void;
   music?(): void;

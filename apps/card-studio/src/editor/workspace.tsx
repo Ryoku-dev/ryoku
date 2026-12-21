@@ -25,14 +25,15 @@ export const COMPACT = 1050;
 const editable = (target: EventTarget | null) => target instanceof HTMLElement && (target.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(target.tagName));
 
 // Undo, Redo and the clipboard act wherever focus is in Design, except in a field (StudioBody.qml);
-// while the Video dialog shows they do nothing (G27)
+// while a dialog holds the window (Music, Video, Designs: StudioWindow.qml editing) they do nothing
+const modal = () => !!document.querySelector('[aria-modal="true"], dialog:modal');
 function globalKeys(event: KeyboardEvent) {
   const s = session();
   if (event.key === "Escape" && s.previewing) {
     setPreviewing(false);
     return event.preventDefault();
   }
-  if (editable(event.target) || !(event.ctrlKey || event.metaKey) || s.previewing || slots.videoOpen?.()) return;
+  if (editable(event.target) || !(event.ctrlKey || event.metaKey) || s.previewing || modal() || slots.videoOpen?.()) return;
   const key = event.key.toLowerCase(), video = !!store.video;
   if (key === "z" && !event.shiftKey) store.undo();
   else if ((key === "z" && event.shiftKey) || key === "y") store.redo();

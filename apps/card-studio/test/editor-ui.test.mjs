@@ -179,6 +179,18 @@ test("Design makes, moves, undoes, reopens, takes a GIF, meets outside edits and
   await until(async () => near((await layer(a, text.id)).x, text.x), "Undo on disk");
   await view.key("Z", CTRL | SHIFT);
   await until(async () => near((await layer(a, text.id)).x, moved.x), "Redo on disk");
+  // a dialog holding the window (Music, Video, Designs) holds Design's keys meanwhile
+  await view.evaluate(`(() => {
+    const held = document.body.appendChild(document.createElement("div"));
+    held.id = "held";
+    held.setAttribute("role", "dialog");
+    held.setAttribute("aria-modal", "true");
+    held.appendChild(document.createElement("button")).focus();
+  })()`);
+  await view.key("z", CTRL);
+  await sleep(1500);
+  assert.ok(near((await layer(a, text.id)).x, moved.x), "no Undo under a dialog");
+  await view.evaluate(`document.getElementById("held").remove()`);
 
   // another design and back: the layers shown are the ones saved
   await opened(b, "Elsewhere");

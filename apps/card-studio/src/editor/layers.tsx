@@ -143,7 +143,7 @@ export function LayersPane() {
       <IconButton icon={SelectionPlusIcon} label={tr("Group the chosen layers")} shortcut="Ctrl G" disabled={selection.length < 2} onClick={() => act.group()} />
       <IconButton icon={SelectionSlashIcon} label={tr("Ungroup")} shortcut="Ctrl Shift G" disabled={!grouped} onClick={() => act.ungroup()} />
       <IconButton icon={CopyIcon} label={tr("Duplicate")} shortcut="Ctrl D" disabled={!selection.length} onClick={() => act.duplicate()} />
-      <IconButton icon={TrashIcon} label={tr("Delete")} shortcut="Delete" disabled={!selection.length} onClick={() => act.remove()} />
+      <IconButton icon={TrashIcon} label={tr("Delete")} shortcut="Del" disabled={!selection.length} onClick={() => act.remove()} />
     </div>
   </div>;
 }
