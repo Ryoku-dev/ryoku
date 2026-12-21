@@ -2,7 +2,7 @@
 // studio:// images, with recording passes independent of shader availability.
 import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
-import { readFileSync, mkdirSync, writeFileSync } from "node:fs";
+import { copyFileSync, readFileSync, mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { once } from "node:events";
 
@@ -11,6 +11,26 @@ if (!process.versions.electron) {
   const { build } = await import("vite");
   const { default: electron } = await import("electron");
   const { sandbox } = await import("../../../scripts/sandbox.mjs");
+  test("the packaged main process can gather the code without Vite or the source tree", async t => {
+    const box = await sandbox();
+    t.after(() => box.close());
+    for (const name of ["hub.mjs", "paths.mjs", "card-facts.mjs"])
+      copyFileSync(join("dist-electron", name), join(box.root, name));
+    const build = await box.run(process.execPath, [join(import.meta.dirname, "build-rarity.mjs"), box.root]);
+    assert.equal(build.code, 0, build.stderr);
+    const check = join(box.root, "check.mjs");
+    writeFileSync(check, `
+      import assert from "node:assert/strict";
+      import { cardFacts, cardCodeFlags } from "./card-facts.mjs";
+      import { run } from "./hub.mjs";
+      const code = await run(["profile", "code", ...cardCodeFlags(await cardFacts())]);
+      assert.deepEqual(code.ys, [550, 608, 666]);
+      assert.deepEqual(code.levels.map(row => row.length), [138, 138, 138]);
+    `);
+    const result = await box.run(process.execPath, [check]);
+    assert.equal(result.code, 0, result.stderr);
+  });
+
   test("all five sources, captured tilt, pack assets, print atlas and vector loops", { timeout: 90_000 }, async t => {
     const entry = join(import.meta.dirname, "card-proof.js");
     const [bundle] = await build({

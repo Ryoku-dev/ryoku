@@ -1,6 +1,7 @@
 // SysInfo.qml, CardCode.qml and Updates.qml at 1f47947a0. The helpers describe
 // the focused display. A code carries the best display, which can be another one.
 import { execFile } from "node:child_process";
+import { existsSync } from "node:fs";
 import { readFile } from "node:fs/promises";
 import { connect } from "node:net";
 import { uptime } from "node:os";
@@ -64,9 +65,11 @@ function desktop(): Promise<{ provider?: string; release?: string }> {
   });
 }
 
-// Main runs under Node, outside the renderer's Vite plugin. Use the same
-// in-tree import hook that node --test uses, never JS in a user's Hub folder.
+// Main runs outside the renderer's Vite plugin. The package has the
+// transformed Hub module beside this file. Source tests use the Node hook.
 async function rarity(): Promise<typeof import("../src/qmljs/registry/rarity.js")> {
+  const bundled = new URL("./card-rarity.mjs", import.meta.url);
+  if (existsSync(bundled)) return import(bundled.href);
   await import(new URL("../src/qmljs/hook.mjs", import.meta.url).href);
   const id = "@hub/registry/rarity.js";
   return import(id);
