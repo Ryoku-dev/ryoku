@@ -289,11 +289,14 @@ exports, so nobody edits `src/dev/harness.tsx`:
 
 `card` loads `studio://templates/<template>.json` (`loadTemplate` fills what Go's zero values give a
 template) and draws it with no profile at `t` seconds; `preset` swaps its scene, such as `_demo` before
-a preset is ported. `plane` draws one plane of a template alone. `fx` draws the pass over a grey checker
+a preset is ported. `plane` draws one plane of a template alone. `fx` draws the pass over dark squares
 with every query value but `w` and `h` as its params: numbers, `a,b,...` as number lists (vector2d,
-`rect`), anything else as text (colours); `_demo` is a premultiplied invert that shows `rect`, `opacity`
-and `blend`. `scene` draws the preset at the state SceneView gives those settings, `t` being the scene
-clock (0 to 6) and `tap` a point in 0..1 of the view with its ripple at full. `settle(draw, ready)` in
+vector4d), a fixture's name (`photo`, `figure`, `paper`, `sheet`, `words`, `checker`) as that made-up
+picture and `input=<name>` as the input, anything else as text (colours). A value `a|b|c` draws one cell
+per choice, the harness setting each cell's `rect`; `target=1` draws through a render target. An unknown
+picture or a param of the wrong shape fails the route; `src/render/fx/README.md` has the rest. `scene`
+draws the preset at the state SceneView gives those settings, `t` being the scene clock (0 to 6) and
+`tap` a point in 0..1 of the view with its ripple at full. `settle(draw, ready)` in
 `src/render/core/harness.ts` draws until every load has landed.
 
 ## Who owns what
