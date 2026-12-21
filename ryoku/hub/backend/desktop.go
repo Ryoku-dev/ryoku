@@ -751,7 +751,9 @@ func printJSON(v any) error {
 	return nil
 }
 
-func atomicWrite(path string, b []byte, mode os.FileMode) error {
+// atomicWrite syncs the temp file before the rename, so a crash leaves the old
+// file or the whole new one, and removes the temp file when any step fails.
+func atomicWrite(path string, b []byte, mode os.FileMode) (err error) {
 	if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
 		return err
 	}
@@ -760,18 +762,21 @@ func atomicWrite(path string, b []byte, mode os.FileMode) error {
 		return err
 	}
 	tmp := f.Name()
-	if _, err := f.Write(b); err != nil {
-		f.Close()
-		os.Remove(tmp)
-		return err
+	defer func() {
+		if err != nil {
+			os.Remove(tmp)
+		}
+	}()
+	if _, err = f.Write(b); err == nil {
+		err = f.Chmod(mode)
 	}
-	if err := f.Chmod(mode); err != nil {
-		f.Close()
-		os.Remove(tmp)
-		return err
+	if err == nil {
+		err = f.Sync()
 	}
-	if err := f.Close(); err != nil {
-		os.Remove(tmp)
+	if cerr := f.Close(); err == nil {
+		err = cerr
+	}
+	if err != nil {
 		return err
 	}
 	return os.Rename(tmp, path)
