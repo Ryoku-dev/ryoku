@@ -13,6 +13,7 @@ import { HubError, studio } from "../hub.mts";
 import { projectsDir, xdg } from "../paths.mts";
 import { md5, watchProject } from "../watch.mts";
 import { check, Refused, type Context } from "./context.mts";
+import { tr } from "../i18n.mts";
 import { whileAsking } from "../quit.mts";
 
 const GUIDES = ["start", "interactive", "agent", "layers", "motion", "qml", "share", "submit", "card"] as const;
@@ -25,6 +26,7 @@ const PASTE_LIMIT = 32 << 20; // what ryoku-hub reads of a picture (mediaOutputL
 let unwatch = () => {};
 let schema: Promise<unknown> | undefined;
 let pastes = "";
+const kept: string[] = [];
 
 // once per run; a failure is not kept, so the next ask tries again
 export const hubSchema = () => schema ??= studio("schema").catch(error => {
@@ -36,6 +38,7 @@ export const hubSchema = () => schema ??= studio("schema").catch(error => {
 const wlPaste = (args: string[]) => new Promise<Buffer | null>((resolve, reject) => {
   execFile("wl-paste", args, { encoding: "buffer", maxBuffer: PASTE_LIMIT, timeout: 10_000 }, (error, stdout) => {
     if ((error as NodeJS.ErrnoException | null)?.code === "ERR_CHILD_PROCESS_STDIO_MAXBUFFER") reject(new Refused("That picture is larger than Card Studio takes (32 MiB)."));
+    else if ((error as { killed?: boolean } | null)?.killed) reject(new Refused(tr("The clipboard took too long to hand over its picture. Try again.")));
     else resolve(error ? null : stdout);
   });
 });
@@ -110,7 +113,7 @@ export function register(ctx: Context): void {
   on("write-text", p => clipboard.writeText(check.text(p.text, 4 << 20)));
   // The copied picture's own bytes in a file for `studio import --file-only`: Electron's image
   // clipboard would re-encode them, losing the animation and the proof a card carries (R24).
-  // ponytail: pastes stay in the run's folder until quit; delete each after import if they pile up
+  // pastes stay in the run's folder until quit, the newest few only: it is RAM on a tmpfs
   on("paste-file", async () => {
     const offered = String(await wlPaste(["--list-types"]) ?? "").split("\n");
     const type = PICTURES.find(kind => offered.includes(kind));
@@ -122,6 +125,8 @@ export function register(ctx: Context): void {
     }
     const path = join(pastes, `${randomUUID()}.${type.slice("image/".length)}`);
     await writeFile(path, bytes, { mode: 0o600 });
+    kept.push(path);
+    while (kept.length > 4) rmSync(kept.shift()!, { force: true });
     return { path, type };
   });
 

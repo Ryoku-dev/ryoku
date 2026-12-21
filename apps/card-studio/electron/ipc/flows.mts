@@ -12,7 +12,9 @@ import { HubError, run, studio } from "../hub.mts";
 import { profileRun } from "../profile-edit.mts";
 import { projectsDir, readContained, xdg } from "../paths.mts";
 import { check, Refused, type Context } from "./context.mts";
+import { tr } from "../i18n.mts";
 import { whileAsking } from "../quit.mts";
+import { readThumb, writeThumb } from "../thumbs.mts";
 
 // Node waits longer than Go, so Go's words arrive first: a song is decoded within 30 s (we wait
 // 120 s), a clip takes up to 110 s to compress and 30 s for its poster (we wait 180 s), and a
@@ -116,13 +118,11 @@ export function register(ctx: Context): void {
       const current = await stat(join(projectsDir(), id, "project.json")).catch(() => null);
       const cached = await stat(join(dir, file)).catch(() => null);
       if (!current || !cached || cached.mtimeMs < current.mtimeMs) return null;
-      const found = await readContained(dir, file);
-      return found && found.length <= 2 << 20 ? new Uint8Array(found) : null;
+      return readThumb(dir, file);
     }
     const png = p.png;
     if (!(png instanceof Uint8Array) || png.byteLength > 2 << 20) throw new Refused("That thumbnail is not a picture this app keeps.");
-    await mkdir(dir, { recursive: true, mode: 0o700 });
-    await writeFile(join(dir, file), png, { mode: 0o600 });
+    await writeThumb(dir, file, png);
     return null;
   });
 
@@ -213,7 +213,10 @@ export function register(ctx: Context): void {
       if (linked) argv.push("--linked");
       if (kind === "sticker") argv.push("--plane", "sticker");
       if (way === "copy") argv.push("--copy");
-      const answer = await studio("render", argv, { output: out }) as { bytes?: number; problems?: { layer?: string; problem: string }[] };
+      // Go's one-word refusal, in the words the editor's render path uses
+      const answer = await studio("render", argv, { output: out }).catch(error => {
+        throw error instanceof Error && error.message === "changed" ? new Refused(tr("The design changed while it was being drawn. Try again with the latest version.")) : error;
+      }) as { bytes?: number; problems?: { layer?: string; problem: string }[] };
       const shown = out.startsWith(`${homedir()}/`) ? `~${out.slice(homedir().length)}` : out;
       return { file: scratch ? "" : out, shown: scratch ? "" : shown, bytes: answer.bytes ?? 0, problems: answer.problems ?? [] };
     } finally {
