@@ -1,6 +1,7 @@
 // The one place Card Studio runs ryoku-hub. Go owns every lasting change, so this is the only
 // writer the app has. Pure Node, so the unit tests run it against a fake ryoku-hub on PATH.
-import { execFile } from "node:child_process";
+import { spawn } from "node:child_process";
+import { stat } from "node:fs/promises";
 
 // "conflict": a save whose --base no longer matches the disk; data.md5 is the disk's
 export type HubFailure = "error" | "conflict" | "refusal" | "timeout" | "missing" | "canceled" | "output" | "input";
@@ -17,20 +18,24 @@ export class HubError extends Error {
 }
 
 export interface RunOptions {
-  stdin?: string;
+  stdin?: string | Buffer;
   timeout?: number; // ms, for callers that know better than the table below
-  signal?: AbortSignal; // aborting kills the child
+  signal?: AbortSignal; // aborting kills the child and everything it started
+  // a command that writes this file and prints nothing (profile card ... <file>) answers {output}
+  output?: string;
 }
 
 const DEFAULT_TIMEOUT = 20_000;
-// per verb, from the QML callers and Go's own limits (map-critic 3.12)
-const TIMEOUTS: Record<string, number> = {
-  import: 120_000, "export-project": 120_000, "import-project": 120_000, cloud: 120_000,
-  bake: 300_000, pack: 300_000, depth: 310_000, render: 360_000,
+// Above Go's own deadlines (design.md R4), so Go always reports first: render draws for up to 6 min,
+// pack draws 6 min then encodes 5, bake and depth encode or run a model for 5, paste fetches a
+// link for 20 s, import decodes a picture for up to 3 min (mediaDeadline).
+export const TIMEOUTS: Record<string, number> = {
+  render: 390_000, pack: 690_000, bake: 315_000, depth: 315_000, paste: 40_000, import: 195_000, "import-project": 195_000,
 };
 const TEXT = new Set(["help", "guide"]);
 const STDIN_LIMIT: Record<string, number> = { paste: 4 << 20 };
 const PROJECT_STDIN = 256 << 10;
+const OUTPUT_LIMIT = 16 << 20;
 // Verbs that write project.json run one at a time per project. depth runs a model for minutes and
 // edits under Go's lock, so it does not hold up saves.
 const WRITES = new Set(["save", "rename", "delete", "import", "paste", "set", "unset", "add", "update", "remove", "order", "cloud"]);
@@ -49,9 +54,16 @@ export function studio(verb: string, args: string[] = [], options: RunOptions = 
   return turn;
 }
 
+// The child leads its own process group, so a timeout or cancel also stops what it started (the
+// qs renderer of studio render and pack, which may be uploading a hosted share): SIGTERM to the
+// group, SIGKILL after 2 s.
 export function run(argv: string[], options: RunOptions & { text?: boolean; stdinLimit?: number } = {}): Promise<unknown> {
   return new Promise((resolve, reject) => {
-    const { stdin, signal, text } = options;
+    const { stdin, signal, text, output } = options;
+    if (argv[0] === "studio" && argv[1] === "submit") {
+      reject(new HubError("Card Studio never submits; the person sends a design from Submit.", "error"));
+      return;
+    }
     if (stdin !== undefined && Buffer.byteLength(stdin) > (options.stdinLimit ?? PROJECT_STDIN)) {
       reject(new HubError("That is more than Card Studio can send at once.", "input"));
       return;
@@ -60,42 +72,57 @@ export function run(argv: string[], options: RunOptions & { text?: boolean; stdi
       reject(new HubError("Canceled.", "canceled"));
       return;
     }
-    const child = execFile("ryoku-hub", argv, { timeout: options.timeout ?? DEFAULT_TIMEOUT, maxBuffer: 16 << 20, signal },
-      (error, stdout, stderr) => {
-        if (error) {
-          const code = (error as NodeJS.ErrnoException).code;
-          if (code === "ENOENT") reject(new HubError("ryoku-hub is missing. Run ryoku update, then try again.", "missing"));
-          else if (signal?.aborted) reject(new HubError("Canceled.", "canceled"));
-          else if (error.killed) reject(new HubError(`ryoku-hub ${argv.slice(0, 2).join(" ")} did not finish in time.`, "timeout"));
-          else if (code === "ERR_CHILD_PROCESS_STDIO_MAXBUFFER") reject(new HubError("ryoku-hub answered with too much.", "output"));
-          else {
-            const data = parse(stdout);
-            const said = data && typeof data === "object" && typeof (data as { error?: unknown }).error === "string"
-              ? (data as { error: string }).error : "";
-            reject(new HubError(said || stderr.trim().replace(/^ryoku-hub: /, "").slice(0, 500) || `ryoku-hub stopped with code ${code}.`,
-              said === "conflict" ? "conflict" : "error", data));
-          }
-          return;
-        }
-        if (text) {
-          resolve(stdout.trim());
-          return;
-        }
+    const child = spawn("ryoku-hub", argv, { detached: true, stdio: ["pipe", "pipe", "pipe"] });
+    let stopped: HubFailure | null = null;
+    const stop = (why: HubFailure) => {
+      if (stopped || !child.pid) return;
+      stopped = why;
+      const kill = (name: NodeJS.Signals) => { try { process.kill(-child.pid!, name); } catch { /* gone */ } };
+      kill("SIGTERM");
+      setTimeout(() => kill("SIGKILL"), 2000).unref();
+    };
+    const timer = setTimeout(() => stop("timeout"), options.timeout ?? DEFAULT_TIMEOUT);
+    const abort = () => stop("canceled");
+    signal?.addEventListener("abort", abort);
+    let stdout = "";
+    let stderr = "";
+    child.stdout.setEncoding("utf8").on("data", (chunk: string) => {
+      stdout += chunk;
+      if (stdout.length > OUTPUT_LIMIT) stop("output");
+    });
+    child.stderr.setEncoding("utf8").on("data", (chunk: string) => { stderr = (stderr + chunk).slice(-4096); });
+    child.stdin.on("error", () => undefined);
+    child.stdin.end(stdin);
+    let failed: NodeJS.ErrnoException | null = null;
+    child.on("error", error => { failed = error; });
+    child.on("close", async (code, killed) => {
+      clearTimeout(timer);
+      signal?.removeEventListener("abort", abort);
+      if (failed?.code === "ENOENT") reject(new HubError("ryoku-hub is missing. Run ryoku update, then try again.", "missing"));
+      else if (stopped === "canceled") reject(new HubError("Canceled.", "canceled"));
+      else if (stopped === "timeout") reject(new HubError(`ryoku-hub ${argv.slice(0, 2).join(" ")} did not finish in time.`, "timeout"));
+      else if (stopped === "output") reject(new HubError("ryoku-hub answered with too much.", "output"));
+      else if (failed || code !== 0) {
         const data = parse(stdout);
-        if (data === undefined) {
-          reject(new HubError("ryoku-hub gave an answer Card Studio cannot read.", "output"));
-          return;
-        }
+        const said = data && typeof data === "object" && typeof (data as { error?: unknown }).error === "string"
+          ? (data as { error: string }).error : "";
+        reject(new HubError(said || stderr.trim().replace(/^ryoku-hub: /, "").slice(0, 500) || failed?.message || `ryoku-hub stopped (${killed ?? `code ${code}`}).`,
+          said === "conflict" ? "conflict" : "error", data));
+      } else if (text) resolve(stdout.trim());
+      else if (output !== undefined && stdout.trim() === "") {
+        const made = await stat(output).then(info => info.isFile(), () => false);
+        if (made) resolve({ output });
+        else reject(new HubError("ryoku-hub finished without writing the file.", "output"));
+      } else {
+        const data = parse(stdout);
         // exit 0 with ok:false (bake, pack, paste, submit) or canSubmit:false (check) is a refusal
-        const answer = data as { ok?: unknown; canSubmit?: unknown; error?: unknown };
-        if (answer && typeof answer === "object" && (answer.ok === false || answer.canSubmit === false)) {
+        const answer = data as { ok?: unknown; canSubmit?: unknown; error?: unknown } | undefined;
+        if (data === undefined) reject(new HubError("ryoku-hub gave an answer Card Studio cannot read.", "output"));
+        else if (answer && typeof answer === "object" && (answer.ok === false || answer.canSubmit === false)) {
           reject(new HubError(typeof answer.error === "string" && answer.error ? answer.error : "ryoku-hub refused.", "refusal", data));
-          return;
-        }
-        resolve(data);
-      });
-    child.stdin?.on("error", () => undefined);
-    child.stdin?.end(stdin);
+        } else resolve(data);
+      }
+    });
   });
 }
 
