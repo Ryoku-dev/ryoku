@@ -1,0 +1,147 @@
+// The renderer core's arithmetic, checked without a GPU: LayerItem's texel steps and outline
+// ring, MultiEffect's blur plan, weights and mask edges, Qt's Fit for text, PlaneView's entries,
+// and the defects found while porting (a font string the browser could not load, quads culled
+// when a mirror turns them over, Qt's WebP background).
+import assert from "node:assert/strict";
+import test from "node:test";
+import * as THREE from "three";
+import { blurPlan, blurWeights, maskEdges, pieceMaterial, uvBox } from "./effect.ts";
+import { outlineOffsets } from "./layer.ts";
+import { planeEntries, qmlLayers } from "./planes.ts";
+import { cssFont, fitText, fontReady, texels, typeface, webpBackground, type Metrics } from "./raster.ts";
+import type { Layer } from "../../shared/project.ts";
+
+const close = (a: number, b: number, what: string, within = 1e-9) => assert.ok(Math.abs(a - b) < within, `${what}: ${a} vs ${b}`);
+
+test("a vector is rasterised at twice its size in steps of 64, from 64 to 4096", () => {
+  assert.deepEqual([1, 32, 33, 100, 2048, 5000].map(texels), [64, 64, 128, 256, 4096, 4096]);
+});
+
+test("the blur pads by 64 times one plus the multiplier and halves five times from half the padded size", () => {
+  const plan = blurPlan(100, 50, 1);
+  assert.equal(plan.padding, 128);
+  assert.deepEqual(plan.outer, { width: 356, height: 306 });
+  assert.deepEqual(plan.levels.map(l => [l.width, l.height]), [[184, 160], [92, 80], [46, 40], [23, 20], [11.5, 10]]);
+  assert.deepEqual(plan.levels[0].offset, [2 / 184, 2 / 160]);
+  assert.equal(blurPlan(10, 10, 0).padding, 64);
+});
+
+test("the blur's weights sum to one and keep the source alone at no blur", () => {
+  for (const amount of [0, 0.3, 0.6, 1]) close(blurWeights(amount).reduce((a, b) => a + b), 1, `sum at ${amount}`);
+  assert.deepEqual(blurWeights(0), [1, 0, 0, 0, 0, 0]);
+  // a full blur leans on the two smallest levels
+  const full = blurWeights(1);
+  close(full[4], full[5], "levels 4 and 5");
+  assert.ok(full[4] > full[3] && full[0] === 0);
+});
+
+test("LayerItem's mask (threshold 0.5, spread 1) is a smoothstep over the whole alpha", () => {
+  const [a, b, c, d] = maskEdges(0.5, 1);
+  close(a, 0.0001, "low edge", 1e-7);
+  close(b, 1.0002, "high edge", 1e-7);
+  assert.ok(c < 0 && d < 0, "the upper threshold never cuts");
+});
+
+test("uvBox maps a drawn rect into a texture whose top is its last row", () => {
+  assert.deepEqual(uvBox({ x: 10, y: 20, width: 50, height: 40 }, { x: 0, y: 0, width: 100, height: 80 }), [0.1, 0.75, 0.5, -0.5]);
+});
+
+test("the outline is 8 to 24 copies a ring and up to three rings out to its width", () => {
+  const thin = outlineOffsets(3);
+  assert.equal(thin.length, 8);
+  for (const o of thin) close(Math.hypot(o.x, o.y), 3, "thin ring");
+  const wide = outlineOffsets(20);
+  assert.equal(wide.length, 72);
+  close(Math.hypot(wide[71].x, wide[71].y), 20, "outer ring");
+  close(Math.hypot(wide[0].x, wide[0].y), 20 / 3, "inner ring");
+  // each ring starts half a radian further round (LayerItem's angle)
+  close(Math.atan2(wide[0].y, wide[0].x), 0.5, "first angle");
+});
+
+// a monospace face: every letter 0.6 of the size wide, ascent 0.8 and descent 0.2 of it
+const mono: Metrics = {
+  width: (text, size, spacing) => text.length * (size * 0.6 + spacing),
+  ascent: size => size * 0.8,
+  descent: size => size * 0.2,
+};
+
+test("text takes the largest whole size from 4 that fits its box, as Qt's Fit does", () => {
+  assert.equal(fitText("abc", undefined, 0, 100, 50, mono).size, 50);
+  assert.equal(fitText("abcdef", undefined, 0, 100, 50, mono).size, 27);
+  assert.equal(fitText("ab\ncd", undefined, 0, 100, 50, mono).size, 25);
+  assert.equal(fitText("a very long line of words", undefined, 0, 20, 50, mono).size, 4);
+  // spacing is a share of the line height, added after every letter
+  const spaced = fitText("ab", "left", 0.1, 100, 40, mono);
+  assert.equal(spaced.spacing, 4);
+  assert.equal(spaced.size, 40);
+});
+
+test("text lines centre in the box and sit left, right or centred", () => {
+  const fit = fitText("ab\ncdef", "right", 0, 100, 40, mono);
+  assert.equal(fit.size, 20);
+  assert.deepEqual(fit.lines.map(l => l.x), [100 - 24, 100 - 48]);
+  assert.deepEqual(fit.lines.map(l => l.baseline), [16, 36]);
+  assert.deepEqual(fitText("ab", "left", 0, 100, 40, mono).lines[0].x, 0);
+  assert.deepEqual(fitText("ab", undefined, 0, 100, 40, mono).lines[0].x, 26);
+});
+
+test("a text layer's face follows Lithic's roles unless it names its own", () => {
+  const base = { font: "display", family: undefined, weight: undefined, italic: undefined } as unknown as Layer;
+  assert.deepEqual(typeface(base, "lithic"), { family: "Geologica", weight: 700, italic: false });
+  assert.deepEqual(typeface(base, "material"), { family: "Geologica", weight: 400, italic: false });
+  assert.deepEqual(typeface({ ...base, font: "mono" }, "lithic"), { family: "Martian Mono", weight: 400, italic: false });
+  assert.deepEqual(typeface({ ...base, family: "Inter", weight: 300, italic: true }, "fluent"), { family: "Inter", weight: 300, italic: true });
+});
+
+test("the face is asked for with a font the browser can parse", async () => {
+  // the size was once written twice ("400 1px "Martian Mono" 100px"), the load failed and text
+  // fell back to a serif
+  const asked: string[] = [];
+  const saved = globalThis.document;
+  globalThis.document = { fonts: { load: async (font: string) => { asked.push(font); return []; } } } as unknown as Document;
+  try {
+    const face = { family: "Martian Mono", weight: 400, italic: false };
+    assert.equal(fontReady(face, () => undefined), false);
+    assert.deepEqual(asked, ['400 100px "Martian Mono"']);
+    assert.equal(cssFont({ family: 'Odd "Name"', weight: 700, italic: true }, 12), 'italic 700 12px "Odd Name"');
+  } finally {
+    globalThis.document = saved;
+  }
+});
+
+test("pieces draw both faces, so a mirrored or flipped layer is not culled", () => {
+  assert.equal(pieceMaterial().side, THREE.DoubleSide);
+});
+
+const layer = (id: string, extra: Partial<Layer> = {}) => ({ id, plane: "art1", kind: "shape", visible: true, mirror: false, ...extra }) as Layer;
+
+test("a plane draws its visible layers bottom first, each mirror copy just above its layer", () => {
+  const project = { layers: [layer("a"), layer("b", { mirror: true }), layer("c", { visible: false }), layer("d", { plane: "art2" }), layer("e")] };
+  assert.deepEqual(planeEntries(project, "art1").map(e => `${e.layer.id}${e.mirrored ? "'" : ""}`), ["a", "b", "b'", "e"]);
+  assert.deepEqual(planeEntries(project, "emblem"), []);
+  const own = { layers: [layer("q", { kind: "qml" }), layer("r", { kind: "qml", visible: false }), layer("s", { kind: "qml", plane: "emblem" })] };
+  assert.deepEqual(qmlLayers(own).map(l => l.id), ["q", "s"]);
+  assert.deepEqual(qmlLayers(own, "emblem").map(l => l.id), ["s"]);
+});
+
+// RIFF, WEBP, a VP8X chunk with `flags`, then an ANIM chunk with a background in B, G, R, A
+function webp(flags: number, background: number[]): Uint8Array {
+  const bytes = new Uint8Array(12 + 18 + 14);
+  const put = (at: number, text: string) => [...text].forEach((c, i) => { bytes[at + i] = c.charCodeAt(0); });
+  put(0, "RIFF");
+  put(8, "WEBP");
+  put(12, "VP8X");
+  bytes[16] = 10;
+  bytes[20] = flags;
+  put(30, "ANIM");
+  bytes[34] = 6;
+  bytes.set(background, 38);
+  return bytes;
+}
+
+test("an animated WebP without alpha starts on its background colour, as Qt's reader does", () => {
+  assert.equal(webpBackground(webp(0x02, [0x10, 0x20, 0x30, 0xff])), "rgba(48, 32, 16, 1)");
+  assert.equal(webpBackground(webp(0x12, [0x10, 0x20, 0x30, 0xff])), null, "with alpha it starts clear");
+  assert.equal(webpBackground(webp(0x00, [0x10, 0x20, 0x30, 0xff])), null, "a still is not composited");
+  assert.equal(webpBackground(new Uint8Array(8)), null);
+});

@@ -1,10 +1,10 @@
 // #/harness/plane/<template>/<plane>?t=<seconds>: one plane of a template alone, at the canvas size.
-// Templates whose names start with "_" are made up here from synthetic fixtures: _kinds (every
-// layer kind), _styles (every style LayerItem draws) and _drag (64 layers). capture=1 also leaves
-// the plane at w x h as a PNG in window.__harnessCapture (base64), for scripts/parity.mjs;
-// drag=<frames> drags every layer for that many frames, then rests 2 s, and adds the frame times
-// and the frames drawn at rest to window.__harnessInfo.
+// Templates named "_..." are synthetic fixtures made here; capture=, drag=, share= and views= are
+// described in README.md.
+import { createElement } from "react";
+import { createRoot } from "react-dom/client";
 import type { CardScene, Layer, PlaneName, Project, Sticker } from "../../shared/project.ts";
+import { CardCanvas } from "./canvas.tsx";
 import { capturePng } from "./capture.ts";
 import { blit, framesDrawn, onFrame, redraw } from "./context.ts";
 import anim from "./fixtures/anim.webp?no-inline";
@@ -75,6 +75,9 @@ export async function harnessPlane(ctx: RenderContext, name: string, query: URLS
   }
   const frames = Number(query.get("drag")) || 0;
   if (frames) Object.assign(window.__harnessInfo as object, { drag: await drag(ctx, project, frames, draw) });
+  if (query.get("views")) Object.assign(window.__harnessInfo as object, { views: await views(project, plane) });
+  const rounds = Number(query.get("share")) || 0;
+  if (rounds) Object.assign(window.__harnessInfo as object, { share: await share(view, project, plane, seconds, rounds) });
 }
 
 // ---- the drag: every layer moves a little each frame, through the window's frame scheduler ----
@@ -128,6 +131,88 @@ async function drag(ctx: RenderContext, project: Project, frames: number, draw: 
     collect();
   }
   return { layers: project.layers.length - 1, cpuMs: stats(cpu), gpuMs: timer ? stats(gpu) : "no EXT_disjoint_timer_query_webgl2", framesAtRest: rest };
+}
+
+// ---- CardCanvas views: frames while they play, none at rest ----
+
+async function views(project: Project, plane: PlaneName) {
+  const host = Object.assign(document.createElement("div"), { className: "harness-views" });
+  host.append(Object.assign(document.createElement("style"), {
+    textContent: ".harness-views{position:fixed;inset:0;display:flex;flex-wrap:wrap;gap:8px;padding:8px;background:#0b0d12;z-index:1}.harness-views .fill{width:100%;height:100%}",
+  }));
+  document.body.append(host);
+  const root = createRoot(host.appendChild(document.createElement("div")));
+  const source = { kind: "design" as const, projectId: "", project };
+  const sized = (width: number, height: number, focusPlane: PlaneName | null, playing: boolean) =>
+    createElement("div", { style: { width, height } }, createElement(CardCanvas, { source, playing, focusPlane, className: "fill" }));
+  const show = (playing: boolean) => root.render(createElement("div", { style: { display: "flex", gap: 8, flexWrap: "wrap" } },
+    sized(300, 420, plane, playing), sized(300, 420, null, playing), sized(150, 210, plane, playing)));
+  const count = async (ms: number) => {
+    const before = framesDrawn();
+    await new Promise(done => setTimeout(done, ms));
+    return framesDrawn() - before;
+  };
+  show(true);
+  await new Promise(done => setTimeout(done, 300));
+  const playing = await count(2000);
+  show(false);
+  await new Promise(done => setTimeout(done, 300));
+  return { views: 3, framesPlaying2s: playing, framesAtRest2s: await count(2000) };
+}
+
+// ---- how views share the one renderer: three views of the plane, each frame, two ways ----
+
+async function share(ctx: RenderContext, project: Project, plane: PlaneName, seconds: number, rounds: number) {
+  const { renderer } = ctx;
+  const gl = renderer.getContext();
+  // each view's plane is drawn once: only the sharing is timed
+  const views = [[630, 880], [315, 440], [158, 220]].map(([width, height]) => {
+    const canvas = Object.assign(document.createElement("canvas"), { width, height });
+    document.body.append(canvas);
+    const planes = createPlaneRenderer(ctx);
+    return { width, height, paint: canvas.getContext("2d")!, planes, texture: planes.plane(project, "", plane, seconds, width, height) };
+  });
+  const plate = () => {
+    renderer.setRenderTarget(null);
+    renderer.setClearColor(0x14181f, 1);
+    renderer.clear();
+  };
+  const methods: Record<string, (v: typeof views[number]) => void> = {
+    // the shared canvas takes each view's size in turn
+    resize(v) {
+      renderer.setSize(v.width, v.height, false);
+      plate();
+      if (v.texture) blit(renderer, v.texture);
+      v.paint.drawImage(renderer.domElement, 0, 0);
+    },
+    // the shared canvas keeps the largest size and each view draws in its corner
+    corner(v) {
+      const { height } = renderer.domElement;
+      renderer.setViewport(0, height - v.height, v.width, v.height);
+      renderer.setScissor(0, height - v.height, v.width, v.height);
+      renderer.setScissorTest(true);
+      plate();
+      if (v.texture) blit(renderer, v.texture);
+      renderer.setScissorTest(false);
+      v.paint.drawImage(renderer.domElement, 0, 0, v.width, v.height, 0, 0, v.width, v.height);
+    },
+  };
+  const times: Record<string, number[]> = { resize: [], corner: [] };
+  for (let round = 0; round < rounds; round++) {
+    // alternate which goes first, so neither always pays for the other's leftovers
+    for (const name of round % 2 ? ["corner", "resize"] : ["resize", "corner"]) {
+      if (name === "corner") renderer.setSize(630, 880, false);
+      gl.finish();
+      const start = performance.now();
+      for (const v of views) methods[name](v);
+      // the copies come out of the WebGL context, so they are done when it is
+      gl.finish();
+      times[name].push(performance.now() - start);
+    }
+  }
+  renderer.setViewport(0, 0, renderer.domElement.width, renderer.domElement.height);
+  for (const v of views) v.planes.dispose();
+  return { views: views.map(v => `${v.width}x${v.height}`), resizeMs: stats(times.resize), cornerMs: stats(times.corner) };
 }
 
 // ---- synthetic fixtures: a made-up project, never a real profile or design. Their pictures are
