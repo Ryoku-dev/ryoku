@@ -1,0 +1,47 @@
+import assert from "node:assert/strict";
+import test from "node:test";
+import type { CardState } from "../core/types.ts";
+import { art, card, corner, flipProgress, phase, pinBox, planeBox, planeRect, rect, stampBox } from "./geometry.ts";
+
+const classic = { source: { kind: "classic" }, profile: null } as CardState;
+const sticker = { enabled: true, x: .5, y: .5, large: false, details: true, pinX: .5, pinY: .5, pinMoved: true, pinStyle: "halo" };
+const free = { ...classic, source: { kind: "design", project: { card: { sticker } } }, editingPin: true, previewPin: true } as CardState;
+
+test("the background clips at the plate, frame at the card, art inside the window", () => {
+  assert.deepEqual(planeBox(classic, "background"), rect(14, 14, 602, 852));
+  assert.deepEqual(planeBox(classic, "frame"), card);
+  assert.deepEqual(planeBox(classic, "art0"), art);
+  assert.deepEqual(planeRect(classic, "background", 1, 0), rect(-111, 14, 852));
+  assert.deepEqual(planeRect(free, "background", 1, 0), card);
+  for (const [state, box] of [[classic, art], [free, card]] as const) {
+    for (const aspect of [.5, 1, 1120 / 780]) {
+      const result = planeRect(state, "art3", aspect, 1);
+      assert.equal(result.width, Math.max(box.width, box.height * aspect) * (1.025 + .12));
+      assert.equal(result.x + result.width / 2, box.x + box.width / 2);
+      assert.equal(result.y + result.height / 2, box.y + box.height / 2);
+    }
+  }
+});
+
+test("a moved pin clears the stamp, and the live emblem stays on its new centre", () => {
+  const pin = pinBox(free)!, stamp = stampBox(sticker);
+  assert.ok(pin.x + pin.width + 6 <= stamp.x || pin.y + pin.height + 6 <= stamp.y ||
+    pin.x >= stamp.x + stamp.width + 6 || pin.y >= stamp.y + stamp.height + 6);
+  const mark = planeBox(free, "emblem");
+  assert.equal(mark.width, 116 * .78 * .27);
+  assert.ok(Math.abs(mark.x + mark.width / 2 - pin.x - 58) < 1e-9);
+  assert.equal(pinBox({ ...free, turn: .5 }), null);
+  assert.equal(planeBox(classic, "emblem").width, 104 * .27);
+});
+
+test("a flip swaps halfway, an atlas wraps, and corner steps follow the desktop", () => {
+  assert.deepEqual([0, 97.5, 195, 292.5, 390].map(flipProgress), [0, .0625, .5, .9375, 1]);
+  assert.deepEqual([0, 1, 3.99, 4].map(t => Math.floor(phase(t, 4000) * 48)), [0, 12, 47, 0]);
+  assert.deepEqual((["lithic", "material", "adwaita", "fluent"] as const).map(s => corner(s, 22, card)), [22, 28, 18, 8]);
+});
+
+test("preview stickers accept neither a ruler nor a card profile", async () => {
+  const { readFile } = await import("node:fs/promises");
+  const renderer = await readFile(new URL("./sticker.ts", import.meta.url), "utf8");
+  assert.doesNotMatch(renderer, /\b(levels|code|CardCode|CardProfile|CardState|BinderEntry)\b/);
+});

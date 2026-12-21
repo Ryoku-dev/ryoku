@@ -1,0 +1,148 @@
+// TradingCard.qml at 1f47947a0. The classic and free faces share the
+// palette and identifying words. Print details always come from the sender.
+import * as Rarity from "@hub/registry/rarity.js";
+import { tr } from "../../shared/i18n.ts";
+import type { CardState, RenderContext } from "../core/types.ts";
+import { alpha, label, mark, mix, shape, type Pen } from "./drawing.ts";
+import { designOf, rarity, rect, windowBox } from "./geometry.ts";
+
+export function face(ctx: RenderContext, state: CardState) {
+  const { profile, source } = state;
+  const f = profile?.facts, c = ctx.colors;
+  const entry = source.kind === "print" ? source.entry : null;
+  const spec = source.kind === "pack" ? source.spec : designOf(source);
+  const palette = spec?.card.palette, words = spec?.card.words;
+  const { level, tier, points } = rarity(state);
+  const gold = c.gold || c.amber, lapis = c.lapis || c.sel;
+  const metal = [mix(c.ground, c.fg, .55), mix(c.fg, c.jade, .4), c.sel, mix(c.sel, gold, .22),
+    mix(c.sel, lapis, .55), gold, c.jasper, mix(lapis, c.sel, .42), mix(gold, c.fg, .6)][level];
+  const ink = palette?.ink || c.fg, plate = palette?.plate || c.stone1 || c.ground;
+  const accent = palette?.accent || c.sel, rim = palette?.rim || metal;
+  const shine = palette?.accent || (level >= 2 ? metal : c.fg);
+  const muted = palette ? mix(plate, ink, .72) : c.fg2;
+  const quiet = palette ? mix(plate, ink, .58) : c.fg3;
+  const threads = entry?.hw.threads ?? f?.threads ?? 0, ram = entry?.hw.ramGb ?? f?.ramGb ?? 0;
+  const refresh = entry?.hw.refresh ?? f?.refresh ?? 0;
+  const name = entry ? entry.name : profile?.profile.text?.name ?? f?.user ?? "-";
+  const code = spec ? profile?.designCode : profile?.code;
+  const id = entry?.id || profile?.badge?.cardId || code?.cardId || "";
+  const serial = /^[a-f0-9]{16}$/.test(id) ? id.slice(0, 6) : "";
+  const power = Rarity.power(threads, ram, Rarity.discrete(f?.graphicsClass ?? 0, f?.strongestGpu ?? ""));
+  const stock = tr("For the sake of power and beauty.");
+  const tagline = words?.tagline ?? profile?.profile.text?.tagline ?? stock;
+  const gloss = f?.gloss ?? true;
+  const hero = profile?.profile.hero;
+  const credit = spec ? tr("Design · %1", spec.name) : hero?.kind === "custom" ? tr("Illus. Figure by %1", name)
+    : hero?.kind === "gallery" ? tr("Illus. Figure from Ryoku's gallery")
+    : tr("Illus. Caracalla Farnese, Naples. Photo Marie-Lan Nguyen, CC BY 2.5");
+  const type = [f?.distro === "Linux" ? "" : f?.distro, f?.wm, f?.gpu].filter(v => v && v !== "-").join("  ·  ");
+  const minutes = Math.floor((f?.upSeconds ?? 0) / 60);
+  const traits = [[tr("Up for"), f ? tr("%1h %2m", Math.floor(minutes / 60), minutes % 60) : "-"],
+    [tr("Packages"), f?.packages || "-"], [tr("Kernel"), f?.kernel.replace(/-.*/, "") || "-"]];
+  const moves = [
+    { glyph: "memory", title: tr("Processor"), detail: f?.cpu, amount: threads, unit: tr("threads") },
+    { glyph: "monitor", title: tr("Display"), detail: f?.resolution, amount: refresh, unit: tr("Hz") },
+    { glyph: "developer_board", title: tr("Memory"), detail: f?.ram, amount: ram, unit: tr("GB") },
+  ].filter(m => m.amount > 0);
+  return {
+    ink, plate, rim, accent, shine, muted, quiet, metal, gold, lapis, level, points, secret: level >= 7,
+    tier: tr(tier.name).toUpperCase(), glyph: tier.mark, design: !!spec, code, serial, power, name,
+    tagline, credit, type, gloss, stockGloss: gloss && words?.tagline === undefined && tagline === stock,
+    release: f?.release || tr("Ryoku"), traits, moves, threads, ram, refresh,
+    border: palette || level >= 3 ? rim : mix(rim, c.fg, .35), ground: c.ground, fg: c.fg, fg2: c.fg2,
+    epithet: words?.epithet ?? profile?.profile.text?.epithets?.[0] ?? tr("Ryoku"),
+  };
+}
+export type Face = ReturnType<typeof face>;
+
+function glyph(p: Pen, name: string, x: number, y: number, color: string) {
+  p.save(); p.translate(x, y); p.fillStyle = p.strokeStyle = color; p.lineWidth = 1.6;
+  if (name === "monitor") {
+    p.strokeRect(-7, -5, 14, 10); p.fillRect(-4, 6, 8, 1.5);
+  } else {
+    p.strokeRect(-5, -5, 10, 10);
+    if (name === "memory") {
+      p.strokeRect(-2, -2, 4, 4);
+      for (let n = 0; n < 4; ++n) {
+        for (const x of [-3, 0, 3]) p.fillRect(x - .7, -7, 1.4, 2);
+        p.rotate(Math.PI / 2);
+      }
+    } else {
+      p.fillRect(-3.5, -3.5, 4, 4); p.fillRect(-3.5, 1.5, 4, 2); p.fillRect(1.5, -3.5, 2, 7);
+      for (const y of [-3, 0, 3]) p.fillRect(6, y, 2, 1);
+    }
+  }
+  p.restore();
+}
+
+export function top(p: Pen, ctx: RenderContext, f: Face) {
+  const { style } = ctx;
+  if (f.design) {
+    shape(p, rect(28, 22, 574, 74), 8, style, f.plate);
+    shape(p, rect(28, 530, 574, 332), 8, style, f.plate);
+  }
+  const head = f.gloss ? tr("Ryoku machine  ·  %1  ·  %2", f.tier, "力の機械") : tr("Ryoku machine  ·  %1", f.tier);
+  label(p, head.toUpperCase(), 34, 36, 12, f.muted, 562, 400, "left", true, 1.6);
+  label(p, f.name, 32, 68, 42, f.secret && !f.design ? f.shine : f.ink, 400, 900);
+  const w = label(p, String(f.power), 596, 68, 44, f.shine, 120, 900, "right");
+  label(p, "力", 590 - w, 74, 22, f.accent, 32, 700, "right");
+  shape(p, windowBox, 8, style, f.design ? f.plate : f.ground, f.border, 3);
+}
+
+export function bottom(p: Pen, ctx: RenderContext, f: Face) {
+  const { style } = ctx;
+  const { ink, muted, quiet, accent, plate, code } = f;
+  shape(p, rect(54, 498, 522, 30), 6, style, f.design ? plate : mix(f.ground, f.gold, .22),
+    f.design ? alpha(accent, .5) : alpha(f.fg, .25));
+  label(p, tr("No. %1    %2", f.serial, f.type), 315, 513, 11, ink, 498, 400, "center", true);
+  label(p, f.credit, 590, 540, 9, quiet, 550, 400, "right", true);
+  f.moves.forEach((move, i) => {
+    const y = (code?.ys[i] ?? 550 + i * 58) + 12;
+    shape(p, rect(40, y + 7, 30), 6, style, alpha(accent, .18));
+    glyph(p, move.glyph, 55, y + 22, accent);
+    label(p, move.title, 84, y + 14, 19, ink, 370, 700);
+    label(p, move.detail || "-", 84, y + 34, 13, muted, 386);
+    const width = label(p, move.unit, 590, y + 20, 11, muted, 80, 400, "right", true);
+    label(p, String(move.amount), 586 - width, y + 14, 30, f.shine, 100, 900, "right");
+  });
+  f.traits.forEach(([title, value], i) => {
+    const x = 40 + 550 / 3 * i;
+    label(p, title.toUpperCase(), x, 741, 10, quiet, 175, 400, "left", true, 1.2);
+    label(p, value, x, 760, 13, ink, 175, 400, "left", true);
+  });
+  shape(p, rect(40, 780, 550, 46), 6, style, f.design ? plate : "", alpha(f.design ? accent : f.gold, .6));
+  label(p, f.tagline, 54, 803, 14, muted, f.stockGloss ? 420 : 526, 400, "left", false, 0, true);
+  if (f.stockGloss) label(p, "力と美のために", 576, 803, 12, quiet, 96, 400, "right");
+  mark(p, rect(40, 838, 16, 14), muted, accent);
+  label(p, tr("%1  ·  %2", f.release, f.serial), 64, 845, 10, muted, 255, 400, "left", true);
+  label(p, tr("%1  ·  %2 pts", f.tier, f.points), 572, 845, 10, f.design ? accent : f.level >= 3 ? f.metal : f.fg2,
+    248, 400, "right", true, 1.2);
+  code?.levels.forEach((row, i) => {
+    const y = code.ys[i];
+    p.fillStyle = plate; p.fillRect(code.x - 4, y - 2, 558, 14);
+    p.fillStyle = f.design ? ink : f.level >= 5 ? f.metal : f.fg2;
+    row.forEach((level, j) => p.fillRect(code.x + j * code.pitch, y, code.tick, (level + 1) * code.unit));
+  });
+}
+
+export function ornaments(p: Pen, ctx: RenderContext, f: Face, time: number, moving: boolean) {
+  const t = time % 2.18;
+  const beat = !moving || !f.secret ? 1 : t < .26 ? 1.25 - .25 * (1 - t / .26) ** 3
+    : t < .78 ? 1.125 + .125 * Math.cos((t - .26) * Math.PI / .52) : 1;
+  label(p, f.glyph, 586, 845, 15 * beat, f.design ? f.accent : f.level >= 2 ? f.metal : f.fg2, 28, 400, "center");
+  if (f.design || f.level < 4) return;
+  const sparks = [[.12, .2, 18], [.86, .14, 24], [.78, .52, 14], [.18, .62, 20], [.52, .08, 12], [.92, .78, 16]];
+  if (f.secret) sparks.push([.3, .4, 10], [.66, .3, 16], [.08, .86, 12], [.44, .7, 14], [.62, .9, 10], [.96, .4, 12]);
+  sparks.forEach(([x, y, size], i) => {
+    p.save();
+    const rise = (time * .05 + i * .137) % 1;
+    p.translate(30 + 570 * x + (f.secret ? Math.sin(time * .9 + i) * 6 : 0),
+      104 + 400 * (f.secret ? (y + 1 - rise * .35) % 1 : y));
+    if (f.secret) p.rotate(time * (i % 2 ? 40 : -30) * Math.PI / 180);
+    const glimmer = time % (2.6 + i * .4) - i * .4;
+    p.globalAlpha = moving && glimmer >= 0 && glimmer <= 1.4 ? .55 + .4 * Math.cos(glimmer * Math.PI / .7) : .85;
+    const color = f.secret ? [f.gold, f.fg, ctx.colors.jade, f.lapis][i % 4] : i % 2 ? f.gold : f.fg;
+    label(p, "✦", 0, 0, size, color, size * 2, 400, "center");
+    p.restore();
+  });
+}

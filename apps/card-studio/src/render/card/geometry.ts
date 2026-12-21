@@ -1,0 +1,96 @@
+// TradingCard.livePlaneRect and livePlaneBox, ArtLayers, CardPin,
+// CardSticker and Lithic.cornerRadius at 1f47947a0. All in card units.
+import * as PinLayout from "@hub/components/about/PinLayout.js";
+import * as Rarity from "@hub/registry/rarity.js";
+import type { CardScene, Project, Sticker } from "../../shared/project.ts";
+import type { CardSource, CardState, PlaneName, Rect, Style } from "../core/types.ts";
+
+export const rect = (x: number, y: number, width: number, height = width): Rect => ({ x, y, width, height });
+export const card = rect(0, 0, 630, 880);
+export const windowBox = rect(30, 104, 570, 400);
+export const art = rect(33, 107, 564, 394);
+export const seal = rect(502, 78, 104);
+export const inset = (box: Rect, d: number) => rect(box.x + d, box.y + d, box.width - d * 2, box.height - d * 2);
+export const centred = (box: Rect, w: number, h = w) => rect(box.x + (box.width - w) / 2, box.y + (box.height - h) / 2, w, h);
+
+export function corner(style: Style, cut: number, box: Rect): number {
+  if (!cut || style === "lithic") return cut;
+  const radius = style === "fluent" ? (cut <= 5 ? 4 : 8)
+    : style === "adwaita" ? (cut <= 3 ? 6 : cut <= 5 ? 9 : cut <= 8 ? 12 : 18)
+    : cut <= 3 ? 4 : cut <= 5 ? 8 : cut <= 8 ? 12 : cut <= 12 ? 16 : 28;
+  return Math.min(radius, box.width / 2, box.height / 2);
+}
+
+export const designOf = (source: CardSource): Project | null => source.kind === "design" ? source.project : null;
+export function worldShown(project: Project | null): boolean {
+  const preset = project?.card.scene?.preset;
+  return !!project?.card.sticker?.enabled && !!preset && preset !== "print" && !project.face;
+}
+
+export function sceneOf(source: CardSource): CardScene | null {
+  if (source.kind === "print") return source.entry.scene ?? null;
+  const project = designOf(source);
+  return project?.card.sticker?.enabled && !project.face ? project.card.scene : null;
+}
+
+export function stickerOf(source: CardSource): Sticker | null {
+  if (source.kind === "print") return source.entry.scene?.sticker ?? null;
+  const sticker = designOf(source)?.card.sticker;
+  return sticker?.enabled ? sticker : null;
+}
+
+export function rarity({ source, profile }: CardState) {
+  const f = profile?.facts;
+  return Rarity.of(source.kind === "print" ? source.entry.hw : f && {
+    threads: f.threads, cpu: f.cpu, ramGb: f.ramGb, gpus: [f.gpu, f.gpu2],
+    displays: f.displays, refresh: f.refresh, width: f.width,
+  });
+}
+
+export const stampBox = (s: Sticker) => PinLayout.posterCode({ ...s, back: false, hidden: false }, card.width, card.height);
+export const pinBadge = ({ source, profile }: CardState) => source.kind === "print" ? source.entry.scenePin : profile?.badge?.badge;
+
+export function pinBox(state: CardState): Rect | null {
+  const s = stickerOf(state.source);
+  if (!s || state.turn >= .5 || (state.capturing && !state.editingPin) ||
+    !(pinBadge(state) || (state.source.kind !== "print" && state.editingPin && state.previewPin))) return null;
+  const width = Math.round(116 * (s.pinSize || 1));
+  const stamp = s.hidden || s.back ? null : stampBox(s);
+  const { x, y } = PinLayout.position(s, width, card.width, card.height, stamp);
+  return rect(x, y, width);
+}
+
+export function innerPin(box: Rect, s: Sticker): Rect {
+  return centred(box, box.width * (s.pinStyle === "crest" ? .68 : s.pinStyle === "halo" ? .78 : 1));
+}
+
+export function planeBox(state: CardState, name: PlaneName): Rect {
+  const s = stickerOf(state.source);
+  if (name === "emblem") {
+    const pin = pinBox(state);
+    const box = pin && s ? innerPin(pin, s) : seal;
+    return centred(box, box.width * .27);
+  }
+  if (s || name === "frame") return { ...card };
+  return name === "background" ? inset(card, rarity(state).level >= 7 ? 20 : 14) : { ...art };
+}
+
+export function cover(box: Rect, aspect: number, zoom = 1): Rect {
+  const w = Math.max(box.width, box.height * aspect) * zoom;
+  return centred(box, w, w / aspect);
+}
+
+export function planeRect(state: CardState, name: PlaneName, aspect: number, depth: number): Rect {
+  const box = planeBox(state, name);
+  if (name.startsWith("art")) return cover(box, aspect, 1.025 + depth * .12);
+  return name === "emblem" || stickerOf(state.source) ? box : cover(box, aspect);
+}
+
+export function phase(seconds: number, loopMs: number): number {
+  return loopMs >= 1000 && loopMs <= 6000 ? (seconds * 1000 % loopMs) / loopMs : 0;
+}
+
+export function flipProgress(ms: number) {
+  const t = Math.min(1, Math.max(0, ms / 390));
+  return t < .5 ? 4 * t ** 3 : 1 - 4 * (1 - t) ** 3;
+}
