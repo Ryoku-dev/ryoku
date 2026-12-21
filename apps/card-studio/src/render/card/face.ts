@@ -7,7 +7,8 @@ import { alpha, label, mark, mix, shape, type Pen } from "./drawing.ts";
 import { designOf, rarity, rect, windowBox } from "./geometry.ts";
 
 export function face(ctx: RenderContext, state: CardState) {
-  const { profile, source } = state;
+  const { source } = state;
+  const profile = source.kind === "print" ? null : state.profile;
   const f = profile?.facts, c = ctx.colors;
   const entry = source.kind === "print" ? source.entry : null;
   const spec = source.kind === "pack" ? source.spec : designOf(source);
@@ -24,33 +25,35 @@ export function face(ctx: RenderContext, state: CardState) {
   const threads = entry?.hw.threads ?? f?.threads ?? 0, ram = entry?.hw.ramGb ?? f?.ramGb ?? 0;
   const refresh = entry?.hw.refresh ?? f?.refresh ?? 0;
   const name = entry ? entry.name : profile?.profile.text?.name ?? f?.user ?? "-";
-  const code = spec ? profile?.designCode : profile?.code;
+  const code = entry ? { x: 40, ys: [550, 608, 666], pitch: 4, tick: 2, unit: 2.5, cardId: entry.id, levels: entry.levels }
+    : spec ? profile?.designCode : profile?.code;
   const id = entry?.id || profile?.badge?.cardId || code?.cardId || "";
   const serial = /^[a-f0-9]{16}$/.test(id) ? id.slice(0, 6) : "";
-  const power = Rarity.power(threads, ram, Rarity.discrete(f?.graphicsClass ?? 0, f?.strongestGpu ?? ""));
+  const power = Rarity.power(threads, ram, Rarity.discrete(entry?.hw.gpuClass ?? f?.graphicsClass ?? 0, entry?.hw.gpu ?? f?.strongestGpu ?? ""));
   const stock = tr("For the sake of power and beauty.");
-  const tagline = words?.tagline ?? profile?.profile.text?.tagline ?? stock;
+  const tagline = entry ? entry.tagline.trim() || stock : words?.tagline ?? profile?.profile.text?.tagline ?? stock;
   const gloss = f?.gloss ?? true;
-  const hero = profile?.profile.hero;
+  const hero = entry?.hero ?? profile?.profile.hero;
   const credit = spec ? tr("Design · %1", spec.name) : hero?.kind === "custom" ? tr("Illus. Figure by %1", name)
     : hero?.kind === "gallery" ? tr("Illus. Figure from Ryoku's gallery")
     : tr("Illus. Caracalla Farnese, Naples. Photo Marie-Lan Nguyen, CC BY 2.5");
-  const type = [f?.distro === "Linux" ? "" : f?.distro, f?.wm, f?.gpu].filter(v => v && v !== "-").join("  ·  ");
+  const type = (entry ? [entry.hw.distro, entry.hw.wm, entry.hw.gpu] : [f?.distro === "Linux" ? "" : f?.distro, f?.wm, f?.gpu]).filter(v => v && v !== "-").join("  ·  ");
   const minutes = Math.floor((f?.upSeconds ?? 0) / 60);
-  const traits = [[tr("Up for"), f ? tr("%1h %2m", Math.floor(minutes / 60), minutes % 60) : "-"],
+  const traits = entry ? [[tr("From"), name], [tr("Added"), entry.added.slice(0, 10)], [tr("Rarity points"), String(points)]]
+    : [[tr("Up for"), f ? tr("%1h %2m", Math.floor(minutes / 60), minutes % 60) : "-"],
     [tr("Packages"), f?.packages || "-"], [tr("Kernel"), f?.kernel.replace(/-.*/, "") || "-"]];
   const moves = [
-    { glyph: "memory", title: tr("Processor"), detail: f?.cpu, amount: threads, unit: tr("threads") },
-    { glyph: "monitor", title: tr("Display"), detail: f?.resolution, amount: refresh, unit: tr("Hz") },
-    { glyph: "developer_board", title: tr("Memory"), detail: f?.ram, amount: ram, unit: tr("GB") },
+    { glyph: "memory", title: tr("Processor"), detail: entry ? tr("%1 threads", threads) : f?.cpu, amount: threads, unit: tr("threads") },
+    { glyph: "monitor", title: tr("Display"), detail: entry ? tr("%1 px wide", entry.hw.width) : f?.resolution, amount: refresh, unit: tr("Hz") },
+    { glyph: "developer_board", title: tr("Memory"), detail: entry ? tr("%1 GB", ram) : f?.ram, amount: ram, unit: tr("GB") },
   ].filter(m => m.amount > 0);
   return {
     ink, plate, rim, accent, shine, muted, quiet, metal, gold, lapis, level, points, secret: level >= 7,
     tier: tr(tier.name).toUpperCase(), glyph: tier.mark, design: !!spec, code, serial, power, name,
     tagline, credit, type, gloss, stockGloss: gloss && words?.tagline === undefined && tagline === stock,
-    release: f?.release || tr("Ryoku"), traits, moves, threads, ram, refresh,
+    release: entry ? tr("TRADED · from %1", name) : tr("%1  ·  %2", f?.release || tr("Ryoku"), serial), traits, moves, threads, ram, refresh,
     border: palette || level >= 3 ? rim : mix(rim, c.fg, .35), ground: c.ground, fg: c.fg, fg2: c.fg2,
-    epithet: words?.epithet ?? profile?.profile.text?.epithets?.[0] ?? tr("Ryoku"),
+    epithet: entry?.epithet ?? words?.epithet ?? profile?.profile.text?.epithets?.[0] ?? tr("Ryoku"),
   };
 }
 export type Face = ReturnType<typeof face>;
@@ -114,7 +117,7 @@ export function bottom(p: Pen, ctx: RenderContext, f: Face) {
   label(p, f.tagline, 54, 803, 14, muted, f.stockGloss ? 420 : 526, 400, "left", false, 0, true);
   if (f.stockGloss) label(p, "力と美のために", 576, 803, 12, quiet, 96, 400, "right");
   mark(p, rect(40, 838, 16, 14), muted, accent);
-  label(p, tr("%1  ·  %2", f.release, f.serial), 64, 845, 10, muted, 255, 400, "left", true);
+  label(p, f.release, 64, 845, 10, muted, 255, 400, "left", true);
   label(p, tr("%1  ·  %2 pts", f.tier, f.points), 572, 845, 10, f.design ? accent : f.level >= 3 ? f.metal : f.fg2,
     248, 400, "right", true, 1.2);
   code?.levels.forEach((row, i) => {

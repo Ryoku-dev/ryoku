@@ -62,7 +62,10 @@ async function picture(url: string): Promise<Picture | undefined> {
   const u = new URL(url);
   if (u.protocol !== "studio:" || u.username || u.password || u.port || (u.search && !/^\?v=[a-f0-9]{12,64}$/.test(u.search))) return;
   const name = u.pathname.slice(1);
-  if (u.host === "cards") return cards.get(name);
+  if (u.host === "cards") {
+    const item = cards.get(name);
+    return !u.search || u.searchParams.get("v") === item?.rev ? item : undefined;
+  }
   if (u.host === "pack") return packs.get(name);
   if (u.host !== "hero") return;
   if (name === "caracalla.png") {
