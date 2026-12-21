@@ -15,6 +15,7 @@ on:
       - 'docs/lithic/library/qml/Lithic/**'
       - 'ryoku/hub/quickshell/**'
       - 'ryoku/hub/backend/**'
+      - 'ryoku/i18n/**'
       - 'ryoku/shell/deploy.sh'
       - 'ryoku/shell/deploy-card-studio.test.sh'
       - '.github/workflows/apps.yml'
@@ -26,6 +27,7 @@ on:
       - 'docs/lithic/library/qml/Lithic/**'
       - 'ryoku/hub/quickshell/**'
       - 'ryoku/hub/backend/**'
+      - 'ryoku/i18n/**'
       - 'ryoku/shell/deploy.sh'
       - 'ryoku/shell/deploy-card-studio.test.sh'
       - '.github/workflows/apps.yml'
@@ -78,8 +80,9 @@ jobs:
               # The build imports Hub JavaScript from any path under @hub/, the
               # build and the font test read the Lithic Go library too, the card
               # reads Lithic's QML mark and type table, and npm test builds
-              # ryoku-hub to check the schema and capabilities
-              paths+=(ryoku/hub/quickshell ryoku/hub/backend docs/lithic/library/go docs/lithic/library/qml/Lithic ryoku/shell/deploy.sh ryoku/shell/deploy-card-studio.test.sh)
+              # ryoku-hub to check the schema and capabilities, and the language tests
+              # read ryoku/i18n/langs.json
+              paths+=(ryoku/hub/quickshell ryoku/hub/backend ryoku/i18n docs/lithic/library/go docs/lithic/library/qml/Lithic ryoku/shell/deploy.sh ryoku/shell/deploy-card-studio.test.sh)
             fi
             if [[ ! -d apps/$app || ( $app == card-studio && ! -f apps/$app/package.json ) ]]; then
               echo "apps/$app is not imported yet."
