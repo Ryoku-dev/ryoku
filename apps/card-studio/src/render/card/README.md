@@ -13,6 +13,10 @@ or unwear. The profile can arrive before its badge. Pass the snapshot as
 - Use `sceneOf(source)` to drive SceneView for designs and received scenes,
   not only `project.card.scene`. Give it the live scene's picking methods from
   `renderer.world()`.
+- A design with a saved video passes `video` on its source: the cover frame's
+  studio:// URL from `studio video get`, new for each revision, and the clip's
+  width and height. The card then draws that frame as its art, with no planes,
+  scene, effects or own face, and an Orbit sticker on the back when it has none.
 - Every source but a design runs on the card's own clock while `playing` is
   true. `seconds` only sets a design's timeline and a capture's moment.
 - The card uses 630 by 880 units. Use the same state for `planeBox`, `planeRect`
@@ -52,4 +56,5 @@ node --test src/render/card/card-ui.test.mjs
 The sandbox tests use an isolated copy of main and synthetic pictures in a
 hidden Electron window. Recording passes check capture inputs even without
 shaders. The card harness also uses synthetic data. Its route accepts a template
-or `classic` with `t`, `tilt=x,y`, `back=1`, `pin=1`, `style` and `preset`.
+or `classic` with `t`, `tilt=x,y`, `back=1`, `pin=1`, `style`, `preset` and
+`video=WxH`, an invented cover frame of that size.

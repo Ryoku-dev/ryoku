@@ -1,7 +1,9 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import type { CardState } from "../core/types.ts";
-import { art, card, corner, entranceScale, flipProgress, glimmer, markPaths, phase, pinBox, planeBox, planeRect, rect, stampBox, TYPE } from "./geometry.ts";
+import type { Project } from "../../shared/project.ts";
+import type { CardSource, CardState } from "../core/types.ts";
+import { art, card, corner, designOf, entranceScale, flipProgress, glimmer, markPaths, phase, pinBox, planeBox, planeRect, rect, sceneOf,
+  stampBox, stickerOf, TYPE, worldShown } from "./geometry.ts";
 
 const classic = { source: { kind: "classic" }, profile: null } as CardState;
 const sticker = { enabled: true, x: .5, y: .5, large: false, details: true, pinX: .5, pinY: .5, pinMoved: true, pinStyle: "halo" };
@@ -81,4 +83,26 @@ test("the set mark reads both of RyokuMark.qml's paths, whole", async () => {
   assert.equal(paths.length, 2);
   for (const path of paths) assert.match(path, /^M[\d.\sMCLHVZ-]+Z$/);
   assert.equal(paths.join("").split("M").length - 1, (qml.match(/M\d/g) ?? []).length);
+});
+
+test("a video card keeps its words but none of its planes, scene, effects or own face", () => {
+  const project = { name: "Clip", face: "face.qml", loop: 4, layers: [{ plane: "art0", visible: true }], card: {
+    scene: { preset: "pond", finish: "glass", filter: "pixel", zoom: 2 }, effects: [{ id: "foil" }],
+    sticker: { enabled: false, x: .2, y: .3 }, palette: { plate: "#102030" }, words: { tagline: "Hi" },
+  } } as unknown as Project;
+  const source: CardSource = { kind: "design", projectId: "0123456789ab", project, video: { cover: "studio://cover", width: 9, height: 16 } };
+  const shown = designOf(source)!;
+  assert.deepEqual([shown.face, shown.layers, shown.card.effects], ["", [], []]);
+  const { preset, zoom, finish, filter } = shown.card.scene;
+  assert.deepEqual({ preset, zoom, finish, filter }, { preset: "print", zoom: 1, finish: "", filter: "" });
+  assert.equal(worldShown(shown), false);
+  assert.equal(sceneOf(source), shown.card.scene);
+  assert.equal(shown.card.palette, project.card.palette);
+  assert.equal(shown.card.words, project.card.words);
+  assert.equal(designOf(source), shown);
+  // LiveDesign.qml: an Orbit sticker on the back when the design has none
+  assert.deepEqual(stickerOf(source), { enabled: true, back: true, finish: "orbit", x: 1, y: 1, large: false, details: false });
+  const own = { ...project, card: { ...project.card, sticker: { enabled: true, x: .4, y: .6, large: true, details: true } } };
+  assert.equal(stickerOf({ ...source, project: own }), own.card.sticker);
+  assert.equal(designOf({ kind: "design", projectId: "", project }), project);
 });

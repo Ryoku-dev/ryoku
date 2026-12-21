@@ -230,6 +230,12 @@ if (!process.versions.electron) {
     assert.deepEqual(result.fallback, [255, 0, 0, 255]);
     assert.equal(result.pack, true);
     assert.equal(result.world, true);
+    assert.deepEqual(result.video.filled, [0, 0, 255, 255]);
+    assert.deepEqual(result.video.fitted, [0, 255, 0, 255]);
+    const [r, g, b] = result.video.wash;
+    assert.ok(r === 0 && b === 0 && Math.abs(g - 255 * .46) <= 3, String(result.video.wash));
+    assert.deepEqual([result.video.lens, result.video.planes, result.video.world], [false, 0, false]);
+    assert.equal(result.video.orbit, 1);
     assert.deepEqual(result.record, [0, 0, 255, 255]);
     assert.deepEqual(result.motion, [[255, 0, 0, 255], [0, 255, 0, 255]]);
     assert.deepEqual(result.designed, [0, 255, 255, 255]);
@@ -386,6 +392,26 @@ async function exercise(api, entry, extra) {
   }
   const pack = calls["design-art"].depths[0] === .35 && calls["design-art"].blends[0] === 2;
   const world = view.renderWorld({ ...blank, source: design }, out) && !!view.world();
+  // a video card (TradingCard.qml at 9b751b474): a portrait cover fills the card and a wide one fits
+  // over a wash of itself, with no world, planes, effects or lens; an Orbit sticker on the back
+  const frame = (width, height, color) => {
+    const c = Object.assign(document.createElement("canvas"), { width, height }), p = c.getContext("2d");
+    p.fillStyle = color; p.fillRect(0, 0, width, height);
+    return { cover: c.toDataURL(), width, height };
+  };
+  const plate = { ...project.card.palette, plate: "#000000" };
+  const clip = { ...project, card: { ...project.card, palette: plate, sticker: { ...project.card.sticker, enabled: true, back: true } } };
+  const bare = { ...clip, card: { ...clip.card, sticker: { ...clip.card.sticker, enabled: false } } };
+  const filmed = (project, video) => ({ kind: "design", projectId: "", project, video });
+  calls.scene = null; calls.sticker = null; times.length = 0;
+  const video = {
+    filled: await sample(filmed(clip, frame(60, 100, "blue")), {}, [1, 88]),
+    fitted: await sample(filmed(clip, frame(100, 60, "lime")), {}, [63, 88]),
+    wash: await sample(filmed(clip, frame(100, 60, "lime")), {}, [63, 166]),
+    lens: !!calls.scene, planes: times.length, world: !!view.world(),
+  };
+  await sample(filmed(bare, frame(100, 60, "lime")), { turn: 1 });
+  video.orbit = calls.sticker?.orbit;
   const friend = { kind: "print", entry: extra.friend };
   const record = await sample(friend, { capturing: false });
   const motion = [await sample(friend, { seconds: 0 }), await sample(friend, { seconds: .1 })];
@@ -551,7 +577,7 @@ async function exercise(api, entry, extra) {
     view.dispose(); yellow.dispose(); out.dispose(); ctx.renderer.dispose();
     return again;
   };
-  return { still, print, atlas, vector, poster, mono, frame0, frame1, fallback, shifts, pack, world, record, motion, designed, tradedArt,
+  return { still, print, atlas, vector, poster, mono, frame0, frame1, fallback, shifts, pack, world, video, record, motion, designed, tradedArt,
     worn: [await wear(extra.worn[0])], words: { said, printed, stuck, tradedWords }, arabic: arabic && { direction: arabic.direction, align: arabic.align, x: Math.round(arabic.x) },
     elided, material, crest, layers, clock, reduced, idle, gpu };
 }

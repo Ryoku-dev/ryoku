@@ -6,9 +6,9 @@ import { tr } from "../../shared/i18n.ts";
 import type { ScenePreset } from "../../shared/project.ts";
 import { loadTemplate, settle } from "../core/harness.ts";
 import { createPlaneRenderer } from "../core/planes.ts";
-import type { CardState, RenderContext, Style } from "../core/types.ts";
+import type { CardState, CardVideo, RenderContext, Style } from "../core/types.ts";
 import { createSceneView } from "../scenes/view.ts";
-import card, { worldShown } from "./index.ts";
+import card, { designOf, worldShown } from "./index.ts";
 
 function fixture(): CardProfile {
   const gpu = "Sample RTX 3070", cpu = "Daybreak Eight", display = { width: 2560, height: 1440, refresh: 144 };
@@ -29,6 +29,18 @@ function fixture(): CardProfile {
   };
 }
 
+// video=WxH: an invented cover frame of that size, to show how a video card lays it out
+function film(size: string | null): CardVideo | null {
+  const [width, height] = size?.split("x").map(Number) ?? [];
+  if (!width || !height) return null;
+  const c = Object.assign(document.createElement("canvas"), { width, height }), p = c.getContext("2d")!;
+  const fill = p.createLinearGradient(0, 0, width, height);
+  fill.addColorStop(0, "#d8463a"); fill.addColorStop(1, "#2f6fd8");
+  p.fillStyle = fill; p.fillRect(0, 0, width, height);
+  p.fillStyle = "#f4efe6"; p.beginPath(); p.arc(width / 2, height / 2, Math.min(width, height) / 4, 0, Math.PI * 2); p.fill();
+  return { cover: c.toDataURL(), width, height };
+}
+
 export async function harnessCard(ctx: RenderContext, name: string, query: URLSearchParams): Promise<void> {
   const style = query.get("style") as Style;
   if (["lithic", "material", "adwaita", "fluent"].includes(style)) ctx.style = style;
@@ -44,9 +56,9 @@ export async function harnessCard(ctx: RenderContext, name: string, query: URLSe
   const seconds = Number(query.get("t")) || 0;
   const [x = 0, y = 0] = query.get("tilt")?.split(",").map(Number) ?? [];
   const view = createSceneView({ settings: project.card.scene, time: seconds * 6 / Math.max(1, project.loop), reducedMotion: ctx.reducedMotion });
+  const source: CardState["source"] = name === "classic" ? { kind: "classic" } : { kind: "design", projectId: "", project, video: film(query.get("video")) };
   const state: CardState = {
-    source: name === "classic" ? { kind: "classic" } : { kind: "design", projectId: "", project },
-    profile: fixture(), seconds, playing: false, scene: worldShown(project) ? view.state() : null, tilt: { x, y },
+    source, profile: fixture(), seconds, playing: false, scene: worldShown(designOf(source)) ? view.state() : null, tilt: { x, y },
     turn: query.get("back") === "1" ? 1 : 0, entrance: 1, capturing: true, editingPin: previewPin, previewPin,
   };
   const planes = createPlaneRenderer(ctx), renderer = card.create(ctx, planes);

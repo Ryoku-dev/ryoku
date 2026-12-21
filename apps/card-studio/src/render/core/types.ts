@@ -93,13 +93,17 @@ export interface PlaneRenderer {
 // ---- what a card view draws (design.md R31) ----
 
 export type CardSource =
-  | { kind: "design"; projectId: string; project: Project }   // a Studio design: Design, previews, a worn design
+  | { kind: "design"; projectId: string; project: Project; video?: CardVideo | null }   // a Studio design: Design, previews, a worn design
   | { kind: "pack"; spec: DesignSpec; base: string }          // a baked design pack (badge status design or worn); images under studio://pack/<base>/
   | { kind: "classic" }                                        // this machine's classic face, from CardState.profile
   | { kind: "print"; entry: BinderEntry }                      // a received card from `cards list`; files under studio://cards/
   | { kind: "still"; url: string };                            // a QML still (`cards render own still`) for what the web cannot draw yet (Stand style, an own QML face)
 // DesignSpec and BinderEntry are the Go answers typed in src/shared/api/card.ts (WP3): be/design.go and the
 // binderCard of be/cards.go. Never read <id>.json from the Binder folder: `cards list` verifies.
+/** A video card's cover frame, from `studio video get <id>` (design.md R40): the frame's studio:// URL,
+ *  which changes with the video's revision, and the clip's width and height. The host passes it while
+ *  the design has a saved video; the card then draws the frame as its art, as TradingCard.qml does. */
+export interface CardVideo { cover: string; width: number; height: number }
 
 // ---- the card (a port of TradingCard.qml) ----
 

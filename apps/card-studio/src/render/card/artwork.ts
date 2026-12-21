@@ -4,7 +4,7 @@ import * as Shimmer from "@hub/components/about/Shimmer.js";
 import * as Studio from "@hub/studio/editor/Studio.js";
 import type { Texture, WebGLRenderTarget } from "three";
 import type { Hero } from "../../shared/api/card.ts";
-import type { CardState, PlaneName, PlaneRenderer, Rect, RenderContext } from "../core/types.ts";
+import type { CardState, CardVideo, PlaneName, PlaneRenderer, Rect, RenderContext } from "../core/types.ts";
 import { alpha, label, mix } from "./drawing.ts";
 import type { Face } from "./face.ts";
 import { art, card, centred, cover, designOf, packOf, planeBox, planeRect, rect, recordPicture, stickerOf, windowBox } from "./geometry.ts";
@@ -192,8 +192,20 @@ export function artwork(ctx: RenderContext, g: Painter, images: Images, planes: 
     }, src)) return;
     g.draw(src, out, frame);
   }
+  // TradingCard.qml at 9b751b474: a portrait cover fills the card. Any other keeps its whole frame over
+  // a wash of itself, decoded at 12 pixels across its short side, cropped to the card and drawn at .46
+  function videoFrame(out: WebGLRenderTarget, video: CardVideo) {
+    const frame = images.get(video.cover, -1, FACE);
+    if (!frame) return;
+    const ratio = video.width / video.height, shape = aspect(frame);
+    if (ratio > .5 && ratio < .9) return g.draw(frame, out, card, cropTo(card, cover(card, shape)));
+    const wash = g.target("wash", Math.round(12 * Math.max(1, shape)), Math.round(12 / Math.min(1, shape)));
+    g.draw(frame, wash);
+    g.draw(wash.texture, out, card, cropTo(card, cover(card, shape)), { opacity: .46 });
+    g.draw(frame, out, centred(card, Math.min(630, 880 * shape), Math.min(880, 630 / shape)));
+  }
   return {
-    layer, composite, designEffects, foil, figure, clock, shift,
+    layer, composite, designEffects, foil, figure, videoFrame, clock, shift,
     mark: () => plane("emblem") ?? fromPack(pack?.spec.badge.emblem),
   };
 }

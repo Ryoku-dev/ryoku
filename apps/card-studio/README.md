@@ -283,7 +283,7 @@ exports, so nobody edits `src/dev/harness.tsx`:
 
 | Route | Function | Owner |
 |---|---|---|
-| `#/harness/card/<template>?t=&back=1&tilt=x,y&preset=` | `harnessCard`, `src/render/card/harness.ts` | WP3 |
+| `#/harness/card/<template>?t=&back=1&tilt=x,y&preset=&video=WxH` | `harnessCard`, `src/render/card/harness.ts` | WP3 |
 | `#/harness/plane/<template>/<plane>?t=` | `harnessPlane`, `src/render/core/harness.ts` | WP2 |
 | `#/harness/fx/<id>?<params>` | `harnessFx`, `src/render/fx/harness.ts` | WP9 |
 | `#/harness/scene/<preset>?t=&yaw=&pitch=&zoom=&night=1&wind=&amount=&tap=x,y` | `harnessScene`, `src/render/scenes/harness.ts` | the scene packages |

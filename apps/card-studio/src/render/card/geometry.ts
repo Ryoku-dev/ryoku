@@ -37,7 +37,22 @@ export const TYPE: Record<Style, Record<"name" | "title" | "label" | "detail" | 
   fluent: { name: t(700, 52), title: t(500, 20), label: t(400, 20), detail: t(400, 16), proof: t(400, 20), monoSm: t(400, 16) },
 };
 
-export const designOf = (source: CardSource): Project | null => source.kind === "design" ? source.project : null;
+// LiveDesign.qml at 9b751b474: a design with a video keeps its words and palette but shows no planes,
+// scene, effects or own face, and gets an Orbit sticker on the back when it has none. Kept per project,
+// so a frame reads the same card each time.
+const VIDEO_SCENE: CardScene = { preset: "print", night: false, yaw: 0, pitch: 0, zoom: 1, wind: 0, amount: 0,
+  finish: "", filter: "", grain: 0, strength: 0, reveal: "" };
+const ORBIT: Sticker = { enabled: true, back: true, finish: "orbit", x: 1, y: 1, large: false, details: false };
+const filmed = new WeakMap<Project, Project>();
+export function designOf(source: CardSource): Project | null {
+  if (source.kind !== "design") return null;
+  const { project } = source;
+  if (!source.video) return project;
+  let shown = filmed.get(project);
+  if (!shown) filmed.set(project, shown = { ...project, face: "", layers: [], card: { ...project.card, effects: [],
+    scene: VIDEO_SCENE, sticker: project.card.sticker?.enabled ? project.card.sticker : ORBIT } });
+  return shown;
+}
 export function worldShown(project: Project | null): boolean {
   const preset = project?.card.scene?.preset;
   return !!project?.card.sticker?.enabled && !!preset && preset !== "print" && !project.face;

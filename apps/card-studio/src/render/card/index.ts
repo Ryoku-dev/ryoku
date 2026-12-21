@@ -145,6 +145,7 @@ export default {
         g.draw(g.canvas("ground", f.plate, card, p => { p.fillStyle = f.plate; p.fillRect(0, 0, 630, 880); }), composite);
         if (background) g.draw(background, composite);
         if (source.kind === "print") stage.print(composite, source.entry, state, background);
+        else if (source.kind === "design" && source.video) a.videoFrame(composite, source.video);
         else {
           a.layer(composite, "background"); a.composite(composite); a.layer(composite, "frame");
           a.designEffects(composite, card);
