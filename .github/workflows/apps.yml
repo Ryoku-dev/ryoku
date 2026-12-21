@@ -3,7 +3,8 @@ name: Apps
 # Builds and tests each first-party app in apps/<name>/ with the commands from
 # that app's own CI, so app code is checked here before its mirror releases it.
 # An app runs only when its folder changed, and skips itself until it has been
-# imported. Card Studio also runs when the Hub files its build imports change.
+# imported. Card Studio also runs when the Hub files its build imports change,
+# and when the ryoku-hub Go that its tests build changes.
 # Required by bin/ryoku-ci-gate; a skipped job counts as passing.
 
 on:
@@ -12,6 +13,7 @@ on:
       - 'apps/**'
       - 'docs/lithic/library/go/**'
       - 'ryoku/hub/quickshell/**'
+      - 'ryoku/hub/backend/**'
       - 'ryoku/shell/deploy.sh'
       - 'ryoku/shell/deploy-card-studio.test.sh'
       - '.github/workflows/apps.yml'
@@ -21,6 +23,7 @@ on:
       - 'apps/**'
       - 'docs/lithic/library/go/**'
       - 'ryoku/hub/quickshell/**'
+      - 'ryoku/hub/backend/**'
       - 'ryoku/shell/deploy.sh'
       - 'ryoku/shell/deploy-card-studio.test.sh'
       - '.github/workflows/apps.yml'
@@ -70,9 +73,10 @@ jobs:
             run=false
             paths=("apps/$app" .github/workflows/apps.yml)
             if [[ $app == card-studio ]]; then
-              # The build imports Hub JavaScript from any path under @hub/, and
-              # the build and the font test read the Lithic Go library too
-              paths+=(ryoku/hub/quickshell docs/lithic/library/go ryoku/shell/deploy.sh ryoku/shell/deploy-card-studio.test.sh)
+              # The build imports Hub JavaScript from any path under @hub/, the
+              # build and the font test read the Lithic Go library too, and npm
+              # test builds ryoku-hub to check the schema and capabilities
+              paths+=(ryoku/hub/quickshell ryoku/hub/backend docs/lithic/library/go ryoku/shell/deploy.sh ryoku/shell/deploy-card-studio.test.sh)
             fi
             if [[ ! -d apps/$app || ( $app == card-studio && ! -f apps/$app/package.json ) ]]; then
               echo "apps/$app is not imported yet."

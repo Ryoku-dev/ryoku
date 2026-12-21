@@ -158,15 +158,17 @@ git -c user.name=Test -c user.email=test@example.invalid commit -qam 'Hub only'
 builds=$(wc -l <"$HOME/npm.log")
 deploy_card_studio
 [[ $(readlink "$target/current") == "$(key)" && $(wc -l <"$HOME/npm.log") == $((builds + 2)) ]]
-# Exercise the workflow's change filter on commits that touch only
-# deployment. A checkout without the app must still skip its npm job.
+# Exercise the workflow's change filter on commits that touch only a file
+# outside the app that its job builds or tests, such as the ryoku-hub Go
+# its npm test builds. A checkout without the app must still skip its npm job.
 workflow="$here/../../.github/workflows/apps.yml"
 sed -n '/^          set -euo pipefail$/,/^          done$/p' "$workflow" | sed -n '1,/^          done$/p' >"$work/changes.sh"
-mkdir -p ryoku/shell
-for path in ryoku/shell/deploy.sh ryoku/shell/deploy-card-studio.test.sh docs/lithic/library/go/main.go ryoku/hub/quickshell/lib/shared.js; do
+mkdir -p ryoku/shell ryoku/hub/backend
+for path in ryoku/shell/deploy.sh ryoku/shell/deploy-card-studio.test.sh docs/lithic/library/go/main.go ryoku/hub/quickshell/lib/shared.js ryoku/hub/backend/studiocli.go; do
   trigger=$path
   [[ $path != docs/* ]] || trigger='docs/lithic/library/go/**'
-  [[ $path != ryoku/hub/* ]] || trigger='ryoku/hub/quickshell/**'
+  [[ $path != ryoku/hub/quickshell/* ]] || trigger='ryoku/hub/quickshell/**'
+  [[ $path != ryoku/hub/backend/* ]] || trigger='ryoku/hub/backend/**'
   [[ $(grep -Fc "      - '$trigger'" "$workflow") == 2 ]]
   echo change >>"$path"
   git add "$path"

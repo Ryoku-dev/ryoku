@@ -35,6 +35,5 @@ plain objects. `electron/` code cannot import `@hub/`: tsc builds it without the
 
 **Another Hub file.** Check it is plain JS (no QML items or context), add its `.d.ts` here and its path
 to the list in `test/qmljs.test.ts`, which imports every listed file through the hook and checks each
-export its `.d.ts` declares. The card-studio job in `.github/workflows/apps.yml` runs when
-`ryoku/hub/quickshell/{studio,components/about,shaders}/**` or `registry/rarity.js` change; widen it
-for a file elsewhere.
+export its `.d.ts` declares. The card-studio job in `.github/workflows/apps.yml` already runs when
+anything under `ryoku/hub/quickshell/` changes.
