@@ -25,6 +25,12 @@
   the Oni uninstaller once: after it has run in this dialog, the control finishes the
   Ryoni removal instead of running a removal that already happened.
 
+- **A browser Settings could not read offers to read again.** The row still showed
+  Install for a browser whose state nobody had seen, while its own note told the person
+  to press Disconnect. An unread row now gets one control, Check again, which asks
+  Ryoku what the browser holds with a plain user read and gives the row the action its
+  real state has.
+
 - **A browser Settings could not read is not called clear.** The Oni Helper row
   took a failed status read as "nothing installed", so a disconnect said the browser
   was done and the confirmation promised only what a home install needs. An unread

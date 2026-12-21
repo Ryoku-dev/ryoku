@@ -123,6 +123,50 @@ function leftoverStart(kind, name, path, tr) {
         .replace("%1", name);
 }
 
+// The one control a browser row shows, keyed so the plaque and the sentence under it
+// come from the same answer. A row nobody could read is not an invitation to install:
+// Install and Connect would ask for a password over a state nobody saw, so the row
+// reads itself again instead, which is the person's own command.
+function browserControl(browser, live) {
+    if (browser.reason)
+        return "";
+    if (browser.unknown === true)
+        return "check";
+    var canInstall = browser.automatic === true && !browser.installed && !live;
+    if (browser.registered && !canInstall)
+        return "disconnect";
+    if (browser.installed)
+        return "connect";
+    if (canInstall)
+        return "install";
+    return "setup";
+}
+
+var controlWords = {
+    "check": "Check again", "disconnect": "Disconnect", "connect": "Connect",
+    "install": "Install", "setup": "Set up…", "": ""
+};
+
+// The line under a row nobody could read. It names the only control that row has.
+function unreadNote(browser, tr) {
+    return tr("%1 was not read, so it may still hold the Ryoku extension. Press %2 to read it again.")
+        .replace("%1", browser.name)
+        .replace("%2", controlWords[browserControl(browser, false)]);
+}
+
+// What the plain read answered. A file Ryoku did not write is the administrator's,
+// so that one names the file and points at no button of ours.
+function checkedNote(browser, data, tr) {
+    if (!data)
+        return unreadNote(browser, tr);
+    if (data.foreign)
+        return tr("%1 holds a Ryoku policy in %2 that Ryoku did not write. Removing it needs the administrator.")
+            .replace("%1", browser.name).replace("%2", String(data.foreign));
+    return tr("%1 %2 the Ryoku extension that Ryoku's system setup added.")
+        .replace("%1", browser.name)
+        .replace("%2", data.held === true || data.installed === true ? "still holds" : "holds no");
+}
+
 function browserName(id) {
     return id === "firefox" ? "Firefox" : id === "zen" ? "Zen" : id;
 }

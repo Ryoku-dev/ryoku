@@ -94,11 +94,14 @@ test('the removal dialog builds its rows from the read', () => {
     assert.match(page, /root\.removalRan = true/);
 });
 
-// A system browser the read could not answer for is never called clear.
-test('the disconnect says what may remain', () => {
+// A system browser the read could not answer for is never called clear, and it is
+// never offered an install either.
+test('an unread browser says what may remain and reads itself again', () => {
     const page = readFileSync(new URL('./OniHelper.qml', import.meta.url), 'utf8');
-    assert.match(page, /b\.unknown/, "the row ignores an unknown read");
-    assert.match(page, /may still hold the extension/i);
+    assert.match(page, /root\.unread \? Guidance\.unreadNote\(b, text => I18n\.tr\(text\)\)/,
+        "the row falls back to an install sentence");
+    assert.match(page, /root\.control === "check" \? root\.checkAgain\(\)/, "the control runs nothing");
+    assert.doesNotMatch(page, /may still hold the extension/, "the old disconnect sentence is still there");
 });
 
 // Two take-backs started together, and the list shrinks as their answers land. A
@@ -180,4 +183,40 @@ test('a leftover is shown one next step, not a sentence and a command', () => {
     assert.match(page, /Guidance\.plainNote\(data\.message/, "the row shows the tool's command");
     const dialog = readFileSync(new URL('./RyokuApps.qml', import.meta.url), 'utf8');
     assert.doesNotMatch(dialog, /ryoku browser remove/, "the removal dialog repeats a command");
+});
+
+// A row nobody could read is not an invitation to install: the guard is that every
+// control a sentence names is one the same row really shows.
+const kinds = {
+    manual: { name: 'LibreWolf', family: 'firefox', reason: '', registered: true, installed: false, connected: false, automatic: false },
+    system: { name: 'Firefox', family: 'firefox', reason: '', registered: false, installed: false, connected: false, automatic: true },
+    unknown: { name: 'Firefox', family: 'firefox', reason: '', registered: true, installed: false, connected: false, automatic: true, unknown: true },
+    installed: { name: 'Firefox', family: 'firefox', reason: '', registered: true, installed: true, connected: true, automatic: true },
+    absent: { name: 'Zen', family: 'firefox', reason: '', registered: false, installed: false, connected: false, automatic: false }
+};
+
+test('an unread row shows a control and names it, never an install', () => {
+    const tr = text => text;
+    for (const [kind, row] of Object.entries(kinds)) {
+        const word = guidance.controlWords[guidance.browserControl(row, false)];
+        assert.ok(word, kind + ' has no control word');
+        if (kind === 'unknown')
+            assert.equal(word, 'Check again', 'an unread row still offers an install');
+        // The sentences that page can show for this row, and every control in them.
+        const notes = [guidance.unreadNote(row, tr), guidance.checkedNote(row, null, tr),
+            guidance.checkedNote(row, { held: true }, tr), guidance.checkedNote(row, { foreign: '/x/policies.json' }, tr)];
+        for (const note of notes) {
+            for (const named of note.match(/Press ([A-Z][A-Za-z ]*?)(?: to |\.|,)/g) || []) {
+                const label = named.replace(/^Press /, '').replace(/(?: to |\.|,)$/, '');
+                assert.equal(word, label, kind + ': a notice names ' + label + ', the row shows ' + word);
+            }
+        }
+    }
+    // The unknown row is the one that reads again, with a plain user read.
+    const page = readFileSync(new URL('./OniHelper.qml', import.meta.url), 'utf8');
+    assert.match(page, /function checkAgain\(\)/, "no re-read at all");
+    assert.match(page, /\["ryoku", "browser", "status", b\.id\]/, "the re-read is not the plain user read");
+    assert.match(page, /Guidance\.controlWords\[root\.control\]/, "the plaque does not show the row's control");
+    assert.match(page, /browser\.automatic && !browser\.installed && !live && !root\.unread/,
+        "an unread row still counts as installable");
 });

@@ -32,7 +32,9 @@ Item {
     readonly property bool gecko: !!browser && browser.family === "firefox"
     readonly property bool busy: job !== ""
     readonly property bool sandboxed: !!browser && browser.reason !== ""
-    readonly property bool canInstall: !!browser && browser.automatic && !browser.installed && !live
+    readonly property bool canInstall: !!browser && browser.automatic && !browser.installed && !live && !root.unread
+    // The plaque and the sentence under it are both picked from this one answer.
+    readonly property string control: browser ? Guidance.browserControl(browser, root.live) : ""
     // A state the helper could not read is not a clean one: the row keeps its action
     // and says what may remain instead of "Oni reads nothing more".
     readonly property bool unread: !!browser && browser.unknown === true
@@ -173,9 +175,8 @@ Item {
             title: I18n.tr("Disconnect %1?").arg(b.name),
             text: (root.gecko ? I18n.tr("Firefox, Zen and LibreWolf share this connection.") + " " : "")
                 + I18n.tr("Oni will stop receiving selections through this browser connection.")
-                + " " + (b.unknown ? I18n.tr("Settings could not read this browser, so it may still hold the extension. Disconnect asks for an administrator's password to take it back.")
-                        : b.system ? I18n.tr("Ryoku's system setup added the extension here, so Settings asks for an administrator's password to take it back.")
-                                  : I18n.tr("You can remove the extension in the browser.")),
+                + " " + (b.system ? I18n.tr("Ryoku's system setup added the extension here, so Settings asks for an administrator's password to take it back.")
+                    : I18n.tr("You can remove the extension in the browser.")),
             actionText: I18n.tr("Disconnect")
         }, () => root.run("remove", ["oni-helper", "browser", "remove", b.id]));
     }
@@ -216,8 +217,7 @@ Item {
                 case "oni-install":
                     return Object.assign({}, row, { label: root.live ? I18n.tr("Ready")
                         : b.registered && !root.canInstall ? I18n.tr("Browser connection") : row.label,
-                        detail: root.unread ? I18n.tr("%1 may still hold the Ryoku extension. Press Disconnect and allow the administrator prompt.")
-                            .arg(b.name) : root.guidance(b) });
+                        detail: root.unread ? Guidance.unreadNote(b, text => I18n.tr(text)) : root.guidance(b) });
                 case "oni-path":
                     return root.live || root.sandboxed ? null : Object.assign({}, row, { label: root.gecko
                         ? b.signed ? "Signed extension" : "Extension manifest" : row.label, detail: b.path });
@@ -279,6 +279,23 @@ Item {
         }
     }
 
+    // A row nobody could read. This asks Ryoku what the browser holds with the
+    // person's own command, no password, and re-reads the list so the row gets the
+    // control its real state has.
+    function checkAgain() {
+        var b = root.browser;
+        if (!b || root.busy)
+            return;
+        root.notice = root.failure = "";
+        root.job = "check";
+        Changes.run(["ryoku", "browser", "status", b.id], function (ok, out) {
+            var data = ok ? root.parse(out) : null;
+            root.job = "";
+            root.notice = Guidance.checkedNote(b, data, text => I18n.tr(text));
+            root.refresh();
+        }, { timeout: 15000 });
+    }
+
     component HelperSwitch: Toggle {
         id: control
         property bool selections: false
@@ -328,13 +345,13 @@ Item {
     Component {
         id: installButton
         Action {
-            readonly property bool registered: !!root.browser && root.browser.registered && !root.canInstall
-            enabled: !root.busy && !!root.browser && !root.sandboxed && (registered || root.browser.available)
-            text: registered ? I18n.tr("Disconnect") : root.browser && root.browser.installed
-                ? I18n.tr("Connect") : root.canInstall ? I18n.tr("Install") : I18n.tr("Set up…")
-            kind: registered ? "quiet" : "gold"
-            glyph: registered ? "" : "add"
-            onClicked: root.install()
+            readonly property bool quiet: root.control === "disconnect"
+            enabled: !root.busy && !!root.browser && !root.sandboxed
+                && (root.control === "check" || quiet || root.browser.available)
+            text: I18n.tr(Guidance.controlWords[root.control])
+            kind: quiet ? "quiet" : "gold"
+            glyph: quiet || root.control === "check" ? "" : "add"
+            onClicked: root.control === "check" ? root.checkAgain() : root.install()
         }
     }
     Component {
