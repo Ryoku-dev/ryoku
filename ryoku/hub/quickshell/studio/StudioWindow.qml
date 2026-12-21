@@ -91,7 +91,7 @@ FocusScope {
                 root.saveFailed();
                 return;
             }
-            music.finish(() => Changes.flush(() => Qt.quit()));
+            movie.finish(() => music.finish(() => Changes.flush(() => Qt.quit())));
         });
     }
     function togglePreview() {
@@ -158,16 +158,16 @@ FocusScope {
 
     Shortcut {
         sequences: [StandardKey.Undo]
-        enabled: !music.visible
+        enabled: !music.visible && !movie.visible
         onActivated: root.undo()
     }
     Shortcut {
         sequences: [StandardKey.Redo]
-        enabled: root.editsProject && !root.previewing && !publish.baking && !projects.switching && !music.visible
+        enabled: root.editsProject && !root.previewing && !publish.baking && !projects.switching && !music.visible && !movie.visible
         onActivated: studioProject.redo()
     }
     readonly property bool editsProject: ["design", "resources", "assistant"].includes(root.section)
-    readonly property bool editing: root.section === "design" && !root.previewing && !publish.baking && !projects.switching && !projects.visible && !music.visible
+    readonly property bool editing: root.section === "design" && !studioProject.video && !root.previewing && !publish.baking && !projects.switching && !projects.visible && !music.visible && !movie.visible
     Shortcut {
         sequences: [StandardKey.Copy]
         enabled: root.editing
@@ -214,6 +214,11 @@ FocusScope {
         }
         onDestinationTriggered: index => {
             const place = root.places[index];
+            if (place.sections[0] === "share" && studioProject.video && (root.editsProject || wear.worn)) {
+                root.previewing = false;
+                shareOut.open();
+                return;
+            }
             root.section = place.sections[0] === "current" ? "current" : root.visited[place.label] || place.sections[0];
         }
         onHomeTriggered: root.section = "create"
@@ -365,6 +370,18 @@ FocusScope {
                     spacing: LithicTokens.space.s2
 
                     Plaque {
+                        kind: studioProject.video ? "on" : "quiet"
+                        glyph: "movie"
+                        accessibleName: I18n.tr("Video")
+                        text: topBar.width < 940 ? "" : accessibleName
+                        enabled: studioProject.projectId !== "" && !projects.switching
+                        onClicked: {
+                            root.previewing = false;
+                            movie.open();
+                        }
+                    }
+                    Plaque {
+                        visible: !studioProject.video
                         kind: "quiet"
                         glyph: "music_note"
                         accessibleName: I18n.tr("Music")
@@ -385,7 +402,8 @@ FocusScope {
                     Plaque {
                         kind: "line"
                         glyph: "share"
-                        text: I18n.tr("Share")
+                        accessibleName: I18n.tr("Share")
+                        text: topBar.width < 680 ? "" : accessibleName
                         enabled: studioProject.projectId !== ""
                         onClicked: {
                             root.previewing = false;
@@ -394,6 +412,8 @@ FocusScope {
                     }
                     WearPlaque {
                         id: wear
+                        accessibleName: worn ? I18n.tr("On your card") : I18n.tr("Use on my card")
+                        text: topBar.width < 615 ? "" : accessibleName
                         project: studioProject
                         host: studioHost
                     }
@@ -406,7 +426,7 @@ FocusScope {
                 anchors.topMargin: LithicTokens.space.s3
                 anchors.bottom: parent.bottom
                 width: parent.width
-                readonly property bool compact: width < 1050
+                readonly property bool compact: width < 1050 || !!studioProject.video
                 readonly property bool inspect: compact && root.inspecting
                 readonly property real side: root.previewing ? 0 : compact ? Math.min(322, width * .39) : Math.max(276, Math.min(330, width * 0.23))
                 Connections {
@@ -419,7 +439,22 @@ FocusScope {
                 readonly property real gap: root.previewing ? 0 : LithicTokens.space.s3
 
                 Pane {
-                    visible: !root.previewing
+                    visible: !root.previewing && !!studioProject.video
+                    width: columns.side
+                    height: parent.height
+                    inset: LithicTokens.space.s3
+                    Loader {
+                        active: !!studioProject.video
+                        anchors.fill: parent
+                        sourceComponent: VideoPanel {
+                            project: studioProject
+                            overlayParent: studioHost
+                            onEditRequested: movie.open()
+                        }
+                    }
+                }
+                Pane {
+                    visible: !root.previewing && !studioProject.video
                     width: columns.side
                     height: parent.height
                     inset: LithicTokens.space.s3
@@ -474,7 +509,7 @@ FocusScope {
                     Editor.Canvas {
                         id: stage
                         anchors.fill: parent
-                        previewing: root.previewing
+                        previewing: root.previewing || !!studioProject.video
                         project: studioProject
                         library: studioLibrary
                         footRoom: root.previewing ? 0 : tools.height + LithicTokens.space.s3
@@ -486,7 +521,7 @@ FocusScope {
                     }
                     ToolBar {
                         id: tools
-                        visible: !root.previewing
+                        visible: !root.previewing && !studioProject.video
                         anchors.horizontalCenter: parent.horizontalCenter
                         anchors.bottom: parent.bottom
                         anchors.bottomMargin: LithicTokens.space.s3
@@ -497,7 +532,7 @@ FocusScope {
                         onPictureRequested: pictures.open()
                     }
                     CanvasNotice {
-                        visible: !root.previewing && text !== ""
+                        visible: !root.previewing && !studioProject.video && text !== ""
                         anchors.top: parent.top
                         anchors.topMargin: LithicTokens.space.s2
                         anchors.horizontalCenter: parent.horizontalCenter
@@ -642,11 +677,26 @@ FocusScope {
             music.returnToShare = false;
         }
     }
+    VideoDialog {
+        id: movie
+        project: studioProject
+        overlayParent: studioHost
+        property bool returnToShare: false
+        onClosed: {
+            if (movie.returnToShare && movie.owner === movie.design && !root.quitting)
+                Qt.callLater(() => shareOut.open());
+            movie.returnToShare = false;
+        }
+    }
     ShareDialog {
         id: shareOut
         project: studioProject
         library: studioLibrary
         host: studioHost
+        onVideoRequested: {
+            movie.returnToShare = true;
+            movie.open();
+        }
         onMusicRequested: {
             music.returnToShare = true;
             music.open();

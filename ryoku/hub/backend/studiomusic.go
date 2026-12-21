@@ -168,6 +168,9 @@ func studioMusicBytes(id string) ([]byte, error) {
 	if err != nil {
 		return nil, err
 	}
+	if _, e := os.Lstat(filepath.Join(dir, "video")); !os.IsNotExist(e) {
+		return nil, errVideoChanged
+	}
 	raw, err := readBoundedFile(filepath.Join(dir, "music.opus"), maxMusicBytes)
 	if os.IsNotExist(err) {
 		return nil, nil

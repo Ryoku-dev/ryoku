@@ -164,6 +164,47 @@ of the GIF without the block and of the embedded PNG under
 Binder checks the signatures, the same sticker in both pictures and the
 embedded PNG through the media worker. A single frame cannot be imported.
 
+### Video in a signed thumbnail
+
+The sender chooses a local regular file up to 256 MiB. The host passes
+bounded bytes to a private bubblewrap worker. FFmpeg and ffprobe operate
+without network access or access to the original path. The worker restricts
+containers and streams, checks MP4 data references and verifies duration
+before and after encoding. It strips metadata, chapters and extra streams,
+then creates a fast-start H.264 MP4 with optional stereo AAC. The limit is
+60 seconds and 8 MiB. Short clips can keep 60 fps through 15 seconds.
+Longer clips use at most 30 fps. The long edge is bounded at 1280 pixels,
+or 960 past 25 seconds. Video conversion has a 110-second wall deadline
+and a 90-second CPU limit per process. Other media keep their existing limits.
+
+Studio signs the local preview metadata, normalized video and poster under
+`ryoku-local-studio-video-v1`. Saving atomically replaces the video folder.
+The editor must call `studio video inspect ID PATH`, preview only the
+returned local files and pass that revision to `studio video set ID MS
+REVISION`. Read the saved state with `studio video get ID`. An empty object
+means no video. A failed check blocks sharing. Never fall back to the design
+under a damaged movie. Keep the clip, preview paths and revision out of
+project JSON, editable archives, review uploads and hosted cards.
+
+The sole playback transport for video is the original signed PNG. The
+sticker binds a signed print to the creator. A sequence of private `ryVD`
+blocks immediately after IHDR holds a 64-byte device signature followed by
+the MP4. Each block is at most 1 MiB. The signature covers the exact sticker
+packet followed by the SHA-256 of the clip under `ryoku-playable-video-v1`.
+The original PNG proof covers the entire file including the blocks. Video
+uses a still print without a second soundtrack, art layer, loop or GIF.
+This is authentication. Anyone with the original can read and forward the
+file. The sticker alone cannot recover the video.
+
+Import verifies the original, sticker and media binding. It retains the
+signed clip in the normalized Binder image and exposes only a `videoRev`
+identifier to the UI. Browsing never starts a video decoder. A user action
+calls `cards video ID REVISION`, which rechecks the current edition,
+identity, sticker, clip and signature. The sandbox fully decodes and
+re-encodes the clip. Qt receives only the fresh local MP4 at a fixed private
+cache path. Changing editions stops playback. Preparing another clip
+replaces the cached file and removing the card clears its cached playback.
+
 ### Optional audio in a signed print
 
 Studio inspects a local recording of up to 128 MiB and ten minutes in a

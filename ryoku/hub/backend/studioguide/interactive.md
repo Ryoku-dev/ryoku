@@ -141,6 +141,30 @@ against the matching team badge. An offline reader without that information
 can still play the art. Registration, publication and review are separate.
 Local emblem artwork stays private. A print cannot issue a badge.
 
+### Make a video card
+
+1. In **Design**, use the movie icon or **Share → Add video**. Choose a
+   local MP4, MOV or WebM up to 60 seconds and 256 MiB. Use one video track
+   with an optional audio track. Trim longer recordings before selecting.
+2. Play the preview, then pause or scrub to the moment you want people to
+   see in chat. Choose **Save video**. Reopen **Preview or edit video** to
+   change the thumbnail. **Remove video** brings back the original artwork
+   and any separate soundtrack.
+3. Check the sticker and pin. Choose **Share PNG → Save** or **Copy**.
+   Send the PNG as an original file attachment. It includes the entire
+   compressed clip with its own sound, the cover, profile and machine specs.
+   Anyone who gets the original can play it. Keep private footage out.
+4. In an updated Binder, choose **Open a card** or paste the original file,
+   open the thumbnail and press **Play video**. Pause, seek or mute in the
+   player. The full frame keeps its aspect ratio even if the cover was
+   cropped. Playback needs accelerated graphics.
+
+The sticker identifies the signed card. Its surrounding PNG carries up to
+8 MiB of video plus the image. Screenshots and re-encoded chat previews
+lose playback. If that happens, download the original attachment. No
+subscription, upload or network connection is needed. Earlier versions of
+Binder with signed PNG support can display the still.
+
 ### Pick a soundtrack
 
 In **Design**, choose **Music** (the note on compact screens) or open

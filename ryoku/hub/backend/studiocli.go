@@ -47,6 +47,10 @@ Settings and layers
   ryoku-hub studio remove <id> <layer,layer|all>
   ryoku-hub studio order <id> <layer> front|back|forward|backward
   ryoku-hub studio import <id> <picture or .qml file>
+  ryoku-hub studio video inspect <id> <local-video>           prepare a private preview, up to 60 seconds
+  ryoku-hub studio video set <id> <poster-ms> <revision>      use this video and cover frame
+  ryoku-hub studio video get <id>                             read its dimensions, sound and size
+  ryoku-hub studio video remove|cancel <id> <revision>        restore the design or discard a preview
   ryoku-hub studio music inspect <id> <local-song>            preview the waveform privately
   ryoku-hub studio music set <id> <start-ms> <length-ms> [revision]   attach a 5 to 60 second clip
   ryoku-hub studio music get <id>                             read a saved clip

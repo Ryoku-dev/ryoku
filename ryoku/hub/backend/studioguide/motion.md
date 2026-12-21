@@ -1,5 +1,12 @@
 # Animate a card
 
+For a finished film, choose **Share → Add video**. Select a local MP4,
+MOV or WebM of up to 60 seconds. Pause to set a thumbnail and save the
+video. Send the original PNG attachment. Friends press **Play video** in
+Binder to watch it with sound. A video plays as recorded. To share a scene
+that friends can orbit, keep the interactive design active instead.
+See `studio guide interactive` for the walkthrough.
+
 Use **Design → Music** to select a 5–60 second excerpt. Drag its ends
 on the waveform, preview the cut and choose **Save clip**. The visual
 loop and audio length are independent. Friends can press **Play music**

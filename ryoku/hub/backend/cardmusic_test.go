@@ -48,25 +48,25 @@ func TestPlayableMusicBothContainersAndEditions(t *testing.T) {
 		t.Fatal(err)
 	}
 	gift, err := openCardImage(raw, img)
-	if err != nil || !bytes.HasSuffix(gift.music, clip) {
+	if err != nil || !bytes.HasSuffix(gift.media.body, clip) {
 		t.Fatal("cannot read the music in the original", err)
 	}
 	device, err := parseStickerPacket(gift.packet)
 	if err != nil {
 		t.Fatal(err)
 	}
-	changed := bytes.Clone(gift.music)
+	changed := bytes.Clone(gift.media.body)
 	changed[len(changed)-1] ^= 1
 	for _, body := range [][]byte{changed, {1}, make([]byte, maxMusicBytes+65)} {
-		swapped := withMusic(raw, body)
-		if _, err := readCardMusic(swapped, gift.packet, device.device); !errors.Is(err, errStickerSignature) {
+		swapped := (cardMedia{musicChunk, body}).embed(raw)
+		if _, err := readCardMedia(swapped, gift.packet, device.device); !errors.Is(err, errStickerSignature) {
 			t.Fatal("accepted invalid clip with new CRC", err)
 		}
 		if _, err := openCardImage(swapped, img); !errors.Is(err, errStickerSignature) {
 			t.Fatal("accepted invalid original", err)
 		}
 	}
-	if _, err := readCardMusic(raw, append(bytes.Clone(gift.packet), 1), device.device); !errors.Is(err, errStickerSignature) {
+	if _, err := readCardMedia(raw, append(bytes.Clone(gift.packet), 1), device.device); !errors.Is(err, errStickerSignature) {
 		t.Fatal("reused music with a different sticker", err)
 	}
 	dir := t.TempDir()
@@ -122,14 +122,14 @@ func TestPlayableMusicBothContainersAndEditions(t *testing.T) {
 	if err != nil || other.MusicRev != "" || other.PrintRev == entry.PrintRev {
 		t.Fatal("unexpected silent print", err)
 	}
-	if _, err = playCardMusic(entry.ID, entry.MusicRev); err == nil {
+	if _, err = playCardMedia(entry.ID, entry.MusicRev, false); err == nil {
 		t.Fatal("played an inactive edition")
 	}
 	back, err := chooseEdition(entry.ID, entry.PrintRev, "")
 	if err != nil || back.MusicRev != entry.MusicRev {
 		t.Fatal("edition lost music", err)
 	}
-	playback, err := playCardMusic(entry.ID, entry.MusicRev)
+	playback, err := playCardMedia(entry.ID, entry.MusicRev, false)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -140,7 +140,7 @@ func TestPlayableMusicBothContainersAndEditions(t *testing.T) {
 	if err := os.WriteFile(file, raw[:len(raw)/2], 0600); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := playCardMusic(entry.ID, entry.MusicRev); err == nil {
+	if _, err := playCardMedia(entry.ID, entry.MusicRev, false); err == nil {
 		t.Fatal("played changed poster")
 	}
 	if err := removeCard(entry.ID); err != nil {

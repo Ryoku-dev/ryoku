@@ -3,6 +3,20 @@
 Wear a project locally with `ryoku-hub studio wear ID`. Remove it with
 `ryoku-hub studio unwear`. Nothing is sent by either command.
 
+## Video cards
+
+Choose **Share → Add video**, select a local clip up to 60 seconds, pause
+on a cover frame and save. Choose **Share PNG**. The original PNG is both
+the still thumbnail and the signed playback file. Send it as a file.
+Use **Open a card** or paste the original in Binder and press **Play video**.
+The video travels with its own sound, your profile and machine specs.
+Anyone with the attachment can play it offline. A forwarded original keeps
+the creator credit. Screenshots and recompressed previews lose the clip.
+Video cards use only the local PNG option. Remove the video to get back
+to the design and its other sharing choices.
+
+## Artwork and interactive cards
+
 Open **Share** on Home or in Studio. Choose **Share PNG** for a still
 picture in chat or **Share GIF** for an animated preview. Both carry a
 Free canvas design into Binder. Neither requires a subscription or upload.

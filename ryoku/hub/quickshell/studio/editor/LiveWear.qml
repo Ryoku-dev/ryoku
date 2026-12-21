@@ -1,5 +1,6 @@
 import QtQuick
 import Quickshell.Io
+import "../../Singletons"
 
 // the project this machine's own card wears live (`ryoku-hub studio wear`), drawn from the
 // project's folder as it is now, so saving in Card Studio shows on the card at once. TradingCard
@@ -13,6 +14,9 @@ LiveDesign {
         id: worn
         property var data: null
         readonly property string dir: root.folder
+        readonly property var video: Badge.live?.dir === root.folder ? Badge.video : null
+        readonly property bool videoLoading: Badge.videoLoading
+        readonly property bool videoFailed: Badge.videoFailed
     }
 
     FileView {

@@ -511,15 +511,26 @@ func runProfile(args []string) error {
 	case "code":
 		return printCardCode(args[1:])
 	case "card":
+		if len(args) == 10 && args[1] == "--signed-scene" && args[7] == "--video-project" {
+			dir, err := studioDir(args[8])
+			if err != nil {
+				return err
+			}
+			m, clip, err := readStudioVideo(filepath.Join(dir, "video"))
+			if err != nil || m == nil || m.Revision != args[9] {
+				return errVideoChanged
+			}
+			return writeSceneImage(args[5], args[6], args[2], args[3], args[4], true, cardMedia{videoChunk, clip})
+		}
 		if len(args) == 9 && args[1] == "--signed-scene" && args[7] == "--music-project" {
 			music, err := studioMusicBytes(args[8])
 			if err != nil {
 				return err
 			}
-			return writeSceneImage(args[5], args[6], args[2], args[3], args[4], true, music)
+			return writeSceneImage(args[5], args[6], args[2], args[3], args[4], true, cardMedia{musicChunk, music})
 		}
 		if len(args) == 7 && (args[1] == "--scene" || args[1] == "--signed-scene") {
-			return writeSceneImage(args[5], args[6], args[2], args[3], args[4], args[1] == "--signed-scene", nil)
+			return writeSceneImage(args[5], args[6], args[2], args[3], args[4], args[1] == "--signed-scene", cardMedia{})
 		}
 		var link, signed string
 		if len(args) == 10 && args[1] == "--signed-frames" && args[2] != "" && args[3] == "--frames" {

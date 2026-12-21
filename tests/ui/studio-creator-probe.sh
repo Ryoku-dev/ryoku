@@ -22,7 +22,8 @@ export XDG_PICTURES_DIR="$work/pictures"
 export HOME="$work/home" XDG_RUNTIME_DIR="$work/run" XDG_CONFIG_HOME="$work/config"
 export XDG_STATE_HOME="$work/state" XDG_DATA_HOME="$work/data" XDG_CACHE_HOME="$work/cache"
 RYOKU_SHELL_DIR="$(realpath "$repo/ryoku/shell")"
-export RYOKU_SHELL_DIR RYOKU_STUDIO_START=create
+# Match the Studio process started by ryoku-shell, including its QML GC policy.
+export RYOKU_SHELL_DIR RYOKU_STUDIO_START=create QV4_GC_TIMELIMIT="${QV4_GC_TIMELIMIT-0}"
 export RYOKU_CARDS_URL=http://127.0.0.1:1 RYOKU_TEAM_URL=http://127.0.0.1:1
 cp "$work/hub/studio/templates/pond.png" "$HOME/Test picture.png"
 worn=$(ryoku-hub studio create --template pond --name 'My pond' | jq -er .id)

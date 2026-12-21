@@ -36,6 +36,37 @@ Singleton {
     // the Card Studio project this machine's card draws itself, {id, dir}, or null: the reader's
     // last word on their own machine, over every pack (`ryoku-hub studio wear`)
     property var live: null
+    property var video: null
+    property bool videoLoading: false
+    property bool videoFailed: false
+    property int videoRequest: 0
+    onLiveChanged: {
+        root.video = null;
+        root.refreshVideo();
+    }
+    function refreshVideo() {
+        const id = root.live?.id;
+        const request = ++root.videoRequest;
+        root.videoLoading = !!id;
+        root.videoFailed = false;
+        if (!id)
+            return;
+        Changes.run(["ryoku-hub", "studio", "video", "get", id], (ok, out) => {
+            if (request !== root.videoRequest)
+                return;
+            let data = null;
+            try { data = ok && JSON.parse(out); } catch (_) {}
+            root.video = data?.revision ? data : null;
+            root.videoFailed = !data;
+            root.videoLoading = false;
+        }, {timeout: 15000});
+    }
+    FileView {
+        path: root.live ? root.live.dir + "/project.json" : ""
+        watchChanges: true
+        printErrors: false
+        onFileChanged: { reload(); root.refreshVideo(); }
+    }
     readonly property bool dressed: !!root.ownDesign || !!root.live
     readonly property string studioHome: (Quickshell.env("XDG_DATA_HOME") || (Quickshell.env("HOME") + "/.local/share")) + "/ryoku/card-studio"
     // worn.json may not be there to be watched yet; whoever wrote it says so

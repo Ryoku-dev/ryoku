@@ -77,8 +77,10 @@ Item {
     }
 
     property bool shareDone: false
+    readonly property bool videoCard: !!Badge.live && !!Badge.video
+    readonly property bool videoLoading: !!Badge.live && Badge.videoLoading
     function shareCard(format) {
-        if (format !== "png" && format !== "gif")
+        if (root.videoLoading || (format !== "png" && (format !== "gif" || root.videoCard)))
             return;
         root.shareDone = false;
         homeShare.take("copy", format === "png");
@@ -97,7 +99,7 @@ Item {
             items: [
                 { label: I18n.tr("Share PNG"), glyph: "image", format: "png" },
                 { label: I18n.tr("Share GIF"), glyph: "gif_box", format: "gif" }
-            ]
+            ].filter(item => !root.videoCard || item.format === "png")
             onTriggered: index => {
                 shareForms.close();
                 root.shareCard(shareFormMenu.items[index].format);
@@ -635,6 +637,8 @@ Item {
             Item {
                 id: topBar
                 visible: !root.preview
+                readonly property bool mediaActive: root.shown && !root.preview && root.cardView && !!cardLoader.item?.liveDesign
+                    && !viewerLoader.item?.opened && !binderLoader.item?.opened
                 x: root.side + (root.hub.wide ? 0 : 40)
                 y: LithicTokens.space.s3
                 // the window's close control stands in the pane's top right corner
@@ -660,7 +664,7 @@ Item {
                 }
                 Toggle {
                     id: showCard
-                    anchors.right: homeMusic.visible ? homeMusic.left : expandPlaque.left
+                    anchors.right: homeVideo.visible ? homeVideo.left : homeMusic.visible ? homeMusic.left : expandPlaque.left
                     anchors.rightMargin: LithicTokens.space.s3
                     anchors.verticalCenter: parent.verticalCenter
                     text: I18n.tr("Show card")
@@ -669,6 +673,16 @@ Item {
                     onToggled: Changes.set({ store: "card", key: "homeView", fallback: "plate" },
                         checked ? "card" : "plate", I18n.tr("Home view"), "")
                 }
+                CardVideo {
+                    id: homeVideo
+                    anchors.right: expandPlaque.left
+                    anchors.rightMargin: LithicTokens.space.s2
+                    anchors.verticalCenter: parent.verticalCenter
+                    compact: true
+                    owner: true
+                    activeView: topBar.mediaActive && root.videoCard && !cardLoader.item?.flipped
+                        && x > showCard.implicitWidth + LithicTokens.space.s3
+                }
                 CardMusic {
                     id: homeMusic
                     anchors.right: expandPlaque.left
@@ -676,8 +690,7 @@ Item {
                     anchors.verticalCenter: parent.verticalCenter
                     compact: true
                     owner: true
-                    activeView: root.shown && !root.preview && root.cardView && !!cardLoader.item?.liveDesign
-                        && !viewerLoader.item?.opened && !binderLoader.item?.opened
+                    activeView: topBar.mediaActive && !root.videoLoading && !root.videoCard
                         && x > showCard.implicitWidth + LithicTokens.space.s3
                 }
                 Plaque {
@@ -715,7 +728,8 @@ Item {
                     text: topBar.width < 530 ? "" : !root.shareDone ? I18n.tr("Share")
                         : homeShare.signedImage ? I18n.tr("File copied") : I18n.tr("Copied")
                     accessibleName: root.shareDone ? homeShare.message : I18n.tr("Copy your system card to share it")
-                    busy: homeShare.job === "copy"
+                    enabled: !root.videoLoading
+                    busy: root.videoLoading || homeShare.job === "copy"
                     onClicked: {
                         if (homeShare.job !== "")
                             return;

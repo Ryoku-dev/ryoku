@@ -368,10 +368,18 @@ func mediaCommand(ctx context.Context, bwrap string, args []string) *exec.Cmd {
 func runMediaWorker(args []string) error {
 	// Linux rlimits are inherited by every decoder subprocess. No optional
 	// systemd unit or user cgroup delegation is required.
-	for resource, limit := range map[int]uint64{syscall.RLIMIT_CPU: 20, syscall.RLIMIT_FSIZE: mediaOutputLimit, syscall.RLIMIT_NOFILE: 64, syscall.RLIMIT_CORE: 0, syscall.RLIMIT_AS: 4 << 30, syscall.RLIMIT_DATA: 512 << 20, unix.RLIMIT_NPROC: 32} {
+	movie := len(args) == 2 && args[0] == videoMode
+	cpu := uint64(20)
+	if movie && (args[1] == "encode" || args[1] == "play") {
+		cpu = 90 // full, minute-long transcodes only
+	}
+	for resource, limit := range map[int]uint64{syscall.RLIMIT_CPU: cpu, syscall.RLIMIT_FSIZE: mediaOutputLimit, syscall.RLIMIT_NOFILE: 64, syscall.RLIMIT_CORE: 0, syscall.RLIMIT_AS: 4 << 30, syscall.RLIMIT_DATA: 512 << 20, unix.RLIMIT_NPROC: 32} {
 		if err := syscall.Setrlimit(resource, &syscall.Rlimit{Cur: limit, Max: limit}); err != nil {
 			return err
 		}
+	}
+	if movie {
+		return runVideoWorker(args[1])
 	}
 	mode, limit := "", int64(maxPictureBytes)
 	if len(args) == 1 {

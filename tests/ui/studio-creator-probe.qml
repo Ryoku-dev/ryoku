@@ -13,8 +13,9 @@ ShellRoot {
             return null;
         if (match(item))
             return item;
-        for (const child of item.children) {
-            const result = probe.find(child, match);
+        const children = item.children;
+        for (let i = 0; i < children.length; ++i) {
+            const result = probe.find(children[i], match);
             if (result)
                 return result;
         }
@@ -36,13 +37,13 @@ ShellRoot {
         repeat: true
         property int step: 0
         property int tries: 0
-        property int musicStep: 0
+        property int mediaStep: 0
         onTriggered: {
             try {
                 probe.check(++tries < 130, "timed out at " + step);
-                const gallery = probe.find(studio, it => it instanceof StudioCreate);
-                const preview = probe.find(studio, it => it instanceof StudioPreview);
-                const stage = probe.find(studio, it => "hitAt" in it && "footRoom" in it);
+                const gallery = step < 5 ? probe.find(studio, it => it instanceof StudioCreate) : null;
+                const preview = step < 5 ? probe.find(studio, it => it instanceof StudioPreview) : null;
+                const stage = step === 5 || step === 9 ? probe.find(studio, it => "hitAt" in it && "footRoom" in it) : null;
                 if (step === 0) {
                     if (!gallery || !preview?.card?.worldShown)
                         return;
@@ -78,23 +79,39 @@ ShellRoot {
                     share.click();
                 } else if (step >= 6 && step <= 8) {
                     const overlay = studio.Window.window.contentItem;
-                    if (musicStep === 1) {
+                    if (mediaStep === 1) {
                         const music = Array.from(studio.data).find(item => item instanceof MusicDialog);
                         if (!music?.opened || music.job)
                             return;
                         probe.check(music.returnToShare && music.free && !music.total, "music belongs to this share");
                         music.close();
-                        ++musicStep;
+                        ++mediaStep;
+                        return;
+                    }
+                    if (mediaStep === 3) {
+                        const movie = Array.from(studio.data).find(item => item instanceof VideoDialog);
+                        if (!movie?.opened || movie.job)
+                            return;
+                        probe.check(movie.returnToShare && !movie.duration, "video belongs to this share");
+                        movie.close();
+                        ++mediaStep;
                         return;
                     }
                     const panel = probe.find(overlay, it => it instanceof About.ShareImages && it.projectTools);
                     if (!panel || panel.height <= 0)
                         return;
-                    if (musicStep === 0) {
+                    if (mediaStep === 0) {
                         const add = probe.find(overlay, it => it.accessibleName === "Add music" && "click" in it);
                         probe.check(add && add.enabled, "add music from Share");
                         add.click();
-                        ++musicStep;
+                        ++mediaStep;
+                        return;
+                    }
+                    if (mediaStep === 2) {
+                        const video = probe.find(overlay, it => it.accessibleName === "Add video" && "click" in it);
+                        probe.check(video && video.enabled, "add video from Share");
+                        video.click();
+                        ++mediaStep;
                         return;
                     }
                     const scroll = probe.find(overlay, it => "cancelFlick" in it && probe.find(it, child => child === panel));
@@ -131,8 +148,18 @@ ShellRoot {
                     const layer = stage.project.data.layers[0];
                     probe.check(layer.kind === "image" && layer.plane === "background" && layer.w > 1 && layer.h === 1, "picture fills new card");
                     probe.check(studio.inspecting && stage.project.selected[0] === layer.id, "immediate picture controls");
+                    // Exercise layer creation after the Share modal and its
+                    // dynamic controls have been torn down on a small display.
+                    const spec = Object.create({opacity: 0});
+                    Object.assign(spec, {kind: "image", src: layer.src, plane: "background"});
+                    for (let i = 0; i < 64; ++i) {
+                        const copy = stage.project.makeLayer(spec, stage.project.data);
+                        probe.check(copy.src === layer.src && copy.opacity === 1, "fresh picture from own fields");
+                    }
                     stage.project.flush(ok => {
-                        if (ok)
+                        if (!ok)
+                            console.error("CREATOR-FAIL saving the imported picture", stage.project.error);
+                        else
                             console.log("CREATOR-PASS preview, current card, GIF, interactive project, PNG to Binder, compact picture");
                         Qt.quit();
                     });

@@ -14,10 +14,11 @@ Dialog {
     property var project: null
     property var library: null
     property var host: null
-    readonly property bool free: !!(root.project && root.project.data && root.project.data.card.sticker && root.project.data.card.sticker.enabled)
+    readonly property bool free: !!root.project?.video || !!root.project?.data?.card?.sticker?.enabled
     signal reviewRequested()
     signal projectRequested()
     signal musicRequested()
+    signal videoRequested()
     property int clipMs: 0
 
     title: I18n.tr("Share your card")
@@ -30,7 +31,7 @@ Dialog {
         share.error = "";
         root.clipMs = 0;
         const id = root.project?.projectId;
-        if (id)
+        if (id && !root.project?.video)
             Changes.run(["ryoku-hub", "studio", "music", "get", id], (ok, out) => {
                 if (ok && root.visible && root.project?.projectId === id) {
                     try { root.clipMs = JSON.parse(out).durationMs || 0; } catch (e) {}
@@ -58,11 +59,32 @@ Dialog {
                     id: formats
                     width: parent.width
                     free: root.free
+                    video: !!root.project?.video
                     exporter: share
                     projectTools: true
                     onAdvancedChanged: if (!advanced) scroll.contentY = 0
                 }
                 SettingRow {
+                    width: parent.width
+                    stacked: width > 0 && width < 400
+                    title: formats.video ? I18n.tr("Video · %1 s").arg((root.project.video.durationMs / 1000).toFixed(1)) : I18n.tr("Video")
+                    detail: formats.video ? I18n.tr("%1 × %2 · %3 MiB · %4").arg(root.project.video.width).arg(root.project.video.height)
+                        .arg((root.project.video.bytes / 1048576).toFixed(2)).arg(root.project.video.audio ? I18n.tr("With sound") : I18n.tr("Silent video"))
+                        : I18n.tr("Choose a clip up to 60 seconds and pick its thumbnail.")
+                    Plaque {
+                        small: true
+                        kind: "line"
+                        glyph: "movie"
+                        text: formats.video ? I18n.tr("Edit video") : I18n.tr("Add video")
+                        enabled: !share.job
+                        onClicked: {
+                            root.close();
+                            root.videoRequested();
+                        }
+                    }
+                }
+                SettingRow {
+                    visible: !formats.video
                     width: parent.width
                     stacked: width > 0 && width < 400
                     title: root.clipMs ? I18n.tr("Music · %1 s").arg((root.clipMs / 1000).toFixed(1)) : I18n.tr("Music")
@@ -82,7 +104,7 @@ Dialog {
                     }
                 }
                 Slab {
-                    visible: formats.advanced
+                    visible: formats.advanced && !formats.video
                     width: parent.width
                     Column {
                         width: parent.width

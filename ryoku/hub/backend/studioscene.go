@@ -182,10 +182,10 @@ func publicOverlay(path string) ([]byte, error) {
 }
 
 func writeSceneCard(rendered, dst, settings, code, layer string) error {
-	return writeSceneImage(rendered, dst, settings, code, layer, false, nil)
+	return writeSceneImage(rendered, dst, settings, code, layer, false, cardMedia{})
 }
 
-func writeSceneImage(rendered, dst, settings, code, layer string, signed bool, music []byte) error {
+func writeSceneImage(rendered, dst, settings, code, layer string, signed bool, media cardMedia) error {
 	var scene studioScene
 	var levels [][]int
 	if len(settings) > maxSceneSettingsBytes || len(code) > 4096 || json.Unmarshal([]byte(settings), &scene) != nil || json.Unmarshal([]byte(code), &levels) != nil || scene.Preset == "" || !scene.Sticker.Enabled {
@@ -210,6 +210,9 @@ func writeSceneImage(rendered, dst, settings, code, layer string, signed bool, m
 	}
 	if d.cardID != id {
 		return errors.New("the scene code belongs to another machine")
+	}
+	if media.kind == videoChunk && (!signed || layer != "-" || !videoScene(&scene)) {
+		return errScenePrint
 	}
 	overlay, err := publicSceneArt(layer, &scene)
 	if err != nil {
@@ -240,7 +243,7 @@ func writeSceneImage(rendered, dst, settings, code, layer string, signed bool, m
 		if err != nil {
 			return err
 		}
-		return writePlayablePNG(embedded, dst, music)
+		return writePlayablePNG(embedded, dst, media)
 	}
 	embedded, err := attachScenePrint(img, levels, scene, overlay)
 	if err == nil && (mount || edition != "") {

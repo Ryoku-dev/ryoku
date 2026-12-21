@@ -971,13 +971,20 @@ const jemallocConf = "narenas:2,background_thread:true,dirty_decay_ms:5000,muzzy
 //
 // It also runs the JS garbage collector to completion (see gcTimeLimitEnv).
 func qsEnv() []string {
-	env := os.Environ()
+	env := qsAppEnv()
 	if os.Getenv("MALLOC_CONF") == "" {
 		env = append(env, "MALLOC_CONF="+jemallocConf)
 	}
 	if _, set := os.LookupEnv(frameCallbackTimeoutEnv); !set {
 		env = append(env, frameCallbackTimeoutEnv+"=0")
 	}
+	return env
+}
+
+// The Hub and Studio also churn through many live QML objects when switching
+// from sharing to a new picture. Keep the same GC policy as the shell.
+func qsAppEnv() []string {
+	env := os.Environ()
 	if _, set := os.LookupEnv(gcTimeLimitEnv); !set {
 		env = append(env, gcTimeLimitEnv+"=0")
 	}

@@ -3,6 +3,7 @@ pragma ComponentBehavior: Bound
 import QtQuick
 import Lithic
 import Ryoku.Ui.Singletons
+import "../../Singletons"
 
 // Both the current card and the open design use the same local share actions.
 // Upload consent belongs to a single button press, never to a saved preference.
@@ -10,6 +11,7 @@ Column {
     id: root
     required property CardShare exporter
     required property bool free
+    property bool video: !!Badge.video && !Badge.preview
     property bool projectTools: false
     property bool advanced: false
     onVisibleChanged: if (!visible) advanced = false
@@ -35,9 +37,9 @@ Column {
         property bool linked: false
         readonly property bool mine: root.exporter.still === way.still && root.exporter.stickerOnly === way.sticker
             && root.exporter.linked === way.linked
-        width: parent ? parent.width : 0
-        stacked: width < 400
-        Row {
+        width: way.parent ? way.parent.width : 0
+        Grid {
+            columns: way.width < 400 ? 1 : 2
             spacing: LithicTokens.space.s2
             Plaque {
                 small: true
@@ -70,9 +72,10 @@ Column {
                 first: true
                 still: true
                 title: I18n.tr("Share PNG")
-                detail: I18n.tr("Still picture in chat")
+                detail: root.video ? I18n.tr("Thumbnail in chat · Play video in Binder") : I18n.tr("Still picture in chat")
             }
             Way {
+                visible: !root.video
                 title: I18n.tr("Share GIF")
                 detail: I18n.tr("Animated loop in chat")
             }
@@ -84,7 +87,9 @@ Column {
         inkRole: "fg2"
         wrapMode: Text.Wrap
         elide: Text.ElideNone
-        text: root.free
+        text: root.video
+            ? I18n.tr("Send the original PNG as a file. It includes your video, its sound, your profile and machine specs. A screenshot or a compressed preview loses playback.")
+            : root.free
             ? I18n.tr("Send the original as an attachment. Both files include your profile, machine specs and any music clip. Binder verifies the signature, keeps your creator credit and lets friends tap to listen.")
             : I18n.tr("Both include your profile and machine specs. Friends can paste the picture into Binder to collect your classic card.")
     }
@@ -106,7 +111,7 @@ Column {
         onClicked: root.exporter.retry()
     }
     Plaque {
-        visible: root.free || root.projectTools
+        visible: !root.video && (root.free || root.projectTools)
         small: true
         kind: "quiet"
         glyph: root.advanced ? "expand_less" : "expand_more"
@@ -114,7 +119,7 @@ Column {
         onClicked: root.advanced = !root.advanced
     }
     Slab {
-        visible: root.advanced && root.free
+        visible: !root.video && root.advanced && root.free
         width: parent.width
         Column {
             width: parent.width
@@ -139,7 +144,7 @@ Column {
         }
     }
     Flow {
-        visible: root.advanced && root.free
+        visible: !root.video && root.advanced && root.free
         width: parent.width
         spacing: LithicTokens.space.s2
         Plaque {

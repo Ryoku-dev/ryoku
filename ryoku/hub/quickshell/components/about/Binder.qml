@@ -633,6 +633,13 @@ Item {
                         width: parent.width
                         visible: focusedCard.playable
                         spacing: LithicTokens.space.s2
+                        CardVideo {
+                            id: sharedVideo
+                            cacheRoot: Quickshell.env("XDG_CACHE_HOME") || (Quickshell.env("HOME") + "/.cache")
+                            compact: facts.width < 170
+                            entry: root.selected
+                            activeView: root.opened && root.inspecting && detailRoot.printShown && focusedCard.playable && !focusedCard.flipped
+                        }
                         Plaque {
                             small: true
                             kind: "line"
@@ -644,7 +651,7 @@ Item {
                             small: true
                             kind: "line"
                             glyph: focusedCard.paused ? "play_arrow" : "pause"
-                            visible: !focusedCard.previewOnly
+                            visible: !focusedCard.previewOnly && !root.selected.videoRev
                             text: focusedCard.paused ? I18n.tr("Play") : I18n.tr("Pause")
                             onClicked: focusedCard.paused = !focusedCard.paused
                         }
@@ -652,7 +659,7 @@ Item {
                             small: true
                             kind: "quiet"
                             glyph: "replay"
-                            visible: !focusedCard.previewOnly
+                            visible: !focusedCard.previewOnly && !root.selected.videoRev
                             text: I18n.tr("Replay")
                             onClicked: {
                                 focusedCard.replay();
@@ -661,10 +668,10 @@ Item {
                         }
                         CardMusic {
                             id: sharedMusic
-                            cacheRoot: Quickshell.env("XDG_CACHE_HOME") || (Quickshell.env("HOME") + "/.cache")
+                            cacheRoot: sharedVideo.cacheRoot
                             compact: facts.width < 170
                             entry: root.selected
-                            activeView: root.opened && root.inspecting && detailRoot.printShown && focusedCard.playable
+                            activeView: root.opened && root.inspecting && detailRoot.printShown && focusedCard.playable && !root.selected.videoRev
                             scenePaused: focusedCard.paused
                         }
                     }
@@ -679,7 +686,7 @@ Item {
                     }
                     Label {
                         width: parent.width
-                        visible: text !== ""
+                        visible: text !== "" && !root.selected.videoRev
                         text: focusedCard.previewOnly ? I18n.tr("This file contains a scene, but the 3D renderer is unavailable. Showing a still preview.")
                             : focusedCard.canOrbit && focusedCard.entry.scene?.preset === "dragon"
                                 ? I18n.tr("Drag sideways to circle the dragon. Drag vertically to switch between side and overhead views. You can also use the arrow keys.")

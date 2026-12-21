@@ -774,6 +774,9 @@ func studioDuplicate(id string) (string, error) {
 		if err = studioCopyQML(dir, tmp); err != nil {
 			return err
 		}
+		if err = duplicateStudioVideo(dir, tmp); err != nil {
+			return err
+		}
 		if studioRegular(filepath.Join(dir, "music.opus")) {
 			if err = studioCopy(filepath.Join(dir, "music.opus"), filepath.Join(tmp, "music.opus"), maxMusicBytes); err != nil {
 				return err
@@ -839,6 +842,9 @@ func studioDelete(id string) error {
 		return err
 	}
 	if _, err = runStudioMusic([]string{"cancel", id}); err != nil {
+		return err
+	}
+	if err = studioDiscard(videoPreviewDir(id)); err != nil {
 		return err
 	}
 	return studioDiscard(dir)
@@ -1243,6 +1249,8 @@ func studioCommand(args []string, stdin io.Reader) (any, error) {
 	}
 	ok := map[string]bool{"ok": true}
 	switch args[0] {
+	case "video":
+		return runStudioVideo(args[1:])
 	case "music":
 		return runStudioMusic(args[1:])
 	case "list":

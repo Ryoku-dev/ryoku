@@ -540,3 +540,36 @@ test("a full background stays fixed and an extra frame retains the composite pat
     card.liveDesign.frame = {};
     assert.equal(f.root.depthPair(card), null);
 });
+
+test("video uses only the saved revision on the signed PNG path", () => {
+    function video() {
+        const f = sceneFixture([{plane: "art0", kind: "image", visible: true, src: "bird.webp"}]);
+        Object.assign(f.loader.item, {worldShown: false, sceneSettings: {preset: "print"}, publicArtwork: null, publicComposite: null});
+        Object.assign(f.root.live, {project: {dir: "/private/0123abcdef45"}, video: {revision: "ab".repeat(12), source: "/private/video.mp4"}});
+        return f;
+    }
+    for (const job of ["copy", "save"]) {
+        const f = video();
+        f.start(job);
+        f.calls[0].done(true, "/private/still.png");
+        const cmd = f.calls[1].argv;
+        assert.equal(cmd[3], "--signed-scene");
+        assert.equal(cmd[6], "-");
+        assert.deepEqual(cmd.slice(9), ["--video-project", "0123abcdef45", "ab".repeat(12)]);
+        assert.ok(!cmd.join(" ").includes("video.mp4"));
+        assert.ok(!cmd[4].includes("loopMs"));
+    }
+    for (const args of [["copy", false], ["portable", true], ["save", true, true], ["save", true, false, true]]) {
+        const f = video();
+        f.root.take(...args);
+        f.root.draw(args[0]);
+        assert.match(f.root.error, /original PNG/);
+        assert.equal(f.calls.length, 0);
+    }
+    const changed = video();
+    changed.start("copy");
+    changed.root.live.video = null;
+    changed.calls[0].done(true, "/private/still.png");
+    assert.match(changed.root.error, /video changed/);
+    assert.ok(!changed.calls.some(c => c.argv.includes("--signed-scene")));
+});

@@ -675,3 +675,34 @@ func TestUnlockPrepareRejectsAnotherLogin1Session(t *testing.T) {
 		t.Fatalf("dispatch(unlock-prepare session session-b) = %q, want %q", got, want)
 	}
 }
+
+func TestStudioAndHubUseShellGarbageCollection(t *testing.T) {
+	dir := t.TempDir()
+	t.Setenv("XDG_RUNTIME_DIR", dir)
+	t.Setenv("PATH", dir)
+	t.Setenv(gcTimeLimitEnv, "")
+	if err := os.Unsetenv(gcTimeLimitEnv); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(dir+"/flock", []byte("#!/bin/sh\nprintf %s \"$QV4_GC_TIMELIMIT\" > \"$XDG_RUNTIME_DIR/gc\"\n"), 0700); err != nil {
+		t.Fatal(err)
+	}
+	for _, want := range []string{"0", "7"} {
+		if want != "0" {
+			t.Setenv(gcTimeLimitEnv, want)
+		}
+		for _, launch := range []func(string, string) (func() error, error){studioLaunch, hubLaunch} {
+			wait, err := launch("", "")
+			if err != nil {
+				t.Fatal(err)
+			}
+			if err = wait(); err != nil {
+				t.Fatal(err)
+			}
+			got, err := os.ReadFile(dir + "/gc")
+			if err != nil || string(got) != want {
+				t.Fatalf("GC limit %q, want %q (%v)", got, want, err)
+			}
+		}
+	}
+}

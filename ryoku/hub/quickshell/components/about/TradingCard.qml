@@ -54,6 +54,7 @@ Item {
         card: { palette: card.liveDesign.palette, effects: card.liveDesign.effects, words: card.liveDesign.words },
         badge: card.liveDesign.badge
     } : null
+    readonly property var videoCover: card.liveHost?.video || null
     readonly property var liveHost: card.liveDesign ? card.liveDesign.host || null : null
     // Direct cards are unverified pictures. Only a focused card instantiates
     // an environment. Tiles keep the exact poster even on a slower GPU.
@@ -102,7 +103,7 @@ Item {
     // The reviewed Classic pack carries a raster background. No scene code enters the gate.
     readonly property Item reviewBackdrop: card.worldShown && world.item && world.item.ready
         ? (card.publicArtwork ? world.item : sceneClip) : null
-    readonly property Item publicComposite: !card.ownFace && card.liveDesign && card.sticker ? composite : null
+    readonly property Item publicComposite: !card.videoCover && !card.ownFace && card.liveDesign && card.sticker ? composite : null
     readonly property var meshPoints: world.item ? world.item.defaultMesh : []
     signal meshEdited(var points)
     Connections {
@@ -213,7 +214,7 @@ Item {
     readonly property bool capturing: card.classic && card.captureAt >= 0
     readonly property vector2d tilt: card.classicMoving || card.capturing ? card.foil : Qt.vector2d(0, 0)
     readonly property bool selectionReady: !!card.traded || !!card.liveDesign || !!card.design || Badge.loaded
-    readonly property bool imagesReady: card.selectionReady && (!card.liveHost || card.liveHost.ready)
+    readonly property bool imagesReady: card.selectionReady && (!card.videoCover || videoFrame.status === Image.Ready) && (!card.liveHost || card.liveHost.ready)
         && ownFaceLoader.status !== Loader.Loading && (card.classic
         ? background.ready && artLayers.ready && frameOverlay.ready && (card.cardSpec || cardFigure.ready) && (!card.badge || badgeSeal.ready)
         : !!standFace.item && standFace.item.ready)
@@ -992,10 +993,30 @@ Item {
                     y: imported.parallax ? 0 : card.sceneTilt.y * (card.worldShown ? 5 : 3)
                 }
             }
+            // Portrait covers fill the print. Keep wide shots intact over
+            // a soft wash sampled from the very same frame.
+            Image {
+                anchors.fill: parent
+                source: videoFrame.fillMode === Image.PreserveAspectFit ? videoFrame.source : ""
+                sourceSize: Qt.size(12, 12)
+                fillMode: Image.PreserveAspectCrop
+                smooth: true
+                cache: false
+                opacity: 0.46
+            }
+            Image {
+                id: videoFrame
+                anchors.fill: parent
+                source: card.videoCover ? cardFigure.fileUrl(card.videoCover.poster) + "?v=" + card.videoCover.revision : ""
+                readonly property real ratio: card.videoCover ? card.videoCover.width / card.videoCover.height : 0
+                fillMode: ratio > 0.5 && ratio < 0.9 ? Image.PreserveAspectCrop : Image.PreserveAspectFit
+                mipmap: true
+                cache: false
+            }
             Item {
                 id: artwork
                 anchors.fill: parent
-                visible: !!card.liveDesign && sceneClip.visible
+                visible: !card.videoCover && !!card.liveDesign && sceneClip.visible
                 LivePlane {
                     anchors.fill: parent
                     plane: artwork.visible ? card.liveDesign.background || null : null

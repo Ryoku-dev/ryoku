@@ -28,6 +28,7 @@ Item {
     property bool signedImage: false
     // a Card Studio project to draw instead of what the card wears: its LiveDesign
     property var host: null
+    property string videoRevision: ""
     // a GIF even of a card on which only the tilt moves
     property bool forceMoving: false
     // the tool's own words for what went wrong, for whoever reads them instead of `error`
@@ -154,6 +155,15 @@ Item {
     function draw(job) {
         var card = stillLoader.item;
         root.signedImage = root.signsImage(card);
+        root.videoRevision = String(root.live?.video?.revision || "");
+        if (root.live?.project?.videoFailed || root.live?.project?.videoLoading) {
+            root.fail(I18n.tr("Could not verify the saved video. Reopen Video before sharing."));
+            return;
+        }
+        if (root.videoRevision && (!root.signedImage || !root.still)) {
+            root.fail(I18n.tr("Share a video as the original PNG."));
+            return;
+        }
         if ((root.linked || job === "copyFile" || job === "portable") && (!card.sticker || root.stickerOnly)) {
             root.fail(I18n.tr("Choose Free canvas before sharing a playable file."));
             return;
@@ -210,6 +220,8 @@ Item {
             return;
         }
         var size = root.stickerOnly ? Qt.size(target.width * 4, target.height * 4) : Qt.size(card.designWidth * 2, card.designHeight * 2);
+        if (root.videoRevision)
+            size = Qt.size(card.designWidth, card.designHeight);
         var ok = target.grabToImage(function (result) {
             if (!result.saveToFile(rendered)) {
                 root.fail(I18n.tr("The card could not be drawn into a picture. Try again."));
@@ -552,6 +564,8 @@ Item {
             return I18n.tr("Sharing a moving card needs ffmpeg, which this Ryoku install is missing. Update Ryoku, then try again.");
         if (/permission denied|read-only file system|operation not permitted/i.test(e))
             return I18n.tr("Settings is not allowed to write in %1. Check the folder's permissions, then press Retry.").replace("%1", root.tilde(Paths.picturesDir));
+        if (/video changed/i.test(e))
+            return I18n.tr("The video changed. Share the card again.");
         if (/no such file|not a directory/i.test(e))
             return I18n.tr("%1 is not there. Create it, then press Retry.").replace("%1", root.tilde(Paths.picturesDir));
         return I18n.tr("The card could not be made. Press Retry.");
@@ -563,7 +577,13 @@ Item {
         if (root.signedImage && argv[3] === "--signed-scene") {
             const project = root.live && root.live.project;
             const id = String(project && project.dir || "").split("/").pop();
-            if (/^[a-f0-9]{12}$/.test(id))
+            if (String(root.live?.video?.revision || "") !== (root.videoRevision || "") || (root.videoRevision && !/^[a-f0-9]{12}$/.test(id))) {
+                root.fail(I18n.tr("The video changed. Share the card again."));
+                return;
+            }
+            if (root.videoRevision)
+                argv = argv.concat(["--video-project", id, root.videoRevision]);
+            else if (/^[a-f0-9]{12}$/.test(id))
                 argv = argv.concat(["--music-project", id]);
         }
         Changes.run(argv, function (ok, out, err, code) {

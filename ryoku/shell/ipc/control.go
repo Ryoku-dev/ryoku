@@ -146,7 +146,7 @@ func qsLaunch(lock, config, startVar, screenScales, start string, busy error) (f
 	// the rest of the session and every later open silently did nothing.
 	argv := append([]string{"-n", "-E", strconv.Itoa(qsLockBusy), "-o", lock, "qs"}, qsSelect(config)...)
 	cmd := exec.Command("flock", argv...)
-	cmd.Env = os.Environ()
+	cmd.Env = qsAppEnv()
 	if screenScales != "" {
 		cmd.Env = append(cmd.Env, "QT_SCREEN_SCALE_FACTORS="+screenScales)
 	}

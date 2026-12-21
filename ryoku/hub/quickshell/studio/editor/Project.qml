@@ -13,13 +13,48 @@ QtObject {
 
     property string projectId: ""
     property var data: null
+    // Media stays out of project.json, layer history and editable archives.
+    property var video: null
+    property bool videoLoading: false
+    property bool videoFailed: false
+    property int videoRequest: 0
+    function refreshVideo(value) {
+        if (!arguments.length) {
+            root.loadVideo();
+            return;
+        }
+        ++root.videoRequest;
+        root.videoLoading = false;
+        root.videoFailed = false;
+        root.video = value || null;
+    }
+    function loadVideo(done) {
+        const id = root.projectId;
+        if (!id)
+            return;
+        const request = ++root.videoRequest;
+        root.videoLoading = true;
+        Changes.run(["ryoku-hub", "studio", "video", "get", id], (ok, out) => {
+            if (id !== root.projectId || request !== root.videoRequest)
+                return;
+            let data = null;
+            try { data = ok && JSON.parse(out); } catch (_) {}
+            root.video = data?.revision ? data : null;
+            root.videoFailed = !data;
+            root.videoLoading = false;
+            if (!data)
+                root.error = I18n.tr("The saved video could not be verified. Choose a replacement before sharing.");
+            if (done)
+                done(!!data);
+        }, {timeout: 15000});
+    }
     property var selected: []
     // Editor views only, never part of a wearable or shared project.
     property bool previewBack: false
     property bool previewPin: false
     readonly property bool canUndo: root.undoStack.length > 0
     readonly property bool canRedo: root.redoStack.length > 0
-    property bool busy: root.jobs > 0
+    property bool busy: root.jobs > 0 || root.videoLoading
     property string error: ""
     property bool dirty: false
     property bool saving: false
@@ -48,7 +83,11 @@ QtObject {
         path: root.dir === "" ? "" : root.dir + "/project.json"
         watchChanges: true
         printErrors: false
-        onFileChanged: reload()
+        onFileChanged: {
+            reload();
+            if (!root.saving && !root.videoLoading)
+                root.refreshVideo();
+        }
         onLoaded: root.takeOutside(text())
     }
     function takeOutside(written) {
@@ -145,6 +184,7 @@ QtObject {
             root.diskSum = "";
             root.previewBack = false;
             root.previewPin = false;
+            root.video = null;
             root.projectId = id;
             root.data = parsed;
             root.selected = [];
@@ -153,8 +193,7 @@ QtObject {
             root.lastKey = "";
             root.dirty = false;
             root.layersChanged();
-            if (done)
-                done(true);
+            root.loadVideo(done);
         }, { timeout: 15000 });
     }
 
@@ -338,9 +377,10 @@ QtObject {
             group: "",
             motion: []
         };
-        for (var k in s)
+        Object.keys(s).forEach(k => {
             if (k !== "id" && k !== "kind" && k !== "plane" && k !== "name" && s[k] !== undefined)
                 out[k] = s[k];
+        });
         if (kind === "text")
             out.src = "";
         return Studio.clampLayer(out);

@@ -45,7 +45,7 @@ func verifyPNGProof(raw, device []byte) error {
 	return nil
 }
 
-func writePlayablePNG(img image.Image, dst string, music []byte) error {
+func writePlayablePNG(img image.Image, dst string, media cardMedia) error {
 	raw, err := pngBytes(img)
 	if err != nil {
 		return err
@@ -55,13 +55,14 @@ func writePlayablePNG(img image.Image, dst string, music []byte) error {
 		return err
 	}
 	defer clear(seed)
-	if len(music) != 0 {
+	if len(media.body) != 0 {
 		packet, err := readMatrix(img)
 		if err != nil {
 			return err
 		}
-		proof := signDomain(seed, musicDomain, musicPayload(packet, music))
-		raw = withMusic(raw, append(proof, music...))
+		proof := signDomain(seed, media.domain(), mediaPayload(packet, media.body))
+		media.body = append(proof, media.body...)
+		raw = media.embed(raw)
 	}
 	if len(raw)+pngProofSize > maxPictureBytes {
 		return errPictureTooLarge

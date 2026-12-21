@@ -123,7 +123,7 @@ func stampMovingFrames(path string, frames [][]byte, w, h int) ([]byte, error) {
 	if err != nil {
 		return nil, err
 	}
-	if !gift.full || gift.design.cardID != id {
+	if !gift.full || gift.design.cardID != id || gift.media.kind == videoChunk {
 		return nil, errStickerSignature
 	}
 	for _, pix := range frames {
@@ -136,5 +136,5 @@ func stampMovingFrames(path string, frames [][]byte, w, h int) ([]byte, error) {
 	if err != nil {
 		return nil, err
 	}
-	return withMusic(print, gift.music), nil
+	return gift.media.embed(print), nil
 }

@@ -12,10 +12,15 @@ Item {
     property real time: 0
     property bool playing: false
 
+    readonly property var video: root.project?.video || null
     readonly property var doc: root.project ? root.project.data : null
     readonly property real loop: root.doc ? root.doc.loop : 2.4
-    readonly property bool moves: !!root.doc && (!!root.doc.face || !!(root.doc.card.scene && root.doc.card.scene.preset) || Studio.planes.some(name => Studio.planeAnimated(root.doc, name)))
+    readonly property bool moves: !root.video && !!root.doc && (!!root.doc.face || !!(root.doc.card.scene && root.doc.card.scene.preset) || Studio.planes.some(name => Studio.planeAnimated(root.doc, name)))
     readonly property bool ready: {
+        if (root.project?.videoLoading)
+            return false;
+        if (root.video)
+            return true;
         for (var i = 0; i < planes.count; ++i) {
             var item = planes.itemAt(i);
             if (!item || !item.captureReady)
@@ -25,6 +30,8 @@ Item {
     }
 
     readonly property var problems: {
+        if (root.video)
+            return [];
         var out = [];
         for (var i = 0; i < planes.count; ++i)
             if (planes.itemAt(i))
@@ -47,13 +54,21 @@ Item {
         return JSON.stringify(used);
     }
     readonly property var design: {
-        if (!root.cardKey || planes.count < Studio.planes.length)
+        if (!root.cardKey || (!root.video && planes.count < Studio.planes.length))
             return null;
         var c = JSON.parse(root.cardKey);
         var design = {
             name: c.name, palette: c.card.palette, effects: c.card.effects || [], words: c.card.words, badge: c.card.badge,
             background: null, frame: null, emblem: null, art: [], scene: c.card.scene || {}, sticker: c.card.sticker || null, face: c.face, host: root
         };
+        if (root.video) {
+            design.scene = {preset: "print", zoom: 1};
+            design.effects = [];
+            design.face = "";
+            if (!design.sticker?.enabled)
+                design.sticker = {enabled: true, back: true, finish: "orbit", x: 1, y: 1};
+            return design;
+        }
         JSON.parse(root.planesKey).forEach(p => {
             var item = root.planeItem(p.name);
             if (p.name.indexOf("art") === 0)
@@ -87,7 +102,7 @@ Item {
     opacity: 0
     Repeater {
         id: planes
-        model: Studio.planes
+        model: root.video ? [] : Studio.planes
         delegate: PlaneView {
             required property string modelData
             name: modelData

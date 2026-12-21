@@ -100,13 +100,13 @@ Item {
             onClicked: root.face.flip()
         }
         IconButton {
-            visible: !!root.face && root.face.sceneActive && !Lithic.reduceMotion
+            visible: !!root.face && root.face.sceneActive && !Badge.video && !Lithic.reduceMotion
             glyph: root.face && root.face.scenePaused ? "play_arrow" : "pause"
             accessibleName: root.face && root.face.scenePaused ? I18n.tr("Play") : I18n.tr("Pause")
             onClicked: root.face.scenePaused = !root.face.scenePaused
         }
         IconButton {
-            visible: !!root.face && root.face.sceneActive && !Lithic.reduceMotion
+            visible: !!root.face && root.face.sceneActive && !Badge.video && !Lithic.reduceMotion
             glyph: "replay"
             accessibleName: I18n.tr("Replay")
             onClicked: {
@@ -116,11 +116,16 @@ Item {
                 music.replay();
             }
         }
+        CardVideo {
+            compact: true
+            owner: true
+            activeView: root.opened && !!root.face?.liveDesign && !root.face.flipped
+        }
         CardMusic {
             id: music
             compact: true
             owner: true
-            activeView: root.opened && !!root.face?.liveDesign
+            activeView: root.opened && !!root.face?.liveDesign && !Badge.videoLoading && !Badge.video
             scenePaused: !!root.face?.scenePaused
         }
     }

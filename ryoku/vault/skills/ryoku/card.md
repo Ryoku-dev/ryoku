@@ -20,6 +20,11 @@ it on this machine's card and sends nothing.
 
 ## Choose the output with the owner
 
+- **Share → Add video** makes a local video card from a clip up to 60
+  seconds. Pause on the cover frame, save and share the original signed
+  PNG file. It contains the video and its sound. Binder offers **Play
+  video**. Remove the video to restore the design. See `studio guide agent`
+  for the preview and revision commands.
 - **Design → Music** trims a local song to 5–60 seconds. Use
   `ryoku-hub studio guide agent` for the CLI. Only the saved excerpt rides
   in the original signed Free canvas PNG or GIF. Open it in Binder and choose

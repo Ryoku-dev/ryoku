@@ -163,9 +163,7 @@ function num(v, fallback) {
 
 // a copy of the layer with every number inside the limits project.json allows
 function clampLayer(layer) {
-    var out = {};
-    for (var k in layer)
-        out[k] = layer[k];
+    var out = Object.assign({}, layer);
     out.x = clamp(num(layer.x, 0.5), -4, 5);
     out.y = clamp(num(layer.y, 0.5), -4, 5);
     out.w = clamp(num(layer.w, 0.4), LIMITS.sizeMin, LIMITS.sizeMax);

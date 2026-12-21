@@ -68,6 +68,7 @@ type binderCard struct {
 	SceneArtRev   string           `json:"sceneArtRev,omitempty"`
 	SceneLevels   [][]int          `json:"sceneLevels,omitempty"`
 	PrintRev      string           `json:"printRev,omitempty"`
+	VideoRev      string           `json:"videoRev,omitempty"`
 	MusicRev      string           `json:"musicRev,omitempty"`
 	ID            string           `json:"id"`
 	Added         time.Time        `json:"added"`
@@ -249,12 +250,15 @@ func collectCard(path string, scan bool, choice editionChoice) (binderCard, erro
 		if err != nil {
 			return binderCard{}, err
 		}
-		picture = withMusic(print, gift.music)
+		picture = gift.media.embed(print)
 		if len(picture) > maxPictureBytes {
 			return binderCard{}, errPictureTooLarge
 		}
-		if len(gift.music) != 0 {
-			entry.MusicRev = pictureRev(gift.music)
+		switch gift.media.kind {
+		case videoChunk:
+			entry.VideoRev = pictureRev(gift.media.body)
+		case musicChunk:
+			entry.MusicRev = pictureRev(gift.media.body)
 		}
 		entry.PrintRev = pictureRev(picture)
 		entry.Scene = scene
@@ -430,7 +434,9 @@ func storedCards() ([]binderCard, error) {
 				safe.Scene, safe.SceneArtRev = storedScene(entry)
 				if safe.Scene != nil {
 					safe.creditSticker(entry.StickerProof)
-					if safe.SceneOriginal && validPictureRev(entry.MusicRev) {
+					if safe.SceneOriginal && validPictureRev(entry.VideoRev) {
+						safe.VideoRev = entry.VideoRev
+					} else if safe.SceneOriginal && validPictureRev(entry.MusicRev) {
 						safe.MusicRev = entry.MusicRev
 					}
 				}
@@ -492,6 +498,9 @@ func removeCard(id string) error {
 	if err := removePrefixed(cache, "animation-"+id+"-"); err != nil {
 		return err
 	}
+	if err := removePrefixed(cache, "card-video-"+id+"-"); err != nil {
+		return err
+	}
 	if err := removePrefixed(cache, "card-audio-"+id+"-"); err != nil {
 		return err
 	}
@@ -525,14 +534,14 @@ func removePrefixed(dir, prefix string) error {
 
 func runCards(args []string) error {
 	if len(args) == 0 {
-		return fmt.Errorf("cards needs add|scan|render|list|refresh|edition|music|remove")
+		return fmt.Errorf("cards needs add|scan|render|list|refresh|edition|music|video|remove")
 	}
 	switch args[0] {
-	case "music":
+	case "video", "music":
 		if len(args) != 3 {
-			return errors.New("cards music needs a card id and music revision")
+			return errors.New("card playback needs a card id and media revision")
 		}
-		path, err := playCardMusic(args[1], args[2])
+		path, err := playCardMedia(args[1], args[2], args[0] == "video")
 		if err != nil {
 			return err
 		}

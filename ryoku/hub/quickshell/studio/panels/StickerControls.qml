@@ -13,6 +13,7 @@ Column {
     spacing: LithicTokens.space.s3
 
     Segmented {
+        visible: !root.project.video
         width: parent.width
         accessibleName: I18n.tr("Card layout")
         model: [I18n.tr("Classic"), I18n.tr("Free canvas")]
@@ -27,6 +28,7 @@ Column {
     }
     Label {
         width: parent.width
+        visible: !root.project.video
         text: root.sticker.enabled
             ? I18n.tr("The code carries your profile and hardware on either side. Drag to place it or use the sliders.")
             : I18n.tr("Free canvas replaces the fixed stats and code rows with a movable system sticker.")

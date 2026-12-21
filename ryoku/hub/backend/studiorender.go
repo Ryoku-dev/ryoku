@@ -67,9 +67,14 @@ func studioDisplay() (string, error) {
 }
 
 func studioRender(job studioRenderJob, answer any) error {
-	p, _, err := studioLoad(job.Project)
+	p, dir, err := studioLoad(job.Project)
 	if err != nil {
 		return err
+	}
+	if job.Action == "moving" || job.Linked {
+		if _, e := os.Lstat(filepath.Join(dir, "video")); !os.IsNotExist(e) {
+			return errors.New("video cards share as the original PNG")
+		}
 	}
 	if job.Linked && (!p.Card.Sticker.Enabled || p.Face != "") {
 		return errors.New("choose Free canvas without a custom face to share a linked card")
@@ -115,6 +120,10 @@ func runRenderer(job studioRenderJob, answer any, timeout time.Duration) error {
 		if !strings.HasPrefix(kv, "__QUICKSHELL") {
 			cmd.Env = append(cmd.Env, kv)
 		}
+	}
+	// Headless exports use the same QML collector policy as Studio.
+	if _, set := os.LookupEnv("QV4_GC_TIMELIMIT"); !set {
+		cmd.Env = append(cmd.Env, "QV4_GC_TIMELIMIT=0")
 	}
 	cmd.Env = append(cmd.Env, "RYOKU_STUDIO_JOB="+string(raw), "WAYLAND_DISPLAY="+display, "QT_QPA_PLATFORM=wayland")
 	if self, err := os.Executable(); err == nil {
