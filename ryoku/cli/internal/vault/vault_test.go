@@ -171,6 +171,42 @@ func TestSkillLinksOnlyUseExistingParentsAndUnwireOptsOut(t *testing.T) {
 	}
 }
 
+func TestWireLinksSkillsIntoRyoniProfileOnceItExists(t *testing.T) {
+	home := testEnvironment(t)
+	if err := Wire(); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := os.Lstat(filepath.Join(home, ".omp")); !os.IsNotExist(err) {
+		t.Fatalf("wire made Ryoni's profile: %v", err)
+	}
+	skills := filepath.Join(home, ".omp", "profiles", "ryoni", "agent", "skills")
+	own := filepath.Join(skills, "ryoku-styles")
+	if err := os.MkdirAll(own, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(own, "SKILL.md"), []byte("---\nname: ryoku-styles\n---\nmine\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if err := Wire(); err != nil {
+		t.Fatal(err)
+	}
+	if target, err := os.Readlink(filepath.Join(skills, "ryoku")); err != nil || target != sourceDir(filepath.Join("skills", "ryoku")) {
+		t.Fatalf("ryoku in Ryoni's profile points to %q: %v", target, err)
+	}
+	if body, err := os.ReadFile(filepath.Join(own, "SKILL.md")); err != nil || !strings.HasSuffix(string(body), "mine\n") {
+		t.Fatalf("wire replaced a folder it does not own: %q, %v", body, err)
+	}
+	if err := Unwire(); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := os.Lstat(filepath.Join(skills, "ryoku")); !os.IsNotExist(err) {
+		t.Fatalf("unwire left the link in Ryoni's profile: %v", err)
+	}
+	if _, err := os.Stat(filepath.Join(own, "SKILL.md")); err != nil {
+		t.Fatalf("unwire removed a folder it does not own: %v", err)
+	}
+}
+
 func TestOwnsSkillLinkMatchesWholeName(t *testing.T) {
 	root := t.TempDir()
 	for name, want := range map[string]bool{"ryoku": true, "ryoku-styles": true, "ryoku-rice": false} {

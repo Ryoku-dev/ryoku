@@ -51,9 +51,12 @@ type skillTarget struct{ parent, link, skill string }
 
 func skillTargets() []skillTarget {
 	h := home()
+	ryoni := filepath.Join(h, ".omp", "profiles", "ryoni", "agent")
 	dirs := []harnessTarget{
 		{parent: filepath.Join(h, ".agents"), skills: filepath.Join(h, ".agents", "skills")},
 		{parent: filepath.Join(h, ".hermes"), skills: filepath.Join(h, ".hermes", "skills")},
+		// the OMP profile Ryoni runs its chats in, once Ryoni has made it
+		{parent: ryoni, skills: filepath.Join(ryoni, "skills")},
 	}
 	var out []skillTarget
 	for _, dir := range append(dirs, harnessTargets()...) {
