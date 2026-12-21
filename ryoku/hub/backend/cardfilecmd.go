@@ -15,7 +15,7 @@ import (
 	"time"
 )
 
-const cardfileUsage = "usage: ryoku-hub cardfile make <folder> <out.ryocard> | check <file> | accept <file>  (QR text on stdin for check and accept)"
+const cardfileUsage = "usage: ryoku-hub cardfile make <folder> <out.ryocard> | check <file> | accept [--replace-author] [--allow-older] <file>  (QR text on stdin for check and accept)"
 
 // cardfileCommand runs ryoku-hub cardfile. The QR text always comes from stdin, never from argv.
 func cardfileCommand(args []string, stdin io.Reader, out io.Writer) error {
@@ -25,33 +25,58 @@ func cardfileCommand(args []string, stdin io.Reader, out io.Writer) error {
 	switch {
 	case args[0] == "make" && len(args) == 3:
 		return cardfileMake(args[1], args[2], out)
-	case (args[0] == "check" || args[0] == "accept") && len(args) == 2:
-		qr, e := readBounded(stdin, 1024)
-		if e != nil {
-			return errors.New("QR text is too long")
+	case args[0] == "check" && len(args) == 2:
+		return cardfileRead(stdin, func(qr string) error { return cardfileCheckOrAccept(false, args[1], qr, cardfileForce{}, out) })
+	case args[0] == "accept":
+		var force cardfileForce
+		var files []string
+		for _, a := range args[1:] {
+			switch a {
+			case "--replace-author":
+				force.author = true
+			case "--allow-older":
+				force.older = true
+			default:
+				files = append(files, a)
+			}
 		}
-		return cardfileCheckOrAccept(args[0] == "accept", args[1], string(qr), out)
+		if len(files) != 1 {
+			return errors.New(cardfileUsage)
+		}
+		return cardfileRead(stdin, func(qr string) error { return cardfileCheckOrAccept(true, files[0], qr, force, out) })
 	}
 	return errors.New(cardfileUsage)
 }
+
+func cardfileRead(stdin io.Reader, run func(qr string) error) error {
+	qr, e := readBounded(stdin, 1024)
+	if e != nil {
+		return errors.New("QR text is too long")
+	}
+	return run(string(qr))
+}
+
+// cardfileForce lets the owner knowingly replace a pinned author or install an older card.
+type cardfileForce struct{ author, older bool }
 
 func cardfilePrint(out io.Writer, v any) error {
 	return json.NewEncoder(out).Encode(v)
 }
 
-func cardfileLoad(path, qr string) cardfileReport {
+// cardfileLoad returns the report and the exact bytes it checked, so accept stores what was verified.
+func cardfileLoad(path, qr string) (cardfileReport, []byte) {
 	sealed, e := readBoundedFile(path, cardfileMaxSealed+1)
 	if e != nil && !errors.Is(e, errPictureTooLarge) {
-		return cardfileReport{Checks: []cardCheck{{"file", "File", "fail", "The file cannot be read."}}}
+		return cardfileReport{Checks: []cardCheck{{"file", "File", "fail", "The file cannot be read."}}}, nil
 	}
 	if e != nil {
-		return cardfileReport{Checks: []cardCheck{{"limits", "File size", "fail", fmt.Sprintf("The file is larger than the %d MiB limit.", cardfileMaxSealed>>20)}}}
+		return cardfileReport{Checks: []cardCheck{{"limits", "File size", "fail", fmt.Sprintf("The file is larger than the %d MiB limit.", cardfileMaxSealed>>20)}}}, nil
 	}
-	return cardfileInspect(sealed, qr)
+	return cardfileInspect(sealed, qr), sealed
 }
 
-func cardfileCheckOrAccept(accept bool, path, qr string, out io.Writer) error {
-	r := cardfileLoad(path, qr)
+func cardfileCheckOrAccept(accept bool, path, qr string, force cardfileForce, out io.Writer) error {
+	r, sealed := cardfileLoad(path, qr)
 	if !accept {
 		return cardfilePrint(out, r)
 	}
@@ -60,11 +85,15 @@ func cardfileCheckOrAccept(accept bool, path, qr string, out io.Writer) error {
 		cardfilePrint(out, reply)
 		return errors.New("the card did not pass its checks and was not added")
 	}
-	dir, e := cardfileCardsDir()
-	if e != nil {
-		return e
+	if r.Changed && !force.author {
+		cardfilePrint(out, reply)
+		return errors.New("another key signed a card with this card id before; add --replace-author to replace it")
 	}
-	sealed, e := readBoundedFile(path, cardfileMaxSealed)
+	if r.Older && !force.older {
+		cardfilePrint(out, reply)
+		return errors.New("you already have a newer version of this card; add --allow-older to replace it")
+	}
+	dir, e := cardfileCardsDir()
 	if e != nil {
 		return e
 	}

@@ -2,6 +2,7 @@ package main
 
 import (
 	"bytes"
+	"encoding/base64"
 	"encoding/json"
 	"os"
 	"path/filepath"
@@ -176,5 +177,62 @@ func TestCardfileExtract(t *testing.T) {
 	}
 	if _, e := os.Stat(filepath.Join(filepath.Dir(d2), "escape.txt")); e == nil {
 		t.Fatal("file escaped the folder")
+	}
+}
+
+func TestCardfileAcceptGuards(t *testing.T) {
+	a := cfEnv(t)
+	put := func(z []byte) (string, string) {
+		sealed, qr := cfSeal(t, a, z)
+		f := filepath.Join(t.TempDir(), "c.ryocard")
+		os.WriteFile(f, sealed, 0600)
+		return f, qr
+	}
+	mk := func(seq int) []byte {
+		return cfZip(t, cfFile{name: "manifest.json", body: cfManifest(a.id, seq, "Ember Card")}, cfFile{name: "Card.qml", body: cfQML})
+	}
+	f5, q5 := put(mk(5))
+	if _, e := cfRun(t, q5, "accept", f5); e != nil {
+		t.Fatal(e)
+	}
+	f1, q1 := put(mk(1))
+	if _, e := cfRun(t, q1, "accept", f1); e == nil {
+		t.Fatal("older card replaced a newer one without a flag")
+	}
+	dir, _ := cardfileCardsDir()
+	stored, _ := os.ReadFile(filepath.Join(dir, a.id, "card.ryocard"))
+	f5b, _ := os.ReadFile(f5)
+	if !bytes.Equal(stored, f5b) {
+		t.Fatal("refused accept still overwrote the stored card")
+	}
+	if _, e := cfRun(t, q1, "accept", "--allow-older", f1); e != nil {
+		t.Fatal(e)
+	}
+
+	b := cfNewAuthor()
+	zb := cfZip(t, cfFile{name: "manifest.json", body: cfManifest(a.id, 9, "Ember Card")}, cfFile{name: "Card.qml", body: cfQML})
+	sb, qb, _ := cardfileSeal(zb, b.seed)
+	fb := filepath.Join(t.TempDir(), "b.ryocard")
+	os.WriteFile(fb, sb, 0600)
+	if _, e := cfRun(t, qb, "accept", fb); e == nil {
+		t.Fatal("another author replaced a pinned card without a flag")
+	}
+	known, _ := cardfileLoadAuthors()
+	if known[a.id].Key == base64.RawURLEncoding.EncodeToString(b.pub) {
+		t.Fatal("author re-pinned by a refused accept")
+	}
+	if _, e := cfRun(t, qb, "accept", "--replace-author", fb); e != nil {
+		t.Fatal(e)
+	}
+}
+
+func TestCardfileLoadReturnsCheckedBytes(t *testing.T) {
+	a := cfEnv(t)
+	sealed, qr := cfSeal(t, a, cfGood(t, a))
+	f := filepath.Join(t.TempDir(), "c.ryocard")
+	os.WriteFile(f, sealed, 0600)
+	r, got := cardfileLoad(f, qr)
+	if !r.OK || !bytes.Equal(got, sealed) {
+		t.Fatal("load must hand back the verified bytes")
 	}
 }

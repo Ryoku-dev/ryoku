@@ -25,8 +25,9 @@ var (
 	cardfileAllowedExt       = map[string]bool{}
 	cardfileManifestMax      = 16 << 10
 	cardfileTextScanMax      = int64(4 << 20)
+	cardfileQmldirMax        = int64(64 << 10)
 	cardfileNativeName       = regexp.MustCompile(`\.(so|dll|node|dylib)(\.|$)`)
-	cardfileImportLine       = regexp.MustCompile(`(?m)^\s*import\s+([A-Za-z_][A-Za-z0-9_.]*)`)
+	cardfileImportLine       = regexp.MustCompile(`(?m)(?:^|;)\s*import\s+([A-Za-z_][A-Za-z0-9_.]*)`)
 	cardfileDrawingImports   = map[string]bool{"QtQuick": true, "QtQuick.Shapes": true, "QtQuick.Effects": true, "QtQuick.Particles": true, "QtQuick3D": true, "QtMultimedia": true, "Qt5Compat.GraphicalEffects": true}
 	cardfileRiskyWords       = []string{"XMLHttpRequest", "WebSocket", "Qt.openUrlExternally", "Process", "FileView", "Qt.createQmlObject", "http:", "https:", "file:"}
 	cardfileRiskyPatterns    []*regexp.Regexp
@@ -146,14 +147,15 @@ func cardfileValidName(name string) error {
 }
 
 type cardfileScan struct {
-	bad      map[string][]string
-	manifest cardManifest
-	hasMan   bool
-	imports  []string
-	words    []string
-	qsb      bool
-	files    int
-	size     int64
+	bad       map[string][]string
+	manifest  cardManifest
+	hasMan    bool
+	imports   []string
+	words     []string
+	qsb       bool
+	unscanned int
+	files     int
+	size      int64
 }
 
 func (s *cardfileScan) fail(id, detail string) {
@@ -233,6 +235,8 @@ func cardfileScanZip(zipb []byte) *cardfileScan {
 		switch {
 		case name == "manifest.json":
 			sink.max = int64(cardfileManifestMax) + 1
+		case isQmldir:
+			sink.max = cardfileQmldirMax + 1
 		case textual:
 			sink.max = cardfileTextScanMax
 		}
@@ -255,12 +259,19 @@ func cardfileScanZip(zipb []byte) *cardfileScan {
 		case name == "manifest.json":
 			manifestRaw, haveManifest = sink.buf.Bytes(), true
 		case isQmldir:
+			// A real qmldir is a few lines. A big one may hide a plugin line past the scan.
+			if n > cardfileQmldirMax {
+				s.fail("native", fmt.Sprintf("%q is too large for a qmldir.", cardfileCap(name, 60)))
+			}
 			for _, line := range strings.Split(text, "\n") {
-				if fl := strings.Fields(line); len(fl) > 0 && fl[0] == "plugin" {
+				if slices.Contains(strings.Fields(line), "plugin") {
 					s.fail("native", fmt.Sprintf("%q loads a native plugin.", cardfileCap(name, 60)))
 				}
 			}
 		case textual:
+			if n > cardfileTextScanMax {
+				s.unscanned++
+			}
 			words.WriteString(text + "\n")
 			if ext == ".qml" {
 				qml.WriteString(text + "\n")

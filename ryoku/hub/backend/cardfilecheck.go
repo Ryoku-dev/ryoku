@@ -20,6 +20,7 @@ type cardfileReport struct {
 	Manifest *cardManifest `json:"manifest"`
 	Checks   []cardCheck   `json:"checks"`
 	Changed  bool          `json:"-"`
+	Older    bool          `json:"-"`
 	zip      []byte
 	author   []byte
 }
@@ -117,6 +118,9 @@ func cardfileZipRows(r *cardfileReport, zipb, pub []byte) {
 		r.add("words", "Risky words found", "warn", "These words were found in the card's code: "+strings.Join(s.words, ", ")+". They are common in code that reaches outside the card.")
 	} else {
 		r.add("words", "Risky words", "pass", "No known risky words found. This is a word scan, not a guarantee.")
+	}
+	if s.unscanned > 0 {
+		r.add("scan", "Code scan", "warn", fmt.Sprintf("%d code files are larger than %d MiB. Only the start of each was scanned for imports and risky words.", s.unscanned, cardfileTextScanMax>>20))
 	}
 	switch {
 	case !s.qsb:
@@ -228,6 +232,7 @@ func cardfileAuthorRows(r *cardfileReport, m cardManifest, pub []byte) {
 	default:
 		r.add("author-same", "Known author", "pass", fmt.Sprintf("Same author as %q, added earlier.", prev.Name))
 		if m.Seq < prev.Seq {
+			r.Older = true
 			r.add("seq-older", "Older than the one you have", "warn", "You already added a newer version of this card.")
 		}
 	}

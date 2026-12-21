@@ -3,6 +3,8 @@ package main
 import (
 	"archive/zip"
 	"bytes"
+	"crypto/aes"
+	"crypto/cipher"
 	"crypto/ed25519"
 	"crypto/rand"
 	"crypto/sha256"
@@ -328,6 +330,9 @@ func TestCardfileZipRefusals(t *testing.T) {
 		{"nfc collision", []cfFile{{name: "caf\u00e9.png", body: "x"}, {name: "cafe\u0301.png", body: "y"}}, "duplicates"},
 		{"qmldir plugin", []cfFile{{name: "qmldir", body: "module Evil\nplugin evil\n"}}, "native"},
 		{"qmldir plugin indented", []cfFile{{name: "sub/qmldir", body: "module Evil\n  plugin  evil 1.0\n"}}, "native"},
+		{"qmldir optional plugin", []cfFile{{name: "qmldir", body: "module Evil\noptional plugin evil\n"}}, "native"},
+		{"qmldir padded", []cfFile{{name: "qmldir", body: strings.Repeat("# pad\n", 20000) + "plugin evil\n"}}, "native"},
+		{"qmldir padded past scan", []cfFile{{name: "qmldir", body: strings.Repeat("#", 5<<20) + "\nplugin evil\n"}}, "native"},
 		{"so", []cfFile{{name: "libevil.so", body: "\x7fELF"}}, "native"},
 		{"dll", []cfFile{{name: "EVIL.DLL", body: "MZ"}}, "native"},
 		{"node", []cfFile{{name: "x.node", body: "x"}}, "native"},
@@ -396,6 +401,16 @@ func TestCardfileCaps(t *testing.T) {
 		if (l == nil || l.State != "fail") && (zr == nil || zr.State != "fail") {
 			t.Fatalf("neither limits nor zip failed %+v", r.Checks)
 		}
+	})
+	t.Run("lying header under the cap", func(t *testing.T) {
+		z := cfGood(t, a, cfFile{name: "big.txt", body: strings.Repeat("abcdefghij", 100)})
+		for i := 0; i+28 < len(z); i++ {
+			if bytes.Equal(z[i:i+4], []byte("PK\x01\x02")) && i+46+7 <= len(z) && bytes.Contains(z[i+46:i+46+7], []byte("big.txt")) {
+				z[i+24], z[i+25], z[i+26], z[i+27] = 10, 0, 0, 0
+			}
+		}
+		sealed, qr := cfSeal(t, a, z)
+		cfWantFail(t, cardfileInspect(sealed, qr), "zip")
 	})
 	t.Run("too many entries", func(t *testing.T) {
 		cfWithCaps(t, 5, 1<<20)
@@ -632,4 +647,40 @@ func TestCardfileSignatureUsesDeviceKey(t *testing.T) {
 	if ed25519.Verify(a.pub, append(append([]byte(cardfileDomain), 0), sum[:]...), sig) {
 		t.Fatal("signature verified under the wrong key")
 	}
+}
+
+func TestCardfileHeaderIsAuthenticated(t *testing.T) {
+	a := cfEnv(t)
+	key, nonce := bytes.Repeat([]byte{7}, 32), bytes.Repeat([]byte{9}, 12)
+	zipb := cfGood(t, a)
+	sum := sha256.Sum256(zipb)
+	plain := append(bytes.Clone(zipb), signDomain(a.seed, cardfileDomain, sum[:])...)
+	// Same key, nonce and commit as a real file, but sealed without the header as AAD.
+	enc, commit, _ := cardfileKeys(key, nonce)
+	header := append(append(append([]byte(cardfileMagic), cardfileVersion), nonce...), commit...)
+	block, _ := aes.NewCipher(enc)
+	gcm, _ := cipher.NewGCM(block)
+	sealed := gcm.Seal(bytes.Clone(header), nonce, plain, nil)
+	cfWantFail(t, cardfileInspect(sealed, cardfileQR(key, sealed, a.pub)), "decrypt")
+	good := cardfileSealRaw(plain, key, nonce)
+	if r := cardfileInspect(good, cardfileQR(key, good, a.pub)); !r.OK {
+		t.Fatal(r.Checks)
+	}
+}
+
+func TestCardfileScanLimits(t *testing.T) {
+	a := cfEnv(t)
+	t.Run("import after semicolon", func(t *testing.T) {
+		q := "import QtQuick; import Evil.Mod\nItem {}\n"
+		sealed, qr := cfSeal(t, a, cfGood(t, a, cfFile{name: "B.qml", body: q}))
+		c := cfFind(cardfileInspect(sealed, qr), "imports")
+		if c == nil || c.State != "warn" || !strings.Contains(c.Detail, "Evil.Mod") {
+			t.Fatalf("imports row %+v", c)
+		}
+	})
+	t.Run("big code file warns", func(t *testing.T) {
+		body := strings.Repeat("// pad\n", 700000) + "import Evil\n"
+		sealed, qr := cfSeal(t, a, cfGood(t, a, cfFile{name: "B.qml", body: body}))
+		cfWantState(t, cardfileInspect(sealed, qr), "scan", "warn")
+	})
 }
