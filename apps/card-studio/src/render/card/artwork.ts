@@ -8,7 +8,7 @@ import type { CardState, PlaneName, PlaneRenderer, Rect, RenderContext } from ".
 import { alpha, label, mix } from "./drawing.ts";
 import type { Face } from "./face.ts";
 import { art, card, centred, cover, designOf, packOf, planeBox, planeRect, rect, recordPicture, stickerOf, windowBox } from "./geometry.ts";
-import { packUrl, type Images } from "./images.ts";
+import { COVER, FACE, FIGURE, packUrl, type Images } from "./images.ts";
 import type { Painter } from "./painter.ts";
 
 export const blend = (mode: string) => mode === "screen" ? 1 : mode === "add" ? 2 : 0;
@@ -31,7 +31,7 @@ export function artwork(ctx: RenderContext, g: Painter, images: Images, planes: 
   const shift = [tilt.x, tilt.y];
   const clock = playing || capturing ? seconds : 0;
   const c = ctx.colors;
-  const fromPack = (path?: string) => pack && path ? images.get(packUrl(pack.base, path, pack.revision), at) : null;
+  const fromPack = (path?: string) => pack && path ? images.get(packUrl(pack.base, path, pack.revision), at, FACE) : null;
   const live = new Map<PlaneName, Texture | null>();
 
   function plane(name: PlaneName) {
@@ -160,8 +160,10 @@ export function artwork(ctx: RenderContext, g: Painter, images: Images, planes: 
       url = "studio://hero/poster.png" + rev;
       if (motion && (playing || capturing)) moving = "studio://hero/current." + media.extension + rev;
     }
-    const poster = images.get(url, 0);
-    const texture = moving ? images.get(moving, at) ?? poster : poster;
+    // the URL keeps its first picture when fit changes, so a custom one always covers
+    const cap = custom ? COVER : FIGURE;
+    const poster = images.get(url, 0, cap);
+    const texture = moving ? images.get(moving, at, cap) ?? poster : poster;
     if (!texture) return;
     const ink = ctx.dark ? c.fg : c.stone4 || c.fg;
     const ratio = aspect(texture);

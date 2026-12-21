@@ -10,10 +10,22 @@ export function packUrl(base: string, path: string, revision?: string) {
   return "studio://pack/" + base + "/" + file + (revision ? "?v=" + revision : "");
 }
 
+// The sourceSize the Hub decodes at: a print or face fits in it, and a figure
+// drawn with PreserveAspectCrop covers it (cap[2]), as Qt sizes it for cropping
+type Cap = [number, number, boolean?];
+export const FACE: Cap = [1260, 1760], FIGURE: Cap = [1600, 1600], COVER: Cap = [1600, 1600, true];
+
 type Asset = {
-  texture?: THREE.Texture; loading: boolean; error?: boolean;
+  texture?: THREE.Texture; loading: boolean; error?: boolean; cap?: Cap;
   decoder?: ImageDecoder; frame?: number; next?: number; video?: HTMLVideoElement; bitmap?: ImageBitmap;
 };
+
+// flipped and premultiplied here, as WebGL ignores both for a bitmap, and no larger than cap
+function bitmap(source: ImageBitmapSource, width: number, height: number, cap?: Cap) {
+  const fit = cap ? Math.min(1, (cap[2] ? Math.max : Math.min)(cap[0] / width, cap[1] / height)) : 1;
+  return createImageBitmap(source, { imageOrientation: "flipY", premultiplyAlpha: "premultiply",
+    ...fit < 1 && { resizeWidth: Math.round(width * fit), resizeHeight: Math.round(height * fit), resizeQuality: "high" } });
+}
 
 export function images(ctx: RenderContext) {
   const files = new Map<string, Asset>();
@@ -32,7 +44,7 @@ export function images(ctx: RenderContext) {
     asset.loading = true;
     void asset.decoder!.decode({ frameIndex: frame }).then(async ({ image }) => {
       try {
-        const next = await createImageBitmap(image, { imageOrientation: "flipY", premultiplyAlpha: "premultiply" });
+        const next = await bitmap(image, image.displayWidth, image.displayHeight, asset.cap);
         asset.bitmap?.close();
         asset.bitmap = next;
         asset.frame = frame;
@@ -65,19 +77,20 @@ export function images(ctx: RenderContext) {
       const img = new Image();
       img.crossOrigin = "anonymous"; img.src = url;
       await img.decode();
-      asset.texture = new THREE.Texture(img);
+      asset.bitmap = await bitmap(img, img.naturalWidth, img.naturalHeight, asset.cap);
+      asset.texture = new THREE.Texture(asset.bitmap);
     }
     asset.texture.premultiplyAlpha = true;
     asset.texture.needsUpdate = true;
     changed(url, asset);
   }
 
-  function get(url: string, at = -1) {
+  function get(url: string, at = -1, cap?: Cap) {
     if (!url) return null;
     active.add(url);
     const asset = files.get(url);
     if (!asset) {
-      const entry: Asset = { loading: true };
+      const entry: Asset = { loading: true, cap };
       files.set(url, entry);
       void load(url, entry, at).catch(() => { entry.error = true; changed(url, entry); });
       return null;

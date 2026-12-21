@@ -7,9 +7,9 @@ import type { CardModule, CardState } from "../core/types.ts";
 import { artwork } from "./artwork.ts";
 import { alpha, label, mix, shape } from "./drawing.ts";
 import { emblem } from "./emblem.ts";
-import { bottom, face, ornaments, rulers, top, type Face } from "./face.ts";
-import { art, card, designOf, flipProgress, inset, packOf, pinBadge, pinBox, planeBox, planeRect, rect, sceneOf, seal, stickerOf } from "./geometry.ts";
-import { images } from "./images.ts";
+import { beat, bottom, face, markBox, rulers, sparkles, tierMark, top, type Face } from "./face.ts";
+import { art, card, centred, designOf, flipProgress, inset, packOf, pinBadge, pinBox, planeBox, planeRect, rect, sceneOf, seal, stickerOf } from "./geometry.ts";
+import { FACE, images } from "./images.ts";
 import { painter } from "./painter.ts";
 import { reverse, sticker } from "./sticker.ts";
 import { lens, worlds } from "./world.ts";
@@ -80,9 +80,13 @@ export default {
       }
       seal();
       g.draw(g.canvas("bottom", key, card, p => bottom(p, ctx, f)), out);
+      // sprites, so a moving face uploads none of its rasters again
       const sparkleTime = !f.design && f.level >= 4 || f.secret ? clock : 0;
-      g.draw(g.canvas("ornaments", key + sparkleTime + state.playing, card, p =>
-        ornaments(p, ctx, f, sparkleTime, state.playing)), out);
+      g.draw(g.canvas("tier mark", key, markBox, p => tierMark(p, f)), out, centred(markBox, 28 * beat(f, sparkleTime, state.playing)));
+      for (const s of sparkles(ctx, f, sparkleTime, state.playing)) {
+        const spark = g.canvas("sparkle " + s.size, "", rect(0, 0, s.size * 2), p => label(p, "✦", s.size, s.size, s.size, "#ffffff", s.size * 2, 400, "center"));
+        g.draw(spark, out, centred(rect(s.x, s.y, 0), s.size * 2), undefined, { ink: s.color, opacity: s.opacity, turn: s.turn });
+      }
       if (f.secret && !f.design && (state.playing || state.capturing)) {
         const pos = Shimmer.at(clock, state.capturing ? 0 : seed!, state.capturing);
         if (pos > -.5) g.pass("sweep", out, card, { shift, tint: f.gold, pos, cut: 22, opacity: .45 });
@@ -97,7 +101,7 @@ export default {
       if (!settings?.preset || settings.preset === "print") stage.reset();
       if (review && (!settings?.preset || settings.preset === "print")) return false;
       if (source.kind === "still") {
-        const image = files.get(source.url);
+        const image = files.get(source.url, -1, FACE);
         if (image) g.draw(image, out);
         return !!image;
       }
@@ -123,7 +127,7 @@ export default {
         g.draw(g.canvas("emblem", key, box, p => {
           if (!s) { p.shadowColor = alpha(ctx.colors.ground, .8); p.shadowBlur = 12; p.shadowOffsetY = 5; }
           emblem(p, mount, ctx.style, badge, spec, s, !!custom, f.accent, f.gloss, time, spin);
-        }, 2), out, box);
+        }, Math.min(2, 2 * g.pixels.x / card.width)), out, box);
         if (custom) g.draw(custom, out, planeBox(state, "emblem"));
       }
       if (back) {

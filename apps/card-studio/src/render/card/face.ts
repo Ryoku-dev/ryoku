@@ -137,23 +137,28 @@ export function rulers(p: Pen, f: Face) {
   });
 }
 
-export function ornaments(p: Pen, ctx: RenderContext, f: Face, time: number, moving: boolean) {
+// The tier mark, still; it beats as a sprite of this box
+export const markBox = rect(572, 831, 28, 28);
+export function tierMark(p: Pen, f: Face) {
+  label(p, f.glyph, 586, 845, 15, f.design ? f.accent : f.level >= 2 ? f.metal : f.fg2, 28, 400, "center");
+}
+export function beat(f: Face, time: number, moving: boolean) {
   const t = time % 2.18;
-  const beat = !moving || !f.secret ? 1 : t < .26 ? 1.25 - .25 * (1 - t / .26) ** 3
+  return !moving || !f.secret ? 1 : t < .26 ? 1.25 - .25 * (1 - t / .26) ** 3
     : t < .78 ? 1.125 + .125 * Math.cos((t - .26) * Math.PI / .52) : 1;
-  label(p, f.glyph, 586, 845, 15 * beat, f.design ? f.accent : f.level >= 2 ? f.metal : f.fg2, 28, 400, "center");
-  if (f.design || f.level < 4) return;
+}
+
+// Where each sparkle sits, turns and glimmers; drawn as sprites of one white glyph
+export function sparkles(ctx: RenderContext, f: Face, time: number, moving: boolean) {
+  if (f.design || f.level < 4) return [];
   const sparks = [[.12, .2, 18], [.86, .14, 24], [.78, .52, 14], [.18, .62, 20], [.52, .08, 12], [.92, .78, 16]];
   if (f.secret) sparks.push([.3, .4, 10], [.66, .3, 16], [.08, .86, 12], [.44, .7, 14], [.62, .9, 10], [.96, .4, 12]);
-  sparks.forEach(([x, y, size], i) => {
-    p.save();
+  return sparks.map(([x, y, size], i) => {
     const rise = (time * .05 + i * .137) % 1;
-    p.translate(30 + 570 * x + (f.secret ? Math.sin(time * .9 + i) * 6 : 0),
-      104 + 400 * (f.secret ? (y + 1 - rise * .35) % 1 : y));
-    if (f.secret) p.rotate(time * (i % 2 ? 40 : -30) * Math.PI / 180);
-    p.globalAlpha = glimmer(time, i, moving);
-    const color = f.secret ? [f.gold, f.fg, ctx.colors.jade, f.lapis][i % 4] : i % 2 ? f.gold : f.fg;
-    label(p, "✦", 0, 0, size, color, size * 2, 400, "center");
-    p.restore();
+    return {
+      x: 30 + 570 * x + (f.secret ? Math.sin(time * .9 + i) * 6 : 0), y: 104 + 400 * (f.secret ? (y + 1 - rise * .35) % 1 : y), size,
+      turn: f.secret ? time * (i % 2 ? 40 : -30) * Math.PI / 180 : 0, opacity: glimmer(time, i, moving),
+      color: f.secret ? [f.gold, f.fg, ctx.colors.jade, f.lapis][i % 4] : i % 2 ? f.gold : f.fg,
+    };
   });
 }

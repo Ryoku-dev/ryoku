@@ -139,6 +139,7 @@ if (!process.versions.electron) {
           export { loadTemplate, settle } from "../core/harness.ts";
           export { passes } from "../fx/registry.ts";
           export { setWords } from "../../shared/i18n.ts";
+          export { images } from "./images.ts";
           export { WebGLRenderTarget, DataTexture } from "three";` : null,
       }],
       build: { write: false, lib: { entry, name: "Proof", formats: ["iife"] } },
@@ -201,7 +202,8 @@ if (!process.versions.electron) {
     const designed = { ...friend, id: "cccccccc12345678", hero: { kind: "default", source: "", file: "" }, design: { sha: "d".repeat(64), dir: traded, name: "Traded",
       spec: { version: 1, name: "Traded", badge: { emblem: "", title: "", accent: "#ff00ff" }, card: { palette: { ink: "#000000", plate: "#00ffff", accent: "#ff00ff", rim: "#ffffff" },
         art: [{ image: join(traded, "art.png"), depth: .2, blend: "screen" }], effects: [], words: {} } } } };
-    listedCards([entry, friend, designed]);
+    const big = { id: "dddddddd12345678", printRev: save(join(root, "dddddddd12345678.png"), samples.big) };
+    listedCards([entry, friend, designed, big]);
     const worn = ["a", "b"].map((name, i) => {
       const dir = join(process.env.HOME, "worn", name.repeat(64));
       mkdirSync(dir, { recursive: true });
@@ -212,7 +214,7 @@ if (!process.versions.electron) {
     badgePacks({ design, worn: worn[0] });
     const script = readFileSync(process.argv.at(-1), "utf8");
     const result = await page.executeJavaScript(script + "\n(" + exercise.toString() + ")(Proof," + JSON.stringify(entry) + "," +
-      JSON.stringify({ friend, designed, worn: worn.map(w => w.dir) }) + ")");
+      JSON.stringify({ friend, designed, big, worn: worn.map(w => w.dir) }) + ")");
     badgePacks({ design, worn: worn[1] });
     result.worn.push(await page.executeJavaScript("wearAgain()"));
     assert.deepEqual(result.still, [255, 0, 0, 255]);
@@ -254,6 +256,13 @@ if (!process.versions.electron) {
     assert.ok(result.clock.seal);
     assert.equal(result.reduced, 2.5);
     assert.equal(result.idle[3], 255);
+    // pictures decode no larger than the Hub shows them, canvases at the size they are shown,
+    // a resized canvas gets new storage, and a moving face uploads only what moves
+    assert.deepEqual(result.gpu.capped, [1260, 1760]);
+    assert.deepEqual(result.gpu.covered, [1600, 2235]);
+    assert.ok(result.gpu.raster <= .4 + 1e-9, String(result.gpu.raster));
+    assert.equal(result.gpu.error, 0);
+    assert.ok(result.gpu.upload < 1260 * 1760 / 8, String(result.gpu.upload));
     assert.match(kanji?.font ?? "", /900 .*"Noto Sans CJK JP"/);
     assert.ok(Math.abs(kanji.turn - Math.PI / 4) < .01);
     for (const [name, shifts] of Object.entries(result.shifts))
@@ -302,11 +311,14 @@ function fakeHub() {
 function makePictures() {
   const canvas = document.createElement("canvas"), p = canvas.getContext("2d");
   canvas.width = 80; canvas.height = 60;
-  const solid = color => { p.fillStyle = color; p.fillRect(0, 0, 80, 60); return canvas.toDataURL().split(",")[1]; };
+  const solid = color => { p.fillStyle = color; p.fillRect(0, 0, canvas.width, canvas.height); return canvas.toDataURL().split(",")[1]; };
+  canvas.width = 2520; canvas.height = 3520;
+  const big = solid("red");
+  canvas.width = 80; canvas.height = 60;
   const blue = solid("blue"), green = solid("lime"), still = solid("red");
   p.fillStyle = "blue"; p.fillRect(0, 0, 10, 10);
   p.fillStyle = "lime"; p.fillRect(0, 30, 10, 10);
-  return { still, blue, green, atlas: canvas.toDataURL().split(",")[1] };
+  return { still, blue, green, big, atlas: canvas.toDataURL().split(",")[1] };
 }
 
 async function exercise(api, entry, extra) {
@@ -462,6 +474,43 @@ async function exercise(api, entry, extra) {
   ctx.reducedMotion = false;
   const idle = await sample({ kind: "print", entry: { ...entry, scene: { preset: "print", reveal: "turn", loopMs: 4000 } } },
     { capturing: false, playing: true }, [1, 88]);
+  const gpu = {};
+  const files = api.images(ctx), bigUrl = "studio://cards/" + extra.big.id + ".png?v=" + extra.big.printRev;
+  files.get(bigUrl, -1, [1260, 1760]);
+  while (!files.ready()) await new Promise(requestAnimationFrame);
+  const decoded = files.get(bigUrl, -1, [1260, 1760])?.image;
+  gpu.capped = [decoded?.width, decoded?.height];
+  files.dispose();
+  // a cropped figure covers its sourceSize, as Qt sizes an image for PreserveAspectCrop
+  const covering = api.images(ctx), cover = [1600, 1600, true];
+  covering.get(bigUrl, -1, cover);
+  while (!covering.ready()) await new Promise(requestAnimationFrame);
+  const covered = covering.get(bigUrl, -1, cover)?.image;
+  gpu.covered = [covered?.width, covered?.height];
+  covering.dispose();
+  const scales = [], scale = CanvasRenderingContext2D.prototype.scale, gl = ctx.renderer.getContext();
+  const sized = api.card.create(ctx, planes), sealedPrint = { kind: "print", entry: { ...strong, hero: { kind: "default", source: "", file: "" } } };
+  CanvasRenderingContext2D.prototype.scale = function (x, y) { scales.push(x); return scale.call(this, x, y); };
+  try { await api.settle(() => sized.render({ ...blank, source: sealedPrint }, out), sized.ready); }
+  finally { CanvasRenderingContext2D.prototype.scale = scale; }
+  gpu.raster = Math.max(...scales);
+  gl.getError();
+  await api.settle(() => sized.render({ ...blank, source: sealedPrint }, page), sized.ready);
+  gpu.error = gl.getError();
+  sized.dispose();
+  const large = new api.WebGLRenderTarget(1260, 1760), moving = api.card.create(ctx, planes), sub = WebGL2RenderingContext.prototype.texSubImage2D;
+  let area = 0;
+  performance.now = () => now;
+  await api.settle(() => moving.render({ ...live, source: sealedPrint }, large), moving.ready);
+  WebGL2RenderingContext.prototype.texSubImage2D = function (...args) {
+    const source = args.at(-1);
+    area += args.length >= 9 ? args[4] * args[5] : (source?.width ?? 0) * (source?.height ?? 0);
+    return sub.apply(this, args);
+  };
+  try { for (let i = 0; i < 10; i++) { now += 100; moving.render({ ...live, source: sealedPrint }, large); } }
+  finally { WebGL2RenderingContext.prototype.texSubImage2D = sub; performance.now = real; }
+  gpu.upload = area / 10;
+  moving.dispose(); large.dispose();
   api.setWords({ dir: "ltr", words: {} });
   page.dispose();
   window.wearAgain = async () => {
@@ -471,5 +520,5 @@ async function exercise(api, entry, extra) {
   };
   return { still, print, atlas, vector, mono, frame0, frame1, fallback, shifts, pack, world, record, motion, designed, tradedArt,
     worn: [await wear(extra.worn[0])], words: { said, printed, stuck }, arabic: arabic && { direction: arabic.direction, align: arabic.align, x: Math.round(arabic.x) },
-    elided, material, crest, layers, clock, reduced, idle };
+    elided, material, crest, layers, clock, reduced, idle, gpu };
 }

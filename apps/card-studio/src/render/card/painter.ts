@@ -21,17 +21,19 @@ export function painter(ctx: RenderContext) {
     uniforms: {
       image: { value: null as THREE.Texture | null }, box: { value: new THREE.Vector4() }, crop: { value: new THREE.Vector4() },
       extent: { value: new THREE.Vector2() }, angle: { value: new THREE.Vector2() }, adjust: { value: new THREE.Vector3() },
-      tint: { value: new THREE.Vector4() },
+      tint: { value: new THREE.Vector4() }, turn: { value: 0 }, opacity: { value: 1 },
     },
     vertexShader: `
       uniform vec4 box, crop;
       uniform vec2 extent, angle;
+      uniform float turn;
       varying vec2 tex;
       void main() {
         vec2 xy = vec2(uv.x, 1. - uv.y);
         tex = crop.xy + xy * crop.zw;
         tex.y = 1. - tex.y;
-        vec2 at = (box.xy + box.zw * xy) / extent - .5;
+        vec2 local = mat2(cos(turn), sin(turn), -sin(turn), cos(turn)) * (box.zw * (xy - .5));
+        vec2 at = (box.xy + box.zw * .5 + local) / extent - .5;
         vec2 p = at * extent;
         float z = -sin(angle.x) * p.x;
         p.x *= cos(angle.x);
@@ -43,6 +45,7 @@ export function painter(ctx: RenderContext) {
       uniform sampler2D image;
       uniform vec3 adjust;
       uniform vec4 tint;
+      uniform float opacity;
       varying vec2 tex;
       void main() {
         vec4 col = texture2D(image, tex);
@@ -50,7 +53,7 @@ export function painter(ctx: RenderContext) {
         vec3 mid = vec3(.5 * col.a);
         vec3 rgb = (col.rgb - mid) * (1. + adjust.y) + mid + adjust.x * col.a;
         float grey = dot(rgb, vec3(.299,.587,.114));
-        gl_FragColor = vec4(clamp(mix(vec3(grey), rgb, 1. + adjust.z), 0., col.a), col.a);
+        gl_FragColor = vec4(clamp(mix(vec3(grey), rgb, 1. + adjust.z), 0., col.a), col.a) * opacity;
       }`,
     blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor,
     transparent: true, depthTest: false, depthWrite: false, side: THREE.DoubleSide,
@@ -83,7 +86,7 @@ export function painter(ctx: RenderContext) {
     return out;
   }
   function draw(texture: THREE.Texture, out: Surface | null, box = card, crop = whole,
-    options: { angle?: [number, number]; adjust?: [number, number, number]; ink?: string; extent?: Rect } = {}) {
+    options: { angle?: [number, number]; adjust?: [number, number, number]; ink?: string; extent?: Rect; opacity?: number; turn?: number } = {}) {
     const u = shader.uniforms, extent = options.extent ?? card;
     u.image.value = texture;
     u.extent.value.set(extent.width, extent.height);
@@ -91,6 +94,8 @@ export function painter(ctx: RenderContext) {
     u.crop.value.set(crop.x, crop.y, crop.width, crop.height);
     u.angle.value.set(...(options.angle ?? [0, 0] as const));
     u.adjust.value.set(...(options.adjust ?? [0, 0, 0] as const));
+    u.opacity.value = options.opacity ?? 1;
+    u.turn.value = options.turn ?? 0;
     if (options.ink) {
       const c = new THREE.Color(options.ink).convertLinearToSRGB();
       u.tint.value.set(c.r, c.g, c.b, 1);
@@ -99,7 +104,8 @@ export function painter(ctx: RenderContext) {
     renderer.render(scene, camera);
   }
   function canvas(id: string, key: string, box: Rect, paint: (p: Pen) => void, fixedScale?: number) {
-    const scale = fixedScale ?? Math.min(2, Math.max(.5, pixels.x / card.width));
+    // drawn at the size shown, so nothing is shrunk without mipmaps
+    const scale = fixedScale ?? Math.min(2, pixels.x / card.width);
     const w = Math.max(1, Math.round(box.width * scale)), h = Math.max(1, Math.round(box.height * scale));
     let entry = layers.get(id);
     if (!entry) {
@@ -114,8 +120,11 @@ export function painter(ctx: RenderContext) {
     const cache = [w, h, fonts, document.documentElement.lang, document.documentElement.dir, ctx.style, key].join("|");
     if (cache !== entry.key) {
       const p = entry.pen;
-      if (p.canvas.width !== w || p.canvas.height !== h) { p.canvas.width = w; p.canvas.height = h; }
-      else p.reset();
+      // three keeps a texture's first size, so a canvas of a new size needs new storage
+      if (p.canvas.width !== w || p.canvas.height !== h) {
+        entry.texture.dispose();
+        p.canvas.width = w; p.canvas.height = h;
+      } else p.reset();
       p.scale(w / box.width, h / box.height);
       p.translate(-box.x, -box.y);
       paint(p);

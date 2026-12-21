@@ -9,7 +9,7 @@ import { scenes } from "../scenes/registry.ts";
 import { createSceneView } from "../scenes/view.ts";
 import { blend } from "./artwork.ts";
 import { card, centred, phase, rect, sceneOf } from "./geometry.ts";
-import type { Images } from "./images.ts";
+import { FACE, type Images } from "./images.ts";
 import type { Painter } from "./painter.ts";
 
 type Stage = { settings: CardScene; fallback: boolean; scene?: SceneInstance; status: "loading" | "ready" | "failed"; size?: string };
@@ -84,7 +84,7 @@ export function worlds(ctx: RenderContext, g: Painter, images: Images, planes: P
     const { id, scene, printRev, sceneArtRev } = entry;
     if (!/^[0-9a-f]{16}$/.test(id)) return;
     const root = "studio://cards/" + id;
-    const poster = printRev && /^[0-9a-f]{12}$/.test(printRev) ? images.get(root + ".png?v=" + printRev) : null;
+    const poster = printRev && /^[0-9a-f]{12}$/.test(printRev) ? images.get(root + ".png?v=" + printRev, -1, FACE) : null;
     const hasWorld = !!scene?.preset && scene.preset !== "print";
     const vector = scene && builtin(scene, state.seconds);
     if (vector && planes.ready()) { g.draw(vector, out); return; }
