@@ -1,5 +1,6 @@
 // The window: the rail of places, the section it shows, toasts and questions. It follows deep
 // links (studio:app:open), outside edits (studio:project:changed) and quitting (studio:app:quit).
+import { DirectionProvider } from "@base-ui/react/direction-provider";
 import { CardsIcon } from "@phosphor-icons/react";
 import { useEffect } from "react";
 import { AssistantSidebar, AssistantToggle, asProjectStore } from "../assistant/index.tsx";
@@ -74,17 +75,18 @@ export function Shell() {
   }, []);
 
   const current = route ? sectionFor(route) : null;
-  return <TooltipProvider delay={400}>
+  // Base UI reads the direction from here, not from dir: popups at inline-end and arrow keys follow it
+  return <DirectionProvider direction={wordsDir()}><TooltipProvider delay={400}>
     <div className="app-shell" dir={wordsDir()}>
       <nav className="activity-rail" aria-label={tr("Places")}>
         {sections.filter(section => section.order >= 0).map(section => (
           <Button key={section.id} className="rail-action" variant="ghost-muted" size="icon" title={section.title}
-            tooltipSide="right" aria-current={current?.id === section.id ? "page" : undefined} onClick={() => navigate(section.id)}>
+            tooltipSide="inline-end" aria-current={current?.id === section.id ? "page" : undefined} onClick={() => navigate(section.id)}>
             <section.icon weight="fill" />
             <span>{section.title}</span>
           </Button>
         ))}
-        <Button className="rail-action rail-end" variant="ghost-muted" size="icon" title={tr("Classic card")} tooltipSide="right"
+        <Button className="rail-action rail-end" variant="ghost-muted" size="icon" title={tr("Classic card")} tooltipSide="inline-end"
           onClick={() => core.openClassic("picture").catch(fail)}>
           <CardsIcon weight="fill" />
           <span>{tr("Classic")}</span>
@@ -96,5 +98,5 @@ export function Shell() {
     </div>
     <Toasts />
     <DialogHost />
-  </TooltipProvider>;
+  </TooltipProvider></DirectionProvider>;
 }

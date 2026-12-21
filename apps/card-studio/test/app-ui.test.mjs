@@ -67,12 +67,15 @@ async function page(port) {
     waiting.get(message.id)?.(message);
     waiting.delete(message.id);
   };
+  const send = (method, params) => new Promise(done => {
+    const id = ++next;
+    waiting.set(id, done);
+    socket.send(JSON.stringify({ id, method, params }));
+  });
   return {
-    evaluate: expression => new Promise(done => {
-      const id = ++next;
-      waiting.set(id, message => done(message.result?.result?.value));
-      socket.send(JSON.stringify({ id, method: "Runtime.evaluate", params: { expression, returnByValue: true, awaitPromise: true } }));
-    }),
+    send,
+    evaluate: expression => send("Runtime.evaluate", { expression, returnByValue: true, awaitPromise: true })
+      .then(message => message.result?.result?.value),
     close: () => socket.close(),
   };
 }
@@ -213,6 +216,19 @@ test("Card Studio speaks the desktop's language and follows a change with no res
   await speak(box, "العربية");
   await until(async () => (await spoken()) === "ar rtl", "the page in Arabic, right to left");
   await until(async () => (await rail())?.includes("تصميم"), "the rail in Arabic");
+  // the rail sits at the right now, so its tooltips open to the left: inline-end, as Base UI sees it
+  const [x, y] = await view.evaluate(`(() => {
+    const box = document.querySelector(".activity-rail .rail-action").getBoundingClientRect();
+    return [box.x + box.width / 2, box.y + box.height / 2];
+  })()`);
+  await view.send("Input.dispatchMouseEvent", { type: "mouseMoved", x, y });
+  const tip = await until(() => view.evaluate(`(() => {
+    const tip = document.querySelector("[role=tooltip]");
+    const button = document.querySelector(".activity-rail .rail-action").getBoundingClientRect();
+    return tip && { side: tip.dataset.side, gap: button.left - tip.getBoundingClientRect().right };
+  })()`), "a rail tooltip");
+  assert.equal(tip.side, "inline-end");
+  assert.ok(tip.gap >= 0, `the tooltip overlaps the rail by ${-tip.gap} px`);
 
   child.kill("SIGTERM");
   assert.equal(await Promise.race([exited, sleep(15_000, "still running", { ref: false })]), 0);
