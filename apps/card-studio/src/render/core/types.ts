@@ -145,6 +145,8 @@ export interface CardCanvasProps {
   source: CardSource;
   profile?: CardProfile | null;     // this machine's card, for the classic face and the worn badge
   seconds?: number;                 // a fixed time; omitted, the shared clock runs while playing
+  /** The moment, read at every frame: a timeline that moves on its own, with no new props each frame. */
+  at?: () => number;
   playing?: boolean;
   interactive?: boolean;            // the pointer drives the scene and the tilt (never under reduced motion or a drag, R9)
   turn?: number;

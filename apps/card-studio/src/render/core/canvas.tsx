@@ -66,8 +66,8 @@ export function CardCanvas(props: CardCanvasProps) {
       last = moving ? now : 0;
       if (begin || p.replay !== replayed) { origin = clock(now); begin = false; shown = 0; }
       // one clock for every view that plays; a paused view keeps the moment it stopped on
-      if (running && p.seconds === undefined) shown = (clock(now) - origin) % loop;
-      const seconds = p.seconds ?? shown;
+      if (running && p.seconds === undefined && !p.at) shown = (clock(now) - origin) % loop;
+      const seconds = p.at?.() ?? p.seconds ?? shown;
       const world = worldOf(p.source);
       // focused, the plane is drawn alone and the pointer is in its units: no world to turn
       const focus = project && p.source.kind === "design" ? p.focusPlane ?? null : null;
@@ -127,7 +127,7 @@ export function CardCanvas(props: CardCanvasProps) {
       const done = cardRenderer.ready();
       if (done && !ready) p.onReady?.();
       ready = done;
-      if ((running && p.seconds === undefined) || view.needsFrames() || arriving) redraw(draw);
+      if ((running && (p.at || p.seconds === undefined)) || view.needsFrames() || arriving) redraw(draw);
     };
     drawn.current = draw;
     const stop = onFrame(draw);

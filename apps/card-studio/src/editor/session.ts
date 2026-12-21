@@ -35,11 +35,26 @@ export const DEFAULTS: Session = {
 let state = DEFAULTS;
 const listeners = new Set<() => void>();
 
+// while it plays the scrub thumb and the playhead move TICKS times a second: a frame of the card is
+// no reason to lay out, paint and raster the bar again (a third of a core at 165 Hz)
+export const TICKS = 20;
+
 export const session = (): Session => state;
 export function update(patch: Partial<Session>): void {
   state = { ...state, ...patch };
   for (const fn of [...listeners]) fn();
 }
+/** The session but its clock: a component that reads this renders when anything else changes. */
+type Rest = Omit<Session, "seconds">;
+let rest: Rest = state;
+export const useSessionRest = (): Rest => useSyncExternalStore(fn => {
+  listeners.add(fn);
+  return () => { listeners.delete(fn); };
+}, () => {
+  const { seconds: _, ...now } = state;
+  const keys = Object.keys(now) as (keyof Rest)[];
+  return keys.every(k => Object.is(now[k], rest[k])) ? rest : (rest = now);
+});
 export const useSession = <T>(pick: (s: Session) => T): T => useSyncExternalStore(fn => {
   listeners.add(fn);
   return () => { listeners.delete(fn); };

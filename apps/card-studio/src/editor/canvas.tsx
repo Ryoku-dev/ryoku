@@ -20,7 +20,7 @@ import * as edits from "./edits.ts";
 import * as geo from "./geometry.ts";
 import { pieceOf } from "./library.ts";
 import { useProfile } from "./profile.ts";
-import { session, STAGE_KEYS, update, useSession, type Tool } from "./session.ts";
+import { session, STAGE_KEYS, update, useSession, useSessionRest, type Tool } from "./session.ts";
 
 type Point = geo.Point;
 type Start = { x: number; y: number; plane: PlaneName };
@@ -39,6 +39,8 @@ export const PIECE = "application/x-ryoku-piece";
 const MAKING: Tool[] = ["shape", "line", "draw", "pen", "text"];
 const clamp = (v: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, v));
 const editable = (target: EventTarget | null) => target instanceof HTMLElement && (target.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(target.tagName));
+
+const moment = () => session().seconds;
 
 // the stage as last drawn, for the inspector's line-up buttons (they work in stage px, as QML)
 let last: geo.Stage | null = null;
@@ -70,7 +72,10 @@ export function EditorCanvas({ onDrop, onMenu }: { onDrop(files: File[], at: edi
   const video = useStore(s => !!s.video);
   const cover = useCover();
   const profile = useProfile();
-  const { tool, shape, playing, seconds, zoom, pan, focus, back, previewPin, previewing } = useSession(s => s);
+  const { tool, shape, playing, zoom, pan, focus, back, previewPin, previewing } = useSessionRest();
+  // the clock moves every frame while it plays: this stage follows it only when marks sit on a moving layer,
+  // and the card reads it itself (at), so a playing card with nothing chosen renders no React at all
+  const seconds = useSession(s => s.playing && !selection.length ? 0 : s.seconds);
   const reduceMotion = !!useLook()?.reduceMotion;
   const frame = useRef<HTMLDivElement>(null);
   const [size, setSize] = useState({ width: 0, height: 0 });
@@ -107,7 +112,7 @@ export function EditorCanvas({ onDrop, onMenu }: { onDrop(files: File[], at: edi
 
   const editing = !previewing && !video;
   const at = geo.place(size.width, size.height, editing ? zoom : 1, editing ? pan : { x: 0, y: 0 }, editing ? focus : "");
-  const stage: geo.Stage | null = shown ? { project: shown, seconds, focus: editing ? focus : "", back, previewPin, profile, left: at.left, top: at.top, scale: at.scale } : null;
+  const stage: geo.Stage | null = shown ? { project: shown, get seconds() { return session().seconds; }, focus: editing ? focus : "", back, previewPin, profile, left: at.left, top: at.top, scale: at.scale } : null;
   last = stage;
   const playingScene = !!shown && !focus && playing && !back && worldShown(shown);
   // edits go to what is saved; a proposal on show is dropped by the first one (store.begin)
@@ -526,7 +531,7 @@ export function EditorCanvas({ onDrop, onMenu }: { onDrop(files: File[], at: edi
   // Preview draws on a card of its own, so turning the world there is dropped on leaving (G2)
   const focusShown = editing && focus ? focus : null;
   const card = useMemo(() => shown && id && <CardCanvas key={editing ? "edit" : "preview"} className="stage-card" source={{ kind: "design", projectId: id, project: shown, video: cover }} profile={profile}
-    seconds={seconds} playing={playing} turn={back ? 1 : 0} focusPlane={focusShown}
+    seconds={seconds} at={moment} playing={playing} turn={back ? 1 : 0} focusPlane={focusShown}
     view={{ zoom: at.scale, x: -at.left / at.scale, y: -at.top / at.scale }}
     interactive={!editing || playingScene} editingPin previewPin={previewPin} replay={editing ? undefined : 0} sceneKeys={!editing} />,
   [shown, id, cover, profile, seconds, playing, back, focusShown, editing, at.scale, at.left, at.top, playingScene, previewPin]);

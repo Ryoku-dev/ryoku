@@ -20,7 +20,7 @@ import { IconButton, LabelButton } from "./controls.tsx";
 import * as edits from "./edits.ts";
 import { say } from "./notice.tsx";
 import { wore } from "./profile.ts";
-import { session, update, useSession } from "./session.ts";
+import { session, TICKS, update, useSession } from "./session.ts";
 import { slots } from "./slots.ts";
 
 const fail = (error: Error) => toast(error.message, { error: true });
@@ -67,17 +67,23 @@ function Budget() {
   </span>;
 }
 
+// the one piece of the bar that moves with the clock, so playing renders this and nothing around it
+function Scrub() {
+  const seconds = useSession(s => s.playing ? Math.floor(s.seconds * TICKS) / TICKS : s.seconds);
+  const previewing = useSession(s => s.previewing);
+  const loop = useStore(s => s.project?.loop ?? 2.4);
+  return <input type="range" className="ed-scrub" min={0} max={loop} step={0.01} value={Math.min(seconds, loop)} aria-label={tr("Moment")}
+    disabled={previewing} onChange={event => update({ playing: false, seconds: Number(event.target.value) })} />;
+}
+
 function Clock() {
   const playing = useSession(s => s.playing);
-  const seconds = useSession(s => s.seconds);
-  const previewing = useSession(s => s.previewing);
   const loop = useStore(s => s.project?.loop ?? 2.4);
   const ready = useStore(s => !!s.project && !s.readOnly);
   return <div className="ed-clock">
     <IconButton icon={playing ? PauseIcon : PlayIcon} label={playing ? tr("Pause") : tr("Play")} shortcut={tr("Space")}
       onClick={() => update({ playing: !playing })} />
-    <input type="range" className="ed-scrub" min={0} max={loop} step={0.01} value={Math.min(seconds, loop)} aria-label={tr("Moment")}
-      disabled={previewing} onChange={event => update({ playing: false, seconds: Number(event.target.value) })} />
+    <Scrub />
     <Popover.Root>
       <Popover.Trigger render={<Button variant="ghost-muted" size="compact" aria-label={tr("Loop length")} disabled={!ready} />}>
         <RepeatIcon />{tr("%1 s", loop.toFixed(1))}

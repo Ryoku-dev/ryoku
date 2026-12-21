@@ -5,12 +5,17 @@ import * as Motion from "@hub/studio/editor/Motion.js";
 import type { PointerEvent } from "react";
 import { tr } from "../shared/i18n.ts";
 import { store, useStore } from "../store/index.ts";
-import { update, useSession } from "./session.ts";
+import { TICKS, update, useSession } from "./session.ts";
+
+// the moving part of a row, so playing renders this and not the rows
+function Playhead({ loop }: { loop: number }) {
+  const seconds = useSession(s => s.playing ? Math.floor(s.seconds * TICKS) / TICKS : s.seconds);
+  return <i className="ed-playhead" style={{ insetInlineStart: `${seconds / loop * 100}%` }} />;
+}
 
 export function Timeline() {
   const project = useStore(s => s.project);
   const selection = useStore(s => s.selection);
-  const seconds = useSession(s => s.seconds);
   if (!project) return null;
   const loop = Math.max(1, project.loop);
   const rows = (selection.length ? project.layers.filter(l => selection.includes(l.id)) : project.layers.filter(l => l.motion.length)).slice().reverse();
@@ -28,7 +33,7 @@ export function Timeline() {
           {layer.motion.length ? layer.motion.map(m => <span key={m.preset} className="ed-timeline-chip">
             {tr(Motion.presets.find(p => p.id === m.preset)?.label ?? m.preset)} · {tr("%1 per loop", m.speed)}</span>)
             : <span className="ed-timeline-still">{tr("Still")}</span>}
-          <i className="ed-playhead" style={{ insetInlineStart: `${seconds / loop * 100}%` }} />
+          <Playhead loop={loop} />
         </div>
       </div>)}
   </section>;
