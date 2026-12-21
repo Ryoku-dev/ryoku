@@ -140,6 +140,7 @@ if (!process.versions.electron) {
           export { passes } from "../fx/registry.ts";
           export { setWords } from "../../shared/i18n.ts";
           export { images } from "./images.ts";
+          export { painter } from "./painter.ts";
           export { WebGLRenderTarget, DataTexture } from "three";` : null,
       }],
       build: { write: false, lib: { entry, name: "Proof", formats: ["iife"] } },
@@ -263,6 +264,9 @@ if (!process.versions.electron) {
     assert.ok(result.gpu.raster <= .4 + 1e-9, String(result.gpu.raster));
     assert.equal(result.gpu.error, 0);
     assert.ok(result.gpu.upload < 1260 * 1760 / 8, String(result.gpu.upload));
+    // a look's colour carries alpha digits, and a world step keeps the card's own pictures
+    assert.deepEqual(result.gpu.ink, [255, 0, 0, 255]);
+    assert.equal(result.gpu.interleaved, true);
     assert.match(kanji?.font ?? "", /900 .*"Noto Sans CJK JP"/);
     assert.ok(Math.abs(kanji.turn - Math.PI / 4) < .01);
     for (const [name, shifts] of Object.entries(result.shifts))
@@ -511,6 +515,21 @@ async function exercise(api, entry, extra) {
   finally { WebGL2RenderingContext.prototype.texSubImage2D = sub; performance.now = real; }
   gpu.upload = area / 10;
   moving.dispose(); large.dispose();
+  const pen = api.painter(ctx), white = new api.DataTexture(new Uint8Array([255, 255, 255, 255]), 1, 1), dab = new api.WebGLRenderTarget(4, 4);
+  white.needsUpdate = true;
+  pen.begin(dab); pen.clear(dab); pen.draw(white, dab, undefined, undefined, { ink: "#ff0000ff" });
+  ctx.renderer.readRenderTargetPixels(dab, 1, 1, 1, 1, dot);
+  gpu.ink = Array.from(dot);
+  pen.dispose(); white.dispose(); dab.dispose();
+  // the host asks for the world and then the card each frame; neither drops the other's pictures
+  const both = api.card.create(ctx, planes), pictured = { ...blank, source: { kind: "classic" }, profile: { ...own, media: { poster: "poster.png" } } };
+  gpu.interleaved = false;
+  for (let i = 0; i < 40 && !gpu.interleaved; i++) {
+    both.renderWorld(pictured, out); both.render(pictured, out);
+    gpu.interleaved = both.ready();
+    await new Promise(requestAnimationFrame);
+  }
+  both.dispose();
   api.setWords({ dir: "ltr", words: {} });
   page.dispose();
   window.wearAgain = async () => {

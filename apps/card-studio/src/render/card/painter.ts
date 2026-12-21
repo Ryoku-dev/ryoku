@@ -97,7 +97,8 @@ export function painter(ctx: RenderContext) {
     u.opacity.value = options.opacity ?? 1;
     u.turn.value = options.turn ?? 0;
     if (options.ink) {
-      const c = new THREE.Color(options.ink).convertLinearToSRGB();
+      // three reads no alpha digits, and a colour it cannot read turns white
+      const c = new THREE.Color(/^#[0-9a-f]{8}$/i.test(options.ink) ? options.ink.slice(0, 7) : options.ink).convertLinearToSRGB();
       u.tint.value.set(c.r, c.g, c.b, 1);
     } else u.tint.value.set(0, 0, 0, 0);
     renderer.setRenderTarget(out);

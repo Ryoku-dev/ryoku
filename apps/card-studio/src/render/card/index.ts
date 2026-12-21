@@ -181,9 +181,8 @@ export default {
       },
       renderWorld(state, out) {
         g.begin(out); g.clear(out);
-        const drawn = renderCard({ ...state, turn: 0, entrance: 1 }, out, true);
-        files.end();
-        return drawn;
+        // render() ends the frame's pictures; ending here would drop the card's own
+        return renderCard({ ...state, turn: 0, entrance: 1 }, out, true);
       },
       planeBox, planeRect, world: stage.instance,
       ready: () => stage.ready() && g.ready() && planes.ready() && files.ready(),
