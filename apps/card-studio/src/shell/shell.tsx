@@ -3,6 +3,8 @@
 import { DirectionProvider } from "@base-ui/react/direction-provider";
 import { CardsIcon } from "@phosphor-icons/react";
 import { useEffect } from "react";
+import { startDesign } from "../flows/design-project.ts";
+import { openShare } from "../flows/share.tsx";
 import { AssistantSidebar, AssistantToggle } from "../assistant/index.tsx";
 import { sectionFor, sections } from "../sections/registry.ts";
 import * as core from "../shared/api/core.ts";
@@ -14,6 +16,7 @@ import { Button } from "../ui/button";
 import { TooltipProvider } from "../ui/tooltip";
 import { ask, DialogHost } from "./dialogs.tsx";
 import { followLook } from "./look.ts";
+import { planOpen } from "./open-target.ts";
 import { navigate, useRoute } from "./router.ts";
 import { toast, Toasts } from "./toasts.tsx";
 
@@ -25,9 +28,12 @@ declare global {
 const fail = (error: Error) => toast(error.message, { error: true });
 
 function go({ section, project }: core.Target) {
-  navigate(section);
+  const plan = planOpen(section, project, store.id);
+  navigate(plan.place);
   // the open design is saved first; when it cannot be, it stays open and the reason shows
-  if (project && project !== store.id) store.open(project).catch(fail);
+  if (plan.load) store.open(plan.load).then(() => { if (plan.share) openShare(store); }, fail);
+  else if (plan.share) openShare(store);
+  else if (plan.start) startDesign().catch(fail);
 }
 
 // Quit waits for the design to reach the disk; when it cannot, the person chooses. A conflict
