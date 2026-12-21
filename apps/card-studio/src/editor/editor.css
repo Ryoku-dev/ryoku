@@ -78,6 +78,11 @@
 .ed-sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
 .ed-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: 32px; color: var(--ink); }
 .ed-row > span { min-width: 0; color: var(--muted); }
+/* the look sizes the track and knob but leaves their layout to the page: the knob sits at the
+   start and rides by translateX, which right-to-left does not turn, so there the track turns */
+.ed-switch { display: inline-flex; flex: none; align-items: center; }
+.ed-switch > span { display: block; pointer-events: none; }
+:root[data-ryoku-look] .ed-switch:dir(rtl) { scale: -1 1; }
 :root:not([data-ryoku-look]) .ed-switch { position: relative; flex: none; width: 36px; height: 20px; padding: 0; border: 1px solid var(--edge); border-radius: 10px; background: var(--raised); }
 :root:not([data-ryoku-look]) .ed-switch > span { position: absolute; top: 2px; inset-inline-start: 2px; width: 14px; height: 14px; border-radius: 7px; background: var(--muted); }
 :root:not([data-ryoku-look]) .ed-switch[data-state="checked"] { border-color: var(--action); background: var(--action); }

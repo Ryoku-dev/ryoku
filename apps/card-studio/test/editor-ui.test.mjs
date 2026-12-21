@@ -152,6 +152,25 @@ test("Design makes, moves, undoes, reopens, takes a GIF, meets outside edits and
   await view.click(button("Add text"));
   const text = await until(async () => (await hub("load", a)).layers.find(l => l.kind === "text" && l.text === "Your words"), "the text on disk");
 
+  // a switch draws its knob inside its track in every style: at the start when off, the end when on
+  // (the knob once had no size under a look, an empty track)
+  const KNOB = `(() => {
+    const track = document.querySelector('[role=switch][aria-label="Run into a second colour"]');
+    const t = track?.getBoundingClientRect(), k = track?.firstElementChild.getBoundingClientRect();
+    const inside = k?.width > 2 && k.left > t.left - 0.5 && k.right < t.right + 0.5 && k.top > t.top - 0.5 && k.bottom < t.bottom + 0.5;
+    return inside && { on: track.getAttribute("aria-checked") === "true", start: k.left - t.left, end: t.right - k.right };
+  })()`;
+  const knob = (on, what) => until(async () => { const k = await view.evaluate(KNOB); return k && k.on === on && (on ? k.end < k.start : k.start < k.end) && k; }, what);
+  for (const design of ["material", "adwaita", "fluent", "lithic"]) {
+    await wear(design, "dark");
+    await until(() => view.evaluate(`document.documentElement.dataset.ryokuLook === ${JSON.stringify(design)}`), design);
+    await knob(false, `the knob off in ${design}`);
+  }
+  await view.click(`document.querySelector('[role=switch][aria-label="Run into a second colour"]')`);
+  await knob(true, "the knob on");
+  await view.click(`document.querySelector('[role=switch][aria-label="Run into a second colour"]')`);
+  await knob(false, "the knob off again");
+
   // dragged aside, then undone and redone, each saved as it stands
   const release = await view.hold(OUTLINE, 80);
   await release();
