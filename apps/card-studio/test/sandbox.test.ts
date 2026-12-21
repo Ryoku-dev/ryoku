@@ -1,7 +1,7 @@
-// The isolation every Electron and ryoku-hub run gets (design.md R1): scripts/ and test/ reach them
-// only through scripts/sandbox.mjs, and a boxed child sees the box and nothing of the session.
+// The isolation every Electron and ryoku-hub run gets (design.md R1): scripts/ and the tests reach
+// them only through scripts/sandbox.mjs, and a boxed child sees the box and nothing of the session.
 import assert from "node:assert/strict";
-import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
+import { existsSync, globSync, readdirSync, readFileSync, statSync } from "node:fs";
 import { chmod, mkdtemp, rm, writeFile } from "node:fs/promises";
 import { once } from "node:events";
 import { tmpdir } from "node:os";
@@ -32,9 +32,11 @@ const fakesHub = (text: string) => {
 };
 
 test("scripts and tests start Electron and ryoku-hub only through the sandbox", () => {
+  // npm test also runs the tests kept beside the code in src/
   const files = ["scripts", "test"].flatMap(dir => readdirSync(join(app, dir), { recursive: true, withFileTypes: true })
-    .filter(entry => entry.isFile()).map(entry => relative(app, join(entry.parentPath, entry.name))));
-  assert.ok(files.includes("test/hub.test.mts") && files.includes("scripts/shot.mjs"));
+    .filter(entry => entry.isFile()).map(entry => relative(app, join(entry.parentPath, entry.name))))
+    .concat(globSync("src/**/*.test.*", { cwd: app }));
+  assert.ok(files.includes("test/hub.test.mts") && files.includes("scripts/shot.mjs") && files.includes("src/render/core/core.test.ts"));
   const found: string[] = [];
   for (const file of files) {
     if (WRAPPER.includes(file) || file === SELF) continue;
