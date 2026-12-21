@@ -55,13 +55,19 @@ function quit() {
     flush: () => store.flush(),
     finish: [finishVideo, finishMusic],
     quitReady: core.quitReady,
-    ask: reason => {
+    ask: async reason => {
       const copy = !!store.conflict;
-      return ask({
-        title: tr("Your latest changes are not saved"),
-        body: reason,
-        actions: [copy ? (store.conflict?.gone ? tr("Save as a new design") : tr("Save mine as a copy")) : tr("Try again"), tr("Quit without saving"), tr("Keep open")],
-      });
+      // main's watchdog waits while the question is on screen
+      await core.quitAsking(true).catch(() => undefined);
+      try {
+        return await ask({
+          title: tr("Your latest changes are not saved"),
+          body: reason,
+          actions: [copy ? (store.conflict?.gone ? tr("Save as a new design") : tr("Save mine as a copy")) : tr("Try again"), tr("Quit without saving"), tr("Keep open")],
+        });
+      } finally {
+        await core.quitAsking(false).catch(() => undefined);
+      }
     },
     retry: async () => {
       if (store.conflict) await store.resolve("copy").catch(fail);

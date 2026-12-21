@@ -10,7 +10,7 @@ import { registerWords, tr } from "./i18n.mts";
 import { check, createContext } from "./ipc/context.mts";
 import { registerAll } from "./ipc/index.mts";
 import { xdg } from "./paths.mts";
-import { QUIT_WAIT_MS } from "./quit.mts";
+import { onQuitWaitPause, QUIT_WAIT_MS, quitWaitPaused, whileAsking, windowAsking } from "./quit.mts";
 import { registerScheme, serveScheme } from "./protocol.mts";
 import { argvTarget, checkTarget, parseOpen, type Target } from "./target.mts";
 import { look, registerTheme } from "./theme.mts";
@@ -57,32 +57,42 @@ function runApp(): void {
   app.on("second-instance", (_event, argv, _cwd, data) => present(checkTarget(data) ?? argvTarget(argv)));
 
   // Quit waits for the window to say its design is saved and its media jobs are done. A window
-  // that does not answer in QUIT_WAIT_MS gets a native question, so a stuck save never traps the person.
+  // that does not answer in QUIT_WAIT_MS gets a native question, so a stuck save never traps the
+  // person. The wait is paused while a question is on screen, and a second close during a quit does nothing.
   let leaving = false;
+  let quitting = false;
   let waiting: NodeJS.Timeout | undefined;
-  function holdQuit(event: Event): void {
-    if (leaving) return;
-    event.preventDefault();
-    if (waiting) return;
-    if (!ready || !win || win.webContents.isCrashed()) {
-      leaving = true;
-      app.quit();
-      return;
-    }
-    ctx.send("studio:app:quit");
+  function arm(): void {
+    clearTimeout(waiting);
+    waiting = undefined;
+    if (!quitting || quitWaitPaused()) return;
     waiting = setTimeout(async () => {
+      waiting = undefined;
       const owner = win;
-      const choice = owner && await dialog.showMessageBox(owner, {
+      const choice = owner && await whileAsking(dialog.showMessageBox(owner, {
         type: "warning", title: "Card Studio", message: tr("Card Studio is not answering"),
         detail: tr("Your latest changes may not be saved."), buttons: [tr("Keep open"), tr("Quit without saving")],
         defaultId: 0, cancelId: 0, noLink: true,
-      });
-      waiting = undefined;
+      }));
       if (!choice || choice.response === 1) {
         leaving = true;
         app.quit();
       }
     }, QUIT_WAIT_MS);
+  }
+  onQuitWaitPause(arm); // a question closing starts the whole wait again
+  function holdQuit(event: Event): void {
+    if (leaving) return;
+    event.preventDefault();
+    if (quitting) return;
+    if (!ready || !win || win.webContents.isCrashed()) {
+      leaving = true;
+      app.quit();
+      return;
+    }
+    quitting = true;
+    ctx.send("studio:app:quit");
+    arm();
   }
   ctx.handle("studio:app:ready", () => {
     ready = true;
@@ -90,10 +100,12 @@ function runApp(): void {
     pending = null;
     return target;
   });
+  // the window's own question is on screen (or answered): the quit watchdog waits for it
+  ctx.handle("studio:app:asking", payload => windowAsking(check.object(payload).asking === true));
   // {quit: true} once saved or the person chose to discard; {quit: false} keeps the window
   ctx.handle("studio:app:quit-ready", payload => {
-    clearTimeout(waiting);
-    waiting = undefined;
+    quitting = false;
+    arm();
     if (check.object(payload).quit === true) {
       leaving = true;
       app.quit();
@@ -118,9 +130,22 @@ function runApp(): void {
     win = openWindow({ background: /^#[0-9a-f]{6}/.test(paper ?? "") ? paper!.slice(0, 7) : "#050506" });
     win.on("close", holdQuit);
     win.on("closed", () => { win = null; ready = false; });
+    // A window that dies is reloaded once (the open design is saved or lost with it); one that dies
+    // again quits cleanly, so the next open starts fresh instead of serving a dead window.
+    let reloaded = false;
     win.webContents.on("render-process-gone", (_event, details) => {
       console.error(`card-studio: the window stopped (${details.reason})`);
       ready = false;
+      quitting = false;
+      windowAsking(false);
+      if (!win || win.isDestroyed() || details.reason === "clean-exit") return;
+      if (reloaded) {
+        leaving = true;
+        app.quit();
+      } else {
+        reloaded = true;
+        win.webContents.reload();
+      }
     });
     // R5: the studio draws with WebGL2; without it (or a window that never paints) the launcher
     // opens the QML Studio. R28: the bus serves only once the window is up to be seen.

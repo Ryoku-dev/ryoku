@@ -13,6 +13,7 @@ import { HubError, studio } from "../hub.mts";
 import { projectsDir, xdg } from "../paths.mts";
 import { md5, watchProject } from "../watch.mts";
 import { check, Refused, type Context } from "./context.mts";
+import { whileAsking } from "../quit.mts";
 
 const GUIDES = ["start", "interactive", "agent", "layers", "motion", "qml", "share", "submit", "card"] as const;
 // the sites the studio's Resources list and a hosted share link point at
@@ -128,14 +129,14 @@ export function register(ctx: Context): void {
     const kind = check.oneOf(p.kind, FILE_KINDS);
     const folder = fileFolder(kind);
     const options = { properties: ["openFile" as const], filters: [fileFilter(kind)], ...folder && { defaultPath: app.getPath(folder) } };
-    const { canceled, filePaths } = await (win ? dialog.showOpenDialog(win, options) : dialog.showOpenDialog(options));
+    const { canceled, filePaths } = await whileAsking(win ? dialog.showOpenDialog(win, options) : dialog.showOpenDialog(options));
     return canceled ? null : filePaths[0] ?? null;
   });
   on("save-file", async (p, win) => {
     const filter = fileFilter(check.oneOf(p.kind, FILE_KINDS));
     const name = check.text(p.name ?? "card", 120).replace(/[/\\]/g, "-");
     const options = { defaultPath: join(app.getPath("pictures"), `${name}.${filter.extensions[0]}`), filters: [filter] };
-    const { canceled, filePath } = await (win ? dialog.showSaveDialog(win, options) : dialog.showSaveDialog(options));
+    const { canceled, filePath } = await whileAsking(win ? dialog.showSaveDialog(win, options) : dialog.showSaveDialog(options));
     return canceled || !filePath ? null : filePath;
   });
   on("open-external", async p => {

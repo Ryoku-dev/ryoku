@@ -50,4 +50,5 @@ export type ProjectChanged =
 
 export const ready = () => call<Target>("studio:app:ready");
 export const quitReady = (quit: boolean) => call<void>("studio:app:quit-ready", { quit });
+export const quitAsking = (asking: boolean) => call<void>("studio:app:asking", { asking });
 export const look = () => call<Look | null>("studio:theme:get");

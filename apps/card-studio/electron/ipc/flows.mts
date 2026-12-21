@@ -12,9 +12,11 @@ import { HubError, run, studio } from "../hub.mts";
 import { profileRun } from "../profile-edit.mts";
 import { projectsDir, readContained, xdg } from "../paths.mts";
 import { check, Refused, type Context } from "./context.mts";
+import { whileAsking } from "../quit.mts";
 
-// Go's own limits, and the QML's patience: a song is decoded once (120 s), a clip compressed once
-// (180 s), and a transferred archive reads up to 32 MB (195 s, or the R4 default of 20 s).
+// Node waits longer than Go, so Go's words arrive first: a song is decoded within 30 s (we wait
+// 120 s), a clip takes up to 110 s to compress and 30 s for its poster (we wait 180 s), and a
+// transferred archive reads up to 32 MB (195 s, or the R4 default of 20 s).
 const MUSIC = { timeout: 120_000 };
 const VIDEO = { timeout: 180_000 };
 const ARCHIVE = { timeout: 195_000 };
@@ -135,7 +137,7 @@ export function register(ctx: Context): void {
     const win = ctx.window();
     const options = { title: check.text(p.title, 200), defaultPath: app.getPath(chosenFolder[kind]),
       properties: ["openFile" as const], filters: [{ name, extensions: [...extensions] }] };
-    const { canceled, filePaths } = win ? await dialog.showOpenDialog(win, options) : await dialog.showOpenDialog(options);
+    const { canceled, filePaths } = win ? await whileAsking(dialog.showOpenDialog(win, options)) : await whileAsking(dialog.showOpenDialog(options));
     const file = canceled ? null : filePaths[0] ?? null;
     if (file) { picked.add(file); if (picked.size > 16) picked.delete(picked.values().next().value!); }
     return file;
@@ -228,7 +230,7 @@ export function register(ctx: Context): void {
   on("export-folder", async p => {
     const win = ctx.window();
     const options = { title: check.text(p.title), defaultPath: app.getPath("documents"), properties: ["openDirectory" as const] };
-    const { canceled, filePaths } = win ? await dialog.showOpenDialog(win, options) : await dialog.showOpenDialog(options);
+    const { canceled, filePaths } = win ? await whileAsking(dialog.showOpenDialog(win, options)) : await whileAsking(dialog.showOpenDialog(options));
     return exportFolder = canceled ? null : filePaths[0] ?? null;
   });
   on("export-project", p => {
