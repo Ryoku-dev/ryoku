@@ -848,7 +848,13 @@ func TestStudioMCPPrivateProjection(t *testing.T) {
 		}
 	}
 
-	// its errors name no file
+	// its errors name no file, but a model reads back the wrong source it sent itself
+	if text, _ := s.try("studio_edit", studioOps(map[string]any{"op": "add", "kind": "shape", "src": "/shape/circle"})); !strings.Contains(text, `"/shape/circle"`) {
+		t.Errorf("the model's own src came back as %q", text)
+	}
+	if got := studioScrubbed(`open /home/x/a.png: no; "Secret.qml" or "/shape/circle"`, map[string]any{"src": "/shape/circle"}); got != `open a local file: no; a local file or "/shape/circle"` {
+		t.Errorf("scrubbed = %q", got)
+	}
 	t.Setenv("RYOKU_SHELL_DIR", filepath.Join(home, "elsewhere", "shell"))
 	if text, refused := s.try("studio_library", nil); !refused || strings.Contains(text, "/") || !strings.Contains(text, "run ryoku update") {
 		t.Fatalf("library error = %q", text)

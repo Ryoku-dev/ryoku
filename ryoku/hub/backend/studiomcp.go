@@ -237,7 +237,7 @@ func (s studioMCP) serve(in io.Reader, out io.Writer) error {
 			if r.err != nil {
 				text := r.err.Error()
 				if s.private {
-					text = studioScrub.ReplaceAllString(text, "${1}a local file")
+					text = studioScrubbed(text, params.Arguments)
 				}
 				err = reply(msg.ID, map[string]any{"content": studioMCPText(text), "isError": true})
 			} else {
@@ -253,6 +253,19 @@ func (s studioMCP) serve(in io.Reader, out io.Writer) error {
 			return err
 		}
 	}
+}
+
+// studioScrubbed is a private session's error without the local files it names. What the call
+// sent stays: a model reads back its own wrong src, not "a local file"
+func studioScrubbed(text string, args map[string]any) string {
+	own := fmt.Sprint(args)
+	return studioScrub.ReplaceAllStringFunc(text, func(m string) string {
+		lead := studioScrub.FindStringSubmatch(m)[1]
+		if strings.Contains(own, strings.Trim(m[len(lead):], `"`)) {
+			return m
+		}
+		return lead + "a local file"
+	})
 }
 
 // call runs a tool. A model's JSON is any shape at all, so one that trips a check deep in an edit
