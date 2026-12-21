@@ -66,6 +66,10 @@ ShellRoot {
                 });
             } else if (root.phase === 4 && !chat.busy) {
                 root.assert(chat.error === "Mock provider failure", "provider error");
+                // The file watcher may still be verifying the poster after
+                // autosave. A read must not block sending or invalidate edits.
+                design.refreshVideo();
+                root.assert(design.videoLoading && !design.busy, "background poster check");
                 root.assert(chat.send("cancel"), "cancel send");
                 root.phase++;
             } else if (root.phase === 5 && chat.answer === "Waiting") {

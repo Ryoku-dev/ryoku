@@ -35,8 +35,11 @@ QtObject {
         const request = ++root.videoRequest;
         root.videoLoading = true;
         Changes.run(["ryoku-hub", "studio", "video", "get", id], (ok, out) => {
-            if (id !== root.projectId || request !== root.videoRequest)
+            if (id !== root.projectId || request !== root.videoRequest) {
+                if (done)
+                    done(false);
                 return;
+            }
             let data = null;
             try { data = ok && JSON.parse(out); } catch (_) {}
             root.video = data?.revision ? data : null;
@@ -54,7 +57,7 @@ QtObject {
     property bool previewPin: false
     readonly property bool canUndo: root.undoStack.length > 0
     readonly property bool canRedo: root.redoStack.length > 0
-    property bool busy: root.jobs > 0 || root.videoLoading
+    property bool busy: root.jobs > 0
     property string error: ""
     property bool dirty: false
     property bool saving: false
@@ -163,7 +166,6 @@ QtObject {
         root.error = "";
         root.jobs++;
         Changes.run(["ryoku-hub", "studio", "load", id], function (ok, out, err) {
-            root.jobs--;
             var parsed = null;
             if (ok) {
                 try {
@@ -173,6 +175,7 @@ QtObject {
                 }
             }
             if (!root.plainObject(parsed) || !Array.isArray(parsed.layers)) {
+                root.jobs--;
                 root.error = root.explain(I18n.tr("This project could not be opened."), out, err);
                 if (done)
                     done(false);
@@ -193,7 +196,13 @@ QtObject {
             root.lastKey = "";
             root.dirty = false;
             root.layersChanged();
-            root.loadVideo(done);
+            // Only initial load owns an editor job. A watcher recheck after
+            // saving still gates exports but must leave the assistant usable.
+            root.loadVideo(verified => {
+                root.jobs--;
+                if (done)
+                    done(verified);
+            });
         }, { timeout: 15000 });
     }
 
