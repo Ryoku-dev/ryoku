@@ -3,7 +3,8 @@
 // person's would, against the ryoku-hub this worktree builds. With CARD_STUDIO_SHOTS=<dir> it also
 // saves the workspace in the four styles, dark and light, at 960x540 and wide.
 import assert from "node:assert/strict";
-import { mkdir, writeFile } from "node:fs/promises";
+import { spawnSync } from "node:child_process";
+import { mkdir, readdir, writeFile } from "node:fs/promises";
 import { createServer } from "node:net";
 import { join } from "node:path";
 import { test } from "node:test";
@@ -133,7 +134,7 @@ test("Design makes, moves, undoes, reopens, takes a GIF, meets outside edits and
   t.after(() => view.close());
   const size = (width, height) => view.send("Emulation.setDeviceMetricsOverride", { width, height, deviceScaleFactor: 1, mobile: false });
   await size(1440, 900);
-  await until(async () => (await view.evaluate("document.body.innerText"))?.includes("Elsewhere"), "the designs list");
+  await until(async () => (await view.evaluate("document.body?.innerText"))?.includes("Elsewhere"), "the designs list");
   const opened = async (id, name) => {
     bus.open(`design/${id}`);
     await until(async () => (await view.evaluate(NAME)) === name, `${name} in Design`);
@@ -314,4 +315,40 @@ frames[0].save(${JSON.stringify(gif)}, save_all=True, append_images=frames[1:], 
   await size(1440, 900);
   await sleep(600);
   await capture("guide-material-dark-wide");
+});
+
+// Exact preview runs Ryoku's own QML through `studio render`, which needs a display: the box's
+// private weston, so a machine without one skips it. The picture is only looked at, never kept.
+test("Exact preview shows the saved revision as Ryoku draws it and leaves no file", { timeout: 300_000 }, async t => {
+  if (spawnSync("sh", ["-c", "command -v weston"]).status !== 0) return t.skip("no weston here");
+  let box;
+  try {
+    box = await sandbox({ gpu: true });
+  } catch (error) {
+    return t.skip(String(error.message).split("\n")[0]);
+  }
+  t.after(() => box.close());
+  const created = await box.run("ryoku-hub", ["studio", "create", "--name", "Exact", "--template", "paper"]);
+  const id = JSON.parse(created.stdout).id;
+  const bus = fakeBus(join(box.env.XDG_RUNTIME_DIR, "ryoku-shell.sock"));
+  t.after(() => bus.close());
+  const child = box.spawn(electron, ["--remote-debugging-port=0", app], { stdio: ["ignore", "pipe", "pipe"] });
+  let stderr = "";
+  child.stdout.resume();
+  child.stderr.on("data", chunk => { stderr += chunk; });
+  const view = await devtools(await until(() => /DevTools listening on ws:\/\/127\.0\.0\.1:(\d+)\//.exec(stderr)?.[1], "DevTools"));
+  t.after(() => view.close());
+  await until(async () => (await view.evaluate("document.body?.innerText"))?.includes("Exact"), "the designs list");
+  bus.open(`design/${id}`);
+  await until(async () => (await view.evaluate(NAME)) === "Exact", "the design");
+  assert.equal(await view.evaluate(`document.querySelector(".ed-exact")`), null, "nothing is drawn until asked");
+  await view.click(button("Exact preview"));
+  const md5 = JSON.parse((await box.run("ryoku-hub", ["studio", "load", id, "--with-base"])).stdout).md5;
+  const shown = await until(() => view.evaluate(`(() => {
+    const img = document.querySelector(".ed-exact img");
+    return img?.complete && img.naturalWidth > 0 && { width: img.naturalWidth, caption: document.querySelector(".ed-exact figcaption").textContent };
+  })()`), "the exact picture", 120_000);
+  assert.equal(shown.caption, `Exact preview, revision ${md5.slice(0, 8)}`);
+  assert.ok(shown.width > 100);
+  assert.deepEqual((await readdir(box.env.XDG_RUNTIME_DIR)).filter(name => name.startsWith("card-studio-editor-")), []);
 });
