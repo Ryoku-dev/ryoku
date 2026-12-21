@@ -271,10 +271,22 @@ test("the AI chat sidebar opens by link and shortcut, proposes, applies once, un
   // the next start keeps it open at the width it had
   const again = await launch();
   await until(() => again.view.evaluate("document.querySelector('.assistant-sidebar')?.getBoundingClientRect().width === 384"), "the remembered sidebar");
-  // with no design open it says so and offers to start one
+  // with no design open it says so, and offers to start one wherever Create is not already shown
   await until(() => again.view.evaluate("document.querySelector('.assistant-sidebar').innerText.includes('Open a design to start a conversation.')"), "the no-design caption");
-  assert.equal(await again.view.evaluate("[...document.querySelectorAll('.assistant-sidebar button')].some(b => b.innerText.trim() === 'Start a design')"), true);
+  const place = () => again.view.evaluate("document.querySelector('.activity-rail [aria-current=page]')?.innerText.trim()");
+  const press = (where, name) => again.view.evaluate(`(() => {
+    const button = [...document.querySelectorAll(${JSON.stringify(`${where} button`)})].find(b => b.innerText.trim() === ${JSON.stringify(name)});
+    button?.click();
+    return !!button;
+  })()`);
+  const offered = () => again.view.evaluate("[...document.querySelectorAll('.assistant-sidebar button')].some(b => b.innerText.trim() === 'Start a design')");
+  assert.equal(await place(), "Create");
+  assert.equal(await offered(), false, "Create is where a design starts");
+  assert.equal(await press(".activity-rail", "Design"), true);
+  await until(offered, "the offer outside Create");
   if (shots) await again.view.shot(join(shots, "wp8-material-light-no-design.png"));
+  assert.equal(await press(".assistant-sidebar", "Start a design"), true);
+  await until(async () => (await place()) === "Create", "Create");
   // below 1050 px it steps aside for the side pane's AI tab, and stays open there
   await again.view.send("Emulation.setDeviceMetricsOverride", { width: 1000, height: 800, deviceScaleFactor: 1, mobile: false });
   await until(() => again.view.evaluate("!document.querySelector('.assistant-sidebar')"), "the sidebar to step aside");

@@ -205,6 +205,7 @@ function Said({ message }: { message: Message }) {
 export function AssistantPanel({ store }: { store: ProjectStore }) {
   const session = sessionFor(store);
   useSyncExternalStore(session.subscribe, () => session.version);
+  const route = useRoute();
   const [details, setDetails] = useState(false);
   const field = useRef<HTMLTextAreaElement>(null);
   const log = useRef<HTMLDivElement>(null);
@@ -334,7 +335,7 @@ export function AssistantPanel({ store }: { store: ProjectStore }) {
           {busy ? <StopIcon weight="fill" /> : <ArrowUpIcon />}
         </Button>
       </div>}
-      {!store.id && <Button variant="outline" onClick={() => navigate("create")}>{tr("Start a design")}</Button>}
+      {!store.id && route !== "create" && <Button variant="outline" onClick={() => navigate("create")}>{tr("Start a design")}</Button>}
     </footer>
   </section>;
 }
