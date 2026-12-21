@@ -170,6 +170,23 @@ test("the AI chat sidebar opens by link and shortcut, proposes, applies once, un
   await view.evaluate("document.activeElement.blur()");
   await shot("lithic-dark-start");
 
+  // the pressed toggle wears the selected container, and the look's hover layer draws over it
+  const toggleFill = () => view.evaluate(`(() => {
+    const probe = document.body.appendChild(document.createElement("i"));
+    probe.style.backgroundColor = "var(--selection)";
+    const selected = getComputedStyle(probe).backgroundColor;
+    probe.remove();
+    const style = getComputedStyle(document.querySelector("[data-assistant-toggle]"));
+    return { selected: style.backgroundColor === selected, layer: style.backgroundImage };
+  })()`);
+  assert.deepEqual(await toggleFill(), { selected: true, layer: "none" });
+  const toggle = await view.evaluate("(() => { const r = document.querySelector('[data-assistant-toggle]').getBoundingClientRect(); return { x: r.x + r.width / 2, y: r.y + r.height / 2 }; })()");
+  await view.send("Input.dispatchMouseEvent", { type: "mouseMoved", x: toggle.x, y: toggle.y });
+  const hovered = await toggleFill();
+  await view.send("Input.dispatchMouseEvent", { type: "mouseMoved", x: 400, y: 600 });
+  assert.equal(hovered.selected, true);
+  assert.match(hovered.layer, /gradient/);
+
   // Ctrl+Alt+B closes and opens it; the resizer's start edge widens it toward the page up to
   // Ryoku's side sheet maximum, 400, and the arrow keys move it by 16
   await keys();

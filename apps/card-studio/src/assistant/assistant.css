@@ -11,8 +11,13 @@
 .assistant-resizer:is(:hover, :active, :focus-visible) { background: linear-gradient(var(--focus) 0 0) center / 2px 100% no-repeat; }
 .assistant-resizer:focus-visible { outline: none; }
 
-/* a toggle, not a place: quieter than the page the rail marks as current */
-.activity-rail .rail-action[aria-pressed="true"] { background: var(--hover); color: var(--ink); }
+/* a toggle, not a place: the selected container, as Ryoni marks an open rail action. A look's
+   hover rule resets the whole background, so the look's selector outranks it and the style's
+   state layers draw over the fill */
+.activity-rail .rail-action[data-assistant-toggle][aria-pressed="true"],
+:root[data-ryoku-look] .activity-rail .rail-action[data-assistant-toggle][aria-pressed="true"] {
+  background-color: var(--selection); color: var(--ink);
+}
 
 .assistant {
   display: flex; flex-direction: column; gap: 12px; flex: 1; min-width: 0; min-height: 0;
@@ -29,7 +34,7 @@
   display: flex; flex: none; gap: 2px; padding: 2px; border-radius: var(--control-radius); background: var(--raised);
 }
 .assistant-scope > button {
-  flex: 1; min-width: 0; min-height: 28px; padding: 2px 8px; border: 0; border-radius: calc(var(--control-radius) - 2px);
+  flex: 1; min-width: 0; min-height: 28px; padding: 2px 8px; border: 0; border-radius: var(--control-radius);
   background: none; color: var(--muted); font: inherit; font-size: 13px; overflow-wrap: anywhere;
 }
 .assistant-scope > button:hover:not(:disabled) { color: var(--ink); }
@@ -85,7 +90,6 @@
 .assistant-field textarea::placeholder { color: var(--subtle); }
 
 :root[data-ryoku-look] {
-  & .activity-rail .rail-action[aria-pressed="true"] { background: linear-gradient(var(--state-press) 0 0); }
   & .assistant-field { border-color: var(--lithic-paint-field-stroke); background: var(--lithic-paint-field); }
   & .assistant-field:focus-within { border-color: var(--lithic-paint-field-focus); }
   & .assistant-field[data-invalid] { border-color: var(--danger); }
