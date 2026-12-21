@@ -37,6 +37,8 @@ export function createPoster(ctx: RenderContext, settings: CardScene): SceneInst
       if (c.canvas.width === width && c.canvas.height === height) return;
       c.canvas.width = width;
       c.canvas.height = height;
+      // three sizes a texture's GPU storage once, at its first upload
+      texture.dispose();
       last = "";
     },
     render(state) {

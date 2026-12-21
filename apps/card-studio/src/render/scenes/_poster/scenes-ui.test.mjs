@@ -51,7 +51,7 @@ if (!process.versions.electron) {
     assert.ok(bright > 5000, "missing skull");
     const code = readFileSync(process.argv.at(-1), "utf8");
     const result = await page.executeJavaScript(code + "\n(" + checkScenes.toString() + ")(Scenes)");
-    assert.deepEqual(result, { pairs: 6, cloud: true, glow: true, tap: true, paused: true, eye: true });
+    assert.deepEqual(result, { pairs: 6, cloud: true, resized: true, glow: true, tap: true, paused: true, eye: true });
     app.exit(0);
   }).catch(error => { console.error(error); app.exit(1); });
 }
@@ -96,6 +96,28 @@ async function checkScenes({ THREE, blit, createPoster, tidepool }) {
   const cloud = !same(blank, read(dots.render(state), 126, 176));
   dots.dispose();
 
+  // a poster resized after its first frame, against a new one at that size
+  const fresh = async (settings, w, h, s) => {
+    const poster = createPoster(ctx, settings);
+    await poster.ready;
+    poster.resize(w, h);
+    const pixels = read(poster.render(s), w, h);
+    poster.dispose();
+    return pixels;
+  };
+  let resized = true;
+  for (const settings of [{ preset: "pond" }, { preset: "cloud", cloud: "gICA/wAA" }]) {
+    const live = createPoster(ctx, settings);
+    await live.ready;
+    live.resize(252, 352);
+    read(live.render(state), 252, 352);
+    for (const [w, h, s] of [[378, 528, night], [189, 264, state]]) {
+      live.resize(w, h);
+      resized &&= same(read(live.render(s), w, h), await fresh(settings, w, h, s));
+    }
+    live.dispose();
+  }
+
   const jelly = tidepool.create(ctx, { preset: "tidepool" });
   const glow = Math.abs(at(read(jelly.render(night), 630, 880), 630, 880, 50, 90)[1] - 138) < 8;
   const wave = { ...state, ripple: 0.75 };
@@ -110,5 +132,5 @@ async function checkScenes({ THREE, blit, createPoster, tidepool }) {
   const pixel = at(read(face, 504, 704), 504, 704, 198, 258);
   const eye = face.image.width === 504 && face.image.height === 704 && pixel[0] > 240 && pixel[2] < 200;
   soft.dispose();
-  return { pairs, cloud, glow, tap: !same(calm, moving), paused, eye };
+  return { pairs, cloud, resized, glow, tap: !same(calm, moving), paused, eye };
 }
