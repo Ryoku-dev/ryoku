@@ -101,7 +101,7 @@ function Share({ store, id, close }: { store: EditorStore; id: string; close(): 
       <p>{video ? tr("Send the original PNG as a file. It includes your video, its sound, your profile and machine specs. A screenshot or a compressed preview loses playback.")
         : free ? tr("Send the original as an attachment. Both files include your profile, machine specs and any music clip. Binder verifies the signature, keeps your creator credit and lets friends tap to listen.")
         : tr("Both include your profile and machine specs. Friends can paste the picture into Binder to collect your classic card.")}</p>
-      {!video && <div className="flow-actions"><label>{tr("Motion budget")} <meter aria-label={tr("Motion budget")} min={0} max={1} value={Math.min(1, budget.fraction)} /></label>
+      {!video && <div className="flow-actions"><label>{tr("Motion budget")} <meter aria-label={tr("Motion budget")} min={0} max={1} low={0.85} high={1} optimum={0} value={Math.min(1, budget.fraction)} /></label>
         <output>{tr("%1%", Math.round(budget.fraction * 100))}</output></div>}
       {job && <p role="status">{job.kind === "gif" ? tr("Drawing the moving card, a few seconds") : tr("Drawing the card")}</p>}
       {error && <p role="alert">{error}</p>}

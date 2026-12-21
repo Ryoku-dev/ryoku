@@ -6,6 +6,11 @@
 .flow-dialog h3, .flow-place h3 { font-weight: 650; font-size: inherit; }
 .flow-dialog p, .flow-place p { color: var(--muted); overflow-wrap: anywhere; }
 .flow-dialog :is([role=alert], .flow-error), .flow-place [role=alert] { color: var(--danger); }
+.flow-dialog meter { appearance: none; width: 120px; height: 8px; border-radius: var(--control-radius); background: var(--line); }
+.flow-dialog meter::-webkit-meter-bar { height: 8px; border: 0; border-radius: var(--control-radius); background: var(--line); }
+.flow-dialog meter::-webkit-meter-optimum-value { border-radius: var(--control-radius); background: var(--action); }
+.flow-dialog meter::-webkit-meter-suboptimum-value { border-radius: var(--control-radius); background: var(--warning); }
+.flow-dialog meter::-webkit-meter-even-less-good-value { border-radius: var(--control-radius); background: var(--danger); }
 .flow-actions { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; }
 .flow-setting { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; padding-block: 8px; }
 .flow-setting > div:first-child { flex: 1 1 230px; min-width: 0; }

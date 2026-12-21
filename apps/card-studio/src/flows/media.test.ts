@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { mkdir, mkdtemp, rm, symlink, writeFile } from "node:fs/promises";
+import { mkdir, mkdtemp, readFile, rm, symlink, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
@@ -81,4 +81,11 @@ test("media is served when the folder holding it sits behind a symlink", async (
     await symlink(join(dir, "real", "clip.opus"), join(dir, "real", "alias.opus"));
     assert.equal((await mediaResponse(new Request("studio://music/clip/x.opus"), join(dir, "link"), "alias.opus", "audio/ogg")).status, 404);
   } finally { await rm(dir, { recursive: true, force: true }); }
+});
+
+test("the design share dialog's motion meter takes the style's colour roles", async () => {
+  const css = await readFile(new URL("./flows.css", import.meta.url), "utf8");
+  for (const [part, role] of [["optimum", "action"], ["suboptimum", "warning"], ["even-less-good", "danger"]])
+    assert.match(css, new RegExp(`meter::-webkit-meter-${part}-value \\{[^}]*var\\(--${role}\\)`));
+  assert.match(await readFile(new URL("./share.tsx", import.meta.url), "utf8"), /<meter [^>]*low=\{0\.85\}/);
 });
