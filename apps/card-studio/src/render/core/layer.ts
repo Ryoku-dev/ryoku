@@ -30,6 +30,7 @@ export interface Frame {
   seconds: number; loop: number;
   parts: Readonly<Record<string, Layer>>;
   waiting: boolean;              // something this frame needs has not loaded yet
+  uses: Set<string>;             // the loads this frame asked for (hold in raster.ts)
 }
 
 export function disposeKept(kept: Kept): void {
@@ -99,13 +100,13 @@ function body(f: Frame, layer: Layer, motion: Motion.Offset, pose: Pose, pad: nu
       if (!layer.src) return null;
       const url = layer.kind === "image" ? f.ctx.assetUrl(f.projectId, layer.src) : f.ctx.libraryUrl(layer.src);
       if (vectorPicture) {
-        const svg = vector(url, landed);
+        const svg = vector(url, landed, f.uses);
         if (svg.state === "loading") f.waiting = true;
         if (!svg.value) return null;
         return draw(`vector ${url} ${size}`, picturePaint(svg.value, true));
       }
       const info = f.project.assets?.[layer.src] ?? null;
-      const pic = picture(url, !!info && info.frames > 1, landed);
+      const pic = picture(url, !!info && info.frames > 1, landed, f.uses);
       if (pic.state === "loading") f.waiting = true;
       if (!pic.value) return null;
       const index = pic.value.frames > 1 ? (info ? Motion.assetFrame(info, f.seconds) : 0) % pic.value.frames : 0;
@@ -142,7 +143,7 @@ function body(f: Frame, layer: Layer, motion: Motion.Offset, pose: Pose, pad: nu
 /** The mask picture over the box (LayerItem's maskLoader), or null while it loads. */
 function mask(f: Frame, layer: Layer, pose: Pose, kept: Kept): Raster | null {
   const url = f.ctx.libraryUrl(layer.mask!);
-  const svg = vector(url, f.ctx.invalidate);
+  const svg = vector(url, f.ctx.invalidate, f.uses);
   if (svg.state === "loading") f.waiting = true;
   if (!svg.value) return null;
   const tw = texels(pose.w * f.sx), th = texels(pose.h * f.sy);

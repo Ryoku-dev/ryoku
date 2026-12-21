@@ -9,7 +9,7 @@ capture and the plane harness.
 |---|---|
 | `context.ts` | `createRenderContext`, `applyLook`, the scheduler (`onFrame`, `redraw`, `invalidate`, `framesDrawn`), the shared `clock`, `contextEpoch`, `target`, `blit` |
 | `effect.ts` | What LayerItem asks of Qt's MultiEffect: the colour steps, the smoothstep mask, the blur (padding, five half-size four-tap levels, tent weights) and the one shader every layer piece draws with |
-| `raster.ts` | Loads (library and asset SVGs stretched as Qt stretches them, pictures, animated frames through `ImageDecoder`, fonts) and the Canvas 2D drawing of a layer's body: text with Qt's Fit, curved letters, paths and morphs |
+| `raster.ts` | Loads (library and asset SVGs stretched as Qt stretches them, pictures, animated frames through `ImageDecoder`, fonts), what holds them, and the Canvas 2D drawing of a layer's body: text with Qt's Fit, curved letters, paths and morphs |
 | `layer.ts` | One layer: its body rasterised per content and texel step, then shadow, outline ring and tone drawn through its pose |
 | `planes.ts` | `createPlaneRenderer` (the `PlaneRenderer` contract), `planeEntries`, `qmlLayers` |
 | `canvas.tsx` | `CardCanvas` (the `CardCanvasProps` contract) |
@@ -46,6 +46,17 @@ Nothing draws at rest. A view registers its draw with `onFrame`; `redraw(draw)` 
 frame for that view alone, `invalidate()` for every view (a load landed, the look changed). The
 clock advances once per frame in which some view plays, so views that play together show the same
 moment; a paused view keeps the moment it stopped on, and under reduced motion nothing plays.
+
+## Pictures and memory
+
+A plane renderer holds the loads its last drawing of each plane asked for; dropping a plane or
+disposing the renderer lets go. A load nobody holds stays 5 s (so undo or a layer shown again
+does not load again, like Qt's pixmap cache), then its bitmaps and decoder close and it is
+forgotten, so a picture that failed is tried again when next shown. Fonts stay. What stays is
+what the window's views show: a still is at most 2048 px a side (16 MB decoded, `studio import`
+fits it), an animation its file and at most 24 decoded frames of at most 1024 px (4 MB each).
+An animation whose frame will not decode (Chromium then closes its decoder) keeps the frames it
+has, shows the last one drawn and counts as ready.
 
 ## CardCanvas
 

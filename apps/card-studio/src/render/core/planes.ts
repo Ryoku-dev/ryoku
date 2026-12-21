@@ -8,6 +8,7 @@ import type { Layer, PlaneName, Project } from "../../shared/project.ts";
 import { contextEpoch, target } from "./context.ts";
 import { clear, drawAll } from "./effect.ts";
 import { disposeKept, drawLayer, type Frame, type Kept } from "./layer.ts";
+import { hold } from "./raster.ts";
 import type { PlaneRenderer, RenderContext } from "./types.ts";
 
 /** PlaneView's entries: the plane's visible layers bottom first, each mirror copy just above. */
@@ -27,7 +28,8 @@ export function qmlLayers(project: Pick<Project, "layers">, plane?: PlaneName): 
   return (project.layers ?? []).filter(l => l.kind === "qml" && l.visible && (!plane || l.plane === plane));
 }
 
-interface Drawn { projectId: string; epoch: number; out: THREE.WebGLRenderTarget; kept: Map<string, Kept>; waiting: boolean }
+interface Drawn { projectId: string; epoch: number; out: THREE.WebGLRenderTarget; kept: Map<string, Kept>; uses: Set<string>; waiting: boolean }
+const NONE: ReadonlySet<string> = new Set();
 
 export function createPlaneRenderer(ctx: RenderContext): PlaneRenderer {
   const drawn = new Map<string, Drawn>();
@@ -36,6 +38,7 @@ export function createPlaneRenderer(ctx: RenderContext): PlaneRenderer {
     if (!d) return;
     d.out.dispose();
     for (const kept of d.kept.values()) disposeKept(kept);
+    hold(NONE, d.uses);
     drawn.delete(name);
   };
   return {
@@ -50,11 +53,11 @@ export function createPlaneRenderer(ctx: RenderContext): PlaneRenderer {
       let d = drawn.get(name);
       if (d && (d.projectId !== projectId || d.epoch !== contextEpoch())) drop(name);
       d = drawn.get(name);
-      if (!d) drawn.set(name, d = { projectId, epoch: contextEpoch(), out: target(width, height), kept: new Map(), waiting: false });
+      if (!d) drawn.set(name, d = { projectId, epoch: contextEpoch(), out: target(width, height), kept: new Map(), uses: new Set(), waiting: false });
       if (d.out.width !== width || d.out.height !== height) d.out.setSize(width, height);
       const frame: Frame = {
         ctx, projectId, project, width: size.width, height: size.height, sx: width / size.width, sy: height / size.height,
-        seconds, loop: project.loop ?? 2.4, waiting: false,
+        seconds, loop: project.loop ?? 2.4, waiting: false, uses: new Set(),
         parts: Object.fromEntries(entries.map(e => [e.layer.id, e.layer])),
       };
       const pieces: THREE.Mesh[] = [];
@@ -70,6 +73,8 @@ export function createPlaneRenderer(ctx: RenderContext): PlaneRenderer {
       }
       clear(ctx.renderer, d.out);
       drawAll(ctx.renderer, pieces, d.out);
+      hold(frame.uses, d.uses);
+      d.uses = frame.uses;
       d.waiting = frame.waiting;
       return d.out.texture;
     },

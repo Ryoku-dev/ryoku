@@ -9,7 +9,7 @@ import type { CardProfile } from "../../shared/api/card.ts";
 import { blurPlan, blurWeights, maskEdges, pieceMaterial, uvBox } from "./effect.ts";
 import { outlineOffsets } from "./layer.ts";
 import { createPlaneRenderer, planeEntries, qmlLayers } from "./planes.ts";
-import { cssFont, fitText, fontReady, texels, typeface, webpBackground, type Metrics } from "./raster.ts";
+import { cssFont, fitText, fontReady, RELEASED, texels, typeface, webpBackground, type Metrics } from "./raster.ts";
 import type { Layer, Project } from "../../shared/project.ts";
 import type { RenderContext } from "./types.ts";
 import { cardState, fit } from "./view.ts";
@@ -205,6 +205,7 @@ const settle = () => new Promise(done => setImmediate(done));
 test("an animation whose next frame will not decode is ready and asks for nothing more", async t => {
   // found in review: the failed frame was asked for again on every frame, forever, and the
   // plane never became ready
+  t.mock.timers.enable({ apis: ["setTimeout"] });
   const page = fakePage(t, 1);
   let lands = 0;
   const planes = createPlaneRenderer(context(() => { lands++; }));
@@ -225,6 +226,49 @@ test("an animation whose next frame will not decode is ready and asks for nothin
   await settle();
   assert.equal(page.decoded.length, asked, "a frame was asked for again");
   assert.equal(lands, landed, "a frame was drawn again at rest");
+});
+
+test("a plane lets go of a picture it stops showing, which closes a moment later", async t => {
+  // found in review: every picture stayed open for the window's life, and a failed one stayed
+  // failed
+  t.mock.timers.enable({ apis: ["setTimeout"] });
+  const page = fakePage(t);
+  const planes = createPlaneRenderer(context(() => undefined));
+  t.after(() => planes.dispose());
+  const shown = pictured("00000000000000c1.png", 1), empty = { ...shown, layers: [] };
+  const url = "studio://project/p2/asset/00000000000000c1.png";
+  const draw = (project: Project) => planes.plane(project, "p2", "background", 0, 63, 88);
+  draw(shown);
+  await settle();
+  draw(shown);
+  t.mock.timers.tick(RELEASED * 2);
+  assert.equal(page.closed, 0, "a picture closed while a plane showed it");
+  // the layer goes, and comes back before the moment is over: nothing loads again
+  draw(empty);
+  t.mock.timers.tick(RELEASED - 1);
+  draw(shown);
+  t.mock.timers.tick(RELEASED);
+  assert.deepEqual([page.fetched.length, page.closed], [1, 0]);
+  // gone for good: it closes, and showing it again loads it again
+  draw(empty);
+  t.mock.timers.tick(RELEASED);
+  assert.equal(page.closed, 1);
+  page.missing.add(url);
+  draw(shown);
+  await settle();
+  assert.equal(page.fetched.length, 2);
+  // a failed picture stays failed while it is shown, and is tried again once it was let go
+  draw(shown);
+  await settle();
+  assert.equal(page.fetched.length, 2, "a failed picture was fetched again while shown");
+  page.missing.delete(url);
+  planes.dispose();
+  t.mock.timers.tick(RELEASED);
+  draw(shown);
+  await settle();
+  draw(shown);
+  assert.equal(page.fetched.length, 3);
+  assert.equal(planes.ready(), true);
 });
 
 // ---- a card view ----

@@ -14,20 +14,46 @@ export const texels = (px: number): number => Math.min(4096, Math.max(64, Math.c
 
 // ---- loads, shared by every renderer in the window ----
 
+// A load lives while a plane renderer holds it (the keys its last drawing of a plane added to
+// `uses`) and RELEASED ms after, as Qt's pixmap cache keeps unused pictures a while: undo or a
+// layer shown again does not load again. Then its pictures close and it is forgotten, so memory
+// follows what the views show and a failed load is tried again when next asked for. Fonts stay.
 export interface Load<T> { state: "loading" | "ready" | "failed"; value: T | null }
-const loads = new Map<string, Load<unknown>>();
-function load<T>(key: string, make: () => Promise<T>, landed: () => void): Load<T> {
-  let entry = loads.get(key) as Load<T> | undefined;
+interface Entry extends Load<unknown> { holders: number; close(): void }
+export const RELEASED = 5000;
+const loads = new Map<string, Entry>();
+function load<T>(key: string, make: () => Promise<T>, close: (value: T) => void, landed: () => void, uses?: Set<string>): Load<T> {
+  uses?.add(key);
+  let entry = loads.get(key);
   if (!entry) {
-    const made: Load<T> = { state: "loading", value: null };
-    entry = made;
-    loads.set(key, made);
+    const made: Entry = { state: "loading", value: null, holders: 0, close: () => undefined };
+    loads.set(key, entry = made);
     make().then(value => {
+      // nobody held it by the time it came
+      if (loads.get(key) !== made) return close(value);
       made.state = "ready";
       made.value = value;
+      made.close = () => close(value);
     }, () => { made.state = "failed"; }).finally(landed);
   }
-  return entry;
+  return entry as Load<T>;
+}
+
+/** Moves a renderer's hold from the loads in `before` to the ones in `now`. */
+export function hold(now: ReadonlySet<string>, before: ReadonlySet<string>): void {
+  for (const key of now) {
+    const entry = loads.get(key);
+    if (entry && !before.has(key)) entry.holders++;
+  }
+  for (const key of before) {
+    const entry = loads.get(key);
+    if (now.has(key) || !entry || --entry.holders > 0) continue;
+    setTimeout(() => {
+      if (entry.holders > 0 || loads.get(key) !== entry) return;
+      loads.delete(key);
+      entry.close();
+    }, RELEASED);
+  }
 }
 
 // Qt fills the size it asks its SVG reader for with the whole view box, aspect or not, so the
@@ -55,7 +81,8 @@ async function svgImage(url: string): Promise<HTMLImageElement> {
     URL.revokeObjectURL(url2);
   }
 }
-export const vector = (url: string, landed: () => void) => load(`svg ${url}`, () => svgImage(url), landed);
+export const vector = (url: string, landed: () => void, uses: Set<string>) =>
+  load(`svg ${url}`, () => svgImage(url), () => undefined, landed, uses);
 
 /** A raster picture: one bitmap, or an animated one's frames decoded on demand. */
 export interface Picture {
@@ -66,6 +93,7 @@ export interface Picture {
   broken: boolean;
   /** What Qt paints under every frame, or null for clear. */
   background: string | null;
+  close(): void;
 }
 
 // Qt's WebP reader starts an animation on the file's background colour when the file says it has
@@ -90,7 +118,7 @@ async function openPicture(url: string, animated: boolean, landed: () => void): 
   const blob = await response.blob();
   if (!animated || typeof ImageDecoder === "undefined") {
     const still = await createImageBitmap(blob);
-    return { frames: 1, frame: () => still, broken: false, background: null };
+    return { frames: 1, frame: () => still, broken: false, background: null, close: () => still.close() };
   }
   const bytes = new Uint8Array(await blob.arrayBuffer());
   const decoder = new ImageDecoder({ data: bytes, type: blob.type });
@@ -104,16 +132,22 @@ async function openPicture(url: string, animated: boolean, landed: () => void): 
       image.close();
     }
   };
-  await decoder.tracks.ready;
-  kept.set(0, await bitmap(0));
+  try {
+    await decoder.tracks.ready;
+    kept.set(0, await bitmap(0));
+  } catch (error) {
+    decoder.close();
+    throw error;
+  }
   const frames = Math.max(1, decoder.tracks.selectedTrack?.frameCount ?? 1);
   // Chromium closes the decoder at a frame it cannot decode and every later decode fails, so
   // a picture that broke keeps its frames and asks for no more
-  let broken = false;
+  let broken = false, closed = false;
   const decode = (index: number) => {
     if (broken || kept.has(index) || asked.has(index)) return;
     asked.add(index);
     bitmap(index).then(made => {
+      if (closed) return made.close();
       kept.set(index, made);
       for (const old of kept.keys()) {
         if (kept.size <= KEEP) break;
@@ -141,15 +175,21 @@ async function openPicture(url: string, animated: boolean, landed: () => void): 
       kept.set(index, found);
       return found;
     },
+    close() {
+      closed = true;
+      decoder.close();
+      for (const made of kept.values()) made.close();
+      kept.clear();
+    },
   };
 }
-export const picture = (url: string, animated: boolean, landed: () => void) =>
-  load(`picture ${animated} ${url}`, () => openPicture(url, animated, landed), landed);
+export const picture = (url: string, animated: boolean, landed: () => void, uses: Set<string>) =>
+  load(`picture ${animated} ${url}`, () => openPicture(url, animated, landed), p => p.close(), landed, uses);
 
 /** document.fonts has `face`, or will call `landed` when it does (or finds it has none). */
 export function fontReady(face: Typeface, landed: () => void): boolean {
   const font = cssFont(face, 100);
-  return load(`font ${font}`, () => document.fonts.load(font), landed).state !== "loading";
+  return load(`font ${font}`, () => document.fonts.load(font), () => undefined, landed).state !== "loading";
 }
 
 // ---- text ----
