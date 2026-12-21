@@ -29,7 +29,9 @@ function reaches(file: string, seen = new Set<string>()): Set<string> {
 }
 const runsHub = (file: string) => /child_process/.test(readFileSync(file, "utf8")) && /"ryoku-hub"/.test(readFileSync(file, "utf8"));
 // a fake ryoku-hub written into a folder that then goes first on PATH, as test/hub.test.mts does
+// or the whole process taking the box's environment, as test/share-real-ui.test.mjs does
 const fakesHub = (text: string) => {
+  if (text.includes('from "../scripts/sandbox.mjs"') && text.includes("Object.assign(process.env, box.env)")) return true;
   const dir = /writeFile\(join\((\w+), "ryoku-hub"\)/.exec(text)?.[1];
   return !!dir && text.includes(`process.env.PATH = \`\${${dir}}:`);
 };

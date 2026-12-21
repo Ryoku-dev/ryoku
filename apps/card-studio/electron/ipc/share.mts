@@ -78,6 +78,9 @@ async function deliver(job: "copy" | "save", ext: string, make: (path: string) =
   }
 }
 
+// `profile set|unset|reset` print nothing: the write is done once profile.json holds it (as ipc/profile.mts)
+const written = () => ({ output: join(xdg.config(), "ryoku", "profile.json") });
+
 export function register(ctx: Context): void {
   ctx.handle("studio:share:state", () => wornState());
   ctx.handle("studio:share:pictures", () => shown(picturesDir()));
@@ -120,7 +123,7 @@ export function register(ctx: Context): void {
   // Back to stock (design.md R33): the old profile is kept for the undo
   ctx.handle("studio:share:stock", async () => {
     const before = await run(["profile", "get"]) as Record<string, unknown>;
-    await run(["profile", "reset"]);
+    await run(["profile", "reset"], written());
     return { before };
   });
 
@@ -133,8 +136,8 @@ export function register(ctx: Context): void {
     const oldText = object(old.text ?? {});
     for (const [key, value] of Object.entries(stock)) {
       if (key === "text" && value && typeof value === "object") {
-        for (const name of Object.keys(value)) if (!(name in oldText)) await run(["profile", "unset", `text.${name}`]);
-      } else if (!(key in old)) await run(["profile", "unset", key]);
+        for (const name of Object.keys(value)) if (!(name in oldText)) await run(["profile", "unset", `text.${name}`], written());
+      } else if (!(key in old)) await run(["profile", "unset", key], written());
     }
     const pairs: string[] = [];
     for (const [key, value] of Object.entries(old)) {
@@ -146,6 +149,6 @@ export function register(ctx: Context): void {
         pairs.push(`${key}=${JSON.stringify(value)}`);
       }
     }
-    if (pairs.length) await run(["profile", "set", ...pairs]);
+    if (pairs.length) await run(["profile", "set", ...pairs], written());
   });
 }
