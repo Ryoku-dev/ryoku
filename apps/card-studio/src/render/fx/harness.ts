@@ -39,10 +39,17 @@ export async function harnessFx(ctx: RenderContext, name: string, query: URLSear
   ctx.renderer.setClearColor(0x000000, 0);
   ctx.renderer.clear();
   blit(ctx.renderer, texture(ground(width, height)));
+  // target=1 draws into a render target first, as a card does, and lays it over the ground
+  const target = query.get("target") === "1" ? new THREE.WebGLRenderTarget(width, height) : null;
+  if (target) {
+    ctx.renderer.setRenderTarget(target);
+    ctx.renderer.clear();
+  }
   const instance = pass.create(ctx);
   for (const { rect, params } of cells(name, query, width, height)) {
     for (const [key, value] of Object.entries(params)) if (typeof value === "string" && Object.hasOwn(fixtures, value)) params[key] = picture(value);
-    instance.render(params.input instanceof THREE.Texture ? params.input : picture("checker"), { ...params, rect }, null);
+    instance.render(params.input instanceof THREE.Texture ? params.input : picture("checker"), { ...params, rect }, target);
   }
+  if (target) blit(ctx.renderer, target.texture);
   if (failed) throw new Error(failed);
 }
