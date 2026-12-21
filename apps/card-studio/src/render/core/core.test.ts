@@ -1,6 +1,7 @@
 // The renderer core checked without a GPU: LayerItem's texel steps and outline ring,
-// MultiEffect's blur plan, weights and mask edges, Qt's Fit for text, PlaneView's entries, a
-// card view's fit, and the defects found while porting and in review (each test says which).
+// MultiEffect's blur plan, weights and mask edges, Qt's Fit for text, PlaneView's entries, the
+// frame scheduler and clock, the loads a plane holds, a card view's fit, and the defects found
+// while porting and in review (each test says which).
 import * as Studio from "@hub/studio/editor/Studio.js";
 import assert from "node:assert/strict";
 import test, { type TestContext } from "node:test";
@@ -11,7 +12,7 @@ import { outlineOffsets, rasterSize } from "./layer.ts";
 import { createPlaneRenderer, planeEntries, qmlLayers } from "./planes.ts";
 import { cssFont, fitText, fontReady, RELEASED, texels, typeface, webpBackground, type Metrics } from "./raster.ts";
 import type { Layer, Project } from "../../shared/project.ts";
-import { onFrame, watchScale } from "./context.ts";
+import { clock, framesDrawn, invalidate, onFrame, redraw, watchScale } from "./context.ts";
 import type { RenderContext } from "./types.ts";
 import { cardState, fit } from "./view.ts";
 
@@ -285,7 +286,7 @@ test("a plane lets go of a picture it stops showing, which closes a moment later
   assert.equal(planes.ready(), true);
 });
 
-// ---- the frame scheduler ----
+// ---- the frame scheduler and the clock ----
 
 // requestAnimationFrame as a page has it, run by hand; what is left runs when the test ends, so
 // the next test can ask for frames again
@@ -300,6 +301,56 @@ function frames(t: TestContext) {
   });
   return { run, pending: () => queue.length };
 }
+
+test("a view draws when it starts and when asked, and nothing draws at rest", t => {
+  const raf = frames(t);
+  const drawn: string[] = [];
+  const a = () => { drawn.push("a"); }, b = () => { drawn.push("b"); };
+  const stops = [onFrame(a), onFrame(b)];
+  t.after(() => stops.forEach(stop => stop()));
+  raf.run(16);
+  assert.deepEqual(drawn, ["a", "b"]);
+  assert.equal(raf.pending(), 0, "a frame asked for at rest");
+  const counted = framesDrawn();
+  redraw(b);
+  raf.run(32);
+  invalidate();
+  raf.run(48);
+  assert.deepEqual(drawn.slice(2), ["b", "a", "b"], "redraw is one view's, invalidate every view's");
+  assert.equal(framesDrawn(), counted + 2);
+  stops[0]();
+  invalidate();
+  raf.run(64);
+  assert.deepEqual(drawn.slice(5), ["b"], "a stopped view drew");
+  assert.equal(raf.pending(), 0);
+});
+
+test("views that play show one moment, and a frame nobody plays in stops the clock", t => {
+  const raf = frames(t);
+  let playing = true;
+  const play = (into: number[]) => {
+    const draw = (now: number) => {
+      if (!playing) return;
+      into.push(clock(now));
+      redraw(draw);
+    };
+    return onFrame(draw);
+  };
+  const a: number[] = [], b: number[] = [];
+  const stops = [play(a), play(b)];
+  for (const now of [1000, 1016, 1032, 2000]) raf.run(now);
+  assert.deepEqual(a, b);
+  close(a[2] - a[0], 0.032, "the clock follows the frames", 1e-9);
+  close(a[3] - a[2], 0.1, "a long frame moves it 0.1 s at most", 1e-9);
+  // paused for a frame: playing again goes on from the same moment
+  playing = false;
+  raf.run(3000);
+  playing = true;
+  invalidate();
+  raf.run(9000);
+  assert.equal(a[4], a[3]);
+  stops.forEach(stop => stop());
+});
 
 test("a view that throws leaves the others drawn", t => {
   // found in review: the error once skipped every later view of that frame

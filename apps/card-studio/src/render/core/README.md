@@ -130,8 +130,9 @@ Known differences, all small in the numbers:
 ## Tests
 
 `node --import ./src/qmljs/hook.mjs --test src/render/core/*.test.ts` in `apps/card-studio`: the
-arithmetic that needs no GPU, and the defects found while porting. `npm test` does not run them
-until its glob takes `src/**/*.test.ts`.
+arithmetic that needs no GPU, the scheduler and the clock, the loads a plane holds (with a fake
+fetch, ImageDecoder and canvas), a card view's fit, and the defects found while porting and in
+review. `npm test` does not run them until its glob takes `src/**/*.test.ts`.
 
 ## Harness
 

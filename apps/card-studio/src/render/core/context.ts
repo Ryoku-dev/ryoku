@@ -39,7 +39,8 @@ function schedule(): void {
     if (!played) last = 0;
   });
 }
-function invalidate(): void {
+/** One more frame for every view: a load landed, the look or the screen's scale changed. */
+export function invalidate(): void {
   for (const draw of draws) due.add(draw);
   if (due.size) schedule();
 }
