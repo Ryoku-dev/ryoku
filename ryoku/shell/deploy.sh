@@ -1183,6 +1183,7 @@ deploy_card_studio() {
     # reaches it. Pass the signal on (timeout then ends its whole group),
     # clean up, and die by the same signal so the update stops too.
     child=
+    # shellcheck disable=SC2329 # run by the INT and TERM traps
     stop() {
       trap - INT TERM EXIT
       [[ -z $child ]] || kill -TERM "$child" 2>/dev/null

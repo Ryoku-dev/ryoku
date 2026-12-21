@@ -151,6 +151,7 @@ rm "$HOME/hang-ci" "$HOME/npm.log" "$HOME/npm.pid" "$HOME/sleep.pid" "$failed"
   echo 'deploy_card_studio'
 } >"$work/runner.sh"
 touch "$HOME/hang-ci"
+# shellcheck disable=SC2016 # the perl program is not shell
 # perl gives the runner a default SIGINT even though this shell started it in the background
 setsid perl -e '$SIG{INT}="DEFAULT"; exec @ARGV' bash "$work/runner.sh" >/dev/null 2>&1 &
 runner=$!
