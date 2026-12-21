@@ -13,6 +13,7 @@ mesh plane). Line numbers below are World.qml's unless a file is named.
 | `index.ts` | `_world`, the debug scene (below) |
 | `world.test.ts` | the pure half against Qt's measured numbers |
 | `worldref.sh` | a QML reference of World.qml alone (below) |
+| `worldref.test.ts` | `worldref.sh` against the rig's `hitGround` (skipped without weston and Qt's `qml`) |
 | `../mesh/index.ts` | the mesh preset, the smallest part there is |
 
 ## A preset is one call
@@ -170,30 +171,45 @@ picking units. The renderer's render target and clear colour are handed back as 
   `--size 1260x1760` to `scripts/shot.mjs` for one picture pixel per target pixel. It is not a
   preset a card can pick; SceneView treats it as the pond, so taps reach `hitGround`.
 - `worldref.sh '<state json>' out.png` draws the Hub's World.qml alone at that state, at
-  1260 x 1760, from a private headless weston with temporary HOME and XDG folders. Keys: `preset`,
-  `night`, `cloud`, `seconds`, `yaw`, `pitch`, `zoom`, `opening`, `ripple`, `wind`, `amount`,
-  `touch` and `ground` as `[x, y]`, `grabbed`, `bend`, `releaseBend`, `mesh`, `tap: [x, y]`
-  (through World's own hitGround, ripple 1) and `grid: true` (the `_world` bars and square). The
-  template's scene settings at t 0 and 3, by day and by night, are the comparison the presets owe.
-  The picture is a QML reference: keep it outside the repo and the notes. For example:
+  1260 x 1760, from a private headless weston. weston and `qml` get only `PATH` and `LANG` from the
+  caller, temporary HOME and XDG folders and a private `XDG_RUNTIME_DIR`: no session bus, display
+  or Qt theme of the owner's. Keys: `preset` (one of the seven), `night`, `cloud`, `seconds`, `yaw`,
+  `pitch`, `zoom`, `opening`, `ripple`, `wind`, `amount`, `touch` and `ground` as `[x, y]`,
+  `grabbed`, `bend`, `releaseBend`, `mesh`, `tap: [x, y]` and `grid: true` (the `_world` bars and
+  square). `tap` waits for Qt's first frame, as `mapTo3DScene` answers the origin until the camera
+  is drawn, then goes through World's own hitGround, sets the ripple to 1 and logs
+  `worldref ground <x> <z>`; `worldref.test.ts` holds that to the rig's `hitGround`. The tool first
+  removes `out.png` and exits 0 only once the picture is saved: 2 for a state it cannot draw, 1 when
+  World.qml does not load or the picture cannot be written. `SCENES=<folder>` draws another scenes
+  folder, such as a copy whose `Koi.qml` is `Node { property var host; property bool present }`,
+  for the rig without its part. The template's scene settings at t 0 and 3, by day and by night,
+  are the comparison the presets owe. The picture is a QML reference: keep it outside the repo and
+  the notes. For example:
   `worldref.sh '{"preset":"city","night":true,"yaw":10,"wind":0.28,"amount":0.84,"seconds":3}' /tmp/city.png`
 - Compare one to one, for example in Python: load both as RGB, take the per pixel maximum channel
   difference, report the mean, the 99th percentile and the share over 4.
 
-What the rig measured that way, its 1260 x 1760 shots against World.qml drawn by Qt (GPU rows:
-the top 1563 lines, as the private GPU session's screen is shorter):
+What the rig measured that way, at each template's scene settings (wind 0.28, amount 0.84 and the
+state below). Errors are the per pixel maximum channel difference; GPU rows are the top 1563 lines,
+as the sandbox's GPU screen is shorter. The city row, for example, is
 
-| shot | renderer | mean error | pixels off by more than 4 |
-|---|---|---|---|
-| mesh, day and night, t 0 and 3 | SwiftShader | 0.03 | 0 (max 1) |
-| `_world` city, night, yaw 10, tap | GPU | 0.06 | 0.09% |
-| `_world` aurora, night, yaw -15, tap (Aurora.qml off in Qt) | GPU | 0.00 | 0.001% |
-| `_world` garden, t 3, tap (Grove off in Qt) | GPU | 0.04 | 0.06% |
-| `_world` pond, tap (Koi off in Qt) | GPU | 0.10 | 0.23% |
-| the same four | SwiftShader | 0.11 to 0.39 | 0.2% to 0.9% |
+```sh
+node scripts/shot.mjs '#/harness/scene/_world?world=city&night=1&yaw=10&wind=0.28&amount=0.84&tap=0.5,0.7&w=1260&h=1760' city.png --size 1260x1760 --gpu
+src/render/scenes/_world/worldref.sh '{"preset":"city","night":true,"yaw":10,"wind":0.28,"amount":0.84,"tap":[0.5,0.7],"grid":true}' /tmp/city-qt.png
+```
 
-What is left are edges under MSAA, a few sky stars whose hash lands on the other side of a step,
-and coplanar Diorama faces that flicker in Qt too (the pond island's drums overlap from y -6 to -4).
+| shot | state | renderer | mean error | pixels off by more than 4 |
+|---|---|---|---|---|
+| mesh | day and night, t 0 and 3 | SwiftShader | 0.09 to 0.10 | none (max 1) |
+| `_world` city | night, yaw 10, `tap=0.5,0.7` | GPU | 0.11 | 0.085% |
+| `_world` aurora, Aurora.qml off in Qt | night, yaw -15, `tap=0.4,0.8` | GPU | 0.001 | 0.001% |
+| `_world` garden, Grove off in Qt | t 3, `tap=0.5,0.7` | GPU | 0.06 | 0.058% |
+| `_world` pond, Koi off in Qt | `tap=0.62,0.72` | GPU | 0.18 | 0.234% |
+| the same four | the same | SwiftShader | 0.19 to 0.70 | 0.24% to 0.90% |
+
+The tap squares and their ripples agree. What is left are edges under MSAA, the city tower's thin
+bars, a few sky stars whose hash lands on the other side of a step, and coplanar Diorama faces that
+flicker in Qt too (the pond island's drums overlap from y -6 to -4).
 
 ## Open for the aurora part
 

@@ -1,16 +1,21 @@
-#!/bin/sh
+#!/usr/bin/env bash
 # worldref.sh '<state json>' out.png: the Hub's own World.qml alone at one SceneState, saved at its
-# explicit 1260 x 1760, from a private headless weston with temp HOME and XDG roots (README.md).
-# The picture is a QML reference: keep it outside the repo and the notes. SCENES names another
-# scenes folder (a private copy with a part switched off, say); the default is this tree's Hub.
+# explicit 1260 x 1760 from a private headless weston. weston and qml get only PATH and LANG of this
+# environment, temp HOME and XDG roots and a private XDG_RUNTIME_DIR, so neither reaches the owner's
+# session bus, display or settings (README.md). The picture is a QML reference: keep it outside the
+# repo and the notes. SCENES names another scenes folder (a private copy with a part switched off,
+# say); the default is this tree's Hub. Without a picture saved it exits non-zero.
 [ -n "$1" ] && [ -n "$2" ] || { echo "usage: worldref.sh '<state json>' out.png" >&2; exit 2; }
 here=$(cd "$(dirname "$0")" && pwd)
 scenes=$(realpath -m "${SCENES:-$here/../../../../../../ryoku/hub/quickshell/components/about/scenes}")
 [ -f "$scenes/World.qml" ] || { echo "worldref.sh: no World.qml in $scenes" >&2; exit 2; }
 out=$(realpath -m "$2")
+rm -f "$out"
 d=$(mktemp -d "${TMPDIR:-/var/tmp}/worldref.XXXXXX")
 trap 'kill $weston 2>/dev/null; wait $weston 2>/dev/null; rm -rf "$d"' EXIT
 mkdir -p "$d/run" "$d/home" "$d/cache" "$d/config" "$d/data" "$d/state" && chmod 700 "$d/run"
+box=(env -i PATH="$PATH" LANG="${LANG:-C.UTF-8}" HOME="$d/home" XDG_CACHE_HOME="$d/cache" XDG_CONFIG_HOME="$d/config"
+    XDG_DATA_HOME="$d/data" XDG_STATE_HOME="$d/state" XDG_RUNTIME_DIR="$d/run")
 cat > "$d/ref.qml" <<'QML'
 import QtQuick
 import QtQuick3D
@@ -19,6 +24,8 @@ Window {
     id: win
     readonly property var args: Qt.application.arguments.slice(Qt.application.arguments.indexOf("--") + 1)
     readonly property var s: JSON.parse(args[0])
+    readonly property var presets: ["pond", "city", "garden", "aurora", "cosmos", "mesh", "cloud"]
+    property bool drawn: false
     width: 1260; height: 1760; visible: true; color: "black"
     Item {
         id: frame
@@ -61,20 +68,15 @@ Window {
             }
         }
         Loader {
+            id: world
             anchors.fill: parent
             source: win.args[2] + "/World.qml"
             readonly property var stateData: host
-            // tap: [x, y] of the view through World's own hitGround, the ripple at full;
-            // grid: the _world debug scene's bars and square
+            // grid: the _world debug scene's bars, and its square on the tapped ground
             onLoaded: {
-                const y = host.preset === "aurora" ? -36 : 1;
-                if (win.s.tap) {
-                    host.touch = Qt.point(win.s.tap[0], win.s.tap[1]);
-                    host.ground = item.hitGround(win.s.tap[0] * 1260, win.s.tap[1] * 1760);
-                    host.ripple = 1;
-                }
                 if (!win.s.grid)
                     return;
+                const y = host.preset === "aurora" ? -36 : 1;
                 const bars = [];
                 for (let i = -10; i <= 10; i++) {
                     bars.push([i * 50, y + .8, 0, 1.2, 1.6, 1000, i ? "#8d86c9" : "#4f8cff", 0, 0, 0]);
@@ -83,21 +85,45 @@ Window {
                 Qt.createComponent(win.args[2] + "/Batch.qml").createObject(item.scene, { elements: bars, lit: false });
                 const square = Qt.createQmlObject('import QtQuick3D; Model { source: "#Cube"; scale: Qt.vector3d(.12,.02,.12);'
                     + ' materials: DefaultMaterial { lighting: DefaultMaterial.NoLighting; diffuseColor: "#ffd34f" } }', item.scene);
-                square.position = Qt.vector3d(host.ground.x, y + 2, host.ground.y);
+                square.position = Qt.binding(() => Qt.vector3d(host.ground.x, y + 2, host.ground.y));
             }
         }
     }
+    function quit(code, why) {
+        console.error("worldref: " + why);
+        Qt.exit(code);
+    }
+    // mapTo3DScene answers (0, 0, 0) until Qt has drawn the camera once, so a tap waits for the
+    // first frame: [x, y] of the view through World's own hitGround, the ripple at full, the ground
+    // logged. The picture comes once the tapped world has settled.
+    onFrameSwapped: {
+        if (drawn)
+            return;
+        drawn = true;
+        if (!s || presets.indexOf(s.preset) < 0)
+            return quit(2, "the preset is one of " + presets.join(", "));
+        if (world.status !== Loader.Ready)
+            return quit(1, "World.qml did not load");
+        if (s.tap) {
+            host.touch = Qt.point(s.tap[0], s.tap[1]);
+            host.ground = world.item.hitGround(s.tap[0] * 1260, s.tap[1] * 1760);
+            host.ripple = 1;
+            console.log("worldref ground", host.ground.x, host.ground.y);
+        }
+        settle.start();
+    }
     Timer {
-        interval: 1200; running: true
-        onTriggered: frame.grabToImage(r => { r.saveToFile(win.args[1]); Qt.quit(); }, Qt.size(1260, 1760))
+        id: settle
+        interval: 1200
+        onTriggered: frame.grabToImage(r => r.saveToFile(win.args[1]) ? Qt.exit(0) : win.quit(1, "no picture at " + win.args[1]),
+            Qt.size(1260, 1760))
     }
 }
 QML
-XDG_RUNTIME_DIR=$d/run weston --backend=headless --renderer=gl --width=1300 --height=1800 \
+"${box[@]}" weston --backend=headless --renderer=gl --width=1300 --height=1800 \
     --socket=wl-ref --idle-time=0 >"$d/weston.log" 2>&1 &
 weston=$!
 i=0
 while [ ! -S "$d/run/wl-ref" ] && [ $i -lt 50 ]; do sleep 0.1; i=$((i + 1)); done
-HOME=$d/home XDG_CACHE_HOME=$d/cache XDG_CONFIG_HOME=$d/config XDG_DATA_HOME=$d/data XDG_STATE_HOME=$d/state \
-XDG_RUNTIME_DIR=$d/run WAYLAND_DISPLAY=wl-ref QT_QPA_PLATFORM=wayland QT_SCALE_FACTOR=1 QT_FORCE_STDERR_LOGGING=1 \
+"${box[@]}" WAYLAND_DISPLAY=wl-ref QT_QPA_PLATFORM=wayland QT_SCALE_FACTOR=1 QT_FORCE_STDERR_LOGGING=1 \
     timeout 60 /usr/lib/qt6/bin/qml "$d/ref.qml" -- "$1" "$out" "file://$scenes"
