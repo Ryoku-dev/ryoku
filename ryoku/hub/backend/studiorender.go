@@ -30,6 +30,7 @@ type studioRenderJob struct {
 	Plane   string  `json:"plane,omitempty"`
 	At      float64 `json:"at"`
 	Frames  string  `json:"frames,omitempty"`
+	Base    string  `json:"base,omitempty"`
 	Answer  string  `json:"answer"`
 }
 
@@ -71,25 +72,27 @@ func studioDisplay() (string, error) {
 }
 
 func studioRender(job studioRenderJob, base string, answer any) error {
+	dir := ""
 	if base != "" {
-		dir, err := studioDir(job.Project)
-		if err != nil {
+		var err error
+		if dir, err = studioDir(job.Project); err != nil {
 			return err
 		}
 		lock, err := studioLock(dir)
 		if err != nil {
 			return err
 		}
-		// The renderer opens the project again in a child process.
-		// Hold this revision until the child has finished reading it.
-		defer lock.Close()
 		disk, err := studioMD5(dir)
+		lock.Close()
 		if err != nil {
 			return err
 		}
 		if disk != base {
 			return studioConflict{"changed", disk}
 		}
+		// The child refuses a revision it loads with another md5, so
+		// saves never wait minutes for a draw to finish.
+		job.Base = base
 	}
 	p, dir, err := studioLoad(job.Project)
 	if err != nil {
@@ -108,7 +111,15 @@ func studioRender(job studioRenderJob, base string, answer any) error {
 	}
 	ctx, cancel := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer cancel()
-	return runRendererContext(ctx, job, answer, 6*time.Minute)
+	err = runRendererContext(ctx, job, answer, 6*time.Minute)
+	if err != nil && job.Base != "" && err.Error() == "changed" {
+		disk, readErr := studioMD5(dir)
+		if readErr != nil {
+			return readErr
+		}
+		return studioConflict{"changed", disk}
+	}
+	return err
 }
 
 func runRenderer(job studioRenderJob, answer any, timeout time.Duration) error {

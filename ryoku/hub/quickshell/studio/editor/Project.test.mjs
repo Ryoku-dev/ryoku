@@ -6,6 +6,7 @@ import vm from "node:vm";
 const source = readFileSync(new URL("Project.qml", import.meta.url), "utf8");
 const baker = readFileSync(new URL("Baker.qml", import.meta.url), "utf8");
 const notice = readFileSync(new URL("../panels/CanvasNotice.qml", import.meta.url), "utf8");
+const renderBody = readFileSync(new URL("../RenderBody.qml", import.meta.url), "utf8");
 
 function methods(file, root, names, Changes = {}) {
     const context = vm.createContext({ root, Changes, Qt: { md5: s => "sum:" + s },
@@ -24,7 +25,7 @@ function project() {
         diskSum: "base", outsideSum: "", jobs: 0, dirty: false, conflict: false, saving: false, videoRequest: 0,
         flushWaiters: [], undoStack: [], selected: [], error: "", layersChanged() {}, saved() {},
         autosave: { stop() { this.running = false; }, restart() { this.running = true; } },
-        watcher: { reload() {} },
+        watcher: { watchChanges: true, reload() {} },
         writer: { createObject(parent, options) {
             root.request = options;
             return { destroy() {}, finished: { connect(cb) { root.finish = cb; } } };
@@ -125,5 +126,25 @@ test("importing a picture leaves the base alone and a local QML import only adva
         p.importFile(file);
         assert.equal(p.data.layers.length, 1);
         assert.equal(p.diskSum, expected);
+    }
+});
+
+test("a checked render draws only the revision Go checked", () => {
+    const p = project();
+    p.watcher.watchChanges = false;
+    p.takeOutside(theirs);
+    assert.equal(p.data.name, "Mine");
+    assert.equal(p.diskSum, "base");
+    const open = renderBody.match(/^        function open\(\) \{[^]*?^        }/m)[0];
+    for (const [base, loaded, expected] of [["checked", "checked", "drew"], ["checked", "newer", "changed"], [undefined, "any", "drew"]]) {
+        const said = [];
+        const context = vm.createContext({
+            root: { job: { project: "0123456789ab", base }, fail: why => said.push(why) },
+            library: { error: "" },
+            project: { diskSum: loaded, error: "", load(id, done) { done(true); } },
+            drawing: { draw: () => said.push("drew") }
+        });
+        vm.runInContext(open + "; open();", context);
+        assert.deepEqual(said, [expected]);
     }
 });

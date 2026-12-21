@@ -146,6 +146,74 @@ cat > "$HOME/clipboard"
 	}
 }
 
+// A checked render no longer holds the project while it draws: saves land at
+// once, and the renderer refuses the revision it loads when it moved on.
+func TestStudioRenderBaseLetsSavesThrough(t *testing.T) {
+	home := studioCLIHome(t)
+	id, dir := studioTestCreate(t, "Render")
+	t.Setenv("WAYLAND_DISPLAY", "wayland-test")
+	t.Setenv("PATH", home+":"+os.Getenv("PATH"))
+	// RenderBody.qml compares the md5 it loaded with the job's base.
+	if err := os.WriteFile(filepath.Join(home, "qs"), []byte(`#!/bin/sh
+field() { printf '%s' "$RYOKU_STUDIO_JOB" | sed -n 's/.*"'"$1"'":"\([^"]*\)".*/\1/p'; }
+field base > "$HOME/base"
+touch "$HOME/started"
+while [ ! -e "$HOME/go" ]; do sleep 0.02; done
+set -- $(md5sum "$XDG_DATA_HOME/ryoku/card-studio/projects/$(field project)/project.json")
+if [ "$1" = "$(cat "$HOME/base")" ]; then printf '{}'; else printf '{"error":"changed"}'; fi > "$(field answer)"
+`), 0700); err != nil {
+		t.Fatal(err)
+	}
+	base, _ := studioMD5(dir)
+	out := filepath.Join(home, "out.png")
+	done := make(chan error, 1)
+	go func() {
+		_, err := studioCommand([]string{"render", id, out, "--base", base}, nil)
+		done <- err
+	}()
+	waitFile := func(name string) {
+		t.Helper()
+		for deadline := time.Now().Add(5 * time.Second); !studioRegular(filepath.Join(home, name)); time.Sleep(10 * time.Millisecond) {
+			if time.Now().After(deadline) {
+				t.Fatalf("%s never appeared", name)
+			}
+		}
+	}
+	waitFile("started")
+	draft := studioNewProject("Saved while drawing")
+	raw, _ := json.Marshal(draft)
+	saved := make(chan any, 1)
+	go func() {
+		v, err := studioCommand([]string{"save", id, "--base", base}, strings.NewReader(string(raw)))
+		if err != nil {
+			v = err
+		}
+		saved <- v
+	}()
+	var answer any
+	select {
+	case answer = <-saved:
+	case <-time.After(2 * time.Second):
+	}
+	if err := os.WriteFile(filepath.Join(home, "go"), nil, 0600); err != nil {
+		t.Fatal(err)
+	}
+	if answer == nil {
+		t.Fatal("a save waited for the render to finish")
+	}
+	sum, _ := studioMD5(dir)
+	if got, ok := answer.(map[string]any); !ok || got["md5"] != sum {
+		t.Fatalf("save during a render: %v", answer)
+	}
+	if got, _ := os.ReadFile(filepath.Join(home, "base")); strings.TrimSpace(string(got)) != base {
+		t.Fatalf("renderer got base %q, want %q", got, base)
+	}
+	err := <-done
+	if conflict, ok := err.(studioConflict); !ok || conflict.code != "changed" || conflict.md5 != sum || studioRegular(out) {
+		t.Fatalf("render of a revision saved after its check: %v", err)
+	}
+}
+
 func TestStudioRenderTermination(t *testing.T) {
 	if ready := os.Getenv("TEST_STUDIO_PIDS"); ready != "" {
 		home := studioCLIHome(t)

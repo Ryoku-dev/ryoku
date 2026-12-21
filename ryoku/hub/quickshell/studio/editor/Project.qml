@@ -98,7 +98,7 @@ QtObject {
     }
     function takeOutside(written) {
         var sum = Qt.md5(written);
-        if (!root.data || sum === root.diskSum)
+        if (!root.data || sum === root.diskSum || !root.watcher.watchChanges)
             return;
         if (root.dirty || root.saving || root.jobs > 0 || root.conflict) {
             root.outsideSum = sum;

@@ -158,7 +158,10 @@ Scope {
                 root.fail(library.error);
                 return;
             }
-            project.load(root.job.project, ok => ok ? drawing.draw() : root.fail(project.error));
+            // Saves may land while this draws, so a checked render refuses
+            // any revision other than the one studiorender.go checked.
+            project.load(root.job.project, ok => !ok ? root.fail(project.error)
+                : root.job.base && project.diskSum !== root.job.base ? root.fail("changed") : drawing.draw());
         }
         function draw() {
             var loop = project.data.loop;
