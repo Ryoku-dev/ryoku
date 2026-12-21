@@ -2,6 +2,12 @@
 // Each registers its opener here; until one has, its button is off. The video dialog's
 // finish() is the shell's (G12, G30), not this bar's. Each shows as a modal dialog
 // (aria-modal), which is what stops Design's Undo, Redo and clipboard keys meanwhile.
+import { openDesigns } from "../flows/designs.tsx";
+import { openMusic } from "../flows/music/index.tsx";
+import { openShare } from "../flows/share.tsx";
+import { openVideo, videoOpen } from "../flows/video/index.tsx";
+import { store } from "../store/index.ts";
+
 export interface Slots {
   designs?(): void;
   music?(): void;
@@ -9,4 +15,10 @@ export interface Slots {
   share?(): void;
   videoOpen?(): boolean; // while the Video dialog shows, Undo, Redo and the clipboard do nothing (G27)
 }
-export const slots: Slots = {};
+export const slots: Slots = {
+  designs: openDesigns,
+  music: () => openMusic(store),
+  video: () => openVideo(store),
+  share: () => openShare(store),
+  videoOpen,
+};

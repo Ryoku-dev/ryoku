@@ -1,37 +1,117 @@
-import { PlusCircleIcon } from "@phosphor-icons/react";
+// StudioCreate.qml, StudioPreview.qml and TemplateTile.qml at 3dd4b8264. Browsing only reads
+// the shipped examples; only a separate Create press makes a design.
+import { ArrowCounterClockwiseIcon, PauseIcon, PlayIcon, PlusCircleIcon } from "@phosphor-icons/react";
 import { useEffect, useState } from "react";
-import * as core from "../../shared/api/core.ts";
-import type { ProjectEntry } from "../../shared/project.ts";
-import { Placeholder } from "../../shell/placeholder.tsx";
+import { IconButton, Segmented } from "../../editor/controls.tsx";
+import { choose, templates, type Template } from "../../shared/api/flows.ts";
+import { tr } from "../../shared/i18n.ts";
+import type { Project } from "../../shared/project.ts";
+import { useLook } from "../../shell/look.ts";
 import { navigate } from "../../shell/router.ts";
-import { toast } from "../../shell/toasts.tsx";
-import { store } from "../../store/index.ts";
-import { Button } from "../../ui/button";
+import { useStore } from "../../store/index.ts";
+import { Button } from "../../ui/button.tsx";
+import { createRenderContext } from "../../render/core/context.ts";
+import { loadTemplate } from "../../render/core/harness.ts";
+import { CardCanvas } from "../../render/core/canvas.tsx";
+import { makeDesign, startDesign } from "../../flows/design-project.ts";
+import { openDesigns } from "../../flows/designs.tsx";
+import { TemplateTile } from "../../flows/templates.tsx";
 import type { Section } from "../registry.ts";
 import { tr } from "../../shared/i18n.ts";
 
-const fail = (error: Error) => toast(error.message, { error: true });
+const collections = {
+  playable: ["dragon", "tidepool", "pond", "garden", "ascii", "press", "mesh", "aurora", "cosmos", "city"],
+  loops: ["fox", "morph", "puppet", "neon", "orbit", "frost", "oni"],
+  classic: ["plain", "paper", "crest", "root", "oni", "frost", "neon", "orbit"],
+};
+type Category = keyof typeof collections;
 
-// ponytail: the designs list proves the IPC path; templates and pictures arrive with WP7
+function hint(id: string, category: Category) {
+  const hints: Record<string, string> = {
+    dragon: tr("Drag sideways to circle the dragon in 3D. Drag vertically to look down from above or return to its side. Watch it breathe and glance around on its own."),
+    tidepool: tr("Drag the current through a school of jellyfish. Tap to send a pulse of light."),
+    garden: tr("Tug the branches. Add your Aseprite frames and tune the wind and falling leaves."),
+    pond: tr("Orbit the lantern bridge, zoom into the shrine or tap the water to make ripples."),
+    ascii: tr("Turn the city through a moving field of characters. Adjust the type and contrast."),
+    press: tr("Explore the pond through an ink screen. Change the grain or switch to dithering."),
+    mesh: tr("Drag the colour stops to steer a looping gradient."),
+    aurora: tr("Pan across the northern lights and tap the lake for a reflection."),
+    city: tr("Orbit a neon street and change the weather, light and lens."),
+    cosmos: tr("Drift through the stars. Change the camera and the density of the sky."),
+    fox: tr("Watch a sleeping fox breathe. Open Layers to move its ears, tail and hanging stars."),
+    morph: tr("Animate one silhouette into another. Change the two paths or add your own SVG."),
+    puppet: tr("A garden of moving cutouts. Change the bones, wind and timing of each layer."),
+  };
+  return hints[id] ?? (category === "loops" ? tr("Edit the layers and their timing, then save the loop as a GIF.")
+    : tr("Keep your machine stats and team badge. Change the artwork, colours and foil."));
+}
+
 function Create() {
-  const [list, setList] = useState<ProjectEntry[] | null>(null);
-  const refresh = () => core.projects().then(setList, error => { setList([]); fail(error); });
-  useEffect(() => { void refresh(); }, []);
-  const open = (id: string) => store.open(id).then(() => navigate("design"), fail);
-  return <Placeholder title="Create" about="Start a design. Templates and pictures arrive with the flows package.">
-    <div className="placeholder-row">
-      <Button onClick={() => core.create().then(({ id }) => { void refresh(); return open(id); }, fail)}>New design</Button>
+  const [list, setList] = useState<Template[]>([]);
+  const [category, setCategory] = useState<Category>("playable");
+  const [picked, setPicked] = useState("");
+  const [sample, setSample] = useState<{ id: string; project: Project }>();
+  const [playing, setPlaying] = useState(true);
+  const [turn, setTurn] = useState(false);
+  const [replay, setReplay] = useState(0);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  const look = useLook(), reduced = !!look?.reduceMotion;
+  const readOnly = useStore(s => s.readOnly);
+  const options = collections[category].flatMap(id => list.filter(template => template.id === id));
+  const selected = options.find(template => template.id === picked) ?? options[0];
+  const id = selected?.id ?? "";
+  const project = sample?.id === id ? sample.project : null;
+  useEffect(() => { void templates().then(setList, error => setError(error.message)); }, []);
+  useEffect(() => {
+    if (!id) return;
+    let live = true;
+    setPlaying(category !== "classic");
+    setTurn(false);
+    void loadTemplate(createRenderContext(), id).then(project => { if (live) setSample({ id, project }); }, error => { if (live) setError(error.message); });
+    return () => { live = false; };
+  }, [category, id]);
+  async function act(run: () => Promise<void>) {
+    if (busy) return;
+    setBusy(true); setError("");
+    try { await run(); } catch (error) { setError((error as Error).message); } finally { setBusy(false); }
+  }
+  return <section className="flow-place flow-create" aria-label={tr("Create")}>
+    <div className="flow-create-stage">
+      {project && <CardCanvas key={`${category}:${id}:${replay}`} className="flow-sample-card" source={{ kind: "design", projectId: "", project }}
+        playing={playing && !reduced && !turn} interactive={playing && !reduced && !turn} turn={turn ? 1 : 0} />}
+      {project && <div className="flow-actions">
+        {category !== "classic" && !reduced && <>
+          <IconButton label={playing ? tr("Pause") : tr("Play")} icon={playing ? PauseIcon : PlayIcon} disabled={busy || turn} onClick={() => setPlaying(!playing)} />
+          <IconButton label={tr("Replay")} icon={ArrowCounterClockwiseIcon} disabled={busy} onClick={() => { setReplay(replay + 1); setPlaying(true); setTurn(false); }} />
+        </>}
+        {project.card.sticker?.enabled && <Button variant="outline" size="compact" disabled={busy} onClick={() => setTurn(!turn)}>{turn ? tr("Front") : tr("Back")}</Button>}
+      </div>}
     </div>
-    <ul className="design-list" aria-busy={list === null} aria-label="Designs">
-      {list?.map(design => <li key={design.id}>
-        <button type="button" className="design-row" onClick={() => void open(design.id)}>
-          {design.thumb ? <img src={`studio://project/${design.id}/thumb.png`} alt="" /> : <span className="design-thumb" />}
-          <span className="design-name">{design.name || "Untitled"}</span>
-          <time>{new Date(design.updated * 1000).toLocaleString()}</time>
-        </button>
-      </li>)}
-    </ul>
-  </Placeholder>;
+    <div className="flow-create-list">
+      <div className="flow-actions">
+        <Button variant="outline" size="compact" disabled={busy || !!readOnly} onClick={() => void act(async () => {
+          const picture = await choose("artwork", tr("Start with a picture or GIF"));
+          if (picture) await makeDesign({ picture });
+        })}>{tr("Picture or GIF")}</Button>
+        <Button variant="ghost-muted" size="compact" disabled={busy} onClick={() => void act(async () => { await startDesign(); navigate("design"); openDesigns(); })}>{tr("My designs")}</Button>
+        <Button variant="ghost-muted" size="compact" disabled={busy} onClick={() => navigate("import")}>{tr("Import")}</Button>
+      </div>
+      <div inert={busy}><Segmented<Category> label={tr("Design examples")} value={category} options={[["playable", tr("Playable")], ["loops", tr("GIF loops")], ["classic", tr("Classic")]]}
+        onChange={next => { setCategory(next); setPicked(""); }} /></div>
+      <div key={category} className="flow-template-scroll" aria-busy={busy}><div className="flow-template-grid">
+        {options.map(template => <TemplateTile key={template.id} template={template} picked={id === template.id} disabled={busy} choose={() => setPicked(template.id)} />)}
+      </div></div>
+      <div className="flow-selection">
+        <h2>{selected ? tr(selected.name) : tr("Choose a design")}</h2>
+        <p role={error || readOnly ? "alert" : undefined}>{error || readOnly || (id ? hint(id, category) : tr("You can also start with a picture or a blank canvas."))}</p>
+        <div className="flow-actions">
+          <Button size="compact" disabled={busy || !project || !!readOnly} onClick={() => void act(() => makeDesign({ template: selected, playing: category !== "classic" && !reduced }))}>{tr("Create design")}</Button>
+          <Button size="compact" variant="ghost-muted" disabled={busy || !!readOnly} onClick={() => void act(() => makeDesign())}>{tr("Blank canvas")}</Button>
+        </div>
+      </div>
+    </div>
+  </section>;
 }
 
 export default { id: "create", aliases: [], get title() { return tr("Create"); }, icon: PlusCircleIcon, order: 0, Component: Create } satisfies Section;
