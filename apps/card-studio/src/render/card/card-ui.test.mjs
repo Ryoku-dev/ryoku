@@ -435,7 +435,7 @@ async function exercise(api, entry, extra) {
     finally { CanvasRenderingContext2D.prototype.fillText = fill; fresh.dispose(); }
     return seen;
   }
-  api.setWords({ dir: "ltr", words: { "Ryoku machine": "RM", "Figure by %1": "Fig %1", "%1 pts": "%1 P", "Ryoku": "Ж", "%1h %2m": "Ж",
+  api.setWords({ lang: "en", dir: "ltr", words: { "Ryoku machine": "RM", "Figure by %1": "Fig %1", "%1 pts": "%1 P", "Ryoku": "Ж", "%1h %2m": "Ж",
     "Hz": "Ж", "GB": "Ж", "%1 GB": "Ж", "TESTER": "Ж", "RYOKU": "Ж", "No. %1    %2": "Ж", "%1T · %2 GB · %3 Hz": "Ж", "%1  ·  %2": "Ж" } });
   const facts = { user: "Mira", upSeconds: 3725, gloss: true, threads: 8, ramGb: 16, refresh: 60, ram: "8 / 16 GiB", cpu: "Sample CPU",
     resolution: "1920x1080", packages: "100", kernel: "6.1.0", width: 1920, displays: [], gpu: "Sample GPU", gpu2: "", strongestGpu: "Sample GPU", graphicsClass: 1 };
@@ -570,7 +570,7 @@ async function exercise(api, entry, extra) {
     await new Promise(requestAnimationFrame);
   }
   both.dispose();
-  api.setWords({ dir: "ltr", words: {} });
+  api.setWords({ lang: "en", dir: "ltr", words: {} });
   page.dispose();
   window.wearAgain = async () => {
     const again = await wear(extra.worn[1]);

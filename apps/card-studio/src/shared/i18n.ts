@@ -27,7 +27,8 @@ export function useWords(): number {
 }
 
 // The page's own lang and dir follow too, so popups outside the shell's root mirror as well.
-function setWords(next: Words): void {
+// Pages with no main behind them (the card's proof page) set their words here too.
+export function setWords(next: Words): void {
   [words, dir, version] = [next.words, next.dir, version + 1];
   document.documentElement.lang = next.lang.replace("_", "-");
   document.documentElement.dir = next.dir;
