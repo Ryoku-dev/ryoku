@@ -123,6 +123,15 @@ hl.layer_rule({
   match   = { namespace = "^ryoku-frame$" },
   no_anim = true,
 })
+-- Oni Helper draws its pill, composer and answer in one full-output layer, and
+-- it places each surface at the selection in QML. The default popin would scale
+-- and slide that whole output on top of that motion, so the bubble reads as
+-- jumping; the probe layer is the pointer sample the helper pairs with it.
+hl.layer_rule({
+  name    = "oni-helper-noanim",
+  match   = { namespace = "^(ryoku-oni-helper|oni-pointer-probe)$" },
+  no_anim = true,
+})
 -- ignore_alpha keeps the frost inside the card: the launcher's surface reserves
 -- margin for its shadow and a gap between the search row and the list, and
 -- without this the compositor blurs that whole transparent rectangle, which
