@@ -12,6 +12,8 @@ import { GPU, hubDir, sandbox, SWIFTSHADER } from "../scripts/sandbox.mjs";
 const app = join(import.meta.dirname, "..");
 const WRAPPER = ["scripts/sandbox.mjs", "scripts/sandbox.d.mts"];
 const SELF = "test/sandbox.test.ts"; // names what it looks for
+// the one tool in src/ that starts processes: it runs only the sandbox's own scripts (checked below)
+const PARITY = "src/render/fx/parity/parity.mjs";
 const IMPORT = /\bfrom\s+"(\.[^"]+)"|\bimport\(\s*"(\.[^"]+)"/g;
 
 // the electron/ modules a file loads, directly or through each other
@@ -35,17 +37,24 @@ test("scripts and tests start Electron and ryoku-hub only through the sandbox", 
   // npm test also runs the tests kept beside the code in src/
   const files = ["scripts", "test"].flatMap(dir => readdirSync(join(app, dir), { recursive: true, withFileTypes: true })
     .filter(entry => entry.isFile()).map(entry => relative(app, join(entry.parentPath, entry.name))))
-    .concat(globSync("src/**/*.test.*", { cwd: app }));
+    .concat(globSync("src/**/*.test.*", { cwd: app }), globSync("src/**/*.{mjs,mts,ts,tsx,js,sh}", { cwd: app }).filter(file => !/\.test\./.test(file)));
   assert.ok(files.includes("test/hub.test.mts") && files.includes("scripts/shot.mjs") && files.includes("src/render/core/core.test.ts"));
   const found: string[] = [];
   for (const file of files) {
     if (WRAPPER.includes(file) || file === SELF) continue;
+    if (file === PARITY) { // spawnSync is allowed only for the shot, the box and the compare script
+      const text = readFileSync(join(app, file), "utf8");
+      const runs = [...text.matchAll(/\brun\(\s*"[^"]*",\s*([^,]+),\s*\[\s*([^,\]]+)/g)].map(([, command, first]) => `${command.trim()} ${first.trim()}`);
+      for (const one of runs) if (!/^("node" "scripts\/(shot|sandbox)\.mjs"|python\[0\] \.\.\.python\.slice\(1\))$/.test(one)) found.push(`${file} runs ${one} outside the sandbox`);
+      assert.ok(runs.length === 3 && (text.match(/spawnSync\(/g) ?? []).length === 1, "parity.mjs starts something this scan does not know");
+      continue;
+    }
     const text = readFileSync(join(app, file), "utf8");
     if (/child_process/.test(text)) found.push(`${file} starts processes itself`);
     if ((/\.(sh|bash)$/.test(file) || text.startsWith("#!")) && /\b(electron|ryoku-hub)\b/.test(text) && !text.includes("sandbox.mjs")) {
       found.push(`${file} runs electron or ryoku-hub outside the sandbox`);
     }
-    for (const module of reaches(join(app, file))) {
+    for (const module of /\.test\./.test(file) || !file.startsWith("src/") ? reaches(join(app, file)) : []) { // shipped src/ code may load hub.mts
       if (runsHub(module) && !fakesHub(text)) found.push(`${file} loads ${relative(app, module)}, which runs ryoku-hub, with no fake first on PATH`);
     }
   }
