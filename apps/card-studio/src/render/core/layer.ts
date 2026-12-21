@@ -11,7 +11,7 @@ import type { Layer, Project } from "../../shared/project.ts";
 import { layerPose, type Pose } from "../../shared/studio/pose.ts";
 import { target } from "./context.ts";
 import { blur, type Box, mesh, pass, pieceMaterial, type UvBox, uvBox } from "./effect.ts";
-import { cssFont, drawCurved, drawPath, drawText, fontReady, morphMatch, picture, texels, typeface, vector } from "./raster.ts";
+import { drawCurved, drawPath, drawText, fontReady, morphMatch, picture, texels, typeface, vector } from "./raster.ts";
 import type { RenderContext } from "./types.ts";
 
 interface Raster { key: string; canvas: HTMLCanvasElement; texture: THREE.CanvasTexture; rect: Box }
@@ -82,7 +82,11 @@ function body(f: Frame, layer: Layer, motion: Motion.Offset, pose: Pose, pad: nu
   const size = `${tw}x${th}`;
   const landed = f.ctx.invalidate;
   const draw = (key: string, paint: (c: CanvasRenderingContext2D) => void) => raster(kept.body, key, w, h, pad, tw, th, paint);
-  const picturePaint = (source: CanvasImageSource, smooth: boolean) => (c: CanvasRenderingContext2D) => {
+  const picturePaint = (source: CanvasImageSource, smooth: boolean, background: string | null = null) => (c: CanvasRenderingContext2D) => {
+    if (background) {
+      c.fillStyle = background;
+      c.fillRect(0, 0, w, h);
+    }
     c.imageSmoothingEnabled = smooth;
     c.imageSmoothingQuality = "high";
     c.drawImage(source, 0, 0, w, h);
@@ -111,12 +115,12 @@ function body(f: Frame, layer: Layer, motion: Motion.Offset, pose: Pose, pad: nu
         f.waiting = true;
         return kept.body ?? null;
       }
-      return draw(`picture ${url} ${index} ${size} ${layer.pixelPerfect === true}`, picturePaint(frame, layer.pixelPerfect !== true));
+      return draw(`picture ${url} ${index} ${size} ${layer.pixelPerfect === true}`, picturePaint(frame, layer.pixelPerfect !== true, pic.value.background));
     }
     case "text": {
       if (!layer.text) return null;
       const face = typeface(layer, f.ctx.style);
-      if (!fontReady(cssFont(face), landed)) {
+      if (!fontReady(face, landed)) {
         f.waiting = true;
         return null;
       }

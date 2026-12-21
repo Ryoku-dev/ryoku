@@ -62,6 +62,24 @@ export interface Picture {
   frames: number;
   /** The frame, or null while it decodes (then `landed` runs). */
   frame(index: number): ImageBitmap | null;
+  /** What Qt paints under every frame, or null for clear. */
+  background: string | null;
+}
+
+// Qt's WebP reader starts an animation on the file's background colour when the file says it has
+// no alpha (qwebphandler.cpp, ensureScanned), and img2webp writes white there; browsers start clear
+export function webpBackground(bytes: Uint8Array): string | null {
+  const tag = (at: number) => String.fromCharCode(...bytes.subarray(at, at + 4));
+  if (tag(0) !== "RIFF" || tag(8) !== "WEBP" || tag(12) !== "VP8X" || (bytes[20] & 0x12) !== 0x02) return null;
+  for (let at = 12; at + 8 <= bytes.length;) {
+    const size = bytes[at + 4] | bytes[at + 5] << 8 | bytes[at + 6] << 16 | bytes[at + 7] << 24;
+    if (tag(at) === "ANIM") {
+      const [b, g, r, a] = bytes.subarray(at + 8, at + 12);
+      return `rgba(${r}, ${g}, ${b}, ${a / 255})`;
+    }
+    at += 8 + size + (size & 1);
+  }
+  return null;
 }
 const KEEP = 24; // decoded frames kept per animated picture
 async function openPicture(url: string, animated: boolean, landed: () => void): Promise<Picture> {
@@ -70,9 +88,10 @@ async function openPicture(url: string, animated: boolean, landed: () => void): 
   const blob = await response.blob();
   if (!animated || typeof ImageDecoder === "undefined") {
     const still = await createImageBitmap(blob);
-    return { frames: 1, frame: () => still };
+    return { frames: 1, frame: () => still, background: null };
   }
-  const decoder = new ImageDecoder({ data: await blob.arrayBuffer(), type: blob.type });
+  const bytes = new Uint8Array(await blob.arrayBuffer());
+  const decoder = new ImageDecoder({ data: bytes, type: blob.type });
   await decoder.tracks.ready;
   const frames = Math.max(1, decoder.tracks.selectedTrack?.frameCount ?? 1);
   const kept = new Map<number, ImageBitmap>();
@@ -101,6 +120,7 @@ async function openPicture(url: string, animated: boolean, landed: () => void): 
   first.image.close();
   return {
     frames,
+    background: webpBackground(bytes),
     frame(index) {
       const bitmap = kept.get(index);
       decode((index + 1) % frames); // the next one is usually wanted next
@@ -118,10 +138,10 @@ async function openPicture(url: string, animated: boolean, landed: () => void): 
 export const picture = (url: string, animated: boolean, landed: () => void) =>
   load(`picture ${animated} ${url}`, () => openPicture(url, animated, landed), landed);
 
-/** document.fonts has the face for `font` (a CSS font without its size), or will call `landed`. */
-export function fontReady(font: string, landed: () => void): boolean {
-  const entry = load(`font ${font}`, () => document.fonts.load(`${font} 100px`), landed);
-  return entry.state !== "loading";
+/** document.fonts has `face`, or will call `landed` when it does (or finds it has none). */
+export function fontReady(face: Typeface, landed: () => void): boolean {
+  const font = cssFont(face, 100);
+  return load(`font ${font}`, () => document.fonts.load(font), landed).state !== "loading";
 }
 
 // ---- text ----
@@ -139,8 +159,8 @@ export function typeface(layer: Pick<Layer, "font" | "family" | "weight" | "ital
     italic: layer.italic === true,
   };
 }
-export const cssFont = (face: Typeface): string => `${face.italic ? "italic " : ""}${face.weight} 1px "${face.family.replace(/["\\]/g, "")}"`;
-const sized = (face: Typeface, size: number) => cssFont(face).replace(" 1px ", ` ${size}px `);
+export const cssFont = (face: Typeface, size: number): string =>
+  `${face.italic ? "italic " : ""}${face.weight} ${size}px "${face.family.replace(/["\\]/g, "")}"`;
 
 export interface Metrics {
   width(text: string, size: number, spacing: number): number; // advance, letter spacing after every letter
@@ -188,7 +208,7 @@ export function canvasMetrics(face: Typeface): Metrics {
   measurer ??= document.createElement("canvas").getContext("2d")!;
   const m = measurer;
   const set = (size: number, spacing: number) => {
-    m.font = sized(face, size);
+    m.font = cssFont(face, size);
     m.letterSpacing = `${spacing}px`;
   };
   return {
@@ -212,7 +232,7 @@ export function drawText(c: CanvasRenderingContext2D, layer: Layer, face: Typefa
   if (!layer.text) return;
   const metrics = canvasMetrics(face);
   const fit = fitText(layer.text, layer.align, layer.spacing, w, h, metrics);
-  c.font = sized(face, fit.size);
+  c.font = cssFont(face, fit.size);
   c.letterSpacing = `${fit.spacing}px`;
   c.fillStyle = layer.color;
   c.textBaseline = "alphabetic";
@@ -249,7 +269,7 @@ export function drawCurved(c: CanvasRenderingContext2D, layer: Layer, face: Type
     c.save();
     c.translate(g.x, g.y);
     c.rotate(g.rotation * Math.PI / 180);
-    c.font = sized(face, g.size);
+    c.font = cssFont(face, g.size);
     c.fillText(g.letter, -width / 2, -height / 2 + ascent);
     c.restore();
   }

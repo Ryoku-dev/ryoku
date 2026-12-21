@@ -7,9 +7,9 @@
 import type { CardScene, Layer, PlaneName, Project, Sticker } from "../../shared/project.ts";
 import { capturePng } from "./capture.ts";
 import { blit, framesDrawn, onFrame, redraw } from "./context.ts";
-import anim from "./fixtures/anim.webp";
-import picture from "./fixtures/picture.svg";
-import still from "./fixtures/still.png";
+import anim from "./fixtures/anim.webp?no-inline";
+import picture from "./fixtures/picture.svg?no-inline";
+import still from "./fixtures/still.png?no-inline";
 import { createPlaneRenderer } from "./planes.ts";
 import type { RenderContext } from "./types.ts";
 
@@ -43,14 +43,18 @@ export async function settle(draw: () => void, ready: () => boolean): Promise<vo
 }
 
 declare global {
-  interface Window { __harnessCapture?: string; __harnessProject?: Project }
+  // the project drawn, which a script may also hand over before it loads (_given), and the
+  // names its pictures had among the fixtures
+  interface Window { __harnessCapture?: string; __harnessProject?: Project; __harnessAssets?: Record<string, string> }
 }
 
 export async function harnessPlane(ctx: RenderContext, name: string, query: URLSearchParams): Promise<void> {
   const [template, plane] = name.split("/") as [string, PlaneName];
   if (!PLANES.includes(plane)) throw new Error(`There is no plane ${plane}.`);
   const project = await loadTemplate(ctx, template);
-  const view = template in FIXTURES ? { ...ctx, assetUrl: (_id: string, file: string) => ASSETS[file] ?? "" } : ctx;
+  window.__harnessProject = project;
+  const fixture = (_id: string, file: string) => ASSETS[window.__harnessAssets?.[file] ?? file] ?? "";
+  const view = template in FIXTURES || template === "_given" ? { ...ctx, assetUrl: fixture } : ctx;
   const planes = createPlaneRenderer(view);
   const { width, height } = ctx.renderer.domElement;
   const seconds = Number(query.get("t")) || 0;
@@ -126,7 +130,8 @@ async function drag(ctx: RenderContext, project: Project, frames: number, draw: 
   return { layers: project.layers.length - 1, cpuMs: stats(cpu), gpuMs: timer ? stats(gpu) : "no EXT_disjoint_timer_query_webgl2", framesAtRest: rest };
 }
 
-// ---- synthetic fixtures: a made-up project, never a real profile or design ----
+// ---- synthetic fixtures: a made-up project, never a real profile or design. Their pictures are
+// files of the app (no-inline), since the page may fetch only from itself and studio:// ----
 
 const ASSETS: Record<string, string> = {
   "00000000000000a1.png": still, "00000000000000a2.webp": anim, "00000000000000a3.svg": picture,
@@ -135,7 +140,7 @@ const ASSETS: Record<string, string> = {
 function layer(id: string, part: Partial<Layer>): Layer {
   return {
     id, name: id, plane: "background", kind: "shape", src: "", text: "", font: "", x: 0.5, y: 0.5, w: 0.26, h: 0.15,
-    rotation: 0, skewX: 0, flipX: false, flipY: false, opacity: 1, color: "#ffffff", outline: { width: 0, color: "#000000" },
+    rotation: 0, skewX: 0, flipX: false, flipY: false, opacity: 1, color: "", outline: { width: 0, color: "#000000" },
     mirror: false, visible: true, locked: false, group: "", motion: [], ...part,
   };
 }
@@ -146,7 +151,7 @@ const backdrop = layer("backdrop", { src: "shape/square", x: 0.5, y: 0.5, w: 1, 
 function project(name: string, layers: Layer[]): Project {
   return {
     version: 1, name, loop: 2.4,
-    card: { scene: SCENE, sticker: STICKER, palette: { ink: "#f2efe8", accent: "#ff6b3d", plate: "#14181f", rim: "#2a3140" }, effects: [], words: { tagline: "", epithet: "" }, badge: { title: "", kanji: "", accent: "" } },
+    card: { scene: SCENE, sticker: STICKER, palette: { ink: "#f2efe8", accent: "#ff6b3d", plate: "#14181f", rim: "#2a3140" }, effects: [], words: { tagline: "", epithet: "" }, badge: { title: "", kanji: "", accent: "#ff6b3d" } },
     planes: { background: {}, frame: {}, emblem: {}, art0: { depth: 0, blend: "normal" }, art1: { depth: 0, blend: "normal" }, art2: { depth: 0, blend: "normal" }, art3: { depth: 0, blend: "normal" } },
     layers,
     assets: {
@@ -192,10 +197,10 @@ const FIXTURES: Record<string, () => Project> = {
     { kind: "image" as const, src: "00000000000000a1.png", mask: "shape/star-4-thin" },
     { src: "shape/hexagon", color: "#ffb000", opacity: 0.45 },
     { kind: "icon" as const, src: "tabler/rocket", color: "#7df9ff", flipX: true, flipY: true },
-    { src: "shape/square", color: "#c58cff", skewX: 85, w: 0.12 },
+    { src: "shape/square", color: "#c58cff", skewX: 35, w: 0.12 },
     { src: "shape/bar", color: "#ff5a2e", rotation: 30, pivotX: 0.5, pivotY: 1, motion: [{ preset: "sway" as const, amount: 1, speed: 1, phase: 0 }] },
-    { kind: "icon" as const, src: "tabler/rocket", color: "#f2efe8", rotation: 20, x: 0.42, w: 0.1, mirror: true },
     { kind: "text" as const, text: "Fill", font: "display", color: "#ffd36b", fill: { kind: "linear", color: "#ff3f8e", angle: 90 } },
+    { kind: "icon" as const, src: "tabler/rocket", color: "#f2efe8", rotation: 20, x: 0.42, w: 0.1, mirror: true },
     { src: "shape/circle", color: "#30b860", w: 0.12, h: 0.08, motion: [{ preset: "sway" as const, amount: 1, speed: 1, phase: 0 }] },
   ].map((part, i) => layer(`s${i}`, { ...cell(i), ...part })),
   // a part carried by the swaying circle above it (cell 14)

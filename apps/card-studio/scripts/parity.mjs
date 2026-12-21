@@ -1,11 +1,13 @@
 // The web plane renderer against the QML one (npm run build first):
-//   node scripts/parity.mjs [--only crest,fox] [--at 0,1.25] [--out <dir>]
+//   node scripts/parity.mjs [--only crest,fox] [--at 0,1.25] [--fixtures] [--out <dir>]
 // For every template with layers it makes a project in a sandbox with the worktree's own
 // ryoku-hub, renders each drawn plane at its bake size with `studio render --plane --at`, draws
 // the same project.json with the web renderer (SwiftShader, device pixel ratio 1) and writes
 // per-plane mean and max error, in premultiplied 0..255 levels, plus a difference picture: the
 // QML plane dimmed, with the error four times over in red. Pictures stay in <dir>, outside the
-// repo. With --drag [frames] it instead drags the 64-layer fixture on a mapped window in the
+// repo. --fixtures adds the harness's synthetic _kinds and _styles planes (their raster pictures
+// brought in with `studio import`; Go brings in no SVG and the web draws no QML, so those layers
+// are left out on both sides). With --drag [frames] it instead drags the 64-layer fixture on a mapped window in the
 // sandbox's private weston and prints the frame times and the frames drawn at rest.
 import { mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join, resolve } from "node:path";
@@ -43,7 +45,17 @@ if (!process.versions.electron) {
   const out = resolve(option("--out", "/var/tmp/card-studio-wt/parity-wp2"));
   const times = option("--at", "0,1.25").split(",").map(Number);
   const only = option("--only", "")?.split(",").filter(Boolean) ?? [];
+  const fixtures = args.includes("--fixtures") ? ["_kinds", "_styles"] : [];
   mkdirSync(out, { recursive: true });
+  // the fixtures' projects, as the harness makes them
+  if (fixtures.length) {
+    const box = await sandbox();
+    try {
+      await electronRun(box, { projects: fixtures.map(name => ({ name, file: join(out, `${name}.web.json`) })) });
+    } finally {
+      await box.close();
+    }
+  }
 
   // 1. QML: a project per template, made and rendered by the worktree's ryoku-hub in a private weston
   const qml = await sandbox({ gpu: true });
@@ -52,9 +64,11 @@ if (!process.versions.electron) {
     const templates = join(qml.env.XDG_CONFIG_HOME, "quickshell", "hub", "studio", "templates");
     const names = readdirSync(templates).filter(f => f.endsWith(".json")).map(f => f.slice(0, -5))
       .filter(name => JSON.parse(readFileSync(join(templates, `${name}.json`), "utf8")).layers?.length && (!only.length || only.includes(name))).sort();
-    for (const name of names) {
-      const made = await qml.run("ryoku-hub", ["studio", "create", "--template", name]);
+    for (const name of [...names, ...fixtures]) {
+      const made = await qml.run("ryoku-hub", ["studio", "create", ...(fixtures.includes(name) ? [] : ["--template", name])]);
       const id = JSON.parse(made.stdout.split("\n")[0]).id;
+      let assets = {};
+      if (fixtures.includes(name)) assets = await bringIn(qml, id, join(out, `${name}.web.json`));
       // the project as Go saved it (it clamps what the template leaves loose): both sides draw this
       const project = (await qml.run("ryoku-hub", ["studio", "load", id])).stdout;
       writeFileSync(join(out, `${name}.json`), project);
@@ -66,7 +80,7 @@ if (!process.versions.electron) {
         if (rendered.code !== 0) throw new Error(`studio render ${name} ${plane} ${at}: ${rendered.stdout}${rendered.stderr}`);
         console.error(`qml ${name} ${plane} ${at}: ${Date.now() - started} ms`);
         const { width, height } = decodePng(readFileSync(file));
-        work.push({ name, plane, at, width, height, project: join(out, `${name}.json`), qml: file, web: join(out, `${name}-${plane}-${at}.web.png`) });
+        work.push({ name, plane, at, width, height, assets, project: join(out, `${name}.json`), qml: file, web: join(out, `${name}-${plane}-${at}.web.png`) });
       }
     }
   } finally {
@@ -131,23 +145,48 @@ if (!process.versions.electron) {
       console.log(JSON.stringify({ webgl: gpu, mapped: win.isVisible(), ...info }));
       return app.exit(0);
     }
-    for (const item of job.captures) {
+    for (const item of job.projects ?? []) {
+      win = openWindow({ route: `#/harness/plane/${item.name}/background?w=64&h=64`, hidden: true, width: 320, height: 240 });
+      writeFileSync(item.file, await settle(win, "JSON.stringify(window.__harnessProject)"));
+      win.destroy();
+    }
+    for (const item of job.captures ?? []) {
       win = openWindow({ route: `#/harness/plane/_given/${item.plane}?t=${item.at}&w=${item.width}&h=${item.height}&capture=1`, hidden: true, width: 320, height: 240 });
       const project = readFileSync(item.project, "utf8");
       await new Promise(done => win.webContents.once("did-finish-load", done));
-      await win.webContents.executeJavaScript(`window.__harnessProject = ${project}; 0`);
+      await win.webContents.executeJavaScript(`window.__harnessProject = ${project}; window.__harnessAssets = ${JSON.stringify(item.assets)}; 0`);
       const png = await settle(win, "window.__harnessCapture ?? null");
       if (!png) throw new Error(`no capture for ${item.name} ${item.plane}`);
       writeFileSync(item.web, Buffer.from(png, "base64"));
       console.error(`web ${item.name} ${item.plane} ${item.at}`);
       win.destroy();
     }
-    console.log(JSON.stringify({ captured: job.captures.length }));
+    console.log(JSON.stringify({ captured: job.captures?.length ?? 0 }));
     app.exit(0);
   }).catch(error => {
     console.error(`parity: ${error?.stack ?? error}`);
     app.exit(1);
   });
+}
+
+// A fixture into project `id`: its raster pictures through `studio import`, its layers renamed to
+// what Go named them, its SVG pictures and its QML layer left out. Answers Go's names to the fixtures'.
+async function bringIn(box, id, file) {
+  const project = JSON.parse(readFileSync(file, "utf8"));
+  const names = {};
+  for (const [name, path] of [["00000000000000a1.png", "still.png"], ["00000000000000a2.webp", "anim.webp"]]) {
+    const got = await box.run("ryoku-hub", ["studio", "import", id, fileURLToPath(new URL(`../src/render/core/fixtures/${path}`, import.meta.url))]);
+    const asset = JSON.parse(got.stdout.split("\n")[0]).asset;
+    if (!asset) throw new Error(`studio import ${path}: ${got.stdout}${got.stderr}`);
+    names[name] = asset;
+  }
+  const kept = JSON.parse((await box.run("ryoku-hub", ["studio", "load", id])).stdout).assets;
+  project.layers = project.layers.filter(layer => !/\.svg$/.test(layer.src) && layer.kind !== "qml");
+  for (const layer of project.layers) layer.src = names[layer.src] ?? layer.src;
+  project.assets = kept;
+  const saved = await box.run("ryoku-hub", ["studio", "save", id], { input: JSON.stringify(project) });
+  if (saved.code !== 0 || /"error"/.test(saved.stdout)) throw new Error(`studio save: ${saved.stdout}${saved.stderr}`);
+  return Object.fromEntries(Object.entries(names).map(([fixture, go]) => [go, fixture]));
 }
 
 // ---- PNG in and out: 8-bit RGB or RGBA, not interlaced, which is what both renderers write ----
