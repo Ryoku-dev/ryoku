@@ -12,7 +12,7 @@ the tests read nothing outside the desktop tree. Never edit a Hub file for the a
 | File | Does |
 |---|---|
 | `transform.mjs` | `hubFile(specifier)` and `toModule(source, file)`, shared by the Vite plugin (`ryoku-hub-js` in `vite.config.ts`) and `hook.mjs` |
-| `hook.mjs` | the Node hook `npm test` loads with `--import`, for `@hub/` and the imports between Hub files |
+| `hook.mjs` | the Node hook `npm test` loads with `--import`, for `@hub/`, the imports between Hub files and `@hub/<file>?raw` (the file's text, as Vite gives it) |
 | `<path>.d.ts` | what the app calls in each Hub file; `tsconfig.json` maps `@hub/*` here |
 
 `toModule` drops `.pragma library`, turns `.import "X.js" as Y` into `import * as Y from "./X.js"`,

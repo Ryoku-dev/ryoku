@@ -80,6 +80,13 @@ test("every Hub module the app uses imports through the hook with what its types
   }
 });
 
+// Vite answers `?raw` with the file's text, and Moonfang takes the Hub's shaders that way
+test("the hook answers a Hub file's ?raw import with its text, as Vite does", async () => {
+  const shader = "components/about/scenes/Dragon.vert";
+  assert.equal((await import(`@hub/${shader}?raw`)).default, readFileSync(hub + shader, "utf8"));
+  assert.equal((await import("../src/render/scenes/dragon/index.ts")).default.preset, "dragon");
+});
+
 // from ryoku/hub/quickshell/studio/editor/Studio.test.mjs
 test("Studio: planes, sizes, frames, budget and restacking as the Hub's tests expect", () => {
   assert.deepEqual(Studio.planes, ["background", "art0", "art1", "art2", "art3", "frame", "emblem"]);
