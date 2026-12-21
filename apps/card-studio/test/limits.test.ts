@@ -1,7 +1,7 @@
-// The app's copy of `ryoku-hub studio schema`. Without ryoku-hub on PATH only the checker is tested.
+// The app's copy of `ryoku-hub studio schema`, against the ryoku-hub this worktree builds.
 import assert from "node:assert/strict";
-import { execFileSync } from "node:child_process";
 import { test } from "node:test";
+import { sandbox } from "../scripts/sandbox.mjs";
 import { checkSchema, SCHEMA } from "../src/shared/limits.ts";
 
 test("checkSchema names every value that differs", () => {
@@ -15,8 +15,10 @@ test("checkSchema names every value that differs", () => {
   ]);
 });
 
-let schema: unknown;
-try { schema = JSON.parse(execFileSync("ryoku-hub", ["studio", "schema"], { encoding: "utf8" })); } catch { /* not installed */ }
-test("the installed ryoku-hub agrees", { skip: !schema && "ryoku-hub is not on PATH" }, () => {
-  assert.deepEqual(checkSchema(schema), []);
+test("this worktree's ryoku-hub agrees", { timeout: 300_000 }, async t => {
+  const box = await sandbox();
+  t.after(() => box.close());
+  const { code, stdout, stderr } = await box.run("ryoku-hub", ["studio", "schema"]);
+  assert.equal(code, 0, stderr);
+  assert.deepEqual(checkSchema(JSON.parse(stdout)), []);
 });

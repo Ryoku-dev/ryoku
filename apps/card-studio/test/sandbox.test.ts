@@ -1,0 +1,112 @@
+// The isolation every Electron and ryoku-hub run gets (design.md R1): scripts/ and test/ reach them
+// only through scripts/sandbox.mjs, and a boxed child sees the box and nothing of the session.
+import assert from "node:assert/strict";
+import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
+import { chmod, mkdtemp, rm, writeFile } from "node:fs/promises";
+import { once } from "node:events";
+import { tmpdir } from "node:os";
+import { dirname, join, relative, resolve } from "node:path";
+import { test } from "node:test";
+import { GPU, hubDir, sandbox, SWIFTSHADER } from "../scripts/sandbox.mjs";
+
+const app = join(import.meta.dirname, "..");
+const WRAPPER = ["scripts/sandbox.mjs", "scripts/sandbox.d.mts"];
+const SELF = "test/sandbox.test.ts"; // names what it looks for
+const IMPORT = /\bfrom\s+"(\.[^"]+)"|\bimport\(\s*"(\.[^"]+)"/g;
+
+// the electron/ modules a file loads, directly or through each other
+function reaches(file: string, seen = new Set<string>()): Set<string> {
+  for (const match of readFileSync(file, "utf8").matchAll(IMPORT)) {
+    const target = resolve(dirname(file), match[1] ?? match[2]);
+    if (!target.startsWith(join(app, "electron") + "/") || seen.has(target) || !existsSync(target)) continue;
+    seen.add(target);
+    reaches(target, seen);
+  }
+  return seen;
+}
+const runsHub = (file: string) => /child_process/.test(readFileSync(file, "utf8")) && /"ryoku-hub"/.test(readFileSync(file, "utf8"));
+// a fake ryoku-hub written into a folder that then goes first on PATH, as test/hub.test.mts does
+const fakesHub = (text: string) => {
+  const dir = /writeFile\(join\((\w+), "ryoku-hub"\)/.exec(text)?.[1];
+  return !!dir && text.includes(`process.env.PATH = \`\${${dir}}:`);
+};
+
+test("scripts and tests start Electron and ryoku-hub only through the sandbox", () => {
+  const files = ["scripts", "test"].flatMap(dir => readdirSync(join(app, dir), { recursive: true, withFileTypes: true })
+    .filter(entry => entry.isFile()).map(entry => relative(app, join(entry.parentPath, entry.name))));
+  assert.ok(files.includes("test/hub.test.mts") && files.includes("scripts/shot.mjs"));
+  const found: string[] = [];
+  for (const file of files) {
+    if (WRAPPER.includes(file) || file === SELF) continue;
+    const text = readFileSync(join(app, file), "utf8");
+    if (/child_process/.test(text)) found.push(`${file} starts processes itself`);
+    if ((/\.(sh|bash)$/.test(file) || text.startsWith("#!")) && /\b(electron|ryoku-hub)\b/.test(text) && !text.includes("sandbox.mjs")) {
+      found.push(`${file} runs electron or ryoku-hub outside the sandbox`);
+    }
+    for (const module of reaches(join(app, file))) {
+      if (runsHub(module) && !fakesHub(text)) found.push(`${file} loads ${relative(app, module)}, which runs ryoku-hub, with no fake first on PATH`);
+    }
+  }
+  assert.deepEqual(found, []);
+});
+
+// what a boxed "electron" sees: its argv and environment
+async function fakeElectron(t: test.TestContext): Promise<string> {
+  const dir = await mkdtemp(join(tmpdir(), "card-studio-fake-"));
+  t.after(() => rm(dir, { recursive: true, force: true }));
+  await writeFile(join(dir, "electron"), "#!/usr/bin/env node\nconsole.log(JSON.stringify({ argv: process.argv.slice(2), env: process.env }));\n");
+  await chmod(join(dir, "electron"), 0o755);
+  return join(dir, "electron");
+}
+
+// the owner's session, as a run started from their terminal would carry it
+const SESSION = {
+  WAYLAND_DISPLAY: "wayland-1", DISPLAY: ":0", DBUS_SESSION_BUS_ADDRESS: "unix:path=/run/user/1000/bus",
+  HYPRLAND_INSTANCE_SIGNATURE: "owner", NIRI_SOCKET: "/run/user/1000/niri.sock", ELECTRON_RUN_AS_NODE: "1",
+};
+const SET = ["HOME", "XDG_CONFIG_HOME", "XDG_DATA_HOME", "XDG_STATE_HOME", "XDG_CACHE_HOME", "XDG_RUNTIME_DIR", "TMPDIR"];
+
+test("a boxed child gets the box's roots, the worktree's ryoku-hub and none of the session", { timeout: 300_000 }, async t => {
+  Object.assign(process.env, SESSION, { XDG_RUNTIME_DIR: "/run/user/1000" });
+  const electron = await fakeElectron(t);
+  const box = await sandbox();
+  t.after(() => box.close());
+  const { code, stdout, stderr } = await box.run(electron, ["app"]);
+  assert.equal(code, 0, stderr);
+  const seen = JSON.parse(stdout) as { argv: string[]; env: Record<string, string> };
+  assert.deepEqual(seen.argv, [...SWIFTSHADER, `--user-data-dir=${join(box.root, "electron")}`, "app"]);
+  for (const key of Object.keys(seen.env)) {
+    assert.ok(/^(PATH|LANG|LC_[A-Z]+|TERM|TZ)$/.test(key) || [...SET, "QML_IMPORT_PATH", "QML2_IMPORT_PATH", "RYOKU_STUDIO_SURFACE"].includes(key), `${key} reached the box`);
+  }
+  for (const key of SET) assert.ok(seen.env[key].startsWith(box.root + "/"), `${key} is ${seen.env[key]}`);
+  // the private runtime dir: the child's own, 0700, and no ryoku-shell.sock to reach the shell bus
+  assert.equal(statSync(seen.env.XDG_RUNTIME_DIR).mode & 0o777, 0o700);
+  assert.deepEqual(readdirSync(seen.env.XDG_RUNTIME_DIR), []);
+  assert.equal(seen.env.PATH.split(":")[0], hubDir());
+  assert.ok(statSync(join(hubDir(), "ryoku-hub")).mode & 0o100);
+});
+
+const weston = (process.env.PATH ?? "").split(":").some(dir => existsSync(join(dir, "weston")));
+test("--gpu gives the child the box's own weston", { skip: !weston && "weston is not installed", timeout: 300_000 }, async t => {
+  Object.assign(process.env, SESSION);
+  const electron = await fakeElectron(t);
+  const box = await sandbox({ gpu: true });
+  t.after(() => box.close());
+  const seen = JSON.parse((await box.run(electron, ["app"])).stdout) as { argv: string[]; env: Record<string, string> };
+  assert.deepEqual(seen.argv, [...GPU, `--user-data-dir=${join(box.root, "electron")}`, "app"]);
+  assert.equal(seen.env.WAYLAND_DISPLAY, "wl-box");
+  assert.ok(statSync(join(seen.env.XDG_RUNTIME_DIR, "wl-box")).isSocket());
+  assert.ok(seen.env.XDG_RUNTIME_DIR.startsWith(box.root + "/"));
+  for (const key of Object.keys(SESSION)) if (key !== "WAYLAND_DISPLAY") assert.equal(seen.env[key], undefined, key);
+});
+
+test("close stops what a child started and removes the box", { timeout: 300_000 }, async () => {
+  const box = await sandbox();
+  const child = box.spawn("sh", ["-c", "sleep 300 & echo $!; wait"], { stdio: ["ignore", "pipe", "ignore"] });
+  const [line] = await once(child.stdout!, "data");
+  const grandchild = Number(String(line).trim());
+  assert.ok(grandchild > 0);
+  await box.close();
+  assert.throws(() => process.kill(grandchild, 0), { code: "ESRCH" });
+  assert.equal(existsSync(box.root), false);
+});

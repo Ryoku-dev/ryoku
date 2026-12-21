@@ -1,45 +1,39 @@
 // Renders a route of the built app in a hidden window and saves a PNG (npm run build first):
-//   node scripts/shot.mjs '<route>' out.png [--size 630x880] [--swiftshader]
+//   node scripts/shot.mjs '<route>' out.png [--size 630x880] [--gpu]
 // The route is a hash such as '#/harness/scene/_demo?t=1' or '#/' for the shell. It waits for
 // window.__harnessReady with nothing marked aria-busy or moving, and fails on __harnessError or
 // after 30 s.
-// Under node this starts Electron on itself; under Electron it does the work. It never joins
-// the shell bus, and its Electron state lives in a temporary folder it removes afterwards.
-import { spawn } from "node:child_process";
-import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
-import { tmpdir } from "node:os";
-import { join, resolve } from "node:path";
+// Under node this starts Electron on itself in a sandbox (scripts/sandbox.mjs): SwiftShader on the
+// headless platform, or with --gpu the box's own weston, where it fails unless WebGL2 runs on the
+// GPU. --swiftshader, the default, is still accepted. Under Electron it does the work.
+import { writeFileSync } from "node:fs";
+import { resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
 if (!process.versions.electron) {
+  const { sandbox } = await import("./sandbox.mjs");
   const args = process.argv.slice(2);
-  const flag = name => args.includes(name);
   const option = name => { const at = args.indexOf(name); return at >= 0 ? args.splice(at, 2)[1] : undefined; };
+  const flag = name => { const at = args.indexOf(name); return at >= 0 && args.splice(at, 1).length > 0; };
   const size = option("--size") ?? "630x880";
-  const swiftshader = flag("--swiftshader");
-  const [route, out] = args.filter(arg => arg !== "--swiftshader");
+  const gpu = flag("--gpu");
+  flag("--swiftshader");
+  const [route, out] = args;
   const [width, height] = size.split("x").map(Number);
-  if (!route || !out || !(width > 0 && height > 0)) {
-    console.error("usage: node scripts/shot.mjs '<route>' out.png [--size 630x880] [--swiftshader]");
+  if (!route || !out || args.length > 2 || !(width > 0 && height > 0)) {
+    console.error("usage: node scripts/shot.mjs '<route>' out.png [--size 630x880] [--gpu]");
     process.exit(2);
   }
   const { default: electron } = await import("electron");
+  const box = await sandbox({ gpu });
+  // the headless platform's screen is 1 x 1 unless told otherwise, and a window never outgrows it
   const switches = ["--force-device-scale-factor=1"];
-  // SwiftShader draws WebGL on the CPU, and the headless platform needs no display at all
-  // (its screen is 1 x 1 unless told otherwise, and a window never outgrows its screen)
-  if (swiftshader) {
-    switches.push("--use-gl=angle", "--use-angle=swiftshader", "--enable-unsafe-swiftshader", "--ozone-platform=headless",
-      `--ozone-override-screen-size=${Math.max(width, 1920)},${Math.max(height, 1080) + 100}`);
-  }
-  // Chromium writes to its folder until it has exited, so this side removes it
-  const state = mkdtempSync(join(tmpdir(), "card-studio-shot-"));
-  const env = { ...process.env, CARD_STUDIO_SHOT: JSON.stringify({ route, out: resolve(out), width, height, state }) };
-  delete env.ELECTRON_RUN_AS_NODE;
-  const child = spawn(electron, [...switches, fileURLToPath(import.meta.url)], { stdio: "inherit", env });
-  child.on("exit", code => {
-    rmSync(state, { recursive: true, force: true });
-    process.exit(code ?? 1);
-  });
+  if (!gpu) switches.push(`--ozone-override-screen-size=${Math.max(width, 1920)},${Math.max(height, 1080) + 100}`);
+  const job = JSON.stringify({ route, out: resolve(out), width, height, gpu });
+  const child = box.spawn(electron, [...switches, fileURLToPath(import.meta.url)], { stdio: "inherit", env: { CARD_STUDIO_SHOT: job } });
+  const code = await new Promise(done => child.once("error", () => done(1)).once("exit", done));
+  await box.close();
+  process.exit(code ?? 1);
 } else {
   const job = JSON.parse(process.env.CARD_STUDIO_SHOT ?? "{}");
   const { app } = await import("electron");
@@ -51,7 +45,6 @@ if (!process.versions.electron) {
   const { registerTheme } = await import(new URL("theme.mjs", built).href);
   const finish = code => app.exit(code);
   registerScheme();
-  app.setPath("userData", job.state);
   app.on("window-all-closed", () => undefined);
   void app.whenReady().then(async () => {
     serveScheme();
@@ -77,9 +70,20 @@ if (!process.versions.electron) {
       console.error(`shot: ${seen?.error ?? "the page was not ready in 30 s"}`);
       return finish(1);
     }
+    // what draws this page's WebGL2; --gpu takes nothing that runs on the CPU
+    const webgl = app.getGPUFeatureStatus().webgl;
+    const renderer = await win.webContents.executeJavaScript(`(() => {
+      const gl = document.createElement("canvas").getContext("webgl2");
+      const debug = gl?.getExtension("WEBGL_debug_renderer_info");
+      return gl ? String(gl.getParameter(debug ? debug.UNMASKED_RENDERER_WEBGL : gl.RENDERER)) : null;
+    })()`);
+    if (job.gpu && (!webgl.startsWith("enabled") || !renderer || /swiftshader|llvmpipe|softpipe/i.test(renderer))) {
+      console.error(`shot: --gpu found no WebGL2 on the GPU (webgl ${webgl}, renderer ${renderer})`);
+      return finish(1);
+    }
     const image = await win.webContents.capturePage(undefined, { stayHidden: true });
     writeFileSync(job.out, image.toPNG());
-    console.log(JSON.stringify({ out: job.out, size: image.getSize(), info: seen.info }));
+    console.log(JSON.stringify({ out: job.out, size: image.getSize(), webgl, renderer, info: seen.info }));
     finish(0);
   }).catch(error => {
     console.error(`shot: ${error?.stack ?? error}`);
