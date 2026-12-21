@@ -285,6 +285,20 @@ test("Reload theirs keeps the draft one Undo away", () => {
     assert.equal(p.conflict, false);
 });
 
+test("Reload theirs keeps the draft one Undo away even when the video check fails", () => {
+    const p = project();
+    p.touched(false);
+    p.takeOutside(theirs);
+    p.save();
+    p.finish(false, '{"error":"conflict","md5":"theirs"}');
+    p.reloadTheirs();
+    p.loaded(true, JSON.stringify({ project: JSON.parse(theirs), md5: "theirs" }));
+    assert.deepEqual(Array.from(p.undoStack, s => s.name), ["Mine"]);
+    p.loaded(false, "");
+    assert.equal(p.data.name, "Theirs");
+    assert.deepEqual(Array.from(p.undoStack, s => s.name), ["Mine"]);
+});
+
 test("a deleted project offers its draft as a new design", () => {
     const p = project();
     const results = [];

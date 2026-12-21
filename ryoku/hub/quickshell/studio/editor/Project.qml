@@ -181,7 +181,7 @@ QtObject {
         return root.dir === "" || !name ? "" : "file://" + root.dir + "/assets/" + name;
     }
 
-    function load(id, done) {
+    function load(id, done, history) {
         root.error = "";
         root.jobs++;
         var draft = root.data;
@@ -217,7 +217,7 @@ QtObject {
             root.projectId = id;
             root.data = parsed;
             root.selected = [];
-            root.undoStack = [];
+            root.undoStack = history || [];
             root.redoStack = [];
             root.lastKey = "";
             root.dirty = false;
@@ -323,14 +323,10 @@ QtObject {
             root.save();
     }
 
-    // Reload theirs keeps this draft one Undo away, as an outside edit does
+    // Reload theirs keeps this draft one Undo away, as an outside edit does,
+    // from the moment theirs shows and whatever the video check says
     function reloadTheirs() {
-        var mine = root.data;
-        var undo = root.undoStack;
-        root.load(root.projectId, ok => {
-            if (ok)
-                root.undoStack = undo.concat([mine]).slice(-Studio.LIMITS.undo);
-        });
+        root.load(root.projectId, null, root.undoStack.concat([root.data]).slice(-Studio.LIMITS.undo));
     }
 
     // a write of this window's own moves the base it was made on; a conflict
