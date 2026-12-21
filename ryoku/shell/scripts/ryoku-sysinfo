@@ -12,6 +12,24 @@ clean_gpu() {
         awk '{ s = $0; if (length(s) > 30) { s = substr(s, 1, 31); if (s ~ /[ \/]/) sub(/[ \/][^ \/]*$/, "", s); else s = substr(s, 1, 30); sub(/[ \/,-]+$/, "", s) } print s }'
 }
 
+# installed memory in GiB: the kernel's online memory blocks still count what the
+# firmware and integrated graphics reserve, which MemTotal leaves out, so a 32 GiB
+# machine reads 32, not the 31 of MemTotal or the 33 of decimal gigabytes. without
+# those blocks, MemTotal rounds up to the next even GiB
+installed_gib() {
+    local d=/sys/devices/system/memory size n=0 b
+    if read -r size < "$d/block_size_bytes" 2>/dev/null; then
+        for b in "$d"/memory*/online; do
+            [ "$(cat "$b" 2>/dev/null)" = 1 ] && n=$((n + 1))
+        done
+        if [ "$n" -gt 0 ]; then
+            awk -v n="$n" -v s="$((16#$size))" 'BEGIN { printf "%d\n", n * s / 1073741824 + 0.5 }'
+            return
+        fi
+    fi
+    awk '/^MemTotal:/ { g = int($2 / 2097152) + ($2 % 2097152 > 0); printf "%d\n", 2 * g }' /proc/meminfo
+}
+
 gpus=$(lspci 2>/dev/null | grep -iE 'vga compatible|3d controller|display controller')
 gpu1=$(printf '%s\n' "$gpus" | sed -n '1p' | clean_gpu)
 gpu2=$(printf '%s\n' "$gpus" | sed -n '2p' | clean_gpu)
@@ -69,7 +87,7 @@ cores=$(lscpu -a -p=SOCKET,CORE 2>/dev/null | awk -F, '
 echo "${cores:+${cores}C / }$(nproc --all)T"
 echo "${gpu1:--}"
 echo "$gpu2"
-free -h --si | awk '/Mem:/{print $3" / "$2}'
+echo "$(free -h | awk '/Mem:/{sub(/i$/, "", $3); print $3}') / $(installed_gib)G"
 free | awk '/Mem:/{print int($3/$2*100)}'
 df -h / | awk 'NR==2{print $3" / "$2}'
 df / | awk 'NR==2{print int($3/($3+$4)*100)}'
