@@ -20,6 +20,8 @@ Item {
     readonly property var apps: root.store ? root.store.optionalRyoku : []
     readonly property var here: root.apps.filter(a => a.installed)
     readonly property var more: root.apps.filter(a => !a.installed)
+    property bool removingOni: false
+    property string removalError: ""
 
     function ryokuDetail(app, shown) {
         var lines = app.summary !== "" ? [I18n.tr(app.summary)] : [];
@@ -58,6 +60,15 @@ Item {
     }
 
     function askRyoku(app) {
+        if (root.removingOni)
+            return;
+        root.removalError = "";
+        if (app.id === "ryoni" && app.inUse) {
+            removeOni.checked = true;
+            removeRyoni.opener = root.hub.pointerOpener();
+            removeRyoni.open();
+            return;
+        }
         root.hub.confirm({
             title: I18n.tr("Remove %1?").arg(app.name),
             text: (app.checkout ? I18n.tr("%1 is removed from this account.").arg(app.name)
@@ -70,6 +81,48 @@ Item {
                 + (app.inUse && app.usedBy !== "" ? "\n\n" + app.usedBy + " " + I18n.tr("That app is installed here and loses this part.") : ""),
             actionText: I18n.tr("Remove")
         }, () => root.store.changeRyoku(app.id, "remove"));
+    }
+
+    Dialog {
+        id: removeRyoni
+        parent: root.hub.overlayItem
+        title: I18n.tr("Remove Ryoni?")
+        actions: [
+            { text: I18n.tr("Cancel"), kind: "quiet", closeOnTrigger: true },
+            { text: I18n.tr("Remove"), kind: "danger", closeOnTrigger: true }
+        ]
+        onActionTriggered: index => {
+            if (index !== 1)
+                return;
+            if (!removeOni.checked) {
+                root.store.changeRyoku("ryoni", "remove");
+                return;
+            }
+            root.removingOni = true;
+            Changes.run(["/bin/sh", "-c", 'file="$HOME/.local/share/oni-helper/uninstall.sh"; [ -f "$file" ] || file=/opt/ryoni/oni-helper/uninstall.sh; exec /bin/sh "$file"'], (ok, out, err) => {
+                root.removingOni = false;
+                if (!ok) {
+                    root.removalError = err.trim() || I18n.tr("Could not remove Oni Helper. Ryoni was not removed.");
+                    return;
+                }
+                root.store.changeRyoku("ryoni", "remove");
+            }, { timeout: 120000 });
+        }
+        Label {
+            width: parent.width
+            text: I18n.tr("Your workspace and settings stay here. If you keep Oni Helper, it can no longer use Ryoni models.")
+            wrapMode: Text.Wrap
+            elide: Text.ElideNone
+        }
+        SettingRow {
+            width: parent.width
+            title: I18n.tr("Remove Oni Helper too")
+            Toggle {
+                id: removeOni
+                checked: true
+                Accessible.name: I18n.tr("Remove Oni Helper too")
+            }
+        }
     }
 
     function focusRow(rowId) {
@@ -133,6 +186,14 @@ Item {
         Column {
             spacing: LithicTokens.space.s2
 
+            Label {
+                width: parent.width
+                visible: root.removingOni || root.removalError !== ""
+                text: root.removingOni ? I18n.tr("Removing Oni Helper…") : root.removalError
+                ink: root.removalError ? Lithic.jasper : Lithic.fg2
+                wrapMode: Text.Wrap
+                elide: Text.ElideNone
+            }
             ErrorLine {
                 text: root.store.ryokuError
                 onRetry: root.store.refresh()

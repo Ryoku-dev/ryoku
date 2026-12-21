@@ -181,6 +181,14 @@ test("built-ins stay in the catalogue; only one that can be turned off is listed
     assert.deepEqual(A.withoutRyoku(entries, catalogue), [{ id: "firefox" }]);
 });
 
+test("Ryoni removal offers to remove Oni with the option checked", () => {
+    const page = fs.readFileSync(new URL("../../pages/RyokuApps.qml", import.meta.url), "utf8");
+    assert.match(page, /app\.id === "ryoni" && app\.inUse/);
+    assert.match(page, /removeOni\.checked = true/);
+    assert.match(page, /if \(!removeOni\.checked\)[\s\S]*changeRyoku\("ryoni", "remove"\)/);
+    assert.match(page, /Remove Oni Helper too/);
+});
+
 test("Oni Helper stays visible as an optional account app", () => {
     const rows = A.parseRyoku(JSON.stringify({ apps: [{ id: "oni-helper", installed: false, desktop_id: "dev.ryoku.OniHelper.desktop", lane: "account" }] }));
     const oni = A.optionalRyoku(rows)[0];
