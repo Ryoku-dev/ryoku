@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"io"
 	"os"
+	"path/filepath"
 	"strings"
 	"time"
 
@@ -37,7 +38,7 @@ type Row struct {
 	State      Choice `json:"state"`
 	CanTurnOff bool   `json:"can_turn_off"`
 	UsedBy     string `json:"used_by,omitempty"`
-	// InUse: a package named in NeededBy is installed here.
+	// InUse: an app named in NeededBy is installed here.
 	InUse bool `json:"in_use,omitempty"`
 }
 
@@ -84,6 +85,7 @@ func (l Lister) List(ctx context.Context) (Report, error) {
 		}
 	}
 	report := Report{Schema: 1, Apps: make([]Row, 0, len(catalogue))}
+	oni := oniInstalled()
 	for _, app := range All() {
 		if app.ID == "ryoni" && manager != host.Pacman {
 			continue // The desktop release currently supplies only an Arch package.
@@ -97,7 +99,16 @@ func (l Lister) List(ctx context.Context) (Report, error) {
 		if app.UsedBy != "" {
 			row.UsedBy = i18n.T(app.UsedBy)
 		}
+		if row.Lane == LaneAccount {
+			row.Installed = oni
+			report.Apps = append(report.Apps, row)
+			continue
+		}
 		for _, pkg := range app.NeededBy {
+			if pkg == "oni-helper" {
+				row.InUse = row.InUse || oni
+				continue
+			}
 			if v, err := l.Packages.PackageVersion(pkg); err == nil && v != "" {
 				row.InUse = true
 			}
@@ -140,6 +151,15 @@ func (l Lister) List(ctx context.Context) (Report, error) {
 }
 
 // Main is `ryoku apps ...` for the signed-in user.
+func oniInstalled() bool {
+	home, err := os.UserHomeDir()
+	if err != nil {
+		return false
+	}
+	info, err := os.Lstat(filepath.Join(home, ".local/share/oni-helper/.install.json"))
+	return err == nil && info.Mode().IsRegular()
+}
+
 func Main(args []string, stdout, stderr io.Writer) int {
 	if len(args) > 0 && args[0] == "reconcile" {
 		if len(args) != 2 || (args[1] != "ryoport" && args[1] != "ryotunes") {
@@ -159,7 +179,7 @@ func Main(args []string, stdout, stderr io.Writer) int {
 	}
 	if len(args) > 0 && args[0] == "apply" {
 		app, ok := Lookup(strings.Join(args[1:], " "))
-		if len(args) != 2 || !ok {
+		if len(args) != 2 || !ok || app.Package == "" {
 			fmt.Fprintln(stderr, "usage: ryoku apps apply <app-id>")
 			return exitUsage
 		}
@@ -216,6 +236,8 @@ func Main(args []string, stdout, stderr io.Writer) int {
 			state = i18n.T("built in")
 		case row.Update:
 			state = i18n.Tf("%s, update to %s", row.Version, row.Latest)
+		case row.Installed && row.Lane == LaneAccount:
+			state = i18n.T("installed for this account")
 		case row.Installed:
 			state = row.Version
 		}

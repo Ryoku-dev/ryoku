@@ -171,9 +171,9 @@ Item {
         var rows = [];
         if (root.loaded && !root.browsers.length) {
             rows.push({ id: "oni-get", section: "helper", label: "Install or update Oni Helper",
-                detail: "Install the desktop service and both browser extensions for this account.",
-                control: "action", actionText: "Install guide",
-                command: ["xdg-open", "https://github.com/Ryoku-dev/oni-helper#install-on-ryoku"] });
+                detail: "Install Oni Helper and connect the Ryoku browser extension from Ryoni.",
+                control: "action", actionText: "Set up in Ryoni",
+                command: ["ryoku-ryoni", "--oni-helper-settings"] });
         } else if (root.loaded && !root.prefs) {
             rows.push({ id: "oni-start", section: "helper", label: "Start Oni Helper",
                 detail: "The service is stopped. Start it now and at sign-in.", control: "custom", activatable: true });

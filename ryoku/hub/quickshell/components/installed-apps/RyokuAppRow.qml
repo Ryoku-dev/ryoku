@@ -18,6 +18,7 @@ Column {
     readonly property bool gpkOld: item.host.store.gpkOld && !item.app.checkout
     readonly property bool writes: item.app.installed && (item.app.update || item.app.removable)
     readonly property bool off: item.app.state === "off"
+    readonly property bool oni: item.app.id === "oni-helper"
 
     width: parent ? parent.width : 0
     spacing: LithicTokens.space.s1
@@ -62,8 +63,16 @@ Column {
             onClicked: item.host.askRyoku(item.app)
         }
         Plaque {
+            visible: item.oni
+            kind: item.app.installed ? "quiet" : "tonal"
+            small: true
+            text: item.app.installed ? I18n.tr("Manage") : I18n.tr("Set up")
+            accessibleName: item.app.installed ? I18n.tr("Manage Oni Helper") : I18n.tr("Set up Oni Helper")
+            onClicked: item.host.hub.navigate("oni-helper", "")
+        }
+        Plaque {
             objectName: "installRyokuApp"
-            visible: !item.app.installed
+            visible: !item.app.installed && !item.oni
             kind: "tonal"
             small: true
             glyph: "download"

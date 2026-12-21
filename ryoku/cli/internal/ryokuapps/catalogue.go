@@ -18,7 +18,8 @@ const (
 	LaneAppRelease Lane = "apprelease"
 	// LaneRepo is a package from Ryoku's repository: [ryoku] on Arch and
 	// CachyOS, the native RPM or XBPS package on Fedora and Void.
-	LaneRepo Lane = "repo"
+	LaneRepo    Lane = "repo"
+	LaneAccount Lane = "account"
 )
 
 // App is one Ryoku-owned app.
@@ -73,6 +74,11 @@ var catalogue = [...]App{
 		StopUnits: []string{"ryoni-runtime.service"},
 	},
 	{
+		ID: "oni-helper", Name: "Oni Helper",
+		Summary:   "Ask about selected text, translate it or rewrite it. Set up with Ryoni.",
+		DesktopID: "dev.ryoku.OniHelper.desktop", Homepage: "https://github.com/Ryoku-dev/oni-helper",
+	},
+	{
 		ID: "hikari", Name: "Hikari", Package: "hikari",
 		Summary:   "The game launcher for Steam, Epic, GOG, Amazon, Heroic and more, plus mods.",
 		DesktopID: "hikari.desktop", Homepage: "https://github.com/Ryoku-dev/hikari",
@@ -120,14 +126,17 @@ func Lookup(id string) (App, bool) {
 }
 
 // Removable reports whether the app may be removed on its own.
-func (a App) Removable() bool { return !a.Builtin }
+func (a App) Removable() bool { return !a.Builtin && a.Package != "" }
 
 // CanTurnOff is false for an app that is ryoku-desktop itself (Ryostore):
 // holding that package would hold the whole desktop back.
-func (a App) CanTurnOff() bool { return a.Package != desktopRoot }
+func (a App) CanTurnOff() bool { return a.Package != "" && a.Package != desktopRoot }
 
 // LaneOn is the lane the app takes on a box with this package manager.
 func (a App) LaneOn(manager host.PackageManager) Lane {
+	if a.Package == "" {
+		return LaneAccount
+	}
 	if a.Release != nil && manager == host.Pacman {
 		return LaneAppRelease
 	}

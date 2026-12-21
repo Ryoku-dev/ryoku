@@ -181,6 +181,14 @@ test("built-ins stay in the catalogue; only one that can be turned off is listed
     assert.deepEqual(A.withoutRyoku(entries, catalogue), [{ id: "firefox" }]);
 });
 
+test("Oni Helper stays visible as an optional account app", () => {
+    const rows = A.parseRyoku(JSON.stringify({ apps: [{ id: "oni-helper", installed: false, desktop_id: "dev.ryoku.OniHelper.desktop", lane: "account" }] }));
+    const oni = A.optionalRyoku(rows)[0];
+    assert.equal(oni.desktopId, "dev.ryoku.OniHelper");
+    assert.equal(oni.removable, false);
+    assert.equal(A.newInstallKey(oni, "install"), "apps/oni-helper");
+});
+
 test("an install count needs explicit absence and a known optional Ryoku app", () => {
     const read = row => A.parseRyoku(JSON.stringify({ apps: [row] }))[0];
     for (const [id, key] of Object.entries({
@@ -312,5 +320,5 @@ test("the row shows Turn off for every app the catalogue allows, a checkout incl
     assert.ok(off.includes("item.app.canTurnOff"), "Turn off follows canTurnOff: " + off);
     assert.ok(!off.includes("checkout"), "Turn off must show for a checkout install too: " + off);
     assert.equal(visibleOf('text: I18n.tr("Remove")'), "visible: item.app.installed && item.app.removable");
-    assert.equal(visibleOf('text: I18n.tr("Install")'), "visible: !item.app.installed");
+    assert.equal(visibleOf('text: I18n.tr("Install")'), "visible: !item.app.installed && !item.oni");
 });

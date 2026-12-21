@@ -6,6 +6,8 @@
   Quickshell "classic" window and its rail button are gone. If Electron cannot
   start or has no WebGL2, the Quickshell Studio opens the same section;
   `RYOKU_CARD_STUDIO=qml` or `ryoku-shell studio use qml` keeps it for good.
+- **Set up Oni Helper from Settings.** Ryoku apps lists the account install,
+  and the Oni Helper page opens its installer in Ryoni.
 - **Oni Helper shows when browser selection help is ready.** Firefox and Zen
   get steps for their own add-on, and the model row names Ember and Ryoni Auto.
 - **Displays › Colour has Accurate**, the colours the panel reports in its EDID.
