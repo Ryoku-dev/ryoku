@@ -1,10 +1,11 @@
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
+import { mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
+import { join } from "node:path";
 import test from "node:test";
 import { fileURLToPath } from "node:url";
 import ts from "typescript";
-import { build, type Rollup } from "vite";
+import { build, createLogger, createServer, type Rollup } from "vite";
 import * as Dragon from "@hub/components/about/scenes/Dragon.js";
 import * as DragonBody from "@hub/components/about/scenes/DragonBody.js";
 import * as DragonIsland from "@hub/components/about/scenes/DragonIsland.js";
@@ -195,4 +196,23 @@ test("the Vite build bundles the Hub's own files from this tree", async () => {
   const m = await load(chunk.code);
   assert.equal(m.Studio.framesFor(2.4), 29);
   assert.deepEqual(m.Studio.budget(null), Studio.budget(null));
+});
+
+// esbuild reads every source the app imports when the dev server starts; a raw Hub file
+// stopped that scan at its `.pragma library` and left the dependencies unbundled
+test("the dev server's dependency scan reads the Hub's files through the transform", async t => {
+  const cacheDir = mkdtempSync(join(tmpdir(), "card-studio-scan-"));
+  t.after(() => rmSync(cacheDir, { recursive: true, force: true }));
+  const errors: string[] = [];
+  const customLogger = createLogger("silent");
+  customLogger.error = message => { errors.push(message); };
+  const server = await createServer({
+    configFile: `${app}vite.config.ts`, root: app, cacheDir, customLogger, server: { middlewareMode: true, ws: false },
+  });
+  try {
+    await server.environments.client.depsOptimizer?.scanProcessing;
+  } finally {
+    await server.close();
+  }
+  assert.deepEqual(errors, []);
 });

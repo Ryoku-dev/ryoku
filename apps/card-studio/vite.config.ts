@@ -1,3 +1,4 @@
+import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import tailwind from "@tailwindcss/vite";
 import { defineConfig, type Plugin } from "vite";
@@ -18,6 +19,16 @@ export default defineConfig({
   cacheDir: ".vite",
   plugins: [hubJs, tailwind()],
   resolve: { alias: { "~": fileURLToPath(new URL("./src", import.meta.url)) } },
+  // the dev server's dependency scan reads each source with esbuild, past the plugin above
+  optimizeDeps: {
+    esbuildOptions: {
+      plugins: [{
+        name: "ryoku-hub-js",
+        setup: build => build.onLoad({ filter: /\.js$/ }, ({ path }) =>
+          path.startsWith(hub) ? { contents: toModule(readFileSync(path, "utf8"), path), loader: "js" } : undefined),
+      }],
+    },
+  },
   // ponytail: one chunk with three.js inside; split when start-up time says so
   build: {
     chunkSizeWarningLimit: 4096,
