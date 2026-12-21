@@ -818,7 +818,11 @@ func studioCopyFiles(dir, tmp string, lost func(name string)) error {
 			return err
 		}
 	}
-	if err = duplicateStudioVideo(dir, tmp); err != nil {
+	if err = duplicateStudioVideo(dir, tmp); err != nil && lost != nil {
+		lost("video")
+		err = os.RemoveAll(filepath.Join(tmp, "video"))
+	}
+	if err != nil {
 		return err
 	}
 	if thumb := filepath.Join(dir, "thumb.png"); studioRegular(thumb) {

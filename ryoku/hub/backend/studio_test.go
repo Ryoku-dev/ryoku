@@ -673,6 +673,43 @@ func TestStudioRecoverSkipsFilesItCannotCopy(t *testing.T) {
 	}
 }
 
+// A recovered copy carries the video as a duplicate does. One it cannot copy
+// is left out and listed, as music.opus is; a duplicate still refuses it.
+func TestStudioRecoverKeepsOrListsTheVideo(t *testing.T) {
+	studioTestHome(t)
+	id, dir := studioTestCreate(t, "Cinema")
+	source := movieFixture(t, "take.mp4", "testsrc2=s=96x54:r=4:d=1", "-c:v", "libx264")
+	saved := videoTestCall(t, "set", id, "300", videoTestCall(t, "inspect", id, source).Revision)
+	raw, err := os.ReadFile(filepath.Join(dir, "project.json"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	recover := func() studioRecovery {
+		answer, err := studioCommand([]string{"save", id, "--copy"}, bytes.NewReader(raw))
+		if err != nil {
+			t.Fatal(err)
+		}
+		return answer.(studioRecovery)
+	}
+	if kept := recover(); len(kept.Dropped) != 0 || videoTestCall(t, "get", kept.ID).Revision != saved.Revision {
+		t.Fatalf("the recovered copy lost its video: %+v", kept)
+	}
+	// a damaged cover no longer verifies, so the video cannot travel
+	if err = os.WriteFile(filepath.Join(dir, "video", "poster.png"), []byte("damaged"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	lost := recover()
+	if !reflect.DeepEqual(lost.Dropped, []string{"video"}) || videoTestCall(t, "get", lost.ID) != nil {
+		t.Fatalf("damaged video: %+v", lost)
+	}
+	if _, err = os.Lstat(filepath.Join(lost.Dir, "video")); !os.IsNotExist(err) {
+		t.Fatal("part of the video stayed in the copy", err)
+	}
+	if _, err = studioDuplicate(id); err != errVideoChanged {
+		t.Fatal("a duplicate carried a damaged video", err)
+	}
+}
+
 func TestStudioLoadWithBaseAndQMLImport(t *testing.T) {
 	home := studioCLIHome(t)
 	id, dir := studioTestCreate(t, "Studio")
