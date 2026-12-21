@@ -1,0 +1,190 @@
+// The Share, Badge and Account areas of main (electron/ipc/{share,badge,account}.mts) against a
+// fake ryoku-hub on PATH that logs what it was asked: a Copy goes through `cards copy` from a
+// private file, a Save lands in Pictures under a new name, a video card is the PNG only, Back to
+// stock keeps the old profile for the undo, and only the three consents' exact words go to Go.
+import assert from "node:assert/strict";
+import { chmod, mkdir, mkdtemp, readdir, readFile, rm, writeFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { after, before, beforeEach, test } from "node:test";
+import { HubError } from "../electron/hub.mts";
+import * as account from "../electron/ipc/account.mts";
+import * as badge from "../electron/ipc/badge.mts";
+import * as share from "../electron/ipc/share.mts";
+
+let dir = "", log = "", pictures = "", runtime = "";
+const ID = "0123456789ab";
+before(async () => {
+  dir = await mkdtemp(join(tmpdir(), "card-studio-share-"));
+  pictures = join(dir, "pictures");
+  runtime = join(dir, "run");
+  await mkdir(pictures);
+  await mkdir(runtime);
+  log = join(dir, "log");
+  await writeFile(join(dir, "ryoku-hub"), `#!/bin/sh
+echo "$*" >> "$FAKE_HUB_LOG"
+case "$1 $2" in
+  "studio worn") [ "$FAKE_WORN" = none ] && echo '{"live":null}' || echo '{"live":{"id":"${ID}","name":"Fox","dir":"/x"}}' ;;
+  "studio get") echo "\${FAKE_FREE:-false}" ;;
+  "studio video") case "$FAKE_VIDEO" in yes) echo '{"revision":"aaaaaaaaaaaaaaaaaaaaaaaa"}' ;; fail) echo '{"error":"damaged"}'; exit 1 ;; *) echo '{}' ;; esac ;;
+  "cards render") printf 'FAKE' > "$5"; echo "{\\"file\\":\\"$5\\"}" ;;
+  "studio render") printf 'FAKE' > "$4"; echo '{"ok":true}' ;;
+  "cards copy") [ "$FAKE_COPY" = fail ] && { echo '{"error":"wl-copy: exit status 1"}'; exit 1; }; echo '{"copied":true}' ;;
+  "profile get") echo '{"hero":{"zoom":2},"text":{"name":"Ada","epithets":["a","b"]},"style":"mono"}' ;;
+  "profile reset") echo '{}' ;;
+  "profile set") echo '{}' ;;
+  "badge status") echo '{"online":true,"request":"r","badge":null,"owner":false}' ;;
+  "badge sync") echo '{"published":true}' ;;
+  "design wear") echo '{"worn":{"name":"X"}}' ;;
+  "design unwear") echo '{}' ;;
+  "design check") echo '{"ok":true,"files":[],"bytes":3}' ;;
+  "account status") echo '{"state":"signed_in"}' ;;
+  "account submission") echo '{"id":"x"}' ;;
+  *) echo '{}' ;;
+esac
+`);
+  await chmod(join(dir, "ryoku-hub"), 0o755);
+  process.env.PATH = `${dir}:${process.env.PATH}`;
+  process.env.FAKE_HUB_LOG = log;
+  process.env.XDG_PICTURES_DIR = pictures;
+  process.env.XDG_RUNTIME_DIR = runtime;
+  process.env.HOME = dir;
+});
+after(() => rm(dir, { recursive: true, force: true }));
+beforeEach(async () => {
+  await writeFile(log, "");
+  for (const name of ["FAKE_WORN", "FAKE_FREE", "FAKE_VIDEO", "FAKE_COPY"]) delete process.env[name];
+});
+
+type Handler = (payload: unknown, event?: unknown) => unknown;
+function area(register: (ctx: never) => void) {
+  const handlers = new Map<string, Handler>();
+  register({ handle: (channel: string, fn: Handler) => handlers.set(channel, fn), send() {}, window: () => null } as never);
+  return async (channel: string, payload?: unknown) => handlers.get(channel)!(payload);
+}
+const calls = async () => (await readFile(log, "utf8")).trim().split("\n").filter(Boolean);
+const fails = (promise: unknown, kind: string, message?: RegExp) => assert.rejects(Promise.resolve(promise), (error: unknown) => {
+  assert.ok(error instanceof HubError, String(error));
+  assert.equal(error.kind, kind);
+  if (message) assert.match(error.message, message);
+  return true;
+});
+
+test("Share PNG, Copy: rendered into a private file, then handed to cards copy; nothing stays behind", async () => {
+  const call = area(share.register);
+  const done = await call("studio:share:own", { job: "copy", still: true }) as { copied: boolean; path: string };
+  assert.equal(done.copied, true);
+  const lines = await calls();
+  const render = lines.find(line => line.startsWith("cards render own still "))!;
+  assert.match(render, new RegExp(`^cards render own still ${runtime}/card-studio-share-\\w+/card\\.png$`));
+  assert.equal(lines.at(-1), `cards copy ${render.split(" ").at(-1)}`);
+  assert.deepEqual((await readdir(runtime)).filter(name => name.startsWith("card-studio-share-")), []);
+});
+
+test("Share GIF, Save: a new name in Pictures each time, and Go draws it moving", async () => {
+  const call = area(share.register);
+  const first = await call("studio:share:own", { job: "save", still: false }) as { path: string; shown: string; copied: boolean };
+  await new Promise(done => setTimeout(done, 5));
+  const second = await call("studio:share:own", { job: "save", still: false }) as { path: string };
+  assert.match(first.path, new RegExp(`^${pictures}/ryoku-card-[A-Za-z0-9._-]+-\\d{8}-\\d{6}-\\d{3}\\.gif$`));
+  assert.notEqual(first.path, second.path);
+  assert.equal(first.copied, false);
+  assert.equal((await readdir(pictures)).length, 2);
+  assert.ok((await calls()).some(line => line === `cards render own moving ${first.path}`));
+  assert.match(share.picturesDir(), /pictures$/);
+});
+
+test("a failed clipboard offer says so and still removes the private file", async () => {
+  process.env.FAKE_COPY = "fail";
+  const call = area(share.register);
+  await fails(call("studio:share:own", { job: "copy", still: true }), "error", /wl-copy/);
+  assert.deepEqual((await readdir(runtime)).filter(name => name.startsWith("card-studio-share-")), []);
+});
+
+test("a worn video card shares the signed PNG only, and waits for the video check", async () => {
+  process.env.FAKE_VIDEO = "yes";
+  const call = area(share.register);
+  assert.deepEqual(await call("studio:share:state"), { worn: { id: ID, name: "Fox" }, free: false, video: true, videoFailed: false });
+  await fails(call("studio:share:own", { job: "save", still: false }), "input", /Share a video as the original PNG/);
+  await call("studio:share:own", { job: "save", still: true });
+  process.env.FAKE_VIDEO = "fail";
+  await fails(call("studio:share:own", { job: "save", still: true }), "input", /Could not verify the saved video/);
+  assert.equal(((await call("studio:share:state")) as { videoFailed: boolean }).videoFailed, true);
+});
+
+test("the Advanced rows need the worn Free canvas design, and the sticker is its own plane", async () => {
+  const call = area(share.register);
+  await fails(call("studio:share:worn", { id: ID, kind: "card", job: "save" }), "input", /Free canvas/);
+  process.env.FAKE_FREE = "true";
+  await fails(call("studio:share:worn", { id: "ffffffffffff", kind: "card", job: "save" }), "input", /Wear this design/);
+  const sticker = await call("studio:share:worn", { id: ID, kind: "sticker", job: "save" }) as { path: string };
+  assert.match(sticker.path, /\.png$/);
+  const card = await call("studio:share:worn", { id: ID, kind: "card", job: "save" }) as { path: string };
+  const lines = await calls();
+  assert.ok(lines.includes(`studio render ${ID} ${sticker.path} --plane sticker`));
+  assert.ok(lines.includes(`studio render ${ID} ${card.path}`));
+  assert.match(card.path, /\.ryokucard$/);
+  await fails(call("studio:share:own", { job: "burn", still: true }), "input");
+});
+
+test("Back to stock keeps the old profile, and the undo writes it back through profile set", async () => {
+  const call = area(share.register);
+  const { before } = await call("studio:share:stock") as { before: Record<string, unknown> };
+  assert.deepEqual(before.hero, { zoom: 2 });
+  assert.deepEqual((await calls()).slice(-2), ["profile get", "profile reset"]);
+  await call("studio:share:restore", { profile: before });
+  assert.equal((await calls()).at(-1), 'profile set hero={"zoom":2} text.name=Ada text.epithets=["a","b"] style="mono"');
+  await call("studio:share:restore", { profile: {} });
+  assert.equal((await calls()).filter(line => line.startsWith("profile set")).length, 1);
+});
+
+test("badge jobs are checked, and each ends with a fresh badge status", async () => {
+  const call = area(badge.register);
+  const done = await call("studio:badge:job", { action: "unwear" }) as { status: { online: boolean } };
+  assert.equal(done.status.online, true);
+  assert.deepEqual((await calls()).slice(-2), ["design unwear", "badge status"]);
+  await call("studio:badge:job", { action: "wear", folder: "/home/me/Designs/fox" });
+  assert.ok((await calls()).includes("design wear /home/me/Designs/fox"));
+  await call("studio:badge:job", { action: "issue", request: "abc", login: "ada", role: "tester", program: " v2 " });
+  assert.ok((await calls()).includes("badge issue --issuer owner --request abc --login ada --role tester --program v2"));
+  for (const bad of [{ action: "check", folder: "relative" }, { action: "activate", code: "--help" }, { action: "issue", request: "a", login: "b", role: "king" },
+    { action: "rm" }, { action: "pack", folder: "/a", out: "b" }]) {
+    await fails(call("studio:badge:job", bad), "input");
+  }
+  await call("studio:badge:job", { action: "online", on: false });
+  assert.ok((await calls()).includes("badge online off"));
+});
+
+test("a wear that answers with no worn design is an unreadable answer", async () => {
+  const call = area(badge.register);
+  // the fake answers design wear with no worn design: the tab treats that as an unreadable answer
+  const stub = await readFile(join(dir, "ryoku-hub"), "utf8");
+  await writeFile(join(dir, "ryoku-hub"), stub.replace(`"design wear") echo '{"worn":{"name":"X"}}'`, `"design wear") echo '{}'`));
+  await assert.rejects(Promise.resolve(call("studio:badge:job", { action: "wear", folder: "/x" })), (error: unknown) => {
+    assert.ok(error instanceof HubError);
+    assert.equal(error.kind, "output");
+    return true;
+  });
+  await writeFile(join(dir, "ryoku-hub"), stub);
+});
+
+test("account: only a prepared draft's own words go to Go, and a job needs its uuid", async () => {
+  const call = area(account.register);
+  const nonce = "n".repeat(43), sha = "a".repeat(64);
+  await call("studio:account:submit", { nonce, sha });
+  assert.equal((await calls()).at(-1), `account submission submit ${nonce} ${sha} rights policy review`);
+  await call("studio:account:prepare", { kind: "design", path: "/p/pack" });
+  assert.equal((await calls()).at(-1), "account submission prepare design /p/pack");
+  for (const bad of [{ nonce, sha: "x" }, { nonce: "short", sha }, { nonce: "a b".repeat(20), sha }]) {
+    await fails(call("studio:account:submit", bad), "input");
+  }
+  await fails(call("studio:account:prepare", { kind: "other", path: "/p" }), "input");
+  await fails(call("studio:account:prepare", { kind: "hero", path: "rel" }), "input");
+  const uuid = "123e4567-e89b-12d3-a456-426614174000";
+  await call("studio:account:job", { action: "select", id: uuid });
+  assert.equal((await calls()).at(-1), `account submission select ${uuid}`);
+  await call("studio:account:job", { action: "clear" });
+  assert.equal((await calls()).at(-1), "account submission clear");
+  await fails(call("studio:account:job", { action: "upload", id: "../x" }), "input");
+  await fails(call("studio:account:job", { action: "submit" }), "input");
+});
