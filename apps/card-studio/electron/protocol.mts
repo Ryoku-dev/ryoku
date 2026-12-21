@@ -12,6 +12,7 @@ let studio: string | null = null;
 export function serveScheme(): void {
   protocol.handle("studio", async request => {
     if (request.method !== "GET") return new Response(null, { status: 405 });
+    if (["cards", "pack", "hero"].includes(new URL(request.url).host)) return (await import("./card-protocol.mts")).cardResponse(request.url);
     // the Hub's folder appears after `ryoku update`; look again until it does
     studio ??= studioAppDir();
     const found = route(request.url, { app: appDistDir(), projects: projectsDir(), studio });
