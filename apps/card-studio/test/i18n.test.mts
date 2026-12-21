@@ -192,8 +192,13 @@ test("a language change reaches the window live, once, and so do generated words
   await until(() => sent.length === 6, "the updated catalogue");
   assert.deepEqual(sent[5].words, { Save: "احفظي", Open: "فتح" });
 
-  stop();
+  // back to a language read before: parsed again, since only the language in force is kept
   await put(join(place.config, "shell.json"), { language: "es" });
+  await until(() => sent.length === 7, "the change back to Spanish");
+  assert.deepEqual(sent[6], { lang: "es", dir: "ltr", words: { Save: "Guardar" } });
+
+  stop();
+  await put(join(place.config, "shell.json"), { language: "ar" });
   await sleep(400);
-  assert.equal(sent.length, 6);
+  assert.equal(sent.length, 7);
 });

@@ -93,14 +93,18 @@ function refresh(): boolean {
     break;
   }
   const lang = fold(setting(), langs) || fold(systemLocale(), langs) || "en";
+  // English keys are the English words, so en.json is never read (nor is it by I18n.qml)
+  const shipped = root && lang !== "en" ? join(root, `${lang}.json`) : "";
+  // a language made on this machine (ryoku-i18n llm) or a person's fixes win over Ryoku's
+  const generated = join(xdg.config(), "ryoku", "i18n", `${lang}.json`);
   const next: Found = {
     lang,
     dir: langs.some(row => row.code === lang && row.dir === "rtl") ? "rtl" : "ltr",
-    // English keys are the English words, so en.json is never read (nor is it by I18n.qml)
-    shipped: root && lang !== "en" ? catalogue(join(root, `${lang}.json`)) : NONE,
-    // a language made on this machine (ryoku-i18n llm) or a person's fixes win over Ryoku's
-    generated: catalogue(join(xdg.config(), "ryoku", "i18n", `${lang}.json`)),
+    shipped: shipped ? catalogue(shipped) : NONE,
+    generated: catalogue(generated),
   };
+  // only the language in force stays parsed, so switching languages does not pile them up
+  for (const path of parsed.keys()) if (path !== shipped && path !== generated) parsed.delete(path);
   const before = last;
   if (before && (["lang", "dir", "shipped", "generated"] as const).every(key => next[key] === before[key])) return false;
   last = next;
