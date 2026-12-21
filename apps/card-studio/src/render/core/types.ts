@@ -147,6 +147,11 @@ export interface CardCanvasProps {
   view?: { zoom: number; x: number; y: number } | null;
   editingPin?: boolean;             // the editor's pin, as Canvas.qml binds it
   previewPin?: boolean;
+  /** A counter: a card that mounts with one plays its entrance at once, and a new value plays the
+   *  entrance and the scene's reveal again (Preview, Create's Replay). Omitted, the card sits at rest. */
+  replay?: number;
+  /** Arrows and Space reach the scene (TradingCard.navigateScene) while the card plays on its front. */
+  sceneKeys?: boolean;
   onReady?(): void;
   className?: string;
 }

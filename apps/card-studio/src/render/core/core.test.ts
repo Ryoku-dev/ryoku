@@ -14,7 +14,7 @@ import { cssFont, fitText, fontReady, RELEASED, texels, typeface, webpBackground
 import type { Layer, Project } from "../../shared/project.ts";
 import { clock, framesDrawn, invalidate, onFrame, redraw, watchScale } from "./context.ts";
 import type { CardCanvasProps, RenderContext } from "./types.ts";
-import { cardState, fit } from "./view.ts";
+import { cardState, fit, sceneKeysOn } from "./view.ts";
 
 const close = (a: number, b: number, what: string, within = 1e-9) => assert.ok(Math.abs(a - b) < within, `${what}: ${a} vs ${b}`);
 
@@ -423,4 +423,14 @@ test("a view hands the card this machine's card and the editor's pin, and never 
   assert.deepEqual(state.tilt, { x: 0.2, y: -0.1 });
   const bare = cardState({ source: { kind: "classic" } }, 0, null, { x: 0, y: 0 });
   assert.deepEqual([bare.profile, bare.editingPin, bare.previewPin], [null, false, false]);
+});
+
+test("arrows and Space go to the scene only while a world plays on the front and may be turned (G2)", () => {
+  const on = { source: { kind: "design" }, sceneKeys: true, interactive: true, playing: true } as unknown as CardCanvasProps;
+  assert.equal(sceneKeysOn(on, true), true);
+  assert.equal(sceneKeysOn({ ...on, sceneKeys: false }, true), false, "the edit view keeps them");
+  assert.equal(sceneKeysOn(on, false), false, "no world: the page keeps Space");
+  assert.equal(sceneKeysOn({ ...on, playing: false }, true), false, "paused");
+  assert.equal(sceneKeysOn({ ...on, turn: 1 }, true), false, "the back");
+  assert.equal(sceneKeysOn({ ...on, interactive: false }, true), false);
 });

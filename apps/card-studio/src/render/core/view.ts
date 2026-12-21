@@ -30,3 +30,7 @@ export function cardState(p: CardCanvasProps, seconds: number, scene: SceneState
     turn: p.turn ?? 0, entrance: 1, capturing: false, editingPin: !!p.editingPin, previewPin: !!p.previewPin,
   };
 }
+
+/** Arrows and Space reach the scene only while it plays on the card's front and the pointer may turn it
+ *  (TradingCard.qml:63); a card without a world leaves them to the page. */
+export const sceneKeysOn = (p: CardCanvasProps, world: boolean) => !!p.sceneKeys && !!p.interactive && world && !!p.playing && (p.turn ?? 0) <= .5;

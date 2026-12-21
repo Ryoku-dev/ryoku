@@ -47,10 +47,9 @@ The Design workspace, the project store it edits and the Resources section (WP6)
 
 ## Not here yet
 
-- Replay entrance, Preview's arrow keys and Space for the scene, and the mesh scene's handles:
-  CardCanvas gives its host no way into its SceneView (`replay`, `key`, the scene's state).
+- The mesh scene's handles: CardCanvas gives its host no way to the scene's state. Preview's entrance,
+  arrows and Space go through its `replay` and `sceneKeys` props.
 - Importing a QML layer.
 - Depth's local models stay off with their reason when Python lacks its packages (R16); this PC
   has them, so the tests check that state only against `depth-ready`.
-- The AI tab below 1050 px waits for WP8's `src/assistant` on cs/base. After an Apply, reset the
-  back and the focus plane, as AssistantSession.qml did.
+- After an Apply from the AI tab, reset the back and the focus plane, as AssistantSession.qml did.

@@ -10,11 +10,12 @@ import * as THREE from "three";
 import { tr } from "../../shared/i18n.ts";
 import { useLook } from "../../shell/look.ts";
 import card, { designOf, worldShown } from "../card/index.ts";
+import { entranceScale } from "../card/geometry.ts";
 import { createSceneView } from "../scenes/view.ts";
 import { applyLook, blit, clock, createRenderContext, onFrame, redraw, target } from "./context.ts";
 import { createPlaneRenderer } from "./planes.ts";
 import type { CardCanvasProps } from "./types.ts";
-import { cardState, fit } from "./view.ts";
+import { cardState, fit, sceneKeysOn } from "./view.ts";
 
 const CARD = Studio.CARD;
 const clamp = (value: number) => Math.max(-1, Math.min(1, value));
@@ -50,6 +51,8 @@ export function CardCanvas(props: CardCanvasProps) {
     let shown = 0; // the clock's time when this view last played
     let last = 0;
     let ready = false;
+    let replayed = latest.current.replay; // the counter this view has played
+    let entranceAt = replayed === undefined ? -Infinity : performance.now();
 
     const draw = (now: number) => {
       const p = latest.current;
@@ -68,6 +71,13 @@ export function CardCanvas(props: CardCanvasProps) {
       view.update({ settings: project?.card.scene ?? null, playing: running, interactive: !!p.interactive && world && !focus, time: seconds * 6 / loop, reducedMotion: ctx.reducedMotion, scene: cardRenderer.world() });
       view.advance(dt);
       const state = cardState(p, seconds, world ? view.state() : null, tilt);
+      if (p.replay !== replayed) {
+        replayed = p.replay;
+        entranceAt = performance.now();
+        view.replay();
+      }
+      const arriving = !ctx.reducedMotion && now - entranceAt < 900;
+      if (arriving) state.entrance = entranceScale(project?.card.scene ?? null, now - entranceAt);
 
       // fit the card or the focus plane, or follow the explicit view
       const dpr = devicePixelRatio;
@@ -109,7 +119,7 @@ export function CardCanvas(props: CardCanvasProps) {
       const done = cardRenderer.ready();
       if (done && !ready) p.onReady?.();
       ready = done;
-      if ((running && p.seconds === undefined) || view.needsFrames()) redraw(draw);
+      if ((running && p.seconds === undefined) || view.needsFrames() || arriving) redraw(draw);
     };
     drawn.current = draw;
     const stop = onFrame(draw);
@@ -156,11 +166,23 @@ export function CardCanvas(props: CardCanvasProps) {
         redraw(draw);
       }],
     ];
+    // arrows and Space turn and tap the world, ahead of the page's own keys; a field keeps its own
+    const key = (event: KeyboardEvent) => {
+      const p = latest.current;
+      const field = event.target instanceof HTMLElement && (event.target.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(event.target.tagName));
+      if (!sceneKeysOn(p, worldShown(designOf(p.source))) || field || event.ctrlKey || event.altKey || event.metaKey || event.shiftKey) return;
+      if (!view.key(event.key)) return;
+      event.preventDefault();
+      event.stopPropagation();
+      redraw(draw);
+    };
+    window.addEventListener("keydown", key, true);
     for (const [type, listener, options] of listeners) host.addEventListener(type, listener as EventListener, options);
     const resize = new ResizeObserver(() => redraw(draw));
     resize.observe(frame.current!);
     return () => {
       for (const [type, listener] of listeners) host.removeEventListener(type, listener as EventListener);
+      window.removeEventListener("keydown", key, true);
       resize.disconnect();
       stop();
       drawn.current = null;

@@ -531,7 +531,7 @@ export function EditorCanvas({ onDrop, onMenu }: { onDrop(files: File[], at: edi
   const card = useMemo(() => shown && id && <CardCanvas key={editing ? "edit" : "preview"} className="stage-card" source={{ kind: "design", projectId: id, project: shown, video: cover }} profile={profile}
     seconds={seconds} playing={playing} turn={back ? 1 : 0} focusPlane={focusShown}
     view={{ zoom: at.scale, x: -at.left / at.scale, y: -at.top / at.scale }}
-    interactive={!editing || playingScene} editingPin previewPin={previewPin} />,
+    interactive={!editing || playingScene} editingPin previewPin={previewPin} replay={editing ? undefined : 0} sceneKeys={!editing} />,
   [shown, id, cover, profile, seconds, playing, back, focusShown, editing, at.scale, at.left, at.top, playingScene, previewPin]);
 
   return <div ref={frame} className="stage" tabIndex={0} aria-label={tr("Card")} data-dropping={dropping || undefined}
