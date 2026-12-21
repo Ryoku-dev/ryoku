@@ -83,3 +83,16 @@ test("a window stuck while asking pauses the watchdog only for ASKING_CAP_MS", a
     mock.timers.reset();
   }
 });
+
+test("a window that dies during a quit is left, and one that dies otherwise is not", () => {
+  const during = rig({ quit: false });
+  during.quit.close();
+  assert.equal(during.quit.gone(), true);
+  assert.equal(during.calls.exit, 1, "the quit the person asked for is honoured");
+  assert.equal(during.quit.close(), "leave");
+  during.quit.dispose();
+  const idle = rig({ quit: false });
+  assert.equal(idle.quit.gone(), false);
+  assert.equal(idle.calls.exit, 0);
+  idle.quit.dispose();
+});

@@ -97,6 +97,14 @@ export function createQuit(io: QuitIo, waitMs = QUIT_WAIT_MS) {
       arm();
       if (quit) leave();
     },
+    /** The window died. True when a quit was under way, which is honoured by leaving. */
+    gone(): boolean {
+      const underway = quitting || leaving;
+      quitting = false;
+      arm();
+      if (underway && !leaving) leave();
+      return underway;
+    },
     dispose: stop,
   };
 }

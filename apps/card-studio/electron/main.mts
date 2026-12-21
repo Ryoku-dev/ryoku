@@ -111,8 +111,9 @@ function runApp(): void {
       console.error(`card-studio: the window stopped (${details.reason})`);
       ready = false;
       windowAsking(false);
-      quit.done(false);
-      if (!win || win.isDestroyed() || details.reason === "clean-exit") return;
+      // a quit under way is honoured: the person asked to leave, so a reload would undo it
+      const quitUnderway = quit.gone();
+      if (quitUnderway || !win || win.isDestroyed() || details.reason === "clean-exit") return;
       if (reloaded) {
         quit.done(true);
       } else {
