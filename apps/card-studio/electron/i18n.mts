@@ -78,12 +78,20 @@ function catalogue(path: string): Record<string, string> {
   let words = NONE;
   try {
     const map: unknown = JSON.parse(readFileSync(path, "utf8"));
-    if (map && typeof map === "object" && !Array.isArray(map)) {
-      words = Object.fromEntries(Object.entries(map).filter(([, text]) => typeof text === "string" && text !== ""));
-    }
+    if (map && typeof map === "object" && !Array.isArray(map)) words = usable(map as Record<string, unknown>);
   } catch { /* unreadable or not JSON: no words */ }
   parsed.set(path, { stamp, words });
   return words;
+}
+
+// An empty or non-text entry is a missing word. Ryoku's catalogues have none, so the map is
+// copied only when one must go: copying 15,000 words takes longer than parsing them.
+function usable(map: Record<string, unknown>): Record<string, string> {
+  const bad = (text: unknown) => typeof text !== "string" || text === "";
+  for (const key in map) {
+    if (bad(map[key])) return Object.fromEntries(Object.entries(map).filter(([, text]) => !bad(text))) as Record<string, string>;
+  }
+  return map as Record<string, string>;
 }
 
 interface Found { lang: string; dir: "ltr" | "rtl"; shipped: Record<string, string>; generated: Record<string, string> }
@@ -115,7 +123,9 @@ function refresh(): boolean {
   const before = last;
   if (before && (["lang", "dir", "shipped", "generated"] as const).every(key => next[key] === before[key])) return false;
   last = next;
-  current = { lang, dir: next.dir, words: { ...next.shipped, ...next.generated } };
+  // merged only when both have words: Ryoku's catalogue alone is used as parsed
+  const words = next.generated === NONE ? next.shipped : next.shipped === NONE ? next.generated : { ...next.shipped, ...next.generated };
+  current = { lang, dir: next.dir, words };
   return true;
 }
 
