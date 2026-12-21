@@ -39,7 +39,7 @@ function fixture(t, script) {
   copyFileSync(new URL("../bin/ryoku-card-studio", import.meta.url), launcher);
   writeFileSync(join(root, "electron/electron"), "#!/bin/sh\n" + script, { mode: 0o755 });
   writeFileSync(join(root, "bin/qs"), `#!/bin/sh
-[ -z "$ELECTRON_RUN_AS_NODE$RYOKU_STUDIO_CLASSIC$RYOKU_STUDIO_QML$RYOKU_STUDIO_LOCK" ] || exit 2
+[ -z "$ELECTRON_RUN_AS_NODE$RYOKU_STUDIO_QML$RYOKU_STUDIO_LOCK" ] || exit 2
 printf '%s\\n' "$@" "$RYOKU_STUDIO_START" "$QT_SCREEN_SCALE_FACTORS"
 `, { mode: 0o755 });
   const env = {
@@ -47,7 +47,7 @@ printf '%s\\n' "$@" "$RYOKU_STUDIO_START" "$QT_SCREEN_SCALE_FACTORS"
     XDG_DATA_HOME: join(root, "data"), XDG_CACHE_HOME: join(root, "cache"), XDG_STATE_HOME: join(root, "state"),
     PATH: join(root, "bin") + ":/usr/bin:/bin",
     RYOKU_STUDIO_QML: join(root, "QML Studio"), RYOKU_STUDIO_START: "design/0123456789ab",
-    QT_SCREEN_SCALE_FACTORS: "DP-1=0.8", RYOKU_STUDIO_CLASSIC: "1", ELECTRON_RUN_AS_NODE: "1",
+    QT_SCREEN_SCALE_FACTORS: "DP-1=0.8", ELECTRON_RUN_AS_NODE: "1",
   };
   return { launcher, env };
 }

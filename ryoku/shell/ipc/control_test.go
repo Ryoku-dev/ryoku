@@ -713,6 +713,50 @@ func TestStudioFormSectionOpensElectronCold(t *testing.T) {
 	}
 }
 
+// R14, both ways with the real launcher script and no daemon: Electron is the Studio, and when it
+// cannot start (exit 78, no WebGL2) the same open lands in the QML Studio on the same section;
+// RYOKU_CARD_STUDIO=qml never runs Electron at all.
+func TestDirectStudioElectronFallsBackToQML(t *testing.T) {
+	launcherScript, err := os.ReadFile("../../../apps/card-studio/bin/ryoku-card-studio")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, tc := range []struct{ name, mode, electron, want string }{
+		{"electron runs", "", "echo electron \"$@\" >> \"$LOG\"", "--section design --project 0123456789ab"},
+		{"no WebGL2", "", "echo electron >> \"$LOG\"; exit 78", "qs -p /cfg/quickshell/hub/studio design/0123456789ab"},
+		{"qml override", "qml", "echo electron >> \"$LOG\"", "qs -p /cfg/quickshell/hub/studio design/0123456789ab"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			app, bin := t.TempDir(), t.TempDir()
+			stubStudioLauncher(t, filepath.Join(app, "bin"))
+			t.Setenv("XDG_CONFIG_HOME", "/cfg")
+			t.Setenv("RYOKU_CARD_STUDIO", tc.mode)
+			t.Setenv("XDG_RUNTIME_DIR", bin)
+			t.Setenv("RYOKU_STUDIO_START", "")
+			t.Setenv("LOG", filepath.Join(bin, "log"))
+			t.Setenv("PATH", bin+":"+os.Getenv("PATH"))
+			for _, dir := range []string{"bin", "electron"} {
+				if err := os.Mkdir(filepath.Join(app, dir), 0o755); err != nil {
+					t.Fatal(err)
+				}
+			}
+			if err := os.WriteFile(filepath.Join(app, "bin/ryoku-card-studio"), launcherScript, 0o755); err != nil {
+				t.Fatal(err)
+			}
+			writeCommandStub(t, filepath.Join(app, "electron"), "electron", tc.electron)
+			// an `ipc call` finds no running studio; any other call is a start
+			writeCommandStub(t, bin, "qs", `case "$*" in *" ipc "*) echo "No running instances" >&2; exit 1;; esac; echo "qs $* $RYOKU_STUDIO_START" >> "$LOG"`)
+			if err := directStudio([]string{"open", "design", "0123456789ab"}); err != nil {
+				t.Fatal(err)
+			}
+			hubWaitFor(t, func() bool { b, _ := os.ReadFile(os.Getenv("LOG")); return strings.Contains(string(b), tc.want) })
+			if b, _ := os.ReadFile(os.Getenv("LOG")); tc.mode == "qml" && strings.Contains(string(b), "electron") {
+				t.Fatalf("the override ran Electron: %q", b)
+			}
+		})
+	}
+}
+
 func TestStudioColdCommands(t *testing.T) {
 	for _, tc := range []struct {
 		installed              bool

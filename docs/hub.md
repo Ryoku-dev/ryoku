@@ -423,6 +423,11 @@ If Electron lacks WebGL2 or fails in the first ten seconds, the launcher
 opens that Quickshell window on the requested section. Quickshell honours
 `displays.ui_scale`. The Electron editor does not apply this setting yet.
 
+A desktop picks the Electron Studio up through `ryoku update`: the deploy
+builds the app into `~/.local/lib/ryoku-card-studio/` and links
+`ryoku-card-studio` onto `PATH`, and from then on `ryoku-shell studio open`
+starts it. A build that fails leaves the previous install, or Quickshell.
+
 Close Card Studio and run `ryoku-shell studio use qml` to keep using
 Quickshell. Run `ryoku-shell studio use electron` to return to Electron
 when installed. The shell checks `$XDG_CONFIG_HOME/ryoku/card-studio-qml`
