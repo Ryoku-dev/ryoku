@@ -24,7 +24,7 @@ function CardTab() {
   const worn = card?.worn.live ?? null;
   const { world, dragon } = worldOf(face.source, false);
   const clip = useClip(worn?.id ?? "", true);
-  const open = store.snapshot().id;
+  const open = store.id;
   const putOn = () => open && wearDesign(open, why => why ? toast(why, { error: true }) : void wore());
 
   return <div className="tab-card">
