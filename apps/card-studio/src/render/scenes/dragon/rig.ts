@@ -1,6 +1,6 @@
 // Dragon.qml and DragonWorld.qml at 24b9a5eb3. The camera orbits the island
 // independently of the six-second pose shared by both renderers.
-import { Euler, MathUtils, Matrix4, Vector3 } from "three";
+import { BufferAttribute, BufferGeometry, Euler, MathUtils, Matrix4, Vector3 } from "three";
 import * as Dragon from "@hub/components/about/scenes/Dragon.js";
 import * as Body from "@hub/components/about/scenes/DragonBody.js";
 import * as Island from "@hub/components/about/scenes/DragonIsland.js";
@@ -10,6 +10,23 @@ import type { SceneState } from "../../core/types.ts";
 
 export const width = 252, height = 352, span = 215;
 const radians = MathUtils.degToRad;
+
+function attribute(vectors: Mesh.Vector[]) {
+  const attribute = new BufferAttribute(new Float32Array(vectors.length * 3), 3);
+  vectors.forEach(({ x, y, z }, i) => attribute.setXYZ(i, x, y, z));
+  return attribute;
+}
+
+export function geometryFor(part: Mesh.Joint) {
+  const { positions, colors } = Mesh.buffers(part);
+  const geometry = new BufferGeometry();
+  geometry.setAttribute("position", attribute(positions));
+  // Repeater3D drops the normal property on each JS array. The Hub
+  // consequently draws face normals, even on the horns and ribs.
+  geometry.computeVertexNormals();
+  geometry.setAttribute("color", attribute(colors));
+  return geometry;
+}
 
 export function createRig() {
   const parts = [

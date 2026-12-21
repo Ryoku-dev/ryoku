@@ -8,7 +8,7 @@ import * as Island from "@hub/components/about/scenes/DragonIsland.js";
 import * as Mesh from "@hub/components/about/scenes/DragonMesh.js";
 import * as Raster from "@hub/components/about/scenes/DragonSoft.js";
 import { createSceneView } from "../view.ts";
-import { createRig, height, qtMatrix, span, width } from "./rig.ts";
+import { createRig, geometryFor, height, qtMatrix, span, width } from "./rig.ts";
 
 test("Moonfang breathes, looks both ways, blinks and loops like the Hub", () => {
   const source = readFileSync(new URL("../../../../../../ryoku/hub/quickshell/components/about/scenes/Dragon.js", import.meta.url), "utf8");
@@ -39,6 +39,19 @@ test("the eight joints fit the triangle budget and have finite, coloured buffers
     }
   }
   assert.ok(count < 16000);
+});
+
+test("Moonfang keeps Qt's faceted skull instead of interpolating the JS vertex normals", () => {
+  const skull = geometryFor(createRig().parts[2]);
+  const normal = skull.getAttribute("normal");
+  assert.equal(normal.count, skull.getAttribute("position").count);
+  assert.ok(normal.count > 0);
+  for (let i = 0; i < normal.count; i += 3) {
+    const face = new Vector3().fromBufferAttribute(normal, i);
+    assert.deepEqual(new Vector3().fromBufferAttribute(normal, i + 1), face);
+    assert.deepEqual(new Vector3().fromBufferAttribute(normal, i + 2), face);
+  }
+  skull.dispose();
 });
 
 test("jaw and eyes inherit the skull pose and both flames stay on their wicks through a full orbit", () => {
