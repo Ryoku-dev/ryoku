@@ -4,6 +4,7 @@ import (
 	"bufio"
 	"bytes"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -70,7 +71,7 @@ func TestActEmitsLuaDialect(t *testing.T) {
 		{"workspace layout", []string{"workspace.layout", "9", "master"},
 			[]string{"eval", `hl.workspace_rule({ workspace = "9", layout = "master" })`}},
 		{"border colours", []string{"decoration.borderColors", "#f3701e", "#0e0d0b"},
-			[]string{"eval", `hl.config({general={["col.active_border"]="rgb(f3701e)",["col.inactive_border"]="rgb(0e0d0b)"}}); ` + refreshGroupbar}},
+			[]string{"eval", `local general={["col.active_border"]="rgb(f3701e)",["col.inactive_border"]="rgb(0e0d0b)"}` + groupbarUpdate}},
 		{"clear shader", []string{"decoration.screenShader"},
 			[]string{"eval", `hl.config({ decoration = { screen_shader = "" } })`}},
 		// Top-level hyprctl commands are not keywords and work unchanged.
@@ -102,6 +103,35 @@ func TestActEmitsLuaDialect(t *testing.T) {
 				t.Errorf("argv mismatch\n got: %q\nwant: %q", got, tc.want)
 			}
 		})
+	}
+}
+
+func TestGroupbarPaletteRefresh(t *testing.T) {
+	lua, err := exec.LookPath("lua")
+	if err != nil {
+		t.Skip("lua is required for the groupbar config fixture")
+	}
+	t.Setenv("XDG_CONFIG_HOME", t.TempDir())
+	t.Setenv("XDG_CACHE_HOME", t.TempDir())
+	var programs []string
+	restore := stubCtl(t, func(args ...string) ([]byte, error) {
+		if len(args) != 2 || args[0] != "eval" {
+			t.Fatalf("unexpected command %q", args)
+		}
+		programs = append(programs, args[1])
+		return nil, nil
+	})
+	defer restore()
+	if err := runAct([]string{"decoration.borderColors", "#112233", "#445566"}); err != nil {
+		t.Fatal(err)
+	}
+	if err := runAct([]string{"decoration.borderColors"}); err != nil {
+		t.Fatal(err)
+	}
+	cmd := exec.Command(lua, append([]string{"tests/hyprland-groupbar.lua"}, programs...)...)
+	cmd.Dir = "../../.."
+	if out, err := cmd.CombinedOutput(); err != nil {
+		t.Fatalf("groupbar config: %v\n%s", err, out)
 	}
 }
 
@@ -305,6 +335,7 @@ func TestActRejectsMissingArgs(t *testing.T) {
 		{"cursor.set", "Bibata"},
 		{"cursor.visibility"},
 		{"output.power"},
+		{"decoration.borderColors", "#112233"},
 		{"output.refresh"},
 		{"output.refresh", "eDP-1"},
 		{"window.summon"},

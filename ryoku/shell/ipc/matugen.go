@@ -1399,12 +1399,13 @@ func borderColorsForDesktop() (active, inactive string, ok bool) {
 func (d *daemon) applyBorderColors() bool {
 	d.borderMu.Lock()
 	defer d.borderMu.Unlock()
-	active, inactive, ok := borderColorsForDesktop()
-	if !ok {
-		return false
-	}
 	if d.wmc == nil || !d.wmc.Can(wm.CapPaletteBorder) {
 		return false
+	}
+	active, inactive, ok := borderColorsForDesktop()
+	if !ok || active == "" || inactive == "" {
+		// Tabs still have a style before the first wallpaper palette is ready.
+		return d.wmc.Can(wm.CapLiveConfigEval) && d.wmc.Act(wm.ActionBorderColors) == nil
 	}
 	return d.wmc.Act(wm.ActionBorderColors, active, inactive) == nil
 }
@@ -1724,12 +1725,18 @@ func matugenColoursSig(frame []byte) string {
 			Colours  string `json:"colours"`
 			Design   string `json:"design"`
 			Contrast string `json:"contrast"`
+			Tint     string `json:"tint"`
 		} `json:"theme"`
+		Palette json.RawMessage `json:"themePalette"`
 	}
 	if json.Unmarshal(frame, &doc) != nil {
 		return ""
 	}
-	return doc.Theme.Colours + ":" + doc.Theme.Design + ":" + doc.Theme.Contrast
+	sig := doc.Theme.Colours + ":" + doc.Theme.Design + ":" + doc.Theme.Contrast + ":" + doc.Theme.Tint
+	if doc.Theme.Colours == "wallpaper" {
+		sig += ":" + string(doc.Palette)
+	}
+	return sig
 }
 
 // fontSig fingerprints the frame's UI and terminal font keys, so a change to

@@ -1671,6 +1671,17 @@ echo "$*" >> "$ACT_LOG"
 	if err != nil || !strings.HasPrefix(string(got), "act decoration.borderColors ") || strings.Count(string(got), "\n") != 1 {
 		t.Fatalf("expected one live update without reload, got %q (%v)", got, err)
 	}
+	if err := os.MkdirAll(filepath.Join(dir, "ryoku"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(dir, "ryoku", "shell.json"), []byte(`{"theme":{"colours":"wallpaper"}}`), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	d.refreshPaletteDecorations()
+	log, err := os.ReadFile(os.Getenv("ACT_LOG"))
+	if err != nil || string(log) != string(got)+"act decoration.borderColors\n" {
+		t.Fatalf("expected a style-only update without a border palette or reload, got %q (%v)", log, err)
+	}
 }
 
 func TestMatugenColoursSig(t *testing.T) {
@@ -1679,6 +1690,8 @@ func TestMatugenColoursSig(t *testing.T) {
 		`{"theme":{"design":"fluent","colours":"wallpaper","contrast":"standard"}}`,
 		`{"theme":{"design":"material","colours":"ryoku","contrast":"standard"}}`,
 		`{"theme":{"design":"material","colours":"wallpaper","contrast":"high"}}`,
+		`{"theme":{"design":"material","colours":"wallpaper","contrast":"standard","tint":"low"}}`,
+		`{"theme":{"design":"material","colours":"wallpaper","contrast":"standard"},"themePalette":{"surface":"#003344"}}`,
 	} {
 		if base == matugenColoursSig([]byte(change)) {
 			t.Errorf("missed decoration change: %s", change)

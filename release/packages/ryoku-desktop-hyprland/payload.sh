@@ -37,6 +37,7 @@ install_payload() {
 
   install -Dm755 "$RYOKU_BUILD_DIR/ryoku-wm-hyprland" \
     "$pkgdir/usr/bin/ryoku-wm-hyprland"
+  install -Dm755 "$RYOKU_BUILD_DIR/ryoku-tab-style" "$pkgdir/usr/bin/ryoku-tab-style"
   install -d "$pkgdir/usr/lib/qt6/qml/Ryoku/Wm/Hyprland"
   cp -a "$_repo/ryoku/wm/hyprland/qml/." \
     "$pkgdir/usr/lib/qt6/qml/Ryoku/Wm/Hyprland/"
@@ -48,6 +49,8 @@ build)
   mkdir -p "$RYOKU_BUILD_DIR"
   cd "$_repo/ryoku/wm/hyprland"
   go build -mod=vendor -o "$RYOKU_BUILD_DIR/ryoku-wm-hyprland" .
+  cd "$_repo/docs/lithic/library/go"
+  GOPROXY=off go build -mod=readonly -trimpath -o "$RYOKU_BUILD_DIR/ryoku-tab-style" ./cmd/ryoku-tab-style
   ;;
   install)
     pkgdir=${2:?install requires a destination root}

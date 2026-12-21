@@ -88,6 +88,7 @@ prepare_prebuilt() {
       ;;
     ryoku-desktop-hyprland)
       fake_binary "$dir/ryoku-wm-hyprland"
+      fake_binary "$dir/ryoku-tab-style"
       ;;
     ryoku-blobs)
       mkdir -p \

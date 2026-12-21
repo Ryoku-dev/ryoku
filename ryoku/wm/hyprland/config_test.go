@@ -329,7 +329,7 @@ func TestBorderFollowsPaletteGatesConfigAndAct(t *testing.T) {
 		if err := runAct([]string{"decoration.borderColors", "#112233", "#445566"}); err != nil {
 			t.Fatal(err)
 		}
-		if len(got) != 2 || got[0] != "eval" || got[1] != refreshGroupbar || strings.Contains(got[1], "col.active_border") {
+		if len(got) != 2 || got[0] != "eval" || got[1] != "local general=nil"+groupbarUpdate || strings.Contains(got[1], "col.active_border") {
 			t.Fatalf("expected only the groupbar refresh, got %q", got)
 		}
 	})

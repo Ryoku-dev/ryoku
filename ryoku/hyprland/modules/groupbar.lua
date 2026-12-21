@@ -1,107 +1,81 @@
-local home = os.getenv("HOME")
-local config = os.getenv("XDG_CONFIG_HOME") or home .. "/.config"
-local cache = os.getenv("XDG_CACHE_HOME") or home .. "/.cache"
+local style = require("modules.groupbar_style")
+local groupbar = {}
+local pinned, last_rounding = {}, nil
 
-local function read(path)
-    local file = io.open(path, "r")
-    if not file then return "" end
-    local data = file:read("*a")
-    file:close()
-    return data
-end
+-- A gradient can itself be a table. Only these config sections contain keys.
+local sections = { general = true, ["general.col"] = true, group = true,
+    ["group.col"] = true, ["group.groupbar"] = true, ["group.groupbar.col"] = true }
 
-local function field(data, key)
-    return data:match('"' .. key .. '"%s*:%s*"([^"]*)"')
-end
-
-local function theme_settings()
-    local shell = read(config .. "/ryoku/shell.json")
-    for theme in shell:gmatch('"theme"%s*:%s*(%b{})') do
-        if field(theme, "colours") or field(theme, "design") then return theme end
-    end
-    return ""
-end
-
-local function mix(base, ink, weight)
-    local function channel(i)
-        local a = tonumber(base:sub(i, i + 1), 16)
-        local b = tonumber(ink:sub(i, i + 1), 16)
-        return math.floor(a + (b - a) * weight + 0.5)
-    end
-    return ("%02x%02x%02x"):format(channel(1), channel(3), channel(5))
-end
-
-local function palette(theme)
-    local colors = {}
-    for key, hex in read(cache .. "/ryoku/colors.json"):gmatch('"(%w+)"%s*:%s*"#(%x%x%x%x%x%x)"') do
-        colors[key] = hex
-    end
-    local name = field(theme, "theme")
-    local fixed = name and name ~= "" and name ~= "Wallpaper" and name ~= "Default"
-    if not (fixed or field(theme, "colours") == "wallpaper") or not colors.onSurface then
-        local mode = field(read(config .. "/ryoku/matugen.json"), "mode")
-        local surface = colors.surface or colors.background or "100e0c"
-        local light = mode == "light" or (mode ~= "dark" and tonumber(surface:sub(1, 2), 16) >= 128)
-        -- Signature roles from docs/material/colours.json.
-        if light then
-            return {
-                surfaceContainer = "f4ede6", onSurface = "36322d", onSurfaceVariant = "635e59",
-                secondaryContainer = "ffdbcf", onSecondaryContainer = "5d4036",
-            }
+local function record(options, prefix)
+    for key, value in pairs(options) do
+        if type(key) == "string" then
+            local path = prefix .. key:gsub(":", ".")
+            if sections[path] and type(value) == "table" then
+                record(value, path .. ".")
+            else
+                pinned[path] = true
+            end
         end
-        return {
-            surfaceContainer = "1c1916", onSurface = "ece4dd", onSurfaceVariant = "b1aaa3",
-            secondaryContainer = "5d4036", onSecondaryContainer = "ffdbcf",
-        }
     end
-    return colors
 end
 
-local radii = { lithic = 3, material = 8, adwaita = 9, fluent = 4 }
-
-local function apply()
-    local theme = theme_settings()
-    local style = field(theme, "design") or "lithic"
-    local p = palette(theme)
-    local base = p.surfaceContainer or p.surface or p.background or "1c1916"
-    local ink = p.onSurface
-    local muted = p.onSurfaceVariant or ink
-    local selected = mix(base, ink, style == "adwaita" and 0.1 or 0.12)
-    local label = ink
-    if style == "material" and p.secondaryContainer and p.onSecondaryContainer
-        and p.secondaryContainer ~= base then
-        selected, label = p.secondaryContainer, p.onSecondaryContainer
+local function unpinned(prefix, options)
+    for key in pairs(options) do
+        if pinned[prefix .. key] then options[key] = nil end
     end
-    if field(theme, "contrast") == "high" then
-        selected, label, muted = ink, base, ink
-    end
+    return options
+end
 
+local function borders()
     local active = hl.get_config("general.col.active_border")
     local inactive = hl.get_config("general.col.inactive_border")
-    hl.config({ group = {
-        ["col.border_active"] = active,
-        ["col.border_inactive"] = inactive,
-        ["col.border_locked_active"] = active,
-        ["col.border_locked_inactive"] = inactive,
-        groupbar = {
-            gradients = true,
-            height = 30,
-            font_size = 13,
-            font_weight_active = "semibold",
-            gaps_in = 4,
-            gaps_out = 0,
-            gradient_round_only_edges = false,
-            gradient_rounding = radii[style] or radii.lithic,
-            indicator_height = 0,
-            indicator_gap = 0,
-            ["col.active"] = "rgb(" .. selected .. ")",
-            ["col.inactive"] = "rgb(" .. base .. ")",
-            ["col.locked_active"] = "rgb(" .. selected .. ")",
-            ["col.locked_inactive"] = "rgb(" .. base .. ")",
-            text_color = "rgb(" .. label .. ")",
-            text_color_inactive = "rgb(" .. muted .. ")",
-        },
-    } })
+    return unpinned("group.", {
+        ["col.border_active"] = active, ["col.border_locked_active"] = active,
+        ["col.border_inactive"] = inactive, ["col.border_locked_inactive"] = inactive,
+    })
 end
 
-return apply
+local function refresh(general)
+    if general and next(unpinned("general.", general)) then hl.config({ general = general }) end
+    local group = borders()
+    local look = style()
+    if look then
+        local bar = unpinned("group.groupbar.", {
+            ["col.active"] = look.active, ["col.locked_active"] = look.active,
+            ["col.inactive"] = look.inactive, ["col.locked_inactive"] = look.inactive,
+            text_color = look.active_text, text_color_inactive = look.inactive_text,
+            gradient_rounding = look.rounding ~= last_rounding and look.rounding or nil,
+        })
+        last_rounding = look.rounding
+        if next(bar) then group.groupbar = bar end
+    end
+    if next(group) then hl.config({ group = group }) end
+end
+
+function groupbar.setup(load_overrides)
+    pinned, last_rounding, groupbar.refresh = {}, nil, nil
+    hl.config({ group = { groupbar = {
+        gradients = true, height = 30, font_size = 13, font_weight_active = "semibold",
+        gaps_in = 4, gaps_out = 0, gradient_round_only_edges = false,
+        indicator_height = 0, indicator_gap = 0,
+    } } })
+    refresh()
+
+    -- Track writes, not value differences: an override may match today's palette.
+    local config = hl.config
+    local function observe(options, ...)
+        if type(options) == "table" then record(options, "") end
+        return config(options, ...)
+    end
+    hl.config = observe
+    local ok, err = pcall(load_overrides)
+    if hl.config == observe then hl.config = config end
+    if not ok then error(err, 0) end
+    if pinned["general.col.active_border"] or pinned["general.col.inactive_border"] then
+        local group = borders()
+        if next(group) then hl.config({ group = group }) end
+    end
+    groupbar.refresh = refresh
+end
+
+return groupbar

@@ -25,6 +25,7 @@ let
   wmHyprland = import ./ryoku-wm-provider.nix {
     inherit pkgs src;
     provider = "hyprland";
+    withTabStyle = true;
   };
 
   wmNiri = import ./ryoku-wm-provider.nix {
