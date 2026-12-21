@@ -218,10 +218,11 @@ null). `ctx.invalidate()` asks for one frame and `onFrame(draw)` runs `draw` on 
 rest: a view asks for the next frame only while it plays or its scene view animates
 (`view.needsFrames()`), and async loads call `invalidate()` when they land. `ctx.style`, `dark`,
 `reducedMotion` and `colors` (the Lithic roles `fg fg2 fg3 sel onSel jade jasper amber ground vein edge
-scrim`, as CSS colours) follow the look through `applyLook`; `assetUrl`, `libraryUrl` and `appUrl` name
-studio:// URLs as `electron/paths.mts` routes them. `src/render/scenes/<preset>/index.ts`
-default-exports a `SceneModule` and `src/render/fx/<id>/index.ts` a `PassModule`; the registries find
-them by folder. `_demo` is a gradient scene that proves the path; no card can pick it.
+scrim gold lapis stone1 stone4`, as CSS colours) follow the look through `applyLook`; `assetUrl`,
+`libraryUrl` and `appUrl` name studio:// URLs as `electron/paths.mts` routes them.
+`src/render/scenes/<preset>/index.ts` default-exports a `SceneModule` and `src/render/fx/<id>/index.ts`
+a `PassModule`; the registries find them by folder. `_demo` is a gradient scene that proves the path;
+no card can pick it.
 
 **Stubs** the owning packages replace: `core/context.ts`, `core/planes.ts` (every plane null, `ready()`
 true) and `core/canvas.tsx` (WP2); `card/index.ts` (WP3): the plate in the palette's colour and, when

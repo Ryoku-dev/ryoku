@@ -54,6 +54,8 @@ func export(desktop palette.Desktop) look {
 		"line": roles.Vein, "edge": edge, "action": roles.Sel, "on-action": roles.OnSel,
 		"focus": roles.Sel, "signal": roles.Sel, "signal-wash": roles.Container, "signal-quiet": roles.Fg3,
 		"success": roles.Jade, "danger": roles.Jasper, "danger-fill": roles.Jasper, "warning": roles.Amber, "scrim": roles.Scrim,
+		// the metals and stones Card Studio's card reads as TradingCard.qml does
+		"gold": roles.Gold, "lapis": roles.Lapis, "stone1": roles.Stone1, "stone4": roles.Stone4,
 		"native-pane-stroke": planes.PaneStroke, "native-card-stroke": planes.CardStroke,
 	}
 	variables := make(map[string]string, 256)

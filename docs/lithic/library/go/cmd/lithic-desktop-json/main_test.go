@@ -32,7 +32,8 @@ func TestExportEveryStyleAndMode(t *testing.T) {
 				t.Fatalf("%s %s: design %q dark %v reduce %v", style, mode, got.Design, got.Dark, got.ReduceMotion)
 			}
 			for _, name := range []string{"--paper", "--ink", "--surface", "--line", "--action", "--on-action", "--focus",
-				"--success", "--danger", "--control-radius", "--native-panel-radius", "--lithic-corner-button",
+				"--success", "--danger", "--gold", "--lapis", "--stone1", "--stone4",
+				"--control-radius", "--native-panel-radius", "--lithic-corner-button",
 				"--lithic-alpha-hover-ink", "--lithic-paint-focus", "--lithic-motion-press", "--lithic-motion-curve-tint"} {
 				if got.Variables[name] == "" {
 					t.Errorf("%s %s: %s missing", style, mode, name)

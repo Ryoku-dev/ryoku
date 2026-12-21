@@ -39,9 +39,6 @@ or unwear. The profile can arrive before its badge. Pass the snapshot as
 - Motion scale: export `Lithic.motionScale` with the look and add it to the
   render context. The card scales its 390 ms flip by it and the host the 900 ms
   entrance.
-- Colours: export `gold`, `lapis`, `stone1` and `stone4` with the look and add
-  them to the roles in `context.ts`. Until then the card falls back to `amber`,
-  `sel`, `ground` and `fg`.
 
 ## Checks
 

@@ -5,10 +5,11 @@ import type { Look } from "../../shared/api/core.ts";
 import type { RenderContext } from "./types.ts";
 
 // The Lithic roles the card reads, from the variables src/shell/look.ts puts on :root (the
-// exporter's names, docs/lithic/library/go/cmd/lithic-desktop-json). It exports no gold or lapis.
+// exporter's names, docs/lithic/library/go/cmd/lithic-desktop-json)
 const ROLES: Record<string, string> = {
   fg: "--ink", fg2: "--muted", fg3: "--subtle", sel: "--action", onSel: "--on-action", jade: "--success",
   jasper: "--danger", amber: "--warning", ground: "--rail", vein: "--line", edge: "--edge", scrim: "--scrim",
+  gold: "--gold", lapis: "--lapis", stone1: "--stone1", stone4: "--stone4",
 };
 
 // Draws run on the next animation frame, and only the ones that asked: invalidate() asks for
