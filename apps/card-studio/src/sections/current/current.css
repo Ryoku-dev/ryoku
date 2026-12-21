@@ -49,10 +49,13 @@
 .choice button[aria-checked="true"] { background: var(--action); color: var(--on-action); }
 
 .slide { width: 200px; accent-color: var(--action); }
+/* the knob travels by a fixed offset, so the switch keeps its own left to right inside a right to left row */
+[data-slot="switch"] { direction: ltr; }
+[data-slot="switch-thumb"] { display: block; }
 /* Lithic's switch is drawn by ryoku-native.css; the other looks take their control corners here */
 :root:not([data-ryoku-look="lithic"]) [data-slot="switch"] { width: 40px; height: 22px; padding: 2px; border: 1px solid var(--edge);
   border-radius: calc(var(--control-radius) + 4px); background: var(--raised); transition: background-color 150ms; }
-:root:not([data-ryoku-look="lithic"]) [data-slot="switch-thumb"] { display: block; width: 16px; height: 16px;
+:root:not([data-ryoku-look="lithic"]) [data-slot="switch-thumb"] { width: 16px; height: 16px;
   border-radius: var(--control-radius); background: var(--muted); transition: translate 150ms; }
 :root:not([data-ryoku-look="lithic"]) [data-slot="switch"][data-state="checked"] { background: var(--action); border-color: var(--action); }
 :root:not([data-ryoku-look="lithic"]) [data-slot="switch"][data-state="checked"] [data-slot="switch-thumb"] { background: var(--on-action); translate: 18px 0; }

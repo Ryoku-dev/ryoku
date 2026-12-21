@@ -86,6 +86,8 @@ test("Your card: pick, tune and undo, refuse a word, switch layout, wear and tak
   const config = join(box.env.XDG_CONFIG_HOME, "ryoku");
   await mkdir(config, { recursive: true });
   await writeFile(join(config, "shell.json"), JSON.stringify({ theme: { design: process.env.CARD_STUDIO_STYLE || "lithic" } }));
+  // CARD_STUDIO_MODE=light and CARD_STUDIO_RTL=1 are for the proof pictures of those two looks
+  if (process.env.CARD_STUDIO_MODE === "light") await writeFile(join(config, "matugen.json"), JSON.stringify({ mode: "light" }));
   const profile = async () => JSON.parse(await readFile(join(config, "profile.json"), "utf8").catch(() => "{}"));
   const picture = join(box.root, "synthetic.png");
   await writeFile(picture, png());
@@ -100,7 +102,7 @@ test("Your card: pick, tune and undo, refuse a word, switch layout, wear and tak
   t.after(() => { view.close(); child.kill("SIGTERM"); });
   await view.send("Emulation.setDeviceMetricsOverride", { width: 960, height: 540, deviceScaleFactor: 1, mobile: false });
   const shots = process.env.CARD_STUDIO_SHOTS;
-  const style = process.env.CARD_STUDIO_STYLE || "lithic";
+  const style = (process.env.CARD_STUDIO_STYLE || "lithic") + (process.env.CARD_STUDIO_MODE === "light" ? "-light" : "") + (process.env.CARD_STUDIO_RTL ? "-rtl" : "");
   const shot = async name => { if (shots) await view.shot(join(shots, `wp10a-${name}-${style}.png`)); };
   const click = (selector, text) => view.evaluate(`(() => {
     const hit = [...document.querySelectorAll(${JSON.stringify(selector)})].find(el => !${JSON.stringify(text)} || (el.getAttribute("aria-label") ?? el.innerText).trim() === ${JSON.stringify(text)});
@@ -111,7 +113,7 @@ test("Your card: pick, tune and undo, refuse a word, switch layout, wear and tak
   const hero = async () => (await profile()).hero ?? {};
 
   await until(() => view.evaluate("!!document.querySelector('.current .card-stage canvas')"), "the card");
-  await until(() => view.evaluate("!!window.__harnessReady || true"), "ready");
+  if (process.env.CARD_STUDIO_RTL) await view.evaluate("document.querySelector('.app-shell').dir = 'rtl'");
   await shot("card");
 
   // a gallery picture, then undo and redo it, all through Go
@@ -132,12 +134,15 @@ test("Your card: pick, tune and undo, refuse a word, switch layout, wear and tak
   await tab("Adjust");
   await until(() => view.evaluate("!!document.querySelector('input.slide')"), "the sliders");
   await shot("adjust");
-  await view.evaluate(`(() => {
-    const slide = document.querySelector('input[aria-label="Brightness"]');
-    Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value").set.call(slide, "0.3");
-    slide.dispatchEvent(new Event("input", { bubbles: true }));
-    slide.dispatchEvent(new KeyboardEvent("keyup", { bubbles: true, key: "ArrowRight" }));
-  })()`);
+  // a drag is many input events a few ms apart: one step, so one Undo puts it all back
+  for (const value of ["0.1", "0.2", "0.3"]) {
+    await view.evaluate(`(() => {
+      const slide = document.querySelector('input[aria-label="Brightness"]');
+      Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value").set.call(slide, ${JSON.stringify(value)});
+      slide.dispatchEvent(new Event("input", { bubbles: true }));
+    })()`);
+    await sleep(8);
+  }
   await until(async () => Math.abs(((await hero()).brightness ?? 0) - 0.3) < 0.01, "the brightness");
   assert.equal(await click('button[aria-label="Undo"]'), true);
   await until(async () => ((await hero()).brightness ?? 0) === 0, "the undo of the slider");
@@ -165,13 +170,29 @@ test("Your card: pick, tune and undo, refuse a word, switch layout, wear and tak
   await until(async () => (await profile()).homeView === "card", "homeView");
   await click('.card-form [role="radio"]', "Left");
   await until(async () => (await profile()).heroSide === "left", "heroSide");
+  // the Show choice is a preset and its parts, one undo
+  await click('.card-form [role="radio"]', "A little");
+  await until(async () => (await profile()).preset === "minimal" && (await profile()).blocks?.telemetry === false, "the little layout");
+  assert.equal(await click('button[aria-label="Undo"]'), true);
+  await until(async () => (await profile()).preset !== "minimal" && (await profile()).blocks?.telemetry !== false, "the undo of the layout");
   await shot("layout");
+  await view.evaluate("document.querySelector('[data-slot=\"switch\"]').scrollIntoView({ block: 'center' })");
+  await sleep(200);
+  await shot("layout-switches");
 
   // wear a design, see the banner, take it off
   await hub("studio", "wear", id);
   await tab("Card");
   await until(() => view.evaluate("document.querySelector('.card-name')?.innerText === 'Harbour lights'"), "the worn design", 30_000);
   await shot("card-worn");
+  assert.equal(await view.evaluate("document.querySelector('.covered') === null"), true, "the Card tab has no covered banner");
+  // while a design is worn, Picture and Adjust say so and draw the classic figure alone
+  await tab("Picture");
+  await until(() => view.evaluate("!!document.querySelector('.covered')"), "the covered banner");
+  await shot("picture-worn");
+  await tab("Adjust");
+  await shot("adjust-worn");
+  await tab("Card");
   await until(() => click("button", "Take off"), "Take off");
   await until(() => view.evaluate("document.querySelector('.card-name')?.innerText !== 'Harbour lights'"), "the take off");
   assert.equal((await hub("studio", "worn")).live ?? null, null);
