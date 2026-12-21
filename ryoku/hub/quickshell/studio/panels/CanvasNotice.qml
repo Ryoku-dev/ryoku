@@ -47,14 +47,15 @@ CutRect {
         Plaque {
             kind: "gold"
             small: true
-            text: I18n.tr("Save mine as a copy")
+            text: root.project?.deleted ? I18n.tr("Save as a new design") : I18n.tr("Save mine as a copy")
             onClicked: root.project.save(true)
         }
         Plaque {
             kind: "line"
             small: true
+            visible: !root.project?.deleted
             text: I18n.tr("Reload theirs")
-            onClicked: root.project.load(root.project.projectId)
+            onClicked: root.project.reloadTheirs()
         }
     }
     IconButton {

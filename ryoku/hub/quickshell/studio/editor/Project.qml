@@ -78,6 +78,8 @@ QtObject {
     property string diskSum: ""
     property string outsideSum: ""
     property bool conflict: false
+    // the project's folder went while this draft was open; only a copy keeps it
+    property bool deleted: false
 
     signal layersChanged()
     signal saved(bool ok)
@@ -158,6 +160,8 @@ QtObject {
             return I18n.tr("The design changed while it was being drawn. Try again with the latest version.");
         if (why === "conflict")
             return I18n.tr("Someone else saved this design. Your changes are still here. Save a copy or reload their version.");
+        if (why === "this project no longer exists")
+            return I18n.tr("This design was deleted elsewhere. Your changes are still here. Save them as a new design.");
         return why === "" ? lead : lead + " " + why;
     }
 
@@ -206,6 +210,7 @@ QtObject {
             root.diskSum = revision;
             root.outsideSum = "";
             root.conflict = false;
+            root.deleted = false;
             root.previewBack = false;
             root.previewPin = false;
             root.video = null;
@@ -264,6 +269,7 @@ QtObject {
                 root.diskSum = res.md5;
                 root.outsideSum = "";
                 root.conflict = false;
+                root.deleted = false;
                 if (asCopy)
                     root.projectId = res.id;
                 root.dirty = snapshot !== root.data;
@@ -278,10 +284,11 @@ QtObject {
                 }
                 root.watcher.reload();
             } else {
-                if (res && res.error === "conflict") {
+                if (res && (res.error === "conflict" || res.error === "this project no longer exists")) {
                     root.autosave.stop();
                     root.outsideSum = res.md5 || root.outsideSum;
                     root.conflict = true;
+                    root.deleted = res.error !== "conflict";
                     root.dirty = true;
                 }
                 root.error = root.explain(I18n.tr("Your changes could not be saved."), out, err);
@@ -314,6 +321,16 @@ QtObject {
         root.flushWaiters = root.flushWaiters.concat([done]);
         if (!root.saving)
             root.save();
+    }
+
+    // Reload theirs keeps this draft one Undo away, as an outside edit does
+    function reloadTheirs() {
+        var mine = root.data;
+        var undo = root.undoStack;
+        root.load(root.projectId, ok => {
+            if (ok)
+                root.undoStack = undo.concat([mine]).slice(-Studio.LIMITS.undo);
+        });
     }
 
     // a write of this window's own moves the base it was made on; a conflict

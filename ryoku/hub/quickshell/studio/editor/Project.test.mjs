@@ -38,7 +38,7 @@ function project() {
     };
     const Changes = { run(args, cb) { root.loadArgs = Array.from(args); root.loaded = cb; } };
     return methods(source, root, ["takeOutside", "plainObject", "save", "load", "loadVideo", "flush", "touched", "backendReason", "explain",
-        "ownWrite", "jobDone", "withFields", "withQml", "withPicture", "commit"], Changes);
+        "ownWrite", "jobDone", "reloadTheirs", "withFields", "withQml", "withPicture", "commit"], Changes);
 }
 
 const theirs = JSON.stringify({ name: "Theirs", layers: [], card: {} });
@@ -253,4 +253,70 @@ test("an outside edit that lands during a job is taken when the job ends", () =>
         p.save();
         assert.equal(p.request.command.at(-1), "sum:" + theirs);
     }
+});
+
+test("Reload theirs keeps the draft one Undo away", () => {
+    const p = project();
+    p.undoStack = [{ name: "Older" }];
+    p.touched(false);
+    p.takeOutside(theirs);
+    p.save();
+    p.finish(false, '{"error":"conflict","md5":"theirs"}');
+    p.reloadTheirs();
+    p.loaded(true, JSON.stringify({ project: JSON.parse(theirs), md5: "theirs" }));
+    // the load ends once its video is checked; this design has none
+    p.loaded(true, "{}");
+    assert.equal(p.data.name, "Theirs");
+    assert.deepEqual(p.undoStack.map(s => s.name), ["Older", "Mine"]);
+    assert.equal(p.conflict, false);
+});
+
+test("a deleted project offers its draft as a new design", () => {
+    const p = project();
+    const results = [];
+    p.touched(false);
+    p.flush(ok => results.push(ok));
+    p.finish(false, '{"error":"this project no longer exists"}');
+    assert.deepEqual([p.conflict, p.deleted, p.dirty, p.autosave.running], [true, true, true, false]);
+    assert.match(p.error, /deleted elsewhere/);
+    p.flush(ok => results.push(ok));
+    assert.deepEqual(results, [false, false]);
+    p.save(true);
+    assert.deepEqual(Array.from(p.request.command), ["ryoku-hub", "studio", "save", p.projectId, "--copy"]);
+    p.finish(true, '{"id":"ba9876543210","md5":"copy","dropped":[]}');
+    assert.deepEqual([p.conflict, p.deleted, p.projectId], [false, false, "ba9876543210"]);
+});
+
+test("the notice's choices copy the draft or reload theirs, and a deleted design only copies", () => {
+    const plaques = notice.split("Plaque {").slice(1);
+    const binding = (block, name, project) => vm.runInNewContext(block.match(new RegExp("^\\s*" + name + ": (.*)$", "m"))[1],
+        { root: { project }, I18n: { tr: s => s } });
+    const calls = [];
+    const project = { deleted: false, save: (...a) => calls.push(["save", ...a]), reloadTheirs: () => calls.push(["reload"]) };
+    const [copy, reload] = ["Save mine as a copy", "Reload theirs"].map(label => plaques.find(b => b.includes('"' + label + '"')));
+    binding(copy, "onClicked", project);
+    binding(reload, "onClicked", project);
+    assert.deepEqual(calls, [["save", true], ["reload"]]);
+    assert.equal(binding(copy, "text", project), "Save mine as a copy");
+    project.deleted = true;
+    assert.equal(binding(copy, "text", project), "Save as a new design");
+    assert.equal(binding(reload, "visible", project), false);
+});
+
+test("every watcher read goes through takeOutside, and the window's own save adds no undo step", () => {
+    const watcher = source.match(/property FileView watcher: FileView \{[^]*?\n    \}/)[0];
+    assert.match(watcher, /onFileChanged: \{\s*reload\(\);/);
+    const read = [];
+    vm.runInNewContext(watcher.match(/onLoaded: (.*)/)[1], { root: { takeOutside: t => read.push(t) }, text: () => "disk" });
+    assert.deepEqual(read, ["disk"]);
+    const p = project();
+    p.touched(false);
+    p.save();
+    const written = p.request.input;
+    p.takeOutside(written);
+    assert.equal(p.undoStack.length, 0);
+    assert.equal(p.data.name, "Mine");
+    p.finish(true, JSON.stringify({ md5: "sum:" + written }));
+    p.takeOutside(written);
+    assert.deepEqual([p.undoStack.length, p.dirty, p.conflict, p.diskSum], [0, false, false, "sum:" + written]);
 });
