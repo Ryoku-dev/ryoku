@@ -163,10 +163,17 @@ Validate every field with `check` (`object`, `id`, `md5`, `text`, `oneOf`) or th
 | `studio:theme:get` | | the look or null |
 | `studio:app:ready` | | the first target `{section, project}` (call once, when listening) |
 | `studio:app:quit-ready` | `{quit}` | after `studio:app:quit`: true quits, false keeps the window |
+| `studio:assistant:rpc` | `{op, refresh?}` | Ryoni's answer to `harnesses`, `providers` or `omp-model-picker` (main rebuilds the request), or null when `ryoku-ryoni-engine` is missing or fails |
+| `studio:assistant:send` | `{turn, request}` | nothing, once `ryoku-ryoni-engine oni-helper` started; one reply at a time, its lines come as events |
+| `studio:assistant:stop` | | ends the running reply and what its engine started |
+| `studio:assistant:validate` | `{id, project}` | the candidate through `ryoku-hub studio validate` on stdin; nothing is written |
 
 Main sends `studio:app:open {section, project}`, `studio:app:quit`, `studio:theme:changed` (a look or
 null) and `studio:project:changed` (`core.ProjectChanged`): `{id, md5, project}`, `{id, md5, project: null,
-error}` when the bytes do not validate, or `{id, md5: null, gone: true}` (R20, R21).
+error}` when the bytes do not validate, or `{id, md5: null, gone: true}` (R20, R21). For the AI chat panel
+it sends `studio:assistant:line {turn, line}` for every whole line of a reply, then
+`studio:assistant:exit {turn, code, timedOut}` (0 is the only clean exit); events keep their order, so
+every line arrives before the exit.
 
 ## Renderer (`src/`)
 
