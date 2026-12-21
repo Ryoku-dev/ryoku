@@ -13,12 +13,10 @@ import card, { designOf, worldShown } from "../card/index.ts";
 import { createSceneView } from "../scenes/view.ts";
 import { applyLook, blit, clock, createRenderContext, onFrame, redraw, target } from "./context.ts";
 import { createPlaneRenderer } from "./planes.ts";
-import type { CardCanvasProps, CardState, Rect } from "./types.ts";
+import type { CardCanvasProps, CardState } from "./types.ts";
+import { fit } from "./view.ts";
 
-const CARD: Rect = { x: 0, y: 0, width: 630, height: 880 };
-// ponytail: the whole card at the zoomed size, capped; drawing only what shows needs a view
-// rect in CardRenderer.render
-const CAP = 4096;
+const CARD = Studio.CARD;
 const clamp = (value: number) => Math.max(-1, Math.min(1, value));
 // three.js clears a target in its linear working space; these numbers go in as they are
 const raw = (hex: string) => {
@@ -47,7 +45,7 @@ export function CardCanvas(props: CardCanvasProps) {
     // the world covers the card, so the scene view works in card units
     const view = createSceneView({ width: CARD.width, height: CARD.height });
     const tilt = { x: 0, y: 0 };
-    const place = { left: 0, top: 0, scale: 1 }; // the drawn box's top left and CSS px per unit
+    const place = { left: 0, top: 0, scale: 1 }; // what is drawn: its top left and CSS px per unit
     let out: THREE.WebGLRenderTarget | null = null;
     let shown = 0; // the clock's time when this view last played
     let last = 0;
@@ -65,25 +63,21 @@ export function CardCanvas(props: CardCanvasProps) {
       if (running && p.seconds === undefined) shown = clock(now) % loop;
       const seconds = p.seconds ?? shown;
       const world = worldShown(project);
-      view.update({ settings: project?.card.scene ?? null, playing: running, interactive: !!p.interactive && world, time: seconds * 6 / loop, reducedMotion: ctx.reducedMotion, scene: cardRenderer.world() });
+      // focused, the plane is drawn alone and the pointer is in its units: no world to turn
+      const focus = project && p.source.kind === "design" ? p.focusPlane ?? null : null;
+      view.update({ settings: project?.card.scene ?? null, playing: running, interactive: !!p.interactive && world && !focus, time: seconds * 6 / loop, reducedMotion: ctx.reducedMotion, scene: cardRenderer.world() });
       view.advance(dt);
       const state: CardState = {
         source: p.source, profile: null, seconds, playing: !!p.playing, scene: world ? view.state() : null,
         tilt: { ...tilt }, turn: p.turn ?? 0, entrance: 1, capturing: false, editingPin: false, previewPin: false,
       };
 
-      // fit the box (the card, or the focus plane's box) or follow the explicit view
-      const focus = project && p.source.kind === "design" ? p.focusPlane : null;
-      const box = focus ? cardRenderer.planeBox(state, focus) : CARD;
+      // fit the card or the focus plane, or follow the explicit view
       const dpr = devicePixelRatio;
       const [width, height] = [frame.current!.clientWidth, frame.current!.clientHeight];
-      place.scale = p.view ? p.view.zoom : Math.min(width / box.width, height / box.height);
-      place.left = p.view ? (box.x - p.view.x) * place.scale : (width - box.width * place.scale) / 2;
-      place.top = p.view ? (box.y - p.view.y) * place.scale : (height - box.height * place.scale) / 2;
-      // a plane is drawn no finer than its still bake (PlaneRenderer.plane)
-      const finest = focus ? Studio.planeSize(focus)!.width / box.width : Infinity;
-      const pixels = Math.min(place.scale * dpr, CAP / Math.max(box.width, box.height), finest);
-      const [w, h] = [Math.max(1, Math.round(box.width * pixels)), Math.max(1, Math.round(box.height * pixels))];
+      const at = fit(focus, p.view, width, height, dpr);
+      [place.left, place.top, place.scale] = [at.left, at.top, at.scale];
+      const { w, h } = at;
       out ??= target(w, h);
       if (out.width !== w || out.height !== h) out.setSize(w, h);
       if (focus && project && p.source.kind === "design") {
@@ -112,7 +106,7 @@ export function CardCanvas(props: CardCanvasProps) {
       const [cw, ch] = [Math.round(width * dpr), Math.round(height * dpr)];
       if (host.width !== cw || host.height !== ch) [host.width, host.height] = [cw, ch];
       paint.clearRect(0, 0, cw, ch);
-      paint.drawImage(shared, 0, 0, w, h, place.left * dpr, place.top * dpr, box.width * place.scale * dpr, box.height * place.scale * dpr);
+      paint.drawImage(shared, 0, 0, w, h, place.left * dpr, place.top * dpr, at.size.width * place.scale * dpr, at.size.height * place.scale * dpr);
       host.style.cursor = view.cursor();
 
       const done = cardRenderer.ready();

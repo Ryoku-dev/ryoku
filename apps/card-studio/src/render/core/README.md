@@ -13,6 +13,7 @@ capture and the plane harness.
 | `layer.ts` | One layer: its body rasterised per content and texel step, then shadow, outline ring and tone drawn through its pose |
 | `planes.ts` | `createPlaneRenderer` (the `PlaneRenderer` contract), `planeEntries`, `qmlLayers` |
 | `canvas.tsx` | `CardCanvas` (the `CardCanvasProps` contract) |
+| `view.ts` | What a card view shows and where (`fit`), apart from React so the tests reach it |
 | `capture.ts` | `capturePng`: a card or plane at exact pixels to PNG bytes in memory |
 | `harness.ts` | `#/harness/plane/<template>/<plane>`, the synthetic fixtures and the measurements below |
 | `fixtures/` | Made-up pictures for the fixtures: a still PNG, a four-frame animated WebP, an SVG |
@@ -45,6 +46,12 @@ Nothing draws at rest. A view registers its draw with `onFrame`; `redraw(draw)` 
 frame for that view alone, `invalidate()` for every view (a load landed, the look changed). The
 clock advances once per frame in which some view plays, so views that play together show the same
 moment; a paused view keeps the moment it stopped on, and under reduced motion nothing plays.
+
+## CardCanvas
+
+It fits the card, or with `focusPlane` the plane alone over the plate at the plane's bake size
+and aspect, as the editor's stage is (Canvas.qml). An explicit `view` counts in those units: card
+units for the card, plane units for a focused plane. Focused, the pointer drives no world.
 
 ## Sharing the renderer
 

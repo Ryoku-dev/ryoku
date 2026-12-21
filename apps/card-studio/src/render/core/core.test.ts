@@ -1,7 +1,7 @@
-// The renderer core's arithmetic, checked without a GPU: LayerItem's texel steps and outline
-// ring, MultiEffect's blur plan, weights and mask edges, Qt's Fit for text, PlaneView's entries,
-// and the defects found while porting (a font string the browser could not load, quads culled
-// when a mirror turns them over, Qt's WebP background).
+// The renderer core checked without a GPU: LayerItem's texel steps and outline ring,
+// MultiEffect's blur plan, weights and mask edges, Qt's Fit for text, PlaneView's entries, a
+// card view's fit, and the defects found while porting and in review (each test says which).
+import * as Studio from "@hub/studio/editor/Studio.js";
 import assert from "node:assert/strict";
 import test from "node:test";
 import * as THREE from "three";
@@ -10,6 +10,7 @@ import { outlineOffsets } from "./layer.ts";
 import { planeEntries, qmlLayers } from "./planes.ts";
 import { cssFont, fitText, fontReady, texels, typeface, webpBackground, type Metrics } from "./raster.ts";
 import type { Layer } from "../../shared/project.ts";
+import { fit } from "./view.ts";
 
 const close = (a: number, b: number, what: string, within = 1e-9) => assert.ok(Math.abs(a - b) < within, `${what}: ${a} vs ${b}`);
 
@@ -144,4 +145,25 @@ test("an animated WebP without alpha starts on its background colour, as Qt's re
   assert.equal(webpBackground(webp(0x12, [0x10, 0x20, 0x30, 0xff])), null, "with alpha it starts clear");
   assert.equal(webpBackground(webp(0x00, [0x10, 0x20, 0x30, 0xff])), null, "a still is not composited");
   assert.equal(webpBackground(new Uint8Array(8)), null);
+});
+
+// ---- a card view ----
+
+test("a focused plane is drawn at its own aspect and no finer than its bake", () => {
+  // found in review: the view once fitted the plane's box on the card, so a Free canvas design's
+  // 1120 x 780 art planes showed twice too tall
+  for (const name of ["background", "art1", "frame", "emblem"] as const) {
+    const size = Studio.planeSize(name)!;
+    const at = fit(name, null, 600, 600, 1);
+    close(at.w / at.h, size.width / size.height, `${name} aspect`, 0.01);
+    assert.equal(at.scale, Math.min(600 / size.width, 600 / size.height));
+  }
+  const art = fit("art1", null, 600, 600, 1);
+  assert.deepEqual([art.w, art.h, art.left, Math.round(art.top)], [600, 418, 0, 91]);
+  assert.deepEqual([fit("art1", null, 2000, 2000, 2).w, fit("art1", null, 2000, 2000, 2).h], [1120, 780]);
+  // an explicit view counts in the focused plane's units, as the editor's stage does
+  const zoomed = fit("emblem", { zoom: 2, x: 100, y: 50 }, 300, 300, 1);
+  assert.deepEqual([zoomed.left, zoomed.top, zoomed.scale, zoomed.w], [-200, -100, 2, 512]);
+  const card = fit(null, null, 315, 880, 2);
+  assert.deepEqual([card.size.width, card.size.height, card.scale, card.top, card.w, card.h], [630, 880, 0.5, 220, 630, 880]);
 });
