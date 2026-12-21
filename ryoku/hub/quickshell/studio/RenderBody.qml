@@ -72,15 +72,31 @@ Scope {
         Component { id: studio; StudioDrawing {} }
         Component {
             id: owner
-            CardShare {
-                id: own
-                hub: null
-                output: root.job.out
-                scratch: root.job.answer.slice(0, root.job.answer.lastIndexOf("/"))
-                forceMoving: root.job.action === "moving"
-                onErrorChanged: if (own.error !== "") root.fail(own.detail || own.error)
-                onMessageChanged: if (own.message !== "") root.drew([])
-                Component.onCompleted: own.take("save", !own.forceMoving)
+            Item {
+                CardShare {
+                    id: own
+                    hub: null
+                    output: root.job.out
+                    scratch: root.job.answer.slice(0, root.job.answer.lastIndexOf("/"))
+                    forceMoving: root.job.action === "moving"
+                    onErrorChanged: if (own.error !== "") root.fail(own.detail || own.error)
+                    onMessageChanged: if (own.message !== "") root.drew([])
+                    // the sync still lands in a private temp file, owned by whoever asked for it
+                    onCaptured: path => sync.copy(path)
+                    onCaptureFailed: reason => root.fail(reason)
+                    Component.onCompleted: own.take(root.job.action === "sync" ? "sync" : "save", !own.forceMoving)
+                }
+                Process {
+                    id: sync
+                    property string from: ""
+                    function copy(path) {
+                        from = path;
+                        running = true;
+                    }
+                    command: ["cp", "--", sync.from, root.job.out]
+                    onExited: code => code === 0 ? root.drew([])
+                        : root.fail("the card picture could not be written")
+                }
             }
         }
         Component {

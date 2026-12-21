@@ -8,22 +8,36 @@ import (
 	"time"
 )
 
-func renderCard(args []string) error {
+// cardRenderTarget is what a render may draw and where: the two exports a friend cannot
+// make are the owner's moving GIF and the card record's own still.
+func cardRenderTarget(args []string) (string, string, string, error) {
 	if len(args) != 3 || (args[0] != "own" && !validCardID(args[0])) || !filepath.IsAbs(args[2]) {
-		return errors.New("cards render needs own|card-id still|moving /path/to/card.png|.gif")
+		return "", "", "", errors.New("cards render needs own|card-id still|moving|sync /path/to/card.png|.gif")
 	}
 	id, action, path := args[0], args[1], args[2]
 	switch action {
 	case "still":
 		if filepath.Ext(path) != ".png" {
-			return errors.New("a still card needs a .png file")
+			return "", "", "", errors.New("a still card needs a .png file")
 		}
 	case "moving":
 		if id != "own" || filepath.Ext(path) != ".gif" {
-			return errors.New("only your own card can be shared as a moving .gif")
+			return "", "", "", errors.New("only your own card can be shared as a moving .gif")
+		}
+	case "sync":
+		if id != "own" || filepath.Ext(path) != ".png" {
+			return "", "", "", errors.New("only your own card can be drawn as the sync .png")
 		}
 	default:
-		return errors.New("choose still or moving")
+		return "", "", "", errors.New("choose still, moving or sync")
+	}
+	return id, action, path, nil
+}
+
+func renderCard(args []string) error {
+	id, action, path, err := cardRenderTarget(args)
+	if err != nil {
+		return err
 	}
 	var result struct {
 		File string `json:"file"`

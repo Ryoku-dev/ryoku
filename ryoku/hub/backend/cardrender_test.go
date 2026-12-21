@@ -21,7 +21,9 @@ func TestCardRenderRejectsInvalidSources(t *testing.T) {
 		{"own", "moving", out + ".png", "moving .gif"},
 		{"../profile", "still", out + ".png", "cards render needs"},
 		{"0102030405060708", "moving", out + ".gif", "only your own card"},
-		{"own", "invalid", out + ".png", "choose still or moving"},
+		{"own", "invalid", out + ".png", "choose still, moving or sync"},
+		{"0102030405060708", "sync", out + ".png", "only your own card can be drawn as the sync"},
+		{"own", "sync", out + ".gif", "only your own card can be drawn as the sync"},
 	} {
 		args := []string{"render", tt.card, tt.form, tt.target}
 		if err := runCards(args); err == nil || !strings.Contains(err.Error(), tt.want) {
