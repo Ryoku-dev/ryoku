@@ -247,5 +247,9 @@ test("the AI chat sidebar opens by link and shortcut, proposes, applies once, un
   // the next start keeps it open at the width it had
   const again = await launch();
   await until(() => again.view.evaluate("document.querySelector('.assistant-sidebar')?.getBoundingClientRect().width === 480"), "the remembered sidebar");
+  // below 1050 px it steps aside for the side pane's AI tab, and stays open there
+  await again.view.send("Emulation.setDeviceMetricsOverride", { width: 1000, height: 800, deviceScaleFactor: 1, mobile: false });
+  await until(() => again.view.evaluate("!document.querySelector('.assistant-sidebar')"), "the sidebar to step aside");
+  assert.equal(await again.view.evaluate("document.querySelector('[data-assistant-toggle]').getAttribute('aria-pressed')"), "true");
   await again.quit();
 });
