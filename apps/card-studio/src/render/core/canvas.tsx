@@ -13,7 +13,8 @@ import card, { designOf, worldShown } from "../card/index.ts";
 import { createSceneView } from "../scenes/view.ts";
 import { applyLook, blit, clock, createRenderContext, onFrame, redraw, target } from "./context.ts";
 import { createPlaneRenderer } from "./planes.ts";
-import { cardState, type CardViewProps, fit } from "./view.ts";
+import type { CardCanvasProps } from "./types.ts";
+import { cardState, fit } from "./view.ts";
 
 const CARD = Studio.CARD;
 const clamp = (value: number) => Math.max(-1, Math.min(1, value));
@@ -23,7 +24,7 @@ const raw = (hex: string) => {
   return new THREE.Color().setRGB((n >> 16 & 255) / 255, (n >> 8 & 255) / 255, (n & 255) / 255, THREE.LinearSRGBColorSpace);
 };
 
-export function CardCanvas(props: CardViewProps) {
+export function CardCanvas(props: CardCanvasProps) {
   const frame = useRef<HTMLDivElement>(null);
   const canvas = useRef<HTMLCanvasElement>(null);
   const latest = useRef(props);

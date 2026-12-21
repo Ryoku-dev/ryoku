@@ -67,9 +67,8 @@ has, shows the last one drawn and counts as ready.
 It fits the card, or with `focusPlane` the plane alone over the plate at the plane's bake size
 and aspect, as the editor's stage is (Canvas.qml). An explicit `view` counts in those units: card
 units for the card, plane units for a focused plane. Focused, the pointer drives no world.
-`profile`, `editingPin` and `previewPin` are taken as extra props (`CardViewProps` in `view.ts`)
-until `CardCanvasProps` carries them: the classic face and the worn badge read the profile, and
-the editor's pin reads the two flags.
+The classic face and the worn badge read `profile`, and the editor's pin reads `editingPin` and
+`previewPin`.
 
 ## Sharing the renderer
 

@@ -13,7 +13,7 @@ import { createPlaneRenderer, planeEntries, qmlLayers } from "./planes.ts";
 import { cssFont, fitText, fontReady, RELEASED, texels, typeface, webpBackground, type Metrics } from "./raster.ts";
 import type { Layer, Project } from "../../shared/project.ts";
 import { clock, framesDrawn, invalidate, onFrame, redraw, watchScale } from "./context.ts";
-import type { RenderContext } from "./types.ts";
+import type { CardCanvasProps, RenderContext } from "./types.ts";
 import { cardState, fit } from "./view.ts";
 
 const close = (a: number, b: number, what: string, within = 1e-9) => assert.ok(Math.abs(a - b) < within, `${what}: ${a} vs ${b}`);
@@ -413,9 +413,11 @@ test("a focused plane is drawn at its own aspect and no finer than its bake", ()
 });
 
 test("a view hands the card this machine's card and the editor's pin, and never captures", () => {
-  // found in review: the view once drew every card with no profile and no pin
+  // found in review: the view once drew every card with no profile and no pin; the contract
+  // carries them, so a host passes them as props
   const profile = { facts: {} } as unknown as CardProfile;
-  const state = cardState({ source: { kind: "classic" }, profile, editingPin: true, previewPin: true, playing: true, turn: 1 }, 1.5, null, { x: 0.2, y: -0.1 });
+  const props: CardCanvasProps = { source: { kind: "classic" }, profile, editingPin: true, previewPin: true, playing: true, turn: 1 };
+  const state = cardState(props, 1.5, null, { x: 0.2, y: -0.1 });
   assert.equal(state.profile, profile);
   assert.deepEqual([state.editingPin, state.previewPin, state.capturing, state.playing, state.turn, state.seconds], [true, true, false, true, 1, 1.5]);
   assert.deepEqual(state.tilt, { x: 0.2, y: -0.1 });

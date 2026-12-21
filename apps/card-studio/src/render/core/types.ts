@@ -133,12 +133,16 @@ export interface CardModule {
 
 export interface CardCanvasProps {
   source: CardSource;
+  profile?: CardProfile | null;     // this machine's card, for the classic face and the worn badge
   seconds?: number;                 // a fixed time; omitted, the shared clock runs while playing
   playing?: boolean;
   interactive?: boolean;            // the pointer drives the scene and the tilt (never under reduced motion or a drag, R9)
   turn?: number;
   focusPlane?: PlaneName | null;    // one plane alone over the plate, at the plane's aspect (editor)
-  view?: { zoom: number; x: number; y: number } | null; // CSS px per card unit and the card point at the top left; null fits
+  // CSS px per unit and the point at the top left, in card units (plane units with focusPlane); null fits
+  view?: { zoom: number; x: number; y: number } | null;
+  editingPin?: boolean;             // the editor's pin, as Canvas.qml binds it
+  previewPin?: boolean;
   onReady?(): void;
   className?: string;
 }
