@@ -123,6 +123,8 @@ test("Card Studio lists designs, follows the bus and a second launch, pastes, an
   await view.evaluate(`[...document.querySelectorAll("button")].find(b => b.textContent.trim() === "My designs").click()`);
   await until(async () => (await text())?.includes("Second design"), "the designs list");
   assert.match(await text(), /First design/);
+  await view.evaluate(`[...document.querySelectorAll("footer button")].find(b => b.textContent.trim() === "Close").click()`);
+  await until(async () => !(await text())?.includes("Second design"), "the designs dialog closed");
 
   // the bus serves once the window passed the WebGL2 check (SwiftShader here) and showed
   await until(() => bus.lines.length >= 2, "the bus handshake");
@@ -138,7 +140,7 @@ test("Card Studio lists designs, follows the bus and a second launch, pastes, an
   // a second launch hands its section to this window and leaves
   const second = box.spawn(electron, [screen, app, "--section", "import"], { stdio: "ignore" });
   assert.equal(await new Promise(done => second.on("exit", done)), 0);
-  await until(async () => (await text())?.includes("friends' cards"), "Import from the second launch");
+  await until(async () => (await text())?.includes("Play a card"), "Import from the second launch");
   bus.send({ op: "cmd", id: 8, target: "studio", fn: "open", args: ["design"] });
   await until(async () => (await view.evaluate(nameField)) === "First design", "Design again");
 

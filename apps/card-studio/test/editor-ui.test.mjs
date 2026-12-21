@@ -579,8 +579,8 @@ test("a video set from outside makes the open design a video card, and removing 
   assert.deepEqual(await view.evaluate(TABS), []);
   assert.equal(await view.evaluate(`!!document.querySelector(".ed-plates")`), false, "no tools on a video card");
   assert.match(await view.evaluate(`document.querySelector(".ed-video").innerText`), /2\.0 s/);
-  assert.equal(await view.evaluate(`[...document.querySelectorAll("button")].find(b => b.textContent.trim() === "Video")?.disabled`), true,
-    "the Video dialog is WP7's, so its button waits for it");
+  assert.equal(await view.evaluate(`[...document.querySelectorAll("button")].find(b => b.textContent.trim() === "Video")?.disabled`), false,
+    "the Video button opens WP7's dialog");
   await until(() => view.evaluate(RED), "the poster drawn as the art");
   const out = process.env.CARD_STUDIO_SHOTS;
   if (out) await writeFile(join(out, "wp6-video-wide.png"), Buffer.from((await view.send("Page.captureScreenshot", { format: "png" })).data, "base64"));
