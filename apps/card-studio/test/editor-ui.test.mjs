@@ -75,7 +75,7 @@ async function devtools(port) {
     },
     async key(key, modifiers = 0) {
       const code = key.length === 1 ? `Key${key.toUpperCase()}` : key;
-      const vk = key.length === 1 ? key.toUpperCase().charCodeAt(0) : { ArrowRight: 39 }[key];
+      const vk = key.length === 1 ? key.toUpperCase().charCodeAt(0) : { ArrowRight: 39, Escape: 27 }[key];
       for (const type of ["rawKeyDown", "keyUp"]) await send("Input.dispatchKeyEvent", { type, key, code, windowsVirtualKeyCode: vk, modifiers });
     },
   };
@@ -248,6 +248,12 @@ frames[0].save(${JSON.stringify(gif)}, save_all=True, append_images=frames[1:], 
   await view.key("v", CTRL);
   await until(async () => (await hub("load", fresh)).layers.filter(l => l.text === "Your words").length === 2, "the pasted layer on disk");
   assert.equal(await view.evaluate(ALERT), "");
+
+  // Preview: the whole card without handles or the name field; Escape brings the choice back
+  await view.click(button("Preview"));
+  await until(async () => (await view.evaluate(`document.querySelectorAll(".stage-outline").length === 0 && document.querySelector('input[aria-label="Design name"]').disabled`)), "Preview");
+  await view.key("Escape");
+  await until(() => view.evaluate(`document.querySelectorAll(".stage-outline").length > 0`), "the choice back after Preview");
 
   // an SVG from another site through Resources: read by studio paste, added as one picture
   await view.click(button("Add"));

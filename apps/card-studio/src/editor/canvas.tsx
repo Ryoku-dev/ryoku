@@ -512,9 +512,10 @@ export function EditorCanvas({ onDrop, onMenu }: { onDrop(files: File[], at: edi
   const cursor = g?.kind === "pan" ? "grabbing" : tool === "hand" || space.current.held ? "grab" : tool === "text" ? "text"
     : MAKING.includes(tool) ? "crosshair" : g && g.kind !== "marquee" ? "move" : undefined;
 
-  // a new element only when what the card shows changes, so a hover never draws the card again
+  // a new element only when what the card shows changes, so a hover never draws the card again.
+  // Preview draws on a card of its own, so turning the world there is dropped on leaving (G2)
   const focusShown = editing && focus ? focus : null;
-  const card = useMemo(() => shown && id && <CardCanvas className="stage-card" source={{ kind: "design", projectId: id, project: shown }}
+  const card = useMemo(() => shown && id && <CardCanvas key={editing ? "edit" : "preview"} className="stage-card" source={{ kind: "design", projectId: id, project: shown }}
     seconds={seconds} playing={playing} turn={back ? 1 : 0} focusPlane={focusShown}
     view={editing ? { zoom: at.scale, x: -at.left / at.scale, y: -at.top / at.scale } : null}
     interactive={!editing || playingScene} editingPin previewPin={previewPin} />,
