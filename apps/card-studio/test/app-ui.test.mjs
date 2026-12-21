@@ -130,7 +130,7 @@ test("Card Studio lists designs, follows the bus and a second launch, pastes, an
   bus.send({ op: "cmd", id: 7, target: "studio", fn: "open", args: [`design/${first}`] });
   await until(() => bus.lines.some(line => line.includes('"id":7')), "the bus answer");
   assert.deepEqual(JSON.parse(bus.lines.find(line => line.includes('"id":7'))), { op: "done", id: 7, ok: true, result: "" });
-  const nameField = "document.querySelector('.placeholder-field input')?.value";
+  const nameField = "document.querySelector('input[aria-label=\"Design name\"]')?.value";
   await until(async () => (await view.evaluate(nameField)) === "First design", "Design with the opened design");
 
   // a second launch hands its section to this window and leaves
@@ -146,9 +146,11 @@ test("Card Studio lists designs, follows the bus and a second launch, pastes, an
 
   // a local edit, then closing the window: the app saves before it quits
   await view.evaluate(`(() => {
-    const input = document.querySelector('.placeholder-field input');
+    const input = document.querySelector('input[aria-label="Design name"]');
+    input.focus();
     Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value").set.call(input, "Saved on quit");
     input.dispatchEvent(new Event("input", { bubbles: true }));
+    input.blur(); // the name is the design's once typing ends, as the QML's editingFinished
   })()`);
   // the copied picture's own bytes, the moving kind first, in a file only this run can read
   const pasted = await view.evaluate("window.studio.invoke('studio:core:paste-file')");

@@ -1,0 +1,173 @@
+// The Design top bar, ported from StudioWindow.qml (top bar), ToolBar.qml's play and loop,
+// BudgetMeter.qml and WearPlaque.qml at 324f8fda8: name, Designs, Undo, Redo, play with the
+// loop scrubber, the budget once past half, Video, Music, Preview, Exact preview, Share, Wear.
+import * as Studio from "@hub/studio/editor/Studio.js";
+import * as PlaneNames from "@hub/studio/panels/PlaneNames.js";
+import { Menu } from "@base-ui/react/menu";
+import { Popover } from "@base-ui/react/popover";
+import {
+  ArrowClockwiseIcon, ArrowCounterClockwiseIcon, DotsThreeIcon, EyeIcon, FilmStripIcon, FolderOpenIcon, ImageSquareIcon,
+  MusicNoteIcon, PauseIcon, PlayIcon, RepeatIcon, ShareNetworkIcon, UserSquareIcon,
+} from "@phosphor-icons/react";
+import { useEffect, useState } from "react";
+import { tr } from "../shared/i18n.ts";
+import { navigate } from "../shell/router.ts";
+import { toast } from "../shell/toasts.tsx";
+import { store, useStore } from "../store/index.ts";
+import { Button } from "../ui/button";
+import * as api from "./api.ts";
+import { IconButton, LabelButton } from "./controls.tsx";
+import * as edits from "./edits.ts";
+import { say } from "./notice.tsx";
+import { session, update, useSession } from "./session.ts";
+import { slots } from "./slots.ts";
+
+const fail = (error: Error) => toast(error.message, { error: true });
+
+/** Preview mode (G2): the whole card, playing; leaving it brings back the selection and play state. */
+export function setPreviewing(on: boolean) {
+  const s = session();
+  if (on === s.previewing) return;
+  if (on) {
+    update({ previewing: true, kept: { selection: store.selection, playing: s.playing }, playing: true });
+    store.select([]);
+  } else {
+    update({ previewing: false, playing: s.kept?.playing ?? false, kept: null });
+    store.select(s.kept?.selection ?? []);
+    (document.querySelector(".stage") as HTMLElement | null)?.focus();
+  }
+}
+
+// the QML card at the saved revision, beside the canvas; never automatic, never shared
+export async function exactPreview() {
+  try {
+    await store.flush();
+    const id = store.id, md5 = store.md5;
+    if (!id || !md5) return;
+    const bytes = await api.render(id, md5);
+    const old = session().exact;
+    if (old) URL.revokeObjectURL(old.url);
+    update({ exact: { url: URL.createObjectURL(new Blob([bytes as Uint8Array<ArrayBuffer>], { type: "image/png" })), revision: md5.slice(0, 8) } });
+  } catch (error) {
+    fail(error as Error);
+  }
+}
+
+function Budget() {
+  const project = useStore(s => s.project);
+  const b = Studio.budget(project);
+  if (b.fraction <= 0.5) return null;
+  const hint = b.heaviest ? tr(b.heaviestMoves ? "%1 uses the most while it moves" : "%1 uses the most", PlaneNames.label(b.heaviest, tr)) : "";
+  return <span className="ed-budget" title={hint} data-over={b.fraction > 1 || undefined} data-near={b.fraction >= 0.85 || undefined}>
+    <span>{tr("Motion budget")}</span>
+    <meter min={0} max={1} low={0.85} high={1} optimum={0} value={Math.min(1, b.fraction)} aria-label={tr("Motion budget")} />
+    <output>{tr("%1%", Math.round(b.fraction * 100))}</output>
+  </span>;
+}
+
+function Clock() {
+  const playing = useSession(s => s.playing);
+  const seconds = useSession(s => s.seconds);
+  const previewing = useSession(s => s.previewing);
+  const loop = useStore(s => s.project?.loop ?? 2.4);
+  const ready = useStore(s => !!s.project && !s.readOnly);
+  return <div className="ed-clock">
+    <IconButton icon={playing ? PauseIcon : PlayIcon} label={playing ? tr("Pause") : tr("Play")} shortcut={tr("Space")}
+      onClick={() => update({ playing: !playing })} />
+    <input type="range" className="ed-scrub" min={0} max={loop} step={0.01} value={Math.min(seconds, loop)} aria-label={tr("Moment")}
+      disabled={previewing} onChange={event => update({ playing: false, seconds: Number(event.target.value) })} />
+    <Popover.Root>
+      <Popover.Trigger render={<Button variant="ghost-muted" size="compact" aria-label={tr("Loop length")} disabled={!ready} />}>
+        <RepeatIcon />{tr("%1 s", loop.toFixed(1))}
+      </Popover.Trigger>
+      <Popover.Portal>
+        <Popover.Positioner sideOffset={6} className="ed-pop-positioner">
+          <Popover.Popup className="ed-pop">
+            <p>{tr("Every motion starts over after this long")}</p>
+            <input type="range" min={1} max={6} step={0.1} value={loop} aria-label={tr("Loop length")}
+              onChange={event => store.change("loop", p => edits.setLoop(p, Math.round(Number(event.target.value) * 10) / 10))} />
+          </Popover.Popup>
+        </Popover.Positioner>
+      </Popover.Portal>
+    </Popover.Root>
+    <Budget />
+  </div>;
+}
+
+function Wear({ short }: { short: boolean }) {
+  const id = useStore(s => s.id);
+  const [worn, setWorn] = useState<string | null>(null);
+  useEffect(() => { api.worn().then(r => setWorn(r.live?.id ?? ""), () => setWorn("")); }, [id]);
+  const on = !!id && worn === id;
+  async function put(next: string, said: () => void) {
+    try {
+      await api.wear(next);
+      setWorn(next);
+      said();
+    } catch (error) {
+      toast(`${tr("Your card could not be changed.")} ${(error as Error).message}`, { error: true });
+    }
+  }
+  async function toggle() {
+    const before = worn ?? "";
+    if (on) return put("", () => say(tr("Your card is back to how it was."), tr("Undo"), () => void put(before, () => undefined)));
+    try { await store.flush(); } catch (error) { return fail(error as Error); }
+    await put(id!, () => say(tr("On your card. Changes here show on it at once."), tr("Undo"), () => void put(before, () => undefined)));
+  }
+  return <LabelButton icon={UserSquareIcon} label={on ? tr("On your card") : tr("Use on my card")} short={short} on={on}
+    variant={on ? undefined : "default"} disabled={!id || worn === null} onClick={() => void toggle()} />;
+}
+
+export function TopBar({ width, compact }: { width: number; compact: boolean }) {
+  const name = useStore(s => s.project?.name ?? "");
+  const ready = useStore(s => !!s.project);
+  const readOnly = useStore(s => !!s.readOnly);
+  const canUndo = useStore(s => s.canUndo);
+  const canRedo = useStore(s => s.canRedo);
+  const video = useStore(s => !!s.video);
+  const previewing = useSession(s => s.previewing);
+  const [typed, setTyped] = useState<string | null>(null);
+  const leave = (then?: () => void) => () => { setPreviewing(false); then?.(); };
+  const designs = leave(() => slots.designs ? slots.designs() : navigate("create"));
+  const share = leave(() => slots.share ? slots.share() : navigate("share"));
+  const commitName = () => {
+    const next = (typed ?? "").trim();
+    if (next && next !== name) store.change("name", p => edits.setName(p, next));
+    setTyped(null);
+  };
+
+  return <header className="ed-topbar">
+    <div className="ed-topbar-start">
+      <input className="ed-name" data-slot="input-group" aria-label={tr("Design name")} maxLength={Studio.LIMITS.name}
+        value={typed ?? name} disabled={!ready || readOnly || previewing}
+        onChange={event => setTyped(event.target.value)} onBlur={commitName}
+        onKeyDown={event => {
+          if (event.key === "Enter") (event.target as HTMLInputElement).blur();
+          if (event.key === "Escape") setTyped(null);
+        }} />
+      {!compact && <LabelButton icon={FolderOpenIcon} label={tr("Designs")} short={width < 820} onClick={designs} />}
+      <IconButton icon={ArrowCounterClockwiseIcon} label={tr("Undo")} shortcut="Ctrl Z" disabled={previewing || !canUndo} onClick={() => store.undo()} />
+      <IconButton icon={ArrowClockwiseIcon} label={tr("Redo")} shortcut="Ctrl Shift Z" disabled={previewing || !canRedo} onClick={() => store.redo()} />
+      {!video && <Clock />}
+    </div>
+    <div className="ed-topbar-end">
+      <LabelButton icon={FilmStripIcon} label={tr("Video")} short={width < 940} on={video} disabled={!ready || !slots.video} onClick={leave(slots.video)} />
+      {!video && <LabelButton icon={MusicNoteIcon} label={tr("Music")} short={compact || width < 960} disabled={!ready || !slots.music} onClick={leave(slots.music)} />}
+      <LabelButton icon={EyeIcon} label={tr("Preview")} short={compact || width < 820} on={previewing} disabled={!ready} onClick={() => setPreviewing(!previewing)} />
+      {!compact && <LabelButton icon={ImageSquareIcon} label={tr("Exact preview")} short={width < 1180} disabled={!ready} onClick={() => void exactPreview()} />}
+      <LabelButton icon={ShareNetworkIcon} label={tr("Share")} short={width < 680} variant="outline" disabled={!ready} onClick={share} />
+      <Wear short={width < 615} />
+      {compact && <Menu.Root>
+        <Menu.Trigger render={<Button variant="ghost-muted" size="icon-sm" aria-label={tr("More")} title={tr("More")} />}><DotsThreeIcon weight="bold" /></Menu.Trigger>
+        <Menu.Portal>
+          <Menu.Positioner sideOffset={6} align="end" className="ed-pop-positioner">
+            <Menu.Popup className="ed-menu">
+              <Menu.Item className="ed-menu-item" onClick={designs}><FolderOpenIcon />{tr("Designs")}</Menu.Item>
+              <Menu.Item className="ed-menu-item" disabled={!ready} onClick={() => void exactPreview()}><ImageSquareIcon />{tr("Exact preview")}</Menu.Item>
+            </Menu.Popup>
+          </Menu.Positioner>
+        </Menu.Portal>
+      </Menu.Root>}
+    </div>
+  </header>;
+}

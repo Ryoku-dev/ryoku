@@ -1,0 +1,40 @@
+// What the Design workspace shows apart from the design itself: the tool, the clock, the view,
+// the panes and Preview mode (Canvas.qml and StudioWindow.qml keep these on their items).
+// Never saved: a new design starts from DEFAULTS.
+import { useSyncExternalStore } from "react";
+import type { PlaneName } from "../shared/project.ts";
+
+export type Tool = "select" | "hand" | "text" | "shape" | "line" | "draw" | "pen";
+export type Tab = "add" | "layers" | "edit" | "ai";
+export interface Session {
+  tool: Tool;
+  shape: string;          // the library piece the shape tool draws
+  playing: boolean;
+  seconds: number;        // the timeline in 0..loop
+  zoom: number;           // 0.25..12 times the fitted size
+  pan: { x: number; y: number };
+  focus: PlaneName | "";  // one plane alone on the stage
+  back: boolean;          // the card turned over (StickerControls' "Show the back")
+  previewPin: boolean;
+  previewing: boolean;    // Preview mode (G2)
+  kept: { selection: readonly string[]; playing: boolean } | null; // what Preview restores
+  tab: Tab;
+  exact: { url: string; revision: string } | null; // the QML picture beside the canvas
+}
+
+export const DEFAULTS: Session = {
+  tool: "select", shape: "shape/square", playing: false, seconds: 0, zoom: 1, pan: { x: 0, y: 0 }, focus: "",
+  back: false, previewPin: false, previewing: false, kept: null, tab: "add", exact: null,
+};
+let state = DEFAULTS;
+const listeners = new Set<() => void>();
+
+export const session = (): Session => state;
+export function update(patch: Partial<Session>): void {
+  state = { ...state, ...patch };
+  for (const fn of [...listeners]) fn();
+}
+export const useSession = <T>(pick: (s: Session) => T): T => useSyncExternalStore(fn => {
+  listeners.add(fn);
+  return () => { listeners.delete(fn); };
+}, () => pick(state));
