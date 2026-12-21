@@ -45,9 +45,9 @@ export function result(kind: ShareKind, job: ShareJob, signed: boolean, shown: s
 }
 
 export const explainer = (video: boolean, free: boolean) => video
-  ? tr("Send the original PNG as a file. It includes your profile and machine specs. A screenshot or a compressed preview loses playback.")
+  ? tr("Send the original PNG as a file. It includes your video, its sound, your profile and machine specs. A screenshot or a compressed preview loses playback.")
   : free
-    ? tr("Send the original as an attachment. Both files include your profile and machine specs. Binder verifies the signature, keeps your creator credit and lets friends tap to listen.")
+    ? tr("Send the original as an attachment. Both files include your profile, machine specs and any music clip. Binder verifies the signature, keeps your creator credit and lets friends tap to listen.")
     : tr("Both include your profile and machine specs. Friends can paste the picture into Binder to collect your classic card.");
 
 const TIERS: Record<string, () => string> = {
