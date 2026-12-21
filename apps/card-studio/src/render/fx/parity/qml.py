@@ -4,10 +4,16 @@
 #   compare: the web shot against the QML one, cell by cell, and a side by side: web, QML, and
 #           their difference four times over.
 import json
+import os
 import sys
 
 
 def render(scene, out):
+    # wl-box is the box's weston (scripts/sandbox.mjs): run by hand anywhere else, the window
+    # would open on that desktop, or through a fallback to X11
+    if os.environ.get("WAYLAND_DISPLAY") != "wl-box":
+        sys.exit("qml.py render draws only on a sandbox box's own weston: run parity.mjs")
+    os.environ["QT_QPA_PLATFORM"] = "wayland"
     from PySide6.QtCore import QTimer, QUrl
     from PySide6.QtGui import QGuiApplication
     from PySide6.QtQuick import QQuickView

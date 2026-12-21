@@ -3,10 +3,10 @@
 // its own weston), then compared cell by cell. From apps/card-studio, after npm run build:
 //   node --import ./src/qmljs/hook.mjs src/render/fx/parity/parity.mjs <dir> [--gpu] ['<route>'...]
 // No routes draws routes.txt; a route names every uniform, colours as #rrggbb[aa]. <dir> takes QML
-// renders, so it stays outside the repo and the notes.
+// renders, so it stays outside every git tree (the repo, the notes).
 import { spawnSync } from "node:child_process";
-import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
-import { join, resolve } from "node:path";
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { crc32, deflateSync } from "node:zlib";
 import { cells, fixtures, ground } from "../fixtures.ts";
@@ -20,8 +20,9 @@ const [where, ...given] = args.filter(arg => arg !== "--gpu");
 const dir = resolve(where ?? "");
 const routes = given.length ? given.map((route, index) => [`${index}-${route.match(/fx\/([\w-]+)/)?.[1]}`, route])
   : readFileSync(new URL("routes.txt", import.meta.url), "utf8").split("\n").filter(line => line.includes(" #/")).map(line => line.split(" "));
-if (!where || dir.startsWith(repo + "/")) {
-  console.error("usage: parity.mjs <dir outside the repo> [--gpu] '#/harness/fx/<id>?...'...");
+const tracked = path => existsSync(join(path, ".git")) || (path !== dirname(path) && tracked(dirname(path)));
+if (!where || tracked(dir)) {
+  console.error("usage: parity.mjs <dir outside every git tree> [--gpu] '#/harness/fx/<id>?...'...");
   process.exit(2);
 }
 mkdirSync(dir, { recursive: true });
@@ -100,8 +101,8 @@ Item { width: ${width}; height: ${height}
   ${effects.join("\n  ")}
 }
 `);
-  const qt = run("Qt", "node", ["scripts/sandbox.mjs", "--gpu", "--", "env", "QT_QPA_PLATFORM=wayland", "QSG_RHI_BACKEND=opengl", "QSG_INFO=1",
-    "QT_FORCE_STDERR_LOGGING=1", ...python, "render", `${tag}.qml`, `${tag}-qml.png`]);
+  const qt = run("Qt", "node", ["scripts/sandbox.mjs", "--gpu", "--", "env", "QSG_RHI_BACKEND=opengl", "QSG_INFO=1", "QT_FORCE_STDERR_LOGGING=1",
+    ...python, "render", `${tag}.qml`, `${tag}-qml.png`]);
   const edges = [...sheet.map(({ rect }) => rect[0]), width].join(",");
   const stats = JSON.parse(run("compare", python[0], [...python.slice(1), "compare", `${tag}-web.png`, `${tag}-qml.png`, `${tag}-side.png`, edges]).stdout);
   console.log(JSON.stringify({

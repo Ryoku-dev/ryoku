@@ -1,17 +1,21 @@
-// The ports against the Hub's shaders, the params a pass takes and the harness's cells.
+// The ports against the Hub's shaders, the params a pass takes and the guards of the QML check.
 // A Hub shader that changes fails here until someone ports it again. Run:
 //   node --import ./src/qmljs/hook.mjs --test src/render/fx/fx.test.ts
 import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
-import { readdirSync, readFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readdirSync, readFileSync } from "node:fs";
 import { registerHooks } from "node:module";
+import { join } from "node:path";
 import { test } from "node:test";
+import { fileURLToPath } from "node:url";
 import * as THREE from "three";
+import { sandbox } from "../../../scripts/sandbox.mjs";
 import type { PassModule, RenderContext } from "../core/types.ts";
 import { cells } from "./fixtures.ts";
 
 const fx = new URL("./", import.meta.url);
 const shaders = new URL("../../../../../ryoku/hub/quickshell/shaders/", import.meta.url);
+const app = fileURLToPath(new URL("../../../", import.meta.url));
 const ids = readdirSync(fx, { withFileTypes: true }).filter(entry => entry.isDirectory() && entry.name !== "parity").map(entry => entry.name);
 const port = (id: string) => readFileSync(new URL(`${id}/${id}.frag`, fx), "utf8");
 
@@ -103,3 +107,19 @@ test("a value with choices draws a cell per choice, and t moves sweep as a loope
   assert.deepEqual(sheet.map(({ params }) => Math.round((params.pos as number) * 1e9) / 1e9), [0.05, 0.95]);
 });
 
+// in a box, so nothing here can reach the session it runs from
+test("the QML check draws only on a box's weston and writes outside every git tree", { timeout: 120_000 }, async t => {
+  const box = await sandbox();
+  t.after(() => box.close());
+  const qml = await box.run("python3", ["-I", fileURLToPath(new URL("parity/qml.py", import.meta.url)), "render", "x.qml", "x.png"], { env: { WAYLAND_DISPLAY: "wayland-1" } });
+  assert.equal(qml.code, 1);
+  assert.match(qml.stderr, /draws only on a sandbox box's own weston/);
+  const notes = mkdtempSync(join(box.env.TMPDIR, "notes-"));
+  mkdirSync(join(notes, ".git"));
+  // a route with no pass, so a guard that let the folder through fails before writing a picture
+  for (const dir of [join(app, "../.."), join(notes, "fx", "parity")]) {
+    const parity = await box.run(process.execPath, ["--import", "./src/qmljs/hook.mjs", "src/render/fx/parity/parity.mjs", dir, "#/harness/fx/nope"], { cwd: app });
+    assert.equal(parity.code, 2, parity.stderr);
+    assert.match(parity.stderr, /outside every git tree/);
+  }
+});
