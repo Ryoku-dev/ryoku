@@ -18,6 +18,7 @@ let python: Promise<string | null> | undefined; // main asks once a run, so the 
 
 export function DepthAssist({ picture }: { picture: Layer }) {
   const id = useStore(s => s.id);
+  const asset = useStore(s => s.project?.assets?.[picture.src]);
   const [method, setMethod] = useState<Method>("models");
   const [marks, setMarks] = useState<Mark[]>([]);
   const [keep, setKeep] = useState(true);
@@ -69,7 +70,9 @@ export function DepthAssist({ picture }: { picture: Layer }) {
     <p className="ed-note">{tracing ? tr("Draw around the subject or tap each corner. The last point joins the first.")
       : tr("Tap the subject. Mark anything to leave out. With no marks, the centre is selected. Your picture stays here.")}</p>
     <Segmented<Method> label={tr("Selection method")} value={method} options={[["models", tr("Local models")], ["lasso", tr("Lasso")]]} onChange={setMethod} />
+    {/* the picture as wide as the pane, at most 250 px high, as DepthAssist.qml fits it */}
     <div className="ed-depth-picture" data-tracing={tracing || undefined}
+      style={asset ? { aspectRatio: `${asset.width} / ${asset.height}`, width: `min(100%, ${Math.round(250 * asset.width / asset.height)}px)` } : undefined}
       onPointerDown={event => { if (waiting) return; event.currentTarget.setPointerCapture(event.pointerId); mark(event, false); }}
       onPointerMove={event => { if (tracing && !waiting && event.currentTarget.hasPointerCapture(event.pointerId)) mark(event, true); }}>
       {id && <img src={`studio://project/${id}/asset/${picture.src}`} alt={picture.name} draggable={false} />}

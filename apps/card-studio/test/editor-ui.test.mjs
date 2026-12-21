@@ -146,6 +146,15 @@ test("Design makes, moves, undoes, reopens, takes a GIF, meets outside edits and
   const b = (await hub("create", "--name", "Elsewhere")).id;
   const { bus, view } = await launch(t, box, ["--ozone-override-screen-size=1600,1000"]);
   const size = (width, height) => view.send("Emulation.setDeviceMetricsOverride", { width, height, deviceScaleFactor: 1, mobile: false });
+  // with CARD_STUDIO_SHOTS, a picture of `expression` in view, the pointer out of the way
+  const shot = async (name, expression) => {
+    if (!process.env.CARD_STUDIO_SHOTS) return;
+    await view.evaluate(`${expression}?.scrollIntoView({ block: "center" })`);
+    await view.send("Input.dispatchMouseEvent", { type: "mouseMoved", x: 4, y: 4 });
+    await sleep(400);
+    const png = (await view.send("Page.captureScreenshot", { format: "png" })).data;
+    await writeFile(join(process.env.CARD_STUDIO_SHOTS, `wp6-${name}.png`), Buffer.from(png, "base64"));
+  };
   await size(1440, 900);
   await until(async () => (await view.evaluate("document.body?.innerText"))?.includes("Elsewhere"), "the designs list");
   const opened = async (id, name) => {
@@ -244,6 +253,7 @@ test("Design makes, moves, undoes, reopens, takes a GIF, meets outside edits and
   await until(async () => (await layer(a, text.id)).textPath === "M0 1000Q500 -1000 1000 1000", "the arch on disk");
   await view.click(`[...document.querySelectorAll(".ed-chip")].find(b => b.textContent === "Wave")`);
   await until(async () => (await layer(a, text.id)).textPath === "M0 500C220 -850 780 1850 1000 500", "the wave on disk");
+  await shot("inspector-curve", curve);
   await view.click(curve);
   await until(async () => !(await layer(a, text.id)).textPath, "the words off the curve");
   await view.click(button("Breathe"));
@@ -258,6 +268,12 @@ test("Design makes, moves, undoes, reopens, takes a GIF, meets outside edits and
   await until(async () => near((await layer(a, text.id)).x, across / 100), "a typed place on disk");
   await view.type("Colour hex", "c33");
   await until(async () => (await layer(a, text.id)).color === "#cc3333", "a typed colour on disk");
+  // the fields stand in two whole columns inside the pane (the second once ran past its edge)
+  assert.ok(await view.evaluate(`(() => {
+    const place = document.querySelector(".ed-place"), pane = place.closest(".ed-pane-body").getBoundingClientRect();
+    return [...place.querySelectorAll("input")].every(i => { const r = i.getBoundingClientRect(); return r.width > 20 && r.left >= pane.left - 0.5 && r.right <= pane.right + 0.5; });
+  })()`), "the place fields fit the pane");
+  await shot("inspector-place", `document.querySelector(".ed-place")`);
   assert.equal(await view.evaluate(ALERT), "");
 
   // an animated GIF let go over the card is added and saved; the next save still finds its base
@@ -459,6 +475,9 @@ img.save(${JSON.stringify(png)})`]);
     const r = e?.querySelector("img")?.complete && e.getBoundingClientRect();
     return r && r.width > 10 && { x: r.x, y: r.y, w: r.width, h: r.height };
   })()`), "the picture to trace");
+  // as wide as the pane and at most 250 px high, as DepthAssist.qml fits it (it once kept its 96 px)
+  const pane = await view.evaluate(`document.querySelector(".ed-depth").getBoundingClientRect().width`);
+  assert.ok(Math.abs(box2.w - Math.min(pane, 250 * 96 / 64)) < 1 && box2.h <= 250.5, `the picture ${box2.w} px wide in ${pane}`);
   for (const [fx, fy] of [[0.25, 0.2], [0.75, 0.2], [0.75, 0.8], [0.25, 0.8]]) {
     const at = { x: box2.x + box2.w * fx, y: box2.y + box2.h * fy };
     for (const type of ["mousePressed", "mouseReleased"]) {
