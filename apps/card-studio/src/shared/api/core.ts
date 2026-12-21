@@ -10,7 +10,7 @@ export interface Look {
   reduceMotion: boolean;
   variables: Record<string, string>;
 }
-export type FileKind = "picture" | "qml" | "project" | "cloud" | "png" | "gif" | "card";
+export type FileKind = "picture" | "qml" | "project" | "cloud" | "png" | "gif" | "card" | "song" | "video";
 export type GuideTopic = "start" | "interactive" | "agent" | "layers" | "motion" | "qml" | "share" | "submit" | "card";
 
 export const projects = () => call<ProjectEntry[]>("studio:core:projects");

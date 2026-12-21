@@ -7,7 +7,7 @@ import { randomUUID } from "node:crypto";
 import { mkdtempSync, rmSync } from "node:fs";
 import { readFile, writeFile } from "node:fs/promises";
 import { join } from "node:path";
-import { FILE_KINDS, fileFilter } from "../files.mts";
+import { FILE_KINDS, fileFilter, fileFolder } from "../files.mts";
 import { access } from "../gates.mts";
 import { HubError, studio } from "../hub.mts";
 import { projectsDir, xdg } from "../paths.mts";
@@ -122,7 +122,9 @@ export function register(ctx: Context): void {
   });
 
   on("open-file", async (p, win) => {
-    const options = { properties: ["openFile" as const], filters: [fileFilter(check.oneOf(p.kind, FILE_KINDS))] };
+    const kind = check.oneOf(p.kind, FILE_KINDS);
+    const folder = fileFolder(kind);
+    const options = { properties: ["openFile" as const], filters: [fileFilter(kind)], ...folder && { defaultPath: app.getPath(folder) } };
     const { canceled, filePaths } = await (win ? dialog.showOpenDialog(win, options) : dialog.showOpenDialog(options));
     return canceled ? null : filePaths[0] ?? null;
   });

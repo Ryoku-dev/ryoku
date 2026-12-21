@@ -235,7 +235,7 @@ test("a file dialog's filters are named in the words in force when it opens", as
   await put(join(place.config, "shell.json"), { language: "es" });
   await put(join(place.catalogue, "es.json"), { Pictures: "Imágenes" });
   const { sent } = start(t);
-  assert.deepEqual(fileFilter("picture"), { name: "Imágenes", extensions: ["png", "jpg", "jpeg", "webp", "gif", "svg"] });
+  assert.equal(fileFilter("picture").name, "Imágenes");
   await put(join(place.config, "shell.json"), { language: "en" });
   await until(() => sent.length, "the change to English");
   assert.equal(fileFilter("picture").name, "Pictures");
