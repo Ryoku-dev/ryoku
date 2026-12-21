@@ -1,6 +1,12 @@
 # Ryoku CLI Changelog
 
 ## Unreleased
+- **A removal takes a system policy back after Ryoni is gone.** `ryoku browser
+  status` answered `available: false` once the packaged add-on left with Ryoni,
+  so `ryoku browser remove` replied without asking root and the root-owned
+  Firefox or Zen policy stayed for good. The status now reports `held`: any
+  Ryoku entry in a policy or the record, at any packaged version.
+
 - **`ryoku browser` help lists `remove`.** The usage line named only
   `status|install`, so the way to take a system add-on back was undocumented.
 
