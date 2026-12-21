@@ -430,12 +430,19 @@ func TestStudioMCPEditRefusals(t *testing.T) {
 		"a mask that is an icon":  {[]map[string]any{edit(free, map[string]any{"mask": "tabler/heart"})}, "operation 1 (edit): mask: tabler/heart is a library icon"},
 		"a mask not there":        {[]map[string]any{{"op": "set", "fields": map[string]any{"layers." + free + ".mask": "shape/nope"}}}, "mask: the library has no"},
 		"a QML face":              {[]map[string]any{{"op": "set", "fields": map[string]any{"face": "Rain.qml"}}}, "QML stays"},
-		"a new kind":              {[]map[string]any{edit(free, map[string]any{"kind": "qml"})}, "kind stays"},
-		"seven effects":           {[]map[string]any{{"op": "effects", "items": seven}}, "operation 1 (effects): a card can have at most 6 effects"},
-		"the whole layer list":    {[]map[string]any{{"op": "set", "fields": map[string]any{"layers": []any{}}}}, "there is no setting"},
-		"a later refusal":         {[]map[string]any{{"op": "set", "fields": map[string]any{"loop": 2}}, edit(held, map[string]any{"x": 0.2})}, "operation 2 (edit)"},
-		"an unknown operation":    {[]map[string]any{{"op": "paint"}}, "unknown operation"},
-		"a misspelt field":        {[]map[string]any{{"op": "set", "feilds": map[string]any{"loop": 2}}}, "unknown field"},
+		// encoding/json reads a key in any case, so these would pass every check on face and mask
+		"a face in capitals":   {[]map[string]any{{"op": "set", "fields": map[string]any{"Face": `"Rain.qml"`}}}, "write Face as face"},
+		"QML versions":         {[]map[string]any{{"op": "set", "fields": map[string]any{"QML": map[string]any{"Rain.qml": "0123abcd"}}}}, "write QML as qml"},
+		"a mask in capitals":   {[]map[string]any{edit(free, map[string]any{"MASK": `"tabler/heart"`})}, "write MASK as mask"},
+		"an added mask":        {[]map[string]any{{"op": "add", "kind": "shape", "src": "shape/circle", "fields": map[string]any{"Mask": `"zzz/nothing"`}}}, "write Mask as mask"},
+		"the layer list":       {[]map[string]any{{"op": "set", "fields": map[string]any{"Layers": []any{}}}}, "write Layers as layers"},
+		"an effect key":        {[]map[string]any{{"op": "effects", "items": []any{map[string]any{"id": "foil", "Strength": 1}}}}, "an effect takes id, color, speed and strength"},
+		"a new kind":           {[]map[string]any{edit(free, map[string]any{"kind": "qml"})}, "kind stays"},
+		"seven effects":        {[]map[string]any{{"op": "effects", "items": seven}}, "operation 1 (effects): a card can have at most 6 effects"},
+		"the whole layer list": {[]map[string]any{{"op": "set", "fields": map[string]any{"layers": []any{}}}}, "there is no setting"},
+		"a later refusal":      {[]map[string]any{{"op": "set", "fields": map[string]any{"loop": 2}}, edit(held, map[string]any{"x": 0.2})}, "operation 2 (edit)"},
+		"an unknown operation": {[]map[string]any{{"op": "paint"}}, "unknown operation"},
+		"a misspelt field":     {[]map[string]any{{"op": "set", "feilds": map[string]any{"loop": 2}}}, "unknown field"},
 	} {
 		text, refused := s.try("studio_edit", studioOps(c.ops...))
 		if !refused || !strings.Contains(text, c.want) {

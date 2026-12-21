@@ -18,6 +18,7 @@ import (
 	"maps"
 	"os"
 	"path/filepath"
+	"reflect"
 	"regexp"
 	"slices"
 	"strconv"
@@ -53,7 +54,38 @@ var (
 	// AssistantTools.js context: what the panel's snapshot keeps of a layer
 	studioChatLayer = []string{"id", "kind", "plane", "x", "y", "w", "h", "color", "opacity", "visible", "locked",
 		"rotation", "motion", "parentPart", "pivotX", "pivotY", "pixelPerfect", "fill", "adjust", "shadow"}
+	// every key of project.json by its lower case. encoding/json reads a key in any case, so Face
+	// would reach the face past every check on face: a batch spells each key as the project does
+	studioSpelling = func() map[string]string {
+		names, seen := map[string]string{}, map[reflect.Type]bool{}
+		var walk func(t reflect.Type)
+		walk = func(t reflect.Type) {
+			for t.Kind() == reflect.Pointer || t.Kind() == reflect.Slice || t.Kind() == reflect.Map {
+				t = t.Elem()
+			}
+			if t.Kind() != reflect.Struct || seen[t] {
+				return
+			}
+			seen[t] = true
+			for i := range t.NumField() {
+				name, _, _ := strings.Cut(t.Field(i).Tag.Get("json"), ",")
+				names[strings.ToLower(name)] = name
+				walk(t.Field(i).Type)
+			}
+		}
+		walk(reflect.TypeFor[studioProject]())
+		return names
+	}()
 )
+
+func studioSpelt(key string) error {
+	for _, name := range strings.Split(key, ".") {
+		if want, ok := studioSpelling[strings.ToLower(name)]; ok && want != name {
+			return fmt.Errorf("%s: write %s as %s", key, name, want)
+		}
+	}
+	return nil
+}
 
 func runStudioMCP(args []string, in io.Reader, out io.Writer) error {
 	fs := flag.NewFlagSet("studio mcp", flag.ContinueOnError)
@@ -722,7 +754,7 @@ func (b *studioBatch) target(doc map[string]any, path string) (id, key string, e
 		id, err := b.layer(doc, name)
 		return id, key, err
 	}
-	return "", "", nil
+	return "", "", studioSpelt(path)
 }
 
 func (b *studioBatch) set(doc map[string]any, fields map[string]any) error {
@@ -804,6 +836,11 @@ func (b *studioBatch) effects(doc map[string]any, items []map[string]any) error 
 	list := []any{}
 	for _, item := range items {
 		effect := map[string]any{"color": accent, "speed": 0.3, "strength": 0.4}
+		for key := range item {
+			if !slices.Contains([]string{"id", "color", "speed", "strength"}, key) {
+				return fmt.Errorf("an effect takes id, color, speed and strength, not %s", key)
+			}
+		}
 		for _, key := range []string{"id", "color", "speed", "strength"} {
 			if v, ok := item[key]; ok {
 				typed, err := studioTyped(key, v)
@@ -910,7 +947,9 @@ func (b *studioBatch) pairs(fields map[string]any) ([]string, error) {
 		if err := b.plain(key, v); err != nil {
 			return nil, err
 		}
-		switch {
+		switch err := studioSpelt(key); {
+		case err != nil:
+			return nil, err
 		case key == "id" || key == "kind":
 			return nil, fmt.Errorf("a layer's %s stays as it was added", key)
 		case b.s.private && !b.s.layerKeys[key]:
