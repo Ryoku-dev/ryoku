@@ -138,6 +138,7 @@ if (!process.versions.electron) {
           export { createRenderContext } from "../core/context.ts";
           export { loadTemplate, settle } from "../core/harness.ts";
           export { passes } from "../fx/registry.ts";
+          export { setWords } from "../../shared/i18n.ts";
           export { WebGLRenderTarget, DataTexture } from "three";` : null,
       }],
       build: { write: false, lib: { entry, name: "Proof", formats: ["iife"] } },
@@ -230,6 +231,17 @@ if (!process.versions.electron) {
     assert.deepEqual(result.designed, [0, 255, 255, 255]);
     assert.deepEqual(result.tradedArt, [.2, 1]);
     assert.deepEqual(result.worn, [[255, 0, 0, 255], [0, 255, 0, 255]]);
+    // the Hub's own keys, and its English where it keeps English
+    const { said, printed, stuck } = result.words, texts = said.map(w => w.text);
+    assert.ok(texts.some(t => /^RM  ·  .+  ·  力の機械$/.test(t)), texts.join("|"));
+    for (const word of ["Illus. Fig Mira", "1h 2m", "Hz", "GB"]) assert.ok(texts.includes(word), word);
+    assert.ok(texts.some(t => /  ·  \d+ P$/.test(t)));
+    for (const [name, list] of Object.entries(result.words)) assert.ok(!list.some(w => w.text.includes("Ж")), name);
+    assert.ok(printed.some(w => w.text === "8 GB") && !printed.some(w => w.text.includes("力の機械")));
+    assert.ok(stuck.some(w => /^\d+T · \d+ GB · \d+ Hz$/.test(w.text)));
+    const kanji = said.find(w => w.text === "試験");
+    assert.match(kanji?.font ?? "", /900 .*"Noto Sans CJK JP"/);
+    assert.ok(Math.abs(kanji.turn - Math.PI / 4) < .01);
     for (const [name, shifts] of Object.entries(result.shifts))
       assert.deepEqual(shifts, [[-.85, .6], [0, 0], [.85, -.6]], name);
     console.log("Card previews passed");
@@ -340,10 +352,37 @@ async function exercise(api, entry, extra) {
   // the left margin of the plate, where only the background shows
   const wear = dir => sample({ kind: "pack", base: "worn", spec: { name: "Worn", badge: {}, card: { art: [], effects: [], words: {}, background: "bg.png" } } },
     { profile: { profile: {}, badge: { worn: { dir } } } }, [4, 115]);
+  // what a fresh card writes, drawn at full size so canvas units are card units
+  const page = new api.WebGLRenderTarget(630, 880);
+  async function words(source, extra = {}) {
+    const fresh = api.card.create(ctx, planes), seen = [], fill = CanvasRenderingContext2D.prototype.fillText;
+    CanvasRenderingContext2D.prototype.fillText = function (text, x, y, ...rest) {
+      const m = this.getTransform();
+      seen.push({ text, font: this.font, direction: this.direction, align: this.textAlign, turn: Math.atan2(m.b, m.a),
+        x: m.a * x + m.c * y + m.e, y: m.b * x + m.d * y + m.f });
+      return fill.call(this, text, x, y, ...rest);
+    };
+    try { await api.settle(() => fresh.render({ ...blank, source, ...extra }, page), fresh.ready); }
+    finally { CanvasRenderingContext2D.prototype.fillText = fill; fresh.dispose(); }
+    return seen;
+  }
+  api.setWords({ dir: "ltr", words: { "Ryoku machine": "RM", "Figure by %1": "Fig %1", "%1 pts": "%1 P", "Ryoku": "Ж", "%1h %2m": "Ж",
+    "Hz": "Ж", "GB": "Ж", "%1 GB": "Ж", "TESTER": "Ж", "RYOKU": "Ж", "No. %1    %2": "Ж", "%1T · %2 GB · %3 Hz": "Ж", "%1  ·  %2": "Ж" } });
+  const facts = { user: "Mira", upSeconds: 3725, gloss: true, threads: 8, ramGb: 16, refresh: 60, ram: "8 / 16 GiB", cpu: "Sample CPU",
+    resolution: "1920x1080", packages: "100", kernel: "6.1.0", width: 1920, displays: [], gpu: "Sample GPU", gpu2: "", strongestGpu: "Sample GPU", graphicsClass: 1 };
+  const own = { profile: { hero: { kind: "custom", style: "photo" }, text: { name: "Mira" } }, facts, media: {},
+    badge: { badge: { role: "tester" } }, code: null, designCode: null };
+  const said = await words({ kind: "classic" }, { profile: own });
+  const printed = await words({ kind: "print", entry: { ...extra.friend, hw: { ...extra.friend.hw, ramGb: 8 } } }, { profile: { ...own, facts: { ...facts, gloss: false } } });
+  project.card.sticker.details = true;
+  const stuck = await words(design);
+  api.setWords({ dir: "ltr", words: {} });
+  page.dispose();
   window.wearAgain = async () => {
     const again = await wear(extra.worn[1]);
     view.dispose(); yellow.dispose(); out.dispose(); ctx.renderer.dispose();
     return again;
   };
-  return { still, print, atlas, vector, mono, frame0, frame1, fallback, shifts, pack, world, record, motion, designed, tradedArt, worn: [await wear(extra.worn[0])] };
+  return { still, print, atlas, vector, mono, frame0, frame1, fallback, shifts, pack, world, record, motion, designed, tradedArt,
+    worn: [await wear(extra.worn[0])], words: { said, printed, stuck } };
 }

@@ -24,7 +24,7 @@ function fixture(): CardProfile {
       kernel: "7.1.2", cpu, threads: 16, cores: "8C / 16T", gpu, gpu2: "", graphicsClass: Rarity.gpuClass(gpu),
       strongestGpu: gpu, builtInBeside: false, ram: "9G / 32G", ramGb: 32, memoryKb: 33554432,
       upSeconds: 51300, packages: "1280", resolution: "2560x1440", displays: [display], width: display.width,
-      refresh: display.refresh, refreshRate: display.refresh, displayWidth: display.width, release: tr("Ryoku"), gloss: true,
+      refresh: display.refresh, refreshRate: display.refresh, displayWidth: display.width, release: "Ryoku", gloss: true,
     },
   };
 }
@@ -34,7 +34,7 @@ export async function harnessCard(ctx: RenderContext, name: string, query: URLSe
   if (["lithic", "material", "adwaita", "fluent"].includes(style)) ctx.style = style;
   const project = await loadTemplate(ctx, name === "classic" ? "plain" : name);
   if (!project.card.words?.tagline && !project.card.words?.epithet)
-    project.card.words = { tagline: tr("For the sake of power and beauty."), epithet: tr("Ryoku") };
+    project.card.words = { tagline: tr("For the sake of power and beauty."), epithet: "Ryoku" };
   const preset = query.get("preset") as ScenePreset | null;
   if (preset) project.card = { ...project.card, scene: { ...project.card.scene, preset }, sticker: { ...project.card.sticker, enabled: true } };
   const previewPin = query.get("pin") === "1";

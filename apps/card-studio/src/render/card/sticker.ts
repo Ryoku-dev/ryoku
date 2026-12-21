@@ -1,7 +1,6 @@
 // CardSticker.qml and CardReverse.qml at 1f47947a0. Studio previews
 // only draw the seal. The signed share's mark belongs to Go.
 import type { WebGLRenderTarget } from "three";
-import { tr } from "../../shared/i18n.ts";
 import type { Sticker } from "../../shared/project.ts";
 import type { Style } from "../core/types.ts";
 import { circle, jewel, label, mark, mix, shape, tau, type Pen } from "./drawing.ts";
@@ -58,7 +57,7 @@ export function sticker(g: Painter, out: WebGLRenderTarget, style: Style, s: Sti
     if (!plain) for (const [dx, dy] of [[0, -5], [5, 0], [0, 5], [-5, 0]])
       jewel(p, x + width - 17 + dx, y + width + 7 + dy, 5, dy === -5 ? lettering : trim);
     label(p, details.name, x + 9, y + width + 7, 17, lettering, width - 36, 700);
-    const line = tr("%1T · %2 GB · %3 Hz", details.threads, details.ram, details.refresh);
+    const line = details.threads + "T · " + details.ram + " GB · " + details.refresh + " Hz";
     label(p, line, x + 9, y + width + 26, Math.max(8, Math.min(11, (width - 18) / line.length * 1.8)), lettering, width - 18);
   }), out, box);
 }

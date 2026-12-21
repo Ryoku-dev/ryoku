@@ -40,12 +40,13 @@ export function emblem(p: Pen, box: Rect, style: Style, badge: BadgeView | null 
     label(p, tr("Preview"), 0, size * .29, size * .12, light, size * .7, 400, "center", true);
     p.restore(); return;
   }
+  // a seal's words are part of its art, the same in every language
   const roles: Record<string, string[]> = {
-    tester: ["#a274e0", tr("TESTER"), tr("TESTER"), "試験", "試"],
-    contributor: ["#e08a3c", tr("CONTRIB"), tr("CONTRIBUTOR"), "貢献", "貢"],
-    nixos: ["#7eb3e0", tr("NIXOS"), tr("NIXOS MAINTAINER"), "雪", "雪"],
-    core: ["#d9c08c", tr("CORE"), tr("CORE MAINTAINER"), "核心", "核"],
-    founder: ["#f25623", tr("ORIGIN"), tr("FOUNDER"), "力の源", ""],
+    tester: ["#a274e0", "TESTER", "TESTER", "試験", "試"],
+    contributor: ["#e08a3c", "CONTRIB", "CONTRIBUTOR", "貢献", "貢"],
+    nixos: ["#7eb3e0", "NIXOS", "NIXOS MAINTAINER", "雪", "雪"],
+    core: ["#d9c08c", "CORE", "CORE MAINTAINER", "核心", "核"],
+    founder: ["#f25623", "ORIGIN", "FOUNDER", "力の源", ""],
   };
   const [roleColor, code, name, kanji, glyph] = roles[badge.role] ?? roles.tester;
   const color = spec?.accent || roleColor, founder = badge.role === "founder";
@@ -68,8 +69,13 @@ export function emblem(p: Pen, box: Rect, style: Style, badge: BadgeView | null 
       p.restore();
     });
   }
-  arc(name, Math.PI / 2, true); arc(tr("RYOKU"), Math.PI * 1.25, false);
-  if (gloss) arc(spec?.kanji || kanji, Math.PI * 1.75, false);
+  arc(name, Math.PI / 2, true); arc("RYOKU", Math.PI * 1.25, false);
+  if (gloss) {
+    const word = spec?.kanji || kanji;
+    p.save(); p.translate(.395 * size * Math.SQRT1_2, -.395 * size * Math.SQRT1_2); p.rotate(Math.PI / 4);
+    hanzi(p, word, 0, 0, size * (word.length > 2 ? .05 : .06), faint);
+    p.restore();
+  }
   mark(p, rect(-.0425 * size, -.43 * size, .085 * size), alpha(paper, .55), color);
   for (const sign of [-1, 1]) jewel(p, .395 * size * sign, 0, .018 * size, faint);
   const title = (spec?.title || code).toUpperCase();
@@ -90,7 +96,13 @@ export function emblem(p: Pen, box: Rect, style: Style, badge: BadgeView | null 
     const middle = centred(rect(0, 0, 0), size * (founder ? .26 : .24));
     shape(p, middle, size * (founder ? .04 : .035), style, color);
     if (founder) mark(p, centred(middle, middle.width * .78), disc, paper);
-    else label(p, glyph, 0, -size * .006, size * .17, disc, size * .24, 900, "center");
+    else hanzi(p, glyph, 0, -size * .006, size * .17, disc);
   }
   p.restore();
+}
+
+function hanzi(p: Pen, text: string, x: number, y: number, size: number, ink: string) {
+  p.font = "900 " + size + 'px "Noto Sans CJK JP", sans-serif';
+  p.textAlign = "center"; p.textBaseline = "middle"; p.letterSpacing = "0px"; p.fillStyle = ink;
+  p.fillText(text, x, y);
 }
