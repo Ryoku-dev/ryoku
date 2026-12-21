@@ -45,6 +45,9 @@ models), `studio:assistant:send` `{turn, request}` (answers once the engine star
   Design there. `setAssistantOpen(false)` when the person leaves the tab.
 - Draw `store.preview ?? store.project` on the canvas. If the canvas has its own view state (back
   face, focus plane), reset it after an Apply, as `AssistantSession.qml` did.
+- A proposal never changes qml layers or the face (`propose()` refuses them), and the caption says
+  custom QML is hidden in the preview, as the QML Studio's was. If the canvas draws them (a saved
+  still), drop `hidesCode` and that caption in `index.tsx`.
 - Pass the new store to the shell's `AssistantSidebar` directly and delete `legacy-store.ts` with
   the `asProjectStore` call: `asProjectStore` already hands a `ProjectStore` back as it is.
 
