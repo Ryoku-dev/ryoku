@@ -55,7 +55,7 @@ func studioDepth(args []string) (any, error) {
 		args = args[:len(args)-1]
 	}
 	if len(args) < 3 || len(args) > 515 || (len(args) > 35 && args[2] != "lasso") || !slices.Contains([]string{"cutout", "map", "parallax", "lasso"}, args[2]) {
-		return nil, errors.New("usage: ryoku-hub studio depth install | <id> <layer> cutout|map|parallax|lasso [x,y,1 x,y,0 ...]")
+		return nil, errors.New("usage: ryoku-hub studio depth install | <id> <layer> cutout|map|parallax|lasso [x,y,1 x,y,0 ...] [--patch]")
 	}
 	id, layer, mode, points := args[0], args[1], args[2], args[3:]
 	if len(points) == 0 {

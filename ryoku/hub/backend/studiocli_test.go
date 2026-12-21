@@ -186,6 +186,21 @@ func TestStudioGuideHasEveryTopic(t *testing.T) {
 	}
 }
 
+// A usage error is its command's help line, so it names every flag the help does
+func TestStudioPatchUsageMatchesHelp(t *testing.T) {
+	var help []string
+	for _, line := range strings.Split(studioUsage, "\n") {
+		command, _, _ := strings.Cut(strings.TrimSpace(line), "   ")
+		help = append(help, command)
+	}
+	for _, command := range []string{"depth", "cloud"} {
+		_, err := studioCommand([]string{command}, nil)
+		if err == nil || !slices.Contains(help, strings.TrimPrefix(err.Error(), "usage: ")) {
+			t.Errorf("studio %s answers %v, not its help line", command, err)
+		}
+	}
+}
+
 func TestProfileSettingsByName(t *testing.T) {
 	studioCLIHome(t)
 	if err := profileSet([]string{"hero.zoom=1.5", "text.name=2026", "homeView=card", `text.epithets=["One","Two"]`}); err != nil {
