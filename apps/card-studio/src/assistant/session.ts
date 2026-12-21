@@ -122,12 +122,13 @@ export class Session {
   get busy(): boolean { return this.state !== ""; }
   get answer(): string { return this.stream.split("```")[0].trim(); }
   private get tools(): boolean { return this.offered.includes("card-studio"); }
-  // why Card and Selection cannot change the design now; Ask still can talk about it
+  // why Card and Selection cannot change the design now. Ask only talks, but Ryoni's tools read
+  // the saved design, so with them an open conflict holds Ask too (R22).
   get blocked(): string {
     const { readOnly, conflict } = this.store;
-    if (this.scope === "ask") return "";
-    if (readOnly) return readOnly;
-    if (conflict) return conflict.gone ? tr("This design was deleted outside Card Studio. Save it as a new design first.")
+    const ask = this.scope === "ask";
+    if (readOnly && !ask) return readOnly;
+    if (conflict && (!ask || this.tools)) return conflict.gone ? tr("This design was deleted outside Card Studio. Save it as a new design first.")
       : tr("This design changed outside Card Studio. Choose which version to keep first.");
     return "";
   }

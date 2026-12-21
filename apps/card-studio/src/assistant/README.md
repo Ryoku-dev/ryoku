@@ -29,7 +29,8 @@ models), `studio:assistant:send` `{turn, request}` (answers once the engine star
 - An error frame's `code` picks the Studio's words; without a code, Ryoni's own text shows. R38's
   "Update Ryoni to use this model" has no case: the list holds only runtimes `oniHelper` names, a
   runtime it stops naming leaves the list at the next refresh, and an older Ryoni sends no code.
-- Card and Selection need an editable design (no `readOnly`, no open conflict); Ask only needs one open.
+- Card and Selection need an editable design (no `readOnly`, no open conflict). Ask needs one open,
+  and no open conflict when Ryoni's tools go along, since they read the saved design (R22).
 - A proposal is bound to the design, its revision, the selection at send and the turn. Any change, a
   drag, an outside edit, another selection or another design makes it stale and takes the preview
   off. The canvas previews it only while a panel is on screen; a closed sidebar puts it away.

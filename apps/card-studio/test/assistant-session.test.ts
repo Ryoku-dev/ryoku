@@ -199,6 +199,30 @@ test("tool turns save the design first and show one quiet line per tool", async 
   assert.equal(older.session.error, "The reply was incomplete or too long. Ask for a smaller change.", "no tools were asked for");
 });
 
+test("an open conflict holds Ask when Ryoni's tools would read the disk; without them Ask still talks", async () => {
+  const conflicted = async (answers?: Record<string, unknown>) => {
+    const opened = await open(answers);
+    opened.session.setScope("ask");
+    opened.store.change("name", project => ({ ...project, name: "Mine" }));
+    opened.store.outside({ ...opened.store.project!, name: "Theirs" });
+    assert.ok(opened.store.conflict);
+    return opened;
+  };
+  const { session, fake } = await conflicted();
+  assert.equal(session.blocked, "This design changed outside Card Studio. Choose which version to keep first.");
+  assert.equal(session.ready, false);
+  assert.equal(session.send("What would improve this layout?"), false);
+  await settle();
+  assert.equal(fake.calls.send.length, 0);
+  assert.deepEqual(session.history, []);
+
+  const older = await conflicted({ harnesses: OLDER });
+  assert.equal(older.session.blocked, "");
+  const sent = await ask(older.session, older.fake, "What would improve this layout?");
+  assert.equal(sent.request.tools, undefined);
+  assert.equal(sent.saves, 0, "nothing reads the disk, so nothing waits for it");
+});
+
 test("frames: unknown, after done, too long, a bad exit and a timeout each fail the turn", async () => {
   const cases: [string, (fake: ReturnType<typeof fakeEngine>, turn: number) => void][] = [
     ["Ryoni returned an unreadable reply. Update Ryoni and try again.", (fake, turn) => fake.line(turn, "{not json")],
