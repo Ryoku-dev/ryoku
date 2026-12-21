@@ -16,11 +16,13 @@ its Undo takes it back.
     ryoku-hub studio set <id> card.palette.accent=#ff7a1a loop=3
     ryoku-hub studio library --search "flame"           # shapes and icons
     ryoku-hub studio add <id> icon src=game/flame plane=art2 color=accent motion=flicker
-    ryoku-hub studio render <id> /tmp/card.png          # look at it
+    ryoku-hub studio render <id> /tmp/art.png --plane art2   # look at a plane
     ryoku-hub studio wear <id>                          # on this machine's card
 
-Draw it and look at the picture after every few changes; a list of numbers
-does not show whether a design reads. `studio schema` lists every setting with
+Draw a plane and look at it after every few changes; a list of numbers does
+not show whether a design reads. A whole card (`studio render <id> card.png`)
+shows the card's ID, your profile and system specs: open it yourself, and never
+send it to an assistant or upload it. `studio schema` lists every setting with
 its range.
 
 ## The planes, back to front

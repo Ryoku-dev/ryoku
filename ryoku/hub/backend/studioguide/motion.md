@@ -54,11 +54,13 @@ lantern follows with a slightly different phase.
     lamp=$(ryoku-hub studio get "$id" layers | jq -er '.[] | select(.name=="Sun lantern") | .id')
     ryoku-hub studio update "$id" "$cord" pivotX=0.5 pivotY=0 motion=puppet:0.45:1:0
     ryoku-hub studio update "$id" "$lamp" parentPart="$cord" pivotX=0.5 pivotY=0 motion=puppet:0.3:2:0.1
-    ryoku-hub studio render "$id" sample.png --at 1.5
+    ryoku-hub studio render "$id" sample.png --plane background --at 1.5
 
 Use `motion=none` to remove local motions and `parentPart=` to detach.
 Separate multiple motions with commas, as in `motion=bob:0.5:2:0.25,pulse:0.3`.
-For a GIF of the whole loop, use `ryoku-hub studio render "$id" loop.gif`.
+For a GIF of the whole loop to open yourself, use `ryoku-hub studio render
+"$id" loop.gif`. Like any whole card, it shows your card ID, profile and system
+specs, so never send it to an assistant or upload it.
 
 For a path layer, enable **SVG morph** and choose a shape or copy another
 drawing. Both paths must be single contours, either both open or both

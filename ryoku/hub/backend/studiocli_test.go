@@ -171,9 +171,14 @@ func TestStudioGuideHasEveryTopic(t *testing.T) {
 			t.Errorf("missing capability %s", name)
 		}
 	}
-	for _, line := range strings.Split(studioSay(t, "guide", "agent"), "\\n") {
-		if strings.Contains(line, "studio render ") && !strings.Contains(line, "--plane") {
-			t.Errorf("agent instructed to render a whole card: %s", line)
+	// Sharing is the owner's own step; every other example checks a plane,
+	// since a whole card carries its ID, profile and system specs.
+	for _, topic := range studioGuideOrder {
+		for _, line := range strings.Split(studioSay(t, "guide", topic), "\\n") {
+			whole := strings.Contains(line, "studio render ") && !strings.Contains(line, "--plane")
+			if whole && (topic == "agent" || topic != "share" && strings.HasPrefix(line, "    ")) {
+				t.Errorf("guide %s renders a whole card to look at: %s", topic, line)
+			}
 		}
 	}
 	if len(schema["planes"].(map[string]any)) != len(studioPlaneSizes) {

@@ -15,8 +15,10 @@ ryoku-hub studio templates        # designs to start from
 ```
 
 Work in a loop: `create`, a few `set` and `add`, then `studio render <id>
-/tmp/card.png` and look at the picture. Finish with `studio wear <id>`, which puts
-it on this machine's card and sends nothing.
+/tmp/art.png --plane art2` and look at that plane. A whole card shows the reader's
+card ID, profile and system specs: leave it for them to open, and never look at it
+or upload it yourself. Finish with `studio wear <id>`, which puts it on this
+machine's card and sends nothing.
 
 ## Choose the output with the owner
 
