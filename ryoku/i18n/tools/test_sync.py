@@ -221,11 +221,11 @@ attr("Not a word"); ctr("Nor this"); $tr("Nor that"); tr(`Template`);
                                 "Update Ryoku to edit designs here."})
 
     def test_card_studio_words_reach_the_catalogue(self):
-        keys = sync.extract_keys()
-        for s in ("Update Ryoku to edit designs here.",
-                  "This design changed outside Card Studio. Choose which version to keep first.",
-                  "There is no design %1."):
-            self.assertIn(s, keys)
+        # the real tree's words, whatever they say today, so no package's wording is pinned here
+        app = set()
+        sync._scan_app(app, sync.APP_ROOT)
+        self.assertTrue(app, "no tr() words under " + sync.APP_ROOT)
+        self.assertLessEqual({s for s in app if sync._copy(s)}, sync.extract_keys())
 
 
 class ShortcutCatalogueExtractionTest(unittest.TestCase):
