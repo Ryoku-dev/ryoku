@@ -8,7 +8,6 @@ import type { SceneModule } from "../../core/types.ts";
 import { illustration, textureFor } from "../_poster/canvas.ts";
 import { createRig, geometryFor, height, span, width } from "./rig.ts";
 import { atmosphere } from "./sky.ts";
-import { softDragon } from "./soft.ts";
 
 const vertexShader = `
 #define VARYING varying
@@ -35,7 +34,6 @@ export default {
   preset: "dragon",
   create(ctx) {
     const { renderer } = ctx;
-    if (!renderer?.capabilities.isWebGL2) return softDragon(ctx);
     const rig = createRig(), air = atmosphere();
     const sky = textureFor(air.sky, THREE.NearestFilter);
     const sparks = textureFor(air.sparks, THREE.NearestFilter);

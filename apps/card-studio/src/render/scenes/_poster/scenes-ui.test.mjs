@@ -1,6 +1,6 @@
 // After npm run build, run node --test src/render/scenes/_poster/scenes-ui.test.mjs.
-// The app gate hands off to QML without WebGL2, so exercise the canvas paths
-// in the same isolated window with no renderer supplied to the poster helper.
+// The scenes and posters draw through a WebGL2 renderer, as in the app, and the
+// checks read back what reached the GPU rather than the canvases behind it.
 import assert from "node:assert/strict";
 import { readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
@@ -11,15 +11,23 @@ if (!process.versions.electron) {
   const { build } = await import("vite");
   const { default: electron } = await import("electron");
   const { sandbox } = await import("../../../../scripts/sandbox.mjs");
-  test("Moonfang shaders, software illustrations, tap and scene posters", { timeout: 60000 }, async t => {
+  test("Moonfang shaders, illustrations, tap and scene posters", { timeout: 60000 }, async t => {
+    const scenes = join(import.meta.dirname, "..");
+    const from = path => JSON.stringify(join(scenes, path));
+    // one page script holding three and every module the checks drive
+    const entry = `export * as THREE from "three";
+      export { blit } from ${from("../core/context.ts")};
+      export { createPoster } from ${from("_poster/index.ts")};
+      export { default as tidepool } from ${from("tidepool/index.ts")};`;
     const [bundle] = await build({
       logLevel: "error",
       define: { "process.env.NODE_ENV": JSON.stringify("production") },
-      build: { write: false, lib: { entry: join(import.meta.dirname, "index.ts"), name: "Poster", formats: ["iife"] } },
+      plugins: [{ name: "scenes-ui", enforce: "pre", resolveId: id => (id === "scenes-ui" ? "\0scenes-ui" : null), load: id => (id === "\0scenes-ui" ? entry : null) }],
+      build: { write: false, lib: { entry: "scenes-ui", name: "Scenes", formats: ["iife"] }, rollupOptions: { input: "scenes-ui" } },
     });
     const box = await sandbox();
     t.after(() => box.close());
-    const script = join(box.root, "poster.js");
+    const script = join(box.root, "scenes.js");
     writeFileSync(script, bundle.output[0].code);
     const result = await box.run(electron, ["--ozone-override-screen-size=1280,1024", import.meta.filename, script]);
     assert.equal(result.code, 0, result.stderr);
@@ -42,46 +50,65 @@ if (!process.versions.electron) {
     for (let i = 0; i < 630 * 440 * 4; i += 4) if (pixels[i + 1] > 200) bright++;
     assert.ok(bright > 5000, "missing skull");
     const code = readFileSync(process.argv.at(-1), "utf8");
-    const result = await page.executeJavaScript(code + "\n(" + checkCanvases.toString() + ")(Poster.createPoster)");
+    const result = await page.executeJavaScript(code + "\n(" + checkScenes.toString() + ")(Scenes)");
     assert.deepEqual(result, { pairs: 6, cloud: true, glow: true, tap: true, paused: true, eye: true });
     app.exit(0);
   }).catch(error => { console.error(error); app.exit(1); });
 }
 
-async function checkCanvases(createPoster) {
-  const ctx = { appUrl: path => "studio://" + path, invalidate() {} };
+async function checkScenes({ THREE, blit, createPoster, tidepool }) {
+  const context = dpr => {
+    const renderer = new THREE.WebGLRenderer({ alpha: true, premultipliedAlpha: true });
+    renderer.setPixelRatio(1);
+    renderer.autoClear = false;
+    return { renderer, dpr, appUrl: path => "studio://" + path, invalidate() {} };
+  };
+  const ctx = context(1);
+  // a texture as the GPU holds it, drawn into a w x h target: bottom row first
+  const read = (texture, w, h) => {
+    const target = new THREE.WebGLRenderTarget(w, h, { depthBuffer: false });
+    ctx.renderer.setRenderTarget(target);
+    ctx.renderer.setClearColor(0, 0);
+    ctx.renderer.clear();
+    blit(ctx.renderer, texture, target);
+    const pixels = new Uint8Array(w * h * 4);
+    ctx.renderer.readRenderTargetPixels(target, 0, 0, w, h, pixels);
+    target.dispose();
+    return pixels;
+  };
+  const same = (a, b) => a.length === b.length && a.every((v, i) => v === b[i]);
+  const at = (pixels, w, h, x, y) => pixels.subarray(((h - 1 - y) * w + x) * 4, ((h - 1 - y) * w + x) * 4 + 4);
   const state = { night: false, phase: 0, yaw: 0, pitch: 0, zoom: 1, wind: 0.12, amount: 0.84, ripple: 0, touch: { x: 0.33, y: 0.64 } };
+  const night = { ...state, night: true };
+
   let pairs = 0;
   for (const preset of ["pond", "city", "aurora", "garden", "mesh", "cosmos"]) {
     const scene = createPoster(ctx, { preset });
     await scene.ready;
     scene.resize(126, 176);
-    const day = scene.render(state).image.toDataURL();
-    const night = scene.render({ ...state, night: true }).image.toDataURL();
-    if (day !== night) pairs++;
+    if (!same(read(scene.render(state), 126, 176), read(scene.render(night), 126, 176))) pairs++;
     scene.dispose();
   }
   const dots = createPoster(ctx, { preset: "cloud" });
-  const blank = dots.render(state).image.toDataURL();
+  dots.resize(126, 176);
+  const blank = read(dots.render(state), 126, 176);
   dots.update({ preset: "cloud", cloud: "gICA/wAA" });
-  const cloud = dots.render(state).image.toDataURL() !== blank;
+  const cloud = !same(blank, read(dots.render(state), 126, 176));
   dots.dispose();
 
-  const jelly = createPoster(ctx, { preset: "tidepool" });
-  const water = jelly.render({ ...state, night: true }).image.getContext("2d");
-  const green = water.getImageData(50, 90, 1, 1).data[1];
-  const glow = Math.abs(green - 138) < 8;
+  const jelly = tidepool.create(ctx, { preset: "tidepool" });
+  const glow = Math.abs(at(read(jelly.render(night), 630, 880), 630, 880, 50, 90)[1] - 138) < 8;
   const wave = { ...state, ripple: 0.75 };
-  const calm = jelly.render(state).image.toDataURL();
-  const moving = jelly.render(wave).image.toDataURL();
-  const paused = moving === jelly.render(wave).image.toDataURL();
+  const calm = read(jelly.render(state), 630, 880);
+  const moving = read(jelly.render(wave), 630, 880);
+  const paused = same(moving, read(jelly.render(wave), 630, 880));
   jelly.dispose();
 
   const soft = createPoster(ctx, { preset: "dragon" });
   soft.resize(504, 704);
-  const face = soft.render(state).image;
-  const pixel = face.getContext("2d").getImageData(198, 258, 1, 1).data;
-  const eye = face.width === 504 && face.height === 704 && pixel[0] > 240 && pixel[2] < 200;
+  const face = soft.render(state);
+  const pixel = at(read(face, 504, 704), 504, 704, 198, 258);
+  const eye = face.image.width === 504 && face.image.height === 704 && pixel[0] > 240 && pixel[2] < 200;
   soft.dispose();
-  return { pairs, cloud, glow, tap: calm !== moving, paused, eye };
+  return { pairs, cloud, glow, tap: !same(calm, moving), paused, eye };
 }
