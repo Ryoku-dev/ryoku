@@ -17,6 +17,7 @@ capture and the plane harness.
 | `capture.ts` | `capturePng`: a card or plane at exact pixels to PNG bytes in memory |
 | `harness.ts` | `#/harness/plane/<template>/<plane>`, the synthetic fixtures and the measurements below |
 | `fixtures/` | Made-up pictures for the fixtures: a still PNG, a four-frame animated WebP, an SVG |
+| `goldens/` | `_kinds` and `_styles` at t 0 and 1.25 on SwiftShader, which `parity.mjs --goldens` compares against |
 
 ## How a plane draws
 
@@ -133,6 +134,11 @@ Known differences, all small in the numbers:
 arithmetic that needs no GPU, the scheduler and the clock, the loads a plane holds (with a fake
 fetch, ImageDecoder and canvas), a card view's fit, and the defects found while porting and in
 review. `npm test` does not run them until its glob takes `src/**/*.test.ts`.
+
+`node scripts/parity.mjs --goldens` (after `npm run build`) draws `_kinds` and `_styles` at t 0 and
+1.25, 315 x 440, on SwiftShader at device pixel ratio 1, and compares them with the PNGs in
+`goldens/` (mean at most 0.1 levels, at most 0.1% of pixels off by more than 16); it exits 1 when
+one differs. `--update` writes them again, after a change that is meant to show.
 
 ## Harness
 

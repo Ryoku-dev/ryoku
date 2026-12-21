@@ -1,9 +1,11 @@
 // The web plane renderer against the QML one (npm run build first; src/render/core/README.md):
 //   node scripts/parity.mjs [--only crest,fox] [--at 0,1.25] [--fixtures] [--out <dir>]
 //   node scripts/parity.mjs --drag [frames]
+//   node scripts/parity.mjs --goldens [--update]
 // Both sides draw the project.json Go saved, at the plane's bake size. Errors and difference
 // pictures go to <dir>, outside the repo, where QML references belong.
-// --drag measures on a mapped window in the sandbox's weston instead.
+// --drag measures on a mapped window in the sandbox's weston instead. --goldens draws the
+// synthetic fixtures on SwiftShader at device pixel ratio 1 against src/render/core/goldens.
 import { mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -35,6 +37,35 @@ if (!process.versions.electron) {
       await box.close();
     }
     process.exit(0);
+  }
+
+  if (args.includes("--goldens")) {
+    const goldens = fileURLToPath(new URL("../src/render/core/goldens/", import.meta.url));
+    const out = resolve(option("--out", "/var/tmp/card-studio-wt/goldens-wp2"));
+    mkdirSync(out, { recursive: true });
+    const shots = ["_kinds", "_styles"].flatMap(name => [0, 1.25].map(at => ({ name, at, file: `${name}-background-${at}.png` })));
+    const box = await sandbox();
+    try {
+      await electronRun(box, { goldens: shots.map(shot => ({ ...shot, out: join(out, shot.file) })) });
+    } finally {
+      await box.close();
+    }
+    let differ = 0;
+    for (const { file } of shots) {
+      const made = readFileSync(join(out, file));
+      if (args.includes("--update")) {
+        writeFileSync(join(goldens, file), made);
+        continue;
+      }
+      const golden = decodePng(readFileSync(join(goldens, file))), web = decodePng(made);
+      const { mean, max, over, picture } = compare(golden, web);
+      // room for SwiftShader rounding a few edges otherwise on another processor
+      const same = mean <= 0.1 && over <= 0.001;
+      if (!same) differ++;
+      writeFileSync(join(out, file.replace(/\.png$/, ".diff.png")), encodePng(web.width, web.height, picture));
+      console.log(`${file}: mean ${mean.toFixed(3)} max ${max} over16 ${(over * 100).toFixed(3)}% ${same ? "same" : "DIFFERS"}`);
+    }
+    process.exit(differ ? 1 : 0);
   }
 
   const out = resolve(option("--out", "/var/tmp/card-studio-wt/parity-wp2"));
@@ -145,6 +176,14 @@ if (!process.versions.electron) {
     for (const item of job.projects ?? []) {
       win = openWindow({ route: `#/harness/plane/${item.name}/background?w=64&h=64`, hidden: true, width: 320, height: 240 });
       writeFileSync(item.file, await settle(win, "JSON.stringify(window.__harnessProject)"));
+      win.destroy();
+    }
+    for (const item of job.goldens ?? []) {
+      win = openWindow({ route: `#/harness/plane/${item.name}/background?t=${item.at}&w=315&h=440&capture=1`, hidden: true, width: 320, height: 240 });
+      const [png, renderer] = await settle(win, "[window.__harnessCapture ?? null, window.__harnessInfo.renderer]");
+      if (!png) throw new Error(`no capture for ${item.name} ${item.at}`);
+      if (!/SwiftShader/.test(renderer)) throw new Error(`goldens are drawn on SwiftShader, not ${renderer}`);
+      writeFileSync(item.out, Buffer.from(png, "base64"));
       win.destroy();
     }
     for (const item of job.captures ?? []) {
