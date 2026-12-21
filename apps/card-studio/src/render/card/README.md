@@ -32,10 +32,8 @@ or unwear. The profile can arrive before its badge. Pass the snapshot as
 
 - Entrance: for a focused print, pass `entranceScale(sceneOf(source), ms)` as
   `CardState.entrance`, with `ms` counted from when it was shown and again from
-  0 on Replay. Every other card keeps 1, as Binder tiles do in the Hub.
-- Focus: a print source needs a focus or show-print flag. Without one a signed
-  entry with a `printRev` always draws its print, and every print builds a live
-  world where the Hub shows an unfocused card's poster.
+  0 on Replay. Every other card keeps 1, as Binder tiles do in the Hub. A tile passes
+  `focused: false` on its print source: it keeps the exact poster and builds no world.
 - Room to turn: Qt draws a flipped or tilted card outside its box, and the near
   edge of a flip reaches 1.44 times the card's height. `render()` needs a margin
   in its contract, and the host an `out` about 200 card units taller above and

@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import type { CardScene, Project } from "../../shared/project.ts";
 import type { CardSource, CardState } from "../core/types.ts";
-import { art, card, corner, designOf, entranceScale, flipProgress, glimmer, markPaths, phase, pinBox, planeBox, planeRect, rect, sceneOf,
+import { art, buildsWorld, card, corner, designOf, entranceScale, flipProgress, glimmer, markPaths, phase, pinBox, planeBox, planeRect, rect, sceneOf,
   stampBox, stickerOf, TYPE, worldOf, worldShown } from "./geometry.ts";
 
 const classic = { source: { kind: "classic" }, profile: null } as CardState;
@@ -121,4 +121,12 @@ test("the look's motion scale stretches the flip and the entrance", () => {
   const turn = { reveal: "turn" } as CardScene;
   assert.equal(entranceScale(turn, 900, 2) < entranceScale(turn, 900), true);
   assert.equal(entranceScale(turn, 450, 1).toFixed(6), entranceScale(turn, 900, 2).toFixed(6));
+});
+
+test("a Binder tile builds no world, the focused print does", () => {
+  const entry = { id: "0123456789abcdef", scene: { preset: "city" } } as never;
+  const focused: CardSource = { kind: "print", entry }, tile: CardSource = { kind: "print", entry, focused: false };
+  assert.deepEqual([worldOf(focused), buildsWorld(focused)], [true, true]);
+  assert.deepEqual([worldOf(tile), buildsWorld(tile)], [false, false]);
+  assert.equal(buildsWorld({ kind: "classic" }), true);
 });

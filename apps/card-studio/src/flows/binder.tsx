@@ -95,7 +95,7 @@ function Binder({ close, action }: { close(): void; action?: Action }) {
           const rank = rarity(entry);
           return <button key={entry.id} type="button" className="flow-tile" data-sleeve={!!entry.sceneSticker || undefined}
             aria-label={tr("Open %1", entry.name)} disabled={busy} onClick={() => { setId(entry.id); setMessage(""); }}>
-            <span className="flow-project-image"><CardCanvas className="flow-thumb-card" source={{ kind: "print", entry }} seconds={0} />
+            <span className="flow-project-image"><CardCanvas className="flow-thumb-card" source={{ kind: "print", entry, focused: false }} seconds={0} />
               {(entry.scene || entry.videoRev) && <PlayIcon className="flow-tile-mark" aria-hidden="true" />}</span>
             <span>{entry.name}</span><span>{tr("%1 · %2 pts", tr(rank.tier.name), rank.points)}</span>
           </button>;

@@ -8,7 +8,7 @@ import { artwork } from "./artwork.ts";
 import { alpha, label, mix, shape } from "./drawing.ts";
 import { emblem } from "./emblem.ts";
 import { beat, bottom, face, markBox, rulers, sparkles, tierMark, top, type Face } from "./face.ts";
-import { art, card, centred, designOf, flipProgress, inset, packOf, pinBadge, pinBox, planeBox, planeRect, rect, sceneOf, seal, stickerOf } from "./geometry.ts";
+import { art, buildsWorld, card, centred, designOf, flipProgress, inset, packOf, pinBadge, pinBox, planeBox, planeRect, rect, sceneOf, seal, stickerOf } from "./geometry.ts";
 import { FACE, images } from "./images.ts";
 import { painter } from "./painter.ts";
 import { reverse, sticker } from "./sticker.ts";
@@ -135,7 +135,7 @@ export default {
       } else if (project?.face) {
         g.draw(g.canvas("own", f.plate, card, p => shape(p, card, 22, ctx.style, f.plate)), out);
       } else if (s || (source.kind === "print" && source.entry.printRev)) {
-        const background = stage.world(state);
+        const background = buildsWorld(source) ? stage.world(state) : null;
         if (review && !background) return false;
         if (review && background && project && (project.layers.some(l => l.visible && l.plane !== "emblem") || project.card.effects?.length)) {
           g.draw(background, out);

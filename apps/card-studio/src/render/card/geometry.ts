@@ -57,9 +57,12 @@ export function worldShown(project: Project | null): boolean {
   const preset = project?.card.scene?.preset;
   return !!project?.card.sticker?.enabled && !!preset && preset !== "print" && !project.face;
 }
+// only a focused card builds an environment; a Binder tile keeps the exact poster (TradingCard.sceneFocused)
+export const buildsWorld = (source: CardSource): boolean => source.kind !== "print" || source.focused !== false;
 // a received print carries its scene only when it plays one; the pointer and keys turn that world too
 export function worldOf(source: CardSource): boolean {
   if (source.kind !== "print") return worldShown(designOf(source));
+  if (source.focused === false) return false;
   const preset = source.entry.scene?.preset;
   return !!preset && preset !== "print";
 }
