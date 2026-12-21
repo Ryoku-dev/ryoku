@@ -1,0 +1,201 @@
+/* Verbatim from Ryoni, desktop/src/ryoku-native.css at d37fa5e (Ryoku-dev/ryoni): copy it again to
+   update it, never edit it here. Card Studio's own parts in the desktop's style are in ../styles.css. */
+:root[data-ryoku-look] :is(.settings-modal-popup, [data-slot="settings-group"], .machine-create, .visual-stage) {
+  border-radius: var(--native-panel-radius);
+}
+:root[data-ryoku-look] :is(.settings-modal-popup, .machine-create, .visual-stage) { border-color: var(--native-pane-stroke); }
+:root[data-ryoku-look] [data-slot="settings-group"] { background: var(--surface); border-color: var(--native-card-stroke); }
+/* Lithic cuts its corners. Faces, orbits and spinners stay circles. */
+:root[data-ryoku-look="lithic"] *:not(.rounded-full:not([data-slot="button"]), .ry-maker img, .orbit-track i, .environment-spinner, [class*="portrait"], [class*="avatar"]) {
+  corner-shape: bevel;
+}
+:root[data-ryoku-look] :is(.visual-panel-header, .workspace-bar, .workspace-status-strip, .settings-navigation, .settings-page-bar) { border-color: var(--native-pane-stroke); }
+:root[data-ryoku-reduced-motion] *, :root[data-ryoku-reduced-motion] *::before, :root[data-ryoku-reduced-motion] *::after {
+  animation-duration: .01ms !important;
+  transition-duration: .01ms !important;
+  scroll-behavior: auto !important;
+}
+/* Ryoni's own parts in the desktop's style: each takes the corner, colour and size of the
+   part it is like from that style's file. */
+:root[data-ryoku-look] {
+  --edge-focus: var(--focus);
+  --code-keyword: var(--signal);
+  &:not(.dark) :is(.reading-thread, .omp-code-block[data-expanded]) {
+    --code-keyword: color-mix(in srgb, var(--signal) 52%, var(--ink));
+    --code-number: color-mix(in srgb, var(--warning) 52%, var(--ink));
+    & :is(.omp-inline-source, .watch-action) { color: var(--code-keyword); }
+  }
+  --code-title: var(--ink);
+  --code-name: var(--ink);
+  --code-string: var(--muted);
+  --code-number: var(--warning);
+  --code-comment: var(--subtle);
+  --state-hover: color-mix(in srgb, currentColor var(--lithic-alpha-hover-ink), transparent);
+  --state-press: color-mix(in srgb, currentColor var(--lithic-alpha-press-row), transparent);
+
+  /* a pill is capped, so it can change into its pressed corner without a jump. The corner
+     moves on the effects curve, as Compose's button does, so text in it never bounces. */
+  & [data-slot="button"] {
+    --corner: min(var(--lithic-corner-button), 20px);
+    border-radius: var(--corner);
+    box-shadow: none;
+    transition: border-radius var(--lithic-motion-press) var(--lithic-motion-curve-tint),
+      background-color var(--lithic-motion-hover-out) var(--lithic-motion-curve-tint),
+      color var(--lithic-motion-hover-out) var(--lithic-motion-curve-tint);
+    &::before { display: none; }
+    &:active:not([aria-haspopup]) { scale: 1; --corner: var(--lithic-corner-button-press); }
+    &:hover { background-image: linear-gradient(var(--state-hover) 0 0); }
+    &:active { background-image: linear-gradient(var(--state-press) 0 0); }
+    &:is([data-variant="outline"], [data-variant="destructive-outline"]) {
+      background-color: var(--lithic-paint-button-line);
+      border-color: var(--lithic-paint-button-line-stroke);
+    }
+    &[data-variant="outline"] { color: var(--lithic-paint-button-line-ink); }
+    /* An outline control can be transparent on a page. A floating control obscures text beneath it. */
+    &[data-variant="outline"]:is(.omp-jump-latest, .jump-to-latest) { background-color: var(--surface); color: var(--ink); }
+    &[data-variant="secondary"] {
+      background-color: var(--lithic-paint-button-tonal);
+      color: var(--lithic-paint-button-tonal-ink);
+    }
+  }
+  & :is([data-slot="button"], [data-slot="switch"], .choice-select, .rail-action, .nav-item, [data-slot="sidebar-menu-button"], [data-slot="tabs-trigger"]):focus-visible {
+    outline: var(--lithic-size-focus-ring-width) solid var(--lithic-paint-focus);
+    outline-offset: var(--lithic-size-focus-ring-gap);
+    box-shadow: none;
+  }
+
+  & [data-slot="switch"]:not(.h-3\.5) {
+    width: var(--lithic-size-toggle-width);
+    height: var(--lithic-size-toggle-height);
+    padding: 0;
+    border: 0;
+    border-radius: var(--lithic-corner-switch-track);
+    background: var(--lithic-paint-switch-off);
+    box-shadow: inset 0 0 0 var(--lithic-size-toggle-stroke) var(--lithic-paint-switch-off-stroke);
+    transition: background-color var(--lithic-motion-effects) var(--lithic-motion-curve-tint);
+    &[data-state="checked"] { background: var(--lithic-paint-switch-on); box-shadow: none; }
+    & > [data-slot="switch-thumb"] {
+      --knob: var(--lithic-size-toggle-knob);
+      width: var(--knob);
+      height: var(--knob);
+      translate: none;
+      /* the knob rides by its centre, half the track's height in from each end */
+      transform: translateX(calc((var(--lithic-size-toggle-height) - var(--knob)) / 2));
+      border-radius: var(--lithic-corner-switch-knob);
+      background: var(--lithic-paint-switch-off-knob);
+      box-shadow: none;
+      --knob-moves: var(--lithic-motion-switch-move) var(--lithic-motion-curve-mark);
+      transition: transform var(--knob-moves), width var(--knob-moves), height var(--knob-moves),
+        background-color var(--lithic-motion-effects) var(--lithic-motion-curve-tint);
+    }
+    &[data-state="checked"] > [data-slot="switch-thumb"] {
+      --knob: var(--lithic-size-toggle-knob-on);
+      transform: translateX(calc(var(--lithic-size-toggle-width) - (var(--lithic-size-toggle-height) + var(--knob)) / 2));
+      background: var(--lithic-paint-switch-on-knob);
+    }
+    &:active > [data-slot="switch-thumb"] { --knob: var(--lithic-size-toggle-knob-press); }
+  }
+
+  & :is([data-slot="input-group"], [data-slot="textarea-control"], .composer-group) {
+    border-radius: max(var(--lithic-corner-field), var(--control-radius));
+    box-shadow: none;
+    &::before { display: none; }
+  }
+  & :is([data-slot="input-group"], [data-slot="textarea-control"]) {
+    border-color: var(--lithic-paint-field-stroke);
+    background: var(--lithic-paint-field);
+    &:focus-within { border-color: var(--lithic-paint-field-focus); }
+  }
+  & .composer-group { border-radius: min(var(--native-panel-radius), 24px); }
+  & .composer-group [data-slot="textarea-control"] { border: 0; background: none; }
+  & :is(.omp-search, .settings-search-field) {
+    border-radius: min(var(--lithic-corner-search), 20px);
+    border-color: var(--lithic-paint-search-stroke);
+    background: var(--lithic-paint-search);
+  }
+
+  & .choice-select {
+    border-color: var(--lithic-paint-field-stroke);
+    border-radius: max(var(--lithic-corner-field), var(--control-radius));
+    background: var(--lithic-paint-field);
+  }
+  & .choice-select-popup {
+    padding: var(--lithic-size-menu-item-inset);
+    border-color: var(--lithic-paint-menu-stroke);
+    border-radius: var(--lithic-corner-menu);
+    background: var(--lithic-paint-menu);
+  }
+  & .choice-select-option {
+    border-radius: var(--lithic-corner-menu-item);
+    &:first-child { border-start-start-radius: var(--lithic-corner-menu-item-edge); border-start-end-radius: var(--lithic-corner-menu-item-edge); }
+    &:last-child { border-end-start-radius: var(--lithic-corner-menu-item-edge); border-end-end-radius: var(--lithic-corner-menu-item-edge); }
+    &:is([data-highlighted], :hover) { background: var(--state-hover); }
+    &[data-selected] { background: var(--lithic-paint-menu-on); color: var(--lithic-paint-menu-on-ink); border-radius: var(--lithic-corner-menu-item-edge); }
+    &[data-selected] :is(.choice-select-check, small) { color: inherit; }
+  }
+  & .app-tooltip {
+    --tooltip-paper: var(--lithic-paint-tooltip);
+    --tooltip-ink: var(--lithic-paint-tooltip-ink);
+    border-color: var(--lithic-paint-tooltip-stroke);
+    border-radius: var(--lithic-corner-tooltip);
+  }
+
+  & :is([data-slot="sidebar-menu-button"], .nav-item, .settings-navigation-list [data-slot="tabs-trigger"]) {
+    border-radius: min(var(--lithic-corner-nav), 23px);
+    &:hover { background: linear-gradient(var(--state-hover) 0 0); }
+    &:is([data-active="true"], [data-state="active"], [aria-current="page"]) {
+      background: var(--lithic-paint-nav-on);
+      color: var(--lithic-paint-nav-on-ink);
+    }
+  }
+  & .rail-action {
+    border-radius: min(var(--lithic-corner-rail-item), 16px);
+    &:hover:not([aria-expanded="true"]) { background: linear-gradient(var(--state-hover) 0 0); }
+    &[aria-current="page"] { background: var(--lithic-paint-rail-on); color: var(--lithic-paint-rail-on-ink); }
+    &[aria-current="page"]::after { display: none; }
+  }
+  & .rail-mark { border-radius: min(var(--lithic-corner-icon-button), 17px); }
+
+  & [data-slot="tabs-list"][data-size="segmented"] {
+    gap: var(--lithic-size-segment-gap);
+    border-radius: min(var(--lithic-corner-segment-track), 14px);
+    background: var(--lithic-paint-segment-track);
+    & > [data-slot="tabs-trigger"] {
+      border: 0;
+      border-radius: var(--lithic-corner-segment);
+      background: var(--lithic-paint-segment);
+      color: var(--lithic-paint-segment-ink);
+      box-shadow: none;
+      &[data-state="active"] {
+        border-radius: min(var(--lithic-corner-segment-on), 14px);
+        background: var(--lithic-paint-segment-on);
+        color: var(--lithic-paint-segment-on-ink);
+      }
+    }
+  }
+
+  & [data-slot="settings-group"] {
+    border-radius: var(--lithic-corner-row);
+    box-shadow: none;
+    /* rows are ruled only in a style that rules them; the others part them by tone */
+    & > :not(:first-child) { border-top-color: var(--lithic-paint-row-line); }
+  }
+  & :is(.settings-modal-popup, .overlay-content:not([data-side])) { border-radius: var(--lithic-corner-dialog); }
+  & .overlay-content {
+    border-color: var(--lithic-paint-dialog-stroke);
+    background: var(--lithic-paint-dialog);
+    &[data-side] { border-start-start-radius: var(--lithic-corner-drawer); border-end-start-radius: var(--lithic-corner-drawer); }
+  }
+  & kbd { border-radius: var(--lithic-corner-key); }
+}
+/* Material lays 10 % over a focused or pressed part, over its fill if it is chosen. It replaces
+   the hover layer, so only the strongest state is drawn. */
+:root[data-ryoku-look="material"] {
+  & [data-slot="button"]:focus-visible,
+  & :is([data-slot="sidebar-menu-button"], .nav-item, .settings-navigation-list [data-slot="tabs-trigger"], .rail-action):is(:focus-visible, :active) {
+    background-image: linear-gradient(var(--state-press) 0 0);
+  }
+}
+.ryoku-source-row > span { min-width: 0; }
+.ryoku-source-row small { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ryoku-source-row > .row-actions { flex: none; }

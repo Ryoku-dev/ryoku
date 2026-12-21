@@ -1,7 +1,8 @@
 @import "tailwindcss";
+@import "./styles/ryoku-native.css";
 @custom-variant dark (&:where(.dark, .dark *));
 
-/* Tailwind names for the colour roles, as Ryoni maps them (ryoni desktop/src/styles.css). */
+/* Tailwind names for the colour roles, verbatim from Ryoni (desktop/src/styles.css at d37fa5e). */
 @theme inline {
   --color-background: var(--paper);
   --color-foreground: var(--ink);
@@ -22,6 +23,18 @@
   --color-warning: var(--warning);
   --color-warning-foreground: var(--warning);
   --color-warning-surface: var(--surface);
+  --color-agent-question: var(--warning);
+  --color-agent-working: var(--signal);
+  --color-status-success: var(--success);
+  --color-sidebar-foreground: var(--ink);
+  --color-sidebar-muted-foreground: var(--muted);
+  --color-sidebar-row-hover: var(--nav-hover);
+  --color-sidebar-row-active: var(--selection);
+  --color-sidebar-row-selected: var(--selection);
+  --color-sidebar-control-surface: var(--surface);
+  --color-sidebar-border: var(--line);
+}
+@theme inline {
   --font-sans: "Geologica", system-ui, sans-serif;
   --font-mono: "Martian Mono", ui-monospace, monospace;
 }
@@ -150,46 +163,15 @@ button:not(:disabled) { cursor: pointer; }
 
 .harness { display: block; }
 
-/* The desktop's style, as Ryoni wears it (ryoni desktop/src/ryoku-native.css, the parts these
-   pieces use). Every corner and paint comes from the exporter's --lithic-* tokens. */
-:root[data-ryoku-reduced-motion] *, :root[data-ryoku-reduced-motion] *::before, :root[data-ryoku-reduced-motion] *::after {
-  animation-duration: .01ms !important;
-  transition-duration: .01ms !important;
-  scroll-behavior: auto !important;
-}
-/* Lithic cuts its corners; pictures of a card stay as they are. */
-:root[data-ryoku-look="lithic"] *:not(img, canvas) { corner-shape: bevel; }
+/* Card Studio's own parts in the desktop's style, as styles/ryoku-native.css does Ryoni's: each
+   takes the corner and paint of the part it is like. */
 :root[data-ryoku-look] {
-  --state-hover: color-mix(in srgb, currentColor var(--lithic-alpha-hover-ink), transparent);
-  --state-press: color-mix(in srgb, currentColor var(--lithic-alpha-press-row), transparent);
-  & [data-slot="button"] {
-    --corner: min(var(--lithic-corner-button), 20px);
-    border-radius: var(--corner);
-    box-shadow: none;
-    transition: border-radius var(--lithic-motion-press) var(--lithic-motion-curve-tint),
-      background-color var(--lithic-motion-hover-out) var(--lithic-motion-curve-tint),
-      color var(--lithic-motion-hover-out) var(--lithic-motion-curve-tint);
-    &::before { display: none; }
-    &:active:not([aria-haspopup]) { scale: 1; --corner: var(--lithic-corner-button-press); }
-    &:hover { background-image: linear-gradient(var(--state-hover) 0 0); }
-    &:active { background-image: linear-gradient(var(--state-press) 0 0); }
-    &[data-variant="outline"] {
-      background-color: var(--lithic-paint-button-line);
-      border-color: var(--lithic-paint-button-line-stroke);
-      color: var(--lithic-paint-button-line-ink);
-    }
-  }
-  & :is([data-slot="button"], .rail-action, .design-row):focus-visible {
+  & .design-row { border-radius: min(var(--lithic-corner-nav), 23px); }
+  & .design-row:focus-visible {
     outline: var(--lithic-size-focus-ring-width) solid var(--lithic-paint-focus);
     outline-offset: var(--lithic-size-focus-ring-gap);
     box-shadow: none;
   }
-  & .rail-action {
-    border-radius: min(var(--lithic-corner-rail-item), 16px);
-    &:hover { background: linear-gradient(var(--state-hover) 0 0); }
-    &[aria-current="page"] { background: var(--lithic-paint-rail-on); color: var(--lithic-paint-rail-on-ink); }
-  }
-  & .design-row { border-radius: min(var(--lithic-corner-nav), 23px); }
   & .placeholder-field input {
     border-color: var(--lithic-paint-field-stroke);
     border-radius: max(var(--lithic-corner-field), var(--control-radius));
@@ -198,6 +180,5 @@ button:not(:disabled) { cursor: pointer; }
   }
   & .dialog-popup { border-radius: var(--lithic-corner-dialog); border-color: var(--lithic-paint-dialog-stroke); background: var(--lithic-paint-dialog); }
 }
-:root[data-ryoku-look="material"] :is([data-slot="button"], .rail-action):is(:focus-visible, :active) {
-  background-image: linear-gradient(var(--state-press) 0 0);
-}
+/* Lithic cuts every corner, but a picture of a card keeps the card's own. */
+:root[data-ryoku-look="lithic"] :is(img, canvas) { corner-shape: round !important; }
