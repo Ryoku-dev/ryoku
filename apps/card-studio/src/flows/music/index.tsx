@@ -25,10 +25,12 @@ export function openMusic(store: ProjectStore, back?: () => void) {
   const stopListening = () => element?.pause();
   const close = (returnToShare = false) => {
     stopListening();
+    if (job.closing) return job.finish();
     return job.finish().finally(() => { if (returnToShare && store.id === id) back?.(); });
   };
   const leave = () => void close(true).catch(error => toast(error.message, { error: true }));
-  const detach = show(() => <MusicDialog store={store} id={id} job={job} leave={leave} bind={audio => { element = audio; }} />);
+  const detach = show(() => <MusicDialog store={store} id={id} job={job} leave={leave} bind={audio => { element = audio; }} />,
+    () => { if (!job.closing) void close().catch(error => toast(error.message, { error: true })); });
   current = { finish: () => close() };
 }
 

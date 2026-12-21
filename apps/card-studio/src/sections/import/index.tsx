@@ -5,6 +5,7 @@ import { useEffect, useRef, useState, type ReactNode } from "react";
 import { takeEditable, saveEditable } from "../../flows/archive.ts";
 import { openBinder } from "../../flows/binder.tsx";
 import { flush, makeDesign, openDesign } from "../../flows/design-project.ts";
+import { useFlowOpen } from "../../flows/host.tsx";
 import { CardCanvas } from "../../render/core/canvas.tsx";
 import { createRenderContext } from "../../render/core/context.ts";
 import { loadTemplate } from "../../render/core/harness.ts";
@@ -22,14 +23,15 @@ function ImportSample() {
   const [project, setProject] = useState<Project | null>(null);
   const [hovered, setHovered] = useState(false);
   const reduced = !!useLook()?.reduceMotion;
+  const covered = useFlowOpen();
   useEffect(() => {
     if (scenes.pond) void loadTemplate(createRenderContext(), "pond").then(setProject, () => {});
   }, []);
   const active = hovered && !reduced;
   return <figure className="flow-import-sample" onPointerEnter={() => setHovered(true)} onPointerLeave={() => setHovered(false)}>
-    {project ? <CardCanvas className="flow-sample-card" source={{ kind: "design", projectId: "", project }} playing={active} interactive={!reduced} />
+    {project && !covered ? <CardCanvas className="flow-sample-card" source={{ kind: "design", projectId: "", project }} playing={active} interactive={!reduced && hovered} />
       : <img src="studio://posters/pond.webp" alt="" />}
-    <figcaption>{project ? tr("Crane Pool · Drag to explore") : tr("Crane Pool · Sample")}</figcaption>
+    <figcaption>{project && !covered ? tr("Crane Pool · Drag to explore") : tr("Crane Pool · Sample")}</figcaption>
   </figure>;
 }
 

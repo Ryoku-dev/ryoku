@@ -3,7 +3,7 @@
 // except its own state under Electron's state folder (never the projects root).
 import { randomUUID } from "node:crypto";
 import { app, dialog } from "electron";
-import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
+import { mkdir, mkdtemp, rename, rm, stat, writeFile } from "node:fs/promises";
 import { homedir } from "node:os";
 import { join } from "node:path";
 import { cardFacts } from "../card-facts.mts";
@@ -87,15 +87,25 @@ export function register(ctx: Context): void {
     const remembered = await lastProject(stateDir());
     return { lastProject: remembered ?? await lastProject(join(xdg.data(), "ryoku", "card-studio")) ?? "" };
   });
-  on("remember", async p => {
+  let remembering = Promise.resolve();
+  on("remember", p => {
     const id = p.id === "" ? "" : check.id(p.id);
-    await mkdir(stateDir(), { recursive: true, mode: 0o700 });
-    await writeFile(join(stateDir(), "state.json"), JSON.stringify({ lastProject: id }), { mode: 0o600 });
+    const pending = remembering.then(async () => {
+      const dir = stateDir(), next = join(dir, "state-next.json");
+      await mkdir(dir, { recursive: true, mode: 0o700 });
+      await writeFile(next, JSON.stringify({ lastProject: id }), { mode: 0o600 });
+      await rename(next, join(dir, "state.json"));
+    });
+    remembering = pending.catch(() => undefined);
+    return pending;
   });
   // the open design's tile, drawn by the window and kept under its own state folder
   on("thumb", async p => {
     const id = check.id(p.id), dir = join(stateDir(), "thumbs"), file = `${id}.png`;
     if (p.png === undefined) {
+      const current = await stat(join(projectsDir(), id, "project.json")).catch(() => null);
+      const cached = await stat(join(dir, file)).catch(() => null);
+      if (!current || !cached || cached.mtimeMs < current.mtimeMs) return null;
       const found = await readContained(dir, file);
       return found && found.length <= 2 << 20 ? new Uint8Array(found) : null;
     }
@@ -202,16 +212,23 @@ export function register(ctx: Context): void {
   // ---- Import: editable archives, and the Binder's original files ----
 
   on("import-project", p => studio("import-project", [path(p.file)], ARCHIVE));
-  on("export-project", async p => {
-    const id = check.id(p.id);
+  // The picker grants exactly one export there. The renderer flushes again after it returns so
+  // the file can only contain a design the person still has open and whose changes are saved.
+  let exportFolder: string | null = null;
+  on("export-folder", async p => {
     const win = ctx.window();
     const options = { title: check.text(p.title), defaultPath: app.getPath("documents"), properties: ["openDirectory" as const] };
     const { canceled, filePaths } = win ? await dialog.showOpenDialog(win, options) : await dialog.showOpenDialog(options);
-    if (canceled || !filePaths[0]) return null;
+    return exportFolder = canceled ? null : filePaths[0] ?? null;
+  });
+  on("export-project", p => {
+    const id = check.id(p.id), folder = path(p.folder);
+    if (folder !== exportFolder) throw new Refused("Choose where to save an editable copy first.");
+    exportFolder = null;
     const name = check.text(p.name, 120).replace(/[/\\]/g, "-").replace(/^\.+/, "").trim() || "Ryoku";
     const at = new Date(), pad = (n: number) => String(n).padStart(2, "0");
     const stamp = `${at.getFullYear()}${pad(at.getMonth() + 1)}${pad(at.getDate())}-${pad(at.getHours())}${pad(at.getMinutes())}${pad(at.getSeconds())}`;
-    return studio("export-project", [id, join(filePaths[0], `${name}-${stamp}.ryokuproject`)], ARCHIVE);
+    return studio("export-project", [id, join(folder, `${name}-${stamp}.ryokuproject`)], ARCHIVE);
   });
   type Entry = Parameters<typeof listedCards>[0][number] & { hero?: { kind?: string; source?: string; file?: string } };
   let cards: Entry[] = [];

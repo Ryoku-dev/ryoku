@@ -24,10 +24,12 @@ export function openVideo(store: EditorStore, back?: () => void) {
   const job = mediaJob(revision => api.video("cancel", id, { revision }), () => { detach(); current = null; });
   const close = (returnToShare = false) => {
     element?.pause();
+    if (job.closing) return job.finish();
     return job.finish().finally(() => { if (returnToShare && store.id === id) back?.(); });
   };
   const leave = () => void close(true).catch(error => toast(error.message, { error: true }));
-  const detach = show(() => <VideoDialog store={store} id={id} job={job} leave={leave} bind={video => { element = video; }} />);
+  const detach = show(() => <VideoDialog store={store} id={id} job={job} leave={leave} bind={video => { element = video; }} />,
+    () => { if (!job.closing) void close().catch(error => toast(error.message, { error: true })); });
   current = { finish: () => close() };
 }
 

@@ -15,7 +15,7 @@ export interface VideoClip {
 export interface Template { id: string; name: string; moves: boolean }
 export interface Shared { file: string; shown: string; bytes: number; problems: { layer?: string; problem: string }[] }
 export type ShareKind = "png" | "gif" | "card" | "sticker";
-export interface Received extends BinderEntry { videoRev?: string; recordExpires?: number }
+export interface Received extends BinderEntry { videoRev?: string }
 export interface Binder extends BinderView { cards: Received[] }
 
 export const state = () => call<{ lastProject?: string }>("studio:flows:state");
@@ -45,7 +45,8 @@ export const share = (id: string, base: string, kind: ShareKind, way: "copy" | "
   call<Shared>("studio:flows:share", { id, base, kind, way, linked });
 
 export const importProject = (file: string) => call<{ id: string }>("studio:flows:import-project", { file });
-export const exportProject = (id: string, name: string, title: string) => call<{ path: string } | null>("studio:flows:export-project", { id, name, title });
+export const exportFolder = (title: string) => call<string | null>("studio:flows:export-folder", { title });
+export const exportProject = (id: string, name: string, folder: string) => call<{ path: string }>("studio:flows:export-project", { id, name, folder });
 export const addCard = (file: string | null) => call<Received>("studio:flows:card-add", file ? { file } : { clipboard: true });
 export const removeCard = (id: string) => call<void>("studio:flows:card-remove", { id });
 export const cardList = (refresh = false) => call<Binder>("studio:flows:card-list", { refresh });

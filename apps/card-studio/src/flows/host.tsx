@@ -2,19 +2,25 @@
 // its React root and focus; the next one (for example Share after Music) gets a fresh layer.
 import { Dialog } from "@base-ui/react/dialog";
 import { createRoot } from "react-dom/client";
-import type { ReactNode } from "react";
+import { useSyncExternalStore, type ReactNode } from "react";
 import { useWords, wordsDir } from "../shared/i18n.ts";
 import { TooltipProvider } from "../ui/tooltip.tsx";
 import "./flows.css";
 
 let closeCurrent: (() => void) | undefined;
+const listeners = new Set<() => void>();
+const emit = () => { for (const listen of listeners) listen(); };
+export const useFlowOpen = () => useSyncExternalStore(listen => {
+  listeners.add(listen);
+  return () => { listeners.delete(listen); };
+}, () => !!closeCurrent);
 
 function Layer({ children }: { children: () => ReactNode }) {
   useWords();
   return <TooltipProvider delay={400}>{children()}</TooltipProvider>;
 }
 
-export function show(render: (close: () => void) => ReactNode): () => void {
+export function show(render: (close: () => void) => ReactNode, onDetach?: () => void): () => void {
   closeCurrent?.();
   const focus = document.activeElement;
   const host = document.createElement("div");
@@ -25,9 +31,12 @@ export function show(render: (close: () => void) => ReactNode): () => void {
     closeCurrent = undefined;
     root.unmount();
     host.remove();
+    onDetach?.();
     if (focus instanceof HTMLElement && focus.isConnected) focus.focus();
+    emit();
   };
   closeCurrent = close;
+  emit();
   root.render(<Layer>{() => render(() => queueMicrotask(close))}</Layer>);
   return close;
 }

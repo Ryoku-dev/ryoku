@@ -31,7 +31,7 @@ function Binder({ close, action }: { close(): void; action?: Action }) {
   };
   const add = async (action: Action) => {
     const file = action === "file" ? await api.choose("card", tr("Open a card")) : null;
-    if (action === "file" && !file) return;
+    if (action === "file" && !file) { if (!view) await list(); return; }
     const added = await api.addCard(file);
     const next = (await list()).cards.find(card => card.id === added.id);
     if (!next) throw new Error(tr("The card was added, but could not be displayed. Close the binder and open it again."));
@@ -40,7 +40,7 @@ function Binder({ close, action }: { close(): void; action?: Action }) {
       : !next.scene && next.sceneSticker ? tr("Added as a still picture. Ask for a new PNG or GIF from Share, or open the original .ryokucard file to play.") : tr("Added to your binder"));
   };
   const fail = (error: unknown) => setError((error as Error).message);
-  useEffect(() => { void (action ? add(action).then(() => list()) : list()).catch(fail).finally(() => setBusy(false)); }, []);
+  useEffect(() => { void (action ? add(action) : list()).catch(fail).finally(() => setBusy(false)); }, []);
   async function act(run: () => Promise<void>) {
     if (busy) return;
     setBusy(true); setError(""); setMessage("");
@@ -160,7 +160,7 @@ function Detail({ entry, busy, choosePrint, index, remove, usePicture }: {
     <div className="flow-detail-info">
       <h2>{entry.name}</h2>
       {print && entry.sceneCreator && <p>{tr("Original by %1", entry.sceneCreator)}</p>}
-      <p>{tr("Traded card · added %1", new Date(entry.added).toLocaleDateString())}</p>
+      <p>{tr("Traded card · added %1", entry.added.slice(0, 10))}</p>
       <p>{verification(entry, print)}</p>
       {entry.designError && <p role="alert">{entry.designError}</p>}
       <div className="flow-actions">
