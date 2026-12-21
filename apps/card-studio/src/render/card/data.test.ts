@@ -3,9 +3,15 @@ import { createHash } from "node:crypto";
 import { mkdtemp, mkdir, rm, symlink, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import test from "node:test";
+import test, { after } from "node:test";
 import { cardCodeFlags, type CardFacts } from "../../../electron/card-facts.mts";
 import { badgePacks, cardResponse, currentMedia, listedCards } from "../../../electron/card-protocol.mts";
+
+// card-facts.mts loads the hub runner: a ryoku-hub that refuses comes first on PATH (design.md R1)
+const fakes = await mkdtemp(join(tmpdir(), "card-data-hub-"));
+await writeFile(join(fakes, "ryoku-hub"), "#!/bin/sh\nexit 1\n", { mode: 0o755 });
+process.env.PATH = `${fakes}:${process.env.PATH}`;
+after(() => rm(fakes, { recursive: true, force: true }));
 
 test("CardCode argv has the best output, a cleaned GPU name and no design flag for sync", () => {
   const flags = cardCodeFlags({
