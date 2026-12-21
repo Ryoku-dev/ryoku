@@ -1,10 +1,11 @@
 // worldref.sh against the rig: a tap meets the ground where the rig's hitGround says (World.qml's
-// own answers (0, 0) until Qt has drawn the camera once), and a run that saves no picture fails
-// and leaves none. It draws through weston and Qt, so it skips where either is missing.
+// own answers (0, 0) until Qt has drawn the camera once), the caller's environment never reaches
+// qml, and a run that saves no picture fails and leaves none. It draws through weston and Qt, so
+// it skips where either is missing.
 // Run: node --import ./src/qmljs/hook.mjs --test src/render/scenes/_world/worldref.test.ts
 import assert from "node:assert/strict";
 import { execFile, spawnSync } from "node:child_process";
-import { existsSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdtempSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
@@ -15,8 +16,10 @@ const tool = join(import.meta.dirname, "worldref.sh");
 const skip = existsSync("/usr/lib/qt6/bin/qml") && spawnSync("sh", ["-c", "command -v weston"]).status === 0
   ? false : "needs weston and /usr/lib/qt6/bin/qml";
 
+// a caller whose Qt settings would leave Qt Quick 3D blank, were they to reach qml
+const env = { ...process.env, QT_QUICK_BACKEND: "software" };
 const worldref = (state: object, out: string) => new Promise<{ code: number; log: string }>(done =>
-  execFile(tool, [JSON.stringify(state), out], { timeout: 90_000 }, (error, _stdout, log) =>
+  execFile(tool, [JSON.stringify(state), out], { env, timeout: 90_000 }, (error, _stdout, log) =>
     done({ code: error ? Number(error.code ?? 128) : 0, log })));
 
 test("a tap meets the ground where the rig's hitGround does", { skip, timeout: 120_000 }, async t => {
@@ -28,7 +31,8 @@ test("a tap meets the ground where the rig's hitGround does", { skip, timeout: 1
       const out = join(dir, `${preset}.png`);
       const { code, log } = await worldref({ preset, yaw, tap }, out);
       assert.equal(code, 0, log);
-      assert.ok(existsSync(out), out);
+      // a drawn world is 0.9 to 1.9 MB of PNG; a blank View3D saves about 9 kB of black
+      assert.ok(statSync(out).size > 100_000, `${preset}: the picture is blank`);
       const [x, y] = (log.match(/worldref ground (\S+) (\S+)/) ?? assert.fail(log)).slice(1).map(Number);
       const rig = createRig(worlds.indexOf(preset));
       rig.pose({ yaw, pitch: 0, zoom: 1, opening: 0 });

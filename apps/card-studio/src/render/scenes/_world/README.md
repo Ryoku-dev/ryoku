@@ -13,7 +13,7 @@ mesh plane). Line numbers below are World.qml's unless a file is named.
 | `index.ts` | `_world`, the debug scene (below) |
 | `world.test.ts` | the pure half against Qt's measured numbers, World's shader keywords, `disposeTree` |
 | `worldref.sh` | a QML reference of World.qml alone (below) |
-| `worldref.test.ts` | `worldref.sh` against the rig's `hitGround` (skipped without weston and Qt's `qml`) |
+| `worldref.test.ts` | `worldref.sh`'s taps against the rig's `hitGround`, its isolation and its failures (skipped without weston and Qt's `qml`) |
 | `../mesh/index.ts` | the mesh preset, the smallest part there is |
 
 ## A preset is one call
