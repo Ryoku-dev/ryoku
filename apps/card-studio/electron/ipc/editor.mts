@@ -8,7 +8,7 @@ import { watch } from "node:fs";
 import { mkdtemp, readFile, rm, stat, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { HubError, studio } from "../hub.mts";
-import { projectsDir, xdg } from "../paths.mts";
+import { projectsDir, readContained, xdg } from "../paths.mts";
 import { check, Refused, type Context } from "./context.mts";
 
 const PLANES = ["background", "art0", "art1", "art2", "art3", "frame", "emblem"] as const;
@@ -59,9 +59,13 @@ export function register(ctx: Context): void {
   // Save mine as a copy, or Save as a new design for a deleted one (R21): missing pictures are
   // left out and listed in `dropped`
   on("copy", p => studio("save", [check.id(p.id), "--copy"], { stdin: JSON.stringify(check.object(p.project)) }));
+  // the window gets the facts and the poster frame the card draws as its art, never Go's paths
   on("video", async p => {
-    const video = await studio("video", ["get", check.id(p.id)]) as { revision?: string };
-    return video?.revision ? video : null;
+    const id = check.id(p.id);
+    const { source: _source, poster: _poster, ...video } = await studio("video", ["get", id]) as { revision?: string; source?: string; poster?: string };
+    if (!video.revision) return null;
+    const cover = await readContained(projectsDir(), `${id}/video/poster.png`);
+    return { ...video, cover: cover && cover.length <= PICTURE_BYTES ? new Uint8Array(cover) : null };
   });
   on("import", p => importFile(check.id(p.id), path(p.file), check.oneOf(p.plane ?? "art0", PLANES)));
   // a dropped file's own bytes (the window cannot name its path), kept only while Go reads them

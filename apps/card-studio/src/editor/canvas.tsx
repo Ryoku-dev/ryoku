@@ -9,6 +9,7 @@ import { useEffect, useMemo, useRef, useState, type KeyboardEvent, type PointerE
 import { pinBox } from "../render/card/geometry.ts";
 import { worldShown } from "../render/card/index.ts";
 import { CardCanvas } from "../render/core/canvas.tsx";
+import type { CardVideo } from "../render/core/types.ts";
 import { tr } from "../shared/i18n.ts";
 import type { Layer, PlaneName, Project } from "../shared/project.ts";
 import type { Pose } from "../shared/studio/pose.ts";
@@ -53,6 +54,19 @@ function stickerBox(p: Project, back: boolean): geo.Rect | null {
 }
 const inside = (r: geo.Rect | null, x: number, y: number) => !!r && x >= r.x && y >= r.y && x <= r.x + r.width && y <= r.y + r.height;
 
+// a design with a video shows its poster frame as the art (G27), one URL per saved video
+function useCover(): CardVideo | null {
+  const video = useStore(s => s.video);
+  const [cover, setCover] = useState<CardVideo | null>(null);
+  useEffect(() => {
+    if (!video?.cover) return setCover(null);
+    const url = URL.createObjectURL(new Blob([video.cover], { type: "image/png" }));
+    setCover({ cover: url, width: video.width, height: video.height });
+    return () => URL.revokeObjectURL(url);
+  }, [video?.revision]); // the facts and bytes of one revision never change
+  return cover;
+}
+
 export function EditorCanvas({ onDrop, onMenu }: { onDrop(files: File[], at: edits.Spec): void; onMenu(at: Point): void }) {
   const saved = useStore(s => s.project);
   const shown = useStore(s => s.preview ?? s.project);
@@ -60,6 +74,7 @@ export function EditorCanvas({ onDrop, onMenu }: { onDrop(files: File[], at: edi
   const selection = useStore(s => s.selection);
   const readOnly = useStore(s => !!s.readOnly);
   const video = useStore(s => !!s.video);
+  const cover = useCover();
   const { tool, shape, playing, seconds, zoom, pan, focus, back, previewPin, previewing } = useSession(s => s);
   const reduceMotion = !!useLook()?.reduceMotion;
   const frame = useRef<HTMLDivElement>(null);
@@ -508,11 +523,11 @@ export function EditorCanvas({ onDrop, onMenu }: { onDrop(files: File[], at: edi
   // a new element only when what the card shows changes, so a hover never draws the card again.
   // Preview draws on a card of its own, so turning the world there is dropped on leaving (G2)
   const focusShown = editing && focus ? focus : null;
-  const card = useMemo(() => shown && id && <CardCanvas key={editing ? "edit" : "preview"} className="stage-card" source={{ kind: "design", projectId: id, project: shown }}
+  const card = useMemo(() => shown && id && <CardCanvas key={editing ? "edit" : "preview"} className="stage-card" source={{ kind: "design", projectId: id, project: shown, video: cover }}
     seconds={seconds} playing={playing} turn={back ? 1 : 0} focusPlane={focusShown}
     view={editing ? { zoom: at.scale, x: -at.left / at.scale, y: -at.top / at.scale } : null}
     interactive={!editing || playingScene} editingPin previewPin={previewPin} />,
-  [shown, id, seconds, playing, back, focusShown, editing, at.scale, at.left, at.top, playingScene, previewPin]);
+  [shown, id, cover, seconds, playing, back, focusShown, editing, at.scale, at.left, at.top, playingScene, previewPin]);
 
   return <div ref={frame} className="stage" tabIndex={0} aria-label={tr("Card")} data-dropping={dropping || undefined}
     style={{ cursor }}

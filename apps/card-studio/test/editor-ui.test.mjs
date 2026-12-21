@@ -96,6 +96,25 @@ function fakeBus(path) {
   return { open: section => conn.write(JSON.stringify({ op: "cmd", id: ++id, target: "studio", fn: "open", args: [section] }) + "\n"), close: () => server.close() };
 }
 
+// ryoku-hub studio in the box, answering JSON
+const hubOf = box => async (...args) => {
+  const { code, stdout, stderr } = await box.run("ryoku-hub", ["studio", ...args]);
+  if (code !== 0) throw new Error(`ryoku-hub studio ${args.join(" ")}: ${stderr}${stdout}`);
+  return JSON.parse(stdout || "null");
+};
+// Card Studio in the box beside a fake bus, driven through DevTools
+async function launch(t, box, flags = []) {
+  const bus = fakeBus(join(box.env.XDG_RUNTIME_DIR, "ryoku-shell.sock"));
+  t.after(() => bus.close());
+  const child = box.spawn(electron, [...flags, "--remote-debugging-port=0", app], { stdio: ["ignore", "pipe", "pipe"] });
+  let stderr = "";
+  child.stdout.resume();
+  child.stderr.on("data", chunk => { stderr += chunk; });
+  const view = await devtools(await until(() => /DevTools listening on ws:\/\/127\.0\.0\.1:(\d+)\//.exec(stderr)?.[1], "DevTools"));
+  t.after(() => view.close());
+  return { bus, view };
+}
+
 const button = text => `[...document.querySelectorAll("button, [role=tab]")].find(b => !b.disabled && (b.textContent.trim() === ${JSON.stringify(text)} || b.getAttribute("aria-label") === ${JSON.stringify(text)}))`;
 const NAME = `document.querySelector('input[aria-label="Design name"]')?.value`;
 const ALERT = `[...document.querySelectorAll(".ed-notice[role=alert]")].map(n => n.innerText).join("\\n")`;
@@ -106,11 +125,7 @@ const near = (a, b) => Math.abs(a - b) < 1e-6;
 test("Design makes, moves, undoes, reopens, takes a GIF, meets outside edits and deletes, and pastes layers", { timeout: 600_000 }, async t => {
   const box = await sandbox();
   t.after(() => box.close());
-  const hub = async (...args) => {
-    const { code, stdout, stderr } = await box.run("ryoku-hub", ["studio", ...args]);
-    if (code !== 0) throw new Error(`ryoku-hub studio ${args.join(" ")}: ${stderr}${stdout}`);
-    return JSON.parse(stdout);
-  };
+  const hub = hubOf(box);
   const layer = async (id, layerId) => (await hub("load", id)).layers.find(l => l.id === layerId);
   // the look comes from these files; the app watches their folder, so it has to be there first
   const look = join(box.env.XDG_CONFIG_HOME, "ryoku");
@@ -123,15 +138,7 @@ test("Design makes, moves, undoes, reopens, takes a GIF, meets outside edits and
 
   const a = (await hub("create", "--name", "Journey", "--template", "paper")).id;
   const b = (await hub("create", "--name", "Elsewhere")).id;
-  const bus = fakeBus(join(box.env.XDG_RUNTIME_DIR, "ryoku-shell.sock"));
-  t.after(() => bus.close());
-  const child = box.spawn(electron, ["--ozone-override-screen-size=1600,1000", "--remote-debugging-port=0", app], { stdio: ["ignore", "pipe", "pipe"] });
-  let stderr = "";
-  child.stdout.resume();
-  child.stderr.on("data", chunk => { stderr += chunk; });
-  const port = await until(() => /DevTools listening on ws:\/\/127\.0\.0\.1:(\d+)\//.exec(stderr)?.[1], "DevTools");
-  const view = await devtools(port);
-  t.after(() => view.close());
+  const { bus, view } = await launch(t, box, ["--ozone-override-screen-size=1600,1000"]);
   const size = (width, height) => view.send("Emulation.setDeviceMetricsOverride", { width, height, deviceScaleFactor: 1, mobile: false });
   await size(1440, 900);
   await until(async () => (await view.evaluate("document.body?.innerText"))?.includes("Elsewhere"), "the designs list");
@@ -317,6 +324,52 @@ frames[0].save(${JSON.stringify(gif)}, save_all=True, append_images=frames[1:], 
   await capture("guide-material-dark-wide");
 });
 
+// A video card (G27, R40): `studio video set` touches project.json's time and leaves its bytes, and
+// the open design still turns into a video card, its poster drawn as the art, and back on remove
+test("a video set from outside makes the open design a video card, and removing it brings the layers back", { timeout: 300_000 }, async t => {
+  const box = await sandbox();
+  t.after(() => box.close());
+  const hub = hubOf(box);
+  const clip = join(box.env.HOME, "clip.mp4");
+  const made = await box.run("ffmpeg", ["-v", "error", "-nostdin", "-f", "lavfi", "-i", "color=c=red:s=320x240:r=10", "-t", "2",
+    "-c:v", "libx264", "-pix_fmt", "yuv420p", clip]);
+  if (made.code !== 0) return t.skip(`no ffmpeg with x264 here: ${made.stderr.split("\n")[0]}`);
+  const id = (await hub("create", "--name", "Film", "--template", "paper")).id;
+  const { bus, view } = await launch(t, box);
+  await view.send("Emulation.setDeviceMetricsOverride", { width: 1440, height: 900, deviceScaleFactor: 1, mobile: false });
+  await until(async () => (await view.evaluate("document.body?.innerText"))?.includes("Film"), "the designs list");
+  bus.open(`design/${id}`);
+  await until(async () => (await view.evaluate(NAME)) === "Film", "the design");
+  const TABS = `[...document.querySelectorAll(".ed-pane [role=tab]")].map(b => b.textContent.trim())`;
+  // the middle of the card as the stage draws it, which a video card fills with its poster
+  const RED = `(() => {
+    const c = document.querySelector(".stage-card canvas");
+    const [r, g, b] = c.getContext("2d").getImageData(c.width / 2, c.height / 2, 1, 1).data;
+    return r > 150 && g < 100 && b < 100;
+  })()`;
+  assert.deepEqual((await until(() => view.evaluate(TABS).then(tabs => tabs.length && tabs), "the tabs")).slice(0, 2), ["Add", "Layers"]);
+  assert.equal(await view.evaluate(RED), false);
+
+  const preview = await hub("video", "inspect", id, clip).catch(error => error);
+  if (preview instanceof Error) return t.skip(`studio video inspect: ${preview.message.split("\n")[0]}`);
+  const before = await hub("load", id, "--with-base");
+  await hub("video", "set", id, "500", preview.revision);
+  assert.equal((await hub("load", id, "--with-base")).md5, before.md5, "the set leaves project.json's bytes");
+  await until(() => view.evaluate(`!!document.querySelector(".ed-video")`), "the video pane");
+  assert.deepEqual(await view.evaluate(TABS), []);
+  assert.equal(await view.evaluate(`!!document.querySelector(".ed-plates")`), false, "no tools on a video card");
+  assert.match(await view.evaluate(`document.querySelector(".ed-video").innerText`), /2\.0 s/);
+  assert.equal(await view.evaluate(`[...document.querySelectorAll("button")].find(b => b.textContent.trim() === "Video")?.disabled`), true,
+    "the Video dialog is WP7's, so its button waits for it");
+  await until(() => view.evaluate(RED), "the poster drawn as the art");
+  const out = process.env.CARD_STUDIO_SHOTS;
+  if (out) await writeFile(join(out, "wp6-video-wide.png"), Buffer.from((await view.send("Page.captureScreenshot", { format: "png" })).data, "base64"));
+
+  await hub("video", "remove", id, (await hub("video", "get", id)).revision);
+  await until(async () => (await view.evaluate(TABS)).includes("Add"), "the layers again");
+  await until(async () => !(await view.evaluate(RED)), "the poster gone");
+});
+
 // Exact preview runs Ryoku's own QML through `studio render`, which needs a display: the box's
 // private weston, so a machine without one skips it. The picture is only looked at, never kept.
 test("Exact preview shows the saved revision as Ryoku draws it and leaves no file", { timeout: 300_000 }, async t => {
@@ -328,22 +381,15 @@ test("Exact preview shows the saved revision as Ryoku draws it and leaves no fil
     return t.skip(String(error.message).split("\n")[0]);
   }
   t.after(() => box.close());
-  const created = await box.run("ryoku-hub", ["studio", "create", "--name", "Exact", "--template", "paper"]);
-  const id = JSON.parse(created.stdout).id;
-  const bus = fakeBus(join(box.env.XDG_RUNTIME_DIR, "ryoku-shell.sock"));
-  t.after(() => bus.close());
-  const child = box.spawn(electron, ["--remote-debugging-port=0", app], { stdio: ["ignore", "pipe", "pipe"] });
-  let stderr = "";
-  child.stdout.resume();
-  child.stderr.on("data", chunk => { stderr += chunk; });
-  const view = await devtools(await until(() => /DevTools listening on ws:\/\/127\.0\.0\.1:(\d+)\//.exec(stderr)?.[1], "DevTools"));
-  t.after(() => view.close());
+  const hub = hubOf(box);
+  const id = (await hub("create", "--name", "Exact", "--template", "paper")).id;
+  const { bus, view } = await launch(t, box);
   await until(async () => (await view.evaluate("document.body?.innerText"))?.includes("Exact"), "the designs list");
   bus.open(`design/${id}`);
   await until(async () => (await view.evaluate(NAME)) === "Exact", "the design");
   assert.equal(await view.evaluate(`document.querySelector(".ed-exact")`), null, "nothing is drawn until asked");
   await view.click(button("Exact preview"));
-  const md5 = JSON.parse((await box.run("ryoku-hub", ["studio", "load", id, "--with-base"])).stdout).md5;
+  const { md5 } = await hub("load", id, "--with-base");
   const shown = await until(() => view.evaluate(`(() => {
     const img = document.querySelector(".ed-exact img");
     return img?.complete && img.naturalWidth > 0 && { width: img.naturalWidth, caption: document.querySelector(".ed-exact figcaption").textContent };
