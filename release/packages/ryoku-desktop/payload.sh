@@ -644,6 +644,10 @@ EOF
     "$pkgdir/usr/share/polkit-1/actions/dev.ryoku.apps.policy"
   install -Dm644 "$_repo/system/policy/56-ryoku-apps.rules" \
     "$pkgdir/usr/share/polkit-1/rules.d/56-ryoku-apps.rules"
+  install -Dm644 "$_repo/system/policy/dev.ryoku.browser.policy" \
+    "$pkgdir/usr/share/polkit-1/actions/dev.ryoku.browser.policy"
+  install -Dm644 "$_repo/system/policy/57-ryoku-browser.rules" \
+    "$pkgdir/usr/share/polkit-1/rules.d/57-ryoku-browser.rules"
 
   install -Dm755 "$_repo/system/policy/ryoku-polkit-reload" \
     "$pkgdir/usr/bin/ryoku-polkit-reload"

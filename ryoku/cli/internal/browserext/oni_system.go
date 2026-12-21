@@ -1,0 +1,255 @@
+// The system Firefox and Zen installs belong to the distribution, so only the
+// root helper may add the Ryoku policy to them. This is that typed API: fixed
+// browsers, an XPI from the packaged Ryoni bundle, and no admin policy edit.
+package browserext
+
+import (
+	"bytes"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"io"
+	"os"
+	"os/exec"
+	"path/filepath"
+	"regexp"
+	"strings"
+)
+
+const oniPackages = "/opt/ryoni/oni-helper/browser/packages"
+const retiredPaletteXPI = "file:///usr/share/ryoku/browser/ryoku-theme.xpi"
+const oniUsage = "usage: ryoku browser status|install|remove firefox|zen"
+
+var oniPackageName = regexp.MustCompile(`^ryoku-[0-9]+\.[0-9]+\.[0-9]+\.xpi$`)
+
+func validOniArgs(verb, id string) bool {
+	return (verb == "status" || verb == "install" || verb == "remove") && (id == "firefox" || id == "zen")
+}
+
+// OniPackage is the versioned signed add-on inside the system Ryoni package.
+// A person's own bundle is never a source for a browser other accounts use.
+func (e Env) OniPackage() string {
+	e = e.Defaults()
+	dir := e.Sys(oniPackages)
+	if err := e.trustedPath(dir, true, false); err != nil {
+		return ""
+	}
+	entries, err := os.ReadDir(dir)
+	if err != nil {
+		return ""
+	}
+	var xpi string
+	for _, entry := range entries {
+		if !oniPackageName.MatchString(entry.Name()) {
+			continue
+		}
+		if xpi != "" {
+			return "" // two packages: the browser could pick either
+		}
+		xpi = filepath.Join(oniPackages, entry.Name())
+		if e.trustedPath(e.Sys(xpi), false, false) != nil {
+			return ""
+		}
+	}
+	return xpi
+}
+
+// trustedPath takes a chain the person cannot redirect: root owns every part of
+// it and no part is writable by group or other. Distro paths resolve first,
+// because a release ships some of the tree as a symlink (/usr/lib64 -> lib). A
+// file that is still to be written is judged from its nearest existing parent.
+func (e Env) trustedPath(path string, dir, optional bool) error {
+	if !filepath.IsAbs(path) || filepath.Clean(path) != path {
+		return errors.New("invalid system browser path")
+	}
+	target, exists := path, true
+	for {
+		_, err := os.Lstat(target)
+		if err == nil || !os.IsNotExist(err) {
+			if err != nil && (!optional || dir) {
+				return err
+			}
+			break
+		}
+		if !optional || dir {
+			return err
+		}
+		if parent := filepath.Dir(target); parent != target {
+			target, exists = parent, false
+			continue
+		}
+		return err
+	}
+	resolved, err := filepath.EvalSymlinks(target)
+	if err != nil {
+		return err
+	}
+	if err := e.trustedChain(resolved); err != nil {
+		return err
+	}
+	if !exists {
+		return nil
+	}
+	if info, err := os.Stat(resolved); err != nil || (dir && !info.IsDir()) || (!dir && !info.Mode().IsRegular()) {
+		return fmt.Errorf("refusing an untrusted browser path: %s", path)
+	}
+	return nil
+}
+
+// trustedChain walks from a resolved path up to the environment root: every part
+// belongs to root, takes no group or other write bit, and stays inside the root
+// so a symlink in a system directory cannot point the write elsewhere.
+func (e Env) trustedChain(path string) error {
+	base := e.Root
+	if base == "" {
+		base = "/"
+	}
+	if base != "/" && path != base && !strings.HasPrefix(path, base+string(filepath.Separator)) {
+		return fmt.Errorf("refusing an untrusted browser path: %s", path)
+	}
+	for p := path; p != base && p != filepath.Dir(p); p = filepath.Dir(p) {
+		info, err := os.Lstat(p)
+		if err != nil {
+			return err
+		}
+		if info.Mode().Perm()&0o022 != 0 || !e.RootOwned(p) {
+			return fmt.Errorf("refusing an untrusted browser path: %s", p)
+		}
+	}
+	return nil
+}
+
+type oniSystemStatus struct {
+	Available bool `json:"available"`
+	Installed bool `json:"installed"`
+}
+
+// oniSystem reports or does the root half for one system Gecko browser.
+func (e Env) oniSystem(verb, id string) (oniSystemStatus, error) {
+	var result oniSystemStatus
+	if !validOniArgs(verb, id) {
+		return result, errors.New(oniUsage)
+	}
+	e = e.Defaults()
+	e.Home, e.ConfigHome, e.DataHome = "", "", ""
+	e.LookPath = func(string) (string, error) { return "", os.ErrNotExist }
+	e.Record = "/var/lib/ryoku/oni-browser.json"
+	if e.signedXPI = e.OniPackage(); e.signedXPI == "" {
+		return result, nil
+	}
+	b, _ := ByID(id)
+	b.ThemePolicy = false
+	plan := e.Plan(b)
+	if plan.Method != MethodPolicy || len(plan.Roots) == 0 {
+		return result, nil
+	}
+	for _, root := range plan.Roots {
+		if err := e.trustedPath(filepath.Join(root, "application.ini"), false, false); err != nil {
+			return result, err
+		}
+	}
+	result = oniSystemStatus{Available: true, Installed: true}
+	for _, path := range e.PolicyTargets(b) {
+		if err := e.trustedPath(path, false, true); err != nil {
+			return oniSystemStatus{}, err
+		}
+		body, err := os.ReadFile(path)
+		if err != nil && !os.IsNotExist(err) {
+			return oniSystemStatus{}, err
+		}
+		entry, err := oniPolicyEntry(body)
+		if err != nil {
+			return oniSystemStatus{}, err
+		}
+		result.Installed = result.Installed && entry == e.xpiURL()
+	}
+	if verb == "status" || result.Installed && verb == "install" {
+		return result, nil
+	}
+	if err := e.trustedPath(e.Sys(e.Record), false, true); err != nil {
+		return oniSystemStatus{}, err
+	}
+	if verb == "remove" {
+		if err := e.RemoveSystem(b); err != nil {
+			return oniSystemStatus{}, err
+		}
+		return oniSystemStatus{Available: true}, nil
+	}
+	if err := e.InstallSystem(b); err != nil {
+		return oniSystemStatus{}, err
+	}
+	result.Installed = true
+	return result, nil
+}
+
+// oniPolicyEntry is the install_url of the Ryoku entry an admin left, or "" when
+// the browser holds none. Anything else about that id is the admin's business.
+func oniPolicyEntry(body []byte) (string, error) {
+	if len(bytes.TrimSpace(body)) == 0 {
+		return "", nil
+	}
+	var doc struct {
+		Policies struct {
+			Extensions map[string]map[string]any `json:"ExtensionSettings"`
+		} `json:"policies"`
+	}
+	if err := json.Unmarshal(body, &doc); err != nil {
+		return "", errors.New("could not read the browser's existing policy")
+	}
+	entries := doc.Policies.Extensions
+	if entry, present := entries[FirefoxExtID]; present {
+		url, _ := entry["install_url"].(string)
+		name := strings.TrimPrefix(url, "file://"+oniPackages+"/")
+		if len(entry) == 2 && entry["installation_mode"] == "normal_installed" &&
+			(url == retiredPaletteXPI || oniPackageName.MatchString(name)) {
+			return url, nil
+		}
+		return "", errors.New("the administrator already manages the Ryoku extension in this browser")
+	}
+	if entries["*"]["installation_mode"] == "blocked" {
+		return "", errors.New("the administrator blocks new extensions in this browser")
+	}
+	return "", nil
+}
+
+// OniZenPolicyUpgrade migrates the desktop's old palette-only policy entry to
+// the packaged Oni add-on. It adds nothing to a browser that never had it.
+func OniZenPolicyUpgrade(current []byte, xpi string) []byte {
+	if entry, err := oniPolicyEntry(current); err == nil && entry == retiredPaletteXPI && xpi != "" {
+		return policyOverlay("file://"+xpi, false)
+	}
+	return nil
+}
+
+func OnSystemBrowser(args []string, out io.Writer, privileged bool) error {
+	return oniSystemBrowser(Env{}.Defaults(), args, out, privileged)
+}
+
+// The person's half never writes a system file: an install or a removal goes
+// through the polkit action, while a status read answers on its own.
+func oniSystemBrowser(e Env, args []string, out io.Writer, privileged bool) error {
+	if len(args) != 2 || (privileged && os.Geteuid() != 0) || !validOniArgs(args[0], args[1]) {
+		return errors.New(oniUsage)
+	}
+	verb, id := args[0], args[1]
+	if !privileged && verb != "status" {
+		status, err := e.oniSystem("status", id)
+		if err != nil {
+			return err
+		}
+		if verb == "install" && status.Installed || verb == "remove" && !status.Available {
+			return json.NewEncoder(out).Encode(status)
+		}
+		cmd := exec.Command("pkexec", "ryoku-host", "browser", verb, id)
+		cmd.Stdout, cmd.Stderr = out, os.Stderr
+		return cmd.Run()
+	}
+	status, err := e.oniSystem(verb, id)
+	if err != nil {
+		return err
+	}
+	if verb == "install" && !status.Installed {
+		return errors.New("no system browser or bundled signed Ryoku extension was found")
+	}
+	return json.NewEncoder(out).Encode(status)
+}

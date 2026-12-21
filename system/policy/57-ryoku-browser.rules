@@ -1,0 +1,9 @@
+// The argv1 annotation selects this action only for the typed browser API; the
+// helper rechecks the browser, the packaged XPI and every policy path as root.
+polkit.addRule(function (action, subject) {
+    if (action.id === "dev.ryoku.browser.manage" &&
+        action.lookup("program") === "/usr/bin/ryoku-host" &&
+        subject.local && subject.active) {
+        return polkit.Result.AUTH_ADMIN_KEEP;
+    }
+});

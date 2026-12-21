@@ -1,6 +1,10 @@
 # Ryoku CLI Changelog
 
 ## Unreleased
+- **`ryoku browser status|install|remove firefox|zen`** writes the signed Ryoku
+  extension policy into a Firefox or Zen that the distribution owns, through the
+  new `dev.ryoku.browser.manage` action. A browser outside your home used to need
+  the add-on approved by hand; Oni Helper now sets it up itself.
 - **Agent search finds the desktop operation first.** Opening an installed app,
   changing the theme or volume, checking for updates, and checking disk space
   no longer send agents to the screen first. The agent guide puts computer use

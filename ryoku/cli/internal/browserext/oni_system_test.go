@@ -1,0 +1,53 @@
+package browserext
+
+import (
+	"os"
+	"path/filepath"
+	"testing"
+)
+
+func TestOniSystemPolicy(t *testing.T) {
+	e := testEnv(t)
+	write(t, e.Sys(oniPackages+"/ryoku-1.3.0.xpi"), "fixture packaged XPI")
+	for id, root := range map[string]string{"firefox": "/usr/lib/firefox", "zen": "/opt/zen-browser-bin"} {
+		write(t, e.Sys(root+"/application.ini"), "[App]")
+		policy := e.Sys(root + "/distribution/policies.json")
+		write(t, policy, `{"policies":{"DisableTelemetry":true}}`)
+		if got, err := e.oniSystem("status", id); err != nil || !got.Available || got.Installed {
+			t.Fatalf("%s before install: %+v, %v", id, got, err)
+		}
+		if got, err := e.oniSystem("install", id); err != nil || !got.Installed {
+			t.Fatalf("%s install: %+v, %v", id, got, err)
+		}
+		doc, ok := readPolicy(policy)
+		if !ok || doc.Policies.ExtensionSettings[FirefoxExtID].Mode != "normal_installed" ||
+			policyEntryURL(policy) != "file://"+oniPackages+"/ryoku-1.3.0.xpi" || policySignaturesOff(policy) {
+			t.Fatalf("%s got the wrong extension policy", id)
+		}
+		foreign := `{"policies":{"ExtensionSettings":{"ryoku-theme@ryoku.arch":{"installation_mode":"blocked"}}}}`
+		write(t, policy, foreign)
+		if _, err := e.oniSystem("install", id); err == nil {
+			t.Fatalf("%s overwrote an administrator's policy", id)
+		}
+		if data, err := os.ReadFile(policy); err != nil || string(data) != foreign {
+			t.Fatalf("%s changed policy after refusing install: %v", id, err)
+		}
+	}
+}
+
+func TestOniSystemRefusesWritableOrLinkedTargets(t *testing.T) {
+	e := testEnv(t)
+	write(t, e.Sys(oniPackages+"/ryoku-1.3.0.xpi"), "fixture packaged XPI")
+	root := e.Sys("/usr/lib/firefox")
+	write(t, filepath.Join(root, "application.ini"), "[App]")
+	other := t.TempDir()
+	if err := os.Symlink(other, filepath.Join(root, "distribution")); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := e.oniSystem("install", "firefox"); err == nil {
+		t.Fatal("followed a linked system policy directory")
+	}
+	if _, err := e.oniSystem("install", "chromium"); err == nil {
+		t.Fatal("accepted a non-Gecko browser")
+	}
+}
