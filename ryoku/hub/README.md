@@ -215,7 +215,8 @@ deploy keeps each build in `~/.local/lib/ryoku-card-studio/<tree hash>/`,
 one hash of the app and the Lithic Go library it builds from.
 The launcher in `~/.local/bin` follows `current`, which switches only after
 staging succeeds. A failed build keeps the working version. Deploying the
-tree marked `previous` again rolls back without rebuilding.
+tree marked `previous` again rolls back without rebuilding. Older builds
+are removed once no running window uses them.
 The installer installs the prebuilt binary
 and the config; `installation/iso/build.sh` prebuilds the binary into the image
 payload. The `Super + ,` keybind and the float/centre window rule live in

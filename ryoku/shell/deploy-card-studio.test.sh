@@ -2,7 +2,8 @@
 set -euo pipefail
 here=$(cd "$(dirname "$0")" && pwd)
 work=$(mktemp -d)
-trap 'rm -rf -- "$work"' EXIT
+window=
+trap 'if [[ -n $window ]]; then kill "$window" 2>/dev/null || true; fi; rm -rf -- "$work"' EXIT
 export HOME="$work/home" PATH="$work/tools:/usr/bin:/bin"
 repo_root="$work/repo"
 bindir="$HOME/.local/bin"
@@ -22,7 +23,11 @@ cat >"$work/tools/npm" <<'STUB'
 set -eu
 echo "$*" >>"$HOME/npm.log"
 case "$*" in
-  "ci --prefer-offline") [[ ! -e $HOME/fail-ci ]] ;;
+  "ci --prefer-offline")
+    [[ ! -e $HOME/fail-ci ]]
+    # An editor saves while the build runs
+    [[ ! -e $HOME/edit-during-ci ]] || echo '{"edit":"half"}' >package.json
+    ;;
   "run build")
     [[ ! -e $HOME/fail ]] || exit 1
     mkdir -p dist dist-native dist-electron node_modules/electron/dist
@@ -111,6 +116,31 @@ deploy_card_studio
 [[ $(readlink "$target/previous") == "$second" && $(cat "$project") == "keep me" ]]
 [[ $("$bindir/ryoku-card-studio") == "$target/$first" ]]
 rm "$HOME/fail-ci"
+# A window reads its bundle on demand, so cleanup spares one in use
+(exec -a "$target/$second/electron/electron" sleep 30) &
+window=$!
+for edit in one two; do
+  echo "$edit" >"$app/untracked.ts"
+  deploy_card_studio
+done
+[[ -d $target/$second ]]
+kill "$window"
+wait "$window" || true
+window=
+echo three >"$app/untracked.ts"
+deploy_card_studio
+[[ ! -e $target/$second && ! -e $target/$first && $(find "$target" -mindepth 1 -maxdepth 1 | wc -l) == 4 ]]
+rm "$app/untracked.ts"
+# An edit saved during the build is not stored under the tree hashed before it
+touch "$HOME/edit-during-ci"
+deploy_card_studio 2>"$work/log"
+rm "$HOME/edit-during-ci"
+grep -qi warning "$work/log"
+[[ ! -e $target/$first ]]
+git checkout -q -- apps/card-studio/package.json
+deploy_card_studio
+cmp "$target/current/dist/index.html" "$app/package.json"
+[[ $(readlink "$target/current") == "$first" ]]
 # The bundle ships the Lithic exporter, so a Lithic-only commit rebuilds it
 echo v2 >"$lithic/main.go"
 git -c user.name=Test -c user.email=test@example.invalid commit -qam 'Lithic only'

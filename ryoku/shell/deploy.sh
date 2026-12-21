@@ -1160,24 +1160,36 @@ deploy_card_studio() {
     tmp=$(mktemp -d "$target/.stage.XXXXXX") || exit 1
     trap 'rm -rf -- "$tmp"' EXIT
     if [[ ! -d $target/$tree ]]; then
-      cd "$app" && npm ci --prefer-offline && npm run build || exit 1
-      release/stage.sh "$tmp/app" && mv -T "$tmp/app" "$target/$tree" || exit 1
+      cd "$app" && npm ci --prefer-offline && npm run build && release/stage.sh "$tmp/app" || exit 1
+      # An edit saved meanwhile is not in $tree, and later deploys of
+      # $tree would reuse this bundle without building again.
+      if [[ $(card_studio_key) != "$tree" ]]; then
+        say "Card Studio changed during its build; deploy again to build it" >&2
+        exit 1
+      fi
+      mv -T "$tmp/app" "$target/$tree" || exit 1
     fi
     [[ -x $target/$tree/electron/electron && -x $target/$tree/bin/ryoku-card-studio ]] || exit 1
 
     # Each process resolves its own version. Switch one symlink once the
     # new bundle is complete and retain the last working tree for rollback.
     current=$(readlink "$target/current" || true)
-    previous=$(readlink "$target/previous" || true)
     if [[ -n $current && $current != "$tree" ]]; then
       ln -s -- "$current" "$tmp/previous" && mv -Tf "$tmp/previous" "$target/previous" || exit 1
     fi
     ln -s "$tree" "$tmp/current" && mv -Tf "$tmp/current" "$target/current" || exit 1
     ln -sfnT "$target/current/bin/ryoku-card-studio" "$launcher" || exit 1
     printf '%s\n' "$tree" >"$stamp" || exit 1
-    if [[ $previous =~ ^[0-9a-f]{40}$ && $previous != "$tree" && $previous != "$current" && $current != "$tree" ]]; then
-      rm -rf -- "${target:?}/${previous:?}"
-    fi
+    # A running window reads its bundle on demand. Drop only bundles that
+    # are neither current, previous nor named in a process.
+    previous=$(readlink "$target/previous" || true)
+    for old in "$target"/*; do
+      name=${old##*/}
+      if [[ $name =~ ^[0-9a-f]{40}$ && $name != "$tree" && $name != "$previous" ]] &&
+        ! pgrep -f -- "ryoku-card-studio/$name" >/dev/null; then
+        rm -rf -- "$old"
+      fi
+    done
   ); then
     piece_end
   else
