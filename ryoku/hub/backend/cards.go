@@ -2,6 +2,7 @@ package main
 
 import (
 	"bytes"
+	"crypto/rand"
 	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
@@ -512,6 +513,40 @@ func removeCard(id string) error {
 	return nil
 }
 
+// copyCard hands a card file this machine already made to the clipboard without touching its
+// bytes: cards copy <file>. A GIF, a .ryokucard and a PNG carrying a proof go out as one
+// persistent file offered as text/uri-list, because a chat app plays an attachment and Binder
+// reads the proof off the exact file. A plain PNG has no proof to lose, so its pixels go to the
+// clipboard as image/png.
+func copyCard(args []string) error {
+	if len(args) != 2 {
+		return errors.New("cards copy needs one card file")
+	}
+	raw, err := readPictureFile(args[1])
+	if err != nil {
+		return err
+	}
+	switch ext := strings.ToLower(filepath.Ext(args[1])); ext {
+	case ".gif", ".ryokucard", ".png":
+		if ext != ".png" || hasPNGProof(raw) {
+			err = copyCardFile("Ryoku-"+rand.Text()+ext, raw)
+		} else {
+			cmd := exec.Command("wl-copy", "--type", "image/png")
+			cmd.Stdin = bytes.NewReader(raw)
+			var out []byte
+			if out, err = readLimitedCommand(cmd, 64<<10); err != nil {
+				err = fmt.Errorf("wl-copy: %v: %s", err, bytes.TrimSpace(out))
+			}
+		}
+	default:
+		err = errors.New("cards copy takes a .png, a .gif or a .ryokucard")
+	}
+	if err != nil {
+		return err
+	}
+	return printJSON(map[string]bool{"copied": true})
+}
+
 // removePrefixed deletes the files in dir whose names start with prefix
 func removePrefixed(dir, prefix string) error {
 	files, err := os.ReadDir(dir)
@@ -534,9 +569,11 @@ func removePrefixed(dir, prefix string) error {
 
 func runCards(args []string) error {
 	if len(args) == 0 {
-		return fmt.Errorf("cards needs add|scan|render|list|refresh|edition|music|video|remove")
+		return fmt.Errorf("cards needs add|scan|render|list|refresh|edition|music|video|copy|remove")
 	}
 	switch args[0] {
+	case "copy":
+		return copyCard(args)
 	case "video", "music":
 		if len(args) != 3 {
 			return errors.New("card playback needs a card id and media revision")
