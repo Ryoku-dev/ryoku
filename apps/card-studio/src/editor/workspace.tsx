@@ -67,7 +67,8 @@ export function Workspace() {
   const tab = useSession(s => s.tab);
   const compact = width < COMPACT || video;
   // below 1050 px the chat is the side pane's AI tab while it is open (R29); a video card has no tabs
-  const ai = compact && !video && useAssistantOpen();
+  const chat = useAssistantOpen();
+  const ai = compact && !video && chat;
 
   useEffect(() => {
     const observer = new ResizeObserver(([entry]) => setWidth(entry.contentRect.width));

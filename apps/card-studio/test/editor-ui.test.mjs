@@ -376,6 +376,8 @@ frames[0].save(${JSON.stringify(gif)}, save_all=True, append_images=frames[1:], 
   await view.click(button("Bring in from other sites"));
   const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M2 2h20v20H2z" fill="#c33"/></svg>`;
   await view.evaluate(`window.studio.invoke("studio:core:write-text", { text: ${JSON.stringify(svg)} })`);
+  // Resources has no rail item of its own: Design stays lit under it
+  assert.equal(await view.evaluate(`document.querySelector('.rail-action[aria-current="page"]')?.textContent.trim()`), "Design");
   await view.click(button("Paste from clipboard"));
   await until(async () => (await view.evaluate(`document.querySelector("textarea.rs-well")?.value`)) === svg, "the pasted SVG");
   await view.click(button("Add to my design"));

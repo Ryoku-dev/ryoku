@@ -294,4 +294,16 @@ test("the AI chat sidebar opens by link and shortcut, proposes, applies once, un
   await until(() => again.view.evaluate("!document.querySelector('.assistant-sidebar')"), "the sidebar to step aside");
   assert.equal(await again.view.evaluate("document.querySelector('[data-assistant-toggle]').getAttribute('aria-pressed')"), "true");
   await again.quit();
+
+  // in Design below 1050 px the chat is the pane's AI tab; leaving the tab closes it, the rail button opens it again
+  const narrow = await launch("--section", "design", "--project", id);
+  await narrow.view.send("Emulation.setDeviceMetricsOverride", { width: 1000, height: 800, deviceScaleFactor: 1, mobile: false });
+  const pressed = () => narrow.view.evaluate("document.querySelector('[data-assistant-toggle]').getAttribute('aria-pressed')");
+  await until(() => narrow.view.evaluate(`!!document.querySelector(".ed-pane .assistant") && [...document.querySelectorAll(".ed-pane [role=tab]")].some(b => b.textContent.trim() === "AI" && b.getAttribute("aria-selected") === "true")`), "the AI tab");
+  assert.equal(await narrow.view.evaluate("!document.querySelector('.assistant-sidebar')"), true);
+  await narrow.view.evaluate(`[...document.querySelectorAll(".ed-pane [role=tab]")].find(b => b.textContent.trim() === "Layers").click()`);
+  await until(async () => (await pressed()) === "false" && await narrow.view.evaluate(`![...document.querySelectorAll(".ed-pane [role=tab]")].some(b => b.textContent.trim() === "AI")`), "the chat closed with the tab");
+  await narrow.view.evaluate("document.querySelector('[data-assistant-toggle]').click()");
+  await until(() => narrow.view.evaluate(`!!document.querySelector(".ed-pane .assistant")`), "the AI tab again");
+  await narrow.quit();
 });
