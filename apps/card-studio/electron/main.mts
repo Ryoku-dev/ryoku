@@ -5,6 +5,7 @@ import { once } from "node:events";
 import { join } from "node:path";
 import { setTimeout as sleep } from "node:timers/promises";
 import { startBus } from "./bus.mts";
+import { abortFaces } from "./face.mts";
 import { hasWebGL2 } from "./gates.mts";
 import { registerWords, tr } from "./i18n.mts";
 import { check, createContext } from "./ipc/context.mts";
@@ -99,7 +100,7 @@ function runApp(): void {
     const stopTheme = registerTheme(ctx);
     const stopWords = registerWords(ctx);
     let stopBus = () => {};
-    app.on("will-quit", () => { stopBus(); stopTheme(); stopWords(); });
+    app.on("will-quit", () => { abortFaces(); stopBus(); stopTheme(); stopWords(); });
     const paper = (await look())?.variables["--paper"];
     win = openWindow({ background: /^#[0-9a-f]{6}/.test(paper ?? "") ? paper!.slice(0, 7) : "#050506" });
     win.on("close", holdQuit);

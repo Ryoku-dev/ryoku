@@ -10,6 +10,7 @@ import { emblem } from "./emblem.ts";
 import { beat, bottom, face, markBox, rulers, sparkles, tierMark, top, type Face } from "./face.ts";
 import { art, BLEED, buildsWorld, card, centred, designOf, flipProgress, inset, packOf, pinBadge, pinBox, planeBox, planeRect, rect, sceneOf, seal, stickerOf } from "./geometry.ts";
 import { FACE, images } from "./images.ts";
+import { failure, moving } from "./moving.ts";
 import { painter } from "./painter.ts";
 import { reverse, sticker } from "./sticker.ts";
 import { lens, worlds } from "./world.ts";
@@ -17,8 +18,10 @@ export { designOf, sceneOf, worldOf, worldShown } from "./geometry.ts";
 
 export default {
   create(ctx, planes) {
-    const g = painter(ctx), files = images(ctx), stage = worlds(ctx, g, files, planes);
+    const g = painter(ctx), files = images(ctx), faces = moving(ctx), stage = worlds(ctx, g, files, planes);
     let seed: number | undefined;
+    // the face's frame is not drawn yet, so a capture waits
+    let waiting = false;
     let turn = 0, start = 0, to = 0, from = 0;
     let edition = "", live = 0, last = 0;
 
@@ -96,6 +99,7 @@ export default {
 
     function renderCard(state: CardState, out: WebGLRenderTarget, review: boolean): boolean {
       const { source, tilt, seconds, capturing } = state;
+      waiting = false;
       const project = designOf(source), s = stickerOf(source), settings = sceneOf(source);
       const printed = source.kind === "print" && settings?.preset === "print" && !settings.loopMs && !settings.parallax;
       if (!settings?.preset || settings.preset === "print") stage.reset();
@@ -134,6 +138,13 @@ export default {
         g.draw(g.canvas("back", JSON.stringify([s, f.accent]), card, p => reverse(p, ctx.style, s, f.accent)), out);
       } else if (project?.face) {
         g.draw(g.canvas("own", f.plate, card, p => shape(p, card, 22, ctx.style, f.plate)), out);
+        // the plate, then the thumbnail, then the Hub's frames, all inside the card's corners
+        if (source.kind === "design" && source.face !== undefined) {
+          const mv = source.face && "url" in source.face ? source.face : null;
+          const layer = faces.layer(mv, source.projectId ? `studio://project/${source.projectId}/thumb.png` : "", seconds);
+          g.draw(g.canvas("face", layer.key, card, p => { shape(p, card, 22, ctx.style, ""); p.save(); p.clip(); layer.paint(p); p.restore(); }), out);
+          waiting = !!mv && faces.pending(mv);
+        }
       } else if (s || (source.kind === "print" && source.entry.printRev)) {
         const background = buildsWorld(source) ? stage.world(state) : null;
         if (review && !background) return false;
@@ -158,11 +169,16 @@ export default {
         const { name, threads, ram, refresh, ink, plate, accent } = f;
         sticker(g, out, ctx.style, s, { name, threads, ram, refresh, ink, plate, accent }, phase, tilt);
       }
-      if (!back && (project?.face || project?.layers.some(l => l.visible && l.kind === "qml"))) {
-        const box = rect(170, project.face ? 415 : 454, 290, 42), text = tr("Plays in the Hub");
-        g.draw(g.canvas("placeholder", JSON.stringify([box, text, f.ink, f.plate]), box, p => {
+      // a face the Hub could not draw says why; a view that never asks for one keeps the plain note
+      const asked = source.kind === "design" ? source.face : undefined;
+      const why = failure(asked, !!asked && "url" in asked && faces.broken(asked));
+      const hubOnly = project?.face ? asked === undefined || !!why : project?.layers.some(l => l.visible && l.kind === "qml");
+      if (!back && project && hubOnly) {
+        const note = !!why, box = project.face ? rect(note ? 120 : 170, 415, note ? 390 : 290, note ? 80 : 42) : rect(170, 454, 290, 42), text = tr("Plays in the Hub");
+        g.draw(g.canvas("placeholder", JSON.stringify([box, text, why, f.ink, f.plate]), box, p => {
           shape(p, box, 8, ctx.style, f.plate, f.muted);
           label(p, text, 315, box.y + 21, 16, f.ink, 262, 700, "center");
+          if (note) label(p, why, 315, box.y + 54, 12, f.muted, box.width - 24, 400, "center");
         }), out, box);
       }
       return true;
@@ -183,7 +199,7 @@ export default {
         g.clear(out);
         g.draw(surface.texture, out, wide ? rect(BLEED.x, BLEED.y, card.width, card.height) : card, undefined,
           { angle: [flip + x * Math.PI / 180, y * Math.PI / 180], ...(wide && { extent: rect(0, 0, ew, eh) }) });
-        files.end();
+        files.end(); faces.end();
       },
       renderWorld(state, out) {
         g.begin(out); g.clear(out);
@@ -191,8 +207,8 @@ export default {
         return renderCard({ ...state, turn: 0, entrance: 1 }, out, true);
       },
       planeBox, planeRect, world: stage.instance,
-      ready: () => stage.ready() && g.ready() && planes.ready() && files.ready(),
-      dispose() { stage.reset(); files.dispose(); g.dispose(); },
+      ready: () => stage.ready() && g.ready() && planes.ready() && files.ready() && !waiting,
+      dispose() { stage.reset(); files.dispose(); faces.dispose(); g.dispose(); },
     };
   },
 } satisfies CardModule;

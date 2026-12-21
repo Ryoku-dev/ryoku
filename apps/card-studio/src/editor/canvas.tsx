@@ -16,6 +16,7 @@ import type { Pose } from "../shared/studio/pose.ts";
 import { useLook } from "../shell/look.ts";
 import { store, useStore } from "../store/index.ts";
 import * as act from "./actions.ts";
+import { useFaceRender } from "../shared/face.ts";
 import * as edits from "./edits.ts";
 import * as geo from "./geometry.ts";
 import { pieceOf } from "./library.ts";
@@ -73,6 +74,8 @@ export function EditorCanvas({ onDrop, onMenu }: { onDrop(files: File[], at: edi
   const readOnly = useStore(s => !!s.readOnly);
   const video = useStore(s => !!s.video);
   const cover = useCover();
+  const saveRevision = useStore(s => s.md5);
+  const face = useFaceRender(id ?? "", !!saved?.face, saveRevision);
   const profile = useProfile();
   const { tool, shape, playing, replays, zoom, pan, focus, back, previewPin, previewing } = useSessionRest();
   // the clock moves every frame while it plays: this stage follows it only when marks sit on a moving layer,
@@ -538,11 +541,11 @@ export function EditorCanvas({ onDrop, onMenu }: { onDrop(files: File[], at: edi
   // a new element only when what the card shows changes, so a hover never draws the card again.
   // Preview draws on a card of its own, so turning the world there is dropped on leaving (G2)
   const focusShown = editing && focus ? focus : null;
-  const card = useMemo(() => base && id && <CardCanvas key={editing ? "edit" : "preview"} className="stage-card" source={{ kind: "design", projectId: id, get project() { return store.live ?? base; }, video: cover }} profile={profile}
+  const card = useMemo(() => base && id && <CardCanvas key={editing ? "edit" : "preview"} className="stage-card" source={{ kind: "design", projectId: id, get project() { return store.live ?? base; }, video: cover, face }} profile={profile}
     follow={store.subscribeLive} seconds={seconds} at={moment} playing={playing} turn={back ? 1 : 0} focusPlane={focusShown}
     view={{ zoom: at.scale, x: -at.left / at.scale, y: -at.top / at.scale }}
     interactive={!editing || playingScene} editingPin previewPin={previewPin} replay={editing ? replays || undefined : replays} sceneKeys={!editing} />,
-  [base, id, cover, profile, seconds, playing, replays, back, focusShown, editing, at.scale, at.left, at.top, playingScene, previewPin]);
+  [base, id, cover, face, profile, seconds, playing, replays, back, focusShown, editing, at.scale, at.left, at.top, playingScene, previewPin]);
 
   return <div ref={frame} className="stage" tabIndex={0} aria-label={tr("Card")} data-dropping={dropping || undefined}
     style={{ cursor }}

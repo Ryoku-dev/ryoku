@@ -1,7 +1,7 @@
 // studio:// is the only way the window reaches the disk: the built renderer, a project's
 // pictures and the Hub's library, templates and posters, each by the names Go gives them.
 import { protocol } from "electron";
-import { appDistDir, projectsDir, readContained, route, studioAppDir } from "./paths.mts";
+import { appDistDir, faceDir, projectsDir, readContained, route, studioAppDir } from "./paths.mts";
 
 export const registerScheme = () => protocol.registerSchemesAsPrivileged([{
   scheme: "studio", privileges: { standard: true, secure: true, supportFetchAPI: true, corsEnabled: true },
@@ -17,7 +17,7 @@ export function serveScheme(): void {
     if (new URL(request.url).host === "video") return (await import("./video-protocol.mts")).videoResponse(request);
     // the Hub's folder appears after `ryoku update`; look again until it does
     studio ??= studioAppDir();
-    const found = route(request.url, { app: appDistDir(), projects: projectsDir(), studio });
+    const found = route(request.url, { app: appDistDir(), projects: projectsDir(), studio, face: faceDir() });
     const body = found && await readContained(found.root, found.file);
     if (!found || !body) return new Response(null, { status: 404 });
     const headers: Record<string, string> = { "content-type": found.type, "x-content-type-options": "nosniff" };
@@ -27,6 +27,8 @@ export function serveScheme(): void {
       headers["access-control-allow-origin"] = "studio://app";
       headers["content-security-policy"] = "default-src 'none'; style-src 'unsafe-inline'; sandbox";
     }
+    // a face's name holds its revision, so one URL is one picture for good
+    if (new URL(request.url).host === "face") headers["cache-control"] = "public, max-age=31536000, immutable";
     return new Response(new Uint8Array(body), { headers });
   });
 }

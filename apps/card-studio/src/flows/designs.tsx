@@ -54,7 +54,8 @@ function Thumb({ entry, current }: { entry: ProjectEntry; current: boolean }) {
         cover: `studio://video/cover/${entry.id}.png?v=${video.revision}`, width: video.width, height: video.height,
       } }} seconds={0} onReady={() => {
         const canvas = host.current?.querySelector("canvas");
-        if (!canvas || dirty) return;
+        // a face design is saved from the Hub's own frame, never from its plate
+        if (!canvas || dirty || data.face) return;
         canvas.toBlob(blob => { if (blob) void blob.arrayBuffer().then(bytes => api.thumbSave(entry.id, new Uint8Array(bytes))).catch(() => undefined); });
       }} /> : source ? <img src={source} alt="" /> : <StackIcon aria-hidden="true" />}
   </span>;

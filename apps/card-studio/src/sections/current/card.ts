@@ -3,6 +3,7 @@
 // electron/ipc/card.mts, which runs badge status once at start and after a wear, never on a timer.
 import { useEffect, useMemo, useState, useSyncExternalStore } from "react";
 import { load } from "../../shared/api/core.ts";
+import { useFaceRender } from "../../shared/face.ts";
 import { afterWear, cardProfile, onCardChanged, type BadgeStatus, type CardProfile } from "../../shared/api/card.ts";
 import { videoClip } from "../../shared/api/profile.ts";
 import type { CardSource, CardVideo } from "../../render/core/types.ts";
@@ -58,7 +59,7 @@ export function packOf(badge: BadgeStatus | null): { spec: NonNullable<BadgeStat
 }
 
 /** A design read from disk, for the id it was read for. */
-export interface Loaded { id: string; project: Project | null; video: CardVideo | null }
+export interface Loaded { id: string; project: Project | null; video: CardVideo | null; md5?: string }
 
 /** The face for a card and the design read for it; a design not read yet (or gone) leaves the pack or classic face. */
 export const faceFor = (card: CardProfile | null, loaded: Loaded | null): Face => {
@@ -76,11 +77,15 @@ export function useFace(card: CardProfile | null): Face {
     if (!id) return;
     let alive = true;
     void Promise.all([load(id).catch(() => null), videoClip(id).catch(() => null)]).then(([opened, clip]) => {
-      if (alive) setLoaded({ id, project: opened?.project ?? null, video: clip ? { cover: clip.cover, width: clip.width, height: clip.height } : null });
+      if (alive) setLoaded({ id, project: opened?.project ?? null, md5: opened?.md5, video: clip ? { cover: clip.cover, width: clip.width, height: clip.height } : null });
     });
     return () => { alive = false; };
   }, [id]);
-  return useMemo(() => faceFor(card, loaded), [card, loaded]);
+  const moving = useFaceRender(id, loaded?.id === id && !!loaded.project?.face, loaded?.md5 ?? null);
+  return useMemo(() => {
+    const worn = faceFor(card, loaded);
+    return worn.source.kind === "design" ? { ...worn, source: { ...worn.source, face: moving } } : worn;
+  }, [card, loaded, moving]);
 }
 
 /** The name a design's own music or video belongs to, or "" when the card wears none. */

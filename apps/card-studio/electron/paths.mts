@@ -17,6 +17,8 @@ export const xdg = {
 };
 
 export const projectsDir = () => join(xdg.data(), "ryoku", "card-studio", "projects");
+// the Hub's moving faces, one folder per design and one file per saved revision
+export const faceDir = () => join(xdg.cache(), "ryoku", "card-studio-face");
 export const appDistDir = () => fileURLToPath(new URL("../dist/", import.meta.url));
 
 // The Hub's studio folder, found as Go's studioAppDir finds it (ryoku/hub/backend/studiorender.go):
@@ -30,7 +32,7 @@ export function studioAppDir(): string | null {
   }) ?? null;
 }
 
-export interface Roots { app: string; projects: string; studio: string | null }
+export interface Roots { app: string; projects: string; studio: string | null; face?: string }
 export interface Found { root: string; file: string; type: string; app: boolean }
 
 const appTypes: Record<string, string> = {
@@ -64,6 +66,9 @@ export function route(url: string, roots: Roots): Found | null {
       if ((m = /^\/([0-9a-f]{12})\/asset\/([0-9a-f]{16}\.(?:png|webp|svg))$/.exec(path))) return data(roots.projects, `${m[1]}/assets/${m[2]}`);
       if ((m = /^\/([0-9a-f]{12})\/thumb\.png$/.exec(path))) return data(roots.projects, `${m[1]}/thumb.png`);
       if ((m = /^\/([0-9a-f]{12})\/video\/poster\.png$/.exec(path))) return data(roots.projects, `${m[1]}/video/poster.png`);
+      return null;
+    case "face":
+      if ((m = /^\/([0-9a-f]{12})\/([0-9a-f]{32})\.webp$/.exec(path))) return data(roots.face ?? null, `${m[1]}/${m[2]}.webp`);
       return null;
     case "library":
       if ((m = /^\/(manifest\.json|[a-z0-9-]+\/[a-z0-9-]+\.svg)$/.exec(path))) return data(roots.studio && join(roots.studio, "library"), m[1]);
