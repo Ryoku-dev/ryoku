@@ -104,7 +104,7 @@ func runStudioMCP(args []string, in io.Reader, out io.Writer) error {
 		return errors.New("usage: ryoku-hub studio mcp [--project ID] [--private] [--scope card|selection|ask] [--selected id,id]")
 	}
 	if len(s.selected) > studioLayerLimit || slices.ContainsFunc(s.selected, func(id string) bool { return !studioLayerIDPattern.MatchString(id) }) {
-		return fmt.Errorf("--selected takes up to %d layer ids with commas between them", studioLayerLimit)
+		return fmt.Errorf("--selected takes up to %d layer ids of 1 to 32 letters, digits, _ or -, with commas between them", studioLayerLimit)
 	}
 	if s.project != "" {
 		if _, err := studioDir(s.project); err != nil {

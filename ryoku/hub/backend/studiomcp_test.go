@@ -348,6 +348,11 @@ func TestStudioMCPFlags(t *testing.T) {
 			t.Errorf("%v was accepted", args)
 		}
 	}
+	// the refusal says how long an id may be, as Ryoni and the Studio bound it
+	if err := runStudioMCP([]string{"--project", id, "--selected", strings.Repeat("a", 33)}, strings.NewReader(""), io.Discard); err == nil ||
+		!strings.Contains(err.Error(), "1 to 32") {
+		t.Errorf("a 33-character id answered %v", err)
+	}
 }
 
 // studio help lists mcp with every flag its usage error names
