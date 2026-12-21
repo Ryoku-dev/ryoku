@@ -1,30 +1,34 @@
 // worldref.sh against the rig: a tap meets the ground where the rig's hitGround says (World.qml's
 // own answers (0, 0) until Qt has drawn the camera once), the caller's environment never reaches
 // qml, and a run that saves no picture fails and leaves none. It draws through weston and Qt, so
-// it skips where either is missing.
+// it skips where either is missing, and runs in a sandbox box as every test does (design.md R1).
 // Run: node --import ./src/qmljs/hook.mjs --test src/render/scenes/_world/worldref.test.ts
 import assert from "node:assert/strict";
-import { execFile, spawnSync } from "node:child_process";
-import { existsSync, mkdtempSync, rmSync, statSync, writeFileSync } from "node:fs";
-import { tmpdir } from "node:os";
+import { existsSync, mkdtempSync, statSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { test } from "node:test";
+import { sandbox } from "../../../../scripts/sandbox.mjs";
 import { worlds } from "../view.ts";
 import { createRig } from "./rig.ts";
 
 const tool = join(import.meta.dirname, "worldref.sh");
-const skip = existsSync("/usr/lib/qt6/bin/qml") && spawnSync("sh", ["-c", "command -v weston"]).status === 0
-  ? false : "needs weston and /usr/lib/qt6/bin/qml";
+const weston = (process.env.PATH ?? "").split(":").some(dir => existsSync(join(dir, "weston")));
+const skip = existsSync("/usr/lib/qt6/bin/qml") && weston ? false : "needs weston and /usr/lib/qt6/bin/qml";
 
-// a caller whose Qt settings would leave Qt Quick 3D blank, were they to reach qml
-const env = { ...process.env, QT_QUICK_BACKEND: "software" };
-const worldref = (state: object, out: string) => new Promise<{ code: number; log: string }>(done =>
-  execFile(tool, [JSON.stringify(state), out], { env, timeout: 90_000 }, (error, _stdout, log) =>
-    done({ code: error ? Number(error.code ?? 128) : 0, log })));
+// a box whose caller has Qt settings that would leave Qt Quick 3D blank, were they to reach qml
+async function inBox(t: test.TestContext) {
+  const box = await sandbox();
+  t.after(() => box.close());
+  const dir = mkdtempSync(join(box.env.TMPDIR, "worldref-"));
+  const worldref = async (state: object, out: string) => {
+    const { code, stderr } = await box.run(tool, [JSON.stringify(state), out], { env: { QT_QUICK_BACKEND: "software" } });
+    return { code, log: stderr };
+  };
+  return { dir, worldref };
+}
 
 test("a tap meets the ground where the rig's hitGround does", { skip, timeout: 120_000 }, async t => {
-  const dir = mkdtempSync(join(tmpdir(), "worldref-"));
-  t.after(() => rmSync(dir, { recursive: true, force: true }));
+  const { dir, worldref } = await inBox(t);
   // the three worlds SceneView taps (SceneView.qml:83-91), turned as their templates are
   await Promise.all(([["pond", 0, [0.62, 0.72]], ["city", 10, [0.5, 0.7]], ["aurora", -15, [0.4, 0.8]]] as const)
     .map(async ([preset, yaw, tap]) => {
@@ -42,8 +46,7 @@ test("a tap meets the ground where the rig's hitGround does", { skip, timeout: 1
 });
 
 test("a run that saves no picture fails and leaves none", { skip, timeout: 120_000 }, async t => {
-  const dir = mkdtempSync(join(tmpdir(), "worldref-"));
-  t.after(() => rmSync(dir, { recursive: true, force: true }));
+  const { dir, worldref } = await inBox(t);
   const stale = join(dir, "stale.png");
   writeFileSync(stale, "an older picture");
   assert.equal((await worldref({ preset: "nope" }, stale)).code, 2);
