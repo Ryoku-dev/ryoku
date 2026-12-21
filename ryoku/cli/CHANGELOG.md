@@ -1,6 +1,10 @@
 # Ryoku CLI Changelog
 
 ## Unreleased
+- **Agent search finds the desktop operation first.** Opening an installed app,
+  changing the theme or volume, checking for updates, and checking disk space
+  no longer send agents to the screen first. The agent guide puts computer use
+  last, after commands, files and web tools.
 - **`ryoku doctor` checks every Material Symbols cut.** It looked only for
   Rounded, so a box missing Sharp passed while Lithic showed icon names instead
   of icons. It now requires Rounded, Sharp and Outlined, the cuts the styles
