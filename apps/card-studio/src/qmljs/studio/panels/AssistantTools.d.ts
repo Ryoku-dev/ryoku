@@ -16,7 +16,10 @@ export interface Editing {
   patched(layer: Layer, fields: Record<string, unknown>): Layer;
 }
 
-export function choices(status: { harnesses?: readonly Harness[]; defaultHarness?: string }, omp: readonly Model[] | null | undefined): Choice[];
+// Ryoni's harnesses answer; oniHelper names the runtimes and tools its oni-helper takes (R38)
+export function choices(status: {
+  harnesses?: readonly Harness[]; defaultHarness?: string; oniHelper?: { harnesses?: readonly string[]; tools?: readonly string[] };
+}, omp: readonly Model[] | null | undefined): Choice[];
 // the privacy projection a model sees: no pictures, file names, text, paths or QML
 export function context(data: Project, selected: readonly string[]): Record<string, unknown>;
 export function preview(data: Project | null | undefined): Project | null;

@@ -8,6 +8,7 @@ import { asProjectStore } from "../src/assistant/legacy-store.ts";
 import { Session, type Engine, type Exit, type Library } from "../src/assistant/session.ts";
 import type { Project } from "../src/shared/project.ts";
 import { createFakeStore } from "../src/shared/store.ts";
+import { Tools } from "../src/shared/studio/index.ts";
 import { createStore } from "../src/store/store.ts";
 
 const ID = "0123456789ab";
@@ -116,6 +117,8 @@ test("models: Claude Code and Codex only when Ryoni's helper takes them, the def
   assert.equal(session.error, "");
   const older = await open({ harnesses: OLDER });
   assert.deepEqual(older.session.models.map(m => m.harness), ["pi", "pi"]);
+  // the Hub's choices() is declared with the answer it reads, oniHelper included
+  assert.deepEqual(Tools.choices({ harnesses: STATUS.harnesses, oniHelper: { harnesses: ["pi"], tools: [] } }, []).map(m => m.harness), ["pi", "pi"]);
 });
 
 test("models: OMP's rows come from its connected providers; a missing Ryoni or schema says so", async () => {

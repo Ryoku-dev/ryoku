@@ -3,7 +3,7 @@
 // design, its revision, the selection and the turn, and Apply is the store's applyPreview; Ryoni's
 // tool steps and error codes are R38's. Plain TypeScript, so the tests drive it with the fake
 // store and a fake engine.
-import type { Choice, Harness, LibraryItem, Model, Schema, Scope } from "@hub/studio/panels/AssistantTools.js";
+import type { Choice, LibraryItem, Model, Schema, Scope } from "@hub/studio/panels/AssistantTools.js";
 import { tr } from "../shared/i18n.ts";
 import type { Project } from "../shared/project.ts";
 import type { ProjectStore } from "../shared/store.ts";
@@ -29,10 +29,7 @@ export interface Proposal {
   id: string; revision: number; selected: readonly string[]; turn: number;
   stale: boolean;
 }
-interface Status {
-  harnesses?: Harness[]; defaultHarness?: string;
-  oniHelper?: { tools?: unknown };
-}
+type Status = Parameters<typeof Tools.choices>[0];
 interface Sent { id: string; revision: number; selected: readonly string[]; scope: Scope; tools: boolean; plain: unknown }
 
 const PROMPT = 4000;
@@ -94,7 +91,7 @@ export class Session {
   private running: number | null = null; // the turn whose engine has not exited yet
   private sent: Sent | null = null;
   private again = 0; // the turn sent without Ryoni's tools once the engine that refused them exits
-  private offered: unknown[] = []; // the tools Ryoni's oni-helper takes (R38)
+  private offered: readonly unknown[] = []; // the tools Ryoni's oni-helper takes (R38)
   private projectId: string | null;
   private listeners = new Set<() => void>();
   private shown = 0; // panels on screen
