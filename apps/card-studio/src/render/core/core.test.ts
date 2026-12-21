@@ -6,8 +6,8 @@ import assert from "node:assert/strict";
 import test, { type TestContext } from "node:test";
 import * as THREE from "three";
 import type { CardProfile } from "../../shared/api/card.ts";
-import { blurPlan, blurWeights, maskEdges, pieceMaterial, uvBox } from "./effect.ts";
-import { outlineOffsets } from "./layer.ts";
+import { blurPlan, blurWeights, maskEdges, PIECE, pieceMaterial, uvBox } from "./effect.ts";
+import { outlineOffsets, rasterSize } from "./layer.ts";
 import { createPlaneRenderer, planeEntries, qmlLayers } from "./planes.ts";
 import { cssFont, fitText, fontReady, RELEASED, texels, typeface, webpBackground, type Metrics } from "./raster.ts";
 import type { Layer, Project } from "../../shared/project.ts";
@@ -147,6 +147,19 @@ test("an animated WebP without alpha starts on its background colour, as Qt's re
   assert.equal(webpBackground(webp(0x12, [0x10, 0x20, 0x30, 0xff])), null, "with alpha it starts clear");
   assert.equal(webpBackground(webp(0x00, [0x10, 0x20, 0x30, 0xff])), null, "a still is not composited");
   assert.equal(webpBackground(new Uint8Array(8)), null);
+});
+
+test("a body's canvas starts at its silhouette and the pieces read nothing outside it", () => {
+  // found in review: a clear texel round every canvas left a layer that fills the plane with
+  // alpha 215 on the plane's outer pixels, where Qt has 255
+  const whole = rasterSize(100, 50, 0, 256, 128);
+  assert.deepEqual([whole.width, whole.height, whole.rect.x === 0, whole.rect.y === 0, whole.rect.width, whole.rect.height], [256, 128, true, true, 100, 50]);
+  const lined = rasterSize(100, 50, 3, 256, 128);
+  assert.deepEqual([lined.rect.x, lined.rect.y], [-3, -3]);
+  assert.ok(lined.rect.width >= 106 && lined.rect.height >= 56, "the line's reach is cut");
+  // so the outline's ring and a moved shadow find nothing past the edge, not its last texels
+  assert.match(PIECE, /inside\(source, /);
+  assert.match(PIECE, /inside\(mask, /);
 });
 
 // ---- pictures ----

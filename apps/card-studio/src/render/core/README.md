@@ -25,10 +25,11 @@ Qt lays it out; the size asked of `plane()` only sets the resolution. For each v
 first with its mirror copy just above:
 
 1. The body (LayerItem's `body` item) is drawn on a canvas covering the silhouette rect (the box,
-   plus half the line for stroked paths) at `texels()` of the box's on-screen size, with one clear
-   texel around it. It is redrawn only when its key changes: the picture and texel step for
-   vectors and pictures, the frame for animations, the exact box for text and paths (Qt lays those
-   out to the box), the morph's moment for morphs.
+   plus half the line for stroked paths) at `texels()` of the box's on-screen size, starting at
+   the silhouette's top left as Qt's ShaderEffectSource does; the pieces read nothing outside it.
+   It is redrawn only when its key changes: the picture and texel step for vectors and pictures,
+   the frame for animations, the exact box for text and paths (Qt lays those out to the box), the
+   morph's moment for morphs.
 2. The shadow (blurred once per body and blur amount, with blurMultiplier 1 and Qt's brightness 1
    and colorization), the outline (LayerItem's ring of copies, 8 to 24 per ring and up to three
    rings, composited in one shader loop) and the tone (the silhouette, or the fill's gradient
@@ -110,7 +111,8 @@ Known differences, all small in the numbers:
 
 - Edges: Qt draws a vector at twice its size and samples it once into a box-sized silhouette;
   here the twice-size texture is sampled through the pose with mipmaps. Edges move by a fraction
-  of a pixel, which is where every max error sits.
+  of a pixel, which is where every max error sits. Like Qt's, a turned layer's edge is not
+  smoothed, and a layer that fills the plane keeps its outer pixels whole.
 - Fonts: the web carries Geologica Regular, Medium and Bold and Martian Mono. This machine has no
   Geologica Regular, so Qt draws body text (400) and lighter weights in Medium; CJK fallbacks also
   differ (`paper`).

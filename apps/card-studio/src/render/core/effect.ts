@@ -126,10 +126,11 @@ export function drawAll(renderer: THREE.WebGLRenderer, meshes: THREE.Mesh[], out
 
 // ---- the blur ----
 
-// one level: four taps around each texel, the dither pattern of bluritems.vert. Outside the
-// texture is nothing, as outside the item is in Qt
+// Outside a texture is nothing, as outside an item is in Qt. It samples first, so a mipmapped
+// texture keeps its level of detail at the edge
 const INSIDE = `
-vec4 inside(sampler2D map, vec2 t) { return t == clamp(t, 0.0, 1.0) ? texture2D(map, t) : vec4(0.0); }`;
+vec4 inside(sampler2D map, vec2 t) { return texture2D(map, t) * float(t == clamp(t, 0.0, 1.0)); }`;
+// one level: four taps around each texel, the dither pattern of bluritems.vert
 const LEVEL = material(`
 uniform sampler2D source;
 uniform vec4 box;
@@ -219,12 +220,12 @@ uniform vec4 maskEdges;
 uniform int taps;          // 0 one piece; else that many copies at offsets, each over the last
 uniform vec2 offsets[72];
 uniform float opacity;
-varying vec2 vUv;
+varying vec2 vUv;${INSIDE}
 
 vec4 shade(vec2 uv) {
   vec4 color;
   if (gradient == 0) {
-    color = texture2D(source, sourceBox.xy + uv * sourceBox.zw);
+    color = inside(source, sourceBox.xy + uv * sourceBox.zw);
   } else {
     vec2 p = gradientBox.xy + uv * gradientBox.zw;
     float t = gradient == 1
@@ -238,7 +239,7 @@ vec4 shade(vec2 uv) {
   color.rgb = gray * colorization.rgb * colorization.a + color.rgb * (1.0 - colorization.a);
   color.rgb = mix(vec3(gray), color.rgb, 1.0 + saturation);
   if (maskMode == 1) {
-    float a = texture2D(mask, maskBox.xy + uv * maskBox.zw).a;
+    float a = inside(mask, maskBox.xy + uv * maskBox.zw).a;
     color *= smoothstep(maskEdges.x, maskEdges.y, a) * smoothstep(maskEdges.z, maskEdges.w, 1.0 - a);
   }
   // a framebuffer keeps 0..1 of what each copy writes

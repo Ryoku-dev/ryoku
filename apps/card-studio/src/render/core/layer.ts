@@ -50,13 +50,20 @@ const clamp01 = (v: number) => Math.max(0, Math.min(1, v));
 const grow = (r: Box, by: number): Box => ({ x: r.x - by, y: r.y - by, width: r.width + 2 * by, height: r.height + 2 * by });
 const MAX_SIDE = 4096;
 
-// A canvas over the box (and `pad` around it) at `tw` x `th` texels for the box, with one clear
-// texel around so the edge fades when the texture is drawn turned. Redrawn only on a new key.
+/** The canvas of a box (and `pad` around it) at `tw` x `th` texels for the box. It starts at the
+ *  silhouette's top left, as Qt's ShaderEffectSource does, so a layer that fills the plane keeps
+ *  its edge pixels whole; the pieces read nothing outside it (inside() in effect.ts). */
+export function rasterSize(w: number, h: number, pad: number, tw: number, th: number) {
+  const kx = tw / w, ky = th / h;
+  const width = Math.min(MAX_SIDE, Math.ceil((w + 2 * pad) * kx)), height = Math.min(MAX_SIDE, Math.ceil((h + 2 * pad) * ky));
+  return { width, height, kx, ky, rect: { x: -pad, y: -pad, width: width / kx, height: height / ky } };
+}
+
+// the box's canvas, redrawn only on a new key
 function raster(old: Raster | undefined, key: string, w: number, h: number, pad: number, tw: number, th: number,
   paint: (c: CanvasRenderingContext2D) => void): Raster {
   if (old?.key === key) return old;
-  const kx = tw / w, ky = th / h;
-  const cw = Math.min(MAX_SIDE, Math.ceil((w + 2 * pad) * kx) + 2), ch = Math.min(MAX_SIDE, Math.ceil((h + 2 * pad) * ky) + 2);
+  const { width: cw, height: ch, kx, ky, rect } = rasterSize(w, h, pad, tw, th);
   const canvas = old?.canvas ?? document.createElement("canvas");
   let texture = old?.texture;
   if (!texture || canvas.width !== cw || canvas.height !== ch) {
@@ -70,10 +77,10 @@ function raster(old: Raster | undefined, key: string, w: number, h: number, pad:
   const c = canvas.getContext("2d")!;
   c.setTransform(1, 0, 0, 1, 0, 0);
   c.clearRect(0, 0, cw, ch);
-  c.setTransform(kx, 0, 0, ky, 1 + pad * kx, 1 + pad * ky);
+  c.setTransform(kx, 0, 0, ky, pad * kx, pad * ky);
   paint(c);
   texture.needsUpdate = true;
-  return { key, canvas, texture, rect: { x: -pad - 1 / kx, y: -pad - 1 / ky, width: cw / kx, height: ch / ky } };
+  return { key, canvas, texture, rect };
 }
 
 /** The layer's body (LayerItem's `body` Item), or null when it draws nothing. */
