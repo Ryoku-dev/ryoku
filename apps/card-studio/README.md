@@ -13,7 +13,7 @@ Node 24 or newer, npm and Go. From `apps/card-studio`:
 npm ci
 node node_modules/electron/install.js   # only when npm skipped install scripts (an allow-scripts list)
 npm run check      # tsc for the renderer and for electron/
-npm test           # node --test: units, no display, no ryoku-hub needed (it is used when on PATH)
+npm test           # node --test: units, no display (run it isolated, R1 below)
 npm run build      # dist-electron/ (main, preload), dist/ (renderer), dist-native/lithic-desktop-json
 npm start          # the app, a real window
 npm run test:ui    # after a build: the real main process, headless, against the real ryoku-hub
@@ -23,12 +23,31 @@ node scripts/shot.mjs '#/harness/scene/_demo?t=1' out.png [--size 630x880] [--sw
 `shot.mjs` loads a route of the built app in a hidden window (`show: false`), waits for
 `window.__harnessReady` with nothing `aria-busy` or animating, captures the page and exits non-zero on
 `window.__harnessError` or after 30 s. `'#/'` shoots the shell. `--swiftshader` draws WebGL on the
-CPU on Chromium's headless platform, so it needs no display. It never joins the shell bus. Run shots and
-journeys that touch `ryoku-hub` with a temporary `HOME`, `XDG_CONFIG_HOME`, `XDG_DATA_HOME`,
-`XDG_STATE_HOME` and `XDG_CACHE_HOME`.
+CPU on Chromium's headless platform, so it needs no display. It never joins the shell bus.
+
+**Isolation (design.md R1).** Every Electron or `ryoku-hub` run, in a test, a journey, a shot or by hand,
+goes through `scripts/sandbox.mjs`: a private `XDG_RUNTIME_DIR` with no `ryoku-shell.sock` (a test window
+on the owner's bus would take their `studio open` clicks), a fresh Electron `--user-data-dir`, temporary
+`HOME` and XDG roots, the worktree's own `ryoku-hub` first on PATH, and mapped windows only inside its
+private headless weston. Until the sandbox is in a branch, run `shot.mjs` only with `--swiftshader`, a
+private `XDG_RUNTIME_DIR` and temporary XDG roots (set `RYOKU_SHELL_DIR` to the tree's `ryoku/shell` so
+studio:// finds the Hub's templates), and `npm test` with no `ryoku-hub` reachable. Nothing runs on the
+owner's session, hidden windows included.
+
+**QML references.** `notes/card-studio-electron/qmlref.sh <template|project.json> <plane|card> <seconds>
+<out.png>` in the owner's ryoku-dev tree renders through the Hub's QML (`ryoku-hub studio render`) in a
+private headless weston with temporary HOME and XDG roots. A plane name renders that plane alone; `card`
+is the whole card through CardShare, a signed share. A layerless scene template renders an empty
+background plane, so compare scenes as whole cards. QML references and any picture of a classic face
+carry this machine's identity (user name, hardware, serial): keep them local, never commit or upload
+them. Goldens in this repo are SwiftShader renders of synthetic fixtures at device pixel ratio 1.
 
 The UI font is Lithic's: Geologica for text and Martian Mono for code (`public/fonts`, the same files
 as `docs/lithic/library/go/fonts`, checked by `test/fonts.test.ts`).
+
+### Runtime and sandbox (WP0b-B)
+
+The integrator fills this from WP0b-B's report: `scripts/sandbox.mjs`, its flags and its test.
 
 ## Main process (`electron/`)
 
@@ -130,38 +149,130 @@ null) and `studio:project:changed {id, md5}`.
   below 0 keeps a section off the rail. `navigate(name)` from `src/shell/router.ts` switches;
   `toast(message, {error})` and `ask({title, body, actions})` come from `src/shell`.
 - **Primitives.** `src/ui` holds Ryoni's primitives (T3 Code, MIT). Add new ones as new files there.
-- **Store.** `src/store/index.ts` exports the window's one `store` and `useStore(select)`:
-  `commit(next | fn, key?)` (one undo step per key within 1 s), `gesture()` (`move` shows live values
-  through `live()` and `subscribeLive`, `end` commits one step), `undo`, `redo`, `select(ids)`,
-  `flush()` (true once on disk; call it before a switch, bake, check, wear, export, depth, cloud or an
-  assistant apply), `open(id)`, `outside(md5)`. Autosave runs 800 ms after a commit with the disk md5 as
-  the base. A conflict loads the disk, merges (`src/store/merge.ts`: objects by field, layers and effects
-  by id, local wins where both changed one thing, with a toast) and saves again. Undo keeps 200 steps.
 - **Project types.** `src/shared/project.ts` (from studio.go and studioscene.go). `src/shared/limits.ts`
   holds the schema the app was built for; the shell warns when the installed ryoku-hub differs.
-- **Render contracts.** `src/render/core/types.ts`. `src/render/scenes/<preset>/index.ts`
-  default-exports a `SceneModule` and `src/render/fx/<id>/index.ts` a `PassModule`; the registries find
-  them by folder. `_demo` is a gradient scene that proves the path.
-- **Harness.** `#/harness/<scene|fx|card>/<name>?t=<seconds>&w=&h=&night=1&yaw=&pitch=&project=`
-  renders once with one shared `THREE.WebGLRenderer` and sets `window.__harnessReady`, or
-  `__harnessError`, and `__harnessInfo` (`{webgl2, renderer}`).
+- **Hub JS (design.md R3).** The Hub's QML JavaScript is imported from this tree, never copied or
+  ported: `import * as Studio from "@hub/studio/editor/Studio.js"`. A Vite plugin and a Node loader hook
+  resolve `@hub/<path>` to `ryoku/hub/quickshell/<path>` and wrap the file (`.pragma` stripped, `.import`
+  turned into imports, top-level names exported, `Qt.vector3d` and `Qt.vector4d` shimmed); the types are
+  in `src/qmljs/*.d.ts`. Never edit a Hub file for the app's sake. A port of a QML file names the desktop
+  commit it was ported from in its header, after a diff against origin/unstable-dev.
+
+### Hub JS bridge (WP0b-D)
+
+The integrator fills this from WP0b-D's report: the import paths, `src/qmljs/`, `src/shared/studio/`.
+
+## Contracts
+
+The areas meet only through these; ask the integrator in your report to change one.
+
+| File | Holds | Built by |
+|---|---|---|
+| `src/render/core/types.ts` | `RenderContext`; `SceneState`, `SceneInstance`, `SceneModule`; `PassModule`; `PlaneRenderer`; `CardState`, `CardRenderer`, `CardModule`; `CardCanvasProps` | the integrator |
+| `src/shared/store.ts` | `ProjectStore`, `StoreConflict`, `FakeProjectStore`, `createFakeStore(project, id)` | WP6 (the real store) |
+| `src/render/scenes/view.ts` | `createSceneView(inputs)`: SceneView, whose `state()` is a `SceneState` | WP0b-C |
+| `src/shared/api/card.ts` | `CardProfile` and the card's typed calls | WP3 |
+
+**Rendering.** `createRenderContext()` (`src/render/core/context.ts`) makes the window's one WebGL2
+renderer on its first call and returns the same context after. Its pixel ratio is 1, so every size is in
+device pixels, and `autoClear` is off: clear what you draw into, and a pass draws over what its target
+holds. Textures are premultiplied; `blit(renderer, texture, out)` draws one over `out` (the canvas when
+null). `ctx.invalidate()` asks for one frame and `onFrame(draw)` runs `draw` on it, so nothing draws at
+rest: a view asks for the next frame only while it plays or its scene view animates
+(`view.needsFrames()`), and async loads call `invalidate()` when they land. `ctx.style`, `dark`,
+`reducedMotion` and `colors` (the Lithic roles `fg fg2 fg3 sel onSel jade jasper amber ground vein edge
+scrim`, as CSS colours) follow the look through `applyLook`; `assetUrl`, `libraryUrl` and `appUrl` name
+studio:// URLs as `electron/paths.mts` routes them. `src/render/scenes/<preset>/index.ts`
+default-exports a `SceneModule` and `src/render/fx/<id>/index.ts` a `PassModule`; the registries find
+them by folder. `_demo` is a gradient scene that proves the path; no card can pick it.
+
+**Stubs** the owning packages replace: `core/context.ts`, `core/planes.ts` (every plane null, `ready()`
+true) and `core/canvas.tsx` (WP2); `card/index.ts` (WP3): the plate in the palette's colour and, when
+the card shows a world (`worldShown(project)`: a sticker, a preset other than print, no face of its
+own), the preset's scene drawn at the host's `SceneState`; plane boxes are the whole card for background
+and frame, `{35, 112, 560, 390}` for art planes and `{502, 78, 104, 104}` for the emblem. `CardCanvas`
+fits the card (or the focus plane's box) or follows `view`, copies the shared renderer's picture onto its
+own canvas, sends the pointer to its SceneView and the tilt to the card when `interactive`, and runs no
+frame at rest. Its `className` sizes it.
+
+**Store.** Every area codes against `ProjectStore` (design.md R6, R19 to R23); the flows (WP7) and the
+AI chat panel (WP8) test against `createFakeStore(project, id)` until WP6 builds the real one on Go. The
+fake keeps a disk of designs by id and follows the contract's rules:
+
+- `change(key, edit)` is one undo step; changes with one key within 1000 ms coalesce. Undo keeps 200
+  steps and autosave runs 800 ms after the last change.
+- `begin(key)` and `commit()`: changes between them show at once and form one undo step; autosave and
+  `flush()` wait for the commit.
+- Saves compare and swap on the disk's md5, like `studio save --base`. `flush()` resolves once the disk
+  holds the revision it was called at; edits made during a save stay dirty. It rejects with the reason
+  while a conflict is open, the design is gone or its save fails; every action that reads the disk awaits
+  it (R22).
+- `outside(project)` is another writer. While clean, its bytes are adopted as one undo step; while dirty
+  they raise one conflict that follows the newest write and stops autosave. One landing during a save
+  waits for that save's answer, and the store's own bytes coming back are nothing new (R20).
+  `outside(null)` is "gone", clean or not (R21). `onOutside` hears both.
+- `resolve("theirs")` reloads theirs as one undo step (gone: closes the design); `"mine"` saves over
+  theirs; `"copy"` saves the draft as a new design and opens it, gone or not.
+- `setPreview(candidate)` shows an AI proposal; any change, gesture, outside edit or `open()` drops it,
+  and `applyPreview()` makes it one undo step, or returns false once it was dropped.
+- `failNextSave("error" | "conflict")` refuses the next save; `saves()` lists what reached the disk.
+
+`src/store/` is WP0's first store, which WP6 replaces. Its conflict handling merges outside edits field
+by field (`src/store/merge.ts`); design.md R20 supersedes that: nothing is merged.
+
+### SceneView (WP0b-C)
+
+The integrator fills this from WP0b-C's report: `createSceneView`'s inputs, the pointer and keys, and
+who feeds it the scene instance's `hitGround` and `branchAt`.
+
+## Harness
+
+`#/harness/<kind>/<name>?w=&h=&...` draws one piece through the window's renderer, whose canvas it
+shows at `w` x `h` (630 x 880) and device pixel ratio 1, then sets `window.__harnessReady`, or
+`__harnessError`, and `__harnessInfo` (`{webgl2, renderer}`). Each kind is a function the owning area
+exports, so nobody edits `src/dev/harness.tsx`:
+
+| Route | Function | Owner |
+|---|---|---|
+| `#/harness/card/<template>?t=&back=1&tilt=x,y&preset=` | `harnessCard`, `src/render/card/harness.ts` | WP3 |
+| `#/harness/plane/<template>/<plane>?t=` | `harnessPlane`, `src/render/core/harness.ts` | WP2 |
+| `#/harness/fx/<id>?<params>` | `harnessFx`, `src/render/fx/harness.ts` | WP9 |
+| `#/harness/scene/<preset>?t=&yaw=&pitch=&zoom=&night=1&wind=&amount=&tap=x,y` | `harnessScene`, `src/render/scenes/harness.ts` | the scene packages |
+
+`card` loads `studio://templates/<template>.json` (`loadTemplate` fills what Go's zero values give a
+template) and draws it with no profile at `t` seconds; `preset` swaps its scene, such as `_demo` before
+a preset is ported. `plane` draws one plane of a template alone. `fx` draws the pass over a grey checker
+with every query value but `w` and `h` as its params: numbers, `a,b,...` as number lists (vector2d,
+`rect`), anything else as text (colours); `_demo` is a premultiplied invert that shows `rect`, `opacity`
+and `blend`. `scene` draws the preset at the state SceneView gives those settings, `t` being the scene
+clock (0 to 6) and `tap` a point in 0..1 of the view with its ripple at full. `settle(draw, ready)` in
+`src/render/core/harness.ts` draws until every load has landed.
 
 ## Who owns what
 
-Each package works in its own worktree and branch, owns these paths and asks in its report for changes
-to anyone else's. Shared files (package.json and its lock, `electron/main.mts`, `electron/preload.cts`,
-`electron/ipc/index.mts`, `src/render/core/types.ts`, `src/shared/**`) belong to the skeleton.
+Each package works in its own worktree (`/var/tmp/card-studio-wt/<wp>`, branch `cs/<wp>`), edits only
+the paths it owns and asks for anything else in its report. Shared files belong to the integrator:
+package.json and its lock, `electron/main.mts`, `electron/preload.cts`, `electron/ipc/index.mts`,
+`src/render/core/types.ts`, `src/shared/**` (except files a brief names), `src/dev/harness.tsx` and this
+README. Notes about an area go in a `README.md` inside its own folder. The briefs are
+`notes/card-studio-electron/wave1.md` in the owner's ryoku-dev tree.
 
-| WP | Owner model | Owns | Delivers |
-|---|---|---|---|
-| 0 Skeleton | Claude | everything in section 2 not listed below, `docs/lithic/library/go/cmd/lithic-desktop-json` | builds, launches, theme, bus, protocol, runner, store, shell, sections registry, harness, shot script, test setup, stub area files |
-| 1 Integration | Codex | `ryoku/shell/**`, `ryoku/hub/backend/studio.go` save CAS and its test, `ryoku/hub/quickshell/studio/classic.qml`, `apps/card-studio/release/**`, `apps/card-studio/bin/**`, `.github/workflows/apps.yml`, `release/**`, desktop entry ownership, `docs/hub.md` launch text | decisions 7, 8, 10 (Go side), 14 |
-| 2 Renderer core | Claude | `src/render/core/**`, `src/render/motion/**`, `src/render/bake/**`, `electron/ipc/bake.mts`, `scripts/parity.mjs` | section 3 core, motion, bake (decision 13) |
-| 3 Card and effects | Codex | `src/render/card/**`, `src/render/fx/**` | card chrome, sticker, pin, effects, finishes, filters, moods, lens |
-| 4 Scenes A | Codex | `src/render/scenes/{dragon,tidepool,cloud,print}/**` | Moonfang (GPU and soft), Tide pool, cloud, print |
-| 5 Scenes B | Claude | `src/render/scenes/{pond,city,garden,aurora,cosmos,mesh}/**` | the World presets |
-| 6 Editor | Claude | `src/editor/**`, `src/sections/{design,resources}/**`, `electron/ipc/editor.mts` | section 4 editor, panels, clipboard, timeline, budget |
-| 7 Flows | Codex | `src/sections/{create,current,import,share,submit}/**`, `electron/ipc/flows.mts`, any new Go verb file | create, your card, import, designs dialog, wear, share, submit, publish |
-| 8 Assistant | Claude | `src/assistant/**`, `electron/ipc/assistant.mts`, `ryoku/hub/backend/studioguide/agent.md` | decision 11 |
+| WP | Owns |
+|---|---|
+| 0b-A Contracts | `src/render/core/types.ts`, `src/shared/store.ts`, `src/shared/api/card.ts`, the stubs in `src/render/core/` and `src/render/card/`, the harness routes, this README |
+| 0b-B Runtime | `scripts/sandbox.mjs` and the run-time fixes its brief names |
+| 0b-C SceneView | `src/render/scenes/view.ts`, `test/scene-view*` |
+| 0b-D Hub JS bridge | `vite.config.ts`, the package.json scripts, `src/qmljs/**`, `src/shared/studio/**`, `test/qmljs*`, `test/pose*` |
+| 2 Renderer core | `src/render/core/**` except `types.ts`, `scripts/parity.mjs` |
+| 3 Card | `src/render/card/**`, `src/shared/api/card.ts`, `electron/ipc/card.mts` |
+| 9 Effects | `src/render/fx/**` |
+| 4 Scenes A | `src/render/scenes/{dragon,tidepool,_poster}/**` |
+| 5 World rig | `src/render/scenes/{_world,mesh}/**` |
+| 5a Presets | `src/render/scenes/{pond,city,aurora}/**` |
+| 5b Presets | `src/render/scenes/{garden,cosmos,cloud}/**` |
+| 6 Editor | `src/editor/**`, `src/sections/{design,resources}/**`, `electron/ipc/editor.mts`, `src/store/**` |
+| 7 Flows | `src/sections/{create,current,import,share,submit}/**`, `electron/ipc/flows.mts`, `src/shared/api/flows.ts` |
+| 8 AI chat panel | `src/assistant/**`, `electron/ipc/assistant.mts` |
 
-("Section 2", "section 3" and "decision" refer to design.md.)
+Integration merges WP0b, WP2, WP9, WP3, WP4, WP6, the WP5 rig with its presets, WP7, WP8, then the rest,
+each followed by check, test, build, the parity script and private-weston shots (design.md R18).
