@@ -13,6 +13,9 @@ export function grant<T extends string | null>(path: T): T {
   return path;
 }
 
+/** Whether the person chose this path, for a caller that has its own words to refuse in. */
+export const isGranted = (value: unknown): boolean => typeof value === "string" && chosen.has(value);
+
 export function granted(value: unknown): string {
   if (typeof value === "string" && chosen.has(value)) return value;
   throw new HubError("Choose that file again.", "input");

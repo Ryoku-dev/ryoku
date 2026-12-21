@@ -95,9 +95,9 @@ function BadgeTab() {
     setFolder(chosen);
     await badge.check(chosen);
   };
-  const choosePackFolder = async () => {
-    const chosen = await badgeApi.folder().catch(() => null);
-    if (chosen) setOut(`${chosen}/${packName(checked?.design?.name)}`);
+  const choosePackFile = async () => {
+    const chosen = await badgeApi.savePack(packName(checked?.design?.name)).catch(() => null);
+    if (chosen) setOut(chosen);
   };
   // the card in main reads the badge and the worn design again once a wear changed
   const refreshCard = (job: Promise<boolean>) => job.then(done => done ? afterWear().then(() => undefined, () => undefined) : undefined);
@@ -155,7 +155,7 @@ function BadgeTab() {
       : tr("A worn design stays on this machine's card. It is never sent to friends or Ryoku's servers.")}</p>
     <Text label={tr("Design pack save path")} value={out} set={setOut} />
     <div className="sb-actions">
-      <Button variant="ghost" size="sm" onClick={() => void choosePackFolder()}>{tr("Choose save folder")}</Button>
+      <Button variant="ghost" size="sm" onClick={() => void choosePackFile()}>{tr("Choose")}</Button>
       <Button disabled={!idle || !ok || !out.startsWith("/")} onClick={() => void badge.pack(folder, out)}>{tr("Save design pack")}</Button>
     </div>
     <p className="sb-note">{tr("Saving a pack does not approve or publish it. Friends receive custom motion only through the online review and entitlement checks.")}</p>

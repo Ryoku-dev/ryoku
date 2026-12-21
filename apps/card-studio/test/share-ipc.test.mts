@@ -214,10 +214,15 @@ test("a design pack is a .zip in a folder the person chose or in Downloads", asy
   grant("/home/me/Designs/fox");
   const pack = (out: string) => call("studio:badge:job", { action: "pack", folder: "/home/me/Designs/fox", out });
   await fails(pack("/home/me/.bashrc"), "input");
-  await fails(pack("/home/me/Documents/fox.zip"), "input", /again/);
+  await fails(pack("/home/me/Documents/fox.zip"), "input", /Choose where to save/);
+  await fails(pack("/home/me/Documents/fox.zip"), "input", /Choose button/);
   await pack(`${dir}/Downloads/fox.zip`);
   grant("/home/me/Saved");
   await pack("/home/me/Saved/fox.zip");
+  // the save dialog grants the file itself, so a pack may go to the exact name the person chose
+  grant("/home/me/Elsewhere/mine.zip");
+  await pack("/home/me/Elsewhere/mine.zip");
+  await fails(pack("/home/me/Elsewhere/other.zip"), "input", /Choose where to save/);
   assert.ok((await calls()).includes("design pack /home/me/Designs/fox /home/me/Saved/fox.zip"));
 });
 

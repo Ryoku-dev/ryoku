@@ -35,6 +35,9 @@ export interface FetchedDesign { dir: string; design: DesignSpec }
 /** A folder the person chose, or null when they cancelled. */
 export const folder = () => call<string | null>("studio:badge:folder");
 
+/** The .zip the person named in a save dialog, or null when they cancelled. */
+export const savePack = (name: string) => call<string | null>("studio:badge:save", { name });
+
 /** Where a saved design pack starts. */
 export const downloads = () => call<string>("studio:badge:downloads");
 
