@@ -14,9 +14,12 @@ target="$HOME/.local/lib/ryoku-card-studio"
 lithic="$repo_root/docs/lithic/library/go"
 # any Hub file the app imports through @hub/
 hubjs="$repo_root/ryoku/hub/quickshell/lib/shared.js"
-mkdir -p "$work/tools" "$bindir" "$state_dir" "$(dirname "$project")" "$app/licenses" "$lithic" "$(dirname "$hubjs")"
+# the Lithic mark the card draws
+mark="$repo_root/docs/lithic/library/qml/Lithic/RyokuMark.qml"
+mkdir -p "$work/tools" "$bindir" "$state_dir" "$(dirname "$project")" "$app/licenses" "$lithic" "$(dirname "$hubjs")" "$(dirname "$mark")"
 printf 'keep me\n' >"$project"
 echo v1 >"$lithic/main.go"
+echo v1 >"$mark"
 echo v1 >"$hubjs"
 cp -a "$here"/../../apps/card-studio/{bin,release,.gitignore} "$app/"
 echo '{}' >"$app/package.json"
@@ -58,12 +61,12 @@ piece() { :; }
 # shellcheck disable=SC2329
 piece_end() { :; }
 
-# The deploy key: one tree holding the app, the Hub QML it imports and
-# the Lithic exporter it builds
+# The deploy key: one tree holding the app, the Hub QML it imports, the
+# Lithic exporter it builds and the Lithic mark it draws
 key() {
-  printf '040000 tree %s\tapp\n040000 tree %s\thub\n040000 tree %s\tlithic\n' \
+  printf '040000 tree %s\tapp\n040000 tree %s\thub\n040000 tree %s\tlithic\n100644 blob %s\tmark\n' \
     "$(git rev-parse HEAD:apps/card-studio)" "$(git rev-parse HEAD:ryoku/hub/quickshell)" \
-    "$(git rev-parse HEAD:docs/lithic/library/go)" | git mktree
+    "$(git rev-parse HEAD:docs/lithic/library/go)" "$(git rev-parse HEAD:docs/lithic/library/qml/Lithic/RyokuMark.qml)" | git mktree
 }
 
 cd "$repo_root"
@@ -155,6 +158,12 @@ deploy_card_studio
 # The bundle holds the Hub JavaScript it imports, so a Hub-only commit rebuilds it
 echo v2 >"$hubjs"
 git -c user.name=Test -c user.email=test@example.invalid commit -qam 'Hub only'
+builds=$(wc -l <"$HOME/npm.log")
+deploy_card_studio
+[[ $(readlink "$target/current") == "$(key)" && $(wc -l <"$HOME/npm.log") == $((builds + 2)) ]]
+# The card draws Lithic's mark from its QML, so a mark-only commit rebuilds it
+echo v2 >"$mark"
+git -c user.name=Test -c user.email=test@example.invalid commit -qam 'Mark only'
 builds=$(wc -l <"$HOME/npm.log")
 deploy_card_studio
 [[ $(readlink "$target/current") == "$(key)" && $(wc -l <"$HOME/npm.log") == $((builds + 2)) ]]

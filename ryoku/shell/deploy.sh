@@ -1140,19 +1140,20 @@ deploy_card_studio() {
 
   piece app-card-studio "Card Studio"
   # The build reads the app, the Hub QML JavaScript it imports through
-  # @hub/ and the Lithic exporter, unstaged and new files included. Hash
-  # them into one tree without changing the checkout's staging area or
-  # including ignored output.
+  # @hub/, the Lithic exporter and the Lithic mark the card draws, unstaged
+  # and new files included. Hash them into one tree without changing the
+  # checkout's staging area or including ignored output.
   card_studio_key() (
     index=$(mktemp -d) || exit 1
     trap 'rm -rf -- "$index"' EXIT
     export GIT_INDEX_FILE="$index/index"
     cd "$repo_root" && git read-tree HEAD &&
-      git add -A -- apps/card-studio ryoku/hub/quickshell docs/lithic/library/go &&
+      git add -A -- apps/card-studio ryoku/hub/quickshell docs/lithic/library/go docs/lithic/library/qml/Lithic/RyokuMark.qml &&
       studio=$(git write-tree --prefix=apps/card-studio/) &&
       hub=$(git write-tree --prefix=ryoku/hub/quickshell/) &&
       lithic=$(git write-tree --prefix=docs/lithic/library/go/) &&
-      printf '040000 tree %s\tapp\n040000 tree %s\thub\n040000 tree %s\tlithic\n' "$studio" "$hub" "$lithic" | git mktree
+      mark=$(git rev-parse :docs/lithic/library/qml/Lithic/RyokuMark.qml) &&
+      printf '040000 tree %s\tapp\n040000 tree %s\thub\n040000 tree %s\tlithic\n100644 blob %s\tmark\n' "$studio" "$hub" "$lithic" "$mark" | git mktree
   ) 2>/dev/null
   tree=$(card_studio_key) || tree=
   if [[ -n $tree && -f $stamp && $(<"$stamp") == "$tree" && -x $target/current/electron/electron && -x $launcher ]]; then
