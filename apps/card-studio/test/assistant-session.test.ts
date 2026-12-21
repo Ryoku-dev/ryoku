@@ -241,20 +241,16 @@ test("error codes read in the Studio's words; without a code, Ryoni's text", asy
     fake.line(sent.turn, JSON.stringify(frame));
     assert.equal(session.error, error);
   }
-  // a Claude Code row picked while Ryoni took it, then a Ryoni that no longer lists it
-  const { session, fake } = await open();
+  // a runtime Ryoni stops taking leaves the list at the next refresh, so it is never sent
+  const answers: Record<string, unknown> = { harnesses: STATUS };
+  const { session, fake } = await open(answers);
   session.choose("claude/anthropic/opus");
-  STATUS.oniHelper.harnesses.pop();
-  STATUS.oniHelper.harnesses.pop();
-  try {
-    await session.refresh();
-    session.models.push({ harness: "claude", provider: "anthropic", model: "opus", key: "claude/anthropic/opus", label: "opus", preferred: false });
-    const sent = await ask(session, fake, "Hi");
-    fake.line(sent.turn, '{"error":"x","code":"unavailable"}');
-    assert.equal(session.error, "Update Ryoni to use this model.");
-  } finally {
-    STATUS.oniHelper.harnesses.push("claude", "codex");
-  }
+  answers.harnesses = { ...STATUS, oniHelper: { harnesses: ["ryoni", "pi", "omp"], tools: ["card-studio"] } };
+  await session.refresh();
+  assert.equal(session.model, undefined);
+  assert.equal(session.error, "Your model is unavailable. Choose another to start a new conversation.");
+  assert.equal(session.send("Hi"), false);
+  assert.equal(fake.calls.send.length, 0);
 });
 
 test("a design or model switch cancels the reply and starts a new conversation", async () => {

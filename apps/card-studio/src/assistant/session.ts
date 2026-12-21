@@ -31,14 +31,13 @@ export interface Proposal {
 }
 interface Status {
   harnesses?: Harness[]; defaultHarness?: string;
-  oniHelper?: { harnesses?: unknown; tools?: unknown };
+  oniHelper?: { tools?: unknown };
 }
-interface Sent { id: string; revision: number; selected: readonly string[]; scope: Scope; harness: string; tools: boolean }
+interface Sent { id: string; revision: number; selected: readonly string[]; scope: Scope; tools: boolean }
 
 const PROMPT = 4000;
 const REPLY = 65536;
 const LAYER = /^[A-Za-z0-9_-]{1,64}$/;
-const OLDER_RYONI = ["ryoni", "pi", "omp"];
 const same = (a: readonly string[], b: readonly string[]) => a.length === b.length && a.every((id, i) => id === b[i]);
 
 // One quiet line for each Card Studio tool Ryoni ran (the names of studio mcp --private)
@@ -54,10 +53,10 @@ export function stepText(name: string): string {
 }
 
 // The Studio's own words for Ryoni's error codes; Ryoni's text names its own settings
-function codeText(code: unknown, unlisted: boolean): string | null {
+function codeText(code: unknown): string | null {
   switch (code) {
     case "invalid": return tr("Ryoni could not read this request. Try a shorter request.");
-    case "unavailable": return unlisted ? tr("Update Ryoni to use this model.") : tr("Your model is unavailable. Choose another to start a new conversation.");
+    case "unavailable": return tr("Your model is unavailable. Choose another to start a new conversation.");
     case "failed": return tr("Ryoni could not finish this reply. Check your connection and model.");
     case "credit": return tr("The API credit balance is too low. Add credit or choose another model.");
     case "signin": return tr("Sign in to the model provider again, or choose another model.");
@@ -94,7 +93,7 @@ export class Session {
   private complete = false;
   private running: number | null = null; // the turn whose engine has not exited yet
   private sent: Sent | null = null;
-  private helper = { harnesses: OLDER_RYONI, tools: [] as string[] };
+  private offered: unknown[] = []; // the tools Ryoni's oni-helper takes (R38)
   private projectId: string | null;
   private listeners = new Set<() => void>();
   private shown = 0; // panels on screen
@@ -122,6 +121,7 @@ export class Session {
   get model(): Choice | undefined { return this.models.find(m => m.key === this.modelKey); }
   get busy(): boolean { return this.state !== ""; }
   get answer(): string { return this.stream.split("```")[0].trim(); }
+  private get tools(): boolean { return this.offered.includes("card-studio"); }
   // why Card and Selection cannot change the design now; Ask still can talk about it
   get blocked(): string {
     const { readOnly, conflict } = this.store;
@@ -173,11 +173,8 @@ export class Session {
         omp = (data?.ompModelPicker?.rows || []).filter(m => providers.includes(m.provider!));
       }
     }
-    const helper = status?.oniHelper;
-    this.helper = {
-      harnesses: Array.isArray(helper?.harnesses) ? helper.harnesses : OLDER_RYONI,
-      tools: Array.isArray(helper?.tools) ? helper.tools : [],
-    };
+    const offered = status?.oniHelper?.tools;
+    this.offered = Array.isArray(offered) ? offered : [];
     this.loading = false;
     this.loaded = true;
     this.models = Tools.choices(status || {}, omp);
@@ -279,9 +276,9 @@ export class Session {
       .concat(this.history.slice(-12).map(m => ({ role: m.role, content: m.text })), [{ role: "user", content: text }]);
     this.history = this.history.slice(-59).concat([{ role: "user", text }]);
     // Ryoni's tools read the design from the disk, so the disk holds this revision first (R22)
-    const tools = this.helper.tools.includes("card-studio")
+    const tools = this.tools
       ? { kind: "card-studio", project: store.id!, scope, selected: selected.filter(id => LAYER.test(id)).slice(0, 64) } : undefined;
-    this.sent = { id: store.id!, revision: store.revision, selected, scope, harness: model.harness, tools: !!tools };
+    this.sent = { id: store.id!, revision: store.revision, selected, scope, tools: !!tools };
     this.stream = "";
     this.steps = [];
     this.error = "";
@@ -311,7 +308,7 @@ export class Session {
       if (value && typeof value === "object" && !Array.isArray(value)) frame = value;
     } catch { /* unreadable */ }
     if (!frame || frame.error || this.complete) {
-      const coded = frame?.error ? codeText(frame.code, !this.helper.harnesses.includes(this.sent!.harness)) : null;
+      const coded = frame?.error ? codeText(frame.code) : null;
       return this.fail(coded ?? (frame?.error ? String(frame.error).slice(0, 400) : tr("Ryoni returned an unreadable reply. Update Ryoni and try again.")));
     }
     if (frame.done === true) this.complete = true;
