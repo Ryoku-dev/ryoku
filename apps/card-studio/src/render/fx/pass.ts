@@ -1,13 +1,13 @@
 // One Qt ShaderEffect as a WebGL2 pass (PassModule in core/types.ts). The fragment shader is a hand
 // port of the Hub's .frag that keeps its uniform names, so a param reaches the uniform of its name:
 // a CSS colour premultiplied (Qt premultiplies a color it hands a shader), [x, y] and [x, y, z, w] as
-// vectors, a texture as a sampler. Unset uniforms are zero, as an unset QML property is.
+// vectors, a texture as a sampler. Unset uniforms are zero, as an unset QML property is; a value of
+// another shape fails the draw, where a zero would quietly drop a tilt or a colour from the card.
 import * as THREE from "three";
 import type { PassModule } from "../core/types.ts";
 
 interface Options {
-  input?: string;                                             // the sampler `input` binds (default source)
-  sized?(width: number, height: number): Record<string, unknown>; // the item's own size bindings, from rect
+  input?: string; // the sampler `input` binds (default source)
 }
 
 // qt_TexCoord0 runs from the item's top left, as Qt's default vertex shader gives it
@@ -33,12 +33,13 @@ const quad = new THREE.BufferGeometry()
 const camera = new THREE.Camera();
 const pixels = new THREE.Vector2();
 
-// Any CSS colour the page can paint, read back once from a 1 x 1 canvas
+// Any CSS colour the page can paint, read back once from a 1 x 1 canvas; null for anything else
 let probe: OffscreenCanvasRenderingContext2D | null = null;
 const colours = new Map<string, number[]>();
-function premultiplied(css: string): number[] {
+function premultiplied(css: string): number[] | null {
   let rgba = colours.get(css);
   if (!rgba) {
+    if (!CSS.supports("color", css)) return null;
     probe ??= new OffscreenCanvas(1, 1).getContext("2d", { willReadFrequently: true })!;
     probe.clearRect(0, 0, 1, 1);
     probe.fillStyle = "#0000";
@@ -55,16 +56,27 @@ function zero(type: string): unknown {
   return type === "vec2" ? new THREE.Vector2() : type === "vec4" ? new THREE.Vector4() : type === "sampler2D" ? null : 0;
 }
 
-function assign(uniform: THREE.IUniform, type: string, value: unknown): void {
-  if (type === "sampler2D") uniform.value = value instanceof THREE.Texture ? value : null;
-  else if (type === "float") uniform.value = Number(value) || 0;
-  else {
-    const numbers = typeof value === "string" ? premultiplied(value) : Array.isArray(value) ? value.map(Number) : [];
-    (uniform.value as THREE.Vector2 | THREE.Vector4).fromArray([0, 0, 0, 0].map((_, i) => numbers[i] || 0));
+const SHAPES: Record<string, string> = { float: "a number", vec2: "[x, y]", vec4: "[x, y, z, w] or a CSS colour", sampler2D: "a texture" };
+
+// undefined and null are unset: zero
+function assign(id: string, name: string, uniform: THREE.IUniform, type: string, value: unknown): void {
+  const wrong = () => new Error(`${id}: ${name} must be ${SHAPES[type]}`);
+  if (type === "sampler2D") {
+    if (value != null && !(value instanceof THREE.Texture)) throw wrong();
+    uniform.value = value ?? null;
+  } else if (type === "float") {
+    if (value != null && !Number.isFinite(value)) throw wrong();
+    uniform.value = value ?? 0;
+  } else {
+    const numbers = value == null ? [0, 0, 0, 0]
+      : typeof value === "string" ? (type === "vec4" ? premultiplied(value) : null)
+      : Array.isArray(value) && value.length === (type === "vec2" ? 2 : 4) && value.every(Number.isFinite) ? value : null;
+    if (!numbers) throw wrong();
+    (uniform.value as THREE.Vector2 | THREE.Vector4).fromArray(numbers);
   }
 }
 
-export function shaderPass(id: string, fragment: string, { input = "source", sized }: Options = {}): PassModule {
+export function shaderPass(id: string, fragment: string, { input = "source" }: Options = {}): PassModule {
   const declared = [...fragment.matchAll(/^uniform\s+(\w+)\s+(\w+)\s*;/gm)].map(([, type, name]) => [name, type] as const);
   return {
     id,
@@ -73,17 +85,18 @@ export function shaderPass(id: string, fragment: string, { input = "source", siz
       for (const [name, type] of declared) uniforms[name] = { value: zero(type) };
       const material = new THREE.RawShaderMaterial({
         name: id, glslVersion: THREE.GLSL3, vertexShader: VERTEX, fragmentShader: fragment, uniforms,
-        // the output is premultiplied, as a ShaderEffect's is
+        // the output is premultiplied, as a ShaderEffect's is, and a mirrored rect still draws:
+        // a ShaderEffect culls nothing unless told to
         blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor,
-        depthTest: false, depthWrite: false,
+        side: THREE.DoubleSide, depthTest: false, depthWrite: false,
       });
       const scene = new THREE.Scene().add(new THREE.Mesh(quad, material));
       return {
         render(texture, params, out) {
           const { width, height } = out ?? ctx.renderer.getDrawingBufferSize(pixels);
           const [x, y, w, h] = (params.rect as number[] | undefined) ?? [0, 0, width, height];
-          const values: Record<string, unknown> = { ...sized?.(w, h), ...params, qt_Opacity: params.opacity ?? 1, [input]: texture };
-          for (const [name, type] of declared) assign(uniforms[name], type, values[name]);
+          const values: Record<string, unknown> = { ...params, qt_Opacity: params.opacity ?? 1, [input]: texture };
+          for (const [name, type] of declared) assign(id, name, uniforms[name], type, values[name]);
           uniforms.qt_Rect.value.set(x, y, w, h);
           uniforms.qt_Target.value.set(width, height);
           material.blending = params.blend === "replace" ? THREE.NoBlending : THREE.CustomBlending;

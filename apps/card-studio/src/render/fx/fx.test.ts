@@ -1,16 +1,28 @@
-// The ports against the Hub's shaders and the harness's cells.
+// The ports against the Hub's shaders, the params a pass takes and the harness's cells.
 // A Hub shader that changes fails here until someone ports it again. Run:
 //   node --import ./src/qmljs/hook.mjs --test src/render/fx/fx.test.ts
 import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
 import { readdirSync, readFileSync } from "node:fs";
+import { registerHooks } from "node:module";
 import { test } from "node:test";
+import * as THREE from "three";
+import type { PassModule, RenderContext } from "../core/types.ts";
 import { cells } from "./fixtures.ts";
 
 const fx = new URL("./", import.meta.url);
 const shaders = new URL("../../../../../ryoku/hub/quickshell/shaders/", import.meta.url);
 const ids = readdirSync(fx, { withFileTypes: true }).filter(entry => entry.isDirectory() && entry.name !== "parity").map(entry => entry.name);
 const port = (id: string) => readFileSync(new URL(`${id}/${id}.frag`, fx), "utf8");
+
+// the passes as the app has them, their shaders read from disk where Vite's ?raw would bring them
+registerHooks({
+  load: (url, context, nextLoad) => url.endsWith(".frag?raw")
+    ? { format: "module", source: `export default ${JSON.stringify(readFileSync(new URL(url), "utf8"))};`, shortCircuit: true }
+    : nextLoad(url, context),
+});
+const passes: Record<string, PassModule> = {};
+for (const id of ids) passes[id] = (await import(`./${id}/index.ts`)).default;
 
 // the Hub's shader as its port must read: no #version or layout(), the block as plain uniforms
 const wanted = (qt: string) => qt.replace("#version 440\n", "").replace(/layout\([^)]*\)\s*/g, "")
@@ -39,6 +51,49 @@ test("every port is its Hub shader but for the uniforms, tex() and sq(), and nam
     const hash = createHash("sha256").update(qt).digest("hex").slice(0, 12);
     assert.ok(port(id).includes(`shaders/${id}.frag (sha256 ${hash})`), `${id}.frag changed in the Hub: port it again`);
   }
+});
+
+// a renderer that keeps the material of a draw instead of drawing
+function draw(id: string, params: Record<string, unknown>): THREE.RawShaderMaterial {
+  let drawn: THREE.RawShaderMaterial | null = null;
+  const renderer = {
+    getDrawingBufferSize: (size: THREE.Vector2) => size.set(1260, 1760),
+    setRenderTarget() {},
+    render(scene: THREE.Scene) { drawn = (scene.children[0] as THREE.Mesh).material as THREE.RawShaderMaterial; },
+  };
+  passes[id].create({ renderer } as unknown as RenderContext).render(null, params, null);
+  return drawn!;
+}
+
+// a size binding is the item's own, in its units, which differ from rect's pixels at any scale but 1
+test("an unset uniform is zero, as an unbound property is, and no size comes from rect", () => {
+  for (const id of ids) {
+    for (const [name, { value }] of Object.entries(draw(id, { rect: [0, 0, 1260, 1760] }).uniforms)) {
+      if (name === "qt_Rect" || name === "qt_Target") continue;
+      const numbers: number[] = value === null ? [] : typeof value === "number" ? [value] : value.toArray();
+      assert.ok(numbers.every(n => n === (name === "qt_Opacity" ? 1 : 0)), `${id} ${name} is ${numbers}`);
+    }
+  }
+});
+
+test("params reach their uniforms, and the reserved keys and a mirrored rect draw as in Qt", () => {
+  const { uniforms, blending, side } = draw("foil", { rect: [630, 0, -630, 880], shift: [1, -0.5], strength: 0.5, opacity: 0.25, blend: "replace" });
+  assert.deepEqual(uniforms.shift.value.toArray(), [1, -0.5]);
+  assert.equal(uniforms.strength.value, 0.5);
+  assert.equal(uniforms.qt_Opacity.value, 0.25);
+  assert.deepEqual(uniforms.qt_Rect.value.toArray(), [630, 0, -630, 880]);
+  assert.deepEqual(uniforms.qt_Target.value.toArray(), [1260, 1760]);
+  assert.equal(blending, THREE.NoBlending);
+  assert.equal(side, THREE.DoubleSide);
+  assert.equal(draw("foil", {}).blending, THREE.CustomBlending);
+});
+
+test("a param of the wrong shape fails the draw instead of drawing zero", () => {
+  const wrong: [string, string, unknown][] = [
+    ["foil", "shift", { x: 1, y: 0.5 }], ["foil", "shift", new THREE.Vector2(1, 0.5)], ["foil", "shift", [1]], ["foil", "shift", "abc"],
+    ["foil", "strength", "0.5"], ["foil", "strength", NaN], ["foil", "c1", [1, 0, 0]], ["design-atmosphere", "emission", "figure"],
+  ];
+  for (const [id, name, value] of wrong) assert.throws(() => draw(id, { [name]: value }), { message: new RegExp(`^${id}: ${name} must be`) }, `${id} ${name}`);
 });
 
 test("a value with choices draws a cell per choice, and t moves sweep as a looped card", () => {

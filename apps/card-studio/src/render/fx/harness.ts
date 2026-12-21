@@ -48,7 +48,9 @@ export async function harnessFx(ctx: RenderContext, name: string, query: URLSear
   const instance = pass.create(ctx);
   for (const { rect, params } of cells(name, query, width, height)) {
     for (const [key, value] of Object.entries(params)) if (typeof value === "string" && Object.hasOwn(fixtures, value)) params[key] = picture(value);
-    instance.render(params.input instanceof THREE.Texture ? params.input : picture("checker"), { ...params, rect }, target);
+    const input = params.input ?? picture("checker");
+    if (!(input instanceof THREE.Texture)) throw new Error(`There is no picture ${input}.`);
+    instance.render(input, { ...params, rect }, target);
   }
   if (target) blit(ctx.renderer, target.texture);
   if (failed) throw new Error(failed);
