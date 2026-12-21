@@ -535,6 +535,50 @@ func TestProfileValidationAcceptsEditorRanges(t *testing.T) {
 	}
 }
 
+// profile picture keeps a moving hero as hero.webp or a video, and the card names it in
+// hero.source. Editing anything else must still work while such a picture is stored.
+func TestProfileSetKeepsMovingHero(t *testing.T) {
+	studioCLIHome(t)
+	for _, source := range []string{"hero.webp", "hero.mp4", "hero.mkv", "hero.png"} {
+		raw := []byte(`{"hero":{"kind":"custom","source":"` + source + `"}}`)
+		if err := os.MkdirAll(profileDir(), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(profileConfigPath(), raw, 0o644); err != nil {
+			t.Fatal(err)
+		}
+		if err := profileSet([]string{"hero.zoom=2", "text.name=Mira"}); err != nil {
+			t.Fatalf("%s: %v", source, err)
+		}
+	}
+	if err := os.WriteFile(profileConfigPath(), []byte(`{"hero":{"kind":"custom","source":"../../hero.png"}}`), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if err := profileSet([]string{"hero.zoom=2"}); err == nil {
+		t.Fatal("a path in hero.source was accepted")
+	}
+}
+
+func TestProfileResetWritesStock(t *testing.T) {
+	studioCLIHome(t)
+	if err := profileSet([]string{"homeView=card", "text.name=Mira", "hero.zoom=3"}); err != nil {
+		t.Fatal(err)
+	}
+	if err := profileReset(); err != nil {
+		t.Fatal(err)
+	}
+	raw, err := os.ReadFile(profileConfigPath())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if strings.TrimRight(string(raw), "\n") != "{}" {
+		t.Fatalf("reset wrote %s", raw)
+	}
+	if v, err := profileGet(""); err != nil || len(v.(map[string]any)) != 0 {
+		t.Fatalf("get after reset = %v, %v", v, err)
+	}
+}
+
 func FuzzProfileValidation(f *testing.F) {
 	for _, seed := range []string{`{}`, sampleProfile, `{"hero":{"kind":"gallery","source":"../../x.png"}}`, `{"text":{"name":"<img src=x>"}}`} {
 		f.Add([]byte(seed))

@@ -96,6 +96,13 @@ func profileSet(pairs []string) error {
 	return profileWrite(doc)
 }
 
+// profileReset returns the card to Ryoku's own choices. The card's settings are the whole
+// document, so the stock profile is an empty one, the same the classic editor's Back to stock
+// wrote. The picture files stay: undo restores the words and framing, never bytes.
+func profileReset() error {
+	return profileWrite(map[string]any{})
+}
+
 // profileUnset goes back to Ryoku's own choice for a setting
 func profileUnset(path string) error {
 	doc, err := profileRead()

@@ -251,7 +251,10 @@ func validateProfileHero(raw json.RawMessage) error {
 		case "source":
 			var source string
 			err = json.Unmarshal(value, &source)
-			if err == nil && (bytes.Equal(bytes.TrimSpace(value), []byte("null")) || len(source) > 128 || source != "" && !profilePictureName.MatchString(source)) {
+			// profile picture keeps a moving hero as hero.webp or a video, and the card keeps
+			// naming it; an unrelated edit must not fail because the picture moves.
+			if err == nil && (bytes.Equal(bytes.TrimSpace(value), []byte("null")) || len(source) > 128 ||
+				source != "" && !profilePictureName.MatchString(source) && !profileMovingName.MatchString(source)) {
 				err = fmt.Errorf("hero source must be a bare image filename")
 			}
 		case "style":
@@ -479,7 +482,7 @@ func importProfile(srcPath string) error {
 
 func runProfile(args []string) error {
 	if len(args) == 0 {
-		return fmt.Errorf("profile needs get|set|unset|export|import|card|code|picture|cutout|wallpaper")
+		return fmt.Errorf("profile needs get|set|unset|reset|export|import|card|code|picture|cutout|wallpaper")
 	}
 	switch args[0] {
 	case "get":
@@ -498,6 +501,11 @@ func runProfile(args []string) error {
 			return fmt.Errorf("profile unset needs a path, as in hero.zoom")
 		}
 		return profileUnset(args[1])
+	case "reset":
+		if len(args) != 1 {
+			return fmt.Errorf("profile reset takes no arguments")
+		}
+		return profileReset()
 	case "export":
 		if len(args) < 2 {
 			return fmt.Errorf("profile export needs a path")
