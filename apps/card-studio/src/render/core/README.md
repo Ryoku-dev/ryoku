@@ -143,7 +143,7 @@ Known differences, all small in the numbers:
 `node --import ./src/qmljs/hook.mjs --test src/render/core/*.test.ts` in `apps/card-studio`: the
 arithmetic that needs no GPU, the scheduler and the clock, the loads a plane holds (with a fake
 fetch, ImageDecoder and canvas), a card view's fit, and the defects found while porting and in
-review. `npm test` does not run them until its glob takes `src/**/*.test.ts`.
+review. `npm test` runs them with the rest.
 
 `node scripts/parity.mjs --goldens` (after `npm run build`) draws `_kinds` and `_styles` at t 0 and
 1.25, 315 x 440, on SwiftShader at device pixel ratio 1, and compares them with the PNGs in
