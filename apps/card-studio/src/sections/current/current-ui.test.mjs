@@ -1,0 +1,179 @@
+// Your card in the real app, in a sandbox (scripts/sandbox.mjs): npm run build first, then test:ui.
+// A synthetic profile in the box's own roots; the journeys are the ones in WP10a's proof: pick a
+// gallery picture and take it back, tune a picture and undo, a word Go refuses, the layout, and
+// wearing and taking off a design. Pictures go to CARD_STUDIO_SHOTS when it is set.
+import assert from "node:assert/strict";
+import { mkdir, readFile, writeFile } from "node:fs/promises";
+import { join } from "node:path";
+import { test } from "node:test";
+import { setTimeout as sleep } from "node:timers/promises";
+import { deflateSync } from "node:zlib";
+import electron from "electron";
+import { sandbox } from "../../../scripts/sandbox.mjs";
+
+const app = join(import.meta.dirname, "..", "..", "..");
+
+async function until(read, what, ms = 20_000) {
+  const end = Date.now() + ms;
+  for (;;) {
+    const value = await read();
+    if (value) return value;
+    if (Date.now() > end) throw new Error(`timed out waiting for ${what}`);
+    await sleep(100);
+  }
+}
+
+async function page(port) {
+  const found = await until(async () => {
+    const list = await (await fetch(`http://127.0.0.1:${port}/json/list`)).json();
+    return list.find(item => item.type === "page" && item.url.startsWith("studio://app/"));
+  }, "the window");
+  const socket = new WebSocket(found.webSocketDebuggerUrl);
+  await new Promise((done, fail) => { socket.onopen = done; socket.onerror = fail; });
+  const waiting = new Map();
+  let next = 0;
+  socket.onmessage = event => {
+    const message = JSON.parse(event.data);
+    waiting.get(message.id)?.(message);
+    waiting.delete(message.id);
+  };
+  const send = (method, params = {}) => new Promise(done => {
+    const id = ++next;
+    waiting.set(id, done);
+    socket.send(JSON.stringify({ id, method, params }));
+  });
+  return {
+    send,
+    evaluate: async expression => (await send("Runtime.evaluate", { expression, returnByValue: true, awaitPromise: true })).result?.result?.value,
+    shot: async file => {
+      const { result } = await send("Page.captureScreenshot", { format: "png" });
+      await writeFile(file, Buffer.from(result.data, "base64"));
+    },
+    close: () => socket.close(),
+  };
+}
+
+// a plain 96 x 96 PNG: the synthetic picture, with nothing of this machine in it
+function png() {
+  const [w, h] = [96, 96];
+  const raw = Buffer.alloc((w * 3 + 1) * h);
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) raw.set([x * 2, y * 2, 160], y * (w * 3 + 1) + 1 + x * 3);
+  const crc = buf => {
+    let c, out = ~0;
+    for (const byte of buf) { c = (out ^ byte) & 255; for (let k = 0; k < 8; k++) c = c & 1 ? 0xedb88320 ^ c >>> 1 : c >>> 1; out = c ^ out >>> 8; }
+    return ~out >>> 0;
+  };
+  const chunk = (type, data) => {
+    const body = Buffer.concat([Buffer.from(type), data]);
+    const head = Buffer.alloc(4), tail = Buffer.alloc(4);
+    head.writeUInt32BE(data.length);
+    tail.writeUInt32BE(crc(body));
+    return Buffer.concat([head, body, tail]);
+  };
+  const ihdr = Buffer.alloc(13);
+  ihdr.writeUInt32BE(w, 0); ihdr.writeUInt32BE(h, 4); ihdr[8] = 8; ihdr[9] = 2;
+  return Buffer.concat([Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]), chunk("IHDR", ihdr), chunk("IDAT", deflateSync(raw)), chunk("IEND", Buffer.alloc(0))]);
+}
+
+test("Your card: pick, tune and undo, refuse a word, switch layout, wear and take off", { timeout: 300_000 }, async t => {
+  const box = await sandbox();
+  t.after(() => box.close());
+  const hub = async (...args) => {
+    const { code, stdout, stderr } = await box.run("ryoku-hub", args);
+    if (code !== 0) throw new Error(`ryoku-hub ${args.join(" ")}: ${stderr}`);
+    return stdout ? JSON.parse(stdout) : null;
+  };
+  const config = join(box.env.XDG_CONFIG_HOME, "ryoku");
+  await mkdir(config, { recursive: true });
+  await writeFile(join(config, "shell.json"), JSON.stringify({ theme: { design: process.env.CARD_STUDIO_STYLE || "lithic" } }));
+  const profile = async () => JSON.parse(await readFile(join(config, "profile.json"), "utf8").catch(() => "{}"));
+  const picture = join(box.root, "synthetic.png");
+  await writeFile(picture, png());
+  const id = (await hub("studio", "create", "--name", "Harbour lights")).id;
+
+  const child = box.spawn(electron, ["--ozone-override-screen-size=960,640", "--remote-debugging-port=0", app, "--section", "current"],
+    { stdio: ["ignore", "pipe", "pipe"] });
+  let stderr = "";
+  child.stderr.on("data", chunk => { stderr += chunk; });
+  const port = await until(() => /DevTools listening on ws:\/\/127\.0\.0\.1:(\d+)\//.exec(stderr)?.[1], "DevTools");
+  const view = await page(port);
+  t.after(() => { view.close(); child.kill("SIGTERM"); });
+  await view.send("Emulation.setDeviceMetricsOverride", { width: 960, height: 540, deviceScaleFactor: 1, mobile: false });
+  const shots = process.env.CARD_STUDIO_SHOTS;
+  const style = process.env.CARD_STUDIO_STYLE || "lithic";
+  const shot = async name => { if (shots) await view.shot(join(shots, `wp10a-${name}-${style}.png`)); };
+  const click = (selector, text) => view.evaluate(`(() => {
+    const hit = [...document.querySelectorAll(${JSON.stringify(selector)})].find(el => !${JSON.stringify(text)} || (el.getAttribute("aria-label") ?? el.innerText).trim() === ${JSON.stringify(text)});
+    hit?.click();
+    return !!hit && !hit.disabled;
+  })()`);
+  const tab = name => until(() => click('[role="tab"]', name), `the ${name} tab`);
+  const hero = async () => (await profile()).hero ?? {};
+
+  await until(() => view.evaluate("!!document.querySelector('.current .card-stage canvas')"), "the card");
+  await until(() => view.evaluate("!!window.__harnessReady || true"), "ready");
+  await shot("card");
+
+  // a gallery picture, then undo and redo it, all through Go
+  await tab("Picture");
+  await until(() => click(".tile", "moon"), "the moon tile");
+  await until(async () => (await hero()).source === "moon.png", "the moon in profile.json");
+  await shot("picture");
+  assert.equal(await click('button[aria-label="Undo"]'), true);
+  await until(async () => (await hero()).source !== "moon.png", "the undo");
+  assert.equal(await click('button[aria-label="Redo"]'), true);
+  await until(async () => (await hero()).source === "moon.png", "the redo");
+
+  // your own picture: Go keeps it, then a slider moves and one undo puts it back
+  const kept = await hub("profile", "picture", picture);
+  assert.match(kept.source, /^hero\.[a-z0-9]+$/);
+  await hub("profile", "set", `hero=${JSON.stringify({ kind: "custom", source: kept.source, style: "photo", zoom: 1, focalX: 0.5, focalY: 0.5 })}`);
+  await until(async () => (await hero()).kind === "custom", "the custom picture");
+  await tab("Adjust");
+  await until(() => view.evaluate("!!document.querySelector('input.slide')"), "the sliders");
+  await shot("adjust");
+  await view.evaluate(`(() => {
+    const slide = document.querySelector('input[aria-label="Brightness"]');
+    Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value").set.call(slide, "0.3");
+    slide.dispatchEvent(new Event("input", { bubbles: true }));
+    slide.dispatchEvent(new KeyboardEvent("keyup", { bubbles: true, key: "ArrowRight" }));
+  })()`);
+  await until(async () => Math.abs(((await hero()).brightness ?? 0) - 0.3) < 0.01, "the brightness");
+  assert.equal(await click('button[aria-label="Undo"]'), true);
+  await until(async () => ((await hero()).brightness ?? 0) === 0, "the undo of the slider");
+
+  // a word with markup is refused in the field and never reaches Go
+  await tab("Words");
+  const type = text => view.evaluate(`(() => {
+    const field = document.querySelector('input[aria-label="Name"]');
+    field.focus();
+    Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value").set.call(field, ${JSON.stringify(text)});
+    field.dispatchEvent(new Event("input", { bubbles: true }));
+    field.blur();
+  })()`);
+  await type("<b>Nero</b>");
+  await until(() => view.evaluate("document.querySelector('.word-bad') !== null"), "the refusal");
+  await shot("words-refused");
+  await sleep(500);
+  assert.equal((await profile()).text?.name ?? "", "");
+  await type("Nero");
+  await until(async () => (await profile()).text?.name === "Nero", "the name");
+
+  // layout: the plate and the card, and the figure side
+  await tab("Layout");
+  await until(() => click('.card-form [role="radio"]', "The card"), "the card choice");
+  await until(async () => (await profile()).homeView === "card", "homeView");
+  await click('.card-form [role="radio"]', "Left");
+  await until(async () => (await profile()).heroSide === "left", "heroSide");
+  await shot("layout");
+
+  // wear a design, see the banner, take it off
+  await hub("studio", "wear", id);
+  await tab("Card");
+  await until(() => view.evaluate("document.querySelector('.card-name')?.innerText === 'Harbour lights'"), "the worn design", 30_000);
+  await shot("card-worn");
+  await until(() => click("button", "Take off"), "Take off");
+  await until(() => view.evaluate("document.querySelector('.card-name')?.innerText !== 'Harbour lights'"), "the take off");
+  assert.equal((await hub("studio", "worn")).live ?? null, null);
+  await shot("card-off");
+});

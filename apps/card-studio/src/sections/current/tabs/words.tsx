@@ -45,7 +45,11 @@ function WordsTab() {
       const bad = line.list ? listRefusal(splitWords(value)) : refusal(value, (line as { limit?: number }).limit ?? LIMITS.name);
       return <Word key={line.path} name={line.label} value={value} placeholder={line.placeholder} refusal={bad}
         onChange={next => setFields(current => ({ ...current, [line.path]: next }))}
-        onDone={value2 => { commit(line, value2); setFields(current => ({ ...current, [line.path]: undefined as never })); }} />;
+        onDone={value2 => {
+          // a refused word stays in its box with the reason, so the person sees what to fix
+          if (!bad) setFields(current => ({ ...current, [line.path]: undefined as never }));
+          commit(line, value2);
+        }} />;
     })}
     {hero.kind === "default" && <p>{tr("The stock figure keeps its own name.")}</p>}
   </div>;
