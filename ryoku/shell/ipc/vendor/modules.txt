@@ -4,7 +4,11 @@ github.com/godbus/dbus/v5
 # golang.org/x/sys v0.44.0
 ## explicit; go 1.25.0
 golang.org/x/sys/unix
+# ryoku-i18n v0.0.0 => ../../i18n
+## explicit; go 1.23
+ryoku-i18n
 # ryoku-wm v0.0.0 => ../../wm
 ## explicit; go 1.22
 ryoku-wm
 # ryoku-wm => ../../wm
+# ryoku-i18n => ../../i18n

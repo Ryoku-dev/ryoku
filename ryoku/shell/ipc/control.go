@@ -15,6 +15,7 @@ import (
 	"syscall"
 	"time"
 
+	i18n "ryoku-i18n"
 	wm "ryoku-wm"
 )
 
@@ -401,7 +402,11 @@ func directHub(args []string) error {
 	}
 }
 
-var studioStartWait = 10 * time.Second
+// Electron may wait up to 20 s for its WebGL2 check before it serves the bus.
+var studioStartWait = 30 * time.Second
+
+// studioNotify tells the person something a click cannot show.
+var studioNotify = func(text string) { _ = exec.Command("notify-send", "-a", "ryoku", text).Run() }
 var studioLauncher = func() (string, error) { return exec.LookPath("ryoku-card-studio") }
 
 type studioTarget struct {
@@ -515,6 +520,12 @@ func studioAwait(target studioTarget, section string, wait func() error) bool {
 			return false
 		case err := <-exited:
 			if errors.Is(err, errStudioStarting) {
+				// The QML Studio was asked for while Electron holds the lock:
+				// no open reaches it, so say what to do instead of waiting.
+				if target.launcher == "" && busServing("studio", "studio") {
+					studioNotify(i18n.T("Close Card Studio before switching to the other one"))
+					return false
+				}
 				intent = section
 			} else if err != nil || target.launcher == "" {
 				return false

@@ -1117,3 +1117,28 @@ func TestStudioColdStartProbesQsSparingly(t *testing.T) {
 		t.Fatalf("cold start: %d qs probes, %d launches, bus %v, focused %v", n, launches(), bus.cmds(), focused())
 	}
 }
+
+// Electron waits up to 20 s for its WebGL2 check before it serves the bus.
+func TestStudioWaitOutlastsElectronsStartupCheck(t *testing.T) {
+	if studioStartWait < 25*time.Second {
+		t.Fatalf("studioStartWait = %v, shorter than Electron's 20 s check plus margin", studioStartWait)
+	}
+}
+
+// With the QML Studio asked for while Electron holds the lock, the person is
+// told at once instead of watching nothing happen for the whole wait.
+func TestStudioModeSwitchWhileElectronRunsNotifies(t *testing.T) {
+	fakeBusClient(t, "studio", 4710, "studio")
+	var said []string
+	prev := studioNotify
+	t.Cleanup(func() { studioNotify = prev })
+	studioNotify = func(text string) { said = append(said, text) }
+	start := time.Now()
+	target := studioTarget{appID: "ryoku-card-studio", config: "studio"}
+	if studioAwait(target, "design", func() error { return errStudioStarting }) {
+		t.Fatal("reported a QML Studio that never opened")
+	}
+	if len(said) != 1 || said[0] == "" || time.Since(start) > 5*time.Second {
+		t.Fatalf("notices %q after %v", said, time.Since(start))
+	}
+}
