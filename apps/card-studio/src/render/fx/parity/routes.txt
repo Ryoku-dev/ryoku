@@ -4,7 +4,7 @@ foil-tilt #/harness/fx/foil?w=945&h=440&c1=%23d9a441&c2=%23e8e4da&c3=%23a29a8d&c
 sweep-time #/harness/fx/sweep?w=945&h=440&tint=%23d9a441&size=315,440&cut=22&opacity=0.45&t=0.3|0.6|0.9
 diamond-tilt #/harness/fx/diamond?w=945&h=440&c1=%23d0654f&c2=%23d9a441&c3=%234fb08a&c4=%236a8fd8&c5=%23e8e4da&size=315,440&time=1.5&cut=22&facet=9&shift=-1,-0.6|0,0|1,0.6
 atmosphere-modes #/harness/fx/design-atmosphere?w=1575&h=440&tint=%234fb08a&size=315,440&emission=figure&time=3&mode=0|1|2|3|4&shift=-1,-0.6|0,0|1,0.6|0,0|1,0.6
-art-layers #/harness/fx/design-art?w=945&h=440&source0=photo&source1=figure&source2=figure&source3=photo&lettering=words&aspects=0.8,0.714,0.714,0.8&depths=0,0.6,1,0&aspect=0.7159&time=0.748&count=1|2|3&blends=0,0,0,0|0,0,0,0|0,1,2,0&glitch=0|0|1&shift=0,0|-1,-0.6|1,0.6
+art-layers #/harness/fx/design-art?w=1260&h=440&source0=photo&source1=figure&source2=figure&source3=photo&lettering=words&aspects=0.8,0.714,0.714,0.8&depths=0,0.6,1,0|0,0.6,1,0|0,0.6,1,0|0,0.6,1,0.4&aspect=0.7159&time=0.748&count=1|2|3|4&blends=0,0,0,0|0,0,0,0|0,1,2,0|0,1,2,1&glitch=0|0|1|0&shift=0,0|-1,-0.6|1,0.6|1,0.6
 scene-tilt #/harness/fx/scene?w=945&h=440&input=photo&params=7,0,0.65,0.4&spot=2,0,0,0.22&light=0,0.8,0,0&motion=-1,-0.6,1.5,1|0,0,1.5,1|1,0.6,1.5,1
 scene-masks #/harness/fx/scene?w=945&h=440&input=photo&params=1,0,0.9,0.4&spot=1,0,0,0.22|2,0,0,0.22|3,0.3,0.35,0.3&light=0,0.8,0,0&motion=0.4,0.2,1.5,1
 scene-finishes #/harness/fx/scene?w=1575&h=440&input=photo&params=2,0,0.65,0.4|3,0,0.65,0.4|4,0,0.65,0.4|5,0,0.65,0.4|6,0,0.65,0.4&spot=0,0,0,0.22&light=0,0.8,0,0&motion=0.4,0.2,1.5,1
