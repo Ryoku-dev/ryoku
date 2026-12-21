@@ -53,7 +53,7 @@ online=$(cat "${dir}/online" 2>/dev/null || echo true)
 status() { echo "{\\"online\\":$online,\\"request\\":\\"req-code\\",\\"owner\\":true,\\"badge\\":{\\"role\\":\\"tester\\",\\"login\\":\\"ada\\",\\"issuer\\":\\"neur0map\\",\\"issued\\":\\"2026-01-02\\"},\\"design\\":null,\\"worn\\":null}"; }
 case "$1 $2" in
   "studio worn") [ -f "${dir}/worn" ] && echo "{\\"live\\":{\\"id\\":\\"$(cat "${dir}/worn")\\",\\"name\\":\\"Fox card\\"}}" || echo '{"live":null}' ;;
-  "studio video") if [ "$3" = get ] && [ -f "${dir}/video" ]; then echo '{"revision":"0123456789ab","durationMs":2000,"width":720,"height":1280,"posterMs":0}'; else PATH="$REAL_PATH" exec ryoku-hub "$@"; fi ;;
+  "studio video") if [ "$3" = get ] && [ -f "${dir}/video-fails" ]; then echo '{"error":"damaged"}'; exit 1; elif [ "$3" = get ] && [ -f "${dir}/video" ]; then echo '{"revision":"0123456789ab","durationMs":2000,"width":720,"height":1280,"posterMs":0}'; else PATH="$REAL_PATH" exec ryoku-hub "$@"; fi ;;
   "cards render") printf 'FAKEPNG' > "$5"; echo "{\\"file\\":\\"$5\\"}" ;;
   "cards copy") echo '{"copied":true}' ;;
   "badge status") status ;;
@@ -81,7 +81,7 @@ esac
   return { dir, log: async () => (await readFile(join(dir, "log"), "utf8").catch(() => "")).trim().split("\n") };
 }
 
-async function launch(t, { section, project, style, open = true, worn = false }) {
+async function launch(t, { section, project, style, open = true, worn = false, setup }) {
   const box = await sandbox();
   t.after(() => box.close());
   const fake = await fakes(box);
@@ -96,6 +96,7 @@ async function launch(t, { section, project, style, open = true, worn = false })
     const made = await box.run("ryoku-hub", ["studio", "create", "--name", "Fox card"]);
     id = JSON.parse(made.stdout).id;
   }
+  if (setup) await setup(box, id, fake);
   // a worn design is one the fake hub answers `studio worn` with; a file named video gives it a video
   if (worn) await writeFile(join(fake.dir, "worn"), id);
   // `share/<id>` opens that design and its Share dialog (WP7), so the Share place is opened without one
@@ -268,4 +269,50 @@ test("the rail's Share opens the worn design's share dialog when it has a video,
   await plain.wait(/Share PNG/, "the Share place");
   assert.ok(!/Edit video/.test(await plain.text()), "no design dialog without a video");
   plain.kill();
+});
+
+// R39 and R40: the card is drawn by the real QML (test/share-real-ui.test.mjs reads the clip out of its
+// PNG); here the Share place is driven for a worn video and a worn music design
+test("a worn video card offers the signed PNG only, says the video rides in it, and waits for the video check", { timeout: 240_000 }, async t => {
+  const ui = await launch(t, { section: "share", worn: true, setup: (box, id, fake) => writeFile(join(fake.dir, "video"), "1") });
+  if (!ui) return;
+  await ui.wait(/Share PNG/, "the Share place");
+  await ui.wait(/includes your video, its sound/, "the clip words");
+  assert.ok(!(await ui.has(/Share GIF/)), "a video card is never a GIF");
+  assert.ok(!(await ui.has(/Advanced/)), "no legacy sticker or portable file for a video card");
+  await ui.click("Copy: Share PNG");
+  await ui.wait(/Picture copied/, "the copy result");
+  assert.ok((await ui.fake.log()).some(line => line.startsWith("cards render own still ")));
+  assert.ok(!(await ui.fake.log()).some(line => line.startsWith("cards render own moving ")));
+  await ui.shot("share-video");
+  ui.kill();
+
+  // the check failing keeps every way to share closed, and says why; nothing else waits
+  const broken = await launch(t, { section: "share", worn: true, setup: (box, id, fake) => writeFile(join(fake.dir, "video-fails"), "1") });
+  if (!broken) return;
+  await broken.wait(/Could not verify the saved video/, "the refusal");
+  assert.equal(await broken.view.evaluate(`[...document.querySelectorAll("button")].filter(b => /Share PNG|Share GIF/.test(b.innerText) && !b.disabled).length`), 0);
+  await broken.wait(/points/, "the rarity sentence, which does not wait for the video");
+  broken.kill();
+});
+
+test("a worn music design offers PNG and GIF and says any music clip rides in them", { timeout: 240_000 }, async t => {
+  const ui = await launch(t, {
+    section: "share", worn: true,
+    setup: async (box, id) => {
+      await box.run("ryoku-hub", ["studio", "set", id, "card.sticker.enabled=true"]);
+      const song = join(box.root, "song.wav");
+      await box.run("ffmpeg", ["-loglevel", "error", "-f", "lavfi", "-i", "sine=frequency=440", "-t", "8", song]);
+      const draft = JSON.parse((await box.run("ryoku-hub", ["studio", "music", "inspect", id, song])).stdout);
+      await box.run("ryoku-hub", ["studio", "music", "set", id, "0", "5000", draft.revision]);
+    },
+  });
+  if (!ui) return;
+  await ui.wait(/Share GIF/, "the Share place");
+  await ui.wait(/any music clip/, "the clip words");
+  await ui.click("Copy: Share PNG");
+  await ui.wait(/PNG file copied/, "the copy result");
+  assert.ok((await ui.fake.log()).some(line => line.startsWith("cards render own still ")));
+  await ui.shot("share-music");
+  ui.kill();
 });
