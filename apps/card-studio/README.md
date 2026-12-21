@@ -16,7 +16,7 @@ npm run check      # tsc for the renderer and for electron/
 npm test           # node --test: units; worldref.test.ts draws World.qml in boxed westons (R1 below)
 npm run build      # dist-electron/ (main, preload), dist/ (renderer), dist-native/lithic-desktop-json
 npm start          # the app, a real window
-npm run test:ui    # after a build: the real main process, headless, against the real ryoku-hub
+npm run test:ui    # after a build: the real main process, headless, against the real ryoku-hub (a Ryoku desktop only: see below)
 node scripts/shot.mjs '#/harness/scene/_demo?t=1' out.png [--size 630x880] [--gpu]
 ```
 
@@ -26,6 +26,9 @@ captures the page (`stayHidden`) and exits non-zero on `window.__harnessError` o
 shoots the shell. By default WebGL runs on SwiftShader on Chromium's headless platform (no display);
 `--gpu` uses the real GPU in the sandbox's private headless weston and fails loudly on a software
 renderer. It prints `{out, size, webgl, renderer, info}` and never joins the shell bus.
+
+**Journeys.** `npm run test:ui` needs weston, Quickshell (`qs`) and the installed Hub QML and Lithic, so it
+runs on a Ryoku desktop and not in CI, which runs `check`, `test`, `build` and the launch and deployment tests.
 
 **Isolation (design.md R1).** Every Electron or `ryoku-hub` run, in a test, a journey, a shot or by hand,
 goes through `scripts/sandbox.mjs`: a private `XDG_RUNTIME_DIR` with no `ryoku-shell.sock` (a test window

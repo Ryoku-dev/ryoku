@@ -253,7 +253,7 @@ jobs:
           node-version: '24'
       - uses: actions/setup-go@v5
         with:
-          go-version-file: docs/lithic/library/go/go.mod
+          go-version-file: ryoku/hub/backend/go.mod
           cache: false
       - name: Check, test and build
         run: |
@@ -261,11 +261,6 @@ jobs:
           npm run check
           npm test
           npm run build
-      - name: UI tests
-        run: |
-          # Electron's sandbox needs the user namespaces Ubuntu 24.04 limits
-          sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
-          npm run test:ui
       - name: Test launch and deployment
         run: |
           node --test release/launchers.test.mjs
