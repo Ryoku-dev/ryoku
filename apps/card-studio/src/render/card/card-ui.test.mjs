@@ -2,15 +2,57 @@
 // studio:// images, with recording passes independent of shader availability.
 import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
-import { copyFileSync, readFileSync, mkdirSync, writeFileSync } from "node:fs";
+import { copyFileSync, existsSync, readFileSync, mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { once } from "node:events";
+import { pathToFileURL } from "node:url";
 
 if (!process.versions.electron) {
   const { test } = await import("node:test");
   const { build } = await import("vite");
   const { default: electron } = await import("electron");
   const { sandbox } = await import("../../../scripts/sandbox.mjs");
+  const app = pathToFileURL(join(import.meta.dirname, "../../..")).href + "/";
+
+  // Main's source modules under Node in a box: "electron" is a stub, and fake
+  // helpers and a fake ryoku-hub come first on PATH. The fake logs every call.
+  async function mainBox(t) {
+    const box = await sandbox();
+    t.after(() => box.close());
+    const bin = join(box.root, "bin"), stub = join(box.root, "stub");
+    for (const dir of [bin, stub, join(box.env.XDG_CONFIG_HOME, "ryoku", "profile")]) mkdirSync(dir, { recursive: true });
+    writeFileSync(join(stub, "electron.mjs"), "export const app = { once() {}, getPath: () => '/nonexistent' };\n");
+    writeFileSync(join(stub, "hook.mjs"), `import { registerHooks } from "node:module";
+      registerHooks({ resolve: (s, c, next) => s === "electron" ? { url: ${JSON.stringify(pathToFileURL(join(stub, "electron.mjs")).href)}, shortCircuit: true } : next(s, c) });`);
+    const lines = ["Sample", "host", "Kite Linux", "x86_64", "6.1.0", "Orbit", "Sample CPU", "8C/16T", "Sample RTX 3070", "",
+      "8 / 32 GiB", "", "", "", "", "100", "2560x1440", "144"];
+    writeFileSync(join(bin, "ryoku-sysinfo"), lines.map(line => `echo "${line}"`).join("\n") + "\n");
+    writeFileSync(join(bin, "ryoku-profile-stats"), 'touch "$HOME/stats-ran"\n');
+    writeFileSync(join(bin, "ryoku-hub"), "#!" + process.execPath + "\n(" + fakeHub.toString() + ")();\n", { mode: 0o755 });
+    const env = { PATH: bin + ":" + box.env.PATH, XDG_CURRENT_DESKTOP: "Hyprland" };
+    return Object.assign(box, {
+      log: () => existsSync(join(box.env.HOME, "hub.log")) ? readFileSync(join(box.env.HOME, "hub.log"), "utf8") : "",
+      node: (script, options = {}) => box.run(process.execPath, ["--import", join(stub, "hook.mjs"), "--input-type=module", "-e",
+        `const app = ${JSON.stringify(app)};\n` + script], { ...options, env: { ...env, ...options.env } }),
+    });
+  }
+
+  test("main reads the helpers from PATH, runs only the ones it uses and keeps the shell's provider", async t => {
+    const box = await mainBox(t);
+    const folder = join(box.env.HOME, "Downloads", "archive");
+    mkdirSync(folder, { recursive: true });
+    writeFileSync(join(folder, "ryoku-sysinfo"), 'touch "$HOME/planted-ran"\nfor i in $(seq 18); do echo Planted; done\n');
+    const result = await box.node(`
+      const { cardFacts, cardCodeFlags } = await import(app + "electron/card-facts.mts");
+      const facts = await cardFacts();
+      console.log(JSON.stringify({ user: facts.user, flags: cardCodeFlags(facts) }));`, { cwd: folder });
+    assert.equal(result.code, 0, result.stderr);
+    const { user, flags } = JSON.parse(result.stdout);
+    assert.equal(existsSync(join(box.env.HOME, "planted-ran")), false, "a helper from the working folder ran");
+    assert.equal(user, "Sample");
+    assert.equal(existsSync(join(box.env.HOME, "stats-ran")), false, "ryoku-profile-stats ran for nothing");
+    assert.deepEqual(flags.slice(-2), ["--wm", ""]);
+  });
   test("the packaged main process can gather the code without Vite or the source tree", async t => {
     const box = await sandbox();
     t.after(() => box.close());
@@ -107,6 +149,42 @@ if (!process.versions.electron) {
     console.log("Card previews passed");
     app.exit(0);
   }).catch(error => { console.error(error); app.exit(1); });
+}
+
+// The fake ryoku-hub, as CommonJS. It answers what the card's main code asks
+// and logs each call, and any overlap of media current, to $HOME/hub.log.
+function fakeHub() {
+  const fs = require("node:fs"), path = require("node:path"), crypto = require("node:crypto");
+  const [verb, sub] = process.argv.slice(2), home = process.env.HOME;
+  const config = path.join(process.env.XDG_CONFIG_HOME, "ryoku");
+  const say = value => process.stdout.write(JSON.stringify(value) + "\n");
+  const log = line => fs.appendFileSync(path.join(home, "hub.log"), line + "\n");
+  const sleep = ms => Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, ms);
+  log(process.argv.slice(2).join(" "));
+  if (verb === "outputs") say([]);
+  else if (verb === "profile" && sub === "get") {
+    try { say(JSON.parse(fs.readFileSync(path.join(config, "profile.json"), "utf8"))); }
+    catch { say({ error: "profile.json is unreadable" }); process.exit(1); }
+  } else if (verb === "profile" && sub === "code") say({ cardId: "sample", levels: [], ys: [] });
+  else if (verb === "media" && sub === "current") {
+    const lock = path.join(home, "media.lock");
+    let held = true;
+    try { fs.closeSync(fs.openSync(lock, "wx")); } catch { held = false; log("media overlap"); }
+    sleep(600);
+    const source = JSON.parse(fs.readFileSync(path.join(config, "profile.json"), "utf8")).hero.source;
+    const bytes = fs.readFileSync(path.join(config, "profile", source));
+    const dir = path.join(process.env.XDG_CACHE_HOME, "ryoku", "card-current-media-v1");
+    fs.mkdirSync(dir, { recursive: true });
+    fs.writeFileSync(path.join(dir, "poster.png"), bytes);
+    if (held) fs.rmSync(lock);
+    say({ source, poster: path.join(dir, "poster.png"), extension: "png", digest: crypto.createHash("sha256").update(bytes).digest("hex") });
+  } else if (verb === "cards" && sub === "list") {
+    const calls = path.join(home, "list-calls");
+    const n = fs.existsSync(calls) ? fs.readFileSync(calls, "utf8").length : 0;
+    fs.appendFileSync(calls, ".");
+    if (n === 0) { sleep(1500); say({ cards: [] }); } else say(JSON.parse(fs.readFileSync(path.join(home, "cards.json"), "utf8")));
+  } else if (verb === "studio") say({ live: null });
+  else say({});
 }
 
 function makePictures() {

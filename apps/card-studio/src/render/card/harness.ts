@@ -20,7 +20,7 @@ function fixture(): CardProfile {
     profile: { text: { name: "Mira", epithets: ["Solstice"] } }, media: {}, badge: null, worn: { live: null },
     code, designCode: code,
     facts: {
-      user: "Mira", distro: "Kite Linux", distroId: "kite", wm: "Orbit", wmVersion: "1", provider: "orbit",
+      user: "Mira", distro: "Kite Linux", distroId: "kite", wm: "Orbit", provider: "orbit",
       kernel: "7.1.2", cpu, threads: 16, cores: "8C / 16T", gpu, gpu2: "", graphicsClass: Rarity.gpuClass(gpu),
       strongestGpu: gpu, builtInBeside: false, ram: "9G / 32G", ramGb: 32, memoryKb: 33554432,
       upSeconds: 51300, packages: "1280", resolution: "2560x1440", displays: [display], width: display.width,

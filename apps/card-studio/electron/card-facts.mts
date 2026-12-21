@@ -15,7 +15,7 @@ export interface CardFacts {
   user: string; distro: string; wm: string; kernel: string; cpu: string; cores: string;
   gpu: string; gpu2: string; ram: string; packages: string; resolution: string;
   refresh: number; width: number; threads: number; ramGb: number; upSeconds: number;
-  memoryKb: number; wmVersion: string; release: string; gloss: boolean;
+  memoryKb: number; release: string; gloss: boolean;
   displays: Display[]; displayWidth: number; refreshRate: number; strongestGpu: string;
   graphicsClass: number; builtInBeside: boolean; distroId: string; provider: string;
 }
@@ -28,7 +28,9 @@ export function cardCodeFlags(f: CardFacts): string[] {
 }
 
 const read = (path: string) => readFile(path, "utf8").catch(() => "");
-const command = (file: string, ...args: string[]) => promisify(execFile)(file, args, { timeout: 10_000 })
+// bash looks for a script in the working folder before PATH, and the app can
+// start from any folder, so helpers run from the root
+const command = (file: string, ...args: string[]) => promisify(execFile)(file, args, { timeout: 10_000, cwd: "/" })
   .then(result => result.stdout.trimEnd(), () => "");
 const num = (s: string, re = /(\d+)/) => Number(re.exec(s)?.[1] || 0);
 
@@ -76,8 +78,8 @@ async function rarity(): Promise<typeof import("../src/qmljs/registry/rarity.js"
 }
 
 export async function cardFacts(): Promise<CardFacts> {
-  const [base, extra, mem, os, rows, session, Rarity, prefs] = await Promise.all([
-    command("bash", "ryoku-sysinfo"), command("bash", "ryoku-profile-stats"), read("/proc/meminfo"),
+  const [base, mem, os, rows, session, Rarity, prefs] = await Promise.all([
+    command("bash", "ryoku-sysinfo"), read("/proc/meminfo"),
     read("/etc/os-release"), run(["outputs"]).catch(() => []), desktop(), rarity(),
     read(join(xdg.config(), "ryoku", "shell.json")),
   ]);
@@ -102,8 +104,9 @@ export async function cardFacts(): Promise<CardFacts> {
   return {
     user: lines[0] || process.env.USER || await command("id", "-un") || "user",
     distro: lines[2] || field("PRETTY_NAME") || "Linux", distroId: field("ID"),
-    wm: wm.charAt(0).toUpperCase() + wm.slice(1) || "-", wmVersion: extra.split("\n")[5] || "-",
-    provider: session.provider ?? wm.toLowerCase(), release: session.release || "", gloss,
+    wm: wm.charAt(0).toUpperCase() + wm.slice(1) || "-",
+    // the Hub sends Settings.provider, which stays empty without the shell
+    provider: session.provider ?? "", release: session.release || "", gloss,
     kernel: lines[4] || "-", cpu: lines[6] || "-", cores, gpu, gpu2, ram, memoryKb,
     upSeconds: Math.floor(uptime()), packages: lines[15] || "-", resolution, refresh, width,
     threads: num(cores, /(\d+)\s*T/) || num(cores), ramGb: num(ram, /\/\s*(\d+)/) || Math.round(memoryKb / 1048576),
