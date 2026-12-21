@@ -121,3 +121,8 @@ test("close stops what a child started and removes the box", { timeout: 300_000 
   assert.throws(() => process.kill(grandchild, 0), { code: "ESRCH" });
   assert.equal(existsSync(box.root), false);
 });
+
+test("npm test runs one test file at a time, as each box starts a weston of its own", () => {
+  const script = JSON.parse(readFileSync(join(app, "package.json"), "utf8")).scripts.test as string;
+  assert.match(script, /--test-concurrency=1\b/);
+});
