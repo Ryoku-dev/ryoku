@@ -319,6 +319,14 @@ func TestStudioMCPFlags(t *testing.T) {
 	}
 }
 
+// studio help lists mcp with every flag its usage error names
+func TestStudioMCPUsageIsInTheHelp(t *testing.T) {
+	command := strings.TrimPrefix(fmt.Sprint(runStudioMCP([]string{"extra"}, strings.NewReader(""), io.Discard)), "usage: ")
+	if !strings.HasPrefix(command, "ryoku-hub studio mcp ") || !strings.Contains(studioUsage, "\n  "+command+"   ") {
+		t.Fatalf("studio help has no line for %q", command)
+	}
+}
+
 func TestStudioMCPVerbsAnswerAsTheCLI(t *testing.T) {
 	studioCLIHome(t)
 	s := studioMCPSession(t)

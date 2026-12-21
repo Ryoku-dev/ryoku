@@ -26,6 +26,7 @@ const studioUsage = `Card Studio: design the system card. Answers are JSON; a fa
 
   ryoku-hub studio guide [start|interactive|agent|layers|motion|qml|share|submit|card]   how to use all of this
   ryoku-hub studio schema                        every setting, its range and its choices
+  ryoku-hub studio mcp [--project ID] [--private] [--scope card|selection|ask] [--selected id,id]   serve these as tools over MCP on stdio
 
 Designs
   ryoku-hub studio list
