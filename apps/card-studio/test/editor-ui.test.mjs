@@ -93,8 +93,9 @@ async function devtools(port) {
 function fakeBus(path) {
   let conn;
   const server = createServer(socket => {
-    conn = socket;
-    socket.on("data", () => undefined);
+    // card-facts joins the bus as a second client: commands go to the studio one
+    socket.setEncoding("utf8");
+    socket.on("data", chunk => { if (/"client":"studio"/.test(chunk)) conn = socket; });
     socket.write(JSON.stringify({ op: "hello", v: 1, topics: [], methods: [] }) + "\n");
   });
   server.listen(path);
