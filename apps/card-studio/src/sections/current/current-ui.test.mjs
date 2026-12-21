@@ -91,6 +91,10 @@ test("Your card: pick, tune and undo, refuse a word, switch layout, wear and tak
   const profile = async () => JSON.parse(await readFile(join(config, "profile.json"), "utf8").catch(() => "{}"));
   const picture = join(box.root, "synthetic.png");
   await writeFile(picture, png());
+  // the ten gallery tiles are read from Pictures/ryodecors through studio://hero/gallery
+  const gallery = join(box.env.HOME, "Pictures", "ryodecors");
+  await mkdir(gallery, { recursive: true });
+  for (const name of ["david", "aurelius", "laocoon", "moon", "needle", "katana", "hawk", "mic", "camera", "rashin-hero"]) await writeFile(join(gallery, `${name}.png`), png());
   const id = (await hub("studio", "create", "--name", "Harbour lights")).id;
 
   const child = box.spawn(electron, ["--ozone-override-screen-size=960,640", "--remote-debugging-port=0", app, "--section", "current"],
@@ -189,6 +193,8 @@ test("Your card: pick, tune and undo, refuse a word, switch layout, wear and tak
   // while a design is worn, Picture and Adjust say so and draw the classic figure alone
   await tab("Picture");
   await until(() => view.evaluate("!!document.querySelector('.covered')"), "the covered banner");
+  // every tile draws its picture through studio://, Caracalla, the picture in use and the ten gallery ones
+  await until(() => view.evaluate("(() => { const art = [...document.querySelectorAll('.tile-art img')]; return art.length === 12 && art.every(i => i.complete && i.naturalWidth > 0); })()"), "the gallery tiles drawn");
   await shot("picture-worn");
   await tab("Adjust");
   await shot("adjust-worn");
