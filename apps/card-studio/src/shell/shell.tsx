@@ -6,7 +6,7 @@ import { AssistantSidebar, AssistantToggle, asProjectStore } from "../assistant/
 import { sectionFor, sections } from "../sections/registry.ts";
 import * as core from "../shared/api/core.ts";
 import { listen } from "../shared/bridge.ts";
-import { useWords, wordsDir } from "../shared/i18n.ts";
+import { tr, useWords, wordsDir } from "../shared/i18n.ts";
 import { checkSchema } from "../shared/limits.ts";
 import { store } from "../store/index.ts";
 import { Button } from "../ui/button";
@@ -25,7 +25,7 @@ const fail = (error: Error) => toast(error.message, { error: true });
 
 function go({ section, project }: core.Target) {
   navigate(section);
-  if (project) store.open(project).then(ok => { if (!ok) toast("The open design could not be saved, so it stays open."); }, fail);
+  if (project) store.open(project).then(ok => { if (!ok) toast(tr("The open design could not be saved, so it stays open.")); }, fail);
 }
 
 // Quit waits for the design to reach the disk; when it cannot, the person chooses.
@@ -34,9 +34,9 @@ async function quit() {
   if (!saved && !store.snapshot().error) saved = await store.flush();
   while (!saved) {
     const choice = await ask({
-      title: "Your latest changes are not saved",
+      title: tr("Your latest changes are not saved"),
       body: store.snapshot().error ?? undefined,
-      actions: ["Try again", "Quit without saving", "Keep open"],
+      actions: [tr("Try again"), tr("Quit without saving"), tr("Keep open")],
     });
     if (choice === 0) saved = await store.flush();
     else if (choice === 1) break;
@@ -61,7 +61,7 @@ export function Shell() {
       go({ ...first, section: first.section || "create" });
       core.schema().then(schema => {
         const problems = checkSchema(schema);
-        if (problems.length) toast(`This ryoku-hub does not match Card Studio (${problems[0]}). Run ryoku update.`, { error: true });
+        if (problems.length) toast(tr("This ryoku-hub does not match Card Studio (%1). Run ryoku update.", problems[0]), { error: true });
       }, fail);
       // every face now, so no text waits invisible for its font (font-display: block)
       await Promise.all(Array.from(document.fonts, face => face.load().catch(() => undefined)));
@@ -76,7 +76,7 @@ export function Shell() {
   const current = route ? sectionFor(route) : null;
   return <TooltipProvider delay={400}>
     <div className="app-shell" dir={wordsDir()}>
-      <nav className="activity-rail" aria-label="Places">
+      <nav className="activity-rail" aria-label={tr("Places")}>
         {sections.filter(section => section.order >= 0).map(section => (
           <Button key={section.id} className="rail-action" variant="ghost-muted" size="icon" title={section.title}
             tooltipSide="right" aria-current={current?.id === section.id ? "page" : undefined} onClick={() => navigate(section.id)}>
@@ -84,10 +84,10 @@ export function Shell() {
             <span>{section.title}</span>
           </Button>
         ))}
-        <Button className="rail-action rail-end" variant="ghost-muted" size="icon" title="Classic card" tooltipSide="right"
+        <Button className="rail-action rail-end" variant="ghost-muted" size="icon" title={tr("Classic card")} tooltipSide="right"
           onClick={() => core.openClassic("picture").catch(fail)}>
           <CardsIcon weight="fill" />
-          <span>Classic</span>
+          <span>{tr("Classic")}</span>
         </Button>
         <AssistantToggle />
       </nav>

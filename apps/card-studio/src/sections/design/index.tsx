@@ -3,6 +3,7 @@ import { Placeholder } from "../../shell/placeholder.tsx";
 import { store, useStore } from "../../store/index.ts";
 import { Button } from "../../ui/button";
 import type { Section } from "../registry.ts";
+import { tr } from "../../shared/i18n.ts";
 
 // ponytail: a name field and undo prove the store end to end; the editor arrives with WP6
 function Design() {
@@ -26,4 +27,4 @@ function Design() {
   </Placeholder>;
 }
 
-export default { id: "design", aliases: ["assistant"], title: "Design", icon: PaintBrushIcon, order: 2, Component: Design } satisfies Section;
+export default { id: "design", aliases: ["assistant"], get title() { return tr("Design"); }, icon: PaintBrushIcon, order: 2, Component: Design } satisfies Section;

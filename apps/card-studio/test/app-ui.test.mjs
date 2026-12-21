@@ -187,6 +187,8 @@ test("Card Studio speaks the desktop's language and follows a change with no res
   const catalogue = join(box.root, "i18n");
   await mkdir(catalogue);
   await writeFile(join(catalogue, "langs.json"), await readFile(join(app, "../../ryoku/i18n/langs.json")));
+  await writeFile(join(catalogue, "es.json"), JSON.stringify({ Design: "Diseño", Classic: "Clásico", Places: "Lugares" }));
+  await writeFile(join(catalogue, "ar.json"), JSON.stringify({ Design: "تصميم" }));
   await speak(box, "Español");
   const child = box.spawn(electron, [screen, "--remote-debugging-port=0", app],
     { stdio: ["ignore", "pipe", "pipe"], env: { RYOKU_I18N_DIR: catalogue } });
@@ -197,10 +199,20 @@ test("Card Studio speaks the desktop's language and follows a change with no res
   const view = await page(port);
   t.after(() => view.close());
   const spoken = () => view.evaluate("`${document.documentElement.lang} ${document.documentElement.dir}`");
+  // the rail's name, then its words: each section's title and the classic card's
+  const rail = () => view.evaluate(`(() => {
+    const nav = document.querySelector(".activity-rail");
+    return nav && [nav.getAttribute("aria-label"), ...Array.from(nav.querySelectorAll(".rail-action span"), span => span.textContent)];
+  })()`);
 
   await until(async () => (await spoken()) === "es ltr", "the page in Spanish");
+  await until(async () => {
+    const [name, ...words] = await rail() ?? [];
+    return name === "Lugares" && words.includes("Diseño") && words.includes("Clásico") && words.includes("Create");
+  }, "the rail in Spanish, a word the catalogue lacks in English");
   await speak(box, "العربية");
   await until(async () => (await spoken()) === "ar rtl", "the page in Arabic, right to left");
+  await until(async () => (await rail())?.includes("تصميم"), "the rail in Arabic");
 
   child.kill("SIGTERM");
   assert.equal(await Promise.race([exited, sleep(15_000, "still running", { ref: false })]), 0);

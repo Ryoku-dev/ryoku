@@ -3,7 +3,7 @@
 // studio:words:changed switches the words, the direction and the page's lang and dir at once,
 // and draws again every component that calls useWords.
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
+import { readdirSync, readFileSync } from "node:fs";
 import { test } from "node:test";
 import { setImmediate as tick } from "node:timers/promises";
 
@@ -102,5 +102,15 @@ test("a preload that refuses the words' channels leaves English, not a page that
     assert.equal(fresh.wordsDir(), "ltr");
   } finally {
     Object.assign(window, { studio });
+  }
+});
+
+// The rail draws each section's title as it is, so a plain string stays English in every language,
+// and sync.py extract finds only literal tr("...") calls.
+test("every section names its title through a literal tr() call", () => {
+  const sections = new URL("../src/sections/", import.meta.url);
+  for (const entry of readdirSync(sections, { withFileTypes: true }).filter(entry => entry.isDirectory())) {
+    const text = readFileSync(new URL(`${entry.name}/index.tsx`, sections), "utf8");
+    assert.match(text, /\bget title\(\)\s*\{\s*return tr\("[^"]+"\)/, entry.name);
   }
 });

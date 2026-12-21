@@ -8,6 +8,7 @@ import { toast } from "../../shell/toasts.tsx";
 import { store } from "../../store/index.ts";
 import { Button } from "../../ui/button";
 import type { Section } from "../registry.ts";
+import { tr } from "../../shared/i18n.ts";
 
 const fail = (error: Error) => toast(error.message, { error: true });
 
@@ -33,4 +34,4 @@ function Create() {
   </Placeholder>;
 }
 
-export default { id: "create", aliases: [], title: "Create", icon: PlusCircleIcon, order: 0, Component: Create } satisfies Section;
+export default { id: "create", aliases: [], get title() { return tr("Create"); }, icon: PlusCircleIcon, order: 0, Component: Create } satisfies Section;

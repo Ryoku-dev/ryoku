@@ -7,7 +7,7 @@ import type { ComponentType } from "react";
 export interface Section {
   id: string;
   aliases: string[]; // other deep-link names that open this section
-  title: string;
+  title: string; // get title() { return tr("Create"); }: the extractor finds it and the rail follows the language
   icon: Icon;
   order: number; // place on the rail; below 0 keeps it off the rail (reached by link)
   Component: ComponentType;
