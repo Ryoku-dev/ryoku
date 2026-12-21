@@ -8,7 +8,7 @@ const studio = new URL("../../../ryoku/hub/quickshell/studio/", import.meta.url)
 
 test("the classic QML window is gone and the QML studio opens every section itself", () => {
   assert.equal(existsSync(new URL("classic.qml", studio)), false);
-  for (const file of ["StudioWindow.qml", "StudioBody.qml"]) {
+  for (const file of ["shell.qml", "StudioWindow.qml", "StudioBody.qml"]) {
     assert.doesNotMatch(readFileSync(new URL(file, studio), "utf8"), /STUDIO_CLASSIC|studio-classic|\bclassic\b/, file);
   }
 });
