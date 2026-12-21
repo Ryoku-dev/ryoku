@@ -29,6 +29,14 @@ func TestSetupPrintsBothServersAndWritesNothing(t *testing.T) {
 	}
 }
 
+// the help says setup registers every server, not one
+func TestHelpSaysSetupRegistersEveryServer(t *testing.T) {
+	var out bytes.Buffer
+	if err := Run([]string{"help"}, &out); err != nil || !strings.Contains(out.String(), "[--write] register Ryoku's MCP servers with an agent") {
+		t.Fatalf("help = %v\n%s", err, out.String())
+	}
+}
+
 func setupConfig(t *testing.T, path string) map[string]any {
 	t.Helper()
 	body, err := os.ReadFile(path)

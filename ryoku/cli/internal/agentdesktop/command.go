@@ -44,7 +44,7 @@ func Run(args []string, out io.Writer) error {
 			"       ryoku agent run [--confirm] <operation> [args...]\n"+
 			"       ryoku agent prompt|skill|hook\n"+
 			"       ryoku agent mcp                       serve every tool over MCP on stdio\n"+
-			"       ryoku agent setup <harness> [--write] register the MCP server with an agent\n"+
+			"       ryoku agent setup <harness> [--write] register Ryoku's MCP servers with an agent\n"+
 			"       ryoku agent config get|set computer-use|web-apps|terminals [true|false]\n"+
 			"       ryoku agent stop|resume               take the mouse and keyboard back, or hand them over again\n"+
 			"       ryoku agent task pause|resume|cancel|status  control Ryoni's computer task\n"+
