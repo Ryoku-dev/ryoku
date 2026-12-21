@@ -35,10 +35,14 @@ export async function makeDesign(options: { template?: api.Template; fromWorn?: 
   const { template, fromWorn, picture, playing } = options;
   const name = template ? tr(template.name) : picture ? tr("My artwork") : tr("My card");
   const { id } = await core.create({ name, template: template?.id, fromWorn });
+  // the picture is read before the design opens, so one that cannot be added leaves no blank design behind
+  const answer = picture ? await editor.importFile(id, picture, "background").catch(async error => {
+    await core.remove(id).catch(() => undefined);
+    throw error;
+  }) : null;
   await store.open(id);
   if (!template && !fromWorn) store.change("free", p => setCard(p, { sticker: { enabled: true, finish: "orbit", back: true, x: .5, y: .5 } }));
-  if (picture) {
-    const answer = await editor.importFile(id, picture, "background");
+  if (picture && answer) {
     const name = picture.split("/").pop()?.replace(/\.[^.]+$/, "") ?? "";
     if (!store.changeFor(id, "picture", p => {
       if ("picture" in answer) return addPicture(p, answer.picture, { plane: "background" }, name, true)?.project ?? p;
