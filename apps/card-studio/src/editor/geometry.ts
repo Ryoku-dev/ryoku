@@ -5,6 +5,7 @@ import * as Arrange from "@hub/studio/editor/Arrange.js";
 import * as Studio from "@hub/studio/editor/Studio.js";
 import * as Card from "../render/card/geometry.ts";
 import type { CardState } from "../render/core/types.ts";
+import type { CardProfile } from "../shared/api/card.ts";
 import type { Layer, PlaneName, Project } from "../shared/project.ts";
 import { layerPose, type Pose } from "../shared/studio/pose.ts";
 
@@ -16,13 +17,13 @@ export interface Stage {
   focus: PlaneName | "";
   back: boolean;
   previewPin: boolean;
+  profile: CardProfile | null;
   left: number; top: number; scale: number; // stage px of the card's (or focused plane's) top left, px per unit
 }
 
-// the card as the stage draws it, so picking and handles use the boxes it draws with. No profile
-// yet: the stage's card shows neutral words and wears no badge (src/editor/README.md)
-export const cardOf = (s: Pick<Stage, "project" | "back" | "previewPin">): CardState => ({
-  source: { kind: "design", projectId: "", project: s.project }, profile: null, seconds: 0, playing: false, scene: null,
+// the card as the stage draws it, so picking and handles use the boxes it draws with
+export const cardOf = (s: Pick<Stage, "project" | "back" | "previewPin" | "profile">): CardState => ({
+  source: { kind: "design", projectId: "", project: s.project }, profile: s.profile, seconds: 0, playing: false, scene: null,
   tilt: { x: 0, y: 0 }, turn: s.back ? 1 : 0, entrance: 1, capturing: false, editingPin: true, previewPin: s.previewPin,
 });
 export const planeBox = (s: Stage, name: PlaneName): Rect => Card.planeBox(cardOf(s), name);

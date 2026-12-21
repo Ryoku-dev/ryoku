@@ -290,9 +290,14 @@ frames[0].save(${JSON.stringify(gif)}, save_all=True, append_images=frames[1:], 
 
   const out = process.env.CARD_STUDIO_SHOTS;
   if (!out) return;
+  // a classic face prints this machine's name, parts and serial, so the pictures show a free
+  // canvas card with its system sticker on the back
   await size(1440, 900);
-  await opened(a, "Theirs 3");
-  await view.click(ROW(text.name));
+  const shots = (await hub("create", "--name", "Shots", "--template", "paper")).id;
+  await hub("set", shots, "card.sticker.enabled=true", "card.sticker.back=true", "card.sticker.details=false");
+  await opened(shots, "Shots");
+  await view.click(button("Layers"));
+  await view.click(ROW("Bird 1"));
   for (const design of ["lithic", "material", "adwaita", "fluent"]) {
     for (const mode of ["dark", "light"]) {
       await wear(design, mode);

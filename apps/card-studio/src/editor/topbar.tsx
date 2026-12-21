@@ -19,6 +19,7 @@ import * as api from "./api.ts";
 import { IconButton, LabelButton } from "./controls.tsx";
 import * as edits from "./edits.ts";
 import { say } from "./notice.tsx";
+import { wore } from "./profile.ts";
 import { session, update, useSession } from "./session.ts";
 import { slots } from "./slots.ts";
 
@@ -103,6 +104,7 @@ function Wear({ short }: { short: boolean }) {
     try {
       await api.wear(next);
       setWorn(next);
+      void wore();
       said();
     } catch (error) {
       toast(`${tr("Your card could not be changed.")} ${(error as Error).message}`, { error: true });

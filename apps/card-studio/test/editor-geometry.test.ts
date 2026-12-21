@@ -5,6 +5,7 @@ import test from "node:test";
 import * as Studio from "@hub/studio/editor/Studio.js";
 import * as edits from "../src/editor/edits.ts";
 import * as geo from "../src/editor/geometry.ts";
+import type { CardProfile } from "../src/shared/api/card.ts";
 import type { Layer, Project } from "../src/shared/project.ts";
 
 const blank = { version: 1, name: "T", loop: 2.4, face: "", layers: [], assets: {},
@@ -13,7 +14,7 @@ const blank = { version: 1, name: "T", loop: 2.4, face: "", layers: [], assets: 
 const withLayers = (...specs: Partial<Layer>[]) => specs.reduce((p, spec) => edits.addLayer(p, { kind: "shape", src: "shape/square", ...spec })!.project, blank);
 const stageOf = (p: Project, width = 700, height = 1000, focus: geo.Stage["focus"] = "") => {
   const at = geo.place(width, height, 1, { x: 0, y: 0 }, focus);
-  return { project: p, seconds: 0, focus, back: false, previewPin: false, left: at.left, top: at.top, scale: at.scale };
+  return { project: p, seconds: 0, focus, back: false, previewPin: false, profile: null, left: at.left, top: at.top, scale: at.scale };
 };
 
 test("the card fits at 94 percent and plane points go both ways", () => {
@@ -35,6 +36,9 @@ test("the stage uses the card's boxes: a deep art plane's zoom, and the emblem o
   // deeper planes are drawn bigger than the window they show through
   assert.ok(geo.planeToView(s, "art2", 0, 0).x < geo.cardToView(s, window.x, window.y).x - 1);
   assert.equal(geo.onView(s, "emblem"), false); // a classic card wears the seal only with a badge
+  const holder = { badge: { badge: { role: "member" } } } as unknown as CardProfile;
+  assert.equal(geo.onView({ ...s, profile: holder }, "emblem"), true);
+  assert.equal(geo.onView({ ...s, profile: holder, project: { ...deep, face: "Rain.qml" } }, "emblem"), false);
   const free = { ...blank, card: { ...blank.card, sticker: { enabled: true, x: 1, y: 1, large: false, details: false } } } as Project;
   assert.equal(geo.onView(stageOf(free), "emblem"), false);
   const pinned = { ...stageOf(free), previewPin: true };

@@ -19,6 +19,7 @@ import * as act from "./actions.ts";
 import * as edits from "./edits.ts";
 import * as geo from "./geometry.ts";
 import { pieceOf } from "./library.ts";
+import { useProfile } from "./profile.ts";
 import { session, update, useSession, type Tool } from "./session.ts";
 
 type Point = geo.Point;
@@ -75,6 +76,7 @@ export function EditorCanvas({ onDrop, onMenu }: { onDrop(files: File[], at: edi
   const readOnly = useStore(s => !!s.readOnly);
   const video = useStore(s => !!s.video);
   const cover = useCover();
+  const profile = useProfile();
   const { tool, shape, playing, seconds, zoom, pan, focus, back, previewPin, previewing } = useSession(s => s);
   const reduceMotion = !!useLook()?.reduceMotion;
   const frame = useRef<HTMLDivElement>(null);
@@ -112,7 +114,7 @@ export function EditorCanvas({ onDrop, onMenu }: { onDrop(files: File[], at: edi
 
   const editing = !previewing && !video;
   const at = geo.place(size.width, size.height, editing ? zoom : 1, editing ? pan : { x: 0, y: 0 }, editing ? focus : "");
-  const stage: geo.Stage | null = shown ? { project: shown, seconds, focus: editing ? focus : "", back, previewPin, left: at.left, top: at.top, scale: at.scale } : null;
+  const stage: geo.Stage | null = shown ? { project: shown, seconds, focus: editing ? focus : "", back, previewPin, profile, left: at.left, top: at.top, scale: at.scale } : null;
   last = stage;
   const playingScene = !!shown && !focus && playing && !back && worldShown(shown);
   // edits go to what is saved; a proposal on show is dropped by the first one (store.begin)
@@ -523,11 +525,11 @@ export function EditorCanvas({ onDrop, onMenu }: { onDrop(files: File[], at: edi
   // a new element only when what the card shows changes, so a hover never draws the card again.
   // Preview draws on a card of its own, so turning the world there is dropped on leaving (G2)
   const focusShown = editing && focus ? focus : null;
-  const card = useMemo(() => shown && id && <CardCanvas key={editing ? "edit" : "preview"} className="stage-card" source={{ kind: "design", projectId: id, project: shown, video: cover }}
+  const card = useMemo(() => shown && id && <CardCanvas key={editing ? "edit" : "preview"} className="stage-card" source={{ kind: "design", projectId: id, project: shown, video: cover }} profile={profile}
     seconds={seconds} playing={playing} turn={back ? 1 : 0} focusPlane={focusShown}
-    view={editing ? { zoom: at.scale, x: -at.left / at.scale, y: -at.top / at.scale } : null}
+    view={{ zoom: at.scale, x: -at.left / at.scale, y: -at.top / at.scale }}
     interactive={!editing || playingScene} editingPin previewPin={previewPin} />,
-  [shown, id, cover, seconds, playing, back, focusShown, editing, at.scale, at.left, at.top, playingScene, previewPin]);
+  [shown, id, cover, profile, seconds, playing, back, focusShown, editing, at.scale, at.left, at.top, playingScene, previewPin]);
 
   return <div ref={frame} className="stage" tabIndex={0} aria-label={tr("Card")} data-dropping={dropping || undefined}
     style={{ cursor }}
