@@ -1,14 +1,9 @@
-// The web plane renderer against the QML one (npm run build first):
+// The web plane renderer against the QML one (npm run build first; src/render/core/README.md):
 //   node scripts/parity.mjs [--only crest,fox] [--at 0,1.25] [--fixtures] [--out <dir>]
-// For every template with layers it makes a project in a sandbox with the worktree's own
-// ryoku-hub, renders each drawn plane at its bake size with `studio render --plane --at`, draws
-// the same project.json with the web renderer (SwiftShader, device pixel ratio 1) and writes
-// per-plane mean and max error, in premultiplied 0..255 levels, plus a difference picture: the
-// QML plane dimmed, with the error four times over in red. Pictures stay in <dir>, outside the
-// repo. --fixtures adds the harness's synthetic _kinds and _styles planes (their raster pictures
-// brought in with `studio import`; Go brings in no SVG and the web draws no QML, so those layers
-// are left out on both sides). With --drag [frames] it instead drags the 64-layer fixture on a mapped window in the
-// sandbox's private weston and prints the frame times and the frames drawn at rest.
+//   node scripts/parity.mjs --drag [frames]
+// Both sides draw the project.json Go saved, at the plane's bake size. Errors and difference
+// pictures go to <dir>, outside the repo, where QML references belong.
+// --drag measures on a mapped window in the sandbox's weston instead.
 import { mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -57,11 +52,13 @@ if (!process.versions.electron) {
     }
   }
 
-  // 1. QML: a project per template, made and rendered by the worktree's ryoku-hub in a private weston
+  // 1. QML: a project per template, made and rendered by the worktree's ryoku-hub in a private weston.
+  // It draws the worktree's Hub QML: the installed one can need commands this Go does not have yet
   const qml = await sandbox({ gpu: true });
+  qml.env.RYOKU_SHELL_DIR = fileURLToPath(new URL("../../../ryoku/shell", import.meta.url));
   const work = [];
   try {
-    const templates = join(qml.env.XDG_CONFIG_HOME, "quickshell", "hub", "studio", "templates");
+    const templates = fileURLToPath(new URL("../../../ryoku/hub/quickshell/studio/templates", import.meta.url));
     const names = readdirSync(templates).filter(f => f.endsWith(".json")).map(f => f.slice(0, -5))
       .filter(name => JSON.parse(readFileSync(join(templates, `${name}.json`), "utf8")).layers?.length && (!only.length || only.includes(name))).sort();
     for (const name of [...names, ...fixtures]) {
@@ -138,7 +135,7 @@ if (!process.versions.electron) {
     ctx.handle("studio:app:quit-ready", () => undefined);
     if (job.drag) {
       // a mapped window on the box's weston, as a person would drag in it
-      win = openWindow({ route: `#/harness/plane/_drag/background?w=630&h=880&drag=${job.drag}`, width: 630, height: 880 });
+      win = openWindow({ route: `#/harness/plane/_drag/background?w=630&h=880&drag=${job.drag}&share=100&views=1`, width: 960, height: 900 });
       win.once("ready-to-show", () => win.show());
       const info = await settle(win, "window.__harnessInfo", 120);
       const gpu = app.getGPUFeatureStatus().webgl;
