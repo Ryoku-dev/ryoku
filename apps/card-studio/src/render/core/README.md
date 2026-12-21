@@ -2,7 +2,7 @@
 
 The window's one WebGL2 renderer, its frame scheduler and clock, the plane renderer (a port of
 the Hub's `PlaneView.qml`, `LayerItem.qml`, `MorphContours.qml` and `CurvedLetters.qml`, from
-0ed936273, unchanged at origin/unstable-dev 1f47947a0), the card view every surface uses, PNG
+0ed936273, unchanged at origin/unstable-dev 3dd4b8264), the card view every surface uses, PNG
 capture and the plane harness.
 
 | File | What it holds |
@@ -76,18 +76,19 @@ the editor's pin reads the two flags.
 `CardCanvas` draws the card into its own target, blits that into the top left corner of the shared
 canvas (which only grows) and copies the corner into its own 2D canvas. Measured with
 `share=100` (three views, 630x880, 315x440 and 158x220, the time to share one frame of all three,
-`gl.finish()` after): the corner way takes a median 0.5 ms on the GPU (p95 1.2) and 0.5 ms on
-SwiftShader; resizing the shared canvas to each view in turn takes 10 ms on the GPU (p95 14.8) and
-26 ms on SwiftShader, since every resize reallocates its drawing buffer.
+`gl.finish()` after): the corner way takes a median 0.3 to 0.5 ms on the GPU (p95 at most 1.2)
+and 0.5 ms on SwiftShader; resizing the shared canvas to each view in turn takes 6 to 10 ms on the
+GPU (p95 up to 14.8) and 26 ms on SwiftShader, since every resize reallocates its drawing buffer.
 
 ## Measurements
 
 `node scripts/parity.mjs --drag 240` runs on a mapped window in the sandbox's private weston:
 
 - `drag=240`: the `_drag` fixture (64 layers: glowing icons, gradient shapes, outlined paths, text)
-  moved every frame through the scheduler. On an RTX 4060 the frame builds in 1.2 ms of CPU (median;
-  p95 3.4, max 5.9) and 0.34 ms of GPU by timer query (median; p95 16.6, a tail not looked into);
-  0 frames in the 2 s after.
+  moved every frame through the scheduler. On an RTX 4060, after the review fixes, the frame builds
+  in 0.8 ms of CPU (median; p95 1.3, max 2.2) and 0.37 ms of GPU by timer query (median; p95 10,
+  max 13); 0 frames in the 2 s after. The timer's tail is time waiting for the display, not dropped
+  frames: in the review's probe frames came every 16.7 ms, none over 20.
 - `views=1`: three `CardCanvas` views draw 120 frames in 2 s of play and 0 in 2 s at rest.
 - `share=100`: the numbers above.
 
@@ -105,24 +106,33 @@ renderer (SwiftShader, device pixel ratio 1), and writes the mean and max error 
 raster pictures go in with `studio import`; Go takes no SVG pictures and the web draws no QML, so
 those layers are left out of both sides.
 
-The run of 2026-12-20: 82 template planes at t 0 and 1.25 differ by 0.29 levels on average
-(median 0.13). The worst are puppet background (1.2), neon art1 (1.15), morph background (1.1) and
-orbit emblem (0.93), all on edges and thin lines. The fixtures: `_styles` 0.28, `_kinds` 0.38 at
-t 0 and 0.96 at 1.25 (the WebP frames Qt piles up, below).
+The run of 2026-12-20 after the review fixes: 82 template planes at t 0 and 1.25 differ by 0.28
+levels on average (median 0.14; the first run had 0.29 and 0.13). The worst are puppet background
+(1.09), neon art1 (0.92) and orbit emblem (0.91), all on edges and thin lines. The fixtures:
+`_styles` 0.23, `_kinds` 0.32 at t 0 and 0.90 at 1.25 (the WebP frames Qt piles up, below).
 
 Known differences, all small in the numbers:
 
 - Edges: Qt draws a vector at twice its size and samples it once into a box-sized silhouette;
   here the twice-size texture is sampled through the pose with mipmaps. Edges move by a fraction
   of a pixel, which is where every max error sits. Like Qt's, a turned layer's edge is not
-  smoothed, and a layer that fills the plane keeps its outer pixels whole.
+  smoothed, and a layer that fills the plane keeps its outer pixels whole (fox background row 0
+  went from 40 levels off to 0 when the raster lost its clear border, morph background from 1.1
+  to 0.82). Some small layers' outer edges are now sharper than Qt's, which spreads them over two
+  pixels (root art1's window, an outline with a glow: 0.13 to 0.18); 16 template planes got worse
+  by more than 0.02 and 8 better. Why Qt spreads those edges is not found yet.
 - Fonts: the web carries Geologica Regular, Medium and Bold and Martian Mono. This machine has no
   Geologica Regular, so Qt draws body text (400) and lighter weights in Medium; CJK fallbacks also
   differ (`paper`).
 - Animated WebP: Qt starts an animation without alpha on the file's background colour (img2webp
   writes white) and skips dispose-to-background for frames without alpha, so it smears frames
   over each other; browsers start clear and dispose. The web paints Qt's background colour (see
-  `webpBackground`) but follows the browser's disposal.
+  `webpBackground`) but follows the browser's disposal. Go's imports store only what changed
+  between frames, so every imported animation shows this. It needs a decision: Go writing whole
+  frames, or the web taking the frames apart and piling them as Qt does. On the fixture's frames,
+  img2webp's `-kmax 1` writes every frame after the first whole (48 x 48, no blending) and marks
+  the file as having alpha, so Qt has nothing to pile; `-kmax 0` writes the same file as today.
+  Whole frames make larger files.
 - `Morph.sample` gets its points from the browser's `getPointAtLength` where Qt asks
   `Path.pointAtPercent`, so letters on a curve and morph points can sit slightly differently.
 - A mask under a blurred shadow is aligned with the unpadded silhouette and moves with the shadow;

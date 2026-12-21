@@ -2,7 +2,7 @@
 // change, a resize or a load; never at rest. Every view shares the window's one renderer: a view
 // draws the card into its own target, puts that in the top left corner of the shared canvas and
 // copies the corner into its own 2D canvas. The shared canvas only grows, so views of different
-// sizes never reallocate it (three views: under 1 ms a frame this way, 8 to 26 ms resizing it
+// sizes never reallocate it (three views: under 1 ms a frame this way, 6 to 26 ms resizing it
 // for each view; README.md).
 import * as Studio from "@hub/studio/editor/Studio.js";
 import { useEffect, useRef } from "react";

@@ -1,5 +1,5 @@
 // One layer of a plane as ryoku/hub/quickshell/studio/editor/LayerItem.qml draws it, ported from
-// 0ed936273 (unchanged at origin/unstable-dev 1f47947a0): the body (the layer's picture, text or
+// 0ed936273 (unchanged at origin/unstable-dev 3dd4b8264): the body (the layer's picture, text or
 // path) is rasterised once per content and texel step, and each frame draws up to three pieces
 // of it through the pose: the shadow, the outline ring and the tone. Blurs are kept with the
 // body, so a moving layer costs three quads. All sizes are plane pixels at the bake size.

@@ -1,5 +1,5 @@
 // A plane of a project at one moment, as ryoku/hub/quickshell/studio/editor/PlaneView.qml draws
-// it (ported from 0ed936273, unchanged at origin/unstable-dev 1f47947a0): its visible layers
+// it (ported from 0ed936273, unchanged at origin/unstable-dev 3dd4b8264): its visible layers
 // bottom first, each mirror copy just above its layer, clipped to the plane, laid out at the
 // plane's bake size and drawn at whatever size is asked.
 import * as Studio from "@hub/studio/editor/Studio.js";

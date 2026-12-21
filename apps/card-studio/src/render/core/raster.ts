@@ -1,7 +1,7 @@
 // What LayerItem.qml draws in a layer's box, on Canvas 2D: library and vector pictures, raster
 // pictures (animated ones frame by frame through ImageDecoder), text and drawn paths. Ported
 // from ryoku/hub/quickshell/studio/editor/{LayerItem,CurvedLetters,MorphContours}.qml at
-// 0ed936273 (unchanged at origin/unstable-dev 1f47947a0); the layouts run the Hub's own
+// 0ed936273 (unchanged at origin/unstable-dev 3dd4b8264); the layouts run the Hub's own
 // Lettering.js, Morph.js and Pen.js. Everything here is in the box's own pixels at the plane's
 // bake size, the units Qt lays a layer out in; the canvas transform sets the resolution.
 import * as Lettering from "@hub/studio/editor/Lettering.js";
