@@ -10,6 +10,7 @@ interface Legacy {
   snapshot(): { id: string | null; project: Project | null; selection: readonly string[]; dirty: boolean; saving: boolean; error: string | null };
   subscribe(fn: () => void): () => void;
   subscribeLive?(fn: () => void): () => void;
+  live?(): Project | null;
   commit(next: Project): void;
   select(ids: readonly string[]): void;
   undo(): void;
@@ -45,8 +46,10 @@ function adapt(legacy: Legacy): ProjectStore {
     }
     emit();
   });
+  // today's store calls this on every change too (a save, an error, a selection): only a drag's
+  // live value takes the preview off
   legacy.subscribeLive?.(() => {
-    if (!preview) return;
+    if (!preview || legacy.live?.() === legacy.snapshot().project) return;
     preview = null;
     emit();
   });

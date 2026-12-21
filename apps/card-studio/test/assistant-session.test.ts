@@ -1,11 +1,14 @@
 // The AI chat panel's conversation (src/assistant/session.ts) on the fake store and a fake engine:
 // model discovery, what reaches Ryoni, the reply's frames and caps, stale turns, the operations a
-// proposal may not make, and a proposal that shows, goes stale, applies once and undoes.
+// proposal may not make, and a proposal that shows, goes stale, applies once and undoes. Last,
+// legacy-store.ts: the shell's store today as a ProjectStore.
 import assert from "node:assert/strict";
 import { test } from "node:test";
+import { asProjectStore } from "../src/assistant/legacy-store.ts";
 import { Session, type Engine, type Exit, type Library } from "../src/assistant/session.ts";
 import type { Project } from "../src/shared/project.ts";
 import { createFakeStore } from "../src/shared/store.ts";
+import { createStore } from "../src/store/store.ts";
 
 const ID = "0123456789ab";
 const settle = () => new Promise(resolve => setImmediate(resolve));
@@ -460,4 +463,26 @@ test("the canvas previews a proposal only while a panel offers Apply for it", as
   assert.equal(other.preview, later.proposal!.data);
   later.apply();
   assert.equal(other.project, later.applied);
+});
+
+test("the shell's store today: a save or a selection leaves the preview, a drag's live value takes it off", async () => {
+  let release = () => {};
+  const legacy = createStore({
+    load: async () => ({ project: design(), md5: "0".repeat(32) }),
+    save: () => new Promise(resolve => { release = () => resolve({ md5: "1".repeat(32) }); }),
+    notify: () => undefined,
+  });
+  await legacy.open(ID);
+  const store = asProjectStore(legacy);
+  legacy.commit(project => ({ ...project, name: "Edited" }));
+  const saving = legacy.flush();
+  await settle(); // the save runs
+  const candidate = { ...store.project!, name: "Proposed" };
+  store.setPreview(candidate);
+  release();
+  await saving;
+  legacy.select(["a1"]);
+  assert.equal(store.preview, candidate);
+  legacy.gesture().move({ ...store.project!, name: "Dragged" });
+  assert.equal(store.preview, null);
 });
