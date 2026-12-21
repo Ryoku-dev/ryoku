@@ -189,11 +189,10 @@ test("Share: Copy goes through a private file and cards copy, Save names a new f
 });
 
 test("Badge: activate, load a design folder, wear it, owner tools show for the owner", { timeout: 240_000 }, async t => {
-  const ui = await launch(t, { section: "current" });
+  const ui = await launch(t, { section: "badge" });
   if (!ui) return;
-  // the Badge tab is WP10a's Your card to host
-  await sleep(2500);
-  if (!(await ui.has(/Your request code/))) return t.skip("Your card does not host the Badge tab yet");
+  // Your card hosts the Badge tab: the `badge` link opens it
+  await ui.wait(/Your request code/, "the Badge tab");
   await ui.wait(/Tester/, "the badge");
   await ui.wait(/Owner tools/, "owner tools");
   await ui.type("Badge activation code", "code-123");
@@ -237,14 +236,12 @@ test("Submit: check and pack, the exact draft, three consents, then the signed w
 });
 
 test("Material at 960 x 540: Share, Submit and Badge", { timeout: 240_000, skip: !process.env.SHOTS }, async t => {
-  for (const section of ["share", "submit", "current"]) {
+  for (const section of ["share", "submit", "badge"]) {
     const ui = await launch(t, { section, style: "material" });
     if (!ui) return;
-    await sleep(2500);
-    if (section === "current" && !(await ui.has(/Your request code/))) { ui.kill(); continue; }
-    await ui.wait(section === "current" ? /Tester/ : /Share PNG|Submit/, section);
+    await ui.wait(section === "badge" ? /Tester/ : /Share PNG|Submit/, section);
     assert.ok(await ui.overflow());
-    await ui.shot(`${section === "current" ? "badge" : section}-material`);
+    await ui.shot(`${section}-material`);
     ui.kill();
   }
 });
