@@ -241,7 +241,17 @@ test("Design makes, moves, undoes, reopens, takes a GIF, meets outside edits and
   await until(async () => (await texts()) === had, "the empty words gone");
 
   // another design and back: the layers shown are the ones saved
+  await hub("set", b, "card.sticker.enabled=true", "card.scene.preset=pond");
   await opened(b, "Elsewhere");
+  // a scene with an opening shot offers its replay (SceneControls.qml); with none it does not
+  await view.click(button("Interactive scene"));
+  await until(() => view.evaluate(`!!(${button("Replay entrance")})`), "Replay entrance");
+  await view.evaluate(`(() => {
+    const select = document.querySelector('select[aria-label="Opening shot"]');
+    Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, "value").set.call(select, "none");
+    select.dispatchEvent(new Event("change", { bubbles: true }));
+  })()`);
+  await until(async () => !(await view.evaluate(`!!(${button("Replay entrance")})`)), "no Replay entrance without an opening shot");
   await opened(a, "Journey");
   await view.click(button("Layers"));
   const shown = () => view.evaluate(`[...document.querySelectorAll(".ed-layer-row .ed-layer-name")].map(e => e.textContent).sort()`);

@@ -30,10 +30,10 @@ export function setPreviewing(on: boolean) {
   const s = session();
   if (on === s.previewing) return;
   if (on) {
-    update({ previewing: true, kept: { selection: store.selection, playing: s.playing }, playing: true });
+    update({ previewing: true, replays: 0, kept: { selection: store.selection, playing: s.playing }, playing: true });
     store.select([]);
   } else {
-    update({ previewing: false, playing: s.kept?.playing ?? false, kept: null });
+    update({ previewing: false, replays: 0, playing: s.kept?.playing ?? false, kept: null });
     store.select(s.kept?.selection ?? []);
     (document.querySelector(".stage") as HTMLElement | null)?.focus();
   }

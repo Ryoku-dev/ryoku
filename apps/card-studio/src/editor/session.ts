@@ -10,6 +10,7 @@ export interface Session {
   tool: Tool;
   shape: string;          // the library piece the shape tool draws
   playing: boolean;
+  replays: number;        // Replay entrance presses; Preview starts from 0
   seconds: number;        // the timeline in 0..loop
   zoom: number;           // 0.25..12 times the fitted size
   pan: { x: number; y: number };
@@ -29,7 +30,7 @@ export const STAGE_KEYS: Record<string, { tool: Tool; shape?: string } | "pictur
 };
 
 export const DEFAULTS: Session = {
-  tool: "select", shape: "shape/square", playing: false, seconds: 0, zoom: 1, pan: { x: 0, y: 0 }, focus: "",
+  tool: "select", shape: "shape/square", playing: false, replays: 0, seconds: 0, zoom: 1, pan: { x: 0, y: 0 }, focus: "",
   back: false, previewPin: false, previewing: false, kept: null, tab: "add", exact: null,
 };
 let state = DEFAULTS;

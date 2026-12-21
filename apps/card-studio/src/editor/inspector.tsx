@@ -29,7 +29,7 @@ import { Choice, Colour, Field, Fold, IconButton, NumberField, Slider, Switch, t
 import { DepthAssist } from "./depth.tsx";
 import * as edits from "./edits.ts";
 import * as geo from "./geometry.ts";
-import { update, useSession } from "./session.ts";
+import { session, update, useSession } from "./session.ts";
 
 const fail = (error: unknown) => toast(error instanceof Error ? error.message : String(error), { error: true });
 const same = <T,>(layers: Layer[], read: (l: Layer) => T): T | undefined =>
@@ -436,6 +436,7 @@ export function CardControls({ video }: { video: boolean }) {
       </>}
       {active && <>
         <Choice label={tr("Opening shot")} value={scene.reveal || "rise"} options={[["rise", tr("Rise")], ["turn", tr("Turn")], ["none", tr("None")]]} onChange={v => sceneEdit("reveal", v)} />
+        {scene.reveal !== "none" && <Button size="compact" variant="outline" onClick={() => update({ playing: true, replays: session().replays + 1 })}>{tr("Replay entrance")}</Button>}
         <p className="ed-note">{tr("These treatments follow the pointer on Free canvas and in the binder.")}</p>
         <Choice label={tr("Cinematic light")} value={scene.mood || ""} options={[["", tr("Off")], ["noir", tr("Noir rain")], ["tide", tr("Ink tide")], ["ember", tr("Cinders")], ["signal", tr("Broadcast")]]}
           onChange={v => sceneEdit("mood", v)} />

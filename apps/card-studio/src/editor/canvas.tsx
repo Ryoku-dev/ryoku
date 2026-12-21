@@ -74,7 +74,7 @@ export function EditorCanvas({ onDrop, onMenu }: { onDrop(files: File[], at: edi
   const video = useStore(s => !!s.video);
   const cover = useCover();
   const profile = useProfile();
-  const { tool, shape, playing, zoom, pan, focus, back, previewPin, previewing } = useSessionRest();
+  const { tool, shape, playing, replays, zoom, pan, focus, back, previewPin, previewing } = useSessionRest();
   // the clock moves every frame while it plays: this stage follows it only when marks sit on a moving layer,
   // and the card reads it itself (at), so a playing card with nothing chosen renders no React at all
   const seconds = useSession(s => s.playing && !selection.length ? 0 : s.seconds);
@@ -541,8 +541,8 @@ export function EditorCanvas({ onDrop, onMenu }: { onDrop(files: File[], at: edi
   const card = useMemo(() => base && id && <CardCanvas key={editing ? "edit" : "preview"} className="stage-card" source={{ kind: "design", projectId: id, get project() { return store.live ?? base; }, video: cover }} profile={profile}
     follow={store.subscribeLive} seconds={seconds} at={moment} playing={playing} turn={back ? 1 : 0} focusPlane={focusShown}
     view={{ zoom: at.scale, x: -at.left / at.scale, y: -at.top / at.scale }}
-    interactive={!editing || playingScene} editingPin previewPin={previewPin} replay={editing ? undefined : 0} sceneKeys={!editing} />,
-  [base, id, cover, profile, seconds, playing, back, focusShown, editing, at.scale, at.left, at.top, playingScene, previewPin]);
+    interactive={!editing || playingScene} editingPin previewPin={previewPin} replay={editing ? replays || undefined : replays} sceneKeys={!editing} />,
+  [base, id, cover, profile, seconds, playing, replays, back, focusShown, editing, at.scale, at.left, at.top, playingScene, previewPin]);
 
   return <div ref={frame} className="stage" tabIndex={0} aria-label={tr("Card")} data-dropping={dropping || undefined}
     style={{ cursor }}
