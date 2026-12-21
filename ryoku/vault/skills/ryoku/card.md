@@ -23,7 +23,7 @@ machine's card and sends nothing.
 An agent harness can work the same loop as tools: `ryoku agent setup <harness>
 --write` registers `ryoku-studio`, which is `ryoku-hub studio mcp`. Its tools are
 studio_guide, studio_schema, studio_library, studio_templates, studio_list,
-studio_get, studio_check, studio_render (answers the picture), studio_create,
+studio_get, studio_check, studio_render (one plane as a picture), studio_create,
 studio_duplicate, studio_open, studio_wear and studio_edit, the one write: up to 64
 operations as one locked save and one undo step, with dryRun to check them first.
 

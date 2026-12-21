@@ -913,6 +913,7 @@ func TestStudioMCPRenderAnswersAnImage(t *testing.T) {
 out=$(printf '%s' "$RYOKU_STUDIO_JOB" | sed 's/.*"out":"\([^"]*\)".*/\1/')
 answer=$(printf '%s' "$RYOKU_STUDIO_JOB" | sed 's/.*"answer":"\([^"]*\)".*/\1/')
 case $RYOKU_STUDIO_JOB in *linked*) exit 1 ;; esac
+printf '%s\n' "$RYOKU_STUDIO_JOB" >> "$0.jobs"
 printf 'PNG bytes' > "$out"
 printf '{}' > "$answer"
 `
@@ -923,7 +924,18 @@ printf '{}' > "$answer"
 	t.Setenv("WAYLAND_DISPLAY", "wayland-test")
 	t.Setenv("TMPDIR", tmp)
 	s := studioMCPSession(t)
-	result := s.call("tools/call", map[string]any{"name": "studio_render", "arguments": map[string]any{"id": id, "at": 1.5}})["result"].(map[string]any)
+	// a whole card carries the person's card ID, profile and system details, so a model gets planes only
+	render := s.tools()["studio_render"]["inputSchema"].(map[string]any)
+	if props := render["properties"].(map[string]any); props["front"] != nil || !slices.Contains(render["required"].([]any), any("plane")) ||
+		slices.Contains(props["plane"].(map[string]any)["enum"].([]any), any("sticker")) {
+		t.Errorf("render offers a whole card: %v", render)
+	}
+	for _, args := range []map[string]any{{"id": id}, {"id": id, "plane": "sticker"}, {"id": id, "plane": "art0", "front": true}} {
+		if text, refused := s.try("studio_render", args); !refused {
+			t.Errorf("%v drew: %.80s", args, text)
+		}
+	}
+	result := s.call("tools/call", map[string]any{"name": "studio_render", "arguments": map[string]any{"id": id, "plane": "art0", "at": 1.5}})["result"].(map[string]any)
 	content := result["content"].([]any)
 	image := content[0].(map[string]any)
 	body, _ := base64.StdEncoding.DecodeString(fmt.Sprint(image["data"]))
@@ -935,5 +947,8 @@ printf '{}' > "$answer"
 	}
 	if left, _ := os.ReadDir(tmp); len(left) != 0 {
 		t.Fatalf("render left %v behind", left)
+	}
+	if jobs, _ := os.ReadFile(filepath.Join(bin, "qs.jobs")); strings.Count(string(jobs), "\n") != 1 || !strings.Contains(string(jobs), `"plane":"art0"`) {
+		t.Fatalf("qs drew %s", jobs)
 	}
 }
