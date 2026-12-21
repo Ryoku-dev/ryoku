@@ -104,3 +104,13 @@ test("a paste answer becomes one group; too many layers offers a picture", () =>
   const many = edits.addPasted(design(Array.from({ length: 63 }, (_, i) => ({ id: `f${i}` }))), answer, "art0");
   assert.ok("tooMany" in many && many.tooMany);
 });
+
+// the budget beside the loop reads Studio.budget; the brief's fixtures, through layers made here
+test("the budget fixtures: three moving art planes fit, a moving background and two do not", async () => {
+  const Studio = await import("@hub/studio/editor/Studio.js");
+  const moving = (plane: string) => ({ plane, kind: "shape" as const, motion: [{ preset: "drift", amount: 1, speed: 1, delay: 0 }] }) as unknown as Partial<Layer>;
+  const fits = { ...design(["art0", "art1", "art2"].map(moving)), loop: 6 };
+  const over = { ...design(["background", "art0", "art1"].map(moving)), loop: 6 };
+  assert.deepEqual([Studio.budget(fits).pixels, Studio.budget(fits).fraction <= 1], [47_436_544, true]);
+  assert.deepEqual([Studio.budget(over).pixels, Studio.budget(over).fraction > 1], [71_628_544, true]);
+});
