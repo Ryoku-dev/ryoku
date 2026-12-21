@@ -403,6 +403,12 @@ export function EditorCanvas({ onDrop, onMenu }: { onDrop(files: File[], at: edi
     if (made && !(shift && g.tool !== "line")) update({ tool: "select" });
     if (made && g.tool === "text") setWords(made);
   }
+  // a text layer left with nothing to say cannot be found again, so it goes (WordsEditor.qml finish)
+  function endWords() {
+    const layer = edits.layerOf(store.project, words);
+    setWords("");
+    if (layer && !layer.text.trim()) act.remove([layer.id]);
+  }
   function finishPen(closed: boolean) {
     const { points, plane } = penPoints;
     setPenPoints({ plane, points: [] });
@@ -600,14 +606,15 @@ export function EditorCanvas({ onDrop, onMenu }: { onDrop(files: File[], at: edi
       {readout && <text className="stage-readout" x={pointer.x + 14} y={pointer.y + 24}>{readout}</text>}
     </svg>}
     {wordsLayer && wordsBox && <textarea className="stage-words" aria-label={tr("Words")} autoFocus defaultValue={wordsLayer.text}
+      maxLength={Studio.LIMITS.text} onFocus={event => event.currentTarget.select()}
       style={(({ x, y, width, height }) => ({ left: x, top: y, width: Math.max(80, width), height: Math.max(32, height) }))(Arrange.ofPoints(wordsBox))}
       onChange={event => act.update([wordsLayer.id], { text: event.target.value }, `words:${wordsLayer.id}`)}
-      onBlur={() => setWords("")}
+      onBlur={endWords}
       onKeyDown={event => {
         event.stopPropagation();
         if (event.key === "Escape" || (event.key === "Enter" && event.ctrlKey)) {
           event.preventDefault();
-          setWords("");
+          endWords();
           frame.current!.focus();
         }
       }} />}

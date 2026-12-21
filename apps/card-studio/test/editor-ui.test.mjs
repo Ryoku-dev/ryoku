@@ -76,7 +76,7 @@ async function devtools(port) {
     },
     async key(key, modifiers = 0) {
       const code = key.length === 1 ? `Key${key.toUpperCase()}` : key;
-      const vk = key.length === 1 ? key.toUpperCase().charCodeAt(0) : { ArrowRight: 39, Escape: 27 }[key];
+      const vk = key.length === 1 ? key.toUpperCase().charCodeAt(0) : { ArrowRight: 39, Escape: 27, Backspace: 8 }[key];
       for (const type of ["rawKeyDown", "keyUp"]) await send("Input.dispatchKeyEvent", { type, key, code, windowsVirtualKeyCode: vk, modifiers });
     },
   };
@@ -191,6 +191,22 @@ test("Design makes, moves, undoes, reopens, takes a GIF, meets outside edits and
   await sleep(1500);
   assert.ok(near((await layer(a, text.id)).x, moved.x), "no Undo under a dialog");
   await view.evaluate(`document.getElementById("held").remove()`);
+
+  // the text tool's words open chosen, so typing replaces them; left empty, the layer goes
+  const texts = async () => (await hub("load", a)).layers.filter(l => l.kind === "text").length;
+  const had = await texts();
+  await view.evaluate(`document.querySelector(".stage").focus()`);
+  await view.key("t");
+  await view.click(`document.querySelector(".stage")`);
+  const words = await until(() => view.evaluate(`(() => {
+    const w = document.querySelector("textarea.stage-words");
+    return w && document.activeElement === w && { chosen: w.selectionStart === 0 && w.selectionEnd === w.value.length, max: w.maxLength };
+  })()`), "the words editor");
+  assert.deepEqual(words, { chosen: true, max: 160 });
+  await until(async () => (await texts()) === had + 1, "the new words on disk");
+  await view.key("Backspace");
+  await view.key("Escape");
+  await until(async () => (await texts()) === had, "the empty words gone");
 
   // another design and back: the layers shown are the ones saved
   await opened(b, "Elsewhere");
