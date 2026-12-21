@@ -135,7 +135,10 @@ export function CardCanvas(props: CardViewProps) {
         view.release(...at(event));
         redraw(draw);
       }],
-      ["pointercancel", () => view.cancel()],
+      ["pointercancel", () => {
+        view.cancel();
+        redraw(draw);
+      }],
       ["pointerleave", () => {
         if (!tilt.x && !tilt.y) return;
         tilt.x = tilt.y = 0;

@@ -44,9 +44,11 @@ first with its mirror copy just above:
 ## Frames and the clock
 
 Nothing draws at rest. A view registers its draw with `onFrame`; `redraw(draw)` asks for one more
-frame for that view alone, `invalidate()` for every view (a load landed, the look changed). The
-clock advances once per frame in which some view plays, so views that play together show the same
-moment; a paused view keeps the moment it stopped on, and under reduced motion nothing plays.
+frame for that view alone, `invalidate()` for every view (a load landed, the look or the screen's
+scale changed; `ctx.dpr` follows the scale). A view that throws is reported and the others still
+draw. The clock advances once per frame in which some view plays, so views that play together
+show the same moment; a paused view keeps the moment it stopped on, and under reduced motion
+nothing plays.
 
 ## Pictures and memory
 

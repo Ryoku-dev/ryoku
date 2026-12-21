@@ -11,6 +11,7 @@ import { outlineOffsets, rasterSize } from "./layer.ts";
 import { createPlaneRenderer, planeEntries, qmlLayers } from "./planes.ts";
 import { cssFont, fitText, fontReady, RELEASED, texels, typeface, webpBackground, type Metrics } from "./raster.ts";
 import type { Layer, Project } from "../../shared/project.ts";
+import { onFrame, watchScale } from "./context.ts";
 import type { RenderContext } from "./types.ts";
 import { cardState, fit } from "./view.ts";
 
@@ -282,6 +283,61 @@ test("a plane lets go of a picture it stops showing, which closes a moment later
   draw(shown);
   assert.equal(page.fetched.length, 3);
   assert.equal(planes.ready(), true);
+});
+
+// ---- the frame scheduler ----
+
+// requestAnimationFrame as a page has it, run by hand; what is left runs when the test ends, so
+// the next test can ask for frames again
+function frames(t: TestContext) {
+  const queue: FrameRequestCallback[] = [];
+  const saved = globalThis.requestAnimationFrame;
+  globalThis.requestAnimationFrame = callback => queue.push(callback);
+  const run = (now: number) => { for (const callback of queue.splice(0)) callback(now); };
+  t.after(() => {
+    run(1e9);
+    globalThis.requestAnimationFrame = saved;
+  });
+  return { run, pending: () => queue.length };
+}
+
+test("a view that throws leaves the others drawn", t => {
+  // found in review: the error once skipped every later view of that frame
+  const raf = frames(t);
+  const reported: unknown[] = [];
+  const saved = globalThis.reportError;
+  globalThis.reportError = error => { reported.push(error); };
+  t.after(() => { globalThis.reportError = saved; });
+  const drawn: string[] = [];
+  const stops = [onFrame(() => { throw new Error("broken view"); }), onFrame(() => { drawn.push("b"); })];
+  raf.run(16);
+  stops.forEach(stop => stop());
+  assert.deepEqual(drawn, ["b"]);
+  assert.equal((reported[0] as Error).message, "broken view");
+});
+
+test("a new screen scale reaches the context and draws every view again", t => {
+  // found in review: a view's size in CSS px stays, so only its resize observer once answered
+  const raf = frames(t);
+  const saved = { matchMedia: globalThis.matchMedia, devicePixelRatio: globalThis.devicePixelRatio };
+  const asked: string[] = [], changes: (() => void)[] = [];
+  globalThis.devicePixelRatio = 1;
+  globalThis.matchMedia = (query: string) => {
+    asked.push(query);
+    return { addEventListener: (_type: string, change: () => void) => changes.push(change) } as unknown as MediaQueryList;
+  };
+  t.after(() => Object.assign(globalThis, saved));
+  const ctx = { dpr: 1 } as RenderContext;
+  watchScale(ctx);
+  const seen: number[] = [];
+  const stop = onFrame(() => { seen.push(ctx.dpr); });
+  raf.run(16);
+  globalThis.devicePixelRatio = 2;
+  changes.shift()!();
+  raf.run(32);
+  stop();
+  assert.deepEqual(seen, [1, 2]);
+  assert.deepEqual(asked, ["(resolution: 1dppx)", "(resolution: 2dppx)"]);
 });
 
 // ---- a card view ----

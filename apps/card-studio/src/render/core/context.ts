@@ -26,7 +26,15 @@ function schedule(): void {
     due.clear();
     if (run.length) frames++;
     played = false;
-    for (const draw of run) if (draws.has(draw)) draw(now);
+    for (const draw of run) {
+      if (!draws.has(draw)) continue;
+      // one view's error leaves the others drawn
+      try {
+        draw(now);
+      } catch (error) {
+        reportError(error);
+      }
+    }
     // a frame nobody played in stops the clock, so the next play starts without a jump
     if (!played) last = 0;
   });
@@ -96,7 +104,18 @@ export function createRenderContext(): RenderContext {
     invalidate,
   };
   applyLook(shared, null);
+  watchScale(shared);
   return shared;
+}
+
+/** Keeps `ctx.dpr` the window's: another screen's scale or a zoom changes every view's pixels
+ *  while their size in CSS px, all a ResizeObserver sees, stays. */
+export function watchScale(ctx: RenderContext): void {
+  matchMedia(`(resolution: ${devicePixelRatio}dppx)`).addEventListener("change", () => {
+    ctx.dpr = devicePixelRatio;
+    invalidate();
+    watchScale(ctx);
+  }, { once: true });
 }
 
 /** The look (useLook in src/shell/look.ts) onto the context; null keeps the page's own palette. */
