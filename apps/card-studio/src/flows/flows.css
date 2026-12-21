@@ -55,8 +55,34 @@
 .flow-project-image { aspect-ratio: 630 / 880; }
 .flow-tile-image img, .flow-project-image img { display: block; width: 100%; height: 100%; object-fit: cover; }
 .flow-tile-mark { position: absolute; inset-block-end: 5px; inset-inline-end: 5px; background: var(--surface); border-radius: var(--lithic-corner-menu, var(--control-radius)); width: 22px; height: 22px; padding: 3px; }
-.flow-thumb-card { position: absolute; inset: 0; }
+.flow-thumb-card { width: 100%; height: 100%; min-width: 0; min-height: 0; }
 :root[data-ryoku-look=lithic] :is(.flow-tile-image, .flow-project-image, .flow-tile-mark) { corner-shape: bevel; }
 @container (width < 620px) { .flow-template-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
 @media (max-height: 660px) { .flow-place { padding: 12px; } .flow-create { gap: 12px; } }
 @media (max-width: 620px) { .flow-create { grid-template-columns: 1fr; grid-template-rows: minmax(120px, 37%) minmax(0, 1fr); } }
+
+.flow-import { display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; max-width: 1120px; margin-inline: auto; }
+.flow-import[data-wide] { grid-template-columns: minmax(0, 34%) minmax(0, 1fr); }
+.flow-import-sample { display: grid; grid-template-rows: minmax(0, 1fr) auto; min-height: 0; text-align: center; gap: 8px; }
+.flow-import-sample img { width: 100%; height: 100%; min-height: 0; object-fit: contain; }
+.flow-import-sample figcaption { color: var(--muted); }
+.flow-import-options { align-content: safe center; min-height: 0; overflow: auto; padding: 3px; display: grid; gap: 10px; }
+.flow-import-block { display: grid; gap: 6px; padding: 12px; border: 1px solid var(--line); border-radius: var(--lithic-corner-slab, var(--native-panel-radius)); background: var(--lithic-paint-slab, var(--surface)); }
+.flow-import-block h2 { display: flex; align-items: center; gap: 8px; font-size: 1.1em; font-weight: 650; }
+.flow-import-block svg { color: var(--action); }
+.flow-empty { display: grid; place-items: center; text-align: center; padding: 28px 12px; gap: 8px; }
+.flow-detail { display: grid; grid-template-columns: minmax(0, 45%) minmax(0, 1fr); gap: 16px; }
+.flow-detail h2 { font-weight: 650; font-size: 1.25rem; overflow-wrap: anywhere; }
+.flow-detail-info, .flow-binder-stage { display: grid; align-content: start; gap: 8px; min-width: 0; }
+.flow-binder-stage .flow-actions { justify-content: center; }
+.flow-binder-card { height: clamp(150px, 52dvh, 440px); }
+.flow-binder-card[hidden] { display: none; }
+.flow-media { display: flex; align-items: center; flex-wrap: wrap; justify-content: center; gap: 6px; max-width: 100%; }
+.flow-received-video { display: flex; align-items: start; gap: 4px; width: 100%; }
+.flow-received-video video { min-width: 0; width: 100%; height: auto; max-height: 46dvh; }
+.flow-compare { width: 100%; text-align: start; border-collapse: collapse; }
+.flow-compare :is(th, td) { padding: 4px; border-block-end: 1px solid var(--line); overflow-wrap: anywhere; font-weight: 400; }
+.flow-compare td[data-win] { color: var(--warning); font-weight: 650; }
+.flow-tile[data-sleeve] .flow-project-image { border-color: var(--warning); }
+:root[data-ryoku-look=lithic] .flow-import-block { corner-shape: bevel; }
+@media (max-width: 620px) { .flow-detail { grid-template-columns: 1fr; } }

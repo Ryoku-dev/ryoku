@@ -1,0 +1,236 @@
+// One sandbox, with two local identities: the sender makes and saves the files, then a separate
+// recipient opens the original files. Only native picker answers are stubbed. The rest uses the
+// built renderer, real IPC, worktree Hub and private weston. Signed pictures never leave the box.
+import assert from "node:assert/strict";
+import { mkdir, readdir, readFile, writeFile, symlink, unlink } from "node:fs/promises";
+import { join } from "node:path";
+import { fileURLToPath } from "node:url";
+import { setTimeout as sleep } from "node:timers/promises";
+
+const self = fileURLToPath(import.meta.url);
+const dist = new URL("../../dist-electron/", import.meta.url);
+
+if (process.release.name === "node" && !process.versions.electron) {
+  const { test } = await import("node:test");
+  const { sandbox } = await import("../../scripts/sandbox.mjs");
+  const { default: electron } = await import("electron");
+  test("flows: create, design management, archive, sharing, audio and video", { timeout: 330_000 }, async () => {
+    const box = await sandbox({ gpu: true });
+    try {
+      const { root, env } = box;
+      const qml = join(env.XDG_CONFIG_HOME, "quickshell", "hub");
+      await unlink(qml);
+      await symlink(fileURLToPath(new URL("../../../../ryoku/hub/quickshell/", import.meta.url)), qml);
+      const hub = async (...args) => {
+        const answer = await box.run("ryoku-hub", args);
+        assert.equal(answer.code, 0, answer.stderr);
+        return JSON.parse(answer.stdout);
+      };
+      const make = async args => { const out = await box.run("ffmpeg", ["-v", "error", "-threads", "1", ...args]); assert.equal(out.code, 0, out.stderr); };
+      const song = join(root, "tone.wav"), video = join(root, "test.mp4"), pictures = join(env.HOME, "Pictures");
+      await make(["-f", "lavfi", "-i", "sine=frequency=440:duration=8", song]);
+      await make(["-f", "lavfi", "-i", "testsrc2=size=192x128:rate=20:duration=3", "-f", "lavfi", "-i", "sine=frequency=620:duration=3",
+        "-c:v", "libx264", "-pix_fmt", "yuv420p", "-c:a", "aac", "-shortest", video]);
+      const words = await box.run("ryoku-hub", ["profile", "set", "text.name=Fixture maker"]);
+      assert.equal(words.code, 0, words.stderr);
+      const exported = join(root, "sample.ryokuproject");
+      const archive = await hub("studio", "create", "--template", "plain", "--name", "Archive source");
+      await hub("studio", "export-project", archive.id, exported);
+      const shots = process.env.CARD_STUDIO_WP7_SHOTS;
+      const sender = await box.run(electron, [self], { env: { WP7_TEST: JSON.stringify({ root, song, video, pictures, exported, shots }) } });
+      assert.equal(sender.code, 0, sender.stderr);
+      const outcome = JSON.parse(sender.stdout.trim().split("\n").at(-1));
+      assert.ok(outcome.id && outcome.videoFile && outcome.stillFile);
+      const check = await hub("studio", "check", outcome.id);
+      assert.equal(check.canSubmit, true);
+      const pack = await hub("studio", "pack", outcome.id);
+      assert.equal(pack.ok, true);
+      const receiverEnv = Object.fromEntries(["HOME", "XDG_CONFIG_HOME", "XDG_DATA_HOME", "XDG_STATE_HOME", "XDG_CACHE_HOME"].map(key => [key, join(root, "receiver", key)]));
+      for (const path of Object.values(receiverEnv)) await mkdir(path, { recursive: true });
+      const receiver = await box.run(electron, [self], { env: { ...receiverEnv, WP7_TEST: JSON.stringify({ ...outcome, root, receiver: true }) } });
+      assert.equal(receiver.code, 0, receiver.stderr);
+      const verified = JSON.parse(receiver.stdout.trim().split("\n").at(-1));
+      assert.ok(verified.videoSeconds > 0 && verified.original && verified.stillVerified);
+      console.log(JSON.stringify({ sender: outcome.proof, receiver: verified, pack: [check.canSubmit, pack.ok], shots: shots ? 6 : 0 }));
+    } finally { await box.close(); }
+  });
+} else {
+  const { app, dialog } = await import("electron");
+  const { registerScheme, serveScheme } = await import(new URL("protocol.mjs", dist));
+  const { openWindow } = await import(new URL("window.mjs", dist));
+  const { createContext } = await import(new URL("ipc/context.mjs", dist));
+  const { registerAll } = await import(new URL("ipc/index.mjs", dist));
+  const { registerTheme } = await import(new URL("theme.mjs", dist));
+  const data = JSON.parse(process.env.WP7_TEST);
+  const picks = data.receiver ? [data.videoFile, data.stillFile] : [data.exported, data.song, data.video];
+  dialog.showOpenDialog = async () => {
+    const file = picks.shift();
+    return { canceled: !file, filePaths: file ? [file] : [] };
+  };
+  registerScheme();
+  let step = "start";
+  const watchdog = setTimeout(() => { console.error(`Timed out at ${step}`); app.exit(1); }, 100_000);
+  watchdog.unref();
+  const wait = async (check, label, ms = 20_000) => {
+    for (const until = Date.now() + ms; Date.now() < until;) {
+      const found = await check();
+      if (found) return found;
+      await sleep(100);
+    }
+    throw new Error(`Timed out: ${label}`);
+  };
+  void app.whenReady().then(async () => {
+    serveScheme();
+    if (!data.receiver) { await mkdir(data.pictures, { recursive: true }); app.setPath("pictures", data.pictures); }
+    let win;
+    const ctx = createContext(() => win);
+    registerAll(ctx);
+    registerTheme(ctx);
+    ctx.handle("studio:app:ready", () => ({ section: data.receiver ? "import" : "create", project: null }));
+    ctx.handle("studio:app:quit-ready", () => undefined);
+    win = openWindow({ hidden: true, width: 960, height: 540 });
+    win.show();
+    const js = (script, user = false) => win.webContents.executeJavaScript(script, user).catch(error => {
+      throw new Error(`${step}: renderer failed evaluating ${script.slice(0, 180)}`, { cause: error });
+    });
+    const button = name => `[...(document.querySelector('[role=alertdialog]') ?? document.querySelector('.flow-dialog') ?? document.querySelector('.section') ?? document).querySelectorAll('button'), ...document.querySelectorAll('.activity-rail button, [role=menuitem]')].find(b => !b.disabled && b.offsetWidth && (b.getAttribute('aria-label') === ${JSON.stringify(name)} || b.textContent.trim() === ${JSON.stringify(name)}))`;
+    const click = async name => {
+      step = name;
+      await wait(() => js(`!!(${button(name)})`), name).catch(async error => {
+        error.message += `; controls ${JSON.stringify(await js(`[...document.querySelectorAll('button, [role=menuitem]')].filter(b => b.offsetWidth).map(b => b.getAttribute('aria-label') || b.getAttribute('title') || b.textContent.trim())`))}`;
+        throw error;
+      });
+      await js(`(${button(name)}).click()`, true);
+    };
+    const text = (word, ms) => wait(() => js(`document.body.innerText.includes(${JSON.stringify(word)})`), word, ms);
+    const dialogVisible = () => js(`!!document.querySelector('.flow-dialog')`);
+    const closed = () => wait(async () => !await dialogVisible(), "dialog closed");
+    const shot = async name => {
+      if (!data.shots) return;
+      step = `shot ${name}`;
+      await js("new Promise(done => requestAnimationFrame(() => requestAnimationFrame(done)))");
+      await sleep(150);
+      const png = await win.webContents.capturePage(undefined, { stayHidden: true });
+      assert.deepEqual(png.getSize(), { width: 960, height: 540 });
+      await writeFile(join(data.shots, `wp7-${name}.png`), png.toPNG());
+    };
+    const invoke = async (channel, payload) => {
+      const answer = await js(`window.studio.invoke(${JSON.stringify(channel)}, ${JSON.stringify(payload) ?? "undefined"})`);
+      assert.equal(answer.ok, true, JSON.stringify(answer.error));
+      return answer.value;
+    };
+    const projects = () => invoke("studio:core:projects");
+    const nameValue = () => js(`document.querySelector('.ed-name')?.value`);
+    const playingMedia = (tag, within = ".flow-dialog") => wait(() => js(`(() => {
+      const media = document.querySelector(${JSON.stringify(`${within} ${tag}`)});
+      return media && !media.paused && media.currentTime > .15 ? media.currentTime : 0;
+    })()`), `playing ${tag}`, 12_000);
+    await wait(() => js("!!window.__harnessReady").catch(() => false), "window ready");
+    if (data.receiver) {
+      await click("Open a card");
+      await text("Added to your binder", 55_000);
+      await text("Original file verified at import");
+      assert.match(await js("document.body.innerText"), /Original by /);
+      await click("Play video");
+      const videoSeconds = await playingMedia("video");
+      await click("Close video");
+      await click("Open a card");
+      await text("Added to your binder", 55_000);
+      const list = await invoke("studio:flows:card-list");
+      assert.equal(list.cards.length, 1);
+      const card = list.cards[0];
+      const original = card.editions.length >= 2;
+      const stillVerified = card.sceneOriginal && !card.videoRev;
+      await click("Next print");
+      await click("Play video");
+      await playingMedia("video");
+      console.log(JSON.stringify({ videoSeconds, original, stillVerified }));
+      return app.exit(0);
+    }
+    await text("Create design");
+    await wait(() => js(`document.querySelector('.flow-create canvas')?.width > 100 && document.querySelector('.flow-tile img')?.naturalWidth > 0`), "template canvas and thumbnail");
+    await click("Pause");
+    await shot("create");
+    const count = (await projects()).length;
+    await click("GIF loops");
+    assert.equal((await projects()).length, count);
+    await click("Create design");
+    await wait(() => nameValue(), "template opened");
+    if (await js(`!!(${button("More")})`)) await click("More");
+    await click("Designs");
+    await text("Ready-made, yours to change");
+    await js(`document.querySelector('.flow-projects')?.scrollIntoView({ block: 'end' })`);
+    await wait(() => js(`document.querySelector('.flow-projects canvas')?.width > 40`), "design thumbnail");
+    await shot("designs");
+    const initial = await projects();
+    const row = initial.find(p => p.name !== "Archive source");
+    await js(`document.querySelector('button[aria-label=${JSON.stringify(`Open ${row.name}`)}]').closest('article').querySelector('button[aria-label=Rename]').click()`);
+    await js(`(() => { const input = document.querySelector('.flow-projects input');
+      Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set.call(input, 'Flow journey');
+      input.dispatchEvent(new Event('input', {bubbles:true})); input.focus(); })()`);
+    await js("document.querySelector('.flow-projects form').requestSubmit()");
+    await wait(async () => (await projects()).some(p => p.name === "Flow journey"), "rename saved");
+    const designAction = async (name, operation) => {
+      const control = `document.querySelector('button[aria-label=${JSON.stringify(`Open ${name}`)}]')?.closest('article')?.querySelector('button[aria-label=${JSON.stringify(operation)}]:not(:disabled)')`;
+      await wait(() => js(`!!(${control})`), operation);
+      await js(`(${control}).click()`);
+    };
+    await designAction("Flow journey", "Duplicate");
+    const copy = await wait(async () => (await projects()).find(p => !initial.some(known => known.id === p.id)), "duplicate saved");
+    await wait(() => js(`!!document.querySelector('button[aria-label=${JSON.stringify(`Open ${copy.name}`)}]')`), "duplicate tile");
+    await designAction(copy.name, "Delete");
+    await click("Delete");
+    await wait(async () => !(await projects()).some(p => p.id === copy.id), "duplicate deleted");
+    await click("Close"); await closed();
+    await click("Import");
+    await text("Editable projects");
+    await shot("import");
+    await click("Open project");
+    await wait(async () => (await projects()).filter(p => p.name === "Archive source").length === 2, "archive imported");
+    await click("Create"); await click("Blank canvas");
+    await wait(async () => (await nameValue()) === "My card", "blank canvas opened");
+    const base = (await projects())[0];
+    await click("Share");
+    await text("Share your card");
+    await shot("share");
+    await click("Save: Share PNG");
+    await text("Saved to", 75_000);
+    const [stillName] = await readdir(data.pictures);
+    assert.ok(stillName?.endsWith(".png"));
+    await click("Add music");
+    await click("Choose song");
+    await click("Loop selection");
+    const audioSeconds = await playingMedia("audio");
+    await click("Stop preview");
+    await wait(() => js(`document.querySelector('audio')?.paused`), "audition stopped");
+    await shot("music");
+    await click("Save clip");
+    await text("Clip saved to this design.", 25_000);
+    assert.equal((await invoke("studio:flows:music", { id: base.id, action: "get" })).durationMs, 8000);
+    await click("Remove clip");
+    await wait(async () => (await invoke("studio:flows:music", { id: base.id, action: "get" })) === null, "clip gone");
+    await click("Done");
+    await click("Add video");
+    await click("Choose video");
+    await click("Play video");
+    const videoSeconds = await playingMedia("video");
+    await click("Pause video");
+    await click("Forward 0.1 seconds");
+    await shot("video");
+    await click("Save video");
+    await text("Thumbnail in chat · Play video in Binder", 30_000);
+    assert.ok((await invoke("studio:flows:video", { id: base.id, action: "get" })).posterMs > 100);
+    assert.equal(await js(`!!(${button("Save: Share GIF")})`), false);
+    await click("Save: Share PNG");
+    await text("Saved to", 75_000);
+    const videoName = (await readdir(data.pictures)).find(name => name !== stillName);
+    assert.ok(videoName?.endsWith(".png"));
+    const files = [join(data.pictures, stillName), join(data.pictures, videoName)];
+    const sizes = await Promise.all(files.map(file => readFile(file).then(bytes => bytes.length)));
+    console.log(JSON.stringify({ id: row.id, stillFile: files[0], videoFile: files[1], proof: { sizes, audioSeconds, videoSeconds } }));
+    app.exit(0);
+  }).catch(async error => {
+    console.error(error.stack ?? String(error));
+    app.exit(1);
+  });
+}
