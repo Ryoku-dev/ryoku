@@ -1,5 +1,5 @@
 // The window's one WebGL2 renderer and the context every renderer area draws with: the
-// desktop's look, studio:// names and a frame scheduler. Stub until the renderer core (WP2).
+// desktop's look, studio:// names, one frame scheduler and one clock.
 import * as THREE from "three";
 import type { Look } from "../../shared/api/core.ts";
 import type { RenderContext } from "./types.ts";
@@ -11,20 +11,63 @@ const ROLES: Record<string, string> = {
   jasper: "--danger", amber: "--warning", ground: "--rail", vein: "--line", edge: "--edge", scrim: "--scrim",
 };
 
-// Draws run on the next animation frame after any invalidate(); none run at rest.
-const draws = new Set<(now: number) => void>();
+// Draws run on the next animation frame, and only the ones that asked: invalidate() asks for
+// all of them (a load landed, the look changed), redraw() for one view that plays or is
+// dragged. Nothing runs at rest.
+type Draw = (now: number) => void;
+const draws = new Set<Draw>();
+const due = new Set<Draw>();
 let queued = 0;
-function invalidate(): void {
+let frames = 0;
+function schedule(): void {
   queued ||= requestAnimationFrame(now => {
     queued = 0;
-    for (const draw of [...draws]) draw(now);
+    const run = [...due];
+    due.clear();
+    if (run.length) frames++;
+    played = false;
+    for (const draw of run) if (draws.has(draw)) draw(now);
+    // a frame nobody played in stops the clock, so the next play starts without a jump
+    if (!played) last = 0;
   });
 }
-export function onFrame(draw: (now: number) => void): () => void {
-  draws.add(draw);
-  invalidate();
-  return () => { draws.delete(draw); };
+function invalidate(): void {
+  for (const draw of draws) due.add(draw);
+  if (due.size) schedule();
 }
+/** Runs `draw` on the next frame (and whenever invalidate() runs) until the returned stop. */
+export function onFrame(draw: Draw): () => void {
+  draws.add(draw);
+  redraw(draw);
+  return () => { draws.delete(draw); due.delete(draw); };
+}
+/** One more frame for this draw alone. */
+export function redraw(draw: Draw): void {
+  if (!draws.has(draw)) return;
+  due.add(draw);
+  schedule();
+}
+/** Frames that ran a draw since the window opened: the proof that nothing draws at rest. */
+export const framesDrawn = (): number => frames;
+
+// One clock for every view: it advances once per frame in which some view plays, so views that
+// play together show the same moment. A view reads it with the frame's timestamp.
+let seconds = 0;
+let last = 0;
+let played = false;
+export function clock(now: number): number {
+  played = true;
+  if (now !== last) {
+    if (last) seconds += Math.min(0.1, (now - last) / 1000);
+    last = now;
+  }
+  return seconds;
+}
+
+// A lost context drops every texture a renderer drew into; areas keep the epoch they drew in
+// and rebuild when it changes.
+let epoch = 0;
+export const contextEpoch = (): number => epoch;
 
 let shared: RenderContext | null = null;
 
@@ -35,6 +78,10 @@ export function createRenderContext(): RenderContext {
   // sizes are device pixels, and passes draw over what a target holds, so nothing clears behind their back
   renderer.setPixelRatio(1);
   renderer.autoClear = false;
+  renderer.domElement.addEventListener("webglcontextrestored", () => {
+    epoch++;
+    invalidate();
+  });
   shared = {
     renderer,
     dpr: devicePixelRatio,
@@ -60,6 +107,11 @@ export function applyLook(ctx: RenderContext, look: Look | null): void {
   ctx.reducedMotion = look?.reduceMotion ?? false;
   ctx.colors = Object.fromEntries(Object.entries(ROLES).map(([role, name]) => [role, css.getPropertyValue(name).trim()]));
   ctx.invalidate();
+}
+
+/** A premultiplied target with no depth: what every pass and plane draws into. */
+export function target(width: number, height: number): THREE.WebGLRenderTarget {
+  return new THREE.WebGLRenderTarget(Math.max(1, width), Math.max(1, height), { depthBuffer: false });
 }
 
 const BLIT = new THREE.ShaderMaterial({
