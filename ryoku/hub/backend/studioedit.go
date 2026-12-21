@@ -63,7 +63,8 @@ func studioEdit(id string, change func(doc map[string]any, dir string) error) (s
 }
 
 // Patch clients apply the same validated edit in memory, then save
-// their draft against its own base. Only a plain edit writes here.
+// their draft against its own base, and a dry run answers exactly what
+// the edit would store. Only a plain edit writes here.
 func studioEditProject(id string, patch bool, change func(doc map[string]any, dir string) error) (studioProject, error) {
 	dir, err := studioDir(id)
 	if err != nil {
@@ -338,53 +339,60 @@ func studioAdd(id, kind string, pairs []string) (studioLayer, error) {
 		return studioLayer{}, fmt.Errorf("unknown layer kind %q; use shape, icon, image, text, path or qml", kind)
 	}
 	layerID := ""
-	p, err := studioEdit(id, func(doc map[string]any, dir string) error {
-		layers, _ := doc["layers"].([]any)
-		if len(layers) >= studioLayerLimit {
-			return fmt.Errorf("a project can have at most %d layers", studioLayerLimit)
-		}
-		for layerID == "" || studioIndex(layers, layerID) >= 0 {
-			made, err := studioNewID()
-			if err != nil {
-				return err
-			}
-			layerID = "l" + made[:4]
-		}
-		color := any("")
-		if kind != "image" && kind != "qml" {
-			color, _ = studioValue(doc, "color", "ink")
-		}
-		w, h := 0.4, 0.4
-		switch kind {
-		case "text":
-			w, h = 0.6, 0.16
-		case "path", "qml":
-			w, h = 1, 1
-		}
-		text := ""
-		if kind == "text" {
-			text = "RYOKU"
-		}
-		doc["layers"] = append(layers, map[string]any{
-			"id": layerID, "name": strings.ToUpper(kind[:1]) + kind[1:], "plane": "art0", "kind": kind, "src": "", "text": text, "font": "display",
-			"x": 0.5, "y": 0.5, "w": w, "h": h, "rotation": 0.0, "skewX": 0.0, "flipX": false, "flipY": false, "opacity": 1.0,
-			"color": color, "outline": map[string]any{"width": 0.0, "color": "#000000"}, "mirror": false, "visible": true,
-			"locked": false, "group": "", "motion": []any{},
-		})
-		if err := studioPairs(doc, layerID, pairs); err != nil {
-			return err
-		}
-		if err := studioKnownSources(doc); err != nil {
-			return err
-		}
-		layer, _ := studioStep(doc["layers"], layerID)
-		return studioFitNew(doc, layer.(map[string]any), pairs)
+	p, err := studioEdit(id, func(doc map[string]any, _ string) (err error) {
+		layerID, err = studioAddLayer(doc, kind, pairs)
+		return err
 	})
 	if err != nil {
 		return studioLayer{}, err
 	}
 	i := slices.IndexFunc(p.Layers, func(l studioLayer) bool { return l.ID == layerID })
 	return p.Layers[i], nil
+}
+
+// studioAddLayer is studioAdd on a project already open for an edit; it answers the new layer's id
+func studioAddLayer(doc map[string]any, kind string, pairs []string) (string, error) {
+	layers, _ := doc["layers"].([]any)
+	if len(layers) >= studioLayerLimit {
+		return "", fmt.Errorf("a project can have at most %d layers", studioLayerLimit)
+	}
+	layerID := ""
+	for layerID == "" || studioIndex(layers, layerID) >= 0 {
+		made, err := studioNewID()
+		if err != nil {
+			return "", err
+		}
+		layerID = "l" + made[:4]
+	}
+	color := any("")
+	if kind != "image" && kind != "qml" {
+		color, _ = studioValue(doc, "color", "ink")
+	}
+	w, h := 0.4, 0.4
+	switch kind {
+	case "text":
+		w, h = 0.6, 0.16
+	case "path", "qml":
+		w, h = 1, 1
+	}
+	text := ""
+	if kind == "text" {
+		text = "RYOKU"
+	}
+	doc["layers"] = append(layers, map[string]any{
+		"id": layerID, "name": strings.ToUpper(kind[:1]) + kind[1:], "plane": "art0", "kind": kind, "src": "", "text": text, "font": "display",
+		"x": 0.5, "y": 0.5, "w": w, "h": h, "rotation": 0.0, "skewX": 0.0, "flipX": false, "flipY": false, "opacity": 1.0,
+		"color": color, "outline": map[string]any{"width": 0.0, "color": "#000000"}, "mirror": false, "visible": true,
+		"locked": false, "group": "", "motion": []any{},
+	})
+	if err := studioPairs(doc, layerID, pairs); err != nil {
+		return "", err
+	}
+	if err := studioKnownSources(doc); err != nil {
+		return "", err
+	}
+	layer, _ := studioStep(doc["layers"], layerID)
+	return layerID, studioFitNew(doc, layer.(map[string]any), pairs)
 }
 
 func studioKeep(doc map[string]any, pictures map[string]studioAsset) {

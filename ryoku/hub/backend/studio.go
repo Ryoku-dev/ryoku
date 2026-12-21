@@ -1273,6 +1273,10 @@ func studioWebPAsset(data []byte) (studioAsset, error) {
 }
 
 func runStudio(args []string) error {
+	// the MCP session owns stdout until stdin closes, so it prints no answer of its own
+	if len(args) > 0 && args[0] == "mcp" {
+		return runStudioMCP(args[1:], os.Stdin, os.Stdout)
+	}
 	out, err := studioCommand(args, os.Stdin)
 	enc := json.NewEncoder(os.Stdout)
 	if err != nil {
