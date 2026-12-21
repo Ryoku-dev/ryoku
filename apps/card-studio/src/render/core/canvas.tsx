@@ -9,7 +9,7 @@ import { useEffect, useRef } from "react";
 import * as THREE from "three";
 import { tr } from "../../shared/i18n.ts";
 import { useLook } from "../../shell/look.ts";
-import card, { designOf, worldShown } from "../card/index.ts";
+import card, { designOf, sceneOf, worldOf } from "../card/index.ts";
 import { entranceScale } from "../card/geometry.ts";
 import { createSceneView } from "../scenes/view.ts";
 import { applyLook, blit, clock, createRenderContext, onFrame, redraw, target } from "./context.ts";
@@ -53,6 +53,8 @@ export function CardCanvas(props: CardCanvasProps) {
     let ready = false;
     let replayed = latest.current.replay; // the counter this view has played
     let entranceAt = replayed === undefined ? -Infinity : performance.now();
+    // a view that mounts or replays with a counter starts its clock at zero, so the scene's first frame is frame zero
+    let origin = 0, begin = replayed !== undefined;
 
     const draw = (now: number) => {
       const p = latest.current;
@@ -62,13 +64,14 @@ export function CardCanvas(props: CardCanvasProps) {
       const moving = running || view.needsFrames();
       const dt = last ? Math.min((now - last) / 1000, 0.1) : 0;
       last = moving ? now : 0;
+      if (begin || p.replay !== replayed) { origin = clock(now); begin = false; shown = 0; }
       // one clock for every view that plays; a paused view keeps the moment it stopped on
-      if (running && p.seconds === undefined) shown = clock(now) % loop;
+      if (running && p.seconds === undefined) shown = (clock(now) - origin) % loop;
       const seconds = p.seconds ?? shown;
-      const world = worldShown(project);
+      const world = worldOf(p.source);
       // focused, the plane is drawn alone and the pointer is in its units: no world to turn
       const focus = project && p.source.kind === "design" ? p.focusPlane ?? null : null;
-      view.update({ settings: project?.card.scene ?? null, playing: running, interactive: !!p.interactive && world && !focus, time: seconds * 6 / loop, reducedMotion: ctx.reducedMotion, scene: cardRenderer.world() });
+      view.update({ settings: project?.card.scene ?? sceneOf(p.source), playing: running, interactive: !!p.interactive && world && !focus, time: seconds * 6 / loop, reducedMotion: ctx.reducedMotion, scene: cardRenderer.world() });
       view.advance(dt);
       const state = cardState(p, seconds, world ? view.state() : null, tilt);
       if (p.replay !== replayed) {
@@ -169,8 +172,10 @@ export function CardCanvas(props: CardCanvasProps) {
     // arrows and Space turn and tap the world, ahead of the page's own keys; a field keeps its own
     const key = (event: KeyboardEvent) => {
       const p = latest.current;
-      const field = event.target instanceof HTMLElement && (event.target.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(event.target.tagName));
-      if (!sceneKeysOn(p, worldShown(designOf(p.source))) || field || event.ctrlKey || event.altKey || event.metaKey || event.shiftKey) return;
+      // Space on a focused button presses it
+      const field = event.target instanceof HTMLElement && (event.target.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(event.target.tagName)
+        || (event.key === " " && event.target.tagName === "BUTTON"));
+      if (!sceneKeysOn(p, worldOf(p.source)) || field || event.ctrlKey || event.altKey || event.metaKey || event.shiftKey) return;
       if (!view.key(event.key)) return;
       event.preventDefault();
       event.stopPropagation();

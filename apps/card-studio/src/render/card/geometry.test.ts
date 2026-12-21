@@ -3,7 +3,7 @@ import test from "node:test";
 import type { Project } from "../../shared/project.ts";
 import type { CardSource, CardState } from "../core/types.ts";
 import { art, card, corner, designOf, entranceScale, flipProgress, glimmer, markPaths, phase, pinBox, planeBox, planeRect, rect, sceneOf,
-  stampBox, stickerOf, TYPE, worldShown } from "./geometry.ts";
+  stampBox, stickerOf, TYPE, worldOf, worldShown } from "./geometry.ts";
 
 const classic = { source: { kind: "classic" }, profile: null } as CardState;
 const sticker = { enabled: true, x: .5, y: .5, large: false, details: true, pinX: .5, pinY: .5, pinMoved: true, pinStyle: "halo" };
@@ -105,4 +105,12 @@ test("a video card keeps its words but none of its planes, scene, effects or own
   const own = { ...project, card: { ...project.card, sticker: { enabled: true, x: .4, y: .6, large: true, details: true } } };
   assert.equal(stickerOf({ ...source, project: own }), own.card.sticker);
   assert.equal(designOf({ kind: "design", projectId: "", project }), project);
+});
+
+test("a received print turns a world only when its scene is not the flat print preset", () => {
+  const print = (scene: unknown): CardSource => ({ kind: "print", entry: { scene } } as unknown as CardSource);
+  assert.equal(worldOf(print({ preset: "pond" })), true);
+  assert.equal(worldOf(print({ preset: "print" })), false);
+  assert.equal(worldOf(print(undefined)), false);
+  assert.equal(worldOf({ kind: "classic" } as CardSource), false);
 });

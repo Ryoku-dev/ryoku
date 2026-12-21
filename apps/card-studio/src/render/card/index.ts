@@ -13,7 +13,7 @@ import { FACE, images } from "./images.ts";
 import { painter } from "./painter.ts";
 import { reverse, sticker } from "./sticker.ts";
 import { lens, worlds } from "./world.ts";
-export { designOf, sceneOf, worldShown } from "./geometry.ts";
+export { designOf, sceneOf, worldOf, worldShown } from "./geometry.ts";
 
 export default {
   create(ctx, planes) {

@@ -1,7 +1,7 @@
 // Binder.qml and BinderCard.qml at 3dd4b8264. A newly added card is re-read through cards list
 // before display, so CardCanvas and the media buttons see the same verified print and revision.
 import { ArrowClockwiseIcon, CaretLeftIcon, CaretRightIcon, PlayIcon, StackIcon } from "@phosphor-icons/react";
-import { useEffect, useState, type KeyboardEvent } from "react";
+import { useEffect, useState } from "react";
 import { IconButton } from "../editor/controls.tsx";
 import { CardCanvas } from "../render/core/canvas.tsx";
 import { scenes } from "../render/scenes/registry.ts";
@@ -114,7 +114,6 @@ function Detail({ entry, busy, choosePrint, index, remove, usePicture }: {
   const [playing, setPlaying] = useState(true);
   const [back, setBack] = useState(false);
   const [replay, setReplay] = useState(0);
-  const [orbit, setOrbit] = useState({ yaw: 0, pitch: 0 });
   const [certificate, setCertificate] = useState(false);
   const [compare, setCompare] = useState(false);
   const [videoOpen, setVideoOpen] = useState(false);
@@ -127,28 +126,18 @@ function Detail({ entry, busy, choosePrint, index, remove, usePicture }: {
   const missing = !!preset && preset !== "print" && !scenes[preset];
   const rank = rarity(entry);
   const total = entry.editions?.length ?? 0;
-  const source = print ? { ...entry, scene: entry.scene && { ...entry.scene, yaw: entry.scene.yaw + orbit.yaw, pitch: entry.scene.pitch + orbit.pitch } }
-    : { ...entry, printRev: undefined, scene: undefined, scenePin: undefined };
-  const turnScene = (event: KeyboardEvent) => {
-    if (!motion || !playing || back || reduced || missing || event.target instanceof HTMLButtonElement) return;
-    const yaw = event.key === "ArrowLeft" ? -12 : event.key === "ArrowRight" ? 12 : 0;
-    const pitch = event.key === "ArrowUp" ? 8 : event.key === "ArrowDown" ? -8 : 0;
-    if (yaw || pitch) {
-      event.preventDefault();
-      setOrbit({ yaw: orbit.yaw + yaw, pitch: Math.max(-60, Math.min(60, orbit.pitch + pitch)) });
-    }
-  };
+  const source = print ? entry : { ...entry, printRev: undefined, scene: undefined, scenePin: undefined };
   return <div className="flow-detail">
     <div className="flow-binder-stage">
-      <div className="flow-binder-card" hidden={videoOpen} tabIndex={motion && !reduced ? 0 : undefined} aria-label={entry.name} onKeyDown={turnScene}>
-        <CardCanvas key={replay} className="flow-sample-card" source={{ kind: "print", entry: source }} turn={back ? 1 : 0}
-          playing={motion && playing && !back && !reduced} interactive={motion && playing && !back && !reduced} />
+      <div className="flow-binder-card" hidden={videoOpen} aria-label={entry.name}>
+        <CardCanvas className="flow-sample-card" source={{ kind: "print", entry: source }} turn={back ? 1 : 0} replay={replay}
+          playing={motion && playing && !back && !reduced} interactive={motion && playing && !back && !reduced} sceneKeys />
       </div>
       <div className="flow-actions">
         {!videoOpen && sticker && <Button size="compact" variant="outline" onClick={() => setBack(!back)}>{back ? tr("Front") : tr("Back of card")}</Button>}
         {motion && !reduced && <>
           <Button size="compact" variant="ghost-muted" disabled={back} onClick={() => setPlaying(!playing)}>{playing ? tr("Pause") : tr("Play")}</Button>
-          <IconButton icon={ArrowClockwiseIcon} label={tr("Replay")} onClick={() => { setReplay(replay + 1); setOrbit({ yaw: 0, pitch: 0 }); setBack(false); setPlaying(true); }} />
+          <IconButton icon={ArrowClockwiseIcon} label={tr("Replay")} onClick={() => { setReplay(replay + 1); setBack(false); setPlaying(true); }} />
         </>}
         {video && <BinderMedia key={entry.videoRev} kind="video" entry={entry} rewind={replay} showVideo={setVideoOpen} />}
         {print && !video && verifiedMedia(entry, "music") && <BinderMedia key={entry.musicRev} kind="music" entry={entry} paused={!playing || back} rewind={replay} />}

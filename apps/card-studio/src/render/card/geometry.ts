@@ -57,6 +57,12 @@ export function worldShown(project: Project | null): boolean {
   const preset = project?.card.scene?.preset;
   return !!project?.card.sticker?.enabled && !!preset && preset !== "print" && !project.face;
 }
+// a received print carries its scene only when it plays one; the pointer and keys turn that world too
+export function worldOf(source: CardSource): boolean {
+  if (source.kind !== "print") return worldShown(designOf(source));
+  const preset = source.entry.scene?.preset;
+  return !!preset && preset !== "print";
+}
 
 // TradingCard.qml: a friend's picture needs a verified badge or a live or kept
 // record, their design a verified badge or an approved publication
