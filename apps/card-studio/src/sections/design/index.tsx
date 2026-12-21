@@ -17,7 +17,7 @@ function Design() {
   return <Placeholder title="Design" about="The editor arrives with its own package.">
     <label className="placeholder-field">
       <span>Name</span>
-      <input value={project.name} maxLength={120} onChange={event => store.commit(current => ({ ...current, name: event.target.value }), "name")} />
+      <input value={project.name} maxLength={120} onChange={event => store.change("name", current => ({ ...current, name: event.target.value }))} />
     </label>
     <div className="placeholder-row">
       <Button variant="outline" size="icon" title="Undo" disabled={!canUndo} onClick={store.undo}><ArrowCounterClockwiseIcon /></Button>

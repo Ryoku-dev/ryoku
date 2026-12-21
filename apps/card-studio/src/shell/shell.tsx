@@ -26,24 +26,26 @@ const fail = (error: Error) => toast(error.message, { error: true });
 
 function go({ section, project }: core.Target) {
   navigate(section);
-  if (project) store.open(project).then(ok => { if (!ok) toast(tr("The open design could not be saved, so it stays open.")); }, fail);
+  // the open design is saved first; when it cannot be, it stays open and the reason shows
+  if (project && project !== store.id) store.open(project).catch(fail);
 }
 
-// Quit waits for the design to reach the disk; when it cannot, the person chooses.
+// Quit waits for the design to reach the disk; when it cannot, the person chooses. A conflict
+// or a deleted design offers the copy (R21), never an export.
 async function quit() {
-  let saved = await store.flush();
-  if (!saved && !store.snapshot().error) saved = await store.flush();
-  while (!saved) {
+  for (;;) {
+    const reason = await store.flush().then(() => null, (error: Error) => error.message);
+    if (reason === null) return core.quitReady(true);
+    const copy = !!store.conflict;
     const choice = await ask({
       title: tr("Your latest changes are not saved"),
-      body: store.snapshot().error ?? undefined,
-      actions: [tr("Try again"), tr("Quit without saving"), tr("Keep open")],
+      body: reason,
+      actions: [copy ? (store.conflict?.gone ? tr("Save as a new design") : tr("Save mine as a copy")) : tr("Try again"), tr("Quit without saving"), tr("Keep open")],
     });
-    if (choice === 0) saved = await store.flush();
-    else if (choice === 1) break;
-    else return core.quitReady(false);
+    if (choice === 1) return core.quitReady(true);
+    if (choice !== 0) return core.quitReady(false);
+    if (copy) await store.resolve("copy").catch(fail);
   }
-  return core.quitReady(true);
 }
 
 export function Shell() {
@@ -54,9 +56,8 @@ export function Shell() {
     void (async () => {
       stops.push(await followLook());
       stops.push(listen<core.Target>("studio:app:open", go));
-      stops.push(listen<core.ProjectChanged>("studio:project:changed", ({ id, md5 }) => {
-        if (id === store.snapshot().id) store.outside(md5 ?? "").catch(fail); // WP6 replaces this store (R20, R21)
-      }));
+      // the open design's project.json changed, stopped validating or went (R20, R21)
+      stops.push(listen<core.ProjectChanged>("studio:project:changed", event => store.disk(event)));
       stops.push(listen("studio:app:quit", () => void quit().catch(fail)));
       const first = await core.ready();
       go({ ...first, section: first.section || "create" });

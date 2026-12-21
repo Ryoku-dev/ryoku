@@ -17,7 +17,7 @@ function Create() {
   const [list, setList] = useState<ProjectEntry[] | null>(null);
   const refresh = () => core.projects().then(setList, error => { setList([]); fail(error); });
   useEffect(() => { void refresh(); }, []);
-  const open = (id: string) => store.open(id).then(ok => ok ? navigate("design") : toast("Save the open design first."), fail);
+  const open = (id: string) => store.open(id).then(() => navigate("design"), fail);
   return <Placeholder title="Create" about="Start a design. Templates and pictures arrive with the flows package.">
     <div className="placeholder-row">
       <Button onClick={() => core.create().then(({ id }) => { void refresh(); return open(id); }, fail)}>New design</Button>

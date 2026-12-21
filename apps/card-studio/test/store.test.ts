@@ -1,123 +1,496 @@
-// The store with a fake disk: undo, coalescing, gestures, saves with a base, conflicts and
-// outside edits.
+// The real project store (src/store/store.ts) against a fake ryoku-hub disk that compares and
+// swaps on md5 as `studio save --base` does: the ProjectStore contract's rules, then what only Go
+// brings (R20 echoes and stale reads, R21 copies with dropped files, R23 read only, R40 video).
 import assert from "node:assert/strict";
-import { createHash } from "node:crypto";
-import { test } from "node:test";
+import { createHash, randomBytes } from "node:crypto";
+import { test, type TestContext } from "node:test";
+import type { ProjectChanged } from "../src/shared/api/core.ts";
 import type { Project } from "../src/shared/project.ts";
-import { createStore } from "../src/store/store.ts";
+import { createProjectStore, type Video } from "../src/store/store.ts";
 
-const project = (name: string, layers: { id: string; x: number }[] = []) => ({ name, layers } as unknown as Project);
+const ID = "0123456789ab";
+const GONE = "this project no longer exists";
+const design = (name: string, layers = ["a", "b"]) => ({ name, layers: layers.map(id => ({ id, plane: "art0" })) }) as unknown as Project;
+const rename = (name: string) => (project: Project) => ({ ...project, name });
+const names = (projects: Project[]) => projects.map(project => project.name);
+const clock = (t: TestContext) => t.mock.timers.enable({ apis: ["setTimeout", "Date"] });
+const settle = async () => { for (let i = 0; i < 5; i++) await new Promise(resolve => setImmediate(resolve)); };
+const md5 = (project: Project) => createHash("md5").update(JSON.stringify(project)).digest("hex");
 
-function disk(start: Project) {
-  const md5 = (value: Project) => createHash("md5").update(JSON.stringify(value)).digest("hex");
-  const state = { project: start, saves: 0, notes: [] as string[], clock: 0 };
-  const store = createStore({
-    async load() { return { project: structuredClone(state.project), md5: md5(state.project) }; },
-    async save(_id, next, base) {
-      if (base !== md5(state.project)) throw Object.assign(new Error("conflict"), { kind: "conflict" });
-      state.saves++;
-      state.project = structuredClone(next);
-      return { md5: md5(state.project) };
+// The disk, Go's answers and the watcher. Saves answer on the next turn; `echo` says when the
+// watcher reports the store's own write: "after" its answer (the usual order), "before", or never.
+function fakeHub(start: Project, options: { echo?: "after" | "before" | "never" } = {}) {
+  const disk = new Map<string, { project: Project; md5: string }>();
+  const log: Project[] = [];
+  const videos = new Map<string, Video | Error>();
+  const dropped: string[] = [];
+  let failNext: string | null = null;
+  const write = (id: string, project: Project) => {
+    const entry = { project: structuredClone(project), md5: md5(project) };
+    disk.set(id, entry);
+    return entry;
+  };
+  write(ID, start);
+  const store = createProjectStore({
+    async load(id) {
+      await settle();
+      const found = disk.get(id);
+      if (!found) throw new Error(GONE);
+      return { project: structuredClone(found.project), md5: found.md5 };
     },
-    notify: note => { state.notes.push(note); },
-    now: () => state.clock,
+    async save(id, project, base) {
+      await settle(); // Go takes the lock a moment later: a write meanwhile goes first
+      const found = disk.get(id);
+      if (failNext) {
+        const message = failNext;
+        failNext = null;
+        throw new Error(message);
+      }
+      if (!found) throw new Error(GONE);
+      if (base !== found.md5) throw Object.assign(new Error("conflict"), { kind: "conflict", data: { md5: found.md5 } });
+      const entry = write(id, project);
+      log.push(structuredClone(project));
+      const event = { id, md5: entry.md5, project: structuredClone(project) };
+      if (options.echo === "before") store.disk(event);
+      else if (options.echo !== "never") setImmediate(() => store.disk(event));
+      await settle();
+      return { md5: entry.md5 };
+    },
+    async copy(_id, project) {
+      const id = randomBytes(6).toString("hex");
+      const kept = { ...project, layers: project.layers.filter(l => !dropped.includes(l.id)) };
+      log.push(structuredClone(kept));
+      return { id, md5: write(id, kept).md5, dropped: [...dropped] };
+    },
+    async video(id) {
+      const found = videos.get(id);
+      if (found instanceof Error) throw found;
+      if (!disk.has(id)) throw new Error(GONE);
+      return found ?? null;
+    },
   });
-  return { state, store, md5 };
+  return {
+    store, disk, videos, dropped,
+    saves: () => log.map(item => structuredClone(item)),
+    failNextSave(message = "the disk refused the save") { failNext = message; },
+    // another writer, and the event the watcher sends for it
+    outside(project: Project | null, id = ID): ProjectChanged {
+      if (!project) {
+        disk.delete(id);
+        const gone = { id, md5: null, gone: true } as const;
+        store.disk(gone);
+        return gone;
+      }
+      const event = { id, md5: write(id, project).md5, project: structuredClone(project) };
+      store.disk(event);
+      return event;
+    },
+    // another writer the watcher has not reported yet
+    sneak(project: Project, id = ID) { return { id, md5: write(id, project).md5, project: structuredClone(project) }; },
+  };
+}
+async function opened(start: Project, options?: Parameters<typeof fakeHub>[1]) {
+  const hub = fakeHub(start, options);
+  await hub.store.open(ID);
+  return hub;
 }
 
-test("undo and redo walk snapshots; one key within a second is one step", async () => {
-  const { state, store } = disk(project("start"));
-  await store.open("0123456789ab");
+test("changes with one key within 1000 ms are one undo step, saved 800 ms after the last", async t => {
+  clock(t);
+  const { store, saves } = await opened(design("start"));
   for (const name of ["s", "st", "sta"]) {
-    store.commit(current => ({ ...current, name }), "name");
-    state.clock += 400;
+    store.change("name", rename(name));
+    t.mock.timers.tick(400);
   }
-  state.clock += 2000;
-  store.commit(current => ({ ...current, name: "later" }), "name");
+  t.mock.timers.tick(700);
+  await settle();
+  assert.deepEqual(names(saves()), ["sta"]);
+  store.change("name", rename("later"));
+  store.change("colour", rename("other"));
+  store.change("", rename("unkeyed 1"));
+  store.change("", rename("unkeyed 2"));
   store.undo();
-  assert.equal(store.snapshot().project!.name, "sta");
+  assert.equal(store.project!.name, "unkeyed 1", "an empty key never coalesces");
   store.undo();
-  assert.equal(store.snapshot().project!.name, "start");
-  assert.equal(store.snapshot().canUndo, false);
+  store.undo();
+  assert.equal(store.project!.name, "later");
+  store.undo();
+  assert.equal(store.project!.name, "sta");
+  store.undo();
+  assert.equal(store.project!.name, "start");
+  assert.equal(store.canUndo, false);
   store.redo();
+  assert.equal(store.project!.name, "sta");
+  assert.equal(store.canRedo, true);
+});
+
+test("undo keeps the newest 200 steps and a new change ends redo", async t => {
+  clock(t);
+  const { store } = await opened(design("0"));
+  for (let i = 1; i <= 250; i++) store.change(`key ${i}`, rename(String(i)));
+  for (let i = 0; i < 250; i++) store.undo();
+  assert.equal(store.project!.name, "50");
   store.redo();
-  assert.equal(store.snapshot().project!.name, "later");
+  assert.equal(store.project!.name, "51");
+  store.change("name", rename("new"));
+  store.redo();
+  assert.equal(store.project!.name, "new");
+});
+
+test("a gesture shows each change at once, holds autosave and is one step", async t => {
+  clock(t);
+  const { store, saves } = await opened(design("start"));
+  store.change("name", rename("before"));
+  store.begin("drag");
+  assert.equal(store.gesturing, true);
+  for (const name of ["a", "b", "c"]) {
+    store.change(`move ${name}`, rename(name));
+    assert.equal(store.project!.name, name);
+    t.mock.timers.tick(900);
+  }
+  await settle();
+  assert.deepEqual(saves(), [], "no autosave mid-gesture");
+  let flushed = false;
+  const flush = store.flush().then(() => { flushed = true; });
+  await settle();
+  assert.equal(flushed, false, "flush waits for the gesture");
+  store.commit();
+  await flush;
+  assert.deepEqual(names(saves()), ["c"]);
+  store.undo();
+  assert.equal(store.project!.name, "before");
+  store.redo();
+
+  // an autosave that came due during a gesture without changes still runs after it
+  store.change("name", rename("d"));
+  store.begin("press");
+  t.mock.timers.tick(900);
+  await settle();
+  store.commit();
+  t.mock.timers.tick(800);
+  await settle();
+  assert.deepEqual(names(saves()), ["c", "d"]);
+});
+
+test("flush resolves once the disk holds the revision; later edits stay dirty", async t => {
+  clock(t);
+  const { store, saves } = await opened(design("start"));
+  store.change("name", rename("one"));
+  const flush = store.flush();
+  assert.equal(store.saving, true);
+  store.change("name", rename("two"));
+  await flush;
+  assert.deepEqual(names(saves()), ["one"]);
+  assert.equal(store.dirty, true);
   await store.flush();
+  assert.deepEqual(names(saves()), ["one", "two"]);
+  assert.equal(store.dirty, false);
+  assert.equal(store.saving, false);
 });
 
-test("a gesture shows values live and commits once on release", async () => {
-  const { state, store } = disk(project("start", [{ id: "l1", x: 0 }]));
-  await store.open("0123456789ab");
-  const seen: number[] = [];
-  store.subscribeLive(() => seen.push(store.live()!.layers[0].x));
-  const drag = store.gesture();
-  for (const x of [0.1, 0.2, 0.3]) drag.move(project("start", [{ id: "l1", x }]));
-  assert.equal(store.snapshot().project!.layers[0].x, 0, "nothing committed mid-drag");
-  drag.end();
-  assert.deepEqual(seen, [0.1, 0.2, 0.3, 0.3, 0.3]);
-  assert.equal(store.snapshot().project!.layers[0].x, 0.3);
-  assert.equal(store.snapshot().dirty, true);
-  assert.equal(await store.flush(), true);
-  assert.equal(state.saves, 1);
-  store.undo();
-  assert.equal(store.snapshot().project!.layers[0].x, 0);
+test("flush rejects with Go's reason after a failed save, then a good save clears it", async t => {
+  clock(t);
+  const hub = await opened(design("start"));
+  const { store } = hub;
+  hub.failNextSave("layer x: unknown kind");
+  store.change("name", rename("one"));
+  await assert.rejects(store.flush(), /could not be saved\. layer x: unknown kind/);
+  assert.match(store.error!, /unknown kind/);
+  assert.equal(store.dirty, true, "the edit is kept");
+  t.mock.timers.tick(5000);
+  await settle();
+  assert.deepEqual(hub.saves(), [], "no autosave loop after a failure");
   await store.flush();
+  assert.equal(store.error, null);
+  assert.deepEqual(names(hub.saves()), ["one"]);
 });
 
-test("a save refused for a changed base merges the disk in and saves again", async () => {
-  const { state, store } = disk(project("start", [{ id: "l1", x: 0 }, { id: "l2", x: 0 }]));
-  await store.open("0123456789ab");
-  store.commit(current => ({ ...current, layers: [{ id: "l1", x: 0.5 }, current.layers[1]] } as Project), "move");
-  // someone else moved l2 meanwhile
-  state.project = project("start", [{ id: "l1", x: 0 }, { id: "l2", x: 0.9 }]);
-  assert.equal(await store.flush(), true);
-  assert.deepEqual(state.project.layers, [{ id: "l1", x: 0.5 }, { id: "l2", x: 0.9 }]);
-  assert.equal(store.snapshot().dirty, false);
-  assert.deepEqual(state.notes, []);
-  // both changed the same layer: local wins and the person is told
-  store.commit(current => ({ ...current, layers: [{ id: "l1", x: 0.6 }, current.layers[1]] } as Project), "move");
-  state.project = project("start", [{ id: "l1", x: 0.1 }, { id: "l2", x: 0.9 }]);
-  assert.equal(await store.flush(), true);
-  assert.deepEqual(state.project.layers[0], { id: "l1", x: 0.6 });
-  assert.equal(state.notes.length, 1);
-});
-
-test("outside edits: own saves are ignored, a clean window takes them as one undo step, a dirty one merges", async () => {
-  const { state, store, md5 } = disk(project("start", [{ id: "l1", x: 0 }]));
-  await store.open("0123456789ab");
-  await store.outside(md5(state.project));
-  assert.equal(store.snapshot().canUndo, false, "our own md5 is no news");
-  state.project = project("renamed", [{ id: "l1", x: 0 }]);
-  await store.outside(md5(state.project));
-  assert.equal(store.snapshot().project!.name, "renamed");
-  assert.equal(store.snapshot().dirty, false);
+test("an outside edit while clean is adopted as one undo step and heard", async t => {
+  clock(t);
+  const hub = await opened(design("start"));
+  const { store } = hub;
+  const heard: number[] = [];
+  store.onOutside(revision => heard.push(revision));
+  store.select(["a", "b"]);
+  const event = hub.outside(design("theirs", ["a"]));
+  assert.equal(store.project!.name, "theirs");
+  assert.equal(store.md5, event.md5, "the base is the md5 of the bytes it holds");
+  assert.equal(store.dirty, false);
+  assert.equal(store.conflict, null);
+  assert.deepEqual(store.selection, ["a"]);
+  assert.deepEqual(heard, [store.revision]);
+  store.disk(event);
+  assert.equal(heard.length, 1, "the same bytes again are nothing new");
   store.undo();
-  assert.equal(store.snapshot().project!.name, "start");
-  store.redo();
-  store.commit(current => ({ ...current, layers: [{ id: "l1", x: 0.4 }] } as Project), "move");
-  state.project = project("renamed again", [{ id: "l1", x: 0 }]);
-  await store.outside(md5(state.project));
-  assert.equal(store.snapshot().project!.name, "renamed again");
-  assert.equal(store.snapshot().project!.layers[0].x, 0.4);
-  assert.equal(store.snapshot().dirty, true);
-  assert.equal(await store.flush(), true);
-  assert.deepEqual(state.project, project("renamed again", [{ id: "l1", x: 0.4 }]));
+  assert.equal(store.project!.name, "start");
 });
 
-test("a failed save keeps the edit and says why; switching waits for a save", async () => {
-  const { store } = disk(project("start"));
-  const failing = createStore({
-    load: async () => ({ project: project("start"), md5: "x" }),
-    save: async () => { throw new Error("ryoku-hub did not finish in time."); },
-    notify: () => undefined,
+for (const echo of ["after", "before", "never"] as const) {
+  test(`its own save coming back (${echo} the answer) is nothing new; one landing mid-save waits (R20)`, async t => {
+    clock(t);
+    const hub = await opened(design("start"), { echo });
+    const { store } = hub;
+    const heard: number[] = [];
+    store.onOutside(revision => heard.push(revision));
+    store.change("name", rename("mine"));
+    await store.flush();
+    await settle();
+    for (const name of ["two", "three"]) {
+      store.change("name", rename(name));
+      await store.flush();
+    }
+    await settle();
+    assert.deepEqual(heard, []);
+    assert.equal(store.conflict, null);
+
+    store.change("name", rename("mine again"));
+    const flush = store.flush();
+    hub.outside(design("theirs"));
+    assert.equal(store.conflict, null, "held until the save answers");
+    await assert.rejects(flush, /changed outside/);
+    assert.equal(store.conflict!.project!.name, "theirs");
+    assert.equal(heard.length, 1);
+    assert.deepEqual(names(hub.saves()), ["mine", "two", "three"]);
   });
-  await failing.open("0123456789ab");
-  failing.commit(current => ({ ...current, name: "edit" }));
-  assert.equal(await failing.flush(), false);
-  assert.equal(failing.snapshot().error, "ryoku-hub did not finish in time.");
-  assert.equal(failing.snapshot().dirty, true);
-  assert.equal(await failing.open("ba9876543210"), false, "the unsaved design stays open");
-  assert.equal(failing.snapshot().id, "0123456789ab");
-  await store.open("0123456789ab");
-  assert.equal(store.snapshot().error, null);
+}
+
+test("an outside write that lands after the store's own is adopted once that save answers", async t => {
+  clock(t);
+  const hub = await opened(design("start"), { echo: "before" });
+  const { store } = hub;
+  store.change("name", rename("mine"));
+  const flush = store.flush();
+  await settle(); // the save has written; its answer is still on the way
+  const event = hub.sneak(design("theirs"));
+  store.disk(event);
+  assert.equal(store.project!.name, "mine", "held until the save answers");
+  await flush;
+  assert.equal(store.project!.name, "theirs");
+  assert.equal(store.md5, event.md5);
+  store.undo();
+  assert.equal(store.project!.name, "mine");
+});
+
+test("a late read of the state a save replaced is not someone else's (R20)", async t => {
+  clock(t);
+  const hub = await opened(design("start"), { echo: "never" });
+  const { store } = hub;
+  store.change("name", rename("mine"));
+  const theirs = hub.sneak(design("theirs"));
+  await assert.rejects(store.flush(), /changed outside/);
+  assert.equal(store.conflict!.md5, theirs.md5);
+  assert.equal(store.conflict!.project, null, "their project arrives with the watcher");
+  // Keep mine saves over theirs; the watcher's read of theirs comes only during that save
+  const keep = store.resolve("mine");
+  store.disk(theirs);
+  await keep;
+  await settle();
+  assert.equal(store.conflict, null);
+  assert.equal(store.project!.name, "mine", "theirs, read before the save, is not adopted");
+  assert.equal(hub.disk.get(ID)!.project.name, "mine");
+});
+
+test("an outside edit while dirty raises one conflict that follows the newest write", async t => {
+  clock(t);
+  const hub = await opened(design("start"));
+  const { store } = hub;
+  const heard: number[] = [];
+  store.onOutside(revision => heard.push(revision));
+  store.change("name", rename("mine"));
+  hub.outside(design("first"));
+  const first = store.conflict!;
+  assert.equal(first.project!.name, "first");
+  assert.equal(first.gone, false);
+  hub.outside(design("second"));
+  assert.equal(store.conflict!.project!.name, "second");
+  assert.notEqual(store.conflict!.md5, first.md5);
+  assert.equal(store.project!.name, "mine", "the draft stays");
+  assert.equal(heard.length, 2);
+  store.change("name", rename("mine, edited"));
+  assert.equal(store.dirty, true);
+  t.mock.timers.tick(5000);
+  await settle();
+  assert.deepEqual(hub.saves(), [], "no autosave while a conflict is open");
+  await assert.rejects(store.flush(), /changed outside/);
+});
+
+test("a refused save raises the banner, the watcher fills in theirs; Keep mine saves over theirs", async t => {
+  clock(t);
+  const hub = await opened(design("start"));
+  const { store } = hub;
+  const theirs = hub.sneak(design("theirs"));
+  store.change("name", rename("mine"));
+  await assert.rejects(store.flush(), /changed outside/);
+  assert.equal(store.dirty, true);
+  store.disk(theirs);
+  assert.equal(store.conflict!.project!.name, "theirs");
+  await store.resolve("mine");
+  assert.equal(store.conflict, null);
+  assert.equal(store.dirty, false);
+  assert.deepEqual(names(hub.saves()), ["mine"]);
+});
+
+test("Reload theirs is one undo step, even before the watcher said; a copy opens and keeps theirs", async t => {
+  clock(t);
+  const conflicted = async (said: boolean) => {
+    const hub = await opened(design("start"));
+    hub.store.change("name", rename("mine"));
+    if (said) hub.outside(design("theirs"));
+    else {
+      hub.sneak(design("theirs"));
+      await assert.rejects(hub.store.flush(), /changed outside/);
+    }
+    return hub;
+  };
+  for (const said of [true, false]) {
+    const { store } = await conflicted(said);
+    await store.resolve("theirs");
+    assert.equal(store.project!.name, "theirs");
+    assert.equal(store.conflict, null);
+    assert.equal(store.dirty, false);
+    store.undo();
+    assert.equal(store.project!.name, "mine");
+  }
+
+  const hub = await conflicted(true);
+  const { store } = hub;
+  await store.resolve("copy");
+  assert.match(store.id!, /^[0-9a-f]{12}$/);
+  assert.notEqual(store.id, ID);
+  assert.equal(store.project!.name, "mine");
+  assert.equal(store.dirty, false);
+  assert.equal(store.md5, hub.disk.get(store.id!)!.md5);
+  assert.equal(hub.disk.get(ID)!.project.name, "theirs");
+  store.undo();
+  assert.equal(store.project!.name, "start", "the copy keeps the history");
+  await store.flush();
+  await store.open(ID);
+  assert.equal(store.project!.name, "theirs");
+});
+
+test("gone: flush and Keep mine refuse; Save as a new design lists what was missing (R21)", async t => {
+  clock(t);
+  const hub = await opened(design("start", ["a", "b", "picture"]));
+  const { store } = hub;
+  store.change("name", rename("mine"));
+  hub.outside(null);
+  assert.deepEqual(store.conflict, { md5: null, project: null, gone: true });
+  await assert.rejects(store.flush(), /deleted/);
+  await assert.rejects(store.open(ID), /deleted/);
+  await assert.rejects(store.resolve("mine"), /deleted/);
+  hub.dropped.push("picture");
+  await store.resolve("copy");
+  assert.notEqual(store.id, ID);
+  assert.deepEqual(store.project!.layers.map(l => l.id), ["a", "b"], "the copy as Go wrote it");
+  assert.equal(store.project!.name, "mine");
+  assert.match(store.error!, /missing from the copy: picture/);
+  await store.flush();
+
+  const closed = await opened(design("start"));
+  closed.outside(null);
+  assert.equal(closed.store.conflict!.gone, true, "gone even when clean");
+  await closed.store.resolve("theirs");
+  assert.equal(closed.store.project, null);
+  assert.equal(closed.store.id, null);
+});
+
+test("a save that finds the folder gone is a gone conflict", async t => {
+  clock(t);
+  const hub = await opened(design("start"));
+  hub.disk.delete(ID);
+  hub.store.change("name", rename("mine"));
+  await assert.rejects(hub.store.flush(), /deleted/);
+  assert.equal(hub.store.conflict!.gone, true);
+});
+
+test("a preview is dropped by an outside edit, a change, a gesture or open; apply is one step", async t => {
+  clock(t);
+  const hub = await opened(design("start"));
+  const { store } = hub;
+  const proposal = design("proposal");
+  const drops: (() => unknown)[] = [
+    () => hub.outside(design("outside")),
+    () => store.change("name", rename("edit")),
+    () => store.begin("drag"),
+    () => store.open(ID),
+  ];
+  for (const drop of drops) {
+    store.setPreview(proposal);
+    assert.equal(store.preview, proposal);
+    await drop();
+    store.commit();
+    await store.flush();
+    assert.equal(store.preview, null);
+    assert.equal(store.applyPreview(), false, "a stale proposal never applies");
+  }
+  store.begin("drag");
+  store.setPreview(proposal);
+  assert.equal(store.preview, null, "not shown mid-gesture");
+  store.commit();
+  store.setPreview(proposal);
+  const before = store.project!.name;
+  assert.equal(store.applyPreview(), true);
+  assert.equal(store.project!.name, "proposal");
+  assert.equal(store.preview, null);
+  store.undo();
+  assert.equal(store.project!.name, before);
+});
+
+test("events for a design being opened wait for its load", async t => {
+  clock(t);
+  const hub = fakeHub(design("start"));
+  const { store } = hub;
+  const opening = store.open(ID);
+  const event = hub.outside(design("right after the load"));
+  await opening;
+  assert.equal(store.project!.name, "right after the load");
+  assert.equal(store.md5, event.md5);
+});
+
+test("read only: nothing changes or saves, and the reason stays (R23)", async t => {
+  clock(t);
+  const hub = await opened(design("start"));
+  const { store } = hub;
+  store.setReadOnly("Update Ryoku to edit designs here.");
+  store.change("name", rename("mine"));
+  assert.equal(store.project!.name, "start");
+  assert.equal(store.readOnly, "Update Ryoku to edit designs here.");
+  hub.outside(design("theirs"));
+  assert.equal(store.project!.name, "theirs", "outside edits still show");
+});
+
+test("a part moved to another plane than its parent lets go of it", async t => {
+  clock(t);
+  const start = { name: "rig", layers: [{ id: "a", plane: "art0" }, { id: "b", plane: "art0", parentPart: "a" }] } as unknown as Project;
+  const { store } = await opened(start);
+  store.change("plane", p => ({ ...p, layers: p.layers.map(l => l.id === "b" ? { ...l, plane: "art1" as const } : l) }));
+  assert.equal(store.project!.layers[1].parentPart, "");
+});
+
+test("the video is read on open, after a touch and after an outside edit; a failure says so (R40)", async t => {
+  clock(t);
+  const hub = fakeHub(design("start"));
+  const { store, videos } = hub;
+  const clip: Video = { revision: "r1", durationMs: 4000, width: 720, height: 1280, audio: true, bytes: 1 << 20, posterMs: 0 };
+  videos.set(ID, clip);
+  await store.open(ID);
+  await settle();
+  assert.deepEqual(store.video, clip);
+  videos.delete(ID);
+  store.touched(ID);
+  await settle();
+  assert.equal(store.video, null, "a touch with the same bytes reads it again");
+  videos.set(ID, { ...clip, revision: "r2" });
+  hub.outside(design("theirs"));
+  await settle();
+  assert.equal((store.video as Video | null)?.revision, "r2");
+  videos.set(ID, new Error("bad video"));
+  store.touched(ID);
+  await settle();
+  assert.equal(store.videoFailed, true);
+  assert.match(store.error!, /could not be verified/);
+  videos.set(ID, new Error(GONE));
+  store.touched(ID);
+  await settle();
+  assert.equal(store.conflict!.gone, true, "a design gone under its video check is gone");
 });

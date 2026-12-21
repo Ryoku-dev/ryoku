@@ -1,237 +1,412 @@
-// The open design (design.md section 4): one immutable project, a snapshot undo stack, edits
-// coalesced by key, a selection, autosave with the md5 of the disk as the save's base, and
-// outside edits merged in. Plain TypeScript, so node --test runs it with fake load and save.
+// The open design on Go (design.md R6, R19 to R23): the ProjectStore contract of
+// src/shared/store.ts over `ryoku-hub studio`, after editor/Project.qml at cs/base 324f8fda8.
+// Every save is `studio save <id> --base <md5>` and adopts the md5 it answers; nothing is merged.
+// Plain TypeScript with its calls injected, so node --test runs it against a fake disk.
+import * as Studio from "@hub/studio/editor/Studio.js";
+import type { ProjectChanged } from "../shared/api/core.ts";
+import { tr } from "../shared/i18n.ts";
 import type { Project } from "../shared/project.ts";
-import { merge } from "./merge.ts";
+import type { ProjectStore, StoreConflict } from "../shared/store.ts";
+
+// `studio video get` (R40): media stays out of project.json and undo
+export interface Video { revision: string; durationMs: number; width: number; height: number; audio: boolean; bytes: number; posterMs: number }
 
 export interface StoreDeps {
-  load(id: string): Promise<{ project: Project; md5: string }>;
-  // rejects with {kind: "conflict"} when the disk no longer matches base
+  load(id: string): Promise<{ project: Project; md5: string }>; // studio:core:load, which also starts the watcher
+  // rejects with kind "conflict" and data.md5 when the disk moved, or Go's words
   save(id: string, project: Project, base: string | null): Promise<{ md5: string }>;
-  notify(message: string): void;
+  copy(id: string, project: Project): Promise<{ id: string; md5: string; dropped: string[] }>; // studio save <id> --copy
+  video(id: string): Promise<Video | null>;
   now?(): number;
 }
 
-export interface Snapshot {
-  id: string | null;
-  project: Project | null;
-  selection: readonly string[];
-  dirty: boolean;
-  saving: boolean;
-  error: string | null; // why the last save failed; cleared by the next one that works
-  canUndo: boolean;
-  canRedo: boolean;
+export interface EditorStore extends ProjectStore {
+  readonly canUndo: boolean;
+  readonly canRedo: boolean;
+  readonly gesturing: boolean;
+  readonly video: Video | null;
+  readonly videoFailed: boolean; // the saved video could not be verified: sharing waits for a new one
+  setReadOnly(reason: string | null): void;
+  /** studio:project:changed for the open design: buffered while an own write runs (R20). */
+  disk(event: ProjectChanged): void;
+  /** project.json was touched without new bytes, as `studio video set` does: read the video again. */
+  touched(id: string): void;
+  refreshVideo(): Promise<void>;
+  dismiss(): void; // the person closed the error notice
 }
 
-// A drag or a slider press: move() shows values live without an undo step or a save, end()
-// commits the last one as a single step.
-export interface Gesture { move(next: Project): void; end(): void; cancel(): void }
-
-export type Store = ReturnType<typeof createStore>;
-type Step = { project: Project; selection: readonly string[] };
-
-const UNDO_STEPS = 200;
+const UNDO_STEPS = Studio.LIMITS.undo;
 const COALESCE_MS = 1000;
 const AUTOSAVE_MS = 800;
-const SAVE_TRIES = 3;
+const GONE_WORDS = "this project no longer exists";
+const CHANGED = () => tr("This design changed outside Card Studio. Choose which version to keep first.");
+const GONE = () => tr("This design was deleted outside Card Studio. Save it as a new design first.");
+const VIDEO = () => tr("The saved video could not be verified. Choose a replacement before sharing.");
 
-export function createStore(deps: StoreDeps) {
+type Step = { project: Project; selection: readonly string[] };
+type Gesture = { stepped: boolean; ended: Promise<void>; end(): void };
+const failure = (error: unknown) => error as { kind?: string; message?: string; data?: { md5?: string } };
+
+// Go's own words for a save that failed, as Project.qml's explain() puts them
+function explain(error: unknown): string {
+  const why = failure(error)?.message ?? String(error);
+  if (why === "busy") return tr("This design is already being packed. Wait for it to finish and try again.");
+  return `${tr("Your changes could not be saved.")} ${why}`.trim();
+}
+
+export function createProjectStore(deps: StoreDeps): EditorStore {
   const now = deps.now ?? Date.now;
   let id: string | null = null;
   let project: Project | null = null;
-  let saved: Project | null = null; // what the disk holds as far as this window knows: the merge base
-  let md5: string | null = null; // that disk version's md5: the save's base
+  let saved: Project | null = null; // the object the disk holds: dirty is project !== saved
+  let md5: string | null = null;    // the bytes last read or written: the next save's base
+  let revision = 0;
+  let onDisk = 0;                   // the newest revision the disk holds
   let selection: readonly string[] = [];
-  let saving = false;
-  let error: string | null = null;
   let undos: Step[] = [];
   let redos: Step[] = [];
-  let lastKey: string | null = null;
+  let lastKey = "";
   let lastAt = 0;
-  let gestures = 0;
+  let gesture: Gesture | null = null;
+  let conflict: StoreConflict | null = null;
+  let error: string | null = null;
+  let readOnly: string | null = null;
   let preview: Project | null = null;
+  let saving = false;
+  let inflight: Promise<void> | null = null;
+  let writes = 0;                   // own writes (and loads) queued or running: events wait (R20)
+  let held: ProjectChanged[] = [];
+  // states the disk has moved past: the bases this window's saves were sent with. An event
+  // carrying one is a late read of an older state, not someone else's write
+  let stale: string[] = [];
+  let video: Video | null = null;
+  let videoFailed = false;
+  let videoAsked = 0;
   let timer: ReturnType<typeof setTimeout> | undefined;
-  let queue: Promise<unknown> = Promise.resolve();
   const listeners = new Set<() => void>();
-  const liveListeners = new Set<() => void>();
-  let snapshot = make();
+  const outsiders = new Set<(revision: number) => void>();
 
-  function make(): Snapshot {
-    return { id, project, selection, dirty: project !== saved, saving, error, canUndo: undos.length > 0, canRedo: redos.length > 0 };
+  const emit = () => { for (const fn of [...listeners]) fn(); };
+  const heard = () => { for (const fn of [...outsiders]) fn(revision); };
+  const has = (layer: string) => !!project?.layers.some(item => item.id === layer);
+  function touch() {
+    revision++;
+    preview = null;
+    emit();
   }
-  function emit() {
-    snapshot = make();
-    for (const listener of [...listeners, ...liveListeners]) listener();
+  function set(next: Project | null) {
+    project = next;
+    selection = selection.filter(has);
+    touch();
   }
-  const exists = (layer: string) => !!project?.layers.some(item => item.id === layer);
   function push() {
     undos.push({ project: project!, selection });
     if (undos.length > UNDO_STEPS) undos.shift();
+    redos = [];
+    lastKey = "";
   }
   function schedule() {
     clearTimeout(timer);
-    timer = setTimeout(() => void flush(), AUTOSAVE_MS);
+    if (!conflict && !readOnly) timer = setTimeout(() => void save(), AUTOSAVE_MS);
   }
-  // saves, loads and merges run one at a time, in order
-  function serial<T>(work: () => Promise<T>): Promise<T> {
-    const run = queue.then(work);
-    queue = run.catch(() => undefined);
-    return run;
-  }
-
-  // A newer disk version comes in as one undo step: as it is when nothing here is unsaved,
-  // else merged with the unsaved edits, which win where both changed the same thing.
-  function absorb(disk: { project: Project; md5: string }) {
-    if (!project || !saved) return;
-    const dirty = project !== saved;
-    const next = dirty ? merge(saved, project, disk.project) : { value: disk.project, conflicts: [] };
-    push();
-    redos = [];
-    lastKey = null;
-    project = next.value;
-    saved = disk.project;
-    md5 = disk.md5;
-    selection = selection.filter(exists);
-    if (next.conflicts.length) deps.notify("This design changed outside Card Studio too. Your edits stay where both changed the same thing.");
-    if (dirty) schedule();
-    emit();
-  }
-
-  async function save(): Promise<boolean> {
-    for (let attempt = 0; attempt < SAVE_TRIES; attempt++) {
-      if (!id || !project || project === saved) return true;
-      const sentId = id;
-      const sending = project;
-      saving = true;
-      emit();
-      try {
-        const answer = await deps.save(sentId, sending, md5);
-        saving = false;
-        if (sentId === id) {
-          saved = sending;
-          md5 = answer.md5;
-          error = null;
-        }
-        emit();
-        return project === saved; // edits made during the save wait for the next one
-      } catch (failure) {
-        saving = false;
-        if (sentId !== id) return false;
-        try {
-          if ((failure as { kind?: string })?.kind !== "conflict") throw failure;
-          absorb(await deps.load(sentId)); // someone else saved since our base; try again on top
-        } catch (reason) {
-          error = (reason as Error)?.message ?? String(reason);
-          emit();
-          return false;
-        }
-      }
-    }
-    error = "Something keeps changing this design, so Card Studio could not save it.";
-    emit();
-    return false;
-  }
-
-  function flush(): Promise<boolean> {
+  function raise(next: StoreConflict) {
+    conflict = next;
     clearTimeout(timer);
-    return serial(save);
+    touch();
+  }
+  // Every commit releases parts moved to another plane than their parent (Project.qml commit)
+  const released = (next: Project) => next.layers !== project?.layers && next.layers.some(l => l.parentPart)
+    ? { ...next, layers: Studio.releaseParts(next.layers) } : next;
+
+  // One disk state of the open design against what this store knows: its own write coming back,
+  // nothing new, theirs adopted while clean, or the one conflict moved to the newest write.
+  function absorb(event: ProjectChanged) {
+    if (event.id !== id) return;
+    if ("gone" in event) {
+      if (!conflict?.gone) {
+        raise({ md5: null, project: null, gone: true });
+        heard();
+      }
+      return;
+    }
+    if (!conflict && event.md5 === md5) {
+      stale = []; // the watcher caught up with this window's newest write
+      return;
+    }
+    if (stale.includes(event.md5) || conflict?.md5 === event.md5 && (conflict.project || !event.project)) return;
+    if (!conflict && event.project && project === saved) {
+      push();
+      saved = event.project;
+      md5 = event.md5;
+      set(saved);
+      onDisk = revision;
+    } else {
+      raise({ md5: event.md5, project: event.project, gone: false });
+    }
+    heard();
+    void refreshVideo();
+  }
+  function release() {
+    if (writes > 0) return;
+    const waiting = held;
+    held = [];
+    for (const event of waiting) absorb(event);
+  }
+
+  async function send(): Promise<void> {
+    if (!id || !project || project === saved || conflict || gesture || readOnly) return;
+    const sentId = id;
+    const sending = project;
+    const sentRevision = revision;
+    saving = true;
+    writes++;
+    if (md5) stale.push(md5);
+    emit();
+    try {
+      const answer = await deps.save(sentId, sending, md5);
+      if (sentId !== id) return;
+      md5 = answer.md5;
+      saved = sending;
+      onDisk = sentRevision;
+      error = null;
+    } catch (failed) {
+      if (sentId !== id) return;
+      const { kind, message, data } = failure(failed);
+      if (kind === "conflict") raise({ md5: data?.md5 ?? null, project: null, gone: false });
+      else if (message === GONE_WORDS) raise({ md5: null, project: null, gone: true });
+      else error = explain(failed);
+    } finally {
+      saving = false;
+      writes--;
+      release();
+      if (!error && project !== saved) schedule();
+      emit();
+    }
+  }
+  const save = (): Promise<void> => (inflight ??= send().finally(() => { inflight = null; }));
+
+  async function flush(): Promise<void> {
+    clearTimeout(timer);
+    const target = revision;
+    for (;;) {
+      if (conflict) throw new Error(conflict.gone ? GONE() : CHANGED());
+      if (!project || project === saved || onDisk >= target) return;
+      if (readOnly) throw new Error(readOnly);
+      if (gesture) {
+        await gesture.ended;
+        continue;
+      }
+      await save();
+      if (error) throw new Error(error);
+    }
   }
 
   function step(from: Step[], to: Step[]) {
     const back = from.pop();
     if (!back || !project) return;
     to.push({ project, selection });
-    project = back.project;
-    selection = back.selection.filter(exists);
-    lastKey = null;
+    selection = back.selection;
+    lastKey = "";
+    set(back.project);
     schedule();
+  }
+
+  function commit() {
+    if (!gesture) return;
+    gesture.end();
+    gesture = null;
+    // an autosave that came due during the gesture waited for it
+    if (project !== saved) schedule();
     emit();
   }
 
-  function commit(next: Project | ((current: Project) => Project), key?: string): void {
-    if (!project) return;
-    const after = typeof next === "function" ? next(project) : next;
-    if (after === project) return;
-    const at = now();
-    if (!key || key !== lastKey || at - lastAt > COALESCE_MS) push();
-    lastKey = key ?? null;
-    lastAt = at;
+  // a load of `next`, with watcher events for it held until its answer is in (the watcher starts inside it)
+  async function read(next: string) {
+    writes++;
+    let loaded = false;
+    try {
+      const answer = await deps.load(next);
+      loaded = true;
+      return answer;
+    } finally {
+      writes--;
+      if (!loaded) release();
+    }
+  }
+  function adopt(next: string, loaded: { project: Project; md5: string }, history: Step[]) {
+    clearTimeout(timer);
+    id = next;
+    saved = loaded.project;
+    md5 = loaded.md5;
+    stale = [];
+    selection = [];
+    undos = history;
     redos = [];
-    project = after;
-    selection = selection.filter(exists);
-    schedule();
+    lastKey = "";
+    conflict = null;
+    error = null;
+    video = null;
+    videoFailed = false;
+    set(saved);
+    onDisk = revision;
+    release();
+    void refreshVideo();
+  }
+
+  async function refreshVideo(): Promise<void> {
+    const asked = id;
+    if (!asked) return;
+    const request = ++videoAsked;
+    let answer: Video | null = null;
+    let failed: unknown = null;
+    try {
+      answer = await deps.video(asked);
+    } catch (reason) {
+      failed = reason;
+    }
+    if (asked !== id || request !== videoAsked) return;
+    const gone = failure(failed)?.message === GONE_WORDS;
+    // a video deleted with its design still blocks sharing; a design without one was only deleted
+    videoFailed = !!failed && (!gone || videoFailed || !!video);
+    video = answer?.revision ? answer : null;
+    if (gone && !conflict?.gone) {
+      raise({ md5: null, project: null, gone: true });
+      heard();
+    } else if (failed && !gone) error = VIDEO();
     emit();
   }
 
   return {
-    snapshot: () => snapshot,
-    subscribe(listener: () => void) {
-      listeners.add(listener);
-      return () => { listeners.delete(listener); };
+    get id() { return id; },
+    get project() { return project; },
+    get revision() { return revision; },
+    get md5() { return md5; },
+    get dirty() { return project !== saved; },
+    get saving() { return saving; },
+    get conflict() { return conflict; },
+    get error() { return error; },
+    get readOnly() { return readOnly; },
+    get selection() { return selection; },
+    get preview() { return preview; },
+    get canUndo() { return undos.length > 0; },
+    get canRedo() { return redos.length > 0; },
+    get gesturing() { return !!gesture; },
+    get video() { return video; },
+    get videoFailed() { return videoFailed; },
+    subscribe(fn) {
+      listeners.add(fn);
+      return () => { listeners.delete(fn); };
     },
-    // the project as the canvas shows it: a gesture's live values, else the committed one
-    live: () => preview ?? project,
-    subscribeLive(listener: () => void) {
-      liveListeners.add(listener);
-      return () => { liveListeners.delete(listener); };
+    onOutside(fn) {
+      outsiders.add(fn);
+      return () => { outsiders.delete(fn); };
     },
-    commit,
-    gesture(): Gesture {
-      const start = project;
-      const key = `gesture-${++gestures}`;
-      const notifyLive = () => { for (const listener of liveListeners) listener(); };
-      return {
-        move(next) {
-          preview = next;
-          notifyLive();
-        },
-        end() {
-          const next = preview;
-          preview = null;
-          // an outside edit that landed meanwhile is kept under the gesture's values
-          if (next && start && project) commit(project === start ? next : merge(start, next, project).value, key);
-          notifyLive();
-        },
-        cancel() {
-          preview = null;
-          notifyLive();
-        },
-      };
-    },
-    undo: () => step(undos, redos),
-    redo: () => step(redos, undos),
-    select(ids: readonly string[]) {
-      selection = ids.filter(exists);
+    setReadOnly(reason) {
+      readOnly = reason;
+      if (reason) clearTimeout(timer);
       emit();
     },
-    // resolves true once everything is on disk; call it before a switch, quit, bake, wear and the like
-    flush,
-    // switch designs; false when the current one could not be saved first
-    async open(next: string): Promise<boolean> {
-      if (!(await flush())) return false;
-      return serial(async () => {
-        const disk = await deps.load(next);
-        id = next;
-        project = saved = disk.project;
-        md5 = disk.md5;
-        selection = [];
-        undos = [];
-        redos = [];
-        lastKey = null;
+    // the open design is saved first: refused while a conflict is open or its save fails
+    async open(next) {
+      if (project) await flush();
+      adopt(next, await read(next), []);
+    },
+    select(ids) {
+      selection = ids.filter(has);
+      emit();
+    },
+    change(key, edit) {
+      if (!project || readOnly) return;
+      const next = edit(project);
+      if (next === project) return;
+      const at = now();
+      if (gesture ? !gesture.stepped : !key || key !== lastKey || at - lastAt > COALESCE_MS) push();
+      if (gesture) gesture.stepped = true;
+      else lastKey = key;
+      lastAt = at;
+      set(released(next));
+      if (!gesture) schedule();
+    },
+    begin() {
+      commit();
+      let end = () => {};
+      const ended = new Promise<void>(resolve => { end = resolve; });
+      gesture = { stepped: false, ended, end };
+      if (preview) {
         preview = null;
+        emit();
+      }
+    },
+    commit,
+    undo() { if (!gesture && !readOnly) step(undos, redos); },
+    redo() { if (!gesture && !readOnly) step(redos, undos); },
+    flush,
+    setPreview(candidate) {
+      preview = gesture ? null : candidate;
+      emit();
+    },
+    applyPreview() {
+      if (!preview || !project || readOnly) return false;
+      const next = released(preview);
+      push();
+      set(next);
+      schedule();
+      return true;
+    },
+    async resolve(choice) {
+      if (!conflict || !project || !id) return;
+      const theirs = conflict;
+      if (choice === "mine") {
+        if (theirs.gone) throw new Error(GONE());
+        // saved over theirs by the person's choice: their md5 becomes the base
+        saved = theirs.project;
+        md5 = theirs.md5;
+        conflict = null;
         error = null;
         emit();
-        return true;
-      });
+        return flush();
+      }
+      if (choice === "copy") {
+        // studio save <id> --copy: a new design holds the draft, missing source or not, and opens
+        const sending = project;
+        const made = await deps.copy(id, sending);
+        const loaded = await read(made.id);
+        const edited = project !== sending ? project : null;
+        adopt(made.id, loaded, undos);
+        if (edited) {
+          push();
+          set(edited);
+          schedule();
+        }
+        if (made.dropped.length) error = tr("Some files were missing from the copy: %1", made.dropped.join(", "));
+        return emit();
+      }
+      if (theirs.gone) {
+        clearTimeout(timer);
+        id = md5 = saved = null;
+        conflict = null;
+        undos = [];
+        redos = [];
+        video = null;
+        set(null);
+        return;
+      }
+      // Reload theirs keeps this draft one Undo away, as an outside edit does
+      const loaded = theirs.project && theirs.md5 ? { project: theirs.project, md5: theirs.md5 } : await read(id);
+      const history = [...undos, { project, selection }].slice(-UNDO_STEPS);
+      adopt(id, loaded, history);
     },
-    // project.json changed on disk; md5 equal to ours is this window's own save coming back
-    outside(diskMd5: string): Promise<void> {
-      return serial(async () => {
-        if (!id || diskMd5 === md5) return;
-        const sentId = id;
-        const disk = await deps.load(sentId);
-        if (sentId === id && disk.md5 !== md5) absorb(disk);
-      });
+    disk(event) {
+      if (writes > 0) held.push(event);
+      else absorb(event);
+    },
+    touched(changed) {
+      if (changed === id && !saving) void refreshVideo();
+    },
+    refreshVideo,
+    dismiss() {
+      error = null;
+      emit();
     },
   };
 }
