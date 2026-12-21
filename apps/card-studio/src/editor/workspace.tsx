@@ -3,7 +3,7 @@
 // 1050 px, or for a video card, one side pane holds Add, Layers and Edit (R10, G3, G27).
 import { XIcon } from "@phosphor-icons/react";
 import { useEffect, useRef, useState } from "react";
-import { AssistantPanel, setAssistantOpen, useAssistantOpen } from "../assistant/index.tsx";
+import { AssistantPanel, setAssistantOpen, useAssistantOpen, useWide } from "../assistant/index.tsx";
 import { tr } from "../shared/i18n.ts";
 import { store, useStore } from "../store/index.ts";
 import { Button } from "../ui/button";
@@ -67,7 +67,10 @@ export function Workspace() {
   const tab = useSession(s => s.tab);
   const compact = width < COMPACT || video;
   // below 1050 px the chat is the side pane's AI tab while it is open (R29); a video card has no tabs
-  const chat = useAssistantOpen();
+  // the window decides, not this pane: with the sidebar docked the pane is narrower than 1050 px, and a
+  // second chat in its AI tab would show beside the first
+  const open = useAssistantOpen(), docked = useWide();
+  const chat = open && !docked;
   const ai = compact && !video && chat;
 
   useEffect(() => {

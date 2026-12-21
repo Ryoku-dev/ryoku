@@ -78,7 +78,8 @@ export const useAssistantOpen = (): boolean => useSyncExternalStore(fn => {
 }, () => open);
 
 const wide = matchMedia(`(min-width: ${COMPACT}px)`);
-const useWide = () => useSyncExternalStore(fn => {
+/** The window is wide enough for the docked sidebar (R29); below that the chat is the side pane's AI tab. */
+export const useWide = () => useSyncExternalStore(fn => {
   wide.addEventListener("change", fn);
   return () => wide.removeEventListener("change", fn);
 }, () => wide.matches);

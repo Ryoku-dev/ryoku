@@ -169,6 +169,12 @@ test("the AI chat sidebar opens by link and shortcut, proposes, applies once, un
   assert.equal(await view.evaluate("document.activeElement === document.querySelector('.assistant-sidebar textarea')"), true);
   await view.evaluate("document.activeElement.blur()");
   await shot("lithic-dark-start");
+  // a 1300 px window docks the sidebar and leaves Design's own pane under 1050 px: the chat shows once
+  await view.send("Emulation.setDeviceMetricsOverride", { width: 1300, height: 800, deviceScaleFactor: 1, mobile: false });
+  await until(() => view.evaluate("document.querySelector('.ed-workspace')?.dataset.compact === 'true'"), "the compact pane");
+  assert.equal(await view.evaluate("document.querySelectorAll('.assistant').length"), 1, "one chat, not the sidebar and an AI tab");
+  assert.equal(await view.evaluate("[...document.querySelectorAll('.ed-pane [role=radio], .ed-pane button')].some(b => b.innerText.trim() === 'AI')"), false);
+  await view.send("Emulation.setDeviceMetricsOverride", { width: 1600, height: 1000, deviceScaleFactor: 1, mobile: false });
 
   // the pressed toggle wears the selected container, and the look's hover layer draws over it. The
   // look's colours land just before, and the rail eases its fill over 100 ms, so wait for it.
