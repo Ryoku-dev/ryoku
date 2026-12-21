@@ -1363,7 +1363,12 @@ func studioCommand(args []string, stdin io.Reader) (any, error) {
 			}
 			return studioImportQML(args[1], args[2])
 		case ".svg":
-			return nil, fmt.Errorf("an SVG goes in with: ryoku-hub studio paste %s --add < %s", args[1], args[2])
+			// File-only callers save the project themselves, so paste must not write it.
+			add := " --add"
+			if fileOnly {
+				add = ""
+			}
+			return nil, fmt.Errorf("an SVG goes in with: ryoku-hub studio paste %s%s < %s", args[1], add, args[2])
 		}
 		if fileOnly {
 			return studioImportFile(args[1], args[2])

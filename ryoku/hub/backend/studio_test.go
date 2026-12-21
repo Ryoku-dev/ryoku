@@ -515,6 +515,17 @@ func TestStudioImportAnimatedGIF(t *testing.T) {
 	if _, err := studioCommand([]string{"import", id, "face.qml", "--file-only"}, nil); err == nil {
 		t.Fatal("file-only accepted QML")
 	}
+	// paste --add rewrites project.json, which a file-only caller saves itself.
+	for _, args := range [][]string{{"import", id, "shape.svg", "--file-only"}, {"import", id, "shape.svg"}} {
+		_, err := studioCommand(args, nil)
+		want := "studio paste " + id + " --add < shape.svg"
+		if len(args) == 4 {
+			want = "studio paste " + id + " < shape.svg"
+		}
+		if err == nil || !strings.HasSuffix(err.Error(), want) {
+			t.Fatalf("%v: %v, want %q", args, err, want)
+		}
+	}
 	got, err := studioImport(id, path)
 	if !reflect.DeepEqual(entry, got) {
 		t.Fatalf("file-only lost the animation: %+v vs %+v", entry, got)
