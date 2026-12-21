@@ -44,13 +44,16 @@ const dataTypes: Record<string, string> = { png: "image/png", webp: "image/webp"
 export function route(url: string, roots: Roots): Found | null {
   let parsed: URL;
   try { parsed = new URL(url); } catch { return null; }
-  if (parsed.protocol !== "studio:" || parsed.search || parsed.username || parsed.port) return null;
+  // only a saved video's poster takes a ?v=<revision>, so one URL stands for one revision
+  const stamp = parsed.search === "" || /^\?v=[\w.-]{1,64}$/.test(parsed.search);
+  if (parsed.protocol !== "studio:" || !stamp || parsed.username || parsed.port) return null;
   const path = parsed.pathname;
   const data = (root: string | null, file: string): Found | null =>
-    root ? { root, file, type: dataTypes[file.slice(file.lastIndexOf(".") + 1)], app: false } : null;
+    root && (!parsed.search || file.endsWith("/video/poster.png")) ? { root, file, type: dataTypes[file.slice(file.lastIndexOf(".") + 1)], app: false } : null;
   let m: RegExpExecArray | null;
   switch (parsed.host) {
     case "app": {
+      if (parsed.search) return null;
       const file = path === "/" ? "index.html" : path.slice(1);
       const type = appTypes[file.slice(file.lastIndexOf(".") + 1)];
       // no segment may start with a dot, so neither ".." nor hidden files
@@ -60,6 +63,7 @@ export function route(url: string, roots: Roots): Found | null {
     case "project":
       if ((m = /^\/([0-9a-f]{12})\/asset\/([0-9a-f]{16}\.(?:png|webp|svg))$/.exec(path))) return data(roots.projects, `${m[1]}/assets/${m[2]}`);
       if ((m = /^\/([0-9a-f]{12})\/thumb\.png$/.exec(path))) return data(roots.projects, `${m[1]}/thumb.png`);
+      if ((m = /^\/([0-9a-f]{12})\/video\/poster\.png$/.exec(path))) return data(roots.projects, `${m[1]}/video/poster.png`);
       return null;
     case "library":
       if ((m = /^\/(manifest\.json|[a-z0-9-]+\/[a-z0-9-]+\.svg)$/.exec(path))) return data(roots.studio && join(roots.studio, "library"), m[1]);

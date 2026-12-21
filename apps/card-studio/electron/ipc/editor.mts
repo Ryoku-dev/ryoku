@@ -64,7 +64,7 @@ export function register(ctx: Context): void {
     const { source: _source, poster: _poster, ...video } = await studio("video", ["get", id]) as { revision?: string; source?: string; poster?: string };
     if (!video.revision) return null;
     const cover = await readContained(projectsDir(), `${id}/video/poster.png`);
-    return { ...video, cover: cover && cover.length <= PICTURE_BYTES ? new Uint8Array(cover) : null };
+    return { ...video, cover: cover && cover.length <= PICTURE_BYTES ? `studio://project/${id}/video/poster.png?v=${video.revision}` : null };
   });
   on("import", p => importFile(check.id(p.id), path(p.file), check.oneOf(p.plane ?? "art0", PLANES)));
   // a dropped file's own bytes (the window cannot name its path), kept only while Go reads them

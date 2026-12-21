@@ -17,6 +17,10 @@ test("each host serves only its own names", () => {
   assert.deepEqual(route(`studio://project/${id}/asset/${asset}.webp`, roots),
     { root: "/data/projects", file: `${id}/assets/${asset}.webp`, type: "image/webp", app: false });
   assert.equal(route(`studio://project/${id}/thumb.png`, roots)?.file, `${id}/thumb.png`);
+  // a saved video's poster, one URL per revision; no other name takes a query
+  assert.deepEqual(route(`studio://project/${id}/video/poster.png?v=ab12.3-x`, roots),
+    { root: "/data/projects", file: `${id}/video/poster.png`, type: "image/png", app: false });
+  assert.equal(route(`studio://project/${id}/video/poster.png`, roots)?.file, `${id}/video/poster.png`);
   assert.equal(route("studio://library/game-icons/fox.svg", roots)?.root, "/hub/studio/library");
   assert.equal(route("studio://templates/neon.png", roots)?.file, "neon.png");
   assert.equal(route("studio://posters/pond-night.webp", roots)?.root, "/hub/components/about/scenes");
@@ -26,6 +30,8 @@ test("each host serves only its own names", () => {
     "studio://app/../secret", "studio://app/.env", "studio://app/a/.hidden.js", "studio://app/x.exe", "studio://app/index.html?x=1",
     `studio://project/${id}/asset/${asset}.html`, `studio://project/${id}/project.json`, `studio://project/${id}/qml/Face.qml`,
     `studio://project/${id.toUpperCase()}/thumb.png`, "studio://posters/pond.png",
+    `studio://project/${id}/video/poster.png?v=../x`, `studio://project/${id}/video/poster.png?x=1`, `studio://project/${id}/video/video.mp4`,
+    `studio://project/${id}/video/poster.png/x`, `studio://project/${id}/thumb.png?v=1`, `studio://project/${id}/video/poster.webp`,
     "studio://elsewhere/x.png", "file:///etc/passwd", "studio://user@app/index.html", "studio://app:1/index.html",
   ]) assert.equal(route(url, roots), null, url);
   assert.equal(route("studio://templates/neon.png", { ...roots, studio: null }), null);

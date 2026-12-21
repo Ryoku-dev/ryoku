@@ -56,11 +56,8 @@ function useCover(): CardVideo | null {
   const video = useStore(s => s.video);
   const [cover, setCover] = useState<CardVideo | null>(null);
   useEffect(() => {
-    if (!video?.cover) return setCover(null);
-    const url = URL.createObjectURL(new Blob([video.cover], { type: "image/png" }));
-    setCover({ cover: url, width: video.width, height: video.height });
-    return () => URL.revokeObjectURL(url);
-  }, [video?.revision]); // the facts and bytes of one revision never change
+    setCover(video?.cover ? { cover: video.cover, width: video.width, height: video.height } : null);
+  }, [video?.revision]); // the URL names the revision, so its picture never changes
   return cover;
 }
 

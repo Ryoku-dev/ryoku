@@ -9,7 +9,7 @@ import type { Project } from "../shared/project.ts";
 import type { ProjectStore, StoreConflict } from "../shared/store.ts";
 
 // `studio video get` (R40): media stays out of project.json and undo
-export interface Video { revision: string; durationMs: number; width: number; height: number; audio: boolean; bytes: number; posterMs: number; cover?: Uint8Array<ArrayBuffer> | null }
+export interface Video { revision: string; durationMs: number; width: number; height: number; audio: boolean; bytes: number; posterMs: number; cover?: string | null } // cover: studio://project/<id>/video/poster.png?v=<revision>
 
 export interface StoreDeps {
   load(id: string): Promise<{ project: Project; md5: string }>; // studio:core:load, which also starts the watcher
