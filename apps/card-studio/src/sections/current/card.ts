@@ -1,7 +1,7 @@
 // This machine's card data, and the face Home draws (design.md R31). One cardProfile() and one
 // listener per window (src/render/card/README.md); wear and unwear refresh it. Reads live in
 // electron/ipc/card.mts, which runs badge status once at start and after a wear, never on a timer.
-import { useEffect, useState, useSyncExternalStore } from "react";
+import { useEffect, useMemo, useState, useSyncExternalStore } from "react";
 import { load } from "../../shared/api/core.ts";
 import { afterWear, cardProfile, onCardChanged, type BadgeStatus, type CardProfile } from "../../shared/api/card.ts";
 import { videoClip } from "../../shared/api/profile.ts";
@@ -57,20 +57,30 @@ export function packOf(badge: BadgeStatus | null): { spec: NonNullable<BadgeStat
   return null;
 }
 
-/** The worn design's project, read once per design id; a design gone or broken draws the classic face. */
+/** A design read from disk, for the id it was read for. */
+export interface Loaded { id: string; project: Project | null; video: CardVideo | null }
+
+/** The face for a card and the design read for it; a design not read yet (or gone) leaves the pack or classic face. */
+export const faceFor = (card: CardProfile | null, loaded: Loaded | null): Face => {
+  const id = wornId(card);
+  const ready = !!id && loaded?.id === id;
+  return faceOf(card, ready ? loaded.project : null, ready ? loaded.video : null, ready ? id : "");
+};
+
+/** The worn design's project is read once per design id; the face follows the card as it changes,
+ *  so a pack or a wear that arrives later still shows. */
 export function useFace(card: CardProfile | null): Face {
-  const id = card?.worn.live?.id ?? "";
-  const [shown, setShown] = useState<Face>(() => faceOf(card, null, null));
+  const id = wornId(card);
+  const [loaded, setLoaded] = useState<Loaded | null>(null);
   useEffect(() => {
+    if (!id) return;
     let alive = true;
-    if (!id) return setShown(faceOf(card, null, null, ""));
     void Promise.all([load(id).catch(() => null), videoClip(id).catch(() => null)]).then(([opened, clip]) => {
-      if (alive) setShown(faceOf(card, opened?.project ?? null, clip ? { cover: clip.cover, width: clip.width, height: clip.height } : null, id));
+      if (alive) setLoaded({ id, project: opened?.project ?? null, video: clip ? { cover: clip.cover, width: clip.width, height: clip.height } : null });
     });
     return () => { alive = false; };
-    // the card itself arrives by the listener, so only a different design reloads
   }, [id]);
-  return shown;
+  return useMemo(() => faceFor(card, loaded), [card, loaded]);
 }
 
 /** The name a design's own music or video belongs to, or "" when the card wears none. */

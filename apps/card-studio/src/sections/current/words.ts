@@ -23,3 +23,7 @@ export const splitWords = (list: string) => list.split(",").map(word => word.tri
 export const listRefusal = (words: string[]) =>
   words.length > LIMITS.epithets ? tr("At most %1 big words fit on the card.", LIMITS.epithets)
     : words.map(word => refusal(word, LIMITS.name)).find(why => why) ?? "";
+
+/** A field left as it was writes nothing (CardEditor.qml: `if (text === stored) return`). */
+export const unchanged = (value: string, stored: string, list = false) =>
+  list ? splitWords(value).join(",") === splitWords(stored).join(",") : value === stored;

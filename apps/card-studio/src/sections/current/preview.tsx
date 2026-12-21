@@ -2,15 +2,16 @@
 // face Home draws, the hint for what the pointer does here, the framing drag and wheel, and the
 // play, replay and flip row. Picture and Adjust show the classic figure alone while a design covers
 // it (G18), which is what the QML's `wearsLive: false` and `design: null` do.
-import { useRef, useState } from "react";
+import { useMemo, useRef, useState } from "react";
 import { ArrowClockwiseIcon, FlipHorizontalIcon, PauseIcon, PlayIcon } from "@phosphor-icons/react";
 import { CardCanvas } from "../../render/core/canvas.tsx";
 import { tr } from "../../shared/i18n.ts";
+import type { CardSource } from "../../render/core/types.ts";
 import type { CardProfile, Hero } from "../../shared/api/card.ts";
 import { Button } from "../../ui/button.tsx";
 import type { Face } from "./card.ts";
 import { Choice } from "./controls.tsx";
-import { framed, hintFor, lookOf, focal, zoomBy } from "./hero.ts";
+import { hintFor, lookOf, focal, worldOf, zoomBy } from "./hero.ts";
 import { HomePlate } from "./plate.tsx";
 
 // the figure's box inside the card, as a share of it (CardFigure.qml's geometry)
@@ -27,8 +28,9 @@ export function Preview({ face, card, hero, view, onView, onHero, classic, reduc
   const [run, setRun] = useState(0);
   const stage = useRef<HTMLDivElement>(null);
   const drag = useRef<{ x: number; y: number } | null>(null);
-  const world = face.source.kind === "design" && framed(face.source.project, hero) && !classic;
-  const dragon = face.source.kind === "design" && face.source.project.card.scene?.preset === "dragon";
+  // while a design covers the card, Picture and Adjust draw the classic figure alone (G18)
+  const source = useMemo<CardSource>(() => classic ? { kind: "classic" } : face.source, [classic, face.source]);
+  const { world, dragon } = worldOf(face.source, classic);
   // your own picture is framed by hand: the drag moves it and the wheel zooms it, and a playing
   // world takes the pointer first (CardEditor.qml:386-437)
   const framable = hero.kind === "custom" && !classic && !world;
@@ -57,7 +59,7 @@ export function Preview({ face, card, hero, view, onView, onHero, classic, reduc
       onPointerCancel={() => { drag.current = null; }}
       onWheel={event => { if (framable) onHero({ zoom: zoomBy(hero.zoom ?? 1, -event.deltaY) }, tr("Card zoom")); }}>
       {view === "card"
-        ? <CardCanvas key={run} className="card-view" source={face.source} profile={card}
+        ? <CardCanvas key={run} className="card-view" source={source} profile={card}
             playing={playing && !reduced} turn={back ? 1 : 0} interactive={!reduced} />
         : <HomePlate card={card} hero={hero} />}
     </div>

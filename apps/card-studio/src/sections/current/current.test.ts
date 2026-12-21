@@ -4,10 +4,10 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { tabFor } from "./tabs.ts";
-import { FALLBACK, focal, GALLERY, heroOf, hintFor, zoomBy } from "./hero.ts";
-import { listRefusal, refusal, splitWords } from "./words.ts";
+import { FALLBACK, focal, GALLERY, heroOf, hintFor, worldOf, zoomBy } from "./hero.ts";
+import { listRefusal, refusal, splitWords, unchanged } from "./words.ts";
 import { pick, Undo, type Patch } from "./undo.ts";
-import { faceOf, packOf } from "./card.ts";
+import { faceFor, faceOf, packOf } from "./card.ts";
 import { layoutPairs } from "./layout.ts";
 import { cutoutWords, freshHero, pictureWords, posterOf } from "./adopt.ts";
 import type { CardProfile } from "../../shared/api/card.ts";
@@ -161,4 +161,35 @@ test("a write Go refuses leaves the undo and redo lists as they were", async () 
 test("the Show choice writes the preset and its parts, which are settings Go has", () => {
   assert.deepEqual(layoutPairs("minimal"), [["preset", "minimal"], ["blocks.epithets", false], ["blocks.telemetry", false], ["blocks.specs", true]]);
   assert.deepEqual(layoutPairs("full").map(([path]) => path), ["preset", "blocks.epithets", "blocks.telemetry", "blocks.specs"]);
+});
+
+test("a word left as it was writes nothing, a big-words list compares by its words", () => {
+  assert.equal(unchanged("Ana", "Ana"), true);
+  assert.equal(unchanged("Ana ", "Ana"), false);
+  assert.equal(unchanged("a,  b", "a, b", true), true);
+  assert.equal(unchanged("a, b, ", "a, b", true), true);
+  assert.equal(unchanged("a, c", "a, b", true), false);
+});
+
+test("a scene design takes the pointer whatever figure the profile holds, and the classic view does not", () => {
+  const project = (preset: string) => ({ card: { sticker: { enabled: true }, scene: { preset } } }) as never;
+  const design = (preset: string) => ({ kind: "design", projectId: "0123456789ab", project: project(preset), video: null }) as never;
+  assert.deepEqual(worldOf(design("dragon"), false), { world: true, dragon: true });
+  assert.deepEqual(worldOf(design("pond"), false), { world: true, dragon: false });
+  assert.deepEqual(worldOf(design("print"), false), { world: false, dragon: false });
+  assert.deepEqual(worldOf(design("dragon"), true), { world: false, dragon: false });
+  assert.deepEqual(worldOf({ kind: "classic" }, false), { world: false, dragon: false });
+});
+
+test("a pack shows once the card arrives, and a design shows only for the id it was read for", () => {
+  const pack = { spec: { name: "Pack", card: {} } };
+  const baked = card({ worn: { live: null }, badge: { design: pack } });
+  assert.equal(faceFor(null, null).source.kind, "classic");
+  assert.equal(faceFor(baked, null).source.kind, "pack");
+  const wearing = card({ worn: { live: { id: "0123456789ab" } }, badge: { design: pack } });
+  const project = { name: "Mine", card: {} } as never;
+  assert.equal(faceFor(wearing, null).source.kind, "pack", "not read yet");
+  assert.equal(faceFor(wearing, { id: "other", project, video: null }).source.kind, "pack");
+  assert.equal(faceFor(wearing, { id: "0123456789ab", project, video: null }).name, "Mine");
+  assert.equal(faceFor(wearing, { id: "0123456789ab", project: null, video: null }).source.kind, "pack", "a design gone");
 });

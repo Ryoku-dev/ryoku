@@ -9,6 +9,7 @@ import { tr } from "../../../shared/i18n.ts";
 import { Button } from "../../../ui/button.tsx";
 import { useCurrent } from "../context.ts";
 import { wore } from "../card.ts";
+import { worldOf } from "../hero.ts";
 import { MusicButton, useClip, VideoButton } from "../clip.tsx";
 import { takeOff, wear as wearDesign } from "../banner.tsx";
 
@@ -21,9 +22,7 @@ const hint = (dragon: boolean, world: boolean, worn: boolean) => dragon
 function CardTab() {
   const { card, face, onTab } = useCurrent();
   const worn = card?.worn.live ?? null;
-  const design = face.source.kind === "design" ? face.source.project : null;
-  const world = !!design?.card.sticker?.enabled && !design.face;
-  const dragon = design?.card.scene?.preset === "dragon";
+  const { world, dragon } = worldOf(face.source, false);
   const clip = useClip(worn?.id ?? "", true);
   const open = store.snapshot().id;
   const putOn = () => open && wearDesign(open, why => why ? toast(why, { error: true }) : void wore());
@@ -31,7 +30,7 @@ function CardTab() {
   return <div className="tab-card">
     <span className="group">{tr("On your Home")}</span>
     <h2 className="card-name">{face.name || tr("Classic card")}</h2>
-    <p>{hint(dragon && world, world, !!worn)}</p>
+    <p>{hint(dragon, world, !!worn)}</p>
     <div className="tab-actions">
       <Button size="sm" variant="default" onClick={() => worn ? navigate("design") : onTab("picture")}>
         <PencilSimpleIcon /><span>{worn ? tr("Edit this design") : tr("Choose picture")}</span>

@@ -21,6 +21,8 @@ import type { Section } from "../registry.ts";
 
 const files = import.meta.glob<{ default: Tab }>("./tabs/*.tsx", { eager: true });
 export const tabs: Tab[] = Object.values(files).map(file => file.default).sort((a, b) => a.order - b.order);
+// the tabs of the classic card: the banner says a design covers them (CardEditor.qml:27)
+const COVERED = ["picture", "adjust", "words", "layout"];
 const ids = tabs.map(tab => tab.id);
 
 function YourCard() {
@@ -78,7 +80,7 @@ function YourCard() {
         <Preview face={face} card={card} hero={hero} view={view} onView={setView} reduced={!!look?.reduceMotion}
           classic={classic} onHero={(patch, label) => void edits.setHero(patch, label)} />
         <div className="card-form" ref={form} role="tabpanel" id={`panel-${active.id}`} aria-labelledby={`tab-${active.id}`}>
-          <Covered card={card} editing={editing} onUnwear={() => takeOff(card)} />
+          {COVERED.includes(active.id) && <Covered card={card} editing={editing} onUnwear={() => takeOff(card)} />}
           <active.Component />
         </div>
       </div>

@@ -3,7 +3,8 @@
 // drawing so the tests can read the numbers.
 import { tr } from "../../shared/i18n.ts";
 import type { Hero } from "../../shared/api/card.ts";
-import type { Project } from "../../shared/project.ts";
+import { worldShown } from "../../render/card/geometry.ts";
+import type { CardSource } from "../../render/core/types.ts";
 
 // CardEditor.qml:76 — the figure a card with nothing chosen draws
 export const FALLBACK: Hero = { kind: "default", source: "", zoom: 1, focalX: 0.5, focalY: 0.4, dither: 1, invert: false };
@@ -40,9 +41,14 @@ export function focal(from: number, moved: number, shown: number, zoom: number) 
   return round(Math.min(1, Math.max(0, from - moved / (shown * spare))));
 }
 
-/** A design draws its own world over the figure, so the picture cannot be framed here. */
-export const framed = (project: Project | null, hero: Hero) =>
-  hero.kind === "custom" && !!project?.card.sticker?.enabled && !!project.card.scene?.preset && project.card.scene.preset !== "print" && !project.face;
+/** What the preview's pointer does with this face: a design's world takes it first, so the
+ *  picture cannot be framed, and a dragon is orbited (CardEditor.qml:386-437). One answer for the
+ *  preview and the Card tab's words. */
+export function worldOf(source: CardSource, classic: boolean) {
+  const project = source.kind === "design" ? source.project : null;
+  const world = !classic && worldShown(project);
+  return { world, dragon: world && project?.card.scene?.preset === "dragon" };
+}
 
 /** The hint under the preview, for the case the pointer is in (parity.md G19). */
 export function hintFor({ world, dragon, custom }: { world: boolean; dragon: boolean; custom: boolean }): string {
