@@ -117,7 +117,8 @@ export function pass(renderer: THREE.WebGLRenderer, shader: THREE.ShaderMaterial
 /** Draws a list of meshes in order onto `out`, as one render. */
 export function drawAll(renderer: THREE.WebGLRenderer, meshes: THREE.Mesh[], out: THREE.WebGLRenderTarget | null): void {
   meshes.forEach((m, i) => { m.renderOrder = i; });
-  stage.add(...meshes);
+  // three.js logs an error for an add of nothing, as while a plane's pictures load
+  if (meshes.length) stage.add(...meshes);
   renderer.setRenderTarget(out);
   renderer.render(stage, camera);
   if (meshes.length) stage.remove(...meshes);

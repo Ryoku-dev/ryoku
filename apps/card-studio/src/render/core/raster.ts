@@ -60,8 +60,10 @@ export const vector = (url: string, landed: () => void) => load(`svg ${url}`, ()
 /** A raster picture: one bitmap, or an animated one's frames decoded on demand. */
 export interface Picture {
   frames: number;
-  /** The frame, or null while it decodes (then `landed` runs). */
+  /** The frame, or null while it decodes (then `landed` runs) or when it never will. */
   frame(index: number): ImageBitmap | null;
+  /** A frame would not decode: the picture keeps the frames it has and asks for no more. */
+  broken: boolean;
   /** What Qt paints under every frame, or null for clear. */
   background: string | null;
 }
@@ -88,50 +90,56 @@ async function openPicture(url: string, animated: boolean, landed: () => void): 
   const blob = await response.blob();
   if (!animated || typeof ImageDecoder === "undefined") {
     const still = await createImageBitmap(blob);
-    return { frames: 1, frame: () => still, background: null };
+    return { frames: 1, frame: () => still, broken: false, background: null };
   }
   const bytes = new Uint8Array(await blob.arrayBuffer());
   const decoder = new ImageDecoder({ data: bytes, type: blob.type });
-  await decoder.tracks.ready;
-  const frames = Math.max(1, decoder.tracks.selectedTrack?.frameCount ?? 1);
   const kept = new Map<number, ImageBitmap>();
   const asked = new Set<number>();
+  const bitmap = async (index: number) => {
+    const { image } = await decoder.decode({ frameIndex: index });
+    try {
+      return await createImageBitmap(image);
+    } finally {
+      image.close();
+    }
+  };
+  await decoder.tracks.ready;
+  kept.set(0, await bitmap(0));
+  const frames = Math.max(1, decoder.tracks.selectedTrack?.frameCount ?? 1);
+  // Chromium closes the decoder at a frame it cannot decode and every later decode fails, so
+  // a picture that broke keeps its frames and asks for no more
+  let broken = false;
   const decode = (index: number) => {
-    if (kept.has(index) || asked.has(index)) return;
+    if (broken || kept.has(index) || asked.has(index)) return;
     asked.add(index);
-    decoder.decode({ frameIndex: index }).then(async ({ image }) => {
-      try {
-        kept.set(index, await createImageBitmap(image));
-      } finally {
-        image.close();
-      }
+    bitmap(index).then(made => {
+      kept.set(index, made);
       for (const old of kept.keys()) {
         if (kept.size <= KEEP) break;
         kept.get(old)!.close();
         kept.delete(old);
       }
-    }).catch(() => undefined).finally(() => {
+    }, () => { broken = true; }).finally(() => {
       asked.delete(index);
       landed();
     });
   };
-  const first = await decoder.decode({ frameIndex: 0 });
-  kept.set(0, await createImageBitmap(first.image));
-  first.image.close();
   return {
     frames,
     background: webpBackground(bytes),
+    get broken() { return broken; },
     frame(index) {
-      const bitmap = kept.get(index);
+      const found = kept.get(index);
       decode((index + 1) % frames); // the next one is usually wanted next
-      if (bitmap) {
-        // the newest use goes last, so the oldest is dropped first
-        kept.delete(index);
-        kept.set(index, bitmap);
-        return bitmap;
+      if (!found) {
+        decode(index);
+        return null;
       }
-      decode(index);
-      return null;
+      // the newest use goes last, so the oldest is dropped first
+      kept.delete(index);
+      kept.set(index, found);
+      return found;
     },
   };
 }

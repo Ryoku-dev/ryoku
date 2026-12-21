@@ -3,14 +3,15 @@
 // card view's fit, and the defects found while porting and in review (each test says which).
 import * as Studio from "@hub/studio/editor/Studio.js";
 import assert from "node:assert/strict";
-import test from "node:test";
+import test, { type TestContext } from "node:test";
 import * as THREE from "three";
 import type { CardProfile } from "../../shared/api/card.ts";
 import { blurPlan, blurWeights, maskEdges, pieceMaterial, uvBox } from "./effect.ts";
 import { outlineOffsets } from "./layer.ts";
-import { planeEntries, qmlLayers } from "./planes.ts";
+import { createPlaneRenderer, planeEntries, qmlLayers } from "./planes.ts";
 import { cssFont, fitText, fontReady, texels, typeface, webpBackground, type Metrics } from "./raster.ts";
-import type { Layer } from "../../shared/project.ts";
+import type { Layer, Project } from "../../shared/project.ts";
+import type { RenderContext } from "./types.ts";
 import { cardState, fit } from "./view.ts";
 
 const close = (a: number, b: number, what: string, within = 1e-9) => assert.ok(Math.abs(a - b) < within, `${what}: ${a} vs ${b}`);
@@ -146,6 +147,84 @@ test("an animated WebP without alpha starts on its background colour, as Qt's re
   assert.equal(webpBackground(webp(0x12, [0x10, 0x20, 0x30, 0xff])), null, "with alpha it starts clear");
   assert.equal(webpBackground(webp(0x00, [0x10, 0x20, 0x30, 0xff])), null, "a still is not composited");
   assert.equal(webpBackground(new Uint8Array(8)), null);
+});
+
+// ---- pictures ----
+
+// What a page gives the loads, counted: fetch, createImageBitmap, canvases and an ImageDecoder of
+// four frames that, as Chromium's, closes at the first frame it cannot decode (`broken`)
+interface Page { fetched: string[]; closed: number; decoded: number[]; missing: Set<string> }
+function fakePage(t: TestContext, broken = -1): Page {
+  const page: Page = { fetched: [], closed: 0, decoded: [], missing: new Set() };
+  const names = ["fetch", "createImageBitmap", "ImageDecoder", "document"] as const;
+  const saved = Object.fromEntries(names.map(name => [name, globalThis[name]]));
+  Object.assign(globalThis, {
+    fetch: async (url: string) => {
+      page.fetched.push(url);
+      const type = url.endsWith(".webp") ? "image/webp" : "image/png";
+      return { ok: !page.missing.has(url), status: 404, blob: async () => ({ type, arrayBuffer: async () => new ArrayBuffer(32) }) };
+    },
+    createImageBitmap: async () => ({ close: () => { page.closed++; } }),
+    ImageDecoder: class {
+      shut = false;
+      tracks = { ready: Promise.resolve(), selectedTrack: { frameCount: 4 } };
+      async decode({ frameIndex }: { frameIndex: number }) {
+        page.decoded.push(frameIndex);
+        if (this.shut || frameIndex === broken) {
+          this.shut = true;
+          throw new DOMException("The frame did not decode.", "EncodingError");
+        }
+        return { image: { close: () => undefined } };
+      }
+      close() { this.shut = true; }
+    },
+    document: { createElement: () => ({ width: 0, height: 0, getContext: () => new Proxy({}, { get: () => () => undefined, set: () => true }) }) },
+  });
+  t.after(() => Object.assign(globalThis, saved));
+  return page;
+}
+// a context whose renderer draws nothing: planes are laid out and loaded, never drawn
+const nothing = new Proxy({}, { get: () => () => undefined }) as unknown as THREE.WebGLRenderer;
+const context = (invalidate: () => void): RenderContext => ({
+  renderer: nothing, dpr: 1, reducedMotion: false, style: "lithic", dark: true, colors: {},
+  assetUrl: (id, name) => `studio://project/${id}/asset/${name}`, libraryUrl: id => `studio://library/${id}.svg`,
+  appUrl: path => `studio://app/${path}`, invalidate,
+});
+// a background plane with one picture filling half of it
+function pictured(src: string, frames: number): Project {
+  const picture = {
+    id: "pic", name: "pic", plane: "background", kind: "image", src, text: "", font: "", x: 0.5, y: 0.5, w: 0.5, h: 0.5,
+    rotation: 0, skewX: 0, flipX: false, flipY: false, opacity: 1, color: "", outline: { width: 0, color: "#000000" },
+    mirror: false, visible: true, locked: false, group: "", motion: [],
+  };
+  return { layers: [picture], loop: 2.4, assets: { [src]: { width: 48, height: 48, frames, durations: Array(frames).fill(250) } } } as unknown as Project;
+}
+// every promise the fakes made has settled
+const settle = () => new Promise(done => setImmediate(done));
+
+test("an animation whose next frame will not decode is ready and asks for nothing more", async t => {
+  // found in review: the failed frame was asked for again on every frame, forever, and the
+  // plane never became ready
+  const page = fakePage(t, 1);
+  let lands = 0;
+  const planes = createPlaneRenderer(context(() => { lands++; }));
+  t.after(() => planes.dispose());
+  const project = pictured("00000000000000b1.webp", 4);
+  // at 0.3 s the picture shows its frame 1
+  const draw = () => planes.plane(project, "p1", "background", 0.3, 63, 88);
+  draw();
+  await settle();
+  assert.equal(planes.ready(), false);
+  draw();
+  await settle();
+  draw();
+  assert.equal(planes.ready(), true, "a broken animation never became ready");
+  const asked = page.decoded.length, landed = lands;
+  draw();
+  draw();
+  await settle();
+  assert.equal(page.decoded.length, asked, "a frame was asked for again");
+  assert.equal(lands, landed, "a frame was drawn again at rest");
 });
 
 // ---- a card view ----

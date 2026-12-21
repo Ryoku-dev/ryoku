@@ -111,8 +111,8 @@ function body(f: Frame, layer: Layer, motion: Motion.Offset, pose: Pose, pad: nu
       const index = pic.value.frames > 1 ? (info ? Motion.assetFrame(info, f.seconds) : 0) % pic.value.frames : 0;
       const frame = pic.value.frame(index);
       if (!frame) {
-        // the frame decodes; the last one stays up meanwhile
-        f.waiting = true;
+        // the frame decodes, or never will; the last one stays up
+        if (!pic.value.broken) f.waiting = true;
         return kept.body ?? null;
       }
       return draw(`picture ${url} ${index} ${size} ${layer.pixelPerfect === true}`, picturePaint(frame, layer.pixelPerfect !== true, pic.value.background));
