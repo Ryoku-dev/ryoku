@@ -115,3 +115,16 @@ test("the thumbnail is fetched again when the face revision changes", async () =
   m.layer({ ...face, url: face.url.replace(/0+\.webp$/, "1.webp") }, url, 0); await settle();
   assert.equal(fetched, 2);
 });
+
+test("the thumbnail stays drawn while the next one loads, so the card never blinks empty", async () => {
+  fake({ thumb: true });
+  const m = moving(ctx());
+  const url = "studio://project/aaaaaaaaaaaa/thumb.png";
+  m.layer(null, url, 0); await settle();
+  // the face arrives: its frames and the thumbnail for its revision are both still loading
+  const drawn = pen();
+  m.layer(face, url, 0).paint(drawn.p);
+  assert.equal(drawn.calls.length, 1, "the earlier thumbnail is still drawn");
+  assert.equal((drawn.calls[0][0] as { thumb: boolean }).thumb, true);
+  m.dispose();
+});

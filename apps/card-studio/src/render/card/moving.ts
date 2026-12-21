@@ -26,7 +26,7 @@ const KEEP = 3;
 
 export function moving(ctx: RenderContext) {
   const entries = new Map<string, Entry>();
-  const thumbs = new Map<string, ImageBitmap | null>();
+  const thumbs = new Map<string, { asked: string; bitmap: ImageBitmap | null }>();
   const used = new Set<string>();
 
   const free = (e: Entry) => { e.decoder?.close(); for (const f of e.frames.values()) f.close(); e.frames.clear(); };
@@ -53,16 +53,22 @@ export function moving(ctx: RenderContext) {
     }).catch(() => { e.error = true; }).finally(() => { e.pending.delete(index); ctx.invalidate(); });
   }
   // The picture is asked again when the design's face revision changes (the Hub rewrites the
-  // thumbnail on save), and only a few stay.
+  // thumbnail on save). The one drawn stays until the new one lands, and only a few stay.
   function thumb(url: string, revision: string) {
-    const key = `${url}|${revision}`;
-    if (!thumbs.has(key)) {
-      for (const [k, old] of thumbs) if (k.startsWith(`${url}|`) || thumbs.size >= 8) { old?.close(); thumbs.delete(k); }
-      thumbs.set(key, null);
-      void fetch(url).then(r => r.ok ? r.blob() : Promise.reject(new Error("thumb"))).then(blob => createImageBitmap(blob))
-        .then(bitmap => { if (thumbs.has(key)) { thumbs.set(key, bitmap); ctx.invalidate(); } else bitmap.close(); }, () => undefined);
+    let t = thumbs.get(url);
+    if (t?.asked === revision) return t.bitmap;
+    if (t) t.asked = revision;
+    else {
+      if (thumbs.size >= 8) for (const [k, old] of thumbs) { old.bitmap?.close(); thumbs.delete(k); break; }
+      thumbs.set(url, t = { asked: revision, bitmap: null });
     }
-    return thumbs.get(key) ?? null;
+    const mine = t;
+    void fetch(url).then(r => r.ok ? r.blob() : Promise.reject(new Error("thumb"))).then(blob => createImageBitmap(blob))
+      .then(bitmap => {
+        if (thumbs.get(url) !== mine || mine.asked !== revision) return bitmap.close();
+        mine.bitmap?.close(); mine.bitmap = bitmap; ctx.invalidate();
+      }, () => undefined);
+    return t.bitmap;
   }
 
   return {
@@ -108,7 +114,7 @@ export function moving(ctx: RenderContext) {
       for (const [url, e] of entries) if (!used.has(url)) { free(e); entries.delete(url); }
       used.clear();
     },
-    dispose() { for (const e of entries.values()) free(e); entries.clear(); for (const t of thumbs.values()) t?.close(); thumbs.clear(); },
+    dispose() { for (const e of entries.values()) free(e); entries.clear(); for (const t of thumbs.values()) t.bitmap?.close(); thumbs.clear(); },
   };
 }
 export type MovingFaces = ReturnType<typeof moving>;
