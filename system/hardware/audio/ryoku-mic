@@ -9,7 +9,7 @@
 
 set -euo pipefail
 
-# "<current> <base>" raw volumes for one source. empty if either's missing.
+# "<current> <base> <route-key>" for one source. empty if cur/base missing.
 levels() {
   local src=$1
   LC_ALL=C pactl list sources 2>/dev/null | awk -v n="$src" '
@@ -21,8 +21,28 @@ levels() {
     insec && /Base Volume:/ {
       for (i = 1; i <= NF; i++) if ($i ~ /^[0-9]+$/) { base = $i; break }
     }
-    END { if (cur != "" && base != "") print cur, base }
+    insec && /device\.name = / {
+      dev = $0; sub(/.*device\.name = "/, "", dev); sub(/".*/, "", dev)
+    }
+    insec && /Active Port: / {
+      port = $0; sub(/.*Active Port: /, "", port); gsub(/^[ \t]+|[ \t]+$/, "", port)
+    }
+    END {
+      if (cur != "" && base != "") {
+        key = (dev != "" && port != "") ? dev ":input:" port : ""
+        print cur, base, key
+      }
+    }
   '
+}
+
+# WirePlumber writes a route here once its volume changes, so a saved entry is
+# an earlier cap or a level the user picked and must not be capped again.
+saved_route() {
+  local key=$1
+  local state="${XDG_STATE_HOME:-$HOME/.local/state}/wireplumber/default-routes"
+  [[ -n $key && -f $state ]] || return 1
+  awk -v k="$key=" 'index($0, k) == 1 { found = 1; exit } END { exit !found }' "$state"
 }
 
 apply() {
@@ -32,9 +52,11 @@ apply() {
   src=$(pactl get-default-source 2>/dev/null) || return 0
   [[ -n $src && $src != auto_null ]] || return 0
 
-  local cur base
-  read -r cur base < <(levels "$src") || return 0
+  local cur base key
+  read -r cur base key < <(levels "$src") || return 0
   [[ -n ${cur:-} && -n ${base:-} ]] || return 0
+
+  saved_route "${key:-}" && return 0
 
   # only pull a hot mic down to unity. never raise a quiet one.
   (( cur > base )) || return 0
@@ -48,11 +70,11 @@ apply() {
 }
 
 status() {
-  local src cur base
+  local src cur base key
   src=$(pactl get-default-source 2>/dev/null || true)
   printf 'source=%s\n' "${src:-none}"
   [[ -n ${src:-} ]] || return 0
-  read -r cur base < <(levels "$src") || true
+  read -r cur base key < <(levels "$src") || true
   printf 'volume=%s base=%s\n' "${cur:-?}" "${base:-?}"
 }
 
@@ -61,7 +83,8 @@ usage() {
 Usage: ryoku-mic [apply|status]
 
 apply   cap the default microphone at its Base Volume (0 dB hardware gain) so it
-        does not clip; a mic at or below unity is left untouched
+        does not clip; a mic at or below unity or with a saved route volume is
+        left untouched
 status  print the default source and its current and base raw volumes
 
 Env:
