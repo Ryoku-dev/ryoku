@@ -1179,11 +1179,32 @@ deploy_card_studio() {
     mkdir -p "$target" || exit 1
     tmp=$(mktemp -d "$target/.stage.XXXXXX") || exit 1
     trap 'rm -rf -- "$tmp"' EXIT
+    # timeout runs in its own process group, so the terminal's Ctrl-C never
+    # reaches it. Pass the signal on (timeout then ends its whole group),
+    # clean up, and die by the same signal so the update stops too.
+    child=
+    stop() {
+      trap - INT TERM EXIT
+      [[ -z $child ]] || kill -TERM "$child" 2>/dev/null
+      wait 2>/dev/null
+      rm -rf -- "$tmp"
+      kill -"$1" "$BASHPID"
+    }
+    trap 'stop INT' INT
+    trap 'stop TERM' TERM
+    bounded() {
+      timeout -k 10 "$limit" "$@" &
+      child=$!
+      wait "$child"
+      local r=$?
+      child=
+      return "$r"
+    }
     if [[ ! -d $target/$tree ]]; then
       # A cold cache or no network makes npm and Electron's download retry
       # for minutes, so each step is bounded.
-      cd "$app" && timeout -k 10 "$limit" npm ci --prefer-offline && timeout -k 10 "$limit" npm run build &&
-        timeout -k 10 "$limit" release/stage.sh "$tmp/app" || exit $?
+      cd "$app" && bounded npm ci --prefer-offline && bounded npm run build &&
+        bounded release/stage.sh "$tmp/app" || exit $?
       # An edit saved meanwhile is not in $tree, and later deploys of
       # $tree would reuse this bundle without building again.
       if [[ $(card_studio_key) != "$tree" ]]; then

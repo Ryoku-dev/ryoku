@@ -30,7 +30,12 @@ set -eu
 echo "$*" >>"$HOME/npm.log"
 case "$*" in
   "ci --prefer-offline")
-    [[ ! -e $HOME/hang-ci ]] || sleep 30
+    if [[ -e $HOME/hang-ci ]]; then
+      echo $$ >"$HOME/npm.pid"
+      sleep 30 &
+      echo $! >"$HOME/sleep.pid"
+      wait
+    fi
     [[ ! -e $HOME/interrupt-ci ]] || exit 130
     [[ ! -e $HOME/fail-ci ]]
     # An editor saves while the build runs
@@ -124,7 +129,9 @@ echo "${failed_at% *} $(($(date +%s) - 90000))" >"$failed"
 SECONDS=0
 RYOKU_CARD_STUDIO_TIMEOUT=1 deploy_card_studio 2>"$work/log"
 ((SECONDS < 20)) && grep -qi warning "$work/log" && [[ $(<"$HOME/npm.log") == "ci --prefer-offline" ]]
-rm "$HOME/hang-ci" "$HOME/npm.log" "$failed"
+# The timeout ends npm and what npm started
+! kill -0 "$(<"$HOME/npm.pid")" 2>/dev/null && ! kill -0 "$(<"$HOME/sleep.pid")" 2>/dev/null
+rm "$HOME/hang-ci" "$HOME/npm.log" "$HOME/npm.pid" "$HOME/sleep.pid" "$failed"
 # An update the person interrupted is not a failed tree: nothing is remembered
 touch "$HOME/interrupt-ci"
 deploy_card_studio 2>"$work/log"
@@ -135,7 +142,30 @@ echo "$(git rev-parse HEAD >/dev/null; key) $(date +%s)" >"$failed"
 touch "$HOME/hang-ci"
 RYOKU_CARD_STUDIO_RETRY=1 RYOKU_CARD_STUDIO_TIMEOUT=1 deploy_card_studio 2>"$work/log"
 [[ $(<"$HOME/npm.log") == "ci --prefer-offline" ]]
-rm "$HOME/hang-ci" "$HOME/npm.log" "$failed"
+rm "$HOME/hang-ci" "$HOME/npm.log" "$HOME/npm.pid" "$HOME/sleep.pid" "$failed"
+# Ctrl-C reaches the whole foreground group but not timeout's own group: the step, npm and its
+# child must stop at once, with nothing remembered and no later step run
+{
+  declare -p repo_root bindir state_dir HOME PATH
+  declare -f say piece piece_end piece_note command deploy_card_studio
+  echo 'deploy_card_studio'
+} >"$work/runner.sh"
+touch "$HOME/hang-ci"
+# perl gives the runner a default SIGINT even though this shell started it in the background
+setsid perl -e '$SIG{INT}="DEFAULT"; exec @ARGV' bash "$work/runner.sh" >/dev/null 2>&1 &
+runner=$!
+for _ in {1..100}; do [[ -s $HOME/sleep.pid ]] && break; sleep 0.1; done
+npm_pid=$(<"$HOME/npm.pid")
+sleep_pid=$(<"$HOME/sleep.pid")
+kill -INT -- "-$runner"
+SECONDS=0
+rc=0
+wait "$runner" || rc=$?
+((SECONDS < 5 && rc == 130))
+for _ in {1..50}; do kill -0 "$npm_pid" 2>/dev/null || kill -0 "$sleep_pid" 2>/dev/null || break; sleep 0.1; done
+! kill -0 "$npm_pid" 2>/dev/null && ! kill -0 "$sleep_pid" 2>/dev/null
+[[ ! -e $failed && $(<"$HOME/npm.log") == "ci --prefer-offline" && -z $(find "$target" -name '.stage.*' 2>/dev/null) ]]
+rm "$HOME/hang-ci" "$HOME/npm.log" "$HOME/npm.pid" "$HOME/sleep.pid"
 deploy_card_studio
 first=$(key)
 [[ $(readlink "$target/current") == "$first" ]]
