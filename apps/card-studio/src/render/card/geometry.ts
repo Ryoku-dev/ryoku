@@ -14,6 +14,12 @@ export const seal = rect(502, 78, 104);
 export const inset = (box: Rect, d: number) => rect(box.x + d, box.y + d, box.width - d * 2, box.height - d * 2);
 export const centred = (box: Rect, w: number, h = w) => rect(box.x + (box.width - w) / 2, box.y + (box.height - h) / 2, w, h);
 
+// RyokuMark.qml's SVG paths, ink then accent, each joined from its quoted pieces
+export function markPaths(qml: string): string[] {
+  return Array.from(qml.matchAll(/path:\s*((?:"[^"]+"(?:\s*\+\s*)?)+)/g),
+    m => Array.from(m[1].matchAll(/"([^"]+)"/g), part => part[1]).join(""));
+}
+
 export function corner(style: Style, cut: number, box: Rect): number {
   if (!cut || style === "lithic") return cut;
   const radius = style === "fluent" ? (cut <= 5 ? 4 : 8)

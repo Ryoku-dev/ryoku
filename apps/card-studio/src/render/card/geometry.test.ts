@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import type { CardState } from "../core/types.ts";
-import { art, card, corner, entranceScale, flipProgress, glimmer, phase, pinBox, planeBox, planeRect, rect, stampBox, TYPE } from "./geometry.ts";
+import { art, card, corner, entranceScale, flipProgress, glimmer, markPaths, phase, pinBox, planeBox, planeRect, rect, stampBox, TYPE } from "./geometry.ts";
 
 const classic = { source: { kind: "classic" }, profile: null } as CardState;
 const sticker = { enabled: true, x: .5, y: .5, large: false, details: true, pinX: .5, pinY: .5, pinMoved: true, pinStyle: "halo" };
@@ -71,4 +71,13 @@ test("a focused print arrives from its reveal scale over 900 ms", () => {
   assert.equal(entranceScale({ preset: "city", reveal: "" } as never, 0), 1);
   assert.equal(entranceScale({ preset: "print", reveal: "none" } as never, 0), 1);
   assert.equal(entranceScale(null, 0), 1);
+});
+
+test("the set mark reads both of RyokuMark.qml's paths, whole", async () => {
+  const { readFile } = await import("node:fs/promises");
+  const qml = await readFile(new URL("../../../../../docs/lithic/library/qml/Lithic/RyokuMark.qml", import.meta.url), "utf8");
+  const paths = markPaths(qml);
+  assert.equal(paths.length, 2);
+  for (const path of paths) assert.match(path, /^M[\d.\sMCLHVZ-]+Z$/);
+  assert.equal(paths.join("").split("M").length - 1, (qml.match(/M\d/g) ?? []).length);
 });

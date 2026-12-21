@@ -2,7 +2,7 @@
 // shipped SVG paths. Only static build input, no QML engine or project code.
 import brand from "../../../../../docs/lithic/library/qml/Lithic/RyokuMark.qml?raw";
 import type { Rect, Style } from "../core/types.ts";
-import { corner } from "./geometry.ts";
+import { corner, markPaths } from "./geometry.ts";
 
 export type Pen = CanvasRenderingContext2D;
 export const tau = Math.PI * 2;
@@ -42,10 +42,11 @@ export function jewel(p: Pen, x: number, y: number, size: number, color: string)
   p.fillRect(-size / 2, -size / 2, size, size); p.restore();
 }
 
-const paths = Array.from(brand.matchAll(/path:\s*((?:"[^"]+"(?:\s*\+\s*)?)+)/g),
-  m => new Path2D(Array.from(m[1].matchAll(/"([^"]+)"/g), part => part[1]).join("")));
+const paths = markPaths(brand).map(path => new Path2D(path));
 
 export function mark(p: Pen, box: Rect, ink: string, accent: string) {
+  // a mark the parse missed draws nothing rather than filling the pen's last path
+  if (paths.length !== 2) return;
   const scale = Math.min(box.width / 556, box.height / 482);
   p.save(); p.translate(box.x + box.width / 2 - 278 * scale, box.y + box.height / 2 - 241 * scale);
   p.scale(scale, scale);
