@@ -229,8 +229,13 @@ func sortHubPhoneDevices(devices []hubPhoneDevice) {
 	})
 }
 
+// hostProgram is the packaged helper. Every polkit policy and rule that grants
+// one of its actions names this path, and pkexec takes a bare name from the
+// caller's PATH, which any account can fill with ~/.local/bin/ryoku-host.
+const hostProgram = "/usr/bin/ryoku-host"
+
 func privileged(args ...string) error {
-	cmd := exec.Command("pkexec", append([]string{"ryoku-host"}, args...)...)
+	cmd := exec.Command("pkexec", append([]string{hostProgram}, args...)...)
 	cmd.Stdout, cmd.Stderr = os.Stderr, os.Stderr
 	if err := cmd.Run(); err != nil {
 		var exit *exec.ExitError

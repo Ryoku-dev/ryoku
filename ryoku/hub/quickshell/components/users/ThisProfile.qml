@@ -20,7 +20,7 @@ Slab {
     function saveCheckpoint() {
         if (job.running)
             return;
-        var command = ["pkexec", "ryoku-host", "profile", "checkpoint", "save", "--account", root.account];
+        var command = ["pkexec", "/usr/bin/ryoku-host", "profile", "checkpoint", "save", "--account", root.account];
         if (labelField.text.trim() !== "")
             command.push("--label", labelField.text.trim());
         root.saved = "";

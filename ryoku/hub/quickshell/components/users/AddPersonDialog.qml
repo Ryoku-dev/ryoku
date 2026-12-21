@@ -98,7 +98,7 @@ Dialog {
                 return;
             }
         }
-        var args = ["pkexec", "ryoku-host", "users", "add", name, "--full-name", fullNameField.text.trim(), "--role", dialog.role];
+        var args = ["pkexec", "/usr/bin/ryoku-host", "users", "add", name, "--full-name", fullNameField.text.trim(), "--role", dialog.role];
         dialog.chosen.forEach(p => args.push("--perm", p));
         if (limit > 0)
             args.push("--limit", String(limit));

@@ -1,6 +1,11 @@
 # Ryoku CLI Changelog
 
 ## Unreleased
+- **The Wi-Fi backend switch names its program.** `ryoku network wifi-backend
+  set` handed pkexec a bare `ryoku-wifi-backend`; the rule grants exactly
+  `/usr/bin/ryoku-wifi-backend`, and a bare name is resolved from the caller's
+  PATH.
+
 - **A removal takes a system policy back after Ryoni is gone.** `ryoku browser
   status` answered `available: false` once the packaged add-on left with Ryoni,
   so `ryoku browser remove` replied without asking root and the root-owned

@@ -63,7 +63,7 @@ Dialog {
 
     function command(dry) {
         var c = dialog.account !== ""
-            ? ["pkexec", "ryoku-host", "profile", "reset", "--account", dialog.account]
+            ? ["pkexec", "/usr/bin/ryoku-host", "profile", "reset", "--account", dialog.account]
             : ["ryoku", "profile", "reset", "--json"];
         return dry ? c.concat(["--dry-run"]) : c;
     }

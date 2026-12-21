@@ -186,7 +186,7 @@ Dialog {
         dialog.outcome = null;
         dialog.step = 3;
         var needsPassword = !(dialog.plan.account && dialog.plan.account.exists === true);
-        applyJob.start(["pkexec", "ryoku-host", "profile", "apply"].concat(dialog.planArgs).concat(["--digest", String(dialog.plan.digest || "")]),
+        applyJob.start(["pkexec", "/usr/bin/ryoku-host", "profile", "apply"].concat(dialog.planArgs).concat(["--digest", String(dialog.plan.digest || "")]),
                        needsPassword ? dialog.password : undefined);
     }
 

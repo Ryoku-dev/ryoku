@@ -1,5 +1,9 @@
 package host
 
+// The polkit rule for the Wi-Fi backend switch grants exactly this program, so
+// pkexec is told the same path: a bare name comes from the caller's PATH.
+const wifiBackendProgram = "/usr/bin/ryoku-wifi-backend"
+
 func (a *App) Network(args []string) int {
 	if len(args) < 2 {
 		return ExitUsage
@@ -21,7 +25,7 @@ func (a *App) Network(args []string) int {
 			return ExitUsage
 		}
 		if a.cfg.UID != 0 {
-			return commandExit(a.run("pkexec", "ryoku-wifi-backend", args[2]))
+			return commandExit(a.run("pkexec", wifiBackendProgram, args[2]))
 		}
 		return commandExit(a.run("ryoku-wifi-backend", args[2]))
 	default:

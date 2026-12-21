@@ -54,7 +54,7 @@ Dialog {
     }
 
     function save() {
-        var command = ["pkexec", "ryoku-host", "profile", "checkpoint", "save", "--account", dialog.account];
+        var command = ["pkexec", "/usr/bin/ryoku-host", "profile", "checkpoint", "save", "--account", dialog.account];
         var label = labelField.text.trim();
         if (label !== "")
             command.push("--label", label);
@@ -83,7 +83,7 @@ Dialog {
             destructive: true
         }, () => {
             dialog.outcome = "";
-            dialog.run("revert", ["pkexec", "ryoku-host", "profile", "checkpoint", "revert", "--account", dialog.account, "--id", String(item.id)]);
+            dialog.run("revert", ["pkexec", "/usr/bin/ryoku-host", "profile", "checkpoint", "revert", "--account", dialog.account, "--id", String(item.id)]);
         });
     }
 
@@ -95,7 +95,7 @@ Dialog {
             destructive: true
         }, () => {
             dialog.outcome = "";
-            dialog.run("delete", ["pkexec", "ryoku-host", "profile", "checkpoint", "delete", "--account", dialog.account, "--id", String(item.id)]);
+            dialog.run("delete", ["pkexec", "/usr/bin/ryoku-host", "profile", "checkpoint", "delete", "--account", dialog.account, "--id", String(item.id)]);
         });
     }
 

@@ -6,6 +6,12 @@
   Quickshell "classic" window and its rail button are gone. If Electron cannot
   start or has no WebGL2, the Quickshell Studio opens the same section;
   `RYOKU_CARD_STUDIO=qml` or `ryoku-shell studio use qml` keeps it for good.
+- **Every escalation names the packaged helper.** The user, profile, app and
+  Bluetooth callers passed a bare `ryoku-host` to pkexec, and the phone page ran
+  it through a PATH lookup in the backend. Each shipped policy and rule grants
+  `/usr/bin/ryoku-host`, so a `~/.local/bin/ryoku-host` could answer a prompt
+  meant for the system one.
+
 - **Settings waits for the admin prompt it starts.** A browser install or
   disconnect was killed after 15 seconds, while the password dialog may still be
   open, and the row kept its old words. The privileged verbs get two minutes and
