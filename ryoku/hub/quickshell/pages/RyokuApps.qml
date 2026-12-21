@@ -128,15 +128,11 @@ Item {
                 }
                 console.warn("oni-helper removal notes:", String(err).trim());
                 // The uninstaller exits 0 with a line per browser it could not take
-                // the policy out of. Every one is said, and each gets a button.
+                // the policy out of. The read after it says which of those Ryoku can
+                // take back and which one it never wrote, so the rows come from there.
                 root.removalRan = true;
-                root.removalLeft = Guidance.leftoverBrowsers(err).map(id => ({ id: id, text: "" }));
-                if (root.removalLeft.length === 0) {
-                    removeRyoni.close();
-                    root.store.changeRyoku("ryoni", "remove");
-                    return;
-                }
                 root.removalError = "";
+                root.readLeftovers(["firefox", "zen"], []);
             }, { timeout: 120000 });
         }
         Label {
@@ -161,13 +157,15 @@ Item {
                 spacing: 2
                 Label {
                     width: parent.width
-                    text: modelData.text !== "" ? modelData.text
-                        : Guidance.leftoverNote([modelData.id], text => I18n.tr(text))
+                    text: modelData.text
                     wrapMode: Text.Wrap
                     elide: Text.ElideNone
                 }
+                // A policy Ryoku did not write is a line, not a control: the revert
+                // leaves it byte for byte, so a password here would change nothing.
                 Row {
                     spacing: 8
+                    visible: !modelData.plain
                     Plaque {
                         enabled: !modelData.busy
                         kind: "gold"
@@ -197,6 +195,38 @@ Item {
         }
     }
 
+    // One row per system browser the read says still holds something of ours, in the
+    // order they are read. A clear browser adds nothing, so a finished uninstaller is
+    // never answered with a row nobody can use.
+    function readLeftovers(ids, rows) {
+        var id = ids.shift();
+        if (id === undefined) {
+            root.removalLeft = rows;
+            root.removingOni = false;
+            if (rows.length === 0) {
+                removeRyoni.close();
+                root.store.changeRyoku("ryoni", "remove");
+            }
+            return;
+        }
+        Changes.run(["ryoku", "browser", "status", id], function (ok, out) {
+            var data = ok ? root.leftoverJson(out) : null;
+            var kind = Guidance.leftoverRead(data);
+            var next = rows;
+            if (kind !== "clear") {
+                var name = Guidance.browserName(id);
+                var path = data && data.foreign ? String(data.foreign) : "";
+                next = rows.concat([{ id: id, text: Guidance.leftoverStart(kind, name, path, text => I18n.tr(text)),
+                    plain: kind === "foreign" }]);
+            }
+            root.readLeftovers(ids, next);
+        }, { timeout: 15000 });
+    }
+
+    function leftoverJson(out) {
+        try { return JSON.parse(out); } catch (_) { return null; }
+    }
+
     // Ryoku's own privileged verb takes the system policy back; the state read after
     // it is what the row says, never the verb's own line. Rows are answered by their
     // browser id, because the list shrinks while a prompt is still open.
@@ -205,22 +235,17 @@ Item {
         for (var i = 0; i < root.removalLeft.length; ++i)
             if (root.removalLeft[i].id === id)
                 row = root.removalLeft[i];
-        if (!row || row.busy)
+        if (!row || row.busy || row.plain)
             return;
         root.removalLeft = Guidance.leftBusy(root.removalLeft, id);
         Changes.run(["ryoku", "browser", "remove", id], function () {
             Changes.run(["ryoku", "browser", "status", id], function (ok, out) {
-                var data = null;
-                try { data = JSON.parse(out); } catch (_) { data = null; }
+                var data = ok ? root.leftoverJson(out) : null;
+                var kind = Guidance.leftoverRead(data);
                 var name = Guidance.browserName(id);
-                var answer;
-                if (!data)
-                    answer = { text: I18n.tr("%1 was not answered. It may still hold the Ryoku extension.").arg(name) };
-                else if (data.held === true || data.installed === true)
-                    answer = { text: I18n.tr("%1 still holds the Ryoku extension. Allow the administrator prompt, or remove it in %1.").arg(name) };
-                else
-                    answer = { text: I18n.tr("%1 no longer holds the Ryoku extension.").arg(name), done: true };
-                root.removalLeft = Guidance.leftAnswer(root.removalLeft, id, answer);
+                var path = data && data.foreign ? String(data.foreign) : "";
+                root.removalLeft = Guidance.leftAnswer(root.removalLeft, id,
+                    Guidance.leftoverRow(kind, name, path, text => I18n.tr(text)));
                 if (root.removalLeft.length === 0)
                     root.removalDone = I18n.tr("Every browser is clear again. Remove Ryoni when you are ready.");
             }, { timeout: 15000 });

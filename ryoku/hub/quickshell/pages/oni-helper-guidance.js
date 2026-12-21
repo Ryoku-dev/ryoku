@@ -34,18 +34,6 @@ function removalNote(tr) {
     return tr("Oni Helper was not removed, so its shortcut and browser connections may still be here. Press Remove Ryoni anyway to continue.");
 }
 
-// The uninstaller writes one line per browser whose system policy it could not
-// take back, and each line ends with the verb that finishes it. Both apps read
-// those lines: a person gets one row per browser, with a button on it.
-function leftoverBrowsers(stderr) {
-    const known = { firefox: true, zen: true };
-    const out = [];
-    const text = String(stderr || "");
-    for (const match of text.matchAll(/ryoku browser remove ([a-z-]+)/g))
-        if (known[match[1]] && out.indexOf(match[1]) === -1) out.push(match[1]);
-    return out;
-}
-
 // One leftover row marked busy, found by its browser id. The list shrinks as the
 // answers land, so the place a row had when its prompt opened is not the place it
 // has when the answer comes back.
@@ -53,7 +41,7 @@ function leftBusy(rows, id) {
     const out = [];
     for (let i = 0; i < rows.length; ++i) {
         const row = rows[i];
-        out.push(row.id === id ? { id: row.id, text: row.text, busy: true } : row);
+        out.push(row.id === id ? { id: row.id, text: row.text, busy: true, plain: row.plain } : row);
     }
     return out;
 }
@@ -69,17 +57,35 @@ function leftAnswer(rows, id, answer) {
             continue;
         }
         if (!answer.done)
-            out.push({ id: row.id, text: answer.text });
+            out.push({ id: row.id, text: answer.text, plain: answer.plain });
     }
     return out;
 }
 
-// The names go in one sentence; the lines the tool wrote stay in the log.
-function leftoverNote(browsers, tr) {
-    const names = { firefox: tr("Firefox"), zen: tr("Zen") };
-    const who = browsers.map(id => names[id]).join(", ");
-    return tr("%1 still hold the Ryoku extension that Ryoku's system setup added.").replace("%1", who)
-        + " " + tr("Oni Helper is off this account. Take each one back below, or run it yourself.");
+// The read after Ryoku's verb, in one word: unread, held, clear or foreign.
+function leftoverRead(data) {
+    if (data === null || data === undefined)
+        return "unread";
+    if (data.held === true || data.installed === true)
+        return "held";
+    if (data.foreign)
+        return "foreign";
+    return "clear";
+}
+
+// The line one leftover shows, and what the row becomes. A foreign file is a plain
+// line: Ryoku leaves an entry it never wrote as it is, so a control that opens a
+// password prompt would only promise something that cannot happen.
+function leftoverRow(kind, name, path, tr) {
+    if (kind === "clear")
+        return { text: tr("%1 no longer holds the Ryoku extension.").replace("%1", name), done: true };
+    if (kind === "foreign")
+        return { text: tr("%1 holds a Ryoku policy in %2 that Ryoku did not write. Removing it needs the administrator.")
+            .replace("%1", name).replace("%2", path), done: false, plain: true, path: path };
+    if (kind === "held")
+        return { text: tr("%1 still holds the Ryoku extension. Allow the administrator prompt, or remove it in %1.")
+            .replace(/%1/g, name), done: false };
+    return { text: tr("%1 was not answered. It may still hold the Ryoku extension.").replace("%1", name), done: false };
 }
 
 // The step the dialog's danger control takes. The uninstaller runs once: after it
@@ -91,6 +97,19 @@ function removalStep(state) {
 
 function removalLabel(state, tr) {
     return state.error || (state.left || []).length > 0 ? tr("Remove Ryoni anyway") : tr("Remove");
+}
+
+// The line a leftover row starts with, before anything is pressed. One next step:
+// the control under it. A policy Ryoku never wrote is a line with nothing under it,
+// so that one says who can remove it instead.
+function leftoverStart(kind, name, path, tr) {
+    if (kind === "foreign")
+        return leftoverRow("foreign", name, path, tr).text;
+    if (kind === "unread")
+        return tr("%1 was not answered, so it may still hold the Ryoku extension that Ryoku's system setup added. Take it back below.")
+            .replace("%1", name);
+    return tr("%1 still holds the Ryoku extension that Ryoku's system setup added. Take it back below.")
+        .replace("%1", name);
 }
 
 function browserName(id) {

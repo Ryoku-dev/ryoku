@@ -73,34 +73,24 @@ test('the browser page waits on the prompt and re-reads the browser', () => {
     assert.match(page, /Ryoku's system setup added the extension here/);
 });
 
-// A successful uninstall can leave a system policy behind, and it exits 0. Both
-// browsers must be named, and the owner must not need a terminal to finish it.
-test('a leftover system policy is named per browser with a verb to run', () => {
-    const note = ['Firefox still holds the Ryoku extension that Ryoku\'s system setup added. '
-        + 'Run ryoku browser remove firefox to take it back.',
-        'Zen may still hold the Ryoku extension that Ryoku\'s system setup added. '
-        + 'Run ryoku browser remove zen to take it back.'].join('\n');
-    assert.equal(String(guidance.leftoverBrowsers(note)), 'firefox,zen');
-    assert.equal(String(guidance.leftoverBrowsers('')), '');
-    assert.equal(String(guidance.leftoverBrowsers('run ryoku browser remove opera')), '', "only the two Ryoku can set up");
-    const line = guidance.leftoverNote(['firefox', 'zen'], text => text);
-    assert.match(line, /Firefox/);
-    assert.match(line, /Zen/);
-    assert.doesNotMatch(line, /\//, "a sentence for people names no path");
-    assert.equal(guidance.browserName('firefox'), 'Firefox');
+// A successful uninstall can leave a system policy behind, and it exits 0. The
+// dialog reads each browser itself, because that is the only answer that tells a
+// policy of ours from one Ryoku never wrote.
+test('the removal dialog builds its rows from the read', () => {
     const page = readFileSync(new URL('./RyokuApps.qml', import.meta.url), 'utf8');
+    assert.match(page, /root\.readLeftovers\(\["firefox", "zen"\], \[\]\)/, "the rows do not come from the read");
+    assert.match(page, /\["ryoku", "browser", "status", id\]/, "the answer comes from the read after it");
     assert.match(page, /Guidance\.leftBusy\(root\.removalLeft, id\)/, "the row is not marked by its id");
     assert.match(page, /Guidance\.leftAnswer\(root\.removalLeft, id,/, "the answer is not written by id");
     assert.match(page, /root\.takeBack\(modelData\.id\)/, "a take-back is answered by a stale index");
     assert.doesNotMatch(page, /root\.takeBack\(index\)/, "the row still answers by index");
+    assert.match(page, /visible: !modelData\.plain/, "a file Ryoku did not write still offers a button");
     assert.match(page, /\["ryoku", "browser", "remove", id\]/, "the row runs the privileged verb");
-    assert.match(page, /\["ryoku", "browser", "status", id\]/, "the answer comes from the read after it");
     assert.match(page, /timeout: 120000/, "the password prompt is not cut short");
     assert.match(page, /Take the Ryoku extension out of %1/, "each browser gets its own control");
-    // Every leftover answered: the control reads Remove again, and the uninstaller
-    // that already ran in this dialog is not run a second time.
+    // Every leftover answered: the control reads Remove again and removes Ryoni only.
     assert.match(page, /Guidance\.removalLabel\(\{ error: root\.removalError, left: root\.removalLeft \}/);
-    assert.match(page, /Guidance\.removalStep\(\{[\s\S]*?ran: root\.removalRan[\s\S]*?\}\) === "ryoni"/);
+    assert.match(page, /Guidance\.removalStep\(\{[\s\S]*?ran: root\.removalRan,[\s\S]*?\}\) === "ryoni"\)/);
     assert.match(page, /root\.removalRan = true/);
 });
 
@@ -128,6 +118,31 @@ test('a take-back answers the row by its browser id', () => {
     const kept = shape(guidance.leftAnswer(busy, 'zen', { text: 'still holds' }));
     assert.deepEqual(kept.map(row => [row.id, row.text, row.busy === true]),
         [['firefox', '', true], ['zen', 'still holds', false]]);
+});
+
+// The read after Ryoku's verb answers three different things, and only two of them
+// are something a password can change.
+test('the read after a take-back says what the row does next', () => {
+    const tr = text => text;
+    assert.equal(guidance.leftoverRead(null), 'unread');
+    assert.equal(guidance.leftoverRead({ available: true, held: true }), 'held');
+    assert.equal(guidance.leftoverRead({ available: true, installed: true }), 'held');
+    assert.equal(guidance.leftoverRead({ available: true, held: false, installed: false }), 'clear');
+    assert.equal(guidance.leftoverRead({ available: false, held: false, foreign: '/usr/lib/firefox/distribution/policies.json' }), 'foreign');
+    const clear = guidance.leftoverRow('clear', 'Firefox', '', tr);
+    assert.equal(clear.done, true);
+    // A file Ryoku did not write stays, as a line with no button on it.
+    const path = '/usr/lib/firefox/distribution/policies.json';
+    const foreign = guidance.leftoverRow('foreign', 'Firefox', path, tr);
+    assert.equal(foreign.done, false);
+    assert.equal(foreign.plain, true);
+    assert.match(foreign.text, new RegExp(path.replace(/\//g, '\\/')));
+    assert.match(foreign.text, /Ryoku did not write/);
+    assert.match(foreign.text, /administrator/);
+    assert.doesNotMatch(foreign.text, /browser remove/, "a line that names no button must not name a command");
+    const held = guidance.leftoverRow('held', 'Firefox', '', tr);
+    assert.equal(held.done, false);
+    assert.equal(held.plain, undefined);
 });
 
 // The uninstaller runs once per dialog. A second press finishes the Ryoni removal

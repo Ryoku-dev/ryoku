@@ -6,6 +6,13 @@
   Quickshell "classic" window and its rail button are gone. If Electron cannot
   start or has no WebGL2, the Quickshell Studio opens the same section;
   `RYOKU_CARD_STUDIO=qml` or `ryoku-shell studio use qml` keeps it for good.
+- **A policy Ryoku did not write is a line, not a button.** The removal dialog built
+  its rows from the uninstaller's note and asked for a password for any Ryoku-id
+  entry, including one the record has nothing for. The revert leaves such a file byte
+  for byte, so the prompt came back for the same entry every time. The dialog reads
+  each browser now: an entry of ours gets its control, and a file Ryoku never wrote
+  gets one line naming it and saying the administrator has to remove it.
+
 - **A take-back answers the row it belongs to.** The removal dialog wrote each
   answer to the place the row had when its prompt opened, so two browsers started
   together left one stuck on "Taking it back" while the other's answer landed on the
