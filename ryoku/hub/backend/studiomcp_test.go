@@ -861,6 +861,19 @@ func TestStudioMCPPrivateProjection(t *testing.T) {
 	}
 }
 
+// a private session's rules are the AI chat panel's own, line for line
+func TestStudioMCPChatRulesAreThePanels(t *testing.T) {
+	js, err := os.ReadFile("../quickshell/studio/panels/AssistantTools.js")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, line := range strings.Split(studioChatRules, "\n") {
+		if !strings.Contains(string(js), line) {
+			t.Errorf("AssistantTools.js has no %.70q", line)
+		}
+	}
+}
+
 func TestStudioMCPPrivateScopes(t *testing.T) {
 	id, _, _ := studioSecretProject(t)
 	s := studioMCPSession(t, "--project", id, "--private", "--scope", "selection", "--selected", "words,curve")
