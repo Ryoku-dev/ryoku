@@ -15,8 +15,8 @@ export const useBadge = () => useSyncExternalStore(badge.subscribe, badge.snapsh
 export function OnlineSwitch({ showsError = true }: { showsError?: boolean }) {
   const state = useBadge();
   const online = !!state.status?.online;
+  const shownOn = state.job === "online" && state.wanted !== null ? state.wanted : online;
   const canChange = state.loaded && state.job === "";
-  const pending = state.job === "online" && state.wanted !== null;
   const [erasing, setErasing] = useState(false);
   const withdrawing = state.errorFrom === "online" && state.wanted === false && !online;
   const failed = ["online", "erase", "sync", "status"].includes(state.errorFrom) && state.error !== "";
@@ -37,7 +37,7 @@ export function OnlineSwitch({ showsError = true }: { showsError?: boolean }) {
   return <div className="sb-online">
     <div className="sb-slab">
       <div className="sb-row">
-        <div className="sb-grow"><strong id="sb-online-title">{title}</strong></div>
+        <div className="sb-grow"><strong>{title}</strong></div>
         <Popover.Root>
           <Popover.Trigger render={<Button variant="ghost" size="icon-sm" aria-label={tr("What keeping your card up to date means")}
             title={tr("What keeping your card up to date means")} />}><InfoIcon /></Popover.Trigger>
@@ -49,8 +49,8 @@ export function OnlineSwitch({ showsError = true }: { showsError?: boolean }) {
             </Popover.Positioner>
           </Popover.Portal>
         </Popover.Root>
-        <Switch.Root className="sb-switch" data-slot="switch" aria-labelledby="sb-online-title" disabled={!canChange}
-          checked={pending ? state.wanted === true : online} onCheckedChange={set}>
+        <Switch.Root className="sb-switch" data-slot="switch" aria-label={title} disabled={!canChange}
+          checked={shownOn} data-state={shownOn ? "checked" : "unchecked"} onCheckedChange={set}>
           <Switch.Thumb data-slot="switch-thumb" />
         </Switch.Root>
       </div>

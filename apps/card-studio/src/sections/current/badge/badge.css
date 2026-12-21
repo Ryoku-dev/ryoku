@@ -20,16 +20,16 @@
 }
 .sb-input[readonly] { color: var(--muted); }
 .sb-mono { font-family: var(--font-mono); font-size: 12px; }
-.sb-switch {
-  position: relative; flex: none; width: 40px; height: 22px; padding: 0; border: 1px solid var(--edge); border-radius: 999px;
-  background: var(--raised);
+/* without a look loaded; with one, styles/ryoku-native.css draws [data-slot="switch"] by data-state */
+:root:not([data-ryoku-look]) {
+  & .sb-switch { position: relative; flex: none; width: 40px; height: 22px; padding: 0; border: 1px solid var(--edge); border-radius: 999px; background: var(--raised); }
+  & .sb-switch[data-state="checked"] { background: var(--action); border-color: var(--action); }
+  & .sb-switch [data-slot="switch-thumb"] { display: block; width: 16px; height: 16px; margin: 2px; border-radius: 50%; background: var(--ink); }
+  & .sb-switch[data-state="checked"] [data-slot="switch-thumb"] { translate: 18px 0; background: var(--on-action); }
+  & .sb-switch:dir(rtl)[data-state="checked"] [data-slot="switch-thumb"] { translate: -18px 0; }
 }
-.sb-switch[data-checked] { background: var(--action); border-color: var(--action); }
-.sb-switch [data-slot="switch-thumb"] {
-  display: block; width: 16px; height: 16px; margin: 2px; border-radius: 50%; background: var(--ink); translate: 0 0;
-}
-.sb-switch[data-checked] [data-slot="switch-thumb"] { translate: 18px 0; background: var(--on-action); }
-.sb-switch:dir(rtl)[data-checked] [data-slot="switch-thumb"] { translate: -18px 0; }
+.sb-switch { flex: none; display: inline-flex; align-items: center; box-sizing: border-box; }
+.sb-switch > [data-slot="switch-thumb"] { display: block; flex: none; }
 .sb-switch[data-disabled] { opacity: 0.5; }
 .sb-popup {
   z-index: 160; max-width: min(420px, calc(100vw - 32px)); padding: 14px; border: 1px solid var(--line);
@@ -44,12 +44,10 @@
 .sb-check small { display: block; color: var(--muted); font-size: 12px; }
 @media (max-height: 650px) { .sb-page { gap: 10px; padding-block: 16px 24px; } .sb-row { padding-block: 7px; } }
 @media (max-width: 700px) { .sb-page { padding-inline: 18px; } }
-@media (prefers-reduced-motion: no-preference) { .sb-switch, .sb-switch [data-slot="switch-thumb"] { transition: background-color 120ms, translate 120ms; } }
 
 :root[data-ryoku-look] {
   & .sb-slab, & .sb-popup { border-radius: var(--lithic-corner-dialog); border-color: var(--lithic-paint-dialog-stroke); background: var(--lithic-paint-dialog); }
   & :is(.sb-input, .sb-field input) { border-color: var(--lithic-paint-field-stroke); border-radius: max(var(--lithic-corner-field), var(--control-radius)); background: var(--lithic-paint-field); }
-  & .sb-switch { border: 0; border-radius: var(--lithic-corner-switch-track); }
 }
 
 .sb-rarity { display: flex; flex-direction: column; gap: 8px; }
