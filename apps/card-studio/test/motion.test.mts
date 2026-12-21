@@ -3,7 +3,7 @@ import { mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
-import { readMotionScale } from "../electron/theme.mts";
+import { readMotionScale } from "../electron/motion.mts";
 
 test("the look's motion scale is shell.json's theme.motion.scale, else 1, as Lithic.qml reads it", async () => {
   const dir = await mkdtemp(join(tmpdir(), "card-studio-theme-"));

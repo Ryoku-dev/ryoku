@@ -1,11 +1,11 @@
 // The desktop's look: the Lithic exporter built from docs/lithic/library/go reads the same
 // files Lithic.qml reads and prints {design, dark, reduceMotion, variables}.
 import { execFile } from "node:child_process";
-import { readFile } from "node:fs/promises";
 import { watch } from "node:fs";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import type { Context } from "./ipc/context.mts";
+import { readMotionScale } from "./motion.mts";
 import { xdg } from "./paths.mts";
 
 export interface Look {
@@ -18,14 +18,6 @@ export interface Look {
 
 const exporter = fileURLToPath(new URL("../dist-native/lithic-desktop-json", import.meta.url));
 let current: Promise<Look | null> | undefined;
-
-/** Lithic.qml's `pace`: shell.json theme.motion.scale when it is a number above 0, else 1. */
-export async function readMotionScale(file = join(xdg.config(), "ryoku", "shell.json")): Promise<number> {
-  try {
-    const scale = JSON.parse(await readFile(file, "utf8"))?.theme?.motion?.scale;
-    return typeof scale === "number" && scale > 0 ? scale : 1;
-  } catch { return 1; }
-}
 
 // null when the exporter is missing or fails: the window then wears its own dark palette
 function read(): Promise<Look | null> {
