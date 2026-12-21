@@ -4,14 +4,14 @@ import * as Rarity from "@hub/registry/rarity.js";
 import { tr } from "../../shared/i18n.ts";
 import type { CardState, RenderContext } from "../core/types.ts";
 import { alpha, label, mark, mix, shape, type Pen } from "./drawing.ts";
-import { designOf, rarity, rect, windowBox } from "./geometry.ts";
+import { designOf, packOf, rarity, rect, windowBox } from "./geometry.ts";
 
 export function face(ctx: RenderContext, state: CardState) {
   const { source } = state;
   const profile = source.kind === "print" ? null : state.profile;
   const f = profile?.facts, c = ctx.colors;
   const entry = source.kind === "print" ? source.entry : null;
-  const spec = source.kind === "pack" ? source.spec : designOf(source);
+  const spec = packOf(state)?.spec ?? designOf(source);
   const palette = spec?.card.palette, words = spec?.card.words;
   const { level, tier, points } = rarity(state);
   const gold = c.gold || c.amber, lapis = c.lapis || c.sel;

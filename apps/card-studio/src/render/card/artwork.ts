@@ -7,7 +7,7 @@ import type { Hero } from "../../shared/api/card.ts";
 import type { CardState, PlaneName, PlaneRenderer, Rect, RenderContext } from "../core/types.ts";
 import { alpha, label, mix } from "./drawing.ts";
 import type { Face } from "./face.ts";
-import { art, card, centred, cover, designOf, planeBox, planeRect, rect, stickerOf, windowBox } from "./geometry.ts";
+import { art, card, centred, cover, designOf, packOf, planeBox, planeRect, rect, recordPicture, stickerOf, windowBox } from "./geometry.ts";
 import { packUrl, type Images } from "./images.ts";
 import type { Painter } from "./painter.ts";
 
@@ -24,16 +24,14 @@ function cropTo(box: Rect, drawn: Rect) {
 export function artwork(ctx: RenderContext, g: Painter, images: Images, planes: PlaneRenderer,
   state: CardState, f: Face, seed: number) {
   const { source, tilt, seconds, capturing, playing } = state;
-  const project = designOf(source), pack = source.kind === "pack" ? source : null;
+  const project = designOf(source), pack = packOf(state);
   const spec = pack?.spec.card, free = !!stickerOf(source);
   const effects = spec?.effects ?? project?.card.effects ?? [];
   const at = capturing ? seconds : playing ? -1 : 0;
   const shift = [tilt.x, tilt.y];
   const clock = playing || capturing ? seconds : 0;
   const c = ctx.colors;
-  const base = pack?.base;
-  const revision = base === "design" || base === "worn" ? state.profile?.badge?.[base]?.sha : "";
-  const fromPack = (path?: string) => base && path ? images.get(packUrl(base, path, revision), at) : null;
+  const fromPack = (path?: string) => pack && path ? images.get(packUrl(pack.base, path, pack.revision), at) : null;
   const live = new Map<PlaneName, Texture | null>();
 
   function plane(name: PlaneName) {
@@ -146,8 +144,14 @@ export function artwork(ctx: RenderContext, g: Painter, images: Images, planes: 
       if (!/^[a-z0-9_-]+(?:\.(?:gif|png))?$/.test(src)) return;
       url = "studio://hero/gallery/" + (src.includes(".") ? src : src + ".png");
     } else if (custom && traded) {
-      if (!/^[0-9a-f]{16}$/.test(traded.id)) return;
-      url = "studio://cards/" + traded.id + ".png" + (traded.hero.rev ? "?v=" + traded.hero.rev : "");
+      // CardFigure.qml: a record's own picture and approved motion sit beside the card
+      const { id, hero: h } = traded, record = recordPicture(traded);
+      if (!/^[0-9a-f]{16}$/.test(id)) return;
+      const still = id + (record && h.file?.endsWith("/" + id + "-record.png") ? "-record.png" : ".png");
+      url = "studio://cards/" + still + (/^[0-9a-f]{12}$/.test(h.rev ?? "") ? "?v=" + h.rev : "");
+      const ext = /\.(gif|webp)$/.exec(h.motionFile ?? "")?.[0], motion = id + "-approved-" + h.motionSha + ext;
+      if (record && ext && /^[0-9a-f]{64}$/.test(h.motionSha ?? "") && h.motionFile!.endsWith("/" + motion) && (playing || capturing))
+        moving = "studio://cards/" + motion + "?v=" + h.motionSha;
     } else if (custom) {
       if (!media?.poster) return;
       const motion = media.extension === "gif" || media.extension === "webp" ||

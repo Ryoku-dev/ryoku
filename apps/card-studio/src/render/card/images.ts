@@ -3,8 +3,9 @@
 import * as THREE from "three";
 import type { RenderContext } from "../core/types.ts";
 
+// base: design, worn, or the id of a received card whose design it is
 export function packUrl(base: string, path: string, revision?: string) {
-  if (base !== "design" && base !== "worn") return "";
+  if (!/^(design|worn|[0-9a-f]{16})$/.test(base)) return "";
   const file = path.split("/").pop();
   return "studio://pack/" + base + "/" + file + (revision ? "?v=" + revision : "");
 }

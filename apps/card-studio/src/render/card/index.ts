@@ -8,7 +8,7 @@ import { artwork } from "./artwork.ts";
 import { alpha, label, mix, shape } from "./drawing.ts";
 import { emblem } from "./emblem.ts";
 import { bottom, face, ornaments, top, type Face } from "./face.ts";
-import { art, card, designOf, flipProgress, inset, pinBadge, pinBox, planeBox, planeRect, rect, sceneOf, seal, stickerOf } from "./geometry.ts";
+import { art, card, designOf, flipProgress, inset, packOf, pinBadge, pinBox, planeBox, planeRect, rect, sceneOf, seal, stickerOf } from "./geometry.ts";
 import { images } from "./images.ts";
 import { painter } from "./painter.ts";
 import { reverse, sticker } from "./sticker.ts";
@@ -134,8 +134,7 @@ export default {
         : pinBadge(state);
       const mount = s ? pinBox(state) : badge && !project?.face ? seal : null;
       if (mount) {
-        const spec = source.kind === "print" ? { accent: settings?.pinAccent } :
-          source.kind === "pack" ? source.spec.badge : project?.card.badge ?? null;
+        const spec = source.kind === "print" && s ? { accent: settings?.pinAccent } : packOf(state)?.spec.badge ?? project?.card.badge ?? null;
         const custom = a.mark();
         const box = s ? mount : inset(mount, -18);
         const time = state.playing ? seconds : 0, spin = ctx.reducedMotion ? 0 : project ? phase : a.clock / 8;

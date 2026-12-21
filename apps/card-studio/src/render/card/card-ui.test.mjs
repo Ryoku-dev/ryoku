@@ -183,9 +183,37 @@ if (!process.versions.electron) {
       "21f90400320000002c00000000010001000002024c01003b";
     writeFileSync(file, Buffer.from(gif, "hex"));
     currentMedia({ poster, file });
-    badgePacks({ design: { dir: pack, spec: { badge: { emblem: image }, card: { art: [{ image }] } } } });
+    // A friend's card without a print: its record picture and approved motion,
+    // then one with a design. Two worn packs keep the same file names.
+    const hw = { threads: 4, ramGb: 8, refresh: 60, width: 1920, gpuClass: 1, gpu: "", distro: "", wm: "" };
+    const friend = { id: "bbbbbbbb12345678", verified: true, badgeCheck: "ok", record: "", name: "Friend", tagline: "",
+      added: "2026-01-01", epithet: "", levels: [], hw, design: null };
+    const picture = createHash("sha256").update("original").digest("hex"), motionSha = createHash("sha256").update(Buffer.from(gif, "hex")).digest("hex");
+    save(join(root, friend.id + "-record.png"), samples.blue);
+    writeFileSync(join(root, friend.id + "-record.sha"), picture);
+    const motionFile = join(root, friend.id + "-approved-" + motionSha + ".gif");
+    writeFileSync(motionFile, Buffer.from(gif, "hex"));
+    friend.hero = { kind: "custom", source: "", file: join(root, friend.id + "-record.png"), rev: picture.slice(0, 12), motionFile, motionSha };
+    const traded = join(process.env.HOME, "traded");
+    mkdirSync(traded);
+    save(join(traded, "art.png"), samples.still);
+    const designed = { ...friend, id: "cccccccc12345678", hero: { kind: "default", source: "", file: "" }, design: { sha: "d".repeat(64), dir: traded, name: "Traded",
+      spec: { version: 1, name: "Traded", badge: { emblem: "", title: "", accent: "#ff00ff" }, card: { palette: { ink: "#000000", plate: "#00ffff", accent: "#ff00ff", rim: "#ffffff" },
+        art: [{ image: join(traded, "art.png"), depth: .2, blend: "screen" }], effects: [], words: {} } } } };
+    listedCards([entry, friend, designed]);
+    const worn = ["a", "b"].map((name, i) => {
+      const dir = join(process.env.HOME, "worn", name.repeat(64));
+      mkdirSync(dir, { recursive: true });
+      save(join(dir, "bg.png"), i ? samples.green : samples.still);
+      return { dir, spec: { badge: { emblem: "" }, card: { art: [], background: join(dir, "bg.png") } } };
+    });
+    const design = { dir: pack, spec: { badge: { emblem: image }, card: { art: [{ image }] } } };
+    badgePacks({ design, worn: worn[0] });
     const script = readFileSync(process.argv.at(-1), "utf8");
-    const result = await page.executeJavaScript(script + "\n(" + exercise.toString() + ")(Proof," + JSON.stringify(entry) + ")");
+    const result = await page.executeJavaScript(script + "\n(" + exercise.toString() + ")(Proof," + JSON.stringify(entry) + "," +
+      JSON.stringify({ friend, designed, worn: worn.map(w => w.dir) }) + ")");
+    badgePacks({ design, worn: worn[1] });
+    result.worn.push(await page.executeJavaScript("wearAgain()"));
     assert.deepEqual(result.still, [255, 0, 0, 255]);
     assert.deepEqual(result.print, [0, 0, 255, 255]);
     assert.deepEqual(result.atlas, [0, 255, 0, 255]);
@@ -197,6 +225,11 @@ if (!process.versions.electron) {
     assert.deepEqual(result.fallback, [255, 0, 0, 255]);
     assert.equal(result.pack, true);
     assert.equal(result.world, true);
+    assert.deepEqual(result.record, [0, 0, 255, 255]);
+    assert.deepEqual(result.motion, [[255, 0, 0, 255], [0, 255, 0, 255]]);
+    assert.deepEqual(result.designed, [0, 255, 255, 255]);
+    assert.deepEqual(result.tradedArt, [.2, 1]);
+    assert.deepEqual(result.worn, [[255, 0, 0, 255], [0, 255, 0, 255]]);
     for (const [name, shifts] of Object.entries(result.shifts))
       assert.deepEqual(shifts, [[-.85, .6], [0, 0], [.85, -.6]], name);
     console.log("Card previews passed");
@@ -243,14 +276,14 @@ function fakeHub() {
 function makePictures() {
   const canvas = document.createElement("canvas"), p = canvas.getContext("2d");
   canvas.width = 80; canvas.height = 60;
-  p.fillStyle = "red"; p.fillRect(0, 0, 80, 60);
-  const still = canvas.toDataURL().split(",")[1];
+  const solid = color => { p.fillStyle = color; p.fillRect(0, 0, 80, 60); return canvas.toDataURL().split(",")[1]; };
+  const blue = solid("blue"), green = solid("lime"), still = solid("red");
   p.fillStyle = "blue"; p.fillRect(0, 0, 10, 10);
   p.fillStyle = "lime"; p.fillRect(0, 30, 10, 10);
-  return { still, atlas: canvas.toDataURL().split(",")[1] };
+  return { still, blue, green, atlas: canvas.toDataURL().split(",")[1] };
 }
 
-async function exercise(api, entry) {
+async function exercise(api, entry, extra) {
   const ctx = api.createRenderContext(), out = new api.WebGLRenderTarget(126, 176);
   const calls = {};
   for (const id of ["foil", "diamond", "sweep", "design-art", "scene", "sticker"]) {
@@ -262,10 +295,10 @@ async function exercise(api, entry) {
   const view = api.card.create(ctx, planes);
   const blank = { profile: null, seconds: 0, playing: false, scene: null, tilt: { x: 0, y: 0 },
     turn: 0, entrance: 1, capturing: true, editingPin: false, previewPin: false };
-  async function sample(source, extra = {}) {
+  async function sample(source, extra = {}, [x, y] = [63, 115]) {
     await api.settle(() => view.render({ ...blank, source, ...extra }, out), view.ready);
     const pixel = new Uint8Array(4);
-    ctx.renderer.readRenderTargetPixels(out, 63, 115, 1, 1, pixel);
+    ctx.renderer.readRenderTargetPixels(out, x, y, 1, 1, pixel);
     return Array.from(pixel);
   }
   const still = await sample({ kind: "still", url: "studio://cards/" + entry.id + ".png" });
@@ -298,6 +331,19 @@ async function exercise(api, entry) {
   }
   const pack = calls["design-art"].depths[0] === .35 && calls["design-art"].blends[0] === 2;
   const world = view.renderWorld({ ...blank, source: design }, out) && !!view.world();
-  view.dispose(); yellow.dispose(); out.dispose(); ctx.renderer.dispose();
-  return { still, print, atlas, vector, mono, frame0, frame1, fallback, shifts, pack, world };
+  const friend = { kind: "print", entry: extra.friend };
+  const record = await sample(friend, { capturing: false });
+  const motion = [await sample(friend, { seconds: 0 }), await sample(friend, { seconds: .1 })];
+  calls["design-art"] = null;
+  const designed = await sample({ kind: "print", entry: extra.designed });
+  const tradedArt = [calls["design-art"]?.depths[0], calls["design-art"]?.blends[0]];
+  // the left margin of the plate, where only the background shows
+  const wear = dir => sample({ kind: "pack", base: "worn", spec: { name: "Worn", badge: {}, card: { art: [], effects: [], words: {}, background: "bg.png" } } },
+    { profile: { profile: {}, badge: { worn: { dir } } } }, [4, 115]);
+  window.wearAgain = async () => {
+    const again = await wear(extra.worn[1]);
+    view.dispose(); yellow.dispose(); out.dispose(); ctx.renderer.dispose();
+    return again;
+  };
+  return { still, print, atlas, vector, mono, frame0, frame1, fallback, shifts, pack, world, record, motion, designed, tradedArt, worn: [await wear(extra.worn[0])] };
 }
