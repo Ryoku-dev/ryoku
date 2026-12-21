@@ -3,16 +3,15 @@
 import * as THREE from "three";
 import type { RenderContext } from "../core/types.ts";
 
-export function packUrl(base: string, path?: string) {
-  if (!path) return "";
-  const dir = base.replace(/\/$/, "");
-  const file = path.startsWith(dir + "/") ? path.slice(dir.length + 1) : path.split("/").pop()!;
-  return "studio://pack/" + (dir.startsWith("/") ? "design" : dir) + "/" + file;
+export function packUrl(base: string, path: string, revision?: string) {
+  if (base !== "design" && base !== "worn") return "";
+  const file = path.split("/").pop();
+  return "studio://pack/" + base + "/" + file + (revision ? "?v=" + revision : "");
 }
 
 type Asset = {
   texture?: THREE.Texture; loading: boolean; error?: boolean;
-  decoder?: ImageDecoder; frame?: number; video?: HTMLVideoElement; bitmap?: ImageBitmap;
+  decoder?: ImageDecoder; frame?: number; next?: number; video?: HTMLVideoElement; bitmap?: ImageBitmap;
 };
 
 export function images(ctx: RenderContext) {
@@ -36,6 +35,7 @@ export function images(ctx: RenderContext) {
         asset.bitmap?.close();
         asset.bitmap = next;
         asset.frame = frame;
+        asset.next = performance.now() + (image.duration || 100_000) / 1000;
         asset.texture ??= new THREE.Texture();
         asset.texture.image = next;
         asset.texture.needsUpdate = true;
@@ -53,12 +53,12 @@ export function images(ctx: RenderContext) {
       });
       asset.texture = new THREE.VideoTexture(video);
       void video.play().catch(() => {});
-    } else if (at >= 0 && /\.(webp|gif)(\?|#|$)/.test(url)) {
+    } else if (/\.(webp|gif)(\?|$)/.test(url)) {
       const response = await fetch(url);
       if (!response.ok) throw new Error("image");
       const decoder = asset.decoder = new ImageDecoder({ data: await response.arrayBuffer(), type: response.headers.get("content-type")! });
       await decoder.tracks.ready;
-      seek(url, asset, Math.floor(at * 10) % decoder.tracks.selectedTrack!.frameCount);
+      seek(url, asset, Math.floor(Math.max(0, at) * 10) % decoder.tracks.selectedTrack!.frameCount);
       return;
     } else {
       const img = new Image();
@@ -73,20 +73,21 @@ export function images(ctx: RenderContext) {
 
   function get(url: string, at = -1) {
     if (!url) return null;
-    const key = at >= 0 && /\.(webp|gif)(\?|#|$)/.test(url) ? url + "#seek" : url;
-    active.add(key);
-    let asset = files.get(key);
+    active.add(url);
+    const asset = files.get(url);
     if (!asset) {
       const entry: Asset = { loading: true };
-      files.set(key, entry);
-      void load(key, entry, at).catch(() => { entry.error = true; changed(key, entry); });
+      files.set(url, entry);
+      void load(url, entry, at).catch(() => { entry.error = true; changed(url, entry); });
       return null;
     }
     if (asset.error) return null;
     if (asset.decoder && !asset.loading) {
-      const frame = Math.floor(at * 10) % asset.decoder.tracks.selectedTrack!.frameCount;
-      if (frame !== asset.frame) seek(key, asset, frame);
-    } else if (asset.texture && /\.(webp|gif)(\?|#|$)/.test(url)) asset.texture.needsUpdate = true;
+      const count = asset.decoder.tracks.selectedTrack!.frameCount;
+      const frame = at >= 0 ? Math.floor(at * 10) % count
+        : performance.now() >= asset.next! ? (asset.frame! + 1) % count : asset.frame;
+      if (frame !== undefined && frame !== asset.frame) seek(url, asset, frame);
+    }
     return asset.texture ?? null;
   }
   function end() {

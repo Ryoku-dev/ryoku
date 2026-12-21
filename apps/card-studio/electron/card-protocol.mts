@@ -41,7 +41,7 @@ export function badgePacks(status: { design?: Pack | null; worn?: Pack | null })
     for (const path of [badge.emblem, card.background, card.frame, card.glow, ...card.art.map(a => a.image)]) {
       if (!path) continue;
       const file = relative(pack.dir, path);
-      if (!/^[\w-][\w.-]*(\/[\w-][\w.-]*)*\.(png|jpe?g|gif|webp)$/.test(file)) continue;
+      if (!/^[a-z0-9][a-z0-9_-]{0,31}\.(png|jpe?g|gif|webp)$/.test(file)) continue;
       packs.set(base + "/" + file, { root: pack.dir, file });
     }
   }

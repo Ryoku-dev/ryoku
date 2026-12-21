@@ -7,7 +7,7 @@ import type { Hero } from "../../shared/api/card.ts";
 import type { CardState, PlaneName, PlaneRenderer, Rect, RenderContext } from "../core/types.ts";
 import { alpha, label, mix } from "./drawing.ts";
 import type { Face } from "./face.ts";
-import { art, card, centred, cover, designOf, planeBox, rect, stickerOf, windowBox } from "./geometry.ts";
+import { art, card, centred, cover, designOf, planeBox, planeRect, rect, stickerOf, windowBox } from "./geometry.ts";
 import { packUrl, type Images } from "./images.ts";
 import type { Painter } from "./painter.ts";
 
@@ -31,7 +31,9 @@ export function artwork(ctx: RenderContext, g: Painter, images: Images, planes: 
   const shift = [tilt.x, tilt.y];
   const clock = playing || capturing ? seconds : 0;
   const c = ctx.colors;
-  const fromPack = (path?: string) => pack && path ? images.get(packUrl(pack.base, path), at) : null;
+  const base = pack?.base;
+  const revision = base === "design" || base === "worn" ? state.profile?.badge?.[base]?.sha : "";
+  const fromPack = (path?: string) => base && path ? images.get(packUrl(base, path, revision), at) : null;
   const live = new Map<PlaneName, Texture | null>();
 
   function plane(name: PlaneName) {
@@ -48,8 +50,9 @@ export function artwork(ctx: RenderContext, g: Painter, images: Images, planes: 
   function layer(out: WebGLRenderTarget, name: "background" | "frame") {
     const texture = plane(name) ?? fromPack(spec?.[name]);
     if (!texture) return;
-    const box = planeBox(state, name);
-    g.draw(texture, out, box, cropTo(box, cover(box, aspect(texture))));
+    const box = planeBox(state, name), size = Studio.TABLE[name].baked;
+    const drawn = planeRect(state, name, project ? size.width / size.height : aspect(texture), 0);
+    g.draw(texture, out, box, cropTo(box, drawn));
   }
 
   function composite(out: WebGLRenderTarget) {
@@ -137,22 +140,24 @@ export function artwork(ctx: RenderContext, g: Painter, images: Images, planes: 
       : state.profile?.profile.hero ?? {};
     const media = state.profile?.media;
     const custom = hero.kind === "custom", gallery = hero.kind === "gallery";
-    let url = "studio://hero/caracalla.png";
+    let url = "studio://hero/caracalla.png", moving = "";
     if (gallery) {
       const src = hero.source || "";
       if (!/^[a-z0-9_-]+(?:\.(?:gif|png))?$/.test(src)) return;
       url = "studio://hero/gallery/" + (src.includes(".") ? src : src + ".png");
     } else if (custom && traded) {
       if (!/^[0-9a-f]{16}$/.test(traded.id)) return;
-      url = "studio://cards/" + traded.id + ".png";
+      url = "studio://cards/" + traded.id + ".png" + (traded.hero.rev ? "?v=" + traded.hero.rev : "");
     } else if (custom) {
       if (!media?.poster) return;
       const motion = media.extension === "gif" || media.extension === "webp" ||
         (media.extension === "webm" && state.profile?.badge?.badge && !capturing);
-      const file = motion && (playing || capturing) ? "current." + media.extension : "poster.png";
-      url = "studio://hero/" + file + (media.digest ? "?v=" + media.digest : "");
+      const rev = media.digest ? "?v=" + media.digest : "";
+      url = "studio://hero/poster.png" + rev;
+      if (motion && (playing || capturing)) moving = "studio://hero/current." + media.extension + rev;
     }
-    const texture = images.get(url, at);
+    const poster = images.get(url, 0);
+    const texture = moving ? images.get(moving, at) ?? poster : poster;
     if (!texture) return;
     const ink = ctx.dark ? c.fg : c.stone4 || c.fg;
     const ratio = aspect(texture);

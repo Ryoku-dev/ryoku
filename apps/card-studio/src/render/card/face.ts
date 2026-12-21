@@ -120,7 +120,7 @@ export function bottom(p: Pen, ctx: RenderContext, f: Face) {
   label(p, f.release, 64, 845, 10, muted, 255, 400, "left", true);
   label(p, tr("%1  ·  %2 pts", f.tier, f.points), 572, 845, 10, f.design ? accent : f.level >= 3 ? f.metal : f.fg2,
     248, 400, "right", true, 1.2);
-  code?.levels.forEach((row, i) => {
+  code?.levels?.forEach((row, i) => {
     const y = code.ys[i];
     p.fillStyle = plate; p.fillRect(code.x - 4, y - 2, 558, 14);
     p.fillStyle = f.design ? ink : f.level >= 5 ? f.metal : f.fg2;
