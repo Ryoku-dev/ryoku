@@ -144,6 +144,7 @@ if (!process.versions.electron) {
   const { createContext } = await import(new URL("ipc/context.mjs", built).href);
   const { registerAll } = await import(new URL("ipc/index.mjs", built).href);
   const { registerTheme } = await import(new URL("theme.mjs", built).href);
+  const { registerWords } = await import(new URL("i18n.mjs", built).href);
   registerScheme();
   app.on("window-all-closed", () => undefined);
   // waits for the harness; answers what `read` reads then, or throws its error
@@ -162,6 +163,7 @@ if (!process.versions.electron) {
     const ctx = createContext(() => win);
     registerAll(ctx);
     registerTheme(ctx);
+    registerWords(ctx);
     ctx.handle("studio:app:ready", () => ({ section: "", project: null }));
     ctx.handle("studio:app:quit-ready", () => undefined);
     if (job.drag) {

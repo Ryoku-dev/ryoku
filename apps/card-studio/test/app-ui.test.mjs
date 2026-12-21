@@ -247,3 +247,14 @@ test("a shot speaks the language and catalogue it is handed", { timeout: 120_000
   assert.equal(code, 0, stderr);
   assert.equal(JSON.parse(stdout.trim().split("\n").at(-1)).lang, "xx");
 });
+
+test("parity's own main answers the words its pages ask for", { timeout: 120_000 }, async t => {
+  const { box } = await boxed(t);
+  // parity.mjs builds its own main, and every page asks studio:words:get as it loads
+  const file = join(box.root, "_kinds.web.json");
+  const { code, stderr } = await box.run(electron, ["--force-device-scale-factor=1", join(app, "scripts/parity.mjs")],
+    { env: { CARD_STUDIO_PARITY: JSON.stringify({ projects: [{ name: "_kinds", file }] }) } });
+  assert.equal(code, 0, stderr);
+  assert.ok(JSON.parse(await readFile(file, "utf8")).layers.length, "the harness made the fixture's project");
+  assert.doesNotMatch(stderr, /No handler registered/);
+});
