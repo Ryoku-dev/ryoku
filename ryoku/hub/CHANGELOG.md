@@ -6,6 +6,9 @@
   Quickshell "classic" window and its rail button are gone. If Electron cannot
   start or has no WebGL2, the Quickshell Studio opens the same section;
   `RYOKU_CARD_STUDIO=qml` or `ryoku-shell studio use qml` keeps it for good.
+- **The Shortcuts page names the Oni Helper keys.** The two binds the helper
+  installs read **Oni Helper: Ask about selection** and **Oni Helper: Selection
+  actions** instead of two identical **Run oni-helper** rows.
 - **Remove Oni Helper when you remove Ryoni.** Uncheck the option to keep Oni
   Helper; it will not be able to use Ryoni models after removal.
 - **Set up Oni Helper from Settings.** Ryoku apps lists the account install,

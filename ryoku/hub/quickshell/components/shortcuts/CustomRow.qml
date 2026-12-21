@@ -30,9 +30,15 @@ Column {
 
     spacing: LithicTokens.space.s2
 
+    readonly property string oniCommand: Binds.appCommand(item.entry.value, "oni-helper", ["toggle", "open"])
+
     function title() {
         if (!item.runs)
             return item.host.actionLabel(item.action);
+        if (oniCommand === "toggle")
+            return I18n.tr("Oni Helper: Ask about selection");
+        if (oniCommand === "open")
+            return I18n.tr("Oni Helper: Selection actions");
         const command = String(item.entry.value || "").trim().split(/\s+/)[0] || "";
         const program = command.slice(command.lastIndexOf("/") + 1);
         return program.length > 0 ? I18n.tr("Run %1").arg(program) : I18n.tr("Run a command");
