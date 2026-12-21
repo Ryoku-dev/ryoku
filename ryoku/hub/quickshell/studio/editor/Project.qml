@@ -286,11 +286,20 @@ QtObject {
                 }
                 root.dirty = snapshot !== root.data;
                 root.error = "";
-                if (asCopy && res.dropped?.length && !root.dirty) {
+                const missing = asCopy && res.dropped?.length
+                    ? I18n.tr("Some files were missing from the copy: %1").replace("%1", res.dropped.join(", ")) : "";
+                if (missing && !root.dirty) {
                     root.load(res.id, loaded => {
                         if (loaded)
-                            root.error = I18n.tr("Some files were missing from the copy: %1").replace("%1", res.dropped.join(", "));
+                            root.error = missing;
                     });
+                } else if (missing) {
+                    // Edits made during the copy are saved into it now and the notice follows,
+                    // so that save cannot clear it.
+                    root.flushWaiters = root.flushWaiters.concat([saved => {
+                        if (saved)
+                            root.error = missing;
+                    }]);
                 } else if (root.dirty) {
                     root.autosave.restart();
                 }

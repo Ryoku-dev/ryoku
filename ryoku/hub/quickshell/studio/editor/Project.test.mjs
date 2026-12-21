@@ -299,16 +299,33 @@ test("Reload theirs keeps the draft one Undo away even when the video check fail
     assert.deepEqual(Array.from(p.undoStack, s => s.name), ["Mine"]);
 });
 
-test("a draft saved as a copy reads the copy's own video", () => {
-    const p = project();
-    p.video = { revision: "old", source: "/projects/0123456789ab/video/video.mp4" };
-    p.touched(false);
-    p.save(true);
-    p.data = { name: "Edited while saving", layers: [], card: {} };
-    p.finish(true, '{"id":"ba9876543210","md5":"copy","dropped":["video"]}');
-    assert.deepEqual(p.loadArgs, ["ryoku-hub", "studio", "video", "get", "ba9876543210"]);
-    p.loaded(true, "{}");
-    assert.equal(p.video, null);
+test("a draft saved as a copy reads the copy's own video and names what the copy left out", () => {
+    for (const edited of [true, false]) {
+        const p = project();
+        p.video = { revision: "old", source: "/projects/0123456789ab/video/video.mp4" };
+        p.touched(false);
+        p.save(true);
+        if (edited)
+            p.data = { name: "Edited while saving", layers: [], card: {} };
+        p.finish(true, '{"id":"ba9876543210","md5":"copy","dropped":["video"]}');
+        if (edited) {
+            assert.deepEqual(p.loadArgs, ["ryoku-hub", "studio", "video", "get", "ba9876543210"]);
+            p.loaded(true, "{}");
+            if (p.autosave.running)
+                p.save();
+            // the edit lands in the copy, and that save leaves the notice
+            assert.deepEqual(Array.from(p.request.command), ["ryoku-hub", "studio", "save", "ba9876543210", "--base", "copy"]);
+            assert.equal(JSON.parse(p.request.input).name, "Edited while saving");
+            p.finish(true, '{"md5":"edited"}');
+        } else {
+            assert.deepEqual(p.loadArgs, ["ryoku-hub", "studio", "load", "ba9876543210", "--with-base"]);
+            p.loaded(true, JSON.stringify({ project: { name: "Mine", layers: [], card: {} }, md5: "copy" }));
+            p.loaded(true, "{}");
+        }
+        assert.equal(p.video, null);
+        assert.equal(p.dirty, false);
+        assert.equal(p.error, "Some files were missing from the copy: video");
+    }
 });
 
 test("a watcher's video check that finds the design deleted offers the draft as a new design", () => {
