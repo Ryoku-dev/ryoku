@@ -220,3 +220,28 @@ test('an unread row shows a control and names it, never an install', () => {
     assert.match(page, /browser\.automatic && !browser\.installed && !live && !root\.unread/,
         "an unread row still counts as installable");
 });
+
+// The composer's own line names a cloud read-aloud, so the row cannot promise that
+// nothing leaves until it says which voice reads the answer.
+test('the Sends line names the chosen cloud voice', () => {
+    const schema = {};
+    runInNewContext(readFileSync(new URL('../schema/oni-helper.js', import.meta.url), 'utf8').replace(/^\.pragma .*$/m, ''), schema);
+    const tr = text => text;
+    assert.equal(schema.cloudVoice('elevenlabs:Bella'), 'ElevenLabs');
+    assert.equal(schema.cloudVoice('OpenAI:alloy'), 'OpenAI');
+    assert.equal(schema.cloudVoice('piper:someone'), '', 'a voice on this computer stays here');
+    assert.equal(schema.cloudVoice(''), '');
+    assert.equal(schema.cloudVoice(undefined), '');
+    const line = schema.selectionsDetail('elevenlabs:Bella');
+    assert.match(line, /read-aloud text to ElevenLabs/);
+    assert.match(line, new RegExp(schema.carries.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')), 'the plain part went away');
+    assert.match(line, new RegExp(schema.keeps.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')), 'the keeping part went away');
+    // The row in the schema is the same sentence with no cloud voice named.
+    const row = schema.rows.find(entry => entry.id === 'oni-selections');
+    assert.equal(row.detail, schema.selectionsDetail(''));
+    assert.doesNotMatch(schema.selectionsDetail('piper:x'), /ElevenLabs|OpenAI/);
+    const page = readFileSync(new URL('./OniHelper.qml', import.meta.url), 'utf8');
+    assert.match(page, /Schema\.selectionsDetail\(root\.readVoice\)/, "the row ignores the chosen voice");
+    assert.match(page, /store: "dictation", key: "tts"/, "the voice is not the one the desktop reads with");
+    assert.match(page, /ensureStore\("dictation"/, "the voice is never loaded");
+});

@@ -25,6 +25,11 @@
   the Oni uninstaller once: after it has run in this dialog, the control finishes the
   Ryoni removal instead of running a removal that already happened.
 
+- **The Oni Helper row names the voice that reads aloud.** It said nothing leaves the
+  computer until you press Send, while a cloud read-aloud takes the answer's text to
+  its own service every time you pick it. The row now names that service, from the
+  voice Settings reads answers with, in the same words the helper's own line uses.
+
 - **A browser Settings could not read offers to read again.** The row still showed
   Install for a browser whose state nobody had seen, while its own note told the person
   to press Disconnect. An unread row now gets one control, Check again, which asks

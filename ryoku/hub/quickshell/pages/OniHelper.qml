@@ -22,6 +22,9 @@ Item {
     property bool missing: false
     property bool loaded: false
     property string pendingRow: ""
+    // The voice this desktop reads answers with. A cloud voice takes the answer's
+    // text to its own service, so the row names it like the helper's own line does.
+    readonly property string readVoice: String(Changes.value({ store: "dictation", key: "tts" }) || "")
     // Which switch is moving and which way, while its job runs.
     property var switchJob: null
     onJobChanged: if (!job) switchJob = null
@@ -204,9 +207,8 @@ Item {
                         ? Object.assign({}, row, { detail: root.switchJob.on ? I18n.tr("Turning on…") : I18n.tr("Turning off…") })
                         : row;
                 case "oni-selections":
-                    return root.switchJob && root.switchJob.selections
-                        ? Object.assign({}, row, { detail: I18n.tr("Saving…") })
-                        : row;
+                    return Object.assign({}, row, { detail: root.switchJob && root.switchJob.selections
+                        ? I18n.tr("Saving…") : Schema.selectionsDetail(root.readVoice) });
                 case "oni-model":
                     return Object.assign({}, row, { detail: Guidance.modelName(root.prefs, text => I18n.tr(text))
                         + (root.modelWhy ? " · " + root.modelWhy : "") });
@@ -231,7 +233,10 @@ Item {
         return { title: Schema.title, lead: Schema.lead, sections: Schema.sections, related: Schema.related, rows: rows };
     }
 
-    Component.onCompleted: refresh()
+    Component.onCompleted: {
+        Changes.ensureStore("dictation", Qt.resolvedUrl("../components/voice-typing/DictationStore.qml"));
+        refresh();
+    }
     onWindowActiveChanged: if (windowActive) revisited()
     readonly property bool windowActive: Window.active
     function revisited() {
