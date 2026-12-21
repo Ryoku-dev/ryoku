@@ -7,28 +7,10 @@ import { blit } from "../../core/context.ts";
 import type { SceneModule } from "../../core/types.ts";
 import { illustration, textureFor } from "../_poster/canvas.ts";
 import { createRig, geometryFor, height, span, width } from "./rig.ts";
+import { fragmentNames, vertexNames } from "./shim.ts";
 import { atmosphere } from "./sky.ts";
 
-const vertexShader = `
-#define VARYING varying
-#define MAIN main
-#define VERTEX position
-#define POSITION gl_Position
-#define NORMAL normal
-#define COLOR color
-#define CAMERA_POSITION cameraPosition
-#define MODELVIEWPROJECTION_MATRIX (projectionMatrix * viewMatrix)
-#define rigMatrix modelMatrix
-${vertex}`;
-
-const fragmentShader = `
-#define VARYING varying
-#define MAIN main
-#define FRAGCOLOR gl_FragColor
-uniform bool bank;
-uniform bool luminous;
-uniform float tide;
-${fragment}`;
+const vertexShader = vertexNames + vertex, fragmentShader = fragmentNames + fragment;
 
 export default {
   preset: "dragon",
@@ -56,7 +38,7 @@ export default {
       return piece;
     });
 
-    return illustration(ctx, target, state => {
+    const view = illustration(ctx, target, state => {
       const { azimuth, elevation } = rig.move(state);
       camera.rotation.set(-THREE.MathUtils.degToRad(elevation), THREE.MathUtils.degToRad(azimuth), 0, "YXZ");
       camera.position.set(0, 0, 500).applyQuaternion(camera.quaternion);
@@ -77,5 +59,22 @@ export default {
       sky.dispose();
       sparks.dispose();
     });
+    return { ...view, ready: linked(renderer, scene, camera, target) };
   },
 } satisfies SceneModule;
+
+// three logs a shader that fails to compile and then draws nothing, so check
+// the link before promising a frame: a refused ready hands the card its poster.
+async function linked(renderer: THREE.WebGLRenderer, scene: THREE.Scene, camera: THREE.Camera, target: THREE.WebGLRenderTarget) {
+  const previous = renderer.getRenderTarget();
+  renderer.setRenderTarget(target); // the program variant render() draws with
+  const compiled = renderer.compileAsync(scene, camera);
+  renderer.setRenderTarget(previous);
+  await compiled;
+  const gl = renderer.getContext();
+  for (const piece of scene.children as THREE.Mesh[]) {
+    const { currentProgram } = renderer.properties.get(piece.material) as { currentProgram: THREE.WebGLProgram };
+    currentProgram.getUniforms(); // three prints the shader log here
+    if (!gl.getProgramParameter(currentProgram.program as WebGLProgram, gl.LINK_STATUS)) throw new Error("Moonfang's shaders did not link.");
+  }
+}

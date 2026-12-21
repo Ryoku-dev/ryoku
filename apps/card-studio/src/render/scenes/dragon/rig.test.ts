@@ -9,9 +9,12 @@ import * as Mesh from "@hub/components/about/scenes/DragonMesh.js";
 import * as Raster from "@hub/components/about/scenes/DragonSoft.js";
 import { createSceneView } from "../view.ts";
 import { createRig, geometryFor, height, qtMatrix, span, width } from "./rig.ts";
+import { fragmentNames, vertexNames } from "./shim.ts";
+
+const scenes = new URL("../../../../../../ryoku/hub/quickshell/components/about/scenes/", import.meta.url);
 
 test("Moonfang breathes, looks both ways, blinks and loops like the Hub", () => {
-  const source = readFileSync(new URL("../../../../../../ryoku/hub/quickshell/components/about/scenes/Dragon.js", import.meta.url), "utf8");
+  const source = readFileSync(new URL("Dragon.js", scenes), "utf8");
   const pose = vm.runInNewContext(source + "\npose") as typeof Dragon.pose;
   for (const phase of [0, 1.57, 3.71]) assert.deepEqual(Dragon.pose(phase), { ...pose(phase) });
   const rest = Dragon.pose(0), end = Dragon.pose(2 * Math.PI);
@@ -97,4 +100,12 @@ test("the software rasterizer projects the same skull, with translation in Qt's 
   assert.ok(Math.abs(skull.projected[0] - ((width - 1) / 2 + point.x * width / span)) < 0.001);
   assert.ok(Math.abs(skull.projected[1] - ((height - 1) / 2 - point.y * width / span)) < 0.001);
   assert.ok(frame.colors.some(color => color > 384));
+});
+
+test("the shim names every Qt Quick 3D built-in the Hub's Moonfang shaders use", () => {
+  for (const [file, names] of [["Dragon.vert", vertexNames], ["Dragon.frag", fragmentNames]]) {
+    const named = new Set(Array.from(names.matchAll(/#define (\w+)/g), match => match[1]));
+    for (const [word] of readFileSync(new URL(file, scenes), "utf8").matchAll(/\b[A-Z][A-Z0-9_]+\b/g))
+      assert.ok(named.has(word), `${file} uses ${word}, which shim.ts does not name`);
+  }
 });

@@ -18,6 +18,7 @@ if (!process.versions.electron) {
     const entry = `export * as THREE from "three";
       export { blit } from ${from("../core/context.ts")};
       export { createPoster } from ${from("_poster/index.ts")};
+      export { default as dragon } from ${from("dragon/index.ts")};
       export { default as tidepool } from ${from("tidepool/index.ts")};`;
     const [bundle] = await build({
       logLevel: "error",
@@ -51,12 +52,12 @@ if (!process.versions.electron) {
     assert.ok(bright > 5000, "missing skull");
     const code = readFileSync(process.argv.at(-1), "utf8");
     const result = await page.executeJavaScript(code + "\n(" + checkScenes.toString() + ")(Scenes)");
-    assert.deepEqual(result, { drawn: true, pairs: 6, cloud: true, resized: true, glow: true, tap: true, paused: true, eye: true });
+    assert.deepEqual(result, { drawn: true, pairs: 6, cloud: true, resized: true, glow: true, tap: true, paused: true, sealed: true, eye: true });
     app.exit(0);
   }).catch(error => { console.error(error); app.exit(1); });
 }
 
-async function checkScenes({ THREE, blit, createPoster, tidepool }) {
+async function checkScenes({ THREE, blit, createPoster, dragon, tidepool }) {
   const context = dpr => {
     const renderer = new THREE.WebGLRenderer({ alpha: true, premultipliedAlpha: true });
     renderer.setPixelRatio(1);
@@ -134,11 +135,26 @@ async function checkScenes({ THREE, blit, createPoster, tidepool }) {
   const paused = same(moving, read(jelly.render(wave), 630, 880));
   jelly.dispose();
 
+  // three only logs a shader that does not compile, so Moonfang's ready refuses
+  // one: here a Qt Quick 3D built-in the shim has no name for, as a Hub edit could bring
+  const moonfang = async context => {
+    const scene = dragon.create(context, { preset: "dragon" });
+    const drawable = await scene.ready.then(() => true, () => false);
+    scene.dispose();
+    return drawable;
+  };
+  const edited = context(1);
+  const gl = edited.renderer.getContext(), source = gl.shaderSource.bind(gl);
+  gl.shaderSource = (shader, text) => source(shader, gl.getShaderParameter(shader, gl.SHADER_TYPE) === gl.VERTEX_SHADER
+    ? text + "\nvec3 unnamed() { return CAMERA_DIRECTION; }" : text);
+  const sealed = await moonfang(ctx) && !await moonfang(edited);
+  edited.renderer.dispose();
+
   const soft = createPoster(ctx, { preset: "dragon" });
   soft.resize(504, 704);
   const face = soft.render(state);
   const pixel = at(read(face, 504, 704), 504, 704, 198, 258);
   const eye = face.image.width === 504 && face.image.height === 704 && pixel[0] > 240 && pixel[2] < 200;
   soft.dispose();
-  return { drawn, pairs, cloud, resized, glow, tap: !same(calm, moving), paused, eye };
+  return { drawn, pairs, cloud, resized, glow, tap: !same(calm, moving), paused, sealed, eye };
 }
