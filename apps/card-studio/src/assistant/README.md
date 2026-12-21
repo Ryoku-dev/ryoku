@@ -31,9 +31,10 @@ models), `studio:assistant:send` `{turn, request}` (answers once the engine star
   runtime it stops naming leaves the list at the next refresh, and an older Ryoni sends no code.
 - Card and Selection need an editable design (no `readOnly`, no open conflict). Ask needs one open,
   and no open conflict when Ryoni's tools go along, since they read the saved design (R22).
-- A proposal is bound to the design, its revision, the selection at send and the turn. Any change, a
-  drag, an outside edit, another selection or another design makes it stale and takes the preview
-  off. The canvas previews it only while a panel is on screen; a closed sidebar puts it away.
+- A reply is bound to the design and its revision, and in Selection to the layers picked at send.
+  A proposal is bound to those, the selection it arrives to and the turn: any change, a drag, an
+  outside edit, another selection or another design makes it stale and takes the preview off. The
+  canvas previews it only while a panel is on screen; a closed sidebar puts it away.
 - A design or model switch, New conversation and Stop end the running reply; lines of an ended turn
   are dropped, and the next reply waits for the engine to exit.
 

@@ -311,6 +311,28 @@ test("the design changing during the reply drops it", async () => {
   assert.equal(fake.calls.validate.length, 0);
 });
 
+test("another selection during the reply keeps a Card reply and drops a Selection one", async () => {
+  const { session, fake, store } = await open();
+  const sent = await ask(session, fake, "Add a sun");
+  store.select(["a2"]); // while Ryoni answers
+  reply(fake, sent.turn, block(SUN));
+  store.select(["a1"]); // while Go validates
+  await settle();
+  assert.equal(session.error, "");
+  assert.ok(session.proposal && !session.proposal.stale);
+  assert.deepEqual(session.proposal.selected, ["a1"], "bound to the selection it arrived to");
+  assert.equal(store.preview, session.proposal.data);
+
+  const picked = await open();
+  picked.store.select(["a1"]);
+  picked.session.setScope("selection");
+  const bob = await ask(picked.session, picked.fake, "Make it bob");
+  picked.store.select(["a2"]);
+  reply(picked.fake, bob.turn, block([{ op: "edit", id: "a1", fields: { x: 0.25 } }]));
+  assert.equal(picked.session.error, "The selection changed during the reply. Send your request again.");
+  assert.equal(picked.fake.calls.validate.length, 0);
+});
+
 test("forbidden operations: scope, locked and code layers, unknown art and tools never reach validate", async () => {
   const forbidden: [string, unknown[], string[]?][] = [
     ["card", [{ op: "edit", id: "pinned", fields: { x: 0.2 } }]],

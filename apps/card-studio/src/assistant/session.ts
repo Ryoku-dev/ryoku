@@ -142,9 +142,12 @@ export class Session {
     const s = this.store;
     return s.id === p.id && s.revision === p.revision && same(s.selection, p.selected) && s.preview === (this.original ? null : p.data);
   }
-  private matches(sent: Sent): boolean {
+  // why a reply no longer fits: Card works on the whole design, Selection on the layers picked at send
+  private moved(sent: Sent): string {
     const s = this.store;
-    return s.id === sent.id && s.revision === sent.revision && same(s.selection, sent.selected);
+    if (s.id !== sent.id || s.revision !== sent.revision) return tr("The design changed during the reply. Send your request again.");
+    if (sent.scope === "selection" && !same(s.selection, sent.selected)) return tr("The selection changed during the reply. Send your request again.");
+    return "";
   }
 
   activate(): void {
@@ -339,7 +342,8 @@ export class Session {
       return this.emit();
     }
     const sent = this.sent!;
-    if (!this.matches(sent)) return this.fail(tr("The design changed during the reply. Send your request again."));
+    const moved = this.moved(sent);
+    if (moved) return this.fail(moved);
     let candidate: { data: Project; select: string };
     try {
       candidate = Tools.propose(editing(this.store.project!), this.library, this.schema!, result.edits, Studio, sent.scope, sent.selected);
@@ -353,12 +357,15 @@ export class Session {
       if (turn !== this.turn) return;
       let data = value as Project | null;
       if (!data || data.version !== 1 || !Array.isArray(data.layers)) return this.fail(tr("Studio could not validate these edits. Nothing changed. Try a smaller change."));
-      if (!this.matches(sent)) return this.fail(tr("The design changed during the reply. Send your request again."));
+      const moved = this.moved(sent);
+      if (moved) return this.fail(moved);
       // Project.qml's commit lets go of parts whose parent left
       if (data.layers.some(l => !!l.parentPart)) data = { ...data, layers: Studio.releaseParts(data.layers) };
       this.state = "";
       this.original = this.parked = !this.shown;
-      this.proposal = { data, edits: result.edits, select: candidate.select, id: sent.id, revision: sent.revision, selected: sent.selected, turn, stale: false };
+      // bound to the selection it arrives to; Selection's is still the one at send
+      const selected = sent.scope === "selection" ? sent.selected : this.store.selection;
+      this.proposal = { data, edits: result.edits, select: candidate.select, id: sent.id, revision: sent.revision, selected, turn, stale: false };
       if (this.shown) this.store.setPreview(data);
       this.emit();
     });
