@@ -13,12 +13,17 @@ let changed = 0;
 const listeners = new Set<() => void>();
 const tell = () => { changed++; for (const listener of listeners) listener(); };
 
+// the one live notice: its Undo takes the newest step back, so an older notice must not outlive it
+let live = 0;
+
 const steps = new Undo(
   () => (current()?.profile ?? {}) as Value,
   step => {
     // one notice per setting: a drag of the same setting takes the place of the last one
     if (step.notice) dismiss(step.notice);
+    if (live) dismiss(live);
     step.notice = toast(tr("%1 changed", tr(step.label)), { action: { label: tr("Undo"), run: () => void back() } });
+    live = step.notice;
     tell();
   },
 );
@@ -30,7 +35,7 @@ async function put(pairs: [string, Value][], label: string, key = label) {
 
 /** Back one step, and the notice goes with it (parity.md G20). */
 async function back() {
-  const step = await steps.undo().catch(() => null);
+  const step = await steps.undo().catch(failed);
   if (step) {
     if (step.notice) dismiss(step.notice);
     tell();
@@ -39,13 +44,20 @@ async function back() {
 }
 
 async function again() {
-  if (await steps.redo().catch(() => null)) tell();
+  if (await steps.redo().catch(failed)) tell();
+}
+
+// a write Go refused leaves the step where it was, and the person is told why
+function failed(error: Error): null {
+  toast(error.message, { error: true });
+  tell();
+  return null;
 }
 
 // the whole hero object, as CardEditor.qml's setHero writes it: one setting, one step
 function heroPairs(patch: Partial<Hero>): [string, Value][] {
   const fields: [string, Value][] = [];
-  for (const [name, value] of Object.entries({ ...heroOf(current()?.profile.hero), ...patch })) {
+  for (const [name, value] of Object.entries({ ...heroOf(steps.view("hero") as Hero | undefined), ...patch })) {
     if (typeof value === "string" || typeof value === "number" || typeof value === "boolean") fields.push([name, value]);
   }
   return [["hero", Object.fromEntries(fields)]];
@@ -59,6 +71,7 @@ export function useEdits() {
   return {
     card: current(),
     set: useCallback((path: string, value: Value, label: string) => put([[path, value]], label), []),
+    put: useCallback((pairs: [string, Value][], label: string) => put(pairs, label), []),
     setHero: useCallback((patch: Partial<Hero>, label: string) => put(heroPairs(patch), label), []),
     undo: back, redo: again,
     canUndo: steps.canUndo, canRedo: steps.canRedo,

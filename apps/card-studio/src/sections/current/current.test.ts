@@ -8,6 +8,7 @@ import { FALLBACK, focal, GALLERY, heroOf, hintFor, zoomBy } from "./hero.ts";
 import { listRefusal, refusal, splitWords } from "./words.ts";
 import { pick, Undo, type Patch } from "./undo.ts";
 import { faceOf, packOf } from "./card.ts";
+import { layoutPairs } from "./layout.ts";
 import { cutoutWords, freshHero, pictureWords, posterOf } from "./adopt.ts";
 import type { CardProfile } from "../../shared/api/card.ts";
 
@@ -116,4 +117,48 @@ test("the card draws the worn design, then the pack, then the classic face", () 
   assert.equal(faceOf(null, null, null).source.kind, "classic");
   // a worn design that cannot be read is no design at all: the card falls back
   assert.equal(faceOf(card({ badge: null }), null, null, "0123456789ab").source.kind, "classic");
+});
+
+test("one drag is one step even while its first write is still in flight", async () => {
+  let doc: Record<string, unknown> = { hero: { zoom: 1, focalX: 0.5 } };
+  const written: Patch[] = [];
+  const slow = async (patch: Patch) => {
+    await new Promise(resolve => setTimeout(resolve, 20));
+    written.push(patch);
+    for (const [path, value] of patch.set) doc = { ...doc, [path]: value };
+  };
+  const steps = new Undo(() => doc as never, () => undefined, () => 0, slow);
+  await Promise.all([1.1, 1.2, 1.3, 1.4, 1.5].map((zoom, at) =>
+    new Promise(resolve => setTimeout(resolve, at * 2)).then(() => steps.set([["hero", { zoom, focalX: 0.5 }]], "Zoom"))));
+  assert.equal(steps.steps.length, 1, "a drag is one step");
+  assert.deepEqual(written.map(patch => (patch.set[0][1] as { zoom: number }).zoom), [1.1, 1.2, 1.3, 1.4, 1.5], "writes keep their order");
+  assert.deepEqual(steps.steps[0].back.set, [["hero", { zoom: 1, focalX: 0.5 }]], "undo goes back to before the drag");
+  // a second key changed while the first is in flight builds on it instead of the stale profile
+  const first = steps.set([["hero", { zoom: 2, focalX: 0.5 }]], "Zoom");
+  assert.deepEqual(steps.view("hero"), { zoom: 2, focalX: 0.5 });
+  assert.equal(steps.view("hero.zoom"), 2);
+  await first;
+});
+
+test("a write Go refuses leaves the undo and redo lists as they were", async () => {
+  let fail = false;
+  const steps = new Undo(() => ({}), () => undefined, () => 0, async () => { if (fail) throw new Error("boom"); });
+  await steps.set([["a", 1]], "A");
+  fail = true;
+  await assert.rejects(steps.undo(), /boom/);
+  assert.equal(steps.canUndo, true);
+  assert.equal(steps.canRedo, false);
+  await assert.rejects(steps.set([["b", 1]], "B"), /boom/);
+  assert.deepEqual(steps.steps.map(step => step.label), ["A"], "a refused change is no step");
+  fail = false;
+  await steps.undo();
+  fail = true;
+  await assert.rejects(steps.redo(), /boom/);
+  assert.equal(steps.canRedo, true);
+  assert.equal(steps.canUndo, false);
+});
+
+test("the Show choice writes the preset and its parts, which are settings Go has", () => {
+  assert.deepEqual(layoutPairs("minimal"), [["preset", "minimal"], ["blocks.epithets", false], ["blocks.telemetry", false], ["blocks.specs", true]]);
+  assert.deepEqual(layoutPairs("full").map(([path]) => path), ["preset", "blocks.epithets", "blocks.telemetry", "blocks.specs"]);
 });

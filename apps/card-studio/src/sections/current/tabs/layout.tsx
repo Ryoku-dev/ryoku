@@ -5,12 +5,8 @@ import { useCurrent } from "../context.ts";
 import { tr } from "../../../shared/i18n.ts";
 import type { Value } from "../undo.ts";
 import { Choice, Field, Toggle } from "../controls.tsx";
+import { layoutPairs, PRESETS } from "../layout.ts";
 
-// which parts each choice turns on; the choice and the parts are one change, so one Undo
-const PRESETS: Record<string, Record<string, boolean>> = {
-  full: { epithets: true, telemetry: true, specs: true },
-  minimal: { epithets: false, telemetry: false, specs: true },
-};
 const PARTS = [
   { id: "epithets", label: () => tr("Big words") },
   { id: "telemetry", label: () => tr("Live readings") },
@@ -29,7 +25,7 @@ function LayoutTab() {
 
   const setLayout = (preset: string) => {
     if (chosen === preset && matches(blocks, preset)) return;
-    void edits.set("layout", { preset, blocks: { ...blocks, ...PRESETS[preset] } }, tr("Card layout"));
+    void edits.put(layoutPairs(preset), tr("Card layout"));
   };
 
   return <div className="tab-form">
