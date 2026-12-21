@@ -270,6 +270,37 @@ func TestStudioMCPListsToolsInBothModes(t *testing.T) {
 	}
 }
 
+// Ryoni's bridge (engine/src/card-studio-tools.ts) gives up on a private session that lists more
+// than guide, schema, library, get and, outside ask, edit; every tool refuses what it does not name
+func TestStudioMCPKeepsRyonisContract(t *testing.T) {
+	studioCLIHome(t)
+	id, _, err := studioCreate("Contract", "", false)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for args, count := range map[string]int{"": 13, "--project " + id: 9, "--scope ask": 8, "--project " + id + " --scope ask": 6,
+		"--project " + id + " --private": 5, "--project " + id + " --private --scope selection --selected a": 5,
+		"--project " + id + " --private --scope ask": 4} {
+		s := studioMCPSession(t, strings.Fields(args)...)
+		ryoni := []string{"studio_guide", "studio_schema", "studio_library", "studio_get"}
+		if !strings.Contains(args, "ask") {
+			ryoni = append(ryoni, "studio_edit")
+		}
+		tools := s.tools()
+		if len(tools) != count {
+			t.Errorf("%q lists %d tools, want %d", args, len(tools), count)
+		}
+		for name := range tools {
+			if strings.Contains(args, "--private") && !slices.Contains(ryoni, name) {
+				t.Errorf("%q lists %s, which Ryoni refuses", args, name)
+			}
+			if text, refused := s.try(name, map[string]any{"zz": 1}); !refused || !strings.Contains(text, name+" takes no zz") {
+				t.Errorf("%q: %s took an argument it does not name: %s", args, name, text)
+			}
+		}
+	}
+}
+
 // what MCP asks of the JSON-RPC around the tools: a version the server knows, no null ids, no
 // batches, and no answer to the client's own answers
 func TestStudioMCPProtocolEdges(t *testing.T) {
