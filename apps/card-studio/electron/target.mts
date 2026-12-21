@@ -41,8 +41,3 @@ export function checkTarget(value: unknown): Target | null {
   if (typeof name !== "string" || (project !== null && (typeof project !== "string" || !PROJECT.test(project)))) return null;
   return { section: section(name), project: project as string | null };
 }
-
-export const jobArg = (argv: readonly string[]): string | undefined => {
-  const at = argv.indexOf("--job");
-  return at >= 0 ? argv[at + 1] ?? "" : argv.find(arg => arg.startsWith("--job="))?.slice(6);
-};

@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { argvTarget, checkTarget, jobArg, parseOpen, SECTIONS } from "../electron/target.mts";
+import { argvTarget, checkTarget, parseOpen, SECTIONS } from "../electron/target.mts";
 
 test("the 13 sections of control.go studioSection; anything else is design", () => {
   assert.equal(SECTIONS.length, 13);
@@ -21,7 +21,4 @@ test("launch flags, as the launcher passes them", () => {
   assert.deepEqual(checkTarget({ section: "bogus", project: null }), { section: "design", project: null });
   assert.equal(checkTarget({ section: "design", project: "../x" }), null);
   assert.equal(checkTarget("design"), null);
-  assert.equal(jobArg(["e", "/app", "--job", "{\"a\":1}"]), "{\"a\":1}");
-  assert.equal(jobArg(["e", "/app", "--job={}"]), "{}");
-  assert.equal(jobArg(["e", "/app"]), undefined);
 });

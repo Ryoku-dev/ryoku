@@ -11,7 +11,7 @@ export const trustedFrame = (frame: WebFrameMain | null | undefined): boolean =>
 
 export interface WindowOptions {
   route?: string; // "#/harness/..." and the like
-  hidden?: boolean; // shots and jobs: exact content size, never shown
+  hidden?: boolean; // shots: exact content size, never shown
   width?: number;
   height?: number;
   background?: string;
@@ -27,8 +27,9 @@ export function openWindow({ route = "", hidden = false, width = 1400, height = 
     minWidth: hidden ? 0 : Math.min(960, area.width),
     minHeight: hidden ? 0 : Math.min(540, area.height),
     useContentSize: true,
+    // main shows it after the WebGL2 check, which waits for ready-to-show (a window that may not
+    // paint while hidden never sends it)
     show: false,
-    paintWhenInitiallyHidden: hidden,
     backgroundColor: background,
     webPreferences: {
       preload: fileURLToPath(new URL("./preload.cjs", import.meta.url)),
@@ -41,7 +42,6 @@ export function openWindow({ route = "", hidden = false, width = 1400, height = 
   });
   win.webContents.setWindowOpenHandler(() => ({ action: "deny" }));
   win.webContents.on("will-navigate", event => event.preventDefault());
-  if (!hidden) win.once("ready-to-show", () => win.show());
   void win.loadURL(rendererUrl + route);
   return win;
 }

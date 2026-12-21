@@ -1,13 +1,16 @@
 // What every area shares: designs, the schema and guide, the clipboard, file dialogs and links.
-// Every lasting change goes through ryoku-hub; Electron only reads project.json for its md5.
-import { app, BrowserWindow, clipboard, dialog, nativeImage, shell } from "electron";
+// Every lasting change goes through ryoku-hub; Electron only reads project.json, once per state,
+// and hands those exact bytes to `studio validate` for the project and hashes them for the base.
+import { app, BrowserWindow, clipboard, dialog, shell } from "electron";
 import { execFile } from "node:child_process";
-import { createHash } from "node:crypto";
-import { readFile } from "node:fs/promises";
+import { randomUUID } from "node:crypto";
+import { mkdtempSync, rmSync } from "node:fs";
+import { readFile, writeFile } from "node:fs/promises";
 import { join } from "node:path";
+import { access } from "../gates.mts";
 import { HubError, studio } from "../hub.mts";
-import { projectsDir } from "../paths.mts";
-import { watchProject } from "../watch.mts";
+import { projectsDir, xdg } from "../paths.mts";
+import { md5, watchProject } from "../watch.mts";
 import { check, Refused, type Context } from "./context.mts";
 
 const GUIDES = ["start", "interactive", "agent", "layers", "motion", "qml", "share", "submit", "card"] as const;
@@ -26,10 +29,26 @@ const KINDS = Object.keys(FILES) as (keyof typeof FILES)[];
 // the sites the studio's Resources list and a hosted share link point at
 const LINKS = new Set(["en.emblemsbf.com", "en.gtalogo.com", "icon-sets.iconify.design", "cards.ryoku.dev"]);
 
-const md5 = (bytes: Buffer) => createHash("md5").update(bytes).digest("hex");
+// a pasted picture, best first: the moving kinds, so an animation survives (R24), then lossless
+const PICTURES = ["image/gif", "image/webp", "image/png", "image/jpeg"];
+const PASTE_LIMIT = 32 << 20; // what ryoku-hub reads of a picture (mediaOutputLimit)
 let unwatch = () => {};
-let watching = "";
-let saidNoBase = false;
+let schema: Promise<unknown> | undefined;
+let pastes = "";
+
+// once per run; a failure is not kept, so the next ask tries again
+export const hubSchema = () => schema ??= studio("schema").catch(error => {
+  schema = undefined;
+  throw error;
+});
+
+// wl-paste output, or null when there is no clipboard or nothing of that type
+const wlPaste = (args: string[]) => new Promise<Buffer | null>((resolve, reject) => {
+  execFile("wl-paste", args, { encoding: "buffer", maxBuffer: PASTE_LIMIT, timeout: 10_000 }, (error, stdout) => {
+    if ((error as NodeJS.ErrnoException | null)?.code === "ERR_CHILD_PROCESS_STDIO_MAXBUFFER") reject(new Refused("That picture is larger than Card Studio takes (32 MiB)."));
+    else resolve(error ? null : stdout);
+  });
+});
 
 export function register(ctx: Context): void {
   const on = (name: string, fn: (payload: Record<string, unknown>, win: BrowserWindow | null) => unknown) =>
@@ -51,54 +70,65 @@ export function register(ctx: Context): void {
     const { id } = await studio("create", args) as { id: string };
     return { id };
   });
+  // One read of project.json: its md5 is the next save's base and Go parses the same bytes (R6)
   on("load", async p => {
     const id = check.id(p.id);
     const dir = join(projectsDir(), id);
-    // the md5 is read before the load, so a write landing in between shows up as a conflict
-    const base = md5(await readFile(join(dir, "project.json")).catch(() => {
+    const bytes = await readFile(join(dir, "project.json")).catch(() => {
       throw new HubError("That design is gone.", "error");
-    }));
-    const project = await studio("load", [id]);
-    // one design is watched at a time: the one the window opened last
-    if (watching !== id) {
-      unwatch();
-      unwatch = watchProject(dir, id, changed => ctx.send("studio:project:changed", changed));
-      watching = id;
-    }
+    });
+    const base = md5(bytes);
+    const project = await studio("validate", [id], { stdin: bytes });
+    // One design is watched at a time: the one the window loaded last. Its changes reach the
+    // window in order, each with the project parsed from the bytes it hashed.
+    unwatch();
+    let live = true;
+    let sending = Promise.resolve();
+    const stop = watchProject(dir, base, event => {
+      sending = sending.then(async () => {
+        const change = "gone" in event ? { md5: null, gone: true } : {
+          md5: event.md5,
+          ...await studio("validate", [id], { stdin: event.bytes }).then(
+            project => ({ project }), error => ({ project: null, error: (error as Error).message })),
+        };
+        if (live) ctx.send("studio:project:changed", { id, ...change });
+      });
+    });
+    unwatch = () => { live = false; stop(); };
     return { project, md5: base };
   });
-  on("save", async p => {
+  // every save names its base; a ryoku-hub without save --base refuses it (the app is read only then)
+  on("save", p => {
     const id = check.id(p.id);
-    const base = p.base === undefined ? undefined : check.md5(p.base);
-    const stdin = JSON.stringify(check.object(p.project));
-    try {
-      return await studio("save", base ? [id, "--base", base] : [id], { stdin });
-    } catch (error) {
-      // an older ryoku-hub knows only `studio save <id>`: save without the check until it updates
-      if (!base || !(error instanceof HubError) || error.message !== "usage: studio save <id>") throw error;
-      if (!saidNoBase) console.warn("card-studio: this ryoku-hub has no save --base, so saves skip the conflict check");
-      saidNoBase = true;
-      return studio("save", [id], { stdin });
-    }
+    const base = p.base === undefined ? [] : ["--base", check.md5(p.base)];
+    return studio("save", [id, ...base], { stdin: JSON.stringify(check.object(p.project)) });
   });
   on("rename", p => studio("rename", [check.id(p.id), check.text(p.name, 120)]));
   on("duplicate", p => studio("duplicate", [check.id(p.id)]));
   on("delete", p => studio("delete", [check.id(p.id)]));
-  on("schema", () => studio("schema"));
+  on("schema", hubSchema);
+  // what this ryoku-hub can do, and why editing is off when it lacks a verb the store needs (R23)
+  on("capabilities", () => hubSchema().then(access, () => access(null)));
   on("guide", p => studio("guide", p.topic === undefined ? [] : [check.oneOf(p.topic, GUIDES)]));
   on("info", () => ({ version: app.getVersion(), electron: process.versions.electron, chrome: process.versions.chrome }));
 
   on("read-text", () => clipboard.readText());
   on("write-text", p => clipboard.writeText(check.text(p.text, 4 << 20)));
-  on("read-png", () => {
-    const image = clipboard.readImage();
-    return image.isEmpty() ? null : image.toPNG();
-  });
-  on("write-png", p => {
-    if (!(p.png instanceof Uint8Array) || p.png.byteLength > 64 << 20) throw new Refused("Expected PNG bytes.");
-    const image = nativeImage.createFromBuffer(Buffer.from(p.png));
-    if (image.isEmpty()) throw new Refused("That is not a picture.");
-    clipboard.writeImage(image);
+  // The copied picture's own bytes in a file for `studio import --file-only`: Electron's image
+  // clipboard would re-encode them, losing the animation and the proof a card carries (R24).
+  // ponytail: pastes stay in the run's folder until quit; delete each after import if they pile up
+  on("paste-file", async () => {
+    const offered = String(await wlPaste(["--list-types"]) ?? "").split("\n");
+    const type = PICTURES.find(kind => offered.includes(kind));
+    const bytes = type && await wlPaste(["--type", type]);
+    if (!type || !bytes?.length) return null;
+    if (!pastes) {
+      pastes = mkdtempSync(join(xdg.runtime(), "card-studio-paste-"));
+      app.once("will-quit", () => rmSync(pastes, { recursive: true, force: true }));
+    }
+    const path = join(pastes, `${randomUUID()}.${type.slice("image/".length)}`);
+    await writeFile(path, bytes, { mode: 0o600 });
+    return { path, type };
   });
 
   on("open-file", async (p, win) => {

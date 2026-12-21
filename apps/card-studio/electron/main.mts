@@ -1,19 +1,18 @@
 // Card Studio's main process: one window, one instance, studio:// for files, ryoku-hub for every
-// change and the shell bus for `ryoku-shell studio open`. `--job <json>` runs headless instead
-// and exits with the job's answer.
-import { app, BrowserWindow, dialog, session, type Event } from "electron";
-import { mkdirSync, readdirSync, rmSync } from "node:fs";
-import { tmpdir } from "node:os";
+// change and the shell bus for `ryoku-shell studio open`.
+import { app, BrowserWindow, dialog, ipcMain, session, type Event } from "electron";
+import { once } from "node:events";
 import { join } from "node:path";
+import { setTimeout as sleep } from "node:timers/promises";
 import { startBus } from "./bus.mts";
-import { runJob } from "./ipc/bake.mts";
+import { hasWebGL2 } from "./gates.mts";
 import { check, createContext } from "./ipc/context.mts";
 import { registerAll } from "./ipc/index.mts";
 import { xdg } from "./paths.mts";
 import { registerScheme, serveScheme } from "./protocol.mts";
-import { argvTarget, checkTarget, jobArg, parseOpen, type Target } from "./target.mts";
+import { argvTarget, checkTarget, parseOpen, type Target } from "./target.mts";
 import { look, registerTheme } from "./theme.mts";
-import { openWindow } from "./window.mts";
+import { openWindow, trustedFrame } from "./window.mts";
 
 app.setName("Card Studio");
 app.setDesktopName("ryoku-card-studio.desktop");
@@ -22,47 +21,17 @@ app.commandLine.appendSwitch("class", "ryoku-card-studio");
 app.commandLine.appendSwitch("host-resolver-rules", "MAP * ~NOTFOUND");
 registerScheme();
 
+// the launcher's sign to open the classic card window instead (R5)
+const NO_WEBGL2 = 75;
+
 let win: BrowserWindow | null = null;
 const ctx = createContext(() => win ?? BrowserWindow.getAllWindows()[0] ?? null);
 
-function common(): void {
-  serveScheme();
-  session.defaultSession.setPermissionRequestHandler((_contents, _permission, callback) => callback(false));
-  session.defaultSession.setPermissionCheckHandler(() => false);
-  registerAll(ctx);
-}
-
-const job = jobArg(process.argv);
-if (job !== undefined) runHeadless(job);
-else runApp();
-
-// Chromium writes to its folder while it shuts down, so a job cannot remove its own: each job
-// removes those of jobs whose process is gone.
-function runHeadless(text: string): void {
-  const alive = (pid: number) => {
-    try { return process.kill(pid, 0); } catch (error) { return (error as NodeJS.ErrnoException).code === "EPERM"; }
-  };
-  for (const name of readdirSync(tmpdir())) {
-    const pid = Number(/^card-studio-job-(\d+)$/.exec(name)?.[1]);
-    if (pid && pid !== process.pid && !alive(pid)) rmSync(join(tmpdir(), name), { recursive: true, force: true });
-  }
-  const state = join(tmpdir(), `card-studio-job-${process.pid}`);
-  mkdirSync(state, { mode: 0o700 });
-  app.setPath("userData", state);
-  app.on("window-all-closed", () => undefined);
-  const finish = (code: number, answer: unknown) => {
-    process.stdout.write(JSON.stringify(answer) + "\n");
-    app.exit(code);
-  };
-  void app.whenReady().then(async () => {
-    common();
-    registerTheme(ctx);
-    finish(0, await runJob(ctx, JSON.parse(text)));
-  }).catch(error => finish(1, { error: (error as Error)?.message ?? String(error) }));
-}
+runApp();
 
 function runApp(): void {
-  app.setPath("userData", join(xdg.state(), "ryoku", "card-studio"));
+  // a run with its own --user-data-dir (every sandboxed one) keeps its state there
+  if (!app.commandLine.hasSwitch("user-data-dir")) app.setPath("userData", join(xdg.state(), "ryoku", "card-studio"));
   const first = argvTarget(process.argv);
   if (!app.requestSingleInstanceLock(first as unknown as Record<string, unknown>)) {
     app.quit();
@@ -75,8 +44,10 @@ function runApp(): void {
   function present(target: Target): void {
     if (ready) ctx.send("studio:app:open", target);
     else if (target.section || target.project) pending = target;
-    if (win?.isMinimized()) win.restore();
-    win?.focus();
+    // a window still hidden behind the WebGL2 check stays hidden until it passes
+    if (!win?.isVisible()) return;
+    if (win.isMinimized()) win.restore();
+    win.focus();
   }
   app.on("second-instance", (_event, argv, _cwd, data) => present(checkTarget(data) ?? argvTarget(argv)));
 
@@ -125,10 +96,18 @@ function runApp(): void {
   });
   app.on("before-quit", holdQuit);
   app.on("window-all-closed", () => app.quit());
+  // the preload's one report: did this window get a real WebGL2 context
+  const webgl = new Promise<unknown>(resolve =>
+    ipcMain.once("studio:app:webgl", (event, report) => resolve(trustedFrame(event.senderFrame) ? report : null)));
 
   void app.whenReady().then(async () => {
-    common();
+    serveScheme();
+    session.defaultSession.setPermissionRequestHandler((_contents, _permission, callback) => callback(false));
+    session.defaultSession.setPermissionCheckHandler(() => false);
+    registerAll(ctx);
     const stopTheme = registerTheme(ctx);
+    let stopBus = () => {};
+    app.on("will-quit", () => { stopBus(); stopTheme(); });
     const paper = (await look())?.variables["--paper"];
     win = openWindow({ background: /^#[0-9a-f]{6}/.test(paper ?? "") ? paper!.slice(0, 7) : "#050506" });
     win.on("close", holdQuit);
@@ -137,7 +116,20 @@ function runApp(): void {
       console.error(`card-studio: the window stopped (${details.reason})`);
       ready = false;
     });
+    // R5: the studio draws with WebGL2; without it (or a window that never paints) the launcher
+    // opens the classic card window. R28: the bus serves only once the window is up to be seen.
+    const report = await Promise.race([
+      Promise.all([webgl, once(win, "ready-to-show"), app.getGPUInfo("basic")]).then(([report]) => report),
+      sleep(20_000, null),
+    ]);
+    if (!win || win.isDestroyed()) return; // quit while it started
+    if (!hasWebGL2(app.getGPUFeatureStatus(), report)) {
+      console.error("card-studio: this session has no WebGL2, so the classic card window opens instead");
+      app.exit(NO_WEBGL2);
+      return;
+    }
+    win.show();
     const bus = startBus({ open: arg => present(parseOpen(arg)) });
-    app.on("will-quit", () => { bus.stop(); stopTheme(); });
+    stopBus = () => bus.stop();
   });
 }

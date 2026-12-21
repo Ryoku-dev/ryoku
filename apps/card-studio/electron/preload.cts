@@ -8,6 +8,13 @@ function named(channel: unknown): string {
   return channel;
 }
 
+// R5: main serves the studio only when this window gets a real WebGL2 context; it asks once
+{
+  const gl = document.createElement("canvas").getContext("webgl2");
+  ipcRenderer.send("studio:app:webgl", { webgl2: !!gl && !gl.isContextLost() });
+  gl?.getExtension("WEBGL_lose_context")?.loseContext();
+}
+
 contextBridge.exposeInMainWorld("studio", {
   invoke: (channel: string, payload?: unknown) => ipcRenderer.invoke(named(channel), payload),
   // the returned function stops listening; a function passed back later would arrive as a new proxy
