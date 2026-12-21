@@ -118,7 +118,7 @@ async function launch(t, box, flags = []) {
   child.stderr.on("data", chunk => { stderr += chunk; });
   const view = await devtools(await until(() => /DevTools listening on ws:\/\/127\.0\.0\.1:(\d+)\//.exec(stderr)?.[1], "DevTools"));
   t.after(() => view.close());
-  return { bus, view };
+  return { bus, view, child };
 }
 
 const button = text => `[...document.querySelectorAll("button, [role=tab]")].find(b => !b.disabled && (b.textContent.trim() === ${JSON.stringify(text)} || b.getAttribute("aria-label") === ${JSON.stringify(text)}))`;
@@ -508,6 +508,38 @@ img.save(${JSON.stringify(png)})`]);
     await sleep(600);
     await writeFile(join(out, "wp6-depth-lasso.png"), Buffer.from((await view.send("Page.captureScreenshot", { format: "png" })).data, "base64"));
   }
+});
+
+// Quitting with a conflict open (R21): the person is asked, and the copy keeps the draft while
+// theirs stays where it was
+test("quitting while a conflict is open saves the draft as a copy and leaves theirs", { timeout: 300_000 }, async t => {
+  const box = await sandbox();
+  t.after(() => box.close());
+  const hub = hubOf(box);
+  const id = (await hub("create", "--name", "Quit", "--template", "paper")).id;
+  const { bus, view, child } = await launch(t, box);
+  const exited = new Promise(done => child.on("exit", code => done(code)));
+  await view.send("Emulation.setDeviceMetricsOverride", { width: 1440, height: 900, deviceScaleFactor: 1, mobile: false });
+  await until(async () => (await view.evaluate("document.body?.innerText"))?.includes("Quit"), "the designs list");
+  bus.open(`design/${id}`);
+  await until(async () => (await view.evaluate(NAME)) === "Quit", "the design");
+  await view.click(button("Layers"));
+  await view.click(ROW("Bird 1"));
+  const bird = (await hub("load", id)).layers.find(l => l.name === "Bird 1");
+  const let_go = await view.hold(OUTLINE, 40);
+  await hub("set", id, "name=Theirs");
+  await until(async () => (await view.evaluate(ALERT)).includes("This design changed elsewhere"), "the banner");
+  await let_go();
+  child.kill("SIGTERM");
+  const asked = `document.querySelector("[role=alertdialog]")`;
+  await until(async () => (await view.evaluate(`${asked}?.innerText`))?.includes("Your latest changes are not saved"), "the question");
+  await view.click(`[...${asked}.querySelectorAll("button")].find(b => b.textContent === "Save mine as a copy")`);
+  assert.equal(await Promise.race([exited, sleep(15_000, "still running", { ref: false })]), 0);
+  const designs = await hub("list");
+  assert.equal(designs.length, 2);
+  assert.equal((await hub("load", id)).name, "Theirs");
+  const copy = await hub("load", designs.find(d => d.id !== id).id);
+  assert.ok(copy.layers.find(l => l.name === "Bird 1").x > bird.x, "the draft's move is in the copy");
 });
 
 // A video card (G27, R40): `studio video set` touches project.json's time and leaves its bytes, and
