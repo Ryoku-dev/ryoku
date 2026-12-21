@@ -27,6 +27,16 @@ Column {
     function changeNode(field, value, key) {
         root.edit("mesh", root.stops.map((stop, i) => root.node === i ? Object.assign({}, stop, { [field]: value }) : stop), key);
     }
+    function importCloud(path) {
+        const id = root.project.projectId;
+        root.project.flush(ok => {
+            if (ok)
+                Changes.run(["ryoku-hub", "studio", "cloud", id, path, "--patch"], (saved, out, err) => {
+                    root.cloudMessage = !saved ? root.project.backendReason(out, err)
+                        : root.project.applyPatch(id, out) ? "" : I18n.tr("The design changed while the points were read. Try again.");
+                }, { timeout: 10000 });
+        });
+    }
     function edit(field, value, key) {
         var patch = { scene: {} };
         if (!root.active && (field !== "preset" || value)) {
@@ -107,16 +117,7 @@ Column {
             inspectImages: true
             currentFolder: "file://" + Quickshell.env("HOME")
             title: I18n.tr("ASCII PLY · up to 4,096 points")
-            onAccepted: {
-                const id = root.project.projectId;
-                const path = files.localPath(files.selectedFile);
-                root.project.flush(ok => {
-                    if (ok)
-                        Changes.run(["ryoku-hub", "studio", "cloud", id, path], (saved, out, err) => {
-                            root.cloudMessage = saved ? "" : root.project.backendReason(out, err);
-                        }, { timeout: 10000 });
-                });
-            }
+            onAccepted: root.importCloud(files.localPath(files.selectedFile))
         }
         Note { visible: root.cloudMessage !== ""; text: root.cloudMessage; textFormat: Text.PlainText }
         Column {

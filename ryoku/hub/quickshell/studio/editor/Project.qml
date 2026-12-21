@@ -634,11 +634,43 @@ QtObject {
     function setCard(patch, coalesceKey) {
         if (!root.data || !patch)
             return;
+        root.commit(root.withFields(root.data, { card: root.mergedCard(patch) }), coalesceKey || "");
+    }
+
+    function mergedCard(patch) {
         var card = root.data.card || {};
         var next = Object.assign({}, card);
         for (var k in patch)
             next[k] = root.plainObject(patch[k]) && root.plainObject(card[k]) ? Object.assign({}, card[k], patch[k]) : patch[k];
-        root.commit(root.withFields(root.data, { card: next }), coalesceKey || "");
+        return next;
+    }
+
+    // depth and cloud run with --patch: they answer the layers to add after the
+    // one to hide, picture entries and card fields, and never write the project.
+    // One undo step here, saved against this window's base like any edit
+    function applyPatch(id, out) {
+        var res = null;
+        try {
+            res = JSON.parse(out);
+        } catch (e) {
+        }
+        if (id !== root.projectId || !root.data || !root.plainObject(res))
+            return false;
+        var fresh = Array.isArray(res.layers) ? res.layers : [];
+        var layers = root.data.layers.slice();
+        var at = res.hide ? layers.findIndex(l => l.id === res.hide) : layers.length - 1;
+        if (res.hide && at < 0 || layers.length + fresh.length > Studio.LIMITS.layers)
+            return false;
+        if (res.hide)
+            layers[at] = Object.assign({}, layers[at], { visible: false });
+        var work = root.withFields(root.data, {
+            card: root.mergedCard(root.plainObject(res.card) ? res.card : {}),
+            assets: Object.assign({}, root.data.assets, root.plainObject(res.assets) ? res.assets : {})
+        });
+        for (var i = 0; i < fresh.length; i++)
+            layers.splice(at + 1 + i, 0, root.makeLayer(fresh[i], root.withFields(work, { layers: layers })));
+        root.commit(root.withFields(work, { layers: layers }), "");
+        return true;
     }
 
     // a ready set of colours; effects wearing the old accent follow it

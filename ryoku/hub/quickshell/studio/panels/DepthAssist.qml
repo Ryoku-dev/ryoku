@@ -27,7 +27,7 @@ Column {
         var id = root.project.projectId;
         var args = ["ryoku-hub", "studio", "depth"];
         args = mode === "install" ? args.concat(["install"]) : args.concat([id, picture.id, mode],
-            root.marks.map(p => [p.x, p.y, p.keep ? 1 : 0].join(",")));
+            root.marks.map(p => [p.x, p.y, p.keep ? 1 : 0].join(",")), ["--patch"]);
         root.waiting = true;
         root.status = mode === "install" ? I18n.tr("Checking model files…") : I18n.tr("Separating layers on this device…");
         root.project.flush(ok => {
@@ -40,6 +40,10 @@ Column {
                 root.waiting = false;
                 if (!saved) {
                     root.status = root.project.backendReason(out, err);
+                    return;
+                }
+                if (mode !== "install" && !root.project.applyPatch(id, out)) {
+                    root.status = I18n.tr("The design changed while the layers were made. Try again.");
                     return;
                 }
                 root.status = mode === "install" ? I18n.tr("Local models ready.") : I18n.tr("New layers added. The original is hidden.");

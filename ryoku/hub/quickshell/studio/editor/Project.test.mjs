@@ -8,9 +8,14 @@ const baker = readFileSync(new URL("Baker.qml", import.meta.url), "utf8");
 const notice = readFileSync(new URL("../panels/CanvasNotice.qml", import.meta.url), "utf8");
 const renderBody = readFileSync(new URL("../RenderBody.qml", import.meta.url), "utf8");
 
-function methods(file, root, names, Changes = {}) {
+const depth = readFileSync(new URL("../panels/DepthAssist.qml", import.meta.url), "utf8");
+const scene = readFileSync(new URL("../panels/SceneControls.qml", import.meta.url), "utf8");
+const studio = vm.createContext({});
+vm.runInContext(readFileSync(new URL("Studio.js", import.meta.url), "utf8").replace(/^\.pragma library\s*/, ""), studio);
+
+function methods(file, root, names, Changes = {}, Studio = { LIMITS: { undo: 200 } }, scope = {}) {
     const context = vm.createContext({ root, Changes, Qt: { md5: s => "sum:" + s },
-        Studio: { LIMITS: { undo: 200 } }, I18n: { tr: s => s } });
+        Studio, I18n: { tr: s => s }, ...scope });
     for (const name of names) {
         const body = file.match(new RegExp("^    function " + name + "\\([^]*?^    }", "m"))[0];
         vm.runInContext(body, context);
@@ -147,4 +152,39 @@ test("a checked render draws only the revision Go checked", () => {
         vm.runInContext(open + "; open();", context);
         assert.deepEqual(said, [expected]);
     }
+});
+
+test("depth and cloud answers land as one undo step and never write the project", () => {
+    const p = project();
+    p.data = { name: "Mine", assets: { "0123456789abcdef.png": { width: 4, height: 4 } }, card: { palette: { ink: "#ffffff" }, scene: {}, sticker: { enabled: false, finish: "orbit" } },
+        layers: [{ id: "pic", name: "pic", kind: "image", src: "0123456789abcdef.png", plane: "art0", x: 0.5, y: 0.5, w: 0.4, h: 0.4, visible: true }] };
+    methods(source, p, ["applyPatch", "mergedCard", "makeLayer", "defaultSize", "defaultName", "commit", "withFields"], {}, studio);
+    const jobs = [];
+    const Changes = { run(args, done) { jobs.push({ args: Array.from(args), done }); } };
+    const panel = methods(depth, { project: p, marks: [], status: "" }, ["run"], Changes, undefined, { picture: { id: "pic" } });
+    panel.run("cutout");
+    assert.deepEqual(jobs[0].args, ["ryoku-hub", "studio", "depth", p.projectId, "pic", "cutout", "--patch"]);
+    const subject = { id: "l0a1b", name: "Subject", kind: "image", src: "fedcba9876543210.png", plane: "art0", x: 0.5, y: 0.5, w: 0.4, h: 0.4, visible: true };
+    jobs[0].done(true, JSON.stringify({ layers: [subject], hide: "pic", assets: { "fedcba9876543210.png": { width: 4, height: 4 } } }));
+    assert.deepEqual(p.data.layers.map(l => [l.name, l.visible, l.src]), [["pic", false, "0123456789abcdef.png"], ["Subject", true, "fedcba9876543210.png"]]);
+    assert.ok(p.data.assets["fedcba9876543210.png"] && p.data.assets["0123456789abcdef.png"]);
+    assert.equal(p.undoStack.length, 1);
+    assert.equal(p.dirty, true);
+    assert.equal(panel.status, "New layers added. The original is hidden.");
+    p.save();
+    p.finish(true, '{"md5":"saved"}');
+    p.data = p.withFields(p.data, { layers: [] });
+    panel.run("cutout");
+    jobs[1].done(true, JSON.stringify({ layers: [subject], hide: "pic", assets: {} }));
+    assert.equal(p.data.layers.length, 0);
+    assert.match(panel.status, /changed/);
+
+    const controls = methods(scene, { project: p, cloudMessage: "" }, ["importCloud"], Changes);
+    controls.importCloud("/points.ply");
+    assert.deepEqual(jobs[2].args, ["ryoku-hub", "studio", "cloud", p.projectId, "/points.ply", "--patch"]);
+    jobs[2].done(true, JSON.stringify({ points: 1, card: { scene: { preset: "cloud", cloud: "AAAA" }, sticker: { enabled: true, back: true } }, layers: [], hide: "", assets: {} }));
+    assert.equal(p.data.card.scene.preset, "cloud");
+    assert.deepEqual([p.data.card.sticker.enabled, p.data.card.sticker.back, p.data.card.sticker.finish], [true, true, "orbit"]);
+    assert.equal(p.undoStack.length, 2);
+    assert.equal(controls.cloudMessage, "");
 });
