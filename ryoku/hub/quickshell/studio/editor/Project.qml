@@ -34,7 +34,7 @@ QtObject {
             return;
         const request = ++root.videoRequest;
         root.videoLoading = true;
-        Changes.run(["ryoku-hub", "studio", "video", "get", id], (ok, out) => {
+        Changes.run(["ryoku-hub", "studio", "video", "get", id], (ok, out, err) => {
             if (id !== root.projectId || request !== root.videoRequest) {
                 if (done)
                     done(false);
@@ -42,10 +42,19 @@ QtObject {
             }
             let data = null;
             try { data = ok && JSON.parse(out); } catch (_) {}
+            const gone = !ok && root.backendReason(out, err) === "this project no longer exists";
+            // A video deleted with its design still blocks sharing; a design without one was only deleted.
+            root.videoFailed = !data && (!gone || root.videoFailed || !!root.video);
             root.video = data?.revision ? data : null;
-            root.videoFailed = !data;
             root.videoLoading = false;
-            if (!data)
+            if (gone) {
+                // as a save that finds the folder gone: the draft can only become a new design
+                root.autosave.stop();
+                root.conflict = true;
+                root.deleted = true;
+                root.dirty = true;
+                root.error = root.explain("", out, err);
+            } else if (!data)
                 root.error = I18n.tr("The saved video could not be verified. Choose a replacement before sharing.");
             if (done)
                 done(!!data);

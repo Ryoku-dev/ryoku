@@ -311,6 +311,29 @@ test("a draft saved as a copy reads the copy's own video", () => {
     assert.equal(p.video, null);
 });
 
+test("a watcher's video check that finds the design deleted offers the draft as a new design", () => {
+    const changed = source.match(/onFileChanged: (\{[^]*?\n        \})/)[1];
+    for (const [video, said] of [[null, "this project no longer exists"], [{ revision: "saved" }, "this project no longer exists"],
+        [null, "video changed, reopen the video picker"]]) {
+        const p = project();
+        methods(source, p, ["refreshVideo"]);
+        p.video = video;
+        p.videoFailed = false;
+        if (video)
+            p.touched(false);
+        vm.runInNewContext(changed, { root: p, reload() {} });
+        assert.deepEqual(p.loadArgs, ["ryoku-hub", "studio", "video", "get", p.projectId]);
+        p.loaded(false, JSON.stringify({ error: said }));
+        const gone = said === "this project no longer exists";
+        assert.match(p.error, gone ? /deleted elsewhere/ : /video could not be verified/);
+        assert.deepEqual([!!p.deleted, p.conflict, p.video, p.videoLoading], [gone, gone, null, false]);
+        if (gone)
+            assert.deepEqual([p.dirty, p.autosave.running], [true, false]);
+        // only a design that had a video keeps sharing blocked once it is gone
+        assert.equal(p.videoFailed, !gone || !!video);
+    }
+});
+
 test("a deleted project offers its draft as a new design", () => {
     const p = project();
     const results = [];
