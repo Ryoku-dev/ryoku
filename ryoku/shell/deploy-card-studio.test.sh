@@ -12,9 +12,12 @@ project="$HOME/.local/share/ryoku/card-studio/projects/0123456789ab/project.json
 app="$repo_root/apps/card-studio"
 target="$HOME/.local/lib/ryoku-card-studio"
 lithic="$repo_root/docs/lithic/library/go"
-mkdir -p "$work/tools" "$bindir" "$state_dir" "$(dirname "$project")" "$app/licenses" "$lithic"
+# any Hub file the app imports through @hub/
+hubjs="$repo_root/ryoku/hub/quickshell/lib/shared.js"
+mkdir -p "$work/tools" "$bindir" "$state_dir" "$(dirname "$project")" "$app/licenses" "$lithic" "$(dirname "$hubjs")"
 printf 'keep me\n' >"$project"
 echo v1 >"$lithic/main.go"
+echo v1 >"$hubjs"
 cp -a "$here"/../../apps/card-studio/{bin,release,.gitignore} "$app/"
 echo '{}' >"$app/package.json"
 echo 'notice' >"$app/licenses/NOTICE"
@@ -55,15 +58,17 @@ piece() { :; }
 # shellcheck disable=SC2329
 piece_end() { :; }
 
-# The deploy key: one tree holding the app and the Lithic exporter it builds
+# The deploy key: one tree holding the app, the Hub QML it imports and
+# the Lithic exporter it builds
 key() {
-  printf '040000 tree %s\tapp\n040000 tree %s\tlithic\n' \
-    "$(git rev-parse HEAD:apps/card-studio)" "$(git rev-parse HEAD:docs/lithic/library/go)" | git mktree
+  printf '040000 tree %s\tapp\n040000 tree %s\thub\n040000 tree %s\tlithic\n' \
+    "$(git rev-parse HEAD:apps/card-studio)" "$(git rev-parse HEAD:ryoku/hub/quickshell)" \
+    "$(git rev-parse HEAD:docs/lithic/library/go)" | git mktree
 }
 
 cd "$repo_root"
 git init -q -b cs/wp1
-git add apps docs
+git add apps docs ryoku
 git -c user.name=Test -c user.email=test@example.invalid commit -qm 'First tree'
 mv "$app/package.json" "$work/package.json"
 deploy_card_studio 2>"$work/log"
@@ -147,14 +152,21 @@ git -c user.name=Test -c user.email=test@example.invalid commit -qam 'Lithic onl
 builds=$(wc -l <"$HOME/npm.log")
 deploy_card_studio
 [[ $(readlink "$target/current") == "$(key)" && $(wc -l <"$HOME/npm.log") == $((builds + 2)) ]]
+# The bundle holds the Hub JavaScript it imports, so a Hub-only commit rebuilds it
+echo v2 >"$hubjs"
+git -c user.name=Test -c user.email=test@example.invalid commit -qam 'Hub only'
+builds=$(wc -l <"$HOME/npm.log")
+deploy_card_studio
+[[ $(readlink "$target/current") == "$(key)" && $(wc -l <"$HOME/npm.log") == $((builds + 2)) ]]
 # Exercise the workflow's change filter on commits that touch only
 # deployment. A checkout without the app must still skip its npm job.
 workflow="$here/../../.github/workflows/apps.yml"
 sed -n '/^          set -euo pipefail$/,/^          done$/p' "$workflow" | sed -n '1,/^          done$/p' >"$work/changes.sh"
 mkdir -p ryoku/shell
-for path in ryoku/shell/deploy.sh ryoku/shell/deploy-card-studio.test.sh docs/lithic/library/go/main.go; do
+for path in ryoku/shell/deploy.sh ryoku/shell/deploy-card-studio.test.sh docs/lithic/library/go/main.go ryoku/hub/quickshell/lib/shared.js; do
   trigger=$path
   [[ $path != docs/* ]] || trigger='docs/lithic/library/go/**'
+  [[ $path != ryoku/hub/* ]] || trigger='ryoku/hub/quickshell/**'
   [[ $(grep -Fc "      - '$trigger'" "$workflow") == 2 ]]
   echo change >>"$path"
   git add "$path"

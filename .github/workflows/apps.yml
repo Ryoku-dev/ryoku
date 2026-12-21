@@ -11,25 +11,19 @@ on:
     paths:
       - 'apps/**'
       - 'docs/lithic/library/go/**'
+      - 'ryoku/hub/quickshell/**'
       - 'ryoku/shell/deploy.sh'
       - 'ryoku/shell/deploy-card-studio.test.sh'
       - '.github/workflows/apps.yml'
-      - 'ryoku/hub/quickshell/studio/**'
-      - 'ryoku/hub/quickshell/components/about/**'
-      - 'ryoku/hub/quickshell/registry/rarity.js'
-      - 'ryoku/hub/quickshell/shaders/**'
   push:
     branches: [main, unstable-dev]
     paths:
       - 'apps/**'
       - 'docs/lithic/library/go/**'
+      - 'ryoku/hub/quickshell/**'
       - 'ryoku/shell/deploy.sh'
       - 'ryoku/shell/deploy-card-studio.test.sh'
       - '.github/workflows/apps.yml'
-      - 'ryoku/hub/quickshell/studio/**'
-      - 'ryoku/hub/quickshell/components/about/**'
-      - 'ryoku/hub/quickshell/registry/rarity.js'
-      - 'ryoku/hub/quickshell/shaders/**'
   workflow_dispatch:
 
 permissions:
@@ -72,15 +66,13 @@ jobs:
           if [[ -z $base || $base =~ ^0+$ ]] || ! git cat-file -e "$base^{commit}" 2>/dev/null; then
             base=""
           fi
-          # Card Studio's build imports the Hub's studio JS, scenes and shaders from this tree
-          hub=(ryoku/hub/quickshell/studio ryoku/hub/quickshell/components/about
-            ryoku/hub/quickshell/registry/rarity.js ryoku/hub/quickshell/shaders)
           for app in card-studio oni-helper ryomanager ryoni ryoport ryotunes; do
             run=false
             paths=("apps/$app" .github/workflows/apps.yml)
             if [[ $app == card-studio ]]; then
-              # The build and the font test read the Lithic Go library too
-              paths+=("${hub[@]}" docs/lithic/library/go ryoku/shell/deploy.sh ryoku/shell/deploy-card-studio.test.sh)
+              # The build imports Hub JavaScript from any path under @hub/, and
+              # the build and the font test read the Lithic Go library too
+              paths+=(ryoku/hub/quickshell docs/lithic/library/go ryoku/shell/deploy.sh ryoku/shell/deploy-card-studio.test.sh)
             fi
             if [[ ! -d apps/$app || ( $app == card-studio && ! -f apps/$app/package.json ) ]]; then
               echo "apps/$app is not imported yet."
