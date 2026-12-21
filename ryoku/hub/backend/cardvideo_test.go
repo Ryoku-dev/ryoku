@@ -26,8 +26,14 @@ func TestSignedVideoThumbnail(t *testing.T) {
 	id, dir := studioTestCreate(t, "cinema")
 	source := movieFixture(t, "private-take.mp4", "testsrc2=s=240x128:r=30", "-f", "lavfi", "-i", "sine=frequency=520", "-c:v", "libx264", "-c:a", "aac", "-t", "2")
 	draft := videoTestCall(t, "inspect", id, source)
-	if !draft.Audio || draft.DurationMS != 2000 || videoTestCall(t, "get", id) != nil {
-		t.Fatal("preview leaked into design")
+	if !draft.Audio {
+		t.Fatal("inspected preview is missing its audio track")
+	}
+	if draft.DurationMS != 2000 {
+		t.Fatalf("preview duration = %d ms, want 2000 ms", draft.DurationMS)
+	}
+	if videoTestCall(t, "get", id) != nil {
+		t.Fatal("get found a saved video after inspect, before set")
 	}
 	if _, err := runStudioVideo([]string{"set", id, "2000", draft.Revision}); err == nil {
 		t.Fatal("accepted frame after end")

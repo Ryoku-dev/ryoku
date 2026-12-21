@@ -250,7 +250,41 @@ jobs:
       - name: Install card media test dependencies
         run: |
           sudo apt-get update
-          sudo apt-get install -y bubblewrap webp ffmpeg
+          sudo apt-get install -y bubblewrap webp build-essential pkg-config nasm zlib1g-dev \
+            libx264-dev libvpx-dev libopus-dev libmp3lame-dev libvorbis-dev libdav1d-dev libwebp-dev
+
+      # FFmpeg 8.0.1 keeps padding from the last AAC frame when decoding
+      # MP4. Card Studio's two-second round trip must stay exactly 2000 ms.
+      - name: Build pinned FFmpeg for Card Studio
+        shell: bash
+        run: |
+          version=9.1
+          archive="ffmpeg-$version.tar.xz"
+          build_dir=$(mktemp -d "$RUNNER_TEMP/hub-ffmpeg.XXXXXX")
+          cd "$build_dir"
+          curl -fsSL --retry 3 --proto '=https' --proto-redir '=https' \
+            -o "$archive" "https://ffmpeg.org/releases/$archive"
+          printf '%s  %s\n' '1a4d394ae63d190a526cd052eb4415c156b5c5e2df37efab41a7de0b8fde2433' "$archive" \
+            | sha256sum --check --strict
+          tar -xf "$archive"
+          cd "ffmpeg-$version"
+          ./configure --disable-autodetect --disable-doc --disable-debug --disable-ffplay \
+            --enable-gpl --enable-zlib --enable-libx264 --enable-libvpx --enable-libopus \
+            --enable-libmp3lame --enable-libvorbis --enable-libdav1d --enable-libwebp
+          make -j"$(nproc)" ffmpeg ffprobe
+
+          # TestMain only takes system utilities from /usr/bin and /bin.
+          sudo install -m 0755 ffmpeg ffprobe /usr/bin/
+          for tool in ffmpeg ffprobe; do
+            version_info=$("/usr/bin/$tool" -version)
+            version_line=${version_info%%$'\n'*}
+            printf '%s\n' "$version_line"
+            case "$version_line" in
+              "$tool version $version "*|"$tool version n$version "*) ;;
+              *) echo "expected $tool $version in /usr/bin" >&2; exit 1 ;;
+            esac
+          done
+          test -x /usr/bin/bwrap
 
       - name: Build, vet, and test
         shell: bash
@@ -258,4 +292,4 @@ jobs:
         run: |
           go build ./...
           go vet ./...
-          go test ./...
+          go test -count=1 ./...
