@@ -1,4 +1,5 @@
 // The two checks that decide whether this Electron app may run as the Studio, as pure functions.
+import { tr } from "./i18n.mts";
 
 // R5: WebGL2 is there when the GPU feature list does not switch WebGL off and the window made a
 // real WebGL2 context. Electron 43 reports WebGL2 under "webgl" (its docs still name "webgl2").
@@ -14,5 +15,5 @@ export const NEEDED = ["save-base", "save-copy", "import-file-only", "render-bas
 export function access(schema: unknown): { capabilities: string[]; readOnly: string | null } {
   const listed = (schema as { capabilities?: unknown } | null)?.capabilities;
   const capabilities = Array.isArray(listed) ? listed.filter((name): name is string => typeof name === "string") : [];
-  return { capabilities, readOnly: NEEDED.every(name => capabilities.includes(name)) ? null : "Update Ryoku to edit designs here." };
+  return { capabilities, readOnly: NEEDED.every(name => capabilities.includes(name)) ? null : tr("Update Ryoku to edit designs here.") };
 }

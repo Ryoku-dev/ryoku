@@ -1,28 +1,42 @@
-// Every word a person reads goes through tr("English"): the English is the key of Ryoku's one
-// catalogue (docs/i18n.md), %1..%9 take the arguments. WP12 loads the catalogue and follows the
-// language live; until then every word is the English key.
+// Every word a person reads goes through tr: the English is the key of Ryoku's one catalogue
+// (docs/i18n.md) and %1..%9 take the arguments. Main looks the words up as I18n.qml does
+// (electron/i18n.mts) and answers them on studio:words, then sends them there after every
+// language change, so the window follows the desktop's language with no restart.
 import { useSyncExternalStore } from "react";
+import { call, listen } from "./bridge.ts";
+
+export interface Words { lang: string; dir: "ltr" | "rtl"; words: Record<string, string> }
 
 let words: Record<string, string> = {};
-let dir: "ltr" | "rtl" = "ltr";
+let dir: Words["dir"] = "ltr";
 let version = 0;
 const listeners = new Set<() => void>();
 
+/** The current language's text for an English key, or the key itself when it is missing. */
 export function tr(key: string, ...args: unknown[]): string {
-  const text = words[key] || key;
+  const text = Object.hasOwn(words, key) ? words[key] : key;
   return text.replace(/%([1-9])/g, (all, n) => (Number(n) <= args.length ? String(args[Number(n) - 1]) : all));
 }
 
 /** The text direction of the current language, for the root's dir attribute. */
 export const wordsDir = () => dir;
 
-/** Replace the catalogue (main's studio:words); every component using useWords redraws. */
-export function setWords(next: { words: Record<string, string>; dir: "ltr" | "rtl" }): void {
-  [words, dir, version] = [next.words, next.dir, version + 1];
-  for (const listener of listeners) listener();
-}
-
 /** Redraw on a language change; call it once near the root. */
 export function useWords(): number {
   return useSyncExternalStore(listener => (listeners.add(listener), () => listeners.delete(listener)), () => version);
+}
+
+// The page's own lang and dir follow too, so popups outside the shell's root mirror as well.
+function setWords(next: Words): void {
+  [words, dir, version] = [next.words, next.dir, version + 1];
+  document.documentElement.lang = next.lang.replace("_", "-");
+  document.documentElement.dir = next.dir;
+  for (const listener of listeners) listener();
+}
+
+// Listen first, then ask, so no change can fall between the answer and the listening. Node's
+// tests have no window: their words stay the English keys.
+if (typeof window !== "undefined" && window.studio) {
+  listen<Words>("studio:words", setWords);
+  call<Words>("studio:words").then(setWords, () => undefined);
 }

@@ -1,0 +1,160 @@
+// Card Studio's words, found and looked up as ryoku/ui/Singletons/I18n.qml does it, so the app
+// speaks the desktop's language (docs/i18n.md). Main answers them on studio:words and sends them
+// there again whenever the language or a catalogue changes on disk, so the window follows a
+// language change with no restart. Pure Node: the tests import it as it is.
+import { readFileSync, statSync, watch, type FSWatcher } from "node:fs";
+import { join } from "node:path";
+import { xdg } from "./paths.mts";
+
+export interface Words { lang: string; dir: "ltr" | "rtl"; words: Record<string, string> }
+interface Language { code: string; name?: string; native?: string; dir?: string }
+
+let current: Words = { lang: "en", dir: "ltr", words: {} };
+
+/** Main's own words: the English key when the word is missing, %1..%9 for the arguments. */
+export function tr(key: string, ...args: unknown[]): string {
+  const text = Object.hasOwn(current.words, key) ? current.words[key] : key;
+  return text.replace(/%([1-9])/g, (all, n) => (Number(n) <= args.length ? String(args[Number(n) - 1]) : all));
+}
+
+// shell.json holds a code, an English or a native name from langs.json, or a regional spelling
+// ("es-ES", "zh-CN"): exact, then hyphens as underscores, then the base language. "" means auto.
+// I18n.qml reads "Auto" as a language with no catalogue (English); here it is auto, as in Go.
+export function fold(value: string, langs: Language[]): string {
+  if (!value || value.toLowerCase() === "auto") return "";
+  const names = new Map(langs.flatMap(lang => [lang.code, lang.name, lang.native].map(name => [name, lang.code] as const)));
+  return names.get(value) ?? names.get(value.replaceAll("-", "_")) ?? names.get(value.split(/[-_]/)[0]) ?? "";
+}
+
+// I18n.qml's catalogDirs: the first of these that holds langs.json is the catalogue
+const folders = () => [process.env.RYOKU_I18N_DIR, join(xdg.data(), "ryoku", "i18n"), "/usr/share/ryoku/i18n"]
+  .filter((dir): dir is string => !!dir);
+
+// null when langs.json cannot be read, so the next folder is tried; [] when it is not a table
+function languages(dir: string): Language[] | null {
+  let text: string;
+  try { text = readFileSync(join(dir, "langs.json"), "utf8"); } catch { return null; }
+  try {
+    const list = (JSON.parse(text) as { languages?: unknown } | null)?.languages;
+    return Array.isArray(list) ? list.filter((lang): lang is Language => typeof lang?.code === "string") : [];
+  } catch {
+    return [];
+  }
+}
+
+function setting(): string {
+  try {
+    const value = (JSON.parse(readFileSync(join(xdg.config(), "ryoku", "shell.json"), "utf8")) as { language?: unknown } | null)?.language;
+    return typeof value === "string" ? value : "";
+  } catch {
+    return "";
+  }
+}
+
+// Qt.locale() on Linux: LC_ALL, then LC_MESSAGES, then LANG, without ".UTF-8" or "@euro"
+const systemLocale = () => (process.env.LC_ALL || process.env.LC_MESSAGES || process.env.LANG || "").split(/[.@]/)[0];
+
+// A language's catalogue is over 1 MB, so a file is parsed again only when it changed. A missing
+// or broken file is no words, the same NONE each time, so "nothing changed" is a plain compare.
+const NONE: Record<string, string> = Object.freeze({}) as Record<string, string>;
+const parsed = new Map<string, { stamp: string; words: Record<string, string> }>();
+function catalogue(path: string): Record<string, string> {
+  let stamp: string;
+  try {
+    const info = statSync(path);
+    stamp = `${info.ino}:${info.size}:${info.mtimeMs}`;
+  } catch {
+    return NONE;
+  }
+  const known = parsed.get(path);
+  if (known?.stamp === stamp) return known.words;
+  let words = NONE;
+  try {
+    const map: unknown = JSON.parse(readFileSync(path, "utf8"));
+    if (map && typeof map === "object" && !Array.isArray(map)) {
+      words = Object.fromEntries(Object.entries(map).filter(([, text]) => typeof text === "string" && text !== ""));
+    }
+  } catch { /* unreadable or not JSON: no words */ }
+  parsed.set(path, { stamp, words });
+  return words;
+}
+
+interface Found { lang: string; dir: "ltr" | "rtl"; shipped: Record<string, string>; generated: Record<string, string> }
+let last: Found | null = null;
+
+// the words in force, as I18n.qml's lang, rtl and tr() resolve them; true when they changed
+function refresh(): boolean {
+  let root: string | null = null;
+  let langs: Language[] = [];
+  for (const dir of folders()) {
+    const table = languages(dir);
+    if (!table) continue;
+    [root, langs] = [dir, table];
+    break;
+  }
+  const lang = fold(setting(), langs) || fold(systemLocale(), langs) || "en";
+  const next: Found = {
+    lang,
+    dir: langs.some(row => row.code === lang && row.dir === "rtl") ? "rtl" : "ltr",
+    // English keys are the English words, so en.json is never read (nor is it by I18n.qml)
+    shipped: root && lang !== "en" ? catalogue(join(root, `${lang}.json`)) : NONE,
+    // a language made on this machine (ryoku-i18n llm) or a person's fixes win over Ryoku's
+    generated: catalogue(join(xdg.config(), "ryoku", "i18n", `${lang}.json`)),
+  };
+  const before = last;
+  if (before && (["lang", "dir", "shipped", "generated"] as const).every(key => next[key] === before[key])) return false;
+  last = next;
+  current = { lang, dir: next.dir, words: { ...next.shipped, ...next.generated } };
+  return true;
+}
+
+// The shell writes many files beside shell.json; only it and the generated folder appearing
+// matter there. Files are renamed over, so folders are watched, and each look watches them
+// again, so a folder made, removed or made again after the start is followed too.
+const places = (): [string, (name: string | null) => boolean][] => [
+  [join(xdg.config(), "ryoku"), name => !name || name === "shell.json" || name === "i18n"],
+  ...[join(xdg.config(), "ryoku", "i18n"), ...folders()].map(dir => [dir, () => true] as [string, () => boolean]),
+];
+
+/** Reads the words in force, then calls `changed` with the new ones after every change. */
+export function followWords(changed: (words: Words) => void): () => void {
+  let watchers: FSWatcher[] = [];
+  let timer: NodeJS.Timeout | undefined;
+  const soon = () => {
+    clearTimeout(timer);
+    timer = setTimeout(look, 150);
+  };
+  function arm(): void {
+    for (const watcher of watchers) watcher.close();
+    watchers = places().flatMap(([dir, matters]) => {
+      try {
+        const watcher = watch(dir, (_event, name) => { if (matters(name)) soon(); });
+        watcher.on("error", soon);
+        return [watcher];
+      } catch {
+        return []; // not there (yet)
+      }
+    });
+  }
+  // watch before reading, so a change that lands during the read brings another look
+  function look(): void {
+    arm();
+    if (refresh()) changed(current);
+  }
+  arm();
+  refresh();
+  return () => {
+    clearTimeout(timer);
+    for (const watcher of watchers) watcher.close();
+  };
+}
+
+// ipc/context.mts's Context fits this. Its type is not imported: test/sandbox.test.ts reads
+// imports as text, and that one leads to the ryoku-hub runner.
+interface Channels { handle(channel: string, answer: () => Words): void; send(channel: string, words: Words): void }
+
+/** studio:words answers {lang, dir, words}; main sends the same on studio:words after a change. */
+export function registerWords(ctx: Channels): () => void {
+  ctx.handle("studio:words", () => current);
+  return followWords(words => ctx.send("studio:words", words));
+}
