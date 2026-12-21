@@ -211,7 +211,8 @@ works is in `docs/hub.md`.
 
 `ryoku/shell/deploy.sh` builds `ryoku-hub` onto `PATH` and copies the quickshell
 config to `~/.config/quickshell/hub`. With Node and npm available, the dev
-deploy keeps each build in `~/.local/lib/ryoku-card-studio/<tree hash>/`.
+deploy keeps each build in `~/.local/lib/ryoku-card-studio/<tree hash>/`,
+one hash of the app and the Lithic Go library it builds from.
 The launcher in `~/.local/bin` follows `current`, which switches only after
 staging succeeds. A failed build keeps the working version. Deploying the
 tree marked `previous` again rolls back without rebuilding.

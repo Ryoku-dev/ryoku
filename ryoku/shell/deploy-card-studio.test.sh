@@ -10,8 +10,10 @@ state_dir="$HOME/.local/state/ryoku"
 project="$HOME/.local/share/ryoku/card-studio/projects/0123456789ab/project.json"
 app="$repo_root/apps/card-studio"
 target="$HOME/.local/lib/ryoku-card-studio"
-mkdir -p "$work/tools" "$bindir" "$state_dir" "$(dirname "$project")" "$app/licenses"
+lithic="$repo_root/docs/lithic/library/go"
+mkdir -p "$work/tools" "$bindir" "$state_dir" "$(dirname "$project")" "$app/licenses" "$lithic"
 printf 'keep me\n' >"$project"
+echo v1 >"$lithic/main.go"
 cp -a "$here"/../../apps/card-studio/{bin,release,.gitignore} "$app/"
 echo '{}' >"$app/package.json"
 echo 'notice' >"$app/licenses/NOTICE"
@@ -48,9 +50,15 @@ piece() { :; }
 # shellcheck disable=SC2329
 piece_end() { :; }
 
+# The deploy key: one tree holding the app and the Lithic exporter it builds
+key() {
+  printf '040000 tree %s\tapp\n040000 tree %s\tlithic\n' \
+    "$(git rev-parse HEAD:apps/card-studio)" "$(git rev-parse HEAD:docs/lithic/library/go)" | git mktree
+}
+
 cd "$repo_root"
 git init -q -b cs/wp1
-git add apps
+git add apps docs
 git -c user.name=Test -c user.email=test@example.invalid commit -qm 'First tree'
 mv "$app/package.json" "$work/package.json"
 deploy_card_studio 2>"$work/log"
@@ -62,10 +70,10 @@ grep -qi warning "$work/log"
 [[ ! -e $bindir/ryoku-card-studio ]]
 rm "$HOME/fail" "$HOME/npm.log"
 deploy_card_studio
-first=$(git rev-parse HEAD:apps/card-studio)
+first=$(key)
 [[ $(readlink "$target/current") == "$first" ]]
 [[ $("$bindir/ryoku-card-studio" --section design) == "$target/$first --section design" ]]
-[[ $(cat "$state_dir/card-studio.tree") == "$(git rev-parse HEAD:apps/card-studio)" ]]
+[[ $(cat "$state_dir/card-studio.tree") == "$first" ]]
 [[ $(cat "$HOME/npm.log") == $'ci --prefer-offline\nrun build' ]]
 [[ $(cat "$project") == "keep me" ]]
 git -c user.name=Test -c user.email=test@example.invalid commit --allow-empty -qm 'Unchanged app'
@@ -82,7 +90,7 @@ deploy_card_studio
 [[ -z $(git status --porcelain) ]]
 echo '{"version":"2"}' >"$app/package.json"
 git -c user.name=Test -c user.email=test@example.invalid commit -qam 'New app'
-second=$(git rev-parse HEAD:apps/card-studio)
+second=$(key)
 for failure in fail-ci fail fail-stage; do
   touch "$HOME/$failure"
   deploy_card_studio 2>"$work/log"
@@ -102,14 +110,23 @@ touch "$HOME/fail-ci"
 deploy_card_studio
 [[ $(readlink "$target/previous") == "$second" && $(cat "$project") == "keep me" ]]
 [[ $("$bindir/ryoku-card-studio") == "$target/$first" ]]
+rm "$HOME/fail-ci"
+# The bundle ships the Lithic exporter, so a Lithic-only commit rebuilds it
+echo v2 >"$lithic/main.go"
+git -c user.name=Test -c user.email=test@example.invalid commit -qam 'Lithic only'
+builds=$(wc -l <"$HOME/npm.log")
+deploy_card_studio
+[[ $(readlink "$target/current") == "$(key)" && $(wc -l <"$HOME/npm.log") == $((builds + 2)) ]]
 # Exercise the workflow's change filter on commits that touch only
 # deployment. A checkout without the app must still skip its npm job.
 workflow="$here/../../.github/workflows/apps.yml"
 sed -n '/^          set -euo pipefail$/,/^          done$/p' "$workflow" | sed -n '1,/^          done$/p' >"$work/changes.sh"
 mkdir -p ryoku/shell
-for path in ryoku/shell/deploy.sh ryoku/shell/deploy-card-studio.test.sh; do
-  [[ $(grep -Fc "      - '$path'" "$workflow") == 2 ]]
-  touch "$path"
+for path in ryoku/shell/deploy.sh ryoku/shell/deploy-card-studio.test.sh docs/lithic/library/go/main.go; do
+  trigger=$path
+  [[ $path != docs/* ]] || trigger='docs/lithic/library/go/**'
+  [[ $(grep -Fc "      - '$trigger'" "$workflow") == 2 ]]
+  echo change >>"$path"
   git add "$path"
   git -c user.name=Test -c user.email=test@example.invalid commit -qm 'Deploy only'
   PR_BASE=HEAD^ GITHUB_OUTPUT="$work/result" bash "$work/changes.sh" >/dev/null
