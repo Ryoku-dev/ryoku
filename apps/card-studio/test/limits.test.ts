@@ -1,6 +1,7 @@
 // The app's copy of `ryoku-hub studio schema`, against the ryoku-hub this worktree builds.
 import assert from "node:assert/strict";
 import { test } from "node:test";
+import { access } from "../electron/gates.mts";
 import { sandbox } from "../scripts/sandbox.mjs";
 import { checkSchema, SCHEMA } from "../src/shared/limits.ts";
 
@@ -20,5 +21,8 @@ test("this worktree's ryoku-hub agrees", { timeout: 300_000 }, async t => {
   t.after(() => box.close());
   const { code, stdout, stderr } = await box.run("ryoku-hub", ["studio", "schema"]);
   assert.equal(code, 0, stderr);
-  assert.deepEqual(checkSchema(JSON.parse(stdout)), []);
+  const schema = JSON.parse(stdout);
+  // checkSchema skips what the app does not pin, such as capabilities; R23 reads those
+  assert.deepEqual(checkSchema(schema), []);
+  assert.equal(access(schema).readOnly, null, JSON.stringify(schema.capabilities));
 });
