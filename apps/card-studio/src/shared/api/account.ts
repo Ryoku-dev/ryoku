@@ -47,9 +47,33 @@ export interface Submission {
   expiresAt?: number;
 }
 
+/** `studio check`: what the card service would refuse, before anything is drawn. */
+export interface CheckReport {
+  canSubmit: boolean;
+  problems: { problem: string; fix: string }[];
+  notes: string[];
+  pixels: number;
+  pixelLimit: number;
+  frames: Record<string, number>;
+  heaviest?: string;
+}
+
+/** `studio pack`: the baked pack, its stored size against the limit and each plane's share. */
+export interface PackOutcome {
+  ok: boolean;
+  pack?: string;
+  stored?: number;
+  limit?: number;
+  planes?: Record<string, { bytes: number; frames: number }>;
+  heaviest?: string;
+  error?: string;
+}
+
 export type JobAction = "status" | "upload" | "cancel" | "select" | "clear" | "local";
 
 export const status = () => call<AccountStatus>("studio:account:status");
+export const check = (id: string) => call<CheckReport>("studio:account:check", { id });
+export const pack = (id: string) => call<PackOutcome>("studio:account:pack", { id });
 export const open = () => call<void>("studio:account:open");
 export const prepare = (kind: Draft["kind"], path: string) => call<Draft>("studio:account:prepare", { kind, path });
 export const submit = (draft: Draft) =>

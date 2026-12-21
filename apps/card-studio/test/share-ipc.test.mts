@@ -38,6 +38,8 @@ case "$1 $2" in
   "design wear") echo '{"worn":{"name":"X"}}' ;;
   "design unwear") echo '{}' ;;
   "design check") echo '{"ok":true,"files":[],"bytes":3}' ;;
+  "studio check") [ "$FAKE_CHECK" = bad ] && { echo '{"canSubmit":false,"problems":[{"problem":"low contrast","fix":"darken ink"}]}'; exit 0; }; echo '{"canSubmit":true,"problems":[],"notes":[],"pixels":10,"pixelLimit":100,"frames":{}}' ;;
+  "studio pack") echo '{"ok":false,"error":"busy"}'; exit 0 ;;
   "account status") echo '{"state":"signed_in"}' ;;
   "account submission") echo '{"id":"x"}' ;;
   *) echo '{}' ;;
@@ -53,7 +55,7 @@ esac
 after(() => rm(dir, { recursive: true, force: true }));
 beforeEach(async () => {
   await writeFile(log, "");
-  for (const name of ["FAKE_WORN", "FAKE_FREE", "FAKE_VIDEO", "FAKE_COPY"]) delete process.env[name];
+  for (const name of ["FAKE_WORN", "FAKE_FREE", "FAKE_VIDEO", "FAKE_COPY", "FAKE_CHECK"]) delete process.env[name];
 });
 
 type Handler = (payload: unknown, event?: unknown) => unknown;
@@ -187,4 +189,18 @@ test("account: only a prepared draft's own words go to Go, and a job needs its u
   assert.equal((await calls()).at(-1), "account submission clear");
   await fails(call("studio:account:job", { action: "upload", id: "../x" }), "input");
   await fails(call("studio:account:job", { action: "submit" }), "input");
+});
+
+test("Submit checks and packs through Go, and a check that finds fault is an answer", async () => {
+  const call = area(account.register);
+  assert.equal(((await call("studio:account:check", { id: ID })) as { canSubmit: boolean }).canSubmit, true);
+  process.env.FAKE_CHECK = "bad";
+  const report = await call("studio:account:check", { id: ID }) as { canSubmit: boolean; problems: { fix: string }[] };
+  assert.equal(report.problems[0].fix, "darken ink");
+  const pack = await call("studio:account:pack", { id: ID }) as { ok: boolean };
+  assert.equal(pack.ok, false);
+  const lines = await calls();
+  assert.ok(lines.includes(`studio check ${ID}`) && lines.includes(`studio pack ${ID}`));
+  assert.ok(!lines.some(line => line.startsWith("studio submit")));
+  await fails(call("studio:account:pack", { id: "../x" }), "input");
 });

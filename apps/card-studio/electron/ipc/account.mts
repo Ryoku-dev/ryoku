@@ -2,7 +2,7 @@
 // app signs nothing and uploads nothing, and Go signs the exact bytes it showed with the nonce
 // of the draft the person saw. Signing in and linking live on the Ryoku Account page.
 import { execFile } from "node:child_process";
-import { HubError, run } from "../hub.mts";
+import { HubError, run, studio } from "../hub.mts";
 import type { Context } from "./context.mts";
 
 const refuse = (message: string) => new HubError(message, "input");
@@ -12,6 +12,15 @@ const object = (value: unknown): Record<string, unknown> => {
 };
 const ACTIONS = ["status", "upload", "cancel", "select", "clear", "local"] as const;
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
+const id = (value: unknown): string => {
+  if (typeof value === "string" && /^[0-9a-f]{12}$/.test(value)) return value;
+  throw refuse("That is not a design id.");
+};
+// a check or a pack that finds fault is an answer to show, not a failure of the call
+const report = (work: Promise<unknown>) => work.catch(error => {
+  if (error instanceof HubError && error.kind === "refusal" && error.data) return error.data;
+  throw error;
+});
 const account = (args: string[]) => run(["account", ...args], { timeout: 60_000 });
 
 export function register(ctx: Context): void {
@@ -22,6 +31,10 @@ export function register(ctx: Context): void {
     execFile("ryoku-shell", ["hub", "open", "ryoku-account"], { timeout: 15_000 }, error =>
       error ? reject(new HubError("Ryoku Account could not be opened.", "error")) : resolve());
   }));
+
+  // R35: Submit never calls `studio submit` (it opens a window): it checks, packs, then prepares
+  ctx.handle("studio:account:check", payload => report(studio("check", [id(object(payload).id)])));
+  ctx.handle("studio:account:pack", payload => report(studio("pack", [id(object(payload).id)])));
 
   ctx.handle("studio:account:prepare", payload => {
     const { kind, path } = object(payload);

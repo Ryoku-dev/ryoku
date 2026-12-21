@@ -1,0 +1,8 @@
+.sb-ready, .sb-submit, .sb-draft, .sb-job, .sb-meter { display: flex; flex-direction: column; gap: 10px; min-width: 0; }
+.sb-meter meter { width: 100%; height: 8px; }
+.sb-meter [data-over] { color: var(--danger); }
+.sb-meter [data-near] { color: var(--warning); }
+.sb-problem { padding: 10px 14px; gap: 2px; border-color: var(--warning); }
+.sb-files li { gap: 16px; }
+.sb-files li span:last-child { overflow-wrap: anywhere; text-align: end; }
+.sb-ready, .sb-submit { padding-top: 6px; border-top: 1px solid var(--line); }
