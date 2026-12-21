@@ -2,6 +2,7 @@
 // links (studio:app:open), outside edits (studio:project:changed) and quitting (studio:app:quit).
 import { CardsIcon } from "@phosphor-icons/react";
 import { useEffect } from "react";
+import { AssistantSidebar, AssistantToggle, asProjectStore } from "../assistant/index.tsx";
 import { sectionFor, sections } from "../sections/registry.ts";
 import * as core from "../shared/api/core.ts";
 import { listen } from "../shared/bridge.ts";
@@ -88,8 +89,10 @@ export function Shell() {
           <CardsIcon weight="fill" />
           <span>Classic</span>
         </Button>
+        <AssistantToggle />
       </nav>
       <main className="section">{current && <current.Component />}</main>
+      <AssistantSidebar store={asProjectStore(store)} />
     </div>
     <Toasts />
     <DialogHost />

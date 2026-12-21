@@ -1,0 +1,94 @@
+/* The AI chat panel and its sidebar: colour roles, and in the desktop's look the style's own
+   corners and paints for the part each piece is like. Nothing here moves. */
+.assistant-sidebar {
+  position: relative; display: flex; flex: 0 0 auto; min-width: 0; min-height: 0;
+  border-inline-start: 1px solid var(--line); background: var(--paper);
+}
+.assistant-resizer {
+  position: absolute; inset-block: 0; inset-inline-start: -4px; z-index: 1; width: 8px;
+  cursor: col-resize; touch-action: none;
+}
+.assistant-resizer:is(:hover, :active, :focus-visible) { background: linear-gradient(var(--focus) 0 0) center / 2px 100% no-repeat; }
+.assistant-resizer:focus-visible { outline: none; }
+
+/* a toggle, not a place: quieter than the page the rail marks as current */
+.activity-rail .rail-action[aria-pressed="true"] { background: var(--hover); color: var(--ink); }
+
+.assistant {
+  display: flex; flex-direction: column; gap: 12px; flex: 1; min-width: 0; min-height: 0;
+  padding: 12px 16px 16px; color: var(--ink);
+}
+.assistant-header { display: flex; align-items: center; gap: 4px; }
+.assistant-header h2 { flex: 1; min-width: 0; margin: 0 0 0 4px; font-size: 15px; font-weight: 700; }
+.assistant-mark { flex: none; width: 20px; height: 20px; color: var(--signal, var(--action)); }
+.assistant .choice-select {
+  width: 100%; min-height: 34px; padding: 0 10px; border: 1px solid var(--edge); border-radius: var(--control-radius);
+  background: var(--surface); color: var(--ink); font: inherit; font-size: 13px; text-overflow: ellipsis;
+}
+.assistant-scope {
+  display: flex; flex: none; gap: 2px; padding: 2px; border-radius: var(--control-radius); background: var(--raised);
+}
+.assistant-scope > button {
+  flex: 1; min-width: 0; min-height: 28px; padding: 2px 8px; border: 0; border-radius: calc(var(--control-radius) - 2px);
+  background: none; color: var(--muted); font: inherit; font-size: 13px; overflow-wrap: anywhere;
+}
+.assistant-scope > button:hover:not(:disabled) { color: var(--ink); }
+.assistant-scope > button[data-state="active"] { background: var(--surface); color: var(--ink); }
+.assistant-scope > button:disabled { cursor: default; opacity: .64; }
+
+.assistant-log {
+  display: flex; flex-direction: column; gap: 14px; flex: 1; min-height: 0; overflow-y: auto;
+  padding-inline-end: 4px; overflow-wrap: anywhere;
+}
+.assistant-intro { display: flex; flex-direction: column; gap: 10px; }
+.assistant-intro h3 { margin: 0; font-size: 15px; font-weight: 500; }
+.assistant-intro p { margin: 0; color: var(--muted); font-size: 13px; line-height: 1.5; }
+.assistant-examples { display: grid; grid-template-columns: repeat(auto-fit, minmax(84px, 1fr)); gap: 8px; }
+.assistant-example {
+  display: flex; flex-direction: column; gap: 6px; min-width: 0; padding: 0; border: 0; background: none;
+  color: var(--muted); font: inherit; font-size: 12px; text-align: start;
+}
+.assistant-example img {
+  width: 100%; aspect-ratio: 1 / .72; object-fit: cover; border: 1px solid var(--line);
+  border-radius: var(--control-radius); background: var(--raised);
+}
+.assistant-example:hover { color: var(--ink); }
+.assistant-example:hover img { border-color: var(--edge); }
+.assistant-message { display: flex; flex-direction: column; gap: 4px; }
+.assistant-message > b { font-size: 12px; font-weight: 500; color: var(--muted); }
+.assistant-message[data-role="assistant"] > b { color: var(--signal, var(--action)); }
+.assistant-message > p { margin: 0; font-size: 14px; line-height: 1.5; white-space: pre-wrap; }
+.assistant-message[aria-busy] > p:last-child { color: var(--muted); }
+.assistant-step { display: flex; align-items: center; gap: 6px; margin: 0; color: var(--subtle); font-size: 12px; }
+.assistant-step svg { flex: none; width: 14px; height: 14px; }
+.assistant-step[data-failed] svg { color: var(--warning); }
+.assistant-error { margin: 0; color: var(--danger); font-size: 13px; line-height: 1.5; }
+.assistant-inline { align-self: flex-start; }
+.assistant-edits {
+  margin: 0; padding: 8px 10px; border-radius: var(--control-radius); background: var(--raised);
+  font: 11px/1.5 "Martian Mono", ui-monospace, monospace; white-space: pre-wrap; overflow-wrap: anywhere;
+}
+
+.assistant-composer { display: flex; flex-direction: column; gap: 8px; }
+.assistant-caption { margin: 0; color: var(--muted); font-size: 12px; line-height: 1.45; }
+.assistant-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.assistant-field {
+  display: flex; align-items: flex-end; gap: 6px; padding: 6px; border: 1px solid var(--edge);
+  border-radius: var(--native-panel-radius); background: var(--surface);
+}
+.assistant-field:focus-within { border-color: var(--focus); }
+.assistant-field[data-invalid] { border-color: var(--danger); }
+.assistant-field textarea {
+  flex: 1; min-width: 0; min-height: 32px; max-height: 30vh; padding: 6px; border: 0; outline: none;
+  background: none; color: var(--ink); font: inherit; font-size: 14px; line-height: 1.45; resize: none; field-sizing: content;
+}
+.assistant-field textarea::placeholder { color: var(--subtle); }
+
+:root[data-ryoku-look] {
+  & .activity-rail .rail-action[aria-pressed="true"] { background: linear-gradient(var(--state-press) 0 0); }
+  & .assistant-field { border-color: var(--lithic-paint-field-stroke); background: var(--lithic-paint-field); }
+  & .assistant-field:focus-within { border-color: var(--lithic-paint-field-focus); }
+  & .assistant-field[data-invalid] { border-color: var(--danger); }
+  & .assistant-example img { border-radius: var(--lithic-corner-tile); }
+  & .assistant-edits { border-radius: var(--lithic-corner-card); }
+}
