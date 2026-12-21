@@ -30,6 +30,7 @@ set -eu
 echo "$*" >>"$HOME/npm.log"
 case "$*" in
   "ci --prefer-offline")
+    [[ ! -e $HOME/hang-ci ]] || sleep 30
     [[ ! -e $HOME/fail-ci ]]
     # An editor saves while the build runs
     [[ ! -e $HOME/edit-during-ci ]] || echo '{"edit":"half"}' >package.json
@@ -60,6 +61,15 @@ say() { echo "$*"; }
 piece() { :; }
 # shellcheck disable=SC2329
 piece_end() { :; }
+# shellcheck disable=SC2329
+piece_note() { echo "$*" >>"$HOME/notes.log"; }
+# The tools dir cannot hide a go that /usr/bin has, so a flag does it
+# shellcheck disable=SC2329
+command() {
+  if [[ ${1:-} == -v && -e $HOME/no-$2 ]]; then return 1; fi
+  builtin command "$@"
+}
+failed="$state_dir/card-studio.failed"
 
 # The deploy key: one tree holding the app, the Hub QML it imports, the
 # Lithic exporter it builds and the Lithic mark it draws
@@ -77,11 +87,34 @@ mv "$app/package.json" "$work/package.json"
 deploy_card_studio 2>"$work/log"
 [[ ! -s $work/log && ! -e $HOME/npm.log && ! -e $bindir/ryoku-card-studio ]]
 mv "$work/package.json" "$app/package.json"
+# A missing tool skips the build before npm runs and the summary says why
+for tool in go node npm; do
+  touch "$HOME/no-$tool"
+  : >"$HOME/notes.log"
+  deploy_card_studio >"$work/out" 2>"$work/log"
+  [[ ! -e $HOME/npm.log && ! -e $bindir/ryoku-card-studio ]]
+  grep -q "needs $tool" "$HOME/notes.log"
+  grep -q "needs $tool" "$work/out"
+  rm "$HOME/no-$tool"
+done
 touch "$HOME/fail"
 deploy_card_studio 2>"$work/log"
 grep -qi warning "$work/log"
 [[ ! -e $bindir/ryoku-card-studio ]]
+# A tree that failed is not retried for a day, and the summary says so
+failed_at=$(<"$failed")
 rm "$HOME/fail" "$HOME/npm.log"
+touch "$HOME/hang-ci"
+: >"$HOME/notes.log"
+deploy_card_studio 2>"$work/log"
+[[ ! -e $HOME/npm.log ]] && grep -q "failed to build" "$HOME/notes.log"
+[[ $(<"$failed") == "$failed_at" ]]
+# After a day it tries again, and the timeout bounds a hung npm
+echo "${failed_at% *} $(($(date +%s) - 90000))" >"$failed"
+SECONDS=0
+RYOKU_CARD_STUDIO_TIMEOUT=1 deploy_card_studio 2>"$work/log"
+((SECONDS < 20)) && grep -qi warning "$work/log" && [[ $(<"$HOME/npm.log") == "ci --prefer-offline" ]]
+rm "$HOME/hang-ci" "$HOME/npm.log" "$failed"
 deploy_card_studio
 first=$(key)
 [[ $(readlink "$target/current") == "$first" ]]
@@ -108,6 +141,8 @@ for failure in fail-ci fail fail-stage; do
   touch "$HOME/$failure"
   deploy_card_studio 2>"$work/log"
   grep -qi warning "$work/log"
+  [[ $(cut -d' ' -f1 "$failed") == "$second" ]]
+  rm "$failed"
   [[ $(cat "$state_dir/card-studio.tree") == "$first" ]]
   [[ $("$bindir/ryoku-card-studio") == "$target/$first" && ! -e $target/$second ]]
   [[ $(cat "$project") == "keep me" ]]
@@ -121,6 +156,7 @@ git restore --source=HEAD^ -- apps/card-studio/package.json
 git -c user.name=Test -c user.email=test@example.invalid commit -qam 'Rollback'
 touch "$HOME/fail-ci"
 deploy_card_studio
+rm -f "$failed"
 [[ $(readlink "$target/previous") == "$second" && $(cat "$project") == "keep me" ]]
 [[ $("$bindir/ryoku-card-studio") == "$target/$first" ]]
 rm "$HOME/fail-ci"
@@ -144,7 +180,7 @@ touch "$HOME/edit-during-ci"
 deploy_card_studio 2>"$work/log"
 rm "$HOME/edit-during-ci"
 grep -qi warning "$work/log"
-[[ ! -e $target/$first ]]
+[[ ! -e $target/$first && ! -e $failed ]]
 git checkout -q -- apps/card-studio/package.json
 deploy_card_studio
 cmp "$target/current/dist/index.html" "$app/package.json"

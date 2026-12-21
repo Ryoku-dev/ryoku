@@ -1136,9 +1136,17 @@ fi
 deploy_card_studio() {
   local app="$repo_root/apps/card-studio" target="$HOME/.local/lib/ryoku-card-studio"
   local launcher="$bindir/ryoku-card-studio" stamp="$state_dir/card-studio.tree" tree
-  [[ -f $app/package.json ]] && command -v node >/dev/null && command -v npm >/dev/null || return 0
+  local failed="$state_dir/card-studio.failed" limit="${RYOKU_CARD_STUDIO_TIMEOUT:-900}" lacking="" tool ftree fwhen rc
+  [[ -f $app/package.json ]] || return 0
 
   piece app-card-studio "Card Studio"
+  for tool in node npm go; do command -v "$tool" >/dev/null || lacking+=" $tool"; done
+  if [[ -n $lacking ]]; then
+    say "Card Studio skipped: needs${lacking} on PATH; the QML Studio stays"
+    piece_note "Card Studio skipped: needs${lacking}"
+    piece_end skipped
+    return 0
+  fi
   # The build reads the app, the Hub QML JavaScript it imports through
   # @hub/, the Lithic exporter and the Lithic mark the card draws, unstaged
   # and new files included. Hash them into one tree without changing the
@@ -1158,17 +1166,27 @@ deploy_card_studio() {
   tree=$(card_studio_key) || tree=
   if [[ -n $tree && -f $stamp && $(<"$stamp") == "$tree" && -x $target/current/electron/electron && -x $launcher ]]; then
     piece_end skipped
+  elif [[ -n $tree && -f $failed ]] && read -r ftree fwhen <"$failed" && [[ $ftree == "$tree" && $fwhen =~ ^[0-9]+$ ]] &&
+    (($(date +%s) - fwhen < 86400)); then
+    # A tree that could not build (offline, no cache) would stall every
+    # update; a newer tree has another key and tries at once.
+    say "Card Studio skipped: this version failed to build less than a day ago"
+    piece_note "Card Studio skipped: this version failed to build less than a day ago"
+    piece_end skipped
   elif [[ -n $tree ]] && (
     mkdir -p "$target" || exit 1
     tmp=$(mktemp -d "$target/.stage.XXXXXX") || exit 1
     trap 'rm -rf -- "$tmp"' EXIT
     if [[ ! -d $target/$tree ]]; then
-      cd "$app" && npm ci --prefer-offline && npm run build && release/stage.sh "$tmp/app" || exit 1
+      # A cold cache or no network makes npm and Electron's download retry
+      # for minutes, so each step is bounded.
+      cd "$app" && timeout -k 10 "$limit" npm ci --prefer-offline && timeout -k 10 "$limit" npm run build &&
+        timeout -k 10 "$limit" release/stage.sh "$tmp/app" || exit 1
       # An edit saved meanwhile is not in $tree, and later deploys of
       # $tree would reuse this bundle without building again.
       if [[ $(card_studio_key) != "$tree" ]]; then
         say "Card Studio changed during its build; deploy again to build it" >&2
-        exit 1
+        exit 3
       fi
       mv -T "$tmp/app" "$target/$tree" || exit 1
     fi
@@ -1183,6 +1201,7 @@ deploy_card_studio() {
     ln -s "$tree" "$tmp/current" && mv -Tf "$tmp/current" "$target/current" || exit 1
     ln -sfnT "$target/current/bin/ryoku-card-studio" "$launcher" || exit 1
     printf '%s\n' "$tree" >"$stamp" || exit 1
+    rm -f -- "$failed"
     # A running window reads its bundle on demand. Drop only bundles that
     # are neither current, previous nor named in a process.
     previous=$(readlink "$target/previous" || true)
@@ -1196,7 +1215,11 @@ deploy_card_studio() {
   ); then
     piece_end
   else
+    rc=$?
+    # Status 3 is an edit saved mid-build: the tree is fine, so do not remember it.
+    [[ -z $tree || $rc == 3 ]] || printf '%s %s\n' "$tree" "$(date +%s)" >"$failed"
     say "warning: Card Studio build failed, keeping the previous install or Quickshell" >&2
+    piece_note "Card Studio build failed; the previous install or the QML Studio stays"
     piece_end failed
   fi
 }
