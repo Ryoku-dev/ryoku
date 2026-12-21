@@ -170,7 +170,8 @@ test("the AI chat sidebar opens by link and shortcut, proposes, applies once, un
   await view.evaluate("document.activeElement.blur()");
   await shot("lithic-dark-start");
 
-  // Ctrl+Alt+B closes and opens it; the resizer's start edge widens it toward the page
+  // Ctrl+Alt+B closes and opens it; the resizer's start edge widens it toward the page up to
+  // Ryoku's side sheet maximum, 400, and the arrow keys move it by 16
   await keys();
   await until(async () => (await aside()) === 0, "the sidebar to close");
   assert.equal(await view.evaluate("document.querySelector('[data-assistant-toggle]').getAttribute('aria-pressed')"), "false");
@@ -183,8 +184,14 @@ test("the AI chat sidebar opens by link and shortcut, proposes, applies once, un
   await mouse("mouseMoved", edge.x - 100);
   await mouse("mouseReleased", edge.x - 100);
   await view.send("Input.dispatchMouseEvent", { type: "mouseMoved", x: 400, y: 600 });
-  assert.equal(await aside(), 480);
-  assert.equal(await view.evaluate("localStorage.getItem('card-studio.assistant.width')"), "480");
+  assert.equal(await aside(), 400);
+  await view.evaluate("document.querySelector('.assistant-resizer').focus()");
+  for (const type of ["rawKeyDown", "keyUp"]) {
+    await view.send("Input.dispatchKeyEvent", { type, key: "ArrowRight", code: "ArrowRight", windowsVirtualKeyCode: 39 });
+  }
+  await view.evaluate("document.activeElement.blur()");
+  assert.equal(await aside(), 384);
+  assert.equal(await view.evaluate("localStorage.getItem('card-studio.assistant.width')"), "384");
 
   // a proposal streams in pieces, shows its tool step, and nothing reaches the disk yet
   await sendWhenReady("Add a warm sun above the mark");
@@ -246,7 +253,7 @@ test("the AI chat sidebar opens by link and shortcut, proposes, applies once, un
 
   // the next start keeps it open at the width it had
   const again = await launch();
-  await until(() => again.view.evaluate("document.querySelector('.assistant-sidebar')?.getBoundingClientRect().width === 480"), "the remembered sidebar");
+  await until(() => again.view.evaluate("document.querySelector('.assistant-sidebar')?.getBoundingClientRect().width === 384"), "the remembered sidebar");
   // with no design open it says so and offers to start one
   await until(() => again.view.evaluate("document.querySelector('.assistant-sidebar').innerText.includes('Open a design to start a conversation.')"), "the no-design caption");
   assert.equal(await again.view.evaluate("[...document.querySelectorAll('.assistant-sidebar button')].some(b => b.innerText.trim() === 'Start a design')"), true);

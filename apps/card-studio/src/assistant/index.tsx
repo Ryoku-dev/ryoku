@@ -57,10 +57,12 @@ function sessionFor(store: ProjectStore): Session {
 export const COMPACT = 1050;
 const OPEN = "card-studio.assistant.open";
 const WIDTH = "card-studio.assistant.width";
+// Ryoku's side sheet (docs/material/components.md): 256 to 400 and never over half the window,
+// which a sidebar shown only from 1050 px always keeps
 const MIN = 300;
+const MAX = 400;
 const DEFAULT = 380;
-const maxWidth = () => Math.max(MIN, Math.min(600, Math.floor(window.innerWidth / 2)));
-const fit = (width: number) => Math.round(Math.min(maxWidth(), Math.max(MIN, width)));
+const fit = (width: number) => Math.round(Math.min(MAX, Math.max(MIN, width)));
 
 let open = localStorage.getItem(OPEN) === "true";
 let focusNext = false; // the person opened it, so the message field takes the focus
@@ -130,11 +132,6 @@ export function AssistantSidebar({ store }: { store: ProjectStore }) {
 
 function Docked({ store }: { store: ProjectStore }) {
   const [width, setWidth] = useState(() => fit(Number(localStorage.getItem(WIDTH)) || DEFAULT));
-  useEffect(() => {
-    const resize = () => setWidth(fit);
-    window.addEventListener("resize", resize);
-    return () => window.removeEventListener("resize", resize);
-  }, []);
   const keep = (next: number) => {
     setWidth(fit(next));
     localStorage.setItem(WIDTH, String(fit(next)));
@@ -166,7 +163,7 @@ function Docked({ store }: { store: ProjectStore }) {
   };
   return <aside className="assistant-sidebar" style={{ inlineSize: width }}>
     <div className="assistant-resizer" role="separator" aria-orientation="vertical" aria-label={tr("Resize the chat")} tabIndex={0}
-      aria-valuemin={MIN} aria-valuemax={maxWidth()} aria-valuenow={width}
+      aria-valuemin={MIN} aria-valuemax={MAX} aria-valuenow={width}
       onPointerDown={drag} onKeyDown={nudge} onDoubleClick={() => keep(DEFAULT)} />
     <AssistantPanel store={store} />
   </aside>;
