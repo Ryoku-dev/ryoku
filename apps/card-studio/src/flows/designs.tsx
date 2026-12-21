@@ -84,7 +84,12 @@ function Designs({ close }: { close(): void }) {
     event.preventDefault();
     const next = name.trim();
     if (next) void act(async () => {
-      if (id === store.id) { store.change("name", p => renameProject(p, next)); await flush(); }
+      if (id === store.id) {
+        // refuse before staging, and take the name back if the save still fails
+        await flush();
+        store.change("name", p => renameProject(p, next));
+        try { await flush(); } catch (error) { store.undo(); throw error; }
+      }
       else await core.rename(id, next);
       setRename(null);
       await refresh();

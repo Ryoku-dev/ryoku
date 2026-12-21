@@ -3,7 +3,6 @@
 import * as Studio from "@hub/studio/editor/Studio.js";
 import { useEffect, useState, useSyncExternalStore } from "react";
 import * as api from "../shared/api/flows.ts";
-import { StudioError } from "../shared/bridge.ts";
 import { tr } from "../shared/i18n.ts";
 import { navigate } from "../shell/router.ts";
 import type { EditorStore } from "../store/store.ts";
@@ -11,6 +10,7 @@ import { Button } from "../ui/button.tsx";
 import { requestEditable } from "./archive.ts";
 import { savedDesign } from "./design-project.ts";
 import { FlowDialog, show } from "./host.tsx";
+import { maybeSent } from "./may-have-sent.ts";
 import { videoFacts } from "./media-controls.tsx";
 import { openMusic } from "./music/index.tsx";
 import { openVideo } from "./video/index.tsx";
@@ -70,7 +70,7 @@ function Share({ store, id, close }: { store: EditorStore; id: string; close(): 
       setMessage(shareResult(next, free, result.shown));
       setProblems(result.problems);
     } catch (error) {
-      setError(next.linked && error instanceof StudioError && error.kind === "timeout"
+      setError(next.linked && maybeSent(error)
         ? tr("Card Studio stopped waiting. The card may still have been sent.") : (error as Error).message);
       if (!next.linked) setRetry(next);
     } finally { setJob(null); }

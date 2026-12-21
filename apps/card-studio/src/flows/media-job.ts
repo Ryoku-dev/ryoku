@@ -1,3 +1,4 @@
+import { tr } from "../shared/i18n.ts";
 // A close waits for the job it interrupted. In particular inspect may still produce a private
 // preview after close was requested; cancel only that revision, not a newer writer's preview.
 export function mediaJob(cancel: (revision: string) => Promise<unknown>, detach: () => void) {
@@ -8,7 +9,7 @@ export function mediaJob(cancel: (revision: string) => Promise<unknown>, detach:
     get closing() { return !!ending; },
     get busy() { return !!pending; },
     run<T>(task: () => Promise<T>): Promise<T> {
-      if (ending || pending) return Promise.reject(new Error("Media picker is busy."));
+      if (ending || pending) return Promise.reject(new Error(tr("Media picker is busy.")));
       const work = Promise.resolve().then(task).finally(() => { pending = null; });
       pending = work;
       return work;

@@ -12,8 +12,10 @@ export async function mediaResponse(request: Request, root: string, file: string
   const { search, username, password, port } = new URL(request.url);
   if (username || password || port || (search && !/^\?v=[a-f0-9]{12,24}$/.test(search))) return missing();
   const path = resolve(root, file);
+  // the data or cache folder may itself sit behind a symlink; only the file must not
+  const real = resolve(await realpath(root).catch(() => root), file);
   try {
-    if (await realpath(path) !== path) return missing();
+    if (await realpath(path) !== real) return missing();
     const handle = await open(path, constants.O_RDONLY | constants.O_NOFOLLOW | constants.O_NONBLOCK);
     try {
       const info = await handle.stat();

@@ -5,6 +5,8 @@ import { join } from "node:path";
 import { test } from "node:test";
 import { musicResponse } from "../../electron/music-protocol.mts";
 import { videoResponse } from "../../electron/video-protocol.mts";
+import { mediaResponse } from "../../electron/music-protocol.mts";
+import { maybeSent } from "./may-have-sent.ts";
 import { cut, mediaJob } from "./media-job.ts";
 
 test("quit waits for a late inspect and cancels only the preview it produced", async () => {
@@ -61,4 +63,22 @@ test("studio media accepts byte ranges, only known names and no links", async ()
     else process.env.XDG_CACHE_HOME = oldCache;
     await rm(root, { recursive: true, force: true });
   }
+});
+
+test("a hosted share that Go gave up on may still have been sent", () => {
+  assert.equal(maybeSent(new Error("drawing the card took too long")), true);
+  assert.equal(maybeSent(new Error("the card could not be drawn: x")), false);
+});
+
+test("media is served when the folder holding it sits behind a symlink", async () => {
+  const dir = await mkdtemp(join(tmpdir(), "media-link-"));
+  try {
+    await mkdir(join(dir, "real"));
+    await writeFile(join(dir, "real", "clip.opus"), "012345");
+    await symlink(join(dir, "real"), join(dir, "link"));
+    const ok = await mediaResponse(new Request("studio://music/clip/x.opus"), join(dir, "link"), "clip.opus", "audio/ogg");
+    assert.equal(ok.status, 200);
+    await symlink(join(dir, "real", "clip.opus"), join(dir, "real", "alias.opus"));
+    assert.equal((await mediaResponse(new Request("studio://music/clip/x.opus"), join(dir, "link"), "alias.opus", "audio/ogg")).status, 404);
+  } finally { await rm(dir, { recursive: true, force: true }); }
 });

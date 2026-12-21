@@ -52,6 +52,13 @@ const path = (value: unknown) => {
   if (!text.startsWith("/") || text.startsWith("//")) throw new Refused("Expected a local file.");
   return text;
 };
+// Files Go reads must come from the person's own pick in the file dialog, never a name the window made up.
+const picked = new Set<string>();
+const pickedFile = (value: unknown) => {
+  const text = path(value);
+  if (!picked.has(text)) throw new Refused("Choose that file again.");
+  return text;
+};
 
 // a whole number in the range Go itself accepts, so a bad one reads as a refusal and not as a call
 const number = (value: unknown, from: number, to: number) => {
@@ -128,7 +135,9 @@ export function register(ctx: Context): void {
     const options = { title: check.text(p.title, 200), defaultPath: app.getPath(chosenFolder[kind]),
       properties: ["openFile" as const], filters: [{ name, extensions: [...extensions] }] };
     const { canceled, filePaths } = win ? await dialog.showOpenDialog(win, options) : await dialog.showOpenDialog(options);
-    return canceled ? null : filePaths[0] ?? null;
+    const file = canceled ? null : filePaths[0] ?? null;
+    if (file) { picked.add(file); if (picked.size > 16) picked.delete(picked.values().next().value!); }
+    return file;
   });
 
   // names only: the window reaches the picture and the project through studio://templates
@@ -143,7 +152,7 @@ export function register(ctx: Context): void {
     const id = check.id(p.id);
     const action = check.oneOf(p.action, ["get", "inspect", "set", "remove", "cancel"] as const);
     const args: string[] = [action, id];
-    if (action === "inspect") args.push(path(p.file));
+    if (action === "inspect") args.push(pickedFile(p.file));
     if (action === "set") args.push(String(number(p.start, 0, 600_000)), String(number(p.span, 5_000, 60_000)));
     if (action === "set" || action === "remove" || action === "cancel") args.push(matching(p.revision, /^[a-f0-9]{1,16}$/, "That is not a music revision."));
     const answer = await studio("music", args, MUSIC) as { durationMs?: number; peaks?: number[]; source?: string; revision?: string };
@@ -169,7 +178,7 @@ export function register(ctx: Context): void {
     const id = check.id(p.id);
     const action = check.oneOf(p.action, ["get", "inspect", "set", "remove", "cancel"] as const);
     const args: string[] = [action, id];
-    if (action === "inspect") args.push(path(p.file));
+    if (action === "inspect") args.push(pickedFile(p.file));
     if (action === "set") args.push(String(number(p.at, 0, 60_000)));
     if (action === "set" || action === "remove" || action === "cancel") args.push(matching(p.revision, /^[a-f0-9]{24}$/, "That is not a video revision."));
     const answer = await studio("video", args, VIDEO) as Record<string, unknown>;
@@ -211,7 +220,7 @@ export function register(ctx: Context): void {
 
   // ---- Import: editable archives, and the Binder's original files ----
 
-  on("import-project", p => studio("import-project", [path(p.file)], ARCHIVE));
+  on("import-project", p => studio("import-project", [pickedFile(p.file)], ARCHIVE));
   // The picker grants exactly one export there. The renderer flushes again after it returns so
   // the file can only contain a design the person still has open and whose changes are saved.
   let exportFolder: string | null = null;
@@ -257,7 +266,7 @@ export function register(ctx: Context): void {
     ...(p.discard === undefined ? [] : ["--discard-current", printRev(p.discard)])], ARCHIVE));
   // the ORIGINAL file, never a screenshot or a re-encoded picture (docs/card-security.md)
   on("card-add", p => {
-    const file = p.clipboard === true ? "--clipboard" : path(p.file);
+    const file = p.clipboard === true ? "--clipboard" : pickedFile(p.file);
     return run(["cards", "add", file], ARCHIVE);
   });
   on("card-remove", p => run(["cards", "remove", cardId(p.id)], { text: true }));
