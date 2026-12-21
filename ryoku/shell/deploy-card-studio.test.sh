@@ -163,10 +163,11 @@ deploy_card_studio
 # its npm test builds. A checkout without the app must still skip its npm job.
 workflow="$here/../../.github/workflows/apps.yml"
 sed -n '/^          set -euo pipefail$/,/^          done$/p' "$workflow" | sed -n '1,/^          done$/p' >"$work/changes.sh"
-mkdir -p ryoku/shell ryoku/hub/backend
-for path in ryoku/shell/deploy.sh ryoku/shell/deploy-card-studio.test.sh docs/lithic/library/go/main.go ryoku/hub/quickshell/lib/shared.js ryoku/hub/backend/studiocli.go; do
+mkdir -p ryoku/shell ryoku/hub/backend docs/lithic/library/qml/Lithic
+for path in ryoku/shell/deploy.sh ryoku/shell/deploy-card-studio.test.sh docs/lithic/library/go/main.go docs/lithic/library/qml/Lithic/RyokuMark.qml ryoku/hub/quickshell/lib/shared.js ryoku/hub/backend/studiocli.go; do
   trigger=$path
-  [[ $path != docs/* ]] || trigger='docs/lithic/library/go/**'
+  [[ $path != docs/lithic/library/go/* ]] || trigger='docs/lithic/library/go/**'
+  [[ $path != docs/lithic/library/qml/* ]] || trigger='docs/lithic/library/qml/Lithic/**'
   [[ $path != ryoku/hub/quickshell/* ]] || trigger='ryoku/hub/quickshell/**'
   [[ $path != ryoku/hub/backend/* ]] || trigger='ryoku/hub/backend/**'
   [[ $(grep -Fc "      - '$trigger'" "$workflow") == 2 ]]

@@ -26,8 +26,6 @@ or unwear. The profile can arrive before its badge. Pass the snapshot as
 
 ## Still needed outside this folder
 
-- CI: add `docs/lithic/library/qml/Lithic/**` to the apps.yml path filter,
-  since the card reads RyokuMark.qml and its type table follows LithicStyles.qml.
 - Entrance: for a focused print, pass `entranceScale(sceneOf(source), ms)` as
   `CardState.entrance`, with `ms` counted from when it was shown and again from
   0 on Replay. Every other card keeps 1, as Binder tiles do in the Hub.
