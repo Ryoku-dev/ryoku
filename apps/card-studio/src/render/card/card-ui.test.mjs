@@ -53,6 +53,59 @@ if (!process.versions.electron) {
     assert.equal(existsSync(join(box.env.HOME, "stats-ran")), false, "ryoku-profile-stats ran for nothing");
     assert.deepEqual(flags.slice(-2), ["--wm", ""]);
   });
+
+  // The card's main area with a fake window; each check prints one JSON line.
+  const registered = `
+    const { register } = await import(app + "electron/ipc/card.mts");
+    const handlers = {}, sent = [];
+    register({ window: () => null, send: (channel, payload) => sent.push(payload), handle: (channel, fn) => { handlers[channel] = fn; } });
+    const report = value => { console.log(JSON.stringify(value)); process.exit(0); };`;
+  const profileFile = box => join(box.env.XDG_CONFIG_HOME, "ryoku", "profile.json");
+
+  test("an unreadable profile still gives the card its facts and code", async t => {
+    const box = await mainBox(t);
+    writeFileSync(profileFile(box), "{");
+    const result = await box.node(registered + `
+      const card = await handlers["studio:card:profile"]();
+      report({ user: card.facts.user, profile: card.profile, code: card.code });`);
+    assert.equal(result.code, 0, result.stderr);
+    assert.deepEqual(JSON.parse(result.stdout), { user: "Sample", profile: {}, code: { cardId: "sample", levels: [], ys: [] } });
+  });
+
+  test("a picture replaced in place reaches the card, one media check at a time", async t => {
+    const box = await mainBox(t);
+    writeFileSync(profileFile(box), JSON.stringify({ hero: { kind: "custom", source: "hero.png", style: "photo" } }));
+    writeFileSync(join(box.env.XDG_CONFIG_HOME, "ryoku", "profile", "hero.png"), "first");
+    const result = await box.node(registered + `
+      const { writeFileSync } = await import("node:fs");
+      const { createHash } = await import("node:crypto");
+      await Promise.all([handlers["studio:card:profile"](), handlers["studio:card:after-wear"]()]);
+      writeFileSync(process.env.XDG_CONFIG_HOME + "/ryoku/profile/hero.png", "second");
+      const want = createHash("sha256").update("second").digest("hex");
+      for (const end = Date.now() + 8000; Date.now() < end && sent.at(-1)?.media?.digest !== want;) await new Promise(r => setTimeout(r, 100));
+      report({ replaced: sent.at(-1)?.media?.digest === want });`);
+    assert.equal(result.code, 0, result.stderr);
+    assert.deepEqual(JSON.parse(result.stdout), { replaced: true });
+    assert.doesNotMatch(box.log(), /media overlap/);
+  });
+
+  test("an older Binder answer that lands last does not replace the served pictures", async t => {
+    const box = await mainBox(t);
+    const id = "aaaabbbbccccdddd", dir = join(box.env.XDG_DATA_HOME, "ryoku", "cards");
+    mkdirSync(dir, { recursive: true });
+    writeFileSync(join(dir, id + ".png"), "print");
+    const rev = createHash("sha256").update("print").digest("hex").slice(0, 12);
+    writeFileSync(join(box.env.HOME, "cards.json"), JSON.stringify({ cards: [{ id, printRev: rev }] }));
+    const result = await box.node(registered + `
+      const { cardResponse } = await import(app + "electron/card-protocol.mts");
+      const older = handlers["studio:card:list"]();
+      await new Promise(r => setTimeout(r, 300));
+      await handlers["studio:card:list"]();
+      await older;
+      report({ status: (await cardResponse("studio://cards/${id}.png?v=${rev}")).status });`);
+    assert.equal(result.code, 0, result.stderr);
+    assert.deepEqual(JSON.parse(result.stdout), { status: 200 });
+  });
   test("the packaged main process can gather the code without Vite or the source tree", async t => {
     const box = await sandbox();
     t.after(() => box.close());
