@@ -1,6 +1,11 @@
 # Ryoku CLI Changelog
 
 ## Unreleased
+- **Admin prompts name the packaged host.** `pkexec` resolved a bare
+  `ryoku-host` through the caller's PATH, which any account can fill with
+  `~/.local/bin/ryoku-host`. Every prompt now names `/usr/bin/ryoku-host`, the
+  path the polkit rules allow.
+
 - **A system policy is always recorded.** `ryoku browser install` now notes the
   policy entry before it writes the file, so an install killed in the middle
   cannot leave an add-on that `ryoku browser remove` never takes back.

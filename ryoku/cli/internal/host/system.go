@@ -88,7 +88,7 @@ func (a *App) Time(args []string) int {
 			return ExitUsage
 		}
 		if a.cfg.UID != 0 {
-			return commandExit(a.run("pkexec", "ryoku-host", "time", "set-zone", zone))
+			return commandExit(a.escalate("time", "set-zone", zone))
 		}
 		target := filepath.Join(a.cfg.ZoneinfoDir, filepath.FromSlash(zone))
 		if err := os.Remove(a.cfg.LocaltimePath); err != nil && !os.IsNotExist(err) {
@@ -203,7 +203,7 @@ func (a *App) Keymap(args []string) int {
 		return ExitUsage
 	}
 	if action == "apply" && a.cfg.UID != 0 {
-		return commandExit(a.run("pkexec", append([]string{"ryoku-host", "keymap"}, args...)...))
+		return commandExit(a.escalate(append([]string{"keymap"}, args...)...))
 	}
 	if code := a.setKeymap(layout, variant, options, args); code != ExitOK {
 		return code
@@ -223,7 +223,7 @@ func (a *App) setKeymap(layout, variant, options string, original []string) int 
 		return commandExit(a.run("localectl", "set-x11-keymap", layout, "", variant, options))
 	}
 	if a.cfg.UID != 0 {
-		return commandExit(a.run("pkexec", append([]string{"ryoku-host", "keymap"}, original...)...))
+		return commandExit(a.escalate(append([]string{"keymap"}, original...)...))
 	}
 	console, _, _ := strings.Cut(layout, ",")
 	if err := writeKeymap(a.cfg.RCConfPath, console); err != nil {

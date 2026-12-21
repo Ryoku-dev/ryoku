@@ -86,7 +86,7 @@ func TestKeymapApplyEscalatesWholeTransaction(t *testing.T) {
 	if code := app.Keymap([]string{"apply", "fr", "", "compose:ralt"}); code != ExitOK {
 		t.Fatalf("keymap apply exit = %d", code)
 	}
-	if got := argv(runner.commands[0]); got != "pkexec ryoku-host keymap apply fr  compose:ralt" {
+	if got := argv(runner.commands[0]); got != "pkexec /usr/bin/ryoku-host keymap apply fr  compose:ralt" {
 		t.Fatalf("keymap apply escalation = %q", got)
 	}
 }
@@ -115,7 +115,7 @@ func TestRunitKeymapWritesRCConfAndEscalates(t *testing.T) {
 	if code := app.Keymap([]string{"set", "gb", "", "ctrl:nocaps"}); code != ExitOK {
 		t.Fatal(code)
 	}
-	if got := argv(runner.commands[0]); got != "pkexec ryoku-host keymap set gb  ctrl:nocaps" {
+	if got := argv(runner.commands[0]); got != "pkexec /usr/bin/ryoku-host keymap set gb  ctrl:nocaps" {
 		t.Fatalf("pkexec argv = %q", got)
 	}
 }

@@ -73,7 +73,7 @@ func TestFingerprintAuthSetEscalatesWholeOperation(t *testing.T) {
 	if code := app.Auth([]string{"fingerprint", "set", "polkit-1", "on"}); code != ExitOK {
 		t.Fatalf("set exit = %d", code)
 	}
-	if got := argv(runner.commands[0]); got != "pkexec ryoku-host auth fingerprint set polkit-1 on" {
+	if got := argv(runner.commands[0]); got != "pkexec /usr/bin/ryoku-host auth fingerprint set polkit-1 on" {
 		t.Fatalf("escalation = %q", got)
 	}
 }

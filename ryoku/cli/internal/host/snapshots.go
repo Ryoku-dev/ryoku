@@ -133,7 +133,7 @@ func (a *App) snapshotsKeep(args []string) int {
 		return ExitOK
 	}
 	if a.cfg.UID != 0 {
-		return commandExit(a.run("pkexec", "ryoku-host", "snapshots", "keep", args[0]))
+		return commandExit(a.escalate("snapshots", "keep", args[0]))
 	}
 	return commandExit(a.run("snapper", "-c", "root", "set-config",
 		"NUMBER_LIMIT="+args[0], "NUMBER_LIMIT_IMPORTANT="+args[0]))

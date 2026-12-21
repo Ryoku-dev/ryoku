@@ -17,8 +17,21 @@ import (
 )
 
 const oniPackages = "/opt/ryoni/oni-helper/browser/packages"
+
+// oniRecord is where the root half notes the policies it added, so a later
+// removal takes back exactly those and nothing an administrator set.
+const oniRecord = "/var/lib/ryoku/oni-browser.json"
 const retiredPaletteXPI = "file:///usr/share/ryoku/browser/ryoku-theme.xpi"
 const oniUsage = "usage: ryoku browser status|install|remove firefox|zen"
+
+// oniHostProgram is the packaged helper. pkexec resolves a bare name through the
+// caller's PATH, and the polkit rule for this action matches only this file.
+const oniHostProgram = "/usr/bin/ryoku-host"
+
+// oniEscalate asks polkit for the root half of an install or a removal.
+func oniEscalate(verb, id string) *exec.Cmd {
+	return exec.Command("pkexec", oniHostProgram, "browser", verb, id)
+}
 
 var oniPackageName = regexp.MustCompile(`^ryoku-[0-9]+\.[0-9]+\.[0-9]+\.xpi$`)
 
@@ -133,7 +146,7 @@ func (e Env) oniSystem(verb, id string) (oniSystemStatus, error) {
 	e = e.Defaults()
 	e.Home, e.ConfigHome, e.DataHome = "", "", ""
 	e.LookPath = func(string) (string, error) { return "", os.ErrNotExist }
-	e.Record = "/var/lib/ryoku/oni-browser.json"
+	e.Record = oniRecord
 	if e.signedXPI = e.OniPackage(); e.signedXPI == "" {
 		return result, nil
 	}
@@ -240,7 +253,7 @@ func oniSystemBrowser(e Env, args []string, out io.Writer, privileged bool) erro
 		if verb == "install" && status.Installed || verb == "remove" && !status.Available {
 			return json.NewEncoder(out).Encode(status)
 		}
-		cmd := exec.Command("pkexec", "ryoku-host", "browser", verb, id)
+		cmd := oniEscalate(verb, id)
 		cmd.Stdout, cmd.Stderr = out, os.Stderr
 		return cmd.Run()
 	}

@@ -38,13 +38,31 @@ func TestOniSystemPolicy(t *testing.T) {
 		if got, err := e.oniSystem("install", id); err != nil || !got.Installed {
 			t.Fatalf("%s reinstall: %+v, %v", id, got, err)
 		}
+		// A policy on disk always has its record, or removal would never see it.
+		if got := recordedBrowsers(e.Sys(oniRecord)); len(got) != 1 || got[0] != id {
+			t.Fatalf("%s record = %v", id, got)
+		}
 		if got, err := e.oniSystem("remove", id); err != nil || got.Installed {
 			t.Fatalf("%s remove: %+v, %v", id, got, err)
+		}
+		if got, err := e.oniSystem("remove", id); err != nil || got.Installed {
+			t.Fatalf("%s remove again: %+v, %v", id, got, err)
 		}
 		if data, err := os.ReadFile(policy); err != nil || !bytes.Contains(data, []byte(`"DisableTelemetry": true`)) ||
 			policyEntryURL(policy) != "" {
 			t.Fatalf("%s after remove: %s", id, data)
 		}
+	}
+}
+
+// The polkit rule for dev.ryoku.browser.manage matches only the packaged host,
+// and pkexec takes a bare name from the caller's PATH. This machine has a
+// writable ~/.local/bin/ryoku-host.
+func TestOniEscalateNamesThePackagedHost(t *testing.T) {
+	cmd := oniEscalate("install", "firefox")
+	if len(cmd.Args) != 5 || cmd.Args[0] != "pkexec" || cmd.Args[1] != "/usr/bin/ryoku-host" ||
+		cmd.Args[2] != "browser" || cmd.Args[3] != "install" || cmd.Args[4] != "firefox" {
+		t.Fatalf("argv = %q", cmd.Args)
 	}
 }
 
