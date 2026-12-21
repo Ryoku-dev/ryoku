@@ -35,6 +35,7 @@ echo '{"error":"unexpected"}'; exit 1
 after(() => rm(dir, { recursive: true, force: true }));
 
 const ID = "0123456789ab";
+const LONGEST = "l".repeat(32); // ryoku-hub's longest layer id (studio.go)
 const request = { harness: "pi", provider: "mock", model: "m1", messages: [{ role: "system", content: "rules" }, { role: "user", content: "Add a sun" }] };
 const mode = (name: string) => { process.env.FAKE_ENGINE_MODE = name; };
 function events() {
@@ -75,12 +76,12 @@ test("reply lines arrive whole and in order however the engine splits them, then
   await rm(log, { force: true });
   mode("fragments");
   const run = events();
-  chat({ turn: 7, request: { ...request, images: ["data:image/png;base64,x"], tools: { kind: "card-studio", project: ID, scope: "card", selected: ["l1234"] } } }, run.send);
+  chat({ turn: 7, request: { ...request, images: ["data:image/png;base64,x"], tools: { kind: "card-studio", project: ID, scope: "card", selected: ["l1234", LONGEST] } } }, run.send);
   assert.deepEqual(await run.exit, { turn: 7, code: 0, timedOut: false });
   assert.deepEqual(run.lines(), ['{"delta":"Hi"}', '{"tool":"studio_get","ok":true}', '{"done":true}']);
   assert.ok(run.seen.every(item => item.payload.turn === 7));
   // what reached Ryoni: the triple, the messages and the tools, nothing else
-  assert.deepEqual(JSON.parse(await readFile(log, "utf8")), { ...request, tools: { kind: "card-studio", project: ID, scope: "card", selected: ["l1234"] } });
+  assert.deepEqual(JSON.parse(await readFile(log, "utf8")), { ...request, tools: { kind: "card-studio", project: ID, scope: "card", selected: ["l1234", LONGEST] } });
 });
 
 test("a request Ryoni would refuse never starts the engine", () => {
@@ -100,6 +101,7 @@ test("a request Ryoni would refuse never starts the engine", () => {
   refused({ tools: { kind: "card-studio", project: "../etc", scope: "card", selected: [] } });
   refused({ tools: { kind: "card-studio", project: ID, scope: "everything", selected: [] } });
   refused({ tools: { kind: "card-studio", project: ID, scope: "card", selected: ["a b"] } });
+  refused({ tools: { kind: "card-studio", project: ID, scope: "card", selected: [LONGEST + "x"] } }); // Ryoni refuses it whole
   refused({ tools: { kind: "card-studio", project: ID, scope: "card", selected: Array(65).fill("l1") } });
   refused({}, -1);
   refused({}, "1");

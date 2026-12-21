@@ -441,6 +441,19 @@ test("selection scope edits only the selected layers, then selects them again", 
   assert.deepEqual(store.selection, ["a1"]);
 });
 
+test("the tools name layer ids of 1 to 32 characters, as ryoku-hub and Ryoni take them", async () => {
+  const base = design();
+  const [longest, longer] = ["l".repeat(32), "l".repeat(33)];
+  const store = createFakeStore({ ...base, layers: base.layers.concat([{ ...base.layers[0], id: longest }, { ...base.layers[0], id: longer }]) }, ID);
+  const fake = fakeEngine(store);
+  const session = new Session(store, fake.engine);
+  session.show();
+  await session.refresh();
+  store.select([longest, longer]);
+  const { request } = await ask(session, fake, "Add a sun");
+  assert.deepEqual(request.tools, { kind: "card-studio", project: ID, scope: "card", selected: [longest] });
+});
+
 test("the canvas previews a proposal only while a panel offers Apply for it", async () => {
   const { session, store, hide } = await propose();
   const data = session.proposal!.data;

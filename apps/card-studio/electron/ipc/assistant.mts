@@ -16,7 +16,7 @@ const HARNESSES = ["ryoni", "pi", "omp", "claude", "codex"];
 // oni-helper's own checks (Ryoni engine/src/oni-helper.ts readRequest, card-studio-tools.ts)
 const PROVIDER = /^[\w][\w.-]{0,127}$/;
 const MODEL = /^[\w][\w.\-:@/+[\]]{0,255}$/;
-const LAYER = /^[A-Za-z0-9_-]{1,64}$/;
+const LAYER = /^[A-Za-z0-9_-]{1,32}$/; // ryoku-hub's layer ids (studio.go), as Ryoni checks them
 
 type Send = (channel: string, payload?: unknown) => void;
 type Fields = Record<string, unknown>;

@@ -37,7 +37,7 @@ interface Sent { id: string; revision: number; selected: readonly string[]; scop
 
 const PROMPT = 4000;
 const REPLY = 65536;
-const LAYER = /^[A-Za-z0-9_-]{1,64}$/;
+const LAYER = /^[A-Za-z0-9_-]{1,32}$/; // ryoku-hub's layer ids; Ryoni refuses a request with a longer one
 const same = (a: readonly string[], b: readonly string[]) => a.length === b.length && a.every((id, i) => id === b[i]);
 
 // One quiet line for each Card Studio tool Ryoni ran (the names of studio mcp --private)
