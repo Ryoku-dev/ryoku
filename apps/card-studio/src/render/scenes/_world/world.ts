@@ -13,11 +13,11 @@ import * as THREE from "three";
 import type { CardScene } from "../../../shared/project.ts";
 import type { SceneModule, SceneState } from "../../core/types.ts";
 import { worlds } from "../view.ts";
-import { qtAdditive, qtBatch, qtColor, qtDefault, qtMesh, qtShader, qtSrgb, shared, type Piece } from "./qt.ts";
+import { qtAdditive, qtBatch, qtColor, qtDefault, qtMesh, qtShader, qtSrgb, shared } from "./qt.ts";
 import { createRig } from "./rig.ts";
 
 export type WorldPreset = "pond" | "city" | "garden" | "aurora" | "cosmos" | "mesh" | "cloud";
-export interface Pieces { blocks: Piece[]; lights: Piece[]; drums: Piece[] }
+export type Pieces = ReturnType<typeof Diorama.draw>;
 
 /** What a Part sees of the world it joins. */
 export interface World {

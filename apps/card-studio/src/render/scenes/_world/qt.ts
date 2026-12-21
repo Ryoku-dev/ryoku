@@ -2,7 +2,10 @@
 // (README.md): colour properties, instance colours and the clear colour are linearized by Qt's
 // polynomial, DefaultMaterial ends with Qt's approximate linear to sRGB, and an unshaded
 // CustomMaterial writes FRAGCOLOR as it is. Built-in meshes keep Qt's sizes and tessellation.
+import type { Piece } from "@hub/components/about/scenes/Diorama.js";
 import * as THREE from "three";
+
+export type { Piece };
 
 /** A "#rrggbb" colour as Qt Quick 3D hands it to a shader: linearized, alpha 1. */
 export function qtColor(hex: string): THREE.Vector4 {
@@ -135,8 +138,6 @@ export const qtAdditive: THREE.ShaderMaterialParameters = {
   blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneFactor,
 };
 
-/** A Diorama piece: x, y, z, width, height, depth in centimetres, "#rrggbb", rotation x, y, z in degrees. */
-export type Piece = [number, number, number, number, number, number, string, number, number, number];
 
 /**
  * Batch.qml: one instanced draw of `pieces` on a 100 unit mesh, each scaled by size / 100,
