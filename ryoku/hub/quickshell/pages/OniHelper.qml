@@ -92,6 +92,13 @@ Item {
         }, { timeout: 4000 });
     }
 
+    // The root half of an install or a disconnect waits for a typed password, so
+    // it is not killed on the read bound; if the call still fails, the browser's
+    // own state is what the row gets to say.
+    function privileged(action) {
+        return action === "install" || action === "remove";
+    }
+
     function run(action, argv, next) {
         if (root.busy)
             return;
@@ -102,6 +109,8 @@ Item {
             if (!ok) {
                 root.failure = (data && data.message) || err.trim() || I18n.tr("Could not finish this action. Try again.");
                 root.job = "";
+                if (root.privileged(action))
+                    root.refresh();
                 return;
             }
             if (data && Array.isArray(data.browsers)) {
@@ -118,7 +127,7 @@ Item {
                 started.restart();
             else
                 root.readState();
-        }, { timeout: 15000 });
+        }, { timeout: root.privileged(action) ? 120000 : 15000 });
     }
 
     function changeSwitch(selections, on) {
@@ -159,7 +168,9 @@ Item {
         root.hub.confirm({
             title: I18n.tr("Disconnect %1?").arg(b.name),
             text: (root.gecko ? I18n.tr("Firefox, Zen and LibreWolf share this connection.") + " " : "")
-                + I18n.tr("Oni will stop receiving selections through this browser connection. You can remove the extension in the browser."),
+                + I18n.tr("Oni will stop receiving selections through this browser connection.")
+                + " " + (b.system ? I18n.tr("Ryoku's system setup added the extension here, so Settings asks for an administrator's password to take it back.")
+                                  : I18n.tr("You can remove the extension in the browser.")),
             actionText: I18n.tr("Disconnect")
         }, () => root.run("remove", ["oni-helper", "browser", "remove", b.id]));
     }

@@ -6,6 +6,12 @@
   Quickshell "classic" window and its rail button are gone. If Electron cannot
   start or has no WebGL2, the Quickshell Studio opens the same section;
   `RYOKU_CARD_STUDIO=qml` or `ryoku-shell studio use qml` keeps it for good.
+- **Settings waits for the admin prompt it starts.** A browser install or
+  disconnect was killed after 15 seconds, while the password dialog may still be
+  open, and the row kept its old words. The privileged verbs get two minutes and
+  a failed call re-reads the browser; the disconnect now says it takes the
+  system-installed extension back through an administrator's password.
+
 - **A failed Oni removal no longer blocks Ryoni.** Settings showed the
   uninstaller's raw line and stopped. It now says what may still be here and
   offers **Remove Ryoni anyway**; the tool line goes to the log.

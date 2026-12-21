@@ -58,3 +58,13 @@ test('a failed Oni removal is said in plain words with one way on', () => {
     assert.doesNotMatch(note, /\//, "the note must not name a path");
     assert.doesNotMatch(note, /Traceback|non-zero|\bCommand \['/, "the note must not carry tool output");
 });
+
+// A pending admin prompt must not be killed on the read bound, and the row must
+// fall back to what the browser really holds when the call does not finish.
+test('the browser page waits on the prompt and re-reads the browser', () => {
+    const page = readFileSync(new URL('./OniHelper.qml', import.meta.url), 'utf8');
+    assert.match(page, /action === "install" \|\| action === "remove"/);
+    assert.match(page, /timeout: root\.privileged\(action\) \? 120000 : 15000/);
+    assert.match(page, /if \(root\.privileged\(action\)\)\s*\n\s*root\.refresh\(\)/);
+    assert.match(page, /Ryoku's system setup added the extension here/);
+});
