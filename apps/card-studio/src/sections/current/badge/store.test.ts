@@ -65,3 +65,48 @@ test("a status read keeps the newest answer, and a later good read clears its ow
   assert.equal(badge.snapshot().error, "");
   assert.deepEqual(calls.map(call => call.payload), [{ fresh: true }, { fresh: false }]);
 });
+
+// BadgeTab.qml's "Preview on my card" and "Clear preview": a checked folder or a fetched submitted
+// design is shown on Your card until it is cleared or worn
+const spec = { name: "Fox", badge: { emblem: "e.png" }, card: { art: [] } };
+const reply = (result: unknown): Reply => ({ ok: true, value: { result, status: {} } });
+
+test("a checked folder is previewed at once, can be cleared and switched back, and wearing ends it", async () => {
+  answer = () => reply({ ok: true, files: [], bytes: 1, design: spec });
+  await badge.check("/x");
+  let state = badge.snapshot();
+  assert.equal(state.previewing, true);
+  assert.equal(badge.previewFace(state)?.name, "Fox");
+  assert.deepEqual(badge.previewFace(state)?.source, { kind: "pack", spec, base: "preview", revision: state.candidate!.revision });
+  badge.setPreview(false);
+  assert.equal(badge.previewFace(badge.snapshot()), null);
+  badge.setPreview(true);
+  assert.equal(badge.snapshot().previewing, true);
+  await badge.wear("/x");
+  assert.equal(badge.snapshot().previewing, false);
+  assert.equal(badge.snapshot().candidate?.name, "Fox");
+});
+
+test("a failed check drops the earlier preview, and no design means nothing to turn on", async () => {
+  badge.setPreview(true);
+  assert.equal(badge.snapshot().previewing, false);
+  answer = () => reply({ ok: true, files: [], bytes: 1, design: spec });
+  await badge.check("/x");
+  const first = badge.snapshot().candidate!.revision;
+  answer = () => ({ ok: false, error: { kind: "refusal", message: "no", data: { ok: false, files: [], bytes: 0, errors: ["no design.json"] } } });
+  await badge.check("/y");
+  assert.equal(badge.snapshot().previewing, false);
+  assert.equal(badge.snapshot().candidate, null);
+  answer = () => reply({ ok: true, files: [], bytes: 1, design: spec });
+  await badge.check("/x");
+  assert.notEqual(badge.snapshot().candidate!.revision, first, "a reload never reuses the old pictures");
+});
+
+test("a fetched submitted design is previewed and never worn", async () => {
+  answer = () => reply({ dir: "/cache/abc", design: spec });
+  await badge.fetchPending("abc");
+  assert.equal(badge.snapshot().previewing, true);
+  assert.equal(badge.snapshot().candidate?.name, "Fox");
+  assert.match(badge.snapshot().message, /Preview only/);
+  assert.ok(calls.every(call => (call.payload as { action: string }).action !== "wear"));
+});

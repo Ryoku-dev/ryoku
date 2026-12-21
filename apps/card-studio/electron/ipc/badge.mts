@@ -3,6 +3,7 @@
 // shows what the disk now holds.
 import { homedir } from "node:os";
 import { dirname, join } from "node:path";
+import { previewPack, type PackSpec } from "../card-protocol.mts";
 import { cardCodeFlags, cardFacts } from "../card-facts.mts";
 import { HubError, run } from "../hub.mts";
 import { grant, granted } from "../picks.mts";
@@ -94,6 +95,10 @@ export function register(ctx: Context): void {
       if (error instanceof HubError) error.data = { ...(error.data && typeof error.data === "object" ? error.data : {}), status: await status().catch(() => null) };
       throw error;
     }
+    // a design Go accepted can be shown on Your card, so its pictures are served from where it lies
+    const seen = result as { ok?: boolean; dir?: string; design?: PackSpec };
+    if (input.action === "check" && seen?.ok && seen.design) previewPack({ dir: String(input.folder), spec: seen.design });
+    if (input.action === "fetch" && seen?.dir && seen.design) previewPack({ dir: seen.dir, spec: seen.design });
     if (input.action === "wear" && !(result as { worn?: unknown })?.worn) throw new HubError("The badge tool returned an unreadable answer. Try again.", "output");
     // these change the status the card record is built from; Badge.qml's onBadgeChanged and onOnlineChanged answer them
     if (["online", "activate", "erase", "wear", "unwear", "retire"].includes(String(input.action))) published.schedule();

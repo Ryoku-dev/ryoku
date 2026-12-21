@@ -95,7 +95,7 @@ export interface PlaneRenderer {
 
 export type CardSource =
   | { kind: "design"; projectId: string; project: Project; video?: CardVideo | null }   // a Studio design: Design, previews, a worn design
-  | { kind: "pack"; spec: DesignSpec; base: string }          // a baked design pack (badge status design or worn); images under studio://pack/<base>/
+  | { kind: "pack"; spec: DesignSpec; base: string; revision?: string }          // a baked design pack (badge status design or worn); images under studio://pack/<base>/
   | { kind: "classic" }                                        // this machine's classic face, from CardState.profile
   // a received card from `cards list`; files under studio://cards/. `focused: false` is a Binder tile: it keeps
   // the exact poster and builds no world (BinderCard.qml sceneFocused); omitted, the card is the focused one

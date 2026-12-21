@@ -10,6 +10,8 @@ import { useLook } from "../../shell/look.ts";
 import { tr } from "../../shared/i18n.ts";
 import { Button } from "../../ui/button.tsx";
 import { useCard, useFace } from "./card.ts";
+import { useBadge } from "./badge/online.tsx";
+import { previewFace } from "./badge/store.ts";
 import { Covered, takeOff } from "./banner.tsx";
 import { heroOf } from "./hero.ts";
 import { useEdits } from "./edit.ts";
@@ -27,7 +29,8 @@ const ids = tabs.map(tab => tab.id);
 
 function YourCard() {
   const card = useCard();
-  const face = useFace(card);
+  const own = useFace(card);
+  const badge = useBadge();
   const edits = useEdits();
   const look = useLook();
   const route = useRoute();
@@ -51,6 +54,10 @@ function YourCard() {
   }, []);
 
   const active = tabs.find(entry => entry.id === tab) ?? tabs[0];
+  // a design the Badge tab previews covers the card while that tab is open (Badge.preview)
+  const shown = useMemo(() => active.id === "badge" ? previewFace({ previewing: badge.previewing, candidate: badge.candidate }) : null,
+    [active.id, badge.previewing, badge.candidate]);
+  const face = shown ?? own;
   const hero = heroOf(card?.profile.hero);
   const editing = active.id === "picture" || active.id === "adjust";
   const worn = !!card?.worn.live || !!card?.badge?.design?.spec?.card || !!card?.badge?.worn;

@@ -2,7 +2,8 @@
 // what `badge status` last said, the job running, and the message or error of the last one.
 import { StudioError } from "../../../shared/bridge.ts";
 import * as api from "../../../shared/api/badge.ts";
-import type { BadgeStatus } from "../../../shared/api/card.ts";
+import type { BadgeStatus, DesignSpec } from "../../../shared/api/card.ts";
+import type { Face } from "../card.ts";
 import { tr } from "../../../shared/i18n.ts";
 
 export interface BadgeState {
@@ -18,10 +19,15 @@ export interface BadgeState {
   checked: api.DesignCheck | null;
   /** what the person asked for while an online switch is applied */
   wanted: boolean | null;
+  /** Badge.candidate: the last checked or fetched design, which Your card can show; and Badge.previewing */
+  candidate: Candidate | null;
+  previewing: boolean;
 }
 
+export interface Candidate { name: string; spec: DesignSpec; revision: string }
+
 const empty = (): BadgeState => ({
-  status: null, loaded: false, job: "", error: "", errorFrom: "", message: "", issuedCode: "", checked: null, wanted: null,
+  status: null, loaded: false, job: "", error: "", errorFrom: "", message: "", issuedCode: "", checked: null, wanted: null, candidate: null, previewing: false,
 });
 let state = empty();
 const listeners = new Set<() => void>();
@@ -108,11 +114,25 @@ export const erase = () => run({ action: "erase" }, () => ({
 }));
 export const sync = () => run({ action: "sync" });
 
+// each design Go accepts gets its own revision, so a picture of an earlier one is never reused
+let loads = 0;
+const candidateOf = (spec: DesignSpec): Candidate => ({ name: spec.name, spec, revision: (++loads).toString(16).padStart(12, "0") });
+
 export const check = (folder: string) => {
-  set({ checked: null });
-  return run<api.DesignCheck>({ action: "check", folder }, result => ({ checked: result }));
+  set({ checked: null, candidate: null, previewing: false });
+  return run<api.DesignCheck>({ action: "check", folder }, result => ({
+    checked: result,
+    ...result.ok && result.design && { candidate: candidateOf(result.design), previewing: true },
+  }));
 };
+export const setPreview = (on: boolean) => set({ previewing: on && state.candidate !== null });
+
+/** The face Your card draws while the Badge tab previews a design, or null. */
+export const previewFace = (shown: Pick<BadgeState, "previewing" | "candidate">): Face | null => shown.previewing && shown.candidate
+  ? { source: { kind: "pack", spec: shown.candidate.spec, base: "preview", revision: shown.candidate.revision }, name: shown.candidate.name, worn: "" }
+  : null;
 export const wear = (folder: string) => run({ action: "wear", folder }, () => ({
+  previewing: false,
   message: tr("Applied to your card on this machine. Online sharing is unchanged."),
 }));
 export const unwear = () => run({ action: "unwear" }, () => ({ message: tr("Your card is back to its classic look.") }));
@@ -133,6 +153,7 @@ export const issue = (fields: { request: string; login: string; role: string; pr
 export const revoke = (code: string) => run<{ published?: boolean }>({ action: "revoke", code }, result => ({
   message: result.published ? tr("Badge revoked") : tr("The revocation was not published. Try again when you are online."),
 }));
-export const fetchPending = (sha: string) => run({ action: "fetch", sha }, () => ({
+export const fetchPending = (sha: string) => run<api.FetchedDesign>({ action: "fetch", sha }, result => ({
+  candidate: candidateOf(result.design), previewing: true,
   message: tr("Preview only. This design has not been approved."),
 }));

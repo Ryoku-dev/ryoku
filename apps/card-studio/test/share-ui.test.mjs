@@ -62,6 +62,7 @@ case "$1 $2" in
   "profile get") cat "${dir}/profile.json" 2>/dev/null || echo '{"text":{"name":"Ada"},"style":"mono"}' ;;
   "profile reset") echo '{}' > "${dir}/profile.json"; echo '{}' ;;
   "profile set") echo '{}' ;;
+  "design fetch") echo '{"dir":"${dir}/pack","design":{"version":1,"name":"Fox","badge":{"emblem":"art.png","title":"FOX","accent":"#ff8800"},"card":{"palette":{"ink":"#ffffff","accent":"#ff8800","plate":"#202020","rim":"#ff8800"},"art":[{"image":"art.png","depth":0.5,"blend":"normal"}],"effects":[],"words":{"tagline":"","epithet":""}}}}' ;;
   "design check") echo '{"ok":true,"files":[1,2,3],"bytes":1234,"design":{"name":"Fox"}}' ;;
   "studio check") echo '{"canSubmit":true,"problems":[],"notes":[],"pixels":60,"pixelLimit":100,"frames":{"background":60},"heaviest":"background"}' ;;
   "studio pack") echo '{"ok":true,"pack":"${box.root}/pack","stored":3145728,"limit":8388608,"planes":{"background":{"bytes":2097152,"frames":60},"art0":{"bytes":2048,"frames":1}}}' ;;
@@ -75,6 +76,8 @@ case "$1 $2" in
   *) PATH="$REAL_PATH" exec ryoku-hub "$@" ;;
 esac
 `);
+  await mkdir(join(dir, "pack"));
+  await writeFile(join(dir, "pack", "art.png"), Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR4nGP4z8DwHwAFAAH/iZk9HQAAAABJRU5ErkJggg==", "base64"));
   await writeFile(join(dir, "wl-copy"), `#!/bin/sh\necho "wl-copy $*" >> "${dir}/log"\n`);
   await writeFile(join(dir, "ryoku-shell"), `#!/bin/sh\necho "ryoku-shell $*" >> "${dir}/log"\n`);
   // the card reads this machine's specs through these two; a journey must never show them
@@ -207,6 +210,26 @@ test("Badge: activate, load a design folder, wear it, owner tools show for the o
   await ui.type("Badge activation code", "code-123");
   await ui.click("Activate");
   await until(async () => (await ui.fake.log()).includes("badge activate code-123"), "badge activate");
+  // Preview on my card: a fetched submitted design shows on Your card until it is cleared
+  const preview = () => ui.view.evaluate(`document.querySelector('[role=switch][aria-label="Preview on my card"]')?.getAttribute("aria-checked")`);
+  const pictures = () => ui.view.evaluate(`fetch("studio://pack/preview/art.png").then(r => r.status === 200, () => false)`);
+  assert.equal(await preview(), "false");
+  assert.equal(await ui.view.evaluate(`document.querySelector('[role=switch][aria-label="Preview on my card"]').disabled`), true, "nothing to preview yet");
+  // the helper quotes its selector with ', which Mika's apostrophe breaks
+  await ui.view.evaluate(`(() => {
+    const input = document.querySelector(${JSON.stringify(`input[aria-label="Paste the SHA from Mika's review"]`)});
+    Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value").set.call(input, ${JSON.stringify(SHA)});
+    input.dispatchEvent(new Event("input", { bubbles: true }));
+  })()`);
+  await ui.enabled("Preview submitted design");
+  await ui.click("Preview submitted design");
+  await until(async () => (await preview()) === "true", "the preview on");
+  await until(pictures, "the preview's picture served");
+  await ui.click("Clear preview");
+  await until(async () => (await preview()) === "false", "the preview cleared");
+  await ui.click("Preview on my card");
+  await until(async () => (await preview()) === "true", "the preview back on");
+  assert.ok(!(await ui.fake.log()).some(line => line.startsWith("design wear")), "a preview is never worn");
   await ui.click("Load design folder");
   await ui.shot("badge-lithic");
   ui.kill();

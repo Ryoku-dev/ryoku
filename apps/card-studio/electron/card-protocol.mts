@@ -2,7 +2,7 @@
 // answers, and check the bytes again when a verified print changes in place.
 import { createHash } from "node:crypto";
 import { lstat } from "node:fs/promises";
-import { extname, join, relative } from "node:path";
+import { basename, extname, join, relative } from "node:path";
 import { readContained, studioAppDir, xdg } from "./paths.mts";
 
 interface Entry {
@@ -20,6 +20,7 @@ interface Picture { root: string; file: string; rev?: string; proof?: string }
 const cards = new Map<string, Picture>();
 const packs = new Map<string, Picture>();
 const traded = new Map<string, Picture>();
+const previews = new Map<string, Picture>();
 const media = new Map<string, Picture>();
 const types: Record<string, string> = {
   png: "image/png", jpg: "image/jpeg", jpeg: "image/jpeg", webp: "image/webp", gif: "image/gif", webm: "video/webm",
@@ -60,6 +61,20 @@ export function badgePacks(status: { design?: Pack | null; worn?: Pack | null })
   }
 }
 
+// The design the Badge tab shows on Your card before it is worn (Badge.preview): Go checked the
+// folder, and its spec names files, so each is taken from that folder by name alone.
+export type PackSpec = Pack["spec"];
+export function previewPack(pack: { dir: string; spec: PackSpec } | null): void {
+  previews.clear();
+  if (!pack) return;
+  const own = (path: string) => join(pack.dir, basename(path));
+  const { badge, card } = pack.spec;
+  addPack(previews, "preview", { dir: pack.dir, spec: {
+    badge: { emblem: own(badge.emblem) },
+    card: { background: card.background && own(card.background), frame: card.frame && own(card.frame), glow: card.glow && own(card.glow), art: card.art.map(a => ({ image: own(a.image) })) },
+  } });
+}
+
 function addPack(into: Map<string, Picture>, base: string, pack: Pack) {
   const { badge, card } = pack.spec;
   for (const path of [badge.emblem, card.background, card.frame, card.glow, ...card.art.map(a => a.image)]) {
@@ -88,7 +103,7 @@ async function picture(url: string): Promise<Picture | undefined> {
     const item = cards.get(name);
     return !u.search || u.searchParams.get("v") === item?.rev ? item : undefined;
   }
-  if (u.host === "pack") return packs.get(name) ?? traded.get(name);
+  if (u.host === "pack") return packs.get(name) ?? traded.get(name) ?? previews.get(name);
   if (u.host !== "hero") return;
   if (name === "caracalla.png") {
     const studio = studioAppDir();

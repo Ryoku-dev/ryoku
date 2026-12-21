@@ -2,6 +2,7 @@
 // design verb is Go's; each one is followed by a fresh `badge status`, as Badge.qml does.
 import { call } from "../bridge.ts";
 import type { BadgeStatus } from "./card.ts";
+import type { DesignSpec } from "./card.ts";
 
 /** What a badge job answered: its own result and the status that follows it. */
 export interface BadgeJobResult<T = unknown> {
@@ -25,8 +26,11 @@ export interface DesignCheck {
   files: unknown[];
   bytes: number;
   errors?: string[];
-  design?: { name: string };
+  design?: DesignSpec;
 }
+
+/** `design fetch --pending`: the submitted design and the folder it was fetched into. */
+export interface FetchedDesign { dir: string; design: DesignSpec }
 
 /** A folder the person chose, or null when they cancelled. */
 export const folder = () => call<string | null>("studio:badge:folder");

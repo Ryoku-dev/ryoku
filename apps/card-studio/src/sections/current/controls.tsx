@@ -45,8 +45,8 @@ export function Slide({ name, from, to, step = 0.001, value, onChange, onCommit 
 }
 
 /** Toggle: the style's switch, named. */
-export function Toggle({ name, checked, onChange }: { name: string; checked: boolean; onChange: (on: boolean) => void }) {
-  return <button type="button" role="switch" aria-checked={checked} aria-label={name} data-slot="switch"
+export function Toggle({ name, checked, disabled, onChange }: { name: string; checked: boolean; disabled?: boolean; onChange: (on: boolean) => void }) {
+  return <button type="button" role="switch" aria-checked={checked} aria-label={name} data-slot="switch" disabled={disabled}
     data-state={checked ? "checked" : "unchecked"} onClick={() => onChange(!checked)}><span data-slot="switch-thumb" /></button>;
 }
 

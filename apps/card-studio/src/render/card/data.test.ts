@@ -5,7 +5,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import test, { after } from "node:test";
 import { cardCodeFlags, type CardFacts } from "../../../electron/card-facts.mts";
-import { badgePacks, cardResponse, currentMedia, listedCards } from "../../../electron/card-protocol.mts";
+import { badgePacks, cardResponse, currentMedia, listedCards, previewPack } from "../../../electron/card-protocol.mts";
 
 // card-facts.mts loads the hub runner: a ryoku-hub that refuses comes first on PATH (design.md R1)
 const fakes = await mkdtemp(join(tmpdir(), "card-data-hub-"));
@@ -64,6 +64,21 @@ test("packs and canonical hero media only serve approved picture names", async t
   assert.equal((await cardResponse("studio://pack/worn/art.png")).status, 404);
   currentMedia({ file: join(dir, "art.png") });
   assert.equal((await cardResponse("studio://hero/art.png")).status, 404);
+});
+
+test("a design the Badge tab previews serves its own pictures by name, survives a status read, and ends with the preview", async t => {
+  const dir = await mkdtemp(join(tmpdir(), "card-preview-"));
+  t.after(() => rm(dir, { recursive: true, force: true }));
+  await writeFile(join(dir, "art.png"), "image");
+  await writeFile(join(dir, "design.json"), "{}");
+  // Go's check names files, not paths; a name that climbs out of the folder is cut to its last part
+  previewPack({ dir, spec: { badge: { emblem: "art.png" }, card: { art: [{ image: "../art.png" }], frame: "design.json" } } });
+  assert.equal((await cardResponse("studio://pack/preview/art.png?v=" + "0".repeat(11) + "1")).status, 200);
+  assert.equal((await cardResponse("studio://pack/preview/design.json")).status, 404);
+  badgePacks({});
+  assert.equal((await cardResponse("studio://pack/preview/art.png")).status, 200);
+  previewPack(null);
+  assert.equal((await cardResponse("studio://pack/preview/art.png")).status, 404);
 });
 
 test("a received card serves its record picture, approved motion and design only as Go listed them", async t => {

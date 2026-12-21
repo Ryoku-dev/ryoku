@@ -8,6 +8,7 @@ import { afterWear } from "../../../shared/api/card.ts";
 import * as core from "../../../shared/api/core.ts";
 import { tr } from "../../../shared/i18n.ts";
 import { Button } from "../../../ui/button";
+import { Toggle } from "../controls.tsx";
 import { OnlineSwitch, useBadge } from "../badge/online.tsx";
 import * as badge from "../badge/store.ts";
 import "../badge/badge.css";
@@ -66,6 +67,7 @@ function Owner() {
     <Text label={tr("Paste the SHA from Mika's review")} placeholder={tr("Paste the SHA from Mika's review")} value={sha} set={setSha} />
     <div className="sb-actions">
       <Button variant="outline" disabled={!idle || !sha.trim()} onClick={() => void badge.fetchPending(sha.trim())}>{tr("Preview submitted design")}</Button>
+      <Button variant="ghost" disabled={!state.previewing} onClick={() => badge.setPreview(false)}>{tr("Clear preview")}</Button>
     </div>
     <Text label={tr("Badge code or badge id to revoke")} placeholder={tr("Badge code or badge id to revoke")} value={revoked} set={setRevoked} />
     <div className="sb-actions">
@@ -136,6 +138,13 @@ function BadgeTab() {
       ? tr("Design checked · %1 files · %2 bytes", checked.files.length, checked.bytes)
       : tr("The design needs changes before it can be worn or packed.")}</p>}
     {(checked?.errors ?? []).map(text => <p key={text} className="sb-note" data-error>{text}</p>)}
+    <label className="sb-row" style={{ padding: 0 }}>
+      <span className="sb-grow">
+        <strong>{tr("Preview on my card")}</strong>
+        <small>{tr("Shows this design while you are on the Badge tab")}</small>
+      </span>
+      <Toggle name={tr("Preview on my card")} checked={state.previewing} disabled={!state.candidate} onChange={badge.setPreview} />
+    </label>
     <div className="sb-actions">
       {!design && <Button variant="outline" disabled={!idle || !ok} onClick={() => void refreshCard(badge.wear(folder))}>{tr("Wear on this machine")}</Button>}
       {worn && <Button variant="ghost" disabled={!idle} onClick={() => void refreshCard(badge.unwear())}>{tr("Stop wearing")}</Button>}

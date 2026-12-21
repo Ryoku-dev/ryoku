@@ -80,7 +80,7 @@ export const recordPicture = (e: BinderEntry) => verified(e) || e.record === "li
 export function packOf({ source, profile }: CardState): { spec: DesignSpec; base: string; revision: string } | null {
   if (source.kind === "pack") {
     const pack = source.base === "design" || source.base === "worn" ? profile?.badge?.[source.base] : null;
-    return { spec: source.spec, base: source.base, revision: pack?.sha || /\/([0-9a-f]{64})$/.exec(pack?.dir ?? "")?.[1] || "" };
+    return { spec: source.spec, base: source.base, revision: source.revision || pack?.sha || /\/([0-9a-f]{64})$/.exec(pack?.dir ?? "")?.[1] || "" };
   }
   const e = source.kind === "print" ? source.entry : null;
   const approved = e?.signed === true && /^[0-9a-f-]{36}$/.test(e.publication ?? "") &&
