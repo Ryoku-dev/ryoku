@@ -35,7 +35,7 @@ case "$*" in
     [[ ! -e $HOME/fail ]] || exit 1
     mkdir -p dist dist-native dist-electron node_modules/electron/dist
     cp package.json dist/index.html
-    touch dist-electron/main.mjs dist-electron/preload.cjs
+    touch dist-electron/main.mjs dist-electron/preload.cjs dist-electron/card-rarity.mjs
     if [[ -e $HOME/fail-stage ]]; then rm dist-electron/preload.cjs; fi
     cp /usr/bin/true dist-native/lithic-desktop-json
     printf '#!/bin/sh\necho "$@"\n' >node_modules/electron/dist/electron

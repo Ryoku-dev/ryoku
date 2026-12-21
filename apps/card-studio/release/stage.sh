@@ -7,7 +7,8 @@ cd "$(dirname "$0")/.."
 if [[ ! -x node_modules/electron/dist/electron ]]; then
   node node_modules/electron/install.js
 fi
-for file in dist/index.html dist-electron/main.mjs dist-electron/preload.cjs; do
+# card-rarity.mjs is the Hub module main reads the card code with (src/render/card/build-rarity.mjs)
+for file in dist/index.html dist-electron/main.mjs dist-electron/preload.cjs dist-electron/card-rarity.mjs; do
   [[ -f $file ]] || { echo "Card Studio build is missing $file" >&2; exit 1; }
 done
 [[ -x dist-native/lithic-desktop-json && -x node_modules/electron/dist/electron ]]

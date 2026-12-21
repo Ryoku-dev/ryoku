@@ -20,13 +20,12 @@ or unwear. The profile can arrive before its badge. Pass the snapshot as
   keeping the outer paper flat. Call `dispose()` when the view is released.
 - Card passes receive `size` in card units and `rect` in target pixels from the
   top left. Composite over the existing premultiplied target.
+- `npm run build` runs `build-rarity.mjs` after the main process's tsc: it
+  writes `dist-electron/card-rarity.mjs` with the same Hub transform as Vite, as
+  a packaged app has no Node hook. `release/stage.sh` refuses a build without it.
 
 ## Still needed outside this folder
 
-- Build: run `node src/render/card/build-rarity.mjs` in the `build` script
-  after `tsc -p tsconfig.electron.json`. It writes `dist-electron/card-rarity.mjs`
-  with the same Hub transform as Vite. Without it a packaged app's
-  `cardProfile()` rejects, because the Node hook is not shipped.
 - CI: add `docs/lithic/library/qml/Lithic/**` to the apps.yml path filter,
   since the card reads RyokuMark.qml and its type table follows LithicStyles.qml.
 - Entrance: for a focused print, pass `entranceScale(sceneOf(source), ms)` as
