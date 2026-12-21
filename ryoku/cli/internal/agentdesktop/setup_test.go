@@ -131,3 +131,56 @@ func TestSetupClaudeAddsEachServer(t *testing.T) {
 		t.Fatalf("claude ran:\n%s", ran)
 	}
 }
+
+// a harness config can hold keys, so writing into one never opens it to others
+func TestSetupKeepsFileModes(t *testing.T) {
+	home := t.TempDir()
+	t.Setenv("HOME", home)
+	pi := filepath.Join(home, ".pi", "agent", "mcp.json")
+	if err := os.MkdirAll(filepath.Dir(pi), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(pi, []byte(`{"mcpServers":{"mine":{"command":"x","env":{"KEY":"k"}}}}`), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	var out bytes.Buffer
+	for _, name := range []string{"pi", "cursor"} {
+		if err := runSetup([]string{name, "--write"}, &out); err != nil {
+			t.Fatal(err)
+		}
+	}
+	for _, path := range []string{pi, filepath.Join(home, ".cursor", "mcp.json")} {
+		if info, err := os.Stat(path); err != nil || info.Mode().Perm() != 0o600 {
+			t.Fatalf("%s: %v, %v", path, info.Mode(), err)
+		}
+	}
+	if mine := setupConfig(t, pi)["mcpServers"].(map[string]any)["mine"].(map[string]any); mine["env"] == nil {
+		t.Fatalf("pi lost its own server's env: %v", mine)
+	}
+}
+
+// a server Codex already has some other way is never declared twice: Codex would not load the file
+func TestSetupCodexLeavesOtherFormsAlone(t *testing.T) {
+	home := t.TempDir()
+	t.Setenv("HOME", home)
+	path := filepath.Join(home, ".codex", "config.toml")
+	if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	for _, config := range []string{
+		"model = \"x\"\n\n[mcp_servers]\nryoku = { command = \"ryoku\", args = [\"agent\", \"mcp\"] }\n",
+		"mcp_servers.ryoku-studio.command = \"ryoku-hub\"\n",
+		"[mcp_servers.\"ryoku\"]\ncommand = \"ryoku\"\n",
+	} {
+		if err := os.WriteFile(path, []byte(config), 0o644); err != nil {
+			t.Fatal(err)
+		}
+		var out bytes.Buffer
+		if err := runSetup([]string{"codex", "--write"}, &out); err == nil || !strings.Contains(err.Error(), "left alone") {
+			t.Errorf("%q: %v", config, err)
+		}
+		if body, _ := os.ReadFile(path); string(body) != config {
+			t.Errorf("config.toml changed:\n%s", body)
+		}
+	}
+}

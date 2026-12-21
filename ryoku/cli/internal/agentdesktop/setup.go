@@ -8,6 +8,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"regexp"
 	"slices"
 	"strconv"
 	"strings"
@@ -65,6 +66,14 @@ func codexBlock(s mcpServer) string {
 	return fmt.Sprintf("[mcp_servers.%s]\ncommand = %q\nargs = [%s]\n", s.name, s.command, strings.Join(args, ", "))
 }
 
+// codexNamed finds a server config.toml names other than by its own table: inline under
+// [mcp_servers], as a dotted key or quoted. A key of that name in another table matches too, and
+// setup then leaves the file to the owner
+func codexNamed(name string) *regexp.Regexp {
+	key := `"?` + regexp.QuoteMeta(name) + `"?`
+	return regexp.MustCompile(`(?m)^\s*(\[\s*mcp_servers\s*\.\s*` + key + `\s*[.\]]|(mcp_servers\s*\.\s*)?` + key + `\s*[.=])`)
+}
+
 func runSetup(args []string, out io.Writer) error {
 	write := slices.Contains(args, "--write")
 	args = slices.DeleteFunc(slices.Clone(args), func(a string) bool { return a == "--write" })
@@ -117,7 +126,12 @@ func runSetup(args []string, out io.Writer) error {
 		}
 		added := []string{}
 		for _, s := range servers {
-			if !strings.Contains(string(body), "[mcp_servers."+s.name+"]") {
+			switch {
+			case strings.Contains(string(body), "[mcp_servers."+s.name+"]"):
+			case codexNamed(s.name).Match(body):
+				// a second table for a server Codex has some other way stops it loading the file
+				return fmt.Errorf("%s already names %s in a form setup does not edit, so it was left alone. Check that entry, or add it by hand as:\n\n%s", h.file, s.name, codexBlock(s))
+			default:
 				body, added = append(body, "\n"+codexBlock(s)...), append(added, s.name)
 			}
 		}
@@ -185,12 +199,22 @@ func writeSetup(path string, body []byte, names []string, out io.Writer) error {
 	if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
 		return err
 	}
-	if err := os.WriteFile(path+".ryoku-tmp", body, 0o644); err != nil {
+	// a harness config can hold keys: a new one is the owner's alone, an old one keeps its mode
+	mode := os.FileMode(0o600)
+	if info, err := os.Stat(path); err == nil {
+		mode = info.Mode().Perm()
+	}
+	tmp := path + ".ryoku-tmp"
+	if err := os.WriteFile(tmp, body, mode); err != nil {
 		return err
 	}
-	if err := os.Rename(path+".ryoku-tmp", path); err != nil {
-		return errors.Join(err, os.Remove(path+".ryoku-tmp"))
+	err := os.Chmod(tmp, mode)
+	if err == nil {
+		err = os.Rename(tmp, path)
 	}
-	_, err := fmt.Fprintf(out, "Added %s to %s. Restart the harness to load it.\n", strings.Join(names, " and "), path)
+	if err != nil {
+		return errors.Join(err, os.Remove(tmp))
+	}
+	_, err = fmt.Fprintf(out, "Added %s to %s. Restart the harness to load it.\n", strings.Join(names, " and "), path)
 	return err
 }
