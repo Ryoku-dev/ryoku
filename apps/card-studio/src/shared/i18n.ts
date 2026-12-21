@@ -1,7 +1,7 @@
 // Every word a person reads goes through tr: the English is the key of Ryoku's one catalogue
 // (docs/i18n.md) and %1..%9 take the arguments. Main looks the words up as I18n.qml does
-// (electron/i18n.mts) and answers them on studio:words, then sends them there after every
-// language change, so the window follows the desktop's language with no restart.
+// (electron/i18n.mts), answers them on studio:words:get and sends the next ones on
+// studio:words:changed, so the window follows the desktop's language with no restart.
 import { useSyncExternalStore } from "react";
 import { call, listen } from "./bridge.ts";
 
@@ -34,9 +34,12 @@ function setWords(next: Words): void {
   for (const listener of listeners) listener();
 }
 
-// Listen first, then ask, so no change can fall between the answer and the listening. Node's
-// tests have no window: their words stay the English keys.
+// Listen first, then ask, so no change can fall between the answer and the listening. Every
+// page loads this, so a channel the preload refuses leaves English instead of a blank window.
+// Node's tests have no window: their words stay the English keys.
 if (typeof window !== "undefined" && window.studio) {
-  listen<Words>("studio:words", setWords);
-  call<Words>("studio:words").then(setWords, () => undefined);
+  try {
+    listen<Words>("studio:words:changed", setWords);
+    call<Words>("studio:words:get").then(setWords, () => undefined);
+  } catch { /* English */ }
 }

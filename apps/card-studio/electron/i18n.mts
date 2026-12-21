@@ -1,7 +1,7 @@
 // Card Studio's words, found and looked up as ryoku/ui/Singletons/I18n.qml does it, so the app
-// speaks the desktop's language (docs/i18n.md). Main answers them on studio:words and sends them
-// there again whenever the language or a catalogue changes on disk, so the window follows a
-// language change with no restart. Pure Node: the tests import it as it is.
+// speaks the desktop's language (docs/i18n.md). Main answers them on studio:words:get and sends
+// the next ones on studio:words:changed whenever the language or a catalogue changes on disk, so
+// the window follows a language change with no restart. Pure Node: the tests import it as it is.
 import { readFileSync, statSync, watch, type FSWatcher } from "node:fs";
 import { join } from "node:path";
 import { xdg } from "./paths.mts";
@@ -157,8 +157,8 @@ export function followWords(changed: (words: Words) => void): () => void {
 // imports as text, and that one leads to the ryoku-hub runner.
 interface Channels { handle(channel: string, answer: () => Words): void; send(channel: string, words: Words): void }
 
-/** studio:words answers {lang, dir, words}; main sends the same on studio:words after a change. */
+/** studio:words:get answers {lang, dir, words}; studio:words:changed carries the next ones. */
 export function registerWords(ctx: Channels): () => void {
-  ctx.handle("studio:words", () => current);
-  return followWords(words => ctx.send("studio:words", words));
+  ctx.handle("studio:words:get", () => current);
+  return followWords(words => ctx.send("studio:words:changed", words));
 }

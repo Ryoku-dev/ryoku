@@ -33,13 +33,14 @@ async function put(path: string, value: unknown) {
   await rename(`${path}.part`, path);
 }
 
-// registerWords with a stand-in for main's IPC: what studio:words answers, and what it sent
+// registerWords with a stand-in for main's IPC: what studio:words:get answers, and what
+// studio:words:changed carried
 function start(t: { after(fn: () => unknown): void }) {
   let answer: () => unknown = () => undefined;
   const sent: Words[] = [];
   const stop = registerWords({
-    handle(channel, fn) { assert.equal(channel, "studio:words"); answer = fn; },
-    send(channel, words) { assert.equal(channel, "studio:words"); sent.push(words); },
+    handle(channel, fn) { assert.equal(channel, "studio:words:get"); answer = fn; },
+    send(channel, words) { assert.equal(channel, "studio:words:changed"); sent.push(words); },
   });
   t.after(stop);
   return { now: () => answer() as Words, sent, stop };
