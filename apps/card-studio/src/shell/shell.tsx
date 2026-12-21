@@ -19,7 +19,7 @@ import { TooltipProvider } from "../ui/tooltip";
 import { ask, DialogHost } from "./dialogs.tsx";
 import { followLook } from "./look.ts";
 import { planOpen } from "./open-target.ts";
-import { finishMedia } from "./quit.ts";
+import { runQuit } from "./quit.ts";
 import { RyokuMark } from "./mark.tsx";
 import { railTarget } from "./rail.ts";
 import { navigate, useRoute } from "./router.ts";
@@ -50,23 +50,23 @@ async function railTo(place: string) {
 
 // Quit waits for the design to reach the disk, then for the Video and Music dialogs' jobs; when it cannot, the person chooses. A conflict
 // or a deleted design offers the copy (R21), never an export.
-async function quit() {
-  for (;;) {
-    const reason = await store.flush().then(() => null, (error: Error) => error.message);
-    if (reason === null) {
-      await finishMedia([finishVideo, finishMusic]);
-      return core.quitReady(true);
-    }
-    const copy = !!store.conflict;
-    const choice = await ask({
-      title: tr("Your latest changes are not saved"),
-      body: reason,
-      actions: [copy ? (store.conflict?.gone ? tr("Save as a new design") : tr("Save mine as a copy")) : tr("Try again"), tr("Quit without saving"), tr("Keep open")],
-    });
-    if (choice === 1) return core.quitReady(true);
-    if (choice !== 0) return core.quitReady(false);
-    if (copy) await store.resolve("copy").catch(fail);
-  }
+function quit() {
+  return runQuit({
+    flush: () => store.flush(),
+    finish: [finishVideo, finishMusic],
+    quitReady: core.quitReady,
+    ask: reason => {
+      const copy = !!store.conflict;
+      return ask({
+        title: tr("Your latest changes are not saved"),
+        body: reason,
+        actions: [copy ? (store.conflict?.gone ? tr("Save as a new design") : tr("Save mine as a copy")) : tr("Try again"), tr("Quit without saving"), tr("Keep open")],
+      });
+    },
+    retry: async () => {
+      if (store.conflict) await store.resolve("copy").catch(fail);
+    },
+  });
 }
 
 export function Shell() {
