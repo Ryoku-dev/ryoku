@@ -2,9 +2,9 @@
 set -uo pipefail
 root="$(dirname "$(dirname "$(realpath -- "$0")")")"
 # The fallback and its lock stay here: Electron's children never inherit
-# them, and a headless --job never opens a window.
-qml=${RYOKU_STUDIO_QML:-} lock=${RYOKU_STUDIO_LOCK:-}
-for arg; do case $arg in --job | --job=*) qml= ;; esac; done
+# them. Run by hand, the QML Studio is where the daemon puts it.
+qml=${RYOKU_STUDIO_QML-${XDG_CONFIG_HOME:-$HOME/.config}/quickshell/hub/studio} lock=${RYOKU_STUDIO_LOCK:-}
+[[ -d $qml || -n ${RYOKU_STUDIO_QML+x} ]] || qml=
 unset RYOKU_STUDIO_QML RYOKU_STUDIO_LOCK ELECTRON_RUN_AS_NODE __QUICKSHELL_CRASH_INFO_FD __QUICKSHELL_CRASH_DUMP_PID __QUICKSHELL_CRASH_SIGNAL
 electron="$root/electron/electron"
 if [[ ! -x $electron ]]; then
@@ -33,8 +33,12 @@ while :; do
   status=$?
   [[ -n $interrupted ]] || break
 done
+# Killed from outside (HUP, INT, KILL, TERM): that is a decision to stop, not a failure
+case $status in 129 | 130 | 137 | 143) [[ -n $stopping ]] || echo "ryoku-card-studio: Electron was stopped by a signal (status $status); not opening the QML Studio" >&2; exit "$status" ;; esac
 if [[ -z $stopping && -n $qml ]] && command -v qs >/dev/null &&
    (( status == 78 || (status != 0 && SECONDS - started < 10) )); then
+  if (( status == 78 )); then why="has no WebGL2"; else why="exited with status $status after $((SECONDS - started)) s"; fi
+  echo "ryoku-card-studio: Electron $why; opening the QML Studio" >&2
   # Opened without the daemon's flock, two quick opens share this lock
   [[ -z $lock ]] || exec flock -n -E 75 -o "$lock" qs -p "$qml"
   exec qs -p "$qml"

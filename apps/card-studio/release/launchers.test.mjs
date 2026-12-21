@@ -76,15 +76,33 @@ while :; do sleep 0.02; done
   });
 }
 
-test("a failed job answers alone: no QML window, and Electron never sees the fallback", (t) => {
-  for (const job of [["--job", '{"kind":"bake"}'], ['--job={"kind":"bake"}']]) {
-    const { launcher, env } = fixture(t, `[ -z "$RYOKU_STUDIO_QML$RYOKU_STUDIO_LOCK" ] || exit 3
-echo '{"error":"no job"}'
-exit 1
-`);
-    const run = spawnSync(launcher, job, { encoding: "utf8", env: { ...env, RYOKU_STUDIO_LOCK: join(env.HOME, "lock") } });
-    assert.deepEqual([run.status, run.stdout], [1, '{"error":"no job"}\n']);
+test("an outside signal ends the launcher with its status and opens nothing", (t) => {
+  for (const status of [129, 130, 137, 143]) {
+    const { launcher, env } = fixture(t, 'exit "$STATUS"\n');
+    const run = spawnSync(launcher, { encoding: "utf8", env: { ...env, STATUS: String(status) } });
+    assert.deepEqual([run.status, run.stdout], [status, ""]);
+    assert.match(run.stderr, /stopped by a signal/);
   }
+});
+
+test("the fallback says why on stderr", (t) => {
+  for (const [status, reason] of [[78, /no WebGL2/], [1, /status 1/]]) {
+    const { launcher, env } = fixture(t, 'exit "$STATUS"\n');
+    const run = spawnSync(launcher, { encoding: "utf8", env: { ...env, STATUS: String(status) } });
+    assert.match(run.stderr, reason);
+    assert.match(run.stderr, /opening the QML Studio/);
+  }
+});
+
+test("with RYOKU_STUDIO_QML unset the QML Studio is the Hub's studio folder", (t) => {
+  const { launcher, env } = fixture(t, "exit 1\n");
+  const { RYOKU_STUDIO_QML: _unused, ...bare } = env;
+  const studio = join(env.XDG_CONFIG_HOME, "quickshell/hub/studio");
+  mkdirSync(studio, { recursive: true });
+  const out = execFileSync(launcher, { encoding: "utf8", env: bare, stdio: ["ignore", "pipe", "ignore"] });
+  assert.equal(out.split("\n")[1], studio);
+  rmSync(studio, { recursive: true });
+  assert.equal(spawnSync(launcher, { env: bare }).status, 1);
 });
 
 test("fallbacks under the launcher's lock start one QML Studio", { timeout: 10000 }, async (t) => {
