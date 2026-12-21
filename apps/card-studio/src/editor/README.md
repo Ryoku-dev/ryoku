@@ -50,5 +50,5 @@ The Design workspace, the project store it edits and the Resources section (WP6)
 - The mesh scene's handles: CardCanvas gives its host no way to the scene's state. Preview's entrance,
   arrows and Space go through its `replay` and `sceneKeys` props.
 - Importing a QML layer.
-- Depth's local models stay off with their reason when Python lacks its packages (R16); this PC
-  has them, so the tests check that state only against `depth-ready`.
+- Depth's local models stay off with their reason when Python lacks its packages (R16); a machine
+  with them installs, so the tests check that state only against `depth-ready`.

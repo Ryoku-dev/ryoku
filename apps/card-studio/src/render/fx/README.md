@@ -67,10 +67,10 @@ draw anywhere else), then compares them cell by cell. Its pictures hold QML rend
 inside any git tree, such as the repo or the notes.
 
 ```
-node --import ./src/qmljs/hook.mjs src/render/fx/parity/parity.mjs /var/tmp/card-studio-wt/wp9-parity/gpu --gpu
+node --import ./src/qmljs/hook.mjs src/render/fx/parity/parity.mjs "$XDG_CACHE_HOME/ryoku-card-studio-dev/wp9-parity/gpu" --gpu
 ```
 
-On this PC's GPU (both sides on the RTX 4060) foil, sweep, diamond and the sticker match to the bit;
+On a desktop GPU (both sides on it) foil, sweep, diamond and the sticker match to the bit;
 the rest are within two levels in 255 (one but in rim's first cell and the scene's press and duotone
 filters), except where the shader quantizes a sampled value (the scene's ascii, pixel and dither
 filters, the plate's dots): there a value on a step's edge lands either side, in at most 0.26 % of a

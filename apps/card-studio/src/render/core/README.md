@@ -84,7 +84,7 @@ GPU (p95 up to 14.8) and 26 ms on SwiftShader, since every resize reallocates it
 `node scripts/parity.mjs --drag 240` runs on a mapped window in the sandbox's private weston:
 
 - `drag=240`: the `_drag` fixture (64 layers: glowing icons, gradient shapes, outlined paths, text)
-  moved every frame through the scheduler. On an RTX 4060, after the review fixes, the frame builds
+  moved every frame through the scheduler. On a desktop GPU, after the review fixes, the frame builds
   in 0.8 ms of CPU (median; p95 1.3, max 2.2) and 0.37 ms of GPU by timer query (median; p95 10,
   max 13); 0 frames in the 2 s after. The timer's tail is time waiting for the display, not dropped
   frames: in the review's probe frames came every 16.7 ms, none over 20.
@@ -100,7 +100,7 @@ mean something on the mapped window.
 project with the worktree's own `ryoku-hub` in a sandbox, renders every drawn plane at its bake size
 with `studio render --plane --at` (on the worktree's Hub QML, which matches that Go) and with this
 renderer (SwiftShader, device pixel ratio 1), and writes the mean and max error per plane
-(premultiplied, 0 to 255) with a difference picture to `/var/tmp/card-studio-wt/parity-wp2`
+(premultiplied, 0 to 255) with a difference picture to `$XDG_CACHE_HOME/ryoku-card-studio-dev/parity-wp2`
 (outside the repo: the QML pictures stay private). `--fixtures` adds `_kinds` and `_styles`, whose
 raster pictures go in with `studio import`; Go takes no SVG pictures and the web draws no QML, so
 those layers are left out of both sides.

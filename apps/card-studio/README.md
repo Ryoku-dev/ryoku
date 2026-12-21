@@ -2,8 +2,8 @@
 
 Card Studio designs the system card: an Electron window with a React renderer. Go
 (`ryoku-hub studio ...`) owns every lasting change and every share, so the app is a client of
-`ryoku-hub`, never a second writer. The plan is
-`notes/card-studio-electron/design.md` in the owner's ryoku-dev tree.
+`ryoku-hub`, never a second writer. The isolation rules below (R1) and the QML fallback (R5) are the rules
+the rest follows (an R number in a comment or README labels one of the design rules).
 
 ## Build, run, test, shoot
 
@@ -27,20 +27,24 @@ shoots the shell. By default WebGL runs on SwiftShader on Chromium's headless pl
 `--gpu` uses the real GPU in the sandbox's private headless weston and fails loudly on a software
 renderer. It prints `{out, size, webgl, renderer, info}` and never joins the shell bus.
 
+**Shared machines.** The built `ryoku-hub`, the run slots and the parity output live in
+`$XDG_CACHE_HOME/ryoku-card-studio-dev` (default `~/.cache`), made 0700 and refused if another user owns it.
+A run waits for a free display only when `CARD_STUDIO_GATE` names an absolute path to a program that
+exits 0 when it may go; this PC's agents set it to `/var/tmp/sandbox-gate.sh`. Unset, nothing waits.
+
 **Journeys.** `npm run test:ui` needs weston, Quickshell (`qs`) and the installed Hub QML and Lithic, so it
 runs on a Ryoku desktop and not in CI, which runs `check`, `test`, `build` and the launch and deployment tests.
 
-**Isolation (design.md R1).** Every Electron or `ryoku-hub` run, in a test, a journey, a shot or by hand,
+**Isolation (R1).** Every Electron or `ryoku-hub` run, in a test, a journey, a shot or by hand,
 goes through `scripts/sandbox.mjs`: a private `XDG_RUNTIME_DIR` with no `ryoku-shell.sock` (a test window
 on the owner's bus would take their `studio open` clicks), a fresh Electron `--user-data-dir`, temporary
 `HOME` and XDG roots, the worktree's own `ryoku-hub` first on PATH, and mapped windows only inside its
 private headless weston. Nothing runs on the owner's session, hidden windows included.
 
-**QML references.** `notes/card-studio-electron/qmlref.sh <template|project.json> <plane|card> <seconds>
-<out.png>` in the owner's ryoku-dev tree renders through the Hub's QML (`ryoku-hub studio render`) in a
-private headless weston. ryoku-hub, the qs it starts and weston get only PATH, LANG and the QML import
-path from the caller, temporary HOME and XDG roots and a private runtime dir (its qmlref.test.sh checks
-that). A plane name renders that plane alone; `card` is the whole card through CardShare, a signed share.
+**QML references.** `ryoku-hub studio render` draws a template or project through the Hub's QML, in a
+private headless weston, with only PATH, LANG and the QML import path from the caller, temporary HOME and
+XDG roots and a private runtime dir. A plane name renders that plane alone; `card` is the whole card
+through CardShare, a signed share.
 A layerless scene template renders an empty background plane, so compare scenes as whole cards. QML
 references and any picture of a classic face carry this machine's identity (user name, hardware, serial):
 keep them local, never commit or upload them. Goldens in this repo are SwiftShader renders of synthetic
@@ -64,7 +68,7 @@ section's title is `get title() { return tr("Create"); }`: `sync.py extract` fin
   XDG roots and TMPDIR, a private 0700 `XDG_RUNTIME_DIR` with no `ryoku-shell.sock`, `quickshell/hub`
   linked read-only, `QML_IMPORT_PATH`/`QML2_IMPORT_PATH` and `RYOKU_STUDIO_SURFACE=window` (so `studio
   render` works in the private weston). The worktree's `ryoku-hub` comes first on PATH, built once into
-  `/var/tmp/card-studio-wt/.hub-cache/<tree id of ryoku/hub/backend>/` (uncommitted Go included). A command
+  `$XDG_CACHE_HOME/ryoku-card-studio-dev/.hub-cache/<tree id of ryoku/hub/backend>/` (mode 0700, owner checked) (uncommitted Go included). A command
   named `electron` gets the mode switches and `--user-data-dir=<box>/electron`. Every child leads its own
   process group; `close()`, exit, Ctrl-C, SIGTERM and SIGHUP kill the group and delete the box. At most 4
   boxes run at once (flock on `.slots/0..3`). `test/sandbox.test.ts` fails when a script or test imports
@@ -193,7 +197,7 @@ every line arrives before the exit.
 - **Primitives.** `src/ui` holds Ryoni's primitives (T3 Code, MIT). Add new ones as new files there.
 - **Project types.** `src/shared/project.ts` (from studio.go and studioscene.go). `src/shared/limits.ts`
   holds the schema the app was built for; the shell warns when the installed ryoku-hub differs.
-- **Hub JS (design.md R3).** The Hub's QML JavaScript is imported from this tree, never copied or
+- **Hub JS (R3).** The Hub's QML JavaScript is imported from this tree, never copied or
   ported: `import * as Studio from "@hub/studio/editor/Studio.js"`. A Vite plugin and a Node loader hook
   resolve `@hub/<path>` to `ryoku/hub/quickshell/<path>` and wrap the file (`.pragma` stripped, `.import`
   turned into imports, top-level names exported, `Qt.vector3d` and `Qt.vector4d` shimmed); the types are
@@ -248,7 +252,7 @@ fits the card (or the focus plane's box) or follows `view`, copies the shared re
 own canvas, sends the pointer to its SceneView and the tilt to the card when `interactive`, and runs no
 frame at rest. Its `className` sizes it.
 
-**Store.** Every area codes against `ProjectStore` (design.md R6, R19 to R23); the flows (WP7) and the
+**Store.** Every area codes against `ProjectStore` (R6, R19 to R23); the flows (WP7) and the
 AI chat panel (WP8) test against `createFakeStore(project, id)` until WP6 builds the real one on Go. The
 fake keeps a disk of designs by id and follows the contract's rules:
 
@@ -271,7 +275,7 @@ fake keeps a disk of designs by id and follows the contract's rules:
 - `failNextSave("error" | "conflict")` refuses the next save; `saves()` lists what reached the disk.
 
 `src/store/` is WP0's first store, which WP6 replaces. Its conflict handling merges outside edits field
-by field (`src/store/merge.ts`); design.md R20 supersedes that: nothing is merged.
+by field (`src/store/merge.ts`); R20 supersedes that: nothing is merged.
 
 ### SceneView (WP0b-C)
 
@@ -318,12 +322,11 @@ draws the preset at the state SceneView gives those settings, `t` being the scen
 
 ## Who owns what
 
-Each package works in its own worktree (`/var/tmp/card-studio-wt/<wp>`, branch `cs/<wp>`), edits only
+Each package works in its own worktree and branch, edits only
 the paths it owns and asks for anything else in its report. Shared files belong to the integrator:
 package.json and its lock, `electron/main.mts`, `electron/preload.cts`, `electron/ipc/index.mts`,
 `src/render/core/types.ts`, `src/shared/**` (except files a brief names), `src/dev/harness.tsx` and this
 README. Notes about an area go in a `README.md` inside its own folder. The briefs are
-`notes/card-studio-electron/wave1.md` in the owner's ryoku-dev tree.
 
 | WP | Owns |
 |---|---|
@@ -343,4 +346,4 @@ README. Notes about an area go in a `README.md` inside its own folder. The brief
 | 8 AI chat panel | `src/assistant/**`, `electron/ipc/assistant.mts` |
 
 Integration merges WP0b, WP2, WP9, WP3, WP4, WP6, the WP5 rig with its presets, WP7, WP8, then the rest,
-each followed by check, test, build, the parity script and private-weston shots (design.md R18).
+each followed by check, test, build, the parity script and private-weston shots (R18).

@@ -1,4 +1,4 @@
-// The contracts between the renderer areas (notes/card-studio-electron/contracts.ts, WP0b). Areas
+// The contracts between the renderer areas (WP0b). Areas
 // import these types; only the integrator changes them (ask in your report). A scene or pass
 // receives numbers, colours and textures: never paths or code from a card (studioscene.go:15-16).
 // The project store's contract is in src/shared/store.ts.

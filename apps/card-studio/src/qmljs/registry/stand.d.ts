@@ -4,7 +4,7 @@
 export const stockStand: string;
 /** The Stand's name from a motto: its last clause, cut to the words that fit. */
 export function standName(tagline: string, stockTagline: string): string;
-/** The English title, such as "NERO'S BIZARRE MACHINE". */
+/** The English title, such as "MIRA'S BIZARRE MACHINE". */
 export function title(name: string): string;
 export function grade(value: number, floors: readonly number[]): string;
 export function of(machine: { points?: number; level?: number }): string;

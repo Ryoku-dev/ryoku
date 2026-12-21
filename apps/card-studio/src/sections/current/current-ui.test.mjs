@@ -176,13 +176,13 @@ test("Your card: pick, tune and undo, refuse a word, switch layout, wear and tak
     field.dispatchEvent(new Event("input", { bubbles: true }));
     field.blur();
   })()`);
-  await type("<b>Nero</b>");
+  await type("<b>Mira</b>");
   await until(() => view.evaluate("document.querySelector('.word-bad') !== null"), "the refusal");
   await shot("words-refused");
   await sleep(500);
   assert.equal((await profile()).text?.name ?? "", "");
-  await type("Nero");
-  await until(async () => (await profile()).text?.name === "Nero", "the name");
+  await type("Mira");
+  await until(async () => (await profile()).text?.name === "Mira", "the name");
 
   // layout: the plate and the card, and the figure side
   await tab("Layout");
