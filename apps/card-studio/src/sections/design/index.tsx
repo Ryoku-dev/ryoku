@@ -6,7 +6,6 @@ import { Placeholder } from "../../shell/placeholder.tsx";
 import { useStore } from "../../store/index.ts";
 import { Button } from "../../ui/button";
 import type { Section } from "../registry.ts";
-import { tr } from "../../shared/i18n.ts";
 
 function Design() {
   const open = useStore(s => !!s.project);
