@@ -13,7 +13,7 @@ import * as THREE from "three";
 import type { CardScene } from "../../../shared/project.ts";
 import type { SceneModule, SceneState } from "../../core/types.ts";
 import { worlds } from "../view.ts";
-import { qtAdditive, qtBatch, qtColor, qtDefault, qtMesh, qtShader, qtSrgb, shared } from "./qt.ts";
+import { disposeTree, qtAdditive, qtBatch, qtColor, qtDefault, qtMesh, qtShader, qtSrgb } from "./qt.ts";
 import { createRig } from "./rig.ts";
 
 export type WorldPreset = "pond" | "city" | "garden" | "aurora" | "cosmos" | "mesh" | "cloud";
@@ -68,8 +68,8 @@ export function worldScene(preset: WorldPreset, part?: (world: World) => Part): 
       let width = 630, height = 880;
       rig.pose({ yaw: settings.yaw || 0, pitch: settings.pitch || 0, zoom: settings.zoom || 1, opening: 0 });
 
-      // the sky (:99-115), but behind the mesh preset's own plane; the atmosphere (:52-71) and
-      // the water or street (:125-141) for pond and city
+      // the sky (:99-115) for every preset but the mesh, whose plane takes its place; the
+      // atmosphere (:52-71) and the water or street (:125-141) for pond and city
       const sky = qtShader(planeVert, skyFrag, {
         night: ["bool", false], scene: ["int", id], wind: ["float", 0], phase: ["float", 0], yaw: ["float", 0], pitch: ["float", 0],
       });
@@ -161,14 +161,4 @@ export function worldScene(preset: WorldPreset, part?: (world: World) => Part): 
       };
     },
   };
-}
-
-// Frees every instance buffer, material and own geometry under `root`; Qt's meshes stay.
-function disposeTree(root: THREE.Object3D) {
-  root.traverse(node => {
-    if (!(node instanceof THREE.Mesh)) return;
-    if (node instanceof THREE.InstancedMesh) node.dispose();
-    if (!shared.has(node.geometry)) node.geometry.dispose();
-    for (const material of [node.material].flat()) material.dispose();
-  });
 }

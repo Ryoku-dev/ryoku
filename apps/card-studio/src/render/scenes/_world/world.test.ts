@@ -1,10 +1,12 @@
 // The rig's pure half held to Qt Quick 3D 6.12 as measured (README.md) and to World.qml's
 // numbers. Run: node --import ./src/qmljs/hook.mjs --test src/render/scenes/_world/world.test.ts
 import assert from "node:assert/strict";
+import { existsSync, readFileSync } from "node:fs";
 import { test } from "node:test";
 import * as Diorama from "@hub/components/about/scenes/Diorama.js";
 import * as THREE from "three";
-import { qtBatch, qtColor, qtDefault, qtEuler, qtSrgb } from "./qt.ts";
+import { hub } from "../../../qmljs/transform.mjs";
+import { disposeTree, qtBatch, qtColor, qtDefault, qtEuler, qtMesh, qtShader, qtSrgb } from "./qt.ts";
 import { createRig } from "./rig.ts";
 
 const close = (actual: number, expected: number, within: number, what: string) =>
@@ -100,4 +102,54 @@ test("Diorama gives the same pieces for the same input, tinted #rrggbb", () => {
   }
   const pond = Diorama.draw("pond", false);
   assert.deepEqual([pond.blocks.length, pond.lights.length, pond.drums.length], [618, 261, 11]);
+});
+
+test("every Qt keyword in World's shaders is one the preludes define", () => {
+  // the shaders World.qml and the scene QML it builds on name: three.js only logs a shader that
+  // fails to compile and draws nothing for it, where Qt draws it
+  const scenes = `${hub}components/about/scenes/`;
+  const read = (name: string) => readFileSync(scenes + name, "utf8");
+  const shaders = new Set<string>(), qml = new Set(["World"]);
+  for (const name of qml)
+    for (const [, type, shader] of read(`${name}.qml`).matchAll(/\b([A-Z]\w*)\s*\{|"(\w+\.(?:vert|frag))"/g))
+      if (shader) shaders.add(shader);
+      else if (existsSync(`${scenes}${type}.qml`)) qml.add(type);
+  assert.ok(shaders.has("Plane.vert") && shaders.has("Field.vert") && shaders.has("Splat.frag"), [...shaders].join(" "));
+  const { vertexShader, fragmentShader } = qtShader("", "", {});
+  for (const shader of shaders) {
+    const code = read(shader).replace(/\/\/.*|\/\*[\s\S]*?\*\//g, "");
+    const prelude = shader.endsWith(".vert") ? vertexShader : fragmentShader;
+    const defined = new Set([...(prelude + code).matchAll(/#define (\w+)/g)].map(([, name]) => name));
+    const missing = [...new Set(code.match(/\b[A-Z][A-Z0-9_]*\b/g))].filter(word => !defined.has(word));
+    assert.deepEqual(missing, [], `${shader} names Qt keywords that qt.ts's preludes lack`);
+  }
+});
+
+test("dispose frees what everything drawn under the world holds, never Qt's shared meshes", () => {
+  const freed = new Set<object>();
+  const watch = <T extends { addEventListener(type: "dispose", listener: () => void): void }>(what: T) => {
+    what.addEventListener("dispose", () => freed.add(what));
+    return what;
+  };
+  const sphere = new THREE.Mesh(qtMesh.sphere, watch(new THREE.MeshBasicMaterial()));
+  const points = new THREE.Points(watch(new THREE.BufferGeometry()), watch(new THREE.PointsMaterial()));
+  const lines = new THREE.LineSegments(watch(new THREE.BufferGeometry()), watch(new THREE.LineBasicMaterial()));
+  const sprite = new THREE.Sprite(watch(new THREE.SpriteMaterial()));
+  const batch = watch(qtBatch([[0, 0, 0, 10, 10, 10, "#808080", 0, 0, 0]], watch(qtDefault()))!);
+  const root = new THREE.Group().add(sphere, new THREE.Group().add(points, lines), sprite, batch);
+  const shared = () => assert.fail("disposed one of Qt's shared meshes");
+  qtMesh.sphere.addEventListener("dispose", shared);
+  qtMesh.cube.addEventListener("dispose", shared);
+  try {
+    disposeTree(root);
+  } finally {
+    qtMesh.sphere.removeEventListener("dispose", shared);
+    qtMesh.cube.removeEventListener("dispose", shared);
+  }
+  const held: Record<string, object> = {
+    "mesh material": sphere.material, "points geometry": points.geometry, "points material": points.material,
+    "lines geometry": lines.geometry, "lines material": lines.material, "sprite material": sprite.material,
+    "instance buffers": batch, "batch material": batch.material,
+  };
+  assert.deepEqual(Object.keys(held).filter(name => !freed.has(held[name])), []);
 });

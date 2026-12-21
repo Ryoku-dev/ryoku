@@ -31,7 +31,18 @@ export const qtMesh = {
   cylinder: new THREE.CylinderGeometry(49.98, 49.98, 99.96, 40),
   sphere: new THREE.SphereGeometry(49.476, 50, 50, Math.PI / 50),
 };
-export const shared = new Set<THREE.BufferGeometry>(Object.values(qtMesh));
+const shared = new Set<THREE.BufferGeometry>(Object.values(qtMesh));
+
+/** Frees what everything drawn under `root` holds (meshes and their instance buffers, points,
+ *  lines, sprites): geometries and materials. Qt's shared meshes stay; textures are their maker's. */
+export function disposeTree(root: THREE.Object3D) {
+  root.traverse(node => {
+    if (node instanceof THREE.InstancedMesh) node.dispose();
+    const { geometry, material } = node as Partial<THREE.Mesh>;
+    if (geometry && !shared.has(geometry)) geometry.dispose();
+    if (material) for (const each of [material].flat()) each.dispose();
+  });
+}
 
 /** Qt's eulerRotation in degrees: Z first, then X, then Y (QQuaternion::fromEulerAngles). */
 export const qtEuler = (x: number, y: number, z: number) =>

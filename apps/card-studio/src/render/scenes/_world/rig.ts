@@ -1,5 +1,6 @@
 // World.qml's camera rig (:41-51) and its pickers: hitGround (:19-26) and mapFrom3DScene, which
-// Grove's branchAt reads. Plain three.js math, so node --test can check it.
+// Grove's branchAt reads, ported from World.qml at 1f47947a0 (origin/unstable-dev). Plain
+// three.js math, so node --test can check it.
 import * as THREE from "three";
 
 export interface Pose { yaw: number; pitch: number; zoom: number; opening: number }

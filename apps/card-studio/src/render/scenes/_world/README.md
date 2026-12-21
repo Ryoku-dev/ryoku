@@ -8,10 +8,10 @@ mesh plane). Line numbers below are World.qml's unless a file is named.
 | File | What it holds |
 |---|---|
 | `world.ts` | `worldScene(preset, part?)`, the `World` and `Part` types, `lensPlane`, `WorldPreset`, `Pieces` |
-| `qt.ts` | Qt Quick 3D's look: `qtColor`, `qtSrgb`, `qtDefault`, `qtShader`, `qtAdditive`, `qtBatch`, `qtMesh`, `qtEuler`, `Piece` |
+| `qt.ts` | Qt Quick 3D's look: `qtColor`, `qtSrgb`, `qtDefault`, `qtShader`, `qtAdditive`, `qtBatch`, `qtMesh`, `qtEuler`, `Piece`; `disposeTree` |
 | `rig.ts` | the camera rig, `hitGround`, `project`, `groundY`: plain three.js math |
 | `index.ts` | `_world`, the debug scene (below) |
-| `world.test.ts` | the pure half against Qt's measured numbers |
+| `world.test.ts` | the pure half against Qt's measured numbers, World's shader keywords, `disposeTree` |
 | `worldref.sh` | a QML reference of World.qml alone (below) |
 | `worldref.test.ts` | `worldref.sh` against the rig's `hitGround` (skipped without weston and Qt's `qml`) |
 | `../mesh/index.ts` | the mesh preset, the smallest part there is |
@@ -72,7 +72,7 @@ Counts are Diorama's, by day and by night alike. The clear colour is `#1e1938`, 
 |---|---|
 | `frame?(state)` | before each draw: set uniforms, transforms and visibility from `SceneState`, as the QML bindings do |
 | `branchAt?(x, y)` | garden: the branch under a view point, or -1 (Grove.qml:24-37) |
-| `dispose?()` | only for what is not a mesh or material under `world.scene`: the rig frees those itself (the instance buffers too, never `qtMesh`) |
+| `dispose?()` | only for what the rig does not free: it frees the geometry and materials of everything drawn under `world.scene` (meshes and their instance buffers, points, lines, sprites), never `qtMesh`; a texture stays its maker's |
 
 `lensPlane(material, z, sx, sy)` is a `#Rectangle` under the camera at `z` with Qt's scale:
 `world.lens.add(lensPlane(material, -3600, 17.78, 24.8))` fills the whole view behind everything,
@@ -123,7 +123,9 @@ const field = qtShader(fieldVert, fieldFrag, {
 - The keywords the World shaders use are defined: `VARYING`, `MAIN`, `POSITION`, `VERTEX`, `NORMAL`,
   `UV0`, `MODEL_MATRIX`, `MODELVIEWPROJECTION_MATRIX`, `NORMAL_MATRIX`, `CAMERA_POSITION`,
   `INSTANCE_MODEL_MATRIX`, `INSTANCE_MODELVIEWPROJECTION_MATRIX`, `INSTANCE_INDEX`, `INSTANCE_COLOR`,
-  `FRAGCOLOR`. Anything else fails to compile: add it to the preludes in `qt.ts`.
+  `FRAGCOLOR`. Anything else fails to compile: add it to the preludes in `qt.ts`. three.js only
+  logs that and draws nothing for the material, where Qt draws it, so `world.test.ts` fails when a
+  shader World.qml or the scene QML it loads names (Aurora's, the splats') uses a missing one.
 - `params` carry the QML material's flags: `sourceBlend: One`, `destinationBlend: One`,
   `depthDrawMode: NeverDepthDraw` is `...qtAdditive`; `cullMode: Material.NoCulling` is
   `side: THREE.DoubleSide`. Qt's default culls back faces, as three.js does.
@@ -215,6 +217,8 @@ flicker in Qt too (the pond island's drums overlap from y -6 to -4).
 
 Aurora.qml builds its field and halos from QtQuick3D.Helpers, which `qtMesh` does not cover.
 `PlaneGeometry { meshResolution: Qt.size(176, 176) }` most likely counts vertices (its default
-2 x 2 is one quad), which is `new THREE.PlaneGeometry(1500, 1500, 175, 175)` turned onto XZ; and
-which axis `TorusGeometry` (rings 112, segments 6) turns around is not documented. Check both
-against a `worldref.sh` picture.
+2 x 2 is one quad), which is `new THREE.PlaneGeometry(1500, 1500, 175, 175).rotateX(-Math.PI / 2)`.
+The turn goes into the geometry, as `plane: PlaneGeometry.XZ` builds it there: Field.vert reads
+the attribute itself (`VERTEX.xz`), so a mesh turned by `rotation.x` instead hands it `(x, 0)` and
+the field collapses onto one line. Which axis `TorusGeometry` (rings 112, segments 6) turns around
+is not documented. Check both against a `worldref.sh` picture.
