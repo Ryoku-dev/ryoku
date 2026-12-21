@@ -10,7 +10,6 @@ Go validates it, and the store previews it until Apply (one undo step) or Discar
 | `session.ts` | the conversation: model discovery, the request, the reply's frames, the proposal and its binding |
 | `editing.ts` | `Project.qml`'s `makeLayer` and `patched`, which `propose()` needs |
 | `index.tsx` | `AssistantPanel`, the docked `AssistantSidebar`, the rail's `AssistantToggle`, the open state |
-| `legacy-store.ts` | today's `src/store` seen as a `ProjectStore`; goes when WP6's store lands |
 | `assistant.css` | colour roles, and the style's own corners and paints in the desktop's look |
 
 Main's side is `electron/ipc/assistant.mts`: `studio:assistant:rpc` (harnesses, providers, OMP's
@@ -50,8 +49,7 @@ models), `studio:assistant:send` `{turn, request}` (answers once the engine star
 - A proposal never changes qml layers or the face (`propose()` refuses them), and the caption says
   custom QML is hidden in the preview, as the QML Studio's was. If the canvas draws them (a saved
   still), drop `hidesCode` and that caption in `index.tsx`.
-- Pass the new store to the shell's `AssistantSidebar` directly and delete `legacy-store.ts` with
-  the `asProjectStore` call: `asProjectStore` already hands a `ProjectStore` back as it is.
+- The shell passes the project store to `AssistantSidebar` as it is.
 
 ## Tests
 

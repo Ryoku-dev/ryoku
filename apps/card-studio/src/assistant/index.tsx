@@ -17,7 +17,6 @@ import { Button } from "../ui/button";
 import "./assistant.css";
 import { Session, stepText, type Exit, type Library, type Message, type Step } from "./session.ts";
 
-export { asProjectStore } from "./legacy-store.ts";
 
 // main's side, electron/ipc/assistant.mts; the library as editor/Library.qml takes it
 const engine = {
