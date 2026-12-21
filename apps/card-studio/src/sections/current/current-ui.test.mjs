@@ -208,6 +208,16 @@ test("Your card: pick, tune and undo, refuse a word, switch layout, wear and tak
   // every tile draws its picture through studio://, Caracalla, the picture in use and the ten gallery ones
   await until(() => view.evaluate("(() => { const art = [...document.querySelectorAll('.tile-art img')]; return art.length === 12 && art.every(i => i.complete && i.naturalWidth > 0); })()"), "the gallery tiles drawn");
   await shot("picture-worn");
+  // G18: "Add picture to design" opens the worn design in Design with the picture as one undoable layer
+  await tab("Picture");
+  await until(() => click(".tile", "moon"), "the moon tile while worn");
+  await until(async () => (await hero()).source === "moon.png", "the moon in profile.json while worn");
+  const layers = async () => (await hub("studio", "load", id)).layers.filter(layer => layer.kind === "image").length;
+  const before = await layers();
+  await until(() => click("button", "Add picture to design"), "Add picture to design");
+  await until(() => view.evaluate("!!document.querySelector('input[aria-label=\"Design name\"]')"), "Design");
+  assert.equal(await click(".activity-rail .rail-action", "Your card"), true);
+  await until(async () => (await selected()) === "Card", "Your card again");
   await tab("Adjust");
   await shot("adjust-worn");
   await tab("Card");

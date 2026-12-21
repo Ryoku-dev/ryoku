@@ -47,7 +47,8 @@ export function Covered({ card, editing, onUnwear }: { card: CardProfile | null;
 export async function openWornDesign(card: CardProfile | null): Promise<boolean> {
   const id = wornId(card);
   if (!id) return false;
-  const opened = await store.open(id).catch(() => false);
+  // open() answers nothing: it either loads the design or rejects (shared/store.ts)
+  const opened = await store.open(id).then(() => true, () => false);
   if (!opened) {
     toast(tr("The open design could not be saved, so it stays open."), { error: true });
     return false;
