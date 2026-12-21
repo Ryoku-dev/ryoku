@@ -1,0 +1,273 @@
+// The Design workspace in the real main process, in a sandbox (scripts/sandbox.mjs): npm run build
+// first, then npm run test:ui. Mouse, keys and a file drop go in through the DevTools protocol, as a
+// person's would, against the ryoku-hub this worktree builds. With CARD_STUDIO_SHOTS=<dir> it also
+// saves the workspace in the four styles, dark and light, at 960x540 and wide.
+import assert from "node:assert/strict";
+import { mkdir, writeFile } from "node:fs/promises";
+import { createServer } from "node:net";
+import { join } from "node:path";
+import { test } from "node:test";
+import { setTimeout as sleep } from "node:timers/promises";
+import electron from "electron";
+import { sandbox } from "../scripts/sandbox.mjs";
+
+const app = join(import.meta.dirname, "..");
+const CTRL = 2, SHIFT = 8;
+
+async function until(read, what, ms = 20_000) {
+  const end = Date.now() + ms;
+  for (;;) {
+    const value = await read();
+    if (value) return value;
+    if (Date.now() > end) throw new Error(`timed out waiting for ${what}`);
+    await sleep(100);
+  }
+}
+
+// the window through the DevTools protocol: evaluate, and input as the person gives it
+async function devtools(port) {
+  const target = await until(async () => (await (await fetch(`http://127.0.0.1:${port}/json/list`)).json())
+    .find(item => item.type === "page" && item.url.startsWith("studio://app/")), "the window");
+  const socket = new WebSocket(target.webSocketDebuggerUrl);
+  await new Promise((done, fail) => { socket.onopen = done; socket.onerror = fail; });
+  const waiting = new Map();
+  let next = 0;
+  socket.onmessage = event => {
+    const message = JSON.parse(event.data);
+    waiting.get(message.id)?.(message);
+    waiting.delete(message.id);
+  };
+  const send = (method, params = {}) => new Promise((done, fail) => {
+    const id = ++next;
+    waiting.set(id, m => m.error ? fail(new Error(`${method}: ${m.error.message}`)) : done(m.result));
+    socket.send(JSON.stringify({ id, method, params }));
+  });
+  const evaluate = async expression => {
+    const answer = await send("Runtime.evaluate", { expression, returnByValue: true, awaitPromise: true });
+    if (answer.exceptionDetails) throw new Error(`${expression}: ${answer.exceptionDetails.exception?.description}`);
+    return answer.result.value;
+  };
+  const mouse = (type, { x, y }, held = true) => send("Input.dispatchMouseEvent",
+    { type, x, y, button: held || type === "mouseReleased" ? "left" : "none", buttons: held && type !== "mouseReleased" ? 1 : 0, clickCount: 1 });
+  const centre = expression => evaluate(`(() => {
+    const element = ${expression};
+    const r = element?.getBoundingClientRect();
+    return r && r.width ? { x: r.x + r.width / 2, y: r.y + r.height / 2 } : null;
+  })()`);
+  const view = {
+    send, evaluate, centre,
+    close: () => socket.close(),
+    async click(expression) {
+      const at = await until(() => centre(expression), expression);
+      await mouse("mouseMoved", at, false);
+      await mouse("mousePressed", at);
+      await mouse("mouseReleased", at);
+    },
+    // pressed on `expression`, moved by dx in five steps; answers the release
+    async hold(expression, dx) {
+      const at = await until(() => centre(expression), expression);
+      await mouse("mouseMoved", at, false);
+      await mouse("mousePressed", at);
+      for (let i = 1; i <= 5; i++) await mouse("mouseMoved", { x: at.x + dx * i / 5, y: at.y });
+      return () => mouse("mouseReleased", { x: at.x + dx, y: at.y });
+    },
+    async key(key, modifiers = 0) {
+      const code = key.length === 1 ? `Key${key.toUpperCase()}` : key;
+      const vk = key.length === 1 ? key.toUpperCase().charCodeAt(0) : { ArrowRight: 39 }[key];
+      for (const type of ["rawKeyDown", "keyUp"]) await send("Input.dispatchKeyEvent", { type, key, code, windowsVirtualKeyCode: vk, modifiers });
+    },
+  };
+  return view;
+}
+
+// a stand-in for the ryoku-shell daemon that opens designs in the window
+function fakeBus(path) {
+  let conn;
+  const server = createServer(socket => {
+    conn = socket;
+    socket.on("data", () => undefined);
+    socket.write(JSON.stringify({ op: "hello", v: 1, topics: [], methods: [] }) + "\n");
+  });
+  server.listen(path);
+  let id = 0;
+  return { open: section => conn.write(JSON.stringify({ op: "cmd", id: ++id, target: "studio", fn: "open", args: [section] }) + "\n"), close: () => server.close() };
+}
+
+const button = text => `[...document.querySelectorAll("button, [role=tab]")].find(b => !b.disabled && (b.textContent.trim() === ${JSON.stringify(text)} || b.getAttribute("aria-label") === ${JSON.stringify(text)}))`;
+const NAME = `document.querySelector('input[aria-label="Design name"]')?.value`;
+const ALERT = `[...document.querySelectorAll(".ed-notice[role=alert]")].map(n => n.innerText).join("\\n")`;
+const ROW = name => `[...document.querySelectorAll(".ed-layer-row")].find(row => row.querySelector(".ed-layer-name")?.textContent === ${JSON.stringify(name)})`;
+const OUTLINE = `document.querySelector(".stage-outline")`;
+const near = (a, b) => Math.abs(a - b) < 1e-6;
+
+test("Design makes, moves, undoes, reopens, takes a GIF, meets outside edits and deletes, and pastes layers", { timeout: 600_000 }, async t => {
+  const box = await sandbox();
+  t.after(() => box.close());
+  const hub = async (...args) => {
+    const { code, stdout, stderr } = await box.run("ryoku-hub", ["studio", ...args]);
+    if (code !== 0) throw new Error(`ryoku-hub studio ${args.join(" ")}: ${stderr}${stdout}`);
+    return JSON.parse(stdout);
+  };
+  const layer = async (id, layerId) => (await hub("load", id)).layers.find(l => l.id === layerId);
+  // the look comes from these files; the app watches their folder, so it has to be there first
+  const look = join(box.env.XDG_CONFIG_HOME, "ryoku");
+  await mkdir(look);
+  const wear = (design, mode) => Promise.all([
+    writeFile(join(look, "shell.json"), JSON.stringify({ theme: { design } })),
+    writeFile(join(look, "matugen.json"), JSON.stringify({ mode })),
+  ]);
+  await wear("lithic", "dark");
+
+  const a = (await hub("create", "--name", "Journey", "--template", "paper")).id;
+  const b = (await hub("create", "--name", "Elsewhere")).id;
+  const bus = fakeBus(join(box.env.XDG_RUNTIME_DIR, "ryoku-shell.sock"));
+  t.after(() => bus.close());
+  const child = box.spawn(electron, ["--ozone-override-screen-size=1600,1000", "--remote-debugging-port=0", app], { stdio: ["ignore", "pipe", "pipe"] });
+  let stderr = "";
+  child.stdout.resume();
+  child.stderr.on("data", chunk => { stderr += chunk; });
+  const port = await until(() => /DevTools listening on ws:\/\/127\.0\.0\.1:(\d+)\//.exec(stderr)?.[1], "DevTools");
+  const view = await devtools(port);
+  t.after(() => view.close());
+  const size = (width, height) => view.send("Emulation.setDeviceMetricsOverride", { width, height, deviceScaleFactor: 1, mobile: false });
+  await size(1440, 900);
+  await until(async () => (await view.evaluate("document.body.innerText"))?.includes("Elsewhere"), "the designs list");
+  const opened = async (id, name) => {
+    bus.open(`design/${id}`);
+    await until(async () => (await view.evaluate(NAME)) === name, `${name} in Design`);
+  };
+  await opened(a, "Journey");
+
+  // a new text layer, saved
+  await view.click(button("Add text"));
+  const text = await until(async () => (await hub("load", a)).layers.find(l => l.kind === "text" && l.text === "Your words"), "the text on disk");
+
+  // dragged aside, then undone and redone, each saved as it stands
+  const release = await view.hold(OUTLINE, 80);
+  await release();
+  const moved = await until(async () => { const l = await layer(a, text.id); return l.x > text.x + 0.02 && l; }, "the move on disk");
+  await view.key("z", CTRL);
+  await until(async () => near((await layer(a, text.id)).x, text.x), "Undo on disk");
+  await view.key("Z", CTRL | SHIFT);
+  await until(async () => near((await layer(a, text.id)).x, moved.x), "Redo on disk");
+
+  // another design and back: the layers shown are the ones saved
+  await opened(b, "Elsewhere");
+  await opened(a, "Journey");
+  await view.click(button("Layers"));
+  const shown = () => view.evaluate(`[...document.querySelectorAll(".ed-layer-row .ed-layer-name")].map(e => e.textContent).sort()`);
+  assert.deepEqual(await until(shown, "the layer rows"), (await hub("load", a)).layers.map(l => l.name).sort());
+
+  // an animated GIF let go over the card is added and saved; the next save still finds its base
+  const gif = join(box.env.HOME, "moving.gif");
+  const made = await box.run("python3", ["-I", "-c", `from PIL import Image
+frames = [Image.new("RGB", (48, 48), c) for c in ("red", "lime", "blue")]
+frames[0].save(${JSON.stringify(gif)}, save_all=True, append_images=frames[1:], duration=120, loop=0)`]);
+  assert.equal(made.code, 0, made.stderr);
+  const stage = await view.centre(`document.querySelector(".stage")`);
+  const data = { items: [], files: [gif], dragOperationsMask: 1 };
+  for (const type of ["dragEnter", "dragOver", "drop"]) await view.send("Input.dispatchDragEvent", { type, x: stage.x, y: stage.y + 40, data });
+  const picture = await until(async () => {
+    const p = await hub("load", a);
+    const l = p.layers.find(x => x.kind === "image");
+    return l && p.assets[l.src]?.frames > 1 && l;
+  }, "the GIF on disk");
+  await view.evaluate(`document.querySelector(".stage").focus()`);
+  await view.key("ArrowRight", SHIFT);
+  await until(async () => (await layer(a, picture.id)).x > picture.x, "a nudge saved after the GIF");
+  assert.equal(await view.evaluate(ALERT), "");
+
+  // an outside edit while nothing waits comes straight in
+  await hub("set", a, "name=Set outside");
+  await until(async () => (await view.evaluate(NAME)) === "Set outside", "the outside name");
+  await sleep(1500);
+  assert.equal(await view.evaluate(ALERT), "");
+
+  // one while a drag holds unsaved work: the banner, and each way out of it
+  const conflict = async name => {
+    const before = await layer(a, picture.id);
+    await view.click(ROW(picture.name));
+    const let_go = await view.hold(OUTLINE, 40);
+    await hub("set", a, `name=${name}`);
+    await until(async () => (await view.evaluate(ALERT)).includes("This design changed elsewhere"), `the banner for ${name}`);
+    await let_go();
+    await sleep(1500); // no autosave while it shows
+    assert.equal((await hub("load", a)).name, name);
+    return before;
+  };
+  await conflict("Theirs 1");
+  await view.click(button("Keep mine"));
+  await until(async () => { const p = await hub("load", a); return p.name === "Set outside" && p.layers.find(l => l.id === picture.id).x > picture.x; }, "mine kept");
+
+  const before = await conflict("Theirs 2");
+  await view.click(button("Reload theirs"));
+  await until(async () => (await view.evaluate(NAME)) === "Theirs 2", "theirs reloaded");
+  await sleep(1500);
+  const theirs = await hub("load", a);
+  assert.equal(theirs.name, "Theirs 2");
+  assert.ok(near(theirs.layers.find(l => l.id === picture.id).x, before.x));
+
+  const listed = async () => (await hub("list")).map(d => d.id);
+  await conflict("Theirs 3");
+  await view.click(button("Compare"));
+  await until(async () => (await view.evaluate(`document.querySelectorAll(".ed-compare canvas").length`)) === 2, "Compare");
+  await view.click(button("Save mine as a copy"));
+  const copy = await until(async () => (await listed()).find(id => id !== a && id !== b), "the copy");
+  const kept = await hub("load", copy);
+  await until(async () => (await view.evaluate(NAME)) === kept.name, "the copy open");
+  assert.equal((await hub("load", a)).name, "Theirs 3");
+  assert.ok(kept.layers.find(l => l.id === picture.id).x > before.x);
+  assert.equal(await view.evaluate(ALERT), "");
+
+  // deleted outside while a drag holds unsaved work: the draft is saved as a new design, without
+  // the GIF, whose file went with the folder; the message names what was lost
+  await view.click(ROW(text.name));
+  const let_go = await view.hold(OUTLINE, 40);
+  await hub("delete", copy);
+  await until(async () => (await view.evaluate(ALERT)).includes("deleted outside Card Studio"), "the deleted banner");
+  await let_go();
+  await view.click(button("Save as a new design"));
+  const fresh = await until(async () => (await listed()).find(id => ![a, b, copy].includes(id)), "the new design");
+  assert.ok(!(await listed()).includes(copy));
+  const lost = await until(async () => { const said = await view.evaluate(ALERT); return said.includes("Some files were missing from the copy: ") && said; }, "the missing files");
+  assert.match(lost, new RegExp(picture.id));
+  await view.click(button("Dismiss"));
+  const saved = await hub("load", fresh);
+  assert.ok(saved.layers.find(l => l.id === text.id).x > moved.x);
+  assert.equal(saved.layers.find(l => l.id === picture.id), undefined);
+
+  // layers copied and pasted: their own clipboard text, a second text layer saved
+  await view.click(ROW(text.name));
+  await view.key("c", CTRL);
+  await view.key("v", CTRL);
+  await until(async () => (await hub("load", fresh)).layers.filter(l => l.text === "Your words").length === 2, "the pasted layer on disk");
+  assert.equal(await view.evaluate(ALERT), "");
+
+  // the narrow window keeps a card at least 300 px wide beside one pane (R10)
+  await size(960, 540);
+  const card = await until(() => view.evaluate(`(() => {
+    const r = document.querySelector(".stage").getBoundingClientRect();
+    return document.querySelector(".ed-workspace[data-compact]") && Math.min(r.width / 630, r.height / 880) * 0.94 * 630;
+  })()`), "the compact workspace");
+  assert.ok(card >= 300, `the card is ${card} px wide at 960x540`);
+  t.diagnostic(`the card at 960x540: ${Math.round(card)} px wide`);
+
+  const out = process.env.CARD_STUDIO_SHOTS;
+  if (!out) return;
+  await size(1440, 900);
+  await opened(a, "Theirs 3");
+  await view.click(ROW(text.name));
+  for (const design of ["lithic", "material", "adwaita", "fluent"]) {
+    for (const mode of ["dark", "light"]) {
+      await wear(design, mode);
+      await until(() => view.evaluate(`document.documentElement.dataset.ryokuLook === ${JSON.stringify(design)} &&
+        document.documentElement.classList.contains("dark") === ${mode === "dark"}`), `${design} ${mode}`);
+      for (const [name, width, height] of [["compact", 960, 540], ["wide", 1440, 900]]) {
+        await size(width, height);
+        await sleep(600);
+        const shot = await view.send("Page.captureScreenshot", { format: "png" });
+        await writeFile(join(out, `wp6-${design}-${mode}-${name}.png`), Buffer.from(shot.data, "base64"));
+      }
+    }
+  }
+});
