@@ -119,6 +119,9 @@ test("Your card: pick, tune and undo, refuse a word, switch layout, wear and tak
   await until(() => view.evaluate("!!document.querySelector('.current .card-stage canvas')"), "the card");
   if (process.env.CARD_STUDIO_RTL) await view.evaluate("document.querySelector('.app-shell').dir = 'rtl'");
   await shot("card");
+  // G25: at 960 x 540 the card stays beside the form and its controls are not cut off
+  assert.equal(await view.evaluate("getComputedStyle(document.querySelector('.card-body')).flexDirection"), "row");
+  assert.equal(await view.evaluate("document.querySelector('.card-controls').getBoundingClientRect().bottom <= innerHeight"), true);
 
   // a gallery picture, then undo and redo it, all through Go
   await tab("Picture");

@@ -100,12 +100,18 @@
 .home-line { color: var(--muted); font-size: 12px; }
 .home-facts { color: var(--subtle); font-size: 11px; }
 
-/* The window's smallest size (parity.md G25): the card sits above the form and nothing is cut off. */
+/* The window's smallest size (parity.md G25, 960 x 540): the card stays beside the form and shrinks to the
+   height there is; only a window narrower than 760 px stacks the card above it, and nothing is cut off. */
 @media (max-width: 1040px), (max-height: 620px) {
   .current { padding: 12px 14px 18px; gap: 8px; }
+  .card-body { gap: 16px; }
+  .card-preview { flex: 0 0 min(40%, 320px); }
+  .card-stage { height: min(60vh, 380px); }
+  .card-form { max-width: none; }
+  .slide { width: 150px; }
+}
+@media (max-width: 760px) {
   .card-body { flex-direction: column; gap: 12px; }
   .card-preview { flex: none; width: 100%; }
   .card-stage { height: min(38vh, 320px); }
-  .card-form { max-width: none; }
-  .slide { width: 150px; }
 }
