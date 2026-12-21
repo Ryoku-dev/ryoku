@@ -1056,3 +1056,29 @@ func TestStudioLaunchEnvironment(t *testing.T) {
 		}
 	}
 }
+
+// R28: while Electron starts, the bus is asked every tick and qs, a process
+// each time, only about once a second for a QML fallback
+func TestStudioColdStartProbesQsSparingly(t *testing.T) {
+	bin := t.TempDir()
+	calls := fakeQs(t, func(context.Context, int) ([]byte, []byte, error) {
+		return nil, []byte("No running instances"), nil
+	})
+	stubStudioLauncher(t, bin)
+	t.Setenv("PATH", bin+":"+os.Getenv("PATH"))
+	t.Setenv("FOCUS", filepath.Join(bin, "focus"))
+	writeCommandStub(t, bin, "ryoku-wm-test", `echo "$*" >> "$FOCUS"`)
+	launches, _ := fakeStudioLaunch(t)
+	d := &daemon{wmc: wm.OpenNamed("test")}
+	d.studio([]string{"open", "design"})
+	time.Sleep(1500 * time.Millisecond)
+	bus := fakeBusClient(t, "studio", 4704, "studio")
+	focused := func() bool {
+		b, _ := os.ReadFile(os.Getenv("FOCUS"))
+		return string(b) == "act app.focus ryoku-card-studio\n"
+	}
+	hubWaitFor(t, focused)
+	if n := len(calls()); !focused() || launches() != 1 || len(bus.cmds()) != 1 || n > 3 {
+		t.Fatalf("cold start: %d qs probes, %d launches, bus %v, focused %v", n, launches(), bus.cmds(), focused())
+	}
+}

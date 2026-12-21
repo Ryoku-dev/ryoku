@@ -515,7 +515,7 @@ func studioAwait(target studioTarget, section string, wait func() error) bool {
 	defer deadline.Stop()
 	tick := time.NewTicker(150 * time.Millisecond)
 	defer tick.Stop()
-	intent := ""
+	intent, ticks := "", 0
 	for {
 		select {
 		case <-deadline.C:
@@ -527,7 +527,10 @@ func studioAwait(target studioTarget, section string, wait func() error) bool {
 				return false
 			}
 		case <-tick.C:
-			if studioOpen(target, intent) {
+			// The bus costs nothing to ask. qs costs a process, so Electron's
+			// QML fallback is looked for about once a second.
+			ticks++
+			if (target.launcher == "" || ticks%7 == 0 || busServing("studio", "studio")) && studioOpen(target, intent) {
 				return true
 			}
 		}
