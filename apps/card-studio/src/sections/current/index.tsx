@@ -32,6 +32,9 @@ function YourCard() {
   const look = useLook();
   const route = useRoute();
   const [tab, setTab] = useState(() => tabFor(route, ids) ?? "card");
+  // the scene's play state is shared with the Card tab's music button
+  const [playing, setPlaying] = useState(true);
+  const [run, setRun] = useState(0);
   const [view, setView] = useState<"card" | "home">("card");
   const form = useRef<HTMLDivElement>(null);
   const [narrow, setNarrow] = useState(false);
@@ -58,8 +61,8 @@ function YourCard() {
   };
 
   const place = useMemo<Current>(() => ({
-    card, face, hero, view, classic, editing, narrow, tab: active.id, onTab: choose, onView: setView, edits,
-  }), [card, face, hero, view, classic, editing, narrow, active.id, edits]);
+    card, face, hero, view, classic, editing, narrow, tab: active.id, onTab: choose, onView: setView, edits, paused: !playing || !!look?.reduceMotion, run,
+  }), [card, face, hero, view, classic, editing, narrow, active.id, edits, playing, look?.reduceMotion, run]);
 
   return <Provide value={place}>
     <div className="current">
@@ -78,7 +81,7 @@ function YourCard() {
       </nav>
       <div className="card-body">
         <Preview face={face} card={card} hero={hero} view={view} onView={setView} reduced={!!look?.reduceMotion}
-          classic={classic} onHero={(patch, label) => void edits.setHero(patch, label)} />
+          classic={classic} playing={playing} onPlaying={setPlaying} run={run} onReplay={() => { setRun(run + 1); setPlaying(true); }} onHero={(patch, label) => void edits.setHero(patch, label)} />
         <div className="card-form" ref={form} role="tabpanel" id={`panel-${active.id}`} aria-labelledby={`tab-${active.id}`}>
           {COVERED.includes(active.id) && <Covered card={card} editing={editing} onUnwear={() => takeOff(card)} />}
           <active.Component />

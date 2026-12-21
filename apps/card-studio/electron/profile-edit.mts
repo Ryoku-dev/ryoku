@@ -4,7 +4,7 @@
 // is online, and with a still of the card only for a custom figure. Pure Node, so the tests run
 // it against a fake ryoku-hub on PATH.
 import { mkdtemp, readFile, rm } from "node:fs/promises";
-import { join } from "node:path";
+import { dirname, join } from "node:path";
 import { cardCodeFlags, cardFacts } from "./card-facts.mts";
 import { run } from "./hub.mts";
 import { xdg } from "./paths.mts";
@@ -55,7 +55,7 @@ export function publisher(log: (why: unknown) => void = () => undefined) {
     } catch (error) {
       log(error);
     } finally {
-      if (picture) await rm(picture, { force: true }).catch(() => undefined);
+      if (picture) await rm(dirname(picture), { recursive: true, force: true }).catch(() => undefined);
       syncing = false;
       if (again) { again = false; schedule(); }
     }

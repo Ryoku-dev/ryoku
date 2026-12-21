@@ -11,7 +11,7 @@ import { useCurrent } from "../context.ts";
 import { wore } from "../card.ts";
 import { worldOf } from "../hero.ts";
 import { MusicButton, useClip, VideoButton } from "../clip.tsx";
-import { takeOff, wear as wearDesign } from "../banner.tsx";
+import { openWornDesign, takeOff, wear as wearDesign } from "../banner.tsx";
 
 const hint = (dragon: boolean, world: boolean, worn: boolean) => dragon
   ? tr("Drag sideways to circle the dragon or vertically to look down from above. The dragon moves and breathes on its own. Share a PNG or GIF so friends can play in Binder.")
@@ -20,7 +20,7 @@ const hint = (dragon: boolean, world: boolean, worn: boolean) => dragon
       : tr("Choose a picture or GIF for the portrait. Create a design to use the entire card.");
 
 function CardTab() {
-  const { card, face, onTab } = useCurrent();
+  const { card, face, onTab, paused, run } = useCurrent();
   const worn = card?.worn.live ?? null;
   const { world, dragon } = worldOf(face.source, false);
   const clip = useClip(worn?.id ?? "", true);
@@ -32,10 +32,10 @@ function CardTab() {
     <h2 className="card-name">{face.name || tr("Classic card")}</h2>
     <p>{hint(dragon, world, !!worn)}</p>
     <div className="tab-actions">
-      <Button size="sm" variant="default" onClick={() => worn ? navigate("design") : onTab("picture")}>
+      <Button size="sm" variant="default" onClick={() => worn ? void openWornDesign(card) : onTab("picture")}>
         <PencilSimpleIcon /><span>{worn ? tr("Edit this design") : tr("Choose picture")}</span>
       </Button>
-      <Button size="sm" variant="outline" onClick={() => navigate("share")}><ShareNetworkIcon /><span>{tr("Share")}</span></Button>
+      <Button size="sm" variant="outline" onClick={() => navigate(worn ? `share/${worn.id}` : "share")}><ShareNetworkIcon /><span>{tr("Share")}</span></Button>
     </div>
     <div className="tab-actions">
       <Button size="sm" variant="ghost-muted" onClick={() => navigate("create")}><PlusIcon /><span>{tr("New design")}</span></Button>
@@ -48,7 +48,7 @@ function CardTab() {
         : open && <Button size="sm" variant="default" onClick={putOn}><IdentificationCardIcon /><span>{tr("Wear")}</span></Button>}
     </div>
     {/* R39 and R40: the worn design's clip, offered to its owner only, and started by a press */}
-    {clip.video ? <VideoButton clip={clip.video} /> : clip.music ? <MusicButton url={clip.music} paused={false} /> : null}
+    {clip.video ? <VideoButton clip={clip.video} /> : clip.music ? <MusicButton url={clip.music} paused={paused} replay={run} /> : null}
     <p className="field-detail"><UserIcon weight="fill" size={14} /> {card?.facts.user || tr("You")}</p>
   </div>;
 }

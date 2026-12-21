@@ -2,7 +2,7 @@
 // face Home draws, the hint for what the pointer does here, the framing drag and wheel, and the
 // play, replay and flip row. Picture and Adjust show the classic figure alone while a design covers
 // it (G18), which is what the QML's `wearsLive: false` and `design: null` do.
-import { useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { ArrowClockwiseIcon, FlipHorizontalIcon, PauseIcon, PlayIcon } from "@phosphor-icons/react";
 import { CardCanvas } from "../../render/core/canvas.tsx";
 import { tr } from "../../shared/i18n.ts";
@@ -17,15 +17,15 @@ import { HomePlate } from "./plate.tsx";
 // the figure's box inside the card, as a share of it (CardFigure.qml's geometry)
 const FIGURE = { width: 564 / 630, height: 394 / 880 };
 
-export function Preview({ face, card, hero, view, onView, onHero, classic, reduced }: {
+export function Preview({ face, card, hero, view, onView, onHero, classic, reduced, playing, onPlaying, run, onReplay }: {
   face: Face; card: CardProfile | null; hero: Hero; view: "card" | "home";
+  /** The scene's play state lives above, so the music button can follow it. */
+  playing: boolean; onPlaying: (playing: boolean) => void; run: number; onReplay: () => void;
   onView: (view: "card" | "home") => void;
   onHero: (patch: Partial<Hero>, label: string) => void;
   classic: boolean; reduced: boolean;
 }) {
-  const [playing, setPlaying] = useState(true);
   const [back, setBack] = useState(false);
-  const [run, setRun] = useState(0);
   const stage = useRef<HTMLDivElement>(null);
   const drag = useRef<{ x: number; y: number } | null>(null);
   // while a design covers the card, Picture and Adjust draw the classic figure alone (G18)
@@ -34,6 +34,20 @@ export function Preview({ face, card, hero, view, onView, onHero, classic, reduc
   // your own picture is framed by hand: the drag moves it and the wheel zooms it, and a playing
   // world takes the pointer first (CardEditor.qml:386-437)
   const framable = hero.kind === "custom" && !classic && !world;
+
+  // React's wheel is passive, so the page would scroll under the zoom: listen by hand
+  const wheel = useRef<(event: WheelEvent) => void>(() => undefined);
+  wheel.current = event => {
+    if (!framable) return;
+    event.preventDefault();
+    onHero({ zoom: zoomBy(hero.zoom ?? 1, -event.deltaY) }, tr("Card zoom"));
+  };
+  useEffect(() => {
+    const box = stage.current;
+    const listen = (event: WheelEvent) => wheel.current(event);
+    box?.addEventListener("wheel", listen, { passive: false });
+    return () => box?.removeEventListener("wheel", listen);
+  }, []);
 
   const moved = (event: React.PointerEvent) => {
     const start = drag.current, box = stage.current?.getBoundingClientRect();
@@ -56,8 +70,7 @@ export function Preview({ face, card, hero, view, onView, onHero, classic, reduc
       }}
       onPointerMove={moved}
       onPointerUp={() => { drag.current = null; }}
-      onPointerCancel={() => { drag.current = null; }}
-      onWheel={event => { if (framable) onHero({ zoom: zoomBy(hero.zoom ?? 1, -event.deltaY) }, tr("Card zoom")); }}>
+      onPointerCancel={() => { drag.current = null; }}>
       {view === "card"
         ? <CardCanvas key={run} className="card-view" source={source} profile={card}
             playing={playing && !reduced} turn={back ? 1 : 0} interactive={!reduced} />
@@ -65,11 +78,11 @@ export function Preview({ face, card, hero, view, onView, onHero, classic, reduc
     </div>
     <p className="card-hint">{hintFor({ world, dragon, custom: hero.kind === "custom" })}</p>
     <div className="card-controls">
-      {!reduced && <Button variant="ghost-muted" size="sm" onClick={() => setPlaying(!playing)}
+      {!reduced && <Button variant="ghost-muted" size="sm" onClick={() => onPlaying(!playing)}
         aria-label={playing ? tr("Pause") : tr("Play")}>
         {playing ? <PauseIcon /> : <PlayIcon />}<span>{playing ? tr("Pause") : tr("Play")}</span>
       </Button>}
-      {!reduced && <Button variant="ghost-muted" size="sm" onClick={() => { setRun(run + 1); setBack(false); setPlaying(true); }}
+      {!reduced && <Button variant="ghost-muted" size="sm" onClick={() => { onReplay(); setBack(false); }}
         aria-label={tr("Replay")}><ArrowClockwiseIcon weight="bold" /><span>{tr("Replay")}</span></Button>}
       {face.source.kind !== "classic" && <Button variant="ghost-muted" size="sm" onClick={() => setBack(!back)}
         aria-label={back ? tr("Front") : tr("Back")}><FlipHorizontalIcon /><span>{back ? tr("Front") : tr("Back")}</span></Button>}

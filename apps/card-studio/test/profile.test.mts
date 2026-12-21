@@ -2,9 +2,9 @@
 // publish (R34), against a fake ryoku-hub on PATH. The channels themselves run in the sandbox
 // journey (src/sections/current/current-ui.test.mjs), where the real main process checks them.
 import assert from "node:assert/strict";
-import { chmod, mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
+import { chmod, mkdir, mkdtemp, readdir, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { dirname, join } from "node:path";
 import { after, before, test } from "node:test";
 import { setTimeout as sleep } from "node:timers/promises";
 import { argument, publisher } from "../electron/profile-edit.mts";
@@ -85,6 +85,7 @@ test("a custom figure is published as a still of the card, and the still is not 
   const picture = sync[sync.indexOf("--picture") + 1];
   assert.match(picture, /card-studio-sync-[^/]+\/card\.png$/);
   assert.equal(await readFile(picture, "utf8").catch(() => "gone"), "gone", "the publish picture is deleted");
+  assert.equal(await readdir(dirname(picture)).catch(() => "gone"), "gone", "its folder goes with it");
 });
 
 test("a card that stays home is never published", async () => {

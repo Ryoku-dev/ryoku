@@ -25,18 +25,38 @@ export function useClip(id: string, active: boolean) {
   return clip;
 }
 
-export function MusicButton({ url, paused }: { url: string; paused: boolean }) {
+/** Whether the window is on screen and has the keyboard: a clip stops when it loses either (G11). */
+function useAttended(): boolean {
+  const [on, setOn] = useState(() => document.visibilityState === "visible" && document.hasFocus());
+  useEffect(() => {
+    const read = () => setOn(document.visibilityState === "visible" && document.hasFocus());
+    window.addEventListener("focus", read);
+    window.addEventListener("blur", read);
+    document.addEventListener("visibilitychange", read);
+    return () => {
+      window.removeEventListener("focus", read);
+      window.removeEventListener("blur", read);
+      document.removeEventListener("visibilitychange", read);
+    };
+  }, []);
+  return on;
+}
+
+/** `paused` follows the card's scene, and a new `replay` count takes the clip back to its start. */
+export function MusicButton({ url, paused, replay = 0 }: { url: string; paused: boolean; replay?: number }) {
   const [state, setState] = useState<"idle" | "on" | "ended" | "bad">("idle");
   const sound = useRef<HTMLAudioElement | null>(null);
+  const attended = useAttended();
 
   // the player is made by the first press and is gone when the button leaves the screen
   useEffect(() => () => { sound.current?.pause(); sound.current = null; }, []);
   useEffect(() => {
     const audio = sound.current;
     if (!audio) return;
-    if (paused || document.visibilityState !== "visible") audio.pause();
+    if (paused || !attended) audio.pause();
     else if (state === "on") void audio.play().catch(() => setState("bad"));
-  }, [paused, state]);
+  }, [paused, attended, state]);
+  useEffect(() => { if (replay && sound.current) sound.current.currentTime = 0; }, [replay]);
 
   const press = () => {
     let audio = sound.current;

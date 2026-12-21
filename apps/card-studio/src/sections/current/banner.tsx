@@ -9,7 +9,7 @@ import { store } from "../../store/index.ts";
 import { unwearDesign, wearDesign } from "../../shared/api/profile.ts";
 import type { CardProfile } from "../../shared/api/card.ts";
 import { Button } from "../../ui/button.tsx";
-import { wore } from "./card.ts";
+import { wore, wornId } from "./card.ts";
 import { galleryTile } from "./hero.ts";
 
 /** The picture the forms hold, as a source a design can take: the custom figure or a gallery tile. */
@@ -32,7 +32,7 @@ export function Covered({ card, editing, onUnwear }: { card: CardProfile | null;
       : worn ? tr("Classic preview. Add the picture as a layer to see it on your current design.")
         : tr("Classic preview. Your current design covers this picture. Manage that design in Badge.")}</p>
     <div className="covered-actions">
-      {worn && editing && <Button size="sm" variant="default" onClick={() => void openWorn(source)}>
+      {worn && editing && <Button size="sm" variant="default" onClick={() => void openWorn(card, source)}>
         {source ? <ImageSquareIcon /> : <PencilSimpleIcon />}
         <span>{source ? tr("Add picture to design") : tr("Edit current design")}</span>
       </Button>}
@@ -43,15 +43,24 @@ export function Covered({ card, editing, onUnwear }: { card: CardProfile | null;
   </div>;
 }
 
-// the chosen picture becomes one undoable layer once the design is open; the editor takes the file
-// from `pending`, which WP6's add reads on the design it opens (src/editor/README.md)
-async function openWorn(source: string) {
-  const id = store.snapshot().id;
-  if (!id) return;
+/** Open the worn design in Design, as StudioWindow.qml's switchTo(Badge.live.id) does. */
+export async function openWornDesign(card: CardProfile | null): Promise<boolean> {
+  const id = wornId(card);
+  if (!id) return false;
   const opened = await store.open(id).catch(() => false);
-  if (!opened) return void toast(tr("The open design could not be saved, so it stays open."), { error: true });
-  pending.value = source;
+  if (!opened) {
+    toast(tr("The open design could not be saved, so it stays open."), { error: true });
+    return false;
+  }
   navigate("design");
+  return true;
+}
+
+// The chosen picture should become one undoable layer of the design just opened. The Design area
+// reads `pending` for it; until it does, the design opens and the picture waits there.
+async function openWorn(card: CardProfile | null, source: string) {
+  pending.value = source;
+  if (!(await openWornDesign(card))) pending.value = "";
 }
 
 /** The picture a worn design should take, set once and cleared by whoever adds it. */

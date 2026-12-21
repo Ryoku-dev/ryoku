@@ -21,6 +21,10 @@ export interface Current {
   onTab: (tab: string) => void;
   onView: (view: "card" | "home") => void;
   edits: ReturnType<typeof useEdits>;
+  /** The card's scene is paused (or motion is reduced), so its music is too. */
+  paused: boolean;
+  /** Counts Replay presses; the music goes back to its start with each. */
+  run: number;
 }
 
 const place = createContext<Current | null>(null);
