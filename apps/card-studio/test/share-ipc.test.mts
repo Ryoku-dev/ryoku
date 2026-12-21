@@ -281,9 +281,11 @@ test("Back to stock, its undo and the Badge tab's writes each schedule the card'
   await share_("studio:share:restore", { profile: before });
   await sleep(3600);
   assert.equal(await syncs(), 2, "its undo");
-  for (const [action, extra] of [["online", { on: true }], ["activate", { code: "abc" }], ["erase", {}]] as const) {
+  // wearing or taking off a design moves the status' badge in the QML, which schedules the same publish
+  const jobs = [["online", { on: true }], ["activate", { code: "abc" }], ["erase", {}], ["wear", { folder: "/x" }], ["unwear", {}], ["retire", {}]] as const;
+  for (const [index, [action, extra]] of jobs.entries()) {
     await badge_("studio:badge:job", { action, ...extra });
     await sleep(3600);
-    assert.equal(await syncs(), 3 + ["online", "activate", "erase"].indexOf(action), `Badge ${action}`);
+    assert.equal(await syncs(), 3 + index, `Badge ${action}`);
   }
 });

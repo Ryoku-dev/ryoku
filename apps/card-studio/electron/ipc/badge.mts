@@ -95,8 +95,8 @@ export function register(ctx: Context): void {
       throw error;
     }
     if (input.action === "wear" && !(result as { worn?: unknown })?.worn) throw new HubError("The badge tool returned an unreadable answer. Try again.", "output");
-    // online, a new badge and an erase change what the card record says, as Badge.qml's onBadgeChanged and onOnlineChanged
-    if (["online", "activate", "erase"].includes(String(input.action))) published.schedule();
+    // these change the status the card record is built from; Badge.qml's onBadgeChanged and onOnlineChanged answer them
+    if (["online", "activate", "erase", "wear", "unwear", "retire"].includes(String(input.action))) published.schedule();
     return { result, status: await status() };
   });
 }
