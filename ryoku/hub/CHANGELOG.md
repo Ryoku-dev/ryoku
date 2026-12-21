@@ -6,6 +6,10 @@
   Quickshell "classic" window and its rail button are gone. If Electron cannot
   start or has no WebGL2, the Quickshell Studio opens the same section;
   `RYOKU_CARD_STUDIO=qml` or `ryoku-shell studio use qml` keeps it for good.
+- **Flatpak browsers show up with the reason.** A Zen or Firefox from Flathub was
+  left out of Settings › Oni Helper entirely, so turning on browser selections
+  looked like it had worked. The row now says its sandbox does not read this
+  account's registration.
 - **The Shortcuts page names the Oni Helper keys.** The two binds the helper
   installs read **Oni Helper: Ask about selection** and **Oni Helper: Selection
   actions** instead of two identical **Run oni-helper** rows.

@@ -31,6 +31,7 @@ Item {
     readonly property bool live: browserState === "ready"
     readonly property bool gecko: !!browser && browser.family === "firefox"
     readonly property bool busy: job !== ""
+    readonly property bool sandboxed: !!browser && browser.reason !== ""
     readonly property bool canInstall: !!browser && browser.automatic && !browser.installed && !live
 
     function focusRow(id) {
@@ -200,10 +201,10 @@ Item {
                     return Object.assign({}, row, { label: root.live ? I18n.tr("Ready")
                         : b.registered && !root.canInstall ? I18n.tr("Browser connection") : row.label, detail: root.guidance(b) });
                 case "oni-path":
-                    return root.live || b.installed ? null : Object.assign({}, row, { label: root.gecko
+                    return root.live || root.sandboxed ? null : Object.assign({}, row, { label: root.gecko
                         ? b.signed ? "Signed extension" : "Extension manifest" : row.label, detail: b.path });
                 case "oni-open":
-                    return root.live ? null : Object.assign({}, row, { detail: root.gecko && b.signed
+                    return root.live || root.sandboxed ? null : Object.assign({}, row, { detail: root.gecko && b.signed
                         ? b.installed ? "about:addons" : I18n.tr("Open Ryoku in %1 and choose Add.").arg(b.name) : b.page });
                 }
                 return row;
@@ -310,7 +311,7 @@ Item {
         id: installButton
         Action {
             readonly property bool registered: !!root.browser && root.browser.registered && !root.canInstall
-            enabled: !root.busy && !!root.browser && (registered || root.browser.available)
+            enabled: !root.busy && !!root.browser && !root.sandboxed && (registered || root.browser.available)
             text: registered ? I18n.tr("Disconnect") : root.browser && root.browser.installed
                 ? I18n.tr("Connect") : root.canInstall ? I18n.tr("Install") : I18n.tr("Set up…")
             kind: registered ? "quiet" : "gold"

@@ -21,6 +21,12 @@ test('palette, consent and real selection are different states', () => {
     assert.match(guidance.browserStep(zen, 'ready', tr), /^Ready\. Oni received a selection/);
 });
 
+test('a sandboxed browser says why it cannot connect', () => {
+    const flatpak = { name: 'Zen', family: 'firefox', available: true, reason: 'Zen runs as a Flatpak, whose sandbox does not read this account\'s extension registration.' };
+    assert.equal(guidance.browserStep(flatpak, '', tr), flatpak.reason);
+    assert.doesNotMatch(guidance.browserStep(flatpak, '', tr), /Load Temporary|manifest/);
+});
+
 test('built-in Oni models have readable names', () => {
     assert.equal(guidance.modelName({ configured: true, harness: 'ryoni', provider: 'ember', model: 'ember' }, tr), 'Ryoku Ember');
     assert.equal(guidance.modelName({ configured: true, harness: 'ryoni', provider: 'pool', model: 'auto' }, tr), 'Ryoni Auto');
