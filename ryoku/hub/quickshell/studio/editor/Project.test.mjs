@@ -299,6 +299,18 @@ test("Reload theirs keeps the draft one Undo away even when the video check fail
     assert.deepEqual(Array.from(p.undoStack, s => s.name), ["Mine"]);
 });
 
+test("a draft saved as a copy reads the copy's own video", () => {
+    const p = project();
+    p.video = { revision: "old", source: "/projects/0123456789ab/video/video.mp4" };
+    p.touched(false);
+    p.save(true);
+    p.data = { name: "Edited while saving", layers: [], card: {} };
+    p.finish(true, '{"id":"ba9876543210","md5":"copy","dropped":["video"]}');
+    assert.deepEqual(p.loadArgs, ["ryoku-hub", "studio", "video", "get", "ba9876543210"]);
+    p.loaded(true, "{}");
+    assert.equal(p.video, null);
+});
+
 test("a deleted project offers its draft as a new design", () => {
     const p = project();
     const results = [];

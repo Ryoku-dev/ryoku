@@ -270,8 +270,11 @@ QtObject {
                 root.outsideSum = "";
                 root.conflict = false;
                 root.deleted = false;
-                if (asCopy)
+                if (asCopy) {
                     root.projectId = res.id;
+                    // the copy's video: carried with its own path, or dropped
+                    root.loadVideo();
+                }
                 root.dirty = snapshot !== root.data;
                 root.error = "";
                 if (asCopy && res.dropped?.length && !root.dirty) {
