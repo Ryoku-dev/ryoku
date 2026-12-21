@@ -51,18 +51,21 @@ const words: Pixel = (u, v) => {
   return on ? [0.93, 0.9, 0.84, 0.45] : [0, 0, 0, 0];
 };
 
-const checker: Pixel = (u, v) => {
-  const grey = (Math.floor(u * 8) ^ Math.floor(v * 8)) & 1 ? 200 / 255 : 90 / 255;
+// eight by eight squares of two greys
+const squares = (light: number, dark: number): Pixel => (u, v) => {
+  const grey = ((Math.floor(u * 8) ^ Math.floor(v * 8)) & 1 ? light : dark) / 255;
   return [grey, grey, grey, 1];
 };
 
-// the harness's ground: 16 px squares at one texel a pixel, so no pixel falls between two
+// the harness's ground: dark as a card's, 16 px squares at one texel a pixel, so no pixel falls
+// between two texels
 export function ground(width: number, height: number): Picture {
-  return paint(width, height, false, (u, v) => checker(u * width / 128, v * height / 128));
+  const pixel = squares(56, 36);
+  return paint(width, height, false, (u, v) => pixel(u * width / 128, v * height / 128));
 }
 
 export const fixtures: Record<string, () => Picture> = {
-  checker: () => paint(64, 64, false, checker),
+  checker: () => paint(64, 64, false, squares(200, 90)),
   photo: () => paint(256, 320, true, photo),
   figure: () => paint(200, 280, true, figure),
   paper: () => paint(148, 148, false, paper),
