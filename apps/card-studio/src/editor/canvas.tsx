@@ -6,6 +6,7 @@ import * as Arrange from "@hub/studio/editor/Arrange.js";
 import * as Pen from "@hub/studio/editor/Pen.js";
 import * as Studio from "@hub/studio/editor/Studio.js";
 import { useEffect, useMemo, useRef, useState, type KeyboardEvent, type PointerEvent as ReactPointerEvent } from "react";
+import { pinBox } from "../render/card/geometry.ts";
 import { worldShown } from "../render/card/index.ts";
 import { CardCanvas } from "../render/core/canvas.tsx";
 import { tr } from "../shared/i18n.ts";
@@ -45,17 +46,10 @@ const editable = (target: EventTarget | null) => target instanceof HTMLElement &
 let last: geo.Stage | null = null;
 export const lastStage = () => last;
 
-// the system sticker on the side the card shows, and the team pin while it is previewed (TradingCard)
+// the system sticker on the side the card shows (TradingCard)
 function stickerBox(p: Project, back: boolean): geo.Rect | null {
   const s = p.card.sticker;
   return s?.enabled && !s.hidden && !!s.back === back ? PinLayout.posterCode(s, Studio.CARD.width, Studio.CARD.height) : null;
-}
-function pinBox(p: Project, back: boolean, previewPin: boolean): geo.Rect | null {
-  const s = p.card.sticker;
-  if (!s?.enabled || back || !previewPin) return null;
-  const width = Math.round(116 * (s.pinSize || 1));
-  const at = PinLayout.position(s, width, Studio.CARD.width, Studio.CARD.height, s.hidden || s.back ? null : PinLayout.posterCode(s, Studio.CARD.width, Studio.CARD.height));
-  return { ...at, width, height: width };
 }
 const inside = (r: geo.Rect | null, x: number, y: number) => !!r && x >= r.x && y >= r.y && x <= r.x + r.width && y <= r.y + r.height;
 
@@ -103,22 +97,21 @@ export function EditorCanvas({ onDrop, onMenu }: { onDrop(files: File[], at: edi
 
   const editing = !previewing && !video;
   const at = geo.place(size.width, size.height, editing ? zoom : 1, editing ? pan : { x: 0, y: 0 }, editing ? focus : "");
-  const stage: geo.Stage | null = shown ? { project: shown, seconds, focus: editing ? focus : "", back, left: at.left, top: at.top, scale: at.scale } : null;
+  const stage: geo.Stage | null = shown ? { project: shown, seconds, focus: editing ? focus : "", back, previewPin, left: at.left, top: at.top, scale: at.scale } : null;
   last = stage;
   const playingScene = !!shown && !focus && playing && !back && worldShown(shown);
   // edits go to what is saved; a proposal on show is dropped by the first one (store.begin)
   const live = (): geo.Stage | null => saved && stage ? { ...stage, project: store.project! } : null;
 
   // ---- the plane something new lands on (Canvas.qml planeFor, spotFor)
-  function planeFor(p: Project, point: Point | null): PlaneName {
-    if (!point || !stage) return act.planeFor(p);
-    const box = geo.planeBox(p, "art0");
-    return act.planeFor(p, inside(box, (point.x - stage.left) / stage.scale, (point.y - stage.top) / stage.scale));
+  function planeFor(s: geo.Stage, point: Point | null): PlaneName {
+    if (!point) return act.planeFor(s.project);
+    return act.planeFor(s.project, inside(geo.planeBox(s, "art0"), (point.x - s.left) / s.scale, (point.y - s.top) / s.scale));
   }
   function spotFor(point: Point | null): edits.Spec {
     const s = live();
     if (!s) return {};
-    const plane = planeFor(s.project, point);
+    const plane = planeFor(s, point);
     if (!point) return { plane };
     const size = Studio.planeSize(plane)!, p = geo.viewToPlane(s, plane, point.x, point.y);
     return { plane, x: p.x / size.width, y: p.y / size.height };
@@ -154,7 +147,7 @@ export function EditorCanvas({ onDrop, onMenu }: { onDrop(files: File[], at: edi
     setWords("");
     const p = s.project, cx = (point.x - s.left) / s.scale, cy = (point.y - s.top) / s.scale;
     if (!focus && tool === "select" && event.button === 0) {
-      for (const [kind, box] of [["pin", pinBox(p, back, previewPin)], ["sticker", stickerBox(p, back)]] as const) {
+      for (const [kind, box] of [["pin", pinBox(geo.cardOf(s))], ["sticker", stickerBox(p, back)]] as const) {
         if (!inside(box, cx, cy)) continue;
         store.select([]);
         store.begin(act.keyFor(kind));
@@ -346,15 +339,15 @@ export function EditorCanvas({ onDrop, onMenu }: { onDrop(files: File[], at: edi
 
   // ---- tools that make a layer
   function startMaking(point: Point) {
-    const p = store.project!;
+    const s = live()!;
     if (tool === "pen") {
-      const plane = penPoints.points.length ? penPoints.plane : planeFor(p, point);
+      const plane = penPoints.points.length ? penPoints.plane : planeFor(s, point);
       const first = penPoints.points[0];
       if (penPoints.points.length > 2 && Math.hypot(first.x - point.x, first.y - point.y) < 10) return finishPen(true);
       setPenPoints({ plane, points: [...penPoints.points, point] });
       return;
     }
-    gesture.current = { kind: "make", tool, plane: planeFor(p, point), start: point, at: point, points: [point] };
+    gesture.current = { kind: "make", tool, plane: planeFor(s, point), start: point, at: point, points: [point] };
   }
   function keepMaking(g: Extract<Gesture, { kind: "make" }>, point: Point, shift: boolean) {
     let to = point;

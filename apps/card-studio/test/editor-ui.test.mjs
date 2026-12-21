@@ -3,7 +3,7 @@
 // person's would, against the ryoku-hub this worktree builds. With CARD_STUDIO_SHOTS=<dir> it also
 // saves the workspace in the four styles, dark and light, at 960x540 and wide.
 import assert from "node:assert/strict";
-import { spawnSync } from "node:child_process";
+import { existsSync } from "node:fs";
 import { mkdir, readdir, writeFile } from "node:fs/promises";
 import { createServer } from "node:net";
 import { join } from "node:path";
@@ -320,7 +320,7 @@ frames[0].save(${JSON.stringify(gif)}, save_all=True, append_images=frames[1:], 
 // Exact preview runs Ryoku's own QML through `studio render`, which needs a display: the box's
 // private weston, so a machine without one skips it. The picture is only looked at, never kept.
 test("Exact preview shows the saved revision as Ryoku draws it and leaves no file", { timeout: 300_000 }, async t => {
-  if (spawnSync("sh", ["-c", "command -v weston"]).status !== 0) return t.skip("no weston here");
+  if (!process.env.PATH.split(":").some(dir => existsSync(join(dir, "weston")))) return t.skip("no weston here");
   let box;
   try {
     box = await sandbox({ gpu: true });

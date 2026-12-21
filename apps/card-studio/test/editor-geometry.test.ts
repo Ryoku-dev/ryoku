@@ -13,7 +13,7 @@ const blank = { version: 1, name: "T", loop: 2.4, face: "", layers: [], assets: 
 const withLayers = (...specs: Partial<Layer>[]) => specs.reduce((p, spec) => edits.addLayer(p, { kind: "shape", src: "shape/square", ...spec })!.project, blank);
 const stageOf = (p: Project, width = 700, height = 1000, focus: geo.Stage["focus"] = "") => {
   const at = geo.place(width, height, 1, { x: 0, y: 0 }, focus);
-  return { project: p, seconds: 0, focus, back: false, left: at.left, top: at.top, scale: at.scale };
+  return { project: p, seconds: 0, focus, back: false, previewPin: false, left: at.left, top: at.top, scale: at.scale };
 };
 
 test("the card fits at 94 percent and plane points go both ways", () => {
@@ -27,6 +27,19 @@ test("the card fits at 94 percent and plane points go both ways", () => {
   // focused, the plane fills the stage in its own units
   const f = stageOf(blank, 700, 1000, "art1"), v = geo.planeToView(f, "art1", 0, 0);
   assert.deepEqual([v.x, v.y], [f.left, f.top]);
+});
+
+test("the stage uses the card's boxes: a deep art plane's zoom, and the emblem only where the card mounts it", () => {
+  const deep = { ...blank, planes: { ...blank.planes, art2: { depth: 1, blend: "normal" } } } as Project;
+  const s = stageOf(deep), window = geo.planeBox(s, "art2");
+  // deeper planes are drawn bigger than the window they show through
+  assert.ok(geo.planeToView(s, "art2", 0, 0).x < geo.cardToView(s, window.x, window.y).x - 1);
+  assert.equal(geo.onView(s, "emblem"), false); // a classic card wears the seal only with a badge
+  const free = { ...blank, card: { ...blank.card, sticker: { enabled: true, x: 1, y: 1, large: false, details: false } } } as Project;
+  assert.equal(geo.onView(stageOf(free), "emblem"), false);
+  const pinned = { ...stageOf(free), previewPin: true };
+  assert.equal(geo.onView(pinned, "emblem"), true);
+  assert.equal(geo.onView({ ...pinned, back: true }, "emblem"), false);
 });
 
 test("a press finds the topmost unlocked layer, mirror copies included", () => {

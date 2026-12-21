@@ -3,6 +3,8 @@
 // to stage pixels and back, the layers' poses, picking, the selection's marks and snapping.
 import * as Arrange from "@hub/studio/editor/Arrange.js";
 import * as Studio from "@hub/studio/editor/Studio.js";
+import * as Card from "../render/card/geometry.ts";
+import type { CardState } from "../render/core/types.ts";
 import type { Layer, PlaneName, Project } from "../shared/project.ts";
 import { layerPose, type Pose } from "../shared/studio/pose.ts";
 
@@ -13,18 +15,22 @@ export interface Stage {
   seconds: number;
   focus: PlaneName | "";
   back: boolean;
+  previewPin: boolean;
   left: number; top: number; scale: number; // stage px of the card's (or focused plane's) top left, px per unit
 }
 
-// ponytail: the card stub's fixed boxes (render/card/index.ts); WP3's planeRect and planeBox
-// replace these once the card lands, with the art planes' depth zoom and the pin's emblem
-const CARD: Rect = { x: 0, y: 0, width: 630, height: 880 };
-const ART: Rect = { x: 35, y: 112, width: 560, height: 390 };
-const SEAL: Rect = { x: 502, y: 78, width: 104, height: 104 };
+// the card as the stage draws it, so picking and handles use the boxes it draws with. No profile
+// yet: the stage's card shows neutral words and wears no badge (src/editor/README.md)
+export const cardOf = (s: Pick<Stage, "project" | "back" | "previewPin">): CardState => ({
+  source: { kind: "design", projectId: "", project: s.project }, profile: null, seconds: 0, playing: false, scene: null,
+  tilt: { x: 0, y: 0 }, turn: s.back ? 1 : 0, entrance: 1, capturing: false, editingPin: true, previewPin: s.previewPin,
+});
+export const planeBox = (s: Stage, name: PlaneName): Rect => Card.planeBox(cardOf(s), name);
+export function planeRect(s: Stage, name: PlaneName): Rect {
+  const size = Studio.planeSize(name)!;
+  return Card.planeRect(cardOf(s), name, size.width / size.height, s.project.planes?.[name]?.depth || 0);
+}
 const sticker = (p: Project) => !!p.card.sticker?.enabled;
-export const planeBox = (p: Project, name: PlaneName): Rect =>
-  name === "emblem" ? SEAL : sticker(p) || !name.startsWith("art") ? CARD : ART;
-export const planeRect = planeBox;
 
 /** Where the card (or the focused plane, in its own units) sits in a stage `width` x `height`. */
 export function place(width: number, height: number, zoom: number, pan: Point, focus: PlaneName | "") {
@@ -38,19 +44,25 @@ export const pickOrder = (p: Project): PlaneName[] => sticker(p)
   ? ["frame", "art3", "art2", "art1", "art0", "background"]
   : ["emblem", "art3", "art2", "art1", "art0", "frame", "background"];
 
-// the emblem rides the seal, which a sticker card does not wear; focused, any plane shows
-export const onView = (s: Stage, name: PlaneName) => !!s.focus || (!s.back && (name !== "emblem" || !sticker(s.project)));
+// the emblem rides the seal, which only a badge holder's card wears, or the pin; focused, any
+// plane is drawn alone (Canvas.qml planeOnView, with the card's own mount rule)
+export function onView(s: Stage, name: PlaneName): boolean {
+  if (s.focus) return true;
+  if (s.back) return false;
+  const card = cardOf(s);
+  return name !== "emblem" || (sticker(s.project) ? !!Card.pinBox(card) : !!Card.pinBadge(card) && !s.project.face);
+}
 
 export function planeToView(s: Stage, name: PlaneName, x: number, y: number): Point {
   const size = Studio.planeSize(name)!;
   if (s.focus) return { x: s.left + x * s.scale, y: s.top + y * s.scale };
-  const r = planeRect(s.project, name);
+  const r = planeRect(s, name);
   return { x: s.left + (r.x + x / size.width * r.width) * s.scale, y: s.top + (r.y + y / size.height * r.height) * s.scale };
 }
 export function viewToPlane(s: Stage, name: PlaneName, vx: number, vy: number): Point {
   const size = Studio.planeSize(name)!;
   if (s.focus) return { x: (vx - s.left) / s.scale, y: (vy - s.top) / s.scale };
-  const r = planeRect(s.project, name);
+  const r = planeRect(s, name);
   return { x: ((vx - s.left) / s.scale - r.x) / r.width * size.width, y: ((vy - s.top) / s.scale - r.y) / r.height * size.height };
 }
 // stage px per plane px
@@ -85,7 +97,7 @@ export function hitAt(s: Stage, vx: number, vy: number): { id: string; mirrored:
   for (const name of s.focus ? [s.focus] : pickOrder(s.project)) {
     if (!onView(s, name)) continue;
     if (!s.focus) {
-      const box = planeBox(s.project, name), x = (vx - s.left) / s.scale, y = (vy - s.top) / s.scale;
+      const box = planeBox(s, name), x = (vx - s.left) / s.scale, y = (vy - s.top) / s.scale;
       if (x < box.x || y < box.y || x > box.x + box.width || y > box.y + box.height) continue;
     }
     const size = Studio.planeSize(name)!, at = viewToPlane(s, name, vx, vy);
