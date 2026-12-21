@@ -7,6 +7,7 @@ import { chmod, mkdir, mkdtemp, readdir, readFile, rm, writeFile } from "node:fs
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { after, before, beforeEach, test } from "node:test";
+import { setTimeout as sleep } from "node:timers/promises";
 import { HubError } from "../electron/hub.mts";
 import * as account from "../electron/ipc/account.mts";
 import * as badge from "../electron/ipc/badge.mts";
@@ -46,6 +47,14 @@ case "$1 $2" in
 esac
 `);
   await chmod(join(dir, "ryoku-hub"), 0o755);
+  // the publish reads the card's facts before it syncs, and runs only while the card is online
+  await writeFile(join(dir, "ryoku-sysinfo"), "#!/bin/sh\nprintf 'Mira\\nhost\\nKite\\nx86_64\\n6.19\\nsh\\nCPU\\n2C / 4T\\nSample RTX 3070\\n\\n1 / 8 GB\\n10\\n10 / 128 GB\\n7\\n2h\\n916\\n1280x720\\n60 Hz\\n'\n");
+  await writeFile(join(dir, "ryoku-profile-stats"), "#!/bin/sh\nprintf '0 0\\n0 0\\n'\n");
+  await chmod(join(dir, "ryoku-sysinfo"), 0o755);
+  await chmod(join(dir, "ryoku-profile-stats"), 0o755);
+  await mkdir(join(dir, "data", "ryoku", "badge"), { recursive: true });
+  await writeFile(join(dir, "data", "ryoku", "badge", "online"), "on");
+  process.env.XDG_DATA_HOME = join(dir, "data");
   process.env.PATH = `${dir}:${process.env.PATH}`;
   process.env.FAKE_HUB_LOG = log;
   process.env.XDG_PICTURES_DIR = pictures;
@@ -225,4 +234,22 @@ test("Submit checks and packs through Go, and a check that finds fault is an ans
   assert.ok(lines.includes(`studio check ${ID}`) && lines.includes(`studio pack ${ID}`));
   assert.ok(!lines.some(line => line.startsWith("studio submit")));
   await fails(call("studio:account:pack", { id: "../x" }), "input");
+});
+
+// WP10a's debounced publish (R34) follows every profile write, from any area: a published card
+// is otherwise stale until the next edit in Your card
+test("Back to stock, its undo and the Badge tab's writes each schedule the card's publish", async () => {
+  const syncs = async () => (await calls()).filter(line => line.startsWith("badge sync")).length;
+  const share_ = area(share.register), badge_ = area(badge.register);
+  const { before } = await share_("studio:share:stock") as { before: Record<string, unknown> };
+  await sleep(3600);
+  assert.equal(await syncs(), 1, "Back to stock");
+  await share_("studio:share:restore", { profile: before });
+  await sleep(3600);
+  assert.equal(await syncs(), 2, "its undo");
+  for (const [action, extra] of [["online", { on: true }], ["activate", { code: "abc" }], ["erase", {}]] as const) {
+    await badge_("studio:badge:job", { action, ...extra });
+    await sleep(3600);
+    assert.equal(await syncs(), 3 + ["online", "activate", "erase"].indexOf(action), `Badge ${action}`);
+  }
 });

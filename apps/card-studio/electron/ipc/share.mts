@@ -5,6 +5,7 @@ import { mkdtemp, rm } from "node:fs/promises";
 import { homedir, userInfo } from "node:os";
 import { join } from "node:path";
 import { HubError, run, studio } from "../hub.mts";
+import { profileRun } from "../profile-edit.mts";
 import { xdg } from "../paths.mts";
 import { tr } from "../i18n.mts";
 import type { Context } from "./context.mts";
@@ -123,7 +124,7 @@ export function register(ctx: Context): void {
   // Back to stock (design.md R33): the old profile is kept for the undo
   ctx.handle("studio:share:stock", async () => {
     const before = await run(["profile", "get"]) as Record<string, unknown>;
-    await run(["profile", "reset"], written());
+    await profileRun(["reset"], written());
     return { before };
   });
 
@@ -136,8 +137,8 @@ export function register(ctx: Context): void {
     const oldText = object(old.text ?? {});
     for (const [key, value] of Object.entries(stock)) {
       if (key === "text" && value && typeof value === "object") {
-        for (const name of Object.keys(value)) if (!(name in oldText)) await run(["profile", "unset", `text.${name}`], written());
-      } else if (!(key in old)) await run(["profile", "unset", key], written());
+        for (const name of Object.keys(value)) if (!(name in oldText)) await profileRun(["unset", `text.${name}`], written());
+      } else if (!(key in old)) await profileRun(["unset", key], written());
     }
     const pairs: string[] = [];
     for (const [key, value] of Object.entries(old)) {
@@ -149,6 +150,6 @@ export function register(ctx: Context): void {
         pairs.push(`${key}=${JSON.stringify(value)}`);
       }
     }
-    if (pairs.length) await run(["profile", "set", ...pairs], written());
+    if (pairs.length) await profileRun(["set", ...pairs], written());
   });
 }

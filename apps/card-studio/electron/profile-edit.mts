@@ -69,3 +69,13 @@ export function publisher(log: (why: unknown) => void = () => undefined) {
   }
   return { schedule, publish, running: () => syncing };
 }
+
+// One publisher for the whole app, and the one way to write the profile: Your card, Back to stock
+// and its undo, a received card's picture, and the Badge tab all change what the card shows, so
+// each asks for the same debounced publish, as the QML's ProfileStore.onDataChanged does.
+export const published = publisher(error => console.error("card-studio: publish:", error));
+export async function profileRun(args: string[], options: Parameters<typeof run>[1] = {}) {
+  const answer = await run(["profile", ...args], options);
+  published.schedule();
+  return answer;
+}

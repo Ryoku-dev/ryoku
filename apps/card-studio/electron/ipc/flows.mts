@@ -9,6 +9,7 @@ import { join } from "node:path";
 import { cardFacts } from "../card-facts.mts";
 import { listedCards } from "../card-protocol.mts";
 import { HubError, run, studio } from "../hub.mts";
+import { profileRun } from "../profile-edit.mts";
 import { projectsDir, readContained, xdg } from "../paths.mts";
 import { check, Refused, type Context } from "./context.mts";
 
@@ -252,14 +253,14 @@ export function register(ctx: Context): void {
     const id = cardId(p.id), entry = cards.find(entry => entry.id === id), hero = entry?.hero;
     if (hero?.kind === "gallery") {
       const source = matching(hero.source, /^[a-z0-9_-]+(?:\.(?:png|gif))?$/, "Their picture could not be used.");
-      return run(["profile", "set", "hero.kind=gallery", `hero.source=${source}`], { text: true });
+      return profileRun(["set", "hero.kind=gallery", `hero.source=${source}`], { text: true });
     }
     const base = join(xdg.data(), "ryoku", "cards", id);
     const record = entry?.verified && entry.badgeCheck === "ok" || entry?.record === "live" || entry?.record === "kept";
     if (hero?.kind !== "custom" || !(hero.file === `${base}.png` || record && hero.file === `${base}-record.png`)) throw new Refused("Their picture could not be used.");
     const answer = await run(["profile", "picture", hero.file], ARCHIVE) as { source: string };
     const source = matching(answer.source, /^[a-z0-9_-]+\.(?:png|gif|webp)$/, "Their picture could not be used.");
-    return run(["profile", "set", "hero.kind=custom", `hero.source=${source}`, "hero.style=photo", "hero.fit=false",
+    return profileRun(["set", "hero.kind=custom", `hero.source=${source}`, "hero.style=photo", "hero.fit=false",
       "hero.zoom=1", "hero.focalX=0.5", "hero.focalY=0.5", "hero.brightness=0", "hero.contrast=0", "hero.saturation=0"], { text: true });
   });
   on("card-edition", p => run(["cards", "edition", cardId(p.id), printRev(p.rev),

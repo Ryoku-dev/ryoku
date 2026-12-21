@@ -5,6 +5,7 @@ import { homedir } from "node:os";
 import { join } from "node:path";
 import { cardCodeFlags, cardFacts } from "../card-facts.mts";
 import { HubError, run } from "../hub.mts";
+import { published } from "../profile-edit.mts";
 import type { Context } from "./context.mts";
 
 // context.mts loads Electron, so the checks here are plain, and the tests can import this file
@@ -84,6 +85,8 @@ export function register(ctx: Context): void {
       throw error;
     }
     if (input.action === "wear" && !(result as { worn?: unknown })?.worn) throw new HubError("The badge tool returned an unreadable answer. Try again.", "output");
+    // online, a new badge and an erase change what the card record says, as Badge.qml's onBadgeChanged and onOnlineChanged
+    if (["online", "activate", "erase"].includes(String(input.action))) published.schedule();
     return { result, status: await status() };
   });
 }

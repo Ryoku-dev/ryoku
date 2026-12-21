@@ -2,7 +2,7 @@
 // so this area only checks what the window asks for, runs ryoku-hub, and asks for a publish.
 // Reads stay in ipc/card.mts: one snapshot, one badge status, which this area must not repeat.
 import { join } from "node:path";
-import { argument, PATH, publisher } from "../profile-edit.mts";
+import { argument, PATH, profileRun, published } from "../profile-edit.mts";
 import { run, studio } from "../hub.mts";
 import { xdg } from "../paths.mts";
 import { check, Refused } from "./context.mts";
@@ -22,13 +22,10 @@ function setting(value: unknown): string {
 }
 
 export function register(ctx: Context): void {
-  const published = publisher(error => console.error("card-studio: publish:", error));
   // a write that prints nothing has still done its job once profile.json holds it
   const written = { output: join(xdg.config(), "ryoku", "profile.json") };
   const write = async (verb: string, args: string[]) => {
-    const answer = await run(["profile", verb, ...args], written);
-    published.schedule();
-    return answer;
+    return profileRun([verb, ...args], written);
   };
 
   ctx.handle("studio:profile:set", payload => {
