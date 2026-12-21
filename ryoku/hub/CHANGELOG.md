@@ -6,6 +6,11 @@
   Quickshell "classic" window and its rail button are gone. If Electron cannot
   start or has no WebGL2, the Quickshell Studio opens the same section;
   `RYOKU_CARD_STUDIO=qml` or `ryoku-shell studio use qml` keeps it for good.
+- **The Oni Helper row says how long answers really stay.** It stopped after the
+  first sentence: the helper keeps the newest 32 threads and sweeps them only when
+  the next ask runs, so an answer can wait in memory until Oni Helper restarts.
+  The row now carries the same pair the helper and Ryoni use, word for word.
+
 - **Every escalation names the packaged helper.** The user, profile, app and
   Bluetooth callers passed a bare `ryoku-host` to pkexec, and the phone page ran
   it through a PATH lookup in the backend. Each shipped policy and rule grants

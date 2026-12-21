@@ -8,10 +8,11 @@ var sections = [
     { id: "extension", title: "Browser extension" }
 ];
 
-// The two sentences Oni Helper, its add-on and Ryoni all repeat word for word.
-// A pill action sends on the click, so waiting for Send is not the only gate.
+// The sentences Oni Helper, its add-on and Ryoni all repeat word for word. A
+// pill action sends on the click, so waiting for Send is not the only gate, and
+// an idle thread only goes when the next ask runs.
 var carries = "Nothing leaves this computer until you press Send or pick an action.";
-var keeps = "Answers stay in memory for two hours after their last use and are dropped the next time you ask.";
+var keeps = "Answers stay in memory: the newest 32, each until two hours after its last use, dropped the next time you ask, so an answer can wait there until Oni Helper restarts. Text you keep is saved on this computer with its page title and address, the newest 500, until you remove it.";
 
 var rows = [
     { id: "oni-enabled", section: "helper", label: "Enable Oni Helper", control: "custom", activatable: true,

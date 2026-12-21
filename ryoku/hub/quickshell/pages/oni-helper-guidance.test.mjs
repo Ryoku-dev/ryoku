@@ -45,7 +45,11 @@ test('the selections row says how long answers stay', () => {
     const schema = {};
     runInNewContext(readFileSync(new URL('../schema/oni-helper.js', import.meta.url), 'utf8').replace(/^\.pragma .*$/m, ''), schema);
     const row = schema.rows.find(entry => entry.id === 'oni-selections');
-    assert.match(row.detail, /Answers stay in memory for two hours after their last use/);
+    // One sentence pair, word for word with the helper's payload.js and Ryoni.
+    assert.equal(schema.keeps, "Answers stay in memory: the newest 32, each until two hours after its last use, dropped the next time you ask, so an answer can wait there until Oni Helper restarts. Text you keep is saved on this computer with its page title and address, the newest 500, until you remove it.");
+    assert.match(row.detail, /the newest 32/, "the store holds 32 threads and drops the oldest");
+    assert.match(row.detail, /until Oni Helper restarts/, "an idle thread stays until the daemon restarts");
+    assert.match(row.detail, /newest 500/);
 });
 
 // The uninstaller's own line is a tool message. The owner gets a sentence and the
