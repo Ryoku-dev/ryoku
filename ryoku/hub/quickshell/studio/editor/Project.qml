@@ -254,6 +254,12 @@ QtObject {
             var res = null;
             try { res = JSON.parse(out); } catch (e) {}
             ok = !!(ok && id === root.projectId && res && res.md5 && (!asCopy || res.id));
+            if (!ok && id === root.projectId && res && res.error === "conflict" && res.md5 === root.diskSum) {
+                // the disk holds this window's own newer write (a QML import)
+                root.saveAgain = false;
+                root.save();
+                return;
+            }
             if (ok) {
                 root.diskSum = res.md5;
                 root.outsideSum = "";
@@ -308,6 +314,27 @@ QtObject {
         root.flushWaiters = root.flushWaiters.concat([done]);
         if (!root.saving)
             root.save();
+    }
+
+    // a write of this window's own moves the base it was made on; a conflict
+    // with exactly that write was never someone else's
+    function ownWrite(base, md5) {
+        if (!base || base !== root.diskSum)
+            return;
+        root.diskSum = md5;
+        if (root.conflict && root.outsideSum === md5) {
+            root.conflict = false;
+            root.outsideSum = "";
+            root.error = "";
+        }
+    }
+
+    // an outside write that came during a job is taken once it ends, so it
+    // becomes one undo step under the job's result instead of a conflict
+    function jobDone() {
+        root.jobs--;
+        if (root.jobs === 0 && root.outsideSum !== "")
+            root.takeOutside(root.watcher.text());
     }
 
     function touched(layersMoved) {
@@ -727,7 +754,7 @@ QtObject {
         // drawings stay sharp at any size, so an SVG comes in as pasted markup does
         if (/\.svg$/i.test(file)) {
             Changes.run(["cat", "--", file], function (ok, out, err) {
-                root.jobs--;
+                root.jobDone();
                 if (!ok) {
                     root.error = root.explain(I18n.tr("That file could not be added."), "", err);
                     done(null);
@@ -747,7 +774,6 @@ QtObject {
         if (!/\.qml$/i.test(file))
             args.push("--file-only");
         Changes.run(args, function (ok, out, err) {
-            root.jobs--;
             var res = null;
             if (ok) {
                 try {
@@ -756,6 +782,9 @@ QtObject {
                     res = null;
                 }
             }
+            if (res && res.qml && id === root.projectId)
+                root.ownWrite(res.base, res.md5);
+            root.jobDone();
             if (!res || !res.asset && !res.qml) {
                 root.error = root.explain(I18n.tr("That file could not be added."), out, err);
                 done(null);
@@ -765,8 +794,6 @@ QtObject {
                 done(null);
                 return;
             }
-            if (res.qml && res.base === root.diskSum)
-                root.diskSum = res.md5;
             var withFile = res.qml ? root.withQml(res) : root.withPicture(res);
             var base = file.replace(/^.*\//, "").replace(/\.[^.]*$/, "");
             const layout = cover && res.asset ? Studio.framePicture(at.plane, res, true) : {};
@@ -816,7 +843,7 @@ QtObject {
         });
         p.finished.connect(function (ok, out, err) {
             p.destroy();
-            root.jobs--;
+            root.jobDone();
             var res = null;
             if (ok) {
                 try {

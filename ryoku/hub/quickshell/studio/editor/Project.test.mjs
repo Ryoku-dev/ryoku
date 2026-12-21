@@ -30,14 +30,15 @@ function project() {
         diskSum: "base", outsideSum: "", jobs: 0, dirty: false, conflict: false, saving: false, videoRequest: 0,
         flushWaiters: [], undoStack: [], selected: [], error: "", layersChanged() {}, saved() {},
         autosave: { stop() { this.running = false; }, restart() { this.running = true; } },
-        watcher: { watchChanges: true, reload() {} },
+        watcher: { watchChanges: true, reload() {}, text: () => root.disk },
         writer: { createObject(parent, options) {
             root.request = options;
             return { destroy() {}, finished: { connect(cb) { root.finish = cb; } } };
         } }
     };
     const Changes = { run(args, cb) { root.loadArgs = Array.from(args); root.loaded = cb; } };
-    return methods(source, root, ["takeOutside", "plainObject", "save", "load", "loadVideo", "flush", "touched", "backendReason", "explain"], Changes);
+    return methods(source, root, ["takeOutside", "plainObject", "save", "load", "loadVideo", "flush", "touched", "backendReason", "explain",
+        "ownWrite", "jobDone", "withFields", "withQml", "withPicture", "commit"], Changes);
 }
 
 const theirs = JSON.stringify({ name: "Theirs", layers: [], card: {} });
@@ -187,4 +188,69 @@ test("depth and cloud answers land as one undo step and never write the project"
     assert.deepEqual([p.data.card.sticker.enabled, p.data.card.sticker.back, p.data.card.sticker.finish], [true, true, "orbit"]);
     assert.equal(p.undoStack.length, 2);
     assert.equal(controls.cloudMessage, "");
+});
+
+function importing(p, full = () => false) {
+    const answers = [];
+    Object.assign(p, { full, homePlane: () => "art0", makeLayer: spec => spec });
+    methods(source, p, ["importFile"], { run(args, done) { answers.push(done); } });
+    return answers;
+}
+
+test("a QML import moves the base even when its layer no longer fits", () => {
+    const p = project();
+    let full = false;
+    const answers = importing(p, () => full);
+    p.importFile("Rain.qml");
+    full = true;
+    answers[0](true, JSON.stringify({ qml: "Rain.qml", version: "1", base: "base", md5: "imported" }));
+    assert.equal(p.data.layers.length, 0);
+    assert.equal(p.diskSum, "imported");
+});
+
+test("a save that met this window's own QML import is sent again, in either order", () => {
+    for (const saveFirst of [false, true]) {
+        const p = project();
+        const answers = importing(p);
+        p.touched(false);
+        p.save();
+        const first = p.request;
+        p.importFile("Rain.qml");
+        const imported = () => answers[0](true, JSON.stringify({ qml: "Rain.qml", version: "1", base: "base", md5: "imported" }));
+        if (!saveFirst)
+            imported();
+        p.finish(false, '{"error":"conflict","md5":"imported"}');
+        if (saveFirst) {
+            assert.equal(p.conflict, true);
+            imported();
+            p.save();
+        }
+        assert.equal(p.conflict, false, "own import read as a conflict");
+        assert.equal(p.error, "");
+        assert.notEqual(p.request, first);
+        assert.deepEqual(Array.from(p.request.command).slice(-2), ["--base", "imported"]);
+        assert.equal(JSON.parse(p.request.input).layers.length, 1);
+    }
+});
+
+test("an outside edit that lands during a job is taken when the job ends", () => {
+    for (const picture of [false, true]) {
+        const p = project();
+        const answers = importing(p);
+        p.disk = theirs;
+        p.importFile(picture ? "art.png" : "notes.txt");
+        p.takeOutside(theirs);
+        assert.equal(p.data.name, "Mine");
+        if (picture)
+            answers[0](true, JSON.stringify({ asset: "0123456789abcdef.png", width: 1, height: 1, frames: 1 }));
+        else
+            answers[0](false, "", "Pick a picture or a GIF");
+        assert.equal(p.data.name, "Theirs");
+        assert.equal(p.diskSum, "sum:" + theirs);
+        assert.equal(p.undoStack[0].name, "Mine");
+        assert.equal(p.data.layers.length, picture ? 1 : 0);
+        p.touched(false);
+        p.save();
+        assert.equal(p.request.command.at(-1), "sum:" + theirs);
+    }
 });
