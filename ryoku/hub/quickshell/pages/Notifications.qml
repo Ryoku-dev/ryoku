@@ -15,6 +15,8 @@ Item {
 
     required property var hub
 
+    Component.onCompleted: Changes.ensureStore("dnd", Qt.resolvedUrl("../components/notifications/DndStore.qml"))
+
     function focusRow(rowId) {
         page.focusRow(rowId);
     }

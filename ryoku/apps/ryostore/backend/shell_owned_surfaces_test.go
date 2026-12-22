@@ -1,8 +1,6 @@
 package main
 
 import (
-	"os"
-	"path/filepath"
 	"reflect"
 	"strings"
 	"testing"
@@ -25,12 +23,8 @@ func TestShellManifestOwnsRecording(t *testing.T) {
 // The shipped Orpheus item.toml must stay valid for the ryostore that ships with
 // it: an owned surface ryostore does not know drops the whole item.
 func TestShippedOrpheusOwnsRecordingSurface(t *testing.T) {
-	raw, err := os.ReadFile(filepath.Join("..", "..", "..", "shell", "quickshell", "shell", "subshells", "orpheus", "item.toml"))
-	if err != nil {
-		t.Fatal(err)
-	}
 	f := newShellFixture(t)
-	f.addShipped("orpheus", string(raw))
+	f.copyShipped("orpheus")
 	f.writeConfig("shell.json", map[string]any{"barStyle": "orpheus"})
 
 	if _, err := runShellsSync(false); err != nil {

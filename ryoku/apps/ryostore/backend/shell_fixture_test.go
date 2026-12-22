@@ -155,6 +155,20 @@ func (f *shellFixture) addShipped(id, itemTOML string) {
 	writeShellTestFile(f.t, filepath.Join(root, "qml", "Scene.qml"), "import QtQuick\nItem {}\n", 0o644)
 }
 
+// copyShipped writes a subshell Ryoku really ships: its item.toml and data files.
+func (f *shellFixture) copyShipped(id string) {
+	f.t.Helper()
+	source := filepath.Join("..", "..", "..", "shell", "quickshell", "shell", "subshells", id)
+	raw, err := os.ReadFile(filepath.Join(source, "item.toml"))
+	if err != nil {
+		f.t.Fatal(err)
+	}
+	f.addShipped(id, string(raw))
+	if err := os.CopyFS(filepath.Join(f.shipped, "subshells", id, "data"), os.DirFS(filepath.Join(source, "data"))); err != nil {
+		f.t.Fatal(err)
+	}
+}
+
 func shippedTOML(id string) string {
 	return fmt.Sprintf(`id = %q
 name = %q

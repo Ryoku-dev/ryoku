@@ -10,6 +10,7 @@ import "../schema/subshells.js" as SubshellSchema
 import "../ShellIndex.js" as ShellIndex
 import "../registry/registry.js" as Registry
 import "../schema/parts.js" as PartsSchema
+import "../schema/ItemSchemas.js" as ItemSchemas
 
 // bar styles and complete desktops, where the bar shows, and the options of the one in use
 Item {
@@ -42,19 +43,28 @@ Item {
 
     readonly property var displayRows: Quickshell.screens.filter(s => String(s.name || "") !== "").map(s => root.screenRow(s))
 
+    // the settings the one in use declares are drawn here, in place of the options section
+    readonly property var ownSchema: root.editor === "" && root.active
+        ? ItemSchemas.schemas(choices.index).find(s => s.item === root.active.id && s.embedded.length === 0) || null : null
+    readonly property string optionsSection: root.ownSchema ? root.ownSchema.sections[0].id : "options"
+
     readonly property var ownWindowRows: root.ownWindow ? [{
-        id: "own-settings-open", section: "options", label: "Open its settings",
-        detail: I18n.tr("%1 keeps its options in a window of its own").arg(root.activeName),
+        id: "own-settings-open", section: root.ownSchema ? root.ownSchema.sections[root.ownSchema.sections.length - 1].id : "options",
+        label: root.ownSchema ? "More settings" : "Open its settings",
+        detail: root.ownSchema ? I18n.tr("Opens the settings window %1 draws itself").arg(root.activeName)
+            : I18n.tr("%1 keeps its options in a window of its own").arg(root.activeName),
         control: "handoff", command: choices.ownWindowCommand(root.active), actionText: "Open"
     }] : []
 
     readonly property var schema: ({
         title: root.pageSchema.title,
         lead: root.pageSchema.lead,
-        sections: root.pageSchema.sections,
+        sections: root.ownSchema ? root.pageSchema.sections.reduce((all, s) =>
+            all.concat(s.id === "options" ? root.ownSchema.sections : [s]), []) : root.pageSchema.sections,
         related: root.pageSchema.related,
         rows: root.pageSchema.rows.filter(r => r.template !== true && (!r.editor || r.editor === root.editor))
             .concat(root.displayRows)
+            .concat(root.ownSchema ? root.ownSchema.rows : [])
             .concat(root.ownWindowRows)
     })
 
@@ -92,7 +102,8 @@ Item {
             return;
         }
         editorWait.over = false;
-        var at = root.sectionIndex(row ? row.section : rowId);
+        var section = row ? row.section : rowId;
+        var at = root.sectionIndex(section === "options" ? root.optionsSection : section);
         if (at >= 0)
             page.chooseSection(at);
     }
@@ -137,10 +148,10 @@ Item {
             choices.use(id);
         else if (action === "update")
             choices.update(id);
+        else if (action === "options" || (action === "settings" && root.ownSchema && c.id === root.active.id))
+            page.chooseSection(root.sectionIndex(root.optionsSection));
         else if (action === "settings")
             choices.openOwnWindow(c);
-        else if (action === "options")
-            page.chooseSection(root.sectionIndex("options"));
     }
 
     // the parts the style in use brings, by kind, each with the page that chooses it
@@ -149,7 +160,8 @@ Item {
             return [];
         var record = ShellIndex.item(choices.index, root.active.id);
         var provides = record && record.provides ? record.provides : root.active.provides || {};
-        return Object.keys(provides).map(id => {
+        // its settings are drawn above, so they are not a part to choose
+        return Object.keys(provides).filter(id => id !== "settings" || !root.ownSchema).map(id => {
             var kind = ShellIndex.kind(choices.index, id);
             var rows = Array.isArray(provides[id]) ? provides[id] : [];
             return !kind || rows.length === 0 ? null : {
@@ -178,7 +190,7 @@ Item {
         schema: root.schema
         stateLine: root.stateLine
         bodies: ({ style: galleryBody, parts: partsBody, presets: presetsBody })
-        footers: ({ options: !root.ownWindow ? noOptionsBody : null })
+        footers: ({ options: !root.ownWindow && !root.ownSchema ? noOptionsBody : null })
         onLayoutChanged: {
             if (root.pendingRow !== "") {
                 var id = root.pendingRow;

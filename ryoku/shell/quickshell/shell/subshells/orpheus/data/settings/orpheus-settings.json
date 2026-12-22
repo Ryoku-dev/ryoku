@@ -1,0 +1,367 @@
+{
+  "schema": 1,
+  "store": "shell",
+  "prefix": "orpheus",
+  "pages": [
+    {
+      "id": "bar",
+      "title": "Bar",
+      "icon": "toolbar",
+      "sections": [
+        {
+          "id": "shape",
+          "title": "Shape"
+        },
+        {
+          "id": "hide",
+          "title": "Hiding and opening"
+        },
+        {
+          "id": "modules",
+          "title": "What it shows"
+        },
+        {
+          "id": "wave",
+          "title": "Music wave"
+        }
+      ],
+      "rows": [
+        {
+          "id": "span",
+          "section": "shape",
+          "label": "Layout",
+          "keywords": [
+            "bar shape",
+            "width"
+          ],
+          "control": "segmented",
+          "key": "span",
+          "default": "islands",
+          "options": [
+            {
+              "label": "Islands",
+              "value": "islands"
+            },
+            {
+              "label": "Joined",
+              "value": "fused"
+            },
+            {
+              "label": "Full width",
+              "value": "full"
+            }
+          ]
+        },
+        {
+          "id": "form",
+          "section": "shape",
+          "label": "Edge",
+          "control": "segmented",
+          "key": "form",
+          "default": "liquid",
+          "options": [
+            {
+              "label": "Liquid",
+              "value": "liquid"
+            },
+            {
+              "label": "Square",
+              "value": "square"
+            }
+          ]
+        },
+        {
+          "id": "scale",
+          "section": "shape",
+          "label": "Size",
+          "keywords": [
+            "scale",
+            "bar size",
+            "bigger",
+            "smaller"
+          ],
+          "control": "slider",
+          "key": "scale",
+          "default": 1,
+          "min": 0.85,
+          "max": 1.3,
+          "step": 0.05,
+          "pct": true
+        },
+        {
+          "id": "opacity",
+          "section": "shape",
+          "label": "Opacity",
+          "keywords": [
+            "transparent",
+            "see-through"
+          ],
+          "control": "slider",
+          "key": "opacity",
+          "default": 0.94,
+          "min": 0.6,
+          "max": 1,
+          "step": 0.02,
+          "pct": true
+        },
+        {
+          "id": "rim",
+          "section": "shape",
+          "label": "Outline",
+          "control": "toggle",
+          "key": "rim",
+          "default": true
+        },
+        {
+          "id": "autoHide",
+          "section": "hide",
+          "label": "Hide the bar",
+          "keywords": [
+            "auto-hide",
+            "autohide"
+          ],
+          "control": "segmented",
+          "key": "autoHide",
+          "default": "off",
+          "options": [
+            {
+              "label": "Never",
+              "value": "off"
+            },
+            {
+              "label": "Behind windows",
+              "value": "smart"
+            },
+            {
+              "label": "Always",
+              "value": "always"
+            }
+          ]
+        },
+        {
+          "id": "hoverOpen",
+          "section": "hide",
+          "label": "Open a page by pointing at it",
+          "control": "toggle",
+          "key": "hoverOpen",
+          "default": false
+        },
+        {
+          "id": "hoverSwitch",
+          "section": "hide",
+          "label": "Switch between open pages by pointing",
+          "control": "toggle",
+          "key": "hoverSwitch",
+          "default": true
+        },
+        {
+          "id": "workspaceStyle",
+          "section": "modules",
+          "label": "Workspaces",
+          "detail": "How each workspace is drawn",
+          "control": "picker",
+          "key": "workspaceStyle",
+          "default": "dots",
+          "options": [
+            {
+              "label": "Dots",
+              "value": "dots"
+            },
+            {
+              "label": "Numbers",
+              "value": "numbers"
+            },
+            {
+              "label": "Dashes",
+              "value": "dashes"
+            },
+            {
+              "label": "App icons",
+              "value": "icons"
+            },
+            {
+              "label": "Japanese numbers",
+              "value": "kanji"
+            },
+            {
+              "label": "Greek letters",
+              "value": "greek"
+            }
+          ]
+        },
+        {
+          "id": "workspaceShowEmpty",
+          "section": "modules",
+          "label": "Empty workspaces",
+          "control": "toggle",
+          "key": "workspaceShowEmpty",
+          "default": true
+        },
+        {
+          "id": "showDate",
+          "section": "modules",
+          "label": "Date",
+          "control": "toggle",
+          "key": "showDate",
+          "default": true
+        },
+        {
+          "id": "seconds",
+          "section": "modules",
+          "label": "Seconds",
+          "control": "toggle",
+          "key": "seconds",
+          "default": false
+        },
+        {
+          "id": "voiceWeather",
+          "section": "modules",
+          "label": "Weather",
+          "control": "toggle",
+          "key": "voiceWeather",
+          "default": true
+        },
+        {
+          "id": "recordingInBar",
+          "section": "modules",
+          "label": "Screen recording",
+          "detail": "Show a running recording in the bar",
+          "control": "toggle",
+          "key": "recordingInBar",
+          "default": true
+        },
+        {
+          "id": "logoAction",
+          "section": "modules",
+          "label": "Click on the logo",
+          "detail": "What the logo opens",
+          "control": "picker",
+          "key": "logoAction",
+          "default": "settings",
+          "options": [
+            {
+              "label": "Orpheus settings",
+              "value": "settings"
+            },
+            {
+              "label": "Launcher",
+              "value": "launcher"
+            },
+            {
+              "label": "Ask",
+              "value": "ask"
+            },
+            {
+              "label": "Overview",
+              "value": "overview"
+            },
+            {
+              "label": "Clipboard",
+              "value": "clipboard"
+            },
+            {
+              "label": "Screenshot",
+              "value": "capture"
+            },
+            {
+              "label": "Wallpaper",
+              "value": "wallpaper"
+            },
+            {
+              "label": "Ryoku Settings",
+              "value": "hub"
+            },
+            {
+              "label": "Quick settings",
+              "value": "quicksettings"
+            }
+          ]
+        },
+        {
+          "id": "trayCollapse",
+          "section": "modules",
+          "label": "Fold background apps away",
+          "detail": "Keep the tray icons behind one button",
+          "keywords": [
+            "tray",
+            "system tray"
+          ],
+          "control": "toggle",
+          "key": "trayCollapse",
+          "default": false
+        },
+        {
+          "id": "trayLimit",
+          "section": "modules",
+          "label": "Background apps shown",
+          "detail": "How many tray icons show at once",
+          "keywords": [
+            "tray"
+          ],
+          "control": "stepper",
+          "key": "trayLimit",
+          "default": 6,
+          "min": 0,
+          "max": 12,
+          "step": 1
+        },
+        {
+          "id": "gain",
+          "section": "wave",
+          "label": "Strength",
+          "detail": "How far the edge moves with the music",
+          "keywords": [
+            "visualizer",
+            "spectrum",
+            "gain"
+          ],
+          "control": "slider",
+          "key": "gain",
+          "default": 1,
+          "min": 0,
+          "max": 3,
+          "step": 0.05,
+          "pct": true
+        },
+        {
+          "id": "depth",
+          "section": "wave",
+          "label": "Depth",
+          "control": "slider",
+          "key": "depth",
+          "default": 22,
+          "min": 8,
+          "max": 40,
+          "step": 1,
+          "unit": "px"
+        },
+        {
+          "id": "mirror",
+          "section": "wave",
+          "label": "Same on both sides",
+          "control": "toggle",
+          "key": "mirror",
+          "default": true
+        },
+        {
+          "id": "feel",
+          "section": "wave",
+          "label": "Movement",
+          "control": "segmented",
+          "key": "feel",
+          "default": "fluid",
+          "options": [
+            {
+              "label": "Fluid",
+              "value": "fluid"
+            },
+            {
+              "label": "Tight",
+              "value": "tight"
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

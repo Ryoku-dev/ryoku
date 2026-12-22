@@ -30,6 +30,10 @@ var rows = [
       keywords: ["store", "download", "ryostore", "subshells"], control: "handoff",
       command: ["ryostore", "open", "subshells"], actionText: "Open Ryostore" },
 
+    { id: "do-not-disturb", section: "dnd", label: "Do Not Disturb",
+      detail: "Keep notifications quiet. They still wait in the notification list",
+      keywords: ["dnd", "silence notifications", "mute notifications", "quiet", "focus"],
+      control: "toggle", bind: { store: "dnd", key: "on" }, "default": false },
     { id: "critical-bypass-dnd", section: "dnd", label: "Critical alerts break through",
       detail: "Show notifications an app marks critical, like a pairing request or a dying battery, while Do Not Disturb is on. Game Mode still holds them back",
       keywords: ["do not disturb", "dnd", "critical", "urgent", "pairing", "battery", "game mode", "critical_bypass_dnd"],
