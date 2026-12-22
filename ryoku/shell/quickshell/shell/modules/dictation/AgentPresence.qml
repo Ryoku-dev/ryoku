@@ -464,9 +464,9 @@ Scope {
                             text: pillWin.lead
                             typeRole: pillWin.waiting ? "row" : "label"
                             ink: pillWin.ink
-                            wrapMode: pillWin.waiting ? Text.Wrap : Text.NoWrap
+                            wrapMode: Text.Wrap
                             elide: Text.ElideRight
-                            maximumLineCount: pillWin.waiting ? 8 : 1
+                            maximumLineCount: pillWin.waiting ? 8 : 2
                         }
                         Item {
                             visible: detail.text !== ""
