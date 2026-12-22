@@ -240,6 +240,34 @@ Column {
     }
 
     Repeater {
+        model: mobile.running ? mobile.devices : []
+        delegate: SettingRow {
+            id: lockedRow
+            required property var modelData
+            width: root.width
+            readonly property bool allowed: modelData.lockedControls === true
+            readonly property bool editable: root.editable && (allowed || mobile.state.controls === true)
+            title: I18n.tr("Allow controls while locked: %1").arg(modelData.name + " · " + modelData.id.slice(-6))
+            detail: mobile.state.controls !== true ? I18n.tr("Enable Desktop controls first.")
+                : I18n.tr("Allow playback, volume and wallpaper controls and show what’s playing while locked. If RyoTunes library sharing is on, this phone can also browse shared music. It cannot unlock this computer.")
+            activatable: editable
+            onActivated: mobile.setLockedControls(modelData.id, !allowed)
+
+            Toggle {
+                anchors.verticalCenter: parent.verticalCenter
+                enabled: lockedRow.editable
+                checked: lockedRow.allowed
+                Accessible.name: lockedRow.title
+                onToggled: {
+                    const on = checked;
+                    checked = Qt.binding(() => lockedRow.allowed);
+                    mobile.setLockedControls(lockedRow.modelData.id, on);
+                }
+            }
+        }
+    }
+
+    Repeater {
         model: mobile.running ? [
             { key: "preview", title: I18n.tr("Desktop preview"), detail: I18n.tr("Show your wallpaper, CPU, memory and disk usage on paired phones.") },
             { key: "clipboard", title: I18n.tr("Clipboard"), detail: I18n.tr("Let paired phones read and replace copied text.") },

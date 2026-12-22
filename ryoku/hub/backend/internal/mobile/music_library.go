@@ -192,7 +192,7 @@ func (m *musicBridge) browse(w http.ResponseWriter, r *http.Request, st state, i
 		}
 		items = append(items, item)
 	}
-	if !m.stillAllowed(r, music) {
+	if !m.lockActionAllowed(r, music, lockedMusicRoute(r)) {
 		fail(w, 403, "Music sharing unavailable")
 		return
 	}

@@ -14,7 +14,7 @@ import (
 	"time"
 )
 
-const usage = "mobile serve [--listen ADDRESS] | status [--kit] | screen choose|invite|stop ID | reveal RECEIPT | clear ID | pair [--host IPv4 | --qr IPv4] | cancel [INVITE] | revoke ID | allow clipboard|files|controls|preview|music|binder|input|screen|downloads|bots|updates on|off | allow mirror|ryoni|reviews on|off ID | update PATH | mirror status|devices|open|pair|connect|start | withdraw ID FILE | send PATH [ID] | capture DIR [ID] | tune [ID]"
+const usage = "mobile serve [--listen ADDRESS] | status [--kit] | screen choose|invite|stop ID | reveal RECEIPT | clear ID | pair [--host IPv4 | --qr IPv4] | cancel [INVITE] | revoke ID | allow clipboard|files|controls|preview|music|binder|input|screen|downloads|bots|updates on|off | allow mirror|ryoni|reviews|lockedControls on|off ID | update PATH | mirror status|devices|open|pair|connect|start | withdraw ID FILE | send PATH [ID] | capture DIR [ID] | tune [ID]"
 
 func (s Service) Run(args []string, out io.Writer) error {
 	if len(args) == 0 {
@@ -154,6 +154,11 @@ func (s Service) Run(args []string, out io.Writer) error {
 				switch args[1] {
 				case "mirror":
 					d.Mirror = on
+				case "lockedControls":
+					if on && (!st.Controls || !s.unlocked(context.Background())) {
+						return errors.New("unlock the desktop and enable Desktop controls first")
+					}
+					d.LockedControls = on
 				case "ryoni":
 					d.Ryoni = on
 					if !on {
@@ -203,6 +208,11 @@ func (s Service) Run(args []string, out io.Writer) error {
 				st.Preview = on
 			case "controls":
 				st.Controls = on
+				if !on {
+					for i := range st.Devices {
+						st.Devices[i].LockedControls = false
+					}
+				}
 			default:
 				return errors.New(usage)
 			}

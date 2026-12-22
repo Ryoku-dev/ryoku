@@ -30,6 +30,7 @@ type Look struct {
 type snapshot struct {
 	ScreenPhase string    `json:"screenPhase,omitempty"`
 	DirectTouch bool      `json:"directTouch,omitempty"`
+	Locked      bool      `json:"locked,omitempty"`
 	Build       *apkBuild `json:"build,omitempty"`
 	permissions
 	Look
@@ -81,10 +82,15 @@ func (s Service) status(w http.ResponseWriter, r *http.Request, st state, id str
 	s.touchPhone(id, r)
 	ctx := r.Context()
 	result := snapshot{permissions: st.permissions, Name: hostname(), Look: s.Look(), Battery: battery(), Inbox: []transfer{}}
-	if !s.unlocked(ctx) {
-		result.permissions = permissions{}
-	} else {
+	mode := s.output(ctx, "ryoku-shell", "lock", "status")
+	switch mode {
+	case "unlocked":
 		result.Networks = st.Networks
+	case "locked":
+		result.Locked = true
+		result.permissions = lockedAccess(st.permissions)
+	default:
+		result.permissions = permissions{}
 	}
 	result.Bots = bots(result.permissions)
 	if s.view != nil {
@@ -122,8 +128,18 @@ func (s Service) status(w http.ResponseWriter, r *http.Request, st state, id str
 		result.HasPlayer = state != ""
 		_, launcher := exec.LookPath("gtk-launch")
 		_, tunes := exec.LookPath("ryotunes")
-		result.CanLaunchTunes = launcher == nil && tunes == nil
+		result.CanLaunchTunes = !result.Locked && launcher == nil && tunes == nil
 		result.NowPlaying, result.Artist, _ = strings.Cut(tail, "\n")
+	}
+	if result.Locked && result.Controls {
+		p, locked := s.controlAccess(r)
+		if !locked || !p.Controls || (result.Music && !p.Music) {
+			fail(w, 403, "Controls unavailable")
+			return
+		}
+	} else if mode == "unlocked" && !s.unlocked(ctx) {
+		fail(w, 403, "Desktop lock state changed")
+		return
 	}
 	send(w, 200, result)
 }
@@ -191,30 +207,36 @@ func (s Service) control(w http.ResponseWriter, r *http.Request, _ state, _ stri
 	ctx, cancel := context.WithTimeout(r.Context(), 5*time.Second)
 	defer cancel()
 	var cmd *exec.Cmd
+	eligible := false
 	switch req.Action {
 	case "openTunes":
 		cmd = exec.CommandContext(ctx, "gtk-launch", "ryotunes")
 	case "playPause":
+		eligible = true
 		cmd = exec.CommandContext(ctx, "playerctl", players, "play-pause")
 	case "next", "previous":
+		eligible = true
 		cmd = exec.CommandContext(ctx, "playerctl", players, req.Action)
 	case "mute":
+		eligible = true
 		cmd = exec.CommandContext(ctx, "wpctl", "set-mute", audioSink, "toggle")
 	case "volume":
 		if req.Value == nil || *req.Value < 0 || *req.Value > 100 {
 			fail(w, 400, "Choose a volume from 0 to 100")
 			return
 		}
+		eligible = true
 		cmd = exec.CommandContext(ctx, "wpctl", "set-volume", audioSink, strconv.Itoa(*req.Value)+"%")
 	case "lock":
 		cmd = exec.CommandContext(ctx, "ryoku-shell", "lock")
 	case "nextWallpaper":
+		eligible = true
 		cmd = exec.CommandContext(ctx, "ryogami", "wallpaper", "next")
 	default:
 		fail(w, 400, "Unknown control")
 		return
 	}
-	if !s.stillAllowed(r, controls) {
+	if !s.lockActionAllowed(r, controls, eligible) {
 		fail(w, 403, "Desktop control unavailable")
 		return
 	}

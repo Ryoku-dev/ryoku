@@ -29,9 +29,10 @@ type Service struct {
 }
 
 type phoneGrants struct {
-	Ryoni   bool `json:"ryoni,omitempty"`
-	Reviews bool `json:"reviews,omitempty"`
-	Mirror  bool `json:"mirror,omitempty"`
+	Ryoni          bool `json:"ryoni,omitempty"`
+	Reviews        bool `json:"reviews,omitempty"`
+	Mirror         bool `json:"mirror,omitempty"`
+	LockedControls bool `json:"lockedControls,omitempty"`
 }
 
 func (st state) forPhone(id string) permissions {

@@ -78,29 +78,74 @@ func TestMusicRequiresConsentAndUnlock(t *testing.T) {
 }
 
 func TestMusicRechecksAfterDaemonReply(t *testing.T) {
+	exerciseMusicRecheck(t, false)
+}
+
+func TestLockedMusicRechecksGrant(t *testing.T) {
+	exerciseMusicRecheck(t, true)
+}
+
+func exerciseMusicRecheck(t *testing.T, locked bool) {
+	t.Helper()
 	f := setup(t)
-	token, _ := f.pair()
+	token, id := f.pair()
 	f.command("allow", "music", "on")
+	if locked {
+		f.command("allow", "lockedControls", "on", id)
+		t.Setenv("LOCK", "locked")
+	}
+	called := make(chan struct{})
 	musicDaemon(t, func(method, params string) any {
 		if err := f.change(func(st *state) error {
-			st.Music = false
+			if locked {
+				for i := range st.Devices {
+					st.Devices[i].LockedControls = false
+				}
+			} else {
+				st.Music = false
+			}
 			return nil
 		}); err != nil {
 			t.Error(err)
 		}
+		close(called)
 		return []any{map[string]string{"kind": "playlist", "id": "private", "title": "Personal"}}
 	})
 	body := f.expect(403, token, "GET", "music/playlists", "")
+	select {
+	case <-called:
+	default:
+		t.Fatal("request was denied before the daemon could reply")
+	}
 	if strings.Contains(body, "Personal") {
-		t.Fatal("library escaped after sharing was switched off")
+		t.Fatal("library escaped after access was revoked")
 	}
 }
 
-func TestMusicBrowseAndPlay(t *testing.T) {
+func TestMusicBrowseAndPlay(t *testing.T) { exerciseMusicBrowseAndPlay(t, false) }
+func TestLockedMusic(t *testing.T)        { exerciseMusicBrowseAndPlay(t, true) }
+
+func exerciseMusicBrowseAndPlay(t *testing.T, locked bool) {
+	t.Helper()
 	f := setup(t)
-	token, _ := f.pair()
-	other, _ := f.pair()
+	token, id := f.pair()
+	other, second := f.pair()
 	f.command("allow", "music", "on")
+	if locked {
+		f.command("allow", "lockedControls", "on", id)
+		t.Setenv("LOCK", "locked")
+		f.expect(403, other, "GET", "music/playlists", "")
+		f.expect(403, token, "POST", "music/continue", `{}`)
+		for _, path := range []string{"levels", "downloads", "download/any"} {
+			f.expect(403, token, "GET", "music/"+path, "")
+		}
+		t.Setenv("LOCK", "unknown")
+		f.expect(403, token, "GET", "music/now", "")
+		f.expect(403, token, "POST", "music/control", `{"action":"next"}`)
+		t.Setenv("LOCK", "unlocked")
+		f.command("allow", "lockedControls", "on", second)
+		t.Setenv("LOCK", "locked")
+	}
 	cache := t.TempDir()
 	t.Setenv("XDG_CACHE_HOME", cache)
 	dir := filepath.Join(cache, "dev.ryoku.ryotunes", "audio", "local")
@@ -117,9 +162,13 @@ func TestMusicBrowseAndPlay(t *testing.T) {
 	}
 	file.Close()
 	const songID = "LOCAL:/home/private/music/a.mp3"
+	wantCalls := "get_library,get_playlist,get_playback,play,seek,set_volume"
+	if locked {
+		wantCalls += ",toggle_pause,next_track,prev_track,get_provider,get_playlist"
+	}
 	var calls []string
 	t.Cleanup(func() {
-		if strings.Join(calls, ",") != "get_library,get_playlist,get_playback,play,seek" {
+		if strings.Join(calls, ",") != wantCalls {
 			t.Errorf("unexpected calls: %v", calls)
 		}
 	})
@@ -128,13 +177,18 @@ func TestMusicBrowseAndPlay(t *testing.T) {
 		switch method {
 		case "get_library":
 			return []any{map[string]any{"kind": "playlist", "id": "private", "title": "Late night", "subtitle": "1 track · On this device", "thumbnail": path}}
+		case "get_provider":
+			return map[string]string{"provider": "local"}
 		case "get_playlist":
+			if params == `{"id":"RYOTUNES_LOCAL_PLAYLIST:liked"}` {
+				return map[string]any{"items": []tunesTrack{{VideoID: songID, Title: "Water"}}}
+			}
 			if params != `{"id":"private"}` {
 				t.Errorf("unexpected playlist: %s", params)
 			}
 			return map[string]any{"title": "Late night", "items": []tunesTrack{{VideoID: songID, Title: "Water", Artists: "The Sunroom", Duration: "3:25", Thumbnail: path}}}
 		case "get_playback":
-			return map[string]any{"now": map[string]string{"videoId": songID, "title": "Water", "artists": "The Sunroom", "thumbnail": path}, "paused": false, "position": 3.5, "duration": 205}
+			return map[string]any{"now": map[string]string{"videoId": songID, "title": "Water", "artists": "The Sunroom", "thumbnail": path}, "paused": false, "position": 3.5, "duration": 205, "volume": 0}
 		case "play":
 			var selection struct{ Item tunesTrack }
 			if json.Unmarshal([]byte(params), &selection) != nil || selection.Item.VideoID != songID {
@@ -143,6 +197,14 @@ func TestMusicBrowseAndPlay(t *testing.T) {
 		case "seek":
 			if params != `{"position":2.5}` {
 				t.Errorf("wrong seek: %s", params)
+			}
+		case "set_volume":
+			if params != `{"volume":35}` {
+				t.Errorf("wrong volume: %s", params)
+			}
+		case "toggle_pause", "next_track", "prev_track":
+			if params != "null" {
+				t.Errorf("unexpected transport params: %s", params)
 			}
 		default:
 			t.Errorf("unexpected call: %s", method)
@@ -185,6 +247,12 @@ func TestMusicBrowseAndPlay(t *testing.T) {
 	if !now.Playing || now.PositionMS != 3500 || now.ID != item.ID || now.Art != item.Art || !validID(now.Art) {
 		t.Fatal("wrong playback")
 	}
+	if now.Volume == nil || *now.Volume != 0 {
+		t.Fatal("missing mute")
+	}
+	if locked && len(now.Levels) != 0 {
+		t.Fatal("locked status included spectrum")
+	}
 	data := f.expect(200, token, "GET", "music/art/"+item.Art, "")
 	if _, err := jpeg.Decode(strings.NewReader(data)); err != nil {
 		t.Fatal(err)
@@ -194,7 +262,28 @@ func TestMusicBrowseAndPlay(t *testing.T) {
 	f.expect(404, other, "POST", "music/play", body)
 	f.expect(200, token, "POST", "music/play", body)
 	f.expect(200, token, "POST", "music/control", `{"action":"seek","value":2500}`)
+	for _, body := range []string{`{"action":"volume"}`, `{"action":"volume","value":-1}`, `{"action":"volume","value":101}`, `{"action":"volume","value":2.5}`} {
+		f.expect(400, token, "POST", "music/control", body)
+	}
+	const volume = `{"action":"volume","value":35}`
+	f.expect(200, token, "POST", "music/control", volume)
+	if locked {
+		for _, action := range []string{"playPause", "next", "previous"} {
+			f.expect(200, token, "POST", "music/control", `{"action":"`+action+`"}`)
+		}
+		get("liked", &page)
+		if len(page.Items) != 1 || page.Items[0].ID != item.ID {
+			t.Fatal("wrong liked track")
+		}
+		f.command("allow", "lockedControls", "off", id)
+		f.expect(403, token, "POST", "music/control", volume)
+		f.expect(403, token, "GET", "music/now", "")
+	}
 	f.command("allow", "music", "off")
+	if locked {
+		token = other // Still opted in; the library's parent grant alone denies access.
+	}
+	f.expect(403, token, "POST", "music/control", volume)
 	f.expect(403, token, "GET", "music/art/"+item.Art, "")
 	f.expect(403, token, "POST", "music/play", body)
 }
@@ -360,6 +449,55 @@ func TestMusicColdCover(t *testing.T) {
 	f.expect(404, other, "GET", "music/art/"+art, "")
 	f.command("allow", "music", "off")
 	f.expect(403, token, "GET", "music/art/"+art, "")
+}
+
+func TestLockedMusicPublicCover(t *testing.T) {
+	f := setup(t)
+	token, id := f.pair()
+	f.command("allow", "lockedControls", "on", id)
+	t.Setenv("LOCK", "locked")
+	t.Setenv("XDG_CACHE_HOME", t.TempDir())
+	const video = "123456789ab"
+	const cover = "https://i.ytimg.com/vi/" + video + "/hqdefault.jpg"
+	musicDaemon(t, func(method, _ string) any {
+		switch method {
+		case "get_provider":
+			return map[string]string{"provider": "youtube"}
+		case "get_playlist":
+			return map[string]any{"items": []tunesTrack{{VideoID: video, Title: "Community video", Thumbnail: cover, IsUpload: true, IsCommunityVideo: true}}}
+		case "get_playback":
+			return map[string]any{"paused": true}
+		}
+		t.Errorf("unexpected method: %s", method)
+		return nil
+	})
+	lock, err := os.OpenFile(tunesSocket()+".lock", os.O_CREATE|os.O_RDONLY, 0600)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer lock.Close()
+	if err := syscall.Flock(int(lock.Fd()), syscall.LOCK_EX|syscall.LOCK_NB); err != nil {
+		t.Fatal(err)
+	}
+	var fixture bytes.Buffer
+	if err := png.Encode(&fixture, image.NewRGBA(image.Rect(0, 0, 48, 48))); err != nil {
+		t.Fatal(err)
+	}
+	oldTransport := publicArtClient.Transport
+	t.Cleanup(func() { publicArtClient.Transport = oldTransport })
+	publicArtClient.Transport = coverTransport(func(r *http.Request) (*http.Response, error) {
+		return &http.Response{StatusCode: http.StatusOK, Body: io.NopCloser(bytes.NewReader(fixture.Bytes()))}, nil
+	})
+	raw := f.expect(200, token, "GET", "music/liked", "")
+	var page struct{ Items []musicItem }
+	if err := json.Unmarshal([]byte(raw), &page); err != nil || len(page.Items) != 1 || page.Items[0].Art == "" {
+		t.Fatalf("unexpected Liked response: %s", raw)
+	}
+	if _, err := jpeg.Decode(strings.NewReader(f.expect(200, token, "GET", "music/art/"+page.Items[0].Art, ""))); err != nil {
+		t.Fatal(err)
+	}
+	f.command("allow", "lockedControls", "off", id)
+	f.expect(403, token, "GET", "music/art/"+page.Items[0].Art, "")
 }
 
 func TestMusicCoverRechecksPermission(t *testing.T) {

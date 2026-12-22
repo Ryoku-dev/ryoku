@@ -19,6 +19,19 @@ import (
 func music(p permissions) bool         { return p.Music }
 func musicControls(p permissions) bool { return p.Music && p.Controls }
 
+func lockedMusicRoute(r *http.Request) bool {
+	switch r.Pattern {
+	case "GET /v1/music/now", "GET /v1/music/art/{id}", "POST /v1/music/play", "POST /v1/music/control":
+		return true
+	case "GET /v1/music/{section}":
+		switch r.PathValue("section") {
+		case "liked", "playlists", "playlist":
+			return true
+		}
+	}
+	return false
+}
+
 type musicBridge struct {
 	Service
 	spectrum musicSpectrum
@@ -106,6 +119,7 @@ type musicPlaying struct {
 	DurationMS int64     `json:"durationMs"`
 	Art        string    `json:"art"`
 	Levels     []float32 `json:"levels"`
+	Volume     *int      `json:"volume,omitempty"`
 }
 
 func (m *musicBridge) now(w http.ResponseWriter, r *http.Request, st state, id string) {
@@ -116,6 +130,7 @@ func (m *musicBridge) now(w http.ResponseWriter, r *http.Request, st state, id s
 		}
 		Paused             *bool
 		Position, Duration float64
+		Volume             *int
 	}
 	if tunesCall(r.Context(), "get_playback", nil, &p) != nil || p.Paused == nil {
 		m.spectrum.playback(false)
@@ -135,11 +150,20 @@ func (m *musicBridge) now(w http.ResponseWriter, r *http.Request, st state, id s
 		}
 		result.Art = m.artRef(st.Keys[id], t.Thumbnail, t.VideoID, t.IsUpload, t.IsCommunityVideo)
 	}
-	if !m.stillAllowed(r, music) {
+	if p.Volume != nil && *p.Volume >= 0 && *p.Volume <= 100 {
+		result.Volume = p.Volume
+	}
+	if m.unlocked(r.Context()) {
+		result.Levels = m.spectrum.playback(result.Playing)
+	}
+	access, locked := m.controlAccess(r)
+	if !access.Music {
 		fail(w, 403, "Music sharing unavailable")
 		return
 	}
-	result.Levels = m.spectrum.playback(result.Playing)
+	if locked {
+		result.Levels = nil
+	}
 	send(w, 200, result)
 }
 
@@ -184,13 +208,24 @@ func (m *musicBridge) control(w http.ResponseWriter, r *http.Request, _ state, _
 			return
 		}
 		m.perform(w, r, "seek", map[string]float64{"position": float64(*req.Value) / 1000})
+	case "volume":
+		if req.Value == nil || *req.Value < 0 || *req.Value > 100 {
+			fail(w, 400, "Invalid volume")
+			return
+		}
+		m.perform(w, r, "set_volume", map[string]int64{"volume": *req.Value})
 	default:
 		fail(w, 400, "Unknown playback control")
 	}
 }
 
 func (m *musicBridge) perform(w http.ResponseWriter, r *http.Request, method string, params any) {
-	if !m.stillAllowed(r, musicControls) {
+	eligible := false
+	switch method {
+	case "toggle_pause", "next_track", "prev_track", "seek", "set_volume", "play", "play_playlist":
+		eligible = lockedMusicRoute(r)
+	}
+	if !m.lockActionAllowed(r, musicControls, eligible) {
 		fail(w, 403, "Desktop controls unavailable")
 		return
 	}

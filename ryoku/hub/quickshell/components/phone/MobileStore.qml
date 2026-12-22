@@ -115,6 +115,10 @@ QtObject {
         run(args[0], ["ryoku-hub", "mobile"].concat(args), done);
     }
 
+    function setLockedControls(phoneId, on) {
+        command(["allow", "lockedControls", on ? "on" : "off", phoneId]);
+    }
+
     function pair() {
         if (!canPair)
             return;
