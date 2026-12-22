@@ -613,9 +613,9 @@ The tags each item carries today are given after its licence.
   - Dying Gaul, by Jastrow, public domain
   - Farnese Atlas, by Roberto De Martino, public domain
 - **Ryoni**, https://github.com/Ryoku-dev/ryoni. Kit’s Bots tab uses Ryoni’s 24
-  yokai pet portraits, generated with OpenAI Imagegen using its red oni as a
-  reference. The original avatar was made with **Open Bot Avatar** by Dominik
-  Scholz, https://github.com/DominikScholz/open-bot-avatar, MIT.
+  jelly onis, drawn in code for Ryoni. The original avatar was made with **Open
+  Bot Avatar** by Dominik Scholz, https://github.com/DominikScholz/open-bot-avatar,
+  MIT.
 - **freedesktop.org sound theme**,
   https://freedesktop.org/wiki/Specifications/sound-theme-spec/. The desktop sound
   cues.
