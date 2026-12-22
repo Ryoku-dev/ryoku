@@ -354,7 +354,10 @@ func studioExportLoop(job studioRenderJob, base, full string) (any, error) {
 			return nil, fmt.Errorf("frame %d: %w", i, err)
 		}
 		cfg, err := png.DecodeConfig(bytes.NewReader(raw))
-		if err != nil || cfg.Width != answer.Width || cfg.Height != answer.Height {
+		if err == nil && (cfg.Width != answer.Width || cfg.Height != answer.Height) {
+			err = studioScaledFrame(paths[i], raw, cfg, answer.Width, answer.Height)
+		}
+		if err != nil {
 			return nil, fmt.Errorf("frame %d is not a %dx%d picture", i, answer.Width, answer.Height)
 		}
 	}
