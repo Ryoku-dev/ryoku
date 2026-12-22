@@ -255,6 +255,11 @@ Scope {
             || (!Shells.owns("polkit") && ShellState.surfaceHosts === 0))
         PolkitHost {}
     }
+    // The keyring's card under the same styles; the others grow the island.
+    LazyLoader {
+        activeAsync: Keyring.active && ShellState.surfaceHosts === 0 && !Shells.owns("keyring")
+        KeyringPrompt {}
+    }
 
     // Controllers with one instance for the whole desktop. Each costs nothing
     // until it opens, and runs the contribution selected for its kind or

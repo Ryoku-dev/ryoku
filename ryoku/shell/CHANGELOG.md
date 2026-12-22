@@ -1,6 +1,9 @@
 # Changelog: ryoku/shell/
 
 ## Unreleased
+- **The keyring asks for its password under every bar style (#1203).** Styles
+  without frame menus, such as Orpheus and Kairos, had nowhere to show the
+  prompt, so the app that asked hung. A card of its own now opens there.
 - **The weather finds a place typed in your own language (#1229).** The place
   search asks in the desktop's language first, then in English.
 - **A sidebar card keeps every setting it saves (#1230).** A save made while
