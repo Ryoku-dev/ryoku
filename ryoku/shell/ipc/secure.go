@@ -79,9 +79,9 @@ func (d *daemon) startSecure() {
 			return nil, err
 		}
 		// a shell that is restarted never says off, and a panel can stand for long
-		name, most := "field", 10*time.Minute
+		name := "field"
 		if p.Name != "" {
-			name, most = "panel-"+filepath.Base(p.Name), time.Hour
+			name = "panel-" + filepath.Base(p.Name)
 		}
 		mu.Lock()
 		defer mu.Unlock()
@@ -93,7 +93,7 @@ func (d *daemon) startSecure() {
 		}
 		secureSurface(name, p.On)
 		if p.On {
-			held[name] = time.AfterFunc(most, func() { secureSurface(name, false) })
+			held[name] = time.AfterFunc(time.Hour, func() { secureSurface(name, false) })
 		}
 		return map[string]any{"ok": true}, nil
 	})
