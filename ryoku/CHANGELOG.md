@@ -1,6 +1,11 @@
 # Changelog: ryoku/
 
 ## Unreleased
+- **Cards and the system card show installed memory.** A 32 GiB machine
+  showed 33 GB, because memory was counted in decimal gigabytes. Ryoku now
+  reads the installed size from the firmware's list of memory modules, so the
+  same machine shows 32 GB. Without that list it estimates from the kernel's
+  memory and rounds up to a whole GB. Used memory is shown in the same unit.
 - **Custom shortcuts have timing and repeat controls.** Settings offers the
   modes the compositor can run and warns when a chord conflicts. With the
   shipped Hyprland keyboard rules or a niri build that supports release

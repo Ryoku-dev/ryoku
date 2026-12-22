@@ -305,7 +305,7 @@ Item {
         : card.traded ? (card.tradedTagline !== "" ? card.tradedTagline : card.stockTagline) : card.f("text.tagline", card.stockTagline)
     readonly property bool stockWords: !card.designTagline && card.tagline === card.stockTagline
     readonly property int threads: card.hw ? card.hw.threads : card.num(/(\d+)\s*T/, SysInfo.sysCpuCores) || card.num(/(\d+)/, SysInfo.sysCpuCores)
-    readonly property int ramGb: card.hw ? card.hw.ramGb : card.num(/\/\s*(\d+)/, SysInfo.sysRam) || Math.round(SysInfo.memoryKb / 1048576)
+    readonly property int ramGb: card.hw ? card.hw.ramGb : card.num(/\/\s*(\d+)/, SysInfo.sysRam) || Math.ceil(SysInfo.memoryKb / 1048576)
     readonly property int refresh: card.hw ? card.hw.refresh : card.num(/(\d+)/, SysInfo.sysRefresh)
     readonly property bool discrete: card.hw ? Rarity.discrete(card.hw.gpuClass, card.hw.gpu)
         : Rarity.discrete(CardCode.graphicsClass, CardCode.strongestGpu)
