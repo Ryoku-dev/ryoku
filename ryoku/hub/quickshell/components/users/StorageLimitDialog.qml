@@ -64,7 +64,7 @@ Dialog {
         dialog.running = true;
         dialog.failure = "";
         var name = dialog.userName;
-        dialog.store.run(["pkexec", "ryoku-host", "users", "set-limit", name, String(Math.round(dialog.lastBytes))], undefined, (ok, message) => {
+        dialog.store.run(["pkexec", "/usr/bin/ryoku-host", "users", "set-limit", name, String(Math.round(dialog.lastBytes))], undefined, (ok, message) => {
             dialog.running = false;
             if (ok) {
                 dialog.close();

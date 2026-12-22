@@ -246,7 +246,7 @@ Item {
             return;
         root.serviceBusy = true;
         root.serviceError = "";
-        root.serviceJob = root.run(["pkexec", "ryoku-host", "svc", "--system", "enable", "--now", "bluetooth"], function (r) {
+        root.serviceJob = root.run(["pkexec", "/usr/bin/ryoku-host", "svc", "--system", "enable", "--now", "bluetooth"], function (r) {
             root.serviceBusy = false;
             root.serviceJob = null;
             if (!r.ok)

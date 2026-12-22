@@ -159,3 +159,40 @@ function matches(query, text) {
             return false;
     return true;
 }
+
+// An installer adds its own commands as plain exec binds, so two of them read
+// "Run oni-helper". The verb is what differs, so it names the row instead. A
+// quoted path may hold spaces, so the command is split the way a shell reads it.
+function words(text) {
+    var out = [], cur = "", quote = "";
+    for (var i = 0; i < String(text || "").length; i++) {
+        var c = String(text)[i];
+        if (quote !== "") {
+            if (c === quote)
+                quote = "";
+            else
+                cur += c;
+        } else if (c === '"' || c === "'") {
+            quote = c;
+        } else if (c === " " || c === "\t") {
+            if (cur !== "")
+                out.push(cur);
+            cur = "";
+        } else {
+            cur += c;
+        }
+    }
+    if (cur !== "")
+        out.push(cur);
+    return out;
+}
+
+function appCommand(value, program, verbs) {
+    var parts = words(value);
+    if (parts.length !== 2)
+        return "";
+    var first = parts[0];
+    if (first.slice(first.lastIndexOf("/") + 1) !== program)
+        return "";
+    return verbs.indexOf(parts[1]) < 0 ? "" : parts[1];
+}

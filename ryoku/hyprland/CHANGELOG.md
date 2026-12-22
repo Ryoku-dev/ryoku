@@ -1,6 +1,11 @@
 # Changelog: ryoku/hyprland/
 
 ## Unreleased
+- **Oni Helper's overlay no longer slides in over its own motion.** The
+  `ryoku-oni-helper` layer and its pointer probe now carry `no_anim`, like the
+  launcher, the frame overlay and the wallpaper picker. On Hyprland the pill
+  finished its 160 ms arrival and then drifted to its place, because the default
+  `layers` popin animated the whole full-output surface on top of it.
 - Game Mode respects tearing and variable refresh rate settings. Parsec
   and Unreal Editor windows stay opaque.
 - **Caps, Num and Scroll Lock ask the shell to show their pop-up.** The bind

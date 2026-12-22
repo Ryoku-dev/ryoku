@@ -23,8 +23,10 @@ manifests are written by `ryoku doctor` (reconcileBrowserTheme).
 
 ## Installing
 
-Zen's theme policy installs the signed palette extension. For other browsers,
-install it by hand:
+This palette-only extension is retired: Oni Helper ships one Ryoku extension
+that follows the palette and answers selections, and `ryoku doctor` no longer
+adds this one to Zen. A Zen that already carries it is switched to Oni's signed
+add-on by `ryoku browser install zen`. For other browsers, install it by hand:
 
 - Chromium family: open the extension manager, enable developer mode, choose
   **Load unpacked**, and select `/usr/share/ryoku/browser/dist/chromium`.

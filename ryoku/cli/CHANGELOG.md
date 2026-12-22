@@ -1,6 +1,55 @@
 # Ryoku CLI Changelog
 
 ## Unreleased
+- **A removal clears a note whose browser is gone.** With Firefox or Zen
+  uninstalled and the record still noting the entry, `ryoku browser remove`
+  returned before the revert, so the password prompt came back with nothing
+  changed. The root half now reverts the record in that case too.
+
+- **The Wi-Fi backend switch names its program.** `ryoku network wifi-backend
+  set` handed pkexec a bare `ryoku-wifi-backend`; the rule grants exactly
+  `/usr/bin/ryoku-wifi-backend`, and a bare name is resolved from the caller's
+  PATH.
+
+- **A removal takes a system policy back after Ryoni is gone.** `ryoku browser
+  status` answered `available: false` once the packaged add-on left with Ryoni,
+  so `ryoku browser remove` replied without asking root and the root-owned
+  Firefox or Zen policy stayed for good. The status now reports `held`: a Ryoku
+  entry the record notes, at any packaged version, and it says `held` when the
+  browser is gone but the record still notes the entry.
+
+- **A policy Ryoku did not write is not offered as a password prompt.** `held`
+  counted any Ryoku-id entry, so `ryoku browser remove` asked root for an entry
+  the record has nothing for. The revert leaves that file byte for byte, which is
+  right, and the next read said `held` again: the prompt came back forever. The
+  status now answers `foreign` with the path of the file that holds such an
+  entry, and the removal settles it with a read.
+
+- **`ryoku browser` help lists `remove`.** The usage line named only
+  `status|install`, so the way to take a system add-on back was undocumented.
+
+- **`ryoku doctor` records the Zen policy it migrates.** Switching an old palette
+  entry to the Oni add-on left a policy no removal knew about, so
+  `ryoku browser remove zen` could not take it back. The note now lands in the
+  same record the root verb writes, before the policy is rewritten.
+
+- **Admin prompts name the packaged host.** `pkexec` resolved a bare
+  `ryoku-host` through the caller's PATH, which any account can fill with
+  `~/.local/bin/ryoku-host`. Every prompt now names `/usr/bin/ryoku-host`, the
+  path the polkit rules allow.
+
+- **A system policy is always recorded.** `ryoku browser install` now notes the
+  policy entry before it writes the file, so an install killed in the middle
+  cannot leave an add-on that `ryoku browser remove` never takes back.
+
+- **One Ryoku browser extension.** `ryoku doctor` no longer puts the palette-only
+  theme add-on in Zen. Oni Helper's signed add-on is the one Ryoku extension; a
+  Zen that already carries the old entry is switched to it, and a Zen that never
+  had one is set up by Oni Helper instead.
+- **`ryoku browser status|install|remove firefox|zen`** writes the signed Ryoku
+  extension policy into a Firefox or Zen that the distribution owns, through the
+  new `dev.ryoku.browser.manage` action. A browser outside your home used to need
+  the add-on approved by hand; Oni Helper now sets it up itself.
 - **Agent search finds the desktop operation first.** Opening an installed app,
   changing the theme or volume, checking for updates, and checking disk space
   no longer send agents to the screen first. The agent guide puts computer use

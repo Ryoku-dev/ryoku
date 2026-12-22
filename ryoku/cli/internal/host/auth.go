@@ -37,7 +37,7 @@ func (a *App) Auth(args []string) int {
 			return ExitUsage
 		}
 		if a.cfg.UID != 0 {
-			return commandExit(a.run("pkexec", "ryoku-host", "auth", "fingerprint", "set", args[2], args[3]))
+			return commandExit(a.escalate("auth", "fingerprint", "set", args[2], args[3]))
 		}
 		return a.setFingerprintPAM(args[2], args[3] == "on")
 	default:

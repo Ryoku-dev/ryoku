@@ -19,7 +19,7 @@ func (a *App) Initramfs(args []string) int {
 		return ExitUsage
 	}
 	if a.cfg.UID != 0 {
-		return commandExit(a.run("pkexec", "ryoku-host", "initramfs", "rebuild"))
+		return commandExit(a.escalate("initramfs", "rebuild"))
 	}
 	manager, err := a.PackageManager()
 	if err != nil {

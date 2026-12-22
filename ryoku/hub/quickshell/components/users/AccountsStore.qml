@@ -97,7 +97,7 @@ Scope {
         var name = parts[1];
         var command = null;
         if (parts[0] === "role") {
-            command = ["pkexec", "ryoku-host", "users", "set-role", name, String(v)];
+            command = ["pkexec", "/usr/bin/ryoku-host", "users", "set-role", name, String(v)];
         } else if (parts[0] === "perm") {
             // the full list, built when its turn comes so queued toggles add up
             command = function () {
@@ -115,7 +115,7 @@ Scope {
                     have.push(parts[2]);
                 if (u && u.role === "admin")
                     have.unshift("admin");
-                return ["pkexec", "ryoku-host", "users", "set-perms", name, have.join(",")];
+                return ["pkexec", "/usr/bin/ryoku-host", "users", "set-perms", name, have.join(",")];
             };
         }
         if (!command) {

@@ -87,7 +87,7 @@ Dialog {
         dialog.progress = [];
         dialog.removing = true;
         removeJob.ok = false;
-        removeJob.start(["pkexec", "ryoku-host", "profile", "remove", "--account", dialog.account]
+        removeJob.start(["pkexec", "/usr/bin/ryoku-host", "profile", "remove", "--account", dialog.account]
             .concat(dialog.optionArgs()).concat(["--digest", String(dialog.plan.digest || "")]));
     }
 

@@ -379,6 +379,16 @@ func (a *App) run(name string, args ...string) Result {
 	return a.cfg.Runner.Run(Command{Name: name, Args: args, Stdin: a.cfg.Stdin, Stdout: a.cfg.Stdout, Stderr: a.cfg.Stderr})
 }
 
+// hostProgram is the packaged helper. Every polkit rule that grants an action
+// names this path, so a bare "ryoku-host" would let pkexec pick up a
+// user-writable copy from PATH instead.
+const hostProgram = "/usr/bin/ryoku-host"
+
+// escalate asks polkit to run the packaged host again as root.
+func (a *App) escalate(args ...string) Result {
+	return a.run("pkexec", append([]string{hostProgram}, args...)...)
+}
+
 func (a *App) failf(format string, args ...any) int {
 	fmt.Fprintf(a.cfg.Stderr, "ryoku-host: "+format+"\n", args...)
 	return ExitFailure

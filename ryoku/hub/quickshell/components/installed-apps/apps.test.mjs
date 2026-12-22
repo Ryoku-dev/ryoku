@@ -104,7 +104,7 @@ test("space counts a package once, however many apps it opens", () => {
 test("a removal runs where it may: as root through ryoku-host, as you, or in a terminal", () => {
     const find = id => apps.find(a => a.id === id);
     assert.deepEqual(plain(A.removeCommand(find("firefox"))),
-        { kind: "run", argv: ["pkexec", "ryoku-host", "apps", "--stdin-cancel", "remove", "--manager", "pacman", "firefox"] });
+        { kind: "run", argv: ["pkexec", "/usr/bin/ryoku-host", "apps", "--stdin-cancel", "remove", "--manager", "pacman", "firefox"] });
     assert.deepEqual(plain(A.removeCommand(find("org.libreoffice.LibreOffice.calc"))),
         { kind: "run", argv: ["gpk", "remove", "-m", "flatpak", "--yes", "--events", "org.libreoffice.LibreOffice"] });
     assert.deepEqual(plain(A.removeCommand(find("obsidian"))),
@@ -113,7 +113,7 @@ test("a removal runs where it may: as root through ryoku-host, as you, or in a t
     assert.equal(A.removeCommand(find("webapp")), null, "nothing owns it, so nothing removes it");
     assert.equal(A.removeCommand(Object.assign({}, find("firefox"), { source: "snap" })), null);
     assert.deepEqual(plain(A.ryokuCommand("update", "ryotunes")),
-        ["pkexec", "ryoku-host", "apps", "--stdin-cancel", "ryoku", "update", "ryotunes"]);
+        ["pkexec", "/usr/bin/ryoku-host", "apps", "--stdin-cancel", "ryoku", "update", "ryotunes"]);
 });
 
 test("the removal plan names the packages that need it", () => {
@@ -181,6 +181,33 @@ test("built-ins stay in the catalogue; only one that can be turned off is listed
     assert.deepEqual(A.withoutRyoku(entries, catalogue), [{ id: "firefox" }]);
 });
 
+test("Ryoni removal offers to remove Oni with the option checked", () => {
+    const page = fs.readFileSync(new URL("../../pages/RyokuApps.qml", import.meta.url), "utf8");
+    assert.match(page, /app\.id === "ryoni" && app\.inUse/);
+    assert.match(page, /removeOni\.checked = true/);
+    assert.match(page, /check: removeOni\.checked \}\) === "ryoni"\) \{[\s\S]*?changeRyoku\("ryoni", "remove"\)/);
+    assert.match(page, /Remove Oni Helper too/);
+});
+
+test("a failed Oni removal still lets Ryoni go", () => {
+    const page = fs.readFileSync(new URL("../../pages/RyokuApps.qml", import.meta.url), "utf8");
+    assert.match(page, /root\.removalError = Guidance\.removalNote\(I18n\.tr\)/);
+    assert.doesNotMatch(page, /root\.removalError = err\.trim\(\)/, "the uninstaller's raw line must not reach the row");
+    // The second press of the danger control finishes Ryoni: the removal failed, it
+    // succeeded with a system policy left behind, or it already ran in this dialog.
+    assert.match(page, /Guidance\.removalLabel\(\{ error: root\.removalError, left: root\.removalLeft \}/);
+    assert.match(page, /Guidance\.removalStep\(\{[\s\S]*?ran: root\.removalRan,[\s\S]*?\}\) === "ryoni"\) \{[\s\S]*?changeRyoku\("ryoni", "remove"\)/);
+    assert.match(page, /root\.removalRan = false;\n\s+removeRyoni\.close\(\)/, "the dialog keeps a removal it already ran");
+});
+
+test("Oni Helper stays visible as an optional account app", () => {
+    const rows = A.parseRyoku(JSON.stringify({ apps: [{ id: "oni-helper", installed: false, desktop_id: "dev.ryoku.OniHelper.desktop", lane: "account" }] }));
+    const oni = A.optionalRyoku(rows)[0];
+    assert.equal(oni.desktopId, "dev.ryoku.OniHelper");
+    assert.equal(oni.removable, false);
+    assert.equal(A.newInstallKey(oni, "install"), "apps/oni-helper");
+});
+
 test("an install count needs explicit absence and a known optional Ryoku app", () => {
     const read = row => A.parseRyoku(JSON.stringify({ apps: [row] }))[0];
     for (const [id, key] of Object.entries({
@@ -233,7 +260,7 @@ test("Ryoni is managed once through the package helper and its launcher id match
     assert.equal(A.withoutRyoku([{id: "ryoku-ryoni"}], [app]).length, 0);
     for (const action of ["install", "update", "remove"])
         assert.deepEqual(plain(A.ryokuCommand(action, app.id)),
-            ["pkexec", "ryoku-host", "apps", "--stdin-cancel", "ryoku", action, "ryoni"]);
+            ["pkexec", "/usr/bin/ryoku-host", "apps", "--stdin-cancel", "ryoku", action, "ryoni"]);
 });
 
 test("Install goes directly through the package helper, except for a legacy Ryoport checkout", () => {
@@ -249,7 +276,7 @@ test("Install goes directly through the package helper, except for a legacy Ryop
             ["ryoku", "apps", "checkout", "--stdin-cancel", action, "ryoport"]);
         for (const a of rows.slice(1))
             assert.deepEqual(plain(A.ryokuCommand(action, a.id, a.checkout)),
-                ["pkexec", "ryoku-host", "apps", "--stdin-cancel", "ryoku", action, a.id]);
+                ["pkexec", "/usr/bin/ryoku-host", "apps", "--stdin-cancel", "ryoku", action, a.id]);
     }
 });
 
@@ -267,7 +294,7 @@ test("each Ryoku app reads its on, off or removed choice and who uses it", () =>
     assert.equal(rows[3].inUse, false);
     for (const verb of ["on", "off"])
         assert.deepEqual(plain(A.ryokuCommand(verb, "ryofiles")),
-            ["pkexec", "ryoku-host", "apps", "--stdin-cancel", "ryoku", verb, "ryofiles"]);
+            ["pkexec", "/usr/bin/ryoku-host", "apps", "--stdin-cancel", "ryoku", verb, "ryofiles"]);
     assert.deepEqual(["on", "off", "install", "update", "remove"].filter(A.appliesChoice), ["on", "off", "install"]);
 });
 
@@ -276,7 +303,7 @@ test("a checkout install turns off and on through the root helper like any other
     // recorded choice the root helper writes regardless of where the app came from.
     for (const verb of ["on", "off"])
         assert.deepEqual(plain(A.ryokuCommand(verb, "ryoport", true)),
-            ["pkexec", "ryoku-host", "apps", "--stdin-cancel", "ryoku", verb, "ryoport"]);
+            ["pkexec", "/usr/bin/ryoku-host", "apps", "--stdin-cancel", "ryoku", verb, "ryoport"]);
     for (const verb of ["install", "update", "remove"])
         assert.deepEqual(plain(A.ryokuCommand(verb, "ryoport", true)),
             ["ryoku", "apps", "checkout", "--stdin-cancel", verb, "ryoport"]);
@@ -295,7 +322,7 @@ test("Hikari reads as an optional Ryoku app on the release lane", () => {
     assert.equal(app.builtin, false);
     assert.equal(A.newInstallKey(app, "install"), "apps/hikari");
     assert.deepEqual(plain(A.ryokuCommand("install", "hikari")),
-        ["pkexec", "ryoku-host", "apps", "--stdin-cancel", "ryoku", "install", "hikari"]);
+        ["pkexec", "/usr/bin/ryoku-host", "apps", "--stdin-cancel", "ryoku", "install", "hikari"]);
 });
 
 test("the row shows Turn off for every app the catalogue allows, a checkout included", () => {
@@ -312,5 +339,23 @@ test("the row shows Turn off for every app the catalogue allows, a checkout incl
     assert.ok(off.includes("item.app.canTurnOff"), "Turn off follows canTurnOff: " + off);
     assert.ok(!off.includes("checkout"), "Turn off must show for a checkout install too: " + off);
     assert.equal(visibleOf('text: I18n.tr("Remove")'), "visible: item.app.installed && item.app.removable");
-    assert.equal(visibleOf('text: I18n.tr("Install")'), "visible: !item.app.installed");
+    assert.equal(visibleOf('text: I18n.tr("Install")'), "visible: !item.app.installed && !item.oni");
+});
+
+test("every escalation names the program its polkit rule allows", () => {
+    // pkexec takes a bare name from the caller's PATH, and any account can fill
+    // ~/.local/bin. Every shipped policy and rule grants by absolute path.
+    const callers = ["apps.js", "../../pages/Bluetooth.qml", "../users/AccountsStore.qml",
+        "../users/AddPersonDialog.qml", "../users/PasswordDialog.qml", "../users/ProfileCheckpointsDialog.qml",
+        "../users/ProfileRemoveDialog.qml", "../users/ProfileResetDialog.qml", "../users/ProfileSetupDialog.qml",
+        "../users/RemovePersonDialog.qml", "../users/StorageLimitDialog.qml", "../users/ThisProfile.qml"];
+    let asked = 0;
+    for (const file of callers) {
+        const text = fs.readFileSync(new URL(file, import.meta.url), "utf8");
+        for (const [, program] of text.matchAll(/["']pkexec["']\s*,\s*["']([^"']+)["']/g)) {
+            asked++;
+            assert.ok(program.startsWith("/"), `${file} escalates to ${program} by bare name`);
+        }
+    }
+    assert.ok(asked >= callers.length - 1, "the scan found no callers to check");
 });

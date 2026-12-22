@@ -251,6 +251,9 @@ func (h *Helper) ryoku(args []string) int {
 	if !ok {
 		return h.fail(exitUsage, i18n.Tf("%q is not a Ryoku app.", id))
 	}
+	if app.Package == "" {
+		return h.fail(exitRefused, i18n.T("Manage Oni Helper in Ryoni Settings."))
+	}
 	if verb == "on" || verb == "off" {
 		return h.turn(app, Choice(verb))
 	}

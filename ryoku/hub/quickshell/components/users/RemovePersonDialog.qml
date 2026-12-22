@@ -56,7 +56,7 @@ Dialog {
         dialog.running = true;
         dialog.failure = "";
         var name = dialog.userName;
-        dialog.store.run(["pkexec", "ryoku-host", "users", "delete", name, dialog.erase ? "--erase-files" : "--keep-files"], undefined, (ok, message) => {
+        dialog.store.run(["pkexec", "/usr/bin/ryoku-host", "users", "delete", name, dialog.erase ? "--erase-files" : "--keep-files"], undefined, (ok, message) => {
             dialog.running = false;
             if (ok) {
                 dialog.close();

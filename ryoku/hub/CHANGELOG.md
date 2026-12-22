@@ -17,6 +17,101 @@
   Quickshell "classic" window and its rail button are gone. If Electron cannot
   start or has no WebGL2, the Quickshell Studio opens the same section;
   `RYOKU_CARD_STUDIO=qml` or `ryoku-shell studio use qml` keeps it for good.
+- **The Sends line follows the helper's read-aloud voice.** The Oni Helper page
+  read the voice-typing engine, so the cloud-voice sentence was wrong in both
+  directions. It reads the voice the helper reads aloud with, from the helper's
+  own status.
+
+- **A policy Ryoku did not write has no button in the Hub either.** The page
+  checked held and installed before foreign, so an admin-written entry equal to
+  the packaged URL showed a Take it back button that asks for nothing and
+  changes nothing. Foreign is checked first, like Ryoni.
+
+- **A leftover is shown one next step.** The helper ends its browser line with the
+  terminal command, and the page put that sentence straight above the control that
+  runs it. The shown note drops the command now; the tool's own output keeps it for
+  anyone reading it in a terminal.
+
+- **A policy Ryoku did not write is a line, not a button.** The removal dialog built
+  its rows from the uninstaller's note and asked for a password for any Ryoku-id
+  entry, including one the record has nothing for. The revert leaves such a file byte
+  for byte, so the prompt came back for the same entry every time. The dialog reads
+  each browser now: an entry of ours gets its control, and a file Ryoku never wrote
+  gets one line naming it and saying the administrator has to remove it.
+
+- **A take-back answers the row it belongs to.** The removal dialog wrote each
+  answer to the place the row had when its prompt opened, so two browsers started
+  together left one stuck on "Taking it back" while the other's answer landed on the
+  wrong row. Rows are found by browser id now, and the dialog's danger control runs
+  the Oni uninstaller once: after it has run in this dialog, the control finishes the
+  Ryoni removal instead of running a removal that already happened.
+
+- **The Oni Helper row names the voice that reads aloud.** It said nothing leaves the
+  computer until you press Send, while a cloud read-aloud takes the answer's text to
+  its own service every time you pick it. The row now names that service, from the
+  voice Settings reads answers with, in the same words the helper's own line uses.
+
+- **A browser Settings could not read offers to read again.** The row still showed
+  Install for a browser whose state nobody had seen, while its own note told the person
+  to press Disconnect. An unread row now gets one control, Check again, which asks
+  Ryoku what the browser holds with a plain user read and gives the row the action its
+  real state has.
+
+- **A browser Settings could not read is not called clear.** The Oni Helper row
+  took a failed status read as "nothing installed", so a disconnect said the browser
+  was done and the confirmation promised only what a home install needs. An unread
+  browser keeps its action and says it may still hold the extension.
+
+- **A leftover system policy is named, browser by browser, with a button.** The
+  uninstaller exits 0 after printing what it could not take back; the Ryoni removal
+  closed the dialog and said nothing. Each browser left with a policy now gets a row
+  that runs `ryoku browser remove` and answers from the read after it.
+
+- **The Oni Helper row says how long answers really stay.** It stopped after the
+  first sentence: the helper keeps the newest 32 threads and sweeps them only when
+  the next ask runs, so an answer can wait in memory until Oni Helper restarts.
+  The row now carries the same pair the helper and Ryoni use, word for word.
+
+- **Every escalation names the packaged helper.** The user, profile, app and
+  Bluetooth callers passed a bare `ryoku-host` to pkexec, and the phone page ran
+  it through a PATH lookup in the backend. Each shipped policy and rule grants
+  `/usr/bin/ryoku-host`, so a `~/.local/bin/ryoku-host` could answer a prompt
+  meant for the system one.
+
+- **Settings waits for the admin prompt it starts.** A browser install or
+  disconnect was killed after 15 seconds, while the password dialog may still be
+  open, and the row kept its old words. The privileged verbs get two minutes and
+  a failed call re-reads the browser; the disconnect now says it takes the
+  system-installed extension back through an administrator's password.
+
+- **A failed Oni removal no longer blocks Ryoni.** Settings showed the
+  uninstaller's raw line and stopped. It now says what may still be here and
+  offers **Remove Ryoni anyway**; the tool line goes to the log.
+
+- **Oni says when text actually leaves.** The **Show on browser selections** row
+  promised nothing goes to the model until you ask. A pill action sends the
+  selection on the click, so the row now reads
+  **Nothing leaves this computer until you press Send or pick an action**, and it
+  says the answers are dropped on the next ask.
+
+- **Oni says what a question carries, in one set of words.** The browser approval
+  step and the **Show on browser selections** row now state
+  **Sends: your selected text · site name**, the same line the helper composer
+  shows before you press Send, and the selections row says answers stay in memory
+  for two hours after their last use.
+- **Flatpak browsers show up with the reason.** A Zen or Firefox from Flathub was
+  left out of Settings › Oni Helper entirely, so turning on browser selections
+  looked like it had worked. The row now says its sandbox does not read this
+  account's registration.
+- **The Shortcuts page names the Oni Helper keys.** The two binds the helper
+  installs read **Oni Helper: Ask about selection** and **Oni Helper: Selection
+  actions** instead of two identical **Run oni-helper** rows.
+- **Remove Oni Helper when you remove Ryoni.** Uncheck the option to keep Oni
+  Helper; it will not be able to use Ryoni models after removal.
+- **Set up Oni Helper from Settings.** Ryoku apps lists the account install,
+  and the Oni Helper page opens its installer in Ryoni.
+- **Oni Helper shows when browser selection help is ready.** Firefox and Zen
+  get steps for their own add-on, and the model row names Ember and Ryoni Auto.
 - **Displays › Colour has Accurate**, the colours the panel reports in its EDID.
   On Hyprland, Wide is BT.2020 and washes out a DCI-P3 panel.
 - **Screen capture's folder fields show the default as `~/Pictures/Screenshots`**

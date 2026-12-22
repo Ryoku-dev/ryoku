@@ -31,7 +31,7 @@ func TestNetworkWritesUsePackagedPolkitHelpers(t *testing.T) {
 	if got := argv(runner.commands[0]); got != "pkexec /usr/bin/ryoku-network-kill on" {
 		t.Fatalf("kill set = %q", got)
 	}
-	if got := argv(runner.commands[1]); got != "pkexec ryoku-wifi-backend wpa_supplicant" {
+	if got := argv(runner.commands[1]); got != "pkexec /usr/bin/ryoku-wifi-backend wpa_supplicant" {
 		t.Fatalf("wifi set = %q", got)
 	}
 }

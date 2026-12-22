@@ -192,7 +192,7 @@ func TestSnapshotsKeepReadsAndSetsTheNumber(t *testing.T) {
 			t.Fatalf("limit %q reads exit %d, %q; want %q", limit, code, out, want)
 		}
 	}
-	if code, _, commands := run(1000, nil, "15"); code != ExitOK || argv(commands[0]) != "pkexec ryoku-host snapshots keep 15" {
+	if code, _, commands := run(1000, nil, "15"); code != ExitOK || argv(commands[0]) != "pkexec /usr/bin/ryoku-host snapshots keep 15" {
 		t.Fatalf("a user's change = %d, %v", code, commands)
 	}
 	if code, _, commands := run(0, nil, "15"); code != ExitOK ||

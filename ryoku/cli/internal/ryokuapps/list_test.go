@@ -5,6 +5,8 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 
@@ -50,6 +52,34 @@ func rowByID(t *testing.T, report Report, id string) Row {
 // On pacman the GitHub-released apps take the apprelease lane and the
 // unstable line makes them follow prereleases; RyoManager and Ryostore are built
 // in.
+func TestOniIsAnAccountInstallAndUsesRyoni(t *testing.T) {
+	home := t.TempDir()
+	t.Setenv("HOME", home)
+	lister := Lister{Packages: fakePackages{manager: host.Pacman}, Latest: func(context.Context, apprelease.App) (string, error) { return "", nil }}
+	read := func(installed bool) {
+		t.Helper()
+		report, err := lister.List(context.Background())
+		if err != nil {
+			t.Fatal(err)
+		}
+		if row := rowByID(t, report, "oni-helper"); row.Installed != installed || row.Package != "" || row.Removable || row.CanTurnOff {
+			t.Fatalf("Oni Helper account row = %+v, installed want %v", row, installed)
+		}
+		if row := rowByID(t, report, "ryoni"); row.InUse != installed {
+			t.Fatalf("Ryoni InUse = %v, want %v", row.InUse, installed)
+		}
+	}
+	read(false)
+	path := filepath.Join(home, ".local/share/oni-helper/.install.json")
+	if err := os.MkdirAll(filepath.Dir(path), 0700); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(path, []byte(`{}`), 0600); err != nil {
+		t.Fatal(err)
+	}
+	read(true)
+}
+
 func TestListOnPacmanUnstable(t *testing.T) {
 	var asked []string
 	lister := Lister{
@@ -72,7 +102,7 @@ func TestListOnPacmanUnstable(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if report.Schema != 1 || len(report.Apps) != 8 {
+	if report.Schema != 1 || len(report.Apps) != 9 {
 		t.Fatalf("report = %+v", report)
 	}
 	tunes := rowByID(t, report, "ryotunes")
@@ -135,6 +165,9 @@ func TestListOnNativeEditions(t *testing.T) {
 			t.Fatal(err)
 		}
 		for _, row := range report.Apps {
+			if row.Package == "" {
+				continue
+			}
 			if row.Lane != LaneRepo || row.Channel != "stable" || row.Latest != "" || row.Update {
 				t.Fatalf("%s: %+v", manager, row)
 			}
@@ -167,7 +200,7 @@ func TestReportJSONShape(t *testing.T) {
 func TestCatalogue(t *testing.T) {
 	seen := map[string]bool{}
 	for _, app := range All() {
-		if app.ID == "" || app.Name == "" || app.Summary == "" || app.Package == "" || (app.DesktopID == "" && app.ID != "prowl") || app.Homepage == "" {
+		if app.ID == "" || app.Name == "" || app.Summary == "" || (app.Package == "" && app.ID != "oni-helper") || (app.DesktopID == "" && app.ID != "prowl") || app.Homepage == "" {
 			t.Errorf("incomplete entry %+v", app)
 		}
 		if seen[app.ID] {

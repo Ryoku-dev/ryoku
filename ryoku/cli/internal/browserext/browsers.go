@@ -143,6 +143,8 @@ type Env struct {
 	Root       string
 	// Share is the packaged extension directory.
 	Share string
+	// signedXPI overrides the legacy palette package with the packaged Oni add-on.
+	signedXPI string
 	// Record is where the system layer notes what it added.
 	Record string
 	// UnsignedDir is the root-owned directory for the xpi Ryoku packs for a
@@ -233,11 +235,18 @@ func (e Env) Sys(p string) string {
 }
 
 func (e Env) CRX() string { return e.Sys(filepath.Join(e.Share, "ryoku-theme.crx")) }
-func (e Env) XPI() string { return e.Sys(filepath.Join(e.Share, "ryoku-theme.xpi")) }
+func (e Env) XPI() string { return e.Sys(e.xpiPath()) }
+
+func (e Env) xpiPath() string {
+	if e.signedXPI != "" {
+		return e.signedXPI
+	}
+	return filepath.Join(e.Share, "ryoku-theme.xpi")
+}
 
 // The package paths as a browser sees them (never under Root).
 func (e Env) crxURL() string { return filepath.Join(e.Share, "ryoku-theme.crx") }
-func (e Env) xpiURL() string { return "file://" + filepath.Join(e.Share, "ryoku-theme.xpi") }
+func (e Env) xpiURL() string { return "file://" + e.xpiPath() }
 
 // Manual is the path a person gives the browser's developer mode: the
 // unpacked directory for Chromium's "Load unpacked", the manifest for
