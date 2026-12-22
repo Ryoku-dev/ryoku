@@ -16,7 +16,7 @@ export interface Template { id: string; name: string; moves: boolean }
 export interface Shared { file: string; shown: string; bytes: number; problems: { layer?: string; problem: string }[] }
 export type ShareKind = "png" | "gif" | "card" | "sticker";
 export interface Received extends BinderEntry { videoRev?: string }
-export interface Binder extends BinderView { cards: Received[] }
+export interface Binder extends BinderView { cards: Received[]; sealed: number }
 
 export const state = () => call<{ lastProject?: string }>("studio:flows:state");
 export const remember = (id: string) => call<void>("studio:flows:remember", { id });

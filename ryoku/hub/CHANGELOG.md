@@ -1,6 +1,12 @@
 # Changelog: ryoku/hub/
 
 ## Unreleased
+- **Cards can be shared whole, with their own QML.** Share makes a sealed
+  `.ryocard` file and a QR; the file opens only with the QR. The binder checks it,
+  shows a red warning with every check, waits five seconds and asks for a hold
+  before it adds anything. A received card's code only ever runs in a locked box
+  without network or files (`ryoku-hub cardfile`, `docs/card-security.md`).
+  `ryoku-shell hub open binder` opens the binder.
 - **Cards no longer sync, and the Creator plan, submission and review are gone.**
   `ryoku-hub` stops talking to cards.ryoku.dev: `account link|unlink|submission|review`,
   `badge online|sync|erase`, `cards refresh`, `design fetch|upload-pending|approve|retire`,

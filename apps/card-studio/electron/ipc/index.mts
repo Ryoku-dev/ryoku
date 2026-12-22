@@ -10,7 +10,8 @@ import * as share from "./share.mts";
 import * as badge from "./badge.mts";
 import * as account from "./account.mts";
 import * as face from "./face.mts";
+import * as cardfile from "./cardfile.mts";
 
 export function registerAll(ctx: Context): void {
-  for (const area of [core, editor, flows, assistant, card, profile, share, badge, account, face]) area.register(ctx);
+  for (const area of [core, editor, flows, assistant, card, profile, share, badge, account, face, cardfile]) area.register(ctx);
 }

@@ -8,6 +8,7 @@ import { navigate } from "../shell/router.ts";
 import type { EditorStore } from "../store/store.ts";
 import { Button } from "../ui/button.tsx";
 import { requestEditable } from "./archive.ts";
+import { CardFile } from "./card-file.tsx";
 import { savedDesign } from "./design-project.ts";
 import { FlowDialog, show } from "./host.tsx";
 import { videoFacts } from "./media-controls.tsx";
@@ -42,7 +43,8 @@ function Share({ store, id, close }: { store: EditorStore; id: string; close(): 
   const videoFailed = useSyncExternalStore(store.subscribe, () => store.videoFailed);
   const free = !!video || !!project?.card.sticker?.enabled;
   const budget = Studio.budget(project);
-  const busy = !!job;
+  const [sealing, setSealing] = useState(false);
+  const busy = !!job || sealing;
   const disabled = busy || checking || videoFailed;
   const back = () => openShare(store);
   useEffect(() => {
@@ -106,6 +108,7 @@ function Share({ store, id, close }: { store: EditorStore; id: string; close(): 
           <Button size="compact" variant="outline" disabled={busy || checking} onClick={() => openMusic(store, back)}>{clip ? tr("Listen or edit") : tr("Add music")}</Button>
         </div>}
       </section>
+      {!video && <CardFile store={store} id={id} name={project?.name ?? ""} busy={disabled} setBusy={setSealing} />}
       {!video && <Button size="compact" variant="ghost-muted" disabled={busy} aria-expanded={advanced} onClick={() => setAdvanced(!advanced)}>{tr("Advanced")}</Button>}
       {!video && advanced && <>
         {free && <>

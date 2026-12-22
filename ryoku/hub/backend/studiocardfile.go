@@ -213,7 +213,7 @@ func studioCardFace(dir, stage, face string) error {
 
 func studioCompileShader(src, to string) error {
 	if _, err := os.Stat(studioQSBPath); err != nil {
-		return fmt.Errorf("the card has shader files, and Qt's shader compiler is not at %s", studioQSBPath)
+		return fmt.Errorf("the card has shader files, and Qt's shader compiler is not at %s. Install qt6-shadertools, then try again", studioQSBPath)
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), time.Minute)
 	defer cancel()

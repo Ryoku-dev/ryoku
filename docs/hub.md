@@ -454,8 +454,9 @@ only badge holders' cards draw.
 **Your own QML.** A design on this machine may hold QML files: as layers, or as a
 face that draws the whole card. They arrive only when the reader brings a file in
 (**Your own QML** in the inspector, a drop, or `ryoku-hub studio import`), run with
-the reader's own rights, and stay in the project's `qml/` folder. Nothing that
-comes from another machine can carry one: see `docs/card-security.md`. A file that
+the reader's own rights, and stay in the project's `qml/` folder. A card file is
+the only thing that carries them to another machine, where they run in a locked
+box: see `docs/card-security.md`. A file that
 does not load leaves the card as it was, and the canvas says what Qt said.
 
 **Share.** **Share** saves or copies a still or a GIF of the design. A GIF plays
@@ -463,6 +464,14 @@ wherever GIFs play, but **a friend who adds it to their binder keeps a still
 picture**, and it does not update. **Get it ready** checks the design (`studio
 check`), bakes the planes into an ordinary pack (moving planes at the card's
 scale, still ones at double) and shows the **Motion budget**.
+
+**Card file.** The Share dialog also makes a **card file** (`.ryocard`): the whole
+card in one sealed file, own QML included, and a QR that opens it. The other person
+picks the file with **Open a card** in the binder, then scans the QR, pastes its text
+or chooses its picture. They see a full warning with every check, wait five seconds
+and hold the button to add it. Received cards show as pictures; **Play** runs one in
+its locked box. Electron Card Studio makes card files and opens the Settings binder
+for received ones. `ryoku-shell hub open binder` opens it directly.
 
 **From a terminal, or for an agent.** `ryoku-hub studio` and `ryoku-hub profile` reach
 every setting the window has, answer in JSON and explain themselves:

@@ -15,6 +15,19 @@ the creator credit. Screenshots and recompressed previews lose the clip.
 Video cards use only the local PNG option. Remove the video to get back
 to the design and its other sharing choices.
 
+## Card files, with your own QML
+
+    ryoku-hub studio card-file <id> card.ryocard   # answers {"path","qr","checks"}
+
+A card file holds the whole card: its planes, its music, and your own QML and
+shaders when it has a face. It is sealed. It opens only with the QR made beside
+it, so send both, and send them only to people you want to have the card.
+The answer lists the same checks the other person will see. A failed check writes
+no file. A warning, such as a risky word in the code, does not stop you. The
+other person sees it in red before adding the card. Treat the `qr` text like a
+key: whoever has it and the file can open the card. A video card cannot become a
+card file yet.
+
 ## Artwork and interactive cards
 
 Open **Share** on Home or in Studio. Choose **Share PNG** for a still

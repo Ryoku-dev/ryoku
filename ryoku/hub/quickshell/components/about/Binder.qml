@@ -628,7 +628,7 @@ Item {
                     }
                     Label {
                         width: parent.width
-                        text: I18n.tr("Playing opens the card in its own window, inside a locked box. The window title says Untrusted card, because it comes from someone else.")
+                        text: I18n.tr("Playing opens the card in its own window, inside a locked box. Everything in that window comes from the card, not from Ryoku. Never type a password there.")
                         typeRole: "detail"
                         inkRole: "fg2"
                         wrapMode: Text.Wrap

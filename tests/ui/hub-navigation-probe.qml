@@ -13,7 +13,13 @@ ShellRoot {
             implicitHeight: 800
             Hub { id: hub; anchors.fill: parent }
 
+            // RYOKU_HUB_START=binder: a cold start on the binder, which is Home's own sheet
+            readonly property bool cold: Quickshell.env("RYOKU_HUB_START") === "binder"
             Component.onCompleted: {
+                if (win.cold) {
+                    win.step = 6;
+                    return;
+                }
                 hub.navigate("style", "", true);
                 hub.navigate("window-style", "corner-radius", true);
             }
@@ -68,6 +74,12 @@ ShellRoot {
                     case 5:
                         if (!page || page.pageId !== "keyboard" || !page.visible || !page.layout.length || win.findError(hub))
                             return;
+                        // Home was never loaded here, so the binder has to wait for it
+                        hub.navigate("binder");
+                        break;
+                    case 6:
+                        if (hub.pageId !== "" || !win.findBinder(hub.overlayItem))
+                            return;
                         console.log("HUB-NAV-PASS");
                         Qt.quit();
                         return;
@@ -76,6 +88,9 @@ ShellRoot {
                 }
             }
 
+            function findBinder(item) {
+                return Array.from(item.children).some(child => (child.opened === true && child.pendingSealed !== undefined) || win.findBinder(child));
+            }
             function findError(item) {
                 if (!item.visible)
                     return null;

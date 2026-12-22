@@ -2,8 +2,8 @@
 
 Cards are made and traded on the desktop. No server holds a card: Ryoku's team
 service only lists, issues and revokes team badges. This guide records the trust
-boundaries of what runs on the machine. The sealed `.ryocard` file and its QR
-checks are described with the card file's own code, not here.
+boundaries of what runs on the machine. A sealed `.ryocard` file is the one way a card's own
+code travels: see [Card files](#card-files).
 
 ## Offline first
 
@@ -25,10 +25,47 @@ reader's rights, so the boundary is where a file can come from and where it can 
 - It runs only from the project this machine wears or edits: `LayerItem.qml` and the
   face in `TradingCard.qml` load it from that project's `qml/` folder, and TradingCard
   loads `LiveWear.qml` for its own card alone, never for a binder card.
-- It never leaves. A bake draws QML layers to pictures and leaves a face out, pack
-  checks refuse any file that is not a picture, and a shared still is drawn without
+- It leaves only in a card file the reader makes. A bake draws QML layers to
+  pictures and leaves a face out, pack checks refuse any file that is not a picture, and a shared still is drawn without
   the worn project. A GIF or picture the reader shares shows
   what it drew; a binder that adds one keeps a decoded still.
+
+### Card files
+
+`ryoku-hub cardfile` makes and opens `.ryocard` files (`cardfile*.go`). One holds a
+card's QML, shaders, pictures and music, so opening one runs a stranger's code.
+Four things stand in front of it:
+
+- **The seal.** The contents are encrypted with AES-256-GCM under a random key and
+  signed with the author's device key. The QR carries the key, the file's SHA-256
+  and the author's public key. The file alone opens nothing, and a changed file or
+  another file under the same QR is refused. Ryoku is open source, so the secrecy
+  comes from the key: whoever holds the file and the QR can open the card. The QR
+  text goes to every program on stdin, never in a command line.
+- **The checks**, run when the card is made and again on the receiver's machine:
+  size and file limits, names and types, QML imports, risky words, the signature,
+  and whether this author was seen before. A failed check refuses the card. A
+  warning is shown in red and does not block. A word scan cannot prove code is safe.
+- **The warning.** `CardFileSheet.qml` shows every check. Add stays off for five
+  seconds, then needs a 1.5 second hold. This sheet is the only one: Electron Card
+  Studio makes card files but sends received ones to the Settings binder
+  (`ryoku-shell hub open binder`). `cardfile accept` takes the hash that `check`
+  printed, so the file cannot be swapped after the reader looked at it.
+- **The locked box** (`cardbox*.go`), the only place a received card runs. Two
+  bubblewrap sandboxes hold a private Weston and Qt's `qml`: no network, no home,
+  no session bus, no GPU device, a system call filter, and only the QML modules
+  used for drawing. A box that passes 1.5 GiB of memory, 512 threads or 32 MiB
+  of output is stopped. If a sandbox part is missing the card does not run.
+
+The binder shows only the pictures the box drew, re-encoded by `ryoku-hub`.
+**Play** opens the live card in the box's own window. The card owns everything
+inside that window and could draw a false Ryoku screen there. Only the window's
+title, "Weston Compositor - WL Untrusted card", is out of its reach, and tiling
+compositors often show no titles, so the binder tells the reader not to type a
+password there. A kernel or Weston flaw could still break the box, which is why
+the warning says it lowers the risk and does not remove it.
+
+Nothing about a card file goes to a server, and a card is never updated on its own.
 
 ## What runs where
 

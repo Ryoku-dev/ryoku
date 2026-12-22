@@ -255,6 +255,14 @@ if (process.release.name === "node" && !process.versions.electron) {
     await wait(() => js(`document.documentElement.dataset.ryokuLook === 'lithic' && document.documentElement.classList.contains('dark')`), "Lithic dark");
     await shot("share");
     await g25Looks("share-dialog");
+    await click("Make a card file");
+    await text("What the person who adds it will see", 90_000);
+    await wait(() => js(`document.querySelector('.flow-qr')?.naturalWidth > 100`), "card file QR");
+    const cardFiles = (await readdir(data.pictures)).filter(name => name.endsWith(".ryocard"));
+    assert.equal(cardFiles.length, 1);
+    await js(`document.querySelector('.flow-qr').scrollIntoView()`);
+    await shot("card-file");
+    await unlink(join(data.pictures, cardFiles[0]));
     await click("Advanced");
     await click("Save project");
     await text("Editable copy saved to");

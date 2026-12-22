@@ -44,5 +44,6 @@ leaves Ryoku's card in its place. Card Studio shows what Qt said, and
 
 What leaves this machine: `studio render` pictures and GIFs show your QML, and
 anyone can look at them. A design pack holds QML layers as the pictures they draw
-over one loop, and never a face. No QML file is ever sent, and Ryoku never
-runs QML that came from someone else's card.
+over one loop, and never a face. A card file is the one thing that carries your
+QML: see `studio guide share`. The person who adds it runs it in a locked box
+with no network and none of their files.

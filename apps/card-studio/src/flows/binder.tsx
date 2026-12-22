@@ -5,6 +5,7 @@ import { useEffect, useState } from "react";
 import { IconButton } from "../editor/controls.tsx";
 import { CardCanvas } from "../render/core/canvas.tsx";
 import { scenes } from "../render/scenes/registry.ts";
+import * as cardfile from "../shared/api/cardfile.ts";
 import * as api from "../shared/api/flows.ts";
 import { tr } from "../shared/i18n.ts";
 import { ask } from "../shell/dialogs.tsx";
@@ -76,7 +77,9 @@ function Binder({ close, action }: { close(): void; action?: Action }) {
       {selected && <Button variant="ghost-muted" size="compact" disabled={busy} onClick={() => { setId(null); setMessage(""); }}>{tr("Back")}</Button>}
       <Button size="compact" disabled={busy} onClick={() => void act(() => add("paste"))}>{tr("Paste a card")}</Button>
       <Button variant="outline" size="compact" disabled={busy} onClick={() => void act(() => add("file"))}>{tr("Open a card")}</Button>
+      <Button variant="outline" size="compact" disabled={busy} onClick={() => void act(cardfile.openBinder)}>{view?.sealed ? tr("Card files (%1)", view.sealed) : tr("Card files")}</Button>
     </div>
+    <p>{tr("Card files hold code, so they open and play in the Settings binder, inside a locked box.")}</p>
     {error && <p role="alert">{error}</p>}
     {message && <p role="status">{message}</p>}
     {!view && busy && <p role="status">{tr("Reading your binder…")}</p>}

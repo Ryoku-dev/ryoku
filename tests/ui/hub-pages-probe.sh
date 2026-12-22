@@ -23,7 +23,7 @@ done
 
 run_probe() {
     cp "$here/$1.qml" "$work/hub/probe.qml"
-    env -u HYPRLAND_INSTANCE_SIGNATURE -u NIRI_SOCKET -u WAYLAND_DISPLAY -u RYOKU_HUB_START \
+    env -u HYPRLAND_INSTANCE_SIGNATURE -u NIRI_SOCKET -u WAYLAND_DISPLAY RYOKU_HUB_START="${HUB_START:-}" \
     DBUS_SESSION_BUS_ADDRESS="unix:path=$work/no-bus" DBUS_SYSTEM_BUS_ADDRESS="unix:path=$work/no-bus" \
     PATH="$work/bin:$PATH" \
     XDG_RUNTIME_DIR="$work/run" \
@@ -60,6 +60,7 @@ case "$*" in
 esac
 EOF
 run_probe hub-navigation-probe HUB-NAV-PASS
+HUB_START=binder run_probe hub-navigation-probe HUB-NAV-PASS
 
 cat >"$work/bin/ryoku" <<'EOF'
 #!/bin/bash

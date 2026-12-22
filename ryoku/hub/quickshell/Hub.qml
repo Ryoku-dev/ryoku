@@ -277,6 +277,12 @@ FocusScope {
     // quiet: the frame chose the page (a category's tile), so it is not remembered as where the
     // reader left off
     function navigate(target, rowId, quiet) {
+        // the binder is Home's own sheet, not a page: Card Studio opens it by this name
+        if (target === "binder") {
+            hub.openBinder();
+            return;
+        }
+        hub.binderWanted = false;
         hub.closeOverlays();
         var id = Registry.resolve(target);
         var row = rowId || Registry.rowPart(target);
@@ -802,8 +808,20 @@ FocusScope {
 
     function openBinder() {
         hub.goHome();
-        if (content.item && typeof content.item.openBinder === "function")
-            content.item.openBinder();
+        hub.binderWanted = true;
+        hub.showBinder();
+    }
+    // Home can still be loading when the binder is asked for, so it opens once Home is there
+    property bool binderWanted: false
+    function showBinder() {
+        if (!hub.binderWanted || hub.pageId !== "" || !content.item || typeof content.item.openBinder !== "function")
+            return;
+        hub.binderWanted = false;
+        content.item.openBinder();
+    }
+    Connections {
+        target: content
+        function onItemChanged() { hub.showBinder(); }
     }
     function choose(entry) {
         if (!entry)
@@ -946,7 +964,8 @@ FocusScope {
         if (hub.pendingStart === "")
             return;
         var id = Registry.resolve(hub.pendingStart);
-        if (!force && (!hub.framed || !hub.managerKnown || id === "" || !hub.pageAvailable(id)))
+        var binder = hub.pendingStart === "binder";
+        if (!force && (!hub.framed || (!binder && (!hub.managerKnown || id === "" || !hub.pageAvailable(id)))))
             return;
         var start = hub.pendingStart;
         hub.pendingStart = "";

@@ -237,13 +237,15 @@ export function register(ctx: Context): void {
     const stamp = `${at.getFullYear()}${pad(at.getMonth() + 1)}${pad(at.getDate())}-${pad(at.getHours())}${pad(at.getMinutes())}${pad(at.getSeconds())}`;
     return studio("export-project", [id, join(folder, `${name}-${stamp}.ryokuproject`)], ARCHIVE);
   });
-  type Entry = Parameters<typeof listedCards>[0][number] & { hero?: { kind?: string; source?: string; file?: string } };
+  type Entry = Parameters<typeof listedCards>[0][number] & { sealed?: boolean; hero?: { kind?: string; source?: string; file?: string } };
   let cards: Entry[] = [];
   on("card-list", async () => {
     const view = await run(["cards", "list"], { timeout: 45_000 }) as { cards: Entry[] };
-    cards = view.cards ??= [];
+    // a sealed card file plays only in the Settings binder's locked box; here it is a count
+    const all = view.cards ?? [];
+    cards = view.cards = all.filter(entry => !entry.sealed);
     listedCards(cards);
-    return view;
+    return { ...view, sealed: all.length - cards.length };
   });
   on("compare-facts", cardFacts);
   on("card-picture", async p => {

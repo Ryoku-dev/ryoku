@@ -91,3 +91,9 @@
 .flow-tile[data-sleeve] .flow-project-image { border-color: var(--warning); }
 :root[data-ryoku-look=lithic] .flow-import-block { corner-shape: bevel; }
 @media (max-width: 620px) { .flow-detail { grid-template-columns: 1fr; } }
+.flow-qr { display: block; width: min(300px, 100%); margin-inline: auto; padding: 6px; background: #fff; image-rendering: pixelated; }
+.flow-checks { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; }
+.flow-checks li { display: grid; grid-template-columns: 22px minmax(0, 1fr); gap: 10px; }
+.flow-checks svg { width: 22px; height: 22px; color: var(--danger); }
+.flow-checks [data-state=pass] svg { color: var(--success); }
+.flow-checks p { font-size: .9em; }
