@@ -1,6 +1,10 @@
 # Changelog: ryoku/shell/
 
 ## Unreleased
+- **The Sound panel keeps one mute toggle per volume row and clears the
+  scrollbar.** The right-side mute button is gone, the left speaker or
+  microphone icon toggles mute, and the content leaves a 12 px gutter only
+  while the card scrolls.
 - **Dock icons for apps whose desktop id ends in `.desktop` launch and group
   again.** The dock stripped `.desktop` from every id before asking the desktop
   database, so an id like `ai.opencode.desktop` (from

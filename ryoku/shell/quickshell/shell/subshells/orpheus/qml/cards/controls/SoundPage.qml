@@ -21,6 +21,7 @@ Item {
     readonly property var outputs: (Audio.outputs || []).filter(Audio.alive)
     readonly property var inputs: (Audio.inputs || []).filter(Audio.alive)
     readonly property var streams: (Audio.streams || []).filter(Audio.alive)
+    readonly property real scrollbarGutter: page.card && page.card.scrollable ? K.Style.s3 : 0
 
     function setVolume(audio, value) {
         if (!audio)
@@ -73,29 +74,29 @@ Item {
         required property var audio
         required property string iconOn
         required property string iconOff
+        readonly property bool silent: !control.audio || control.audio.muted || control.audio.volume <= 0
 
         spacing: K.Style.s2
+
+        K.IconButton {
+            id: muteButton
+            anchors.verticalCenter: parent.verticalCenter
+            variant: "plain"
+            icon: control.silent ? control.iconOff : control.iconOn
+            toggled: !!control.audio && control.audio.muted
+            enabled: control.audio !== null
+            onClicked: page.toggleMute(control.audio)
+        }
 
         K.Slider {
             id: volumeSlider
             anchors.verticalCenter: parent.verticalCenter
             width: Math.max(0, control.width - muteButton.width - control.spacing)
             value: control.audio ? control.audio.volume : 0
-            icon: !control.audio || control.audio.muted || control.audio.volume <= 0
-                ? control.iconOff : control.iconOn
             valueText: Math.round(value * 100) + "%"
             enabled: control.audio !== null
             onMoved: value => page.setVolume(control.audio, value)
             onCommitted: value => page.setVolume(control.audio, value)
-        }
-
-        K.IconButton {
-            id: muteButton
-            anchors.verticalCenter: parent.verticalCenter
-            icon: control.audio && control.audio.muted ? control.iconOff : control.iconOn
-            toggled: !!control.audio && control.audio.muted
-            enabled: control.audio !== null
-            onClicked: page.toggleMute(control.audio)
         }
     }
 
@@ -131,7 +132,7 @@ Item {
     Column {
         id: content
 
-        width: parent.width
+        width: Math.max(0, parent.width - page.scrollbarGutter)
         spacing: K.Style.s4
 
         Column {

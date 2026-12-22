@@ -3,6 +3,7 @@ import QtTest
 import Quickshell
 import Lithic
 import "subshells/orpheus/qml/cards" as C
+import "subshells/orpheus/qml/cards/controls" as SC
 import "subshells/orpheus/qml/components" as B
 import "subshells/orpheus/qml/kit" as K
 import "subshells/orpheus/qml/launcher" as L
@@ -21,7 +22,7 @@ ShellRoot {
         id: window
         visible: true
         implicitWidth: 400
-        implicitHeight: 360
+        implicitHeight: 640
         color: "black"
 
         Shortcut {
@@ -80,6 +81,22 @@ ShellRoot {
                 width: 380
                 height: 48
                 L.TrackRow { id: lithicTrack; key: "l"; index: 0; width: 380; row: ({ title: "Files" }) }
+            }
+            SC.SoundPage {
+                id: soundPage
+                y: 360
+                width: 300
+                scene: QtObject {}
+                card: fakeCard
+            }
+            QtObject {
+                id: fakeCard
+                property bool scrollable: true
+            }
+            QtObject {
+                id: fakeAudio
+                property real volume: 0.5
+                property bool muted: false
             }
         }
 
@@ -235,6 +252,55 @@ ShellRoot {
                 compare(S.Prefs.trayPinned.indexOf("nm-applet") >= 0, true);
                 verify(!Object.prototype.hasOwnProperty.call(S.Prefs._pending, "trayCollapse"));
                 compare(S.Prefs.trayCollapse, false);
+            }
+
+            function descendants(item) {
+                const found = [item];
+                for (let i = 0; i < item.children.length; ++i)
+                    found.push(...descendants(item.children[i]));
+                return found;
+            }
+
+            // Each volume row keeps one clickable speaker/mic icon on the left,
+            // toggling mute, and the slider fills the rest without clipping.
+            function test_soundRowsConsolidateMute() {
+                const controls = descendants(soundPage).filter(item =>
+                    item.iconOn !== undefined && item.audio !== undefined);
+                compare(controls.length, 2);
+                for (const control of controls) {
+                    const kids = control.children;
+                    const buttons = kids.filter(child => child.toggled !== undefined);
+                    const sliders = kids.filter(child => child.valueText !== undefined);
+                    compare(buttons.length, 1);
+                    compare(sliders.length, 1);
+                    const icon = buttons[0];
+                    const slider = sliders[0];
+                    compare(icon.x, 0);
+                    verify(icon.x + icon.width <= slider.x);
+                    compare(slider.icon, "");
+                    verify(Math.abs(icon.width + control.spacing + slider.width - control.width) < 0.01);
+                    compare(control.parent.width, soundPage.width - K.Style.s3);
+                    verify(control.width <= control.parent.width + 0.01);
+                    verify(control.implicitWidth <= control.width + 0.01);
+                    verify(slider.x + slider.width <= control.width + 0.01);
+                }
+                const control = controls[0];
+                compare(control.parent.width, soundPage.width - K.Style.s3);
+                fakeCard.scrollable = false;
+                tryCompare(control.parent, "width", soundPage.width);
+                fakeCard.scrollable = true;
+                tryCompare(control.parent, "width", soundPage.width - K.Style.s3);
+                const icon = control.children.find(child => child.toggled !== undefined);
+                control.audio = fakeAudio;
+                fakeAudio.muted = false;
+                compare(icon.icon, "volume_up");
+                compare(icon.toggled, false);
+                mouseClick(icon);
+                compare(fakeAudio.muted, true);
+                compare(icon.icon, "volume_off");
+                compare(icon.toggled, true);
+                mouseClick(icon);
+                compare(fakeAudio.muted, false);
             }
 
             function cleanup() {
