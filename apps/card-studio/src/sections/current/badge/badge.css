@@ -1,4 +1,4 @@
-/* The parts Share, Submit and the Badge tab have in common. Colour roles and the style's corners
+/* The parts Share and the Badge tab have in common. Colour roles and the style's corners
    only: the Lithic block below takes the desktop style's paint when a look is loaded. */
 .sb-page { display: flex; flex-direction: column; gap: 14px; max-width: 720px; padding: 28px 36px 40px; }
 .sb-page h1 { margin: 0; font-size: 22px; font-weight: 700; }

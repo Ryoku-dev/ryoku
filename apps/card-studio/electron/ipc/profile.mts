@@ -1,5 +1,5 @@
-// Your card's writes (WP10a). Go owns profile.json, the picture beside it, and the card record,
-// so this area only checks what the window asks for, runs ryoku-hub, and asks for a publish.
+// Your card's writes (WP10a). Go owns profile.json and the picture beside it,
+// so this area only checks what the window asks for and runs ryoku-hub.
 // Reads stay in ipc/card.mts: one snapshot, one badge status, which this area must not repeat.
 import { join } from "node:path";
 import { argument, PATH, profileRun } from "../profile-edit.mts";

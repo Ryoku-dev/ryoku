@@ -79,7 +79,7 @@ section's title is `get title() { return tr("Create"); }`: `sync.py extract` fin
   replaces `$XDG_STATE_HOME/ryoku/card-studio`.
 - **ryoku-hub runner** (`electron/hub.mts`): each child leads its own process group; a timeout or cancel sends
   SIGTERM to the group, then SIGKILL after 2 s. Timeouts: render 390 s, pack 690 s, bake and depth 315 s,
-  paste 40 s, import and import-project 195 s, the rest 20 s. `studio submit` is never run. `run(argv,
+  paste 40 s, import and import-project 195 s, the rest 20 s. `run(argv, ...)` refuses the removed upload, sync, review and owner commands (`refused()`; `account` allows only `status`). `run(argv,
   {output})` counts a written file with empty stdout as success.
 - **Watcher** (`electron/watch.mts`): `watchProject(dir, base, cb)` sends `{md5, bytes}` from one read, or
   `{gone: true}` once; reads are serialized and debounced at 100 ms.
@@ -106,14 +106,14 @@ section's title is `get title() { return tr("Create"); }`: `sync.py extract` fin
 **Launch.** `ryoku-card-studio --section <name> [--project <12 hex>]`; `<name>` may also be
 `section/<12 hex>`. A second launch hands its target to the running window. The ryoku-shell bus
 (`$XDG_RUNTIME_DIR/ryoku-shell.sock`) delivers `ryoku-shell studio open <section[/id]>` the same way.
-Names: `create current assistant import design resources picture adjust words layout badge submit
+Names: `create current assistant import design resources picture adjust words layout badge
 share`; anything else is `design`, `""` keeps the current section.
 
 **Runner.** `studio(verb, args, {stdin, timeout, signal})` runs `ryoku-hub studio <verb> ...args`
 (`run(argv, ...)` for other commands). It resolves with the parsed JSON (text for `help` and `guide`)
 and rejects with `HubError {kind, message, data}`: kind `error` (exit 1 with `{"error"}`, data is the
 answer), `conflict` (a save whose base changed, `data.md5` is the disk's), `refusal` (exit 0 with
-`ok:false` or `canSubmit:false`, data is the report), `timeout`, `missing`, `canceled`, `output`, or
+`ok:false` or `canPack:false`, data is the report), `timeout`, `missing`, `canceled`, `output`, or
 `input` (stdin over 256 KiB, 4 MiB for `paste`). Timeouts sit above Go's own deadlines (R4): render
 390 s, pack 690 s, bake and depth 315 s, import and import-project 195 s, paste 40 s, the rest 20 s; a
 timeout or cancel stops the whole process group. Writes to one project run one at a time.
@@ -342,7 +342,7 @@ README. Notes about an area go in a `README.md` inside its own folder. The brief
 | 5a Presets | `src/render/scenes/{pond,city,aurora}/**` |
 | 5b Presets | `src/render/scenes/{garden,cosmos,cloud}/**` |
 | 6 Editor | `src/editor/**`, `src/sections/{design,resources}/**`, `electron/ipc/editor.mts`, `src/store/**` |
-| 7 Flows | `src/sections/{create,current,import,share,submit}/**`, `electron/ipc/flows.mts`, `src/shared/api/flows.ts` |
+| 7 Flows | `src/sections/{create,current,import,share}/**`, `electron/ipc/flows.mts`, `src/shared/api/flows.ts` |
 | 8 AI chat panel | `src/assistant/**`, `electron/ipc/assistant.mts` |
 
 Integration merges WP0b, WP2, WP9, WP3, WP4, WP6, the WP5 rig with its presets, WP7, WP8, then the rest,

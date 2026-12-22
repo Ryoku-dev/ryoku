@@ -6,7 +6,7 @@ views must not spawn new badge checks. Use one `onCardChanged` listener plus
 or unwear. The profile can arrive before its badge. Pass the snapshot as
 `CardState.profile` and invalidate the view when it changes.
 
-- A pack takes the spec from badge status. Use `base: "design"` for the approved
+- A pack takes the spec from badge status. Use `base: "design"` for the checked
   design and `base: "worn"` for the private pack.
 - Use `cardsList()` before showing a received print, including after an import or
   an edition change. It refreshes the allowed picture names and revisions.

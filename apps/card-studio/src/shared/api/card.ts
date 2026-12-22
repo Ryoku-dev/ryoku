@@ -18,7 +18,7 @@ export interface DesignSpec {
 
 export interface Pack {
   sha?: string; dir: string; name: string; spec: DesignSpec;
-  approved?: boolean; worn?: boolean;
+  worn?: boolean;
 }
 
 export interface BadgeView {
@@ -28,7 +28,7 @@ export interface BadgeView {
 
 export interface BadgeStatus {
   device: string; cardId: string; request: string; badge: BadgeView | null;
-  published: boolean; styles: string[];
+  styles: string[];
   design: Pack | null; worn: Pack | null; wornError?: string; designError?: string;
 }
 

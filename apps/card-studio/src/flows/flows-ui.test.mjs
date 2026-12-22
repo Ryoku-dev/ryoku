@@ -256,9 +256,6 @@ if (process.release.name === "node" && !process.versions.electron) {
     await shot("share");
     await g25Looks("share-dialog");
     await click("Advanced");
-    await click("Save: Hosted PNG");
-    await text("Host this card on Ryoku?");
-    await click("Cancel");
     await click("Save project");
     await text("Editable copy saved to");
     assert.ok((await readdir(data.root)).some(name => /^My card-\d{8}-\d{6}\.ryokuproject$/.test(name)));

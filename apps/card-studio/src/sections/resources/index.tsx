@@ -162,7 +162,7 @@ function ResourcesPage() {
     <div className="rs-slab rs-split" data-warning>
       <WarningIcon className="rs-mark" aria-hidden="true" />
       <div><strong>{tr("Designs from other sites are not yours")}</strong>
-        <p>{tr("They belong to the people who made them, and many hold game or brand artwork you have no right to reuse. Only bring in what you are allowed to use. Ryoku reads what you paste as data and never runs it, and anything you publish to friends still goes through review.")}</p></div>
+        <p>{tr("They belong to the people who made them, and many hold game or brand artwork you have no right to reuse. Only bring in what you are allowed to use. Ryoku reads what you paste as data and never runs it.")}</p></div>
     </div>
 
     <section className="rs-section">

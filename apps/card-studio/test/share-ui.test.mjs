@@ -1,6 +1,6 @@
-// Share, Badge and Submit in the real main process (scripts/sandbox.mjs, npm run build first,
+// Share and Badge in the real main process (scripts/sandbox.mjs, npm run build first,
 // then npm run test:ui). ryoku-hub is a stand-in that logs what the app asked and answers the
-// card and account verbs, wl-copy and ryoku-shell are fakes too: nothing is uploaded, no account is
+// card and badge verbs, wl-copy and ryoku-shell are fakes too: nothing is uploaded, no account is
 // touched, nothing reaches the desktop. SHOTS=<dir> also saves a picture of each place at 960 x 540.
 import assert from "node:assert/strict";
 import { chmod, mkdir, readdir, readFile, rm, writeFile } from "node:fs/promises";
@@ -12,7 +12,6 @@ import { sandbox } from "../scripts/sandbox.mjs";
 
 const app = join(import.meta.dirname, "..");
 const screen = "--ozone-override-screen-size=1600,1000";
-const NONCE = "n".repeat(43), SHA = "a".repeat(64), UUID = "123e4567-e89b-12d3-a456-426614174000";
 
 async function until(read, what, ms = 20_000) {
   const end = Date.now() + ms;
@@ -42,37 +41,24 @@ async function page(port) {
   };
 }
 
-// a ryoku-hub that answers the card, badge and account verbs from files in its own folder and falls
+// a ryoku-hub that answers the card and badge verbs from files in its own folder and falls
 // through to this worktree's real one for the rest
 async function fakes(box) {
   const dir = join(box.root, "fakes");
   await mkdir(dir);
   await writeFile(join(dir, "ryoku-hub"), `#!/bin/sh
 echo "$*" >> "${dir}/log"
-online=$(cat "${dir}/online" 2>/dev/null || echo true)
-status() { echo "{\\"online\\":$online,\\"request\\":\\"req-code\\",\\"owner\\":true,\\"badge\\":{\\"role\\":\\"tester\\",\\"login\\":\\"ada\\",\\"issuer\\":\\"neur0map\\",\\"issued\\":\\"2026-01-02\\"},\\"design\\":null,\\"worn\\":null}"; }
+status() { echo "{\\"request\\":\\"req-code\\",\\"badge\\":{\\"role\\":\\"tester\\",\\"login\\":\\"ada\\",\\"issuer\\":\\"neur0map\\",\\"issued\\":\\"2026-01-02\\"},\\"design\\":null,\\"worn\\":null}"; }
 case "$1 $2" in
   "studio worn") [ -f "${dir}/worn" ] && echo "{\\"live\\":{\\"id\\":\\"$(cat "${dir}/worn")\\",\\"name\\":\\"Fox card\\"}}" || echo '{"live":null}' ;;
   "studio video") if [ "$3" = get ] && [ -f "${dir}/video-fails" ]; then echo '{"error":"damaged"}'; exit 1; elif [ "$3" = get ] && [ -f "${dir}/video" ]; then echo '{"revision":"0123456789ab","durationMs":2000,"width":720,"height":1280,"posterMs":0}'; else PATH="$REAL_PATH" exec ryoku-hub "$@"; fi ;;
   "cards render") printf 'FAKEPNG' > "$5"; echo "{\\"file\\":\\"$5\\"}" ;;
   "cards copy") echo '{"copied":true}' ;;
   "badge status") status ;;
-  "badge online") [ "$3" = on ] && echo true > "${dir}/online" || echo false > "${dir}/online"; online=$(cat "${dir}/online"); status ;;
-  "badge sync") echo '{"published":true}' ;;
   "profile get") cat "${dir}/profile.json" 2>/dev/null || echo '{"text":{"name":"Ada"},"style":"mono"}' ;;
   "profile reset") echo '{}' > "${dir}/profile.json"; echo '{}' ;;
   "profile set") echo '{}' ;;
-  "design fetch") echo '{"dir":"${dir}/pack","design":{"version":1,"name":"Fox","badge":{"emblem":"art.png","title":"FOX","accent":"#ff8800"},"card":{"palette":{"ink":"#ffffff","accent":"#ff8800","plate":"#202020","rim":"#ff8800"},"art":[{"image":"art.png","depth":0.5,"blend":"normal"}],"effects":[],"words":{"tagline":"","epithet":""}}}}' ;;
   "design check") echo '{"ok":true,"files":[1,2,3],"bytes":1234,"design":{"name":"Fox"}}' ;;
-  "studio check") echo '{"canSubmit":true,"problems":[],"notes":[],"pixels":60,"pixelLimit":100,"frames":{"background":60},"heaviest":"background"}' ;;
-  "studio pack") echo '{"ok":true,"pack":"${box.root}/pack","stored":3145728,"limit":8388608,"planes":{"background":{"bytes":2097152,"frames":60},"art0":{"bytes":2048,"frames":1}}}' ;;
-  "account status") echo '{"state":"signed_in","accountID":"acc","cardID":"card","username":"x","creator":{"active":true},"cardConsentReady":true,"selection":""}' ;;
-  "account submission")
-    case "$3" in
-      prepare) echo '{"kind":"design","files":[{"name":"design.json","bytes":812,"sha":"ff00"}],"accountID":"acc","cardID":"card","gate":"gate.example","originalSha":"${SHA}","termsVersion":"t1","attestationVersion":"a1","nonce":"${NONCE}"}' ;;
-      submit) echo '{"id":"${UUID}","state":"queued","accountID":"acc","cardID":"card"}' ;;
-      *) echo '{"id":"${UUID}","state":"queued"}' ;;
-    esac ;;
   *) PATH="$REAL_PATH" exec ryoku-hub "$@" ;;
 esac
 `);
@@ -159,7 +145,7 @@ async function launch(t, { section, project, style, mode, open = true, worn = fa
   return api;
 }
 
-test("Share: Copy goes through a private file and cards copy, Save names a new file, the switch and Back to stock work", { timeout: 240_000 }, async t => {
+test("Share: Copy goes through a private file and cards copy, Save names a new file, and Back to stock works", { timeout: 240_000 }, async t => {
   const ui = await launch(t, { section: "share" });
   if (!ui) return;
   await ui.wait(/Share PNG/, "the Share place");
@@ -181,13 +167,7 @@ test("Share: Copy goes through a private file and cards copy, Save names a new f
   assert.equal(saved.length, 1);
   assert.match(saved[0], /^ryoku-card-.*-\d{8}-\d{6}-\d{3}\.gif$/);
 
-  await ui.click("Keep my card up to date for friends");
-  await until(async () => (await ui.fake.log()).includes("badge online off"), "badge online off");
-  await ui.enabled("Delete my card from friends");
-  await ui.click("Delete my card from friends");
-  await ui.wait(/Delete your card from friends\?/, "the question");
-  await ui.click("Cancel");
-  assert.ok(!(await ui.fake.log()).includes("badge erase"), "erase asks first");
+  assert.ok(!/Keep my card up to date|Delete my card from friends/.test(await ui.text()), "no online switch or erase");
 
   await ui.click("Back to stock");
   await ui.wait(/Back to the stock card\?/, "the question");
@@ -200,81 +180,29 @@ test("Share: Copy goes through a private file and cards copy, Save names a new f
   ui.kill();
 });
 
-test("Badge: activate, load a design folder, wear it, owner tools show for the owner", { timeout: 240_000 }, async t => {
+test("Badge: activate and load a design folder, and no owner tools show", { timeout: 240_000 }, async t => {
   const ui = await launch(t, { section: "badge" });
   if (!ui) return;
   // Your card hosts the Badge tab: the `badge` link opens it
   await ui.wait(/Your request code/, "the Badge tab");
   await ui.wait(/Tester/, "the badge");
-  await ui.wait(/Owner tools/, "owner tools");
+  assert.ok(!/Owner tools/.test(await ui.text()), "owner tools are gone");
   await ui.type("Badge activation code", "code-123");
   await ui.click("Activate");
   await until(async () => (await ui.fake.log()).includes("badge activate code-123"), "badge activate");
-  // Preview on my card: a fetched submitted design shows on Your card until it is cleared
-  const preview = () => ui.view.evaluate(`document.querySelector('[role=switch][aria-label="Preview on my card"]')?.getAttribute("aria-checked")`);
-  const pictures = () => ui.view.evaluate(`fetch("studio://pack/preview/art.png").then(r => r.status === 200, () => false)`);
-  assert.equal(await preview(), "false");
-  assert.equal(await ui.view.evaluate(`document.querySelector('[role=switch][aria-label="Preview on my card"]').disabled`), true, "nothing to preview yet");
-  // the helper quotes its selector with ', which Mika's apostrophe breaks
-  await ui.view.evaluate(`(() => {
-    const input = document.querySelector(${JSON.stringify(`input[aria-label="Paste the SHA from Mika's review"]`)});
-    Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value").set.call(input, ${JSON.stringify(SHA)});
-    input.dispatchEvent(new Event("input", { bubbles: true }));
-  })()`);
-  await ui.enabled("Preview submitted design");
-  await ui.click("Preview submitted design");
-  await until(async () => (await preview()) === "true", "the preview on");
-  await until(pictures, "the preview's picture served");
-  await ui.click("Clear preview");
-  await until(async () => (await preview()) === "false", "the preview cleared");
-  await ui.click("Preview on my card");
-  await until(async () => (await preview()) === "true", "the preview back on");
-  assert.ok(!(await ui.fake.log()).some(line => line.startsWith("design wear")), "a preview is never worn");
   await ui.click("Load design folder");
   await ui.shot("badge-lithic");
   ui.kill();
 });
 
-test("Submit: check and pack, the exact draft, three consents, then the signed words go to Go", { timeout: 240_000 }, async t => {
-  const ui = await launch(t, { section: "submit" });
-  if (!ui) return;
-  await ui.wait(/Get your design ready for friends/, "the readiness panel");
-  await ui.click("Check and get ready");
-  await ui.wait(/Continue to submission/, "the pack");
-  await ui.wait(/3\.0 MB of 8\.0 MB/, "the size line");
-  await ui.wait(/Motion budget/, "the budget past half");
-  await ui.wait(/Background · 60 frames/, "the plane lines");
-  assert.ok(!(await ui.fake.log()).some(line => line.startsWith("studio submit")));
-  await ui.click("Continue to submission");
-  await ui.click("Inspect exact submission");
-  await ui.wait(/Original ZIP SHA-256/, "the exact draft");
-  assert.match(await ui.text(), new RegExp(SHA));
-  const submit = () => ui.view.evaluate(`[...document.querySelectorAll("button")].find(b => b.innerText.trim() === "Sign exact bytes and submit").disabled`);
-  assert.equal(await submit(), true, "no consent, no submit");
-  await ui.shot("submit-lithic");
-  await ui.view.evaluate('document.querySelector("main.section").scrollTo(0, 1e6)');
-  await ui.shot("submit-draft-lithic");
-  for (const name of ["Confirm content rights", "Confirm submission policy"]) await ui.click(name);
-  assert.equal(await submit(), true, "two of three is not enough");
-  await ui.click("Confirm inspection and review consent");
-  assert.equal(await submit(), false);
-  await ui.click("Sign exact bytes and submit");
-  await ui.wait(/Queued is not approved/, "the queued state");
-  assert.ok((await ui.fake.log()).includes(`account submission submit ${NONCE} ${SHA} rights policy review`));
-  await ui.wait(/State: queued/, "the job");
-  await ui.click("Cancel job");
-  await until(async () => (await ui.fake.log()).includes(`account submission cancel ${UUID}`), "cancel");
-  ui.kill();
-});
-
 // G25: nothing is cut off or out of reach at 960 x 540, in the two looks that differ most. Each
 // place is its own subtest, so its box closes before the next opens (four boxes at most at once).
-test("960 x 540 in Lithic dark and Material light: Share, Submit and Badge", { timeout: 900_000, skip: !process.env.SHOTS }, async t => {
-  for (const [style, mode] of [["lithic", "dark"], ["material", "light"]]) for (const section of ["share", "submit", "badge"]) {
+test("960 x 540 in Lithic dark and Material light: Share and Badge", { timeout: 900_000, skip: !process.env.SHOTS }, async t => {
+  for (const [style, mode] of [["lithic", "dark"], ["material", "light"]]) for (const section of ["share", "badge"]) {
     await t.test(`${section} in ${style} ${mode}`, async sub => {
       const ui = await launch(sub, { section, style, mode });
       if (!ui) return;
-      await ui.wait(section === "badge" ? /Tester/ : /Share PNG|Submit/, section);
+      await ui.wait(section === "badge" ? /Tester/ : /Share PNG/, section);
       await until(() => ui.view.evaluate(`document.documentElement.dataset.ryokuLook === ${JSON.stringify(style)} && document.documentElement.classList.contains("dark") === ${mode === "dark"}`), `${style} ${mode}`);
       assert.ok(await ui.overflow(), `${section} scrolls sideways in ${style} ${mode}`);
       // every control sits inside the window's width, and the page itself never scrolls sideways
