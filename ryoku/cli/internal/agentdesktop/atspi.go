@@ -45,7 +45,9 @@ const (
 	stateFocused   = 12
 	// AtspiRole PASSWORD_TEXT, read as a number because GTK 4 reports its own
 	// role names; a password field's text is never read
-	rolePassword = 40
+	rolePassword  = 40
+	roleMenu      = 33
+	roleMenuPopup = 41
 	// AtspiCoordType WINDOW: on Wayland a toolkit only knows where things are
 	// inside its own window
 	coordWindow = 1
@@ -69,6 +71,30 @@ var roleAlias = map[string]string{
 	"file chooser": "dialog", "color chooser": "dialog", "font chooser": "dialog",
 	"menu item checkbox": "check menu item", "menu item radio": "radio menu item",
 	"radio": "radio button", "grid cell": "table cell", "option": "list item",
+	"push button": "button",
+}
+
+// The number is the same in every toolkit, so it says what an unknown name is:
+// Qt has a "popup menu", a "spin box" and an "alert message".
+var roleNumber = map[uint32]string{
+	2: "alert", 7: "check box", 8: "check menu item", 9: "dialog", 11: "combo box", 16: "dialog", 19: "dialog",
+	22: "dialog", 27: "image", 32: "list item", 33: "menu", 35: "menu item", 36: "dialog", 37: "page tab",
+	roleMenuPopup: "menu", 43: "button", 44: "radio button", 45: "radio menu item", 51: "slider", 52: "spin button",
+	54: "status bar", 56: "table cell", 60: "terminal", 61: "text", 62: "toggle button", 63: "tool bar", 79: "entry",
+	83: "heading", 88: "link", 91: "tree item", 95: "document web", 129: "button", 130: "switch",
+}
+
+func roleOf(name string, number uint32) string {
+	if number == rolePassword {
+		return "password text"
+	}
+	if known := roleAlias[name]; known != "" {
+		return known
+	}
+	if known := roleNumber[number]; known != "" && !slices.Contains(actionableRoles, name) {
+		return known
+	}
+	return name
 }
 
 type uiElement struct {
@@ -283,7 +309,7 @@ func focusedFrame(ctx context.Context, conn *dbus.Conn, window wm.Window) (*a11y
 	}
 	frames := app.children(ctx)
 	for _, f := range frames {
-		if f.states(ctx)[stateActive] {
+		if f.states(ctx)[stateActive] && !f.holdsMenu(ctx) {
 			return app, f
 		}
 	}
@@ -296,6 +322,25 @@ func focusedFrame(ctx context.Context, conn *dbus.Conn, window wm.Window) (*a11y
 		return app, frames[0]
 	}
 	return app, a11yNode{}
+}
+
+// openMenus are the menus an app shows in a window of their own, as GTK 3 does.
+// Unlisted, Enter in one was taken for a key in the window behind it.
+func openMenus(ctx context.Context, app *a11yNode, frame a11yNode) []a11yNode {
+	var menus []a11yNode
+	for _, f := range app.children(ctx) {
+		if f != frame && f.states(ctx)[stateShowing] && f.holdsMenu(ctx) {
+			menus = append(menus, f)
+		}
+	}
+	return menus
+}
+
+func (n a11yNode) holdsMenu(ctx context.Context) bool {
+	return slices.ContainsFunc(n.children(ctx), func(kid a11yNode) bool {
+		var number uint32
+		return kid.call(ctx, atspiAccessible, "GetRole", &number) == nil && (number == roleMenu || number == roleMenuPopup)
+	})
 }
 
 // silent holds the apps that did not answer last time, asked briefly since.
@@ -373,6 +418,7 @@ func readWindow(ctx context.Context, window wm.Window) (uiSnapshot, error) {
 	tree := &uiNode{node: frame}
 	snap.cut = tree.read(ctx)
 	dx, dy := shadowInset(tree.box, window)
+	placed := true // a menu's window does not say where it is
 	var walk func(n *uiNode, depth int)
 	walk = func(n *uiNode, depth int) {
 		if depth > 0 && !n.states[stateShowing] {
@@ -393,7 +439,7 @@ func readWindow(ctx context.Context, window wm.Window) (uiSnapshot, error) {
 			if n.prose {
 				el.Role = "label"
 			}
-			if n.box != nil {
+			if n.box != nil && placed {
 				n.box[0], n.box[1] = n.box[0]-dx, n.box[1]-dy
 				el.Box = toShot(n.box)
 				el.Off = el.Box == nil && window.Placed && shotErr == nil && window.Output == shot.Output
@@ -409,6 +455,12 @@ func readWindow(ctx context.Context, window wm.Window) (uiSnapshot, error) {
 		}
 	}
 	walk(tree, 0)
+	placed = false
+	for _, f := range openMenus(ctx, app, frame) {
+		menu := &uiNode{node: f}
+		snap.cut = menu.read(ctx) || snap.cut
+		walk(menu, 0)
+	}
 	snap.dropRepeats()
 	snap.shorten()
 	switch {
@@ -479,12 +531,8 @@ func (n *uiNode) fill(ctx context.Context, top bool) {
 	}
 	var number uint32
 	_ = n.node.call(ctx, atspiAccessible, "GetRoleName", &n.role)
-	if known := roleAlias[n.role]; known != "" {
-		n.role = known
-	}
-	if n.node.call(ctx, atspiAccessible, "GetRole", &number) == nil && number == rolePassword {
-		n.role = "password text"
-	}
+	_ = n.node.call(ctx, atspiAccessible, "GetRole", &number)
+	n.role = roleOf(n.role, number)
 	n.name = n.node.name(ctx)
 	n.says(ctx)
 	if top {

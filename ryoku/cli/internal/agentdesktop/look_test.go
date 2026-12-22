@@ -184,4 +184,15 @@ func TestEveryDialogIsKnownAsOne(t *testing.T) {
 			t.Errorf("%s becomes %s, which is not listed", role, known)
 		}
 	}
+	// what Qt 6 and GTK 3 really say, by name and number
+	for _, c := range []struct {
+		name   string
+		number uint32
+		want   string
+	}{{"push button", 43, "button"}, {"alert message", 2, "alert"}, {"popup menu", 41, "menu"}, {"web document", 95, "document web"},
+		{"spin box", 52, "spin button"}, {"button with drop down", 43, "button"}, {"search box", 79, "search box"}, {"text", 40, "password text"}, {"filler", 20, "filler"}} {
+		if got := roleOf(c.name, c.number); got != c.want {
+			t.Errorf("%s (%d) is read as %q, not %q", c.name, c.number, got, c.want)
+		}
+	}
 }
