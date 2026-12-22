@@ -22,11 +22,6 @@
 - **Screen capture's folder fields show the default as `~/Pictures/Screenshots`**
   and `~/Videos/Recordings`. The full path ran past the field's edge in the
   wider styles.
-- **Take an approved team design off your card.** Badge › Your card design has
-  **Take it off my card** (`ryoku-hub design retire`, and `design restore` to put
-  it back). Your own picture, words and style show again, here and in your
-  friends' binders, so a card no longer stays on a design its holder moved on
-  from. Ryoku keeps the approval, and the next one wears by itself.
 - **`ryoku-hub desktop keybind add|remove <keys> <command>`** lets an app's
   installer add one shortcut to your custom shortcuts, so it works on Umbriel,
   niri and Hyprland alike. It refuses a key combination already in use, and

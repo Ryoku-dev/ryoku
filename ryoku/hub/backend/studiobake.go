@@ -3,7 +3,7 @@ package main
 // A bake turns the planes the studio rendered into an ordinary design pack: each plane a still
 // PNG or a lossless animated WebP at the plane's baked size, the badge emblem, the glow mask the
 // atmosphere effects read, and design.json. The pack goes through the same design checks and
-// stored-size estimate as a submission, so what bakes can be worn and submitted.
+// stored-size estimate the card wears, so what bakes can be worn.
 //
 // Stills bake at twice the card's scale and moving planes at the card's own: the decoded-pixel
 // budget counts every frame, and the card cover-fits design images, so a moving plane only

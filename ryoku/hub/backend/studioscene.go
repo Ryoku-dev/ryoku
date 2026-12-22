@@ -256,13 +256,5 @@ func writeSceneImage(rendered, dst, settings, code, layer string, signed bool, m
 	if err != nil {
 		return err
 	}
-	if dst == rendered {
-		// The linked export stages its playable PNG in the private capture file.
-		body, err := pngBytes(embedded)
-		if err != nil {
-			return err
-		}
-		return atomicWrite(dst, body, 0600)
-	}
 	return writeCardPixels(embedded, dst)
 }
