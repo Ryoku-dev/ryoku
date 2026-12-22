@@ -3,9 +3,13 @@ package main
 import (
 	"archive/zip"
 	"bytes"
+	"context"
 	"encoding/json"
+	"image"
+	"image/png"
 	"io"
 	"os"
+	"os/exec"
 	"os/user"
 	"path/filepath"
 	"strings"
@@ -258,4 +262,92 @@ func TestStudioCardFileRefusesVideoAndFailedBake(t *testing.T) {
 	if _, _, err := scMake(t, id); err == nil || !strings.Contains(err.Error(), "video card") {
 		t.Fatal(err)
 	}
+}
+
+// The whole way a Studio project takes: frames baked into a real pack, made into a card file,
+// added, and drawn by the locked box. The only stand-in is the renderer's frames, which need a
+// running desktop to draw; the bake of those frames, the card file and the box are the real code.
+func TestStudioCardFileDrawsBakedPlanesInTheBox(t *testing.T) {
+	if _, err := exec.LookPath("img2webp"); err != nil {
+		t.Skip("img2webp is not installed")
+	}
+	cbEnv(t)
+	cbGate(t)
+	id, _ := studioTestCreate(t, "Baked Fox")
+	p, _, _ := studioLoad(id)
+	p.Loop = 2
+	if err := studioTestSave(id, p); err != nil {
+		t.Fatal(err)
+	}
+	framesDir, err := studioFrames(id)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for i := range 24 {
+		studioTestFrame(t, framesDir, "background", i, 630, 880, image.Rect(10*i, 0, 10*i+120, 120))
+		studioTestFrame(t, framesDir, "art0", i, 560, 390, image.Rect(20*i, 0, 20*i+60, 60))
+	}
+	studioTestFrame(t, framesDir, "emblem", 0, 512, 512, image.Rect(100, 100, 400, 400))
+	bake := `{"fps":12,"planes":{"background":{"frames":24,"width":630,"height":880},"art0":{"frames":24,"width":560,"height":390},"emblem":{"frames":1}}}`
+	if err = os.WriteFile(filepath.Join(framesDir, "bake.json"), []byte(bake), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	res, err := studioBakeProject(context.Background(), id, false)
+	if err != nil || !res.OK {
+		t.Fatal(err, res)
+	}
+	old := studioCardFileBake
+	t.Cleanup(func() { studioCardFileBake = old })
+	studioCardFileBake = func(string) (studioBakeResult, error) { return res, nil }
+
+	made, out, err := scMake(t, id)
+	if err != nil || made["ok"] != true {
+		t.Fatal(err, made)
+	}
+	files := scOpen(t, made)
+	if len(files["planes/background.webp"]) < 100 || len(files["planes/art0.webp"]) < 100 {
+		t.Fatalf("the moving planes must travel as animated WebP: %v", len(files))
+	}
+	if _, e := cfRun(t, made["qr"].(string), "accept", out); e != nil {
+		t.Fatal(e)
+	}
+	dir, _ := cardfileCardsDir()
+	var card string
+	for _, e := range mustDir(t, dir) {
+		if e.IsDir() {
+			card = filepath.Join(dir, e.Name())
+		}
+	}
+	if note, _ := os.ReadFile(filepath.Join(card, "render.json")); !strings.Contains(string(note), `"ok":true`) {
+		t.Fatalf("the box could not draw the card: %s", note)
+	}
+	img, err := png.Decode(bytes.NewReader(mustRead(t, filepath.Join(card, "poster.png"))))
+	if err != nil {
+		t.Fatal(err)
+	}
+	// the poster is half size. The background plane's square is at the card's top left; the
+	// moving art plane's square sits at the top left of the card's window, at (35,112)
+	near := func(x, y int, r, g, b uint32) bool {
+		cr, cg, cb, _ := img.At(x, y).RGBA()
+		d := func(got, want uint32) bool { return got>>8+30 > want && got>>8 < want+30 }
+		return d(cr, r) && d(cg, g) && d(cb, b)
+	}
+	if !near(30, 30, 255, 122, 26) {
+		t.Errorf("background plane not drawn: %v", img.At(30, 30))
+	}
+	if !near(30, 70, 255, 122, 26) {
+		t.Errorf("art plane not drawn in the window: %v", img.At(30, 70))
+	}
+	if !near(250, 420, 0x14, 0x11, 0x0f) {
+		t.Errorf("the plate shows where no plane draws: %v", img.At(250, 420))
+	}
+}
+
+func mustDir(t *testing.T, dir string) []os.DirEntry {
+	t.Helper()
+	e, err := os.ReadDir(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return e
 }

@@ -1250,6 +1250,11 @@ func studioAnimatedWebP(ctx context.Context, files []string, durations []int, ou
 	if err != nil {
 		return nil, err
 	}
+	// img2webp writes an opaque white background colour; a viewer that clears to it shows white
+	// where the frames are clear. Transparent black is what a plane means.
+	if i := bytes.Index(data[:min(len(data), 64)], []byte("ANIM")); i >= 0 && i+12 <= len(data) {
+		copy(data[i+8:i+12], []byte{0, 0, 0, 0})
+	}
 	if _, err = parseWebP(data); err != nil {
 		return nil, err
 	}

@@ -167,3 +167,32 @@ func TestCardboxFaceMovingPlane(t *testing.T) {
 		t.Fatalf("the poster is the plane's first frame, red: got %d %d %d", r>>8, g>>8, b>>8)
 	}
 }
+
+// A plane is transparent where nothing was drawn: what is behind it shows through.
+func TestCardboxFacePlaneIsTransparent(t *testing.T) {
+	a := cbEnv(t)
+	cbGate(t)
+	img := image.NewNRGBA(image.Rect(0, 0, 1260, 600))
+	for y := 0; y < 300; y++ {
+		for x := 0; x < 1260; x++ {
+			img.SetNRGBA(x, y, color.NRGBA{255, 0, 0, 255})
+		}
+	}
+	var b bytes.Buffer
+	png.Encode(&b, img)
+	card := cbStoreWith(t, a, strings.Replace(cfManifest(a.id, 1, "Face Test"), "Box Test", "Face Test", 1), cbFaceQML,
+		cfFile{name: "planes/background.png", body: b.String()}, cfFile{name: "studio.json", body: `{"palette":{"plate":"#101010"}}`})
+	if err := cardboxRenderStored(a.id); err != nil {
+		t.Fatal(err)
+	}
+	out, err := png.Decode(bytes.NewReader(mustRead(t, filepath.Join(card, "poster.png"))))
+	if err != nil {
+		t.Fatal(err)
+	}
+	// the plane's top half is red; its bottom half is clear, so the plate shows: design y 200 to 300
+	r1, _, _, _ := out.At(100, 40).RGBA()
+	r2, g2, b2, _ := out.At(100, 120).RGBA()
+	if r1>>8 < 200 || r2>>8 > 60 || g2>>8 > 60 || b2>>8 > 60 {
+		t.Fatalf("red where drawn, plate where clear: got %d then %d %d %d", r1>>8, r2>>8, g2>>8, b2>>8)
+	}
+}

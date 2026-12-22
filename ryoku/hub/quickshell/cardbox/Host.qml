@@ -45,7 +45,7 @@ Window {
 
     Item {
         id: planeLayer
-        visible: false
+        opacity: 0
         Repeater {
             model: Object.keys(root.job.planes || ({}))
             delegate: PlaneImage {
