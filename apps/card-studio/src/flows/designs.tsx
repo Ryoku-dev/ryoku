@@ -101,7 +101,7 @@ function Designs({ close }: { close(): void }) {
   }
   function remove(entry: ProjectEntry) {
     void act(async () => {
-      const answer = await ask({ title: tr("Delete %1?", entry.name), body: tr("The design and the pictures you added to it are deleted from this computer. A design you wear or published stays as it is."), actions: [tr("Delete"), tr("Cancel")] });
+      const answer = await ask({ title: tr("Delete %1?", entry.name), body: tr("The design and the pictures you added to it are deleted from this computer. A design you wear stays as it is."), actions: [tr("Delete"), tr("Cancel")] });
       if (answer !== 0) return;
       await flush();
       if (store.id === entry.id) {

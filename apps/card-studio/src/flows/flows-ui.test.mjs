@@ -44,7 +44,7 @@ if (process.release.name === "node" && !process.versions.electron) {
       const outcome = JSON.parse(sender.stdout.trim().split("\n").at(-1));
       assert.ok(outcome.id && outcome.videoFile && outcome.stillFile && outcome.musicFile);
       const check = await hub("studio", "check", outcome.id);
-      assert.equal(check.canSubmit, true);
+      assert.equal(check.canPack, true);
       const pack = await hub("studio", "pack", outcome.id);
       assert.equal(pack.ok, true);
       const receiverEnv = Object.fromEntries(["HOME", "XDG_CONFIG_HOME", "XDG_DATA_HOME", "XDG_STATE_HOME", "XDG_CACHE_HOME"].map(key => [key, join(root, "receiver", key)]));
@@ -53,7 +53,7 @@ if (process.release.name === "node" && !process.versions.electron) {
       assert.equal(receiver.code, 0, receiver.stderr);
       const verified = JSON.parse(receiver.stdout.trim().split("\n").at(-1));
       assert.ok(verified.videoSeconds > 0 && verified.original && verified.stillVerified && verified.musicSeconds > 0);
-      console.log(JSON.stringify({ sender: outcome.proof, receiver: verified, pack: [check.canSubmit, pack.ok], shots: shots ? 6 : 0 }));
+      console.log(JSON.stringify({ sender: outcome.proof, receiver: verified, pack: [check.canPack, pack.ok], shots: shots ? 6 : 0 }));
     } finally { await box.close(); }
   });
 } else {
@@ -256,9 +256,6 @@ if (process.release.name === "node" && !process.versions.electron) {
     await shot("share");
     await g25Looks("share-dialog");
     await click("Advanced");
-    await click("Save: Hosted PNG");
-    await text("Host this card on Ryoku?");
-    await click("Cancel");
     await click("Save project");
     await text("Editable copy saved to");
     assert.ok((await readdir(data.root)).some(name => /^My card-\d{8}-\d{6}\.ryokuproject$/.test(name)));

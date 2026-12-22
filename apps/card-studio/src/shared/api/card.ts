@@ -18,7 +18,7 @@ export interface DesignSpec {
 
 export interface Pack {
   sha?: string; dir: string; name: string; spec: DesignSpec;
-  approved?: boolean; worn?: boolean;
+  worn?: boolean;
 }
 
 export interface BadgeView {
@@ -28,7 +28,7 @@ export interface BadgeView {
 
 export interface BadgeStatus {
   device: string; cardId: string; request: string; badge: BadgeView | null;
-  published: boolean; owner: boolean; online: boolean; styles: string[];
+  styles: string[];
   design: Pack | null; worn: Pack | null; wornError?: string; designError?: string;
 }
 
@@ -38,20 +38,17 @@ export interface Hardware {
 }
 
 export interface BinderEntry {
-  id: string; printRev?: string; musicRev?: string; editions?: string[]; linkUnavailable?: boolean;
+  id: string; printRev?: string; musicRev?: string; editions?: string[];
   scene?: CardScene; sceneSticker?: boolean; sceneOriginal?: boolean; sceneCreator?: string;
   sceneSigned?: boolean; scenePin?: BadgeView; sceneArtRev?: string; sceneLevels?: number[][];
   added: string; name: string; tagline: string; epithet: string;
   hero: { kind: string; source: string; file: string; rev?: string; motionFile?: string; motionSha?: string };
-  hw: Hardware; levels: number[][]; badge: BadgeView | null; design: Pack | null;
-  verified: boolean; badgeCheck: string; designError?: string; signed: boolean;
-  publication?: string; approvalState?: string; record: string; recordUpdated: number;
-  style?: string; standName?: string;
+  hw: Hardware; levels: number[][]; badge: BadgeView | null;
+  verified: boolean; badgeCheck: string;
 }
 
 export interface BinderView {
-  cards: BinderEntry[]; checked: number; next: number; paused: string;
-  holder: boolean; holderLeft: number; holderReset: number;
+  cards: BinderEntry[];
 }
 
 export interface Hero {

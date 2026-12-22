@@ -2,7 +2,7 @@
 // CardSticker and Lithic.cornerRadius at 1f47947a0. All in card units.
 import * as PinLayout from "@hub/components/about/PinLayout.js";
 import * as Rarity from "@hub/registry/rarity.js";
-import type { BinderEntry, DesignSpec } from "../../shared/api/card.ts";
+import type { DesignSpec } from "../../shared/api/card.ts";
 import type { CardScene, Project, Sticker } from "../../shared/project.ts";
 import type { CardSource, CardState, PlaneName, Rect, Style } from "../core/types.ts";
 
@@ -70,11 +70,6 @@ export function worldOf(source: CardSource): boolean {
   return !!preset && preset !== "print";
 }
 
-// TradingCard.qml: a friend's picture needs a verified badge or a live or kept
-// record, their design a verified badge or an approved publication
-const verified = (e: BinderEntry) => e.verified === true && e.badgeCheck === "ok";
-export const recordPicture = (e: BinderEntry) => verified(e) || e.record === "live" || e.record === "kept";
-
 // The baked pack a face draws from, with the revision its picture URLs carry:
 // a worn pack has no sha, but Go names its folder by one
 export function packOf({ source, profile }: CardState): { spec: DesignSpec; base: string; revision: string } | null {
@@ -82,10 +77,7 @@ export function packOf({ source, profile }: CardState): { spec: DesignSpec; base
     const pack = source.base === "design" || source.base === "worn" ? profile?.badge?.[source.base] : null;
     return { spec: source.spec, base: source.base, revision: source.revision || pack?.sha || /\/([0-9a-f]{64})$/.exec(pack?.dir ?? "")?.[1] || "" };
   }
-  const e = source.kind === "print" ? source.entry : null;
-  const approved = e?.signed === true && /^[0-9a-f-]{36}$/.test(e.publication ?? "") &&
-    ["current", "historical", "last-known"].includes(e.approvalState ?? "");
-  return e?.design && (verified(e) || approved) ? { spec: e.design.spec, base: e.id, revision: e.design.sha ?? "" } : null;
+  return null;
 }
 
 export function sceneOf(source: CardSource): CardScene | null {

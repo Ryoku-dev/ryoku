@@ -10,7 +10,7 @@ import { useLook } from "../../shell/look.ts";
 import { tr } from "../../shared/i18n.ts";
 import { Button } from "../../ui/button.tsx";
 import { useCard, useFace } from "./card.ts";
-import { useBadge } from "./badge/online.tsx";
+import { useBadge } from "./badge/use.ts";
 import { previewFace } from "./badge/store.ts";
 import { Covered, takeOff } from "./banner.tsx";
 import { heroOf } from "./hero.ts";

@@ -2,14 +2,12 @@
 // answers, and check the bytes again when a verified print changes in place.
 import { createHash } from "node:crypto";
 import { lstat } from "node:fs/promises";
-import { basename, extname, join, relative } from "node:path";
+import { basename, join, relative } from "node:path";
 import { readContained, studioAppDir, xdg } from "./paths.mts";
 
 interface Entry {
-  id: string; printRev?: string; sceneArtRev?: string; scene?: unknown; design?: Pack | null;
-  hero?: { rev?: string; file?: string; motionFile?: string; motionSha?: string };
-  verified?: boolean; badgeCheck?: string; record?: string;
-  signed?: boolean; publication?: string; approvalState?: string;
+  id: string; printRev?: string; sceneArtRev?: string; scene?: unknown;
+  hero?: { rev?: string; file?: string };
 }
 interface Pack {
   dir: string;
@@ -19,18 +17,15 @@ interface Pack {
 interface Picture { root: string; file: string; rev?: string; proof?: string }
 const cards = new Map<string, Picture>();
 const packs = new Map<string, Picture>();
-const traded = new Map<string, Picture>();
 const previews = new Map<string, Picture>();
 const media = new Map<string, Picture>();
 const types: Record<string, string> = {
   png: "image/png", jpg: "image/jpeg", jpeg: "image/jpeg", webp: "image/webp", gif: "image/gif", webm: "video/webm",
 };
 
-// TradingCard.qml: a friend's picture and motion need a verified badge or a
-// live or kept record, and their design a verified badge or an approved publication
+// A friend's card is served as the print and scene picture Go listed for it.
 export function listedCards(entries: Entry[]): void {
   cards.clear();
-  traded.clear();
   const root = join(xdg.data(), "ryoku", "cards");
   for (const entry of entries) {
     const { id, hero } = entry;
@@ -41,15 +36,6 @@ export function listedCards(entries: Entry[]): void {
     const file = id + ".png";
     add(file, entry.printRev || (hero?.file === join(root, file) ? hero.rev : undefined));
     if (entry.scene) add(id + ".scene.png", entry.sceneArtRev);
-    const verified = entry.verified === true && entry.badgeCheck === "ok";
-    if (verified || entry.record === "live" || entry.record === "kept") {
-      if (hero?.file === join(root, id + "-record.png") && hero.rev?.length === 12) add(id + "-record.png", hero.rev, id + "-record.sha");
-      const sha = hero?.motionSha ?? "", motion = id + "-approved-" + sha + extname(hero?.motionFile ?? "");
-      if (sha.length === 64 && /\.(gif|webp)$/.test(motion) && hero!.motionFile === join(root, motion)) add(motion, sha);
-    }
-    const approved = entry.signed === true && /^[0-9a-f-]{36}$/.test(entry.publication ?? "") &&
-      ["current", "historical", "last-known"].includes(entry.approvalState ?? "");
-    if (entry.design && (verified || approved)) addPack(traded, id, entry.design);
   }
 }
 
@@ -103,7 +89,7 @@ async function picture(url: string): Promise<Picture | undefined> {
     const item = cards.get(name);
     return !u.search || u.searchParams.get("v") === item?.rev ? item : undefined;
   }
-  if (u.host === "pack") return packs.get(name) ?? traded.get(name) ?? previews.get(name);
+  if (u.host === "pack") return packs.get(name) ?? previews.get(name);
   if (u.host !== "hero") return;
   if (name === "caracalla.png") {
     const studio = studioAppDir();

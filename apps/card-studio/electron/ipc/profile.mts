@@ -1,8 +1,8 @@
-// Your card's writes (WP10a). Go owns profile.json, the picture beside it, and the card record,
-// so this area only checks what the window asks for, runs ryoku-hub, and asks for a publish.
+// Your card's writes (WP10a). Go owns profile.json and the picture beside it,
+// so this area only checks what the window asks for and runs ryoku-hub.
 // Reads stay in ipc/card.mts: one snapshot, one badge status, which this area must not repeat.
 import { join } from "node:path";
-import { argument, PATH, profileRun, published } from "../profile-edit.mts";
+import { argument, PATH, profileRun } from "../profile-edit.mts";
 import { run, studio } from "../hub.mts";
 import { xdg } from "../paths.mts";
 import { grant, granted } from "../picks.mts";
@@ -32,8 +32,6 @@ export function register(ctx: Context): void {
   });
   ctx.handle("studio:profile:unset", payload => write("unset", [setting(check.object(payload).path)]));
   ctx.handle("studio:profile:reset", () => write("reset", []));
-  // WP10b asks for the same debounced publish after a publication is selected or cleared
-  ctx.handle("studio:profile:publish", () => (published.schedule(), null));
 
   ctx.handle("studio:profile:picture", payload => write("picture", [granted(check.object(payload).path)]));
   ctx.handle("studio:profile:cutout", payload => {

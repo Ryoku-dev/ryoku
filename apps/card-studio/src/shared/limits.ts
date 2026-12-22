@@ -4,7 +4,7 @@
 export const SCHEMA = {
   limits: {
     framesPerSecond: 12, layers: 64, pictures: 64, qmlBytes: 524288,
-    submission: { contrast: 4.5, pixels: 64000000, storedBytes: 8388608 },
+    pack: { contrast: 4.5, pixels: 64000000, storedBytes: 8388608 },
   },
   effects: ["aurora", "circuit", "diamond", "embers", "foil", "glitch", "hexgrid", "scan", "sweep"],
   kinds: ["icon", "image", "path", "qml", "shape", "text"],

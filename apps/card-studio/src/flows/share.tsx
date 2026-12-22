@@ -1,5 +1,5 @@
-// ShareDialog.qml, ShareImages.qml and CardShare.qml at 3dd4b8264. A hosted action needs its
-// own consent every time. A local failure offers Retry, but never an automatic render.
+// ShareDialog.qml, ShareImages.qml and CardShare.qml at 3dd4b8264. A local failure offers Retry,
+// but never an automatic render.
 import * as Studio from "@hub/studio/editor/Studio.js";
 import { useEffect, useState, useSyncExternalStore } from "react";
 import * as api from "../shared/api/flows.ts";
@@ -10,16 +10,14 @@ import { Button } from "../ui/button.tsx";
 import { requestEditable } from "./archive.ts";
 import { savedDesign } from "./design-project.ts";
 import { FlowDialog, show } from "./host.tsx";
-import { maybeSent } from "./may-have-sent.ts";
 import { videoFacts } from "./media-controls.tsx";
 import { openMusic } from "./music/index.tsx";
 import { openVideo } from "./video/index.tsx";
 
-type Job = { kind: api.ShareKind; way: "copy" | "save"; linked?: boolean };
+type Job = { kind: api.ShareKind; way: "copy" | "save" };
 
 export function shareResult(job: Job, signed: boolean, path: string) {
   if (job.way === "save") return tr("Saved to %1", path);
-  if (job.linked) return job.kind === "gif" ? tr("Linked GIF copied. Friends can paste it into Binder to play.") : tr("Linked PNG copied. Friends can paste it into Binder to play.");
   if (job.kind === "card") return tr("Playable file copied. Send it as an attachment. Your friend can choose Open a card in Binder.");
   if (signed && job.kind !== "sticker") return job.kind === "gif" ? tr("GIF file copied. Send it as an attachment to keep the card playable.") : tr("PNG file copied. Send it as an attachment to keep the card playable.");
   return job.kind === "gif" ? tr("GIF copied. It moves in chat and opens as a still in Binder.") : tr("Picture copied. Send the original without resizing it.");
@@ -34,20 +32,18 @@ function Share({ store, id, close }: { store: EditorStore; id: string; close(): 
   const [advanced, setAdvanced] = useState(false);
   const [job, setJob] = useState<Job | null>(null);
   const [retry, setRetry] = useState<Job | null>(null);
-  const [consent, setConsent] = useState<Job | null>(null);
   const [message, setMessage] = useState("");
   const [error, setError] = useState("");
   const [problems, setProblems] = useState<api.Shared["problems"]>([]);
   const [clip, setClip] = useState(0);
   const [checking, setChecking] = useState(true);
-  const [handingOff, setHandingOff] = useState(false);
   const project = useSyncExternalStore(store.subscribe, () => store.project);
   const video = useSyncExternalStore(store.subscribe, () => store.video);
   const videoFailed = useSyncExternalStore(store.subscribe, () => store.videoFailed);
   const free = !!video || !!project?.card.sticker?.enabled;
   const budget = Studio.budget(project);
-  const busy = !!job || handingOff;
-  const disabled = busy || checking || videoFailed || !!consent;
+  const busy = !!job;
+  const disabled = busy || checking || videoFailed;
   const back = () => openShare(store);
   useEffect(() => {
     let live = true;
@@ -59,41 +55,32 @@ function Share({ store, id, close }: { store: EditorStore; id: string; close(): 
 
   async function send(next: Job) {
     if (busy) return;
-    setConsent(null);
     setJob(next); setRetry(null); setError(""); setProblems([]); setMessage("");
     try {
       const base = await savedDesign(store, id);
       await store.refreshVideo();
       if (store.videoFailed) throw new Error(tr("The saved video could not be verified. Choose a replacement before sharing."));
       if (store.video?.revision !== video?.revision) throw new Error(tr("The video changed. Share the card again."));
-      const result = await api.share(id, base, next.kind, next.way, next.linked);
+      const result = await api.share(id, base, next.kind, next.way);
       setMessage(shareResult(next, free, result.shown));
       setProblems(result.problems);
     } catch (error) {
-      setError(next.linked && maybeSent(error)
-        ? tr("Card Studio stopped waiting. The card may still have been sent.") : (error as Error).message);
-      if (!next.linked) setRetry(next);
+      setError((error as Error).message);
+      setRetry(next);
     } finally { setJob(null); }
   }
-  const way = (kind: api.ShareKind, title: string, detail: string, linked = false) => <div className="flow-setting">
+  const way = (kind: api.ShareKind, title: string, detail: string) => <div className="flow-setting">
     <div><h3>{title}</h3><p>{detail}</p></div>
     <div className="flow-actions">{(["copy", "save"] as const).map(way => {
-      const next = { kind, way, linked };
-      return <Button key={way} size="compact" variant={way === "copy" && !linked && kind !== "sticker" ? "default" : "outline"} disabled={disabled}
-        aria-label={way === "copy" ? tr("Copy: %1", title) : tr("Save: %1", title)} onClick={() => linked ? setConsent(next) : void send(next)}>
+      const next = { kind, way };
+      return <Button key={way} size="compact" variant={way === "copy" && kind !== "sticker" ? "default" : "outline"} disabled={disabled}
+        aria-label={way === "copy" ? tr("Copy: %1", title) : tr("Save: %1", title)} onClick={() => void send(next)}>
         {way === "copy" ? tr("Copy") : tr("Save")}</Button>;
     })}</div>
   </div>;
   const closeButton = <Button variant="ghost-muted" disabled={busy} onClick={close}>{tr("Close")}</Button>;
   return <FlowDialog title={tr("Share your card")} close={close} locked={busy} footer={closeButton}>
-    {consent ? <section className="flow-selection">
-      <h2>{tr("Host this card on Ryoku?")}</h2>
-      <p>{tr("Ryoku will host this card, including your profile and machine specs, for 30 days. Anyone with the image can play it in Binder. Uploads require a team badge or an Ember subscription.")}</p>
-      <div className="flow-actions">
-        <Button onClick={() => void send(consent)}>{consent.way === "copy" ? tr("Upload and copy") : tr("Upload and save")}</Button>
-        <Button variant="ghost-muted" onClick={() => setConsent(null)}>{tr("Cancel")}</Button>
-      </div>
-    </section> : <>
+    <>
       <section>
         {way("png", tr("Share PNG"), video ? tr("Thumbnail in chat · Play video in Binder") : tr("Still picture in chat"))}
         {!video && way("gif", tr("Share GIF"), tr("Animated loop in chat"))}
@@ -123,8 +110,6 @@ function Share({ store, id, close }: { store: EditorStore; id: string; close(): 
       {!video && advanced && <>
         {free && <>
           <section>
-            {way("png", tr("Hosted PNG"), tr("Let Binder retrieve custom artwork from a pasted sticker for 30 days."), true)}
-            {way("gif", tr("Hosted GIF"), tr("The same hosted playback with a loop in chat."), true)}
             {way("sticker", tr("Legacy sticker"), tr("Carries identity and specs only. Use Share PNG or Share GIF above for playback."))}
           </section>
           <div className="flow-actions">
@@ -137,15 +122,8 @@ function Share({ store, id, close }: { store: EditorStore; id: string; close(): 
             <p>{tr("Includes layers and source pictures. Send this only to someone you want to edit a copy.")}</p></div>
             <Button size="compact" variant="outline" disabled={busy} onClick={() => { requestEditable(); close(); navigate("import"); }}>{tr("Save project")}</Button>
           </div>
-          <div className="flow-setting"><div><h3>{tr("Submit for review")}</h3>
-            <p>{free ? tr("Review uses the classic layout. Share a picture to keep the free canvas. Friends need a sticker-aware Ryoku version.") : tr("A person looks at it first. Once approved it shows on your card in friends' binders.")}</p></div>
-            <Button size="compact" variant="outline" disabled={busy} onClick={() => {
-              setHandingOff(true); setError("");
-              void savedDesign(store, id).then(() => { close(); navigate(`submit/${id}`); }, error => { setError(error.message); setHandingOff(false); });
-            }}>{tr("Get it ready")}</Button>
-          </div>
         </section>
       </>}
-    </>}
+    </>
   </FlowDialog>;
 }

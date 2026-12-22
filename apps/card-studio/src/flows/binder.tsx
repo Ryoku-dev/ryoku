@@ -10,7 +10,7 @@ import { tr } from "../shared/i18n.ts";
 import { ask } from "../shell/dialogs.tsx";
 import { useLook } from "../shell/look.ts";
 import { Button } from "../ui/button.tsx";
-import { Certificate, Compare, checkLine, holderLine, rarity, verification, verifiedBadge } from "./binder-details.tsx";
+import { Certificate, Compare, rarity, verification, verifiedBadge } from "./binder-details.tsx";
 import { BinderMedia, verifiedMedia } from "./binder-media.tsx";
 import { FlowDialog, show } from "./host.tsx";
 
@@ -23,8 +23,8 @@ function Binder({ close, action }: { close(): void; action?: Action }) {
   const [busy, setBusy] = useState(true);
   const [error, setError] = useState("");
   const [message, setMessage] = useState("");
-  const list = async (refresh = false) => {
-    const next = await api.cardList(refresh);
+  const list = async () => {
+    const next = await api.cardList();
     next.cards.sort((a, b) => rarity(b).points - rarity(a).points || Date.parse(b.added) - Date.parse(a.added));
     setView(next);
     return next;
@@ -36,8 +36,7 @@ function Binder({ close, action }: { close(): void; action?: Action }) {
     const next = (await list()).cards.find(card => card.id === added.id);
     if (!next) throw new Error(tr("The card was added, but could not be displayed. Close the binder and open it again."));
     setId(added.id);
-    setMessage(next.linkUnavailable ? tr("Saved the still picture. Try pasting again when online. After 30 days, ask for a new link or the .ryokucard file.")
-      : !next.scene && next.sceneSticker ? tr("Added as a still picture. Ask for a new PNG or GIF from Share, or open the original .ryokucard file to play.") : tr("Added to your binder"));
+    setMessage(!next.scene && next.sceneSticker ? tr("Added as a still picture. Ask for a new PNG or GIF from Share, or open the original .ryokucard file to play.") : tr("Added to your binder"));
   };
   const fail = (error: unknown) => setError((error as Error).message);
   useEffect(() => { void (action ? add(action) : list()).catch(fail).finally(() => setBusy(false)); }, []);
@@ -77,18 +76,11 @@ function Binder({ close, action }: { close(): void; action?: Action }) {
       {selected && <Button variant="ghost-muted" size="compact" disabled={busy} onClick={() => { setId(null); setMessage(""); }}>{tr("Back")}</Button>}
       <Button size="compact" disabled={busy} onClick={() => void act(() => add("paste"))}>{tr("Paste a card")}</Button>
       <Button variant="outline" size="compact" disabled={busy} onClick={() => void act(() => add("file"))}>{tr("Open a card")}</Button>
-      <Button variant="ghost-muted" size="compact" disabled={busy} onClick={() => void act(async () => {
-        const next = await list(true);
-        setMessage(next.checked > (view?.checked ?? 0) || next.next <= next.checked ? tr("Binder refreshed")
-          : tr("Cards update again after %1", new Date(next.next * 1000).toLocaleString()));
-      })}>{tr("Refresh")}</Button>
     </div>
     {error && <p role="alert">{error}</p>}
     {message && <p role="status">{message}</p>}
     {!view && busy && <p role="status">{tr("Reading your binder…")}</p>}
     {view && !selected && <>
-      {checkLine(view) && <p>{checkLine(view)}</p>}
-      {holderLine(view) && <p>{holderLine(view)}</p>}
       {view.cards.length === 0 ? <div className="flow-empty"><StackIcon aria-hidden="true" /><h3>{tr("A place for your friends' cards")}</h3>
         <p>{tr("Paste or open a friend’s original PNG or GIF to play it here. Older .ryokucard files still work.")}</p></div>
         : <div className="flow-projects">{view.cards.map(entry => {
@@ -151,11 +143,10 @@ function Detail({ entry, busy, choosePrint, index, remove, usePicture }: {
       {print && entry.sceneCreator && <p>{tr("Original by %1", entry.sceneCreator)}</p>}
       <p>{tr("Traded card · added %1", entry.added.slice(0, 10))}</p>
       <p>{verification(entry, print)}</p>
-      {entry.designError && <p role="alert">{entry.designError}</p>}
       <div className="flow-actions">
         {badge && <Button size="compact" variant="outline" aria-expanded={certificate} onClick={() => setCertificate(!certificate)}>{tr("View certificate")}</Button>}
-        {entry.printRev && entry.signed && <Button size="compact" variant="outline" onClick={() => { setPrint(!print); setBack(false); setVideoOpen(false); setCertificate(false); }}>
-          {print ? entry.publication ? tr("Show reviewed card") : tr("Show classic card") : entry.scene ? tr("Play shared card")
+        {entry.printRev && <Button size="compact" variant="outline" onClick={() => { setPrint(!print); setBack(false); setVideoOpen(false); setCertificate(false); }}>
+          {print ? tr("Show classic card") : entry.scene ? tr("Play shared card")
             : total > 1 ? tr("Show shared prints (%1)", total) : tr("Show shared picture")}</Button>}
       </div>
       {certificate && badge && <Certificate badge={badge} close={() => setCertificate(false)} />}

@@ -2,7 +2,7 @@
 
 // The places of ryoku/shell/ipc/control.go studioSection; anything else becomes design there too.
 export const SECTIONS = ["create", "current", "assistant", "import", "design", "resources", "picture", "adjust",
-  "words", "layout", "badge", "submit", "share"] as const;
+  "words", "layout", "badge", "share"] as const;
 const PROJECT = /^[0-9a-f]{12}$/;
 
 // section "" keeps the one the window shows (a cold start shows create)

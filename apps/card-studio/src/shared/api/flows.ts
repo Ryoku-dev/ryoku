@@ -41,15 +41,15 @@ export const video = (action: "get" | "inspect" | "set" | "remove" | "cancel", i
 // a verified print's own clip or video, decoded into Go's cache when it is first played
 export const cardMedia = (kind: "music" | "video", id: string, rev: string) => call<string>("studio:flows:card-media", { kind, id, rev });
 
-export const share = (id: string, base: string, kind: ShareKind, way: "copy" | "save", linked = false) =>
-  call<Shared>("studio:flows:share", { id, base, kind, way, linked });
+export const share = (id: string, base: string, kind: ShareKind, way: "copy" | "save") =>
+  call<Shared>("studio:flows:share", { id, base, kind, way });
 
 export const importProject = (file: string) => call<{ id: string }>("studio:flows:import-project", { file });
 export const exportFolder = (title: string) => call<string | null>("studio:flows:export-folder", { title });
 export const exportProject = (id: string, name: string, folder: string) => call<{ path: string }>("studio:flows:export-project", { id, name, folder });
 export const addCard = (file: string | null) => call<Received>("studio:flows:card-add", file ? { file } : { clipboard: true });
 export const removeCard = (id: string) => call<void>("studio:flows:card-remove", { id });
-export const cardList = (refresh = false) => call<Binder>("studio:flows:card-list", { refresh });
+export const cardList = () => call<Binder>("studio:flows:card-list");
 export const edition = (id: string, rev: string, discard?: string) => call<Received>("studio:flows:card-edition", { id, rev, discard });
 export const compareFacts = () => call<CardFacts>("studio:flows:compare-facts");
 export const usePicture = (id: string) => call<void>("studio:flows:card-picture", { id });

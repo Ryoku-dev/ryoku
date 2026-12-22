@@ -16,8 +16,6 @@ export const setProfile = (pairs: [string, unknown][]) => call<unknown>("studio:
 export const unsetProfile = (path: string) => call<unknown>("studio:profile:unset", { path });
 /** Back to stock: the whole profile, the picture files left alone. */
 export const resetProfile = () => call<unknown>("studio:profile:reset");
-/** Ask for the debounced publish of the card record (also after a publication select or clear). */
-export const publishCard = () => call<null>("studio:profile:publish");
 
 export const setPicture = (path: string) => call<SavedPicture>("studio:profile:picture", { path });
 export const setCutout = (path: string) => call<SavedCutout>("studio:profile:cutout", { path });

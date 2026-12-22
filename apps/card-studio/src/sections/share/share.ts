@@ -16,9 +16,6 @@ export function refusal(job: ShareJob, error: unknown, pictures: string): string
     if (error.kind === "input") return error.message;
   }
   const text = (error instanceof Error ? error.message : String(error ?? "")).trim();
-  if (/scene upload requires/i.test(text)) return tr("An active team badge or Ember subscription is required to host a playable card.");
-  if (/scene limit/i.test(text)) return tr("You have reached the limit of 12 hosted scenes. You can still share a PNG or GIF.");
-  if (/scene upload/i.test(text)) return tr("The scene could not be uploaded. Check your connection and try again.");
   if (/no space left/i.test(text)) return tr("The disk is full, so the card could not be saved. Free some space, then press Retry.");
   if (job === "copy" && /wl-copy/i.test(text)) return tr("The card could not be put on the clipboard. Save it instead, or press Retry.");
   if (/too large to send in a chat/i.test(text)) return tr("The GIF is too large to send. Try Share PNG or shorten your music clip.");
