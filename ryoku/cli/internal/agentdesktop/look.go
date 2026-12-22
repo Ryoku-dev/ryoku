@@ -102,6 +102,9 @@ func lookAtDesktop(ctx context.Context, client *wm.Client, windowID string, pict
 		}
 		out.Note = snap.Note
 	}
+	if secureOpen() {
+		out.Typing = typingSecret
+	}
 	if picture || target != nil && len(out.Controls) == 0 {
 		if err := shoot(ctx, shot); err != nil {
 			return deskLook{}, err

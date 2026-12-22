@@ -138,6 +138,7 @@ func (p *prompter) PerformPrompt(callback dbus.ObjectPath, ptype string, propert
 	p.nextID++
 	sess.id = p.nextID
 	p.active = sess
+	secureSurface("keyring", true)
 	id, props := sess.id, copyProps(sess.props)
 	p.mu.Unlock()
 
@@ -153,6 +154,7 @@ func (p *prompter) StopPrompting(callback dbus.ObjectPath) *dbus.Error {
 	delete(p.prompts, callback)
 	if p.active == sess {
 		p.active = nil
+		secureSurface("keyring", false)
 	}
 	p.mu.Unlock()
 
@@ -193,6 +195,14 @@ func (p *prompter) respond(id int, action string, choice bool, secret string) st
 		props["choice-chosen"] = dbus.MakeVariant(choice)
 	}
 	p.callReady(sess, reply, props, exchange)
+	// the client asks again or stops; one that died does neither
+	time.AfterFunc(5*time.Second, func() {
+		p.mu.Lock()
+		defer p.mu.Unlock()
+		if p.active == sess && sess.id == id {
+			secureSurface("keyring", false)
+		}
+	})
 	return "ok"
 }
 

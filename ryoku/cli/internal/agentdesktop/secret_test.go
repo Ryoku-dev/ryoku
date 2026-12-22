@@ -89,6 +89,7 @@ func TestATerminalTellsWhenSomethingWaitsForAPassword(t *testing.T) {
 		{"a password prompt, whatever it says", typingSecret, unix.ECHO, []string{"cat"}},
 		{"a program that reads keys out of sight", typingUnknown, unix.ECHO | unix.ICANON, []string{"cat"}},
 		{"a shell at its prompt", typingOpen, 0, []string{"bash", "--norc"}},
+		{"a shell with its own start file", typingOpen, 0, []string{"bash", "--rcfile", "/dev/null"}},
 		{"a script that hides keys one by one", typingUnknown, unix.ECHO | unix.ICANON, []string{"bash", "-c", "read -r x; true"}},
 	}
 	for _, c := range cases {
@@ -161,10 +162,10 @@ func TestPointingShowsAPlaceAndTouchesNothing(t *testing.T) {
 	}
 }
 
-func TestChordsThatPutText(t *testing.T) {
-	for chord, want := range map[string]bool{"a": true, "shift+A": true, "ctrl+v": true, "ctrl+shift+v": true, "shift+insert": true, "space": true,
-		"ctrl+c": false, "enter": false, "escape": false, "alt+f": false, "ctrl+a": false} {
-		if putsText(chord) != want {
+func TestOnlyLeavingAPromptIsAllowed(t *testing.T) {
+	for chord, want := range map[string]bool{"a": false, "ctrl+v": false, "shift+insert": false, "enter": false, "ctrl+shift+c": false, "nonsense+x": false,
+		"ctrl+c": true, "escape": true} {
+		if leavesPrompt(chord) != want {
 			t.Errorf("%s: %v", chord, !want)
 		}
 	}

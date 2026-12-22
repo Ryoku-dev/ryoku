@@ -158,6 +158,8 @@ Item {
             selectionColor: K.Style.bone
             selectedTextColor: K.Style.inkOnBone
             echoMode: TextInput.Password
+            onActiveFocusChanged: Bus.call("agent.secure", { on: activeFocus })
+            Component.onDestruction: if (activeFocus) Bus.call("agent.secure", { on: false })
             passwordCharacter: "•"
             font.family: K.Style.font
             font.pixelSize: K.Style.body

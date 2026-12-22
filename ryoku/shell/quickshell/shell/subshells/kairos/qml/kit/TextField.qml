@@ -1,4 +1,5 @@
 import QtQuick
+import Ryoku.Bus
 
 Item {
     id: box
@@ -39,6 +40,8 @@ Item {
         font.family: Md.font
         font.pixelSize: 15
         echoMode: box.password ? TextInput.Password : TextInput.Normal
+        onActiveFocusChanged: if (box.password) Bus.call("agent.secure", { on: activeFocus })
+        Component.onDestruction: if (box.password && activeFocus) Bus.call("agent.secure", { on: false })
         selectionColor: Md.accent
         selectedTextColor: Md.inkOnAccent
         selectByMouse: true

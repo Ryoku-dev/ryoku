@@ -26,10 +26,12 @@ const (
 	typingUnknown = "unknown" // ssh, tmux and the like: what waits is out of sight
 )
 
-// These read keys raw and draw them, so no echo says nothing about them.
+// These read keys raw and draw them, so no echo says nothing about them. File
+// and process managers stay out: one letter deletes or kills there.
 var (
-	rawShells = []string{"bash", "zsh", "fish", "sh", "dash", "ksh", "nu", "elvish"}
-	rawTools  = []string{"vim", "vi", "nvim", "nano", "micro", "hx", "helix", "emacs", "less", "man", "yazi", "ranger", "lf", "nnn", "btop", "htop", "top"}
+	rawShells = []string{"bash", "zsh", "fish", "sh", "dash", "ksh", "nu", "elvish", "python", "python3", "ipython", "node"}
+	rawTools  = []string{"vim", "vi", "nvim", "nano", "micro", "hx", "helix", "emacs", "less", "man", "sqlite3"}
+	takesFile = []string{"--rcfile", "--init-file", "--init-command", "-C"}
 )
 
 type process struct {
@@ -190,7 +192,15 @@ func atPrompt(p process) bool {
 	if slices.Contains(args, "-c") {
 		return false
 	}
-	return slices.Contains(args, "-i") || !slices.ContainsFunc(args, func(arg string) bool { return !strings.HasPrefix(arg, "-") })
+	if slices.Contains(args, "-i") {
+		return true
+	}
+	for i, arg := range args {
+		if !strings.HasPrefix(arg, "-") && (i == 0 || !slices.Contains(takesFile, args[i-1])) {
+			return false
+		}
+	}
+	return true
 }
 
 // refuseSecret is asked right before keys go out: a prompt can appear after
@@ -217,12 +227,9 @@ var frontPid = func(ctx context.Context) (int, error) {
 	return 0, nil
 }
 
-// putsText says a chord types or pastes something.
-func putsText(combo string) bool {
+// leavesPrompt says a chord only gives up on a prompt: the rest types, pastes
+// or answers it.
+func leavesPrompt(combo string) bool {
 	mods, key, err := parseCombo(combo)
-	if err != nil {
-		return false
-	}
-	paste := slices.Contains(mods, "ctrl") && strings.EqualFold(key, "v") || slices.Contains(mods, "shift") && key == "Insert"
-	return paste || !slices.Contains(mods, "ctrl") && !slices.Contains(mods, "alt") && (len([]rune(key)) == 1 || slices.Contains([]string{"space", "plus", "minus", "comma", "period", "slash"}, key))
+	return err == nil && (len(mods) == 0 && key == "Escape" || slices.Equal(mods, []string{"ctrl"}) && key == "c")
 }

@@ -392,7 +392,7 @@ func mcpTools() []mcpTool {
 					return nil, err
 				}
 				showAtCursor("key", str(args, "keys"))
-				if putsText(str(args, "keys")) {
+				if !leavesPrompt(str(args, "keys")) {
 					if err := refuseSecret(ctx); err != nil {
 						return nil, err
 					}

@@ -1,6 +1,7 @@
 pragma ComponentBehavior: Bound
 
 import QtQuick
+import Ryoku.Bus
 import "../.." as Pill
 import shell.services
 import "../../../../components"
@@ -452,6 +453,8 @@ Item {
                             font.family: Theme.fontPrimary
                             font.pixelSize: Theme.fontSm
                             echoMode: TextInput.Password
+                            onActiveFocusChanged: Bus.call("agent.secure", { on: activeFocus })
+                            Component.onDestruction: if (activeFocus) Bus.call("agent.secure", { on: false })
                             clip: true
                             onAccepted: root.submitHidden(hiddenSsid.text, hiddenPw.text)
                             Text {
@@ -597,6 +600,8 @@ Item {
                         font.family: Theme.fontPrimary
                         font.pixelSize: Theme.fontSm
                         echoMode: apRow.showPassword ? TextInput.Normal : TextInput.Password
+                        onActiveFocusChanged: Bus.call("agent.secure", { on: activeFocus })
+                        Component.onDestruction: if (activeFocus) Bus.call("agent.secure", { on: false })
                         clip: true
                         onAccepted: apRow.doConnect()
                         Text {

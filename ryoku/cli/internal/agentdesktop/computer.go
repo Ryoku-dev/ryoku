@@ -237,6 +237,9 @@ func inputBlocked() error {
 			return errStopped
 		}
 	}
+	if secureOpen() {
+		return errSecure
+	}
 	if ownerBusy() {
 		return errOwnerBusy
 	}
@@ -823,7 +826,7 @@ func zoomScreen(ctx context.Context, argv []string) (string, error) {
 
 func runKey(ctx context.Context, argv []string) (string, error) {
 	showAtCursor("key", argv[0])
-	if putsText(argv[0]) {
+	if !leavesPrompt(argv[0]) {
 		if err := refuseSecret(ctx); err != nil {
 			return "", err
 		}

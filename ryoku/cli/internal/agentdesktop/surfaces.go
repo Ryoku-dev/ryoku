@@ -1,0 +1,64 @@
+package agentdesktop
+
+import (
+	"bytes"
+	"errors"
+	"os"
+	"path/filepath"
+	"strconv"
+	"strings"
+	"syscall"
+	"time"
+)
+
+var errSecure = errors.New("a password prompt or the lock screen is open, so nothing can be typed or clicked. The owner has to answer it themselves. Ask them to, then continue")
+
+// secureOpen reports whether one of Ryoku's own password surfaces is up. The
+// shell writes a file for each (shell/ipc/secure.go) and the lock screen has
+// its proof files; the focused window says nothing, a layer takes the keys.
+func secureOpen() bool {
+	runtime := os.Getenv("XDG_RUNTIME_DIR")
+	if runtime == "" {
+		return false
+	}
+	marks, _ := filepath.Glob(filepath.Join(runtime, "ryoku-agent", "secure-*"))
+	for _, mark := range marks {
+		body, err := os.ReadFile(mark)
+		if os.IsNotExist(err) {
+			continue
+		}
+		pid, bad := strconv.Atoi(strings.TrimSpace(string(body)))
+		// one left by a shell that died counts for nothing; one that cannot
+		// be read, or is still being written, counts
+		if err != nil || bad != nil || pid <= 0 || syscall.Kill(pid, 0) != syscall.ESRCH {
+			return true
+		}
+	}
+	locks, _ := filepath.Glob(filepath.Join(runtime, "qylock.*.expected"))
+	for _, lock := range locks {
+		info, err := os.Stat(lock)
+		if err != nil {
+			continue
+		}
+		body, err := os.ReadFile(lock)
+		if err != nil || time.Since(info.ModTime()) < 10*time.Second || lockerAlive(strings.TrimSpace(string(body))) {
+			return true
+		}
+	}
+	return false
+}
+
+// lockerAlive looks for the lock screen started with this token.
+func lockerAlive(token string) bool {
+	if token == "" {
+		return false
+	}
+	want := []byte("QYLOCK_PROOF_TOKEN=" + token + "\x00")
+	envs, _ := filepath.Glob("/proc/[0-9]*/environ")
+	for _, env := range envs {
+		if body, err := os.ReadFile(env); err == nil && bytes.Contains(body, want) {
+			return true
+		}
+	}
+	return false
+}

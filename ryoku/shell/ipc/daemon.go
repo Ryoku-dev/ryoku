@@ -502,6 +502,7 @@ func (d *daemon) bootstrap() {
 	d.startKdeConnect()
 	d.startBluez()
 	d.startProcesses()
+	d.startSecure()
 	d.prompter = startKeyringPrompter()
 	if d.prompter != nil {
 		d.prompter.mon = d.activeMonitor

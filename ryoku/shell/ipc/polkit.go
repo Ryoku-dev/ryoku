@@ -274,6 +274,7 @@ func (a *polkitAgent) BeginAuthentication(actionID, message, iconName string, de
 	a.mu.Lock()
 	a.current = p
 	a.state = polkitFrame{Active: true, Message: message}
+	secureSurface("polkit", true)
 	a.mu.Unlock()
 	a.publish()
 
@@ -282,6 +283,7 @@ func (a *polkitAgent) BeginAuthentication(actionID, message, iconName string, de
 		if a.current == p {
 			a.current = nil
 			a.state = polkitFrame{}
+			secureSurface("polkit", false)
 		}
 		a.mu.Unlock()
 		a.publish()
