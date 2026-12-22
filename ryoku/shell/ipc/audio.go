@@ -11,6 +11,7 @@ import (
 	"strconv"
 	"strings"
 	"sync"
+	"syscall"
 	"time"
 )
 
@@ -60,9 +61,13 @@ var runPactl = func(args ...string) (string, error) {
 
 // startAudioSubscribe spawns the long-lived event stream. Tests replace it
 // with a canned line source. The reader drains the pipe to EOF before
-// waiting, so Wait never closes the descriptor under an in-flight read.
+// waiting, so Wait never closes the descriptor under an in-flight read. The
+// watcher is scoped out of ryoku-shell.service so a shell restart does not take
+// the event stream (or its memory) with it; Kill sends SIGTERM, which
+// systemd-run forwards to pactl inside the scope.
 var startAudioSubscribe = func() (audioSubscribe, error) {
-	cmd := exec.Command("pactl", "subscribe")
+	name, args := userScopeCommand("pactl", "subscribe")
+	cmd := exec.Command(name, args...)
 	cmd.Env = append(cmd.Environ(), "LC_ALL=C")
 	stdout, err := cmd.StdoutPipe()
 	if err != nil {
@@ -96,7 +101,10 @@ func (p *pactlSubscribe) Wait() error { return <-p.done }
 
 func (p *pactlSubscribe) Kill() {
 	if p.cmd.Process != nil {
-		_ = p.cmd.Process.Kill()
+		// SIGTERM, not SIGKILL: with a scope the process is systemd-run, which
+		// forwards the signal to pactl inside it. A SIGKILL would leave the
+		// scoped child running with nobody reading its pipe.
+		_ = p.cmd.Process.Signal(syscall.SIGTERM)
 	}
 }
 
