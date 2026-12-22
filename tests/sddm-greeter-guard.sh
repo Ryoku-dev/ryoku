@@ -41,7 +41,7 @@ STUB
 chmod +x "$bin/ryoku-host" "$bin/logger"
 
 # the fake process table: one directory per pid with the kernel's comm file.
-reset_proc() { rm -rf "$tmp/proc"; mkdir -p "$tmp/proc"; }
+reset_proc() { rm -rf "${tmp:?}/proc"; mkdir -p "$tmp/proc"; }
 add_proc() { mkdir -p "$tmp/proc/$1"; printf '%s\n' "$2" >"$tmp/proc/$1/comm"; }
 
 once() {
@@ -116,7 +116,7 @@ rm -rf "$tmp/proc/745"
 [ "$(restarts)" = 3 ] || fail "the cap did not hold: $(restarts) restarts"
 [ "$(grep -c 'after 3 restarts this boot; leaving it' "$tmp/logger")" = 1 ] ||
   fail "giving up was not reported exactly once: $(cat "$tmp/logger")"
-grep -q 'sddm-helper-start-wayland/sddm.log' "$tmp/logger" || fail "the give-up report does not say where to look"
+grep -q 'journalctl -b -t ryoku-greeter' "$tmp/logger" || fail "the give-up report does not say where to look"
 
 # --- session signals trigger an immediate re-check, and the monitor is reaped
 # with the guard.

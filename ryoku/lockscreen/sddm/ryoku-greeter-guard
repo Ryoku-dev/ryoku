@@ -84,7 +84,7 @@ check_once() {
   if [ "$count" -ge "$limit" ]; then
     if [ ! -f "$state/gave-up" ]; then
       : >"$state/gave-up"
-      log err "SDDM still shows no login screen after $limit restarts this boot; leaving it. Read the ryoku-greeter lines in the system log and /var/lib/sddm/.local/share/sddm-helper-start-wayland/sddm.log for why the greeter dies, or log in on a text console and run ryoku doctor."
+      log err "SDDM still shows no login screen after $limit restarts this boot; leaving it. Read the ryoku-greeter lines in the system log (journalctl -b -t ryoku-greeter) for why the greeter dies, or log in on a text console and run ryoku doctor."
     fi
     return 0
   fi

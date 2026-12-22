@@ -22,10 +22,11 @@ fail() { printf 'sddm-greeter-supervise: %s\n' "$*" >&2; exit 1; }
 cat >"$bin/weston" <<'STUB'
 #!/usr/bin/env bash
 printf '%s\n' "$*" | sed 's/--config=[^ ]*/--config=<generated>/' >>"$RYOKU_TEST_WESTON_ARGS"
+printf '%s\n' "${__EGL_VENDOR_LIBRARY_FILENAMES:-}" >>"$RYOKU_TEST_WESTON_ARGS.egl"
 step=$(head -n 1 "$RYOKU_TEST_WESTON_SCRIPT")
 sed -i '1d' "$RYOKU_TEST_WESTON_SCRIPT"
 case "$step" in
-  fail*) read -r _ status message <<<"$step"; echo "$message" >&2; exit "$status" ;;
+  fail*) read -r _ status message <<<"$step"; printf '%b\n' "$message" >&2; exit "$status" ;;
   stay)
     trap 'exit 0' TERM
     while :; do sleep 0.2; done ;;
@@ -60,6 +61,7 @@ add_card() {
 # becomes the wrapper (exec), so run it in the background or in a subshell.
 run_wrapper() {
   : >"$tmp/run/args"
+  : >"$tmp/run/args.egl"
   : >"$tmp/run/logger"
   RYOKU_GREETER_DRM_ROOT="$tmp/drm" \
     RYOKU_GREETER_CONF="$tmp/none.conf" \
@@ -68,6 +70,7 @@ run_wrapper() {
     RYOKU_TEST_WESTON_ARGS="$tmp/run/args" \
     RYOKU_TEST_WESTON_SCRIPT="$tmp/run/script" \
     RYOKU_TEST_LOGGER_LOG="$tmp/run/logger" \
+    RYOKU_GREETER_MESA_EGL="$tmp/mesa.json" \
     RYOKU_GREETER_SETTLE=0 \
     RYOKU_GREETER_DEADLINE=0 \
     TMPDIR="$tmp/run" \
@@ -125,5 +128,24 @@ printf 'fail 3 a\nfail 3 b\nfail 3 c\nfail 3 d\n' >"$tmp/run/script"
 (run_wrapper env RYOKU_GREETER_RETRY_LIMIT=2) && status=0 || status=$?
 [ "$status" -eq 3 ] || fail "the wrapper did not exit with weston's status after the retry limit (got $status)"
 [ "$(wc -l <"$tmp/run/args")" -eq 2 ] || fail "the retry limit was not honoured: $(wc -l <"$tmp/run/args") starts"
+
+# --- weston 16.0.93 renders on a GPU other than the one it drives and brings no
+# output up (#1199, #1220). The next start uses the software renderer, which
+# needs no GPU; a death there goes back to GL, so neither is a dead end.
+printf 'fail 1 Failed to init output gl state\\nError: Could not enable any output\\nevent0: device removed\\nevent1: device removed\\nevent2: device removed\\nevent3: device removed\nfail 1 b\nfail 1 c\n' >"$tmp/run/script"
+: >"$tmp/mesa.json"
+(run_wrapper env RYOKU_GREETER_RETRY_LIMIT=3) || true
+renderers=$(sed 's/.*--renderer=pixman.*/pixman/; t; s/.*/gl/' "$tmp/run/args" | tr '\n' ' ')
+[ "$renderers" = 'gl pixman gl ' ] || fail "expected a software start after a GL death, got: $renderers"
+grep -q 'attempt 1.*Could not enable any output' "$tmp/run/logger" ||
+  fail "the report hides weston's error behind input noise: $(sed -n 1p "$tmp/run/logger")"
+[ "$(sort -u "$tmp/run/args.egl")" = "$tmp/mesa.json" ] ||
+  fail "a Mesa card's weston may still load another vendor's EGL: $(cat "$tmp/run/args.egl")"
+
+# --- an NVIDIA card keeps every EGL vendor.
+printf '0x10de\n' >"$tmp/drm/card0/device/vendor"
+printf 'fail 1 a\n' >"$tmp/run/script"
+(run_wrapper env RYOKU_GREETER_RETRY_LIMIT=1) || true
+[ -z "$(cat "$tmp/run/args.egl")" ] || fail "an NVIDIA card was given Mesa's EGL only"
 
 printf 'sddm-greeter-supervise: PASS\n'

@@ -1,6 +1,12 @@
 # Changelog: lockscreen/
 
 ## Unreleased
+- **The login screen comes up on computers with two graphics cards (#1199,
+  #1212, #1217, #1220, #1225).** weston 16.0.93 can draw on the card that has no
+  display, then quits, and every retry failed the same way. The login screen now
+  uses Mesa on Intel and AMD cards, and when drawing on the graphics card fails
+  the next start draws in software. The system log shows weston's error instead
+  of a list of input devices.
 - **Apps installed with Nix show in the launcher, with their icons.** Nothing
   put a Nix profile's share folder in `XDG_DATA_DIRS`, so no reader of it could
   find them. `ryoku-wayland-session` adds the profiles a machine has, after the

@@ -127,13 +127,19 @@ pick_weston_args() {
   fi
   selected_card="$(select_drm_card)"
   weston_args=()
+  weston_env=()
   if [ -n "$selected_card" ]; then
     selected_path="$drm_root/$selected_card"
+    vendor="$(cat "$selected_path/device/vendor" 2>/dev/null)"
     weston_args+=("--drm-device=$selected_card")
-    if ! card_has_render "$selected_path"; then
+    # weston 16.0.93 takes the first EGL vendor that answers, and NVIDIA's cannot
+    # show a frame on another maker's card. Offer it Mesa alone there.
+    if [ "$vendor" != "0x10de" ] && [ -r "$mesa_egl" ]; then
+      weston_env+=("__EGL_VENDOR_LIBRARY_FILENAMES=$mesa_egl")
+    fi
+    if [ "$software" = 1 ] || ! card_has_render "$selected_path"; then
       weston_args+=("--renderer=pixman")
-    elif card_has_connected "$selected_card" 1 &&
-      [ "$(cat "$selected_path/device/vendor" 2>/dev/null)" = "0x10de" ]; then
+    elif card_has_connected "$selected_card" 1 && [ "$vendor" = "0x10de" ]; then
       # NVIDIA's cursor plane accepts the login pointer but does not display it.
       weston_args+=("--renderer=pixman")
     fi
@@ -141,9 +147,12 @@ pick_weston_args() {
     echo "ryoku-greeter: no connected DRM card found; using weston's default" >&2
   fi
 }
+mesa_egl="${RYOKU_GREETER_MESA_EGL:-/usr/share/glvnd/egl_vendor.d/50_mesa.json}"
 selected_card=""
 selected_path=""
 weston_args=()
+weston_env=()
+software=0
 
 # weston reads no X11 keyboard config, so without one the greeter comes up on
 # weston's built-in us map and a non-us password fails at the login field. Read
@@ -318,7 +327,7 @@ start_weston() {
   local errlog status
   errlog="$(mktemp --tmpdir ryoku-greeter.XXXXXX.log 2>/dev/null)" || errlog=/dev/null
   # stderr stays live for SDDM's own log and is kept for the failure report.
-  weston "$@" 2> >(tee -a "$errlog" >&2) &
+  env "${weston_env[@]}" weston "$@" 2> >(tee -a "$errlog" >&2) &
   child=$!
   wait "$child"
   status=$?
@@ -328,7 +337,9 @@ start_weston() {
   done
   child=""
   sleep 0.1
-  last_err="$(tail -n 4 "$errlog" 2>/dev/null)"
+  # weston ends with a line per input device it lets go of; show its errors.
+  last_err="$(grep -iE 'fail|error|fatal|cannot' "$errlog" 2>/dev/null | tail -n 4)"
+  [ -n "$last_err" ] || last_err="$(tail -n 4 "$errlog" 2>/dev/null)"
   [ "$errlog" = /dev/null ] || rm -f "$errlog"
   return "$status"
 }
@@ -513,6 +524,14 @@ while :; do
   [ "$stopping" = 1 ] && exit "$status"
   report_death "$attempt" "$status"
   [ "$attempt" -ge "$retry_limit" ] && exit "$status"
+  # With two GPUs weston 16.0.93 can render on the one without the display, and
+  # then no output comes up, however often it is started. The software renderer
+  # needs no GPU, so it follows a GL death; a death there goes back to GL.
+  if [ -n "$selected_card" ] && [[ " ${weston_args[*]} " != *" --renderer=pixman "* ]]; then
+    software=1
+  else
+    software=0
+  fi
   pause "$delay"
   [ "$stopping" = 1 ] && exit 0
   delay=$(( delay * 2 ))
