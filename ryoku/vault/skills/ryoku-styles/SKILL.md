@@ -78,7 +78,7 @@ A surface has to work in all four, so name the style you start in and check the 
 - Draw one state layer, the strongest. Cut it by geometry, not by a mask.
 - State changes at once. Motion only follows it, can be interrupted, and then stops.
 - Nothing asks for frames at rest.
-- A value under the pointer is never animated.
+- Keep direct manipulation under the pointer in every surface, including docked and full-page views. Preserve the grab offset of a dragged row; shift neighboring rows to open a visible gap at the actual drop position, including across section boundaries. Let the list scroll near its edges while the grab stays active. Anchor a volume pill just above the cursor in both axes, not to the bar or slider edge. Show the displayed percentage without changing it on hover, and hide the pill on leave unless the drag is active.
 - Opacity and colour never overshoot. A corner is clamped between 0 and half the height.
 
 ## Rules by stack
@@ -93,7 +93,7 @@ thread and draw in `updatePaintNode`. Colours enter and leave a shader premultip
 
 **Go with Gio.** Use `kit` with `theme.NewFor(palette.ReadDesktop())`. Handle input before
 layout. Gio blends in linear light, so mix state layers in sRGB. Keep op lists and images
-between frames. Request a frame only while something moves.
+between frames. Request a frame only while something moves. For sortable clickable rows, put a `pointer.PassOp` hit region over the draggable body (not trailing action buttons), and issue `pointer.GrabCmd` only after a movement threshold so a tap still clicks and touch scrolling still works. Keep the grabbed handler's coordinate origin fixed in the viewport even as rows and section headings shift or scroll; moving the input with the preview changes the coordinate basis of later events. Lay out the landing gap separately from the floating row. Use a paint-only `op.Defer` preview translated by the pointer delta, not a second interactive row; this keeps it visible outside scroller clips without adding competing hit targets.
 
 **Web.** Use native inputs, `data-` attributes for state, and one `--moves` list for
 transitions. Test in WebKitGTK as well as Chromium: a range input draws no `::before` there.
