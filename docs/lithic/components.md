@@ -96,7 +96,7 @@ glyph in `fg2` (`fg` under the pointer), no plane at rest, a cut-8
 glyph turns 90° under the pointer over 240 ms. It is the window's close
 button, the drawer's `menu` button, the sidebar's "close every folder" (at
 30 × 30) and the info button beside a row (`Hub.qml:984-1001`;
-`HubSidebar.qml:55-66`; `components/about/CardOnlineSwitch.qml:32-38`).
+`HubSidebar.qml:55-66`).
 
 Hub: `components/IconButton.qml`
 
@@ -573,8 +573,7 @@ The Hub's choosers and time zone search use these same menus
 
 **An info button** is an `info` IconButton beside a row's control that opens
 a popover of explanation: `stone4`, a `vein` hairline, cut 8, 360 wide (the
-menu's widest), its words in `detail` `fg` with 21 around them. The live-card
-switch carries one (`components/about/CardOnlineSwitch.qml:32-82`).
+menu's widest), its words in `detail` `fg` with 21 around them.
 
 **No tooltips.** The Hub draws none. Its hover explanation is the sidebar's
 [peek](layout.md#the-sidebar-tree).

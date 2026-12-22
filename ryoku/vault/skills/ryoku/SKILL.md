@@ -76,7 +76,7 @@ Topic guides sit beside this file. Read the matching one first:
   have yet. Check the store, then the machine, then the built-ins; build a
   plugin only when all three come up empty.
 - [`card.md`](card.md): designing the system card with `ryoku-hub studio`, what a
-  friend sees of it, and what a submission must pass.
+  friend sees of it, and what a design pack must pass.
 - [`troubleshoot.md`](troubleshoot.md): the break/fix playbook. Read `logs.md`,
   gather evidence from the exact command it names, diagnose, fix through the
   owning command, verify, and know the rollback paths.

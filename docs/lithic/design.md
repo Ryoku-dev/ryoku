@@ -201,7 +201,7 @@ reviews.
 | **icon button** | The Hub's 34 x 34 cut-8 glyph button (close, menu, info). | `components/IconButton.qml` |
 | **placard** | The notice every change raises: an accent plane with the message and an Undo plaque, draining over 5 s. | `Lithic/Placard.qml`, `Hub.qml:1104-1158` |
 | **confirm** | The Hub's protected question: a dialog with Cancel and the verb, optionally a typed name or a countdown. | `Hub.qml:381-399`, `Lithic/Confirm.qml` |
-| **info button** | An icon button that opens a popover with an explanation. | `components/about/CardOnlineSwitch.qml:25-82` |
+| **info button** | An icon button that opens a popover with an explanation. | `components/IconButton.qml`, `Lithic/Popover.qml` |
 | **claim and proof** | A state word and the fact under it: "Up to date" over "Ryoku %1, %2". | `Lithic/Claim.qml`, `Home.qml:769-786` |
 | **mineral** | A state's colour: jade alive, lapis becoming, amber needs you, jasper failed. | `Lithic.qml` |
 | **flake** | The small slanted state token. | `Lithic/Flake.qml` |

@@ -9,7 +9,7 @@ Read the guide the installed version carries before you design anything; it has
 the planes, the sizes, the layer settings and the limits:
 
 ```bash
-ryoku-hub studio guide            # then: interactive, agent, layers, motion, qml, share, submit, card
+ryoku-hub studio guide            # then: interactive, agent, layers, motion, qml, share, card
 ryoku-hub studio schema           # every setting, its range and its choices
 ryoku-hub studio templates        # designs to start from
 ```
@@ -37,7 +37,7 @@ operations as one locked save and one undo step, with dryRun to check them first
 - **Design → Music** trims a local song to 5–60 seconds. Use
   `ryoku-hub studio guide agent` for the CLI. Only the saved excerpt rides
   in the original signed Free canvas PNG or GIF. The owner opens it in Binder
-  and chooses **Play music**. Chat previews and hosted copies are silent.
+  and chooses **Play music**. Chat previews are silent.
 - For chat, choose **Share PNG** or **Share GIF**. Both carry a Free canvas
   design for offline playback. Send the original file as an attachment.
   Paste the file in Binder or choose Open a card. Screenshots and single

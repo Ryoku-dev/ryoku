@@ -212,7 +212,7 @@ inspection. Consult each handler for exact nested syntax and availability.
 | `ryoku-hub badge` | Badge `status`, `activate`, `sync`, `issue`, `revoke`, `inspect`, `holder`, `list`; issuance, activation, revocation and sync can change state or access the network. |
 | `ryoku-hub design` | Design `check`, `pack`, `upload-pending`, `fetch`, `approve`; packing writes files and upload/fetch/approval may contact a service. |
 | `ryoku-hub cards list` | List cards. `cards add <path>\|--clipboard`, `refresh` and `remove <id>` change local cards or access the network. |
-| `ryoku-hub studio guide [topic]`, `ryoku-hub studio schema` | How to design a system card, every setting with its range, and what a submission must pass. Start here. |
+| `ryoku-hub studio guide [topic]`, `ryoku-hub studio schema` | How to design a system card, every setting with its range, and what a design pack must pass. Start here. |
 | `ryoku-hub studio list`, `templates`, `library`, `get <id> [path]`, `check <id>`, `worn` | Inspect designs. `create`, `set`, `unset`, `add`, `update`, `remove`, `order`, `import`, `paste`, `duplicate`, `rename` and `delete` change them, and an open Card Studio shows it. |
 | `ryoku-hub studio save <id> --base <md5>`, `ryoku-hub studio save <id> --copy [--name <name>]` | Read a project from stdin. Save only if the original file still matches its MD5, or make a new project with a copy of the assets. |
 | `ryoku-hub studio render <id> <file.png\|file.gif>`, `wear <id>`, `unwear`, `pack <id>`, `open <id>` | Draw a design to a file, put it on this machine's card, pack it, or open it. `submit <id>` packs it and opens Submit, where a person confirms and sends it. |
