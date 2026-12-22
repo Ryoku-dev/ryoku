@@ -1,6 +1,10 @@
 # Changelog: ryoku/shell/
 
 ## Unreleased
+- **A message its app closes stays in the notification history (#1236).**
+  Browsers and chat apps close their own notifications within seconds, which
+  also cleared the bell and the unread dot. The message now stays until you
+  dismiss it.
 - **Orpheus speaks your language (#1197).** Its cards, launcher, voice window and
   settings kept much of their text in English in every language. Weekday names
   and the weather now follow the desktop's language too.

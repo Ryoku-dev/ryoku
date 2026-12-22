@@ -9,7 +9,7 @@ import shell.modules.phone as Phone
 // (contract 07 sec 4.3, sec 8; verified against monitoring.rs). Two flat,
 // newest-first lists with NO app grouping:
 //   history  the panel list: every tracked, non-transient notification, newest
-//            first, kept until dismissed or closed by its sender.
+//            first, kept until the user dismisses it.
 //   popups   the transient popup list: newest first (insert at 0), gated by DND
 //            (a critical notification passes, unless Game Mode is on),
 //            dedup-then-front by id, each with its own display timer.
@@ -53,8 +53,15 @@ Singleton {
     // Popup display deadlines per id (absent = persist, no timer).
     property var popupExpireAt: ({})
 
-    // Raw server-tracked notifications (the rail's has-notifs dot reads this).
-    readonly property var tracked: server.trackedNotifications.values
+    // Copies of notifications their sender closed. Browsers and chat apps close
+    // their own within seconds, and the server then destroys the object, so the
+    // history holds a plain copy until the user dismisses it. The ids are
+    // negative: the server never hands those out.
+    property var kept: []
+    property int lastKeptId: 0
+
+    // Everything still to be dismissed (the rail's has-notifs dot reads this).
+    readonly property var tracked: [...server.trackedNotifications.values, ...root.kept]
 
     // All screen-local bars acknowledge the same in-memory notification cursor.
     property double seenMs: 0
@@ -81,7 +88,7 @@ Singleton {
 
     // Panel list: flat, newest-first, transient excluded. A sender's
     // expire_timeout only times its popup; the notification stays here until the
-    // user dismisses it or the sender closes it, so the panel is a real history.
+    // user dismisses it, so the panel is a real history.
     readonly property var history: {
         var t = root.tracked;
         var out = [];
@@ -177,7 +184,9 @@ Singleton {
 
     // Close button (contract 07 sec 4.3): DismissedByUser.
     function dismiss(n) {
-        if (n && typeof n.dismiss === "function")
+        if (n && n.id < 0)
+            root.dropKept([n.id]);
+        else if (n && typeof n.dismiss === "function")
             n.dismiss();
     }
 
@@ -185,6 +194,7 @@ Singleton {
     // fall away with them via the closed hook.
     function clearAll() {
         root.markSeen();
+        root.dropKept(root.kept.map(k => k.id));
         var h = root.history.slice();
         for (var i = 0; i < h.length; i++)
             if (typeof h[i].dismiss === "function")
@@ -286,10 +296,44 @@ Singleton {
     readonly property int historyLimit: 100
 
     function trimHistory() {
-        var h = root.history;
-        for (var i = h.length - 1; i >= root.historyLimit; i--)
-            if (typeof h[i].expire === "function")
-                h[i].expire();
+        var over = root.history.slice(root.historyLimit);
+        root.dropKept(over.filter(n => n.id < 0).map(n => n.id));
+        for (var i = over.length - 1; i >= 0; i--)
+            if (typeof over[i].expire === "function")
+                over[i].expire();
+    }
+
+    // Whether a notification its sender closed stays in the history. Finished
+    // progress and media cards do not, nor does one dismissed on the phone.
+    function keepsClosed(n) {
+        return !n.transient && !n.resident && (n.hints || {})["value"] === undefined
+            && !root.isKdeConnectNotification(n);
+    }
+
+    // Swap a closing notification for a copy. A repeat of the same message takes
+    // the older copy's place. Its actions went with the sender, and so did a
+    // picture sent as raw pixels.
+    function keepClosed(n) {
+        const image = String(n.image || "");
+        const copy = {
+            id: --root.lastKeptId,
+            appName: n.appName, appIcon: n.appIcon, desktopEntry: n.desktopEntry,
+            summary: n.summary, body: n.body, urgency: n.urgency,
+            image: /^image:\/\/(?!icon\/)/.test(image) ? "" : image,
+            hints: {}, actions: [], transient: false
+        };
+        root.dropKept(root.kept.filter(k => root.sameContent(k, copy)).map(k => k.id));
+        root.arrivalMs = Object.assign({}, root.arrivalMs, { [copy.id]: root.arrivalMs[n.id] });
+        root.kept = [copy, ...root.kept];
+    }
+
+    function dropKept(ids) {
+        if (ids.length === 0)
+            return;
+        root.kept = root.kept.filter(k => !ids.includes(k.id));
+        const a = Object.assign({}, root.arrivalMs);
+        ids.forEach(id => delete a[id]);
+        root.arrivalMs = a;
     }
 
     // On close (dismiss / expire / app request): drop the popup and forget the
@@ -297,6 +341,8 @@ Singleton {
     function hookClosed(n) {
         n.closed.connect(function(reason) {
             root.removePopup(n);
+            if (reason === NotificationCloseReason.CloseRequested && root.keepsClosed(n))
+                root.keepClosed(n);
             var a = Object.assign({}, root.arrivalMs);
             delete a[n.id];
             root.arrivalMs = a;

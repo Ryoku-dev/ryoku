@@ -322,7 +322,9 @@ K.Sheet {
                                 property real collapseProgress: 1
                                 property bool dismissing: false
 
-                                width: parent.width
+                                // The server destroys a closed notification before
+                                // the list is rebuilt, so a row outlives it briefly.
+                                width: parent ? parent.width : 0
                                 height: rowSurface.implicitHeight * collapseProgress
                                 opacity: collapseProgress
                                 clip: true
@@ -395,7 +397,7 @@ K.Sheet {
                                                 anchors.right: timeLabel.left
                                                 anchors.rightMargin: K.Style.s2
                                                 anchors.verticalCenter: parent.verticalCenter
-                                                text: String(notificationRow.notification.summary
+                                                text: String(notificationRow.notification?.summary
                                                     || "Notification")
                                                 role: "bodyStrong"
                                             }
@@ -431,7 +433,7 @@ K.Sheet {
                                         K.Label {
                                             width: parent.width
                                             visible: text.length > 0
-                                            text: String(notificationRow.notification.body || "")
+                                            text: String(notificationRow.notification?.body || "")
                                             role: "body"
                                             tone: "dim"
                                             wrapMode: Text.WrapAtWordBoundaryOrAnywhere

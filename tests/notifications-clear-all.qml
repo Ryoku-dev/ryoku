@@ -20,6 +20,9 @@ import shell.services as Shell
 // twice: once with only the app name changed, then once with only the icon
 // changed. Each step reads the group back, so dropping either the appName or
 // the appIcon watch leaves one heading or icon stale.
+//
+// The last case has the sender close its own message, as browsers and chat apps
+// do seconds after sending: it must stay in the history until dismissed.
 ShellRoot {
     id: probe
 
@@ -262,6 +265,34 @@ ShellRoot {
                     return;
                 }
                 probe.log("PASS: the icon replace moved the group icon to \"" + icon + "\" in place");
+                probe.phase = 6;
+                // The sender closes that message and a progress card, the way a
+                // browser and a file manager do.
+                replace.command = ["sh", "-c", "close() { gdbus call --session"
+                    + " --dest org.freedesktop.Notifications --object-path /org/freedesktop/Notifications"
+                    + " --method org.freedesktop.Notifications.CloseNotification \"$1\"; };"
+                    + " close \"$1\"; close \"$(notify-send -p -a Files -h int:value:40 Copying)\"",
+                    "sh", probe.replaceId];
+                replace.running = true;
+            } else if (probe.phase === 6) {
+                if (replace.running)
+                    return;
+                // Two ticks, so the card has rebuilt from the final history.
+                probe.phase = 7;
+            } else if (probe.phase === 7) {
+                const history = Shell.Notifs.history;
+                const kept = history.length === 1 && history[0].summary === "Replace me"
+                    && history[0].body === "one notification" && Shell.Notifs.tracked.length === 1
+                    && Shell.Notifs.timeLabel(history[0]).length > 0
+                    && Shell.Notifs.hasUnread && probe.shownCount() === 1;
+                probe.log((kept ? "PASS" : "FAIL") + ": a message its sender closed stays unread in the"
+                    + " history, a finished progress card does not (history " + history.length
+                    + ", shown " + probe.shownCount() + ", unread " + Shell.Notifs.hasUnread + ")");
+                if (kept)
+                    Shell.Notifs.dismiss(card.item.groups[0].notifications[0]);
+                const left = Shell.Notifs.history.length;
+                probe.log((left === 0 && !Shell.Notifs.hasUnread ? "PASS" : "FAIL")
+                    + ": dismissing it empties the history (" + left + " left)");
                 Qt.quit();
             }
         }
