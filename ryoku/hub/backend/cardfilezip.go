@@ -32,6 +32,7 @@ var (
 	cardfileRiskyWords       = []string{"XMLHttpRequest", "WebSocket", "Qt.openUrlExternally", "Process", "FileView", "Qt.createQmlObject", "http:", "https:", "file:"}
 	cardfileRiskyPatterns    []*regexp.Regexp
 	cardfileManifestRequired = []string{"v", "name", "cardId", "seq", "created", "qt", "entry"}
+	cardfileMusicExt         = map[string]bool{".ogg": true, ".opus": true, ".mp3": true, ".flac": true, ".wav": true}
 )
 
 func init() {
@@ -57,6 +58,7 @@ type cardManifest struct {
 	Created string `json:"created"`
 	Qt      string `json:"qt"`
 	Entry   string `json:"entry"`
+	Music   string `json:"music,omitempty"` // an audio file in the card; the host plays it, the box has no sound
 }
 
 var cardfileCardIDPattern = regexp.MustCompile(`^[0-9a-f]{16}$`)
@@ -106,7 +108,8 @@ func cardfileParseManifest(raw []byte) (cardManifest, error) {
 			return m, fmt.Errorf("manifest.json lacks %q", k)
 		}
 	}
-	if len(fields) != len(cardfileManifestRequired) {
+	music, hasMusic := fields["music"]
+	if len(fields) != len(cardfileManifestRequired)+btoi(hasMusic) {
 		return m, errors.New("manifest.json has a field this Ryoku does not know")
 	}
 	var name, id, created, qt, entry string
@@ -121,8 +124,20 @@ func cardfileParseManifest(raw []byte) (cardManifest, error) {
 	if e := cardfileValidName(entry); e != nil || path.Ext(strings.ToLower(entry)) != ".qml" {
 		return m, errors.New("manifest.json names an entry that is not a QML file inside the card")
 	}
+	if hasMusic {
+		if e := json.Unmarshal(music, &m.Music); e != nil || cardfileValidName(m.Music) != nil || !cardfileMusicExt[path.Ext(strings.ToLower(m.Music))] {
+			return m, errors.New("manifest.json names a music track that is not an audio file inside the card")
+		}
+	}
 	m.Name, m.CardID, m.Created, m.Qt, m.Entry = cardfileCap(name, 64), id, cardfileCap(created, 40), cardfileCap(qt, 32), entry
 	return m, nil
+}
+
+func btoi(b bool) int {
+	if b {
+		return 1
+	}
+	return 0
 }
 
 // cardfileValidName rejects anything but a plain relative path of clean elements.
@@ -299,6 +314,9 @@ func cardfileScanZip(zipb []byte) *cardfileScan {
 		s.manifest, s.hasMan = m, true
 		if !slices.Contains(names, m.Entry) {
 			s.fail("entry", fmt.Sprintf("The entry file %q is not in the card.", cardfileCap(m.Entry, 60)))
+		}
+		if m.Music != "" && !slices.Contains(names, m.Music) {
+			s.fail("music", fmt.Sprintf("The music track %q is not in the card.", cardfileCap(m.Music, 60)))
 		}
 	}
 	mods := map[string]bool{}

@@ -16,7 +16,7 @@ import (
 	"time"
 )
 
-const cardfileUsage = "usage: ryoku-hub cardfile make <folder> <out.ryocard> | check <file> | accept [--allow-older] <file>  (QR text on stdin for check and accept)"
+const cardfileUsage = "usage: ryoku-hub cardfile make <folder> <out.ryocard> | check <file> | accept [--allow-older] <file> | render <cardId> | play <cardId>  (QR text on stdin for check and accept)"
 
 // cardfileCommand runs ryoku-hub cardfile. The QR text always comes from stdin, never from argv.
 func cardfileCommand(args []string, stdin io.Reader, out io.Writer) error {
@@ -28,6 +28,8 @@ func cardfileCommand(args []string, stdin io.Reader, out io.Writer) error {
 		return cardfileMake(args[1], args[2], out)
 	case args[0] == "check" && len(args) == 2:
 		return cardfileRead(stdin, func(qr string) error { return cardfileCheckOrAccept(false, args[1], qr, false, out) })
+	case (args[0] == "render" || args[0] == "play") && len(args) == 2:
+		return cardfileBoxCommand(args[0], args[1], out)
 	case args[0] == "accept":
 		older := false
 		var files []string
@@ -103,6 +105,12 @@ func cardfileCheckOrAccept(accept bool, path, qr string, allowOlder bool, out io
 	}
 	reply["cardId"] = r.Manifest.CardID
 	reply["dir"] = card
+	// A card that cannot be drawn is still added; the binder shows the flag from render.json.
+	err := cardboxRenderCard(r.Manifest.CardID)
+	reply["rendered"] = err == nil
+	if err != nil {
+		reply["renderError"] = err.Error()
+	}
 	return cardfilePrint(out, reply)
 }
 
@@ -176,6 +184,11 @@ func cardfileMake(folder, outPath string, out io.Writer) error {
 	m := cardManifest{
 		V: 2, Name: cardfileCap(filepath.Base(filepath.Clean(folder)), 64), CardID: cardIDText(badgeDevicePublic(seed)),
 		Seq: time.Now().Unix(), Created: time.Now().UTC().Format(time.RFC3339), Qt: cardfileQtVersion(), Entry: "Card.qml",
+	}
+	for ext := range cardfileMusicExt {
+		if st, e := os.Lstat(filepath.Join(folder, "music"+ext)); e == nil && st.Mode().IsRegular() {
+			m.Music = "music" + ext
+		}
 	}
 	zipb, e := cardfileFolderZip(folder, m)
 	if e != nil {

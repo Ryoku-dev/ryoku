@@ -239,7 +239,7 @@ func usage() {
 	fmt.Fprintln(os.Stderr, "  ryoku-hub config set <key> <value>")
 	fmt.Fprintln(os.Stderr, "  ryoku-hub account status|signin|poll|cancel|signout|ember|website")
 	fmt.Fprintln(os.Stderr, "  ryoku-hub badge status|activate|issue|revoke|inspect|holder|list")
-	fmt.Fprintln(os.Stderr, "  ryoku-hub cardfile make|check|accept")
+	fmt.Fprintln(os.Stderr, "  ryoku-hub cardfile make|check|accept|render|play")
 	fmt.Fprintln(os.Stderr, "  ryoku-hub design check|pack|wear|unwear")
 	fmt.Fprintln(os.Stderr, "  ryoku-hub shell get|set|loaders <fish|bash|zsh>")
 	fmt.Fprintln(os.Stderr, "  ryoku-hub desktop get|defaults|cursors|icons|layouts")
