@@ -1,6 +1,9 @@
 # Changelog: ryoku/hub/
 
 ## Unreleased
+- **Lock screen has a switch to unlock with your face.** It shows under Unlocking
+  when Howdy or FaceLock is installed and its camera is infrared, and is off by
+  default.
 - **Settings is translated into Spanish again (#1198, #1200).** The Updates page,
   the overview and the page summaries were still in English, and the clock in
   the page header now follows your clock format.

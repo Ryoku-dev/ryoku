@@ -1,6 +1,9 @@
 # Changelog: lockscreen/
 
 ## Unreleased
+- **Face unlock works with Howdy, and only with an infrared camera.** The lock
+  screen's opt-in knew FaceLock alone. It now runs either one, and stays on the
+  password when the camera is a normal webcam, which a photo can fool.
 - **Unlocking leaves no lock helper behind (#1201).** The lock screen's session
   and sleep watchers started second processes that outlived it, so each lock
   added a leftover scope. Both watchers are now one process the lock can end.

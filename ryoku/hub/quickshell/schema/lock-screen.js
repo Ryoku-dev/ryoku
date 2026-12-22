@@ -37,6 +37,11 @@ var rows = [
       keywords: ["auth retry", "stuck", "waiting", "pam", "prompt", "restart prompt", "fingerprint wait", "password"],
       control: "toggle", bind: { store: "lockprompt", key: "retry" }, "default": false },
 
+    { id: "face-unlock", section: "unlocking", label: "Unlock with your face",
+      detail: "The infrared camera looks for you first, and a typed password is checked once it finishes. Less secure than a password. Applies from the next lock.",
+      keywords: ["face", "howdy", "facelock", "camera", "infrared", "biometric", "windows hello"],
+      control: "toggle", bind: { store: "lockprompt", key: "face" }, "default": false,
+      when: { bind: { store: "lockprompt", key: "faceReady" }, is: [true] } },
     { id: "unlocking", section: "unlocking", label: "Unlocking", template: true,
       detail: "Password, fingerprint and security keys, in Sign-in & security",
       keywords: ["password", "fingerprint", "security key", "unlock", "pam"] }
