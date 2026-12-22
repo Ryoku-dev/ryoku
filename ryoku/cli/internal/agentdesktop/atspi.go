@@ -800,6 +800,12 @@ func actOnElement(ctx context.Context, verb, ref, value string) (string, error) 
 	if err := node.call(ctx, atspiAccessible, "GetRoleName", &role); err != nil {
 		return "", fmt.Errorf("%s is gone from the app. Read the app again", ref)
 	}
+	var number uint32
+	if err := node.call(ctx, atspiAccessible, "GetRole", &number); err != nil {
+		return "", fmt.Errorf("%s is gone from the app. Read the app again", ref)
+	}
+	// GTK 4 names a password field its own way
+	role = roleOf(role, number)
 	if err := node.still(ctx, ref, target); err != nil {
 		return "", err
 	}
@@ -823,7 +829,7 @@ func actOnElement(ctx context.Context, verb, ref, value string) (string, error) 
 		}
 		// typed at a button, a space presses it
 		var ok bool
-		field := node.states(ctx)[stateEditable] || slices.Contains([]string{"entry", "combo box", "spin button", "text"}, role)
+		field := node.states(ctx)[stateEditable] || slices.Contains([]string{"entry", "combo box", "spin button", "text", "text box", "search box"}, role)
 		if !field || node.call(ctx, "org.a11y.atspi.Component", "GrabFocus", &ok) != nil || !ok {
 			return "", fmt.Errorf("%s is not a text field", ref)
 		}
