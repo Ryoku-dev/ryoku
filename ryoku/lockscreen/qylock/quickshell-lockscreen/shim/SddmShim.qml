@@ -154,19 +154,12 @@ Item {
     Process {
         id: sessionActivityProc
         running: true
+        // Only the direct child dies with the lock, so neither watcher here may
+        // start one that waits: it kept the lock's scope alive for good (#1201).
         command: [
             "bash", "-c",
-            "emit_active() { " +
-            "v=$(loginctl show-session \"$XDG_SESSION_ID\" -p Active --value 2>/dev/null) || return 1; " +
-            "case \"$v\" in yes|no) printf '%s\\n' \"$v\";; *) return 1;; esac; }; " +
-            "probe() { emit_active || printf 'unknown\\n'; }; " +
-            "(dbus-monitor --system \"type='signal',sender='org.freedesktop.login1'," +
-            "path_namespace='/org/freedesktop/login1/session'," +
-            "interface='org.freedesktop.DBus.Properties',member='PropertiesChanged'," +
-            "arg0='org.freedesktop.login1.Session'\" 2>/dev/null | " +
-            "while IFS= read -r line; do case \"$line\" in *PropertiesChanged*) probe;; esac; done) & " +
-            "monitor=$!; trap 'kill \"$monitor\" 2>/dev/null || true' EXIT; " +
-            "while kill -0 \"$monitor\" 2>/dev/null; do probe; sleep 0.5; done; wait \"$monitor\"; exit 1"
+            "while :; do v=$(loginctl show-session \"$XDG_SESSION_ID\" -p Active --value 2>/dev/null); " +
+            "case \"$v\" in yes|no) ;; *) v=unknown;; esac; printf '%s\\n' \"$v\" || exit; sleep 0.5; done"
         ]
         stdout: SplitParser {
             onRead: (line) => shim.applySessionActivity(line)
@@ -220,17 +213,16 @@ Item {
         id: sleepWatchProc
         running: true
         command: [
-            "bash", "-c",
-            "dbus-monitor --system \"type='signal',sender='org.freedesktop.login1'," +
+            "dbus-monitor", "--system", "type='signal',sender='org.freedesktop.login1'," +
             "path='/org/freedesktop/login1',interface='org.freedesktop.login1.Manager'," +
-            "member='PrepareForSleep'\" 2>/dev/null | " +
-            "while IFS= read -r line; do case \"$line\" in " +
-            "*'boolean true'*) echo sleep;; *'boolean false'*) echo wake;; esac; done"
+            "member='PrepareForSleep'"
         ]
         stdout: SplitParser {
             onRead: (line) => {
-                if (line === "sleep" || line === "wake")
-                    shim.applySleep(line === "sleep");
+                if (line.indexOf("boolean true") >= 0)
+                    shim.applySleep(true);
+                else if (line.indexOf("boolean false") >= 0)
+                    shim.applySleep(false);
             }
         }
         onExited: () => sleepWatchRestart.restart()

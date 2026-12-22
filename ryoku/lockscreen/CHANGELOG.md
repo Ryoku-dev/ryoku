@@ -1,6 +1,9 @@
 # Changelog: lockscreen/
 
 ## Unreleased
+- **Unlocking leaves no lock helper behind (#1201).** The lock screen's session
+  and sleep watchers started second processes that outlived it, so each lock
+  added a leftover scope. Both watchers are now one process the lock can end.
 - **The login screen comes up on computers with two graphics cards (#1199,
   #1212, #1217, #1220, #1225).** weston 16.0.93 can draw on the card that has no
   display, then quits, and every retry failed the same way. The login screen now

@@ -134,4 +134,13 @@ if kill -0 "$lock_pid" 2>/dev/null; then
   exit 1
 fi
 wait "$lock_pid"
+
+# Quickshell ends only its direct children. A watcher the shim starts through a
+# pipeline or in the background outlives the lock and keeps its scope (#1201).
+shim="$repo/ryoku/lockscreen/qylock/quickshell-lockscreen/shim/SddmShim.qml"
+watchers_src="$(sed -n '/id: sessionActivityProc/,/^    }/p; /id: sleepWatchProc/,/^    }/p' "$shim" | grep '^ *"')"
+if grep -qE '[^|]\|[^|]|[^&]&[^&]' <<<"$(sed 's/yes|no//' <<<"$watchers_src")"; then
+  printf 'qylock-fd: a lock watcher starts a process the lock cannot end:\n%s\n' "$watchers_src" >&2
+  exit 1
+fi
 printf 'qylock-fd: guard fds stay out of the client tree; wrapper stops with its login session\n'
