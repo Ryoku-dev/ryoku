@@ -142,7 +142,9 @@ func runConfig(args []string) error {
 	if len(args) >= 2 && args[1] == "decide" {
 		switch {
 		case args[0] == "get" && len(args) == 2:
-			fmt.Println(cmp.Or(agentSetting("decide"), "ember"))
+			// Ryoku Ember is paused, so Settings has no Ember choice to show; it ran Jev too.
+			// Put "ember" back with accountPaused in the Hub's registry.js.
+			fmt.Println(cmp.Or(agentSetting("decide"), "jev"))
 			return nil
 		case args[0] == "set" && len(args) == 3 && (args[2] == "jev" || args[2] == "openai" || args[2] == "ember"):
 			if args[2] == "openai" {
