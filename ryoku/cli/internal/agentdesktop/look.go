@@ -43,7 +43,9 @@ type deskLook struct {
 	Height int `json:"height"`
 	// the owner is using the mouse or keyboard right now
 	OwnerBusy bool `json:"ownerBusy,omitempty"`
-	shot      capture
+	// what typed text would reach in this window's terminals: open, secret or unknown
+	Typing string `json:"typing,omitempty"`
+	shot   capture
 }
 
 func lookAtDesktop(ctx context.Context, client *wm.Client, windowID string, picture, settle bool) (deskLook, error) {
@@ -83,6 +85,14 @@ func lookAtDesktop(ctx context.Context, client *wm.Client, windowID string, pict
 	if target != nil {
 		out.Window = target.ID
 		place(ctx, target, state)
+		out.Typing = typingInto(target.Pid)
+		if target.Placed {
+			scaled := func(v int) int { return int(math.Round(float64(v) * shot.Scale)) }
+			shot.Window = []int{scaled(target.X - shot.X), scaled(target.Y - shot.Y), scaled(target.Width), scaled(target.Height)}
+			if err := saveCapture(shot); err != nil {
+				return deskLook{}, err
+			}
+		}
 		snap, err := readWindow(ctx, *target)
 		if err != nil {
 			snap.Note = err.Error()
@@ -203,9 +213,18 @@ func wordsOnShot(ctx context.Context) ([]uiElement, error) {
 	}
 	words := []uiElement{}
 	for _, line := range screenLines(tsv) {
-		words = append(words, uiElement{Role: "screen text", Name: line.text, Box: line.box})
+		words = append(words, uiElement{Role: "screen text", Name: line.text, Box: line.box, Outside: outside(line.box, shot.Window)})
 	}
 	return words, nil
+}
+
+// outside says a word's middle is not in the window. With no window known every word counts.
+func outside(word, window []int) bool {
+	if window == nil {
+		return false
+	}
+	x, y := word[0]+word[2]/2, word[1]+word[3]/2
+	return x < window[0] || y < window[1] || x >= window[0]+window[2] || y >= window[1]+window[3]
 }
 
 // frameFor is the mapping between an output and a picture of it whose long

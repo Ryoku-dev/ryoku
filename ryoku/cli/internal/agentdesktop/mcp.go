@@ -319,6 +319,30 @@ func mcpTools() []mcpTool {
 				}
 				return withPointer(ctx, fmt.Sprintf("moved to %d,%d", x, y), func(p *pointerSession) error { return p.hover(x, y) })
 			}},
+		{Name: "point", Title: "Point something out", Annotations: hints(true, false),
+			Description: "Show the user a point of the newest screenshot they are asked about. Moves and clicks nothing.",
+			InputSchema: schema([]string{"x", "y"}, map[string]any{"x": xy["x"], "y": xy["y"], "label": prop("string", "What is there")}),
+			run: func(_ context.Context, args map[string]any) ([]map[string]any, error) {
+				x, err := number(args, "x", -1)
+				if err != nil {
+					return nil, err
+				}
+				y, err := number(args, "y", -1)
+				if err != nil {
+					return nil, err
+				}
+				if err := allowComputer(false); err != nil {
+					return nil, err
+				}
+				shot, err := lastCapture()
+				if err != nil {
+					return nil, err
+				}
+				e := cursorEvent{Output: shot.Output, Action: "ask", Label: str(args, "label")}
+				e.X, e.Y = shot.logical(x, y)
+				showCursor(e)
+				return text("showing it"), nil
+			}},
 		{Name: "drag", Title: "Drag", Annotations: hints(false, false),
 			Description: "Hold the left button along a path of screenshot points: a selection, a slider, a file onto a folder, or a stroke in a drawing app (two points with a shape tool, the outline with a pen tool).",
 			InputSchema: schema([]string{"path"}, map[string]any{"path": map[string]any{"type": "array", "minItems": 2, "maxItems": maxDragPoints,
@@ -368,6 +392,11 @@ func mcpTools() []mcpTool {
 					return nil, err
 				}
 				showAtCursor("key", str(args, "keys"))
+				if putsText(str(args, "keys")) {
+					if err := refuseSecret(ctx); err != nil {
+						return nil, err
+					}
+				}
 				if err := pressKey(ctx, str(args, "keys"), repeat); err != nil {
 					return nil, err
 				}
@@ -378,6 +407,9 @@ func mcpTools() []mcpTool {
 			InputSchema: schema([]string{"text"}, map[string]any{"text": prop("string", "The text, newlines included")}),
 			run: func(ctx context.Context, args map[string]any) ([]map[string]any, error) {
 				showAtCursor("type", "Typing") // never the words: they can be a code
+				if err := refuseSecret(ctx); err != nil {
+					return nil, err
+				}
 				if err := typeText(ctx, str(args, "text")); err != nil {
 					return nil, err
 				}

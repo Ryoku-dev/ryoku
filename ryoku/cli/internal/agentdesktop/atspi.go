@@ -72,8 +72,10 @@ type uiElement struct {
 	// compositor says where the window is; GTK 4 boxes can be a few pixels off
 	Box []int `json:"box,omitempty"`
 	// scrolled out of view: its action still works, a click on it cannot
-	Off   bool `json:"off,omitempty"`
-	Depth int  `json:"-"`
+	Off bool `json:"off,omitempty"`
+	// a word of the picture that belongs to another window
+	Outside bool `json:"outside,omitempty"`
+	Depth   int  `json:"-"`
 }
 
 type uiRef struct {

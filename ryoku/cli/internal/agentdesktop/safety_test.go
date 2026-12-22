@@ -37,6 +37,7 @@ func slowKeyboard(t *testing.T) (began string) {
 		t.Fatal(err)
 	}
 	t.Setenv("PATH", bin+":"+os.Getenv("PATH"))
+	inFront(t, 0)
 	return began
 }
 
