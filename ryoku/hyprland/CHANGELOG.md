@@ -9,6 +9,9 @@
   launcher, the frame overlay and the wallpaper picker. On Hyprland the pill
   finished its 160 ms arrival and then drifted to its place, because the default
   `layers` popin animated the whole full-output surface on top of it.
+- Group tabs follow the desktop palette and align with the window edges.
+  They use the same colour source and Tint as the rest of the desktop, without
+  resetting a hand-written tab colour, height or font when the palette changes.
 - Game Mode respects tearing and variable refresh rate settings. Parsec
   and Unreal Editor windows stay opaque.
 - **Caps, Num and Scroll Lock ask the shell to show their pop-up.** The bind

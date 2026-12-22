@@ -278,7 +278,7 @@ func TestLoadStoreResolvesDynamicCursor(t *testing.T) {
 // The border follows the wallpaper unless the user pins a fixed colour. Following
 // omits col.active_border from settings.lua so decoration.lua's palette border
 // wins, and the live act pushes the palette colours on a wallpaper change. Fixed
-// pins the colour in settings.lua and the act is a no-op, so a wallpaper change
+// pins the colour in settings.lua and refreshes only group tabs, so a wallpaper change
 // never overrides the chosen colour.
 func TestBorderFollowsPaletteGatesConfigAndAct(t *testing.T) {
 	writeStore := func(t *testing.T, followBorder bool) {
@@ -314,7 +314,7 @@ func TestBorderFollowsPaletteGatesConfigAndAct(t *testing.T) {
 		}
 	})
 
-	t.Run("fixed keeps the pin and the act is a no-op", func(t *testing.T) {
+	t.Run("fixed keeps the pin and refreshes only group tabs", func(t *testing.T) {
 		writeStore(t, false)
 		o := loadStore(desktopStorePath())
 		if borderFollowsPalette(o) {
@@ -323,14 +323,14 @@ func TestBorderFollowsPaletteGatesConfigAndAct(t *testing.T) {
 		if cfg := genConfig(o, borderFollowsPalette(o)); !strings.Contains(cfg, "col.active_border") {
 			t.Fatalf("a fixed border must pin col.active_border\n%s", cfg)
 		}
-		called := false
-		restore := stubCtl(t, func(...string) ([]byte, error) { called = true; return nil, nil })
+		var got []string
+		restore := stubCtl(t, func(args ...string) ([]byte, error) { got = args; return nil, nil })
 		defer restore()
 		if err := runAct([]string{"decoration.borderColors", "#112233", "#445566"}); err != nil {
 			t.Fatal(err)
 		}
-		if called {
-			t.Fatal("a fixed border must not push colours live")
+		if len(got) != 2 || got[0] != "eval" || got[1] != "local general=nil"+groupbarUpdate || strings.Contains(got[1], "col.active_border") {
+			t.Fatalf("expected only the groupbar refresh, got %q", got)
 		}
 	})
 }

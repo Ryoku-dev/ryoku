@@ -205,11 +205,7 @@ func (d *daemon) paintWorker() {
 					fmt.Fprintf(os.Stderr, "paintWorker matugen static: %v\n", err)
 					continue
 				}
-				if d.wmc.Can(wm.CapConfigReload) {
-					_ = d.wmc.Act(wm.ActionConfigReload, "config-only")
-				}
-				// A config reload drops the live border to its config value.
-				d.applyBorderColors()
+				d.refreshPaletteDecorations()
 				d.reassertPreview()
 				select {
 				case d.ledsSig <- struct{}{}:
@@ -235,19 +231,24 @@ func (d *daemon) paintWorker() {
 			// decoration.lua's red fallback.
 			continue
 		}
-		// Sync border colours before a reload so config-time palette readers see
-		// the active colour family without flashing, and re-apply after a
-		// reload because reloads can drop live border values.
-		d.applyBorderColors()
-		if d.wmc.Can(wm.CapConfigReload) {
-			_ = d.wmc.Act(wm.ActionConfigReload, "config-only")
-			d.applyBorderColors()
-		}
+		d.refreshPaletteDecorations()
 		d.reassertPreview()
 		select {
 		case d.ledsSig <- struct{}{}:
 		default:
 		}
+	}
+}
+
+// A live update covers both borders and group tabs. File-based providers
+// and failed live updates still need a reload and a fresh border push.
+func (d *daemon) refreshPaletteDecorations() {
+	if d.applyBorderColors() && d.wmc.Can(wm.CapLiveConfigEval) {
+		return
+	}
+	if d.wmc != nil && d.wmc.Can(wm.CapConfigReload) {
+		_ = d.wmc.Act(wm.ActionConfigReload, "config-only")
+		d.applyBorderColors()
 	}
 }
 

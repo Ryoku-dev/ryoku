@@ -88,6 +88,7 @@ prepare_prebuilt() {
       ;;
     ryoku-desktop-hyprland)
       fake_binary "$dir/ryoku-wm-hyprland"
+      fake_binary "$dir/ryoku-tab-style"
       ;;
     ryoku-blobs)
       mkdir -p \
@@ -469,3 +470,10 @@ for pkg in "${packages[@]}"; do
     "$pkg differs between Arch and Fedora outside the adapter allow-list"
   printf 'payload-parity: %s passed\n' "$pkg"
 done
+
+# A source checkout installs through deploy.sh, not the payloads above. Without
+# this helper the Hyprland group tabs silently lose their colours there.
+grep -q 'bindir/ryoku-tab-style' "$root/ryoku/shell/deploy.sh" || {
+  printf 'payload-parity: deploy.sh does not install ryoku-tab-style\n' >&2
+  exit 1
+}

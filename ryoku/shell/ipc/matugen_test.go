@@ -1647,3 +1647,54 @@ func TestExpandMatugenHomeUnsetXDGIsHomeDefaults(t *testing.T) {
 		t.Errorf("got %q want %q", got, want)
 	}
 }
+
+func TestLivePaletteDecorations(t *testing.T) {
+	dir := t.TempDir()
+	t.Setenv("HOME", dir)
+	t.Setenv("XDG_CONFIG_HOME", dir)
+	t.Setenv("XDG_CACHE_HOME", dir)
+	t.Setenv("PATH", dir+string(os.PathListSeparator)+os.Getenv("PATH"))
+	t.Setenv("ACT_LOG", filepath.Join(dir, "actions"))
+	const script = `#!/bin/sh
+if [ "$1" = caps ]; then
+    echo '{"name":"testwm","supports":["paletteBorder","liveConfigEval","configReload"]}'
+    exit 0
+fi
+echo "$*" >> "$ACT_LOG"
+`
+	if err := os.WriteFile(filepath.Join(dir, "ryoku-wm-testwm"), []byte(script), 0755); err != nil {
+		t.Fatal(err)
+	}
+	d := &daemon{wmc: wm.OpenNamed("testwm")}
+	d.refreshPaletteDecorations()
+	got, err := os.ReadFile(os.Getenv("ACT_LOG"))
+	if err != nil || !strings.HasPrefix(string(got), "act decoration.borderColors ") || strings.Count(string(got), "\n") != 1 {
+		t.Fatalf("expected one live update without reload, got %q (%v)", got, err)
+	}
+	if err := os.MkdirAll(filepath.Join(dir, "ryoku"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(dir, "ryoku", "shell.json"), []byte(`{"theme":{"colours":"wallpaper"}}`), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	d.refreshPaletteDecorations()
+	log, err := os.ReadFile(os.Getenv("ACT_LOG"))
+	if err != nil || string(log) != string(got)+"act decoration.borderColors\n" {
+		t.Fatalf("expected a style-only update without a border palette or reload, got %q (%v)", log, err)
+	}
+}
+
+func TestMatugenColoursSig(t *testing.T) {
+	base := matugenColoursSig([]byte(`{"theme":{"design":"material","colours":"wallpaper","contrast":"standard"}}`))
+	for _, change := range []string{
+		`{"theme":{"design":"fluent","colours":"wallpaper","contrast":"standard"}}`,
+		`{"theme":{"design":"material","colours":"ryoku","contrast":"standard"}}`,
+		`{"theme":{"design":"material","colours":"wallpaper","contrast":"high"}}`,
+		`{"theme":{"design":"material","colours":"wallpaper","contrast":"standard","tint":"low"}}`,
+		`{"theme":{"design":"material","colours":"wallpaper","contrast":"standard"},"themePalette":{"surface":"#003344"}}`,
+	} {
+		if base == matugenColoursSig([]byte(change)) {
+			t.Errorf("missed decoration change: %s", change)
+		}
+	}
+}

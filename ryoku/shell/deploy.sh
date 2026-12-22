@@ -658,6 +658,8 @@ for p in "$here/../wm"/*/; do
   install -m755 "$p/ryoku-wm-$name" "$bindir/ryoku-wm-$name"
   say "installed $bindir/ryoku-wm-$name"
 done
+# The Hyprland config asks this one for the group tabs' colours.
+build_go "$here/../../docs/lithic/library/go" "$bindir/ryoku-tab-style" ./cmd/ryoku-tab-style
 piece_end
 # Every shell leaf script the bar, launcher, Hub, keybinds, recorder and the
 # daemon call by bare name (ryoku-app, ryoku-cmd-*, ryoku-sysinfo, the recorder

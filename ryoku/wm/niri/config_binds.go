@@ -89,6 +89,8 @@ func shippedBinds() map[string]niriBind {
 		"window.resize":        {action: "switch-preset-column-width", label: "Step column width", hint: "Cycle the column through its preset widths"},
 		"window.presetHeight":  {action: "switch-preset-window-height"},
 		"column.tabbed":        {action: "toggle-column-tabbed-display"},
+		"column.previousTab":   {action: "focus-window-up"},
+		"column.nextTab":       {action: "focus-window-down"},
 		"column.maximize":      {action: "maximize-column"},
 		"column.center":        {action: "center-column"},
 		"window.focusPrevious": {action: "focus-window-previous"},

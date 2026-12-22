@@ -6,13 +6,12 @@
 -- pcall instead of emergency mode, and ryoku doctor repairs it.
 local function optional(mod)
     if package.searchpath == nil or package.searchpath(mod, package.path) then
-        local ok, err = pcall(require, mod)
-        if not ok then
-            -- degrade, but say so: a syntax error in a hand-edited drop-in
-            -- (user.lua, monitors_user.lua) otherwise vanishes without a trace
-            -- and the user is left guessing why their edits do nothing.
-            print("ryoku: optional config module '" .. mod .. "' failed to load: " .. tostring(err))
-        end
+        local ok, result = pcall(require, mod)
+        if ok then return result end
+        -- degrade, but say so: a syntax error in a hand-edited drop-in
+        -- (user.lua, monitors_user.lua) otherwise vanishes without a trace
+        -- and the user is left guessing why their edits do nothing.
+        print("ryoku: optional config module '" .. mod .. "' failed to load: " .. tostring(result))
     end
 end
 
@@ -58,21 +57,22 @@ require("modules.autostart")
 -- modules so the GUI's tweaks override the defaults, before user.lua so a
 -- hand-written user file still wins.
 optional("settings")
+local function load_overrides()
+    -- The active power profile wins over the Hub's decoration settings.
+    optional("modules.perf_saver")
+    optional("modules.private")
+    optional("ghosttype")
+    -- User-owned and never touched by updates. Always the last word.
+    optional("user")
+end
 
--- Power Saver strips compositor blur and shadow (the heaviest present-time GPU
--- cost). After settings so the active power profile wins over the Hub's
--- decoration tweaks; before user.lua so a hand file still wins. Gated by the
--- shell-written cache, which reflects Performance's "Follow the power profile".
-optional("modules.perf_saver")
-
-optional("modules.private")
-
--- GhostType hotkey (the app owns it)
-optional("ghosttype")
-
--- last word: ~/.config/hypr/user.lua. seeded once with a header explaining the
--- load order, then yours; never touched by updates.
-optional("user")
+local groupbar = optional("modules.groupbar")
+if type(groupbar) == "table" and groupbar.setup then
+    groupbar.setup(load_overrides)
+else
+    if type(groupbar) == "function" then groupbar() end
+    load_overrides()
+end
 
 -- Game Mode's persisted strip is the one override user.lua cannot undo.
 local home = os.getenv("HOME") or ""

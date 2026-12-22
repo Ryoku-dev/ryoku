@@ -38,6 +38,7 @@
   step that sends, buys or deletes waits on a card with Yes and No. Stop stays
   in one place for the whole task, and after a stop the pill says you have the
   controls.
+- Palette changes update window borders and tabs live when the compositor supports it.
 - **Dock icons for apps whose desktop id ends in `.desktop` launch and group
   again.** The dock stripped `.desktop` from every id before asking the desktop
   database, so an id like `ai.opencode.desktop` (from

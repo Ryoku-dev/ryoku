@@ -2,6 +2,7 @@
   pkgs,
   src,
   provider,
+  withTabStyle ? false,
 }:
 
 pkgs.stdenv.mkDerivation {
@@ -31,6 +32,11 @@ pkgs.stdenv.mkDerivation {
         "./${provider}"
     )
 
+    ${pkgs.lib.optionalString withTabStyle ''
+      (cd docs/lithic/library/go && GOPROXY=off go build -mod=readonly -trimpath \
+        -o "$TMPDIR/ryoku-tab-style" ./cmd/ryoku-tab-style)
+    ''}
+
     runHook postBuild
   '';
 
@@ -40,6 +46,10 @@ pkgs.stdenv.mkDerivation {
     install -Dm755 \
       "$TMPDIR/ryoku-wm-${provider}" \
       "$out/bin/ryoku-wm-${provider}"
+
+    ${pkgs.lib.optionalString withTabStyle ''
+      install -Dm755 "$TMPDIR/ryoku-tab-style" "$out/bin/ryoku-tab-style"
+    ''}
 
     runHook postInstall
   '';

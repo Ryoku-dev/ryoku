@@ -111,6 +111,10 @@ only on release when the chord is used alone. Older niri builds retain the
 regular XKB layout switch and report that custom release shortcuts are
 unavailable.
 
+Use `Super+Shift+[` and `Super+Shift+]` for the previous and next window in
+a tabbed group. On column layouts these move focus up and down. Both
+shortcuts can be reassigned in Settings.
+
 `binds` is `schema`'s keybind twin: the provider declares the chords only it
 offers and Ryoku folds them into a section in Kit's Keys tab titled with the
 compositor's name, so a scrolling-tiler action niri has and Hyprland lacks is
