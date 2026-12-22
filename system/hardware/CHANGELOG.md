@@ -63,6 +63,11 @@
   headless one exits at once.
 
 ### Fixed
+- `audio/ryoku-mic`: **a saved microphone level is kept at login.** The helper
+  capped the default source at Base Volume on every login, overwriting the level
+  WirePlumber restored. It now skips the cap when WirePlumber already has a
+  saved route for the active input port, while a fresh hot mic is still capped.
+  Covered by `tests/ryoku-mic.sh`.
 - `power/ryoku-power-cutover`: **locking the screen works after an update that
   ran while it was locked.** `generation-guard-start` gave up after 30 s but left
   its guard queued; the guard took the lockscreen locks at the next unlock and
