@@ -13,6 +13,8 @@ import (
 	"strings"
 	"sync"
 	"time"
+
+	i18n "ryoku-i18n"
 )
 
 // weather.go owns the weather forecast the daemon fetches from Open-Meteo (the
@@ -892,10 +894,24 @@ func wxDistanceKM(lat1, lon1, lat2, lon2 float64) float64 {
 	return 2 * earthKM * math.Asin(math.Sqrt(math.Min(1, a)))
 }
 
+// geocode asks in the desktop's language first: Settings saves the name it
+// showed in that language, and the service finds "Кемерово" only when asked in
+// Russian (#1229). A place typed another way is found by the second question.
 func (s *wxState) geocode(name string) (*wxLocation, string, error) {
+	loc, kind, err := s.geocodeIn(name, i18n.Resolve(""))
+	if kind == wxErrLocationNotFound {
+		return s.geocodeIn(name, "")
+	}
+	return loc, kind, err
+}
+
+func (s *wxState) geocodeIn(name, lang string) (*wxLocation, string, error) {
 	q := url.Values{}
 	q.Set("name", name)
 	q.Set("count", "1")
+	if lang != "" {
+		q.Set("language", lang)
+	}
 	var resp struct {
 		Results []struct {
 			Latitude  float64 `json:"latitude"`

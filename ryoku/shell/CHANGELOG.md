@@ -1,6 +1,8 @@
 # Changelog: ryoku/shell/
 
 ## Unreleased
+- **The weather finds a place typed in your own language (#1229).** The place
+  search asks in the desktop's language first, then in English.
 - **A sidebar card keeps every setting it saves (#1230).** A save made while
   another was still being written was dropped.
 - **The Sound panel keeps one mute toggle per volume row and clears the

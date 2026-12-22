@@ -565,6 +565,35 @@ func (t wxRouteTransport) RoundTrip(r *http.Request) (*http.Response, error) {
 	return wxResponse(http.StatusInternalServerError, ""), nil
 }
 
+type wxGeoTransport func(*http.Request) string
+
+func (t wxGeoTransport) RoundTrip(r *http.Request) (*http.Response, error) {
+	return wxResponse(http.StatusOK, t(r)), nil
+}
+
+// Settings saves a place under the name it showed, in the desktop's language;
+// the geocoder knows that name only in that language (#1229).
+func TestWeatherGeocodeFindsLocalizedPlace(t *testing.T) {
+	t.Setenv("RYOKU_LANG", "ru")
+	var asked []string
+	s := &wxState{client: &http.Client{Transport: wxGeoTransport(func(r *http.Request) string {
+		q := r.URL.Query()
+		asked = append(asked, q.Get("language"))
+		if (q.Get("name") == "Кемерово") == (q.Get("language") == "ru") {
+			return `{"results":[{"latitude":55.3,"longitude":86.1,"name":"x"}]}`
+		}
+		return `{}`
+	})}}
+	for _, name := range []string{"Кемерово", "Kemerovo"} {
+		if loc, _, err := s.geocode(name); err != nil || loc.lat != 55.3 {
+			t.Fatalf("%s: %+v, %v", name, loc, err)
+		}
+	}
+	if got := strings.Join(asked, ","); got != "ru,ru," {
+		t.Fatalf("asked in %q", got)
+	}
+}
+
 func wxResponse(code int, body string) *http.Response {
 	return &http.Response{
 		StatusCode: code,
