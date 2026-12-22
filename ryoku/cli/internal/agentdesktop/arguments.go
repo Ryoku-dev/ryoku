@@ -29,6 +29,10 @@ func cleanLabel(text string) string {
 		if out.Len() >= 240 {
 			break
 		}
+		// "Send\nnow" is two words
+		if r == '\n' || r == '\r' || r == '\t' {
+			r = ' '
+		}
 		if !unicode.IsControl(r) && !unicode.In(r, unicode.Cf) {
 			out.WriteRune(r)
 		}

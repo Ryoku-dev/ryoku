@@ -23,7 +23,7 @@ func TestOpaqueWindowAndWorkspaceIDs(t *testing.T) {
 		value string
 		label string
 	}{
-		{windowID, "0xcaff", "Openfile (0xcaff)"},
+		{windowID, "0xcaff", "Open file (0xcaff)"},
 		{workspaceID, "73", "Editing (Workspace 73)"},
 	} {
 		value, target, err := resolveParameter(test.arg, test.value, state)
