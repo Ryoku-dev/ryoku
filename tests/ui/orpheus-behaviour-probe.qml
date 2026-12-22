@@ -16,7 +16,8 @@ import "modules/launcher/shared/Singletons" as LS
 // a result of the previous search, a launcher left without its providers, and
 // empty slots for workspaces that live on another screen, and a launcher row
 // that gave no answer to a press in Material, and a card that slid in from the
-// last card's drop instead of opening under the one clicked.
+// last card's drop instead of opening under the one clicked, and a launcher
+// row whose icon stayed hidden after its app was launched.
 ShellRoot {
     FloatingWindow {
         id: window
@@ -199,6 +200,21 @@ ShellRoot {
                 verify(lithicTrack.children[lithicTrack.children.length - 1].pressed);
                 verify(!ripple(lithicTrack));
                 mouseRelease(lithicTrack, 60, 20);
+            }
+
+            // The icon of a row that ran fades out while the launcher closes. The
+            // list keeps the row, so the next open has to bring the icon back.
+            function test_ranRowShowsItsIconAgain() {
+                if (!K.Look.microMotion || K.Style.still)
+                    skip("reduced motion has no icon pinch");
+                lithicTrack.live = true;
+                lithicTrack.pinchNow();
+                tryCompare(lithicTrack, "pinch", 1);
+                lithicTrack.live = false;
+                compare(lithicTrack.pinch, 1);
+                lithicTrack.live = true;
+                compare(lithicTrack.pinch, 0);
+                lithicTrack.live = false;
             }
 
             // A card opening from closed starts under its own drop; an open card

@@ -50,6 +50,15 @@ Item {
 
     implicitHeight: K.Style.rowH
 
+    // The list keeps its rows between opens, so an icon that pinched away on
+    // the last run comes back when the launcher shows again.
+    onLiveChanged: {
+        if (!root.live)
+            return;
+        pinchAnimation.stop();
+        root.pinch = 0;
+    }
+
     function categoryLabel(key) {
         switch (key) {
         case "browser": return I18n.tr("Browser");

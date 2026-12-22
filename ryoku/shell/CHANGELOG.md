@@ -1,6 +1,8 @@
 # Changelog: ryoku/shell/
 
 ## Unreleased
+- **An app keeps its icon in Orpheus's launcher after you open it (#1237).**
+  The icon fades as the launcher closes and never came back on the next open.
 - **A message its app closes stays in the notification history (#1236).**
   Browsers and chat apps close their own notifications within seconds, which
   also cleared the bell and the unread dot. The message now stays until you
