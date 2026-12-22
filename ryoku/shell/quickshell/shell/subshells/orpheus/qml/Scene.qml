@@ -1051,6 +1051,8 @@ Item {
 
             StageFramedLayer {
                 id: frameLayer
+                // Over the dismiss backdrop, or it takes every click on the bar.
+                z: 1
                 interactive: false
                 screenName: win.screen?.name ?? ""
                 edge: "top"
