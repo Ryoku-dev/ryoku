@@ -940,12 +940,12 @@ Item {
 
 #### Menu
 
-A cut menu plane with keyboard focus and icon, shortcut, checked, danger, disabled, and divider rows. A checked row shows a trailing `check` glyph in place of its shortcut.
+A cut menu plane with keyboard focus and icon, shortcut, checked, danger, disabled, and divider rows. A checked row shows a trailing `check` glyph in place of its shortcut and the chosen plane; with `toggle` set, an on/off row keeps the plain plane and only shows the glyph.
 
 - Properties: `items`, `menuWidth`, `previewState`, `previewIndex`, and `focusedIndex`
 - Signal: `triggered(int index)`
 - Functions: `itemEnabled(index)`, `moveFocus(step)`, and `activateFocused()`
-- Item entries: objects with `label`, and optional `glyph`, `shortcut`, `checked`, `danger`, `disabled`, or `divider`
+- Item entries: objects with `label`, and optional `glyph`, `shortcut`, `checked`, `toggle`, `danger`, `disabled`, or `divider`
 - Preview: `previewState` applies to `previewIndex`. The containing overlay controls whether the menu is visible.
 
 #### Picker

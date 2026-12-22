@@ -190,6 +190,9 @@ T.Control {
                 readonly property string glyphName: modelData.glyph || ""
                 readonly property string shortcutText: modelData.shortcut || ""
                 readonly property bool isChecked: !!modelData.checked
+                // a choice among rows wears the chosen plane; an on/off row (`toggle`) only its
+                // tick, or it looks like the row under the pointer
+                readonly property bool isChosen: isChecked && !modelData.toggle
                 readonly property bool forcedHover: root.previewIndex === index
                                                       && root.previewState === "hover"
                 readonly property bool forcedPress: root.previewIndex === index
@@ -202,7 +205,7 @@ T.Control {
                 hoverEnabled: true
                 activeFocusOnTab: enabled
                 Accessible.name: text
-                Accessible.checkable: isChecked
+                Accessible.checkable: isChecked || !!modelData.toggle
                 Accessible.checked: isChecked
 
                 onTriggered: root.triggered(index)
@@ -220,22 +223,22 @@ T.Control {
                         anchors.leftMargin: root._s.size.menuItemInset
                         anchors.rightMargin: root._s.size.menuItemInset
                         readonly property color plane: Lithic.paint("menu", root._s)
-                        readonly property color base: menuItem.isChecked ? Lithic.paint("menuOn", root._s) : plane
+                        readonly property color base: menuItem.isChosen ? Lithic.paint("menuOn", root._s) : plane
                         // the first and last item follow the menu's own corner
                         readonly property bool _first: menuItem.index === 0
                         readonly property bool _last: menuItem.index === root.items.length - 1
                         part: "menuItem"
-                        cutTopLeft: _first || menuItem.isChecked ? partCut("menuItemEdge", "") : cut
+                        cutTopLeft: _first || menuItem.isChosen ? partCut("menuItemEdge", "") : cut
                         cutTopRight: cutTopLeft
-                        cutBottomLeft: _last || menuItem.isChecked ? partCut("menuItemEdge", "") : cut
+                        cutBottomLeft: _last || menuItem.isChosen ? partCut("menuItemEdge", "") : cut
                         cutBottomRight: cutBottomLeft
                         pressSource: menuItem
                         fill: (menuItem.down && !root._s.look.ripple) || menuItem.forcedPress
                               ? Lithic.pressRow(base, 1)
                               : menuItem.hovered || menuItem.forcedHover
-                                ? (menuItem.isChecked ? Lithic.mix(base, Lithic.fg, Lithic.style.alpha.hoverPlane)
+                                ? (menuItem.isChosen ? Lithic.mix(base, Lithic.fg, Lithic.style.alpha.hoverPlane)
                                                       : Lithic.hoverPlane(plane, 1))
-                                : menuItem.isChecked ? base : "transparent"
+                                : menuItem.isChosen ? base : "transparent"
                         ChiselColorBehavior on fill {
                             duration: menuItem.hovered || menuItem.forcedHover
                                       ? Lithic.style.motion.hoverIn
@@ -266,7 +269,7 @@ T.Control {
                         size: root._s.size.menuIcon
                         ink: !menuItem.enabled ? Lithic.fg3
                              : menuItem.danger ? Lithic.jasper
-                             : menuItem.isChecked ? Lithic.paint("menuOnInk", root._s) : Lithic.fg2
+                             : menuItem.isChosen ? Lithic.paint("menuOnInk", root._s) : Lithic.fg2
                     }
 
                     Label {
@@ -285,7 +288,7 @@ T.Control {
                         typeRole: "label"
                         ink: !menuItem.enabled ? Lithic.fg3
                              : menuItem.danger ? Lithic.jasper
-                             : menuItem.isChecked ? Lithic.paint("menuOnInk", root._s) : Lithic.fg
+                             : menuItem.isChosen ? Lithic.paint("menuOnInk", root._s) : Lithic.fg
                         elide: Text.ElideRight
                     }
 
@@ -308,7 +311,7 @@ T.Control {
                         anchors.verticalCenter: parent.verticalCenter
                         name: "check"
                         size: root._s.size.menuIcon
-                        ink: Lithic.paint("menuOnInk", root._s)
+                        ink: menuItem.isChosen ? Lithic.paint("menuOnInk", root._s) : Lithic.fg
                     }
                 }
 

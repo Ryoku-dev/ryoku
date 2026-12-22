@@ -51,10 +51,10 @@ QtObject {
                 sortRow("added", I18n.tr("Date added")),
                 sortRow("used", I18n.tr("Most used")),
                 { divider: true },
-                { label: I18n.tr("Keep sorted"), checked: keepSorted, run: () => icons.setKeepSorted(!keepSorted) },
-                { label: I18n.tr("Auto-arrange"), checked: autoArrange, run: () => icons.setAutoArrange(!autoArrange) }
+                { label: I18n.tr("Keep sorted"), checked: keepSorted, toggle: true, run: () => icons.setKeepSorted(!keepSorted) },
+                { label: I18n.tr("Auto-arrange"), checked: autoArrange, toggle: true, run: () => icons.setAutoArrange(!autoArrange) }
             ] },
-            { label: I18n.tr("Show desktop icons"), glyph: "visibility", checked: !icons.hidden,
+            { label: I18n.tr("Show desktop icons"), glyph: "visibility", checked: !icons.hidden, toggle: true,
               run: () => icons.setHidden(!icons.hidden) },
             { divider: true },
             { label: I18n.tr("Change wallpaper…"), glyph: "wallpaper", shortcut: "Super+W",
