@@ -3,13 +3,11 @@ const alphabet = '0123456789ABCDEFGHJKMNPQRSTVWXYZ';
 const loginPattern = /^[A-Za-z0-9](?:[A-Za-z0-9-]{0,37}[A-Za-z0-9])?$/;
 // the program a tester round tested; ryoku-hub applies the same rule (badgeProgramValid)
 const programPattern = /^[A-Za-z0-9](?:[A-Za-z0-9 .+-]{0,38}[A-Za-z0-9])?$/;
-export const CARD_ID = /^[0-9a-f]{16}$/;
-export const SHA = /^[0-9a-f]{64}$/;
 export const DEFAULT_KEYS = {
   OWNER_KEY: 'tlIg8prWfO0dMfd9IO3qxklONGHbSq7w3bUiu6QWuro=',
   MIKA_KEY: 'TtnSdWqRm4UPQ4JXa5IG8yBKp/xbxTudgO/C/AeBnUg=',
 };
-const domains = { RYB: 'ryoku-badge-v2', RYX: 'ryoku-revoke-v2', RYD: 'ryoku-design-v2' };
+const domains = { RYB: 'ryoku-badge-v2', RYX: 'ryoku-revoke-v2' };
 const badgeDomains = { 2: 'ryoku-badge-v2', 3: 'ryoku-badge-v3' };
 
 export class InputError extends Error {
@@ -118,165 +116,7 @@ export async function verifyCode(kind, text, env = {}) {
   } else if (kind === 'RYX') {
     requireThat(payload.length === 12, 'Invalid revocation length');
     fields = { id: hex(payload.subarray(2, 10)), day: new DataView(payload.buffer, payload.byteOffset).getUint16(10) };
-  } else {
-    requireThat(payload.length >= 40, 'Invalid approval length');
-    fields = { sha: hex(payload.subarray(2, 34)), approvedAt: new DataView(payload.buffer, payload.byteOffset).getUint32(34), login: readLogin(payload, 38) };
   }
   requireThat(await verifySignature(key, signature, kind === 'RYB' ? badgeDomains[bytes[0]] : domains[kind], payload), 'Invalid signature');
   return { kind, code: encodeCode(kind, bytes), issuer, ...fields };
-}
-// each built-in card style belongs to GitHub logins (lowercase): a style is one badge holder's own
-// look, signed into a v3 or v4 record, and other holders make theirs through a team design.
-// ryoku-hub keeps the same table (cardStyleOwners in ryoku/hub/backend/cardstyles.go); the
-// shared vectors compare them. Classic cards stay v2 and never name a style.
-export const CARD_STYLE_OWNERS = Object.freeze({ stand: Object.freeze(['neur0map']) });
-export const CARD_STYLES = Object.freeze(Object.keys(CARD_STYLE_OWNERS));
-export const styleOwnedBy = (style, login) => typeof login === 'string' && Object.hasOwn(CARD_STYLE_OWNERS, style) && CARD_STYLE_OWNERS[style].includes(login.toLowerCase());
-const STYLE = /^[a-z0-9-]{1,32}$/;
-const RECORD_BASE = ['body', 'id', 'picture', 'sig', 'updated', 'v'];
-const RECORD_FIELDS = { 2: RECORD_BASE.join(','), 3: 'body,id,picture,sig,style,updated,v' };
-// a v4 record carries a badge holder's own words, at least one of them, with or without a style
-export const WORD_CAPS = Object.freeze({ tagline: 128, standName: 64 });
-function recordFieldsValid(record) {
-  const keys = Object.keys(record).filter(key => key !== 'device').sort();
-  if (record.v !== 4) return keys.join(',') === RECORD_FIELDS[record.v];
-  const extra = keys.filter(key => !RECORD_BASE.includes(key));
-  return RECORD_BASE.every(key => keys.includes(key)) && extra.every(key => key === 'style' || Object.hasOwn(WORD_CAPS, key))
-    && extra.some(key => Object.hasOwn(WORD_CAPS, key));
-}
-// characters that draw as nothing or as a space, which would let two different words read alike,
-// markup Qt might take for rich text, and spaces at either end; the client applies the same rule
-const HIDDEN_WORDS = /[\p{Cc}\p{Cf}\p{Zl}\p{Zp}\p{Co}\p{Cs}\p{Noncharacter_Code_Point}<>&\uFFFD\u115F\u1160\u3164\uFFA0]|^\p{Zs}|\p{Zs}$/u;
-export function cardWordsValid(text, cap) {
-  return typeof text === 'string' && text.length > 0 && [...text].length <= cap && text.isWellFormed()
-    && text === text.normalize('NFC') && !HIDDEN_WORDS.test(text);
-}
-function prefixed(text) {
-  const bytes = encoder.encode(text);
-  return concat(new Uint8Array([bytes.length >> 8, bytes.length & 255]), bytes);
-}
-// v2 signs the card bytes; v3 signs the same bytes followed by its u16 length-prefixed style; v4
-// follows the card bytes with the style, the tagline and the Stand's name, each u16
-// length-prefixed and empty when absent
-export function cardPayload(record) {
-  requireThat(record && typeof record === 'object' && !Array.isArray(record), 'Invalid card record');
-  requireThat([2, 3, 4].includes(record.v) && recordFieldsValid(record), 'Invalid record fields');
-  requireThat(typeof record.id === 'string' && CARD_ID.test(record.id) && Number.isSafeInteger(record.updated) && record.updated >= 0, 'Invalid card metadata');
-  requireThat(record.v === 2 || (record.v === 4 && record.style === undefined) || (typeof record.style === 'string' && STYLE.test(record.style) && CARD_STYLES.includes(record.style)), 'Unknown card style');
-  for (const [key, cap] of Object.entries(WORD_CAPS)) requireThat(record[key] === undefined || cardWordsValid(record[key], cap), 'Invalid card words');
-  requireThat(record.device === undefined || unbase64(record.device).length === 32, 'Invalid card device');
-  requireThat(record.picture === '' || (typeof record.picture === 'string' && SHA.test(record.picture)), 'Invalid picture hash');
-  const body = unbase64(record.body);
-  // version 4 adds the built-in graphics bit (bit 0); version 3 cards keep both low bits clear
-  const version = body[0] >> 4, spare = version === 4 ? 2 : 3;
-  requireThat(body.length >= 19 && body.length <= 78 && (version === 3 || version === 4) && (body[0] & spare) === 0 && ((body[0] >> 2) & 3) <= 2 && body[5] >> 5 <= 5 && ((body[5] >> 2) & 7) <= 5, 'Invalid card body');
-  requireThat(hex(body.subarray(6, 14)) === record.id, 'Card id mismatch');
-  let offset = 14;
-  for (const cap of [14, 20, 7, 10, 8]) {
-    requireThat(offset < body.length, 'Missing card string');
-    const length = body[offset++];
-    requireThat(length <= cap && offset + length <= body.length, 'Invalid card string length');
-    try { new TextDecoder('utf-8', { fatal: true }).decode(body.subarray(offset, offset + length)); } catch { throw new InputError('Invalid card UTF-8'); }
-    offset += length;
-  }
-  requireThat(offset === body.length, 'Trailing card bytes');
-  const numbers = new Uint8Array(10), view = new DataView(numbers.buffer);
-  view.setBigUint64(0, BigInt(record.updated)); view.setUint16(8, body.length);
-  const payload = concat(unhex(record.id), numbers, body, record.picture ? unhex(record.picture) : new Uint8Array(32));
-  if (record.v === 2) return payload;
-  const words = record.v === 4 ? [prefixed(record.tagline ?? ''), prefixed(record.standName ?? '')] : [];
-  return concat(payload, prefixed(record.style ?? ''), ...words);
-}
-export const cardDomain = record => `ryoku-card-v${record.v}`;
-export async function verifyCard(record, device) {
-  const payload = cardPayload(record);
-  return verifySignature(device, unbase64(record.sig), cardDomain(record), payload);
-}
-// the id comes from the device key, so a v2 record carrying that key vouches for itself;
-// a styled v3 or worded v4 record never does, only an active badge's device key can vouch for one
-export async function verifyDeviceCard(record) {
-  cardPayload(record);
-  if (record.device === undefined || record.v !== 2) return false;
-  const device = unbase64(record.device);
-  return await cardId(device) === record.id && verifyCard(record, device);
-}
-function u64(value) {
-  const bytes = new Uint8Array(8);
-  new DataView(bytes.buffer).setBigUint64(0, BigInt(value));
-  return bytes;
-}
-const fresh = (at, now) => Number.isSafeInteger(at) && at >= 0 && Math.abs(now - at) <= 600;
-export async function verifyDelete(request, devices, now) {
-  requireThat(request && typeof request === 'object' && !Array.isArray(request) && Object.keys(request).sort().join(',') === 'at,id,sig', 'Invalid card delete');
-  requireThat(typeof request.id === 'string' && CARD_ID.test(request.id) && fresh(request.at, now), 'Invalid card id or timestamp');
-  const signature = unbase64(request.sig), payload = concat(unhex(request.id), u64(request.at));
-  for (const device of devices) if (await verifySignature(device, signature, 'ryoku-card-delete-v1', payload)) return true;
-  return false;
-}
-// erase carries the device key itself, so a card the gate no longer holds can still be erased; the
-// key proves ownership by deriving the id, and the separate domain keeps a withdraw from replaying
-// as an erase
-export async function verifyErase(request, now) {
-  requireThat(request && typeof request === 'object' && !Array.isArray(request) && Object.keys(request).sort().join(',') === 'at,device,id,sig', 'Invalid card erase');
-  requireThat(typeof request.id === 'string' && CARD_ID.test(request.id) && fresh(request.at, now), 'Invalid card id or timestamp');
-  const device = unbase64(request.device);
-  requireThat(device.length === 32 && await cardId(device) === request.id, 'Invalid card device');
-  return verifySignature(device, unbase64(request.sig), 'ryoku-card-erase-v1', concat(unhex(request.id), u64(request.at)));
-}
-// the cards of a batch as a holder proof signs them: in id order, each id's 8 bytes then the
-// version held as a u64
-export function batchBytes(cards) {
-  return concat(...Object.keys(cards).sort().flatMap(id => [unhex(id), u64(cards[id])]));
-}
-// resolves to the badge when its own device signed this very batch recently, throws otherwise;
-// the proof covers the badge id, its time and SHA-256 of the batch's cards
-export async function verifyHolder(holder, cards, env, now) {
-  requireThat(holder && typeof holder === 'object' && !Array.isArray(holder) && Object.keys(holder).sort().join(',') === 'at,badge,sig', 'Invalid holder');
-  requireThat(fresh(holder.at, now), 'Invalid holder time');
-  const badge = await verifyCode('RYB', holder.badge, env);
-  const payload = concat(unhex(badge.id), u64(holder.at), unhex(await digest(batchBytes(cards))));
-  requireThat(await verifySignature(badge.device, unbase64(holder.sig), 'ryoku-pull-v2', payload), 'Invalid holder signature');
-  return badge;
-}
-// A badge holder takes their own approved team design off their card, or puts it back. Their
-// badge's device key signs the design's hash, the moment and which way, so no one else's key can
-// silence a design, and a withdrawal replayed as a restore never verifies.
-export async function verifyDesignRetire(input, env, now) {
-  requireThat(input && typeof input === 'object' && !Array.isArray(input), 'Invalid design retirement');
-  const keys = Object.keys(input).sort().join(',');
-  requireThat(keys === 'at,badge,sha,sig' || (keys === 'at,badge,sha,sig,undo' && typeof input.undo === 'boolean'), 'Invalid design retirement');
-  requireThat(typeof input.sha === 'string' && SHA.test(input.sha) && fresh(input.at, now), 'Invalid design hash or timestamp');
-  const badge = await verifyCode('RYB', input.badge, env);
-  const payload = concat(unhex(input.sha), u64(input.at), new Uint8Array([input.undo === true ? 1 : 0]));
-  requireThat(await verifySignature(badge.device, unbase64(input.sig), 'ryoku-design-retire-v1', payload), 'Invalid design retirement signature');
-  return badge;
-}
-export async function verifyUpload(header, method, path, sha, env, now) {
-  requireThat(typeof header === 'string', 'Missing upload authorization');
-  const match = /^([12])\.(0|[1-9][0-9]*)\.([A-Za-z0-9+/=]+)$/.exec(header);
-  requireThat(match && Number.isSafeInteger(Number(match[2])) && Math.abs(now - Number(match[2])) <= 300, 'Invalid upload authorization window');
-  const payload = encoder.encode(`${method}\n${path}\n${match[2]}\n${sha}`);
-  requireThat(await verifySignature(issuerKey(Number(match[1]), env), unbase64(match[3]), 'ryoku-upload-v1', payload), 'Invalid upload signature');
-}
-export function jpegDimensions(bytes) {
-  requireThat(bytes.length >= 4 && bytes[0] === 255 && bytes[1] === 216, 'Invalid JPEG header');
-  let offset = 2;
-  while (offset < bytes.length) {
-    requireThat(bytes[offset++] === 255, 'Invalid JPEG marker');
-    while (bytes[offset] === 255) offset++;
-    const marker = bytes[offset++];
-    requireThat(marker !== undefined && marker !== 0 && marker !== 216 && marker !== 217 && marker !== 218, 'Missing JPEG frame');
-    if (marker === 1 || (marker >= 208 && marker <= 215)) continue;
-    requireThat(offset + 2 <= bytes.length, 'Truncated JPEG segment');
-    const length = (bytes[offset] << 8) | bytes[offset + 1];
-    requireThat(length >= 2 && offset + length <= bytes.length, 'Truncated JPEG segment');
-    if (marker >= 192 && marker <= 207 && ![196, 200, 204].includes(marker)) {
-      requireThat(length >= 8, 'Invalid JPEG frame');
-      const height = (bytes[offset + 3] << 8) | bytes[offset + 4], width = (bytes[offset + 5] << 8) | bytes[offset + 6];
-      requireThat(width > 0 && height > 0 && width <= 1120 && height <= 780, 'JPEG dimensions exceed 1120x780');
-      return { width, height };
-    }
-    offset += length;
-  }
-  throw new InputError('Missing JPEG frame');
 }
