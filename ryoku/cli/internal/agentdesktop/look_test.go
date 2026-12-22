@@ -2,12 +2,15 @@ package agentdesktop
 
 import (
 	"context"
+	"crypto/sha256"
 	"encoding/base64"
+	"fmt"
 	"image"
 	"image/color"
 	"image/png"
 	"os"
 	"path/filepath"
+	"slices"
 	"testing"
 	"time"
 
@@ -158,5 +161,67 @@ func TestColoursTellOnePhotoFromAnother(t *testing.T) {
 	}
 	if far(draw(teal, false), draw(red, false)) == 0 || far(draw(teal, false), draw(teal, true)) != 0 {
 		t.Error("the photo or the caret is judged wrong")
+	}
+}
+
+// With 300 links in view the focused password field was not listed, and the
+// agent typed there.
+func TestALongPageKeepsWhatMatters(t *testing.T) {
+	snap := uiSnapshot{Refs: map[string]uiRef{}}
+	add := func(el uiElement) {
+		el.Ref = fmt.Sprintf("e%d", len(snap.Elements)+1)
+		snap.Refs[el.Ref] = uiRef{}
+		snap.Elements = append(snap.Elements, el)
+	}
+	add(uiElement{Role: "document web", Name: "Shop"})
+	for range 200 {
+		add(uiElement{Role: "link", Name: "above", Off: true})
+	}
+	for range 298 {
+		add(uiElement{Role: "link", Name: "in view"})
+	}
+	add(uiElement{Role: "password text", States: []string{"focused"}})
+	add(uiElement{Role: "button", Name: "below", Off: true})
+	snap.shorten()
+	count := map[string]int{}
+	for _, el := range snap.Elements {
+		count[el.Role+el.Name]++
+	}
+	if !snap.cut || len(snap.Elements) != uiElementLimit || len(snap.Refs) != uiElementLimit || count["linkin view"] != 298 || count["password text"] != 1 || count["document webShop"] != 1 {
+		t.Errorf("kept %v, cut %v", count, snap.cut)
+	}
+	add(uiElement{Role: "link", Name: "in view"})
+	snap.shorten()
+	if last := snap.Elements[len(snap.Elements)-1]; last.Role != "password text" || len(snap.Elements) != uiElementLimit {
+		t.Errorf("the field with the focus went, %v is last", last)
+	}
+	short := uiSnapshot{Elements: []uiElement{{Role: "button"}}}
+	if short.shorten(); short.cut {
+		t.Error("a short window is called cut")
+	}
+}
+
+func TestClipboardSumTellsWhatElseIsOffered(t *testing.T) {
+	types, html := "text/plain\ntext/plain;charset=utf-8\nTEXT\nSTRING\nUTF8_STRING\n", ""
+	old := wlPaste
+	t.Cleanup(func() { wlPaste = old })
+	wlPaste = func(_ context.Context, args ...string) []byte {
+		switch {
+		case args[0] == "--list-types":
+			return []byte(types)
+		case slices.Contains(args, "text/html"):
+			return []byte(html)
+		}
+		return []byte("echo fine")
+	}
+	want := fmt.Sprintf("%x", sha256.Sum256([]byte("echo fine")))
+	if got := clipboardSum(context.Background()); got != want {
+		t.Errorf("plain text gives %s", got)
+	}
+	types, html = types+"text/html\n", "<b>rm</b>"
+	first := clipboardSum(context.Background())
+	html = "<b>ls</b>"
+	if first == want || clipboardSum(context.Background()) == first {
+		t.Error("other words beside the plain ones went unseen")
 	}
 }

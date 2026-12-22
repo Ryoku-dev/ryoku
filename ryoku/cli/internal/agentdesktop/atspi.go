@@ -95,6 +95,7 @@ type uiSnapshot struct {
 	Refs     map[string]uiRef `json:"-"`
 	Note     string           `json:"note,omitempty"`
 	windowID string
+	cut      bool // something of the window is not listed
 }
 
 func a11yBus() (*dbus.Conn, error) {
@@ -214,7 +215,12 @@ func (n a11yNode) text(ctx context.Context) string {
 	if count <= 0 || n.call(ctx, "org.a11y.atspi.Text", "GetText", &text, int32(0), min(count, 240)) != nil {
 		return ""
 	}
-	return cleanLabel(text)
+	const embedded = "\uFFFC" // stands for a child in the text
+	text = cleanLabel(strings.ReplaceAll(text, embedded, " "))
+	if count > 240 {
+		text += "…"
+	}
+	return text
 }
 
 func (n a11yNode) pid() uint32 {
@@ -356,11 +362,11 @@ func readWindow(ctx context.Context, window wm.Window) (uiSnapshot, error) {
 	shot, shotErr := lastCapture()
 	toShot := boxMapper(window, shot, shotErr == nil)
 	tree := &uiNode{node: frame}
-	visited := tree.read(ctx)
+	snap.cut = tree.read(ctx)
 	dx, dy := shadowInset(tree.box, window)
 	var walk func(n *uiNode, depth int)
 	walk = func(n *uiNode, depth int) {
-		if len(snap.Elements) >= uiElementLimit || (depth > 0 && !n.states[stateShowing]) {
+		if depth > 0 && !n.states[stateShowing] {
 			return
 		}
 		if n.listed() {
@@ -395,8 +401,9 @@ func readWindow(ctx context.Context, window wm.Window) (uiSnapshot, error) {
 	}
 	walk(tree, 0)
 	snap.dropRepeats()
+	snap.shorten()
 	switch {
-	case visited >= uiNodeBudget || len(snap.Elements) >= uiElementLimit:
+	case snap.cut:
 		snap.Note = "The tree was cut short. Act on what is listed or use the screenshot."
 	case len(snap.Elements) == 0 && snap.App == "electron":
 		// Electron does not notice AT-SPI on Linux: an app lists its controls
@@ -437,8 +444,7 @@ func (n *uiNode) says(ctx context.Context) {
 	if n.name != "" || !slices.Contains(proseRoles, n.role) || n.states[stateEditable] {
 		return
 	}
-	const embedded = "\uFFFC" // stands for a child in the text
-	n.name = cleanLabel(strings.ReplaceAll(n.node.text(ctx), embedded, " "))
+	n.name = n.node.text(ctx)
 	n.prose = n.name != ""
 }
 
@@ -484,12 +490,13 @@ func (n *uiNode) fill(ctx context.Context, top bool) {
 
 // read fills the tree one level at a time, many widgets at once: every
 // question is a round trip to the app, and one after another a long list took
-// a quarter of a second. It returns how many widgets it read.
-func (n *uiNode) read(ctx context.Context) int {
-	visited := 0
-	for level, depth := []*uiNode{n}, 0; len(level) > 0 && depth <= 40 && visited < uiNodeBudget && ctx.Err() == nil; depth++ {
-		level = level[:min(len(level), uiNodeBudget-visited)]
-		visited += len(level)
+// a quarter of a second. It says whether anything was left out.
+func (n *uiNode) read(ctx context.Context) bool {
+	visited, level, cut := 0, []*uiNode{n}, false
+	for depth := 0; len(level) > 0 && depth <= 40 && visited < uiNodeBudget && ctx.Err() == nil; depth++ {
+		room := min(len(level), uiNodeBudget-visited)
+		level, cut = level[:room], room < len(level)
+		visited += room
 		var wait sync.WaitGroup
 		slots := make(chan struct{}, 32)
 		for _, node := range level {
@@ -507,7 +514,30 @@ func (n *uiNode) read(ctx context.Context) int {
 		}
 		level = next
 	}
-	return visited
+	return cut || len(level) > 0 || ctx.Err() != nil
+}
+
+// shorten keeps a long page to uiElementLimit lines. What is in view and what
+// has the focus stay: a password field under 300 links was not listed, and
+// what was typed there was taken for plain text.
+func (s *uiSnapshot) shorten() {
+	over := len(s.Elements) - uiElementLimit
+	if over <= 0 {
+		return
+	}
+	s.cut = true
+	keep := func(el uiElement) bool {
+		return slices.Contains(el.States, "focused") || el.Role == "document web" || el.Role == "dialog" || el.Role == "alert"
+	}
+	for _, scrolledOff := range []bool{true, false} {
+		for i := len(s.Elements) - 1; i >= 0 && over > 0; i-- {
+			if el := s.Elements[i]; el.Off == scrolledOff && !keep(el) {
+				delete(s.Refs, el.Ref)
+				s.Elements = slices.Delete(s.Elements, i, i+1)
+				over--
+			}
+		}
+	}
 }
 
 // dropRepeats leaves out what costs a line of every reading and says nothing:

@@ -3,6 +3,8 @@ package agentdesktop
 import (
 	"bytes"
 	"context"
+	"crypto/sha256"
+	"encoding/hex"
 	"errors"
 	"fmt"
 	"io"
@@ -87,6 +89,30 @@ func openable(path string) error {
 		return fmt.Errorf("%s is a program; open only opens documents and pages", path)
 	}
 	return nil
+}
+
+// wlPaste reads the clipboard; tests swap it.
+var wlPaste = func(ctx context.Context, args ...string) []byte {
+	ctx, cancel := context.WithTimeout(ctx, 2*time.Second)
+	defer cancel()
+	body, _ := exec.CommandContext(ctx, "wl-paste", args...).Output()
+	return body
+}
+
+var plainText = regexp.MustCompile(`^(?i:text/plain(;charset=[\w-]+)?|TEXT|STRING|UTF8_STRING)$`)
+
+// clipboardSum is the SHA-256 of a clipboard that holds plain text only. A
+// page can put other words beside the plain ones, so what else is offered
+// counts too, and then the sum matches no text.
+func clipboardSum(ctx context.Context) string {
+	types, sum := wlPaste(ctx, "--list-types"), sha256.New()
+	for _, kind := range strings.Fields(string(types)) {
+		if !plainText.MatchString(kind) {
+			fmt.Fprintf(sum, "%s\x00%s\x00", kind, wlPaste(ctx, "-n", "-t", kind))
+		}
+	}
+	sum.Write(wlPaste(ctx, "-n"))
+	return hex.EncodeToString(sum.Sum(nil))
 }
 
 var pngMagic = []byte("\x89PNG\r\n\x1a\n")

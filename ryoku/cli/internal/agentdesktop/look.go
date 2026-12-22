@@ -38,7 +38,9 @@ type deskLook struct {
 	Window   string       `json:"window,omitempty"`
 	Controls []uiElement  `json:"controls"`
 	Note     string       `json:"note,omitempty"`
-	Output   string       `json:"output"`
+	// not every control of the window is listed
+	Cut    bool   `json:"cut,omitempty"`
+	Output string `json:"output"`
 	// the pixels every box and pointer coordinate is in
 	Width  int `json:"width"`
 	Height int `json:"height"`
@@ -49,7 +51,9 @@ type deskLook struct {
 	// the mean colour of each patch of the window, to tell one photo from
 	// another where nothing on screen has a name
 	Colors string `json:"colors,omitempty"`
-	shot   capture
+	// tells one clipboard from another; only when asked for
+	Clip string `json:"clip,omitempty"`
+	shot capture
 }
 
 const patch = 40
@@ -139,7 +143,7 @@ func lookAtDesktop(ctx context.Context, client *wm.Client, windowID string, pict
 		if len(snap.Elements) > 0 && !onlyFrame(snap.Elements, out.Windows, target.ID) {
 			out.Controls = snap.Elements
 		}
-		out.Note = snap.Note
+		out.Note, out.Cut = snap.Note, snap.cut
 	}
 	if secureOpen() {
 		out.Typing = typingSecret
@@ -226,6 +230,9 @@ func lookTool(ctx context.Context, args map[string]any) ([]map[string]any, error
 	seen, err := lookAtDesktop(ctx, wm.Open(), str(args, "window"), picture, settle, colors)
 	if err != nil {
 		return nil, err
+	}
+	if clip, _ := args["clipboard"].(bool); clip {
+		seen.Clip = clipboardSum(ctx)
 	}
 	body, err := json.Marshal(seen)
 	if err != nil {
