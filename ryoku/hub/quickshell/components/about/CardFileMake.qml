@@ -174,13 +174,6 @@ Column {
             wrapMode: Text.WrapAnywhere
             elide: Text.ElideNone
         }
-        Label {
-            width: parent.width
-            text: I18n.tr("What the person who adds it will see")
-            typeRole: "label"
-            font.weight: Font.DemiBold
-        }
-        CardChecks { width: parent.width; checks: root.made ? root.made.checks || [] : [] }
         Column {
             width: parent.width
             visible: root.done
@@ -224,5 +217,12 @@ Column {
                 elide: Text.ElideNone
             }
         }
+        Label {
+            width: parent.width
+            text: I18n.tr("What the person who adds it will see")
+            typeRole: "label"
+            font.weight: Font.DemiBold
+        }
+        CardChecks { width: parent.width; checks: root.made ? root.made.checks || [] : [] }
     }
 }

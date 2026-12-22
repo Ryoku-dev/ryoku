@@ -230,14 +230,15 @@ FocusScope {
                         strokeWidth: addButton.activeFocus ? 2 : 1
                         strokeColor: addButton.activeFocus ? Lithic.fg : addButton.live ? Lithic.jasper : Lithic.vein
                         opacity: addButton.live || root.busy ? 1 : 0.8
-                        Rectangle {
-                            visible: !Lithic.reduceMotion && root.held > 0
-                            x: 2
-                            y: 2
-                            height: parent.height - 4
-                            width: (parent.width - 4) * root.held
-                            color: Lithic.jasper
-                        }
+                    }
+                    // the hold, as a bar along the foot of the button, whatever the style's corners
+                    Rectangle {
+                        visible: !Lithic.reduceMotion && root.held > 0
+                        x: 14
+                        y: parent.height - 10
+                        height: 4
+                        width: (parent.width - 28) * root.held
+                        color: Lithic.jasper
                     }
                     Label {
                         anchors.centerIn: parent

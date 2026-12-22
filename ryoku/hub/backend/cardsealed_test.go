@@ -93,3 +93,25 @@ func TestSealedCardBadgeOnlyWhenVerified(t *testing.T) {
 		t.Fatalf("a revoked badge must not show: %+v", c)
 	}
 }
+
+// A received card's files are unpacked for the locked box and for nothing else: no other code
+// path in the Hub's backend puts them on disk where the shell could load them.
+func TestReceivedCardIsUnpackedOnlyForTheBox(t *testing.T) {
+	files, err := filepath.Glob("*.go")
+	if err != nil {
+		t.Fatal(err)
+	}
+	var callers []string
+	for _, f := range files {
+		if strings.HasSuffix(f, "_test.go") {
+			continue
+		}
+		raw, _ := os.ReadFile(f)
+		if strings.Contains(string(raw), "cardfileExtract(") && f != "cardfilezip.go" {
+			callers = append(callers, f)
+		}
+	}
+	if len(callers) != 1 || callers[0] != "cardboxrun.go" {
+		t.Fatalf("cardfileExtract is called from %v, want only cardboxrun.go", callers)
+	}
+}
