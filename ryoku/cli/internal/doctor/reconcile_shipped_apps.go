@@ -7,6 +7,7 @@ import (
 	"strings"
 
 	"ryoku-cli/internal/host"
+	"ryoku-cli/internal/ryokuapps"
 	"ryoku-cli/internal/ryokumanifest"
 	"ryoku-cli/internal/sys"
 
@@ -26,7 +27,7 @@ type shippedApp struct {
 
 // shippedApps is the deliver-once table. It lives in the manifest package so the
 // release's control manifest and this reconciler read one list, never two.
-func shippedApps() []shippedApp {
+var shippedApps = func() []shippedApp {
 	apps := ryokumanifest.Apps()
 	out := make([]shippedApp, 0, len(apps))
 	for _, a := range apps {
@@ -123,14 +124,16 @@ func reconcileShippedApps(checkOnly bool) recResult {
 		return okRes(i18n.T("shipped apps are not managed on this host"))
 	}
 	apps, unavailable := supportedShippedApps(manager, shippedApps())
-	installed, asDep := map[string]bool{}, map[string]bool{}
+	installed, asDep, seen := map[string]bool{}, map[string]bool{}, provisioned()
 	for _, a := range apps {
 		if appInstalled(a.pkg) {
 			installed[a.pkg] = true
 			asDep[a.pkg] = appInstalledAsDep(a.pkg)
+		} else if _, held := ryokuapps.Held(a.pkg); held {
+			seen[a.pkg] = true // removed or turned off in Settings: gone counts as the user's call
 		}
 	}
-	plan := planShippedApps(apps, installed, asDep, provisioned())
+	plan := planShippedApps(apps, installed, asDep, seen)
 
 	if len(plan.install) == 0 && len(plan.adopt) == 0 && len(plan.explicit) == 0 {
 		if len(plan.removed) > 0 {

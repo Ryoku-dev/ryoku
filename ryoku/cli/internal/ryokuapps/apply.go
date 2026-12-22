@@ -11,8 +11,9 @@ import (
 )
 
 // apply carries an app's choice into this account: Off takes it out of app
-// search and stops its user units, On puts both back. Root cannot reach a
-// user's launcher or user manager, so Settings runs this after the helper.
+// search and stops its user units, On puts both back, and Removed stops the
+// units the package left enabled. Root cannot reach a user's launcher or user
+// manager, so Settings runs this after the helper.
 func apply(app App, systemctl func(args ...string) error) error {
 	c := ChoiceOf(app.ID)
 	off := c == Off
@@ -20,8 +21,12 @@ func apply(app App, systemctl func(args ...string) error) error {
 	if id := strings.TrimSuffix(app.DesktopID, ".desktop"); id != "" {
 		errs = append(errs, setHidden(id, off))
 	}
-	if off && len(app.StopUnits) > 0 {
-		errs = append(errs, systemctl(append([]string{"--user", "disable", "--now"}, app.StopUnits...)...))
+	if c != On && len(app.StopUnits) > 0 {
+		err := systemctl(append([]string{"--user", "disable", "--now"}, app.StopUnits...)...)
+		// Once the package is gone, systemctl fails when there was nothing to disable.
+		if off {
+			errs = append(errs, err)
+		}
 	}
 	if c == On && len(app.StartUnits) > 0 {
 		errs = append(errs, systemctl(append([]string{"--user", "enable", "--now"}, app.StartUnits...)...))

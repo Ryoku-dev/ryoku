@@ -1,6 +1,8 @@
 package doctor
 
 import (
+	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 )
@@ -56,6 +58,30 @@ func TestReconcileShippedAppsLeavesRemovedAppsRemoved(t *testing.T) {
 	}
 	if got.status != recNote || !strings.Contains(got.detail, "kitty") {
 		t.Fatalf("result = %+v, want a note naming kitty", got)
+	}
+}
+
+// Settings > Ryoku apps records its choice outside this ledger, and the doctor must honour it.
+func TestReconcileShippedAppsHonoursSettingsChoice(t *testing.T) {
+	for _, choice := range []string{"removed", "off"} {
+		withShippedAppTestState(t, map[string]bool{"kitty": true})
+		recordProvisioned("kitty")
+		old := shippedApps
+		t.Cleanup(func() { shippedApps = old })
+		shippedApps = func() []shippedApp { return []shippedApp{{"kitty", "terminal"}, {"ryofiles", "file manager"}} }
+		choices := filepath.Join(t.TempDir(), "apps.json")
+		if err := os.WriteFile(choices, []byte(`{"ryofiles": "`+choice+`"}`), 0o644); err != nil {
+			t.Fatal(err)
+		}
+		t.Setenv("RYOKU_APPS_FILE", choices)
+		installShippedApps = func(pkgs []string) { t.Errorf("%s in Settings, yet installed %v", choice, pkgs) }
+
+		if got := reconcileShippedApps(false); got.status != recNote || !strings.Contains(got.detail, "ryofiles") {
+			t.Errorf("%s: result = %+v, want a note naming ryofiles", choice, got)
+		}
+		if provisioned()["ryofiles"] {
+			t.Errorf("%s: the choice was copied into the ledger, where turning it back on cannot clear it", choice)
+		}
 	}
 }
 

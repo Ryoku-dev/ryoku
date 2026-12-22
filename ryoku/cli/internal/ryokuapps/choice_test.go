@@ -3,6 +3,7 @@ package ryokuapps
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -169,6 +170,25 @@ func TestApplyHidesAndStopsOffApps(t *testing.T) {
 	}
 	want := []string{"--user disable --now ryotunesd.socket ryotunesd.service", "--user enable --now ryotunesd.socket"}
 	if !slices.Equal(calls, want) {
+		t.Fatalf("systemctl calls %q, want %q", calls, want)
+	}
+}
+
+// The package takes the unit files with it, but not the links an account made when it enabled them.
+func TestApplyStopsRemovedApps(t *testing.T) {
+	resetChoices(t)
+	_ = setChoice("ryoni", Removed)
+	ryoni, _ := Lookup("ryoni")
+	var calls []string
+	err := apply(ryoni, func(args ...string) error {
+		calls = append(calls, strings.Join(args, " "))
+		// what systemctl answers when the unit is gone and was never enabled
+		return errors.New("exit status 1")
+	})
+	if err != nil {
+		t.Fatal("a unit that was never enabled made a clean removal fail:", err)
+	}
+	if want := []string{"--user disable --now ryoni-runtime.service"}; !slices.Equal(calls, want) {
 		t.Fatalf("systemctl calls %q, want %q", calls, want)
 	}
 }
