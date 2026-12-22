@@ -20,7 +20,7 @@ mkdir -p "$tmp/imports/Ryoku" "$tmp/bin" "$tmp/home" "$tmp/config" "$tmp/state" 
 chmod 700 "$tmp/runtime"
 # Offscreen there is no compositor behind Quickshell's WindowManager, so the
 # copy of Ryoku.Ui gets a Wm that reports one output with nothing fullscreen.
-cp -r "$root/ryoku/ui" "$tmp/imports/Ryoku/Ui"
+cp -R "$root/ryoku/ui" "$tmp/imports/Ryoku/Ui"
 cat > "$tmp/imports/Ryoku/Ui/Singletons/Wm.qml" <<'EOF'
 pragma Singleton
 import Quickshell
