@@ -221,6 +221,9 @@ func cardboxSupervise(j cardboxJob) error {
 		}
 		return fmt.Errorf("the locked box's compositor stopped: %s", weston.log)
 	case <-ctx.Done():
+		if !errors.Is(ctx.Err(), context.DeadlineExceeded) {
+			return errors.New("the locked box was stopped, most likely by its memory limit")
+		}
 		if j.Mode == "play" {
 			return nil // the play time is up
 		}
@@ -241,7 +244,9 @@ func cardboxScope(systemdRun string) bool {
 		ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 		defer cancel()
 		probe := `p=/sys/fs/cgroup$(cut -d: -f3 /proc/self/cgroup); echo $(cat $p/memory.max $p/memory.swap.max $p/pids.max)`
-		out, err := exec.CommandContext(ctx, systemdRun, "--user", "--scope", "--quiet", "--collect", "-p", "MemoryMax=64M", "-p", "MemorySwapMax=0", "-p", "TasksMax=32", "--", "sh", "-c", probe).Output()
+		probeCmd := exec.CommandContext(ctx, systemdRun, "--user", "--scope", "--quiet", "--collect", "-p", "MemoryMax=64M", "-p", "MemorySwapMax=0", "-p", "TasksMax=32", "--", "sh", "-c", probe)
+		probeCmd.Env = []string{"PATH=/usr/bin:/bin", "XDG_RUNTIME_DIR=" + cardboxRuntimeDir()}
+		out, err := probeCmd.Output()
 		scopeWorks = err == nil && strings.TrimSpace(string(out)) == "67108864 0 32"
 	})
 	return scopeWorks
@@ -284,9 +289,6 @@ func cardboxRun(ctx context.Context, j cardboxJob) error {
 	cmd.Cancel = func() error { return syscall.Kill(-cmd.Process.Pid, syscall.SIGTERM) }
 	cmd.WaitDelay = 5 * time.Second
 	cmd.Env = append(cmd.Env, "RYOKU_CARD_BOX=1", "XDG_RUNTIME_DIR="+cardboxRuntimeDir())
-	if bus := os.Getenv("DBUS_SESSION_BUS_ADDRESS"); bus != "" {
-		cmd.Env = append(cmd.Env, "DBUS_SESSION_BUS_ADDRESS="+bus)
-	}
 	cmd.Stdin = strings.NewReader(string(raw))
 	var log mediaDiagnostic
 	cmd.Stdout, cmd.Stderr = &log, &log
@@ -301,7 +303,8 @@ func cardboxRun(ctx context.Context, j cardboxJob) error {
 	return nil
 }
 
-// cardboxRuntimeDir is the user's runtime folder, where the user manager's bus lives.
+// cardboxRuntimeDir is the user's runtime folder, where the user manager's bus lives. A test that
+// points XDG_RUNTIME_DIR elsewhere still reaches the real manager through /run/user.
 func cardboxRuntimeDir() string {
 	if d := os.Getenv("XDG_RUNTIME_DIR"); d != "" {
 		if _, err := os.Stat(filepath.Join(d, "bus")); err == nil {

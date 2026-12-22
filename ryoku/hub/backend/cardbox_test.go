@@ -61,8 +61,13 @@ func cbEnv(t *testing.T) cfAuthor {
 // cbStore puts a card with the given QML into the binder the way accept does.
 func cbStore(t *testing.T, a cfAuthor, qml string, extra ...cfFile) string {
 	t.Helper()
+	return cbStoreWith(t, a, cfManifest(a.id, 1, "Box Test"), qml, extra...)
+}
+
+func cbStoreWith(t *testing.T, a cfAuthor, manifest, qml string, extra ...cfFile) string {
+	t.Helper()
 	sealed, qr := cfSeal(t, a, cfZip(t, append([]cfFile{
-		{name: "manifest.json", body: cfManifest(a.id, 1, "Box Test")}, {name: "Card.qml", body: qml}}, extra...)...))
+		{name: "manifest.json", body: manifest}, {name: "Card.qml", body: qml}}, extra...)...))
 	dir, _ := cardfileCardsDir()
 	card := filepath.Join(dir, a.id)
 	os.MkdirAll(card, 0700)
@@ -755,7 +760,7 @@ func TestCardboxKillsACardThatAllocatesWithoutEnd(t *testing.T) {
 		t.Skip("no systemd user scope with memory limits here; not running an allocation bomb on rlimits alone")
 	}
 	took, err := cbRenderShort(t, "import QtQuick\nItem { width: 630; height: 880\n Component.onCompleted: { var keep = []; while (true) keep.push(new Array(4000000).fill(1.5)) } }\n", 20)
-	if err == nil || took > 40*time.Second {
+	if err == nil || took > 40*time.Second || strings.Contains(err.Error(), "took too long") {
 		t.Fatal(took, err)
 	}
 }
@@ -785,7 +790,7 @@ func cbOuterWeston(t *testing.T) (socket string, stop func(), log string) {
 	os.Chmod(rt, 0700)
 	logFile := filepath.Join(rt, "outer.log")
 	f, _ := os.Create(logFile)
-	cmd := exec.Command(tools.weston, "--backend=headless", "--renderer=pixman", "--socket=outer", "--no-config", "--width=900", "--height=900")
+	cmd := exec.Command(tools.weston, "--backend=headless", "--renderer=pixman", "--shell=kiosk", "--socket=outer", "--no-config", "--width=900", "--height=900")
 	cmd.Env = []string{"XDG_RUNTIME_DIR=" + rt, "WAYLAND_DEBUG=server", "PATH=/usr/bin"}
 	cmd.Stdout, cmd.Stderr = f, f
 	cmd.SysProcAttr = &syscall.SysProcAttr{Setpgid: true}
@@ -857,10 +862,14 @@ func TestCardboxPlay(t *testing.T) {
 	if !strings.Contains(text, "set_title") || !strings.Contains(text, "xdg_toplevel") {
 		t.Error("the desktop never saw the card's window")
 	}
-	if strings.Contains(text, "set_fullscreen") || strings.Contains(text, "set_maximized") {
+	if strings.Contains(text, ".set_fullscreen(") || strings.Contains(text, ".set_maximized(") {
 		t.Error("the window asked for fullscreen or maximised")
 	}
-	if strings.Contains(text, `bind(`) && regexpBind(text, "wl_data_device_manager") {
+	// The outer weston runs the kiosk shell, which starts no client of its own, so every bind is the nested weston's.
+	if !regexpBind(text, "wl_compositor") {
+		t.Error("the log shows no client at all, so the clipboard check proves nothing")
+	}
+	if regexpBind(text, "wl_data_device_manager") {
 		t.Error("the nested weston bound the clipboard, so the card could reach it")
 	}
 }
@@ -887,3 +896,116 @@ func TestCardboxPlayFindsNoDesktop(t *testing.T) {
 }
 
 func image2(w, h int) *image.RGBA { return image.NewRGBA(image.Rect(0, 0, w, h)) }
+
+// --- the card's music: decoded by the media worker, played by the host, never by the box ---
+
+func cbWav(ms int) []byte {
+	size := ms * musicBytesPerMS
+	pcm := make([]byte, size)
+	for i := 0; i+3 < size; i += 4 {
+		binary.LittleEndian.PutUint16(pcm[i:], uint16(int16(8000*float64(i%480-240)/240)))
+		binary.LittleEndian.PutUint16(pcm[i+2:], uint16(int16(8000*float64(i%480-240)/240)))
+	}
+	return append(musicHeader(size), pcm...)
+}
+
+func TestCardboxSongIsDecodedInTheMediaWorker(t *testing.T) {
+	if _, err := exec.LookPath("bwrap"); err != nil {
+		t.Skip("the media worker needs bwrap")
+	}
+	if _, err := exec.LookPath("ffmpeg"); err != nil {
+		t.Skip("the media worker needs ffmpeg")
+	}
+	path := filepath.Join(t.TempDir(), "song.wav")
+	if err := cardboxSong(cbWav(1500), path); err != nil {
+		t.Fatal(err)
+	}
+	got, _ := os.ReadFile(path)
+	if len(got) != musicHeaderSize+1500*musicBytesPerMS || !bytes.Equal(got[:musicHeaderSize], musicHeader(1500*musicBytesPerMS)) {
+		t.Fatalf("decoded track is %d bytes", len(got))
+	}
+	if err := cardboxSong([]byte("this is not audio at all"), filepath.Join(t.TempDir(), "x.wav")); err == nil {
+		t.Fatal("a file that is not audio was accepted")
+	}
+}
+
+func TestCardboxPlayTrackLoopsUntilCancelled(t *testing.T) {
+	bin := t.TempDir()
+	log := filepath.Join(bin, "plays")
+	os.WriteFile(filepath.Join(bin, "pw-play"), []byte("#!/bin/sh\necho \"$1\" >> "+log+"\nsleep 1.2\n"), 0700)
+	t.Setenv("PATH", bin+":"+os.Getenv("PATH"))
+	ctx, cancel := context.WithTimeout(context.Background(), 4*time.Second)
+	defer cancel()
+	cardboxPlayTrack(ctx, "/x/song.wav")
+	raw, _ := os.ReadFile(log)
+	if n := strings.Count(string(raw), "/x/song.wav"); n < 2 {
+		t.Fatalf("the track played %d times, want it looped", n)
+	}
+	// A player that fails at once must not spin.
+	os.WriteFile(filepath.Join(bin, "pw-play"), []byte("#!/bin/sh\necho x >> "+log+"\nexit 1\n"), 0700)
+	os.Remove(log)
+	cardboxPlayTrack(context.Background(), "/x/song.wav")
+	if raw, _ = os.ReadFile(log); strings.Count(string(raw), "x") != 1 {
+		t.Fatalf("a failing player was started %d times", strings.Count(string(raw), "x"))
+	}
+}
+
+func TestCardboxLauncher(t *testing.T) {
+	self := "/x/ryoku-hub"
+	old := scopeWorks
+	t.Cleanup(func() { scopeWorks = old })
+	scopeOnce.Do(func() {})
+	scopeWorks = true
+	argv, err := cardboxLauncher(120, self)
+	if sd, e := exec.LookPath("systemd-run"); e != nil {
+		t.Skip("no systemd-run:", sd)
+	}
+	joined := strings.Join(argv, " ")
+	for _, want := range []string{"--user", "--scope", "MemoryMax=", "MemorySwapMax=0", "TasksMax=", "CPUQuota=", "RuntimeMaxSec=150", self + " __card-box"} {
+		if err != nil || !strings.Contains(joined, want) {
+			t.Errorf("scope launcher lacks %q: %v %s", want, err, joined)
+		}
+	}
+	scopeWorks = false
+	argv, err = cardboxLauncher(120, self)
+	if _, e := exec.LookPath("prlimit"); e != nil {
+		t.Skip("no prlimit")
+	}
+	joined = strings.Join(argv, " ")
+	for _, want := range []string{"--cpu=240", "--fsize=", "--core=0", self + " __card-box"} {
+		if err != nil || !strings.Contains(joined, want) {
+			t.Errorf("rlimit launcher lacks %q: %v %s", want, err, joined)
+		}
+	}
+	if strings.Contains(joined, "--as=") || strings.Contains(joined, "--data=") || strings.Contains(joined, "--nproc=") {
+		t.Error("the fallback must not limit address space, data or processes: they break llvmpipe and Qt")
+	}
+}
+
+// Play hands a card's declared track to the host's player, decoded by the media worker first.
+func TestCardboxPlayPlaysTheDeclaredTrack(t *testing.T) {
+	a := cbEnv(t)
+	cbGate(t)
+	if _, err := exec.LookPath("ffmpeg"); err != nil {
+		t.Skip("the media worker needs ffmpeg")
+	}
+	bin := t.TempDir()
+	log := filepath.Join(bin, "plays")
+	os.WriteFile(filepath.Join(bin, "pw-play"), []byte("#!/bin/sh\ncat \"$1\" > "+log+"\nsleep 2\n"), 0700)
+	t.Setenv("PATH", bin+":"+os.Getenv("PATH"))
+	manifest := strings.TrimSuffix(cfManifest(a.id, 1, "Box Test"), "}") + `,"music":"theme.wav"}`
+	cbStoreWith(t, a, manifest, cbGoodQML, cfFile{name: "theme.wav", body: string(cbWav(1500))})
+	socket, _, _ := cbOuterWeston(t)
+	t.Setenv("WAYLAND_DISPLAY", socket)
+	old := cardboxPlaySeconds
+	cardboxPlaySeconds = 7
+	t.Cleanup(func() { cardboxPlaySeconds = old })
+	if err := cardboxPlay(a.id); err != nil {
+		t.Fatal(err)
+	}
+	raw, _ := os.ReadFile(log)
+	if !strings.HasPrefix(string(raw), "RIFF") {
+		t.Fatalf("the player never got the decoded track: %q", raw)
+	}
+	cbNoLeftovers(t)
+}
