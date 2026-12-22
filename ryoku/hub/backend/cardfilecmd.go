@@ -3,6 +3,8 @@ package main
 import (
 	"archive/zip"
 	"bytes"
+	"crypto/sha256"
+	"encoding/hex"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -16,7 +18,7 @@ import (
 	"time"
 )
 
-const cardfileUsage = "usage: ryoku-hub cardfile make <folder> <out.ryocard> | check <file> | accept [--allow-older] <file> | render <cardId> | play <cardId>  (QR text on stdin for check and accept)"
+const cardfileUsage = "usage: ryoku-hub cardfile make <folder> <out.ryocard> | check <file> | accept --hash <sha256> [--allow-older] <file> | qr <out.png> | qr-read <picture> | render <cardId> | play <cardId>  (QR text on stdin for check, accept and qr)"
 
 // cardfileCommand runs ryoku-hub cardfile. The QR text always comes from stdin, never from argv.
 func cardfileCommand(args []string, stdin io.Reader, out io.Writer) error {
@@ -27,23 +29,40 @@ func cardfileCommand(args []string, stdin io.Reader, out io.Writer) error {
 	case args[0] == "make" && len(args) == 3:
 		return cardfileMake(args[1], args[2], out)
 	case args[0] == "check" && len(args) == 2:
-		return cardfileRead(stdin, func(qr string) error { return cardfileCheckOrAccept(false, args[1], qr, false, out) })
+		return cardfileRead(stdin, func(qr string) error { return cardfileCheck(args[1], qr, out) })
 	case (args[0] == "render" || args[0] == "play") && len(args) == 2:
 		return cardfileBoxCommand(args[0], args[1], out)
+	case args[0] == "qr" && len(args) == 2:
+		return cardfileRead(stdin, func(qr string) error {
+			if e := cardfileQRDraw(args[1], qr); e != nil {
+				return e
+			}
+			return cardfilePrint(out, map[string]any{"ok": true, "path": args[1]})
+		})
+	case args[0] == "qr-read" && len(args) == 2:
+		text, e := cardfileQRRead(args[1])
+		if e != nil {
+			return e
+		}
+		return cardfilePrint(out, map[string]any{"ok": true, "text": text})
 	case args[0] == "accept":
-		older := false
+		older, hash := false, ""
 		var files []string
-		for _, a := range args[1:] {
-			if a == "--allow-older" {
+		for i := 1; i < len(args); i++ {
+			switch {
+			case args[i] == "--allow-older":
 				older = true
-			} else {
-				files = append(files, a)
+			case args[i] == "--hash" && i+1 < len(args):
+				i++
+				hash = args[i]
+			default:
+				files = append(files, args[i])
 			}
 		}
-		if len(files) != 1 {
+		if len(files) != 1 || hash == "" {
 			return errors.New(cardfileUsage)
 		}
-		return cardfileRead(stdin, func(qr string) error { return cardfileCheckOrAccept(true, files[0], qr, older, out) })
+		return cardfileRead(stdin, func(qr string) error { return cardfileAccept(files[0], qr, hash, older, out) })
 	}
 	return errors.New(cardfileUsage)
 }
@@ -72,10 +91,25 @@ func cardfileLoad(path, qr string) (cardfileReport, []byte) {
 	return cardfileInspect(sealed, qr), sealed
 }
 
-func cardfileCheckOrAccept(accept bool, path, qr string, allowOlder bool, out io.Writer) error {
+func cardfileHash(sealed []byte) string {
+	sum := sha256.Sum256(sealed)
+	return hex.EncodeToString(sum[:])
+}
+
+func cardfileCheck(path, qr string, out io.Writer) error {
 	r, sealed := cardfileLoad(path, qr)
-	if !accept {
-		return cardfilePrint(out, r)
+	if sealed != nil {
+		r.SHA256 = cardfileHash(sealed)
+	}
+	return cardfilePrint(out, r)
+}
+
+// cardfileAccept stores a card only when the file is the one the person saw the report for: hash is
+// the sha256 the check printed.
+func cardfileAccept(path, qr, hash string, allowOlder bool, out io.Writer) error {
+	r, sealed := cardfileLoad(path, qr)
+	if sealed == nil || cardfileHash(sealed) != strings.ToLower(strings.TrimSpace(hash)) {
+		return errors.New("the file changed since it was checked; check it again before adding")
 	}
 	reply := map[string]any{"ok": r.OK, "manifest": r.Manifest, "checks": r.Checks}
 	if !r.OK {

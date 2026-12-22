@@ -19,6 +19,7 @@ type cardfileReport struct {
 	OK       bool          `json:"ok"`
 	Manifest *cardManifest `json:"manifest"`
 	Checks   []cardCheck   `json:"checks"`
+	SHA256   string        `json:"sha256,omitempty"`
 	Older    bool          `json:"-"`
 	zip      []byte
 	author   []byte
