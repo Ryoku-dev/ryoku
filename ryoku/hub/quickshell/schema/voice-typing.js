@@ -125,6 +125,7 @@ var rows = [
     model("parakeet-110m", "Parakeet 110M", "English only. Small and quick, 135 MB download", ["parakeet", "english", "small", "download"]),
     model("parakeet-v2", "Parakeet 0.6B", "English only. Clearly more accurate, still quick on a CPU", ["parakeet", "english", "accurate"]),
     model("parakeet-ultra", "Parakeet Ultra", "25 European languages, detected by itself", ["parakeet", "ultra", "european", "multilingual"]),
+    model("gigaam-v4", "GigaAM v4", "Russian and English, 255 MB download", ["gigaam", "russian", "english", "download"]),
     model("whisper-turbo", "Whisper Large v3 Turbo", "About 100 languages, for anything outside Parakeet's set", ["whisper", "turbo", "multilingual", "languages"]),
 
     { id: "vt-source", section: "microphone", label: "Microphone",

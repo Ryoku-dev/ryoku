@@ -6,7 +6,7 @@ following third-party work.
 ## transcribe.cpp
 
 - Upstream: https://github.com/handy-computer/transcribe.cpp
-- Revision: v0.4.2 (pinned in `ryoku/dictation/CMakeLists.txt` with a SHA-256 of
+- Revision: v0.6.0 (pinned in `ryoku/dictation/CMakeLists.txt` with a SHA-256 of
   the release tarball)
 - Licence: MIT
 - Used as: the speech inference engine, built from source and linked into

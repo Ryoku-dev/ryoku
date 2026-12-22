@@ -190,6 +190,14 @@ func dictationCatalogue() []dictationModel {
 			File:   "parakeet-ultra-Q8_0.gguf",
 		},
 		{
+			ID: "gigaam-v4", Label: "GigaAM v4", Language: "Russian and English",
+			Detail: "The most accurate choice for Russian, and it handles English too.",
+			WER:    "2.05%", Size: "255 MB", SizeBytes: 255076352, Licence: "MIT",
+			URL:    "https://huggingface.co/handy-computer/gigaam-v4-e2e-rnnt-gguf/resolve/main/gigaam-v4-e2e-rnnt-Q8_0.gguf",
+			SHA256: "debd6179b9948beba5c60c0944285e577f732610dd50dee1233884e4b46e3e29",
+			File:   "gigaam-v4-e2e-rnnt-Q8_0.gguf",
+		},
+		{
 			ID: "whisper-turbo", Label: "Whisper Large v3 Turbo", Language: "About 100 languages",
 			Detail: "Whisper's wide language coverage for anything outside Parakeet's set.",
 			WER:    "2.01%", Size: "886 MB", SizeBytes: 886381728, Licence: "MIT",

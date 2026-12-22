@@ -31,8 +31,8 @@ pkg_check_modules(XKB REQUIRED IMPORTED_TARGET xkbcommon)
 find_package(Threads REQUIRED)
 
 # ── the speech engine, pinned ────────────────────────────────────────────────
-set(TRANSCRIBE_VERSION 0.4.2)
-set(TRANSCRIBE_SHA256 5455374e18adaa0d79ff48104b13109d15dd6002edda999eda1179a86ea09c5b)
+set(TRANSCRIBE_VERSION 0.6.0)
+set(TRANSCRIBE_SHA256 ae169b69f2406878d61401c2779f7ba33e7de9328b6703362add4aabfcb28253)
 
 set(TRANSCRIBE_BUILD_TESTS OFF CACHE BOOL "" FORCE)
 set(TRANSCRIBE_BUILD_EXAMPLES OFF CACHE BOOL "" FORCE)

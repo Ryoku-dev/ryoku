@@ -1,6 +1,8 @@
 # Changelog: ryoku/hub/
 
 ## Unreleased
+- **Voice typing offers GigaAM v4 for Russian (#1218).** A 255 MB model that also
+  handles English. It needs the newer transcription engine this release ships.
 - **Two computers with the same name keep their own Ember key.** The name sent for
   the key was only the hostname, `ryoku` on most installs, and a new key replaces
   the one with the same name. It now carries a short mark for each computer, such
