@@ -38,11 +38,12 @@ QtObject {
         }, { timeout: 10000 });
     }
 
-    // what the files hold now; a missing file is off, the lock's own default
+    // what the files hold now; a missing file is off, the lock's own default. facelock is
+    // read as strictly as lock.sh does, so the switch never shows on for a file it ignores
     function load() {
         if (store.busy)
             return;
-        var argv = ["sh", "-c", "d=\"${XDG_CONFIG_HOME:-$HOME/.config}/qylock\"; for n in auth-retry facelock; do f=\"$d/$n\"; [ -r \"$f\" ] && [ -f \"$f\" ] && [ \"$(head -c 64 -- \"$f\")\" = on ] && echo \"$n\"; done; \"$HOME/.local/share/quickshell-lockscreen/face-ready.sh\" 2>/dev/null && echo ready; true"];
+        var argv = ["sh", "-c", "d=\"${XDG_CONFIG_HOME:-$HOME/.config}/qylock\"; f=\"$d/auth-retry\"; [ -r \"$f\" ] && [ -f \"$f\" ] && [ \"$(head -c 64 -- \"$f\")\" = on ] && echo auth-retry; f=\"$d/facelock\"; [ -f \"$f\" ] && [ ! -L \"$f\" ] && printf 'on\\n' | cmp -s -- - \"$f\" && echo facelock; \"$HOME/.local/share/quickshell-lockscreen/face-ready.sh\" 2>/dev/null && echo ready; true"];
         Changes.run(argv, function (ok, out) {
             if (!ok)
                 return;

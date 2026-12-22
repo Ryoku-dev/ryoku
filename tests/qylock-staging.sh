@@ -261,6 +261,22 @@ printf 'device_path = none\n' >"$RYOKU_FACE_ROOT/etc/howdy/config.ini"
 probe_face_preference off
 mv "$RYOKU_FACE_ROOT"/usr/lib/security/pam_{howdy,facelock}.so
 probe_face_preference on
+# FaceLock enforces infrared itself, unless its config turns that off.
+mkdir "$RYOKU_FACE_ROOT/etc/facelock"
+face_config="$RYOKU_FACE_ROOT/etc/facelock/config.toml"
+printf '[security]\n# require_ir = false\nrequire_ir = true\n' >"$face_config"
+probe_face_preference on
+for rule in '[security]\nrequire_ir = false' 'security.require_ir=false' 'security = { require_ir = false }'; do
+  printf "$rule\n" >"$face_config"
+  probe_face_preference off
+done
+# With both installed, one that may use a normal webcam rules out the other.
+touch "$RYOKU_FACE_ROOT/usr/lib/security/pam_howdy.so"
+printf 'device_path = /dev/video2\n' >"$RYOKU_FACE_ROOT/etc/howdy/config.ini"
+probe_face_preference off
+rm "$face_config"
+probe_face_preference on
+rm "$RYOKU_FACE_ROOT/usr/lib/security/pam_howdy.so"
 rm "$RYOKU_FACE_ROOT/dev/video2"
 probe_face_preference off
 touch "$RYOKU_FACE_ROOT/dev/video2"

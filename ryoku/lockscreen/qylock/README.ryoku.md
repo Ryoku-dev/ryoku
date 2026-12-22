@@ -114,7 +114,9 @@ symlinked, absent, or malformed preference does not enable face unlock.
 It needs an infrared camera, because a photo can fool a normal webcam. Without
 one, `face-ready.sh` keeps the lock on the stock password service and Settings
 hides the switch. With Howdy, the camera in its `device_path` must be the
-infrared one. The check reads camera formats with `v4l2-ctl` (v4l-utils).
+infrared one. With FaceLock, `require_ir` must not be `false`. With both
+installed, both have to pass. The check reads camera formats with `v4l2-ctl`
+(v4l-utils).
 
 The lock runs PAM as the user, so Howdy's face models must be readable by that
 user: `/etc/howdy/models` and the user's `.dat` file inside it.
