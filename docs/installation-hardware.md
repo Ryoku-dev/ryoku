@@ -406,6 +406,26 @@ the game. Some titles also behave differently between their own fullscreen optio
 and the compositor's, so it is worth trying borderless or windowed with Hyprland
 doing the fullscreen.
 
+## A game closes or stays black on its first frame on an Intel and NVIDIA laptop
+
+**Symptom.** On a laptop whose own screen runs on the Intel graphics and whose
+games run on the NVIDIA card, a Steam game opens a window and closes after a few
+seconds, or stays black. A Proton log may end with `DXGI_ERROR_80004005` on
+`Present`. A game that does it once keeps doing it (#1222).
+
+**Cause.** Not pinned down. Both cards work on their own; what fails is handing
+the first picture drawn on NVIDIA to a desktop shown by Intel. It was first
+reported after the December 2026 update of the kernel, Mesa and the NVIDIA driver.
+
+**What the user must do.** Run the game inside gamescope, which Ryoku ships. In
+the game's Steam properties, set the launch options to the screen's own size:
+
+```text
+gamescope -W 1920 -H 1080 -w 1920 -h 1080 -f -- %command%
+```
+
+The option is per game, so a newly installed game needs it too.
+
 ## Only 2.4 GHz networks appear, or 5 GHz will not connect
 
 **Symptom.** The Wi-Fi list shows only 2.4 GHz networks, or a known 5 GHz (or
