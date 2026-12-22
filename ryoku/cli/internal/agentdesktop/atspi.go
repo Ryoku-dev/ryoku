@@ -761,8 +761,10 @@ func actOnElement(ctx context.Context, verb, ref, value string) (string, error) 
 				return "set the text of " + ref, nil
 			}
 		}
+		// typed at a button, a space presses it
 		var ok bool
-		if node.call(ctx, "org.a11y.atspi.Component", "GrabFocus", &ok) != nil || !ok {
+		field := node.states(ctx)[stateEditable] || slices.Contains([]string{"entry", "combo box", "spin button", "text"}, role)
+		if !field || node.call(ctx, "org.a11y.atspi.Component", "GrabFocus", &ok) != nil || !ok {
 			return "", fmt.Errorf("%s is not a text field", ref)
 		}
 		if strings.ContainsAny(value, lineBreaks) {

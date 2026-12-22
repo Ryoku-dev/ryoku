@@ -203,7 +203,7 @@ func atPrompt(p process) bool {
 	return true
 }
 
-var errWaitsForSecret = errors.New("this terminal waits for a password. Passwords are the owner's to type: ask them to")
+var errWaitsForSecret = errors.New("this terminal waits for a password, or what runs in it cannot be seen. Passwords are the owner's to type: ask them to")
 
 // refuseSecret is asked right before keys go out: a prompt can appear after
 // the last look.

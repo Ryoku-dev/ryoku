@@ -8,6 +8,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"slices"
 	"strconv"
 	"strings"
 )
@@ -146,7 +147,7 @@ func typeInTerminal(ctx context.Context, args []string) (string, error) {
 		return "", err
 	}
 	pid, _, _ := strings.Cut(args[0], "-")
-	if n, err := strconv.Atoi(pid); err != nil || typingInto(n) == typingSecret {
+	if n, err := strconv.Atoi(pid); err != nil || slices.Contains([]string{typingSecret, typingUnknown}, typingInto(n)) {
 		return "", errWaitsForSecret
 	}
 	// arguments carry no control characters, so Enter is its own choice
