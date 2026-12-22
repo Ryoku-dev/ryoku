@@ -1,6 +1,8 @@
 pragma ComponentBehavior: Bound
 
 import QtQuick
+import Quickshell
+import Quickshell.Io
 import Lithic
 import Ryoku.Ui as RyokuUi
 import Ryoku.Ui.Singletons
@@ -19,6 +21,7 @@ Item {
     readonly property int count: 6
     readonly property string subshell: String(barStyleSetting.value || "")
     property string subshellBusy: ""
+    readonly property string wallpaper: wallpaperState.text().trim()
     readonly property string design: Lithic.design
     readonly property string colours: String(coloursSetting.value || "wallpaper")
     readonly property point pointer: pointerHover.hovered && root.width > 0 && root.height > 0
@@ -28,9 +31,9 @@ Item {
     readonly property bool ambient: (Window.window ? Window.window.active : true) && !Lithic.reduceMotion
     property real scan: -1
 
-    readonly property var pageNames: ["Hello", "How", "Subshell", "Style", "Keys", "Ready"]
+    readonly property var pageNames: ["Hello", "Subshell", "Wallpaper", "Style", "Keys", "Ready"]
     readonly property var steps: [
-        I18n.tr("Hello"), I18n.tr("How it works"), I18n.tr("Subshell"),
+        I18n.tr("Hello"), I18n.tr("Subshell"), I18n.tr("Wallpaper"),
         I18n.tr("Style"), I18n.tr("Keys"), I18n.tr("Ready")
     ]
     readonly property var nextLabels: [
@@ -81,13 +84,18 @@ Item {
             Spawn.run(argv);
     }
 
+    // the whole desktop, launcher included; Undo may lead back to a bar style, which has only the bar
+    function subshellCommand(id) {
+        return (root.subshellNames[id] ? "shells apply " : "barstyle ") + id;
+    }
+
     function chooseSubshell(id) {
         if (!id || id === root.subshell || root.subshellBusy !== "")
             return;
         const previous = root.subshell;
         const name = root.subshellNames[id] || id;
         root.subshellBusy = id;
-        Bus.run("barstyle " + id, (ok, output, error) => {
+        Bus.run(root.subshellCommand(id), (ok, output, error) => {
             root.subshellBusy = "";
             if (!ok) {
                 root.notify(I18n.tr("Could not switch the subshell"));
@@ -115,6 +123,18 @@ Item {
         root._setColours(id);
         root.notify(id === "wallpaper" ? I18n.tr("Colours follow your wallpaper") : I18n.tr("Ryoku's colours"),
                     () => root._setColours(previous));
+    }
+
+    function chooseWallpaper(path) {
+        if (!path || path === root.wallpaper)
+            return;
+        const previous = root.wallpaper;
+        root._setWallpaper(path);
+        root.notify(I18n.tr("Wallpaper changed"), previous ? () => root._setWallpaper(previous) : null);
+    }
+
+    function _setWallpaper(path) {
+        Spawn.run(["ryogami", "wallpaper", "set", path]);
     }
 
     // Ryogami owns the choice: writing only its mirror in shell.json lasts until the next wallpaper
@@ -181,6 +201,15 @@ Item {
         id: coloursSetting
         path: "theme.colours"
         fallback: "wallpaper"
+    }
+
+    // Ryogami writes the wallpaper it shows here
+    FileView {
+        id: wallpaperState
+        path: (Quickshell.env("XDG_STATE_HOME") || (Quickshell.env("HOME") + "/.local/state")) + "/ryoku-wallpaper"
+        watchChanges: true
+        printErrors: false
+        onFileChanged: reload()
     }
 
     HoverHandler {

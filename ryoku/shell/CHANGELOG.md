@@ -1,6 +1,14 @@
 # Changelog: ryoku/shell/
 
 ## Unreleased
+- **The welcome tour shows both desktops moving.** Orpheus and Kairos each play a
+  short silent recording, side by side, and a click puts that one on, its app
+  launcher included; the tour used to leave the other one's launcher behind. A
+  page of six wallpapers takes the place of the page that explained words, and
+  the whole desktop takes the colours of the one you click. The tour shows once
+  more after this update.
+- **Orpheus's bar answers while a card is open.** A click on another bar item
+  only closed the open card, so the next one took a second click.
 - **A new starting desktop.** New accounts begin with Orpheus over the Farnese
   Atlas, printed as Lithic's dots under a vermilion sun, a clock, the weather
   and a calendar on the desktop, and a dock with the terminal, browser, files,

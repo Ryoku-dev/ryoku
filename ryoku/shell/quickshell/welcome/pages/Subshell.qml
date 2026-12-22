@@ -7,7 +7,7 @@ import Lithic
 import Ryoku.Ui.Singletons
 import "../parts"
 
-// the whole desktop to wear: two real subshells side by side, their own screenshots, and one
+// the whole desktop to wear: two real subshells side by side, a recording of each in use, and one
 // liquid plate under the one in use. A choice is the daemon's: the plate follows the live
 // barStyle, and the card being switched to while the daemon restarts the shell
 Item {
@@ -40,9 +40,9 @@ Item {
         x: 0
         y: 0
         width: Math.max(0, root.width - tategaki.width - 48)
-        number: "03"
+        number: "02"
         title: I18n.tr("Choose your subshell")
-        lead: I18n.tr("A subshell is a whole desktop: bar, panels and quick settings. Both ship with Ryoku. Switch any time.")
+        lead: I18n.tr("A subshell is your whole desktop: the bar, its panels and the app launcher. Watch both, then click the one you like.")
     }
 
     Tategaki {
@@ -60,12 +60,16 @@ Item {
         readonly property real pad: 6
         readonly property real gap: 24
         readonly property real cardWidth: Math.max(0, (deck.width - deck.pad * 2 - deck.gap) / 2)
-        readonly property real cardHeight: Math.max(0, deck.height - deck.pad * 2)
+        readonly property real inner: 14
+        // a 16:9 picture as wide as the card, and the words under it; a short screen gets less picture
+        readonly property real cardHeight: Math.max(0, Math.min(root.height - deck.y - deck.pad * 2,
+            (deck.cardWidth - deck.inner * 2) * 9 / 16 + deck.inner * 2 + deck.wordsHeight))
+        readonly property real wordsHeight: 12 + 30 + 4 + 20
 
         x: 0
         y: Math.max(head.height, tategaki.height * 0.75) + 28
         width: root.width
-        height: Math.max(0, root.height - deck.y)
+        height: deck.cardHeight + deck.pad * 2
 
         LiquidMark {
             id: mark
@@ -101,8 +105,6 @@ Item {
                 readonly property bool inUse: root.host.subshell === card.subshellId
                 readonly property bool busy: root.host.subshellBusy === card.subshellId
                 readonly property bool lit: card.hovered || card.visualFocus
-                readonly property real inner: 18
-                readonly property real textHeight: nameLabel.height + 4 + lineLabel.height + 12 + stateRow.height
                 readonly property Reveal rise: Reveal {
                     item: card
                     order: 3 + card.index
@@ -171,13 +173,13 @@ Item {
                                 }
                             }
 
-                            // the subshell's own screenshot, a 16:9 window onto it
+                            // the subshell in use, a 16:9 window onto it: its still, and the recording over it
                             Item {
                                 id: shot
-                                readonly property real room: Math.max(0, face.height - card.inner * 2 - 16 - card.textHeight)
-                                x: card.inner
-                                y: card.inner
-                                width: Math.max(0, Math.min(face.width - card.inner * 2, shot.room * 16 / 9))
+                                readonly property real room: Math.max(0, face.height - deck.inner * 2 - deck.wordsHeight)
+                                x: Math.round((face.width - shot.width) / 2)
+                                y: deck.inner
+                                width: Math.max(0, Math.min(face.width - deck.inner * 2, shot.room * 16 / 9))
                                 height: shot.width * 9 / 16
                                 clip: true
 
@@ -192,7 +194,8 @@ Item {
                                     anchors.fill: parent
                                     // the shell tree sits beside this one; a relative url out of the config root
                                     // lands in Quickshell's qrc black hole, so go through the real directory
-                                    source: "file://" + Quickshell.shellDir + "/../shell/subshells/" + card.subshellId + "/preview.webp"
+                                    readonly property string dir: "file://" + Quickshell.shellDir + "/../shell/subshells/" + card.subshellId + "/"
+                                    source: picture.dir + "preview.webp"
                                     sourceSize.width: 1280
                                     sourceSize.height: 720
                                     fillMode: Image.PreserveAspectCrop
@@ -200,7 +203,6 @@ Item {
                                     smooth: true
                                     mipmap: true
                                     opacity: picture.status === Image.Ready ? 1 : 0
-                                    scale: card.hovered ? 1.035 : 1
                                     Behavior on opacity {
                                         NumberAnimation {
                                             duration: Lithic.duration(LithicTokens.motion.navigate)
@@ -208,11 +210,20 @@ Item {
                                             easing.bezierCurve: Lithic.curve
                                         }
                                     }
-                                    Behavior on scale {
-                                        NumberAnimation {
-                                            duration: Lithic.duration(240)
-                                            easing.type: Easing.OutCubic
-                                        }
+                                }
+
+                                // its own file, so a computer that cannot play it keeps the still
+                                Loader {
+                                    id: clip
+                                    anchors.fill: parent
+                                    active: !Lithic.reduceMotion
+                                    source: Qt.resolvedUrl("../parts/Clip.qml")
+                                    onLoaded: clip.item.source = picture.dir + "preview.webm"
+                                    Binding {
+                                        target: clip.item
+                                        property: "playing"
+                                        value: root.host.ambient
+                                        when: clip.status === Loader.Ready
                                     }
                                 }
 
@@ -227,10 +238,10 @@ Item {
 
                             Label {
                                 id: nameLabel
-                                x: card.inner
+                                x: deck.inner
                                 anchors.top: shot.bottom
-                                anchors.topMargin: 16
-                                width: face.width - card.inner * 2
+                                anchors.topMargin: 12
+                                width: face.width - deck.inner * 2 - stateRow.width - 12
                                 text: card.modelData.name
                                 typeRole: "title"
                                 font.pixelSize: 24
@@ -240,21 +251,20 @@ Item {
 
                             Label {
                                 id: lineLabel
-                                x: card.inner
+                                x: deck.inner
                                 anchors.top: nameLabel.bottom
                                 anchors.topMargin: 4
-                                width: face.width - card.inner * 2
+                                width: face.width - deck.inner * 2
                                 text: card.modelData.line
                                 typeRole: "body"
                                 inkRole: "fg2"
                             }
 
-                            Item {
+                            Row {
                                 id: stateRow
-                                x: card.inner
-                                anchors.top: lineLabel.bottom
-                                anchors.topMargin: 12
-                                width: face.width - card.inner * 2
+                                anchors.right: parent.right
+                                anchors.rightMargin: deck.inner
+                                anchors.verticalCenter: nameLabel.verticalCenter
                                 height: 22
 
                                 Row {
@@ -284,7 +294,7 @@ Item {
                                 Label {
                                     anchors.verticalCenter: parent.verticalCenter
                                     visible: !card.busy && !card.inUse
-                                    text: I18n.tr("Click to wear it")
+                                    text: I18n.tr("Click to choose")
                                     typeRole: "monoSm"
                                     inkRole: "fg3"
                                     opacity: card.lit ? 1 : 0.8
