@@ -26,10 +26,16 @@ type musicBridge struct {
 	mu       sync.Mutex
 	refs     map[string]musicRef
 	pages    map[string]musicPage
+	covers   map[string]musicCover
+}
+
+type musicCover struct {
+	data    []byte
+	expires time.Time
 }
 
 func newMusicBridge(s Service) *musicBridge {
-	return &musicBridge{Service: s, salt: secret(), refs: make(map[string]musicRef), pages: make(map[string]musicPage)}
+	return &musicBridge{Service: s, salt: secret(), refs: make(map[string]musicRef), pages: make(map[string]musicPage), covers: make(map[string]musicCover)}
 }
 
 var errMusicUnavailable = errors.New("RyoTunes unavailable")
@@ -104,7 +110,10 @@ type musicPlaying struct {
 
 func (m *musicBridge) now(w http.ResponseWriter, r *http.Request, st state, id string) {
 	var p struct {
-		Now                *struct{ VideoID, Title, Artists, Thumbnail, Duration string }
+		Now *struct {
+			VideoID, Title, Artists, Thumbnail, Duration string
+			IsUpload, IsCommunityVideo                   bool
+		}
 		Paused             *bool
 		Position, Duration float64
 	}
@@ -124,7 +133,7 @@ func (m *musicBridge) now(w http.ResponseWriter, r *http.Request, st state, id s
 		if result.DurationMS == 0 {
 			result.DurationMS = trackDuration(t.Duration)
 		}
-		result.Art = m.artRef(st.Keys[id], t.Thumbnail)
+		result.Art = m.artRef(st.Keys[id], t.Thumbnail, t.VideoID, t.IsUpload, t.IsCommunityVideo)
 	}
 	if !m.stillAllowed(r, music) {
 		fail(w, 403, "Music sharing unavailable")
