@@ -54,8 +54,6 @@ Item {
     function cleanup() {
         ready.stop();
         root.releaseFrames();
-        if (stillLoader.item)
-            stillLoader.item.exportCode = null;
         if (root.renderPath !== "")
             Changes.run(["rm", "-f", "--", root.renderPath]);
         root.renderPath = "";

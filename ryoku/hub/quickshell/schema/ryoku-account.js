@@ -1,7 +1,7 @@
 .pragma library
 
 var title = "Ryoku Account";
-var lead = "Ryoku Ember is the AI on your desktop: Ember's assistant and hosted models in Ryoni and Oni Helper, voice commands and computer use, with no API keys. Your desktop works without an account.";
+var lead = "Ryoku Ember is the AI on your desktop. It powers the assistant and hosted models in Ryoni and Oni Helper, voice commands and computer use, with no API keys. Your desktop works without an account.";
 
 // the website the account and Ember share
 var site = "https://ai.ryoku.dev";

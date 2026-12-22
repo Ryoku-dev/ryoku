@@ -19,7 +19,7 @@ function title(s) {
 function onOff(ctx, v) { return v === true ? ctx.tr("on") : ctx.tr("off"); }
 
 var still = {
-    "ryoku-account": "Ryoku Ember's assistant and hosted models",
+    "ryoku-account": "Ember's assistant and hosted models",
     "wallpaper-colours": "Opens the wallpaper picker",
     "fonts-icons": "Interface and monospace fonts, icons, pointer",
     "animations": "Motion speed, window open and close",

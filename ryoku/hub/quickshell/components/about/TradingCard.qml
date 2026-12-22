@@ -236,8 +236,7 @@ Item {
     readonly property var hw: card.traded ? card.traded.hw : null
     // Only CardShare's offscreen card gets an edition code. Home and sync
     // keep the ordinary identity even while a linked GIF is being drawn.
-    property var exportCode: null
-    readonly property var code: card.traded ? { x: 40, ys: [550, 608, 666], pitch: 4, tick: 2, unit: 2.5, levels: card.sharedPrint && card.traded.sceneLevels ? card.traded.sceneLevels : card.traded.levels } : card.exportCode || CardCode.code
+    readonly property var code: card.traded ? { x: 40, ys: [550, 608, 666], pitch: 4, tick: 2, unit: 2.5, levels: card.sharedPrint && card.traded.sceneLevels ? card.traded.sceneLevels : card.traded.levels } : CardCode.code
     // a tier to show instead of the machine's own (About's rarity ladder previews them), or -1
     property int showLevel: -1
     // the figure, for whoever lets the reader drag it to frame it
