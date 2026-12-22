@@ -167,7 +167,7 @@ func (m *musicBridge) art(w http.ResponseWriter, r *http.Request, st state, id s
 		fail(w, 404, "No cover available")
 		return
 	}
-	if !m.stillAllowed(r, music) {
+	if !m.lockActionAllowed(r, music, lockedMusicRoute(r)) {
 		fail(w, 403, "Music sharing unavailable")
 		return
 	}
@@ -183,7 +183,7 @@ func (m *musicBridge) art(w http.ResponseWriter, r *http.Request, st state, id s
 		fail(w, 404, "No cover available")
 		return
 	}
-	if !m.stillAllowed(r, music) {
+	if !m.lockActionAllowed(r, music, lockedMusicRoute(r)) {
 		fail(w, 403, "Music sharing unavailable")
 		return
 	}

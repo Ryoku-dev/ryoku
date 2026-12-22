@@ -105,7 +105,7 @@ case "$*" in
   'svc --user disable --now ryoku-hub-mobile.service') rm -f serving invite ;;
   'svc --user is-enabled ryoku-hub-mobile.service') [[ -e serving ]] ;;
   'mobile status')
-    running=false pairing=false clipboard=true preview=true networks='[]'
+    running=false pairing=false clipboard=true preview=true locked=false networks='[]'
     [[ -e serving ]] && running=true
     [[ -e invite ]] && pairing=true
     [[ -e hidden ]] && preview=false
@@ -114,8 +114,12 @@ case "$*" in
         networks='[{"kind":"tailscale","host":"100.64.0.8"},{"kind":"lan","host":"192.168.1.22"}]'
     fi
     [[ -e offline ]] && networks='[{"kind":"lan","host":"192.168.1.22"}]'
-    printf '{"name":"Test","running":%s,"pairing":%s,"clipboard":%s,"preview":%s,"networks":%s}\n' \
-        "$running" "$pairing" "$clipboard" "$preview" "$networks" ;;
+    [[ -e locked-control ]] && locked=true
+    printf '{"name":"Test","running":%s,"pairing":%s,"clipboard":%s,"preview":%s,"networks":%s,"controls":true,"devices":[{"id":"phone-a","name":"A long phone name that should wrap without pushing the switch out of its settings row","lockedControls":%s},{"id":"phone-b","name":"B"}]}\n' \
+        "$running" "$pairing" "$clipboard" "$preview" "$networks" "$locked" ;;
+  'mobile allow lockedControls on phone-a') touch locked-control ;;
+  'mobile allow lockedControls off phone-a') rm -f locked-control ;;
+  'mobile allow lockedControls on phone-b') echo 'Unlock the desktop first' >&2; exit 1 ;;
   'mobile allow clipboard off') touch denied ;;
   'mobile allow preview off') touch hidden ;;
   'mobile pair --host 192.168.1.22'|'mobile pair --host 100.64.0.8')
@@ -130,5 +134,5 @@ EOF
 ln -s ryoku-hub "$work/bin/ryoku-host"
 run_probe mobile-link-probe MOBILE-LINK-PASS
 [[ ! -e "$work/run/serving" && ! -e "$work/run/invite" && -e "$work/run/denied" ]]
-[[ -e "$work/run/hidden" && -e "$work/run/offline" ]]
-echo "hub-pages-probe: phone permissions, LAN and Tailscale selection, expiry and pairing cancellation passed"
+[[ -e "$work/run/hidden" && -e "$work/run/offline" && ! -e "$work/run/locked-control" ]]
+echo "hub-pages-probe: phone permissions, locked controls, LAN and Tailscale selection, expiry and pairing cancellation passed"

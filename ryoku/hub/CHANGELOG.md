@@ -27,6 +27,12 @@
   before it adds anything. A received card's code only ever runs in a locked box
   without network or files (`ryoku-hub cardfile`, `docs/card-security.md`).
   `ryoku-shell hub open binder` opens the binder.
+- **Paired phones can control playback while the desktop is locked.** Each
+  paired phone has an "Allow controls while locked" switch under Phone. When
+  enabled, it can play, pause, change tracks, adjust volume, switch wallpaper,
+  browse shared RyoTunes music and fetch cover art without unlocking the desktop. The phone
+  cannot unlock the computer, turning Desktop controls off clears every locked
+  grant, and pairing a phone again starts with the grant off.
 - **Cards no longer sync, and the Creator plan, submission and review are gone.**
   `ryoku-hub` stops talking to cards.ryoku.dev: `account link|unlink|submission|review`,
   `badge online|sync|erase`, `cards refresh`, `design fetch|upload-pending|approve|retire`,

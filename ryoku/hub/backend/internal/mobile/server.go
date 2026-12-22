@@ -154,6 +154,42 @@ func (s Service) stillAllowed(r *http.Request, allowed func(permissions) bool) b
 	return err == nil && id != "" && allowed(st.forPhone(id)) && s.unlocked(r.Context())
 }
 
+func lockedAccess(p permissions) permissions {
+	if !p.Controls || !p.LockedControls {
+		return permissions{}
+	}
+	return permissions{Controls: true, Music: p.Music, phoneGrants: phoneGrants{LockedControls: true}}
+}
+
+// Read grants after the lock query so revocation during that query takes effect.
+func (s Service) controlAccess(r *http.Request) (permissions, bool) {
+	mode := s.output(r.Context(), "ryoku-shell", "lock", "status")
+	if mode != "unlocked" && mode != "locked" {
+		return permissions{}, false
+	}
+	st, err := s.read()
+	if err != nil || r.Context().Err() != nil {
+		return permissions{}, false
+	}
+	id := st.authorized(r)
+	if id == "" {
+		return permissions{}, false
+	}
+	p := st.forPhone(id)
+	if mode == "locked" {
+		return lockedAccess(p), true
+	}
+	return p, false
+}
+
+func (s Service) lockActionAllowed(r *http.Request, allowed func(permissions) bool, eligible bool) bool {
+	if !eligible {
+		return s.stillAllowed(r, allowed)
+	}
+	p, _ := s.controlAccess(r)
+	return allowed(p)
+}
+
 func clipboard(p permissions) bool { return p.Clipboard }
 func files(p permissions) bool     { return p.Files }
 func controls(p permissions) bool  { return p.Controls }
@@ -232,14 +268,28 @@ func (s Service) handler() http.Handler {
 	secure("POST /v1/input", inputEnabled, input.handle)
 	secure("GET /v1/update/{digest}", updates, unlocked(s.fetchAPK))
 	tunes := newMusicBridge(s)
-	secure("GET /v1/music/now", music, unlocked(tunes.now))
+	musicAccess := func(allowed func(permissions) bool, fn endpoint) endpoint {
+		return func(w http.ResponseWriter, r *http.Request, st state, id string) {
+			if !lockedMusicRoute(r) {
+				unlocked(fn)(w, r, st, id)
+				return
+			}
+			p, _ := s.controlAccess(r)
+			if !allowed(p) {
+				fail(w, 403, "Unlock your desktop first")
+				return
+			}
+			fn(w, r, st, id)
+		}
+	}
+	secure("GET /v1/music/now", music, musicAccess(music, tunes.now))
 	secure("GET /v1/music/levels", music, tunes.levels)
-	secure("GET /v1/music/art/{id}", music, unlocked(tunes.art))
-	secure("GET /v1/music/{section}", music, unlocked(tunes.browse))
+	secure("GET /v1/music/art/{id}", music, musicAccess(music, tunes.art))
+	secure("GET /v1/music/{section}", music, musicAccess(music, tunes.browse))
 	secure("POST /v1/music/continue", musicControls, unlocked(tunes.resume))
 	secure("GET /v1/music/download/{id}", musicFiles, unlocked(tunes.download))
-	secure("POST /v1/music/play", musicControls, unlocked(tunes.play))
-	secure("POST /v1/music/control", musicControls, unlocked(tunes.control))
+	secure("POST /v1/music/play", musicControls, musicAccess(musicControls, tunes.play))
+	secure("POST /v1/music/control", musicControls, musicAccess(musicControls, tunes.control))
 	secure("POST /v1/capture/{id}", files, unlocked(s.capture))
 	secure("DELETE /v1/capture/{id}", files, unlocked(s.capture))
 	secure("POST /v1/files", files, unlocked(s.receive))
@@ -300,6 +350,7 @@ func (s Service) redeem(w http.ResponseWriter, r *http.Request) {
 			for i := range st.Devices {
 				if st.Devices[i].ID == id {
 					st.Devices[i].Name = req.Name
+					st.Devices[i].LockedControls = false
 				}
 			}
 		} else {

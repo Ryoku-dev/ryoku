@@ -52,6 +52,7 @@ func setup(t *testing.T) *fixture {
 		"wl-copy":     "/usr/bin/cat > \"$HOME/contents\"",
 		"wpctl":       "echo \"$@\" > \"$HOME/args\"; echo 'Volume: 0.25 [MUTED]'",
 		"playerctl":   "echo Playing; echo Title; echo Artist",
+		"ryogami":     "exit 0",
 	} {
 		if err := os.WriteFile(filepath.Join(root, cmd), []byte("#!/bin/sh\n"+script+"\n"), 0700); err != nil {
 			t.Fatal(err)
