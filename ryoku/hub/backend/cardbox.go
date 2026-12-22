@@ -413,7 +413,10 @@ func cardboxRun(ctx context.Context, j cardboxJob) error {
 		return fmt.Errorf("the locked box was stopped: %w", ctx.Err())
 	}
 	if err != nil {
-		return errors.New(strings.TrimSpace(log.String()))
+		if text := strings.TrimSpace(log.String()); text != "" {
+			return errors.New(text)
+		}
+		return fmt.Errorf("the locked box ended without a message: %w", err)
 	}
 	return nil
 }

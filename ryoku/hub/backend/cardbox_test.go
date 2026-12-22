@@ -1229,3 +1229,14 @@ func TestCardboxRootSweepsFoldersOfKilledRuns(t *testing.T) {
 		}
 	}
 }
+
+// A supervisor killed from outside leaves no output; the person must still get a reason.
+func TestCardboxSilentDeathHasAMessage(t *testing.T) {
+	bin := t.TempDir()
+	os.WriteFile(filepath.Join(bin, "prlimit"), []byte("#!/bin/sh\nkill -9 $$\n"), 0700)
+	t.Setenv("PATH", bin)
+	err := cardboxRun(context.Background(), cardboxJob{Mode: "play", Seconds: 5})
+	if err == nil || !strings.Contains(err.Error(), "ended without a message") {
+		t.Fatalf("a killed box reported %v", err)
+	}
+}
