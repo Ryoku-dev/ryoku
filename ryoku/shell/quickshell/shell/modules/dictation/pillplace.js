@@ -9,5 +9,11 @@ function underPill(at, screenWidth, pillWidth, pillHeight, s) {
     return Math.abs(at.x - screenWidth / 2) < pillWidth / 2 + 16 * s && at.y < pillHeight + 64 * s;
 }
 
+// The same for the whole of a thing the owner is to press, not only its middle.
+function covers(at, screenWidth, pillWidth, pillHeight, s) {
+    const box = at?.box;
+    return underPill(box ? { x: Math.max(box[0], Math.min(screenWidth / 2, box[0] + box[2])), y: box[1] } : at, screenWidth, pillWidth, pillHeight, s);
+}
+
 if (typeof module !== "undefined" && module.exports)
-    module.exports = { underPill };
+    module.exports = { underPill, covers };

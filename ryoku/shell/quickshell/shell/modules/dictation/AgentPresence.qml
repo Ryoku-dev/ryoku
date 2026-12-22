@@ -24,8 +24,11 @@ Scope {
     property real flight: 1
     property var status: null
     readonly property bool working: root.status?.state === "working"
-    // a step that needs the owner's yes; the agent stands still until then
-    readonly property bool asking: root.status?.state === "waiting" && root.status?.approve === true
+    // the press that sends, pays or deletes is the owner's: they make it in the
+    // app, and Done here only says so
+    readonly property bool handing: root.status?.state === "waiting" && root.status?.hand === true
+    // that, or a step that needs their yes; the agent stands still until then
+    readonly property bool asking: root.handing || root.status?.state === "waiting" && root.status?.approve === true
     // the buttons change under the pointer: one that lets the agent go on
     // ignores a click meant for the button that was there before
     readonly property string showing: `${root.status?.state} ${root.asking ? root.status?.detail : ""}`
@@ -386,6 +389,8 @@ Scope {
             readonly property color ink: L.Lithic.paint(pillWin.waiting ? "dialogTitle" : "snackbarInk")
             // the agent's own pointer under the pill: fade and let its click reach the app below
             // never while it waits for an answer
+            // over what the owner is to press it goes to the other edge instead
+            readonly property bool low: root.handing && root.at?.output === screen?.name && PillPlace.covers(root.at, screen?.width ?? 0, width, height, s)
             readonly property bool stepAside: root.working && root.cursorShown && root.at?.output === screen?.name
                 && PillPlace.underPill(root.at, screen?.width ?? 0, width, height, s)
 
@@ -393,7 +398,8 @@ Scope {
                 || Quickshell.screens.find(scr => scr.name === root.at?.output) || Quickshell.screens[0]
             color: "transparent"
             // a zone of 0 keeps it under the bar instead of over it
-            anchors.top: true
+            anchors.top: !low
+            anchors.bottom: low
             exclusionMode: ExclusionMode.Normal
             exclusiveZone: 0
             implicitWidth: Math.round(pill.width + 48 * s)
@@ -511,10 +517,11 @@ Scope {
                         delegate: L.Plaque {
                             required property string modelData
                             anchors.verticalCenter: parent?.verticalCenter
-                            kind: modelData === "yes" ? "gold" : "line"
+                            // the button that counts is in the app, so none here leads
+                            kind: modelData === "yes" && !root.handing ? "gold" : "line"
                             small: true
                             focusPolicy: Qt.NoFocus
-                            text: modelData === "yes" ? qsTr("Yes") : qsTr("No")
+                            text: modelData === "no" ? qsTr("No") : root.handing ? qsTr("Done") : qsTr("Yes")
                             onClicked: if (modelData === "no" || root.settled())
                                 Quickshell.execDetached(["ryoku", "agent", "task", modelData, root.status?.detail ?? ""])
                         }
