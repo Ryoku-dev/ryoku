@@ -2,6 +2,8 @@ pragma Singleton
 import QtQuick
 import Quickshell
 import Quickshell.Services.Mpris
+import Ryoku.Ui
+import "lib/mediapick.js" as MediaPick
 
 // the one now-playing pick every surface shares: prefers a sounding player,
 // falls back to the first real one. the live wallpaper (mpvpaper) registers
@@ -27,33 +29,28 @@ Singleton {
         return !!p && (p.identity || "").length > 0 && !root.isWallpaper(p);
     }
 
-    // Sticky pick: keep the player already on screen while it is still sounding,
-    // so a second player (a browser tab, a game bleep, an Apple Music client next
-    // to a video) cannot steal the pick and reload the cover and lyrics mid-song.
-    // Only move on when the current one stops or leaves the set.
-    function pick(players, cur) {
-        var list = players.filter(root.isCandidate);
-        if (list.length === 0)
-            return null;
-        var curOk = cur && list.indexOf(cur) !== -1;
-        if (curOk && cur.isPlaying)
-            return cur;
-        for (var i = 0; i < list.length; i++)
-            if (list[i].isPlaying)
-                return list[i];
-        if (curOk && (cur.trackTitle || "").length > 0)
-            return cur;
-        for (var j = 0; j < list.length; j++)
-            if ((list[j].trackTitle || "").length > 0)
-                return list[j];
-        return curOk ? cur : list[0];
-    }
     property var player: null
+    // bus name of the player to come back to once nothing sounds, kept while it restarts.
+    // Until one has sounded, a paused Ryotunes comes before a paused browser tab.
+    property string preferred: "org.mpris.MediaPlayer2.ryotunes"
+    function choose(p) {
+        root.preferred = p.dbusName;
+        root.player = p;
+    }
     function repick() {
-        var next = root.pick(root.playerSet, root.player);
+        var next = MediaPick.pick(root.playerSet.filter(root.isCandidate), root.player, root.preferred);
+        if (next && next.isPlaying && !MediaPick.isRemote(next))
+            root.preferred = next.dbusName;
         if (next !== root.player)
             root.player = next;
     }
+
+    // The media keys: ryoku-media calls this, so a key acts on the player on screen.
+    BusIpcHandler {
+        target: "media"
+        function control(verb: string): string { return MediaPick.control(root.player, verb); }
+    }
+
     readonly property var playerSet: Mpris.players ? Mpris.players.values : []
     readonly property int candidateCount: root.playerSet.filter(root.isCandidate).length
     onPlayerSetChanged: root.repick()

@@ -198,8 +198,8 @@ func shippedBinds() map[string]niriBind {
 		"media.micMute":    {action: spawnArgs("wpctl", "set-mute", "@DEFAULT_AUDIO_SOURCE@", "toggle"), noRepeat: true},
 		"media.play":       {action: spawnArgs("ryoku-media", "play-pause"), noRepeat: true},
 		"media.pause":      {action: spawnArgs("ryoku-media", "pause"), noRepeat: true},
-		"media.next":       {action: spawnArgs("playerctl", "next")},
-		"media.prev":       {action: spawnArgs("playerctl", "previous")},
+		"media.next":       {action: spawnArgs("ryoku-media", "next")},
+		"media.prev":       {action: spawnArgs("ryoku-media", "previous")},
 
 		// Hardware
 		"hardware.brightnessUp":   {action: spawnArgs("ryoku-cmd-brightness", "up")},

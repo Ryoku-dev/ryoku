@@ -286,7 +286,7 @@ Item {
                     text: root.playerName(modelData)
                     icon: "music_note"
                     selected: modelData === root.player
-                    onClicked: Media.player = modelData
+                    onClicked: Media.choose(modelData)
                 }
             }
         }
@@ -347,7 +347,7 @@ Item {
                     text: root.playerName(modelData)
                     icon: "music_note"
                     selected: modelData === root.player
-                    onClicked: Media.player = modelData
+                    onClicked: Media.choose(modelData)
                 }
             }
         }

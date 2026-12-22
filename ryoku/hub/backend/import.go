@@ -559,9 +559,9 @@ func describeExec(cmd string) string {
 		return "mute toggle"
 	case strings.Contains(cmd, "play-pause"):
 		return "play / pause"
-	case strings.Contains(cmd, "playerctl next"):
+	case strings.Contains(cmd, "playerctl next"), strings.Contains(cmd, "ryoku-media next"):
 		return "next track"
-	case strings.Contains(cmd, "playerctl previous"):
+	case strings.Contains(cmd, "playerctl previous"), strings.Contains(cmd, "ryoku-media previous"):
 		return "previous track"
 	}
 	return cmd
