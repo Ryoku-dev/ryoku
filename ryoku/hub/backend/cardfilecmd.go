@@ -134,6 +134,9 @@ func cardfileAccept(path, qr, hash string, allowOlder bool, out io.Writer) error
 	if e = atomicWrite(filepath.Join(card, "card.qr"), []byte(strings.TrimSpace(qr)+"\n"), 0600); e != nil {
 		return e
 	}
+	if e = cardfileWriteMeta(card, r); e != nil {
+		return e
+	}
 	if e = cardfileRecordAuthor(r); e != nil {
 		return e
 	}

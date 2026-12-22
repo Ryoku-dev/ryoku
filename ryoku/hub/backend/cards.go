@@ -55,7 +55,13 @@ type cardHardware struct {
 }
 
 type binderCard struct {
-	Editions []string `json:"editions,omitempty"`
+	// A sealed card file from cardfile accept: its pictures are the box's own, never a picture it holds.
+	Sealed      bool     `json:"sealed,omitempty"`
+	Poster      string   `json:"poster,omitempty"`
+	Loop        string   `json:"loop,omitempty"`
+	AuthorKey   string   `json:"authorKey,omitempty"`
+	RenderError string   `json:"renderError,omitempty"`
+	Editions    []string `json:"editions,omitempty"`
 	// Full artwork from the shared picture, always separate from signed data.
 	Scene         *studioScene `json:"scene,omitempty"`
 	StickerProof  []byte       `json:"stickerProof,omitempty"`
@@ -569,8 +575,11 @@ func runCards(args []string) error {
 	case "render":
 		return renderCard(args[1:])
 	case "remove":
+		if len(args) == 3 && args[2] == "--sealed" {
+			return removeSealedCard(args[1])
+		}
 		if len(args) != 2 {
-			return fmt.Errorf("cards remove needs a card id")
+			return fmt.Errorf("cards remove needs a card id, and --sealed for a card file")
 		}
 		return removeCard(args[1])
 	default:
