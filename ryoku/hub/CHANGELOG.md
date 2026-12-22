@@ -1,11 +1,6 @@
 # Changelog: ryoku/hub/
 
 ## Unreleased
-- **The Ryoku Account and Ryoku Ember are paused.** Settings hides the account page,
-  its search hits and its sign-in prompts, and voice typing no longer offers Ryoku Ember.
-  A computer already signed in keeps the page (usage, sign out, the website) and
-  `ryoku-hub account ember` still returns its key. `accountPaused` in
-  `registry/registry.js` brings it all back.
 - **Card Studio opens every section in its one Electron window.** Picture,
   Adjust, Words, Layout and Badge are tabs of Your card, and the separate
   Quickshell "classic" window and its rail button are gone. If Electron cannot

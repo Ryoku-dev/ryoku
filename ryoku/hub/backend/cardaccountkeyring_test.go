@@ -98,32 +98,3 @@ func startCardAccountTestKeyring(t *testing.T) {
 	}
 	t.Setenv("PATH", bin+string(os.PathListSeparator)+os.Getenv("PATH"))
 }
-
-func TestCardAccountLocalReadsOnlyTheKeyring(t *testing.T) {
-	if os.Getenv("RYOKU_TEST_SECRET_SERVICE") != "1" {
-		t.Skip("requires isolated real Secret Service; set RYOKU_TEST_SECRET_SERVICE=1")
-	}
-	t.Setenv("XDG_DATA_HOME", t.TempDir())
-	startCardAccountTestKeyring(t)
-	ctx, cancel := context.WithTimeout(context.Background(), 20*time.Second)
-	defer cancel()
-	server := "https://local-account-test.invalid"
-	t.Setenv("RYOKU_ACCOUNTS_URL", server)
-	signedIn := func() bool {
-		out, err := cardAccountLocal(ctx)
-		if err != nil {
-			t.Fatal(err)
-		}
-		return out.(map[string]bool)["signedIn"]
-	}
-	if signedIn() {
-		t.Fatal("an empty keyring reads as signed in")
-	}
-	record := cardAccountRecord{Server: server, Access: "local-test-access", Refresh: "local-test-refresh"}
-	if err := cardAccountSecret(ctx, server, "store", "tokens", record, nil); err != nil {
-		t.Fatal(err)
-	}
-	if !signedIn() {
-		t.Fatal("a stored sign-in reads as signed out")
-	}
-}

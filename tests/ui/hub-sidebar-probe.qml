@@ -46,9 +46,6 @@ ShellRoot {
             const all = lines();
             if (all.length < 10)
                 out.push("expected every category line to wear a badge, found " + all.length);
-            // paused and signed out: no account line, and its link lands on another page
-            if (all.some(line => line.row.text === "Ryoku Account"))
-                out.push("the paused Ryoku Account still has a line");
             let open = 0;
             for (const line of all) {
                 const name = line.row.text, row = line.row, badge = line.badge;

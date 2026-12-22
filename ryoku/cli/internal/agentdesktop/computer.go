@@ -142,9 +142,7 @@ func runConfig(args []string) error {
 	if len(args) >= 2 && args[1] == "decide" {
 		switch {
 		case args[0] == "get" && len(args) == 2:
-			// Ryoku Ember is paused, so Settings has no Ember choice to show; it ran Jev too.
-			// Put "ember" back with accountPaused in the Hub's registry.js.
-			fmt.Println(cmp.Or(agentSetting("decide"), "jev"))
+			fmt.Println(cmp.Or(agentSetting("decide"), "ember"))
 			return nil
 		case args[0] == "set" && len(args) == 3 && (args[2] == "jev" || args[2] == "openai" || args[2] == "ember"):
 			if args[2] == "openai" {
@@ -761,7 +759,7 @@ func locateOnScreen(ctx context.Context, argv []string) (string, error) {
 	}
 	key, err := jevAccess(ctx)
 	if err != nil {
-		return "", errors.New("finding things by picture needs a TypeSafe key: the owner can add one in Ryoku Settings")
+		return "", errors.New("finding things by picture needs Ryoku Ember or a TypeSafe key: the owner can set either up in Ryoku Settings")
 	}
 	shot, err := screenshot(ctx, wm.Open(), "", defaultMaxEdge)
 	if err != nil {

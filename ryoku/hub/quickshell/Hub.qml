@@ -116,23 +116,7 @@ FocusScope {
         }
     }
 
-    // a sign-in already stored on this computer, read from the keyring only; it keeps the paused
-    // Ryoku Account page for its owner. Nothing is asked of the network.
-    property bool accountStored: false
-    Process {
-        command: ["ryoku-hub", "account", "local"]
-        running: Registry.accountPaused
-        stdout: StdioCollector {
-            onStreamFinished: {
-                try { hub.accountStored = JSON.parse(this.text).signedIn === true; }
-                catch (e) { hub.accountStored = false; }
-                hub.openPendingStart(false);
-            }
-        }
-    }
-
     readonly property var gate: ({
-        accountSignedIn: hub.accountStored || CardAccount.signedIn,
         manager: hub.manager,
         known: Settings.loaded,
         provider: Settings.provider,
@@ -659,7 +643,7 @@ FocusScope {
         var entry = ShellIndex.items(index, ["subshells"]).find(e => e.id === style);
         return entry && entry.settings ? String(entry.settings.hubEditor || "") : "";
     }
-    readonly property var searchSources: hub.searchArmed ? [hub.manager, hub.gate.accountSignedIn, Settings.revision, Settings.loaded, Settings.provider, ProviderSchema.revision,
+    readonly property var searchSources: hub.searchArmed ? [hub.manager, Settings.revision, Settings.loaded, Settings.provider, ProviderSchema.revision,
         ProviderSchema.ready, Changes.desktopReady, Changes.revision, Host.ready, hub.barEditor, shellIndex.item ? shellIndex.item.index : null,
         I18n.tr("Search settings")] : []
     onSearchSourcesChanged: {

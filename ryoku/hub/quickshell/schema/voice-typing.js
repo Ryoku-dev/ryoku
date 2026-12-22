@@ -1,5 +1,4 @@
 .pragma library
-.import "../registry/registry.js" as Registry
 
 var title = "Voice and agents";
 var lead = "Type or give commands with your voice, choose the speech model it listens with, and decide what AI agents may do on this computer.";
@@ -48,8 +47,7 @@ var rows = [
       keywords: ["hotkey", "keybind", "shortcut", "super grave"], control: "link", link: "shortcuts" },
 
     { id: "vt-ask-ryoni", section: "control", label: "Ask Ryoni when Ryoku doesn't know a command",
-      detail: Registry.accountPaused ? "Anything else you say becomes a task Ryoni does on your screen, with the model chosen in Ryoni Settings › Ryoku"
-          : "Anything else you say becomes a task Ryoni does on your screen, with the model chosen in Ryoni Settings › Ryoku. With nothing else connected, it uses Ryoku Ember",
+      detail: "Anything else you say becomes a task Ryoni does on your screen, with the model chosen in Ryoni Settings › Ryoku. With nothing else connected, it uses Ryoku Ember",
       keywords: ["ryoni", "assistant", "ai", "ask", "question", "provider", "fallback"],
       control: "toggle", bind: vt("askRyoni"), "default": true, when: controlling },
     { id: "vt-follow-up", section: "control", label: "Keep listening after an answer",
@@ -76,16 +74,13 @@ var rows = [
           { label: "This PC", value: "piper" }, { label: "OpenAI", value: "openai" }, { label: "ElevenLabs", value: "elevenlabs" }, { label: "xAI", value: "xai" }
       ], bind: vt("tts"), "default": "piper", when: { bind: vt("action"), is: ["control"], also: [{ bind: vt("speak"), is: [true] }] } },
     { id: "vt-decide", section: "control", label: "Understand other ways of saying it with",
-      detail: Registry.accountPaused
-          ? "When Ryoku does not know a command, a decision model matches what you said to one. TypeSafe Jev uses your own TypeSafe key; OpenAI uses your OpenAI key. Each gets what you say and the names of the window's buttons"
-          : "When Ryoku does not know a command, a decision model matches what you said to one. Ryoku Ember runs TypeSafe Jev for you as part of your plan; TypeSafe Jev uses your own TypeSafe key; OpenAI uses your OpenAI key. Each gets what you say and the names of the window's buttons",
-      keywords: ["decision model", "typesafe", "jev", "openai", "api key", "paraphrase", "understand"].concat(Registry.accountPaused ? [] : ["ember"]),
-      control: "segmented", options: (Registry.accountPaused ? [] : [{ label: "Ryoku Ember", value: "ember" }]).concat([
-          { label: "TypeSafe Jev", value: "jev" }, { label: "OpenAI", value: "openai" }
-      ]), bind: agent("decide"), "default": Registry.accountPaused ? "jev" : "ember", when: controlling },
+      detail: "When Ryoku does not know a command, a decision model matches what you said to one. Ryoku Ember runs TypeSafe Jev for you as part of your plan; TypeSafe Jev uses your own TypeSafe key; OpenAI uses your OpenAI key. Each gets what you say and the names of the window's buttons",
+      keywords: ["decision model", "ember", "typesafe", "jev", "openai", "api key", "paraphrase", "understand"],
+      control: "segmented", options: [
+          { label: "Ryoku Ember", value: "ember" }, { label: "TypeSafe Jev", value: "jev" }, { label: "OpenAI", value: "openai" }
+      ], bind: agent("decide"), "default": "ember", when: controlling },
     { id: "vt-typesafe", section: "control", label: "Understand other ways of saying it",
-      detail: Registry.accountPaused ? "Adds a TypeSafe Jev key, kept in your keyring. Ryoku then sends what you say, with the names of the focused window's buttons, to TypeSafe to match it to a command in under a second, and a screenshot when an agent asks where something is on screen"
-          : "Only needed without Ryoku Ember. Adds a TypeSafe Jev key, kept in your keyring. Ryoku then sends what you say, with the names of the focused window's buttons, to TypeSafe to match it to a command in under a second, and a screenshot when an agent asks where something is on screen",
+      detail: "Only needed without Ryoku Ember. Adds a TypeSafe Jev key, kept in your keyring. Ryoku then sends what you say, with the names of the focused window's buttons, to TypeSafe to match it to a command in under a second, and a screenshot when an agent asks where something is on screen",
       keywords: ["typesafe", "jev", "decision model", "api key", "paraphrase", "understand"],
       control: "action", command: ["ryoku", "agent", "key", "set", "typesafe", "--ask"], actionText: "Add key", when: controlling },
     { id: "vt-typesafe-remove", section: "control", label: "Remove the TypeSafe key",

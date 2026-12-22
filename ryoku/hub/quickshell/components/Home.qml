@@ -951,7 +951,7 @@ Item {
                     width: parent.width
                     spacing: Lithic.style.size.rowListGap
                     Repeater {
-                        model: root.compact ? Registry.categories.filter(c => Registry.categoryShown(c.id, root.hub.gate)) : []
+                        model: root.compact ? Registry.categories : []
                         delegate: PageRow {
                             required property var modelData
                             required property int index
@@ -959,7 +959,7 @@ Item {
                             glyph: modelData.glyph
                             text: I18n.tr(modelData.label)
                             summary: Summaries.categorySentence(modelData.id, root.hub.summaries)
-                            onClicked: root.hub.openCategory(Registry.categories.indexOf(modelData))
+                            onClicked: root.hub.openCategory(index)
                         }
                     }
                 }
