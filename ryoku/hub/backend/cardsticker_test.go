@@ -6,7 +6,6 @@ import (
 	"image"
 	"image/color"
 	"image/draw"
-	"image/gif"
 	"image/jpeg"
 	"image/png"
 	"os"
@@ -43,59 +42,6 @@ func putStickerLevels(img draw.Image, at image.Point, unit int, levels [][]int) 
 			r := image.Rect(col*unit, row*unit, (col+1)*unit, (row+1)*unit).Add(at)
 			draw.Draw(img, r, image.NewUniform(c), image.Point{}, draw.Src)
 		}
-	}
-}
-
-func TestEditionStickerSurvivesChatAndRejectsAmbiguity(t *testing.T) {
-	d := codedDesign{kind: 2, name: "friend", tagline: "original", cardID: [8]byte{1, 2, 3}}
-	id := [12]byte{0xaa, 0xff, 0x10, 0x13}
-	const expected = "aaff10130000000000000000"
-	levels, err := encodeEditionLevels(d, id)
-	if err != nil {
-		t.Fatal(err)
-	}
-	img := image.NewGray(image.Rect(0, 0, 460, 260))
-	putStickerLevels(img, image.Pt(12, 15), 4, levels)
-	for _, format := range []string{"png", "gif", "jpeg"} {
-		t.Run(format, func(t *testing.T) {
-			var buf bytes.Buffer
-			var err error
-			switch format {
-			case "png":
-				err = png.Encode(&buf, img)
-			case "gif":
-				err = gif.Encode(&buf, img, nil)
-			case "jpeg":
-				err = jpeg.Encode(&buf, img, &jpeg.Options{Quality: 72})
-			}
-			if err != nil {
-				t.Fatal(err)
-			}
-			pic, _, err := image.Decode(&buf)
-			if err != nil {
-				t.Fatal(err)
-			}
-			got, edition, err := readEditionSticker(pic)
-			if err != nil || got != d || edition != expected {
-				t.Fatal("edition sticker lost in transit", err)
-			}
-			if legacy, sticker, err := readSharedCard(pic); err != nil || !sticker || legacy != d {
-				t.Fatal("legacy identity changed", err)
-			}
-		})
-	}
-	id[0]++
-	other, err := encodeEditionLevels(d, id)
-	if err != nil {
-		t.Fatal(err)
-	}
-	putStickerLevels(img, image.Pt(240, 10), 4, other)
-	if _, edition, err := readEditionSticker(img); !errors.Is(err, errMultipleCards) || edition != "" {
-		t.Fatal("accepted multiple locators for one card")
-	}
-	putSticker(t, img, image.Pt(12, 15), 4, d)
-	if got, edition, err := readEditionSticker(img.SubImage(image.Rect(0, 0, 210, 220))); err != nil || got != d || edition != "" {
-		t.Fatal("legacy sticker acquired a locator")
 	}
 }
 
@@ -173,7 +119,7 @@ func TestStickerBinderKeepsWholePrintUnverified(t *testing.T) {
 		t.Fatal(cards, err)
 	}
 	got := cards[0]
-	if got.PrintRev == "" || got.PrintRev != entry.PrintRev || got.Signed || got.Verified || got.Hero.File != "" || got.HW.Threads != 12 || got.Name != d.name {
+	if got.PrintRev == "" || got.PrintRev != entry.PrintRev || got.Verified || got.Hero.File != "" || got.HW.Threads != 12 || got.Name != d.name {
 		t.Fatalf("%+v", got)
 	}
 	raw, err := os.ReadFile(filepath.Join(cardsDir(), got.ID+".png"))

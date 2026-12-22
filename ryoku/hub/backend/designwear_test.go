@@ -2,8 +2,6 @@ package main
 
 import (
 	"bytes"
-	"crypto/sha256"
-	"encoding/hex"
 	"encoding/json"
 	"io"
 	"net/http"
@@ -47,7 +45,7 @@ func designWearMachine(t *testing.T, role byte) (*designWearGate, badgeInfo, []b
 	if e != nil {
 		t.Fatal(e)
 	}
-	gate := &designWearGate{wire: teamWireList{V: 1, Badges: []string{code}, Revoked: []string{}, Designs: []string{}}, packs: map[string][]byte{}}
+	gate := &designWearGate{wire: teamWireList{V: 1, Badges: []string{code}, Revoked: []string{}}, packs: map[string][]byte{}}
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		body, _ := io.ReadAll(r.Body)
 		gate.mu.Lock()
@@ -64,15 +62,12 @@ func designWearMachine(t *testing.T, role byte) (*designWearGate, badgeInfo, []b
 				return
 			}
 			w.Write(raw)
-		case r.Method == http.MethodPut && strings.HasPrefix(r.URL.Path, "/v1/cards/"):
-			w.Write([]byte(`{}`))
 		default:
 			http.NotFound(w, r)
 		}
 	}))
 	t.Cleanup(srv.Close)
 	t.Setenv("RYOKU_TEAM_URL", srv.URL)
-	t.Setenv("RYOKU_CARDS_URL", srv.URL)
 	if e = badgeActivate(code); e != nil {
 		t.Fatal(e)
 	}
@@ -99,28 +94,6 @@ func designWearFolder(t *testing.T, name string) string {
 	return dir
 }
 
-// designWearApprove serves a pack of the sample design named name and approves it for "member"
-func designWearApprove(t *testing.T, gate *designWearGate, owner []byte, name string) {
-	t.Helper()
-	p, e := designReadPack(designWearFolder(t, name))
-	if e != nil {
-		t.Fatal(e)
-	}
-	raw, e := designZip(p)
-	if e != nil {
-		t.Fatal(e)
-	}
-	sum := sha256.Sum256(raw)
-	approval, e := rydSign(1, owner, sum, "member", 1794787200)
-	if e != nil {
-		t.Fatal(e)
-	}
-	gate.set(func(w *teamWireList) { w.Designs = append(w.Designs, approval) })
-	gate.mu.Lock()
-	gate.packs[hex.EncodeToString(sum[:])] = raw
-	gate.mu.Unlock()
-}
-
 func designWearStatus(t *testing.T) badgeStatusResult {
 	t.Helper()
 	status, e := badgeStatus(true)
@@ -128,37 +101,6 @@ func designWearStatus(t *testing.T) badgeStatusResult {
 		t.Fatal(e)
 	}
 	return status
-}
-
-// Every badge role may have an approved design: tester and contributor as well as the team
-func TestBadgeDesignForEveryRole(t *testing.T) {
-	for role := byte(1); role <= 5; role++ {
-		t.Run(badgeRoles[role], func(t *testing.T) {
-			gate, b, owner := designWearMachine(t, role)
-			designWearApprove(t, gate, owner, "Approved")
-			list, e := teamList(true)
-			if e != nil || len(list.Designs) != 1 {
-				t.Fatal("approval dropped for role", role, list.Designs, e)
-			}
-			design, err := badgeDesignFor(list, b)
-			if err != nil || design == nil || !design.Approved || design.Worn || design.Name != "Approved" {
-				t.Fatal("no approved design for role", role, design, err)
-			}
-			status := designWearStatus(t)
-			if status.Badge == nil || status.Badge.RoleID != role || status.Design == nil || status.Design.Name != "Approved" {
-				t.Fatal(status)
-			}
-			// a revoked badge takes its login's design with it
-			rev, _ := revokeSign(1, owner, b.ID, 320)
-			gate.set(func(w *teamWireList) { w.Revoked = append(w.Revoked, rev) })
-			if list, _ = teamList(true); len(list.Designs) != 0 {
-				t.Fatal("design kept after revocation", list.Designs)
-			}
-			if status = designWearStatus(t); status.Badge != nil || status.Design != nil {
-				t.Fatal("revoked badge kept its design", status)
-			}
-		})
-	}
 }
 
 // Offline local wear is independent of badge authority, but never weakens the
@@ -172,7 +114,7 @@ func TestDesignWearWithoutBadgeAndValidPack(t *testing.T) {
 		t.Fatal("offline local wear failed", e)
 	}
 	status := designWearStatus(t)
-	if status.Badge != nil || status.Worn == nil || status.Worn.Approved {
+	if status.Badge != nil || status.Worn == nil {
 		t.Fatal("local design gained badge authority", status)
 	}
 	// a badge made for another machine does not activate here, so it cannot be worn under either
@@ -208,9 +150,9 @@ func TestDesignWearWithoutBadgeAndValidPack(t *testing.T) {
 		t.Fatal(e)
 	}
 	status = designWearStatus(t)
-	if status.Design != nil || status.Worn == nil || !status.Worn.Worn || status.Worn.Approved || status.Worn.Name != "Worn" ||
+	if status.Worn == nil || !status.Worn.Worn || status.Worn.Name != "Worn" ||
 		status.Worn.Dir == "" || status.Worn.Spec.Badge.Emblem == filepath.Join(folder, "emblem.webp") {
-		t.Fatal(status.Worn, status.Design)
+		t.Fatal(status.Worn)
 	}
 	// a zip wears the same and replaces the folder worn before
 	p, _ := designReadPack(designWearFolder(t, "Zipped"))
@@ -267,7 +209,7 @@ func TestDesignWearWithoutBadgeAndValidPack(t *testing.T) {
 	}
 	rev, _ := revokeSign(1, owner, b.ID, 320)
 	gate.set(func(w *teamWireList) { w.Revoked = append(w.Revoked, rev) })
-	if status = designWearStatus(t); status.Badge != nil || status.Worn == nil || status.Worn.Approved {
+	if status = designWearStatus(t); status.Badge != nil || status.Worn == nil {
 		t.Fatal("revocation removed local wear or retained authority", status)
 	}
 	if _, e := teamList(true); e != nil {
@@ -275,65 +217,5 @@ func TestDesignWearWithoutBadgeAndValidPack(t *testing.T) {
 	}
 	if e := designWear(folder); e != nil {
 		t.Fatal("revoked badge blocked offline local design", e)
-	}
-}
-
-// The worn design never leaves the machine: the published record and everything sent to the team
-// service carry none of it
-func TestDesignWearNeverPublished(t *testing.T) {
-	gate, _, _ := designWearMachine(t, 2)
-	folder := designWearFolder(t, "Private")
-	if e := designWear(folder); e != nil {
-		t.Fatal(e)
-	}
-	if e := recordSetOnline(true); e != nil {
-		t.Fatal(e)
-	}
-	if ok, e := recordSync([]string{"--threads", "16"}); e != nil || !ok {
-		t.Fatal(ok, e)
-	}
-	emblem, _ := os.ReadFile(filepath.Join(folder, "emblem.webp"))
-	design, _ := os.ReadFile(filepath.Join(folder, "design.json"))
-	gate.mu.Lock()
-	defer gate.mu.Unlock()
-	put := false
-	for i, path := range gate.paths {
-		if strings.Contains(path, "/v1/pending") || strings.Contains(path, "/v1/designs") {
-			t.Fatal("the worn design was sent", path)
-		}
-		body := gate.bodies[i]
-		if strings.HasPrefix(path, "PUT /v1/cards/") {
-			put = true
-		}
-		if bytes.Contains(body, []byte("Private")) || bytes.Contains(body, []byte(designWornDir())) ||
-			bytes.Contains(body, design) || bytes.Contains(body, emblem) {
-			t.Fatal("the worn design reached the gate in", path)
-		}
-	}
-	if !put {
-		t.Fatal("no record was published", gate.paths)
-	}
-}
-
-// An approved design is drawn before the private one and drops it; the owner's Stand style is the
-// card's own and is left to the card (TradingCard draws Stand over any design)
-func TestApprovedDesignOutranksWornDesign(t *testing.T) {
-	gate, _, owner := designWearMachine(t, 1)
-	if e := designWear(designWearFolder(t, "Worn")); e != nil {
-		t.Fatal(e)
-	}
-	if status := designWearStatus(t); status.Worn == nil || status.Design != nil {
-		t.Fatal(status)
-	}
-	designWearApprove(t, gate, owner, "Approved")
-	status := designWearStatus(t)
-	if status.Design == nil || status.Design.Name != "Approved" || status.Worn != nil {
-		t.Fatal("approved design did not take over", status.Design, status.Worn)
-	}
-	if _, e := os.Lstat(designWornDir()); !os.IsNotExist(e) {
-		t.Fatal("the private copy stayed after approval", e)
-	}
-	if e := designWear(designWearFolder(t, "Again")); e == nil {
-		t.Fatal("wore a design over an approved one")
 	}
 }

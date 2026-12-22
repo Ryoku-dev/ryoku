@@ -10,7 +10,6 @@ import (
 	"fmt"
 	"regexp"
 	"strings"
-	"time"
 	"unicode"
 )
 
@@ -48,14 +47,6 @@ type revokeInfo struct {
 	Target string `json:"target"`
 	Issued string `json:"issued"`
 	issuer byte
-}
-type rydInfo struct {
-	Code       string `json:"code"`
-	Issuer     string `json:"issuer"`
-	SHA        string `json:"sha"`
-	Login      string `json:"login"`
-	ApprovedAt string `json:"approvedAt"`
-	approvedAt uint32
 }
 
 func badgeIssuerName(id byte) string {
@@ -174,36 +165,11 @@ func revokeParse(text string) (revokeInfo, error) {
 	}
 	return revokeInfo{Code: codeText("RYX", b), Issuer: badgeIssuerName(b[1]), Target: hex.EncodeToString(b[2:10]), Issued: badgeDate(binary.BigEndian.Uint16(b[10:12])), issuer: b[1]}, nil
 }
-func rydSign(issuer byte, seed []byte, sha [32]byte, login string, approvedAt uint32) (string, error) {
-	if badgeIssuerName(issuer) == "" || len(seed) != 32 || !badgeLoginPattern.MatchString(login) {
-		return "", errors.New("invalid approval fields")
-	}
-	b := append([]byte{2, issuer}, sha[:]...)
-	b = binary.BigEndian.AppendUint32(b, approvedAt)
-	b = append(b, byte(len(login)))
-	b = append(b, login...)
-	return codeText("RYD", append(b, signDomain(seed, "ryoku-design-v2", b)...)), nil
-}
-func rydParse(text string) (rydInfo, error) {
-	b, e := parseCodeText("RYD", text)
-	if e != nil {
-		return rydInfo{}, e
-	}
-	if len(b) < 104 || b[0] != 2 || int(b[38])+103 != len(b) || !badgeLoginPattern.Match(b[39:len(b)-64]) {
-		return rydInfo{}, errors.New("invalid approval fields")
-	}
-	pub, ok := issuerPublic(b[1])
-	if !ok || !verifyDomain(pub, "ryoku-design-v2", b[:len(b)-64], b[len(b)-64:]) {
-		return rydInfo{}, errors.New("invalid approval signature")
-	}
-	approvedAt := binary.BigEndian.Uint32(b[34:38])
-	return rydInfo{Code: codeText("RYD", b), Issuer: badgeIssuerName(b[1]), SHA: hex.EncodeToString(b[2:34]), Login: string(b[39 : len(b)-64]), ApprovedAt: time.Unix(int64(approvedAt), 0).UTC().Format(time.RFC3339), approvedAt: approvedAt}, nil
-}
 func badgeInspect(text string) map[string]any {
 	out := map[string]any{"kind": "unknown", "valid": false}
 	var v any
 	var e error
-	for _, kind := range []struct{ p, n string }{{"RYQ", "request"}, {"RYB", "badge"}, {"RYX", "revoke"}, {"RYD", "design"}} {
+	for _, kind := range []struct{ p, n string }{{"RYQ", "request"}, {"RYB", "badge"}, {"RYX", "revoke"}} {
 		if !strings.HasPrefix(strings.Map(func(r rune) rune {
 			if r == '-' || unicode.IsSpace(r) {
 				return -1
@@ -220,8 +186,6 @@ func badgeInspect(text string) map[string]any {
 			v, e = badgeParse(text)
 		case "RYX":
 			v, e = revokeParse(text)
-		case "RYD":
-			v, e = rydParse(text)
 		}
 		if e != nil {
 			out["error"] = e.Error()
@@ -248,11 +212,6 @@ func badgeInspect(text string) map[string]any {
 			out["issuer"] = x.Issuer
 			out["target"] = x.Target
 			out["issued"] = x.Issued
-		case rydInfo:
-			out["issuer"] = x.Issuer
-			out["sha"] = x.SHA
-			out["login"] = x.Login
-			out["approvedAt"] = x.ApprovedAt
 		}
 		return out
 	}

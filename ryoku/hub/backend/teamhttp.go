@@ -14,13 +14,9 @@ import (
 	"time"
 )
 
-// The gate answers on two hostnames: team.ryoku.dev for org members' badges and team designs,
-// cards.ryoku.dev for everyone's live cards, Creator designs, submissions and card safety
+// team.ryoku.dev answers for the team's badge list, and issues and revokes badges
 func teamURL() (string, error) {
 	return gateURL("RYOKU_TEAM_URL", "https://team.ryoku.dev")
-}
-func cardsURL() (string, error) {
-	return gateURL("RYOKU_CARDS_URL", "https://cards.ryoku.dev")
 }
 func gateURL(env, fallback string) (string, error) {
 	s := os.Getenv(env)
@@ -50,25 +46,11 @@ func teamExchange(method, path, contentType string, body []byte, header http.Hea
 	}
 	return gateExchange(base, method, path, contentType, body, header, limit)
 }
-func cardsGet(path string, limit int64) ([]byte, int, error) {
-	reply, e := cardsExchange(http.MethodGet, path, "", nil, nil, limit)
-	return reply.body, reply.status, e
-}
-func cardsExchange(method, path, contentType string, body []byte, header http.Header, limit int64) (teamReply, error) {
-	base, e := cardsURL()
-	if e != nil {
-		return teamReply{}, e
-	}
-	return gateExchange(base, method, path, contentType, body, header, limit)
-}
 
-// teamReply carries the gate's clock with its answer, so a record can be stamped in the
-// gate's time when this computer's clock is off
 type teamReply struct {
 	header http.Header
 	body   []byte
 	status int
-	date   time.Time
 }
 
 func gateExchange(base, method, path, contentType string, body []byte, header http.Header, limit int64) (teamReply, error) {
@@ -95,7 +77,6 @@ func gateExchange(base, method, path, contentType string, body []byte, header ht
 	}
 	defer resp.Body.Close()
 	reply := teamReply{status: resp.StatusCode, header: resp.Header}
-	reply.date, _ = http.ParseTime(resp.Header.Get("Date"))
 	// Cloudflare's bot check answers before the gate does, with a page meant for a browser
 	if resp.Header.Get("Cf-Mitigated") == "challenge" {
 		return reply, fmt.Errorf("%s: %w: try again in a few minutes, and tell the Ryoku team if it keeps happening", host, errGateChallenged)

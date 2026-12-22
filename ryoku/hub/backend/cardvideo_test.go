@@ -144,7 +144,7 @@ func TestSignedVideoThumbnail(t *testing.T) {
 	if err != nil || !entry.SceneOriginal || !validPictureRev(entry.VideoRev) || entry.MusicRev != "" {
 		t.Fatal("missing video", err)
 	}
-	view, err := listCards(false)
+	view, err := listCards()
 	if err != nil || len(view.Cards) != 1 || view.Cards[0].VideoRev != entry.VideoRev {
 		t.Fatal("lost on reload", err)
 	}

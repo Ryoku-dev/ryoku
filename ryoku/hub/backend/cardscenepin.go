@@ -14,7 +14,7 @@ const scenePinDomain = "ryoku-scene-pin-v1"
 
 // The regular scene reader uses blue bits. Signed prints use the low red
 // bit of the first 512 opaque pixels for a signature over the complete
-// print. An empty badge ID binds a linked scene only to its owner's device.
+// print. An empty badge ID binds a scene only to its owner's device.
 // No role, certificate or public key comes from the picture.
 func scenePinBits(img *image.NRGBA, replace []byte) []byte {
 	sig := make([]byte, ed25519.SignatureSize)
@@ -106,4 +106,8 @@ func verifiedScenePrint(entry binderCard, device []byte, badgeID string) bool {
 		return false
 	}
 	return true
+}
+
+func appendPrefixed(out []byte, s string) []byte {
+	return append(binary.BigEndian.AppendUint16(out, uint16(len(s))), s...)
 }

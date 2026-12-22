@@ -285,7 +285,7 @@ func studioValidate(p *studioProject, dir string) error {
 	seen := map[string]bool{}
 	for i := range c.Effects {
 		e := &c.Effects[i]
-		if !submissionEffects[e.ID] || seen[e.ID] {
+		if !designEffectIDs[e.ID] || seen[e.ID] {
 			return fmt.Errorf("invalid or duplicate card effect %q", e.ID)
 		}
 		seen[e.ID] = true

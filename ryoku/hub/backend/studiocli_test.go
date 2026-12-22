@@ -104,11 +104,11 @@ func TestStudioEditsEverySettingByName(t *testing.T) {
 		t.Fatal(err)
 	}
 	check, err := studioCheck(id)
-	if err != nil || !check.CanSubmit || check.Frames["art0"] != 36 || len(check.Notes) != 3 {
+	if err != nil || !check.CanPack || check.Frames["art0"] != 36 || len(check.Notes) != 2 {
 		t.Fatalf("check = %+v, %v", check, err)
 	}
 	studioSay(t, "set", id, "card.palette.ink=#222222")
-	if check, _ = studioCheck(id); check.CanSubmit {
+	if check, _ = studioCheck(id); check.CanPack {
 		t.Fatal("low contrast passed the check")
 	}
 
@@ -144,7 +144,7 @@ func TestStudioTemplatesCanBeSubmitted(t *testing.T) {
 			t.Fatal(err)
 		}
 		check, err := studioCheck(id)
-		if err != nil || !check.CanSubmit {
+		if err != nil || !check.CanPack {
 			t.Errorf("%s: %+v, %v", one.ID, check.Problems, err)
 		}
 		p, _, _ := studioLoad(id)

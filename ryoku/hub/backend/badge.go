@@ -1,7 +1,6 @@
 package main
 
 import (
-	"context"
 	"encoding/base64"
 	"encoding/hex"
 	"errors"
@@ -31,18 +30,10 @@ func badgeViewFor(b badgeInfo, withCode bool) *badgeView {
 	return out
 }
 
-type badgeCardDesign struct {
-	SHA  string     `json:"sha"`
-	Dir  string     `json:"dir"`
-	Name string     `json:"name"`
-	Spec designSpec `json:"spec"`
-}
 type badgeDesign struct {
-	SHA      string `json:"sha,omitempty"`
-	Dir      string `json:"dir"`
-	Name     string `json:"name"`
-	Approved bool   `json:"approved"`
-	// Worn is a design this machine wears privately before approval (designwear.go)
+	Dir  string `json:"dir"`
+	Name string `json:"name"`
+	// Worn is a design this machine wears privately (designwear.go)
 	Worn bool       `json:"worn,omitempty"`
 	Spec designSpec `json:"spec"`
 }
@@ -52,32 +43,13 @@ type badgeStatusResult struct {
 	Request   string     `json:"request"`
 	Badge     *badgeView `json:"badge"`
 	Published bool       `json:"published"`
-	Owner     bool       `json:"owner"`
-	// Design is the approved design friends see; Worn is one this machine wears privately until
-	// then, never published. An approved design is drawn first, and drops the private copy
-	Design *badgeDesign `json:"design"`
-	Worn   *badgeDesign `json:"worn"`
+	// Worn is a design this machine wears privately, never published
+	Worn *badgeDesign `json:"worn"`
 	// WornError says why the worn design no longer passes the pack checks, so it is not drawn
-	WornError   string `json:"wornError,omitempty"`
-	DesignError string `json:"designError,omitempty"`
-	// Online is whether this machine keeps its card on Ryoku's card service for friends' binders
-	Online bool `json:"online"`
+	WornError string `json:"wornError,omitempty"`
 	// Styles are the built-in card styles this badge's login owns, and so the only ones the
 	// studio offers
 	Styles []string `json:"styles"`
-}
-
-// badgeDesignFor is the approved design of a badge's login; any active badge may have one
-func badgeDesignFor(list teamVerifiedList, b badgeInfo) (*badgeDesign, error) {
-	approval, ok := teamApproval(list, b.Login)
-	if !ok {
-		return nil, nil
-	}
-	pack, e := designFetch(approval.SHA, false, "", "")
-	if e != nil {
-		return nil, e
-	}
-	return &badgeDesign{SHA: approval.SHA, Dir: pack.Dir, Name: pack.Design.Name, Approved: true, Spec: pack.Design}, nil
 }
 
 // ownBadge is this machine's activated badge unless the team list has revoked it, and whether
@@ -137,48 +109,14 @@ func badgeStatus(refresh bool) (badgeStatusResult, error) {
 	out.Device = base64.StdEncoding.EncodeToString(pub)
 	out.CardID = cardIDText(pub)
 	out.Request = requestCode(pub)
-	ownerSeed, e := loadIssuerSeed("owner", "")
-	defer clear(ownerSeed)
-	out.Owner = e == nil
-	if out.Online, e = recordOnline(); e != nil {
-		return out, e
-	}
 	out.Styles = []string{}
-	b, held, published, list := ownBadge(refresh)
+	b, held, published, _ := ownBadge(refresh)
 	if held {
 		out.Badge = badgeViewFor(b, true)
 		out.Styles = stylesOwnedBy(b.Login)
 		out.Published = published
 	}
-	// Account publications and legacy team approvals are separate authorities.
-	// A selected publication must never be replaced by the older team design.
-	ctx, cancel := context.WithTimeout(context.Background(), 35*time.Second)
-	defer cancel()
-	gate, selection, e := cardApprovedPublication(ctx)
-	if e != nil {
-		out.DesignError = e.Error()
-		return out, nil
-	}
-	if selection != "" {
-		design, err := cardAnimationSelectionDesign(ctx, gate, selection, refresh)
-		if err != nil {
-			out.DesignError = err.Error()
-		} else if design != nil {
-			out.Design = &badgeDesign{SHA: design.SHA, Dir: design.Dir, Name: design.Name, Approved: true, Spec: design.Spec}
-		}
-		return out, nil
-	}
-	if held && published {
-		out.Design, e = badgeDesignFor(list, b)
-		if e != nil {
-			out.DesignError = e.Error()
-		}
-	}
-	if out.Design != nil {
-		if e := designUnwear(); e != nil {
-			return out, e
-		}
-	} else if worn, e := designWorn(); e != nil {
+	if worn, e := designWorn(); e != nil {
 		out.WornError = e.Error()
 	} else {
 		out.Worn = worn
@@ -193,8 +131,8 @@ func badgeIssuerFlags(name string, args []string) (*flag.FlagSet, string, string
 	if e := f.Parse(args); e != nil {
 		return f, "", "", e
 	}
-	if badgeIssuerID(*issuer) == 0 {
-		return f, "", "", errors.New("--issuer must be owner or mika")
+	if *issuer != "mika" {
+		return f, "", "", errors.New("--issuer must be mika")
 	}
 	return f, *issuer, *key, nil
 }
@@ -212,6 +150,9 @@ func badgeIssue(args []string) error {
 	}
 	if f.NArg() != 0 {
 		return errors.New("badge issue accepts flags only")
+	}
+	if *issuer != "mika" {
+		return errors.New("--issuer must be mika")
 	}
 	id := badgeIssuerID(*issuer)
 	var roleID byte
@@ -294,7 +235,7 @@ func badgeRevoke(args []string) error {
 }
 func badgeCommand(args []string) error {
 	if len(args) == 0 {
-		return errors.New("badge needs status|activate|online|sync|issue|revoke|inspect|holder|list")
+		return errors.New("badge needs status|activate|issue|revoke|inspect|holder|list")
 	}
 	switch args[0] {
 	case "status":
@@ -325,31 +266,6 @@ func badgeCommand(args []string) error {
 			return e
 		}
 		return printJSON(out)
-	case "online":
-		if len(args) != 2 || (args[1] != "on" && args[1] != "off") {
-			return errors.New("badge online needs on or off")
-		}
-		if e := recordSetOnline(args[1] == "on"); e != nil {
-			return e
-		}
-		out, e := badgeStatus(false)
-		if e != nil {
-			return e
-		}
-		return printJSON(out)
-	case "erase":
-		// Settings and the uninstaller only: deletes the card from friends' binders
-		out, e := badgeErase(args[1:])
-		if e != nil {
-			return e
-		}
-		return printJSON(out)
-	case "sync":
-		published, e := recordSync(args[1:])
-		if e != nil {
-			return e
-		}
-		return printJSON(map[string]bool{"published": published})
 	case "issue":
 		return badgeIssue(args[1:])
 	case "revoke":

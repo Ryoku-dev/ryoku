@@ -15,7 +15,6 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
-	"slices"
 	"strings"
 	"time"
 )
@@ -56,46 +55,31 @@ type cardHardware struct {
 }
 
 type binderCard struct {
-	Editions        []string `json:"editions,omitempty"`
-	LinkUnavailable bool     `json:"linkUnavailable,omitempty"`
+	Editions []string `json:"editions,omitempty"`
 	// Full artwork from the shared picture, always separate from signed data.
-	Scene         *studioScene     `json:"scene,omitempty"`
-	StickerProof  []byte           `json:"stickerProof,omitempty"`
-	SceneSticker  bool             `json:"sceneSticker,omitempty"`
-	SceneOriginal bool             `json:"sceneOriginal,omitempty"`
-	SceneCreator  string           `json:"sceneCreator,omitempty"`
-	SceneSigned   bool             `json:"sceneSigned,omitempty"`
-	ScenePin      *badgeView       `json:"scenePin,omitempty"`
-	SceneArtRev   string           `json:"sceneArtRev,omitempty"`
-	SceneLevels   [][]int          `json:"sceneLevels,omitempty"`
-	PrintRev      string           `json:"printRev,omitempty"`
-	VideoRev      string           `json:"videoRev,omitempty"`
-	MusicRev      string           `json:"musicRev,omitempty"`
-	ID            string           `json:"id"`
-	Added         time.Time        `json:"added"`
-	Name          string           `json:"name"`
-	Tagline       string           `json:"tagline"`
-	Epithet       string           `json:"epithet"`
-	Hero          cardHero         `json:"hero"`
-	HW            cardHardware     `json:"hw"`
-	Levels        [][]int          `json:"levels"`
-	Badge         *badgeView       `json:"badge"`
-	Design        *badgeCardDesign `json:"design"`
-	Verified      bool             `json:"verified"`
-	BadgeCheck    string           `json:"badgeCheck"`
-	DesignError   string           `json:"designError,omitempty"`
-	Signed        bool             `json:"signed"`
-	Publication   string           `json:"publication,omitempty"`
-	ApprovalState string           `json:"approvalState,omitempty"`
-	// Record is "live" for the owner's verified record from Ryoku's card service, "kept" for the
-	// last one verified after the service let it go, and empty for the shared picture alone
-	Record        string `json:"record"`
-	RecordUpdated int64  `json:"recordUpdated"`
-	// Style is the built-in card style of a badge-verified record; a shared picture is classic
-	Style string `json:"style,omitempty"`
-	// StandName is a badge-verified record's own name for the Stand; Tagline then holds the
-	// record's whole motto rather than the card code's first 20 bytes of it
-	StandName string `json:"standName,omitempty"`
+	Scene         *studioScene `json:"scene,omitempty"`
+	StickerProof  []byte       `json:"stickerProof,omitempty"`
+	SceneSticker  bool         `json:"sceneSticker,omitempty"`
+	SceneOriginal bool         `json:"sceneOriginal,omitempty"`
+	SceneCreator  string       `json:"sceneCreator,omitempty"`
+	SceneSigned   bool         `json:"sceneSigned,omitempty"`
+	ScenePin      *badgeView   `json:"scenePin,omitempty"`
+	SceneArtRev   string       `json:"sceneArtRev,omitempty"`
+	SceneLevels   [][]int      `json:"sceneLevels,omitempty"`
+	PrintRev      string       `json:"printRev,omitempty"`
+	VideoRev      string       `json:"videoRev,omitempty"`
+	MusicRev      string       `json:"musicRev,omitempty"`
+	ID            string       `json:"id"`
+	Added         time.Time    `json:"added"`
+	Name          string       `json:"name"`
+	Tagline       string       `json:"tagline"`
+	Epithet       string       `json:"epithet"`
+	Hero          cardHero     `json:"hero"`
+	HW            cardHardware `json:"hw"`
+	Levels        [][]int      `json:"levels"`
+	Badge         *badgeView   `json:"badge"`
+	Verified      bool         `json:"verified"`
+	BadgeCheck    string       `json:"badgeCheck"`
 }
 
 func cardsDir() string {
@@ -182,14 +166,6 @@ func collectCard(path string, scan bool, choice editionChoice) (binderCard, erro
 		return entry, err
 	}
 	img, d, sticker, scene, art := gift.img, gift.design, gift.sticker, gift.scene, gift.art
-	// A chat conversion can leave the recognizable header of a damaged
-	// scene. Only an intact linked sticker can recover that specific print.
-	edition := ""
-	if choice.id == "" && scene == nil && (err == nil && sticker || errors.Is(err, errScenePrint)) {
-		if visible, locator, readErr := readEditionSticker(img); readErr == nil && locator != "" {
-			d, sticker, edition, err = visible, true, locator, nil
-		}
-	}
 	if scan && (errors.Is(err, errNoCardCode) || errors.Is(err, errSmallCardCode)) {
 		img, d, err = scanCard(img)
 	}
@@ -202,14 +178,6 @@ func collectCard(path string, scan bool, choice editionChoice) (binderCard, erro
 	}
 	if d.cardID == owner {
 		return entry, fmt.Errorf("you cannot add your own card to the binder")
-	}
-	unavailable := false
-	if edition != "" {
-		if hosted, spec, overlay, e := fetchSceneLink(d, edition); e == nil {
-			img, scene, art = hosted, spec, overlay
-		} else {
-			unavailable = true
-		}
 	}
 	levels, err := encodeLevels(d)
 	if err != nil {
@@ -231,7 +199,7 @@ func collectCard(path string, scan bool, choice editionChoice) (binderCard, erro
 		}
 		// Keep old Ryoku formats readable, but don't let an unsigned print
 		// impersonate a device and displace its authenticated edition.
-		if previous.SceneSticker && len(gift.packet) == 0 && choice.id == "" && (edition == "" || unavailable) {
+		if previous.SceneSticker && len(gift.packet) == 0 && choice.id == "" {
 			return binderCard{}, errStickerSignature
 		}
 		entry.Added = previous.Added
@@ -287,23 +255,8 @@ func collectCard(path string, scan bool, choice editionChoice) (binderCard, erro
 		}
 		entry.Hero = cardHero{Kind: "custom", File: imagePath, Rev: pictureRev(picture)}
 	}
-	var s pullState
-	if choice.id != "" {
-		if entry.ID != choice.id || entry.PrintRev != choice.rev || pictureRev(raw) != choice.rev || previous.ID != entry.ID || !validPictureRev(previous.PrintRev) || choice.discard != "" && previous.PrintRev != choice.discard {
-			return binderCard{}, errors.New("edition does not match this card")
-		}
-		s, err = pullLoad()
-	} else {
-		s, err = binderPullAdded(entry.ID)
-	}
-	if err != nil {
-		return binderCard{}, err
-	}
-	if slices.Contains(s.Erased, entry.ID) {
-		return binderCard{}, fmt.Errorf("its owner deleted this card, so it can't be added")
-	}
-	if s.Checked == 0 {
-		entry.BadgeCheck = "offline"
+	if choice.id != "" && (entry.ID != choice.id || entry.PrintRev != choice.rev || pictureRev(raw) != choice.rev || previous.ID != entry.ID || !validPictureRev(previous.PrintRev) || choice.discard != "" && previous.PrintRev != choice.discard) {
+		return binderCard{}, errors.New("edition does not match this card")
 	}
 	encoded, err := json.Marshal(entry)
 	if err != nil {
@@ -354,9 +307,9 @@ func collectCard(path string, scan bool, choice editionChoice) (binderCard, erro
 			_ = removeIfPresent(editionPath(entry.ID, choice.discard))
 		}
 	}
-	result := recordEnrichCard(entry, s, s.team())
+	list, ok := binderBadges()
+	result := binderEnrichCard(entry, list, ok)
 	result.StickerProof = nil
-	result.LinkUnavailable = unavailable
 	return result, nil
 }
 
@@ -384,7 +337,7 @@ func entryForDesign(d codedDesign, levels [][]int) binderCard {
 	}
 }
 
-// storedCards reads the binder as shared, before any record from Ryoku's card service
+// storedCards reads the binder as shared, before the team badge list is applied
 func storedCards() ([]binderCard, error) {
 	cards := []binderCard{}
 	files, err := os.ReadDir(cardsDir())
@@ -592,12 +545,11 @@ func runCards(args []string) error {
 			return err
 		}
 		return printJSON(entry)
-	case "list", "refresh":
+	case "list":
 		if len(args) != 1 {
-			return fmt.Errorf("cards list|refresh takes no arguments")
+			return fmt.Errorf("cards list takes no arguments")
 		}
-		// refresh asks no sooner than list, except that a badge holder's may spend an early refresh
-		view, err := listCards(args[0] == "refresh")
+		view, err := listCards()
 		if err != nil {
 			return err
 		}

@@ -1,10 +1,14 @@
 package main
 
 import (
+	"archive/zip"
 	"bytes"
 	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
+	"hash/crc32"
+	"image"
+	"image/png"
 	"os"
 	"path/filepath"
 	"reflect"
@@ -20,7 +24,7 @@ func TestStudioArchiveEditableCopy(t *testing.T) {
 	a := studioTestLayer("art")
 	a.Kind = "image"
 	a.Motion = []studioMotion{{Preset: "bob", Amount: .3, Speed: 1}}
-	got, err := studioImportBytes(dir, submissionPNGBytes(t, 48, 64))
+	got, err := studioImportBytes(dir, testPNGBytes(t, 48, 64))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -80,14 +84,14 @@ func TestStudioArchiveEditableCopy(t *testing.T) {
 func TestStudioArchiveRefusesUnsafeContents(t *testing.T) {
 	studioTestHome(t)
 	path := filepath.Join(t.TempDir(), "bad.ryokuproject")
-	refuse := func(p studioProject, entries ...submissionRawEntry) {
+	refuse := func(p studioProject, entries ...rawZipEntry) {
 		t.Helper()
 		body, err := json.Marshal(p)
 		if err != nil {
 			t.Fatal(err)
 		}
-		entries = append(entries, submissionRawEntry{name: "project.json", data: body})
-		if err := os.WriteFile(path, submissionRawZip(t, entries...), 0600); err != nil {
+		entries = append(entries, rawZipEntry{name: "project.json", data: body})
+		if err := os.WriteFile(path, rawZip(t, entries...), 0600); err != nil {
 			t.Fatal(err)
 		}
 		if _, err := studioImportProject(path); err == nil {
@@ -108,7 +112,7 @@ func TestStudioArchiveRefusesUnsafeContents(t *testing.T) {
 	}
 	p := studioNewProject("Sketch")
 	for _, name := range []string{"../project.json", "project.json", "qml/Script.qml", "assets/aaaaaaaaaaaaaaaa.png", "assets/../evil.qml"} {
-		refuse(p, submissionRawEntry{name: name, data: []byte("unused")})
+		refuse(p, rawZipEntry{name: name, data: []byte("unused")})
 	}
 	p.Face = "Script.qml"
 	refuse(p)
@@ -129,7 +133,7 @@ func TestStudioArchiveRefusesUnsafeContents(t *testing.T) {
 		src := hex.EncodeToString(sum[:8]) + "." + ext
 		p.Layers[0].Src = src
 		refuse(p)
-		refuse(p, submissionRawEntry{name: "assets/" + src, data: body})
+		refuse(p, rawZipEntry{name: "assets/" + src, data: body})
 	}
 }
 
@@ -159,4 +163,39 @@ func TestStudioArchiveNoQMLorSymlinks(t *testing.T) {
 	if _, err := studioExportProject(id, path); err == nil {
 		t.Fatal("exported QML")
 	}
+}
+
+type rawZipEntry struct {
+	name  string
+	data  []byte
+	flags uint16
+	junk  []byte
+}
+
+// Hand-laid archives for layout faults no ordinary writer produces.
+func rawZip(t *testing.T, entries ...rawZipEntry) []byte {
+	t.Helper()
+	var b bytes.Buffer
+	w := zip.NewWriter(&b)
+	for _, e := range entries {
+		f, err := w.CreateRaw(&zip.FileHeader{Name: e.name, Method: zip.Store, Flags: e.flags, CRC32: crc32.ChecksumIEEE(e.data), CompressedSize64: uint64(len(e.data)), UncompressedSize64: uint64(len(e.data))})
+		if err != nil {
+			t.Fatal(err)
+		}
+		f.Write(e.data)
+		f.Write(e.junk)
+	}
+	if err := w.Close(); err != nil {
+		t.Fatal(err)
+	}
+	return b.Bytes()
+}
+
+func testPNGBytes(t *testing.T, w, h int) []byte {
+	t.Helper()
+	var b bytes.Buffer
+	if err := png.Encode(&b, image.NewNRGBA(image.Rect(0, 0, w, h))); err != nil {
+		t.Fatal(err)
+	}
+	return b.Bytes()
 }

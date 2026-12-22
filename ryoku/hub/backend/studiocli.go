@@ -20,11 +20,11 @@ import (
 //go:embed studioguide/*.md
 var studioGuides embed.FS
 
-var studioGuideOrder = []string{"start", "interactive", "agent", "layers", "motion", "qml", "share", "submit", "card"}
+var studioGuideOrder = []string{"start", "interactive", "agent", "layers", "motion", "qml", "share", "card"}
 
 const studioUsage = `Card Studio: design the system card. Answers are JSON; a failed command answers {"error": "..."}.
 
-  ryoku-hub studio guide [start|interactive|agent|layers|motion|qml|share|submit|card]   how to use all of this
+  ryoku-hub studio guide [start|interactive|agent|layers|motion|qml|share|card]   how to use all of this
   ryoku-hub studio schema                        every setting, its range and its choices
   ryoku-hub studio mcp [--project ID] [--private] [--scope card|selection|ask] [--selected id,id]   serve these as tools over MCP on stdio
 
@@ -63,16 +63,14 @@ Settings and layers
   ryoku-hub studio paste <id> --add [--plane NAME] [--mode auto|layers|picture] < pasted text
 
 Look and use
-  ryoku-hub studio check <id>                    can it be submitted, and what to change
+  ryoku-hub studio check <id>                    can it become a design pack, and what to change
   ryoku-hub studio render <id> <file.png|file.gif|file.webp|file.ryokucard> [--at SECONDS] [--front] [--plane NAME|sticker] [--base md5] [--copy]
-  ryoku-hub studio render <id> <file.png|file.gif> --linked   upload the playable Free canvas scene
   ryoku-hub studio render <id> <file.webp> [--plane NAME] [--base md5]   one loop of the face (or one plane) as a lossy animated WebP
   ryoku-hub studio wear <id>                     this machine's card draws the design, live
   ryoku-hub studio unwear
   ryoku-hub studio worn
   ryoku-hub studio open <id> [section]           open it in Card Studio
-  ryoku-hub studio pack <id>                     the design pack a submission sends
-  ryoku-hub studio submit <id>                   pack it and open Submit, where a person confirms`
+  ryoku-hub studio pack <id>                     the design pack, saved to a folder or zip`
 
 func studioCLI(args []string, stdin io.Reader) (any, error) {
 	ok := map[string]bool{"ok": true}
@@ -195,7 +193,7 @@ func studioCLI(args []string, stdin io.Reader) (any, error) {
 		}
 		return studioCheck(rest[0])
 	case "render":
-		const renderUsage = "render <id> <file.png|file.gif|file.webp|file.ryokucard> [--at SECONDS] [--front] [--plane NAME|--linked] [--base md5] [--copy]"
+		const renderUsage = "render <id> <file.png|file.gif|file.webp|file.ryokucard> [--at SECONDS] [--front] [--plane NAME] [--base md5] [--copy]"
 		if len(rest) < 2 {
 			return usage(renderUsage)
 		}
@@ -203,7 +201,6 @@ func studioCLI(args []string, stdin io.Reader) (any, error) {
 		fs.SetOutput(io.Discard)
 		at, plane := fs.Float64("at", 0, ""), fs.String("plane", "", "")
 		front := fs.Bool("front", false, "")
-		linked := fs.Bool("linked", false, "")
 		copyFile := fs.Bool("copy", false, "")
 		var base string
 		fs.Func("base", "", func(value string) error {
@@ -214,7 +211,7 @@ func studioCLI(args []string, stdin io.Reader) (any, error) {
 		if err := fs.Parse(rest[2:]); err != nil || fs.NArg() != 0 {
 			return usage(renderUsage)
 		}
-		return studioExport(rest[0], rest[1], *plane, *at, *front, *linked, base, *copyFile)
+		return studioExport(rest[0], rest[1], *plane, *at, *front, base, *copyFile)
 	case "pack":
 		if len(rest) != 1 {
 			return usage("pack <id>")
@@ -234,11 +231,6 @@ func studioCLI(args []string, stdin io.Reader) (any, error) {
 			return usage("open <id> [section]")
 		}
 		return ok, studioOpenWindow(rest[0], append(rest[1:], "design")[0])
-	case "submit":
-		if len(rest) != 1 {
-			return usage("submit <id>")
-		}
-		return studioSubmit(rest[0])
 	}
 	return nil, fmt.Errorf("unknown studio command %q; ryoku-hub studio help lists them", args[0])
 }
@@ -255,30 +247,6 @@ func studioOpenWindow(id, section string) error {
 		return fmt.Errorf("Card Studio did not open: %s", strings.TrimSpace(string(out)))
 	}
 	return nil
-}
-
-// studioSubmit goes as far as a program may: the pack is drawn and checked, then the studio opens
-// at Submit, where the person signs in and confirms the rights, the rules and the review
-func studioSubmit(id string) (any, error) {
-	check, err := studioCheck(id)
-	if err != nil {
-		return nil, err
-	}
-	if !check.CanSubmit {
-		return check, nil
-	}
-	packed, err := studioPack(id)
-	if err != nil {
-		return nil, err
-	}
-	if !packed.OK {
-		return packed, nil
-	}
-	if err = studioOpenWindow(id, "submit"); err != nil {
-		return nil, err
-	}
-	return map[string]any{"ok": true, "pack": packed.Pack, "stored": packed.Stored, "limit": packed.Limit,
-		"next": "Card Studio is open at Submit. The person whose card this is signs in there, confirms the three statements and sends it; nothing has been sent yet."}, nil
 }
 
 type studioLibraryItem struct {
@@ -420,7 +388,7 @@ func studioTemplates() ([]studioTemplate, error) {
 }
 
 // studioReadTemplate reads a ready-made design. Templates hold library shapes and words only, so
-// nothing has to be copied with them and any of them can be submitted
+// nothing has to be copied with them
 func studioReadTemplate(id string) (studioProject, error) {
 	if !studioGroupPattern.MatchString(id) || id == "" {
 		return studioProject{}, fmt.Errorf("unknown template %q", id)
@@ -445,7 +413,7 @@ type studioProblem struct {
 	Fix     string `json:"fix"`
 }
 type studioCheckResult struct {
-	CanSubmit  bool            `json:"canSubmit"`
+	CanPack    bool            `json:"canPack"`
 	Problems   []studioProblem `json:"problems"`
 	Notes      []string        `json:"notes"`
 	Pixels     int64           `json:"pixels"`
@@ -467,8 +435,8 @@ func studioMoves(p studioProject, plane string) (drawn, moves bool) {
 	return drawn, moves
 }
 
-// studioCheck says before anything is drawn whether a project can become a submission. The pack
-// itself is checked again when it is made, by the same checks the server runs
+// studioCheck says before anything is drawn whether a project can become a design pack. The pack
+// itself is checked again when it is made
 func studioCheck(id string) (studioCheckResult, error) {
 	r := studioCheckResult{Problems: []studioProblem{}, Notes: []string{}, PixelLimit: designPixelLimit, Frames: map[string]int{}}
 	p, _, err := studioLoad(id)
@@ -515,16 +483,15 @@ func studioCheck(id string) (studioCheckResult, error) {
 		problem("nothing is drawn on any plane", "add a layer with studio add, or start from a template")
 	}
 	if p.Card.Sticker.Enabled {
-		r.Notes = append(r.Notes, "share the original PNG or .ryokucard for interaction. Creator review uses Classic and a static scene backdrop when the background plane is empty")
+		r.Notes = append(r.Notes, "share the original PNG or .ryokucard for interaction")
 	}
 	if p.Face != "" {
-		r.Notes = append(r.Notes, "the card's own QML face stays on this machine; a submission uses Ryoku's card with these planes, colours and words")
+		r.Notes = append(r.Notes, "the card's own QML face stays on this machine; a design pack holds Ryoku's card with these planes, colours and words")
 	}
 	if slices.ContainsFunc(p.Layers, func(l studioLayer) bool { return l.Kind == "qml" && l.Visible }) {
-		r.Notes = append(r.Notes, "QML layers are sent as the pictures they draw over one loop; the QML itself never leaves this machine")
+		r.Notes = append(r.Notes, "QML layers pack as the pictures they draw over one loop; the QML itself stays on this machine")
 	}
-	r.Notes = append(r.Notes, "a person must hold the rights to every picture, font and word, keep it safe for work, and confirm that themselves")
-	r.CanSubmit = len(r.Problems) == 0
+	r.CanPack = len(r.Problems) == 0
 	return r, nil
 }
 
@@ -590,8 +557,8 @@ func studioSchema() any {
 		},
 		"planes": planes, "kinds": keys(studioKinds), "motions": keys(studioPresets),
 		"motionRanges": map[string]string{"amount": "0..2", "speed": "1..4 whole turns a loop", "phase": "0..1"},
-		"effects":      keys(submissionEffects),
+		"effects":      keys(designEffectIDs),
 		"limits": map[string]any{"layers": studioLayerLimit, "pictures": studioAssetLimit, "qmlBytes": studioQMLLimit, "framesPerSecond": studioFPS,
-			"submission": map[string]any{"pixels": designPixelLimit, "storedBytes": designZipLimit, "contrast": 4.5}},
+			"pack": map[string]any{"pixels": designPixelLimit, "storedBytes": designZipLimit, "contrast": 4.5}},
 	}
 }

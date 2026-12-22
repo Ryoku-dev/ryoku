@@ -61,7 +61,7 @@ func TestPlayableStickerOfflineCopyAndReopen(t *testing.T) {
 		if len(got.Editions) != 0 || got.SceneCreator != d.name {
 			t.Fatal("lost creator or duplicated a forwarded edition")
 		}
-		if !got.SceneSticker || !reflect.DeepEqual(got.Scene, &spec) || got.Name != "moon" || got.Signed || got.Verified || got.ScenePin != nil || got.Badge != nil {
+		if !got.SceneSticker || !reflect.DeepEqual(got.Scene, &spec) || got.Name != "moon" || got.Verified || got.ScenePin != nil || got.Badge != nil {
 			t.Fatal("wrong scene or trust level")
 		}
 		list, err := storedCards()
@@ -213,7 +213,7 @@ func TestPlayableBadgeNeedsExactPrintAndTeam(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	s := pullState{Checked: 1, Badges: []string{token}}
+	team := teamVerifyWire(teamWireList{V: 1, Badges: []string{token}})
 	spec := testScene()
 	full := signedSample(t, d, spec, nil, badge.ID)
 	packet, err := readMatrix(full)
@@ -226,14 +226,14 @@ func TestPlayableBadgeNeedsExactPrintAndTeam(t *testing.T) {
 	if err != nil || entry.ScenePin != nil {
 		t.Fatal("sticker issued a team badge", err)
 	}
-	if live := recordEnrichCard(entry, s, s.team()); live.ScenePin == nil {
+	if live := binderEnrichCard(entry, team, true); live.ScenePin == nil {
 		t.Fatal("lost verified team pin")
 	}
 	if _, err = addCard(saveScenePicture(t, frameWithPacket(t, packet, spec.Sticker))); !errors.Is(err, errOriginalRequired) {
 		t.Fatal("accepted a screenshot of a team card", err)
 	}
 	list, err := storedCards()
-	if err != nil || len(list) != 1 || recordEnrichCard(list[0], s, s.team()).ScenePin == nil {
+	if err != nil || len(list) != 1 || binderEnrichCard(list[0], team, true).ScenePin == nil {
 		t.Fatal("lost original team pin after rejected paste", err)
 	}
 }
@@ -317,7 +317,7 @@ func TestPlayableCustomGIFCompanion(t *testing.T) {
 	}
 	var first string
 	for range 2 {
-		if err = writeMovingImage(dir, 100, "ryoku-card-art", "--copy", "", path); err != nil {
+		if err = writeMovingImage(dir, 100, "ryoku-card-art", "--copy", path); err != nil {
 			t.Fatal(err)
 		}
 		uri, err := os.ReadFile(os.Getenv("CLIP_FILE"))

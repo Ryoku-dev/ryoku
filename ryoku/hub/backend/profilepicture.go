@@ -19,8 +19,7 @@ import (
 	"syscall"
 )
 
-// A worn or offline moving picture. Hosted submissions go through the card
-// inspector's tighter limits instead (submissionMovingMillis).
+// A worn or offline moving picture.
 const (
 	maxMovingBytes    = 10 << 20
 	wornMovingSeconds = 60

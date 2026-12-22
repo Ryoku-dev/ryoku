@@ -145,17 +145,6 @@ func cardAccountRead(name string, out any) error {
 	}
 	return json.Unmarshal(raw, out)
 }
-func cardAccountRemove(name string) error {
-	dir, e := cardAccountDir()
-	if e != nil {
-		return e
-	}
-	e = os.Remove(filepath.Join(dir, name))
-	if os.IsNotExist(e) {
-		return nil
-	}
-	return e
-}
 
 // another hub process must not spend the same rotating refresh token
 func cardAccountLock(ctx context.Context) (func(), error) {

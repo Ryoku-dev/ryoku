@@ -540,17 +540,9 @@ func runProfile(args []string) error {
 		if len(args) == 7 && (args[1] == "--scene" || args[1] == "--signed-scene") {
 			return writeSceneImage(args[5], args[6], args[2], args[3], args[4], args[1] == "--signed-scene", cardMedia{})
 		}
-		var link, signed string
+		var signed string
 		if len(args) == 10 && args[1] == "--signed-frames" && args[2] != "" && args[3] == "--frames" {
 			signed, args = args[2], args[2:]
-		} else if len(args) > 1 && args[1] == "--linked" {
-			if len(args) == 4 {
-				return shareLinkedPNG(args[2], args[3])
-			}
-			if len(args) != 10 || args[2] == "" || args[3] != "--frames" {
-				return errors.New("expected the linked print and a destination or GIF frames")
-			}
-			link, args = args[2], args[2:]
 		}
 		if dst := args[len(args)-1]; dst == "--copy-file" || strings.EqualFold(filepath.Ext(dst), ".ryokucard") {
 			return errors.New("a playable card requires a scene. Choose Free canvas in Card Studio")
@@ -561,7 +553,7 @@ func runProfile(args []string) error {
 			if err != nil {
 				return fmt.Errorf("profile card --delay takes milliseconds")
 			}
-			return writeMovingImage(args[2], delay, args[6], args[7], link, signed)
+			return writeMovingImage(args[2], delay, args[6], args[7], signed)
 		}
 		if len(args) != 3 {
 			return fmt.Errorf("profile card needs the rendered picture and a path or --copy")

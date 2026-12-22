@@ -13,7 +13,7 @@ import (
 
 func designWornDir() string { return filepath.Join(profileHeroDir(), "design") }
 
-// designWearable holds a worn pack to a submitted pack's limits: what fits a pack's 8 MB zip and
+// designWearable holds a worn pack to a design pack's limits: what fits a pack's 8 MB zip and
 // passes its checks
 func designWearable(p designPack) (designSpec, error) {
 	if p.bytes > designZipLimit {
@@ -53,10 +53,6 @@ func designWorn() (*badgeDesign, error) {
 // designWear keeps a canonical data-only pack locally. No online entitlement
 // is required; publication and badge authority remain separate server checks.
 func designWear(path string) error {
-	b, _, published, list := ownBadge(false)
-	if _, approved := teamApproval(list, b.Login); published && approved {
-		return errors.New("your approved design is already on your card")
-	}
 	p, e := designReadPack(path)
 	if e != nil {
 		return e
@@ -69,7 +65,7 @@ func designWear(path string) error {
 	if _, e = designWearable(p); e != nil {
 		return e
 	}
-	// the same pack a submission would make, so what is worn can also be submitted
+	// the same pack that is saved to a zip, so what is worn can also be saved
 	if _, e = designZip(p); e != nil {
 		return e
 	}

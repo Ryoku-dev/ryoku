@@ -146,7 +146,7 @@ func TestStudioImportAseprite(t *testing.T) {
 		t.Fatalf("import: %+v", got)
 	}
 	stored, err := os.ReadFile(filepath.Join(dir, "assets", got.Asset))
-	if err != nil || !submissionAnimatedWebP(stored) {
+	if err != nil || !designAnimatedWebP(stored) {
 		t.Fatal("stored asset is not an animated WebP", err)
 	}
 	still := importSprite("still.ase", aseTestSprite(aseTestFrame(0, aseTestLayer(1, 255), aseTestCel(0, 2, 0, make([]byte, 8)))))

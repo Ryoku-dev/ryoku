@@ -138,7 +138,7 @@ drag the pin independently on the front. It moves clear of the code.
 For a badge holder, Studio signs the exact print with this device. The
 recipient sees the pin in detail view when Ryoku can verify the print
 against the matching team badge. An offline reader without that information
-can still play the art. Registration, publication and review are separate.
+can still play the art.
 Local emblem artwork stays private. A print cannot issue a badge.
 
 ### Make a video card
@@ -183,7 +183,7 @@ The project keeps only the selected audio after saving. A 15 second clip
 adds about 177 KiB, a full minute about 708 KiB. Send the original Free
 canvas PNG or GIF. Chat previews stay silent. In an updated Binder, open
 the card and choose **Play music**. Leaving the card stops the audio.
-Classic, hosted, legacy, editable project and review exports omit music.
+Classic, legacy and editable project exports omit music.
 
 ### Share through chat
 
@@ -217,32 +217,19 @@ opens a URL from a sticker.
 
 ### Advanced options
 
-For custom artwork that needs to survive a chat conversion, choose
-**Advanced → Hosted PNG** or **Hosted GIF** and confirm the upload.
-Hosting needs an active team badge **or** a paid Ember subscription on
-a linked device. Anyone with the image can retrieve this edition, including
-its card ID, profile, hardware and visible art, for 30 days. A device can
-host up to 12 editions at once. Each hosted export creates a new edition.
-Resend the saved image to reuse it. Once imported, the card plays offline.
-
-**Advanced** also keeps the original .ryokucard format and an identity-only
+**Advanced** keeps the original .ryokucard format and an identity-only
 legacy sticker. Older Ryoku cards still open in current Binder. Update
 both machines for new stickers. For a Ryoku 2.0.6 reader, render a still
 with `ryoku-hub studio render ID still.png --front`. Ryoku 2.0.5 requires
 a Classic card.
 
-A binder stores up to 12 editions under one card per friend. **Refresh**
-checks their online card. To receive a new direct edition, open its original file.
+A binder stores up to 12 editions under one card per friend. To receive a new direct edition, open its original file.
 When the print signature verifies, the grid shows its framed poster and
 reopening plays it. **View certificate** checks the team pin without
 changing the artwork. **Show classic card** opens the machine card.
-A reviewed publication still opens first. Choose **Play shared card**
-to return to the direct edition.
-
-A portable file is a snapshot. Automatic updates deliver reviewed Classic packs.
+A portable file is a snapshot. Nothing updates on its own.
 An empty background plane can capture a still of your scene.
-Check the pack before submitting. No scene script or
-custom shader travels through review.
+No scene script or custom shader travels in a design pack.
 
 
 ### Let someone edit a copy

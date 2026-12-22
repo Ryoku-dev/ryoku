@@ -25,8 +25,8 @@ It also includes the saved 5–60 second clip from **Design → Music**.
 Use **Remove clip** before sharing if you want a silent copy. Chat
 previews are silent. Open the original in Binder and choose **Play music**
 to listen offline. An older reader may display the card without audio.
-Only signed Free canvas PNGs and GIFs carry music. Hosted, Classic,
-legacy, review and editable project exports omit it.
+Only signed Free canvas PNGs and GIFs carry music. Classic,
+legacy and editable project exports omit it.
 
     ryoku-hub studio render <id> card.png
     ryoku-hub studio render <id> card.gif
@@ -41,22 +41,12 @@ Binder checks the signature and credits the original display name and
 signing device under the username. An unchanged forward keeps that credit.
 The creator chooses the name. Only a separate team check can verify a pin.
 
-For custom artwork that must survive a chat conversion, Studio offers
-**Advanced → Hosted PNG** and **Hosted GIF**. Confirm first. Hosting
-requires a team badge or a paid Ember subscription on a linked device.
-Anyone with the image can retrieve its edition, profile and specs for
-30 days. The limit is 12 active editions per card.
-
-    ryoku-hub studio render <id> card.png --linked
-    ryoku-hub studio render <id> card.gif --linked
-
 If a GIF is too large, the exporter can shrink its preview while preserving
 the original signed print and frame timing. Older .ryokucard files, Classic
 rulers and legacy stickers still open.
 For older readers, render a still with `--front` or choose a Classic card.
 
 Read `studio guide interactive` for playback, privacy and offline editions.
-Read `studio guide submit` for design review and approved automatic updates.
 
 ## Editable projects
 
@@ -94,6 +84,5 @@ binder stores the whole first frame, including anything around the sticker.
 Friends need a version that reads stickers. Older versions read Classic.
 A sticker can be copied. A print can show a team pin only when its device
 signature matches a verified badge. It never grants a badge. A newly added
-scene plays first. To revisit it alongside a signed record, choose Play
-shared card. Review still uses the classic layout
-and never sends a custom QML face.
+scene plays first. A design pack uses the classic layout
+and never holds a custom QML face.

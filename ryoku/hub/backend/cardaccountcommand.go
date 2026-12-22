@@ -1,10 +1,7 @@
 package main
 
 import (
-	"bytes"
 	"context"
-	"crypto/ed25519"
-	"encoding/base64"
 	"encoding/json"
 	"errors"
 	"net/url"
@@ -15,116 +12,7 @@ import (
 )
 
 var cardAccountIDPattern = regexp.MustCompile(`^ra_[a-z0-9]{8,64}$`)
-var cardAccountChallengePattern = regexp.MustCompile(`^dch_[a-z2-9]{32}$`)
-var cardAccountPolicyVersionPattern = regexp.MustCompile(`^[A-Za-z0-9._-]{1,80}$`)
-var cardAccountDigestPattern = regexp.MustCompile(`^[0-9a-f]{64}$`)
 
-type cardAccountChallenge struct {
-	ID      string `json:"challengeID"`
-	Input   string `json:"signingInput"`
-	Expires int64  `json:"expiresAt"`
-	CardID  string `json:"cardID"`
-	Origin  string `json:"origin"`
-}
-type cardAccountLink struct {
-	Server    string
-	AccountID string
-	Challenge cardAccountChallenge
-}
-type cardAccountConsentStatus struct {
-	Accepted   bool  `json:"accepted"`
-	AcceptedAt int64 `json:"acceptedAt"`
-	Policy     struct {
-		Scope         string `json:"scope"`
-		Version       string `json:"version"`
-		DisclosureSHA string `json:"disclosureSha256"`
-		Documents     []struct {
-			ID  string `json:"id"`
-			SHA string `json:"sha256"`
-		} `json:"documents"`
-	} `json:"policy"`
-}
-type cardAccountConsent struct {
-	Account cardAccountConsentStatus `json:"account"`
-	Cards   cardAccountConsentStatus `json:"cards"`
-}
-
-func (c *cardAccountConsentStatus) current(scope string) bool {
-	if !c.Accepted || c.AcceptedAt <= 0 || c.Policy.Scope != scope || !cardAccountPolicyVersionPattern.MatchString(c.Policy.Version) || !cardAccountDigestPattern.MatchString(c.Policy.DisclosureSHA) {
-		return false
-	}
-	expected := 7
-	if scope == "cards" {
-		expected = 8
-	} else if scope != "account" {
-		return false
-	}
-	seen := 0
-	for _, doc := range c.Policy.Documents {
-		bit := 0
-		switch doc.ID {
-		case "terms":
-			bit = 1
-		case "privacy":
-			bit = 2
-		case "refunds":
-			bit = 4
-		case "content-review":
-			bit = 8
-		}
-		if bit == 0 || bit&expected == 0 || seen&bit != 0 || !cardAccountDigestPattern.MatchString(doc.SHA) {
-			return false
-		}
-		seen |= bit
-	}
-	return seen == expected
-}
-func (c *cardAccountConsent) cardsReady() bool {
-	return c.Account.current("account") && c.Cards.current("cards")
-}
-
-func cardAccountB64(text string, size int) ([]byte, error) {
-	b, e := base64.StdEncoding.DecodeString(text)
-	if e != nil || (size >= 0 && len(b) != size) || base64.StdEncoding.EncodeToString(b) != text {
-		return nil, errors.New("Invalid canonical base64")
-	}
-	return b, nil
-}
-func cardAccountLinkInput(c cardAccountChallenge, server, account string, pub []byte, now time.Time) ([]byte, error) {
-	if !cardAccountChallengePattern.MatchString(c.ID) || len(c.Input) > 3000 || !cardAccountIDPattern.MatchString(account) {
-		return nil, errors.New("Invalid Account link challenge")
-	}
-	input, e := cardAccountB64(c.Input, -1)
-	if e != nil {
-		return nil, e
-	}
-	domain := []byte("ryoku-card-link-v1\x00")
-	if !bytes.HasPrefix(input, domain) {
-		return nil, errors.New("Refusing to sign another action")
-	}
-	var fields []json.RawMessage
-	if json.Unmarshal(input[len(domain):], &fields) != nil || len(fields) != 6 {
-		return nil, errors.New("Invalid link frame")
-	}
-	var accountID, card, key, nonce, origin string
-	var expires int64
-	for i, dst := range []any{&accountID, &card, &key, &nonce, &origin, &expires} {
-		if json.Unmarshal(fields[i], dst) != nil {
-			return nil, errors.New("Invalid link field")
-		}
-	}
-	exact, e := cardAccountJSON([]any{accountID, card, key, nonce, origin, expires})
-	if e != nil || !bytes.Equal(exact, input[len(domain):]) {
-		return nil, errors.New("Noncanonical link frame")
-	}
-	if _, e = cardAccountB64(nonce, 32); e != nil {
-		return nil, e
-	}
-	if accountID != account || card != cardIDText(pub) || key != base64.StdEncoding.EncodeToString(pub) || origin != server || c.Origin != server || c.CardID != card || c.Expires != expires || expires <= now.UnixMilli() || expires > now.Add(5*time.Minute).UnixMilli() {
-		return nil, errors.New("Link challenge does not match this account, device, origin or expiry")
-	}
-	return input, nil
-}
 func cardAccountStart(ctx context.Context) (any, error) {
 	server, e := cardAccountServer()
 	if e != nil {
@@ -297,18 +185,10 @@ func cardAccountStatus(ctx context.Context) (any, error) {
 		return map[string]any{"state": "signed_out", "server": server, "message": e.Error()}, nil
 	}
 	var identity cardAccountIdentity
-	var consent cardAccountConsent
-	var creator any
-	var devices any
-	for _, q := range []struct {
-		path string
-		out  any
-	}{{"/v1/account", &identity}, {"/v1/consent", &consent}, {"/v1/creator", &creator}, {"/v1/card-devices", &devices}} {
-		if e = cardAccountAPI(ctx, server, token, "GET", q.path, nil, q.out); e != nil {
-			return nil, e
-		}
+	if e = cardAccountAPI(ctx, server, token, "GET", "/v1/account", nil, &identity); e != nil {
+		return nil, e
 	}
-	// A model service outage must not stop the user managing a linked card.
+	// A model service outage must not stop the user seeing their account.
 	var ember *accountEmberAccess
 	var tools accountEmberAccess
 	modelCtx, cancel := context.WithTimeout(ctx, 4*time.Second)
@@ -316,104 +196,11 @@ func cardAccountStatus(ctx context.Context) (any, error) {
 	if err := cardAccountAPI(modelCtx, server, token, "GET", "/v1/tools", nil, &tools); err == nil && tools.Entitlement != nil {
 		ember = &tools
 	}
-	localCardID := ""
-	seed, e := badgeExistingDeviceSeed()
-	if e == nil {
-		localCardID = cardIDText(badgeDevicePublic(seed))
-		clear(seed)
-	} else if !os.IsNotExist(e) {
-		return nil, e
-	}
-	var selection cardAccountSelection
-	_ = cardAccountRead("publication.json", &selection)
-	var job cardAccountJob
-	_ = cardAccountRead("submission.json", &job)
-	return map[string]any{"state": "signed_in", "server": server, "accountID": identity.Account.ID, "username": identity.Account.Username, "credits": identity.credits(), "cardID": localCardID, "consent": consent, "cardConsentReady": consent.cardsReady(), "creator": creator, "ember": ember, "devices": devices, "selection": selection.ID, "job": job}, nil
-}
-func cardAccountPrepareLink(ctx context.Context) (any, error) {
-	server, token, e := cardAccountAccess(ctx)
-	if e != nil {
-		return nil, e
-	}
-	var identity cardAccountIdentity
-	var consent cardAccountConsent
-	if e = cardAccountAPI(ctx, server, token, "GET", "/v1/account", nil, &identity); e != nil {
-		return nil, e
-	}
-	if e = cardAccountAPI(ctx, server, token, "GET", "/v1/consent", nil, &consent); e != nil {
-		return nil, e
-	}
-	if !consent.cardsReady() {
-		return nil, errors.New("Accept current Account terms and separate optional online-card consent on the Account website first")
-	}
-	seed, e := badgeDeviceSeed()
-	if e != nil {
-		return nil, e
-	}
-	defer clear(seed)
-	pub := badgeDevicePublic(seed)
-	var challenge cardAccountChallenge
-	if e = cardAccountAPI(ctx, server, token, "POST", "/v1/card-devices/challenge", map[string]string{"publicKey": base64.StdEncoding.EncodeToString(pub)}, &challenge); e != nil {
-		return nil, e
-	}
-	if _, e = cardAccountLinkInput(challenge, server, identity.Account.ID, pub, time.Now()); e != nil {
-		return nil, e
-	}
-	if e = cardAccountWrite("link.json", cardAccountLink{server, identity.Account.ID, challenge}); e != nil {
-		return nil, e
-	}
-	return map[string]any{"action": "link", "challengeID": challenge.ID, "accountID": identity.Account.ID, "cardID": challenge.CardID, "server": server, "expiresAt": challenge.Expires, "confirmation": "LINK " + challenge.CardID, "disclosure": "This proves possession of this device key, not legal identity or authorship. The private seed stays here. It does not authorize submissions, payments or future signatures."}, nil
-}
-func cardAccountConfirmLink(ctx context.Context, challengeID, confirmation string) (any, error) {
-	server, token, e := cardAccountAccess(ctx)
-	if e != nil {
-		return nil, e
-	}
-	var link cardAccountLink
-	if e = cardAccountRead("link.json", &link); e != nil {
-		return nil, e
-	}
-	if link.Server != server || challengeID != link.Challenge.ID || confirmation != "LINK "+link.Challenge.CardID {
-		return nil, errors.New("The disclosed link request changed; prepare and confirm it again")
-	}
-	var identity cardAccountIdentity
-	if e = cardAccountAPI(ctx, server, token, "GET", "/v1/account", nil, &identity); e != nil {
-		return nil, e
-	}
-	if identity.Account.ID != link.AccountID {
-		return nil, errors.New("Account changed since the linking disclosure")
-	}
-	var consent cardAccountConsent
-	if e = cardAccountAPI(ctx, server, token, "GET", "/v1/consent", nil, &consent); e != nil {
-		return nil, e
-	}
-	if !consent.cardsReady() {
-		return nil, errors.New("Current Account terms and separate online-card consent are required")
-	}
-	seed, e := badgeDeviceSeed()
-	if e != nil {
-		return nil, e
-	}
-	defer clear(seed)
-	input, e := cardAccountLinkInput(link.Challenge, server, identity.Account.ID, badgeDevicePublic(seed), time.Now())
-	if e != nil {
-		return nil, e
-	}
-	key := ed25519.NewKeyFromSeed(seed)
-	defer clear(key)
-	var result any
-	e = cardAccountAPI(ctx, server, token, "POST", "/v1/card-devices/proof", map[string]string{"challengeID": link.Challenge.ID, "signature": base64.StdEncoding.EncodeToString(ed25519.Sign(key, input))}, &result)
-	if e != nil {
-		return nil, e
-	}
-	if e = cardAccountRemove("link.json"); e != nil {
-		return nil, e
-	}
-	return result, nil
+	return map[string]any{"state": "signed_in", "server": server, "accountID": identity.Account.ID, "username": identity.Account.Username, "credits": identity.credits(), "ember": ember}, nil
 }
 func runCardAccount(args []string) error {
 	if len(args) == 0 {
-		return errors.New("account needs status|signin|poll|cancel|signout|ember|website|link|unlink|submission|review")
+		return errors.New("account needs status|signin|poll|cancel|signout|ember|website")
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), 55*time.Second)
 	defer cancel()
@@ -448,7 +235,6 @@ func runCardAccount(args []string) error {
 			}
 			e = cardAccountSecret(ctx, server, "clear", "tokens", nil, nil)
 			_ = cardAccountSecret(ctx, server, "clear", "ember", nil, nil)
-			_ = cardAccountRemove("link.json")
 		}
 		out = map[string]any{"state": "signed_out"}
 	case "ember":
@@ -465,43 +251,6 @@ func runCardAccount(args []string) error {
 			e = cardAccountOpen(ctx, cfg.AccountURL)
 		}
 		out = map[string]bool{"opened": e == nil}
-	case "link":
-		if len(args) == 1 {
-			out, e = cardAccountPrepareLink(ctx)
-		} else if len(args) == 3 {
-			out, e = cardAccountConfirmLink(ctx, args[1], args[2])
-		} else {
-			e = errors.New("link needs challengeID and the exact disclosed LINK confirmation")
-		}
-	case "unlink":
-		if len(args) != 3 {
-			e = errors.New("unlink needs the disclosed account ID and card ID")
-			break
-		}
-		var server, token string
-		server, token, e = cardAccountAccess(ctx)
-		if e != nil {
-			break
-		}
-		var identity cardAccountIdentity
-		e = cardAccountAPI(ctx, server, token, "GET", "/v1/account", nil, &identity)
-		if e != nil {
-			break
-		}
-		var seed []byte
-		seed, e = badgeDeviceSeed()
-		if e != nil {
-			break
-		}
-		id := cardIDText(badgeDevicePublic(seed))
-		clear(seed)
-		if identity.Account.ID != args[1] || id != args[2] {
-			e = errors.New("The disclosed unlink account or device changed")
-			break
-		}
-		e = cardAccountAPI(ctx, server, token, "DELETE", "/v1/card-devices", map[string]string{"cardID": id}, &out)
-	case "submission":
-		out, e = cardAccountSubmission(ctx, args[1:])
 	default:
 		e = errors.New("Unknown Account command")
 	}

@@ -92,6 +92,8 @@ func TestCardsAddStoresEntryAndLiftsOwnPicture(t *testing.T) {
 		t.Fatal(err)
 	}
 	var saved binderCard
+	// the badge check is made when the binder is read, so what is stored carries none
+	entry.BadgeCheck = "none"
 	if err := json.Unmarshal(stored, &saved); err != nil || !reflect.DeepEqual(saved, entry) {
 		t.Fatalf("stored entry differs: %+v (%v)", saved, err)
 	}
@@ -132,7 +134,7 @@ func TestCardsSameOwnerReplacesKeepingAdded(t *testing.T) {
 	if _, err := os.Stat(entry.Hero.File); !os.IsNotExist(err) {
 		t.Fatalf("replacement left the old own picture: %v", err)
 	}
-	view, err := listCards(false)
+	view, err := listCards()
 	cards := view.Cards
 	if err != nil || len(cards) != 1 || !reflect.DeepEqual(cards[0], updated) {
 		t.Fatalf("replaced card list = %+v (%v)", cards, err)
@@ -172,7 +174,7 @@ func TestCardsReplacedPictureGetsANewRevision(t *testing.T) {
 	if err != nil || second.Hero.File != first.Hero.File || second.Hero.Rev == first.Hero.Rev || !validPictureRev(second.Hero.Rev) {
 		t.Fatalf("replaced picture kept its revision: %+v then %+v (%v)", first.Hero, second.Hero, err)
 	}
-	view, err := listCards(false)
+	view, err := listCards()
 	cards := view.Cards
 	if err != nil || len(cards) != 1 || cards[0].Hero.Rev != second.Hero.Rev {
 		t.Fatalf("listed revision: %+v (%v)", cards, err)
@@ -209,8 +211,7 @@ func TestCardsListOrderAndRemove(t *testing.T) {
 		}
 	})
 	var empty binderView
-	if e := json.Unmarshal([]byte(out), &empty); e != nil || empty.Cards == nil || len(empty.Cards) != 0 || empty.Checked != 0 || empty.Next != 0 || empty.Paused != "" ||
-		empty.Holder || empty.HolderLeft != -1 || empty.HolderReset%86400 != 0 || empty.HolderReset <= time.Now().Unix() {
+	if e := json.Unmarshal([]byte(out), &empty); e != nil || empty.Cards == nil || len(empty.Cards) != 0 || empty.BadgeList != "ok" {
 		t.Fatalf("empty binder = %q", out)
 	}
 	var entries []binderCard
@@ -230,7 +231,7 @@ func TestCardsListOrderAndRemove(t *testing.T) {
 		}
 		entries = append(entries, entry)
 	}
-	view, err := listCards(false)
+	view, err := listCards()
 	cards := view.Cards
 	if err != nil || len(cards) != 3 || cards[0].ID != entries[2].ID || cards[1].ID != entries[1].ID || cards[2].ID != entries[0].ID {
 		t.Fatalf("list order = %+v (%v)", cards, err)
@@ -243,7 +244,7 @@ func TestCardsListOrderAndRemove(t *testing.T) {
 			t.Fatalf("remove left %s: %v", ext, err)
 		}
 	}
-	view, err = listCards(false)
+	view, err = listCards()
 	cards = view.Cards
 	if err != nil || len(cards) != 2 {
 		t.Fatalf("list after remove = %+v (%v)", cards, err)

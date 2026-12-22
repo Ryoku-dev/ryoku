@@ -43,6 +43,6 @@ leaves Ryoku's card in its place. Card Studio shows what Qt said, and
 `studio render` answers with it under `problems`.
 
 What leaves this machine: `studio render` pictures and GIFs show your QML, and
-anyone can look at them. A submission sends QML layers as the pictures they draw
-over one loop, and never sends a face. No QML file is ever sent, and Ryoku never
+anyone can look at them. A design pack holds QML layers as the pictures they draw
+over one loop, and never a face. No QML file is ever sent, and Ryoku never
 runs QML that came from someone else's card.

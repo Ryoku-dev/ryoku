@@ -2,13 +2,11 @@ package main
 
 import (
 	"bytes"
-	"context"
 	"crypto/ed25519"
 	"encoding/base64"
 	"errors"
 	"io"
 	"os"
-	"os/exec"
 	"strings"
 	"syscall"
 	"time"
@@ -116,45 +114,34 @@ func issuerPublic(issuer byte) ([]byte, bool) {
 	p, ok := badgeIssuerKeys[issuer]
 	return p, ok && len(p) == ed25519.PublicKeySize
 }
+
+// loadIssuerSeed reads Mika's key from a private file. Ryoku Centre signs owner badges, so this
+// machine holds no owner key.
 func loadIssuerSeed(issuer, keyFile string) ([]byte, error) {
-	if issuer != "owner" && issuer != "mika" {
-		return nil, errors.New("unknown issuer")
+	if issuer != "mika" {
+		return nil, errors.New("only Mika's key is read here")
+	}
+	if keyFile == "" {
+		return nil, errors.New("Mika requires --key-file")
 	}
 	var b []byte
 	defer func() { clear(b) }()
-	if keyFile != "" {
-		f, e := os.OpenFile(keyFile, os.O_RDONLY|syscall.O_NOFOLLOW|syscall.O_NONBLOCK, 0)
-		if e != nil {
-			return nil, e
-		}
-		defer f.Close()
-		st, e := f.Stat()
-		if e != nil {
-			return nil, e
-		}
-		stat, owned := st.Sys().(*syscall.Stat_t)
-		if !st.Mode().IsRegular() || st.Mode().Perm()&0077 != 0 || !owned || stat.Uid != uint32(os.Getuid()) {
-			return nil, errors.New("issuer key must be a private regular file owned by this user (0600)")
-		}
-		b, e = io.ReadAll(io.LimitReader(f, 257))
-		if e != nil {
-			return nil, e
-		}
-	} else {
-		if issuer != "owner" {
-			return nil, errors.New("Mika requires --key-file")
-		}
-		ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
-		defer cancel()
-		cmd := exec.CommandContext(ctx, "secret-tool", "lookup", "service", "ryoku-badge", "key", "owner")
-		cmd.WaitDelay = time.Second
-		out := badgeBoundedOutput{Buffer: *bytes.NewBuffer(make([]byte, 0, 256))}
-		defer func() { clear(out.Bytes()) }()
-		cmd.Stdout = &out
-		if e := cmd.Run(); e != nil {
-			return nil, errors.New("owner key unavailable")
-		}
-		b = out.Bytes()
+	f, e := os.OpenFile(keyFile, os.O_RDONLY|syscall.O_NOFOLLOW|syscall.O_NONBLOCK, 0)
+	if e != nil {
+		return nil, e
+	}
+	defer f.Close()
+	st, e := f.Stat()
+	if e != nil {
+		return nil, e
+	}
+	stat, owned := st.Sys().(*syscall.Stat_t)
+	if !st.Mode().IsRegular() || st.Mode().Perm()&0077 != 0 || !owned || stat.Uid != uint32(os.Getuid()) {
+		return nil, errors.New("issuer key must be a private regular file owned by this user (0600)")
+	}
+	b, e = io.ReadAll(io.LimitReader(f, 257))
+	if e != nil {
+		return nil, e
 	}
 	if len(b) > 256 {
 		return nil, errors.New("issuer key too large")
@@ -167,11 +154,7 @@ func loadIssuerSeed(issuer, keyFile string) ([]byte, error) {
 		return nil, errors.New("invalid issuer seed")
 	}
 	seed = seed[:n]
-	id := byte(1)
-	if issuer == "mika" {
-		id = 2
-	}
-	pub, _ := issuerPublic(id)
+	pub, _ := issuerPublic(2)
 	key := ed25519.NewKeyFromSeed(seed)
 	defer clear(key)
 	if !bytes.Equal(key.Public().(ed25519.PublicKey), pub) {

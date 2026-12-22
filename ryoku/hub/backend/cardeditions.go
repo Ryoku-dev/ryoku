@@ -50,7 +50,7 @@ func printRevisions(archived []string, active string) []string {
 	return revs
 }
 
-// Switching is local, so it neither contacts the gate nor spends a refresh.
+// Switching is local, so it contacts no server.
 // Re-reading the saved PNG goes through the same sandbox, code and ownership
 // checks as the first import, with an extra check of identity and revision.
 func chooseEdition(id, rev, discard string) (binderCard, error) {

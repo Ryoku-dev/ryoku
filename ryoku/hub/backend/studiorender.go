@@ -22,7 +22,6 @@ import (
 )
 
 type studioRenderJob struct {
-	Linked  bool    `json:"linked,omitempty"`
 	Front   bool    `json:"front,omitempty"`
 	Action  string  `json:"action"` // still, moving or bake
 	Project string  `json:"project"`
@@ -99,13 +98,10 @@ func studioRender(job studioRenderJob, base string, answer any) error {
 	if err != nil {
 		return err
 	}
-	if job.Action == "moving" || job.Action == "loop" || job.Linked {
+	if job.Action == "moving" || job.Action == "loop" {
 		if _, e := os.Lstat(filepath.Join(dir, "video")); !os.IsNotExist(e) {
 			return errors.New("video cards share as the original PNG")
 		}
-	}
-	if job.Linked && (!p.Card.Sticker.Enabled || p.Face != "") {
-		return errors.New("choose Free canvas without a custom face to share a linked card")
 	}
 	if strings.EqualFold(filepath.Ext(job.Out), ".ryokucard") && !p.Card.Sticker.Enabled {
 		return errors.New("choose Free canvas to export a portable card")
@@ -251,7 +247,7 @@ func studioLogTail(log []byte) string {
 
 // studioExport draws a project into a picture file: a PNG of the card or of one plane at a
 // moment of its loop, or a GIF of the moving card for a chat
-func studioExport(id, out, plane string, at float64, front, linked bool, base string, copyFile bool) (any, error) {
+func studioExport(id, out, plane string, at float64, front bool, base string, copyFile bool) (any, error) {
 	full, err := filepath.Abs(out)
 	if err != nil {
 		return nil, err
@@ -260,10 +256,7 @@ func studioExport(id, out, plane string, at float64, front, linked bool, base st
 		return nil, fmt.Errorf("the folder %s is not there", filepath.Dir(full))
 	}
 	ext := strings.ToLower(filepath.Ext(full))
-	if linked && (plane != "" || (ext != ".png" && ext != ".gif")) {
-		return nil, errors.New("--linked needs a whole PNG or GIF card")
-	}
-	job := studioRenderJob{Project: id, Out: full, Plane: plane, At: at, Front: front, Linked: linked}
+	job := studioRenderJob{Project: id, Out: full, Plane: plane, At: at, Front: front}
 	switch ext {
 	case ".ryokucard":
 		if plane != "" {
@@ -278,8 +271,8 @@ func studioExport(id, out, plane string, at float64, front, linked bool, base st
 		}
 		job.Action = "moving"
 	case ".webp":
-		if linked || front || copyFile || plane == "sticker" {
-			return nil, errors.New("a WebP loop takes no --linked, --front, --copy or sticker plane")
+		if front || copyFile || plane == "sticker" {
+			return nil, errors.New("a WebP loop takes no --front, --copy or sticker plane")
 		}
 		if _, ok := studioPlaneSizes[plane]; plane != "" && !ok {
 			return nil, fmt.Errorf("unknown plane %q", plane)

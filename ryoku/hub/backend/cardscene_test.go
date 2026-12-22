@@ -138,7 +138,7 @@ func TestScenePrintBinder(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if entry.Scene == nil || !reflect.DeepEqual(*entry.Scene, testScene()) || entry.PrintRev == "" || entry.SceneArtRev == "" || entry.Verified || entry.Signed || entry.Badge != nil {
+	if entry.Scene == nil || !reflect.DeepEqual(*entry.Scene, testScene()) || entry.PrintRev == "" || entry.SceneArtRev == "" || entry.Verified || entry.Badge != nil {
 		t.Fatalf("unexpected scene entry: %+v", entry)
 	}
 	artPath := filepath.Join(cardsDir(), entry.ID+".scene.png")
@@ -162,14 +162,13 @@ func TestScenePrintBinder(t *testing.T) {
 	}
 	// Modified binder metadata cannot grant a role or activate unknown scene code.
 	entry.Verified = true
-	entry.Signed = true
 	entry.Scene.Preset = "foreign"
 	raw, _ := json.Marshal(entry)
 	if err = os.WriteFile(filepath.Join(cardsDir(), entry.ID+".json"), raw, 0600); err != nil {
 		t.Fatal(err)
 	}
 	cards, err = storedCards()
-	if err != nil || len(cards) != 1 || cards[0].Scene != nil || cards[0].Verified || cards[0].Signed || cards[0].SceneArtRev != "" {
+	if err != nil || len(cards) != 1 || cards[0].Scene != nil || cards[0].Verified || cards[0].SceneArtRev != "" {
 		t.Fatal("trusted injected scene", cards, err)
 	}
 	if _, err := addCard(sharedCard(t, d, "png")); err != nil {
@@ -261,48 +260,4 @@ func testCopySceneFile(t *testing.T, flag, dest, ext string) {
 			t.Fatal("lost queued scene", preset, err)
 		}
 	}
-}
-
-func TestScenePrintClipboardKeepsSignedIdentitySeparate(t *testing.T) {
-	owner, _, device := badgeTestKeys(t)
-	setCardMachine(t)
-	g := newFakeGate(t)
-	id := cardID(badgeDevicePublic(device))
-	live := codedDesign{cardID: id, name: "live", kind: 2, threads: 16}
-	record, err := recordSign(live, nil, device, 1000, recordLook{})
-	if err != nil {
-		t.Fatal(err)
-	}
-	g.records[record.ID] = record
-	original := codedDesign{cardID: id, name: "print", kind: 2, threads: 2}
-	levels, _ := encodeLevels(original)
-	out, err := attachScenePrint(testSceneImage(), levels, testScene())
-	if err != nil {
-		t.Fatal(err)
-	}
-	bin := t.TempDir()
-	if err = os.WriteFile(filepath.Join(bin, "wl-paste"), []byte("#!/bin/sh\n[ \"$3\" = image/png ] || exit 1\nexec cat \"$CARD_CLIPBOARD_TEST\"\n"), 0755); err != nil {
-		t.Fatal(err)
-	}
-	t.Setenv("PATH", bin+string(os.PathListSeparator)+os.Getenv("PATH"))
-	t.Setenv("CARD_CLIPBOARD_TEST", saveScenePicture(t, out))
-	entry, err := addCard("--clipboard")
-	if err != nil {
-		t.Fatal(err)
-	}
-	check := func(c binderCard, wantBadge bool) {
-		t.Helper()
-		gotLive, e := decodeLevels(c.Levels)
-		gotPrint, f := decodeLevels(c.SceneLevels)
-		if e != nil || f != nil || gotLive != live || gotPrint != original || c.Scene == nil || c.PrintRev == "" || !c.Signed || c.Verified != wantBadge || (c.Badge != nil) != wantBadge {
-			t.Fatalf("unexpected live or print identity: %v, %v, %v, %v, %v %v", gotLive, gotPrint, c.Signed, c.Verified, e, f)
-		}
-	}
-	check(entry, false)
-	g.badges = []string{badgeTestCode(t, 1, 4, owner, device, "Neur0map")}
-	makeDue(t)
-	check(listed(t).Cards[0], true)
-	g.badges = nil
-	makeDue(t)
-	check(listed(t).Cards[0], false)
 }

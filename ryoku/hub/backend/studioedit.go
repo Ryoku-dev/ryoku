@@ -278,7 +278,7 @@ func studioStart(doc map[string]any, names []string, at any) (any, error) {
 		holder[last] = part
 		return part, nil
 	}
-	if len(names) == 3 && names[0] == "card" && names[1] == "effects" && submissionEffects[last] {
+	if len(names) == 3 && names[0] == "card" && names[1] == "effects" && designEffectIDs[last] {
 		card := doc["card"].(map[string]any)
 		color, _ := studioValue(doc, "color", "accent")
 		effect := map[string]any{"id": last, "strength": 0.4, "speed": 0.3, "color": color}

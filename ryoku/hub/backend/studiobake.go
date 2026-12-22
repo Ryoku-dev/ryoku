@@ -147,7 +147,7 @@ func studioReadBakeRequest(dir string, loop float64) (studioBakeRequest, error) 
 }
 
 func studioBakeFrames(ctx context.Context, dir, framesDir, base string, p studioProject) (studioBakeResult, error) {
-	result := studioBakeResult{Limit: submissionStoredLimit, Planes: map[string]studioBakePlane{}}
+	result := studioBakeResult{Limit: designStoredLimit, Planes: map[string]studioBakePlane{}}
 	req, err := studioReadBakeRequest(framesDir, p.Loop)
 	if err != nil {
 		return result, err
@@ -246,7 +246,7 @@ func studioBakeFrames(ctx context.Context, dir, framesDir, base string, p studio
 		result.Error = "This design can't be baked: " + err.Error()
 		return result, nil
 	}
-	if d.bytes > designZipLimit || submissionStoredPrecheck(d) != nil {
+	if d.bytes > designZipLimit || designStoredPrecheck(d) != nil {
 		studioTooHeavy(&result, heaviest)
 		return result, nil
 	}
@@ -273,12 +273,12 @@ func studioBakeFrames(ctx context.Context, dir, framesDir, base string, p studio
 	return result, nil
 }
 
-// studioStored weighs the pack the way submissionStoredPrecheck does and names the plane that
+// studioStored weighs the pack the way designStoredPrecheck does and names the plane that
 // weighs the most
 func studioStored(d designPack, baked map[string]studioBaked) (float64, string) {
 	weight := func(name string, data []byte) float64 {
 		factor := 1.05
-		if strings.HasSuffix(name, ".webp") && !submissionAnimatedWebP(data) {
+		if strings.HasSuffix(name, ".webp") && !designAnimatedWebP(data) {
 			factor = 1.6
 		}
 		return float64(len(data))*factor + 128

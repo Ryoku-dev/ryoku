@@ -72,10 +72,6 @@ type designCheckResult struct {
 	Files  []string    `json:"files"`
 	Bytes  int64       `json:"bytes"`
 }
-type designResult struct {
-	Dir    string     `json:"dir"`
-	Design designSpec `json:"design"`
-}
 
 var designColorPattern = regexp.MustCompile(`^#[0-9a-fA-F]{6}$`)
 
@@ -293,3 +289,5 @@ func designCheck(path string) (designCheckResult, error) {
 	}
 	return result, err
 }
+
+var designEffectIDs = map[string]bool{"foil": true, "sweep": true, "diamond": true, "hexgrid": true, "circuit": true, "scan": true, "glitch": true, "embers": true, "aurora": true}

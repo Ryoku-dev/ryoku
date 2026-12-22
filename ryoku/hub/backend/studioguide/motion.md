@@ -95,18 +95,11 @@ the pin style and size and drag the pin on the front. Pause playback first.
 Choose **Share PNG** for a still in chat or **Share GIF** for a loop.
 Both include your card ID, profile and system specs. Both carry Free canvas
 playback without hosting or a subscription. In a friend's binder choose
-**Paste a card** or **Open a card**. If a reviewed card is shown, choose
-**Play shared card**. Send the original file as an attachment for every
+**Paste a card** or **Open a card**. Send the original file as an attachment for every
 playable scene. A screenshot, a converted chat preview or an extracted
 frame loses the file signature. An intact forward keeps its original credit.
 
-A team badge holder or paid Ember subscriber can also choose
-**Advanced → Hosted PNG** or **Hosted GIF**. Anyone with that sticker
-can retrieve the edition, profile and specs for 30 days. After import the
-scene plays offline.
-
 Ryoku displays a genuine team pin on a shared print only when the matching
 device signed that print and the team badge verifies. A pin preview issues
-no role. The Card updates plan provides automatic updates after design review.
-See `ryoku-hub studio guide interactive` for scenes and playback and
-`ryoku-hub studio guide submit` for review limits.
+no role. 
+See `ryoku-hub studio guide interactive` for scenes and playback.

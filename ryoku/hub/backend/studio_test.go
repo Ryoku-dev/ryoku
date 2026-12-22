@@ -419,7 +419,7 @@ func TestStudioBakeMakesValidPack(t *testing.T) {
 	if len(spec.Card.Art) != 4 || spec.Card.Glow == "" || !strings.HasSuffix(spec.Card.Background, "background.webp") || !strings.HasSuffix(spec.Card.Art[3].Image, "art3.png") || spec.Badge.Title != "Baked" {
 		t.Fatalf("pack spec: %+v", spec)
 	}
-	if !submissionAnimatedWebP(pack.files["background.webp"]) || !submissionAnimatedWebP(pack.files["art1.webp"]) {
+	if !designAnimatedWebP(pack.files["background.webp"]) || !designAnimatedWebP(pack.files["art1.webp"]) {
 		t.Fatal("moving planes are not animated WebPs")
 	}
 }
@@ -537,7 +537,7 @@ func TestStudioImportAnimatedGIF(t *testing.T) {
 		t.Fatalf("import: %+v", got)
 	}
 	stored, err := os.ReadFile(filepath.Join(dir, "assets", got.Asset))
-	if err != nil || !submissionAnimatedWebP(stored) {
+	if err != nil || !designAnimatedWebP(stored) {
 		t.Fatal("stored asset is not an animated WebP", err)
 	}
 	video := filepath.Join(t.TempDir(), "clip.mp4")

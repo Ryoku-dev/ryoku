@@ -109,7 +109,7 @@ func TestPlayableMusicBothContainersAndEditions(t *testing.T) {
 			t.Fatal("lost the signed audio edition", err)
 		}
 		entry = next
-		view, err := listCards(false)
+		view, err := listCards()
 		if err != nil || len(view.Cards) != 1 || view.Cards[0].MusicRev != entry.MusicRev {
 			t.Fatal("music lost after reopening Binder", err)
 		}

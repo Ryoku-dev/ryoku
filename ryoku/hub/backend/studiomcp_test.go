@@ -386,7 +386,7 @@ func TestStudioMCPVerbsAnswerAsTheCLI(t *testing.T) {
 	if _, refused := s.try("studio_library", map[string]any{"limit": "many"}); !refused {
 		t.Fatal("a limit in words was accepted")
 	}
-	if check := s.tool("studio_check", map[string]any{"id": id}); !strings.Contains(check, `"canSubmit"`) {
+	if check := s.tool("studio_check", map[string]any{"id": id}); !strings.Contains(check, `"canPack"`) {
 		t.Fatalf("check = %s", check)
 	}
 	var copied map[string]string
@@ -566,7 +566,7 @@ func TestStudioMCPEditRefusals(t *testing.T) {
 		t.Fatal(err)
 	}
 	seven := []any{}
-	for _, effect := range slices.Sorted(maps.Keys(submissionEffects))[:7] {
+	for _, effect := range slices.Sorted(maps.Keys(designEffectIDs))[:7] {
 		seven = append(seven, map[string]any{"id": effect})
 	}
 	edit := func(id string, fields map[string]any) map[string]any {

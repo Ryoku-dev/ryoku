@@ -9,7 +9,6 @@ package main
 // hands it with the levels to components/about/TradingCard.qml.
 
 import (
-	"crypto/rand"
 	"encoding/hex"
 	"encoding/json"
 	"errors"
@@ -245,23 +244,10 @@ func encodeLevels(d codedDesign) ([][]int, error) {
 	return encodeFrame(d.bytes())
 }
 
-// Old readers ignore the bytes after the CRC. Put the locator there so the
-// same Reed-Solomon parity protects the profile and the edition in a chat image.
+// Old readers ignore the bytes after the CRC. A locator once lived there; an old card may still
+// carry one, and the reader below skips it.
 const editionMarker = "RYE\x01"
 const editionBytes = 12
-
-func encodeEditionLevels(d codedDesign, edition [editionBytes]byte) ([][]int, error) {
-	if d.kind != 2 || d.gallerySrc != "" {
-		return nil, errors.New("a playable edition needs a Free canvas code")
-	}
-	padding := append([]byte(editionMarker), edition[:]...)
-	body := d.bytes()
-	if extra := len(body) + 3 + len(padding) + codeParity - codeBytes(); extra > 0 {
-		d.tagline = clip(d.tagline, len(d.tagline)-extra)
-		body = d.bytes()
-	}
-	return encodePaddedFrame(body, padding)
-}
 
 // encodeFrame frames a body with its length, CRC and parity and lays it out as tick levels
 func encodeFrame(body []byte) ([][]int, error) {
@@ -477,25 +463,6 @@ func readCard(img image.Image) ([][]int, codedDesign, error) {
 
 // printCardCode prints the rulers' geometry and levels for the current profile.
 func printCardCode(args []string) error {
-	if len(args) > 0 && args[0] == "--edition" {
-		var levels [][]int
-		if len(args) != 2 || len(args[1]) > 4096 || json.Unmarshal([]byte(args[1]), &levels) != nil {
-			return errors.New("profile code --edition needs card levels")
-		}
-		d, err := decodeLevels(levels)
-		if err != nil {
-			return err
-		}
-		var edition [editionBytes]byte
-		if _, err := rand.Read(edition[:]); err != nil {
-			return err
-		}
-		levels, err = encodeEditionLevels(d, edition)
-		if err != nil {
-			return err
-		}
-		return printJSON(map[string]any{"levels": levels, "edition": hex.EncodeToString(edition[:])})
-	}
 	d, err := cardDesignArgs(args)
 	if err != nil {
 		return err

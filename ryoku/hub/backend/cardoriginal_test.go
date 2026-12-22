@@ -117,7 +117,7 @@ func TestOriginalFileProofBindsExactPNGAndOwner(t *testing.T) {
 	if err = os.WriteFile(cache, data, 0600); err != nil {
 		t.Fatal(err)
 	}
-	view, err := listCards(false)
+	view, err := listCards()
 	if err != nil || len(view.Cards) != 1 || !view.Cards[0].SceneOriginal || view.Cards[0].SceneCreator != d.name {
 		t.Fatal("creator was not derived from the signed sticker", err)
 	}
@@ -169,28 +169,5 @@ func TestOriginalReopensArchiveAndLegacyPrint(t *testing.T) {
 	restore, err := chooseEdition(a.ID, a.PrintRev, "")
 	if err != nil || !restore.SceneOriginal || restore.SceneCreator != d.name || restore.Scene.Preset != "dragon" {
 		t.Fatal("archive restore", err)
-	}
-}
-
-func TestOriginalCreditSurvivesNewProfileName(t *testing.T) {
-	studioTestHome(t)
-	d := codedDesign{kind: 2, cardID: setCardMachine(t), name: "artist"}
-	seed, err := badgeExistingDeviceSeed()
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer clear(seed)
-	path := savePlayablePNG(t, signedSample(t, d, testScene(), nil, ""))
-	d.name = "new name"
-	record, err := recordSign(d, nil, seed, 1000, recordLook{})
-	if err != nil {
-		t.Fatal(err)
-	}
-	setCardMachine(t)
-	g := newFakeGate(t)
-	g.records[record.ID] = record
-	entry, err := addCard(path)
-	if err != nil || entry.SceneCreator != "artist" || !entry.SceneOriginal || entry.Name != d.name || !entry.Signed {
-		t.Fatalf("credit %q under %q, signed %v, error %v", entry.SceneCreator, entry.Name, entry.Signed, err)
 	}
 }

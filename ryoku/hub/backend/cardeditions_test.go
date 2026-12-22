@@ -28,17 +28,10 @@ func savedEdition(t *testing.T, d codedDesign, variant byte) string {
 	return saveScenePicture(t, out)
 }
 
-func TestPrintedEditionsShareOneSignedRecord(t *testing.T) {
+func TestPrintedEditionsShareOneBinderCard(t *testing.T) {
 	_, _, device := badgeTestKeys(t)
 	setCardMachine(t)
-	g := newFakeGate(t)
 	id := cardID(badgeDevicePublic(device))
-	live := codedDesign{cardID: id, name: "live", kind: 2, threads: 16}
-	r, err := recordSign(live, nil, device, 1000, recordLook{})
-	if err != nil {
-		t.Fatal(err)
-	}
-	g.records[r.ID] = r
 	print := codedDesign{cardID: id, name: "print", kind: 2, threads: 3}
 	first := savedEdition(t, print, 0)
 	a, err := addCard(first)
@@ -54,12 +47,11 @@ func TestPrintedEditionsShareOneSignedRecord(t *testing.T) {
 		t.Fatal("lost a print", b.Editions, err)
 	}
 	if view := listed(t); len(view.Cards) != 1 || len(view.Cards[0].Editions) != 2 {
-		t.Fatal("duplicated a synced friend")
+		t.Fatal("duplicated a friend")
 	}
-	// A cached record still works if the service is unreachable.
-	t.Setenv("RYOKU_CARDS_URL", "http://127.0.0.1:1")
+	// the team host is unreachable here: switching a print never needs it
 	switched, err := chooseEdition(b.ID, a.PrintRev, "")
-	if err != nil || switched.Name != "live" || !switched.Signed || switched.Verified || switched.Badge != nil || switched.Scene == nil || switched.Scene.Preset != "pond" || !slices.Equal(switched.Editions, b.Editions) {
+	if err != nil || switched.Name != "print" || switched.Verified || switched.Badge != nil || switched.Scene == nil || switched.Scene.Preset != "pond" || !slices.Equal(switched.Editions, b.Editions) {
 		t.Fatal("edition changed identity", err)
 	}
 	if _, err = chooseEdition(a.ID, b.PrintRev, "111111111111"); err == nil {

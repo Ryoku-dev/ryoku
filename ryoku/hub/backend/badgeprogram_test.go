@@ -165,14 +165,6 @@ func TestBadgeV3WorksWhereV2Does(t *testing.T) {
 	if holder := teamHolder(list, "tester"); !reflect.DeepEqual(holder["roles"], []string{"tester"}) || !reflect.DeepEqual(holder["cardIds"], []string{b.CardID}) {
 		t.Fatal("holder", holder)
 	}
-	d := codedDesign{cardID: cardID(b.device), name: "tester", kind: 1, gallerySrc: "hawk"}
-	record, e := recordSign(d, nil, seed, 1000, recordLook{})
-	if e != nil {
-		t.Fatal(e)
-	}
-	if _, e = recordVerify(record, b); e != nil {
-		t.Fatal("record through a v3 badge", e)
-	}
 	rev, _ := revokeSign(2, mika, b.ID, 320)
 	raw, _ = json.Marshal(teamWireList{V: 1, Badges: []string{code}, Revoked: []string{rev}})
 	if list, e = teamVerifyList(raw); e != nil || len(list.Badges) != 0 {

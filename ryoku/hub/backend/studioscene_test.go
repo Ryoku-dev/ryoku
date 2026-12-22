@@ -19,7 +19,7 @@ func TestSceneControlsAndReviewBackdrop(t *testing.T) {
 		t.Fatalf("controls lost: %+v %v", p.Card, err)
 	}
 	review, err := studioCheck(id)
-	if err != nil || !review.CanSubmit || review.Frames["background"] != 1 {
+	if err != nil || !review.CanPack || review.Frames["background"] != 1 {
 		t.Fatalf("a scene without art needs a classic backdrop: %+v %v", review, err)
 	}
 	for _, bad := range []string{"card.scene.preset=file:///unknown", "card.scene.preset=cloud", "card.scene.reveal=custom", "card.scene.mood=unknown", "card.scene.zoom=8", "card.scene.mesh=[{}]", "card.scene.loopMs=1800", "card.scene.sticker.enabled=true", "card.scene.radius=-0.1", "card.sticker.pinStyle=admin", "card.sticker.pinX=2"} {

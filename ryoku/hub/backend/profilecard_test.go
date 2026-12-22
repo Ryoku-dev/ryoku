@@ -231,7 +231,7 @@ printf 'GIF89a%0*d' "$((PREVIEW_LIMIT-6))" 0
 	for _, width := range []int{525, 420} {
 		t.Setenv("PREVIEW_WIDTH", fmt.Sprint(width))
 		dst := filepath.Join(bin, "result.gif")
-		if err = writeMovingImage(frames, 100, "ryoku-card", dst, "", signed); err != nil {
+		if err = writeMovingImage(frames, 100, "ryoku-card", dst, signed); err != nil {
 			t.Fatal(width, err)
 		}
 		raw, err := os.ReadFile(dst)

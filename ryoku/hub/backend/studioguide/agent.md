@@ -1,8 +1,7 @@
 # Instructions for a Card Studio assistant
 
 Ask what the art should communicate, what can appear on the front, and
-whether the owner wants local wear, a portable edition or a reviewed
-publication. Reuse decisions already made. Work from the person's art.
+whether the owner wants local wear or a portable edition. Reuse decisions already made. Work from the person's art.
 Preserve their current design by creating a project or duplicating its ID.
 
 1. Read `ryoku-hub studio guide interactive`, `ryoku-hub studio schema`
@@ -18,7 +17,7 @@ Preserve their current design by creating a project or duplicating its ID.
    binder size. A scene with no layers can have an empty background plane.
 4. Explain that prints carry personal profile and system data. Keep local
    paths, unapproved art, identifiers and collected files out of public
-   repositories. Never sign in, attest, approve or submit for the owner.
+   repositories. Never sign in, attest or approve for the owner.
    A badge holder's normal Studio export includes a device signature for
    the pin. Do not handle device keys or add a role to project data.
 5. Whole-card renders are for the owner to open locally only. They can
@@ -117,7 +116,7 @@ duplicate retains the movie. An editable archive omits it. Check the
 result with `studio video get ID`. The owner makes the original PNG with
 **Share PNG**. It contains the entire clip, audio, profile and machine
 specs, so never open, send or upload it. Ask the owner to test playback
-on a separate profile through Binder. GIF, hosted and sticker-only
+on a separate profile through Binder. GIF and sticker-only
 exports are unavailable while a video is active.
 
 ## Add an optional soundtrack
@@ -148,8 +147,7 @@ before delivery.
   Check `sceneSticker`, `sceneOriginal`, the display name in `sceneCreator`
   and the expected `scene.preset`. Repeat with
   `ryoku-hub cards list`. A sticker alone grants no role. The sender needs
-  a verified team badge and the matching print to display `scenePin`. It gives the print
-  no review status. Do not collect the owner's own test prints in their
+  a verified team badge and the matching print to display `scenePin`. Do not collect the owner's own test prints in their
   everyday binder.
 * Native worlds and shaders run on the reader. A composite animation can
   carry 48 samples in a bounded 224 KiB layer. Dense art may use smaller
@@ -157,4 +155,4 @@ before delivery.
   Lunar tide and Lantern garden drawings can also play natively when unchanged.
 * Use `ryoku-hub studio wear ID` only for the requested design. Use
   `ryoku-hub studio check ID` and `ryoku-hub studio pack ID` for the separate
-  Classic review format. Anyone can share an interactive file without a plan.
+  Classic design pack. Anyone can share an interactive file.

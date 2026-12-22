@@ -56,7 +56,7 @@ func TestSceneDepthBothPrintFormats(t *testing.T) {
 		t.Fatal(err)
 	}
 	entry, err := addCard(path)
-	if err != nil || entry.Scene == nil || entry.Scene.Parallax == nil || *entry.Scene.Parallax != *s.Parallax || entry.Badge != nil || entry.Signed || entry.Verified {
+	if err != nil || entry.Scene == nil || entry.Scene.Parallax == nil || *entry.Scene.Parallax != *s.Parallax || entry.Badge != nil || entry.Verified {
 		t.Fatal("depth entry", err)
 	}
 	data, err := os.ReadFile(filepath.Join(cardsDir(), entry.ID+".scene.png"))

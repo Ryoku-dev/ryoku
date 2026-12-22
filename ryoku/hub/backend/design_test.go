@@ -3,24 +3,17 @@ package main
 import (
 	"archive/zip"
 	"bytes"
-	"crypto/sha256"
-	"encoding/base64"
 	"encoding/binary"
-	"encoding/hex"
 	"encoding/json"
 	"fmt"
 	"image"
 	"image/jpeg"
 	"image/png"
-	"io"
-	"net/http"
-	"net/http/httptest"
 	"os"
 	"path/filepath"
 	"reflect"
 	"strings"
 	"testing"
-	"time"
 )
 
 func designTestChunk(kind string, b []byte) []byte {
@@ -199,48 +192,6 @@ func TestDesignPackPixelBudget(t *testing.T) {
 	})
 }
 
-func TestDesignApproveCurrentTime(t *testing.T) {
-	owner, _, _ := badgeTestKeys(t)
-	key := filepath.Join(t.TempDir(), "owner.key")
-	if err := os.WriteFile(key, []byte(base64.StdEncoding.EncodeToString(owner)), 0600); err != nil {
-		t.Fatal(err)
-	}
-	posted := make(chan string, 1)
-	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		if r.Method != http.MethodPost || r.URL.Path != "/v1/designs" {
-			t.Errorf("unexpected approval request: %s %s", r.Method, r.URL.Path)
-		}
-		raw, err := io.ReadAll(r.Body)
-		if err != nil {
-			t.Error(err)
-		}
-		posted <- string(raw)
-		w.Write([]byte("{}"))
-	}))
-	defer server.Close()
-	t.Setenv("RYOKU_TEAM_URL", server.URL)
-	sha := sha256.Sum256([]byte("approved pack"))
-	before := time.Now().Unix()
-	if err := designCommand([]string{"approve", "--issuer", "owner", "--key-file", key, "--login", "neur0map", "--sha", hex.EncodeToString(sha[:])}); err != nil {
-		t.Fatal(err)
-	}
-	after := time.Now().Unix()
-	approval, err := rydParse(<-posted)
-	if err != nil {
-		t.Fatal(err)
-	}
-	approvedAt, err := time.Parse(time.RFC3339, approval.ApprovedAt)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if approvedAt.Unix() < before || approvedAt.Unix() > after {
-		t.Fatalf("approval time %s is outside command run [%d, %d]", approval.ApprovedAt, before, after)
-	}
-	if approval.SHA != hex.EncodeToString(sha[:]) || approval.Login != "neur0map" || approval.Issuer != "owner" {
-		t.Fatalf("wrong signed approval: %+v", approval)
-	}
-}
-
 func designTestZip(t *testing.T, names []string, method uint16, payload []byte) []byte {
 	t.Helper()
 	var b bytes.Buffer
@@ -316,134 +267,5 @@ func TestDesignDeterministicPack(t *testing.T) {
 	}
 	if s.Badge.Emblem != "emblem.webp" || !reflect.DeepEqual(got.names, p.names) {
 		t.Fatal("zip paths/names changed")
-	}
-}
-
-func TestDesignFetch(t *testing.T) {
-	p := designTestPack(t)
-	raw, err := designZip(p)
-	if err != nil {
-		t.Fatal(err)
-	}
-	digest := sha256.Sum256(raw)
-	sha := hex.EncodeToString(digest[:])
-	body, requests := raw, 0
-	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		if r.URL.Path != "/v1/packs/"+sha+".zip" && r.URL.Path != "/v1/pending/"+sha+".zip" {
-			t.Errorf("wrong path %s", r.URL.Path)
-		}
-		requests++
-		w.Write(body)
-	}))
-	defer server.Close()
-	t.Setenv("RYOKU_TEAM_URL", server.URL)
-	cache := t.TempDir()
-	t.Setenv("XDG_CACHE_HOME", cache)
-	result, err := designFetch(sha, false, "", "")
-	if err != nil {
-		t.Fatal(err)
-	}
-	expected := filepath.Join(cache, "ryoku", "team", "designs", sha)
-	if result.Dir != expected || result.Design.Badge.Emblem != filepath.Join(expected, "emblem.webp") {
-		t.Fatal(result)
-	}
-	normalized, err := os.ReadFile(filepath.Join(expected, "normalized.json"))
-	if err != nil {
-		t.Fatal(err)
-	}
-	var spec designSpec
-	if err = json.Unmarshal(normalized, &spec); err != nil {
-		t.Fatal(err)
-	}
-	if !reflect.DeepEqual(spec, result.Design) {
-		t.Fatal("normalized spec differs")
-	}
-	if _, err = designFetch(sha, true, "", ""); err == nil {
-		t.Fatal("pending fetch accepted without issuer proof")
-	}
-	body = []byte("wrong sha")
-	// the binder reads every friend's design each time it opens: a checked copy is not fetched again
-	if again, err := designFetch(sha, false, "", ""); err != nil || requests != 1 || !reflect.DeepEqual(again, result) {
-		t.Fatal("cached design not reused", requests, err)
-	}
-	if err = os.WriteFile(filepath.Join(expected, "normalized.json"), []byte("{}"), 0600); err != nil {
-		t.Fatal(err)
-	}
-	if _, err = designFetch(sha, false, "", ""); err == nil || requests != 2 {
-		t.Fatal("altered cache reused", requests)
-	}
-	if err = os.RemoveAll(expected); err != nil {
-		t.Fatal(err)
-	}
-	if _, err = designFetch(sha, false, "", ""); err == nil {
-		t.Fatal("accepted sha mismatch")
-	}
-	if _, err = designFetch("../outside", false, "", ""); err == nil {
-		t.Fatal("accepted sha path")
-	}
-	hostile := designTestZip(t, []string{"../outside"}, zip.Store, []byte("escape"))
-	sum := sha256.Sum256(hostile)
-	hostileSHA := hex.EncodeToString(sum[:])
-	body = hostile
-	server.Config.Handler = http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) { w.Write(body) })
-	if _, err = designFetch(hostileSHA, false, "", ""); err == nil {
-		t.Fatal("accepted traversal")
-	}
-	if _, err = os.Stat(filepath.Join(cache, "ryoku", "team", "outside")); !os.IsNotExist(err) {
-		t.Fatal("wrote outside cache")
-	}
-	body = raw
-	outside := t.TempDir()
-	if err = os.RemoveAll(expected); err != nil {
-		t.Fatal(err)
-	}
-	if err = os.Symlink(outside, expected); err != nil {
-		t.Fatal(err)
-	}
-	if _, err = designFetch(sha, false, "", ""); err == nil {
-		t.Fatal("accepted symlink cache")
-	}
-	entries, err := os.ReadDir(outside)
-	if err != nil || len(entries) != 0 {
-		t.Fatal("wrote through symlink")
-	}
-}
-
-func TestDesignPendingFetchIssuerProof(t *testing.T) {
-	owner, _, _ := badgeTestKeys(t)
-	key := filepath.Join(t.TempDir(), "issuer.key")
-	if err := os.WriteFile(key, []byte(base64.StdEncoding.EncodeToString(owner)), 0600); err != nil {
-		t.Fatal(err)
-	}
-	t.Setenv("XDG_CACHE_HOME", t.TempDir())
-	pack, err := designZip(designTestPack(t))
-	if err != nil {
-		t.Fatal(err)
-	}
-	sum := sha256.Sum256(pack)
-	sha := hex.EncodeToString(sum[:])
-	calls := 0
-	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		calls++
-		proof := strings.Split(r.Header.Get("X-Ryoku-Upload"), ".")
-		if r.Method != http.MethodGet || r.URL.Path != "/v1/pending/"+sha+".zip" || len(proof) != 3 || proof[0] != "1" {
-			http.Error(w, "issuer proof required", http.StatusForbidden)
-			return
-		}
-		sig, err := base64.StdEncoding.DecodeString(proof[2])
-		payload := []byte("GET\n" + r.URL.Path + "\n" + proof[1] + "\n" + sha)
-		if err != nil || !verifyDomain(badgeDevicePublic(owner), "ryoku-upload-v1", payload, sig) {
-			http.Error(w, "invalid issuer proof", http.StatusForbidden)
-			return
-		}
-		w.Write(pack)
-	}))
-	defer server.Close()
-	t.Setenv("RYOKU_TEAM_URL", server.URL)
-	if _, err = designFetch(sha, true, "", key); err == nil || calls != 0 {
-		t.Fatal("missing issuer was not refused before network", err, calls)
-	}
-	if _, err = designFetch(sha, true, "owner", key); err != nil || calls != 1 {
-		t.Fatal("issuer-authenticated pending fetch failed", err, calls)
 	}
 }

@@ -52,7 +52,7 @@ func renderCard(args []string) error {
 	return printJSON(result)
 }
 
-// Use the same locally verified facts as the binder without polling the card service per picture.
+// Use the same locally verified facts as the binder without asking the team host per picture.
 func renderBinderEntry(id, scratch string) (string, error) {
 	cards, err := storedCards()
 	if err != nil {
@@ -62,11 +62,8 @@ func renderBinderEntry(id, scratch string) (string, error) {
 		if entry.ID != id {
 			continue
 		}
-		state, err := pullLoad()
-		if err != nil {
-			return "", err
-		}
-		raw, err := json.Marshal(recordEnrichCard(entry, state, state.team()))
+		list, ok := binderBadges()
+		raw, err := json.Marshal(binderEnrichCard(entry, list, ok))
 		if err != nil {
 			return "", err
 		}

@@ -50,4 +50,4 @@ nine tenths. A design's art takes the place of the reader's own picture.
 - One or two slow motions. Everything moving at once reads as noise.
 - Effects (`card.effects.foil.strength=0.4`) are finishing touches: one or two.
 
-More: `studio guide layers`, `motion`, `qml`, `share`, `submit`, `card`.
+More: `studio guide layers`, `motion`, `qml`, `share`, `card`.

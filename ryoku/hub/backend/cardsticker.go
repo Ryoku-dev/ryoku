@@ -23,11 +23,6 @@ func readVisibleCard(img image.Image) (codedDesign, bool, error) {
 	return d, sticker, err
 }
 
-func readEditionSticker(img image.Image) (codedDesign, string, error) {
-	d, _, edition, err := readVisibleCode(img)
-	return d, edition, err
-}
-
 func readVisibleCode(img image.Image) (codedDesign, bool, string, error) {
 	_, classic, err := readCard(img)
 	if err != nil && !errors.Is(err, errNoCardCode) && !errors.Is(err, errSmallCardCode) {
