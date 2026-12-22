@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 )
@@ -24,6 +25,24 @@ func cfFolder(t *testing.T, files map[string]string) string {
 }
 
 func cfRun(t *testing.T, stdin string, args ...string) (map[string]any, error) {
+	t.Helper()
+	if len(args) > 0 && args[0] == "accept" && !slices.Contains(args, "--hash") {
+		// the sheet passes the hash its check printed; tests that are not about that pass it here
+		args = append([]string{"accept", "--hash", cfHashOf(t, args[len(args)-1])}, args[1:]...)
+	}
+	return cfRunRaw(t, stdin, args...)
+}
+
+func cfHashOf(t *testing.T, path string) string {
+	t.Helper()
+	raw, e := os.ReadFile(path)
+	if e != nil {
+		return "missing"
+	}
+	return cardfileHash(raw)
+}
+
+func cfRunRaw(t *testing.T, stdin string, args ...string) (map[string]any, error) {
 	t.Helper()
 	var out bytes.Buffer
 	e := cardfileCommand(args, strings.NewReader(stdin), &out)

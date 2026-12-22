@@ -25,12 +25,14 @@ func listCards() (binderView, error) {
 	}
 	// an empty binder has nothing to check, so it never asks the team host
 	list, ok := teamVerifiedList{}, true
-	if len(cards) > 0 {
+	sealed := sealedCards(teamVerifiedList{}, true)
+	if len(cards)+len(sealed) > 0 {
 		list, ok = binderBadges()
 	}
 	for i := range cards {
 		cards[i] = binderEnrichCard(cards[i], list, ok)
 	}
+	cards = append(cards, sealedCards(list, ok)...)
 	sort.Slice(cards, func(i, j int) bool {
 		if cards[i].Added.Equal(cards[j].Added) {
 			return cards[i].ID < cards[j].ID

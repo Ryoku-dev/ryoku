@@ -22,11 +22,13 @@ Dialog {
     title: I18n.tr("Share your card")
     dialogWidth: 560
     actions: [{ text: I18n.tr("Close"), kind: "quiet" }]
+    onClosed: cardFile.reset()
     onAboutToShow: {
         formats.advanced = false;
         scroll.contentY = 0;
         share.message = "";
         share.error = "";
+        cardFile.reset();
         root.clipMs = 0;
         const id = root.project?.projectId;
         if (id && !root.project?.video)
@@ -61,6 +63,13 @@ Dialog {
                     exporter: share
                     projectTools: true
                     onAdvancedChanged: if (!advanced) scroll.contentY = 0
+                }
+                CardFileMake {
+                    id: cardFile
+                    width: parent.width
+                    visible: !formats.video && !!root.project?.projectId
+                    projectId: root.project?.projectId ?? ""
+                    projectName: root.project?.data?.name ?? ""
                 }
                 SettingRow {
                     width: parent.width
