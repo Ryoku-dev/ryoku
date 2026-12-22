@@ -11,6 +11,7 @@ import Ryoku.Text
 import "../IslandMetrics.js" as Island
 import "../components" as Bar
 import "../kit"
+import "../settings" as S
 
 Scope {
     id: root
@@ -206,7 +207,7 @@ Scope {
                 Spring {}
             }
 
-            readonly property real startWidth: startClock.implicitWidth + 2 * Island.restPadX
+            readonly property real startWidth: startClock.implicitWidth + restStatus.width + 2 * Island.restPadX
             readonly property real clockPx:
                 Island.restFontSize + (Island.launcherFontSize - Island.restFontSize) * p
             readonly property real clockCentre:
@@ -338,8 +339,17 @@ Scope {
                     font.pixelSize: Island.restFontSize
                 }
 
+                S.IslandSettings { id: islandCfg }
+                Bar.RestStatus {
+                    id: restStatus
+                    shown: islandCfg.restStatus
+                    x: (parent.width - restStatus.width + startClock.implicitWidth) / 2
+                    y: Math.round((Island.restHeight - height) / 2)
+                    opacity: Math.max(0, 1 - 3 * win.p)
+                }
+
                 Text {
-                    anchors.horizontalCenter: parent.horizontalCenter
+                    x: Math.round((parent.width - width - restStatus.width * (1 - win.p)) / 2)
                     y: Math.round(win.clockCentre - height / 2)
                     text: clock.time
                     color: Md.ink

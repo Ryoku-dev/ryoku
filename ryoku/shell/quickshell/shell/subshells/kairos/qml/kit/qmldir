@@ -1,4 +1,5 @@
 singleton Md 1.0 Md.qml
+BatteryIcon 1.0 BatteryIcon.qml
 Button 1.0 Button.qml
 Chip 1.0 Chip.qml
 Dots 1.0 Dots.qml

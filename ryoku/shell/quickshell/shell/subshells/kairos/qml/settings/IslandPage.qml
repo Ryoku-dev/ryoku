@@ -39,9 +39,24 @@ Column {
 
     SectionLabel { text: I18n.tr("What the island shows") }
     ListItem {
-        objectName: "islandOsd"
+        objectName: "restStatus"
         width: parent.width
         position: "first"
+        icon: "battery_full"
+        headline: I18n.tr("Network, sound and battery")
+        supporting: I18n.tr("Show their icons beside the time")
+        onClicked: page.cfg.set("restStatus", !page.cfg.restStatus)
+
+        Switch {
+            anchors.verticalCenter: parent.verticalCenter
+            checked: page.cfg.restStatus
+            onToggled: function (v) { page.cfg.set("restStatus", v); }
+        }
+    }
+    ListItem {
+        objectName: "islandOsd"
+        width: parent.width
+        position: "middle"
         icon: "volume_up"
         headline: I18n.tr("Volume and brightness")
         supporting: I18n.tr("Show the new level in the island as you change it")

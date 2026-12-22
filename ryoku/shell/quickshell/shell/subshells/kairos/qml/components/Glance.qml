@@ -58,15 +58,7 @@ Item {
             visible: Battery.present && glance.showBattery
             spacing: 2
 
-            Icon {
-                anchors.verticalCenter: parent.verticalCenter
-                size: 16
-                filled: true
-                color: Battery.low ? Md.error : Md.inkMuted
-                name: Battery.charging ? "battery_charging_full"
-                    : Battery.pct >= 95 ? "battery_full"
-                    : "battery_" + Math.max(0, Math.min(6, Math.floor(Battery.pct / 14.3))) + "_bar"
-            }
+            BatteryIcon { anchors.verticalCenter: parent.verticalCenter }
             Label {
                 anchors.verticalCenter: parent.verticalCenter
                 role: "label"
