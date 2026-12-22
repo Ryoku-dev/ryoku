@@ -1,6 +1,9 @@
 # Changelog: ryoku/shell/
 
 ## Unreleased
+- **Changing a 3D wallpaper under the pointer should no longer take the shell
+  down (#1224).** Qt 6.12 sends a hover event to the 3D scene after it has left
+  its window; the scene no longer takes part in hover at all.
 - **The keyring asks for its password under every bar style (#1203).** Styles
   without frame menus, such as Orpheus and Kairos, had nowhere to show the
   prompt, so the app that asked hung. A card of its own now opens there.

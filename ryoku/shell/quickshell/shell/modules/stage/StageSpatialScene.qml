@@ -127,6 +127,15 @@ Item {
         }
     }
 
+    // Qt 6.12: a Texture turns hover picking on in the View3D, and one unloaded
+    // while hovered takes the whole shell down (#1224). This keeps hover off it;
+    // a MouseArea passes hover on, so the backdrop still follows the pointer.
+    MouseArea {
+        anchors.fill: view
+        hoverEnabled: true
+        acceptedButtons: Qt.NoButton
+    }
+
     function updateCamera() {
         const gain = Math.max(0, Math.min(1.5, root.motionAmount))
         const yaw = root.boundedPointer.x * Math.PI * 2.5 / 180 * gain
