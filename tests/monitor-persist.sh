@@ -81,7 +81,7 @@ has "$conf" 'output = "HDMI-A-1", mode = "1920x1080@60"' \
 has "$conf" 'position = "2560x0"' "the absent TV lost its saved position"
 has "$conf" 'output = "eDP-1", mode = "2560x1600@60", position = "0x0", scale = 1.6' \
   "the panel lost its own applied settings"
-grep 'output = "eDP-1"' "$conf" | grep -qF 'supports_hdr = -1' \
+grep -qF 'supports_hdr = -1' <<<"$(grep 'output = "eDP-1"' "$conf")" \
   || fail "login trusted HDR support on an output without HDR enabled"
 
 # --- identity: a drifting serial still resolves to the same TV by make|model ---
@@ -295,7 +295,7 @@ listed="$(RYOKU_MONITOR_JSON="$tmp/mirror-id.json" "$mon" list)"
 [[ $(jq -r '.[] | select(.name == "DP-2") | .disabled' <<<"$listed") == false ]] ||
   fail "a mirror without a workspace of its own was reported off"
 RYOKU_MONITOR_JSON="$tmp/mirror-id.json" "$mon" persist >/dev/null
-grep 'output = "DP-2"' "$conf" | grep -qF 'mirror = "HDMI-A-1"' ||
+grep -qF 'mirror = "HDMI-A-1"' <<<"$(grep 'output = "DP-2"' "$conf")" ||
   fail "monitors.lua saved a mirror by monitor ID, not by name"
 hasnt "$conf" 'mirror = "0"' "monitors.lua saved a mirror by monitor ID"
 page_layout="$(jq -c '[ .[] | { id, output: .name, mode: "\(.width)x\(.height)@\(.refresh)",
