@@ -8,6 +8,8 @@
 #             only after qs actually ran the tour, so a first-boot launch
 #             failure retries next login, and the flock guards a double fire.
 #             Bump the version when the tour changes materially (beta 19 = 19).
+#             After the tour, `ryoku apps offer-ryoni` tells an account from
+#             before Ryoni shipped about it, once; the rule is in the CLI.
 #   default   an installer marker names the packaged rice for a new account.
 #             The marker survives unavailable services or a failed apply, so
 #             another login can finish without affecting existing accounts.
@@ -125,6 +127,9 @@ welcome)
 			env "${qml_env[@]}" qs -c welcome &&
 			mkdir -p "$state" && printf '%s' "$welcome_version" >"$state/welcome-seen" &&
 			exec "$0" keys-hint
+	fi
+	if command -v ryoku >/dev/null 2>&1; then
+		ryoku apps offer-ryoni || log_intro "could not offer Ryoni; it will retry next login"
 	fi
 	;;
 keys-hint)
