@@ -27,7 +27,6 @@ Item {
         hero.develop();
         tategaki.enter();
         head.enter();
-        colourRise.play();
         markRise.play();
         for (let i = 0; i < tiles.count; i++) {
             const tile = tiles.itemAt(i);
@@ -67,47 +66,10 @@ Item {
             id: head
             x: 0
             y: 0
-            // the colour choice stands at the head's right, so the lead wraps short of it
-            width: Math.max(0, side.width - colourPick.width - 32)
+            width: side.width
             number: "04"
             title: I18n.tr("Pick a style")
-            lead: I18n.tr("Four looks for every Ryoku app, in Ryoku's colours or your wallpaper's.")
-        }
-
-        // where the colours come from, beside the looks: Ryoku's own or the wallpaper's
-        Column {
-            id: colourPick
-            anchors.right: parent.right
-            y: Math.max(0, head.y + head.height - colourPick.height)
-            width: colourChoice.implicitWidth
-            spacing: 8
-
-            Label {
-                text: I18n.tr("Colours")
-                typeRole: "mono"
-                inkRole: "fg3"
-            }
-
-            Segmented {
-                id: colourChoice
-                width: colourPick.width
-                accessibleName: I18n.tr("Colours")
-                model: [I18n.tr("Ryoku"), I18n.tr("Wallpaper")]
-                onActivated: index => root.host.chooseColours(index === 1 ? "wallpaper" : "ryoku")
-            }
-
-            // the selection follows the setting, also when a notice's Undo puts it back
-            Binding {
-                target: colourChoice
-                property: "currentIndex"
-                value: root.host.colours === "wallpaper" ? 1 : 0
-            }
-        }
-
-        Reveal {
-            id: colourRise
-            item: colourPick
-            order: 2
+            lead: I18n.tr("Four looks for every Ryoku app.")
         }
 
         Item {

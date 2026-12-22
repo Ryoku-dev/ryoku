@@ -1,9 +1,14 @@
 # Changelog: ryoku/shell/
 
 ## Unreleased
-- **The browser shortcut follows changes to the system browser.** It opens
-  the registered app with its own launch options. A browser command you set
-  explicitly still takes precedence for that shortcut.
+- **The welcome tour shows both desktops moving.** Orpheus and Kairos each play a
+  short silent recording, side by side, and a click puts that one on, its app
+  launcher included; the tour used to leave the other one's launcher behind. A
+  page of six wallpapers takes the place of the page that explained words, and
+  the whole desktop takes the colours of the one you click. The tour shows once
+  more after this update.
+- **Orpheus's bar answers while a card is open.** A click on another bar item
+  only closed the open card, so the next one took a second click.
 - **A new starting desktop.** New accounts begin with Orpheus over the Farnese
   Atlas, printed as Lithic's dots under a vermilion sun, a clock, the weather
   and a calendar on the desktop, and a dock with the terminal, browser, files,
@@ -23,6 +28,9 @@
   paused browser tab until something plays, a player on this machine comes
   before the same kind on a phone over KDE Connect, and a player picked in
   Orpheus's media card stays picked.
+- **The browser shortcut follows changes to the system browser.** It opens
+  the registered app with its own launch options. A browser command you set
+  explicitly still takes precedence for that shortcut.
 - **An app keeps its icon in Orpheus's launcher after you open it (#1237).**
   The icon fades as the launcher closes and never came back on the next open.
 - **A message its app closes stays in the notification history (#1236).**
