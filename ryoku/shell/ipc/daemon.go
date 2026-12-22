@@ -499,6 +499,7 @@ func (d *daemon) bootstrap() {
 	go d.watchSunMode()
 	d.startOsd()
 	d.startAudio()
+	d.startKdeConnect()
 	d.startBluez()
 	d.startProcesses()
 	d.prompter = startKeyringPrompter()

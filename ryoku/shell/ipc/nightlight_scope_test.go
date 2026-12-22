@@ -12,9 +12,9 @@ import (
 
 func stubNLLookPath(t *testing.T, paths map[string]string) {
 	t.Helper()
-	old := nlLookPath
-	t.Cleanup(func() { nlLookPath = old })
-	nlLookPath = func(name string) (string, error) {
+	old := scopeLookPath
+	t.Cleanup(func() { scopeLookPath = old })
+	scopeLookPath = func(name string) (string, error) {
 		if path, ok := paths[name]; ok {
 			return path, nil
 		}
@@ -26,9 +26,9 @@ type nlProbeFunc func(context.Context, string, ...string) ([]byte, error)
 
 func stubNLProbe(t *testing.T, probe nlProbeFunc) {
 	t.Helper()
-	old := nlProbe
-	t.Cleanup(func() { nlProbe = old })
-	nlProbe = probe
+	old := scopeProbe
+	t.Cleanup(func() { scopeProbe = old })
+	scopeProbe = probe
 }
 
 func fixedNLProbe(out string, err error) nlProbeFunc {
@@ -39,9 +39,9 @@ func fixedNLProbe(out string, err error) nlProbeFunc {
 
 func shortenNLProbeTimeout(t *testing.T) {
 	t.Helper()
-	old := nlProbeTimeout
-	t.Cleanup(func() { nlProbeTimeout = old })
-	nlProbeTimeout = 20 * time.Millisecond
+	old := scopeProbeTimeout
+	t.Cleanup(func() { scopeProbeTimeout = old })
+	scopeProbeTimeout = 20 * time.Millisecond
 }
 
 func TestNightlightCommandUsesUserScope(t *testing.T) {
@@ -197,8 +197,8 @@ func TestNightlightCommandFallsBackWhenUserManagerProbeTimesOut(t *testing.T) {
 		if !ok {
 			return nil, errors.New("probe context has no deadline")
 		}
-		if left := time.Until(deadline); left <= 0 || left > nlProbeTimeout {
-			return nil, fmt.Errorf("probe deadline %v from now, want within %v", left, nlProbeTimeout)
+		if left := time.Until(deadline); left <= 0 || left > scopeProbeTimeout {
+			return nil, fmt.Errorf("probe deadline %v from now, want within %v", left, scopeProbeTimeout)
 		}
 		<-ctx.Done()
 		timedOut = errors.Is(ctx.Err(), context.DeadlineExceeded)

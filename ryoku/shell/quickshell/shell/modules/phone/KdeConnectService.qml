@@ -323,7 +323,6 @@ Singleton {
             checkScrcpyRunningProc.running = true
         } else {
             monitorProc.running = false
-            ensureDaemonProc.running = false
             checkAvailabilityProc.running = false
             detectDistroProc.running = false
             checkAdbProc.running = false
@@ -372,24 +371,20 @@ Singleton {
         onExited: (code, status) => {
             root.available = code === 0
             if (root.available)
-                ensureDaemonProc.running = true
+                root.ensureDaemon()
             else
                 root.criticalDepMissing("kdeconnect-cli",
                     I18n.tr("KDE Connect is not installed — phone integration requires it"))
         }
     }
 
-    Process {
-        id: ensureDaemonProc
-        running: false
-        command: ["bash", "-c",
-            "busctl --user --timeout=2 call org.freedesktop.DBus /org/freedesktop/DBus "
-            + "org.freedesktop.DBus NameHasOwner s org.kde.kdeconnect 2>/dev/null | grep -q true "
-            + "&& busctl --user --timeout=2 call org.kde.kdeconnect /modules/kdeconnect "
-            + "org.freedesktop.DBus.Peer Ping >/dev/null 2>&1 "
-            + "|| { D=$(command -v kdeconnectd); [ -n \"$D\" ] || D=/usr/lib/kdeconnectd; "
-            + "[ -x \"$D\" ] && \"$D\" >/dev/null 2>&1 & }"]
-        onExited: if (root._enabled) root.startMonitor()
+    // kdeconnectd is a shared user daemon. The Go daemon owns the bus check
+    // and the scoped launch, so this file never probes systemd.
+    function ensureDaemon() {
+        Bus.call("kdeconnect.ensure", {}, function () {
+            if (root._enabled)
+                root.startMonitor()
+        })
     }
 
     Process {

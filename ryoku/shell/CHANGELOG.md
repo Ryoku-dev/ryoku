@@ -5,6 +5,10 @@
   scrollbar.** The right-side mute button is gone, the left speaker or
   microphone icon toggles mute, and the content leaves a 12 px gutter only
   while the card scrolls.
+- **Long-lived shell helpers run in their own user scopes.** The audio event
+  watcher, night light backend and KDE Connect daemon no longer inherit
+  `ryoku-shell.service`, so their memory is not charged to the shell. The
+  audio watcher still stops when the shell daemon quits.
 - **Dock icons for apps whose desktop id ends in `.desktop` launch and group
   again.** The dock stripped `.desktop` from every id before asking the desktop
   database, so an id like `ai.opencode.desktop` (from
