@@ -167,6 +167,15 @@ func (e Env) oniSystem(verb, id string) (oniSystemStatus, error) {
 		// That note is the only proof there is something to clear, so the read says
 		// it holds one and the removal reaches the root half to drop it.
 		result.Held = len(e.oniRecorded(id)) > 0
+		if verb == "remove" && result.Held {
+			if err := e.trustedPath(e.Sys(e.Record), false, true); err != nil {
+				return oniSystemStatus{}, err
+			}
+			if err := e.RemoveSystem(b); err != nil {
+				return oniSystemStatus{}, err
+			}
+			result.Held = len(e.oniRecorded(id)) > 0
+		}
 		return result, nil
 	}
 	if e.signedXPI != "" {

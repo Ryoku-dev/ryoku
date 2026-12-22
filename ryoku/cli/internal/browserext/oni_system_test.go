@@ -161,6 +161,13 @@ func TestOniSystemHoldsWhatTheRecordNotesWithoutTheBrowser(t *testing.T) {
 	if status, err := e.oniSystem("status", "firefox"); err != nil || oniAnswersAlone("remove", status) {
 		t.Fatalf("remove of a noted entry answers alone = %v, err %v", oniAnswersAlone("remove", status), err)
 	}
+	// The privileged remove must drop the note, or the prompt repeats forever.
+	if got := oniAnswer(t, e, "remove", "firefox"); got["held"] == true {
+		t.Fatalf("remove with the browser gone still holds: %v", got)
+	}
+	if got := oniAnswer(t, e, "status", "firefox"); got["held"] == true {
+		t.Fatalf("status after remove = %v", got)
+	}
 }
 
 // oniAnswer is what `ryoku browser <verb> <id>` prints, as the helper reads it.

@@ -1,6 +1,11 @@
 # Ryoku CLI Changelog
 
 ## Unreleased
+- **A removal clears a note whose browser is gone.** With Firefox or Zen
+  uninstalled and the record still noting the entry, `ryoku browser remove`
+  returned before the revert, so the password prompt came back with nothing
+  changed. The root half now reverts the record in that case too.
+
 - **The Wi-Fi backend switch names its program.** `ryoku network wifi-backend
   set` handed pkexec a bare `ryoku-wifi-backend`; the rule grants exactly
   `/usr/bin/ryoku-wifi-backend`, and a bare name is resolved from the caller's
