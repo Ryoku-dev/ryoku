@@ -13,6 +13,7 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"image"
 	"image/color"
@@ -362,10 +363,30 @@ func studioFramePaths(framesDir, plane string, frames int) ([]string, error) {
 			return nil, fmt.Errorf("%s frame %d: %w", plane, i, err)
 		}
 		if cfg.Width != size[0] || cfg.Height != size[1] {
-			return nil, fmt.Errorf("%s frame %d is %dx%d, not %dx%d", plane, i, cfg.Width, cfg.Height, size[0], size[1])
+			if err := studioScaledFrame(paths[i], raw, cfg, size[0], size[1]); errors.Is(err, errFrameShape) {
+				return nil, fmt.Errorf("%s frame %d is %dx%d, not %dx%d", plane, i, cfg.Width, cfg.Height, size[0], size[1])
+			} else if err != nil {
+				return nil, fmt.Errorf("%s frame %d: %w", plane, i, err)
+			}
 		}
 	}
 	return paths, nil
+}
+
+var errFrameShape = errors.New("a frame of another shape")
+
+// studioScaledFrame writes a rendered frame again at w x h. Qt's grabToImage multiplies the
+// asked size by the window's scale (630x880 came back 840x1173 on a 4/3 screen), so a frame of
+// the same shape is scaled back, as sceneCaptureSize allows for scene captures.
+func studioScaledFrame(path string, raw []byte, cfg image.Config, w, h int) error {
+	if !sceneCaptureSize(cfg.Width, cfg.Height, image.Pt(w, h)) {
+		return errFrameShape
+	}
+	img, err := png.Decode(bytes.NewReader(raw))
+	if err != nil {
+		return err
+	}
+	return studioWritePNG(path, studioScale(studioNRGBA(img), w, h), png.BestSpeed)
 }
 
 func studioEncodePlane(ctx context.Context, framesDir, scratch, plane string, frames int) (studioBaked, error) {

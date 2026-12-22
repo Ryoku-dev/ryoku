@@ -272,8 +272,14 @@ wait
 // `frames` small PNGs (two alternating pictures) into the job's frames folder and the answer
 func fakeLoopQS(t *testing.T, home string, frames int, answer string) {
 	t.Helper()
+	fakeLoopQSAt(t, home, frames, 8, 12, answer)
+}
+
+// fakeLoopQSAt writes its frames at w x h, as a screen's scale leaves a grab
+func fakeLoopQSAt(t *testing.T, home string, frames, w, h int, answer string) {
+	t.Helper()
 	for i, c := range []color.NRGBA{{200, 0, 0, 255}, {0, 0, 200, 255}} {
-		img := image.NewNRGBA(image.Rect(0, 0, 8, 12))
+		img := image.NewNRGBA(image.Rect(0, 0, w, h))
 		draw.Draw(img, img.Bounds(), image.NewUniform(c), image.Point{}, draw.Src)
 		var buf bytes.Buffer
 		if err := png.Encode(&buf, img); err != nil {
@@ -368,6 +374,33 @@ func TestStudioRenderWebPLoop(t *testing.T) {
 		raw, _ := os.ReadFile(path.Join(home, "job"))
 		if !strings.Contains(string(raw), `"plane":"art0"`) || !strings.Contains(string(raw), `"action":"loop"`) {
 			t.Errorf("job: %s", raw)
+		}
+		clean()
+	})
+
+	// Qt grabs at the window's scale: the 8x12 asked for comes back 11x16 on a 4/3 screen
+	// (630x880 came back 840x1173 on the owner's), and is scaled back; another shape is refused.
+	t.Run("scaled screen", func(t *testing.T) {
+		os.Remove(out)
+		fakeLoopQSAt(t, home, 12, 11, 16, `{"frames":12,"width":8,"height":12,"loop":1}`)
+		var answer map[string]any
+		if err := json.Unmarshal([]byte(studioSay(t, "render", id, out)), &answer); err != nil {
+			t.Fatal(err)
+		}
+		if answer["width"] != 8.0 || answer["height"] != 12.0 {
+			t.Errorf("answer: %v", answer)
+		}
+		clean()
+		if haveEncoder {
+			data, _ := os.ReadFile(out)
+			if asset, err := studioWebPAsset(data); err != nil || asset.Frames != 12 || asset.Width != 8 || asset.Height != 12 {
+				t.Errorf("webp: %+v, %v", asset, err)
+			}
+		}
+		os.Remove(out)
+		fakeLoopQSAt(t, home, 12, 8, 8, `{"frames":12,"width":8,"height":12,"loop":1}`)
+		if _, err := studioCommand([]string{"render", id, out}, nil); err == nil || !strings.Contains(err.Error(), "frame 0 is not a 8x12 picture") || studioRegular(out) {
+			t.Errorf("a frame of another shape: %v", err)
 		}
 		clean()
 	})

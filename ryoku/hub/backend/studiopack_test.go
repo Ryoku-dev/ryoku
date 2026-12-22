@@ -1,10 +1,12 @@
 package main
 
 import (
+	"bytes"
 	"context"
 	"encoding/json"
 	"errors"
 	"image"
+	"image/png"
 	"os"
 	"path/filepath"
 	"strings"
@@ -119,6 +121,30 @@ func TestStudioBakeRefusesEarlierFrames(t *testing.T) {
 	studioSay(t, "set", id, "name=Late")
 	if got := studioSay(t, "bake", id); got != `{"ok":false,"error":"changed"}` {
 		t.Fatalf("bake used frames from an earlier revision: %s", got)
+	}
+}
+
+// Qt grabs at the window's scale: on the owner's 4/3 screen every pack bake failed with
+// "background frame 0 is 840x1173, not 630x880". A frame of the plane's shape is scaled
+// back to its size; a frame of another shape is still refused.
+func TestStudioFramePathsTakeAScaledScreen(t *testing.T) {
+	dir := t.TempDir()
+	for i := range 2 {
+		studioTestFrame(t, dir, "art0", i, 747, 520, image.Rect(0, 0, 100, 100))
+	}
+	paths, err := studioFramePaths(dir, "art0", 2)
+	if err != nil {
+		t.Fatalf("a frame drawn on a 4/3 screen was refused: %v", err)
+	}
+	for _, p := range paths {
+		raw, _ := os.ReadFile(p)
+		if cfg, err := png.DecodeConfig(bytes.NewReader(raw)); err != nil || cfg.Width != 560 || cfg.Height != 390 {
+			t.Fatalf("%s is %dx%d, %v", p, cfg.Width, cfg.Height, err)
+		}
+	}
+	studioTestFrame(t, dir, "art0", 1, 560, 560, image.Rect(0, 0, 10, 10))
+	if _, err := studioFramePaths(dir, "art0", 2); err == nil || !strings.Contains(err.Error(), "art0 frame 1 is 560x560, not 560x390") {
+		t.Fatalf("a frame of another shape: %v", err)
 	}
 }
 
