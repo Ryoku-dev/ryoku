@@ -561,11 +561,23 @@ coding-agent limits; a paired phone; VPN (Tailscale, with its exit
 node picker, LAN access and run-as-exit-node switches, and NetworkManager VPN
 and WireGuard profiles, each with its own switch in the VPN card, which also
 shows the public IP); updates; tray; notifications; controls; battery; clock; shortcuts for the
-launcher, Ask, overview, clipboard, screenshot, wallpaper, and Ryoku Settings; and
-power. Auto-hide can be `off`, `smart`, or `always`; smart hides the bar while
+launcher, Ask, overview, clipboard, screenshot, wallpaper, and Ryoku Settings; the
+dock's pinned apps; and power. Auto-hide can be `off`, `smart`, or `always`; smart hides the bar while
 the current workspace has windows, and touching the top edge brings it back. AI
-usage, Phone and VPN are available in the Layout editor but stay out of the
+usage, Phone, VPN and Apps are available in the Layout editor but stay out of the
 default layout.
+
+Apps shows the dock's pins (`dock.pinned`), so pinning on the Modules page, in
+the Stage Editor or with `ryoku-shell dock pin` changes one list, and the dock
+can stay off. The Modules page's Apps card offers the pinned and running apps,
+and its search pins any installed app. Each output's bar looks only at the workspace that output shows:
+a short mark under an icon means the app has a window there, longer and in the
+accent colour for the focused window, and a click focuses that window or cycles
+the app's windows there. With none there, a click finds the app on another
+workspace or launches it. A middle click opens a new window, a right click
+opens the dock's app menu (open, unpin, close) below the bar, and dragging an
+icon along the bar reorders the pins. With the dock design set to `none`,
+which draws no menu, a right click opens the Modules page instead. It adds no `orpheus` key.
 When shown, AI usage marks a pace trend beside the five-hour total and lists
 five-hour and weekly pace details in its tooltip when reset times are available.
 

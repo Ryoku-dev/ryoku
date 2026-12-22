@@ -20,6 +20,7 @@ var entries = [
     { id: "battery", file: "Battery.qml", label: "Battery", icon: "battery_full", card: "power", desc: "Show battery and power" },
     { id: "clock", file: "Clock.qml", label: "Clock", icon: "schedule", card: "today", desc: "Show time and calendar" },
     { id: "actions", file: "Actions.qml", label: "Shortcuts", icon: "bolt", card: "", desc: "Open chosen shortcuts", home: "left" },
+    { id: "apps", file: "Apps.qml", label: "Apps", icon: "apps", card: "", desc: "Open pinned apps", home: "left" },
     { id: "power", file: "Power.qml", label: "Power", icon: "power_settings_new", card: "session", desc: "Open session actions" }
 ]
 

@@ -9,6 +9,13 @@
   watcher, night light backend and KDE Connect daemon no longer inherit
   `ryoku-shell.service`, so their memory is not charged to the shell. The
   audio watcher still stops when the shell daemon quits.
+- **Orpheus can show your pinned apps on the bar.** A new Apps module, off by
+  default, puts the dock's pins on the bar so the dock can stay hidden. Click an
+  app to open it or bring its window forward, middle-click for a new window,
+  right-click for the dock's app menu, and drag an icon to reorder. A mark under the icon shows the app has a
+  window on that screen's workspace, and each screen's bar marks its own. The
+  Modules page pins and unpins apps, and its search finds any installed app, and the pins are the dock's own, so the
+  Stage Editor and `ryoku-shell dock pin` change the same list.
 - **Dock icons for apps whose desktop id ends in `.desktop` launch and group
   again.** The dock stripped `.desktop` from every id before asking the desktop
   database, so an id like `ai.opencode.desktop` (from
