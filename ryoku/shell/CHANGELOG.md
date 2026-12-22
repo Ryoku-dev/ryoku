@@ -4,11 +4,16 @@
 - **The browser shortcut follows changes to the system browser.** It opens
   the registered app with its own launch options. A browser command you set
   explicitly still takes precedence for that shortcut.
-- **A new starting desktop.** New accounts begin with Orpheus on a night sky, a
-  clock, the weather and a calendar on the desktop, and a dock with the
-  terminal, browser, files, Settings and Store. It keeps its shape on any screen
+- **A new starting desktop.** New accounts begin with Orpheus over the Farnese
+  Atlas, printed as Lithic's dots under a vermilion sun, a clock, the weather
+  and a calendar on the desktop, and a dock with the terminal, browser, files,
+  Settings and Store. It keeps its shape on any screen
   size. An account that already has a desktop keeps its own; apply **Default**
   in the rice picker to try it.
+- **Colours follow the wallpaper from the start.** Ryoku's own colours were the
+  default, so a new desktop ignored its wallpaper until you found the choice in
+  Settings. A desktop that already wears Ryoku's colours keeps them.
+- **The welcome tour's colour choice lasts.** The next wallpaper put it back.
 - **The dock's first apps include a file manager.** It looked for an app name
   that does not exist, so a new dock had only a terminal and a browser.
 - **The calendar widget's month no longer runs under its arrows.**

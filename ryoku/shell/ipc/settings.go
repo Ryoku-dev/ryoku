@@ -456,7 +456,7 @@ func defaultSettings() *settings {
 			Theme:          "Default",
 			Design:         "lithic",
 			SubshellDesign: "system",
-			Colours:        "ryoku",
+			Colours:        "wallpaper",
 			Contrast:       "standard",
 			Tint:           "off",
 			Motion:         motionConfig{Scale: 1, Reduce: false},
@@ -698,7 +698,7 @@ func (t *themeSettings) normalize(v *validator) {
 	// shipped one rather than resetting the schema; a patch naming one is refused
 	t.Design = v.known("theme.design", t.Design, designValues, "lithic")
 	t.SubshellDesign = v.known("theme.subshellDesign", t.SubshellDesign, subshellDesignValues, "system")
-	t.Colours = v.known("theme.colours", t.Colours, coloursValues, "ryoku")
+	t.Colours = v.known("theme.colours", t.Colours, coloursValues, "wallpaper")
 	t.Contrast = v.known("theme.contrast", t.Contrast, contrastValues, "standard")
 	t.Tint = v.known("theme.tint", t.Tint, tintValues, "off")
 	v.rangeI("theme.attributes.sizing.radius_widget", &t.Attributes.Sizing.RadiusWidget, 0, 1000)

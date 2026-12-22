@@ -75,7 +75,7 @@ func reconcileThemeColoursPolicy(checkOnly bool) recResult {
 		return *early
 	}
 	if current == "" {
-		current = "ryoku"
+		current = "wallpaper"
 	}
 	want, early := expectedShellColours()
 	if early != nil {

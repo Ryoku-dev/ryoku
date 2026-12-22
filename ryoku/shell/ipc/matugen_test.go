@@ -1453,10 +1453,17 @@ func TestBorderColorsForDesktop(t *testing.T) {
 	}
 	writeFile(filepath.Join(cacheDir, "colors.json"), `{"primary":"#4cd9df","background":"#0d141b"}`)
 
-	// Default (ryoku colours, dark mode) returns Ryoku's signature border colours.
+	// With nothing chosen the borders follow the wallpaper's palette.
 	a, inact, ok := borderColorsForDesktop()
+	if !ok || a != "#4cd9df" || inact != "#0d141b" {
+		t.Fatalf("default = (%q,%q,%v), want the wallpaper palette", a, inact, ok)
+	}
+
+	// Ryoku colours in dark mode return Ryoku's signature border colours.
+	writeFile(filepath.Join(cfgDir, "shell.json"), `{"theme":{"colours":"ryoku"}}`)
+	a, inact, ok = borderColorsForDesktop()
 	if !ok || a != ryokuBorderActive || inact != ryokuBorderInactiveDark {
-		t.Fatalf("default ryoku = (%q,%q,%v), want (%q,%q,true)", a, inact, ok, ryokuBorderActive, ryokuBorderInactiveDark)
+		t.Fatalf("ryoku = (%q,%q,%v), want (%q,%q,true)", a, inact, ok, ryokuBorderActive, ryokuBorderInactiveDark)
 	}
 
 	// Explicit light mode in matugen.json picks Ryoku's light inactive vein colour.
@@ -1665,14 +1672,17 @@ echo "$*" >> "$ACT_LOG"
 	if err := os.WriteFile(filepath.Join(dir, "ryoku-wm-testwm"), []byte(script), 0755); err != nil {
 		t.Fatal(err)
 	}
+	if err := os.MkdirAll(filepath.Join(dir, "ryoku"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(dir, "ryoku", "shell.json"), []byte(`{"theme":{"colours":"ryoku"}}`), 0o644); err != nil {
+		t.Fatal(err)
+	}
 	d := &daemon{wmc: wm.OpenNamed("testwm")}
 	d.refreshPaletteDecorations()
 	got, err := os.ReadFile(os.Getenv("ACT_LOG"))
 	if err != nil || !strings.HasPrefix(string(got), "act decoration.borderColors ") || strings.Count(string(got), "\n") != 1 {
 		t.Fatalf("expected one live update without reload, got %q (%v)", got, err)
-	}
-	if err := os.MkdirAll(filepath.Join(dir, "ryoku"), 0o755); err != nil {
-		t.Fatal(err)
 	}
 	if err := os.WriteFile(filepath.Join(dir, "ryoku", "shell.json"), []byte(`{"theme":{"colours":"wallpaper"}}`), 0o644); err != nil {
 		t.Fatal(err)

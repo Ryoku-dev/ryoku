@@ -42,9 +42,9 @@ func loadRyogamiTreeChecked() (tree map[string]interface{}, ok bool) {
 }
 
 func resolveMigratedColourPolicy(tree map[string]interface{}) string {
-	family := "ryoku"
-	if shellColoursName() == "wallpaper" {
-		family = "wallpaper"
+	family := "wallpaper"
+	if shellColoursName() == "ryoku" {
+		family = "ryoku"
 	}
 	if tree == nil {
 		return family
@@ -102,9 +102,27 @@ func stageColourPolicyMarker(marker string) (string, error) {
 	return tmp, nil
 }
 
+// pinRyokuColours names the choice of a desktop that wore Ryoku's colours only
+// because they were the default, before the wallpaper's became it.
+func (d *daemon) pinRyokuColours() {
+	tree, ok := loadRyogamiTreeChecked()
+	if !ok || shellColoursName() != "ryoku" {
+		return
+	}
+	if _, set := lookupDotted(tree, "theme.policy"); set {
+		return
+	}
+	if tree == nil {
+		tree = map[string]interface{}{}
+	}
+	setDotted(tree, "theme.policy", "ryoku")
+	d.saveMigratedTree(tree)
+}
+
 func (d *daemon) migrateColourPolicy() {
 	marker := colourPolicyMarker()
 	if _, err := os.Stat(marker); err == nil {
+		d.pinRyokuColours()
 		return
 	}
 
@@ -151,16 +169,14 @@ func (d *daemon) migrateColourPolicy() {
 			setDotted(tree, "theme.staticTheme", name)
 		}
 	}
-	if tree == nil && family == "wallpaper" {
+	if tree == nil {
 		tree = map[string]interface{}{}
 	}
-	if tree != nil {
-		setDotted(tree, "theme.policy", family)
-		setDotted(tree, migrateFlagKey(), true)
-		if !d.saveMigratedTree(tree) {
-			_ = os.Remove(tmpMarker)
-			return
-		}
+	setDotted(tree, "theme.policy", family)
+	setDotted(tree, migrateFlagKey(), true)
+	if !d.saveMigratedTree(tree) {
+		_ = os.Remove(tmpMarker)
+		return
 	}
 
 	if err := os.Rename(tmpMarker, marker); err != nil {

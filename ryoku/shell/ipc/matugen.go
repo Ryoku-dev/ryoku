@@ -1341,7 +1341,7 @@ const (
 func shellColours() string {
 	b, err := os.ReadFile(filepath.Join(ryokuConfigDir(), "shell.json"))
 	if err != nil {
-		return "ryoku"
+		return "wallpaper"
 	}
 	var s struct {
 		Theme struct {
@@ -1349,12 +1349,12 @@ func shellColours() string {
 		} `json:"theme"`
 	}
 	if json.Unmarshal(b, &s) != nil {
-		return "ryoku"
-	}
-	if s.Theme.Colours == "wallpaper" {
 		return "wallpaper"
 	}
-	return "ryoku"
+	if s.Theme.Colours == "ryoku" {
+		return "ryoku"
+	}
+	return "wallpaper"
 }
 
 // ryokuSignatureIsLight mirrors Lithic's light/dark decision when Ryoku colours

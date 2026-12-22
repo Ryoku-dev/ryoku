@@ -47,7 +47,7 @@ func mobileLook() mobile.Look {
 	mode := readJSONMap(filepath.Join(ryokuConfigDir(), "matugen.json"))["mode"]
 	colors := readPalette(fastfetchPalettePath())
 	accent := "#ce5e32"
-	if theme["colours"] == "wallpaper" {
+	if theme["colours"] != "ryoku" {
 		if readJSONMap(themeStatePath())["followWallpaper"] == false {
 			colors = nil
 		}

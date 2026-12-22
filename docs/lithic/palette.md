@@ -69,7 +69,7 @@ Settings writes the reader's choice through the shell daemon and ryogami
 
 | File | Key | Meaning |
 |---|---|---|
-| `$XDG_CONFIG_HOME/ryoku/shell.json` | `theme.colours` | `ryoku` (default) or `wallpaper` |
+| `$XDG_CONFIG_HOME/ryoku/shell.json` | `theme.colours` | `wallpaper` (what the desktop writes by default) or `ryoku` (also when the key is absent) |
 | `$XDG_CONFIG_HOME/ryoku/shell.json` | `theme.contrast` | `standard` (default) or `high` |
 | `$XDG_CONFIG_HOME/ryoku/shell.json` | `theme.tint` | `off` (default), `low` or `medium` |
 | `$XDG_CONFIG_HOME/ryoku/shell.json` | `themePalette` | a fixed, named scheme's Material roles, when one is set |

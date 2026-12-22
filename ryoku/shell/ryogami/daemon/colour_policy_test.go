@@ -97,6 +97,34 @@ func TestMigrateColourPolicyKeepsVisibleFamily(t *testing.T) {
 	}
 }
 
+// A new desktop follows its wallpaper. One that wore Ryoku's colours while they
+// were the default keeps them, even where nothing had written the choice down.
+func TestColourPolicyDefaultLeavesDressedDesktops(t *testing.T) {
+	d := setupColourMigrationTest(t, "", "")
+	d.migrateColourPolicy()
+	if got := readMigratedPolicy(t); got != "wallpaper" {
+		t.Fatalf("new desktop policy = %v, want wallpaper", got)
+	}
+
+	for _, done := range []bool{false, true} {
+		for _, stored := range []string{"", `{"launch":{"animation":"rise"}}`} {
+			d := setupColourMigrationTest(t, `{"theme":{"colours":"ryoku"}}`, stored)
+			if done {
+				if err := os.MkdirAll(filepath.Dir(colourPolicyMarker()), 0o755); err != nil {
+					t.Fatal(err)
+				}
+				if err := os.WriteFile(colourPolicyMarker(), []byte("1\n"), 0o644); err != nil {
+					t.Fatal(err)
+				}
+			}
+			d.migrateColourPolicy()
+			if got := readMigratedPolicy(t); got != "ryoku" {
+				t.Errorf("migrated=%v ryogami.json=%q: policy = %v, want ryoku kept", done, stored, got)
+			}
+		}
+	}
+}
+
 func TestMigrateColourPolicyEdgeCases(t *testing.T) {
 	for _, tc := range []struct {
 		name            string

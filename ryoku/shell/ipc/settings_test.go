@@ -546,7 +546,7 @@ func TestLoadCoercesRetiredTheme(t *testing.T) {
 func TestThemeLookChoices(t *testing.T) {
 	cases := []struct{ key, shipped, other string }{
 		{"design", "lithic", "material"},
-		{"colours", "ryoku", "wallpaper"},
+		{"colours", "wallpaper", "ryoku"},
 		{"contrast", "standard", "high"},
 		{"tint", "off", "medium"},
 	}

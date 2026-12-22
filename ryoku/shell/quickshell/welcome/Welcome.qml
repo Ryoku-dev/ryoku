@@ -20,7 +20,7 @@ Item {
     readonly property string subshell: String(barStyleSetting.value || "")
     property string subshellBusy: ""
     readonly property string design: Lithic.design
-    readonly property string colours: String(coloursSetting.value || "ryoku")
+    readonly property string colours: String(coloursSetting.value || "wallpaper")
     readonly property point pointer: pointerHover.hovered && root.width > 0 && root.height > 0
         ? Qt.point(root._clamp((pointerHover.point.position.x - root.width / 2) / (root.width / 2)),
                    root._clamp((pointerHover.point.position.y - root.height / 2) / (root.height / 2)))
@@ -112,9 +112,14 @@ Item {
         if (!id || id === root.colours)
             return;
         const previous = root.colours;
-        ShellSettings.patch("theme.colours", id);
+        root._setColours(id);
         root.notify(id === "wallpaper" ? I18n.tr("Colours follow your wallpaper") : I18n.tr("Ryoku's colours"),
-                    () => ShellSettings.patch("theme.colours", previous));
+                    () => root._setColours(previous));
+    }
+
+    // Ryogami owns the choice: writing only its mirror in shell.json lasts until the next wallpaper
+    function _setColours(id) {
+        Spawn.run(["ryogami", "settings", "set", "theme.policy", id]);
     }
 
     // one notice at a time: a new one swells in where the last one curls away
@@ -175,7 +180,7 @@ Item {
     RyokuUi.ShellSetting {
         id: coloursSetting
         path: "theme.colours"
-        fallback: "ryoku"
+        fallback: "wallpaper"
     }
 
     HoverHandler {

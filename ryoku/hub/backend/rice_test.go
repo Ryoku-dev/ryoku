@@ -235,6 +235,9 @@ func TestStartingRiceFitsAnyDesktop(t *testing.T) {
 	if got := r.Look["shell"]["barStyle"]; got != "orpheus" {
 		t.Errorf("starting bar = %v, want orpheus", got)
 	}
+	if theme, _ := r.Look["shell"]["theme"].(map[string]any); r.Color.Mode != "wallpaper" || theme["colours"] != "wallpaper" {
+		t.Errorf("starting colours = %q / %v, want the wallpaper's", r.Color.Mode, theme["colours"])
+	}
 	for _, other := range []string{"inir", "python", "nacre", "kairos", "obi", "iris"} {
 		if _, ok := r.Look["shell"][other]; ok {
 			t.Errorf("starting rice carries settings for %q", other)
