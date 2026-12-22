@@ -1,6 +1,14 @@
 # Changelog: ryoku/shell/
 
 ## Unreleased
+- **A new starting desktop.** New accounts begin with Orpheus on a night sky, a
+  clock, the weather and a calendar on the desktop, and a dock with the
+  terminal, browser, files, Settings and Store. It keeps its shape on any screen
+  size. An account that already has a desktop keeps its own; apply **Default**
+  in the rice picker to try it.
+- **The dock's first apps include a file manager.** It looked for an app name
+  that does not exist, so a new dock had only a terminal and a browser.
+- **The calendar widget's month no longer runs under its arrows.**
 - **The media keys, the bar and the headset follow one player.** A `media` IPC
   target runs play, pause, next and previous on the player the bar shows. A
   player that restarts while paused gets its place back, Ryotunes comes before a

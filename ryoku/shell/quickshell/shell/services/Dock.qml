@@ -216,10 +216,18 @@ Singleton {
     }
 
     // Fallback pins so an empty dock is not mistaken for a missing one.
+    // One app per job, the first installed one; browsers and file managers in
+    // the order `ryoku-app` falls back to them.
+    readonly property var starterApps: [
+        ["kitty"], ["firefox", "chromium", "zen", "zen-browser"],
+        ["org.gnome.Nautilus", "org.kde.dolphin", "ryofiles"], ["ryoku-hub"], ["ryostore"]
+    ]
     function starterPins() {
         const out = [];
-        for (const className of ["kitty", "chromium", "nautilus"])
-            if (DesktopEntries.heuristicLookup(className)) out.push(className);
+        for (const choices of root.starterApps) {
+            const found = choices.find(id => DesktopEntries.heuristicLookup(id));
+            if (found) out.push(found);
+        }
         return out;
     }
 

@@ -109,9 +109,16 @@ Item {
 
         Column {
             anchors.left: parent.left
+            anchors.right: nav.left
+            anchors.rightMargin: 4 * root.s
             anchors.verticalCenter: parent.verticalCenter
             spacing: 2 * root.s
             Text {
+                // a long month steps down in size instead of running under the arrows
+                width: parent.width
+                fontSizeMode: Text.HorizontalFit
+                minimumPixelSize: 12 * root.s
+                elide: Text.ElideRight
                 text: root.loc.standaloneMonthName(root.viewMonth, Locale.LongFormat) + " " + root.viewYear
                 color: root.ink
                 font.family: Theme.display
@@ -128,6 +135,7 @@ Item {
         }
 
         Row {
+            id: nav
             anchors.right: parent.right
             anchors.verticalCenter: parent.verticalCenter
             spacing: 5 * root.s

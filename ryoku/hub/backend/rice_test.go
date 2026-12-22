@@ -223,6 +223,48 @@ func writeRiceManifest(t *testing.T, dir string, r Rice) {
 	}
 }
 
+// The rice every new account starts on has to fit any screen and stand on its
+// own: free positions are pixels of the author's display, and a block for
+// another bar style is the author's leftovers.
+func TestStartingRiceFitsAnyDesktop(t *testing.T) {
+	dir := filepath.Join("..", "..", "assets", "rices", "default")
+	r, err := loadRiceFrom(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := r.Look["shell"]["barStyle"]; got != "orpheus" {
+		t.Errorf("starting bar = %v, want orpheus", got)
+	}
+	for _, other := range []string{"inir", "python", "nacre", "kairos", "obi", "iris"} {
+		if _, ok := r.Look["shell"][other]; ok {
+			t.Errorf("starting rice carries settings for %q", other)
+		}
+	}
+	shown := map[string]string{}
+	for key, on := range r.Look["widgets"] {
+		name, isFlag := strings.CutSuffix(key, "Enabled")
+		if !isFlag || on != true {
+			continue
+		}
+		anchor, _ := r.Look["widgets"][name+"Anchor"].(string)
+		if anchor == "" || anchor == "free" {
+			t.Errorf("%s has no screen-relative place (anchor %q)", name, anchor)
+		}
+		if other, taken := shown[anchor]; taken {
+			t.Errorf("%s and %s share %s", name, other, anchor)
+		}
+		shown[anchor] = name
+	}
+	if len(shown) == 0 {
+		t.Error("starting desktop shows no widgets")
+	}
+	for _, asset := range []string{r.Assets.Wallpaper, r.Assets.FastfetchStyle, "preview.png"} {
+		if !isFile(filepath.Join(dir, asset)) {
+			t.Errorf("missing asset %q", asset)
+		}
+	}
+}
+
 func TestSystemRicesListWithUserOverride(t *testing.T) {
 	config := t.TempDir()
 	system := t.TempDir()

@@ -16,8 +16,8 @@ Item {
     required property var host
 
     readonly property var subshells: [
-        { id: "kairos", name: I18n.tr("Kairos"), line: I18n.tr("A clock island that grows into music, quick settings and apps.") },
-        { id: "orpheus", name: I18n.tr("Orpheus"), line: I18n.tr("A liquid edge that moves with your music.") }
+        { id: "orpheus", name: I18n.tr("Orpheus"), line: I18n.tr("A liquid edge that moves with your music.") },
+        { id: "kairos", name: I18n.tr("Kairos"), line: I18n.tr("A clock island that grows into music, quick settings and apps.") }
     ]
     readonly property var planes: Lithic.planes()
     // the plate goes where the daemon is taking the desktop, then stays where it landed
