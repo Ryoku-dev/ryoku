@@ -26,6 +26,19 @@ export XDG_CONFIG_HOME="$HOME/alternate-config"
 mkdir -p "$XDG_CONFIG_HOME/qylock"
 face_preference="$XDG_CONFIG_HOME/qylock/facelock"
 printf 'on\n' >"$face_preference"
+# A laptop with Howdy, a normal webcam and an infrared camera.
+export RYOKU_FACE_ROOT="$tmp/face"
+mkdir -p "$RYOKU_FACE_ROOT"/{usr/lib/security,etc/howdy,dev}
+touch "$RYOKU_FACE_ROOT"/usr/lib/security/pam_howdy.so "$RYOKU_FACE_ROOT"/dev/video{0,2}
+printf 'device_path = /dev/video2\n' >"$RYOKU_FACE_ROOT/etc/howdy/config.ini"
+cat >"$tmp/fakebin/v4l2-ctl" <<'EOF'
+#!/usr/bin/env bash
+case $2 in
+*/video0) printf "\t[0]: 'MJPG' (Motion-JPEG, compressed)\n\t[1]: 'GREY' (8-bit Greyscale)\n" ;;
+*/video2) printf "\t[0]: 'GREY' (8-bit Greyscale)\n" ;;
+esac
+EOF
+chmod +x "$tmp/fakebin/v4l2-ctl"
 printf 'legacy\n' >"$live_lock/version"
 printf 'legacy theme\n' >"$live_theme/clockwork/orbital/Main.qml"
 printf 'before stage\n' >"$live_theme/custom/Main.qml"
@@ -236,10 +249,25 @@ pam_dir="$live_lock/assets/pam"
   printf 'FaceLock PAM service still duplicates the source password stack\n' >&2
   exit 1
 }
-face_rule='auth        sufficient  pam_facelock.so'
-[[ $(grep -Fxc "$face_rule" "$pam_dir/ryoku-lock-pw-facelock") == 1 ]]
-[[ $(grep -m1 '^auth' "$pam_dir/ryoku-lock-pw-facelock") == "$face_rule" ]]
-cmp "$pam_dir/ryoku-lock-pw" <(grep -Fvx "$face_rule" "$pam_dir/ryoku-lock-pw-facelock")
+face_rules='-auth       sufficient  pam_howdy.so
+-auth       sufficient  pam_facelock.so'
+[[ $(grep -E '^-?auth' "$pam_dir/ryoku-lock-pw-facelock" | head -n2) == "$face_rules" ]]
+cmp "$pam_dir/ryoku-lock-pw" <(grep -Fvx -e "$face_rules" "$pam_dir/ryoku-lock-pw-facelock")
+
+# Only an infrared camera counts, and with Howdy only the one it reads.
+printf 'device_path = /dev/video0\n' >"$RYOKU_FACE_ROOT/etc/howdy/config.ini"
+probe_face_preference off
+printf 'device_path = none\n' >"$RYOKU_FACE_ROOT/etc/howdy/config.ini"
+probe_face_preference off
+mv "$RYOKU_FACE_ROOT"/usr/lib/security/pam_{howdy,facelock}.so
+probe_face_preference on
+rm "$RYOKU_FACE_ROOT/dev/video2"
+probe_face_preference off
+touch "$RYOKU_FACE_ROOT/dev/video2"
+rm "$RYOKU_FACE_ROOT/usr/lib/security/pam_facelock.so"
+probe_face_preference off
+touch "$RYOKU_FACE_ROOT/usr/lib/security/pam_facelock.so"
+probe_face_preference on
 printf 'invalid\n' >"$face_preference"
 probe_face_preference off
 printf 'on\nextra\n' >"$face_preference"

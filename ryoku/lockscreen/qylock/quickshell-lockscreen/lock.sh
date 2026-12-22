@@ -123,7 +123,11 @@ face_preference="${XDG_CONFIG_HOME:-$HOME/.config}/qylock/facelock"
 export RYOKU_QYLOCK_FACELOCK=off
 if [[ -f $face_preference && ! -L $face_preference ]] &&
    cmp -s -- "$face_preference" <(printf 'on\n'); then
-    export RYOKU_QYLOCK_FACELOCK=on
+    if "$DIR/face-ready.sh"; then
+        export RYOKU_QYLOCK_FACELOCK=on
+    else
+        echo "qylock: face unlock needs Howdy or FaceLock with an infrared camera; using the password" >&2
+    fi
 fi
 
 # The lock is spawned by the shell daemon, a systemd user service whose env is

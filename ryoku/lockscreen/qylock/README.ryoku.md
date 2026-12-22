@@ -90,12 +90,13 @@ authentication success. The common input layer is exercised with the shipped
 skin and its generic control rules; it is not a compatibility promise for every
 third-party qylock theme.
 
-## Optional FaceLock for the in-session lock
+## Optional face unlock for the in-session lock
 
-FaceLock is off by default. On systems where the administrator has installed
-and configured a working FaceLock PAM module (`pam_facelock.so`), opt in by
-writing `on` followed by a newline to `$XDG_CONFIG_HOME/qylock/facelock`, or
-`~/.config/qylock/facelock` when `XDG_CONFIG_HOME` is unset:
+Face unlock is off by default. On systems where the administrator has installed
+and configured Howdy (`pam_howdy.so`) or FaceLock (`pam_facelock.so`), turn it on
+in Ryoku Settings > Lock screen > Unlocking, or write `on` followed by a newline
+to `$XDG_CONFIG_HOME/qylock/facelock`, or `~/.config/qylock/facelock` when
+`XDG_CONFIG_HOME` is unset:
 
 ```sh
 config_dir="${XDG_CONFIG_HOME:-$HOME/.config}/qylock"
@@ -104,15 +105,23 @@ printf 'on\n' >"$config_dir/facelock"
 ```
 
 The next lock uses a PAM service generated from the stock password service,
-with one FaceLock rule before the unchanged password stack. Missing or
-unsuccessful FaceLock falls through to password; FaceLock can delay the
-password prompt until its attempt returns.
+with the face rules before the unchanged password stack. A missing or
+unsuccessful face module falls through to password; a scan can delay the
+password prompt until it returns.
 Remove the preference file to return to password-only behavior. An unreadable,
-symlinked, absent, or malformed preference does not enable FaceLock.
+symlinked, absent, or malformed preference does not enable face unlock.
+
+It needs an infrared camera, because a photo can fool a normal webcam. Without
+one, `face-ready.sh` keeps the lock on the stock password service and Settings
+hides the switch. With Howdy, the camera in its `device_path` must be the
+infrared one. The check reads camera formats with `v4l2-ctl` (v4l-utils).
+
+The lock runs PAM as the user, so Howdy's face models must be readable by that
+user: `/etc/howdy/models` and the user's `.dat` file inside it.
 
 The preference is outside the generated lockscreen tree, so staging, activation
 and regeneration do not require editing the bundled PAM assets. This does not
-install FaceLock, enroll a user, change system PAM (including SDDM, sudo or SSH),
+install a face module, enroll a user, change system PAM (including SDDM, sudo or SSH),
 or alter the existing Wayland lock-proof and foreground-session requirements.
 Authentication retry is a separate option described above.
 

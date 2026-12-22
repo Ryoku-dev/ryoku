@@ -652,6 +652,9 @@ Item {
                     title: I18n.tr("Sign-in & security")
                     detail: {
                         var ways = [I18n.tr("your password")];
+                        if (Changes.value({ store: "lockprompt", key: "faceReady" }) === true
+                                && Changes.value({ store: "lockprompt", key: "face" }) === true)
+                            ways.push(I18n.tr("your face"));
                         if (root.fingerprintOn)
                             ways.push(I18n.tr("a fingerprint"));
                         if (root.keyOn)
