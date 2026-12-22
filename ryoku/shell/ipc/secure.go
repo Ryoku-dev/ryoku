@@ -88,8 +88,8 @@ func (d *daemon) startSecure() {
 		held[name].Stop()
 		secureSurface(name, p.On)
 		if p.On {
-			// a shell that is restarted never says off
-			held[name].Reset(10 * time.Minute)
+			// a shell that is restarted never says off, and a question can stand for long
+			held[name].Reset(map[string]time.Duration{"field": 10 * time.Minute, "question": time.Hour}[name])
 		}
 		return map[string]any{"ok": true}, nil
 	})
