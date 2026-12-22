@@ -387,6 +387,8 @@ Item {
     readonly property var widgetGroups: Config.widgetProvider
         ? root.groupRows(Config.widgetCatalogue) : []
 
+    readonly property var soleWidgetGroup: root.widgetGroups.length === 1 ? root.widgetGroups[0] : null
+
     function widgetGroupByKey(key) {
         return root.widgetGroups.find(group => group.key === key) ?? null;
     }
@@ -929,7 +931,7 @@ Item {
                     : root.section === "widgets"
                     ? (root.lockTab
                         ? Translation.tr("Drag a widget onto the lock screen to place it, or click to add one. Drag one back here to remove it.")
-                        : Translation.tr("Drag a widget onto the desktop to place it, or click to add one. Drag one back here to remove it."))
+                        : Translation.tr("Click a widget to put it on the desktop or take it off, or drag it where you want it."))
                     : root.section === "lock"
                         ? Translation.tr("What the lock screen shows besides your widgets.")
                     : root.section === "style"
@@ -1131,8 +1133,27 @@ Item {
 
     // ── Pages ────────────────────────────────────────────────────────────────
 
+    Component {
+        id: widgetGroupDelegate
+
+        EditPanelRow {
+            required property var modelData
+            required property int index
+            readonly property int added: root.widgetGroupAdded(modelData)
+            width: ListView.view?.width ?? 0
+            first: index === 0
+            last: index === root.widgetGroups.length - 1
+            symbol: modelData.icon
+            title: modelData.title
+            valueText: added > 0 ? `${added}/${modelData.items.length}` : `${modelData.items.length}`
+            trailingKind: "chevron"
+            onActivated: root.openPage("category:" + modelData.key)
+        }
+    }
+
     // The widget catalogue's root: one row per category, opening a page of its
-    // own. The count says how many of it are already placed.
+    // own, or the widgets themselves while there is only one. The count says how
+    // many of it are already placed.
     Component {
         id: widgetCategoriesPage
 
@@ -1144,31 +1165,23 @@ Item {
             staggerStep: root.staggerStep
             clip: true
             spacing: 3
-            model: root.widgetGroups
+            model: ScriptModel {
+                objectProp: root.soleWidgetGroup ? "widgetId" : "key"
+                values: root.soleWidgetGroup ? root.soleWidgetGroup.items : root.widgetGroups
+            }
 
             // A header that grows or shrinks as widgets come and go would push
             // the list a row out of place; one read from the top stays there.
+            // Widget rows are switches: they never move from under the pointer.
             header: EditPlacedWidgets {
                 width: categoryList.width
                 height: root.lockTab ? 0 : implicitHeight
                 visible: !root.lockTab && implicitHeight > 0
-                onHeightChanged: if (categoryList.contentY - categoryList.originY < 80)
+                onHeightChanged: if (!root.soleWidgetGroup && categoryList.contentY - categoryList.originY < 80)
                     Qt.callLater(() => categoryList?.positionViewAtBeginning())
             }
 
-            delegate: EditPanelRow {
-                required property var modelData
-                required property int index
-                readonly property int added: root.widgetGroupAdded(modelData)
-                width: categoryList.width
-                first: index === 0
-                last: index === root.widgetGroups.length - 1
-                symbol: modelData.icon
-                title: modelData.title
-                valueText: added > 0 ? `${added}/${modelData.items.length}` : `${modelData.items.length}`
-                trailingKind: "chevron"
-                onActivated: root.openPage("category:" + modelData.key)
-            }
+            delegate: root.soleWidgetGroup ? widgetRowDelegate : widgetGroupDelegate
 
             // The tablet's app catalogue, ported: a row at the end of the
             // widget list opens the same check/add app page, writing desktop
@@ -1428,8 +1441,52 @@ Item {
         }
     }
 
-    // A category's widgets, or a query's answer: a click adds or removes,
-    // a drag places the widget where the pointer is let go.
+    // One widget of the catalogue: a click puts it on or takes it off, a drag
+    // places it where the pointer is let go.
+    Component {
+        id: widgetRowDelegate
+
+        EditPanelRow {
+            id: widgetRow
+            required property var modelData
+            required property int index
+            readonly property int placed: root.widgetCount(modelData.widgetId)
+
+            width: ListView.view?.width ?? 0
+            first: index === 0
+            last: index === (ListView.view?.count ?? 0) - 1
+            symbol: modelData.icon ?? "widgets"
+            picture: Config.widgetProvider ? widgetPicture : null
+            Component {
+                id: widgetPicture
+                Loader {
+                    sourceComponent: Config.widgetProvider?.pictureComponent ?? null
+                    onLoaded: item.widgetId = widgetRow.modelData.widgetId
+                }
+            }
+            title: modelData.name ?? modelData.widgetId
+            subtitle: modelData.description ?? ""
+            // A desktop holds one of each, so the row is that widget's switch.
+            trailingKind: "switch"
+            switchChecked: widgetRow.placed > 0
+            draggable: true
+            dragOwner: ListView.view
+
+            onActivated: widgetRow.placed > 0
+                ? Config.removeLastWidgetInstance(modelData.widgetId)
+                : root.addInstanceRequested(modelData.widgetId)
+            onDragBegan: root.dragMetadata = modelData
+            onDragMovedTo: (x, y) => root.moveGhost(x, y)
+            onDragFinished: (x, y) => {
+                root.dragMetadata = null;
+                const p = root.toGhost(x, y);
+                root.addRequested(modelData.widgetId, p.x, p.y);
+            }
+            onDragCancelled: root.dragMetadata = null
+        }
+    }
+
+    // A category's widgets, or a query's answer.
     Component {
         id: widgetListPage
 
@@ -1444,49 +1501,13 @@ Item {
                 staggerStep: root.staggerStep
                 clip: true
                 spacing: 3
-                model: root.widgetItems
-
-                delegate: EditPanelRow {
-                    id: widgetRow
-                    required property var modelData
-                    required property int index
-                    readonly property int placed: root.widgetCount(modelData.widgetId)
-
-                    width: widgetList.width
-                    first: index === 0
-                    last: index === root.widgetItems.length - 1
-                    symbol: modelData.icon ?? "widgets"
-                    title: modelData.name ?? modelData.widgetId
-                    subtitle: modelData.description ?? ""
-                    // The row always offers ANOTHER one, and says how many are
-                    // out there. A checkmark would be claiming the row is a
-                    // switch, and it is not one any more.
-                    //
-                    // Once one is placed the count becomes a stepper: the plus
-                    // it already had, and the minus it never did. Taking a
-                    // widget back off meant hunting the copy down on the
-                    // desktop and using its own menu - fine for one, absurd for
-                    // the five a stray click leaves behind, and impossible for
-                    // a copy that landed under another window's worth of
-                    // widgets. The minus takes the last one placed.
-                    valueText: widgetRow.placed > 0 ? `×${widgetRow.placed}` : ""
-                    trailingKind: widgetRow.placed > 0 ? "stepper" : "add"
-                    stepDownEnabled: widgetRow.placed > 0
-                    onStepDown: Config.removeLastWidgetInstance(modelData.widgetId)
-                    onStepUp: root.addInstanceRequested(modelData.widgetId)
-                    draggable: true
-                    dragOwner: widgetList
-
-                    onActivated: root.addInstanceRequested(modelData.widgetId)
-                    onDragBegan: root.dragMetadata = modelData
-                    onDragMovedTo: (x, y) => root.moveGhost(x, y)
-                    onDragFinished: (x, y) => {
-                        root.dragMetadata = null;
-                        const p = root.toGhost(x, y);
-                        root.addRequested(modelData.widgetId, p.x, p.y);
-                    }
-                    onDragCancelled: root.dragMetadata = null
+                // Rebuilt on every placement change; the ids keep each row's picture.
+                model: ScriptModel {
+                    objectProp: "widgetId"
+                    values: root.widgetItems
                 }
+
+                delegate: widgetRowDelegate
 
                 // A query's answer also names the store sets that hold a
                 // match, under the installed widgets that do. A footer gets no

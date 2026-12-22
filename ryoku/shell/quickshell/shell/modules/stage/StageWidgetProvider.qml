@@ -6,6 +6,7 @@ import Quickshell.Io
 import stage
 import stage.modules.common as StageIsland
 import "Singletons" as StageCfg
+import "placement.js" as Placement
 import shell.modules.desktop.Singletons as WidgetStore
 import "../visualizer/Singletons" as VizCfg
 import Ryoku.Ui.Singletons
@@ -333,6 +334,11 @@ Scope {
     }
 
     // The chrome builds these over and under the card it frames.
+    readonly property Component pictureComponent: Component {
+        StageWidgetPreview {
+            provider: root
+        }
+    }
     readonly property Component stripComponent: Component {
         StageStrip {
             provider: root
@@ -595,7 +601,42 @@ Scope {
         });
         if (widgetId !== "visualizer")
             root.select(widgetId);
+        if (x === undefined && before === null && widgetId !== "visualizer") {
+            settling.widgetId = widgetId;
+            settling.restart();
+        }
         return widgetId;
+    }
+
+    // A widget added by a click has no drop point, and its size is only known
+    // once it has drawn. When it holds still, move it off whatever it covers.
+    Timer {
+        id: settling
+        property string widgetId: ""
+        property string last: ""
+        property int tries: 0
+        interval: 150
+        repeat: true
+        onRunningChanged: { settling.last = ""; settling.tries = 0; }
+        onTriggered: {
+            const slot = root.slotFor(settling.widgetId);
+            if (++settling.tries > 20 || (slot && slot.holding === true)) {
+                settling.stop();
+                return;
+            }
+            const box = slot ? slot.stageBox ?? null : null;
+            const seen = JSON.stringify(box);
+            if (!box || box.width <= 1 || seen !== settling.last) {
+                settling.last = seen;
+                return;
+            }
+            settling.stop();
+            const others = root.placedIds.filter(id => id !== settling.widgetId)
+                .map(id => root.rects[id]).filter(rect => rect);
+            const spot = Placement.freeSpot(box, others, root.screenSize, 48, 24);
+            if (spot)
+                root._applyAdd(settling.widgetId, spot.x, spot.y);
+        }
     }
 
     function _applyAdd(widgetId, x, y) {
@@ -805,6 +846,35 @@ Scope {
         GlobalStates.editHistoryPush({
             "undo": () => root.restore(instanceId, before),
             "redo": () => root.restore(instanceId, after)
+        });
+    }
+
+    // Settings written on this event, gathered so one choice that sets several
+    // keys is one undo step.
+    property var _edits: null
+    Connections {
+        target: WidgetStore.Config
+        function onEdited(monitor, before, after) {
+            if (StageIsland.Config.widgetProvider !== root || GlobalStates._editHistoryReplaying)
+                return;
+            if (root._edits === null) {
+                root._edits = { monitor: monitor, before: {}, after: {} };
+                Qt.callLater(root._recordEdits);
+            }
+            root._edits.before = Object.assign({}, before, root._edits.before);
+            Object.assign(root._edits.after, after);
+        }
+    }
+    function _recordEdits() {
+        const edits = root._edits;
+        root._edits = null;
+        if (Object.keys(edits.before).every(key =>
+                JSON.stringify(edits.before[key]) === JSON.stringify(edits.after[key])))
+            return;
+        const store = WidgetStore.Config;
+        GlobalStates.editHistoryPush({
+            "undo": () => store.apply(edits.monitor, edits.before),
+            "redo": () => store.apply(edits.monitor, edits.after)
         });
     }
 

@@ -40,11 +40,6 @@ Item {
         return desktop && desktop[key] !== undefined ? desktop[key] : fallback;
     }
 
-    function applyPluginPlacement(id, placement, key, value) {
-        if (page.provider)
-            page.provider.applyPluginPlacement(id, placement, key, value);
-    }
-
     function setQuick(key, value) {
         if (page.target === "" || !page.provider)
             return;
@@ -55,25 +50,20 @@ Item {
             const before = page.pluginValue(key, key === "scale" ? 0.85 : false);
             if (before === value)
                 return;
+            // Captured, since the page is gone by the time an undo runs.
             const id = page.target;
+            const provider = page.provider;
             const snap = JSON.parse(JSON.stringify(placement));
-            page.applyPluginPlacement(id, snap, key, value);
+            provider.applyPluginPlacement(id, snap, key, value);
             GlobalStates.editHistoryPush({
-                undo: () => page.applyPluginPlacement(id, snap, key, before),
-                redo: () => page.applyPluginPlacement(id, snap, key, value)
+                undo: () => provider.applyPluginPlacement(id, snap, key, before),
+                redo: () => provider.applyPluginPlacement(id, snap, key, value)
             });
             return;
         }
-        const monitor = StageCfg.StageSession.monitor;
         const configKey = page.target + key.charAt(0).toUpperCase() + key.slice(1);
-        const before = WidgetStore.Config.get(configKey, monitor);
-        if (before === value)
-            return;
-        WidgetStore.Config.setFor(monitor, configKey, value);
-        GlobalStates.editHistoryPush({
-            undo: () => WidgetStore.Config.setFor(monitor, configKey, before),
-            redo: () => WidgetStore.Config.setFor(monitor, configKey, value)
-        });
+        WidgetStore.Config.selectMonitor(StageCfg.StageSession.monitor, true);
+        WidgetStore.Config.set(configKey, value);
     }
 
     function setDepth(front) {
