@@ -7,7 +7,8 @@
 # and AT-SPI bus, and drives zenity dialogs through `ryoku agent`: state,
 # screenshot, click, type, keys, AT-SPI snapshot, window focus, fullscreen,
 # floating, the quiet move, MCP, the libei server and the Super+Ctrl+Escape
-# stop bind, and checks that a terminal, a custom bind, Super+Alt+E and an
+# stop bind, the look tool and Esc twice, and checks that a terminal, a custom
+# bind, Super+Alt+E and an
 # autostart entry the compositor spawns can find the libei server. Never
 # touches the live session or its user manager.
 # HOST=headless (default) runs Umbriel's headless backend; HOST=weston nests
@@ -239,6 +240,17 @@ mcp="$(printf '%s\n' '{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"p
 	'{"jsonrpc":"2.0","id":3,"method":"tools/call","params":{"name":"screenshot","arguments":{}}}' |
 	in_box "timeout 20 ryoku agent mcp" 2>&1)"
 grep -q '"id":3' <<<"$mcp" && grep -q '"type":"image"' <<<"$mcp" && ok "mcp screenshot returns an image" || bad mcp "$(tail -c 400 <<<"$mcp")"
+
+if python3 -Ic 'import gi; gi.require_version("Gtk", "4.0")' 2>/dev/null; then
+	mkdir -p "$S/noinput/by-path" && mkfifo "$S/noinput/by-path/box-event-kbd"
+	look="$(in_box "timeout 40 python3 -I '$repo/tests/umbriel/mcp-look.py' '$S/noinput/by-path/box-event-kbd'" 2>&1)" &&
+		printf '%s\n' "$look" | grep '^ok' || bad "look, click by ref, Esc twice" "$(tail -c 500 <<<"$look")"
+	# nobody holds the fifo now, and the next command would wait to open it
+	rm "$S/noinput/by-path/box-event-kbd"
+	agent resume >/dev/null
+else
+	echo "skip look and Esc twice: no GTK 4 for Python"
+fi
 
 closed="$(jrun "--confirm window.close $b")"
 for _ in $(seq 30); do [[ -z $(win probe-b) ]] && break; sleep 0.1; done
