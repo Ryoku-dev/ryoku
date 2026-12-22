@@ -1,6 +1,9 @@
 # Ryoku CLI Changelog
 
 ## Unreleased
+- **Removing an app in Ryoku apps also stops its background service.** Links to its
+  user units stayed behind in `~/.config/systemd/user`. Doctor's shipped-apps check
+  now also leaves out an app you removed or turned off there.
 - **A removal clears a note whose browser is gone.** With Firefox or Zen
   uninstalled and the record still noting the entry, `ryoku browser remove`
   returned before the revert, so the password prompt came back with nothing
