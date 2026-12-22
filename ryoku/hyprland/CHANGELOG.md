@@ -1,6 +1,9 @@
 # Changelog: ryoku/hyprland/
 
 ## Unreleased
+- **Turning HDR off no longer leaves the monitor in HDR (#1202).** Hyprland
+  only clears the monitor's HDR signal while the output still allows HDR, so
+  `ryoku-monitor` now changes the colours first and turns HDR support off after.
 - **Oni Helper's overlay no longer slides in over its own motion.** The
   `ryoku-oni-helper` layer and its pointer probe now carry `no_anim`, like the
   launcher, the frame overlay and the wallpaper picker. On Hyprland the pill

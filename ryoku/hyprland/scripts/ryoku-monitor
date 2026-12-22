@@ -706,11 +706,24 @@ cmd_list() {
 # apply an explicit layout (JSON array of monitor specs on stdin) live, one
 # hl.monitor per entry. A live rule keeps an output's earlier disabled state
 # unless it says otherwise, so an enabled entry carries disabled = false.
+#
+# Hyprland clears an output's HDR metadata only while the rule still allows HDR
+# (#1202), so an output leaving HDR gets its new colours with support on first,
+# then the rule that turns support off.
 apply_specs() {
-  local args
+  local args output hdr_live off=', supports_hdr = -1' leaving=()
+  hdr_live="$(monitors_json 2>/dev/null | jq -r \
+    '.[] | select(.colorManagementPreset == "hdr" or .colorManagementPreset == "hdredid") | .name' 2>/dev/null)" || hdr_live=""
   while IFS= read -r args; do
     [[ -n $args ]] || continue
-    apply_monitor "$args"
+    output="${args#*output = \"}"
+    output="${output%%\"*}"
+    if [[ $args == *"$off" ]] && grep -qxF -- "$output" <<<"$hdr_live"; then
+      apply_monitor "${args%"$off"}, supports_hdr = 0"
+      leaving+=("$args")
+    else
+      apply_monitor "$args"
+    fi
   done < <(jq -r "$jq_hdr_lib"'
     # @json renders a string as a quoted, escaped literal (valid Lua too), so a
     # crafted .output/.mirror in the incoming layout JSON cannot break out of
@@ -723,6 +736,9 @@ apply_specs() {
       + (if (.mirror // "") != "" and (.mirror // "") != "none" then ", mirror = \(.mirror|@json)" else "" end)
       + ((.cm // "srgb") as $cm | ", cm = \($cm|@json), bitdepth = \(if $cm == "srgb" then 8 else 10 end), sdrbrightness = \(if $cm == "hdr" then (.sdrbrightness // 1) else 1 end), supports_hdr = \(hdr_support($cm))")
     end')
+  (( ${#leaving[@]} )) || return 0
+  sleep "${RYOKU_MONITOR_HDR_SETTLE:-1}"
+  for args in "${leaving[@]}"; do apply_monitor "$args"; done
 }
 
 # Snap every explicit scale in a layout (JSON array on stdin) to a value
