@@ -7,6 +7,10 @@
   same machine shows 32 GB. Without that list it estimates from the kernel's
   memory and rounds up to a whole GB. Used memory is shown in the same unit.
 - **The styles skill keeps dragged rows, drop gaps and volume pills under the pointer.** Direct manipulation stays with the grab in docked and full-page views, including the grab offset, the landing gap, edge scrolling, and a volume pill that follows the cursor without changing the shown percentage on hover.
+- **Older installs hear about Ryoni once.** New Arch and CachyOS installs carry
+  Ryoni; an install from before that gets one notification at login with the
+  size and a button to the Ryoku apps page. Nothing is installed, and it stays
+  silent if you unticked, removed or turned off Ryoni.
 - **Custom shortcuts have timing and repeat controls.** Settings offers the
   modes the compositor can run and warns when a chord conflicts. With the
   shipped Hyprland keyboard rules or a niri build that supports release

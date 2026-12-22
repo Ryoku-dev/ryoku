@@ -87,6 +87,10 @@ func main() {
 	case "profile":
 		os.Exit(profile.UserMain(os.Args[2:], os.Stdin, os.Stdout, os.Stderr))
 	case "apps":
+		if len(os.Args) == 3 && os.Args[2] == "offer-ryoni" {
+			err = doctor.OfferRyoni()
+			break
+		}
 		os.Exit(ryokuapps.Main(os.Args[2:], os.Stdout, os.Stderr))
 	case "browser":
 		err = browserext.OnSystemBrowser(os.Args[2:], os.Stdout, false)

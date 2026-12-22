@@ -237,6 +237,13 @@ the new binary and launcher before it retires recognized legacy files.
 
 Release lookups use the same one-hour cache as `ryoku update`.
 
+`ryoku apps offer-ryoni` runs at every login, from `ryoku-session-intro`. An
+account on a pacman system that never had Ryoni gets one notification about it,
+with a button that opens the Ryoku apps page. It installs nothing. The account's
+`~/.local/state/ryoku/provisioned` ledger keeps it to one time: the installer
+writes `ryoni` there when it was unticked, and this command writes it once the
+notification is up or Ryoni is found installed.
+
 ### `ryoku browser status|install|remove <firefox|zen>`
 
 Reports or writes the `ExtensionSettings` policy of a Firefox or Zen that the
