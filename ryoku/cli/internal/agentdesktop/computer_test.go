@@ -183,7 +183,7 @@ func TestParseCombo(t *testing.T) {
 			t.Errorf("parseCombo(%q) = %v %q, want %v", combo, mods, key, want)
 		}
 	}
-	for _, refused := range []string{"super+l", "ctrl+alt+delete", "ctrl+alt+f2", "ctrl+", "shift"} {
+	for _, refused := range []string{"super+l", "ctrl+alt+delete", "ctrl+alt+f2", "ctrl+", "shift", "0xff0d", "U000d", "KP_Space", "ctrl+0xff0d"} {
 		if _, _, err := parseCombo(refused); err == nil {
 			t.Errorf("parseCombo(%q) should be refused", refused)
 		}

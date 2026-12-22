@@ -386,6 +386,7 @@ func (c capture) logical(x, y int) (int, int) {
 }
 
 type pointerSession struct {
+	ctx    context.Context
 	client *wlClient
 	shot   capture
 	layout [4]int // the bounding box of every output
@@ -411,7 +412,7 @@ func openPointerSession(ctx context.Context, client *wm.Client) (*pointerSession
 	if err != nil {
 		return nil, err
 	}
-	session := &pointerSession{shot: shot, layout: layoutBox(state.Outputs)}
+	session := &pointerSession{ctx: ctx, shot: shot, layout: layoutBox(state.Outputs)}
 	if session.layout[2] <= session.layout[0] {
 		return nil, errors.New("the desktop has no output to point at")
 	}
@@ -482,12 +483,20 @@ func (p *pointerSession) glide(x, y int) error {
 		}
 		if i < len(path)-1 {
 			time.Sleep(glideTime / glideSteps)
-			if err := inputHeld(); err != nil {
+			if err := p.held(); err != nil {
 				return err
 			}
 		}
 	}
 	return nil
+}
+
+// held is why the pointer must not go on: the owner, or a call taken back.
+func (p *pointerSession) held() error {
+	if p.ctx != nil && p.ctx.Err() != nil {
+		return p.ctx.Err()
+	}
+	return inputHeld()
 }
 
 // show puts the shell's agent cursor on an image point.
@@ -565,6 +574,9 @@ func (p *pointerSession) click(x, y int, button string, count int, modifiers []s
 	}
 	defer release()
 	for range count {
+		if err := p.held(); err != nil {
+			return err
+		}
 		if err := p.client.button(code, true); err != nil {
 			return err
 		}
@@ -593,6 +605,9 @@ func (p *pointerSession) drag(path [][2]int) error {
 	if err := p.settle(pressWait); err != nil {
 		return err
 	}
+	if err := p.held(); err != nil {
+		return err
+	}
 	if err := p.client.button(btnLeft, true); err != nil {
 		return err
 	}
@@ -605,7 +620,7 @@ func (p *pointerSession) drag(path [][2]int) error {
 			err := p.move(x, y)
 			if err == nil {
 				time.Sleep(12 * time.Millisecond)
-				err = inputHeld()
+				err = p.held()
 			}
 			if err != nil {
 				_ = p.client.button(btnLeft, false)
@@ -775,7 +790,8 @@ func locateOnScreen(ctx context.Context, argv []string) (string, error) {
 	if err != nil {
 		return "", errors.New("finding things by picture needs Ryoku Ember or a TypeSafe key: the owner can set either up in Ryoku Settings")
 	}
-	shot, err := screenshot(ctx, wm.Open(), "", defaultMaxEdge)
+	// in the pixels look uses: the next click is aimed from the reading before this
+	shot, err := screenshot(ctx, wm.Open(), "", lookEdge)
 	if err != nil {
 		return "", err
 	}

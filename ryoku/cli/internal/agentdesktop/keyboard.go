@@ -68,6 +68,8 @@ func parseCombo(combo string) ([]string, string, error) {
 		if len(mods) > 0 {
 			key = strings.ToLower(raw)
 		}
+	default: // wtype also takes 0xff0d and U000d, which are Enter to an app and to no check
+		return nil, "", fmt.Errorf("%q is not a key; use one such as enter, tab, escape, pagedown, f5 or a single character", raw)
 	}
 	if slices.Contains(mods, "ctrl") && slices.Contains(mods, "alt") &&
 		(key == "Delete" || key == "BackSpace" || strings.HasPrefix(key, "F")) {

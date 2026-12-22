@@ -176,6 +176,9 @@ func runTool(confirmed bool) func(context.Context, map[string]any) ([]map[string
 	return func(ctx context.Context, args map[string]any) ([]map[string]any, error) {
 		operation := str(args, "operation")
 		// these are tools of their own, where a client can ask before a click
+		if strings.HasPrefix(operation, "-") { // --confirm is this side's to add
+			return nil, fmt.Errorf("unknown agent operation %q", operation)
+		}
 		if IsComputerUse(operation) {
 			return nil, errors.New("use the click, key, type and ui_act tools for that, not run")
 		}

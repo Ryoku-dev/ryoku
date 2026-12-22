@@ -115,6 +115,10 @@ func TestRunRefusesInput(t *testing.T) {
 				t.Errorf("%s %s: %v", tool.Name, op, err)
 			}
 		}
+		// the flag that says the owner agreed is not an operation
+		if _, err := tool.run(context.Background(), map[string]any{"operation": "--confirm"}); err == nil || !strings.Contains(err.Error(), "unknown agent operation") {
+			t.Errorf("%s --confirm: %v", tool.Name, err)
+		}
 	}
 }
 
@@ -169,5 +173,20 @@ func TestScriptsAreNotOpened(t *testing.T) {
 	}
 	if err := openable(path); err == nil {
 		t.Error("a script counts as a document")
+	}
+}
+
+// Taking over from Ryoni's panel only takes the call back, and a stroke of
+// forty points went on for four more seconds.
+func TestAPointerStopsWithItsCall(t *testing.T) {
+	allowedBox(t)
+	ctx, cancel := context.WithCancel(context.Background())
+	p := &pointerSession{ctx: ctx}
+	if err := p.held(); err != nil {
+		t.Fatal(err)
+	}
+	cancel()
+	if p.held() == nil {
+		t.Error("the pointer goes on after its call was taken back")
 	}
 }
