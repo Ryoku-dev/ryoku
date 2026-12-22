@@ -268,11 +268,11 @@ func cardboxRenderStored(id string) (err error) {
 		raw, _ := json.Marshal(note)
 		_ = atomicWrite(filepath.Join(o.dir, "render.json"), raw, 0600)
 	}()
-	t, err := cardboxFind()
-	if err != nil {
+	if o, err = cardboxOpen(id); err != nil {
 		return err
 	}
-	if o, err = cardboxOpen(id); err != nil {
+	t, err := cardboxFind()
+	if err != nil {
 		return err
 	}
 	job, cleanup, err := cardboxStage(o, "render", t, cardboxRenderSeconds)
@@ -282,7 +282,7 @@ func cardboxRenderStored(id string) (err error) {
 	defer cleanup()
 	ctx, stop := signal.NotifyContext(context.Background(), syscall.SIGINT, syscall.SIGTERM)
 	defer stop()
-	ctx, cancel := context.WithTimeout(ctx, (cardboxRenderSeconds+15)*time.Second)
+	ctx, cancel := context.WithTimeout(ctx, time.Duration(cardboxRenderSeconds+15)*time.Second)
 	defer cancel()
 	if err = cardboxRun(ctx, job); err != nil {
 		return err
@@ -397,7 +397,7 @@ func cardboxPlay(id string) error {
 	job.Outer = outer
 	ctx, stop := signal.NotifyContext(context.Background(), syscall.SIGINT, syscall.SIGTERM)
 	defer stop()
-	ctx, cancel := context.WithTimeout(ctx, (cardboxPlaySeconds+30)*time.Second)
+	ctx, cancel := context.WithTimeout(ctx, time.Duration(cardboxPlaySeconds+30)*time.Second)
 	defer cancel()
 	if o.entry.Music != "" {
 		song := filepath.Join(filepath.Dir(job.Out), "song.wav")

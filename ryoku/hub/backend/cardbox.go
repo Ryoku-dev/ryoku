@@ -22,13 +22,17 @@ import (
 	"time"
 )
 
-const (
+// The render and play caps are variables only so tests can shorten them.
+var (
 	cardboxRenderSeconds = 30
 	cardboxPlaySeconds   = 30 * 60
-	cardboxWidth         = 315
-	cardboxHeight        = 440
-	cardboxFrames        = 24
-	cardboxLoopSeconds   = 3
+)
+
+const (
+	cardboxWidth       = 315
+	cardboxHeight      = 440
+	cardboxFrames      = 24
+	cardboxLoopSeconds = 3
 )
 
 // cardboxModules is every Qt module a card may import. Nothing else is bound, so any other
@@ -86,7 +90,7 @@ func cardboxBase() []string {
 }
 
 func cardboxWestonArgs(j cardboxJob) []string {
-	args := append(cardboxBase(), "--tmpfs", "/usr/bin", "--ro-bind", j.Weston, "/usr/bin/weston", "--bind", j.Sock, "/sock")
+	args := append(cardboxBase(), "--tmpfs", "/usr/bin", "--tmpfs", j.QtDir, "--ro-bind", j.Weston, "/usr/bin/weston", "--bind", j.Sock, "/sock")
 	size := []string{"--width=" + strconv.Itoa(j.Width), "--height=" + strconv.Itoa(j.Height)}
 	backend := []string{"--backend=headless"}
 	if j.Mode == "play" {
