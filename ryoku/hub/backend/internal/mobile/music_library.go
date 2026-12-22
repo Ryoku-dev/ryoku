@@ -24,6 +24,8 @@ type tunesTrack struct {
 	Thumbnail string `json:"thumbnail,omitempty"`
 	IsUpload  bool   `json:"is_upload,omitempty"`
 	IsVideo   bool   `json:"is_video,omitempty"`
+
+	IsCommunityVideo bool `json:"is_community_video,omitempty"`
 }
 
 type musicItem struct {
@@ -164,11 +166,16 @@ func (m *musicBridge) browse(w http.ResponseWriter, r *http.Request, st state, i
 		item := musicItem{
 			ID: m.remember(owner, kind, t, page.key), Kind: kind, Count: -1,
 			Title: musicLabel(t.Title, "RyoTunes"), Artist: musicLabel(t.Artists, ""),
-			DurationMS: trackDuration(t.Duration), Art: m.artRef(owner, t.Thumbnail),
+			DurationMS: trackDuration(t.Duration),
 		}
 		if kind == "track" && !t.IsUpload && youtubeID.MatchString(t.VideoID) {
 			item.YouTubeID = t.VideoID
 		}
+		videoID := ""
+		if kind == "track" {
+			videoID = t.VideoID
+		}
+		item.Art = m.artRef(owner, t.Thumbnail, videoID, t.IsUpload, t.IsCommunityVideo)
 		if section == "downloads" && st.Files {
 			if audio, err := openDownload(owner, t); err == nil {
 				item.CopyID, item.Bytes, item.Extension = audio.id, audio.size, audio.ext

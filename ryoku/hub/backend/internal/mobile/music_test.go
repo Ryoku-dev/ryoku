@@ -1,11 +1,14 @@
 package mobile
 
 import (
+	"bytes"
 	"encoding/json"
 	"image"
 	"image/jpeg"
 	"image/png"
+	"io"
 	"net"
+	"net/http"
 	"os"
 	"path/filepath"
 	"strconv"
@@ -255,6 +258,196 @@ func TestMusicPagingAndDownloads(t *testing.T) {
 		if test.path == "liked?offset=40" {
 			f.expect(200, token, "POST", "music/play", `{"id":"`+page.Items[0].ID+`"}`)
 		}
+	}
+}
+
+type coverTransport func(*http.Request) (*http.Response, error)
+
+func (transport coverTransport) RoundTrip(r *http.Request) (*http.Response, error) {
+	return transport(r)
+}
+
+func TestMusicPublicCoverSources(t *testing.T) {
+	const id = "123456789ab"
+	const album = "https://lh3.googleusercontent.com/album=w544-h544"
+	if got := publicCoverSource(album, id, false); got != album {
+		t.Error("did not preserve the public album cover")
+	}
+	if publicCoverSource(album, id, true) != "" {
+		t.Error("accepted an unrelated CDN cover for a community upload")
+	}
+	for _, source := range []string{
+		album + "?key=private", "https://covers.invalid/example.jpg", "http://i.ytimg.com/vi/123456789ab/hqdefault.jpg",
+		"https://i.ytimg.com:444/vi/123456789ab/hqdefault.jpg", "https://i.ytimg.com/vi/123456789az/hqdefault.jpg",
+	} {
+		if publicCoverSource(source, id, false) != "" {
+			t.Error("accepted a cover outside the public artwork policy")
+		}
+	}
+}
+
+func TestMusicColdCover(t *testing.T) {
+	f := setup(t)
+	token, _ := f.pair()
+	other, _ := f.pair()
+	t.Setenv("XDG_CACHE_HOME", t.TempDir())
+	const id = "123456789ab"
+	const cover = "https://i.ytimg.com/vi/" + id + "/hqdefault.jpg"
+	items := make([]tunesTrack, 13)
+	for i := range items {
+		items[i] = tunesTrack{VideoID: strconv.Itoa(i), Title: "Song"}
+	}
+	items[10] = tunesTrack{VideoID: id, Title: "Community video", Thumbnail: cover + "?size=small", IsUpload: true, IsCommunityVideo: true}
+	items[11] = tunesTrack{VideoID: "123456789ac", Title: "Upload", Thumbnail: "https://i.ytimg.com/vi/123456789ac/hqdefault.jpg", IsUpload: true}
+	items[12] = tunesTrack{VideoID: "123456789ad", Title: "Untrusted cover", Thumbnail: "https://covers.invalid/example.jpg"}
+	musicDaemon(t, func(method, _ string) any {
+		switch method {
+		case "get_provider":
+			return map[string]string{"provider": "youtube"}
+		case "get_playlist":
+			return map[string]any{"items": items}
+		case "get_playback":
+			return map[string]any{"paused": true, "now": map[string]any{"videoId": id, "title": "Community video", "thumbnail": items[10].Thumbnail, "isUpload": true, "isCommunityVideo": true}}
+		}
+		t.Errorf("unexpected method: %s", method)
+		return nil
+	})
+	lock, err := os.OpenFile(tunesSocket()+".lock", os.O_CREATE|os.O_RDONLY, 0600)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer lock.Close()
+	if err := syscall.Flock(int(lock.Fd()), syscall.LOCK_EX|syscall.LOCK_NB); err != nil {
+		t.Fatal(err)
+	}
+	var fixture bytes.Buffer
+	if err := png.Encode(&fixture, image.NewRGBA(image.Rect(0, 0, 48, 48))); err != nil {
+		t.Fatal(err)
+	}
+	oldTransport := publicArtClient.Transport
+	t.Cleanup(func() { publicArtClient.Transport = oldTransport })
+	fetches := 0
+	publicArtClient.Transport = coverTransport(func(r *http.Request) (*http.Response, error) {
+		if r.Method != http.MethodGet || r.URL.String() != cover || r.Header.Get("Authorization") != "" || len(r.Cookies()) != 0 {
+			t.Error("expected only the unsigned public cover request")
+		}
+		fetches++
+		return &http.Response{StatusCode: http.StatusOK, Body: io.NopCloser(bytes.NewReader(fixture.Bytes()))}, nil
+	})
+	raw := f.expect(200, token, "GET", "music/liked", "")
+	var page struct{ Items []musicItem }
+	if err := json.Unmarshal([]byte(raw), &page); err != nil || len(page.Items) != len(items) {
+		t.Fatalf("unexpected Liked response: %s", raw)
+	}
+	art := page.Items[10].Art
+	if art == "" || page.Items[10].YouTubeID != "" || page.Items[11].Art != "" || page.Items[12].Art != "" || strings.Contains(raw, cover) {
+		t.Fatal("expected an opaque community cover without exposing a playback ID or enabling private upload covers")
+	}
+	raw = f.expect(200, token, "GET", "music/now", "")
+	var now musicPlaying
+	if err := json.Unmarshal([]byte(raw), &now); err != nil || now.Art != art {
+		t.Fatal("the playing song did not share its cover handle with the Liked row")
+	}
+	if _, err := jpeg.Decode(strings.NewReader(f.expect(200, token, "GET", "music/art/"+art, ""))); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := jpeg.Decode(strings.NewReader(f.expect(200, token, "GET", "music/art/"+art, ""))); err != nil {
+		t.Fatal(err)
+	}
+	if fetches != 1 {
+		t.Fatalf("public cover fetched %d times, want 1", fetches)
+	}
+	f.expect(404, other, "GET", "music/art/"+art, "")
+	f.command("allow", "music", "off")
+	f.expect(403, token, "GET", "music/art/"+art, "")
+}
+
+func TestMusicCoverRechecksPermission(t *testing.T) {
+	f := setup(t)
+	token, _ := f.pair()
+	t.Setenv("XDG_CACHE_HOME", t.TempDir())
+	const id = "123456789ab"
+	const cover = "https://i.ytimg.com/vi/" + id + "/hqdefault.jpg"
+	musicDaemon(t, func(method, _ string) any {
+		switch method {
+		case "get_provider":
+			return map[string]string{"provider": "youtube"}
+		case "get_playlist":
+			return map[string]any{"items": []tunesTrack{{VideoID: id, Title: "Community video", Thumbnail: cover, IsUpload: true, IsCommunityVideo: true}}}
+		case "get_playback":
+			return map[string]any{"paused": true}
+		}
+		t.Errorf("unexpected method: %s", method)
+		return nil
+	})
+	lock, err := os.OpenFile(tunesSocket()+".lock", os.O_CREATE|os.O_RDONLY, 0600)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer lock.Close()
+	if err := syscall.Flock(int(lock.Fd()), syscall.LOCK_EX|syscall.LOCK_NB); err != nil {
+		t.Fatal(err)
+	}
+	var fixture bytes.Buffer
+	if err := png.Encode(&fixture, image.NewRGBA(image.Rect(0, 0, 48, 48))); err != nil {
+		t.Fatal(err)
+	}
+	oldTransport := publicArtClient.Transport
+	t.Cleanup(func() { publicArtClient.Transport = oldTransport })
+	publicArtClient.Transport = coverTransport(func(r *http.Request) (*http.Response, error) {
+		f.command("allow", "music", "off")
+		return &http.Response{StatusCode: http.StatusOK, Body: io.NopCloser(bytes.NewReader(fixture.Bytes()))}, nil
+	})
+	raw := f.expect(200, token, "GET", "music/liked", "")
+	var page struct{ Items []musicItem }
+	if err := json.Unmarshal([]byte(raw), &page); err != nil || len(page.Items) != 1 || page.Items[0].Art == "" {
+		t.Fatalf("unexpected Liked response: %s", raw)
+	}
+	f.expect(403, token, "GET", "music/art/"+page.Items[0].Art, "")
+}
+
+func TestMusicFailedCoverCached(t *testing.T) {
+	f := setup(t)
+	token, _ := f.pair()
+	t.Setenv("XDG_CACHE_HOME", t.TempDir())
+	const id = "123456789ab"
+	const cover = "https://i.ytimg.com/vi/" + id + "/hqdefault.jpg"
+	musicDaemon(t, func(method, _ string) any {
+		switch method {
+		case "get_provider":
+			return map[string]string{"provider": "youtube"}
+		case "get_playlist":
+			return map[string]any{"items": []tunesTrack{{VideoID: id, Title: "Community video", Thumbnail: cover, IsUpload: true, IsCommunityVideo: true}}}
+		case "get_playback":
+			return map[string]any{"paused": true}
+		}
+		t.Errorf("unexpected method: %s", method)
+		return nil
+	})
+	lock, err := os.OpenFile(tunesSocket()+".lock", os.O_CREATE|os.O_RDONLY, 0600)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer lock.Close()
+	if err := syscall.Flock(int(lock.Fd()), syscall.LOCK_EX|syscall.LOCK_NB); err != nil {
+		t.Fatal(err)
+	}
+	oldTransport := publicArtClient.Transport
+	t.Cleanup(func() { publicArtClient.Transport = oldTransport })
+	fetches := 0
+	publicArtClient.Transport = coverTransport(func(r *http.Request) (*http.Response, error) {
+		fetches++
+		return &http.Response{StatusCode: http.StatusNotFound, Body: io.NopCloser(strings.NewReader(""))}, nil
+	})
+	raw := f.expect(200, token, "GET", "music/liked", "")
+	var page struct{ Items []musicItem }
+	if err := json.Unmarshal([]byte(raw), &page); err != nil || len(page.Items) != 1 || page.Items[0].Art == "" {
+		t.Fatalf("unexpected Liked response: %s", raw)
+	}
+	f.expect(404, token, "GET", "music/art/"+page.Items[0].Art, "")
+	f.expect(404, token, "GET", "music/art/"+page.Items[0].Art, "")
+	if fetches != 1 {
+		t.Fatalf("failed public cover fetched %d times, want 1", fetches)
 	}
 }
 

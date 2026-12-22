@@ -2,20 +2,29 @@ package mobile
 
 import (
 	"bytes"
+	"context"
 	"encoding/binary"
 	"image"
 	"image/jpeg"
 	_ "image/png"
 	"io"
 	"net/http"
+	"net/url"
 	"os"
 	"path/filepath"
 	"strings"
 	"syscall"
+	"time"
 )
 
-// Read only RyoTunes' own artwork caches. In particular, a thumbnail in an
-// imported playlist is neither a URL to fetch nor an arbitrary file to open.
+const maxArtworkBytes = 8 << 20
+
+var publicArtClient = &http.Client{
+	Timeout:       4 * time.Second,
+	CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse },
+}
+
+// An imported thumbnail path is only valid within RyoTunes' own artwork directories.
 func tunesArtwork(thumbnail string) string {
 	cache, err := os.UserCacheDir()
 	if err != nil || thumbnail == "" || len(thumbnail) > 4096 {
@@ -58,15 +67,40 @@ func tunesArtwork(thumbnail string) string {
 
 func isCover(path string) bool {
 	info, err := os.Lstat(path)
-	return err == nil && info.Mode().IsRegular() && info.Size() > 0 && info.Size() <= 8<<20
+	return err == nil && info.Mode().IsRegular() && info.Size() > 0 && info.Size() <= maxArtworkBytes
 }
 
-func (m *musicBridge) artRef(owner, thumbnail string) string {
-	path := tunesArtwork(thumbnail)
-	if path == "" {
+func publicCoverSource(thumbnail, videoID string, videoOnly bool) string {
+	if !youtubeID.MatchString(videoID) || len(thumbnail) > 4096 {
 		return ""
 	}
-	return m.remember(owner, "art", tunesTrack{VideoID: path}, "")
+	u, err := url.Parse(thumbnail)
+	if err != nil || u.Scheme != "https" || u.User != nil || u.Host != u.Hostname() || u.Path == "" || u.Path == "/" {
+		return ""
+	}
+	switch u.Host {
+	case "i.ytimg.com", "i1.ytimg.com":
+		if !strings.HasPrefix(u.EscapedPath(), "/vi/"+videoID+"/") {
+			return ""
+		}
+		// Never relay provider query parameters when the public cover has a canonical URL.
+		return "https://i.ytimg.com/vi/" + videoID + "/hqdefault.jpg"
+	case "lh3.googleusercontent.com", "yt3.googleusercontent.com", "yt3.ggpht.com":
+		if !videoOnly && u.RawQuery == "" && !u.ForceQuery && u.Fragment == "" {
+			return u.String()
+		}
+	}
+	return ""
+}
+
+func (m *musicBridge) artRef(owner, thumbnail, videoID string, upload, community bool) string {
+	if path := tunesArtwork(thumbnail); path != "" {
+		return m.remember(owner, "art", tunesTrack{VideoID: path}, "")
+	}
+	if source := publicCoverSource(thumbnail, videoID, upload); (!upload || community) && source != "" {
+		return m.remember(owner, "art", tunesTrack{VideoID: source}, "")
+	}
+	return ""
 }
 
 func readArtwork(path string) []byte {
@@ -76,11 +110,31 @@ func readArtwork(path string) []byte {
 	}
 	defer f.Close()
 	stat, err := f.Stat()
-	if err != nil || !stat.Mode().IsRegular() || stat.Size() > 8<<20 {
+	if err != nil || !stat.Mode().IsRegular() || stat.Size() > maxArtworkBytes {
 		return nil
 	}
-	raw, err := io.ReadAll(io.LimitReader(f, 8<<20))
+	return encodeArtwork(f)
+}
+
+func fetchPublicCover(ctx context.Context, client *http.Client, source string) []byte {
+	request, err := http.NewRequestWithContext(ctx, http.MethodGet, source, nil)
 	if err != nil {
+		return nil
+	}
+	resp, err := client.Do(request)
+	if err != nil {
+		return nil
+	}
+	defer resp.Body.Close()
+	if resp.StatusCode != http.StatusOK || resp.ContentLength > maxArtworkBytes {
+		return nil
+	}
+	return encodeArtwork(resp.Body)
+}
+
+func encodeArtwork(input io.Reader) []byte {
+	raw, err := io.ReadAll(io.LimitReader(input, maxArtworkBytes+1))
+	if err != nil || len(raw) > maxArtworkBytes {
 		return nil
 	}
 	cfg, _, err := image.DecodeConfig(bytes.NewReader(raw))
@@ -113,7 +167,18 @@ func (m *musicBridge) art(w http.ResponseWriter, r *http.Request, st state, id s
 		fail(w, 404, "No cover available")
 		return
 	}
-	data := readArtwork(ref.item.VideoID)
+	if !m.stillAllowed(r, music) {
+		fail(w, 403, "Music sharing unavailable")
+		return
+	}
+	var data []byte
+	if source := ref.item.VideoID; strings.HasPrefix(source, "https://") {
+		data = m.cachedCover(r.Context(), source, func() []byte {
+			return fetchPublicCover(r.Context(), publicArtClient, source)
+		})
+	} else {
+		data = readArtwork(ref.item.VideoID)
+	}
 	if len(data) == 0 {
 		fail(w, 404, "No cover available")
 		return
@@ -124,4 +189,34 @@ func (m *musicBridge) art(w http.ResponseWriter, r *http.Request, st state, id s
 	}
 	w.Header().Set("Content-Type", "image/jpeg")
 	w.Write(data)
+}
+
+func (m *musicBridge) cachedCover(ctx context.Context, source string, load func() []byte) []byte {
+	m.mu.Lock()
+	if cover, ok := m.covers[source]; ok && time.Now().Before(cover.expires) {
+		data := cover.data
+		m.mu.Unlock()
+		return data
+	}
+	m.mu.Unlock()
+	data := load()
+	if len(data) == 0 && ctx.Err() != nil {
+		return nil
+	}
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	if cover, ok := m.covers[source]; ok && time.Now().Before(cover.expires) && len(cover.data) > 0 {
+		return cover.data
+	}
+	if _, ok := m.covers[source]; !ok && len(m.covers) >= 64 {
+		var victim string
+		for key, cover := range m.covers {
+			if victim == "" || cover.expires.Before(m.covers[victim].expires) {
+				victim = key
+			}
+		}
+		delete(m.covers, victim)
+	}
+	m.covers[source] = musicCover{data, time.Now().Add(musicLifetime)}
+	return data
 }

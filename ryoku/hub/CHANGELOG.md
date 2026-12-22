@@ -9,6 +9,13 @@
   until you sign out and in again.
 - **Signing out also revokes the computer's Ember key on the server**, once the
   account server knows how. Offline, signing out still finishes.
+- **Community videos in shared RyoTunes libraries show their cover art.**
+  The Hub backend accepts canonical public YouTube and Google CDN artwork URLs
+  for community videos and fetches them on demand with size and content checks.
+  Private uploads still require RyoTunes' own cache, and cover handles stay
+  scoped to the paired phone and are refused when music sharing is off. A
+  public cover is fetched once per handle lifetime, and sharing is checked
+  again after the fetch before the image is sent.
 - **Cards can be shared whole, with their own QML.** Share makes a sealed
   `.ryocard` file and a QR; the file opens only with the QR. The binder checks it,
   shows a red warning with every check, waits five seconds and asks for a hold
