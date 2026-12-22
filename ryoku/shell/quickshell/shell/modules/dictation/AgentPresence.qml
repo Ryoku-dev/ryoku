@@ -404,7 +404,8 @@ Scope {
             exclusiveZone: 0
             implicitWidth: Math.round(pill.width + 48 * s)
             implicitHeight: Math.round(pill.height + 40 * s)
-            visible: !root.tucked
+            // a click meant for its buttons must not land on the app below
+            visible: !root.tucked || root.asking
             WlrLayershell.layer: WlrLayer.Overlay
             WlrLayershell.namespace: "ryoku-agent-status"
             WlrLayershell.keyboardFocus: WlrKeyboardFocus.None
