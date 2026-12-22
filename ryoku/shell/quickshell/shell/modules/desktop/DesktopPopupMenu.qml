@@ -19,6 +19,10 @@ Item {
     // The host surface is mapped and takes keys only while this is true.
     readonly property bool showing: host._opening || host._handoff || pop.visible || sub.visible || dialog.visible
 
+    // The menu is on its way out and nothing follows it.
+    readonly property bool leaving: pop.visible && pop._toReveal === 0
+        && !host._opening && !host._handoff && !dialog.visible
+
     property bool _opening: false
     // Held from the menu closing until its dialog is open. The menu hides
     // before `closed` fires, and without this `showing` dips, the surface
@@ -100,7 +104,8 @@ Item {
     function _openSub(index, fromKeys) {
         let offset = menu.topPadding;
         for (let i = 0; i < index; ++i)
-            offset += host.rows[i].divider ? LithicTokens.size.hairline : Lithic.style.size.menuItem;
+            offset += (host.rows[i].divider ? LithicTokens.size.hairline : Lithic.style.size.menuItem)
+                + Lithic.style.size.menuItemGap;
         subAnchor.x = pop.x;
         subAnchor.y = pop.y + offset;
         subAnchor.width = pop.width;
