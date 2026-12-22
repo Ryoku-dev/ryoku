@@ -1,6 +1,8 @@
 # Changelog: ryoku/shell/
 
 ## Unreleased
+- **A sidebar card keeps every setting it saves (#1230).** A save made while
+  another was still being written was dropped.
 - **The Sound panel keeps one mute toggle per volume row and clears the
   scrollbar.** The right-side mute button is gone, the left speaker or
   microphone icon toggles mute, and the content leaves a 12 px gutter only

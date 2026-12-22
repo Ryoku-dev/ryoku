@@ -136,10 +136,8 @@ Item {
         function saveSetting(key, value) {
             if (!root.effectivePluginEntry)
                 return;
-            var object = {};
-            object[String(key)] = value;
-            settingWrite.command = [root.placeTool, root.effectivePluginEntry.id, "settings", JSON.stringify(object)];
-            settingWrite.running = true;
+            root.pendingSettings[String(key)] = value;
+            Qt.callLater(root.writeSettings);
         }
         function saveSettings() {}
     }
@@ -209,5 +207,23 @@ Item {
         function onRequestClose() { root.requestClose(); }
     }
 
-    Process { id: settingWrite }
+    // One write runs at a time; saves made meanwhile go out together after it.
+    // Process.running stays false until it has started, hence the flag.
+    property var pendingSettings: ({})
+    property bool writingSettings: false
+    function writeSettings() {
+        if (root.writingSettings || !root.effectivePluginEntry || Object.keys(root.pendingSettings).length === 0)
+            return;
+        settingWrite.command = [root.placeTool, root.effectivePluginEntry.id, "settings", JSON.stringify(root.pendingSettings)];
+        root.pendingSettings = {};
+        root.writingSettings = true;
+        settingWrite.running = true;
+    }
+    Process {
+        id: settingWrite
+        onExited: {
+            root.writingSettings = false;
+            root.writeSettings();
+        }
+    }
 }
