@@ -60,7 +60,7 @@ ClippingRectangle {
                 Services.Shells.contributions("desktopWidgets"), root.widgetId);
             if (builtin)
                 face.sourceComponent = builtin;
-            else if (match && match.set.prepared === true && match.record.kind !== "canvas")
+            else if (match && match.set.prepared === true)
                 face.setSource(match.set.widgetUrl, {
                     faceId: match.record.id, kind: match.record.kind,
                     prefix: root.widgetId, screen: root.provider._screen(), scaleCfg: 1,
