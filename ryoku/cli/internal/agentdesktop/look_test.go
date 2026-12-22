@@ -84,3 +84,24 @@ func TestShadowInset(t *testing.T) {
 		}
 	}
 }
+
+func TestATitleBarAloneIsNotAReading(t *testing.T) {
+	windows := []lookWindow{{ID: "5", Title: "Backup"}}
+	bar := []uiElement{{Role: "label", Name: "Backup"}, {Role: "button", Name: "Close"}, {Role: "icon"}}
+	if !onlyFrame(bar, windows, "5") || onlyFrame(append(bar, uiElement{Role: "button", Name: "Skip"}), windows, "5") {
+		t.Error("a window that lists only its title bar needs a picture, one with a button does not")
+	}
+}
+
+// Firefox gives a paragraph's words only as the paragraph's own text, while
+// Chromium puts them in a child that is listed already.
+func TestAPageParagraphIsListedOnce(t *testing.T) {
+	alone := &uiNode{role: "paragraph", name: "Price: 128 EUR", prose: true, states: map[int]bool{}}
+	if !alone.listed() || alone.name != "Price: 128 EUR" {
+		t.Error("a paragraph with its own words is not listed")
+	}
+	twice := &uiNode{role: "paragraph", name: "Price: 128 EUR", prose: true, states: map[int]bool{}, kids: []*uiNode{{role: "static"}}}
+	if twice.listed() {
+		t.Error("the same words are listed twice")
+	}
+}

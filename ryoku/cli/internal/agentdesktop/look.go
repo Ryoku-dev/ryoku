@@ -10,6 +10,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -81,11 +82,12 @@ func lookAtDesktop(ctx context.Context, client *wm.Client, windowID string, pict
 	out.Output, out.Width, out.Height = shot.Output, shot.ImageWidth, shot.ImageHeight
 	if target != nil {
 		out.Window = target.ID
+		place(ctx, target, state)
 		snap, err := readWindow(ctx, *target)
 		if err != nil {
 			snap.Note = err.Error()
 		}
-		if len(snap.Elements) > 0 {
+		if len(snap.Elements) > 0 && !onlyFrame(snap.Elements, out.Windows, target.ID) {
 			out.Controls = snap.Elements
 		}
 		out.Note = snap.Note
@@ -97,6 +99,20 @@ func lookAtDesktop(ctx context.Context, client *wm.Client, windowID string, pict
 		out.shot = shot
 	}
 	return out, nil
+}
+
+// onlyFrame says the app names nothing but its title bar, as a drawing or a
+// game does: the agent needs a picture of what is inside.
+func onlyFrame(elements []uiElement, windows []lookWindow, id string) bool {
+	title := ""
+	for _, window := range windows {
+		if window.ID == id {
+			title = window.Title
+		}
+	}
+	return !slices.ContainsFunc(elements, func(el uiElement) bool {
+		return el.Name != "" && el.Name != title && !slices.Contains([]string{"Minimize", "Maximize", "Restore", "Close"}, el.Name)
+	})
 }
 
 // stillFrame is one uncompressed frame of an output; tests swap it.

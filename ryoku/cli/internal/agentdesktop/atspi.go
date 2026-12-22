@@ -160,12 +160,18 @@ func (n a11yNode) children(ctx context.Context) []a11yNode {
 	return nodes
 }
 
-func (n a11yNode) name(ctx context.Context) string {
-	value, err := n.conn.Object(n.bus, n.path).GetProperty(atspiAccessible + ".Name")
-	if err != nil {
-		return ""
+// property keeps to the deadline. Without one, an app busy with its own
+// dialog left the agent waiting for good.
+func (n a11yNode) property(ctx context.Context, iface, name string) any {
+	var value dbus.Variant
+	if n.call(ctx, "org.freedesktop.DBus.Properties", "Get", &value, iface, name) != nil {
+		return nil
 	}
-	text, _ := value.Value().(string)
+	return value.Value()
+}
+
+func (n a11yNode) name(ctx context.Context) string {
+	text, _ := n.property(ctx, atspiAccessible, "Name").(string)
 	return cleanLabel(text)
 }
 
@@ -200,8 +206,10 @@ func (n a11yNode) extents(ctx context.Context, coord uint32) ([]int, bool) {
 }
 
 func (n a11yNode) text(ctx context.Context) string {
+	// Firefox answers a range past the end with nothing
+	count, _ := n.property(ctx, "org.a11y.atspi.Text", "CharacterCount").(int32)
 	var text string
-	if n.call(ctx, "org.a11y.atspi.Text", "GetText", &text, int32(0), int32(240)) != nil {
+	if count <= 0 || n.call(ctx, "org.a11y.atspi.Text", "GetText", &text, int32(0), min(count, 240)) != nil {
 		return ""
 	}
 	return cleanLabel(text)
@@ -253,6 +261,9 @@ func focusedFrame(ctx context.Context, conn *dbus.Conn, window wm.Window) (*a11y
 	if app == nil {
 		return nil, a11yNode{}
 	}
+	if !app.answers(ctx) {
+		return app, a11yNode{}
+	}
 	frames := app.children(ctx)
 	for _, f := range frames {
 		if f.states(ctx)[stateActive] {
@@ -270,6 +281,27 @@ func focusedFrame(ctx context.Context, conn *dbus.Conn, window wm.Window) (*a11y
 	return app, a11yNode{}
 }
 
+// silent holds the apps that did not answer last time, asked briefly since.
+var silent sync.Map
+
+// answers is whether the app replies at all. A GTK 3 app is silent for as
+// long as a dialog opened through its accessible action is up, and reading it
+// took the whole deadline each time; a picture still shows that dialog.
+func (n a11yNode) answers(ctx context.Context) bool {
+	wait := 1500 * time.Millisecond
+	if _, was := silent.Load(n.bus); was {
+		wait = 200 * time.Millisecond
+	}
+	ctx, cancel := context.WithTimeout(ctx, wait)
+	defer cancel()
+	if n.property(ctx, atspiAccessible, "ChildCount") == nil && ctx.Err() != nil {
+		silent.Store(n.bus, true)
+		return false
+	}
+	silent.Delete(n.bus)
+	return true
+}
+
 // snapshotUI reads the focused window, or the window with the given ID.
 func snapshotUI(ctx context.Context, client *wm.Client, windowID string) (uiSnapshot, error) {
 	if err := allowComputer(false); err != nil {
@@ -278,6 +310,9 @@ func snapshotUI(ctx context.Context, client *wm.Client, windowID string) (uiSnap
 	window, err := targetWindow(ctx, client, windowID)
 	if err != nil {
 		return uiSnapshot{}, err
+	}
+	if state, err := client.StateContext(ctx); err == nil {
+		place(ctx, &window, state)
 	}
 	snap, err := readWindow(ctx, window)
 	if err != nil || len(snap.Elements) > 0 {
@@ -311,11 +346,11 @@ func readWindow(ctx context.Context, window wm.Window) (uiSnapshot, error) {
 	if app == nil {
 		return empty("This app publishes no accessibility tree. Use a screenshot and pointer actions instead.")
 	}
-	snap.App = app.name(ctx)
 	if frame.conn == nil {
-		return empty("The app has no open window in its accessibility tree.")
+		return empty("The app lists no controls for this window right now. Use the picture and the keyboard.")
 	}
 
+	snap.App = app.name(ctx)
 	shot, shotErr := lastCapture()
 	toShot := boxMapper(window, shot, shotErr == nil)
 	tree := &uiNode{node: frame}
@@ -338,6 +373,9 @@ func readWindow(ctx context.Context, window wm.Window) (uiSnapshot, error) {
 			}
 			slices.Sort(el.States)
 			var area []int
+			if n.prose {
+				el.Role = "label"
+			}
 			if n.box != nil {
 				n.box[0], n.box[1] = n.box[0]-dx, n.box[1]-dy
 				el.Box = toShot(n.box)
@@ -376,11 +414,30 @@ type uiNode struct {
 	value      string
 	box        []int
 	kids       []*uiNode
+	prose      bool // name is the words it shows
 }
 
 func (n *uiNode) listed() bool {
-	return slices.Contains(actionableRoles, n.role) || n.states[stateEditable] ||
+	if n.prose && slices.ContainsFunc(n.kids, func(kid *uiNode) bool { return kid.role == "static" || kid.role == "label" }) {
+		n.name, n.prose = "", false
+	}
+	return n.prose || slices.Contains(actionableRoles, n.role) || n.states[stateEditable] ||
 		(n.name != "" && (n.states[stateFocusable] || n.role == "label" || n.role == "static"))
+}
+
+// proseRoles hold a page's plain text. Firefox lists no widget for the text
+// itself, so a shop's prices were missing from every reading.
+var proseRoles = []string{"paragraph", "section", "text", "list item", "table cell", "description value"}
+
+// says takes a block's own words as its name, unless its children carry them
+// as Chromium's do.
+func (n *uiNode) says(ctx context.Context) {
+	if n.name != "" || !slices.Contains(proseRoles, n.role) || n.states[stateEditable] {
+		return
+	}
+	const embedded = "\uFFFC" // stands for a child in the text
+	n.name = cleanLabel(strings.ReplaceAll(n.node.text(ctx), embedded, " "))
+	n.prose = n.name != ""
 }
 
 // shadowInset is how far an app's own coordinates start outside the window.
@@ -409,6 +466,7 @@ func (n *uiNode) fill(ctx context.Context, top bool) {
 		n.role = "password text"
 	}
 	n.name = n.node.name(ctx)
+	n.says(ctx)
 	if top {
 		n.box, _ = n.node.extents(ctx, coordWindow)
 	} else if n.listed() {
@@ -583,19 +641,15 @@ func bringForward(ctx context.Context, client *wm.Client, id string) error {
 
 // Only these press a control. GTK 4 lists others on a check box, and running
 // the first of those copied to the clipboard and reported a click.
-var preferredActions = []string{"click", "press", "activate", "jump", "toggle", "open", "select", "showmenu"}
+var preferredActions = []string{"click", "press", "activate", "jump", "toggle", "open", "select", "switch", "showmenu"}
 
 // GTK shows a button pressed for a quarter of a second before it does its
 // job. A look taken sooner saw nothing happen, and the agent saved twice.
 const gtkPress = 270 * time.Millisecond
 
 // toolkit is the kit an element's app is drawn with, in lower case.
-func (n a11yNode) toolkit() string {
-	value, err := n.conn.Object(n.bus, atspiRoot).GetProperty("org.a11y.atspi.Application.ToolkitName")
-	if err != nil {
-		return ""
-	}
-	name, _ := value.Value().(string)
+func (n a11yNode) toolkit(ctx context.Context) string {
+	name, _ := a11yNode{n.conn, n.bus, atspiRoot}.property(ctx, "org.a11y.atspi.Application", "ToolkitName").(string)
 	return strings.ToLower(name)
 }
 
@@ -668,15 +722,13 @@ func actOnElement(ctx context.Context, verb, ref, value string) (string, error) 
 		}
 		return "typed into " + ref, nil
 	}
-	var actions []struct{ Name, Description, Binding string }
+	// one at a time: Chromium's list has no names in it and Firefox's is
+	// empty or broken, so a link in either was never followed
+	var names []string
 	if node.has(ctx, "Action") {
-		_ = node.call(ctx, "org.a11y.atspi.Action", "GetActions", &actions)
-	}
-	names := make([]string, len(actions))
-	for i, a := range actions {
-		names[i] = a.Name
-		// Chromium leaves the names out of the list and answers one at a time
-		if a.Name == "" {
+		count, _ := node.property(ctx, "org.a11y.atspi.Action", "NActions").(int32)
+		names = make([]string, min(max(count, 0), 20))
+		for i := range names {
 			_ = node.call(ctx, "org.a11y.atspi.Action", "GetName", &names[i], int32(i))
 		}
 	}
@@ -690,8 +742,9 @@ func actOnElement(ctx context.Context, verb, ref, value string) (string, error) 
 	}
 	if index >= 0 {
 		var ok bool
+		gtk := strings.EqualFold(names[index], "click") && node.toolkit(ctx) == "gtk"
 		if err := node.call(ctx, "org.a11y.atspi.Action", "DoAction", &ok, int32(index)); err == nil && ok {
-			if strings.EqualFold(names[index], "click") && node.toolkit() == "gtk" {
+			if gtk {
 				time.Sleep(gtkPress)
 			}
 			return fmt.Sprintf("%s %s", names[index], ref), nil
@@ -706,7 +759,11 @@ func actOnElement(ctx context.Context, verb, ref, value string) (string, error) 
 		if field {
 			return "focused " + ref, nil
 		}
-		return "pressed " + ref, pressKey(ctx, "space", 1)
+		key := "space"
+		if role == "link" {
+			key = "enter"
+		}
+		return "pressed " + ref, pressKey(ctx, key, 1)
 	}
 	return "", fmt.Errorf("%s (%s) has no action to run. Click it on the screenshot instead", ref, role)
 }

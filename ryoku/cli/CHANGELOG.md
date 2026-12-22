@@ -21,6 +21,11 @@
   it; and in Chromium every place was ten pixels off, so small links were
   missed.
 
+- **Computer use works in Firefox, on tiled niri and while a dialog is open.**
+  Firefox links were not followed and page text such as a price was left out;
+  a tiled niri window gave no control a place; and an app that opens a dialog
+  from its menu, as Thunar does, left the agent waiting for good.
+
 - **Browsers opened before the first agent task list their controls.** With
   computer use on, the desktop now asks for them at login.
 

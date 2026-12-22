@@ -207,7 +207,7 @@ func TestWindowFramePlacesOnlyWhatNiriPlaces(t *testing.T) {
 				WindowSize: [2]int{768, 968}, TilePosInWorkspaceView: &tiled, WindowOffsetInTile: [2]float64{4, 4},
 			}},
 			{ID: 2, WorkspaceID: 3, FocusTimestamp: niriTimestamp{Secs: 9}, Layout: niriWindowLayout{
-				WindowSize: [2]int{776, 968},
+				WindowSize: [2]int{776, 968}, PosInScrollingLayout: &[2]int{2, 1},
 			}},
 			{ID: 3, WorkspaceID: 1, IsFloating: true, FocusTimestamp: niriTimestamp{Secs: 8}, Layout: niriWindowLayout{
 				WindowSize: [2]int{480, 360}, TilePosInWorkspaceView: &corner,
@@ -221,8 +221,8 @@ func TestWindowFramePlacesOnlyWhatNiriPlaces(t *testing.T) {
 	if w := got["1"]; !w.Placed || w.Floating || w.X != 2420 || w.Y != -20 || w.Width != 768 || w.Height != 968 {
 		t.Errorf("placed tiled window = %+v, want placed at (2420,-20) 768x968", w)
 	}
-	if w := got["2"]; w.Placed || w.X != 0 || w.Y != 0 || w.Width != 776 || w.Height != 968 {
-		t.Errorf("unplaced tiled window = %+v, want its size and no place", w)
+	if w := got["2"]; w.Placed || w.X != 0 || w.Y != 0 || w.Width != 776 || w.Height != 968 || w.Column != 2 || w.Row != 1 {
+		t.Errorf("unplaced tiled window = %+v, want its size, column 2 and no place", w)
 	}
 	if w := got["3"]; !w.Placed || w.X != 0 || w.Y != 0 {
 		t.Errorf("floating window at the origin = %+v, want placed at (0,0)", w)

@@ -57,6 +57,7 @@ type niriWindowLayout struct {
 	WindowSize             [2]int      `json:"window_size"`
 	TilePosInWorkspaceView *[2]float64 `json:"tile_pos_in_workspace_view"`
 	WindowOffsetInTile     [2]float64  `json:"window_offset_in_tile"`
+	PosInScrollingLayout   *[2]int     `json:"pos_in_scrolling_layout"`
 }
 
 type niriWorkspace struct {
@@ -584,6 +585,9 @@ func (s *session) windowFrame() []wm.Window {
 			frame.X = origin.X + int(math.Round(w.Layout.TilePosInWorkspaceView[0]+w.Layout.WindowOffsetInTile[0]))
 			frame.Y = origin.Y + int(math.Round(w.Layout.TilePosInWorkspaceView[1]+w.Layout.WindowOffsetInTile[1]))
 			frame.Placed = true
+		}
+		if at := w.Layout.PosInScrollingLayout; at != nil {
+			frame.Column, frame.Row = at[0], at[1]
 		}
 		out = append(out, frame)
 	}

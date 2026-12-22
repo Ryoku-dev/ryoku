@@ -105,6 +105,10 @@ type Window struct {
 	Width  int  `json:"width,omitempty"`
 	Height int  `json:"height,omitempty"`
 	Placed bool `json:"placed,omitempty"`
+	// Column and Row, from 1, order the tiles of a workspace on a compositor
+	// that names no place for them.
+	Column int `json:"column,omitempty"`
+	Row    int `json:"row,omitempty"`
 }
 
 // Frame is one line of watch output. Exactly one payload field is set, so a full
