@@ -1451,6 +1451,8 @@ Scope {
                                 root.stageRecordGesture(contributedSlot);
                             }
                             onResized: root.stageRecordGesture(contributedSlot)
+                            onEditingChanged: win.kbWanted += editing ? 1 : -1
+                            Component.onDestruction: if (editing) win.kbWanted -= 1
 
                             Loader {
                                 id: contributedWidget
@@ -1458,6 +1460,8 @@ Scope {
                                 // A widget that draws its own cards and effects says so, as
                                 // a built-in does, so the slot never flattens it into its layer.
                                 readonly property bool managesOwnEffects: item?.managesOwnEffects === true
+                                readonly property bool editing: item?.editing === true
+                                function tapped(x, y) { item?.tapped?.(x, y); }
                                 source: contributedLoader.set.widgetUrl
                             }
                             Binding { target: contributedWidget.item; property: "faceId"; value: contributedLoader.record.id; when: contributedWidget.item !== null }
