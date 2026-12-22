@@ -47,7 +47,7 @@ func Run(args []string, out io.Writer) error {
 			"       ryoku agent setup <harness> [--write] register Ryoku's MCP servers with an agent\n"+
 			"       ryoku agent config get|set computer-use|web-apps|terminals [true|false]\n"+
 			"       ryoku agent stop|resume               take the mouse and keyboard back, or hand them over again\n"+
-			"       ryoku agent task pause|resume|cancel|status  control Ryoni's computer task\n"+
+			"       ryoku agent task pause|resume|cancel|yes|no|status  control Ryoni's computer task\n"+
 			"       ryoku agent voice [--json] <words>    run a spoken command\n"+
 			"       ryoku agent head start|stop|freeze|go|recalibrate  move the pointer with your head\n"+
 			"       ryoku agent key set|clear|status typesafe [--ask]  keep a TypeSafe Jev key in the keyring\n"+
@@ -64,14 +64,7 @@ func Run(args []string, out io.Writer) error {
 	case "config":
 		return runConfig(args[1:])
 	case "stop":
-		if err := stopComputerUse(); err != nil {
-			return err
-		}
-		// pause the task now, not at its next refused action, so the pill answers at once
-		if taskLive() {
-			_, _ = taskControl("pause")
-		}
-		return nil
+		return ownerStop()
 	case "resume":
 		if err := resumeComputerUse(); err != nil {
 			return err
@@ -297,8 +290,8 @@ func oldOrNoRyoni(err error) bool {
 }
 
 func runTask(args []string, out io.Writer) error {
-	if len(args) != 1 || !slices.Contains([]string{"pause", "resume", "cancel", "status"}, args[0]) {
-		return errors.New("use ryoku agent task pause|resume|cancel|status")
+	if len(args) != 1 || !slices.Contains([]string{"pause", "resume", "cancel", "yes", "no", "status"}, args[0]) {
+		return errors.New("use ryoku agent task pause|resume|cancel|yes|no|status")
 	}
 	task, err := taskControl(args[0])
 	if errors.Is(err, errNoRyoni) {

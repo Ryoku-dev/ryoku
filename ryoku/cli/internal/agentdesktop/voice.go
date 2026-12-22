@@ -1353,18 +1353,27 @@ func runVoice(args []string, out io.Writer) error {
 	return err
 }
 
-// taskLive says whether Ryoni's computer task is working or paused, from the
-// file its engine keeps current.
+// readTask is Ryoni's computer task, from the file its engine keeps current.
+func readTask() (task struct{ State, Question string }) {
+	if dir, err := agentRuntime(); err == nil {
+		if body, err := os.ReadFile(filepath.Join(dir, "task.json")); err == nil {
+			_ = json.Unmarshal(body, &task)
+		}
+	}
+	return task
+}
+
 func taskLive() bool {
-	dir, err := agentRuntime()
-	if err != nil {
-		return false
+	state := readTask().State
+	return state == "working" || state == "paused"
+}
+
+// taskQuestion is the yes or no question Ryoni's task waits on, if any.
+func taskQuestion() string {
+	if task := readTask(); task.State == "paused" {
+		return cleanLabel(task.Question)
 	}
-	var task struct {
-		State string `json:"state"`
-	}
-	body, err := os.ReadFile(filepath.Join(dir, "task.json"))
-	return err == nil && json.Unmarshal(body, &task) == nil && (task.State == "working" || task.State == "paused")
+	return ""
 }
 
 // While a task is live these words control it instead of the music or
@@ -1377,6 +1386,8 @@ var taskWords = []struct {
 	{regexp.MustCompile(`^(?:stop|pause|hold on|wait|stop that)$`), "pause", "Paused."},
 	{regexp.MustCompile(`^(?:cancel|never ?mind|forget it|stop (?:the )?task)$`), "cancel", "Cancelled."},
 	{regexp.MustCompile(`^(?:continue|resume|keep going|go on|carry on)$`), "resume", "Carrying on."},
+	{regexp.MustCompile(`^(?:yes|yeah|yep|yes please|go ahead|do it|yes do it|yes go ahead)$`), "yes", "Doing it."},
+	{regexp.MustCompile(`^(?:no|nope|no thanks|don'?t|do not|don'?t do it|no don'?t)$`), "no", "I won't."},
 }
 
 func taskWord(heard string) bool {
@@ -1394,9 +1405,16 @@ func taskWord(heard string) bool {
 // leaves the words to the usual rules.
 func taskVoice(ctx context.Context, heard string) (string, bool, error) {
 	words := normalizeSpeech(heard, true)
+	question := taskQuestion()
 	for _, w := range taskWords {
 		if !w.pattern.MatchString(words) {
 			continue
+		}
+		// a yes answers a question and nothing else; carrying on is not a yes
+		if answer := w.action == "yes" || w.action == "no"; answer && question == "" {
+			return "", false, nil
+		} else if !answer && w.action == "resume" && question != "" {
+			return "Yes or no first. " + question, true, nil
 		}
 		_, err := ryoniCall(ctx, map[string]string{"op": "computer-control", "action": w.action})
 		if err != nil && oldOrNoRyoni(err) {

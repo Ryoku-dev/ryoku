@@ -9,9 +9,10 @@ import Ryoku.Ui
 import Ryoku.Ui.Singletons
 import "pillplace.js" as PillPlace
 
-// The agent working on screen: a second pointer that
-// flies to each thing the agent touches, and a status pill at the top with
-// a way to stop it. `ryoku agent` sends both in output-local logical pixels.
+// The agent working on screen: lit screen edges while it has the controls, a
+// second pointer that flies to each thing it touches and frames it, and a pill
+// at the top that says what it does, asks yes or no, and stops it.
+// `ryoku agent` sends all of it in output-local logical pixels.
 Scope {
     id: root
 
@@ -23,6 +24,19 @@ Scope {
     property real flight: 1
     property var status: null
     readonly property bool working: root.status?.state === "working"
+    // a step that needs the owner's yes; the agent stands still until then
+    readonly property bool asking: root.status?.state === "waiting" && root.status?.approve === true
+    // the buttons change under the pointer: one that lets the agent go on
+    // ignores a click meant for the button that was there before
+    readonly property string showing: `${root.status?.state} ${root.asking ? root.status?.detail : ""}`
+    onShowingChanged: root.changedAt = Date.now()
+    property real changedAt: 0
+    function settled(): bool {
+        return Date.now() - root.changedAt > 600;
+    }
+    // a keyboard here can be read, so Esc twice stops the agent
+    property bool escStops: false
+    readonly property string output: root.at?.output || Wm.focusedOutput
     // hidden while save_screenshot captures, so kept pictures show no agent
     property bool tucked: false
 
@@ -50,6 +64,7 @@ Scope {
             root.fromY = p.y;
         }
         root.at = e;
+        root.escStops = e.esc === true;
         if (fresh) {
             root.fromX = e.x;
             root.fromY = e.y;
@@ -69,15 +84,22 @@ Scope {
             return;
         }
         root.status = st;
+        // once the owner has the controls the agent's pointer has no business there
+        if (st.state === "paused" || st.state === "done" || st.state === "failed")
+            root.leave();
         if (st.state === "done" || st.state === "failed")
             statusLife.restart();
         else
             statusLife.stop();
     }
 
-    function hide(): void {
+    function leave(): void {
         root.cursorShown = false;
         dropCursor.restart();
+    }
+
+    function hide(): void {
+        root.leave();
         root.status = null;
     }
 
@@ -112,10 +134,8 @@ Scope {
     Timer {
         id: idle
         interval: 10000
-        onTriggered: if (!root.working && root.cursorShown) {
-            root.cursorShown = false;
-            dropCursor.restart();
-        }
+        onTriggered: if (!root.working && !root.asking)
+            root.leave()
     }
     Timer {
         id: dropCursor
@@ -135,7 +155,7 @@ Scope {
     }
 
     LazyLoader {
-        active: root.at !== null
+        active: root.at !== null || root.status !== null
         PanelWindow {
             id: cursorWin
 
@@ -143,7 +163,7 @@ Scope {
             readonly property real t: root.eased(root.flight)
             readonly property point p: root.flightAt(t)
 
-            screen: Quickshell.screens.find(scr => scr.name === root.at?.output) || Quickshell.screens[0]
+            screen: Quickshell.screens.find(scr => scr.name === root.output) || Quickshell.screens[0]
             color: "transparent"
             anchors { top: true; bottom: true; left: true; right: true }
             exclusionMode: ExclusionMode.Ignore
@@ -152,6 +172,42 @@ Scope {
             visible: !root.tucked
             WlrLayershell.keyboardFocus: WlrKeyboardFocus.None
             mask: Region {}
+
+            // the edges are lit exactly while the agent has the controls
+            Item {
+                id: edges
+                property bool ready: false
+                Component.onCompleted: ready = true
+                anchors.fill: parent
+                opacity: ready && root.working ? 1 : 0
+                visible: opacity > 0
+                Behavior on opacity { NumberAnimation { duration: L.Lithic.duration(320); easing.type: Easing.OutCubic } }
+                Repeater {
+                    model: [false, true, false, true]
+                    delegate: Rectangle {
+                        id: edge
+                        required property int index
+                        required property bool modelData
+                        readonly property bool far: index > 1
+                        readonly property real deep: 14 * cursorWin.s
+                        width: modelData ? deep : edges.width
+                        height: modelData ? edges.height : deep
+                        x: modelData && far ? edges.width - deep : 0
+                        y: !modelData && far ? edges.height - deep : 0
+                        gradient: Gradient {
+                            orientation: edge.modelData ? Gradient.Horizontal : Gradient.Vertical
+                            GradientStop { position: edge.far ? 1 : 0; color: Qt.alpha(L.Lithic.sel, 0.5) }
+                            GradientStop { position: edge.far ? 0 : 1; color: Qt.alpha(L.Lithic.sel, 0) }
+                        }
+                    }
+                }
+                Rectangle {
+                    anchors.fill: parent
+                    color: "transparent"
+                    border.width: Math.max(1, Math.round(1.5 * cursorWin.s))
+                    border.color: L.Lithic.sel
+                }
+            }
 
             Item {
                 id: drawn
@@ -162,6 +218,58 @@ Scope {
                 anchors.fill: parent
                 opacity: on ? 1 : 0
                 Behavior on opacity { NumberAnimation { duration: L.Lithic.duration(drawn.on ? 140 : 360) } }
+
+                // a frame that closes in on the control the pointer flies to, fills as it is
+                // pressed, and beats twice on the one the owner is asked about
+                Item {
+                    id: target
+                    readonly property real lithicScale: cursorWin.s
+                    readonly property var box: root.at?.box ?? null
+                    // a whole page or canvas is not a thing to frame
+                    readonly property bool on: box !== null && box[2] * box[3] < drawn.width * drawn.height * 0.35
+                    readonly property real gap: (3 + 16 * (1 - cursorWin.t)) * cursorWin.s
+                    property real press: 0
+                    visible: on
+                    x: on ? box[0] - gap : 0
+                    y: on ? box[1] - gap : 0
+                    width: on ? box[2] + gap * 2 : 0
+                    height: on ? box[3] + gap * 2 : 0
+                    opacity: cursorWin.t
+
+                    L.CutRect {
+                        anchors.fill: parent
+                        anchors.margins: -1.5 * cursorWin.s
+                        part: "field"
+                        strokeColor: Qt.alpha(L.Lithic.scrim, 0.4)
+                        strokeWidth: 5 * cursorWin.s
+                    }
+                    L.CutRect {
+                        anchors.fill: parent
+                        part: "field"
+                        fill: Qt.alpha(L.Lithic.sel, 0.1 + 0.3 * target.press)
+                        strokeColor: L.Lithic.sel
+                        strokeWidth: 2 * cursorWin.s
+                    }
+                    SequentialAnimation {
+                        id: pressed
+                        NumberAnimation { target: target; property: "press"; to: 1; duration: L.Lithic.duration(90); easing.type: Easing.OutCubic }
+                        NumberAnimation { target: target; property: "press"; to: 0; duration: L.Lithic.duration(420); easing.type: Easing.OutCubic }
+                    }
+                    SequentialAnimation {
+                        id: beat
+                        loops: 2
+                        NumberAnimation { target: target; property: "press"; to: 0.8; duration: L.Lithic.duration(420); easing.type: Easing.InOutSine }
+                        NumberAnimation { target: target; property: "press"; to: 0; duration: L.Lithic.duration(420); easing.type: Easing.InOutSine }
+                    }
+                    Connections {
+                        target: root
+                        function onArrived(): void { pressed.restart(); }
+                        function onAskingChanged(): void {
+                            if (root.asking && !L.Lithic.reduceMotion)
+                                beat.restart();
+                        }
+                    }
+                }
 
                 // the trail: where the pointer was a moment ago on the same arc
                 Repeater {
@@ -268,9 +376,17 @@ Scope {
 
             readonly property real s: Tokens.uiScaleFor(screen ? screen.name : "")
             readonly property string st: root.status?.state ?? ""
-            readonly property string under: root.status?.say || root.status?.detail || ""
+            readonly property bool waiting: pillWin.st === "waiting"
+            // a question leads, with the task under it; otherwise the task leads
+            readonly property string lead: pillWin.waiting ? root.status?.detail || root.status?.title || "" : root.status?.title ?? ""
+            readonly property string under: pillWin.waiting ? (root.asking ? root.status?.title ?? "" : qsTr("Answer in Ryoni or by voice"))
+                : pillWin.st === "paused" ? root.status?.say || root.status?.detail || qsTr("You have the controls")
+                : root.status?.say || root.status?.detail || ""
+            // a question is a card with real buttons, not a passing notice
+            readonly property color ink: L.Lithic.paint(pillWin.waiting ? "dialogTitle" : "snackbarInk")
             // the agent's own pointer under the pill: fade and let its click reach the app below
-            readonly property bool stepAside: root.cursorShown && root.at?.output === screen?.name
+            // never while it waits for an answer
+            readonly property bool stepAside: root.working && root.cursorShown && root.at?.output === screen?.name
                 && PillPlace.underPill(root.at, screen?.width ?? 0, width, height, s)
 
             screen: Quickshell.screens.find(scr => scr.name === Wm.focusedOutput)
@@ -305,10 +421,10 @@ Scope {
 
                 L.CutRect {
                     anchors.fill: parent
-                    part: "snackbar"
-                    shadow: "snackbar"
-                    fill: L.Lithic.paint("snackbar")
-                    strokeColor: L.Lithic.paint("snackbarStroke")
+                    part: pillWin.waiting ? "dialog" : "snackbar"
+                    shadow: "snackbar" // a dialog's reaches past this small window
+                    fill: L.Lithic.paint(part)
+                    strokeColor: L.Lithic.paint(part + "Stroke")
                     strokeWidth: L.LithicTokens.size.hairline
                 }
 
@@ -324,9 +440,9 @@ Scope {
                         height: width
                         part: "badge"
                         // a faint ring, so a red or green orb still reads on a coloured plane
-                        strokeColor: Qt.alpha(L.Lithic.paint("snackbarInk"), 0.45)
+                        strokeColor: Qt.alpha(pillWin.ink, 0.45)
                         strokeWidth: L.LithicTokens.size.hairline
-                        fill: pillWin.st === "working" ? L.Lithic.paint("snackbarInk")
+                        fill: pillWin.st === "working" ? pillWin.ink
                             : L.Lithic.stone(pillWin.st === "paused" ? "attention" : pillWin.st === "waiting" ? "becoming"
                                 : pillWin.st === "done" ? "alive" : pillWin.st === "failed" ? "failed" : "")
                         SequentialAnimation on opacity {
@@ -340,49 +456,78 @@ Scope {
 
                     Column {
                         anchors.verticalCenter: parent.verticalCenter
-                        width: Math.min(420 * pillWin.s, Math.max(title.implicitWidth, detail.implicitWidth))
+                        // while it works only the title sets the width: Stop must not move under the pointer
+                        width: Math.min(420 * pillWin.s, Math.max(title.implicitWidth, pillWin.st === "working" ? 240 * pillWin.s : detail.implicitWidth))
                         L.Label {
                             id: title
                             width: parent.width
-                            text: root.status?.title ?? ""
-                            typeRole: "label"
-                            ink: L.Lithic.paint("snackbarInk")
-                            wrapMode: Text.Wrap
+                            text: pillWin.lead
+                            typeRole: pillWin.waiting ? "row" : "label"
+                            ink: pillWin.ink
+                            wrapMode: pillWin.waiting ? Text.Wrap : Text.NoWrap
                             elide: Text.ElideRight
-                            maximumLineCount: 2
+                            maximumLineCount: pillWin.waiting ? 3 : 1
                         }
-                        L.Label {
-                            id: detail
-                            visible: text !== ""
+                        Item {
+                            visible: detail.text !== ""
                             width: parent.width
-                            text: pillWin.under
-                            typeRole: "detail"
-                            ink: L.Lithic.paint("snackbarInk")
-                            opacity: 0.75
-                            elide: Text.ElideRight
-                            maximumLineCount: 1
+                            implicitHeight: detail.implicitHeight
+                            L.Label {
+                                id: detail
+                                width: parent.width - (hint.visible ? hint.implicitWidth + L.LithicTokens.space.s3 * pillWin.s : 0)
+                                text: pillWin.under
+                                typeRole: "detail"
+                                ink: pillWin.ink
+                                opacity: 0.75
+                                elide: Text.ElideRight
+                                maximumLineCount: 1
+                            }
+                            L.Label {
+                                id: hint
+                                visible: root.working && root.escStops
+                                anchors.right: parent.right
+                                text: qsTr("Esc twice stops")
+                                typeRole: "detail"
+                                ink: pillWin.ink
+                                opacity: 0.6
+                            }
                         }
                     }
 
                     L.Plaque {
-                        visible: pillWin.st === "working" || pillWin.st === "paused"
+                        visible: !root.asking && (pillWin.st === "working" || pillWin.st === "paused")
                         anchors.verticalCenter: parent.verticalCenter
                         kind: "quiet"
                         small: true
                         focusPolicy: Qt.NoFocus
                         tint: L.Lithic.paint("snackbarAction")
                         text: pillWin.st === "working" ? qsTr("Stop") : qsTr("Continue")
-                        onClicked: Quickshell.execDetached(["ryoku", "agent", pillWin.st === "working" ? "stop" : "resume"])
+                        onClicked: if (pillWin.st === "working" || root.settled())
+                            Quickshell.execDetached(["ryoku", "agent", pillWin.st === "working" ? "stop" : "resume"])
+                    }
+                    Repeater {
+                        // No sits where Stop was: a hand on its way to Stop must not land on Yes
+                        model: root.asking ? ["yes", "no"] : []
+                        delegate: L.Plaque {
+                            required property string modelData
+                            anchors.verticalCenter: parent?.verticalCenter
+                            kind: modelData === "yes" ? "gold" : "line"
+                            small: true
+                            focusPolicy: Qt.NoFocus
+                            text: modelData === "yes" ? qsTr("Yes") : qsTr("No")
+                            onClicked: if (modelData === "no" || root.settled())
+                                Quickshell.execDetached(["ryoku", "agent", "task", modelData])
+                        }
                     }
                     L.IconPlaque {
-                        visible: pillWin.st === "paused"
+                        visible: pillWin.st === "paused" || pillWin.waiting
                         anchors.verticalCenter: parent.verticalCenter
                         kind: "quiet"
                         small: true
                         focusPolicy: Qt.NoFocus
                         glyph: "close"
                         accessibleName: qsTr("Cancel the task")
-                        tint: L.Lithic.paint("snackbarAction")
+                        tint: pillWin.waiting ? pillWin.ink : L.Lithic.paint("snackbarAction")
                         onClicked: Quickshell.execDetached(["ryoku", "agent", "task", "cancel"])
                     }
                 }

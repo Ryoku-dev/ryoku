@@ -771,13 +771,15 @@ func actOnElement(ctx context.Context, verb, ref, value string) (string, error) 
 // showRef puts the shell's agent cursor on the control an accessibility
 // action is about to use, which moves no real pointer.
 func showRef(verb, ref string, target uiRef) {
-	action := map[string]string{"click": "click", "focus": "move", "set": "type"}[verb]
+	action := map[string]string{"click": "click", "focus": "move", "set": "type", "show": "ask"}[verb]
 	shot, err := lastCapture()
 	if action == "" || len(target.Box) != 4 || err != nil {
 		return
 	}
 	x, y := shot.logical(target.Box[0]+target.Box[2]/2, target.Box[1]+target.Box[3]/2)
-	showCursor(cursorEvent{Output: shot.Output, X: x, Y: y, Action: action, Label: cmp.Or(target.Name, ref)})
+	e := cursorEvent{Output: shot.Output, X: x, Y: y, Action: action, Label: cmp.Or(target.Name, ref)}
+	e.place(shot, target.Box)
+	showCursor(e)
 }
 
 // clickScreenText clicks the middle of an element's box, for text read from
@@ -791,13 +793,21 @@ func clickScreenText(ctx context.Context, verb, ref string, target uiRef) (strin
 		return "", err
 	}
 	defer session.close()
-	session.label = cmp.Or(target.Name, ref)
+	session.label, session.box = cmp.Or(target.Name, ref), target.Box
 	return "clicked the middle of " + ref, session.click(target.Box[0]+target.Box[2]/2, target.Box[1]+target.Box[3]/2, "left", 1, nil)
 }
 
 // pointAtElement moves the real pointer to a ref: a hover, or a click no
 // accessibility action stands for, such as a right or double click.
 func pointAtElement(ctx context.Context, verb, ref, button string, count int) (string, error) {
+	// show only draws: the owner is asked about a control and should see which
+	if verb == "show" {
+		target, _, err := loadRef(ref)
+		if err == nil {
+			showRef(verb, ref, target)
+		}
+		return "showing " + ref, err
+	}
 	if err := allowComputer(true); err != nil {
 		return "", err
 	}
@@ -816,7 +826,7 @@ func pointAtElement(ctx context.Context, verb, ref, button string, count int) (s
 		return "", err
 	}
 	defer session.close()
-	session.label = cmp.Or(target.Name, ref)
+	session.label, session.box = cmp.Or(target.Name, ref), target.Box
 	x, y := target.Box[0]+target.Box[2]/2, target.Box[1]+target.Box[3]/2
 	if verb == "hover" {
 		return "pointing at " + ref, session.hover(x, y)

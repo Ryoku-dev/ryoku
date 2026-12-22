@@ -26,6 +26,14 @@
   a tiled niri window gave no control a place; and an app that opens a dialog
   from its menu, as Thunar does, left the agent waiting for good.
 
+- **Esc twice stops computer use.** While an agent works, Esc pressed twice in
+  half a second stops it like Super+Ctrl+Escape does. `ryoku agent task yes|no`
+  answers a question Ryoni's task waits on, and so do "yes" and "no" by voice,
+  but only while there is a question.
+
+- **An agent that shows how marks the exact control.** `annotate` takes the ref
+  of a listed control, so the drawing no longer lands beside it.
+
 - **Browsers opened before the first agent task list their controls.** With
   computer use on, the desktop now asks for them at login.
 

@@ -20,6 +20,20 @@ type cursorEvent struct {
 	Y      int    `json:"y"`
 	Action string `json:"action"`
 	Label  string `json:"label,omitempty"`
+	// the control it is about, as x, y, width, height, when it is known
+	Box []int `json:"box,omitempty"`
+	// Esc twice stops the agent here
+	Esc bool `json:"esc,omitempty"`
+}
+
+// place puts an event on a control's box, given in the picture's pixels.
+func (e *cursorEvent) place(shot capture, box []int) {
+	if len(box) != 4 {
+		return
+	}
+	left, top := shot.logical(box[0], box[1])
+	right, bottom := shot.logical(box[0]+box[2], box[1]+box[3])
+	e.Box = []int{left, top, right - left, bottom - top}
 }
 
 // announceCursor tells the shell without waiting for it; tests swap it.
@@ -45,7 +59,7 @@ func clip(s string, n int) string {
 // showCursor announces an event and remembers it, so key and type, which
 // have no point of their own, show beside where the agent last was.
 func showCursor(e cursorEvent) {
-	e.Label = clip(e.Label, 40)
+	e.Label, e.Esc = clip(e.Label, 40), escStops.Load()
 	announceCursor(e)
 	if dir, err := agentRuntime(); err == nil {
 		body, _ := json.Marshal(e)
@@ -64,6 +78,9 @@ func showAtCursor(action, label string) {
 		return
 	}
 	e.Action, e.Label = action, label
+	if action == "key" {
+		e.Box = nil // a shortcut belongs to the app, not to the last field
+	}
 	showCursor(e)
 }
 

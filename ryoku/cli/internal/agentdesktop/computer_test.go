@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"encoding/base64"
+	"encoding/binary"
 	"encoding/json"
 	"fmt"
 	"io"
@@ -11,6 +12,7 @@ import (
 	"net/http/httptest"
 	"os"
 	"path/filepath"
+	"reflect"
 	"slices"
 	"strings"
 	"testing"
@@ -537,15 +539,15 @@ func TestCursorAnnouncements(t *testing.T) {
 	showAtCursor("type", clip("a long sentence typed into the field by the agent", 30))
 	showAtCursor("key", "ctrl+s")
 	want := []cursorEvent{
-		{Output: "DP-1", X: 812, Y: 440, Action: "click", Label: "Post"},
-		{Output: "DP-1", X: 3, Y: 3, Action: "type", Label: "e5"},
-		{Output: "DP-1", X: 3, Y: 3, Action: "type", Label: "a long sentence typed into th…"},
+		{Output: "DP-1", X: 812, Y: 440, Action: "click", Label: "Post", Box: []int{800, 430, 24, 20}},
+		{Output: "DP-1", X: 3, Y: 3, Action: "type", Label: "e5", Box: []int{0, 0, 5, 5}},
+		{Output: "DP-1", X: 3, Y: 3, Action: "type", Label: "a long sentence typed into th…", Box: []int{0, 0, 5, 5}},
 		{Output: "DP-1", X: 3, Y: 3, Action: "key", Label: "ctrl+s"},
 	}
-	if !slices.Equal(seen, want) {
+	if !reflect.DeepEqual(seen, want) {
 		t.Errorf("announced %+v\nwant %+v", seen, want)
 	}
-	if raw, _ := json.Marshal(want[0]); string(raw) != `{"output":"DP-1","x":812,"y":440,"action":"click","label":"Post"}` {
+	if raw, _ := json.Marshal(want[0]); string(raw) != `{"output":"DP-1","x":812,"y":440,"action":"click","label":"Post","box":[800,430,24,20]}` {
 		t.Errorf("cursor JSON %s", raw)
 	}
 	// a stopped agent shows nothing
@@ -716,4 +718,83 @@ func TestDragTakesAFreehandStroke(t *testing.T) {
 		return
 	}
 	t.Fatal("no drag tool")
+}
+
+// Esc twice stops an agent at work; with none at work it is the owner's own.
+func TestEscTwiceStopsAnAgentAtWork(t *testing.T) {
+	t.Setenv("XDG_RUNTIME_DIR", t.TempDir())
+	event := func(kind, code uint16, value uint32) []byte {
+		b := make([]byte, 24)
+		binary.NativeEndian.PutUint16(b[16:], kind)
+		binary.NativeEndian.PutUint16(b[18:], code)
+		binary.NativeEndian.PutUint32(b[20:], value)
+		return b
+	}
+	tap := func(code uint16) []byte {
+		return slices.Concat(event(4, 4, 1), event(1, code, 1), event(0, 0, 0), event(1, code, 0), event(0, 0, 0))
+	}
+	stops := 0
+	old := onEscTwice
+	t.Cleanup(func() { onEscTwice = old; ownerInputAt.Store(0) })
+	onEscTwice = func() { stops++ }
+	run := func(keys ...uint16) int {
+		stops = 0
+		var stream []byte
+		for _, k := range keys {
+			stream = append(stream, tap(k)...)
+		}
+		readOwnerInput(io.NopCloser(bytes.NewReader(stream)))
+		return stops
+	}
+	if n := run(1, 1); n != 0 {
+		t.Errorf("stopped %d times with no agent at work", n)
+	}
+	dir, err := agentRuntime()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(dir, "driving"), nil, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	for _, c := range []struct {
+		keys []uint16
+		want int
+	}{{[]uint16{1, 1}, 1}, {[]uint16{1}, 0}, {[]uint16{1, 30, 1}, 0}, {[]uint16{1, 1, 1}, 1}} {
+		if n := run(c.keys...); n != c.want {
+			t.Errorf("keys %v stopped %d times, want %d", c.keys, n, c.want)
+		}
+	}
+	var s stopKeys
+	at := time.Now()
+	if s.press(1, at) || s.press(1, at.Add(time.Second)) {
+		t.Error("two slow presses stopped the agent")
+	}
+	// a held key repeats with value 2 and is one press
+	stops = 0
+	readOwnerInput(io.NopCloser(bytes.NewReader(slices.Concat(event(1, 1, 1), event(1, 1, 2), event(1, 1, 2)))))
+	if stops != 0 {
+		t.Error("a held Esc stopped the agent")
+	}
+}
+
+func TestYesByVoiceNeedsAQuestion(t *testing.T) {
+	t.Setenv("XDG_RUNTIME_DIR", t.TempDir())
+	dir, err := agentRuntime()
+	if err != nil {
+		t.Fatal(err)
+	}
+	task := func(body string) {
+		if err := os.WriteFile(filepath.Join(dir, "task.json"), []byte(body), 0o600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	task(`{"state":"working"}`)
+	if _, handled, _ := taskVoice(context.Background(), "yes"); handled {
+		t.Error("yes was taken with nothing asked")
+	}
+	task(`{"state":"paused","question":"Press “Send” in New message?"}`)
+	reply, handled, err := taskVoice(context.Background(), "keep going")
+	if err != nil || !handled || !strings.Contains(reply, "Press “Send”") {
+		t.Errorf("keep going answered a question: %q %v %v", reply, handled, err)
+	}
 }

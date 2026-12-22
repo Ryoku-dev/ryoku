@@ -403,6 +403,25 @@ func TestAnnotateFindsWhatToMark(t *testing.T) {
 	if asked != "the year 1991" || len(drawn) != 1 || drawn[0].X != 737 || drawn[0].Y != 284 || drawn[0].W != 94 || drawn[0].H != 39 {
 		t.Errorf("asked %q, drew %+v", asked, drawn)
 	}
+	// a listed control needs no search: its own box is used, and one out of view is refused
+	ui, _ := json.Marshal(savedUI{Refs: map[string]uiRef{"e4": {Box: []int{346, 60, 588, 34}}, "e5": {}}})
+	if err := os.WriteFile(filepath.Join(dir, "ui.json"), ui, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	asked, drawn = "", nil
+	for _, tool := range mcpTools() {
+		if tool.Name == "annotate" {
+			if _, err := tool.run(context.Background(), map[string]any{"kind": "box", "ref": "e4", "find": "the name", "text": "Your name"}); err != nil {
+				t.Fatal(err)
+			}
+			if _, err := tool.run(context.Background(), map[string]any{"kind": "box", "ref": "e5"}); err == nil {
+				t.Error("drew around a control that is out of view")
+			}
+		}
+	}
+	if asked != "" || len(drawn) != 1 || drawn[0].X != 346 || drawn[0].Y != 60 || drawn[0].W != 588 || drawn[0].H != 34 {
+		t.Errorf("asked %q, drew %+v", asked, drawn)
+	}
 }
 
 // Recording a demo, the agent wrote two notes in a row and the second landed on

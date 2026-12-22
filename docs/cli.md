@@ -827,7 +827,8 @@ mouse and keyboard like a person. It is off until the owner turns it on in
 | `ryoku agent speech transcribe <openai\|groq\|xai\|elevenlabs> <wav>` / `say <openai\|elevenlabs\|xai> <text> <out>` | Hosted speech-to-text and voices with those keys, for `stt=` and `tts=` in `dictation.conf` |
 | `ryoku agent config get\|set decide [jev\|openai]` | The decision model voice asks about other ways of saying a command |
 | `ryoku agent config get\|set computer-use [true\|false]` | The owner's opt-in, in `~/.config/ryoku/agent.conf` |
-| `ryoku agent stop` / `resume` | Hold every input action until resumed; Super+Ctrl+Escape runs `stop` |
+| `ryoku agent stop` / `resume` | Hold every input action until resumed; Super+Ctrl+Escape, or Esc twice while an agent acts, runs `stop` |
+| `ryoku agent task pause\|resume\|cancel\|yes\|no\|status` | Control Ryoni's computer task; `yes` and `no` answer the step it waits on |
 | `ryoku agent run screen.capture` | A screenshot scaled to at most 1568 px, and its coordinate mapping |
 | `ryoku agent run ui.snapshot` | The focused window's controls from the accessibility tree, as refs `e1`, `e2`... |
 | `ryoku agent run ui.locate "<description>"` | Sends a screenshot to TypeSafe Jev (the owner's key) and prints the centre of what was described, in that screenshot's pixels, or refuses when Jev does not see it |

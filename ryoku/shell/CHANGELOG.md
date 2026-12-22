@@ -33,6 +33,11 @@
   window on that screen's workspace, and each screen's bar marks its own. The
   Modules page pins and unpins apps, and its search finds any installed app, and the pins are the dock's own, so the
   Stage Editor and `ryoku-shell dock pin` change the same list.
+- **Computer use shows what it is about to touch.** The screen's edges light up
+  while an agent works, a frame closes in on the control it goes for, and a
+  step that sends, buys or deletes waits on a card with Yes and No. Stop stays
+  in one place for the whole task, and after a stop the pill says you have the
+  controls.
 - **Dock icons for apps whose desktop id ends in `.desktop` launch and group
   again.** The dock stripped `.desktop` from every id before asking the desktop
   database, so an id like `ai.opencode.desktop` (from

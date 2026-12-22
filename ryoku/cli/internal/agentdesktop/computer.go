@@ -172,8 +172,23 @@ func stopComputerUse() error {
 	if err := os.WriteFile(path, []byte(time.Now().Format(time.RFC3339)+"\n"), 0o600); err != nil {
 		return err
 	}
+	if taskLive() {
+		return nil // the pill says so, with a way to carry on
+	}
 	_ = exec.Command("notify-send", "-a", "Ryoku", "-i", "front_hand", "Computer use stopped",
 		"Agents cannot use the mouse or keyboard until you resume it in Ryoku Settings › Voice and agents.").Start()
+	return nil
+}
+
+// ownerStop takes the mouse and keyboard back and pauses Ryoni's task now,
+// not at its next refused action, so the pill answers at once.
+func ownerStop() error {
+	if err := stopComputerUse(); err != nil {
+		return err
+	}
+	if taskLive() {
+		_, _ = taskControl("pause")
+	}
 	return nil
 }
 
@@ -241,6 +256,10 @@ func announceDriving() {
 		return
 	}
 	_ = os.WriteFile(mark, nil, 0o600)
+	// Ryoni's task has the pill, with its own Stop
+	if taskLive() {
+		return
+	}
 	self, err := os.Executable()
 	if err != nil {
 		self = "ryoku"
@@ -371,8 +390,10 @@ type pointerSession struct {
 	at    [2]int
 	known bool
 	moved bool
-	// what the shell's cursor says, when the caller knows better than "Click"
+	// what the shell's cursor says, when the caller knows better than "Click",
+	// and the control it is about
 	label string
+	box   []int
 }
 
 func openPointerSession(ctx context.Context, client *wm.Client) (*pointerSession, error) {
@@ -469,7 +490,9 @@ func (p *pointerSession) glide(x, y int) error {
 // show puts the shell's agent cursor on an image point.
 func (p *pointerSession) show(x, y int, action, label string) {
 	lx, ly := p.shot.logical(x, y)
-	showCursor(cursorEvent{Output: p.shot.Output, X: lx, Y: ly, Action: action, Label: cmp.Or(p.label, label)})
+	e := cursorEvent{Output: p.shot.Output, X: lx, Y: ly, Action: action, Label: cmp.Or(p.label, label)}
+	e.place(p.shot, p.box)
+	showCursor(e)
 }
 
 // hover shows the cursor and glides there, to open a menu or a tooltip.
