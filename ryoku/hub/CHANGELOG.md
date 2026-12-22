@@ -6,6 +6,11 @@
   the page header now follows your clock format.
 - **Voice typing offers GigaAM v4 for Russian (#1218).** A 255 MB model that also
   handles English. It needs the newer transcription engine this release ships.
+- **The second GPU is read at startup instead of waiting for About.** The
+  `SysInfo` startup probe only read the first graphics card, so `sysGpu2` stayed
+  empty until About opened and ran `SysInfo.load()`. It now reads the second GPU
+  with the same `clean_gpu` pipeline as `ryoku-sysinfo`, appended at the end so
+  existing field indices stay unchanged.
 - **Two computers with the same name keep their own Ember key.** The name sent for
   the key was only the hostname, `ryoku` on most installs, and a new key replaces
   the one with the same name. It now carries a short mark for each computer, such
