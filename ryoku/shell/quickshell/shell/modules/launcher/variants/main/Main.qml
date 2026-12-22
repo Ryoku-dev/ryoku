@@ -4,6 +4,7 @@ import Quickshell
 import Quickshell.Io
 import Quickshell.Wayland
 import Ryoku.Ui.Singletons
+import shell.services as Services
 import "../../shared/Singletons"
 import "../../shared/providers" as SharedProviders
 import "." as MainVariant
@@ -71,6 +72,7 @@ Scope {
             color: "transparent"
             exclusionMode: ExclusionMode.Ignore
             WlrLayershell.namespace: "launcher"
+            Services.AgentHold { name: "launcher-" + (win.modelData ? win.modelData.name : ""); held: win.visible }
             WlrLayershell.layer: WlrLayer.Overlay
             // hold the grab until the window unmaps (end of the close morph).
             // dropping it while still mapped strands the keyboard on the dead

@@ -9,6 +9,7 @@ import Quickshell.Widgets
 import Lithic
 import Ryoku.Ui
 import Ryoku.Ui.Singletons
+import shell.services as Services
 import "../../shared/Singletons"
 import "../../shared/lib/lifecycle.js" as Lifecycle
 import "." as HeroVariant
@@ -112,6 +113,7 @@ PanelWindow {
     anchors { top: true; bottom: true; left: true; right: true }
     exclusionMode: ExclusionMode.Ignore
     WlrLayershell.namespace: "launcher"
+    Services.AgentHold { name: "launcher-" + (modelData ? modelData.name : ""); held: win.visible }
     WlrLayershell.layer: WlrLayer.Overlay
     WlrLayershell.keyboardFocus: WlrKeyboardFocus.Exclusive
     mask: inputEnabled ? fullInputRegion : emptyInputRegion

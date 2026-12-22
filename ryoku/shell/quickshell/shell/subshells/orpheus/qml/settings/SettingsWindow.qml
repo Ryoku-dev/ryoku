@@ -6,6 +6,7 @@ import Quickshell.Wayland
 import Lithic as L
 import Ryoku.Blobs
 import Ryoku.Ui.Singletons
+import shell.services as Services
 import shell.barkit as Pill
 import "../kit" as K
 import "pages" as P
@@ -182,6 +183,7 @@ Scope {
             exclusionMode: ExclusionMode.Ignore
             WlrLayershell.layer: WlrLayer.Overlay
             WlrLayershell.namespace: "ryoku-orpheus-settings"
+            Services.AgentHold { name: "settings"; held: true }
             WlrLayershell.keyboardFocus: WlrKeyboardFocus.Exclusive
 
             onRequestedOpenChanged: requestedOpen ? showSheet() : hideSheet()

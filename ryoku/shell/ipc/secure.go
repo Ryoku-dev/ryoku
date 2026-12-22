@@ -61,35 +61,39 @@ func secureSurface(name string, up bool) {
 }
 
 // startSecure lets the shell's own password fields, such as Wi-Fi's, say when
-// they have the keyboard, and its power menu and questions too: Enter there
-// shuts down, whatever window the compositor still calls focused.
+// they have the keyboard, and by name every panel that takes it: Enter in the
+// power menu shuts down, and in the launcher it runs what was typed.
 func (d *daemon) startSecure() {
 	left, _ := filepath.Glob(filepath.Join(secureDir(), "secure-*"))
 	for _, path := range left {
 		_ = os.Remove(path)
 	}
+	var mu sync.Mutex
 	held := map[string]*time.Timer{}
-	for _, name := range []string{"field", "question"} {
-		held[name] = time.AfterFunc(time.Hour, func() { secureSurface(name, false) })
-		held[name].Stop()
-	}
 	d.registerCall("agent.secure", func(raw json.RawMessage) (any, error) {
 		var p struct {
-			On       bool `json:"on"`
-			Question bool `json:"question"`
+			On   bool   `json:"on"`
+			Name string `json:"name"`
 		}
 		if err := json.Unmarshal(raw, &p); err != nil {
 			return nil, err
 		}
-		name := "field"
-		if p.Question {
-			name = "question"
+		// a shell that is restarted never says off, and a panel can stand for long
+		name, most := "field", 10*time.Minute
+		if p.Name != "" {
+			name, most = "panel-"+filepath.Base(p.Name), time.Hour
 		}
-		held[name].Stop()
+		mu.Lock()
+		defer mu.Unlock()
+		if last := held[name]; last != nil {
+			last.Stop()
+			delete(held, name)
+		} else if !p.On {
+			return map[string]any{"ok": true}, nil
+		}
 		secureSurface(name, p.On)
 		if p.On {
-			// a shell that is restarted never says off, and a question can stand for long
-			held[name].Reset(map[string]time.Duration{"field": 10 * time.Minute, "question": time.Hour}[name])
+			held[name] = time.AfterFunc(most, func() { secureSurface(name, false) })
 		}
 		return map[string]any{"ok": true}, nil
 	})

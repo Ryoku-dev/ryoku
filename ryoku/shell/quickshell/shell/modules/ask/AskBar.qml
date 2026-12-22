@@ -57,6 +57,7 @@ Scope {
         anchors { top: true; bottom: true; left: true; right: true }
         WlrLayershell.layer: WlrLayer.Overlay
         WlrLayershell.namespace: "ryoku-ask"
+        AgentHold { name: "ask-" + (root.screen ? root.screen.name : ""); held: panel.visible }
         WlrLayershell.keyboardFocus: !root.active ? WlrKeyboardFocus.None
             : surface.yieldsKeyboard ? WlrKeyboardFocus.OnDemand : WlrKeyboardFocus.Exclusive
         mask: Region {

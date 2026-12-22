@@ -11,7 +11,7 @@ import (
 	"time"
 )
 
-var errSecure = errors.New("a password prompt, a question of the desktop itself or the lock screen is open, so nothing can be typed or clicked. The owner has to answer it themselves. Ask them to, then continue")
+var errSecure = errors.New("a password prompt, a question or a panel of the desktop itself (launcher, sidebar, clipboard) or the lock screen is open, so nothing can be typed or clicked. The owner has to answer or close it themselves. Ask them to, then continue")
 
 // secureOpen reports whether a password or a question of Ryoku's own is up. The
 // shell writes a file for each (shell/ipc/secure.go) and the lock screen has

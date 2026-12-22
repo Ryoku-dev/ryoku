@@ -103,6 +103,7 @@ Scope {
         anchors { top: true; bottom: true; left: true; right: true }
         WlrLayershell.layer: WlrLayer.Overlay
         WlrLayershell.namespace: "ryoku-corner-dismiss"
+        AgentHold { name: "sidebar-" + (root.screen ? root.screen.name : ""); held: root.active }
         // Both windows must be modal for the click-away surface to receive input.
         WlrLayershell.keyboardFocus: root.active ? WlrKeyboardFocus.Exclusive : WlrKeyboardFocus.None
         mask: Region {

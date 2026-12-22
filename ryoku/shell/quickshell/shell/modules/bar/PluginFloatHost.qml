@@ -140,6 +140,7 @@ Scope {
             anchors { top: true; bottom: true; left: true; right: true }
             WlrLayershell.layer: WlrLayer.Overlay
             WlrLayershell.namespace: "ryoku-plugin"
+            AgentHold { name: "plugin"; held: win.up }
             WlrLayershell.keyboardFocus: win.up ? WlrKeyboardFocus.Exclusive : WlrKeyboardFocus.None
 
             Component.onCompleted: Qt.callLater(function () { win.ready = true; })

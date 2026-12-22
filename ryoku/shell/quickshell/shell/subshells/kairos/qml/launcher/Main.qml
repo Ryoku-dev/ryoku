@@ -193,6 +193,7 @@ Scope {
             exclusionMode: ExclusionMode.Ignore
             WlrLayershell.layer: WlrLayer.Overlay
             WlrLayershell.namespace: "launcher"
+            Ryoku.AgentHold { name: "launcher-" + (win.modelData ? win.modelData.name : ""); held: win.visible }
             WlrLayershell.keyboardFocus:
                 root.openRequested ? WlrKeyboardFocus.Exclusive : WlrKeyboardFocus.None
             anchors { top: true; bottom: true; left: true; right: true }

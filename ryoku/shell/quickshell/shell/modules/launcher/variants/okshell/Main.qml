@@ -213,6 +213,7 @@ Scope {
             exclusionMode: ExclusionMode.Ignore
             WlrLayershell.layer: WlrLayer.Overlay
             WlrLayershell.namespace: "launcher"
+            AgentHold { name: "launcher-" + (win.modelData ? win.modelData.name : ""); held: win.visible }
             WlrLayershell.keyboardFocus: WlrKeyboardFocus.Exclusive
             anchors { top: true; bottom: true; left: true; right: true }
 

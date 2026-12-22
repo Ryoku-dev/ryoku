@@ -6,6 +6,7 @@ import Quickshell
 import Quickshell.Wayland
 import Lithic
 import Ryoku.Ui.Singletons
+import shell.services as Services
 import "../ask/look"
 
 // One window follows the requested output; its frame rests during the linger.
@@ -51,6 +52,7 @@ Scope {
         anchors { top: true; bottom: true; left: true; right: true }
         WlrLayershell.layer: WlrLayer.Overlay
         WlrLayershell.namespace: "ryoku-kit"
+        Services.AgentHold { name: "kit-" + (root.screen ? root.screen.name : ""); held: panel.visible }
         WlrLayershell.keyboardFocus: root.active ? WlrKeyboardFocus.Exclusive : WlrKeyboardFocus.None
 
         // the resting tabs float on the desktop; the scrim sets them off it

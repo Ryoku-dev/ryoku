@@ -41,6 +41,7 @@ PanelWindow {
     anchors { top: true; bottom: true; left: true; right: true }
     WlrLayershell.layer: WlrLayer.Overlay
     WlrLayershell.namespace: "launcher"
+    AgentHold { name: "launcher-" + (win.screen ? win.screen.name : ""); held: win.shown }
     WlrLayershell.keyboardFocus: win.open ? WlrKeyboardFocus.Exclusive : WlrKeyboardFocus.None
 
     Item {

@@ -73,12 +73,15 @@ func TestPasswordSurfacesHoldAgentsBack(t *testing.T) {
 		}
 		waitMarked(t, "field", on)
 	}
-	// a question of the desktop has a mark of its own
-	for _, body := range []string{`{"on":true,"question":true}`, `{"on":false}`} {
+	// every panel has a mark of its own, so one that closes does not free the keys of another
+	for _, body := range []string{`{"on":true,"name":"power"}`, `{"on":true,"name":"launcher-DP-1"}`, `{"on":false}`, `{"on":false,"name":"launcher-DP-1"}`} {
 		if _, err := field(json.RawMessage(body)); err != nil {
 			t.Fatal(err)
 		}
-		waitMarked(t, "question", true)
+	}
+	waitMarked(t, "panel-launcher-DP-1", false)
+	if !marked("panel-power") {
+		t.Error("the power menu lost its mark when the launcher closed")
 	}
 	// off and on again at once: the late removal must not win
 	secureSurface("keyring", true)

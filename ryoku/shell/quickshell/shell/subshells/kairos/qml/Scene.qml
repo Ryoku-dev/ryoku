@@ -87,6 +87,7 @@ Item {
         WlrLayershell.keyboardFocus: island.quickOpen
             ? WlrKeyboardFocus.Exclusive : WlrKeyboardFocus.None
         WlrLayershell.namespace: "ryoku-bar"
+        AgentHold { name: "card-" + (win.screen ? win.screen.name : ""); held: island.quickOpen }
 
         // as tall as the screen so the surface never resizes mid-morph, and so the shade's
         // click-away is this one window: hyprland keeps the pointer on an exclusive layer

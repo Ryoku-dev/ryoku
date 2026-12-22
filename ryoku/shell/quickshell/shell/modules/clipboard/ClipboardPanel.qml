@@ -48,6 +48,7 @@ Scope {
         anchors { top: true; bottom: true; left: true; right: true }
         WlrLayershell.layer: WlrLayer.Overlay
         WlrLayershell.namespace: "clipboard"
+        AgentHold { name: "clipboard-" + (root.screen ? root.screen.name : ""); held: panel.visible }
         WlrLayershell.keyboardFocus: root.active ? WlrKeyboardFocus.Exclusive : WlrKeyboardFocus.None
         mask: Region {
             width: panel.width

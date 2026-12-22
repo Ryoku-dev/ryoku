@@ -3,6 +3,7 @@ singleton ShellState ShellState.qml
 singleton GameBarStore GameBarStore.qml
 singleton SidebarState SidebarState.qml
 ServiceLoader ServiceLoader.qml
+AgentHold AgentHold.qml
 singleton Theme Theme.qml
 singleton Scheme Scheme.qml
 singleton Config Config.qml

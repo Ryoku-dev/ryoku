@@ -846,6 +846,7 @@ Item {
         WlrLayershell.keyboardFocus: scene.cardKey !== ""
             ? WlrKeyboardFocus.Exclusive : WlrKeyboardFocus.None
         WlrLayershell.namespace: "ryoku-bar"
+        AgentHold { name: "card-" + (win.screen ? win.screen.name : ""); held: scene.cardKey !== "" }
 
         property string layoutSpan: "islands"
         property real morph: 1

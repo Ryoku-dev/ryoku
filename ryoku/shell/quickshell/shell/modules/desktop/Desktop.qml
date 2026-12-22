@@ -646,6 +646,7 @@ Scope {
         WlrLayershell.layer: (root.stageComposing || win.kbWanted > 0)
             ? WlrLayer.Top : WlrLayer.Bottom
         WlrLayershell.namespace: "ryoku-widgets"
+        Services.AgentHold { name: "desktop-" + (root.screen ? root.screen.name : ""); held: root.active && win.WlrLayershell.keyboardFocus === WlrKeyboardFocus.Exclusive }
         Connections {
             target: win.contentItem?.Window.window ?? null
             enabled: !root.surfaceReady

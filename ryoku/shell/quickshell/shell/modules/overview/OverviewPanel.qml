@@ -4,6 +4,7 @@ import QtQuick
 import Quickshell
 import Quickshell.Wayland
 import Ryoku.Ui.Singletons
+import shell.services as Services
 import "Singletons"
 import "../../services/lib/screens.js" as Screens
 
@@ -56,6 +57,7 @@ Scope {
         color: "transparent"
         exclusiveZone: 0
         WlrLayershell.namespace: "overview"
+        Services.AgentHold { name: "overview-" + (root.screen ? root.screen.name : ""); held: win.visible }
         WlrLayershell.layer: WlrLayer.Overlay
         // Only the focused monitor grabs the keyboard, so keys never double-fire.
         WlrLayershell.keyboardFocus: (shown && isFocused) ? WlrKeyboardFocus.Exclusive : WlrKeyboardFocus.None
