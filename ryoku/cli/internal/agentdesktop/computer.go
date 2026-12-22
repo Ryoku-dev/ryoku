@@ -232,6 +232,17 @@ func inputBlocked() error {
 	if !computerUseEnabled() {
 		return errComputerOff
 	}
+	if err := inputStopped(); err != nil {
+		return err
+	}
+	if ownerBusy() {
+		return errOwnerBusy
+	}
+	return nil
+}
+
+// inputStopped holds for whatever reaches an app, by way of its keys or not.
+func inputStopped() error {
 	if path := stopPath(); path != "" {
 		if _, err := os.Stat(path); err == nil {
 			return errStopped
@@ -239,9 +250,6 @@ func inputBlocked() error {
 	}
 	if secureOpen() {
 		return errSecure
-	}
-	if ownerBusy() {
-		return errOwnerBusy
 	}
 	return nil
 }

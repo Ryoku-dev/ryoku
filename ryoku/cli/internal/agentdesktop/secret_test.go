@@ -2,9 +2,11 @@ package agentdesktop
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"os"
 	"os/exec"
+	"path/filepath"
 	"strings"
 	"testing"
 	"time"
@@ -134,6 +136,27 @@ func TestNothingIsTypedAtAPasswordPrompt(t *testing.T) {
 	}
 	if _, err := runType(context.Background(), []string{"hunter2"}); err == nil {
 		t.Error("the operation typed it")
+	}
+	// kitty takes text through its socket, past the keyboard
+	id := fmt.Sprintf("%d-1", os.Getpid())
+	if err := os.WriteFile(filepath.Join(os.Getenv("XDG_RUNTIME_DIR"), fmt.Sprintf("kitty-%d.sock", os.Getpid())), nil, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := typeInTerminal(context.Background(), []string{id, "hunter2", "nothing"}); !errors.Is(err, errWaitsForSecret) {
+		t.Errorf("terminal.type: %v", err)
+	}
+	if _, err := os.Stat(began); err == nil {
+		t.Error("the keyboard ran")
+	}
+}
+
+func TestTypedTextPressesNoEditingKeys(t *testing.T) {
+	allowedBox(t)
+	began := slowKeyboard(t)
+	for _, text := range []string{"ls\b\brm x", "\x7f", "\x1b"} {
+		if err := typeText(context.Background(), text); err == nil {
+			t.Errorf("%q was typed", text)
+		}
 	}
 	if _, err := os.Stat(began); err == nil {
 		t.Error("the keyboard ran")

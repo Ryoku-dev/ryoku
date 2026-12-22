@@ -8,6 +8,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"strconv"
 	"strings"
 )
 
@@ -140,6 +141,13 @@ func typeInTerminal(ctx context.Context, args []string) (string, error) {
 	sock, match, err := terminalTarget(args[0])
 	if err != nil {
 		return "", err
+	}
+	if err := inputStopped(); err != nil {
+		return "", err
+	}
+	pid, _, _ := strings.Cut(args[0], "-")
+	if n, err := strconv.Atoi(pid); err != nil || typingInto(n) == typingSecret {
+		return "", errWaitsForSecret
 	}
 	// arguments carry no control characters, so Enter is its own choice
 	text := args[1]

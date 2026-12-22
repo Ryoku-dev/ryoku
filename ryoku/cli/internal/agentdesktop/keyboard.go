@@ -8,6 +8,7 @@ import (
 	"slices"
 	"strings"
 	"time"
+	"unicode"
 	"unicode/utf8"
 )
 
@@ -117,6 +118,10 @@ func typeText(ctx context.Context, text string) error {
 	}
 	if text == "" || len(text) > 20000 || !utf8.ValidString(text) {
 		return errors.New("type needs 1 to 20000 bytes of UTF-8 text")
+	}
+	// wtype makes keys of these: Backspace and Delete take away what was shown
+	if strings.ContainsFunc(text, func(r rune) bool { return unicode.IsControl(r) && !strings.ContainsRune("\t"+lineBreaks, r) }) {
+		return errors.New("type takes no control characters but tabs and line breaks. Press keys with key")
 	}
 	return runWtype(ctx, typeArgs, text)
 }

@@ -203,12 +203,14 @@ func atPrompt(p process) bool {
 	return true
 }
 
+var errWaitsForSecret = errors.New("this terminal waits for a password. Passwords are the owner's to type: ask them to")
+
 // refuseSecret is asked right before keys go out: a prompt can appear after
 // the last look.
 func refuseSecret(ctx context.Context) error {
 	pid, err := frontPid(ctx)
 	if err == nil && typingInto(pid) == typingSecret {
-		return errors.New("this terminal waits for a password. Passwords are the owner's to type: ask them to")
+		return errWaitsForSecret
 	}
 	return err
 }

@@ -752,6 +752,9 @@ func actOnElement(ctx context.Context, verb, ref, value string) (string, error) 
 		}
 		return "focused " + ref, nil
 	case "set":
+		if role == "password text" && !ownerSpeaking {
+			return "", fmt.Errorf("%s is a password field. Passwords are the owner's to type: ask them to", ref)
+		}
 		if node.has(ctx, "EditableText") {
 			var ok bool
 			if err := node.call(ctx, "org.a11y.atspi.EditableText", "SetTextContents", &ok, value); err == nil && ok {
@@ -764,6 +767,9 @@ func actOnElement(ctx context.Context, verb, ref, value string) (string, error) 
 		}
 		if strings.ContainsAny(value, lineBreaks) {
 			return "", fmt.Errorf("%s can only be typed into, and a line break would press Enter there. Type it instead", ref)
+		}
+		if err := refuseSecret(ctx); err != nil {
+			return "", err
 		}
 		if err := pressKey(ctx, "ctrl+a", 1); err != nil {
 			return "", err
