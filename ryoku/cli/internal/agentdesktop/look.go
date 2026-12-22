@@ -6,7 +6,6 @@ import (
 	"encoding/base64"
 	"encoding/json"
 	"errors"
-	"image"
 	"math"
 	"os"
 	"os/exec"
@@ -48,50 +47,12 @@ type deskLook struct {
 	OwnerBusy bool `json:"ownerBusy,omitempty"`
 	// what typed text would reach in this window's terminals: open, secret or unknown
 	Typing string `json:"typing,omitempty"`
-	// the mean colour of each patch of the window, to tell one photo from
-	// another where nothing on screen has a name
-	Colors string `json:"colors,omitempty"`
 	// tells one clipboard from another; only when asked for
 	Clip string `json:"clip,omitempty"`
 	shot capture
 }
 
-const patch = 40
-
-func colorsOf(shot capture) (string, error) {
-	file, err := os.Open(shot.Path)
-	if err != nil {
-		return "", err
-	}
-	defer file.Close()
-	src, _, err := image.Decode(file)
-	if err != nil {
-		return "", err
-	}
-	in := src.Bounds()
-	if w := shot.Window; w != nil {
-		in = in.Intersect(image.Rect(w[0], w[1], w[0]+w[2], w[1]+w[3]))
-	}
-	var out []byte
-	for y := in.Min.Y; y < in.Max.Y; y += patch {
-		for x := in.Min.X; x < in.Max.X; x += patch {
-			var sum [3]uint32
-			n := uint32(0)
-			for v := y; v < min(y+patch, in.Max.Y); v += 2 {
-				for u := x; u < min(x+patch, in.Max.X); u += 2 {
-					r, g, b, _ := src.At(u, v).RGBA()
-					sum[0], sum[1], sum[2], n = sum[0]+r>>8, sum[1]+g>>8, sum[2]+b>>8, n+1
-				}
-			}
-			for _, c := range sum {
-				out = append(out, byte(c/n))
-			}
-		}
-	}
-	return base64.StdEncoding.EncodeToString(out), nil
-}
-
-func lookAtDesktop(ctx context.Context, client *wm.Client, windowID string, picture, settle, colors bool) (deskLook, error) {
+func lookAtDesktop(ctx context.Context, client *wm.Client, windowID string, picture, settle bool) (deskLook, error) {
 	if err := allowComputer(false); err != nil {
 		return deskLook{}, err
 	}
@@ -148,18 +109,11 @@ func lookAtDesktop(ctx context.Context, client *wm.Client, windowID string, pict
 	if secureOpen() {
 		out.Typing = typingSecret
 	}
-	if picture = picture || target != nil && len(out.Controls) == 0; picture || colors {
+	if picture || target != nil && len(out.Controls) == 0 {
 		if err := shoot(ctx, shot); err != nil {
 			return deskLook{}, err
 		}
-		if picture {
-			out.shot = shot
-		}
-	}
-	if colors {
-		if out.Colors, err = colorsOf(shot); err != nil {
-			return deskLook{}, err
-		}
+		out.shot = shot
 	}
 	return out, nil
 }
@@ -226,8 +180,7 @@ func sameFrame(a, b []byte) bool {
 func lookTool(ctx context.Context, args map[string]any) ([]map[string]any, error) {
 	picture, _ := args["picture"].(bool)
 	settle, _ := args["settle"].(bool)
-	colors, _ := args["colors"].(bool)
-	seen, err := lookAtDesktop(ctx, wm.Open(), str(args, "window"), picture, settle, colors)
+	seen, err := lookAtDesktop(ctx, wm.Open(), str(args, "window"), picture, settle)
 	if err != nil {
 		return nil, err
 	}

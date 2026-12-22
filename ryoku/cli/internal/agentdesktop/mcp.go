@@ -240,7 +240,6 @@ func mcpTools() []mcpTool {
 				"window":    prop("string", "A window ID to read instead of the one in front"),
 				"picture":   prop("boolean", "Send a picture too"),
 				"settle":    prop("boolean", "Wait until the screen stops changing first, as after an action"),
-				"colors":    prop("boolean", "Also the mean colour of each patch of the window, to compare two readings"),
 				"clipboard": prop("boolean", "Also a SHA-256 of what is on the clipboard, to tell whether it changed")}),
 			run: lookTool},
 		{Name: "words", Title: "Read the last picture", Annotations: hints(true, false),

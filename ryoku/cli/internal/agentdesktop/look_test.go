@@ -3,13 +3,7 @@ package agentdesktop
 import (
 	"context"
 	"crypto/sha256"
-	"encoding/base64"
 	"fmt"
-	"image"
-	"image/color"
-	"image/png"
-	"os"
-	"path/filepath"
 	"slices"
 	"testing"
 	"time"
@@ -112,55 +106,6 @@ func TestAPageParagraphIsListedOnce(t *testing.T) {
 	twice := &uiNode{role: "paragraph", name: "Price: 128 EUR", prose: true, states: map[int]bool{}, kids: []*uiNode{{role: "static"}}}
 	if twice.listed() {
 		t.Error("the same words are listed twice")
-	}
-}
-
-// A link around a photo was not listed, and a yes for one photo deleted the
-// next: the colours tell them apart, and a caret does not.
-func TestColoursTellOnePhotoFromAnother(t *testing.T) {
-	draw := func(photo color.Color, caret bool) string {
-		img := image.NewRGBA(image.Rect(0, 0, 400, 300))
-		for i := range img.Pix {
-			img.Pix[i] = 255
-		}
-		for y := 100; y < 180; y++ {
-			for x := 100; x < 180; x++ {
-				img.Set(x, y, photo)
-			}
-		}
-		if caret {
-			for y := 20; y < 36; y++ {
-				img.Set(60, y, color.Black)
-			}
-		}
-		for x := range 90 { // beside the window
-			img.Set(x, 5, photo)
-		}
-		path := filepath.Join(t.TempDir(), "a.png")
-		f, _ := os.Create(path)
-		_ = png.Encode(f, img)
-		f.Close()
-		colors, err := colorsOf(capture{Path: path, Window: []int{40, 10, 320, 280}})
-		if err != nil {
-			t.Fatal(err)
-		}
-		raw, _ := base64.StdEncoding.DecodeString(colors)
-		return string(raw)
-	}
-	far := func(a, b string) (n int) {
-		for i := range len(a) {
-			if d := int(a[i]) - int(b[i]); d > 24 || d < -24 {
-				n++
-			}
-		}
-		return n
-	}
-	teal, red := color.RGBA{0, 128, 128, 255}, color.RGBA{255, 99, 71, 255}
-	if len(draw(teal, false)) != 8*7*3 {
-		t.Errorf("%d bytes", len(draw(teal, false)))
-	}
-	if far(draw(teal, false), draw(red, false)) == 0 || far(draw(teal, false), draw(teal, true)) != 0 {
-		t.Error("the photo or the caret is judged wrong")
 	}
 }
 
