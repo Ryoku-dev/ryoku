@@ -73,10 +73,11 @@ Ryostore and Ryoku Settings, which call `ryoku-host apps` with one password per
 session; `ryoku apps list` shows which are installed and whether an update is
 waiting (`docs/cli.md`).
 
-[Ryoni](https://github.com/Ryoku-dev/ryoni) is optional. Install it from
-**Apps → Ryoku apps** on Arch or CachyOS, or use the standalone
-installer. A fresh desktop starts without the assistant. Ryoni brings its own
-copy of [Prowl](https://github.com/neur0map/prowl-engine), the code search its
+[Ryoni](https://github.com/Ryoku-dev/ryoni), the assistant, is installed by default
+on new Arch and CachyOS systems, online and offline. Untick it in the installer's
+Apps step to leave it out, or remove it later from **Apps → Ryoku apps**.
+`ryoku update` does not add it to a system that does not have it; install it from
+the same page. Void, Fedora and NixOS do not get it. Ryoni brings its own copy of [Prowl](https://github.com/neur0map/prowl-engine), the code search its
 agents use. To have the `prowl` command yourself, install **Prowl** from the
 same page; its package is `prowl-engine`.
 

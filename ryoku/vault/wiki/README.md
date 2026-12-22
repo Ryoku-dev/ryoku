@@ -25,8 +25,9 @@ apps](workspace-control.md) and [Ryotunes music](ryotunes.md) for desktop and
 music commands, and the [command catalogue](commands.md) for the full list.
 
 [Ryoni](https://github.com/Ryoku-dev/ryoni), including its Oni system, is a
-standalone application with separate installation and releases. The desktop
-installer and `ryoku update` do not install it automatically.
+standalone application with its own releases. The Arch and CachyOS installers
+include it by default, and you can untick it. `ryoku update` does not add it to a
+system that does not have it. Void, Fedora and NixOS do not get it.
 
 The one rule is simple: configure through Ryoku Settings or the owning command first.
 When a file really needs an edit, run `ryoku owner <path>` and use the path it

@@ -19,8 +19,9 @@
   installer or an unattended install. Hyprland stays the default on Arch and
   CachyOS, and niri stays the default on Void. Only Umbriel installs on Void
   enable UniversalRepository for compositor and portal updates.
-- **Ryoni is installed separately.** New desktop installs no longer offer
-  its first-login switch or install its daemons and harness integrations.
+- **Ryoni is installed by default on new Arch and CachyOS systems**, online and
+  offline. Untick it in the Apps step to leave it out. It is a package of its own
+  now, so there is no first-login switch, and it starts nothing by itself.
 - **Hyakki is not an install choice.** The catalogue, graphical installer,
   unattended flags and offline package bake no longer offer or install it.
 - **Removed Wayfire from installation.** The Arch and CachyOS pickers and
@@ -30,11 +31,7 @@
   run in the shell's own `ryoget` now (`installerplan/components.tsv`,
   `tui/main.go`).
 - **Ryoni replaces Hyakki as the installer's AI choice.** The Apps step lists
-  Ryoni (chat, agentic coding, agent teams and automations) with the Ryoku
-  apps, off by default. Choosing it turns Oni on at the first login; nothing
-  extra is downloaded because Ryoni already ships in `ryoku-shell`. Unattended
-  installs pick it with `RYOKU_FIRST_LOGIN=ryoni`
-  (`installerplan/components.tsv`, `backend/lib/downloads.sh`).
+  Ryoni with the Ryoku apps (`installerplan/components.tsv`).
 - **Time zone choices are checked before installation starts.** The picker
   searches the system Region/City list and accepts fixed offsets such as
   `UTC-3` as `Etc/GMT+3`, explaining tzdata's reversed Etc/GMT signs instead of
