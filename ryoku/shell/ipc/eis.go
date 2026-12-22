@@ -35,6 +35,9 @@ func (d *daemon) startEIS() {
 		_ = ln.Close()
 	}()
 	go serveEIS(ln)
+	// Browsers look for a reader of their controls once, when they start, so a
+	// desktop with computer use on says so at login, not at the first task.
+	go func() { _ = exec.Command("ryoku", "agent", "ready").Run() }()
 }
 
 func serveEIS(ln *net.UnixListener) {

@@ -1,0 +1,86 @@
+package agentdesktop
+
+import (
+	"context"
+	"testing"
+	"time"
+
+	wm "ryoku-wm"
+)
+
+func TestClickRunsOnlyAPressingAction(t *testing.T) {
+	for _, c := range []struct {
+		names []string
+		field bool
+		want  int
+	}{
+		{[]string{"clipboard.copy", "menu.popup"}, false, -1}, // a GTK 4 check box
+		{[]string{"clipboard.copy", "Click"}, false, 1},
+		{[]string{"activate"}, true, -1}, // Enter in a text field
+		{nil, false, -1},
+	} {
+		if got := pressAction(c.names, c.field); got != c.want {
+			t.Errorf("pressAction(%q, %v) = %d, want %d", c.names, c.field, got, c.want)
+		}
+	}
+}
+
+func TestReadingDropsRepeats(t *testing.T) {
+	snap := uiSnapshot{Refs: map[string]uiRef{"e1": {}, "e2": {}, "e3": {}, "e4": {}, "e5": {}, "e6": {}}, Elements: []uiElement{
+		{Ref: "e1", Role: "label", Name: "Email", Depth: 1},
+		{Ref: "e2", Role: "text box", Name: "Email", Depth: 1},
+		{Ref: "e3", Role: "list item", Depth: 1},
+		{Ref: "e4", Role: "label", Name: "Track 01", Depth: 2},
+		{Ref: "e5", Role: "button", Name: "Play", Depth: 2},
+		{Ref: "e6", Role: "list item", Depth: 1}, // nothing under it: the only way to pick that row
+	}}
+	snap.dropRepeats()
+	var got string
+	for _, el := range snap.Elements {
+		got += el.Ref
+	}
+	if got != "e2e4e5e6" || len(snap.Refs) != 4 {
+		t.Errorf("kept %s with %d refs", got, len(snap.Refs))
+	}
+}
+
+func TestWaitUntilStill(t *testing.T) {
+	old := stillFrame
+	defer func() { stillFrame = old }()
+	frames := 0
+	// moves for three frames, then only a caret blinks
+	stillFrame = func(context.Context, wm.Output) []byte {
+		frames++
+		body := make([]byte, 26000)
+		if frames <= 3 {
+			for i := range body {
+				body[i] = byte(frames)
+			}
+		} else if frames%2 == 0 {
+			body[0] = 9
+		}
+		return body
+	}
+	waitUntilStill(context.Background(), wm.Output{})
+	if frames != 5 {
+		t.Errorf("settled after %d frames, want 5", frames)
+	}
+	stillFrame = func(context.Context, wm.Output) []byte { frames++; return []byte{byte(frames)} }
+	began := time.Now()
+	waitUntilStill(context.Background(), wm.Output{})
+	if took := time.Since(began); took > stillMax+4*stillGap {
+		t.Errorf("a video held the look for %v", took)
+	}
+}
+
+func TestShadowInset(t *testing.T) {
+	window := wm.Window{Width: 624, Height: 700}
+	for _, c := range []struct {
+		frame  []int
+		dx, dy int
+	}{{[]int{0, 0, 644, 720}, 10, 10}, {[]int{0, 0, 624, 700}, 0, 0}, {[]int{0, 0, 300, 200}, 0, 0}, {nil, 0, 0}} {
+		if dx, dy := shadowInset(c.frame, window); dx != c.dx || dy != c.dy {
+			t.Errorf("shadowInset(%v) = %d, %d", c.frame, dx, dy)
+		}
+	}
+}

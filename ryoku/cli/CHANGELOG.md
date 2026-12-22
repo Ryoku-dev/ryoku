@@ -9,6 +9,21 @@
 - **Removing an app in Ryoku apps also stops its background service.** Links to its
   user units stayed behind in `~/.config/systemd/user`. Doctor's shipped-apps check
   now also leaves out an app you removed or turned off there.
+
+- **Computer use reads the desktop in one quick call.** The new `look` tool
+  returns the open windows and the controls of the one in front together, waits
+  until the screen stops moving when asked, and takes a picture only when the
+  window lists no controls. A long list is read about six times faster.
+
+- **A click by an agent presses the right thing.** A click on a GTK 4 check box
+  copied its text to the clipboard and reported success; one on a text field
+  could press Enter in it; one on a covered window landed on whatever was over
+  it; and in Chromium every place was ten pixels off, so small links were
+  missed.
+
+- **Browsers opened before the first agent task list their controls.** With
+  computer use on, the desktop now asks for them at login.
+
 - **A removal clears a note whose browser is gone.** With Firefox or Zen
   uninstalled and the record still noting the entry, `ryoku browser remove`
   returned before the revert, so the password prompt came back with nothing

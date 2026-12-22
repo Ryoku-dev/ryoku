@@ -90,6 +90,11 @@ func Run(args []string, out io.Writer) error {
 		return runVoice(args[1:], out)
 	case "head":
 		return runHead(args[1:], out)
+	case "ready":
+		if !computerUseEnabled() {
+			return nil
+		}
+		return enableAccessibility()
 	case "eis":
 		return runEIS(args[1:])
 	case "key":

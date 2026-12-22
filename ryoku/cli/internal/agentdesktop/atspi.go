@@ -12,6 +12,7 @@ import (
 	"slices"
 	"strconv"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/godbus/dbus/v5"
@@ -27,7 +28,7 @@ const (
 	atspiAccessible = "org.a11y.atspi.Accessible"
 	atspiRegistry   = "org.a11y.atspi.Registry"
 	atspiRoot       = "/org/a11y/atspi/accessible/root"
-	uiNodeBudget    = 900
+	uiNodeBudget    = 3000
 	uiElementLimit  = 300
 )
 
@@ -69,8 +70,10 @@ type uiElement struct {
 	States []string `json:"states,omitempty"`
 	// x, y, width and height in pixels of the last screenshot, when the
 	// compositor says where the window is; GTK 4 boxes can be a few pixels off
-	Box   []int `json:"box,omitempty"`
-	Depth int   `json:"-"`
+	Box []int `json:"box,omitempty"`
+	// scrolled out of view: its action still works, a click on it cannot
+	Off   bool `json:"off,omitempty"`
+	Depth int  `json:"-"`
 }
 
 type uiRef struct {
@@ -89,6 +92,7 @@ type uiSnapshot struct {
 	Elements []uiElement      `json:"elements"`
 	Refs     map[string]uiRef `json:"-"`
 	Note     string           `json:"note,omitempty"`
+	windowID string
 }
 
 func a11yBus() (*dbus.Conn, error) {
@@ -275,23 +279,33 @@ func snapshotUI(ctx context.Context, client *wm.Client, windowID string) (uiSnap
 	if err != nil {
 		return uiSnapshot{}, err
 	}
+	snap, err := readWindow(ctx, window)
+	if err != nil || len(snap.Elements) > 0 {
+		return snap, err
+	}
+	// with nothing listed, the words on screen stand in for controls
+	if readScreenText(ctx, client, window, &snap) {
+		return snap, saveUI(snap)
+	}
+	return snap, nil
+}
+
+// readWindow lists a window's controls and saves their refs. An empty list
+// comes with a note saying why.
+func readWindow(ctx context.Context, window wm.Window) (uiSnapshot, error) {
 	_ = enableAccessibility()
 	conn, err := a11yBus()
 	if err != nil {
 		return uiSnapshot{}, err
 	}
 	defer conn.Close()
-	outer := ctx
 	ctx, cancel := context.WithTimeout(ctx, 6*time.Second)
 	defer cancel()
 
 	app, frame := focusedFrame(ctx, conn, window)
-	snap := uiSnapshot{Snapshot: strconv.FormatInt(time.Now().UnixMilli(), 36), Window: cleanLabel(window.Title), Refs: map[string]uiRef{}}
-	// with nothing listed, the words on screen stand in for controls
+	snap := uiSnapshot{Snapshot: strconv.FormatInt(time.Now().UnixMilli(), 36), Window: cleanLabel(window.Title), Refs: map[string]uiRef{}, windowID: window.ID}
 	empty := func(note string) (uiSnapshot, error) {
-		if !readScreenText(outer, client, window, &snap) {
-			snap.Note = note
-		}
+		snap.Note = note
 		return snap, saveUI(snap)
 	}
 	if app == nil {
@@ -304,53 +318,43 @@ func snapshotUI(ctx context.Context, client *wm.Client, windowID string) (uiSnap
 
 	shot, shotErr := lastCapture()
 	toShot := boxMapper(window, shot, shotErr == nil)
-	visited := 0
-	var walk func(node a11yNode, depth int)
-	walk = func(node a11yNode, depth int) {
-		if visited >= uiNodeBudget || len(snap.Elements) >= uiElementLimit || ctx.Err() != nil || depth > 40 {
+	tree := &uiNode{node: frame}
+	visited := tree.read(ctx)
+	dx, dy := shadowInset(tree.box, window)
+	var walk func(n *uiNode, depth int)
+	walk = func(n *uiNode, depth int) {
+		if len(snap.Elements) >= uiElementLimit || (depth > 0 && !n.states[stateShowing]) {
 			return
 		}
-		visited++
-		states := node.states(ctx)
-		if depth > 0 && !states[stateShowing] {
-			return
-		}
-		var role string
-		var roleNumber uint32
-		_ = node.call(ctx, atspiAccessible, "GetRoleName", &role)
-		if node.call(ctx, atspiAccessible, "GetRole", &roleNumber) == nil && roleNumber == rolePassword {
-			role = "password text"
-		}
-		name := node.name(ctx)
-		if slices.Contains(actionableRoles, role) || states[stateEditable] || (name != "" && (states[stateFocusable] || role == "label" || role == "static")) {
-			el := uiElement{Ref: "e" + strconv.Itoa(len(snap.Elements)+1), Role: role, Name: name, Depth: depth}
+		if n.listed() {
+			el := uiElement{Ref: "e" + strconv.Itoa(len(snap.Elements)+1), Role: n.role, Name: n.name, Value: n.value, Depth: depth}
 			for bit, label := range stateNames {
-				if states[bit] {
+				if n.states[bit] {
 					el.States = append(el.States, label)
 				}
 			}
-			if !states[stateEnabled] && !states[stateSensitive] {
+			if !n.states[stateEnabled] && !n.states[stateSensitive] {
 				el.States = append(el.States, "disabled")
 			}
 			slices.Sort(el.States)
-			if role != "password text" && (states[stateEditable] || role == "entry" || role == "combo box" || role == "spin button") {
-				el.Value = node.text(ctx)
-			}
 			var area []int
-			if box, ok := node.extents(ctx, coordWindow); ok {
-				el.Box = toShot(box)
+			if n.box != nil {
+				n.box[0], n.box[1] = n.box[0]-dx, n.box[1]-dy
+				el.Box = toShot(n.box)
+				el.Off = el.Box == nil && window.Placed && shotErr == nil && window.Output == shot.Output
 				if window.Placed {
-					area = []int{box[0] + window.X, box[1] + window.Y, box[2], box[3]}
+					area = []int{n.box[0] + window.X, n.box[1] + window.Y, n.box[2], n.box[3]}
 				}
 			}
 			snap.Elements = append(snap.Elements, el)
-			snap.Refs[el.Ref] = uiRef{Bus: node.bus, Path: node.path, Name: el.Name, Box: el.Box, Area: area}
+			snap.Refs[el.Ref] = uiRef{Bus: n.node.bus, Path: n.node.path, Name: el.Name, Box: el.Box, Area: area}
 		}
-		for _, child := range node.children(ctx) {
-			walk(child, depth+1)
+		for _, kid := range n.kids {
+			walk(kid, depth+1)
 		}
 	}
-	walk(frame, 0)
+	walk(tree, 0)
+	snap.dropRepeats()
 	switch {
 	case visited >= uiNodeBudget || len(snap.Elements) >= uiElementLimit:
 		snap.Note = "The tree was cut short. Act on what is listed or use the screenshot."
@@ -362,6 +366,112 @@ func snapshotUI(ctx context.Context, client *wm.Client, windowID string) (uiSnap
 		return empty("The window lists no controls. Use a screenshot and pointer actions instead.")
 	}
 	return snap, saveUI(snap)
+}
+
+// uiNode is one widget of a window and everything a reading says about it.
+type uiNode struct {
+	node       a11yNode
+	states     map[int]bool
+	role, name string
+	value      string
+	box        []int
+	kids       []*uiNode
+}
+
+func (n *uiNode) listed() bool {
+	return slices.Contains(actionableRoles, n.role) || n.states[stateEditable] ||
+		(n.name != "" && (n.states[stateFocusable] || n.role == "label" || n.role == "static"))
+}
+
+// shadowInset is how far an app's own coordinates start outside the window.
+// Chromium counts the shadow it draws, so every box was ten pixels low and
+// right and a click on a small link missed it.
+func shadowInset(frame []int, window wm.Window) (int, int) {
+	if len(frame) != 4 || window.Width <= 0 || window.Height <= 0 {
+		return 0, 0
+	}
+	dx, dy := (frame[2]-window.Width)/2, (frame[3]-window.Height)/2
+	if dx < 0 || dy < 0 || dx > 80 || dy > 80 {
+		return 0, 0 // not a shadow: the window is mid-resize or the app is wrong
+	}
+	return dx, dy
+}
+
+// fill asks the app about one widget and names its children.
+func (n *uiNode) fill(ctx context.Context, top bool) {
+	n.states = n.node.states(ctx)
+	if !top && !n.states[stateShowing] {
+		return
+	}
+	var number uint32
+	_ = n.node.call(ctx, atspiAccessible, "GetRoleName", &n.role)
+	if n.node.call(ctx, atspiAccessible, "GetRole", &number) == nil && number == rolePassword {
+		n.role = "password text"
+	}
+	n.name = n.node.name(ctx)
+	if top {
+		n.box, _ = n.node.extents(ctx, coordWindow)
+	} else if n.listed() {
+		if n.role != "password text" && (n.states[stateEditable] || n.role == "entry" || n.role == "combo box" || n.role == "spin button") {
+			n.value = n.node.text(ctx)
+		}
+		n.box, _ = n.node.extents(ctx, coordWindow)
+	}
+	for _, kid := range n.node.children(ctx) {
+		n.kids = append(n.kids, &uiNode{node: kid})
+	}
+}
+
+// read fills the tree one level at a time, many widgets at once: every
+// question is a round trip to the app, and one after another a long list took
+// a quarter of a second. It returns how many widgets it read.
+func (n *uiNode) read(ctx context.Context) int {
+	visited := 0
+	for level, depth := []*uiNode{n}, 0; len(level) > 0 && depth <= 40 && visited < uiNodeBudget && ctx.Err() == nil; depth++ {
+		level = level[:min(len(level), uiNodeBudget-visited)]
+		visited += len(level)
+		var wait sync.WaitGroup
+		slots := make(chan struct{}, 32)
+		for _, node := range level {
+			wait.Add(1)
+			slots <- struct{}{}
+			go func() {
+				defer func() { <-slots; wait.Done() }()
+				node.fill(ctx, depth == 0)
+			}()
+		}
+		wait.Wait()
+		var next []*uiNode
+		for _, node := range level {
+			next = append(next, node.kids...)
+		}
+		level = next
+	}
+	return visited
+}
+
+// dropRepeats leaves out what costs a line of every reading and says nothing:
+// a caption that repeats the control it names, and a nameless row around the
+// controls listed under it.
+func (s *uiSnapshot) dropRepeats() {
+	caption := func(role string) bool { return role == "label" || role == "static" }
+	named := map[string]bool{}
+	for _, el := range s.Elements {
+		if !caption(el.Role) {
+			named[el.Name] = true
+		}
+	}
+	kept := make([]uiElement, 0, len(s.Elements))
+	for i, el := range s.Elements {
+		row := el.Name == "" && el.Value == "" && slices.Contains([]string{"list item", "table cell", "tree item"}, el.Role) &&
+			i+1 < len(s.Elements) && s.Elements[i+1].Depth > el.Depth
+		if row || caption(el.Role) && named[el.Name] {
+			delete(s.Refs, el.Ref)
+			continue
+		}
+		kept = append(kept, el)
+	}
+	s.Elements = kept
 }
 
 // boxMapper turns window-relative extents into screenshot pixels. Wayland
@@ -410,41 +520,98 @@ func (s uiSnapshot) render() string {
 	return out.String()
 }
 
+type savedUI struct {
+	Snapshot string           `json:"snapshot"`
+	Window   string           `json:"window,omitempty"`
+	Refs     map[string]uiRef `json:"refs"`
+}
+
 func saveUI(s uiSnapshot) error {
 	dir, err := agentRuntime()
 	if err != nil {
 		return err
 	}
-	body, err := json.Marshal(struct {
-		Snapshot string           `json:"snapshot"`
-		Refs     map[string]uiRef `json:"refs"`
-	}{s.Snapshot, s.Refs})
+	body, err := json.Marshal(savedUI{s.Snapshot, s.windowID, s.Refs})
 	if err != nil {
 		return err
 	}
 	return os.WriteFile(filepath.Join(dir, "ui.json"), body, 0o600)
 }
 
-func loadRef(ref string) (uiRef, error) {
+// loadRef finds a ref of the last snapshot and the window it was read from.
+func loadRef(ref string) (uiRef, string, error) {
 	dir, err := agentRuntime()
 	if err != nil {
-		return uiRef{}, err
+		return uiRef{}, "", err
 	}
-	var saved struct {
-		Refs map[string]uiRef `json:"refs"`
-	}
+	var saved savedUI
 	body, err := os.ReadFile(filepath.Join(dir, "ui.json"))
 	if err != nil || json.Unmarshal(body, &saved) != nil {
-		return uiRef{}, errors.New("read the app first with ui.snapshot")
+		return uiRef{}, "", errors.New("read the app first with ui.snapshot")
 	}
 	found, ok := saved.Refs[ref]
 	if !ok {
-		return uiRef{}, fmt.Errorf("%s is not in the last snapshot. Read the app again", ref)
+		return uiRef{}, "", fmt.Errorf("%s is not in the last snapshot. Read the app again", ref)
 	}
-	return found, nil
+	return found, saved.Window, nil
 }
 
+// bringForward focuses the window a ref was read from. Another window can be
+// over it by now, and a click would land there, or the next keys would.
+func bringForward(ctx context.Context, client *wm.Client, id string) error {
+	if id == "" {
+		return nil
+	}
+	front, err := targetWindow(ctx, client, "")
+	if err == nil && front.ID == id {
+		return nil
+	}
+	if _, err := targetWindow(ctx, client, id); err != nil {
+		return errors.New("that window is gone. Read the screen again")
+	}
+	if err := client.ActContext(ctx, wm.ActionWindowFocus, id); err != nil {
+		return err
+	}
+	for range 20 {
+		if front, err = targetWindow(ctx, client, ""); err == nil && front.ID == id {
+			return nil
+		}
+		time.Sleep(25 * time.Millisecond)
+	}
+	return errors.New("another window stays in front. Read the screen again")
+}
+
+// Only these press a control. GTK 4 lists others on a check box, and running
+// the first of those copied to the clipboard and reported a click.
 var preferredActions = []string{"click", "press", "activate", "jump", "toggle", "open", "select", "showmenu"}
+
+// GTK shows a button pressed for a quarter of a second before it does its
+// job. A look taken sooner saw nothing happen, and the agent saved twice.
+const gtkPress = 270 * time.Millisecond
+
+// toolkit is the kit an element's app is drawn with, in lower case.
+func (n a11yNode) toolkit() string {
+	value, err := n.conn.Object(n.bus, atspiRoot).GetProperty("org.a11y.atspi.Application.ToolkitName")
+	if err != nil {
+		return ""
+	}
+	name, _ := value.Value().(string)
+	return strings.ToLower(name)
+}
+
+// pressAction picks the action a click stands for, or -1 for none. A text
+// field has none: its "activate" is Enter, which can send a form.
+func pressAction(names []string, field bool) int {
+	if field {
+		return -1
+	}
+	for _, want := range preferredActions {
+		if i := slices.IndexFunc(names, func(name string) bool { return strings.EqualFold(name, want) }); i >= 0 {
+			return i
+		}
+	}
+	return -1
+}
 
 // actOnElement clicks, focuses, fills or runs a named action of an element
 // from the last snapshot.
@@ -452,8 +619,11 @@ func actOnElement(ctx context.Context, verb, ref, value string) (string, error) 
 	if err := allowComputer(true); err != nil {
 		return "", err
 	}
-	target, err := loadRef(ref)
+	target, window, err := loadRef(ref)
 	if err != nil {
+		return "", err
+	}
+	if err := bringForward(ctx, wm.Open(), window); err != nil {
 		return "", err
 	}
 	if target.Bus == "" {
@@ -502,38 +672,41 @@ func actOnElement(ctx context.Context, verb, ref, value string) (string, error) 
 	if node.has(ctx, "Action") {
 		_ = node.call(ctx, "org.a11y.atspi.Action", "GetActions", &actions)
 	}
-	index := -1
+	names := make([]string, len(actions))
+	for i, a := range actions {
+		names[i] = a.Name
+		// Chromium leaves the names out of the list and answers one at a time
+		if a.Name == "" {
+			_ = node.call(ctx, "org.a11y.atspi.Action", "GetName", &names[i], int32(i))
+		}
+	}
+	field := node.states(ctx)[stateEditable]
+	index := pressAction(names, field)
 	if verb == "action" {
-		index = slices.IndexFunc(actions, func(a struct{ Name, Description, Binding string }) bool {
-			return strings.EqualFold(a.Name, value)
-		})
+		index = slices.IndexFunc(names, func(name string) bool { return strings.EqualFold(name, value) })
 		if index < 0 {
-			names := []string{}
-			for _, a := range actions {
-				names = append(names, a.Name)
-			}
 			return "", fmt.Errorf("%s has no action %q; it has: %s", ref, value, strings.Join(names, ", "))
-		}
-	} else {
-		for _, want := range preferredActions {
-			if index = slices.IndexFunc(actions, func(a struct{ Name, Description, Binding string }) bool {
-				return strings.EqualFold(a.Name, want)
-			}); index >= 0 {
-				break
-			}
-		}
-		if index < 0 && len(actions) > 0 {
-			index = 0
 		}
 	}
 	if index >= 0 {
 		var ok bool
 		if err := node.call(ctx, "org.a11y.atspi.Action", "DoAction", &ok, int32(index)); err == nil && ok {
-			return fmt.Sprintf("%s %s", actions[index].Name, ref), nil
+			if strings.EqualFold(names[index], "click") && node.toolkit() == "gtk" {
+				time.Sleep(gtkPress)
+			}
+			return fmt.Sprintf("%s %s", names[index], ref), nil
 		}
 	}
 	if verb == "click" && len(target.Box) == 4 {
 		return clickScreenText(ctx, verb, ref, target)
+	}
+	// no action and no known place: the keyboard still reaches it
+	var focused bool
+	if verb == "click" && node.call(ctx, "org.a11y.atspi.Component", "GrabFocus", &focused) == nil && focused {
+		if field {
+			return "focused " + ref, nil
+		}
+		return "pressed " + ref, pressKey(ctx, "space", 1)
 	}
 	return "", fmt.Errorf("%s (%s) has no action to run. Click it on the screenshot instead", ref, role)
 }
@@ -563,4 +736,50 @@ func clickScreenText(ctx context.Context, verb, ref string, target uiRef) (strin
 	defer session.close()
 	session.label = cmp.Or(target.Name, ref)
 	return "clicked the middle of " + ref, session.click(target.Box[0]+target.Box[2]/2, target.Box[1]+target.Box[3]/2, "left", 1, nil)
+}
+
+// pointAtElement moves the real pointer to a ref: a hover, or a click no
+// accessibility action stands for, such as a right or double click.
+func pointAtElement(ctx context.Context, verb, ref, button string, count int) (string, error) {
+	if err := allowComputer(true); err != nil {
+		return "", err
+	}
+	target, window, err := loadRef(ref)
+	if err != nil {
+		return "", err
+	}
+	if len(target.Box) != 4 {
+		return "", fmt.Errorf("%s has no known place on screen. Scroll it into view, or use the screenshot", ref)
+	}
+	if err := bringForward(ctx, wm.Open(), window); err != nil {
+		return "", err
+	}
+	session, err := openPointerSession(ctx, wm.Open())
+	if err != nil {
+		return "", err
+	}
+	defer session.close()
+	session.label = cmp.Or(target.Name, ref)
+	x, y := target.Box[0]+target.Box[2]/2, target.Box[1]+target.Box[3]/2
+	if verb == "hover" {
+		return "pointing at " + ref, session.hover(x, y)
+	}
+	return "clicked " + ref, session.click(x, y, button, count, nil)
+}
+
+// frontMiddle is the middle of the window in front in the last screenshot's
+// pixels, where a wheel turn with no point of its own goes.
+func frontMiddle(ctx context.Context) (int, int) {
+	shot, err := lastCapture()
+	if err != nil {
+		return 0, 0
+	}
+	if window, err := targetWindow(ctx, wm.Open(), ""); err == nil {
+		if box := boxMapper(window, shot, true)([]int{0, 0, window.Width, window.Height}); box != nil {
+			left, top := max(0, box[0]), max(0, box[1])
+			right, bottom := min(shot.ImageWidth, box[0]+box[2]), min(shot.ImageHeight, box[1]+box[3])
+			return (left + right) / 2, (top + bottom) / 2
+		}
+	}
+	return shot.ImageWidth / 2, shot.ImageHeight / 2
 }

@@ -1,0 +1,236 @@
+package agentdesktop
+
+import (
+	"bytes"
+	"context"
+	"encoding/base64"
+	"encoding/json"
+	"errors"
+	"math"
+	"os"
+	"os/exec"
+	"path/filepath"
+	"strconv"
+	"strings"
+	"time"
+
+	wm "ryoku-wm"
+)
+
+// look is everything an agent needs before its next step, in one call: the
+// open windows, the controls of the one in front, and a picture only when
+// that window lists none or the agent asks for one.
+
+// lookEdge keeps a picture small enough to send and still easy to read.
+const lookEdge = 1280
+
+type lookWindow struct {
+	ID      string `json:"id"`
+	App     string `json:"app,omitempty"`
+	Title   string `json:"title,omitempty"`
+	Focused bool   `json:"focused,omitempty"`
+}
+
+type deskLook struct {
+	Windows  []lookWindow `json:"windows"`
+	Window   string       `json:"window,omitempty"`
+	Controls []uiElement  `json:"controls"`
+	Note     string       `json:"note,omitempty"`
+	Output   string       `json:"output"`
+	// the pixels every box and pointer coordinate is in
+	Width  int `json:"width"`
+	Height int `json:"height"`
+	// the owner is using the mouse or keyboard right now
+	OwnerBusy bool `json:"ownerBusy,omitempty"`
+	shot      capture
+}
+
+func lookAtDesktop(ctx context.Context, client *wm.Client, windowID string, picture, settle bool) (deskLook, error) {
+	if err := allowComputer(false); err != nil {
+		return deskLook{}, err
+	}
+	state, err := client.StateContext(ctx)
+	if err != nil {
+		return deskLook{}, err
+	}
+	out := deskLook{Windows: []lookWindow{}, Controls: []uiElement{}, OwnerBusy: ownerBusy()}
+	target, name := (*wm.Window)(nil), ""
+	for i, window := range state.Windows {
+		out.Windows = append(out.Windows, lookWindow{ID: window.ID, App: window.AppID, Title: cleanLabel(window.Title), Focused: window.FocusOrder == 0})
+		if (windowID != "" && window.ID == windowID) || (windowID == "" && window.FocusOrder == 0) {
+			target, name = &state.Windows[i], window.Output
+		}
+	}
+	if windowID != "" && target == nil {
+		return deskLook{}, errors.New("no window with ID " + windowID + " is open")
+	}
+	output, err := focusedOutput(ctx, client, name)
+	if err != nil {
+		return deskLook{}, err
+	}
+	if settle {
+		waitUntilStill(ctx, output)
+	}
+	shot, err := frameFor(output, lookEdge, "look", "jpg")
+	if err != nil {
+		return deskLook{}, err
+	}
+	if err := saveCapture(shot); err != nil {
+		return deskLook{}, err
+	}
+	out.Output, out.Width, out.Height = shot.Output, shot.ImageWidth, shot.ImageHeight
+	if target != nil {
+		out.Window = target.ID
+		snap, err := readWindow(ctx, *target)
+		if err != nil {
+			snap.Note = err.Error()
+		}
+		if len(snap.Elements) > 0 {
+			out.Controls = snap.Elements
+		}
+		out.Note = snap.Note
+	}
+	if picture || target != nil && len(out.Controls) == 0 {
+		if err := shoot(ctx, shot); err != nil {
+			return deskLook{}, err
+		}
+		out.shot = shot
+	}
+	return out, nil
+}
+
+// stillFrame is one uncompressed frame of an output; tests swap it.
+var stillFrame = func(ctx context.Context, output wm.Output) []byte {
+	frame, _ := exec.CommandContext(ctx, "grim", "-o", output.Name, "-s", strconv.FormatFloat(math.Max(1, output.Scale), 'f', 4, 64), "-t", "ppm", "-").Output()
+	return frame
+}
+
+const (
+	stillGap = 70 * time.Millisecond
+	stillMax = 900 * time.Millisecond
+)
+
+// waitUntilStill returns once the screen stops changing, so a look shows
+// what an action did and not the middle of an animation. A video never
+// stops, so it gives up after stillMax.
+func waitUntilStill(ctx context.Context, output wm.Output) {
+	end := time.Now().Add(stillMax)
+	time.Sleep(stillGap)
+	last := stillFrame(ctx, output)
+	for time.Now().Before(end) && ctx.Err() == nil {
+		time.Sleep(stillGap)
+		next := stillFrame(ctx, output)
+		if sameFrame(last, next) {
+			return
+		}
+		last = next
+	}
+}
+
+// sameFrame allows for a blinking caret and the agent's own pointer: under
+// one sampled byte in 200 may differ.
+func sameFrame(a, b []byte) bool {
+	if len(a) != len(b) || len(a) == 0 {
+		return len(a) == len(b)
+	}
+	const step = 13 // prime, so samples walk across columns and colours
+	differ := 0
+	for i := 0; i < len(a); i += step {
+		if a[i] != b[i] {
+			differ++
+		}
+	}
+	return differ*200 < len(a)/step
+}
+
+// lookTool runs the MCP tool: the reading as JSON, then the picture if any.
+func lookTool(ctx context.Context, args map[string]any) ([]map[string]any, error) {
+	picture, _ := args["picture"].(bool)
+	settle, _ := args["settle"].(bool)
+	seen, err := lookAtDesktop(ctx, wm.Open(), str(args, "window"), picture, settle)
+	if err != nil {
+		return nil, err
+	}
+	body, err := json.Marshal(seen)
+	if err != nil {
+		return nil, err
+	}
+	content := text(string(body))
+	if seen.shot.Path != "" {
+		image, err := os.ReadFile(seen.shot.Path)
+		if err != nil {
+			return nil, err
+		}
+		content = append(content, map[string]any{"type": "image", "data": base64.StdEncoding.EncodeToString(image), "mimeType": "image/jpeg"})
+	}
+	return content, nil
+}
+
+// wordsOnShot reads the newest picture with OCR. The engine asks for it while
+// the model thinks, to know what a click on bare pixels would press.
+func wordsOnShot(ctx context.Context) ([]uiElement, error) {
+	if err := allowComputer(false); err != nil {
+		return nil, err
+	}
+	shot, err := lastCapture()
+	if err != nil {
+		return nil, err
+	}
+	if _, err := os.Stat(shot.Path); err != nil {
+		return []uiElement{}, nil // the last look needed no picture
+	}
+	ctx, cancel := context.WithTimeout(ctx, 20*time.Second)
+	defer cancel()
+	tsv, err := exec.CommandContext(ctx, "tesseract", shot.Path, "stdout", "--psm", "11", "tsv").Output()
+	if err != nil {
+		return nil, err
+	}
+	words := []uiElement{}
+	for _, line := range screenLines(tsv) {
+		words = append(words, uiElement{Role: "screen text", Name: line.text, Box: line.box})
+	}
+	return words, nil
+}
+
+// frameFor is the mapping between an output and a picture of it whose long
+// edge fits maxEdge.
+func frameFor(output wm.Output, maxEdge int, prefix, kind string) (capture, error) {
+	if output.Width <= 0 || output.Height <= 0 {
+		return capture{}, errors.New("output " + output.Name + " reports no size")
+	}
+	dir, err := agentRuntime()
+	if err != nil {
+		return capture{}, err
+	}
+	scale := math.Min(math.Max(1, output.Scale), float64(maxEdge)/float64(max(output.Width, output.Height)))
+	return capture{
+		Path:   filepath.Join(dir, prefix+"-"+strconv.FormatInt(time.Now().UnixMilli(), 10)+"."+kind),
+		Output: output.Name, X: output.X, Y: output.Y, Width: output.Width, Height: output.Height,
+		ImageWidth:  int(math.Round(float64(output.Width) * scale)),
+		ImageHeight: int(math.Round(float64(output.Height) * scale)),
+		Scale:       scale,
+	}, nil
+}
+
+// shoot takes the picture a capture describes. The agent reads the screen,
+// not itself: its pill hid Calc's Format menu, so it clicked Sheet and said
+// Format was open.
+func shoot(ctx context.Context, shot capture) error {
+	args := []string{"-o", shot.Output, "-s", strconv.FormatFloat(shot.Scale, 'f', 4, 64)}
+	if strings.HasSuffix(shot.Path, ".jpg") {
+		args = append(args, "-t", "jpeg", "-q", "88")
+	}
+	if out, err := cleanShot(ctx, append(args, shot.Path)...); err != nil {
+		return errors.New("screenshot failed: " + string(bytes.TrimSpace(append(out, " "+err.Error()...))))
+	}
+	pruneShots(filepath.Dir(shot.Path), shot.Path)
+	return nil
+}
+
+func saveCapture(shot capture) error {
+	body, err := json.Marshal(shot)
+	if err != nil {
+		return err
+	}
+	return os.WriteFile(filepath.Join(filepath.Dir(shot.Path), "screen.json"), body, 0o600)
+}

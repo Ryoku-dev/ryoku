@@ -283,33 +283,17 @@ func screenshot(ctx context.Context, client *wm.Client, name string, maxEdge int
 	if err != nil {
 		return capture{}, err
 	}
-	if output.Width <= 0 || output.Height <= 0 {
-		return capture{}, fmt.Errorf("output %s reports no size", output.Name)
-	}
 	if maxEdge <= 0 {
 		maxEdge = defaultMaxEdge
 	}
-	physical := math.Max(1, output.Scale)
-	scale := math.Min(physical, float64(maxEdge)/float64(max(output.Width, output.Height)))
-	dir, err := agentRuntime()
+	shot, err := frameFor(output, maxEdge, "screen", "png")
 	if err != nil {
 		return capture{}, err
 	}
-	shot := capture{
-		Path:   filepath.Join(dir, fmt.Sprintf("screen-%d.png", time.Now().UnixMilli())),
-		Output: output.Name, X: output.X, Y: output.Y, Width: output.Width, Height: output.Height,
-		ImageWidth:  int(math.Round(float64(output.Width) * scale)),
-		ImageHeight: int(math.Round(float64(output.Height) * scale)),
-		Scale:       scale,
+	if err := shoot(ctx, shot); err != nil {
+		return capture{}, err
 	}
-	// the agent reads the screen, not itself: its pill hid Calc's Format menu, so
-	// it clicked Sheet and said Format was open
-	if out, err := cleanShot(ctx, "-o", output.Name, "-s", strconv.FormatFloat(scale, 'f', 4, 64), shot.Path); err != nil {
-		return capture{}, fmt.Errorf("screenshot failed: %s", strings.TrimSpace(string(out)+" "+err.Error()))
-	}
-	pruneShots(dir, shot.Path)
-	body, _ := json.Marshal(shot)
-	if err := os.WriteFile(filepath.Join(dir, "screen.json"), body, 0o600); err != nil {
+	if err := saveCapture(shot); err != nil {
 		return capture{}, err
 	}
 	shot.Note = "Pointer coordinates are pixels of this image."
@@ -351,7 +335,7 @@ func zoom(ctx context.Context, x0, y0, x1, y1 int) (capture, error) {
 
 // pruneShots keeps the newest few images so a long session does not fill RAM.
 func pruneShots(dir, keep string) {
-	entries, _ := filepath.Glob(filepath.Join(dir, "*-*.png"))
+	entries, _ := filepath.Glob(filepath.Join(dir, "*-*.[pj][np]g"))
 	cutoff := time.Now().Add(-10 * time.Minute)
 	for _, path := range entries {
 		if info, err := os.Stat(path); err == nil && path != keep && info.ModTime().Before(cutoff) {
@@ -497,6 +481,10 @@ func (p *pointerSession) hover(x, y int) error {
 	return p.client.roundtrip()
 }
 
+// pressWait is the pause between arriving and pressing. The glide has already
+// told the app where the pointer is, so it needs no more than a few frames.
+const pressWait = 60 * time.Millisecond
+
 // settle lets the compositor deliver the pointer's enter and motion before
 // the next event: a press sent in the same burst as the move is dropped, and so
 // is a release when the device goes away before the app has read it.
@@ -542,7 +530,7 @@ func (p *pointerSession) click(x, y int, button string, count int, modifiers []s
 	if err := p.glide(x, y); err != nil {
 		return err
 	}
-	if err := p.settle(120 * time.Millisecond); err != nil {
+	if err := p.settle(pressWait); err != nil {
 		return err
 	}
 	release, err := holdModifiers(modifiers)
@@ -576,7 +564,7 @@ func (p *pointerSession) drag(path [][2]int) error {
 	if err := p.glide(path[0][0], path[0][1]); err != nil {
 		return err
 	}
-	if err := p.settle(120 * time.Millisecond); err != nil {
+	if err := p.settle(pressWait); err != nil {
 		return err
 	}
 	if err := p.client.button(btnLeft, true); err != nil {
@@ -611,7 +599,7 @@ func (p *pointerSession) scroll(x, y, dx, dy int) error {
 	if err := p.glide(x, y); err != nil {
 		return err
 	}
-	if err := p.settle(120 * time.Millisecond); err != nil {
+	if err := p.settle(pressWait); err != nil {
 		return err
 	}
 	if dy != 0 {
