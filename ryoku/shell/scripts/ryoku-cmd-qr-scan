@@ -1,17 +1,20 @@
 #!/usr/bin/env bash
 # region -> QR. grim+slurp grab, zbarimg decodes, wl-copy stores, URLs get
-# xdg-open. --file IMAGE skips the grab.
+# xdg-open. --file IMAGE skips the grab. --print writes the text to stdout and
+# touches neither the clipboard nor the browser: a card's QR holds its key.
 set -euo pipefail
 
 app="QR Code"
 need() { command -v "$1" >/dev/null 2>&1 || { notify-send -u normal "$app" "$1 is not installed"; exit 1; }; }
 
+print=0
+if [[ ${1:-} == "--print" ]]; then print=1; shift; fi
 input_file=""
 if [[ ${1:-} == "--file" ]]; then
   [[ -n ${2:-} ]] || { notify-send -u critical "$app" "Missing image path"; exit 2; }
   input_file="$2"; shift 2
 fi
-(( $# == 0 )) || { notify-send -u critical "$app" "Usage: ryoku-cmd-qr-scan [--file IMAGE]"; exit 2; }
+(( $# == 0 )) || { notify-send -u critical "$app" "Usage: ryoku-cmd-qr-scan [--print] [--file IMAGE]"; exit 2; }
 
 for c in zbarimg wl-copy notify-send xdg-open; do need "$c"; done
 
@@ -33,9 +36,11 @@ fi
 
 result="$(zbarimg --raw "$tmp" 2>/dev/null | head -n 1 || true)"
 if [[ -z $result ]]; then
+  (( print )) && exit 3
   notify-send -u normal "$app" "No QR code found in the selected area"
   exit 0
 fi
+if (( print )); then printf '%s\n' "$result"; exit 0; fi
 
 printf '%s' "$result" | wl-copy
 case "$result" in

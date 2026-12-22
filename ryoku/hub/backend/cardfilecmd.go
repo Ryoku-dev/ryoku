@@ -124,7 +124,8 @@ func cardfileAccept(path, qr, hash string, allowOlder bool, out io.Writer) error
 	if e != nil {
 		return e
 	}
-	card := filepath.Join(dir, r.Manifest.CardID)
+	id := cardfileStoreID(r.Manifest.CardID, r.Manifest.Name)
+	card := filepath.Join(dir, id)
 	if e = os.MkdirAll(card, 0700); e != nil {
 		return e
 	}
@@ -134,16 +135,22 @@ func cardfileAccept(path, qr, hash string, allowOlder bool, out io.Writer) error
 	if e = atomicWrite(filepath.Join(card, "card.qr"), []byte(strings.TrimSpace(qr)+"\n"), 0600); e != nil {
 		return e
 	}
+	// the pictures of the version it replaces are not this card's
+	for _, name := range []string{"poster.png", "loop.webp", "render.json"} {
+		if e = os.Remove(filepath.Join(card, name)); e != nil && !os.IsNotExist(e) {
+			return e
+		}
+	}
 	if e = cardfileWriteMeta(card, r); e != nil {
 		return e
 	}
 	if e = cardfileRecordAuthor(r); e != nil {
 		return e
 	}
-	reply["cardId"] = r.Manifest.CardID
+	reply["cardId"] = id
 	reply["dir"] = card
 	// A card that cannot be drawn is still added; the binder shows the flag from render.json.
-	err := cardboxRenderCard(r.Manifest.CardID)
+	err := cardboxRenderCard(id)
 	reply["rendered"] = err == nil
 	if err != nil {
 		reply["renderError"] = err.Error()

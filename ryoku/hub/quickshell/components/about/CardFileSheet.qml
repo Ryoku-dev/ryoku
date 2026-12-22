@@ -42,6 +42,8 @@ FocusScope {
         Sheet.setFocus(root.st, root.lit, root.now);
     }
     onReportChanged: root.reset()
+    // an add that failed starts over, with its wait and its hold, so it can be tried again
+    onErrorChanged: if (root.error !== "") root.reset()
     onLitChanged: {
         root.now = Date.now();
         Sheet.setFocus(root.st, root.lit, root.now);

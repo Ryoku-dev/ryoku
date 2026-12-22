@@ -30,7 +30,7 @@ Item {
     property string cardsStoreRoot: ""
     readonly property bool badgeVerified: !!card.traded && card.traded.verified === true && card.traded.badgeCheck === "ok"
     // The device signature authenticates a record. It does not grant a team badge.
-    readonly property bool recordPicture: card.badgeVerified || (!!card.traded && (card.traded.record === "live" || card.traded.record === "kept"))
+    readonly property bool recordPicture: card.badgeVerified
     property var badge: card.traded ? (card.badgeVerified ? card.traded.badge || null : null) : Badge.ownBadge
     // the seal overlaps the figure's corner: the still a record's picture is cut from leaves it
     // off, or a friend's binder shows a clipped copy under (or, unverified, instead of) the seal

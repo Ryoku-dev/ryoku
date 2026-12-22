@@ -19,8 +19,9 @@ func TestCardsListSealedAndRemove(t *testing.T) {
 		t.Fatal(e)
 	}
 	dir, _ := cardfileCardsDir()
-	os.WriteFile(filepath.Join(dir, a.id, "poster.png"), []byte("p"), 0600)
-	os.WriteFile(filepath.Join(dir, a.id, "loop.webp"), []byte("l"), 0600)
+	id := cardfileStoreID(a.id, "Ember Card")
+	os.WriteFile(filepath.Join(dir, id, "poster.png"), []byte("p"), 0600)
+	os.WriteFile(filepath.Join(dir, id, "loop.webp"), []byte("l"), 0600)
 
 	// an older picture card of the same person
 	raw, _ := hex.DecodeString(a.id)
@@ -43,7 +44,7 @@ func TestCardsListSealedAndRemove(t *testing.T) {
 			p = &view.Cards[i]
 		}
 	}
-	if s == nil || p == nil || s.ID != a.id || p.ID != a.id {
+	if s == nil || p == nil || s.ID != id || p.ID != a.id {
 		t.Fatal("one sealed and one picture entry expected", view.Cards)
 	}
 	if s.Name != "Ember Card" || !strings.HasSuffix(s.Poster, "poster.png") || !strings.HasSuffix(s.Loop, "loop.webp") ||
@@ -52,10 +53,10 @@ func TestCardsListSealedAndRemove(t *testing.T) {
 	}
 
 	// removing the card file leaves the picture card, and the other way round
-	if err := runCards([]string{"remove", a.id, "--sealed"}); err != nil {
+	if err := runCards([]string{"remove", id, "--sealed"}); err != nil {
 		t.Fatal(err)
 	}
-	if _, e := os.Stat(filepath.Join(dir, a.id)); e == nil {
+	if _, e := os.Stat(filepath.Join(dir, id)); e == nil {
 		t.Fatal("the sealed card folder stayed")
 	}
 	if known, _ := cardfileLoadAuthors(); len(known) != 0 {
@@ -113,5 +114,50 @@ func TestReceivedCardIsUnpackedOnlyForTheBox(t *testing.T) {
 	}
 	if len(callers) != 1 || callers[0] != "cardboxrun.go" {
 		t.Fatalf("cardfileExtract is called from %v, want only cardboxrun.go", callers)
+	}
+}
+
+// Two cards from one friend are two cards. The same name again is a new version of that card, and
+// the author stays known until their last card goes.
+func TestTwoCardsFromOneAuthorBothStay(t *testing.T) {
+	setCardMachine(t)
+	cfEnv(t)
+	a := cfNewAuthor()
+	add := func(name string, seq int) map[string]any {
+		t.Helper()
+		sealed, qr := cfSeal(t, a, cfZip(t, cfFile{name: "manifest.json", body: cfManifest(a.id, seq, name)}, cfFile{name: "Card.qml", body: cfQML}))
+		f := filepath.Join(t.TempDir(), "c.ryocard")
+		os.WriteFile(f, sealed, 0600)
+		reply, e := cfRun(t, qr, "accept", f)
+		if e != nil {
+			t.Fatal(e)
+		}
+		return reply
+	}
+	count := func() int {
+		view, e := listCards()
+		if e != nil {
+			t.Fatal(e)
+		}
+		return len(view.Cards)
+	}
+	fox, moon := add("Fox", 1), add("Moon", 2)
+	if fox["cardId"] == moon["cardId"] || count() != 2 {
+		t.Fatal("the second card took the first one's place")
+	}
+	replaces := false
+	for _, c := range add("Fox", 3)["checks"].([]any) {
+		replaces = replaces || c.(map[string]any)["id"] == "replaces"
+	}
+	if !replaces || count() != 2 {
+		t.Fatal("a new version must say that it replaces the card", replaces, count())
+	}
+	for i, id := range []any{fox["cardId"], moon["cardId"]} {
+		if e := runCards([]string{"remove", id.(string), "--sealed"}); e != nil {
+			t.Fatal(e)
+		}
+		if known, _ := cardfileLoadAuthors(); len(known) != 1-i || count() != 1-i {
+			t.Fatal("the author is known while a card of theirs stays, and no longer", i, known, count())
+		}
 	}
 }

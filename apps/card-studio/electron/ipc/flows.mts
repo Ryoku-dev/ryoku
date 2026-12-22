@@ -266,6 +266,7 @@ export function register(ctx: Context): void {
   // the ORIGINAL file, never a screenshot or a re-encoded picture (docs/card-security.md)
   on("card-add", p => {
     const file = p.clipboard === true ? "--clipboard" : pickedFile(p.file);
+    if (/\.ryocard$/i.test(file)) throw new Refused(tr("That is a card file. Press Card files to open it in the Settings binder."));
     return run(["cards", "add", file], ARCHIVE);
   });
   on("card-remove", p => run(["cards", "remove", cardId(p.id)], { text: true }));

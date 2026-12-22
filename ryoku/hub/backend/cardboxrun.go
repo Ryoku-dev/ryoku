@@ -117,7 +117,7 @@ func cardboxOpen(id string) (cardboxOpened, error) {
 		return o, errors.New("this card is not in your binder")
 	}
 	r, _ := cardfileLoad(filepath.Join(o.dir, "card.ryocard"), string(qr))
-	if !r.OK || r.Manifest == nil || r.Manifest.CardID != id {
+	if !r.OK || r.Manifest == nil || cardfileStoreID(r.Manifest.CardID, r.Manifest.Name) != id {
 		return o, errors.New("this card no longer passes its checks")
 	}
 	o.zip, o.entry = r.zip, *r.Manifest

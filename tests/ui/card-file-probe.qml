@@ -105,7 +105,8 @@ ShellRoot {
         [100, () => { sheet.holdDown("key:32", false); sheet.holdDown("key:32", true); }],
         [400, () => { sheet.holdUp("key:32", true); sheet.holdDown("key:32", true); }],
         [1300, () => { probe.check(probe.accepted === 1 && probe.older === false, "a key held 1.5 s adds once: " + probe.accepted); sheet.holdUp("key:32", false); }],
-        [400, () => { probe.check(probe.accepted === 1, "adds once, not twice"); }],
+        [400, () => { probe.check(probe.accepted === 1, "adds once, not twice"); sheet.error = "The disk is full"; }],
+        [100, () => { probe.check(sheet.phase === "wait", "an add that failed can be tried again, wait included: " + sheet.phase); sheet.error = ""; }],
         // Escape cancels
         [100, () => { events.keyClick(Qt.Key_Escape, Qt.NoModifier, 0); }],
         [200, () => { probe.check(probe.cancelled === 1, "Escape cancels: " + probe.cancelled); sheet.visible = false; }],
@@ -132,7 +133,7 @@ ShellRoot {
 
         // 3: the whole flow against a stand-in ryoku-hub
         [100, () => { opener.begin("/home/card.ryocard"); }],
-        [400, () => { probe.check(opener.step === "qr", "asks for the QR"); probe.shot("qr-step"); opener.takeQr("ryocard:2:" + "A".repeat(60)); }],
+        [400, () => { probe.check(opener.step === "qr", "asks for the QR"); probe.shot("qr-step"); opener.scan(); }],
         [1500, () => { probe.check(opener.step === "sheet", "the sheet follows the check: " + opener.step + " " + opener.error); }],
         [5600, () => { probe.check(sheet.visible === false && opener.report, "the opener has its own sheet"); const s = probe.find(opener, i => i.objectName === "addButton"); probe.check(s, "opener sheet"); }],
         [100, () => {

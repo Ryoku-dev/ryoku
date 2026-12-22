@@ -265,7 +265,7 @@ Item {
     function picturePath(entry) {
         if (!entry || !entry.hero || !/^[0-9a-f]{16}$/.test(String(entry.id || "")) || root.cardsStoreRoot.charAt(0) !== "/")
             return "";
-        var record = root.badgeVerified(entry) || entry.record === "live" || entry.record === "kept";
+        var record = root.badgeVerified(entry);
         var base = root.cardsStoreRoot + "/" + entry.id;
         var path = String(entry.hero.file || "");
         return path === base + ".png" || (record && path === base + "-record.png") ? path : "";

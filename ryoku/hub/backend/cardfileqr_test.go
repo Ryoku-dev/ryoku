@@ -14,7 +14,7 @@ func TestCardfileAcceptNeedsTheHashOfTheCheckedFile(t *testing.T) {
 	f := filepath.Join(t.TempDir(), "c.ryocard")
 	os.WriteFile(f, sealed, 0600)
 	dir, _ := cardfileCardsDir()
-	stored := func() bool { _, e := os.Stat(filepath.Join(dir, a.id)); return e == nil }
+	stored := func() bool { _, e := os.Stat(filepath.Join(dir, cardfileStoreID(a.id, "Ember Card"))); return e == nil }
 
 	checked, e := cfRunRaw(t, qr, "check", f)
 	if e != nil || checked["sha256"] != cardfileHash(sealed) {
@@ -52,6 +52,17 @@ func TestCardfileQRDrawAndRead(t *testing.T) {
 	got, e := cfRunRaw(t, "", "qr-read", png)
 	if e != nil || got["text"] != qr {
 		t.Fatal("the QR did not read back", e, got)
+	}
+	// the screen scan the binder uses: the key comes back on stdout and never reaches the clipboard
+	bin := t.TempDir()
+	os.WriteFile(filepath.Join(bin, "wl-copy"), []byte("#!/bin/sh\ntouch "+bin+"/copied\n"), 0700)
+	for _, name := range []string{"notify-send", "xdg-open"} {
+		os.WriteFile(filepath.Join(bin, name), []byte("#!/bin/sh\n"), 0700)
+	}
+	t.Setenv("PATH", bin+":"+os.Getenv("PATH")+":/usr/bin")
+	scan, e := exec.Command("bash", "../../shell/scripts/ryoku-cmd-qr-scan", "--print", "--file", png).Output()
+	if _, copied := os.Stat(bin + "/copied"); e != nil || strings.TrimSpace(string(scan)) != qr || copied == nil {
+		t.Fatal("the scan must print the QR and leave the clipboard alone", e, string(scan), copied)
 	}
 	if _, e := cfRunRaw(t, "hello", "qr", png+"2"); e == nil {
 		t.Fatal("drew a QR for text that is not a card's")

@@ -55,7 +55,7 @@ func TestCardboxFaceGetsStudioData(t *testing.T) {
 	card := cbStoreWith(t, a, strings.Replace(cfManifest(a.id, 1, "Face Test"), "Box Test", "Face Test", 1), cbFaceQML,
 		cfFile{name: "planes/background.png", body: cbSolidPNG(t, 1260, 600, color.RGBA{255, 0, 0, 255})},
 		cfFile{name: "studio.json", body: studio})
-	if err := cardboxRenderStored(a.id); err != nil {
+	if err := cardboxRenderStored(filepath.Base(card)); err != nil {
 		note, _ := os.ReadFile(filepath.Join(card, "render.json"))
 		t.Fatal(err, string(note))
 	}
@@ -154,7 +154,7 @@ func TestCardboxFaceMovingPlane(t *testing.T) {
 	face := strings.Replace(cbFaceQML, "sourceItem: planes.background", "sourceItem: planes.art0", 1)
 	card := cbStoreWith(t, a, strings.Replace(cfManifest(a.id, 1, "Face Test"), "Box Test", "Face Test", 1), face,
 		cfFile{name: "planes/art0.webp", body: string(webp)}, cfFile{name: "studio.json", body: `{"loop":2}`})
-	if err := cardboxRenderStored(a.id); err != nil {
+	if err := cardboxRenderStored(filepath.Base(card)); err != nil {
 		note, _ := os.ReadFile(filepath.Join(card, "render.json"))
 		t.Fatal(err, string(note))
 	}
@@ -182,7 +182,7 @@ func TestCardboxFacePlaneIsTransparent(t *testing.T) {
 	png.Encode(&b, img)
 	card := cbStoreWith(t, a, strings.Replace(cfManifest(a.id, 1, "Face Test"), "Box Test", "Face Test", 1), cbFaceQML,
 		cfFile{name: "planes/background.png", body: b.String()}, cfFile{name: "studio.json", body: `{"palette":{"plate":"#101010"}}`})
-	if err := cardboxRenderStored(a.id); err != nil {
+	if err := cardboxRenderStored(filepath.Base(card)); err != nil {
 		t.Fatal(err)
 	}
 	out, err := png.Decode(bytes.NewReader(mustRead(t, filepath.Join(card, "poster.png"))))

@@ -527,7 +527,12 @@ func TestCardfileAuthorPinning(t *testing.T) {
 	if !r5.OK {
 		t.Fatal(r5.Checks)
 	}
-	cardfileRecordAuthor(r5)
+	dir, _ := cardfileCardsDir()
+	card := filepath.Join(dir, cardfileStoreID(a.id, "Ember Card"))
+	os.MkdirAll(card, 0700)
+	if e := cardfileWriteMeta(card, r5); e != nil {
+		t.Fatal(e)
+	}
 	cfWantState(t, cardfileInspect(sealed, qr), "seq-older", "warn")
 
 	// Someone else's card id under your own key.

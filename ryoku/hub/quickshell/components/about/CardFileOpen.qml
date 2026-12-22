@@ -52,7 +52,6 @@ FocusScope {
         root.check();
     }
 
-    // The scan puts the text on the clipboard; both ways read it from there.
     function readClipboard() {
         Changes.run(["wl-paste", "--no-newline"], (ok, out) => {
             if (!ok) {
@@ -64,14 +63,16 @@ FocusScope {
     }
     function scan() {
         root.error = "";
-        Changes.run(["ryoku-cmd-qr-scan"], (ok, out, err, code) => {
+        // the key goes from the screen to here, never through the clipboard and its saved history
+        Changes.run(["ryoku-cmd-qr-scan", "--print"], (ok, out, err, code) => {
             if (code === 130)
                 return;
             if (!ok) {
-                root.error = I18n.tr("The screen scan did not finish. Try again, or choose a picture.");
+                root.error = code === 3 ? I18n.tr("No QR was found there. Select the whole QR, with its white edge.")
+                    : I18n.tr("The screen scan did not finish. Try again, or choose a picture.");
                 return;
             }
-            root.readClipboard();
+            root.takeQr(out);
         }, { timeout: 120000 });
     }
     function readPicture(path) {

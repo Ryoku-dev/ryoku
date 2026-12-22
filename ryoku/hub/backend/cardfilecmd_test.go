@@ -87,15 +87,15 @@ func TestCardfileMakeCheckAccept(t *testing.T) {
 	}
 
 	acc, e := cfRun(t, qr, "accept", outFile)
-	if e != nil || acc["ok"] != true || acc["cardId"] != a.id {
+	if e != nil || acc["ok"] != true || acc["cardId"] != cardfileStoreID(a.id, "Ember Card") {
 		t.Fatal(e, acc)
 	}
 	dir2, _ := cardfileCardsDir()
-	stored, e := os.ReadFile(filepath.Join(dir2, a.id, "card.ryocard"))
+	stored, e := os.ReadFile(filepath.Join(dir2, cardfileStoreID(a.id, "Ember Card"), "card.ryocard"))
 	if e != nil || !bytes.Equal(stored, sealed) {
 		t.Fatal("sealed file not stored", e)
 	}
-	if q, _ := os.ReadFile(filepath.Join(dir2, a.id, "card.qr")); strings.TrimSpace(string(q)) != qr {
+	if q, _ := os.ReadFile(filepath.Join(dir2, cardfileStoreID(a.id, "Ember Card"), "card.qr")); strings.TrimSpace(string(q)) != qr {
 		t.Fatal("qr not stored")
 	}
 	if _, e := os.Stat(cardfileAuthorsPath()); e != nil {
@@ -121,7 +121,7 @@ func TestCardfileAcceptRefusesFailures(t *testing.T) {
 		t.Fatal("accepted a failing card", j)
 	}
 	dir, _ := cardfileCardsDir()
-	if _, e := os.Stat(filepath.Join(dir, a.id)); e == nil {
+	if _, e := os.Stat(filepath.Join(dir, cardfileStoreID(a.id, "Ember Card"))); e == nil {
 		t.Fatal("stored a failing card")
 	}
 	if _, e := os.Stat(cardfileAuthorsPath()); e == nil {
@@ -219,7 +219,7 @@ func TestCardfileAcceptGuards(t *testing.T) {
 		t.Fatal("older card replaced a newer one without a flag")
 	}
 	dir, _ := cardfileCardsDir()
-	stored, _ := os.ReadFile(filepath.Join(dir, a.id, "card.ryocard"))
+	stored, _ := os.ReadFile(filepath.Join(dir, cardfileStoreID(a.id, "Ember Card"), "card.ryocard"))
 	f5b, _ := os.ReadFile(f5)
 	if !bytes.Equal(stored, f5b) {
 		t.Fatal("refused accept still overwrote the stored card")

@@ -183,7 +183,6 @@ func cardfileBadgeRow(r *cardfileReport, zipb, pub []byte) {
 type cardfileAuthor struct {
 	Key      string `json:"key"`
 	Name     string `json:"name"`
-	Seq      int64  `json:"seq"`
 	Accepted string `json:"accepted"`
 }
 
@@ -240,9 +239,14 @@ func cardfileAuthorRows(r *cardfileReport, m cardManifest, pub []byte) {
 		r.add("author-changed", "Different author than the card you have", "fail", fmt.Sprintf("The card you added before as %q has this card id and another key. This one is a forgery.", prev.Name))
 	default:
 		r.add("author-same", "Known author", "pass", fmt.Sprintf("Same author as %q, added earlier.", prev.Name))
-		if m.Seq < prev.Seq {
+		dir, _ := cardfileCardsDir()
+		have, _, found := cardfileStoredMeta(dir, cardfileStoreID(m.CardID, m.Name))
+		switch {
+		case found && m.Seq < have.Seq:
 			r.Older = true
 			r.add("seq-older", "Older than the one you have", "warn", "You already added a newer version of this card.")
+		case found:
+			r.add("replaces", "Replaces a card you have", "pass", fmt.Sprintf("You already have %q from this author. This one takes its place.", have.Name))
 		}
 	}
 }
@@ -257,7 +261,7 @@ func cardfileRecordAuthor(r cardfileReport) error {
 		known = map[string]cardfileAuthor{}
 	}
 	known[r.Manifest.CardID] = cardfileAuthor{
-		Key: base64.RawURLEncoding.EncodeToString(r.author), Name: r.Manifest.Name, Seq: r.Manifest.Seq,
+		Key: base64.RawURLEncoding.EncodeToString(r.author), Name: r.Manifest.Name,
 		Accepted: time.Now().UTC().Format(time.RFC3339),
 	}
 	raw, e := json.MarshalIndent(known, "", "  ")

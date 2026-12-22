@@ -1,6 +1,7 @@
 package main
 
 import (
+	"crypto/sha256"
 	"encoding/base64"
 	"encoding/hex"
 	"encoding/json"
@@ -19,6 +20,26 @@ type cardMeta struct {
 	Author   string `json:"author"`
 	Badge    string `json:"badge,omitempty"`
 	Accepted string `json:"accepted"`
+}
+
+// cardfileStoreID names the folder of an accepted card. The card id belongs to the author's key, so
+// the card's name is mixed in: two cards from one person stay two cards, and the same name again is
+// a new version of the one already there.
+func cardfileStoreID(cardID, name string) string {
+	sum := sha256.Sum256([]byte("ryoku-card-store-v1\x00" + cardID + "\x00" + name))
+	return hex.EncodeToString(sum[:8])
+}
+
+// cardfileStoredMeta reads the accepted card in a folder, or reports false when there is none that
+// belongs to its own folder name and author key.
+func cardfileStoredMeta(dir, id string) (cardMeta, []byte, bool) {
+	var m cardMeta
+	raw, e := readBoundedFile(filepath.Join(dir, id, "card.json"), 8<<10)
+	if e != nil || json.Unmarshal(raw, &m) != nil || cardfileStoreID(m.CardID, m.Name) != id {
+		return m, nil, false
+	}
+	author, e := base64.RawURLEncoding.DecodeString(m.Author)
+	return m, author, e == nil && len(author) == 32 && cardIDText(author) == m.CardID
 }
 
 func cardfileWriteMeta(dir string, r cardfileReport) error {
@@ -57,16 +78,8 @@ func sealedCards(list teamVerifiedList, listOK bool) []binderCard {
 			continue
 		}
 		card := filepath.Join(dir, d.Name())
-		raw, e := readBoundedFile(filepath.Join(card, "card.json"), 8<<10)
-		if e != nil {
-			continue
-		}
-		var m cardMeta
-		if json.Unmarshal(raw, &m) != nil || m.CardID != d.Name() {
-			continue
-		}
-		author, e2 := base64.RawURLEncoding.DecodeString(m.Author)
-		if e2 != nil || len(author) != 32 || cardIDText(author) != d.Name() {
+		m, author, ok := cardfileStoredMeta(dir, d.Name())
+		if !ok {
 			continue
 		}
 		added, _ := time.Parse(time.RFC3339, m.Accepted)
@@ -109,7 +122,7 @@ func teamRevoked(list teamVerifiedList, id string) bool {
 }
 
 // removeSealedCard removes an accepted card file whole: the file, its QR, the pictures the box
-// drew and the pin on its author. A picture card of the same person is another entry and stays.
+// drew and, with the author's last card, the pin on the author. Their other cards stay.
 func removeSealedCard(id string) error {
 	if !cardfileCardIDPattern.MatchString(id) {
 		return errors.New("not a card id")
@@ -118,17 +131,21 @@ func removeSealedCard(id string) error {
 	if e != nil {
 		return e
 	}
-	if e = os.RemoveAll(filepath.Join(dir, id)); e != nil {
+	meta, _, ok := cardfileStoredMeta(dir, id)
+	if e = os.RemoveAll(filepath.Join(dir, id)); e != nil || !ok {
 		return e
+	}
+	entries, _ := os.ReadDir(dir)
+	for _, d := range entries {
+		if other, _, ok := cardfileStoredMeta(dir, d.Name()); ok && other.CardID == meta.CardID {
+			return nil
+		}
 	}
 	known, e := cardfileLoadAuthors()
 	if e != nil {
 		return nil
 	}
-	if _, ok := known[id]; !ok {
-		return nil
-	}
-	delete(known, id)
+	delete(known, meta.CardID)
 	raw, e := json.MarshalIndent(known, "", "  ")
 	if e != nil {
 		return e

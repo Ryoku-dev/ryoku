@@ -209,13 +209,15 @@ inspection. Consult each handler for exact nested syntax and availability.
 | `ryoku-hub fastfetch get`, `ryoku-hub fastfetch preview <json>` | Inspect or preview fastfetch configuration. `save`, `effective`, `palette` and `import-logo` can write files or change configuration. |
 | `ryoku-hub starship list`, `ryoku-hub starship get` | Inspect prompt layouts. `starship set <layout>` and `palette <fixed\|wallpaper>` change configuration. |
 | `ryoku-hub profile` | Profile/card operations: `get [path]` inspects, `set <path>=<value>...` and `unset <path>` change one setting; also `export`, `import`, `card`, `picture`, `cutout`, `wallpaper`, `code`. Treat as potentially writing files, changing profile data or copying to clipboard; see usage for arguments. |
-| `ryoku-hub badge` | Badge `status`, `activate`, `sync`, `issue`, `revoke`, `inspect`, `holder`, `list`; issuance, activation, revocation and sync can change state or access the network. |
-| `ryoku-hub design` | Design `check`, `pack`, `upload-pending`, `fetch`, `approve`; packing writes files and upload/fetch/approval may contact a service. |
-| `ryoku-hub cards list` | List cards. `cards add <path>\|--clipboard`, `refresh` and `remove <id>` change local cards or access the network. |
+| `ryoku-hub badge` | Badge `status`, `activate`, `issue`, `revoke`, `inspect`, `holder`, `list`; issuance, activation and revocation can change state or access the network. |
+| `ryoku-hub design` | Design `check` and `pack`; packing writes files. |
+| `ryoku-hub cards list` | List cards. `cards add <path>\|--clipboard`, and `remove <id>` change local cards. |
 | `ryoku-hub studio guide [topic]`, `ryoku-hub studio schema` | How to design a system card, every setting with its range, and what a design pack must pass. Start here. |
 | `ryoku-hub studio list`, `templates`, `library`, `get <id> [path]`, `check <id>`, `worn` | Inspect designs. `create`, `set`, `unset`, `add`, `update`, `remove`, `order`, `import`, `paste`, `duplicate`, `rename` and `delete` change them, and an open Card Studio shows it. |
 | `ryoku-hub studio save <id> --base <md5>`, `ryoku-hub studio save <id> --copy [--name <name>]` | Read a project from stdin. Save only if the original file still matches its MD5, or make a new project with a copy of the assets. |
-| `ryoku-hub studio render <id> <file.png\|file.gif>`, `wear <id>`, `unwear`, `pack <id>`, `open <id>` | Draw a design to a file, put it on this machine's card, pack it, or open it. `submit <id>` packs it and opens Submit, where a person confirms and sends it. |
+| `ryoku-hub studio render <id> <file.png\|file.gif>`, `wear <id>`, `unwear`, `pack <id>`, `open <id>` | Draw a design to a file, put it on this machine's card, pack it, or open it. |
+| `ryoku-hub studio card-file <id> <out.ryocard>` | Seal a whole design, own QML included, in one card file. The answer holds the `qr` text that opens it: treat it like a key. |
+| `ryoku-hub cardfile check <file>` | Check a card file (QR text on stdin). `make`, `accept`, `render`, `play`, `qr` and `qr-read` write files or run the card in its locked box; people add received cards through the binder's warning. |
 | `ryoku-hub matugen` | Palette operations; inspect `ryoku/hub/backend/main.go` and its handler before use. |
 | `ryoku-hub reload-cover import <path>`, `ryoku-hub reload-cover prune [<managed-path>]` | **Mutates:** import or prune managed reload-cover files. |
 | `ryoku-hub import scan <path\|url>` | Scan an import source; a URL can access the network. `import apply <decisions.json\|->` and `import undo [<ts>]` **mutate** configuration. |

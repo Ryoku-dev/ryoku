@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"encoding/binary"
+	"encoding/json"
 	"fmt"
 	"image"
 	"image/png"
@@ -68,8 +69,12 @@ func cbStoreWith(t *testing.T, a cfAuthor, manifest, qml string, extra ...cfFile
 	t.Helper()
 	sealed, qr := cfSeal(t, a, cfZip(t, append([]cfFile{
 		{name: "manifest.json", body: manifest}, {name: "Card.qml", body: qml}}, extra...)...))
+	var m cardManifest
+	if e := json.Unmarshal([]byte(manifest), &m); e != nil {
+		t.Fatal(e)
+	}
 	dir, _ := cardfileCardsDir()
-	card := filepath.Join(dir, a.id)
+	card := filepath.Join(dir, cardfileStoreID(a.id, m.Name))
 	os.MkdirAll(card, 0700)
 	os.WriteFile(filepath.Join(card, "card.ryocard"), sealed, 0600)
 	os.WriteFile(filepath.Join(card, "card.qr"), []byte(qr+"\n"), 0600)
@@ -92,7 +97,7 @@ func TestCardboxRendersGoodCard(t *testing.T) {
 	a := cbEnv(t)
 	cbGate(t)
 	card := cbStore(t, a, cbGoodQML)
-	if err := cardboxRenderStored(a.id); err != nil {
+	if err := cardboxRenderStored(cardfileStoreID(a.id, "Box Test")); err != nil {
 		note, _ := os.ReadFile(filepath.Join(card, "render.json"))
 		t.Fatal(err, string(note))
 	}
@@ -393,18 +398,18 @@ func TestCardboxRefusesWithoutItsParts(t *testing.T) {
 	if _, err := cardboxLauncher(30, "/x"); err == nil || !strings.Contains(err.Error(), "refusing") {
 		t.Fatal("no way to limit the card must refuse", err)
 	}
-	if err := cardboxRenderStored(a.id); err == nil {
+	if err := cardboxRenderStored(cardfileStoreID(a.id, "Box Test")); err == nil {
 		t.Fatal("rendered without a box")
 	}
 	dir, _ := cardfileCardsDir()
-	if _, e := os.Stat(filepath.Join(dir, a.id, "poster.png")); e == nil {
+	if _, e := os.Stat(filepath.Join(dir, cardfileStoreID(a.id, "Box Test"), "poster.png")); e == nil {
 		t.Fatal("a poster exists although nothing drew it")
 	}
-	note, _ := os.ReadFile(filepath.Join(dir, a.id, "render.json"))
+	note, _ := os.ReadFile(filepath.Join(dir, cardfileStoreID(a.id, "Box Test"), "render.json"))
 	if !strings.Contains(string(note), `"ok":false`) {
 		t.Fatal("the failure is not recorded:", string(note))
 	}
-	if err := cardboxPlay(a.id); err == nil {
+	if err := cardboxPlay(cardfileStoreID(a.id, "Box Test")); err == nil {
 		t.Fatal("played without a box")
 	}
 }
@@ -421,7 +426,7 @@ func TestCardfileAcceptKeepsCardWhenDrawingFails(t *testing.T) {
 		t.Fatal(err, got)
 	}
 	dir, _ := cardfileCardsDir()
-	if _, e := os.Stat(filepath.Join(dir, a.id, "card.ryocard")); e != nil {
+	if _, e := os.Stat(filepath.Join(dir, cardfileStoreID(a.id, "Ember Card"), "card.ryocard")); e != nil {
 		t.Fatal("the card was not added")
 	}
 }
@@ -746,7 +751,7 @@ func TestCardboxHostileCardGetsNothing(t *testing.T) {
 	a := cbEnv(t)
 	cbGate(t)
 	card := cbStore(t, a, cbEvilQML)
-	if err := cardboxRenderStored(a.id); err != nil {
+	if err := cardboxRenderStored(cardfileStoreID(a.id, "Box Test")); err != nil {
 		t.Fatal(err)
 	}
 	for i := 0; i < 13; i++ {
@@ -770,7 +775,7 @@ func cbRenderShort(t *testing.T, qml string, seconds int) (time.Duration, error)
 	t.Cleanup(func() { cardboxRenderSeconds = old })
 	card := cbStore(t, a, qml)
 	start := time.Now()
-	err := cardboxRenderStored(a.id)
+	err := cardboxRenderStored(cardfileStoreID(a.id, "Box Test"))
 	if _, e := os.Stat(filepath.Join(card, "poster.png")); err != nil && e == nil {
 		t.Error("a failed render left a poster")
 	}
@@ -857,9 +862,9 @@ func TestCardboxPlay(t *testing.T) {
 	// The wall-clock cap ends a card nobody closes; a second card cannot play meanwhile.
 	start := time.Now()
 	first := make(chan error, 1)
-	go func() { first <- cardboxPlay(a.id) }()
+	go func() { first <- cardboxPlay(cardfileStoreID(a.id, "Box Test")) }()
 	time.Sleep(4 * time.Second)
-	if err := cardboxPlay(a.id); err == nil || !strings.Contains(err.Error(), "another card is playing") {
+	if err := cardboxPlay(cardfileStoreID(a.id, "Box Test")); err == nil || !strings.Contains(err.Error(), "another card is playing") {
 		t.Errorf("two cards played at once: %v", err)
 	}
 	select {
@@ -879,7 +884,7 @@ func TestCardboxPlay(t *testing.T) {
 	cardboxPlaySeconds = 60
 	start = time.Now()
 	go func() { time.Sleep(5 * time.Second); stopOuter() }()
-	if err := cardboxPlay(a.id); err != nil {
+	if err := cardboxPlay(cardfileStoreID(a.id, "Box Test")); err != nil {
 		t.Fatal("play after the window closed:", err)
 	}
 	if took := time.Since(start); took > 25*time.Second {
@@ -921,7 +926,7 @@ func TestCardboxPlayFindsNoDesktop(t *testing.T) {
 	if _, err := cardboxFind(); err != nil {
 		t.Skip(err)
 	}
-	if err := cardboxPlay(a.id); err == nil || !strings.Contains(err.Error(), "desktop") {
+	if err := cardboxPlay(cardfileStoreID(a.id, "Box Test")); err == nil || !strings.Contains(err.Error(), "desktop") {
 		t.Fatal(err)
 	}
 }
@@ -1031,7 +1036,7 @@ func TestCardboxPlayPlaysTheDeclaredTrack(t *testing.T) {
 	old := cardboxPlaySeconds
 	cardboxPlaySeconds = 7
 	t.Cleanup(func() { cardboxPlaySeconds = old })
-	if err := cardboxPlay(a.id); err != nil {
+	if err := cardboxPlay(cardfileStoreID(a.id, "Box Test")); err != nil {
 		t.Fatal(err)
 	}
 	raw, _ := os.ReadFile(log)
@@ -1092,7 +1097,7 @@ Item {
 	old := cardboxPlaySeconds
 	cardboxPlaySeconds = 6
 	t.Cleanup(func() { cardboxPlaySeconds = old })
-	if err := cardboxPlay(a.id); err != nil {
+	if err := cardboxPlay(cardfileStoreID(a.id, "Box Test")); err != nil {
 		t.Fatal(err)
 	}
 	raw, _ := os.ReadFile(log)

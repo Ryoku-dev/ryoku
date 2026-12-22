@@ -35,9 +35,12 @@ print(json.dumps(d))" ;;
   *) echo '{}' ;;
 esac
 STUB
-for tool in ryoku ryoku-shell ryostore ryoku-host xdg-open wl-copy ryoku-cmd-qr-scan; do
+for tool in ryoku ryoku-shell ryostore ryoku-host xdg-open wl-copy; do
     printf '#!/usr/bin/env bash\nexit 0\n' >"$work/bin/$tool"
 done
+# the scan must hand its text over on stdout: the clipboard is saved to a history file
+printf '#!/usr/bin/env bash\n[[ $* == --print ]] && echo "ryocard:2:%s"\n' "$(printf 'A%.0s' {1..60})" >"$work/bin/ryoku-cmd-qr-scan"
+printf '#!/usr/bin/env bash\nexit 1\n' >"$work/bin/wl-paste"
 chmod +x "$work/bin/"*
 
 env -u HYPRLAND_INSTANCE_SIGNATURE -u NIRI_SOCKET -u WAYLAND_DISPLAY -u DISPLAY \
