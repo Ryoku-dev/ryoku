@@ -1,6 +1,14 @@
 # Changelog: ryoku/hub/
 
 ## Unreleased
+- **Two computers with the same name keep their own Ember key.** The name sent for
+  the key was only the hostname, `ryoku` on most installs, and a new key replaces
+  the one with the same name. It now carries a short mark for each computer, such
+  as `ryoku · 3f2a`, hashed from the machine id. A computer whose old key was
+  replaced makes a new one by itself; a key revoked on the website stays revoked
+  until you sign out and in again.
+- **Signing out also revokes the computer's Ember key on the server**, once the
+  account server knows how. Offline, signing out still finishes.
 - **Cards can be shared whole, with their own QML.** Share makes a sealed
   `.ryocard` file and a QR; the file opens only with the QR. The binder checks it,
   shows a red warning with every check, waits five seconds and asks for a hold

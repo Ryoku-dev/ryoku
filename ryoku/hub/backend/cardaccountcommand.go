@@ -220,6 +220,13 @@ func runCardAccount(args []string) error {
 			break
 		}
 		var unlock func()
+		if args[0] == "signout" {
+			// before the account lock, the order accountEmberMint takes them in
+			if unlock, e = cardAccountNamedLock(ctx, "ember.lock"); e != nil {
+				break
+			}
+			defer unlock()
+		}
 		unlock, e = cardAccountLock(ctx)
 		if e != nil {
 			break
@@ -234,7 +241,7 @@ func runCardAccount(args []string) error {
 				stop()
 			}
 			e = cardAccountSecret(ctx, server, "clear", "tokens", nil, nil)
-			_ = cardAccountSecret(ctx, server, "clear", "ember", nil, nil)
+			_ = accountEmberDrop(ctx, server)
 		}
 		out = map[string]any{"state": "signed_out"}
 	case "ember":

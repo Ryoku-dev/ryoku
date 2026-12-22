@@ -80,6 +80,21 @@ They need an unlocked Secret Service keyring and `secret-tool`, keep bearer and
 refresh tokens out of QML, argv and local state files, and use a cross-process lock
 for rotating refresh tokens rather than adding an account daemon
 
+`account ember` prints this computer's Ember key for Ryoku's own apps, making it on
+first use. The name sent with it, such as `ryoku · 3f2a`, is what the account
+website lists: the hostname and a short mark hashed from the machine id, which
+itself never leaves the computer. The server keeps one key per name, so the mark is
+what lets two computers called `ryoku` both keep theirs.
+
+- A key made by an older desktop has no mark and keeps working. If the server stops
+  accepting it, the computer makes one marked key in its place.
+- A marked key that stops working was revoked by its owner, so no new one is made.
+  `account ember status` then says `key_revoked`. Signing out and in again, or
+  `account ember forget`, starts over.
+- Signing out and `account ember forget` revoke the key on the server too. Offline,
+  or on a server without that route, they still finish, and the key can be revoked
+  on the website.
+
 ## Independent applications
 
 On Arch and CachyOS, open **Apps → Ryoku apps** to install,
