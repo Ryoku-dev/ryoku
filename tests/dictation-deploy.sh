@@ -49,4 +49,23 @@ got=$(run_deploy pacman no yes)
 grep -q 'ryoku-dictation package' "$work/out" || fail "an older ryoku-desktop box is not told where the engine comes from"
 [[ $(grep -v '^rm -f /usr/' <<<"$got") == "" ]] || fail "an older ryoku-desktop box may only clear unowned copies, ran: $got"
 
+# 0.5 to 0.6 of the engine failed over the folder left by the older build, and
+# with it every update from a source checkout. The deploy starts over once.
+tree="$work/tree"
+mkdir -p "$tree/ryoku/dictation/build" "$tree/release/packages"
+cp "$DEPLOY" "$ROOT/ryoku/dictation/CMakeLists.txt" "$tree/ryoku/dictation/"
+cp -R "$ROOT/release/packages/ryoku-dictation" "$tree/release/packages/"
+touch "$tree/ryoku/dictation/build/stale"
+rm -rf "${work:?}/bin"; mkdir -p "$work/bin"
+stub cmake "case \"\$*\" in --build*) echo build >>'$work/builds'; [ ! -e '$tree/ryoku/dictation/build/stale' ] ;; esac"
+for tool in ninja c++ glslc pkg-config; do stub "$tool" 'exit 0'; done
+stub ryoku-host 'case "$1" in init) echo systemd ;; pkgmgr) echo pacman ;; *) exit 0 ;; esac'
+stub sudo 'exit 99'
+stub pacman 'exit 1'
+PATH="$work/bin:/usr/bin:/bin" bash "$tree/ryoku/dictation/deploy.sh" --no-reload >"$work/out" 2>&1 || true
+[[ $(wc -l <"$work/builds") == 2 && ! -e $tree/ryoku/dictation/build/stale ]] \
+	|| fail "a build folder from an older engine must be cleared and built again"
+grep -q 'cmake_policy(SET CMP0135 NEW)' "$ROOT/ryoku/dictation/CMakeLists.txt" \
+	|| fail "unpacked engine sources must carry today's date, or a kept folder skips them"
+
 echo "dictation-deploy: ok"

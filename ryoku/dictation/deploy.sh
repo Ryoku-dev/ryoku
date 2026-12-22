@@ -60,7 +60,8 @@ fi
 rm -rf "$probe"
 
 export RYOKU_SRC="$repo" RYOKU_BUILD_DIR="$here"
-"$payload" build
+# A build folder kept from an older engine can refuse to build; start over once.
+"$payload" build || { rm -rf "$here/build"; "$payload" build; }
 stage="$(mktemp -d)"
 trap 'rm -rf "$stage"' EXIT
 "$payload" install "$stage" "$init"

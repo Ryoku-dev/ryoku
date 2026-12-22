@@ -57,6 +57,11 @@ if(TRANSCRIBE_SRC)
     set(TRANSCRIBE_ROOT "${TRANSCRIBE_SRC}")
     add_subdirectory("${TRANSCRIBE_SRC}" "${CMAKE_BINARY_DIR}/transcribe" EXCLUDE_FROM_ALL)
 else()
+    # Date the unpacked files now, not by the archive: a build folder kept from
+    # the last version would otherwise count the new sources as already built.
+    if(POLICY CMP0135)
+        cmake_policy(SET CMP0135 NEW)
+    endif()
     include(FetchContent)
     FetchContent_Declare(transcribe
         URL "https://github.com/handy-computer/transcribe.cpp/archive/refs/tags/v${TRANSCRIBE_VERSION}.tar.gz"
