@@ -12,6 +12,7 @@ import (
 	"os/exec"
 	"path/filepath"
 	"regexp"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -81,7 +82,8 @@ func openable(path string) error {
 	if err != nil {
 		return fmt.Errorf("there is no file %s", path)
 	}
-	if strings.HasSuffix(path, ".desktop") || (info.Mode().IsRegular() && info.Mode()&0o111 != 0) {
+	scripts := []string{".desktop", ".sh", ".bash", ".zsh", ".fish", ".py", ".pl", ".rb", ".js", ".jar", ".exe", ".msi", ".bat", ".run", ".appimage", ".flatpakref"}
+	if slices.Contains(scripts, strings.ToLower(filepath.Ext(path))) || (info.Mode().IsRegular() && info.Mode()&0o111 != 0) {
 		return fmt.Errorf("%s is a program; open only opens documents and pages", path)
 	}
 	return nil

@@ -7,6 +7,7 @@ import (
 	"os/exec"
 	"slices"
 	"strings"
+	"time"
 	"unicode/utf8"
 )
 
@@ -126,12 +127,30 @@ const keymapSettleMs = "30"
 // typeArgs types stdin with a short gap between keys.
 var typeArgs = []string{"-s", keymapSettleMs, "-d", "2", "-"}
 
+// lineBreaks are what a text field takes as Enter when they are typed.
+const lineBreaks = "\n\r\v\f\u0085\u2028\u2029"
+
+// runWtype ends at once when the owner stops the agent or starts typing: a
+// long text went on for a minute after Stop.
 func runWtype(ctx context.Context, args []string, stdin string) error {
+	ctx, cancel := context.WithCancelCause(ctx)
+	defer cancel(nil)
+	go func() {
+		for ctx.Err() == nil {
+			if err := inputHeld(); err != nil {
+				cancel(err)
+			}
+			time.Sleep(40 * time.Millisecond)
+		}
+	}()
 	cmd := exec.CommandContext(ctx, "wtype", args...)
 	if stdin != "" {
 		cmd.Stdin = strings.NewReader(stdin)
 	}
 	if out, err := cmd.CombinedOutput(); err != nil {
+		if held := context.Cause(ctx); held != nil {
+			return fmt.Errorf("the typing was cut short, so look at what is there: %w", held)
+		}
 		return fmt.Errorf("the keyboard could not type: %s", strings.TrimSpace(string(out)+" "+err.Error()))
 	}
 	return nil

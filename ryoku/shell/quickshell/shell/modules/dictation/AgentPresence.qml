@@ -466,7 +466,7 @@ Scope {
                             ink: pillWin.ink
                             wrapMode: pillWin.waiting ? Text.Wrap : Text.NoWrap
                             elide: Text.ElideRight
-                            maximumLineCount: pillWin.waiting ? 3 : 1
+                            maximumLineCount: pillWin.waiting ? 8 : 1
                         }
                         Item {
                             visible: detail.text !== ""
@@ -516,7 +516,7 @@ Scope {
                             focusPolicy: Qt.NoFocus
                             text: modelData === "yes" ? qsTr("Yes") : qsTr("No")
                             onClicked: if (modelData === "no" || root.settled())
-                                Quickshell.execDetached(["ryoku", "agent", "task", modelData])
+                                Quickshell.execDetached(["ryoku", "agent", "task", modelData, root.status?.detail ?? ""])
                         }
                     }
                     L.IconPlaque {

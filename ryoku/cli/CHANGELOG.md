@@ -31,6 +31,12 @@
   answers a question Ryoni's task waits on, and so do "yes" and "no" by voice,
   but only while there is a question.
 
+- **Stop cuts an agent's typing off mid-word.** Text being typed ran on to its
+  end after a stop, and so did calls already waiting. A keyboard plugged in or
+  paired while an agent works can stop it too, "pause" by voice also holds the
+  mouse and keyboard, and a late yes no longer answers the next question. What
+  an agent types is no longer shown on the pill.
+
 - **An agent that shows how marks the exact control.** `annotate` takes the ref
   of a listed control, so the drawing no longer lands beside it.
 

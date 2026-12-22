@@ -13,6 +13,7 @@ import (
 	"os"
 	"slices"
 	"strings"
+	"sync"
 	"time"
 	"unicode/utf8"
 
@@ -174,6 +175,10 @@ func points(args map[string]any, key string) ([][2]int, error) {
 func runTool(confirmed bool) func(context.Context, map[string]any) ([]map[string]any, error) {
 	return func(ctx context.Context, args map[string]any) ([]map[string]any, error) {
 		operation := str(args, "operation")
+		// these are tools of their own, where a client can ask before a click
+		if IsComputerUse(operation) {
+			return nil, errors.New("use the click, key, type and ui_act tools for that, not run")
+		}
 		values, err := strs(args, "args")
 		if err != nil {
 			return nil, err
@@ -369,7 +374,7 @@ func mcpTools() []mcpTool {
 			Description: "Type text into the focused field. Never type passwords; ask the user to type them.",
 			InputSchema: schema([]string{"text"}, map[string]any{"text": prop("string", "The text, newlines included")}),
 			run: func(ctx context.Context, args map[string]any) ([]map[string]any, error) {
-				showAtCursor("type", clip(str(args, "text"), 30))
+				showAtCursor("type", "Typing") // never the words: they can be a code
 				if err := typeText(ctx, str(args, "text")); err != nil {
 					return nil, err
 				}
@@ -523,38 +528,105 @@ type rpcMessage struct {
 	Params  json.RawMessage `json:"params,omitempty"`
 }
 
+// serveMCP answers one call at a time, in order. Reading goes on meanwhile, so
+// a cancelled call ends at once, also one still waiting behind another.
 func serveMCP(in io.Reader, out io.Writer) error {
+	session.own = true
+	defer func() { session.own, session.ui, session.shot = false, nil, nil }()
 	tools := mcpTools()
-	reader := bufio.NewReaderSize(in, 1<<20)
 	encoder := json.NewEncoder(out)
 	encoder.SetEscapeHTML(false)
-	reply := func(id json.RawMessage, result any) error {
-		return encoder.Encode(map[string]any{"jsonrpc": "2.0", "id": id, "result": result})
+	var writing, calling sync.Mutex
+	var broken error
+	send := func(message map[string]any) {
+		writing.Lock()
+		defer writing.Unlock()
+		if err := encoder.Encode(message); err != nil && broken == nil {
+			broken = err
+		}
 	}
-	fail := func(id json.RawMessage, code int, message string) error {
-		return encoder.Encode(map[string]any{"jsonrpc": "2.0", "id": id, "error": map[string]any{"code": code, "message": message}})
+	reply := func(id json.RawMessage, result any) {
+		send(map[string]any{"jsonrpc": "2.0", "id": id, "result": result})
 	}
-	for {
-		line, err := reader.ReadBytes('\n')
-		if len(bytes.TrimSpace(line)) == 0 {
-			if err != nil {
-				if errors.Is(err, io.EOF) {
-					return nil
+	fail := func(id json.RawMessage, code int, message string) {
+		send(map[string]any{"jsonrpc": "2.0", "id": id, "error": map[string]any{"code": code, "message": message}})
+	}
+	failed := func() error {
+		writing.Lock()
+		defer writing.Unlock()
+		return broken
+	}
+
+	type request struct {
+		msg rpcMessage
+		ctx context.Context
+	}
+	requests := make(chan request, 256)
+	calls := map[string]context.CancelFunc{}
+	end := func(id json.RawMessage) {
+		calling.Lock()
+		defer calling.Unlock()
+		if cancel := calls[string(id)]; cancel != nil {
+			cancel()
+			delete(calls, string(id))
+		}
+	}
+	var readErr error
+	go func() {
+		defer close(requests)
+		reader := bufio.NewReaderSize(in, 1<<20)
+		for {
+			line, err := reader.ReadBytes('\n')
+			if len(bytes.TrimSpace(line)) == 0 {
+				if err != nil {
+					if !errors.Is(err, io.EOF) {
+						readErr = err
+					}
+					return
 				}
-				return err
+				continue
 			}
-			continue
-		}
-		var msg rpcMessage
-		if json.Unmarshal(line, &msg) != nil {
-			if err := fail(json.RawMessage("null"), -32700, "parse error"); err != nil {
-				return err
+			var msg rpcMessage
+			if json.Unmarshal(line, &msg) != nil {
+				fail(json.RawMessage("null"), -32700, "parse error")
+				continue
 			}
-			continue
+			if len(msg.ID) == 0 {
+				if msg.Method == "notifications/cancelled" {
+					var params struct {
+						RequestID json.RawMessage `json:"requestId"`
+					}
+					_ = json.Unmarshal(msg.Params, &params)
+					end(params.RequestID)
+				}
+				continue // a notification needs no answer
+			}
+			ctx, cancel := context.WithCancel(context.Background())
+			calling.Lock()
+			calls[string(msg.ID)] = cancel
+			calling.Unlock()
+			requests <- request{msg, ctx}
 		}
-		if len(msg.ID) == 0 {
-			continue // a notification needs no answer
+	}()
+
+	call := func(tool *mcpTool, msg rpcMessage, args map[string]any, ctx context.Context) {
+		defer end(msg.ID)
+		ctx, cancel := context.WithTimeout(ctx, 2*time.Minute)
+		defer cancel()
+		content, err := []map[string]any(nil), ctx.Err()
+		if err == nil {
+			content, err = tool.run(ctx, args)
 		}
+		if err != nil {
+			reply(msg.ID, map[string]any{"content": text(err.Error()), "isError": true})
+			return
+		}
+		reply(msg.ID, map[string]any{"content": content, "isError": false})
+	}
+	var operations sync.WaitGroup
+	defer operations.Wait()
+	for next := range requests {
+		msg := next.msg
 		switch msg.Method {
 		case "initialize":
 			var params struct {
@@ -565,51 +637,57 @@ func serveMCP(in io.Reader, out io.Writer) error {
 			if params.ProtocolVersion != "" && params.ProtocolVersion <= mcpProtocol {
 				version = params.ProtocolVersion
 			}
-			err = reply(msg.ID, map[string]any{
+			reply(msg.ID, map[string]any{
 				"protocolVersion": version,
 				"capabilities":    map[string]any{"tools": map[string]any{"listChanged": false}},
 				"serverInfo":      map[string]any{"name": "ryoku", "title": "Ryoku desktop", "version": "1.0.0"},
 				"instructions":    guide(),
 			})
 		case "ping":
-			err = reply(msg.ID, map[string]any{})
+			reply(msg.ID, map[string]any{})
 		case "tools/list":
-			err = reply(msg.ID, map[string]any{"tools": tools})
+			reply(msg.ID, map[string]any{"tools": tools})
 		case "tools/call":
 			var params struct {
 				Name      string         `json:"name"`
 				Arguments map[string]any `json:"arguments"`
 			}
 			if json.Unmarshal(msg.Params, &params) != nil {
-				err = fail(msg.ID, -32602, "invalid params")
+				fail(msg.ID, -32602, "invalid params")
 				break
 			}
-			var tool *mcpTool
-			for i := range tools {
-				if tools[i].Name == params.Name {
-					tool = &tools[i]
-				}
-			}
-			if tool == nil {
-				err = fail(msg.ID, -32602, "unknown tool "+params.Name)
+			i := slices.IndexFunc(tools, func(tool mcpTool) bool { return tool.Name == params.Name })
+			if i < 0 {
+				fail(msg.ID, -32602, "unknown tool "+params.Name)
 				break
 			}
 			if params.Arguments == nil {
 				params.Arguments = map[string]any{}
 			}
-			ctx, cancel := context.WithTimeout(context.Background(), 2*time.Minute)
-			content, runErr := tool.run(ctx, params.Arguments)
-			cancel()
-			if runErr != nil {
-				err = reply(msg.ID, map[string]any{"content": text(runErr.Error()), "isError": true})
+			// an operation can take minutes, as an install does: reading the
+			// screen and stopping must not wait behind it
+			if strings.HasPrefix(params.Name, "run") {
+				operations.Add(1)
+				go func() {
+					defer operations.Done()
+					call(&tools[i], msg, params.Arguments, next.ctx)
+				}()
 			} else {
-				err = reply(msg.ID, map[string]any{"content": content, "isError": false})
+				call(&tools[i], msg, params.Arguments, next.ctx)
+				continue
 			}
+			if err := failed(); err != nil {
+				return err
+			}
+			continue
 		default:
-			err = fail(msg.ID, -32601, "method not found: "+msg.Method)
+			fail(msg.ID, -32601, "method not found: "+msg.Method)
 		}
-		if err != nil {
+		end(msg.ID)
+		if err := failed(); err != nil {
 			return err
 		}
 	}
+	operations.Wait()
+	return cmp.Or(failed(), readErr)
 }

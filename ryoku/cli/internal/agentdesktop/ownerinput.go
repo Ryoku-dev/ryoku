@@ -6,6 +6,7 @@ import (
 	"io"
 	"os"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"sync"
 	"sync/atomic"
@@ -30,12 +31,15 @@ var (
 	errOwnerBusy  = errors.New("the owner is using the mouse or keyboard. Wait until they stop, then look at the screen again before acting")
 )
 
-// escStops says the owner's keyboards can be read, so Esc twice works.
-var escStops atomic.Bool
+// keyboards counts the ones being read; with none, Esc twice cannot work and
+// the pill does not offer it.
+var keyboards atomic.Int32
 
 const (
-	keyEscape = 1
-	escTwice  = 500 * time.Millisecond
+	keyEscape  = 1
+	keyA       = 30
+	buttonLeft = 0x110
+	escTwice   = 500 * time.Millisecond
 	// how long after its last action an agent still counts as working
 	drivingFor = 20 * time.Second
 )
@@ -80,25 +84,93 @@ func ownerBusy() bool {
 	return at != 0 && time.Since(time.Unix(0, at)) < ownerQuiet
 }
 
+// watchOwnerInput reads every keyboard and mouse there is, and looks for new
+// ones as long as the process lives: a keyboard plugged in or connected later
+// has to stop an agent too.
 func watchOwnerInput() {
-	seen := map[string]bool{}
+	var lock sync.Mutex
+	reading := map[string]bool{}
+	scan := func() {
+		for device, keys := range ownerDevices() {
+			lock.Lock()
+			known := reading[device]
+			reading[device] = true
+			lock.Unlock()
+			if known {
+				continue
+			}
+			go func() {
+				defer func() {
+					lock.Lock()
+					delete(reading, device)
+					lock.Unlock()
+				}()
+				file, err := os.Open(device)
+				if err != nil {
+					return
+				}
+				if keys {
+					keyboards.Add(1)
+					defer keyboards.Add(-1)
+				}
+				readOwnerInput(file)
+			}()
+		}
+	}
+	scan()
+	go func() {
+		for range time.Tick(3 * time.Second) {
+			scan()
+		}
+	}()
+}
+
+// ownerDevices lists the event devices of real keyboards and mice, and whether
+// each has an Esc key. udev gives a Bluetooth one no link of its own, so what
+// a device can do is read from sysfs. A uinput device sits right under
+// virtual/input and is some program's, not the owner's hands.
+func ownerDevices() map[string]bool {
+	found := map[string]bool{}
 	for _, pattern := range []string{"by-path/*-event-kbd", "by-path/*-event-mouse", "by-id/*-event-kbd", "by-id/*-event-mouse"} {
 		links, _ := filepath.Glob(filepath.Join(ownerInputDir, pattern))
 		for _, link := range links {
-			device, err := filepath.EvalSymlinks(link)
-			if err != nil || seen[device] {
-				continue
+			if device, err := filepath.EvalSymlinks(link); err == nil {
+				found[device] = found[device] || strings.HasSuffix(link, "-kbd")
 			}
-			seen[device] = true
-			file, err := os.Open(device)
-			if err != nil {
-				continue
-			}
-			if strings.HasSuffix(link, "-kbd") {
-				escStops.Store(true)
-			}
-			go readOwnerInput(file)
 		}
+	}
+	if ownerInputDir != "/dev/input" {
+		return found
+	}
+	nodes, _ := filepath.Glob("/sys/class/input/event*/device")
+	for _, node := range nodes {
+		where, err := filepath.EvalSymlinks(node)
+		if err != nil || strings.HasPrefix(where, "/sys/devices/virtual/input/") {
+			continue
+		}
+		body, _ := os.ReadFile(filepath.Join(node, "capabilities", "key"))
+		device := filepath.Join(ownerInputDir, filepath.Base(filepath.Dir(node)))
+		switch keys := keyBits(string(body)); {
+		case keys(keyEscape) && keys(keyA):
+			found[device] = true
+		case keys(buttonLeft):
+			found[device] = found[device]
+		}
+	}
+	return found
+}
+
+// keyBits reads sysfs's list of the keys a device has: 64-bit words in hex,
+// the highest first.
+func keyBits(text string) func(code int) bool {
+	words := strings.Fields(text)
+	return func(code int) bool {
+		at := len(words) - 1 - code/64
+		if at < 0 {
+			return false
+		}
+		word, err := strconv.ParseUint(words[at], 16, 64)
+		return err == nil && word&(1<<(code%64)) != 0
 	}
 }
 

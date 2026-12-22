@@ -73,7 +73,7 @@ func Run(args []string, out io.Writer) error {
 		if !taskLive() {
 			return nil
 		}
-		if _, err := taskControl("resume"); err != nil && !oldOrNoRyoni(err) {
+		if _, err := taskControl("resume", ""); err != nil && !oldOrNoRyoni(err) {
 			fmt.Fprintln(os.Stderr, "Ryoni's task did not resume:", err)
 		}
 		return nil
@@ -271,10 +271,15 @@ func executeCommand(ctx context.Context, program string, args []string, label st
 
 // taskControl runs computer-control, or computer-status for "status", on
 // Ryoni's engine and returns its computerTask.
-func taskControl(action string) (any, error) {
+// A yes or no names the question it answers, so a late one cannot answer the
+// next.
+func taskControl(action, question string) (any, error) {
 	ctx, cancel := context.WithTimeout(context.Background(), 15*time.Second)
 	defer cancel()
 	body := map[string]string{"op": "computer-control", "action": action}
+	if question != "" {
+		body["question"] = question
+	}
 	if action == "status" {
 		body = map[string]string{"op": "computer-status"}
 	}
@@ -290,10 +295,14 @@ func oldOrNoRyoni(err error) bool {
 }
 
 func runTask(args []string, out io.Writer) error {
-	if len(args) != 1 || !slices.Contains([]string{"pause", "resume", "cancel", "yes", "no", "status"}, args[0]) {
+	if len(args) < 1 || len(args) > 2 || !slices.Contains([]string{"pause", "resume", "cancel", "yes", "no", "status"}, args[0]) {
 		return errors.New("use ryoku agent task pause|resume|cancel|yes|no|status")
 	}
-	task, err := taskControl(args[0])
+	question := ""
+	if len(args) == 2 {
+		question = args[1]
+	}
+	task, err := taskControl(args[0], question)
 	if errors.Is(err, errNoRyoni) {
 		return errors.New("Ryoni is not installed")
 	}

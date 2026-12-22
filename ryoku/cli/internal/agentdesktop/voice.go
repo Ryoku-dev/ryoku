@@ -1383,8 +1383,8 @@ var taskWords = []struct {
 	action  string
 	reply   string
 }{
-	{regexp.MustCompile(`^(?:stop|pause|hold on|wait|stop that)$`), "pause", "Paused."},
-	{regexp.MustCompile(`^(?:cancel|never ?mind|forget it|stop (?:the )?task)$`), "cancel", "Cancelled."},
+	{regexp.MustCompile(`^(?:(?:stop|pause|wait|hold on|please)(?: (?:it|that|this|now|right now|there))*(?: (?:please|now))?(?: |$))+$`), "pause", "Paused."},
+	{regexp.MustCompile(`^(?:cancel(?: (?:it|that|this|the task))?|never ?mind|forget it|stop (?:the )?task)$`), "cancel", "Cancelled."},
 	{regexp.MustCompile(`^(?:continue|resume|keep going|go on|carry on)$`), "resume", "Carrying on."},
 	{regexp.MustCompile(`^(?:yes|yeah|yep|yes please|go ahead|do it|yes do it|yes go ahead)$`), "yes", "Doing it."},
 	{regexp.MustCompile(`^(?:no|nope|no thanks|don'?t|do not|don'?t do it|no don'?t)$`), "no", "I won't."},
@@ -1416,7 +1416,14 @@ func taskVoice(ctx context.Context, heard string) (string, bool, error) {
 		} else if !answer && w.action == "resume" && question != "" {
 			return "Yes or no first. " + question, true, nil
 		}
-		_, err := ryoniCall(ctx, map[string]string{"op": "computer-control", "action": w.action})
+		if w.action == "pause" {
+			_ = stopComputerUse() // what is being typed or clicked ends now too
+		}
+		body := map[string]string{"op": "computer-control", "action": w.action}
+		if w.action == "yes" || w.action == "no" {
+			body["question"] = readTask().Question
+		}
+		_, err := ryoniCall(ctx, body)
 		if err != nil && oldOrNoRyoni(err) {
 			return "", false, nil
 		}

@@ -33,7 +33,7 @@ const (
 )
 
 // AT-SPI state bits, as AtspiStateType numbers them
-var stateNames = map[int]string{4: "checked", 7: "editable", 10: "expanded", 12: "focused", 20: "pressed", 23: "selected", 36: "invalid", 33: "required"}
+var stateNames = map[int]string{17: "multi-line", 4: "checked", 7: "editable", 10: "expanded", 12: "focused", 20: "pressed", 23: "selected", 36: "invalid", 33: "required"}
 
 const (
 	stateEnabled   = 8
@@ -584,7 +584,19 @@ type savedUI struct {
 	Refs     map[string]uiRef `json:"refs"`
 }
 
+// A long-lived server keeps what it read to itself. The files are shared, and
+// a voice command reading the screen meanwhile gave an approved e12 to another
+// control.
+var session struct {
+	own  bool
+	ui   *savedUI
+	shot *capture
+}
+
 func saveUI(s uiSnapshot) error {
+	if session.own {
+		session.ui = &savedUI{s.Snapshot, s.windowID, s.Refs}
+	}
 	dir, err := agentRuntime()
 	if err != nil {
 		return err
@@ -603,8 +615,9 @@ func loadRef(ref string) (uiRef, string, error) {
 		return uiRef{}, "", err
 	}
 	var saved savedUI
-	body, err := os.ReadFile(filepath.Join(dir, "ui.json"))
-	if err != nil || json.Unmarshal(body, &saved) != nil {
+	if session.ui != nil {
+		saved = *session.ui
+	} else if body, err := os.ReadFile(filepath.Join(dir, "ui.json")); err != nil || json.Unmarshal(body, &saved) != nil {
 		return uiRef{}, "", errors.New("read the app first with ui.snapshot")
 	}
 	found, ok := saved.Refs[ref]
@@ -695,6 +708,9 @@ func actOnElement(ctx context.Context, verb, ref, value string) (string, error) 
 	if err := node.call(ctx, atspiAccessible, "GetRoleName", &role); err != nil {
 		return "", fmt.Errorf("%s is gone from the app. Read the app again", ref)
 	}
+	if err := node.still(ctx, ref, target); err != nil {
+		return "", err
+	}
 	showRef(verb, ref, target)
 	switch verb {
 	case "focus":
@@ -713,6 +729,9 @@ func actOnElement(ctx context.Context, verb, ref, value string) (string, error) 
 		var ok bool
 		if node.call(ctx, "org.a11y.atspi.Component", "GrabFocus", &ok) != nil || !ok {
 			return "", fmt.Errorf("%s is not a text field", ref)
+		}
+		if strings.ContainsAny(value, lineBreaks) {
+			return "", fmt.Errorf("%s can only be typed into, and a line break would press Enter there. Type it instead", ref)
 		}
 		if err := pressKey(ctx, "ctrl+a", 1); err != nil {
 			return "", err
@@ -768,6 +787,15 @@ func actOnElement(ctx context.Context, verb, ref, value string) (string, error) 
 	return "", fmt.Errorf("%s (%s) has no action to run. Click it on the screenshot instead", ref, role)
 }
 
+// still refuses a control that changed its name since it was read: "Next"
+// that turned into "Place order" in the same place is not what was agreed to.
+func (n a11yNode) still(ctx context.Context, ref string, read uiRef) error {
+	if now := n.name(ctx); now != "" && now != read.Name {
+		return fmt.Errorf("%s now says %q. Read the screen again", ref, clip(now, 60))
+	}
+	return nil
+}
+
 // showRef puts the shell's agent cursor on the control an accessibility
 // action is about to use, which moves no real pointer.
 func showRef(verb, ref string, target uiRef) {
@@ -820,6 +848,18 @@ func pointAtElement(ctx context.Context, verb, ref, button string, count int) (s
 	}
 	if err := bringForward(ctx, wm.Open(), window); err != nil {
 		return "", err
+	}
+	if target.Bus != "" {
+		conn, err := a11yBus()
+		if err != nil {
+			return "", err
+		}
+		defer conn.Close()
+		check, cancel := context.WithTimeout(ctx, 2*time.Second)
+		defer cancel()
+		if err := (a11yNode{conn, target.Bus, target.Path}).still(check, ref, target); err != nil {
+			return "", err
+		}
 	}
 	session, err := openPointerSession(ctx, wm.Open())
 	if err != nil {

@@ -187,7 +187,7 @@ func ownerStop() error {
 		return err
 	}
 	if taskLive() {
-		_, _ = taskControl("pause")
+		_, _ = taskControl("pause", "")
 	}
 	return nil
 }
@@ -367,6 +367,9 @@ func lastCapture() (capture, error) {
 	dir, err := agentRuntime()
 	if err != nil {
 		return capture{}, err
+	}
+	if session.shot != nil {
+		return *session.shot, nil
 	}
 	body, err := os.ReadFile(filepath.Join(dir, "screen.json"))
 	var shot capture

@@ -244,6 +244,9 @@ func shoot(ctx context.Context, shot capture) error {
 }
 
 func saveCapture(shot capture) error {
+	if session.own {
+		session.shot = &shot
+	}
 	body, err := json.Marshal(shot)
 	if err != nil {
 		return err

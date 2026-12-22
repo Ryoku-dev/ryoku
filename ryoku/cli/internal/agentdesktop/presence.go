@@ -59,7 +59,7 @@ func clip(s string, n int) string {
 // showCursor announces an event and remembers it, so key and type, which
 // have no point of their own, show beside where the agent last was.
 func showCursor(e cursorEvent) {
-	e.Label, e.Esc = clip(e.Label, 40), escStops.Load()
+	e.Label, e.Esc = clip(e.Label, 40), keyboards.Load() > 0
 	announceCursor(e)
 	if dir, err := agentRuntime(); err == nil {
 		body, _ := json.Marshal(e)
