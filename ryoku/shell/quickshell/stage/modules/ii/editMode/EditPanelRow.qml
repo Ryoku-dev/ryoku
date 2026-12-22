@@ -29,6 +29,8 @@ MouseArea {
 
     property string symbol: ""
     property string iconSource: ""
+    // Stands in for the icon: a catalogue row shows the thing itself.
+    property Component picture: null
     property string title: ""
     property string subtitle: ""
     property string valueText: ""
@@ -209,11 +211,17 @@ MouseArea {
         anchors.bottomMargin: Appearance.sizes.space3
         spacing: Appearance.sizes.space3
 
+        Loader {
+            Layout.alignment: Qt.AlignVCenter
+            visible: root.picture !== null
+            sourceComponent: root.picture
+        }
+
         // A quiet icon plate preserves catalogue recognition without competing
         // with the row's selected surface.
         Rectangle {
             Layout.alignment: Qt.AlignVCenter
-            visible: root.symbol !== "" || root.iconSource !== ""
+            visible: root.picture === null && (root.symbol !== "" || root.iconSource !== "")
             implicitWidth: 30
             implicitHeight: 30
             radius: Appearance.rounding.small

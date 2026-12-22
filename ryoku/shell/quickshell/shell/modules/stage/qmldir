@@ -27,3 +27,4 @@ StageEffectStrip StageEffectStrip.qml
 StageXray StageXray.qml
 StageVisualizerShelf StageVisualizerShelf.qml
 StageLookGallery StageLookGallery.qml
+StageWidgetPreview StageWidgetPreview.qml

@@ -446,35 +446,46 @@ Singleton {
         root._setManyFor(monitor, patch, false);
     }
 
+    // The settings pages' and menus' own writes, for the editor's undo. The
+    // *For writes above are placements, recorded by the gesture that made them.
+    signal edited(string monitor, var before, var after)
+    // The value a live scrub started from, held until the scrub commits.
+    property var _scrubFrom: ({})
+
     // Appearance stays global. Only presence, placement, size and lock use the
     // selected desktop's fork; legacy callers otherwise keep their old API.
     function set(key, value) {
-        if (root._usesMonitorContext() && root._isPerMonitorKey(key)) {
-            root.setFor(root.writeMonitor, key, value);
-            return;
-        }
-        root._setManyFor("", { [key]: value }, true);
+        root.setMany({ [key]: value });
     }
     function setMany(values) {
-        if (!root._usesMonitorContext()) {
-            root._setManyFor("", values, true);
-            return;
+        const monitor = root._usesMonitorContext() ? root.writeMonitor : "";
+        const before = {};
+        for (const key in values) {
+            before[key] = key in root._scrubFrom ? root._scrubFrom[key] : root.get(key, monitor);
+            delete root._scrubFrom[key];
         }
+        root.apply(monitor, values);
+        root.edited(monitor, before, values);
+    }
+    function apply(monitor, values) {
         const local = {};
         const global = {};
         for (const key in values) {
-            if (root._isPerMonitorKey(key))
+            if (monitor !== "" && root._isPerMonitorKey(key))
                 local[key] = values[key];
             else
                 global[key] = values[key];
         }
         if (Object.keys(local).length > 0)
-            root._setManyFor(root.writeMonitor, local, false);
+            root._setManyFor(monitor, local, false);
         root._assignShared(global);
         settle.restart();
     }
     function setLive(key, value) {
-        if (root._usesMonitorContext() && root._isPerMonitorKey(key)) {
+        const local = root._usesMonitorContext() && root._isPerMonitorKey(key);
+        if (!(key in root._scrubFrom))
+            root._scrubFrom[key] = root.get(key, local ? root.writeMonitor : "");
+        if (local) {
             root.setLiveFor(root.writeMonitor, key, value);
             return;
         }
