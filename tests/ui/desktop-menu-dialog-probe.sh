@@ -19,13 +19,18 @@ cp "$repo/ryoku/shell/quickshell/shell/modules/desktop/DesktopPopupMenu.qml" "$w
 cp "$here/desktop-menu-dialog-probe.qml" "$work/probe.qml"
 
 import_path="$work:${QML2_IMPORT_PATH:-$HOME/.local/lib/qt6/qml}"
-XDG_RUNTIME_DIR="$work/xdg" XDG_CONFIG_HOME="$work/cfg" HOME="$work/home" \
-    QT_QPA_PLATFORM=offscreen QML2_IMPORT_PATH="$import_path" \
-    timeout 30 qs -p "$work/probe.qml" >"$work/probe.log" 2>&1 || true
+# Fluent is the one style with a gap between rows, which a submenu has to count.
+mkdir -p "$work/cfg/ryoku"
+for design in lithic fluent; do
+    echo "{\"theme\":{\"design\":\"$design\"}}" >"$work/cfg/ryoku/shell.json"
+    XDG_RUNTIME_DIR="$work/xdg" XDG_CONFIG_HOME="$work/cfg" HOME="$work/home" QML_XHR_ALLOW_FILE_READ=1 \
+        QT_QPA_PLATFORM=offscreen QML2_IMPORT_PATH="$import_path" \
+        timeout 30 qs -p "$work/probe.qml" >"$work/probe.log" 2>&1 || true
 
-if grep -q DESKTOP-MENU-DIALOG-PROBE-FAIL "$work/probe.log" || ! grep -q DESKTOP-MENU-DIALOG-PROBE-PASS "$work/probe.log"; then
-    echo "desktop-menu-dialog-probe: FAILED" >&2
-    sed -n '1,120p' "$work/probe.log" >&2
-    exit 1
-fi
-echo "desktop-menu-dialog-probe: the menu surface stays mapped from the menu to its dialog"
+    if grep -q DESKTOP-MENU-DIALOG-PROBE-FAIL "$work/probe.log" || ! grep -q DESKTOP-MENU-DIALOG-PROBE-PASS "$work/probe.log"; then
+        echo "desktop-menu-dialog-probe: FAILED in $design" >&2
+        sed -n '1,120p' "$work/probe.log" >&2
+        exit 1
+    fi
+done
+echo "desktop-menu-dialog-probe: the menu stays on its surface, with its submenu and its dialog"

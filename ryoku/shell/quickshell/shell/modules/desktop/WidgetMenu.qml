@@ -108,12 +108,12 @@ QtObject {
                 { label: I18n.tr("Reset"), glyph: "fit_screen", disabled: Math.abs(scale - fallback) < 0.001,
                   run: () => setScale(fallback) }
             ] });
-            rows.push({ label: I18n.tr("Lock position"), glyph: "lock", checked: locked,
+            rows.push({ label: I18n.tr("Lock position"), glyph: "lock", checked: locked, toggle: true,
                 run: () => pid !== "" ? d.placePlugin(pid, scale, !locked)
                     : Config.setFor(mon, scope + "Locked", !locked) });
         }
         if (d.stageCut)
-            rows.push({ label: I18n.tr("In front of subject"), glyph: "flip_to_front", checked: front,
+            rows.push({ label: I18n.tr("In front of subject"), glyph: "flip_to_front", checked: front, toggle: true,
                 run: () => StageCfg.Config.setFront(d.stageMode, frontKey, !front) });
         rows.push({ divider: true });
         if (!d.stageComposing)

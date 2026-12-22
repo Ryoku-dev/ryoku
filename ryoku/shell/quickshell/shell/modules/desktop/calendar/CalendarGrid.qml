@@ -82,7 +82,8 @@ Item {
             Text {
                 anchors.centerIn: parent
                 text: {
-                    const day = root.days[index * 7];
+                    // midweek: a Sunday that opens the row still counts to the ISO week before
+                    const day = root.days[index * 7 + 3];
                     return day ? String(day.isoWeek).padStart(2, "0") : "";
                 }
                 color: root.faint

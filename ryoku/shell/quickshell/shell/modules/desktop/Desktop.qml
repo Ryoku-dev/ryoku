@@ -2016,8 +2016,9 @@ Scope {
     // The desktop's right-click menu lives on its own Overlay layer-shell
     // surface, not inside the Bottom-layer widget window, so an open menu
     // always draws above every window instead of being buried under whatever
-    // overlaps the click. exclusiveZone 0 keeps the surface inside the work
-    // area, so the menu clamps clear of the bars and the dock. It is mapped
+    // overlaps the click. It spans the whole output like the widget window
+    // whose click opened it, so both measure the pointer from the same corner;
+    // inside the work area the menu opened a bar's height away. It is mapped
     // only while the menu shows, so it never blocks the desktop's own input;
     // while shown a press anywhere outside the menu dismisses it, and it takes
     // keyboard on demand for the menu's keys. The host is built once the
@@ -2027,7 +2028,10 @@ Scope {
         screen: root.screen
         visible: root.menusShowing
         color: "transparent"
-        exclusiveZone: 0
+        exclusionMode: ExclusionMode.Ignore
+        // A closing menu lets go at once, so the next press is not lost to it.
+        mask: menuLoader.item && menuLoader.item.leaving ? noInput : null
+        Region { id: noInput }
         WlrLayershell.layer: WlrLayer.Overlay
         WlrLayershell.namespace: "ryoku-desktop-menu"
         WlrLayershell.keyboardFocus: root.menusShowing ? WlrKeyboardFocus.OnDemand : WlrKeyboardFocus.None
