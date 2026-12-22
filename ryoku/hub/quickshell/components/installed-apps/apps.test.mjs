@@ -295,7 +295,7 @@ test("each Ryoku app reads its on, off or removed choice and who uses it", () =>
     for (const verb of ["on", "off"])
         assert.deepEqual(plain(A.ryokuCommand(verb, "ryofiles")),
             ["pkexec", "/usr/bin/ryoku-host", "apps", "--stdin-cancel", "ryoku", verb, "ryofiles"]);
-    assert.deepEqual(["on", "off", "install", "update", "remove"].filter(A.appliesChoice), ["on", "off", "install"]);
+    assert.deepEqual(["on", "off", "install", "update", "remove"].filter(A.appliesChoice), ["on", "off", "install", "remove"]);
 });
 
 test("a checkout install turns off and on through the root helper like any other install", () => {
