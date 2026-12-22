@@ -105,7 +105,21 @@ func repoSetURL(url string) error {
 	return sys.Sudo("ryoku-host", "repo", "set-url", url)
 }
 
+// boundedSync is set while the boot guard reverts: it holds the login screen,
+// and a refresh that starts as the network comes up can hang for good (#1225).
+var boundedSync bool
+
 func repoSync(force bool) error {
+	if boundedSync {
+		sync := func() error {
+			return sys.Run("timeout", "--kill-after=5", "90", "ryoku-host", "repo", "sync", "--force")
+		}
+		if sync() == nil {
+			return nil
+		}
+		clearStalePacmanLock()
+		return sync()
+	}
 	app := repositoryHost()
 	if os.Geteuid() == 0 || repositoryPathsOverridden() || os.Getenv("RYOKU_PACMAN_CONF") != "" || os.Getenv("RYOKU_XBPS_CONFIG_DIR") != "" {
 		return app.RepoSync(force)

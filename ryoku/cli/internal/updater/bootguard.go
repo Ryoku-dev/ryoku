@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"regexp"
 	"strings"
 	"time"
 
@@ -216,6 +217,8 @@ func revertRelease(p pendingUpdate) error {
 	if sys.Has("nm-online") {
 		_ = sys.Run("nm-online", "-q", "--timeout=90")
 	}
+	boundedSync = true
+	defer func() { boundedSync = false }()
 	err := retargetChannel(p.From, func() error {
 		_, err := moveRyokuSetToChannel()
 		return err
@@ -395,9 +398,11 @@ func clearLimineLastBootedEntry() error {
 }
 
 // snapshotEntryPath follows the generated menu hierarchy so nested snapshot
-// entries retain their Ryoku Linux parent.
+// entries retain their parent. The parent is "Ryoku Linux" only where Ryoku's
+// installer made the menu, and a converted system keeps its snapshots in
+// @/.snapshots instead of @snapshots.
 func snapshotEntryPath(conf, id string) string {
-	want := "subvol=/@snapshots/" + id + "/snapshot"
+	want := regexp.MustCompile(`\bsubvol=\S*[/@.]snapshots/` + regexp.QuoteMeta(id) + `/snapshot([\s,"]|$)`)
 	var path []string
 	for _, raw := range strings.Split(conf, "\n") {
 		depth, name, ok := limineEntry(raw)
@@ -412,29 +417,22 @@ func snapshotEntryPath(conf, id string) string {
 			path = append(path, name)
 			continue
 		}
-		if !strings.HasPrefix(strings.TrimSpace(raw), "cmdline:") || !strings.Contains(raw, want) {
+		if !strings.HasPrefix(strings.TrimSpace(raw), "cmdline:") || !want.MatchString(raw) {
 			continue
 		}
-		snapshots := -1
-		for i, component := range path {
-			if limineUnescape(component) == "Snapshots" {
-				snapshots = i
-				break
+		for i := 0; i < 2 && i < len(path); i++ {
+			if limineUnescape(path[i]) == "Snapshots" && len(path) == i+3 {
+				return limineEntryPath(path)
 			}
-		}
-		if snapshots < 0 || len(path) != snapshots+3 {
-			continue
-		}
-		if snapshots == 0 || snapshots == 1 && limineUnescape(path[0]) == "Ryoku Linux" {
-			return limineEntryPath(path)
 		}
 	}
 	return ""
 }
 
+// firstKernelEntryPath is the live system's first kernel: under "Ryoku Linux",
+// or else under the root that holds the Snapshots menu.
 func firstKernelEntryPath(conf string) string {
-	inRyoku := false
-	var root string
+	var root, kernel, other string
 	for _, raw := range strings.Split(conf, "\n") {
 		depth, name, ok := limineEntry(raw)
 		if !ok {
@@ -442,15 +440,23 @@ func firstKernelEntryPath(conf string) string {
 		}
 		switch depth {
 		case 1:
-			inRyoku = limineUnescape(name) == "Ryoku Linux"
-			root = name
+			root, kernel = name, ""
 		case 2:
-			if inRyoku && limineUnescape(name) != "Snapshots" {
-				return limineEntryPath([]string{root, name})
+			if limineUnescape(name) == "Snapshots" {
+				if other == "" {
+					other = kernel
+				}
+				continue
+			}
+			if kernel == "" {
+				kernel = limineEntryPath([]string{root, name})
+			}
+			if limineUnescape(root) == "Ryoku Linux" {
+				return kernel
 			}
 		}
 	}
-	return ""
+	return other
 }
 
 func limineEntry(raw string) (int, string, bool) {
@@ -462,7 +468,8 @@ func limineEntry(raw string) (int, string, bool) {
 	if depth == 0 {
 		return 0, "", false
 	}
-	name := strings.TrimSpace(line[depth:])
+	// "/+Name" opens the directory by default; the + is not part of the name.
+	name := strings.TrimSpace(strings.TrimPrefix(line[depth:], "+"))
 	return depth, name, name != ""
 }
 

@@ -98,6 +98,54 @@ func TestSnapshotEntryPathFindsTheNestedEntry(t *testing.T) {
 	}
 }
 
+// A converted CachyOS install keeps its own menu name and subvolume layout.
+const convertedLimineFixture = `default_entry: 2
+/+CachyOS
+    //linux-cachyos
+        cmdline: root=UUID=x rootflags=subvol=/@ rw
+    //Snapshots
+        ///2026-12-20 18:00:00
+            ////linux-cachyos
+                cmdline: root=UUID=x rw rootflags=subvol=/@/.snapshots/303/snapshot
+/Windows
+    //Boot Manager
+        path: boot():/EFI/Microsoft/Boot/bootmgfw.efi
+`
+
+func TestSnapshotEntryPathFindsAConvertedInstall(t *testing.T) {
+	if got := snapshotEntryPath(convertedLimineFixture, "303"); got != "CachyOS/Snapshots/2026-12-20 18:00:00/linux-cachyos" {
+		t.Fatalf("303 -> %q", got)
+	}
+	if got := snapshotEntryPath(convertedLimineFixture, "30"); got != "" {
+		t.Fatalf("30 matched another snapshot: %q", got)
+	}
+	if got := firstKernelEntryPath(convertedLimineFixture); got != "CachyOS/linux-cachyos" {
+		t.Fatalf("live kernel -> %q", got)
+	}
+}
+
+// The guard holds the login screen, so its refresh ends on a clock and is tried
+// a second time once the network has settled.
+func TestBootGuardSyncIsBoundedAndRetried(t *testing.T) {
+	dir := t.TempDir()
+	log := filepath.Join(dir, "log")
+	stub := "#!/bin/sh\necho \"$@\" >>" + log + "\nexit 124\n"
+	if err := os.WriteFile(filepath.Join(dir, "timeout"), []byte(stub), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv("PATH", dir)
+	boundedSync = true
+	defer func() { boundedSync = false }()
+	if err := repoSync(true); err == nil {
+		t.Fatal("a refresh that ran out of time was reported as done")
+	}
+	raw, _ := os.ReadFile(log)
+	want := "--kill-after=5 90 ryoku-host repo sync --force\n"
+	if string(raw) != want+want {
+		t.Fatalf("refresh ran as %q", raw)
+	}
+}
+
 func TestSnapshotEntryPathFindsVoidLinuxEntry(t *testing.T) {
 	if got := snapshotEntryPath(voidLimineFixture, "1362"); got != "Ryoku Linux/Snapshots/2026-10-10 02:53:22/linux6.18" {
 		t.Fatalf("1362 -> %q", got)

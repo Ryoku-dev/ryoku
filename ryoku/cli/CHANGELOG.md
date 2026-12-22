@@ -1,6 +1,11 @@
 # Ryoku CLI Changelog
 
 ## Unreleased
+- **The boot guard no longer holds the screen black for ten minutes (#1225).** A
+  package refresh that started as the network came up could hang until systemd
+  stopped the guard, with the update channel left on the old release. The refresh
+  now has a time limit and a second try. The guard also finds the pre-update
+  snapshot in the boot menu of a converted CachyOS install.
 - **Removing an app in Ryoku apps also stops its background service.** Links to its
   user units stayed behind in `~/.config/systemd/user`. Doctor's shipped-apps check
   now also leaves out an app you removed or turned off there.
