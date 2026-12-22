@@ -4,6 +4,7 @@ import QtQuick
 import Lithic
 import Ryoku.Ui.Singletons
 import "../../Singletons"
+import "../../registry/registry.js" as Registry
 
 // who is signed in to the Ryoku Account, or the way in. Signing in opens the system browser on
 // a code and waits for it to be approved there; the tokens stay with ryoku-hub, never here
@@ -35,7 +36,7 @@ Column {
             : root.phase === "unconfigured" ? I18n.tr("RYOKU_ACCOUNTS_URL must be an https:// origin, or unset to use ai.ryoku.dev.")
             : root.phase === "unavailable" ? I18n.tr("Check your connection and try again.")
             : root.phase === "unread" ? ""
-            : I18n.tr("Sign in with your browser. This computer keeps the sign-in in your keyring.")
+            : Registry.accountPaused ? "" : I18n.tr("Sign in with your browser. This computer keeps the sign-in in your keyring.")
 
         Row {
             spacing: LithicTokens.space.s2
@@ -56,7 +57,7 @@ Column {
             }
             Plaque {
                 anchors.verticalCenter: parent.verticalCenter
-                visible: root.phase === "signed_out"
+                visible: root.phase === "signed_out" && !Registry.accountPaused
                 kind: "gold"
                 small: true
                 glyph: "login"

@@ -259,12 +259,13 @@ Flickable {
         // the Ryoku Account sits under Home, where a system's own account usually leads its settings
         NavRow {
             id: accountRow
+            visible: Registry.categoryShown("account", root.hub.gate)
             readonly property var page: Registry.page("ryoku-account")
             width: column.width
             glyph: accountRow.page.glyph
             groupFirst: false
             after: Tone.segmented ? 10 : 0
-            numeral: Numbering.categoryNumber("account")
+            numeral: Numbering.categoryNumber("account", root.hub.gate)
             gloss: Registry.gloss("ryoku-account")
             text: I18n.tr(accountRow.page.title)
             selected: root.hub.pageId === "ryoku-account"

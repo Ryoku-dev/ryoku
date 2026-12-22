@@ -164,7 +164,7 @@ Rectangle {
             width: parent.width
             folder: false
             glyph: "system_update"
-            numeral: Numbering.categoryNumber("updates")
+            numeral: Numbering.categoryNumber("updates", root.hub.gate)
             gloss: Registry.gloss("updates")
             text: I18n.tr("Updates")
             selected: root.hub.pageId === "updates"

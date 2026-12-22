@@ -411,9 +411,21 @@ func cardAccountConfirmLink(ctx context.Context, challengeID, confirmation strin
 	}
 	return result, nil
 }
+
+// cardAccountLocal says whether a sign-in is stored here. It reads the keyring only, so the
+// Hub can ask at start without a network call.
+func cardAccountLocal(ctx context.Context) (any, error) {
+	server, e := cardAccountServer()
+	if e != nil {
+		return map[string]bool{"signedIn": false}, nil
+	}
+	var r cardAccountRecord
+	e = cardAccountSecret(ctx, server, "lookup", "tokens", nil, &r)
+	return map[string]bool{"signedIn": e == nil && r.Server == server && r.Access != ""}, nil
+}
 func runCardAccount(args []string) error {
 	if len(args) == 0 {
-		return errors.New("account needs status|signin|poll|cancel|signout|ember|website|link|unlink|submission|review")
+		return errors.New("account needs status|local|signin|poll|cancel|signout|ember|website|link|unlink|submission|review")
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), 55*time.Second)
 	defer cancel()
@@ -422,6 +434,8 @@ func runCardAccount(args []string) error {
 	switch args[0] {
 	case "status":
 		out, e = cardAccountStatus(ctx)
+	case "local":
+		out, e = cardAccountLocal(ctx)
 	case "signin":
 		out, e = cardAccountStart(ctx)
 	case "poll":

@@ -54,7 +54,7 @@ Column {
         glyph: root.category.glyph
         groupFirst: root.groupFirst
         groupLast: root.groupLast && !root.expanded
-        numeral: Numbering.categoryNumber(root.category.id)
+        numeral: Numbering.categoryNumber(root.category.id, root.hub.gate)
         gloss: Registry.gloss(root.category.id)
         text: I18n.tr(root.category.label)
         expanded: root.expanded

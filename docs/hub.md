@@ -59,6 +59,13 @@ design. Settings once had colours of its own (`hub.colours`, `hub.contrast`,
 
 ## Ryoku Account
 
+**Paused.** `accountPaused` in `registry/registry.js` is true: the account page, its
+search hits, its number and every prompt to sign in or get Ember are hidden unless
+this computer already holds a sign-in (`ryoku-hub account local`, a keyring read with
+no network call). A signed-in computer keeps the page without the plan and sign-in
+prompts, and `ryoku-hub account ember` still answers. Set the switch to false to
+bring the rest of this section back.
+
 **Ryoku Account** is the line under Home in the sidebar (`pages/RyokuAccount.qml`,
 `schema/ryoku-account.js`), the way a system's own account leads its settings. It
 says what the account is for and opens the website (`https://ai.ryoku.dev`) for

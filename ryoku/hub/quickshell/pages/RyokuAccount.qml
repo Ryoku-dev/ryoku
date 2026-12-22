@@ -4,6 +4,7 @@ import Ryoku.Ui.Singletons
 import "../Singletons"
 import "../components"
 import "../components/ryoku-account"
+import "../registry/registry.js" as Registry
 import "../schema/ryoku-account.js" as Schema
 
 // the account owns identity and card linking; Ember status comes from the same signed-in account
@@ -28,12 +29,13 @@ Item {
     // The account service checks the original roster after the device proves its key.
     readonly property bool teamPending: !!Badge.ownBadge && !root.linked && !root.creatorActive
 
+    readonly property var shown: Schema.paused(Registry.accountPaused)
     readonly property var schema: ({
         title: Schema.title,
-        lead: Schema.lead,
-        sections: Schema.sections,
+        lead: root.shown.lead,
+        sections: root.shown.sections,
         related: Schema.related,
-        rows: Schema.rows
+        rows: root.shown.rows
     })
 
     readonly property string stateLine: root.phase === "signed_in"
@@ -199,6 +201,7 @@ Item {
             spacing: LithicTokens.space.s3
             Label {
                 anchors.verticalCenter: parent.verticalCenter
+                visible: root.signedIn || !Registry.accountPaused
                 text: !root.signedIn ? I18n.tr("Sign in to check")
                     : !root.ember ? I18n.tr("Status unavailable")
                     : !root.ember.entitlement ? I18n.tr("Not active")
@@ -231,6 +234,7 @@ Item {
             }
             Plaque {
                 anchors.verticalCenter: parent.verticalCenter
+                visible: root.signedIn || !Registry.accountPaused
                 kind: "line"
                 small: true
                 glyph: "open_in_new"

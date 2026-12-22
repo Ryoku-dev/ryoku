@@ -67,7 +67,7 @@ var catalogue = [...]App{
 		Summary:   "Chat with agents, manage bots and schedule work.",
 		DesktopID: "ryoku-ryoni.desktop", Homepage: "https://github.com/Ryoku-dev/ryoni",
 		Release:  &apprelease.Ryoni,
-		UsedBy:   "Ryoku's default coding agent. Oni Helper and Ember use it.",
+		UsedBy:   "Ryoku's default coding agent. Oni Helper uses it.",
 		NeededBy: []string{"oni-helper"},
 		// Ryoni's own setting switches its background service back on.
 		StopUnits: []string{"ryoni-runtime.service"},

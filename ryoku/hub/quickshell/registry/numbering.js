@@ -9,9 +9,16 @@ function pad(n) {
     return n < 10 ? "0" + n : String(n);
 }
 
-function categoryNumber(id) {
+// a category the gate hides leaves no gap in the numbers
+function categoryNumber(id, gate) {
     var i = Registry.categoryIndex(id);
-    return i < 0 ? "" : pad(i + 1);
+    if (i < 0)
+        return "";
+    var hidden = 0;
+    for (var k = 0; k < i; k++)
+        if (!Registry.categoryShown(Registry.categories[k].id, gate))
+            hidden++;
+    return pad(i + 1 - hidden);
 }
 
 // "01.2" for a page, "00" for Home, "" for an unknown page
@@ -23,10 +30,10 @@ function pageNumber(pageId, gate) {
         return "";
     var c = Registry.category(p.category);
     if (c && c.pages.length === 1)
-        return categoryNumber(p.category);
+        return categoryNumber(p.category, gate);
     var ids = Registry.pagesOf(p.category, gate).map(x => x.id);
     var at = ids.indexOf(pageId);
-    return categoryNumber(p.category) + (at < 0 ? "" : "." + (at + 1));
+    return categoryNumber(p.category, gate) + (at < 0 ? "" : "." + (at + 1));
 }
 
 // { at, of }: the page's place among every page that opens in Settings

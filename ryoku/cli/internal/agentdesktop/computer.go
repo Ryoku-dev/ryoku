@@ -759,7 +759,7 @@ func locateOnScreen(ctx context.Context, argv []string) (string, error) {
 	}
 	key, err := jevAccess(ctx)
 	if err != nil {
-		return "", errors.New("finding things by picture needs Ryoku Ember or a TypeSafe key: the owner can set either up in Ryoku Settings")
+		return "", errors.New("finding things by picture needs a TypeSafe key: the owner can add one in Ryoku Settings")
 	}
 	shot, err := screenshot(ctx, wm.Open(), "", defaultMaxEdge)
 	if err != nil {

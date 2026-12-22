@@ -47,3 +47,16 @@ var rows = [
       keywords: ["ember", "usage", "history", "requests", "api keys"],
       control: "handoff", command: visit("/account/usage"), actionText: "View usage" }
 ];
+
+// While the account is paused, only what a signed-in owner needs: the website, usage, sign out
+var pausedRows = ["learn-more", "ember-subscription", "ember-about"];
+var pausedLead = "Your Ryoku Account and your Ember usage. Your desktop works without an account.";
+
+function paused(on) {
+    return on ? {
+        lead: pausedLead,
+        sections: sections.filter(s => s.id !== "cards"),
+        rows: rows.filter(r => pausedRows.indexOf(r.id) >= 0).map(r => r.id !== "ember-subscription" ? r
+            : Object.assign({}, r, { detail: "This month's use of your Ember allowance." }))
+    } : { lead: lead, sections: sections, rows: rows };
+}

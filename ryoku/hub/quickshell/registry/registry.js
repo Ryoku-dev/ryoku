@@ -8,6 +8,14 @@ function useManager(on) {
         pages[id].handoff = on ? ["ryomanager", "--page", managerPages[id]] : undefined;
 }
 
+// The Ryoku Account and Ryoku Ember are paused. While true, the account page, its search hits
+// and its prompts show only on a computer that is already signed in. Set false to bring them back.
+var accountPaused = true;
+
+function accountHidden(gate) {
+    return accountPaused && !(gate && gate.accountSignedIn === true);
+}
+
 // rail order; pages in their list order. Ryoku Account and Updates are single pages, each
 // drawn as a line of its own: the account under Home, Updates at the sidebar's foot
 var categories = [
@@ -296,6 +304,10 @@ function category(id) {
     return null;
 }
 
+function categoryShown(id, gate) {
+    return id !== "account" || !accountHidden(gate);
+}
+
 function categoryIndex(id) {
     for (var i = 0; i < categories.length; i++)
         if (categories[i].id === id)
@@ -307,6 +319,8 @@ function categoryIndex(id) {
 function available(id, gate) {
     var p = pages[id];
     if (!p)
+        return false;
+    if (id === "ryoku-account" && accountHidden(gate))
         return false;
     var n = p.needs;
     if (!n || !gate || !gate.known)

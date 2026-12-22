@@ -381,7 +381,7 @@ func mcpTools() []mcpTool {
 				return text(result), nil
 			}},
 		{Name: "locate", Title: "Find something on screen", Annotations: hints(true, false),
-			Description: "Find a described thing by how it looks, such as \"the blue Post button\" or \"the year 1991 in the first paragraph\", in apps ui_snapshot cannot read. Sends a screenshot to Jev through Ryoku Ember or the owner's TypeSafe key; returns its centre and box in that screenshot's pixels for click or annotate, or says it is not on screen.",
+			Description: "Find a described thing by how it looks, such as \"the blue Post button\" or \"the year 1991 in the first paragraph\", in apps ui_snapshot cannot read. Sends a screenshot to Jev with the owner's TypeSafe key; returns its centre and box in that screenshot's pixels for click or annotate, or says it is not on screen.",
 			InputSchema: schema([]string{"description"}, map[string]any{"description": prop("string", "What to find, in plain words")}),
 			run: func(ctx context.Context, args map[string]any) ([]map[string]any, error) {
 				result, err := locateOnScreen(ctx, []string{str(args, "description")})

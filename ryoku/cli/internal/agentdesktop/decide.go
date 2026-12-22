@@ -120,7 +120,7 @@ var emberKey = func(ctx context.Context) (string, error) {
 	out, err := exec.CommandContext(ctx, "ryoku-hub", "account", "ember").Output()
 	var reply struct{ Key string }
 	if err != nil || json.Unmarshal(out, &reply) != nil || !strings.HasPrefix(reply.Key, "emb_") {
-		return "", errors.New("add a TypeSafe key, or sign in to Ryoku Ember, in Ryoku Settings")
+		return "", errors.New("add a TypeSafe key in Ryoku Settings")
 	}
 	return reply.Key, nil
 }
@@ -137,7 +137,7 @@ func jevAccess(ctx context.Context) (string, error) {
 			return k, nil
 		}
 	}
-	return "", errors.New("sign in to Ryoku Ember, or add a TypeSafe key, in Ryoku Settings")
+	return "", errors.New("add a TypeSafe key in Ryoku Settings")
 }
 
 func storeProviderKey(ctx context.Context, provider, key string) error {
