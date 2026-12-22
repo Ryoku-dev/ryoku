@@ -1408,6 +1408,12 @@ func layRice(r Rice, dir string, layers []string) error {
 		_ = os.MkdirAll(destDir, 0o755)
 		dst := filepath.Join(destDir, r.Slug+filepath.Ext(r.Assets.Wallpaper))
 		src := filepath.Join(dir, r.Assets.Wallpaper)
+		// a picture with a name of its own keeps it in the library, unless another picture has it
+		if name := filepath.Base(src); !strings.HasPrefix(name, "wall.") {
+			if own := filepath.Join(destDir, name); !isFile(own) || filesIdentical(src, own) {
+				dst = own
+			}
+		}
 		if filesIdentical(src, dst) || copyFile(src, dst) == nil {
 			_ = riceRun("ryogami", "wallpaper", "set", "--screen", "*", dst)
 		}

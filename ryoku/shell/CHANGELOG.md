@@ -7,6 +7,10 @@
   page of six wallpapers takes the place of the page that explained words, and
   the whole desktop takes the colours of the one you click. The tour shows once
   more after this update.
+- **The starting wallpaper has its own name in the wallpaper list.** New accounts
+  have the Farnese Atlas there as `farnese-atlas`. An older account finds it first
+  in the welcome tour, and picking it adds it to the list. The tour fills the page
+  with your own pictures when the shipped ones are gone.
 - **Orpheus's bar answers while a card is open.** A click on another bar item
   only closed the open card, so the next one took a second click.
 - **A new starting desktop.** New accounts begin with Orpheus over the Farnese

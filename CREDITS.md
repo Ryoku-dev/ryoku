@@ -601,7 +601,7 @@ The tags each item carries today are given after its licence.
   https://commons.wikimedia.org/wiki/File:Caracalla_MAN_Napoli_Inv6033_n01.jpg.
   The statue on Settings' Home and the system card, upscaled and cut from its
   background.
-- **The starting wallpaper**, `ryoku/assets/rices/default/wall.webp`, is the
+- **The starting wallpaper**, `ryoku/assets/rices/default/farnese-atlas.webp`, is the
   Farnese Atlas, MANN Naples, by Roberto De Martino, public domain,
   https://commons.wikimedia.org/wiki/File:Atlante.JPG. Cut from its background
   and set as a 1-bit dither over a sun.

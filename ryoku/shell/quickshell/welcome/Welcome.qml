@@ -134,7 +134,8 @@ Item {
     }
 
     function _setWallpaper(path) {
-        Spawn.run(["ryogami", "wallpaper", "set", path]);
+        // the tour's own picture joins the library first, so it stays in the list
+        Spawn.run(["ryogami", "wallpaper", path.startsWith(Quickshell.shellDir + "/") ? "import" : "set", path]);
     }
 
     // Ryogami owns the choice: writing only its mirror in shell.json lasts until the next wallpaper

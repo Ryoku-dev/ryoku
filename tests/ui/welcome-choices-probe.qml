@@ -13,6 +13,10 @@ ShellRoot {
         }
     }
     Loader {
+        id: tiles
+        Component.onCompleted: tiles.setSource(Qt.resolvedUrl("pages/Wallpaper.qml"), { host: tour })
+    }
+    Loader {
         id: clip
         source: Qt.resolvedUrl("parts/Clip.qml")
         onLoaded: {
@@ -27,6 +31,8 @@ ShellRoot {
             tour.chooseColours("wallpaper");
             tour.chooseColours("ryoku");
             tour.chooseWallpaper("/pictures/one.webp");
+            tour.chooseWallpaper(Quickshell.shellDir + "/art/farnese-atlas.webp");
+            console.log("tiles: " + tiles.item.paths.map(tiles.item.stem).join(" "));
             console.log("kairos: " + tour.subshellCommand("kairos"));
             console.log("iris: " + tour.subshellCommand("iris"));
             quit.start();

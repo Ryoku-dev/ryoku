@@ -8,24 +8,33 @@ import Lithic
 import Ryoku.Ui.Singletons
 import "../parts"
 
-// six of the wallpapers in the reader's own folder. A click hangs one at once, and with it the
-// desktop's colours; one liquid plate marks the wallpaper that is up
+// six wallpapers. A click hangs one at once, and with it the desktop's colours; one liquid plate marks the wallpaper that is up
 Item {
     id: root
 
     required property var host
 
-    // six that ship and give six different palettes. The Wallpapers page can turn a picture
-    // into a webp, so the ending is left open
-    readonly property var picks: ["default.*", "wallhaven-211xrg.*", "wallhaven-jeej1q.*",
-        "wallhaven-jeew7y.*", "wallhaven-yqg6r7.*", "wallhaven-yqv2wx.*"]
+    // Ryoku's own picture comes with the tour, so it is here for an account older than it; the
+    // others ship with an install and give five more palettes. What is missing is made up from
+    // the reader's own pictures. The Wallpapers page can turn a picture into a webp, so
+    // names are compared without their ending
+    readonly property string shipped: Quickshell.shellDir + "/art/farnese-atlas.webp"
+    readonly property var picks: ["farnese-atlas", "wallhaven-211xrg", "wallhaven-jeej1q",
+        "wallhaven-jeew7y", "wallhaven-yqg6r7", "wallhaven-yqv2wx"]
     readonly property var paths: {
-        const list = [];
-        for (let i = 0; i < Math.min(6, files.count); i++)
-            list.push(files.get(i, "filePath"));
-        return list;
+        const own = [];
+        for (let i = 0; i < files.count; i++)
+            own.push(files.get(i, "filePath"));
+        const first = root.picks.map(name => own.find(path => root.stem(path) === name) || "");
+        first[0] = first[0] || root.shipped;
+        const rest = own.filter(path => !first.includes(path));
+        return first.filter(path => path !== "").concat(rest).slice(0, 6);
     }
     readonly property int markedIndex: root.paths.indexOf(root.host.wallpaper)
+
+    function stem(path) {
+        return path.replace(/^.*\//, "").replace(/\.[^.]*$/, "");
+    }
 
     function enter() {
         head.enter();
@@ -42,14 +51,9 @@ Item {
     FolderListModel {
         id: files
         folder: "file://" + Quickshell.env("HOME") + "/Pictures/Wallpapers"
-        nameFilters: root.picks
+        nameFilters: ["*.jpg", "*.jpeg", "*.png", "*.webp"]
         showDirs: false
         sortField: FolderListModel.Name
-        // none of the six left: any six will do
-        onStatusChanged: {
-            if (files.status === FolderListModel.Ready && files.count === 0)
-                files.nameFilters = ["*.jpg", "*.jpeg", "*.png", "*.webp"];
-        }
     }
 
     Head {

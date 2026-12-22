@@ -2,7 +2,7 @@
   "schema": 1,
   "about": "What the base desktop (platform plus Orpheus or Kairos) may cost at rest, checked by bin/ryoku-dev-perf-baseline --budget. The numbers are measurements, not limits: each limit is the number plus the margins. docs/performance.md, 'The budget gate', explains every entry and how to update it.",
   "reference": {
-    "machine": "Hyperion lab: systemd-nspawn, nested niri at 1920x1080 on headless Weston, AMD iGPU, still 4K wallpaper (rices/default/wall.webp)",
+    "machine": "Hyperion lab: systemd-nspawn, nested niri at 1920x1080 on headless Weston, AMD iGPU, still 4K wallpaper (rices/default/farnese-atlas.webp)",
     "scenario": "idle: empty workspace, no music, nothing open, 120 s settle, 60 s window",
     "measured": "2026-11-07: six runs of this script's gate on a fresh desktop each (four Orpheus, one of them right after the machine booted, and two Kairos), Hyperion ad9146fd4 and fdeb34608 with the tree's ryoku-wm-niri and niri config; each number is the highest of those runs"
   },
