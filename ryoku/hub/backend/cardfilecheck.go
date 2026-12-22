@@ -99,6 +99,9 @@ func cardfileZipRows(r *cardfileReport, zipb, pub []byte) {
 	rule("manifest", "Manifest", "The manifest reads strictly.")
 	if s.hasMan {
 		rule("entry", "Entry file", "The entry file is in the card.")
+		if s.manifest.Music != "" {
+			rule("music", "Music track", "The music track is in the card. The host plays it; the box has no sound.")
+		}
 	}
 	if len(s.bad["zip"])+len(s.bad["limits"]) > 0 {
 		return

@@ -73,7 +73,9 @@ func cfEnv(t *testing.T) cfAuthor {
 	oldQt, oldList := cardfileQtVersion, cardfileTeamList
 	cardfileQtVersion = func() string { return "6.12.1" }
 	cardfileTeamList = func() (teamVerifiedList, error) { return teamVerifiedList{V: 1}, nil }
-	t.Cleanup(func() { cardfileQtVersion, cardfileTeamList = oldQt, oldList })
+	oldRender := cardboxRenderCard
+	cardboxRenderCard = func(string) error { return nil } // drawing has its own tests
+	t.Cleanup(func() { cardfileQtVersion, cardfileTeamList, cardboxRenderCard = oldQt, oldList, oldRender })
 	seed, e := badgeDeviceSeed()
 	if e != nil {
 		t.Fatal(e)
