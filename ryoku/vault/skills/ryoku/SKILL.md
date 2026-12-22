@@ -32,7 +32,16 @@ about to guess a path or edit a config file under `~/.config`, stop and use this
 skill.
 
 Do not use it to modify the Ryoku source tree, and never treat a shipped file as
-a place to store a user's choice.
+a place to store a user's choice. A change to Ryoku itself belongs in
+[`upstream.md`](upstream.md).
+
+When a user brings a system-health screenshot and asks to solve its warnings,
+treat the image as a starting clue, not an answer to recite. Inspect the live
+system, prioritize the named faults, act where authorized, and report the
+verified result or the precise privilege gate. Do not substitute a transcript
+of the warnings or an unexecuted command list for a repair. For package or boot
+faults, inspect active mirrors, the mounted boot partition, and boot-entry
+references before changing anything; old images may still serve recovery entries.
 
 ## Read the vault first
 
@@ -84,6 +93,8 @@ Topic guides sit beside this file. Read the matching one first:
   safe Hyprland Lua and niri KDL overrides, reload, and verification.
 - [`build.md`](build.md): the feature ladder, shell plugin workflow, QML design
   rules, the neutral `Wm` singleton, and Go development in a checkout.
+- [`upstream.md`](upstream.md): a source change, pull request, checkout dev
+  loop, and teardown. Desktop edits stay in the rest of this skill.
 
 ## Answer policy: GUI first
 

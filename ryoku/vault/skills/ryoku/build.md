@@ -67,7 +67,8 @@ public repository only when the user explicitly asks to publish.
 For an edit loop against local plugin folders, point `RYOSTORE_PLUGINS_DIR` at
 the folder containing them. For work on Ryoku's own QML, run
 `ryoku/shell/dev-run.sh` from a checkout; it starts the checkout with QML hot
-reload and does not copy changes back from `~/.config`.
+reload and does not copy changes back from `~/.config`. A pull request, the
+live loop, and teardown are in [`upstream.md`](upstream.md).
 
 ## QML rules that matter
 
