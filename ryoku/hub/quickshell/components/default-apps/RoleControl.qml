@@ -16,7 +16,7 @@ Item {
     readonly property var entries: {
         var r = control.row;
         var out = [];
-        out.push({ label: r.fallbackLabel ? I18n.tr("%1 (default)").arg(r.fallbackLabel) : I18n.tr("Not set"), value: "" });
+        out.push({ label: r.fallback ? I18n.tr("%1 (default)").arg(r.fallbackLabel) : (r.fallbackLabel || I18n.tr("Not set")), value: "" });
         var cands = (r.candidates || []).filter(c => c.installed === true && c.cmd !== r.fallback);
         for (var i = 0; i < cands.length; i++)
             out.push({ label: I18n.tr(cands[i].label), value: cands[i].cmd });

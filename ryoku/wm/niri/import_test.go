@@ -3,6 +3,7 @@ package main
 import (
 	"os"
 	"path/filepath"
+	"reflect"
 	"strings"
 	"testing"
 )
@@ -75,8 +76,18 @@ func TestScanNiriImportRichTree(t *testing.T) {
 	if got := importValue(scan.Patch, "wm", meta.ID, "anim", "windowClose", "durationMs"); got != 180 {
 		t.Fatalf("window-close duration = %#v", got)
 	}
-	if got := importValue(scan.Patch, "desktop", "apps", "browser"); got != "zen-browser" {
-		t.Fatalf("browser = %#v", got)
+	if got := importValue(scan.Patch, "desktop", "apps", "browser"); got != nil {
+		t.Errorf("an imported BROWSER must not replace the launcher role, got %#v", got)
+	}
+	if got := importValue(scan.Patch, "desktop", "apps", "terminal"); got != "foot" {
+		t.Errorf("terminal role = %#v, want foot", got)
+	}
+	wantEnv := []any{
+		map[string]any{"key": "BROWSER", "value": "zen-browser"},
+		map[string]any{"key": "EDITOR", "value": "nvim"},
+	}
+	if got := importValue(scan.Patch, "desktop", "env"); !reflect.DeepEqual(got, wantEnv) {
+		t.Errorf("imported environment = %#v, want %#v", got, wantEnv)
 	}
 	if got := importValue(scan.Patch, "wm", meta.ID, "preferNoCsd"); got != true {
 		t.Fatalf("unreferenced cfg tree was not read: %#v", got)

@@ -1,6 +1,9 @@
 # Changelog: ryoku/
 
 ## Unreleased
+- **Browsers can set themselves as the default again.** The desktop no longer
+  sets `BROWSER` from the browser shortcut. A value you set yourself is kept.
+  Sign out and back in after updating to clear an old session value.
 - **Cards and the system card show installed memory.** A 32 GiB machine
   showed 33 GB, because memory was counted in decimal gigabytes. Ryoku now
   reads the installed size from the firmware's list of memory modules, so the

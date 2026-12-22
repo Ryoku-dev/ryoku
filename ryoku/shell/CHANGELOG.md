@@ -1,6 +1,9 @@
 # Changelog: ryoku/shell/
 
 ## Unreleased
+- **The browser shortcut follows changes to the system browser.** It opens
+  the registered app with its own launch options. A browser command you set
+  explicitly still takes precedence for that shortcut.
 - **A new starting desktop.** New accounts begin with Orpheus on a night sky, a
   clock, the weather and a calendar on the desktop, and a dock with the
   terminal, browser, files, Settings and Store. It keeps its shape on any screen

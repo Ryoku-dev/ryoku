@@ -55,6 +55,9 @@
   normal install.
 
 ### Fixed
+- `deploy`: **the installer leaves the browser launcher free to follow XDG.**
+  Arch and Void seed the HTTP, HTTPS and HTML handlers for the selected browser.
+  Choosing None leaves the handlers alone, even if Firefox is present.
 - `cachyos`: **a new install identifies as CachyOS immediately.** The installer
   runs CachyOS's own branding script after the package transaction, rather than
   waiting for a later hook-triggering update. CachyOS Welcome remains in the

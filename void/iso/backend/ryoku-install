@@ -200,7 +200,7 @@ main() {
   ryoku_network
   void_drivers
   void_services
-  void_default_browser
+  ryoku_default_browser
   ryoku_default_file_manager
   void_snapshots
   step bootloader

@@ -58,7 +58,7 @@ With defaults:
 |---------------------------|--------------------|------------------------------------------|
 | `RYOKU_HOSTNAME`          | `ryoku`            | Hostname.                                |
 | `RYOKU_USERNAME`          | `ryoku`            | First account and desktop owner; always an administrator. |
-| `RYOKU_BROWSER`           | `firefox`          | Browser key: `firefox`, `chromium`, `zen`, or `none`. The other browser packages are dropped (all of them for `none`); xdg HTTP, HTTPS, HTML and `desktop.apps.browser` point at the pick. |
+| `RYOKU_BROWSER`           | `firefox`          | Browser key: `firefox`, `chromium`, `zen`, or `none`. The other browser packages are dropped (all of them for `none`); the installed pick becomes the XDG HTTP, HTTPS and HTML default without setting a Ryoku launcher override. |
 | `RYOKU_LOGIN_SHELL`       | `fish`             | Login-shell key: `fish`, `zsh`, or `bash`. The account uses `/usr/bin/<key>` and the other two shell stacks are dropped. |
 | `RYOKU_KEYMAP`            | `us`               | Console keymap (`vconsole.conf`).        |
 | `RYOKU_LOCALE`            | `en_US.UTF-8`      | Locale (`locale.gen` + `locale.conf`).   |

@@ -7,8 +7,7 @@
 #
 # The choice lives in the Hub's store (~/.config/ryoku/desktop.json,
 # "desktop.apps"); the Default Apps page (Ryoku Settings) writes it. Reading it
-# here means a swap takes effect on the next launch with no reload. The fallbacks
-# match the shipped binds, so an unconfigured system behaves exactly as before.
+# here means a swap takes effect on the next launch with no reload.
 set -euo pipefail
 
 # Everything the desktop opens through here inherits this environment, and a
@@ -60,20 +59,47 @@ fallback() {
 	esac
 }
 
-cmd=""
-stored=0
 read_role() {
 	local file="$1" query="$2"
-	[ -r "$file" ] || return 0
-	command -v jq >/dev/null 2>&1 || return 0
-	jq -r --arg r "$role" "$query" "$file" 2>/dev/null || true
+	[ -r "$file" ] && command -v jq >/dev/null 2>&1 &&
+		jq -er --arg r "$role" "$query" "$file" 2>/dev/null
 }
-cmd="$(read_role "$store" ".desktop.apps[\$r] // empty")"
-if [ -n "$cmd" ]; then
+
+stored=0
+# An empty browser in the current store is an explicit reset, not a missing key.
+if ! cmd=$(read_role "$store" '.desktop.apps[$r] // empty') || [[ $role != browser && -z $cmd ]]; then
+	cmd=$(read_role "$legacy" '.apps[$r] // empty' || true)
+fi
+if [[ -n $cmd ]]; then
 	stored=1
-else
-	cmd="$(read_role "$legacy" ".apps[\$r] // empty")"
-	[ -z "$cmd" ] || stored=1
+elif [[ $role == browser ]]; then
+	for target in "${inner[@]}"; do
+		if [[ $target == -* ]]; then
+			echo "ryoku-app: set a browser command in Ryoku Settings > Apps > Default apps to pass browser options" >&2
+			exit 2
+		fi
+	done
+
+	# GIO honours each scheme's handler without re-parsing its desktop Exec line.
+	opener=(gio open)
+	command -v gio >/dev/null 2>&1 || opener=(xdg-open)
+	pending=()
+	for target in "${inner[@]}"; do
+		case ${target,,} in
+		http://*|https://*) "${opener[@]}" "$target" 2>/dev/null && continue ;;
+		esac
+		pending+=("$target")
+	done
+	(( ${#inner[@]} && ! ${#pending[@]} )) && exit 0
+	inner=("${pending[@]}")
+	# A bare shortcut has no URL to open. Let GTK launch the registered app
+	# with its own desktop-entry arguments, including sandboxed browsers.
+	for scheme in https http; do
+		desktop=$(xdg-mime query default "x-scheme-handler/$scheme" 2>/dev/null || true)
+		if [[ $desktop == *.desktop ]] && gtk-launch -- "$desktop" "${inner[@]}" 2>/dev/null; then
+			exit 0
+		fi
+	done
 fi
 [ -n "$cmd" ] || cmd="$(fallback "$role")"
 

@@ -39,7 +39,7 @@ var appRoleDefs = []struct {
 	Role, Label, Fallback string
 	Cands                 [][2]string
 }{
-	{"browser", "Browser", "firefox", [][2]string{
+	{"browser", "Browser", "", [][2]string{
 		{"Firefox", "firefox"}, {"Chromium", "chromium"}, {"Chrome", "google-chrome-stable"},
 		{"Brave", "brave"}, {"Vivaldi", "vivaldi-stable"}, {"Zen", "zen|zen-browser"},
 		{"LibreWolf", "librewolf"}, {"Qutebrowser", "qutebrowser"},
@@ -99,24 +99,11 @@ func resolveAliases(aliases []appAlias) (cmd string, installed bool) {
 	return aliases[0].Cmd, false
 }
 
-func resolveCandidate(spec string) (cmd string, installed bool) {
-	return resolveAliases(candidateAliases(spec))
-}
-
-// browserOrder must match the browser case in ryoku/shell/scripts/ryoku-app.
-const browserOrder = "firefox|chromium|zen|zen-browser"
-
 func appRoles() []appRole {
 	out := make([]appRole, 0, len(appRoleDefs))
 	combos := roleCombos()
 	for _, d := range appRoleDefs {
-		fallback := d.Fallback
-		// The browser default follows ryoku-app's order: Firefox, the installer's
-		// default, then Chromium, then Zen (tarball `zen` or AUR `zen-browser`).
-		if d.Role == "browser" {
-			fallback, _ = resolveCandidate(browserOrder)
-		}
-		r := appRole{Role: d.Role, Label: d.Label, Fallback: fallback, Combo: combos[d.Role]}
+		r := appRole{Role: d.Role, Label: d.Label, Fallback: d.Fallback, Combo: combos[d.Role]}
 		for _, c := range d.Cands {
 			aliases := candidateAliases(c[1])
 			cmd, installed := resolveAliases(aliases)

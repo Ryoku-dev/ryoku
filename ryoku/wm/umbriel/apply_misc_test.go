@@ -30,14 +30,14 @@ func TestMiscEnvironmentAppsAutostart(t *testing.T) {
 	sections, unh, mapped := miscSettings(store)
 	toml := renderInputToml(sections)
 	for _, want := range []string{
-		`FOO = "bar"`, `BROWSER = "helium-browser"`, `TERMINAL = "kitty"`,
+		`FOO = "bar"`, `TERMINAL = "kitty"`,
 		`autostart = ["` + libeiDefaultTOML + `ryoku-shell start"]`,
 	} {
 		if !strings.Contains(toml, want) {
 			t.Errorf("rendered config missing %q:\n%s", want, toml)
 		}
 	}
-	for _, bad := range []string{"WAYLAND_DISPLAY", "bad-name"} {
+	for _, bad := range []string{"WAYLAND_DISPLAY", "bad-name", "BROWSER"} {
 		if strings.Contains(toml, bad) {
 			t.Errorf("blocked entry %q reached the TOML:\n%s", bad, toml)
 		}
@@ -48,6 +48,19 @@ func TestMiscEnvironmentAppsAutostart(t *testing.T) {
 	for _, key := range []string{"desktop.apps.editor", "desktop.apps.browser", "desktop.autostart", "desktop.env"} {
 		if !mapped[key] {
 			t.Errorf("%s was not consumed", key)
+		}
+	}
+}
+
+func TestExplicitBrowserEnvironment(t *testing.T) {
+	for _, browser := range []string{"manual-browser --private", ""} {
+		store := map[string]any{"desktop": map[string]any{
+			"apps": map[string]any{"browser": "launcher-browser"},
+			"env":  []any{map[string]any{"key": "BROWSER", "value": browser}},
+		}}
+		sections, _, _ := miscSettings(store)
+		if got := sections["environment"]["BROWSER"]; got != tomlString(browser) {
+			t.Errorf("BROWSER = %s, want only the explicit value %q", got, browser)
 		}
 	}
 }

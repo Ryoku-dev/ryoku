@@ -1,6 +1,9 @@
 # Changelog: ryoku/hub/
 
 ## Unreleased
+- **The browser shortcut has a System browser option.** Select it in Settings
+  > Apps > Defaults to follow the system again. An existing shortcut choice
+  is kept until you change it.
 - **Lock screen has a switch to unlock with your face.** It shows under Unlocking
   when Howdy or FaceLock is installed and its camera is infrared, and is off by
   default.
