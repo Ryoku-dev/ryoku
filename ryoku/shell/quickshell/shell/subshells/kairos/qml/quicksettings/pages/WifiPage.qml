@@ -5,6 +5,7 @@ import shell.services
 import Ryoku.Ui.Singletons
 import Quickshell
 import "../../kit"
+import "../Catalogue.js" as Catalogue
 import "../Segments.js" as Segments
 
 Column {
@@ -57,14 +58,6 @@ Column {
         for (var i = 0; i < page.nets.length; i++)
             out[page.nets[i].ssid] = page.nets[i];
         return out;
-    }
-    function signalGlyph(strength) {
-        var v = Number(strength || 0);
-        if (v > 75) return "signal_wifi_4_bar";
-        if (v > 50) return "network_wifi_3_bar";
-        if (v > 25) return "network_wifi_2_bar";
-        if (v > 0) return "network_wifi_1_bar";
-        return "signal_wifi_0_bar";
     }
     function isOpen(ap) {
         var s = String(ap && ap.security || "").toLowerCase();
@@ -219,7 +212,7 @@ Column {
             width: parent.width
             position: !net.asking ? net.slot
                 : (net.slot === "only" ? "first" : net.slot === "last" ? "middle" : net.slot)
-            icon: page.signalGlyph(net.ap.strength)
+            icon: Catalogue.signalGlyph(net.ap.strength)
             headline: net.ap.ssid
             supporting: page.statusOf(net.ap)
             onClicked: page.choose(net.ap)
@@ -354,7 +347,7 @@ Column {
             visible: Network.activeSsid.length > 0 && (page.joined || page.joining)
             selected: true
             clickable: false
-            icon: page.signalGlyph(Network.wifi.strength)
+            icon: Catalogue.signalGlyph(Network.wifi.strength)
             headline: Network.activeSsid
             supporting: page.joining ? I18n.tr("Connecting\u2026")
                 : (page.bandName(page.current).length > 0

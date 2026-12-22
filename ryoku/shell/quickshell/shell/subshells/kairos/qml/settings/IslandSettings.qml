@@ -34,6 +34,7 @@ Scope {
     readonly property bool music: s.bool("music", true)
     readonly property bool tray: s.bool("tray", true)
     readonly property bool showLocation: s.bool("showLocation", true)
+    readonly property bool restStatus: s.bool("restStatus", true)
     readonly property bool islandOsd: s.bool("islandOsd", true)
     readonly property bool islandNotifications: s.bool("islandNotifications", true)
 
@@ -100,6 +101,7 @@ Scope {
             music: true,
             tray: true,
             showLocation: true,
+            restStatus: true,
             islandOsd: true,
             islandNotifications: true,
             glanceWeather: true,

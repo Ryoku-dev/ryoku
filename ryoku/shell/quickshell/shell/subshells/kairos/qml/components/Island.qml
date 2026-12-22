@@ -120,7 +120,7 @@ Item {
 
     // ── geometry ─────────────────────────────────────────────────────────────
     // measured at a fixed size so the growing clock can't feed back into its own width
-    readonly property real restWidth: Math.round(metrics.implicitWidth + 2 * cfg.restPadX)
+    readonly property real restWidth: Math.round(metrics.implicitWidth + restStatus.width + 2 * cfg.restPadX)
     readonly property real restingWidth: island.restWidth + Math.max(
         (osdLayer.wantedWidth - island.restWidth) * osdLayer.progress,
         (headsUp.wantedWidth - island.restWidth) * headsUp.progress)
@@ -312,6 +312,16 @@ Item {
             font.weight: Font.Medium
         }
 
+        C.RestStatus {
+            id: restStatus
+            readonly property real rest: (1 - 3 * island.clockProgress) * (1 - osdLayer.progress) * (1 - headsUp.progress)
+            uiScale: cfg.scale
+            shown: cfg.restStatus
+            x: (parent.width - restStatus.width + metrics.implicitWidth) / 2
+            y: Math.round((cfg.restHeight - height) / 2)
+            opacity: Math.max(0, Math.min(1, rest))
+        }
+
         // its groups are pinned to the pill's edges, so growing slides them instead of re-laying out
         C.Glance {
             id: glance
@@ -335,7 +345,7 @@ Item {
             readonly property real restScale: cfg.restFontSize / cfg.hoverFontSize
             transformOrigin: Item.TopLeft
             scale: restScale + (1 - restScale) * p
-            x: (parent.width - width * scale) / 2 * (1 - p) + (glance.x + Island.glancePad * cfg.scale) * p
+            x: (parent.width - width * scale - restStatus.width) / 2 * (1 - p) + (glance.x + Island.glancePad * cfg.scale) * p
             y: (cfg.restHeight - height * scale) / 2 * (1 - p) + Island.glanceClockY * cfg.scale * p
             text: clock.time
             color: island.ink

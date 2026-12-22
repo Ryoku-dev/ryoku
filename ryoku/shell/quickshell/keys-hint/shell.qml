@@ -6,9 +6,10 @@ import Quickshell.Wayland
 import Ryoku.Ui.Singletons
 
 // First-boot hint: a one-shot `qs -c keys-hint` toast the session launches
-// exactly once, pointing a new user at Kit. The quiet top-centre card uses ink,
-// key caps and hairlines, never accent. It does not take keyboard focus or time
-// out; dismissing it quits the process and releases the launch flock.
+// exactly once, pointing a new user at Kit. The quiet card sits at the bottom,
+// where no bar drops a panel over it, and uses ink, key caps and hairlines, never
+// accent. It does not take keyboard focus or time out; dismissing it quits the
+// process and releases the launch flock.
 ShellRoot {
     id: app
     Component.onCompleted: Quickshell.watchFiles = !Quickshell.shellDir.startsWith(
@@ -78,10 +79,10 @@ ShellRoot {
             WlrLayershell.namespace: "ryoku-keys-hint"
             WlrLayershell.layer: WlrLayer.Overlay
             WlrLayershell.keyboardFocus: WlrKeyboardFocus.None
-            anchors { top: true; left: true; right: true }
+            anchors { bottom: true; left: true; right: true }
             implicitHeight: 210
-            // Only the cards take the pointer: this strip spans the whole top
-            // of the screen, over every window's title and tabs.
+            // Only the cards take the pointer: this strip spans the whole width
+            // of the screen, over every window.
             mask: Region { item: stack }
 
             // Show only on the monitor the user is on when Ryoku first comes up.
@@ -106,7 +107,7 @@ ShellRoot {
             Column {
                 id: stack
                 anchors.horizontalCenter: parent.horizontalCenter
-                y: Tokens.s5 + (win.shown - 1) * 14
+                y: win.height - height - Tokens.s5 + (1 - win.shown) * 14
                 opacity: win.shown
                 spacing: Tokens.s3
                 Behavior on opacity { NumberAnimation { duration: Tokens.durSmall; easing.type: Easing.OutCubic } }
