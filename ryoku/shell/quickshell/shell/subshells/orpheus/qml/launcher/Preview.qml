@@ -441,7 +441,7 @@ Item {
                     Text {
                         id: enterCap
                         anchors.centerIn: parent
-                        text: root.lithic ? "ENTER" : "Enter"
+                        text: root.lithic ? I18n.tr("ENTER") : I18n.tr("Enter")
                         color: track.onBone ? root.inkOnBone : root.inkDim
                         font.family: root.lithic ? Lithic.font.mono : Lithic.font.sans
                         font.pixelSize: 8
@@ -591,7 +591,7 @@ Item {
                         Text {
                             id: actionCap
                             anchors.centerIn: parent
-                            text: root.lithic ? "ENTER" : "Enter"
+                            text: root.lithic ? I18n.tr("ENTER") : I18n.tr("Enter")
                             color: root.inkDim
                             font.family: root.lithic ? Lithic.font.mono : Lithic.font.sans
                             font.pixelSize: 8

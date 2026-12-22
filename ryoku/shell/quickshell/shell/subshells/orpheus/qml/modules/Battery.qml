@@ -1,6 +1,7 @@
 import QtQuick
 import shell.services
 import "../kit" as K
+import Ryoku.Ui.Singletons
 
 Item {
     id: root
@@ -15,9 +16,9 @@ Item {
     readonly property real terminalHeight: 5 * K.Style.scale
     readonly property bool critical: !Battery.charging && Battery.pct <= 15
     readonly property color levelColor: critical ? K.Style.alert : K.Style.ink
-    readonly property string hintText: Battery.pct + "% battery, "
-        + (Battery.charging ? "charging" : Battery.full ? "full"
-            : Battery.discharging ? "discharging" : "on AC")
+    readonly property string hintText: I18n.tr("%1% battery").arg(Battery.pct) + ", "
+        + (Battery.charging ? I18n.tr("charging") : Battery.full ? I18n.tr("full")
+            : Battery.discharging ? I18n.tr("discharging") : I18n.tr("on AC"))
         + (Battery.hasTime ? ", " + Battery.timeStr : "")
 
     implicitWidth: present ? batteryRow.implicitWidth + K.Style.hitPad * 2 : 0

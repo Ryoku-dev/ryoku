@@ -38,7 +38,7 @@ Item {
     K.Sheet {
         id: sheet
         pageWidth: 280
-        title: Session.user || "Session"
+        title: Session.user || I18n.tr("Session")
 
         K.Label {
             width: parent.width
@@ -60,7 +60,7 @@ Item {
                     width: parent.width
                     leading: true
                     icon: modelData.icon
-                    text: modelData.label
+                    text: I18n.tr(modelData.label)
                     danger: modelData.danger
                     holdMs: 800
                     onActivated: SessionActions.run(modelData.id)

@@ -186,7 +186,7 @@ Item {
                             id: workspaceTile
                             required property var modelData
                             width: styleFlow.tileWidth
-                            label: modelData.label
+                            label: I18n.tr(modelData.label)
                             selected: S.Prefs.workspaceStyle === modelData.value
                             onClicked: S.Prefs.set("workspaceStyle", modelData.value)
 
@@ -331,7 +331,7 @@ Item {
 
             SettingRow {
                 width: parent.width
-                label: "12-hour clock"
+                label: I18n.tr("12-hour clock")
                 desc: I18n.tr("Use a shorter clock cycle.")
                 controlWidth: 54
                 divider: true
@@ -420,7 +420,7 @@ Item {
                         model: root.statusChoices
                         delegate: K.Chip {
                             required property var modelData
-                            text: modelData.label
+                            text: I18n.tr(modelData.label)
                             icon: modelData.icon
                             selected: root.contains(S.Prefs.statusItems, modelData.value)
                             onClicked: root.toggleList("statusItems", modelData.value)
@@ -464,7 +464,7 @@ Item {
                         model: root.trayPinChoices
                         delegate: K.Chip {
                             required property var modelData
-                            text: modelData.label
+                            text: I18n.tr(modelData.label)
                             icon: modelData.icon
                             selected: root.contains(S.Prefs.trayPinned, modelData.value)
                             onClicked: S.Prefs.set("trayPinned",
@@ -535,7 +535,7 @@ Item {
                         model: root.readingChoices
                         delegate: K.Chip {
                             required property var modelData
-                            text: modelData.label
+                            text: I18n.tr(modelData.label)
                             icon: modelData.icon
                             selected: root.contains(S.Prefs.sysmonItems, modelData.value)
                             onClicked: root.toggleList("sysmonItems", modelData.value)
@@ -563,7 +563,7 @@ Item {
                         model: root.aiChoices
                         delegate: K.Chip {
                             required property var modelData
-                            text: modelData.label
+                            text: I18n.tr(modelData.label)
                             icon: modelData.icon
                             selected: root.contains(S.Prefs.aiTools, modelData.value)
                             onClicked: root.toggleList("aiTools", modelData.value)
@@ -610,7 +610,7 @@ Item {
                         model: root.appPinChoices
                         delegate: K.Chip {
                             required property var modelData
-                            text: modelData.label
+                            text: I18n.tr(modelData.label)
                             icon: modelData.icon
                             selected: root.contains(root.appPins, modelData.value)
                             onClicked: Dock.togglePin(modelData.value)
@@ -646,7 +646,7 @@ Item {
                             model: root.appSearchChoices
                             delegate: K.Chip {
                                 required property var modelData
-                                text: modelData.label
+                                text: I18n.tr(modelData.label)
                                 icon: modelData.icon
                                 onClicked: Dock.togglePin(modelData.value)
                             }
@@ -674,7 +674,7 @@ Item {
                         model: [{ value: "settings", label: I18n.tr("Orpheus settings"), icon: "tune" }].concat(root.actionChoices)
                         delegate: K.Chip {
                             required property var modelData
-                            text: modelData.label
+                            text: I18n.tr(modelData.label)
                             icon: modelData.icon
                             selected: S.Prefs.logoAction === modelData.value
                             onClicked: S.Prefs.set("logoAction", modelData.value)
@@ -697,7 +697,7 @@ Item {
                         model: root.actionChoices
                         delegate: K.Chip {
                             required property var modelData
-                            text: modelData.label
+                            text: I18n.tr(modelData.label)
                             icon: modelData.icon
                             selected: root.contains(S.Prefs.actions, modelData.value)
                             onClicked: root.toggleList("actions", modelData.value)

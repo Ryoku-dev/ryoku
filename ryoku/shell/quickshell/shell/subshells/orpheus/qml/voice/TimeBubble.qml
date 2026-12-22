@@ -29,7 +29,7 @@ Item {
 
     K.Hint {
         target: root
-        text: "Today"
+        text: I18n.tr("Today")
         shown: press.hovered
     }
 

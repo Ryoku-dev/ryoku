@@ -3,6 +3,7 @@ pragma ComponentBehavior: Bound
 import QtQuick
 import shell.services
 import "../kit" as K
+import Ryoku.Ui.Singletons
 
 Item {
     id: root
@@ -61,7 +62,7 @@ Item {
 
             K.Hint {
                 target: microphone
-                text: "Microphone in use, " + root.captureNames.join(", ")
+                text: I18n.tr("Microphone in use, %1").arg(root.captureNames.join(", "))
                 shown: microphonePress.hovered
             }
         }

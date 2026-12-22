@@ -6,6 +6,7 @@ import "../kit" as K
 import "../recording" as Rec
 import "../recording/Clock.js" as Clock
 import "../recording/Audio.js" as Audio
+import Ryoku.Ui.Singletons
 
 Item {
     id: root
@@ -93,12 +94,12 @@ Item {
             width: parent.width
 
             AudioRow {
-                label: "Desktop audio"
+                label: I18n.tr("Desktop audio")
                 source: root.audio.system
             }
 
             AudioRow {
-                label: "Microphone"
+                label: I18n.tr("Microphone")
                 source: root.audio.mic
             }
 
@@ -106,7 +107,7 @@ Item {
                 visible: Recorder.audioFallback
                 width: parent.width
                 topPadding: K.Style.s2
-                text: "The desktop and microphone mix failed, so one source is recorded."
+                text: I18n.tr("The desktop and microphone mix failed, so one source is recorded.")
                 role: "caption"
                 tone: "alert"
                 wrapMode: Text.WordWrap
@@ -120,7 +121,7 @@ Item {
 
             ActionButton {
                 width: (parent.width - parent.spacing) / 2
-                text: Recorder.paused ? "Resume" : "Pause"
+                text: Recorder.paused ? I18n.tr("Resume") : I18n.tr("Pause")
                 icon: Recorder.paused ? "play_arrow" : "pause"
                 enabled: root.phase === "recording" || root.phase === "paused"
                 onClicked: Recorder.togglePause()
@@ -129,7 +130,7 @@ Item {
             K.HoldButton {
                 width: (parent.width - parent.spacing) / 2
                 height: K.Style.rowH
-                text: "Stop"
+                text: I18n.tr("Stop")
                 icon: "stop"
                 danger: true
                 enabled: !root.saving
@@ -140,7 +141,7 @@ Item {
         ActionButton {
             visible: root.arming
             width: parent.width
-            text: "Cancel"
+            text: I18n.tr("Cancel")
             icon: "close"
             onClicked: Recorder.cancelCountdown()
         }
@@ -220,7 +221,7 @@ Item {
         K.Label {
             anchors.right: parent.right
             anchors.verticalCenter: parent.verticalCenter
-            text: audioRow.source === "on" ? "On" : audioRow.source === "lost" ? "Dropped" : "Off"
+            text: audioRow.source === "on" ? I18n.tr("On") : audioRow.source === "lost" ? I18n.tr("Dropped") : I18n.tr("Off")
             role: "micro"
             tone: audioRow.source === "on" ? "ink" : audioRow.source === "lost" ? "alert" : "faint"
         }

@@ -34,7 +34,7 @@ Item {
 
             K.Label {
                 width: parent.width
-                text: "Orpheus"
+                text: I18n.tr("Orpheus")
                 color: K.Style.ink
                 font.family: K.Style.display
                 font.pixelSize: 28

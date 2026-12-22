@@ -172,7 +172,7 @@ Item {
                             id: spanTile
                             required property var modelData
                             width: spanFlow.tileWidth
-                            label: modelData.label
+                            label: I18n.tr(modelData.label)
                             selected: S.Prefs.span === modelData.value
                             onClicked: S.Prefs.set("span", modelData.value)
 
@@ -205,7 +205,7 @@ Item {
                             id: formTile
                             required property var modelData
                             width: formFlow.tileWidth
-                            label: modelData.label
+                            label: I18n.tr(modelData.label)
                             selected: S.Prefs.form === modelData.value
                             onClicked: S.Prefs.set("form", modelData.value)
 

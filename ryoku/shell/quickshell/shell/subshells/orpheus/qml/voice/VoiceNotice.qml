@@ -3,6 +3,7 @@ pragma ComponentBehavior: Bound
 import QtQuick
 import shell.services
 import "../kit" as K
+import Ryoku.Ui.Singletons
 
 Item {
     id: root
@@ -21,7 +22,7 @@ Item {
         return Icons.path(appIcon, true);
     }
     readonly property string summary: notification
-        ? String(notification.summary || notification.appName || "Notification") : "Notification"
+        ? String(notification.summary || notification.appName || I18n.tr("Notification")) : I18n.tr("Notification")
     readonly property string bodyLine: {
         const body = notification ? String(notification.body || "") : "";
         return body.split(/\r?\n/)[0].replace(/<[^>]*>/g, " ").replace(/\s+/g, " ").trim();

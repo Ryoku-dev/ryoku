@@ -28,11 +28,7 @@ Item {
         return cat === title ? title : cat + "  /  " + title;
     }
     readonly property var place: Numbering.ordinal(root.hub.pageId, root.hub.gate)
-    readonly property string clock: {
-        var d = Ambient.now;
-        var two = n => (n < 10 ? "0" : "") + n;
-        return two(d.getHours()) + ":" + two(d.getMinutes()) + (Ambient.on ? ":" + two(d.getSeconds()) : "");
-    }
+    readonly property string clock: TimeFormat.format(Ambient.now, Ambient.on)
     readonly property var facts: {
         var out = [];
         if (root.place.at > 0)

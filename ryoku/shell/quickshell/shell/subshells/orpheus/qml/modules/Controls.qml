@@ -5,6 +5,7 @@ import Quickshell.Bluetooth
 import shell.services
 import "../kit" as K
 import "../settings" as S
+import Ryoku.Ui.Singletons
 
 Item {
     id: root
@@ -65,10 +66,10 @@ Item {
 
     function networkName() {
         if (Network.kind === "ethernet")
-            return "Ethernet";
+            return I18n.tr("Ethernet");
         if (Network.kind === "wifi")
             return Network.activeSsid || "Wi-Fi";
-        return Network.wifiRadio ? "Wi-Fi disconnected" : "Wi-Fi off";
+        return Network.wifiRadio ? I18n.tr("Wi-Fi disconnected") : I18n.tr("Wi-Fi off");
     }
 
     function stepVolume(steps) {
@@ -188,7 +189,7 @@ Item {
 
     K.Hint {
         target: root
-        text: root.networkName() + ", volume " + Math.round(root.volume * 100) + "%"
+        text: I18n.tr("%1, volume %2%").arg(root.networkName()).arg(Math.round(root.volume * 100))
         shown: clusterPress.hovered
     }
 }

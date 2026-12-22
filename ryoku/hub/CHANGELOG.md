@@ -1,6 +1,9 @@
 # Changelog: ryoku/hub/
 
 ## Unreleased
+- **Settings is translated into Spanish again (#1198, #1200).** The Updates page,
+  the overview and the page summaries were still in English, and the clock in
+  the page header now follows your clock format.
 - **Voice typing offers GigaAM v4 for Russian (#1218).** A 255 MB model that also
   handles English. It needs the newer transcription engine this release ships.
 - **Two computers with the same name keep their own Ember key.** The name sent for

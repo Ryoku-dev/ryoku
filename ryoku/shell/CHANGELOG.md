@@ -1,6 +1,9 @@
 # Changelog: ryoku/shell/
 
 ## Unreleased
+- **Orpheus speaks your language (#1197).** Its cards, launcher, voice window and
+  settings kept much of their text in English in every language. Weekday names
+  and the weather now follow the desktop's language too.
 - **Changing a 3D wallpaper under the pointer should no longer take the shell
   down (#1224).** Qt 6.12 sends a hover event to the 3D scene after it has left
   its window; the scene no longer takes part in hover at all.

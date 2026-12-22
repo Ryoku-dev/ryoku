@@ -3,6 +3,7 @@ pragma ComponentBehavior: Bound
 import QtQuick
 import shell.services
 import "../../kit" as K
+import Ryoku.Ui.Singletons
 
 Item {
     id: page
@@ -51,7 +52,7 @@ Item {
 
         icon: Audio.nodeIcon(node)
         title: Audio.nodeLabel(node)
-        subtitle: activeDevice ? (input ? "Current input" : "Current output") : ""
+        subtitle: activeDevice ? (input ? I18n.tr("Current input") : I18n.tr("Current output")) : ""
         selected: activeDevice
         onClicked: {
             if (input)
@@ -114,7 +115,7 @@ Item {
             width: parent.width
             image: Audio.streamIcon(streamRow.stream)
             title: Audio.streamName(streamRow.stream)
-            subtitle: streamRow.audio && streamRow.audio.muted ? "Muted" : "Application"
+            subtitle: streamRow.audio && streamRow.audio.muted ? I18n.tr("Muted") : I18n.tr("Application")
             divider: streamRow.divider
         }
 
@@ -141,7 +142,7 @@ Item {
 
             K.Label {
                 width: parent.width
-                text: "Output"
+                text: I18n.tr("Output")
                 role: "micro"
             }
 
@@ -167,7 +168,7 @@ Item {
             K.Label {
                 visible: page.outputs.length === 0
                 width: parent.width
-                text: "No output devices"
+                text: I18n.tr("No output devices")
                 role: "body"
                 tone: "variant"
             }
@@ -179,7 +180,7 @@ Item {
 
             K.Label {
                 width: parent.width
-                text: "Input"
+                text: I18n.tr("Input")
                 role: "micro"
             }
 
@@ -205,7 +206,7 @@ Item {
             K.Label {
                 visible: page.inputs.length === 0
                 width: parent.width
-                text: "No input devices"
+                text: I18n.tr("No input devices")
                 role: "body"
                 tone: "variant"
             }
@@ -218,7 +219,7 @@ Item {
 
             K.Label {
                 width: parent.width
-                text: "Applications"
+                text: I18n.tr("Applications")
                 role: "micro"
             }
 

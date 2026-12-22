@@ -117,7 +117,7 @@ K.Sheet {
     Component.onDestruction: root.unwatchGroups()
 
     pageWidth: 420
-    title: "Notifications"
+    title: I18n.tr("Notifications")
     trailing: [dndAction, clearAction]
 
     function iconSource(name) {
@@ -172,7 +172,7 @@ K.Sheet {
 
             K.Label {
                 anchors.verticalCenter: parent.verticalCenter
-                text: "Do not disturb"
+                text: I18n.tr("Do not disturb")
                 role: "caption"
                 tone: "dim"
             }
@@ -190,7 +190,7 @@ K.Sheet {
 
     K.Button {
         id: clearAction
-        text: "Clear all"
+        text: I18n.tr("Clear all")
         variant: "outline"
         enabled: Notifs.history.length > 0
         onClicked: Notifs.clearAll()
@@ -500,7 +500,7 @@ K.Sheet {
 
                 K.Label {
                     anchors.horizontalCenter: parent.horizontalCenter
-                    text: "No notifications"
+                    text: I18n.tr("No notifications")
                     role: "body"
                     tone: "variant"
                 }

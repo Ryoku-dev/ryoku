@@ -30,7 +30,7 @@ Column {
         }
 
         K.Label {
-            text: "ORPHEUS"
+            text: I18n.tr("ORPHEUS")
             role: "micro"
             tone: "muted"
         }
@@ -45,7 +45,7 @@ Column {
 
     K.Label {
         width: parent.width
-        text: head.description
+        text: I18n.tr(head.description)
         role: "body"
         tone: "muted"
         wrapMode: Text.WordWrap

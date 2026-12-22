@@ -5,6 +5,7 @@ import Quickshell
 import Quickshell.Io
 import shell.services
 import "../kit" as K
+import Ryoku.Ui.Singletons
 
 Item {
     id: root
@@ -181,7 +182,7 @@ Item {
 
     K.Label {
         id: stateLabel
-        text: root.anyLive ? "Protected" : "Off"
+        text: root.anyLive ? I18n.tr("Protected") : I18n.tr("Off")
         role: "caption"
         tone: root.anyLive ? "accent" : "muted"
     }
@@ -189,7 +190,7 @@ Item {
     K.Sheet {
         id: sheet
         pageWidth: 320
-        title: "VPN"
+        title: I18n.tr("VPN")
         trailing: [stateLabel]
 
         // Many exit nodes or profiles scroll inside the card, as System does.
@@ -206,11 +207,11 @@ Item {
                     width: parent.width
                     icon: "public"
                     title: root.publicIp.length > 0 ? root.publicIp
-                        : root.publicIpFailed ? "Unavailable" : "Checking…"
-                    subtitle: root.publicIpCopied ? "Copied"
-                        : publicIpProbe.running && root.publicIp.length > 0 ? "Public IP · checking…"
-                        : root.publicIpFailed && root.publicIp.length === 0 ? "Public IP · tap to retry"
-                        : "Public IP · tap to copy"
+                        : root.publicIpFailed ? I18n.tr("Unavailable") : I18n.tr("Checking…")
+                    subtitle: root.publicIpCopied ? I18n.tr("Copied")
+                        : publicIpProbe.running && root.publicIp.length > 0 ? I18n.tr("Public IP · checking…")
+                        : root.publicIpFailed && root.publicIp.length === 0 ? I18n.tr("Public IP · tap to retry")
+                        : I18n.tr("Public IP · tap to copy")
                     onClicked: {
                         if (root.publicIp.length > 0)
                             root.copyPublicIp();
@@ -242,7 +243,7 @@ Item {
                     K.Label {
                         visible: root.armed
                         width: parent.width
-                        text: "Traffic leaves the exit node. Switch off again to confirm."
+                        text: I18n.tr("Traffic leaves the exit node. Switch off again to confirm.")
                         role: "caption"
                         tone: "alert"
                         wrapMode: Text.WordWrap
@@ -269,14 +270,14 @@ Item {
 
                         K.Label {
                             width: parent.width
-                            text: "Tailscale only lets its operator switch it. Authorise this user once; it asks for your password."
+                            text: I18n.tr("Tailscale only lets its operator switch it. Authorise this user once; it asks for your password.")
                             role: "caption"
                             tone: "dim"
                             wrapMode: Text.WordWrap
                         }
 
                         K.Button {
-                            text: "Authorise"
+                            text: I18n.tr("Authorise")
                             icon: "admin_panel_settings"
                             variant: "filled"
                             enabled: !Tailscale.busy
@@ -289,14 +290,14 @@ Item {
 
                         K.Button {
                             visible: Tailscale.up && Tailscale.ip4.length > 0
-                            text: "Copy IP"
+                            text: I18n.tr("Copy IP")
                             icon: "content_copy"
                             variant: "outline"
                             onClicked: Tailscale.copyIp()
                         }
 
                         K.Button {
-                            text: "Admin console"
+                            text: I18n.tr("Admin console")
                             icon: "open_in_new"
                             variant: "outline"
                             onClicked: {
@@ -312,13 +313,13 @@ Item {
                 K.Section {
                     visible: Tailscale.up && (Tailscale.exitNodes.length > 0 || Tailscale.exitNodeActive || Tailscale.prefsKnown)
                     width: parent.width
-                    title: "Exit node"
+                    title: I18n.tr("Exit node")
 
                     K.ListRow {
                         width: parent.width
                         icon: "block"
-                        title: "None"
-                        subtitle: "Traffic leaves from this machine"
+                        title: I18n.tr("None")
+                        subtitle: I18n.tr("Traffic leaves from this machine")
                         selected: !Tailscale.exitNodeActive
                         enabled: !Tailscale.busy
                         onClicked: if (Tailscale.exitNodeActive && root.firstFlip()) Tailscale.stopExitNode()
@@ -334,8 +335,8 @@ Item {
                             icon: "alt_route"
                             title: modelData.name
                             subtitle: modelData.active
-                                ? "In use" + (modelData.ip.length > 0 ? " · " + modelData.ip : "")
-                                : modelData.online ? modelData.ip : "Offline"
+                                ? I18n.tr("In use") + (modelData.ip.length > 0 ? " · " + modelData.ip : "")
+                                : modelData.online ? modelData.ip : I18n.tr("Offline")
                             selected: modelData.active
                             enabled: !Tailscale.busy && (modelData.online || modelData.active)
                             onClicked: {
@@ -353,8 +354,8 @@ Item {
                         visible: Tailscale.prefsKnown
                         width: parent.width
                         icon: "lan"
-                        title: "Allow local network"
-                        subtitle: "Keep reaching this LAN"
+                        title: I18n.tr("Allow local network")
+                        subtitle: I18n.tr("Keep reaching this LAN")
                         enabled: !Tailscale.busy
                         onClicked: if (root.firstFlip()) Tailscale.setAllowLan(!Tailscale.allowLan)
 
@@ -369,8 +370,8 @@ Item {
                         visible: Tailscale.prefsKnown
                         width: parent.width
                         icon: "router"
-                        title: "Run as exit node"
-                        subtitle: Tailscale.advertisingExit ? "Offered; approve in admin" : "Offer this machine"
+                        title: I18n.tr("Run as exit node")
+                        subtitle: Tailscale.advertisingExit ? I18n.tr("Offered; approve in admin") : I18n.tr("Offer this machine")
                         enabled: !Tailscale.busy
                         onClicked: if (root.firstFlip()) Tailscale.setAdvertiseExit(!Tailscale.advertisingExit)
 
@@ -385,7 +386,7 @@ Item {
                 K.Section {
                     visible: Network.vpnTunnels.length > 0
                     width: parent.width
-                    title: "Profiles"
+                    title: I18n.tr("Profiles")
 
                     Repeater {
                         model: Network.vpnTunnels
@@ -421,14 +422,14 @@ Item {
                 K.Label {
                     visible: root.empty
                     width: parent.width
-                    text: "No VPN found. Install Tailscale, or add a VPN or WireGuard profile to NetworkManager, and it shows up here."
+                    text: I18n.tr("No VPN found. Install Tailscale, or add a VPN or WireGuard profile to NetworkManager, and it shows up here.")
                     role: "body"
                     tone: "variant"
                     wrapMode: Text.WordWrap
                 }
 
                 K.Button {
-                    text: "Connection settings"
+                    text: I18n.tr("Connection settings")
                     icon: "settings"
                     variant: "outline"
                     onClicked: root.scene.openHub("wifi")

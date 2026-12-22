@@ -153,7 +153,7 @@ K.Sheet {
                     id: memoryLabel
                     anchors.left: parent.left
                     anchors.verticalCenter: parent.verticalCenter
-                    text: "Memory"
+                    text: I18n.tr("Memory")
                     role: "micro"
                 }
 
@@ -297,7 +297,7 @@ K.Sheet {
                     id: networkLabel
                     anchors.left: parent.left
                     anchors.verticalCenter: parent.verticalCenter
-                    text: "Network"
+                    text: I18n.tr("Network")
                     role: "micro"
                 }
 
@@ -368,7 +368,7 @@ K.Sheet {
                     id: diskLabel
                     anchors.left: parent.left
                     anchors.verticalCenter: parent.verticalCenter
-                    text: "Disk"
+                    text: I18n.tr("Disk")
                     role: "micro"
                 }
 
@@ -440,7 +440,7 @@ K.Sheet {
             anchors.right: parent.right
             anchors.rightMargin: K.Style.s3
             anchors.verticalCenter: parent.verticalCenter
-            text: "Open btop"
+            text: I18n.tr("Open btop")
             icon: "monitoring"
             variant: "outline"
             onClicked: {

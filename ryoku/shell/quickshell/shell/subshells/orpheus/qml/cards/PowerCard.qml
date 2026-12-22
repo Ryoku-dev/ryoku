@@ -161,7 +161,7 @@ Item {
                     anchors.right: healthValue.left
                     anchors.rightMargin: K.Style.s2
                     anchors.verticalCenter: parent.verticalCenter
-                    text: "Battery health"
+                    text: I18n.tr("Battery health")
                     role: "body"
                 }
 
@@ -170,7 +170,7 @@ Item {
                     objectName: "batteryHealthValue"
                     anchors.right: parent.right
                     anchors.verticalCenter: parent.verticalCenter
-                    text: Battery.healthSupported ? Battery.health + "%" : "Unavailable"
+                    text: Battery.healthSupported ? Battery.health + "%" : I18n.tr("Unavailable")
                     role: "body"
                     tone: "dim"
                     numeric: Battery.healthSupported
@@ -180,7 +180,7 @@ Item {
             K.Label {
                 visible: !Battery.present
                 width: parent.width
-                text: "No internal battery"
+                text: I18n.tr("No internal battery")
                 role: "body"
                 tone: "dim"
             }
@@ -244,7 +244,7 @@ Item {
 
             K.Button {
                 width: parent.width
-                text: "Power settings"
+                text: I18n.tr("Power settings")
                 icon: "settings"
                 variant: "outline"
                 onClicked: root.scene.openHub("power")

@@ -341,7 +341,7 @@ Scope {
 
                             K.Label {
                                 width: parent.width
-                                text: K.Look.lithic ? "ORPHEUS" : "Orpheus"
+                                text: K.Look.lithic ? I18n.tr("ORPHEUS") : I18n.tr("Orpheus")
                                 color: K.Style.ink
                                 font.family: K.Style.font
                                 font.pixelSize: 13
@@ -420,7 +420,7 @@ Scope {
                                     anchors.right: navGloss.left
                                     anchors.rightMargin: K.Style.s2
                                     anchors.verticalCenter: parent.verticalCenter
-                                    text: navItem.modelData.label
+                                    text: I18n.tr(navItem.modelData.label)
                                     color: navItem.ink
                                     font.family: K.Style.font
                                     font.pixelSize: 14

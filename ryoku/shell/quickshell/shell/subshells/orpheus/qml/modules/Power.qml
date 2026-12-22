@@ -1,5 +1,6 @@
 import QtQuick
 import "../kit" as K
+import Ryoku.Ui.Singletons
 
 Item {
     id: root
@@ -29,7 +30,7 @@ Item {
 
     K.Hint {
         target: root
-        text: "Session actions"
+        text: I18n.tr("Session actions")
         shown: press.hovered
     }
 }

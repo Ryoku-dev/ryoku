@@ -3,6 +3,7 @@ pragma ComponentBehavior: Bound
 import QtQuick
 import shell.services
 import "../../kit" as K
+import Ryoku.Ui.Singletons
 
 Item {
     id: page
@@ -90,8 +91,8 @@ Item {
             id: monitorLabel
             width: parent.width
             icon: "monitor"
-            title: monitorRow.label || "External display"
-            subtitle: "External brightness"
+            title: monitorRow.label || I18n.tr("External display")
+            subtitle: I18n.tr("External brightness")
             divider: monitorRow.divider
         }
 
@@ -121,7 +122,7 @@ Item {
 
             K.Label {
                 width: parent.width
-                text: "Brightness"
+                text: I18n.tr("Brightness")
                 role: "micro"
             }
 
@@ -134,8 +135,8 @@ Item {
                     id: panelLabel
                     width: parent.width
                     icon: "laptop"
-                    title: "Built-in display"
-                    subtitle: "Backlight"
+                    title: I18n.tr("Built-in display")
+                    subtitle: I18n.tr("Backlight")
                 }
 
                 K.Slider {
@@ -158,7 +159,7 @@ Item {
                     required property var modelData
                     required property int index
                     width: parent.width
-                    label: String(modelData && modelData.label || "External display")
+                    label: String(modelData && modelData.label || I18n.tr("External display"))
                     bus: String(modelData && modelData.bus || "")
                     divider: index > 0 || Devices.backlightAvailable
                 }
@@ -167,7 +168,7 @@ Item {
             K.Label {
                 visible: !page.hasBrightness
                 width: parent.width
-                text: page.shown ? "No brightness controls found." : "Reading displays…"
+                text: page.shown ? I18n.tr("No brightness controls found.") : I18n.tr("Reading displays…")
                 role: "body"
                 tone: "variant"
             }
@@ -180,8 +181,8 @@ Item {
             K.ListRow {
                 width: parent.width
                 icon: "nightlight"
-                title: "Night light"
-                subtitle: Nightlight.on ? "On" : "Off"
+                title: I18n.tr("Night light")
+                subtitle: Nightlight.on ? I18n.tr("On") : I18n.tr("Off")
                 selected: Nightlight.on
 
                 K.Label {
@@ -216,7 +217,7 @@ Item {
                 K.Label {
                     anchors.verticalCenter: parent.verticalCenter
                     width: Math.max(0, parent.width - schedule.width - parent.spacing)
-                    text: "Schedule"
+                    text: I18n.tr("Schedule")
                     role: "body"
                 }
 

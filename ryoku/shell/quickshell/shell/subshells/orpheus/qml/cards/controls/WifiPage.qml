@@ -5,6 +5,7 @@ import Ryoku.Bus
 import shell.services
 import "../../kit" as K
 import "wifinets.js" as Nets
+import Ryoku.Ui.Singletons
 
 Item {
     id: page
@@ -119,7 +120,7 @@ Item {
         id: field
 
         property alias text: passwordInput.text
-        property string placeholder: "Password"
+        property string placeholder: I18n.tr("Password")
         signal accepted()
         signal cancelled()
 
@@ -202,11 +203,11 @@ Item {
             icon: page.strengthIcon(Network.wifi && Network.wifi.strength)
             title: Network.activeSsid || "Wi-Fi"
             subtitle: page.activeBand.length > 0
-                ? "Connected · " + Nets.bandLabel(page.activeBand) : "Connected"
+                ? I18n.tr("Connected") + " · " + Nets.bandLabel(page.activeBand) : I18n.tr("Connected")
             selected: true
 
             K.Button {
-                text: "Disconnect"
+                text: I18n.tr("Disconnect")
                 icon: "link_off"
                 variant: "filled"
                 onClicked: Network.disconnectWifi()
@@ -217,8 +218,8 @@ Item {
             visible: page.connected && Network.signInWanted
             width: parent.width
             icon: "open_in_browser"
-            title: "Sign in to this network"
-            subtitle: "Opens its page in your browser"
+            title: I18n.tr("Sign in to this network")
+            subtitle: I18n.tr("Opens its page in your browser")
             divider: true
             onClicked: Network.openPortal()
         }
@@ -227,8 +228,8 @@ Item {
             visible: !Network.wifiRadio
             width: parent.width
             text: Network.wifiPresent
-                ? "Turn Wi-Fi on to see nearby networks."
-                : "No Wi-Fi adapter found."
+                ? I18n.tr("Turn Wi-Fi on to see nearby networks.")
+                : I18n.tr("No Wi-Fi adapter found.")
             role: "body"
             tone: "variant"
             wrapMode: Text.WrapAtWordBoundaryOrAnywhere
@@ -260,7 +261,7 @@ Item {
 
                         width: parent.width
                         icon: page.strengthIcon(accessPoint.modelData.strength)
-                        title: accessPoint.modelData.ssid || "Hidden network"
+                        title: accessPoint.modelData.ssid || I18n.tr("Hidden network")
                         subtitle: {
                             const row = accessPoint.modelData;
                             const state = page.connectingKey === String(row.key || "") ? "Connecting…"
@@ -311,7 +312,7 @@ Item {
                                 id: connectButton
                                 anchors.verticalCenter: parent.verticalCenter
                                 width: implicitWidth
-                                text: page.connecting ? "Connecting…" : "Connect"
+                                text: page.connecting ? I18n.tr("Connecting…") : I18n.tr("Connect")
                                 variant: "filled"
                                 enabled: page.password.length > 0 && !page.connecting
                                 onClicked: page.submitPassword()
@@ -342,7 +343,7 @@ Item {
                 visible: page.networks.length === 0
                 width: parent.width
                 text: Network.wifiConnectivity === "Connecting"
-                    ? "Looking for networks…" : "No networks found"
+                    ? I18n.tr("Looking for networks…") : I18n.tr("No networks found")
                 role: "body"
                 tone: "variant"
             }

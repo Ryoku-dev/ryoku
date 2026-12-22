@@ -693,16 +693,16 @@ Item {
 
     function actionHint(id) {
         switch (id) {
-        case "settings": return "Orpheus settings";
-        case "launcher": return "App launcher";
-        case "ask": return "Ask Ryoku";
-        case "overview": return "Window overview";
-        case "clipboard": return "Clipboard history";
-        case "capture": return "Screen capture";
-        case "wallpaper": return "Wallpaper picker";
-        case "hub": return "Ryoku Settings";
-        case "quicksettings": return "Quick settings";
-        default: return "Shortcut";
+        case "settings": return I18n.tr("Orpheus settings");
+        case "launcher": return I18n.tr("App launcher");
+        case "ask": return I18n.tr("Ask Ryoku");
+        case "overview": return I18n.tr("Window overview");
+        case "clipboard": return I18n.tr("Clipboard history");
+        case "capture": return I18n.tr("Screen capture");
+        case "wallpaper": return I18n.tr("Wallpaper picker");
+        case "hub": return I18n.tr("Ryoku Settings");
+        case "quicksettings": return I18n.tr("Quick settings");
+        default: return I18n.tr("Shortcut");
         }
     }
 

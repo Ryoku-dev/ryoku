@@ -5,6 +5,7 @@ import shell.services
 import "../kit" as K
 import "../settings" as S
 import "." as V
+import Ryoku.Ui.Singletons
 
 Item {
     id: root
@@ -67,7 +68,7 @@ Item {
             ? String(newestNotice.summary || "Notifications")
         : voiceState === "media" && Media.player
             ? String(Media.player.trackTitle || "Now playing")
-        : "Today"
+        : I18n.tr("Today")
 
     state: voiceState
     states: [

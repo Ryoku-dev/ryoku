@@ -4,6 +4,7 @@ import QtQuick
 import shell.services
 import shell.barkit as Pill
 import "../kit" as K
+import Ryoku.Ui.Singletons
 
 Item {
     id: root
@@ -53,6 +54,13 @@ Item {
         return "";
     }
 
+    // The daemon sends English short names; the calendar's own language says them.
+    function dayText(day) {
+        const name = String(day && (day.weekday || day.day) || "");
+        const index = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"].indexOf(name);
+        return index < 0 ? name : TimeFormat.locale.dayName(index, Locale.ShortFormat);
+    }
+
     function lowText(day) {
         return day ? temperature(day.low, day.lo) : "";
     }
@@ -81,13 +89,13 @@ Item {
         const index = air.eaqi !== undefined ? String(air.eaqi) : "";
         const verdict = String(air.verdict || "");
         return index.length > 0 && verdict.length > 0
-            ? index + " " + verdict : index + verdict;
+            ? index + " " + I18n.tr(verdict) : index + I18n.tr(verdict);
     }
 
     function moonText() {
         if (!moon)
             return "";
-        const name = String(moon.name || "");
+        const name = I18n.tr(String(moon.name || ""));
         const illumination = moon.illumination !== undefined
             ? String(moon.illumination) + "%" : "";
         return name.length > 0 && illumination.length > 0
@@ -124,7 +132,7 @@ Item {
     K.Sheet {
         id: sheet
         pageWidth: 360
-        title: "Weather"
+        title: I18n.tr("Weather")
         trailing: [unitPicker]
 
         K.Scroller {
@@ -170,13 +178,13 @@ Item {
 
                                 K.Label {
                                     text: root.current
-                                        ? String(root.current.condition || Weather.condition || "") : ""
+                                        ? I18n.tr(String(root.current.condition || Weather.condition || "")) : ""
                                     role: "bodyStrong"
                                 }
                                 K.Label {
                                     visible: text.length > 0
                                     text: root.current && root.current.feelsLike
-                                        ? "Feels like " + root.current.feelsLike : ""
+                                        ? I18n.tr("Feels like %1").arg(root.current.feelsLike) : ""
                                     role: "caption"
                                     tone: "variant"
                                     numeric: true
@@ -212,7 +220,7 @@ Item {
                             K.Label {
                                 anchors.left: parent.left
                                 anchors.verticalCenter: parent.verticalCenter
-                                text: "Humidity"
+                                text: I18n.tr("Humidity")
                                 role: "body"
                             }
                             K.Label {
@@ -234,7 +242,7 @@ Item {
                             K.Label {
                                 anchors.left: parent.left
                                 anchors.verticalCenter: parent.verticalCenter
-                                text: "Wind"
+                                text: I18n.tr("Wind")
                                 role: "body"
                             }
                             K.Label {
@@ -255,7 +263,7 @@ Item {
                             K.Label {
                                 anchors.left: parent.left
                                 anchors.verticalCenter: parent.verticalCenter
-                                text: "Air quality"
+                                text: I18n.tr("Air quality")
                                 role: "body"
                             }
                             K.Label {
@@ -276,7 +284,7 @@ Item {
                             K.Label {
                                 anchors.left: parent.left
                                 anchors.verticalCenter: parent.verticalCenter
-                                text: "Moon"
+                                text: I18n.tr("Moon")
                                 role: "body"
                             }
                             K.Label {
@@ -297,7 +305,7 @@ Item {
                     spacing: K.Style.s2
 
                     K.Label {
-                        text: "Hourly"
+                        text: I18n.tr("Hourly")
                         role: "micro"
                     }
 
@@ -352,7 +360,7 @@ Item {
                     spacing: K.Style.s2
 
                     K.Label {
-                        text: "Seven days"
+                        text: I18n.tr("Seven days")
                         role: "micro"
                     }
 
@@ -382,8 +390,7 @@ Item {
                                     anchors.left: parent.left
                                     anchors.verticalCenter: parent.verticalCenter
                                     width: 72
-                                    text: String(dayRow.modelData.weekday
-                                        || dayRow.modelData.day || "")
+                                    text: root.dayText(dayRow.modelData)
                                     role: "body"
                                 }
 
@@ -485,7 +492,7 @@ Item {
                     K.Label {
                         width: parent.width
                         text: Weather.status === "loading"
-                            ? "Weather loading" : "Weather unavailable"
+                            ? I18n.tr("Weather loading") : I18n.tr("Weather unavailable")
                         role: "body"
                         tone: "variant"
                         horizontalAlignment: Text.AlignHCenter
@@ -502,7 +509,7 @@ Item {
                     }
                     K.Button {
                         anchors.horizontalCenter: parent.horizontalCenter
-                        text: "Retry"
+                        text: I18n.tr("Retry")
                         icon: "refresh"
                         onClicked: Weather.retry()
                     }

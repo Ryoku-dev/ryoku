@@ -221,8 +221,8 @@ Item {
 
     function hintFor(data, fallback) {
         const count = windowCount(data);
-        return "Workspace " + numberText(data, fallback) + ", " + count
-            + (count === 1 ? " window" : " windows");
+        return count === 1 ? I18n.tr("Workspace %1, 1 window").arg(numberText(data, fallback))
+            : I18n.tr("Workspace %1, %2 windows").arg(numberText(data, fallback)).arg(count);
     }
 
     function markX(index, shift) {

@@ -99,7 +99,7 @@ Column {
 
             KeyCap {
                 anchors.verticalCenter: parent.verticalCenter
-                text: "Enter"
+                text: I18n.tr("Enter")
             }
 
             K.Label {

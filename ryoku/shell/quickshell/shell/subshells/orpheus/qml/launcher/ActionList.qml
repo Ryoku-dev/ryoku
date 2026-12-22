@@ -2,6 +2,7 @@ pragma ComponentBehavior: Bound
 
 import QtQuick
 import "../kit" as K
+import Ryoku.Ui.Singletons
 
 // The lead's actions as numbered tracks: the primary first with an Enter keycap,
 // then the rest. The focused one wears the list's bead, which stretches along its
@@ -219,7 +220,7 @@ Item {
                     KeyCap {
                         anchors.verticalCenter: parent.verticalCenter
                         visible: track.modelData.primary === true
-                        text: "Enter"
+                        text: I18n.tr("Enter")
                         inverse: track.onBone
                     }
 

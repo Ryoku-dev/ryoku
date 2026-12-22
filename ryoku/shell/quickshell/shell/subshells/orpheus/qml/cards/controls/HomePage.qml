@@ -166,7 +166,7 @@ Item {
 
             K.Label {
                 width: parent.width
-                text: tile.label
+                text: I18n.tr(tile.label)
                 role: "bodyStrong"
                 tone: tile.active ? "onBone" : "ink"
             }
@@ -258,7 +258,7 @@ Item {
             anchors.right: parent.right
             anchors.bottom: parent.bottom
             anchors.bottomMargin: K.Style.s2
-            text: toggle.label
+            text: I18n.tr(toggle.label)
             role: "caption"
             tone: toggle.active ? "onBone" : "ink"
             horizontalAlignment: Text.AlignHCenter
@@ -323,7 +323,7 @@ Item {
             anchors.leftMargin: K.Style.s3
             anchors.top: parent.top
             anchors.topMargin: K.Style.s1
-            text: level.label
+            text: I18n.tr(level.label)
             role: "bodyStrong"
         }
 
@@ -378,7 +378,7 @@ Item {
             ConnectionTile {
                 width: parent.width
                 icon: "wifi"
-                label: "Wi-Fi"
+                label: I18n.tr("Wi-Fi")
                 statusText: page.wifiSubtitle
                 active: page.wifiConnected
                 available: Network.wifiPresent
@@ -389,7 +389,7 @@ Item {
             ConnectionTile {
                 width: parent.width
                 icon: "bluetooth"
-                label: "Bluetooth"
+                label: I18n.tr("Bluetooth")
                 statusText: page.bluetoothSubtitle
                 active: page.bluetoothDevice !== null
                 available: !!page.adapter
