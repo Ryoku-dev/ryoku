@@ -36,8 +36,7 @@ var ryogamiWallpaper = ["ryogami", "wallpaper", "settings"];
 
 var pages = {
     "ryoku-account": { title: "Ryoku Account", category: "account", file: "RyokuAccount",
-        keywords: ["ryoku account", "account", "sign in", "online", "cards", "live card", "share card", "friends", "animated card",
-                   "creator", "subscription", "ember", "models", "usage", "billing", "ai.ryoku.dev"] },
+        keywords: ["ryoku account", "account", "sign in", "subscription", "ember", "assistant", "models", "usage", "billing", "ai.ryoku.dev"] },
     "style": { title: "Style", category: "appearance", file: "Style",
         keywords: ["style", "design", "design language", "look", "material", "material you", "lithic", "adwaita", "gnome", "fluent", "windows 11", "rounded", "shape", "colour scheme"] },
     "wallpaper-colours": { title: "Wallpaper & colours", category: "appearance", handoff: ryogamiTheme,
@@ -169,7 +168,7 @@ var aliases = {
     "gpk": "installed-apps", "ryoni": "ryoku-apps", "agents": "ryoku-apps", "defaults": "default-apps", "at-login": "startup-apps",
     "desktop-add-ons": "add-ons", "at-sign-in": "startup-apps",
     "doctor": "system-check", "health": "system-check", "check": "system-check", "troubleshoot": "system-check",
-    "account": "ryoku-account", "ryoku-accounts": "ryoku-account", "creator": "ryoku-account", "ember": "ryoku-account"
+    "account": "ryoku-account", "ryoku-accounts": "ryoku-account", "ember": "ryoku-account"
 };
 
 // ryogami's settings, offered by search as hand-offs

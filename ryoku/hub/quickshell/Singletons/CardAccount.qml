@@ -8,8 +8,6 @@ import Ryoku.Ui.Singletons
 Singleton {
     id: root
     property var status: ({ state: "unread" })
-    property var draft: null
-    property var submission: null
     property string job: ""
     property string error: ""
     property string message: ""
@@ -19,8 +17,6 @@ Singleton {
     readonly property bool signedIn: status.state === "signed_in"
     readonly property bool pending: status.state === "pending"
     readonly property bool busy: job !== ""
-    // Ryoku Ember (plan id creator-ember features), or a team grant; the card gate takes submissions from no one else
-    readonly property bool creator: signedIn && !!status.creator && status.creator.active === true
 
     function run(args, done) {
         if (root.busy)
@@ -36,14 +32,6 @@ Singleton {
             }
             if (!ok) {
                 root.error = String(err || I18n.tr("The Account request failed.")).trim().replace(/^ryoku-hub:\s*/, "");
-                if (args[0] === "submission") {
-                    Changes.run(["ryoku-hub", "account", "submission", "local"], function(readOK, localOut) {
-                        if (readOK) {
-                            try { root.submission = JSON.parse(localOut); }
-                            catch (e) {}
-                        }
-                    });
-                }
                 return;
             }
             if (done)
@@ -53,8 +41,6 @@ Singleton {
     function refresh() {
         root.run(["status"], function(value) {
             root.status = value;
-            if (value.job && value.job.id)
-                root.submission = value.job;
             root.refreshEmber();
         });
     }
@@ -81,49 +67,10 @@ Singleton {
     function signOut() {
         root.run(["signout"], function(value) {
             root.status = value;
-            root.draft = null;
-            root.submission = null;
             root.emberUsage = null;
         });
     }
     function website() { root.run(["website"], function() { root.message = I18n.tr("Continue in your system browser, then refresh here."); }); }
-    // links this computer's card in one step: the service's challenge is signed with the exact
-    // confirmation it discloses, so the reader's click is the consent
-    function linkNow() {
-        root.run(["link"], function(challenge) {
-            root.run(["link", challenge.challengeID, challenge.confirmation], function() {
-                root.message = I18n.tr("This computer is linked to your Ryoku Account.");
-                root.refresh();
-            });
-        });
-    }
-    function unlink(accountID, cardID) { root.run(["unlink", accountID, cardID], function() { root.refresh(); }); }
-    function prepare(kind, path) {
-        root.draft = null;
-        root.run(["submission", "prepare", kind, path], function(value) { root.draft = value; });
-    }
-    function submit() {
-        if (!root.draft)
-            return;
-        root.run(["submission", "submit", root.draft.nonce, root.draft.originalSha, "rights", "policy", "review"], function(value) {
-            root.submission = value;
-            root.draft = null;
-            root.message = I18n.tr("Submitted for independent inspection and review. Queued is not approved.");
-        });
-    }
-    function submissionAction(action) {
-        if (action !== "clear" && !root.submission)
-            return;
-        var args = action === "clear" ? ["submission", action] : ["submission", action, root.submission.id];
-        root.run(args, function(value) {
-            root.submission = value;
-            if (action === "select" || action === "clear") {
-                Badge.scheduleSync();
-                Badge.refresh(false);
-                root.refresh();
-            }
-        });
-    }
     property Timer pollTimer: Timer {
         interval: 1000
         repeat: true
