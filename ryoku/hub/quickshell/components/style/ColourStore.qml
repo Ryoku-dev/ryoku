@@ -9,7 +9,7 @@ import "../../Singletons"
 QtObject {
     id: store
 
-    property string policy: "ryoku"
+    property string policy: "wallpaper"
     property string staticTheme: "Nord Dark"
     property var schemes: []
     property var config: Live.config("ryogami.json")
@@ -21,7 +21,7 @@ QtObject {
     function _normalizeValue(localKey, raw) {
         if (localKey === "policy") {
             var p = typeof raw === "string" ? raw : "";
-            return p === "off" || p === "" ? "ryoku" : p;
+            return p === "off" ? "ryoku" : p || "wallpaper";
         }
         if (localKey === "staticTheme") {
             var s = typeof raw === "string" ? raw : "";

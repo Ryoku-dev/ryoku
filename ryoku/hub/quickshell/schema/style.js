@@ -43,7 +43,7 @@ var rows = [
     { id: "colours", section: "colours", label: "Colours",
       detail: "Ryoku's own colours, the wallpaper's, or one fixed palette",
       keywords: ["colours", "colors", "palette", "theme", "follow wallpaper", "wallpaper colours", "ryoku colours", "fixed palette", "accent"],
-      control: "segmented", bind: { store: "colours", key: "policy" }, "default": "ryoku",
+      control: "segmented", bind: { store: "colours", key: "policy" }, "default": "wallpaper",
       options: [{ value: "ryoku", label: "Ryoku" }, { value: "wallpaper", label: "Wallpaper" },
                 { value: "fixed", label: "Fixed palette" }] },
     { id: "fixed-scheme", section: "colours", label: "Fixed palette",

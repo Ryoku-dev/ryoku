@@ -1,0 +1,32 @@
+#!/usr/bin/env bash
+# The first-run tour's colour choice has to last. It wrote only theme.colours in
+# shell.json, a mirror of Ryogami's theme.policy, so the next wallpaper undid it.
+set -euo pipefail
+
+here="$(cd "$(dirname "$0")" && pwd)"
+repo="$here/../.."
+work="$(mktemp -d)"
+trap 'rm -rf "$work"' EXIT
+
+mkdir -p "$work"/{bin,cfg/ryoku,state,cache,home,run,data}
+chmod 700 "$work/run"
+cp -R "$repo/ryoku/shell/quickshell/welcome" "$work/welcome"
+cp "$here/welcome-colours-probe.qml" "$work/welcome/probe.qml"
+printf '#!/bin/sh\necho "$*" >>"%s/asked"\n' "$work" >"$work/bin/ryogami"
+chmod +x "$work/bin/ryogami"
+
+env -u HYPRLAND_INSTANCE_SIGNATURE -u NIRI_SOCKET -u WAYLAND_DISPLAY -u DISPLAY -u RYOKU_SHELL_DIR \
+    PATH="$work/bin:$PATH" \
+    HOME="$work/home" XDG_RUNTIME_DIR="$work/run" XDG_CONFIG_HOME="$work/cfg" XDG_STATE_HOME="$work/state" \
+    XDG_CACHE_HOME="$work/cache" XDG_DATA_HOME="$work/data" \
+    DBUS_SESSION_BUS_ADDRESS="unix:path=$work/no-bus" DBUS_SYSTEM_BUS_ADDRESS="unix:path=$work/no-bus" \
+    QT_QPA_PLATFORM=offscreen \
+    QML2_IMPORT_PATH="$repo/docs/lithic/library/qml:${QML2_IMPORT_PATH:-$HOME/.local/lib/qt6/qml}" \
+    timeout 30 qs -p "$work/welcome/probe.qml" >"$work/probe.log" 2>&1 || true
+
+if ! grep -qx "settings set theme.policy ryoku" "$work/asked" 2>/dev/null; then
+    echo "welcome-colours-probe: FAILED, the choice never reached Ryogami" >&2
+    sed -n '1,60p' "$work/probe.log" >&2
+    exit 1
+fi
+echo "welcome-colours-probe: the tour's colour choice goes to Ryogami"
