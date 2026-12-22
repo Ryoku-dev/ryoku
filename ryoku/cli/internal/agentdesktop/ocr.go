@@ -4,9 +4,11 @@ import (
 	"bufio"
 	"bytes"
 	"context"
+	"fmt"
 	"image"
-	"image/color"
-	"image/png"
+	"image/draw"
+	_ "image/jpeg"
+	_ "image/png"
 	"math"
 	"os"
 	"os/exec"
@@ -112,7 +114,7 @@ type screenWord struct {
 var readWords = func(ctx context.Context, path string) []screenWord {
 	ctx, cancel := context.WithTimeout(ctx, 20*time.Second)
 	defer cancel()
-	big := path + ".2x.png"
+	big := path + ".2x.pgm"
 	if err := doubled(path, big); err != nil {
 		return nil
 	}
@@ -190,35 +192,29 @@ func sameWord(got, want string) bool {
 	return want != "" && ok && (rest == "" || !unicode.IsLetter([]rune(rest)[0]) && !unicode.IsDigit([]rune(rest)[0]))
 }
 
-// doubled writes a grey copy of a PNG at twice its size, each pixel a 2x2 block.
+// doubled writes a grey copy of a picture at twice its size.
 func doubled(from, to string) error {
 	in, err := os.Open(from)
 	if err != nil {
 		return err
 	}
 	defer in.Close()
-	src, err := png.Decode(in)
+	src, _, err := image.Decode(in)
 	if err != nil {
 		return err
 	}
 	b := src.Bounds()
-	big := image.NewGray(image.Rect(0, 0, b.Dx()*2, b.Dy()*2))
-	for y := 0; y < b.Dy(); y++ {
-		for x := 0; x < b.Dx(); x++ {
-			g := color.GrayModel.Convert(src.At(b.Min.X+x, b.Min.Y+y)).(color.Gray)
-			big.SetGray(2*x, 2*y, g)
-			big.SetGray(2*x+1, 2*y, g)
-			big.SetGray(2*x, 2*y+1, g)
-			big.SetGray(2*x+1, 2*y+1, g)
+	w, h := b.Dx(), b.Dy()
+	gray := image.NewGray(image.Rect(0, 0, w, h))
+	draw.Draw(gray, gray.Bounds(), src, b.Min, draw.Src)
+	// each new point is the middle of its neighbours: stairs cost letters
+	out := fmt.Appendf(nil, "P5 %d %d 255\n", 2*w, 2*h)
+	for y := range 2 * h {
+		up, down := gray.Pix[y/2*gray.Stride:], gray.Pix[min((y+1)/2, h-1)*gray.Stride:]
+		for x := range 2 * w {
+			l, r := x/2, min((x+1)/2, w-1)
+			out = append(out, uint8((int(up[l])+int(up[r])+int(down[l])+int(down[r])+2)/4))
 		}
 	}
-	out, err := os.Create(to)
-	if err != nil {
-		return err
-	}
-	if err := png.Encode(out, big); err != nil {
-		out.Close()
-		return err
-	}
-	return out.Close()
+	return os.WriteFile(to, out, 0o600)
 }

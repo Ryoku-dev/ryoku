@@ -239,7 +239,8 @@ func mcpTools() []mcpTool {
 			InputSchema: schema(nil, map[string]any{
 				"window":  prop("string", "A window ID to read instead of the one in front"),
 				"picture": prop("boolean", "Send a picture too"),
-				"settle":  prop("boolean", "Wait until the screen stops changing first, as after an action")}),
+				"settle":  prop("boolean", "Wait until the screen stops changing first, as after an action"),
+				"colors":  prop("boolean", "Also the mean colour of each patch of the window, to compare two readings")}),
 			run: lookTool},
 		{Name: "words", Title: "Read the last picture", Annotations: hints(true, false),
 			Description: "The words in the newest screenshot or look picture with their boxes, read with OCR.",

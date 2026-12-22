@@ -6,6 +6,7 @@ import (
 	"encoding/base64"
 	"encoding/json"
 	"errors"
+	"image"
 	"math"
 	"os"
 	"os/exec"
@@ -45,10 +46,48 @@ type deskLook struct {
 	OwnerBusy bool `json:"ownerBusy,omitempty"`
 	// what typed text would reach in this window's terminals: open, secret or unknown
 	Typing string `json:"typing,omitempty"`
+	// the mean colour of each patch of the window, to tell one photo from
+	// another where nothing on screen has a name
+	Colors string `json:"colors,omitempty"`
 	shot   capture
 }
 
-func lookAtDesktop(ctx context.Context, client *wm.Client, windowID string, picture, settle bool) (deskLook, error) {
+const patch = 40
+
+func colorsOf(shot capture) (string, error) {
+	file, err := os.Open(shot.Path)
+	if err != nil {
+		return "", err
+	}
+	defer file.Close()
+	src, _, err := image.Decode(file)
+	if err != nil {
+		return "", err
+	}
+	in := src.Bounds()
+	if w := shot.Window; w != nil {
+		in = in.Intersect(image.Rect(w[0], w[1], w[0]+w[2], w[1]+w[3]))
+	}
+	var out []byte
+	for y := in.Min.Y; y < in.Max.Y; y += patch {
+		for x := in.Min.X; x < in.Max.X; x += patch {
+			var sum [3]uint32
+			n := uint32(0)
+			for v := y; v < min(y+patch, in.Max.Y); v += 2 {
+				for u := x; u < min(x+patch, in.Max.X); u += 2 {
+					r, g, b, _ := src.At(u, v).RGBA()
+					sum[0], sum[1], sum[2], n = sum[0]+r>>8, sum[1]+g>>8, sum[2]+b>>8, n+1
+				}
+			}
+			for _, c := range sum {
+				out = append(out, byte(c/n))
+			}
+		}
+	}
+	return base64.StdEncoding.EncodeToString(out), nil
+}
+
+func lookAtDesktop(ctx context.Context, client *wm.Client, windowID string, picture, settle, colors bool) (deskLook, error) {
 	if err := allowComputer(false); err != nil {
 		return deskLook{}, err
 	}
@@ -105,11 +144,18 @@ func lookAtDesktop(ctx context.Context, client *wm.Client, windowID string, pict
 	if secureOpen() {
 		out.Typing = typingSecret
 	}
-	if picture || target != nil && len(out.Controls) == 0 {
+	if picture = picture || target != nil && len(out.Controls) == 0; picture || colors {
 		if err := shoot(ctx, shot); err != nil {
 			return deskLook{}, err
 		}
-		out.shot = shot
+		if picture {
+			out.shot = shot
+		}
+	}
+	if colors {
+		if out.Colors, err = colorsOf(shot); err != nil {
+			return deskLook{}, err
+		}
 	}
 	return out, nil
 }
@@ -176,7 +222,8 @@ func sameFrame(a, b []byte) bool {
 func lookTool(ctx context.Context, args map[string]any) ([]map[string]any, error) {
 	picture, _ := args["picture"].(bool)
 	settle, _ := args["settle"].(bool)
-	seen, err := lookAtDesktop(ctx, wm.Open(), str(args, "window"), picture, settle)
+	colors, _ := args["colors"].(bool)
+	seen, err := lookAtDesktop(ctx, wm.Open(), str(args, "window"), picture, settle, colors)
 	if err != nil {
 		return nil, err
 	}
@@ -210,15 +257,53 @@ func wordsOnShot(ctx context.Context) ([]uiElement, error) {
 	}
 	ctx, cancel := context.WithTimeout(ctx, 20*time.Second)
 	defer cancel()
-	tsv, err := exec.CommandContext(ctx, "tesseract", shot.Path, "stdout", "--psm", "11", "tsv").Output()
+	lines, err := sureLines(ctx, shot.Path)
 	if err != nil {
 		return nil, err
 	}
 	words := []uiElement{}
-	for _, line := range screenLines(tsv) {
+	for _, line := range lines {
 		words = append(words, uiElement{Role: "screen text", Name: line.text, Box: line.box, Outside: outside(line.box, shot.Window)})
 	}
 	return words, nil
+}
+
+// sureLines reads a picture twice, at twice its size: plainly, and with a
+// threshold for each spot, which finds the grey "Password" in a dark field and
+// a lone prompt in a black terminal.
+func sureLines(ctx context.Context, path string) ([]screenLine, error) {
+	big := path + ".2x.pgm"
+	if err := doubled(path, big); err != nil {
+		return nil, err
+	}
+	defer os.Remove(big)
+	read := func(method string) ([]screenLine, error) {
+		tsv, err := exec.CommandContext(ctx, "tesseract", big, "stdout", "--psm", "11", "-c", "thresholding_method="+method, "tsv").Output()
+		return screenLines(tsv), err
+	}
+	var spots []screenLine
+	done := make(chan struct{})
+	go func() { defer close(done); spots, _ = read("2") }()
+	lines, err := read("0")
+	<-done
+	if err != nil {
+		return nil, err
+	}
+	plain := lines
+	for _, line := range spots {
+		if !slices.ContainsFunc(plain, func(had screenLine) bool { return overlap(had.box, line.box) }) {
+			lines = append(lines, line)
+		}
+	}
+	for i, line := range lines {
+		b := line.box
+		lines[i].box = []int{b[0] / 2, b[1] / 2, (b[2] + 1) / 2, (b[3] + 1) / 2}
+	}
+	return lines, nil
+}
+
+func overlap(a, b []int) bool {
+	return a[0] < b[0]+b[2] && b[0] < a[0]+a[2] && a[1] < b[1]+b[3] && b[1] < a[1]+a[3]
 }
 
 // outside says a word's middle is not in the window. With no window known every word counts.

@@ -1,6 +1,7 @@
 package agentdesktop
 
 import (
+	"bytes"
 	"context"
 	"image"
 	"image/color"
@@ -96,12 +97,12 @@ func TestFindSnapsOntoTheNamedWords(t *testing.T) {
 }
 
 // Small print is read from a copy twice the size: the infobox's "0.02" was
-// missed at the agent's scale. Each pixel becomes a 2x2 block.
+// missed at the agent's scale. Points between two pixels are their middle.
 func TestWordsAreReadFromADoubledCopy(t *testing.T) {
 	src := image.NewGray(image.Rect(0, 0, 3, 2))
 	src.SetGray(2, 1, color.Gray{Y: 200})
 	dir := t.TempDir()
-	from, to := filepath.Join(dir, "a.png"), filepath.Join(dir, "b.png")
+	from, to := filepath.Join(dir, "a.png"), filepath.Join(dir, "b.pgm")
 	f, _ := os.Create(from)
 	if err := png.Encode(f, src); err != nil {
 		t.Fatal(err)
@@ -110,21 +111,9 @@ func TestWordsAreReadFromADoubledCopy(t *testing.T) {
 	if err := doubled(from, to); err != nil {
 		t.Fatal(err)
 	}
-	in, _ := os.Open(to)
-	defer in.Close()
-	big, err := png.Decode(in)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if b := big.Bounds(); b.Dx() != 6 || b.Dy() != 4 {
-		t.Fatalf("size %v", b)
-	}
-	for _, p := range []image.Point{{4, 2}, {5, 2}, {4, 3}, {5, 3}} {
-		if g := color.GrayModel.Convert(big.At(p.X, p.Y)).(color.Gray); g.Y != 200 {
-			t.Errorf("pixel %v = %d, want 200", p, g.Y)
-		}
-	}
-	if g := color.GrayModel.Convert(big.At(3, 3)).(color.Gray); g.Y != 0 {
-		t.Errorf("pixel 3,3 = %d, want 0", g.Y)
+	got, _ := os.ReadFile(to)
+	want := append([]byte("P5 6 4 255\n"), 0, 0, 0, 0, 0, 0, 0, 0, 0, 50, 100, 100, 0, 0, 0, 100, 200, 200, 0, 0, 0, 100, 200, 200)
+	if !bytes.Equal(got, want) {
+		t.Errorf("wrote %q, want %q", got, want)
 	}
 }

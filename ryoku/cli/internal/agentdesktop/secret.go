@@ -29,7 +29,7 @@ const (
 // These read keys raw and draw them, so no echo says nothing about them. File
 // and process managers stay out: one letter deletes or kills there.
 var (
-	rawShells = []string{"bash", "zsh", "fish", "sh", "dash", "ksh", "nu", "elvish", "python", "python3", "ipython", "node"}
+	rawShells = []string{"bash", "zsh", "fish", "sh", "dash", "ksh", "nu", "elvish", "python", "python3", "ipython"}
 	rawTools  = []string{"vim", "vi", "nvim", "nano", "micro", "hx", "helix", "emacs", "less", "man", "sqlite3"}
 	takesFile = []string{"--rcfile", "--init-file", "--init-command", "-C"}
 )
