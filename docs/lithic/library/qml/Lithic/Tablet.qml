@@ -54,6 +54,8 @@ T.AbstractButton {
     // the strongest state shows
     readonly property real _focusLayer: stateFocused ? root._s.alpha.focusFill : 0
 
+    HoverHandler { cursorShape: Qt.PointingHandCursor }
+
     background: CutRect {
         fill: root.statePressed
             ? Lithic.pressRow(root.baseFill)

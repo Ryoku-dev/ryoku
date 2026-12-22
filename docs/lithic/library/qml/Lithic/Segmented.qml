@@ -180,6 +180,8 @@ T.Control {
                     root.select(index);
                 }
 
+                HoverHandler { cursorShape: Qt.PointingHandCursor }
+
                 background: CutRect {
                     id: face
                     readonly property real inner: segment._on > 0 ? partCut("segment", "") + (partCut("segmentOn", "") - partCut("segment", "")) * segment._on

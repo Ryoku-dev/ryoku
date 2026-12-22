@@ -187,6 +187,7 @@ Item {
             MouseArea {
                 id: area
                 anchors.fill: parent
+                cursorShape: Qt.PointingHandCursor
                 acceptedButtons: Qt.LeftButton | Qt.RightButton
                 hoverEnabled: true
                 onClicked: event => {

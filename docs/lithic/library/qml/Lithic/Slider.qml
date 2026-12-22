@@ -98,6 +98,8 @@ T.Slider {
         }
     }
 
+    HoverHandler { cursorShape: Qt.PointingHandCursor }
+
     background: Item {
         x: root.leftPadding
         y: root.topPadding

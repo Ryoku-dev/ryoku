@@ -175,6 +175,7 @@ Popout {
                         HoverHandler { id: previewHov; cursorShape: Qt.PointingHandCursor }
                         MouseArea {
                             anchors.fill: parent
+                            cursorShape: Qt.PointingHandCursor
                             acceptedButtons: Qt.LeftButton
                             // Focus the specific window so a tile for a window on
                             // another workspace switches to it; the provider handles
@@ -201,6 +202,7 @@ Popout {
                             HoverHandler { id: closeHov; cursorShape: Qt.PointingHandCursor }
                             MouseArea {
                                 anchors.fill: parent
+                                cursorShape: Qt.PointingHandCursor
                                 // The X closes the window.
                                 onClicked: {
                                     tile.closing = true;

@@ -92,6 +92,8 @@ T.SpinBox {
         property bool facePressed: false
         property bool faceFocused: false
 
+        HoverHandler { enabled: root.enabled && parent.faceEnabled; cursorShape: Qt.PointingHandCursor }
+
         implicitWidth: root._s.size.iconPlaqueSmall
         implicitHeight: root._s.size.iconPlaqueSmall
         opacity: faceEnabled ? 1 : Lithic.disabledOpacity

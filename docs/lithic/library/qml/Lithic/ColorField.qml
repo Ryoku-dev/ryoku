@@ -279,6 +279,8 @@ T.Control {
                         Keys.onDownPressed: nextItemInFocusChain(true).forceActiveFocus(Qt.TabFocusReason)
                         Keys.onUpPressed: nextItemInFocusChain(false).forceActiveFocus(Qt.BacktabFocusReason)
 
+                        HoverHandler { cursorShape: Qt.PointingHandCursor }
+
                         // inset inside the menu's cut, so nothing square sits behind a cut control
                         background: Item {
                             CutRect {

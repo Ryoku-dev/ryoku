@@ -59,5 +59,5 @@ Item {
         }
     }
     HoverHandler { id: hh; enabled: root.act; cursorShape: Qt.PointingHandCursor }
-    MouseArea { id: ma; anchors.fill: parent; enabled: root.act; onClicked: root.clicked() }
+    MouseArea { id: ma; anchors.fill: parent; cursorShape: Qt.PointingHandCursor; enabled: root.act; onClicked: root.clicked() }
 }

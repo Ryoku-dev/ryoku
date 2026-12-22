@@ -72,6 +72,8 @@ T.Control {
                     Accessible.role: Accessible.Button
                     onClicked: root.choose(index)
 
+                    HoverHandler { cursorShape: Qt.PointingHandCursor }
+
                     background: CutRect {
                         fill: parent.hovered && root.currentIndex !== index
                               || root.previewState === "hover"

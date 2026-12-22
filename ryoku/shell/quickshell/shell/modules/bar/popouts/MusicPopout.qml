@@ -115,7 +115,7 @@ Item {
             color: tb.accent ? Theme.ink(root.artAccent) : Theme.ink(Theme.effectiveSurface)
         }
         HoverHandler { id: hover; cursorShape: Qt.PointingHandCursor }
-        MouseArea { id: tap; anchors.fill: parent; onClicked: tb.clicked() }
+        MouseArea { id: tap; anchors.fill: parent; cursorShape: Qt.PointingHandCursor; onClicked: tb.clicked() }
     }
 
     // ── the card ───────────────────────────────────────────────────────────

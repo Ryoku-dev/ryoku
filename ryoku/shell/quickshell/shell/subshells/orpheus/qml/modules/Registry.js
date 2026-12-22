@@ -27,7 +27,7 @@ var entries = [
 var defaultLayout = {
     left: ["logo", "workspaces"],
     center: ["voice"],
-    right: ["tray", "controls", "battery"]
+    right: ["tray", "notifications", "controls", "battery"]
 }
 
 function find(id) {

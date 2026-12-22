@@ -135,11 +135,13 @@ Scope {
             easing.type: Easing.OutCubic
         }
     }
+    // Typing in a widget brings the desktop forward, so it clears then too.
     // The frost is a desktop-wide effect, so skip even the workspace count when
     // its user switch is off or its strength is zero.
     readonly property bool deckFrostEnabled: Services.Config.deckFrostEnabled !== false
         && Number(Services.Config.deckFrost) > 0
     readonly property int deckFrostCount: (root.deckFrostEnabled && !root.itemOwnsWidgets
+        && win.kbWanted === 0
         && !root.stageComposing && !root.stageEditing)
         ? WindowPresence.countOnActiveWorkspace(Wm.windows, Wm.workspaces, root.monitorName)
         : 0

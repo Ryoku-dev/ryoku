@@ -289,7 +289,7 @@ Item {
                         Symbol { x: 12 * root.s; y: 13 * root.s; name: line.modelData.glyph; s: root.s; size: 20; ink: root.selected === line.index ? Look.plateMark : Lithic.fg2 }
                         Text { x: 46 * root.s; y: 7 * root.s; width: parent.width - 60 * root.s; text: line.modelData.app ? line.modelData.app + " · " + line.modelData.title : line.modelData.title; color: Lithic.fg; font.family: Look.sans; font.pixelSize: 13.5 * root.s; elide: Text.ElideRight }
                         Text { x: 46 * root.s; y: 29 * root.s; width: parent.width - 60 * root.s; height: parent.height - y - 6 * root.s; text: line.modelData.subtitle; color: Lithic.fg2; font.family: root.pageId === "apps" ? Look.mono : Look.sans; font.pixelSize: 12 * root.s; wrapMode: root.pageId === "notifications" ? Text.WordWrap : Text.NoWrap; elide: Text.ElideRight; maximumLineCount: 2 }
-                        MouseArea { id: rowMouse; anchors.fill: parent; hoverEnabled: true; onClicked: root.selected = line.index; onDoubleClicked: root.activate() }
+                        MouseArea { id: rowMouse; anchors.fill: parent; cursorShape: Qt.PointingHandCursor; hoverEnabled: true; onClicked: root.selected = line.index; onDoubleClicked: root.activate() }
                     }
                     Text { anchors.centerIn: parent; width: parent.width - 40 * root.s; horizontalAlignment: Text.AlignHCenter; visible: root.rows.length === 0; text: root.query ? I18n.tr("No matches") : root.pageId === "notifications" ? I18n.tr("No notifications") : root.pageId === "contacts" ? I18n.tr("No contacts yet. Refresh after connecting your phone.") : I18n.tr("No apps yet. Refresh with USB debugging connected."); color: Lithic.fg2; wrapMode: Text.WordWrap; font.family: Look.sans; font.pixelSize: 14 * root.s }
                 }
@@ -310,7 +310,7 @@ Item {
                             width: notices.width; height: 80 * root.s
                             Text { width: parent.width; text: parent.modelData.app; color: Lithic.fg2; font.family: Look.sans; font.pixelSize: 12 * root.s; elide: Text.ElideRight }
                             Text { y: 23 * root.s; width: parent.width; height: 50 * root.s; text: parent.modelData.title + (parent.modelData.body ? ": " + parent.modelData.body : ""); color: Lithic.fg; font.family: Look.sans; font.pixelSize: 13 * root.s; wrapMode: Text.WordWrap; maximumLineCount: 2; elide: Text.ElideRight }
-                            MouseArea { anchors.fill: parent; onClicked: root.pageId = "notifications" }
+                            MouseArea { anchors.fill: parent; cursorShape: Qt.PointingHandCursor; onClicked: root.pageId = "notifications" }
                         }
                     }
                     Text { visible: !root.source || !root.source.notifications.length; text: I18n.tr("You're all caught up"); color: Lithic.fg2; font.family: Look.sans; font.pixelSize: 13 * root.s }

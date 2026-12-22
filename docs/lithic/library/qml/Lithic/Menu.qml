@@ -214,6 +214,8 @@ T.Control {
                         root.focusedIndex = index
                 }
 
+                HoverHandler { cursorShape: Qt.PointingHandCursor }
+
                 // inset inside the menu's cut, so nothing square sits behind a cut control
                 background: Item {
                     visible: !menuItem.divider

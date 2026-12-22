@@ -121,7 +121,7 @@ T.Control {
         }
     }
 
-    HoverHandler { id: hover; enabled: root.enabled }
+    HoverHandler { id: hover; enabled: root.enabled; cursorShape: Qt.PointingHandCursor }
     TapHandler {
         enabled: root.enabled
         onTapped: {

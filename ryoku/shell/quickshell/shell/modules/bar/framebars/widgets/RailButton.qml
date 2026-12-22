@@ -101,6 +101,7 @@ Item {
 
     MouseArea {
         anchors.fill: parent
+        cursorShape: Qt.PointingHandCursor
         enabled: root.interactive
         acceptedButtons: Qt.LeftButton
         onClicked: root.clicked()

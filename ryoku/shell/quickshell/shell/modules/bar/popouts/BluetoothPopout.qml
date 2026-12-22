@@ -221,7 +221,7 @@ Item {
             }
         }
         HoverHandler { id: cHover; cursorShape: Qt.PointingHandCursor }
-        MouseArea { id: cTap; anchors.fill: parent; onClicked: root.tapDevice(chip.dev) }
+        MouseArea { id: cTap; anchors.fill: parent; cursorShape: Qt.PointingHandCursor; onClicked: root.tapDevice(chip.dev) }
     }
 
     // --- layout ---------------------------------------------------------------

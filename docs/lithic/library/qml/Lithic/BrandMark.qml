@@ -22,6 +22,8 @@ T.AbstractButton {
     Keys.onReturnPressed: event => visible ? click() : (event.accepted = false)
     Keys.onEnterPressed: event => visible ? click() : (event.accepted = false)
 
+    HoverHandler { cursorShape: Qt.PointingHandCursor }
+
     background: CutRect {
         id: brandSurface
         fill: root.hovered || root.forcedHover

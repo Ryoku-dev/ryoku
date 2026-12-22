@@ -179,6 +179,8 @@ T.AbstractButton {
         easing.bezierCurve: Lithic.curve
     }
 
+    HoverHandler { enabled: root.activatable; cursorShape: Qt.PointingHandCursor }
+
     background: Item {
         Rectangle {
             visible: !root.first && root._ruled

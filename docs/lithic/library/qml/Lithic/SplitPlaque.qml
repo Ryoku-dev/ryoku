@@ -61,6 +61,8 @@ T.Control {
         Accessible.role: Accessible.Button
         Accessible.name: segmentAccessibleName
 
+        HoverHandler { cursorShape: Qt.PointingHandCursor }
+
         background: Item {
             FocusRing {
                 x: -outset

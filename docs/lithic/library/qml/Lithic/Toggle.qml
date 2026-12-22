@@ -27,6 +27,8 @@ T.Switch {
     Accessible.name: text
     Accessible.checked: checked
 
+    HoverHandler { cursorShape: Qt.PointingHandCursor }
+
     background: FocusRing {
         x: track.x - outset
         y: track.y - outset

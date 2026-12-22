@@ -142,6 +142,8 @@ T.Control {
                         root.activated(index);
                     }
 
+                    HoverHandler { cursorShape: Qt.PointingHandCursor }
+
                     background: Item {
                         FocusRing {
                             x: -outset

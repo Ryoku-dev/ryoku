@@ -1172,12 +1172,13 @@ Item {
 
             // A header that grows or shrinks as widgets come and go would push
             // the list a row out of place; one read from the top stays there.
-            // Widget rows are switches: they never move from under the pointer.
+            // Under the pointer nothing moves: the rows can be switches.
+            HoverHandler { id: categoryHover }
             header: EditPlacedWidgets {
                 width: categoryList.width
                 height: root.lockTab ? 0 : implicitHeight
                 visible: !root.lockTab && implicitHeight > 0
-                onHeightChanged: if (!root.soleWidgetGroup && categoryList.contentY - categoryList.originY < 80)
+                onHeightChanged: if (!categoryHover.hovered && categoryList.contentY - categoryList.originY < 80)
                     Qt.callLater(() => categoryList?.positionViewAtBeginning())
             }
 

@@ -231,7 +231,7 @@ Item {
             }
         }
         HoverHandler { id: chHov; cursorShape: Qt.PointingHandCursor }
-        MouseArea { id: chTap; anchors.fill: parent; onClicked: chip.tapped() }
+        MouseArea { id: chTap; anchors.fill: parent; cursorShape: Qt.PointingHandCursor; onClicked: chip.tapped() }
         Tips.QsTip { text: chip.tip; below: true; hovered: chHov.hovered; align: chip.tipAlign }
     }
     // small icon-only toggle with a hover bubble (desktop / mic audio): bone-plate
@@ -263,7 +263,7 @@ Item {
             color: itg.on ? Theme.inverseOnSurface : root.inkDim
         }
         HoverHandler { id: igHov; cursorShape: Qt.PointingHandCursor }
-        MouseArea { id: igTap; anchors.fill: parent; onClicked: itg.toggled() }
+        MouseArea { id: igTap; anchors.fill: parent; cursorShape: Qt.PointingHandCursor; onClicked: itg.toggled() }
         Tips.QsTip { text: itg.tip; below: true; hovered: igHov.hovered }
     }
 
@@ -310,7 +310,7 @@ Item {
             }
         }
         HoverHandler { id: tHov; cursorShape: Qt.PointingHandCursor }
-        MouseArea { id: tTap; anchors.fill: parent; onClicked: tile.tapped() }
+        MouseArea { id: tTap; anchors.fill: parent; cursorShape: Qt.PointingHandCursor; onClicked: tile.tapped() }
         Tips.QsTip { text: tile.tip; below: true; hovered: tHov.hovered }
     }
 
@@ -356,7 +356,7 @@ Item {
             onToggled: it.toggled()
         }
         HoverHandler { cursorShape: Qt.PointingHandCursor }
-        MouseArea { anchors.fill: parent; onClicked: it.toggled() }
+        MouseArea { anchors.fill: parent; cursorShape: Qt.PointingHandCursor; onClicked: it.toggled() }
     }
 
     // small square icon button for the live record controls (pause / stop).

@@ -41,6 +41,7 @@ Item {
     MouseArea {
         id: pointer
         anchors.fill: parent
+        cursorShape: Qt.PointingHandCursor
         hoverEnabled: true
         onClicked: { root.chosen(); root.triggered(); }
     }

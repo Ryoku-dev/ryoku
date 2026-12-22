@@ -100,6 +100,8 @@ T.Control {
                         root.activated(index);
                     }
 
+                    HoverHandler { cursorShape: Qt.PointingHandCursor }
+
                     background: CutRect {
                         part: "tab"
                         fill: root._s.look.layer

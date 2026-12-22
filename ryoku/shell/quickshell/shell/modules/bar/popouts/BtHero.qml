@@ -150,7 +150,7 @@ Item {
                     color: root.detailOpen ? Theme.inverseOnSurface : root.inkDim
                 }
                 HoverHandler { id: infoHover; cursorShape: Qt.PointingHandCursor }
-                MouseArea { id: infoTap; anchors.fill: parent; onClicked: root.detailOpen = !root.detailOpen }
+                MouseArea { id: infoTap; anchors.fill: parent; cursorShape: Qt.PointingHandCursor; onClicked: root.detailOpen = !root.detailOpen }
             }
 
             Column {

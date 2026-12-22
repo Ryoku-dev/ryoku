@@ -57,6 +57,8 @@ T.AbstractButton {
             event.accepted = true;
     }
 
+    HoverHandler { enabled: !root.busy; cursorShape: Qt.PointingHandCursor }
+
     background: Item {
         implicitWidth: root.implicitWidth
         implicitHeight: root.implicitHeight

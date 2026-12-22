@@ -361,6 +361,7 @@ Item {
             MouseArea {
                 id: apTap
                 anchors.fill: parent
+                cursorShape: Qt.PointingHandCursor
                 onClicked: {
                     if (Network.joinInSettings(apr.ap))
                         return;

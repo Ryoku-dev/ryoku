@@ -40,5 +40,5 @@ Item {
         font.weight: Font.Bold
     }
     HoverHandler { id: hh; enabled: root.enabled; cursorShape: Qt.PointingHandCursor }
-    MouseArea { anchors.fill: parent; enabled: root.enabled; onClicked: root.clicked() }
+    MouseArea { anchors.fill: parent; cursorShape: Qt.PointingHandCursor; enabled: root.enabled; onClicked: root.clicked() }
 }

@@ -250,6 +250,8 @@ T.Control {
         readonly property bool _pill: root._pillMark && !root.compact
         readonly property color _iconInk: Lithic.paint(selected ? "railOnInk" : "navInk", root._s)
 
+        HoverHandler { cursorShape: Qt.PointingHandCursor }
+
         background: CutRect {
             x: destination._pill ? (destination.width - width) / 2 : 0
             y: destination._pill ? iconAt.pillTop : 0

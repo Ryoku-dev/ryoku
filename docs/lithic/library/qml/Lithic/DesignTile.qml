@@ -66,6 +66,8 @@ T.AbstractButton {
     Accessible.checked: current
     Accessible.name: text
 
+    HoverHandler { cursorShape: Qt.PointingHandCursor }
+
     background: Item {
         FocusRing {
             x: -outset
