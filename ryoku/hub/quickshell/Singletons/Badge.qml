@@ -14,13 +14,7 @@ Singleton {
     readonly property string request: status.request || ""
     readonly property var badge: status.badge || null
     readonly property var ownBadge: root.badge
-    readonly property bool owner: status.owner === true
-    // the card's signed record is published for friends' binders; anyone may opt in, badge or not
-    readonly property bool online: status.online === true
-    // the approved design friends see on this card
-    readonly property var design: status.design || null
-    // a design this machine wears privately until it is approved: drawn on this machine's own
-    // card only, never on the published record or in friends' binders
+    // a design this machine wears: drawn on this machine's own card only
     readonly property var worn: status.worn || null
     readonly property string wornError: status.wornError || ""
     readonly property string designError: status.designError || ""
@@ -29,9 +23,8 @@ Singleton {
     property var preview: null
     property var checked: null
     property var candidate: null
-    // what this machine's own card draws: the studio's preview, then the approved design, then the
-    // privately worn one
-    readonly property var ownDesign: root.preview || root.design || root.worn
+    // what this machine's own card draws: the studio's preview, then the worn design
+    readonly property var ownDesign: root.preview || root.worn
     readonly property bool previewing: root.preview !== null
     // the Card Studio project this machine's card draws itself, {id, dir}, or null: the reader's
     // last word on their own machine, over every pack (`ryoku-hub studio wear`)
@@ -87,30 +80,18 @@ Singleton {
     property string job: ""
     property string error: ""
     property string message: ""
-    property string issuedCode: ""
     property bool reread: false
     property bool rereadFresh: false
     property int statusRevision: 0
     property bool reading: false
-    property bool syncing: false
-    property bool syncAgain: false
-    // the error came from a background sync or status read, so their next success clears it
+    // the error came from a background status read, so its next success clears it
     property string errorFrom: ""
-    // a record carries the facts the share still shows: published before the machine's full
-    // read-out, it gave friends' binders a card with no threads, refresh or width
-    readonly property bool factsReady: SysInfo.baseLanded && !SysInfo.loading && CardCode.ready
-
     function words(err) {
         var s = String(err || "").trim().replace(/^ryoku-hub:\s*/, "");
         if (/timeout|deadline|timed out/i.test(s))
             return I18n.tr("Ryoku's servers took too long. Try again when you are online.");
         if (/network|connection|no such host|dial tcp|TLS/i.test(s))
             return I18n.tr("Ryoku's servers could not be reached. Check your connection and try again.");
-        if (/keyring|secret-tool|owner key/i.test(s))
-            return I18n.tr("The owner's signing key is not available in the keyring.");
-        var refused = /refused the card: (.*)$/i.exec(s);
-        if (refused)
-            return I18n.tr("Ryoku's card service refused your card: %1").replace("%1", refused[1]);
         return s || I18n.tr("The badge tool could not finish. Update Ryoku and try again.");
     }
     function fail(from, err) {
@@ -123,7 +104,7 @@ Singleton {
             root.errorFrom = "";
         }
     }
-    // fresh asks the servers, so an approval or a withdrawal made a moment ago shows; plain reads
+    // fresh asks the team list again, so a badge issued a moment ago shows; plain reads
     // answer from what this machine already verified, so the card draws at once
     function refresh(fresh) {
         if (root.reading) {
@@ -188,34 +169,6 @@ Singleton {
         root.run("activate", ["ryoku-hub", "badge", "activate", String(code).trim()], function(result) {
             root.status = result;
             root.message = I18n.tr("Badge activated");
-            root.scheduleSync();
-        });
-    }
-    function setOnline(on) {
-        root.run("online", ["ryoku-hub", "badge", "online", on ? "on" : "off"], function(result) {
-            root.status = result;
-        });
-    }
-    // deletes this machine's card from Ryoku's card service and from every friend's binder; the
-    // card goes offline with it
-    function erase() {
-        root.run("erase", ["ryoku-hub", "badge", "erase"], function() {
-            root.message = I18n.tr("Your card was deleted. It disappears from your friends' binders the next time their Ryoku checks for updates.");
-        });
-    }
-    function issue(fields) {
-        root.issuedCode = "";
-        var program = String(fields.program || "").trim();
-        root.run("issue", ["ryoku-hub", "badge", "issue", "--issuer", "owner", "--request", String(fields.request).trim(),
-            "--login", String(fields.login).trim(), "--role", String(fields.role)].concat(program !== "" ? ["--program", program] : []), function(result) {
-            root.issuedCode = result.code || "";
-            root.message = result.published ? I18n.tr("Code made and published. Send it to the member.")
-                : I18n.tr("Code made. Send it to the member; activation will try publishing it again.");
-        });
-    }
-    function revoke(codeOrId) {
-        root.run("revoke", ["ryoku-hub", "badge", "revoke", "--issuer", "owner", String(codeOrId).trim()], function(result) {
-            root.message = result.published ? I18n.tr("Badge revoked") : I18n.tr("The revocation was not published. Try again when you are online.");
         });
     }
     function previewFolder(dir) {
@@ -230,20 +183,13 @@ Singleton {
             }
         });
     }
-    function previewPending(sha) {
-        root.run("fetch", ["ryoku-hub", "design", "fetch", String(sha).trim(), "--pending", "--issuer", "owner"], function(result) {
-            root.candidate = { dir: result.dir, name: result.design.name, spec: result.design, approved: false };
-            root.preview = root.candidate;
-            root.message = I18n.tr("Preview only. This design has not been approved.");
-        });
-    }
     function clearPreview() { root.preview = null; }
     // keeps a checked design folder on this machine's card after the studio closes
     function wear(dir) {
         root.run("wear", ["ryoku-hub", "design", "wear", dir], function(result) {
             root.status = result;
             root.preview = null;
-            root.message = I18n.tr("Applied to your card on this machine. Online sharing is unchanged.");
+            root.message = I18n.tr("Applied to your card on this machine.");
         });
     }
     function unwear() {
@@ -252,78 +198,12 @@ Singleton {
             root.message = I18n.tr("Your card is back to its classic look.");
         });
     }
-    // takes the login's approved team design off this card, here and in friends' binders
-    function retireDesign() {
-        root.run("retire", ["ryoku-hub", "design", "retire"], function() {
-            root.message = I18n.tr("Your approved design is off your card, here and in your friends' binders. Put it back with ryoku-hub design restore.");
-        });
-    }
     function saveDesign(dir, out) {
         root.run("pack", ["ryoku-hub", "design", "pack", dir, out], function() {
-            root.message = I18n.tr("Saved to %1. To have friends see it, submit it from Card Studio.").replace("%1", out);
+            root.message = I18n.tr("Saved to %1.").replace("%1", out);
         });
     }
-    function scheduleSync() {
-        if (root.online && !Quickshell.env("RYOKU_STUDIO_JOB"))
-            settle.restart();
-    }
-    function sync() {
-        if (!root.online)
-            return;
-        if (!root.factsReady) {
-            // the full read-out runs only for pages that show it; onFactsReadyChanged comes back
-            if (!SysInfo.loaded && !SysInfo.loading)
-                SysInfo.load();
-            return;
-        }
-        if (root.syncing) {
-            root.syncAgain = true;
-            return;
-        }
-        root.syncing = true;
-        root.syncAgain = false;
-        var hero = ProfileStore.get("hero", ({})) || {};
-        if (hero.kind === "custom")
-            root.captureRequested();
-        else
-            root.publish("");
-    }
-    function publish(picture) {
-        var argv = ["ryoku-hub", "badge", "sync"].concat(CardCode.argv.slice(3));
-        if (picture !== "")
-            argv = argv.concat(["--picture", picture]);
-        Changes.run(argv, function(ok, out, err) {
-            if (!ok)
-                root.fail("sync", err);
-            else {
-                try { root.status = Object.assign({}, root.status, JSON.parse(out)); root.recovered("sync"); }
-                catch (e) { root.error = I18n.tr("The card's publishing status could not be read."); root.errorFrom = "sync"; }
-            }
-            if (picture !== "")
-                Changes.run(["rm", "-f", "--", picture], function() { root.finishSync(); });
-            else
-                root.finishSync();
-        }, { timeout: 30000 });
-    }
-    function finishSync() {
-        root.syncing = false;
-        if (root.syncAgain)
-            settle.restart();
-    }
-    // a custom picture needs a fresh still of the card; Settings renders it (a singleton can't hold
-    // the card without importing the components that import it) and answers with publish() or this
-    function captureFailed(reason) {
-        root.error = reason;
-        root.errorFrom = "sync";
-        root.finishSync();
-    }
-    signal captureRequested()
-    Timer { id: settle; interval: 3000; onTriggered: root.sync() }
     Timer { interval: 600000; repeat: true; running: root.settingsOpen; onTriggered: root.refresh(true) }
     onSettingsOpenChanged: { if (root.settingsOpen) root.refresh(true); }
-    onBadgeChanged: root.scheduleSync()
-    onOnlineChanged: root.scheduleSync()
-    onFactsReadyChanged: { if (root.factsReady) root.scheduleSync(); }
-    Connections { target: ProfileStore; function onDataChanged() { root.scheduleSync(); } }
     Component.onCompleted: root.refresh()
 }

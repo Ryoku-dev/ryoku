@@ -6,7 +6,6 @@ import Ryoku.Ui.Singletons
 import "../../Singletons"
 
 // Both the current card and the open design use the same local share actions.
-// Upload consent belongs to a single button press, never to a saved preference.
 Column {
     id: root
     required property CardShare exporter
@@ -17,39 +16,24 @@ Column {
     onVisibleChanged: if (!visible) advanced = false
     spacing: LithicTokens.space.s3
 
-    function send(job, still, sticker, linked) {
-        if (!linked) {
-            root.exporter.take(job, still, sticker);
-            return;
-        }
-        root.exporter.hub.confirm({
-            title: I18n.tr("Host this card on Ryoku?"),
-            text: I18n.tr("Ryoku will host this card, including your profile and machine specs, for 30 days. Anyone with the image can play it in Binder. Uploads require a team badge or an Ember subscription."),
-            actionText: job === "copy" ? I18n.tr("Upload and copy") : I18n.tr("Upload and save"),
-            destructive: false
-        }, () => root.exporter.take(job, still, false, true));
-    }
-
     component Way: SettingRow {
         id: way
         property bool still: false
         property bool sticker: false
-        property bool linked: false
         readonly property bool mine: root.exporter.still === way.still && root.exporter.stickerOnly === way.sticker
-            && root.exporter.linked === way.linked
         width: way.parent ? way.parent.width : 0
         Grid {
             columns: way.width < 400 ? 1 : 2
             spacing: LithicTokens.space.s2
             Plaque {
                 small: true
-                kind: way.linked || way.sticker ? "line" : "gold"
+                kind: way.sticker ? "line" : "gold"
                 glyph: "content_copy"
                 text: I18n.tr("Copy")
                 accessibleName: I18n.tr("Copy: %1").replace("%1", way.title)
                 busy: way.mine && root.exporter.job === "copy"
                 enabled: !root.exporter.job
-                onClicked: root.send("copy", way.still, way.sticker, way.linked)
+                onClicked: root.exporter.take("copy", way.still, way.sticker)
             }
             Plaque {
                 small: true
@@ -59,7 +43,7 @@ Column {
                 accessibleName: I18n.tr("Save: %1").replace("%1", way.title)
                 busy: way.mine && root.exporter.job === "save"
                 enabled: !root.exporter.job
-                onClicked: root.send("save", way.still, way.sticker, way.linked)
+                onClicked: root.exporter.take("save", way.still, way.sticker)
             }
         }
     }
@@ -103,7 +87,7 @@ Column {
         elide: Text.ElideNone
     }
     Plaque {
-        visible: !!root.exporter.error && !root.exporter.linked
+        visible: !!root.exporter.error
         kind: "quiet"
         small: true
         glyph: "refresh"
@@ -125,17 +109,6 @@ Column {
             width: parent.width
             Way {
                 first: true
-                linked: true
-                still: true
-                title: I18n.tr("Hosted PNG")
-                detail: I18n.tr("Let Binder retrieve custom artwork from a pasted sticker for 30 days.")
-            }
-            Way {
-                linked: true
-                title: I18n.tr("Hosted GIF")
-                detail: I18n.tr("The same hosted playback with a loop in chat.")
-            }
-            Way {
                 sticker: true
                 still: true
                 title: I18n.tr("Legacy sticker")

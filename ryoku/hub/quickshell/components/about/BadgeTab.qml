@@ -15,7 +15,6 @@ Column {
     property string folder: ""
     property string copyError: ""
     readonly property bool idle: Badge.job === ""
-    readonly property var roles: ["tester", "contributor", "nixos", "core", "founder"]
     readonly property var emblemSpec: Badge.ownDesign && Badge.ownDesign.spec ? Badge.ownDesign.spec.badge : null
     spacing: LithicTokens.space.s4
 
@@ -93,11 +92,6 @@ Column {
         visible: text !== ""
         ink: Badge.error || root.copyError ? Lithic.jasper : Lithic.fg2
     }
-    CardOnlineSwitch {
-        width: parent.width
-        hub: root.hub
-        showsError: false
-    }
     Label { text: I18n.tr("Your request code"); typeRole: "section" }
     Note { text: I18n.tr("Testers and contributors: run /badge in your private Discord channel and paste the code it gives you. Team members: send this code to nero, and your badge arrives by itself. A code works only on this machine.") }
     TextField { width: parent.width; text: Badge.request; readOnly: true; Accessible.name: I18n.tr("Your request code") }
@@ -110,9 +104,8 @@ Column {
         spacing: LithicTokens.space.s3
         Label { text: I18n.tr("Your card design"); typeRole: "section" }
         Note {
-            text: Badge.design ? I18n.tr("Approved design: %1. Friends see it on your card.").replace("%1", Badge.design.name)
-                : Badge.worn ? I18n.tr("Wearing %1 on this machine. This local design is not published to friends.").replace("%1", Badge.worn.name)
-                : I18n.tr("Wear your own design locally, without a badge or account. Online publication is a separate approval and entitlement.")
+            text: Badge.worn ? I18n.tr("Wearing %1 on this machine.").replace("%1", Badge.worn.name)
+                : I18n.tr("Wear your own design on this machine, without a badge or account.")
         }
         Note {
             visible: Badge.wornError !== ""
@@ -150,23 +143,13 @@ Column {
             Plaque {
                 kind: "line"
                 text: I18n.tr("Wear on this machine")
-                visible: !Badge.design
                 enabled: root.idle && !!Badge.checked && Badge.checked.ok && root.folder !== ""
                 busy: Badge.job === "wear"
                 onClicked: Badge.wear(root.folder)
             }
             Plaque { kind: "quiet"; text: I18n.tr("Stop wearing"); visible: !!Badge.worn; enabled: root.idle; busy: Badge.job === "unwear"; onClicked: Badge.unwear() }
-            Plaque {
-                kind: "quiet"
-                text: I18n.tr("Take it off my card")
-                visible: !!Badge.design
-                enabled: root.idle
-                busy: Badge.job === "retire"
-                onClicked: Badge.retireDesign()
-            }
         }
-        Note { visible: !!Badge.design; text: I18n.tr("Taking an approved design off your card hides it from your friends' binders too. Ryoku's next approval of a design wears again; put this one back with ryoku-hub design restore.") }
-        Note { visible: !Badge.design; text: I18n.tr("A worn design stays on this machine's card. It is never sent to friends or Ryoku's servers.") }
+        Note { text: I18n.tr("A worn design stays on this machine's card. It is never sent to anyone unless you share the card yourself.") }
         TextField {
             id: output
             width: parent.width
@@ -179,30 +162,6 @@ Column {
             Plaque { small: true; kind: "quiet"; text: I18n.tr("Choose save folder"); onClicked: savePick.open() }
             Plaque { kind: "gold"; text: I18n.tr("Save design pack"); enabled: root.idle && !!Badge.checked && Badge.checked.ok && root.folder !== "" && output.text.charAt(0) === "/"; busy: Badge.job === "pack"; onClicked: Badge.saveDesign(root.folder, output.text) }
         }
-        Note { text: I18n.tr("Saving a pack does not approve or publish it. Friends receive custom motion only through the online review and entitlement checks.") }
-    }
-    Column {
-        width: parent.width
-        visible: Badge.owner
-        spacing: LithicTokens.space.s3
-        Label { text: I18n.tr("Owner tools"); typeRole: "section" }
-        TextField { id: memberRequest; width: parent.width; placeholderText: I18n.tr("Member's request code"); Accessible.name: placeholderText }
-        TextField { id: login; width: parent.width; placeholderText: I18n.tr("GitHub login"); Accessible.name: placeholderText }
-        Segmented { id: role; width: parent.width; model: [I18n.tr("Tester"), I18n.tr("Contributor"), I18n.tr("NixOS"), I18n.tr("Core"), I18n.tr("Founder")]; accessibleName: I18n.tr("Badge role") }
-        TextField { id: program; width: parent.width; placeholderText: I18n.tr("Program tested, optional (for example Ryoku v2 Hyperion)"); Accessible.name: placeholderText }
-        Plaque { kind: "gold"; text: I18n.tr("Make a code"); enabled: root.idle && memberRequest.text.trim() !== "" && login.text.trim() !== ""; busy: Badge.job === "issue"; onClicked: Badge.issue({ request: memberRequest.text, login: login.text, role: root.roles[role.currentIndex], program: program.text }) }
-        TextField { width: parent.width; visible: Badge.issuedCode !== ""; text: Badge.issuedCode; readOnly: true; Accessible.name: I18n.tr("Issued badge code") }
-        Plaque { small: true; visible: Badge.issuedCode !== ""; kind: "line"; text: I18n.tr("Copy code"); onClicked: root.copy(Badge.issuedCode) }
-        Label { text: I18n.tr("Preview a submitted design"); typeRole: "label" }
-        TextField { id: pending; width: parent.width; placeholderText: I18n.tr("Paste the SHA from Mika's review"); Accessible.name: placeholderText }
-        Flow {
-            width: parent.width
-            spacing: LithicTokens.space.s2
-            Plaque { kind: "line"; text: I18n.tr("Preview submitted design"); enabled: root.idle && pending.text.trim() !== ""; busy: Badge.job === "fetch"; onClicked: Badge.previewPending(pending.text) }
-            Plaque { kind: "quiet"; text: I18n.tr("Clear preview"); enabled: Badge.previewing; onClicked: Badge.clearPreview() }
-        }
-        TextField { id: revoked; width: parent.width; placeholderText: I18n.tr("Badge code or badge id to revoke"); Accessible.name: placeholderText }
-        Plaque { kind: "line"; text: I18n.tr("Revoke"); enabled: root.idle && revoked.text.trim() !== ""; busy: Badge.job === "revoke"; onClicked: Badge.revoke(revoked.text) }
     }
     component Note: Label {
         textFormat: Text.PlainText

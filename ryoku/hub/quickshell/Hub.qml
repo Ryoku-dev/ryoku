@@ -10,7 +10,6 @@ import "Singletons"
 import "components"
 import "components/nav"
 import "components/sheet"
-import "components/about"
 import "registry/registry.js" as Registry
 import "registry/provider-map.js" as ProviderMap
 import "schema/index.js" as Schemas
@@ -22,14 +21,6 @@ import "KeepsakeSequence.js" as Keepsake
 FocusScope {
     id: hub
     Binding { target: Badge; property: "settingsOpen"; value: hub.visible }
-    // an online card's custom picture is published from a fresh still of the card, rendered here
-    CardShare {
-        id: badgeCapture
-        hub: hub
-        onCaptured: path => Badge.publish(path)
-        onCaptureFailed: reason => Badge.captureFailed(reason)
-    }
-    Connections { target: Badge; function onCaptureRequested() { badgeCapture.take("sync"); } }
 
     property string categoryId: "appearance"
     property string pageId: ""

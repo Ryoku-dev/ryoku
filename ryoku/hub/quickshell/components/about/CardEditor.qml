@@ -37,7 +37,7 @@ Dialog {
     property bool hostActive: true
     // what the editor's live parts run on: a dialog while it is open, a hosted body always
     readonly property bool showing: root.hosted ? root.hostActive : root.opened
-    readonly property var tabs: ["picture", "adjust", "words", "layout", "share", "badge", "submit"]
+    readonly property var tabs: ["picture", "adjust", "words", "layout", "share", "badge"]
     // what the preview shows; Share always shows the card it copies
     property string view: "card"
     readonly property string shownView: root.tab === "share" || root.tab === "badge" ? "card" : root.view
@@ -243,14 +243,6 @@ Dialog {
             root.readWallpaper();
     }
 
-    // Card Studio's Publish hands its baked pack to Submit, chosen as if picked there
-    function submitDesign(path) {
-        submitTab.submissionKind = "design";
-        submitTab.submissionPath = path;
-        CardAccount.draft = null;
-        root.tab = "submit";
-    }
-
     // the body takes its size from its first child, so the choosers live beside it
     ImageChooser {
         id: imagePick
@@ -448,7 +440,7 @@ Dialog {
                 id: tabChoice
                 visible: !root.hosted
                 width: parent.width
-                model: [I18n.tr("Picture"), I18n.tr("Adjust"), I18n.tr("Words"), I18n.tr("Layout"), I18n.tr("Share"), I18n.tr("Badge"), I18n.tr("Submit")]
+                model: [I18n.tr("Picture"), I18n.tr("Adjust"), I18n.tr("Words"), I18n.tr("Layout"), I18n.tr("Share"), I18n.tr("Badge")]
                 Binding on currentIndex {
                     value: root.tabs.indexOf(root.tab)
                 }
@@ -514,13 +506,6 @@ Dialog {
                         hub: root.hub
                         live: root.showing && root.tab === "badge"
                     }
-                    CardSubmitTab {
-                        id: submitTab
-                        visible: root.tab === "submit"
-                        width: parent.width
-                        hub: root.hub
-                        live: root.showing && root.tab === "submit"
-                    }
 
                     // Picture: the figure
                     Column {
@@ -555,8 +540,7 @@ Dialog {
                                 }
                             }
                         }
-                        // Local animation is independent of online publication entitlement.
-                        Label {
+                                        Label {
                             width: parent.width
                             text: root.movingAllowed
                                 ? I18n.tr("Your picture may move: a GIF, an animated WebP or a video up to %1 seconds and 10 MB. It plays while you point at the card.").replace("%1", 60)
@@ -1011,14 +995,6 @@ Dialog {
                                         onHoveredChanged: root.previewTier = hovered ? rung.index : (root.previewTier === rung.index ? -1 : root.previewTier)
                                     }
                                 }
-                            }
-                        }
-
-                        Slab {
-                            width: parent.width
-                            CardOnlineSwitch {
-                                width: parent.width
-                                hub: root.hub
                             }
                         }
 

@@ -333,7 +333,7 @@ Dialog {
                     }
                 }
                 Note {
-                    text: I18n.tr("Only your 5–60 second clip travels in signed Free canvas PNGs and GIFs. Friends can listen in Binder. Classic, hosted and legacy shares stay silent.")
+                    text: I18n.tr("Only your 5–60 second clip travels in signed Free canvas PNGs and GIFs. Friends can listen in Binder. Classic and legacy shares stay silent.")
                 }
                 Plaque {
                     visible: !root.free

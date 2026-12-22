@@ -1,8 +1,8 @@
 .pragma library
 
-// the design guide's text, as it stands against today's checks and review ceilings.
-// tr is I18n.tr; numbers mirror ryoku/hub/backend (design.go, designpack.go, mediaisolation.go,
-// submissionprecheck.go) and the studio baker, so fix them here when those move
+// the design guide's text, as it stands against today's checks and ceilings.
+// tr is I18n.tr; numbers mirror ryoku/hub/backend (design.go, designpack.go, mediaisolation.go)
+// and the studio baker, so fix them here when those move
 
 function sections(tr) {
     return [
@@ -28,7 +28,7 @@ function sections(tr) {
             blocks: [
                 { kind: "p", text: tr("Clear the selection. In Layout and sticker, choose Free canvas. Keep the system code on Back and choose Show back to move it, or choose Front to place it over the artwork. Drag it or use the position sliders. Share PNG and Share GIF put the Ryoku mark inside the code.") },
                 { kind: "p", text: tr("In Words and badge, choose Seal, Halo or Crest. Set the size and drag the pin on the front. The pin stays clear of the system code. Draw its centre on the Emblem plane.") },
-                { kind: "note", text: tr("A pin preview is for arranging the design. A friend’s binder shows a genuine team pin on a shared print only when the matching device signed that print and Ryoku verifies the team badge. This check is separate from design review.") }
+                { kind: "note", text: tr("A pin preview is for arranging the design. A friend’s binder shows a genuine team pin on a shared print only when the matching device signed that print and Ryoku verifies the team badge.") }
             ]
         },
         {
@@ -38,27 +38,18 @@ function sections(tr) {
                 { kind: "note", text: tr("Shared images include your card ID, profile and system specs. The sticker appears on the shared image so friends can scan it. Binder restores your chosen sticker position and visibility during playback.") },
                 { kind: "p", text: tr("Send the original PNG or GIF as a file attachment. Friends can paste the file into Binder or download it and choose Open a card. Screenshots, single frames and compressed previews lose the file signature.") },
                 { kind: "p", text: tr("If someone forwards the original file, Binder still shows the name you signed and your device ID. The signature identifies the device. A team pin has its own verification.") },
-                { kind: "p", text: tr("To let a sticker retrieve custom artwork, choose Advanced and use Hosted PNG or Hosted GIF. An active team badge or Ember subscription is required to upload. Anyone with the sticker can retrieve that edition, including your profile and specs, for 30 days. Reuse the saved image to keep one of your 12 slots.") },
                 { kind: "p", text: tr("Binder also reads classic ruler cards and older .ryokucard files. To let a friend edit your original layers and source pictures, choose Advanced and Save project.") }
             ]
         },
         {
-            title: tr("Review and automatic updates"),
-            blocks: [
-                { kind: "p", text: tr("Refresh checks the online card. For each new playable scene, send the new PNG or GIF. For automatic updates, submit a Classic design pack for review with Card updates or an Ember plan that includes it. A team badge alone does not give access to submission.") },
-                { kind: "p", text: tr("A reviewed pack contains design.json and flat images. Ryoku draws the name, hardware figures and code over its artwork. QML layers are rendered as pictures. The custom QML face, scripts and shaders stay on your computer.") }
-            ]
-        },
-        {
-            title: tr("Review limits"),
+            title: tr("Pack limits"),
             blocks: [
                 {
                     kind: "table",
                     cols: [0.26, 0.20, 0.54],
                     head: [tr("Ceiling"), tr("Limit"), tr("Where it bites")],
                     rows: [
-                        [tr("Uploaded zip"), "8 MiB", tr("What you save or send for review.")],
-                        [tr("Canonical copy"), "8 MiB", tr("Review re-encodes your pack losslessly: stills become PNG, moving frames become lossless WebP. This is the wall that refuses big packs, not the upload. The Settings precheck weighs it first (a still WebP is charged at 1.6 times its size) and stops you early. Trust the precheck, not your zip.")],
+                        [tr("Pack zip"), "8 MiB", tr("What you save or send.")],
                         [tr("Files"), "24", tr("design.json plus every image.")],
                         [tr("Image canvas"), "2048 x 2048", tr("Each frame of an image counts its full canvas.")],
                         [tr("Decoded pixels"), "64,000,000", tr("Across the whole pack. Every frame of every animation counts, so motion is what fills this. Studio's Motion meter is live against it.")],
@@ -118,7 +109,7 @@ function sections(tr) {
         {
             title: tr("Moving layers: the expensive kind of motion"),
             blocks: [
-                { kind: "p", text: tr("Each layer can combine up to three motions over a loop of one to six seconds. A moving plane bakes as animated WebP at twelve frames per second for review. Make the first frame work as a still, too.") },
+                { kind: "p", text: tr("Each layer can combine up to three motions over a loop of one to six seconds. A moving plane bakes as animated WebP at twelve frames per second. Make the first frame work as a still, too.") },
                 { kind: "li", text: tr("Layer motion, moving pictures and QML can all make a plane animate. Every frame counts toward the 64 million pixel budget. The stored pack must fit in 8 MiB after lossless encoding.") },
                 { kind: "li", text: tr("Short loops win. One second is twelve frames; six seconds is seventy-two that read nearly the same. Keep flames, glyphs and sparkles at one to two seconds.") },
                 { kind: "li", text: tr("Animate small things, not the window. Flames in one corner, a glyph band, a bobbing cutout, all on their own 560 by 390 or smaller image that is mostly empty. A full-window moving scene is the classic refused pack.") },
@@ -132,16 +123,16 @@ function sections(tr) {
                         [tr("Art plane, still, 1120 x 780"), "0.87M", tr("About 0.5 to 1 MB of painterly detail")],
                         [tr("Art plane, moving, 10 frames at 560 x 390"), "2.2M", tr("0.5 to 2 MB; the empty area is nearly free once transparency is clean")],
                         [tr("Background, still, 1260 x 1760"), "2.2M", tr("Flat under the plates: tens of KB. Photographic noise across the whole card: megabytes")],
-                        [tr("Background, moving, 24 frames at 630 x 880"), "13.2M", tr("Do not. The lossless re-encode is the wall")]
+                        [tr("Background, moving, 24 frames at 630 x 880"), "13.2M", tr("Do not. It fills most of the pixel budget")]
                     ]
                 },
-                { kind: "note", text: tr("The Motion budget meter is pixels, not bytes. For bytes: flatten what the plates cover, keep loops to one or two seconds, clean the transparency, then let the precheck weigh the canonical copy before you submit.") }
+                { kind: "note", text: tr("The Motion budget meter is pixels, not bytes. For bytes: flatten what the plates cover, keep loops to one or two seconds, clean the transparency, then let the check weigh the pack before you wear it.") }
             ]
         },
         {
             title: tr("A worked pack that fits"),
             blocks: [
-                { kind: "p", text: tr("The Menacing pack, a manga-style card that passed review with room to spare, sized by the studio bake:") },
+                { kind: "p", text: tr("The Menacing pack, a manga-style card that fits with room to spare, sized by the studio bake:") },
                 {
                     kind: "table",
                     cols: [0.20, 0.16, 0.30, 0.34],
@@ -155,30 +146,28 @@ function sections(tr) {
                         ["frame", tr("still"), "2.2M px", tr("Speed lines on transparency; the empty card compresses to almost nothing")],
                         ["glow + emblem", tr("still"), "0.5M px", tr("Paths for the circuit light; the badge seal")],
                         ["effects", tr("free"), "0 px", tr("foil, circuit, embers, glitch, tuned to the accent")],
-                        [tr("Total"), "", tr("About 11M of 64M"), tr("About 5 MB canonical of 8 MiB")]
+                        [tr("Total"), "", tr("About 11M of 64M"), tr("About 5 MB of 8 MiB")]
                     ]
                 },
                 { kind: "p", text: tr("Depths spread 0.2 through 0.95, so the whole window separates under the pointer. The two moving planes are small, short and mostly empty. That is the whole trick: a still skeleton of detail, animated in two or three cheap places, effects doing the rest.") }
             ]
         },
         {
-            title: tr("Check, wear, submit"),
+            title: tr("Check and wear"),
             blocks: [
-                { kind: "li", text: tr("Studio bakes stills at twice the card's scale and moving planes at its own, and the Motion meter reads the pixel budget while you edit. The bake and the stored precheck have the last word.") },
+                { kind: "li", text: tr("Studio bakes stills at twice the card's scale and moving planes at its own, and the Motion meter reads the pixel budget while you edit. The bake and the stored check have the last word.") },
                 { kind: "li", text: tr("Outside Studio the same gates are: ryoku-hub design check <folder>, fix every listed error, design pack <folder> out.zip, then design wear <folder> to try it on your own card.") },
-                { kind: "li", text: tr("Choose Use on my card to wear the design locally while review is pending.") },
-                { kind: "li", text: tr("Submit from Card Studio with your Ryoku account. Review the pack, confirm your rights and send it for review. A person approves it or explains what to change.") }
+                { kind: "li", text: tr("Choose Use on my card to wear the design on this computer.") }
             ]
         },
         {
-            title: tr("When review says no"),
+            title: tr("When the check says no"),
             blocks: [
                 {
                     kind: "table",
                     cols: [0.42, 0.58],
                     head: [tr("Sign"), tr("What to cut")],
                     rows: [
-                        [tr("inspection rejected: ContainerFailure"), tr("The canonical copy went over 8 MiB. Cut frames first, then shrink the moving planes, flatten the background under the plates, and zero the colour under transparency.")],
                         [tr("invalid pack entry"), tr("A file that is not an image. Take the code out. A custom card face is a style: ask the owner to integrate it.")],
                         ["frame budget", tr("More than 96 frames in one image. Shorten the loop.")],
                         ["image/frame budget", tr("An image over 2048 pixels wide or high, or over 96 frames.")],

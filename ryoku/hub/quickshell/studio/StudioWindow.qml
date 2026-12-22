@@ -21,11 +21,11 @@ FocusScope {
         { label: I18n.tr("Your card"), glyph: "badge", sections: ["current", "picture", "adjust", "words", "layout"] },
         { label: I18n.tr("Badge"), glyph: "military_tech", sections: ["badge"] },
         { label: I18n.tr("Import"), glyph: "file_open", sections: ["import"] },
-        { label: I18n.tr("Share"), glyph: "share", sections: ["share", "submit"] }
+        { label: I18n.tr("Share"), glyph: "share", sections: ["share"] }
     ]
     readonly property var sectionNames: ({
         current: I18n.tr("Current"), picture: I18n.tr("Classic picture"), adjust: I18n.tr("Adjust"), words: I18n.tr("Words"), layout: I18n.tr("Layout"),
-        share: I18n.tr("Share"), submit: I18n.tr("Submit")
+        share: I18n.tr("Share")
     })
     readonly property var sections: [].concat(...root.places.map(p => p.sections))
     readonly property var place: root.placeOf(root.section)
@@ -37,7 +37,6 @@ FocusScope {
     property bool editorWanted: false
     property bool projectsStarted: false
     property bool creating: false
-    property string pendingPack: ""
     property var previousSelection: []
     property bool wasPlaying: false
     signal saveFailed()
@@ -73,10 +72,10 @@ FocusScope {
         return root.sections.indexOf(name) >= 0;
     }
     function cardSection(name) {
-        return ["picture", "adjust", "words", "layout", "badge", "share", "submit"].includes(name);
+        return ["picture", "adjust", "words", "layout", "badge", "share"].includes(name);
     }
     function undo() {
-        if (publish.baking || projects.switching || root.previewing)
+        if (projects.switching || root.previewing)
             return;
         if (root.cardSection(root.section))
             Changes.undo("");
@@ -113,17 +112,6 @@ FocusScope {
             stage.playing = root.wasPlaying;
             if (root.section === "design")
                 stage.forceActiveFocus();
-        }
-    }
-    function publishToFriends(pack) {
-        root.pendingPack = pack;
-        root.section = "submit";
-        root.deliverPack();
-    }
-    function deliverPack() {
-        if (root.pendingPack && editorLoader.item && root.section === "submit") {
-            editorLoader.item.editor.submitDesign(root.pendingPack);
-            root.pendingPack = "";
         }
     }
     function enterSection() {
@@ -168,11 +156,11 @@ FocusScope {
     }
     Shortcut {
         sequences: [StandardKey.Redo]
-        enabled: root.editsProject && !root.previewing && !publish.baking && !projects.switching && !music.visible && !movie.visible
+        enabled: root.editsProject && !root.previewing && !projects.switching && !music.visible && !movie.visible
         onActivated: studioProject.redo()
     }
     readonly property bool editsProject: ["design", "resources", "assistant"].includes(root.section)
-    readonly property bool editing: root.section === "design" && !studioProject.video && !root.previewing && !publish.baking && !projects.switching && !projects.visible && !music.visible && !movie.visible
+    readonly property bool editing: root.section === "design" && !studioProject.video && !root.previewing && !projects.switching && !projects.visible && !music.visible && !movie.visible
     Shortcut {
         sequences: [StandardKey.Copy]
         enabled: root.editing
@@ -311,7 +299,7 @@ FocusScope {
             anchors.fill: parent
             anchors.margins: LithicTokens.space.s4
             visible: root.section === "design"
-            enabled: !projects.switching && !publish.baking
+            enabled: !projects.switching
 
             Item {
                 id: topBar
@@ -625,7 +613,6 @@ FocusScope {
             anchors.topMargin: cardTabs.visible ? cardTabs.y + cardTabs.height + LithicTokens.space.s4 : LithicTokens.space.s5
             active: root.editorWanted
             visible: root.cardSection(root.section)
-            onLoaded: root.deliverPack()
             sourceComponent: Component {
                 Item {
                     property alias editor: hostedEditor
@@ -665,12 +652,6 @@ FocusScope {
         canvas: stage
         host: studioHost
     }
-    PublishPanel {
-        id: publish
-        project: studioProject
-        canvas: stage
-        onPublishRequested: pack => root.publishToFriends(pack)
-    }
     MusicDialog {
         id: music
         project: studioProject
@@ -706,7 +687,6 @@ FocusScope {
             music.returnToShare = true;
             music.open();
         }
-        onReviewRequested: publish.start()
         onProjectRequested: {
             root.section = "import";
             Qt.callLater(() => importPanel.saveProject());
@@ -753,7 +733,7 @@ FocusScope {
         projects.switchTo(id, () => root.beginEditing(play));
     }
     function make(key, name, play, path) {
-        if (projects.switching || projects.working || publish.baking)
+        if (projects.switching || projects.working)
             return;
         root.creating = true;
         projects.create(key ? ["--template", key] : [], () => {
@@ -776,7 +756,7 @@ FocusScope {
     // that project first, then add the picture as a single undoable layer.
     function editWornPicture(path) {
         const id = Badge.live?.id;
-        if (!id || projects.switching || publish.baking)
+        if (!id || projects.switching)
             return;
         root.projectsStarted = true;
         projects.switchTo(id, () => {

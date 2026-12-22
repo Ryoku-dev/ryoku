@@ -7,15 +7,13 @@ import "../../Singletons"
 import "../../components/about"
 import "../editor" as Editor
 
-// the open design on its way out: as a moving GIF or a still for any chat, no review asked, or
-// on to the review that puts it on friends' machines
+// the open design on its way out: as a moving GIF or a still for any chat
 Dialog {
     id: root
     property var project: null
     property var library: null
     property var host: null
     readonly property bool free: !!root.project?.video || !!root.project?.data?.card?.sticker?.enabled
-    signal reviewRequested()
     signal projectRequested()
     signal musicRequested()
     signal videoRequested()
@@ -123,23 +121,6 @@ Dialog {
                                 onClicked: {
                                     root.close();
                                     root.projectRequested();
-                                }
-                            }
-                        }
-                        SettingRow {
-                            stacked: width < 400
-                            width: parent.width
-                            title: I18n.tr("Submit for review")
-                            detail: root.free ? I18n.tr("Review uses the classic layout. Share a picture to keep the free canvas. Friends need a sticker-aware Ryoku version.") : I18n.tr("A person looks at it first. Once approved it shows on your card in friends' binders.")
-                            Plaque {
-                                small: true
-                                kind: "line"
-                                glyph: "publish"
-                                text: I18n.tr("Get it ready")
-                                enabled: share.job === ""
-                                onClicked: {
-                                    root.close();
-                                    root.reviewRequested();
                                 }
                             }
                         }

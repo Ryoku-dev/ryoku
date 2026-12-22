@@ -46,15 +46,7 @@ Item {
         ? Ryodecors.dir + hero.galleryName + (/\.gif$/.test(hero.src) ? ".gif" : ".png") : ""
     // a picture file is rewritten in place when it changes, and Qt would keep showing the one it
     // loaded first: the URL carries the picture's revision so a new one loads
-    readonly property string ownFile: !hero.override && hero.kind === "custom" ? CardMedia.file : hero.tradedMotionFile
-    readonly property string tradedMotionFile: {
-        if (!hero.override || !hero.recordPicture || !/^[0-9a-f]{16}$/.test(hero.tradedId) || hero.cardsStoreRoot.charAt(0) !== "/")
-            return "";
-        var sha = String(hero.override.motionSha || "");
-        var path = String(hero.override.motionFile || "");
-        var base = hero.cardsStoreRoot + "/" + hero.tradedId + "-approved-" + sha;
-        return /^[0-9a-f]{64}$/.test(sha) && (path === base + ".webp" || path === base + ".gif" || path === base + ".png") ? path : "";
-    }
+    readonly property string ownFile: !hero.override && hero.kind === "custom" ? CardMedia.file : ""
     readonly property bool video: /\.(mp4|webm|mkv)$/.test(hero.ownFile)
     readonly property string stillFile: !hero.override && hero.kind === "custom" ? CardMedia.poster : ""
     readonly property bool mayMove: /\.(gif|webp)$/.test(hero.ownFile) || (hero.video && !!Badge.ownBadge)
@@ -154,7 +146,7 @@ Item {
             when: motion.status === Loader.Ready
             target: motion.item
             property: "url"
-            value: hero.fileUrl(hero.ownFile) + "?v=" + (hero.override ? String(hero.override.motionSha || "") : CardMedia.digest)
+            value: hero.fileUrl(hero.ownFile) + "?v=" + CardMedia.digest
         }
         Binding {
             when: motion.status === Loader.Ready

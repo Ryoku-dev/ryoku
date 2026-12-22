@@ -4,11 +4,10 @@ import QtQuick
 import Lithic
 import Ryoku.Ui.Singletons
 import "../Singletons"
-import "../components/about"
 
 // what the card editor's tabs ask of Settings, given by the studio: the layer their dialogs and
 // notices stand on, confirmations, change notices with their Undo, a way to the Settings pages
-// they link to, and the fresh still an online card publishes. It lies over the whole window
+// they link to. It lies over the whole window
 Item {
     id: host
 
@@ -80,19 +79,8 @@ Item {
         }
     }
 
-    // the badge's status is read fresh while the studio shows, as it is while Settings does; an
-    // online card with a custom picture publishes a still of the card, rendered here
+    // the badge's status is read fresh while the studio shows, as it is while Settings does
     Binding { target: Badge; property: "settingsOpen"; value: host.visible }
-    CardShare {
-        id: badgeCapture
-        hub: host
-        onCaptured: path => Badge.publish(path)
-        onCaptureFailed: reason => Badge.captureFailed(reason)
-    }
-    Connections {
-        target: Badge
-        function onCaptureRequested() { badgeCapture.take("sync"); }
-    }
 
     Connections {
         target: Changes
