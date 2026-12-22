@@ -21,7 +21,7 @@ function functions(source, names, scope) {
 test("Binder lists before opening the file dialog and drops cancelled actions", () => {
     let listed, picked = 0, pasted = 0;
     const root = {
-        job: "", forceActiveFocus() {}, take() {}, add() { pasted++; },
+        job: "", entries: [], pendingSealed: "", forceActiveFocus() {}, take() {}, add() { pasted++; },
         run(job, args, done) { assert.equal(job, "list"); listed = done; }
     };
     functions(binder, ["open", "load", "close"], { root, arrive: { stop() {} }, chooser: { open() { picked++; } } });
