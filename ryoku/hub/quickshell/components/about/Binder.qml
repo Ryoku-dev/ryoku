@@ -1,5 +1,6 @@
 import QtQuick
 import Quickshell
+import Quickshell.Io
 import Lithic
 import Ryoku.Ui.Singletons
 import "../../Singletons"
@@ -158,6 +159,14 @@ Item {
                 root.error = I18n.tr("Your binder could not be read. Close it and open it again to retry.");
                 return;
             }
+            if (root.pendingSealed !== "") {
+                const fresh = root.entries.find(e => e.sealed === true && e.id === root.pendingSealed);
+                root.pendingSealed = "";
+                if (fresh) {
+                    root.show(fresh, false);
+                    root.message = root.addedNote;
+                }
+            }
             if (root.opened && action === "paste")
                 root.add("");
             else if (root.opened && action === "file")
@@ -167,8 +176,22 @@ Item {
     function add(file) {
         if (root.job !== "")
             return;
-        root.addPicture(file);
+        // A sealed card file is opened with its QR and the warning sheet, never as a picture.
+        if (/\.ryocard$/i.test(String(file || "")))
+            cardFile.begin(file);
+        else
+            root.addPicture(file);
     }
+    // the card file the sheet just added: reload the binder and open it
+    property string pendingSealed: ""
+    function cardFileAdded(reply) {
+        root.pendingSealed = String(reply.cardId || "");
+        root.addedNote = reply.rendered === false
+            ? I18n.tr("Added to your binder. The locked box could not draw its picture yet.")
+            : I18n.tr("Added to your binder");
+        root.load();
+    }
+    property string addedNote: ""
     function addPicture(file) {
         root.run("add", ["ryoku-hub", "cards", "add", file || "--clipboard"], function (out) {
             try {
@@ -225,8 +248,9 @@ Item {
             actionText: I18n.tr("Remove card"),
             destructive: true
         }, function () {
-            root.run("remove", ["ryoku-hub", "cards", "remove", card.id], function () {
-                root.entries = root.entries.filter(e => e.id !== card.id);
+            const argv = ["ryoku-hub", "cards", "remove", card.id].concat(card.sealed ? ["--sealed"] : []);
+            root.run("remove", argv, function () {
+                root.entries = root.entries.filter(e => !(e.id === card.id && (e.sealed === true) === (card.sealed === true)));
                 root.inspecting = false;
                 root.message = I18n.tr("Card removed from your binder");
             });
@@ -277,7 +301,7 @@ Item {
     }
     ImageChooser {
         id: chooser
-        extraFilters: ["*.ryokucard"]
+        extraFilters: ["*.ryokucard", "*.ryocard"]
         inspectImages: true
         // Telegram and WhatsApp save a shared moving card as a short video
         videos: true
@@ -346,8 +370,32 @@ Item {
             anchors.bottom: parent.bottom
             anchors.margins: LithicTokens.space.s5
             active: root.opened
-            sourceComponent: root.inspecting ? detail : collection
+            sourceComponent: root.inspecting ? (root.selected && root.selected.sealed === true ? sealedDetail : detail) : collection
         }
+    }
+    CardFileOpen {
+        id: cardFile
+        z: 20
+        overlayParent: root.parent
+        onAdded: reply => root.cardFileAdded(reply)
+    }
+    // Play runs the card in its locked box, in a window of its own, until that window closes.
+    Process {
+        id: player
+        stderr: StdioCollector { id: playErr }
+        onExited: code => {
+            if (code !== 0)
+                root.error = /locked box|bwrap|weston|not in your binder|checks/i.test(String(playErr.text))
+                    ? String(playErr.text).replace(/^ryoku-hub: /, "").trim().slice(0, 240)
+                    : I18n.tr("The card could not be played. Try again.");
+        }
+    }
+    function play(card) {
+        if (player.running)
+            return;
+        root.error = "";
+        player.command = ["ryoku-hub", "cardfile", "play", card.id];
+        player.running = true;
     }
     // Keep the signing device legible even when a long display name is cut short.
     component CreatorCredit: Row {
@@ -442,17 +490,39 @@ Item {
                     readonly property var rarity: Rarity.of(modelData.hw)
                     width: grid.cellWidth
                     height: grid.cellHeight
-                    BinderCard {
+                    Item {
                         id: thumbnail
+                        readonly property bool sealed: slot.modelData.sealed === true
+                        readonly property bool showPrint: !slot.modelData.signed || root.pinnedScene(slot.modelData)
+                        readonly property bool pointed: sealed ? (sealedThumb.item ? sealedThumb.item.pointed : false) : (plainThumb.item ? plainThumb.item.pointed : false)
                         anchors.horizontalCenter: parent.horizontalCenter
                         // a card under the pointer lifts out of its pocket
                         y: 14 - (thumbnail.pointed ? 8 : 0)
                         Behavior on y { NumberAnimation { duration: Tone.move; easing.type: Easing.OutCubic } }
                         width: grid.cardWidth
-                        entry: slot.modelData
-                        showPrint: !entry.signed || root.pinnedScene(entry)
-                        cardsStoreRoot: root.cardsStoreRoot
-                        onChosen: root.show(slot.modelData, false)
+                        height: width * 880 / 630
+                        Loader {
+                            id: plainThumb
+                            anchors.fill: parent
+                            active: !thumbnail.sealed
+                            sourceComponent: BinderCard {
+                                width: plainThumb.width
+                                entry: slot.modelData
+                                showPrint: thumbnail.showPrint
+                                cardsStoreRoot: root.cardsStoreRoot
+                                onChosen: root.show(slot.modelData, false)
+                            }
+                        }
+                        Loader {
+                            id: sealedThumb
+                            anchors.fill: parent
+                            active: thumbnail.sealed
+                            sourceComponent: SealedCard {
+                                width: sealedThumb.width
+                                entry: slot.modelData
+                                onChosen: root.show(slot.modelData, false)
+                            }
+                        }
                     }
                     Column {
                         anchors.top: thumbnail.bottom
@@ -476,11 +546,99 @@ Item {
                         }
                         Label {
                             width: parent.width
-                            text: (thumbnail.showPrint && slot.modelData.scene ? "▶  " : "") + slot.rarity.tier.mark + "  " + I18n.tr(slot.rarity.tier.name) + "  ·  " + I18n.tr("%1 pts").replace("%1", slot.rarity.points)
+                            text: thumbnail.sealed ? I18n.tr("Card file") : (thumbnail.showPrint && slot.modelData.scene ? "▶  " : "") + slot.rarity.tier.mark + "  " + I18n.tr(slot.rarity.tier.name) + "  ·  " + I18n.tr("%1 pts").replace("%1", slot.rarity.points)
                             typeRole: "caption"
                             horizontalAlignment: Text.AlignHCenter
                             ink: slot.rarity.level >= 2 ? Lithic.gold : Lithic.fg2
                         }
+                    }
+                }
+            }
+        }
+    }
+    Component {
+        id: sealedDetail
+        Item {
+            id: sealedRoot
+            readonly property real cardWidth: Math.min(430, width * 0.43, height * 630 / 880)
+            SealedCard {
+                anchors.left: parent.left
+                anchors.verticalCenter: parent.verticalCenter
+                width: sealedRoot.cardWidth
+                entry: root.selected
+                interactive: false
+                animate: true
+            }
+            Flickable {
+                anchors.left: parent.left
+                anchors.leftMargin: sealedRoot.cardWidth + LithicTokens.space.s6
+                anchors.right: parent.right
+                anchors.top: parent.top
+                anchors.bottom: parent.bottom
+                contentWidth: width
+                contentHeight: sealedFacts.height
+                boundsBehavior: Flickable.StopAtBounds
+                clip: true
+                Column {
+                    id: sealedFacts
+                    width: parent.width
+                    spacing: LithicTokens.space.s4
+                    Plaque { kind: "quiet"; small: true; glyph: "arrow_back"; text: I18n.tr("Back"); onClicked: { root.inspecting = false; root.message = ""; } }
+                    Label { width: parent.width; text: root.selected.name; textFormat: Text.PlainText; typeRole: "name"; elide: Text.ElideRight }
+                    Label {
+                        width: parent.width
+                        text: I18n.tr("Card file · added %1").replace("%1", Qt.formatDate(new Date(root.selected.added), "yyyy-MM-dd"))
+                        typeRole: "detail"
+                        inkRole: "fg2"
+                        wrapMode: Text.Wrap
+                        elide: Text.ElideNone
+                    }
+                    Column {
+                        width: parent.width
+                        spacing: 2
+                        Label { text: I18n.tr("Author key"); typeRole: "caption"; inkRole: "fg3" }
+                        Label {
+                            width: parent.width
+                            text: String(root.selected.authorKey || "").split(" ").slice(0, 4).join("  ") + "\n" + String(root.selected.authorKey || "").split(" ").slice(4).join("  ")
+                            textFormat: Text.PlainText
+                            typeRole: "mono"
+                            numeric: true
+                            elide: Text.ElideNone
+                        }
+                    }
+                    Label {
+                        width: parent.width
+                        visible: root.badgeVerified(root.selected)
+                        text: root.badgeVerified(root.selected) ? I18n.tr("Ryoku team member: %1").replace("%1", root.selected.badge.login) : ""
+                        textFormat: Text.PlainText
+                        typeRole: "label"
+                        ink: Lithic.gold
+                        wrapMode: Text.Wrap
+                        elide: Text.ElideNone
+                    }
+                    Label {
+                        width: parent.width
+                        visible: String(root.selected.renderError || "") !== ""
+                        text: I18n.tr("The locked box could not draw this card: %1").replace("%1", String(root.selected.renderError || ""))
+                        textFormat: Text.PlainText
+                        typeRole: "detail"
+                        ink: Lithic.jasper
+                        wrapMode: Text.Wrap
+                        elide: Text.ElideNone
+                    }
+                    Label {
+                        width: parent.width
+                        text: I18n.tr("Playing opens the card in its own window, inside a locked box. The red bar marks it as a card from someone else.")
+                        typeRole: "detail"
+                        inkRole: "fg2"
+                        wrapMode: Text.Wrap
+                        elide: Text.ElideNone
+                    }
+                    Flow {
+                        width: parent.width
+                        spacing: LithicTokens.space.s2
+                        Plaque { kind: "gold"; glyph: "play_arrow"; text: I18n.tr("Play"); enabled: !player.running; busy: player.running; onClicked: root.play(root.selected) }
+                        Plaque { kind: "quiet"; glyph: "delete"; text: I18n.tr("Remove"); enabled: root.job === ""; busy: root.job === "remove"; onClicked: root.remove() }
                     }
                 }
             }

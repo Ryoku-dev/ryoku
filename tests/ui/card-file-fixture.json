@@ -1,0 +1,455 @@
+{
+ "good": {
+  "ok": true,
+  "manifest": {
+   "v": 2,
+   "name": "Night Fox",
+   "cardId": "1fdd1c6f81af6ace",
+   "seq": 1797901475,
+   "created": "2026-12-22T01:04:35Z",
+   "qt": "6.12.1",
+   "entry": "Card.qml"
+  },
+  "checks": [
+   {
+    "id": "qr",
+    "title": "QR text",
+    "state": "pass",
+    "detail": "The QR text is well formed."
+   },
+   {
+    "id": "header",
+    "title": "File header",
+    "state": "pass",
+    "detail": "Ryoku card file, version 2."
+   },
+   {
+    "id": "hash",
+    "title": "File matches the QR",
+    "state": "pass",
+    "detail": "The file's fingerprint equals the one in the QR text."
+   },
+   {
+    "id": "commit",
+    "title": "Key matches the file",
+    "state": "pass",
+    "detail": "The key is bound to this file."
+   },
+   {
+    "id": "decrypt",
+    "title": "File opens",
+    "state": "pass",
+    "detail": "The file opened and was not changed."
+   },
+   {
+    "id": "signature",
+    "title": "Author signature",
+    "state": "pass",
+    "detail": "The card was signed by the author key in the QR text."
+   },
+   {
+    "id": "zip",
+    "title": "Archive",
+    "state": "pass",
+    "detail": "The archive reads cleanly."
+   },
+   {
+    "id": "limits",
+    "title": "Size limits",
+    "state": "pass",
+    "detail": "Within the size limits."
+   },
+   {
+    "id": "paths",
+    "title": "File paths",
+    "state": "pass",
+    "detail": "Every path stays inside the card."
+   },
+   {
+    "id": "duplicates",
+    "title": "Names",
+    "state": "pass",
+    "detail": "No two names collide."
+   },
+   {
+    "id": "native",
+    "title": "Native code",
+    "state": "pass",
+    "detail": "No native code or plugins."
+   },
+   {
+    "id": "types",
+    "title": "File types",
+    "state": "pass",
+    "detail": "Only picture, sound, video, font, shader, data and QML files."
+   },
+   {
+    "id": "manifest",
+    "title": "Manifest",
+    "state": "pass",
+    "detail": "The manifest reads strictly."
+   },
+   {
+    "id": "entry",
+    "title": "Entry file",
+    "state": "pass",
+    "detail": "The entry file is in the card."
+   },
+   {
+    "id": "card-id",
+    "title": "Card id",
+    "state": "pass",
+    "detail": "The card id belongs to the key that signed this card."
+   },
+   {
+    "id": "imports",
+    "title": "QML imports",
+    "state": "warn",
+    "detail": "Not in the drawing set: Quickshell.Io. These imports will not load in the locked box."
+   },
+   {
+    "id": "words",
+    "title": "Risky words found",
+    "state": "warn",
+    "detail": "These words were found in the card's code: XMLHttpRequest. They are common in code that reaches outside the card."
+   },
+   {
+    "id": "shader",
+    "title": "Shaders",
+    "state": "pass",
+    "detail": "The card holds no compiled shaders."
+   },
+   {
+    "id": "author-key",
+    "title": "Author key",
+    "state": "pass",
+    "detail": "1cb7 4b6c 275e e5ca 04d7 97f7 c1e5 9d3d"
+   },
+   {
+    "id": "files",
+    "title": "Contents",
+    "state": "pass",
+    "detail": "2 files, 354 bytes unpacked"
+   },
+   {
+    "id": "qt",
+    "title": "Qt version",
+    "state": "pass",
+    "detail": "Built with Qt 6.12.1. This machine has Qt 6.12.1."
+   },
+   {
+    "id": "author-first",
+    "title": "First card from this author",
+    "state": "pass",
+    "detail": "You have not added a card with this card id before."
+   }
+  ],
+  "sha256": "ca1b6c7c2e0bbb6d3eef901ee1f39a08a6901f4e477a6f41191e478eaae93575"
+ },
+ "fail": {
+  "ok": false,
+  "manifest": {
+   "v": 2,
+   "name": "Night Fox",
+   "cardId": "1fdd1c6f81af6ace",
+   "seq": 1797901475,
+   "created": "2026-12-22T01:04:35Z",
+   "qt": "6.12.1",
+   "entry": "Card.qml"
+  },
+  "checks": [
+   {
+    "id": "qr",
+    "title": "QR text",
+    "state": "pass",
+    "detail": "The QR text is well formed."
+   },
+   {
+    "id": "header",
+    "title": "File header",
+    "state": "pass",
+    "detail": "Ryoku card file, version 2."
+   },
+   {
+    "id": "hash",
+    "title": "File matches the QR",
+    "state": "pass",
+    "detail": "The file's fingerprint equals the one in the QR text."
+   },
+   {
+    "id": "commit",
+    "title": "Key matches the file",
+    "state": "pass",
+    "detail": "The key is bound to this file."
+   },
+   {
+    "id": "decrypt",
+    "title": "File opens",
+    "state": "pass",
+    "detail": "The file opened and was not changed."
+   },
+   {
+    "id": "signature",
+    "title": "Author signature",
+    "state": "fail",
+    "detail": "The card was not signed by the author key in the QR text."
+   },
+   {
+    "id": "signature",
+    "title": "Author signature",
+    "state": "pass",
+    "detail": "The card was signed by the author key in the QR text."
+   },
+   {
+    "id": "zip",
+    "title": "Archive",
+    "state": "pass",
+    "detail": "The archive reads cleanly."
+   },
+   {
+    "id": "limits",
+    "title": "Size limits",
+    "state": "pass",
+    "detail": "Within the size limits."
+   },
+   {
+    "id": "paths",
+    "title": "File paths",
+    "state": "pass",
+    "detail": "Every path stays inside the card."
+   },
+   {
+    "id": "duplicates",
+    "title": "Names",
+    "state": "pass",
+    "detail": "No two names collide."
+   },
+   {
+    "id": "native",
+    "title": "Native code",
+    "state": "pass",
+    "detail": "No native code or plugins."
+   },
+   {
+    "id": "types",
+    "title": "File types",
+    "state": "pass",
+    "detail": "Only picture, sound, video, font, shader, data and QML files."
+   },
+   {
+    "id": "manifest",
+    "title": "Manifest",
+    "state": "pass",
+    "detail": "The manifest reads strictly."
+   },
+   {
+    "id": "entry",
+    "title": "Entry file",
+    "state": "pass",
+    "detail": "The entry file is in the card."
+   },
+   {
+    "id": "card-id",
+    "title": "Card id",
+    "state": "pass",
+    "detail": "The card id belongs to the key that signed this card."
+   },
+   {
+    "id": "imports",
+    "title": "QML imports",
+    "state": "warn",
+    "detail": "Not in the drawing set: Quickshell.Io. These imports will not load in the locked box."
+   },
+   {
+    "id": "words",
+    "title": "Risky words found",
+    "state": "warn",
+    "detail": "These words were found in the card's code: XMLHttpRequest. They are common in code that reaches outside the card."
+   },
+   {
+    "id": "shader",
+    "title": "Shaders",
+    "state": "pass",
+    "detail": "The card holds no compiled shaders."
+   },
+   {
+    "id": "author-key",
+    "title": "Author key",
+    "state": "pass",
+    "detail": "1cb7 4b6c 275e e5ca 04d7 97f7 c1e5 9d3d"
+   },
+   {
+    "id": "files",
+    "title": "Contents",
+    "state": "pass",
+    "detail": "2 files, 354 bytes unpacked"
+   },
+   {
+    "id": "qt",
+    "title": "Qt version",
+    "state": "pass",
+    "detail": "Built with Qt 6.12.1. This machine has Qt 6.12.1."
+   }
+  ],
+  "sha256": "ca1b6c7c2e0bbb6d3eef901ee1f39a08a6901f4e477a6f41191e478eaae93575"
+ },
+ "older": {
+  "ok": true,
+  "manifest": {
+   "v": 2,
+   "name": "Night Fox",
+   "cardId": "1fdd1c6f81af6ace",
+   "seq": 1797901475,
+   "created": "2026-12-22T01:04:35Z",
+   "qt": "6.12.1",
+   "entry": "Card.qml"
+  },
+  "checks": [
+   {
+    "id": "qr",
+    "title": "QR text",
+    "state": "pass",
+    "detail": "The QR text is well formed."
+   },
+   {
+    "id": "header",
+    "title": "File header",
+    "state": "pass",
+    "detail": "Ryoku card file, version 2."
+   },
+   {
+    "id": "hash",
+    "title": "File matches the QR",
+    "state": "pass",
+    "detail": "The file's fingerprint equals the one in the QR text."
+   },
+   {
+    "id": "commit",
+    "title": "Key matches the file",
+    "state": "pass",
+    "detail": "The key is bound to this file."
+   },
+   {
+    "id": "decrypt",
+    "title": "File opens",
+    "state": "pass",
+    "detail": "The file opened and was not changed."
+   },
+   {
+    "id": "signature",
+    "title": "Author signature",
+    "state": "pass",
+    "detail": "The card was signed by the author key in the QR text."
+   },
+   {
+    "id": "zip",
+    "title": "Archive",
+    "state": "pass",
+    "detail": "The archive reads cleanly."
+   },
+   {
+    "id": "limits",
+    "title": "Size limits",
+    "state": "pass",
+    "detail": "Within the size limits."
+   },
+   {
+    "id": "paths",
+    "title": "File paths",
+    "state": "pass",
+    "detail": "Every path stays inside the card."
+   },
+   {
+    "id": "duplicates",
+    "title": "Names",
+    "state": "pass",
+    "detail": "No two names collide."
+   },
+   {
+    "id": "native",
+    "title": "Native code",
+    "state": "pass",
+    "detail": "No native code or plugins."
+   },
+   {
+    "id": "types",
+    "title": "File types",
+    "state": "pass",
+    "detail": "Only picture, sound, video, font, shader, data and QML files."
+   },
+   {
+    "id": "manifest",
+    "title": "Manifest",
+    "state": "pass",
+    "detail": "The manifest reads strictly."
+   },
+   {
+    "id": "entry",
+    "title": "Entry file",
+    "state": "pass",
+    "detail": "The entry file is in the card."
+   },
+   {
+    "id": "card-id",
+    "title": "Card id",
+    "state": "pass",
+    "detail": "The card id belongs to the key that signed this card."
+   },
+   {
+    "id": "imports",
+    "title": "QML imports",
+    "state": "warn",
+    "detail": "Not in the drawing set: Quickshell.Io. These imports will not load in the locked box."
+   },
+   {
+    "id": "words",
+    "title": "Risky words found",
+    "state": "warn",
+    "detail": "These words were found in the card's code: XMLHttpRequest. They are common in code that reaches outside the card."
+   },
+   {
+    "id": "shader",
+    "title": "Shaders",
+    "state": "pass",
+    "detail": "The card holds no compiled shaders."
+   },
+   {
+    "id": "author-key",
+    "title": "Author key",
+    "state": "pass",
+    "detail": "1cb7 4b6c 275e e5ca 04d7 97f7 c1e5 9d3d"
+   },
+   {
+    "id": "files",
+    "title": "Contents",
+    "state": "pass",
+    "detail": "2 files, 354 bytes unpacked"
+   },
+   {
+    "id": "qt",
+    "title": "Qt version",
+    "state": "pass",
+    "detail": "Built with Qt 6.12.1. This machine has Qt 6.12.1."
+   },
+   {
+    "id": "author-same",
+    "title": "Known author",
+    "state": "pass",
+    "detail": "Same author as \"Night Fox\", added earlier."
+   },
+   {
+    "id": "seq-older",
+    "title": "Older than the one you have",
+    "state": "warn",
+    "detail": "You already added a newer version of this card."
+   },
+   {
+    "id": "badge",
+    "title": "Ryoku team member",
+    "state": "pass",
+    "detail": "carlos, admin. The badge verifies for the author's key and is not revoked."
+   }
+  ],
+  "sha256": "ca1b6c7c2e0bbb6d3eef901ee1f39a08a6901f4e477a6f41191e478eaae93575"
+ }
+}

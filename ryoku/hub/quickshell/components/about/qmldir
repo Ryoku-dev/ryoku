@@ -25,3 +25,8 @@ CardViewer 1.0 CardViewer.qml
 TradingCard 1.0 TradingCard.qml
 SecureBoot 1.0 SecureBoot.qml
 EacMode 1.0 EacMode.qml
+CardChecks 1.0 CardChecks.qml
+CardFileSheet 1.0 CardFileSheet.qml
+CardFileOpen 1.0 CardFileOpen.qml
+CardFileMake 1.0 CardFileMake.qml
+SealedCard 1.0 SealedCard.qml

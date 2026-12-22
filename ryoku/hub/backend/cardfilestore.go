@@ -83,7 +83,7 @@ func sealedCards(list teamVerifiedList, listOK bool) []binderCard {
 				Error string `json:"error"`
 			}
 			if json.Unmarshal(raw, &note) == nil && !note.OK {
-				c.RenderError = cardfileCap(note.Error, 200)
+				c.RenderError = cardfileCap(cardfileOneLine(note.Error), 200)
 			}
 		}
 		if m.Badge != "" {
