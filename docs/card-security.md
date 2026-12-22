@@ -59,10 +59,9 @@ Four things stand in front of it:
 
 The binder shows only the pictures the box drew, re-encoded by `ryoku-hub`.
 **Play** opens the live card in the box's own window. The card owns everything
-inside that window and could draw a false Ryoku screen there. Only the window's
-title, "Weston Compositor - WL Untrusted card", is out of its reach, and tiling
-compositors often show no titles, so the binder tells the reader not to type a
-password there. A kernel or Weston flaw could still break the box, which is why
+inside that window and could draw a false Ryoku screen there. Weston draws the title
+bar above it, "Weston Compositor - WL Untrusted card", out of the card's reach. The
+binder tells the reader not to type a password there. A kernel or Weston flaw could still break the box, which is why
 the warning says it lowers the risk and does not remove it.
 
 Nothing about a card file goes to a server, and a card is never updated on its own.

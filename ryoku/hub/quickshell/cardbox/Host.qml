@@ -74,6 +74,8 @@ Window {
             height: root.designH
             scale: Math.min(stage.width / root.designW, stage.height / root.designH)
             transformOrigin: Item.TopLeft
+            x: (stage.width - root.designW * scale) / 2
+            y: (stage.height - root.designH * scale) / 2
             source: "file:///card/" + root.job.entry
             onLoaded: root.give(item)
             onStatusChanged: if (status === Loader.Error) root.fail("load")
