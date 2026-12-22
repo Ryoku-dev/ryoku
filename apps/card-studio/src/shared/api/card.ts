@@ -28,7 +28,7 @@ export interface BadgeView {
 
 export interface BadgeStatus {
   device: string; cardId: string; request: string; badge: BadgeView | null;
-  published: boolean; owner: boolean; online: boolean; styles: string[];
+  published: boolean; styles: string[];
   design: Pack | null; worn: Pack | null; wornError?: string; designError?: string;
 }
 
@@ -38,7 +38,7 @@ export interface Hardware {
 }
 
 export interface BinderEntry {
-  id: string; printRev?: string; musicRev?: string; editions?: string[]; linkUnavailable?: boolean;
+  id: string; printRev?: string; musicRev?: string; editions?: string[];
   scene?: CardScene; sceneSticker?: boolean; sceneOriginal?: boolean; sceneCreator?: string;
   sceneSigned?: boolean; scenePin?: BadgeView; sceneArtRev?: string; sceneLevels?: number[][];
   added: string; name: string; tagline: string; epithet: string;
@@ -50,8 +50,7 @@ export interface BinderEntry {
 }
 
 export interface BinderView {
-  cards: BinderEntry[]; checked: number; next: number; paused: string;
-  holder: boolean; holderLeft: number; holderReset: number;
+  cards: BinderEntry[];
 }
 
 export interface Hero {

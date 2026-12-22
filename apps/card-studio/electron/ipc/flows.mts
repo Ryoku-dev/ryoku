@@ -193,8 +193,6 @@ export function register(ctx: Context): void {
   on("share", async p => {
     const id = check.id(p.id), base = check.md5(p.base);
     const kind = check.oneOf(p.kind, RENDER), way = check.oneOf(p.way, COPIED);
-    const linked = p.linked === true;
-    if (linked && kind !== "png" && kind !== "gif") throw new Refused("Only a whole picture can be hosted.");
     const ext = kind === "card" ? "ryokucard" : kind === "sticker" ? "png" : kind;
     const user = String(homedir().split("/").pop() ?? "").replace(/[^A-Za-z0-9._-]/g, "").slice(0, 53);
     const at = new Date(), pad = (n: number, wide = 2) => String(n).padStart(wide, "0");
@@ -205,7 +203,6 @@ export function register(ctx: Context): void {
       await mkdir(folder, { recursive: true });
       const out = join(folder, `ryoku-card-${user || "card"}-${stamp}-${randomUUID().slice(0, 8)}.${ext}`);
       const argv = [id, out, "--base", base];
-      if (linked) argv.push("--linked");
       if (kind === "sticker") argv.push("--plane", "sticker");
       if (way === "copy") argv.push("--copy");
       // Go's one-word refusal, in the words the editor's render path uses
@@ -242,8 +239,8 @@ export function register(ctx: Context): void {
   });
   type Entry = Parameters<typeof listedCards>[0][number] & { hero?: { kind?: string; source?: string; file?: string } };
   let cards: Entry[] = [];
-  on("card-list", async p => {
-    const view = await run(["cards", p.refresh === true ? "refresh" : "list"], { timeout: 45_000 }) as { cards: Entry[] };
+  on("card-list", async () => {
+    const view = await run(["cards", "list"], { timeout: 45_000 }) as { cards: Entry[] };
     cards = view.cards ??= [];
     listedCards(cards);
     return view;

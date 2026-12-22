@@ -13,10 +13,6 @@ test("plain share stays the Share place", () => {
   assert.deepEqual(planOpen("share", null, null), { place: "share", load: null, share: false, start: false });
 });
 
-test("submit/<id> opens the design in the Submit place", () => {
-  assert.deepEqual(planOpen("submit", id, null), { place: "submit", load: id, share: false, start: false });
-});
-
 test("Design with no design and no target starts the remembered one, a targeted load does not", () => {
   assert.equal(planOpen("design", null, null).start, true);
   assert.equal(planOpen("design", id, null).start, false);

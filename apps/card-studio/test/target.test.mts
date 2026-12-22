@@ -2,11 +2,12 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { argvTarget, checkTarget, parseOpen, SECTIONS } from "../electron/target.mts";
 
-test("the 13 sections of control.go studioSection; anything else is design", () => {
-  assert.equal(SECTIONS.length, 13);
+test("the 12 sections of control.go studioSection; anything else is design", () => {
+  assert.equal(SECTIONS.length, 12);
   assert.deepEqual(parseOpen("import"), { section: "import", project: null });
   assert.deepEqual(parseOpen("design/0123456789ab"), { section: "design", project: "0123456789ab" });
   assert.deepEqual(parseOpen("share/0123456789ab"), { section: "share", project: "0123456789ab" });
+  assert.deepEqual(parseOpen("submit/0123456789ab"), { section: "design", project: "0123456789ab" });
   assert.deepEqual(parseOpen("nowhere/../../etc"), { section: "design", project: null });
   assert.deepEqual(parseOpen(""), { section: "", project: null });
   assert.deepEqual(parseOpen(42), { section: "", project: null });

@@ -12,7 +12,7 @@ export interface Look {
   variables: Record<string, string>;
 }
 export type FileKind = "picture" | "qml" | "project" | "cloud" | "png" | "gif" | "card" | "song" | "video";
-export type GuideTopic = "start" | "interactive" | "agent" | "layers" | "motion" | "qml" | "share" | "submit" | "card";
+export type GuideTopic = "start" | "interactive" | "agent" | "layers" | "motion" | "qml" | "share" | "card";
 
 export const projects = () => call<ProjectEntry[]>("studio:core:projects");
 export const create = (options: { name?: string; template?: string; fromWorn?: boolean } = {}) =>

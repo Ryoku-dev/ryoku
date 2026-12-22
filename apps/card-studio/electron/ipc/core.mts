@@ -17,9 +17,9 @@ import { check, Refused, type Context } from "./context.mts";
 import { tr } from "../i18n.mts";
 import { whileAsking } from "../quit.mts";
 
-const GUIDES = ["start", "interactive", "agent", "layers", "motion", "qml", "share", "submit", "card"] as const;
-// the sites the studio's Resources list and a hosted share link point at
-const LINKS = new Set(["en.emblemsbf.com", "en.gtalogo.com", "icon-sets.iconify.design", "cards.ryoku.dev"]);
+const GUIDES = ["start", "interactive", "agent", "layers", "motion", "qml", "share", "card"] as const;
+// the sites the studio's Resources list points at
+const LINKS = new Set(["en.emblemsbf.com", "en.gtalogo.com", "icon-sets.iconify.design"]);
 
 // a pasted picture, best first: the moving kinds, so an animation survives (R24), then lossless
 const PICTURES = ["image/gif", "image/webp", "image/png", "image/jpeg"];

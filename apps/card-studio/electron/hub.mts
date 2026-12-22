@@ -34,6 +34,21 @@ export const TIMEOUTS: Record<string, number> = {
   render: 390_000, pack: 690_000, bake: 315_000, depth: 315_000, paste: 40_000, import: 195_000, "import-project": 195_000,
   "export-project": 120_000,
 };
+// Card Studio never sends a card or a design anywhere, and never uses an owner tool. ryoku-hub no
+// longer has these commands; refusing them here as well keeps a stale or swapped binary from
+// running one. Account is the opposite: only `status` is ever asked.
+const REMOVED: Record<string, readonly string[]> = {
+  studio: ["submit"],
+  badge: ["online", "sync", "erase", "issue", "revoke"],
+  design: ["fetch", "upload-pending", "approve", "retire"],
+  cards: ["refresh"],
+};
+export function refused(argv: readonly string[]): boolean {
+  const [group, verb] = argv;
+  if (group === "account") return verb !== "status";
+  return !!REMOVED[group]?.includes(verb) || (group === "studio" && verb === "guide" && argv[2] === "submit")
+    || argv.some(word => word === "--linked" || word === "--pending" || word === "--issuer");
+}
 const TEXT = new Set(["help", "guide"]);
 const STDIN_LIMIT: Record<string, number> = { paste: 4 << 20 };
 const PROJECT_STDIN = 256 << 10;
@@ -57,13 +72,12 @@ export function studio(verb: string, args: string[] = [], options: RunOptions = 
 }
 
 // The child leads its own process group, so a timeout or cancel also stops what it started (the
-// qs renderer of studio render and pack, which may be uploading a hosted share): SIGTERM to the
-// group, SIGKILL after 2 s.
+// qs renderer of studio render and pack): SIGTERM to the group, SIGKILL after 2 s.
 export function run(argv: string[], options: RunOptions & { text?: boolean; stdinLimit?: number } = {}): Promise<unknown> {
   return new Promise((resolve, reject) => {
     const { stdin, signal, text, output } = options;
-    if (argv[0] === "studio" && argv[1] === "submit") {
-      reject(new HubError("Card Studio never submits; the person sends a design from Submit.", "error"));
+    if (refused(argv)) {
+      reject(new HubError("Card Studio never sends a card or a design anywhere.", "error"));
       return;
     }
     if (stdin !== undefined && Buffer.byteLength(stdin) > (options.stdinLimit ?? PROJECT_STDIN)) {
@@ -117,7 +131,7 @@ export function run(argv: string[], options: RunOptions & { text?: boolean; stdi
         else reject(new HubError("ryoku-hub finished without writing the file.", "output"));
       } else {
         const data = parse(stdout);
-        // exit 0 with ok:false (bake, pack, paste, submit) or canSubmit:false (check) is a refusal
+        // exit 0 with ok:false (bake, pack, paste) or canSubmit:false (check) is a refusal
         const answer = data as { ok?: unknown; canSubmit?: unknown; error?: unknown } | undefined;
         if (data === undefined) reject(new HubError("ryoku-hub gave an answer Card Studio cannot read.", "output"));
         else if (answer && typeof answer === "object" && (answer.ok === false || answer.canSubmit === false)) {

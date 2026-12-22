@@ -2,7 +2,7 @@
 // name, not the verified badge or pin. Keep the two lines separate in the reader.
 import * as Rarity from "@hub/registry/rarity.js";
 import { useEffect, useState } from "react";
-import { compareFacts, type Binder, type Received } from "../shared/api/flows.ts";
+import { compareFacts, type Received } from "../shared/api/flows.ts";
 import type { BadgeView, CardFacts } from "../shared/api/card.ts";
 import { tr } from "../shared/i18n.ts";
 import { Button } from "../ui/button.tsx";
@@ -18,33 +18,9 @@ export function verification(entry: Received, print: boolean) {
     if (entry.sceneSigned) return tr("Signed by the card owner’s device.");
     return entry.sceneSticker ? tr("The device signed the scene settings. The picture is unverified.") : tr("Shared print · The sticker identifies the card. The artwork is unverified.");
   }
-  if (entry.publication && entry.signed) return entry.approvalState === "historical"
-    ? tr("Signed animation kept on this machine. Its online approval is no longer current.")
-    : entry.approvalState === "last-known" ? tr("Signed animation kept on this machine. Online approval could not be refreshed.")
-      : tr("Signed animation · inspected and approved for this card. Playback keeps the complete package signature.");
   const badge = verifiedBadge(entry);
   if (badge) return tr("Verified %1 · issued by %2 · %3", tr(badge.role), badge.issuer, badge.issued);
-  if (entry.record === "live") return tr("Live card: when they change it, your binder shows it.");
-  if (entry.record === "kept") return tr("This card is no longer online: its owner turned it off. This is the last version you got. It leaves your binder on %1, three months after it was last shared.", new Date((entry.recordUpdated + 90 * 86_400) * 1000).toLocaleDateString());
   return tr("This card is a picture. It changes only when they send you a new one.");
-}
-
-const date = (seconds: number) => new Date(seconds * 1000).toLocaleString();
-export function checkLine(view: Binder) {
-  const early = view.holder && view.holderLeft > 0;
-  if (view.paused === "daily") return early ? tr("Ryoku's card service has used up today's requests, for badges too. Your cards stay as you last saw them; Refresh asks again.")
-    : tr("Card updates are paused for today. Your cards stay as you last saw them. They resume at %1.", date(view.next));
-  if (view.paused === "busy") return early ? tr("Ryoku's card service turned this check away as too many at once. Press Refresh to ask again.")
-    : tr("Too many checks at once. Try again in a minute.");
-  if (view.paused) return tr("Card updates could not be checked. Your cards stay as you last saw them. Connect and press Refresh.");
-  return view.checked ? view.next > view.checked ? tr("Checked %1 · next check after %2", date(view.checked), date(view.next)) : tr("Checked %1", date(view.checked)) : "";
-}
-
-export function holderLine(view: Binder) {
-  if (!view.holder) return "";
-  if (!view.holderReset) return tr("Your badge lets Refresh check at once a few times a day.");
-  if (!view.holderLeft) return tr("Your badge's early refreshes for today are used. They come back at %1; until then cards update on the usual schedule.", date(view.holderReset));
-  return view.holderLeft === 1 ? tr("Your badge can refresh early once more today.") : tr("Your badge can refresh early %1 more times today.", view.holderLeft);
 }
 
 export function Certificate({ badge, close }: { badge: BadgeView; close(): void }) {

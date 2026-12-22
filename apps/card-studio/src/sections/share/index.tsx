@@ -1,7 +1,6 @@
 // The system card's Share place (CardEditor.qml Share tab, ShareImages.qml, CardShare.qml): the
-// card as a signed picture or moving card, with Copy and Save, what makes it rare, the online
-// switch, and Back to stock. Go draws and signs every file; hosted shares of the own card have
-// no Go path and are left out.
+// card as a signed picture or moving card, with Copy and Save, what makes it rare, and Back to
+// stock. Go draws and signs every file.
 import { CaretDownIcon, CaretUpIcon, DownloadSimpleIcon, CopyIcon, ArrowCounterClockwiseIcon, ShareNetworkIcon } from "@phosphor-icons/react";
 import { useEffect, useRef, useState } from "react";
 import { cardProfile, type CardFacts } from "../../shared/api/card.ts";
@@ -11,7 +10,6 @@ import { Rarity } from "../../shared/studio/index.ts";
 import { ask } from "../../shell/dialogs.tsx";
 import { navigate } from "../../shell/router.ts";
 import { Button } from "../../ui/button";
-import { OnlineSwitch } from "../current/badge/online.tsx";
 import * as badge from "../current/badge/store.ts";
 import type { Section } from "../registry.ts";
 import { explainer, partName, rarityOf, refusal, result, tierName, type ShareJob, type ShareKind } from "./share.ts";
@@ -147,7 +145,6 @@ export function Share() {
       </ol>
     </section>}
 
-    <OnlineSwitch />
     <div className="sb-actions">
       <Button variant="outline" size="sm" onClick={() => void stock()}><ArrowCounterClockwiseIcon />{tr("Back to stock")}</Button>
       {undo && <Button variant="ghost" size="sm" onClick={() => void restore()}>{tr("Undo")}</Button>}
