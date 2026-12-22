@@ -49,6 +49,8 @@ type deskLook struct {
 	OwnerBusy bool `json:"ownerBusy,omitempty"`
 	// what typed text would reach in this window's terminals: open, secret or unknown
 	Typing string `json:"typing,omitempty"`
+	// a password card, a panel of the desktop or the lock screen takes no agent's input
+	Held bool `json:"held,omitempty"`
 	// tells one clipboard from another; only when asked for
 	Clip string `json:"clip,omitempty"`
 	shot capture
@@ -109,9 +111,7 @@ func lookAtDesktop(ctx context.Context, client *wm.Client, windowID string, pict
 		}
 		out.Note, out.Cut = snap.Note, snap.cut
 	}
-	if secureOpen() {
-		out.Typing = typingSecret
-	}
+	out.Held = secureOpen()
 	if picture || target != nil && len(out.Controls) == 0 {
 		if err := shoot(ctx, shot); err != nil {
 			return deskLook{}, err

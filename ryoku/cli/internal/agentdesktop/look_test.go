@@ -170,3 +170,18 @@ func TestClipboardSumTellsWhatElseIsOffered(t *testing.T) {
 		t.Error("other words beside the plain ones went unseen")
 	}
 }
+
+// GTK 4 calls its alerts "alert dialog", and a dialog that is not known is not
+// judged as one.
+func TestEveryDialogIsKnownAsOne(t *testing.T) {
+	for _, role := range []string{"alert dialog", "message box", "file chooser"} {
+		if known := roleAlias[role]; known != "dialog" && known != "alert" {
+			t.Errorf("%s is read as %q", role, known)
+		}
+	}
+	for role, known := range roleAlias {
+		if !slices.Contains(actionableRoles, known) {
+			t.Errorf("%s becomes %s, which is not listed", role, known)
+		}
+	}
+}

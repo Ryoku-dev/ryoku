@@ -62,6 +62,15 @@ var actionableRoles = []string{
 	"screen text",
 }
 
+// Toolkits spell some roles in their own way, and libatspi hides it. An alert
+// of GTK 4 was not known as a dialog, so nothing told that it asks something.
+var roleAlias = map[string]string{
+	"alert dialog": "alert", "message box": "alert", "option pane": "dialog",
+	"file chooser": "dialog", "color chooser": "dialog", "font chooser": "dialog",
+	"menu item checkbox": "check menu item", "menu item radio": "radio menu item",
+	"radio": "radio button", "grid cell": "table cell", "option": "list item",
+}
+
 type uiElement struct {
 	Ref    string   `json:"ref"`
 	Role   string   `json:"role"`
@@ -470,6 +479,9 @@ func (n *uiNode) fill(ctx context.Context, top bool) {
 	}
 	var number uint32
 	_ = n.node.call(ctx, atspiAccessible, "GetRoleName", &n.role)
+	if known := roleAlias[n.role]; known != "" {
+		n.role = known
+	}
 	if n.node.call(ctx, atspiAccessible, "GetRole", &number) == nil && number == rolePassword {
 		n.role = "password text"
 	}
