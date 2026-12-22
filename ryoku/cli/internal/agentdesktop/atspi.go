@@ -527,7 +527,7 @@ func (s *uiSnapshot) shorten() {
 	}
 	s.cut = true
 	keep := func(el uiElement) bool {
-		return slices.Contains(el.States, "focused") || el.Role == "document web" || el.Role == "dialog" || el.Role == "alert"
+		return slices.Contains(el.States, "focused") || el.Role == "document web" || el.Role == "dialog" || el.Role == "alert" || el.Role == "password text"
 	}
 	for _, scrolledOff := range []bool{true, false} {
 		for i := len(s.Elements) - 1; i >= 0 && over > 0; i-- {

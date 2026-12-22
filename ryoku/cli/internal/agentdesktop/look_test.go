@@ -125,7 +125,7 @@ func TestALongPageKeepsWhatMatters(t *testing.T) {
 	for range 298 {
 		add(uiElement{Role: "link", Name: "in view"})
 	}
-	add(uiElement{Role: "password text", States: []string{"focused"}})
+	add(uiElement{Role: "password text"})
 	add(uiElement{Role: "button", Name: "below", Off: true})
 	snap.shorten()
 	count := map[string]int{}
