@@ -1,6 +1,17 @@
 # Changelog: ryoku/hub/
 
 ## Unreleased
+- **Cards no longer sync, and the Creator plan, submission and review are gone.**
+  `ryoku-hub` stops talking to cards.ryoku.dev: `account link|unlink|submission|review`,
+  `badge online|sync|erase`, `cards refresh`, `design fetch|upload-pending|approve|retire`,
+  `studio submit` and `studio guide submit`, `studio render --linked` and `profile
+  card --linked` are removed, and so are the online switch, server erase, scene
+  links and animated published designs. `account status` keeps only sign-in and
+  Ember. `badge issue` and `badge revoke` stay for Mika with `--key-file`; Ryoku
+  Centre signs owner badges. A friend's badge in the binder now comes from the team
+  list and shows only when the card's own device key signed the print; a revoked
+  badge shows nothing, and an unreachable list reads `badgeList: "offline"` without
+  failing. Cards already in your binder stay as they are.
 - **Card Studio opens every section in its one Electron window.** Picture,
   Adjust, Words, Layout and Badge are tabs of Your card, and the separate
   Quickshell "classic" window and its rail button are gone. If Electron cannot

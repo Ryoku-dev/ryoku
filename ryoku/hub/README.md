@@ -166,8 +166,8 @@ project and a model picker. Check its preview and apply or discard changes.
 as independent designs. Read `ryoku-hub studio guide interactive` for a tour.
 
 Use `ryoku-shell studio open [section] [design id]` with create, design,
-resources, assistant, import, current, picture, adjust, words, layout, badge,
-submit or share. When the shell finds `ryoku-card-studio` on `PATH`, it opens
+resources, assistant, import, current, picture, adjust, words, layout, badge
+or share. When the shell finds `ryoku-card-studio` on `PATH`, it opens
 the Electron app for every section, Picture, Adjust, Words, Layout and Badge
 included (they are tabs of Your card). Without the launcher, or when it
 falls back, the Quickshell editor in `quickshell/studio/` handles every
@@ -197,14 +197,12 @@ in the exact picture when you paste the emblem's page link. gtalogo.com's GTA
 emblems come in as a vector picture, and so does code from Iconify or any SVG.
 The section warns that designs on outside sites are other people's work and
 may hold game or brand artwork, so only use what you're allowed to; pasted
-code is read as data and never run, and anything you publish still goes
-through review. `ryoku-shell studio open resources` opens it, and the backend
+code is read as data and never run. `ryoku-shell studio open resources` opens it, and the backend
 is `ryoku-hub studio paste`.
 
 **Use on my card** puts a design on your own card at once, with no badge, plan or
 limit, and your own QML may draw in it. **Share** makes a picture or a GIF; a
-friend who adds either to their binder keeps a still. Friends see a card move and
-stay up to date only after review, which needs a Ryoku account with the Creator plan. How it
+friend who adds either to their binder keeps a still. Nothing syncs by itself. How it
 works is in `docs/hub.md`.
 
 ## Deploy

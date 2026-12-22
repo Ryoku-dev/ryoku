@@ -73,7 +73,7 @@ the rest:
 The native commands all start with `ryoku-hub account`:
 
 ```text
-status | signin | poll | cancel | signout | website
+status | signin | poll | cancel | signout | ember | website
 ```
 
 They need an unlocked Secret Service keyring and `secret-tool`, keep bearer and
@@ -362,7 +362,7 @@ with no slab:
 
 Open **Card Studio** from Settings Home › Customise, from the launcher,
 or with
-`ryoku-shell studio open [create|design|resources|assistant|import|current|picture|adjust|words|layout|badge|submit|share] [design id]`.
+`ryoku-shell studio open [create|design|resources|assistant|import|current|picture|adjust|words|layout|badge|share] [design id]`.
 
 When `ryoku-card-studio` is on `PATH`, the shell opens the Electron
 editor for every section, including the classic card controls (`picture`,
@@ -412,10 +412,7 @@ The remaining tabs of **Your card** control the classic artwork and Home.
 - **Layout**: whether Home shows the plate or the card (`homeView`), the
   plate's parts and the figure's side. There is no choice of card style here.
 - **Badge**: the badge and certificate, request code, activation, and your own
-  card design (check, preview, wear on this machine, save for Mika), with
-  issuing and revocation tools for the owner.
-- **Submit**: sends a design or picture for online review under the Ryoku
-  account (see above).
+  card design (check, preview, wear on this machine).
 - **Share**: the card's rarity, the tier ladder (resting on a tier shows its
   look on the preview), Copy, Save and Back to stock
   (`components/about/CardShare.qml`). The studio's Share tab has no Binder
@@ -451,8 +448,7 @@ each under `projects/`), and an open window shows what a command changed there.
 (`ryoku-hub studio wear <id>`, `worn.json` beside `projects/`). Nothing is baked,
 so there is no limit on size or motion, and later edits show on the card as they
 are saved. TradingCard draws it through `studio/editor/LiveWear.qml`, for this
-machine's own card only; the signed live record and its still are drawn without
-it. No badge or plan is needed. The Emblem plane shows in the badge seal, which
+machine's own card only; a shared still is drawn without it. No badge or plan is needed. The Emblem plane shows in the badge seal, which
 only badge holders' cards draw.
 
 **Your own QML.** A design on this machine may hold QML files: as layers, or as a
@@ -462,23 +458,19 @@ the reader's own rights, and stay in the project's `qml/` folder. Nothing that
 comes from another machine can carry one: see `docs/card-security.md`. A file that
 does not load leaves the card as it was, and the canvas says what Qt said.
 
-**Share.** **Share** saves or copies a still or a GIF of the design, or sends it for
-review. A GIF plays wherever GIFs play, but **a friend who adds it to their
-binder keeps a still picture**, and it does not update. Friends see a card move,
-and stay up to date, only after a submission was approved. **Get it ready** checks
-the design against what the service refuses (`studio check`), bakes the planes
-into an ordinary pack (moving planes at the card's scale, still ones at double),
-shows the **Motion budget** and hands over to Submit.
+**Share.** **Share** saves or copies a still or a GIF of the design. A GIF plays
+wherever GIFs play, but **a friend who adds it to their binder keeps a still
+picture**, and it does not update. **Get it ready** checks the design (`studio
+check`), bakes the planes into an ordinary pack (moving planes at the card's
+scale, still ones at double) and shows the **Motion budget**.
 
 **From a terminal, or for an agent.** `ryoku-hub studio` and `ryoku-hub profile` reach
 every setting the window has, answer in JSON and explain themselves:
-`studio guide [start|layers|motion|qml|share|submit|card]` teaches the work and
-the rules a submission must pass, `studio schema` lists every setting with its
-range, and `studio render <id> card.png` shows the result. `studio submit` packs a
-design and opens Submit; a person signs in, confirms the rights and the rules and
-sends it, and no command does that for them. The texts are in
+`studio guide [start|layers|motion|qml|share|card]` teaches the work and the
+limits of a design pack, `studio schema` lists every setting with its range, and
+`studio render <id> card.png` shows the result. The texts are in
 `ryoku/hub/backend/studioguide/`; keep their numbers with the checks in
-`design.go`, `designpack.go` and `submissionprecheck.go`.
+`design.go`, `designpack.go` and `designstored.go`.
 
 **Resources.** Resources brings designs from outside sites into your design:
 press the site's Copy to clipboard button on an emblem or icon, then paste
@@ -507,7 +499,7 @@ the people who made them and may contain game or brand artwork you have no
 right to reuse, so only use what you're allowed to. Ryoku reads pasted code as
 data and never runs it: SVG keeps only plain drawing (paths, shapes,
 gradients), and anything that could load or run something else is refused.
-Anything you publish to friends still goes through review. What came in is
+What came in is
 added as one step, grouped and selected, so Undo takes it back, and a line
 says how many layers came in and how many are Ryoku stand-ins; **Show in
 Design** goes to them. A design keeps at most 64 layers, and an emblem that
@@ -550,19 +542,17 @@ loaded by URL inside the same frame, so zoom, position, the three looks and the
 dither all apply to it. It plays only while its host passes `live` (the card or
 plate pointed at) and `Ambient.on` (Settings focused, motion not reduced); at
 rest the loader is inactive, nothing decodes, and the figure shows the first
-frame. A badge lost later leaves the still. The shared card picture, the
-record's picture and a `.ryoprofile` stay still: the card is grabbed at rest,
+frame. A badge lost later leaves the still. The shared card picture
+and a `.ryoprofile` stay still: the card is grabbed at rest,
 and export packs the first frame as `hero.png`.
 
 **Card styles are personal.** A built-in card style is one badge holder's own
 look, never a choice every holder gets: each belongs to GitHub logins in one
-table, `cardStyleOwners` in `backend/cardstyles.go` (`stand`: neur0map), which
-the card gate keeps word for word as `CARD_STYLE_OWNERS`; the shared test
-vectors compare the two. Logins match without case. Nobody may wear or copy
-another holder's style. Everyone else makes their own look through a card
-design in Card Studio: wear it on their own card at once, with no badge or
-plan, or have friends see it moving by submitting it with a Ryoku Account and a
-Creator plan (see Badges and card designs below). A style is set up for its
+table, `cardStyleOwners` in `backend/cardstyles.go` (`stand`: neur0map). Logins
+match without case. Nobody may wear or copy another holder's style. Everyone
+else makes their own look through a card design in Card Studio: wear it on
+their own card at once, with no badge or plan (see Badges and card designs
+below). A style is set up for its
 owner rather than picked: Settings has no switch for it. `style` in
 `profile.json` is `classic` (the trading card, the default) or a style the
 badge's login owns, written on that owner's machines by hand or with
@@ -573,11 +563,10 @@ TradingCard draws a style only while the own badge's login
 owns it, so a lost badge brings the classic card back. Choosing or importing a
 style is refused without a badge ("a card style comes with a team badge, and
 this machine holds none") and with another holder's badge ("this card style
-belongs to another badge holder; make your own look through a team design"),
+belongs to another badge holder"),
 for `profile.json` and a `.ryoprofile` alike. A holder whose profile still
-names a style they don't own publishes a classic card, with their own words. A
-style is Ryoku's own code, never part of a team design pack, which carries no
-QML.
+names a style they don't own gets the classic card. A style is Ryoku's own
+code, never part of a design pack, which carries no QML.
 
 The Stand style (`components/about/styles/StandCard.qml`) draws the card as a
 JoJo Stand card on a manga page: the machine is the holder's Stand and its
@@ -595,8 +584,7 @@ holds:
   with the power;
 - the three parts, each with the grade of the parameter it feeds;
 - the Stand's parameter chart (`StandChart.qml`) and the Stand's name in 『』:
-  the Words field (on a friend's card, the name their badge-vouched record
-  carries), or one taken from the motto's last words
+  the Words field, or one taken from the motto's last words
   (`registry/stand.js standName`); the stock motto names it POWER & BEAUTY;
 - TO BE CONTINUED, carrying the card number, tier and points.
 
@@ -646,9 +634,7 @@ corner by corner, each grade landing, and the page stirs:
 
 Let go, the frame freezes yellowed (`shaders/stand-world.frag`), TO BE
 CONTINUED slides in above the tint, and the page settles. Reduced motion keeps
-the still. The share still and the record's picture are drawn at rest; the
-record's still keeps the panel clean of the balloon, sound effect, ゴゴゴ and
-cutout, as it leaves off the seal.
+the still. The share still is drawn at rest.
 
 #### Badges and card designs
 
@@ -656,9 +642,9 @@ Open **Home > Customise > Badge**, or search for Badge, and copy **Your request
 code**. Testers and contributors run `/badge` with it in their private channel on
 the Ryoku Discord and paste the returned code into Activate. Core, NixOS and
 founder badges are given, changed and taken back in Ryoku Centre, on its Team
-page. One given there needs no code: with the card online, this machine finds its
+page. One given there needs no code: this machine finds its
 own badge in the signed team list the next time it checks, and a changed badge
-replaces the old one the same way. Card designs do not go through Discord.
+replaces the old one the same way.
 Codes are signed and tied to this machine's device key, not unlocked by a setting
 or by copying the codebase. The 16-hex card id comes from the first eight bytes
 of SHA-256 over `ryoku-card-id-v1`, a zero byte and the device public key, not
@@ -686,14 +672,11 @@ round tested. A program is 1 to 40 letters, digits, spaces, `.`, `+` and `-`,
 starting and ending with a letter or digit, never two spaces in a row.
 Each GitHub login may hold at most eight active badges; revoke an old machine's
 badge before adding a ninth.
-The owner's signing tools appear only when the owner key is available in the
-keyring. **Make a code** takes the member's request, login, role and an optional
-program tested, then returns a code to copy. **Revoke** accepts that code or its
-badge id.
+Ryoku Centre signs the owner's badges. This machine signs only as Mika:
+`ryoku-hub badge issue|revoke --issuer mika --key-file <private key>`, which no
+window calls.
 
-**Your own card design.** Every badge, tester and contributor as well as
-NixOS, Core and Founder, may have its own card design, one per GitHub login. A
-design is a folder holding `design.json` and its pictures: it sets the seal's
+**Your own card design.** A design is a folder holding `design.json` and its pictures: it sets the seal's
 centre mark, code word, kanji and ink, and the card's palette, background, art,
 frame, glow, effects and words (what a pack may hold is below). Ryoku still
 draws the seal, the name, the hardware and the code itself. In the studio's
@@ -702,19 +685,18 @@ what needs changing; **Preview on my card** shows it while the studio is open.
 
 **Wear it now.** **Wear on this machine** here keeps a checked design folder on
 this machine's card at
-once, with no approval, badge or plan: `ryoku-hub design wear
+once, with no badge or plan: `ryoku-hub design wear
 <folder-or-zip>` (`backend/designwear.go`) copies it to
 `$XDG_CONFIG_HOME/ryoku/profile/design/`. Every `ryoku-hub badge status` reads
-the copy back through the checks and limits of a submitted pack and reports it
+the copy back through the checks and limits of a design pack and reports it
 as `worn`; a link in its place, an added file or a broken picture stops it
 being drawn, and `wornError` says why. It shows on this machine's own card
 only: Home, the studio and the expanded card. A studio design's Emblem plane
 shows in the badge seal, which only badge holders' cards draw. Copy and Save make a picture
 of that card, so they show it, by your choice: its code marks the figure as
 your own picture, so a friend who adds that picture keeps the design's art as a
-still that does not update. It is never published: the live card record and
-its still are drawn without it, nothing of it goes to Ryoku's servers, and
-friends' binders show the classic card on the live record. **Stop wearing**
+still that does not update. It is never sent anywhere: nothing of it goes to
+Ryoku's servers. **Stop wearing**
 (`ryoku-hub design unwear`) removes it.
 
 A design contains `design.json` and flat PNG, JPEG or WebP files. Animated WebP
@@ -734,7 +716,7 @@ all frames. Unknown fields, links, repeated names, traversal paths and overly
 compressed files are rejected. Numeric effect settings are clamped and text
 contrast must reach 4.5:1. Run `ryoku-hub design check <folder-or-zip>` for the
 JSON result and `ryoku-hub design pack <folder> <out.zip>` to make the checked,
-deterministic zip. Fetching a design verifies its hash before extraction.
+deterministic zip.
 
 Settings reads badge status on opening, after badge or design actions and
 every ten minutes while open.
@@ -811,9 +793,7 @@ place on artwork outside Studio. Older clients need a Classic card.
 
 The binder stores a sticker picture's whole first frame as a local PNG,
 including any surrounding pixels. Its revision travels separately from
-the signed card. The sticker checks data integrity only. A signed record
-still takes precedence, with Show shared picture available in the detail
-view. Server review continues to use the classic layout.
+the signed card. The sticker checks data integrity only.
 
 **Binder** (`components/about/Binder.qml`) collects friends' cards. Ask a friend
 to press Share on their Home and send the picture, then **Paste a card** or
@@ -829,14 +809,21 @@ pointer tilt. Open one to compare threads, memory, refresh rate, display width,
 graphics class, rarity points and power with your own machine; the higher
 number is gold. **Use their picture** takes only the custom picture or gallery
 figure through the `card` store, with Undo. Your words, layout and machine stay
-yours. **Remove** asks first, then forgets the collected card with its cached
-record and picture. Trading never replaces your design.
+yours. **Remove** asks first, then forgets the collected card with its
+saved picture. Trading never replaces your design.
 
 A traded card reads every fact from its saved entry, not from your computer.
 Its traits show From, Added and Rarity points, and its footer is stamped
 **TRADED · from the owner's name**. It has no copy, save or share action.
 Adding your own card is refused: the binder is for friends, and your own card
 always shows your own machine.
+
+A friend's team badge shows on their card when the team list names a badge for
+its card ID and the card's own device key signed the print. The list is read
+from team.ryoku.dev (`GET /v1/list`) and kept ten minutes; a revoked badge
+shows nothing, and when the list cannot be read `ryoku-hub cards list` answers
+`badgeList: "offline"` and the binder shows no badges until it can. Nothing
+else in the binder talks to a server, and nothing syncs by itself.
 
 A page drawn by `components/SettingsPage.qml` is a sheet, with the same shape
 everywhere:

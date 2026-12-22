@@ -19,15 +19,15 @@ reader's rights, so the boundary is where a file can come from and where it can 
 
 - It comes in only through `studioImportQML` (`studio.go`), when the reader brings in
   a file of their own: the inspector, a drop on the canvas or `ryoku-hub studio
-  import`. Pasted code, a design pack, a `.ryoprofile`, a shared picture and a friend's
-  record have no field that names one, and a project is refused when it names a QML
+  import`. Pasted code, a design pack, a `.ryoprofile` and a shared picture have no
+  field that names one, and a project is refused when it names a QML
   file its own folder does not hold.
 - It runs only from the project this machine wears or edits: `LayerItem.qml` and the
   face in `TradingCard.qml` load it from that project's `qml/` folder, and TradingCard
   loads `LiveWear.qml` for its own card alone, never for a binder card.
 - It never leaves. A bake draws QML layers to pictures and leaves a face out, pack
-  checks refuse any file that is not a picture, and the signed live record and its
-  still are drawn without the worn project. A GIF or picture the reader shares shows
+  checks refuse any file that is not a picture, and a shared still is drawn without
+  the worn project. A GIF or picture the reader shares shows
   what it drew; a binder that adds one keeps a decoded still.
 
 ## What runs where
@@ -47,21 +47,22 @@ SHA-256 of its public key, not `/etc/machine-id`.
 Browser signup and signed-in Account status do not create a desktop key. Local
 card tooling creates its key on the desktop when used.
 
-A badge (`RYB`) binds a login and role to a device public key. The owner or Mika
-signs that badge. The device signs its own card records. The badge's
+A badge (`RYB`) binds a login and role to a device public key. Ryoku Centre
+(the owner) or Mika signs that badge. The device signs its own prints. The badge's
 signature and the device's signature are different authorities.
 
 The Worker `OWNER_KEY` and `MIKA_KEY` variables are **public verification keys**.
 The Worker verifies signatures; the existing owner/Mika private seeds do not
-belong in its configuration. `badgecrypto.go` supports owner keyring/private-file
-signing and Mika private-file signing. That source alone does not establish the
-physical custody of every deployed private key.
+belong in its configuration. The desktop signs only as Mika, from a private key file
+(`badgecrypto.go`, `badge issue|revoke --issuer mika --key-file`); owner badges are
+signed in Ryoku Centre. That source alone does not establish the physical custody
+of every deployed private key.
 
 A device signature proves possession of the corresponding key and integrity of
 the signed statement. It does not prove a legal identity, authorship, copyright,
 consent of depicted people, or that a file was safely inspected.
 
-### Still sharing and live records
+### Still sharing
 
 A shared still card carries its design in visible tick rulers. PNG metadata is
 only a convenience; the image must remain restorable after chat recompression
@@ -74,14 +75,12 @@ and keeps the cropped picture window as a newly encoded PNG. Stored paths are
 pinned to the card ID and checked as regular files. A ruler-only import must not
 gain a badge, verified login or owner-only style from the pixels.
 
-`cardrecord.go` binds card identity, timestamp, design data and an optional
-JPEG hash in a device signature. Records carry a still picture; local GIF
-playback does not make them animated.
-
-Classic v2 records can prove their device key without a badge. Styled v3 and
-worded v4 records have extra active-badge and style-ownership requirements. The
-receiver maps the card ID to verified badge information where available, and
-re-checks both the record signature and picture digest.
+A friend's team badge comes from the team list (`GET /v1/list` on team.ryoku.dev,
+kept ten minutes) and is matched on the card ID. A card ID is public and an
+ordinary picture does not sign it, so the binder shows the badge only when the
+card's own device key signed the print (`cardscenepin.go`). A revoked badge is
+not in the verified list and shows nothing. When the list cannot be read the
+binder says so (`badgeList: "offline"`) and shows no badge; nothing else fails.
 
 ### Playable prints and pins
 
@@ -218,8 +217,7 @@ attachments so chat clients can preserve the bytes. Binder saves a clean
 poster and rechecks the signed settings and artwork on reopen. Only the
 local archive may restore a previously collected RYM 1 compact frame.
 Earlier RYM 1 PNGs have only the pixel signature and remain readable with
-their complete signed pixels. Old stickers, Classic and explicit hosted
-editions have their own import rules. An unsigned legacy picture cannot
+their complete signed pixels. Old stickers and Classic editions have their own import rules. An unsigned legacy picture cannot
 replace an active device-signed edition.
 
 The legacy `.ryokucard` and older interactive PNG use RYSC 1. Low
@@ -236,9 +234,9 @@ of the RGBA pixels with those signature bits cleared. The binder requires
 the matching public key from its verified team list. It checks the stored
 image against the signature, the scene, the card code and any separate art
 before supplying a pin. A missing badge, a different edition or an altered
-picture cannot inherit a pin from the online record. The pin authenticates
+picture cannot inherit a pin. The pin authenticates
 the author of this print only. It grants no role or approval and leaves
-the record, publication and Classic scanning paths unchanged.
+the Classic scanning path unchanged.
 
 ### Existing input defenses
 
@@ -292,5 +290,5 @@ inspection facts are explicitly poster-only, not full-timeline coverage.
 
 Required executable capabilities ship in every package lane: bubblewrap,
 `cwebp`/`dwebp`, `ffprobe`/`ffmpeg` with the existing video encoder, and the
-platform's Secret Service support for online sessions. Card isolation does not
+platform's Secret Service support for Ryoku Account sign-in. Card isolation does not
 depend on one particular init system.
