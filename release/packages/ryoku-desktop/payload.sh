@@ -306,11 +306,11 @@ EOF
   # the Hub's quickshell tree and gets its own entry.
   install -Dm644 "$_repo/ryoku/hub/ryoku-hub.desktop" \
     "$pkgdir/usr/share/applications/ryoku-hub.desktop"
-  install -Dm644 "$_repo/ryoku/assets/brand/logo.svg" \
+  install -Dm644 "$_repo/ryoku/hub/ryoku-hub.svg" \
     "$pkgdir/usr/share/icons/hicolor/scalable/apps/ryoku-hub.svg"
   install -Dm644 "$_repo/ryoku/hub/ryoku-card-studio.desktop" \
     "$pkgdir/usr/share/applications/ryoku-card-studio.desktop"
-  install -Dm644 "$_repo/ryoku/assets/brand/logo.svg" \
+  install -Dm644 "$_repo/ryoku/hub/ryoku-card-studio.svg" \
     "$pkgdir/usr/share/icons/hicolor/scalable/apps/ryoku-card-studio.svg"
   # Default apps: the site layer, NOT ~/.config/mimeapps.list. That file is
   # where "Set as default" (GNOME, Firefox, xdg-mime) writes, and materializing

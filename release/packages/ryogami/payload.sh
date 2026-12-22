@@ -42,6 +42,8 @@ install)
 		"$destdir/usr/share/ryogami/shell.qml"
 	install -Dm644 "$RYOKU_SRC/ryoku/shell/ryogami/picker/data/ryogami.desktop" \
 		"$destdir/usr/share/applications/ryogami.desktop"
+	install -Dm644 "$RYOKU_SRC/ryoku/shell/ryogami/picker/data/ryogami.svg" \
+		"$destdir/usr/share/icons/hicolor/scalable/apps/ryogami.svg"
 	install -Dm644 "$RYOKU_SRC/ryoku/shell/ryogami/picker/LICENSE" \
 		"$destdir/usr/share/licenses/ryogami/LICENSE"
 	install -Dm644 "$RYOKU_SRC/ryoku/shell/ryogami/picker/NOTICE" \

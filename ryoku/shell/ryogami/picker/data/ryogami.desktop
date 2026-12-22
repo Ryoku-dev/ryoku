@@ -4,6 +4,7 @@ Name=Ryogami Wallpapers
 GenericName=Wallpaper Picker
 Comment=Browse, download and apply image, video or Wallpaper Engine wallpapers in style.
 Exec=ryogami wallpaper ui
+Icon=ryogami
 Terminal=false
 Categories=Utility;Settings;
 Keywords=wallpaper;background;theme;color;

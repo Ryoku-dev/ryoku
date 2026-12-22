@@ -183,6 +183,10 @@ pkgs.stdenv.mkDerivation {
       "$out/share/applications/ryogami.desktop"
 
     install -Dm644 \
+      picker/data/ryogami.svg \
+      "$out/share/icons/hicolor/scalable/apps/ryogami.svg"
+
+    install -Dm644 \
       picker/LICENSE \
       "$out/share/licenses/ryogami/LICENSE"
 

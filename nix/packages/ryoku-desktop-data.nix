@@ -118,11 +118,11 @@ pkgs.stdenv.mkDerivation {
     # Launcher entries for Settings and Card Studio (which runs from hub/studio).
     install -Dm644 ryoku/hub/ryoku-hub.desktop \
       "$out/share/applications/ryoku-hub.desktop"
-    install -Dm644 ryoku/assets/brand/logo.svg \
+    install -Dm644 ryoku/hub/ryoku-hub.svg \
       "$out/share/icons/hicolor/scalable/apps/ryoku-hub.svg"
     install -Dm644 ryoku/hub/ryoku-card-studio.desktop \
       "$out/share/applications/ryoku-card-studio.desktop"
-    install -Dm644 ryoku/assets/brand/logo.svg \
+    install -Dm644 ryoku/hub/ryoku-card-studio.svg \
       "$out/share/icons/hicolor/scalable/apps/ryoku-card-studio.svg"
 
     # ── First-party Ryoku apps ─────────────────────────────────

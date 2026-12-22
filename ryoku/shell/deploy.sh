@@ -1373,9 +1373,9 @@ rm -f "$appshare/icons/hicolor/scalable/apps/dev.ryoku.Ryomarket.svg" "$appshare
 # shows in the app launcher search too, next to the Super+comma keybind. Card
 # Studio rides inside the Hub tree (hub/studio) and gets its own entry.
 install -Dm644 "$here/../hub/ryoku-hub.desktop" "$appshare/applications/ryoku-hub.desktop"
-install -Dm644 "$here/../assets/brand/logo.svg" "$appshare/icons/hicolor/scalable/apps/ryoku-hub.svg"
+install -Dm644 "$here/../hub/ryoku-hub.svg" "$appshare/icons/hicolor/scalable/apps/ryoku-hub.svg"
 install -Dm644 "$here/../hub/ryoku-card-studio.desktop" "$appshare/applications/ryoku-card-studio.desktop"
-install -Dm644 "$here/../assets/brand/logo.svg" "$appshare/icons/hicolor/scalable/apps/ryoku-card-studio.svg"
+install -Dm644 "$here/../hub/ryoku-card-studio.svg" "$appshare/icons/hicolor/scalable/apps/ryoku-card-studio.svg"
 say "installed ryoku-hub and ryoku-card-studio launcher entries"
 
 # In-session lockscreen (qylock). Every deploy stages the complete replacement
