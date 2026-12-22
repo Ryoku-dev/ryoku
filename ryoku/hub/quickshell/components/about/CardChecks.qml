@@ -26,7 +26,7 @@ Column {
                 name: row.state === "pass" ? "check_circle" : row.state === "warn" ? "warning" : "cancel"
                 filled: true
                 size: 22
-                ink: row.state === "pass" ? Lithic.jade : row.state === "warn" ? Lithic.gold : Lithic.jasper
+                ink: row.state === "pass" ? Lithic.jade : Lithic.jasper
             }
             Column {
                 width: parent.width - mark.width - parent.spacing

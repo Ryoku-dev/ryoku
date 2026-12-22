@@ -628,7 +628,7 @@ Item {
                     }
                     Label {
                         width: parent.width
-                        text: I18n.tr("Playing opens the card in its own window, inside a locked box. The red bar marks it as a card from someone else.")
+                        text: I18n.tr("Playing opens the card in its own window, inside a locked box. The window title says Untrusted card, because it comes from someone else.")
                         typeRole: "detail"
                         inkRole: "fg2"
                         wrapMode: Text.Wrap
