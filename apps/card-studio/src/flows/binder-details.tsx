@@ -20,6 +20,8 @@ export function verification(entry: Received, print: boolean) {
   }
   const badge = verifiedBadge(entry);
   if (badge) return tr("Verified %1 · issued by %2 · %3", tr(badge.role), badge.issuer, badge.issued);
+  if (entry.badgeCheck === "offline") return tr("The team badge list could not be reached, so no badge is shown. It is checked again the next time you open the binder.");
+  if (entry.badgeCheck === "unverified") return tr("The team lists a badge for this card, but this picture is not signed by the card's own device, so no badge is shown.");
   return tr("This card is a picture. It changes only when they send you a new one.");
 }
 

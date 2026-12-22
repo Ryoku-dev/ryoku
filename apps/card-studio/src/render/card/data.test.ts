@@ -81,7 +81,7 @@ test("a design the Badge tab previews serves its own pictures by name, survives 
   assert.equal((await cardResponse("studio://pack/preview/art.png")).status, 404);
 });
 
-test("a received card serves its record picture, approved motion and design only as Go listed them", async t => {
+test("a received card serves only the print and scene picture Go listed for it", async t => {
   const root = await mkdtemp(join(tmpdir(), "card-traded-"));
   const data = process.env.XDG_DATA_HOME;
   process.env.XDG_DATA_HOME = root;
@@ -91,37 +91,14 @@ test("a received card serves its record picture, approved motion and design only
     listedCards([]);
     await rm(root, { recursive: true, force: true });
   });
-  const dir = join(root, "ryoku", "cards"), design = join(root, "design"), id = "aaaabbbbccccdddd";
+  const dir = join(root, "ryoku", "cards"), id = "aaaabbbbccccdddd";
   await mkdir(dir, { recursive: true });
-  await mkdir(design);
-  const sha = (text: string) => createHash("sha256").update(text).digest("hex");
-  // the record PNG is re-encoded from the picture whose digest the sidecar keeps
-  await writeFile(join(dir, id + "-record.png"), "decoded");
-  await writeFile(join(dir, id + "-record.sha"), sha("picture"));
-  const motion = sha("motion"), motionFile = join(dir, id + "-approved-" + motion + ".webp");
-  await writeFile(motionFile, "motion");
-  await writeFile(join(design, "art.png"), "art");
-  const entry = {
-    id, verified: true, badgeCheck: "ok", record: "",
-    hero: { kind: "custom", source: "", file: join(dir, id + "-record.png"), rev: sha("picture").slice(0, 12), motionFile, motionSha: motion },
-    design: { sha: sha("design"), dir: design, name: "Sample", spec: { badge: { emblem: "" }, card: { art: [{ image: join(design, "art.png") }] } } },
-  };
+  const rev = createHash("sha256").update("print").digest("hex").slice(0, 12);
+  await writeFile(join(dir, id + ".png"), "print");
+  await writeFile(join(dir, id + "-record.png"), "old record");
   const load = (url: string) => cardResponse(url).then(r => r.status);
-  const record = "studio://cards/" + id + "-record.png?v=" + entry.hero.rev;
-  const moving = "studio://cards/" + id + "-approved-" + motion + ".webp?v=" + motion;
-  const art = "studio://pack/" + id + "/art.png?v=" + entry.design.sha;
-  listedCards([entry]);
-  assert.deepEqual([await load(record), await load(moving), await load(art)], [200, 200, 200]);
-  badgePacks({});
-  assert.equal(await load(art), 200);
-  // a record that is neither verified nor live or kept leaves its picture and motion with Go
-  listedCards([{ ...entry, verified: false }]);
-  assert.deepEqual([await load(record), await load(moving), await load(art)], [404, 404, 404]);
-  listedCards([{ ...entry, verified: false, record: "kept", signed: true, publication: "0".repeat(36), approvalState: "historical" }]);
-  assert.deepEqual([await load(record), await load(moving), await load(art)], [200, 200, 200]);
-  await writeFile(join(dir, id + "-record.sha"), sha("other"));
-  await writeFile(motionFile, "changed");
-  assert.deepEqual([await load(record), await load(moving)], [404, 404]);
+  listedCards([{ id, printRev: rev }]);
+  assert.deepEqual([await load("studio://cards/" + id + ".png?v=" + rev), await load("studio://cards/" + id + "-record.png")], [200, 404]);
   listedCards([]);
-  assert.equal(await load(art), 404);
+  assert.equal(await load("studio://cards/" + id + ".png?v=" + rev), 404);
 });

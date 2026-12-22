@@ -143,10 +143,9 @@ function Detail({ entry, busy, choosePrint, index, remove, usePicture }: {
       {print && entry.sceneCreator && <p>{tr("Original by %1", entry.sceneCreator)}</p>}
       <p>{tr("Traded card · added %1", entry.added.slice(0, 10))}</p>
       <p>{verification(entry, print)}</p>
-      {entry.designError && <p role="alert">{entry.designError}</p>}
       <div className="flow-actions">
         {badge && <Button size="compact" variant="outline" aria-expanded={certificate} onClick={() => setCertificate(!certificate)}>{tr("View certificate")}</Button>}
-        {entry.printRev && entry.signed && <Button size="compact" variant="outline" onClick={() => { setPrint(!print); setBack(false); setVideoOpen(false); setCertificate(false); }}>
+        {entry.printRev && <Button size="compact" variant="outline" onClick={() => { setPrint(!print); setBack(false); setVideoOpen(false); setCertificate(false); }}>
           {print ? tr("Show classic card") : entry.scene ? tr("Play shared card")
             : total > 1 ? tr("Show shared prints (%1)", total) : tr("Show shared picture")}</Button>}
       </div>

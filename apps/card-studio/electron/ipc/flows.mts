@@ -253,8 +253,7 @@ export function register(ctx: Context): void {
       return profileRun(["set", "hero.kind=gallery", `hero.source=${source}`], { text: true });
     }
     const base = join(xdg.data(), "ryoku", "cards", id);
-    const record = entry?.verified && entry.badgeCheck === "ok" || entry?.record === "live" || entry?.record === "kept";
-    if (hero?.kind !== "custom" || !(hero.file === `${base}.png` || record && hero.file === `${base}-record.png`)) throw new Refused("Their picture could not be used.");
+    if (hero?.kind !== "custom" || hero.file !== `${base}.png`) throw new Refused("Their picture could not be used.");
     const answer = await run(["profile", "picture", hero.file], ARCHIVE) as { source: string };
     const source = matching(answer.source, /^[a-z0-9_-]+\.(?:png|gif|webp)$/, "Their picture could not be used.");
     return profileRun(["set", "hero.kind=custom", `hero.source=${source}`, "hero.style=photo", "hero.fit=false",

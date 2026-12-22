@@ -43,10 +43,8 @@ export interface BinderEntry {
   sceneSigned?: boolean; scenePin?: BadgeView; sceneArtRev?: string; sceneLevels?: number[][];
   added: string; name: string; tagline: string; epithet: string;
   hero: { kind: string; source: string; file: string; rev?: string; motionFile?: string; motionSha?: string };
-  hw: Hardware; levels: number[][]; badge: BadgeView | null; design: Pack | null;
-  verified: boolean; badgeCheck: string; designError?: string; signed: boolean;
-  publication?: string; approvalState?: string; record: string; recordUpdated: number;
-  style?: string; standName?: string;
+  hw: Hardware; levels: number[][]; badge: BadgeView | null;
+  verified: boolean; badgeCheck: string;
 }
 
 export interface BinderView {

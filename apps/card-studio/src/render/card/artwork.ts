@@ -7,7 +7,7 @@ import type { Hero } from "../../shared/api/card.ts";
 import type { CardState, CardVideo, PlaneName, PlaneRenderer, Rect, RenderContext } from "../core/types.ts";
 import { alpha, label, mix } from "./drawing.ts";
 import type { Face } from "./face.ts";
-import { art, card, centred, cover, designOf, packOf, planeBox, planeRect, rect, recordPicture, stickerOf, windowBox } from "./geometry.ts";
+import { art, card, centred, cover, designOf, packOf, planeBox, planeRect, rect, stickerOf, windowBox } from "./geometry.ts";
 import { COVER, FACE, FIGURE, packUrl, type Images } from "./images.ts";
 import type { Painter } from "./painter.ts";
 
@@ -144,14 +144,9 @@ export function artwork(ctx: RenderContext, g: Painter, images: Images, planes: 
       if (!/^[a-z0-9_-]+(?:\.(?:gif|png))?$/.test(src)) return;
       url = "studio://hero/gallery/" + (src.includes(".") ? src : src + ".png");
     } else if (custom && traded) {
-      // CardFigure.qml: a record's own picture and approved motion sit beside the card
-      const { id, hero: h } = traded, record = recordPicture(traded);
+      const { id, hero: h } = traded;
       if (!/^[0-9a-f]{16}$/.test(id)) return;
-      const still = id + (record && h.file?.endsWith("/" + id + "-record.png") ? "-record.png" : ".png");
-      url = "studio://cards/" + still + (/^[0-9a-f]{12}$/.test(h.rev ?? "") ? "?v=" + h.rev : "");
-      const ext = /\.(gif|webp)$/.exec(h.motionFile ?? "")?.[0], motion = id + "-approved-" + h.motionSha + ext;
-      if (record && ext && /^[0-9a-f]{64}$/.test(h.motionSha ?? "") && h.motionFile!.endsWith("/" + motion) && (playing || capturing))
-        moving = "studio://cards/" + motion + "?v=" + h.motionSha;
+      url = "studio://cards/" + id + ".png" + (/^[0-9a-f]{12}$/.test(h.rev ?? "") ? "?v=" + h.rev : "");
     } else if (custom) {
       if (!media?.poster) return;
       const motion = media.extension === "gif" || media.extension === "webp" ||
