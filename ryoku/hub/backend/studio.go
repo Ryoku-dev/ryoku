@@ -1310,6 +1310,17 @@ func studioCommand(args []string, stdin io.Reader) (any, error) {
 	}
 	ok := map[string]bool{"ok": true}
 	switch args[0] {
+	case "card-file":
+		if err := need(3, "card-file <project> <out.ryocard>"); err != nil {
+			return nil, err
+		}
+		var reply bytes.Buffer
+		err := studioCardFile(args[1], args[2], &reply)
+		if reply.Len() > 0 {
+			// a card that failed its checks answers with the rows, so the person sees why
+			return json.RawMessage(bytes.TrimSpace(reply.Bytes())), nil
+		}
+		return nil, err
 	case "video":
 		return runStudioVideo(args[1:])
 	case "music":

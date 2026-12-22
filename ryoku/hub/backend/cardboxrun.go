@@ -117,15 +117,18 @@ type cardboxHostArg struct {
 	Entry  string            `json:"entry"`
 	Width  int               `json:"width"`
 	Height int               `json:"height"`
-	Loop   int               `json:"loop"`
+	Loop   float64           `json:"loop"`
 	Frames int               `json:"frames"`
 	Settle int               `json:"settle"`
 	Colors map[string]string `json:"colors"`
 	Card   struct {
-		Name   string `json:"name"`
-		Width  int    `json:"width"`
-		Height int    `json:"height"`
+		Name    string `json:"name"`
+		Tagline string `json:"tagline"`
+		Epithet string `json:"epithet"`
+		Width   int    `json:"width"`
+		Height  int    `json:"height"`
 	} `json:"card"`
+	Planes map[string]string `json:"planes"`
 }
 
 // cardboxStage unpacks the card into a fresh private folder and returns the job for the box.
@@ -148,9 +151,9 @@ func cardboxStage(o cardboxOpened, mode string, t cardboxTools, seconds int) (jo
 	if err = cardfileExtract(o.zip, filepath.Join(work, "card")); err != nil {
 		return fail(err)
 	}
-	a := cardboxHostArg{Mode: mode, Entry: o.entry.Entry, Loop: cardboxLoopSeconds, Frames: cardboxFrames, Settle: 800,
-		Colors: map[string]string{"background": "#14161c", "foreground": "#f2f2f2", "accent": "#7aa2f7"}}
+	a := cardboxHostArg{Mode: mode, Entry: o.entry.Entry, Frames: cardboxFrames, Settle: 800}
 	a.Card.Name, a.Card.Width, a.Card.Height = o.entry.Name, 630, 880
+	cardboxFaceData(&a, o.zip, filepath.Join(work, "card"))
 	job = cardboxJob{Mode: mode, Bwrap: t.bwrap, Weston: t.weston, QtDir: t.qtDir, Card: filepath.Join(work, "card"), Host: t.host,
 		Out: filepath.Join(work, "out"), Sock: filepath.Join(work, "sock"), Seconds: seconds, Width: cardboxWidth, Height: cardboxHeight}
 	if mode == "play" {

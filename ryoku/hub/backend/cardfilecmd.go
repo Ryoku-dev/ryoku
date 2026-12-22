@@ -213,13 +213,17 @@ func cardfileFolderZip(dir string, m cardManifest) ([]byte, error) {
 
 // cardfileMake builds the card from a folder, signs and seals it, and runs the receiver's checks on the result.
 func cardfileMake(folder, outPath string, out io.Writer) error {
+	return cardfileMakeNamed(folder, filepath.Base(filepath.Clean(folder)), outPath, out)
+}
+
+func cardfileMakeNamed(folder, name, outPath string, out io.Writer) error {
 	seed, e := badgeDeviceSeed()
 	if e != nil {
 		return e
 	}
 	defer clear(seed)
 	m := cardManifest{
-		V: 2, Name: cardfileCap(filepath.Base(filepath.Clean(folder)), 64), CardID: cardIDText(badgeDevicePublic(seed)),
+		V: 2, Name: cardfileCap(name, 64), CardID: cardIDText(badgeDevicePublic(seed)),
 		Seq: time.Now().Unix(), Created: time.Now().UTC().Format(time.RFC3339), Qt: cardfileQtVersion(), Entry: "Card.qml",
 	}
 	for ext := range cardfileMusicExt {
@@ -238,6 +242,7 @@ func cardfileMake(folder, outPath string, out io.Writer) error {
 	r := cardfileInspect(sealed, qr)
 	reply := map[string]any{"ok": r.OK, "path": "", "qr": "", "checks": r.Checks}
 	if !r.OK {
+		reply["error"] = "the card did not pass its checks and was not written"
 		cardfilePrint(out, reply)
 		return errors.New("the card did not pass its checks and was not written")
 	}

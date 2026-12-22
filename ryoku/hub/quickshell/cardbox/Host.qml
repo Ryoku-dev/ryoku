@@ -20,10 +20,19 @@ Window {
     visible: true
     color: "black"
 
+    // The plane pictures of a Studio card, by name, as the items a face wraps in a ShaderEffectSource.
+    property var planeItems: ({})
+    onPlaneItemsChanged: if (loader.item) give(loader.item)
+
+    // The card's data. Only these values reach a face: see cardboxFaceFields in cardboxdata.go.
+    // The machine's own figures are zero, never read from here.
     function give(item) {
         const given = {
-            time: clock, loop: job.loop, playing: !render, colors: job.colors,
-            card: ({ name: job.card.name, width: designW, height: designH })
+            time: clock, loop: job.loop, playing: !render, colors: job.colors, planes: planeItems,
+            card: ({
+                name: job.card.name, tagline: job.card.tagline, epithet: job.card.epithet, width: designW, height: designH,
+                power: 0, threads: 0, ramGb: 0, typeLine: "", tier: ({ name: "" }), foil: Qt.vector2d(0, 0)
+            })
         }
         for (const key in given)
             if (key in item) item[key] = given[key]
@@ -32,6 +41,26 @@ Window {
     function fail(code) {
         console.log("HOSTFAIL", code)
         Qt.exit(3)
+    }
+
+    Item {
+        id: planeLayer
+        visible: false
+        Repeater {
+            model: Object.keys(root.job.planes || ({}))
+            delegate: PlaneImage {
+                required property string modelData
+                name: modelData
+                file: "file:///card/" + root.job.planes[modelData]
+                time: root.clock
+                loop: root.job.loop
+            }
+            onItemAdded: (index, item) => {
+                const all = Object.assign({}, root.planeItems)
+                all[item.name] = item
+                root.planeItems = all
+            }
+        }
     }
 
     Item {
@@ -109,6 +138,6 @@ Window {
     Timer {
         interval: root.job.settle
         running: root.render && loader.status === Loader.Ready
-        onTriggered: root.shot("poster.png", root.next)
+        onTriggered: { root.give(loader.item); root.shot("poster.png", root.next) }
     }
 }

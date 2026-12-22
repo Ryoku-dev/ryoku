@@ -70,7 +70,8 @@ Look and use
   ryoku-hub studio unwear
   ryoku-hub studio worn
   ryoku-hub studio open <id> [section]           open it in Card Studio
-  ryoku-hub studio pack <id>                     the design pack, saved to a folder or zip`
+  ryoku-hub studio pack <id>                     the design pack, saved to a folder or zip
+  ryoku-hub studio card-file <id> <out.ryocard>  a sealed card file; its QR text is in the answer`
 
 func studioCLI(args []string, stdin io.Reader) (any, error) {
 	ok := map[string]bool{"ok": true}
