@@ -1036,8 +1036,9 @@ countdown, `starting`, `recording`, `paused`, `stopping`, then `saved` or
 
 [Ryoni](https://github.com/Ryoku-dev/ryoni) has its own releases. On Arch and
 CachyOS the Ryoku apps commands above manage its package. For per-user installs,
-use the standalone installer and its uninstall option. Ryoku never installs the
-assistant automatically at first login.
+use the standalone installer and its uninstall option. The Arch and CachyOS
+installers include the assistant by default, and you can untick it there. Nothing
+installs it later: not the first login, and not `ryoku update`.
 
 ## Environment and state
 

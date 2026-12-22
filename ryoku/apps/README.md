@@ -61,8 +61,8 @@ A shell *surface* is a fourth thing and does not live here. `ryoshot` and
   shell's wallpaper picker (Super+W), not here; ryowalls was sunset.
 - `ryostore/` The store: Ryostore's Gio client and the `ryostore` backend
   for desktop designs and other optional content.
-- [Ryoni](https://github.com/Ryoku-dev/ryoni) is an optional, separately
-  released assistant. On Arch and CachyOS, use **Apps → Ryoku apps**
+- [Ryoni](https://github.com/Ryoku-dev/ryoni) is a separately released
+  assistant, installed by default on new Arch and CachyOS systems. There, use **Apps → Ryoku apps**
   to install, update or remove it. **Super+K → Bots** opens quick chat.
 
 ## Single-instance launch

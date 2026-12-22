@@ -99,7 +99,9 @@ what lets two computers called `ryoku` both keep theirs.
 
 On Arch and CachyOS, open **Apps → Ryoku apps** to install,
 update or remove [Ryoni](https://github.com/Ryoku-dev/ryoni). The launcher
-entry opens Ryoni, where you manage bots, providers and permissions.
+entry opens Ryoni, where you manage bots, providers and permissions. New Arch and
+CachyOS systems have it by default; systems installed before that do not get it on
+update.
 **Super+K → Bots** shares its conversations, drafts and tasks.
 
 ## How it opens

@@ -163,7 +163,7 @@ Six apps have their own repositories, each with the same two branches:
 | RyoManager | `Ryoku-dev/ryomanager` | built in: a dependency of `ryoku-desktop` |
 | Ryotunes | `Ryoku-dev/ryotunes` | an optional package |
 | Ryoport | `Ryoku-dev/ryoport` | an optional package |
-| Ryoni | `Ryoku-dev/ryoni` | an optional package on Arch and CachyOS |
+| Ryoni | `Ryoku-dev/ryoni` | a package on Arch and CachyOS, installed by default on new systems |
 | Hikari | `Ryoku-dev/hikari` | an optional package, never installed by default |
 | Ryostore | `Ryoku-dev/ryostore-app` | built in: pinned in `release/packages/ryoku-desktop/ryostore-source.sh`, then updates itself |
 
@@ -551,9 +551,9 @@ transactions over the same names. Best-effort: a box with no mirror or no
 network reports what did not land and the update moves on. `ryoku verify`
 answers the same diff read-only, so two machines can be compared line by line.
 
-[Ryoni](https://github.com/Ryoku-dev/ryoni) is an optional app with its own
-releases. On Arch and CachyOS, **Apps → Ryoku apps** manages the
-package. Upgrading the desktop leaves installation of the assistant up to you.
+[Ryoni](https://github.com/Ryoku-dev/ryoni) has its own releases. New Arch and
+CachyOS systems get it by default, and **Apps → Ryoku apps** manages the
+package. Upgrading the desktop does not add it to a system that does not have it.
 
 ### Upgrading from Oni on Hyperion
 
