@@ -6,6 +6,16 @@
   Quickshell "classic" window and its rail button are gone. If Electron cannot
   start or has no WebGL2, the Quickshell Studio opens the same section;
   `RYOKU_CARD_STUDIO=qml` or `ryoku-shell studio use qml` keeps it for good.
+- **The Sends line follows the helper's read-aloud voice.** The Oni Helper page
+  read the voice-typing engine, so the cloud-voice sentence was wrong in both
+  directions. It reads the voice the helper reads aloud with, from the helper's
+  own status.
+
+- **A policy Ryoku did not write has no button in the Hub either.** The page
+  checked held and installed before foreign, so an admin-written entry equal to
+  the packaged URL showed a Take it back button that asks for nothing and
+  changes nothing. Foreign is checked first, like Ryoni.
+
 - **A leftover is shown one next step.** The helper ends its browser line with the
   terminal command, and the page put that sentence straight above the control that
   runs it. The shown note drops the command now; the tool's own output keeps it for

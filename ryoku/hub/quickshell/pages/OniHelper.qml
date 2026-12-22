@@ -22,9 +22,9 @@ Item {
     property bool missing: false
     property bool loaded: false
     property string pendingRow: ""
-    // The voice this desktop reads answers with. A cloud voice takes the answer's
-    // text to its own service, so the row names it like the helper's own line does.
-    readonly property string readVoice: String(Changes.value({ store: "dictation", key: "tts" }) || "")
+    // The voice the helper reads answers with (helper.tts.voice, from its own
+    // status). A cloud voice takes the text to its service, so the row names it.
+    readonly property string readVoice: prefs && prefs.voice ? String(prefs.voice) : ""
     // Which switch is moving and which way, while its job runs.
     property var switchJob: null
     onJobChanged: if (!job) switchJob = null
@@ -234,7 +234,6 @@ Item {
     }
 
     Component.onCompleted: {
-        Changes.ensureStore("dictation", Qt.resolvedUrl("../components/voice-typing/DictationStore.qml"));
         refresh();
     }
     onWindowActiveChanged: if (windowActive) revisited()

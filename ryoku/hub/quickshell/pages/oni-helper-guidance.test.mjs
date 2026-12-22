@@ -131,6 +131,7 @@ test('the read after a take-back says what the row does next', () => {
     assert.equal(guidance.leftoverRead({ available: true, held: true }), 'held');
     assert.equal(guidance.leftoverRead({ available: true, installed: true }), 'held');
     assert.equal(guidance.leftoverRead({ available: true, held: false, installed: false }), 'clear');
+    assert.equal(guidance.leftoverRead({ available: true, installed: true, held: false, foreign: '/etc/firefox/policies/policies.json' }), 'foreign');
     assert.equal(guidance.leftoverRead({ available: false, held: false, foreign: '/usr/lib/firefox/distribution/policies.json' }), 'foreign');
     const clear = guidance.leftoverRow('clear', 'Firefox', '', tr);
     assert.equal(clear.done, true);
@@ -242,6 +243,6 @@ test('the Sends line names the chosen cloud voice', () => {
     assert.doesNotMatch(schema.selectionsDetail('piper:x'), /ElevenLabs|OpenAI/);
     const page = readFileSync(new URL('./OniHelper.qml', import.meta.url), 'utf8');
     assert.match(page, /Schema\.selectionsDetail\(root\.readVoice\)/, "the row ignores the chosen voice");
-    assert.match(page, /store: "dictation", key: "tts"/, "the voice is not the one the desktop reads with");
-    assert.match(page, /ensureStore\("dictation"/, "the voice is never loaded");
+    assert.match(page, /readVoice: prefs && prefs\.voice/, "the voice is not the one the helper reads aloud with");
+    assert.doesNotMatch(page, /dictation/, "the voice-typing engine is not the read-aloud voice");
 });

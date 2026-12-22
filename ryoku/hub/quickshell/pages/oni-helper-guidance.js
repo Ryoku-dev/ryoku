@@ -77,10 +77,12 @@ function leftAnswer(rows, id, answer) {
 function leftoverRead(data) {
     if (data === null || data === undefined)
         return "unread";
-    if (data.held === true || data.installed === true)
-        return "held";
+    // Same order as Ryoni: a policy Ryoku did not write has no button, even when
+    // the file holds the packaged URL and so reads as installed.
     if (data.foreign)
         return "foreign";
+    if (data.held === true || data.installed === true)
+        return "held";
     return "clear";
 }
 
