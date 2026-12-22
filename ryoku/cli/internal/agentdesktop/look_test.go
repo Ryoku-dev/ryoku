@@ -4,7 +4,10 @@ import (
 	"context"
 	"crypto/sha256"
 	"fmt"
+	"os"
+	"path/filepath"
 	"slices"
+	"strconv"
 	"testing"
 	"time"
 
@@ -193,6 +196,26 @@ func TestEveryDialogIsKnownAsOne(t *testing.T) {
 		{"spin box", 52, "spin button"}, {"button with drop down", 43, "button"}, {"search box", 79, "search box"}, {"text", 40, "password text"}, {"filler", 20, "filler"}} {
 		if got := roleOf(c.name, c.number); got != c.want {
 			t.Errorf("%s (%d) is read as %q, not %q", c.name, c.number, got, c.want)
+		}
+	}
+}
+
+// An owner can lock with another program than Ryoku's own.
+func TestAnyLockScreenHoldsAgentsBack(t *testing.T) {
+	procDir = t.TempDir()
+	t.Setenv("XDG_RUNTIME_DIR", t.TempDir())
+	defer func() { procDir, lockSeen.at = "/proc", time.Time{} }()
+	for i, name := range []string{"bash", "hyprlock"} {
+		dir := filepath.Join(procDir, strconv.Itoa(100+i))
+		if err := os.MkdirAll(dir, 0o700); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(filepath.Join(dir, "comm"), []byte(name+"\n"), 0o600); err != nil {
+			t.Fatal(err)
+		}
+		lockSeen.at = time.Time{}
+		if got := secureOpen(); got != (name == "hyprlock") {
+			t.Errorf("with %s running, held is %v", name, got)
 		}
 	}
 }

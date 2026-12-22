@@ -7,6 +7,7 @@ import (
 	"path/filepath"
 	"strconv"
 	"strings"
+	"sync"
 	"syscall"
 	"time"
 )
@@ -45,8 +46,39 @@ func secureOpen() bool {
 			return true
 		}
 	}
-	return false
+	return lockerRuns()
 }
+
+// lockers are the lock screens an owner may use instead of Ryoku's.
+var lockers = map[string]bool{"hyprlock": true, "swaylock": true, "gtklock": true, "waylock": true, "qylock": true}
+
+var lockSeen struct {
+	sync.Mutex
+	at   time.Time
+	runs bool
+}
+
+// lockerRuns looks through the processes at most twice a second.
+func lockerRuns() bool {
+	lockSeen.Lock()
+	defer lockSeen.Unlock()
+	if time.Since(lockSeen.at) < 500*time.Millisecond {
+		return lockSeen.runs
+	}
+	lockSeen.runs = false
+	names, _ := filepath.Glob(procDir + "/[0-9]*/comm")
+	for _, name := range names {
+		if body, err := os.ReadFile(name); err == nil && lockers[strings.TrimSpace(string(body))] {
+			lockSeen.runs = true
+			break
+		}
+	}
+	lockSeen.at = time.Now()
+	return lockSeen.runs
+}
+
+// procDir is where the processes are; tests swap it.
+var procDir = "/proc"
 
 // lockerAlive looks for the lock screen started with this token.
 func lockerAlive(token string) bool {

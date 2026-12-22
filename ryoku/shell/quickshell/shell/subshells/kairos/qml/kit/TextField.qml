@@ -1,5 +1,5 @@
 import QtQuick
-import Ryoku.Bus
+import Ryoku.Ui.Singletons
 
 Item {
     id: box
