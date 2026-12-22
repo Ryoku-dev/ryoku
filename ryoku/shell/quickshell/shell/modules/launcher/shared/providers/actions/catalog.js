@@ -29,9 +29,9 @@ var CATALOG = [
     { id: "qr-scan",          name: "Scan QR Code",       description: "Reads a QR code shown on screen", category: "Tools",      icon: "qr",          exec: ["ryoku-cmd-qr-scan"] },
     { id: "google-lens",      name: "Google Lens",        description: "Search an area of the screen with Google Lens", category: "Tools",      icon: "image-search",exec: ["ryoku-cmd-google-lens"] },
 
-    { id: "media-play-pause", name: "Play / Pause",       description: "Plays or pauses what is playing", category: "Media",      icon: "play",        exec: ["playerctl", "play-pause"] },
-    { id: "media-next",       name: "Next Track",         description: "Skips to the next track", category: "Media",      icon: "skip-next",   exec: ["playerctl", "next"] },
-    { id: "media-previous",   name: "Previous Track",     description: "Goes back to the previous track", category: "Media",      icon: "skip-prev",   exec: ["playerctl", "previous"] },
+    { id: "media-play-pause", name: "Play / Pause",       description: "Plays or pauses what is playing", category: "Media",      icon: "play",        exec: ["ryoku-media", "play-pause"] },
+    { id: "media-next",       name: "Next Track",         description: "Skips to the next track", category: "Media",      icon: "skip-next",   exec: ["ryoku-media", "next"] },
+    { id: "media-previous",   name: "Previous Track",     description: "Goes back to the previous track", category: "Media",      icon: "skip-prev",   exec: ["ryoku-media", "previous"] },
     { id: "recognize-music",  name: "Recognize Music",    description: "Finds the name of the song that is playing", category: "Media",      icon: "music",       exec: ["ryoku-cmd-songrec"] },
     { id: "media-visualizer", name: "Audio Visualizer",   description: "Shows the music as moving bars on the desktop", category: "Media",      icon: "wave",        surface: "visualizer" },
 

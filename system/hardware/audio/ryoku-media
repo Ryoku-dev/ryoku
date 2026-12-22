@@ -1,25 +1,56 @@
 #!/usr/bin/env bash
-# ryoku-media: the play and pause keys. Some headphones send play and pause a
-# few milliseconds apart for one tap, so any second call inside the window is
-# dropped, whichever verb it carries, instead of undoing the first.
+# ryoku-media: the media keys. The shell runs them, so a key acts on the player
+# the bar shows. Bare playerctl takes the first player on the bus, often a paused
+# browser tab, and is only the fallback for when the shell cannot be reached.
+#
+# Some headphones send play and pause a few milliseconds apart for one tap, so a
+# second one inside the window is dropped instead of undoing the first. Skips have
+# no such echo, and quick repeats of them are meant.
 set -euo pipefail
 
 window_us=200000
 verb="${1:-play-pause}"
-dir="${XDG_RUNTIME_DIR:-/tmp/ryoku-media-$(id -u)}"
-mkdir -p "$dir"
-stamp="$dir/ryoku-media-tap"
 
-exec 9>>"$stamp.lock"
-flock 9
-now=${EPOCHREALTIME//[!0-9]/}
-prev=""
-[[ -f $stamp ]] && prev=$(<"$stamp")
-if [[ $prev =~ ^[0-9]+$ ]] && ((now - prev >= 0 && now - prev < window_us)); then
-	exit 0
+case $verb in
+play | pause | play-pause)
+	dir="${XDG_RUNTIME_DIR:-/tmp/ryoku-media-$(id -u)}"
+	mkdir -p "$dir"
+	stamp="$dir/ryoku-media-tap"
+
+	exec 9>>"$stamp.lock"
+	flock 9
+	now=${EPOCHREALTIME//[!0-9]/}
+	prev=""
+	[[ -f $stamp ]] && prev=$(<"$stamp")
+	if [[ $prev =~ ^[0-9]+$ ]] && ((now - prev >= 0 && now - prev < window_us)); then
+		exit 0
+	fi
+	printf '%s\n' "$now" >"$stamp"
+	# release before the player runs, so a slow one cannot stretch the window
+	exec 9>&-
+	;;
+next | previous) ;;
+*) exec playerctl "$@" ;;
+esac
+
+if (($# <= 1)); then
+	status=0
+	reply=$(timeout 2 ryoku-shell ipc call media control "$verb" 2>/dev/null) || status=$?
+	# the shell has the key and may still act on it, so playerctl would act twice
+	if ((status == 124)); then
+		echo "ryoku-media: the shell did not answer" >&2
+		exit 1
+	fi
+	case $reply in
+	ok) exit 0 ;;
+	none)
+		echo "ryoku-media: no player" >&2
+		exit 1
+		;;
+	unsupported)
+		echo "ryoku-media: the player cannot $verb now" >&2
+		exit 1
+		;;
+	esac
 fi
-printf '%s\n' "$now" >"$stamp"
-# release before playerctl runs, so a slow player cannot stretch the window
-exec 9>&-
-
 exec playerctl "$verb" "${@:2}"

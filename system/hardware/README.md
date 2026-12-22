@@ -117,10 +117,12 @@ in the machine, and do not waste power doing it.
     BOOST toggle (`qsbar.audioBoost`): off caps at 100%, on at 150%. The keys go
     through it rather than calling `wpctl` inline so the stepping lives in one
     place.
-  - `ryoku-media` Runs `playerctl` for the `XF86AudioPlay` (play-pause) and
-    `XF86AudioPause` (pause) keys, dropping any second call within 200 ms. Some
-    headphones send play and pause together for one tap; without the window the
-    second key would undo the first.
+  - `ryoku-media` Runs the media keys (play-pause, pause, next and previous) on
+    the player the bar shows, by asking the shell
+    (`ryoku-shell ipc call media control <verb>`), and falls back to
+    `playerctl` when the shell cannot be reached. A second play or pause within
+    200 ms is dropped: some headphones send both for one tap, and the second
+    would undo the first. Skips always count.
 - `network/`
   - `ryoku-wifi-powersave` Disables, then restores, 802.11 power-save on every
     WiFi device for the shell's Game Mode, via `iw`, so the radio stays fully awake

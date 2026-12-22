@@ -21,6 +21,8 @@ on:
       - 'system/hardware/audio/ryoku-bt-audio'
       - 'tests/bluetooth-audio-policy.sh'
       - 'tests/bt-audio-codec.sh'
+      - 'system/hardware/audio/ryoku-media'
+      - 'tests/media-keys.sh'
       - 'system/hardware/bluetooth/ryoku-bluetooth-power'
       - 'system/hardware/bluetooth/ryoku-bluetooth-reset'
       - 'system/hardware/bluetooth/ryoku-bluetooth-reset.service'
@@ -45,6 +47,8 @@ on:
       - 'system/hardware/audio/ryoku-bt-audio'
       - 'tests/bluetooth-audio-policy.sh'
       - 'tests/bt-audio-codec.sh'
+      - 'system/hardware/audio/ryoku-media'
+      - 'tests/media-keys.sh'
       - 'system/hardware/bluetooth/ryoku-bluetooth-power'
       - 'system/hardware/bluetooth/ryoku-bluetooth-reset'
       - 'system/hardware/bluetooth/ryoku-bluetooth-reset.service'
@@ -80,6 +84,10 @@ jobs:
       - name: Per-device codec memory
         shell: bash
         run: bash tests/bt-audio-codec.sh
+
+      - name: Headphone and keyboard media keys
+        shell: bash
+        run: bash tests/media-keys.sh
 
       - name: Bluetooth power choice
         shell: bash

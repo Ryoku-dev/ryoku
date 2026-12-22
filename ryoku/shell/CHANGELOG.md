@@ -1,6 +1,12 @@
 # Changelog: ryoku/shell/
 
 ## Unreleased
+- **The media keys, the bar and the headset follow one player.** A `media` IPC
+  target runs play, pause, next and previous on the player the bar shows. A
+  player that restarts while paused gets its place back, Ryotunes comes before a
+  paused browser tab until something plays, a player on this machine comes
+  before the same kind on a phone over KDE Connect, and a player picked in
+  Orpheus's media card stays picked.
 - **An app keeps its icon in Orpheus's launcher after you open it (#1237).**
   The icon fades as the launcher closes and never came back on the next open.
 - **A message its app closes stays in the notification history (#1236).**

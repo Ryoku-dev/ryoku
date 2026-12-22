@@ -137,7 +137,7 @@ func keys(chord, reply string) func(context.Context, *voiceRun, []string) (strin
 func media(command, reply string) func(context.Context, *voiceRun, []string) (string, error) {
 	return func(ctx context.Context, v *voiceRun, _ []string) (string, error) {
 		v.op = "media." + command
-		if out, err := exec.CommandContext(ctx, "playerctl", command).CombinedOutput(); err != nil {
+		if out, err := exec.CommandContext(ctx, "ryoku-media", command).CombinedOutput(); err != nil {
 			return "", fmt.Errorf("nothing is playing: %s", strings.TrimSpace(string(out)))
 		}
 		return reply, nil

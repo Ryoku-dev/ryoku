@@ -1,6 +1,8 @@
 # Changelog: ryoku/hyprland/
 
 ## Unreleased
+- **Next and previous go to the player the bar shows.** The keys run
+  `ryoku-media`, like play and pause, instead of bare `playerctl`.
 - **Turning HDR off no longer leaves the monitor in HDR (#1202).** Hyprland
   only clears the monitor's HDR signal while the output still allows HDR, so
   `ryoku-monitor` now changes the colours first and turns HDR support off after.

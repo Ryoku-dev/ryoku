@@ -3,6 +3,11 @@
 ## Unreleased
 
 ### Changed
+- `audio/ryoku-media`: **the media keys act on the player the bar shows.** Next
+  and previous ran bare `playerctl`, which takes the first player on the bus, so
+  a paused browser tab could get the key while a song played. All the keys now ask
+  the shell for its player and use `playerctl` only when the shell cannot be
+  reached. Quick repeated skips all count. Covered by `tests/media-keys.sh`.
 - `bluetooth/ryoku-bt-agent`: **the pairing agent no longer wakes every second.**
   The helper holds `bluetoothctl`'s stdin open with `sleep infinity`, as the
   Hyperion unit did, instead of `tail -f /dev/null`.

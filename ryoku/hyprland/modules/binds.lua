@@ -196,8 +196,8 @@ hl.bind(K("XF86AudioMicMute"),     hl.dsp.exec_cmd("wpctl set-mute @DEFAULT_AUDI
 -- headphones send both keys for one tap (ryoku-media drops the echo) and pause when taken off
 hl.bind(K("XF86AudioPlay"),        hl.dsp.exec_cmd("ryoku-media play-pause"),                         { locked = true })
 hl.bind(K("XF86AudioPause"),       hl.dsp.exec_cmd("ryoku-media pause"),                              { locked = true })
-hl.bind(K("XF86AudioNext"),        hl.dsp.exec_cmd("playerctl next"),                                 { locked = true })
-hl.bind(K("XF86AudioPrev"),        hl.dsp.exec_cmd("playerctl previous"),                             { locked = true })
+hl.bind(K("XF86AudioNext"),        hl.dsp.exec_cmd("ryoku-media next"),                               { locked = true })
+hl.bind(K("XF86AudioPrev"),        hl.dsp.exec_cmd("ryoku-media previous"),                           { locked = true })
 hl.bind(K(mod .. " + SHIFT + A"), hl.dsp.exec_cmd("ryoku-restart-audio")) -- recover audio when sound stops coming back
 
 -- Lock keys. The bind never consumes the key, so the xkb lock (and the

@@ -24,8 +24,8 @@ ShellRoot {
         onTriggered: {
             if (typeof PillSingletons.Media.pick !== "function")
                 throw new Error("MEDIA-PLAYER-PICKER-PROBE-FAIL");
-            const blankPlayer = { isPlaying: false, trackTitle: "" };
-            const pausedPlayer = { isPlaying: false, trackTitle: "Paused track" };
+            const blankPlayer = { identity: "Blank", isPlaying: false, trackTitle: "" };
+            const pausedPlayer = { identity: "Paused", isPlaying: false, trackTitle: "Paused track" };
             if (PillSingletons.Media.pick([blankPlayer, pausedPlayer]) !== pausedPlayer)
                 throw new Error("MEDIA-PAUSED-PLAYER-PROBE-FAIL");
             console.log("SHELL-POPOUT-PROBE-PASS");
