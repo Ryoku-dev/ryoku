@@ -3,6 +3,7 @@ pragma ComponentBehavior: Bound
 import QtQuick
 import Quickshell
 import Quickshell.Wayland
+import Ryoku.Bus
 import shell.services
 import Ryoku.Ui.Singletons
 import Lithic as L
@@ -40,6 +41,8 @@ PanelWindow {
 
     screen: modelData
     visible: root.action !== ""
+    // agents keep their keys off it
+    onVisibleChanged: Bus.call("agent.secure", { on: root.visible, question: true })
     color: "transparent"
     exclusionMode: ExclusionMode.Ignore
     WlrLayershell.layer: WlrLayer.Top

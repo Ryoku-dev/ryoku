@@ -61,26 +61,35 @@ func secureSurface(name string, up bool) {
 }
 
 // startSecure lets the shell's own password fields, such as Wi-Fi's, say when
-// they have the keyboard.
+// they have the keyboard, and its power menu and questions too: Enter there
+// shuts down, whatever window the compositor still calls focused.
 func (d *daemon) startSecure() {
 	left, _ := filepath.Glob(filepath.Join(secureDir(), "secure-*"))
 	for _, path := range left {
 		_ = os.Remove(path)
 	}
-	held := time.AfterFunc(time.Hour, func() { secureSurface("field", false) })
-	held.Stop()
+	held := map[string]*time.Timer{}
+	for _, name := range []string{"field", "question"} {
+		held[name] = time.AfterFunc(time.Hour, func() { secureSurface(name, false) })
+		held[name].Stop()
+	}
 	d.registerCall("agent.secure", func(raw json.RawMessage) (any, error) {
 		var p struct {
-			On bool `json:"on"`
+			On       bool `json:"on"`
+			Question bool `json:"question"`
 		}
 		if err := json.Unmarshal(raw, &p); err != nil {
 			return nil, err
 		}
-		held.Stop()
-		secureSurface("field", p.On)
+		name := "field"
+		if p.Question {
+			name = "question"
+		}
+		held[name].Stop()
+		secureSurface(name, p.On)
 		if p.On {
 			// a shell that is restarted never says off
-			held.Reset(10 * time.Minute)
+			held[name].Reset(10 * time.Minute)
 		}
 		return map[string]any{"ok": true}, nil
 	})

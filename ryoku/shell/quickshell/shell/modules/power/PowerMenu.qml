@@ -5,6 +5,7 @@ import QtQuick.Effects
 import Quickshell
 import Quickshell.Wayland
 import Lithic
+import Ryoku.Bus
 import Ryoku.Ui.Singletons
 import shell.services
 import "../ask/look"
@@ -20,6 +21,8 @@ Scope {
     property string openMon: ""
     property string drawMon: ""
     readonly property bool open: root.openMon !== ""
+    // agents keep their keys off it
+    onOpenChanged: Bus.call("agent.secure", { on: root.open, question: true })
     readonly property bool shown: root.open || closing.running
 
     readonly property var actions: [

@@ -73,6 +73,13 @@ func TestPasswordSurfacesHoldAgentsBack(t *testing.T) {
 		}
 		waitMarked(t, "field", on)
 	}
+	// a question of the desktop has a mark of its own
+	for _, body := range []string{`{"on":true,"question":true}`, `{"on":false}`} {
+		if _, err := field(json.RawMessage(body)); err != nil {
+			t.Fatal(err)
+		}
+		waitMarked(t, "question", true)
+	}
 	// off and on again at once: the late removal must not win
 	secureSurface("keyring", true)
 	secureSurface("keyring", false)

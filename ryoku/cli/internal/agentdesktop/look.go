@@ -43,6 +43,8 @@ type deskLook struct {
 	// the pixels every box and pointer coordinate is in
 	Width  int `json:"width"`
 	Height int `json:"height"`
+	// where the window is in the picture, when the compositor says
+	Box []int `json:"box,omitempty"`
 	// the owner is using the mouse or keyboard right now
 	OwnerBusy bool `json:"ownerBusy,omitempty"`
 	// what typed text would reach in this window's terminals: open, secret or unknown
@@ -93,6 +95,7 @@ func lookAtDesktop(ctx context.Context, client *wm.Client, windowID string, pict
 		if target.Placed {
 			scaled := func(v int) int { return int(math.Round(float64(v) * shot.Scale)) }
 			shot.Window = []int{scaled(target.X - shot.X), scaled(target.Y - shot.Y), scaled(target.Width), scaled(target.Height)}
+			out.Box = shot.Window
 			if err := saveCapture(shot); err != nil {
 				return deskLook{}, err
 			}
