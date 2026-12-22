@@ -102,12 +102,7 @@ func TestSubshellPresetCannotSelectAnotherItemsLauncher(t *testing.T) {
 func TestShippedSubshellPresetSelectsItsLauncher(t *testing.T) {
 	f := newShellFixture(t)
 	for _, id := range []string{"kairos", "orpheus"} {
-		path := filepath.Join("..", "..", "..", "shell", "quickshell", "shell", "subshells", id, "item.toml")
-		raw, err := os.ReadFile(path)
-		if err != nil {
-			t.Fatal(err)
-		}
-		f.addShipped(id, string(raw))
+		f.copyShipped(id)
 	}
 	f.writeConfig("shell.json", map[string]any{"barStyle": "orpheus", "dock": map[string]any{"design": "ryoku"}, "unrelated": "keep"})
 	f.writeConfig("launcher.json", map[string]any{"variant": "orpheus", "hiddenApps": []string{"private.desktop"}})

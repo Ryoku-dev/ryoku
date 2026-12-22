@@ -72,7 +72,7 @@ var rows = [
       detail: "Fixed colours, or the colours of your wallpaper",
       keywords: ["palette", "theme", "colors", "fastfetch palette"],
       control: "segmented", bind: t("ff.palette"), options: colourModes },
-    { id: "greeting-accent", section: "greeting", label: "Accent colour",
+    { id: "greeting-accent", section: "greeting", label: "Label colour",
       detail: "Tints the label column of every line",
       keywords: ["color", "accent", "keys colour", "hex"],
       control: "color", bind: t("ff.accent"), "default": "#e2342a",

@@ -36,3 +36,8 @@ name = "Kairos"
 description = "The Kairos clock island opens into an Android-style app drawer."
 entry = "qml/launcher/Main.qml"
 preview = "qml/launcher/Preview.qml"
+
+[[provides.settings]]
+id = "kairos-settings"
+name = "Kairos"
+file = "data/settings/kairos-settings.json"

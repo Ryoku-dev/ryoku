@@ -117,3 +117,25 @@ test("a reset reaches only the item's own places", () => {
     ]);
     assert.deepEqual(plain(lib.ownBinds(idx, idx.items[1])), [{ store: "items", key: "ii-x/" }]);
 });
+
+// Settings draws the shipped subshells' own options, so a row must use a key the subshell reads
+// and the default it falls back to; otherwise "Changed" and Reset would lie.
+for (const [id, file] of [["kairos", "IslandSettings.qml"], ["orpheus", "Prefs.qml"]]) {
+    test(`every ${id} row matches the key and default ${id} uses`, () => {
+        const base = new URL(`../../../shell/quickshell/shell/subshells/${id}/`, import.meta.url);
+        const data = JSON.parse(fs.readFileSync(new URL(`data/settings/${id}-settings.json`, base), "utf8"));
+        const own = fs.readFileSync(new URL(`qml/settings/${file}`, base), "utf8");
+        const metrics = id === "kairos" ? fs.readFileSync(new URL("qml/IslandMetrics.js", base), "utf8").replace(".pragma library", "") : "";
+        const M = {};
+        vm.runInNewContext(metrics, M);
+        const body = /function defaults\(\) \{\s*return (\{[\s\S]*?\n        \});/.exec(own)[1].replace(/cloneLayout\([^)]*\)/, "null");
+        const defaults = vm.runInNewContext(`(${body})`, { M });
+        const schema = plain(lib.schemas(index([item(id, [{ id: `${id}-settings`, data }])])))[0];
+        assert.equal(schema.rows.length, data.pages.flatMap(p => p.rows).length, "a row was refused");
+        for (const row of schema.rows) {
+            const key = row.bind.key.slice(id.length + 1);
+            assert.ok(key in defaults, `${key} is not a ${id} setting`);
+            assert.equal(row.default, defaults[key], key);
+        }
+    });
+}
