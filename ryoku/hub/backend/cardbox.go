@@ -6,6 +6,7 @@ package main
 // the user's files, D-Bus, the user's Wayland socket or sound. ryoku-hub supervises both
 // from inside one systemd scope, which holds the memory, task and CPU limits.
 import (
+	"bytes"
 	"context"
 	"encoding/json"
 	"errors"
@@ -29,6 +30,8 @@ var (
 )
 
 const (
+	cardboxWestonConf  = "weston.ini"
+	cardboxWestonTitle = "WL Untrusted card" // weston wants output names to start with WL
 	cardboxWidth       = 315
 	cardboxHeight      = 440
 	cardboxFrames      = 24
@@ -38,7 +41,7 @@ const (
 // cardboxModules is every Qt module a card may import. Nothing else is bound, so any other
 // import simply does not load in the box. This matches cardfileDrawingImports.
 var cardboxModules = []string{
-	"builtins.qmltypes", "jsroot.qmltypes", "QtQml", "QML", "QtQuick/qmldir", "QtQuick/plugins.qmltypes",
+	"builtins.qmltypes", "jsroot.qmltypes", "QtQml/libqmlplugin.so", "QtQml/plugins.qmltypes", "QtQml/qmldir", "QtQml/Models", "QML", "QtQuick/qmldir", "QtQuick/plugins.qmltypes",
 	"QtQuick/libqtquick2plugin.so", "QtQuick/Shapes", "QtQuick/Effects", "QtQuick/Particles", "QtQuick/Window",
 	"QtQuick3D", "QtMultimedia", "Qt5Compat/GraphicalEffects",
 }
@@ -80,17 +83,27 @@ func init() {
 }
 
 func cardboxBase() []string {
-	return []string{
+	args := []string{
 		"--unshare-all", "--unshare-user", "--disable-userns", "--die-with-parent", "--new-session", "--cap-drop", "ALL", "--clearenv",
 		"--setenv", "HOME", "/tmp", "--setenv", "XDG_RUNTIME_DIR", "/sock", "--setenv", "LANG", "C.UTF-8",
 		"--ro-bind", "/usr", "/usr", "--symlink", "usr/lib", "/lib", "--symlink", "usr/lib", "/lib64", "--symlink", "usr/bin", "/bin",
 		"--proc", "/proc", "--dev", "/dev", "--size", "67108864", "--tmpfs", "/tmp",
 		"--ro-bind", "/etc/fonts", "/etc/fonts", "--ro-bind", "/etc/ld.so.cache", "/etc/ld.so.cache",
 	}
+	// Machine and host identifiers a card has no use for. /proc/<pid>/mountinfo of the box's own
+	// processes still names the host's root device: that one leak is accepted and documented.
+	for _, f := range cardboxProcMasked {
+		args = append(args, "--ro-bind", "/dev/null", f)
+	}
+	return args
 }
 
+var cardboxProcMasked = []string{"/proc/cpuinfo", "/proc/meminfo", "/proc/version", "/proc/sys/kernel/random/boot_id",
+	"/proc/sys/kernel/hostname", "/proc/1/cmdline", "/proc/1/mountinfo", "/proc/1/environ"}
+
 func cardboxWestonArgs(j cardboxJob) []string {
-	args := append(cardboxBase(), "--tmpfs", "/usr/bin", "--tmpfs", j.QtDir, "--ro-bind", j.Weston, "/usr/bin/weston", "--bind", j.Sock, "/sock")
+	args := append(cardboxBase(), cardboxHideQt5()...)
+	args = append(args, "--tmpfs", "/usr/bin", "--tmpfs", j.QtDir, "--ro-bind", j.Weston, "/usr/bin/weston", "--bind", j.Sock, "/sock")
 	size := []string{"--width=" + strconv.Itoa(j.Width), "--height=" + strconv.Itoa(j.Height)}
 	backend := []string{"--backend=headless"}
 	if j.Mode == "play" {
@@ -100,7 +113,23 @@ func cardboxWestonArgs(j cardboxJob) []string {
 	args = append(args, "--", "/usr/bin/weston")
 	args = append(args, backend...)
 	args = append(args, size...)
+	if j.Mode == "play" {
+		// The outer window is titled "Weston Compositor - <output name>" by weston itself, out of
+		// the card's reach. The config names the output.
+		return append(args, "--renderer=pixman", "--shell=kiosk", "--socket=card", "--config=/sock/"+cardboxWestonConf, "--idle-time=0")
+	}
 	return append(args, "--renderer=pixman", "--shell=kiosk", "--socket=card", "--no-config", "--idle-time=0")
+}
+
+// cardboxHideQt5 empties the Qt 5.15 tree (modules and plugins) that sits beside Qt 6 and is
+// bound with /usr, so a card cannot import it by file path.
+func cardboxHideQt5() (args []string) {
+	for _, d := range []string{"/usr/lib/qt", "/usr/lib64/qt"} {
+		if st, err := os.Stat(d); err == nil && st.IsDir() {
+			args = append(args, "--tmpfs", d)
+		}
+	}
+	return args
 }
 
 func cardboxQmlArgs(j cardboxJob) []string {
@@ -109,10 +138,16 @@ func cardboxQmlArgs(j cardboxJob) []string {
 	for _, dir := range []string{"/usr/share/fonts", "/usr/share/fontconfig", "/usr/share/glvnd", "/usr/share/X11/xkb"} {
 		args = append(args, "--ro-bind-try", dir, dir)
 	}
+	args = append(args, cardboxHideQt5()...)
 	for _, m := range cardboxModules {
 		args = append(args, "--ro-bind-try", j.QtDir+"/qml/"+m, j.QtDir+"/qml/"+m)
 	}
-	args = append(args, "--ro-bind", j.Sock, "/sock", "--ro-bind", j.Card, "/card", "--ro-bind", j.Host, "/host", "--bind", j.Out, "/out")
+	args = append(args, "--ro-bind", j.Sock, "/sock", "--ro-bind", j.Card, "/card", "--ro-bind", j.Host, "/host")
+	if j.Mode == "play" {
+		args = append(args, "--size", "1048576", "--tmpfs", "/out") // a play keeps nothing, so a card gets no disk
+	} else {
+		args = append(args, "--bind", j.Out, "/out") // capped by cardboxWatch
+	}
 	for k, v := range map[string]string{
 		"WAYLAND_DISPLAY": "card", "QT_QPA_PLATFORM": "wayland", "LIBGL_ALWAYS_SOFTWARE": "1", "QSG_RHI_BACKEND": "opengl",
 		"QML_DISABLE_DISK_CACHE": "1", "QT_FORCE_STDERR_LOGGING": "1", "QT_LOGGING_RULES": "*.debug=false;qml.debug=true;js.debug=true",
@@ -168,6 +203,83 @@ func (b *cardbox) kill() {
 	}
 }
 
+const (
+	cardboxMemoryMax = 1536 << 20 // the scope's MemoryMax; enforced here too, since the rlimit fallback has none
+	cardboxTasksMax  = 512
+)
+
+// cardboxTree returns the resident bytes and the thread count of pid and everything under it.
+func cardboxTree(roots ...int) (rss int64, threads int) {
+	kids := map[int][]int{}
+	stats := map[int]int{}
+	dirs, _ := filepath.Glob("/proc/[0-9]*/stat")
+	for _, f := range dirs {
+		raw, err := os.ReadFile(f)
+		i := bytes.LastIndexByte(raw, ')')
+		if err != nil || i < 0 {
+			continue
+		}
+		var pid int
+		fmt.Sscanf(filepath.Base(filepath.Dir(f)), "%d", &pid)
+		// after the command name: state ppid pgrp session tty tpgid flags minflt cminflt majflt cmajflt utime stime cutime cstime priority nice threads
+		fields := strings.Fields(string(raw[i+1:]))
+		if len(fields) < 18 {
+			continue
+		}
+		ppid, _ := strconv.Atoi(fields[1])
+		kids[ppid] = append(kids[ppid], pid)
+		stats[pid], _ = strconv.Atoi(fields[17])
+	}
+	page := int64(os.Getpagesize())
+	for todo := roots; len(todo) > 0; {
+		pid := todo[len(todo)-1]
+		todo = append(todo[:len(todo)-1], kids[pid]...)
+		threads += stats[pid]
+		if raw, err := os.ReadFile("/proc/" + strconv.Itoa(pid) + "/statm"); err == nil {
+			var size, res int64
+			fmt.Sscanf(string(raw), "%d %d", &size, &res)
+			rss += res * page
+		}
+	}
+	return rss, threads
+}
+
+// cardboxWatch ends a run that grows past its limits: memory and threads of the two sandboxes,
+// and in a render the size and count of what the card writes to its out folder. The systemd scope
+// holds the same memory and task limits; this is the whole defence when there is no scope, and
+// the only cap on the out folder, which lives on the user's disk.
+func cardboxWatch(ctx context.Context, j cardboxJob, pids func() []int) <-chan error {
+	over := make(chan error, 1)
+	go func() {
+		for tick := time.NewTicker(150 * time.Millisecond); ; {
+			select {
+			case <-ctx.Done():
+				return
+			case <-tick.C:
+			}
+			if rss, threads := cardboxTree(pids()...); rss > cardboxMemoryMax || threads > cardboxTasksMax {
+				over <- errors.New("the locked box was stopped: it used more memory or threads than a card may")
+				return
+			}
+			if j.Mode != "render" {
+				continue
+			}
+			var total int64
+			entries, _ := os.ReadDir(j.Out)
+			for _, e := range entries {
+				if info, err := e.Info(); err == nil {
+					total += info.Size()
+				}
+			}
+			if len(entries) > cardboxFrames+1 || total > mediaOutputLimit {
+				over <- errors.New("the locked box was stopped: the card wrote more than a render makes")
+				return
+			}
+		}
+	}()
+	return over
+}
+
 // cardboxSupervise runs inside the limited scope. It returns when the card ends (render), when
 // the window closes (play), at the deadline, or when either sandbox dies.
 func cardboxSupervise(j cardboxJob) error {
@@ -206,7 +318,10 @@ func cardboxSupervise(j cardboxJob) error {
 		return err
 	}
 	defer card.kill()
+	over := cardboxWatch(ctx, j, func() []int { return []int{weston.cmd.Process.Pid, card.cmd.Process.Pid} })
 	select {
+	case err = <-over:
+		return err
 	case err = <-card.done:
 		if j.Mode == "play" {
 			return errors.New("the card stopped: " + card.log.String())

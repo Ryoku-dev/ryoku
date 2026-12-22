@@ -67,7 +67,11 @@ func cardboxFind() (t cardboxTools, err error) {
 	return t, fmt.Errorf("the box's host QML is not at %s; run ryoku update", strings.Join(tried, " or "))
 }
 
-// cardboxRoot holds the private run folders. Folders a killed run left behind are swept here.
+const cardboxLockName = ".lock"
+
+// cardboxRoot holds the private run folders. Each run holds a lock on its folder for as long as it
+// lives, so a folder whose lock is free belongs to a run that was killed: it is swept here, at
+// the start of the next render or play. A folder without a lock file is swept when a minute old.
 func cardboxRoot() (string, error) {
 	root := filepath.Join(cacheHome(), "ryoku", "cardbox")
 	if err := os.MkdirAll(root, 0700); err != nil {
@@ -75,9 +79,17 @@ func cardboxRoot() (string, error) {
 	}
 	old, _ := filepath.Glob(filepath.Join(root, "box-*"))
 	for _, d := range old {
-		if st, e := os.Lstat(d); e == nil && time.Since(st.ModTime()) > 2*time.Hour {
+		f, err := os.Open(filepath.Join(d, cardboxLockName))
+		if err != nil {
+			if st, e := os.Lstat(d); e == nil && time.Since(st.ModTime()) > time.Minute {
+				_ = os.RemoveAll(d)
+			}
+			continue
+		}
+		if syscall.Flock(int(f.Fd()), syscall.LOCK_EX|syscall.LOCK_NB) == nil {
 			_ = os.RemoveAll(d)
 		}
+		f.Close()
 	}
 	return root, nil
 }
@@ -138,8 +150,15 @@ func cardboxStage(o cardboxOpened, mode string, t cardboxTools, seconds int) (jo
 	if err != nil {
 		return job, nil, err
 	}
-	cleanup = func() { _ = os.RemoveAll(work) }
+	lock, err := os.OpenFile(filepath.Join(work, cardboxLockName), os.O_RDWR|os.O_CREATE, 0600)
+	if err == nil {
+		err = syscall.Flock(int(lock.Fd()), syscall.LOCK_EX|syscall.LOCK_NB)
+	}
+	cleanup = func() { _ = os.RemoveAll(work); lock.Close() }
 	fail := func(e error) (cardboxJob, func(), error) { cleanup(); return job, nil, e }
+	if err != nil {
+		return fail(err)
+	}
 	for _, d := range []string{"out", "sock"} {
 		if err = os.Mkdir(filepath.Join(work, d), 0700); err != nil {
 			return fail(err)
@@ -154,7 +173,11 @@ func cardboxStage(o cardboxOpened, mode string, t cardboxTools, seconds int) (jo
 	job = cardboxJob{Mode: mode, Bwrap: t.bwrap, Weston: t.weston, QtDir: t.qtDir, Card: filepath.Join(work, "card"), Host: t.host,
 		Out: filepath.Join(work, "out"), Sock: filepath.Join(work, "sock"), Seconds: seconds, Width: cardboxWidth, Height: cardboxHeight}
 	if mode == "play" {
-		job.Width, job.Height = 472, 688
+		job.Width, job.Height = 472, 660
+		conf := "[output]\nname=" + cardboxWestonTitle + "\n"
+		if err = os.WriteFile(filepath.Join(work, "sock", cardboxWestonConf), []byte(conf), 0600); err != nil {
+			return fail(err)
+		}
 	}
 	a.Width, a.Height = job.Width, job.Height
 	raw, err := json.Marshal(a)

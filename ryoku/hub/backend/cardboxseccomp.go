@@ -39,6 +39,7 @@ const (
 	seccompAllow  = 0x7fff0000
 	seccompKill   = 0x80000000
 	// The namespace bits of clone's flags: new mount, cgroup, uts, ipc, user, pid and net.
+	afUnix       = 1
 	cloneNewMask = 0x00020000 | 0x02000000 | 0x04000000 | 0x08000000 | 0x10000000 | 0x20000000 | 0x40000000
 )
 
@@ -54,12 +55,12 @@ type bpfInsn struct {
 func cardboxSeccomp(goarch string) ([]byte, error) {
 	var audit uint32
 	pick := func(s cardboxSyscall) int { return s.amd64 }
-	cloneNr, clone3Nr := 56, 435
+	cloneNr, clone3Nr, socketNr := 56, 435, 41
 	switch goarch {
 	case "amd64":
 		audit = 0xc000003e
 	case "arm64":
-		audit, cloneNr = 0xc00000b7, 220
+		audit, cloneNr, socketNr = 0xc00000b7, 220, 198
 		pick = func(s cardboxSyscall) int { return s.arm64 }
 	default:
 		return nil, fmt.Errorf("the locked box has no seccomp filter for %s", goarch)
@@ -73,13 +74,15 @@ func cardboxSeccomp(goarch string) ([]byte, error) {
 			denied = append(denied, n)
 		}
 	}
-	// Layout: header, the clone jumps, one jump per number, allow, the clone check, then the answers.
+	// Layout: header, the clone and socket jumps, one jump per number, allow, the clone check, the
+	// socket check (only AF_UNIX, which Wayland needs), then the answers.
 	head := 4
 	if goarch == "amd64" {
 		head = 5 // also refuse the x32 system call range
 	}
-	total := head + 2 + len(denied) + 1 + 3 + 4
-	cloneAt := head + 2 + len(denied) + 1
+	total := head + 3 + len(denied) + 1 + 3 + 3 + 4
+	cloneAt := head + 3 + len(denied) + 1
+	sockAt := cloneAt + 3
 	eperm, enosys, kill := total-4, total-3, total-1
 	rel := func(from, to int) uint8 {
 		if d := to - from - 1; d >= 0 && d <= 255 {
@@ -98,12 +101,16 @@ func cardboxSeccomp(goarch string) ([]byte, error) {
 	}
 	add(bpfInsn{jeq, rel(len(p), cloneAt), 0, uint32(cloneNr)})
 	add(bpfInsn{jeq, rel(len(p), enosys), 0, uint32(clone3Nr)})
+	add(bpfInsn{jeq, rel(len(p), sockAt), 0, uint32(socketNr)})
 	for _, n := range denied {
 		add(bpfInsn{jeq, rel(len(p), eperm), 0, uint32(n)})
 	}
 	add(bpfInsn{ret, 0, 0, seccompAllow})
 	add(bpfInsn{ld, 0, 0, 16})
 	add(bpfInsn{jset, rel(len(p), eperm), 0, cloneNewMask})
+	add(bpfInsn{ret, 0, 0, seccompAllow})
+	add(bpfInsn{ld, 0, 0, 16})
+	add(bpfInsn{jeq, 0, rel(len(p), eperm), afUnix})
 	add(bpfInsn{ret, 0, 0, seccompAllow})
 	add(bpfInsn{ret, 0, 0, seccompEPERM})
 	add(bpfInsn{ret, 0, 0, seccompENOSYS})

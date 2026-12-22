@@ -1,8 +1,9 @@
 import QtQuick
 
-// The trusted host of the locked box. Only this file and the card's own files exist in the box.
-// It gives the card data and nothing else: no shell objects, no Quickshell import, no file or
-// process access. The job is one JSON argument written by ryoku-hub, never by the card.
+// The host of the locked box. Only this file and the card's own files exist in the box. It gives
+// the card data and nothing else: no shell objects, no Quickshell import, no file or process
+// access. The card runs in this scene and can reach every item here, so nothing here is trusted
+// to tell the user what they are looking at: the window title is set outside, by weston's output name.
 Window {
     id: root
 
@@ -10,10 +11,8 @@ Window {
     readonly property bool render: job.mode === "render"
     readonly property real designW: job.card.width
     readonly property real designH: job.card.height
-    readonly property int bar: render ? 0 : 28
     property real clock: 0
     property int frame: 0
-    property bool failed: false
 
     width: job.width
     height: job.height
@@ -36,9 +35,8 @@ Window {
 
     Item {
         id: stage
-        y: root.bar
         width: root.width
-        height: root.height - root.bar
+        height: root.height
         clip: true
 
         Loader {
@@ -51,31 +49,6 @@ Window {
             onLoaded: root.give(item)
             onStatusChanged: if (status === Loader.Error) root.fail("load")
         }
-    }
-
-    Rectangle {
-        visible: !root.render
-        width: root.width
-        height: root.bar
-        color: "#b3261e"
-        Text {
-            anchors.centerIn: parent
-            textFormat: Text.PlainText
-            color: "white"
-            font.pixelSize: 14
-            font.bold: true
-            text: "Untrusted card: " + root.job.card.name
-            elide: Text.ElideRight
-            width: parent.width - 16
-            horizontalAlignment: Text.AlignHCenter
-        }
-    }
-    Rectangle {
-        visible: !root.render
-        anchors.fill: parent
-        color: "transparent"
-        border.color: "#b3261e"
-        border.width: 3
     }
 
     // Play: real time, wrapped over the loop. Render: one fixed step per grabbed frame.

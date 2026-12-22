@@ -221,6 +221,19 @@ func TestCardboxSeccompFilter(t *testing.T) {
 				t.Errorf("%s: clone with namespace flag %#x is allowed", goarch, flag)
 			}
 		}
+		sock := 41
+		if goarch == "arm64" {
+			sock = 198
+		}
+		if run(sock, 1) != seccompAllow {
+			t.Errorf("%s: a Unix socket, which Wayland needs, is not allowed", goarch)
+		}
+		// netlink, AF_ALG, packet, inet and inet6 sockets reach kernel code a card never needs.
+		for _, family := range []uint64{16, 38, 17, 2, 10, 0} {
+			if run(sock, family) != seccompEPERM {
+				t.Errorf("%s: socket family %d is allowed", goarch, family)
+			}
+		}
 		if run(435, 0) != seccompENOSYS {
 			t.Errorf("%s: clone3 must answer ENOSYS so libc falls back to clone", goarch)
 		}
@@ -552,6 +565,10 @@ func init() {
 		_, _, e := syscall.Syscall6(nr, v[0], v[1], v[2], v[3], v[4], v[5])
 		fmt.Printf("sys %s %d\n", name, int(e))
 	}
+	for _, f := range cardboxProcMasked {
+		raw, err := os.ReadFile(f)
+		fmt.Printf("masked %s %d %v\n", f, map[bool]int{true: len(raw), false: -1}[err == nil], strings.ReplaceAll(fmt.Sprint(err), " ", "_"))
+	}
 	call("bpf", unix.SYS_BPF)
 	call("io_uring_setup", unix.SYS_IO_URING_SETUP, 4, 0)
 	call("userfaultfd", unix.SYS_USERFAULTFD)
@@ -562,6 +579,10 @@ func init() {
 	call("setns", unix.SYS_SETNS, 0, 0)
 	call("mount", unix.SYS_MOUNT)
 	call("clone3", unix.SYS_CLONE3)
+	call("socket_netlink", unix.SYS_SOCKET, unix.AF_NETLINK, unix.SOCK_RAW, 0)
+	call("socket_alg", unix.SYS_SOCKET, unix.AF_ALG, unix.SOCK_SEQPACKET, 0)
+	call("socket_inet", unix.SYS_SOCKET, unix.AF_INET, unix.SOCK_STREAM, 0)
+	call("socket_unix", unix.SYS_SOCKET, unix.AF_UNIX, unix.SOCK_STREAM, 0)
 	ents, _ := os.ReadDir("/dev")
 	for _, e := range ents {
 		fmt.Println("dev", e.Name())
@@ -599,7 +620,8 @@ func cbProbe(t *testing.T, mode string, card bool) string {
 	paths := []string{"/home", "/root", "/etc/passwd", "/etc/machine-id", "/etc/resolv.conf", "/dev/dri", "/dev/dri/card0", "/dev/dri/renderD128", "/run", "/run/user",
 		"/run/user/" + uid + "/wayland-0", "/run/user/" + uid + "/wayland-1", "/run/user/" + uid + "/bus", "/run/dbus/system_bus_socket", "/run/systemd",
 		"/var", "/sys/class", "/usr/bin/sh", "/usr/bin/ffmpeg", "/usr/bin/bwrap", "/usr/bin/curl", "/usr/lib/qt6/bin/qmlls", "/usr/lib/qt6/qml/Quickshell",
-		"/usr/lib/qt6/qml/QtWebEngine", "/usr/lib/qt6/qml/QtCore", "/usr/lib/qt6/qml/QtQuick/Controls", "/usr/lib/qt6/qml/Qt/labs"}
+		"/usr/lib/qt6/qml/QtWebEngine", "/usr/lib/qt6/qml/QtCore", "/usr/lib/qt6/qml/QtQuick/Controls", "/usr/lib/qt6/qml/Qt/labs",
+		"/usr/lib/qt/qml", "/usr/lib/qt/plugins", "/usr/lib/qt6/qml/QtQml/XmlListModel", "/usr/lib/qt6/qml/QtQml/WorkerScript", "/usr/lib/qt6/qml/QtQml/DesignSupport"}
 	args = append(args, "--ro-bind", self, "/probe", "--setenv", "RYOKU_BOX_PROBE", "1", "--setenv", "PROBE_PATHS", strings.Join(paths, ":"), "--", "/probe")
 	filter, _ := cardboxSeccomp(runtime.GOARCH)
 	b, err := startCardbox(j.Bwrap, args, filter)
@@ -633,6 +655,9 @@ func TestCardboxSeesNothingOfTheHost(t *testing.T) {
 			switch {
 			case len(f) == 3 && f[0] == "exists" && f[2] == "true":
 				t.Errorf("%s box can see %s", name, f[1])
+			// A bind of /dev/null is nodev in the box, so the read fails with EACCES; empty is fine too.
+			case len(f) == 4 && f[0] == "masked" && f[2] != "0" && !strings.Contains(f[3], "permission_denied"):
+				t.Errorf("%s box reads %s (%s bytes)", name, f[1], f[2])
 			case f[0] == "leak":
 				t.Errorf("%s box sees %s", name, f[1])
 			case len(f) == 2 && f[0] == "dev" && f[1] == "dri":
@@ -645,10 +670,16 @@ func TestCardboxSeesNothingOfTheHost(t *testing.T) {
 				if f[1] == "clone3" {
 					want = "38"
 				}
+				if f[1] == "socket_unix" {
+					want = "0"
+				}
 				if f[2] != want {
 					t.Errorf("%s box: %s answered errno %s, want %s", name, f[1], f[2], want)
 				}
 			}
+		}
+		if n := strings.Count(out, "masked "); n != len(cardboxProcMasked) {
+			t.Errorf("%s box probe reported %d masked files, want %d", name, n, len(cardboxProcMasked))
 		}
 		if card && !strings.Contains(out, "dev null") {
 			t.Errorf("the card's /dev is empty: %s", out)
@@ -1008,4 +1039,193 @@ func TestCardboxPlayPlaysTheDeclaredTrack(t *testing.T) {
 		t.Fatalf("the player never got the decoded track: %q", raw)
 	}
 	cbNoLeftovers(t)
+}
+
+// --- fixes after review ---
+
+func TestCardboxQmlArgumentsHideOtherModulesAndDisk(t *testing.T) {
+	for _, m := range cardboxModules {
+		if m == "QtQml" || strings.HasPrefix(m, "QtQml/XmlListModel") || strings.HasPrefix(m, "QtQml/WorkerScript") {
+			t.Errorf("the box binds %s, which no card import in cardfileDrawingImports needs", m)
+		}
+	}
+	if st, err := os.Stat("/usr/lib/qt"); err == nil && st.IsDir() {
+		args := strings.Join(cardboxQmlArgs(cbJob(t, "render")), " ")
+		if !strings.Contains(args, "--tmpfs /usr/lib/qt ") {
+			t.Error("the Qt 5.15 tree beside Qt 6 is not hidden")
+		}
+	}
+	for _, mode := range []string{"render", "play"} {
+		for _, args := range [][]string{cardboxQmlArgs(cbJob(t, mode)), cardboxWestonArgs(cbJob(t, mode))} {
+			joined := strings.Join(args, " ")
+			for _, f := range cardboxProcMasked {
+				if !strings.Contains(joined, "--ro-bind /dev/null "+f+" ") {
+					t.Errorf("%s: %s is not masked", mode, f)
+				}
+			}
+		}
+	}
+	j := cbJob(t, "play")
+	play := cardboxQmlArgs(j)
+	if slices.Contains(cbBinds(play), j.Out) || !strings.Contains(strings.Join(play, " "), "--size 1048576 --tmpfs /out") {
+		t.Error("a playing card gets the host's out folder or an uncapped one")
+	}
+}
+
+// The window title is made by weston from its output name, so a card cannot change it.
+func TestCardboxPlayTitleIsOutOfTheCardsReach(t *testing.T) {
+	a := cbEnv(t)
+	cbStore(t, a, `import QtQuick
+Item {
+    id: root
+    width: 630; height: 880
+    Rectangle { anchors.fill: parent; color: "#2040c0" }
+    Component.onCompleted: {
+        var w = root.Window.window
+        w.title = "Your bank"
+        for (var i = 0; i < w.contentItem.children.length; i++) w.contentItem.children[i].visible = false
+    }
+}
+`)
+	socket, _, log := cbOuterWeston(t)
+	t.Setenv("WAYLAND_DISPLAY", socket)
+	old := cardboxPlaySeconds
+	cardboxPlaySeconds = 6
+	t.Cleanup(func() { cardboxPlaySeconds = old })
+	if err := cardboxPlay(a.id); err != nil {
+		t.Fatal(err)
+	}
+	raw, _ := os.ReadFile(log)
+	var titles []string
+	for _, line := range strings.Split(string(raw), "\n") {
+		if i := strings.Index(line, ".set_title("); i >= 0 {
+			titles = append(titles, line[i+len(".set_title("):])
+		}
+	}
+	want := `"Weston Compositor - ` + cardboxWestonTitle + `")`
+	if len(titles) == 0 {
+		t.Fatal("the desktop never saw a window title")
+	}
+	for _, title := range titles {
+		if title != want {
+			t.Errorf("the desktop saw the title %s, want %s", title, want)
+		}
+	}
+	if !strings.Contains(want, "Untrusted card") {
+		t.Error("the title does not say Untrusted card")
+	}
+	cbNoLeftovers(t)
+}
+
+func TestCardboxDiskFillIsStopped(t *testing.T) {
+	_, err := cbRenderShort(t, `import QtQuick
+Item {
+    id: root
+    width: 630; height: 880
+    property int n: 0
+    Rectangle { anchors.fill: parent; color: "red" }
+    Timer { interval: 1; repeat: true; running: true
+        onTriggered: root.grabToImage(function (r) { r.saveToFile("/out/junk-" + (root.n++) + ".png") }) }
+}
+`, 20)
+	if err == nil || !strings.Contains(err.Error(), "wrote more than a render makes") {
+		t.Fatal(err)
+	}
+}
+
+func TestCardboxWatchStopsBigOutAndBigTrees(t *testing.T) {
+	out := t.TempDir()
+	j := cardboxJob{Mode: "render", Out: out}
+	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+	defer cancel()
+	over := cardboxWatch(ctx, j, func() []int { return []int{os.Getpid()} })
+	if err := os.WriteFile(filepath.Join(out, "poster.png"), make([]byte, mediaOutputLimit+1), 0600); err != nil {
+		t.Fatal(err)
+	}
+	select {
+	case err := <-over:
+		if err == nil || !strings.Contains(err.Error(), "wrote more") {
+			t.Fatal(err)
+		}
+	case <-ctx.Done():
+		t.Fatal("an oversized out folder was not noticed")
+	}
+	// A play has no out folder to count, but the memory limit still applies: tree sums are real.
+	child := exec.Command("sleep", "5")
+	if err := child.Start(); err != nil {
+		t.Fatal(err)
+	}
+	defer func() { child.Process.Kill(); child.Wait() }()
+	_, base := cardboxTree(os.Getpid())
+	_, root := cardboxTree(child.Process.Pid)
+	rss, withKid := cardboxTree(os.Getppid(), os.Getpid())
+	if root < 1 || rss < 1<<20 || withKid < base {
+		t.Errorf("tree sums look wrong: child threads %d, rss %d, threads %d vs %d", root, rss, withKid, base)
+	}
+}
+
+// With no systemd user manager the rlimit fallback has no memory cap of its own: the watchdog is it.
+func TestCardboxFallbackStopsAnAllocationBomb(t *testing.T) {
+	cbEnv(t)
+	tools := cbGate(t)
+	prlimit, err := exec.LookPath("prlimit")
+	if err != nil {
+		t.Skip("no prlimit")
+	}
+	bin := t.TempDir()
+	for _, tool := range []string{tools.bwrap, tools.weston, prlimit} {
+		if err := os.Symlink(tool, filepath.Join(bin, filepath.Base(tool))); err != nil {
+			t.Fatal(err)
+		}
+	}
+	t.Setenv("PATH", bin)
+	if argv, e := cardboxLauncher(30, "/x"); e != nil || !strings.HasSuffix(argv[0], "prlimit") {
+		t.Fatalf("the fallback was not chosen: %v %v", argv, e)
+	}
+	start := time.Now()
+	_, err = cbRenderShort(t, "import QtQuick\nItem { width: 630; height: 880\n Component.onCompleted: { var keep = []; while (true) keep.push(new Array(4000000).fill(1.5)) } }\n", 25)
+	if err == nil || !strings.Contains(err.Error(), "more memory") || time.Since(start) > 40*time.Second {
+		t.Fatal(time.Since(start), err)
+	}
+}
+
+func TestCardboxRootSweepsFoldersOfKilledRuns(t *testing.T) {
+	cfEnv(t)
+	root, err := cardboxRoot()
+	if err != nil {
+		t.Fatal(err)
+	}
+	mk := func(name string, lock bool) (string, *os.File) {
+		d := filepath.Join(root, name)
+		if err := os.Mkdir(d, 0700); err != nil {
+			t.Fatal(err)
+		}
+		if !lock {
+			return d, nil
+		}
+		f, err := os.OpenFile(filepath.Join(d, cardboxLockName), os.O_RDWR|os.O_CREATE, 0600)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return d, f
+	}
+	dead, f := mk("box-dead", true)
+	f.Close()
+	live, held := mk("box-live", true)
+	if err := syscall.Flock(int(held.Fd()), syscall.LOCK_EX|syscall.LOCK_NB); err != nil {
+		t.Fatal(err)
+	}
+	defer held.Close()
+	fresh, _ := mk("box-fresh", false)
+	stale, _ := mk("box-stale", false)
+	old := time.Now().Add(-5 * time.Minute)
+	os.Chtimes(stale, old, old)
+	if _, err := cardboxRoot(); err != nil {
+		t.Fatal(err)
+	}
+	for dir, want := range map[string]bool{dead: false, live: true, fresh: true, stale: false} {
+		if _, err := os.Stat(dir); (err == nil) != want {
+			t.Errorf("%s kept=%v, want %v", filepath.Base(dir), err == nil, want)
+		}
+	}
 }
