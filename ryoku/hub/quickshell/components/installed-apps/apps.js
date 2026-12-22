@@ -134,9 +134,10 @@ function optionalRyoku(catalogue) {
 }
 
 // The account side of a choice runs after the root helper: hiding the launcher entry and the
-// app's user units. An install clears a removed or off mark, so it runs then too.
+// app's user units. An install clears a removed or off mark, and a removal leaves enabled
+// units behind, so it runs then too.
 function appliesChoice(action) {
-    return action === "on" || action === "off" || action === "install";
+    return action === "on" || action === "off" || action === "install" || action === "remove";
 }
 
 // Only the official catalogue can establish absence. Never use package names
