@@ -568,7 +568,16 @@ Item {
                 const point = grip.mapToItem(slot.parent, mouse.x, mouse.y);
                 slot.stageUpdateMove(point, mouse.modifiers);
             }
-            onReleased: mouse => slot.stageEndMove(mouse.modifiers)
+            onReleased: mouse => {
+                const moved = slot.dragging;
+                slot.stageEndMove(mouse.modifiers);
+                // A click no control of the widget took is the widget's own.
+                if (mouse.button !== Qt.LeftButton || moved || !grip.containsMouse
+                        || typeof slot.item?.tapped !== "function")
+                    return;
+                const at = grip.mapToItem(slot.item, mouse.x, mouse.y);
+                slot.item.tapped(at.x, at.y);
+            }
             onCanceled: slot.stageCancelMove()
         }
 
