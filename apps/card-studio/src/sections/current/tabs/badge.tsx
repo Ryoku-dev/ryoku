@@ -2,7 +2,6 @@
 // Every job ends with a fresh `badge status`.
 import { useEffect, useState } from "react";
 import { ask } from "../../../shell/dialogs.tsx";
-import { toast } from "../../../shell/toasts.tsx";
 import * as badgeApi from "../../../shared/api/badge.ts";
 import { afterWear } from "../../../shared/api/card.ts";
 import * as core from "../../../shared/api/core.ts";

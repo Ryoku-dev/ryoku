@@ -4,7 +4,7 @@ import { chmod, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { after, before, test } from "node:test";
-import { HubError, studio } from "../electron/hub.mts";
+import { HubError, refused, run, studio } from "../electron/hub.mts";
 
 let dir = "";
 before(async () => {
@@ -19,7 +19,7 @@ case "$2" in
   conflict) echo '{"error":"conflict","md5":"0123"}'; exit 1 ;;
   missing) echo '{"error":"no project 0123456789ab"}'; exit 1 ;;
   bake) echo '{"ok":false,"error":"too many pixels","need":5}' ;;
-  check) echo '{"canSubmit":false,"problems":["contrast"]}' ;;
+  check) echo '{"canPack":false,"problems":["contrast"]}' ;;
   slow) sleep 5 ;;
   garbage) echo 'not json' ;;
 esac
@@ -71,4 +71,20 @@ test("writes to one project wait their turn; reads do not", async () => {
   const saves = lines.filter(line => !line.startsWith("load"));
   assert.deepEqual(saves.map(line => line.split(" ")[0]), ["start", "end", "start", "end"]);
   assert.ok(lines.indexOf(`load ${id}`) < lines.indexOf(saves[1]), "the load ran while the first save did");
+});
+
+test("the removed upload, sync, review and owner commands are refused before anything runs", async () => {
+  const gone = [
+    ["studio", "submit", "0123456789ab"], ["studio", "guide", "submit"],
+    ["account", "submission", "submit"], ["account", "review"], ["account", "link"], ["account", "unlink"],
+    ["badge", "online", "on"], ["badge", "sync"], ["badge", "erase"], ["badge", "issue", "--issuer", "owner"], ["badge", "revoke", "x"],
+    ["design", "fetch", "abc"], ["design", "upload-pending"], ["design", "approve", "abc"], ["design", "retire"],
+    ["cards", "refresh"], ["cards", "list", "--refresh"], ["profile", "card", "--linked"], ["profile", "code", "--edition", "1"],
+  ];
+  for (const argv of gone) {
+    assert.equal(refused(argv), true, argv.join(" "));
+    await assert.rejects(run(argv), (error: unknown) => error instanceof HubError && /never sends/.test(error.message), argv.join(" "));
+  }
+  for (const argv of [["account", "status"], ["badge", "status"], ["badge", "status", "--refresh"], ["badge", "list", "--refresh"],
+    ["cards", "list"], ["design", "wear", "/x"], ["profile", "code", "--refresh", "144"]]) assert.equal(refused(argv), false, argv.join(" "));
 });

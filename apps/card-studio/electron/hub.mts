@@ -47,7 +47,8 @@ export function refused(argv: readonly string[]): boolean {
   const [group, verb] = argv;
   if (group === "account") return verb !== "status";
   return !!REMOVED[group]?.includes(verb) || (group === "studio" && verb === "guide" && argv[2] === "submit")
-    || argv.some(word => word === "--linked" || word === "--pending" || word === "--issuer");
+    || (group === "cards" && argv.includes("--refresh"))
+    || argv.some(word => word === "--linked" || word === "--pending" || word === "--issuer" || word === "--edition");
 }
 const TEXT = new Set(["help", "guide"]);
 const STDIN_LIMIT: Record<string, number> = { paste: 4 << 20 };
@@ -131,10 +132,10 @@ export function run(argv: string[], options: RunOptions & { text?: boolean; stdi
         else reject(new HubError("ryoku-hub finished without writing the file.", "output"));
       } else {
         const data = parse(stdout);
-        // exit 0 with ok:false (bake, pack, paste) or canSubmit:false (check) is a refusal
-        const answer = data as { ok?: unknown; canSubmit?: unknown; error?: unknown } | undefined;
+        // exit 0 with ok:false (bake, pack, paste) or canPack:false (check) is a refusal
+        const answer = data as { ok?: unknown; canPack?: unknown; error?: unknown } | undefined;
         if (data === undefined) reject(new HubError("ryoku-hub gave an answer Card Studio cannot read.", "output"));
-        else if (answer && typeof answer === "object" && (answer.ok === false || answer.canSubmit === false)) {
+        else if (answer && typeof answer === "object" && (answer.ok === false || answer.canPack === false)) {
           reject(new HubError(typeof answer.error === "string" && answer.error ? answer.error : "ryoku-hub refused.", "refusal", data));
         } else resolve(data);
       }

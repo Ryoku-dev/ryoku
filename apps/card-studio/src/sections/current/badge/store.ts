@@ -39,8 +39,6 @@ export function words(error: unknown): string {
   const text = (error instanceof Error ? error.message : String(error ?? "")).trim().replace(/^ryoku-hub:\s*/, "");
   if (/timeout|deadline|timed out/i.test(text)) return tr("Ryoku's servers took too long. Try again when you are online.");
   if (/network|connection|no such host|dial tcp|TLS/i.test(text)) return tr("Ryoku's servers could not be reached. Check your connection and try again.");
-  const refused = /refused the card: (.*)$/i.exec(text);
-  if (refused) return tr("Ryoku's card service refused your card: %1", refused[1]);
   return text || tr("The badge tool could not finish. Update Ryoku and try again.");
 }
 
@@ -97,8 +95,7 @@ export async function run<T = unknown>(job: api.BadgeAction, done?: (result: T) 
   return ok;
 }
 
-export const activate = (code: string) => run({ action: "activate", code: code.trim() }, () => ({ message: tr("Badge activated") }))
-;
+export const activate = (code: string) => run({ action: "activate", code: code.trim() }, () => ({ message: tr("Badge activated") }));
 
 // each design Go accepts gets its own revision, so a picture of an earlier one is never reused
 let loads = 0;
