@@ -767,8 +767,8 @@ func actOnElement(ctx context.Context, verb, ref, value string) (string, error) 
 		if !field || node.call(ctx, "org.a11y.atspi.Component", "GrabFocus", &ok) != nil || !ok {
 			return "", fmt.Errorf("%s is not a text field", ref)
 		}
-		if strings.ContainsAny(value, lineBreaks) {
-			return "", fmt.Errorf("%s can only be typed into, and a line break would press Enter there. Type it instead", ref)
+		if strings.ContainsAny(value, lineBreaks+"\t") {
+			return "", fmt.Errorf("%s can only be typed into, where a line break or a tab presses something. Type it instead", ref)
 		}
 		if err := refuseSecret(ctx); err != nil {
 			return "", err
