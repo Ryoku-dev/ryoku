@@ -76,8 +76,8 @@ waiting (`docs/cli.md`).
 [Ryoni](https://github.com/Ryoku-dev/ryoni), the assistant, is installed by default
 on new Arch and CachyOS systems, online and offline. Untick it in the installer's
 Apps step to leave it out, or remove it later from **Apps → Ryoku apps**.
-`ryoku update` does not add it to a system that does not have it; install it from
-the same page. Void, Fedora and NixOS do not get it. Ryoni brings its own copy of [Prowl](https://github.com/neur0map/prowl-engine), the code search its
+`ryoku update` does not add it to a system that does not have it. An older
+install gets one notification that it exists; install it from the same page. Void, Fedora and NixOS do not get it. Ryoni brings its own copy of [Prowl](https://github.com/neur0map/prowl-engine), the code search its
 agents use. To have the `prowl` command yourself, install **Prowl** from the
 same page; its package is `prowl-engine`.
 

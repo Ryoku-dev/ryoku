@@ -1,6 +1,10 @@
 # Changelog: ryoku/
 
 ## Unreleased
+- **Older installs hear about Ryoni once.** New Arch and CachyOS installs carry
+  Ryoni; an install from before that gets one notification at login with the
+  size and a button to the Ryoku apps page. Nothing is installed, and it stays
+  silent if you unticked, removed or turned off Ryoni.
 - **Custom shortcuts have timing and repeat controls.** Settings offers the
   modes the compositor can run and warns when a chord conflicts. With the
   shipped Hyprland keyboard rules or a niri build that supports release
