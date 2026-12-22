@@ -68,3 +68,28 @@ func TestCardsListSealedAndRemove(t *testing.T) {
 		t.Fatal("remove took a path")
 	}
 }
+
+func TestSealedCardBadgeOnlyWhenVerified(t *testing.T) {
+	cfEnv(t)
+	a := cfNewAuthor()
+	owner, _, _ := badgeTestKeys(t)
+	code := badgeTestCode(t, 1, 3, owner, a.seed, "carlos")
+	sealed, qr := cfSeal(t, a, cfGood(t, a, cfFile{name: "badge.txt", body: code}))
+	f := filepath.Join(t.TempDir(), "c.ryocard")
+	os.WriteFile(f, sealed, 0600)
+	if _, e := cfRun(t, qr, "accept", f); e != nil {
+		t.Fatal(e)
+	}
+	list := func(l teamVerifiedList, ok bool) binderCard { return sealedCards(l, ok)[0] }
+	if c := list(teamVerifiedList{V: 1}, true); c.Badge == nil || !c.Verified || c.Badge.Login != "carlos" {
+		t.Fatalf("a verified badge must show: %+v", c)
+	}
+	if c := list(teamVerifiedList{}, false); c.Badge != nil || c.BadgeCheck != "offline" {
+		t.Fatalf("an unreadable list must not show a badge: %+v", c)
+	}
+	info, _ := badgeParse(code)
+	revoked := teamVerifiedList{V: 1, Revoked: []revokeInfo{{Target: info.ID}}}
+	if c := list(revoked, true); c.Badge != nil {
+		t.Fatalf("a revoked badge must not show: %+v", c)
+	}
+}
