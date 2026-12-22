@@ -12,7 +12,7 @@ import Ryoku.Ui.Singletons
 // then every notification newest first as its own card. There is NO grouping by
 // app: the list is flat, ordered strictly by recency. Urgency has no visual or
 // timeout effect, and no app icon or image is drawn. Cards come from the shared
-// NotificationCard; the model is the flat Notifs.history.
+// NotificationCard; the model is the flat Notifs.inbox.
 Item {
     id: root
 
@@ -20,7 +20,7 @@ Item {
     required property bool open
     signal requestClose()
 
-    readonly property var notifs: root.open ? Notifs.history : []
+    readonly property var notifs: root.open ? Notifs.inbox : []
 
     implicitWidth: 410 * s
     implicitHeight: 560 * s

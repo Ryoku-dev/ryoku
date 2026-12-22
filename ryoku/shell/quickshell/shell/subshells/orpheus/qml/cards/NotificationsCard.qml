@@ -30,14 +30,14 @@ K.Sheet {
 
     // The groups are built away from the history binding. Clear all dismisses
     // every tracked notification in one loop, and each dismissal re-evaluates
-    // Notifs.history, so a live binding re-creates every row once per message:
+    // Notifs.inbox, so a live binding re-creates every row once per message:
     // at 100 notifications that is 10,000 delegates in one burst, and the panel
     // stops responding for seconds. A zero-interval timer restarted on each
     // change collapses a burst into one rebuild, keeping the work linear.
     //
     // The heading is a copy of appName and appIcon. A sender can replace a
     // notification in place, which writes those fields and does not change
-    // Notifs.history, so the same timer is restarted from those two signals.
+    // Notifs.inbox, so the same timer is restarted from those two signals.
     property var groups: []
     property var groupWatches: []
 
@@ -76,7 +76,7 @@ K.Sheet {
         const result = [];
         const watches = [];
         const byName = ({});
-        const history = Notifs.history || [];
+        const history = Notifs.inbox || [];
         for (let index = 0; index < history.length; ++index) {
             const notification = history[index];
             const name = String(notification.appName || "System").trim() || "System";
@@ -108,7 +108,7 @@ K.Sheet {
     Connections {
         target: Notifs
 
-        function onHistoryChanged() { groupRebuild.restart() }
+        function onInboxChanged() { groupRebuild.restart() }
     }
 
     Component.onCompleted: root.rebuildGroups()
@@ -192,7 +192,7 @@ K.Sheet {
         id: clearAction
         text: I18n.tr("Clear all")
         variant: "outline"
-        enabled: Notifs.history.length > 0
+        enabled: Notifs.inbox.length > 0
         onClicked: Notifs.clearAll()
     }
 

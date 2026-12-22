@@ -9,7 +9,7 @@ Item {
     required property string lane
     property bool present: true
 
-    readonly property int count: (Notifs.tracked || []).length
+    readonly property int count: (Notifs.inbox || []).length
     readonly property string hintText: {
         const amount = count + (count === 1 ? " notification" : " notifications");
         return Notifs.dnd ? "Do not disturb, " + amount : amount;

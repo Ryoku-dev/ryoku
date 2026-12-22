@@ -8,8 +8,10 @@ import shell.modules.phone as Phone
 // Notification model, faithful to the reference wayle-notification service
 // (contract 07 sec 4.3, sec 8; verified against monitoring.rs). Two flat,
 // newest-first lists with NO app grouping:
-//   history  the panel list: every tracked, non-transient notification, newest
-//            first, kept until the user dismisses it.
+//   history  the live panel list: every tracked, non-transient notification,
+//            newest first.
+//   inbox    history plus the copies of messages their sender closed. The bell
+//            and the notification cards show this one.
 //   popups   the transient popup list: newest first (insert at 0), gated by DND
 //            (a critical notification passes, unless Game Mode is on),
 //            dedup-then-front by id, each with its own display timer.
@@ -55,18 +57,19 @@ Singleton {
 
     // Copies of notifications their sender closed. Browsers and chat apps close
     // their own within seconds, and the server then destroys the object, so the
-    // history holds a plain copy until the user dismisses it. The ids are
+    // inbox holds a plain copy until the user dismisses it. The ids are
     // negative: the server never hands those out.
     property var kept: []
     property int lastKeptId: 0
 
-    // Everything still to be dismissed (the rail's has-notifs dot reads this).
-    readonly property var tracked: [...server.trackedNotifications.values, ...root.kept]
+    // Raw server-tracked notifications. Store subshells call methods on these
+    // and on history, so both hold live objects only, never a copy.
+    readonly property var tracked: server.trackedNotifications.values
 
     // All screen-local bars acknowledge the same in-memory notification cursor.
     property double seenMs: 0
     readonly property double newestArrivalMs: {
-        const notifications = root.tracked || [];
+        const notifications = [...root.tracked, ...root.kept];
         let newest = 0;
         for (let index = 0; index < notifications.length; ++index)
             newest = Math.max(newest, Number(root.arrivalMs[notifications[index].id] || 0));
@@ -86,9 +89,10 @@ Singleton {
             root.markSeen();
     }
 
-    // Panel list: flat, newest-first, transient excluded. A sender's
+    // Panel lists: flat, newest-first, transient excluded. A sender's
     // expire_timeout only times its popup; the notification stays here until the
-    // user dismisses it, so the panel is a real history.
+    // user dismisses it or the sender closes it. The inbox outlasts the sender
+    // too, so it is the real history: use dismiss() here on its entries.
     readonly property var history: {
         var t = root.tracked;
         var out = [];
@@ -98,8 +102,13 @@ Singleton {
                 continue;
             out.push(n);
         }
-        out.sort(function(a, b) { return (root.arrivalMs[b.id] || 0) - (root.arrivalMs[a.id] || 0); });
-        return out;
+        return root.newestFirst(out);
+    }
+    readonly property var inbox: root.kept.length === 0
+        ? root.history : root.newestFirst([...root.history, ...root.kept])
+
+    function newestFirst(list) {
+        return list.sort((a, b) => (root.arrivalMs[b.id] || 0) - (root.arrivalMs[a.id] || 0));
     }
 
     // Popup list: flat, newest-first. Managed imperatively so the display timers
@@ -296,14 +305,14 @@ Singleton {
     readonly property int historyLimit: 100
 
     function trimHistory() {
-        var over = root.history.slice(root.historyLimit);
+        var over = root.inbox.slice(root.historyLimit);
         root.dropKept(over.filter(n => n.id < 0).map(n => n.id));
         for (var i = over.length - 1; i >= 0; i--)
             if (typeof over[i].expire === "function")
                 over[i].expire();
     }
 
-    // Whether a notification its sender closed stays in the history. Finished
+    // Whether a notification its sender closed stays in the inbox. Finished
     // progress and media cards do not, nor does one dismissed on the phone.
     function keepsClosed(n) {
         return !n.transient && !n.resident && (n.hints || {})["value"] === undefined

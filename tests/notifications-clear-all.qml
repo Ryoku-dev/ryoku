@@ -22,7 +22,8 @@ import shell.services as Shell
 // the appIcon watch leaves one heading or icon stale.
 //
 // The last case has the sender close its own message, as browsers and chat apps
-// do seconds after sending: it must stay in the history until dismissed.
+// do seconds after sending: it must stay in the inbox until dismissed. The copy
+// must not reach tracked or history, whose items Store subshells call methods on.
 ShellRoot {
     id: probe
 
@@ -280,9 +281,10 @@ ShellRoot {
                 // Two ticks, so the card has rebuilt from the final history.
                 probe.phase = 7;
             } else if (probe.phase === 7) {
-                const history = Shell.Notifs.history;
+                const history = Shell.Notifs.inbox;
                 const kept = history.length === 1 && history[0].summary === "Replace me"
-                    && history[0].body === "one notification" && Shell.Notifs.tracked.length === 1
+                    && history[0].body === "one notification" && Shell.Notifs.tracked.length === 0
+                    && Shell.Notifs.history.length === 0
                     && Shell.Notifs.timeLabel(history[0]).length > 0
                     && Shell.Notifs.hasUnread && probe.shownCount() === 1;
                 probe.log((kept ? "PASS" : "FAIL") + ": a message its sender closed stays unread in the"
@@ -290,7 +292,7 @@ ShellRoot {
                     + ", shown " + probe.shownCount() + ", unread " + Shell.Notifs.hasUnread + ")");
                 if (kept)
                     Shell.Notifs.dismiss(card.item.groups[0].notifications[0]);
-                const left = Shell.Notifs.history.length;
+                const left = Shell.Notifs.inbox.length;
                 probe.log((left === 0 && !Shell.Notifs.hasUnread ? "PASS" : "FAIL")
                     + ": dismissing it empties the history (" + left + " left)");
                 Qt.quit();

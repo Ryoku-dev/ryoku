@@ -12,7 +12,7 @@ Column {
     property var expanded: ({})
 
     readonly property var groups: {
-        var hist = Notifs.history || [], order = [], byApp = {};
+        var hist = Notifs.inbox || [], order = [], byApp = {};
         for (var i = 0; i < hist.length; i++) {
             var n = hist[i];
             if (!n) continue;
@@ -39,7 +39,7 @@ Column {
         }
         Button {
             anchors { right: parent.right; verticalCenter: parent.verticalCenter }
-            visible: Notifs.history.length > 0
+            visible: Notifs.inbox.length > 0
             variant: "tonal"
             height: 34
             text: I18n.tr("Clear all")

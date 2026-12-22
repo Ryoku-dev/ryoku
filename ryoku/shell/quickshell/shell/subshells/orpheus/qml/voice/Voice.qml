@@ -23,7 +23,7 @@ Item {
     property real squashY: 1
 
     readonly property var newestNotice: {
-        const tracked = Notifs.tracked || [];
+        const tracked = [...Notifs.tracked, ...Notifs.kept];
         let newest = null;
         let newestAt = 0;
         for (let index = 0; index < tracked.length; ++index) {
@@ -58,7 +58,7 @@ Item {
         const pages = ["today"];
         if (mediaRecent)
             pages.push("media");
-        if ((Notifs.history || []).length > 0)
+        if ((Notifs.inbox || []).length > 0)
             pages.push("notifications");
         if (Recorder.active)
             pages.push("recording");
