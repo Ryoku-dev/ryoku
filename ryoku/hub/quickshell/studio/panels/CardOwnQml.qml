@@ -3,7 +3,7 @@ import Lithic
 import Ryoku.Ui.Singletons
 
 // the reader's own QML: as a layer, or drawing the whole card. It runs on this machine only;
-// pictures and GIFs of the card show it, and a submission never carries it
+// pictures and GIFs of the card show it
 Column {
     id: root
     property var project: null

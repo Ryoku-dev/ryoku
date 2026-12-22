@@ -111,7 +111,7 @@ Source: `ryoku/shell/ipc/main.go` and `ryoku/shell/ipc/daemon.go`. Most verbs ar
 | `ryoku-shell launcher`, `clipboard`, `settings`, `cheatsheet`, `tools`, `overview`, `power`, `wallpaper-picker`, `visualizer`, `visualizer-overlay` | Open or toggle the named surface; each word after the first is a separate `ryoku-shell` command. |
 | `ryoku-shell quicksettings`, `ryoku-shell screenshot`, `ryoku-shell ask [web\|downloads]` | Open the corresponding desktop surface. |
 | `ryoku-shell subshell-settings [monitor]` | Open the active subshell's settings. |
-| `ryoku-shell studio open [create\|design\|resources\|assistant\|import\|current\|picture\|adjust\|words\|layout\|badge\|submit\|share] [design id]` | Open Card Studio, optionally at a section and on a design. With the Electron app installed, classic card controls open in a separate Quickshell window. Quickshell also opens if the launcher is missing, WebGL2 is unavailable or Electron fails during startup. |
+| `ryoku-shell studio open [create\|design\|resources\|assistant\|import\|current\|picture\|adjust\|words\|layout\|badge\|share] [design id]` | Open Card Studio, optionally at a section and on a design. With the Electron app installed, classic card controls open in a separate Quickshell window. Quickshell also opens if the launcher is missing, WebGL2 is unavailable or Electron fails during startup. |
 | `ryoku-shell studio use qml\|electron` | Close Card Studio first. Choose Quickshell or return to Electron when installed. The shell checks the `$XDG_CONFIG_HOME/ryoku/card-studio-qml` marker on every open. The daemon's `RYOKU_CARD_STUDIO=qml` or `RYOKU_CARD_STUDIO=electron` overrides the choice. |
 | `ryoku-shell plugin <id>` | Open a plugin surface. |
 | `ryoku-shell lock`, `ryoku-shell suspend` | **Session action:** lock or suspend. |
@@ -192,7 +192,7 @@ inspection. Consult each handler for exact nested syntax and availability.
 | Command | Purpose and effects |
 |---|---|
 | `ryoku-hub keybinds`, `ryoku-hub apps`, `ryoku-hub config get <key>` | Print keybinds, applications, or a configuration value. `ryoku-hub config set <key> <value>` **writes** a value. |
-| `ryoku-hub account status`, `ryoku-hub account signin`, `poll`, `cancel`, `signout`, `website`, `link`, `unlink`, `submission` | Account and submission operations. Except `status`, treat these as session, network or account changes; prefix each shorthand verb with `ryoku-hub account`. |
+| `ryoku-hub account status`, `ryoku-hub account signin`, `poll`, `cancel`, `signout`, `website` | Account operations. Except `status`, treat these as session, network or account changes; prefix each shorthand verb with `ryoku-hub account`. |
 | `ryoku-hub media` | Card media operations; effects depend on the action. See `ryoku/hub/backend/mediacommand.go`. |
 | `ryoku-hub shell get`, `ryoku-hub shell loaders <fish\|bash\|zsh>` | Inspect shell preferences and loaders. `ryoku-hub shell set` changes preferences. |
 | `ryoku-hub desktop get`, `defaults`, `cursors`, `icons`, `layouts`, `variants <layout>`, `plugins list` | Inspect desktop settings and choices. Prefix shorthand verbs with `ryoku-hub desktop`. `save`, `restore`, `set-rebind`, `keybind add|remove <keys> <command>`, icon-theme changes and plugin `add`, `remove`, `rebuild` **mutate** settings or installed content; `preview` is a preview. |

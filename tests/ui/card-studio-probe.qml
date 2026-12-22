@@ -288,25 +288,19 @@ ShellRoot {
             studio.go(name);
             const place = studio.places.findIndex(p => p.sections.indexOf(name) >= 0);
             check(studio.section === name && rail.currentIndex === place, "section " + name);
-            const editing = ["picture", "adjust", "words", "layout", "badge", "share", "submit"].includes(name);
+            const editing = ["picture", "adjust", "words", "layout", "badge", "share"].includes(name);
             check(editor.showing === editing, "editor lifecycle " + name);
             if (editing)
                 check(editor.tab === name, "tab " + name);
             if (name === "share") {
                 const panel = find(studio, it => it.visible && it instanceof About.ShareImages);
                 check(panel && panel.exporter && panel.exporter.forceMoving, "Share uses the card renderer even for still designs");
-                const choices = () => ["Share PNG", "Share GIF", "Hosted PNG", "Hosted GIF", "Legacy sticker"]
+                const choices = () => ["Share PNG", "Share GIF", "Legacy sticker"]
                     .filter(label => find(panel, it => it.visible && it instanceof SettingRow && it.title === label));
                 check(choices().join() === "Share PNG,Share GIF", "only two local image formats on Share");
                 panel.free = true;
                 control(panel, "Advanced", "clicked").click();
-                check(choices().length === 5, "hosting and the standalone sticker stay under Advanced");
-                control(panel, "Copy: Hosted PNG", "clicked").click();
-                const confirm = find(studio, it => it instanceof Confirm && it.actionText === "Upload and copy");
-                check(confirm && confirm.yes && !panel.exporter.job, "hosting waits for new consent");
-                confirm.cancelled();
-                confirm.close();
-                check(!confirm.yes && !panel.exporter.job && !panel.exporter.linked, "cancelling never enables hosting");
+                check(choices().join() === "Share PNG,Share GIF,Legacy sticker", "only the standalone sticker joins them under Advanced");
                 panel.advanced = false;
             }
         });
@@ -318,9 +312,9 @@ ShellRoot {
         visit("design");
         check(studio.section === "design", "Design opens on the canvas");
         visit("share");
-        check(studio.section === "submit", "another place opens where it was left");
+        check(studio.section === "share", "another place opens where it was left");
         studio.go("nowhere/else");
-        check(studio.section === "submit", "unknown sections change nothing");
+        check(studio.section === "share", "unknown sections change nothing");
         studio.go("design");
         checkPrint(studio);
         canvas(studio);
@@ -328,9 +322,6 @@ ShellRoot {
         studio.togglePreview();
         studio.go("layout");
         check(!studio.previewing && editor.shownView === "home", "left preview");
-        studio.publishToFriends("/tmp/probe-pack");
-        const submit = find(studio, it => "submissionPath" in it && "chooseDesign" in it);
-        check(editor.tab === "submit" && submit && submit.submissionPath === "/tmp/probe-pack" && !submit.rights, "review before sharing");
         check(!Changes.failures().length, "writes succeeded");
 
         let removed = false;

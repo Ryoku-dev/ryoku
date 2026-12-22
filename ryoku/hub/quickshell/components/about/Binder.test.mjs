@@ -53,7 +53,7 @@ test("the Hub module exports every card component for packaged Settings", () => 
         assert.ok(registry.has(file.slice(0, -4) + " 1.0 " + file), file + " missing from the Hub registry");
 });
 
-test("pasted scenes play immediately and only a verified scene takes precedence over a classic record on reopen", () => {
+test("pasted scenes play immediately and a verified scene is chosen over a classic print on reopen", () => {
     const root = { entries: [], opened: false, ordered: entries => entries };
     const context = vm.createContext({ root, I18n: { tr: s => s } });
     for (const name of ["pinnedScene", "show", "addPicture"]) {
@@ -72,24 +72,18 @@ test("pasted scenes play immediately and only a verified scene takes precedence 
     assert.equal(root.printChosen, false, "an ordinary print cannot cover a signed card");
     root.show({ ...record, sceneSticker:true }, false);
     assert.equal(root.printChosen, true, "an offline sticker restores the playable version");
-    root.show({ ...record, sceneSticker:true, publication:"reviewed" }, false);
-    assert.equal(root.printChosen, false, "a sticker cannot displace a reviewed publication");
     const pinned = { ...record, scenePin:{login:"artist"} };
     root.show({ ...record, sceneSigned:true }, false);
     assert.equal(root.printChosen, true, "a device-signed edition stays playable without a team pin");
-    root.show({ ...record, sceneSigned:true, publication:"reviewed" }, false);
-    assert.equal(root.printChosen, false, "device signatures cannot displace a reviewed publication");
     root.show(pinned, false);
     assert.equal(root.printChosen, true, "reopening keeps the verified interactive print visible");
-    for (const other of [{ scenePin:null, verified:true }, { scene:null }, { printRev:"" }, { publication:"reviewed" }]) {
+    for (const other of [{ scenePin:null, verified:true }, { scene:null }, { printRev:"" }]) {
         root.show({ ...pinned, ...other }, false);
         assert.equal(root.printChosen, false, JSON.stringify(other));
     }
     root.show({ ...record, scene:null }, true);
     assert.equal(root.printChosen, false, "legacy still imports preserve the signed view");
     assert.match(root.message, /still.*\.ryokucard/i);
-    root.show({ ...record, scene:null, linkUnavailable:true }, true);
-    assert.match(root.message, /online.*30 days/);
     root.show(record, true);
     assert.doesNotMatch(root.message, /still/i);
     root.show({ id:record.id }, true);

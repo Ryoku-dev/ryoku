@@ -29,11 +29,7 @@ Item {
     property var traded: null
     property string cardsStoreRoot: ""
     readonly property bool badgeVerified: !!card.traded && card.traded.verified === true && card.traded.badgeCheck === "ok"
-    readonly property bool approvedPublication: !!card.traded && card.traded.signed === true
-        && /^[0-9a-f-]{36}$/.test(String(card.traded.publication || ""))
-        && (card.traded.approvalState === "current" || card.traded.approvalState === "historical" || card.traded.approvalState === "last-known")
-    // The device signature authenticates a record; a restricted publication
-    // authenticates its whole design. Neither grants a team badge.
+    // The device signature authenticates a record. It does not grant a team badge.
     readonly property bool recordPicture: card.badgeVerified || (!!card.traded && (card.traded.record === "live" || card.traded.record === "kept"))
     property var badge: card.traded ? (card.badgeVerified ? card.traded.badge || null : null) : Badge.ownBadge
     // the seal overlaps the figure's corner: the still a record's picture is cut from leaves it
@@ -41,7 +37,7 @@ Item {
     property bool sealed: true
     // the seal, and with it the emblem plane, is on badge holders' cards only
     readonly property bool sealShown: card.sealed && !!card.badge
-    property var design: card.traded ? (card.badgeVerified || card.approvedPublication ? card.traded.design || null : null) : Badge.ownDesign
+    property var design: card.traded ? (card.badgeVerified ? card.traded.design || null : null) : Badge.ownDesign
     // Card Studio's design while it is being made: {name, palette, effects, words, badge,
     // background, art: [{name, item, depth, blend}], frame, emblem}, the planes as Items drawn
     // live where a baked pack's pictures would be. By itself a card has one only while this
@@ -240,8 +236,7 @@ Item {
     readonly property var hw: card.traded ? card.traded.hw : null
     // Only CardShare's offscreen card gets an edition code. Home and sync
     // keep the ordinary identity even while a linked GIF is being drawn.
-    property var exportCode: null
-    readonly property var code: card.traded ? { x: 40, ys: [550, 608, 666], pitch: 4, tick: 2, unit: 2.5, levels: card.sharedPrint && card.traded.sceneLevels ? card.traded.sceneLevels : card.traded.levels } : card.exportCode || CardCode.code
+    readonly property var code: card.traded ? { x: 40, ys: [550, 608, 666], pitch: 4, tick: 2, unit: 2.5, levels: card.sharedPrint && card.traded.sceneLevels ? card.traded.sceneLevels : card.traded.levels } : CardCode.code
     // a tier to show instead of the machine's own (About's rarity ladder previews them), or -1
     property int showLevel: -1
     // the figure, for whoever lets the reader drag it to frame it

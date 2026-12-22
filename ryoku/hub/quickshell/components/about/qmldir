@@ -11,8 +11,6 @@ CardStore 1.0 CardStore.qml
 SystemCard 1.0 SystemCard.qml
 CardShare 1.0 CardShare.qml
 ShareImages 1.0 ShareImages.qml
-CardSubmitTab 1.0 CardSubmitTab.qml
-CardSubmissionPanel 1.0 CardSubmissionPanel.qml
 BadgeTab 1.0 BadgeTab.qml
 Binder 1.0 Binder.qml
 BinderCard 1.0 BinderCard.qml
@@ -22,7 +20,6 @@ CardMusic 1.0 CardMusic.qml
 CardMusicPlayer 1.0 CardMusicPlayer.qml
 CardVideo 1.0 CardVideo.qml
 CardVideoPlayer 1.0 CardVideoPlayer.qml
-CardOnlineSwitch 1.0 CardOnlineSwitch.qml
 InstallCounts 1.0 InstallCounts.qml
 CardViewer 1.0 CardViewer.qml
 TradingCard 1.0 TradingCard.qml

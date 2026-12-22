@@ -50,10 +50,10 @@ Singleton {
         "--refresh", String(root.refreshRate), "--width", String(root.displayWidth), "--gpu-class", String(root.graphicsClass),
         "--igpu=" + String(root.builtInBeside),
         "--gpu", root.gpu, "--distro", root.distro, "--wm", Settings.provider || ""]
-    onArgvChanged: { root.refresh(); Badge.scheduleSync(); }
+    onArgvChanged: root.refresh()
     // a card wearing a design shows the design's art in its window, so its code says own
     // picture and a friend's binder keeps that art from the shared picture. Only the rulers
-    // carry it: the published record (Badge's sync, argv's hardware flags) stays as it was
+    // carry it.
     // dressing: Card Studio draws a project that is not worn yet
     property bool dressing: false
     readonly property bool designed: root.dressing || Badge.dressed

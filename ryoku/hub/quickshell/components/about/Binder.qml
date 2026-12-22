@@ -22,18 +22,6 @@ Item {
     readonly property bool showingPrint: !!root.selected?.printRev && (root.printChosen || !root.selected.signed)
     property string error: ""
     property string message: ""
-    // the last pull of friends' card records, in the card service's epoch seconds
-    property real checked: 0
-    property real next: 0
-    // "", "busy", "daily" or "offline": why the last pull did not reach the card service
-    property string paused: ""
-    // a badge holder's binder: the early refreshes the gate has left them today (-1 before it has
-    // said), and when, at the gate's UTC midnight, they come back
-    property bool holder: false
-    property int holderLeft: -1
-    property real holderReset: 0
-    // Refresh asked before the next check is due: the backend answers from its cache, so no spinner
-    property bool quiet: false
     property real arrival: 1
     readonly property string configDir: (Quickshell.env("XDG_CONFIG_HOME") || (Quickshell.env("HOME") + "/.config")) + "/ryoku"
     readonly property string cardsStoreRoot: (Quickshell.env("XDG_DATA_HOME") || (Quickshell.env("HOME") + "/.local/share")) + "/ryoku/cards"
@@ -53,74 +41,10 @@ Item {
         return list.slice().sort((a, b) => Rarity.rarest(a.hw, b.hw) || Date.parse(b.added) - Date.parse(a.added));
     }
     function take(out) {
-        var pull = JSON.parse(out);
-        if (!pull || !Array.isArray(pull.cards))
+        var list = JSON.parse(out);
+        if (!list || !Array.isArray(list.cards))
             throw new Error("binder shape");
-        root.entries = root.ordered(pull.cards);
-        root.checked = Number(pull.checked) || 0;
-        root.next = Number(pull.next) || 0;
-        root.paused = String(pull.paused || "");
-        root.holder = pull.holder === true;
-        root.holderLeft = Number.isInteger(pull.holderLeft) ? pull.holderLeft : -1;
-        root.holderReset = Number(pull.holderReset) || 0;
-    }
-    // the gate paces binders by a next check, which an early refresh skips (next <= checked)
-    readonly property bool paced: root.next > root.checked
-    // a holder's Refresh asks the gate at once until it says the day's early refreshes are used
-    readonly property bool early: root.holder && root.holderLeft !== 0
-    function refresh() {
-        if (root.job !== "")
-            return;
-        var before = root.checked;
-        root.quiet = !root.early && root.paced && root.next > Date.now() / 1000;
-        root.run("refresh", ["ryoku-hub", "cards", "refresh"], function(out) {
-            try {
-                var id = root.selected ? root.selected.id : "";
-                root.take(out);
-                if (id !== "")
-                    root.selected = root.entries.find(entry => entry.id === id) || null;
-                if (!root.selected)
-                    root.inspecting = false;
-                // a paused pull explains itself in the line under the header
-                if (root.paused === "")
-                    root.message = root.checked > before || !root.paced ? I18n.tr("Binder refreshed")
-                        : I18n.tr("Cards update again after %1").replace("%1", root.clock(root.next));
-            } catch (e) { root.error = I18n.tr("Your binder could not be refreshed. Try again."); }
-        });
-    }
-    // the server's epoch seconds in this machine's clock and zone; a day other than today names it
-    function clock(seconds) {
-        var d = new Date(seconds * 1000);
-        var time = TimeFormat.format(d);
-        return d.toDateString() === new Date().toDateString() ? time
-            : Qt.formatDate(d, TimeFormat.locale.dateFormat(Locale.ShortFormat)) + " " + time;
-    }
-    // what the gate said of a badge holder's early refreshes, said plainly
-    readonly property string holderLine: {
-        if (!root.holder)
-            return "";
-        if (root.holderLeft === 0)
-            return I18n.tr("Your badge's early refreshes for today are used. They come back at %1; until then cards update on the usual schedule.").replace("%1", root.clock(root.holderReset));
-        if (root.holderLeft === 1)
-            return I18n.tr("Your badge can refresh early once more today.");
-        if (root.holderLeft > 1)
-            return I18n.tr("Your badge can refresh early %1 more times today.").replace("%1", root.holderLeft);
-        return I18n.tr("Your badge lets Refresh check at once a few times a day.");
-    }
-    readonly property string pulse: {
-        var line = "";
-        if (root.paused === "daily")
-            line = root.early ? I18n.tr("Ryoku's card service has used up today's requests, for badges too. Your cards stay as you last saw them; Refresh asks again.")
-                : I18n.tr("Card updates are paused for today. Your cards stay as you last saw them. They resume at %1.").replace("%1", root.clock(root.next));
-        else if (root.paused === "busy")
-            line = root.early ? I18n.tr("Ryoku's card service turned this check away as too many at once. Press Refresh to ask again.")
-                : I18n.tr("Too many checks at once. Try again in a minute.");
-        else if (root.paused === "offline")
-            line = I18n.tr("Card updates could not be checked. Your cards stay as you last saw them. Connect and press Refresh.");
-        else if (root.checked > 0)
-            line = !root.paced ? I18n.tr("Checked %1").replace("%1", root.clock(root.checked))
-                : I18n.tr("Checked %1 · next check after %2").replace("%1", root.clock(root.checked)).replace("%2", root.clock(root.next));
-        return [line, root.holderLine].filter(s => s !== "").join(" ");
+        root.entries = root.ordered(list.cards);
     }
 
     function badgeVerified(entry) {
@@ -129,24 +53,12 @@ Item {
     function verification(entry) {
         if (!entry)
             return "";
-        if (entry.publication && entry.signed === true) {
-            return entry.approvalState === "historical"
-                ? I18n.tr("Signed animation kept on this machine. Its online approval is no longer current.")
-                : entry.approvalState === "last-known"
-                ? I18n.tr("Signed animation kept on this machine. Online approval could not be refreshed.")
-                : I18n.tr("Signed animation · inspected and approved for this card. Playback keeps the complete package signature.");
-        }
         if (root.badgeVerified(entry)) {
             var badge = entry.badge;
             var role = badge.role.charAt(0).toUpperCase() + badge.role.slice(1);
             return I18n.tr("Verified %1 · issued by %2 · %3").replace("%1", role)
                 .replace("%2", "neur0map").replace("%3", badge.issued);
         }
-        if (entry.record === "live")
-            return I18n.tr("Live card: when they change it, your binder shows it.");
-        if (entry.record === "kept")
-            return I18n.tr("This card is no longer online: its owner turned it off. This is the last version you got. It leaves your binder on %1, three months after it was last shared.")
-                .replace("%1", new Date((Number(entry.recordUpdated || 0) + 90 * 86400) * 1000).toLocaleDateString(Qt.locale(), Locale.ShortFormat));
         return I18n.tr("This card is a picture. It changes only when they send you a new one.");
     }
 
@@ -167,18 +79,15 @@ Item {
         arrive.stop();
         root.arrival = 1;
     }
-    // A device signature can cover the print or its playable controls. A reviewed
-    // publication still takes priority when returning to the binder.
+    // A device signature can cover the print or its playable controls.
     function pinnedScene(entry) {
-        return !!entry.printRev && !!entry.scene && (!!entry.scenePin || entry.sceneSigned === true || entry.sceneSticker === true) && !entry.publication;
+        return !!entry.printRev && !!entry.scene && (!!entry.scenePin || entry.sceneSigned === true || entry.sceneSticker === true);
     }
     function show(entry, fresh) {
         root.selected = entry;
         root.printChosen = fresh ? !!entry.scene : root.pinnedScene(entry);
         root.inspecting = true;
-        root.message = !fresh ? "" : entry.linkUnavailable
-            ? I18n.tr("Saved the still picture. Try pasting again when online. After 30 days, ask for a new link or the .ryokucard file.")
-            : entry.printRev && !entry.scene
+        root.message = !fresh ? "" : entry.printRev && !entry.scene
             ? I18n.tr("Added as a still picture. Ask for a new PNG or GIF from Share, or open the original .ryokucard file to play.")
             : I18n.tr("Added to your binder");
         if (fresh && root.opened && !Lithic.reduceMotion)
@@ -219,8 +128,6 @@ Item {
                 : I18n.tr("That took too long. Try again.");
         if (action === "list")
             return I18n.tr("Your binder could not be read. Close it and open it again to retry.");
-        if (action === "refresh")
-            return I18n.tr("Your binder could not be refreshed. Check your connection and try again.");
         if (action === "remove")
             return I18n.tr("That card could not be removed. Try again.");
         if (action === "picture")
@@ -415,29 +322,13 @@ Item {
             spacing: LithicTokens.space.s2
             Plaque { kind: "gold"; small: true; glyph: "content_paste"; text: I18n.tr("Paste a card"); enabled: root.job === ""; busy: root.job === "add"; onClicked: root.add("") }
             Plaque { kind: "line"; small: true; glyph: "file_open"; text: I18n.tr("Open a card"); enabled: root.job === ""; busy: root.job === "convert"; onClicked: chooser.open() }
-            Plaque { kind: "quiet"; small: true; glyph: "refresh"; text: I18n.tr("Refresh"); enabled: root.job === ""; busy: root.job === "refresh" && !root.quiet; onClicked: root.refresh() }
             IconButton { glyph: "close"; accessibleName: I18n.tr("Close the binder"); onClicked: root.close() }
-        }
-        Label {
-            id: pulseLine
-            anchors.left: parent.left
-            anchors.right: parent.right
-            anchors.top: heading.bottom
-            anchors.leftMargin: LithicTokens.space.s5
-            anchors.rightMargin: LithicTokens.space.s5
-            anchors.topMargin: LithicTokens.space.s2
-            text: root.pulse
-            visible: text !== ""
-            typeRole: "caption"
-            inkRole: root.paused !== "" ? "fg2" : "fg3"
-            wrapMode: Text.Wrap
-            elide: Text.ElideNone
         }
         Label {
             id: notice
             anchors.left: parent.left
             anchors.right: parent.right
-            anchors.top: pulseLine.visible ? pulseLine.bottom : heading.bottom
+            anchors.top: heading.bottom
             anchors.margins: LithicTokens.space.s5
             text: root.error || root.message || (root.job === "list" ? I18n.tr("Reading your binder…") : "")
             textFormat: Text.PlainText
@@ -451,7 +342,7 @@ Item {
             id: body
             anchors.left: parent.left
             anchors.right: parent.right
-            anchors.top: notice.visible ? notice.bottom : pulseLine.visible ? pulseLine.bottom : heading.bottom
+            anchors.top: notice.visible ? notice.bottom : heading.bottom
             anchors.bottom: parent.bottom
             anchors.margins: LithicTokens.space.s5
             active: root.opened
@@ -755,7 +646,7 @@ Item {
                             visible: !!root.selected.printRev && !!root.selected.signed
                             small: true
                             kind: detailRoot.printShown ? "quiet" : "gold"
-                            text: detailRoot.printShown ? (root.selected.publication ? I18n.tr("Show reviewed card") : I18n.tr("Show classic card"))
+                            text: detailRoot.printShown ? I18n.tr("Show classic card")
                                 : root.selected.scene ? I18n.tr("Play shared card")
                                 : detailRoot.editions.length > 1 ? I18n.tr("Show shared prints (%1)").replace("%1", detailRoot.editions.length)
                                 : I18n.tr("Show shared picture")

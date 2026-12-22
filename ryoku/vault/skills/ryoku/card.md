@@ -43,18 +43,9 @@ operations as one locked save and one undo step, with dryRun to check them first
   Paste the file in Binder or choose Open a card. Screenshots and single
   GIF frames fail verification. The original credit stays on forwarded files.
   Older .ryokucard files still open through Studio → Import.
-- For custom art in chats that resize pictures, Studio's **Advanced** menu
-  offers **Hosted PNG** and **Hosted GIF**. These host an edition for
-  30 days. It requires a team badge or paid Ember. Get consent before hosting.
-  Anyone with the image can retrieve the art, profile and specs.
 - To collaborate, share a .ryokuproject. Check for private source images before
   sharing. This includes hidden and cropped art. Projects containing QML stay local.
-- For automatic updates in friends' binders, read `studio guide submit` first.
-  Run `studio check <id>` and `studio pack <id>` before review.
-
-`studio submit <id>` packs the design and opens Submit. Stop there. The reader signs
-in, confirms the rights and the rules and sends it; never do that for them, and
-never send a refused design again under another name.
+- Run `studio check <id>` and `studio pack <id>` before sharing a design pack.
 
 ## Rules
 

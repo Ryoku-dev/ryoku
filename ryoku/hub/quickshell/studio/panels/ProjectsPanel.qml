@@ -153,7 +153,7 @@ Dialog {
     function remove(entry) {
         root.host.confirm({
             title: I18n.tr("Delete %1?").replace("%1", entry.name),
-            text: I18n.tr("The design and the pictures you added to it are deleted from this computer. A design you wear or published stays as it is."),
+            text: I18n.tr("The design and the pictures you added to it are deleted from this computer. A design you wear stays as it is."),
             actionText: I18n.tr("Delete")
         }, function () {
             var gone = () => root.studio(["delete", entry.id], function () { root.refresh(); });

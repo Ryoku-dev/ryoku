@@ -81,21 +81,7 @@ Scope {
                     forceMoving: root.job.action === "moving"
                     onErrorChanged: if (own.error !== "") root.fail(own.detail || own.error)
                     onMessageChanged: if (own.message !== "") root.drew([])
-                    // the sync still lands in a private temp file, owned by whoever asked for it
-                    onCaptured: path => sync.copy(path)
-                    onCaptureFailed: reason => root.fail(reason)
-                    Component.onCompleted: own.take(root.job.action === "sync" ? "sync" : "save", !own.forceMoving)
-                }
-                Process {
-                    id: sync
-                    property string from: ""
-                    function copy(path) {
-                        from = path;
-                        running = true;
-                    }
-                    command: ["cp", "--", sync.from, root.job.out]
-                    onExited: code => code === 0 ? root.drew([])
-                        : root.fail("the card picture could not be written")
+                    Component.onCompleted: own.take("save", !own.forceMoving)
                 }
             }
         }
@@ -191,7 +177,7 @@ Scope {
             else if (root.job.plane)
                 plane.restart();
             else
-                share.take("save", root.job.action === "still", false, root.job.linked === true);
+                share.take("save", root.job.action === "still");
         }
         // one loop of the face, the front or one plane, a PNG per frame for the backend to encode
         Timer {
