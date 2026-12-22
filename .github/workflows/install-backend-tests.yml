@@ -77,6 +77,8 @@ on:
       - 'tests/asus-aura-detect.sh'
       - 'tests/clamshell-policy.sh'
       - 'tests/idle-policy.sh'
+      - 'tests/session-intro.sh'
+      - 'ryoku/shell/scripts/ryoku-session-intro'
       - 'tests/power-cutover.sh'
       - 'tests/qylock-staging.sh'
       - 'tests/qylock-lock-fd.sh'
@@ -145,6 +147,8 @@ on:
       - 'tests/asus-aura-detect.sh'
       - 'tests/clamshell-policy.sh'
       - 'tests/idle-policy.sh'
+      - 'tests/session-intro.sh'
+      - 'ryoku/shell/scripts/ryoku-session-intro'
       - 'tests/power-cutover.sh'
       - 'tests/qylock-staging.sh'
       - 'tests/qylock-lock-fd.sh'
@@ -282,6 +286,10 @@ jobs:
       - name: Idle daemon owns timeouts only
         shell: bash
         run: bash tests/idle-policy.sh
+
+      - name: Keyboard hint waits for Welcome
+        shell: bash
+        run: bash tests/session-intro.sh
 
       - name: Package power cutover order
         shell: bash

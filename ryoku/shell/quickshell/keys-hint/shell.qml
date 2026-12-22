@@ -80,6 +80,9 @@ ShellRoot {
             WlrLayershell.keyboardFocus: WlrKeyboardFocus.None
             anchors { top: true; left: true; right: true }
             implicitHeight: 210
+            // Only the cards take the pointer: this strip spans the whole top
+            // of the screen, over every window's title and tabs.
+            mask: Region { item: stack }
 
             // Show only on the monitor the user is on when Ryoku first comes up.
             readonly property bool onFocused: {
