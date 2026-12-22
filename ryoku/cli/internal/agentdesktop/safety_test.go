@@ -191,3 +191,22 @@ func TestAPointerStopsWithItsCall(t *testing.T) {
 		t.Error("the pointer goes on after its call was taken back")
 	}
 }
+
+// On niri the same text typed into a second new app came out as "12".
+func TestAnEmptyKeyboardComesBeforeEveryKeymap(t *testing.T) {
+	allowedBox(t)
+	bin := t.TempDir()
+	calls := filepath.Join(bin, "calls")
+	if err := os.WriteFile(filepath.Join(bin, "wtype"), []byte("#!/bin/sh\necho \"$*\" >>'"+calls+"'\n"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv("PATH", bin+":"+os.Getenv("PATH"))
+	inFront(t, 0)
+	if err := typeText(context.Background(), "Ada"); err != nil {
+		t.Fatal(err)
+	}
+	got, _ := os.ReadFile(calls)
+	if want := "-M shift -m shift\n" + strings.Join(typeArgs, " ") + "\n"; string(got) != want {
+		t.Errorf("ran %q, want %q", got, want)
+	}
+}

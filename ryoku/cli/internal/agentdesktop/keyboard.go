@@ -145,6 +145,10 @@ func runWtype(ctx context.Context, args []string, stdin string) error {
 			time.Sleep(40 * time.Millisecond)
 		}
 	}()
+	// niri tells apps of a keymap only when it differs from the last one it sent,
+	// and an app opened since has another: "Ada" twice came out as "12", Enter as
+	// Escape. A keyboard without keys in between makes every keymap a new one.
+	_ = exec.CommandContext(ctx, "wtype", "-M", "shift", "-m", "shift").Run()
 	cmd := exec.CommandContext(ctx, "wtype", args...)
 	if stdin != "" {
 		cmd.Stdin = strings.NewReader(stdin)
