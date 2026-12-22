@@ -17,6 +17,8 @@ echo "$2" >>"$INTRO_LOG"
 exit "${INTRO_QS_RC:-0}"
 QS
 printf '#!/bin/sh\nexit 0\n' | tee "$work/bin/ryoku-host" >"$work/bin/logger"
+# Without this a machine's own ryoku would send its notification for real.
+printf '#!/bin/sh\n[ "$*" = "apps offer-ryoni" ] && echo offer >>"$INTRO_LOG"\n' >"$work/bin/ryoku"
 chmod +x "$work"/bin/*
 
 run() {
@@ -34,11 +36,11 @@ expect() {
 run keys-hint
 expect "" "the hint must wait while Welcome is due"
 rc=1 run welcome
-expect "welcome " "a tour that failed is not followed by the hint"
+expect "welcome offer " "a tour that failed is not followed by the hint"
 run welcome
-expect "welcome welcome keys-hint " "the hint follows the tour"
+expect "welcome offer welcome keys-hint " "the hint follows the tour, without the Ryoni offer on top"
 run welcome
 run keys-hint
-expect "welcome welcome keys-hint " "neither shows a second time"
+expect "welcome offer welcome keys-hint offer " "neither shows a second time, and Ryoni is offered at the next login"
 
 echo "session-intro: the hint waits for Welcome and shows once"
