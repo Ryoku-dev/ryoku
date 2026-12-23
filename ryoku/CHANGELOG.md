@@ -1,6 +1,9 @@
 # Changelog: ryoku/
 
 ## Unreleased
+- **System check speaks Italian.** The page in Settings was mostly in English
+  for Italian users, and some of the rest was hard to follow. 52 strings are
+  now reviewed by an Italian speaker.
 - **Lithic has layers.** The sidebar, the page, the cards on it and the menus
   over it are each their own tone, in dark and light, with Ryoku's colours and
   the wallpaper's. Dark Lithic used to paint all but the menus the same black.
