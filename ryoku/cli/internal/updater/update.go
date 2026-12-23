@@ -1084,6 +1084,8 @@ func updateStage2(pre string, withSystem bool) (err error) {
 		progress.fail(err)
 		return err
 	}
+	shellExpected = restartsShell(graphicalPresent, shellExpected, localGraphicalPresent,
+		service("--user", "is-active", "ryoku-shell.service") == host.ExitOK)
 	wallpaperWasActive := shellExpected &&
 		service("--user", "is-active", "ryogami.service") == host.ExitOK
 	powerCutoverLock, err := acquirePowerCutoverLock()
@@ -1259,7 +1261,8 @@ func updateStage2(pre string, withSystem bool) (err error) {
 	// Either the foreground shell owns the normal sleep block, or every
 	// inactive graphical session is qylock-secured and observed while logind
 	// owns the sessionless lid fallback. Release only after proving that state.
-	if shellExpected {
+	// The helper cannot check a session login1 has no desktop name for.
+	if shellExpected && graphicalPresent {
 		if err := runPowerHelper("ryoku-power-cutover", "session-check"); err != nil {
 			progress.fail(err)
 			return err
@@ -2974,6 +2977,14 @@ func login1GraphicalUserProperties(properties map[string]dbus.Variant) bool {
 	return typeOK && classOK && desktopOK && supported &&
 		sessionType == "wayland" &&
 		(sessionClass == "user" || sessionClass == "user-early")
+}
+
+// restartsShell says whether the update must start the shell it stops. GDM leaves
+// login1's Desktop empty, so a Ryoku session it opened is not named as one; the
+// shell running there is the proof (#1245). A named session that is not the
+// active one is secured instead and keeps its shell down.
+func restartsShell(named, active, local, running bool) bool {
+	return active || (!named && local && running)
 }
 
 func login1LocalGraphicalUserProperties(properties map[string]dbus.Variant) bool {

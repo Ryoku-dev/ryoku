@@ -623,6 +623,27 @@ func TestLogin1GraphicalUserProperties(t *testing.T) {
 	}
 }
 
+func TestRestartsShell(t *testing.T) {
+	for _, tc := range []struct {
+		name                          string
+		named, active, local, running bool
+		want                          bool
+	}{
+		{"active Ryoku session", true, true, true, true, true},
+		{"active Ryoku session, shell crashed", true, true, true, false, true},
+		{"GDM session with no desktop name", false, false, true, true, true},
+		{"another desktop, no Ryoku shell", false, false, true, false, false},
+		{"inactive Ryoku session is secured", true, false, true, true, false},
+		{"over SSH", false, false, false, true, false},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			if got := restartsShell(tc.named, tc.active, tc.local, tc.running); got != tc.want {
+				t.Fatalf("restartsShell() = %v, want %v", got, tc.want)
+			}
+		})
+	}
+}
+
 func TestLogin1LocalGraphicalUserProperties(t *testing.T) {
 	properties := func(sessionType, sessionClass string, remote bool) map[string]dbus.Variant {
 		return map[string]dbus.Variant{
