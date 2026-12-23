@@ -1,12 +1,19 @@
 import { createRequire } from "node:module";
 const require = createRequire(import.meta.url);
-const { chooseMusicSink } = require("./audiosink.js");
+const { chooseMusicSink, portFirst } = require("./audiosink.js");
 
 let failed = 0;
 function eq(actual, expected, message) {
     if (actual === expected) console.log("PASS " + message);
     else { failed++; console.log("FAIL " + message + "\n  expected " + expected + "\n  got      " + actual); }
 }
+
+const chip = "600/700 Series Chipset On-Package cAVS";
+eq(portFirst(chip + " Speaker", "Speaker", true), "Speaker · " + chip,
+    "ports of one card lead with what tells them apart (#1260)");
+eq(portFirst("HyperX Cloud II Analog Stereo", "Analog Stereo", false), "HyperX Cloud II Analog Stereo",
+    "a card with one port keeps its name first");
+eq(portFirst("Living room", "Speaker", true), "Living room", "a name the user chose stays as it is");
 
 eq(chooseMusicSink("", "speakers", "", "", false), "speakers",
     "the initial feed uses the concrete default sink");

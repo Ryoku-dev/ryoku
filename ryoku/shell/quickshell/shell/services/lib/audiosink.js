@@ -16,5 +16,13 @@ function chooseMusicSink(playbackSink, defaultSink, previousSink, previousDefaul
     return previousKnown ? previous : "";
 }
 
+// One sound card names all its ports "<card> <port>". When a list holds several
+// of them the port goes first, or the names all look the same once cut off.
+function portFirst(name, port, sharesCard) {
+    if (!sharesCard || !port || !name.endsWith(" " + port))
+        return name;
+    return port + " · " + name.slice(0, -port.length - 1);
+}
+
 if (typeof module !== "undefined" && module && module.exports)
-    module.exports = { chooseMusicSink };
+    module.exports = { chooseMusicSink, portFirst };

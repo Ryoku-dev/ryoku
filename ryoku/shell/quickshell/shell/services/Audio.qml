@@ -211,7 +211,11 @@ Singleton {
         if (!n)
             return "";
         var p = n.properties || ({});
-        return n.description || n.nickname || p["node.description"] || n.name || I18n.tr("Audio device");
+        const name = n.description || n.nickname || p["node.description"] || n.name || I18n.tr("Audio device");
+        const card = p["device.id"];
+        const list = root.outputs.includes(n) ? root.outputs : root.inputs;
+        const shares = card !== undefined && list.some(o => o !== n && (o.properties || {})["device.id"] === card);
+        return AudioSink.portFirst(name, p["device.profile.description"] || "", shares);
     }
 
     // a GlyphIcon name for a device, from its bluez-ness / icon hint / port.
