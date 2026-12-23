@@ -125,8 +125,8 @@ FocusScope {
         Text {
             anchors.left: parent.left
             anchors.right: parent.right
-            anchors.top: parent.top
-            anchors.bottom: parent.bottom
+            anchors.verticalCenter: parent.verticalCenter
+            height: field.height
             verticalAlignment: Text.AlignVCenter
             visible: input.text.length === 0 && input.preeditText.length === 0
             text: I18n.tr("Search apps and more")
