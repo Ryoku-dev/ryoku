@@ -50,13 +50,23 @@ Item {
         anchors.verticalCenter: words.verticalCenter
         spacing: 10
 
+        // where the page lives matters more than the facts at the right end: in a narrow
+        // window or a long language they make way, and only then is the place cut short
+        readonly property real across: root.width - root.endRoom
+        readonly property bool facts: numbered.width + spacing + whereLabel.implicitWidth + 16 + factsRow.width <= across
+        readonly property real room: facts ? across - factsRow.width - 16 : across
+
         Label {
+            id: numbered
             text: "§ " + root.number
             typeRole: "monoSm"
             ink: Tone.accent
             font.letterSpacing: 0.8
         }
         Label {
+            id: whereLabel
+            width: Math.max(0, Math.min(implicitWidth, lead.room - numbered.width - lead.spacing))
+            elide: Text.ElideRight
             text: root.where
             typeRole: "monoSm"
             inkRole: "fg2"
@@ -65,6 +75,7 @@ Item {
         }
         Label {
             visible: UiPreferences.showJapaneseGloss
+                && numbered.width + whereLabel.implicitWidth + implicitWidth + 2 * lead.spacing <= lead.room
             text: {
                 var p = root.page;
                 if (!p)
@@ -87,6 +98,8 @@ Item {
     }
 
     Row {
+        id: factsRow
+        opacity: lead.facts ? 1 : 0
         anchors.right: parent.right
         anchors.rightMargin: root.endRoom
         anchors.verticalCenter: words.verticalCenter

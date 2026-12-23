@@ -1,4 +1,5 @@
 import QtQuick
+import Ryoku.Ui.Singletons
 import shell.services
 import "../kit" as K
 
@@ -11,8 +12,8 @@ Item {
 
     readonly property int count: (Notifs.inbox || []).length
     readonly property string hintText: {
-        const amount = count + (count === 1 ? " notification" : " notifications");
-        return Notifs.dnd ? "Do not disturb, " + amount : amount;
+        const amount = count === 1 ? I18n.tr("%1 notification").arg(count) : I18n.tr("%1 notifications").arg(count);
+        return Notifs.dnd ? I18n.tr("Do not disturb, %1").arg(amount) : amount;
     }
 
     implicitWidth: body.implicitWidth + 2 * K.Style.hitPad

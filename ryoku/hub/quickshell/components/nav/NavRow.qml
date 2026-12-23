@@ -55,10 +55,13 @@ T.AbstractButton {
     signal stepped(int direction)
     signal folded(bool open)
 
-    implicitHeight: root._engraved ? (root.folder || root.depth === 0 ? 34 : 30)
+    // a long name, as many translations have, takes a second line and the row grows for it
+    readonly property real _more: name.lineCount > 1 ? (name.lineCount - 1) * name.lineHeight : 0
+
+    implicitHeight: root._more + (root._engraved ? (root.folder || root.depth === 0 ? 34 : 30)
         : root._top ? root._s.size.navHeightTop + 2 + root.after
         : root._seg ? root._s.size.navHeight + 2 + root.after
-        : root._s.size.navHeight
+        : root._s.size.navHeight)
     hoverEnabled: true
     focusPolicy: Qt.TabFocus
     Accessible.role: root.folder ? Accessible.ButtonDropDown : Accessible.Button
@@ -243,6 +246,8 @@ T.AbstractButton {
             anchors.verticalCenter: parent.verticalCenter
             anchors.verticalCenterOffset: root._seg ? -root.after / 2 : 0
             text: root.text
+            wrapMode: Text.WordWrap
+            maximumLineCount: 2
             typeRole: root._top ? "row" : !root._engraved ? (Lithic.typeStyle("label", root._s).weight > Font.Medium ? "row" : "label") : root.numeral !== "" ? "group" : root.folder ? "label" : "detail"
             ink: root._seg ? (root._on ? root._onInk : Lithic.fg)
                 : !root._engraved ? root.ink : root.selected ? root._onInk : root._lit || root.holdsSelection ? Lithic.fg : root.folder ? Lithic.fg : Lithic.fg2
@@ -269,7 +274,9 @@ T.AbstractButton {
         // the line's Japanese gloss, its seal beside the Latin name
         Label {
             id: glossLabel
+            // the seal is ornament: it gives its room up to a name that needs it
             visible: root.gloss !== "" && root._engraved && UiPreferences.showJapaneseGloss
+                && name.implicitWidth <= body.width - name.x - implicitWidth - tail.width - (tail.width > 0 ? 8 : 0) - 6
             anchors.right: tail.left
             anchors.rightMargin: tail.width > 0 ? 8 : 0
             anchors.verticalCenter: parent.verticalCenter

@@ -207,7 +207,7 @@ Item {
             Config.set(insp.scope + "Gradient", false);
         }
     }
-    function videoLabel(v) { return v === "canvas" ? "Spotify Canvas" : v === "custom" ? "Custom" : "Off"; }
+    function videoLabel(v) { return v === "canvas" ? "Spotify Canvas" : v === "custom" ? I18n.tr("Custom") : I18n.tr("Off"); }
     function videoName(p) {
         if (!p || p.length === 0)
             return "None";
