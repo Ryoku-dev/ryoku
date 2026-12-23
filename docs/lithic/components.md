@@ -394,7 +394,7 @@ Library: QML `Facts`, web `.l-facts`, Go `kit.Facts`, terminal `term.RenderFacts
 
 ### RowList
 
-A navigable list with one selected-row wash (`Roles.Select()` in Go) that
+A navigable list with one selected-row wash (the `RowOn` paint) that
 slides between rows front first, over 570 ms; rows 4
 apart; a 3-wide `vein` scroll thumb.
 The Hub's choosers use it:

@@ -81,7 +81,7 @@ func (index *SectionIndex) layoutRows(gtx layout.Context, th *theme.Theme, label
 		row, gap := dp(gtx, th.Spec().Size.SectionIndexRow), dp(gtx, th.Spec().Size.SectionIndexRowGap)
 		place := image.Rect(0, chosen*(row+gap), width, chosen*(row+gap)+row)
 		index.mark.step(gtx, th, chosen, float64(place.Min.Y), float64(place.Max.Y), true)
-		index.mark.fill(gtx, th, place, true, even(partCorner(gtx, th, spec.Corner.Nav, place)), shownAt(gtx, th, th.R.Paint(spec.Paint.NavOn), 1))
+		index.mark.fill(gtx, th, place, true, even(partCorner(gtx, th, spec.Corner.Nav, place)), shownAt(gtx, th, rawPaint(th, spec.Paint.NavOn), 1))
 	}
 	children := make([]layout.FlexChild, 0, max(0, len(labels)*2-1))
 	for item, label := range labels {

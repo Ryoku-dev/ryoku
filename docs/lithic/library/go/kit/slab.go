@@ -51,9 +51,11 @@ func slabContent(gtx layout.Context, th *theme.Theme, plane color.NRGBA, toned b
 		Min: image.Pt(max(0, gtx.Constraints.Min.X-2*inset), max(0, gtx.Constraints.Min.Y-2*inset)),
 		Max: image.Pt(max(0, gtx.Constraints.Max.X-2*inset), max(0, gtx.Constraints.Max.Y-2*inset)),
 	}
+	place := scope{plane: over(plane, under(gtx, th))}
 	if th.Spec().Look.Layer {
-		inner = withScope(inner, scope{plane: over(plane, under(gtx, th)), slab: rows})
+		place.slab = rows
 	}
+	inner = withScope(inner, place)
 	record := op.Record(gtx.Ops)
 	dimensions := body(inner)
 	call := record.Stop()

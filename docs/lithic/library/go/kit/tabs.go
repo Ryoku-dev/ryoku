@@ -157,7 +157,7 @@ func (t *Tabs) Layout(gtx layout.Context, th *theme.Theme) layout.Dimensions {
 				fillPart(gtx, th, bounds, corner, shown(gtx, th, fill))
 				ripple(gtx, th, &t.tabs[i], bounds, corner, ink, fill, itemPreview == StatePressed)
 			case itemPreview == StatePressed || t.tabs[i].Pressed():
-				fillPart(gtx, th, bounds, corner, faintInk(gtx, th, th.R.Fg, th.R.Ground, spec.Alpha.PressRow))
+				fillPart(gtx, th, bounds, corner, faintInk(gtx, th, th.R.Fg, under(gtx, th), spec.Alpha.PressRow))
 			}
 			return layout.Center.Layout(gtx, rawText(th, th.T.Label, disabledInk(gtx, th, ink), label))
 		})

@@ -336,10 +336,10 @@ func (tablet *Tablet) drawCut(gtx layout.Context, th *theme.Theme, bounds image.
 	}
 	// the Hub's row shows the press wash in place of the hover wash
 	if lit := hover * (1 - press); lit > 0 {
-		Fill(gtx, th, bounds, cut, palette.WithAlpha(th.R.Hover(), lit))
+		Fill(gtx, th, bounds, cut, washed(gtx, th, palette.Roles.Hover, lit))
 	}
 	if press > 0 {
-		Fill(gtx, th, bounds, cut, palette.WithAlpha(th.R.Press(), press))
+		Fill(gtx, th, bounds, cut, washed(gtx, th, palette.Roles.Press, press))
 	}
 }
 
@@ -367,7 +367,7 @@ func selectionInks(gtx layout.Context, th *theme.Theme) (wash, ink, quiet color.
 		ink = th.R.Paint(th.Spec().Paint.RowOnInk)
 		return shown(gtx, th, th.R.Paint(th.Spec().Paint.RowOn)), ink, ink
 	}
-	wash, ink = th.R.Select(), th.R.OnContainer
+	wash, ink = shownAt(gtx, th, th.R.Container, 1), th.R.OnContainer
 	if ink.A == 0 {
 		ink = th.R.Fg
 	}

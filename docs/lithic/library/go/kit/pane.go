@@ -39,9 +39,7 @@ func (pane Pane) Layout(gtx layout.Context, th *theme.Theme, body layout.Widget)
 	if pane.Kind == PaneList {
 		ink = th.R.Paint(th.Spec().Paint.ListPane)
 	}
-	if th.Spec().Look.Layer {
-		gtx = within(gtx, th, ink, false)
-	}
+	gtx = within(gtx, th, ink, false)
 	record := op.Record(gtx.Ops)
 	var dimensions layout.Dimensions
 	if body != nil {

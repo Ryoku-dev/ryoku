@@ -72,7 +72,7 @@ func (folio *Folio) Layout(gtx layout.Context, th *theme.Theme, number, gloss st
 		run := trackedLine(gtx, th, style, folioTracking, folio.shown, false)
 		height := float32(run.lineHeight(gtx, style))
 		y := float32(size.Y) - height*0.8 + travel*height*0.5
-		at := palette.SRGBAlpha(th.R.Fg, th.R.Ground, share*(1-travel))
+		at := palette.SRGBAlpha(th.R.Fg, under(gtx, th), share*(1-travel))
 		run.paint(gtx, image.Pt(size.X-run.width, folioRound(y)), at)
 		if gloss != "" {
 			kanji := th.T.Title
@@ -87,7 +87,7 @@ func (folio *Folio) Layout(gtx layout.Context, th *theme.Theme, number, gloss st
 		run := trackedLine(gtx, th, style, folioTracking, folio.leaving, false)
 		height := float32(run.lineHeight(gtx, style))
 		y := float32(size.Y) - height*0.8 - (1-travel)*height*0.5
-		run.paint(gtx, image.Pt(size.X-run.width, folioRound(y)), palette.SRGBAlpha(th.R.Fg, th.R.Ground, share*travel))
+		run.paint(gtx, image.Pt(size.X-run.width, folioRound(y)), palette.SRGBAlpha(th.R.Fg, under(gtx, th), share*travel))
 	}
 	return layout.Dimensions{Size: size}
 }

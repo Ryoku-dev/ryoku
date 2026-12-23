@@ -408,9 +408,6 @@ func (r *Rail) layoutDestination(gtx layout.Context, th *theme.Theme, state *rai
 func fillSide(gtx layout.Context, th *theme.Theme) layout.Context {
 	side := th.R.Paint(th.Spec().Paint.Side)
 	paint.Fill(gtx.Ops, side)
-	if !th.Spec().Look.Layer {
-		return gtx
-	}
 	return within(gtx, th, side, false)
 }
 

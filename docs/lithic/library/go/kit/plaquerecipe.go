@@ -78,7 +78,7 @@ func cutPlaqueColors(gtx layout.Context, th *theme.Theme, kind PlaqueKind, color
 			colors.fill = palette.Mix(colors.fill, th.R.Fg, alpha.HoverPlane*hover)
 		case colors.fill.A == 0:
 			// solved for Qt's sRGB blend; it carries its own fade
-			colors.fill = faintInk(gtx, th, colors.ink, th.R.Ground, alpha.HoverFill*hover)
+			colors.fill = faintInk(gtx, th, colors.ink, under(gtx, th), alpha.HoverFill*hover)
 			solved = true
 		default:
 			colors.fill = palette.Mix(colors.fill, color.NRGBA{R: 0xff, G: 0xff, B: 0xff, A: 0xff}, alpha.HoverFill*hover)

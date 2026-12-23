@@ -35,8 +35,8 @@ func (p *PressPlane) Wash(gtx layout.Context, th *theme.Theme, click *Click, bou
 	press := transitionValue(gtx, th, &p.press, click.Pressed(), th.Motion.Press, th.Motion.Press)
 	focus := focusValue(gtx, th, &p.focus, gtx.Focused(&click.Clickable))
 	if !th.Spec().Look.Layer {
-		fillPart(gtx, th, bounds, c, palette.WithAlpha(th.R.Hover(), hover*(1-press)))
-		fillPart(gtx, th, bounds, c, palette.WithAlpha(th.R.Press(), press))
+		fillPart(gtx, th, bounds, c, washed(gtx, th, palette.Roles.Hover, hover*(1-press)))
+		fillPart(gtx, th, bounds, c, washed(gtx, th, palette.Roles.Press, press))
 		return
 	}
 	ink := p.ink(th)

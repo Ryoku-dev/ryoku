@@ -238,7 +238,7 @@ func TestSelectionInks(t *testing.T) {
 	for _, dark := range []bool{true, false} {
 		th := theme.New(palette.Signature(dark), theme.WithShaper(partsTh().Shaper))
 		wash, ink, quiet := selectionInks(shapeContext(new(op.Ops), 1), th)
-		if wash != th.R.Select() || wash == th.R.Sel || wash.A == 255 {
+		if wash.A == 0 || wash == th.R.Sel || wash.A == 255 {
 			t.Errorf("dark=%v: the wash %v is not the faint selection wash", dark, wash)
 		}
 		if ink != th.R.Fg || quiet != th.R.Fg3 {

@@ -134,10 +134,17 @@ palette.WatchDesktop(ctx, onChange)
 The window wears the new reading on its own goroutine and invalidates. It
 does not keep a separate colour, style, tint or reduced-motion setting.
 Paint page planes through `th.Planes()`, `kit.Pane{Kind: kit.PanePage}`,
-cards through `kit.SlabContent`, selected rows through `th.R.Select()`
-and controls with `kit.FieldSurface`, `kit.ToneMark`, `kit.FillBlade`
+cards through `kit.SlabContent`, selected rows through
+`th.Paint(th.Spec().Paint.RowOn, plane)` and controls with `kit.FieldSurface`, `kit.ToneMark`, `kit.FillBlade`
 and `kit.Keycap`. Keep `kit` values in the owning view and set `Preview`
 only for a forced gallery state.
+
+Gio blends in linear light, so a wash is solved for the plane it lies on. The
+kit's panes, slabs, menus and rails know theirs. Around a plane the app paints
+itself, such as its sidebar, wrap the context with `kit.On(gtx, th, plane)`,
+and read `kit.Under(gtx, th)` for a wash of the app's own. A wash solved for
+another plane reads half as strong, or twice.
+
 From `docs/lithic/library/go`,
 `go run ./cmd/lithic-roles --mode follow` prints the roles resolved from
 this machine's palette. Gio icons come from package `symbols`; add a name to

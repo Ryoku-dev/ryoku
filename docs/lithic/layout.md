@@ -505,9 +505,9 @@ see [components.md](components.md#the-list-and-detail-frame).
 | compact | under 760 | none; a 64 high bottom bar | full width | replaces the list, with Back |
 
 Panes start 10 below the top, stand 8 apart on the ground and cut their top
-corners at 16. The rail holds Home, Fleet, New (its one gold plaque) and
+corners at 14. The rail holds Home, Fleet, New (its one gold plaque) and
 Activity, with Settings at the foot; the current destination wears the
-selected-row wash (`Roles.Select()` in Go) and `OnContainer` text. In round
+selected-row wash (the `RailOn` paint) and `OnContainer` text. In round
 styles the selection can be opaque, so fade the wash deliberately.
 
 #### The list pane
@@ -634,7 +634,7 @@ the window's sides and foot.
 the current destination (a question, a session, a project to add), the
 destinations as rows 40 high with a 20 icon and a `label`, then the list that
 belongs to the current destination, and Settings under a vein at the foot.
-The current destination takes `Roles.Select()` and `OnContainer` text,
+The current destination takes the `NavOn` paint and `OnContainer` text,
 instead of a solid accent tile. The list is the destination's own: questions
 by day, sessions by state, projects with their worktrees. Rows in it are not
 tablets. They have no plane of their own at rest, 36 high for one line and 48 for a name

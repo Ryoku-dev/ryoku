@@ -153,7 +153,7 @@ func (r *SettingRow) Layout(gtx layout.Context, th *theme.Theme, control layout.
 	if ruled {
 		rowCorners = cutCorners(gtx, th, plate, gtx.Dp(th.Cut.Small), gtx.Dp(th.Cut.Small), gtx.Dp(th.Cut.Small), gtx.Dp(th.Cut.Small))
 		plane := max(spec.Alpha.HoverPlane*hover, spec.Alpha.HoverPlane*highlight, spec.Alpha.PressRow*press)
-		fillPart(gtx, th, plate, rowCorners, palette.SRGBAlpha(th.R.Fg, th.R.Ground, plane))
+		fillPart(gtx, th, plate, rowCorners, palette.SRGBAlpha(th.R.Fg, under(gtx, th), plane))
 	} else {
 		row := rowPlane{first: r.First, last: r.Last, bare: slab != nil && slab.toned, press: press, focus: ring, wide: max(press, ring)}
 		// a row that takes no press keeps its plane still

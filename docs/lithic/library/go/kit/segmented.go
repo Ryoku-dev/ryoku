@@ -136,7 +136,7 @@ func (s *Segmented) Layout(gtx layout.Context, th *theme.Theme) layout.Dimension
 	mark := even(partCorner(gtx, th, spec.Corner.SegmentOn, place))
 	s.mark.step(gtx, th, s.Selected, float64(place.Min.X), float64(place.Max.X), true)
 	if !joined {
-		s.mark.fill(gtx, th, place, false, mark, shown(gtx, th, th.R.Paint(spec.Paint.SegmentOn)))
+		s.mark.fill(gtx, th, place, false, mark, shown(gtx, th, rawPaint(th, spec.Paint.SegmentOn)))
 	}
 	ink, onInk := th.R.Paint(spec.Paint.SegmentInk), th.R.Paint(spec.Paint.SegmentOnInk)
 
@@ -162,7 +162,7 @@ func (s *Segmented) Layout(gtx layout.Context, th *theme.Theme) layout.Dimension
 				on := curveValue(gtx, &segment.on, selected, spec.Motion.Select, spec.Motion.Select, spec.Motion.CurveMark)
 				corner = joinedCorners(gtx, th, face, i == 0, i == count-1, on, press)
 				rest := stateFill(th, th.R.Paint(spec.Paint.Segment), ink, hover, heldFill(th, press))
-				fill := tint(rest, th.R.Paint(spec.Paint.SegmentOn), on)
+				fill := tint(rest, rawPaint(th, spec.Paint.SegmentOn), on)
 				labelInk = palette.Mix(ink, onInk, on)
 				fillPart(gtx, th, face, corner, shown(gtx, th, fill))
 				ripple(gtx, th, &segment.Click, face, corner, ink, fill, itemPreview == StatePressed)

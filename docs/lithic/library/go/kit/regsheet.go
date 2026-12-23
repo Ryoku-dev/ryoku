@@ -34,7 +34,7 @@ func RegistrationSheet(gtx layout.Context, th *theme.Theme) layout.Dimensions {
 	if size.X <= 0 || size.Y <= 0 {
 		return layout.Dimensions{Size: gtx.Constraints.Min}
 	}
-	key := regKey{size: size, scale: gtx.Metric.PxPerDp, ink: th.R.Fg, ground: th.R.Ground, dark: th.R.Dark}
+	key := regKey{size: size, scale: gtx.Metric.PxPerDp, ink: th.R.Fg, ground: under(gtx, th), dark: th.R.Dark}
 	regSheets.Lock()
 	sheet := regSheets.sheets[key]
 	if sheet == nil {

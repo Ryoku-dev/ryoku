@@ -12,8 +12,9 @@ import (
 //
 // Qt Quick blends in sRGB, Gio in linear light, so the same alpha reads three to four times
 // stronger in Gio at the faint end (fg at .05 over a black ground: Qt #0c0c0b, Gio #312f2c).
-// The washes are therefore solved with SRGBAlpha against the ground, the Hub's paper (the
-// Lithic pane is the same tone), so they land on the Hub's values there.
+// The washes are therefore solved with SRGBAlpha against the ground, a window's side, and land on
+// the Hub's values there. On a lighter plane (a page, a card, a menu) they lose up to half their
+// strength: set Ground to that plane first, or go through the kit, which knows it (kit.Under).
 
 // SRGBAlpha returns the colour to paint, in Gio, so that it lands over under where Qt's sRGB
 // blend of ink at alpha a would: the alpha stays a (raised only when no colour at a can reach

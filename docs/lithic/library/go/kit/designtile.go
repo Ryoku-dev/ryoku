@@ -117,7 +117,7 @@ func (t *DesignTile) layout(gtx layout.Context, th *theme.Theme, forceFocus bool
 		if spec.Look.Layer {
 			base = th.R.Paint(spec.Paint.Card)
 		}
-		on := th.R.Paint(spec.Paint.RowOn)
+		on := rawPaint(th, spec.Paint.RowOn)
 		if t.Selected {
 			base, ink, hover = on, th.R.Paint(spec.Paint.RowOnInk), 0
 		}

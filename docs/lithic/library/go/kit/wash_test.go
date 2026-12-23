@@ -69,22 +69,48 @@ func TestKitWashesMatchQtBlend(t *testing.T) {
 	for _, dark := range []bool{true, false} {
 		th := theme.New(palette.Signature(dark))
 		gtx := layout.Context{Source: router.Source()}
-		// a clear plaque's hover over the ground
+		pane := th.R.Paint(th.Spec().Paint.Pane)
+		// a clear plaque's hover over the page
 		for _, kind := range []PlaqueKind{PlaqueQuiet, PlaqueLine, PlaqueDangerLine} {
 			colors := interactivePlaqueColors(gtx, th, kind, false, 1, 0)
 			ink := plaquePalette(th, kind, false).ink
-			assertQtBlend(t, "plaque hover", colors.fill, ink, th.R.Ground, float64(tokens.AlphaHoverFill))
+			assertQtBlend(t, "plaque hover", colors.fill, ink, pane, float64(tokens.AlphaHoverFill))
 		}
 		// a segment's hover over the field track, a hatch over a field, a tab press
 		assertQtBlend(t, "segment hover", faintInk(gtx, th, th.R.Fg2, th.R.Field, tokens.AlphaHoverFill), th.R.Fg2, th.R.Field, float64(tokens.AlphaHoverFill))
 		assertQtBlend(t, "hatch", faintInk(gtx, th, th.R.Fg, th.R.Field, tokens.AlphaHatch), th.R.Fg, th.R.Field, float64(tokens.AlphaHatch))
 		assertQtBlend(t, "row press", faintInk(gtx, th, th.R.Fg, th.R.Ground, tokens.AlphaPressRow), th.R.Fg, th.R.Ground, float64(tokens.AlphaPressRow))
-		// a disabled control fades over the ground, and a faint wash on it fades further
+		// a disabled control fades over the page, and a faint wash on it fades further
 		disabled := gtx.Disabled()
-		assertQtBlend(t, "disabled ink", disabledInk(disabled, th, th.R.Fg), th.R.Fg, th.R.Ground, float64(tokens.AlphaDisabled))
+		assertQtBlend(t, "disabled ink", disabledInk(disabled, th, th.R.Fg), th.R.Fg, pane, float64(tokens.AlphaDisabled))
 		assertQtBlend(t, "disabled hover", faintInk(disabled, th, th.R.Fg2, th.R.Field, tokens.AlphaHoverFill), th.R.Fg2, th.R.Field, float64(tokens.AlphaHoverFill*tokens.AlphaDisabled))
 		if got := disabledInk(gtx, th, th.R.Fg); got != th.R.Fg {
 			t.Errorf("enabled ink changed to %v", got)
+		}
+	}
+}
+
+// Lithic's planes are a ladder of tones, so a chosen row, a hover and a press land on Qt's blend
+// over the plane they lie on: solved over the ground they lose half their strength on a card.
+func TestLithicWashesMatchQtOnEveryPlane(t *testing.T) {
+	for _, dark := range []bool{true, false} {
+		th := theme.New(palette.Signature(dark))
+		accent, press := float64(th.R.Container.A)/255, .10
+		hover := .06
+		if !dark {
+			hover, press = .07, .12
+		}
+		named := &th.Spec().Paint
+		for name, plane := range map[string]color.NRGBA{"side": th.R.Ground, "page": th.R.Stone2, "card": th.R.Slab, "menu": th.R.Stone4} {
+			gtx := within(layout.Context{}, th, plane, false)
+			sel := th.R.Container
+			sel.A = 255
+			wash, _, _ := selectionInks(gtx, th)
+			assertQtBlend(t, name+" chosen row", wash, sel, plane, accent)
+			assertQtBlend(t, name+" chosen chip", shownAt(gtx, th, rawPaint(th, named.ChipOn), 1), sel, plane, accent)
+			assertQtBlend(t, name+" theme.Paint", th.Paint(named.RowOn, plane), sel, plane, accent)
+			assertQtBlend(t, name+" hover", washed(gtx, th, palette.Roles.Hover, 1), th.R.Fg, plane, hover)
+			assertQtBlend(t, name+" press", washed(gtx, th, palette.Roles.Press, 1), th.R.Fg, plane, press)
 		}
 	}
 }

@@ -135,7 +135,7 @@ func (f *Filters) Layout(gtx layout.Context, th *theme.Theme) layout.Dimensions 
 				corner = even(morphCorner(gtx, th, rest, spec.Corner.ChipPress, pressed, bounds))
 				plate := op.Record(gtx.Ops)
 				if layered {
-					fill := stateFill(th, th.R.Paint(fillPaint), th.R.Paint(inkPaint), hover, heldFill(th, pressed))
+					fill := stateFill(th, rawPaint(th, fillPaint), th.R.Paint(inkPaint), hover, heldFill(th, pressed))
 					fillPart(gtx, th, bounds, corner, shown(gtx, th, fill))
 					if !selected && spec.Size.FilterStroke > 0 {
 						strokePart(gtx, th, bounds, corner, max(1, dp(gtx, spec.Size.FilterStroke)), shown(gtx, th, th.R.Paint(spec.Paint.ChipStroke)))
@@ -176,7 +176,7 @@ func (f *Filters) Layout(gtx layout.Context, th *theme.Theme) layout.Dimensions 
 	selection := image.Rect(targetX, (dims.Size.Y-height)/2, targetX+f.widths[f.Selected], (dims.Size.Y+height)/2)
 	if !layered {
 		f.mark.step(gtx, th, f.Selected, float64(selection.Min.X), float64(selection.Max.X), true)
-		f.mark.fill(gtx, th, selection, false, even(partCorner(gtx, th, spec.Corner.ChipOn, selection)), shown(gtx, th, th.R.Paint(spec.Paint.ChipOn)))
+		f.mark.fill(gtx, th, selection, false, even(partCorner(gtx, th, spec.Corner.ChipOn, selection)), shown(gtx, th, rawPaint(th, spec.Paint.ChipOn)))
 	}
 
 	content.Add(gtx.Ops)

@@ -35,6 +35,9 @@ func (t *Theme) Spec() *design.Spec { return design.For(t.Design) }
 // of a role is solved over under, the plane it lies on, so it lands where Qt's blend does.
 func (t *Theme) Paint(paint string, under color.NRGBA) color.NRGBA {
 	role, share := design.Paint(paint, t.R.Dark)
+	if role == "container" && t.Design == design.Lithic {
+		return palette.SRGBAlpha(t.R.Container, under, share)
+	}
 	if role == "" || share >= 1 {
 		return t.R.Paint(role)
 	}

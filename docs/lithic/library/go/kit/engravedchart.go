@@ -108,7 +108,7 @@ func (chart EngravedChart) Layout(gtx layout.Context, th *theme.Theme) layout.Di
 	area.LineTo(f32.Pt(points[0].X, float32(baselineY)))
 	area.Close()
 	if th.Spec().Look.Engraved {
-		Hatch(gtx.Ops, area.End(), plot, max(1, dp(gtx, th.Spec().Size.ChartHatchGap)), max(1, dp(gtx, th.Spec().Size.ChartHatchLine)), palette.SRGBAlpha(th.R.Fg, th.R.Ground, th.Spec().Alpha.Hatch))
+		Hatch(gtx.Ops, area.End(), plot, max(1, dp(gtx, th.Spec().Size.ChartHatchGap)), max(1, dp(gtx, th.Spec().Size.ChartHatchLine)), palette.SRGBAlpha(th.R.Fg, under(gtx, th), th.Spec().Alpha.Hatch))
 	} else {
 		paint.FillShape(gtx.Ops, shownAt(gtx, th, th.R.Fg, chartTint), clip.Outline{Path: area.End()}.Op())
 	}
