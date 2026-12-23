@@ -30,7 +30,11 @@ Item {
     readonly property real progressRatio: root.showProgress && isFinite(root.progressValue) && root.progressMaximum > 0
         ? Math.max(0, Math.min(1, root.progressValue / root.progressMaximum)) : 0
 
-    implicitHeight: root.head + root.line + Math.round(6 * root.s) + root.slot + root.pad
+    // a name too long to share its line even at its smallest puts the reading under it
+    readonly property bool stacked: name.implicitWidth * name.minimumPixelSize / name.font.pixelSize
+        + root.between + value.implicitWidth > content.width
+
+    implicitHeight: root.head + root.line * (root.stacked ? 2 : 1) + Math.round(6 * root.s) + root.slot + root.pad
     Accessible.role: Accessible.StaticText
     Accessible.name: root.label + ", " + root.valueText + root.detailText
 
@@ -58,9 +62,8 @@ Item {
         Micro {
             id: name
             anchors.left: parent.left
-            anchors.verticalCenter: reading.verticalCenter
-            width: Math.max(Math.min(implicitWidth, parent.width / 3),
-                Math.min(implicitWidth, parent.width - reading.implicitWidth - root.between))
+            y: (root.line - height) / 2
+            width: Math.min(implicitWidth, root.stacked ? parent.width : parent.width - value.implicitWidth - root.between)
             s: root.s
             text: root.label
             // "Erinnerung" beside a long reading steps down before it is cut
@@ -71,15 +74,16 @@ Item {
         Row {
             id: reading
             anchors.right: parent.right
+            y: root.stacked ? root.line : 0
             height: root.line
-            width: Math.min(implicitWidth, parent.width - name.width - root.between)
+            width: Math.min(implicitWidth, parent.width)
             clip: true
             layoutDirection: Qt.RightToLeft
 
             Text {
                 // the detail is the extra: it goes when the name needs the room
                 visible: root.detailText.length > 0
-                    && name.implicitWidth + root.between + value.implicitWidth + implicitWidth <= content.width
+                    && (root.stacked ? 0 : name.implicitWidth + root.between) + value.implicitWidth + implicitWidth <= content.width
                 anchors.verticalCenter: parent.verticalCenter
                 text: root.detailText
                 color: root.detailInk
@@ -95,7 +99,7 @@ Item {
                 id: value
                 anchors.verticalCenter: parent.verticalCenter
                 text: root.valueText
-                width: Math.min(implicitWidth, content.width - name.width - root.between)
+                width: Math.min(implicitWidth, content.width)
                 fontSizeMode: Text.HorizontalFit
                 minimumPixelSize: Math.round(9 * root.s)
                 color: root.valueInk
