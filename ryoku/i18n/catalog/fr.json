@@ -24528,7 +24528,7 @@
   "missing package list: %s": "liste de paquets manquante: %s",
   "missing: %s": "manquant : %s",
   "missioncenter": "missioncenter",
-  "mkinitcpio HOOKS drop-in (/etc/mkinitcpio.conf.d/ryoku.conf)": "mkinitcpio HOOKS drop-in (/etc/mkinitcpio.d/ryoku.conf)",
+  "mkinitcpio HOOKS drop-in (/etc/mkinitcpio.conf.d/ryoku.conf)": "mkinitcpio HOOKS drop-in (/etc/mkinitcpio.conf.d/ryoku.conf)",
   "mkinitcpio does not manage the initramfs on this host": "mkinitcpio ne gère pas l'initramfs sur cet hôte",
   "mkv": "mkv",
   "mode:        %s": "mode :        %s",

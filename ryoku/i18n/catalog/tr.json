@@ -8993,7 +8993,7 @@
   "| Tree | Files | Change goes to |\n|---|---|---|": "| Tree | Files | Change goes to |\n|---|---|---|",
   "~/.config/kitty/colors.toml": "~/.config/kitty/colors.toml",
   "~/.ssh/id_ed25519 (optional)": "~/.ssh/id_ed25519 (isteğe bağlı)",
-  "~/Pictures/Wallpapers": "~/Resimler/DuvarKağıtları",
+  "~/Pictures/Wallpapers": "~/Pictures/Wallpapers",
   "~/Pictures/overview.jpg": "~/Pictures/overview.jpg",
   "±big": "±büyük",
   "µg/m³": "µg/m³",

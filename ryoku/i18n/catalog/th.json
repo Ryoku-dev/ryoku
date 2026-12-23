@@ -6387,7 +6387,7 @@
   "cannot read limine config or inspect bootloader binaries under /boot to verify the boot menu layout": "cannot read limine config or inspect bootloader binaries under /boot to verify the boot menu layout",
   "cannot read the [ryoku] repository, so there is nothing safe to move: %w": "cannot read the [ryoku] repository, so there is nothing safe to move: %w",
   "cannot read the [ryoku] repository, so there is nothing safe to update: %w": "ไม่สามารถอ่านพื้นที่เก็บข้อมูล [ryoku] ได้ จึงไม่มีอะไรที่ปลอดภัยให้อัปเดต: %w",
-  "cannot read the limine config under /boot to verify the boot menu layout": "ไม่สามารถอ่าน limine config เพื่อตรวจสอบ boot menu layout",
+  "cannot read the limine config under /boot to verify the boot menu layout": "cannot read the limine config under /boot to verify the boot menu layout",
   "cannot resolve your home directory": "ไม่สามารถแก้ไขไดเรกทอรี่ home",
   "cannot switch to %s yet: %s is unavailable on this host": "cannot switch to %s yet: %s is unavailable on this host",
   "cannot switch to %s: %s": "cannot switch to %s: %s",

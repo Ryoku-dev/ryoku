@@ -98,6 +98,10 @@ class BrokenTranslationTest(unittest.TestCase):
         self.assertTrue(sync.broken("Run sudo ryoku track unstable", "Ejecuta sudo ryoku canal inestable"))
         self.assertTrue(sync.broken("Filter with type:video", "Filtra con tipo:vídeo"))
         self.assertTrue(sync.broken("Continue? [y/N]", "Weiter? [j/N]"))
+        self.assertTrue(sync.broken("Edit /etc/mkinitcpio.conf.d/ryoku.conf", "Modifiez /etc/mkinitcpio.d/ryoku.conf"))
+        self.assertTrue(sync.broken("~/Pictures/Wallpapers", "~/Bilder/Hintergrundbilder"))
+        self.assertEqual(sync.broken("Saved in ~/Pictures.", "~/Pictures में सहेजा गया।"), "")
+        self.assertEqual(sync.broken("/boot images", "/boot-Abbilder und /boot"), "")
         for good in ("d 'de' MMMM", "MMM d日(ddd)"):
             self.assertEqual(sync.broken("ddd, d MMM", good), "", good)
 

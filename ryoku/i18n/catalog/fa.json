@@ -12912,7 +12912,7 @@
   "dropped the stale [ryoku] sync db so pacman refetches a matched db and signature": "[ryoku] sync db قدیمی حذف شد تا pacman دسته‌بندی و امضا منطبق دوباره واکشی کند",
   "drops [omarchy] from pacman.conf, restores a standard Arch mirrorlist, removes omarchy-keyring, retires the pacman guard hook that blocks -Syu": "[omarchy] را از pacman.conf حذف، Arch mirrorlist استاندارد بازیابی، omarchy-keyring حذف، قلاب guard pacman که -Syu را مسدود می‌کند بازنشسته می‌کند",
   "dry-run: hibernation resume=$resume_ref resume_offset=<btrfs map-swapfile /mnt/swap/swapfile>": "اجرای آزمایشی: hibernation resume=$resume_ref resume_offset=<btrfs map-swapfile /mnt/swap/swapfile>",
-  "dry-run: if the live kernel has VMD loaded (/sys/module/vmd), would write /mnt/etc/mkinitcpio.conf.d/ryoku-vmd.conf with MODULES+=(vmd)": "dry-run: اگر kernel زنده VMD داشت، /mnt/etc/mkinitcpio.conf.d/ryoku-vmd.conf نوشته شود",
+  "dry-run: if the live kernel has VMD loaded (/sys/module/vmd), would write /mnt/etc/mkinitcpio.conf.d/ryoku-vmd.conf with MODULES+=(vmd)": "dry-run: if the live kernel has VMD loaded (/sys/module/vmd), would write /mnt/etc/mkinitcpio.conf.d/ryoku-vmd.conf with MODULES+=(vmd)",
   "dry-run: skipping Windows boot-entry detection": "dry-run: تشخیص Windows رد شد",
   "dry-run: would persist and add the existing non-Windows OS to %s by ESP PARTUUID when a loader is found": "dry-run: سیستم‌عامل موجود به %s اضافه شود",
   "dry-run: would require >= 64 MiB free on /boot": "dry-run: >= 64 MiB خالی در /boot لازم",

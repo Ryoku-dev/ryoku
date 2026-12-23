@@ -8979,7 +8979,7 @@
   "| Tree | Files | Change goes to |\n|---|---|---|": "| Tree | Files | Change goes to |\n|---|---|---|",
   "~/.config/kitty/colors.toml": "~/.config/kitty/colors.toml",
   "~/.ssh/id_ed25519 (optional)": "~/.ssh/id_ed25519 (選用)",
-  "~/Pictures/Wallpapers": "~/圖片/桌布",
+  "~/Pictures/Wallpapers": "~/Pictures/Wallpapers",
   "~/Pictures/overview.jpg": "~/Pictures/overview.jpg",
   "±big": "±大",
   "µg/m³": "微克/立方公尺",

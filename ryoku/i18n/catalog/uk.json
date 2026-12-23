@@ -6806,7 +6806,7 @@
   "dropped the stale [ryoku] sync db so pacman refetches a matched db and signature": "вилучено застару БД синхронізації [ryoku], тому pacman отримує відповідну БД та підпис",
   "drops [omarchy] from pacman.conf, restores a standard Arch mirrorlist, removes omarchy-keyring, retires the pacman guard hook that blocks -Syu": "вилучає [omarchy] з pacman.conf, відновлює стандартний список дзеркал Arch, видаляє omarchy-keyring, відключає guard hook pacman",
   "dry-run: hibernation resume=$resume_ref resume_offset=<btrfs map-swapfile /mnt/swap/swapfile>": "dry-run: гібернація resume=$resume_ref resume_offset=<btrfs map-swapfile /mnt/swap/swapfile>",
-  "dry-run: if the live kernel has VMD loaded (/sys/module/vmd), would write /mnt/etc/mkinitcpio.conf.d/ryoku-vmd.conf with MODULES+=(vmd)": "dry-run: якщо live ядро має VMD, запис /mnt/etc/mkinitcpio.conf.d/ryoku-vmd.conf",
+  "dry-run: if the live kernel has VMD loaded (/sys/module/vmd), would write /mnt/etc/mkinitcpio.conf.d/ryoku-vmd.conf with MODULES+=(vmd)": "dry-run: if the live kernel has VMD loaded (/sys/module/vmd), would write /mnt/etc/mkinitcpio.conf.d/ryoku-vmd.conf with MODULES+=(vmd)",
   "dry-run: skipping Windows boot-entry detection": "dry-run: пропуск виявлення запису завантаження Windows",
   "dry-run: would persist and add the existing non-Windows OS to %s by ESP PARTUUID when a loader is found": "dry-run: збереження і додавання ОС до %s за ESP PARTUUID",
   "dry-run: would require >= 64 MiB free on /boot": "dry-run: потребує >= 64 МіБ вільного місця на /boot",

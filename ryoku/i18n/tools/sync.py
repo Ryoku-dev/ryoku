@@ -568,6 +568,10 @@ DATE_FORMAT = re.compile(r"(?=.*(?:ddd|MMM|yyyy))[dMyHhms:,./ \-]+")
 HAN = re.compile(r"[\u4e00-\u9fff]")
 CYRILLIC_OR_DEVANAGARI = re.compile(r"[\u0400-\u04ff\u0900-\u097f]")
 
+# a file or folder the reader goes looking for, spelled the way the disk has it
+FILE_PATH = re.compile(r"(?<![\w>.:/])(?:~/[\w.-]+(?:/[\w.-]+)*"
+                       r"|/(?:etc|usr|boot|EFI|var|home|opt|run|sys|proc|dev|tmp|mnt)(?:/[\w.-]+)*)")
+
 
 def broken(src, tr, human=False):
     """Why this translation may not ship, or "" when it may. The one rule every
@@ -578,6 +582,8 @@ def broken(src, tr, human=False):
     for what, pattern in KEPT:
         if sorted(pattern.findall(src)) != sorted(pattern.findall(tr)):
             return what
+    if any(path.rstrip(".-") not in tr for path in FILE_PATH.findall(src)):
+        return "a file path"
     keys = set() if human else {k for combo in COMBO.findall(src) for k in MODIFIER.findall(combo)}
     if keys - set(MODIFIER.findall(tr)):
         return "a key name"
