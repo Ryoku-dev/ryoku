@@ -97,6 +97,20 @@ type EdgeLight struct {
 
 // Layout lights the outline of bounds, cut by corner at every corner. Draw it after the plane.
 func (e *EdgeLight) Layout(gtx layout.Context, th *theme.Theme, bounds image.Rectangle, corner float32) {
+	e.Along(gtx, th, bounds, func() clip.Op {
+		cut, line := int(partCorner(gtx, th, corner, bounds)+.5), max(1, dp(gtx, tokens.SizeEdgeLightLine))
+		inner := insetCut(cut, line)
+		var path clip.Path
+		path.Begin(gtx.Ops)
+		appendSpatial(&path, cutOutline(bounds, cut, cut, cut, cut), f32.Point{}, false)
+		appendSpatial(&path, cutOutline(bounds.Inset(line), inner, inner, inner, inner), f32.Point{}, true)
+		return clip.Outline{Path: path.End()}.Op()
+	})
+}
+
+// Along lights an outline of the app's own drawing inside bounds, for a plane that is not a
+// plain cut rectangle.
+func (e *EdgeLight) Along(gtx layout.Context, th *theme.Theme, bounds image.Rectangle, outline func() clip.Op) {
 	spec := th.Spec()
 	if spec.Size.EdgeLight <= 0 || bounds.Empty() {
 		return
@@ -128,13 +142,7 @@ func (e *EdgeLight) Layout(gtx layout.Context, th *theme.Theme, bounds image.Rec
 	if on <= 0 {
 		return
 	}
-	cut, line := int(partCorner(gtx, th, corner, bounds)+.5), max(1, dp(gtx, tokens.SizeEdgeLightLine))
-	inner := insetCut(cut, line)
-	var path clip.Path
-	path.Begin(gtx.Ops)
-	appendSpatial(&path, cutOutline(bounds, cut, cut, cut, cut), f32.Point{}, false)
-	appendSpatial(&path, cutOutline(bounds.Inset(line), inner, inner, inner, inner), f32.Point{}, true)
-	defer clip.Outline{Path: path.End()}.Op().Push(gtx.Ops).Pop()
+	defer outline().Push(gtx.Ops).Pop()
 	// Gio has no radial fade: even discs that shrink add up to one
 	const discs = 16
 	ink := palette.WithAlpha(th.R.Sel, .85*min(on, 1)/discs*1.6)

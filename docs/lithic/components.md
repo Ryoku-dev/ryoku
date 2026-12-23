@@ -819,7 +819,7 @@ Library: QML `Blade`, web `.l-blade`, Go `kit.FillBlade`, `kit.Blade`, terminal 
 ### Tabs
 
 Views of one resource: a 44 strip over a 1 px `vein` baseline, each label its
-text plus 24, the current one `fg` with a 3 px `fg` blade that glides to the
+text plus 24, the current one `fg` with a 3 px `sel` blade that glides to the
 new tab front first, others `fg3`. At most five. Ryotunes's pages
 use them; the Hub uses a Segmented instead.
 

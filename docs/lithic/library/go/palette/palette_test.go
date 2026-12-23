@@ -197,6 +197,15 @@ func TestPlanesReadAsLayers(t *testing.T) {
 						t.Errorf("%s dark %v contrast %d: %s steps %.3f, want %.3f", p.Source, dark, contrast, step.name, gap, step.least)
 					}
 				}
+				// the open place is a plane on the sidebar, darker than it in light mode; the
+				// signature's orange must still read on it at 3:1, so its step is smaller
+				least := 0.035
+				if p.Source == "signature" {
+					least = 0.02
+				}
+				if gap := math.Abs(lightness(r.Field) - lightness(r.Ground)); gap < least {
+					t.Errorf("%s dark %v contrast %d: the open place steps %.3f from the side", p.Source, dark, contrast, gap)
+				}
 			}
 		}
 	}

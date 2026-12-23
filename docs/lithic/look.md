@@ -27,9 +27,9 @@ screen, whatever is written on it.
 | a card, a search field, a tile on the page | `slab` | .280 | .996 | `#2e281e` |
 | what floats: menu, dialog, notice | `stone4` | .306 | 1 | `#342e25` |
 | a row or tile under the pointer | `stone3` | .322 | .940 | `#383228` |
-| a control standing on a card or the page | `field` | .335 | .908 | `#3c362c` |
+| a control standing on a card or the page | `field` | .335 | .888 | `#3c362c` |
 | a hairline | `vein` | .383 | .850 | `#494236` |
-| a chosen place, view, tab or chip | `field` | .335 | .908 | `#3c362c` |
+| a chosen place, view, tab or chip | `field` | .335 | .888 | `#3c362c` |
 | a chosen thing: a row, a file, a value in a menu | `container` | the accent at .21 | at .16 | `#4b3e25` on the page |
 | the fine line round a page, a card | `fg` at .13, at .08 | | | `#3c362c`, `#3d372d` |
 | the one main action | `gold` | .82 | .78 | `#e9bd6a` |

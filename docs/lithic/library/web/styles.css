@@ -146,7 +146,7 @@
   --lithic-paint-switch-on-knob-hot: var(--lithic-on-sel);
   --lithic-paint-tab-ink: var(--lithic-fg3);
   --lithic-paint-tab-line: var(--lithic-vein);
-  --lithic-paint-tab-mark: var(--lithic-fg);
+  --lithic-paint-tab-mark: var(--lithic-sel);
   --lithic-paint-tab-on-ink: var(--lithic-fg);
   --lithic-paint-thumb: var(--lithic-edge);
   --lithic-paint-thumb-active: var(--lithic-fg3);

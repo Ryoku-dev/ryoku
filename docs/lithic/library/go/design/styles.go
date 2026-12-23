@@ -840,7 +840,7 @@ var specs = [...]Spec{
 			SwitchOnKnobHot:  "onSel",
 			TabInk:           "fg3",
 			TabLine:          "vein",
-			TabMark:          "fg",
+			TabMark:          "sel",
 			TabOnInk:         "fg",
 			Thumb:            "edge",
 			ThumbActive:      "fg3",

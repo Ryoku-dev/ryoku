@@ -135,7 +135,7 @@
     "switchOnKnobHot": "onSel",
     "tabInk": "fg3",
     "tabLine": "vein",
-    "tabMark": "fg",
+    "tabMark": "sel",
     "tabOnInk": "fg",
     "thumb": "edge",
     "thumbActive": "fg3",
