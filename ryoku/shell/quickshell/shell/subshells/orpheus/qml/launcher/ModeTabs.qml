@@ -1,11 +1,12 @@
 pragma ComponentBehavior: Bound
 
 import QtQuick
+import Lithic
 import Ryoku.Ui.Singletons
 import "../kit" as K
 
 // The mode tabs at the right of the search line. The selected tab carries its
-// own small bead that slides: a bone plate in Lithic, a tonal pill in Material,
+// own small bead that slides: a neutral plate in Lithic, a tonal pill in Material,
 // a rounded tint in Adwaita, and a short pill under the text in Fluent.
 Item {
     id: root
@@ -62,7 +63,7 @@ Item {
         K.Shape {
             anchors.fill: parent
             cutSize: K.Look.lithic ? K.Look.cutToken : K.Look.cutSm
-            fill: K.Look.lithic ? K.Style.bone
+            fill: K.Look.lithic ? Lithic.paint("chipOn")
                 : K.Look.material ? K.Style.chosen
                 : K.Look.fluent ? K.Style.ink : K.Style.tint10
         }
@@ -110,7 +111,7 @@ Item {
                     anchors.centerIn: parent
                     text: root.label(String(tab.modelData))
                     color: tab.selected
-                        ? (K.Look.lithic ? K.Style.inkOnBone : K.Style.ink)
+                        ? (K.Look.lithic ? Lithic.paint("chipOnInk") : K.Style.ink)
                         : (tabPointer.containsMouse ? K.Style.inkDim : K.Style.inkMuted)
                     font.family: K.Look.lithic ? K.Style.mono : K.Style.font
                     font.pixelSize: K.Look.lithic ? K.Style.micro : K.Style.label

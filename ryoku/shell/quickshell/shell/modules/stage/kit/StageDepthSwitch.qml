@@ -3,7 +3,7 @@ import Lithic
 import Ryoku.Ui.Singletons
 
 // Where a widget sits against the wallpaper's cut-out: behind it or in front.
-// The gold plate glides between the two halves.
+// The chosen plate glides between the two halves: neutral in Lithic, the accent elsewhere.
 CutRect {
     id: control
 
@@ -12,6 +12,7 @@ CutRect {
 
     signal chose(bool front)
 
+    readonly property bool quiet: Lithic.design === "lithic"
     readonly property real segmentHeight: control.compact ? 26 : 30
     cut: LithicTokens.cut.small
     fill: Lithic.field
@@ -33,7 +34,7 @@ CutRect {
         width: control.front ? ahead.width : behind.width
         height: control.segmentHeight
         cut: LithicTokens.cut.token + 1
-        fill: Lithic.paint("segmentOn")
+        fill: control.quiet ? Lithic.paint("segmentOn") : Lithic.gold
         ChiselNumberBehavior on x { duration: Lithic.style.motion.select }
         ChiselNumberBehavior on width { duration: Lithic.style.motion.select }
     }
@@ -55,13 +56,13 @@ CutRect {
                 anchors.verticalCenter: parent.verticalCenter
                 name: half.glyph
                 size: control.compact ? 14 : 16
-                ink: half.on ? Lithic.paint("segmentOnInk") : (halfHover.hovered ? Lithic.fg : Lithic.fg2)
+                ink: half.on ? (control.quiet ? Lithic.paint("segmentOnInk") : Lithic.onGold) : (halfHover.hovered ? Lithic.fg : Lithic.fg2)
             }
             Text {
                 visible: half.label !== ""
                 anchors.verticalCenter: parent.verticalCenter
                 text: half.label
-                color: half.on ? Lithic.paint("segmentOnInk") : (halfHover.hovered ? Lithic.fg : Lithic.fg2)
+                color: half.on ? (control.quiet ? Lithic.paint("segmentOnInk") : Lithic.onGold) : (halfHover.hovered ? Lithic.fg : Lithic.fg2)
                 font.family: Lithic.font.sans
                 font.pixelSize: control.compact ? 12 : 13
                 font.weight: Font.DemiBold
