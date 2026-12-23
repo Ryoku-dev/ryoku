@@ -553,7 +553,10 @@ KEPT = (("a {name} placeholder", re.compile(r"\{[A-Za-z0-9_.]*\}")),
         ("markup", re.compile(r"</?(?:a|b|i|u|s|br|em|strong|font|span|img|p|tt|sub|sup)\b[^<>]*>")),
         ("a `command`", re.compile(r"`[^`]*`")),
         # the program reads y and n, whatever the language calls yes
-        ("the y/n keys", re.compile(r"(?<![A-Za-z])[yY]/[nN](?![A-Za-z])")))
+        ("the y/n keys", re.compile(r"(?<![A-Za-z])[yY]/[nN](?![A-Za-z])")),
+        # typed as written even without backticks: a command line, a search filter
+        ("a typed command", re.compile(r"\bsudo (?:ryoku|pacman|systemctl|mkinitcpio|dnf|grub2?-[\w-]+|limine-[\w-]+|xbps-[\w-]+)(?: [a-z][\w-]*)?")),
+        ("a search filter", re.compile(r"(?<![\w-])(?:type|kind|ext):[a-z0-9]+")))
 COMBO = re.compile(r"\b(?:Super|Ctrl|Alt|Shift)(?:\s?\+\s?\w+)+")
 MODIFIER = re.compile(r"(?<![A-Za-z])(?:Super|Ctrl|Alt|Shift)(?![A-Za-z])")
 # a Qt date format ("ddd, d MMM"): its letters are orders, not words. Quoted

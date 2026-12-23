@@ -8105,7 +8105,7 @@
   "ryoku doctor": "ryoku doktoru",
   "ryoku doctor  (adds %s to %s and rebuilds the images)": "ryoku doctor  (%s'yi %s'ye ekler ve görüntüleri yeniden oluşturur)",
   "ryoku doctor  (adds ILoveCandy under [options] in %s)": "ryoku doctor  (%s'de [options] altına ILoveCandy ekler)",
-  "ryoku doctor  (enables them with sudo systemctl)": "ryoku doctor (onları sudo systemctl ile etkinleştirir)",
+  "ryoku doctor  (enables them with sudo systemctl)": "ryoku doctor  (enables them with sudo systemctl)",
   "ryoku doctor  (installs /etc/kernel.d/post-install/15-ryoku-nvidia)": "ryoku doctor  (installs /etc/kernel.d/post-install/15-ryoku-nvidia)",
   "ryoku doctor  (installs /etc/pacman.d/hooks/ryoku-nvidia.hook)": "ryoku doctor  (/etc/pacman.d/hooks/ryoku-nvidia.hook yükler)",
   "ryoku doctor  (removes 580xx and restores Nouveau)": "ryoku doctor  (580xx kaldırır ve Nouveau geri yükler)",
