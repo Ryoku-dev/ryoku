@@ -544,7 +544,7 @@ Item {
                         valueText: I18n.tr("%1%").arg(Math.round(root.monitor.batteryPercent))
                         valueInk: batteryMeter.warning
                         detailText: I18n.tr(" · %1").arg(root.monitor.batteryCharging
-                            ? I18n.tr("Charging") : I18n.tr("On battery"))
+                            ? I18n.tr("Charging") : Battery.onAc ? I18n.tr("On AC") : I18n.tr("On battery"))
                         showProgress: true
                         progressValue: root.monitor.batteryPercent
                         accent: batteryMeter.warned ? batteryMeter.warning
