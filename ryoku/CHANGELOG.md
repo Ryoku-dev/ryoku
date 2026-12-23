@@ -1,6 +1,9 @@
 # Changelog: ryoku/
 
 ## Unreleased
+- **Tray-dependent apps can wait for the tray at login.** Prefix an autostart
+  command with `ryoku-shell tray wait --` if its tray icon disappears when the
+  app starts before the panel. The app still starts if the tray stays unavailable.
 - **Lithic has layers.** The sidebar, the page, the cards on it and the menus
   over it are each their own tone, in dark and light, with Ryoku's colours and
   the wallpaper's. Dark Lithic used to paint all but the menus the same black.

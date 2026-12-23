@@ -968,6 +968,20 @@ QS Bar answers on its own IPC target `qsbar` while it is active, for example
 `ryoku-shell ipc call qsbar move clock right after:media`. The calls are listed
 in the QS Bar item's README in the catalogue repo.
 
+### Autostart an app that needs the tray
+
+For an app that misses its tray icon when it starts at login, prefix its
+individual autostart command with `ryoku-shell tray wait --`, for example:
+
+```sh
+ryoku-shell tray wait -- AmneziaVPN --autostart
+```
+
+The command waits for a registered D-Bus tray host under the same watcher
+for three seconds, then starts the app with its original arguments. If the
+session bus or tray is unavailable, it still starts the app after at most
+15 seconds. Other autostart entries and ordinary app launches are unchanged.
+
 ### `ryoku-shell ipc`
 
 Calls into the running shell's IPC handlers, the same ones `qs ipc` reaches,

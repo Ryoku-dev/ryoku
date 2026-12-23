@@ -81,6 +81,9 @@ func main() {
 		// login autostart runs this before the daemon is up, so build here instead of forwarding
 		os.Exit(runFolders(args[1:]))
 	}
+	if len(args) > 1 && args[0] == "tray" && args[1] == "wait" {
+		os.Exit(runTrayWait(args[2:]))
+	}
 	if args[0] == "ipc" {
 		os.Exit(runIPC(args[1:]))
 	}
@@ -200,6 +203,7 @@ func usage() {
 	fmt.Fprintln(os.Stderr, "  ryoku-shell ipc call <target> <function> [args...]")
 	fmt.Fprintln(os.Stderr, "  ryoku-shell ipc get <target> <property>")
 	fmt.Fprintln(os.Stderr, "  ryoku-shell folders [accent]")
+	fmt.Fprintln(os.Stderr, "  ryoku-shell tray wait -- <program> [args...]")
 	fmt.Fprintln(os.Stderr, "  ryoku-shell audio <up|down|mute|set-step 1-20>")
 	fmt.Fprintln(os.Stderr, "  ryoku-shell <reload|status|ping|quit>")
 }
