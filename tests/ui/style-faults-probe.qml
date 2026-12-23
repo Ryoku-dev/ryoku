@@ -1,6 +1,7 @@
 import QtQuick
 import Quickshell
 import Lithic
+import Ryoku.Ui.Singletons
 import "registry/registry.js" as Registry
 import "style-faults.js" as Faults
 
@@ -26,6 +27,7 @@ ShellRoot {
 
     Component.onCompleted: {
         Lithic.reduceMotion = true;
+        Lithic.translator = s => I18n.tr(s);
         probe.queue = ["home"].concat(Registry.allPageIds().filter(id => {
             const entry = Registry.page(id);
             return entry && !entry.handoff && entry.file;
@@ -56,6 +58,8 @@ ShellRoot {
             const report = Faults.faults(hub);
             probe.pages++;
             probe.found += report.faults.length;
+            if (Quickshell.env("STYLE_LANG") === "pseudo")
+                Faults.untranslated(hub).forEach(words => console.log("STYLE-UNTRANSLATED | " + probe.page + " | " + words));
             report.faults.forEach(fault => console.log("STYLE-FAULT " + [Lithic.design, probe.page, fault.kind,
                 fault.words, fault.at.join(","), fault.where].join(" | ")));
             if (report.texts < 10)

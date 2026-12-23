@@ -4,6 +4,7 @@
 # SHELL_STYLE_PICTURES=<dir> also saves a picture of every surface. Runs in a private headless
 # weston: Quickshell 0.3.2 aborts on WindowManager.windowsets with no Wayland to ask.
 # RYOKU_TEST_QML_PLUGINS names a plugin build to load, as in qml-loads.sh.
+# STYLE_LANG=de (or pseudo) checks them in that language, see probe-lang.sh.
 set -euo pipefail
 # The probes report through console.log, which is debug output; Fedora's
 # qtlogging.ini turns all debug output off, so every probe looked silent there.
@@ -99,6 +100,10 @@ SH
 chmod +x "$work/bin/ddcutil"
 
 
+lang_env=() # filled by probe_lang
+. "$here/probe-lang.sh"
+probe_lang "$repo" "$work/i18n"
+
 check() {
     local style=$1 run="$work/$1" weston
     mkdir -p "$run/config/ryoku" "$run/run" "$run/home"
@@ -124,7 +129,7 @@ check() {
     WAYLAND_DISPLAY=probe QT_QPA_PLATFORM=wayland QT_WAYLAND_DISABLE_WINDOWDECORATION=1 QML_XHR_ALLOW_FILE_READ=1 \
     SHELL_STYLE_PICTURES="${pictures:+$pictures/$style}" \
     QML2_IMPORT_PATH="$work/qml:$work:$repo/ryoku/shell/quickshell:${RYOKU_TEST_QML_PLUGINS:-$HOME/.local/lib/qt6/qml}" \
-        timeout 300 qs -p "$work/shell/shell-style-faults.qml" --no-color >"$run/log" 2>&1 || true
+        env "${lang_env[@]}" timeout 300 qs -p "$work/shell/shell-style-faults.qml" --no-color >"$run/log" 2>&1 || true
     kill "$weston" 2>/dev/null || true
 }
 
@@ -143,6 +148,8 @@ for style in "${styles[@]}"; do
         grep -oE "STYLE-FAULT .*" "$log"
         failed=1
     fi
+    # a report, not a failure: names of people's own things are English too
+    grep -oE "STYLE-UNTRANSLATED .*" "$log" | sed "s/^STYLE-UNTRANSLATED/untranslated/" | sort -u || true
 done
 ((failed == 0)) || exit 1
 echo "shell-style-faults: no words overlap, spill or leave their shape in ${styles[*]}"

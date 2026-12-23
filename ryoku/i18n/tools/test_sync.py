@@ -65,6 +65,22 @@ class CopyDetectionTest(unittest.TestCase):
 
 
 
+class SchemaShapesTest(unittest.TestCase):
+    def test_quoted_keys_and_positional_rows_are_catalogued(self):
+        # the Bar page's rows are written as JSON and the sound rows by position,
+        # so both stayed English in every language
+        with tempfile.TemporaryDirectory() as hub:
+            os.makedirs(os.path.join(hub, "schema"))
+            with open(os.path.join(hub, "schema", "bar.js"), "w", encoding="utf-8") as fh:
+                fh.write('var rows = [{ "id": "more", "label": "Get more bars" }];\n'
+                         'var cues = [cue("battery-low", "power", "Battery very low", "Battery very low sound",\n'
+                         '    "Repeats every minute", ["warning"], true)];\n')
+            keys = set()
+            sync._scan_hub_data(keys, hub)
+        self.assertEqual(keys, {"Get more bars", "Battery very low", "Battery very low sound",
+                                "Repeats every minute"})
+
+
 class BrokenTranslationTest(unittest.TestCase):
     def test_what_must_survive_a_translation(self):
         # shipped machine text once told people to run `تحديث ryoku`

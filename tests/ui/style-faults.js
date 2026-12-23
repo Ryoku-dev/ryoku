@@ -95,6 +95,12 @@ function depth(x, y, shape) {
     }, 1e9);
 }
 
+// words on screen that the pseudo catalogue never touched: nothing translates them
+function untranslated(root) {
+    return collect(root).texts.filter(text => !text.icon && !text.words.includes("\u27e6")
+        && /[A-Za-z]{3}/.test(text.words)).map(text => text.words);
+}
+
 function faults(root) {
     const found = collect(root), out = [];
     const add = (kind, words, r, where) => out.push({ kind: kind, words: words, at: [Math.round(r.x), Math.round(r.y)], where: where });

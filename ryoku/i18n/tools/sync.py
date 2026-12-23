@@ -27,6 +27,9 @@ A developer only ever writes English, wrapped at the point it is displayed:
            and report those much longer than their English source, the cause of
            overflowing UI (--strict to fail on them).
   pseudo   print a stand-in catalog of long accented words for layout tests
+  todo     write the desktop's missing strings as batch files with where each is
+           shown, for a translator agent; --review writes the translated ones
+  merge    put the agents' answers into a catalog, refusing what would break
   overrides
            write every human override into its catalog now, offline: nothing
            is translated, so a fix ships without waiting for the next sync.
@@ -144,7 +147,10 @@ SH_CALL = re.compile(
     r"""(?:^|[|(&;`$]|\s)(?:tf?|log|die)\s+(["'])((?:\\.|(?!\1).)*)\1""", re.M)
 # the Hub's registry and page schemas: the fields its frame shows through
 # I18n.tr, the summaries' ctx.tr templates and the values of their `still` map
-HUB_FIELD = re.compile(r'\b(?:title|lead|label|detail|missing|actionText|changeLabel)\s*:\s*"((?:\\.|[^"\\])*)"')
+HUB_FIELD = re.compile(r'\b(?:title|lead|label|detail|missing|actionText|changeLabel)"?\s*:\s*"((?:\\.|[^"\\])*)"')
+# the Sounds schema passes its words by position: cue(event, section, label, changeLabel, detail)
+HUB_CUE = re.compile(r'\bcue\(\s*"[\w-]+",\s*"\w+",' +
+                     r'\s*"((?:\\.|[^"\\])*)",\s*"((?:\\.|[^"\\])*)",\s*"((?:\\.|[^"\\])*)"')
 # a placeholder is copy or a sample value (a device path, an address) that stays as written
 HUB_PLACEHOLDER = re.compile(r'\bplaceholder\s*:\s*"((?:\\.|[^"\\])*)"')
 HUB_VAR = re.compile(r'^var (?:title|lead)\s*=\s*"((?:\\.|[^"\\])*)"', re.M)
@@ -189,6 +195,8 @@ def _noise(s):
 def _brand(s):
     return any(ord(c) >= 0x3000 for c in s)          # CJK / kana / kanji
 
+# rows a page builds itself, in the same words the schemas use
+PAGE_FIELD = re.compile(r'\b(?:title|detail|actionText|changeLabel)\s*:\s*"((?:\\.|[^"\\])*)"')
 PAGE_OPTS = re.compile(r'\boptions\s*:\s*\[([^\]]*)\]', re.S)   # inline page option arrays
 STR_LIT = re.compile(r'"((?:\\.|[^"\\])*)"')
 # data-model display fields, key quoted ("label":) or not (label:).
@@ -329,6 +337,7 @@ def _scan_hub_data(keys, hub_root):
                 continue
             text = open(os.path.join(data_dir, f), encoding="utf-8", errors="ignore").read()
             bodies = HUB_FIELD.findall(text) + HUB_VAR.findall(text) + HUB_TR.findall(text)
+            bodies += [b for words in HUB_CUE.findall(text) for b in words]
             bodies += [b for b in HUB_PLACEHOLDER.findall(text) if _copy(_unescape(b).strip())]
             for block in HUB_STILL.findall(text):
                 bodies += MAP_VALUE.findall(block)
@@ -428,7 +437,7 @@ def extract_keys(store_root=None):
             text = open(os.path.join(pages, f), encoding="utf-8", errors="ignore").read()
             # data-model display labels ({key, label} arrays, FnCard names, ...);
             # the controls / render sites translate them, brand kana excluded.
-            for body in MODEL_LABEL.findall(text):
+            for body in MODEL_LABEL.findall(text) + PAGE_FIELD.findall(text):
                 s = _unescape(body).strip()
                 if s and not _noise(s) and not _brand(s):
                     keys.add(s)
@@ -1202,6 +1211,116 @@ def cmd_llm(langs):
     return 0
 
 
+# ── todo / merge: translating by agent, batch files out and answers back in ──
+# Where a string is shown decides how soon it is translated and tells the
+# translator what kind of thing it is. First match wins; a lower rank goes first.
+AREAS = (
+    (4, ("ryoku/shell/quickshell/shell/modules/kit/sections/commands/",)),
+    (1, ("ryoku/hub/quickshell/studio/", "apps/card-studio/", "installation/",
+         "ryoku-shell-installer/")),
+    (0, ("ryoku/shell/quickshell/", "ryoku/hub/quickshell/", "ryoku/ui/",
+         "ryoku/lockscreen/", "ryoku/wm/", "docs/lithic/library/")),
+    (3, ("ryoku/cli/",)),
+    (2, ("ryoku/",)),
+)
+LITERAL = re.compile(r'"((?:\\.|[^"\\\n])*)"|' + r"'((?:\\.|[^'\\\n])*)'")
+
+
+def locate(keys, repo=REPO):
+    """{key: (rank, "path: the code before it")} for every key a source holds."""
+    found = {}
+    for top in ("ryoku", "installation", "ryoku-shell-installer", "apps/card-studio/src",
+                "apps/card-studio/electron", "docs/lithic/library/qml/Lithic"):
+        for root, dirs, files in os.walk(os.path.join(repo, top)):
+            dirs[:] = sorted(d for d in dirs if d not in
+                             ("vendor", "testdata", "node_modules", ".git", "i18n", "assets", "tests"))
+            for f in sorted(files):
+                path = os.path.join(root, f)
+                if f.endswith("_test.go") or os.path.islink(path):
+                    continue
+                rel = os.path.relpath(path, repo)
+                rank = next((r for r, pre in AREAS if rel.startswith(pre)), 2)
+                try:
+                    with open(path, encoding="utf-8") as fh:
+                        lines = fh.read(3_000_000).splitlines()
+                except (OSError, UnicodeDecodeError):
+                    continue
+                for line in lines:
+                    for m in LITERAL.finditer(line):
+                        key = _unescape(m.group(1) or m.group(2) or "").strip()
+                        if key in keys and (key not in found or rank < found[key][0]):
+                            found[key] = (rank, f"{rel}: {line[:m.start()].strip()[-40:]}")
+    return found
+
+
+def cmd_todo(argv):
+    """todo <lang> <dir> [--review] [--size=N]: batch files of the desktop's own
+    strings (Store items left out), most seen first. Without --review the ones
+    the language is missing; with it the ones it has, to be read in context."""
+    review = "--review" in argv
+    size = next((int(a.split("=", 1)[1]) for a in argv if a.startswith("--size=")), 400)
+    lang, out_dir = [a for a in argv if not a.startswith("--")]
+    keys = extract_keys()
+    have = load_json(os.path.join(TRANS, f"{lang}.json"))
+    overrides = load_json(os.path.join(OVERRIDES, f"{lang}.json"))
+    done = {k for k, v in have.items() if v != k and not broken(k, v)}
+    want = [k for k in keys if k not in overrides and ((k in done) if review else (k not in done))]
+    places = locate(set(want))
+    want.sort(key=lambda k: (places.get(k, (2, ""))[0], places.get(k, (2, ""))[1], k))
+    os.makedirs(out_dir, exist_ok=True)
+    kind = "review" if review else "todo"
+    write_json(os.path.join(out_dir, f"{kind}-ids.json"), {f"{i:05d}": k for i, k in enumerate(want)})
+    for n, start in enumerate(range(0, len(want), size)):
+        rows = []
+        for i, k in enumerate(want[start:start + size], start):
+            row = [f"{i:05d}", k] + ([have[k]] if review else []) + [places.get(k, (2, ""))[1]]
+            rows.append(json.dumps(row, ensure_ascii=False))
+        with open(os.path.join(out_dir, f"{kind}-{n:03d}.json"), "w", encoding="utf-8") as fh:
+            fh.write("[\n" + ",\n".join(rows) + "\n]\n")
+    ranks = [places.get(k, (2, ""))[0] for k in want]
+    print(f"{kind} {lang}: {len(want)} strings in {-(-len(want) // size)} batches, "
+          + ", ".join(f"rank {r}: {ranks.count(r)}" for r in sorted(set(ranks))))
+    return 0
+
+
+def cmd_merge(argv):
+    """merge <lang> <dir>: put the answers (done-*.json or fix-*.json, {id:
+    translation}) into the catalog. An answer that would break something is
+    refused and listed; a person's override is never touched."""
+    lang, out_dir = argv
+    path = os.path.join(TRANS, f"{lang}.json")
+    catalog = load_json(path)
+    overrides = load_json(os.path.join(OVERRIDES, f"{lang}.json"))
+    en_path = os.path.join(TRANS, "en.json")
+    en = load_json(en_path)
+    merged, refused = 0, []
+    for kind, ids_file in (("done", "todo-ids.json"), ("fix", "review-ids.json")):
+        ids = load_json(os.path.join(out_dir, ids_file))
+        for name in sorted(os.listdir(out_dir)):
+            if not (name.startswith(kind + "-") and name.endswith(".json")):
+                continue
+            with open(os.path.join(out_dir, name), encoding="utf-8") as fh:
+                answers = json.load(fh)  # a file that is not JSON must stop the merge
+            for i, tr in answers.items():
+                k = ids.get(i)
+                if k is None or k in overrides or not isinstance(tr, str) or not tr.strip():
+                    continue
+                tr = _sanitize(tr)
+                why = broken(k, tr)
+                if why:
+                    refused.append((i, why, k, tr))
+                    continue
+                catalog[k] = tr
+                en[k] = k
+                merged += 1
+    write_json(path, catalog)
+    write_json(en_path, en)
+    for i, why, k, tr in refused:
+        print(f"  refused {i}, lost {why}: {k!r} -> {tr!r}")
+    print(f"merge {lang}: {merged} merged, {len(refused)} refused")
+    return 0
+
+
 # ── cost: what the next pass costs, so a model choice is a number not a guess ─
 # USD per million tokens (input, output) at the OpenRouter list price. A model
 # missing here is priced from --in/--out on the command line.
@@ -1323,7 +1442,7 @@ def main():
     except ValueError as exc:
         print(f"sync.py: {exc}", file=sys.stderr)
         return 2
-    cmds = ("extract", "sync", "check", "overrides", "llm", "ensure", "cost", "langs", "pseudo")
+    cmds = ("extract", "sync", "check", "overrides", "llm", "ensure", "cost", "langs", "pseudo", "todo", "merge")
     if not args or args[0] not in cmds:
         print(__doc__)
         return 2
@@ -1341,6 +1460,10 @@ def main():
     if args[0] == "pseudo":
         json.dump({k: pseudo(k) for k in extract_keys(store_root)}, sys.stdout, ensure_ascii=False)
         return 0
+    if args[0] == "todo":
+        return cmd_todo(args[1:])
+    if args[0] == "merge":
+        return cmd_merge(args[1:])
     if args[0] == "check":
         return cmd_check(args[1:])
     if args[0] == "overrides":

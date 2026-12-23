@@ -2,6 +2,7 @@
 # Every Settings page in the four styles: words must not overlap, spill or leave their shape.
 # In a wide and a narrow window. style-faults.sh [style...] checks only those;
 # STYLE_FAULTS_WIDTH=1000 checks one width, STYLE_FAULTS_LOG=<path> keeps the logs.
+# STYLE_LANG=de (or pseudo) checks the pages in that language, see probe-lang.sh.
 set -euo pipefail
 # The probes report through console.log, which is debug output; Fedora's
 # qtlogging.ini turns all debug output off, so every probe looked silent there.
@@ -22,6 +23,9 @@ ln -s "$repo/docs/lithic/library/qml/Lithic" "$work/qml/Lithic"
 ln -s "$repo/docs/lithic/library/go" "$work/go"
 cp -a "$repo/ryoku/hub/quickshell" "$work/hub"
 cp "$here/style-faults-probe.qml" "$here/style-faults.js" "$work/hub/"
+lang_env=() # filled by probe_lang
+. "$here/probe-lang.sh"
+probe_lang "$repo" "$work/i18n"
 
 # Settings asks its backends for settings and remembers the last page; stub them so the
 # check never reads or writes the real configuration.
@@ -40,6 +44,7 @@ check() {
     XDG_STATE_HOME="$run/state" XDG_CACHE_HOME="$run/cache" LITHIC_DESIGN="$style" LITHIC_MODE=dark \
     STYLE_FAULTS_WIDTH="$width" QT_QPA_PLATFORM=offscreen QML_XHR_ALLOW_FILE_READ=1 \
     QML2_IMPORT_PATH="$work/qml:$work:${QML2_IMPORT_PATH:-$HOME/.local/lib/qt6/qml}" \
+    env "${lang_env[@]}" \
         timeout 150 qs -p "$work/hub/style-faults-probe.qml" >"$run/log" 2>&1 || true
 }
 
@@ -65,6 +70,8 @@ for width in "${widths[@]}"; do
             grep -oE "STYLE-FAULT .*" "$log" | sed "s/^STYLE-FAULT/$width px/"
             failed=1
         fi
+        # a report, not a failure: names of people's own things are English too
+        grep -oE "STYLE-UNTRANSLATED .*" "$log" | sed "s/^STYLE-UNTRANSLATED/untranslated, $width px/" | sort -u || true
     done
 done
 ((failed == 0)) || exit 1
