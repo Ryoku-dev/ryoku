@@ -116,7 +116,7 @@ spends gold on the one action that matters in a view.
 | `tonal` | `field` | `fg` | none | Related links at a page's foot, Save and Apply in the Displays lists (`components/SettingsPage.qml:888-895`) |
 | `danger` | `jasper` | its own ink on `jasper` | none | the action of a destructive confirm (`Lithic/Confirm.qml`) |
 | `dangerLine` | none | `jasper` | `jasper` | an outlined destructive action |
-| `on` | `sel` | `onSel` | none | only the placard's Undo (`Lithic/Placard.qml:110-125`) |
+| `on` | `container` | `containerInk` | none | a button that is switched on: a shuffle, an open filter; the other styles fill it with `sel` |
 
 A quiet plaque draws no edge and no fill at rest, so its words line up with
 the column they stand in (`Home.qml:993-996`).
@@ -353,7 +353,7 @@ Library: QML `Lift` and `EdgeLight`, web `.l-lift` and `data-l-lit`, Go `kit.Lif
 ### Slab
 
 A section's slab: the `Tone.card` plane (`slab` in Lithic) cut 8, inset 21,
-a step above the page, with no outline
+a step above the page, with the card's fine line
 (`Lithic/Slab.qml`; `SettingsPage.qml:800-804`). The one thing that
 needs the reader may stand on a **toned slab**: its mineral field in place of
 the card tone and no hairline. Home's "Needs you" is the Hub's only one, on the
@@ -828,7 +828,7 @@ Library: QML `Tabs`, web `.l-tabs`, Go `kit.Tabs`, terminal `term.RenderTabs`
 ### Filters
 
 Chips that narrow a list, with live counts: 32 tall, inset 13, cut 3, 4
-apart, `label` type; the selected chip is a `container` fill that slides front
+apart, `label` type; the selected chip is a `field` fill that slides front
 first, over 570 ms; the count follows by 6 in `caption`.
 Ryotunes and Ryoport narrow their lists with them.
 
@@ -862,7 +862,7 @@ Library: QML `Tooltip`, web `.l-tooltip`, Go `kit.Tooltip`, terminal -
 ### SectionIndex
 
 A settings page's sections as a side list: 200 wide, 34 from the column,
-rows 48 tall and 4 apart, the current one a `container` fill; below expanded it
+rows 48 tall and 4 apart, the current one a `field` fill; below expanded it
 becomes a Picker. Ryotunes's settings page uses it. The Hub hangs
 its sections in the sidebar as the section outline instead
 ([layout.md](layout.md#the-sidebar-tree)).

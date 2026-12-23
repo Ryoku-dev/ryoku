@@ -28,7 +28,7 @@ Item {
     implicitWidth: contentImplicitWidth + inset * 2
     implicitHeight: contentImplicitHeight + inset * 2
 
-    // a pane is told from the ground by its tone, not by a line
+    // a pane is told from the ground by its tone, and its fine line gives the cut an edge
     CutRect {
         anchors.fill: parent
         fill: root.fill

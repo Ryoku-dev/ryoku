@@ -37,7 +37,7 @@ T.AbstractButton {
     readonly property real _previewWidth: Math.max(0, width - _inset * 2)
     readonly property real _previewHeight: Math.round(_previewWidth / root._s.size.designPreviewRatio)
     readonly property real _textTop: _inset + _previewHeight
-    readonly property color _baseFill: selected ? Lithic.paint(_layer ? "rowOn" : "chipOn", root._s)
+    readonly property color _baseFill: selected ? Lithic.paint("rowOn", root._s)
         : _layer ? Lithic.paint("card", root._s) : Lithic.slab
     readonly property color _ink: _onSel ? Lithic.paint("rowOnInk", root._s) : Lithic.fg
     readonly property color _quietInk: _onSel ? (_layer ? _ink : Lithic.fg2) : Lithic.fg2

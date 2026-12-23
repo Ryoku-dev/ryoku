@@ -111,10 +111,10 @@
 }
 
 :is(.l-plaque, .l-icon-plaque).l-on {
-  --l-fill: var(--lithic-sel);
+  --l-fill: var(--lithic-container);
   --l-active-fill: var(--l-fill);
   --l-stroke: transparent;
-  --l-ink: var(--lithic-on-sel);
+  --l-ink: var(--lithic-container-ink);
 }
 
 :is(.l-plaque, .l-icon-plaque).l-danger {

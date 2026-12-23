@@ -87,6 +87,7 @@ Item {
         shadow: root._plain ? "card" : ""
         part: "card"
         cut: root.cut
+        lit: root._plain
     }
 
     Item {

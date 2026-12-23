@@ -91,11 +91,6 @@ func slabSurface(gtx layout.Context, th *theme.Theme, bounds image.Rectangle, c 
 		return
 	}
 	planes, line := th.Planes(), hairline(gtx, th)
-	if !th.Spec().Look.Layer {
-		fillPart(gtx, th, bounds, c, planes.Card)
-		strokePart(gtx, th, bounds, c, line, planes.CardStroke)
-		return
-	}
 	castShadow(gtx, th, bounds, c, th.Spec().Shadow.Card, 1)
 	fillPart(gtx, th, bounds, c, shownAt(gtx, th, planes.Card, 1))
 	strokePart(gtx, th, bounds, c, line, shownAt(gtx, th, planes.CardStroke, 1))

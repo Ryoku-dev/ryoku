@@ -160,7 +160,7 @@ reviews.
 |---|---|---|
 | **ground** | The darkest tone: the window, and the sidebar that lies on it. The page and its cards are lighter. | `Lithic.planes()`, `Singletons/Tone.qml` |
 | **plane** | Any surface with a role and a cut: side, pane, card (slab), overlay. | `Tone.qml` |
-| **page pane** | The cut plane that holds the page, cut 14, with no line. Its outline lights in the accent near the pointer. | `Hub.qml:912-924` |
+| **page pane** | The cut plane that holds the page, cut 14, with its fine line. The outline lights in the accent near the pointer. | `Hub.qml:912-924` |
 | **stage** | The clipped region between the masthead and the colophon where a page draws. | `Hub.qml:954-974` |
 | **sidebar tree** | The always-shown 272 px project tree: Home, numbered folders, leaves, the open page's outline, Activity, Updates. | `components/nav/` |
 | **folder** | A category line: chevron, numeral, name in spaced capitals, leader, gloss, page count. | `components/nav/NavRow.qml`, `NavFolder.qml` |
@@ -183,7 +183,7 @@ reviews.
 |---|---|---|
 | **page head** | Title, lead, state line, note, spec strip, and at the right a live preview or the plate, plus Tategaki. | `components/PageHeader.qml` |
 | **section** | A ruled head (`section` title, hairline, section ordinal) over its content. | `Lithic/Section.qml` |
-| **slab** | The cut plane that holds a section's rows: a step above the page in Lithic, with no outline, cut 8, inset 21. | `Lithic/Slab.qml` |
+| **slab** | The cut plane that holds a section's rows: a step above the page in Lithic, with a fine line, cut 8, inset 21. | `Lithic/Slab.qml` |
 | **toned slab** | A slab on a mineral field; Home's "Needs you" is the one in the Hub. | `components/Home.qml:798-815` |
 | **setting row** | Title and detail beside a short right-aligned control, top-aligned beside a taller single control, or above a full-width group or list with a 13 px gap; rows are 13 apart with a hairline between. | `Lithic/SettingRow.qml` |
 | **Changed tag** | The word "Changed" beside a row title whose value differs from its default. | `SettingRow.qml:169-224` |
@@ -279,7 +279,7 @@ desktop, in Settings › Style (`theme.colours` in `shell.json`):
 | `edge` | the scroll thumb at rest, plate corner ticks, the certificate stroke |
 | `fg`, `fg2`, `fg3` | ink, strong to faint; `fg2` is the working ink (142 uses), `fg3` the faint (83), `fg` is kept for titles, values and the selected or hovered |
 | `sel` (accent) | a mark of place only: the masthead `§` numeral, the selected line's numeral, mark and gloss, its branch tick, the scroll marker, the section node being read, the Tategaki rule, lit spec facts, the Updates dot; and the fill of a toggle that is on, a slider and progress |
-| `container` | whatever is chosen: the tree's selection mark (`Tone.select`), a row, a tab, a chip, a tile |
+| `container` | what the reader picked: a row, a file, a tile, a value in a menu, a button that is on. The open place, view, tab or chip is `field` |
 | `gold`, `onGold`, `goldInk` | the action: the gold plaque fill, the line plaque's ink and hairline; also Home's motto tick and carved word, and card and binder rarity marks |
 | `jade`, `lapis`, `amber`, `jasper` | states: alive, becoming, needs you, failed; `jasper` is also every error line |
 | `scrim` | under dialogs and the drawer |
@@ -291,7 +291,8 @@ state reads the same on every wallpaper. Badge role inks are fixed too
 **Planes by style** (`Lithic.planes()`, consumed as `Tone.side`,
 `Tone.pane`, `Tone.card`): in Lithic the sidebar, the page and a slab are
 three tones, each a step lighter than the one it lies on. The tone draws the
-layer, so none of the three needs an outline; the other styles set their own
+layer, and a fine line of the ink round the page and its cards gives the cut an
+edge (`paneStroke`, `cardStroke`); the other styles set their own
 steps ([palette.md](palette.md)). Never pick a plane tone by hand, never give
 the side and the page the same one, and never lay a whole window on `ground`:
 without the steps it reads as text on a black screen ([look.md](look.md#layers)).
@@ -569,7 +570,7 @@ tablets, tabs, tooltips and the list-and-detail frame) are in
 | slider | one 6 px band, no thumb, `sel` ink to the value, a wake while it moves; value in `label` | | 32 |
 | stepper, picker, text field | `field` with a `vein` hairline | 4 | 44 (text field) |
 | search | `slab`, hint "/" | 8 | 36 in the sidebar |
-| slab | `slab`, no outline, 21 inset | 8 | content |
+| slab | `slab`, `cardStroke`, 21 inset | 8 | content |
 | dialog | `stone4`, vein hairline, 520 wide, 34 padding, on `scrim` | 14 | content |
 | popover | `stone4`, vein hairline, at most 360 wide | 14 | content |
 | placard | `stone4`, vein hairline, `fg` text, Undo in `goldInk`, 2 px drain blade | 8 | 48 |

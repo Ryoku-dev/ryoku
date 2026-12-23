@@ -146,7 +146,7 @@ The frame is drawn in `Hub.qml:901-1048`.
 
 **Sheets, each a step up.** In the Lithic style the page pane is a sheet lying
 a clear step above the sidebar, and a section's slab a step above the page.
-The tone alone parts them; none has an outline ([look.md](look.md#layers)). The other styles use their own planes. The planes
+The tone parts them, and the page and its slabs carry a fine line ([look.md](look.md#layers)). The other styles use their own planes. The planes
 come from
 `Lithic.planes()` (`Lithic/Lithic.qml:77-88`), read through `Tone`:
 

@@ -107,7 +107,6 @@ func TestLithicWashesMatchQtOnEveryPlane(t *testing.T) {
 			sel.A = 255
 			wash, _, _ := selectionInks(gtx, th)
 			assertQtBlend(t, name+" chosen row", wash, sel, plane, accent)
-			assertQtBlend(t, name+" chosen chip", shownAt(gtx, th, rawPaint(th, named.ChipOn), 1), sel, plane, accent)
 			assertQtBlend(t, name+" theme.Paint", th.Paint(named.RowOn, plane), sel, plane, accent)
 			assertQtBlend(t, name+" hover", washed(gtx, th, palette.Roles.Hover, 1), th.R.Fg, plane, hover)
 			assertQtBlend(t, name+" press", washed(gtx, th, palette.Roles.Press, 1), th.R.Fg, plane, press)

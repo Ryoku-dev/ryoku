@@ -1,9 +1,9 @@
 import {register} from './core.js';
 import {styleOf} from './design.js';
 
-// The outline of a page's sheet lights in the accent around the pointer (.l-edge-light). Any cut
-// plane may ask for it with data-l-lit; nothing runs while the pointer is still.
-const LIT = '.l-work-pane, [data-l-lit]';
+// The outline of a page and of its cards lights in the accent around the pointer (.l-edge-light).
+// Any cut plane may ask for it with data-l-lit; nothing runs while the pointer is still.
+const LIT = '.l-work-pane, .l-slab:not([data-tone]:not([data-tone="idle"])), [data-l-lit]';
 
 register('edgelight', root => {
   const documentRoot = root.nodeType === 9 ? root : root.ownerDocument;

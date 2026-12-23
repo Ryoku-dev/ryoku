@@ -10,16 +10,19 @@ QtObject {
 
     // a style that tones a disabled control greys its fill and its ink apart
     readonly property bool _toned: !usable && style.look.disabled === "tone"
+    // what is switched on is a chosen thing: tinted in Lithic, whose accent fills only the one
+    // main action
+    readonly property bool _tinted: style.shape === "cut"
     readonly property bool edged: kind === "line" || kind === "dangerLine"
     readonly property bool transparent: edged || kind === "quiet"
     readonly property color base: _toned ? (transparent ? "transparent" : Lithic.alpha(Lithic.fg, 0.1))
-        : kind === "on" ? Lithic.sel
+        : kind === "on" ? (_tinted ? Lithic.container : Lithic.sel)
         : kind === "danger" ? Lithic.jasper
         : kind === "tonal" ? Lithic.paint("buttonTonal", style)
         : kind === "line" ? Lithic.paint("buttonLine", style)
         : transparent ? "transparent" : Lithic.gold
     readonly property color ink: _toned ? Lithic.alpha(Lithic.fg, style.alpha.disabled)
-        : kind === "on" ? Lithic.onSel
+        : kind === "on" ? (_tinted ? Lithic.containerInk : Lithic.onSel)
         : kind === "danger" ? Lithic.inkOn(Lithic.jasper)
         : kind === "dangerLine" ? Lithic.jasper
         : kind === "line" ? Lithic.paint("buttonLineInk", style)

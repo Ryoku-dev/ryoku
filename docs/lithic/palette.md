@@ -36,7 +36,7 @@ Every Lithic stack exposes the same roles (`Lithic.qml:15-40`):
 | `edge` | the hairline of a control that must be found at rest, or the seam between adjacent panes that need a clearer boundary |
 | `fg`, `fg2`, `fg3` | ink: what is read, what explains, what is quiet |
 | `sel`, `onSel`, `onSel2` | the accent and the ink on it |
-| `container`, `containerInk` | the accent's soft tone under whatever is chosen, and its ink |
+| `container`, `containerInk` | the accent's soft tone under what the reader picked, and its ink |
 | `gold`, `goldInk`, `onGold` | the action colour: the one consequential plaque, gold type on paper, ink on the fill |
 | `jade`, `lapis`, `amber`, `jasper` | the minerals: alive, becoming, needs you, failed |
 | `scrim` | the shade under a dialog or a drawer |
@@ -204,8 +204,8 @@ styles (`ryoku/hub/quickshell/pages/Style.qml:45-46`).
 
 Tone says which layer a thing is on; a hairline only parts what lies on one layer:
 
-- **A pane or a group** is one step above what it lies on, and that step is all
-  that draws it: neither has an outline in Lithic. The Hub's page pane lies on
+- **A pane or a group** is one step above what it lies on. In Lithic a fine line
+  of the ink over its own tone goes round it as well (`paneStroke`, `cardStroke`). The Hub's page pane lies on
   the sidebar's ground (`ryoku/hub/quickshell/Hub.qml`), and a plain `Slab` is
   the style's card (`Slab.qml`). The toned slab of something that needs the
   reader (`Slab { tone: "attention" }`) is set off by its mineral field.
@@ -231,7 +231,7 @@ simulate elevation.
 
 | State | Treatment |
 |---|---|
-| Selected or on | `container` / `containerInk` for a chosen row, tab, chip or tile; the component's `sel` / `onSel` for a switch or slider. Keep a second cue, such as a check, knob position or the current page heading. |
+| Selected or on | `field` / `fg` for the open place, view, tab or chip, `container` / `containerInk` for a picked row or tile; the component's `sel` / `onSel` for a switch or slider. Keep a second cue, such as a check, knob position or the current page heading. |
 | Hovered | Use the component's wash on its existing plane. Hover must not look like selection or erase it. |
 | Pressed | Deepen the wash or cut briefly. Do not change the control's width, text position in the layout or accessible state just for a press. |
 | Keyboard focus | Draw a distinct `fg2` ring or cut stroke that stays visible on a selected or hovered control. Never use the hover wash as its only cue. |
@@ -285,7 +285,7 @@ The Hub reads roles only; its chrome holds no colour value
 | the spec strip's counts | `fg3`, a lit fact in the accent | `components/PageHeader.qml:128-135` |
 | the tree's hairline, guide, lit guide | `Tone.line`, `Tone.guide`, `Tone.guideLit` | `Tone.qml:23-25` |
 | a tree row under the pointer, pressed | `Tone.hover`, `Tone.press` | `Tone.qml:26-27` |
-| the open page in the tree | `Tone.select` = `container`, ink `containerInk` | `Tone.qml:31-32` |
+| the open page in the tree | `Tone.select` = the style's `navOn` (Lithic: `field`), ink `navOnInk` | `Tone.qml:31-32` |
 | a mark of place | `Tone.accent` = `sel` | `Tone.qml:28` |
 | a control that is on (toggle, slider) | `sel` with `onSel` | the Lithic components |
 | the chosen segment | `field` with `fg` | `Segmented.qml` |
@@ -335,7 +335,7 @@ rarity rims and stamps, and on the binder's header glyph and compare winners
 | `tonal` | `field` | `fg` | none | 18 |
 | `dangerLine` | none | `jasper` | `jasper` | 14 |
 | `danger` | `jasper` | `inkOn(jasper)` | none | 3: the action of a destructive confirm |
-| `on` | `sel` | `onSel` | none | 0 |
+| `on` | `container` | `containerInk` | none | 0 |
 
 Counts are every `kind:` literal in Hub QML, including dialog actions.
 

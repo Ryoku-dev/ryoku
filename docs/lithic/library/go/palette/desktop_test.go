@@ -411,7 +411,7 @@ func TestPlanesReadTheStyleFiles(t *testing.T) {
 		style design.Style
 		want  Planes
 	}{
-		{design.Lithic, Planes{r.Ground, r.Stone2, clear, r.Slab, clear}},
+		{design.Lithic, Planes{r.Ground, r.Stone2, WithAlpha(r.Fg, .13), r.Slab, WithAlpha(r.Fg, .08)}},
 		{design.Material, Planes{r.Stone3, r.Ground, clear, r.Stone3, clear}},
 		{design.Adwaita, Planes{r.Stone3, r.Ground, clear, r.Stone4, clear}},
 		{design.Fluent, Planes{r.Ground, r.Stone3, r.Vein, r.Stone4, WithAlpha(r.Vein, 0.7)}},

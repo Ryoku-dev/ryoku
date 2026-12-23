@@ -43,11 +43,12 @@ The rule is [styles.md](styles.md).
       chrome code. Values live in `tokens.json` only.
 - [ ] Planes come from `Lithic.planes()`. In Lithic the sidebar (or its
       equivalent) is `ground`, the page `stone2`, a card `slab` and a control
-      on it `field`, with no outline on the first three.
+      on it `field`; the page and its cards carry the style's fine line.
 - [ ] The sidebar and the page are never the same tone, and no view is one flat
       tone.
-- [ ] Whatever is chosen is `container` with `containerInk`: no white, black or
-      solid accent row, tab, chip or tile.
+- [ ] The open place, view, tab or chip stands on `field` with its icon in `sel`; a
+      picked row, file or tile is `container` with `containerInk`. No white, black or
+      solid accent under either.
 - [ ] Text reads `fg2` for working text, `fg3` for faint notes and `fg` for
       titles, values and the selected or hovered.
 - [ ] The accent (`sel`) marks place only: the current item's numeral, mark
