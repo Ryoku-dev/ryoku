@@ -10315,6 +10315,7 @@
   "Dragging one window out of its zone, or arrowing it past the edge, hands the whole workspace back — every window the assistant placed there returns to where it was. Closing a window does not: what it leaves behind is still the arrangement you made.": "Dragging one window out of its zone, or arrowing it past the edge, hands the whole workspace back — every window the assistant placed there returns to where it was. Closing a window does not: what it leaves behind is still the arrangement you made.",
   "Dragging with the resize shortcut always moves the bottom-right corner.": "Dragging with the resize shortcut always moves the bottom-right corner.",
   "Dragging with the resize shortcut moves whichever corner the pointer is nearest.": "Dragging with the resize shortcut moves whichever corner the pointer is nearest.",
+  "Dragon": "Dragon",
   "Draining on AC": "Draining on AC",
   "Draw": "Draw",
   "Draw a box around something and it becomes its own layer": "Draw a box around something and it becomes its own layer",
