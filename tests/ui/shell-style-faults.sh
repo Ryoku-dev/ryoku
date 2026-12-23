@@ -88,6 +88,16 @@ for tool in ryoku ryoku-hub ryoku-shell ryoku-kit ryogami ryostore ryostage ryok
     chmod +x "$work/bin/$tool"
 done
 
+# The monitors on this desk must not decide the result: the probe names three buses, and each
+# answers with a level whose handle stands on or beside the slider's own words.
+cat >"$work/bin/ddcutil" <<'SH'
+#!/usr/bin/env bash
+[[ $1 == getvcp ]] || exit 0
+levels=([1]=5 [2]=20 [3]=25)
+echo "VCP 10 C ${levels[${*: -1}]} 100"
+SH
+chmod +x "$work/bin/ddcutil"
+
 
 check() {
     local style=$1 run="$work/$1" weston
