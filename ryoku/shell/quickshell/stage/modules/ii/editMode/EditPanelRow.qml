@@ -287,6 +287,8 @@ MouseArea {
                 font.pixelSize: Appearance.font.pixelSize.large
                 font.weight: Font.Medium
                 color: root.colOn
+                wrapMode: Text.WordWrap
+                maximumLineCount: 2
                 elide: Text.ElideRight
             }
 

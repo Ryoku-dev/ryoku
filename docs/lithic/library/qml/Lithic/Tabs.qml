@@ -91,7 +91,10 @@ T.Control {
 
                     hoverEnabled: true
                     focusPolicy: Qt.StrongFocus
-                    implicitWidth: tabLabel.implicitWidth + root._room
+                    // and if the words alone outrun the strip, each takes its share of it
+                    implicitWidth: root.width > 0 && root._words + tabRepeater.count * root._room > root.width
+                        ? Math.floor(root.width * tabLabel.implicitWidth / root._words)
+                        : tabLabel.implicitWidth + root._room
                     implicitHeight: root._s.size.tabsHeight * root._scale
                     enabled: root.enabled
 
@@ -141,6 +144,8 @@ T.Control {
                         id: tabLabel
                         text: tab.tabText
                         typeRole: "label"
+                        fontSizeMode: Text.HorizontalFit
+                        minimumPixelSize: Math.round(9 * root._scale)
                         ink: tab.selected ? Lithic.paint("tabOnInk", root._s) : tab._hoverActive ? Lithic.fg2 : Lithic.paint("tabInk", root._s)
                         horizontalAlignment: Text.AlignHCenter
                         verticalAlignment: Text.AlignVCenter

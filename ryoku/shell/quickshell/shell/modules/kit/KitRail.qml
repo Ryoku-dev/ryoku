@@ -167,6 +167,13 @@ Item {
                     ink: tab.dim ? Lithic.fg3 : tab.marked ? Look.plateMark : Lithic.fg2
                     chosen: tab.marked
                 }
+                TextMetrics {
+                    id: longest
+                    font.family: Look.sans
+                    font.pixelSize: Math.round(13.5 * root.s)
+                    font.weight: Font.Medium
+                    text: tabName.text.split(" ").reduce((a, b) => b.length > a.length ? b : a, "")
+                }
                 Text {
                     id: tabName
                     x: Math.round(26 * root.s)
@@ -177,12 +184,14 @@ Item {
                     wrapMode: Text.WordWrap
                     maximumLineCount: 2
                     fontSizeMode: Text.Fit
-                    minimumPixelSize: Math.round(11 * root.s)
+                    minimumPixelSize: Math.round(10 * root.s)
                     lineHeight: 0.95
                     text: String(root.labels[tab.modelData] || "")
                     color: tab.dim ? Lithic.fg3 : tab.marked ? Lithic.fg : Lithic.fg2
                     font.family: Look.sans
-                    font.pixelSize: Math.round(13.5 * root.s)
+                    // Qt wraps between words but never shrinks one that is wider than the tab
+                    font.pixelSize: Math.min(Math.round(13.5 * root.s),
+                        Math.max(minimumPixelSize, Math.floor(13.5 * root.s * width / Math.max(1, longest.advanceWidth))))
                     font.weight: Font.Medium
                     elide: Text.ElideRight
                     renderType: Text.NativeRendering

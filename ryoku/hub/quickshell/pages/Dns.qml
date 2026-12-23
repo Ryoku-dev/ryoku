@@ -180,6 +180,8 @@ Item {
                             anchors.verticalCenter: parent.verticalCenter
                             enabled: NetworkLink.usable && !root.busy
                             model: root.providers.map(p => p.label)
+                            // five long names shrink to the row rather than leave it
+                            width: Math.min(implicitWidth, page.columnWidth - LithicTokens.space.s6)
                             accessibleName: I18n.tr("DNS provider")
                             onActivated: index => root.choose(root.providers[index].value)
                             Binding {

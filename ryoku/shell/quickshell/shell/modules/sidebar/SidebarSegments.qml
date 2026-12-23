@@ -130,6 +130,11 @@ Item {
                             id: word
                             anchors.verticalCenter: parent.verticalCenter
                             width: Math.min(implicitWidth, root.cell - 8 * root.s - (mark.visible ? mark.width + parent.spacing : 0))
+                            // two short words wrap; one long one steps down instead
+                            height: segment.height
+                            verticalAlignment: Text.AlignVCenter
+                            fontSizeMode: Text.Fit
+                            minimumPixelSize: Math.round(9 * root.s)
                             horizontalAlignment: Text.AlignHCenter
                             wrapMode: Text.WordWrap
                             maximumLineCount: 2

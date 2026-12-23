@@ -76,12 +76,17 @@ T.AbstractButton {
     readonly property bool _resetShown: hovered || _focusWithin
                                         || previewState === "hover" || previewState === "focus"
     readonly property real _resetSlot: changed ? root._s.size.iconPlaqueSmall + LithicTokens.space.s2 : 0
-    readonly property real _textWidth: Math.max(0, width - _side * 2 - (stacked ? 0
+    // a control that would leave the words a sliver (a long language's choices)
+    // goes under them instead, as a stacked row's does
+    readonly property bool _under: stacked || (width > 0 && controlHost.implicitWidth > 0
+        && width - _side * 2 - _resetSlot - controlHost.implicitWidth
+            - (_ruled ? LithicTokens.space.s4 : root._s.size.rowControlGap) < 180 * Lithic.scaleOf(root))
+    readonly property real _textWidth: Math.max(0, width - _side * 2 - (_under ? 0
         : _resetSlot + controlHost.width + (controlHost.width > 0 ? (_ruled ? LithicTokens.space.s4 : root._s.size.rowControlGap) : 0)))
     readonly property real _copyHeight: Math.max(copy.implicitHeight,
-        changed && stacked ? root._s.size.iconPlaqueSmall : 0)
+        changed && _under ? root._s.size.iconPlaqueSmall : 0)
     readonly property real _rowMin: _ruled ? root._s.size.factsRowHeight : root._s.size.rowHeight
-    readonly property real _boxHeight: stacked
+    readonly property real _boxHeight: _under
         ? Math.max(_rowMin, _copyHeight + LithicTokens.space.s3 + controlHost.height + _foot * 2)
         : Math.max(_rowMin, copy.implicitHeight + _foot * 2, controlHost.height + (_ruled ? 0 : LithicTokens.space.s2 * 2),
                    changed ? root._s.size.iconPlaqueSmall : 0)
@@ -253,7 +258,7 @@ T.AbstractButton {
         Column {
             id: copy
             x: root._side
-            y: root.stacked || root.topAligned ? root._foot : (parent.height - implicitHeight) / 2
+            y: root._under || root.topAligned ? root._foot : (parent.height - implicitHeight) / 2
             width: root._textWidth
             spacing: root._s.size.settingsDetailGap
 
@@ -263,9 +268,9 @@ T.AbstractButton {
                 readonly property bool _dot: root._s.look.changed === "dot"
                 readonly property bool _tagInline: _dot || titleLabel.implicitWidth + LithicTokens.space.s3
                                                    + changedMark.implicitWidth <= width
-                width: Math.max(0, parent.width - (root.stacked ? root._resetSlot : 0))
+                width: Math.max(0, parent.width - (root._under ? root._resetSlot : 0))
                 height: Math.max(titleLabel.height + (root.changed && !_tagInline ? changedMark.height : 0),
-                                 root.stacked && root.changed ? root._s.size.iconPlaqueSmall : 0)
+                                 root._under && root.changed ? root._s.size.iconPlaqueSmall : 0)
 
                 Label {
                     id: titleLabel
@@ -313,9 +318,9 @@ T.AbstractButton {
         IconPlaque {
             id: resetPlaque
             visible: root.changed
-            anchors.right: root.stacked ? parent.right : controlHost.left
-            anchors.rightMargin: root.stacked ? root._side : controlHost.width > 0 ? LithicTokens.space.s2 : 0
-            y: root.stacked || root.topAligned ? root._foot : (parent.height - height) / 2
+            anchors.right: root._under ? parent.right : controlHost.left
+            anchors.rightMargin: root._under ? root._side : controlHost.width > 0 ? LithicTokens.space.s2 : 0
+            y: root._under || root.topAligned ? root._foot : (parent.height - height) / 2
             small: true
             kind: "quiet"
             glyph: "restart_alt"
@@ -331,12 +336,12 @@ T.AbstractButton {
 
         Row {
             id: controlHost
-            anchors.right: root.stacked ? undefined : parent.right
-            anchors.left: root.stacked ? parent.left : undefined
+            anchors.right: root._under ? undefined : parent.right
+            anchors.left: root._under ? parent.left : undefined
             anchors.rightMargin: root._side
             anchors.leftMargin: root._side
-            width: root.stacked ? parent.width - root._side * 2 : implicitWidth
-            y: root.stacked ? root._foot + root._copyHeight + LithicTokens.space.s3
+            width: root._under ? parent.width - root._side * 2 : implicitWidth
+            y: root._under ? root._foot + root._copyHeight + LithicTokens.space.s3
                 : root.topAligned ? root._foot : (parent.height - height) / 2
             spacing: LithicTokens.space.s2
             enabled: root._available

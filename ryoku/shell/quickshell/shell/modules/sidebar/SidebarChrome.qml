@@ -134,7 +134,8 @@ Item {
             }
             Text {
                 id: stamp
-                visible: root.identity
+                // the page's name comes first; the date is on the clock and the lock screen too
+                visible: root.identity && where.x + where.implicitWidth + implicitWidth + 8 * root.s <= parent.width
                 anchors.right: parent.right
                 anchors.verticalCenter: parent.verticalCenter
                 text: clock.date.toLocaleDateString(TimeFormat.locale, I18n.tr("ddd d MMM")) + " · " + TimeFormat.format(clock.date)

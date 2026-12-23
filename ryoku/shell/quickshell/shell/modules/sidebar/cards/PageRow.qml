@@ -113,6 +113,8 @@ Item {
             font.family: QsLook.sans
             font.pixelSize: Math.round(12 * root.s)
             font.features: ({ "tnum": 1 })
+            wrapMode: Text.WordWrap
+            maximumLineCount: 2
             elide: Text.ElideRight
             renderType: Text.NativeRendering
         }

@@ -31,6 +31,11 @@ T.Control {
             width: parent.parent ? parent.parent.width : 0
             height: parent.height
             typeRole: "label"
+            // a segment narrower than its word steps the word down before cutting it
+            fontSizeMode: Text.HorizontalFit
+            minimumPixelSize: 9
+            leftPadding: 4
+            rightPadding: 4
             horizontalAlignment: Text.AlignHCenter
             verticalAlignment: Text.AlignVCenter
         }
