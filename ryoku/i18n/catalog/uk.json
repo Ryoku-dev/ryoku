@@ -6659,7 +6659,7 @@
   "could not save the window width cycle: %v": "не вдалося зберегти цикл ширини вікна: %v",
   "could not seed decor art %s: %v": "не вдалося засіяти decor art %s: %v",
   "could not set gtk-theme to %s: %v": "не вдалося встановити gtk-theme на %s: %v",
-  "could not set the wireless regulatory domain to %s: %v": "не вдалося встановити域 регуляції бездротової мережі на %s: %v",
+  "could not set the wireless regulatory domain to %s: %v": "could not set the wireless regulatory domain to %s: %v",
   "could not start the ASUS Aura provider: %v": "не вдалося запустити постачальник ASUS Aura: %v",
   "could not start the rashin daemon (service exit %d)": "could not start the rashin daemon (service exit %d)",
   "could not start the ryogami wallpaper daemon (service exit %d)": "could not start the ryogami wallpaper daemon (service exit %d)",

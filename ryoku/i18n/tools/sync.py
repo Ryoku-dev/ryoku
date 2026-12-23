@@ -559,6 +559,11 @@ MODIFIER = re.compile(r"(?<![A-Za-z])(?:Super|Ctrl|Alt|Shift)(?![A-Za-z])")
 DATE_FORMAT = re.compile(r"(?=.*(?:ddd|MMM|yyyy))[dMyHhms:,./ \-]+")
 
 
+# Chinese characters inside Russian or Hindi words: a machine lost its language
+HAN = re.compile(r"[\u4e00-\u9fff]")
+CYRILLIC_OR_DEVANAGARI = re.compile(r"[\u0400-\u04ff\u0900-\u097f]")
+
+
 def broken(src, tr, human=False):
     """Why this translation may not ship, or "" when it may. The one rule every
     path obeys: a fresh machine translation, a kept one and a human override.
@@ -573,6 +578,8 @@ def broken(src, tr, human=False):
         return "a key name"
     if DATE_FORMAT.fullmatch(src) and re.search(r"[a-zA-Z]", re.sub(r"'[^']*'|[dMyHhmsAPapt]", "", tr)):
         return "a date format letter"
+    if HAN.search(tr) and not HAN.search(src) and CYRILLIC_OR_DEVANAGARI.search(tr):
+        return "one script (stray Chinese characters)"
     return ""
 
 
