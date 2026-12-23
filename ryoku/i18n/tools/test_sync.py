@@ -65,6 +65,28 @@ class CopyDetectionTest(unittest.TestCase):
 
 
 
+class BrokenTranslationTest(unittest.TestCase):
+    def test_what_must_survive_a_translation(self):
+        # shipped machine text once told people to run `تحديث ryoku`
+        for src, tr in (("%1 left", "queda"), ("Hi {name}", "Hola {nombre}"),
+                        ("Run `ryoku update`.", "Ejecuta `ryoku actualizar`."),
+                        ("<b>Stop</b>", "Parar"), ("Press Super + K", "Pulsa la tecla K")):
+            self.assertTrue(sync.broken(src, tr), (src, tr))
+        for src, tr in (("%1 left", "quedan %1"), ("Run `ryoku update`.", "`ryoku update` ejecutar"),
+                        ("Press Super + K", "Pulsa Super + K"), ("<command>", "<orden>")):
+            self.assertEqual(sync.broken(src, tr), "", (src, tr))
+        self.assertEqual(sync.broken("Shift+Del", "Mayús+Supr", human=True), "")
+
+    def test_shipped_catalogues_are_not_broken(self):
+        self.assertEqual(sync.check_broken(), [])
+
+    def test_pseudo_keeps_what_a_translation_must(self):
+        for src in ("Hold to %1", "Run `ryoku update` with {name}", "Super + K"):
+            out = sync.pseudo(src)
+            self.assertEqual(sync.broken(src, out), "", out)
+            self.assertGreater(len(out), len(src))
+
+
 class CatalogueExtractionTest(unittest.TestCase):
     def test_command_catalogue_extracts_only_displayed_copy(self):
         with tempfile.TemporaryDirectory() as catalog:

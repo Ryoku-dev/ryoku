@@ -120,6 +120,14 @@ if [[ -f $langs ]]; then
 	else
 		say "delivery: every language in langs.json has a catalog"
 	fi
+	# a translation that lost a %1, a tag, a `command` or a key name breaks what
+	# the reader does with it, which is worse than English
+	if python3 ryoku/i18n/tools/sync.py check --broken >/dev/null; then
+		say "delivery: every translation keeps its placeholders, commands and keys"
+	else
+		echo "delivery: broken translations listed above (sync.py check --fix drops machine ones)" >&2
+		fail=1
+	fi
 	if grep -Fq 'usr/share/ryoku/i18n' "${sources[@]}"; then
 		say "delivery: the translation catalog is installed to /usr/share/ryoku/i18n"
 	else

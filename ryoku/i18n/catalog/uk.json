@@ -8063,7 +8063,7 @@
   "run `ryoku doctor` to regenerate them": "запустіть `ryoku doctor`, щоб їх регенерувати",
   "run `ryoku doctor` to remove it": "запустіть `ryoku doctor`, щоб його видалити",
   "run `ryoku doctor` to repair the boot volume": "run `ryoku doctor` to repair the boot volume",
-  "run `ryoku doctor` to trim the initramfs, then remove a kernel you do not boot (`pacman -Rns <kernel>`) or lower MAX_SNAPSHOT_ENTRIES in /etc/default/limine": "запустіть `ryoku doctor` для обрізки initramfs, потім видаліть ядро, яке ви не завантажуєте (`pacman -Rns <ядро>`) або зменшіть MAX_SNAPSHOT_ENTRIES у /etc/default/limine",
+  "run `ryoku doctor` to trim the initramfs, then remove a kernel you do not boot (`pacman -Rns <kernel>`) or lower MAX_SNAPSHOT_ENTRIES in /etc/default/limine": "run `ryoku doctor` to trim the initramfs, then remove a kernel you do not boot (`pacman -Rns <kernel>`) or lower MAX_SNAPSHOT_ENTRIES in /etc/default/limine",
   "run `ryoku doctor`, then remove a kernel you do not boot (`sudo ryoku-host pkg remove <kernel>`) or lower MAX_SNAPSHOT_ENTRIES in /etc/default/limine": "run `ryoku doctor`, then remove a kernel you do not boot (`sudo ryoku-host pkg remove <kernel>`) or lower MAX_SNAPSHOT_ENTRIES in /etc/default/limine",
   "run `ryoku update` once to record the baseline": "запустіть `ryoku update` один раз, щоб записати базовий рівень",
   "run `ryoku update` to deliver what is missing": "запустіть `ryoku update`, щоб доставити відсутнє",

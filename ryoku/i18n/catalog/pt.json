@@ -8702,7 +8702,7 @@
   "Ryoku XBPS repository absent; the channel check owns its repair": "Repositório Ryoku XBPS ausente; a verificação do canal é responsável pelo seu reparo",
   "Ryoku XBPS repository configured": "Repositório Ryoku XBPS configurado",
   "Ryoku XBPS signing key trusted": "Chave de assinatura Ryoku XBPS confiável",
-  "Ryoku boots the @ subvolume directly, so a live `snapper rollback` cannot": "Ryoku inicia @ diretamente, rollback ao vivo impossível",
+  "Ryoku boots the @ subvolume directly, so a live `snapper rollback` cannot": "Ryoku boots the @ subvolume directly, so a live `snapper rollback` cannot",
   "Ryoku channel move": "Movimento do canal Ryoku",
   "Ryoku console boot entries no package keeps up to date": "Entradas de boot do console Ryoku, nenhum pacote se mantém atualizado",
   "Ryoku controls this device": "Ryoku controla este dispositivo",

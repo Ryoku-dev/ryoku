@@ -22,8 +22,11 @@ A developer only ever writes English, wrapped at the point it is displayed:
            --strict         exit non-zero if any missing string got no
                             translation (so CI surfaces the gap instead of
                             silently shipping English).
-  check    report translations that are much longer than their English source
-           (the cause of overflowing/overlapping UI). --strict to fail on them.
+  check    fail on a translation that lost a placeholder, markup, a `command` or a
+           key name (--broken checks only that, --fix puts them back to English),
+           and report those much longer than their English source, the cause of
+           overflowing UI (--strict to fail on them).
+  pseudo   print a stand-in catalog of long accented words for layout tests
   overrides
            write every human override into its catalog now, offline: nothing
            is translated, so a fix ships without waiting for the next sync.
@@ -535,6 +538,49 @@ def _ph(s):
     return sorted(PLACEHOLDER.findall(s))
 
 
+# What a translation must carry over as written: text a program fills in or reads
+# ({name}, markup, a `command`) and, in a shortcut, the names engraved on the keys.
+KEPT = (("a {name} placeholder", re.compile(r"\{[A-Za-z0-9_.]*\}")),
+        ("markup", re.compile(r"</?(?:a|b|i|u|s|br|em|strong|font|span|img|p|tt|sub|sup)\b[^<>]*>")),
+        ("a `command`", re.compile(r"`[^`]*`")))
+COMBO = re.compile(r"\b(?:Super|Ctrl|Alt|Shift)(?:\s?\+\s?\w+)+")
+MODIFIER = re.compile(r"(?<![A-Za-z])(?:Super|Ctrl|Alt|Shift)(?![A-Za-z])")
+
+
+def broken(src, tr, human=False):
+    """Why this translation may not ship, or "" when it may. The one rule every
+    path obeys: a fresh machine translation, a kept one and a human override.
+    A person may name the keys as their keyboard engraves them (Mayús, Supr)."""
+    if _ph(src) != _ph(tr):
+        return "a % placeholder"
+    for what, pattern in KEPT:
+        if sorted(pattern.findall(src)) != sorted(pattern.findall(tr)):
+            return what
+    keys = set() if human else {k for combo in COMBO.findall(src) for k in MODIFIER.findall(combo)}
+    if keys - set(MODIFIER.findall(tr)):
+        return "a key name"
+    return ""
+
+
+# accents keep a pseudo string readable and show which fonts lack a mark
+ACCENTED = str.maketrans("aceinorsuyzACEINORSUYZ", "áçéíñóŕśúýźÁÇÉÍÑÓŔŚÚÝŹ")
+PROTECTED = re.compile("|".join([PLACEHOLDER.pattern] + [p.pattern for _, p in KEPT]
+                                + [r"\b(?:Super|Ctrl|Alt|Shift)\b"]))
+
+
+def pseudo(s):
+    """A stand-in translation for layout tests: accented, about 35% longer and
+    bracketed, so a cut, an overlap or a string nobody translates shows at once."""
+    parts, last = [], 0
+    for m in PROTECTED.finditer(s):
+        parts += [s[last:m.start()].translate(ACCENTED), m.group(0)]
+        last = m.end()
+    parts.append(s[last:].translate(ACCENTED))
+    pad = max(1, round(len(s) * 0.35))
+    filler = ("lorem " * (pad // 6 + 1))[:pad].strip()
+    return f"\u27e6{''.join(parts)} {filler}\u27e7"
+
+
 def shield(s):
     """Swap placeholders for stable ASCII tokens before machine translation."""
     toks = []
@@ -911,12 +957,11 @@ def llm_translate(cfg, lang, keys, batch=40):
             return
         try:
             got = _extract_json(llm_call(cfg, build_prompt(name, chunk)))
-            # a translation that lost, gained or translated a placeholder would
-            # print a literal "%s" (or drop an argument) at runtime, so it is
-            # dropped here and the English source is shipped instead.
+            # a translation that lost a placeholder or renamed a command would
+            # break at runtime, so it is dropped and the English ships instead.
             good = {k: _sanitize(v) for k, v in got.items()
                     if k in chunk and isinstance(v, str) and v
-                    and _ph(v) == _ph(k)}
+                    and not broken(k, v)}
             with lock:
                 out.update(good)
         except LLMUnavailable:
@@ -999,8 +1044,11 @@ def cmd_sync(argv):
 
             # a string needs translating unless a human override covers it, or (when
             # not forcing) it is already translated (present and not equal to English).
+            def kept(k):
+                return k in existing and existing[k] != k and not broken(k, existing[k])
+
             def done(k):
-                return k in overrides or (not force and k in existing and existing[k] != k)
+                return k in overrides or (not force and kept(k))
             missing = [k for k in en if not done(k)]
 
             translated = {}
@@ -1009,16 +1057,13 @@ def cmd_sync(argv):
                     translated = llm_translate(cfg, lang, missing)
                 else:
                     got = google_translate_all(missing, tl)
-                    # a translation that lost, gained or translated a placeholder
-                    # would print a literal "%s" at runtime, so it is dropped and
-                    # the English source ships for that string instead.
-                    translated = {k: v for k, v in got.items() if _ph(v) == _ph(k)}
+                    translated = {k: v for k, v in got.items() if not broken(k, v)}
 
             out, failed = {}, []
             for k in en:
                 if k in overrides:
                     out[k] = overrides[k]
-                elif not force and k in existing and existing[k] != k:
+                elif not force and kept(k):
                     out[k] = existing[k]                  # keep prior translation
                 elif k in translated:
                     out[k] = translated[k]
@@ -1049,10 +1094,39 @@ def cmd_sync(argv):
     return 0
 
 
+def check_broken(fix=False):
+    """Every shipped and hand-written translation against `broken`. `fix` puts a
+    generated string back to English; an override is a person's and only reported."""
+    bad = []
+    for lang in TARGETS:
+        overrides = load_json(os.path.join(OVERRIDES, f"{lang}.json"))
+        for path, fixable in ((os.path.join(OVERRIDES, f"{lang}.json"), False),
+                              (os.path.join(TRANS, f"{lang}.json"), fix)):
+            catalog = load_json(path)
+            wrong = {k: why for k, v in catalog.items() if (why := broken(k, v, k in overrides))}
+            if fixable:
+                if wrong:
+                    write_json(path, {**catalog, **{k: k for k in wrong}})
+                continue
+            bad += [(os.path.relpath(path, TRANS), why, k, catalog[k]) for k, why in wrong.items()]
+    return bad
+
+
 def cmd_check(argv):
-    """Flag translations far longer than their English source: the cause of
-    overflowing/overlapping UI. Advisory by default; --strict fails."""
+    """Fail on a translation that lost a placeholder, markup, command or key name.
+    Also flag those far longer than their English source, the cause of
+    overflowing UI: advice by default, a failure with --strict. --fix puts broken
+    generated strings back to English."""
     strict = "--strict" in argv
+    if "--fix" in argv:
+        check_broken(fix=True)
+    broke = check_broken()
+    for path, why, src, tr in broke:
+        print(f"  {path}: lost {why}: {src!r} -> {tr!r}", file=sys.stderr)
+    if broke:
+        print(f"check: {len(broke)} broken translation(s)", file=sys.stderr)
+    if "--broken" in argv:
+        return 1 if broke else 0
     factor, min_src = 1.5, 12
     for a in argv:
         if a.startswith("--factor="):
@@ -1075,7 +1149,7 @@ def cmd_check(argv):
         print(f"  {lang} {ratio:.2f}x  {src!r} -> {tr!r}")
     print(f"check: {len(offenders)} translation(s) exceed {factor:.2f}x the "
           f"English length (source >= {min_src} chars)")
-    return 1 if strict and offenders else 0
+    return 1 if broke or (strict and offenders) else 0
 
 
 def cmd_overrides(argv):
@@ -1249,7 +1323,7 @@ def main():
     except ValueError as exc:
         print(f"sync.py: {exc}", file=sys.stderr)
         return 2
-    cmds = ("extract", "sync", "check", "overrides", "llm", "ensure", "cost", "langs")
+    cmds = ("extract", "sync", "check", "overrides", "llm", "ensure", "cost", "langs", "pseudo")
     if not args or args[0] not in cmds:
         print(__doc__)
         return 2
@@ -1263,6 +1337,9 @@ def main():
         except ValueError as exc:
             print(f"extract: {exc}", file=sys.stderr)
             return 2
+        return 0
+    if args[0] == "pseudo":
+        json.dump({k: pseudo(k) for k in extract_keys(store_root)}, sys.stdout, ensure_ascii=False)
         return 0
     if args[0] == "check":
         return cmd_check(args[1:])
