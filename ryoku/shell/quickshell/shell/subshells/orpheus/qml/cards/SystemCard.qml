@@ -219,8 +219,8 @@ K.Sheet {
                         K.Label {
                             id: temperature
                             anchors.right: parent.right
-                            text: device.modelData.temperatureAvailable
-                                ? Math.round(device.modelData.temp) + " °C" : "- °C"
+                            visible: device.modelData.temperatureAvailable
+                            text: Math.round(device.modelData.temp) + " °C"
                             role: "caption"
                             tone: "dim"
                             numeric: true

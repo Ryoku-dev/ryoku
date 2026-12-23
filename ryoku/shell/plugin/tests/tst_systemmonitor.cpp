@@ -1,9 +1,11 @@
 #include "systemmonitor.hpp"
 
 #include <QDir>
+#include <QElapsedTimer>
 #include <QFile>
 #include <QTemporaryDir>
 #include <QTest>
+#include <QTimer>
 #include <QVariantMap>
 
 namespace {
@@ -59,6 +61,34 @@ private slots:
 
         monitor.setAllGpus(false);
         QTRY_COMPARE_WITH_TIMEOUT(monitor.gpus().size(), 1, 5000);
+        monitor.setActive(false);
+        qunsetenv("RYOKU_SYSFS_DRM");
+    }
+
+    // i915 only counts the time the GPU slept: usage is the rest (#1249).
+    void readsI915UsageFromItsSleep() {
+        QTemporaryDir drm;
+        QVERIFY(drm.isValid());
+        const QString counter = drm.path() + "/card0/gt/gt0/rc6_residency_ms";
+        writeFile(drm.path() + "/card0/device/uevent", "DRIVER=i915\nPCI_SLOT_NAME=0000:00:02.0\n");
+        writeFile(counter, "5000\n");
+        qputenv("RYOKU_SYSFS_DRM", drm.path().toUtf8());
+
+        SystemMonitor monitor;
+        monitor.setSamplePeriodMs(100);
+        monitor.setActive(true);
+        const auto gpu = [&] { return monitor.gpus().isEmpty() ? QVariantMap() : monitor.gpus().front().toMap(); };
+        // The counter stands still, so the GPU is busy all the time.
+        QTRY_VERIFY_WITH_TIMEOUT(gpu().value("available").toBool() && gpu().value("percent").toDouble() > 99.0, 5000);
+
+        // It counts as fast as the clock, so the GPU sleeps.
+        QElapsedTimer clock;
+        clock.start();
+        QTimer tick;
+        connect(&tick, &QTimer::timeout, this,
+                [&] { writeFile(counter, QByteArray::number(5000 + clock.elapsed()) + '\n'); });
+        tick.start(5);
+        QTRY_VERIFY_WITH_TIMEOUT(gpu().value("available").toBool() && gpu().value("percent").toDouble() < 40.0, 5000);
         monitor.setActive(false);
         qunsetenv("RYOKU_SYSFS_DRM");
     }

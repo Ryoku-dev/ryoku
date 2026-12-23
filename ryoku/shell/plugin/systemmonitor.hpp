@@ -243,6 +243,8 @@ private:
     std::atomic_bool m_allGpus{false};
 
     bool m_active = false;
+    void wakeWorker();
+
     std::atomic<quint64> m_generation{0};
     std::atomic_bool m_workerActive{false};
     std::mutex m_workerMutex;

@@ -549,6 +549,7 @@ struct GpuCandidate {
     QString devicePath;
     QString pciAddress;
     QString utilizationPath;
+    QString idleResidencyPath;
     QString runtimeStatusPath;
     quint64 vram = 0;
     int kind = 0;
@@ -631,6 +632,16 @@ QVector<GpuCandidate> discoverSysfsGpus() {
             if (QFileInfo::exists(path)) {
                 candidate.utilizationPath = path;
                 break;
+            }
+        }
+        // i915 has no busy file, only the milliseconds the GPU has slept (RC6).
+        if (candidate.utilizationPath.isEmpty() && candidate.driver == QStringLiteral("i915")) {
+            for (const char* name : {"/gt/gt0/rc6_residency_ms", "/power/rc6_residency_ms"}) {
+                const QString path = entry.absoluteFilePath() + QLatin1String(name);
+                if (QFileInfo::exists(path)) {
+                    candidate.idleResidencyPath = path;
+                    break;
+                }
             }
         }
         candidate.name = readTextFile(devicePath + QStringLiteral("/product_name"));
@@ -908,6 +919,19 @@ public:
                 reading.available = true;
             }
         }
+        // Busy is the time between two samples the GPU did not sleep. A counter
+        // still at zero belongs to a GPU that never sleeps and says nothing.
+        quint64 idleMs = 0;
+        if (!m_candidate.idleResidencyPath.isEmpty() && readUnsignedFile(m_candidate.idleResidencyPath, idleMs)
+            && idleMs > 0) {
+            if (m_idleStampMs > 0 && nowMs > m_idleStampMs && idleMs >= m_idleMs) {
+                const double slept = static_cast<double>(idleMs - m_idleMs) / static_cast<double>(nowMs - m_idleStampMs);
+                reading.percent = std::clamp(100.0 * (1.0 - slept), 0.0, 100.0);
+                reading.available = true;
+            }
+            m_idleMs = idleMs;
+            m_idleStampMs = nowMs;
+        }
         reading.temperatureAvailable = readTemperature(m_temperature, reading.temperature);
         quint64 used = 0;
         quint64 total = 0;
@@ -934,6 +958,8 @@ private:
     QString m_memoryTotalPath;
     QString m_powerPath;
     TemperatureSensor m_temperature;
+    quint64 m_idleMs = 0;
+    qint64 m_idleStampMs = 0;
     NvidiaProbe m_probe;
 };
 
@@ -1279,6 +1305,14 @@ SystemMonitor::~SystemMonitor() {
     stopWorker();
 }
 
+// The worker checks its state under this mutex and then sleeps. Without taking it
+// here, a change between the two is missed and the monitor reads nothing at all
+// until the next one.
+void SystemMonitor::wakeWorker() {
+    { std::lock_guard lock(m_workerMutex); }
+    m_workerWake.notify_all();
+}
+
 void SystemMonitor::setActive(bool active) {
     if (m_active == active)
         return;
@@ -1289,7 +1323,7 @@ void SystemMonitor::setActive(bool active) {
     clearValues();
     emit samplesChanged();
     emit activeChanged();
-    m_workerWake.notify_all();
+    wakeWorker();
 }
 
 void SystemMonitor::setSamplePeriodMs(int periodMs) {
@@ -1302,7 +1336,7 @@ void SystemMonitor::setSamplePeriodMs(int periodMs) {
     clearValues();
     emit samplesChanged();
     emit samplePeriodMsChanged();
-    m_workerWake.notify_all();
+    wakeWorker();
 }
 
 void SystemMonitor::setHistoryLimit(int limit) {
@@ -1337,7 +1371,7 @@ void SystemMonitor::setIncludeVirtualNetwork(bool include) {
     clearValues();
     emit samplesChanged();
     emit includeVirtualNetworkChanged();
-    m_workerWake.notify_all();
+    wakeWorker();
 }
 
 // Read by the worker on its next sample, so no restart and no cleared history.
@@ -1355,7 +1389,7 @@ void SystemMonitor::setGpu(bool enabled) {
     clearValues();
     emit samplesChanged();
     emit gpuChanged();
-    m_workerWake.notify_all();
+    wakeWorker();
 }
 
 
@@ -1605,7 +1639,7 @@ void SystemMonitor::stopWorker() {
     if (!m_worker.joinable())
         return;
     m_worker.request_stop();
-    m_workerWake.notify_all();
+    wakeWorker();
     m_worker.join();
     m_worker = std::jthread{};
 }
