@@ -4,10 +4,13 @@ import QtQuick.Templates as T
 T.AbstractButton {
     id: root
     readonly property var _s: Lithic.styleOf(root)
+    // Lithic keeps the accent for the one main action
+    readonly property color _plane: root._s.look.layer ? Lithic.sel : Lithic.field
+    readonly property color _ink: root._s.look.layer ? Lithic.onSel : Lithic.fg
 
     property real markSize: root._s.size.brandMark
     property string previewState: ""
-    // the host's own mark in onSel, with at most one jasper accent; null draws Ryoport's octagon
+    // the host's own mark in onSel (fg in Lithic), with at most one jasper accent; null draws Ryoport's octagon
     property Component mark: null
     readonly property bool forcedHover: previewState === "hover"
     readonly property bool forcedPress: previewState === "pressed"
@@ -27,7 +30,7 @@ T.AbstractButton {
     background: CutRect {
         id: brandSurface
         fill: root.hovered || root.forcedHover
-              ? Lithic.hoverFill(Lithic.sel, 1) : Lithic.sel
+              ? Lithic.hoverFill(root._plane, 1) : root._plane
         cut: Math.min(width, height) * root._s.size.brandCutRatio
         ChiselColorBehavior on fill {
             duration: root.hovered || root.forcedHover
@@ -69,8 +72,11 @@ T.AbstractButton {
             onHeightChanged: requestPaint()
             Connections {
                 target: Lithic
-                function onOnSelChanged() { octagon.requestPaint() }
                 function onJasperChanged() { octagon.requestPaint() }
+            }
+            Connections {
+                target: root
+                function on_InkChanged() { octagon.requestPaint() }
             }
 
             onPaint: {
@@ -82,7 +88,7 @@ T.AbstractButton {
                 const apothem = side * root._s.size.brandOctagonApothemRatio
                 const diagonal = apothem * (Math.SQRT2 - 1)
 
-                context.strokeStyle = Lithic.onSel
+                context.strokeStyle = root._ink
                 context.lineWidth = root._s.size.brandOutline
                 context.lineJoin = "miter"
                 context.beginPath()
@@ -98,7 +104,7 @@ T.AbstractButton {
                 context.stroke()
 
                 const pointRadius = side * root._s.size.brandPointRatio
-                context.fillStyle = Lithic.onSel
+                context.fillStyle = root._ink
                 context.fillRect(centerX - pointRadius, centerY - pointRadius,
                                  pointRadius * 2, pointRadius * 2)
 

@@ -15,11 +15,12 @@ import (
 	"github.com/ryoku-dev/ryoku/docs/lithic/library/go/theme"
 )
 
-// BrandMarkFunc draws a host's own mark at size, in onSel with at most one
+// BrandMarkFunc draws a host's own mark at size, in onSel (fg in Lithic) with at most one
 // jasper accent. The constraints are the square left inside the mark's cut.
 type BrandMarkFunc func(gtx layout.Context, size unit.Dp) layout.Dimensions
 
-// BrandMark returns the Home mark in selection roles with a jasper pointer.
+// BrandMark returns the Home mark with a jasper pointer: on the neutral tone in Lithic, in
+// selection roles elsewhere.
 func BrandMark(th *theme.Theme, size unit.Dp) layout.Widget {
 	return BrandMarkWith(th, size, nil)
 }
@@ -27,6 +28,12 @@ func BrandMark(th *theme.Theme, size unit.Dp) layout.Widget {
 // BrandMarkWith returns the Home mark with mark drawn inside its selection
 // square in place of the octagon and pointer; a nil mark draws BrandMark.
 func BrandMarkWith(th *theme.Theme, size unit.Dp, mark BrandMarkFunc) layout.Widget {
+	if !th.Spec().Look.Layer {
+		// Lithic keeps the accent for the one main action
+		quiet := *th
+		quiet.R.Sel, quiet.R.OnSel = th.R.Field, th.R.Fg
+		th = &quiet
+	}
 	return func(gtx layout.Context) layout.Dimensions {
 		requested := gtx.Dp(size)
 		dimensions := gtx.Constraints.Constrain(image.Pt(requested, requested))
