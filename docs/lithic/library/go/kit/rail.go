@@ -28,6 +28,7 @@ type RailDestination struct {
 type railItemState struct {
 	Click
 	hover, focus, notch anim.Tween
+	feel                ride
 }
 
 // Rail owns Home, the destinations, and the sole gold New plaque.
@@ -373,7 +374,8 @@ func (r *Rail) layoutDestination(gtx layout.Context, th *theme.Theme, state *rai
 			iconWidget := layout.Rigid(func(gtx layout.Context) layout.Dimensions {
 				gtx.Constraints = layout.Exact(image.Pt(iconSize, iconSize))
 				if destination.Icon != nil {
-					IconIn(th, destination.Icon).Layout(gtx, ink)
+					factor := iconFactor(gtx, th, &state.feel, hovered, state.Pressed() || r.Preview == StatePressed)
+					sized(gtx, gtx.Constraints.Max, factor, func() { IconIn(th, destination.Icon).Layout(gtx, ink) })
 				}
 				if spec.Look.Layer {
 					badgeMark(gtx, th, image.Rectangle{Max: gtx.Constraints.Max}, iconSize, th.R.Amber, notch)

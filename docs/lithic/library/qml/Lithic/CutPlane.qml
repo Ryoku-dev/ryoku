@@ -10,6 +10,8 @@ ShaderEffect {
     property color ink: "transparent"
     property real line: 0
     property vector4d cuts: Qt.vector4d(0, 0, 0, 0)
+    // x, y and reach of the pointer's light on the line; no reach paints all of it
+    property vector4d light: Qt.vector4d(0, 0, 0, 0)
     readonly property size box: Qt.size(width - 2, height - 2)
 
     anchors.margins: -1
@@ -19,7 +21,7 @@ ShaderEffect {
     Loader {
         anchors.fill: parent
         anchors.margins: 1
-        active: root.visible && GraphicsInfo.api === GraphicsInfo.Software
+        active: root.visible && root.light.z === 0 && GraphicsInfo.api === GraphicsInfo.Software
         sourceComponent: Component {
             SpatialShape {
                 readonly property var edge: ({ left: 0, top: 0, right: width, bottom: height })

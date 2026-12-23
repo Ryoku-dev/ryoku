@@ -245,10 +245,10 @@ func (p *Placard) layoutEntry(gtx layout.Context, th *theme.Theme, entry *placar
 	}
 	if moving {
 		face := spatial.Swell(float64(width), float64(height), float64(corner), step.Hidden, step.Bow*tokens.SizePlacardSwellRatio)
-		fillSpatial(gtx.Ops, face, f32.Point{}, th.R.Sel)
+		fillSpatial(gtx.Ops, face, f32.Point{}, th.R.Paint(th.Spec().Paint.Snackbar))
 	} else {
-		fillPart(gtx, th, bounds, even(corner), th.R.Sel)
-		strokePart(gtx, th, bounds, even(corner), max(1, dp(gtx, th.Spec().Size.Hairline)), th.R.Vein)
+		fillPart(gtx, th, bounds, even(corner), th.R.Paint(th.Spec().Paint.Snackbar))
+		strokePart(gtx, th, bounds, even(corner), max(1, dp(gtx, th.Spec().Size.Hairline)), th.R.Paint(th.Spec().Paint.SnackbarStroke))
 	}
 	if shownFrom < height {
 		aperture := clip.Rect(image.Rect(0, shownFrom, width, height)).Push(gtx.Ops)
@@ -329,10 +329,7 @@ func (p *Placard) layoutWords(gtx layout.Context, th *theme.Theme, entry *placar
 								focusRing(gtx, th, actionBounds, corner, focusValue(gtx, th, &entry.focus, gtx.Focused(&entry.button.Clickable)))
 							}
 							if hover > 0 && !spec.Look.Layer {
-								Fill(gtx, th, actionBounds, gtx.Dp(th.Cut.Small), palette.SRGBAlpha(th.R.OnSel, th.R.Sel, th.Spec().Alpha.HoverInk*hover))
-							}
-							if !spec.Look.Layer {
-								Stroke(gtx, th, actionBounds, gtx.Dp(th.Cut.Small), hairline(gtx, th), th.R.OnSel)
+								Fill(gtx, th, actionBounds, gtx.Dp(th.Cut.Small), palette.SRGBAlpha(actionInk, th.R.Paint(th.Spec().Paint.Snackbar), th.Spec().Alpha.HoverInk*hover))
 							}
 							labelOffset := op.Offset(image.Pt((size.X-labelDimensions.Size.X)/2, (size.Y-labelDimensions.Size.Y)/2)).Push(gtx.Ops)
 							labelCall.Add(gtx.Ops)
@@ -351,7 +348,7 @@ func (p *Placard) layoutWords(gtx layout.Context, th *theme.Theme, entry *placar
 	remaining = max(0, min(1, remaining))
 	bladeWidth := int(float64(width) * remaining)
 	if bladeWidth > 0 {
-		Blade(gtx.Ops, image.Rect(0, height-max(1, dp(gtx, spec.Size.PlacardBlade)), bladeWidth, height), th.R.OnSel)
+		Blade(gtx.Ops, image.Rect(0, height-max(1, dp(gtx, spec.Size.PlacardBlade)), bladeWidth, height), th.R.Sel)
 	}
 }
 

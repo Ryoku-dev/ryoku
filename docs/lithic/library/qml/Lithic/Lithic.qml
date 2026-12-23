@@ -120,14 +120,14 @@ QtObject {
     }
 
     // a cut an app names, fitted to the shape it is on. It counts in the cut's own size, so a scaled
-    // surface keeps its proportions: 8 is 4 on a control of 32, 8 on 64 and 12 on a panel of 320
+    // surface keeps its proportions: 8 is 4 on a control, 8 on a tile of 64 and 14 on a pane of 450
     function cutSize(cut, width, height) {
         if (cut <= 0)
             return 0;
         var least = Math.max(0, Math.min(width, height));
         var room = least / (cut * 8);
-        var fitted = room < 1 ? Math.max(Math.min(cut, 4), cut * Math.max(0.5, room))
-            : Math.max(cut, Math.min(12, cut * Math.min(1.5, 1 + (room - 1) / 8)));
+        var fitted = room < 1 ? Math.max(Math.min(cut, 4), cut * room * room)
+            : Math.max(cut, Math.min(14, cut * Math.min(1.75, 1 + (room - 1) / 8)));
         return Math.min(fitted, least / 2);
     }
 
@@ -694,8 +694,10 @@ QtObject {
         var neutral = { c: fallback.stoneChroma, h: fallback.neutralHue };
         var groundChroma = fallback.groundChroma;
         var ink = { c: fallback.inkChroma, h: fallback.neutralHue };
-        if (_isColor(roles[LithicTokens.palette.dye.neutral])) {
-            var surfaceDye = _dyeOf(roles[LithicTokens.palette.dye.neutral]);
+        var stock = LithicTokens.palette.dye;
+        var paper = _isColor(roles[stock.neutral]) ? roles[stock.neutral] : roles[stock.ground];
+        if (_isColor(paper)) {
+            var surfaceDye = _dyeOf(paper);
             var factor = tint === "low" ? dye.tint.low : tint === "medium" ? dye.tint.medium : 1;
             neutral = { c: Math.min(dye.chroma.stone, surfaceDye.c) * factor, h: surfaceDye.h };
             groundChroma = Math.min(dye.chroma.ground, surfaceDye.c * dye.boost.ground) * factor;
@@ -725,11 +727,8 @@ QtObject {
         if (_isColor(roles[accents.gold]))
             gold = _accentDye(roles[accents.gold]);
         if (_isColor(roles[accents.sel])) {
-            var container = _isColor(roles[accents.selMix])
-                    ? _mixBytes(roles[accents.sel], roles[accents.selMix], LithicTokens.alpha.selMix)
-                    : Qt.color(roles[accents.sel]);
-            var containerDye = _dyeOf(container);
-            sel = { c: Math.min(dye.chroma.sel, containerDye.c), h: containerDye.h };
+            var chosen = _dyeOf(roles[accents.sel]);
+            sel = { c: Math.min(dye.chroma.sel, chosen.c), h: chosen.h };
         }
         if (_isColor(roles[accents.jasper]))
             jasper.h = _dyeOf(roles[accents.jasper]).h;
@@ -754,7 +753,7 @@ QtObject {
         for (var i = 0; i < pairs.length; ++i)
             fields[pairs[i][0]] = _toned(steps.mineralField, { c: LithicTokens.dye.mineral[pairs[i][1]], h: _dyeOf(result[pairs[i][1]]).h });
         result.mineralFields = fields;
-        result.container = alpha(result.sel, result.dark ? 0.16 : 0.14);
+        result.container = alpha(result.sel, result.dark ? LithicTokens.alpha.containerDark : LithicTokens.alpha.containerLight);
         result.onContainer = result.fg;
         result.inverse = result.fg;
         result.inverseInk = result.ground;

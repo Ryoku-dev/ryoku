@@ -38,6 +38,7 @@ type DesignTile struct {
 
 	action              Plaque
 	hover, press, focus anim.Tween
+	feel                ride
 }
 
 // ActionTriggered reports one activation of the tile's action plaque.
@@ -71,13 +72,11 @@ func (t *DesignTile) layout(gtx layout.Context, th *theme.Theme, forceFocus bool
 	if t.ActionText != "" {
 		t.action.Small = true
 		switch {
-		case spec.Look.Layer && (t.Current || t.Selected):
-			// the selection's fill is a button's own colour, so the action sits on the paper
+		case t.Current || t.Selected:
+			// a raised neutral, so the accent stays the choice's
 			t.action.Kind = PlaqueTonal
 		case t.ActionGold:
 			t.action.Kind = PlaqueGold
-		case t.Current || t.Selected:
-			t.action.Kind = PlaqueOn
 		default:
 			t.action.Kind = PlaqueLine
 		}
@@ -90,6 +89,12 @@ func (t *DesignTile) layout(gtx layout.Context, th *theme.Theme, forceFocus bool
 		actionCall = record.Stop()
 	}
 
+	lifted := float32(0)
+	if gtx.Enabled() && !t.Selected && !t.Pressed() && t.Preview != StatePressed && (t.Hovered() || t.Preview == StateHover) {
+		lifted = 1
+	}
+	// the click keeps its place, so a pointer at the tile's foot never loses it
+	rise := op.Affine(f32.AffineId().Offset(f32.Pt(0, -spec.Size.Lift*pxPerDp(gtx)*t.feel.to(gtx, th, lifted, spec.Spring.Mark, th.Motion.Select))))
 	dims := t.Click.Layout(exactContext(gtx, size), func(gtx layout.Context) layout.Dimensions {
 		semantic.Button.Add(gtx.Ops)
 		semantic.LabelOp(t.Title).Add(gtx.Ops)
@@ -112,23 +117,17 @@ func (t *DesignTile) layout(gtx layout.Context, th *theme.Theme, forceFocus bool
 		if spec.Look.Layer {
 			base = th.R.Paint(spec.Paint.Card)
 		}
-		on := th.R.Sel
-		if spec.Look.Layer {
-			on = th.R.Paint(spec.Paint.RowOn)
-		}
+		on := th.R.Paint(spec.Paint.RowOn)
 		if t.Selected {
 			base, ink, hover = on, th.R.Paint(spec.Paint.RowOnInk), 0
 		}
 		fill := palette.Mix(palette.Mix(base, th.R.Fg, spec.Alpha.HoverPlane*hover), th.R.Fg, spec.Alpha.PressRow*press)
+		defer rise.Push(gtx.Ops).Pop()
 		castShadow(gtx, th, bounds, shape, spec.Shadow.Card, 1)
 		fillPart(gtx, th, bounds, shape, shown(gtx, th, fill))
 		ripple(gtx, th, &t.Click, bounds, shape, ink, fill, t.Preview == StatePressed)
 		if !t.Selected {
-			line := th.R.Vein
-			if spec.Look.Layer {
-				line = th.R.Paint(spec.Paint.CardStroke)
-			}
-			strokePart(gtx, th, bounds, shape, hairline(gtx, th), shown(gtx, th, line))
+			strokePart(gtx, th, bounds, shape, hairline(gtx, th), shown(gtx, th, th.R.Paint(spec.Paint.CardStroke)))
 			if t.Current {
 				fillPart(gtx, th, image.Rect(0, textTop, width, height), corners{0, 0, shape[2], shape[3]}, shown(gtx, th, on))
 			}
@@ -147,9 +146,8 @@ func (t *DesignTile) layout(gtx layout.Context, th *theme.Theme, forceFocus bool
 			markInk = th.R.Amber
 		}
 		if onSel {
-			titleInk, statusInk, markInk = th.R.OnSel, th.R.OnSel2, th.R.OnSel
+			titleInk = th.R.Paint(spec.Paint.RowOnInk)
 			if spec.Look.Layer {
-				titleInk = th.R.Paint(spec.Paint.RowOnInk)
 				statusInk, markInk = titleInk, titleInk
 			}
 		}
@@ -194,6 +192,7 @@ func (t *DesignTile) layout(gtx layout.Context, th *theme.Theme, forceFocus bool
 	})
 
 	if t.ActionText != "" {
+		defer rise.Push(gtx.Ops).Pop()
 		offset := op.Offset(image.Pt(width-padX-actionDims.Size.X, height-padY-actionLine+(actionLine-actionDims.Size.Y)/2)).Push(gtx.Ops)
 		actionCall.Add(gtx.Ops)
 		offset.Pop()

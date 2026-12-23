@@ -83,6 +83,7 @@ Item {
     }
 
     CutPlane {
+        id: plane
         anchors.fill: parent
         visible: !root.rounded && (root.fill.a > 0 || (line > 0 && ink.a > 0))
         fill: root.fill
@@ -91,6 +92,14 @@ Item {
         cuts: root.rounded ? Qt.vector4d(0, 0, 0, 0)
             : Qt.vector4d(root._bounded(root.cutTopLeft), root._bounded(root.cutTopRight),
                           root._bounded(root.cutBottomRight), root._bounded(root.cutBottomLeft))
+    }
+
+    // the outline lights up in the accent around the pointer, for the sheet a window is about
+    property bool lit: false
+    Loader {
+        anchors.fill: parent
+        active: root.lit && !root.rounded && root._style.size.edgeLight > 0
+        sourceComponent: Component { EdgeLight { cuts: plane.cuts; reach: root._style.size.edgeLight * root._scale } }
     }
 
     Loader {

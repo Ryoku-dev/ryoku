@@ -336,62 +336,33 @@ function swellOut(t, rise) {
     return { hidden: eased, bow: -4 * eased * (1 - eased), rise: rise * eased };
 }
 
-const glideEases = [bezier(0.24, 0, 0.3, 1), bezier(0.36, 0.03, 0.33, 1), bezier(0.15, 0.72, 0.34, 1), bezier(0.22, 0, 0.36, 1)];
-
-// `from` is what is painted now, `to` is read live so a place that moves is still met
-function glideFrames(from, to) {
-    const distance = to.start - from.start;
-    const travel = Math.abs(distance);
-    if (travel < 1)
-        return [
-            { offset: 0, a: from.start, b: from.end, cross: from.cross, liquid: from.liquid, ease: null },
-            { offset: 1, a: to.start, b: to.end, cross: 1, liquid: 0 }
-        ];
-    const down = distance > 0;
-    const sign = down ? 1 : -1;
-    const lead = down ? from.end : from.start;
-    const tail = down ? from.start : from.end;
-    const landing = down ? to.end : to.start;
-    const trailing = down ? to.start : to.end;
-    return [
-        { offset: 0, a: lead, b: tail, cross: from.cross, liquid: from.liquid, ease: glideEases[0] },
-        { offset: 0.28, a: lead + (landing - lead) * Math.min(0.82, 48 / travel), b: tail + 2 * sign, cross: 0.95, liquid: 1, ease: glideEases[1] },
-        { offset: 0.62, a: landing, b: trailing - sign * Math.min(24, travel * 0.45), cross: 0.97, liquid: 0.68, ease: glideEases[2] },
-        { offset: 0.84, a: landing, b: trailing + sign * 5, cross: 1, liquid: 0.22, ease: glideEases[3] },
-        { offset: 1, a: landing, b: trailing, cross: 1, liquid: 0 }
-    ];
+// a damped spring's place at t of its run, 0 to 1, where 1 is when it rests; `speed` hurries it
+function response(damping, speed, t) {
+    const run = 6.9 * t * speed;
+    const turn = Math.sqrt(1 - damping * damping) / damping;
+    return 1 - Math.exp(-run) * (Math.cos(run * turn) + Math.sin(run * turn) / turn);
 }
 
+// a mark's two ends on the small spring, over the tail's run: the front goes at 1.25 of its
+// speed and the tail at 0.72, so the front lands first and the mark is long on the way
+const glideDamping = 0.8;
+const glideLead = 1.25 / 0.72;
+
+// `from` is what is painted now; `to` is read live, so a place that moves is still met
 function glideAt(from, to, t) {
-    const frames = glideFrames(from, to);
     const time = clamp(t, 0, 1);
-    let i = 0;
-    while (i < frames.length - 2 && time > frames[i + 1].offset)
-        ++i;
-    const a = frames[i], b = frames[i + 1];
-    const local = (time - a.offset) / (b.offset - a.offset);
-    const e = a.ease ? a.ease(local) : local;
-    const first = mix(a.a, b.a, e), second = mix(a.b, b.b, e);
+    if (time === 1)
+        return { start: to.start, end: to.end };
+    const lead = response(glideDamping, glideLead, time), tail = response(glideDamping, 1, time);
+    const down = to.start > from.start;
     return {
-        start: Math.min(first, second),
-        end: Math.max(first, second),
-        cross: mix(a.cross, b.cross, e),
-        liquid: mix(a.liquid, b.liquid, e)
+        start: mix(from.start, to.start, down ? tail : lead),
+        end: Math.max(mix(from.start, to.start, down ? tail : lead), mix(from.end, to.end, down ? lead : tail))
     };
 }
 
 function glideDuration(distance, base, longest) {
     return Math.min(longest, base + Math.abs(distance) * 0.7);
-}
-
-function liquidLook(liquid, crossLength, cut, insetPx, bowPx) {
-    const amount = clamp(liquid, 0, 1);
-    return {
-        inset: Math.min(insetPx, crossLength * 0.12) * amount,
-        cut: cut * (1 - 0.5 * amount),
-        bow: bowPx * amount,
-        soften: amount
-    };
 }
 
 // `wakeX` and `energy` are 0..1, `direction` is the way the value went

@@ -218,6 +218,22 @@
   font-size: var(--lithic-size-icon-plaque-icon);
 }
 
+/* the icon comes forward under the pointer and gives under a press */
+.l-icon-plaque > .l-glyph,
+.l-rail-destination > .l-glyph {
+  transition: transform var(--l-spring-mark);
+}
+
+.l-icon-plaque:is(:hover, [data-l-state="hover"]):not(:disabled):not([aria-disabled="true"]) > .l-glyph,
+.l-rail-destination:is(:hover, [data-l-state="hover"]) > .l-glyph {
+  transform: scale(var(--lithic-size-icon-hover-ratio));
+}
+
+.l-icon-plaque:is(:active, [data-l-state="pressed"]):not(:disabled):not([aria-disabled="true"]) > .l-glyph,
+.l-rail-destination:is(:active, [data-l-state="pressed"]) > .l-glyph {
+  transform: scale(var(--lithic-size-icon-press-ratio));
+}
+
 .l-icon-plaque-notch {
   position: absolute;
   inset: 0 auto auto 0;

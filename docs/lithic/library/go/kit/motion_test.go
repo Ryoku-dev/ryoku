@@ -151,7 +151,7 @@ func TestPopoverUnfoldsAndAReversalTurnsItsBowOver(t *testing.T) {
 	if p.fold.bend <= -1 || p.fold.bend >= 1 || p.fold.reveal >= opened {
 		t.Errorf("a reversal did not keep its bow a moment: reveal %v, bend %v", p.fold.reveal, p.fold.bend)
 	}
-	at(half + tokens.MotionDropdownOut*3/4)
+	at(half + tokens.MotionDropdownOut/2)
 	if p.fold.bend != -1 {
 		t.Errorf("folding back does not curl in: bend %v", p.fold.bend)
 	}
@@ -162,7 +162,7 @@ func TestPopoverUnfoldsAndAReversalTurnsItsBowOver(t *testing.T) {
 	}
 }
 
-func TestLiquidMarkGlidesFrontFirstAndRestsAsThePlane(t *testing.T) {
+func TestMarkGlidesFrontFirstAndRestsAsThePlane(t *testing.T) {
 	clock := newMotionClock(t)
 	var mark liquidMark
 	var span spatial.Span
@@ -174,13 +174,13 @@ func TestLiquidMarkGlidesFrontFirstAndRestsAsThePlane(t *testing.T) {
 		t.Fatal("a first place glided")
 	}
 	step(time.Second, 3, 120, 150)
-	step(time.Second+100*time.Millisecond, 3, 120, 150)
-	if !mark.moving || span.End <= 60 || span.Start > 20 || span.Liquid <= 0 {
+	step(time.Second+60*time.Millisecond, 3, 120, 150)
+	if !mark.moving || span.End <= 60 || span.Start > 60 {
 		t.Errorf("the front does not pull loose first: %+v", span)
 	}
 	// the same key follows its place live
 	step(2*time.Second, 3, 140, 170)
-	if span != (spatial.Span{Start: 140, End: 170, Cross: 1}) || mark.moving {
+	if span != (spatial.Span{Start: 140, End: 170}) || mark.moving {
 		t.Errorf("at rest the mark is not its plane: %+v", span)
 	}
 	step(2*time.Second+time.Millisecond, 3, 140, 170)

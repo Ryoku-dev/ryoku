@@ -40,9 +40,9 @@ func TestCornerConvertsThroughTheMetric(t *testing.T) {
 		bounds image.Rectangle
 		want   int
 	}{
-		// Lithic fits the cut to the shape: 8 dp is 5 on a control of 40 and 11 on a panel, at any scale
-		{design.Lithic, 1, 8, image.Rect(0, 0, 120, 40), 5},
-		{design.Lithic, 2, 16, image.Rect(0, 0, 240, 80), 10},
+		// Lithic fits the cut to the shape: 8 dp is 4 on a control of 40 and 12 on a panel, at any scale
+		{design.Lithic, 1, 8, image.Rect(0, 0, 120, 40), 4},
+		{design.Lithic, 2, 16, image.Rect(0, 0, 240, 80), 8},
 		{design.Lithic, 1, 8, image.Rect(0, 0, 400, 300), 12},
 		{design.Material, 1, 0, image.Rect(0, 0, 120, 40), 0},
 		// plaque, 40 dp tall, cut 8 dp: 12 / 12 / 8 dp by the styles' steps
@@ -96,11 +96,11 @@ func TestMotionCarriesTheHubDurations(t *testing.T) {
 		"Move":          {m.Move, 240 * time.Millisecond},
 		"HubUnfold":     {m.HubUnfold, 260 * time.Millisecond},
 		"Stagger":       {m.Stagger, 18 * time.Millisecond},
-		"RevealStagger": {m.RevealStagger, 40 * time.Millisecond},
+		"RevealStagger": {m.RevealStagger, 24 * time.Millisecond},
 		"Highlight":     {m.Highlight, 1600 * time.Millisecond},
 		"CountUp":       {m.CountUp, 640 * time.Millisecond},
 		// existing names keep Lithic's values
-		"Unfold":   {m.Unfold, 200 * time.Millisecond},
+		"Unfold":   {m.Unfold, 400 * time.Millisecond},
 		"Navigate": {m.Navigate, 200 * time.Millisecond},
 	} {
 		if pair[0] != pair[1] {

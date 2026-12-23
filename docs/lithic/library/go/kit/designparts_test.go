@@ -28,8 +28,8 @@ func encoded(paint func(layout.Context)) []byte {
 	return opBytes(&ops)
 }
 
-// A plain slab is the design's card: Lithic's is the slab tone in its vein
-// hairline, its cut fitted to the slab; a round design lays its card tone, with
+// A plain slab is the design's card: Lithic's is the slab tone alone,
+// its cut fitted to the slab; a round design lays its card tone, with
 // an outline only where the design draws one.
 func TestSlabSurfaceIsTheDesignsCard(t *testing.T) {
 	bounds := image.Rect(0, 0, 320, 120)
@@ -37,10 +37,9 @@ func TestSlabSurfaceIsTheDesignsCard(t *testing.T) {
 	want := encoded(func(gtx layout.Context) {
 		c := cutCorners(gtx, lithic, bounds, 7, 7, 7, 7)
 		fillPart(gtx, lithic, bounds, c, lithic.R.Slab)
-		strokePart(gtx, lithic, bounds, c, 1, lithic.R.Vein)
 	})
 	if got := encoded(func(gtx layout.Context) { SlabSurface(gtx, lithic, bounds, 7, lithic.R.Slab) }); !bytes.Equal(got, want) {
-		t.Error("a plain Lithic slab is not the slab tone in its vein hairline")
+		t.Error("a plain Lithic slab is not the slab tone alone")
 	}
 	for _, style := range roundDesigns {
 		th := designTheme(style)
@@ -104,8 +103,8 @@ func TestPaneTakesTheDesignsPlanes(t *testing.T) {
 		{"work", PaneWork, false, lithic.R.Stone2},
 		{"page", PanePage, true, lithic.R.Stone2},
 	} {
-		if !bytes.Equal(lay(lithic, c.kind), recipe(lithic, c.page, c.fill, lithic.R.Vein)) {
-			t.Errorf("lithic %s pane: not cut like a pane at the top and at a page's foot with a vein hairline", c.name)
+		if !bytes.Equal(lay(lithic, c.kind), recipe(lithic, c.page, c.fill, color.NRGBA{})) {
+			t.Errorf("lithic %s pane: not cut like a pane at the top and at a page's foot", c.name)
 		}
 	}
 	for _, style := range roundDesigns {

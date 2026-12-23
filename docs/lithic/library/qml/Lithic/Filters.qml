@@ -196,7 +196,7 @@ T.Control {
                                 text: chip.countText
                                 typeRole: "caption"
                                 numeric: true
-                                ink: root._s.look.layer ? chip._ink : chip.selected ? Lithic.onSel2 : Lithic.fg3
+                                ink: root._s.look.layer ? chip._ink : chip.selected ? Lithic.fg2 : Lithic.fg3
                             }
                         }
                     }

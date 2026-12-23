@@ -40,11 +40,19 @@ T.AbstractButton {
     readonly property color _baseFill: selected ? Lithic.paint(_layer ? "rowOn" : "chipOn", root._s)
         : _layer ? Lithic.paint("card", root._s) : Lithic.slab
     readonly property color _ink: _onSel ? Lithic.paint("rowOnInk", root._s) : Lithic.fg
-    readonly property color _quietInk: _onSel ? (_layer ? _ink : Lithic.onSel2) : Lithic.fg2
+    readonly property color _quietInk: _onSel ? (_layer ? _ink : Lithic.fg2) : Lithic.fg2
     readonly property bool _showImage: source.toString().length > 0
                                        && (animated ? motion.status === Image.Ready : image.status === Image.Ready)
     readonly property bool _playing: animated && visible && Window.window !== null && Window.window.visible
                                      && !Lithic.reduceMotion
+
+    // the tile lifts off its sheet under the pointer and presses in; the control itself keeps its
+    // place, so a pointer at its foot never loses it
+    readonly property bool _lifted: _hoverActive && !_pressActive && !Lithic.reduceMotion
+    property real _rise: _lifted ? -root._s.size.lift : 0
+    ChiselNumberBehavior on _rise { mark: true }
+    property real _press: _pressActive ? root._s.size.cardPressRatio : 1
+    ChiselNumberBehavior on _press { duration: root._pressActive ? root._s.motion.press : root._s.motion.select }
 
     hoverEnabled: true
     focusPolicy: Qt.StrongFocus
@@ -69,6 +77,11 @@ T.AbstractButton {
     HoverHandler { cursorShape: Qt.PointingHandCursor }
 
     background: Item {
+        transform: [
+            Scale { origin.x: root.width / 2; origin.y: root.height / 2; xScale: root._press; yScale: xScale },
+            Translate { y: root._rise }
+        ]
+
         FocusRing {
             x: -outset
             y: -outset
@@ -88,7 +101,7 @@ T.AbstractButton {
             fill: root._pressActive ? Lithic.pressRow(root._baseFill)
                 : root._hoverActive ? Lithic.mix(root._baseFill, Lithic.fg, Lithic.style.alpha.hoverPlane)
                 : root._baseFill
-            strokeColor: root._layer ? Lithic.paint("cardStroke", root._s) : Lithic.vein
+            strokeColor: Lithic.paint("cardStroke", root._s)
             strokeWidth: root.selected ? 0 : root._s.size.hairline
 
             ChiselColorBehavior on fill {
@@ -142,6 +155,14 @@ T.AbstractButton {
                 fillMode: Image.PreserveAspectCrop
                 asynchronous: true
                 cache: true
+                scale: root._lifted ? root._s.size.pictureZoomRatio : 1
+                Behavior on scale {
+                    NumberAnimation {
+                        duration: Lithic.duration(root._s.motion.pictureZoom)
+                        easing.type: Easing.BezierSpline
+                        easing.bezierCurve: Lithic.curveMove
+                    }
+                }
                 sourceSize.width: Math.ceil(root._previewWidth * Screen.devicePixelRatio)
                 sourceSize.height: Math.ceil(root._previewHeight * Screen.devicePixelRatio)
             }
@@ -166,6 +187,16 @@ T.AbstractButton {
     }
 
     contentItem: Item {
+        transform: [
+            Scale {
+                origin.x: root.width / 2 - root.leftPadding
+                origin.y: root.height / 2 - root.topPadding
+                xScale: root._press
+                yScale: xScale
+            },
+            Translate { y: root._rise }
+        ]
+
         Label {
             id: titleLabel
             x: 0

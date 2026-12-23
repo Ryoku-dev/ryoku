@@ -278,7 +278,7 @@ func (m *liquidMark) reset() { m.placed, m.moving = false, false }
 // step moves the mark toward key's place, start to end along its axis in pixels; animate false
 // sets it down at once.
 func (m *liquidMark) step(gtx layout.Context, th *theme.Theme, key int, start, end float64, animate bool) spatial.Span {
-	target, motion := spatial.Span{Start: start, End: end, Cross: 1}, &th.Spec().Motion
+	target, motion := spatial.Span{Start: start, End: end}, &th.Spec().Motion
 	m.move = th.Spec().Look.Mark
 	if m.slides && m.move != "liquid" {
 		m.move = "slide"
@@ -333,35 +333,12 @@ func (m *liquidMark) along(place image.Rectangle, span spatial.Span, vertical bo
 	return place
 }
 
-// path is the mark's outline for its resting place: place is where it rests, c its corners
-// there. A liquid mark runs its painted span along the axis while it moves, narrows across it
-// from place's start side and takes the liquid look.
+// path is the mark's outline: place is where it rests, c its corners there.
 func (m *liquidMark) path(gtx layout.Context, th *theme.Theme, place image.Rectangle, vertical bool, c corners) clip.PathSpec {
-	if !m.moving {
-		return partPath(gtx, th, place, c)
+	if m.moving {
+		place = m.along(place, m.painted, vertical)
 	}
-	if m.move != "liquid" {
-		return partPath(gtx, th, m.along(place, m.painted, vertical), c)
-	}
-	span, cut := m.painted, float64(c[0])
-	crossLength := float64(place.Dy())
-	if vertical {
-		crossLength = float64(place.Dx())
-	}
-	shown := crossLength * span.Cross
-	at := f32.Pt(float32(span.Start), float32(place.Min.Y))
-	w, h := span.End-span.Start, shown
-	if vertical {
-		at = f32.Pt(float32(place.Min.X), float32(span.Start))
-		w, h = shown, span.End-span.Start
-	}
-	size := &th.Spec().Size
-	look := spatial.LiquidLook(span.Liquid, crossLength, cut, float64(dp(gtx, size.LiquidInset)), float64(dp(gtx, size.LiquidBow)))
-	box := spatial.Box{Left: 0, Top: look.Inset, Right: w, Bottom: h - look.Inset}
-	if vertical {
-		box = spatial.Box{Left: look.Inset, Top: 0, Right: w - look.Inset, Bottom: h}
-	}
-	return spatialPath(gtx.Ops, spatial.Outline(box, spatial.Even(look.Cut), spatial.EvenEdges(look.Bow), look.Soften, false), at)
+	return partPath(gtx, th, place, c)
 }
 
 // fill paints the mark in ink

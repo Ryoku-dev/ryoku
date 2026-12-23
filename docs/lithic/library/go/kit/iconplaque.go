@@ -27,6 +27,7 @@ type IconPlaque struct {
 	press       anim.Tween
 	hover       anim.Tween
 	focus       anim.Tween
+	feel        ride
 }
 
 // Clicked reports one activation unless the plaque is busy.
@@ -79,7 +80,8 @@ func (p *IconPlaque) layoutWith(gtx layout.Context, th *theme.Theme, click *Clic
 			lobe, body := workingInks(th, ink, colors.fill)
 			Working{Active: true, Size: iconSize, Ink: lobe, Body: body}.Layout(exactContext(gtx, image.Pt(is, is)), th)
 		} else if p.Icon != nil {
-			IconIn(th, p.Icon).Layout(exactContext(gtx, image.Pt(is, is)), ink)
+			factor := iconFactor(original, th, &p.feel, click.Hovered() && !p.Busy || p.Preview == StateHover, click.Pressed() && !p.Busy || p.Preview == StatePressed)
+			sized(gtx, image.Pt(is, is), factor, func() { IconIn(th, p.Icon).Layout(exactContext(gtx, image.Pt(is, is)), ink) })
 		}
 		offset.Pop()
 		if p.Notch.A > 0 {

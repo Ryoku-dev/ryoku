@@ -36,9 +36,9 @@ const (
 )
 
 // Step returns the group's opacity and its downward offset, in rise's unit, at gtx.Now. d is
-// the move (the Hub uses th.Motion.Navigate, 200 ms), stagger the step between groups
-// (th.Motion.RevealStagger, 40 ms) and rise the starting offset (tokens.SizeWorkPaneRise,
-// 8 dp, in pixels). The move runs on the chisel curve. It requests a frame for the moment the
+// the move (the Hub uses th.Motion.Navigate), stagger the step between groups
+// (th.Motion.RevealStagger) and rise the starting offset (tokens.SizeWorkPaneRise,
+// in pixels). The move runs on the chisel curve. It requests a frame for the moment the
 // group starts and every frame while it moves, and none once it stands.
 func (reveal *Reveal) Step(gtx layout.Context, d, stagger time.Duration, rise float32) (opacity, offset float32) {
 	switch reveal.state {

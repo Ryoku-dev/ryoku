@@ -7,7 +7,8 @@ import (
 )
 
 // Paint is Lithic.paint: the colour a Spec's paint names on these roles, transparent for
-// "none". An alpha is Qt's, blended in sRGB; in Gio go through SRGBAlpha or theme.Paint.
+// "none". Lithic's container is solved for Gio's blend (Select). A named alpha is Qt's, blended
+// in sRGB; in Gio go through SRGBAlpha or theme.Paint.
 func (r Roles) Paint(paint string) color.NRGBA {
 	role, alpha := design.Paint(paint, r.Dark)
 	return WithAlpha(r.role(role), alpha)
@@ -62,7 +63,7 @@ func (r Roles) role(name string) color.NRGBA {
 	case "scrim":
 		return r.Scrim
 	case "container":
-		return r.Container
+		return r.Select()
 	case "containerInk":
 		return r.OnContainer
 	case "secondary":
@@ -70,6 +71,9 @@ func (r Roles) role(name string) color.NRGBA {
 	case "secondaryInk":
 		return r.SecondaryInk
 	case "accentContainer":
+		if r.AccentContainer == r.Container {
+			return r.Select()
+		}
 		return r.AccentContainer
 	case "accentContainerInk":
 		return r.AccentContainerInk

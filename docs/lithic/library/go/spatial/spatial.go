@@ -513,88 +513,42 @@ func SwellOut(t, rise float64) SwellStep {
 	return SwellStep{Hidden: eased, Bow: -4 * eased * (1 - eased), Rise: rise * eased}
 }
 
-// Span is a selection plane along its axis: where it starts and ends, the share of its cross
-// length it keeps, and how liquid it looks.
-type Span struct{ Start, End, Cross, Liquid float64 }
+// Span is a selection plane along its axis: where it starts and ends.
+type Span struct{ Start, End float64 }
 
-type glideFrame struct {
-	offset, a, b, cross, liquid float64
-	ease                        func(float64) float64
+// response is a damped spring's place at t of its run, 0 to 1, where 1 is when it rests; speed
+// hurries it.
+func response(damping, speed, t float64) float64 {
+	run := 6.9 * t * speed
+	turn := math.Sqrt(1-damping*damping) / damping
+	return 1 - math.Exp(-run)*(math.Cos(run*turn)+math.Sin(run*turn)/turn)
 }
 
-var glideEases = [4]func(float64) float64{
-	Bezier(0.24, 0, 0.3, 1), Bezier(0.36, 0.03, 0.33, 1), Bezier(0.15, 0.72, 0.34, 1), Bezier(0.22, 0, 0.36, 1),
-}
+// A mark's two ends ride the small spring over the tail's run: the front goes at 1.25 of its
+// speed and the tail at 0.72, so the front lands first and the mark is long on the way.
+const (
+	glideDamping = 0.8
+	glideLead    = 1.25 / 0.72
+)
 
-// glideFrames is the glide's keyframes; `from` is what is painted now, `to` is read live so a
-// place that moves is still met
-func glideFrames(from, to Span) []glideFrame {
-	distance := to.Start - from.Start
-	travel := math.Abs(distance)
-	if travel < 1 {
-		return []glideFrame{
-			{offset: 0, a: from.Start, b: from.End, cross: from.Cross, liquid: from.Liquid},
-			{offset: 1, a: to.Start, b: to.End, cross: 1, liquid: 0},
-		}
-	}
-	sign := -1.0
-	lead, tail, landing, trailing := from.Start, from.End, to.Start, to.End
-	if distance > 0 {
-		sign = 1
-		lead, tail, landing, trailing = from.End, from.Start, to.End, to.Start
-	}
-	return []glideFrame{
-		{offset: 0, a: lead, b: tail, cross: from.Cross, liquid: from.Liquid, ease: glideEases[0]},
-		{offset: 0.28, a: lead + (landing-lead)*math.Min(0.82, 48/travel), b: tail + 2*sign, cross: 0.95, liquid: 1, ease: glideEases[1]},
-		{offset: 0.62, a: landing, b: trailing - sign*math.Min(24, travel*0.45), cross: 0.97, liquid: 0.68, ease: glideEases[2]},
-		{offset: 0.84, a: landing, b: trailing + sign*5, cross: 1, liquid: 0.22, ease: glideEases[3]},
-		{offset: 1, a: landing, b: trailing, cross: 1, liquid: 0},
-	}
-}
-
-// GlideAt is a selection gliding from what is painted (from) to its place (to, of which Start
-// and End are read) at linear time t: the front pulls loose and lands first, the tail catches
-// up and compresses once.
+// GlideAt is a selection gliding from what is painted (from) to its place (to) at linear time
+// t. to is read live, so a place that moves is still met.
 func GlideAt(from, to Span, t float64) Span {
-	frames := glideFrames(from, to)
-	at := clamp(t, 0, 1)
-	i := 0
-	for i < len(frames)-2 && at > frames[i+1].offset {
-		i++
+	time := clamp(t, 0, 1)
+	if time == 1 {
+		return to
 	}
-	a, b := frames[i], frames[i+1]
-	local := (at - a.offset) / (b.offset - a.offset)
-	e := local
-	if a.ease != nil {
-		e = a.ease(local)
+	ahead, behind := response(glideDamping, glideLead, time), response(glideDamping, 1, time)
+	if to.Start > from.Start {
+		ahead, behind = behind, ahead
 	}
-	first, second := mix(a.a, b.a, e), mix(a.b, b.b, e)
-	return Span{
-		Start:  math.Min(first, second),
-		End:    math.Max(first, second),
-		Cross:  mix(a.cross, b.cross, e),
-		Liquid: mix(a.liquid, b.liquid, e),
-	}
+	start := mix(from.Start, to.Start, ahead)
+	return Span{Start: start, End: math.Max(start, mix(from.End, to.End, behind))}
 }
 
 // GlideDuration is how long a glide over distance takes: base, plus .7 ms a unit, up to longest.
 func GlideDuration(distance float64, base, longest time.Duration) time.Duration {
 	return min(longest, base+time.Duration(math.Abs(distance)*0.7*float64(time.Millisecond)))
-}
-
-// Look is how a moving selection draws: drawn in by Inset across its axis, its cut, its bow
-// and its softened shoulders.
-type Look struct{ Inset, Cut, Bow, Soften float64 }
-
-// LiquidLook is a selection's look at liquid 0..1; at 0 it is the plain mark.
-func LiquidLook(liquid, crossLength, cut, inset, bow float64) Look {
-	amount := clamp(liquid, 0, 1)
-	return Look{
-		Inset:  math.Min(inset, crossLength*0.12) * amount,
-		Cut:    cut * (1 - 0.5*amount),
-		Bow:    bow * amount,
-		Soften: amount,
-	}
 }
 
 // Wake is a slider band w by h, track thick, whose crest stands at wakeX (0..1) with energy

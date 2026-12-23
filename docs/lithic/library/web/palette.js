@@ -305,7 +305,7 @@ function ladderRoles(paletteRoles, source, dark, {contrast, tint, edition = null
   let neutral = {c: fallback.stoneChroma, h: fallback.neutralHue};
   let groundChroma = fallback.groundChroma;
   let ink = {c: fallback.inkChroma, h: fallback.neutralHue};
-  const surfaceRole = paletteRoles[tokens.palette.dye.neutral];
+  const surfaceRole = paletteRoles[tokens.palette.dye.neutral] ?? paletteRoles[tokens.palette.dye.ground];
   if (surfaceRole) {
     const surfaceDye = dyeOf(surfaceRole);
     const factor = tint === 'low' ? dye.tint.low : tint === 'medium' ? dye.tint.medium : 1;
@@ -330,11 +330,9 @@ function ladderRoles(paletteRoles, source, dark, {contrast, tint, edition = null
   const scrimRole = paletteRoles[accents.scrim];
   if (scrimRole) result.scrim = asColor(withAlpha(scrimRole, dark ? tokens.alpha.scrimDark : tokens.alpha.scrimLight), 'rolesFromPalette');
   if (paletteRoles[accents.gold]) gold = accentDye(paletteRoles[accents.gold]);
-  const container = paletteRoles[accents.sel];
-  if (container) {
-    const toward = paletteRoles[accents.selMix];
-    const containerDye = dyeOf(toward ? mixColor(container, toward, tokens.alpha.selMix) : container);
-    sel = {c: Math.min(dye.chroma.sel, containerDye.c), h: containerDye.h};
+  if (paletteRoles[accents.sel]) {
+    const chosen = dyeOf(paletteRoles[accents.sel]);
+    sel = {c: Math.min(dye.chroma.sel, chosen.c), h: chosen.h};
   }
   if (paletteRoles[accents.jasper]) jasper.h = dyeOf(paletteRoles[accents.jasper]).h;
   result.gold = toned(steps.gold, gold);
@@ -354,7 +352,7 @@ function finish(result, steps, dark, taken, veil) {
   for (const mineral of ['jade', 'lapis', 'amber']) result[mineral] = asColor(minerals[mineral], 'rolesFromPalette');
   const mineralFields = Object.fromEntries([['alive', 'jade'], ['becoming', 'lapis'], ['attention', 'amber'], ['failed', 'jasper']]
     .map(([tone, mineral]) => [tone, toCSS(toned(steps.mineralField, {c: tokens.dye.mineral[mineral], h: dyeOf(result[mineral]).h}))]));
-  const container = {...result.sel, a: Math.round(255 * (dark ? 0.16 : 0.14))};
+  const container = {...result.sel, a: Math.round(255 * (dark ? tokens.alpha.containerDark : tokens.alpha.containerLight))};
   Object.assign(result, {
     container, containerInk: result.fg, accentContainer: container, accentContainerInk: result.fg,
     secondary: result.fg2, secondaryInk: result.ground, primaryContainer: result.onSel,

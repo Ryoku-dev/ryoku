@@ -23,8 +23,8 @@ Item {
                 compare(Lithic.style.size.workPaneRise, 28);
                 compare(Lithic.style.motion.reveal, 446);
             } else if (Lithic.style.id === "lithic") {
-                compare(Lithic.style.size.workPaneRise, 8);
-                compare(Lithic.style.motion.reveal, 200);
+                compare(Lithic.style.size.workPaneRise, 13);
+                compare(Lithic.style.motion.reveal, 300);
             }
             tryCompare(rise.shift, "y", 0, 3000);
             tryCompare(box, "opacity", 1, 3000);

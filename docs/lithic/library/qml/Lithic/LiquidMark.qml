@@ -21,7 +21,7 @@ Item {
     property real cut: part !== "" ? rest.partCut(part, "") : LithicTokens.cut.small
     // the part the style files shape it by
     property string part: ""
-    // how the mark changes place: "liquid" runs there, "slide" glides, "grow" opens at the new
+    // how the mark changes place: "liquid" runs there with its front ahead of its tail, "slide" glides, "grow" opens at the new
     // place from its middle while the old one fades, "fade" only fades
     property string move: root._s.look.mark
     property string design: ""
@@ -43,8 +43,6 @@ Item {
     property int _span: 0
     property real _start: 0
     property real _end: 0
-    property real _cross: 1
-    property real _liquid: 0
     // for a host whose new place is bound before its new key
     property real _prevStart: 0
     property real _prevEnd: 0
@@ -54,20 +52,15 @@ Item {
     readonly property real _targetEnd: root.vertical ? root.targetY + root.targetHeight : root.targetX + root.targetWidth
     readonly property real _crossStart: root.vertical ? root.targetX : root.targetY
     readonly property real _crossLength: Math.max(0, root.vertical ? root.targetWidth : root.targetHeight)
-    readonly property real _crossShown: root._crossLength * root._cross
-    // while it narrows it keeps the side a line is read from
-    readonly property real _crossOffset: root.vertical && root.LayoutMirroring.enabled ? root._crossLength - root._crossShown : 0
 
-    x: root.vertical ? root._crossStart + root._crossOffset : root._start
+    x: root.vertical ? root._crossStart : root._start
     y: root.vertical ? root._start : root._crossStart
-    width: root.vertical ? root._crossShown : Math.max(0, root._end - root._start)
-    height: root.vertical ? Math.max(0, root._end - root._start) : root._crossShown
+    width: root.vertical ? root._crossLength : Math.max(0, root._end - root._start)
+    height: root.vertical ? Math.max(0, root._end - root._start) : root._crossLength
 
     function _settle() {
         root._start = root._targetStart;
         root._end = root._targetEnd;
-        root._cross = 1;
-        root._liquid = 0;
     }
 
     function _follow() {
@@ -94,14 +87,11 @@ Item {
         if (root.move === "slide") {
             root._start = root._from.start + (root._targetStart - root._from.start) * root._t;
             root._end = root._from.end + (root._targetEnd - root._from.end) * root._t;
-            root._cross = 1;
             return;
         }
         const step = Spatial.glideAt(root._from, { start: root._targetStart, end: root._targetEnd }, root._t);
         root._start = step.start;
         root._end = step.end;
-        root._cross = step.cross;
-        root._liquid = step.liquid;
     }
 
     on_TargetStartChanged: root._follow()
@@ -114,8 +104,8 @@ Item {
     onKeyChanged: {
         const placed = root._rest !== undefined && root._end > root._start;
         const painted = root._prevFresh && !glide.running
-            ? { start: root._prevStart, end: root._prevEnd, cross: 1, liquid: 0 }
-            : { start: root._start, end: root._end, cross: root._cross, liquid: root._liquid };
+            ? { start: root._prevStart, end: root._prevEnd }
+            : { start: root._start, end: root._end };
         root._rest = root.key;
         root._prevFresh = false;
         if (!placed || !root.animate || Lithic.reduceMotion || !(root._targetEnd > root._targetStart)) {
@@ -180,7 +170,6 @@ Item {
         anchors.horizontalCenter: parent.horizontalCenter
         width: root.move === "grow" ? parent.width * (0.4 + 0.6 * root._come) : parent.width
         height: parent.height
-        visible: !(root.moving && root.move === "liquid")
         opacity: Math.min(1, root._come * 2)
         part: root.part
         fill: root.fill
@@ -188,30 +177,5 @@ Item {
         strokeWidth: root.strokeWidth
         cut: root.cut
         design: root.design
-    }
-
-    Loader {
-        anchors.fill: parent
-        active: root.moving && root.move === "liquid"
-        sourceComponent: Component {
-            SpatialShape {
-                readonly property var look: Spatial.liquidLook(root._liquid, root._crossLength, rest._bounded(root.cut),
-                                                               root._s.size.liquidInset, root._s.size.liquidBow)
-                readonly property var box: root.vertical
-                    ? { left: look.inset, top: 0, right: width - look.inset, bottom: height }
-                    : { left: 0, top: look.inset, right: width, bottom: height - look.inset }
-                readonly property var cuts: rest.rounded ? rest._radius(root.cut) : look.cut
-                anchors.fill: parent
-                fill: root.fill
-                strokeColor: root.strokeColor
-                path: Spatial.outline(box, cuts, look.bow, look.soften, rest.rounded)
-                innerPath: root.strokeWidth > 0
-                    ? (function () {
-                        const inner = Spatial.inset(box, cuts, root.strokeWidth, rest.rounded);
-                        return Spatial.outline(inner.box, inner.cuts, look.bow, look.soften, rest.rounded);
-                    })()
-                    : ""
-            }
-        }
     }
 }

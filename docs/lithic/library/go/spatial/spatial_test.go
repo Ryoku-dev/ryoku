@@ -197,24 +197,34 @@ func TestPlacardSwellsInFromItsFootAndSettles(t *testing.T) {
 	}
 }
 
-func TestGlidePullsTheFrontLooseThenTheTailCompressesOnce(t *testing.T) {
-	from := Span{Start: 0, End: 30, Cross: 1}
-	to := Span{Start: 120, End: 150}
-	if begin := GlideAt(from, to, 0); begin.Start != 0 || begin.End != 30 {
+func TestGlideLandsTheFrontFirstThenTheTail(t *testing.T) {
+	from, to := Span{Start: 0, End: 30}, Span{Start: 120, End: 150}
+	if begin := GlideAt(from, to, 0); begin != from {
 		t.Errorf("begin %+v", begin)
 	}
-	if pulled := GlideAt(from, to, 0.28); pulled.End <= 60 || !near(pulled.Start, 2) {
-		t.Errorf("the front does not lead while the tail holds: %+v", pulled)
+	// front 1.25 of the speed, tail 0.72: the mark is long on the way
+	if early := GlideAt(from, to, 0.15); early.End-early.Start < 50 || early.End-30 < early.Start {
+		t.Errorf("the front does not lead: %+v", early)
 	}
-	if squeezed := GlideAt(from, to, 0.84); !near(squeezed.End, 150) || !near(squeezed.Start, 125) {
-		t.Errorf("the tail does not overshoot once: %+v", squeezed)
+	landed := -1.0
+	for i := 0; i <= 100; i++ {
+		now := GlideAt(from, to, float64(i)/100)
+		if landed < 0 && now.End >= 150 {
+			landed = now.Start
+		}
 	}
-	if end := GlideAt(from, to, 1); end != (Span{Start: 120, End: 150, Cross: 1, Liquid: 0}) {
+	if landed < 0 || landed > 118 {
+		t.Errorf("the tail is not behind when the front lands: %v", landed)
+	}
+	if up := GlideAt(to, from, 0.15); 120-up.Start < 150-up.End {
+		t.Errorf("the front does not lead the other way: %+v", up)
+	}
+	if end := GlideAt(from, to, 1); end != to {
 		t.Errorf("end %+v", end)
 	}
 	// a new choice mid-glide starts from what is painted
-	painted := GlideAt(from, to, 0.4)
-	if again := GlideAt(painted, Span{Start: 0, End: 30}, 0); !near(again.Start, painted.Start) || !near(again.End, painted.End) {
+	painted := GlideAt(from, to, 0.2)
+	if again := GlideAt(painted, from, 0); !near(again.Start, painted.Start) || !near(again.End, painted.End) {
 		t.Errorf("a retarget jumps: %+v from %+v", again, painted)
 	}
 	if got := GlideDuration(40, 320*time.Millisecond, 420*time.Millisecond); got != 348*time.Millisecond {
@@ -222,18 +232,6 @@ func TestGlidePullsTheFrontLooseThenTheTailCompressesOnce(t *testing.T) {
 	}
 	if got := GlideDuration(400, 320*time.Millisecond, 420*time.Millisecond); got != 420*time.Millisecond {
 		t.Errorf("long duration %v", got)
-	}
-}
-
-func TestLiquidLookIsThePlainMarkAtRest(t *testing.T) {
-	if rest := LiquidLook(0, 220, 8, 10, 2); rest != (Look{0, 8, 0, 0}) {
-		t.Errorf("rest %+v", rest)
-	}
-	if full := LiquidLook(1, 220, 8, 10, 2); full != (Look{10, 4, 2, 1}) {
-		t.Errorf("full %+v", full)
-	}
-	if LiquidLook(1, 28, 8, 10, 2).Inset >= 4 {
-		t.Error("a short cross loses its body")
 	}
 }
 

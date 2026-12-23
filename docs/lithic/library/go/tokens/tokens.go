@@ -57,6 +57,7 @@ const (
 	SizeBrandPointerMidRatio       = 0.14
 	SizeBrandPointerNearRatio      = 0.06
 	SizeCardInset                  = 21
+	SizeCardPressRatio             = 0.97
 	SizeCatalogueDialogWidth       = 720
 	SizeCatalogueGridGap           = 4
 	SizeCatalogueTileHeight        = 128
@@ -67,13 +68,13 @@ const (
 	SizeChartHatchLine             = 1
 	SizeChartLine                  = 1.5
 	SizeChartTick                  = 4
-	SizeControlPressCutGrow        = 3
-	SizeControlPressSink           = 1
+	SizeControlPressCutGrow        = 2
+	SizeControlPressSink           = 0
 	SizeDesignPreviewRatio         = 1.6
 	SizeDialogActionGap            = 8
 	SizeDialogActionsGap           = 34
 	SizeDialogConfirmFieldGap      = 21
-	SizeDialogEnterTravel          = 12
+	SizeDialogEnterTravel          = 13
 	SizeDialogExitTravel           = 8
 	SizeDialogMargin               = 16
 	SizeDialogPadding              = 34
@@ -86,8 +87,10 @@ const (
 	SizeDraftAsideMin              = 300
 	SizeDraftFormMax               = 600
 	SizeDraftWideAt                = 820
-	SizeDrawerCrest                = 60
-	SizeDropdownCrest              = 29
+	SizeDrawerCrest                = 9
+	SizeDropdownCrest              = 9
+	SizeEdgeLight                  = 190
+	SizeEdgeLightLine              = 1.5
 	SizeEmptyBodyMax               = 420
 	SizeEmptyFrame                 = 72
 	SizeEmptyIcon                  = 30
@@ -122,12 +125,13 @@ const (
 	SizeHeaderProofGap             = 8
 	SizeHeaderSide                 = 36
 	SizeHeaderTop                  = 30
+	SizeIconHoverRatio             = 1.1
 	SizeIconPlaque                 = 40
 	SizeIconPlaqueIcon             = 20
 	SizeIconPlaqueIconSmall        = 18
 	SizeIconPlaqueSmall            = 32
-	SizeLiquidBow                  = 2
-	SizeLiquidInset                = 10
+	SizeIconPressRatio             = 0.86
+	SizeLift                       = 4
 	SizeListExpanded               = 384
 	SizeListInset                  = 10
 	SizeListMedium                 = 320
@@ -143,7 +147,7 @@ const (
 	SizeMenuVisibleItemsCount      = 10.5
 	SizeMenuWidthMax               = 360
 	SizeMenuWidthMin               = 220
-	SizeMorphBow                   = 19
+	SizeMorphBow                   = 9
 	SizeNavBar                     = 0
 	SizeNavGap                     = 12
 	SizeNavHeight                  = 40
@@ -171,6 +175,7 @@ const (
 	SizePickerHeightRow            = 44
 	SizePickerInset                = 14
 	SizePickerWidthMin             = 160
+	SizePictureZoomRatio           = 1.045
 	SizePinnedTileMinHeight        = 154
 	SizePlacardActionHeight        = 32
 	SizePlacardActionInset         = 13
@@ -243,11 +248,11 @@ const (
 	SizeSectionIndexRowGap         = 4
 	SizeSectionIndexWidth          = 200
 	SizeSectionInset               = 0
-	SizeSegmentGap                 = 0
-	SizeSegmentHeight              = 36
-	SizeSegmentHeightRow           = 36
-	SizeSegmentInset               = 4
-	SizeSegmentLabelInset          = 21
+	SizeSegmentGap                 = 2
+	SizeSegmentHeight              = 32
+	SizeSegmentHeightRow           = 32
+	SizeSegmentInset               = 0
+	SizeSegmentLabelInset          = 13
 	SizeSettingsChoiceMin          = 240
 	SizeSettingsControlMax         = 320
 	SizeSettingsDetailGap          = 2
@@ -331,7 +336,7 @@ const (
 	SizeWindowMinHeight            = 520
 	SizeWindowMinWidth             = 640
 	SizeWorkContentInset           = 34
-	SizeWorkPaneRise               = 8
+	SizeWorkPaneRise               = 13
 	SizeWorkingFlakeCount          = 3
 	SizeWorkingFlakeGapRatio       = 0.1
 	SizeWorkingFlakeHeightRatio    = 0.5
@@ -342,46 +347,47 @@ const (
 const (
 	MotionBladeFlex     time.Duration = 280 * time.Millisecond
 	MotionCountUp       time.Duration = 640 * time.Millisecond
-	MotionDialogIn      time.Duration = 300 * time.Millisecond
+	MotionDialogIn      time.Duration = 400 * time.Millisecond
 	MotionDialogOut     time.Duration = 160 * time.Millisecond
-	MotionDrawerIn      time.Duration = 540 * time.Millisecond
-	MotionDrawerOut     time.Duration = 480 * time.Millisecond
-	MotionDropdownIn    time.Duration = 440 * time.Millisecond
-	MotionDropdownOut   time.Duration = 380 * time.Millisecond
+	MotionDrawerIn      time.Duration = 480 * time.Millisecond
+	MotionDrawerOut     time.Duration = 400 * time.Millisecond
+	MotionDropdownIn    time.Duration = 400 * time.Millisecond
+	MotionDropdownOut   time.Duration = 300 * time.Millisecond
 	MotionEffects       time.Duration = 160 * time.Millisecond
 	MotionEffectsFast   time.Duration = 120 * time.Millisecond
 	MotionEffectsSlow   time.Duration = 320 * time.Millisecond
 	MotionField         time.Duration = 320 * time.Millisecond
 	MotionFocusIn       time.Duration = 120 * time.Millisecond
 	MotionFocusOut      time.Duration = 100 * time.Millisecond
-	MotionGlide         time.Duration = 320 * time.Millisecond
-	MotionGlideMax      time.Duration = 420 * time.Millisecond
+	MotionGlide         time.Duration = 570 * time.Millisecond
+	MotionGlideMax      time.Duration = 570 * time.Millisecond
 	MotionHighlight     time.Duration = 1600 * time.Millisecond
-	MotionHoverIn       time.Duration = 160 * time.Millisecond
-	MotionHoverOut      time.Duration = 100 * time.Millisecond
+	MotionHoverIn       time.Duration = 130 * time.Millisecond
+	MotionHoverOut      time.Duration = 130 * time.Millisecond
 	MotionMenuIn        time.Duration = 160 * time.Millisecond
 	MotionMenuOut       time.Duration = 100 * time.Millisecond
-	MotionMorph         time.Duration = 560 * time.Millisecond
+	MotionMorph         time.Duration = 480 * time.Millisecond
 	MotionNavigate      time.Duration = 200 * time.Millisecond
 	MotionNotch         time.Duration = 200 * time.Millisecond
+	MotionPictureZoom   time.Duration = 500 * time.Millisecond
 	MotionPlacardIn     time.Duration = 300 * time.Millisecond
 	MotionPlacardLife   time.Duration = 5000 * time.Millisecond
 	MotionPlacardOut    time.Duration = 220 * time.Millisecond
-	MotionPress         time.Duration = 90 * time.Millisecond
-	MotionReveal        time.Duration = 200 * time.Millisecond
-	MotionRevealStagger time.Duration = 40 * time.Millisecond
+	MotionPress         time.Duration = 80 * time.Millisecond
+	MotionReveal        time.Duration = 300 * time.Millisecond
+	MotionRevealStagger time.Duration = 24 * time.Millisecond
 	MotionRippleFade    time.Duration = 0 * time.Millisecond
 	MotionRippleGrow    time.Duration = 0 * time.Millisecond
 	MotionSeal          time.Duration = 1480 * time.Millisecond
-	MotionSelect        time.Duration = 240 * time.Millisecond
-	MotionSpatial       time.Duration = 320 * time.Millisecond
-	MotionSpatialFast   time.Duration = 240 * time.Millisecond
-	MotionSpatialSlow   time.Duration = 540 * time.Millisecond
+	MotionSelect        time.Duration = 300 * time.Millisecond
+	MotionSpatial       time.Duration = 400 * time.Millisecond
+	MotionSpatialFast   time.Duration = 300 * time.Millisecond
+	MotionSpatialSlow   time.Duration = 480 * time.Millisecond
 	MotionSweep         time.Duration = 1280 * time.Millisecond
-	MotionSwitchMove    time.Duration = 240 * time.Millisecond
+	MotionSwitchMove    time.Duration = 300 * time.Millisecond
 	MotionTooltipDelay  time.Duration = 600 * time.Millisecond
 	MotionTooltipIn     time.Duration = 300 * time.Millisecond
-	MotionUnfold        time.Duration = 200 * time.Millisecond
+	MotionUnfold        time.Duration = 400 * time.Millisecond
 	MotionWakeFollow    time.Duration = 75 * time.Millisecond
 	MotionWakeSettle    time.Duration = 155 * time.Millisecond
 	MotionWheel         time.Duration = 140 * time.Millisecond
@@ -390,33 +396,34 @@ const (
 
 var MotionCurve = [4]float32{0.2, 0, 0, 1}
 
-var MotionCurveClose = [4]float32{0.55, 0.02, 0.72, 0.55}
+var MotionCurveClose = [4]float32{0.21, 0.15, 0.18, 1.01}
 
-var MotionCurveMark = [4]float32{0.2, 0, 0, 1}
+var MotionCurveMark = [4]float32{0.25, 0.18, 0.2, 1.18}
 
-var MotionCurveMorph = [4]float32{0.28, 0.11, 0.22, 1}
+var MotionCurveMorph = [4]float32{0.21, 0.15, 0.18, 1.01}
 
-var MotionCurveMove = [4]float32{0.2, 0, 0, 1}
+var MotionCurveMove = [4]float32{0.21, 0.15, 0.18, 1.01}
 
-var MotionCurveOpen = [4]float32{0.23, 0.72, 0.28, 1}
+var MotionCurveOpen = [4]float32{0.21, 0.15, 0.18, 1.01}
 
 var MotionCurveTint = [4]float32{0.2, 0, 0, 1}
 
 const (
-	AlphaDisabled    float32 = 0.5
-	AlphaFocusFill   float32 = 0
-	AlphaHatch       float32 = 0.3
-	AlphaHoverFill   float32 = 0.1
-	AlphaHoverInk    float32 = 0.1
-	AlphaHoverPlane  float32 = 0.06
-	AlphaOnSel2      float32 = 0.2
-	AlphaPressFill   float32 = 0
-	AlphaPressPlane  float32 = 0.06
-	AlphaPressRow    float32 = 0.08
-	AlphaScrimDark   float32 = 0.62
-	AlphaScrimLight  float32 = 0.45
-	AlphaSelMix      float32 = 0.5
-	AlphaWorkingBase float32 = 0.55
+	AlphaContainerDark  float32 = 0.21
+	AlphaContainerLight float32 = 0.16
+	AlphaDisabled       float32 = 0.5
+	AlphaFocusFill      float32 = 0
+	AlphaHatch          float32 = 0.3
+	AlphaHoverFill      float32 = 0.1
+	AlphaHoverInk       float32 = 0.1
+	AlphaHoverPlane     float32 = 0.06
+	AlphaOnSel2         float32 = 0.2
+	AlphaPressFill      float32 = 0
+	AlphaPressPlane     float32 = 0.06
+	AlphaPressRow       float32 = 0.08
+	AlphaScrimDark      float32 = 0.62
+	AlphaScrimLight     float32 = 0.45
+	AlphaWorkingBase    float32 = 0.55
 )
 
 const (
@@ -446,95 +453,95 @@ var (
 )
 
 var SignatureDark = map[string]string{
-	"edge":    "#6b635b",
-	"fg":      "#cdc4ba",
-	"fg2":     "#b0a9a0",
-	"fg3":     "#958f87",
-	"field":   "#3a352f",
+	"edge":    "#6d6357",
+	"fg":      "#ece2d7",
+	"fg2":     "#cac1b6",
+	"fg3":     "#a69d93",
+	"field":   "#3d352c",
 	"gold":    "#ce5e32",
-	"goldInk": "#dc6a3e",
-	"ground":  "#0c0b09",
-	"jasper":  "#eb596c",
+	"goldInk": "#e7774d",
+	"ground":  "#0e0a07",
+	"jasper":  "#f16b7d",
 	"onGold":  "#000000",
 	"onSel":   "#000000",
 	"onSel2":  "#1a100a",
 	"scrim":   "#0000009e",
 	"sel":     "#ce5e32",
-	"slab":    "#24201c",
-	"stone1":  "#14120f",
-	"stone2":  "#191614",
-	"stone3":  "#2d2924",
-	"stone4":  "#312c27",
-	"vein":    "#4c453f",
+	"slab":    "#2e2820",
+	"stone1":  "#17130e",
+	"stone2":  "#211c16",
+	"stone3":  "#39322a",
+	"stone4":  "#352e26",
+	"vein":    "#4a4138",
 }
 
 var SignatureDarkHigh = map[string]string{
-	"edge":    "#847c73",
-	"fg":      "#e6dcd2",
-	"fg2":     "#cdc4ba",
-	"fg3":     "#b0a9a0",
-	"field":   "#3a342e",
+	"edge":    "#8f8478",
+	"fg":      "#faf0e5",
+	"fg2":     "#e3d9ce",
+	"fg3":     "#c2b9ae",
+	"field":   "#3c342b",
 	"gold":    "#ce5e32",
 	"goldInk": "#ea784c",
-	"ground":  "#070605",
+	"ground":  "#060402",
 	"jasper":  "#fa6777",
 	"onGold":  "#000000",
 	"onSel":   "#000000",
 	"onSel2":  "#1a100a",
 	"scrim":   "#0000009e",
 	"sel":     "#ce5e32",
-	"slab":    "#23201c",
-	"stone1":  "#100e0c",
-	"stone2":  "#171412",
-	"stone3":  "#2f2b26",
-	"stone4":  "#332e29",
-	"vein":    "#635c55",
+	"slab":    "#2a231c",
+	"stone1":  "#110c08",
+	"stone2":  "#1b1610",
+	"stone3":  "#372f27",
+	"stone4":  "#312a23",
+	"vein":    "#6b6157",
 }
 
 var SignatureLight = map[string]string{
-	"edge":    "#b0aaa3",
-	"fg":      "#1e1a15",
-	"fg2":     "#56504a",
-	"fg3":     "#6b655f",
-	"field":   "#e5e1de",
+	"edge":    "#a59d94",
+	"fg":      "#1f1810",
+	"fg2":     "#4e463d",
+	"fg3":     "#645c53",
+	"field":   "#e5e0da",
 	"gold":    "#ce5e32",
-	"goldInk": "#b04313",
-	"ground":  "#e9e7e4",
-	"jasper":  "#ba334a",
-	"onGold":  "#000000",
-	"onSel":   "#000000",
-	"onSel2":  "#1a100a",
-	"scrim":   "#00000073",
-	"sel":     "#ce5e32",
-	"slab":    "#fefcfb",
-	"stone1":  "#efecea",
-	"stone2":  "#f4f2f0",
-	"stone3":  "#ebe8e4",
-	"stone4":  "#fffffe",
-	"vein":    "#d4cfca",
-}
-
-var SignatureLightHigh = map[string]string{
-	"edge":    "#99938c",
-	"fg":      "#110c08",
-	"fg2":     "#4c4641",
-	"fg3":     "#605b55",
-	"field":   "#e5e1de",
-	"gold":    "#ce5e32",
-	"goldInk": "#aa3d07",
-	"ground":  "#ebe9e6",
-	"jasper":  "#b32d45",
+	"goldInk": "#a33e0e",
+	"ground":  "#ece7e2",
+	"jasper":  "#ab2944",
 	"onGold":  "#000000",
 	"onSel":   "#000000",
 	"onSel2":  "#1a100a",
 	"scrim":   "#00000073",
 	"sel":     "#ce5e32",
 	"slab":    "#fffdfc",
-	"stone1":  "#f0eeeb",
-	"stone2":  "#f5f3f0",
-	"stone3":  "#eae7e4",
+	"stone1":  "#f1ede8",
+	"stone2":  "#f6f2ef",
+	"stone3":  "#efeae5",
 	"stone4":  "#fffffe",
-	"vein":    "#bebab4",
+	"vein":    "#d3ccc5",
+}
+
+var SignatureLightHigh = map[string]string{
+	"edge":    "#877f76",
+	"fg":      "#100a04",
+	"fg2":     "#3e362e",
+	"fg3":     "#544c43",
+	"field":   "#e4dfd9",
+	"gold":    "#ce5e32",
+	"goldInk": "#983707",
+	"ground":  "#ece7e2",
+	"jasper":  "#9f1c3c",
+	"onGold":  "#000000",
+	"onSel":   "#000000",
+	"onSel2":  "#1a100a",
+	"scrim":   "#00000073",
+	"sel":     "#ce5e32",
+	"slab":    "#fffdfc",
+	"stone1":  "#f1ede8",
+	"stone2":  "#f6f2ef",
+	"stone3":  "#eeeae5",
+	"stone4":  "#fffffe",
+	"vein":    "#b0aaa2",
 }
 
 var MineralsDark = map[string]string{
@@ -553,129 +560,129 @@ var PaletteAccents = map[string]string{
 	"gold":   "primary",
 	"jasper": "error",
 	"scrim":  "scrim",
-	"sel":    "secondaryContainer",
-	"selMix": "primaryContainer",
+	"sel":    "primary",
 }
 
 var PaletteDye = map[string]string{
+	"ground":  "surface",
 	"ink":     "onSurface",
-	"neutral": "surface",
+	"neutral": "surfaceVariant",
 }
 
 var ToneDark = map[string]float64{
 	"edge":         0.505,
-	"fg":           0.951,
-	"fg2":          0.801,
-	"fg3":          0.689,
-	"field":        0.332,
-	"gold":         0.785,
-	"goldInk":      0.785,
+	"fg":           0.918,
+	"fg2":          0.815,
+	"fg3":          0.7,
+	"field":        0.335,
+	"gold":         0.82,
+	"goldInk":      0.82,
 	"ground":       0.15,
 	"jasper":       0.74,
 	"mineralField": 0.305,
-	"onGold":       0.1,
-	"onSel":        0.1,
-	"sel":          0.825,
-	"slab":         0.246,
-	"stone1":       0.182,
-	"stone2":       0.204,
-	"stone3":       0.284,
-	"stone4":       0.298,
-	"vein":         0.396,
+	"onGold":       0.28,
+	"onSel":        0.28,
+	"sel":          0.82,
+	"slab":         0.28,
+	"stone1":       0.189,
+	"stone2":       0.23,
+	"stone3":       0.322,
+	"stone4":       0.306,
+	"vein":         0.383,
 }
 
 var ToneDarkHigh = map[string]float64{
-	"edge":         0.59,
-	"fg":           0.976,
-	"fg2":          0.854,
-	"fg3":          0.772,
+	"edge":         0.62,
+	"fg":           0.96,
+	"fg2":          0.89,
+	"fg3":          0.79,
 	"field":        0.33,
-	"gold":         0.8,
-	"goldInk":      0.8,
-	"ground":       0.12,
+	"gold":         0.88,
+	"goldInk":      0.88,
+	"ground":       0.11,
 	"jasper":       0.78,
 	"mineralField": 0.345,
-	"onGold":       0.1,
-	"onSel":        0.08,
-	"sel":          0.9,
-	"slab":         0.245,
-	"stone1":       0.165,
-	"stone2":       0.195,
-	"stone3":       0.292,
-	"stone4":       0.305,
-	"vein":         0.48,
+	"onGold":       0.16,
+	"onSel":        0.16,
+	"sel":          0.88,
+	"slab":         0.262,
+	"stone1":       0.16,
+	"stone2":       0.205,
+	"stone3":       0.312,
+	"stone4":       0.292,
+	"vein":         0.5,
 }
 
 var ToneLight = map[string]float64{
-	"edge":         0.742,
-	"fg":           0.221,
-	"fg2":          0.435,
-	"fg3":          0.508,
-	"field":        0.912,
+	"edge":         0.7,
+	"fg":           0.215,
+	"fg2":          0.4,
+	"fg3":          0.48,
+	"field":        0.908,
 	"gold":         0.78,
-	"goldInk":      0.492,
-	"ground":       0.928,
-	"jasper":       0.495,
+	"goldInk":      0.488,
+	"ground":       0.93,
+	"jasper":       0.486,
 	"mineralField": 0.925,
 	"onGold":       0.12,
-	"onSel":        0.959,
-	"sel":          0.221,
-	"slab":         0.993,
-	"stone1":       0.945,
-	"stone2":       0.962,
-	"stone3":       0.932,
-	"stone4":       0.999,
-	"vein":         0.858,
+	"onSel":        0.985,
+	"sel":          0.48,
+	"slab":         0.996,
+	"stone1":       0.947,
+	"stone2":       0.964,
+	"stone3":       0.94,
+	"stone4":       1.0,
+	"vein":         0.85,
 }
 
 var ToneLightHigh = map[string]float64{
-	"edge":         0.665,
-	"fg":           0.18,
-	"fg2":          0.398,
-	"fg3":          0.474,
-	"field":        0.912,
+	"edge":         0.6,
+	"fg":           0.15,
+	"fg2":          0.34,
+	"fg3":          0.42,
+	"field":        0.905,
 	"gold":         0.78,
-	"goldInk":      0.482,
-	"ground":       0.934,
-	"jasper":       0.48,
+	"goldInk":      0.47,
+	"ground":       0.93,
+	"jasper":       0.468,
 	"mineralField": 0.92,
 	"onGold":       0.1,
-	"onSel":        0.989,
-	"sel":          0.159,
+	"onSel":        0.99,
+	"sel":          0.41,
 	"slab":         0.996,
-	"stone1":       0.949,
+	"stone1":       0.948,
 	"stone2":       0.964,
-	"stone3":       0.93,
+	"stone3":       0.938,
 	"stone4":       1.0,
-	"vein":         0.79,
+	"vein":         0.74,
 }
 
 var DyeBoost = map[string]float64{
-	"gold":   1.4,
+	"gold":   1,
 	"ground": 1,
 	"vein":   1.2,
 }
 
 var DyeChroma = map[string]float64{
 	"gold":   0.15,
-	"ground": 0.018,
-	"ink":    0.016,
+	"ground": 0.012,
+	"ink":    0.022,
 	"jasper": 0.17,
-	"onGold": 0.03,
-	"onSel":  0.03,
-	"sel":    0.03,
-	"stone":  0.018,
+	"onGold": 0.06,
+	"onSel":  0.06,
+	"sel":    0.15,
+	"stone":  0.019,
 }
 
 var DyeFallback = map[string]float64{
 	"goldChroma":   0.15,
 	"goldHue":      41,
-	"groundChroma": 0.005,
+	"groundChroma": 0.01,
 	"inkChroma":    0.016,
 	"jasperHue":    16,
 	"neutralHue":   72,
 	"selChroma":    0.017,
-	"stoneChroma":  0.009,
+	"stoneChroma":  0.016,
 }
 
 var DyeMineral = map[string]float64{

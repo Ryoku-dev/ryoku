@@ -48,8 +48,8 @@ type Roles struct {
 	Jasper  color.NRGBA
 	Scrim   color.NRGBA
 	// Container is the soft tone under a chosen item and OnContainer the ink on it
-	// (Lithic.container and Lithic.containerInk): the selection at .16 (dark) or .14
-	// (light) and Fg on Lithic's ladder, the secondary container and its ink on the
+	// (Lithic.container and Lithic.containerInk): the selection at the container alpha
+	// of tokens.json and Fg on Lithic's ladder, the secondary container and its ink on the
 	// Material path.
 	Container   color.NRGBA
 	OnContainer color.NRGBA

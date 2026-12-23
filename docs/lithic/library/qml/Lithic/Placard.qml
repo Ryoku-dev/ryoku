@@ -169,8 +169,8 @@ T.Popup {
                     anchors.verticalCenter: parent.verticalCenter
                     height: Lithic.style.size.placardActionHeight
                     text: root.actionText
-                    kind: Lithic.style.look.layer ? "quiet" : "on"
-                    tint: Lithic.style.look.layer ? Lithic.paint("snackbarAction") : "transparent"
+                    kind: "quiet"
+                    tint: Lithic.paint("snackbarAction")
                     small: true
                     previewState: root.previewState
                     onClicked: {
@@ -185,7 +185,7 @@ T.Popup {
                     anchors.bottom: parent.bottom
                     width: parent.width * Math.max(0, Math.min(1, root.remaining))
                     height: Lithic.style.size.placardBlade
-                    fill: Lithic.onSel
+                    fill: Lithic.sel
                     cut: 0
                 }
             }

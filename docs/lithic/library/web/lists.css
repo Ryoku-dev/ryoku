@@ -48,8 +48,13 @@
 }
 
 .l-tablet[aria-selected="true"] {
-  --l-row-fill: var(--lithic-sel);
-  color: var(--lithic-on-sel);
+  --l-row-fill: var(--lithic-paint-row-on);
+  color: var(--lithic-paint-row-on-ink);
+}
+
+/* Lithic's chosen tone is a wash, so in a list the mark behind the row carries it alone */
+.l-row-list .l-tablet[aria-selected="true"] {
+  --l-row-fill: var(--l-row-on-listed, var(--lithic-paint-row-on));
 }
 
 /* the chosen row chisels to sel while the list's mark glides behind the rows */
@@ -62,7 +67,7 @@
 }
 
 .l-tablet[aria-selected="true"]:is(:active, [data-l-state="pressed"]) {
-  --l-row-fill: color-mix(in srgb, var(--lithic-on-sel) calc(var(--lithic-alpha-press-row) * 100%), var(--lithic-sel));
+  --l-row-fill: color-mix(in srgb, var(--lithic-paint-row-on-ink) calc(var(--lithic-alpha-press-row) * 100%), var(--lithic-paint-row-on));
 }
 
 .l-tablet:is(:active, [data-l-state="pressed"])::after {
@@ -117,7 +122,7 @@
 
 .l-tablet[aria-selected="true"] .l-tablet__facts,
 .l-tablet[aria-selected="true"] .l-tablet__proof {
-  color: var(--lithic-on-sel2);
+  color: var(--lithic-fg2);
 }
 
 .l-tablet__trailing {
@@ -142,7 +147,7 @@
 
 /* The notch keeps the mineral; on bone the word takes the selection's ink */
 .l-tablet[aria-selected="true"] .l-tablet__claim {
-  color: var(--lithic-on-sel);
+  color: var(--lithic-paint-row-on-ink);
 }
 
 .l-tablet__proof {
@@ -438,7 +443,7 @@
   gap: var(--lithic-space-s2);
 }
 
-/* a pane lies on the ground's own tone: its vein hairline draws its cut */
+/* a pane is told from the ground by its tone, not by a line */
 .l-pane {
   --l-cut-tl: var(--lithic-corner-pane);
   --l-cut-tr: var(--lithic-corner-pane);
@@ -1104,7 +1109,7 @@
 
 .l-design-tile {
   --l-fill: var(--lithic-slab);
-  --l-stroke: var(--lithic-vein);
+  --l-stroke: var(--lithic-paint-card-stroke);
   --l-stroke-width: var(--lithic-size-hairline);
   --l-cut: var(--lithic-corner-tile);
   --l-preview-cut: round(nearest, calc(var(--lithic-corner-tile) - var(--lithic-space-s1) * 0.585786), 1px);
@@ -1138,10 +1143,18 @@
   transition-duration: var(--lithic-motion-press);
 }
 
+.l-design-tile__preview > img {
+  transition: transform var(--lithic-motion-picture-zoom) var(--lithic-motion-curve-move);
+}
+
+.l-design-tile:is(:hover, [data-l-state="hover"]):not([aria-selected="true"], [aria-disabled="true"]) .l-design-tile__preview > img {
+  transform: scale(var(--lithic-size-picture-zoom-ratio));
+}
+
 .l-design-tile[aria-selected="true"] {
-  --l-fill: var(--lithic-sel);
+  --l-fill: var(--lithic-paint-row-on);
   --l-stroke: transparent;
-  color: var(--lithic-on-sel);
+  color: var(--lithic-paint-row-on-ink);
 }
 
 .l-design-tile__preview {
@@ -1187,8 +1200,8 @@
 }
 
 .l-design-tile[aria-current="true"] .l-design-tile__text {
-  background: var(--lithic-sel);
-  color: var(--lithic-on-sel);
+  background: var(--lithic-paint-row-on);
+  color: var(--lithic-paint-row-on-ink);
   --l-path: var(--lithic-corner-tile);
   --l-path-tl: 0px;
   --l-path-tr: 0px;
@@ -1234,7 +1247,7 @@
 }
 
 :is(.l-design-tile[aria-selected="true"], .l-design-tile[aria-current="true"] .l-design-tile__text) :is(.l-design-tile__status, .l-design-tile__resource:not([data-l-resource="heavy"])) {
-  color: var(--lithic-on-sel2);
+  color: var(--lithic-fg2);
 }
 
 .l-design-tile__action {
@@ -1256,12 +1269,12 @@
   transition-duration: var(--lithic-motion-focus-in);
 }
 
-/* gold ink reads poorly on bone, so a non-gold action takes the on kind there */
+/* a non-gold action on a chosen tile; Lithic makes it a raised neutral (designs.css) */
 :is(.l-design-tile[aria-selected="true"], .l-design-tile[aria-current="true"]) .l-design-tile__action:not(.l-gold) {
-  --l-fill: var(--lithic-sel);
+  --l-fill: var(--l-tile-action, var(--lithic-sel));
   --l-active-fill: var(--l-fill);
   --l-stroke: transparent;
-  --l-ink: var(--lithic-on-sel);
+  --l-ink: var(--l-tile-action-ink, var(--lithic-on-sel));
 }
 
 :is(.l-design-tile[aria-selected="true"], .l-design-tile[aria-current="true"]) .l-design-tile__action:not(.l-gold):is(:hover, [data-l-state="hover"]):not(:disabled):not([aria-disabled="true"]) {

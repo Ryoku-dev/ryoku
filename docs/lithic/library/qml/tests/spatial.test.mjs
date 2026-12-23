@@ -8,7 +8,7 @@ const source = fs.readFileSync(new URL("../Lithic/spatial.js", import.meta.url),
     .replace(/^\.pragma library\s*$/m, "");
 const names = ["bezier", "curve", "outline", "inset", "morph", "revealed", "openerShown", "bendAt", "drawer",
     "drawerShown", "dropdown", "dropdownShown", "swell", "swellIn", "swellOut", "glideAt", "glideDuration",
-    "liquidLook", "wake", "wakeStep", "blade", "bladeAt", "seal", "stillSeal"];
+    "wake", "wakeStep", "blade", "bladeAt", "seal", "stillSeal"];
 const S = vm.runInNewContext(source + `;({${names.join(",")}})`);
 
 const close = (a, b, eps = 0.02) => Math.abs(a - b) <= eps;
@@ -138,31 +138,23 @@ test("a placard swells in from its foot and settles in place", () => {
         assert.ok(onCut(point, box, 8), `off the cut: ${point}`);
 });
 
-test("a glide pulls the front loose, then the tail catches up and compresses once", () => {
-    const from = { start: 0, end: 30, cross: 1, liquid: 0 };
-    const to = { start: 120, end: 150 };
-    const begin = S.glideAt(from, to, 0);
-    assert.deepEqual([begin.start, begin.end], [0, 30]);
-    const pulled = S.glideAt(from, to, 0.28);
-    assert.ok(pulled.end > 60 && close(pulled.start, 2), "the front leads, the tail holds");
-    const squeezed = S.glideAt(from, to, 0.84);
-    assert.ok(close(squeezed.end, 150) && close(squeezed.start, 125), "the tail overshoots once");
-    const end = S.glideAt(from, to, 1);
-    assert.deepEqual([end.start, end.end, end.cross, end.liquid], [120, 150, 1, 0]);
+test("a glide lands its front first, then its tail", () => {
+    const from = { start: 0, end: 30 }, to = { start: 120, end: 150 };
+    const at = t => { const s = S.glideAt(from, to, t); return [s.start, s.end]; };
+    assert.deepEqual(at(0), [0, 30]);
+    const [start, end] = at(0.15);
+    assert.ok(end - start > 50, "the mark is long on the way");
+    const landing = Array.from({ length: 101 }, (_, i) => at(i / 100)).find(([, end]) => end >= 150);
+    assert.ok(landing[0] < 118, "the tail is still behind when the front lands");
+    const up = S.glideAt(to, from, 0.15);
+    assert.ok(120 - up.start > 150 - up.end, "the front leads the other way too");
+    assert.deepEqual(at(1), [120, 150]);
     // a new choice mid-glide starts from what is painted
-    const painted = S.glideAt(from, to, 0.4);
-    const again = S.glideAt(painted, { start: 0, end: 30 }, 0);
+    const painted = S.glideAt(from, to, 0.2);
+    const again = S.glideAt(painted, from, 0);
     assert.ok(close(again.start, painted.start) && close(again.end, painted.end));
     assert.equal(S.glideDuration(40, 320, 420), 348);
     assert.equal(S.glideDuration(400, 320, 420), 420);
-});
-
-test("the liquid look draws in and softens, and is the plain mark at rest", () => {
-    const rest = S.liquidLook(0, 220, 8, 10, 2);
-    assert.deepEqual([rest.inset, rest.cut, rest.bow, rest.soften], [0, 8, 0, 0]);
-    const full = S.liquidLook(1, 220, 8, 10, 2);
-    assert.deepEqual([full.inset, full.cut, full.bow, full.soften], [10, 4, 2, 1]);
-    assert.ok(S.liquidLook(1, 28, 8, 10, 2).inset < 4, "a short cross keeps its body");
 });
 
 test("the wake swells behind the value and settles alike at any refresh rate", () => {

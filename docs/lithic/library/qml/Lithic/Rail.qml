@@ -295,6 +295,8 @@ T.Control {
                     size: root._s.size.railDestinationIcon
                     filled: selected && root._s.look.layer
                     ink: destination._iconInk
+                    scale: destination.down ? root._s.size.iconPressRatio : destination._hot ? root._s.size.iconHoverRatio : 1
+                    ChiselNumberBehavior on scale { mark: true }
                 }
                 Label {
                     visible: showLabel

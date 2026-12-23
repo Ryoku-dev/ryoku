@@ -187,6 +187,12 @@ func TestPlanesReadAsLayers(t *testing.T) {
 					{"list pane on ground", r.Ground, r.Stone1, 0.015}, {"page on ground", r.Ground, r.Stone2, 0.03},
 					{"card on page", r.Stone2, r.Slab, 0.03}, {"menu on card", r.Slab, r.Stone4, 0.003},
 				} {
+					if dark && step.name == "page on ground" {
+						step.least = 0.075 // the step the look rests on: a dark window is never one flat tone
+					}
+					if dark && step.name == "card on page" {
+						step.least = 0.045
+					}
 					if gap := lightness(step.over) - lightness(step.under); gap < step.least {
 						t.Errorf("%s dark %v contrast %d: %s steps %.3f, want %.3f", p.Source, dark, contrast, step.name, gap, step.least)
 					}
@@ -365,7 +371,6 @@ func wallpaper(hue, surfaceChroma, accentChroma float64) map[string]color.NRGBA 
 		tokens.PaletteAccents["gold"]:   accent,
 		tokens.PaletteAccents["jasper"]: toned(0.65, dye{C: accentChroma, H: hue}),
 		tokens.PaletteAccents["sel"]:    container,
-		tokens.PaletteAccents["selMix"]: toned(0.4, dye{C: accentChroma / 2, H: hue}),
 		tokens.PaletteAccents["scrim"]:  {A: 255},
 	}
 }

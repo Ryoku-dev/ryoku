@@ -9,6 +9,9 @@
   --l-spring-mark: var(--lithic-motion-select) var(--lithic-motion-curve-mark);
   --l-spring-move: var(--lithic-motion-spatial) var(--lithic-motion-curve-move);
   --l-spring-switch: var(--lithic-motion-switch-move) var(--lithic-motion-curve-mark);
+  --l-row-on-listed: transparent;
+  --l-tile-action: var(--lithic-field);
+  --l-tile-action-ink: var(--lithic-fg);
   /* CSS cannot fit a cut to its shape as Lithic.cutSize does, so a cut an app names wears the corner
      of the part it is usually on: small a control, mid a tile, large a card */
   --lithic-cut-large: var(--lithic-corner-card);
@@ -24,6 +27,9 @@
 
 [data-lithic-design="material"] {
   --l-cut-on: initial;
+  --l-row-on-listed: initial;
+  --l-tile-action: initial;
+  --l-tile-action-ink: initial;
   /* the springs of docs/material/motion.md, sampled: fast spatial, then default spatial */
   --l-spring-mark: 359ms linear(0, 0.0199 2.05%, 0.0864 4.5%, 0.2209 7.75%, 0.6546 16.6%,
     0.8192 20.65%, 0.9331 24.3%, 1.0202 28.35%, 1.074 32.8%, 1.0946 38.05%,
@@ -36,6 +42,9 @@
 
 [data-lithic-design="adwaita"] {
   --l-cut-on: initial;
+  --l-row-on-listed: initial;
+  --l-tile-action: initial;
+  --l-tile-action-ink: initial;
   --l-spring-mark: var(--lithic-motion-select) var(--lithic-motion-curve-mark);
   --l-spring-move: var(--lithic-motion-spatial) var(--lithic-motion-curve-move);
   --l-spring-switch: var(--lithic-motion-switch-move) var(--lithic-motion-curve-mark);
@@ -43,6 +52,9 @@
 
 [data-lithic-design="fluent"] {
   --l-cut-on: initial;
+  --l-row-on-listed: initial;
+  --l-tile-action: initial;
+  --l-tile-action-ink: initial;
   --l-spring-mark: var(--lithic-motion-select) var(--lithic-motion-curve-mark);
   --l-spring-move: var(--lithic-motion-spatial) var(--lithic-motion-curve-move);
   --l-spring-switch: var(--lithic-motion-switch-move) var(--lithic-motion-curve-mark);

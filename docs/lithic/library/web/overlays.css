@@ -91,7 +91,7 @@
 /* hover, press, focus and the checked row are planes cut inside the menu; ::before holds the
    plane and its ring as three contours, so the trailing check keeps ::after */
 .l-menu-item {
-  --l-menu-container: color-mix(in srgb, var(--lithic-sel) 16%, transparent);
+  --l-menu-container: var(--lithic-container);
   --l-plane-fill: transparent;
   --l-ring-color: transparent;
   position: relative;
@@ -111,10 +111,6 @@
   cursor: pointer;
   font: var(--lithic-type-label-weight) var(--lithic-type-label-size)/var(--lithic-type-label-line) var(--lithic-type-label-family);
   transition: --l-plane-fill var(--lithic-motion-hover-out) var(--lithic-motion-curve), --l-ring-color var(--lithic-motion-focus-out) var(--lithic-motion-curve);
-}
-
-:where(:root[data-l-mode="light"]) .l-menu-item {
-  --l-menu-container: color-mix(in srgb, var(--lithic-sel) 14%, transparent);
 }
 
 .l-menu-item::before {
@@ -509,18 +505,18 @@
 }
 
 .l-placard-action {
-  --l-cut: var(--lithic-cut-small);
-  --l-fill: var(--lithic-on-sel);
+  --l-cut: var(--lithic-corner-button);
+  --l-fill: transparent;
   min-height: var(--lithic-size-placard-action-height);
   padding-inline: var(--lithic-size-placard-action-inset);
   border: 0;
-  color: var(--lithic-sel);
+  color: var(--lithic-paint-snackbar-action);
   cursor: pointer;
   font: var(--lithic-type-label-weight) var(--lithic-type-label-size)/var(--lithic-type-label-line) var(--lithic-type-label-family);
 }
 
 .l-placard-action:is(:hover, [data-l-state="hover"], [data-l-state="focus"]) {
-  --l-fill: color-mix(in srgb, var(--lithic-on-sel), white calc(var(--lithic-alpha-hover-fill) * 100%));
+  --l-fill: color-mix(in srgb, var(--lithic-paint-snackbar-action) calc(var(--lithic-alpha-hover-ink) * 100%), transparent);
 }
 
 .l-placard-action:is(:active, [data-l-state="pressed"]) {
@@ -534,7 +530,7 @@
   bottom: 0;
   width: calc(var(--l-fraction, 1) * 100%);
   height: var(--lithic-size-placard-blade);
-  background: var(--lithic-on-sel);
+  background: var(--lithic-sel);
   transform-origin: left;
 }
 
@@ -619,8 +615,8 @@
 }
 
 .l-rail-destination[aria-current="page"] {
-  --l-fill: var(--lithic-sel);
-  color: var(--lithic-on-sel);
+  --l-fill: var(--lithic-paint-rail-on);
+  color: var(--lithic-paint-rail-on-ink);
 }
 
 .l-rail[data-l-selection-ready] .l-rail-destination[aria-current="page"] {
@@ -647,7 +643,7 @@
 }
 
 .l-rail-destination[aria-current="page"] .l-rail-label {
-  color: var(--lithic-on-sel);
+  color: var(--lithic-paint-rail-on-label);
 }
 
 .l-new-plaque .l-rail-label {
@@ -801,8 +797,8 @@
 }
 
 .l-section-index > :is(a, button)[aria-current="true"] {
-  --l-fill: var(--lithic-sel);
-  color: var(--lithic-on-sel);
+  --l-fill: var(--lithic-paint-nav-on);
+  color: var(--lithic-paint-nav-on-ink);
 }
 
 /* overlays.js glides one plane under the current section; the link itself stays clear */

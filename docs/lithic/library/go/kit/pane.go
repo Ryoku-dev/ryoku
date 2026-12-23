@@ -59,7 +59,7 @@ func (pane Pane) Layout(gtx layout.Context, th *theme.Theme, body layout.Widget)
 		shape[2], shape[3] = top, top
 	}
 	if !th.Spec().Look.Layer && pane.Kind == PaneList {
-		ink, line = th.R.Stone1, th.R.Vein
+		ink = th.R.Stone1
 	}
 	fillPart(gtx, th, bounds, shape, ink)
 	strokePart(gtx, th, bounds, shape, hairline(gtx, th), shownAt(gtx, th, line, 1))

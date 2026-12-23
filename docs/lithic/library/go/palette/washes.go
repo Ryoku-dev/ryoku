@@ -3,6 +3,8 @@ package palette
 import (
 	"image/color"
 	"math"
+
+	"github.com/ryoku-dev/ryoku/docs/lithic/library/go/tokens"
 )
 
 // The washes are the sheet's ornament inks: fixed alphas of the ink, a little stronger on a
@@ -94,8 +96,8 @@ func (r Roles) Hover() color.NRGBA { return r.Wash(0.06, 0.07) }
 func (r Roles) Press() color.NRGBA { return r.Wash(0.10, 0.12) }
 
 // Select is the open page's wash, Tone.select, which is Lithic.container. On Lithic's ladder
-// (Lithic, and every design on Ryoku's colours) that is the selection at .16 dark, .14 light
-// (Lithic.qml _withMinerals), solved over the ground. A round design on the desktop's colours
+// (Lithic, and every design on Ryoku's colours) that is the selection at the container alpha of
+// tokens.json (Lithic.qml _withMinerals), solved over the ground. A round design on the desktop's colours
 // wears the palette's own secondary container (Material), an opaque tone, returned as it is.
 // The ink on either is OnContainer (Tone.selectInk).
 func (r Roles) Select() color.NRGBA {
@@ -103,7 +105,7 @@ func (r Roles) Select() color.NRGBA {
 		return r.Container
 	}
 	if r.Dark {
-		return SRGBAlpha(r.Sel, r.Ground, 0.16)
+		return SRGBAlpha(r.Sel, r.Ground, tokens.AlphaContainerDark)
 	}
-	return SRGBAlpha(r.Sel, r.Ground, 0.14)
+	return SRGBAlpha(r.Sel, r.Ground, tokens.AlphaContainerLight)
 }

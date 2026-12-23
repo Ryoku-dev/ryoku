@@ -1,6 +1,7 @@
 #version 440
 // a box with its corners cut at 45 degrees, each turn an arc of 0.65 of the cut (spatial.js restEdge),
-// and a line of even width inside it. The item is 1 px larger than the box on every side.
+// and a line of even width inside it. With a reach in light.z the line shows only around the
+// point light.xy and fades out by there. The item is 1 px larger than the box on every side.
 //   qsb --glsl "100 es,120,150,300 es" --hlsl 50 --msl 12 -b -o cut.frag.qsb cut.frag
 layout(location = 0) in vec2 qt_TexCoord0;
 layout(location = 0) out vec4 fragColor;
@@ -12,6 +13,7 @@ layout(std140, binding = 0) uniform buf {
     vec4 cuts;
     vec4 fill;
     vec4 ink;
+    vec4 light;
 };
 
 const float DIAGONAL = 0.70710678;
@@ -38,5 +40,6 @@ void main() {
     float px = max(length(vec2(dFdx(p.x), dFdy(p.x))), 1e-4);
     float whole = clamp(0.5 - d / px, 0.0, 1.0);
     float inner = line > 0.0 ? clamp(0.5 - (d + line) / px, 0.0, 1.0) : whole;
-    fragColor = (fill * inner + (ink + fill * (1.0 - ink.a)) * (whole - inner)) * qt_Opacity;
+    vec4 edge = light.z > 0.0 ? ink * clamp(1.0 - distance(p + box * 0.5, light.xy) / light.z, 0.0, 1.0) : ink;
+    fragColor = (fill * inner + (edge + fill * (1.0 - edge.a)) * (whole - inner)) * qt_Opacity;
 }

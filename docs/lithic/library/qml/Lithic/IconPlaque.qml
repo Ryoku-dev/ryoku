@@ -38,6 +38,8 @@ Plaque {
             name: root.glyph
             ink: root.ink
             size: root.small ? root._s.size.iconPlaqueIconSmall : root._s.size.iconPlaqueIcon
+            scale: root._pressActive ? root._s.size.iconPressRatio : root._hoverActive ? root._s.size.iconHoverRatio : 1
+            ChiselNumberBehavior on scale { mark: true }
         }
     }
 

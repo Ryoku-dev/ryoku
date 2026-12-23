@@ -49,6 +49,8 @@ GroupHeader 1.0 GroupHeader.qml
 Header 1.0 Header.qml
 IconPlaque 1.0 IconPlaque.qml
 LiquidMark 1.0 LiquidMark.qml
+EdgeLight 1.0 EdgeLight.qml
+Lift 1.0 Lift.qml
 ListEditor 1.0 ListEditor.qml
 Marks 1.0 Marks.qml
 Menu 1.0 Menu.qml

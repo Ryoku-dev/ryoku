@@ -6,6 +6,8 @@ Item {
 
     property string kind: "list"
     property real inset: 0
+    // the page's outline answers the pointer; a list beside it stays quiet
+    property bool lit: kind === "work"
     property color fill: Lithic.paint(kind === "work" ? "pane" : "listPane", root._s)
     default property alias content: contentItem.data
     readonly property alias bodyItem: contentItem
@@ -26,13 +28,14 @@ Item {
     implicitWidth: contentImplicitWidth + inset * 2
     implicitHeight: contentImplicitHeight + inset * 2
 
-    // a pane is a step off the ground, and its vein hairline keeps its cut crisp
+    // a pane is told from the ground by its tone, not by a line
     CutRect {
         anchors.fill: parent
         fill: root.fill
         strokeColor: Lithic.paint("paneStroke", root._s)
         strokeWidth: root._s.size.hairline
         part: "pane"
+        lit: root.lit
         cutBottomLeft: 0
         cutBottomRight: 0
     }

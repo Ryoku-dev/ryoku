@@ -4,7 +4,7 @@ pragma Singleton
 import QtQuick
 
 QtObject {
-    readonly property var alpha: ({"disabled":0.5,"focusFill":0,"hatch":0.3,"hoverFill":0.1,"hoverInk":0.1,"hoverPlane":0.06,"onSel2":0.2,"pressFill":0,"pressPlane":0.06,"pressRow":0.08,"scrimDark":0.62,"scrimLight":0.45,"selMix":0.5,"workingBase":0.55})
+    readonly property var alpha: ({"containerDark":0.21,"containerLight":0.16,"disabled":0.5,"focusFill":0,"hatch":0.3,"hoverFill":0.1,"hoverInk":0.1,"hoverPlane":0.06,"onSel2":0.2,"pressFill":0,"pressPlane":0.06,"pressRow":0.08,"scrimDark":0.62,"scrimLight":0.45,"workingBase":0.55})
     readonly property QtObject breakpoint: QtObject {
         readonly property int expanded: 1280
         readonly property int medium: 760
@@ -26,7 +26,7 @@ QtObject {
         readonly property int token: 3
         readonly property int tooltip: 4
     }
-    readonly property var dye: ({"boost":{"gold":1.4,"ground":1,"vein":1.2},"chroma":{"gold":0.15,"ground":0.018,"ink":0.016,"jasper":0.17,"onGold":0.03,"onSel":0.03,"sel":0.03,"stone":0.018},"fallback":{"goldChroma":0.15,"goldHue":41,"groundChroma":0.005,"inkChroma":0.016,"jasperHue":16,"neutralHue":72,"selChroma":0.017,"stoneChroma":0.009},"mineral":{"amber":0.05,"jade":0.045,"jasper":0.055,"lapis":0.05},"tint":{"low":1.8,"medium":2.6}})
+    readonly property var dye: ({"boost":{"gold":1,"ground":1,"vein":1.2},"chroma":{"gold":0.15,"ground":0.012,"ink":0.022,"jasper":0.17,"onGold":0.06,"onSel":0.06,"sel":0.15,"stone":0.019},"fallback":{"goldChroma":0.15,"goldHue":41,"groundChroma":0.01,"inkChroma":0.016,"jasperHue":16,"neutralHue":72,"selChroma":0.017,"stoneChroma":0.016},"mineral":{"amber":0.05,"jade":0.045,"jasper":0.055,"lapis":0.05},"tint":{"low":1.8,"medium":2.6}})
     readonly property var edition: ({"fedora":"#6ea5cf","nixos":"#9299d3","void":"#6daf8c"})
     readonly property QtObject font: QtObject {
         readonly property var icons: ["Material Symbols Sharp"]
@@ -38,59 +38,60 @@ QtObject {
         readonly property int bladeFlex: 280
         readonly property int countUp: 640
         readonly property var curve: [0.2,0,0,1]
-        readonly property var curveClose: [0.55,0.02,0.72,0.55]
-        readonly property var curveMark: [0.2,0,0,1]
-        readonly property var curveMorph: [0.28,0.11,0.22,1]
-        readonly property var curveMove: [0.2,0,0,1]
-        readonly property var curveOpen: [0.23,0.72,0.28,1]
+        readonly property var curveClose: [0.21,0.15,0.18,1.01]
+        readonly property var curveMark: [0.25,0.18,0.2,1.18]
+        readonly property var curveMorph: [0.21,0.15,0.18,1.01]
+        readonly property var curveMove: [0.21,0.15,0.18,1.01]
+        readonly property var curveOpen: [0.21,0.15,0.18,1.01]
         readonly property var curveTint: [0.2,0,0,1]
-        readonly property int dialogIn: 300
+        readonly property int dialogIn: 400
         readonly property int dialogOut: 160
-        readonly property int drawerIn: 540
-        readonly property int drawerOut: 480
-        readonly property int dropdownIn: 440
-        readonly property int dropdownOut: 380
+        readonly property int drawerIn: 480
+        readonly property int drawerOut: 400
+        readonly property int dropdownIn: 400
+        readonly property int dropdownOut: 300
         readonly property int effects: 160
         readonly property int effectsFast: 120
         readonly property int effectsSlow: 320
         readonly property int field: 320
         readonly property int focusIn: 120
         readonly property int focusOut: 100
-        readonly property int glide: 320
-        readonly property int glideMax: 420
+        readonly property int glide: 570
+        readonly property int glideMax: 570
         readonly property int highlight: 1600
-        readonly property int hoverIn: 160
-        readonly property int hoverOut: 100
+        readonly property int hoverIn: 130
+        readonly property int hoverOut: 130
         readonly property int menuIn: 160
         readonly property int menuOut: 100
-        readonly property int morph: 560
+        readonly property int morph: 480
         readonly property int navigate: 200
         readonly property int notch: 200
+        readonly property int pictureZoom: 500
         readonly property int placardIn: 300
         readonly property int placardLife: 5000
         readonly property int placardOut: 220
-        readonly property int press: 90
-        readonly property int reveal: 200
-        readonly property int revealStagger: 40
+        readonly property int press: 80
+        readonly property int reveal: 300
+        readonly property int revealStagger: 24
         readonly property int rippleFade: 0
         readonly property int rippleGrow: 0
         readonly property int seal: 1480
-        readonly property int select: 240
-        readonly property int spatial: 320
-        readonly property int spatialFast: 240
-        readonly property int spatialSlow: 540
+        readonly property int select: 300
+        readonly property int spatial: 400
+        readonly property int spatialFast: 300
+        readonly property int spatialSlow: 480
         readonly property int sweep: 1280
-        readonly property int switchMove: 240
+        readonly property int switchMove: 300
         readonly property int tooltipDelay: 600
         readonly property int tooltipIn: 300
-        readonly property int unfold: 200
+        readonly property int unfold: 400
         readonly property int wakeFollow: 75
         readonly property int wakeSettle: 155
         readonly property int wheel: 140
         readonly property int working: 900
     }
-    readonly property var palette: ({"accents":{"gold":"primary","jasper":"error","scrim":"scrim","sel":"secondaryContainer","selMix":"primaryContainer"},"dye":{"ink":"onSurface","neutral":"surface"}})
-    readonly property var signature: ({"dark":{"edge":"#6b635b","fg":"#cdc4ba","fg2":"#b0a9a0","fg3":"#958f87","field":"#3a352f","gold":"#ce5e32","goldInk":"#dc6a3e","ground":"#0c0b09","jasper":"#eb596c","onGold":"#000000","onSel":"#000000","onSel2":"#1a100a","scrim":"#9e000000","sel":"#ce5e32","slab":"#24201c","stone1":"#14120f","stone2":"#191614","stone3":"#2d2924","stone4":"#312c27","vein":"#4c453f"},"darkHigh":{"edge":"#847c73","fg":"#e6dcd2","fg2":"#cdc4ba","fg3":"#b0a9a0","field":"#3a342e","gold":"#ce5e32","goldInk":"#ea784c","ground":"#070605","jasper":"#fa6777","onGold":"#000000","onSel":"#000000","onSel2":"#1a100a","scrim":"#9e000000","sel":"#ce5e32","slab":"#23201c","stone1":"#100e0c","stone2":"#171412","stone3":"#2f2b26","stone4":"#332e29","vein":"#635c55"},"light":{"edge":"#b0aaa3","fg":"#1e1a15","fg2":"#56504a","fg3":"#6b655f","field":"#e5e1de","gold":"#ce5e32","goldInk":"#b04313","ground":"#e9e7e4","jasper":"#ba334a","onGold":"#000000","onSel":"#000000","onSel2":"#1a100a","scrim":"#73000000","sel":"#ce5e32","slab":"#fefcfb","stone1":"#efecea","stone2":"#f4f2f0","stone3":"#ebe8e4","stone4":"#fffffe","vein":"#d4cfca"},"lightHigh":{"edge":"#99938c","fg":"#110c08","fg2":"#4c4641","fg3":"#605b55","field":"#e5e1de","gold":"#ce5e32","goldInk":"#aa3d07","ground":"#ebe9e6","jasper":"#b32d45","onGold":"#000000","onSel":"#000000","onSel2":"#1a100a","scrim":"#73000000","sel":"#ce5e32","slab":"#fffdfc","stone1":"#f0eeeb","stone2":"#f5f3f0","stone3":"#eae7e4","stone4":"#fffffe","vein":"#bebab4"}})
+    readonly property var palette: ({"accents":{"gold":"primary","jasper":"error","scrim":"scrim","sel":"primary"},"dye":{"ground":"surface","ink":"onSurface","neutral":"surfaceVariant"}})
+    readonly property var signature: ({"dark":{"edge":"#6d6357","fg":"#ece2d7","fg2":"#cac1b6","fg3":"#a69d93","field":"#3d352c","gold":"#ce5e32","goldInk":"#e7774d","ground":"#0e0a07","jasper":"#f16b7d","onGold":"#000000","onSel":"#000000","onSel2":"#1a100a","scrim":"#9e000000","sel":"#ce5e32","slab":"#2e2820","stone1":"#17130e","stone2":"#211c16","stone3":"#39322a","stone4":"#352e26","vein":"#4a4138"},"darkHigh":{"edge":"#8f8478","fg":"#faf0e5","fg2":"#e3d9ce","fg3":"#c2b9ae","field":"#3c342b","gold":"#ce5e32","goldInk":"#ea784c","ground":"#060402","jasper":"#fa6777","onGold":"#000000","onSel":"#000000","onSel2":"#1a100a","scrim":"#9e000000","sel":"#ce5e32","slab":"#2a231c","stone1":"#110c08","stone2":"#1b1610","stone3":"#372f27","stone4":"#312a23","vein":"#6b6157"},"light":{"edge":"#a59d94","fg":"#1f1810","fg2":"#4e463d","fg3":"#645c53","field":"#e5e0da","gold":"#ce5e32","goldInk":"#a33e0e","ground":"#ece7e2","jasper":"#ab2944","onGold":"#000000","onSel":"#000000","onSel2":"#1a100a","scrim":"#73000000","sel":"#ce5e32","slab":"#fffdfc","stone1":"#f1ede8","stone2":"#f6f2ef","stone3":"#efeae5","stone4":"#fffffe","vein":"#d3ccc5"},"lightHigh":{"edge":"#877f76","fg":"#100a04","fg2":"#3e362e","fg3":"#544c43","field":"#e4dfd9","gold":"#ce5e32","goldInk":"#983707","ground":"#ece7e2","jasper":"#9f1c3c","onGold":"#000000","onSel":"#000000","onSel2":"#1a100a","scrim":"#73000000","sel":"#ce5e32","slab":"#fffdfc","stone1":"#f1ede8","stone2":"#f6f2ef","stone3":"#eeeae5","stone4":"#fffffe","vein":"#b0aaa2"}})
     readonly property QtObject size: QtObject {
         readonly property int badgeDot: 6
         readonly property real bladeIndeterminateFraction: 0.25
@@ -109,6 +110,7 @@ QtObject {
         readonly property real brandPointerMidRatio: 0.14
         readonly property real brandPointerNearRatio: 0.06
         readonly property int cardInset: 21
+        readonly property real cardPressRatio: 0.97
         readonly property int catalogueDialogWidth: 720
         readonly property int catalogueGridGap: 4
         readonly property int catalogueTileHeight: 128
@@ -119,13 +121,13 @@ QtObject {
         readonly property int chartHatchLine: 1
         readonly property real chartLine: 1.5
         readonly property int chartTick: 4
-        readonly property int controlPressCutGrow: 3
-        readonly property int controlPressSink: 1
+        readonly property int controlPressCutGrow: 2
+        readonly property int controlPressSink: 0
         readonly property real designPreviewRatio: 1.6
         readonly property int dialogActionGap: 8
         readonly property int dialogActionsGap: 34
         readonly property int dialogConfirmFieldGap: 21
-        readonly property int dialogEnterTravel: 12
+        readonly property int dialogEnterTravel: 13
         readonly property int dialogExitTravel: 8
         readonly property int dialogMargin: 16
         readonly property int dialogPadding: 34
@@ -138,8 +140,10 @@ QtObject {
         readonly property int draftAsideMin: 300
         readonly property int draftFormMax: 600
         readonly property int draftWideAt: 820
-        readonly property int drawerCrest: 60
-        readonly property int dropdownCrest: 29
+        readonly property int drawerCrest: 9
+        readonly property int dropdownCrest: 9
+        readonly property int edgeLight: 190
+        readonly property real edgeLightLine: 1.5
         readonly property int emptyBodyMax: 420
         readonly property int emptyFrame: 72
         readonly property int emptyIcon: 30
@@ -174,12 +178,13 @@ QtObject {
         readonly property int headerProofGap: 8
         readonly property int headerSide: 36
         readonly property int headerTop: 30
+        readonly property real iconHoverRatio: 1.1
         readonly property int iconPlaque: 40
         readonly property int iconPlaqueIcon: 20
         readonly property int iconPlaqueIconSmall: 18
         readonly property int iconPlaqueSmall: 32
-        readonly property int liquidBow: 2
-        readonly property int liquidInset: 10
+        readonly property real iconPressRatio: 0.86
+        readonly property int lift: 4
         readonly property int listExpanded: 384
         readonly property int listInset: 10
         readonly property int listMedium: 320
@@ -195,7 +200,7 @@ QtObject {
         readonly property real menuVisibleItemsCount: 10.5
         readonly property int menuWidthMax: 360
         readonly property int menuWidthMin: 220
-        readonly property int morphBow: 19
+        readonly property int morphBow: 9
         readonly property int navBar: 0
         readonly property int navGap: 12
         readonly property int navHeight: 40
@@ -223,6 +228,7 @@ QtObject {
         readonly property int pickerHeightRow: 44
         readonly property int pickerInset: 14
         readonly property int pickerWidthMin: 160
+        readonly property real pictureZoomRatio: 1.045
         readonly property int pinnedTileMinHeight: 154
         readonly property int placardActionHeight: 32
         readonly property int placardActionInset: 13
@@ -295,11 +301,11 @@ QtObject {
         readonly property int sectionIndexRowGap: 4
         readonly property int sectionIndexWidth: 200
         readonly property int sectionInset: 0
-        readonly property int segmentGap: 0
-        readonly property int segmentHeight: 36
-        readonly property int segmentHeightRow: 36
-        readonly property int segmentInset: 4
-        readonly property int segmentLabelInset: 21
+        readonly property int segmentGap: 2
+        readonly property int segmentHeight: 32
+        readonly property int segmentHeightRow: 32
+        readonly property int segmentInset: 0
+        readonly property int segmentLabelInset: 13
         readonly property int settingsChoiceMin: 240
         readonly property int settingsControlMax: 320
         readonly property int settingsDetailGap: 2
@@ -383,7 +389,7 @@ QtObject {
         readonly property int windowMinHeight: 520
         readonly property int windowMinWidth: 640
         readonly property int workContentInset: 34
-        readonly property int workPaneRise: 8
+        readonly property int workPaneRise: 13
         readonly property int workingFlakeCount: 3
         readonly property real workingFlakeGapRatio: 0.1
         readonly property real workingFlakeHeightRatio: 0.5
@@ -398,7 +404,7 @@ QtObject {
         readonly property int s5: 34
         readonly property int s6: 55
     }
-    readonly property var tone: ({"dark":{"edge":0.505,"fg":0.951,"fg2":0.801,"fg3":0.689,"field":0.332,"gold":0.785,"goldInk":0.785,"ground":0.15,"jasper":0.74,"mineralField":0.305,"onGold":0.1,"onSel":0.1,"sel":0.825,"slab":0.246,"stone1":0.182,"stone2":0.204,"stone3":0.284,"stone4":0.298,"vein":0.396},"darkHigh":{"edge":0.59,"fg":0.976,"fg2":0.854,"fg3":0.772,"field":0.33,"gold":0.8,"goldInk":0.8,"ground":0.12,"jasper":0.78,"mineralField":0.345,"onGold":0.1,"onSel":0.08,"sel":0.9,"slab":0.245,"stone1":0.165,"stone2":0.195,"stone3":0.292,"stone4":0.305,"vein":0.48},"light":{"edge":0.742,"fg":0.221,"fg2":0.435,"fg3":0.508,"field":0.912,"gold":0.78,"goldInk":0.492,"ground":0.928,"jasper":0.495,"mineralField":0.925,"onGold":0.12,"onSel":0.959,"sel":0.221,"slab":0.993,"stone1":0.945,"stone2":0.962,"stone3":0.932,"stone4":0.999,"vein":0.858},"lightHigh":{"edge":0.665,"fg":0.18,"fg2":0.398,"fg3":0.474,"field":0.912,"gold":0.78,"goldInk":0.482,"ground":0.934,"jasper":0.48,"mineralField":0.92,"onGold":0.1,"onSel":0.989,"sel":0.159,"slab":0.996,"stone1":0.949,"stone2":0.964,"stone3":0.93,"stone4":1.0,"vein":0.79}})
+    readonly property var tone: ({"dark":{"edge":0.505,"fg":0.918,"fg2":0.815,"fg3":0.7,"field":0.335,"gold":0.82,"goldInk":0.82,"ground":0.15,"jasper":0.74,"mineralField":0.305,"onGold":0.28,"onSel":0.28,"sel":0.82,"slab":0.28,"stone1":0.189,"stone2":0.23,"stone3":0.322,"stone4":0.306,"vein":0.383},"darkHigh":{"edge":0.62,"fg":0.96,"fg2":0.89,"fg3":0.79,"field":0.33,"gold":0.88,"goldInk":0.88,"ground":0.11,"jasper":0.78,"mineralField":0.345,"onGold":0.16,"onSel":0.16,"sel":0.88,"slab":0.262,"stone1":0.16,"stone2":0.205,"stone3":0.312,"stone4":0.292,"vein":0.5},"light":{"edge":0.7,"fg":0.215,"fg2":0.4,"fg3":0.48,"field":0.908,"gold":0.78,"goldInk":0.488,"ground":0.93,"jasper":0.486,"mineralField":0.925,"onGold":0.12,"onSel":0.985,"sel":0.48,"slab":0.996,"stone1":0.947,"stone2":0.964,"stone3":0.94,"stone4":1.0,"vein":0.85},"lightHigh":{"edge":0.6,"fg":0.15,"fg2":0.34,"fg3":0.42,"field":0.905,"gold":0.78,"goldInk":0.47,"ground":0.93,"jasper":0.468,"mineralField":0.92,"onGold":0.1,"onSel":0.99,"sel":0.41,"slab":0.996,"stone1":0.948,"stone2":0.964,"stone3":0.938,"stone4":1.0,"vein":0.74}})
     readonly property QtObject type: QtObject {
         readonly property QtObject body: QtObject {
             readonly property string family: "sans"

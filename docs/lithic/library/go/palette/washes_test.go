@@ -4,6 +4,8 @@ import (
 	"image/color"
 	"math"
 	"testing"
+
+	"github.com/ryoku-dev/ryoku/docs/lithic/library/go/tokens"
 )
 
 // gioOver is what Gio paints for ink over under: a blend in linear light of the 8-bit ink and
@@ -55,7 +57,7 @@ func TestWashesLandOnQt(t *testing.T) {
 		{"guideLit", Roles.GuideLit, func(r Roles) color.NRGBA { return r.Fg }, 0.36, 0.42},
 		{"hover", Roles.Hover, func(r Roles) color.NRGBA { return r.Fg }, 0.06, 0.07},
 		{"press", Roles.Press, func(r Roles) color.NRGBA { return r.Fg }, 0.10, 0.12},
-		{"select", Roles.Select, func(r Roles) color.NRGBA { return r.Sel }, 0.16, 0.14},
+		{"select", Roles.Select, func(r Roles) color.NRGBA { return r.Sel }, tokens.AlphaContainerDark, tokens.AlphaContainerLight},
 	}
 	for _, dark := range []bool{true, false} {
 		roles := Signature(dark)

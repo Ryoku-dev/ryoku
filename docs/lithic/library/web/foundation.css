@@ -136,7 +136,8 @@ button {
 .l-setting-row::after,
 .l-design-tile__preview,
 .l-design-tile__text,
-.l-list-editor__item::before {
+.l-list-editor__item::before,
+.l-edge-light {
   --l-p-tl: var(--l-path-tl, var(--l-path));
   --l-p-tr: var(--l-path-tr, var(--l-path));
   --l-p-br: var(--l-path-br, var(--l-path));
@@ -325,9 +326,12 @@ button {
     curve to calc(var(--x0) + var(--e)) var(--top) with var(--x0) var(--top), close);
 }
 
-.l-place-row,
+.l-place-row {
+  --l-fill: var(--lithic-paint-row-on);
+}
+
 .l-place-chip {
-  --l-fill: var(--lithic-sel);
+  --l-fill: var(--lithic-paint-chip-on);
 }
 
 :is(.l-place-row, .l-place-chip):not(.l-cut) {
@@ -560,4 +564,80 @@ button {
     transition-delay: 0s !important;
     transition-duration: 0s !important;
   }
+}
+
+/* A tile that answers the pointer: .l-lift takes the hover and keeps its place, .l-lift__art rises
+   and presses in, an img in it zooms, and .l-lift__glow under it shines in --l-glow, the picture's
+   own colour. Another style sets no lift, so nothing moves there. */
+.l-lift {
+  position: relative;
+}
+
+.l-lift__art {
+  position: relative;
+  transition: transform var(--l-spring-mark);
+}
+
+.l-lift__art img {
+  transition: transform var(--lithic-motion-picture-zoom) var(--lithic-motion-curve-move);
+}
+
+.l-lift__glow {
+  position: absolute;
+  inset: 18% 3% calc(var(--lithic-size-lift) * -2.5);
+  background: var(--l-glow, transparent);
+  filter: blur(15px);
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity var(--lithic-motion-select) var(--lithic-motion-curve-tint);
+}
+
+.l-lift:is(:hover, [data-l-state="hover"]) > .l-lift__art {
+  transform: translateY(calc(var(--lithic-size-lift) * -1));
+}
+
+.l-lift:is(:hover, [data-l-state="hover"]) > .l-lift__art img {
+  transform: scale(var(--lithic-size-picture-zoom-ratio));
+}
+
+.l-lift:is(:hover, [data-l-state="hover"]) > .l-lift__glow {
+  opacity: calc(var(--lithic-size-lift) / 1px * 0.155);
+}
+
+.l-lift:is(:active, [data-l-state="pressed"]) > .l-lift__art {
+  transform: scale(var(--lithic-size-card-press-ratio));
+  transition-duration: var(--lithic-motion-press);
+}
+
+/* A cut outline lit in the accent around the pointer. edgelight.js writes --l-light-x and -y on
+   a work pane or an element with data-l-lit, and lays this child in it. */
+.l-edge-light {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  pointer-events: none;
+  opacity: 0;
+  --l-path-tl: var(--l-actual-tl, var(--lithic-corner-pane));
+  --l-path-tr: var(--l-actual-tr, var(--lithic-corner-pane));
+  --l-path-br: var(--l-actual-br, var(--lithic-corner-pane));
+  --l-path-bl: var(--l-actual-bl, var(--lithic-corner-pane));
+  --l-path-in: var(--lithic-size-edge-light-line);
+  clip-path: var(--l-cut-on) polygon(evenodd, var(--l-cut-path), var(--l-cut-inside));
+  background: radial-gradient(circle max(1px, var(--lithic-size-edge-light)) at var(--l-light-x, -999px) var(--l-light-y, -999px),
+    color-mix(in srgb, var(--lithic-sel) 85%, transparent), transparent);
+  transition: opacity var(--lithic-motion-hover-in) var(--lithic-motion-curve-tint);
+}
+
+[data-l-light] > .l-edge-light {
+  opacity: 1;
+}
+
+/* a style that rounds its corners has no such light */
+[data-lithic-design]:not([data-lithic-design="lithic"]) .l-edge-light {
+  display: none;
+}
+
+[data-l-reduce] :is(.l-lift__art, .l-lift__art img, .l-design-tile__preview > img, .l-icon-plaque > .l-glyph, .l-rail-destination > .l-glyph) {
+  transform: none !important;
+  transition: none;
 }

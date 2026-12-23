@@ -35,7 +35,7 @@ func TestNativeTabStyle(t *testing.T) {
 	const named = `{"surface":"#002749","surfaceContainer":"#112233","onSurface":"#f5f7ff","onSurfaceVariant":"#b6c3dc",
 		"secondaryContainer":"#33476c","onSecondaryContainer":"#f6f1ff"}`
 	record := regexp.MustCompile(`^(?:[0-9A-F]{6} ){4}[0-9]+$`)
-	for design, corner := range map[string]string{"lithic": "3", "material": "0", "adwaita": "9", "fluent": "4"} {
+	for design, corner := range map[string]string{"lithic": "4", "material": "0", "adwaita": "9", "fluent": "4"} {
 		ryoku := style(design, "ryoku", "standard", "off", "{}")
 		if got := style(design, "ryoku", "standard", "medium", named); got != ryoku {
 			t.Fatalf("%s: a named scheme or tint changed Ryoku colours: %q != %q", design, got, ryoku)

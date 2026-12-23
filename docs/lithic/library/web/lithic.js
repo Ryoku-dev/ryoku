@@ -7,6 +7,7 @@ import './segmented.js';
 import './lists.js';
 import './overlays.js';
 import './ripple.js';
+import './edgelight.js';
 
 export * from './core.js';
 export {showDialog, hideDialog} from './overlays.js';

@@ -242,7 +242,7 @@ func TestMaterialKeepsTheLadderForMissingRoles(t *testing.T) {
 	assertColor(t, "onSel keeps the ladder", r.OnSel, ladder.OnSel)
 	assertColor(t, "onSel2 mixes the new selection", r.OnSel2, Mix(ladder.OnSel, partial.Roles["primary"], tokens.AlphaOnSel2))
 	// the container comes from the ladder's selection: _withMinerals runs before the primary
-	assertColor(t, "container", r.Container, WithAlpha(ladder.Sel, 0.16))
+	assertColor(t, "container", r.Container, WithAlpha(ladder.Sel, tokens.AlphaContainerDark))
 	assertColor(t, "onContainer", r.OnContainer, ladder.Fg)
 	assertColor(t, "scrim", r.Scrim, ladder.Scrim)
 	// the failed field keeps the toned jasper's hue, as Lithic.qml computes the fields first
@@ -253,7 +253,7 @@ func TestMaterialKeepsTheLadderForMissingRoles(t *testing.T) {
 func TestContainerOnTheLadder(t *testing.T) {
 	for _, dark := range []bool{true, false} {
 		r := Signature(dark)
-		alpha := map[bool]float32{true: 0.16, false: 0.14}[dark]
+		alpha := map[bool]float32{true: tokens.AlphaContainerDark, false: tokens.AlphaContainerLight}[dark]
 		assertColor(t, "container", r.Container, WithAlpha(r.Sel, alpha))
 		assertColor(t, "onContainer", r.OnContainer, r.Fg)
 	}
@@ -411,7 +411,7 @@ func TestPlanesReadTheStyleFiles(t *testing.T) {
 		style design.Style
 		want  Planes
 	}{
-		{design.Lithic, Planes{r.Ground, r.Stone2, r.Vein, r.Slab, r.Vein}},
+		{design.Lithic, Planes{r.Ground, r.Stone2, clear, r.Slab, clear}},
 		{design.Material, Planes{r.Stone3, r.Ground, clear, r.Stone3, clear}},
 		{design.Adwaita, Planes{r.Stone3, r.Ground, clear, r.Stone4, clear}},
 		{design.Fluent, Planes{r.Ground, r.Stone3, r.Vein, r.Stone4, WithAlpha(r.Vein, 0.7)}},
