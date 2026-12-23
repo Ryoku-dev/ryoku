@@ -109,6 +109,11 @@ GameBarCard {
             return card.voice.backendLabel.length > 0
                 ? line + "  " + card.voice.backendLabel : line;
         }
+        // the bridge speaks English: these two are the lines a person meets
+        if (card.voice.errorMessage === "Discord is not running")
+            return I18n.tr("Discord is not running");
+        if (card.voice.errorMessage.indexOf("does not support Discord voice") >= 0)
+            return I18n.tr("This client does not support Discord voice authorization. Vesktop needs the Ryoku voice companion; use Install voice companion in the Voice widget.");
         if (card.voice.errorMessage.length > 0)
             return card.voice.errorMessage;
         if (card.voice.status === "authenticated")

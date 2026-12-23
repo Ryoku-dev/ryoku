@@ -83,6 +83,8 @@ GameBarCard {
                         text: card.present
                             ? (card.artist.length > 0 ? card.artist : I18n.tr("Unknown artist"))
                             : I18n.tr("Start a track in any player")
+                        wrapMode: Text.WordWrap
+                        maximumLineCount: 2
                         typeRole: "detail"
                         inkRole: "fg2"
                     }

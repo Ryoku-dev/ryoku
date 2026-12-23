@@ -110,7 +110,7 @@ Item {
         Text {
             anchors.horizontalCenter: parent.horizontalCenter
             visible: face.showDate
-            text: Qt.formatDate(Now.date, "ddd, MMM d")
+            text: Now.date.toLocaleDateString(TimeFormat.locale, I18n.tr("ddd, MMM d"))
             color: face.inkDim
             font.family: Theme.font
             font.pixelSize: Math.round(13 * face.s)

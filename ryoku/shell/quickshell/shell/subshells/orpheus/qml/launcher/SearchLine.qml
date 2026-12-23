@@ -131,6 +131,9 @@ FocusScope {
             color: K.Style.inkMuted
             font.family: K.Style.font
             font.pixelSize: K.Style.headline
+            // a long language shrinks the placeholder a little before it is cut
+            fontSizeMode: Text.HorizontalFit
+            minimumPixelSize: Math.round(K.Style.headline * 0.75)
             font.weight: Font.Normal
             elide: Text.ElideRight
         }

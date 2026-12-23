@@ -228,6 +228,7 @@ GameBarCard {
         Label {
             width: parent.width
             text: I18n.tr("Display refresh, not a game's frame rate.")
+            wrapMode: Text.WordWrap
             typeRole: "caption"
             inkRole: "fg3"
         }

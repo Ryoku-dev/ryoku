@@ -168,9 +168,17 @@ Item {
                     chosen: tab.marked
                 }
                 Text {
+                    id: tabName
                     x: Math.round(26 * root.s)
-                    y: root.compact ? Math.round((parent.height - height) / 2) : Math.round(11 * root.s)
-                    width: parent.width - x - Math.round(14 * root.s)
+                    y: root.compact ? Math.round((parent.height - contentHeight) / 2) : Math.round(11 * root.s)
+                    width: parent.width - x - Math.round(12 * root.s)
+                    // a long name takes a second line, and only then a smaller size
+                    height: Math.round(36 * root.s)
+                    wrapMode: Text.WordWrap
+                    maximumLineCount: 2
+                    fontSizeMode: Text.Fit
+                    minimumPixelSize: Math.round(11 * root.s)
+                    lineHeight: 0.95
                     text: String(root.labels[tab.modelData] || "")
                     color: tab.dim ? Lithic.fg3 : tab.marked ? Lithic.fg : Lithic.fg2
                     font.family: Look.sans
@@ -192,7 +200,7 @@ Item {
                 Row {
                     x: Math.round(26 * root.s)
                     visible: !root.compact
-                    y: Math.round(37 * root.s)
+                    y: Math.max(Math.round(37 * root.s), Math.round(tabName.y + tabName.contentHeight + 3 * root.s))
                     spacing: Math.round(8 * root.s)
 
                     Text {

@@ -12808,7 +12808,7 @@
   "david.png": "david.png",
   "day": "ημέρα",
   "days": "ημέρες",
-  "ddd, MMM d": "EEE, d MMM",
+  "ddd, MMM d": "ddd, MMM d",
   "dedicated ESP": "αποκλειστική ESP",
   "dedicated Ryoku ESP; existing %s ESP is untouched": "dedicated Ryoku ESP· υπάρχον %s ESP παραμένει ανέπαφο",
   "dedicated bootloader: blkid found no PARTUUID for the existing ESP %s.": "dedicated bootloader: blkid δεν βρήκε PARTUUID για ESP %s",

@@ -132,7 +132,7 @@ Item {
                 visible: root.identity
                 anchors.right: parent.right
                 anchors.verticalCenter: parent.verticalCenter
-                text: Qt.formatDateTime(clock.date, I18n.tr("ddd d MMM")) + " · " + TimeFormat.format(clock.date)
+                text: clock.date.toLocaleDateString(TimeFormat.locale, I18n.tr("ddd d MMM")) + " · " + TimeFormat.format(clock.date)
                 color: Lithic.fg2
                 font.family: QsLook.mono
                 font.pixelSize: Math.round(9 * root.s)
@@ -205,7 +205,7 @@ Item {
                     renderType: Text.NativeRendering
                 }
                 Text {
-                    text: [Qt.formatDateTime(clock.date, I18n.tr("ddd, d MMM")), root.upFor].filter(part => part.length > 0).join(" · ")
+                    text: [clock.date.toLocaleDateString(TimeFormat.locale, I18n.tr("ddd, d MMM")), root.upFor].filter(part => part.length > 0).join(" · ")
                     color: Lithic.fg2
                     font.family: QsLook.sans
                     font.pixelSize: Math.round(12 * root.s)

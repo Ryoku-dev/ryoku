@@ -115,7 +115,10 @@ Item {
                         spacing: Math.round(6 * root.s)
 
                         Symbol {
+                            id: mark
+                            // the word comes first: the glyph goes when both will not fit
                             visible: name.length > 0 && root.cell > Math.round(96 * root.s)
+                                && width + parent.spacing + word.implicitWidth + 8 * root.s <= root.cell
                             anchors.verticalCenter: parent.verticalCenter
                             s: root.s
                             name: root.glyphs[segment.modelData] || ""
@@ -124,7 +127,13 @@ Item {
                             chosen: segment.chosen
                         }
                         Text {
+                            id: word
                             anchors.verticalCenter: parent.verticalCenter
+                            width: Math.min(implicitWidth, root.cell - 8 * root.s - (mark.visible ? mark.width + parent.spacing : 0))
+                            horizontalAlignment: Text.AlignHCenter
+                            wrapMode: Text.WordWrap
+                            maximumLineCount: 2
+                            lineHeight: 0.9
                             text: root.label(segment.modelData)
                             color: segment.ink
                             font.family: QsLook.sans

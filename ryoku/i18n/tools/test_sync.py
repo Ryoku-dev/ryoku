@@ -92,6 +92,9 @@ class BrokenTranslationTest(unittest.TestCase):
                         ("Press Super + K", "Pulsa Super + K"), ("<command>", "<orden>")):
             self.assertEqual(sync.broken(src, tr), "", (src, tr))
         self.assertEqual(sync.broken("Shift+Del", "Mayús+Supr", human=True), "")
+        self.assertTrue(sync.broken("ddd, d MMM", "TTT, T. MMM"))
+        for good in ("d 'de' MMMM", "MMM d日(ddd)"):
+            self.assertEqual(sync.broken("ddd, d MMM", good), "", good)
 
     def test_shipped_catalogues_are_not_broken(self):
         self.assertEqual(sync.check_broken(), [])

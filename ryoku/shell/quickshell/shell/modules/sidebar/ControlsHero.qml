@@ -228,7 +228,7 @@ Item {
                 Micro {
                     anchors.right: parent.right
                     s: root.s
-                    text: Qt.formatDateTime(clock.date, I18n.tr("ddd, MMM d"))
+                    text: clock.date.toLocaleDateString(TimeFormat.locale, I18n.tr("ddd, MMM d"))
                 }
             }
         }

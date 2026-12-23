@@ -554,6 +554,9 @@ KEPT = (("a {name} placeholder", re.compile(r"\{[A-Za-z0-9_.]*\}")),
         ("a `command`", re.compile(r"`[^`]*`")))
 COMBO = re.compile(r"\b(?:Super|Ctrl|Alt|Shift)(?:\s?\+\s?\w+)+")
 MODIFIER = re.compile(r"(?<![A-Za-z])(?:Super|Ctrl|Alt|Shift)(?![A-Za-z])")
+# a Qt date format ("ddd, d MMM"): its letters are orders, not words. Quoted
+# text ('de') and other scripts are free.
+DATE_FORMAT = re.compile(r"(?=.*(?:ddd|MMM|yyyy))[dMyHhms:,./ \-]+")
 
 
 def broken(src, tr, human=False):
@@ -568,6 +571,8 @@ def broken(src, tr, human=False):
     keys = set() if human else {k for combo in COMBO.findall(src) for k in MODIFIER.findall(combo)}
     if keys - set(MODIFIER.findall(tr)):
         return "a key name"
+    if DATE_FORMAT.fullmatch(src) and re.search(r"[a-zA-Z]", re.sub(r"'[^']*'|[dMyHhmsAPapt]", "", tr)):
+        return "a date format letter"
     return ""
 
 
@@ -580,6 +585,8 @@ PROTECTED = re.compile("|".join([PLACEHOLDER.pattern] + [p.pattern for _, p in K
 def pseudo(s):
     """A stand-in translation for layout tests: accented, about 35% longer and
     bracketed, so a cut, an overlap or a string nobody translates shows at once."""
+    if DATE_FORMAT.fullmatch(s):
+        return s
     parts, last = [], 0
     for m in PROTECTED.finditer(s):
         parts += [s[last:m.start()].translate(ACCENTED), m.group(0)]

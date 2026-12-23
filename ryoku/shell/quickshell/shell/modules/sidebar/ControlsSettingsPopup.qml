@@ -163,7 +163,7 @@ QQC.Popup {
                         font.family: QsLook.sans
                         font.pixelSize: Math.round(14 * root.s)
                         font.weight: Font.Medium
-                        elide: Text.ElideRight
+                        wrapMode: Text.WordWrap
                         renderType: Text.NativeRendering
                     }
                     Text {

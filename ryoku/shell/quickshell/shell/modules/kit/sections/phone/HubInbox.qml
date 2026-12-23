@@ -29,7 +29,7 @@ Column {
     }
     function stamp(at) {
         const when = new Date(at * 1000);
-        const day = when.toDateString() === new Date().toDateString() ? "" : Qt.formatDate(when, "MMM d") + " · ";
+        const day = when.toDateString() === new Date().toDateString() ? "" : when.toLocaleDateString(TimeFormat.locale, I18n.tr("MMM d")) + " · ";
         return day + TimeFormat.format(when);
     }
     function size(bytes) {

@@ -199,7 +199,7 @@ GameBarCard {
         Segmented {
             anchors.horizontalCenter: parent.horizontalCenter
             anchors.bottom: parent.bottom
-            width: 220 * card.s
+            width: Math.min(parent.width, Math.max(220 * card.s, implicitWidth))
             model: [I18n.tr("Screenshots"), I18n.tr("Recordings")]
             currentIndex: card.mode === "clips" ? 1 : 0
             onActivated: index => card.mode = index === 1 ? "clips" : "shots"

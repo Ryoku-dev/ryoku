@@ -12808,7 +12808,7 @@
   "david.png": "david.png",
   "day": "nap",
   "days": "napok",
-  "ddd, MMM d": "EEE, MMM d",
+  "ddd, MMM d": "ddd, MMM d",
   "dedicated ESP": "dedikált ESP",
   "dedicated Ryoku ESP; existing %s ESP is untouched": "dedikált Ryoku ESP; meglévő %s ESP érintetlen marad",
   "dedicated bootloader: blkid found no PARTUUID for the existing ESP %s.": "dedikált bootloader: blkid nem talált PARTUUID-t a meglévő ESP-hez: %s.",
