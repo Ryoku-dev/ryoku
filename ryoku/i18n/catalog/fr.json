@@ -714,7 +714,7 @@
   "%s asking %s to diagnose %s": "%s demande à %s de diagnostiquer %s",
   "%s came back read-only after fsck.fat: the volume has errors the repair could not clear, back it up and recreate it": "%s est revenu en lecture seule après fsck.fat: le volume a des erreurs que la réparation n'a pas pu corriger, sauvegardez-le et recréez-le",
   "%s choice %q is unavailable on %s: %s": "Le choix %s %q n'est pas disponible sur %s: %s",
-  "%s choice '%s' is unavailable on %s: %s": "Le choix '%s' de %s est indisponible sur %s: %s",
+  "%s choice '%s' is unavailable on %s: %s": "Le choix %s '%s' est indisponible sur %s: %s",
   "%s config materialized in ~/.config/%s": "Config %s matérialisée dans ~/.config/%s",
   "%s could not be installed": "%s n'a pas pu être installé",
   "%s diagnostic report written to %s": "Rapport diagnostic %s écrit dans %s",
