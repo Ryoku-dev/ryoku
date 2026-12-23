@@ -181,6 +181,19 @@ func probeFile(path string) (content string, exists, readable bool) {
 	return content, exists, readable
 }
 
+// probeLimineDefaults reads limine's defaults. Alongside installs before 2.0.8
+// left the file root-only (#1251); it holds no secret and ships 0644, so a repair
+// run opens it again.
+func probeLimineDefaults(checkOnly bool) (content string, exists, readable bool) {
+	content, exists, readable, err := probeFileError(limineDefaultsPath)
+	if !checkOnly && errors.Is(err, os.ErrPermission) && limineChmod(limineDefaultsPath) == nil {
+		return probeFile(limineDefaultsPath)
+	}
+	return content, exists, readable
+}
+
+var limineChmod = func(path string) error { return sys.Sudo("chmod", "0644", path) }
+
 func probeFileError(path string) (content string, exists, readable bool, err error) {
 	b, err := os.ReadFile(path)
 	if err == nil {
@@ -811,7 +824,7 @@ func reconcileLimineUKITree(checkOnly bool) recResult {
 	if !liminePkgInstalled("limine") {
 		return okRes(i18n.T("not a limine-managed boot on this box"))
 	}
-	defaults, defaultsExist, defaultsReadable := probeFile(limineDefaultsPath)
+	defaults, defaultsExist, defaultsReadable := probeLimineDefaults(checkOnly)
 	if !defaultsExist {
 		return okRes(i18n.T("limine box without the UKI design (no ENABLE_UKI); nothing to converge"))
 	}
@@ -957,7 +970,7 @@ func reconcileLimineOSName(checkOnly bool) recResult {
 	if !doctorPackageInstalled("limine-snapper-sync") {
 		return okRes(i18n.T("limine snapshot sync is not installed"))
 	}
-	cur, exists, readable := probeFile(path)
+	cur, exists, readable := probeLimineDefaults(checkOnly)
 	if exists && !readable {
 		return warnRes(i18n.T("cannot read %s to verify snapshot sync OS name"), path).
 			withFix("sudo ryoku doctor --check")

@@ -488,4 +488,15 @@ func TestReconcileLimineDefaultsUnreadable(t *testing.T) {
 	if resOS.remedy != "sudo ryoku doctor --check" {
 		t.Errorf("expected remedy 'sudo ryoku doctor --check', got %q", resOS.remedy)
 	}
+
+	// a repair run opens the file again (#1251); a check never touches it
+	origChmod := limineChmod
+	t.Cleanup(func() { limineChmod = origChmod })
+	limineChmod = func(path string) error { return os.Chmod(path, 0o644) }
+	if _, _, readable := probeLimineDefaults(true); readable {
+		t.Error("a check changed the mode of the defaults")
+	}
+	if content, _, readable := probeLimineDefaults(false); !readable || !strings.Contains(content, "ENABLE_UKI=yes") {
+		t.Errorf("a repair run left the defaults unreadable: %q", content)
+	}
 }

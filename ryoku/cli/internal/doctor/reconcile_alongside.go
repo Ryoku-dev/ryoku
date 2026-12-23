@@ -1,6 +1,8 @@
 package doctor
 
 import (
+	"errors"
+	"os"
 	"os/exec"
 	"strings"
 
@@ -84,7 +86,13 @@ func reconcileAlongsideBootEntry(_ bool) recResult {
 	if !limineManagedBoot() {
 		return unmanagedBootResult()
 	}
-	if !isAlongsideSystem(readFileSafe("/etc/fstab"), sys.Exists(alongsideHopPath)) {
+	fstab := readFileSafe("/etc/fstab")
+	_, hopErr := os.Stat(alongsideHopPath)
+	if errors.Is(hopErr, os.ErrPermission) && fstabHasMount(fstab, "/efi") {
+		return noteRes(i18n.T("cannot look into /efi without root, so the alongside boot entry was not checked")).
+			withFix("sudo ryoku doctor --check")
+	}
+	if !isAlongsideSystem(fstab, hopErr == nil) {
 		return okRes(i18n.T("not an alongside install (no shared ESP at /efi with our stage-1 hop)"))
 	}
 	if !sys.Has("efibootmgr") {

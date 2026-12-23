@@ -148,7 +148,9 @@ ryoku_limine_conf_set() {
     cat "$file" >"$tmp"
     printf '%s=%s\n' "$key" "$value" >>"$tmp"
   fi
-  mv "$tmp" "$file"
+  # not mv: mktemp's 0600 would hide the file from the user's own ryoku doctor
+  cat "$tmp" >"$file" || return 1
+  rm -f "$tmp"
 }
 
 ryoku_boot_default_kernel() {

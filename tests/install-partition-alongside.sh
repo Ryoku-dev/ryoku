@@ -562,6 +562,7 @@ efi_uuid="$(awk '$2=="/efi"{sub(/^UUID=/,"",$1); print $1}' "$tgt/etc/fstab")"
 grep -qE '^UUID=[^[:space:]]+[[:space:]]+/efi[[:space:]]+vfat' "$tgt/etc/fstab" \
   || fail "plumbing: /efi fstab line is malformed: $(grep -F /efi "$tgt/etc/fstab")"
 
+[[ $(stat -c %a "$tgt/etc/default/limine") == "$(stat -c %a "$root/system/boot/limine/default.conf")" ]] || fail "plumbing: finalize changed the mode of /etc/default/limine (doctor cannot read a root-only one)"
 grep -qxF 'FIND_BOOTLOADERS=no' "$tgt/etc/default/limine" || fail "plumbing: finalize did not set FIND_BOOTLOADERS=no (would re-add duplicate fallback entries)"
 grep -qxF 'TARGET_OS_NAME="Ryoku Linux"' "$tgt/etc/default/limine" || fail "plumbing: TARGET_OS_NAME not pinned to \"Ryoku Linux\""
 
