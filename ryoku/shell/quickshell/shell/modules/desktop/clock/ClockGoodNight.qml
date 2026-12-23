@@ -25,13 +25,15 @@ Item {
     readonly property var t: Clk.parts(Now.date, Config.clock24h)
     readonly property var dp: Clk.dateParts(Now.date, Svc.Config.formatLoc)
 
-    // greeting by hour, split into two stacked words (GOOD / <part>).
-    readonly property string greetWord: {
+    // greeting by hour, one phrase so its words agree, stacked at the first space.
+    readonly property var greeting: {
         var h = Now.date.getHours();
-        if (h >= 5 && h < 12) return Ui.I18n.tr("Morning");
-        if (h >= 12 && h < 17) return Ui.I18n.tr("Afternoon");
-        if (h >= 17 && h < 21) return Ui.I18n.tr("Evening");
-        return Ui.I18n.tr("Night");
+        var s = h >= 5 && h < 12 ? Ui.I18n.tr("Good morning")
+            : h >= 12 && h < 17 ? Ui.I18n.tr("Good afternoon")
+            : h >= 17 && h < 21 ? Ui.I18n.tr("Good evening")
+            : Ui.I18n.tr("Good night");
+        var cut = s.indexOf(" ");
+        return cut < 0 ? [s] : [s.slice(0, cut), s.slice(cut + 1)];
     }
 
     implicitWidth: box.width * face.s
@@ -53,17 +55,18 @@ Item {
             Column {
                 anchors.horizontalCenter: parent.horizontalCenter
                 spacing: 12
-                Text {
-                    anchors.horizontalCenter: parent.horizontalCenter
-                    text: Ui.I18n.tr("Good").toUpperCase(); color: face.ink
-                    font.family: Theme.display; font.weight: Font.Medium
-                    font.pixelSize: 26; font.letterSpacing: 10
-                }
-                Text {
-                    anchors.horizontalCenter: parent.horizontalCenter
-                    text: face.greetWord.toUpperCase(); color: face.ink
-                    font.family: Theme.display; font.weight: Font.Medium
-                    font.pixelSize: 26; font.letterSpacing: 10
+                Repeater {
+                    model: face.greeting
+                    Text {
+                        required property string modelData
+                        anchors.horizontalCenter: parent.horizontalCenter
+                        width: box.width
+                        horizontalAlignment: Text.AlignHCenter
+                        fontSizeMode: Text.HorizontalFit
+                        text: modelData.toUpperCase(); color: face.ink
+                        font.family: Theme.display; font.weight: Font.Medium
+                        font.pixelSize: 26; font.letterSpacing: 10
+                    }
                 }
             }
 
