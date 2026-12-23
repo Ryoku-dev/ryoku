@@ -42,17 +42,21 @@ cleanup_proof() {
 }
 trap cleanup_proof EXIT
 
+session_state=""
 session_alive() {
     local state
     state="$(loginctl show-session "$session_id" -p State --value 2>/dev/null)" || return 1
+    session_state=$state
     [[ $state == active || $state == online ]]
 }
 
 sleep_while_session_alive() {
-    local remaining=$1
+    local remaining=$1 before=$session_state
     while (( remaining > 0 )); do
         sleep 1
         session_alive || return 1
+        # Back from another tty: the desktop is showing, so lock it now.
+        [[ $before == online && $session_state == active ]] && return 0
         remaining=$((remaining - 1))
     done
 }

@@ -187,6 +187,21 @@ ShellRoot {
         requestProof(lockSecure ? "publish" : "clear")
     }
 
+    // A compositor may refuse a lock, or give it up when it cannot draw it (a tty
+    // switch, a stalled GPU). Staying alive then would hold lock.sh's guard with
+    // nothing locked, and every later lock would be skipped. Leave with an error:
+    // lock.sh starts a fresh client. An existing lock stays up without us.
+    function abandonLock(reason) {
+        console.error("lockscreen:", reason + "; starting over")
+        Qt.exit(1)
+    }
+
+    Timer {
+        interval: 15000
+        running: !shellRoot.lockSecure && shellRoot.sessionLocked && sddmShim.loginSessionActive
+        onTriggered: shellRoot.abandonLock("not secure after 15 s")
+    }
+
     SddmShim {
         id: sddmShim
         themePath: shellRoot.themePath
@@ -444,6 +459,8 @@ ShellRoot {
                         shellRoot.proofPublished = false
                         sddmShim.armWhenReady = false
                         shellRoot.requestProof("publish")
+                    } else if (shellRoot.sessionLocked) {
+                        shellRoot.abandonLock("the compositor ended the lock")
                     } else {
                         shellRoot.proofPublished = false
                         shellRoot.relockPending = false

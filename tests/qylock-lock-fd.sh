@@ -57,8 +57,7 @@ exit 0
 EOF
 cat >"$tmp/fakebin/loginctl" <<'EOF'
 #!/usr/bin/env bash
-[[ $(cat "$QYLOCK_TEST_SESSION_STATE") == active ]] || exit 1
-printf 'active\n'
+grep -xE 'active|online' "$QYLOCK_TEST_SESSION_STATE"
 EOF
 chmod +x "$tmp/fakebin/quickshell" "$tmp/fakebin/ryoku" \
   "$tmp/fakebin/killall" "$tmp/fakebin/loginctl"
@@ -134,6 +133,29 @@ if kill -0 "$lock_pid" 2>/dev/null; then
   exit 1
 fi
 wait "$lock_pid"
+
+# While another tty is in front the wrapper backs off. Coming back shows the
+# desktop, so the next attempt must not wait for the rest of that pause.
+: >"$attempts"
+printf 'online\n' >"$session_state"
+RYOKU_QYLOCK_LOCK_SCRIPT="$dir/lock.sh" \
+  bash "$repo/ryoku/lockscreen/ryoku-qylock-lock" 2>/dev/null &
+lock_pid=$!
+for _ in {1..300}; do
+  [[ $(wc -l <"$attempts") -ge 6 ]] && break
+  sleep 0.05
+done
+sleep 1 # the eight second pause has begun
+before="$(wc -l <"$attempts")"
+printf 'active\n' >"$session_state"
+sleep 2.5
+after="$(wc -l <"$attempts")"
+printf 'closed\n' >"$session_state"
+wait "$lock_pid" || true
+if (( before < 6 || after <= before )); then
+  printf 'qylock-fd: coming back from another tty left the desktop unlocked (%s then %s attempts)\n' "$before" "$after" >&2
+  exit 1
+fi
 
 # Quickshell ends only its direct children. A watcher the shim starts through a
 # pipeline or in the background outlives the lock and keeps its scope (#1201).
