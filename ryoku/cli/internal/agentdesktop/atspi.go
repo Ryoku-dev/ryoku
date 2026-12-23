@@ -589,9 +589,17 @@ func (s *uiSnapshot) shorten() {
 	keep := func(el uiElement) bool {
 		return slices.Contains(el.States, "focused") || el.Role == "document web" || el.Role == "dialog" || el.Role == "alert" || el.Role == "password text"
 	}
-	for _, scrolledOff := range []bool{true, false} {
+	// GTK 3 lists every file of a folder and gives no place for those out of
+	// view: they pushed Save and Cancel off the end
+	for _, drop := range []func(uiElement) bool{
+		func(el uiElement) bool { return el.Off },
+		func(el uiElement) bool {
+			return el.Box == nil && slices.Contains([]string{"list item", "table cell", "tree item"}, el.Role)
+		},
+		func(uiElement) bool { return true },
+	} {
 		for i := len(s.Elements) - 1; i >= 0 && over > 0; i-- {
-			if el := s.Elements[i]; el.Off == scrolledOff && !keep(el) {
+			if el := s.Elements[i]; drop(el) && !keep(el) {
 				delete(s.Refs, el.Ref)
 				s.Elements = slices.Delete(s.Elements, i, i+1)
 				over--

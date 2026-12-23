@@ -50,7 +50,7 @@ type deskLook struct {
 	// what typed text would reach in this window's terminals: open, secret or unknown
 	Typing string `json:"typing,omitempty"`
 	// a password card, a panel of the desktop or the lock screen takes no agent's input
-	Held bool `json:"held,omitempty"`
+	Held bool `json:"held"`
 	// tells one clipboard from another; only when asked for
 	Clip string `json:"clip,omitempty"`
 	shot capture

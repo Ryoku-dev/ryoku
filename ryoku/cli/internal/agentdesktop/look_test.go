@@ -143,6 +143,14 @@ func TestALongPageKeepsWhatMatters(t *testing.T) {
 	if last := snap.Elements[len(snap.Elements)-1]; last.Role != "password text" || len(snap.Elements) != uiElementLimit {
 		t.Errorf("the field with the focus went, %v is last", last)
 	}
+	files := uiSnapshot{Refs: map[string]uiRef{}}
+	for range 400 {
+		files.Elements = append(files.Elements, uiElement{Role: "table cell", Name: "a file out of view"})
+	}
+	files.Elements = append(files.Elements, uiElement{Role: "button", Name: "Cancel", Box: []int{5, 5, 90, 30}}, uiElement{Role: "button", Name: "Save", Box: []int{100, 5, 90, 30}})
+	if files.shorten(); files.Elements[len(files.Elements)-1].Name != "Save" || len(files.Elements) != uiElementLimit {
+		t.Error("the files of a folder pushed Save out")
+	}
 	short := uiSnapshot{Elements: []uiElement{{Role: "button"}}}
 	if short.shorten(); short.cut {
 		t.Error("a short window is called cut")

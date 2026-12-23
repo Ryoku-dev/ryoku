@@ -53,6 +53,7 @@ PanelWindow {
     WlrLayershell.layer: WlrLayer.Overlay
     WlrLayershell.keyboardFocus: WlrKeyboardFocus.OnDemand
     WlrLayershell.namespace: "ryoku-capture"
+    AgentHold { name: "capture-" + (win.modelData ? win.modelData.name : ""); held: win.visible }
 
     anchors { top: true; bottom: true; left: true; right: true }
 
