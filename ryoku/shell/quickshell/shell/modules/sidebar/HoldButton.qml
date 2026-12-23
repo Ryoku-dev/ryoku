@@ -25,7 +25,7 @@ QQC.AbstractButton {
     readonly property color accentInk: root.danger ? Lithic.inkOn(Lithic.jasper) : Lithic.onSel
     readonly property color ink: root.danger && (QsLook.lithic || QsLook.fluent) ? Lithic.jasper : Lithic.fg
     readonly property color rest: root.subtle && !QsLook.roundButtons ? "transparent"
-        : QsLook.lithic ? "transparent"
+        : QsLook.lithic ? QsLook.card
         : QsLook.material ? Lithic.field
         : QsLook.adwaita ? Lithic.alpha(Lithic.fg, QsLook.dark ? 0.1 : 0.08)
         : Lithic.alpha(Lithic.fg, QsLook.dark ? 0.06 : 0.045)

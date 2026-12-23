@@ -67,10 +67,8 @@ Item {
             anchors.fill: parent
             u: dim.u
             cut: Look.cutSm
-            cutTopRight: 0
-            cutBottomLeft: 0
             shadow: false
-            fill: Look.planes.pane
+            fill: Look.plane
             stroke: Qt.rgba(dim.ink.r, dim.ink.g, dim.ink.b, 0.6)
         }
         Text {

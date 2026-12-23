@@ -194,32 +194,22 @@ Item {
     readonly property real naturalHeight: scroll.contentHeight
         + scroll.anchors.topMargin + scroll.anchors.bottomMargin
 
-    // Lithic rules the column off with a hairline; the round designs lift the
-    // lead onto its own plane.
-    Rectangle {
-        visible: K.Look.lithic
-        x: 0
-        width: K.Look.hairline
-        height: parent.height
-        color: K.Style.line
-    }
-
+    // the lead lies on a plane of its own
     K.Shape {
         anchors.fill: parent
-        visible: !K.Look.lithic
-        cutSize: K.Look.material ? K.Look.cutXl : K.Look.adwaita ? K.Look.cutLg : K.Look.cutSm
-        fill: K.Style.tint5
-        strokeWidth: K.Look.fluent ? K.Style.border : 0
+        cutSize: K.Look.material ? K.Look.cutXl : K.Look.adwaita || K.Look.lithic ? K.Look.cutLg : K.Look.cutSm
+        fill: K.Style.plate
+        strokeWidth: K.Look.bodyHairline ? K.Style.border : 0
         strokeColor: K.Style.lineSoft
     }
 
     K.Scroller {
         id: scroll
         anchors.fill: parent
-        anchors.leftMargin: K.Style.s4 + (K.Look.lithic ? K.Look.hairline : 0)
-        anchors.rightMargin: K.Look.lithic ? 0 : K.Style.s4
-        anchors.topMargin: K.Look.lithic ? K.Style.s2 : K.Style.s4
-        anchors.bottomMargin: K.Look.lithic ? K.Style.s2 : K.Style.s4
+        anchors.leftMargin: K.Style.s4
+        anchors.rightMargin: K.Style.s4
+        anchors.topMargin: K.Style.s4
+        anchors.bottomMargin: K.Style.s4
 
         Loader {
             id: view

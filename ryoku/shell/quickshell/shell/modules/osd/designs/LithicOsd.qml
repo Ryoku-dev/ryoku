@@ -103,7 +103,7 @@ Item {
             cutTopRight: 0
             cutBottomLeft: root.cut
             cutBottomRight: root.cut
-            fill: Lithic.planes("lithic").pane
+            fill: Lithic.stone4
         }
 
         // a hairline down the sides and along the bottom; the top is the bar's

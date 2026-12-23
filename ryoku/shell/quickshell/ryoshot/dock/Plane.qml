@@ -3,8 +3,8 @@ pragma ComponentBehavior: Bound
 import QtQuick
 import "../look"
 
-// What the dock stands on: Lithic's two stacked cut strips (top-left and
-// bottom-right cut, the drafting caption), Material's two floating pills, one
+// What the dock stands on: Lithic's two stacked cut strips (the drafting
+// caption), Material's two floating pills, one
 // Adwaita toolbar card, one Fluent acrylic CommandBar.
 Item {
     id: root
@@ -22,10 +22,7 @@ Item {
             width: root.width
             height: root.stripHeight
             u: root.u
-            cutTopLeft: Look.lithic ? Look.cutMd : 99
-            cutTopRight: Look.lithic ? 0 : 99
-            cutBottomRight: Look.lithic ? Look.cutMd : 99
-            cutBottomLeft: Look.lithic ? 0 : 99
+            cut: Look.lithic ? Look.cutMd : 99
             radius: Look.material ? root.stripHeight / 2 : -1
             elevation: Look.material ? 3 : 2
         }

@@ -538,7 +538,7 @@ FocusScope {
         }
         Shape {
             anchors.fill: field
-            visible: Look.fluent && root.sectionHeader !== null
+            visible: Look.banded && root.sectionHeader !== null
             s: root.s
             cutSize: Look.cutFrame
             cutBottomLeft: 0

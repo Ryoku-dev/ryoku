@@ -5,6 +5,11 @@
   over it are each their own tone, in dark and light, with Ryoku's colours and
   the wallpaper's. Dark Lithic used to paint all but the menus the same black.
   Boxes to type in and switches that are off are cut into their card.
+- **The shell wears Lithic's layers too.** Ask, Kit, the clipboard, quick
+  settings, the power menu, notifications, the overview, dictation and Ryoshot
+  have all four corners cut, where two used to stay square, and their header,
+  list, footer and cards each have a tone. The overview takes the desktop's
+  accent colour instead of a fixed red.
 - **Lithic is softer to look at.** Every corner is one clean 45 degree cut that
   eases into its edges, and its size follows the part: small on a button or a
   switch, larger on a card or a window. A press still deepens the cut.

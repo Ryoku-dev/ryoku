@@ -40,31 +40,29 @@ Row {
             height: 58 * strip.s
 
             // subtle hard offset shadow (small chrome; a heavy one reads as a box).
-            Rectangle {
+            Plate {
                 x: 3 * strip.s
                 y: 3 * strip.s
                 width: face.width
                 height: face.height
-                radius: Theme.radius
-                color: Theme.shadow
+                fill: Theme.shadow
                 opacity: dcard.activeD ? 0.5 : 0.32
                 antialiasing: false
                 Behavior on opacity { NumberAnimation { duration: Motion.fast } }
             }
 
-            Rectangle {
+            Plate {
                 id: face
                 anchors.fill: parent
-                radius: Theme.radius
-                color: (dcard.dropHot || dcard.viewed || dcard.activeD) ? Theme.lit(0.09) : Theme.cardBot
-                border.width: (dcard.viewed || dcard.activeD || dcard.dropHot) ? 2 : 1
-                border.color: dcard.dropHot ? Theme.brand
+                fill: (dcard.dropHot || dcard.viewed || dcard.activeD) ? Theme.lit(0.09) : Theme.cardBot
+                strokeWidth: (dcard.viewed || dcard.activeD || dcard.dropHot) ? 2 : 1
+                strokeColor: dcard.dropHot ? Theme.brand
                     : dcard.activeD ? Theme.brand
                     : dcard.viewed ? Theme.vermLit
                     : dcard.hovered ? Theme.frameBorder
                     : Theme.border
-                Behavior on border.color { ColorAnimation { duration: Motion.highlight } }
-                Behavior on color { ColorAnimation { duration: Motion.highlight } }
+                Behavior on strokeColor { ColorAnimation { duration: Motion.highlight } }
+                Behavior on fill { ColorAnimation { duration: Motion.highlight } }
 
                 Column {
                     anchors.centerIn: parent
@@ -73,7 +71,7 @@ Row {
                     Text {
                         anchors.horizontalCenter: parent.horizontalCenter
                         text: dcard.isNew ? (Theme.soft ? I18n.tr("New") : I18n.tr("NEW")) : ("0" + (dcard.deskIdx + 1)).slice(-2)
-                        color: dcard.activeD ? Theme.brand : (dcard.isNew ? Theme.faint : Theme.cream)
+                        color: dcard.activeD ? Theme.brand : (dcard.isNew ? Theme.plateFaint : Theme.plateInk)
                         font.family: Theme.mono
                         font.pixelSize: 13 * strip.s
                         font.letterSpacing: 2 * strip.s * Theme.tracking
@@ -95,7 +93,7 @@ Row {
                                 width: (stretched ? 16 : 6) * strip.s
                                 height: 6 * strip.s
                                 radius: height / 2
-                                color: modelData.busy || stretched ? (dcard.activeD ? Theme.brand : Theme.cream) : Theme.faint
+                                color: modelData.busy || stretched ? (dcard.activeD ? Theme.brand : Theme.plateInk) : Theme.plateFaint
                                 Behavior on width {
                                     NumberAnimation {
                                         duration: Lithic.duration(Lithic.style.motion.spatial)
@@ -113,8 +111,8 @@ Row {
                         anchors.horizontalCenter: parent.horizontalCenter
                         width: 14 * strip.s
                         height: 14 * strip.s
-                        Rectangle { anchors.centerIn: parent; width: 13 * strip.s; height: 2 * strip.s; radius: 1; color: dcard.lit ? Theme.brand : Theme.faint }
-                        Rectangle { anchors.centerIn: parent; width: 2 * strip.s; height: 13 * strip.s; radius: 1; color: dcard.lit ? Theme.brand : Theme.faint }
+                        Rectangle { anchors.centerIn: parent; width: 13 * strip.s; height: 2 * strip.s; radius: 1; color: dcard.lit ? Theme.brand : Theme.plateFaint }
+                        Rectangle { anchors.centerIn: parent; width: 2 * strip.s; height: 13 * strip.s; radius: 1; color: dcard.lit ? Theme.brand : Theme.plateFaint }
                     }
                 }
 

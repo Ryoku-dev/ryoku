@@ -10,7 +10,6 @@ Item {
 
     property real s: 1
     readonly property real cut: QsLook.frameCut * root.s
-    readonly property real quietCut: QsLook.frameQuietCut * root.s
     readonly property real hairline: Math.max(1, Math.round(root.s))
 
     RectangularShadow {
@@ -25,10 +24,7 @@ Item {
     CutRect {
         id: plane
         anchors.fill: parent
-        cutTopLeft: root.cut
-        cutBottomRight: root.cut
-        cutTopRight: QsLook.lithic ? root.quietCut : root.cut
-        cutBottomLeft: QsLook.lithic ? root.quietCut : root.cut
+        cut: root.cut
         fill: QsLook.frame
         strokeColor: QsLook.frameStroke
         strokeWidth: Qt.colorEqual(QsLook.frameStroke, "transparent") ? 0 : root.hairline

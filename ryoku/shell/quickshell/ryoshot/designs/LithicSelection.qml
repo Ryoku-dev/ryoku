@@ -131,10 +131,8 @@ Item {
                 anchors.fill: parent
                 u: look.u
                 cut: Look.cutSm
-                cutTopRight: 0
-                cutBottomLeft: 0
                 elevation: 1
-                fill: Look.planes.pane
+                fill: Look.plane
                 stroke: Look.vein
             }
             Row {
@@ -288,10 +286,8 @@ Item {
                 anchors.fill: parent
                 u: look.u
                 cut: Look.cutSm
-                cutTopRight: 0
-                cutBottomLeft: 0
                 elevation: 2
-                fill: Look.planes.pane
+                fill: Look.plane
                 stroke: look.chrome.record ? Look.alert : Look.vein
             }
             Row {

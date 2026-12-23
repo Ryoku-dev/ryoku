@@ -300,7 +300,17 @@ Scope {
                     opacity: surface.introSidebar
                     transform: Translate { x: -24 * (1 - surface.introSidebar) }
 
+                    // Lithic lays the pages' list on a darker sheet; the others rule it off
+                    K.Shape {
+                        visible: K.Look.lithic
+                        anchors.fill: parent
+                        anchors.margins: K.Style.s2
+                        anchors.rightMargin: 0
+                        cutSize: K.Look.cutLg
+                        fill: Theme.surfaceContainerLowest
+                    }
                     Rectangle {
+                        visible: !K.Look.lithic
                         anchors.top: parent.top
                         anchors.bottom: parent.bottom
                         anchors.right: parent.right

@@ -39,10 +39,10 @@ Item {
         input.text = "";
     }
 
-    // Fluent's top layer, rounded with the frame
+    // the top layer, cornered with the frame
     Shape {
         anchors.fill: parent
-        visible: Look.fluent
+        visible: Look.banded
         s: root.s
         cutSize: Look.cutFrame
         cutBottomLeft: 0

@@ -45,9 +45,7 @@ Singleton {
     readonly property color alertInk: Lithic.inkOn(Lithic.jasper)
 
     // the plane a floating bar, a dock or a menu stands on, and its outline
-    readonly property color plane: look.material || look.adwaita ? Lithic.stone4
-        : look.fluent ? look.planes.card
-        : look.planes.pane
+    readonly property color plane: look.fluent ? look.planes.card : Lithic.stone4
     readonly property color planeStroke: look.material ? "transparent"
         : look.adwaita ? Lithic.alpha(Lithic.fg, look.dark ? 0.1 : 0.16)
         : look.fluent ? look.planes.cardStroke

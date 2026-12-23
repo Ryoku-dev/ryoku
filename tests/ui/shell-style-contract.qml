@@ -6,6 +6,9 @@ import Ryoku.Ui.Singletons as Ui
 
 ShellRoot {
     id: probe
+    // Lithic's floating surfaces are a sheet above its ground; the round styles take surface as it is
+    readonly property color paper: Style.Lithic.design === "lithic" ? Style.Lithic.stone1 : Style.Lithic.ground
+    readonly property color lift: Style.Lithic.design === "lithic" ? Style.Lithic.stone2 : Style.Lithic.stone1
     property bool ownershipChecked: false
     property bool fullOwnershipFollowsSetting: false
     function checkOwnership() {
@@ -38,12 +41,12 @@ ShellRoot {
                 dark: Services.Theme.dark,
                 paletteReady: Style.Lithic.paletteReady,
                 fullOwnershipFollowsSetting: probe.fullOwnershipFollowsSetting,
-                surfaceMatches: Qt.colorEqual(Services.Theme.surface, Style.Lithic.ground),
+                surfaceMatches: Qt.colorEqual(Services.Theme.surface, probe.paper),
                 inkMatches: Qt.colorEqual(Services.Theme.onSurface, Style.Lithic.fg),
                 accentMatches: Qt.colorEqual(Services.Theme.primary, Style.Lithic.gold),
                 uiDesign: Ui.Tokens.design,
-                uiPaletteMatches: Qt.colorEqual(Ui.Tokens.paper, Style.Lithic.ground)
-                    && Qt.colorEqual(Ui.Tokens.paperLift, Style.Lithic.stone1)
+                uiPaletteMatches: Qt.colorEqual(Ui.Tokens.paper, probe.paper)
+                    && Qt.colorEqual(Ui.Tokens.paperLift, probe.lift)
                     && Qt.colorEqual(Ui.Tokens.ink, Style.Lithic.fg)
                     && Qt.colorEqual(Ui.Tokens.sun, Style.Lithic.gold)
                     && Qt.colorEqual(Ui.Tokens.alert, Style.Lithic.jasper)

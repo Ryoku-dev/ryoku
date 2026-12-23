@@ -117,8 +117,6 @@ Scope {
                     height: holder.height
                     s: root.s
                     cutSize: Look.cutFrame
-                    cutTopRight: Look.cutFrameQuiet * root.s
-                    cutBottomLeft: Look.cutFrameQuiet * root.s
                     fill: Look.frame
                     strokeColor: Look.frameStroke
                     strokeWidth: Qt.colorEqual(Look.frameStroke, "transparent") ? 0 : 1

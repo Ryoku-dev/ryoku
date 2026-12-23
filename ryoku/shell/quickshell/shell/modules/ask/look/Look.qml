@@ -7,7 +7,7 @@ import Lithic
 // The Alt+Space bar in the desktop's design (theme.design), followed live. A design
 // decides corners, how the planes are layered, the type's manner and the motion;
 // every colour is a Lithic role, so the palette stays the reader's own.
-//   lithic    a stone4 slip cut top-left and bottom-right, ruled by hairlines,
+//   lithic    a slip cut top-left and bottom-right, its cards a step above it, ruled by hairlines,
 //             mono tracked micro labels, short OutCubic moves and a blade wipe
 //   material  a tonal container with no outline, a pill field, pill rows on the
 //             secondary container, springs that overshoot a little, shared axis
@@ -26,10 +26,10 @@ Singleton {
     readonly property bool still: Lithic.reduceMotion
     readonly property var planes: Lithic.planes(look.design)
 
-    // planes. Lithic: one stone4 slip. Material: one tonal container. Adwaita: the
+    // planes. Lithic: the page's sheet, its cards on it and its fields cut into it. Material: one tonal container. Adwaita: the
     // page plane, its lists boxed as cards on it. Fluent: three layers (the field's
     // band, the list, the foot), each set off by a hairline
-    readonly property color frame: look.adwaita || look.fluent ? look.planes.pane : Lithic.stone4
+    readonly property color frame: look.material ? Lithic.stone4 : look.planes.pane
     readonly property color frameStroke: look.lithic ? Lithic.vein
         : look.fluent ? look.planes.paneStroke
         : look.adwaita ? Lithic.alpha(Lithic.fg, look.dark ? 0.12 : 0.16)
@@ -38,13 +38,15 @@ Singleton {
     readonly property color rule: look.lithic ? Lithic.vein
         : look.fluent ? Lithic.alpha(Lithic.vein, 0.7)
         : "transparent"
-    readonly property color fieldBand: look.fluent ? Lithic.mix(look.planes.card, Lithic.sel, look.dark ? 0.03 : 0.025) : "transparent"
-    readonly property color footer: look.fluent ? Lithic.alpha(Lithic.ground, look.dark ? 0.36 : 0.5) : "transparent"
+    readonly property color fieldBand: look.lithic ? look.planes.card
+        : look.fluent ? Lithic.mix(look.planes.card, Lithic.sel, look.dark ? 0.03 : 0.025) : "transparent"
+    // Lithic and Fluent stand the field and the foot on tones of their own
+    readonly property bool banded: look.lithic || look.fluent
+    readonly property color footer: look.lithic ? Lithic.stone1 : look.fluent ? Lithic.alpha(Lithic.ground, look.dark ? 0.36 : 0.5) : "transparent"
     // a group lifted off the frame: Adwaita's boxed list, an answer or detail card
     readonly property color card: look.adwaita ? look.planes.card
         : look.material ? Lithic.field
-        : look.fluent ? look.planes.card
-        : "transparent"
+        : look.planes.card
     readonly property color cardStroke: look.lithic ? Lithic.vein
         : look.fluent ? look.planes.cardStroke
         : "transparent"
@@ -55,12 +57,12 @@ Singleton {
     readonly property color well: look.material ? Lithic.mix(Lithic.field, Lithic.fg, 0.04)
         : look.adwaita ? Lithic.alpha(Lithic.fg, look.dark ? 0.08 : 0.06)
         : look.fluent ? Lithic.alpha(Lithic.fg, look.dark ? 0.05 : 0.04)
-        : "transparent"
+        : Lithic.paint("field")
     readonly property color wellStroke: look.fluent ? Lithic.alpha(Lithic.fg, look.dark ? 0.09 : 0.12) : "transparent"
     // the Action Panel, over the frame
     readonly property color popover: look.material ? Lithic.field
         : look.adwaita ? look.planes.card
-        : look.fluent ? look.fieldBand : look.frame
+        : look.fluent ? look.fieldBand : Lithic.stone4
     readonly property color popoverStroke: look.material ? "transparent"
         : look.adwaita ? Lithic.alpha(Lithic.fg, look.dark ? 0.12 : 0.14)
         : look.fluent ? look.planes.cardStroke : look.frameStroke
@@ -92,8 +94,6 @@ Singleton {
     readonly property real cutMenu: look.material ? LithicTokens.cut.notch : LithicTokens.cut.menu
     // past the last step, so Material's frame takes its extra large corner
     readonly property real cutFrame: look.lithic ? LithicTokens.cut.large : look.material ? 99 : LithicTokens.cut.notch
-    // Lithic's slip keeps two corners square
-    readonly property real cutFrameQuiet: look.lithic ? 0 : look.cutFrame
     function corner(cut, width, height) {
         return Lithic.cornerRadius(cut, width, height, look.design);
     }

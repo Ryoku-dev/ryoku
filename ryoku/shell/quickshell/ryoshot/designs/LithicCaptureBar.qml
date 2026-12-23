@@ -114,7 +114,7 @@ Item {
             cutTopRight: root.cut
             cutBottomLeft: 0
             cutBottomRight: 0
-            fill: Look.planes.pane
+            fill: Look.plane
         }
 
         Shape {

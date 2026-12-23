@@ -71,8 +71,8 @@ Singleton {
         property color m3surfaceBright: Tokens.paperLift
         property color m3surfaceContainerLowest: Tokens.paper
         property color m3surfaceContainerLow: Tokens.paperLift
-        property color m3surfaceContainer: Tokens.paperLift
-        property color m3surfaceContainerHigh: Tokens.paperLift
+        property color m3surfaceContainer: root.engraved ? Tokens.role("surfaceContainer", Tokens.paperLift) : Tokens.paperLift
+        property color m3surfaceContainerHigh: root.engraved ? Tokens.role("surfaceContainerHigh", Tokens.paperLift) : Tokens.paperLift
         property color m3surfaceContainerHighest: Tokens.tint10
         property color m3onSurface: Tokens.ink
         property color m3surfaceVariant: Tokens.paperLift

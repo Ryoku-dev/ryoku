@@ -545,29 +545,27 @@ Item {
         anchors.fill: parent
         z: 100
 
-        Rectangle {
+        Plate {
             visible: ghost.visible
             width: ghost.width
             height: ghost.height
             x: ghost.x + 8 * root.s
             y: ghost.y + 8 * root.s
-            radius: Theme.radius
-            color: Theme.shadow
+            fill: Theme.shadow
             opacity: 0.8
             antialiasing: false
         }
 
-        Rectangle {
+        Plate {
             id: ghost
             visible: root.dragging
             width: 150 * root.s
             height: Math.round(150 * root.s * root.aspect)
             x: root.dragX - width / 2
             y: root.dragY - height / 2
-            radius: Theme.radius
-            color: Theme.tileBg
-            border.width: 2
-            border.color: Theme.brand
+            fill: Theme.tileBg
+            strokeWidth: 2
+            strokeColor: Theme.brand
             antialiasing: true
             scale: root.dragging ? 1 : 0.9
             Behavior on scale { NumberAnimation { duration: Motion.fast; easing.type: Motion.easeExpo } }

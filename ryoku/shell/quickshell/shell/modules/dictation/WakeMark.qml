@@ -33,12 +33,9 @@ PanelWindow {
 
         L.CutRect {
             anchors.fill: parent
-            readonly property bool engraved: L.Lithic.style.look.engraved
             part: "menu"
             cut: partCut("menu", "")
-            cutTopRight: engraved ? 0 : cut
-            cutBottomLeft: cutTopRight
-            fill: engraved ? L.Lithic.stone1 : L.Lithic.paint("menu")
+            fill: L.Lithic.paint("menu")
             strokeWidth: 1
             strokeColor: L.Lithic.paint("menuStroke")
         }

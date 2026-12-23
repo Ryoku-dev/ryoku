@@ -4,6 +4,7 @@ import QtQuick
 import Quickshell
 import Quickshell.Wayland
 import Quickshell.Widgets
+import Lithic
 import Ryoku.Bus
 import "Singletons"
 import Ryoku.Ui.Singletons
@@ -144,13 +145,12 @@ Item {
 
     // hard offset shadow behind EVERY cell (solid black, no blur; the depth is
     // the offset, per docs/ui-ux.md). Deepens as the cell lifts.
-    Rectangle {
+    Plate {
         x: cell.lifted ? 10 * cell.s : 7 * cell.s
         y: cell.lifted ? 10 * cell.s : 7 * cell.s
         width: mini.width
         height: mini.height
-        radius: Theme.radius
-        color: Theme.shadow
+        fill: Theme.shadow
         opacity: cell.active ? 0.9 : (cell.lifted ? 0.8 : 0.6)
         antialiasing: false
         Behavior on x { NumberAnimation { duration: Motion.fast; easing.type: Motion.easeStandard } }
@@ -158,50 +158,65 @@ Item {
         Behavior on opacity { NumberAnimation { duration: Motion.fast } }
     }
 
-    Rectangle {
+    Plate {
         id: mini
         anchors.fill: parent
-        radius: Theme.radius
-        color: cell.active ? Theme.lit(0.08) : Theme.cardBot
-        border.width: (cell.active || cell.hot || cell.selected) ? 2 : 1
-        border.color: cell.hot ? Theme.brand
+        fill: cell.active ? Theme.lit(0.08) : Theme.cardBot
+        strokeWidth: (cell.active || cell.hot || cell.selected) ? 2 : 1
+        strokeColor: cell.hot ? Theme.brand
             : cell.active ? Theme.brand
             : cell.selected ? Theme.vermLit
             : cell.hovered ? Theme.frameBorder
             : Theme.border
         clip: true
 
-        Behavior on border.color { ColorAnimation { duration: Motion.highlight } }
-        Behavior on color { ColorAnimation { duration: Motion.highlight } }
+        Behavior on strokeColor { ColorAnimation { duration: Motion.highlight } }
+        Behavior on fill { ColorAnimation { duration: Motion.highlight } }
 
         // wallpaper backdrop: the real desktop background, cropped to the cell and
         // dimmed so the windows (and the number/icons) read on top. Backmost
         // child, above the flat fill. The add cell stays flat.
-        ClippingRectangle {
-            anchors.fill: parent
-            visible: !cell.isAdd && Config.wallpaper.length > 0
-            radius: Theme.radius
-            color: "transparent"
-
+        Component {
+            id: backdrop
             Image {
-                anchors.fill: parent
                 source: Config.wallpaper
                 fillMode: Image.PreserveAspectCrop
                 asynchronous: true
                 cache: true
                 smooth: true
-                sourceSize.width: Math.round(parent.width * 1.2)
+                sourceSize.width: Math.round(mini.width * 1.2)
                 opacity: cell.active ? 0.62 : 0.42
                 Behavior on opacity { NumberAnimation { duration: Motion.highlight } }
                 // a thin dim veil so bright wallpapers never wash out the previews.
                 Rectangle { anchors.fill: parent; color: Qt.rgba(0, 0, 0, 0.28) }
             }
         }
+        Loader {
+            anchors.fill: parent
+            anchors.margins: Theme.cut ? mini.strokeWidth : 0
+            active: !cell.isAdd && Config.wallpaper.length > 0
+            sourceComponent: Theme.cut ? cutBackdrop : roundBackdrop
+        }
+        Component {
+            id: cutBackdrop
+            CutClip {
+                cut: mini.cut
+                Loader { anchors.fill: parent; sourceComponent: backdrop }
+            }
+        }
+        Component {
+            id: roundBackdrop
+            ClippingRectangle {
+                radius: Theme.radius
+                color: "transparent"
+                Loader { anchors.fill: parent; sourceComponent: backdrop }
+            }
+        }
 
         // Ryoku-style workspace numeral: a bold zero-padded mono ordinal in the
         // top-left, vermillion when active/hovered.
         // Above the previews (z), on a faint chip so it reads over any window.
-        Rectangle {
+        Plate {
             id: numChip
             anchors.top: parent.top
             anchors.left: parent.left
@@ -209,12 +224,11 @@ Item {
             visible: !cell.isAdd && cell.full
             width: numText.implicitWidth + 12 * cell.s
             height: numText.implicitHeight + 5 * cell.s
-            radius: Theme.radius
-            color: Qt.rgba(0, 0, 0, 0.5)
-            border.width: 1
-            border.color: cell.active ? Theme.brand : Theme.hair
+            fill: Qt.rgba(0, 0, 0, 0.5)
+            strokeWidth: 1
+            strokeColor: cell.active ? Theme.brand : Theme.hair
             z: 3
-            Behavior on border.color { ColorAnimation { duration: Motion.highlight } }
+            Behavior on strokeColor { ColorAnimation { duration: Motion.highlight } }
             Text {
                 id: numText
                 anchors.centerIn: parent
@@ -242,15 +256,14 @@ Item {
             z: 3
             Repeater {
                 model: cell.appIcons
-                delegate: Rectangle {
+                delegate: Plate {
                     id: appIco
                     required property var modelData
                     width: 22 * cell.s
                     height: 22 * cell.s
-                    radius: Theme.radius
-                    color: Qt.rgba(0, 0, 0, 0.5)
-                    border.width: 1
-                    border.color: Theme.hair
+                    fill: Qt.rgba(0, 0, 0, 0.5)
+                    strokeWidth: 1
+                    strokeColor: Theme.hair
                     IconImage {
                         anchors.centerIn: parent
                         implicitSize: 15 * cell.s
@@ -280,7 +293,7 @@ Item {
             anchors.centerIn: parent
             visible: !cell.isAdd && cell.full && cell.cards.length === 0
             text: I18n.tr("EMPTY")
-            color: Theme.faint
+            color: Theme.cut ? Theme.plateInk : Theme.faint
             font.family: Theme.mono
             font.pixelSize: 10 * cell.s
             font.letterSpacing: 2 * cell.s * Theme.tracking
@@ -289,16 +302,15 @@ Item {
         // scrolling tape: the slice currently on screen, framed within the whole
         // tape so the current viewport is legible against the off-screen columns.
         // Above the wallpaper, below the window tiles and the number badge.
-        Rectangle {
+        Plate {
             visible: cell.tape && cell.viewportFrac !== null
             x: (cell.viewportFrac ? cell.viewportFrac.fx : 0) * mini.width
             y: (cell.viewportFrac ? cell.viewportFrac.fy : 0) * mini.height
             width: (cell.viewportFrac ? cell.viewportFrac.fw : 0) * mini.width
             height: (cell.viewportFrac ? cell.viewportFrac.fh : 0) * mini.height
-            radius: Theme.radius
-            color: Qt.alpha(Theme.brand, 0.10)
-            border.width: 1
-            border.color: Qt.alpha(Theme.brand, 0.55)
+            fill: Qt.alpha(Theme.brand, 0.10)
+            strokeWidth: 1
+            strokeColor: Qt.alpha(Theme.brand, 0.55)
             antialiasing: true
         }
 
@@ -334,7 +346,7 @@ Item {
         // ---- live window tiles ----
         Repeater {
             model: cardRows
-            delegate: Rectangle {
+            delegate: Plate {
                 id: tile
                 required property var modelData
                 readonly property string addr: tile.modelData.addr
@@ -343,10 +355,9 @@ Item {
                 y: tile.modelData.fy * mini.height
                 width: Math.max(20 * cell.s, tile.modelData.fw * mini.width)
                 height: Math.max(16 * cell.s, tile.modelData.fh * mini.height)
-                radius: Theme.radius
-                color: Theme.tileBg
-                border.width: (tileMa.containsMouse || closeMa.containsMouse) ? 2 : 1
-                border.color: (tileMa.containsMouse || closeMa.containsMouse) ? Theme.brand : Theme.hair
+                fill: Theme.tileBg
+                strokeWidth: (tileMa.containsMouse || closeMa.containsMouse) ? 2 : 1
+                strokeColor: (tileMa.containsMouse || closeMa.containsMouse) ? Theme.brand : Theme.hair
                 antialiasing: true
                 clip: true
                 z: (tileMa.containsMouse || closeMa.containsMouse) ? 2 : 1
@@ -360,7 +371,7 @@ Item {
                 Behavior on y { enabled: cell.appeared; NumberAnimation { duration: Motion.standard; easing.type: Motion.easeExpo } }
                 Behavior on width { enabled: cell.appeared; NumberAnimation { duration: Motion.standard; easing.type: Motion.easeExpo } }
                 Behavior on height { enabled: cell.appeared; NumberAnimation { duration: Motion.standard; easing.type: Motion.easeExpo } }
-                Behavior on border.color { ColorAnimation { duration: Motion.highlight } }
+                Behavior on strokeColor { ColorAnimation { duration: Motion.highlight } }
                 Behavior on opacity { NumberAnimation { duration: Motion.highlight } }
 
                 // icon fallback, beneath the live capture.
@@ -427,18 +438,17 @@ Item {
                 }
 
                 // hover ✕ close, top-right. Above tileMa, so it eats its own click.
-                Rectangle {
+                Plate {
                     id: closeBtn
                     anchors.top: parent.top
                     anchors.right: parent.right
                     anchors.margins: 3 * cell.s
                     width: 18 * cell.s
                     height: 18 * cell.s
-                    radius: Theme.radius
                     visible: (tileMa.containsMouse || closeMa.containsMouse) && !(cell.ov && cell.ov.dragging)
-                    color: closeMa.containsMouse ? Theme.brand : Qt.rgba(0, 0, 0, 0.72)
-                    border.width: 1
-                    border.color: closeMa.containsMouse ? Theme.brand : Theme.frameBorder
+                    fill: closeMa.containsMouse ? Theme.brand : Qt.rgba(0, 0, 0, 0.72)
+                    strokeWidth: 1
+                    strokeColor: closeMa.containsMouse ? Theme.brand : Theme.frameBorder
                     Text {
                         anchors.centerIn: parent
                         text: "\u2715"
@@ -465,13 +475,13 @@ Item {
             Rectangle {
                 anchors.centerIn: parent
                 width: 26 * cell.s; height: 3 * cell.s; radius: height / 2
-                color: cell.hot || cell.hovered ? Theme.brand : Theme.faint
+                color: cell.hot || cell.hovered ? Theme.brand : Theme.plateFaint
                 Behavior on color { ColorAnimation { duration: Motion.highlight } }
             }
             Rectangle {
                 anchors.centerIn: parent
                 width: 3 * cell.s; height: 26 * cell.s; radius: width / 2
-                color: cell.hot || cell.hovered ? Theme.brand : Theme.faint
+                color: cell.hot || cell.hovered ? Theme.brand : Theme.plateFaint
                 Behavior on color { ColorAnimation { duration: Motion.highlight } }
             }
             MouseArea {

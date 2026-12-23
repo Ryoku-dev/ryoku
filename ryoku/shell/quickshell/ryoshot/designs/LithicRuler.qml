@@ -114,8 +114,6 @@ Item {
             anchors.fill: parent
             u: ruler.u
             cut: Look.cutSm
-            cutTopRight: 0
-            cutBottomLeft: 0
             shadow: false
             fill: Look.sel
             stroke: "transparent"

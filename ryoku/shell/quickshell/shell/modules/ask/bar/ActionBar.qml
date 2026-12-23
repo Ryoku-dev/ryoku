@@ -42,10 +42,10 @@ Item {
         onTriggered: root.notice = ""
     }
 
-    // Fluent's foot is a layer of its own, rounded with the frame
+    // the foot is a layer of its own, cornered with the frame
     Shape {
         anchors.fill: parent
-        visible: Look.fluent
+        visible: Look.banded
         s: root.s
         cutSize: Look.cutFrame
         cutTopLeft: 0

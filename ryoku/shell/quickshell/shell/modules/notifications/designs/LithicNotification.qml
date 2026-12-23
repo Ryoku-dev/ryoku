@@ -137,11 +137,8 @@ LookCard {
         CutRect {
             anchors.fill: parent
             design: "lithic"
-            cutTopLeft: root.cut
-            cutTopRight: 0
-            cutBottomRight: root.cut
-            cutBottomLeft: 0
-            fill: root.planes.pane
+            cut: root.cut
+            fill: Lithic.stone4
             strokeColor: root.critical ? Lithic.alpha(Lithic.jasper, 0.7) : root.planes.paneStroke
             strokeWidth: root.hairline
         }
@@ -165,10 +162,10 @@ LookCard {
                 }
                 PathPolyline {
                     path: [
-                        Qt.point(root.cut, 0), Qt.point(slip.width, 0),
-                        Qt.point(slip.width, slip.height - root.cut),
+                        Qt.point(root.cut, 0), Qt.point(slip.width - root.cut, 0),
+                        Qt.point(slip.width, root.cut), Qt.point(slip.width, slip.height - root.cut),
                         Qt.point(slip.width - root.cut, slip.height),
-                        Qt.point(0, slip.height), Qt.point(0, root.cut),
+                        Qt.point(root.cut, slip.height), Qt.point(0, slip.height - root.cut), Qt.point(0, root.cut),
                         Qt.point(root.cut, 0)
                     ]
                 }
@@ -282,7 +279,7 @@ LookCard {
                         anchors.fill: parent
                         design: "lithic"
                         cut: LithicTokens.cut.small * root.u
-                        fill: root.critical ? Lithic.alpha(Lithic.jasper, 0.14) : Lithic.stone3
+                        fill: root.critical ? Lithic.alpha(Lithic.jasper, 0.14) : Lithic.field
                         strokeColor: root.planes.paneStroke
                         strokeWidth: root.hairline
                     }

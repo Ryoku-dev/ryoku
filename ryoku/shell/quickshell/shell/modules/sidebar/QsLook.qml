@@ -24,11 +24,10 @@ Singleton {
     readonly property color frameStroke: Look.frameStroke
     readonly property color frameInner: Look.frameInner
     readonly property real frameCut: Look.cutFrame
-    readonly property real frameQuietCut: Look.cutFrameQuiet
     readonly property color shadow: Look.shadow
     readonly property real shadowY: qs.lithic ? 5 : 10
     readonly property real shadowBlur: qs.lithic ? 20 : 36
-    readonly property color card: qs.lithic ? "transparent" : Look.card
+    readonly property color card: Look.card
     readonly property color cardStroke: qs.lithic ? Lithic.vein : Look.cardStroke
     readonly property real cardCut: Look.cutCard
     readonly property color divider: qs.lithic ? Lithic.vein : Look.divider
@@ -64,15 +63,13 @@ Singleton {
     function tileRest(on) {
         if (on)
             return qs.lithic ? Lithic.container : Lithic.sel;
-        return qs.lithic ? "transparent"
+        return qs.lithic ? Look.card
             : qs.material ? Lithic.field
             : qs.adwaita ? Lithic.alpha(Lithic.fg, qs.dark ? 0.1 : 0.08)
             : Lithic.alpha(Lithic.fg, qs.dark ? 0.06 : 0.045);
     }
     function tileFill(on, hovered, pressed) {
         const rest = qs.tileRest(on);
-        if (qs.lithic && !on)
-            return pressed ? qs.press : hovered ? qs.hover : rest;
         const ink = on && !qs.lithic ? Lithic.onSel : Lithic.fg;
         return Lithic.mix(rest, ink, pressed ? 0.12 : hovered ? 0.07 : 0);
     }

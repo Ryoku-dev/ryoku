@@ -34,10 +34,8 @@ Item {
         anchors.fill: parent
         u: loupe.u
         cut: Look.cutLg
-        cutTopRight: 0
-        cutBottomLeft: 0
         elevation: 2
-        fill: Look.planes.pane
+        fill: Look.plane
         stroke: Look.vein
     }
 

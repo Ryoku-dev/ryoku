@@ -54,7 +54,7 @@ Item {
         x: 1
         width: parent.width - 2
         height: parent.height - 1
-        visible: Look.fluent
+        visible: Look.banded
         s: root.s
         cutSize: Look.cutFrame
         cutTopLeft: 0

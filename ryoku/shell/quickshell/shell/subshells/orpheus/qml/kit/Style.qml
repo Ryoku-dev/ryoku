@@ -33,7 +33,7 @@ Singleton {
     readonly property color tint16: alpha(ink, 0.16)
     // a chosen item outside Lithic: the style's chosen-row colour (Material's secondaryContainer)
     readonly property color chosen: Lithic.paint("rowOn")
-    readonly property color plate: tint5
+    readonly property color plate: Look.lithic ? Theme.surfaceContainer : tint5
     readonly property color alert: Tokens.alert
     readonly property color accent: Theme.primary
     readonly property color rim: alpha(ink, 0.12)
