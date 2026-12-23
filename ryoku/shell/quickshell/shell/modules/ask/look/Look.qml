@@ -47,8 +47,7 @@ Singleton {
     readonly property color card: look.adwaita ? look.planes.card
         : look.material ? Lithic.field
         : look.planes.card
-    readonly property color cardStroke: look.lithic ? Lithic.vein
-        : look.fluent ? look.planes.cardStroke
+    readonly property color cardStroke: look.lithic || look.fluent ? look.planes.cardStroke
         : "transparent"
     readonly property bool boxed: look.adwaita
     // rows in a boxed list are ruled apart

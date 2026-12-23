@@ -33,7 +33,7 @@ CutRect {
         width: control.front ? ahead.width : behind.width
         height: control.segmentHeight
         cut: LithicTokens.cut.token + 1
-        fill: Lithic.gold
+        fill: Lithic.paint("segmentOn")
         ChiselNumberBehavior on x { duration: Lithic.style.motion.select }
         ChiselNumberBehavior on width { duration: Lithic.style.motion.select }
     }
@@ -55,13 +55,13 @@ CutRect {
                 anchors.verticalCenter: parent.verticalCenter
                 name: half.glyph
                 size: control.compact ? 14 : 16
-                ink: half.on ? Lithic.onGold : (halfHover.hovered ? Lithic.fg : Lithic.fg2)
+                ink: half.on ? Lithic.paint("segmentOnInk") : (halfHover.hovered ? Lithic.fg : Lithic.fg2)
             }
             Text {
                 visible: half.label !== ""
                 anchors.verticalCenter: parent.verticalCenter
                 text: half.label
-                color: half.on ? Lithic.onGold : (halfHover.hovered ? Lithic.fg : Lithic.fg2)
+                color: half.on ? Lithic.paint("segmentOnInk") : (halfHover.hovered ? Lithic.fg : Lithic.fg2)
                 font.family: Lithic.font.sans
                 font.pixelSize: control.compact ? 12 : 13
                 font.weight: Font.DemiBold

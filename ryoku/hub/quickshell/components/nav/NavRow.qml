@@ -40,8 +40,8 @@ T.AbstractButton {
     readonly property bool _engraved: root._s.look.engraved
     readonly property int _edgeGap: root._engraved ? 4 : 8
     readonly property int _textStart: root._edgeGap + root._s.size.navInset + root._s.size.navIcon + root._s.size.navGap
-    readonly property color _onFill: root._engraved ? Lithic.container : Lithic.paint("navOn", root._s)
-    readonly property color _onInk: root._engraved ? Lithic.containerInk : Lithic.paint("navOnInk", root._s)
+    readonly property color _onFill: Lithic.paint("navOn", root._s)
+    readonly property color _onInk: Lithic.paint("navOnInk", root._s)
     readonly property real indent: root._engraved ? root.depth * 22 : 0
     readonly property real edge: root._engraved ? root.indent + 4 : root._edgeGap
     readonly property bool _lit: root.hovered || root.visualFocus

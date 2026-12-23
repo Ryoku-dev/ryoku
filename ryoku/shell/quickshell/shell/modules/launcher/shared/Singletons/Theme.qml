@@ -7,11 +7,11 @@ import Ryoku.Ui.Singletons as Ui
 import "../lib/contrast.js" as Contrast
 
 Singleton {
-    // The launcher's printed look (mono capitals, hairlines, a bone lead, a hard shadow) is
-    // Lithic's. The other styles draw it from their style file, unless the reader keeps each
-    // component's own design (theme.subshellDesign "original").
+    // The launcher's printed look (mono capitals, a bone lead, a hard shadow) is its own design,
+    // kept for the reader who asks for it (theme.subshellDesign "original"). Every style,
+    // Lithic too, draws it from its style file.
     readonly property bool original: Svc.Theme.useSubshellDesign
-    readonly property bool authored: Lithic.style.look.engraved || original
+    readonly property bool authored: original
 
     // Accent follows the wallpaper when matchWallpaper is on (a core feature);
     // the fixed fallback is the Ryoku brand vermillion (website tokens.css).

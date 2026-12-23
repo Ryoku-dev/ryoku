@@ -20,15 +20,13 @@ Plaque {
     leftPadding: Lithic.sp.s2
     rightPadding: Lithic.sp.s2
 
-    readonly property bool engraved: Lithic.style.look.engraved
-    tint: chip.engraved ? "transparent" : Lithic.paint(chip.selected ? "chipOnInk" : "chipInk")
+    tint: Lithic.paint(chip.selected ? "chipOnInk" : "chipInk")
     background: CutRect {
         part: chip.part
         partTo: "chipPress"
         morph: chip._held
-        fill: chip.engraved ? chip._recipe.fill(chip._hoverActive, chip._pressActive)
-            : Lithic.stateFill(Lithic.paint(chip.part), chip.ink, chip._hoverActive, chip._pressActive)
-        strokeColor: chip.engraved || chip.selected ? "transparent" : Lithic.paint("chipStroke")
+        fill: Lithic.stateFill(Lithic.paint(chip.part), chip.ink, chip._hoverActive, chip._pressActive)
+        strokeColor: chip.selected ? "transparent" : Lithic.paint("chipStroke")
         strokeWidth: LithicTokens.size.hairline
         pressSource: chip
         pressInk: chip.ink

@@ -965,7 +965,7 @@ Dialog {
                                     CutRect {
                                         anchors.fill: parent
                                         cut: LithicTokens.cut.small
-                                        fill: rung.mine ? Tone.select : over.hovered ? Tone.hover : "transparent"
+                                        fill: rung.mine ? Tone.picked : over.hovered ? Tone.hover : "transparent"
                                     }
                                     Label {
                                         x: 10
@@ -980,7 +980,7 @@ Dialog {
                                         text: I18n.tr(modelData.name)
                                         typeRole: "label"
                                         font.weight: rung.mine ? Font.DemiBold : Font.Normal
-                                        ink: rung.mine ? Tone.selectInk : rung.reached ? Lithic.fg : Lithic.fg3
+                                        ink: rung.mine ? Tone.pickedInk : rung.reached ? Lithic.fg : Lithic.fg3
                                     }
                                     Label {
                                         anchors.right: parent.right

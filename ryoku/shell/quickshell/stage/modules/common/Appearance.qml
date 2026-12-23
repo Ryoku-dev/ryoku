@@ -22,11 +22,10 @@ Singleton {
     property QtObject sizes
     property string syntaxHighlightingTheme
 
-    // the chosen plate and the main action: Ryoku's inverted plate in Lithic, the style's own
-    // selection and accent elsewhere
+    // the chosen plate is the style's own; the main action is Ryoku's sun in Lithic
     readonly property bool engraved: L.Lithic.style.look.engraved
-    readonly property color chosen: engraved ? Tokens.bone : L.Lithic.paint("chipOn")
-    readonly property color chosenInk: engraved ? Tokens.inkOnBone : L.Lithic.paint("chipOnInk")
+    readonly property color chosen: L.Lithic.paint("chipOn")
+    readonly property color chosenInk: L.Lithic.paint("chipOnInk")
     readonly property color main: engraved ? Tokens.sun : L.Lithic.sel
     readonly property color mainInk: engraved ? Tokens.paper : L.Lithic.onSel
 

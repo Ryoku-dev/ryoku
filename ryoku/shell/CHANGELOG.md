@@ -5,6 +5,10 @@
   After a switch the orange mark could stay wider on the right, because the blob
   shader skipped the last size steps of the stretch. Those steps now add up
   until the painted mark matches the slot again.
+- **Lithic looks the same everywhere.** Panels and cards have a fine line round
+  their cuts, the open view stands on a quiet raised tone, and the accent fills
+  only the one main action. The app launcher, the clipboard, the widget panel
+  and the desktop editor used to fill what you chose with white or the accent.
 - **The welcome tour shows both desktops moving.** Orpheus and Kairos each play a
   short silent recording, side by side, and a click puts that one on, its app
   launcher included; the tour used to leave the other one's launcher behind. A

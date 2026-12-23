@@ -1,6 +1,9 @@
 # Changelog: ryoku/hub/
 
 ## Unreleased
+- **Lithic has clearer colours in Settings.** The page and its cards have a fine
+  line that lights up near the pointer, and the open page stands on a quiet
+  raised tone with its icon in the accent. The layout is the same.
 - **Lock screen has a switch to unlock with your face.** It shows under Unlocking
   when Howdy or FaceLock is installed and its camera is infrared, and is off by
   default.

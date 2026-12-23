@@ -236,7 +236,7 @@ Item {
                 CutRect {
                     anchors.fill: parent
                     cut: Tone.rowCut
-                    fill: row.chosen ? Tone.select : press.pressed ? Tone.press : press.containsMouse ? Tone.hover : "transparent"
+                    fill: row.chosen ? Tone.picked : press.pressed ? Tone.press : press.containsMouse ? Tone.hover : "transparent"
                     opacity: root.dragId !== "" && row.spec && root.dragId === row.spec.id ? 0.5 : 1
                 }
                 MouseArea {
@@ -297,7 +297,7 @@ Item {
                     anchors.verticalCenter: parent.verticalCenter
                     text: row.spec ? row.spec.name : ""
                     typeRole: "label"
-                    ink: row.chosen ? Tone.selectInk : row.spec && row.spec.visible ? Lithic.fg : Lithic.fg3
+                    ink: row.chosen ? Tone.pickedInk : row.spec && row.spec.visible ? Lithic.fg : Lithic.fg3
                     textFormat: Text.PlainText
                     elide: Text.ElideRight
                 }

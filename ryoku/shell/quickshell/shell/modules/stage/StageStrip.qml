@@ -97,7 +97,7 @@ Item {
         CutRect {
             anchors.fill: parent
             cut: LithicTokens.cut.token
-            fill: chip.selected ? Lithic.gold
+            fill: chip.selected ? Lithic.paint("rowOn")
                 : chip.hovered ? Lithic.hoverPlane(Lithic.field, 1) : Lithic.field
             strokeWidth: chip.selected ? 0 : 1
             strokeColor: Lithic.edge
@@ -111,14 +111,14 @@ Item {
                 anchors.verticalCenter: parent.verticalCenter
                 name: strip.provider.glyphFor(chip.wid)
                 size: 13
-                ink: chip.selected ? Lithic.onGold : Lithic.fg2
+                ink: chip.selected ? Lithic.paint("rowOnInk") : Lithic.fg2
             }
             Text {
                 anchors.verticalCenter: parent.verticalCenter
                 width: Math.min(implicitWidth, 118)
                 elide: Text.ElideRight
                 text: strip.provider.labelFor(chip.wid)
-                color: chip.selected ? Lithic.onGold : Lithic.fg
+                color: chip.selected ? Lithic.paint("rowOnInk") : Lithic.fg
                 font.family: Lithic.font.sans
                 font.pixelSize: 11
                 font.weight: Font.DemiBold

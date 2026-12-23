@@ -41,9 +41,8 @@ Item {
         visible: plate.target !== null && plate.restW > 0
         s: root.s
         part: "chipOn"
-        fill: Look.material ? Lithic.container : Look.fluent ? "transparent" : Look.plate
-        strokeColor: Look.lithic ? Lithic.vein : "transparent"
-        strokeWidth: Look.lithic ? 1 : 0
+        fill: Look.material ? Lithic.container : Look.fluent ? "transparent"
+            : Look.lithic ? Lithic.paint("chipOn") : Look.plate
 
         function retarget() {
             plate.target = root.currentIndex >= 0 ? segments.itemAt(root.currentIndex) : null;

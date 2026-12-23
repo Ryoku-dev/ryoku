@@ -28,7 +28,7 @@ Singleton {
     readonly property real shadowY: qs.lithic ? 5 : 10
     readonly property real shadowBlur: qs.lithic ? 20 : 36
     readonly property color card: Look.card
-    readonly property color cardStroke: qs.lithic ? Lithic.vein : Look.cardStroke
+    readonly property color cardStroke: Look.cardStroke
     readonly property real cardCut: Look.cutCard
     readonly property color divider: qs.lithic ? Lithic.vein : Look.divider
     readonly property color hover: Look.hover

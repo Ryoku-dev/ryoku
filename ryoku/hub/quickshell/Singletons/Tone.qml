@@ -39,8 +39,11 @@ Singleton {
     readonly property color chosenInk: engraved ? Lithic.containerInk : Lithic.onSel
     readonly property color chosenInk2: engraved ? Lithic.fg2 : Lithic.onSel2
     // the open page's wash and the ink on it
-    readonly property color select: engraved ? Lithic.container : Lithic.paint("navOn", Lithic.style)
-    readonly property color selectInk: engraved ? Lithic.containerInk : Lithic.paint("navOnInk", Lithic.style)
+    readonly property color select: Lithic.paint("navOn", Lithic.style)
+    readonly property color selectInk: Lithic.paint("navOnInk", Lithic.style)
+    // a thing the reader picked, tinted in Lithic
+    readonly property color picked: flat ? Lithic.container : select
+    readonly property color pickedInk: flat ? Lithic.containerInk : selectInk
 
     // the sidebar's lines: how far the indicator stands from the edge, and where the words of a
     // page under a folder start, level with the folder's own
