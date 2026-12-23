@@ -83,6 +83,8 @@ protected:
     int m_cachedMyIndex = -2;
     float m_pendingDx = 0;
     float m_pendingDy = 0;
+    float m_pendingDw = 0;
+    float m_pendingDh = 0;
     bool m_cachedHasInverted = false;
     float m_cachedInvertedRadius = 0;
     float m_cachedInvertedOuter[4] = {};
