@@ -208,6 +208,9 @@ Item {
                         anchors.verticalCenter: parent.verticalCenter
                         // a wide face or a long translation shrinks a little before it is cut
                         width: tab.level >= 0 ? Math.min(implicitWidth, Math.round(44 * root.s)) : Math.round(96 * root.s)
+                        // under a one-line name there is room for a second line
+                        wrapMode: tab.level >= 0 ? Text.NoWrap : Text.WordWrap
+                        maximumLineCount: tab.level >= 0 || tabName.lineCount > 1 ? 1 : 2
                         fontSizeMode: tab.level >= 0 ? Text.FixedSize : Text.HorizontalFit
                         minimumPixelSize: Math.round(8 * root.s)
                         visible: text.length > 0

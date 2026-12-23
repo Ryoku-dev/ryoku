@@ -111,6 +111,7 @@ Item {
                     renderType: Text.NativeRendering
                 }
                 Text {
+                    id: where
                     text: root.detail ? I18n.tr("Quick settings") + " / " + root.pageTitle : I18n.tr("Quick settings")
                     color: Lithic.fg2
                     font.family: QsLook.mono
@@ -120,7 +121,10 @@ Item {
                     renderType: Text.NativeRendering
                 }
                 Text {
+                    // gives way when a long language and the date need the line
                     visible: UiPreferences.showJapaneseGloss
+                        && where.x + where.implicitWidth + parent.spacing + implicitWidth + 8 * root.s
+                            <= parent.parent.width - (stamp.visible ? stamp.implicitWidth : 0)
                     text: root.pageGloss
                     color: Lithic.fg3
                     font.family: QsLook.sans
@@ -129,6 +133,7 @@ Item {
                 }
             }
             Text {
+                id: stamp
                 visible: root.identity
                 anchors.right: parent.right
                 anchors.verticalCenter: parent.verticalCenter

@@ -18,7 +18,8 @@ Item {
     signal activated()
     signal hovered()
 
-    implicitWidth: Math.round(86 * root.s)
+    // a long name ("Unterbrechen") widens its button rather than being cut
+    implicitWidth: Math.max(Math.round(86 * root.s), Math.ceil(name.implicitWidth) + Math.round(16 * root.s))
     implicitHeight: Math.round(92 * root.s)
 
     readonly property bool lit: root.selected || mouse.containsMouse
@@ -68,6 +69,7 @@ Item {
         }
 
         Text {
+            id: name
             anchors.horizontalCenter: parent.horizontalCenter
             anchors.bottom: parent.bottom
             anchors.bottomMargin: Math.round(14 * root.s)
@@ -80,9 +82,6 @@ Item {
             font.weight: Look.monoMicro ? Font.Normal : Font.Medium
             font.capitalization: Look.monoMicro ? Font.AllUppercase : Font.MixedCase
             font.letterSpacing: Look.tracking * root.s
-            // one long word ("Unterbrechen") steps down a little before it is cut
-            fontSizeMode: Text.HorizontalFit
-            minimumPixelSize: Math.round(9 * root.s)
             elide: Text.ElideRight
             renderType: Text.NativeRendering
         }

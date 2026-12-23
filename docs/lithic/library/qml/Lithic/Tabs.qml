@@ -17,8 +17,22 @@ T.Control {
                                           ? tabRepeater.itemAt(currentIndex) : null
     readonly property real _scale: Lithic.scaleOf(root)
 
+    // the words as they are, and the room each gets beside them: a strip too
+    // narrow for its language closes the padding up before a tab leaves it
+    readonly property real _words: {
+        let total = 0;
+        for (let i = 0; i < tabRepeater.count; ++i) {
+            const tab = tabRepeater.itemAt(i);
+            total += tab ? tab.contentItem.implicitWidth : 0;
+        }
+        return total;
+    }
+    readonly property real _extra: root._s.size.tabsLabelExtra * root._scale
+    readonly property real _room: width > 0 && tabRepeater.count > 0
+        ? Math.max(8 * root._scale, Math.min(_extra, Math.floor((width - _words) / tabRepeater.count))) : _extra
+
     focusPolicy: Qt.StrongFocus
-    implicitWidth: contentItem.implicitWidth
+    implicitWidth: _words + tabRepeater.count * _extra
     implicitHeight: root._s.size.tabsHeight * root._scale
     opacity: enabled ? 1 : Lithic.disabledOpacity
 
@@ -46,7 +60,6 @@ T.Control {
     }
 
     contentItem: Item {
-        implicitWidth: tabRow.implicitWidth
         implicitHeight: root._s.size.tabsHeight * root._scale
 
         Rectangle {
@@ -78,7 +91,7 @@ T.Control {
 
                     hoverEnabled: true
                     focusPolicy: Qt.StrongFocus
-                    implicitWidth: tabLabel.implicitWidth + root._s.size.tabsLabelExtra * root._scale
+                    implicitWidth: tabLabel.implicitWidth + root._room
                     implicitHeight: root._s.size.tabsHeight * root._scale
                     enabled: root.enabled
 
@@ -156,7 +169,7 @@ T.Control {
             targetY: _plane ? LithicTokens.space.s1 * root._scale : parent.height - root._s.size.tabsBlade * root._scale
             targetWidth: !root._selectedItem ? 0
                 : root._s.look.tabMark === "short" ? LithicTokens.space.s4 * root._scale
-                : root._s.look.tabMark === "label" ? root._selectedItem.width - root._s.size.tabsLabelExtra * root._scale
+                : root._s.look.tabMark === "label" ? root._selectedItem.contentItem.implicitWidth
                 : root._selectedItem.width
             targetHeight: _plane ? parent.height - targetY * 2 : root._s.size.tabsBlade * root._scale
             fill: Lithic.paint("tabMark", root._s)

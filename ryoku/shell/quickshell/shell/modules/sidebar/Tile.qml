@@ -81,6 +81,9 @@ Item {
         font.family: QsLook.sans
         font.pixelSize: Math.round(px * root.s)
         font.weight: QsLook.adwaita ? Font.DemiBold : Font.Medium
+        // a tile's name steps down before a long language cuts it
+        fontSizeMode: Text.HorizontalFit
+        minimumPixelSize: Math.round(10 * root.s)
         elide: Text.ElideRight
         renderType: Text.NativeRendering
         Behavior on color {
@@ -197,6 +200,7 @@ Item {
                     px: 18
                 }
                 Column {
+                    id: names
                     anchors.left: mark.right
                     anchors.leftMargin: Math.round(10 * root.s)
                     anchors.right: tail.left
@@ -205,6 +209,7 @@ Item {
                     spacing: Math.round(3 * root.s)
 
                     Name {
+                        id: title
                         width: parent.width
                     }
                     Row {
@@ -228,12 +233,15 @@ Item {
                     anchors.right: parent.right
                     anchors.rightMargin: Math.round(10 * root.s)
                     anchors.verticalCenter: parent.verticalCenter
-                    width: root.split && root.toggles ? toggle.width : stateWord.implicitWidth
+                    width: root.split && root.toggles ? toggle.width : stateWord.visible ? stateWord.implicitWidth : 0
                     height: parent.height
 
                     Text {
                         id: stateWord
-                        visible: !root.split
+                        // the tile's own tint says on or off, so the word goes
+                        // before a long language's name is cut for it
+                        visible: !root.split && title.implicitWidth
+                            <= tail.parent.width - names.x - implicitWidth - Math.round(18 * root.s)
                         anchors.right: parent.right
                         anchors.verticalCenter: parent.verticalCenter
                         text: !root.toggles ? "" : root.on ? I18n.tr("On") : I18n.tr("Off")

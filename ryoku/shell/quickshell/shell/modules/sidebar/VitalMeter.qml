@@ -63,6 +63,9 @@ Item {
                 Math.min(implicitWidth, parent.width - reading.implicitWidth - root.between))
             s: root.s
             text: root.label
+            // "Erinnerung" beside a long reading steps down before it is cut
+            fontSizeMode: Text.HorizontalFit
+            minimumPixelSize: Math.round(8 * root.s)
         }
 
         Row {
@@ -74,7 +77,9 @@ Item {
             layoutDirection: Qt.RightToLeft
 
             Text {
+                // the detail is the extra: it goes when the name needs the room
                 visible: root.detailText.length > 0
+                    && name.implicitWidth + root.between + value.implicitWidth + implicitWidth <= content.width
                 anchors.verticalCenter: parent.verticalCenter
                 text: root.detailText
                 color: root.detailInk
@@ -87,8 +92,12 @@ Item {
                 }
             }
             Text {
+                id: value
                 anchors.verticalCenter: parent.verticalCenter
                 text: root.valueText
+                width: Math.min(implicitWidth, content.width - name.width - root.between)
+                fontSizeMode: Text.HorizontalFit
+                minimumPixelSize: Math.round(9 * root.s)
                 color: root.valueInk
                 font.family: QsLook.lithic ? QsLook.figures : QsLook.sans
                 font.pixelSize: Math.round((QsLook.lithic ? 13 * QsLook.figureScale : 13) * root.s)
