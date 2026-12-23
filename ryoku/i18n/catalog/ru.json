@@ -448,6 +448,7 @@
   "%d check(s) failed": "Проваленных проверок: %d",
   "%d check(s) failed: %s": "проверок не пройдено: %d: %s",
   "%d checks still need you: ryoku doctor --ask": "проверок, ждущих вас: %d: ryoku doctor --ask",
+  "%d duplicate desktop instance(s) are running beside the live one (pid %d)": "запущено лишних копий рабочего стола: %d (рядом с действующим, pid %d)",
   "%d enabled plugin(s) built for the installed compositor": "включённых плагинов, собранных для установленного композитора: %d",
   "%d existing partition(s)": "существующих разделов: %d",
   "%d existing partitions": "существующих разделов: %d",
