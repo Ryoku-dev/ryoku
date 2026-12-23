@@ -8509,7 +8509,7 @@
   "swept the sunset ryowalls app leftovers: %s": "rensade ryowalls app-rester: %s",
   "switch the default model": "växla standardmodell",
   "switch the hardware MUX to hybrid so the panel routes through the iGPU and the dGPU can runtime-suspend: `ryoku-gpu-mux set hybrid`, then reboot. This is a display-routing change that needs a reboot, so doctor never applies it automatically. If you chose Performance graphics mode, this draw is the intended cost of running everything on the discrete GPU.": "växla hårdvaru-MUX till hybrid så att panelen dirigeras genom iGPU:n och dGPU:n kan köras i viloläge: `ryoku-gpu-mux set hybrid`, starta sedan om. Detta är en ändring av skärmroutningen som kräver en omstart, så doktor tillämpar den aldrig automatiskt. Om du valde prestandagrafikläge är denna förbrukning den avsedda kostnaden för att köra allt på den diskreta GPU:n.",
-  "switch to Yes and press enter; you will be asked to type ERASE": "växla till Ja och tryck enter, du uppmanas att skriva RADERA",
+  "switch to Yes and press enter; you will be asked to type ERASE": "switch to Yes and press enter; you will be asked to type ERASE",
   "switched the update checkout onto the tracked channel %q; run `ryoku update` to redeploy": "växlade uppdateringskassationen till den spårade kanalen %q, kör `ryoku update` för att omplacera",
   "switched to %s but could not lay its desktop scripts (%v); run `ryoku deploy` before logging out": "växlade till %s men kunde inte lägga dess skrivbordsskript (%v); kör `ryoku deploy` före utloggning",
   "symlink in plugin tree: %s": "symlink i insticksmodulträd: %s",

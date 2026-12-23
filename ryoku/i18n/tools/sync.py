@@ -583,6 +583,8 @@ def broken(src, tr, human=False):
         return "a key name"
     if DATE_FORMAT.fullmatch(src) and re.search(r"[a-zA-Z]", re.sub(r"'[^']*'|[dMyHhmsAPapt]", "", tr)):
         return "a date format letter"
+    if re.search(r"(?i:type) ERASE", src) and "ERASE" not in tr:
+        return "the word to type, ERASE"
     if HAN.search(tr) and not HAN.search(src) and CYRILLIC_OR_DEVANAGARI.search(tr):
         return "one script (stray Chinese characters)"
     return ""

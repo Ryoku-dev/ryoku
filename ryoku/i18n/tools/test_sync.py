@@ -94,6 +94,7 @@ class BrokenTranslationTest(unittest.TestCase):
         self.assertEqual(sync.broken("Shift+Del", "Mayús+Supr", human=True), "")
         self.assertTrue(sync.broken("ddd, d MMM", "TTT, T. MMM"))
         self.assertTrue(sync.broken("Press space", "Нажмите 切换"))
+        self.assertTrue(sync.broken("type ERASE to confirm", "digite APAGAR"))
         self.assertTrue(sync.broken("Run sudo ryoku track unstable", "Ejecuta sudo ryoku canal inestable"))
         self.assertTrue(sync.broken("Filter with type:video", "Filtra con tipo:vídeo"))
         self.assertTrue(sync.broken("Continue? [y/N]", "Weiter? [j/N]"))

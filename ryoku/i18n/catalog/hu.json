@@ -14878,7 +14878,7 @@
   "swept the sunset ryowalls app leftovers: %s": "megtakarítva a sunset ryowalls app maradékai: %s",
   "switch the default model": "alapértelmezett modell váltása",
   "switch the hardware MUX to hybrid so the panel routes through the iGPU and the dGPU can runtime-suspend: `ryoku-gpu-mux set hybrid`, then reboot. This is a display-routing change that needs a reboot, so doctor never applies it automatically. If you chose Performance graphics mode, this draw is the intended cost of running everything on the discrete GPU.": "váltsd a hardveres MUX-ot hibridre, hogy a panel az iGPU-n keresztül vezessen, és a dGPU futásidőben felfüggeszthető legyen: `ryoku-gpu-mux set hybrid`, majd újraindítás. Ez egy kijelző-útválasztási változás, ami újraindítást igényel, ezért a doktor soha nem alkalmazza automatikusan. Ha a Performance grafikus módot választottad, ez a húzás a diszkrét GPU-n futtatott minden költsége.",
-  "switch to Yes and press enter; you will be asked to type ERASE": "váltson az Igen opcióra és nyomja meg az Enter billentyűt; kérni fogja a TÖRLÉS gépeléseit",
+  "switch to Yes and press enter; you will be asked to type ERASE": "switch to Yes and press enter; you will be asked to type ERASE",
   "switched the update checkout onto the tracked channel %q; run `ryoku update` to redeploy": "az frissítés lekérése a követett csatornára %q váltott; futtassa a `ryoku update`-et az újratelepítéshez",
   "switched to %s but could not lay its desktop scripts (%v); run `ryoku deploy` before logging out": "átváltott %s-ra, de nem tudta telepíteni az asztali szkripteket (%v); futtassa a `ryoku deploy` parancsot kijelentkezés előtt",
   "symlink in plugin tree: %s": "szimbolikus link plugin fában: %s",
