@@ -36,6 +36,10 @@ var modifierAliases = map[string]string{
 
 // parseCombo reads "ctrl+shift+t", "Ctrl+S" or OpenAI's ["CTRL","A"] joined by +.
 func parseCombo(combo string) ([]string, string, error) {
+	// trimmed away here, it hid the key from whoever judged it before
+	if strings.ContainsFunc(combo, func(r rune) bool { return r != ' ' && !unicode.IsPrint(r) }) {
+		return nil, "", errors.New("name the key in plain letters")
+	}
 	parts := strings.Split(strings.TrimSpace(combo), "+")
 	if combo == "+" || strings.HasSuffix(combo, "++") {
 		parts = append(parts[:len(parts)-2], "plus")
