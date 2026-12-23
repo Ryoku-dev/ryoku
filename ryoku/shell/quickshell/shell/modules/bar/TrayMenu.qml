@@ -279,8 +279,8 @@ Item {
                                     anchors.leftMargin: row.indent
                                     anchors.verticalCenter: parent.verticalCenter
                                     text: row.toggleType === "radio"
-                                        ? (row.toggled ? I18n.tr("radio_button_checked") : I18n.tr("radio_button_unchecked"))
-                                        : (row.toggled ? "check_box" : I18n.tr("check_box_outline_blank"))
+                                        ? (row.toggled ? "radio_button_checked" : "radio_button_unchecked")
+                                        : (row.toggled ? "check_box" : "check_box_outline_blank")
                                     fill: row.toggled ? 1 : 0
                                     font.pixelSize: Theme.iconSm * root.scale
                                     // a checked item reads as full ink, not an accent

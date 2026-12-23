@@ -4,6 +4,7 @@ import email.message
 import io
 import json
 import os
+import re
 import shutil
 import subprocess
 import sys
@@ -102,8 +103,18 @@ class BrokenTranslationTest(unittest.TestCase):
         self.assertTrue(sync.broken("~/Pictures/Wallpapers", "~/Bilder/Hintergrundbilder"))
         self.assertEqual(sync.broken("Saved in ~/Pictures.", "~/Pictures में सहेजा गया।"), "")
         self.assertEqual(sync.broken("/boot images", "/boot-Abbilder und /boot"), "")
+        self.assertTrue(sync.broken("radio_button_checked", "ボタン"))
         for good in ("d 'de' MMMM", "MMM d日(ddd)"):
             self.assertEqual(sync.broken("ddd, d MMM", good), "", good)
+
+    def test_icon_names_are_not_looked_up(self):
+        # a translated icon name draws nothing: tray checkboxes and radios
+        icon = re.compile(r'tr\("(?:check_box|radio_button)\w*"\)')
+        for folder, _, files in os.walk(sync.QML_ROOT):
+            for name in files:
+                if name.endswith(".qml"):
+                    with open(os.path.join(folder, name), encoding="utf-8") as fh:
+                        self.assertNotRegex(fh.read(), icon, name)
 
     def test_shipped_catalogues_are_not_broken(self):
         self.assertEqual(sync.check_broken(), [])

@@ -572,6 +572,9 @@ CYRILLIC_OR_DEVANAGARI = re.compile(r"[\u0400-\u04ff\u0900-\u097f]")
 FILE_PATH = re.compile(r"(?<![\w>.:/])(?:~/[\w.-]+(?:/[\w.-]+)*"
                        r"|/(?:etc|usr|boot|EFI|var|home|opt|run|sys|proc|dev|tmp|mnt)(?:/[\w.-]+)*)")
 
+# an icon or program name (check_box_outline_blank, wpa_supplicant): no words
+IDENTIFIER = re.compile(r"[a-z0-9]+(?:_[a-z0-9]+)+")
+
 
 def broken(src, tr, human=False):
     """Why this translation may not ship, or "" when it may. The one rule every
@@ -582,6 +585,8 @@ def broken(src, tr, human=False):
     for what, pattern in KEPT:
         if sorted(pattern.findall(src)) != sorted(pattern.findall(tr)):
             return what
+    if IDENTIFIER.fullmatch(src) and tr != src:
+        return "a name the program reads"
     if any(path.rstrip(".-") not in tr for path in FILE_PATH.findall(src)):
         return "a file path"
     keys = set() if human else {k for combo in COMBO.findall(src) for k in MODIFIER.findall(combo)}
