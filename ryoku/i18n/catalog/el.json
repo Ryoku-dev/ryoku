@@ -355,7 +355,7 @@
   "%s (snapshots and new kernels appear in the boot menu from the next boot)": "%s (τα στιγμιότυπα και οι νέοι πυρήνες εμφανίζονται στο μενού εκκίνησης από την επόμενη εκκίνηση)",
   "%s + %s (existing) entry in the boot menu": "%s + %s (υπάρχουσα) καταχώριση στο μενού εκκίνησης",
   "%s / %s / %s": "%s / %s / %s",
-  "%s [y/N]": "%s [ν/Ο]",
+  "%s [y/N]": "%s [y/N]",
   "%s already exists and is not empty": "Το %s υπάρχει ήδη και δεν είναι κενό",
   "%s and install %s?": "%s και να εγκαταστήσετε το %s;",
   "%s asking %s to diagnose %s": "Το %s ζητά από το %s να διαγνώσει το %s",

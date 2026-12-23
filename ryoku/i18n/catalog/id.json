@@ -355,7 +355,7 @@
   "%s (snapshots and new kernels appear in the boot menu from the next boot)": "%s (snapshot dan kernel baru muncul di menu boot mulai boot berikutnya)",
   "%s + %s (existing) entry in the boot menu": "%s + %s entri (yang ada) di menu boot",
   "%s / %s / %s": "%s / %s / %s",
-  "%s [y/N]": "%s [y/T]",
+  "%s [y/N]": "%s [y/N]",
   "%s already exists and is not empty": "%s sudah ada dan tidak kosong",
   "%s and install %s?": "%s dan pasang %s?",
   "%s asking %s to diagnose %s": "%s meminta %s untuk mendiagnosis %s",

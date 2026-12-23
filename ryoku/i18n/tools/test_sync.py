@@ -94,6 +94,7 @@ class BrokenTranslationTest(unittest.TestCase):
         self.assertEqual(sync.broken("Shift+Del", "Mayús+Supr", human=True), "")
         self.assertTrue(sync.broken("ddd, d MMM", "TTT, T. MMM"))
         self.assertTrue(sync.broken("Press space", "Нажмите 切换"))
+        self.assertTrue(sync.broken("Continue? [y/N]", "Weiter? [j/N]"))
         for good in ("d 'de' MMMM", "MMM d日(ddd)"):
             self.assertEqual(sync.broken("ddd, d MMM", good), "", good)
 

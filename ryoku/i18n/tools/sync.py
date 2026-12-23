@@ -551,7 +551,9 @@ def _ph(s):
 # ({name}, markup, a `command`) and, in a shortcut, the names engraved on the keys.
 KEPT = (("a {name} placeholder", re.compile(r"\{[A-Za-z0-9_.]*\}")),
         ("markup", re.compile(r"</?(?:a|b|i|u|s|br|em|strong|font|span|img|p|tt|sub|sup)\b[^<>]*>")),
-        ("a `command`", re.compile(r"`[^`]*`")))
+        ("a `command`", re.compile(r"`[^`]*`")),
+        # the program reads y and n, whatever the language calls yes
+        ("the y/n keys", re.compile(r"(?<![A-Za-z])[yY]/[nN](?![A-Za-z])")))
 COMBO = re.compile(r"\b(?:Super|Ctrl|Alt|Shift)(?:\s?\+\s?\w+)+")
 MODIFIER = re.compile(r"(?<![A-Za-z])(?:Super|Ctrl|Alt|Shift)(?![A-Za-z])")
 # a Qt date format ("ddd, d MMM"): its letters are orders, not words. Quoted
