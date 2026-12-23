@@ -18,7 +18,7 @@ Item {
     readonly property color ink: row.selected ? Md.inkOnAccentContainer : Md.ink
 
     implicitWidth: 320
-    implicitHeight: 66
+    implicitHeight: Math.max(66, words.implicitHeight + 16)
 
     Accessible.role: Accessible.Button
     Accessible.name: row.headline
@@ -62,6 +62,7 @@ Item {
     }
 
     Column {
+        id: words
         anchors {
             left: disc.right; leftMargin: 14
             right: parent.right; rightMargin: 16
@@ -75,6 +76,8 @@ Item {
             font.weight: Font.Medium
             color: row.ink
             text: row.headline
+            wrapMode: Text.WordWrap
+            maximumLineCount: 2
         }
         Label {
             width: parent.width
@@ -84,6 +87,8 @@ Item {
             color: row.selected ? row.ink : Md.inkMuted
             opacity: row.selected ? 0.8 : 1
             text: row.supporting
+            wrapMode: Text.WordWrap
+            maximumLineCount: 2
         }
     }
 }

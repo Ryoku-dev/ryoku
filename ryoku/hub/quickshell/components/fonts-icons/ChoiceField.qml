@@ -100,6 +100,9 @@ T.Control {
                 anchors.verticalCenter: parent.verticalCenter
                 text: root.options.length === 0 && root.shown === "" ? root.emptyText : root.shown
                 typeRole: "body"
+                // "could not read" in a long language steps down before it is cut
+                fontSizeMode: Text.HorizontalFit
+                minimumPixelSize: 11
                 inkRole: root.shown === "" ? "fg3" : "fg"
                 font.family: root.fontPreview && root.shown !== "" ? root.value : Lithic.type.body.family
             }

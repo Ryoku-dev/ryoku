@@ -80,6 +80,9 @@ Item {
             font.weight: Look.monoMicro ? Font.Normal : Font.Medium
             font.capitalization: Look.monoMicro ? Font.AllUppercase : Font.MixedCase
             font.letterSpacing: Look.tracking * root.s
+            // one long word ("Unterbrechen") steps down a little before it is cut
+            fontSizeMode: Text.HorizontalFit
+            minimumPixelSize: Math.round(9 * root.s)
             elide: Text.ElideRight
             renderType: Text.NativeRendering
         }

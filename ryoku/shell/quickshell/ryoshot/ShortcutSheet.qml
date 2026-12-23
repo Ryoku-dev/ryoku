@@ -87,10 +87,12 @@ Item {
         id: row
         property string label: ""
         property string key: ""
-        implicitWidth: Math.round(220 * sheet.u)
+        // the sheet grows with its longest line rather than cutting it
+        implicitWidth: Math.max(Math.round(220 * sheet.u), Math.ceil(what.implicitWidth + cap.implicitWidth + 12 * sheet.u))
         implicitHeight: Math.round(24 * sheet.u)
 
         Text {
+            id: what
             anchors.left: parent.left
             anchors.right: cap.left
             anchors.rightMargin: Math.round(12 * sheet.u)

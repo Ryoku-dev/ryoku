@@ -246,6 +246,9 @@ Item {
                         }
                         Text {
                             anchors.horizontalCenter: parent.horizontalCenter
+                            width: shelf.cardWidth - 12
+                            horizontalAlignment: Text.AlignHCenter
+                            wrapMode: Text.WordWrap
                             text: shelf.full ? I18n.tr("Four is the most") : I18n.tr("Add a visualizer")
                             color: addCard.hovered ? Lithic.fg : Lithic.fg2
                             font.family: Lithic.font.sans
