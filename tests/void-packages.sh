@@ -828,4 +828,8 @@ for tool in udisks2 e2fsprogs btrfs-progs ntfs-3g exfatprogs dosfstools xfsprogs
 	grep -qw -- "$tool" <<<"$ryomanager_depends" || fail "ryomanager does not depend on $tool"
 done
 
+# Void refuses programs under /usr/share, where Ryofiles keeps all of its helpers.
+grep -qxF 'ignore_elf_dirs="/usr/share/ryofiles"' "$ROOT/void/packages/srcpkgs/ryofiles/template" \
+	|| fail "ryofiles does not excuse its helpers under /usr/share"
+
 echo "void-packages: package closure and translations are complete"

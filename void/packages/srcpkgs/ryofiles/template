@@ -12,8 +12,8 @@ homepage="https://github.com/Ryoku-dev/ryofiles"
 distfiles="${homepage}/releases/download/v${version}/ryofiles-${version}.tar.gz"
 checksum=56e446ff8c1dd9056bfaaca2515c0e8f8044eecfe8802eeb3a67cb18aa6da1e0
 nocross=yes
-# the app looks for its helper beside its own files
-ignore_elf_files="/usr/share/ryofiles/backend/ryofiles-backend"
+# the app looks for its helpers beside its own files
+ignore_elf_dirs="/usr/share/ryofiles"
 
 do_install() {
 	GOPROXY=off GOFLAGS=-buildmode=pie RYOFILES_LDFLAGS="-s -w" ./package.sh --destdir "$DESTDIR" --prefix /usr
