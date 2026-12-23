@@ -305,10 +305,10 @@ func shellConfigRel(path string) string {
 func changeSummary(overrides, stale []string) string {
 	var parts []string
 	if n := len(overrides); n > 0 {
-		parts = append(parts, fmt.Sprintf(i18n.T("%s of yours %s the shipped desktop"), plural(n, i18n.T("file")), pick(n, i18n.T("overrides"), i18n.T("override"))))
+		parts = append(parts, fmt.Sprintf(i18n.T("%s of yours %s the shipped desktop"), plural(n, i18n.T("1 file"), i18n.T("%d files")), pick(n, i18n.T("overrides"), i18n.T("override"))))
 	}
 	if n := len(stale); n > 0 {
-		parts = append(parts, fmt.Sprintf(i18n.T("%s %s the shipped desktop"), plural(n, i18n.T("file")), pick(n, i18n.T("does not match"), i18n.T("do not match"))))
+		parts = append(parts, fmt.Sprintf(i18n.T("%s %s the shipped desktop"), plural(n, i18n.T("1 file"), i18n.T("%d files")), pick(n, i18n.T("does not match"), i18n.T("do not match"))))
 	}
 	return strings.Join(parts, " and ")
 }
@@ -316,10 +316,10 @@ func changeSummary(overrides, stale []string) string {
 func repairSummary(overrides, restored []string) string {
 	var parts []string
 	if n := len(overrides); n > 0 {
-		parts = append(parts, fmt.Sprintf(i18n.T("moved %s of yours aside (kept as .broken)"), plural(n, i18n.T("override"))))
+		parts = append(parts, fmt.Sprintf(i18n.T("moved %s of yours aside (kept as .broken)"), plural(n, i18n.T("1 override"), i18n.T("%d overrides"))))
 	}
 	if n := len(restored); n > 0 {
-		parts = append(parts, fmt.Sprintf(i18n.T("put %s back"), plural(n, i18n.T("shipped file"))))
+		parts = append(parts, fmt.Sprintf(i18n.T("put %s back"), plural(n, i18n.T("1 shipped file"), i18n.T("%d shipped files"))))
 	}
 	if len(parts) == 0 {
 		return i18n.T("found nothing to put back")
@@ -334,11 +334,13 @@ func pick(n int, one, many string) string {
 	return many
 }
 
-func plural(n int, noun string) string {
+// plural takes both forms already translated: an English "s" glued to another
+// language's noun read "2 файлs"
+func plural(n int, one, many string) string {
 	if n == 1 {
-		return "1 " + noun
+		return one
 	}
-	return fmt.Sprintf("%d %ss", n, noun)
+	return fmt.Sprintf(many, n)
 }
 
 // restartShell saves the user knowing the command; a failure here is not fatal,

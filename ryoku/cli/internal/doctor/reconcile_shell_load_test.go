@@ -305,3 +305,9 @@ func TestShellLoadWaitsForASlowStart(t *testing.T) {
 		t.Fatalf("nothing may be restored for a desktop that came up, got %q", b)
 	}
 }
+
+func TestPluralUsesTheTranslatedForms(t *testing.T) {
+	if got := plural(2, "1 файл", "%d файла"); got != "2 файла" {
+		t.Fatalf("plural = %q", got)
+	}
+}
