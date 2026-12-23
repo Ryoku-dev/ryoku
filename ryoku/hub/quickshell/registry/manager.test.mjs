@@ -42,7 +42,7 @@ test("Oni Helper stays in Apps and is searchable by browser and setup action", (
     const schema = vm.createContext({});
     vm.runInContext(fs.readFileSync(new URL("../schema/oni-helper.js", import.meta.url), "utf8").replace(/^\.pragma .*$/gm, ""), schema);
     const index = JSON.stringify([page.keywords, schema.rows]);
-    for (const term of ["ryoni", "browser extension", "Chrome", "Firefox", "copy path", "install"])
+    for (const term of ["ryoni", "browser extension", "model", "ember", "pi", "omp", "selection"])
         assert.ok(index.includes(term), term);
     R.useManager(false);
 });

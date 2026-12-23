@@ -68,7 +68,8 @@ Column {
             small: true
             text: item.app.installed ? I18n.tr("Manage") : I18n.tr("Set up")
             accessibleName: item.app.installed ? I18n.tr("Manage Oni Helper") : I18n.tr("Set up Oni Helper")
-            onClicked: item.host.hub.navigate("oni-helper", "")
+            onClicked: item.app.installed ? Spawn.runApp(["oni-helper", "settings"], { label: "oni-helper" })
+                                          : item.host.hub.navigate("oni-helper", "")
         }
         Plaque {
             objectName: "installRyokuApp"

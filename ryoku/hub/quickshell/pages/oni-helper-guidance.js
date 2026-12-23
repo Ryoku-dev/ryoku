@@ -1,44 +1,5 @@
 .pragma library
 
-function browserStep(browser, state, tr) {
-    const gecko = browser.family === "firefox";
-    if (browser.reason)
-        return tr(browser.reason);
-    if (!browser.available && !browser.registered)
-        return tr("%1 was not detected.").replace("%1", browser.name);
-    if (state === "helper-off")
-        return tr("Helper off. Turn on Oni Helper and Show on browser selections to use it here.");
-    if (state === "ready")
-        return tr("Ready. Oni received a selection from this browser.");
-    if (state === "awaiting-selection")
-        return tr("Connected. Select text on a web page to check that Oni receives it.");
-    if (state === "palette-only" || (gecko && browser.registered && browser.installed && !browser.pending))
-        return tr("Palette only. Open the Ryoku menu in %1 and turn on Help with selections.").replace("%1", browser.name);
-    if (browser.pending)
-        return tr(gecko ? "Restart %1 to load Ryoku." : "Restart %1 and approve Ryoku when prompted.").replace("%1", browser.name);
-    if (!browser.registered && browser.installed)
-        return tr("The Ryoku extension is installed. Connect it to Oni, then reload the extension.");
-    if (browser.automatic)
-        return tr(gecko ? "Install the signed Ryoku extension in %1." : "Install Ryoku in %1 and approve it when prompted.").replace("%1", browser.name);
-    if (gecko && browser.signed)
-        return tr("Open Ryoku in %1 and choose Add. Sends: your selected text · site name.").replace("%1", browser.name);
-    if (browser.installed)
-        return tr("Reload the Ryoku extension or open %1 to connect.").replace("%1", browser.name);
-    return gecko ? tr("Choose Load Temporary Add-on and select manifest.json.")
-        : tr("Turn on Developer mode, choose Load unpacked and select the copied folder.");
-}
-
-// The uninstaller and the hub verb both end their line with the terminal command.
-// Where the page shows the control that runs that very command, the sentence is the
-// step twice, so the owner gets the line without it. The tool's own output keeps it.
-function plainNote(line) {
-    return String(line || "")
-        .replace(/\s*Run ryoku browser remove [a-z-]+ to take it back\./g, "")
-        .replace(/,?\s*or run ryoku browser remove [a-z-]+\./gi, ".")
-        .replace(/\.\.+/g, ".")
-        .trim();
-}
-
 // The uninstaller's own line names files and Python. The owner gets what failed
 // and the one control that finishes it; the tool line goes to the log.
 function removalNote(tr) {
@@ -125,61 +86,6 @@ function leftoverStart(kind, name, path, tr) {
         .replace("%1", name);
 }
 
-// The one control a browser row shows, keyed so the plaque and the sentence under it
-// come from the same answer. A row nobody could read is not an invitation to install:
-// Install and Connect would ask for a password over a state nobody saw, so the row
-// reads itself again instead, which is the person's own command.
-function browserControl(browser, live) {
-    if (browser.reason)
-        return "";
-    if (browser.unknown === true)
-        return "check";
-    var canInstall = browser.automatic === true && !browser.installed && !live;
-    if (browser.registered && !canInstall)
-        return "disconnect";
-    if (browser.installed)
-        return "connect";
-    if (canInstall)
-        return "install";
-    return "setup";
-}
-
-var controlWords = {
-    "check": "Check again", "disconnect": "Disconnect", "connect": "Connect",
-    "install": "Install", "setup": "Set up…", "": ""
-};
-
-// The line under a row nobody could read. It names the only control that row has.
-function unreadNote(browser, tr) {
-    return tr("%1 was not read, so it may still hold the Ryoku extension. Press %2 to read it again.")
-        .replace("%1", browser.name)
-        .replace("%2", controlWords[browserControl(browser, false)]);
-}
-
-// What the plain read answered. A file Ryoku did not write is the administrator's,
-// so that one names the file and points at no button of ours.
-function checkedNote(browser, data, tr) {
-    if (!data)
-        return unreadNote(browser, tr);
-    if (data.foreign)
-        return tr("%1 holds a Ryoku policy in %2 that Ryoku did not write. Removing it needs the administrator.")
-            .replace("%1", browser.name).replace("%2", String(data.foreign));
-    return tr("%1 %2 the Ryoku extension that Ryoku's system setup added.")
-        .replace("%1", browser.name)
-        .replace("%2", data.held === true || data.installed === true ? "still holds" : "holds no");
-}
-
 function browserName(id) {
     return id === "firefox" ? "Firefox" : id === "zen" ? "Zen" : id;
-}
-
-function modelName(prefs, tr) {
-    if (!prefs.configured)
-        return tr("Choose a model in Ryoni.");
-    if (prefs.harness === "ryoni" && prefs.provider === "ember" && prefs.model === "ember")
-        return tr("Ryoku Ember");
-    if (prefs.harness === "ryoni" && prefs.provider === "pool" && prefs.model === "auto")
-        return tr("Ryoni Auto");
-    const names = { pi: "Pi", omp: "OMP", ryoni: "Ryoni" };
-    return [names[prefs.harness], prefs.provider, prefs.model].filter(Boolean).join(" · ");
 }

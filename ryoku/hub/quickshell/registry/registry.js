@@ -110,7 +110,7 @@ var pages = {
         keywords: ["ryoku apps", "own apps", "first-party", "install", "add", "remove", "uninstall", "update",
                    "ryotunes", "ryoport", "ryoni", "ryofiles", "prowl", "agents", "bots", "automation"] },
     "oni-helper": { title: "Oni Helper", category: "apps", file: "OniHelper",
-        keywords: ["oni", "ryoni", "selection", "assistant", "browser extension", "install", "pi", "model"] },
+        keywords: ["oni", "ryoni", "selection", "assistant", "browser extension", "install", "pi", "omp", "ember", "model"] },
     "installed-apps": { title: "Installed apps", category: "apps", file: "InstalledApps",
         keywords: ["installed apps", "apps", "applications", "programs", "software", "uninstall", "remove", "disk space",
                    "storage", "size", "flatpak", "aur", "packages", "gpk"] },
