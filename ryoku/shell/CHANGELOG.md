@@ -1,6 +1,9 @@
 # Changelog: ryoku/shell/
 
 ## Unreleased
+- **Quick Settings' Material sliders keep their number clear of the handle.** At
+  a low volume or brightness the handle was drawn through the percentage. The
+  number now steps past it until the filled part is long enough to hold it.
 - **The welcome tour shows both desktops moving.** Orpheus and Kairos each play a
   short silent recording, side by side, and a click puts that one on, its app
   launcher included; the tour used to leave the other one's launcher behind. A

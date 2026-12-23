@@ -294,12 +294,16 @@ Item {
     }
     Text {
         id: materialValue
+        // where the handle and the gap either side of it stand, as the track draws them
+        readonly property real handleAt: slider.pos * (slider.width - Math.round(16 * root.s)) + Math.round(8 * root.s)
+        readonly property real clear: Math.round(10 * root.s)
+        readonly property bool inFill: materialValue.handleAt - materialValue.clear >= inner.width + materialValue.implicitWidth
         visible: QsLook.material
-        anchors.left: inner.right
+        // a fill too short for the words would put the handle through them, so they step past it
+        x: slider.x + (materialValue.inFill ? inner.width : Math.max(inner.width, materialValue.handleAt + materialValue.clear))
         anchors.verticalCenter: slider.verticalCenter
         text: !root.available ? "—" : root.muted ? I18n.tr("Muted") : I18n.tr("%1%").arg(root.displayPercent)
-        color: !root.muted && slider.pos * (slider.width - Math.round(16 * root.s)) + Math.round(2 * root.s)
-            > materialValue.x + materialValue.width - slider.x ? Lithic.onSel : Lithic.fg2
+        color: !root.muted && materialValue.inFill ? Lithic.onSel : Lithic.fg2
         font.family: QsLook.sans
         font.pixelSize: Math.round(13 * root.s)
         font.weight: Font.Medium
