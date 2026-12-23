@@ -39,6 +39,7 @@ qt_add_qml_module(ryoku-blobs
         cavafeed.cpp cavafeed.hpp
         cavaspectrum.cpp cavaspectrum.hpp
         wavecapture.cpp wavecapture.hpp
+        drmusage.cpp drmusage.hpp
         systemmonitor.cpp systemmonitor.hpp
         systemgraph.cpp systemgraph.hpp
         thinkingorb.cpp thinkingorb.hpp

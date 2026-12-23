@@ -1,5 +1,7 @@
 #include "systemmonitor.hpp"
 
+#include "drmusage.hpp"
+
 #include <QByteArray>
 #include <QByteArrayView>
 #include <QDir>
@@ -529,6 +531,31 @@ bool readTemperature(const TemperatureSensor& sensor, double& celsius) {
     return std::isfinite(celsius) && celsius >= -273.15 && celsius < 1000.0;
 }
 
+// Mean power between two reads of a card's energy counter, for drivers that
+// count microjoules and offer no power reading (i915, xe).
+class EnergyMeter {
+public:
+    double sampleWatts(const QString& path, qint64 nowMs) {
+        quint64 microjoules = 0;
+        if (!readUnsignedFile(path, microjoules)) {
+            reset();
+            return 0.0;
+        }
+        double watts = 0.0;
+        if (m_stampMs >= 0 && nowMs > m_stampMs && microjoules >= m_microjoules)
+            watts = static_cast<double>(microjoules - m_microjoules) / static_cast<double>(nowMs - m_stampMs) / 1000.0;
+        m_microjoules = microjoules;
+        m_stampMs = nowMs;
+        return watts;
+    }
+
+    void reset() { m_stampMs = -1; }
+
+private:
+    quint64 m_microjoules = 0;
+    qint64 m_stampMs = -1;
+};
+
 bool isCardName(const QString& name) {
     if (!name.startsWith(QStringLiteral("card")) || name.size() == 4)
         return false;
@@ -866,10 +893,11 @@ public:
         m_name = candidate.name;
         m_memoryUsedPath = candidate.devicePath + QStringLiteral("/mem_info_vram_used");
         m_memoryTotalPath = candidate.devicePath + QStringLiteral("/mem_info_vram_total");
+        if (candidate.driver == QStringLiteral("i915") || candidate.driver == QStringLiteral("xe"))
+            m_clients = DrmUsage(candidate.pciAddress);
         if (!runtimeSuspended(candidate.runtimeStatusPath)) {
             m_temperature = discoverGpuTemperature(candidate.devicePath);
-            m_powerPath = discoverHwmonMetric(
-                candidate.devicePath, {QStringLiteral("power1_average"), QStringLiteral("power1_input")});
+            discoverPower();
         }
     }
 
@@ -882,6 +910,8 @@ public:
         reading.kind = m_candidate.kind;
 
         if (runtimeSuspended(m_candidate.runtimeStatusPath)) {
+            m_clients.reset();
+            m_energy.reset();
             reading.suspended = true;
             reading.available = true;
             reading.percent = 0.0;
@@ -907,10 +937,8 @@ public:
 
         if (m_temperature.inputPath.isEmpty())
             m_temperature = discoverGpuTemperature(m_candidate.devicePath);
-        if (includePower && m_powerPath.isEmpty()) {
-            m_powerPath = discoverHwmonMetric(
-                m_candidate.devicePath, {QStringLiteral("power1_average"), QStringLiteral("power1_input")});
-        }
+        if (includePower && m_powerPath.isEmpty() && m_energyPath.isEmpty())
+            discoverPower();
         if (!m_candidate.utilizationPath.isEmpty()) {
             bool ok = false;
             const double value = readSmallFile(m_candidate.utilizationPath).trimmed().toDouble(&ok);
@@ -932,6 +960,14 @@ public:
             m_idleMs = idleMs;
             m_idleStampMs = nowMs;
         }
+        // Better than sleep where it can be read: an Arc driving a desktop hardly
+        // ever sleeps, which would read as a constant 100%. Whole percents, like
+        // every other driver: the views print them as is.
+        double clientPercent = 0.0;
+        if (m_clients.sample(nowMs, clientPercent)) {
+            reading.percent = std::round(clientPercent);
+            reading.available = true;
+        }
         reading.temperatureAvailable = readTemperature(m_temperature, reading.temperature);
         quint64 used = 0;
         quint64 total = 0;
@@ -944,6 +980,8 @@ public:
             quint64 microwatts = 0;
             if (readUnsignedFile(m_powerPath, microwatts))
                 reading.powerWatts = static_cast<double>(microwatts) / 1000000.0;
+        } else if (includePower && !m_energyPath.isEmpty()) {
+            reading.powerWatts = m_energy.sampleWatts(m_energyPath, nowMs);
         }
         return reading;
     }
@@ -951,12 +989,24 @@ public:
     const QString& name() const { return m_name; }
 
 private:
+    void discoverPower() {
+        m_powerPath = discoverHwmonMetric(
+            m_candidate.devicePath, {QStringLiteral("power1_average"), QStringLiteral("power1_input")});
+        // The first counter is the whole card; some xe cards only have the package.
+        if (m_powerPath.isEmpty())
+            m_energyPath = discoverHwmonMetric(
+                m_candidate.devicePath, {QStringLiteral("energy1_input"), QStringLiteral("energy2_input")});
+    }
+
     GpuCandidate m_candidate;
     QString m_shortLabel;
     QString m_name;
     QString m_memoryUsedPath;
     QString m_memoryTotalPath;
     QString m_powerPath;
+    QString m_energyPath;
+    EnergyMeter m_energy;
+    DrmUsage m_clients;
     TemperatureSensor m_temperature;
     quint64 m_idleMs = 0;
     qint64 m_idleStampMs = 0;

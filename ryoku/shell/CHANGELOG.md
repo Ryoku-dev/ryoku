@@ -1,6 +1,11 @@
 # Changelog: ryoku/shell/
 
 ## Unreleased
+- **Intel GPUs show their real load and their power draw (#1249).** An Arc card
+  read a constant 100% and 0 W, and a card on the xe driver showed no load. The
+  load now comes from the engine time of each program using the GPU, and the
+  watts from the card's energy counter. An integrated GPU has no such counter,
+  so it shows its load only.
 - **The Orpheus active workspace mark keeps the same width as the other marks.**
   After a switch the orange mark could stay wider on the right, because the blob
   shader skipped the last size steps of the stretch. Those steps now add up
