@@ -575,6 +575,11 @@ FILE_PATH = re.compile(r"(?<![\w>.:/])(?:~/[\w.-]+(?:/[\w.-]+)*"
 # an icon or program name (check_box_outline_blank, wpa_supplicant): no words
 IDENTIFIER = re.compile(r"[a-z0-9]+(?:_[a-z0-9]+)+")
 
+def _printf(s):
+    """printf verbs in the order they take arguments. QML's %1 names its
+    argument, so it may move."""
+    return [p for p in PLACEHOLDER.findall(s) if p != "%%" and not re.match(r"%[1-9\[]", p)]
+
 
 def broken(src, tr, human=False):
     """Why this translation may not ship, or "" when it may. The one rule every
@@ -582,6 +587,8 @@ def broken(src, tr, human=False):
     A person may name the keys as their keyboard engraves them (Mayús, Supr)."""
     if _ph(src) != _ph(tr):
         return "a % placeholder"
+    if _printf(tr) != _printf(src):
+        return "the order of % arguments"
     for what, pattern in KEPT:
         if sorted(pattern.findall(src)) != sorted(pattern.findall(tr)):
             return what

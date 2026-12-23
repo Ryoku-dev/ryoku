@@ -104,6 +104,8 @@ class BrokenTranslationTest(unittest.TestCase):
         self.assertEqual(sync.broken("Saved in ~/Pictures.", "~/Pictures में सहेजा गया।"), "")
         self.assertEqual(sync.broken("/boot images", "/boot-Abbilder und /boot"), "")
         self.assertTrue(sync.broken("radio_button_checked", "ボタン"))
+        self.assertTrue(sync.broken("%d streams on %s", "%s पर %d स्ट्रीम"))
+        self.assertEqual(sync.broken("%1 of %2", "%2 中的 %1"), "")
         for good in ("d 'de' MMMM", "MMM d日(ddd)"):
             self.assertEqual(sync.broken("ddd, d MMM", good), "", good)
 

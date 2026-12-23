@@ -360,7 +360,7 @@
   "%s and install %s?": "%s وتثبيت %s؟",
   "%s asking %s to diagnose %s": "%s يطلب من %s تشخيص %s",
   "%s came back read-only after fsck.fat: the volume has errors the repair could not clear, back it up and recreate it": "عاد %s للقراءة فقط بعد fsck.fat: يحتوي الحجم على أخطاء لم يتمكن الإصلاح من مسحها، قم بنسخه احتياطيًا وإعادة إنشائه",
-  "%s choice %q is unavailable on %s: %s": "الخيار %q من %s غير متوفر على %s: %s",
+  "%s choice %q is unavailable on %s: %s": "%s choice %q is unavailable on %s: %s",
   "%s choice '%s' is unavailable on %s: %s": "الخيار '%s' من %s غير متوفر على %s: %s",
   "%s config materialized in ~/.config/%s": "تم إعداد %s في ~/.config/%s",
   "%s could not be installed": "تعذر تثبيت %s",
