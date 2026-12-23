@@ -1143,10 +1143,11 @@ apps. It runs `ryoku-host apps --stdin-cancel ryoku install|update|remove <id>`.
 ### Oni Helper
 
 Apps › Oni Helper (`pages/OniHelper.qml`) is one row. Oni Helper's settings
-live only in Ryoni, so the row runs `oni-helper settings`, which opens Ryoni's
-Oni Helper page. Open the page with `ryoku-shell hub open oni-helper`. When
-`oni-helper` or `ryoku-ryoni` is missing the row reads Install Ryoni and goes to
-Ryoku apps. Manage on the Ryoku apps row runs the same command.
+live only in Ryoni, so the row runs `ryoku-ryoni --oni-helper-settings`, which
+opens Ryoni's Oni Helper page. Ryoni installs Oni Helper itself, so only
+`ryoku-ryoni` is checked. Open the page with `ryoku-shell hub open oni-helper`.
+When `ryoku-ryoni` is missing the row reads Install Ryoni and goes to Ryoku apps.
+Manage on the Ryoku apps row runs `oni-helper settings`, which opens the same page.
 
 Run `python3 tests/oni-helper-page.py` for the isolated controls test.
 

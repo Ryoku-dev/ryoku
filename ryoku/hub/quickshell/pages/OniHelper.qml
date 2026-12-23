@@ -16,7 +16,7 @@ Item {
         page.focusRow(id);
     }
 
-    Component.onCompleted: Changes.run(["sh", "-c", "command -v oni-helper && command -v ryoku-ryoni"], function(ok) {
+    Component.onCompleted: Changes.run(["sh", "-c", "command -v ryoku-ryoni"], function(ok) {
         root.ready = ok;
         root.loaded = true;
     }, { timeout: 3000 })

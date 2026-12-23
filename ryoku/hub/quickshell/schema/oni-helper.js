@@ -14,12 +14,13 @@ var keywords = ["browser extension", "model", "ember", "pi", "omp", "selection",
 
 var rows = [
     { id: "oni-settings", section: "helper", label: "Oni Helper settings", control: "action",
-      command: ["oni-helper", "settings"], actionText: "Open in Ryoni",
+      command: ["ryoku-ryoni", "--oni-helper-settings"], actionText: "Open in Ryoni",
       detail: "Switches, model and browser extension are in Ryoni.",
       keywords: keywords }
 ];
 
-// The same row when oni-helper or Ryoni is not there to open.
+// The same row when Ryoni is not there. Ryoni installs Oni Helper itself,
+// so Ryoni alone is enough to open the page.
 var missing = { control: "link", link: "ryoku-apps", actionText: "Install Ryoni",
                 detail: "Install Ryoni to open Oni Helper settings." };
 

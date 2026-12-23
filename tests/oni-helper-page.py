@@ -71,26 +71,27 @@ with (home / 'calls').open('a') as f:
 """
 
 
-def run_page(with_stubs):
+def run_page(names):
     with tempfile.TemporaryDirectory(prefix="oni-page-") as directory:
         home = Path(directory)
         bin_dir = home / "bin"
         bin_dir.mkdir()
-        names = ("oni-helper", "ryoku-ryoni") if with_stubs else ()
-        for command in names + ("ryoku-host", "ryoku-hub"):
+        for command in tuple(names) + ("ryoku-host", "ryoku-hub"):
             path = bin_dir / command
             path.write_text("#!" + sys.executable + "\n" + STUB)
             path.chmod(0o700)
-        for tool in ("sh", "env"):
-            (bin_dir / tool).symlink_to(shutil.which(tool))
+        # PATH is this folder alone, so the installed Ryoni in /usr/bin cannot stand in for a stub
+        for tool in ("sh", "env", "qs", "dbus-run-session", "dbus-daemon"):
+            if shutil.which(tool):
+                (bin_dir / tool).symlink_to(shutil.which(tool))
         qml = home / "test.qml"
         qml.write_text(HARNESS.replace("__HUB__", HUB.as_uri()))
         env = dict(os.environ, QT_QPA_PLATFORM="offscreen", HOME=directory, XDG_RUNTIME_DIR=directory,
-                   PATH=str(bin_dir) + ":" + os.path.dirname(shutil.which("qs")) + ":" + os.path.dirname(shutil.which("dbus-run-session")),
+                   PATH=str(bin_dir),
                    XDG_CONFIG_HOME=str(home / "config"), XDG_DATA_HOME=str(home / "data"), XDG_CACHE_HOME=str(home / "cache"))
         for key in ("WAYLAND_DISPLAY", "DISPLAY", "DBUS_SESSION_BUS_ADDRESS"):
             env.pop(key, None)
-        proc = subprocess.run(["dbus-run-session", "--", "qs", "-n", "-p", str(qml)],
+        proc = subprocess.run([str(bin_dir / "dbus-run-session"), "--", "qs", "-n", "-p", str(qml)],
                               env=env, capture_output=True, text=True, timeout=25)
         log = proc.stdout + proc.stderr
         calls = home / "calls"
@@ -100,16 +101,24 @@ def run_page(with_stubs):
 @unittest.skipUnless(shutil.which("qs") and shutil.which("dbus-run-session"), "needs Quickshell and DBus")
 class OniPage(unittest.TestCase):
     def test_one_row_opens_ryoni(self):
-        log, calls = run_page(True)
+        log, calls = run_page(("oni-helper", "ryoku-ryoni"))
         self.assertIn("PASS Oni Helper", log, log[-3000:])
         self.assertIn("ROW oni-settings action Open in Ryoni", log)
         self.assertNotRegex(log, r"FAIL |TypeError|ReferenceError|Binding loop|is read-only")
         self.assertEqual([c for c in calls if c[0] != "ryoku-hub"],
-                         [["ryoku-host", "app", "--label", "oni-helper", "--", "oni-helper", "settings"]])
+                         [["ryoku-host", "app", "--label", "ryoku-ryoni", "--", "ryoku-ryoni", "--oni-helper-settings"]])
         self.assertIn("NAV \n", log + "\n")
 
+    # Ryoni installs Oni Helper on its own, so Ryoni without it yet still opens the page
+    def test_ryoni_without_oni_helper_still_opens_ryoni(self):
+        log, calls = run_page(("ryoku-ryoni",))
+        self.assertIn("PASS Oni Helper", log, log[-3000:])
+        self.assertIn("ROW oni-settings action Open in Ryoni", log)
+        self.assertEqual([c for c in calls if c[0] != "ryoku-hub"],
+                         [["ryoku-host", "app", "--label", "ryoku-ryoni", "--", "ryoku-ryoni", "--oni-helper-settings"]])
+
     def test_missing_ryoni_offers_the_install(self):
-        log, calls = run_page(False)
+        log, calls = run_page(("oni-helper",))
         self.assertIn("PASS Oni Helper", log, log[-3000:])
         self.assertIn("ROW oni-settings link Install Ryoni", log)
         self.assertIn("NAV ryoku-apps", log)
