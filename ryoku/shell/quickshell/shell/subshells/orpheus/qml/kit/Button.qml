@@ -28,12 +28,12 @@ Item {
     Shape {
         anchors.fill: parent
         cutSize: Look.cutSm
-        fill: root.filled ? Style.bone
+        fill: root.filled ? Style.accent
             : buttonPress.pressed ? Style.tint16
             : buttonPress.hovered ? Style.tint10 : "transparent"
         // Material draws tonal fills with no outline; the others rule the plaque.
         strokeWidth: Look.material && !root.filled ? 0 : Style.border
-        strokeColor: root.filled ? Style.bone
+        strokeColor: root.filled ? Style.accent
             : root.activeFocus || buttonPress.hovered ? Style.lineStrong : Style.line
 
         Behavior on fill {
@@ -50,7 +50,7 @@ Item {
         anchors.verticalCenter: parent.verticalCenter
         text: root.text
         role: "micro"
-        tone: root.filled ? "onBone" : "ink"
+        tone: root.filled ? "onAccent" : "ink"
         strong: true
         horizontalAlignment: Text.AlignHCenter
     }

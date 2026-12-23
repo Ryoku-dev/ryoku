@@ -13,7 +13,7 @@ import Ryoku.Ui.Singletons
 // the bar wears whatever Settings › Style chose, and follows it without a restart.
 //
 // The four styles, as the Hub draws them:
-//   lithic   cut corners, one paper drawn by hairlines, mono tracked labels,
+//   lithic   cut corners, a page lighter than the ground, mono tracked labels,
 //            the chisel curve, a restrained engraved shine on landing.
 //   material large round corners and pills, tonal fills with no outline, soft
 //            elevation, a springy overshoot.
@@ -101,6 +101,8 @@ Singleton {
     // The press sink: Lithic deepens the cut and sinks 1px; Material squashes the
     // pill; the others scale gently.
     readonly property real pressScale: look.material ? 0.96 : look.lithic ? 0.985 : 0.97
+    readonly property real iconHover: Lithic.style.size.iconHoverRatio
+    readonly property real iconPress: Lithic.style.size.iconPressRatio
     readonly property real pressSink: look.lithic ? 1 : 0
     readonly property real pressCutGrow: look.lithic ? 4 : 0
 

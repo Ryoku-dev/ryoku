@@ -192,10 +192,10 @@ Rectangle {
         opacity: peek.on ? 1 : 0
         visible: opacity > 0
         Behavior on opacity { NumberAnimation { duration: Tone.quick + 40; easing.type: Easing.OutCubic } }
-        Behavior on x { NumberAnimation { duration: Tone.move; easing.type: Easing.OutCubic } }
+        Behavior on x { NumberAnimation { duration: Tone.travel; easing.type: Tone.ease; easing.bezierCurve: Lithic.curveMove } }
         Behavior on y {
             enabled: peek.opacity > 0.5
-            NumberAnimation { duration: Tone.move; easing.type: Easing.OutCubic }
+            NumberAnimation { duration: Tone.travel; easing.type: Tone.ease; easing.bezierCurve: Lithic.curveMove }
         }
 
         CutRect {
@@ -204,7 +204,7 @@ Rectangle {
             y: 4
             width: card.width
             height: card.height
-            cut: Tone.cardCut
+            part: "menu"
             fill: Lithic.alpha("#000000", Lithic.dark ? 0.5 : 0.12)
         }
         // a popover's plane: the paper itself in Lithic, drawn by its hairline

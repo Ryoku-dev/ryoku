@@ -38,8 +38,9 @@ Singleton {
         surfaceContainer: _sheets ? Style.Lithic.slab : Style.Lithic.stone2,
         surfaceContainerHigh: Style.Lithic.stone3,
         surfaceContainerHighest: _sheets ? Style.Lithic.field : Style.Lithic.stone4,
-        inverseSurface: Style.Lithic.fg,
-        inverseOnSurface: Style.Lithic.ground,
+        // the inverted plate is what the shell lays under a chosen thing: Lithic's chosen tone
+        inverseSurface: _sheets ? Qt.tint(Style.Lithic.stone2, Style.Lithic.container) : Style.Lithic.fg,
+        inverseOnSurface: _sheets ? Style.Lithic.containerInk : Style.Lithic.ground,
         surfaceTint: Style.Lithic.gold,
         primary: Style.Lithic.gold,
         onPrimary: Style.Lithic.onGold,

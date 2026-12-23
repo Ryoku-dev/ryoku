@@ -1069,7 +1069,7 @@ Dialog {
             width: 76
             height: 76
             cut: LithicTokens.cut.small
-            fill: tile.chosen ? Lithic.sel : hover.hovered ? Lithic.hoverPlane(Lithic.field) : Lithic.field
+            fill: tile.chosen ? Tone.chosen : hover.hovered ? Lithic.hoverPlane(Lithic.field) : Lithic.field
             strokeColor: Lithic.vein
             strokeWidth: tile.chosen ? 0 : Lithic.style.size.hairline
             Image {
@@ -1088,14 +1088,14 @@ Dialog {
                 visible: !tile.photo && String(tile.art).length > 0
                 source: tileArt
                 colorization: 1
-                colorizationColor: tile.chosen ? Lithic.onSel : Lithic.fg
+                colorizationColor: tile.chosen ? Tone.chosenInk : Lithic.fg
             }
             Glyph {
                 anchors.centerIn: parent
                 visible: String(tile.art).length === 0
                 name: "add_photo_alternate"
                 size: 24
-                ink: tile.chosen ? Lithic.onSel : Lithic.fg2
+                ink: tile.chosen ? Tone.chosenInk : Lithic.fg2
             }
         }
         Label {

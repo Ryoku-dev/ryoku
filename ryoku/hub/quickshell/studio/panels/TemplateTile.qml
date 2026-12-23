@@ -30,41 +30,47 @@ Column {
             cut: LithicTokens.cut.small
             keyboardFocusVisible: parent.activeFocus
         }
-        CutRect {
+        Lift {
             anchors.fill: parent
-            cut: LithicTokens.cut.small
-            fill: over.hovered ? Lithic.hoverPlane(Lithic.field) : Lithic.field
-            strokeColor: root.selected ? Lithic.gold : over.hovered ? Lithic.sel : Lithic.vein
-            strokeWidth: root.selected ? 2 * Lithic.style.size.hairline : Lithic.style.size.hairline
-            Image {
-                anchors.fill: parent
-                anchors.margins: LithicTokens.space.s1
-                source: root.template.thumb ? "file://" + root.template.thumb : ""
-                sourceSize: Qt.size(440, 294)
-                fillMode: Image.PreserveAspectCrop
-                asynchronous: true
-            }
+            hovered: over.hovered
+            pressed: tap.pressed
+
             CutRect {
-                anchors.centerIn: moving
-                visible: moving.visible
-                width: moving.width + LithicTokens.space.s1
-                height: width
-                part: "menu"
-                fill: Lithic.paint("menu")
-            }
-            Glyph {
-                id: moving
-                anchors.right: parent.right
-                anchors.bottom: parent.bottom
-                anchors.margins: LithicTokens.space.s2
-                visible: root.template.moves
-                name: "animation"
-                size: 16
-                ink: Lithic.fg2
+                anchors.fill: parent
+                cut: LithicTokens.cut.small
+                fill: over.hovered ? Lithic.hoverPlane(Lithic.field) : Lithic.field
+                strokeColor: root.selected ? Lithic.gold : over.hovered ? Lithic.sel : Lithic.vein
+                strokeWidth: root.selected ? 2 * Lithic.style.size.hairline : Lithic.style.size.hairline
+                Image {
+                    anchors.fill: parent
+                    anchors.margins: LithicTokens.space.s1
+                    source: root.template.thumb ? "file://" + root.template.thumb : ""
+                    sourceSize: Qt.size(440, 294)
+                    fillMode: Image.PreserveAspectCrop
+                    asynchronous: true
+                }
+                CutRect {
+                    anchors.centerIn: moving
+                    visible: moving.visible
+                    width: moving.width + LithicTokens.space.s1
+                    height: width
+                    part: "menu"
+                    fill: Lithic.paint("menu")
+                }
+                Glyph {
+                    id: moving
+                    anchors.right: parent.right
+                    anchors.bottom: parent.bottom
+                    anchors.margins: LithicTokens.space.s2
+                    visible: root.template.moves
+                    name: "animation"
+                    size: 16
+                    ink: Lithic.fg2
+                }
             }
         }
         HoverHandler { id: over; cursorShape: Qt.PointingHandCursor }
-        TapHandler { onTapped: root.picked() }
+        TapHandler { id: tap; onTapped: root.picked() }
     }
     Label {
         width: root.width

@@ -7,7 +7,10 @@ Item {
     id: root
     readonly property var _s: Lithic.styleOf(root)
 
-    property real cut: 0
+    // a named part's own corner ("card"), as CutRect's; or a cut, fitted to the shape
+    property string part: ""
+    property real cut: part === "" ? 0 : Lithic.partCorner(part, width / _scale, height / _scale, _s) * _scale
+    readonly property real _scale: Lithic.scaleOf(root)
     property bool squareBottom: false
     // what lies behind, for a style that rounds its corners: its corner pieces are painted back
     // over the content, which costs no mask layer either
@@ -17,7 +20,7 @@ Item {
 
     readonly property real _clipHeight: squareBottom ? height + width : height
     // the cut a CutRect of this size and cut has
-    readonly property real _cut: Lithic.cutSize(cut, width, height)
+    readonly property real _cut: part !== "" ? cut : Lithic.cutSize(cut, width, height)
     readonly property real _side: Math.max(0, (width + _clipHeight - _cut * 2) / Math.SQRT2)
     // the content centre sits above the square's centre when the bottom is square
     readonly property real _shift: (height - _clipHeight) / 2 / Math.SQRT2

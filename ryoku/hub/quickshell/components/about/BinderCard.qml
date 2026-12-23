@@ -56,7 +56,7 @@ Item {
     }
     CutClip {
         anchors.fill: parent
-        cut: face.sharedPrint ? lip.cut * Lithic.scaleOf(lip) : 0
+        part: face.sharedPrint ? "card" : ""
         behind: sleeve.fill
         TradingCard {
             id: face

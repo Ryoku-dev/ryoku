@@ -18,7 +18,8 @@ Item {
     signal doubleClicked()
 
     readonly property bool hovered: hover.hovered && button.enabled
-    readonly property color ink: button.toggled ? Lithic.onSel
+    readonly property bool _engraved: Lithic.styleOf(button).look.engraved
+    readonly property color ink: button.toggled ? (button._engraved ? Lithic.containerInk : Lithic.onSel)
         : button.tone === "gold" ? Lithic.gold
         : button.tone === "danger" && button.hovered ? Lithic.jasper
         : button.hovered ? Lithic.fg : Lithic.fg2
@@ -50,7 +51,7 @@ Item {
         Behavior on morph {
             NumberAnimation { duration: Lithic.duration(Lithic.style.motion.effects); easing.type: Easing.BezierSpline; easing.bezierCurve: Lithic.curve }
         }
-        fill: button.toggled ? Lithic.sel
+        fill: button.toggled ? (button._engraved ? Lithic.container : Lithic.sel)
             : button.tone === "gold" ? Lithic.alpha(Lithic.gold, button.hovered ? 0.22 : 0.12)
             : button.tone === "danger" && button.hovered ? Lithic.alpha(Lithic.jasper, 0.16)
             : button.hovered ? Lithic.hoverPlane(Lithic.stone2, 1) : "transparent"
@@ -76,6 +77,8 @@ Item {
             name: button.glyph
             size: 18
             ink: button.ink
+            scale: tap.pressed ? Lithic.style.size.iconPressRatio : button.hovered ? Lithic.style.size.iconHoverRatio : 1
+            ChiselNumberBehavior on scale { mark: true }
             ChiselColorBehavior on ink { duration: Lithic.style.motion.hoverIn }
         }
         Text {

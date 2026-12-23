@@ -465,7 +465,7 @@ Item {
 
     BlobGroup {
         id: activeGroup
-        color: K.Style.bone
+        color: K.Style.accent
         smoothing: root.smoothing
         cutCorners: root.chamfer
         borderWidth: 0

@@ -59,6 +59,7 @@ Text {
         case "muted": return Style.inkMuted;
         case "faint": return Style.inkFaint;
         case "onBone": return Style.inkOnBone;
+        case "onAccent": return Style.inkOnAccent;
         case "alert": return Style.alert;
         case "accent": return Style.accent;
         default: return Style.ink;

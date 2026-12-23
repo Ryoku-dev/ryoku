@@ -78,8 +78,8 @@ Column {
                 duration: Tone.unfold
                 // the round designs unfold on their style's curve, which never passes its end:
                 // a height that moves the rows below must not bob
-                easing.type: Tone.engraved ? Easing.OutCubic : Easing.BezierSpline
-                easing.bezierCurve: Lithic.curve
+                easing.type: Easing.BezierSpline
+                easing.bezierCurve: Tone.engraved ? Lithic.curveMove : Lithic.curve
             }
         }
 
@@ -165,7 +165,7 @@ Column {
                         PauseAnimation { id: wait; duration: 0 }
                         ParallelAnimation {
                             NumberAnimation { target: entry; property: "opacity"; to: 1; duration: Tone.move; easing.type: Easing.OutCubic }
-                            NumberAnimation { target: entry; property: "shift"; to: 0; duration: Tone.move; easing.type: Easing.OutCubic }
+                            NumberAnimation { target: entry; property: "shift"; to: 0; duration: Tone.travel; easing.type: Tone.ease; easing.bezierCurve: Lithic.curveMove }
                         }
                     }
                 }

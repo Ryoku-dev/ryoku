@@ -8,6 +8,7 @@ import (
 
 	"gioui.org/layout"
 	"gioui.org/op"
+	"gioui.org/op/paint"
 	"gioui.org/unit"
 
 	"github.com/ryoku-dev/ryoku/docs/lithic/library/go/design"
@@ -126,6 +127,24 @@ func TestPaneTakesTheDesignsPlanes(t *testing.T) {
 				t.Errorf("%v pane %d: not the style's plane, stroke and corner", style, kind)
 			}
 		}
+	}
+}
+
+// The rail lies on the side's own plane in every style, never on a pane's: the
+// step from it to the work pane is what reads as a layout.
+func TestRailLiesOnTheSide(t *testing.T) {
+	for _, style := range append([]design.Style{design.Lithic}, roundDesigns...) {
+		th := designTheme(style)
+		side := th.R.Paint(th.Spec().Paint.Side)
+		got := encoded(func(gtx layout.Context) { fillSide(gtx, th) })
+		want := encoded(func(gtx layout.Context) { paint.Fill(gtx.Ops, side) })
+		if !bytes.Equal(got, want) {
+			t.Errorf("%v rail: not on the side's plane", style)
+		}
+	}
+	lithic := designTheme(design.Lithic)
+	if lithic.R.Paint(lithic.Spec().Paint.Side) == lithic.R.Paint(lithic.Spec().Paint.Pane) {
+		t.Error("lithic: the side and the page are one tone")
 	}
 }
 

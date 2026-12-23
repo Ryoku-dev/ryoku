@@ -41,14 +41,14 @@ Item {
     }
 
     transform: Translate {
-        y: card.hovered && !card.pressed ? -2 : 0
+        y: card.hovered && !card.pressed ? -(Lithic.style.size.lift || 2) : 0
         ChiselNumberBehavior on y { duration: Lithic.style.motion.hoverIn }
     }
 
     CutRect {
         id: plate
         anchors.fill: parent
-        scale: card.pressed ? 0.985 : 1
+        scale: card.pressed ? Math.min(0.985, Lithic.style.size.cardPressRatio) : 1
         cut: LithicTokens.cut.mid
         fill: card.selected ? Lithic.mix(card.planes.card, Lithic.gold, 0.1)
             : Lithic.hoverPlane(card.planes.card, card.hovered ? 1 : 0)

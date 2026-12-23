@@ -346,7 +346,7 @@ Item {
                         anchors.verticalCenter: parent.verticalCenter
                         name: entry.fileIsDir ? "folder" : "description"
                         size: LithicTokens.size.iconPlaqueIconSmall
-                        ink: entry.ListView.isCurrentItem ? Lithic.onSel2 : Lithic.fg3
+                        ink: entry.ListView.isCurrentItem ? Lithic.paint("rowOnInk") : Lithic.fg3
                     }
                     Label {
                         anchors.left: mark.right
@@ -356,7 +356,7 @@ Item {
                         anchors.verticalCenter: parent.verticalCenter
                         text: entry.fileName
                         typeRole: "row"
-                        ink: entry.ListView.isCurrentItem ? Lithic.onSel : Lithic.fg
+                        ink: entry.ListView.isCurrentItem ? Lithic.paint("rowOnInk") : Lithic.fg
                         elide: Text.ElideRight
                     }
                     MouseArea {

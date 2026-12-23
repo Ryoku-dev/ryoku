@@ -73,7 +73,7 @@ Item {
         text: strip.labelTextFor(slot.entry, slot.ordinal)
         role: "label"
         size: strip.labelSize
-        tone: slot.active ? "onBone"
+        tone: slot.active ? "onAccent"
             : slot.entry.urgent === true ? "alert"
             : slot.occupied ? "ink" : "faint"
         numeric: strip.mode === "numbers"
@@ -98,7 +98,7 @@ Item {
                 width: 5 * strip.u
                 height: width
                 radius: width / 2
-                color: slot.active ? K.Style.inkOnBone
+                color: slot.active ? K.Style.inkOnAccent
                     : slot.entry.urgent === true ? K.Style.alert
                     : slot.occupied ? K.Style.ink : K.Style.inkFaint
             }
@@ -133,7 +133,7 @@ Item {
                         visible: appIcon.iconSource.toString().length === 0
                         name: "web_asset"
                         size: 12 * strip.u
-                        tone: slot.active ? "onBone"
+                        tone: slot.active ? "onAccent"
                             : slot.entry.urgent === true ? "alert"
                             : slot.occupied ? "ink" : "faint"
                     }

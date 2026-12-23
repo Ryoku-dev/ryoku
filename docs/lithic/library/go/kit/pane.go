@@ -27,9 +27,8 @@ const (
 
 // Pane is an application plane in the theme's design: the page plane and its
 // stroke from th.Planes(), with cut top corners that a round design rounds.
-// In Lithic the pane lies on the ground's own paper and its vein hairline
-// draws the cut; Material and Adwaita lift it a tone with no line, and Fluent
-// outlines it.
+// Lithic, Material and Adwaita set the pane apart by tone with no line, and
+// Fluent outlines it.
 type Pane struct {
 	Kind PaneKind
 }

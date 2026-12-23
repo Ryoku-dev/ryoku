@@ -1,6 +1,7 @@
 import QtQuick
 import Lithic
 import Ryoku.Ui.Singletons
+import "../../Singletons"
 import "model.js" as Model
 
 // the displays drawn to scale; a tile drags to rearrange and a click selects it
@@ -57,7 +58,7 @@ CutRect {
             readonly property bool chosen: canvas.page.selected === tile.index
             readonly property bool on: { tile.tick; return tile.m ? !tile.m.disabled : false; }
             readonly property bool main: { tile.tick; return tile.m ? tile.m.name === canvas.page.mainName && tile.on : false; }
-            readonly property color ink: tile.chosen ? Lithic.onSel : (tile.on ? Lithic.fg : Lithic.fg3)
+            readonly property color ink: tile.chosen ? Tone.chosenInk : (tile.on ? Lithic.fg : Lithic.fg3)
 
             visible: !!tile.m
             x: tile.m ? tile.m.x * canvas.view.k + canvas.view.ox : 0
@@ -65,7 +66,7 @@ CutRect {
             width: tile.m ? Math.max(56, Model.footW(tile.m) * canvas.view.k) : 56
             height: tile.m ? Math.max(40, Model.footH(tile.m) * canvas.view.k) : 40
             z: tile.chosen ? 1 : 0
-            fill: tile.chosen ? Lithic.sel
+            fill: tile.chosen ? Tone.chosen
                 : !tile.on ? Lithic.stone1
                 : hover.hovered ? Lithic.hoverPlane(Lithic.stone4) : Lithic.stone4
             cut: LithicTokens.cut.small
@@ -111,7 +112,7 @@ CutRect {
                     }
                     typeRole: "caption"
                     numeric: true
-                    ink: tile.chosen ? Lithic.onSel2 : Lithic.fg2
+                    ink: tile.chosen ? Tone.chosenInk2 : Lithic.fg2
                 }
             }
 
@@ -122,7 +123,7 @@ CutRect {
                 anchors.margins: LithicTokens.space.s2
                 text: I18n.tr("Main")
                 typeRole: "caption"
-                ink: tile.chosen ? Lithic.onSel2 : Lithic.fg2
+                ink: tile.chosen ? Tone.chosenInk2 : Lithic.fg2
             }
 
             HoverHandler {

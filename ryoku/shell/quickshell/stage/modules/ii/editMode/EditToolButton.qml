@@ -21,9 +21,10 @@ Item {
     signal clicked()
 
     readonly property bool hovered: hover.hovered && button.enabled
+    readonly property bool _engraved: Lithic.styleOf(button).look.engraved
     readonly property bool pressed: tap.pressed
     readonly property bool down: button.pressed
-    readonly property color ink: button.toggled ? Lithic.onSel
+    readonly property color ink: button.toggled ? (button._engraved ? Lithic.containerInk : Lithic.onSel)
         : button.signature ? Lithic.gold
         : button.hovered ? Lithic.fg : Lithic.fg2
     readonly property bool showBadge: !!button.badge && String(button.badge.text || "") !== ""
@@ -55,7 +56,7 @@ Item {
         Behavior on morph {
             NumberAnimation { duration: Lithic.duration(Lithic.style.motion.effects); easing.type: Easing.BezierSpline; easing.bezierCurve: Lithic.curve }
         }
-        fill: button.toggled ? Lithic.sel
+        fill: button.toggled ? (button._engraved ? Lithic.container : Lithic.sel)
             : button.signature ? Lithic.alpha(Lithic.gold, button.hovered ? 0.2 : 0.11)
             : button.hovered ? Lithic.hoverPlane(Lithic.stone2, 1) : "transparent"
         strokeWidth: button.signature && !button.toggled ? 1 : 0
@@ -82,6 +83,8 @@ Item {
             name: button.glyph
             size: 18
             ink: button.ink
+            scale: button.pressed ? Lithic.style.size.iconPressRatio : button.hovered ? Lithic.style.size.iconHoverRatio : 1
+            ChiselNumberBehavior on scale { mark: true }
         }
         Text {
             visible: !button.compact && button.text !== ""

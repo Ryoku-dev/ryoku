@@ -1,6 +1,7 @@
 import QtQuick
 import QtQuick.Templates as T
 import Lithic
+import "../Singletons"
 
 // one page in the list pane: its title over a live summary
 T.AbstractButton {
@@ -13,8 +14,8 @@ T.AbstractButton {
     property bool cursor: false
 
     readonly property bool _hover: root.hovered || root.cursor
-    readonly property color _ink: root.selected ? Lithic.onSel : Lithic.fg
-    readonly property color _ink2: root.selected ? Lithic.onSel2 : Lithic.fg2
+    readonly property color _ink: root.selected ? Tone.chosenInk : Lithic.fg
+    readonly property color _ink2: root.selected ? Tone.chosenInk2 : Lithic.fg2
 
     implicitWidth: Lithic.style.size.listMedium
     implicitHeight: root.summary.length > 0 ? 48 : 36
@@ -26,7 +27,7 @@ T.AbstractButton {
 
     background: CutRect {
         cut: LithicTokens.cut.small
-        fill: root.selected ? Lithic.sel
+        fill: root.selected ? Tone.chosen
             : root.down ? Lithic.pressRow(Lithic.stone1)
             : root._hover ? Lithic.hoverPlane(Lithic.stone1) : "transparent"
         ChiselColorBehavior on fill {

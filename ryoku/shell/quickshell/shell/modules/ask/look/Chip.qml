@@ -59,6 +59,8 @@ Shape {
             name: root.glyph
             size: 16
             ink: root.ink
+            scale: tap.pressed ? Lithic.style.size.iconPressRatio : hover.hovered ? Lithic.style.size.iconHoverRatio : 1
+            ChiselNumberBehavior on scale { mark: true }
         }
         Text {
             anchors.verticalCenter: parent.verticalCenter

@@ -151,8 +151,8 @@ FocusScope {
             anchors.verticalCenter: parent.verticalCenter
             focus: true
             color: K.Style.ink
-            selectionColor: K.Style.bone
-            selectedTextColor: K.Style.inkOnBone
+            selectionColor: K.Style.accent
+            selectedTextColor: K.Style.inkOnAccent
             selectByMouse: true
             font.family: K.Style.font
             font.pixelSize: K.Style.headline

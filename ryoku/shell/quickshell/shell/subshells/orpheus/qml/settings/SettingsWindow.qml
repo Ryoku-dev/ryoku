@@ -231,7 +231,7 @@ Scope {
             BlobGroup {
                 id: liquid
 
-                color: K.Style.base
+                color: K.Look.lithic ? L.Lithic.ground : K.Style.base
                 smoothing: K.Look.liquidSmoothing
                 cutCorners: K.Look.lithic
                 borderWidth: K.Style.border
@@ -300,15 +300,6 @@ Scope {
                     opacity: surface.introSidebar
                     transform: Translate { x: -24 * (1 - surface.introSidebar) }
 
-                    // Lithic lays the pages' list on a darker sheet; the others rule it off
-                    K.Shape {
-                        visible: K.Look.lithic
-                        anchors.fill: parent
-                        anchors.margins: K.Style.s2
-                        anchors.rightMargin: 0
-                        cutSize: K.Look.cutLg
-                        fill: Theme.surfaceContainerLowest
-                    }
                     Rectangle {
                         visible: !K.Look.lithic
                         anchors.top: parent.top
@@ -497,6 +488,20 @@ Scope {
                         target: saveStatus
                         text: S.Prefs.saveError
                         shown: S.Prefs.saveError.length > 0 && saveHover.hovered
+                    }
+                }
+
+                // Lithic lays the pages on a lighter sheet beside their list; the others rule it off
+                Loader {
+                    anchors.fill: parent
+                    anchors.margins: K.Style.s2
+                    anchors.leftMargin: surface.railW
+                    active: K.Look.lithic
+                    opacity: surface.introContent
+                    sourceComponent: L.CutRect {
+                        part: "pane"
+                        fill: L.Lithic.paint("pane")
+                        lit: true
                     }
                 }
 

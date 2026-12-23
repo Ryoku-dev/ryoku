@@ -164,7 +164,7 @@ Item {
 
                 // preview art: the image itself, a grabbed video frame, an app icon, or a type glyph
                 Shape {
-                    width: parent.width; height: 170 * root.s; s: root.s; fill: Lithic.ground; strokeColor: Lithic.vein; strokeWidth: 1
+                    width: parent.width; height: 170 * root.s; s: root.s; fill: Look.sunk; strokeColor: Lithic.vein; strokeWidth: 1
                     visible: root.entry !== null
                     Image {
                         anchors.fill: parent; anchors.margins: 8 * root.s
@@ -190,7 +190,7 @@ Item {
 
                 // live progress card, shown automatically while a job runs
                 Shape {
-                    width: parent.width; visible: root.busy; s: root.s; fill: Lithic.ground; strokeColor: Lithic.vein; strokeWidth: 1
+                    width: parent.width; visible: root.busy; s: root.s; fill: Look.sunk; strokeColor: Lithic.vein; strokeWidth: 1
                     height: progCol.height + 24 * root.s
                     Column {
                         id: progCol

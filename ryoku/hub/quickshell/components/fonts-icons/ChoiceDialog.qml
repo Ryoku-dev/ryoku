@@ -94,7 +94,7 @@ Dialog {
                     anchors.verticalCenter: parent.verticalCenter
                     text: choice.modelData.label
                     typeRole: "body"
-                    ink: choice.ListView.isCurrentItem ? Lithic.onSel : Lithic.fg
+                    ink: choice.ListView.isCurrentItem ? Lithic.paint("rowOnInk") : Lithic.fg
                     font.family: root.fontPreview ? choice.modelData.value : Lithic.type.body.family
                 }
                 Glyph {
@@ -105,7 +105,7 @@ Dialog {
                     visible: choice.modelData.value === root.chosen
                     name: "check"
                     size: Lithic.style.size.pickerArrow
-                    ink: choice.ListView.isCurrentItem ? Lithic.onSel : Lithic.fg2
+                    ink: choice.ListView.isCurrentItem ? Lithic.paint("rowOnInk") : Lithic.fg2
                 }
                 TapHandler {
                     onTapped: {

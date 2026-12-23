@@ -51,7 +51,7 @@ Item {
             readonly property real thick: chrome.item.count === 1 ? 1 : 2
             Rectangle {
                 visible: chrome.item.count >= 1
-                color: chrome.band.bone
+                color: chrome.band.mark
                 width: chrome.horizontal ? chrome.band.baseSize - rail.inset : rail.thick
                 height: chrome.horizontal ? rail.thick : chrome.band.baseSize - rail.inset
                 anchors.horizontalCenter: chrome.horizontal ? rail.horizontalCenter : undefined
@@ -216,8 +216,8 @@ Item {
                 anchors.margins: 3
                 width: 9
                 height: 9
-                Rectangle { width: parent.width; height: 2; color: chrome.band.bone }
-                Rectangle { width: 2; height: parent.height; color: chrome.band.bone }
+                Rectangle { width: parent.width; height: 2; color: chrome.band.mark }
+                Rectangle { width: 2; height: parent.height; color: chrome.band.mark }
             }
         }
     }

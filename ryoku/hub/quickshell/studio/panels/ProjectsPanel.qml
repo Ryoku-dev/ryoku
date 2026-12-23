@@ -294,7 +294,7 @@ Dialog {
                                     CutRect {
                                         anchors.fill: parent
                                         cut: LithicTokens.cut.small
-                                        fill: tile.current ? Lithic.sel : open.hovered ? Lithic.hoverPlane(Lithic.field) : Lithic.field
+                                        fill: tile.current ? Tone.chosen : open.hovered ? Lithic.hoverPlane(Lithic.field) : Lithic.field
                                         strokeColor: Lithic.vein
                                         strokeWidth: tile.current ? 0 : Lithic.style.size.hairline
                                         Image {
@@ -313,7 +313,7 @@ Dialog {
                                             visible: tile.modelData.thumb === ""
                                             name: "style"
                                             size: 28
-                                            ink: tile.current ? Lithic.onSel : Lithic.fg3
+                                            ink: tile.current ? Tone.chosenInk : Lithic.fg3
                                         }
                                     }
                                     HoverHandler {

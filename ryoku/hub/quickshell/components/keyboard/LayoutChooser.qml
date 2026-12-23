@@ -91,7 +91,7 @@ Dialog {
                     anchors.verticalCenter: parent.verticalCenter
                     text: entry.modelData.name
                     typeRole: "row"
-                    ink: entry.ListView.isCurrentItem ? Lithic.onSel : Lithic.fg
+                    ink: entry.ListView.isCurrentItem ? Lithic.paint("rowOnInk") : Lithic.fg
                 }
                 Label {
                     id: code
@@ -100,7 +100,7 @@ Dialog {
                     anchors.verticalCenter: parent.verticalCenter
                     text: entry.modelData.code
                     typeRole: "monoSm"
-                    ink: entry.ListView.isCurrentItem ? Lithic.onSel2 : Lithic.fg3
+                    ink: entry.ListView.isCurrentItem ? Lithic.paint("rowOnInk") : Lithic.fg3
                 }
                 Glyph {
                     id: mark
@@ -110,7 +110,7 @@ Dialog {
                     width: entry.modelData.code === chooser.current ? implicitWidth : 0
                     visible: entry.modelData.code === chooser.current
                     name: "check"
-                    ink: entry.ListView.isCurrentItem ? Lithic.onSel : Lithic.fg2
+                    ink: entry.ListView.isCurrentItem ? Lithic.paint("rowOnInk") : Lithic.fg2
                 }
                 MouseArea {
                     anchors.fill: parent

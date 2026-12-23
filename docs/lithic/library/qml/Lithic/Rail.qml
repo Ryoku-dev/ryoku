@@ -323,7 +323,7 @@ T.Control {
         }
     }
 
-    background: Rectangle { color: root._s.look.layer ? Lithic.paint("side", root._s) : Lithic.stone1 }
+    background: Rectangle { color: Lithic.paint("side", root._s) }
 
     contentItem: Item {
         Item {

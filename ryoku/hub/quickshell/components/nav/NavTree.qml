@@ -223,11 +223,11 @@ Flickable {
         fill: Tone.select
         Behavior on targetX {
             enabled: root.animate
-            NumberAnimation { duration: Tone.move; easing.type: Easing.OutCubic }
+            NumberAnimation { duration: Tone.travel; easing.type: Tone.ease; easing.bezierCurve: Lithic.curveMove }
         }
         Behavior on targetWidth {
             enabled: root.animate
-            NumberAnimation { duration: Tone.move; easing.type: Easing.OutCubic }
+            NumberAnimation { duration: Tone.travel; easing.type: Tone.ease; easing.bezierCurve: Lithic.curveMove }
         }
         // set down at a new folder: it grows out from the line's start as the folder opens
         ParallelAnimation {

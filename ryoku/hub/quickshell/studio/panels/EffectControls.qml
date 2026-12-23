@@ -4,6 +4,7 @@ import QtQuick
 import QtQuick.Effects
 import Lithic
 import Ryoku.Ui.Singletons
+import "../../Singletons"
 import "../editor/Studio.js" as Studio
 
 // what a layer can wear over its colour: a shadow or glow, an outline, a cut-out shape, and
@@ -124,7 +125,7 @@ Column {
         width: 34
         height: 34
         cut: LithicTokens.cut.token
-        fill: chip.chosen ? Lithic.sel : over.hovered ? Lithic.hoverPlane(Lithic.field) : Lithic.field
+        fill: chip.chosen ? Tone.chosen : over.hovered ? Lithic.hoverPlane(Lithic.field) : Lithic.field
         strokeColor: chip.activeFocus ? Lithic.focusColor : Lithic.vein
         strokeWidth: chip.activeFocus ? 2 : Lithic.style.size.hairline
         activeFocusOnTab: true
@@ -146,7 +147,7 @@ Column {
             anchors.fill: art
             source: art
             colorization: 1
-            colorizationColor: chip.chosen ? Lithic.onSel : Lithic.fg
+            colorizationColor: chip.chosen ? Tone.chosenInk : Lithic.fg
         }
         HoverHandler { id: over; cursorShape: Qt.PointingHandCursor }
         TapHandler { onTapped: root.edit.set({ mask: chip.modelData }) }

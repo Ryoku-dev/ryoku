@@ -3,6 +3,7 @@ pragma ComponentBehavior: Bound
 import QtQuick
 import Quickshell
 import shell.services
+import Lithic as L
 
 // The island row itself: pinned launchers in user order first, then the
 // running-unpinned apps in pid order, one separator between the two runs when
@@ -57,6 +58,9 @@ Item {
     readonly property color inkFaint: Qt.rgba(Theme.onSurfaceVariant.r, Theme.onSurfaceVariant.g, Theme.onSurfaceVariant.b, 0.55)
     readonly property color bone: Theme.inverseSurface
     readonly property color inkOnBone: Theme.inverseOnSurface
+    // a running mark is a line, not a plate: Lithic draws it in the accent
+    readonly property color mark: L.Lithic.design === "lithic" ? Theme.primary : bone
+    readonly property color silhouette: L.Lithic.design === "lithic" ? Theme.onSurface : bone
 
     // ── the two runs ─────────────────────────────────────────────────────────
     // basePins is the persisted (or starter) order; workOrder is the live order a

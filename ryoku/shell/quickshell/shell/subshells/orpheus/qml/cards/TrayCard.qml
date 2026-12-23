@@ -549,13 +549,13 @@ K.Sheet {
                             width: 16
                             height: 16
                             radius: 2
-                            color: K.Style.bone
+                            color: K.Style.accent
 
                             K.Glyph {
                                 anchors.centerIn: parent
                                 name: "check"
                                 size: 12
-                                tone: "onBone"
+                                tone: "onAccent"
                             }
                         }
                     }

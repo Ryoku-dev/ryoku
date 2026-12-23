@@ -87,7 +87,7 @@ QQC.AbstractButton {
                 ink: root.ink
                 chosen: root.accented
                 rotation: root.turn
-                scale: root.down && !QsLook.material ? 0.85 : 1
+                scale: root.down && !QsLook.material ? 0.85 : root.hovered ? Lithic.style.size.iconHoverRatio : 1
                 Behavior on rotation {
                     NumberAnimation {
                         duration: QsLook.dur(QsLook.material ? 320 : 220)

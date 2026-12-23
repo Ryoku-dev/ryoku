@@ -29,7 +29,7 @@ Item {
     }
     Shape {
         anchors { top: heading.bottom; topMargin: 9 * root.s; bottom: parent.bottom; left: parent.left; right: parent.right }
-        fill: Lithic.ground
+        fill: Look.sunk
         strokeColor: root.error ? Lithic.jasper : root.focused ? Lithic.fg2 : Look.cardStroke
         strokeWidth: root.s
         cut: Look.cutCard * root.s

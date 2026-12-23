@@ -406,12 +406,11 @@ func (r *Rail) layoutDestination(gtx layout.Context, th *theme.Theme, state *rai
 
 // fillSide paints the rail's plane and lays the rest out on it.
 func fillSide(gtx layout.Context, th *theme.Theme) layout.Context {
-	if !th.Spec().Look.Layer {
-		paint.Fill(gtx.Ops, th.R.Stone1)
-		return gtx
-	}
 	side := th.R.Paint(th.Spec().Paint.Side)
 	paint.Fill(gtx.Ops, side)
+	if !th.Spec().Look.Layer {
+		return gtx
+	}
 	return within(gtx, th, side, false)
 }
 
@@ -440,7 +439,7 @@ func (r *Rail) drawHover(gtx layout.Context, th *theme.Theme, state *railItemSta
 	corner := railCorners(gtx, th, plane)
 	if !th.Spec().Look.Layer {
 		if hover > 0 {
-			fillPart(gtx, th, plane, corner, palette.Mix(th.R.Stone1, th.R.Stone3, hover))
+			fillPart(gtx, th, plane, corner, palette.Mix(th.R.Paint(th.Spec().Paint.Side), th.R.Stone3, hover))
 		}
 		return
 	}

@@ -78,7 +78,7 @@ Item {
             anchors.top: parent.top
             anchors.bottom: parent.bottom
             width: parent.width * root._progress
-            color: Style.bone
+            color: Style.accent
         }
 
         Behavior on color {
@@ -127,7 +127,7 @@ Item {
                 anchors.verticalCenter: parent.verticalCenter
                 name: root.icon
                 size: Style.icon
-                tone: "onBone"
+                tone: "onAccent"
                 filled: true
             }
 
@@ -135,7 +135,7 @@ Item {
                 anchors.verticalCenter: parent.verticalCenter
                 text: root.text
                 role: "bodyStrong"
-                tone: "onBone"
+                tone: "onAccent"
             }
         }
     }

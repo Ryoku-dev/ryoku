@@ -279,7 +279,7 @@ Item {
                                     radius: K.Style.radius
                                     visible: dayCell.modelData.inMonth
                                         && (dayCell.modelData.today || dayCell.selected)
-                                    color: dayCell.modelData.today ? K.Style.bone : "transparent"
+                                    color: dayCell.modelData.today ? K.Style.accent : "transparent"
                                     border.width: dayCell.selected ? K.Style.border : 0
                                     border.color: K.Style.lineStrong
                                 }
@@ -291,7 +291,7 @@ Item {
                                     width: 32
                                     text: String(dayCell.modelData.day)
                                     role: "body"
-                                    tone: dayCell.modelData.today ? "onBone" : "ink"
+                                    tone: dayCell.modelData.today ? "onAccent" : "ink"
                                     numeric: true
                                     strong: dayCell.modelData.today
                                     horizontalAlignment: Text.AlignHCenter

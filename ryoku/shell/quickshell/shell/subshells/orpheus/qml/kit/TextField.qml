@@ -18,7 +18,7 @@ FocusScope {
         cutSize: Look.cutSm
         fill: "transparent"
         strokeWidth: Style.border
-        strokeColor: input.activeFocus ? Style.bone
+        strokeColor: input.activeFocus ? Style.accent
             : fieldHover.hovered ? Style.lineStrong : Style.line
 
         Behavior on strokeColor {
@@ -49,8 +49,8 @@ FocusScope {
         anchors.verticalCenter: parent.verticalCenter
         activeFocusOnTab: true
         color: Style.ink
-        selectionColor: Style.bone
-        selectedTextColor: Style.inkOnBone
+        selectionColor: Style.accent
+        selectedTextColor: Style.inkOnAccent
         font.family: Style.font
         font.pixelSize: Style.label
         font.capitalization: Font.MixedCase

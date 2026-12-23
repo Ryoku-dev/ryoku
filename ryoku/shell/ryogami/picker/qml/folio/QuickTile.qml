@@ -13,9 +13,12 @@ CutRect {
 
     readonly property bool hovered: area.containsMouse
     readonly property real s: Theme.scale
+    // Lithic lays its chosen tone under a switch that is on, the others their accent
+    readonly property bool _engraved: Lithic.style.look.engraved
+    readonly property color _onInk: tile._engraved ? Lithic.containerInk : Lithic.onSel
     height: 84 * s
     cut: (LithicTokens.cut.mid + (area.pressed ? Lithic.pressCutGrow : 0)) * s
-    fill: tile.on ? Lithic.sel : Lithic.alpha(Lithic.fg, tile.hovered ? 0.09 : 0.05)
+    fill: tile.on ? (tile._engraved ? Lithic.container : Lithic.sel) : Lithic.alpha(Lithic.fg, tile.hovered ? 0.09 : 0.05)
     Behavior on fill { ColorAnimation { duration: Theme.standard } }
     Behavior on cut { NumberAnimation { duration: 90 } }
 
@@ -27,12 +30,12 @@ CutRect {
         width: 46 * tile.s
         height: width
         cut: LithicTokens.cut.small * tile.s
-        fill: tile.on ? Lithic.alpha(Lithic.onSel, 0.14) : Lithic.alpha(Lithic.fg, 0.07)
+        fill: tile.on ? Lithic.alpha(tile._onInk, 0.14) : Lithic.alpha(Lithic.fg, 0.07)
         Glyph {
             anchors.centerIn: parent
             name: tile.glyph
             size: 22
-            ink: tile.on ? Lithic.onSel : Lithic.fg2
+            ink: tile.on ? tile._onInk : Lithic.fg2
             scale: area.pressed ? 0.9 : 1
             Behavior on scale { NumberAnimation { duration: Theme.fast; easing.type: Easing.OutBack } }
         }
@@ -52,7 +55,7 @@ CutRect {
             font.family: Lithic.font.sans
             font.weight: Font.Medium
             font.pixelSize: Theme.fs(15)
-            color: tile.on ? Lithic.onSel : Lithic.fg
+            color: tile.on ? tile._onInk : Lithic.fg
             renderType: Text.NativeRendering
         }
         Text {
@@ -61,7 +64,7 @@ CutRect {
             text: tile.line
             font.family: Lithic.font.sans
             font.pixelSize: Theme.fs(12)
-            color: tile.on ? Lithic.alpha(Lithic.onSel, 0.75) : Lithic.fg3
+            color: tile.on ? Lithic.alpha(tile._onInk, 0.75) : Lithic.fg3
             renderType: Text.NativeRendering
         }
     }

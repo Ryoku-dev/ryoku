@@ -1013,10 +1013,11 @@ FocusScope {
             height: parent.height - 16
             part: "pane"
             fill: Tone.pane
+            lit: Tone.engraved
             strokeWidth: 1
             strokeColor: Tone.paneStroke
             Behavior on x {
-                NumberAnimation { duration: Tone.move; easing.type: Easing.OutCubic }
+                NumberAnimation { duration: Tone.travel; easing.type: Tone.ease; easing.bezierCurve: Lithic.curveMove }
             }
 
             // the registration sheet the page is printed on
@@ -1212,8 +1213,9 @@ FocusScope {
                 property: "shift"
                 from: Lithic.reduceMotion ? 0 : 14
                 to: 0
-                duration: Tone.move + 60
-                easing.type: Easing.OutCubic
+                duration: Tone.engraved ? Tone.travel : Tone.move + 60
+                easing.type: Tone.ease
+                easing.bezierCurve: Lithic.curveMove
             }
         }
 
@@ -1239,7 +1241,7 @@ FocusScope {
             enabled: hub.wide || hub.narrowView === "nav"
             x: hub.wide || hub.narrowView === "nav" ? 0 : -width - 1
             Behavior on x {
-                NumberAnimation { duration: Tone.move; easing.type: Easing.OutCubic }
+                NumberAnimation { duration: Tone.travel; easing.type: Tone.ease; easing.bezierCurve: Lithic.curveMove }
             }
         }
 

@@ -14,16 +14,16 @@ Item {
     Shape {
         anchors.fill: parent
         cutSize: Look.cutMd
-        fill: Style.bone
+        fill: Style.accent
         strokeWidth: Style.border
-        strokeColor: Style.bone
+        strokeColor: Style.accent
     }
 
     Glyph {
         anchors.centerIn: parent
         name: root.playing ? "pause" : "play_arrow"
         size: 26
-        tone: "onBone"
+        tone: "onAccent"
         filled: true
     }
 

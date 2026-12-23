@@ -89,7 +89,7 @@ T.Control {
             onNewItemTriggered: (index, label) => root.newItemTriggered(index, label)
         }
 
-        // panes lie on the ground's own tone, so a vein hairline draws each one's cut. A pane
+        // each pane is a tone of its own over the ground; a style may outline them too. A pane
         // that runs to the window's foot runs a hairline past it, so no line lies on the edge
         CutRect {
             id: listPane
@@ -124,6 +124,7 @@ T.Control {
             width: root.compact ? root.width : Math.max(0, root.width - x)
             height: Math.max(0, root.paneBottom - y) + root._s.size.hairline
             fill: root.workFlush ? "transparent" : Lithic.paint("pane", root._s)
+            lit: !root.workFlush
             strokeColor: root.workFlush ? "transparent" : Lithic.paint("paneStroke", root._s)
             strokeWidth: root._s.size.hairline
             part: "pane"

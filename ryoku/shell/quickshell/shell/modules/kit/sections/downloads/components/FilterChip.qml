@@ -53,7 +53,7 @@ Chip {
             size: 12
             figures: true
             text: String(root.count)
-            ink: root.current ? Lithic.alpha(Lithic.onSel, 0.78) : Lithic.fg2
+            ink: root.current ? Lithic.alpha(Look.lithic ? root.ink : Lithic.onSel, 0.78) : Lithic.fg2
             opacity: 1 - 0.7 * root.lift
         }
     }

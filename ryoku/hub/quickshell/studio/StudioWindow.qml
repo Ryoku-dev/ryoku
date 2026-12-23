@@ -223,6 +223,16 @@ FocusScope {
         width: parent.width - x
         height: parent.height
 
+        // Lithic lays a section without panes of its own on one page, a step above the rail
+        CutRect {
+            anchors.fill: parent
+            anchors.margins: LithicTokens.space.s2
+            anchors.leftMargin: 0
+            visible: Tone.engraved && root.section !== "design" && root.section !== "resources"
+            part: "pane"
+            fill: Tone.pane
+            lit: true
+        }
         StudioCreate {
             anchors.fill: parent
             anchors.margins: LithicTokens.space.s5

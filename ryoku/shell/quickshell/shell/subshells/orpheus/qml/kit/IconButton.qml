@@ -50,6 +50,11 @@ Item {
         size: Style.icon
         tone: root.inverted ? "onBone" : buttonPress.hovered ? "ink" : "dim"
         filled: root.toggled
+        scale: buttonPress.pressed ? Look.iconPress : buttonPress.hovered ? Look.iconHover : 1
+        Behavior on scale {
+            enabled: !Style.still
+            NumberAnimation { duration: Style.quick; easing.type: Easing.OutCubic }
+        }
     }
 
     Press {

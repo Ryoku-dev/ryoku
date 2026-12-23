@@ -322,8 +322,9 @@ Item {
         anchors.centerIn: parent
         width: Math.min(1160, root.width - 48)
         height: root.height - 48
+        part: Tone.engraved ? "pane" : ""
         cut: LithicTokens.cut.large
-        fill: Lithic.stone1
+        fill: Tone.engraved ? Tone.pane : Lithic.stone1
         strokeWidth: 1
         strokeColor: Lithic.alpha(Lithic.fg, 0.2)
         opacity: shade.opacity
@@ -446,7 +447,7 @@ Item {
                             rotation: modelData
                             transformOrigin: Item.Bottom
                             cut: 8
-                            fill: index === 1 ? Lithic.stone2 : Lithic.stone1
+                            fill: Tone.engraved ? (index === 1 ? Tone.card : Tone.pane) : index === 1 ? Lithic.stone2 : Lithic.stone1
                             strokeWidth: 1
                             strokeColor: index === 1 ? Lithic.alpha(Lithic.gold, 0.7) : Lithic.vein
                             Label {

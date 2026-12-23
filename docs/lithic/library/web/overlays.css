@@ -556,7 +556,7 @@
   flex-direction: column;
   align-items: center;
   padding: var(--lithic-size-rail-home-top) 0 var(--lithic-size-rail-item-bottom-inset);
-  background: var(--lithic-stone1);
+  background: var(--lithic-ground);
   color: var(--lithic-fg2);
 }
 

@@ -16,7 +16,7 @@ Item {
     Rectangle {
         anchors.fill: parent
         radius: height / 2
-        color: root.countVisible ? Style.bone : Style.alert
+        color: root.countVisible ? Style.accent : Style.alert
     }
 
     Label {
@@ -25,7 +25,7 @@ Item {
         visible: root.countVisible
         text: root.count > 99 ? "99+" : String(root.count)
         role: "tag"
-        tone: "onBone"
+        tone: "onAccent"
         numeric: true
         strong: true
     }

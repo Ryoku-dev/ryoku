@@ -20,7 +20,7 @@ Scope {
                 authoredRadius: typeof Services.Theme.designRadius === "function" ? Services.Theme.designRadius(18, 7) : -1,
                 authoredFont: typeof Services.Theme.designFont === "function" ? Services.Theme.designFont("monospace") : "missing",
                 sharedFont: Services.Theme.fontPrimary,
-                paletteMatches: Qt.colorEqual(Services.Theme.surface, Lithic.ground)
+                paletteMatches: Qt.colorEqual(Services.Theme.surface, Lithic.design === "lithic" ? Lithic.stone1 : Lithic.ground)
                     && Qt.colorEqual(Services.Theme.primary, Lithic.gold),
                 directParent: content.parent === clipped
             });

@@ -59,6 +59,8 @@ Singleton {
         : look.fluent ? Lithic.alpha(Lithic.fg, look.dark ? 0.05 : 0.04)
         : Lithic.paint("field")
     readonly property color wellStroke: look.fluent ? Lithic.alpha(Lithic.fg, look.dark ? 0.09 : 0.12) : "transparent"
+    // text a card holds in a box of its own: a step down from the card
+    readonly property color sunk: look.lithic ? look.planes.pane : Lithic.ground
     // the Action Panel, over the frame
     readonly property color popover: look.material ? Lithic.field
         : look.adwaita ? look.planes.card
@@ -69,10 +71,10 @@ Singleton {
     readonly property color shadow: Lithic.alpha(Lithic.scrim, look.dark ? 0.82 : 0.34)
 
     // rows
-    readonly property color plate: look.material ? Lithic.container
+    readonly property color plate: look.material || look.lithic ? Lithic.container
         : Lithic.alpha(Lithic.fg, look.fluent ? (look.dark ? 0.07 : 0.05) : (look.dark ? 0.1 : 0.08))
     readonly property color plateStroke: look.fluent ? Lithic.alpha(Lithic.fg, look.dark ? 0.08 : 0.1) : "transparent"
-    readonly property color plateInk: look.material ? Lithic.containerInk : Lithic.fg
+    readonly property color plateInk: look.material || look.lithic ? Lithic.containerInk : Lithic.fg
     readonly property color plateMark: look.material ? Lithic.containerInk : Lithic.sel
     // Material's rows take its own state opacities; the others keep Ask's quieter pair
     readonly property color hover: Lithic.alpha(Lithic.fg, look.material ? Lithic.style.alpha.hoverPlane

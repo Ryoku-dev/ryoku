@@ -17,10 +17,10 @@ Item {
         anchors.fill: parent
         cutSize: Look.cutMd
         fill: tilePress.pressed ? Style.tint16
-            : root.selected ? Style.tint10
+            : root.selected ? (Look.lithic ? Style.chosen : Style.tint10)
             : tilePress.hovered ? Style.tint5 : "transparent"
         strokeWidth: Style.border
-        strokeColor: root.selected ? Style.ink
+        strokeColor: root.selected ? (Look.lithic ? Style.accent : Style.ink)
             : tilePress.hovered ? Style.lineStrong : Style.line
 
         Behavior on fill {

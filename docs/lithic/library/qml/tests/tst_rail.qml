@@ -55,9 +55,16 @@ Item {
         return null;
     }
 
+    Rail { id: alone; visible: false }
+
     TestCase {
         name: "RailFocus"
         when: windowShown
+
+        function test_rail_lies_on_the_side() {
+            verify(Qt.colorEqual(alone.background.color, Lithic.planes().side));
+            verify(!Qt.colorEqual(Lithic.planes().side, Lithic.planes().pane));
+        }
 
         function test_newButtonClosesItsOwnMenu() {
             frame.showNew = true;

@@ -607,7 +607,7 @@ Item {
                 ]
                 CutClip {
                     anchors.fill: parent
-                    cut: homeCard.framed ? rim.cut * Lithic.scaleOf(rim) : 0
+                    part: homeCard.framed ? "card" : ""
                     behind: root.preview ? Lithic.ground : Tone.pane
                     Loader {
                         id: cardLoader

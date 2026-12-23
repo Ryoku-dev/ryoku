@@ -3,6 +3,7 @@ pragma ComponentBehavior: Bound
 import QtQuick
 import Lithic
 import Ryoku.Ui.Singletons
+import "../../Singletons"
 import "../../components/about"
 import "../editor" as Editor
 
@@ -57,8 +58,8 @@ Item {
             }
             CutClip {
                 anchors.fill: parent
-                cut: frame.visible ? frame.cut * Lithic.scaleOf(frame) : 0
-                behind: Lithic.ground
+                part: frame.visible ? "card" : ""
+                behind: Tone.engraved ? Tone.pane : Lithic.ground
                 TradingCard {
                     id: face
                     scale: root.ratio

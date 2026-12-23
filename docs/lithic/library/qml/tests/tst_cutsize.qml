@@ -36,6 +36,15 @@ TestCase {
         compare(Lithic.cornerRadius(8, 120, 40, "fluent"), 8);
     }
 
+    CutClip { id: clip; width: 400; height: 560; part: "card" }
+    CutClip { id: clipNamed; width: 400; height: 560; cut: 8 }
+
+    // a picture clipped to a part has that part's outline round it, so both take one corner
+    function test_a_clip_takes_the_part_corner() {
+        compare(clip._cut, Lithic.style.corner.card);
+        compare(clipNamed._cut, Lithic.cutSize(8, 400, 560));
+    }
+
     // a part's number is already right for the part
     function test_a_part_is_never_fitted() {
         if (Lithic.shape.shape === "round")

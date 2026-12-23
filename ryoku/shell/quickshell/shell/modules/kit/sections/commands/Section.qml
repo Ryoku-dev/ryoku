@@ -189,7 +189,7 @@ Item {
                 Text { width: parent.width; text: root.mode === "new" ? I18n.tr("New command") : root.mode === "import" ? I18n.tr("Import commands") : root.mode === "delete" ? I18n.tr("Delete this command?") : root.entry ? root.translated(root.entry.title) : ""; wrapMode: Text.Wrap; color: Lithic.fg; font.family: Look.sans; font.pixelSize: Math.round(19 * root.s); font.weight: Font.DemiBold }
                 Text { width: parent.width; visible: root.entry !== null && root.mode !== "new" && root.mode !== "import"; text: root.entry ? root.rows[root.selectedIndex].group + " · " + root.entry.tool : ""; color: Lithic.fg2; font.family: Look.sans; font.pixelSize: Math.round(12.5 * root.s); wrapMode: Text.Wrap }
                 Shape {
-                    width: parent.width; height: commandText.implicitHeight + 28 * root.s; s: root.s; fill: Lithic.ground; strokeColor: Lithic.vein; strokeWidth: 1
+                    width: parent.width; height: commandText.implicitHeight + 28 * root.s; s: root.s; fill: Look.sunk; strokeColor: Lithic.vein; strokeWidth: 1
                     visible: root.entry !== null && ["new", "edit", "import"].indexOf(root.mode) < 0
                     Text { id: commandText; x: 14 * root.s; y: 14 * root.s; width: parent.width - 28 * root.s; text: root.entry ? root.mode === "blanks" ? Logic.fill(root.entry.command, root.values) : root.entry.command : ""; wrapMode: Text.WrapAnywhere; color: Lithic.fg; font.family: Look.mono; font.pixelSize: Math.round(13 * root.s) }
                 }

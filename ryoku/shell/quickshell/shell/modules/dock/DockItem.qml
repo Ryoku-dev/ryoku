@@ -155,7 +155,7 @@ Item {
             layer.effect: MultiEffect {
                 saturation: -1
                 colorization: 1
-                colorizationColor: item.band.bone
+                colorizationColor: item.band.silhouette
             }
         }
 

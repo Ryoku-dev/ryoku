@@ -3,6 +3,7 @@ import QtQuick.Templates as T
 import Lithic
 import Ryoku.Ui as RyokuUi
 import Ryoku.Ui.Singletons
+import "../../Singletons"
 
 // the pictures the greeting can show: Ryoku's marks, the shipped art, what
 // Ryostore installed, and your own image (chosen or dropped here)
@@ -47,7 +48,7 @@ Column {
 
         background: CutRect {
             id: plane
-            fill: tile.current ? Lithic.sel
+            fill: tile.current ? Tone.chosen
                 : tile.down ? Lithic.pressRow(Lithic.hoverPlane(Lithic.slab))
                 : tile.hovered ? Lithic.hoverPlane(Lithic.slab) : Lithic.slab
             strokeColor: tile.current ? Lithic.alpha(Lithic.vein, 0) : Lithic.vein
@@ -105,7 +106,7 @@ Column {
                 horizontalAlignment: Text.AlignHCenter
                 text: tile.text
                 typeRole: "caption"
-                ink: tile.current ? Lithic.onSel : Lithic.fg2
+                ink: tile.current ? Tone.chosenInk : Lithic.fg2
                 elide: Text.ElideRight
             }
 

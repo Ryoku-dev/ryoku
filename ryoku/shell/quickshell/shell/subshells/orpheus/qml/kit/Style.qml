@@ -22,9 +22,11 @@ Singleton {
     readonly property color inkDim: Theme.inkOn(base, Tokens.inkDim, 4.5)
     readonly property color inkMuted: alpha(inkDim, 0.88)
     readonly property color inkFaint: alpha(inkDim, 0.68)
-    // what a chosen or filled control wears: Lithic inverts it, the round styles give it the accent
+    // what a chosen control wears: Lithic's chosen tone, the accent in the round styles
     readonly property color bone: Look.lithic ? Tokens.bone : Theme.primary
     readonly property color inkOnBone: Theme.inkOn(bone, Look.lithic ? Tokens.inkOnBone : Theme.onPrimary, 4.5)
+    // the one main action, and a small mark
+    readonly property color inkOnAccent: Theme.inkOn(accent, Theme.onPrimary, 4.5)
     readonly property color line: alpha(ink, 0.26)
     readonly property color lineSoft: alpha(ink, 0.13)
     readonly property color lineStrong: alpha(ink, 0.42)

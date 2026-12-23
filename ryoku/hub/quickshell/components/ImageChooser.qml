@@ -250,37 +250,44 @@ Item {
                         width: grid.cellWidth
                         height: grid.cellHeight
 
-                        CutRect {
+                        Lift {
                             id: frame
                             x: 4
                             y: 4
                             width: parent.width - 8
                             height: parent.height - 30
-                            cut: LithicTokens.cut.small
-                            fill: Lithic.stone2
-                            strokeWidth: cell.isChosen ? 2 : 1
-                            strokeColor: cell.isChosen ? Lithic.sel : area.containsMouse ? Lithic.edge : Lithic.vein
-                            clip: true
+                            hovered: area.containsMouse
+                            pressed: area.pressed
 
-                            Glyph {
-                                visible: !cell.picture || (host.inspectImages && host.previewURL(cell.filePath) === "")
-                                anchors.centerIn: parent
-                                name: cell.fileIsDir ? "folder" : cell.video ? "movie" : cell.picture ? "image" : "description"
-                                size: 34
-                                ink: Lithic.fg3
-                            }
-                            Image {
-                                visible: cell.picture
+                            CutRect {
                                 anchors.fill: parent
-                                anchors.margins: 1
-                                source: cell.picture ? host.previewURL(cell.filePath) : ""
-                                sourceSize.width: 240
-                                sourceSize.height: 240
-                                fillMode: Image.PreserveAspectCrop
-                                asynchronous: true
-                                cache: true
-                                opacity: status === Image.Ready ? 1 : 0
-                                Behavior on opacity { NumberAnimation { duration: Tone.quick } }
+                                cut: LithicTokens.cut.small
+                                fill: Lithic.stone2
+                                strokeWidth: cell.isChosen ? 2 : 1
+                                strokeColor: cell.isChosen ? Lithic.sel : area.containsMouse ? Lithic.edge : Lithic.vein
+                                clip: true
+
+                                Glyph {
+                                    visible: !cell.picture || (host.inspectImages && host.previewURL(cell.filePath) === "")
+                                    anchors.centerIn: parent
+                                    name: cell.fileIsDir ? "folder" : cell.video ? "movie" : cell.picture ? "image" : "description"
+                                    size: 34
+                                    ink: Lithic.fg3
+                                }
+                                Image {
+                                    visible: cell.picture
+                                    anchors.fill: parent
+                                    anchors.margins: 1
+                                    scale: frame.zoom
+                                    source: cell.picture ? host.previewURL(cell.filePath) : ""
+                                    sourceSize.width: 240
+                                    sourceSize.height: 240
+                                    fillMode: Image.PreserveAspectCrop
+                                    asynchronous: true
+                                    cache: true
+                                    opacity: status === Image.Ready ? 1 : 0
+                                    Behavior on opacity { NumberAnimation { duration: Tone.quick } }
+                                }
                             }
                         }
                         Label {
