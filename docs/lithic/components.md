@@ -18,8 +18,8 @@ Four recipes hold for every part.
 
 | Recipe | Lithic parts | Hub-drawn parts (tree lines, outline lines, IconButtons) |
 |---|---|---|
-| Hover | a filled plaque mixes its fill toward white by 0.10; a tonal plaque mixes `field` toward `fg` by 0.06; a quiet or line plaque fills its cut with its ink at 0.10; a row plane is `fg` at 0.06. Fades in over 160 ms, out over 100 ms (`Lithic/PlaqueRecipe.qml:22-28`; `Lithic/SettingRow.qml:46`) | `Tone.hover`, `fg` at 0.06 in dark and 0.07 in light, in over 120 ms and out over 240 ms (`Singletons/Tone.qml:26`; `components/nav/NavRow.qml:62-74`) |
-| Press | a plaque deepens its cut from 5 to 8 and sinks its content 1 px over 90 ms; a row adds `fg` at 0.08 (`Lithic/Plaque.qml:63-93`) | `Tone.press`, `fg` at 0.10 in dark and 0.12 in light; the glyph scales to 0.86 (tree) or 0.85 (IconButton) |
+| Hover | a filled plaque mixes its fill toward white by 0.10; a tonal plaque mixes `field` toward `fg` by 0.06; a quiet or line plaque fills its cut with its ink at 0.10; a row plane is `fg` at 0.06. Fades over 130 ms (`Lithic/PlaqueRecipe.qml:22-28`; `Lithic/SettingRow.qml:46`) | `Tone.hover`, `fg` at 0.06 in dark and 0.07 in light, in over 120 ms and out over 240 ms (`Singletons/Tone.qml:26`; `components/nav/NavRow.qml:62-74`) |
+| Press | a plaque deepens its cut from 4 to 6 (small: 3 to 5) and sinks its content 1 px over 80 ms; a row adds `fg` at 0.08 (`Lithic/Plaque.qml:63-93`) | `Tone.press`, `fg` at 0.10 in dark and 0.12 in light; the glyph scales to 0.86 (tree) or 0.85 (IconButton) |
 | Focus | a 2 px `fg2` ring 2 outside the cut, the cut grown by 2, keyboard focus only (`Lithic/FocusRing.qml`) | a 1 px `fg2` stroke on the part's own cut, keyboard focus only (`NavRow.qml:75-82`; `components/IconButton.qml:26-27`) |
 | Disabled | the whole part at 0.5 alpha, no hover (`LithicTokens.alpha.disabled`) | the sidebar's "close every folder" button at 0.35 (`components/nav/HubSidebar.qml:64`) |
 
@@ -129,7 +129,8 @@ the column they stand in (`Home.qml:993-996`).
 | small | 32 | 13 | 17 | 6 | 8 |
 
 The label is the `label` role. Nearly every plaque in the Hub is small. A
-press deepens the cut from 5 to 8 and sinks the content 1 px over 90 ms. A busy
+press deepens the cut from 4 to 6 (small: 3 to 5) and sinks the content 1 px
+over 80 ms; an icon grows to 1.1 under the pointer and shrinks to .86. A busy
 plaque swallows presses and may show Working. Navigation never takes gold.
 
 Library: QML `Plaque`, web `.l-plaque`, Go `kit.Plaque`, terminal `term.RenderPlaque`
@@ -137,7 +138,7 @@ Library: QML `Plaque`, web `.l-plaque`, Go `kit.Plaque`, terminal `term.RenderPl
 ### IconPlaque
 
 A square plaque with no label: 40 with a 20 icon, or 32 with an 18 icon when
-small, cut 4 and 7 pressed, any tier. The Hub uses the small quiet one as a setting row's
+small, cut 3 and 5 pressed, any tier. The Hub uses the small quiet one as a setting row's
 reset plaque and in list editors (`Lithic/SettingRow.qml:208-225`).
 
 Library: QML `IconPlaque`, web `.l-icon-plaque`, Go `kit.IconPlaque`, terminal -
@@ -160,7 +161,7 @@ One setting on a section's slab: the Lithic `SettingRow`, wrapped by
 | control | short controls stay right-aligned, vertically centred, at most 320 wide (`settingsControlMax`), 21 from the text; taller single controls opt into top alignment; groups and lists sit below the text at full row width | `SettingRow.qml`; `RowControl.qml` |
 | Changed tag | "Changed" in `detail` `fg3`, 13 after the title on its baseline, or on its own line when it does not fit | `SettingRow.qml:178-205` |
 | reset plaque | a small quiet `restart_alt` IconPlaque 8 before a side-by-side control, or at a stacked title's far end; its slot is kept while changed, and it shows while the row is hovered or holds focus | `SettingRow.qml:42-44, 218-235` |
-| hover plane | on stacked groups and whole-row toggle, hand-off, action and link rows: bleeds 8 to each side and 4 above and below, cut 6, `fg` at 0.06 | `SettingRow.qml:141-155` |
+| hover plane | on stacked groups and whole-row toggle, hand-off, action and link rows: bleeds 8 to each side and 4 above and below, cut 8, `fg` at 0.06 | `SettingRow.qml:141-155` |
 | unavailable | the control disabled and the reason in `fg3` in place of the detail | `SettingRow.qml:207-215` |
 
 In Go `kit.SettingRow.NoReset` keeps the Changed mark when there is no reset
@@ -201,10 +202,9 @@ Library: QML `SettingRow`, web `.l-setting-row`, Go `kit.SettingRow`, terminal -
 
 ### Toggle
 
-For a true binary; the whole row toggles. A 40 × 22 track cut 5 with a 14
-knob cut 3 at a 4 inset. Off is a 1 px `edge` hairline and an `fg2` knob, over
-a `stone4` track in light mode; on is `sel` with an `onSel` knob. The knob glides over
-240 ms and the tone changes over 320 ms. Space toggles it
+For a true binary; the whole row toggles. A 40 × 22 track cut 4 with a 14
+knob cut 3 at a 4 inset. Off is `field` in a `vein` hairline with an `fg2` knob;
+on is `sel` with an `onSel` knob. The knob rides the small spring over 300 ms. Space toggles it
 (`Lithic/Toggle.qml`; `RowControl.qml:153-167`).
 
 Library: QML `Toggle`, web `.l-toggle`, Go `kit.Toggle`, terminal `term.RenderToggle`
@@ -215,14 +215,14 @@ For two to five options worth seeing at once, and the Hub's tabs: the card
 studio's Picture, Adjust, Words, Layout, Share and Badge, and its preview's
 "The card" and "Home" (`components/about/CardEditor.qml:150-167, 291-303`).
 
-- **Track:** a 1 px `edge` hairline, cut 5, 36 tall, over `field` in light mode.
+- **Track:** none; the choices stand on the card, 36 tall.
 - **Segments:** equal width, `label` text; the natural width is the widest
   label plus 21 each side, times the count. In a row it is at most 320
   (`RowControl.qml:169-185`).
-- **Selected:** inset 4, cut 3, a `sel` fill; it glides to a new segment
-  front first, its tail catching up, over 320 to 420 ms by distance. Each
-  label takes `onSel` exactly where the plane lies under it and `fg2`
-  elsewhere, so every label reads at full contrast during the glide.
+- **Selected:** a `field` plane, cut 4; it slides to a new segment front
+  first, its tail catching up, over 570 ms. Each label takes `fg` exactly
+  where the plane lies under it and `fg3` elsewhere, so every label reads at
+  full contrast during the slide.
 - **Keys:** the arrows move the selection, Home and End jump to the ends.
 
 Library: QML `Segmented`, web `.l-segmented`, Go `kit.Segmented`, terminal -
@@ -244,7 +244,7 @@ Library: QML `Slider`, web `.l-slider`, Go `kit.Slider`, terminal -
 ### Stepper
 
 For an exact number. Two small quiet IconPlaques, `remove` and `add`, 8
-either side of the value; the value in a 32-tall field cut 5, on a TextField's
+either side of the value; the value in a 32-tall field cut 4, on a TextField's
 surface; the unit 4 after in `fg3`. In a row it is editable:
 the field fits the widest bound, Return or leaving it commits the typed value,
 clamped and snapped, and Escape drops an unsaved edit (`RowControl.qml:264-282`;
@@ -255,7 +255,7 @@ Library: QML `Stepper`, web `.l-stepper`, Go `kit.Stepper`, terminal `term.Rende
 ### Picker
 
 For one of many values. A 44-tall field anchor (a TextField's surface,
-cut 5, inset 14) with the value in `body` and a 20 `expand_more` in
+cut 4, inset 14) with the value in `body` and a 20 `expand_more` in
 `fg2`; it opens a Menu in a Popover with the current choice checked and
 scrolled into view. The menu never covers its field. In a row it is as wide
 as its widest option plus its insets and arrow, at least 160 and at most 320.
@@ -264,9 +264,8 @@ Library: QML `Picker`, web `.l-picker`, Go `kit.Picker`, terminal `term.RenderPi
 
 ### TextField
 
-44 tall, cut 5, inset 14, `body` text inside a 1 px `edge` hairline at rest,
-over the `field` fill in light mode and over nothing in dark; hover raises the
-line to `fg3`; the hairline turns `fg2` with keyboard focus and `jasper`
+44 tall, cut 4, inset 14, `body` text on `field` in a 1 px `vein` hairline;
+hover lights the plane; the hairline turns `fg2` with keyboard focus and `jasper`
 with an error. Placeholder in `fg3`. In a row it is 320 wide, mono when the
 row holds literal text, and writes only text the reader typed
 (`RowControl.qml:284-310`).
@@ -278,7 +277,7 @@ edge, focus and invalid state as one recipe; do not hand-paint them again.
 
 ### ChordField
 
-One keyboard shortcut, on the text field's surface: 44 tall, cut 5, at least
+One keyboard shortcut, on the text field's surface: 44 tall, cut 4, at least
 160 wide, the chord as keycaps (24-tall cut-3 plates, 4 apart). Click, Enter
 or Space records; Escape cancels; Backspace clears. A clash shows a `caption`
 line in `jasper` 4 below. The Hub uses it in shortcut rows and Default apps
@@ -328,10 +327,10 @@ Library: QML `ListEditor`, web `.l-list-editor`, Go `kit.ListEditor`, terminal -
 
 ### Design tiles
 
-A `DesignTile` is one look in a gallery: a cut-8 `slab` tile with a `vein`
-hairline, a 16:10 preview in a 4 inset, the title in `row`, and a second line
-that always reserves 32 for the status. The look in use takes a `sel` plane
-under its text. A `DesignGallery` lays them in as many columns as fit tiles
+A `DesignTile` is one look in a gallery: a cut-8 `slab` tile, a 16:10 preview in a 4 inset, the title in `row`, and a second line
+that always reserves 32 for the status. The look in use takes a `container` plane
+under its text. Under the pointer the tile rises 4 px and its picture zooms;
+a press shrinks it to .97. A `DesignGallery` lays them in as many columns as fit tiles
 of at least 200, 8 apart, each up to 260. The Hub's lock screen designs, bar
 styles and the launcher, notification and quick settings designs use them
 (`pages/LockScreen.qml`; `components/bar/StyleGallery.qml`;
@@ -341,10 +340,20 @@ Library: QML `DesignTile` and `DesignGallery`, web `.l-design-tile` and `.l-desi
 
 ## Containers
 
+### Lift and EdgeLight
+
+The two answers a surface gives to the pointer, in [look.md](look.md#under-the-hand)
+with their numbers. `Lift` holds a tile or picture card: it rises 4 px, glows in
+the picture's colour, zooms the picture and presses in. `EdgeLight` lights a cut
+outline in the accent near the pointer; the work `Pane` draws one by itself, and
+any `CutRect` does with `lit: true`. Both stay still in the other styles.
+
+Library: QML `Lift` and `EdgeLight`, web `.l-lift` and `data-l-lit`, Go `kit.Lift` and `kit.EdgeLight`, terminal -
+
 ### Slab
 
-A section's slab: the `Tone.card` plane (`slab` in Lithic) cut 10, inset 21,
-a step above the page, with a 1 px `vein` hairline
+A section's slab: the `Tone.card` plane (`slab` in Lithic) cut 8, inset 21,
+a step above the page, with no outline
 (`Lithic/Slab.qml`; `SettingsPage.qml:800-804`). The one thing that
 needs the reader may stand on a **toned slab**: its mineral field in place of
 the card tone and no hairline. Home's "Needs you" is the Hub's only one, on the
@@ -365,8 +374,8 @@ Library: QML `Section`, web `.l-section`, Go `kit.Section`, terminal `term.Rende
 ### PageRow
 
 One page in a list: 48 tall with its summary (36 without), its title in `row`
-over the summary in `detail` `fg2`, 2 apart, inset 13, cut 6, the hover plane
-on `stone1`. The Hub lists nearby pages under "No settings match" and the
+over the summary in `detail` `fg2`, 2 apart, inset 13, cut 8, the hover plane
+on the page. The Hub lists nearby pages under "No settings match" and the
 categories on a compact Home with it (`components/PageRow.qml`;
 `components/SearchResults.qml:227-236`; `Home.qml:881-897`).
 
@@ -386,7 +395,7 @@ Library: QML `Facts`, web `.l-facts`, Go `kit.Facts`, terminal `term.RenderFacts
 ### RowList
 
 A navigable list with one selected-row wash (`Roles.Select()` in Go) that
-glides between rows front first, over 320 to 420 ms by distance; rows 4
+slides between rows front first, over 570 ms; rows 4
 apart; a 3-wide `vein` scroll thumb.
 The Hub's choosers use it:
 folders, fonts and icons, keyboard layouts, launcher apps
@@ -399,7 +408,7 @@ Library: QML `RowList`, web `.l-row-list`, Go `kit.RowList`, terminal `term.Rend
 A resource row, 56 tall (48 compact), with a 32 mark, title over one facts
 line, and a trailing action. In Lithic it stands as a cut tablet with a
 corner state mark. Round designs draw a plane-less rounded row and a tone
-dot. In Go `kit.Tablet` uses the selected wash and `OnContainer` text, not
+dot. A chosen row is `container` with `containerInk`, never
 a solid `sel` plane; hover and press are separate foreground washes. Set
 `Listed` when it sits inside `kit.RowList`, which paints the wash. The Hub's
 launcher app list uses it (`components/launcher/AppListEditor.qml`); Ryotunes
@@ -463,11 +472,11 @@ Every change the Hub makes is announced by a **placard** with Undo
 (`Hub.qml:838-845, 1104-1158`; `Lithic/Placard.qml`):
 
 - the words: the change's own notice, or "%1 changed" with the setting's
-  name; the action: Undo, an `on` small plaque;
-- a `sel` plane cut 6 with a `vein` hairline, 48 tall, at most 560 wide, 24
-  above the bottom; text in `onSel` inset 16;
+  name; the action: Undo in `goldInk`;
+- a `stone4` plane cut 8 with a `vein` hairline, 48 tall, at most 560 wide, 24
+  above the bottom; text in `fg` inset 16;
 - at most three stacked, 8 apart, the newest at the foot;
-- a 2 px `onSel` blade drains across its 5 s life; the life stands still
+- a 2 px blade drains across its 5 s life; the life stands still
   while the pointer rests on it or it holds focus; under reduced motion a
   timer counts the life with the blade held whole;
 - it arrives over 300 ms with a short swell at its leading edge, rising 2
@@ -491,7 +500,7 @@ title in `sentence` with 21 below it; the actions 34 below the body, 8 apart,
 from the start edge. It stands over `Lithic.scrim`, which swallows a press
 outside; Escape or that press closes it. With a visible opener, the control
 that asked or the one named as `opener`, it grows out of that control over
-560 ms as one bowed silhouette, the title, body and actions revealed in turn
+480 ms as one bowed silhouette, the title, body and actions revealed in turn
 at full contrast, and closes back along the same frames to the opener. The
 Hub names the button under the pointer when the control that asked takes no
 focus. The web names it with `data-l-opener` or `showDialog(dialog, {opener})`,
@@ -543,7 +552,7 @@ inside the window. It opens below when its content fits, otherwise above
 when that fits. When neither fits, it uses the side with more room and
 shrinks to that room, never across the control that opened it. A press
 outside closes it and is swallowed. It unfolds from the edge at its control
-over 440 ms, the free edge swelling away, and folds back over 380 ms curling
+over 400 ms, the free edge swelling away, and folds back over 300 ms curling
 inward; its content is clipped to the face at full opacity. Closing hands
 focus back to the control that opened it.
 
@@ -573,7 +582,7 @@ The Hub's choosers and time zone search use these same menus
 `components/time-language/LocationField.qml`), including embedded previews.
 
 **An info button** is an `info` IconButton beside a row's control that opens
-a popover of explanation: `stone4`, a `vein` hairline, cut 8, 360 wide (the
+a popover of explanation: `stone4`, a `vein` hairline, cut 14, 360 wide (the
 menu's widest), its words in `detail` `fg` with 21 around them.
 
 **No tooltips.** The Hub draws none. Its hover explanation is the sidebar's
@@ -693,7 +702,7 @@ Friends' cards (`components/about/Binder.qml`, `BinderCard.qml`,
 `BinderCompare.qml`). Render: [binder](media/hub-binder-dark.png),
 [light](media/hub-binder-light.png).
 
-- **Panel:** `stone1`, cut 8, `min(1160, w − 48)` × `(h − 48)`, over a
+- **Panel:** the page tone (`stone2` in Lithic), cut 14, `min(1160, w − 48)` × `(h − 48)`, over a
   `ground` shade at 0.96 in dark and 0.90 in light.
 - **Header:** a 28 gold `collections_bookmark`, "Binder", the count in mono
   `fg2` and 収集 while the gloss is on; then Paste a card (gold), Open a card
@@ -818,9 +827,9 @@ Library: QML `Tabs`, web `.l-tabs`, Go `kit.Tabs`, terminal `term.RenderTabs`
 
 ### Filters
 
-Chips that narrow a list, with live counts: 32 tall, inset 13, cut 4, 4
-apart, `label` type; the selected chip is a `sel` fill that glides front
-first, over 320 to 420 ms by distance; the count follows by 6 in `caption`.
+Chips that narrow a list, with live counts: 32 tall, inset 13, cut 3, 4
+apart, `label` type; the selected chip is a `container` fill that slides front
+first, over 570 ms; the count follows by 6 in `caption`.
 Ryotunes and Ryoport narrow their lists with them.
 
 Library: QML `Filters`, web `.l-filters`, Go `kit.Filters`, terminal `term.RenderFilters`
@@ -853,7 +862,7 @@ Library: QML `Tooltip`, web `.l-tooltip`, Go `kit.Tooltip`, terminal -
 ### SectionIndex
 
 A settings page's sections as a side list: 200 wide, 34 from the column,
-rows 48 tall and 4 apart, the current one a `sel` fill; below expanded it
+rows 48 tall and 4 apart, the current one a `container` fill; below expanded it
 becomes a Picker. Ryotunes's settings page uses it. The Hub hangs
 its sections in the sidebar as the section outline instead
 ([layout.md](layout.md#the-sidebar-tree)).

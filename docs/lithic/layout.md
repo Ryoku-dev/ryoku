@@ -145,15 +145,14 @@ The frame is drawn in `Hub.qml:901-1048`.
 | drawer button | compact only: a `menu` IconButton at (10, 10) in the pane | `Hub.qml:984-992` |
 
 **Sheets, each a step up.** In the Lithic style the page pane is a sheet lying
-a step above the sidebar, and a section's slab a step above the page; a 1 px
-`vein` hairline keeps each cut crisp (`Hub.qml:910-911`;
-`Singletons/Tone.qml:7-10`). The other styles use their own planes. The planes
+a clear step above the sidebar, and a section's slab a step above the page.
+The tone alone parts them; none has an outline ([look.md](look.md#layers)). The other styles use their own planes. The planes
 come from
 `Lithic.planes()` (`Lithic/Lithic.qml:77-88`), read through `Tone`:
 
 | Style | Sidebar (`Tone.side`) | Page pane (`Tone.pane`) | Pane stroke | Section slab (`Tone.card`) |
 |---|---|---|---|---|
-| Lithic | `ground` | `stone2` | `vein` | `slab` |
+| Lithic | `ground` | `stone2` | none | `slab` |
 | Material | `ground` | `stone1` | none | `stone3` |
 | Adwaita | `stone3` | `ground` | none | `stone4` |
 | Fluent | `ground` | `stone3` | `vein` | `stone4` |
@@ -275,8 +274,8 @@ Lithic and follow the style's corner elsewhere (`Activity.qml:15-19, 205-277`).
 sidebar: the line's glyph (16, accent) and title (`label` DemiBold) over a
 live one-sentence summary in `detail` `fg2` (`NavTree.qml:22-53`;
 `HubSidebar.qml:180-257`). It is at most 300 wide, 4 right of the sidebar,
-held 8 inside the window, `ground` in Lithic (`stone4` in the other styles)
-with a `vein` hairline and cut 10, over a hard offset shadow: the same shape at
+held 8 inside the window, `stone4`
+with a `vein` hairline and cut 14, over a hard offset shadow: the same shape at
 (+2, +4) in black at 0.5 alpha in dark and 0.12 in light
 (`HubSidebar.qml:203-219`). A 90 ms grace keeps it while the pointer moves
 from line to line, and scrolling the tree hides it (`NavTree.qml:41-53`).
@@ -315,7 +314,7 @@ credit in `monoSm` 9 `fg3` 6 below.
 1 px `vein` hairline from 13 after the title to 13 before the section ordinal
 (`01 / 08`, `monoSm` `fg3`) at the column's edge, 13 to the content, and 21
 below. Inside, a column with 8 between its parts holds an optional body, the
-slab (`Tone.card`, cut 10, inset 21; `Lithic/Slab.qml`), an optional footer,
+slab (`Tone.card`, cut 8, inset 21; `Lithic/Slab.qml`), an optional footer,
 and the `missing` note in `detail` `fg3` when every row is hidden
 (`SettingsPage.qml:789-871`). Rows inside a slab are
 [setting rows](components.md#setting-row), 13 apart with a centred `vein`
@@ -385,7 +384,7 @@ bottom (`Hub.qml:1024-1141`):
 | dialog | `stone4`, cut 14, `vein` hairline, 520 wide by default, at least 16 from the window, padding 34, over `Lithic.scrim` | `Lithic/Dialog.qml:9-43` |
 | confirm | a dialog with Cancel and one action, see [dialogs and confirms](components.md#dialogs-and-confirms) | `Hub.qml:381-399, 1055-1102` |
 | card studio | a dialog 1280 wide | `components/about/CardEditor.qml:93-95` |
-| binder | its own overlay: a cut-8 `stone1` panel `min(1160, w − 48)` × `(h − 48)` over a `ground` shade | `components/about/Binder.qml:315-333` |
+| binder | its own overlay: a panel in the page tone, cut 14, `min(1160, w − 48)` × `(h − 48)` over a `ground` shade | `components/about/Binder.qml:315-333` |
 | card viewer | the card at up to 1.4×, over a black shade | `components/about/CardViewer.qml:31-48` |
 | certificate | a 1080 × 690 page scaled to fit, over a `ground` shade | `components/badge/Certificate.qml:34-55` |
 | popover | anchored 8 from its control, kept 8 inside the window | `Lithic/Popover.qml` |
@@ -549,7 +548,7 @@ plays, so it has its own shape. Ryotunes is the reference.
 | navigation | 240 sidebar: destinations, then the user's collections; folds to the 72 rail and back from a toggle beside Back and remembers it | 72 rail with collection covers; the toggle opens the 240 sidebar as a sheet | 56 bottom bar |
 | content | `stone2`, top corners cut by the pane cut (16 by default), inset 34 | inset 21 | full width, inset 13 |
 | side panel | queue, lyrics and session tabs, 340 wide, docked while the content keeps 520 | docked or a sheet | a sheet, opened only by the user |
-| player bar | 88, `stone1`, top corners cut 12, under every pane | same | a 64 player over the bottom bar |
+| player bar | 88, `stone1`, top corners cut 14, under every pane | same | a 64 player over the bottom bar |
 
 The player window keeps its sidebar longer than the list and detail window:
 it is expanded from 1100 dp, medium from 760, and measures in effective dp,
@@ -638,7 +637,7 @@ belongs to the current destination, and Settings under a vein at the foot.
 The current destination takes `Roles.Select()` and `OnContainer` text,
 instead of a solid accent tile. The list is the destination's own: questions
 by day, sessions by state, projects with their worktrees. Rows in it are not
-tablets. They lie flat on the pane, 36 high for one line and 48 for a name
+tablets. They have no plane of their own at rest, 36 high for one line and 48 for a name
 over one facts line, 2 apart. Hover has its own wash and the current row
 uses the selected wash. In a round style the wash can be opaque; preserve
 the title's contrast through its `OnContainer` ink.

@@ -38,7 +38,7 @@ checkout and online.
 | The reader chose | Read |
 |---|---|
 | any style | `lithic/styles.md`: the rule every surface meets |
-| Lithic | `lithic/` |
+| Lithic | `lithic/look.md` first: its layers, cuts, springs and hover answers in numbers. Then `lithic/` |
 | Material | `material/` |
 | Adwaita | `adwaita/` |
 | Fluent | `fluent/` |
@@ -58,6 +58,9 @@ Each folder has the same pages:
 A surface has to work in all four, so name the style you start in and check the other three.
 
 ## Order of work
+
+In Lithic, read `lithic/look.md` before anything else and end with its yes or no list. The side,
+the page and a card are three tones there; one dark tone for all is the most common mistake.
 
 1. **Find the part in `components.md`.** If the shared library has it, use the library's part
    and stop. Do not draw a second one.

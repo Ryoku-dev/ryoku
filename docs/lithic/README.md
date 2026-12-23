@@ -2,7 +2,9 @@
 
 Lithic is the Ryoku UI language: the look and behaviour of Ryoku Settings
 (the Hub, `ryoku/hub/quickshell/`), packaged as a library so every Ryoku app
-can draw the same way. A page is a printed sheet lying on darker paper, numbered,
+can draw the same way. **[look.md](look.md) is the look on one page, with its
+numbers: read it before you draw anything.** A page is a printed sheet lying on
+darker paper, numbered,
 ruled with ticks, registered at its corners and glossed in kanji, its planes
 cut at 45 degrees, its actions quiet plaques with one gold, every change
 applied at once with Undo. The Hub is the reference: where a page here and
@@ -24,6 +26,7 @@ and [Fluent](../fluent/README.md).
 | Path | One job |
 |---|---|
 | `README.md` | Start here, choose a reading path and import a library. |
+| [look.md](look.md) | The look in numbers: layers, cut, springs, hover and press. Read it first. |
 | [design.md](design.md) | The language: principles, vocabulary, roles, type, shape, space, do and don't. |
 | [styles.md](styles.md) | The four styles: what a style file says, the parts an app names, how to add one. |
 | [palette.md](palette.md) | How Ryoku's colours or the wallpaper's fill the roles, light and dark, contrast and tint. |
@@ -52,19 +55,22 @@ and [Fluent](../fluent/README.md).
 | [library/go/README.md](library/go/README.md) | Gio and terminal imports and the public API. |
 | [library/parity/README.md](library/parity/README.md) | The cross-stack palette parity check. |
 | `examples/qml/`, `examples/web/`, `examples/gio/`, `examples/term/` | Runnable galleries of the library's components, one per stack, each with a README. |
+| `examples/qml/Layers.qml` | Draws the layers picture in [look.md](look.md). |
 | `examples/sheets/` | HTML compositions of library parts for list-and-detail apps, with their own [README](examples/sheets/README.md). They are not the Hub. |
 | `media/` | Rendered PNGs. `hub-<name>-<dark or light>.png` are the Hub itself (home, page, overview, search, dialog, studio, binder); the others render the library's galleries and sheets. |
 
 ## Read order
 
-1. [design.md](design.md): the principles and the vocabulary every other
+1. [look.md](look.md): the layers, the cut, the springs and the answers to the
+   hand, with a yes or no list. A small surface needs no other page.
+2. [design.md](design.md): the principles and the vocabulary every other
    page uses.
-2. [palette.md](palette.md) and [styles.md](styles.md): where colour and shape
+3. [palette.md](palette.md) and [styles.md](styles.md): where colour and shape
    come from, and what the reader chooses.
-3. [layout.md](layout.md) and [components.md](components.md) while composing
+4. [layout.md](layout.md) and [components.md](components.md) while composing
    a surface; [map.md](map.md) to find the file that draws a pattern.
-4. [motion.md](motion.md) and [copy.md](copy.md).
-5. [working.md](working.md) to adopt it, then [checklist.md](checklist.md)
+5. [motion.md](motion.md) and [copy.md](copy.md).
+6. [working.md](working.md) to adopt it, then [checklist.md](checklist.md)
    before calling a surface done.
 
 Try the [interaction study](examples/sheets/README.md#interaction-study) for
@@ -140,9 +146,13 @@ describes, and compare with the `media/hub-*.png` renders.
 - Apply a change when it is made and offer Undo on a placard.
 - Number what you list, rule section heads, and gate every kanji gloss on
   `UiPreferences.showJapaneseGloss`.
-- Keep planes flat: no lit top edge, no left accent bar on a selected
-  option, no grey on lighter grey, no blur in the chrome
+- Paint the side, the page and a card in three tones, each a step lighter than
+  the one it lies on, and never the side and the page in the same one
+  ([look.md](look.md#layers)). Tone makes the layers: no lit top edge, no left
+  accent bar on a selected option, no blur in the chrome
   ([design.md](design.md#blur-where-it-fits)).
+- Take the springs, the lift, the edge light and the sliding mark from the
+  library ([look.md](look.md#under-the-hand)); do not write your own.
 - Take type, space and durations from the tokens; use Geologica and Martian
   Mono only.
 - Move on a cause; at rest, move only inside the Ambient gate (focused

@@ -6,7 +6,9 @@ life (a clock, a scan across the plates), but only while it is the focused
 window and motion is allowed. Reduced motion makes the change land at once
 without changing what the reader can do.
 
-The examples below record how Ryoku Settings (the Hub) moves. Paths: the Hub is
+The springs, the sliding mark, the lift and the edge light are in
+[look.md](look.md#springs) with their numbers. The examples below record how
+Ryoku Settings (the Hub) moves. Paths: the Hub is
 `ryoku/hub/quickshell/`, the QML library `docs/lithic/library/qml/Lithic/`.
 Durations are in milliseconds. Most go through `Lithic.duration()`, which
 returns 0 under reduced motion (`Lithic.qml:191-192`); the rest are skipped
@@ -35,10 +37,10 @@ shape and size). Do the same with Lithic's existing tokens.
 | An important first use, detail expansion or result | One larger spatial cue if it makes the relation clearer. Keep it on the object, not on all of its neighbors. | Everything the reader can still act on. |
 
 A new input takes over from the current visual position; it does not queue
-another entrance or wait for the last one to settle. Use the chisel for
-routine feedback. Reserve overshoot for a small spatial mark, never for
-colour, opacity, pointer follow or page navigation. The two tree marks
-below are the Hub's reference. Do not import a spring scheme wholesale.
+another entrance or wait for the last one to settle. Use the big spring for
+what changes place or size and the small one for a mark, a knob, an icon or a
+lift ([look.md](look.md#springs)). The small one passes its end a little;
+colour, opacity, pointer follow and page navigation never do.
 
 Keep a stable input target even when its paint moves. Do not replace or
 chase the native cursor, or measure layout on every pointer event. Prefer
@@ -79,8 +81,7 @@ reads softly without becoming a radius. At rest use the component's normal
 cut token. For a dialog that means the opener's cut at the start and the
 card's cut at the end. A drawer or picker may use a different closing arc,
 but an anchored dialog uses the same silhouette in both directions.
-Both sides of the motion study use one 8 px resting cut everywhere, so the
-comparison isolates the motion. The parts themselves rest on their own
+The parts themselves rest on their own
 corners ([design.md](design.md#5-shape-the-cut-scale)). At rest the shoulders
 take 0.27 of the cut along the edge and 0.19 into the face; in flight both
 open to 0.32 and close again as the plane lands.
@@ -161,12 +162,11 @@ trigger so the menu opens up instead.
   revealed. Escape closes the topmost surface and returns focus to its
   trigger. Trap focus only in a modal drawer.
 
-The study interpolates continuously on display frames: 540 ms in / 480 ms
-out for the drawer, 440 ms in / 380 ms out for the dropdown, and 560 ms
-in either direction for the dialog. A list glide takes 320 to 420 ms
-depending on distance. **Slow motion** plays the studies at one-third speed.
-The QML library takes these timings as its tokens: `drawerIn`/`drawerOut`,
-`dropdownIn`/`dropdownOut`, `morph`, `glide`/`glideMax`. Without curved
+The study interpolates continuously on display frames, and its own times are a
+little longer than the library's so the shapes can be followed. **Slow motion**
+plays it at one-third speed. In an app take `drawerIn`/`drawerOut`,
+`dropdownIn`/`dropdownOut`, `morph` and `glide` ([The durations](#the-durations)).
+Without curved
 clips, keep the anchored reveal and omit the bow. A longer study provides
 more visible steps; it does not raise the display's refresh rate.
 
@@ -174,15 +174,15 @@ more visible steps; it does not raise the display's refresh rate.
 
 | Curve | Where | Source |
 |---|---|---|
-| `Easing.OutCubic` | the Hub's working curve: the tree, page changes, washes, drawers, shades (46 uses) | e.g. `Hub.qml:1004-1022`, `components/nav/NavRow.qml:66-73` |
-| **chisel**, `cubic-bezier(0.2, 0, 0, 1)` | the Lithic components: plaques, setting rows, dialogs, placards, `Reveal`, page scroll jumps (9 uses) | `tokens.json` `motion.curve`; `Lithic.curve`; `ChiselColorBehavior.qml`, `ChiselNumberBehavior.qml` |
-| `Easing.OutBack` with overshoot | two marks in the tree: the folder chevron (overshoot 1.6) and the outline node of the section being read (overshoot 2) | `components/nav/NavRow.qml:114-116`; `components/nav/NavOutline.qml:88` |
+| **big spring**, `Lithic.curveMove`, `cubic-bezier(0.21, 0.15, 0.18, 1.01)` | what changes place or size: pages, panels, folders, menus, dialogs | `tokens.json` `motion.curveMove`; `ChiselNumberBehavior.qml`; `Tone.travel` with `Tone.ease` |
+| **small spring**, `Lithic.curveMark`, `cubic-bezier(0.25, 0.18, 0.2, 1.18)` | marks, knobs, icons, a lift, a cut, the folder chevron, the outline node | `tokens.json` `motion.curveMark`; `ChiselNumberBehavior { mark: true }` |
+| **chisel**, `cubic-bezier(0.2, 0, 0, 1)` | colour and opacity | `tokens.json` `motion.curveTint`; `ChiselColorBehavior.qml` |
+| `Easing.OutCubic` | the Hub's washes, fades and shades | `components/nav/NavRow.qml` |
 | `Easing.InOutSine` | card sparkles and the badge emblem's light | `components/about/TradingCard.qml:659-693`; `components/badge/Emblem.qml:55-61` |
 
-Both main curves start fast and settle without overshoot. The only overshoot
-in the chrome is the two tree marks above; the window animation preview uses
-OutBack too, because it shows the compositor's "pop" style
-(`components/previews/AnimationPreview.qml:34`).
+The other styles keep their own curves for the same names. The window animation
+preview uses `Easing.OutBack`, because it shows the compositor's "pop" style
+(`components/previews/AnimationPreview.qml`).
 
 **Pointer follow is not a spring.** The Hub uses `Chase`
 (`library/qml/Lithic/Chase.qml:4-35`): each frame it closes a share of the gap that
@@ -198,23 +198,28 @@ The Hub's own vocabulary (`ryoku/hub/quickshell/Singletons/Tone.qml:39-43`):
 | Name | ms | Used for |
 |---|---:|---|
 | `Tone.quick` | 120 | hover washes in, ink changes, crossfades, the scroll marker |
-| `Tone.move` | 240 | a move: a row's lean, the chevron, a page's fade, the drawer, shades |
-| `Tone.unfold` | 260 | a folder or the section outline opening |
-| `Tone.stagger` | 18 | between tree leaves sliding in (0 under reduced motion) |
+| `Tone.move` | 240 | a fade: a page, a shade |
+| `Tone.travel` | 400 | what changes place, on `Tone.ease` with `Lithic.curveMove`: a row's lean, a page's rise, the narrow drawer |
+| `Tone.unfold` | 400 | a folder or the section outline opening |
+| `Tone.stagger` | 24 | between tree leaves sliding in (0 under reduced motion) |
 
 The Lithic tokens the Hub uses (`tokens.json` `motion`; `LithicTokens.qml:37-78`):
 
 | Token | ms | Used for |
 |---|---:|---|
-| `press` | 90 | a plaque's cut deepening and its content sinking |
-| `hoverIn` / `hoverOut` | 160 / 100 | plaque fills, setting rows, search hits, page rows |
+| `press` | 80 | a cut deepening, a tile pressing in, a plaque's content sinking |
+| `spatial` | 400 | the big spring: a page, a panel, an unfold |
+| `select` | 300 | the small spring: a mark, a knob, an icon, a lift |
+| `pictureZoom` | 500 | a tile's picture zooming under the pointer |
+| `hoverIn` / `hoverOut` | 130 / 130 | plaque fills, setting rows, search hits, page rows |
 | `navigate` | 200 | page scroll jumps |
-| `reveal` | 200 | a section's rise and fade; it rises `size.workPaneRise` (8) |
-| `revealStagger` | 40 | between sections rising |
-| `dialogIn` / `dialogOut` | 300 / 160 | a dialog with no visible opener rising 12 and dropping 8 |
-| `morph` | 560 | a dialog growing out of its opener and closing back into it |
-| `dropdownIn` / `dropdownOut` | 440 / 380 | a popover unfolding from its control and folding back |
-| `glide` / `glideMax` | 320 / 420 | the liquid selection in lists, segments, tabs, filters and the tree, by distance |
+| `reveal` | 300 | a section's rise and fade; it rises `size.workPaneRise` (13) |
+| `revealStagger` | 24 | between sections rising |
+| `dialogIn` / `dialogOut` | 400 / 160 | a dialog with no visible opener rising 12 and dropping 8 |
+| `morph` | 480 | a dialog growing out of its opener and closing back into it |
+| `dropdownIn` / `dropdownOut` | 400 / 300 | a popover unfolding from its control and folding back |
+| `drawerIn` / `drawerOut` | 480 / 400 | a drawer advancing from its edge and going back |
+| `glide` | 570 | the sliding mark in lists, segments, tabs, filters and the tree, front first |
 | `placardIn` / `placardOut` | 300 / 220 | a placard's swell in and its curl back |
 | `placardLife` | 5000 | the Undo window and its draining blade |
 | `highlight` | 1600 | a found setting row's highlight fading |
@@ -227,46 +232,47 @@ The Lithic tokens the Hub uses (`tokens.json` `motion`; `LithicTokens.qml:37-78`
 
 | What | Motion | Source |
 |---|---|---|
-| tree row | the hover wash fades in over 120 and out over 240, OutCubic; the row leans 2 px inward over 240; the press wash is `Tone.press`; ink changes take 120 | `components/nav/NavRow.qml:62-131` |
-| folder chevron | rotates 90 degrees over 240, OutBack 1.6 | `NavRow.qml:104-117` |
-| plaque | hover fill 160 in, 100 out; press deepens the cut from 5 to 8 and sinks the content 1 px over 90 | `Plaque.qml:63-93` |
+| tree row | the hover wash fades in over 120 and out over 240, OutCubic; the row leans 2 px inward over 400 on the big spring; the press wash is `Tone.press`; ink changes take 120 | `components/nav/NavRow.qml:62-131` |
+| folder chevron | rotates 90 degrees over 300 on the small spring | `NavRow.qml` |
+| plaque | hover fill 130; press deepens the cut from 4 to 6 (small: 3 to 5) and sinks the content 1 px over 80; its icon grows to 1.1 and shrinks to .86 | `Plaque.qml` |
+| tile, picture card | rises 4 px over a glow of its picture's colour, the picture zooms to 1.045 over 500; a press shrinks it to .97 over 80 | `Lift.qml` |
+| page pane | the outline lights in the accent within 190 px of the pointer | `EdgeLight.qml`, `Pane.qml` |
 | icon button | wash over 120; the glyph scales to 0.85 on press; the close glyph turns 90 degrees on hover over 240 | `components/IconButton.qml:22-39` |
-| setting row, search hit, page row | hover plane 160 in, 100 out | `SettingRow.qml:143-146`; `components/SearchResults.qml:153-160`; `components/PageRow.qml:27-34` |
+| setting row, search hit, page row | hover plane 130 in and out | `SettingRow.qml:143-146`; `components/SearchResults.qml:153-160`; `components/PageRow.qml:27-34` |
 | Home figure, studio card, binder and viewer cards | tilt toward the pointer through `Chase`: up to 9 / 5, 8 / 6 and 7 / 5 degrees | `components/Home.qml`, `components/about/` |
 | binder card | a hovered card lifts 8 px over 240, OutCubic | `components/about/Binder.qml:467-469` |
 
 ## Page transitions
 
 - **A page change** fades the stage in over 240 and slides it from 14 px to
-  its place over 300, both OutCubic; the slide is 0 under reduced motion
+  its place over 400 on the big spring; the slide is 0 under reduced motion
   (`Hub.qml:1004-1022`).
 - **Sections rise** as a page opens, the first five only: each fades in and
-  settles from 8 px below over 200 on the chisel curve, 40 ms after the one
+  settles from 13 px below over 300 on the big spring, 24 ms after the one
   before (`library/qml/Lithic/Reveal.qml:4-45`; `components/SettingsPage.qml:773-783`).
   Only opacity and a translate move, so nothing lays out again. A later
   rebuild of the page moves nothing.
 - **Home's entrance**: its groups rise the same way, the carved word stamps
   from 1.06 to 1 over 300 on the chisel curve, and the readings count up over
   640.
-- **The tree**: a folder unfolds its height over 260 OutCubic; its leaves
-  slide in from 8 px to the side, 18 ms apart, over 240
-  (`components/nav/NavFolder.qml:72, 111-157`); within a folder the
-  selection mark glides front first, its tail catching up, over 320 to 420
-  by distance, or lands at a new folder by fading in over 240 while it
-  widens from 0.6 over 320 (`components/nav/NavTree.qml:212-241`); the
-  section outline unfolds over 260 (`components/nav/NavOutline.qml:20-26`).
+- **The tree**: a folder unfolds its height over 400 on the big spring; its leaves
+  slide in from 8 px to the side, 24 ms apart, over 400
+  (`components/nav/NavFolder.qml`); within a folder the selection mark slides
+  front first, its tail catching up, over 570, or lands at a new folder by
+  fading in while it widens from 0.6 (`components/nav/NavTree.qml`); the
+  section outline unfolds over 400 (`components/nav/NavOutline.qml:20-26`).
 - **The sheet**: the folio numeral rolls over 480
   (`components/sheet/Folio.qml:38`), a plate develops over 1100
   (`components/sheet/Plate.qml:32`), the Activity map prints in from the left
   over 900, once (`components/sheet/Activity.qml:74-83`), and the masthead's
   scroll marker follows over 120 (`components/sheet/Masthead.qml:156`).
 - **The sidebar**: search and the tree crossfade over 120; the tree peek fades
-  over 160 and slides over 240 (`components/nav/HubSidebar.qml:105-139,
-  196-200`); in a narrow window the drawer slides over 240 with its scrim
+  over 160 and slides over 400 (`components/nav/HubSidebar.qml:105-139,
+  196-200`); in a narrow window the drawer slides over 400 with its scrim
   (`Hub.qml:1024-1048`).
-- **Overlays**: a dialog grows out of its opener over 560 and closes back
-  along the same frames, or without one rises 12 over 300 and drops 8 over
-  160 (`Dialog.qml`); a popover unfolds over 440 and folds over 380
+- **Overlays**: a dialog grows out of its opener over 480 and closes back
+  along the same frames, or without one rises 12 over 400 and drops 8 over
+  160 (`Dialog.qml`); a popover unfolds over 400 and folds over 300
   (`Popover.qml`); a placard swells in over 300 and curls back over 220
   (`Placard.qml`); the binder, card viewer and certificate shades fade over
   240; the binder's detail card grows from 0.94 while fading in from 0.5

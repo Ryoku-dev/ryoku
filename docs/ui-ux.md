@@ -113,8 +113,9 @@ role inks and art.
 
 How the Hub applies them (`Singletons/Tone.qml`, `Lithic.qml`):
 
-- **Planes come from `Lithic.planes()`.** In Lithic the sidebar and the page are
-  one paper set apart by a 1 px `vein` hairline; Material lifts the page,
+- **Planes come from `Lithic.planes()`.** In Lithic the page lies a clear
+  step above the sidebar and a card a step above the page, in tone and with no
+  outline ([look.md](lithic/look.md#layers)); Material lifts the page,
   Adwaita sets the sidebar apart, Fluent outlines layered planes.
 - **The accent marks place only:** the masthead's `§` numeral, the open line's
   numeral, mark and gloss in the tree, the scroll marker, the section being
@@ -258,7 +259,7 @@ sections of rows.*
   the Activity map, a contribution graph of the machine's uptime; at the foot
   `09 UPDATES`. Resting on a line shows a peek card with its live summary
   (`components/nav/`).
-- **Page pane** on the same paper, with an 8 px resting chamfer, with the
+- **Page pane**, a clear step lighter than the sidebar, cut 14, with the
   masthead over the page, the stage, and the colophon (motto and the page id as
   a Code 39 barcode). A page that fits leaves its foot to the **folio**, its
   number set huge and faint (`components/sheet/Folio.qml`).
@@ -341,7 +342,7 @@ under reduced motion):
 | `Tone.move` | 240 | hover | 160 in, 100 out |
 | `Tone.unfold` | 260 | navigate (scroll jumps) | 200 |
 | `Tone.stagger` | 18 | dialog | 300 in, 160 out |
-| reveal stagger | 40 | notice in, notice life | 300, 5000 |
+| reveal stagger | 24 | notice in, notice life | 300, 5000 |
 
 **What moves, and why:**
 
@@ -349,9 +350,9 @@ under reduced motion):
   the row leans 2 px; a plaque's fill eases and a press deepens its cut; the
   close glyph turns 90 degrees on hover.
 - **A page opens:** the stage fades in over 240 and slides 14 px into place over
-  300; its first five sections rise 8 px in turn, 40 ms apart; a rebuild after
+  400; its first five sections rise 13 px in turn, 24 ms apart; a rebuild after
   that moves nothing.
-- **The tree:** a folder unfolds over 260 and its leaves slide in 18 ms apart;
+- **The tree:** a folder unfolds over 400 and its leaves slide in 24 ms apart;
   the selection wash slides within a folder or lands at a new one.
 - **The sheet:** the folio's number rolls over 480; a plate develops from the
   top over 1100; the Activity map prints in once over 900.

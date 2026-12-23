@@ -35,8 +35,8 @@ kept in the shell settings, so every Ryoku surface wears it too:
   real controls under a glass that keeps the pointer off, so it reads as the
   picture its caption names (`StylePreview.qml`, inside a Lithic `DesignScope`
   so every `CutRect` in it draws that design). The preview stays on the last
-  design rested on until one is chosen. Lithic cuts its corners and draws every
-  plane by its hairline on one paper; Material lifts the page and its cards in
+  design rested on until one is chosen. Lithic cuts its corners and lays
+  the sidebar, the page and its cards in three tones; Material lifts the page and its cards in
   steps, Adwaita sets the sidebar apart, Fluent outlines layered planes
   (`Lithic.planes()`, which `Singletons/Tone.qml` reads). The rule every app
   meets is `docs/lithic/styles.md`.
@@ -225,7 +225,7 @@ open editors. Only the shown page's sidebar outline builds section links.
   (`registry/numbering.js`). Pages carry no glyph. Every line ends in its
   Japanese gloss, the real word (`kanji` in `registry.js`). A
   folder opens and shuts on a click or Right and Left; its pages slide in one
-  after another, 18 ms apart. The open page's folder opens with it and shuts
+  after another, 24 ms apart. The open page's folder opens with it and shuts
   again when the reader goes on to another folder, unless they opened it
   themselves. One
   wash marks the open page: it slides between pages of one folder and grows in

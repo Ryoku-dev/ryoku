@@ -141,6 +141,8 @@ reports a stale `symbols.go`); add a name to the list to use a new icon.
 | Popover | Place an anchored overlay and keep it inside the window. | [Popovers, menus and info buttons](components.md#popovers-menus-and-info-buttons) | `Popover` | `l-popover` | `kit.Popover` | `-` | `components/about/CardOnlineSwitch.qml` |
 | Menu | Present a short list of actions or choices. | [Popovers, menus and info buttons](components.md#popovers-menus-and-info-buttons) | `Menu` | `l-menu` | `kit.Menu` | `term.RenderMenu` | `components/app-rules/ChooserPopover.qml` |
 | Search | Narrow a collection with a clearable query. | [Search](components.md#search) | `Search` | `l-search` | `kit.Search` | `term.RenderSearch` | `components/nav/HubSidebar.qml` |
+| Lift | A tile or picture card that rises, glows and zooms under the pointer and presses in. | [Under the hand](look.md#under-the-hand) | `Lift` | `.l-lift` | `kit.Lift` | `-` | `components/ImageChooser.qml` |
+| EdgeLight | A cut outline lit in the accent near the pointer. | [Under the hand](look.md#under-the-hand) | `EdgeLight`, `CutRect { lit }`, `Pane` | `data-l-lit` | `kit.EdgeLight` | `-` | `Hub.qml` |
 | LiquidMark | Move one selection between choices like a drop: the front first, the tail catching up. | [Anchored dialogs and liquid selection](motion.md#anchored-dialogs-and-liquid-selection) | `LiquidMark` | `liquidMark()` | `spatial.GlideAt` | `-` | `components/nav/NavTree.qml` |
 | SpatialShape | Draw a surface's silhouette in flight: a cut outline whose edges bow and whose shoulders soften. | [The cut in motion](motion.md#the-cut-in-motion) | `SpatialShape` | `outline()` | `spatial.Outline` | `-` | through Dialog, Popover and Placard |
 
@@ -203,12 +205,12 @@ passes a `RyokuMark` as its `mark`.
 
 | Shape | Build it from | Geometry | Picture |
 |---|---|---|---|
-| A settings window | The frame: the sidebar tree beside one page pane on the paper, the registration sheet, masthead and colophon, overlays above. | [The frame](layout.md#the-frame) | [Page](media/hub-page-dark.png) |
+| A settings window | The frame: the sidebar tree on the ground beside one page pane a step lighter, the registration sheet, masthead and colophon, overlays above. | [The frame](layout.md#the-frame) | [Page](media/hub-page-dark.png) |
 | A settings page | `SettingsPage`: the page head with its spec strip and plate, ruled `Section`s with their ordinals, `Slab`s of `SettingRow`s, "More options", Related. | [The page sheet](layout.md#the-page-sheet) | [Page](media/hub-page-dark.png), [light](media/hub-page-light.png) |
 | A cover | Home: the figure or system card beside one column of name, motto and tick ruler, what waits, the datasheet and readings, recent changes. | [The cover](layout.md#the-cover) | [Home](media/hub-home-dark.png), [readings](media/hub-overview-dark.png) |
 | A decision | `Confirm` over the scrim: quiet Cancel and one danger or gold action that names the verb. | [Overlays and the Escape stack](layout.md#overlays-and-the-escape-stack) | [Dialog](media/hub-dialog-dark.png) |
 | An editor with a canvas | What to add on the left, the thing itself in the middle with its tools under it, and only what fits the selection on the right; every change applies at once. | [Card studio](components.md#card-studio) | [Studio](media/hub-studio-dark.png) |
-| A collection | The binder: a cut-8 panel over a shade, a header with its actions, a grid ordered by what matters. | [Binder](components.md#binder) | [Binder](media/hub-binder-dark.png) |
+| A collection | The binder: a cut-14 panel over a shade, a header with its actions, a grid ordered by what matters. | [Binder](components.md#binder) | [Binder](media/hub-binder-dark.png) |
 | A list and detail window | Ryoport's shape: rail, list pane, work pane. | [The list and detail window](layout.md#the-list-and-detail-window) | - |
 | A player window | Ryotunes's shape: top bar, sidebar, content, side panel, player bar. | [The player window](layout.md#the-player-window) | - |
 | A conversation window | Sidebar, one reading column and its composer. | [The conversation window](layout.md#the-conversation-window) | - |

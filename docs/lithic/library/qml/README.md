@@ -153,7 +153,7 @@ Each token candidate list is checked against `Qt.fontFamilies()` in order, and t
 | `hoverPlane(plane, t)` | Plane hover transition toward `stone3`; `stone4` instead mixes in `fg` at the hover-plane alpha. |
 | `pressRow(fill, t)` | Row and menu press tint. |
 | `pressCutGrow` | Extra cut depth while a control that names its own cut is pressed; a part has a pressed corner of its own. |
-| `cutSize(cut, width, height)` | A cut fitted to its shape in Lithic: half on 32, all at 64, one and a half times at 320. `CutRect` and `CutClip` apply it to a `cut` you name, never to a `part`. |
+| `cutSize(cut, width, height)` | A cut fitted to its shape in Lithic: 8 becomes 4 on a 32 control, 8 on a 64 tile and 14 on a panel, never over 14. `CutRect` and `CutClip` apply it to a `cut` you name, never to a `part`. |
 | `pressSink` | Content offset while a control is pressed. |
 | `disabledOpacity` | Whole-control opacity while disabled. Never run hover while disabled. |
 | `focusColor` | Keyboard focus ring colour. |
@@ -229,6 +229,8 @@ A filled shape with independent corner cuts and an optional wholly inside stroke
 - `fill: color`
 - `strokeColor: color`
 - `strokeWidth: real`
+- `lit: bool`, default false: the outline lights in the accent near the pointer ([EdgeLight](#edgelight)); nothing in a round style
+- `part: string`: a named part's corner, such as `"card"`; use it before `cut`
 - `cut: real`, the default for all corners
 - `cutTopLeft`, `cutTopRight`, `cutBottomRight`, `cutBottomLeft: real`
 - default child content fills the primitive
@@ -236,6 +238,15 @@ A filled shape with independent corner cuts and an optional wholly inside stroke
 `CutRect` reparents its default children into an internal content item. Inside those children, `parent` is the content item, not the `CutRect`, so `parent.cut` and `parent.fill` are undefined. Give the `CutRect` an id and bind through it, such as `controlShape.cut` and `controlShape.fill`.
 
 The inside path uses `cut - strokeWidth * (2 - sqrt(2))`, clamped at zero. `cutNW`, `cutNE`, `cutSE`, and `cutSW` are temporary aliases used only by the moved phase 2 files.
+
+### CutClip
+
+Clips its children to a cut outline with no mask layer. Name the same `part` as the `CutRect` round it, so the picture and its outline share one corner; a bare `cut` is fitted to the shape.
+
+- `part: string`
+- `cut: real`
+- `squareBottom: bool`, default false
+- `behind: color`, what lies under it: a round style paints its corner pieces back over the content
 
 ### Notch
 
@@ -361,7 +372,7 @@ Role-aware text.
 
 This reference covers the 57 component types after the `# components` marker in `Lithic/qmldir`. Each API list names the properties, signals, and functions added by Lithic, plus the inherited template members used in normal calls. Standard Qt Quick properties remain available. A `previewState` accepts `""`, `hover`, `pressed`, or `focus`, plus the extra states a component names below. A component only responds to states it can draw.
 
-Fields (`TextField`, `Search`, the `Picker` anchor and the `Stepper` value box) share one surface: a 1 dp `edge` hairline at rest, over the `field` fill in light mode and over nothing in dark, an `fg2` hairline with focus and `jasper` on error. Selected rows, chips and segments are a `sel` fill and nothing more.
+Fields (`TextField`, `Search`, the `Picker` anchor and the `Stepper` value box) share one surface: the `field` fill in a 1 dp `vein` hairline, `fg2` with focus and `jasper` on error. A selected row or chip is `container` with `containerInk`, a selected segment `field` with `fg`, and nothing more.
 
 ### Controls
 
@@ -452,7 +463,7 @@ A spin box with quiet decrement and increment faces either side of a field box h
 
 #### Filters
 
-A bounded row of filter chips with counts in `caption` with tabular figures. A resting chip has no fill; hover shows the `field` fill, and the `sel` fill glides to the selected chip.
+A bounded row of filter chips with counts in `caption` with tabular figures. A resting chip has no fill; hover shows the `field` fill, and the `container` fill slides to the selected chip.
 
 - Properties: `model`, `currentIndex`, `previewState`, and `accessibleName`
 - Signal: `activated(int index)`
@@ -462,7 +473,7 @@ A bounded row of filter chips with counts in `caption` with tabular figures. A r
 
 #### Segmented
 
-A track of 2 to 5 equal-width options. The selected segment is an inset `sel` fill that glides over `motion.select`.
+A track of 2 to 5 equal-width options. The selected segment is a `field` fill that slides front first over `motion.glide`.
 
 - Properties: `model`, `currentIndex`, `previewState`, and `accessibleName`
 - Signal: `activated(int index)`
@@ -604,7 +615,7 @@ ColorField {
 
 #### Tablet
 
-A selectable fleet-style row with identity copy, state proof, an optional mark, and a contextual action. A selected row is a `sel` fill.
+A selectable fleet-style row with identity copy, state proof, an optional mark, and a contextual action. A selected row is a `container` fill.
 
 - Properties: inherited `enabled`, plus `title`, `facts`, `claim`, `proof`, `tone`, `progress`, `selected`, `compact`, `pane`, `mark`, `actionText`, `actionKind`, `actionGlyph`, `actionBusy`, and `previewState`. Read-only properties are `stateHovered`, `statePressed`, `stateFocused`, `actionVisible`, `titleInk`, `quietInk`, `claimInk`, and `baseFill`.
 - Signals: inherited `clicked()`, plus `actionTriggered()` and `primaryAction()`
@@ -678,7 +689,7 @@ A centered empty state with a framed glyph, title, body, and action row.
 
 A top-cut list or work plane that hosts arbitrary content.
 
-- Properties: `kind`, `inset`, `fill`, and the default `content` child list. Read-only properties are `bodyItem`, `contentImplicitWidth`, and `contentImplicitHeight`.
+- Properties: `kind`, `inset`, `fill`, `lit` (true for `kind: "work"`: the outline lights near the pointer, [EdgeLight](#edgelight)), and the default `content` child list. Read-only properties are `bodyItem`, `contentImplicitWidth`, and `contentImplicitHeight`.
 - Preview: none
 
 #### MineralField
@@ -699,7 +710,7 @@ A detail header with a mark, name, proof, note, traits, actions, and an optional
 
 #### Slab
 
-A cut card a step above its pane: the `slab` role with a 1 dp `vein` hairline inside the cut, and a configurable inset, fill, and cut depth. A `tone` other than idle dyes it with that state's mineral field for the one hero plane of a view; a toned slab, or one given another `fill`, carries no hairline.
+A cut card a step above its pane: the `slab` role with no outline, and a configurable inset, fill, and cut depth. A `tone` other than idle dyes it with that state's mineral field for the one hero plane of a view.
 
 - Properties: `inset`, `tone`, `fill`, `cut`, and the default `content` child list. Read-only properties are `bodyItem`, `contentImplicitWidth`, and `contentImplicitHeight`.
 - Preview: none
@@ -817,13 +828,13 @@ ListEditor {
 
 #### DesignTile
 
-One look in a gallery of looks: bar styles, lock screens, launchers, notifications. A `cut.small` tile on `slab` with a 1 dp `vein` hairline. The preview sits `space.s1` inside the top and sides at `size.designPreviewRatio` (16:10), cropped to fill and clipped to concentric top cuts, or a `Hatch` on `field` when there is no image. Below, with `space.s2` above and below and `space.s3` at the sides: the title in `row` with the resource mark in `detail` at the right, then the status in `caption` `fg2` beside an optional small action `Plaque`. The second line always keeps `size.plaqueHeightSmall`, so tiles in a grid line up.
+One look in a gallery of looks: bar styles, lock screens, launchers, notifications. A `slab` tile that lifts under the pointer while its picture zooms. The preview sits `space.s1` inside the top and sides at `size.designPreviewRatio` (16:10), cropped to fill and clipped to concentric top cuts, or a `Hatch` on `field` when there is no image. Below, with `space.s2` above and below and `space.s3` at the sides: the title in `row` with the resource mark in `detail` at the right, then the status in `caption` `fg2` beside an optional small action `Plaque`. The second line always keeps `size.plaqueHeightSmall`, so tiles in a grid line up.
 
-- Properties: inherited `enabled`, plus `title`, `status`, `resource`, `source`, `current`, `selected`, `unavailable`, `busy`, `actionText`, `actionKind` (default `line`; `gold` only for the one consequential action; over bone, while `current` or `selected`, any other kind draws as `on`), `actionGlyph`, `focusVisible`, and `previewState`
-- `animated`: the `source` moves (an animated WebP or GIF of the look at work). It is fitted whole `space.s2` inside the preview on the tile's own plane (on `slab` inside a selected tile's bone frame), plays only while the tile and its window are visible, and holds its first frame under `reduceMotion`. `DesignGallery` model entries take `animated` too.
-- `resource`: `""`, `light`, `standard` or `heavy`, shown as the translated Light, Standard or Heavy; heavy is `amber`, and on bone every mark takes `onSel2`.
+- Properties: inherited `enabled`, plus `title`, `status`, `resource`, `source`, `current`, `selected`, `unavailable`, `busy`, `actionText`, `actionKind` (default `line`; `gold` only for the one consequential action; while `current` or `selected`, any other kind draws as `on`), `actionGlyph`, `focusVisible`, and `previewState`
+- `animated`: the `source` moves (an animated WebP or GIF of the look at work). It is fitted whole `space.s2` inside the preview on the tile's own plane (on `slab` inside a selected tile's frame), plays only while the tile and its window are visible, and holds its first frame under `reduceMotion`. `DesignGallery` model entries take `animated` too.
+- `resource`: `""`, `light`, `standard` or `heavy`, shown as the translated Light, Standard or Heavy; heavy is `amber`.
 - Signals: inherited `clicked()` and `actionTriggered()`
-- `current`: the look in use, a `sel` plane under the text with `onSel` ink; the host passes the status, such as "In use". `selected`: the whole tile on `sel` and its hairline gone, so the bone frame around the preview tells it from `current`. `unavailable`: the reason in the status line and the preview at `disabledOpacity`; the tile stays selectable. `busy`: `Working` before the status.
+- `current`: the look in use, a `container` plane under the text with `containerInk`; the host passes the status, such as "In use". `selected`: the whole tile on `container`, so the frame around the preview tells it from `current`. `unavailable`: the reason in the status line and the preview at `disabledOpacity`; the tile stays selectable. `busy`: `Working` before the status.
 - `focusVisible` lets a container that owns keyboard focus, such as `DesignGallery`, ring its selected tile.
 - Preview: `previewState`
 
@@ -886,6 +897,30 @@ A `QtObject` whose `value` follows `target` without overshoot. Each frame it clo
 
 - Properties: `target`, `rate` (default 28 per second, 90% of a move in about 80 ms), `epsilon` (default 0.001), and `value`
 - Function: `snap(v)` stands at `v` at once, for a first placement
+- Preview: none
+
+#### Lift
+
+A tile or picture card that answers the pointer: its content rises `size.lift` (4), glows in `glow` underneath, and shrinks to `size.cardPressRatio` (.97) while pressed. The item itself keeps its place, so the pointer never loses it. In a style with no lift only the press shows.
+
+- Properties: `hovered`, `pressed`, `glow` (the picture's own colour; transparent draws none), and the default `content` child list. `zoom` is read only: bind the picture's `scale` to it, inside a clipped or cut frame.
+- Preview: none
+
+```qml
+Lift {
+    id: lift
+    hovered: tile.hovered
+    pressed: tile.down
+    glow: tile.colour
+    CutClip { part: "tile"; anchors.fill: parent; Image { anchors.fill: parent; scale: lift.zoom } }
+}
+```
+
+#### EdgeLight
+
+A cut outline lit in `sel` around the pointer: brightest under it and gone at `reach`, `size.edgeLight` (190). `CutRect { lit: true }` and the work `Pane` draw one, so use it alone only for a shape of your own. It asks for a frame only when the pointer moves near it, and draws nothing in a round style.
+
+- Properties: `cuts` (a `vector4d`, top left first, clockwise) and `reach`
 - Preview: none
 
 #### Reveal
@@ -1019,7 +1054,7 @@ A stacked transient notice with an optional undo-style action and draining blade
 
 #### Rail
 
-A responsive vertical rail or compact bottom rail with Home, destinations, and the New menu. The selected destination is a `sel` fill.
+A responsive vertical rail or compact bottom rail with Home, destinations, and the New menu. The selected destination is a `container` fill.
 
 - Properties: `sizeClass`, `currentIndex`, `destinations`, `newMenuItems`, `overlayParent`, `previewState`, `previewNewOpen`, `showNew`, `footIndex`, `notchIndex`, and `brandMark`. Read-only properties are `compact`, `expanded`, `railWidth`, `tileSize`, `tileWidth`, `startY`, `newY`, and `compactColumns`.
 - Signals: `homeTriggered()`, `destinationTriggered(int index, string label)`, and `newItemTriggered(int index, string label)`
@@ -1062,7 +1097,7 @@ The rail's consequential New action in regular or compact form.
 
 #### SectionIndex
 
-A settings section index. Expanded, it is a side list whose selected row is a `sel` fill; at any narrower size class it is a `Picker` of the sections.
+A settings section index. Expanded, it is a side list whose selected row is a `container` fill; at any narrower size class it is a `Picker` of the sections.
 
 - Properties: `sections`, `currentIndex`, `sizeClass`, `overlayParent`, and `previewState`. `expanded` is read only.
 - Signal: `activated(int index)`
@@ -1084,7 +1119,7 @@ The responsive application frame that composes a rail, optional list pane, work 
 
 - Properties: the default `workData` child list, plus `listData`, `overlayData`, `showList`, `listWidth`, `workFlush`, `compactView`, `customDecorations`, `currentDestination`, `destinations`, `showNew`, `footIndex`, `notchIndex`, `brandMark`, `compactBar`, `windowControlsComponent`, and `previewState`. Read-only properties are `sizeClass`, `compact`, `railWidth`, `contentX`, and `paneBottom`.
 - `showNew`, `footIndex`, `notchIndex` and `brandMark` pass through to `Rail`. `compactBar` (default true): false shows no bottom rail in compact, the panes run to the bottom, and the host provides its own navigation.
-- The list and work panes lie on the paper and are drawn by a `vein` hairline along their cut; a pane that runs to the window's foot draws no line along it. `listWidth` follows the size class (384, 320) until a host whose list pane is a short index sets it. `workFlush` (default false): true lays the work content on the ground edge to edge, with no pane line and no inset, for a home that is a plate of its own; the window controls keep their corner.
+- The rail lies on `ground`, the list pane on `stone1` and the work pane on `stone2`; tone parts them, with no outline. `listWidth` follows the size class (384, 320) until a host whose list pane is a short index sets it. `workFlush` (default false): true lays the work content on the ground edge to edge, with no pane and no inset, for a home that is a plate of its own; the window controls keep their corner.
 - Signals: `homeTriggered()`, `destinationTriggered(int index, string label)`, `newItemTriggered(int index, string label)`, `minimizeRequested()`, `maximizeRequested()`, and `closeRequested()`
 - Preview: `previewState`
 

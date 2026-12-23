@@ -43,6 +43,8 @@ QT_QPA_PLATFORM=offscreen \
 
 Set `LITHIC_PALETTE_JSON=/path/to/colors.json` with `LITHIC_MODE=follow` when a deterministic palette should replace the live palette; dark and light keep the signature. The file may contain Material roles directly or wrap them in `themePalette`.
 
+`Layers.qml` is a window of its own: every plane of Lithic with its role's name on it. It takes the same variables and makes the pictures in [look.md](../../look.md).
+
 The gallery is 1440 dp wide, at least 900 dp high, and grows to the loaded page's complete `implicitHeight`.
 
 ## Adding a page

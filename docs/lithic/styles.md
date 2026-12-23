@@ -49,7 +49,7 @@ part by name and never asks which style is on.
 
 | Style | File | What it is | Its pages |
 |---|---|---|---|
-| **Lithic** (default) | [style.json](style.json) and [tokens.json](tokens.json) | Ryoku's own: cut corners, panes drawn in hairlines, one colour for the action | this folder |
+| **Lithic** (default) | [style.json](style.json) and [tokens.json](tokens.json) | Ryoku's own: cut corners, layers in tones of the wallpaper, one colour for the action ([look.md](look.md)) | this folder |
 | **Material** | [material/style.json](../material/style.json) | Material 3 with the Expressive parts: pills, tone instead of lines, springs, ripples | [docs/material](../material/README.md) |
 | **Adwaita** | [adwaita/style.json](../adwaita/style.json) | GNOME: grey washes, boxed lists, short cross-fades | [docs/adwaita](../adwaita/README.md) |
 | **Fluent** | [fluent/style.json](../fluent/style.json) | Windows 11: corners of 4 and 8, a 1 px outline, layered planes | [docs/fluent](../fluent/README.md) |
@@ -156,7 +156,7 @@ The planes a window lays out are paints too (dark, then light where it differs):
 
 | Style | Sidebar (`side`) | Page (`pane`) | Page stroke | Group of rows (`card`) | Group stroke |
 |---|---|---|---|---|---|
-| Lithic | `ground` | `stone2` | `vein` | `slab` | `vein` |
+| Lithic | `ground` | `stone2` | none | `slab` | none |
 | Material | `stone3` | `ground` | none | `stone3` | none |
 | Adwaita | `stone3` | `ground`, `stone1` | none | `stone4`, `ground` | none |
 | Fluent | `ground`, `stone3` | `stone3`, `stone1` | `vein` | `stone4`, `ground` | `vein` at 0.7 |

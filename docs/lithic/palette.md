@@ -1,7 +1,7 @@
 # Applying a palette
 
 Lithic assigns jobs to colours, not fixed values. A **role** says what a
-colour is for (the paper, the ink, the accent, a failed state); the palette
+colour is for (the page, the ink, the accent, a failed state); the palette
 the reader chose fills it in. The reader chooses once, for the whole desktop,
 in Settings › Appearance › Style: Ryoku's own colours (the ryoku.dev palette
 with its orange sun accent, the default) or the wallpaper's Matugen palette.
@@ -9,7 +9,7 @@ Light or dark, contrast and tint are chosen on the same page. The design style
 (Lithic, Material, Adwaita or Fluent) is a separate choice and never changes
 the colours ([styles.md](styles.md)).
 
-This page says how a palette becomes roles and which role goes on which part
+The layers and their numbers are in [look.md](look.md#layers). This page says how a palette becomes roles and which role goes on which part
 of the window, as Ryoku Settings (the Hub) does it. Colour values live in one
 place, [tokens.json](tokens.json); nothing here or in an app repeats them.
 
@@ -25,18 +25,18 @@ Every Lithic stack exposes the same roles (`Lithic.qml:15-40`):
 
 | Role | What it is |
 |---|---|
-| `ground` | the lowest sheet: the window, the sidebar |
-| `stone1` | a list pane; the hollow of a field or a track |
+| `ground` | the darkest tone: the window, and the sidebar on it |
+| `stone1` | a list between the side and the page |
 | `stone2` | the page |
-| `slab` | a card on the page: a group of rows |
-| `stone3` | one step up: a row under the pointer |
+| `slab` | a card on the page: a group of rows, a search |
+| `stone3` | a row, tile or plane under the pointer |
 | `stone4` | what floats: menus, dialogs, popovers, the tree peek in the round styles |
-| `field` | what is typed into, slid along or pressed as a tonal plaque |
-| `vein` | the hairline that draws a pane, a slab or a rule |
+| `field` | a control on a card: typed into, slid along, switched off, the chosen segment, a tonal plaque |
+| `vein` | a hairline: a rule between rows, around a field and what floats |
 | `edge` | the hairline of a control that must be found at rest, or the seam between adjacent panes that need a clearer boundary |
 | `fg`, `fg2`, `fg3` | ink: what is read, what explains, what is quiet |
 | `sel`, `onSel`, `onSel2` | the accent and the ink on it |
-| `container`, `containerInk` | the soft wash under the chosen item, and its ink |
+| `container`, `containerInk` | the accent's soft tone under whatever is chosen, and its ink |
 | `gold`, `goldInk`, `onGold` | the action colour: the one consequential plaque, gold type on paper, ink on the fill |
 | `jade`, `lapis`, `amber`, `jasper` | the minerals: alive, becoming, needs you, failed |
 | `scrim` | the shade under a dialog or a drawer |
@@ -54,12 +54,10 @@ labels and reading text at their intended contrast against the plane they
 actually occupy. This follows the pairing of foregrounds with backgrounds
 and the independent border roles in [shadcn/ui's theme](https://ui.shadcn.com/docs/theming).
 
-Two planes can use the same value, particularly in Lithic. If one contains
-navigation and the other contains the reading area, draw a continuous
-hairline on that shared edge. Use `vein` within a plane and `edge` where a
-shared pane boundary needs to read clearly. In styles that layer planes,
-let their tone carry the boundary where it already does. In a grayscale
-capture, check that the reading area, pane boundaries and primary action
+Navigation and the reading area never share a tone: the step between them is
+Lithic's look, and it carries the boundary without a line. Use `vein` for the
+rules inside a plane, and `edge` for a mark that must be found at rest. In a
+grayscale capture, check that the reading area, pane boundaries and primary action
 still have a clear order. Then check the original colour and the actual
 text and control composites against the contrast targets below.
 
@@ -130,12 +128,12 @@ both the accent (`sel`) and the action (`gold`). Only Lithic wears it as it
 stands; Material, Adwaita and Fluent wear the same colours as Material roles
 ([material/palette.md](../material/palette.md#7-ryokus-own-colours)).
 
-Both sources lay the planes on the same ladder. In dark each sheet is lighter
+Both sources lay the planes on the same ladder. In dark each layer is lighter
 than the one under it: `ground`, `stone1`, `stone2`, `slab`, `stone4`, with
-about 0.04 of OKLCH lightness from sidebar to page and from page to card. That
-is the least that reads as a layer on a dark screen without its hairline
-(`TestPlanesReadAsLayers`). The steps carry a little more of the paper's hue as
-they rise, so none of them turns grey. In light the card is the whitest sheet
+0.08 of OKLCH lightness from sidebar to page and 0.05 from page to card
+([look.md](look.md#layers)). 0.04 is the least that reads as a layer on a dark
+screen without a line (`TestPlanesReadAsLayers`). Every step carries the
+wallpaper's hue, so none of them turns grey. In light the card is the whitest sheet
 and `stone3` and `field` step down from it.
 
 ### The wallpaper's colours in Lithic
@@ -149,19 +147,20 @@ sit, so contrast holds on any wallpaper.
 
 | Lithic role | Dyed by | Chroma cap (`tokens.json`) |
 |---|---|---|
-| `ground` | `surface` | `dye.chroma.ground`, `dye.boost.ground` |
-| `stone1` to `stone4`, `slab`, `field` | `surface` | `dye.chroma.stone` |
+| `ground` | `surfaceVariant` | `dye.chroma.ground`, `dye.boost.ground` |
+| `stone1` to `stone4`, `slab`, `field` | `surfaceVariant` | `dye.chroma.stone` |
 | `vein`, `edge` | the stone dye | `dye.boost.vein` |
 | `fg`, `fg2`, `fg3` | `onSurface` | `dye.chroma.ink` |
 | `gold`, `goldInk` | `primary` | `dye.chroma.gold` |
 | `onGold` | the gold hue | `dye.chroma.onGold` |
-| `sel` | `secondaryContainer` mixed toward `primaryContainer` by `alpha.selMix` | `dye.chroma.sel` |
+| `sel` | `primary` | `dye.chroma.sel` |
 | `onSel` | the selection hue | `dye.chroma.onSel` |
 | `onSel2` | `onSel` mixed toward `sel` by `alpha.onSel2` | |
 | `jasper` | the hue of `error` | `dye.chroma.jasper` |
 | `scrim` | the palette's `scrim` at `alpha.scrimDark` or `alpha.scrimLight` | |
 
-A role the palette lacks takes its dye from `dye.fallback`.
+A palette without `surfaceVariant` dyes the neutrals with `surface`. Any other role
+it lacks takes its dye from `dye.fallback`.
 
 ### The wallpaper's colours in Material, Adwaita and Fluent
 
@@ -183,8 +182,8 @@ The round styles take the Matugen roles as they are (`Lithic.qml:671-700`):
 | `container`, `containerInk` | `secondaryContainer`, `onSecondaryContainer` |
 
 A role the palette lacks keeps its Lithic value. On Ryoku's colours, and in
-Lithic on any source, `container` is `sel` at 0.16 alpha in dark and 0.14 in
-light, and `containerInk` is `fg` (`Lithic.qml:637-638`).
+Lithic on any source, `container` is `sel` at 0.21 alpha in dark and 0.16 in
+light, and `containerInk` is `fg`.
 
 ### Contrast and tint
 
@@ -203,38 +202,36 @@ styles (`ryoku/hub/quickshell/pages/Style.qml:45-46`).
 
 ### What a step and a hairline carry
 
-Tone says which sheet a thing is on; the hairline keeps its cut crisp:
+Tone says which layer a thing is on; a hairline only parts what lies on one layer:
 
-- **A pane or a group** is one step above what it lies on, with a 1 px `vein`
-  hairline along its cut. In the Hub the page pane lies on the sidebar's sheet
-  (`ryoku/hub/quickshell/Hub.qml:910-924`), and a plain `Slab` is the style's
-  card (`Slab.qml`). The toned slab of something that needs the reader
-  (`Slab { tone: "attention" }`) is set off by its mineral field instead and
-  carries no line.
+- **A pane or a group** is one step above what it lies on, and that step is all
+  that draws it: neither has an outline in Lithic. The Hub's page pane lies on
+  the sidebar's ground (`ryoku/hub/quickshell/Hub.qml`), and a plain `Slab` is
+  the style's card (`Slab.qml`). The toned slab of something that needs the
+  reader (`Slab { tone: "attention" }`) is set off by its mineral field.
 - **Rows** are separated by a `vein` hairline (`SettingRow.qml:122-130`).
 - **A change** is seen because it happens: a setting row under the pointer
   lights its cut plane with `fg` at `alpha.hoverPlane`
   (`SettingRow.qml:46, 132-146`), and a tree row with the `Tone.hover` wash
   (§4). Neither adds a line.
-- **A field** is an `edge` hairline at rest, `fg3` under the pointer, `fg2`
-  with keyboard focus and `jasper` when invalid (`FieldSurface.qml`), because
-  the hairline marks where to type. Under it lies `stone1`, below the card and
-  the page, so the box reads as cut into them.
+- **A field** is `field` in a `vein` hairline, `fg2` with keyboard focus and
+  `jasper` when invalid (`FieldSurface.qml`). It stands on its card as every
+  other control does.
 - **What floats** (a dialog, a popover, a menu) is `stone4` with a `vein`
   hairline over its scrim.
 
 ### Layering and interaction states
 
 A tonal step says something about a surface's job, not its distance above
-the screen. Sidebar, page and card are three steps and they are enough: use
-space and a `vein` hairline to group inside a card, `field` for the library's
+the screen. Sidebar, page and card are three steps, and a window shows all
+three: use space and a `vein` hairline to group inside a card, `field` for the library's
 control fills, `stone3` for a step off a plane on interaction, and `stone4` for
 what opens over it. Do not tint every nested block or stack accent overlays to
 simulate elevation.
 
 | State | Treatment |
 |---|---|
-| Selected or on | Use the style's current-row treatment (`container` / `containerInk` in the Hub) or the component's `sel` / `onSel` fill. Keep a second cue, such as a check, knob position or the current page heading. |
+| Selected or on | `container` / `containerInk` for a chosen row, tab, chip or tile; the component's `sel` / `onSel` for a switch or slider. Keep a second cue, such as a check, knob position or the current page heading. |
 | Hovered | Use the component's wash on its existing plane. Hover must not look like selection or erase it. |
 | Pressed | Deepen the wash or cut briefly. Do not change the control's width, text position in the layout or accessible state just for a press. |
 | Keyboard focus | Draw a distinct `fg2` ring or cut stroke that stays visible on a selected or hovered control. Never use the hover wash as its only cue. |
@@ -281,8 +278,8 @@ The Hub reads roles only; its chrome holds no colour value
 | Surface | Role | Source |
 |---|---|---|
 | window, sidebar | `Tone.side` (Lithic: `ground`) | `Hub.qml:905-908`, `components/nav/HubSidebar.qml:23` |
-| page pane and its stroke | `Tone.pane`, `Tone.paneStroke` (Lithic: `stone2`, `vein`) | `Hub.qml:912-924` |
-| a page section's slab | `Tone.card` (Lithic: `slab` in a `vein` hairline) | `components/SettingsPage.qml:803` |
+| page pane | `Tone.pane`, `Tone.paneStroke` (Lithic: `stone2`, no stroke) | `Hub.qml:912-924` |
+| a page section's slab | `Tone.card` (Lithic: `slab`, no stroke) | `components/SettingsPage.qml:803` |
 | registration sheet ornaments | fixed alphas of `fg`, separate for dark and light | `components/sheet/RegSheet.qml:24-44` |
 | ink | `fg` for what is read; `detail` type defaults to `fg2`; a row's detail is `fg2`, or `fg3` when the row is unavailable | `Label.qml:7`, `SettingRow.qml:202` |
 | the spec strip's counts | `fg3`, a lit fact in the accent | `components/PageHeader.qml:128-135` |
@@ -290,7 +287,10 @@ The Hub reads roles only; its chrome holds no colour value
 | a tree row under the pointer, pressed | `Tone.hover`, `Tone.press` | `Tone.qml:26-27` |
 | the open page in the tree | `Tone.select` = `container`, ink `containerInk` | `Tone.qml:31-32` |
 | a mark of place | `Tone.accent` = `sel` | `Tone.qml:28` |
-| a control that is on (toggle, chosen segment, slider handle), a placard | `sel` with `onSel` | the Lithic components |
+| a control that is on (toggle, slider) | `sel` with `onSel` | the Lithic components |
+| the chosen segment | `field` with `fg` | `Segmented.qml` |
+| a placard | `stone4` in a `vein` hairline, its action in `goldInk` | `Placard.qml` |
+| a chosen tile or card in Settings | `Tone.chosen`, `Tone.chosenInk` (Lithic: `container`) | `Tone.qml` |
 | actions | plaques by tier, below | `PlaqueRecipe.qml:6-28` |
 | a claim: alive, becoming, failed | `jade`, `lapis`, `jasper` | `components/Home.qml:772-777` |
 | what needs the reader | `Slab { tone: "attention" }` on the amber field | `components/Home.qml:798-815` |
@@ -335,7 +335,7 @@ rarity rims and stamps, and on the binder's header glyph and compare winners
 | `tonal` | `field` | `fg` | none | 18 |
 | `dangerLine` | none | `jasper` | `jasper` | 14 |
 | `danger` | `jasper` | `inkOn(jasper)` | none | 3: the action of a destructive confirm |
-| `on` | `sel` | `onSel` | none | 0: Lithic uses it inside placards |
+| `on` | `sel` | `onSel` | none | 0 |
 
 Counts are every `kind:` literal in Hub QML, including dialog actions.
 

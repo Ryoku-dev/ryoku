@@ -174,7 +174,7 @@ Lithic ones on one surface.
 | `ink`, `defaultInk` | `fg` | |
 | `inkDim`, `inkMuted`, `defaultInkDim` | `fg2` | use the role, not an alpha layer |
 | `inkFaint` | `fg3` | |
-| `bone` | `container` under the chosen item, `sel` for its marks; `sel` fill for a control that is on | the Hub marks the open page with a wash and the sun, not an inverted plate (`components/nav/NavRow.qml:55-61, 128`) |
+| `bone` | `container` under the chosen item, `sel` for its marks; `sel` fill for a control that is on | never an inverted plate: Lithic has no white or black chosen row (`components/nav/NavRow.qml:55-61, 128`) |
 | `inkOnBone`, `inkOnBoneDim`, `lineOnBone` | `containerInk` on the wash; `onSel`, `onSel2` on a `sel` fill | |
 | `line`, `lineSoft` | `vein` | one hairline role for planes and rules |
 | `lineStrong` | `edge` for a field, `fg2` for keyboard focus | |

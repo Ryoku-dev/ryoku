@@ -14,7 +14,9 @@ type roles, cuts and controls come from the library.
 
 ![A settings page in the Hub, dark](media/hub-page-dark.png)
 
-Read this page first. The companion pages go deeper on one subject each:
+Read [look.md](look.md) first: the layers, the cut and the motion in numbers.
+This page gives the reasons and the words. The others go deeper on one subject
+each:
 
 | Page | Subject |
 |---|---|
@@ -55,8 +57,7 @@ Read this page first. The companion pages go deeper on one subject each:
 
 4. **Registration.** Things are registered, not boxed: plates carry 10 px
    corner ticks (`components/sheet/Plate.qml`), the sheet carries its corner
-   crosses, and the page is a sheet lying a step above the sidebar, its cut
-   ruled by a 1 px hairline (`Hub.qml:910-924`; `Singletons/Tone.qml:7-10`).
+   crosses, and the page is a sheet lying a clear step above the sidebar (`Hub.qml:910-924`; `Singletons/Tone.qml:7-10`).
 
 5. **Kanji gloss, behind one switch.** Every category and page has a real
    Japanese word: "Latin names the thing, the kanji is its seal; every gloss
@@ -115,8 +116,9 @@ separate choice in Style, not a change to the default skin.
 - **Move the part that changed.** Google's
   [motion schemes](https://developer.android.com/reference/kotlin/androidx/compose/material3/MotionScheme)
   separate colour and opacity from position and shape, and routine actions
-  from expressive moments. Use [Lithic's curves and timings](motion.md#choosing-motion),
-  not Android's component shapes or spring constants.
+  from expressive moments. Lithic does the same with its own two
+  [springs](look.md#springs), and lays its planes in tones as Material does.
+  Only the shapes differ: a cut where Material has a round corner.
 
 Google's [Android skills](https://github.com/android/skills) help implement
 patterns on Android. [Stitch's design extraction skill](https://github.com/google-labs-code/stitch-skills/tree/main/plugins/stitch-design/skills/extract-design-md)
@@ -156,9 +158,9 @@ reviews.
 
 | Word | What it is | Drawn by |
 |---|---|---|
-| **paper** | The one tone the sidebar, the page and a slab lie on in Lithic. | `Lithic.planes()`, `Singletons/Tone.qml:16-22` |
+| **ground** | The darkest tone: the window, and the sidebar that lies on it. The page and its cards are lighter. | `Lithic.planes()`, `Singletons/Tone.qml` |
 | **plane** | Any surface with a role and a cut: side, pane, card (slab), overlay. | `Tone.qml` |
-| **page pane** | The cut plane that holds the page, with a 12 px cut and a hairline. | `Hub.qml:912-924` |
+| **page pane** | The cut plane that holds the page, cut 14, with no line. Its outline lights in the accent near the pointer. | `Hub.qml:912-924` |
 | **stage** | The clipped region between the masthead and the colophon where a page draws. | `Hub.qml:954-974` |
 | **sidebar tree** | The always-shown 272 px project tree: Home, numbered folders, leaves, the open page's outline, Activity, Updates. | `components/nav/` |
 | **folder** | A category line: chevron, numeral, name in spaced capitals, leader, gloss, page count. | `components/nav/NavRow.qml`, `NavFolder.qml` |
@@ -181,7 +183,7 @@ reviews.
 |---|---|---|
 | **page head** | Title, lead, state line, note, spec strip, and at the right a live preview or the plate, plus Tategaki. | `components/PageHeader.qml` |
 | **section** | A ruled head (`section` title, hairline, section ordinal) over its content. | `Lithic/Section.qml` |
-| **slab** | The cut plane that holds a section's rows: a step above the page in Lithic, with a vein hairline, cut 10, inset 21. | `Lithic/Slab.qml` |
+| **slab** | The cut plane that holds a section's rows: a step above the page in Lithic, with no outline, cut 8, inset 21. | `Lithic/Slab.qml` |
 | **toned slab** | A slab on a mineral field; Home's "Needs you" is the one in the Hub. | `components/Home.qml:798-815` |
 | **setting row** | Title and detail beside a short right-aligned control, top-aligned beside a taller single control, or above a full-width group or list with a 13 px gap; rows are 13 apart with a hairline between. | `Lithic/SettingRow.qml` |
 | **Changed tag** | The word "Changed" beside a row title whose value differs from its default. | `SettingRow.qml:169-224` |
@@ -195,11 +197,11 @@ reviews.
 
 | Word | What it is | Drawn by |
 |---|---|---|
-| **plaque** | A button: a cut slab you can press. A press deepens its cut from 5 to 8 and sinks its content 1 px. | `Lithic/Plaque.qml` |
+| **plaque** | A button: a cut slab you can press. A press deepens its cut from 4 to 6 (small: 3 to 5) and sinks its content 1 px. | `Lithic/Plaque.qml` |
 | **tier** | A plaque's fill recipe: `quiet`, `line`, `gold`, `tonal`, `danger`, `dangerLine`, `on`. | `Lithic/PlaqueRecipe.qml` |
 | **small plaque** | The 32 px plaque; nearly every plaque in the Hub is small. | `Plaque.qml` |
 | **icon button** | The Hub's 34 x 34 cut-8 glyph button (close, menu, info). | `components/IconButton.qml` |
-| **placard** | The notice every change raises: an accent plane with the message and an Undo plaque, draining over 5 s. | `Lithic/Placard.qml`, `Hub.qml:1104-1158` |
+| **placard** | The notice every change raises: a `stone4` plane with the message and an Undo plaque, draining over 5 s. | `Lithic/Placard.qml`, `Hub.qml:1104-1158` |
 | **confirm** | The Hub's protected question: a dialog with Cancel and the verb, optionally a typed name or a countdown. | `Hub.qml:381-399`, `Lithic/Confirm.qml` |
 | **info button** | An icon button that opens a popover with an explanation. | `components/IconButton.qml`, `Lithic/Popover.qml` |
 | **claim and proof** | A state word and the fact under it: "Up to date" over "Ryoku %1, %2". | `Lithic/Claim.qml`, `Home.qml:769-786` |
@@ -266,17 +268,18 @@ desktop, in Settings › Style (`theme.colours` in `shell.json`):
 
 | Role | In the Hub |
 |---|---|
-| `ground` | the lowest sheet: the window, the sidebar |
-| `stone2` | the page pane, a step above the sidebar |
-| `slab` | a card on the page: a section, a group of rows |
-| `stone1` | a list pane; and the hollow of a field, a segmented track or a switch that is off |
+| `ground` | the darkest tone: the window, the sidebar |
+| `stone1` | a list between the side and the page |
+| `stone2` | the page pane, a clear step above the sidebar |
+| `slab` | a card on the page: a section, a group of rows, a search |
+| `stone3` | a plane or tile under the pointer |
 | `stone4` | dialogs and popovers |
-| `field` | tracks, fields, tonal plaques |
-| `vein` | every hairline: pane, slab, row separators, section rules, chart baselines |
+| `field` | a control standing on a card or page: fields, tonal plaques, the chosen segment, a switch that is off, slider rest |
+| `vein` | hairlines: around a field and what floats, between rows, section rules, chart baselines |
 | `edge` | the scroll thumb at rest, plate corner ticks, the certificate stroke |
 | `fg`, `fg2`, `fg3` | ink, strong to faint; `fg2` is the working ink (142 uses), `fg3` the faint (83), `fg` is kept for titles, values and the selected or hovered |
-| `sel` (accent) | a mark of place only: the masthead `§` numeral, the selected line's numeral, mark and gloss, its branch tick, the scroll marker, the section node being read, the Tategaki rule, lit spec facts, the Updates dot; and the fill of placards, toggles on, segment selection, slider handles |
-| `container` | the selection mark's wash in the tree (`Tone.select`) |
+| `sel` (accent) | a mark of place only: the masthead `§` numeral, the selected line's numeral, mark and gloss, its branch tick, the scroll marker, the section node being read, the Tategaki rule, lit spec facts, the Updates dot; and the fill of a toggle that is on, a slider and progress |
+| `container` | whatever is chosen: the tree's selection mark (`Tone.select`), a row, a tab, a chip, a tile |
 | `gold`, `onGold`, `goldInk` | the action: the gold plaque fill, the line plaque's ink and hairline; also Home's motto tick and carved word, and card and binder rarity marks |
 | `jade`, `lapis`, `amber`, `jasper` | states: alive, becoming, needs you, failed; `jasper` is also every error line |
 | `scrim` | under dialogs and the drawer |
@@ -287,10 +290,11 @@ state reads the same on every wallpaper. Badge role inks are fixed too
 
 **Planes by style** (`Lithic.planes()`, consumed as `Tone.side`,
 `Tone.pane`, `Tone.card`): in Lithic the sidebar, the page and a slab are
-three sheets of one paper, each a step lighter than the one it lies on, with
-a vein hairline along the cut; the other styles set their own steps
-([palette.md](palette.md)). Never pick a plane tone by hand, and never lay
-a whole window on `ground`: without the steps it reads as a flat screen.
+three tones, each a step lighter than the one it lies on. The tone draws the
+layer, so none of the three needs an outline; the other styles set their own
+steps ([palette.md](palette.md)). Never pick a plane tone by hand, never give
+the side and the page the same one, and never lay a whole window on `ground`:
+without the steps it reads as text on a black screen ([look.md](look.md#layers)).
 
 **Washes the Hub derives** (each an alpha of `fg`, dark / light;
 `Singletons/Tone.qml:23-32`):
@@ -428,29 +432,26 @@ small part has a small cut. These are the numbers to use; a surface asks for
 them by name with `part: "button"`, never by value:
 
 | Part | Cut | Pressed |
-|---|---|---|
-| button | 5 | 8 |
-| icon button, chip | 4 | 7 |
-| field, search, the segmented track, a section link | 5 | field 7 |
-| the chosen segment, badge, key, swatch, progress, scroll thumb | 3 | segment 5 |
-| switch track, knob | 5, 3 | |
-| row, menu item | 6, 4 | |
-| rail item, new button | 7, 8 | new button 10 |
-| menu, notice, tooltip | 8, 6, 4 | |
-| card, tile, floating toolbar | 10 | |
-| pane | 12 | |
-| dialog, drawer | 14 | |
+|---|---:|---:|
+| button, field, tab, segment, place in a sidebar, menu item | 4 | 6 |
+| icon button, chip | 3 | 5 |
+| new button | 8 | 11 |
+| badge, key, swatch, progress, scroll thumb, switch knob | 3 | |
+| switch track, slider, tooltip | 4 | |
+| card, tile, row, search, rail item, notice | 8 | |
+| floating toolbar | 10 | |
+| pane, dialog, drawer, menu | 14 | |
+| joined parts, where they meet | 3 | 5 |
 
 **A cut a surface names is fitted to its shape.** `LithicTokens.cut` stays the
 vocabulary for shapes the library has no part for, because every style turns
 those steps into its own radii. In Lithic `Lithic.cutSize` (Go:
-`design.CutSize`) then scales the cut by the shorter side: half of it on a shape
-4 cuts deep or less, all of it at 8 cuts, one and a half times at 40. So
-`cut.small`, 8, is 4 on a 32 control, 8 on a 64 tile and 12 on a panel, and a
-surface drawn at twice the size keeps the same proportions. The rule never
-raises a cut over 12, nor over half the shorter side. CSS cannot measure a box,
-so on the web `--lithic-cut-small` wears the button's corner, `mid` the rail
-item's and `large` the card's.
+`design.CutSize`) then scales the cut by the shorter side. A shape 8 cuts deep
+wears it as named. A smaller one wears less, down to 4 and never lower; a larger
+one wears more, up to 1.75 times and never over 14. So `cut.small`, 8, is 4 on a
+32 control, 8 on a 64 tile and 14 on a panel. It never passes half the shorter
+side. CSS cannot measure a box, so on the web `--lithic-cut-small` wears the
+button's corner, `mid` the rail item's and `large` the card's.
 
 | Cut | Token | For |
 |---|---|---|
@@ -473,22 +474,22 @@ Cards keep their own cuts: the system card 22 outside and 14 on its face, the
 holo window 8, the certificate 32, its verification plaque 10.
 
 **Press.** The cut grows to the part's pressed corner and the content sinks
-1 px over 90 ms. A control that names its own cut adds `Lithic.pressCutGrow`
+1 px over 80 ms. A control that names its own cut adds `Lithic.pressCutGrow`
 to it, and the fit then keeps the growth in proportion.
 
 **Hairlines** are 1 px, drawn inside the outline. The inner cut shrinks by
 `width x (2 - √2)`, so the stroke is as wide on the face as on the edge. Use
 the same correction for concentric outlines.
 
-**A box you fill is cut into its card.** A field, a segmented track and a
-switch that is off are hollows: they take `stone1`, below the card and the
-page, inside an `edge` hairline that hover raises to `fg3`. A search stands on
-the sidebar as often as on a page, so it is raised instead (`stone3` in dark,
-`field` in light).
+**A control stands on its card.** A field, a tonal plaque, a switch that is off
+and the chosen segment are `field`, a step above the card in dark and below it
+in light; a field also has a `vein` hairline that hover raises. A segmented
+control has no track of its own. A search is a card on the side or the page
+(`slab`). A box of running text inside a card steps back to the page's `stone2`.
 
-**Where hairlines go:** the pane, every plain slab, between setting rows
-(centred in their 13 px gap, none above the first), section rules, the
-datasheet's column rule, chart baselines. Thicker strokes appear only on
+**Where hairlines go:** between setting rows (centred in their 13 px gap, none
+above the first), section rules, around a field and what floats, the datasheet's
+column rule, chart baselines. A pane and a card have none: their tone draws them. Thicker strokes appear only on
 cards.
 
 **A quiet plaque draws no edge or fill at rest**, so its words line up with
@@ -524,8 +525,8 @@ not a surface's.
 
 - **A desktop window**, 1280 x 800 and never smaller, not phone-shaped
   (`ShellBody.qml:33-37`).
-- **The frame**: the sidebar tree at 272 px on the paper; the page pane beside
-  it, 8 from the top, right and foot, with an 8 px resting cut;
+- **The frame**: the sidebar tree at 272 px on `ground`; the page pane beside
+  it, 8 from the top, right and foot, cut 14;
   masthead over the stage, the colophon under it, the close icon button at the
   pane's top right (`Hub.qml:901-1002`).
 - **A settings page**: a centred column of `min(usable, 960)`, the page head,
@@ -555,44 +556,42 @@ tablets, tabs, tooltips and the list-and-detail frame) are in
 
 | Component | Role and ink | Cut | Height |
 |---|---|---|---|
-| plaque, `quiet` | no fill or edge, `fg2` ink; cut shows on hover | 5 | 40 (small 32) |
-| plaque, `line` | `goldInk` ink and hairline | 5 | 40 / 32 |
-| plaque, `gold` | `gold` fill, `onGold` ink | 5 | 40 / 32 |
-| plaque, `tonal` | `field` fill, `fg` ink | 5 | 40 / 32 |
-| plaque, `danger` / `dangerLine` | `jasper` fill / `jasper` ink and hairline | 5 | 40 / 32 |
-| plaque, `on` | `sel` fill, `onSel` ink; only the placard's Undo | 5 | 32 |
-| icon button | wash on hover, `fg2` glyph | 4 | 34 |
+| plaque, `quiet` | no fill or edge, `fg2` ink; cut shows on hover | 4 | 40 (small 32) |
+| plaque, `line` | `goldInk` ink and hairline | 4 | 40 / 32 |
+| plaque, `gold` | `gold` fill, `onGold` ink | 4 | 40 / 32 |
+| plaque, `tonal` | `field` fill, `fg` ink | 4 | 40 / 32 |
+| plaque, `danger` / `dangerLine` | `jasper` fill / `jasper` ink and hairline | 4 | 40 / 32 |
+| plaque, `on` | `sel` fill, `onSel` ink; for a toggled plaque | 4 | 32 |
+| icon button | wash on hover, `fg2` glyph | 3 | 34 |
 | setting row | `row` title, `detail` in `fg2`; short control at most 320 wide, groups and lists stacked at full width | none | at least 44 |
-| toggle | track and knob; on is `sel` | 4, knob 2 | 22 x 40 |
-| segmented (also the Hub's tabs) | `field` track with vein, `sel` segment | 8, segment 5 | 36 |
+| toggle | track and knob; off is `field`, on is `sel` | 4, knob 3 | 22 x 40 |
+| segmented (also the Hub's tabs) | no track, the chosen segment on `field` in `fg` | 4 | 36 |
 | slider | one 6 px band, no thumb, `sel` ink to the value, a wake while it moves; value in `label` | | 32 |
-| stepper, picker, text field | an `edge` hairline, over `field` in light mode | 5 | 44 (text field) |
-| search | `field`, hint "/" | 5 | 36 in the sidebar |
-| slab | `slab`, vein hairline, 21 inset | 10 | content |
+| stepper, picker, text field | `field` with a `vein` hairline | 4 | 44 (text field) |
+| search | `slab`, hint "/" | 8 | 36 in the sidebar |
+| slab | `slab`, no outline, 21 inset | 8 | content |
 | dialog | `stone4`, vein hairline, 520 wide, 34 padding, on `scrim` | 14 | content |
-| popover | `stone4`, vein hairline, at most 360 wide | 8 | content |
-| placard | `sel` plane, `onSel` text, Undo, 2 px drain blade | 6 | 48 |
-| peek | paper, vein hairline, a hard offset shadow | 10 | content |
+| popover | `stone4`, vein hairline, at most 360 wide | 14 | content |
+| placard | `stone4`, vein hairline, `fg` text, Undo in `goldInk`, 2 px drain blade | 8 | 48 |
+| peek | `stone4`, vein hairline, a hard offset shadow | 8 | content |
 | engraved chart | 1.5 px `fg` line over a hatch at 0.3, vein baseline | none | 44 on Home |
 | Working / BladeProgress | the waiting seal / a blade with Cancel | | |
 
 ## 9. Motion, briefly
 
-- **Curves.** `Easing.OutCubic` is the Hub's working curve (46 uses). The
-  library's components (dialog, placard, plaque colour behaviours) and the
-  Hub's `Reveal` and scroll jumps use chisel. OutBack with overshoot is used
-  twice: the folder chevron (1.6) and
-  the section node's growth (2). There are no springs; pointer follow uses
-  `Chase`, which never overshoots and looks the same at 60 Hz and 165 Hz
-  (`library/qml/Lithic/Chase.qml`).
-- **Durations.** The Hub's own (`Singletons/Tone.qml:39-43`): quick 120, move
-  240, unfold 260, stagger 18. The library's tokens: press 90, hover 160 in
-  and 100 out, navigate 200, dialog 300 in and 160 out, placard 300 in with a
-  5000 life, highlight 1600, count-up 640.
+- **Springs.** Two ([look.md](look.md#springs)): the big one (damping 1, speed
+  17; `curveMove`, 400) for what changes place or size, the small one (0.8, 21;
+  `curveMark`, 300) for marks, knobs, icons and a lift. Colour and opacity take
+  `curveTint` and never overshoot. Pointer follow uses `Chase`, which looks the
+  same at 60 Hz and 165 Hz (`library/qml/Lithic/Chase.qml`).
+- **Durations.** Press 80, hover 130, a wash 120, a move or an unfold 400, rows
+  24 apart rising 13 over 300, a sliding mark 570, a dialog 400 in and 160 out,
+  a placard 300 in with a 5000 life, a highlight 1600, a count-up 640.
 - **What moves on a cause:** row hover washes and a 2 px lean; plaque presses;
-  the close glyph turning 90 degrees on hover; the selection mark travelling;
-  folders unfolding with leaves 18 ms apart; a page rising with a 14 px slide;
-  sections revealing 40 ms apart; the folio rolling; a plate developing; the
+  the close glyph turning 90 degrees on hover; the selection mark sliding front first;
+  folders unfolding with leaves 24 ms apart; a page rising with a 14 px slide;
+  sections revealing 24 ms apart; a tile lifting 4 px while its picture zooms;
+  the page's outline lighting near the pointer; the folio rolling; a plate developing; the
   Updates dot pulsing three times and resting.
 - **Reduced motion** (`shell.json theme.motion.reduce`) makes every duration
   0; Reveal, the folio roll, the plate develop and the Activity print are
@@ -641,7 +640,8 @@ Do:
 - Number what you list, in mono and zero-padded, and rule section heads.
 - Gate every kanji gloss on `UiPreferences.showJapaneseGloss`, and use the
   real word.
-- Use the accent only to mark where the reader is.
+- Give what is chosen `container`, and use the accent only for marks, for a
+  control that is on and for the one main action.
 - Explain on rest with a peek or on demand with an info button.
 - Gate life at rest on focus and motion allowed, and stop between beats.
 - Present an overview's live data with engraved charts (Home's readings, the
@@ -654,8 +654,9 @@ Don't:
 - Light the top edge of a plaque or a plane, or mark a selected option with a
   vertical bar on its left: the Hub marks it with the selection mark's wash
   and the accent numeral and gloss.
-- Paint a whole view in one tone, or stack more than the ladder's steps: a
-  sidebar, a page, a card and what is cut into it are enough to show a layout.
+- Paint a whole view in one tone, or the side and the page in the same one.
+- Stack more than the ladder's steps: a side, a page, a card and the control on
+  it are enough to show a layout.
 - Reach for a neutral grey. Every plane carries the paper's hue.
 - Add a shadow to a plane, plaque, slab or dialog. The Hub's only shadows are
   the peek's hard offset and the card seal's.
