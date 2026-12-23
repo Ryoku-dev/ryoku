@@ -1,6 +1,10 @@
 # Changelog: ryoku/shell/
 
 ## Unreleased
+- **The Orpheus active workspace mark keeps the same width as the other marks.**
+  After a switch the orange mark could stay wider on the right, because the blob
+  shader skipped the last size steps of the stretch. Those steps now add up
+  until the painted mark matches the slot again.
 - **The welcome tour shows both desktops moving.** Orpheus and Kairos each play a
   short silent recording, side by side, and a click puts that one on, its app
   launcher included; the tour used to leave the other one's launcher behind. A
