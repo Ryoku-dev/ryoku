@@ -205,3 +205,19 @@ test("the waiting seal loops without a seam and its lobe stays inside it", () =>
     }
     assert.equal(S.stillSeal(40).turn, 0);
 });
+
+test("the web draws the same outlines", async () => {
+    const W = await import(new URL("../../web/spatial.js", import.meta.url));
+    const box = { left: 3, top: 5, right: 203, bottom: 53 };
+    const cases = [["outline", box, 5, 0, 0], ["outline", box, { tl: 5, tr: 2, br: 0, bl: 8 }, { top: 4, left: -3 }, 0.4],
+        ["outline", box, 24, 6, 1], ["outline", box, 12, 3, 0.5, true]];
+    for (const r of [0, 0.3, 0.8, 1])
+        for (const b of [-1, 0, 1])
+            cases.push(["drawer", 360, 600, r, b, 14, 26, "right"], ["drawer", 360, 600, r, b, 14, 26, "left"],
+                ["dropdown", 240, 180, r, b, 8, 12, "top"], ["dropdown", 240, 180, r, b, 8, 12, "bottom"]);
+    for (const hidden of [0, 0.4, 0.9])
+        for (const bow of [-0.4, 0, 0.6])
+            cases.push(["swell", 360, 48, 6, hidden, bow]);
+    for (const [name, ...args] of cases)
+        assert.equal(W[name](...args), S[name](...args), `${name}(${JSON.stringify(args)})`);
+});

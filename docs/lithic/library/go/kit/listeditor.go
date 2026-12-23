@@ -546,10 +546,8 @@ func (l *ListEditor) layoutHandle(gtx layout.Context, th *theme.Theme, row *list
 		return layout.Dimensions{Size: size}
 	})
 	focus := previewTransition(gtx, th, &row.focus, preview, StateFocus, gtx.Focused(&row.handle.Clickable), th.Motion.FocusIn, th.Motion.FocusOut)
-	ring, corner := image.Rectangle{Max: dims.Size}, float32(gtx.Dp(th.Cut.Token))
-	if th.Spec().Round {
-		corner = partCorner(gtx, th, th.Spec().Corner.RowHover, ring)
-	}
+	ring := image.Rectangle{Max: dims.Size}
+	corner := partCorner(gtx, th, th.Spec().Corner.RowHover, ring)
 	focusRing(gtx, th, ring, even(corner), focus)
 	return dims
 }
@@ -617,10 +615,7 @@ func (l *ListEditor) layoutEditor(gtx layout.Context, th *theme.Theme, top int, 
 	call := record.Stop()
 	height := content.Size.Y + 2*pad
 	plane := image.Rect(-bleed, top, width+bleed, top+height)
-	corner := float32(gtx.Dp(th.Cut.Small))
-	if th.Spec().Round {
-		corner = partCorner(gtx, th, th.Spec().Corner.Card, plane)
-	}
+	corner := partCorner(gtx, th, th.Spec().Corner.Card, plane)
 	fillPart(gtx, th, plane, even(corner), disabledInk(gtx, th, th.R.Field))
 	area := clip.Rect(plane).Push(gtx.Ops)
 	semantic.LabelOp(name).Add(gtx.Ops)

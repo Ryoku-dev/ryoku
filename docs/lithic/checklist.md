@@ -67,9 +67,11 @@ The rule is [styles.md](styles.md).
 - [ ] Every plane and control is drawn with the library's cut (`CutRect`,
       `Plaque`, `Slab`, ...); no `radius` is set by hand. In Lithic there is
       no rounded corner and no pill.
-- [ ] Standard surfaces use an 8 px resting chamfer. Small nested controls
-      and specialty art use their own tokens from the cut scale.
-- [ ] A press deepens a plaque's cut by 4 and sinks its content 1 px.
+- [ ] A part takes its corner from `style.json` by name. A shape with no part
+      names a cut from the scale, and `CutRect` or `kit.Fill` fits it.
+- [ ] No corner shows a kink: one 45 degree face with its two shoulders, from
+      the library's outline. A corner that slants already is not cut again.
+- [ ] A press deepens a plaque's cut from 5 to 8 and sinks its content 1 px.
 - [ ] Inset cuts follow the outer contour rather than competing with it.
 - [ ] Hairlines are 1 px, inside the outline: pane, slab, between setting
       rows, section rules.
@@ -150,7 +152,7 @@ For a surface with pages of settings or facts:
       order works with short, long and empty content. A one-pane list and
       detail layout keeps its selection and has a labeled way back.
       See [Compact desktop layouts](layout.md#compact-desktop-layouts).
-- [ ] Dialogs are `stone4`, cut 8, on the scrim. The standard dialog starts
+- [ ] Dialogs are `stone4`, cut 14, on the scrim. The standard dialog starts
       at 520 wide with 34 padding. Escape or a press outside dismisses it.
       Any open overlay closes when the surface navigates away.
 - [ ] A short dialog fits its contents. The actions stay together and in

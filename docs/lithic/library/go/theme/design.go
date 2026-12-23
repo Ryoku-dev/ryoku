@@ -42,10 +42,10 @@ func (t *Theme) Paint(paint string, under color.NRGBA) color.NRGBA {
 }
 
 // Corner returns the corner a shape with this cut wears in the theme's style, in pixels: the
-// cut itself in Lithic (and for cut <= 0), a radius from the style's steps in the others, held
-// to half the shorter side.
+// cut fitted to the shape in Lithic, a radius from the style's steps in the others, held to
+// half the shorter side. A cut <= 0 stays as it is.
 func (t *Theme) Corner(gtx layout.Context, cut int, b image.Rectangle) int {
-	if cut <= 0 || !t.Spec().Round {
+	if cut <= 0 {
 		return cut
 	}
 	scale := gtx.Metric.PxPerDp

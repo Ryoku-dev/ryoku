@@ -41,14 +41,14 @@ func TestCornerReadsTheSteps(t *testing.T) {
 		lithic, material, adw, flnt float32
 	}{
 		{"badge", 3, 40, 22, 3, 4, 6, 4},
-		{"segment", 5, 80, 28, 5, 8, 9, 4},
-		{"plaque", 8, 120, 40, 8, 12, 12, 8},
-		{"pressed plaque", 12, 120, 40, 12, 16, 18, 8},
+		{"segment", 5, 80, 28, 4, 8, 9, 4},
+		{"plaque", 8, 120, 40, 5, 12, 12, 8},
+		{"pressed plaque", 12, 120, 40, 7.5, 16, 18, 8},
 		{"sheet", 16, 400, 300, 16, 28, 18, 8},
-		{"held to half the shorter side", 8, 80, 10, 8, 5, 5, 5},
+		{"held to half the shorter side", 8, 80, 10, 4, 5, 5, 5},
 		{"square", 0, 100, 100, 0, 0, 0, 0},
 		{"negative cut", -2, 100, 100, -2, -2, -2, -2},
-		{"zero size", 8, 0, 0, 8, 0, 0, 0},
+		{"zero size", 8, 0, 0, 0, 0, 0, 0},
 	} {
 		for _, want := range []struct {
 			style  Style
@@ -57,6 +57,20 @@ func TestCornerReadsTheSteps(t *testing.T) {
 			got := want.style.Corner(test.cut, test.width, test.height)
 			if math.Abs(float64(got-want.radius)) > 1e-4 {
 				t.Errorf("%s in %s: corner = %v, want %v", test.shape, want.style, got, want.radius)
+			}
+		}
+	}
+}
+
+// TestCutSizeFitsTheShape pins the rule every stack shares (Lithic.cutSize, --l-cut in the web).
+func TestCutSizeFitsTheShape(t *testing.T) {
+	for _, test := range []struct{ cut, side, want float32 }{
+		{8, 32, 4}, {8, 48, 6}, {8, 64, 8}, {8, 320, 12}, {8, 2000, 12}, {16, 320, 16},
+		{3, 20, 3}, {5, 28, 4}, {12, 10, 5}, {0, 100, 0}, {-2, 100, 0},
+	} {
+		for _, got := range []float32{CutSize(test.cut, test.side, 4000), CutSize(test.cut, 4000, test.side)} {
+			if math.Abs(float64(got-test.want)) > 1e-4 {
+				t.Errorf("CutSize(%v) on a shape %v deep = %v, want %v", test.cut, test.side, got, test.want)
 			}
 		}
 	}

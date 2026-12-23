@@ -24,7 +24,7 @@ CutRect {
         : Lithic.mix(_base, Lithic.fg, Lithic.style.alpha.hoverPlane)
     strokeColor: invalid ? Lithic.jasper
         : focused ? _focusInk
-        : hovered && _base.a === 0 && _edge.a > 0 ? Lithic.fg : _edge
+        : hovered && _base.a === 0 && _edge.a > 0 ? (_s.look.layer ? Lithic.fg : Lithic.fg3) : _edge
     strokeWidth: focused || (invalid && _edge.a === 0) ? _s.size.textFieldStrokeFocus : LithicTokens.size.textFieldStroke
 
     ChiselColorBehavior on fill {

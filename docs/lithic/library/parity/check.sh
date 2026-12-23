@@ -111,4 +111,7 @@ for design in lithic material fluent; do run material-partial follow "$here/test
 # the web styles the generator does not write
 "$js" "$library/web/check.mjs" || failed=1
 
+# the outlines QML and the web draw in flight are the same paths
+"$js" --test --test-reporter=dot "$library/qml/tests/spatial.test.mjs" >/dev/null || { echo "FAIL outlines"; failed=1; }
+
 exit "$failed"

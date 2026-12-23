@@ -8,6 +8,10 @@ import (
 
 // numbers from examples/sheets/overlay-motion and control-motion, so every stack draws one outline
 const (
+	// a cut's shoulders, as shares of the cut along the edge and into the face at rest; in
+	// flight they soften to shoulderShare
+	restEdge      = 0.27
+	restFace      = 0.19
 	shoulderShare = 0.32
 	tangentShare  = 0.54
 	roundHandle   = 0.5523
@@ -223,8 +227,14 @@ func Outline(box Box, cuts Corners, bows Edges, soften float64, round bool) Path
 			cubic(left, yl0-c.TL*k, x0-c.TL*k, top, x0, top).
 			close()
 	}
-	share := shoulderShare * clamp(soften, 0, 1)
-	s := Corners{c.TL * share, c.TR * share, c.BR * share, c.BL * share}
+	flight := clamp(soften, 0, 1)
+	// e runs along the edges, f into the face; two shoulders share a short edge
+	face := mix(restFace, shoulderShare, flight)
+	edge := func(cut, across, down float64) float64 {
+		return math.Max(0, math.Min(cut*mix(restEdge, shoulderShare, flight), math.Min(across, down)/2))
+	}
+	e := Corners{edge(c.TL, x1-x0, yl1-yl0), edge(c.TR, x1-x0, y1-y0), edge(c.BR, xb1-xb0, y1-y0), edge(c.BL, xb1-xb0, yl1-yl0)}
+	f := Corners{c.TL * face, c.TR * face, c.BR * face, c.BL * face}
 	// a shoulder's handle never reaches past the middle of its edge
 	along := func(from, step, toward float64) float64 {
 		if step >= 0 {
@@ -232,28 +242,61 @@ func Outline(box Box, cuts Corners, bows Edges, soften float64, round bool) Path
 		}
 		return math.Max(from+step, toward)
 	}
-	return p.move(x0+s.TL, top).
-		cubic(along(x0, 3*s.TL, mx), top, mx-(mx-x0)*tangentShare, top-b.Top, mx, top-b.Top).
-		cubic(mx+(x1-mx)*tangentShare, top-b.Top, along(x1, -3*s.TR, mx), top, x1-s.TR, top).
-		quad(x1, top, x1+s.TR, top+s.TR).
-		line(right-s.TR, y0-s.TR).
-		quad(right, y0, right, y0+s.TR).
-		cubic(right, along(y0, 3*s.TR, my), right+b.Right, my-(my-y0)*tangentShare, right+b.Right, my).
-		cubic(right+b.Right, my+(y1-my)*tangentShare, right, along(y1, -3*s.BR, my), right, y1-s.BR).
-		quad(right, y1, right-s.BR, y1+s.BR).
-		line(xb1+s.BR, bottom-s.BR).
-		quad(xb1, bottom, xb1-s.BR, bottom).
-		cubic(along(xb1, -3*s.BR, mx), bottom, mx+(xb1-mx)*tangentShare, bottom+b.Bottom, mx, bottom+b.Bottom).
-		cubic(mx-(mx-xb0)*tangentShare, bottom+b.Bottom, along(xb0, 3*s.BL, mx), bottom, xb0+s.BL, bottom).
-		quad(xb0, bottom, xb0-s.BL, bottom-s.BL).
-		line(left+s.BL, yl1+s.BL).
-		quad(left, yl1, left, yl1-s.BL).
-		cubic(left, along(yl1, -3*s.BL, my), left-b.Left, my+(yl1-my)*tangentShare, left-b.Left, my).
-		cubic(left-b.Left, my-(my-yl0)*tangentShare, left, along(yl0, 3*s.TL, my), left, yl0+s.TL).
-		quad(left, yl0, left+s.TL, yl0-s.TL).
-		line(x0-s.TL, top+s.TL).
-		quad(x0, top, x0+s.TL, top).
+	return p.move(x0+e.TL, top).
+		cubic(along(x0, 3*e.TL, mx), top, mx-(mx-x0)*tangentShare, top-b.Top, mx, top-b.Top).
+		cubic(mx+(x1-mx)*tangentShare, top-b.Top, along(x1, -3*e.TR, mx), top, x1-e.TR, top).
+		quad(x1, top, x1+f.TR, top+f.TR).
+		line(right-f.TR, y0-f.TR).
+		quad(right, y0, right, y0+e.TR).
+		cubic(right, along(y0, 3*e.TR, my), right+b.Right, my-(my-y0)*tangentShare, right+b.Right, my).
+		cubic(right+b.Right, my+(y1-my)*tangentShare, right, along(y1, -3*e.BR, my), right, y1-e.BR).
+		quad(right, y1, right-f.BR, y1+f.BR).
+		line(xb1+f.BR, bottom-f.BR).
+		quad(xb1, bottom, xb1-e.BR, bottom).
+		cubic(along(xb1, -3*e.BR, mx), bottom, mx+(xb1-mx)*tangentShare, bottom+b.Bottom, mx, bottom+b.Bottom).
+		cubic(mx-(mx-xb0)*tangentShare, bottom+b.Bottom, along(xb0, 3*e.BL, mx), bottom, xb0+e.BL, bottom).
+		quad(xb0, bottom, xb0-f.BL, bottom-f.BL).
+		line(left+f.BL, yl1+f.BL).
+		quad(left, yl1, left, yl1-e.BL).
+		cubic(left, along(yl1, -3*e.BL, my), left-b.Left, my+(yl1-my)*tangentShare, left-b.Left, my).
+		cubic(left-b.Left, my-(my-yl0)*tangentShare, left, along(yl0, 3*e.TL, my), left, yl0+e.TL).
+		quad(left, yl0, left+f.TL, yl0-f.TL).
+		line(x0-f.TL, top+f.TL).
+		quad(x0, top, x0+e.TL, top).
 		close()
+}
+
+// Cut is the cut box at rest: Outline with nothing bowed, in lines and one curve a turn. A cut
+// may be as long as the shorter side, for a shape cut on some of its corners only.
+func Cut(box Box, cuts Corners) Path {
+	limit := math.Max(0, math.Min(box.Width(), box.Height()))
+	p := &builder{}
+	// the corners clockwise from the north west: where each stands, and the way in and out
+	type corner struct{ x, y, inX, inY, outX, outY, cut, before, after float64 }
+	tl, tr, br, bl := clamp(cuts.TL, 0, limit), clamp(cuts.TR, 0, limit), clamp(cuts.BR, 0, limit), clamp(cuts.BL, 0, limit)
+	top, right, bottom, left := box.Width()-tl-tr, box.Height()-tr-br, box.Width()-br-bl, box.Height()-bl-tl
+	for index, c := range [4]corner{
+		{box.Left, box.Top, 0, -1, 1, 0, tl, left, top},
+		{box.Right, box.Top, 1, 0, 0, 1, tr, top, right},
+		{box.Right, box.Bottom, 0, 1, -1, 0, br, right, bottom},
+		{box.Left, box.Bottom, -1, 0, 0, -1, bl, bottom, left},
+	} {
+		// a and b are the cut's two ends, e and f the shoulders along the edge and into the face
+		ax, ay, bx, by := c.x-c.inX*c.cut, c.y-c.inY*c.cut, c.x+c.outX*c.cut, c.y+c.outY*c.cut
+		e := math.Max(0, math.Min(c.cut*restEdge, math.Min(c.before, c.after)/2))
+		f := c.cut * restFace
+		start := p.line
+		if index == 0 {
+			start = p.move
+		}
+		start(ax-c.inX*e, ay-c.inY*e)
+		if c.cut <= 0 {
+			continue
+		}
+		dx, dy := c.inX+c.outX, c.inY+c.outY
+		p.quad(ax, ay, ax+dx*f, ay+dy*f).line(bx-dx*f, by-dy*f).quad(bx, by, bx+c.outX*e, by+c.outY*e)
+	}
+	return p.close()
 }
 
 // Inset shrinks box by width and shortens each cut so a stroke's band stays even around the
@@ -328,21 +371,27 @@ func Drawer(w, h, r, b, cut, crest float64, side Side) Path {
 	c := math.Min(cut, 0.5*math.Min(w, h)*r)
 	lip := w * (1 - r)
 	run := lip + c
-	shoulder := c * 0.72 * math.Max(0, -bow)
+	// the closing arc runs into the cut; at rest these are the outline's own shoulders
+	curl := math.Max(0, -bow)
+	e, f := c*mix(restEdge, 0.72, curl), c*mix(restFace, 0.72, curl)
+	turn, face := c*restEdge, c*restFace
 	crestX := clamp(lip-crest*bow, 0, w-0.24*w*r)
-	near := c + shoulder
+	near := c + e
 	far := h - near
 	tangent := h/2 - 0.52*(h/2-near)
 	p := &builder{}
 	if side == SideLeft {
 		p.mapping = func(x, y float64) (float64, float64) { return w - x, y }
 	}
-	return p.move(run, 0).line(w, 0).line(w, h).line(run, h).
-		line(lip+shoulder, far+2*shoulder).
+	return p.move(run+turn, 0).line(w, 0).line(w, h).line(run+turn, h).
+		quad(run, h, run-face, h-face).
+		line(lip+f, h-c+f).
 		quad(lip, h-c, lip, far).
 		cubic(lip, h-tangent, crestX, h-tangent, crestX, h/2).
 		cubic(crestX, tangent, lip, tangent, lip, near).
-		quad(lip, c, lip+shoulder, near-2*shoulder).
+		quad(lip, c, lip+f, c-f).
+		line(run-face, face).
+		quad(run, 0, run+turn, 0).
 		close()
 }
 
@@ -378,8 +427,10 @@ func Dropdown(w, h, r, b, cut, crest float64, edge Edge) Path {
 	across := span - side
 	reach := length * r
 	crestAt := clamp(reach+crest*bow, reach*0.24, length)
-	shoulder := c * 0.72 * math.Max(0, -bow)
-	near := side + c + shoulder
+	curl := math.Max(0, -bow)
+	e, f := c*mix(restEdge, 0.72, curl), c*mix(restFace, 0.72, curl)
+	turn, face := c*restEdge, c*restFace
+	near := side + c + e
 	far := span - near
 	tangent := span/2 - 0.52*(span/2-near)
 	p := &builder{}
@@ -391,14 +442,17 @@ func Dropdown(w, h, r, b, cut, crest float64, edge Edge) Path {
 	case EdgeLeft:
 		p.mapping = func(x, y float64) (float64, float64) { return w - y, x }
 	}
-	return p.move(side+c, 0).line(across-c, 0).line(across, c).
-		line(across, reach-c).
-		line(far+2*shoulder, reach-shoulder).
+	return p.move(side+c+turn, 0).line(across-c-turn, 0).quad(across-c, 0, across-c+face, face).
+		line(across-face, c-face).quad(across, c, across, c+turn).
+		line(across, math.Max(c+turn, reach-c-turn)).quad(across, reach-c, across-face, reach-c+face).
+		line(across-c+f, reach-f).
 		quad(across-c, reach, far, reach).
 		cubic(span-tangent, reach, span-tangent, crestAt, span/2, crestAt).
 		cubic(tangent, crestAt, tangent, reach, near, reach).
-		quad(side+c, reach, near-2*shoulder, reach-shoulder).
-		line(side, reach-c).line(side, c).
+		quad(side+c, reach, side+c-f, reach-f).
+		line(side+face, reach-c+face).quad(side, reach-c, side, math.Max(c+turn, reach-c-turn)).
+		line(side, c+turn).quad(side, c, side+face, c-face).
+		line(side+c-face, face).quad(side+c, 0, side+c+turn, 0).
 		close()
 }
 
@@ -414,14 +468,20 @@ func Swell(w, h, cut, hidden, bow float64) Path {
 	c := clamp(cut, 0, math.Min(w, h)/2)
 	y := clamp(hidden, 0, 1) * h
 	p := &builder{}
+	e, f := c*restEdge, c*restFace
+	// the top turns come in with the last of the rise
+	k := 1 - y/math.Max(c, 0.001)
+	te, tf := e*k, f*k
 	if y >= c {
 		p.move(0, y).quad(w/2, y-bow*h, w, y)
 	} else {
-		p.move(c-y, y).quad(w/2, y-bow*h, w-(c-y), y).line(w, c)
+		p.move(c-y+te, y).quad(w/2, y-bow*h, w-(c-y)-te, y).
+			quad(w-(c-y), y, w-(c-y)+tf, y+tf).line(w-tf, c-tf).quad(w, c, w, c+te)
 	}
-	p.line(w, h-c).line(w-c, h).line(c, h).line(0, h-c)
+	p.line(w, h-c-e).quad(w, h-c, w-f, h-c+f).line(w-c+f, h-f).quad(w-c, h, w-c-e, h).
+		line(c+e, h).quad(c, h, c-f, h-f).line(f, h-c+f).quad(0, h-c, 0, h-c-e)
 	if y < c {
-		p.line(0, c)
+		p.line(0, c+te).quad(0, c, tf, c-tf).line(c-y-tf, y+tf).quad(c-y, y, c-y+te, y)
 	}
 	return p.close()
 }

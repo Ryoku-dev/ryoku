@@ -40,9 +40,10 @@ func TestCornerConvertsThroughTheMetric(t *testing.T) {
 		bounds image.Rectangle
 		want   int
 	}{
-		// Lithic returns the cut at any scale
-		{design.Lithic, 1, 7, image.Rect(0, 0, 120, 40), 7},
-		{design.Lithic, 1.75, 12, image.Rect(0, 0, 210, 70), 12},
+		// Lithic fits the cut to the shape: 8 dp is 5 on a control of 40 and 11 on a panel, at any scale
+		{design.Lithic, 1, 8, image.Rect(0, 0, 120, 40), 5},
+		{design.Lithic, 2, 16, image.Rect(0, 0, 240, 80), 10},
+		{design.Lithic, 1, 8, image.Rect(0, 0, 400, 300), 12},
 		{design.Material, 1, 0, image.Rect(0, 0, 120, 40), 0},
 		// plaque, 40 dp tall, cut 8 dp: 12 / 12 / 8 dp by the styles' steps
 		{design.Material, 1, 8, image.Rect(0, 0, 120, 40), 12},

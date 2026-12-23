@@ -121,7 +121,7 @@ T.Popup {
             visible: root._moving
             fill: Lithic.paint("snackbar")
             path: root._moving
-                  ? Spatial.swell(width, height, LithicTokens.cut.placard * plane._scale, root._swell.hidden,
+                  ? Spatial.swell(width, height, Lithic.style.corner.snackbar * plane._scale, root._swell.hidden,
                                   root._swell.bow * Lithic.style.size.placardSwellRatio)
                   : ""
         }

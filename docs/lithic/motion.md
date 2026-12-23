@@ -79,10 +79,11 @@ reads softly without becoming a radius. At rest use the component's normal
 cut token. For a dialog that means the opener's cut at the start and the
 card's cut at the end. A drawer or picker may use a different closing arc,
 but an anchored dialog uses the same silhouette in both directions.
-Both sides of the motion study use the same 8 px resting chamfer on the
-outer frames, drawers, dropdowns, option highlights, dialogs, inset boxes
-and list highlights, so the comparison isolates the motion. This matches
-the default cut for standard Lithic surfaces.
+Both sides of the motion study use one 8 px resting cut everywhere, so the
+comparison isolates the motion. The parts themselves rest on their own
+corners ([design.md](design.md#5-shape-the-cut-scale)). At rest the shoulders
+take 0.27 of the cut along the edge and 0.19 into the face; in flight both
+open to 0.32 and close again as the plane lands.
 
 ## Slider and loading feedback
 
@@ -228,7 +229,7 @@ The Lithic tokens the Hub uses (`tokens.json` `motion`; `LithicTokens.qml:37-78`
 |---|---|---|
 | tree row | the hover wash fades in over 120 and out over 240, OutCubic; the row leans 2 px inward over 240; the press wash is `Tone.press`; ink changes take 120 | `components/nav/NavRow.qml:62-131` |
 | folder chevron | rotates 90 degrees over 240, OutBack 1.6 | `NavRow.qml:104-117` |
-| plaque | hover fill 160 in, 100 out; press deepens the cut by 4 and sinks the content 1 px over 90 | `Plaque.qml:63-93` |
+| plaque | hover fill 160 in, 100 out; press deepens the cut from 5 to 8 and sinks the content 1 px over 90 | `Plaque.qml:63-93` |
 | icon button | wash over 120; the glyph scales to 0.85 on press; the close glyph turns 90 degrees on hover over 240 | `components/IconButton.qml:22-39` |
 | setting row, search hit, page row | hover plane 160 in, 100 out | `SettingRow.qml:143-146`; `components/SearchResults.qml:153-160`; `components/PageRow.qml:27-34` |
 | Home figure, studio card, binder and viewer cards | tilt toward the pointer through `Chase`: up to 9 / 5, 8 / 6 and 7 / 5 degrees | `components/Home.qml`, `components/about/` |

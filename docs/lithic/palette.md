@@ -210,9 +210,10 @@ everything else with a line:
   lights its cut plane with `fg` at `alpha.hoverPlane`
   (`SettingRow.qml:46, 132-146`), and a tree row with the `Tone.hover` wash
   (§4). Neither adds a line.
-- **A field** is filled with `field` and carries an `edge` hairline at rest,
-  `fg2` with keyboard focus and `jasper` when invalid
-  (`FieldSurface.qml:12-13`), because the hairline marks where to type.
+- **A field** is an `edge` hairline at rest, `fg3` under the pointer, `fg2`
+  with keyboard focus and `jasper` when invalid (`FieldSurface.qml`), because
+  the hairline marks where to type. In light mode the `field` fill lies under
+  it; in dark mode nothing does, so no grey box sits on the paper.
 - **What floats** (a dialog, a popover, a menu) is `stone4` with a `vein`
   hairline over its scrim.
 

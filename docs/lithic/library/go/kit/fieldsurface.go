@@ -11,28 +11,16 @@ import (
 	"github.com/ryoku-dev/ryoku/docs/lithic/library/go/theme"
 )
 
-// FieldSurface paints the surface every kit field shares, for a host's own
-// field (a multi-line editor, a composer, a select): fill, the field role or
-// that role under a hover wash, with an edge hairline at rest that turns fg2
-// as focus goes from 0 to 1 and jasper while invalid. A disabled context fades
-// both. A layer style draws its own field, and reads a fill that is not the
-// field role as a hover. Draw it behind the field's content; the field keeps
-// its own focus ring.
-func FieldSurface(gtx layout.Context, th *theme.Theme, bounds image.Rectangle, cut int, fill color.NRGBA, focus float32, invalid bool) {
-	if th.Spec().Look.Layer {
-		hover := float32(0)
-		if fill != th.R.Field {
-			hover = 1
-		}
-		fieldBox(gtx, th, bounds, fieldState{hover: hover, focus: focus, invalid: invalid})
-		return
+// FieldSurface paints the surface every kit field shares, for a host's own field (a multi-line
+// editor, a composer, a select). The style says its fill, its edge and its corner; a fill that
+// is not the field role reads as a hover. Focus goes from 0 to 1, invalid turns the edge jasper
+// and a disabled context fades it. Draw it behind the field's content, which keeps its own ring.
+func FieldSurface(gtx layout.Context, th *theme.Theme, bounds image.Rectangle, _ int, fill color.NRGBA, focus float32, invalid bool) {
+	hover := float32(0)
+	if fill != th.R.Field {
+		hover = 1
 	}
-	Fill(gtx, th, bounds, cut, disabledInk(gtx, th, fill))
-	line := palette.Mix(th.R.Edge, th.R.Fg2, min(max(focus, 0), 1))
-	if invalid {
-		line = th.R.Jasper
-	}
-	Stroke(gtx, th, bounds, cut, hairline(gtx, th), disabledInk(gtx, th, line))
+	fieldBox(gtx, th, bounds, fieldState{hover: hover, focus: focus, invalid: invalid})
 }
 
 // fieldState is what a field's box shows, hover and focus from 0 to 1. A search may have a
@@ -49,16 +37,16 @@ func fieldBox(gtx layout.Context, th *theme.Theme, bounds image.Rectangle, state
 	if state.search {
 		corner, base, edge = spec.Corner.Search, ink(spec.Paint.Search), ink(spec.Paint.SearchStroke)
 	}
-	if !spec.Look.Layer {
-		FieldSurface(gtx, th, bounds, dp(gtx, corner), palette.Mix(base, th.R.Fg, spec.Alpha.HoverPlane*state.hover), state.focus, state.invalid)
-		return
-	}
 	c, focus := even(partCorner(gtx, th, corner, bounds)), min(max(state.focus, 0), 1)
 	switch {
 	case base.A > 0:
 		base = palette.Mix(base, th.R.Fg, spec.Alpha.HoverPlane*state.hover)
 	case edge.A > 0:
-		edge = palette.Mix(edge, th.R.Fg, state.hover)
+		lit := th.R.Fg3
+		if spec.Look.Layer {
+			lit = th.R.Fg
+		}
+		edge = palette.Mix(edge, lit, state.hover)
 	}
 	fillPart(gtx, th, bounds, c, shown(gtx, th, base))
 

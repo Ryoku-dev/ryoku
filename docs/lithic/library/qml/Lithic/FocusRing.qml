@@ -1,5 +1,4 @@
 import QtQuick
-import QtQuick.Shapes
 
 Item {
     id: root
@@ -16,7 +15,8 @@ Item {
     readonly property real outset: gap + ringWidth
     readonly property real _partCut: root.part !== ""
         ? Lithic.partCorner(root.part, (root.width - outset * 2) / _scale, (root.height - outset * 2) / _scale, root._style) : root.cut
-    readonly property real _grownCut: (root._partCut + LithicTokens.size.focusCutGrow) * root._scale
+    readonly property real _grownCut: ((root.part !== "" || root._round ? root._partCut
+        : Lithic.cutSize(root._partCut, (root.width - outset * 2) / _scale, (root.height - outset * 2) / _scale)) + LithicTokens.size.focusCutGrow) * root._scale
     visible: keyboardFocusVisible
     readonly property bool _round: root._style.shape === "round"
 
@@ -48,25 +48,11 @@ Item {
         anchors.fill: parent
         active: root.visible && !root._round
         sourceComponent: Component {
-            Shape {
+            CutPlane {
                 anchors.fill: parent
-                antialiasing: true
-                ShapePath {
-                    fillColor: "transparent"
-                    strokeColor: root.color
-                    strokeWidth: root.ringWidth
-                    joinStyle: ShapePath.MiterJoin
-                    startX: root._grownCut
-                    startY: root.ringWidth / 2
-                    PathLine { x: root.width - root._grownCut; y: root.ringWidth / 2 }
-                    PathLine { x: root.width - root.ringWidth / 2; y: root._grownCut }
-                    PathLine { x: root.width - root.ringWidth / 2; y: root.height - root._grownCut }
-                    PathLine { x: root.width - root._grownCut; y: root.height - root.ringWidth / 2 }
-                    PathLine { x: root._grownCut; y: root.height - root.ringWidth / 2 }
-                    PathLine { x: root.ringWidth / 2; y: root.height - root._grownCut }
-                    PathLine { x: root.ringWidth / 2; y: root._grownCut }
-                    PathLine { x: root._grownCut; y: root.ringWidth / 2 }
-                }
+                ink: root.color
+                line: root.ringWidth
+                cuts: Qt.vector4d(root._grownCut, root._grownCut, root._grownCut, root._grownCut)
             }
         }
     }

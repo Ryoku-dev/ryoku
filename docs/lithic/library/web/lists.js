@@ -207,7 +207,7 @@ function setupRowList(list) {
   list.setAttribute('role', 'listbox');
   if (!list.hasAttribute('tabindex')) list.tabIndex = 0;
 
-  const state = {list, items, slab, thumb, resizeObserver: null, mark: liquidMark(slab, {cut: tokens.cut.small})};
+  const state = {list, items, slab, thumb, resizeObserver: null, mark: liquidMark(slab, {part: 'row'})};
   const Resize = documentRoot.defaultView?.ResizeObserver;
   if (Resize) {
     state.resizeObserver = new Resize(() => updateSelection(state));

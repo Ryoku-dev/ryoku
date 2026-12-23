@@ -16,7 +16,9 @@ Item {
     readonly property bool _round: root._s.shape === "round"
 
     readonly property real _clipHeight: squareBottom ? height + width : height
-    readonly property real _side: Math.max(0, (width + _clipHeight - cut * 2) / Math.SQRT2)
+    // the cut a CutRect of this size and cut has
+    readonly property real _cut: Lithic.cutSize(cut, width, height)
+    readonly property real _side: Math.max(0, (width + _clipHeight - _cut * 2) / Math.SQRT2)
     // the content centre sits above the square's centre when the bottom is square
     readonly property real _shift: (height - _clipHeight) / 2 / Math.SQRT2
 

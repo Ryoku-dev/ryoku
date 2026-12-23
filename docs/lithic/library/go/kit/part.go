@@ -49,7 +49,7 @@ func halfSide(bounds image.Rectangle) float32 {
 
 func partPath(gtx layout.Context, th *theme.Theme, bounds image.Rectangle, c corners) clip.PathSpec {
 	if !th.Spec().Round {
-		return CutPath(gtx.Ops, bounds, int(c[0]), int(c[1]), int(c[2]), int(c[3]))
+		return CutPath(gtx.Ops, bounds, int(c[0]+.5), int(c[1]+.5), int(c[2]+.5), int(c[3]+.5))
 	}
 	return roundPath(gtx.Ops, bounds, c)
 }
@@ -68,7 +68,7 @@ func strokePart(gtx layout.Context, th *theme.Theme, bounds image.Rectangle, c c
 		return
 	}
 	if !th.Spec().Round {
-		StrokeCutCorners(gtx.Ops, bounds, int(c[0]), int(c[1]), int(c[2]), int(c[3]), width, ink)
+		StrokeCutCorners(gtx.Ops, bounds, int(c[0]+.5), int(c[1]+.5), int(c[2]+.5), int(c[3]+.5), width, ink)
 		return
 	}
 	var path clip.Path

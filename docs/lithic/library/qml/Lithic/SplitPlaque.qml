@@ -92,7 +92,8 @@ T.Control {
                 cutBottomLeft: cutTopLeft
                 cutTopRight: segment.moreSegment ? _end : _inner
                 cutBottomRight: cutTopRight
-                readonly property real _end: root._s.look.layer ? _outer : _outer + Lithic.pressCutGrow * segment._held
+                readonly property real _end: root._s.look.layer ? _outer
+                    : _outer + (partCut("buttonPress", "") - _outer) * segment._held
 
                 ChiselColorBehavior on fill {
                     duration: segment._hoverActive ? Lithic.style.motion.hoverIn : Lithic.style.motion.hoverOut

@@ -9,6 +9,18 @@
   --l-spring-mark: var(--lithic-motion-select) var(--lithic-motion-curve-mark);
   --l-spring-move: var(--lithic-motion-spatial) var(--lithic-motion-curve-move);
   --l-spring-switch: var(--lithic-motion-switch-move) var(--lithic-motion-curve-mark);
+  /* CSS cannot fit a cut to its shape as Lithic.cutSize does, so a cut an app names wears the corner
+     of the part it is usually on: small a control, mid a tile, large a card */
+  --l-press-grow: calc(var(--lithic-corner-button-press) - var(--lithic-corner-button));
+  --lithic-cut-large: var(--lithic-corner-card);
+  --lithic-cut-menu: var(--lithic-corner-menu);
+  --lithic-cut-mid: var(--lithic-corner-rail-item);
+  --lithic-cut-overlay: var(--lithic-corner-dialog);
+  --lithic-cut-placard: var(--lithic-corner-snackbar);
+  --lithic-cut-segment: var(--lithic-corner-segment);
+  --lithic-cut-small: var(--lithic-corner-button);
+  --lithic-cut-token: var(--lithic-corner-key);
+  --lithic-cut-tooltip: var(--lithic-corner-tooltip);
 }
 
 [data-lithic-design="material"] {
@@ -48,6 +60,7 @@
 /* An app that shapes a plane of its own with one of Lithic's cuts gets the corner that plane has here. */
 [data-lithic-design]:not([data-lithic-design="lithic"]) {
   --lithic-font-icons: "Material Symbols Rounded", sans-serif;
+  --l-press-grow: 0px;
   --lithic-cut-large: var(--lithic-corner-card);
   --lithic-cut-menu: var(--lithic-corner-menu);
   --lithic-cut-mid: var(--lithic-corner-card);

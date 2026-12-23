@@ -300,7 +300,7 @@ function turnUnfold(target, open, done = null) {
   const to = open ? 1 : 0;
   const fromReveal = state.reveal;
   const fromBend = fromReveal > 0 && fromReveal < 1 ? state.bend : (open ? 1 : -1);
-  const {look, motion} = styleOf(target);
+  const {corner, look, motion} = styleOf(target);
   const ease = !look.layer ? (open ? curves.open : curves.close) : curve(open ? motion.curveOpen : motion.curveTint);
   const finish = () => {
     state.run = null;
@@ -323,7 +323,7 @@ function turnUnfold(target, open, done = null) {
       state.reveal = fromReveal + (to - fromReveal) * eased;
       state.bend = bendAt(eased, fromBend, open ? 1 : -1);
       target.style.clipPath = look.layer ? rolled(target, state.reveal, edge) : clipPath(dropdown(target.offsetWidth, target.offsetHeight, state.reveal, state.bend,
-        tokens.cut.overlay, tokens.size.dropdownCrest, edge));
+        corner.menu, tokens.size.dropdownCrest, edge));
     },
     done: finish,
   });
@@ -488,9 +488,9 @@ function measureMorph(dialog, record) {
   const rect = record.source.getBoundingClientRect();
   record.from = {
     left: rect.left - card.left, top: rect.top - card.top, right: rect.right - card.left, bottom: rect.bottom - card.top,
-    cut: cutOf(record.source, tokens.cut.small),
+    cut: cutOf(record.source, styleOf(dialog).corner.button),
   };
-  record.to = {left: 0, top: 0, right: card.width, bottom: card.height, cut: tokens.cut.large};
+  record.to = {left: 0, top: 0, right: card.width, bottom: card.height, cut: styleOf(dialog).corner.dialog};
   record.pad = Math.ceil(Math.max(0, -record.from.left, -record.from.top, record.from.right - card.width,
     record.from.bottom - card.height) + tokens.size.morphBow + 2);
   Object.assign(record.picture.style, {
@@ -624,7 +624,7 @@ function turnDrawer(dialog, open, done = null) {
         state.reveal = Math.min(1, state.reveal);
         dialog.style.translate = `${(side === 'left' ? -100 : 100) * (1 - state.reveal)}%`;
       } else dialog.style.clipPath = clipPath(drawer(dialog.offsetWidth, dialog.offsetHeight, state.reveal, state.bend,
-        tokens.cut.large, tokens.size.drawerCrest, side));
+        styleOf(dialog).corner.drawer, tokens.size.drawerCrest, side));
       dialog.style.setProperty('--l-scrim-amount', String(state.reveal));
     },
     done: finish,
@@ -825,7 +825,7 @@ function paintSwell(placard, step) {
   const ratio = tokens.size.placardSwellRatio;
   const pad = Math.ceil(ratio * height) + 2;
   placard.style.setProperty('--l-shape-pad', `${pad}px`);
-  placard.style.setProperty('--l-shape', clipPath(swell(width, height, tokens.cut.placard, step.hidden, step.bow * ratio), pad, pad));
+  placard.style.setProperty('--l-shape', clipPath(swell(width, height, styleOf(placard).corner.snackbar, step.hidden, step.bow * ratio), pad, pad));
   placard.style.translate = `0 ${step.rise}px`;
   const from = step.hidden * height + Math.max(0, -step.bow) * ratio * height / 2;
   for (const child of placard.children) {
@@ -1011,7 +1011,7 @@ function syncRailSelection(rail) {
   }
   let held = railMarks.get(rail);
   if (held?.vertical !== !bottomBar) {
-    held = {vertical: !bottomBar, mark: liquidMark(selection, {vertical: !bottomBar, cut: bottomBar ? tokens.cut.small : tokens.cut.mid})};
+    held = {vertical: !bottomBar, mark: liquidMark(selection, {vertical: !bottomBar, part: 'railItem'})};
     railMarks.set(rail, held);
   }
   const railRect = rail.getBoundingClientRect();
@@ -1079,7 +1079,7 @@ function sectionMark(index) {
   element.className = 'l-section-index__mark l-place-row';
   element.setAttribute('aria-hidden', 'true');
   index.prepend(element);
-  mark = liquidMark(element, {cut: tokens.cut.small});
+  mark = liquidMark(element, {part: 'nav'});
   sectionMarks.set(index, mark);
   index.setAttribute('data-l-selection-ready', '');
   return mark;

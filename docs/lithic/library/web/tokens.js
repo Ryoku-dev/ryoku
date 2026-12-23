@@ -323,7 +323,7 @@ export default {
     "chartHatchLine": 1,
     "chartLine": 1.5,
     "chartTick": 4,
-    "controlPressCutGrow": 4,
+    "controlPressCutGrow": 5,
     "controlPressSink": 1,
     "designPreviewRatio": 1.6,
     "dialogActionGap": 8,

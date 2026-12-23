@@ -228,7 +228,7 @@ The foundation also themes the browser's own surfaces from the roles: text selec
 - `--l-cut-tl`, `--l-cut-tr`, `--l-cut-br`, `--l-cut-bl`: independent corners, each defaulting to `--l-cut`
 - `--l-cut-depth`: extra cut applied to all corners, normally managed by the press recipe
 
-The inner stroke cut is corrected by `cut - width * (2 - sqrt(2))`. Fill and stroke use crisp polygon layers in Firefox and Chromium.
+The inner stroke cut is corrected by `cut - width * (2 - sqrt(2))`. Fill and stroke clip to one outline, `--l-cut-path`, with a small shoulder at each turn; `foundation.css` writes it once for every plane of the library. A plane of your own is an `l-cut`. `--lithic-cut-small`, `mid` and `large` wear the corner of a button, a rail item and a card.
 
 ### State geometry
 

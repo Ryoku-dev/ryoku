@@ -25,16 +25,8 @@
   inset: 0;
   z-index: -1;
   background: var(--l-row-fill);
-  clip-path: var(--l-cut-on) polygon(
-    var(--l-tablet-cut) 0,
-    calc(100% - var(--l-tablet-cut)) 0,
-    100% var(--l-tablet-cut),
-    100% calc(100% - var(--l-tablet-cut)),
-    calc(100% - var(--l-tablet-cut)) 100%,
-    var(--l-tablet-cut) 100%,
-    0 calc(100% - var(--l-tablet-cut)),
-    0 var(--l-tablet-cut)
-  );
+  --l-path: var(--l-tablet-cut);
+  clip-path: var(--l-cut-on) polygon(var(--l-cut-path));
   pointer-events: none;
   transition: background-color var(--lithic-motion-hover-out) var(--lithic-motion-curve);
 }
@@ -205,34 +197,15 @@
 /* the focused list rings its selected row inside the row's own cut, above the row's plane */
 .l-row-list:is(:focus-visible, [data-l-state="focus"]) .l-tablet[aria-selected="true"]::before {
   --l-ring-width: var(--lithic-size-focus-ring-width);
-  --l-ring-inner: max(0px, calc(var(--l-tablet-cut) - var(--l-ring-width) * 0.585786));
   content: "";
   position: absolute;
   inset: 0;
   z-index: 0;
   pointer-events: none;
   background: var(--lithic-fg2);
-  clip-path: var(--l-cut-on) polygon(evenodd,
-    var(--l-tablet-cut) 0,
-    calc(100% - var(--l-tablet-cut)) 0,
-    100% var(--l-tablet-cut),
-    100% calc(100% - var(--l-tablet-cut)),
-    calc(100% - var(--l-tablet-cut)) 100%,
-    var(--l-tablet-cut) 100%,
-    0 calc(100% - var(--l-tablet-cut)),
-    0 var(--l-tablet-cut),
-    var(--l-tablet-cut) 0,
-    calc(var(--l-ring-width) + var(--l-ring-inner)) var(--l-ring-width),
-    var(--l-ring-width) calc(var(--l-ring-width) + var(--l-ring-inner)),
-    var(--l-ring-width) calc(100% - var(--l-ring-width) - var(--l-ring-inner)),
-    calc(var(--l-ring-width) + var(--l-ring-inner)) calc(100% - var(--l-ring-width)),
-    calc(100% - var(--l-ring-width) - var(--l-ring-inner)) calc(100% - var(--l-ring-width)),
-    calc(100% - var(--l-ring-width)) calc(100% - var(--l-ring-width) - var(--l-ring-inner)),
-    calc(100% - var(--l-ring-width)) calc(var(--l-ring-width) + var(--l-ring-inner)),
-    calc(100% - var(--l-ring-width) - var(--l-ring-inner)) var(--l-ring-width),
-    calc(var(--l-ring-width) + var(--l-ring-inner)) var(--l-ring-width),
-    var(--l-tablet-cut) 0
-  );
+  --l-path: var(--l-tablet-cut);
+  --l-path-in: var(--l-ring-width);
+  clip-path: var(--l-cut-on) polygon(evenodd, var(--l-cut-path), var(--l-cut-inside));
 }
 
 .l-row-list__items {
@@ -252,7 +225,7 @@
 
 /* lists.js glides it as a liquid mark and writes its box; at rest it is the cut plane */
 .l-row-list__slab {
-  --l-cut: var(--lithic-cut-small);
+  --l-cut: var(--lithic-corner-row);
   position: absolute;
   z-index: 0;
   inset: 0 0 auto;
@@ -934,16 +907,8 @@
   inset: calc(-1 * var(--lithic-space-s1)) calc(-1 * var(--lithic-space-s2));
   z-index: -1;
   background: var(--l-row-plane);
-  clip-path: var(--l-cut-on) polygon(
-    var(--lithic-corner-row) 0,
-    calc(100% - var(--lithic-corner-row)) 0,
-    100% var(--lithic-corner-row),
-    100% calc(100% - var(--lithic-corner-row)),
-    calc(100% - var(--lithic-corner-row)) 100%,
-    var(--lithic-corner-row) 100%,
-    0 calc(100% - var(--lithic-corner-row)),
-    0 var(--lithic-corner-row)
-  );
+  --l-path: var(--lithic-corner-row);
+  clip-path: var(--l-cut-on) polygon(var(--l-cut-path));
   pointer-events: none;
   transition: background-color var(--lithic-motion-hover-out) var(--lithic-motion-curve);
 }
@@ -1091,24 +1056,9 @@
   z-index: 1;
   opacity: 0;
   background: var(--lithic-paint-focus);
-  clip-path: var(--l-cut-on) polygon(evenodd,
-    calc(var(--l-ring-cut) + var(--l-ring-out)) 0,
-    calc(100% - var(--l-ring-cut) - var(--l-ring-out)) 0,
-    100% calc(var(--l-ring-cut) + var(--l-ring-out)),
-    100% calc(100% - var(--l-ring-cut) - var(--l-ring-out)),
-    calc(100% - var(--l-ring-cut) - var(--l-ring-out)) 100%,
-    calc(var(--l-ring-cut) + var(--l-ring-out)) 100%,
-    0 calc(100% - var(--l-ring-cut) - var(--l-ring-out)),
-    0 calc(var(--l-ring-cut) + var(--l-ring-out)),
-    calc(var(--l-ring-w) + var(--l-ring-cut) + var(--lithic-size-focus-ring-gap)) var(--l-ring-w),
-    var(--l-ring-w) calc(var(--l-ring-w) + var(--l-ring-cut) + var(--lithic-size-focus-ring-gap)),
-    var(--l-ring-w) calc(100% - var(--l-ring-w) - var(--l-ring-cut) - var(--lithic-size-focus-ring-gap)),
-    calc(var(--l-ring-w) + var(--l-ring-cut) + var(--lithic-size-focus-ring-gap)) calc(100% - var(--l-ring-w)),
-    calc(100% - var(--l-ring-w) - var(--l-ring-cut) - var(--lithic-size-focus-ring-gap)) calc(100% - var(--l-ring-w)),
-    calc(100% - var(--l-ring-w)) calc(100% - var(--l-ring-w) - var(--l-ring-cut) - var(--lithic-size-focus-ring-gap)),
-    calc(100% - var(--l-ring-w)) calc(var(--l-ring-w) + var(--l-ring-cut) + var(--lithic-size-focus-ring-gap)),
-    calc(100% - var(--l-ring-w) - var(--l-ring-cut) - var(--lithic-size-focus-ring-gap)) var(--l-ring-w)
-  );
+  --l-path: var(--l-ring-cut);
+  --l-path-in: var(--l-ring-w);
+  clip-path: var(--l-cut-on) polygon(evenodd, var(--l-cut-path), var(--l-cut-inside));
   pointer-events: none;
   transition: opacity var(--lithic-motion-focus-out) var(--lithic-motion-curve);
 }
@@ -1200,14 +1150,10 @@
   aspect-ratio: var(--lithic-size-design-preview-ratio);
   overflow: hidden;
   background-color: var(--lithic-field);
-  clip-path: var(--l-cut-on) polygon(
-    var(--l-preview-cut) 0,
-    calc(100% - var(--l-preview-cut)) 0,
-    100% var(--l-preview-cut),
-    100% 100%,
-    0 100%,
-    0 var(--l-preview-cut)
-  );
+  --l-path: var(--l-preview-cut);
+  --l-path-br: 0px;
+  --l-path-bl: 0px;
+  clip-path: var(--l-cut-on) polygon(var(--l-cut-path));
 }
 
 .l-design-tile__preview:not(:has(img)) {
@@ -1243,14 +1189,10 @@
 .l-design-tile[aria-current="true"] .l-design-tile__text {
   background: var(--lithic-sel);
   color: var(--lithic-on-sel);
-  clip-path: var(--l-cut-on) polygon(
-    0 0,
-    100% 0,
-    100% calc(100% - var(--lithic-corner-tile)),
-    calc(100% - var(--lithic-corner-tile)) 100%,
-    var(--lithic-corner-tile) 100%,
-    0 calc(100% - var(--lithic-corner-tile))
-  );
+  --l-path: var(--lithic-corner-tile);
+  --l-path-tl: 0px;
+  --l-path-tr: 0px;
+  clip-path: var(--l-cut-on) polygon(var(--l-cut-path));
 }
 
 .l-design-tile__title {
@@ -1386,16 +1328,8 @@
   inset: calc(-1 * var(--lithic-space-s1)) calc(-1 * var(--lithic-space-s2));
   z-index: -1;
   background: var(--l-row-plane);
-  clip-path: var(--l-cut-on) polygon(
-    var(--lithic-cut-small) 0,
-    calc(100% - var(--lithic-cut-small)) 0,
-    100% var(--lithic-cut-small),
-    100% calc(100% - var(--lithic-cut-small)),
-    calc(100% - var(--lithic-cut-small)) 100%,
-    var(--lithic-cut-small) 100%,
-    0 calc(100% - var(--lithic-cut-small)),
-    0 var(--lithic-cut-small)
-  );
+  --l-path: var(--lithic-corner-row);
+  clip-path: var(--l-cut-on) polygon(var(--l-cut-path));
   pointer-events: none;
 }
 
@@ -1459,7 +1393,7 @@
 
 .l-list-editor__editor {
   --l-fill: var(--lithic-field);
-  --l-cut: var(--lithic-cut-small);
+  --l-cut: var(--lithic-corner-card);
   flex: 0 0 calc(100% + 2 * var(--lithic-space-s2));
   display: grid;
   margin: var(--lithic-space-s2) calc(-1 * var(--lithic-space-s2)) 0;

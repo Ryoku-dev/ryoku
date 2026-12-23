@@ -19,7 +19,7 @@ Four recipes hold for every part.
 | Recipe | Lithic parts | Hub-drawn parts (tree lines, outline lines, IconButtons) |
 |---|---|---|
 | Hover | a filled plaque mixes its fill toward white by 0.10; a tonal plaque mixes `field` toward `fg` by 0.06; a quiet or line plaque fills its cut with its ink at 0.10; a row plane is `fg` at 0.06. Fades in over 160 ms, out over 100 ms (`Lithic/PlaqueRecipe.qml:22-28`; `Lithic/SettingRow.qml:46`) | `Tone.hover`, `fg` at 0.06 in dark and 0.07 in light, in over 120 ms and out over 240 ms (`Singletons/Tone.qml:26`; `components/nav/NavRow.qml:62-74`) |
-| Press | a plaque deepens its cut by 4 and sinks its content 1 px over 90 ms; a row adds `fg` at 0.08 (`Lithic/Plaque.qml:63-93`) | `Tone.press`, `fg` at 0.10 in dark and 0.12 in light; the glyph scales to 0.86 (tree) or 0.85 (IconButton) |
+| Press | a plaque deepens its cut from 5 to 8 and sinks its content 1 px over 90 ms; a row adds `fg` at 0.08 (`Lithic/Plaque.qml:63-93`) | `Tone.press`, `fg` at 0.10 in dark and 0.12 in light; the glyph scales to 0.86 (tree) or 0.85 (IconButton) |
 | Focus | a 2 px `fg2` ring 2 outside the cut, the cut grown by 2, keyboard focus only (`Lithic/FocusRing.qml`) | a 1 px `fg2` stroke on the part's own cut, keyboard focus only (`NavRow.qml:75-82`; `components/IconButton.qml:26-27`) |
 | Disabled | the whole part at 0.5 alpha, no hover (`LithicTokens.alpha.disabled`) | the sidebar's "close every folder" button at 0.35 (`components/nav/HubSidebar.qml:64`) |
 
@@ -129,7 +129,7 @@ the column they stand in (`Home.qml:993-996`).
 | small | 32 | 13 | 17 | 6 | 8 |
 
 The label is the `label` role. Nearly every plaque in the Hub is small. A
-press deepens the cut by 4 and sinks the content 1 px over 90 ms. A busy
+press deepens the cut from 5 to 8 and sinks the content 1 px over 90 ms. A busy
 plaque swallows presses and may show Working. Navigation never takes gold.
 
 Library: QML `Plaque`, web `.l-plaque`, Go `kit.Plaque`, terminal `term.RenderPlaque`
@@ -137,7 +137,7 @@ Library: QML `Plaque`, web `.l-plaque`, Go `kit.Plaque`, terminal `term.RenderPl
 ### IconPlaque
 
 A square plaque with no label: 40 with a 20 icon, or 32 with an 18 icon when
-small, cut 8, any tier. The Hub uses the small quiet one as a setting row's
+small, cut 4 and 7 pressed, any tier. The Hub uses the small quiet one as a setting row's
 reset plaque and in list editors (`Lithic/SettingRow.qml:208-225`).
 
 Library: QML `IconPlaque`, web `.l-icon-plaque`, Go `kit.IconPlaque`, terminal -
@@ -160,7 +160,7 @@ One setting on a section's slab: the Lithic `SettingRow`, wrapped by
 | control | short controls stay right-aligned, vertically centred, at most 320 wide (`settingsControlMax`), 21 from the text; taller single controls opt into top alignment; groups and lists sit below the text at full row width | `SettingRow.qml`; `RowControl.qml` |
 | Changed tag | "Changed" in `detail` `fg3`, 13 after the title on its baseline, or on its own line when it does not fit | `SettingRow.qml:178-205` |
 | reset plaque | a small quiet `restart_alt` IconPlaque 8 before a side-by-side control, or at a stacked title's far end; its slot is kept while changed, and it shows while the row is hovered or holds focus | `SettingRow.qml:42-44, 218-235` |
-| hover plane | on stacked groups and whole-row toggle, hand-off, action and link rows: bleeds 8 to each side and 4 above and below, cut 8, `fg` at 0.06 | `SettingRow.qml:141-155` |
+| hover plane | on stacked groups and whole-row toggle, hand-off, action and link rows: bleeds 8 to each side and 4 above and below, cut 6, `fg` at 0.06 | `SettingRow.qml:141-155` |
 | unavailable | the control disabled and the reason in `fg3` in place of the detail | `SettingRow.qml:207-215` |
 
 In Go `kit.SettingRow.NoReset` keeps the Changed mark when there is no reset
@@ -201,9 +201,9 @@ Library: QML `SettingRow`, web `.l-setting-row`, Go `kit.SettingRow`, terminal -
 
 ### Toggle
 
-For a true binary; the whole row toggles. A 40 × 22 track cut 4 with a 14
-knob cut 2 at a 4 inset. Off is a `stone4` track with a 1 px `vein` hairline
-and an `fg2` knob; on is `sel` with an `onSel` knob. The knob glides over
+For a true binary; the whole row toggles. A 40 × 22 track cut 5 with a 14
+knob cut 3 at a 4 inset. Off is a 1 px `edge` hairline and an `fg2` knob, over
+a `stone4` track in light mode; on is `sel` with an `onSel` knob. The knob glides over
 240 ms and the tone changes over 320 ms. Space toggles it
 (`Lithic/Toggle.qml`; `RowControl.qml:153-167`).
 
@@ -215,11 +215,11 @@ For two to five options worth seeing at once, and the Hub's tabs: the card
 studio's Picture, Adjust, Words, Layout, Share and Badge, and its preview's
 "The card" and "Home" (`components/about/CardEditor.qml:150-167, 291-303`).
 
-- **Track:** `field` with a 1 px `vein` hairline, cut 8, 36 tall.
+- **Track:** a 1 px `edge` hairline, cut 5, 36 tall, over `field` in light mode.
 - **Segments:** equal width, `label` text; the natural width is the widest
   label plus 21 each side, times the count. In a row it is at most 320
   (`RowControl.qml:169-185`).
-- **Selected:** inset 4, cut 5, a `sel` fill; it glides to a new segment
+- **Selected:** inset 4, cut 3, a `sel` fill; it glides to a new segment
   front first, its tail catching up, over 320 to 420 ms by distance. Each
   label takes `onSel` exactly where the plane lies under it and `fg2`
   elsewhere, so every label reads at full contrast during the glide.
@@ -244,8 +244,8 @@ Library: QML `Slider`, web `.l-slider`, Go `kit.Slider`, terminal -
 ### Stepper
 
 For an exact number. Two small quiet IconPlaques, `remove` and `add`, 8
-either side of the value; the value in a 32-tall field cut 8 with the `field`
-fill and `edge` hairline; the unit 4 after in `fg3`. In a row it is editable:
+either side of the value; the value in a 32-tall field cut 5, on a TextField's
+surface; the unit 4 after in `fg3`. In a row it is editable:
 the field fits the widest bound, Return or leaving it commits the typed value,
 clamped and snapped, and Escape drops an unsaved edit (`RowControl.qml:264-282`;
 `Lithic/Stepper.qml`).
@@ -254,8 +254,8 @@ Library: QML `Stepper`, web `.l-stepper`, Go `kit.Stepper`, terminal `term.Rende
 
 ### Picker
 
-For one of many values. A 44-tall field anchor (`field` fill, `edge`
-hairline, cut 8, inset 14) with the value in `body` and a 20 `expand_more` in
+For one of many values. A 44-tall field anchor (a TextField's surface,
+cut 5, inset 14) with the value in `body` and a 20 `expand_more` in
 `fg2`; it opens a Menu in a Popover with the current choice checked and
 scrolled into view. The menu never covers its field. In a row it is as wide
 as its widest option plus its insets and arrow, at least 160 and at most 320.
@@ -264,8 +264,9 @@ Library: QML `Picker`, web `.l-picker`, Go `kit.Picker`, terminal `term.RenderPi
 
 ### TextField
 
-44 tall, cut 8, inset 14, `body` text on the `field` fill with a 1 px `edge`
-hairline at rest; the hairline turns `fg2` with keyboard focus and `jasper`
+44 tall, cut 5, inset 14, `body` text inside a 1 px `edge` hairline at rest,
+over the `field` fill in light mode and over nothing in dark; hover raises the
+line to `fg3`; the hairline turns `fg2` with keyboard focus and `jasper`
 with an error. Placeholder in `fg3`. In a row it is 320 wide, mono when the
 row holds literal text, and writes only text the reader typed
 (`RowControl.qml:284-310`).
@@ -277,7 +278,7 @@ edge, focus and invalid state as one recipe; do not hand-paint them again.
 
 ### ChordField
 
-One keyboard shortcut, on the text field's surface: 44 tall, cut 8, at least
+One keyboard shortcut, on the text field's surface: 44 tall, cut 5, at least
 160 wide, the chord as keycaps (24-tall cut-3 plates, 4 apart). Click, Enter
 or Space records; Escape cancels; Backspace clears. A clash shows a `caption`
 line in `jasper` 4 below. The Hub uses it in shortcut rows and Default apps
@@ -342,7 +343,7 @@ Library: QML `DesignTile` and `DesignGallery`, web `.l-design-tile` and `.l-desi
 
 ### Slab
 
-A section's slab: the `Tone.card` plane (the paper in Lithic) cut 8, inset 21,
+A section's slab: the `Tone.card` plane (the paper in Lithic) cut 10, inset 21,
 set off by a 1 px `vein` hairline, never a lighter plate
 (`Lithic/Slab.qml:10, 30-39`; `SettingsPage.qml:800-804`). The one thing that
 needs the reader may stand on a **toned slab**: its mineral field in place of
@@ -364,7 +365,7 @@ Library: QML `Section`, web `.l-section`, Go `kit.Section`, terminal `term.Rende
 ### PageRow
 
 One page in a list: 48 tall with its summary (36 without), its title in `row`
-over the summary in `detail` `fg2`, 2 apart, inset 13, cut 8, the hover plane
+over the summary in `detail` `fg2`, 2 apart, inset 13, cut 6, the hover plane
 on `stone1`. The Hub lists nearby pages under "No settings match" and the
 categories on a compact Home with it (`components/PageRow.qml`;
 `components/SearchResults.qml:227-236`; `Home.qml:881-897`).
@@ -463,7 +464,7 @@ Every change the Hub makes is announced by a **placard** with Undo
 
 - the words: the change's own notice, or "%1 changed" with the setting's
   name; the action: Undo, an `on` small plaque;
-- a `sel` plane cut 8 with a `vein` hairline, 48 tall, at most 560 wide, 24
+- a `sel` plane cut 6 with a `vein` hairline, 48 tall, at most 560 wide, 24
   above the bottom; text in `onSel` inset 16;
 - at most three stacked, 8 apart, the newest at the foot;
 - a 2 px `onSel` blade drains across its 5 s life; the life stands still
@@ -484,7 +485,7 @@ Library: QML `Placard`, web `.l-placard`, Go `kit.Placard`, terminal `term.Rende
 
 ## Dialogs and confirms
 
-**Dialog** (`Lithic/Dialog.qml`): a `stone4` plane cut 8 with a `vein`
+**Dialog** (`Lithic/Dialog.qml`): a `stone4` plane cut 14 with a `vein`
 hairline, 520 wide by default and at least 16 from the window, padding 34; the
 title in `sentence` with 21 below it; the actions 34 below the body, 8 apart,
 from the start edge. It stands over `Lithic.scrim`, which swallows a press
@@ -553,7 +554,7 @@ it never invents space above the anchor.
 
 **Menu** (`Lithic/Menu.qml`): `stone4`, cut 8, 220 to 360 wide, 6 above and
 below; items 40 tall, inset 16, a 20 icon, 12 gap, `label` text, a shortcut 13
-after in `fg3`; hover, press and focus are planes cut 8 inset 4 inside the
+after in `fg3`; hover, press and focus are planes cut 4 inset 4 inside the
 menu; a checked item is the selected row, a `container` plane with its ink,
 with `check` at its end as a second cue; dividers are 1 px `vein` inset 8.
 A menu shows at most ten and a half items (`menuVisibleItemsCount`): the
@@ -817,7 +818,7 @@ Library: QML `Tabs`, web `.l-tabs`, Go `kit.Tabs`, terminal `term.RenderTabs`
 
 ### Filters
 
-Chips that narrow a list, with live counts: 32 tall, inset 13, cut 8, 4
+Chips that narrow a list, with live counts: 32 tall, inset 13, cut 4, 4
 apart, `label` type; the selected chip is a `sel` fill that glides front
 first, over 320 to 420 ms by distance; the count follows by 6 in `caption`.
 Ryotunes and Ryoport narrow their lists with them.

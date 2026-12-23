@@ -119,7 +119,7 @@ QtObject {
         readonly property int chartHatchLine: 1
         readonly property real chartLine: 1.5
         readonly property int chartTick: 4
-        readonly property int controlPressCutGrow: 4
+        readonly property int controlPressCutGrow: 5
         readonly property int controlPressSink: 1
         readonly property real designPreviewRatio: 1.6
         readonly property int dialogActionGap: 8

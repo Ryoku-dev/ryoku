@@ -67,7 +67,7 @@ const (
 	SizeChartHatchLine             = 1
 	SizeChartLine                  = 1.5
 	SizeChartTick                  = 4
-	SizeControlPressCutGrow        = 4
+	SizeControlPressCutGrow        = 5
 	SizeControlPressSink           = 1
 	SizeDesignPreviewRatio         = 1.6
 	SizeDialogActionGap            = 8

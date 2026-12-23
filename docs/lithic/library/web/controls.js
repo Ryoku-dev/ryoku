@@ -320,7 +320,7 @@ function syncGlider(group, selector, attribute, animate = true) {
   const blade = plane.classList.contains('l-tabs-blade');
   let mark = gliders.get(group);
   if (!mark) {
-    mark = liquidMark(plane, {vertical: false, slides: blade, cut: blade ? tokens.size.tabsBlade / 2 : tokens.cut.small});
+    mark = liquidMark(plane, {vertical: false, slides: blade, cut: blade ? tokens.size.tabsBlade / 2 : null, part: 'chipOn'});
     gliders.set(group, mark);
   }
   const box = blade

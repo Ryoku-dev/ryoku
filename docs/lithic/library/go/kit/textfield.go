@@ -90,7 +90,7 @@ func (f *TextField) Layout(gtx layout.Context, th *theme.Theme) layout.Dimension
 		size := gtx.Constraints.Constrain(image.Pt(width, height))
 		bounds := image.Rectangle{Max: size}
 		hover := float32(0)
-		if f.Preview == StateHover && spec.Look.Layer {
+		if f.Preview == StateHover {
 			hover = 1
 		}
 		fieldBox(gtx, th, bounds, fieldState{hover: hover, focus: focus, invalid: f.Error != ""})

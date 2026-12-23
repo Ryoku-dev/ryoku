@@ -73,16 +73,8 @@
   inset: 0;
   z-index: -1;
   background: var(--l-segment-plane, transparent);
-  clip-path: var(--l-cut-on) polygon(
-    var(--lithic-corner-segment) 0,
-    calc(100% - var(--lithic-corner-segment)) 0,
-    100% var(--lithic-corner-segment),
-    100% calc(100% - var(--lithic-corner-segment)),
-    calc(100% - var(--lithic-corner-segment)) 100%,
-    var(--lithic-corner-segment) 100%,
-    0 calc(100% - var(--lithic-corner-segment)),
-    0 var(--lithic-corner-segment)
-  );
+  --l-path: var(--lithic-corner-segment);
+  clip-path: var(--l-cut-on) polygon(var(--l-cut-path));
   pointer-events: none;
   transition: background-color var(--lithic-motion-hover-out) var(--lithic-motion-curve);
 }

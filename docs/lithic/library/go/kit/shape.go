@@ -12,8 +12,8 @@ import (
 	"github.com/ryoku-dev/ryoku/docs/lithic/library/go/theme"
 )
 
-// The painters an app hands a cut, as the QML controls hand theirs to CutRect: Lithic cuts the
-// corner by it, a round style turns it into a radius through its steps (Lithic.cornerRadius).
+// The painters an app hands a cut, as the QML controls hand theirs to CutRect: Lithic fits it
+// to the shape and cuts the corner by it, a round style turns it into a radius through its steps (Lithic.cornerRadius).
 // A cut of 0 stays a square corner in every style. The kit's own parts name a part instead
 // (part.go). Notch, Blade and Flake stay angular whatever the style.
 
@@ -27,7 +27,7 @@ func cutCorners(gtx layout.Context, th *theme.Theme, bounds image.Rectangle, nor
 	var c corners
 	for index, cut := range [4]int{northwest, northeast, southeast, southwest} {
 		c[index] = float32(cut)
-		if cut > 0 && th.Spec().Round {
+		if cut > 0 {
 			c[index] = th.Design.Corner(float32(cut)/scale, width, height) * scale
 		}
 	}

@@ -223,7 +223,7 @@ func (p *Placard) layoutEntry(gtx layout.Context, th *theme.Theme, entry *placar
 	gtx.Constraints.Min = image.Pt(width, height)
 	gtx.Constraints.Max = image.Pt(width, height)
 	bounds := image.Rect(0, 0, width, height)
-	cut := gtx.Dp(tokens.CutPlacard)
+	corner := partCorner(gtx, th, th.Spec().Corner.Snackbar, bounds)
 	shownFrom := 0
 	rise := 0
 	var step spatial.SwellStep
@@ -244,11 +244,11 @@ func (p *Placard) layoutEntry(gtx layout.Context, th *theme.Theme, entry *placar
 		entry.area.Add(gtx.Ops)
 	}
 	if moving {
-		face := spatial.Swell(float64(width), float64(height), float64(cut), step.Hidden, step.Bow*tokens.SizePlacardSwellRatio)
+		face := spatial.Swell(float64(width), float64(height), float64(corner), step.Hidden, step.Bow*tokens.SizePlacardSwellRatio)
 		fillSpatial(gtx.Ops, face, f32.Point{}, th.R.Sel)
 	} else {
-		Fill(gtx, th, bounds, cut, th.R.Sel)
-		Stroke(gtx, th, bounds, cut, max(1, dp(gtx, th.Spec().Size.Hairline)), th.R.Vein)
+		fillPart(gtx, th, bounds, even(corner), th.R.Sel)
+		strokePart(gtx, th, bounds, even(corner), max(1, dp(gtx, th.Spec().Size.Hairline)), th.R.Vein)
 	}
 	if shownFrom < height {
 		aperture := clip.Rect(image.Rect(0, shownFrom, width, height)).Push(gtx.Ops)

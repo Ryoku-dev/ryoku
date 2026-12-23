@@ -12,26 +12,12 @@ import (
 	"gioui.org/op/clip"
 	"gioui.org/op/paint"
 	"gioui.org/unit"
+
+	"github.com/ryoku-dev/ryoku/docs/lithic/library/go/spatial"
 )
 
-func clampCut(cut, width, height int) int {
-	return min(max(cut, 0), min(width, height))
-}
-
-func cutPoints(bounds image.Rectangle, northwest, northeast, southeast, southwest int) [8]f32.Point {
-	width, height := max(0, bounds.Dx()), max(0, bounds.Dy())
-	northwest = clampCut(northwest, width, height)
-	northeast = clampCut(northeast, width, height)
-	southeast = clampCut(southeast, width, height)
-	southwest = clampCut(southwest, width, height)
-	x0, y0 := float32(bounds.Min.X), float32(bounds.Min.Y)
-	x1, y1 := float32(bounds.Max.X), float32(bounds.Max.Y)
-	return [8]f32.Point{
-		f32.Pt(x0+float32(northwest), y0), f32.Pt(x1-float32(northeast), y0),
-		f32.Pt(x1, y0+float32(northeast)), f32.Pt(x1, y1-float32(southeast)),
-		f32.Pt(x1-float32(southeast), y1), f32.Pt(x0+float32(southwest), y1),
-		f32.Pt(x0, y1-float32(southwest)), f32.Pt(x0, y0+float32(northwest)),
-	}
+func cutOutline(bounds image.Rectangle, northwest, northeast, southeast, southwest int) spatial.Path {
+	return spatial.Cut(boxOf(bounds), spatial.Corners{TL: float64(northwest), TR: float64(northeast), BR: float64(southeast), BL: float64(southwest)})
 }
 
 func pathFromPoints(ops *op.Ops, points []f32.Point) clip.PathSpec {
@@ -47,10 +33,9 @@ func pathFromPoints(ops *op.Ops, points []f32.Point) clip.PathSpec {
 	return path.End()
 }
 
-// CutPath returns a cut rectangle path with independent corner cuts.
+// CutPath returns a cut rectangle path with independent corner cuts, each turn a small arc.
 func CutPath(ops *op.Ops, bounds image.Rectangle, northwest, northeast, southeast, southwest int) clip.PathSpec {
-	points := cutPoints(bounds, northwest, northeast, southeast, southwest)
-	return pathFromPoints(ops, points[:])
+	return spatialPath(ops, cutOutline(bounds, northwest, northeast, southeast, southwest), f32.Point{})
 }
 
 // FillCut fills a rectangle with the same cut on every corner.
@@ -71,42 +56,6 @@ func FillCutTop(ops *op.Ops, bounds image.Rectangle, cut int, ink color.NRGBA) {
 	FillCutCorners(ops, bounds, cut, cut, 0, 0, ink)
 }
 
-func polygonArea2(points []f32.Point) float32 {
-	var area float32
-	for index, point := range points {
-		next := points[(index+1)%len(points)]
-		area += point.X*next.Y - next.X*point.Y
-	}
-	return area
-}
-
-func appendPolygon(path *clip.Path, points []f32.Point, reverse bool) bool {
-	if len(points) < 3 {
-		return false
-	}
-	area := polygonArea2(points)
-	if area == 0 {
-		return false
-	}
-	forward := area > 0
-	if reverse {
-		forward = !forward
-	}
-	if forward {
-		path.MoveTo(points[0])
-		for _, point := range points[1:] {
-			path.LineTo(point)
-		}
-	} else {
-		path.MoveTo(points[len(points)-1])
-		for index := len(points) - 2; index >= 0; index-- {
-			path.LineTo(points[index])
-		}
-	}
-	path.Close()
-	return true
-}
-
 func insetCut(cut, width int) int {
 	return max(0, int(math.Round(float64(cut)-float64(width)*(2-math.Sqrt2))))
 }
@@ -121,16 +70,11 @@ func StrokeCutCorners(ops *op.Ops, bounds image.Rectangle, northwest, northeast,
 	if bounds.Empty() || width <= 0 || ink.A == 0 {
 		return
 	}
-	outer := cutPoints(bounds, northwest, northeast, southeast, southwest)
-	var path clip.Path
-	path.Begin(ops)
-	appendPolygon(&path, outer[:], false)
-	innerBounds := bounds.Inset(width)
-	if !innerBounds.Empty() {
-		inner := cutPoints(innerBounds, insetCut(northwest, width), insetCut(northeast, width), insetCut(southeast, width), insetCut(southwest, width))
-		appendPolygon(&path, inner[:], true)
+	var inner spatial.Path
+	if innerBounds := bounds.Inset(width); !innerBounds.Empty() {
+		inner = cutOutline(innerBounds, insetCut(northwest, width), insetCut(northeast, width), insetCut(southeast, width), insetCut(southwest, width))
 	}
-	paint.FillShape(ops, ink, clip.Outline{Path: path.End()}.Op())
+	strokeSpatial(ops, cutOutline(bounds, northwest, northeast, southeast, southwest), inner, f32.Point{}, ink)
 }
 
 // Slab paints a cut background behind widget.

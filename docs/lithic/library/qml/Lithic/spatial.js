@@ -2,6 +2,10 @@
 
 // numbers from examples/sheets/overlay-motion and control-motion, so every stack draws one outline
 
+// a cut's shoulders, as shares of the cut along the edge and into the face: a turn at rest is
+// an arc of 0.65 of the cut (cut.frag), in flight it softens to shoulderShare
+const restEdge = 0.27
+const restFace = 0.19
 const shoulderShare = 0.32
 const tangentShare = 0.54
 const roundHandle = 0.5523
@@ -134,35 +138,40 @@ function outline(box, cuts, bows, soften, round) {
             .close();
         return p.text();
     }
-    const share = shoulderShare * clamp(soften, 0, 1);
-    const s = { tl: c.tl * share, tr: c.tr * share, br: c.br * share, bl: c.bl * share };
+    const flight = clamp(soften, 0, 1);
     const x0 = left + c.tl, x1 = right - c.tr;
     const y0 = top + c.tr, y1 = bottom - c.br;
     const xb1 = right - c.br, xb0 = left + c.bl;
     const yl1 = bottom - c.bl, yl0 = top + c.tl;
+    // e runs along the edges, f into the face; two shoulders share a short edge
+    const face = mix(restFace, shoulderShare, flight);
+    const edge = (cut, across, down) => Math.max(0, Math.min(cut * mix(restEdge, shoulderShare, flight), across / 2, down / 2));
+    const e = { tl: edge(c.tl, x1 - x0, yl1 - yl0), tr: edge(c.tr, x1 - x0, y1 - y0),
+                br: edge(c.br, xb1 - xb0, y1 - y0), bl: edge(c.bl, xb1 - xb0, yl1 - yl0) };
+    const f = { tl: c.tl * face, tr: c.tr * face, br: c.br * face, bl: c.bl * face };
     // a shoulder's handle never reaches past the middle of its edge
     const along = (from, step, toward) => step >= 0 ? Math.min(from + step, toward) : Math.max(from + step, toward);
-    p.move(x0 + s.tl, top)
-        .cubic(along(x0, 3 * s.tl, mx), top, mx - (mx - x0) * tangentShare, top - b.top, mx, top - b.top)
-        .cubic(mx + (x1 - mx) * tangentShare, top - b.top, along(x1, -3 * s.tr, mx), top, x1 - s.tr, top)
-        .quad(x1, top, x1 + s.tr, top + s.tr)
-        .line(right - s.tr, y0 - s.tr)
-        .quad(right, y0, right, y0 + s.tr)
-        .cubic(right, along(y0, 3 * s.tr, my), right + b.right, my - (my - y0) * tangentShare, right + b.right, my)
-        .cubic(right + b.right, my + (y1 - my) * tangentShare, right, along(y1, -3 * s.br, my), right, y1 - s.br)
-        .quad(right, y1, right - s.br, y1 + s.br)
-        .line(xb1 + s.br, bottom - s.br)
-        .quad(xb1, bottom, xb1 - s.br, bottom)
-        .cubic(along(xb1, -3 * s.br, mx), bottom, mx + (xb1 - mx) * tangentShare, bottom + b.bottom, mx, bottom + b.bottom)
-        .cubic(mx - (mx - xb0) * tangentShare, bottom + b.bottom, along(xb0, 3 * s.bl, mx), bottom, xb0 + s.bl, bottom)
-        .quad(xb0, bottom, xb0 - s.bl, bottom - s.bl)
-        .line(left + s.bl, yl1 + s.bl)
-        .quad(left, yl1, left, yl1 - s.bl)
-        .cubic(left, along(yl1, -3 * s.bl, my), left - b.left, my + (yl1 - my) * tangentShare, left - b.left, my)
-        .cubic(left - b.left, my - (my - yl0) * tangentShare, left, along(yl0, 3 * s.tl, my), left, yl0 + s.tl)
-        .quad(left, yl0, left + s.tl, yl0 - s.tl)
-        .line(x0 - s.tl, top + s.tl)
-        .quad(x0, top, x0 + s.tl, top)
+    p.move(x0 + e.tl, top)
+        .cubic(along(x0, 3 * e.tl, mx), top, mx - (mx - x0) * tangentShare, top - b.top, mx, top - b.top)
+        .cubic(mx + (x1 - mx) * tangentShare, top - b.top, along(x1, -3 * e.tr, mx), top, x1 - e.tr, top)
+        .quad(x1, top, x1 + f.tr, top + f.tr)
+        .line(right - f.tr, y0 - f.tr)
+        .quad(right, y0, right, y0 + e.tr)
+        .cubic(right, along(y0, 3 * e.tr, my), right + b.right, my - (my - y0) * tangentShare, right + b.right, my)
+        .cubic(right + b.right, my + (y1 - my) * tangentShare, right, along(y1, -3 * e.br, my), right, y1 - e.br)
+        .quad(right, y1, right - f.br, y1 + f.br)
+        .line(xb1 + f.br, bottom - f.br)
+        .quad(xb1, bottom, xb1 - e.br, bottom)
+        .cubic(along(xb1, -3 * e.br, mx), bottom, mx + (xb1 - mx) * tangentShare, bottom + b.bottom, mx, bottom + b.bottom)
+        .cubic(mx - (mx - xb0) * tangentShare, bottom + b.bottom, along(xb0, 3 * e.bl, mx), bottom, xb0 + e.bl, bottom)
+        .quad(xb0, bottom, xb0 - f.bl, bottom - f.bl)
+        .line(left + f.bl, yl1 + f.bl)
+        .quad(left, yl1, left, yl1 - e.bl)
+        .cubic(left, along(yl1, -3 * e.bl, my), left - b.left, my + (yl1 - my) * tangentShare, left - b.left, my)
+        .cubic(left - b.left, my - (my - yl0) * tangentShare, left, along(yl0, 3 * e.tl, my), left, yl0 + e.tl)
+        .quad(left, yl0, left + f.tl, yl0 - f.tl)
+        .line(x0 - f.tl, top + f.tl)
+        .quad(x0, top, x0 + e.tl, top)
         .close();
     return p.text();
 }
@@ -219,23 +228,26 @@ function drawer(w, h, r, b, cut, crest, side, round) {
     const c = Math.min(cut, 0.5 * Math.min(w, h) * r);
     const lip = w * (1 - r);
     const run = lip + c;
-    const shoulder = round ? 0 : c * 0.72 * Math.max(0, -bow);
+    // the closing arc runs into the cut; at rest these are the outline's own shoulders
+    const curl = Math.max(0, -bow);
+    const e = round ? 0 : c * mix(restEdge, 0.72, curl), f = c * mix(restFace, 0.72, curl);
     const crestX = clamp(lip - crest * bow, 0, w - 0.24 * w * r);
-    const near = c + shoulder, far = h - near;
+    const near = c + e, far = h - near;
     const tangent = h / 2 - 0.52 * (h / 2 - near);
     const map = side === "left" ? (x, y) => [w - x, y] : null;
     const handle = c * (1 - roundHandle);
-    const p = pathOf(map).move(run, 0).line(w, 0).line(w, h).line(run, h);
+    const turn = round ? 0 : c * restEdge, face = c * restFace;
+    const p = pathOf(map).move(run + turn, 0).line(w, 0).line(w, h).line(run + turn, h);
     if (round)
         p.cubic(lip + handle, h, lip, h - handle, lip, far);
     else
-        p.line(lip + shoulder, far + 2 * shoulder).quad(lip, h - c, lip, far);
+        p.quad(run, h, run - face, h - face).line(lip + f, h - c + f).quad(lip, h - c, lip, far);
     p.cubic(lip, h - tangent, crestX, h - tangent, crestX, h / 2)
         .cubic(crestX, tangent, lip, tangent, lip, near);
     if (round)
         p.cubic(lip, handle, lip + handle, 0, run, 0);
     else
-        p.quad(lip, c, lip + shoulder, near - 2 * shoulder);
+        p.quad(lip, c, lip + f, c - f).line(run - face, face).quad(run, 0, run + turn, 0);
     return p.close().text();
 }
 
@@ -256,8 +268,10 @@ function dropdown(w, h, r, b, cut, crest, edge) {
     const across = span - side;
     const reach = length * r;
     const crestAt = clamp(reach + crest * bow, reach * 0.24, length);
-    const shoulder = c * 0.72 * Math.max(0, -bow);
-    const near = side + c + shoulder, far = span - near;
+    const curl = Math.max(0, -bow);
+    const e = c * mix(restEdge, 0.72, curl), f = c * mix(restFace, 0.72, curl);
+    const turn = c * restEdge, face = c * restFace;
+    const near = side + c + e, far = span - near;
     const tangent = span / 2 - 0.52 * (span / 2 - near);
     let map;
     if (edge === "top")
@@ -267,14 +281,17 @@ function dropdown(w, h, r, b, cut, crest, edge) {
     else if (edge === "left")
         map = (x, y) => [w - y, x];
     return pathOf(map)
-        .move(side + c, 0).line(across - c, 0).line(across, c)
-        .line(across, reach - c)
-        .line(far + 2 * shoulder, reach - shoulder)
+        .move(side + c + turn, 0).line(across - c - turn, 0).quad(across - c, 0, across - c + face, face)
+        .line(across - face, c - face).quad(across, c, across, c + turn)
+        .line(across, Math.max(c + turn, reach - c - turn)).quad(across, reach - c, across - face, reach - c + face)
+        .line(across - c + f, reach - f)
         .quad(across - c, reach, far, reach)
         .cubic(span - tangent, reach, span - tangent, crestAt, span / 2, crestAt)
         .cubic(tangent, crestAt, tangent, reach, near, reach)
-        .quad(side + c, reach, near - 2 * shoulder, reach - shoulder)
-        .line(side, reach - c).line(side, c)
+        .quad(side + c, reach, side + c - f, reach - f)
+        .line(side + face, reach - c + face).quad(side, reach - c, side, Math.max(c + turn, reach - c - turn))
+        .line(side, c + turn).quad(side, c, side + face, c - face)
+        .line(side + c - face, face).quad(side + c, 0, side + c + turn, 0)
         .close().text();
 }
 
@@ -288,13 +305,21 @@ function swell(w, h, cut, hidden, bow) {
     const c = clamp(cut, 0, Math.min(w, h) / 2);
     const y = clamp(hidden, 0, 1) * h;
     const p = pathOf();
-    if (y >= c)
+    const e = c * restEdge, f = c * restFace;
+    if (y >= c) {
         p.move(0, y).quad(w / 2, y - bow * h, w, y);
-    else
-        p.move(c - y, y).quad(w / 2, y - bow * h, w - (c - y), y).line(w, c);
-    p.line(w, h - c).line(w - c, h).line(c, h).line(0, h - c);
-    if (y < c)
-        p.line(0, c);
+    } else {
+        // the top turns come in with the last of the rise
+        const k = 1 - y / Math.max(c, 0.001), te = e * k, tf = f * k;
+        p.move(c - y + te, y).quad(w / 2, y - bow * h, w - (c - y) - te, y)
+            .quad(w - (c - y), y, w - (c - y) + tf, y + tf).line(w - tf, c - tf).quad(w, c, w, c + te);
+    }
+    p.line(w, h - c - e).quad(w, h - c, w - f, h - c + f).line(w - c + f, h - f).quad(w - c, h, w - c - e, h)
+        .line(c + e, h).quad(c, h, c - f, h - f).line(f, h - c + f).quad(0, h - c, 0, h - c - e);
+    if (y < c) {
+        const k = 1 - y / Math.max(c, 0.001), te = e * k, tf = f * k;
+        p.line(0, c + te).quad(0, c, tf, c - tf).line(c - y - tf, y + tf).quad(c - y, y, c - y + te, y);
+    }
     return p.close().text();
 }
 

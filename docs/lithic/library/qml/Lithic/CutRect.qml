@@ -1,6 +1,5 @@
 import QtQuick
 import QtQuick.Effects
-import QtQuick.Shapes
 
 Item {
     id: root
@@ -48,29 +47,11 @@ Item {
     }
     default property alias content: contentItem.data
 
+    // a cut in pixels; one the host names is fitted to the shape, a part's is the style's own
     function _bounded(value) {
-        return Math.max(0, Math.min(value * root._scale, Math.min(width, height) / 2));
-    }
-
-    function _innerCut(value) {
-        return Math.max(0, _bounded(value) - strokeWidth * (2 - Math.SQRT2));
-    }
-
-    // the same octagon as before, as one point list per ring
-    readonly property var _outer: {
-        const tl = _bounded(cutTopLeft), tr = _bounded(cutTopRight)
-        const br = _bounded(cutBottomRight), bl = _bounded(cutBottomLeft)
-        return [Qt.point(tl, 0), Qt.point(width - tr, 0), Qt.point(width, tr), Qt.point(width, height - br),
-                Qt.point(width - br, height), Qt.point(bl, height), Qt.point(0, height - bl), Qt.point(0, tl),
-                Qt.point(tl, 0)]
-    }
-    readonly property var _inner: {
-        const s = strokeWidth
-        const tl = _innerCut(cutTopLeft), tr = _innerCut(cutTopRight)
-        const br = _innerCut(cutBottomRight), bl = _innerCut(cutBottomLeft)
-        return [Qt.point(s + tl, s), Qt.point(width - s - tr, s), Qt.point(width - s, s + tr),
-                Qt.point(width - s, height - s - br), Qt.point(width - s - br, height - s),
-                Qt.point(s + bl, height - s), Qt.point(s, height - s - bl), Qt.point(s, s + tl), Qt.point(s + tl, s)]
+        const fitted = root.part !== "" ? value
+            : Lithic.cutSize(value, root.width / root._scale, root.height / root._scale);
+        return Math.max(0, Math.min(fitted * root._scale, Math.min(width, height) / 2));
     }
 
     Loader {
@@ -101,24 +82,15 @@ Item {
         bottomLeftRadius: root.rounded ? root._radius(root.cutBottomLeft) : 0
     }
 
-    Shape {
-        visible: !root.rounded
+    CutPlane {
         anchors.fill: parent
-        antialiasing: true
-        preferredRendererType: Shape.CurveRenderer
-
-        ShapePath {
-            fillColor: root.fill
-            strokeColor: "transparent"
-            PathPolyline { path: root._outer }
-        }
-
-        ShapePath {
-            fillColor: root.strokeWidth > 0 ? root.strokeColor : "transparent"
-            strokeColor: "transparent"
-            fillRule: ShapePath.OddEvenFill
-            PathMultiline { paths: [root._outer, root._inner] }
-        }
+        visible: !root.rounded && (root.fill.a > 0 || (line > 0 && ink.a > 0))
+        fill: root.fill
+        ink: root.strokeColor
+        line: root.strokeWidth
+        cuts: root.rounded ? Qt.vector4d(0, 0, 0, 0)
+            : Qt.vector4d(root._bounded(root.cutTopLeft), root._bounded(root.cutTopRight),
+                          root._bounded(root.cutBottomRight), root._bounded(root.cutBottomLeft))
     }
 
     Loader {

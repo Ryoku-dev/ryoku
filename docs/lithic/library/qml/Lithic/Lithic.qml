@@ -119,13 +119,26 @@ QtObject {
         return Math.min(value, Math.max(0, Math.min(width, height)) / 2);
     }
 
-    // the corner of a shape an app draws for itself, from the cut it names: Lithic keeps the
-    // cut, the others step it to a radius on their own scale. A pill is never a guess here,
-    // only a named part (partCorner) is one
+    // a cut an app names, fitted to the shape it is on: half of it on a control of 32, all of it
+    // at 64 and one and a half times on a panel of 320, never under 4 or over 12 by this rule
+    function cutSize(cut, width, height) {
+        if (cut <= 0)
+            return 0;
+        var least = Math.max(0, Math.min(width, height));
+        var fitted = least < 64 ? Math.max(Math.min(cut, 4), cut * Math.max(0.5, least / 64))
+            : Math.max(cut, Math.min(12, cut * (1 + (least - 64) / 512)));
+        return Math.min(fitted, least / 2);
+    }
+
+    // the corner of a shape an app draws for itself, from the cut it names: Lithic fits the cut
+    // to the shape, the others step it to a radius on their own scale. A pill is never a guess
+    // here, only a named part (partCorner) is one
     function cornerRadius(cut, width, height, designId) {
         var from = styleFor(designId);
-        if (from.shape === "cut" || cut <= 0)
+        if (cut <= 0)
             return cut;
+        if (from.shape === "cut")
+            return cutSize(cut, width, height);
         var radius = from.steps[from.steps.length - 1][1];
         for (var i = 0; i < from.steps.length; ++i) {
             if (cut <= from.steps[i][0]) {

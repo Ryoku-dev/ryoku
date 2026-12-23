@@ -33,7 +33,7 @@ T.AbstractButton {
     readonly property bool _onSel: selected || current
     readonly property real _inset: LithicTokens.space.s1
     readonly property real _previewCut: _layer ? Math.max(0, root._s.corner.tile - _inset)
-        : Math.round(LithicTokens.cut.small - _inset * (2 - Math.SQRT2))
+        : Math.round(root._s.corner.tile - _inset * (2 - Math.SQRT2))
     readonly property real _previewWidth: Math.max(0, width - _inset * 2)
     readonly property real _previewHeight: Math.round(_previewWidth / root._s.size.designPreviewRatio)
     readonly property real _textTop: _inset + _previewHeight

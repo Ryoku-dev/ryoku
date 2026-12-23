@@ -21,8 +21,7 @@ const (
 	// plane, running to the window's foot, so its foot stays square.
 	PaneWork
 	// PanePage is the Hub's page pane, standing clear of the window on every
-	// side: the design's page plane with the large cut at the top corners and
-	// the mid cut at the foot (Hub.qml:912-924).
+	// side: the design's page plane, cut the same at the top and the foot.
 	PanePage
 )
 
@@ -57,11 +56,7 @@ func (pane Pane) Layout(gtx layout.Context, th *theme.Theme, body layout.Widget)
 	shape := corners{top, top, 0, 0}
 	line := th.R.Paint(th.Spec().Paint.PaneStroke)
 	if pane.Kind == PanePage {
-		foot := top
-		if !th.Spec().Round {
-			foot = float32(gtx.Dp(th.Cut.Mid))
-		}
-		shape[2], shape[3] = foot, foot
+		shape[2], shape[3] = top, top
 	}
 	if !th.Spec().Look.Layer && pane.Kind == PaneList {
 		ink, line = th.R.Stone1, th.R.Vein

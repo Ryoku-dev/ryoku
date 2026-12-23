@@ -195,7 +195,7 @@ Item {
         active: root.moving && root.move === "liquid"
         sourceComponent: Component {
             SpatialShape {
-                readonly property var look: Spatial.liquidLook(root._liquid, root._crossLength, root.cut * rest._scale,
+                readonly property var look: Spatial.liquidLook(root._liquid, root._crossLength, rest._bounded(root.cut),
                                                                root._s.size.liquidInset, root._s.size.liquidBow)
                 readonly property var box: root.vertical
                     ? { left: look.inset, top: 0, right: width - look.inset, bottom: height }

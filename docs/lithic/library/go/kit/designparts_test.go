@@ -8,6 +8,7 @@ import (
 
 	"gioui.org/layout"
 	"gioui.org/op"
+	"gioui.org/unit"
 
 	"github.com/ryoku-dev/ryoku/docs/lithic/library/go/design"
 	"github.com/ryoku-dev/ryoku/docs/lithic/library/go/palette"
@@ -28,12 +29,12 @@ func encoded(paint func(layout.Context)) []byte {
 }
 
 // A plain slab is the design's card: Lithic's is the paper drawn by its vein
-// hairline alone, exactly as before; a round design lays its card tone, with
+// hairline alone, its cut fitted to the slab; a round design lays its card tone, with
 // an outline only where the design draws one.
 func TestSlabSurfaceIsTheDesignsCard(t *testing.T) {
 	bounds := image.Rect(0, 0, 320, 120)
 	lithic := designTheme(design.Lithic)
-	want := encoded(func(gtx layout.Context) { StrokeCut(gtx.Ops, bounds, 7, 1, lithic.R.Vein) })
+	want := encoded(func(gtx layout.Context) { StrokeCut(gtx.Ops, bounds, lithic.Corner(gtx, 7, bounds), 1, lithic.R.Vein) })
 	if got := encoded(func(gtx layout.Context) { SlabSurface(gtx, lithic, bounds, 7, lithic.R.Slab) }); !bytes.Equal(got, want) {
 		t.Error("a plain Lithic slab is not its vein hairline alone")
 	}
@@ -77,14 +78,14 @@ func TestPaneTakesTheDesignsPlanes(t *testing.T) {
 	}
 	recipe := func(th *theme.Theme, page bool, fill, line color.NRGBA) []byte {
 		return encoded(func(gtx layout.Context) {
-			top, foot := gtx.Dp(th.Cut.Large), 0
+			top, foot := gtx.Dp(unit.Dp(th.Spec().Corner.Pane)), 0
 			if page {
-				foot = gtx.Dp(th.Cut.Mid)
+				foot = top
 			}
 			// the pane records its body, paints, then replays the body
 			call := op.Record(gtx.Ops).Stop()
-			FillCorners(gtx, th, bounds, top, top, foot, foot, fill)
-			StrokeCorners(gtx, th, bounds, top, top, foot, foot, 1, line)
+			FillCutCorners(gtx.Ops, bounds, top, top, foot, foot, fill)
+			StrokeCutCorners(gtx.Ops, bounds, top, top, foot, foot, 1, line)
 			call.Add(gtx.Ops)
 		})
 	}
@@ -100,7 +101,7 @@ func TestPaneTakesTheDesignsPlanes(t *testing.T) {
 		{"page", PanePage, true, lithic.R.Stone2},
 	} {
 		if !bytes.Equal(lay(lithic, c.kind), recipe(lithic, c.page, c.fill, lithic.R.Vein)) {
-			t.Errorf("lithic %s pane: not cut large at the top and mid at a page's foot with a vein hairline", c.name)
+			t.Errorf("lithic %s pane: not cut like a pane at the top and at a page's foot with a vein hairline", c.name)
 		}
 	}
 	for _, style := range roundDesigns {

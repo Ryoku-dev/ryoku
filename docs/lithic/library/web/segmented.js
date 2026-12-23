@@ -1,6 +1,5 @@
 import {register} from './core.js';
 import {liquidMark} from './spatial.js';
-import tokens from './tokens.js';
 
 const KEYS = new Set(['ArrowLeft', 'ArrowUp', 'ArrowRight', 'ArrowDown', 'Home', 'End']);
 const marks = new WeakMap();
@@ -47,7 +46,7 @@ function markOf(group) {
     thumb.setAttribute('aria-hidden', 'true');
     group.prepend(thumb);
   }
-  mark = liquidMark(thumb, {vertical: false, cut: tokens.cut.segment, paint: box => splitInks(group, box)});
+  mark = liquidMark(thumb, {vertical: false, part: 'segmentOn', paint: box => splitInks(group, box)});
   marks.set(group, mark);
   return mark;
 }

@@ -62,12 +62,15 @@ foreach(script IN LISTS scripts)
     list(APPEND files "Lithic/${name}")
 endforeach()
 
+set_source_files_properties(Lithic/cut.frag.qsb PROPERTIES QT_RESOURCE_ALIAS cut.frag.qsb)
+
 qt_add_qml_module(lithic
     URI Lithic
     VERSION 1.0
     PLUGIN_TARGET lithic
     OUTPUT_DIRECTORY "${QT_QML_OUTPUT_DIRECTORY}/Lithic"
     QML_FILES ${files}
+    RESOURCES Lithic/cut.frag.qsb
 )
 set_target_properties(lithic PROPERTIES QT_QMLCACHEGEN_ARGUMENTS "--only-bytecode")
 

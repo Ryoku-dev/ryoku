@@ -256,7 +256,7 @@ T.Popup {
             fill: "white"
             path: root._moving
                   ? Spatial.dropdown(width, height, root._reveal, root._bend,
-                                     LithicTokens.cut.overlay * Lithic.scaleOf(unfoldShape),
+                                     _s.corner.menu * Lithic.scaleOf(unfoldShape),
                                      _s.size.dropdownCrest, root._edge)
                   : ""
         }

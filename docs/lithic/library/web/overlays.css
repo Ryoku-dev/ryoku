@@ -58,16 +58,11 @@
   max-block-size: min(var(--l-menu-cap), var(--l-menu-available, var(--l-menu-cap)));
   box-sizing: border-box;
   overflow: hidden;
-  clip-path: var(--l-cut-on) polygon(
-    var(--l-actual-tl, var(--lithic-cut-menu)) 0,
-    calc(100% - var(--l-actual-tr, var(--lithic-cut-menu))) 0,
-    100% var(--l-actual-tr, var(--lithic-cut-menu)),
-    100% calc(100% - var(--l-actual-br, var(--lithic-cut-menu))),
-    calc(100% - var(--l-actual-br, var(--lithic-cut-menu))) 100%,
-    var(--l-actual-bl, var(--lithic-cut-menu)) 100%,
-    0 calc(100% - var(--l-actual-bl, var(--lithic-cut-menu))),
-    0 var(--l-actual-tl, var(--lithic-cut-menu))
-  );
+  --l-path-tl: var(--l-actual-tl, var(--lithic-corner-menu));
+  --l-path-tr: var(--l-actual-tr, var(--lithic-corner-menu));
+  --l-path-br: var(--l-actual-br, var(--lithic-corner-menu));
+  --l-path-bl: var(--l-actual-bl, var(--lithic-corner-menu));
+  clip-path: var(--l-cut-on) polygon(var(--l-cut-path));
 }
 
 .l-menu:has(> .l-menu__viewport) {
@@ -125,13 +120,14 @@
 .l-menu-item::before {
   --l-ring-width: var(--lithic-size-focus-ring-width);
   --l-ring-gap: var(--lithic-size-focus-ring-gap);
-  --l-ring-cut: var(--lithic-cut-small);
+  --l-ring-cut: var(--lithic-corner-menu-item);
   --l-ring-grown: calc(var(--l-ring-cut) + min(var(--l-ring-cut), var(--lithic-size-focus-cut-grow)));
-  --l-ring-outer: calc(var(--l-ring-grown) + var(--l-ring-width) + var(--l-ring-gap));
-  --l-ring-inner: calc(var(--l-ring-width) + var(--l-ring-grown) + var(--l-ring-gap));
   --l-row-out: calc(var(--l-ring-width) + var(--l-ring-gap));
-  --l-row-cut: var(--lithic-cut-small);
+  --l-row-cut: var(--lithic-corner-menu-item);
   --l-row-mid: calc(var(--l-ring-width) + var(--l-ring-gap) / 2);
+  /* the fill is four quarters that never overlap, so a see-through one stays even */
+  --l-row-w: round(calc(50% - var(--l-row-mid)), 1px);
+  --l-row-h: round(calc(50% - var(--l-row-mid)), 1px);
   --l-row-leg: calc(var(--l-row-cut) + var(--l-ring-gap) * 0.292893);
   content: "";
   position: absolute;
@@ -139,43 +135,40 @@
   z-index: -1;
   pointer-events: none;
   background:
-    linear-gradient(var(--l-plane-fill), var(--l-plane-fill)) var(--l-row-mid) calc(var(--l-row-mid) + var(--l-row-leg)) / calc(100% - 2 * var(--l-row-mid)) calc(100% - 2 * var(--l-row-mid) - 2 * var(--l-row-leg)) no-repeat,
-    linear-gradient(var(--l-plane-fill), var(--l-plane-fill)) calc(var(--l-row-mid) + var(--l-row-leg)) var(--l-row-mid) / calc(100% - 2 * var(--l-row-mid) - 2 * var(--l-row-leg)) calc(100% - 2 * var(--l-row-mid)) no-repeat,
-    linear-gradient(135deg, transparent 50%, var(--l-plane-fill) 50%) left var(--l-row-mid) top var(--l-row-mid) / var(--l-row-leg) var(--l-row-leg) no-repeat,
-    linear-gradient(225deg, transparent 50%, var(--l-plane-fill) 50%) right var(--l-row-mid) top var(--l-row-mid) / var(--l-row-leg) var(--l-row-leg) no-repeat,
-    linear-gradient(315deg, transparent 50%, var(--l-plane-fill) 50%) right var(--l-row-mid) bottom var(--l-row-mid) / var(--l-row-leg) var(--l-row-leg) no-repeat,
-    linear-gradient(45deg, transparent 50%, var(--l-plane-fill) 50%) left var(--l-row-mid) bottom var(--l-row-mid) / var(--l-row-leg) var(--l-row-leg) no-repeat,
+    linear-gradient(135deg, transparent calc(var(--l-row-leg) * .7071), var(--l-plane-fill) 0) left var(--l-row-mid) top var(--l-row-mid) / var(--l-row-w) var(--l-row-h) no-repeat,
+    linear-gradient(225deg, transparent calc(var(--l-row-leg) * .7071), var(--l-plane-fill) 0) right var(--l-row-mid) top var(--l-row-mid) / calc(100% - 2 * var(--l-row-mid) - var(--l-row-w)) var(--l-row-h) no-repeat,
+    linear-gradient(315deg, transparent calc(var(--l-row-leg) * .7071), var(--l-plane-fill) 0) right var(--l-row-mid) bottom var(--l-row-mid) / calc(100% - 2 * var(--l-row-mid) - var(--l-row-w)) calc(100% - 2 * var(--l-row-mid) - var(--l-row-h)) no-repeat,
+    linear-gradient(45deg, transparent calc(var(--l-row-leg) * .7071), var(--l-plane-fill) 0) left var(--l-row-mid) bottom var(--l-row-mid) / var(--l-row-w) calc(100% - 2 * var(--l-row-mid) - var(--l-row-h)) no-repeat,
     var(--l-ring-color);
-  clip-path: var(--l-cut-on) polygon(evenodd,
-    var(--l-ring-outer) 0,
-    calc(100% - var(--l-ring-outer)) 0,
-    100% var(--l-ring-outer),
-    100% calc(100% - var(--l-ring-outer)),
-    calc(100% - var(--l-ring-outer)) 100%,
-    var(--l-ring-outer) 100%,
-    0 calc(100% - var(--l-ring-outer)),
-    0 var(--l-ring-outer),
-    var(--l-ring-outer) 0,
-    var(--l-ring-inner) var(--l-ring-width),
-    var(--l-ring-width) var(--l-ring-inner),
-    var(--l-ring-width) calc(100% - var(--l-ring-inner)),
-    var(--l-ring-inner) calc(100% - var(--l-ring-width)),
-    calc(100% - var(--l-ring-inner)) calc(100% - var(--l-ring-width)),
-    calc(100% - var(--l-ring-width)) calc(100% - var(--l-ring-inner)),
-    calc(100% - var(--l-ring-width)) var(--l-ring-inner),
-    calc(100% - var(--l-ring-inner)) var(--l-ring-width),
-    var(--l-ring-inner) var(--l-ring-width),
-    calc(var(--l-row-out) + var(--l-row-cut)) var(--l-row-out),
-    calc(100% - var(--l-row-out) - var(--l-row-cut)) var(--l-row-out),
-    calc(100% - var(--l-row-out)) calc(var(--l-row-out) + var(--l-row-cut)),
-    calc(100% - var(--l-row-out)) calc(100% - var(--l-row-out) - var(--l-row-cut)),
-    calc(100% - var(--l-row-out) - var(--l-row-cut)) calc(100% - var(--l-row-out)),
-    calc(var(--l-row-out) + var(--l-row-cut)) calc(100% - var(--l-row-out)),
-    var(--l-row-out) calc(100% - var(--l-row-out) - var(--l-row-cut)),
-    var(--l-row-out) calc(var(--l-row-out) + var(--l-row-cut)),
-    calc(var(--l-row-out) + var(--l-row-cut)) var(--l-row-out),
-    var(--l-ring-inner) var(--l-ring-width),
-    var(--l-ring-outer) 0
+  --l-path: var(--l-ring-grown);
+  --l-path-in: var(--l-ring-width);
+  clip-path: var(--l-cut-on) polygon(evenodd, var(--l-cut-path), var(--l-cut-inside),
+    calc(var(--l-row-out) + 1.27 * var(--l-row-cut)) var(--l-row-out),
+    calc(100% - var(--l-row-out) - 1.27 * var(--l-row-cut)) var(--l-row-out),
+    calc(100% - var(--l-row-out) - 1.02 * var(--l-row-cut)) calc(var(--l-row-out) + 0.0475 * var(--l-row-cut)),
+    calc(100% - var(--l-row-out) - 0.81 * var(--l-row-cut)) calc(var(--l-row-out) + 0.19 * var(--l-row-cut)),
+    calc(100% - var(--l-row-out) - 0.19 * var(--l-row-cut)) calc(var(--l-row-out) + 0.81 * var(--l-row-cut)),
+    calc(100% - var(--l-row-out) - 0.0475 * var(--l-row-cut)) calc(var(--l-row-out) + 1.02 * var(--l-row-cut)),
+    calc(100% - var(--l-row-out)) calc(var(--l-row-out) + 1.27 * var(--l-row-cut)),
+    calc(100% - var(--l-row-out)) calc(100% - var(--l-row-out) - 1.27 * var(--l-row-cut)),
+    calc(100% - var(--l-row-out) - 0.0475 * var(--l-row-cut)) calc(100% - var(--l-row-out) - 1.02 * var(--l-row-cut)),
+    calc(100% - var(--l-row-out) - 0.19 * var(--l-row-cut)) calc(100% - var(--l-row-out) - 0.81 * var(--l-row-cut)),
+    calc(100% - var(--l-row-out) - 0.81 * var(--l-row-cut)) calc(100% - var(--l-row-out) - 0.19 * var(--l-row-cut)),
+    calc(100% - var(--l-row-out) - 1.02 * var(--l-row-cut)) calc(100% - var(--l-row-out) - 0.0475 * var(--l-row-cut)),
+    calc(100% - var(--l-row-out) - 1.27 * var(--l-row-cut)) calc(100% - var(--l-row-out)),
+    calc(var(--l-row-out) + 1.27 * var(--l-row-cut)) calc(100% - var(--l-row-out)),
+    calc(var(--l-row-out) + 1.02 * var(--l-row-cut)) calc(100% - var(--l-row-out) - 0.0475 * var(--l-row-cut)),
+    calc(var(--l-row-out) + 0.81 * var(--l-row-cut)) calc(100% - var(--l-row-out) - 0.19 * var(--l-row-cut)),
+    calc(var(--l-row-out) + 0.19 * var(--l-row-cut)) calc(100% - var(--l-row-out) - 0.81 * var(--l-row-cut)),
+    calc(var(--l-row-out) + 0.0475 * var(--l-row-cut)) calc(100% - var(--l-row-out) - 1.02 * var(--l-row-cut)),
+    var(--l-row-out) calc(100% - var(--l-row-out) - 1.27 * var(--l-row-cut)),
+    var(--l-row-out) calc(var(--l-row-out) + 1.27 * var(--l-row-cut)),
+    calc(var(--l-row-out) + 0.0475 * var(--l-row-cut)) calc(var(--l-row-out) + 1.02 * var(--l-row-cut)),
+    calc(var(--l-row-out) + 0.19 * var(--l-row-cut)) calc(var(--l-row-out) + 0.81 * var(--l-row-cut)),
+    calc(var(--l-row-out) + 0.81 * var(--l-row-cut)) calc(var(--l-row-out) + 0.19 * var(--l-row-cut)),
+    calc(var(--l-row-out) + 1.02 * var(--l-row-cut)) calc(var(--l-row-out) + 0.0475 * var(--l-row-cut)),
+    calc(var(--l-row-out) + 1.27 * var(--l-row-cut)) var(--l-row-out),
+    var(--l-cut-inside-from)
   );
 }
 
@@ -302,7 +295,7 @@
 }
 
 .l-picker:is(:active, [data-l-state="pressed"]):not(:disabled):not([aria-disabled="true"]) {
-  --l-cut-depth: var(--lithic-size-control-press-cut-grow);
+  --l-cut-depth: var(--l-press-grow);
   transform: translateY(var(--lithic-size-control-press-sink));
 }
 
@@ -531,7 +524,7 @@
 }
 
 .l-placard-action:is(:active, [data-l-state="pressed"]) {
-  --l-cut-depth: var(--lithic-size-control-press-cut-grow);
+  --l-cut-depth: var(--l-press-grow);
   transform: translateY(var(--lithic-size-control-press-sink));
 }
 
@@ -587,13 +580,9 @@
   pointer-events: none;
 }
 
-.l-app-frame[data-l-size-class="compact"] .l-rail-selection {
-  --l-cut: var(--lithic-cut-small);
-}
-
 .l-rail-home,
 .l-rail-destination {
-  --l-cut: var(--lithic-cut-mid);
+  --l-cut: var(--lithic-corner-rail-item);
   --l-fill: transparent;
   width: var(--lithic-size-rail-destination-expanded);
   min-height: var(--lithic-size-rail-destination-expanded);
@@ -710,16 +699,8 @@
   place-items: center;
   background: var(--lithic-sel);
   color: var(--lithic-on-sel);
-  clip-path: var(--l-cut-on) polygon(
-    var(--l-brand-cut) 0,
-    calc(100% - var(--l-brand-cut)) 0,
-    100% var(--l-brand-cut),
-    100% calc(100% - var(--l-brand-cut)),
-    calc(100% - var(--l-brand-cut)) 100%,
-    var(--l-brand-cut) 100%,
-    0 calc(100% - var(--l-brand-cut)),
-    0 var(--l-brand-cut)
-  );
+  --l-path: var(--l-brand-cut);
+  clip-path: var(--l-cut-on) polygon(var(--l-cut-path));
 }
 
 .l-brand-mark svg {
@@ -773,7 +754,7 @@
 }
 
 .l-new-plaque:is(:active, [data-l-state="pressed"]) {
-  --l-cut-depth: var(--lithic-size-control-press-cut-grow);
+  --l-cut-depth: var(--l-press-grow);
   transform: translateY(var(--lithic-size-control-press-sink));
 }
 
@@ -826,7 +807,7 @@
 
 /* overlays.js glides one plane under the current section; the link itself stays clear */
 .l-section-index__mark {
-  --l-cut: var(--lithic-cut-small);
+  --l-cut: var(--lithic-corner-nav);
   position: absolute;
   inset: 0 auto auto 0;
   z-index: 0;
@@ -1085,7 +1066,6 @@ svg.l-engraved-chart {
 }
 
 .l-app-frame[data-l-size-class="compact"] .l-new-plaque {
-  --l-cut: var(--lithic-cut-small);
   max-width: var(--lithic-size-new-plaque-width-compact);
   min-height: var(--lithic-size-new-plaque-height-compact);
   justify-self: center;

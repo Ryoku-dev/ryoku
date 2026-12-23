@@ -152,7 +152,8 @@ Each token candidate list is checked against `Qt.fontFamilies()` in order, and t
 | `hoverInk(ink, t)` | Transparent-control hover ink. |
 | `hoverPlane(plane, t)` | Plane hover transition toward `stone3`; `stone4` instead mixes in `fg` at the hover-plane alpha. |
 | `pressRow(fill, t)` | Row and menu press tint. |
-| `pressCutGrow` | Extra cut depth while a control is pressed. |
+| `pressCutGrow` | Extra cut depth while a control that names its own cut is pressed; a part has a pressed corner of its own. |
+| `cutSize(cut, width, height)` | A cut fitted to its shape in Lithic: half on 32, all at 64, one and a half times at 320. `CutRect` and `CutClip` apply it to a `cut` you name, never to a `part`. |
 | `pressSink` | Content offset while a control is pressed. |
 | `disabledOpacity` | Whole-control opacity while disabled. Never run hover while disabled. |
 | `focusColor` | Keyboard focus ring colour. |
@@ -360,7 +361,7 @@ Role-aware text.
 
 This reference covers the 57 component types after the `# components` marker in `Lithic/qmldir`. Each API list names the properties, signals, and functions added by Lithic, plus the inherited template members used in normal calls. Standard Qt Quick properties remain available. A `previewState` accepts `""`, `hover`, `pressed`, or `focus`, plus the extra states a component names below. A component only responds to states it can draw.
 
-Fields (`TextField`, `Search`, the `Picker` anchor and the `Stepper` value box) share one surface: `field` fill, a 1 dp `edge` hairline at rest, an `fg2` hairline with focus and `jasper` on error. Selected rows, chips and segments are a `sel` fill and nothing more.
+Fields (`TextField`, `Search`, the `Picker` anchor and the `Stepper` value box) share one surface: a 1 dp `edge` hairline at rest, over the `field` fill in light mode and over nothing in dark, an `fg2` hairline with focus and `jasper` on error. Selected rows, chips and segments are a `sel` fill and nothing more.
 
 ### Controls
 

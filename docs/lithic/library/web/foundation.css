@@ -98,6 +98,109 @@ button {
   -webkit-font-smoothing: antialiased;
 }
 
+/* The cut outline, once. A plane names its cut as --l-path, or a corner of its own as --l-path-tl to
+   --l-path-bl, and clips itself to --l-cut-path; a hairline or a ring of --l-path-in adds --l-cut-inside.
+   Each corner is one 45 degree face, and the line eases into it over a small shoulder: 0.27 of the
+   cut along the edge and 0.19 into the face, as spatial.js and CutPlane.qml draw it. Both lists end
+   where they begin, so contours join without a sliver. */
+@property --l-path { syntax: "*"; inherits: false; }
+@property --l-path-tl { syntax: "*"; inherits: false; }
+@property --l-path-tr { syntax: "*"; inherits: false; }
+@property --l-path-br { syntax: "*"; inherits: false; }
+@property --l-path-bl { syntax: "*"; inherits: false; }
+@property --l-path-in { syntax: "*"; inherits: false; }
+
+.l-cut::after,
+.l-cut::before,
+.l-filter::after,
+.l-tab::before,
+.l-slider-field::after,
+.l-focus-ring::before,
+:is(.l-plaque, .l-icon-plaque)::before,
+:is(.l-plaque, .l-icon-plaque)::after,
+.l-text-field,
+.l-toggle::before,
+.l-toggle::after,
+.l-filter::before,
+.l-color-field__swatch,
+.l-color-field__chip,
+.l-color-field__swatch::before,
+.l-color-field__chip::before,
+.l-segment::before,
+.l-menu,
+.l-menu-item::before,
+.l-brand-mark,
+.l-tablet::after,
+.l-tablet::before,
+.l-setting-row::before,
+.l-setting-row::after,
+.l-design-tile__preview,
+.l-design-tile__text,
+.l-list-editor__item::before {
+  --l-p-tl: var(--l-path-tl, var(--l-path));
+  --l-p-tr: var(--l-path-tr, var(--l-path));
+  --l-p-br: var(--l-path-br, var(--l-path));
+  --l-p-bl: var(--l-path-bl, var(--l-path));
+  --l-p-in: var(--l-path-in, 0px);
+  --l-q-tl: max(0px, calc(var(--l-p-tl) - var(--l-p-in) * 0.585786));
+  --l-q-tr: max(0px, calc(var(--l-p-tr) - var(--l-p-in) * 0.585786));
+  --l-q-br: max(0px, calc(var(--l-p-br) - var(--l-p-in) * 0.585786));
+  --l-q-bl: max(0px, calc(var(--l-p-bl) - var(--l-p-in) * 0.585786));
+  --l-cut-path:
+    calc(1.27 * var(--l-p-tl)) 0,
+    calc(100% - 1.27 * var(--l-p-tr)) 0,
+    calc(100% - 1.02 * var(--l-p-tr)) calc(0.0475 * var(--l-p-tr)),
+    calc(100% - 0.81 * var(--l-p-tr)) calc(0.19 * var(--l-p-tr)),
+    calc(100% - 0.19 * var(--l-p-tr)) calc(0.81 * var(--l-p-tr)),
+    calc(100% - 0.0475 * var(--l-p-tr)) calc(1.02 * var(--l-p-tr)),
+    100% calc(1.27 * var(--l-p-tr)),
+    100% calc(100% - 1.27 * var(--l-p-br)),
+    calc(100% - 0.0475 * var(--l-p-br)) calc(100% - 1.02 * var(--l-p-br)),
+    calc(100% - 0.19 * var(--l-p-br)) calc(100% - 0.81 * var(--l-p-br)),
+    calc(100% - 0.81 * var(--l-p-br)) calc(100% - 0.19 * var(--l-p-br)),
+    calc(100% - 1.02 * var(--l-p-br)) calc(100% - 0.0475 * var(--l-p-br)),
+    calc(100% - 1.27 * var(--l-p-br)) 100%,
+    calc(1.27 * var(--l-p-bl)) 100%,
+    calc(1.02 * var(--l-p-bl)) calc(100% - 0.0475 * var(--l-p-bl)),
+    calc(0.81 * var(--l-p-bl)) calc(100% - 0.19 * var(--l-p-bl)),
+    calc(0.19 * var(--l-p-bl)) calc(100% - 0.81 * var(--l-p-bl)),
+    calc(0.0475 * var(--l-p-bl)) calc(100% - 1.02 * var(--l-p-bl)),
+    0 calc(100% - 1.27 * var(--l-p-bl)),
+    0 calc(1.27 * var(--l-p-tl)),
+    calc(0.0475 * var(--l-p-tl)) calc(1.02 * var(--l-p-tl)),
+    calc(0.19 * var(--l-p-tl)) calc(0.81 * var(--l-p-tl)),
+    calc(0.81 * var(--l-p-tl)) calc(0.19 * var(--l-p-tl)),
+    calc(1.02 * var(--l-p-tl)) calc(0.0475 * var(--l-p-tl)),
+    calc(1.27 * var(--l-p-tl)) 0;
+  --l-cut-inside:
+    calc(var(--l-p-in) + 1.27 * var(--l-q-tl)) var(--l-p-in),
+    calc(100% - var(--l-p-in) - 1.27 * var(--l-q-tr)) var(--l-p-in),
+    calc(100% - var(--l-p-in) - 1.02 * var(--l-q-tr)) calc(var(--l-p-in) + 0.0475 * var(--l-q-tr)),
+    calc(100% - var(--l-p-in) - 0.81 * var(--l-q-tr)) calc(var(--l-p-in) + 0.19 * var(--l-q-tr)),
+    calc(100% - var(--l-p-in) - 0.19 * var(--l-q-tr)) calc(var(--l-p-in) + 0.81 * var(--l-q-tr)),
+    calc(100% - var(--l-p-in) - 0.0475 * var(--l-q-tr)) calc(var(--l-p-in) + 1.02 * var(--l-q-tr)),
+    calc(100% - var(--l-p-in)) calc(var(--l-p-in) + 1.27 * var(--l-q-tr)),
+    calc(100% - var(--l-p-in)) calc(100% - var(--l-p-in) - 1.27 * var(--l-q-br)),
+    calc(100% - var(--l-p-in) - 0.0475 * var(--l-q-br)) calc(100% - var(--l-p-in) - 1.02 * var(--l-q-br)),
+    calc(100% - var(--l-p-in) - 0.19 * var(--l-q-br)) calc(100% - var(--l-p-in) - 0.81 * var(--l-q-br)),
+    calc(100% - var(--l-p-in) - 0.81 * var(--l-q-br)) calc(100% - var(--l-p-in) - 0.19 * var(--l-q-br)),
+    calc(100% - var(--l-p-in) - 1.02 * var(--l-q-br)) calc(100% - var(--l-p-in) - 0.0475 * var(--l-q-br)),
+    calc(100% - var(--l-p-in) - 1.27 * var(--l-q-br)) calc(100% - var(--l-p-in)),
+    calc(var(--l-p-in) + 1.27 * var(--l-q-bl)) calc(100% - var(--l-p-in)),
+    calc(var(--l-p-in) + 1.02 * var(--l-q-bl)) calc(100% - var(--l-p-in) - 0.0475 * var(--l-q-bl)),
+    calc(var(--l-p-in) + 0.81 * var(--l-q-bl)) calc(100% - var(--l-p-in) - 0.19 * var(--l-q-bl)),
+    calc(var(--l-p-in) + 0.19 * var(--l-q-bl)) calc(100% - var(--l-p-in) - 0.81 * var(--l-q-bl)),
+    calc(var(--l-p-in) + 0.0475 * var(--l-q-bl)) calc(100% - var(--l-p-in) - 1.02 * var(--l-q-bl)),
+    var(--l-p-in) calc(100% - var(--l-p-in) - 1.27 * var(--l-q-bl)),
+    var(--l-p-in) calc(var(--l-p-in) + 1.27 * var(--l-q-tl)),
+    calc(var(--l-p-in) + 0.0475 * var(--l-q-tl)) calc(var(--l-p-in) + 1.02 * var(--l-q-tl)),
+    calc(var(--l-p-in) + 0.19 * var(--l-q-tl)) calc(var(--l-p-in) + 0.81 * var(--l-q-tl)),
+    calc(var(--l-p-in) + 0.81 * var(--l-q-tl)) calc(var(--l-p-in) + 0.19 * var(--l-q-tl)),
+    calc(var(--l-p-in) + 1.02 * var(--l-q-tl)) calc(var(--l-p-in) + 0.0475 * var(--l-q-tl)),
+    calc(var(--l-p-in) + 1.27 * var(--l-q-tl)) var(--l-p-in);
+  --l-cut-inside-from: calc(var(--l-p-in) + 1.27 * var(--l-q-tl)) var(--l-p-in);
+}
+
 .l-cut {
   --l-cut-depth: 0px;
   --l-fill: var(--lithic-stone2);
@@ -107,10 +210,6 @@ button {
   --l-actual-tr: calc(var(--l-cut-tr, var(--l-cut, var(--lithic-cut-mid))) + var(--l-cut-depth));
   --l-actual-br: calc(var(--l-cut-br, var(--l-cut, var(--lithic-cut-mid))) + var(--l-cut-depth));
   --l-actual-bl: calc(var(--l-cut-bl, var(--l-cut, var(--lithic-cut-mid))) + var(--l-cut-depth));
-  --l-inner-tl: max(0px, calc(var(--l-actual-tl) - var(--l-stroke-width) * 0.585786));
-  --l-inner-tr: max(0px, calc(var(--l-actual-tr) - var(--l-stroke-width) * 0.585786));
-  --l-inner-br: max(0px, calc(var(--l-actual-br) - var(--l-stroke-width) * 0.585786));
-  --l-inner-bl: max(0px, calc(var(--l-actual-bl) - var(--l-stroke-width) * 0.585786));
   position: relative;
   isolation: isolate;
   border: 0;
@@ -128,39 +227,22 @@ button {
 .l-cut::after {
   z-index: -2;
   background: var(--l-fill);
-  clip-path: var(--l-cut-on) polygon(
-    var(--l-actual-tl) 0,
-    calc(100% - var(--l-actual-tr)) 0,
-    100% var(--l-actual-tr),
-    100% calc(100% - var(--l-actual-br)),
-    calc(100% - var(--l-actual-br)) 100%,
-    var(--l-actual-bl) 100%,
-    0 calc(100% - var(--l-actual-bl)),
-    0 var(--l-actual-tl)
-  );
+  --l-path-tl: var(--l-actual-tl);
+  --l-path-tr: var(--l-actual-tr);
+  --l-path-br: var(--l-actual-br);
+  --l-path-bl: var(--l-actual-bl);
+  clip-path: var(--l-cut-on) polygon(var(--l-cut-path));
 }
 
 .l-cut::before {
   z-index: -1;
   background: var(--l-stroke);
-  clip-path: var(--l-cut-on) polygon(evenodd,
-    var(--l-actual-tl) 0,
-    calc(100% - var(--l-actual-tr)) 0,
-    100% var(--l-actual-tr),
-    100% calc(100% - var(--l-actual-br)),
-    calc(100% - var(--l-actual-br)) 100%,
-    var(--l-actual-bl) 100%,
-    0 calc(100% - var(--l-actual-bl)),
-    0 var(--l-actual-tl),
-    calc(var(--l-stroke-width) + var(--l-inner-tl)) var(--l-stroke-width),
-    var(--l-stroke-width) calc(var(--l-stroke-width) + var(--l-inner-tl)),
-    var(--l-stroke-width) calc(100% - var(--l-stroke-width) - var(--l-inner-bl)),
-    calc(var(--l-stroke-width) + var(--l-inner-bl)) calc(100% - var(--l-stroke-width)),
-    calc(100% - var(--l-stroke-width) - var(--l-inner-br)) calc(100% - var(--l-stroke-width)),
-    calc(100% - var(--l-stroke-width)) calc(100% - var(--l-stroke-width) - var(--l-inner-br)),
-    calc(100% - var(--l-stroke-width)) calc(var(--l-stroke-width) + var(--l-inner-tr)),
-    calc(100% - var(--l-stroke-width) - var(--l-inner-tr)) var(--l-stroke-width)
-  );
+  --l-path-tl: var(--l-actual-tl);
+  --l-path-tr: var(--l-actual-tr);
+  --l-path-br: var(--l-actual-br);
+  --l-path-bl: var(--l-actual-bl);
+  --l-path-in: var(--l-stroke-width);
+  clip-path: var(--l-cut-on) polygon(evenodd, var(--l-cut-path), var(--l-cut-inside));
 }
 
 /* while a plane moves, spatial.js writes its outline; at rest it is the cut above again */
@@ -184,32 +266,15 @@ button {
   --l-ring-width: var(--lithic-size-focus-ring-width);
   --l-ring-gap: var(--lithic-size-focus-ring-gap);
   --l-ring-grown: calc(var(--l-ring-cut) + min(var(--l-ring-cut), var(--lithic-size-focus-cut-grow)));
-  --l-ring-outer: calc(var(--l-ring-grown) + var(--l-ring-width) + var(--l-ring-gap));
-  --l-ring-inner: calc(var(--l-ring-width) + var(--l-ring-grown) + var(--l-ring-gap));
   content: "";
   position: absolute;
   inset: calc(-1 * (var(--l-ring-width) + var(--l-ring-gap)));
   z-index: 3;
   opacity: 0;
   background: var(--lithic-paint-focus);
-  clip-path: var(--l-cut-on) polygon(evenodd,
-    var(--l-ring-outer) 0,
-    calc(100% - var(--l-ring-outer)) 0,
-    100% var(--l-ring-outer),
-    100% calc(100% - var(--l-ring-outer)),
-    calc(100% - var(--l-ring-outer)) 100%,
-    var(--l-ring-outer) 100%,
-    0 calc(100% - var(--l-ring-outer)),
-    0 var(--l-ring-outer),
-    var(--l-ring-inner) var(--l-ring-width),
-    var(--l-ring-width) var(--l-ring-inner),
-    var(--l-ring-width) calc(100% - var(--l-ring-inner)),
-    var(--l-ring-inner) calc(100% - var(--l-ring-width)),
-    calc(100% - var(--l-ring-inner)) calc(100% - var(--l-ring-width)),
-    calc(100% - var(--l-ring-width)) calc(100% - var(--l-ring-inner)),
-    calc(100% - var(--l-ring-width)) var(--l-ring-inner),
-    calc(100% - var(--l-ring-inner)) var(--l-ring-width)
-  );
+  --l-path: var(--l-ring-grown);
+  --l-path-in: var(--l-ring-width);
+  clip-path: var(--l-cut-on) polygon(evenodd, var(--l-cut-path), var(--l-cut-inside));
   pointer-events: none;
   transition: opacity var(--lithic-motion-focus-out) var(--lithic-motion-curve);
 }
@@ -235,28 +300,29 @@ button {
 }
 
 .l-spatial-shape.l-soft-shoulders {
-  --s: calc(var(--cut) * .32 * var(--soften, 0));
-  clip-path: shape(from calc(var(--x0) + var(--s)) var(--top),
-    curve to var(--mx) calc(var(--top) - var(--bow)) with calc(var(--x0) + 3 * var(--s)) var(--top) / calc(var(--mx) - (var(--mx) - var(--x0)) * .54) calc(var(--top) - var(--bow)),
-    curve to calc(var(--x1) - var(--s)) var(--top) with calc(var(--mx) + (var(--x1) - var(--mx)) * .54) calc(var(--top) - var(--bow)) / calc(var(--x1) - 3 * var(--s)) var(--top),
-    curve to calc(var(--x1) + var(--s)) calc(var(--top) + var(--s)) with var(--x1) var(--top),
-    line to calc(var(--right) - var(--s)) calc(var(--y0) - var(--s)),
-    curve to var(--right) calc(var(--y0) + var(--s)) with var(--right) var(--y0),
-    curve to calc(var(--right) + var(--bow)) var(--my) with var(--right) calc(var(--y0) + 3 * var(--s)) / calc(var(--right) + var(--bow)) calc(var(--my) - (var(--my) - var(--y0)) * .54),
-    curve to var(--right) calc(var(--y1) - var(--s)) with calc(var(--right) + var(--bow)) calc(var(--my) + (var(--y1) - var(--my)) * .54) / var(--right) calc(var(--y1) - 3 * var(--s)),
-    curve to calc(var(--right) - var(--s)) calc(var(--y1) + var(--s)) with var(--right) var(--y1),
-    line to calc(var(--x1) + var(--s)) calc(var(--bottom) - var(--s)),
-    curve to calc(var(--x1) - var(--s)) var(--bottom) with var(--x1) var(--bottom),
-    curve to var(--mx) calc(var(--bottom) + var(--bow)) with calc(var(--x1) - 3 * var(--s)) var(--bottom) / calc(var(--mx) + (var(--x1) - var(--mx)) * .54) calc(var(--bottom) + var(--bow)),
-    curve to calc(var(--x0) + var(--s)) var(--bottom) with calc(var(--mx) - (var(--mx) - var(--x0)) * .54) calc(var(--bottom) + var(--bow)) / calc(var(--x0) + 3 * var(--s)) var(--bottom),
-    curve to calc(var(--x0) - var(--s)) calc(var(--bottom) - var(--s)) with var(--x0) var(--bottom),
-    line to calc(var(--left) + var(--s)) calc(var(--y1) + var(--s)),
-    curve to var(--left) calc(var(--y1) - var(--s)) with var(--left) var(--y1),
-    curve to calc(var(--left) - var(--bow)) var(--my) with var(--left) calc(var(--y1) - 3 * var(--s)) / calc(var(--left) - var(--bow)) calc(var(--my) + (var(--y1) - var(--my)) * .54),
-    curve to var(--left) calc(var(--y0) + var(--s)) with calc(var(--left) - var(--bow)) calc(var(--my) - (var(--my) - var(--y0)) * .54) / var(--left) calc(var(--y0) + 3 * var(--s)),
-    curve to calc(var(--left) + var(--s)) calc(var(--y0) - var(--s)) with var(--left) var(--y0),
-    line to calc(var(--x0) - var(--s)) calc(var(--top) + var(--s)),
-    curve to calc(var(--x0) + var(--s)) var(--top) with var(--x0) var(--top), close);
+  --e: calc(var(--cut) * (.27 + .05 * var(--soften, 0)));
+  --f: calc(var(--cut) * (.19 + .13 * var(--soften, 0)));
+  clip-path: shape(from calc(var(--x0) + var(--e)) var(--top),
+    curve to var(--mx) calc(var(--top) - var(--bow)) with calc(var(--x0) + 3 * var(--e)) var(--top) / calc(var(--mx) - (var(--mx) - var(--x0)) * .54) calc(var(--top) - var(--bow)),
+    curve to calc(var(--x1) - var(--e)) var(--top) with calc(var(--mx) + (var(--x1) - var(--mx)) * .54) calc(var(--top) - var(--bow)) / calc(var(--x1) - 3 * var(--e)) var(--top),
+    curve to calc(var(--x1) + var(--f)) calc(var(--top) + var(--f)) with var(--x1) var(--top),
+    line to calc(var(--right) - var(--f)) calc(var(--y0) - var(--f)),
+    curve to var(--right) calc(var(--y0) + var(--e)) with var(--right) var(--y0),
+    curve to calc(var(--right) + var(--bow)) var(--my) with var(--right) calc(var(--y0) + 3 * var(--e)) / calc(var(--right) + var(--bow)) calc(var(--my) - (var(--my) - var(--y0)) * .54),
+    curve to var(--right) calc(var(--y1) - var(--e)) with calc(var(--right) + var(--bow)) calc(var(--my) + (var(--y1) - var(--my)) * .54) / var(--right) calc(var(--y1) - 3 * var(--e)),
+    curve to calc(var(--right) - var(--f)) calc(var(--y1) + var(--f)) with var(--right) var(--y1),
+    line to calc(var(--x1) + var(--f)) calc(var(--bottom) - var(--f)),
+    curve to calc(var(--x1) - var(--e)) var(--bottom) with var(--x1) var(--bottom),
+    curve to var(--mx) calc(var(--bottom) + var(--bow)) with calc(var(--x1) - 3 * var(--e)) var(--bottom) / calc(var(--mx) + (var(--x1) - var(--mx)) * .54) calc(var(--bottom) + var(--bow)),
+    curve to calc(var(--x0) + var(--e)) var(--bottom) with calc(var(--mx) - (var(--mx) - var(--x0)) * .54) calc(var(--bottom) + var(--bow)) / calc(var(--x0) + 3 * var(--e)) var(--bottom),
+    curve to calc(var(--x0) - var(--f)) calc(var(--bottom) - var(--f)) with var(--x0) var(--bottom),
+    line to calc(var(--left) + var(--f)) calc(var(--y1) + var(--f)),
+    curve to var(--left) calc(var(--y1) - var(--e)) with var(--left) var(--y1),
+    curve to calc(var(--left) - var(--bow)) var(--my) with var(--left) calc(var(--y1) - 3 * var(--e)) / calc(var(--left) - var(--bow)) calc(var(--my) + (var(--y1) - var(--my)) * .54),
+    curve to var(--left) calc(var(--y0) + var(--e)) with calc(var(--left) - var(--bow)) calc(var(--my) - (var(--my) - var(--y0)) * .54) / var(--left) calc(var(--y0) + 3 * var(--e)),
+    curve to calc(var(--left) + var(--f)) calc(var(--y0) - var(--f)) with var(--left) var(--y0),
+    line to calc(var(--x0) - var(--f)) calc(var(--top) + var(--f)),
+    curve to calc(var(--x0) + var(--e)) var(--top) with var(--x0) var(--top), close);
 }
 
 .l-place-row,
@@ -400,24 +466,12 @@ button {
   z-index: 3;
   opacity: 0;
   background: var(--lithic-paint-focus);
-  clip-path: var(--l-cut-on) polygon(evenodd,
-    calc(var(--l-focus-tl) + var(--l-focus-width) + var(--l-focus-offset)) 0,
-    calc(100% - var(--l-focus-tr) - var(--l-focus-width) - var(--l-focus-offset)) 0,
-    100% calc(var(--l-focus-tr) + var(--l-focus-width) + var(--l-focus-offset)),
-    100% calc(100% - var(--l-focus-br) - var(--l-focus-width) - var(--l-focus-offset)),
-    calc(100% - var(--l-focus-br) - var(--l-focus-width) - var(--l-focus-offset)) 100%,
-    calc(var(--l-focus-bl) + var(--l-focus-width) + var(--l-focus-offset)) 100%,
-    0 calc(100% - var(--l-focus-bl) - var(--l-focus-width) - var(--l-focus-offset)),
-    0 calc(var(--l-focus-tl) + var(--l-focus-width) + var(--l-focus-offset)),
-    calc(var(--l-focus-width) + var(--l-focus-tl) + var(--l-focus-offset)) var(--l-focus-width),
-    var(--l-focus-width) calc(var(--l-focus-width) + var(--l-focus-tl) + var(--l-focus-offset)),
-    var(--l-focus-width) calc(100% - var(--l-focus-width) - var(--l-focus-bl) - var(--l-focus-offset)),
-    calc(var(--l-focus-width) + var(--l-focus-bl) + var(--l-focus-offset)) calc(100% - var(--l-focus-width)),
-    calc(100% - var(--l-focus-width) - var(--l-focus-br) - var(--l-focus-offset)) calc(100% - var(--l-focus-width)),
-    calc(100% - var(--l-focus-width)) calc(100% - var(--l-focus-width) - var(--l-focus-br) - var(--l-focus-offset)),
-    calc(100% - var(--l-focus-width)) calc(var(--l-focus-width) + var(--l-focus-tr) + var(--l-focus-offset)),
-    calc(100% - var(--l-focus-width) - var(--l-focus-tr) - var(--l-focus-offset)) var(--l-focus-width)
-  );
+  --l-path-tl: var(--l-focus-tl);
+  --l-path-tr: var(--l-focus-tr);
+  --l-path-br: var(--l-focus-br);
+  --l-path-bl: var(--l-focus-bl);
+  --l-path-in: var(--l-focus-width);
+  clip-path: var(--l-cut-on) polygon(evenodd, var(--l-cut-path), var(--l-cut-inside));
   pointer-events: none;
   transition: opacity var(--lithic-motion-focus-out) var(--lithic-motion-curve);
 }
@@ -461,7 +515,7 @@ button {
 }
 
 .l-recipe-press:not([data-l-press="row"]):not([aria-disabled="true"]):not(:disabled):is(:active, [data-l-state="pressed"]) {
-  --l-cut-depth: var(--lithic-size-control-press-cut-grow);
+  --l-cut-depth: var(--l-press-grow);
   transform: translateY(var(--lithic-size-control-press-sink));
 }
 

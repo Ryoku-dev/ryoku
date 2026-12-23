@@ -29,8 +29,8 @@ func opBytes(ops *op.Ops) []byte {
 	return bytes.Clone(reflect.ValueOf(&ops.Internal).Elem().FieldByName("data").Bytes())
 }
 
-// In Lithic, the zero design, every style-aware painter must encode exactly
-// what the cut primitive it replaces encodes.
+// In Lithic, the zero design, every style-aware painter must encode exactly what the cut
+// primitive encodes at the cut fitted to the shape.
 func TestLithicPaintersEncodeTheCutPrimitives(t *testing.T) {
 	th := theme.New(palette.Signature(true))
 	if th.Design != design.Lithic {
@@ -44,22 +44,23 @@ func TestLithicPaintersEncodeTheCutPrimitives(t *testing.T) {
 		for _, bounds := range cases {
 			for _, cut := range []int{0, 2, 7, 16} {
 				var want, got op.Ops
-				FillCut(&want, bounds, cut, ink)
+				fit := th.Corner(shapeContext(&got, scale), cut, bounds)
+				FillCut(&want, bounds, fit, ink)
 				Fill(shapeContext(&got, scale), th, bounds, cut, ink)
 				if !bytes.Equal(opBytes(&want), opBytes(&got)) {
 					t.Errorf("Fill %v cut %d at %v differs from FillCut", bounds, cut, scale)
 				}
 				want.Reset()
 				got.Reset()
-				StrokeCut(&want, bounds, cut, 2, ink)
+				StrokeCut(&want, bounds, fit, 2, ink)
 				Stroke(shapeContext(&got, scale), th, bounds, cut, 2, ink)
 				if !bytes.Equal(opBytes(&want), opBytes(&got)) {
 					t.Errorf("Stroke %v cut %d at %v differs from StrokeCut", bounds, cut, scale)
 				}
 				want.Reset()
 				got.Reset()
-				FillCutCorners(&want, bounds, cut, 0, cut, 0, ink)
-				StrokeCutCorners(&want, bounds, 0, cut, 0, cut, 1, ink)
+				FillCutCorners(&want, bounds, fit, 0, fit, 0, ink)
+				StrokeCutCorners(&want, bounds, 0, fit, 0, fit, 1, ink)
 				gtx := shapeContext(&got, scale)
 				FillCorners(gtx, th, bounds, cut, 0, cut, 0, ink)
 				StrokeCorners(gtx, th, bounds, 0, cut, 0, cut, 1, ink)
@@ -68,7 +69,7 @@ func TestLithicPaintersEncodeTheCutPrimitives(t *testing.T) {
 				}
 				want.Reset()
 				got.Reset()
-				paint.FillShape(&want, ink, clip.Outline{Path: CutPath(&want, bounds, cut, cut, 0, 0)}.Op())
+				paint.FillShape(&want, ink, clip.Outline{Path: CutPath(&want, bounds, fit, fit, 0, 0)}.Op())
 				paint.FillShape(&got, ink, clip.Outline{Path: Shape(shapeContext(&got, scale), th, bounds, cut, cut, 0, 0)}.Op())
 				if !bytes.Equal(opBytes(&want), opBytes(&got)) {
 					t.Errorf("Shape %v cut %d at %v differs from CutPath", bounds, cut, scale)

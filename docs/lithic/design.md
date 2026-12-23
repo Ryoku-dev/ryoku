@@ -71,8 +71,8 @@ Read this page first. The companion pages go deeper on one subject each:
    smooth, never dotted, and capped at 0.6 alpha (`shaders/foil.frag`).
 
 7. **Cuts and plaques are the watermark.** Every plane is a `CutRect` with
-   45 degree chamfers (`Lithic/CutRect.qml`); the page pane cuts 16 at its top
-   and 7 at its foot (`Hub.qml:912-924`). Buttons are plaques
+   45 degree corners (`Lithic/CutRect.qml`), as large as its part asks for
+   ([section 5](#5-shape-the-cut-scale)). Buttons are plaques
    (`Lithic/Plaque.qml`), and a plaque's tier is its fill recipe
    (`Lithic/PlaqueRecipe.qml`). Lithic draws no rounded corner; the few round
    marks are listed in [section 5](#5-shape-the-cut-scale).
@@ -158,7 +158,7 @@ reviews.
 |---|---|---|
 | **paper** | The one tone the sidebar, the page and a slab lie on in Lithic. | `Lithic.planes()`, `Singletons/Tone.qml:16-22` |
 | **plane** | Any surface with a role and a cut: side, pane, card (slab), overlay. | `Tone.qml` |
-| **page pane** | The cut plane that holds the page, with an 8 px chamfer and a hairline. | `Hub.qml:912-924` |
+| **page pane** | The cut plane that holds the page, with a 12 px cut and a hairline. | `Hub.qml:912-924` |
 | **stage** | The clipped region between the masthead and the colophon where a page draws. | `Hub.qml:954-974` |
 | **sidebar tree** | The always-shown 272 px project tree: Home, numbered folders, leaves, the open page's outline, Activity, Updates. | `components/nav/` |
 | **folder** | A category line: chevron, numeral, name in spaced capitals, leader, gloss, page count. | `components/nav/NavRow.qml`, `NavFolder.qml` |
@@ -181,7 +181,7 @@ reviews.
 |---|---|---|
 | **page head** | Title, lead, state line, note, spec strip, and at the right a live preview or the plate, plus Tategaki. | `components/PageHeader.qml` |
 | **section** | A ruled head (`section` title, hairline, section ordinal) over its content. | `Lithic/Section.qml` |
-| **slab** | The cut plane that holds a section's rows: the paper in Lithic, drawn by a vein hairline, cut 8, inset 21. | `Lithic/Slab.qml` |
+| **slab** | The cut plane that holds a section's rows: the paper in Lithic, drawn by a vein hairline, cut 10, inset 21. | `Lithic/Slab.qml` |
 | **toned slab** | A slab on a mineral field; Home's "Needs you" is the one in the Hub. | `components/Home.qml:798-815` |
 | **setting row** | Title and detail beside a short right-aligned control, top-aligned beside a taller single control, or above a full-width group or list with a 13 px gap; rows are 13 apart with a hairline between. | `Lithic/SettingRow.qml` |
 | **Changed tag** | The word "Changed" beside a row title whose value differs from its default. | `SettingRow.qml:169-224` |
@@ -195,7 +195,7 @@ reviews.
 
 | Word | What it is | Drawn by |
 |---|---|---|
-| **plaque** | A button: a cut slab you can press. A press deepens its cut by 4 and sinks its content 1 px. | `Lithic/Plaque.qml` |
+| **plaque** | A button: a cut slab you can press. A press deepens its cut from 5 to 8 and sinks its content 1 px. | `Lithic/Plaque.qml` |
 | **tier** | A plaque's fill recipe: `quiet`, `line`, `gold`, `tonal`, `danger`, `dangerLine`, `on`. | `Lithic/PlaqueRecipe.qml` |
 | **small plaque** | The 32 px plaque; nearly every plaque in the Hub is small. | `Plaque.qml` |
 | **icon button** | The Hub's 34 x 34 cut-8 glyph button (close, menu, info). | `components/IconButton.qml` |
@@ -400,57 +400,86 @@ power, 力 on the empty binder's card, the role kanji in a badge hanko.
 
 ## 5. Shape: the cut scale
 
-A cut is a 45 degree chamfer measured along one edge. `CutRect` draws the
-eight-point outline of a rectangle `(x0, y0, x1, y1)` with cut `c`:
+A cut is one 45 degree face across a square corner, measured along an edge.
+A corner that already slants is never cut again. Where the face meets an
+edge the line turns over a small shoulder, so the outline reads as cut paper
+and not as a row of kinks:
 
-```
-(x0+c, y0) (x1-c, y0) (x1, y0+c) (x1, y1-c) (x1-c, y1) (x0+c, y1) (x0, y1-c) (x0, y0+c)
-```
+| Shoulder | Share of the cut |
+|---|---|
+| along the edge | 0.27 |
+| into the face, across and down | 0.19 |
+
+That is the curve an arc of 0.65 x cut would draw. `CutRect` draws the fill and
+its hairline together in one shader (`CutPlane.qml`, `cut.frag`), the software
+renderer and moving planes use the same outline from `spatial.js`, Go has it in
+`spatial.Cut` and `spatial.Outline`, and the web in `--l-cut-path`
+(`library/web/foundation.css`).
 
 Each corner may take its own cut. A surface writes cuts only, never a
 radius: the library turns the cut into each style's corner
-(`Lithic.qml:48-69`; [styles.md](styles.md#the-four-styles)):
+([styles.md](styles.md#the-four-styles)).
 
-Use the 8 px standard cut on full surfaces regardless of width. Start with
-equal corners on free-standing surfaces. A docked drawer keeps the seam
-against its owning edge straight and cuts the two corners facing the work.
-Use the small inset roles below for knobs and segments, or the stroke inset
-for concentric outlines. Clamp cuts to the available edge length. Hover,
-selection and focus use the same outline, never a square behind a cut
-control. Motion can bow the edges in transit; the token cut is the resting
-shape.
+**A part has its own corner.** `style.json` names one for every part, and a
+small part has a small cut. These are the numbers to use; a surface asks for
+them by name with `part: "button"`, never by value:
 
-| Style | Corner |
-|---|---|
-| Lithic | the cut |
-| Material | radius = cut x 2.6, at most 28; a pill at 56 px tall or less |
-| Adwaita | cut x 1.6, at most 14; a pill at 26 or less |
-| Fluent | cut x 0.75, at most 8; a pill at 22 or less |
+| Part | Cut | Pressed |
+|---|---|---|
+| button | 5 | 8 |
+| icon button, chip | 4 | 7 |
+| field, search, the segmented track, a section link | 5 | field 7 |
+| the chosen segment, badge, key, swatch, progress, scroll thumb | 3 | segment 5 |
+| switch track, knob | 5, 3 | |
+| row, menu item | 6, 4 | |
+| rail item, new button | 7, 8 | new button 10 |
+| menu, notice, tooltip | 8, 6, 4 | |
+| card, tile, floating toolbar | 10 | |
+| pane | 12 | |
+| dialog, drawer | 14 | |
 
-**The cut scale** (`LithicTokens.qml:15-28`) and where the Hub spends it:
+**A cut a surface names is fitted to its shape.** `LithicTokens.cut` stays the
+vocabulary for shapes the library has no part for, because every style turns
+those steps into its own radii. In Lithic `Lithic.cutSize` (Go:
+`design.CutSize`) then scales the cut by the shorter side: half of it at 32 or
+less, all of it at 64, one and a half times at 320. It is never under 4 or
+raised over 12 by this rule, and never over half the shorter side. So `cut.small`, 8, is
+4 on a 32 control, 8 on a 64 tile and 12 on a panel. CSS cannot measure a box,
+so on the web `--lithic-cut-small` wears the button's corner, `mid` the rail
+item's and `large` the card's.
 
-| Cut | px | In the Hub |
+| Cut | Token | For |
 |---|---|---|
 | `token` | 3 | small tokens |
-| `toggleTrack` / `tooltip` | 4 | the toggle track |
-| `toggleKnob` | 2 | the toggle knob |
-| `segment` | 5 | the selected segment; an inset shape, not a standard surface |
-| `small` | 8 | tree rows, the selection mark, outline rows, icon buttons, search hits, page rows, small plaques |
-| `mid` | 8 | plaques, fields, slabs, the peek card, the page pane's foot |
-| `menu` / `overlay` / `placard` | 8 | popovers, menus, placards, a floating toolbar (`corner.toolbar`) |
-| `notch` | 12 | none; the library's [notch](components.md#tonemark-and-notch) serves other app shapes |
-| `large` | 8 | the page pane's top corners, dialogs, the binder panel |
+| `toggleTrack` / `tooltip` | 4 | a track of your own |
+| `toggleKnob` | 2 | a knob of your own |
+| `segment` | 5 | an inset shape |
+| `small` / `mid` / `large` | 8 | a control, a tile, a panel |
+| `menu` / `overlay` / `placard` | 8 | what floats |
+| `notch` | 12 | the [notch](components.md#tonemark-and-notch), which stays a plain triangle |
+
+Start with equal corners on free-standing surfaces. A docked drawer keeps the
+seam against its owning edge straight and cuts the two corners facing the
+work. Hover, selection and focus use the same outline, never a square behind a
+cut control. A focus ring grows the cut by 2, which keeps the gap even around
+the face. In flight the edges bow and the shoulders open to 0.32 of the cut;
+the resting outline is always the one above.
 
 Cards keep their own cuts: the system card 22 outside and 14 on its face, the
 holo window 8, the certificate 32, its verification plaque 10.
 
-**Press.** A plaque's cut deepens by 4 and its content sinks 1 px over 90 ms
-(`Lithic/Plaque.qml:63-93`; `Lithic.pressCutGrow`).
+**Press.** The cut grows to the part's pressed corner and the content sinks
+1 px over 90 ms. A control that names its own cut adds `Lithic.pressCutGrow`.
 
-**Hairlines** are 1 px, drawn inside the outline. When a cut outline is
-stroked, the inner cut shrinks by `width x (2 - √2)` so the stroke stays even
-around the chamfer (`Lithic/CutRect.qml:37`). Use the same correction for
-concentric outlines. Selected segments use their own small inset token.
+**Hairlines** are 1 px, drawn inside the outline. The inner cut shrinks by
+`width x (2 - √2)`, so the stroke is as wide on the face as on the edge. Use
+the same correction for concentric outlines.
+
+**A box you fill is drawn, not painted, in the dark.** In dark mode a field, a
+search, a segmented track and a switch that is off have no fill: the `edge`
+hairline draws them on the paper they lie on, and hover raises that line to
+`fg3`. In light mode they keep their fill, because a pale outline alone gets
+lost. `style.json` writes this as `"none|field"`, dark first.
 
 **Where hairlines go:** the pane, every plain slab, between setting rows
 (centred in their 13 px gap, none above the first), section rules, the
@@ -465,9 +494,7 @@ the column; its cut appears with its hover fill (`components/Home.qml:993-996`).
 (`NavOutline.qml:77-89`; `NavRow.qml:228-236`). Masthead separators are 3 x 3
 squares.
 
-**Hexagons.** The Hub's boxes are chamfered: octagons when four corners are
-cut, a hexagon-like outline when two are (the page pane). The only literal
-hexagon is the faint `hexgrid` atmosphere behind the badge certificate
+**Hexagons.** The only literal hexagon is the faint `hexgrid` atmosphere behind the badge certificate
 (`shaders/design-atmosphere.frag`; `components/badge/Certificate.qml:56-62`).
 
 ## 6. Space
@@ -523,24 +550,24 @@ tablets, tabs, tooltips and the list-and-detail frame) are in
 
 | Component | Role and ink | Cut | Height |
 |---|---|---|---|
-| plaque, `quiet` | no fill or edge, `fg2` ink; cut shows on hover | 8 | 40 (small 32) |
-| plaque, `line` | `goldInk` ink and hairline | 8 | 40 / 32 |
-| plaque, `gold` | `gold` fill, `onGold` ink | 8 | 40 / 32 |
-| plaque, `tonal` | `field` fill, `fg` ink | 8 | 40 / 32 |
-| plaque, `danger` / `dangerLine` | `jasper` fill / `jasper` ink and hairline | 8 | 40 / 32 |
-| plaque, `on` | `sel` fill, `onSel` ink; only the placard's Undo | 8 | 32 |
-| icon button | wash on hover, `fg2` glyph | 8 | 34 |
+| plaque, `quiet` | no fill or edge, `fg2` ink; cut shows on hover | 5 | 40 (small 32) |
+| plaque, `line` | `goldInk` ink and hairline | 5 | 40 / 32 |
+| plaque, `gold` | `gold` fill, `onGold` ink | 5 | 40 / 32 |
+| plaque, `tonal` | `field` fill, `fg` ink | 5 | 40 / 32 |
+| plaque, `danger` / `dangerLine` | `jasper` fill / `jasper` ink and hairline | 5 | 40 / 32 |
+| plaque, `on` | `sel` fill, `onSel` ink; only the placard's Undo | 5 | 32 |
+| icon button | wash on hover, `fg2` glyph | 4 | 34 |
 | setting row | `row` title, `detail` in `fg2`; short control at most 320 wide, groups and lists stacked at full width | none | at least 44 |
 | toggle | track and knob; on is `sel` | 4, knob 2 | 22 x 40 |
 | segmented (also the Hub's tabs) | `field` track with vein, `sel` segment | 8, segment 5 | 36 |
 | slider | one 6 px band, no thumb, `sel` ink to the value, a wake while it moves; value in `label` | | 32 |
-| stepper, picker, text field | `field` with an `edge` hairline | 8 | 44 (text field) |
-| search | `field`, hint "/" | 8 | 36 in the sidebar |
-| slab | the paper, vein hairline, 21 inset | 8 | content |
-| dialog | `stone4`, vein hairline, 520 wide, 34 padding, on `scrim` | 8 | content |
+| stepper, picker, text field | an `edge` hairline, over `field` in light mode | 5 | 44 (text field) |
+| search | `field`, hint "/" | 5 | 36 in the sidebar |
+| slab | the paper, vein hairline, 21 inset | 10 | content |
+| dialog | `stone4`, vein hairline, 520 wide, 34 padding, on `scrim` | 14 | content |
 | popover | `stone4`, vein hairline, at most 360 wide | 8 | content |
-| placard | `sel` plane, `onSel` text, Undo, 2 px drain blade | 8 | 48 |
-| peek | paper, vein hairline, a hard offset shadow | 8 | content |
+| placard | `sel` plane, `onSel` text, Undo, 2 px drain blade | 6 | 48 |
+| peek | paper, vein hairline, a hard offset shadow | 10 | content |
 | engraved chart | 1.5 px `fg` line over a hatch at 0.3, vein baseline | none | 44 on Home |
 | Working / BladeProgress | the waiting seal / a blade with Cancel | | |
 
