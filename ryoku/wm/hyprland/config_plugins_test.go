@@ -281,6 +281,26 @@ func TestPluginLoadLuaReportsErrors(t *testing.T) {
 	}
 }
 
+// Hyprland refuses a string for the picture frame's edges and a key the plugin
+// does not have, and then shows no frame (#1263).
+func TestImgbordersEmitsOnlyWhatThePluginTakes(t *testing.T) {
+	o := defaultOverrides()
+	o.Plugins.Imgborders.Enabled = true
+	o.Plugins.Imgborders.Sizes = "1, 2,3,4"
+	o.Plugins.Imgborders.Insets = "5"
+	var got string
+	for _, pb := range pluginBlocks(o) {
+		if pb.id == "imgborders" {
+			got = pb.config
+		}
+	}
+	want := `{ imgborders = { image = "", sizes = { left = 1, right = 2, top = 3, bottom = 4 }, ` +
+		`insets = { left = 5, right = 5, top = 5, bottom = 5 }, scale = 1.0, smooth = true, blur = false } }`
+	if got != want {
+		t.Fatalf("imgborders config:\n got %s\nwant %s", got, want)
+	}
+}
+
 // Every bundled plugin's toggle has to reach the roster through the store, or a
 // plugin the user enabled would never be loaded by the status probe.
 func TestPluginEnabledCoversBundled(t *testing.T) {

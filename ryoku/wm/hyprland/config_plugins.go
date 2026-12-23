@@ -282,6 +282,22 @@ func (pb pluginBlock) configLua(indent string) string {
 	return b.String()
 }
 
+// luaEdges turns the "left, right, top, bottom" text of Ryoku Settings into the
+// table Hyprland takes for per-edge values; it refuses a string. One number
+// covers every edge, and an edge that is missing or not a whole number is 0.
+func luaEdges(text string) string {
+	parts := strings.Split(text, ",")
+	var edge [4]int
+	for i := range edge {
+		if len(parts) == 1 {
+			edge[i], _ = strconv.Atoi(strings.TrimSpace(parts[0]))
+		} else if i < len(parts) {
+			edge[i], _ = strconv.Atoi(strings.TrimSpace(parts[i]))
+		}
+	}
+	return fmt.Sprintf("{ left = %d, right = %d, top = %d, bottom = %d }", edge[0], edge[1], edge[2], edge[3])
+}
+
 // typedBlock is a bundled plugin's block. ConfigSection is the exact name
 // Hyprland exposes to Lua after normalising the plugin's option namespace.
 func typedBlock(id string, opts []string, extra string) pluginBlock {
@@ -323,11 +339,11 @@ func pluginBlocks(o Overrides) []pluginBlock {
 	}
 
 	if ib := p.Imgborders; ib.Enabled {
+		// Being loaded is the plugin's only switch: it has no enabled option.
 		opts := []string{
-			"enabled = true",
 			fmt.Sprintf("image = %s", luaStr(ib.Image)),
-			fmt.Sprintf("sizes = %s", luaStr(ib.Sizes)),
-			fmt.Sprintf("insets = %s", luaStr(ib.Insets)),
+			"sizes = " + luaEdges(ib.Sizes),
+			"insets = " + luaEdges(ib.Insets),
 			fmt.Sprintf("scale = %s", luaNum(ib.Scale)),
 			fmt.Sprintf("smooth = %t", ib.Smooth),
 			fmt.Sprintf("blur = %t", ib.Blur),
