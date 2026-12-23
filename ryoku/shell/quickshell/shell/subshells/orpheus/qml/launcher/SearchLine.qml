@@ -125,17 +125,19 @@ FocusScope {
         Text {
             anchors.left: parent.left
             anchors.right: parent.right
-            anchors.verticalCenter: parent.verticalCenter
+            anchors.top: parent.top
+            anchors.bottom: parent.bottom
+            verticalAlignment: Text.AlignVCenter
             visible: input.text.length === 0 && input.preeditText.length === 0
             text: I18n.tr("Search apps and more")
             color: K.Style.inkMuted
             font.family: K.Style.font
             font.pixelSize: K.Style.headline
-            // a long language shrinks the placeholder a little before it is cut
-            fontSizeMode: Text.HorizontalFit
+            // beside the mode tabs a long language takes a second, smaller line
+            fontSizeMode: Text.Fit
+            wrapMode: Text.WordWrap
             minimumPixelSize: Math.round(K.Style.headline * 0.65)
             font.weight: Font.Normal
-            elide: Text.ElideRight
         }
 
         Text {
