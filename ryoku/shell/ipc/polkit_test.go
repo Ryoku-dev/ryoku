@@ -1,10 +1,13 @@
 package main
 
 import (
+	"bufio"
 	"os"
+	"os/exec"
 	"os/user"
 	"path/filepath"
 	"strconv"
+	"strings"
 	"testing"
 	"time"
 
@@ -345,6 +348,67 @@ func TestRegisterPolkitAgentStopsOnHeldSlot(t *testing.T) {
 	if calls != 1 {
 		t.Fatalf("a held slot must stop after one try, got %d calls", calls)
 	}
+}
+
+// A restarted polkitd has forgotten its agents, and the password dialog stayed
+// away until the shell was restarted too (#1247).
+func TestPolkitAgentReturnsAfterPolkitRestarts(t *testing.T) {
+	bin, err := exec.LookPath("dbus-daemon")
+	if err != nil {
+		t.Skip("dbus-daemon not installed")
+	}
+	cmd := exec.Command(bin, "--session", "--nofork", "--print-address=1")
+	out, err := cmd.StdoutPipe()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := cmd.Start(); err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = cmd.Process.Kill(); _ = cmd.Wait() })
+	addr, err := bufio.NewReader(out).ReadString('\n')
+	if err != nil {
+		t.Fatal(err)
+	}
+	connect := func() *dbus.Conn {
+		c, err := dbus.Connect(strings.TrimSpace(addr))
+		if err != nil {
+			t.Fatal(err)
+		}
+		t.Cleanup(func() { _ = c.Close() })
+		return c
+	}
+	startPolkitd := func() *dbus.Conn {
+		c := connect()
+		if _, err := c.RequestName(polkitAuthorityName, dbus.NameFlagDoNotQueue); err != nil {
+			t.Fatal(err)
+		}
+		return c
+	}
+	polkitd := startPolkitd()
+
+	d := &daemon{quit: make(chan struct{}), polkit: &polkitAgent{}}
+	t.Cleanup(func() { close(d.quit) })
+	registered := make(chan struct{}, 8)
+	go d.keepPolkitAgent(connect(), func() error { registered <- struct{}{}; return nil })
+	wait := func(what string, ch <-chan struct{}) {
+		t.Helper()
+		select {
+		case <-ch:
+		case <-time.After(5 * time.Second):
+			t.Fatal(what)
+		}
+	}
+	wait("the agent did not register", registered)
+
+	p := &polkitPrompt{cookie: "c", respCh: make(chan string, 1), cancelCh: make(chan struct{})}
+	d.polkit.mu.Lock()
+	d.polkit.current = p
+	d.polkit.mu.Unlock()
+	_ = polkitd.Close()
+	wait("the prompt of the stopped polkitd stayed open", p.cancelCh)
+	startPolkitd()
+	wait("the agent did not register again", registered)
 }
 
 func parseUint32(s string) (uint32, error) {

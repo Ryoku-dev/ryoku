@@ -18,6 +18,7 @@ var testUtilities = []string{
 	"dirname", "basename", "awk", "sed", "grep", "sleep", "setsid", "true", "false",
 	"printf", "echo", "head", "tail", "tr", "cut", "sort", "wc", "date", "readlink",
 	"realpath", "stat", "sha256sum", "flock", "nice", "pgrep", "seq", "find",
+	"dbus-daemon",
 }
 
 // liveOptIns are the switches that ask for a test against the real session. They

@@ -215,10 +215,48 @@ func (d *daemon) startPolkit() {
 	// display one; polkitd then rejects with "the session ... differs", which
 	// fixes itself in a moment. Retry only that, off the startup path, and
 	// stop on the first hard failure so Ryoku never fights a real second agent.
-	go d.registerPolkitAgent(func() error {
+	go d.keepPolkitAgent(conn, func() error {
 		return conn.Object(polkitAuthorityName, dbus.ObjectPath(polkitAuthorityPath)).Call(
 			polkitAuthorityIface+".RegisterAuthenticationAgent", 0, subject, locale, polkitAgentPath).Err
-	}, transientPolkitRejection)
+	})
+}
+
+// keepPolkitAgent registers now and again each time polkitd comes back. polkitd
+// keeps its agents in memory only, so a restarted one knows none (#1247). A
+// prompt left open belongs to the polkitd that went away and is closed.
+func (d *daemon) keepPolkitAgent(conn *dbus.Conn, attempt func() error) {
+	signals := make(chan *dbus.Signal, 8)
+	conn.Signal(signals)
+	defer conn.RemoveSignal(signals)
+	if err := conn.AddMatchSignal(
+		dbus.WithMatchSender("org.freedesktop.DBus"),
+		dbus.WithMatchInterface("org.freedesktop.DBus"),
+		dbus.WithMatchMember("NameOwnerChanged"),
+		dbus.WithMatchArg(0, polkitAuthorityName),
+	); err != nil {
+		log.Printf("ryoku-shell: polkit restarts not watched: %v", err)
+	}
+	d.registerPolkitAgent(attempt, transientPolkitRejection)
+	for {
+		select {
+		case <-d.quit:
+			return
+		case sig, ok := <-signals:
+			if !ok {
+				return
+			}
+			if sig.Name != "org.freedesktop.DBus.NameOwnerChanged" || len(sig.Body) != 3 ||
+				sig.Body[0] != polkitAuthorityName {
+				continue
+			}
+			if sig.Body[1] != "" {
+				d.polkit.cancelCurrent()
+			}
+			if sig.Body[2] != "" {
+				d.registerPolkitAgent(attempt, transientPolkitRejection)
+			}
+		}
+	}
 }
 
 // registerPolkitAgent retries the D-Bus registration until it succeeds, the
