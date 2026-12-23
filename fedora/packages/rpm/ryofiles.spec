@@ -17,11 +17,14 @@ Requires:       ryoku-desktop
 Requires:       quickshell
 Requires:       bubblewrap
 Requires:       /usr/bin/ffmpeg
+Requires:       /usr/bin/bsdtar
+Requires:       /usr/bin/bsdcat
 Requires:       glib2
 Requires:       hicolor-icon-theme
 Requires:       poppler-utils
 Requires:       shared-mime-info
 Requires:       util-linux
+Recommends:     git-core
 
 %description
 Ryofiles browses files and places in the style and colours of the Ryoku

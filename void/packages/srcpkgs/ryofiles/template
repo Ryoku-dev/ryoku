@@ -4,7 +4,7 @@ version=0.13.0.r89
 revision=1
 archs="x86_64"
 hostmakedepends="go"
-depends="ryoku-desktop quickshell bubblewrap ffmpeg6 glib hicolor-icon-theme poppler-utils shared-mime-info util-linux"
+depends="ryoku-desktop quickshell bubblewrap bsdtar ffmpeg6 glib hicolor-icon-theme poppler-utils shared-mime-info util-linux"
 short_desc="Experimental file manager in your Ryoku style"
 maintainer="Ryoku <releases@ryoku.dev>"
 # upstream has not chosen a licence yet

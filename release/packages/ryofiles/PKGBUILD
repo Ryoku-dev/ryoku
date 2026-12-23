@@ -10,7 +10,8 @@ arch=('x86_64')
 url="https://github.com/Ryoku-dev/ryofiles"
 # upstream has not chosen a licence yet
 license=('LicenseRef-not-stated')
-depends=('ryoku-desktop' 'quickshell' 'bubblewrap' 'ffmpeg' 'poppler' 'glib2' 'shared-mime-info' 'util-linux')
+depends=('ryoku-desktop' 'quickshell' 'bubblewrap' 'ffmpeg' 'poppler' 'libarchive' 'glib2' 'shared-mime-info' 'util-linux')
+optdepends=('git: the branch, what changed and commits in a git folder')
 makedepends=('go')
 options=('!debug')
 source=("$url/releases/download/v$pkgver/ryofiles-$pkgver.tar.gz")
