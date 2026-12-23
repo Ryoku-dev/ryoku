@@ -148,9 +148,8 @@ wears, and how the roles are filled:
 | **Lithic** (`palette: own`) | its signature table | its own lightness ladder, dyed with the palette's hue; takes Tint |
 | **Material, Adwaita, Fluent** (`palette: desktop`) | Ryoku's colours as Material roles, [material/colours.json](../material/colours.json) | Matugen's Material roles as they are |
 
-The three set planes apart by tone, and Lithic's table is drawn for lines: four of its
-planes are the same black. So they take Material roles on both sources, with Ryoku's accent
-kept. [material/palette.md](../material/palette.md#7-ryokus-own-colours) has the values and
+Lithic's table is a ladder of its own, so the three take Material roles on both sources, with
+Ryoku's accent kept. [material/palette.md](../material/palette.md#7-ryokus-own-colours) has the values and
 the method, [palette.md](palette.md#3-mapping-palette-roles-to-lithic-roles) both recipes.
 
 The planes a window lays out are paints too (dark, then light where it differs):

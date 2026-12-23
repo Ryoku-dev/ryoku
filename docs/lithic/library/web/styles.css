@@ -81,7 +81,7 @@
   --lithic-paint-dialog-stroke: var(--lithic-vein);
   --lithic-paint-dialog-text: var(--lithic-fg2);
   --lithic-paint-dialog-title: var(--lithic-fg);
-  --lithic-paint-field: light-dark(var(--lithic-field), transparent);
+  --lithic-paint-field: var(--lithic-stone1);
   --lithic-paint-field-focus: var(--lithic-fg2);
   --lithic-paint-field-label: var(--lithic-fg2);
   --lithic-paint-field-label-focus: var(--lithic-fg2);
@@ -116,7 +116,7 @@
   --lithic-paint-row-on-ink: var(--lithic-on-sel);
   --lithic-paint-row-plane: transparent;
   --lithic-paint-scrim: var(--lithic-scrim);
-  --lithic-paint-search: light-dark(var(--lithic-field), transparent);
+  --lithic-paint-search: light-dark(var(--lithic-field), var(--lithic-stone3));
   --lithic-paint-search-stroke: var(--lithic-edge);
   --lithic-paint-section: var(--lithic-fg);
   --lithic-paint-segment: transparent;
@@ -124,7 +124,7 @@
   --lithic-paint-segment-on: var(--lithic-sel);
   --lithic-paint-segment-on-ink: var(--lithic-on-sel);
   --lithic-paint-segment-stroke: var(--lithic-edge);
-  --lithic-paint-segment-track: light-dark(var(--lithic-field), transparent);
+  --lithic-paint-segment-track: var(--lithic-stone1);
   --lithic-paint-side: var(--lithic-ground);
   --lithic-paint-slider-fill: var(--lithic-sel);
   --lithic-paint-slider-handle: var(--lithic-sel);
@@ -137,7 +137,7 @@
   --lithic-paint-snackbar-stroke: var(--lithic-vein);
   --lithic-paint-swatch-ring: var(--lithic-sel);
   --lithic-paint-switch-halo: transparent;
-  --lithic-paint-switch-off: light-dark(var(--lithic-stone4), transparent);
+  --lithic-paint-switch-off: var(--lithic-stone1);
   --lithic-paint-switch-off-knob: var(--lithic-fg2);
   --lithic-paint-switch-off-knob-hot: var(--lithic-fg2);
   --lithic-paint-switch-off-stroke: var(--lithic-edge);
@@ -208,7 +208,7 @@
   --lithic-motion-unfold: 200ms;
   --lithic-size-blade-track: 6px;
   --lithic-size-card-inset: 21px;
-  --lithic-size-control-press-cut-grow: 5px;
+  --lithic-size-control-press-cut-grow: 3px;
   --lithic-size-control-press-sink: 1px;
   --lithic-size-dialog-action-gap: 8px;
   --lithic-size-dialog-actions-gap: 34px;

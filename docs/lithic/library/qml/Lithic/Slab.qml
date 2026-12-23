@@ -73,15 +73,15 @@ Item {
     implicitWidth: contentImplicitWidth + inset * 2
     implicitHeight: contentImplicitHeight + _insetTop + _insetY
 
-    // a plain slab takes the tone of whatever it stands on, a pane or a dialog, and is drawn
-    // by its vein hairline alone; a toned slab, or one a caller filled, is set off by its fill
+    // a plain slab is the style's card, its own step off the pane, with the card's line; a
+    // toned slab, or one a caller filled, is set off by its fill alone
     readonly property bool _plain: Qt.colorEqual(root.fill, Lithic.slab)
         || Qt.colorEqual(root.fill, Lithic.paint("card", root._s))
     CutRect {
         id: plane
         visible: !root.rowGroup
         anchors.fill: parent
-        fill: !root._plain ? root.fill : root._s.look.layer ? Lithic.paint("card", root._s) : "transparent"
+        fill: root._plain ? Lithic.paint("card", root._s) : root.fill
         strokeColor: root._plain ? Lithic.paint("cardStroke", root._s) : "transparent"
         strokeWidth: root._s.size.hairline
         shadow: root._plain ? "card" : ""

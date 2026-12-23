@@ -34,7 +34,7 @@ type TabletContent struct {
 
 // Tablet is an interactive resource row in the theme's design.
 //
-// Lithic draws the documented tablet: a stone2 plane cut mid with the tone's
+// Lithic draws the documented tablet: a slab plane cut to a row's corner with the tone's
 // notch at its north-west corner and a blade along its foot, inside the cuts,
 // for progress.
 // Material, Adwaita and Fluent draw a row that lies on whatever it stands on,
@@ -329,7 +329,7 @@ func (tablet *Tablet) shape(gtx layout.Context, th *theme.Theme, bounds image.Re
 func (tablet *Tablet) drawCut(gtx layout.Context, th *theme.Theme, bounds image.Rectangle, selected bool, selection color.NRGBA, hover, press float32) {
 	cut := gtx.Dp(th.Cut.Mid)
 	if !tablet.Listed {
-		Fill(gtx, th, bounds, cut, th.R.Stone2)
+		Fill(gtx, th, bounds, cut, th.R.Slab)
 		if selected {
 			Fill(gtx, th, bounds, cut, selection)
 		}

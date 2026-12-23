@@ -70,7 +70,7 @@
 }
 
 :is(.l-plaque, .l-icon-plaque):is(:active, [data-l-state="pressed"]):not(:disabled):not([aria-disabled="true"]):not([aria-busy="true"]) {
-  --l-cut-depth: var(--l-press-grow);
+  --l-cut-depth: var(--lithic-size-control-press-cut-grow);
   transform: translateY(var(--lithic-size-control-press-sink));
 }
 

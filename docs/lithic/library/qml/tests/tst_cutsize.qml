@@ -23,7 +23,7 @@ TestCase {
 
     function test_the_shape_sets_the_cut() {
         for (var row of [[8, 32, 4], [8, 48, 6], [8, 64, 8], [8, 320, 12], [8, 2000, 12], [16, 320, 16],
-                         [3, 20, 3], [5, 28, 4], [12, 10, 5], [0, 100, 0], [-2, 100, 0]]) {
+                         [3, 20, 3], [5, 28, 4], [12, 10, 5], [16, 64, 8], [12, 48, 6], [0, 100, 0], [-2, 100, 0]]) {
             compare(Lithic.cutSize(row[0], row[1], 4000), row[2], "cut " + row[0] + " on " + row[1]);
             compare(Lithic.cutSize(row[0], 4000, row[1]), row[2]);
         }

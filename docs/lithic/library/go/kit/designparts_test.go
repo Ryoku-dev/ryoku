@@ -28,15 +28,19 @@ func encoded(paint func(layout.Context)) []byte {
 	return opBytes(&ops)
 }
 
-// A plain slab is the design's card: Lithic's is the paper drawn by its vein
-// hairline alone, its cut fitted to the slab; a round design lays its card tone, with
+// A plain slab is the design's card: Lithic's is the slab tone in its vein
+// hairline, its cut fitted to the slab; a round design lays its card tone, with
 // an outline only where the design draws one.
 func TestSlabSurfaceIsTheDesignsCard(t *testing.T) {
 	bounds := image.Rect(0, 0, 320, 120)
 	lithic := designTheme(design.Lithic)
-	want := encoded(func(gtx layout.Context) { StrokeCut(gtx.Ops, bounds, lithic.Corner(gtx, 7, bounds), 1, lithic.R.Vein) })
+	want := encoded(func(gtx layout.Context) {
+		c := cutCorners(gtx, lithic, bounds, 7, 7, 7, 7)
+		fillPart(gtx, lithic, bounds, c, lithic.R.Slab)
+		strokePart(gtx, lithic, bounds, c, 1, lithic.R.Vein)
+	})
 	if got := encoded(func(gtx layout.Context) { SlabSurface(gtx, lithic, bounds, 7, lithic.R.Slab) }); !bytes.Equal(got, want) {
-		t.Error("a plain Lithic slab is not its vein hairline alone")
+		t.Error("a plain Lithic slab is not the slab tone in its vein hairline")
 	}
 	for _, style := range roundDesigns {
 		th := designTheme(style)

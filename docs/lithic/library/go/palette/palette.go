@@ -81,7 +81,7 @@ func desktopRoles(roles map[string]color.NRGBA, theme map[string]any, wallpaperR
 }
 
 // FromPalette maps a source palette to the complete Lithic role set. Without
-// a palette Lithic paints its signature: the ryoku.dev stock (black paper,
+// a palette Lithic paints its signature: the ryoku.dev stock (near-black paper,
 // bone ink, the sun as the one action), with an edition's signal in place of
 // the sun where os-release names one. A palette only dyes: Lithic owns every
 // lightness (the tone ladder for the mode and contrast), and the palette lends

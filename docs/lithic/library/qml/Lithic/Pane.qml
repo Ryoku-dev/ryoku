@@ -26,7 +26,7 @@ Item {
     implicitWidth: contentImplicitWidth + inset * 2
     implicitHeight: contentImplicitHeight + inset * 2
 
-    // a pane lies on the ground's own tone: its vein hairline draws its cut
+    // a pane is a step off the ground, and its vein hairline keeps its cut crisp
     CutRect {
         anchors.fill: parent
         fill: root.fill

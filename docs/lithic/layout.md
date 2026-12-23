@@ -144,15 +144,16 @@ The frame is drawn in `Hub.qml:901-1048`.
 | close button | an `IconButton` (34 × 34) 10 in from the pane's right, y 6 | `Hub.qml:994-1001`; `components/IconButton.qml:13-14` |
 | drawer button | compact only: a `menu` IconButton at (10, 10) in the pane | `Hub.qml:984-992` |
 
-**One paper, drawn by hairlines.** In the Lithic style the sidebar and the
-page pane are the same paper: the pane is set off by its 1 px `vein` cut
-hairline, not by a lighter tone (`Hub.qml:910-911`; `Singletons/Tone.qml:7-10`).
-The other styles lift the pane in their own planes. The planes come from
+**Sheets, each a step up.** In the Lithic style the page pane is a sheet lying
+a step above the sidebar, and a section's slab a step above the page; a 1 px
+`vein` hairline keeps each cut crisp (`Hub.qml:910-911`;
+`Singletons/Tone.qml:7-10`). The other styles use their own planes. The planes
+come from
 `Lithic.planes()` (`Lithic/Lithic.qml:77-88`), read through `Tone`:
 
 | Style | Sidebar (`Tone.side`) | Page pane (`Tone.pane`) | Pane stroke | Section slab (`Tone.card`) |
 |---|---|---|---|---|
-| Lithic | `ground` | `stone2`, the same paper | `vein` | `slab`, the paper |
+| Lithic | `ground` | `stone2` | `vein` | `slab` |
 | Material | `ground` | `stone1` | none | `stone3` |
 | Adwaita | `stone3` | `ground` | none | `stone4` |
 | Fluent | `ground` | `stone3` | `vein` | `stone4` |
@@ -274,7 +275,7 @@ Lithic and follow the style's corner elsewhere (`Activity.qml:15-19, 205-277`).
 sidebar: the line's glyph (16, accent) and title (`label` DemiBold) over a
 live one-sentence summary in `detail` `fg2` (`NavTree.qml:22-53`;
 `HubSidebar.qml:180-257`). It is at most 300 wide, 4 right of the sidebar,
-held 8 inside the window, the paper in Lithic (`stone4` in the other styles)
+held 8 inside the window, `ground` in Lithic (`stone4` in the other styles)
 with a `vein` hairline and cut 10, over a hard offset shadow: the same shape at
 (+2, +4) in black at 0.5 alpha in dark and 0.12 in light
 (`HubSidebar.qml:203-219`). A 90 ms grace keeps it while the pointer moves

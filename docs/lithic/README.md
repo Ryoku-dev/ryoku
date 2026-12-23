@@ -2,7 +2,7 @@
 
 Lithic is the Ryoku UI language: the look and behaviour of Ryoku Settings
 (the Hub, `ryoku/hub/quickshell/`), packaged as a library so every Ryoku app
-can draw the same way. A page is a printed sheet on one paper, numbered,
+can draw the same way. A page is a printed sheet lying on darker paper, numbered,
 ruled with ticks, registered at its corners and glossed in kanji, its planes
 cut at 45 degrees, its actions quiet plaques with one gold, every change
 applied at once with Undo. The Hub is the reference: where a page here and

@@ -5,8 +5,8 @@ import Quickshell
 import Lithic
 
 // Settings' surfaces and motion, in the design language the desktop draws in (Lithic.design).
-// Lithic lays everything on one paper and draws each plane by its cut hairline; the round
-// designs lift the page and its groups of rows off the ground in their palette's surface
+// Every design lifts the page off the sidebar and a card off the page; Lithic also rules each
+// plane with a cut hairline, and the round designs take their steps from their palette's surface
 // containers. Every shape is a CutRect, so its corners follow the design too.
 Singleton {
     readonly property string design: Lithic.shape.id

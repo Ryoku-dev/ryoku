@@ -295,7 +295,7 @@
 }
 
 .l-picker:is(:active, [data-l-state="pressed"]):not(:disabled):not([aria-disabled="true"]) {
-  --l-cut-depth: var(--l-press-grow);
+  --l-cut-depth: var(--lithic-size-control-press-cut-grow);
   transform: translateY(var(--lithic-size-control-press-sink));
 }
 
@@ -524,7 +524,7 @@
 }
 
 .l-placard-action:is(:active, [data-l-state="pressed"]) {
-  --l-cut-depth: var(--l-press-grow);
+  --l-cut-depth: var(--lithic-size-control-press-cut-grow);
   transform: translateY(var(--lithic-size-control-press-sink));
 }
 
@@ -754,7 +754,7 @@
 }
 
 .l-new-plaque:is(:active, [data-l-state="pressed"]) {
-  --l-cut-depth: var(--l-press-grow);
+  --l-cut-depth: var(--lithic-size-control-press-cut-grow);
   transform: translateY(var(--lithic-size-control-press-sink));
 }
 

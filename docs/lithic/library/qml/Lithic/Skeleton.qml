@@ -33,7 +33,7 @@ Item {
 
     CutRect {
         anchors.fill: parent
-        fill: root._s.look.layer ? Lithic.paint("card", root._s) : Lithic.stone2
+        fill: root._s.look.layer ? Lithic.paint("card", root._s) : Lithic.slab
         part: root._s.look.layer ? "card" : ""
     }
 

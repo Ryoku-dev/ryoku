@@ -85,16 +85,17 @@ func (s Style) Corner(cut, width, height float32) float32 {
 	return Part(radius, width, height)
 }
 
-// CutSize fits a cut an app names to the shape it is on: half of it on a control of 32, all of
-// it at 64 and one and a half times on a panel of 320, never under 4 or over 12 by this rule.
+// CutSize fits a cut an app names to the shape it is on. It counts in the cut's own size, so a
+// scaled surface keeps its proportions: 8 is 4 on a control of 32, 8 on 64 and 12 on 320.
 func CutSize(cut, width, height float32) float32 {
 	if cut <= 0 {
 		return 0
 	}
 	least := max(0, min(width, height))
-	fitted := max(min(cut, 4), cut*max(.5, least/64))
-	if least >= 64 {
-		fitted = max(cut, min(12, cut*(1+(least-64)/512)))
+	room := least / (cut * 8)
+	fitted := max(min(cut, 4), cut*max(.5, room))
+	if room >= 1 {
+		fitted = max(cut, min(12, cut*min(1.5, 1+(room-1)/8)))
 	}
 	return min(fitted, least/2)
 }

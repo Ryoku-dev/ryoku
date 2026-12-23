@@ -343,11 +343,11 @@ Library: QML `DesignTile` and `DesignGallery`, web `.l-design-tile` and `.l-desi
 
 ### Slab
 
-A section's slab: the `Tone.card` plane (the paper in Lithic) cut 10, inset 21,
-set off by a 1 px `vein` hairline, never a lighter plate
-(`Lithic/Slab.qml:10, 30-39`; `SettingsPage.qml:800-804`). The one thing that
+A section's slab: the `Tone.card` plane (`slab` in Lithic) cut 10, inset 21,
+a step above the page, with a 1 px `vein` hairline
+(`Lithic/Slab.qml`; `SettingsPage.qml:800-804`). The one thing that
 needs the reader may stand on a **toned slab**: its mineral field in place of
-the paper and no hairline. Home's "Needs you" is the Hub's only one, on the
+the card tone and no hairline. Home's "Needs you" is the Hub's only one, on the
 amber field (`Home.qml:798-815`).
 
 Library: QML `Slab`, web `.l-slab`, Go `kit.Slab`, terminal `term.RenderSlab`
@@ -835,7 +835,7 @@ Library: QML `GroupHeader`, web `.l-group-header`, Go `kit.GroupHeader`, termina
 
 ### Skeleton
 
-Static `stone2` tablets, 4 apart, each with two `stone3` bars 8 tall and 8
+Static `slab` tablets, 4 apart, each with two `stone3` bars 8 tall and 8
 apart at 60 and 35 percent of the width, holding a list's shape while it
 loads. Ryotunes uses it; the Hub shows Working instead.
 

@@ -1,5 +1,5 @@
 .l-tablet {
-  --l-row-fill: var(--lithic-stone2);
+  --l-row-fill: var(--lithic-slab);
   --l-notch-color: var(--l-tone-color, var(--lithic-vein));
   --l-tablet-cut: var(--lithic-corner-row);
   position: relative;
@@ -369,7 +369,7 @@
   gap: var(--lithic-size-skeleton-bar-gap);
   min-block-size: var(--lithic-size-tablet-height);
   padding-inline: var(--lithic-size-skeleton-inset);
-  background: var(--lithic-stone2);
+  background: var(--lithic-slab);
 }
 
 .l-skeleton__bar {
@@ -535,7 +535,7 @@
    alone sets the group off, in both modes */
 .l-slab,
 .l-aside {
-  --l-fill: transparent;
+  --l-fill: var(--lithic-paint-card);
   --l-cut: var(--lithic-corner-card);
   --l-stroke: var(--lithic-paint-card-stroke);
   --l-stroke-width: var(--lithic-size-hairline);

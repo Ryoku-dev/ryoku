@@ -234,7 +234,7 @@ function signatureTable(dark, contrast) {
 
 const NEUTRAL_ROLES = ['ground', 'stone1', 'stone2', 'stone3', 'stone4', 'slab', 'field', 'vein', 'edge', 'fg', 'fg2', 'fg3', 'scrim'];
 
-// Every Lithic app opens in the signature: the ryoku.dev stock (black paper,
+// Every Lithic app opens in the signature: the ryoku.dev stock (near-black paper,
 // bone ink, the sun as the one action), with an edition's signal in place of
 // the sun where one is named. Dark and light are the signature and take
 // nothing from the palette; only follow reads it. A palette only dyes: Lithic

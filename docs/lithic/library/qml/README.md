@@ -699,7 +699,7 @@ A detail header with a mark, name, proof, note, traits, actions, and an optional
 
 #### Slab
 
-A cut container on its pane's own tone: the `slab` role with a 1 dp `vein` hairline inside the cut that sets the group off in both modes, and a configurable inset, fill, and cut depth. A `tone` other than idle dyes it with that state's mineral field for the one hero plane of a view; a toned slab, or one given another `fill`, carries no hairline.
+A cut card a step above its pane: the `slab` role with a 1 dp `vein` hairline inside the cut, and a configurable inset, fill, and cut depth. A `tone` other than idle dyes it with that state's mineral field for the one hero plane of a view; a toned slab, or one given another `fill`, carries no hairline.
 
 - Properties: `inset`, `tone`, `fill`, `cut`, and the default `content` child list. Read-only properties are `bodyItem`, `contentImplicitWidth`, and `contentImplicitHeight`.
 - Preview: none

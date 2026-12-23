@@ -515,7 +515,7 @@ button {
 }
 
 .l-recipe-press:not([data-l-press="row"]):not([aria-disabled="true"]):not(:disabled):is(:active, [data-l-state="pressed"]) {
-  --l-cut-depth: var(--l-press-grow);
+  --l-cut-depth: var(--lithic-size-control-press-cut-grow);
   transform: translateY(var(--lithic-size-control-press-sink));
 }
 

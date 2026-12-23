@@ -119,14 +119,15 @@ QtObject {
         return Math.min(value, Math.max(0, Math.min(width, height)) / 2);
     }
 
-    // a cut an app names, fitted to the shape it is on: half of it on a control of 32, all of it
-    // at 64 and one and a half times on a panel of 320, never under 4 or over 12 by this rule
+    // a cut an app names, fitted to the shape it is on. It counts in the cut's own size, so a scaled
+    // surface keeps its proportions: 8 is 4 on a control of 32, 8 on 64 and 12 on a panel of 320
     function cutSize(cut, width, height) {
         if (cut <= 0)
             return 0;
         var least = Math.max(0, Math.min(width, height));
-        var fitted = least < 64 ? Math.max(Math.min(cut, 4), cut * Math.max(0.5, least / 64))
-            : Math.max(cut, Math.min(12, cut * (1 + (least - 64) / 512)));
+        var room = least / (cut * 8);
+        var fitted = room < 1 ? Math.max(Math.min(cut, 4), cut * Math.max(0.5, room))
+            : Math.max(cut, Math.min(12, cut * Math.min(1.5, 1 + (room - 1) / 8)));
         return Math.min(fitted, least / 2);
     }
 

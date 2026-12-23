@@ -1,11 +1,14 @@
 # Changelog: ryoku/
 
 ## Unreleased
+- **Lithic has layers.** The sidebar, the page, the cards on it and the menus
+  over it are each their own tone, in dark and light, with Ryoku's colours and
+  the wallpaper's. Dark Lithic used to paint all but the menus the same black.
+  Boxes to type in and switches that are off are cut into their card.
 - **Lithic is softer to look at.** Every corner is one clean 45 degree cut that
   eases into its edges, and its size follows the part: small on a button or a
-  switch, larger on a card or a window. Boxes to type in and switches that are
-  off are drawn by their line in dark mode, with no grey fill. A press still
-  deepens the cut. Material, Adwaita and Fluent look as before.
+  switch, larger on a card or a window. A press still deepens the cut.
+  Material, Adwaita and Fluent look as before.
 - **Cards and the system card show installed memory.** A 32 GiB machine
   showed 33 GB, because memory was counted in decimal gigabytes. Ryoku now
   reads the installed size from the firmware's list of memory modules, so the

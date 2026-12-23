@@ -28,9 +28,9 @@ T.AbstractButton {
 
     background: CutRect {
         cut: Tone.cardCut
-        fill: root.chosen ? Tone.select : root._lit ? Tone.hover : "transparent"
+        fill: root.chosen ? Tone.select : root._lit ? Lithic.hoverPlane(Tone.card) : Tone.card
         strokeWidth: root.chosen ? 2 : 1
-        strokeColor: root.chosen ? Tone.accent : root.visualFocus ? Lithic.fg2 : Tone.line
+        strokeColor: root.chosen ? Tone.accent : root.visualFocus ? Lithic.fg2 : Tone.cardStroke
         Behavior on fill { ColorAnimation { duration: Tone.quick } }
     }
 

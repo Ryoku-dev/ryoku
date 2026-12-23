@@ -55,8 +55,8 @@ Read this page first. The companion pages go deeper on one subject each:
 
 4. **Registration.** Things are registered, not boxed: plates carry 10 px
    corner ticks (`components/sheet/Plate.qml`), the sheet carries its corner
-   crosses, and the sidebar and the page are one paper set apart by a 1 px
-   hairline (`Hub.qml:910-924`; `Singletons/Tone.qml:7-10`).
+   crosses, and the page is a sheet lying a step above the sidebar, its cut
+   ruled by a 1 px hairline (`Hub.qml:910-924`; `Singletons/Tone.qml:7-10`).
 
 5. **Kanji gloss, behind one switch.** Every category and page has a real
    Japanese word: "Latin names the thing, the kanji is its seal; every gloss
@@ -181,7 +181,7 @@ reviews.
 |---|---|---|
 | **page head** | Title, lead, state line, note, spec strip, and at the right a live preview or the plate, plus Tategaki. | `components/PageHeader.qml` |
 | **section** | A ruled head (`section` title, hairline, section ordinal) over its content. | `Lithic/Section.qml` |
-| **slab** | The cut plane that holds a section's rows: the paper in Lithic, drawn by a vein hairline, cut 10, inset 21. | `Lithic/Slab.qml` |
+| **slab** | The cut plane that holds a section's rows: a step above the page in Lithic, with a vein hairline, cut 10, inset 21. | `Lithic/Slab.qml` |
 | **toned slab** | A slab on a mineral field; Home's "Needs you" is the one in the Hub. | `components/Home.qml:798-815` |
 | **setting row** | Title and detail beside a short right-aligned control, top-aligned beside a taller single control, or above a full-width group or list with a 13 px gap; rows are 13 apart with a hairline between. | `Lithic/SettingRow.qml` |
 | **Changed tag** | The word "Changed" beside a row title whose value differs from its default. | `SettingRow.qml:169-224` |
@@ -243,8 +243,8 @@ recipe is [palette.md](palette.md).
 **Where the colours come from.** The reader chooses once, for the whole
 desktop, in Settings › Style (`theme.colours` in `shell.json`):
 
-- **Ryoku colours** (the default): the ryoku.dev palette, black paper with
-  bone ink in dark and a warm grey paper in light, with the sun orange as the
+- **Ryoku colours** (the default): the ryoku.dev palette, warm
+  near-black paper with bone ink in dark and a warm grey paper in light, with the sun orange as the
   accent. Choosing Ryoku colours replaces the wallpaper scheme completely;
   nothing of the wallpaper lingers (`Lithic.qml:557-570, 662-667`). On Arch
   the action colour (`gold`) is the same orange as the accent (`sel`); on
@@ -266,8 +266,10 @@ desktop, in Settings › Style (`theme.colours` in `shell.json`):
 
 | Role | In the Hub |
 |---|---|
-| `ground` | the paper: the window, the sidebar, and in Lithic the page too |
-| `stone2`, `slab` | the page pane and the section slab; the same paper in Lithic |
+| `ground` | the lowest sheet: the window, the sidebar |
+| `stone2` | the page pane, a step above the sidebar |
+| `slab` | a card on the page: a section, a group of rows |
+| `stone1` | a list pane; and the hollow of a field, a segmented track or a switch that is off |
 | `stone4` | dialogs and popovers |
 | `field` | tracks, fields, tonal plaques |
 | `vein` | every hairline: pane, slab, row separators, section rules, chart baselines |
@@ -285,9 +287,10 @@ state reads the same on every wallpaper. Badge role inks are fixed too
 
 **Planes by style** (`Lithic.planes()`, consumed as `Tone.side`,
 `Tone.pane`, `Tone.card`): in Lithic the sidebar, the page and a slab are
-one paper drawn by vein hairlines; Material, Adwaita and Fluent lift the
-page and its slabs a tone ([palette.md](palette.md)). Never pick a plane
-tone by hand.
+three sheets of one paper, each a step lighter than the one it lies on, with
+a vein hairline along the cut; the other styles set their own steps
+([palette.md](palette.md)). Never pick a plane tone by hand, and never lay
+a whole window on `ground`: without the steps it reads as a flat screen.
 
 **Washes the Hub derives** (each an alpha of `fg`, dark / light;
 `Singletons/Tone.qml:23-32`):
@@ -441,10 +444,11 @@ them by name with `part: "button"`, never by value:
 **A cut a surface names is fitted to its shape.** `LithicTokens.cut` stays the
 vocabulary for shapes the library has no part for, because every style turns
 those steps into its own radii. In Lithic `Lithic.cutSize` (Go:
-`design.CutSize`) then scales the cut by the shorter side: half of it at 32 or
-less, all of it at 64, one and a half times at 320. It is never under 4 or
-raised over 12 by this rule, and never over half the shorter side. So `cut.small`, 8, is
-4 on a 32 control, 8 on a 64 tile and 12 on a panel. CSS cannot measure a box,
+`design.CutSize`) then scales the cut by the shorter side: half of it on a shape
+4 cuts deep or less, all of it at 8 cuts, one and a half times at 40. So
+`cut.small`, 8, is 4 on a 32 control, 8 on a 64 tile and 12 on a panel, and a
+surface drawn at twice the size keeps the same proportions. The rule never
+raises a cut over 12, nor over half the shorter side. CSS cannot measure a box,
 so on the web `--lithic-cut-small` wears the button's corner, `mid` the rail
 item's and `large` the card's.
 
@@ -469,17 +473,18 @@ Cards keep their own cuts: the system card 22 outside and 14 on its face, the
 holo window 8, the certificate 32, its verification plaque 10.
 
 **Press.** The cut grows to the part's pressed corner and the content sinks
-1 px over 90 ms. A control that names its own cut adds `Lithic.pressCutGrow`.
+1 px over 90 ms. A control that names its own cut adds `Lithic.pressCutGrow`
+to it, and the fit then keeps the growth in proportion.
 
 **Hairlines** are 1 px, drawn inside the outline. The inner cut shrinks by
 `width x (2 - √2)`, so the stroke is as wide on the face as on the edge. Use
 the same correction for concentric outlines.
 
-**A box you fill is drawn, not painted, in the dark.** In dark mode a field, a
-search, a segmented track and a switch that is off have no fill: the `edge`
-hairline draws them on the paper they lie on, and hover raises that line to
-`fg3`. In light mode they keep their fill, because a pale outline alone gets
-lost. `style.json` writes this as `"none|field"`, dark first.
+**A box you fill is cut into its card.** A field, a segmented track and a
+switch that is off are hollows: they take `stone1`, below the card and the
+page, inside an `edge` hairline that hover raises to `fg3`. A search stands on
+the sidebar as often as on a page, so it is raised instead (`stone3` in dark,
+`field` in light).
 
 **Where hairlines go:** the pane, every plain slab, between setting rows
 (centred in their 13 px gap, none above the first), section rules, the
@@ -563,7 +568,7 @@ tablets, tabs, tooltips and the list-and-detail frame) are in
 | slider | one 6 px band, no thumb, `sel` ink to the value, a wake while it moves; value in `label` | | 32 |
 | stepper, picker, text field | an `edge` hairline, over `field` in light mode | 5 | 44 (text field) |
 | search | `field`, hint "/" | 5 | 36 in the sidebar |
-| slab | the paper, vein hairline, 21 inset | 10 | content |
+| slab | `slab`, vein hairline, 21 inset | 10 | content |
 | dialog | `stone4`, vein hairline, 520 wide, 34 padding, on `scrim` | 14 | content |
 | popover | `stone4`, vein hairline, at most 360 wide | 8 | content |
 | placard | `sel` plane, `onSel` text, Undo, 2 px drain blade | 6 | 48 |
@@ -649,8 +654,9 @@ Don't:
 - Light the top edge of a plaque or a plane, or mark a selected option with a
   vertical bar on its left: the Hub marks it with the selection mark's wash
   and the accent numeral and gloss.
-- Pair a grey plane with a lighter grey one in Lithic: the sidebar, the page
-  and a slab are one paper set apart by hairlines.
+- Paint a whole view in one tone, or stack more than the ladder's steps: a
+  sidebar, a page, a card and what is cut into it are enough to show a layout.
+- Reach for a neutral grey. Every plane carries the paper's hue.
 - Add a shadow to a plane, plaque, slab or dialog. The Hub's only shadows are
   the peek's hard offset and the card seal's.
 - Dither the shine: the foil is smooth and capped; only the plates and Home's

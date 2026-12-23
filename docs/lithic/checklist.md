@@ -39,8 +39,9 @@ The rule is [styles.md](styles.md).
 - [ ] Every colour is a role read from `Lithic`; no colour value appears in
       chrome code. Values live in `tokens.json` only.
 - [ ] Planes come from `Lithic.planes()`. In Lithic the sidebar (or its
-      equivalent), the page and a slab are one paper, set apart by 1 px
-      `vein` hairlines; no grey plane holds a lighter grey one.
+      equivalent) is `ground`, the page `stone2` and a card `slab`, each with
+      its 1 px `vein` hairline. With the hairlines gone the layout still
+      reads; no view is one flat tone.
 - [ ] Text reads `fg2` for working text, `fg3` for faint notes and `fg` for
       titles, values and the selected or hovered.
 - [ ] The accent (`sel`) marks place only: the current item's numeral, mark

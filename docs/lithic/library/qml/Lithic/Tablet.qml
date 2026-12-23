@@ -38,7 +38,7 @@ T.AbstractButton {
         ? titleInk
         : tone === "idle" ? Lithic.fg2 : Lithic.stone(tone)
     readonly property color baseFill: selected ? Lithic.paint("rowOn", root._s)
-        : _layer ? Lithic.paint("rowPlane", root._s) : Lithic.stone2
+        : _layer ? Lithic.paint("rowPlane", root._s) : Lithic.slab
 
     implicitWidth: root._s.size.listMedium
     implicitHeight: compact

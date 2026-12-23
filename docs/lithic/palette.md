@@ -25,8 +25,10 @@ Every Lithic stack exposes the same roles (`Lithic.qml:15-40`):
 
 | Role | What it is |
 |---|---|
-| `ground` | the paper: the window, the sidebar |
-| `stone1`, `stone2`, `slab` | the same paper under a pane and a group of rows |
+| `ground` | the lowest sheet: the window, the sidebar |
+| `stone1` | a list pane; the hollow of a field or a track |
+| `stone2` | the page |
+| `slab` | a card on the page: a group of rows |
 | `stone3` | one step up: a row under the pointer |
 | `stone4` | what floats: menus, dialogs, popovers, the tree peek in the round styles |
 | `field` | what is typed into, slid along or pressed as a tonal plaque |
@@ -122,13 +124,19 @@ One function turns the source into roles. It runs the same in every stack
 
 Dark and light take the signature table for the mode and contrast as it
 stands: `signature.dark`, `darkHigh`, `light` or `lightHigh` in
-`tokens.json` (`Lithic.qml:562-571`). It is the ryoku.dev palette: black
-paper with bone ink in dark, warm grey paper in light, and the orange sun as
+`tokens.json` (`Lithic.qml:562-571`). It is the ryoku.dev palette: warm
+near-black paper with bone ink in dark, warm grey paper in light, and the orange sun as
 both the accent (`sel`) and the action (`gold`). Only Lithic wears it as it
 stands; Material, Adwaita and Fluent wear the same colours as Material roles
-([material/palette.md](../material/palette.md#7-ryokus-own-colours)). The paper is the whole window: `ground`,
-`stone1`, `stone2` and `slab` are one tone, and only `stone3`, `stone4` and
-`field` step off it.
+([material/palette.md](../material/palette.md#7-ryokus-own-colours)).
+
+Both sources lay the planes on the same ladder. In dark each sheet is lighter
+than the one under it: `ground`, `stone1`, `stone2`, `slab`, `stone4`, with
+about 0.04 of OKLCH lightness from sidebar to page and from page to card. That
+is the least that reads as a layer on a dark screen without its hairline
+(`TestPlanesReadAsLayers`). The steps carry a little more of the paper's hue as
+they rise, so none of them turns grey. In light the card is the whitest sheet
+and `stone3` and `field` step down from it.
 
 ### The wallpaper's colours in Lithic
 
@@ -181,8 +189,8 @@ light, and `containerInk` is `fg` (`Lithic.qml:637-638`).
 ### Contrast and tint
 
 **Contrast high** reads the high ladder and the high signature tables
-(`Lithic.qml:551`): what steps up from the paper, the hairlines and the inks
-move further from it, while the paper stays. It applies to every source and
+(`Lithic.qml:551`): the sheets step further apart, and the hairlines and
+the inks move further from them. It applies to every source and
 every style.
 
 **Tint** low or medium multiplies the neutral dye's chroma by `dye.tint`
@@ -195,14 +203,12 @@ styles (`ryoku/hub/quickshell/pages/Style.qml:45-46`).
 
 ### What a step and a hairline carry
 
-The Hub spends tone only where something answers the hand and draws
-everything else with a line:
+Tone says which sheet a thing is on; the hairline keeps its cut crisp:
 
-- **A pane or a group** lies on the paper and is drawn by a 1 px `vein`
-  hairline along its cut. In the Hub the page pane is the same paper as the
-  sidebar, set off by its hairline (`ryoku/hub/quickshell/Hub.qml:910-924`),
-  and a plain `Slab` draws its `vein` stroke with no fill
-  (`Slab.qml:31-37`). The toned slab of something that needs the reader
+- **A pane or a group** is one step above what it lies on, with a 1 px `vein`
+  hairline along its cut. In the Hub the page pane lies on the sidebar's sheet
+  (`ryoku/hub/quickshell/Hub.qml:910-924`), and a plain `Slab` is the style's
+  card (`Slab.qml`). The toned slab of something that needs the reader
   (`Slab { tone: "attention" }`) is set off by its mineral field instead and
   carries no line.
 - **Rows** are separated by a `vein` hairline (`SettingRow.qml:122-130`).
@@ -212,19 +218,19 @@ everything else with a line:
   (§4). Neither adds a line.
 - **A field** is an `edge` hairline at rest, `fg3` under the pointer, `fg2`
   with keyboard focus and `jasper` when invalid (`FieldSurface.qml`), because
-  the hairline marks where to type. In light mode the `field` fill lies under
-  it; in dark mode nothing does, so no grey box sits on the paper.
+  the hairline marks where to type. Under it lies `stone1`, below the card and
+  the page, so the box reads as cut into them.
 - **What floats** (a dialog, a popover, a menu) is `stone4` with a `vein`
   hairline over its scrim.
 
 ### Layering and interaction states
 
 A tonal step says something about a surface's job, not its distance above
-the screen. In Lithic, ordinary panes and groups still share one paper. Use
-space and a `vein` hairline to group; reserve `field` for inputs and the
-library's control fills, `stone3` for a step off the paper on interaction,
-and `stone4` for what opens over it. Do not tint every nested block or stack
-accent overlays to simulate elevation.
+the screen. Sidebar, page and card are three steps and they are enough: use
+space and a `vein` hairline to group inside a card, `field` for the library's
+control fills, `stone3` for a step off a plane on interaction, and `stone4` for
+what opens over it. Do not tint every nested block or stack accent overlays to
+simulate elevation.
 
 | State | Treatment |
 |---|---|
@@ -275,8 +281,8 @@ The Hub reads roles only; its chrome holds no colour value
 | Surface | Role | Source |
 |---|---|---|
 | window, sidebar | `Tone.side` (Lithic: `ground`) | `Hub.qml:905-908`, `components/nav/HubSidebar.qml:23` |
-| page pane and its stroke | `Tone.pane`, `Tone.paneStroke` (Lithic: the paper, `vein`) | `Hub.qml:912-924` |
-| a page section's slab | `Tone.card` (Lithic: `slab`, drawn by `vein`) | `components/SettingsPage.qml:803` |
+| page pane and its stroke | `Tone.pane`, `Tone.paneStroke` (Lithic: `stone2`, `vein`) | `Hub.qml:912-924` |
+| a page section's slab | `Tone.card` (Lithic: `slab` in a `vein` hairline) | `components/SettingsPage.qml:803` |
 | registration sheet ornaments | fixed alphas of `fg`, separate for dark and light | `components/sheet/RegSheet.qml:24-44` |
 | ink | `fg` for what is read; `detail` type defaults to `fg2`; a row's detail is `fg2`, or `fg3` when the row is unavailable | `Label.qml:7`, `SettingRow.qml:202` |
 | the spec strip's counts | `fg3`, a lit fact in the accent | `components/PageHeader.qml:128-135` |
@@ -414,7 +420,7 @@ circle (`library/go/palette/palette_test.go:204-243`).
 
 | What | On | WCAG ratio |
 |---|---|---|
-| `goldInk`, `jasper`, `fg2`, `fg3` | the paper (`stone1`, `stone2`, `slab`) | 4.6:1, 5:1 at high contrast |
+| `goldInk`, `jasper`, `fg2`, `fg3` | the sheets (`ground`, `stone1`, `stone2`, `slab`) | 4.6:1, 5:1 at high contrast |
 | `fg2` | `field` | 4.6:1, 5:1 at high contrast |
 | `jade`, `lapis`, `amber` | the paper | 4.6:1 |
 | `sel` | every plane | 3:1 |

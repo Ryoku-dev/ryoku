@@ -35,7 +35,7 @@ Singleton {
         surfaceContainerLowest: Style.Lithic.ground,
         surfaceContainerLow: Style.Lithic.stone1,
         surfaceContainer: Style.Lithic.stone2,
-        surfaceContainerHigh: Style.Lithic.stone3,
+        surfaceContainerHigh: Style.Lithic.slab,
         surfaceContainerHighest: Style.Lithic.stone4,
         inverseSurface: Style.Lithic.fg,
         inverseOnSurface: Style.Lithic.ground,

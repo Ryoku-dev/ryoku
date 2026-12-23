@@ -35,7 +35,7 @@ stack has a counterpart.
 
 | Pattern | What it is for | Spec | Hub component | Lithic type | Web, Gio, terminal |
 |---|---|---|---|---|---|
-| Frame | the window: sidebar tree beside one page pane on one paper | [The frame](layout.md#the-frame) | `Hub.qml`, `ShellBody.qml` | `CutRect`, `Lithic.planes()` | Go `theme.Theme.Planes()`, `kit.Fill`, `kit.Stroke` |
+| Frame | the window: sidebar tree beside one page pane a step above it | [The frame](layout.md#the-frame) | `Hub.qml`, `ShellBody.qml` | `CutRect`, `Lithic.planes()` | Go `theme.Theme.Planes()`, `kit.Fill`, `kit.Stroke` |
 | Registration sheet | the dots, plus marks and registration marks under every page | [The registration sheet](layout.md#the-registration-sheet) | `components/sheet/RegSheet.qml` | - | Go `kit.RegistrationSheet` |
 | Masthead | the mono line over the page: number, place, gloss, facts, tick ruler and scroll marker | [The masthead](layout.md#the-masthead) | `components/sheet/Masthead.qml` | `Label` | Go `kit.Masthead`, `kit.SpacedCaps`, `kit.Clock` |
 | Colophon | the motto and the page's barcode at the sheet's foot | [The colophon](layout.md#the-colophon) | `components/sheet/Colophon.qml`, `components/about/CardBarcode.qml` | `Label` | - |

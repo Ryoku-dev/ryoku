@@ -34,7 +34,7 @@ func (skeleton Skeleton) Layout(gtx layout.Context, th *theme.Theme) layout.Dime
 	barGap := dp(gtx, th.Spec().Size.SkeletonBarGap)
 	inset := dp(gtx, th.Spec().Size.SkeletonInset)
 	available := max(0, size.X-2*inset)
-	plane, bone := th.R.Stone2, th.R.Stone3
+	plane, bone := th.R.Slab, th.R.Stone3
 	card, bar := corners{}, corners{}
 	if th.Spec().Look.Layer {
 		fill := th.R.Paint(th.Spec().Paint.Card)
