@@ -50,6 +50,7 @@ const (
 	roleMenuPopup = 41
 	// AtspiCoordType WINDOW: on Wayland a toolkit only knows where things are
 	// inside its own window
+	coordScreen = 0
 	coordWindow = 1
 )
 
@@ -419,8 +420,8 @@ func readWindow(ctx context.Context, window wm.Window) (uiSnapshot, error) {
 	snap.cut = tree.read(ctx)
 	dx, dy := shadowInset(tree.box, window)
 	placed := true // a menu's window does not say where it is
-	var walk func(n *uiNode, depth int)
-	walk = func(n *uiNode, depth int) {
+	var walk func(n *uiNode, depth, ox, oy int)
+	walk = func(n *uiNode, depth, ox, oy int) {
 		if depth > 0 && !n.states[stateShowing] {
 			return
 		}
@@ -439,8 +440,11 @@ func readWindow(ctx context.Context, window wm.Window) (uiSnapshot, error) {
 			if n.prose {
 				el.Role = "label"
 			}
+			if depth > 0 && (n.role == "dialog" || n.role == "alert") {
+				ox, oy = dialogOrigin(n.box, func(node a11yNode) []int { box, _ := node.extents(ctx, coordScreen); return box }, n.node, frame)
+			}
 			if n.box != nil && placed {
-				n.box[0], n.box[1] = n.box[0]-dx, n.box[1]-dy
+				n.box[0], n.box[1] = n.box[0]-dx+ox, n.box[1]-dy+oy
 				el.Box = toShot(n.box)
 				el.Off = el.Box == nil && window.Placed && shotErr == nil && window.Output == shot.Output
 				if window.Placed {
@@ -451,15 +455,15 @@ func readWindow(ctx context.Context, window wm.Window) (uiSnapshot, error) {
 			snap.Refs[el.Ref] = uiRef{Bus: n.node.bus, Path: n.node.path, Name: el.Name, Box: el.Box, Area: area}
 		}
 		for _, kid := range n.kids {
-			walk(kid, depth+1)
+			walk(kid, depth+1, ox, oy)
 		}
 	}
-	walk(tree, 0)
+	walk(tree, 0, 0, 0)
 	placed = false
 	for _, f := range openMenus(ctx, app, frame) {
 		menu := &uiNode{node: f}
 		snap.cut = menu.read(ctx) || snap.cut
-		walk(menu, 0)
+		walk(menu, 0, 0, 0)
 	}
 	snap.dropRepeats()
 	snap.shorten()
@@ -507,6 +511,20 @@ func (n *uiNode) says(ctx context.Context) {
 	}
 	n.name = n.node.text(ctx)
 	n.prose = n.name != ""
+}
+
+// dialogOrigin is where a dialog drawn inside the window starts. Qt measures
+// what is in one from its corner, and every button in it was listed near the
+// corner of the window: the owner was shown the wrong place to press.
+func dialogOrigin(box []int, onScreen func(a11yNode) []int, dialog, frame a11yNode) (int, int) {
+	if len(box) != 4 || box[0] != 0 || box[1] != 0 {
+		return 0, 0
+	}
+	at, from := onScreen(dialog), onScreen(frame)
+	if len(at) != 4 || len(from) != 4 {
+		return 0, 0
+	}
+	return at[0] - from[0], at[1] - from[1]
 }
 
 // shadowInset is how far an app's own coordinates start outside the window.
