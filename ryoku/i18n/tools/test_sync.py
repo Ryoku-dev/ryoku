@@ -255,6 +255,15 @@ class CatalogueExtractionTest(unittest.TestCase):
         self.assertEqual(args, ["sync", "--engine", "llm"])
 
 
+class GoExtractionTest(unittest.TestCase):
+    def test_a_string_split_across_lines_is_one_key(self):
+        with tempfile.TemporaryDirectory() as root:
+            with open(os.path.join(root, "a.go"), "w", encoding="utf-8") as fh:
+                fh.write('i18n.T("Ryoku ships packages, and\\n" +\n\t"every update re-lays them.")\n')
+            with mock.patch.object(sync, "GO_ROOTS", [root]):
+                self.assertIn("Ryoku ships packages, and\nevery update re-lays them.", sync.extract_keys())
+
+
 class CardStudioExtractionTest(unittest.TestCase):
     def test_tr_calls_in_the_apps_typescript_are_catalogued(self):
         with tempfile.TemporaryDirectory() as app:

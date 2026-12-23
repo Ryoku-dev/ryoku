@@ -139,6 +139,8 @@ JS_ESCAPES = {"n": "\n", "t": "\t", "r": "\r", "b": "\b", "f": "\f", "v": "\v", 
               "\n": "", "\r": "", "\r\n": ""}
 # Go: i18n.T("..."), i18n.Tf("...", a, b) and the bare T/Tf a program dot-imports.
 GO_CALL = re.compile(r'\b(?:i18n\.)?Tf?\(\s*"((?:\\.|[^"\\])*)"')
+# "a\n" +<newline> "b" is one string to the program
+GO_JOIN = re.compile(r'"[ \t]*\+[ \t]*\n\s*"')
 # shell: the installer's own helpers. log/die take the message as their first
 # argument and run it through tf (installation/backend/lib/common.sh), so their
 # format string is the catalog key exactly as t/tf's is; `step` is a protocol
@@ -459,7 +461,7 @@ def extract_keys(store_root=None):
                 if not f.endswith(".go") or f.endswith("_test.go"):
                     continue
                 text = open(os.path.join(root, f), encoding="utf-8", errors="ignore").read()
-                for body in GO_CALL.findall(text):
+                for body in GO_CALL.findall(GO_JOIN.sub("", text)):
                     s = _unescape(body).strip()
                     if _copy(s):
                         keys.add(s)
