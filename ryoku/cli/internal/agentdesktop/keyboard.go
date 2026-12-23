@@ -7,9 +7,12 @@ import (
 	"os/exec"
 	"slices"
 	"strings"
+	"sync"
 	"time"
 	"unicode"
 	"unicode/utf8"
+
+	wm "ryoku-wm"
 )
 
 // Keys and text go to the focused window through wtype, the virtual keyboard
@@ -123,7 +126,48 @@ func typeText(ctx context.Context, text string) error {
 	if strings.ContainsFunc(text, func(r rune) bool { return unicode.IsControl(r) && !strings.ContainsRune("\t"+lineBreaks, r) }) {
 		return errors.New("type takes no control characters but tabs and line breaks. Press keys with key")
 	}
+	// a few characters are in before anything could stop them
+	if utf8.RuneCountInString(text) < 20 {
+		return runWtype(ctx, typeArgs, text)
+	}
+	ctx, cancel := context.WithCancelCause(ctx)
+	defer cancel(nil)
+	stopWhenFrontChanges(ctx, cancel, wm.Open().WatchKinds)
 	return runWtype(ctx, typeArgs, text)
+}
+
+var errFrontChanged = errors.New("another window came to the front, and the rest would have gone there")
+
+// stopWhenFrontChanges cancels once another window than the one now in front has
+// the keyboard: a dialog that opened took the rest of a letter, and a space in
+// it pressed its button. It returns when it knows which window is in front.
+func stopWhenFrontChanges(ctx context.Context, cancel context.CancelCauseFunc, watch func(context.Context, []wm.FrameKind, func(wm.Frame)) error) {
+	known := make(chan struct{})
+	know := sync.OnceFunc(func() { close(known) })
+	go func() {
+		seen, first := false, ""
+		_ = watch(ctx, []wm.FrameKind{wm.FrameWindows}, func(frame wm.Frame) {
+			if frame.Kind != wm.FrameWindows {
+				return
+			}
+			front := ""
+			if at := slices.IndexFunc(frame.Windows, func(w wm.Window) bool { return w.FocusOrder == 0 }); at >= 0 {
+				front = frame.Windows[at].ID
+			}
+			if !seen {
+				seen, first = true, front
+				know()
+			} else if front != "" && front != first {
+				cancel(errFrontChanged)
+			}
+		})
+		// a desktop that cannot be asked still types
+		know()
+	}()
+	select {
+	case <-known:
+	case <-time.After(500 * time.Millisecond):
+	}
 }
 
 // keymapSettleMs is how long wtype waits between uploading its keymap and the
