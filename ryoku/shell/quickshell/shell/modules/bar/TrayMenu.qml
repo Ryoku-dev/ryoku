@@ -150,7 +150,7 @@ Item {
             WlrLayershell.layer: WlrLayer.Overlay
             WlrLayershell.keyboardFocus: WlrKeyboardFocus.OnDemand
             WlrLayershell.namespace: "ryoku-tray-menu"
-            AgentHold { name: "tray"; held: true }
+            AgentHold { name: "tray-" + (menuWin.screen ? menuWin.screen.name : ""); held: true }
 
             anchors { top: true; bottom: true; left: true; right: true }
 
