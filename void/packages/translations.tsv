@@ -117,6 +117,7 @@ lib32-vulkan-intel	mesa-vulkan-intel-32bit	hardware:intel	repo=multilib
 lib32-vulkan-nouveau	mesa-vulkan-nouveau-32bit	optional	repo=multilib
 lib32-vulkan-radeon	mesa-vulkan-radeon-32bit	hardware:amd	repo=multilib
 lib32-vulkan-swrast	mesa-vulkan-lavapipe-32bit	hardware:vm	repo=multilib
+libarchive	bsdtar	optional	
 libcanberra	libcanberra	optional	
 libdrm	libdrm	desktop	
 libgcc	libgcc	desktop	

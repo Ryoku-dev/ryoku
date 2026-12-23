@@ -84,7 +84,8 @@ same page; its package is `prowl-engine`.
 [Ryofiles](https://github.com/clem612/ryofiles), Clem's file manager, is on that
 page too, marked **experimental**. No edition installs it for you. It has not had
 a security review yet, so keep backups. Ryoku builds the `ryofiles` package from
-the [Ryoku-dev fork](https://github.com/Ryoku-dev/ryofiles), unchanged;
+the [Ryoku-dev fork](https://github.com/Ryoku-dev/ryofiles), which has Ryoku's
+own window on Clem's work;
 `release/packages/ryofiles/make-source.sh` packs a newer commit.
 
 [Hikari](https://github.com/Ryoku-dev/hikari) is the game launcher for Steam,

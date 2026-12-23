@@ -1,11 +1,10 @@
 %global debug_package %{nil}
 
 Name:           ryofiles
-Version:        0.13.0.r89
-Release:        2%{?dist}
+Version:        0.36.1.r187
+Release:        1%{?dist}
 Summary:        Experimental file manager in your Ryoku style
-# upstream has not chosen a licence yet
-License:        LicenseRef-Not-Stated
+License:        GPL-3.0-only
 URL:            https://github.com/Ryoku-dev/ryofiles
 Source0:        %{url}/releases/download/v%{version}/ryofiles-%{version}.tar.gz
 ExclusiveArch:  x86_64
@@ -17,14 +16,14 @@ Requires:       ryoku-desktop
 Requires:       quickshell
 Requires:       bubblewrap
 Requires:       /usr/bin/ffmpeg
-Requires:       /usr/bin/bsdtar
-Requires:       /usr/bin/bsdcat
+Requires:       bsdtar
+Requires:       bsdcat
 Requires:       glib2
 Requires:       hicolor-icon-theme
 Requires:       poppler-utils
 Requires:       shared-mime-info
 Requires:       util-linux
-Recommends:     git-core
+Recommends:     git
 
 %description
 Ryofiles browses files and places in the style and colours of the Ryoku
@@ -47,3 +46,5 @@ desktop-file-validate %{buildroot}%{_datadir}/applications/ryofiles.desktop
 %{_datadir}/ryofiles/
 %{_datadir}/applications/ryofiles.desktop
 %{_datadir}/icons/hicolor/256x256/apps/ryofiles.png
+%{_datadir}/icons/hicolor/scalable/apps/ryofiles-ink-*.svg
+%license %{_datadir}/licenses/ryofiles/

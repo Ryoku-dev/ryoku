@@ -1,17 +1,16 @@
 # Template file for 'ryofiles'
 pkgname=ryofiles
-version=0.13.0.r89
+version=0.36.1.r187
 revision=1
 archs="x86_64"
 hostmakedepends="go"
 depends="ryoku-desktop quickshell bubblewrap bsdtar ffmpeg6 glib hicolor-icon-theme poppler-utils shared-mime-info util-linux"
 short_desc="Experimental file manager in your Ryoku style"
 maintainer="Ryoku <releases@ryoku.dev>"
-# upstream has not chosen a licence yet
-license="custom:not-stated"
+license="GPL-3.0-only"
 homepage="https://github.com/Ryoku-dev/ryofiles"
 distfiles="${homepage}/releases/download/v${version}/ryofiles-${version}.tar.gz"
-checksum=174a659ae161a87cf8ac80b318aedeb09e41758620ebf153d7179288eac72749
+checksum=56e446ff8c1dd9056bfaaca2515c0e8f8044eecfe8802eeb3a67cb18aa6da1e0
 nocross=yes
 # the app looks for its helper beside its own files
 ignore_elf_files="/usr/share/ryofiles/backend/ryofiles-backend"

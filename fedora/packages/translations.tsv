@@ -113,6 +113,7 @@ lib32-vulkan-intel	mesa-vulkan-drivers.i686	hardware:intel
 lib32-vulkan-nouveau	mesa-vulkan-drivers.i686	optional	
 lib32-vulkan-radeon	mesa-vulkan-drivers.i686	hardware:amd	
 lib32-vulkan-swrast	mesa-vulkan-drivers.i686	hardware:vm	
+libarchive	bsdtar bsdcat	optional	
 libcanberra	libcanberra	optional	
 libdrm	libdrm	desktop	
 libgcc	libgcc	desktop	

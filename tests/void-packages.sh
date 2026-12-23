@@ -170,7 +170,7 @@ done
 # Theia installs its reading voice on demand
 add_lane espeak-ng optional
 # Ryofiles is optional and sandboxes the decoders these bring.
-for pkg in poppler shared-mime-info util-linux; do add_lane "$pkg" optional; done
+for pkg in libarchive poppler shared-mime-info util-linux; do add_lane "$pkg" optional; done
 # Ryoport ships from its own repository, but it still installs and advises these
 # clients through ryoku-host, so their translations stay.
 for pkg in freerdp inetutils libisoburn picocom quickemu spice-gtk tigervnc; do

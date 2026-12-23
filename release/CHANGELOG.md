@@ -1,6 +1,10 @@
 # Release / Packaging Changelog
 
 ## Unreleased
+- **`ryofiles` moves from 0.13 to 0.36.1 with Ryoku's own window.** The fork has
+  chosen GPL-3.0-only, so the three recipes say so, and the Fedora one lists the
+  licence files and the icons for each style. It needs `libarchive`, and `git`
+  only for folders that are repositories.
 - **The offline NixOS ISO publishes next to the other images.**
   `publish-nixos-iso.yml` takes the newest offline ISO Ryoku-on-NixOS built on
   `main` (its artifact, from a successful run whose commit `main` still has),
