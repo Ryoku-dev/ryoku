@@ -53,8 +53,9 @@ power_off_confirmed() {
   controller_available && bluetoothctl power off >/dev/null 2>&1 && powered_off
 }
 
+# AutoEnable usually has the radio up already, and a needless power on can crash bluetoothctl
 power_on_accepted() {
-  controller_available && { bluetoothctl power on >/dev/null 2>&1 || powered; }
+  controller_available && { powered || bluetoothctl power on >/dev/null 2>&1 || powered; }
 }
 
 superseded() {

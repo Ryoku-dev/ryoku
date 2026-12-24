@@ -3,6 +3,10 @@
 ## Unreleased
 
 ### Changed
+- `bluetooth/ryoku-bluetooth-power`: **an adapter that is already on is left alone
+  (#1277).** At login the helper asked for power again after BlueZ had turned the
+  adapter on, and on some PCs `bluetoothctl` crashed on that call every time.
+  Covered by `tests/bluetooth-power-persist.sh`.
 - `audio/ryoku-media`: **the media keys act on the player the bar shows.** Next
   and previous ran bare `playerctl`, which takes the first player on the bus, so
   a paused browser tab could get the key while a song played. All the keys now ask

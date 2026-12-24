@@ -176,17 +176,18 @@ printf 'no\n' >"$BLOCKED"
 reset_commands
 "$POWER" restore
 assert_eq on "$(<"$LIVE")" 'fresh install default'
-assert_eq $'rfkill unblock bluetooth\nbluetoothctl list\nbluetoothctl power on' \
+assert_eq $'rfkill unblock bluetooth\nbluetoothctl list\nbluetoothctl show\nbluetoothctl power on' \
   "$(<"$LOG")" 'fresh install command sequence'
 
 # An unusable rfkill device must not prevent BlueZ power-on when the controller
 # is already available.
 export RYOKU_TEST_RFKILL_UNBLOCK_STATUS=1
+printf 'off\n' >"$LIVE"
 printf 'no\n' >"$BLOCKED"
 reset_commands
 "$POWER" on
 assert_eq on "$(<"$LIVE")" 'power on despite failed unblock'
-assert_eq $'rfkill unblock bluetooth\nbluetoothctl list\nbluetoothctl power on' \
+assert_eq $'rfkill unblock bluetooth\nbluetoothctl list\nbluetoothctl show\nbluetoothctl power on' \
   "$(<"$LOG")" 'failed unblock command sequence'
 export RYOKU_TEST_RFKILL_UNBLOCK_STATUS=0
 
@@ -252,7 +253,7 @@ reset_commands
 "$POWER" on
 assert_eq on "$(<"$STATE")" 'saved on choice'
 assert_eq on "$(<"$LIVE")" 'live on choice'
-assert_eq $'rfkill unblock bluetooth\nbluetoothctl list\nbluetoothctl list\nbluetoothctl list\nbluetoothctl power on' \
+assert_eq $'rfkill unblock bluetooth\nbluetoothctl list\nbluetoothctl list\nbluetoothctl list\nbluetoothctl show\nbluetoothctl power on' \
   "$(<"$LOG")" 'delayed controller command sequence'
 
 # A saved on choice from an older build recovers a machine whose Bluetooth
@@ -262,7 +263,7 @@ printf 'off\n' >"$LIVE"
 reset_commands
 "$POWER" restore
 assert_eq on "$(<"$LIVE")" 'restore recovers legacy soft block'
-assert_eq $'rfkill unblock bluetooth\nbluetoothctl list\nbluetoothctl list\nbluetoothctl list\nbluetoothctl power on' \
+assert_eq $'rfkill unblock bluetooth\nbluetoothctl list\nbluetoothctl list\nbluetoothctl list\nbluetoothctl show\nbluetoothctl power on' \
   "$(<"$LOG")" 'legacy restore command sequence'
 
 # The login reset races AutoEnable the same way when the saved choice is on:
@@ -274,15 +275,16 @@ printf '2\n' >"$BUSY"
 RYOKU_TEST_AUTOENABLE=off "$RESET" || { printf 'FAIL: login reset failed on a busy power-on\n' >&2; exit 1; }
 assert_eq on "$(<"$LIVE")" 'on after a busy power-on'
 assert_eq on "$(<"$STATE")" 'saved on choice survives a busy power-on'
-assert_eq $'bluetoothctl devices Connected\nsystemctl restart bluetooth.service\nrfkill unblock bluetooth\nbluetoothctl list\nbluetoothctl power on\nbluetoothctl show\nbluetoothctl list\nbluetoothctl power on\nbluetoothctl show\nbluetoothctl list\nbluetoothctl power on' \
+assert_eq $'bluetoothctl devices Connected\nsystemctl restart bluetooth.service\nrfkill unblock bluetooth\nbluetoothctl list\nbluetoothctl show\nbluetoothctl power on\nbluetoothctl show\nbluetoothctl list\nbluetoothctl show\nbluetoothctl power on\nbluetoothctl show\nbluetoothctl list\nbluetoothctl show\nbluetoothctl power on' \
   "$(<"$LOG")" 'busy power-on command sequence'
 
-# A Busy answer while AutoEnable has already powered the radio is not a failure.
+# A radio AutoEnable already powered gets no second power on, which can crash
+# bluetoothctl right after the restart (#1277).
 reset_commands
 printf '1\n' >"$BUSY"
 "$RESET" || { printf 'FAIL: login reset failed on a radio AutoEnable already powered\n' >&2; exit 1; }
-assert_eq $'bluetoothctl devices Connected\nsystemctl restart bluetooth.service\nrfkill unblock bluetooth\nbluetoothctl list\nbluetoothctl power on\nbluetoothctl show' \
-  "$(<"$LOG")" 'busy but powered command sequence'
+assert_eq $'bluetoothctl devices Connected\nsystemctl restart bluetooth.service\nrfkill unblock bluetooth\nbluetoothctl list\nbluetoothctl show' \
+  "$(<"$LOG")" 'already powered command sequence'
 
 # A slow controller registers well after the restart; the saved on choice
 # still wins instead of failing the login unit.
@@ -325,7 +327,7 @@ printf 'connected\n' >"$DEVICE"
 printf 'yes\n' >"$TRUSTED"
 "$RESET"
 assert_eq connected "$(<"$DEVICE")" 'trusted device reconnected after the login reset'
-assert_eq $'bluetoothctl devices Connected\nbluetoothctl info AA:BB:CC:DD:EE:FF\nsystemctl restart bluetooth.service\nrfkill unblock bluetooth\nbluetoothctl list\nbluetoothctl power on\nbluetoothctl connect AA:BB:CC:DD:EE:FF' \
+assert_eq $'bluetoothctl devices Connected\nbluetoothctl info AA:BB:CC:DD:EE:FF\nsystemctl restart bluetooth.service\nrfkill unblock bluetooth\nbluetoothctl list\nbluetoothctl show\nbluetoothctl connect AA:BB:CC:DD:EE:FF' \
   "$(<"$LOG")" 'reconnect follows the restart and power restore'
 
 # A failed first connect is retried once, then left alone.
