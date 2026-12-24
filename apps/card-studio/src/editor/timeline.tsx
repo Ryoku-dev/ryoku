@@ -26,7 +26,7 @@ export function Timeline() {
     update({ playing: false, seconds: Math.max(0, Math.min(1, along / box.width)) * loop });
   };
   return <section className="ed-timeline" aria-label={tr("Timeline")}>
-    {!rows.length ? <p className="ed-note">{tr("Choose a layer and give it motion in Edit. Every motion starts over after %1 s.", loop.toFixed(1))}</p>
+    {!rows.length ? <p className="ed-note">{tr("Choose a layer, then open Motion on the right. Every motion starts over after %1 s.", loop.toFixed(1))}</p>
       : rows.map(layer => <div key={layer.id} className="ed-timeline-row">
         <button type="button" className="ed-timeline-name" onClick={() => store.select([layer.id])}>{layer.name}</button>
         <div className="ed-timeline-track" onPointerDown={scrub} onPointerMove={scrub}>

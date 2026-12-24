@@ -2,7 +2,9 @@
 // through the store, with the QML Studio's messages (Project.qml, Clipboard.qml and
 // StudioWindow.qml takeFiles at 324f8fda8). Nothing here reads a .qml file (design.md, Security).
 import * as Resources from "@hub/studio/panels/Resources.js";
+import { arrive } from "../flows/arrivals.tsx";
 import * as core from "../shared/api/core.ts";
+import * as files from "../shared/api/files.ts";
 import { tr } from "../shared/i18n.ts";
 import type { Layer, PlaneName, Project } from "../shared/project.ts";
 import { toast } from "../shell/toasts.tsx";
@@ -108,10 +110,10 @@ export async function paste(plane?: PlaneName) {
     if (/<svg[\s>]/i.test(text) || Resources.hasLink(text) || Resources.looksBattlefield(text)) {
       return took({ paste: await api.paste(id, text, target) }, { plane: target }, false, id);
     }
-    // a copied picture often comes with text of its own, so the picture is asked for first
-    const file = await core.pasteFile();
-    if (file) return took(await api.importFile(id, file.path, target), { plane: target, name: file.type === "file" ? baseName(file.path) : tr("Picture") }, false, id);
+    // a copied picture often comes with text of its own, so files and pictures are asked for first
+    const found = await files.paste();
     if (id !== store.id) return fail(STALE());
+    if (found.length) return void await arrive(found, { plane: target });
     if (line) add({ kind: "text", text: line.slice(0, 160), plane: target });
   } catch (error) {
     say(error);
@@ -129,12 +131,12 @@ export function took(answer: api.Imported, at: edits.Spec, cover = false, asked 
   return making(keyFor("paste"), p => edits.addPasted(p, answer.paste, (at.plane as PlaneName) || edits.homePlane(p)), asked);
 }
 
-// files let go over the card, one after another, each through Go (R24 keeps animation)
-export async function takeFiles(files: readonly File[], at: edits.Spec) {
+// pictures the window holds as bytes, one after another, each through Go (R24 keeps animation)
+export async function takeFiles(given: readonly File[], at: edits.Spec) {
   const id = store.id;
   if (!id || store.readOnly) return;
   if (store.project?.face) return fail(tr("This design draws its own face. Choose the standard face before adding a picture."));
-  for (const file of files) {
+  for (const file of given) {
     if (id !== store.id) return fail(STALE());
     if (!/\.(png|jpe?g|webp|gif|bmp|svg|ase|aseprite)$/i.test(file.name)) {
       fail(tr("%1 is not a picture Card Studio can add.", file.name));

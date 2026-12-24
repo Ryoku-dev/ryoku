@@ -1,0 +1,47 @@
+/* The Binder: colour roles and the style's corners, like the rest of the places. */
+.binder { display: flex; flex-direction: column; gap: 18px; max-width: 1520px; margin-inline: auto; min-height: 100%; height: auto; }
+.binder :is(h1, h2), .binder-about h1 { font-weight: 700; }
+.binder h1, .binder-about h1 { font-size: 22px; overflow-wrap: anywhere; }
+.binder-head { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 12px; }
+.binder-head > div:first-child { display: grid; gap: 4px; }
+.binder-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: 18px; }
+.binder-tile { display: grid; gap: 4px; align-content: start; min-width: 0; padding: 8px; text-align: start; color: var(--ink);
+  border: 1px solid transparent; border-radius: var(--lithic-corner-tile, var(--native-panel-radius)); background: none; }
+.binder-tile:hover { background: var(--hover); border-color: var(--line); }
+.binder-tile-card { position: relative; display: grid; place-items: center; aspect-ratio: 630 / 880; margin-block-end: 6px; transition: translate 160ms ease-out; }
+.binder-tile:hover .binder-tile-card { translate: 0 -3px; }
+.binder-tile-card img { display: block; width: 100%; height: 100%; object-fit: contain; }
+.binder-tile-card > svg { width: 48px; height: 48px; color: var(--subtle); }
+.binder-tile strong { font-weight: 650; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.binder-tile-about { display: flex; align-items: center; gap: 6px; color: var(--muted); font-size: 12px; }
+.binder-tile-about svg { flex: none; width: 14px; height: 14px; color: var(--action); }
+
+.binder-empty { display: grid; justify-items: center; align-content: center; gap: 12px; flex: 1; padding: 24px; text-align: center; }
+.binder-empty > p { max-width: 460px; }
+.binder-empty h2 { font-size: 1.25rem; }
+.binder-fan { position: relative; width: 210px; height: 170px; margin-block-end: 8px; }
+.binder-fan i { position: absolute; inset-block-start: 10px; left: 55px; width: 100px; height: 140px; border: 1.5px dashed var(--edge); border-radius: 10px; background: var(--surface); transform-origin: 50% 120%; }
+.binder-fan i:nth-child(1) { rotate: -16deg; }
+.binder-fan i:nth-child(2) { rotate: 16deg; }
+.binder-fan i:nth-child(3) { border-style: solid; border-color: var(--action); }
+
+.binder-one { display: grid; grid-template-columns: minmax(0, 46fr) minmax(0, 54fr); grid-template-rows: auto minmax(0, 1fr); gap: 8px 32px; max-width: 1240px; overflow: clip; margin-inline: auto; }
+.binder-back { grid-column: 1 / -1; justify-self: start; }
+.binder-stage { display: grid; grid-template-rows: minmax(0, 1fr); grid-auto-rows: auto; justify-items: center; align-content: start; gap: 8px; min-height: 0; text-align: center; }
+.binder-stage p { font-size: 12px; }
+.binder-stage .flow-actions { justify-content: center; }
+.binder-card { width: 100%; height: 100%; min-height: 0; display: grid; place-items: center; }
+.binder-card[hidden] { display: none; }
+.binder-card img { width: 100%; height: 100%; min-height: 0; object-fit: contain; }
+/* a card that just came in turns over, once */
+.binder-stage[data-arrived] .binder-card { animation: binder-arrive 620ms cubic-bezier(.2, .8, .2, 1) backwards; }
+@keyframes binder-arrive { from { transform: perspective(1100px) rotateY(96deg) scale(.86); opacity: 0; } }
+.binder-about { display: flex; flex-direction: column; gap: 12px; min-height: 0; overflow: auto; padding: 3px; scrollbar-gutter: stable; }
+.binder-about > * { flex: none; }
+.binder-about h2 { font-size: 1rem; }
+.flow-place .binder-by { color: var(--ink); font-weight: 500; }
+.flow-place .binder-note { color: var(--success); font-weight: 500; }
+.binder-compare { display: grid; gap: 6px; }
+.binder-about footer { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-block-start: auto; padding-block-start: 10px; border-block-start: 1px solid var(--line); color: var(--subtle); }
+:root[data-ryoku-look=lithic] .binder-tile { corner-shape: bevel; }
+@media (max-width: 700px) { .binder-one { grid-template-columns: 1fr; grid-template-rows: auto minmax(200px, 44%) minmax(0, 1fr); } .binder-stage { grid-row: 2; } }

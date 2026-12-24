@@ -6,6 +6,7 @@ import { openDesigns } from "../flows/designs.tsx";
 import { openMusic } from "../flows/music/index.tsx";
 import { openShare } from "../flows/share.tsx";
 import { openVideo, videoOpen } from "../flows/video/index.tsx";
+import { toast } from "../shell/toasts.tsx";
 import { store } from "../store/index.ts";
 
 export interface Slots {
@@ -19,6 +20,6 @@ export const slots: Slots = {
   designs: openDesigns,
   music: () => openMusic(store),
   video: () => openVideo(store),
-  share: () => openShare(store),
+  share: () => void openShare().catch(error => toast((error as Error).message, { error: true })),
   videoOpen,
 };

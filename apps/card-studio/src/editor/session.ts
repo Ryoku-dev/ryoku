@@ -21,6 +21,7 @@ export interface Session {
   kept: { selection: readonly string[]; playing: boolean } | null; // what Preview restores
   tab: Tab;
   exact: { url: string; revision: string } | null; // the QML picture beside the canvas
+  fold: string;           // a part of the inspector to open and show, once
 }
 
 // the stage's one-letter keys (Canvas.qml, and StudioWindow.qml's I); the tool plates hint the same
@@ -31,7 +32,7 @@ export const STAGE_KEYS: Record<string, { tool: Tool; shape?: string } | "pictur
 
 export const DEFAULTS: Session = {
   tool: "select", shape: "shape/square", playing: false, replays: 0, seconds: 0, zoom: 1, pan: { x: 0, y: 0 }, focus: "",
-  back: false, previewPin: false, previewing: false, kept: null, tab: "add", exact: null,
+  back: false, previewPin: false, previewing: false, kept: null, tab: "add", exact: null, fold: "",
 };
 let state = DEFAULTS;
 const listeners = new Set<() => void>();

@@ -1,17 +1,16 @@
-// The flows area (WP7): designs state, the music and video clip dialogs, the design share dialog,
-// and what Import asks of Go. Every lasting change is a ryoku-hub verb; this area writes nothing
+// The flows area (WP7): designs state, the music and video clip dialogs, and what the binder and
+// Create ask of Go. Every lasting change is a ryoku-hub verb; this area writes nothing
 // except its own state under Electron's state folder (never the projects root).
-import { randomUUID } from "node:crypto";
 import { app, dialog } from "electron";
-import { mkdir, mkdtemp, rename, rm, stat, writeFile } from "node:fs/promises";
-import { homedir } from "node:os";
+import { mkdir, rename, stat, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { cardFacts } from "../card-facts.mts";
 import { listedCards } from "../card-protocol.mts";
 import { HubError, run, studio } from "../hub.mts";
 import { grant, granted } from "../picks.mts";
+import { freePath, picturesDir, shown } from "../pictures.mts";
 import { profileRun } from "../profile-edit.mts";
-import { projectsDir, readContained, xdg } from "../paths.mts";
+import { cardsDir, projectsDir, readContained, xdg } from "../paths.mts";
 import { check, Refused, type Context } from "./context.mts";
 import { tr } from "../i18n.mts";
 import { whileAsking } from "../quit.mts";
@@ -23,21 +22,17 @@ import { readThumb, writeThumb } from "../thumbs.mts";
 const MUSIC = { timeout: 120_000 };
 const VIDEO = { timeout: 180_000 };
 const ARCHIVE = { timeout: 195_000 };
-const RENDER = ["png", "gif", "card", "sticker"] as const;
-const COPIED = ["copy", "save"] as const;
 // what each place lets a person pick, in the words the file dialog shows (G9, R39, R40)
 const CHOOSE = {
   song: { name: "Songs", extensions: ["mp3", "m4a", "aac", "ogg", "opus", "wav", "flac"] },
   video: { name: "Videos", extensions: ["mp4", "mov", "webm"] },
-  card: { name: "Ryoku cards", extensions: ["png", "jpg", "jpeg", "webp", "gif", "bmp", "ryokucard", "mp4", "webm", "mkv"] },
-  archive: { name: "Card Studio designs", extensions: ["ryokuproject"] },
   artwork: { name: "Pictures", extensions: ["png", "jpg", "jpeg", "webp", "gif", "bmp", "svg", "ase", "aseprite"] },
 } as const;
 const CHOSEN = Object.keys(CHOOSE) as (keyof typeof CHOOSE)[];
 
 // Electron's own state folder: what this app remembers, and nothing the desktop or Go reads
 const stateDir = () => join(app.getPath("userData"), "flows");
-const chosenFolder = { song: "music", video: "videos", card: "downloads", archive: "downloads", artwork: "pictures" } as const;
+const chosenFolder = { song: "music", video: "videos", artwork: "pictures" } as const;
 const cardId = (value: unknown) => matching(value, /^[a-f0-9]{16}$/, "That is not a received card.");
 const printRev = (value: unknown) => matching(value, /^[a-f0-9]{12}$/, "That is not a print revision.");
 function matching(value: unknown, pattern: RegExp, message: string) {
@@ -53,11 +48,6 @@ async function lastProject(root: string) {
   return undefined;
 }
 
-const path = (value: unknown) => {
-  const text = check.text(value, 4096);
-  if (!text.startsWith("/") || text.startsWith("//")) throw new Refused("Expected a local file.");
-  return text;
-};
 // Files Go reads must come from the person's own pick in the file dialog, never a name the window made up.
 const pickedFile = granted;
 
@@ -188,64 +178,54 @@ export function register(ctx: Context): void {
     return { ...facts, clip: `${folders.clip}?v=${facts.revision}`, cover: `${folders.cover}?v=${facts.revision}` };
   });
 
-  // ---- the design share dialog: one render, into the pictures folder with a unique name ----
-
-  on("share", async p => {
-    const id = check.id(p.id), base = check.md5(p.base);
-    const kind = check.oneOf(p.kind, RENDER), way = check.oneOf(p.way, COPIED);
-    const ext = kind === "card" ? "ryokucard" : kind === "sticker" ? "png" : kind;
-    const user = String(homedir().split("/").pop() ?? "").replace(/[^A-Za-z0-9._-]/g, "").slice(0, 53);
-    const at = new Date(), pad = (n: number, wide = 2) => String(n).padStart(wide, "0");
-    const stamp = `${at.getFullYear()}${pad(at.getMonth() + 1)}${pad(at.getDate())}-${pad(at.getHours())}${pad(at.getMinutes())}${pad(at.getSeconds())}-${pad(at.getMilliseconds(), 3)}`;
-    const scratch = way === "copy" ? await mkdtemp(join(xdg.runtime(), "card-studio-share-")) : null;
-    const folder = scratch ?? app.getPath("pictures");
-    try {
-      await mkdir(folder, { recursive: true });
-      const out = join(folder, `ryoku-card-${user || "card"}-${stamp}-${randomUUID().slice(0, 8)}.${ext}`);
-      const argv = [id, out, "--base", base];
-      if (kind === "sticker") argv.push("--plane", "sticker");
-      if (way === "copy") argv.push("--copy");
-      // Go's one-word refusal, in the words the editor's render path uses
-      const answer = await studio("render", argv, { output: out }).catch(error => {
-        throw error instanceof Error && error.message === "changed" ? new Refused(tr("The design changed while it was being drawn. Try again with the latest version.")) : error;
-      }) as { bytes?: number; problems?: { layer?: string; problem: string }[] };
-      const shown = out.startsWith(`${homedir()}/`) ? `~${out.slice(homedir().length)}` : out;
-      return { file: scratch ? "" : out, shown: scratch ? "" : shown, bytes: answer.bytes ?? 0, problems: answer.problems ?? [] };
-    } finally {
-      if (scratch) await rm(scratch, { recursive: true, force: true });
-    }
-  });
-
   // ---- Import: editable archives, and the Binder's original files ----
 
   on("import-project", p => studio("import-project", [pickedFile(p.file)], ARCHIVE));
-  // The picker grants exactly one export there. The renderer flushes again after it returns so
-  // the file can only contain a design the person still has open and whose changes are saved.
-  let exportFolder: string | null = null;
-  on("export-folder", async p => {
-    const win = ctx.window();
-    const options = { title: check.text(p.title), defaultPath: app.getPath("documents"), properties: ["openDirectory" as const] };
-    const { canceled, filePaths } = win ? await whileAsking(dialog.showOpenDialog(win, options)) : await whileAsking(dialog.showOpenDialog(options));
-    return exportFolder = canceled ? null : filePaths[0] ?? null;
+  // beside everything else Card Studio saves, named after the design
+  on("export-project", async p => {
+    const to = await freePath(picturesDir(), check.text(p.name, 120), "ryokuproject");
+    await studio("export-project", [check.id(p.id), to], ARCHIVE);
+    return { shown: shown(to) };
   });
-  on("export-project", p => {
-    const id = check.id(p.id), folder = path(p.folder);
-    if (folder !== exportFolder) throw new Refused("Choose where to save an editable copy first.");
-    exportFolder = null;
-    const name = check.text(p.name, 120).replace(/[/\\]/g, "-").replace(/^\.+/, "").trim() || "Ryoku";
-    const at = new Date(), pad = (n: number) => String(n).padStart(2, "0");
-    const stamp = `${at.getFullYear()}${pad(at.getMonth() + 1)}${pad(at.getDate())}-${pad(at.getHours())}${pad(at.getMinutes())}${pad(at.getSeconds())}`;
-    return studio("export-project", [id, join(folder, `${name}-${stamp}.ryokuproject`)], ARCHIVE);
-  });
-  type Entry = Parameters<typeof listedCards>[0][number] & { sealed?: boolean; hero?: { kind?: string; source?: string; file?: string } };
+  type Entry = Parameters<typeof listedCards>[0][number] & { poster?: string; loop?: string; hero?: { kind?: string; source?: string; file?: string } };
   let cards: Entry[] = [];
   on("card-list", async () => {
     const view = await run(["cards", "list"], { timeout: 45_000 }) as { cards: Entry[] };
-    // a sealed card file plays only in the Settings binder's locked box; here it is a count
-    const all = view.cards ?? [];
-    cards = view.cards = all.filter(entry => !entry.sealed);
+    cards = view.cards ?? [];
     listedCards(cards);
-    return { ...view, sealed: all.length - cards.length };
+    // Go's paths stay here: the window asks for a card file's two pictures by the card's id
+    return { cards: cards.map(({ poster, loop, ...entry }) => entry.sealed ? { ...entry, poster: !!poster, loop: !!loop } : entry) };
+  });
+  // The design inside a friend's card file, as Go rebuilt it when the card was added
+  on("card-design", async p => {
+    const id = cardId(p.id), root = join(cardsDir(), id, "design");
+    const read = (file: string) => readContained(root, file);
+    const project = JSON.parse(String(await read("project.json") ?? "null"));
+    if (!project) throw new Refused(tr("This card came without its design, so it can only be played."));
+    const clip = await read("video/clip"), signature = 64;
+    const video = clip && JSON.parse(String(clip.subarray(signature)));
+    const at = (kind: string) => `studio://${kind}/${id}`;
+    return {
+      project, music: !video && await stat(join(root, "music.opus")).then(() => true, () => false) ? `studio://music/clip/${id}.opus` : "",
+      video: video && { width: video.width, height: video.height, clip: `${at("video/clip")}.mp4?v=${video.revision}`, cover: `${at("video/cover")}.png?v=${video.revision}` },
+    };
+  });
+  // A design of the person's own from a friend's card. A second press opens the copy they have.
+  const copies = async () => {
+    try { return JSON.parse(String(await readContained(stateDir(), "copies.json") ?? "{}")) as Record<string, string>; } catch { return {}; }
+  };
+  on("card-copy", async p => {
+    const card = cardId(p.id), known = await copies();
+    // a newer version of the card starts a new copy
+    const made = String((await stat(join(cardsDir(), card, "design", "project.json")).catch(() => null))?.mtimeMs ?? "");
+    const [old, from] = String(known[card] ?? "").split("@");
+    if (made && from === made && /^[0-9a-f]{12}$/.test(old) && await stat(join(projectsDir(), old, "project.json")).then(() => true, () => false)) return { id: old };
+    const { id } = await studio("import-card", [card], ARCHIVE) as { id: string };
+    const next = join(stateDir(), "copies-next.json");
+    await mkdir(stateDir(), { recursive: true, mode: 0o700 });
+    await writeFile(next, JSON.stringify({ ...known, [card]: `${id}@${made}` }), { mode: 0o600 });
+    await rename(next, join(stateDir(), "copies.json"));
+    return { id };
   });
   on("compare-facts", cardFacts);
   on("card-picture", async p => {
@@ -254,7 +234,7 @@ export function register(ctx: Context): void {
       const source = matching(hero.source, /^[a-z0-9_-]+(?:\.(?:png|gif))?$/, "Their picture could not be used.");
       return profileRun(["set", "hero.kind=gallery", `hero.source=${source}`], { text: true });
     }
-    const base = join(xdg.data(), "ryoku", "cards", id);
+    const base = join(cardsDir(), id);
     if (hero?.kind !== "custom" || hero.file !== `${base}.png`) throw new Refused("Their picture could not be used.");
     const answer = await run(["profile", "picture", hero.file], ARCHIVE) as { source: string };
     const source = matching(answer.source, /^[a-z0-9_-]+\.(?:png|gif|webp)$/, "Their picture could not be used.");
@@ -264,10 +244,6 @@ export function register(ctx: Context): void {
   on("card-edition", p => run(["cards", "edition", cardId(p.id), printRev(p.rev),
     ...(p.discard === undefined ? [] : ["--discard-current", printRev(p.discard)])], ARCHIVE));
   // the ORIGINAL file, never a screenshot or a re-encoded picture (docs/card-security.md)
-  on("card-add", p => {
-    const file = p.clipboard === true ? "--clipboard" : pickedFile(p.file);
-    if (/\.ryocard$/i.test(file)) throw new Refused(tr("That is a card file. Press Card files to open it in the Settings binder."));
-    return run(["cards", "add", file], ARCHIVE);
-  });
+  on("card-add", p => run(["cards", "add", pickedFile(p.file)], ARCHIVE));
   on("card-remove", p => run(["cards", "remove", cardId(p.id)], { text: true }));
 }

@@ -17,6 +17,8 @@ export function navigate(name: string, again = false): void {
   for (const listener of listeners) listener();
 }
 
+/** The name of the place shown, for code outside the page. */
+export const here = () => current;
 export const visitCount = () => visits;
 export function subscribe(listener: () => void): () => void {
   listeners.add(listener);

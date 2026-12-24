@@ -1,5 +1,5 @@
-// Typed calls for electron/ipc/flows.mts: what the designs dialog, the design share dialog, the
-// music and video clip dialogs, Create and Import ask of Go through main. Music and video answers
+// Typed calls for electron/ipc/flows.mts: what the designs dialog, the music and video clip dialogs,
+// Create and the binder ask of Go through main. Music and video answers
 // name their files as studio:// addresses; Go's own paths never reach the window (R39, R40).
 import { call } from "../bridge.ts";
 import type { Project } from "../project.ts";
@@ -13,10 +13,14 @@ export interface VideoClip {
   bytes: number; posterMs: number; clip: string; cover: string;
 }
 export interface Template { id: string; name: string; moves: boolean }
-export interface Shared { file: string; shown: string; bytes: number; problems: { layer?: string; problem: string }[] }
-export type ShareKind = "png" | "gif" | "card" | "sticker";
-export interface Received extends BinderEntry { videoRev?: string }
-export interface Binder extends BinderView { cards: Received[]; sealed: number }
+/** A friend's card. A sealed one came as a .ryocard: it has two pictures from the locked box, and
+ *  `design` when its design came along; `program` when it holds code of its maker's own. */
+export interface Received extends BinderEntry {
+  videoRev?: string; sealed?: boolean; poster?: boolean; loop?: boolean; program?: boolean; design?: boolean; by?: string;
+}
+export interface Binder extends BinderView { cards: Received[] }
+/** The design inside a friend's card file, read beside the card; its files answer to the card's id. */
+export interface CardDesign { project: Project; music: string; video: { width: number; height: number; clip: string; cover: string } | null }
 
 export const state = () => call<{ lastProject?: string }>("studio:flows:state");
 export const remember = (id: string) => call<void>("studio:flows:remember", { id });
@@ -27,7 +31,7 @@ export const thumbProject = (id: string) => call<Project>("studio:flows:thumb-pr
 export const templates = () => call<Template[]>("studio:flows:templates");
 
 // the person names a file; only its path goes to Go, and only for the kind that asked
-export const choose = (kind: "song" | "video" | "card" | "archive" | "artwork", title: string) =>
+export const choose = (kind: "song" | "video" | "artwork", title: string) =>
   call<string | null>("studio:flows:choose", { kind, title });
 
 export const music = (action: "get" | "inspect" | "set" | "remove" | "cancel", id: string,
@@ -41,14 +45,13 @@ export const video = (action: "get" | "inspect" | "set" | "remove" | "cancel", i
 // a verified print's own clip or video, decoded into Go's cache when it is first played
 export const cardMedia = (kind: "music" | "video", id: string, rev: string) => call<string>("studio:flows:card-media", { kind, id, rev });
 
-export const share = (id: string, base: string, kind: ShareKind, way: "copy" | "save") =>
-  call<Shared>("studio:flows:share", { id, base, kind, way });
-
 export const importProject = (file: string) => call<{ id: string }>("studio:flows:import-project", { file });
-export const exportFolder = (title: string) => call<string | null>("studio:flows:export-folder", { title });
-export const exportProject = (id: string, name: string, folder: string) => call<{ path: string }>("studio:flows:export-project", { id, name, folder });
-export const addCard = (file: string | null) => call<Received>("studio:flows:card-add", file ? { file } : { clipboard: true });
+export const exportProject = (id: string, name: string) => call<{ shown: string }>("studio:flows:export-project", { id, name });
+export const addCard = (file: string) => call<Received>("studio:flows:card-add", { file });
 export const removeCard = (id: string) => call<void>("studio:flows:card-remove", { id });
+export const cardDesign = (id: string) => call<CardDesign>("studio:flows:card-design", { id });
+/** A design of the person's own from a friend's card; a second press answers with the same one. */
+export const cardCopy = (id: string) => call<{ id: string }>("studio:flows:card-copy", { id });
 export const cardList = () => call<Binder>("studio:flows:card-list");
 export const edition = (id: string, rev: string, discard?: string) => call<Received>("studio:flows:card-edition", { id, rev, discard });
 export const compareFacts = () => call<CardFacts>("studio:flows:compare-facts");

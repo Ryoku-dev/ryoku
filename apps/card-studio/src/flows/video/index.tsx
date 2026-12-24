@@ -17,24 +17,23 @@ let current: { finish(): Promise<void> } | null = null;
 export const finish = (): Promise<void> => current?.finish() ?? Promise.resolve();
 export const videoOpen = () => !!current;
 
-export function openVideo(store: EditorStore, back?: () => void) {
+export function openVideo(store: EditorStore, file?: string) {
   const id = store.id;
   if (!id || current) return;
   let element: HTMLVideoElement | null = null;
   const job = mediaJob(revision => api.video("cancel", id, { revision }), () => { detach(); current = null; });
-  const close = (returnToShare = false) => {
+  const close = () => {
     element?.pause();
-    if (job.closing) return job.finish();
-    return job.finish().finally(() => { if (returnToShare && store.id === id) back?.(); });
+    return job.finish();
   };
-  const leave = () => void close(true).catch(error => toast(error.message, { error: true }));
-  const detach = show(() => <VideoDialog store={store} id={id} job={job} leave={leave} bind={video => { element = video; }} />,
+  const leave = () => void close().catch(error => toast(error.message, { error: true }));
+  const detach = show(() => <VideoDialog store={store} id={id} job={job} leave={leave} dropped={file} bind={video => { element = video; }} />,
     () => { if (!job.closing) void close().catch(error => toast(error.message, { error: true })); });
-  current = { finish: () => close() };
+  current = { finish: close };
 }
 
-function VideoDialog({ store, id, job, leave, bind }: {
-  store: EditorStore; id: string; job: ReturnType<typeof mediaJob>; leave(): void; bind(video: HTMLVideoElement | null): void;
+function VideoDialog({ store, id, job, leave, dropped, bind }: {
+  store: EditorStore; id: string; job: ReturnType<typeof mediaJob>; leave(): void; dropped?: string; bind(video: HTMLVideoElement | null): void;
 }) {
   const [clip, setClip] = useState<api.VideoClip | null>(null);
   const [draft, setDraft] = useState("");
@@ -64,7 +63,7 @@ function VideoDialog({ store, id, job, leave, bind }: {
     if (video.paused) { video.volume = .5; void video.play().catch(() => { if (!job.closing) failed(); }); }
     else select(video.currentTime * 1000);
   };
-  async function run(action: "get" | "inspect" | "set" | "remove") {
+  async function run(action: "get" | "inspect" | "set" | "remove", given?: string) {
     if (busy || store.id !== id || job.closing) return;
     if (playing) select(playhead);
     setBusy(action);
@@ -72,7 +71,7 @@ function VideoDialog({ store, id, job, leave, bind }: {
     let written = false;
     try {
       await job.run(async () => {
-        const file = action === "inspect" ? await api.choose("video", tr("Choose a video")) : undefined;
+        const file = action === "inspect" ? given ?? await api.choose("video", tr("Choose a video")) : undefined;
         if (action === "inspect" && (!file || job.closing)) return;
         if (action === "set" || action === "remove") {
           await store.flush();
@@ -97,7 +96,7 @@ function VideoDialog({ store, id, job, leave, bind }: {
     if (written && !job.closing) leave();
   }
   useEffect(() => {
-    void run("get");
+    void run("get").then(() => { if (dropped) void run("inspect", dropped); });
     const unsubscribe = store.subscribe(() => {
       if (store.id !== id) void finish().catch(error => toast(error.message, { error: true }));
     });

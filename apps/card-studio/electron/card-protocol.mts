@@ -3,10 +3,10 @@
 import { createHash } from "node:crypto";
 import { lstat } from "node:fs/promises";
 import { basename, join, relative } from "node:path";
-import { readContained, studioAppDir, xdg } from "./paths.mts";
+import { cardsDir, readContained, studioAppDir, xdg } from "./paths.mts";
 
 interface Entry {
-  id: string; printRev?: string; sceneArtRev?: string; scene?: unknown;
+  id: string; sealed?: boolean; editions?: string[]; printRev?: string; sceneArtRev?: string; scene?: unknown;
   hero?: { rev?: string; file?: string };
 }
 interface Pack {
@@ -23,19 +23,25 @@ const types: Record<string, string> = {
   png: "image/png", jpg: "image/jpeg", jpeg: "image/jpeg", webp: "image/webp", gif: "image/gif", webm: "video/webm",
 };
 
-// A friend's card is served as the print and scene picture Go listed for it.
+// A friend's card is served as the prints and scene picture Go listed for it; a card file as the
+// two pictures the locked box drew of it, never as anything it holds.
 export function listedCards(entries: Entry[]): void {
   cards.clear();
-  const root = join(xdg.data(), "ryoku", "cards");
+  const root = cardsDir();
   for (const entry of entries) {
     const { id, hero } = entry;
     if (!/^[0-9a-f]{16}$/.test(id)) continue;
+    if (entry.sealed) {
+      for (const name of ["poster.png", "loop.webp"]) cards.set(`${id}/${name}`, { root, file: `${id}/${name}` });
+      continue;
+    }
     const add = (file: string, rev = "", proof?: string) => {
       if (/^([0-9a-f]{12}|[0-9a-f]{64})$/.test(rev)) cards.set(file, { root, file, rev, proof });
     };
     const file = id + ".png";
     add(file, entry.printRev || (hero?.file === join(root, file) ? hero.rev : undefined));
     if (entry.scene) add(id + ".scene.png", entry.sceneArtRev);
+    for (const rev of entry.editions ?? []) if (rev !== entry.printRev) add(`${id}-edition-${rev}.png`, rev);
   }
 }
 

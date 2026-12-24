@@ -1,10 +1,11 @@
 // The workspace's small parts, on native inputs (ryoku-styles, Web): each carries its name for
 // screen readers (G24) and takes its corner and paint from editor.css in the four styles.
 import { CaretDownIcon, type Icon } from "@phosphor-icons/react";
-import { useState, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { tr } from "../shared/i18n.ts";
 import { Button } from "../ui/button";
 import { parseHex } from "./edits.ts";
+import { update, useSession } from "./session.ts";
 
 /** An icon-only button: its name is the tooltip and the accessible name. */
 export function IconButton({ icon: Glyph, label, on, shortcut, className, ...props }: {
@@ -150,10 +151,16 @@ export function Segmented<T extends string>({ label, value, options, onChange }:
   </div>;
 }
 
-/** A part of the inspector that folds away (Fold.qml); open ones stay open while the design is. */
-export function Fold({ title, open: first = false, children }: { title: string; open?: boolean; children: ReactNode }) {
-  const [open, setOpen] = useState(first);
-  return <section className="ed-fold" data-open={open || undefined}>
+/** A part of the inspector that folds away (Fold.qml); open ones stay open while the design is.
+ *  `id` lets another part of Design open it: session.fold. */
+export function Fold({ title, id, children }: { title: string; id?: string; children: ReactNode }) {
+  const [open, setOpen] = useState(false);
+  const wanted = useSession(s => !!id && s.fold === id);
+  const part = useRef<HTMLElement>(null);
+  useEffect(() => { if (wanted) { setOpen(true); update({ fold: "" }); } }, [wanted]);
+  // what opens below the edge of the pane comes into view
+  useEffect(() => { if (open) part.current?.scrollIntoView({ block: "nearest" }); }, [open]);
+  return <section ref={part} className="ed-fold" data-open={open || undefined}>
     <button type="button" className="ed-fold-head" aria-expanded={open} onClick={() => setOpen(!open)}>
       <span>{title}</span><CaretDownIcon aria-hidden="true" />
     </button>

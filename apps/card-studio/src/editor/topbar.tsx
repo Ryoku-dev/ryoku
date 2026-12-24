@@ -1,13 +1,13 @@
 // The Design top bar, ported from StudioWindow.qml (top bar), ToolBar.qml's play and loop,
 // BudgetMeter.qml and WearPlaque.qml at 324f8fda8: name, Designs, Undo, Redo, play with the
-// loop scrubber, the budget once past half, Video, Music, Preview, Exact preview, Share, Wear.
+// loop scrubber, the budget once it runs out, Video, Music, Preview, Exact preview, Share, Wear.
 import * as Studio from "@hub/studio/editor/Studio.js";
 import * as PlaneNames from "@hub/studio/panels/PlaneNames.js";
 import { Menu } from "@base-ui/react/menu";
 import { Popover } from "@base-ui/react/popover";
 import {
-  ArrowClockwiseIcon, ArrowCounterClockwiseIcon, DotsThreeIcon, EyeIcon, FilmStripIcon, FolderOpenIcon, ImageSquareIcon,
-  MusicNoteIcon, PauseIcon, PlayIcon, RepeatIcon, ShareNetworkIcon, UserSquareIcon,
+  ArrowClockwiseIcon, ArrowCounterClockwiseIcon, CheckCircleIcon, CircleDashedIcon, DotsThreeIcon, EyeIcon, FilmStripIcon, FolderOpenIcon, ImageSquareIcon,
+  MusicNoteIcon, PauseIcon, PlayIcon, RepeatIcon, ShareNetworkIcon, UserSquareIcon, WarningCircleIcon,
 } from "@phosphor-icons/react";
 import { useEffect, useState } from "react";
 import { tr } from "../shared/i18n.ts";
@@ -58,7 +58,7 @@ export async function exactPreview() {
 function Budget() {
   const project = useStore(s => s.project);
   const b = Studio.budget(project);
-  if (b.fraction <= 0.5) return null;
+  if (b.fraction < 0.85) return null; // below that it is a number with nothing to do about it
   const hint = b.heaviest ? tr(b.heaviestMoves ? "%1 uses the most while it moves" : "%1 uses the most", PlaneNames.label(b.heaviest, tr)) : "";
   return <span className="ed-budget" title={hint} data-over={b.fraction > 1 || undefined} data-near={b.fraction >= 0.85 || undefined}>
     <span>{tr("Motion budget")}</span>
@@ -127,6 +127,16 @@ function Wear({ short }: { short: boolean }) {
     variant={on ? undefined : "default"} disabled={!id || worn === null} onClick={() => void toggle()} />;
 }
 
+/** Every change saves itself, so the bar says that it did. */
+function Saved({ short }: { short: boolean }) {
+  const state = useStore(s => s.conflict || s.error || s.readOnly ? "off" : s.dirty || s.saving ? "saving" : "saved");
+  const words = state === "off" ? tr("Not saved") : state === "saving" ? tr("Saving…") : tr("Saved");
+  return <span className="ed-saved" data-state={state} title={tr("Card Studio saves every change by itself")} role="status">
+    {state === "saved" ? <CheckCircleIcon weight="fill" aria-hidden="true" /> : state === "off" ? <WarningCircleIcon weight="fill" aria-hidden="true" /> : <CircleDashedIcon aria-hidden="true" />}
+    <span className={short ? "ed-sr" : undefined}>{words}</span>
+  </span>;
+}
+
 export function TopBar({ width, compact }: { width: number; compact: boolean }) {
   const name = useStore(s => s.project?.name ?? "");
   const ready = useStore(s => !!s.project);
@@ -138,7 +148,7 @@ export function TopBar({ width, compact }: { width: number; compact: boolean }) 
   const [typed, setTyped] = useState<string | null>(null);
   const leave = (then?: () => void) => () => { setPreviewing(false); then?.(); };
   const designs = leave(() => slots.designs ? slots.designs() : navigate("create"));
-  const share = leave(() => slots.share ? slots.share() : navigate("share"));
+  const share = leave(slots.share);
   const commitName = () => {
     const next = (typed ?? "").trim();
     if (next && next !== name) store.change("name", p => edits.setName(p, next));
@@ -154,6 +164,7 @@ export function TopBar({ width, compact }: { width: number; compact: boolean }) 
           if (event.key === "Enter") (event.target as HTMLInputElement).blur();
           if (event.key === "Escape") setTyped(null);
         }} />
+      {ready && <Saved short={compact || width < 1180} />}
       {!compact && <LabelButton icon={FolderOpenIcon} label={tr("Designs")} short={width < 820} onClick={designs} />}
       <IconButton icon={ArrowCounterClockwiseIcon} label={tr("Undo")} shortcut="Ctrl Z" disabled={previewing || !canUndo} onClick={() => store.undo()} />
       <IconButton icon={ArrowClockwiseIcon} label={tr("Redo")} shortcut="Ctrl Shift Z" disabled={previewing || !canRedo} onClick={() => store.redo()} />
@@ -163,20 +174,19 @@ export function TopBar({ width, compact }: { width: number; compact: boolean }) 
       <LabelButton icon={FilmStripIcon} label={tr("Video")} short={width < 940} on={video} disabled={!ready || !slots.video} onClick={leave(slots.video)} />
       {!video && <LabelButton icon={MusicNoteIcon} label={tr("Music")} short={compact || width < 960} disabled={!ready || !slots.music} onClick={leave(slots.music)} />}
       <LabelButton icon={EyeIcon} label={tr("Preview")} short={compact || width < 820} on={previewing} disabled={!ready} onClick={() => setPreviewing(!previewing)} />
-      {!compact && <LabelButton icon={ImageSquareIcon} label={tr("Exact preview")} short={width < 1180} disabled={!ready} onClick={() => void exactPreview()} />}
       <LabelButton icon={ShareNetworkIcon} label={tr("Share")} short={width < 680} variant="outline" disabled={!ready} onClick={share} />
       <Wear short={width < 615} />
-      {compact && <Menu.Root>
+      <Menu.Root>
         <Menu.Trigger render={<Button variant="ghost-muted" size="icon-sm" aria-label={tr("More")} title={tr("More")} />}><DotsThreeIcon weight="bold" /></Menu.Trigger>
         <Menu.Portal>
           <Menu.Positioner sideOffset={6} align="end" className="ed-pop-positioner">
             <Menu.Popup className="ed-menu">
-              <Menu.Item className="ed-menu-item" onClick={designs}><FolderOpenIcon />{tr("Designs")}</Menu.Item>
+              {compact && <Menu.Item className="ed-menu-item" onClick={designs}><FolderOpenIcon />{tr("Designs")}</Menu.Item>}
               <Menu.Item className="ed-menu-item" disabled={!ready} onClick={() => void exactPreview()}><ImageSquareIcon />{tr("Exact preview")}</Menu.Item>
             </Menu.Popup>
           </Menu.Positioner>
         </Menu.Portal>
-      </Menu.Root>}
+      </Menu.Root>
     </div>
   </header>;
 }

@@ -3,7 +3,7 @@
 import { constants } from "node:fs";
 import { open, realpath } from "node:fs/promises";
 import { join, resolve } from "node:path";
-import { projectsDir, xdg } from "./paths.mts";
+import { designDir, xdg } from "./paths.mts";
 
 const missing = () => new Response(null, { status: 404 });
 
@@ -46,7 +46,7 @@ export async function mediaResponse(request: Request, root: string, file: string
 export function musicResponse(request: Request): Promise<Response> | Response {
   const path = new URL(request.url).pathname;
   let m: RegExpExecArray | null;
-  if ((m = /^\/clip\/([0-9a-f]{12})\.opus$/.exec(path))) return mediaResponse(request, projectsDir(), `${m[1]}/music.opus`, "audio/ogg");
+  if ((m = /^\/clip\/([0-9a-f]{12}|[0-9a-f]{16})\.opus$/.exec(path))) return mediaResponse(request, designDir(m[1]), "music.opus", "audio/ogg");
   if ((m = /^\/preview\/([0-9a-f]{12}\.wav)$/.exec(path))) return mediaResponse(request, join(xdg.cache(), "ryoku", "studio-music"), m[1], "audio/wav");
   if ((m = /^\/card\/(card-audio-[0-9a-f]{16}-[0-9a-f]{12}\.wav)$/.exec(path))) return mediaResponse(request, join(xdg.cache(), "ryoku", "team"), m[1], "audio/wav");
   return missing();

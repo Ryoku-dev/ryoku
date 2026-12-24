@@ -379,7 +379,7 @@ with no slab:
 
 Open **Card Studio** from Settings Home › Customise, from the launcher,
 or with
-`ryoku-shell studio open [create|design|resources|assistant|import|current|picture|adjust|words|layout|badge|share] [design id]`.
+`ryoku-shell studio open [create|design|current|binder|resources|assistant|picture|adjust|words|layout|badge|share] [design id]`.
 
 When `ryoku-card-studio` is on `PATH`, the shell opens the Electron
 editor for every section, including the classic card controls (`picture`,

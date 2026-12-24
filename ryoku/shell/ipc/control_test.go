@@ -533,6 +533,7 @@ func TestStudioOpenWarmCallsItsIpc(t *testing.T) {
 		{"studio open create", "create"},
 		{"studio open current", "current"},
 		{"studio open import", "import"},
+		{"studio open binder", "binder"},
 		{"studio open assistant 0123456789ab", "assistant/0123456789ab"},
 		{"studio open resources", "resources"},
 		{"studio open", ""},

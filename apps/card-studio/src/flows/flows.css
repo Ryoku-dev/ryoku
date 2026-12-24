@@ -6,11 +6,6 @@
 .flow-dialog h3, .flow-place h3 { font-weight: 650; font-size: inherit; }
 .flow-dialog p, .flow-place p { color: var(--muted); overflow-wrap: anywhere; }
 .flow-dialog :is([role=alert], .flow-error), .flow-place [role=alert] { color: var(--danger); }
-.flow-dialog meter { appearance: none; width: 120px; height: 8px; border-radius: var(--control-radius); background: var(--line); }
-.flow-dialog meter::-webkit-meter-bar { height: 8px; border: 0; border-radius: var(--control-radius); background: var(--line); }
-.flow-dialog meter::-webkit-meter-optimum-value { border-radius: var(--control-radius); background: var(--action); }
-.flow-dialog meter::-webkit-meter-suboptimum-value { border-radius: var(--control-radius); background: var(--warning); }
-.flow-dialog meter::-webkit-meter-even-less-good-value { border-radius: var(--control-radius); background: var(--danger); }
 .flow-actions { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; }
 .flow-setting { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; padding-block: 8px; }
 .flow-setting > div:first-child { flex: 1 1 230px; min-width: 0; }
@@ -36,14 +31,36 @@
 @media (max-width: 570px) { .flow-video-editor { grid-template-columns: 1fr; } }
 
 .flow-place { height: 100%; min-height: 0; min-width: 0; padding: 20px; }
-.flow-create { display: grid; grid-template-columns: minmax(0, 44fr) minmax(0, 56fr); gap: 20px; max-width: 1520px; margin-inline: auto; }
-.flow-create-stage { display: grid; grid-template-rows: minmax(0, 1fr) auto; justify-items: stretch; gap: 6px; min-width: 0; }
-.flow-create-stage > .flow-actions { justify-content: center; }
+.flow-create { overflow: clip; display: grid; grid-template-rows: minmax(0, 1fr); grid-template-columns: minmax(0, 42fr) minmax(0, 58fr); gap: 28px; max-width: 1520px; margin-inline: auto; }
+.flow-create-stage { display: grid; grid-template-rows: minmax(0, 1fr) auto; justify-items: stretch; gap: 10px; min-width: 0; min-height: 0; }
 .flow-sample-card { width: 100%; height: 100%; min-height: 0; }
-.flow-create-list { min-height: 0; min-width: 0; display: grid; grid-template-rows: auto auto minmax(0, 1fr) auto; gap: 10px; }
+.create-named { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: 28px; }
+.flow-create-list { min-height: 0; min-width: 0; display: flex; flex-direction: column; gap: 18px; overflow: auto; padding: 3px; scrollbar-gutter: stable; container-type: inline-size; }
+.flow-create-list > * { flex: none; }
+.flow-create-list header { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-block-end: 8px; }
+.flow-create-list [role=tab] { padding-inline: 10px; white-space: nowrap; }
+.flow-create-list h2 { font-size: 1rem; font-weight: 650; }
+.create-starts { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+.create-start { display: flex; align-items: center; gap: 12px; min-width: 0; padding: 14px; text-align: start; color: var(--ink);
+  border: 1px solid var(--line); border-radius: var(--lithic-corner-tile, var(--native-panel-radius)); background: var(--lithic-paint-slab, var(--surface)); }
+.create-start:hover:not(:disabled) { border-color: var(--focus); }
+.create-start:disabled { opacity: var(--lithic-disabled-opacity, .64); }
+.create-start svg { flex: none; width: 26px; height: 26px; color: var(--action); }
+.create-start span { display: grid; gap: 2px; min-width: 0; overflow-wrap: anywhere; }
+.create-start strong { font-weight: 650; }
+.create-start small { color: var(--muted); font-size: 12px; }
+.create-wish { display: flex; align-items: center; gap: 8px; padding: 6px 6px 6px 14px; border: 1px solid var(--lithic-paint-field-stroke, var(--edge));
+  border-radius: max(var(--lithic-corner-field, 0px), var(--control-radius)); background: var(--lithic-paint-field, var(--surface)); }
+.create-wish:dir(rtl) { padding: 6px 14px 6px 6px; }
+.create-wish:focus-within { border-color: var(--lithic-paint-field-focus, var(--focus)); }
+.create-wish > svg { flex: none; width: 18px; height: 18px; color: var(--signal, var(--action)); }
+.create-wish input { flex: 1; min-width: 0; height: 32px; border: 0; background: none; color: var(--ink); font: inherit; outline: none; }
+.create-wish input::placeholder { color: var(--subtle); }
+.create-shelf { display: grid; grid-auto-flow: column; grid-auto-columns: 92px; gap: 10px; overflow-x: auto; padding: 3px; scrollbar-width: thin; }
+.create-shelf .flow-tile > span:last-child { white-space: nowrap; }
+@container (width < 520px) { .create-starts { grid-template-columns: 1fr; } .create-start { padding: 8px 12px; } }
 .flow-selection { display: grid; gap: 6px; }
 .flow-selection h2 { font-size: 1.15rem; font-weight: 650; }
-.flow-template-scroll { overflow: auto; padding: 3px; scrollbar-gutter: stable; container-type: inline-size; }
 .flow-template-grid, .flow-shelf, .flow-projects { display: grid; gap: 8px; grid-template-columns: repeat(4, minmax(0, 1fr)); align-items: start; }
 .flow-shelf { grid-template-columns: repeat(auto-fill, minmax(115px, 1fr)); }
 .flow-projects { grid-template-columns: repeat(auto-fill, minmax(116px, 1fr)); }
@@ -64,36 +81,82 @@
 :root[data-ryoku-look=lithic] :is(.flow-tile-image, .flow-project-image, .flow-tile-mark) { corner-shape: bevel; }
 @container (width < 620px) { .flow-template-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
 @media (max-height: 660px) { .flow-place { padding: 12px; } .flow-create { gap: 12px; } }
-@media (max-width: 620px) { .flow-create { grid-template-columns: 1fr; grid-template-rows: minmax(120px, 37%) minmax(0, 1fr); } }
+@media (max-width: 620px) { .flow-create { grid-template-columns: 1fr; grid-template-rows: minmax(160px, 45%) minmax(0, 1fr); } }
 
-.flow-import { display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; max-width: 1120px; margin-inline: auto; }
-.flow-import[data-wide] { grid-template-columns: minmax(0, 34%) minmax(0, 1fr); }
-.flow-import-sample { display: grid; grid-template-rows: minmax(0, 1fr) auto; min-height: 0; text-align: center; gap: 8px; }
-.flow-import-sample img { width: 100%; height: 100%; min-height: 0; object-fit: contain; }
-.flow-import-sample figcaption { color: var(--muted); }
-.flow-import-options { align-content: safe center; min-height: 0; overflow: auto; padding: 3px; display: grid; gap: 10px; }
-.flow-import-block { display: grid; gap: 6px; padding: 12px; border: 1px solid var(--line); border-radius: var(--lithic-corner-slab, var(--native-panel-radius)); background: var(--lithic-paint-slab, var(--surface)); }
-.flow-import-block h2 { display: flex; align-items: center; gap: 8px; font-size: 1.1em; font-weight: 650; }
-.flow-import-block svg { color: var(--action); }
-.flow-empty { display: grid; place-items: center; text-align: center; padding: 28px 12px; gap: 8px; }
-.flow-detail { display: grid; grid-template-columns: minmax(0, 45%) minmax(0, 1fr); gap: 16px; }
-.flow-detail h2 { font-weight: 650; font-size: 1.25rem; overflow-wrap: anywhere; }
-.flow-detail-info, .flow-binder-stage { display: grid; align-content: start; gap: 8px; min-width: 0; }
-.flow-binder-stage .flow-actions { justify-content: center; }
-.flow-binder-card { height: clamp(150px, 52dvh, 440px); }
-.flow-binder-card[hidden] { display: none; }
 .flow-media { display: flex; align-items: center; flex-wrap: wrap; justify-content: center; gap: 6px; max-width: 100%; }
 .flow-received-video { display: flex; align-items: start; gap: 4px; width: 100%; }
 .flow-received-video video { min-width: 0; width: 100%; height: auto; max-height: 46dvh; }
 .flow-compare { width: 100%; text-align: start; border-collapse: collapse; }
 .flow-compare :is(th, td) { padding: 4px; border-block-end: 1px solid var(--line); overflow-wrap: anywhere; font-weight: 400; }
 .flow-compare td[data-win] { color: var(--warning); font-weight: 650; }
-.flow-tile[data-sleeve] .flow-project-image { border-color: var(--warning); }
-:root[data-ryoku-look=lithic] .flow-import-block { corner-shape: bevel; }
-@media (max-width: 620px) { .flow-detail { grid-template-columns: 1fr; } }
-.flow-qr { display: block; width: min(300px, 100%); margin-inline: auto; padding: 6px; background: #fff; image-rendering: pixelated; }
 .flow-checks { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; }
 .flow-checks li { display: grid; grid-template-columns: 22px minmax(0, 1fr); gap: 10px; }
 .flow-checks svg { width: 22px; height: 22px; color: var(--danger); }
 .flow-checks [data-state=pass] svg { color: var(--success); }
 .flow-checks p { font-size: .9em; }
+
+/* a fold that keeps the rare choice one press away */
+.flow-fold > summary { display: flex; align-items: center; gap: 8px; min-height: 32px; cursor: pointer; color: var(--muted); font-weight: 500; list-style: none; }
+.flow-fold > summary::after { content: ""; width: 7px; height: 7px; margin-inline-start: 2px; border: solid currentColor; border-width: 0 1.5px 1.5px 0; rotate: 45deg; translate: 0 -2px; corner-shape: round; }
+.flow-fold[open] > summary::after { rotate: 225deg; translate: 0 2px; }
+.flow-fold > summary:hover { color: var(--ink); }
+.flow-fold > summary svg { width: 18px; height: 18px; color: var(--success); }
+.flow-fold[open] > :nth-child(2) { margin-block-start: 6px; }
+.flow-spin { animation: flow-turn 1s linear infinite; }
+@keyframes flow-turn { to { rotate: 360deg; } }
+:root[data-ryoku-reduced-motion] .flow-spin { animation: none !important; }
+
+/* Share: the very picture that goes out on one side, what to do with it on the other */
+.share { display: grid; grid-template-columns: minmax(0, 40%) minmax(0, 1fr); gap: 24px; align-items: start; }
+.share-stage { position: sticky; top: 0; display: grid; gap: 8px; margin: 0; text-align: center; }
+.share-stage > :is(img, .share-card) { width: auto; height: clamp(220px, calc(100dvh - 250px), 470px); aspect-ratio: 630 / 880; max-width: 100%; object-fit: contain; justify-self: center; }
+.share-stage figcaption { display: flex; align-items: center; justify-content: center; gap: 6px; min-height: 20px; color: var(--muted); font-size: 12px; }
+.share-side { display: grid; gap: 14px; min-width: 0; }
+.share-ways { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.share-way { display: flex; align-items: flex-start; gap: 10px; min-width: 0; padding: 12px; text-align: start; color: var(--ink);
+  border: 1px solid var(--line); border-radius: var(--lithic-corner-tile, var(--control-radius)); background: var(--lithic-paint-field, var(--raised)); }
+.share-way:hover { border-color: var(--focus); }
+.share-way[aria-checked=true] { background: var(--lithic-paint-chip-on, var(--selection)); color: var(--lithic-paint-chip-on-ink, var(--ink)); border-color: var(--action); }
+.share-way svg { flex: none; width: 22px; height: 22px; }
+.share-way[aria-checked=true] svg { color: var(--action); }
+.share-side [role=tab], .share-side [role=radio]:not(.share-way) { white-space: nowrap; }
+.share-way span { display: grid; gap: 2px; min-width: 0; overflow-wrap: anywhere; }
+.share-way strong { font-weight: 650; }
+.share-way small { font-size: 12px; opacity: .8; }
+.flow-dialog .share-note { font-size: 12px; }
+.flow-dialog .share-said { color: var(--success); font-weight: 500; }
+.share-files { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
+.share-files li { display: grid; grid-template-columns: 20px minmax(0, 1fr) auto; align-items: center; gap: 10px; padding: 8px 12px;
+  border: 1px solid var(--line); border-radius: var(--lithic-corner-field, var(--control-radius)); background: var(--lithic-paint-field, var(--raised)); }
+.share-files svg { width: 20px; height: 20px; color: var(--action); }
+.share-files span { font-family: var(--font-mono); font-size: 12px; overflow-wrap: anywhere; }
+.share-files small { color: var(--muted); }
+@media (max-width: 760px) { .share { grid-template-columns: 1fr; } .share-stage { position: static; } .share-stage > :is(img, .share-card) { height: 34dvh; } }
+
+/* A card file from someone else */
+.add-locked { display: flex; gap: 14px; align-items: flex-start; }
+.add-locked > svg { flex: none; width: 34px; height: 34px; color: var(--warning); }
+.add-locked > div { display: grid; gap: 6px; min-width: 0; }
+.flow-dialog .add-file { color: var(--ink); font-family: var(--font-mono); font-size: 12px; }
+.flow-dialog[data-warning].dialog-popup { border-color: var(--warning); }
+.add-warning { display: flex; align-items: center; gap: 12px; padding: 12px 14px; color: var(--warning); font-size: 1.1em;
+  border: 1px solid var(--warning); border-radius: var(--lithic-corner-field, var(--control-radius)); background: color-mix(in srgb, var(--warning) 12%, transparent); }
+.add-warning svg { flex: none; width: 28px; height: 28px; }
+.add-who h2 { font-size: 1.25rem; font-weight: 650; overflow-wrap: anywhere; }
+.add-older { display: flex; align-items: flex-start; gap: 8px; flex: 1 1 100%; color: var(--ink); }
+.add-older input { flex: none; width: 18px; height: 18px; margin: 1px 0 0; accent-color: var(--action); }
+.add-hold { position: relative; min-width: 150px; overflow: hidden; touch-action: none; user-select: none; }
+.add-hold > :is(svg, span) { position: relative; }
+/* the hold fills the button from its start edge */
+.add-hold::after { content: ""; position: absolute; inset: 0; background: color-mix(in srgb, #fff 30%, transparent); transform: scaleX(var(--held, 0)); transform-origin: left; }
+.add-hold:dir(rtl)::after { transform-origin: right; }
+
+/* Something is held over the window, or being read after it was let go */
+.arrivals { position: fixed; inset: 0; z-index: 160; display: grid; place-items: center; pointer-events: none; }
+.arrivals[data-state=over] { background: color-mix(in srgb, var(--paper) 72%, transparent); outline: 3px dashed var(--action); outline-offset: -14px; }
+.arrivals-note { display: grid; justify-items: center; gap: 6px; max-width: min(420px, calc(100vw - 64px)); padding: 18px 26px; text-align: center; color: var(--ink);
+  border: 1px solid var(--lithic-paint-menu-stroke, var(--line)); border-radius: var(--lithic-corner-menu, var(--native-panel-radius)); background: var(--lithic-paint-menu, var(--surface)); }
+.arrivals-note svg { width: 34px; height: 34px; color: var(--action); }
+.arrivals-note strong { font-size: 1.15rem; font-weight: 650; }
+.arrivals-note span { color: var(--muted); }
+:root[data-ryoku-look=lithic] :is(.create-start, .create-wish, .share-way, .share-files li, .add-warning, .arrivals-note) { corner-shape: bevel; }

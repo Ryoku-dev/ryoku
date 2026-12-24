@@ -102,5 +102,5 @@ function YourCard() {
 export default {
   id: "current", aliases: ["picture", "adjust", "words", "layout", "badge"],
   get title() { return tr("Your card"); },
-  icon: IdentificationCardIcon, order: 1, Component: YourCard,
+  icon: IdentificationCardIcon, order: 2, Component: YourCard,
 } satisfies Section;

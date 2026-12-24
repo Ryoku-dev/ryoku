@@ -108,7 +108,8 @@ export function CardCanvas(props: CardCanvasProps) {
       const shared = renderer.domElement;
       if (shared.width < w || shared.height < h) renderer.setSize(Math.max(shared.width, w), Math.max(shared.height, h), false);
       renderer.setViewport(0, shared.height - h, w, h);
-      renderer.setScissor(0, shared.height - h, w, h);
+      // cleared a little past the corner: the copy below samples there, and a larger view may have left its pixels
+      renderer.setScissor(0, shared.height - h - 2, w + 2, h + 2);
       renderer.setScissorTest(true);
       renderer.setRenderTarget(null);
       renderer.setClearColor(0x000000, 0);

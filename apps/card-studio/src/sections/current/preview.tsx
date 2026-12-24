@@ -11,7 +11,7 @@ import type { CardProfile, Hero } from "../../shared/api/card.ts";
 import { Button } from "../../ui/button.tsx";
 import type { Face } from "./card.ts";
 import { Choice } from "./controls.tsx";
-import { hintFor, lookOf, focal, worldOf, zoomBy } from "./hero.ts";
+import { hintFor, focal, worldOf, zoomBy } from "./hero.ts";
 import { HomePlate } from "./plate.tsx";
 
 // the figure's box inside the card, as a share of it (CardFigure.qml's geometry)
@@ -76,7 +76,7 @@ export function Preview({ face, card, hero, view, onView, onHero, classic, reduc
             playing={playing && !reduced} turn={back ? 1 : 0} interactive={!reduced} bleed />
         : <HomePlate card={card} hero={hero} />}
     </div>
-    <p className="card-hint">{hintFor({ world, dragon, custom: hero.kind === "custom" })}</p>
+    {view === "card" && <><p className="card-hint">{hintFor({ world, dragon, custom: hero.kind === "custom" })}</p>
     <div className="card-controls">
       {!reduced && <Button variant="ghost-muted" size="sm" onClick={() => onPlaying(!playing)}
         aria-label={playing ? tr("Pause") : tr("Play")}>
@@ -86,7 +86,6 @@ export function Preview({ face, card, hero, view, onView, onHero, classic, reduc
         aria-label={tr("Replay")}><ArrowClockwiseIcon weight="bold" /><span>{tr("Replay")}</span></Button>}
       {face.source.kind !== "classic" && <Button variant="ghost-muted" size="sm" onClick={() => setBack(!back)}
         aria-label={back ? tr("Front") : tr("Back")}><FlipHorizontalIcon /><span>{back ? tr("Front") : tr("Back")}</span></Button>}
-    </div>
-    <p className="card-look">{lookOf(hero) === "photo" ? tr("Photo") : lookOf(hero) === "mono" ? tr("Black & white") : tr("Dots")}</p>
+    </div></>}
   </section>;
 }

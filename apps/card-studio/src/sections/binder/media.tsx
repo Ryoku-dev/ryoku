@@ -2,10 +2,10 @@
 // print grants a media button. Decoding waits for the first press; a late answer cannot play.
 import { MusicNoteIcon, PauseIcon, PlayIcon, XIcon } from "@phosphor-icons/react";
 import { useEffect, useRef, useState } from "react";
-import { IconButton } from "../editor/controls.tsx";
-import { cardMedia, type Received } from "../shared/api/flows.ts";
-import { tr } from "../shared/i18n.ts";
-import { Button } from "../ui/button.tsx";
+import { IconButton } from "../../editor/controls.tsx";
+import { cardMedia, type Received } from "../../shared/api/flows.ts";
+import { tr } from "../../shared/i18n.ts";
+import { Button } from "../../ui/button.tsx";
 
 export const verifiedMedia = (entry: Received, kind: "music" | "video") => entry.sceneOriginal === true &&
   /^[a-f0-9]{16}$/.test(entry.id) && /^[a-f0-9]{12}$/.test((kind === "music" ? entry.musicRev : entry.videoRev) ?? "");

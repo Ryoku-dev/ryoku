@@ -485,7 +485,7 @@ func (target studioTarget) command(start string) []string {
 // so a running studio keeps the one it shows, anything unknown is Design.
 func studioSection(name string) string {
 	switch name {
-	case "", "create", "current", "assistant", "import", "design", "resources", "picture", "adjust", "words", "layout", "badge", "submit", "share":
+	case "", "create", "current", "assistant", "binder", "import", "design", "resources", "picture", "adjust", "words", "layout", "badge", "submit", "share":
 		return name
 	}
 	return "design"
@@ -580,7 +580,7 @@ func (d *daemon) studio(args []string) string {
 	}
 	section, ok := studioArgs(args)
 	if !ok {
-		return "err studio: expected open [design|resources|picture|adjust|words|layout|badge|submit|share] [project id]"
+		return "err studio: expected open [create|design|current|binder|resources|picture|adjust|words|layout|badge|submit|share] [project id]"
 	}
 	go func() {
 		target := studioRoute()

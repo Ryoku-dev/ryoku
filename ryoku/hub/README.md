@@ -162,11 +162,12 @@ Launch **Card Studio** directly to browse Playable, GIF loops and Classic under
 **Create**. Choose **Design** to draw and animate. On a small screen, Add,
 Layers and Edit share one panel. **Assistant** opens Ryoni with the same
 project and a model picker. Check its preview and apply or discard changes.
-**Import** opens received cards in Binder and editable .ryokuproject files
-as independent designs. Read `ryoku-hub studio guide interactive` for a tour.
+**Binder** keeps the cards friends send. Drop, paste or open one anywhere in
+the window; a `.ryocard` with its design can go on your own card or open as a
+copy to change. Read `ryoku-hub studio guide interactive` for a tour.
 
 Use `ryoku-shell studio open [section] [design id]` with create, design,
-resources, assistant, import, current, picture, adjust, words, layout, badge
+current, binder, resources, assistant, picture, adjust, words, layout, badge
 or share. When the shell finds `ryoku-card-studio` on `PATH`, it opens
 the Electron app for every section, Picture, Adjust, Words, Layout and Badge
 included (they are tabs of Your card). Without the launcher, or when it

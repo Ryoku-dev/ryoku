@@ -10,6 +10,7 @@ import { Button } from "../../../ui/button";
 import { Toggle } from "../controls.tsx";
 import { useBadge } from "../badge/use.ts";
 import * as badge from "../badge/store.ts";
+import "../../../flows/flows.css";
 import "../badge/badge.css";
 
 const capital = (text: string) => text.charAt(0).toUpperCase() + text.slice(1);
@@ -65,7 +66,7 @@ function BadgeTab() {
   const note = state.error || copyError || state.message;
 
   return <div className="sb-page" data-tab="badge">
-    <header className="sb-row" style={{ padding: 0, alignItems: "flex-start" }}>
+    <header className="sb-row" style={{ alignItems: "flex-start" }}>
       <div className="sb-grow">
         <h1>{held ? capital(held.role) : tr("No badge yet")}</h1>
         <p className="sb-note">{held ? held.login : tr("Activate a code below")}</p>
@@ -83,9 +84,9 @@ function BadgeTab() {
     <Text label={tr("Badge activation code")} placeholder={tr("Paste your badge code")} value={code} set={setCode} />
     <div className="sb-actions"><Button disabled={!idle || !code.trim()} onClick={() => void badge.activate(code).then(done => done && setCode(""))}>{tr("Activate")}</Button></div>
 
-    <h2>{tr("Your card design")}</h2>
-    <p className="sb-note">{worn ? tr("Wearing %1 on this machine.", worn.name)
-      : tr("Wear your own design locally, without a badge or account.")}</p>
+    <details className="flow-fold" open={!!worn || !!status?.wornError || !!status?.designError || !!folder || undefined}><summary>{tr("Design folder")}</summary>
+    <div className="sb-fold">
+    {worn && <p className="sb-note">{tr("Wearing %1 on this machine.", worn.name)}</p>}
     {status?.wornError && <p className="sb-note" data-error>{tr("The design you wear no longer passes the check, so your card is classic: %1", status.wornError)}</p>}
     {status?.designError && <p className="sb-note" data-error>{status.designError}</p>}
     <p className="sb-note">{tr("A design folder holds design.json and its pictures, including animated WebP. It cannot contain QML, shaders or scripts.")}</p>
@@ -95,7 +96,7 @@ function BadgeTab() {
       ? tr("Design checked · %1 files · %2 bytes", checked.files.length, checked.bytes)
       : tr("The design needs changes before it can be worn or packed.")}</p>}
     {(checked?.errors ?? []).map(text => <p key={text} className="sb-note" data-error>{text}</p>)}
-    <label className="sb-row" style={{ padding: 0 }}>
+    <label className="sb-row">
       <span className="sb-grow">
         <strong>{tr("Preview on my card")}</strong>
         <small>{tr("Shows this design while you are on the Badge tab")}</small>
@@ -113,6 +114,7 @@ function BadgeTab() {
       <Button disabled={!idle || !ok || !out.startsWith("/")} onClick={() => void badge.pack(folder, out)}>{tr("Save design pack")}</Button>
     </div>
     <p className="sb-note">{tr("A saved pack is a folder or zip you can keep or hand to someone. Ryoku does not send it anywhere.")}</p>
+    </div></details>
   </div>;
 }
 

@@ -2,10 +2,10 @@
 // name, not the verified badge or pin. Keep the two lines separate in the reader.
 import * as Rarity from "@hub/registry/rarity.js";
 import { useEffect, useState } from "react";
-import { compareFacts, type Received } from "../shared/api/flows.ts";
-import type { BadgeView, CardFacts } from "../shared/api/card.ts";
-import { tr } from "../shared/i18n.ts";
-import { Button } from "../ui/button.tsx";
+import { compareFacts, type Received } from "../../shared/api/flows.ts";
+import type { BadgeView, CardFacts } from "../../shared/api/card.ts";
+import { tr } from "../../shared/i18n.ts";
+import { asSent, rarityOf } from "../../shared/rarity.ts";
 
 export const verifiedBadge = (entry: Received) => entry.verified && entry.badgeCheck === "ok" ? entry.badge : null;
 export const rarity = (entry: Received) => Rarity.of(entry.hw);
@@ -25,12 +25,11 @@ export function verification(entry: Received, print: boolean) {
   return tr("This card is a picture. It changes only when they send you a new one.");
 }
 
-export function Certificate({ badge, close }: { badge: BadgeView; close(): void }) {
+export function Certificate({ badge }: { badge: BadgeView }) {
   return <section className="flow-selection" aria-label={tr("Certificate")}>
-    <h3>{tr("Certificate")}</h3>
+    <h2>{tr("Certificate")}</h2>
     <p>{tr("Verified %1 · issued by %2 · %3", tr(badge.role), badge.issuer, badge.issued)}</p>
     <p>{badge.login}</p>
-    <Button variant="outline" size="compact" onClick={close}>{tr("Close certificate")}</Button>
   </section>;
 }
 
@@ -38,8 +37,7 @@ export function Compare({ entry }: { entry: Received }) {
   const [facts, setFacts] = useState<CardFacts>();
   const [failed, setFailed] = useState(false);
   useEffect(() => { void compareFacts().then(setFacts, () => setFailed(true)); }, []);
-  const mine = facts && { threads: facts.threads, ramGb: facts.ramGb, refresh: facts.refreshRate, width: facts.displayWidth,
-    gpuClass: facts.graphicsClass, igpu: facts.builtInBeside, gpu: facts.strongestGpu };
+  const mine = facts && asSent(facts);
   const their = entry.hw;
   const ownScore = Rarity.of(mine).points, theirScore = rarity(entry).points;
   const power = (machine: typeof mine) => machine && Rarity.power(machine.threads, machine.ramGb, Rarity.discrete(machine.gpuClass, machine.gpu));
@@ -49,11 +47,15 @@ export function Compare({ entry }: { entry: Received }) {
     [tr("Graphics class"), mine?.gpuClass, their.gpuClass, n => tr("%1 / 5", n)], [tr("Rarity points"), mine ? ownScore : undefined, theirScore, n => tr("%1", n)],
     [tr("Power"), power(mine), power(their), n => tr("%1", n)],
   ];
-  return <section><h3>{tr("Compare")}</h3><table className="flow-compare">
+  // a display or a chip that did not answer reads as 0, which is no figure to compare
+  const shown = (n: number | undefined, unit: (n: number) => string) => n ? unit(n) : "–";
+  const full = facts ? rarityOf(facts).points : ownScore;
+  return <section className="binder-compare"><h2>{tr("Your PC and theirs")}</h2><table className="flow-compare">
     <thead><tr><th>{tr("Machine")}</th><th>{tr("Yours")}</th><th>{entry.name}</th></tr></thead>
     <tbody>{rows.map(([label, ours, theirs, unit]) => <tr key={label}><th scope="row">{label}</th>
-      <td data-win={ours !== undefined && theirs !== undefined && ours > theirs || undefined}>{ours === undefined ? "…" : unit(ours)}</td>
-      <td data-win={ours !== undefined && theirs !== undefined && theirs > ours || undefined}>{theirs === undefined ? "…" : unit(theirs)}</td></tr>)}</tbody>
+      <td data-win={ours !== undefined && theirs !== undefined && ours > theirs || undefined}>{facts || failed ? shown(ours, unit) : "…"}</td>
+      <td data-win={ours !== undefined && theirs !== undefined && theirs > ours || undefined}>{shown(theirs, unit)}</td></tr>)}</tbody>
   </table><p>{failed ? tr("Your machine could not be read.") : !facts ? tr("Reading your machine…") : ownScore === theirScore ? tr("Your cards share the same rarity score.")
-    : ownScore > theirScore ? tr("Your machine earns the higher rarity score.") : tr("Their machine earns the higher rarity score.")}</p></section>;
+    : ownScore > theirScore ? tr("Your machine earns the higher rarity score.") : tr("Their machine earns the higher rarity score.")}
+    {full !== ownScore && <> {tr("Your own card counts %1: a shared one leaves out extra screens and exact part names.", full)}</>}</p></section>;
 }

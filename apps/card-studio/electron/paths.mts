@@ -17,6 +17,10 @@ export const xdg = {
 };
 
 export const projectsDir = () => join(xdg.data(), "ryoku", "card-studio", "projects");
+// friends' cards; a card file keeps its design in <16hex>/design/, rebuilt by Go when it was added
+export const cardsDir = () => join(xdg.data(), "ryoku", "cards");
+/** A design's folder: one of the person's own (12 hex) or the one inside a friend's card (16 hex). */
+export const designDir = (id: string) => id.length === 16 ? join(cardsDir(), id, "design") : join(projectsDir(), id);
 // the Hub's moving faces, one folder per design and one file per saved revision
 export const faceDir = () => join(xdg.cache(), "ryoku", "card-studio-face");
 export const appDistDir = () => fileURLToPath(new URL("../dist/", import.meta.url));
@@ -32,7 +36,7 @@ export function studioAppDir(): string | null {
   }) ?? null;
 }
 
-export interface Roots { app: string; projects: string; studio: string | null; face?: string }
+export interface Roots { app: string; projects: string; cards?: string; studio: string | null; face?: string }
 export interface Found { root: string; file: string; type: string; app: boolean }
 
 const appTypes: Record<string, string> = {
@@ -64,6 +68,7 @@ export function route(url: string, roots: Roots): Found | null {
     }
     case "project":
       if ((m = /^\/([0-9a-f]{12})\/asset\/([0-9a-f]{16}\.(?:png|webp|svg))$/.exec(path))) return data(roots.projects, `${m[1]}/assets/${m[2]}`);
+      if ((m = /^\/([0-9a-f]{16})\/asset\/([0-9a-f]{16}\.(?:png|webp|svg))$/.exec(path))) return data(roots.cards ?? null, `${m[1]}/design/assets/${m[2]}`);
       if ((m = /^\/([0-9a-f]{12})\/thumb\.png$/.exec(path))) return data(roots.projects, `${m[1]}/thumb.png`);
       if ((m = /^\/([0-9a-f]{12})\/video\/poster\.png$/.exec(path))) return data(roots.projects, `${m[1]}/video/poster.png`);
       return null;

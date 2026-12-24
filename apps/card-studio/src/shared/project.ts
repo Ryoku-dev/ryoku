@@ -13,6 +13,7 @@ export type ScenePreset = "" | "pond" | "city" | "garden" | "dragon" | "tidepool
 export interface Project {
   version: number;
   name: string;
+  by?: string; // whose design it was, on a copy made from a friend's card
   loop: number; // seconds
   card: Card;
   planes: Planes;

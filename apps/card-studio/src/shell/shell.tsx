@@ -3,13 +3,14 @@
 import { DirectionProvider } from "@base-ui/react/direction-provider";
 import { useEffect } from "react";
 import { startDesign } from "../flows/design-project.ts";
-import { openShare } from "../flows/share.tsx";
+import { Arrivals } from "../flows/arrivals.tsx";
+import { openShare, shareWorn } from "../flows/share.tsx";
 import { finish as finishMusic } from "../flows/music/index.tsx";
 import { finish as finishVideo } from "../flows/video/index.tsx";
 import { AssistantSidebar, AssistantToggle } from "../assistant/index.tsx";
+import { pick } from "../sections/binder/state.ts";
 import { sectionFor, sections } from "../sections/registry.ts";
 import * as core from "../shared/api/core.ts";
-import * as shared from "../shared/api/share.ts";
 import { listen } from "../shared/bridge.ts";
 import { tr, useWords, wordsDir } from "../shared/i18n.ts";
 import { checkSchema } from "../shared/limits.ts";
@@ -21,7 +22,6 @@ import { followLook } from "./look.ts";
 import { planOpen } from "./open-target.ts";
 import { runQuit } from "./quit.ts";
 import { RyokuMark } from "./mark.tsx";
-import { railTarget } from "./rail.ts";
 import { navigate, useRoute } from "./router.ts";
 import { toast, Toasts } from "./toasts.tsx";
 
@@ -34,18 +34,12 @@ const fail = (error: Error) => toast(error.message, { error: true });
 
 function go({ section, project }: core.Target) {
   const plan = planOpen(section, project, store.id);
-  navigate(plan.place);
+  if (plan.place === "binder") pick(null); // every card, not the last one looked at
+  navigate(plan.place, true);
   // the open design is saved first; when it cannot be, it stays open and the reason shows
-  if (plan.load) store.open(plan.load).then(() => { if (plan.share) openShare(store); }, fail);
-  else if (plan.share) openShare(store);
+  if (plan.share) (project ? openShare(project) : shareWorn()).catch(fail);
+  else if (plan.load) store.open(plan.load).catch(fail);
   else if (plan.start) startDesign().catch(fail);
-}
-
-// A click on the rail: Share is the design's share dialog when the open or worn design has a video (G30)
-async function railTo(place: string) {
-  const target = await railTarget(place, { open: { id: store.id, video: !!store.video }, worn: shared.state });
-  if (target.project) go(target);
-  else navigate(place, true);
 }
 
 // Quit waits for the design to reach the disk, then for the Video and Music dialogs' jobs; when it cannot, the person chooses. A conflict
@@ -111,7 +105,7 @@ export function Shell() {
           onClick={() => navigate("create", true)}><RyokuMark /></Button>
         {sections.filter(section => section.order >= 0).map(section => (
           <Button key={section.id} className="rail-action" variant="ghost-muted" size="icon" title={section.title}
-            tooltipSide="inline-end" aria-current={(current?.id === "resources" ? "design" : current?.id) === section.id ? "page" : undefined} onClick={() => void railTo(section.id).catch(fail)}>
+            tooltipSide="inline-end" aria-current={(current?.id === "resources" ? "design" : current?.id) === section.id ? "page" : undefined} onClick={() => go({ section: section.id, project: null })}>
             <section.icon weight="fill" />
             <span>{section.title}</span>
           </Button>
@@ -121,6 +115,7 @@ export function Shell() {
       <main className="section">{current && <current.Component />}</main>
       <AssistantSidebar store={store} />
     </div>
+    <Arrivals />
     <Toasts />
     <DialogHost />
   </TooltipProvider></DirectionProvider>;

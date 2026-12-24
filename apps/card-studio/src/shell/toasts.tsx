@@ -1,4 +1,4 @@
-// Short messages at the bottom of the window. Errors stay until dismissed; the rest leave after 6 s.
+// Short messages at the bottom of the window. They leave after 6 s, errors after 20 s.
 // A message with an action is the QML's undo placard: one per setting, so a drag updates its own.
 import { XIcon } from "@phosphor-icons/react";
 import { useSyncExternalStore } from "react";
@@ -21,7 +21,7 @@ export function toast(message: string, { error = false, action }: { error?: bool
   const id = ++next;
   toasts = [...toasts.filter(toast => toast.message !== message), { id, message, error, action }].slice(-4);
   changed();
-  if (!error) setTimeout(() => dismiss(id), 6000);
+  setTimeout(() => dismiss(id), error ? 20_000 : 6000);
   return id;
 }
 

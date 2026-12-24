@@ -5,13 +5,13 @@ import * as PinLayout from "@hub/components/about/PinLayout.js";
 import * as Arrange from "@hub/studio/editor/Arrange.js";
 import * as Pen from "@hub/studio/editor/Pen.js";
 import * as Studio from "@hub/studio/editor/Studio.js";
-import { useEffect, useMemo, useRef, useState, useSyncExternalStore, type KeyboardEvent, type PointerEvent as ReactPointerEvent } from "react";
+import { useEffect, useMemo, useRef, useState, useSyncExternalStore, type CSSProperties, type KeyboardEvent, type PointerEvent as ReactPointerEvent } from "react";
 import { pinBox } from "../render/card/geometry.ts";
 import { worldShown } from "../render/card/index.ts";
 import { CardCanvas } from "../render/core/canvas.tsx";
 import type { CardVideo } from "../render/core/types.ts";
 import { tr } from "../shared/i18n.ts";
-import type { Layer, PlaneName, Project } from "../shared/project.ts";
+import type { Layer, Palette, PlaneName, Project } from "../shared/project.ts";
 import type { Pose } from "../shared/studio/pose.ts";
 import { useLook } from "../shell/look.ts";
 import { store, useStore } from "../store/index.ts";
@@ -62,6 +62,15 @@ function useCover(): CardVideo | null {
     setCover(video?.cover ? { cover: video.cover, width: video.width, height: video.height } : null);
   }, [video?.revision]); // the URL names the revision, so its picture never changes
   return cover;
+}
+
+/** The field over words being edited, close to how they are drawn, so typing looks like the card. */
+function wordsStyle(layer: Layer, { x, y, width, height }: { x: number; y: number; width: number; height: number }, palette: Palette): CSSProperties {
+  const rows = layer.text.split("\n"), longest = Math.max(1, ...rows.map(row => row.length));
+  return {
+    left: x, top: y, width: Math.max(80, width), height: Math.max(32, height), background: palette.plate, color: layer.color || palette.ink,
+    fontSize: Math.max(13, Math.min(height / rows.length * .72, width / longest * 1.45)), lineHeight: 1.15, fontWeight: layer.weight || 700, textAlign: (layer.align || "center") as CSSProperties["textAlign"],
+  };
 }
 
 export function EditorCanvas({ onDrop, onMenu }: { onDrop(files: File[], at: edits.Spec): void; onMenu(at: Point): void }) {
@@ -620,7 +629,7 @@ export function EditorCanvas({ onDrop, onMenu }: { onDrop(files: File[], at: edi
     </svg>}
     {wordsLayer && wordsBox && <textarea className="stage-words" aria-label={tr("Words")} autoFocus defaultValue={wordsLayer.text}
       maxLength={Studio.LIMITS.text} onFocus={event => event.currentTarget.select()}
-      style={(({ x, y, width, height }) => ({ left: x, top: y, width: Math.max(80, width), height: Math.max(32, height) }))(Arrange.ofPoints(wordsBox))}
+      style={wordsStyle(wordsLayer, Arrange.ofPoints(wordsBox), store.project!.card.palette)}
       onChange={event => act.update([wordsLayer.id], { text: event.target.value }, `words:${wordsLayer.id}`)}
       onBlur={endWords}
       onKeyDown={event => {

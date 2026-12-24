@@ -3,8 +3,15 @@
 .ed-workspace { display: flex; flex-direction: column; gap: 12px; height: 100%; padding: 16px; box-sizing: border-box; min-width: 0; }
 .ed-topbar { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: 36px; }
 .ed-topbar-start, .ed-topbar-end, .ed-clock { display: flex; align-items: center; gap: 4px; min-width: 0; }
-.ed-name { width: clamp(80px, 18vw, 260px); }
-.ed-scrub { width: clamp(56px, 11vw, 180px); accent-color: var(--action); }
+.ed-topbar-start, .ed-clock { flex: 1 1 auto; }
+.ed-topbar-end { flex: none; }
+.ed-name { flex: 0 1 auto; width: clamp(80px, 16vw, 240px); }
+/* the scrubber gives way first, so the buttons never leave the window */
+.ed-scrub { flex: 0 1 180px; width: 0; min-width: 40px; accent-color: var(--action); }
+.ed-saved { display: inline-flex; align-items: center; flex: none; gap: 5px; margin-inline: 6px; color: var(--muted); font-size: 12px; white-space: nowrap; }
+.ed-saved svg { width: 15px; height: 15px; }
+.ed-saved[data-state=saved] svg { color: var(--success); }
+.ed-saved[data-state=off] { color: var(--danger); }
 .ed-budget { display: flex; align-items: center; gap: 6px; color: var(--muted); font-size: 12px; white-space: nowrap; }
 .ed-budget meter { width: 56px; }
 .ed-budget[data-near] output { color: var(--warning); }
@@ -171,6 +178,9 @@
 .ed-layer-row[data-hidden] .ed-layer-name { color: var(--subtle); }
 .ed-layer-row[data-aim="above"] { box-shadow: inset 0 2px 0 var(--action); }
 .ed-layer-row[data-aim="below"] { box-shadow: inset 0 -2px 0 var(--action); }
+.ed-layer-scene { flex: none; width: 100%; margin-block-start: 6px; border: 0; background: none; color: var(--ink); font: inherit; text-align: start; cursor: pointer; }
+.ed-layer-scene small { flex: none; color: var(--subtle); font-size: 11px; }
+.ed-credit { margin: 0; font-weight: 500; }
 .ed-layer-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 input.ed-layer-name { height: 28px; padding: 0 6px; }
 .ed-layer-motion { flex: none; color: var(--muted); }

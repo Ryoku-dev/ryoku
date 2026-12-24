@@ -40,13 +40,22 @@ function defaultSize(kind: LayerKind, src: unknown, plane: PlaneName, data: Proj
   return { w, h };
 }
 
+/** `name`, or with a number when the design already has one: rows of the same name cannot be told apart. */
+function freshName(name: string, taken: readonly string[]): string {
+  if (!taken.includes(name)) return name;
+  const base = name.replace(/ \d+$/, "").slice(0, Studio.LIMITS.name - 4);
+  let n = 2;
+  while (taken.includes(`${base} ${n}`)) n++;
+  return `${base} ${n}`;
+}
+
 export function makeLayer(spec: Spec, data: Project): Layer {
   const kind = KINDS.includes(spec.kind as LayerKind) ? spec.kind as LayerKind : "shape";
   const plane = Studio.plane(String(spec.plane)) ? spec.plane as PlaneName : "art0";
   const size = defaultSize(kind, spec.src, plane, data);
   const out: Record<string, unknown> = {
     id: Studio.newId(data.layers.map(l => l.id)),
-    name: defaultName(kind, spec),
+    name: freshName(defaultName(kind, spec), data.layers.map(l => l.name)),
     plane, kind, src: "", text: kind === "text" ? "RYOKU" : "", font: "display",
     x: 0.5, y: 0.5, w: size.w, h: size.h, rotation: 0, skewX: 0, flipX: false, flipY: false, opacity: 1,
     color: kind === "image" || kind === "qml" ? "" : data.card.palette.ink,
@@ -111,7 +120,7 @@ export function duplicate(p: Project, ids: readonly string[], by = 0.03): { proj
       capped = true;
       continue;
     }
-    const copy = { ...l, id: Studio.newId(taken), x: l.x + by, y: l.y + by };
+    const copy = { ...l, id: Studio.newId(taken), name: freshName(l.name, [...p.layers, ...out].map(x => x.name)), x: l.x + by, y: l.y + by };
     if (l.group) {
       groups[l.group] ??= Studio.newId(p.layers.map(x => x.group).concat(Object.values(groups)), "g");
       copy.group = groups[l.group];

@@ -1,7 +1,7 @@
 // Where a launch, a second launch or the shell bus asks Card Studio to open.
 
 // The places of ryoku/shell/ipc/control.go studioSection; anything else becomes design there too.
-export const SECTIONS = ["create", "current", "assistant", "import", "design", "resources", "picture", "adjust",
+export const SECTIONS = ["create", "current", "assistant", "binder", "import", "design", "resources", "picture", "adjust",
   "words", "layout", "badge", "share"] as const;
 const PROJECT = /^[0-9a-f]{12}$/;
 

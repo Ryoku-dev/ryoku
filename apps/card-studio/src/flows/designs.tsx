@@ -21,7 +21,8 @@ export function openDesigns() {
   show(close => <Designs close={close} />);
 }
 
-function Thumb({ entry, current }: { entry: ProjectEntry; current: boolean }) {
+/** A design as a tile draws it: the open one live, the rest from their kept pictures. */
+export function Thumb({ entry, current }: { entry: ProjectEntry; current: boolean }) {
   const host = useRef<HTMLSpanElement>(null);
   const openProject = useStore(s => current ? s.project : null);
   const revision = useStore(s => current ? s.md5 : null);
@@ -120,8 +121,6 @@ function Designs({ close }: { close(): void }) {
       <Button variant="outline" disabled={busy || !!readOnly} onClick={create({ fromWorn: true })}>{tr("Start from my card")}</Button>
     </div>
     {(error || readOnly) && <p role="alert">{error || readOnly}</p>}
-    {templates.length > 0 && <><h3>{tr("Ready-made, yours to change")}</h3>
-      <div className="flow-shelf">{templates.map(template => <TemplateTile key={template.id} template={template} disabled={busy || !!readOnly} choose={create({ template })} />)}</div></>}
     {projects.length > 0 && <><h3>{tr("Yours")}</h3>
       <div className="flow-projects">{projects.map(entry => <article key={entry.id}>
         <button type="button" className="flow-tile" aria-label={tr("Open %1", entry.name)} aria-current={entry.id === open || undefined}
@@ -139,5 +138,7 @@ function Designs({ close }: { close(): void }) {
           <IconButton icon={TrashIcon} label={tr("Delete")} disabled={busy || !!readOnly} onClick={() => remove(entry)} />
         </div>
       </article>)}</div></>}
+    {templates.length > 0 && <><h3>{tr("Ready-made, yours to change")}</h3>
+      <div className="flow-shelf">{templates.map(template => <TemplateTile key={template.id} template={template} disabled={busy || !!readOnly} choose={create({ template })} />)}</div></>}
   </FlowDialog>;
 }

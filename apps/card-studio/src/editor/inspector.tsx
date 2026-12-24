@@ -16,6 +16,7 @@ import {
 } from "@phosphor-icons/react";
 import { useState } from "react";
 import * as core from "../shared/api/core.ts";
+import { typeface } from "../render/core/raster.ts";
 import { tr } from "../shared/i18n.ts";
 import type { Card, Effect, Layer, Project, Sticker } from "../shared/project.ts";
 import { useLook } from "../shell/look.ts";
@@ -158,14 +159,18 @@ function PixelControls({ project, layers }: { project: Project; layers: Layer[] 
 
 const MASKS = ["circle", "square", "hexagon", "diamond", "shield", "star-5", "octagon", "triangle", "flame", "splatter-1", "splatter-2", "crescent", "banner", "burst-12", "cut-rect", "ellipse"].map(id => `shape/${id}`);
 
+// the weight the words are drawn in: a layer without one wears its font's own, which may stand between two choices
+const WEIGHTS = [300, 400, 700, 900];
+
 function LayerControls() {
   const chosen = useChosen();
   const playing = useSession(s => s.playing);
   const canUndo = useStore(s => s.canUndo);
-  const reduced = !!useLook()?.reduceMotion;
+  const look = useLook(), reduced = !!look?.reduceMotion;
   const [keep, setKeep] = useState(true);
   if (!chosen || !chosen.layers.length) return null;
   const { project, layers, ids } = chosen;
+  const weightOf = (l: Layer) => { const drawn = typeface(l, look?.design ?? "lithic").weight; return WEIGHTS.reduce((best, w) => Math.abs(w - drawn) < Math.abs(best - drawn) ? w : best); };
   const first = layers[0], one = layers.length === 1, locked = layers.some(l => l.locked);
   const all = (...kinds: string[]) => layers.every(l => kinds.includes(l.kind));
   const pictures = all("image"), colour = same(layers, l => l.color);
@@ -226,7 +231,9 @@ function LayerControls() {
         <p className="ed-note">{tr("Double-click the words on the card to edit them there, with more lines")}</p>
         <Choice label={tr("Font: %1", tr("the card's"))} value={(same(layers, l => l.font) ?? "display") as string}
           options={[["display", tr("Display")], ["text", tr("Text")], ["mono", tr("Mono")]]} onChange={font => set(ids, { font, family: "" })} />
-        <Choice label={tr("Weight")} value={String(same(layers, l => l.weight ?? 700) ?? 700)}
+        <Slider label={tr("Size")} value={first.h * 100} min={2} max={100} step={0.5} shown={tr("%1%", Math.round(first.h * 100))}
+          onChange={v => setEach(ids, l => { const by = v / 100 / first.h; return { w: tidy(Studio.clamp(l.w * by, Studio.LIMITS.sizeMin, Studio.LIMITS.sizeMax), 4), h: tidy(Studio.clamp(l.h * by, Studio.LIMITS.sizeMin, Studio.LIMITS.sizeMax), 4) }; }, "size")} />
+        <Choice label={tr("Weight")} value={String(same(layers, weightOf) ?? "")}
           options={[["300", tr("Light")], ["400", tr("Regular")], ["700", tr("Bold")], ["900", tr("Black")]]} onChange={w => set(ids, { weight: Number(w) })} />
         <div className="ed-actions">
           <IconButton icon={TextAlignLeftIcon} label={tr("Set left")} on={same(layers, l => l.align) === "left"} onClick={() => set(ids, { align: "left" })} />
@@ -338,7 +345,7 @@ function LayerControls() {
 
 // ---- the card
 
-const SCENES = [["", "Off"], ["print", "2D art"], ["pond", "Koi pond"], ["city", "City"], ["garden", "Pixel Play"], ["dragon", "Moonfang"],
+export const SCENES = [["", "Off"], ["print", "2D art"], ["pond", "Koi pond"], ["city", "City"], ["garden", "Pixel Play"], ["dragon", "Moonfang"],
   ["tidepool", "Moon jelly"], ["aurora", "Aurora"], ["cosmos", "Star cloud"], ["mesh", "Mesh gradient"], ["cloud", "Point cloud"]] as const;
 const EFFECTS = [["foil", "Foil"], ["sweep", "Sweep"], ["diamond", "Diamond"], ["hexgrid", "Hex grid"], ["circuit", "Circuit"], ["scan", "Scan lines"],
   ["glitch", "Glitch"], ["embers", "Embers"], ["aurora", "Aurora"]] as const;
@@ -412,8 +419,9 @@ export function CardControls({ video }: { video: boolean }) {
 
   return <div className="ed-inspector">
     <header className="ed-inspector-head"><h2>{tr("The card")}</h2></header>
+    {project.by && <p className="ed-credit">{tr("Design by %1", project.by)}</p>}
     <p className="ed-note">{tr("Press something on the card to change it. These are the card's own colours and finishes.")}</p>
-    {!video && <Fold title={tr("Interactive scene")}>
+    {!video && <Fold id="scene" title={tr("Interactive scene")}>
       <p className="ed-note">{tr("Scenes use Free canvas. Start with an empty stage or layer your artwork over a world.")}</p>
       {choices("preset", SCENES)}
       {active && scene.preset !== "print" && <>
@@ -473,6 +481,7 @@ export function CardControls({ video }: { video: boolean }) {
       </>}
     </Fold>
     <Fold title={tr("Colours")}>
+      {active && scene.preset !== "print" && <p className="ed-note">{tr("The scene has colours of its own. These paint the border, the badge and what you add on top.")}</p>}
       <div className="ed-palettes">
         {Palettes.list.map(pal => <button key={pal.id} type="button" className="ed-palette" title={tr(pal.name)} aria-label={tr(pal.name)}
           aria-pressed={pal.ink === palette.ink && pal.accent === palette.accent && pal.plate === palette.plate && pal.rim === palette.rim}

@@ -41,13 +41,13 @@ export function show(render: (close: () => void) => ReactNode, onDetach?: () => 
   return close;
 }
 
-export function FlowDialog({ title, close, locked, wide, children, footer }: {
-  title: string; close(): void; locked?: boolean; wide?: boolean; children: ReactNode; footer: ReactNode;
+export function FlowDialog({ title, close, locked, wide, warning, children, footer }: {
+  title: string; close(): void; locked?: boolean; wide?: boolean; warning?: boolean; children: ReactNode; footer: ReactNode;
 }) {
   return <Dialog.Root open onOpenChange={open => { if (!open && !locked) close(); }}>
     <Dialog.Portal>
       <Dialog.Backdrop className="dialog-backdrop" />
-      <Dialog.Popup className="dialog-popup flow-dialog" dir={wordsDir()} data-wide={wide || undefined}>
+      <Dialog.Popup className="dialog-popup flow-dialog" dir={wordsDir()} data-wide={wide || undefined} data-warning={warning || undefined}>
         <Dialog.Title className="dialog-title">{title}</Dialog.Title>
         <div className="flow-dialog-body">{children}</div>
         <footer className="dialog-actions">{footer}</footer>

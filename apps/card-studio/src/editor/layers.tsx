@@ -4,7 +4,7 @@
 import * as Studio from "@hub/studio/editor/Studio.js";
 import * as PlaneNames from "@hub/studio/panels/PlaneNames.js";
 import {
-  CopyIcon, EyeIcon, EyeSlashIcon, LockIcon, LockOpenIcon, PathIcon, SelectionPlusIcon, SelectionSlashIcon, SparkleIcon, StackIcon,
+  CopyIcon, CubeFocusIcon, EyeIcon, EyeSlashIcon, LockIcon, LockOpenIcon, PathIcon, SelectionPlusIcon, SelectionSlashIcon, SparkleIcon, StackIcon,
   TextTIcon, TrashIcon,
 } from "@phosphor-icons/react";
 import { useState, type DragEvent, type KeyboardEvent, type MouseEvent } from "react";
@@ -14,6 +14,7 @@ import { store, useStore } from "../store/index.ts";
 import * as act from "./actions.ts";
 import { Choice, IconButton } from "./controls.tsx";
 import * as edits from "./edits.ts";
+import { SCENES } from "./inspector.tsx";
 import { update, useSession } from "./session.ts";
 
 const PLANES: PlaneName[] = [...Studio.planes.filter(p => p !== "emblem").reverse(), "emblem"];
@@ -29,6 +30,8 @@ export function LayersPane() {
   const layers = useStore(s => s.project?.layers ?? []);
   const selection = useStore(s => s.selection);
   const id = useStore(s => s.id) ?? "";
+  // the world behind the layers is no layer, but it is what a person looks for in this list
+  const scene = useStore(s => { const { sticker, scene } = s.project?.card ?? {}; return sticker?.enabled && scene?.preset && scene.preset !== "print" ? SCENES.find(([id]) => id === scene.preset)?.[1] ?? "" : ""; });
   const focus = useSession(s => s.focus);
   const [anchor, setAnchor] = useState("");
   const [renaming, setRenaming] = useState("");
@@ -105,7 +108,7 @@ export function LayersPane() {
     <Choice label={tr("Show on the canvas")} value={focus as PlaneName | ""}
       options={[["", tr("Whole card")], ...PLANES.map(p => [p, PlaneNames.label(p, tr)] as const)]}
       onChange={next => update({ focus: next, zoom: 1, pan: { x: 0, y: 0 } })} />
-    {!layers.length ? <div className="ed-empty"><StackIcon aria-hidden="true" /><strong>{tr("Nothing on the card yet")}</strong><p>{tr("Everything you add shows up here, front first.")}</p></div>
+    {!layers.length && !scene ? <div className="ed-empty"><StackIcon aria-hidden="true" /><strong>{tr("Nothing on the card yet")}</strong><p>{tr("Everything you add shows up here, front first.")}</p></div>
       : <div className="ed-layer-list" role="listbox" aria-label={tr("Layers")} aria-multiselectable tabIndex={0} onKeyDown={keys}
         onDragEnd={() => { setDragId(""); setAimed(null); }}
         onDrop={event => { event.preventDefault(); if (dragId && aimed) drop(dragId, aimed); setDragId(""); setAimed(null); }}>
@@ -138,6 +141,10 @@ export function LayersPane() {
               onClick={() => act.update([layer.id], { locked: !layer.locked }, act.keyFor("locked"))} />
           </div>)}
         </div>)}
+        {scene && <button type="button" className="ed-layer-row ed-layer-scene" onClick={() => { store.select([]); update({ tab: "edit", fold: "scene" }); }}>
+          <span className="ed-thumb"><CubeFocusIcon aria-hidden="true" /></span>
+          <span className="ed-layer-name">{tr("Scene: %1", tr(scene))}</span><small>{tr("Behind everything")}</small>
+        </button>}
       </div>}
     <div className="ed-pane-tools">
       <IconButton icon={SelectionPlusIcon} label={tr("Group the chosen layers")} shortcut="Ctrl G" disabled={selection.length < 2} onClick={() => act.group()} />

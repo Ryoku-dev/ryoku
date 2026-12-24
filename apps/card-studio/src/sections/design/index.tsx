@@ -25,4 +25,4 @@ function Design() {
   return <Workspace />;
 }
 
-export default { id: "design", aliases: ["assistant"], get title() { return tr("Design"); }, icon: PaintBrushIcon, order: 2, Component: Design } satisfies Section;
+export default { id: "design", aliases: ["assistant"], get title() { return tr("Design"); }, icon: PaintBrushIcon, order: 1, Component: Design } satisfies Section;

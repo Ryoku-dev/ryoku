@@ -17,25 +17,24 @@ import { Waveform } from "./waveform.tsx";
 let current: { finish(): Promise<void> } | null = null;
 export const finish = (): Promise<void> => current?.finish() ?? Promise.resolve();
 
-export function openMusic(store: ProjectStore, back?: () => void) {
+export function openMusic(store: ProjectStore, file?: string) {
   const id = store.id;
   if (!id || current) return;
   let element: HTMLAudioElement | null = null;
   const job = mediaJob(revision => api.music("cancel", id, { revision }), () => { detach(); current = null; });
   const stopListening = () => element?.pause();
-  const close = (returnToShare = false) => {
+  const close = () => {
     stopListening();
-    if (job.closing) return job.finish();
-    return job.finish().finally(() => { if (returnToShare && store.id === id) back?.(); });
+    return job.finish();
   };
-  const leave = () => void close(true).catch(error => toast(error.message, { error: true }));
-  const detach = show(() => <MusicDialog store={store} id={id} job={job} leave={leave} bind={audio => { element = audio; }} />,
+  const leave = () => void close().catch(error => toast(error.message, { error: true }));
+  const detach = show(() => <MusicDialog store={store} id={id} job={job} leave={leave} dropped={file} bind={audio => { element = audio; }} />,
     () => { if (!job.closing) void close().catch(error => toast(error.message, { error: true })); });
-  current = { finish: () => close() };
+  current = { finish: close };
 }
 
-function MusicDialog({ store, id, job, leave, bind }: {
-  store: ProjectStore; id: string; job: ReturnType<typeof mediaJob>; leave(): void; bind(audio: HTMLAudioElement | null): void;
+function MusicDialog({ store, id, job, leave, dropped, bind }: {
+  store: ProjectStore; id: string; job: ReturnType<typeof mediaJob>; leave(): void; dropped?: string; bind(audio: HTMLAudioElement | null): void;
 }) {
   const [track, setTrack] = useState<api.Music | null>(null);
   const [song, setSong] = useState("");
@@ -57,14 +56,14 @@ function MusicDialog({ store, id, job, leave, bind }: {
     const total = answer?.durationMs ?? 0;
     setRange({ start: 0, span: name ? Math.min(15_000, total) : total });
   }
-  async function run(action: "get" | "inspect" | "set" | "remove") {
+  async function run(action: "get" | "inspect" | "set" | "remove", given?: string) {
     if (busy || store.id !== id || job.closing) return;
     stop();
     setBusy(action);
     setMessage("");
     try {
       await job.run(async () => {
-        const file = action === "inspect" ? await api.choose("song", tr("Choose a song")) : undefined;
+        const file = action === "inspect" ? given ?? await api.choose("song", tr("Choose a song")) : undefined;
         if (action === "inspect" && (!file || job.closing)) return;
         if (action === "set" || action === "remove") {
           await store.flush();
@@ -80,7 +79,7 @@ function MusicDialog({ store, id, job, leave, bind }: {
     finally { setBusy(""); }
   }
   useEffect(() => {
-    void run("get");
+    void run("get").then(() => { if (dropped) void run("inspect", dropped); });
     const unsubscribe = store.subscribe(() => {
       if (store.id !== id) void finish().catch(error => toast(error.message, { error: true }));
       else setFree(!!store.project?.card.sticker?.enabled);

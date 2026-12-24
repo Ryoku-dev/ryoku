@@ -1,7 +1,6 @@
 // The Share and Badge areas of main (electron/ipc/{share,badge}.mts) against a
-// fake ryoku-hub on PATH that logs what it was asked: a Copy goes through `cards copy` from a
-// private file, a Save lands in Pictures under a new name, a video card is the PNG only, Back to
-// stock keeps the old profile for the undo, and the removed upload and owner commands never reach Go.
+// fake ryoku-hub on PATH that logs what it was asked: a card is drawn once and that file is shown,
+// copied and saved, a video card is the PNG only, Back to stock keeps the old profile for the undo, and the removed upload and owner commands never reach Go.
 import assert from "node:assert/strict";
 import { chmod, mkdir, mkdtemp, readdir, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
@@ -25,10 +24,9 @@ before(async () => {
 echo "$*" >> "$FAKE_HUB_LOG"
 case "$1 $2" in
   "studio worn") [ "$FAKE_WORN" = broken ] && { echo '{"error":"hub busy"}'; exit 1; }; [ "$FAKE_WORN" = none ] && echo '{"live":null}' || echo '{"live":{"id":"${ID}","name":"Fox","dir":"/x"}}' ;;
-  "studio get") echo "\${FAKE_FREE:-false}" ;;
   "studio video") case "$FAKE_VIDEO" in yes) echo "{\\"revision\\":\\"$(cat "$FAKE_HUB_LOG.rev" 2>/dev/null || echo aaaaaaaaaaaaaaaaaaaaaaaa)\\"}" ;; fail) echo '{"error":"damaged"}'; exit 1 ;; *) echo '{}' ;; esac ;;
   "cards render") printf 'FAKE' > "$5"; [ "$FAKE_VIDEO_BUMP" = 1 ] && echo bbbbbbbbbbbbbbbbbbbbbbbb > "$FAKE_HUB_LOG.rev"; echo "{\\"file\\":\\"$5\\"}" ;;
-  "studio render") printf 'FAKE' > "$4"; echo '{"ok":true}' ;;
+  "studio render") printf 'FAKE' > "$4"; [ "$FAKE_VIDEO_BUMP" = 1 ] && echo bbbbbbbbbbbbbbbbbbbbbbbb > "$FAKE_HUB_LOG.rev"; echo '{"ok":true}' ;;
   "cards copy") [ "$FAKE_COPY" = fail ] && { echo '{"error":"wl-copy: exit status 1"}'; exit 1; }; echo '{"copied":true}' ;;
   "profile get") if [ -e "$FAKE_HUB_LOG.reset" ]; then echo '{"hero":{"zoom":1},"text":{"name":"Stock","tagline":"fresh"},"badge":"on"}'; else echo '{"hero":{"zoom":2},"text":{"name":"Ada","epithets":["a","b"]},"style":"mono"}'; fi ;;
   "profile reset") touch "$FAKE_HUB_LOG.reset"; echo '{}' ;;
@@ -58,7 +56,7 @@ beforeEach(async () => {
   for (const name of await readdir(pictures)) await rm(join(pictures, name));
   await rm(`${log}.rev`, { force: true });
   await rm(`${log}.reset`, { force: true });
-  for (const name of ["FAKE_VIDEO_BUMP", "FAKE_WORN", "FAKE_FREE", "FAKE_VIDEO", "FAKE_COPY"]) delete process.env[name];
+  for (const name of ["FAKE_VIDEO_BUMP", "FAKE_WORN", "FAKE_VIDEO", "FAKE_COPY"]) delete process.env[name];
 });
 
 type Handler = (payload: unknown, event?: unknown) => unknown;
@@ -75,77 +73,80 @@ const fails = (promise: unknown, kind: string, message?: RegExp) => assert.rejec
   return true;
 });
 
-test("Share PNG, Copy: rendered into a private file, then handed to cards copy; nothing stays behind", async () => {
+type Drawn = { token: string; url: string; bytes: number; problems: unknown[] };
+const folders = async () => (await readdir(runtime)).filter(name => name.startsWith("card-studio-share-"));
+
+test("one drawing is what the window shows, what Copy hands over and what Save keeps", async () => {
   const call = area(share.register);
-  const done = await call("studio:share:own", { job: "copy", still: true }) as { copied: boolean; path: string };
-  assert.equal(done.copied, true);
+  process.env.FAKE_WORN = "none";
+  const { token, url, bytes } = await call("studio:share:draw", { kind: "png", name: "Mira" }) as Drawn;
+  assert.equal(url, `studio://share/${token}.png`);
+  assert.equal(bytes, 4);
+  const seen = await share.shareResponse(url);
+  assert.equal(await seen.text(), "FAKE");
+  assert.equal(seen.headers.get("content-type"), "image/png");
+  assert.equal((await share.shareResponse(url.replace(".png", ".gif"))).status, 404);
+  await call("studio:share:copy", { token });
+  assert.deepEqual(await call("studio:share:save", { token }), { shown: "~/pictures/Mira.png" });
+  assert.deepEqual(await call("studio:share:save", { token }), { shown: "~/pictures/Mira 2.png" });
   const lines = await calls();
-  const render = lines.find(line => line.startsWith("cards render own still "))!;
-  assert.match(render, new RegExp(`^cards render own still ${runtime}/card-studio-share-\\w+/card\\.png$`));
-  assert.equal(lines.at(-1), `cards copy ${render.split(" ").at(-1)}`);
-  assert.deepEqual((await readdir(runtime)).filter(name => name.startsWith("card-studio-share-")), []);
+  const renders = lines.filter(line => line.startsWith("cards render"));
+  assert.equal(renders.length, 1, "one render for all of it");
+  assert.match(renders[0], new RegExp(`^cards render own still ${runtime}/card-studio-share-\\w+/Mira\\.png$`));
+  assert.ok(lines.includes(`cards copy ${renders[0].split(" ").at(-1)}`));
+  await call("studio:share:close");
+  assert.deepEqual(await folders(), []);
+  assert.equal((await share.shareResponse(url)).status, 404);
+  await fails(call("studio:share:copy", { token }), "input", /Close Share/);
 });
 
-test("Share GIF, Save: a new name in Pictures each time, and Go draws it moving", async () => {
-  const call = area(share.register);
-  const first = await call("studio:share:own", { job: "save", still: false }) as { path: string; shown: string; copied: boolean };
-  await new Promise(done => setTimeout(done, 5));
-  const second = await call("studio:share:own", { job: "save", still: false }) as { path: string };
-  assert.match(first.path, new RegExp(`^${pictures}/ryoku-card-[A-Za-z0-9._-]+-\\d{8}-\\d{6}-\\d{3}\\.gif$`));
-  assert.notEqual(first.path, second.path);
-  assert.equal(first.copied, false);
-  assert.equal((await readdir(pictures)).length, 2);
-  assert.ok((await calls()).some(line => line === `cards render own moving ${first.path}`));
-  assert.match(share.picturesDir(), /pictures$/);
+test("a design is drawn at the revision the window saved, and each kind in its own file type", async () => {
+  const call = area(share.register), base = "0".repeat(32);
+  for (const [kind, extension, extra] of [["gif", "gif", ""], ["card", "ryokucard", ""], ["sticker", "png", " --plane sticker"]]) {
+    await call("studio:share:draw", { id: ID, base, kind, name: "Fox" });
+    assert.match((await calls()).findLast(line => line.startsWith("studio render"))!, new RegExp(`^studio render ${ID} \\S+/Fox\\.${extension} --base ${base}${extra}$`));
+  }
+  await call("studio:share:draw", { id: ID, kind: "png", name: "Fox", code: "0.035,0.975" });
+  assert.match((await calls()).at(-2)!, /Fox\.png --code 0\.035,0\.975$/);
+  await fails(call("studio:share:draw", { id: ID, kind: "png", code: "--front" }), "input");
+  await fails(call("studio:share:draw", { id: "../x", kind: "png" }), "input");
+  await fails(call("studio:share:draw", { id: ID, kind: "constructor" }), "input");
+  await call("studio:share:close");
 });
 
-test("a failed clipboard offer says so and still removes the private file", async () => {
+test("a failed clipboard offer says so, and the picture stays to try again or save", async () => {
   process.env.FAKE_COPY = "fail";
   const call = area(share.register);
-  await fails(call("studio:share:own", { job: "copy", still: true }), "error", /wl-copy/);
-  assert.deepEqual((await readdir(runtime)).filter(name => name.startsWith("card-studio-share-")), []);
+  const { token } = await call("studio:share:draw", { id: ID, kind: "png", name: "Fox" }) as Drawn;
+  await fails(call("studio:share:copy", { token }), "error", /wl-copy/);
+  await call("studio:share:save", { token });
+  await call("studio:share:close");
 });
 
-test("a worn video card shares the signed PNG only, and waits for the video check", async () => {
+test("a video card shares the signed PNG only, and waits for the video check", async () => {
   process.env.FAKE_VIDEO = "yes";
   const call = area(share.register);
-  assert.deepEqual(await call("studio:share:state"), { worn: { id: ID, name: "Fox" }, free: false, video: true, videoFailed: false, revision: "aaaaaaaaaaaaaaaaaaaaaaaa" });
-  await fails(call("studio:share:own", { job: "save", still: false }), "input", /Share a video as the original PNG/);
-  await call("studio:share:own", { job: "save", still: true });
+  await fails(call("studio:share:draw", { id: ID, kind: "gif" }), "input", /Share a video as the original PNG/);
+  await call("studio:share:draw", { id: ID, kind: "png" });
   process.env.FAKE_VIDEO = "fail";
-  await fails(call("studio:share:own", { job: "save", still: true }), "input", /Could not verify the saved video/);
-  assert.equal(((await call("studio:share:state")) as { videoFailed: boolean }).videoFailed, true);
+  await fails(call("studio:share:draw", { id: ID, kind: "png" }), "input", /Could not verify the saved video/);
+  await call("studio:share:close");
 });
 
 test("a video that changes while the card draws is not offered, and the file goes", async () => {
   process.env.FAKE_VIDEO = "yes";
   process.env.FAKE_VIDEO_BUMP = "1";
-  const call = area(share.register);
-  await fails(call("studio:share:own", { job: "save", still: true }), "input", /The video changed\. Share the card again/);
-  assert.deepEqual(await readdir(pictures), []);
+  await fails(area(share.register)("studio:share:draw", { id: ID, kind: "png" }), "input", /The video changed\. Share the card again/);
+  assert.deepEqual(await folders(), []);
 });
 
-test("a failed `studio worn` is not read as nothing worn", async () => {
+test("the classic card is sent only while it is certain that nothing is worn over it", async () => {
+  const call = area(share.register);
+  assert.deepEqual(await call("studio:share:state"), { worn: { id: ID, name: "Fox" }, failed: false });
+  await fails(call("studio:share:draw", { kind: "png" }), "input", /The card changed/);
   process.env.FAKE_WORN = "broken";
-  const call = area(share.register);
-  assert.equal(((await call("studio:share:state")) as { videoFailed: boolean }).videoFailed, true);
-  await fails(call("studio:share:own", { job: "save", still: true }), "input", /Could not verify the saved video/);
-  assert.deepEqual(await readdir(pictures), []);
-});
-
-test("the Advanced rows need the worn Free canvas design, and the sticker is its own plane", async () => {
-  const call = area(share.register);
-  await fails(call("studio:share:worn", { id: ID, kind: "card", job: "save" }), "input", /Free canvas/);
-  process.env.FAKE_FREE = "true";
-  await fails(call("studio:share:worn", { id: "ffffffffffff", kind: "card", job: "save" }), "input", /Wear this design/);
-  const sticker = await call("studio:share:worn", { id: ID, kind: "sticker", job: "save" }) as { path: string };
-  assert.match(sticker.path, /\.png$/);
-  const card = await call("studio:share:worn", { id: ID, kind: "card", job: "save" }) as { path: string };
-  const lines = await calls();
-  assert.ok(lines.includes(`studio render ${ID} ${sticker.path} --plane sticker`));
-  assert.ok(lines.includes(`studio render ${ID} ${card.path}`));
-  assert.match(card.path, /\.ryokucard$/);
-  await fails(call("studio:share:own", { job: "burn", still: true }), "input");
+  assert.deepEqual(await call("studio:share:state"), { worn: null, failed: true });
+  await fails(call("studio:share:draw", { kind: "png" }), "input", /The card changed/);
 });
 
 test("Back to stock keeps the old profile, and the undo writes it back through profile set", async () => {

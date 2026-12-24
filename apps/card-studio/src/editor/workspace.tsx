@@ -3,8 +3,10 @@
 // 1050 px, or for a video card, one side pane holds Add, Layers and Edit (R10, G3, G27).
 import { XIcon } from "@phosphor-icons/react";
 import { useEffect, useRef, useState } from "react";
+import { dropped } from "../flows/arrivals.tsx";
 import { AssistantPanel, setAssistantOpen, useAssistantOpen, useWide } from "../assistant/index.tsx";
 import { tr } from "../shared/i18n.ts";
+import { toast } from "../shell/toasts.tsx";
 import { store, useStore } from "../store/index.ts";
 import { Button } from "../ui/button";
 import * as act from "./actions.ts";
@@ -13,7 +15,7 @@ import { EditorCanvas } from "./canvas.tsx";
 import { Segmented } from "./controls.tsx";
 import { Inspector } from "./inspector.tsx";
 import { LayersPane } from "./layers.tsx";
-import { Notices } from "./notice.tsx";
+import { Notices, say } from "./notice.tsx";
 import { DEFAULTS, session, update, useSession, type Tab } from "./session.ts";
 import { slots } from "./slots.ts";
 import { Timeline } from "./timeline.tsx";
@@ -33,6 +35,10 @@ function globalKeys(event: KeyboardEvent) {
   if (event.key === "Escape" && s.previewing) {
     setPreviewing(false);
     return event.preventDefault();
+  }
+  if (event.key.toLowerCase() === "s" && (event.ctrlKey || event.metaKey) && !event.altKey && !event.shiftKey) {
+    event.preventDefault();
+    return void store.flush().then(() => say(tr("Saved. Card Studio saves every change by itself.")), error => toast((error as Error).message, { error: true }));
   }
   if (editable(event.target) || !(event.ctrlKey || event.metaKey) || s.previewing || modal() || slots.videoOpen?.()) return;
   const key = event.key.toLowerCase(), video = !!store.video;
@@ -111,7 +117,7 @@ export function Workspace() {
       </aside>}
       <div className="ed-centre">
         <div className="ed-stage-wrap">
-          <EditorCanvas onDrop={(files, at) => void act.takeFiles(files, at)} onMenu={setMenu} />
+          <EditorCanvas onDrop={(files, at) => void dropped(files, at).catch(error => toast((error as Error).message, { error: true }))} onMenu={setMenu} />
           {!previewing && <Notices />}
           {!previewing && !video && <ToolPlates />}
           <Exact />
