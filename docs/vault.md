@@ -12,7 +12,8 @@ assets under `/usr/share/ryoku/vault/`:
 - `wiki/` is the plain-language Ryoku guide set. `wiki/styles/<style>/` holds the
   pages and the style file of each of the four styles, copied from `docs/`.
 - `skills/ryoku/` is the desktop operation skill and `skills/ryoku-styles/` the
-  one for drawing UI in the four styles; both are linked into supported harnesses.
+  one for drawing UI in the four styles. `skills/ryoku-cleanup/` reviews personal
+  overrides after upgrades on request. It never runs automatically.
 - `ryoku-repo.md` is a source-tree map generated while the package still has the
   checkout.
 
@@ -62,7 +63,7 @@ Wiring does not create a new harness home. The block is fenced by
 is stable and user prose remains untouched. Wiring also removes the old
 `ryoku-rashin` pointer block.
 
-The shipped `ryoku` and `ryoku-styles` skills are linked into the existing Claude,
+The three shipped skills are linked into the existing Claude,
 Codex, omp, `~/.agents`, and `~/.hermes` skill parents. The list is `skillNames`
 in `ryoku/cli/internal/vault/wire.go`. An old skill symlink is repointed to
 the core-owned source. A real file or foreign skill directory is never replaced.

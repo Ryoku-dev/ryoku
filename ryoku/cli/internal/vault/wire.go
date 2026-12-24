@@ -16,7 +16,7 @@ const (
 )
 
 // skillNames are the folders under skills/ that the desktop package ships.
-var skillNames = []string{"ryoku", "ryoku-styles"}
+var skillNames = []string{"ryoku", "ryoku-styles", "ryoku-cleanup"}
 
 func pointerBlock() string {
 	return pointerBegin + `

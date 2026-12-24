@@ -12,7 +12,7 @@ func testEnvironment(t *testing.T) string {
 	root := t.TempDir()
 	home := filepath.Join(root, "home")
 	share := filepath.Join(root, "share")
-	for _, dir := range []string{home, filepath.Join(share, "skills", "ryoku"), filepath.Join(share, "skills", "ryoku-styles"), filepath.Join(share, "wiki", "styles", "material"), filepath.Join(root, "base"), filepath.Join(root, "bin"), filepath.Join(root, "cache"), filepath.Join(root, "runtime")} {
+	for _, dir := range []string{home, filepath.Join(share, "skills", "ryoku"), filepath.Join(share, "skills", "ryoku-styles"), filepath.Join(share, "skills", "ryoku-cleanup"), filepath.Join(share, "wiki", "styles", "material"), filepath.Join(root, "base"), filepath.Join(root, "bin"), filepath.Join(root, "cache"), filepath.Join(root, "runtime")} {
 		if err := os.MkdirAll(dir, 0o755); err != nil {
 			t.Fatal(err)
 		}
@@ -20,6 +20,7 @@ func testEnvironment(t *testing.T) string {
 	for path, text := range map[string]string{
 		"skills/ryoku/SKILL.md":           "---\nname: ryoku\n---\n",
 		"skills/ryoku-styles/SKILL.md":    "---\nname: ryoku-styles\n---\n",
+		"skills/ryoku-cleanup/SKILL.md":   "---\nname: ryoku-cleanup\n---\n",
 		"wiki/README.md":                  "# Wiki\n",
 		"wiki/styles/material/README.md":  "# Material\n",
 		"wiki/styles/material/style.json": "{}\n",
@@ -139,7 +140,7 @@ func TestSkillLinksOnlyUseExistingParentsAndUnwireOptsOut(t *testing.T) {
 		t.Fatal(err)
 	}
 	for _, parent := range []string{".claude", ".agents"} {
-		for _, name := range []string{"ryoku", "ryoku-styles"} {
+		for _, name := range []string{"ryoku", "ryoku-styles", "ryoku-cleanup"} {
 			link := filepath.Join(home, parent, "skills", name)
 			if target, err := os.Readlink(link); err != nil || target != sourceDir(filepath.Join("skills", name)) {
 				t.Fatalf("skill link %s points to %q: %v", link, target, err)
@@ -155,7 +156,7 @@ func TestSkillLinksOnlyUseExistingParentsAndUnwireOptsOut(t *testing.T) {
 	if err := Unwire(); err != nil {
 		t.Fatal(err)
 	}
-	for _, name := range []string{"ryoku", "ryoku-styles"} {
+	for _, name := range []string{"ryoku", "ryoku-styles", "ryoku-cleanup"} {
 		if _, err := os.Lstat(filepath.Join(home, ".claude", "skills", name)); !os.IsNotExist(err) {
 			t.Fatalf("unwire left the %s skill link: %v", name, err)
 		}
@@ -209,7 +210,7 @@ func TestWireLinksSkillsIntoRyoniProfileOnceItExists(t *testing.T) {
 
 func TestOwnsSkillLinkMatchesWholeName(t *testing.T) {
 	root := t.TempDir()
-	for name, want := range map[string]bool{"ryoku": true, "ryoku-styles": true, "ryoku-rice": false} {
+	for name, want := range map[string]bool{"ryoku": true, "ryoku-styles": true, "ryoku-cleanup": true, "ryoku-rice": false} {
 		source := filepath.Join(root, "elsewhere", name)
 		if err := os.MkdirAll(source, 0o755); err != nil {
 			t.Fatal(err)
