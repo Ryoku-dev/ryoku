@@ -7,6 +7,9 @@
   slid the first one. `modules/scrolling_focus.lua` gives the focus back to the
   column on screen. Remove the module once Hyprland ignores hover there.
   Covered by `tests/hyprland-scrolling-focus.lua`.
+- **Your keyboard shortcuts keep priority when Ryoku adds a default.** On
+  Hyprland, a shortcut from Settings takes over the same chord from the
+  defaults. A bind in `user.lua` takes priority over both in the same submap.
 - **Next and previous go to the player the bar shows.** The keys run
   `ryoku-media`, like play and pause, instead of bare `playerctl`.
 - **Turning HDR off no longer leaves the monitor in HDR (#1202).** Hyprland

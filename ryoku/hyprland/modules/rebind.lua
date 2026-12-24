@@ -5,8 +5,8 @@ desktop.keybindDisabled. It maps a shipped chord to a user-chosen one, e.g.
 
 K() wraps every bind's key argument, so a rebind is a pure key swap: the default
 chord is never registered and the dispatcher never moves. A false result makes
-the wrapped hl.bind a no-op. Absent or malformed, K() is the identity and every
-shortcut keeps its shipped default.
+bind_priority skip the bind. A moved chord takes priority over a default
+that lands on the same key. Absent or malformed, K() keeps the shipped chord.
 
 Every module that registers a bind must go through K(), or a rebind would add a
 second handler instead of moving the first.
@@ -14,14 +14,11 @@ second handler instead of moving the first.
 local ok, rebinds = pcall(require, "rebinds")
 if not ok or type(rebinds) ~= "table" then rebinds = {} end
 
-local bind = hl.bind
-hl.bind = function(key, ...)
-    if key == false then return end
-    return bind(key, ...)
-end
+local priority = require("modules.bind_priority")
 
 return function(k)
     local v = rebinds[k]
-    if v == nil then return k end
-    return v
+    if v == false then return false end
+    if type(v) == "string" then return priority.rebound(v) end
+    return k
 end

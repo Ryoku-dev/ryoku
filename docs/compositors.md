@@ -331,6 +331,11 @@ scripts read it without keeping a second copy.
 |Portal backend|`hyprland`|`gnome`|
 
 
+On Hyprland, a shortcut moved in Settings takes priority over a shipped
+default on the same chord. A custom shortcut from Settings takes priority
+over both, and a bind in `user.lua` takes priority over Settings. This applies
+within each submap. Multiple actions from the same layer can share a chord.
+
 Two niri rules shape its tree:
 
 - A **missing include is a hard config error**, and a niri with an unreadable
