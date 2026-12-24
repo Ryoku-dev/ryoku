@@ -5,6 +5,7 @@ import (
 	"os/exec"
 
 	"ryoku-cli/internal/host"
+	"ryoku-cli/internal/sys"
 
 	i18n "ryoku-i18n"
 )
@@ -18,6 +19,7 @@ type asusAuraStatus struct {
 
 var (
 	readAsusAuraStatus   = probeAsusAuraStatus
+	asusSudo             = sys.Sudo
 	asusPackageInstalled = func(name string) bool {
 		return host.Default().Package([]string{"installed", name}) == host.ExitOK
 	}
@@ -35,14 +37,14 @@ var (
 	asusInstallAdvice = func() string { return host.Default().InstallAdvice("asusctl") }
 	asusService       = func(args []string) int { return host.Default().Service(args) }
 	installAsusAura   = func() error {
-		if code := host.Default().Package([]string{"install", "asusctl"}); code != host.ExitOK {
-			return fmt.Errorf("package install exited %d", code)
+		if err := asusSudo("ryoku-host", "pkg", "install", "asusctl"); err != nil {
+			return fmt.Errorf("package install failed: %w", err)
 		}
 		return nil
 	}
 	startAsusAura = func() error {
-		if code := asusService([]string{"--system", "start", "asusd"}); code != host.ExitOK {
-			return fmt.Errorf("service start exited %d", code)
+		if err := asusSudo("ryoku-host", "svc", "--system", "start", "asusd"); err != nil {
+			return fmt.Errorf("service start failed: %w", err)
 		}
 		return nil
 	}

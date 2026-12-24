@@ -1,6 +1,9 @@
 package doctor
 
-import "testing"
+import (
+	"reflect"
+	"testing"
+)
 
 func TestReconcileAsusAuraIgnoresOtherHardware(t *testing.T) {
 	withAsusAuraTestState(t, asusAuraStatus{})
@@ -50,7 +53,32 @@ func TestReconcileAsusAuraNotesUnavailableProvider(t *testing.T) {
 	}
 }
 
-func TestAsusAuraServiceUsesSystemHostSeam(t *testing.T) {
+func TestAsusAuraInstallAndStartUseSudoHostSeam(t *testing.T) {
+	oldSudo := asusSudo
+	var calls [][]string
+	asusSudo = func(args ...string) error {
+		calls = append(calls, append([]string(nil), args...))
+		return nil
+	}
+	t.Cleanup(func() { asusSudo = oldSudo })
+
+	if err := installAsusAura(); err != nil {
+		t.Fatal(err)
+	}
+	if err := startAsusAura(); err != nil {
+		t.Fatal(err)
+	}
+
+	want := [][]string{
+		{"ryoku-host", "pkg", "install", "asusctl"},
+		{"ryoku-host", "svc", "--system", "start", "asusd"},
+	}
+	if !reflect.DeepEqual(calls, want) {
+		t.Fatalf("sudo calls = %#v, want %#v", calls, want)
+	}
+}
+
+func TestAsusAuraServiceRunningUsesUnprivilegedHostSeam(t *testing.T) {
 	old := asusService
 	var args []string
 	asusService = func(got []string) int {
@@ -59,11 +87,12 @@ func TestAsusAuraServiceUsesSystemHostSeam(t *testing.T) {
 	}
 	t.Cleanup(func() { asusService = old })
 
-	if err := startAsusAura(); err != nil {
-		t.Fatal(err)
+	if !asusServiceRunning() {
+		t.Fatal("expected asusServiceRunning() == true")
 	}
-	if len(args) != 3 || args[0] != "--system" || args[1] != "start" || args[2] != "asusd" {
-		t.Fatalf("service args = %v, want host system service start", args)
+	want := []string{"--system", "is-active", "asusd"}
+	if !reflect.DeepEqual(args, want) {
+		t.Fatalf("service args = %v, want %v", args, want)
 	}
 }
 
