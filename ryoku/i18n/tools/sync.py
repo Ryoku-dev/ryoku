@@ -423,6 +423,10 @@ def _catalogue_qml_roots(store_root=None):
     return roots
 
 
+# "Play\u0004game": an app's own sense of a word, listed in its i18n/senses.go
+APP_SENSE = re.compile(r'"([^"\\\n]+\\u0004[a-z]+)"')
+
+
 def app_keys(checkout):
     """The strings one app repo shows. Store items under content/ are not its own."""
     keys = set()
@@ -437,6 +441,8 @@ def app_keys(checkout):
                 text = fh.read()
             bodies = GO_CALL.findall(GO_JOIN.sub("", text)) if go else [b for _, b in TR_CALL.findall(text)]
             keys.update(s for s in (_unescape(b).strip() for b in bodies) if s and (not go or _copy(s)))
+            if go:
+                keys.update(_unescape(b) for b in APP_SENSE.findall(text))
     return keys
 
 

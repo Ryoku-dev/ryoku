@@ -273,7 +273,9 @@ class AppStringsTest(unittest.TestCase):
                               ("content/Item.qml", 'text: I18n.tr("Someone else\'s plugin")')):
                 with open(os.path.join(app, rel), "w", encoding="utf-8") as fh:
                     fh.write(text)
-            self.assertEqual(sync.app_keys(app), {"Open folder", "Start the machine"})
+            with open(os.path.join(app, "senses.go"), "w", encoding="utf-8") as fh:
+                fh.write('var senses = map[string]string{"Play": "Play\\u0004game"}')
+            self.assertEqual(sync.app_keys(app), {"Open folder", "Start the machine", "Play\x04game"})
 
 
 class CardStudioExtractionTest(unittest.TestCase):
