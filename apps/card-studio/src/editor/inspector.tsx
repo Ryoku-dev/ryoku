@@ -420,7 +420,8 @@ export function CardControls({ video }: { video: boolean }) {
   return <div className="ed-inspector">
     <header className="ed-inspector-head"><h2>{tr("The card")}</h2></header>
     {project.by && <p className="ed-credit">{tr("Design by %1", project.by)}</p>}
-    {!video && <p className="ed-note">{tr("Press something on the card to change it. These are the card's own colours and finishes.")}</p>}
+    {!video && <p className="ed-note">{project.face ? tr("Your own QML draws this card. Choose Ryoku under Your own QML to draw with scenes and layers again.")
+      : tr("Press something on the card to change it. These are the card's own colours and finishes.")}</p>}
     {!video && <Fold id="scene" title={tr("Interactive scene")}>
       <p className="ed-note">{tr("Pick a world to put behind your card. 2D art keeps only your own layers and lets them tilt and shine.")}</p>
       {choices("preset", SCENES)}
@@ -541,7 +542,7 @@ export function CardControls({ video }: { video: boolean }) {
       <Colour label={tr("Badge colour")} value={card.badge.accent || palette.accent} swatches={swatches} onChange={accent => setCard({ badge: { accent } }, "badgeColour")} />
     </Fold>
     {Object.keys(project.qml ?? {}).length > 0 && <Fold title={tr("Your own QML")}>
-      <p className="ed-note">{tr("Draw anything QML can: shaders, particles, live readings. It runs with your own rights on this machine, so add only files you wrote or have read. Friends get pictures of it, never the file.")}</p>
+      <p className="ed-note">{tr("Draw anything QML can: shaders, particles, live readings. It runs with your own rights on this machine, so add only files you wrote or have read. Friends see it in pictures. Only a .ryocard file carries the QML itself.")}</p>
       <Choice label={tr("Who draws the card")} value={project.face ?? ""} options={[["", tr("Ryoku")], ...Object.keys(project.qml ?? {}).sort().map(f => [f, f] as const)]}
         onChange={face => store.change(act.keyFor("face"), p => edits.setFace(p, face))} />
       <p className="ed-note">{tr("How to write one: ryoku-hub studio guide qml")}</p>

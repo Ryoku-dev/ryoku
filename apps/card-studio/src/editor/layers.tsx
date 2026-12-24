@@ -30,6 +30,7 @@ export function LayersPane() {
   const layers = useStore(s => s.project?.layers ?? []);
   const selection = useStore(s => s.selection);
   const id = useStore(s => s.id) ?? "";
+  const face = useStore(s => !!s.project?.face);
   // the world behind the layers is no layer, but it is what a person looks for in this list
   const scene = useStore(s => { const { sticker, scene } = s.project?.card ?? {}; return sticker?.enabled && scene?.preset && scene.preset !== "print" ? SCENES.find(([id]) => id === scene.preset)?.[1] ?? "" : ""; });
   const focus = useSession(s => s.focus);
@@ -108,7 +109,8 @@ export function LayersPane() {
     <Choice label={tr("Show on the canvas")} value={focus as PlaneName | ""}
       options={[["", tr("Whole card")], ...PLANES.map(p => [p, PlaneNames.label(p, tr)] as const)]}
       onChange={next => update({ focus: next, zoom: 1, pan: { x: 0, y: 0 } })} />
-    {!layers.length && !scene ? <div className="ed-empty"><StackIcon aria-hidden="true" /><strong>{tr("Nothing on the card yet")}</strong><p>{tr("Everything you add shows up here, front first.")}</p></div>
+    {!layers.length && !scene ? <div className="ed-empty"><StackIcon aria-hidden="true" /><strong>{face ? tr("Your own QML draws this card") : tr("Nothing on the card yet")}</strong>
+      {!face && <p>{tr("Everything you add shows up here, front first.")}</p>}</div>
       : <div className="ed-layer-list" role="listbox" aria-label={tr("Layers")} aria-multiselectable tabIndex={0} onKeyDown={keys}
         onDragEnd={() => { setDragId(""); setAimed(null); }}
         onDrop={event => { event.preventDefault(); if (dragId && aimed) drop(dragId, aimed); setDragId(""); setAimed(null); }}>

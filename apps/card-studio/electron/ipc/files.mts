@@ -2,6 +2,7 @@
 // thing is, so the window can put it where it belongs: a card in the binder, a design in Design,
 // a picture on the card. Dropped paths come from the preload, never from the page.
 import { dialog, ipcMain } from "electron";
+import { existsSync } from "node:fs";
 import { stat } from "node:fs/promises";
 import { basename, extname } from "node:path";
 import { run } from "../hub.mts";
@@ -22,6 +23,7 @@ const KINDS: [ArrivalKind, string[]][] = [
   ["song", ["mp3", "m4a", "aac", "ogg", "opus", "wav", "flac"]], ["video", ["mp4", "mov", "webm", "mkv"]],
 ];
 const CARRIES_CARD = /\.(png|jpe?g|webp|gif|bmp)$/i; // pictures that can be a card or a card file's key
+const KEY = /-key\.png$/i;
 export const isKeyText = (text: string) => /^\s*ryocard:\d+:[\w-]+:[\w-]+:[\w-]+\s*$/.test(text);
 
 export async function look(file: string): Promise<Arrival> {
@@ -46,7 +48,12 @@ export function register(ctx: Context): void {
     dropped = trustedFrame(event.senderFrame) && Array.isArray(paths)
       ? paths.filter((path): path is string => typeof path === "string" && path.startsWith("/")).slice(0, 8).map(grant) : [];
   });
-  const all = (files: string[]) => Promise.all(files.map(look));
+  const all = async (files: string[]) => {
+    const found = await Promise.all(files.map(look));
+    // people pick the picture they recognise, which is the key: its card file is often right beside it
+    const card = found.some(item => item.kind === "cardfile") ? "" : found.find(item => item.kind === "key" && KEY.test(item.file))?.file.replace(KEY, ".ryocard");
+    return card && existsSync(card) ? [...found, await look(grant(card))] : found;
+  };
 
   ctx.handle("studio:files:take", () => {
     const files = dropped;

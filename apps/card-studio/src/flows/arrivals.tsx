@@ -70,7 +70,7 @@ async function addCard(item: api.Arrival): Promise<void> {
   }
   const added = await flows.addCard(item.file);
   const prints = added.editions?.length ?? 0;
-  showArrived(added.id, prints > 1 ? tr("Added. You now have %1 prints of this card.", prints) : tr("Added to your binder"));
+  showArrived(added.id, prints > 1 ? tr("Added. You now have %1 prints from %2.", prints, added.name) : tr("Added to your binder"));
 }
 
 async function picture(item: api.Arrival, at?: Spec): Promise<void> {

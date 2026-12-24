@@ -71,6 +71,15 @@ test("a drop is told apart by what the files hold", async () => {
   await assert.rejects(call("files:look", { file: "/etc/passwd" }), /Choose that file again/);
 });
 
+test("a key dropped alone brings the card file it lies beside", async () => {
+  await put("Moon from Nova.ryocard", "x");
+  drop([await put("Moon from Nova-key.png", "KEY")]);
+  assert.deepEqual((await call("files:take") as { kind: string; name: string }[]).map(item => [item.kind, item.name]),
+    [["key", "Moon from Nova-key.png"], ["cardfile", "Moon from Nova.ryocard"]]);
+  drop([await put("Sun from Nova-key.png", "KEY")]);
+  assert.deepEqual((await call("files:take") as { kind: string }[]).map(item => item.kind), ["key"]);
+});
+
 test("only the app's own page can name dropped files, and only as absolute paths", async () => {
   drop(["/etc/passwd"], "https://example.org/");
   assert.deepEqual(await call("files:take"), []);

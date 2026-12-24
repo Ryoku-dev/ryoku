@@ -167,7 +167,7 @@ if (process.release.name === "node" && !process.versions.electron) {
       const videoSeconds = await playingMedia("video", ".binder-one");
       await click("Close video");
       await click("All cards");
-      await add("You now have 2 prints of this card.");
+      await add("You now have 2 prints from ");
       const list = await invoke("studio:flows:card-list");
       assert.equal(list.cards.length, 1);
       const card = list.cards[0];
@@ -178,7 +178,7 @@ if (process.release.name === "node" && !process.versions.electron) {
       await playingMedia("video", ".binder-one");
       await click("Close video");
       await click("All cards");
-      await add("You now have 3 prints of this card.");
+      await add("You now have 3 prints from ");
       await click("Play music");
       const musicSeconds = await playingMedia("audio", ".binder-one");
       await click("Pause");
