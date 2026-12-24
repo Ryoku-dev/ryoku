@@ -50,7 +50,7 @@ function CardTab() {
       </Button>
       {worn && <Button size="sm" variant="ghost-muted" onClick={() => takeOff(card)}><SignOutIcon /><span>{tr("Take off")}</span></Button>}
     </div>
-    {card && !home && <div className="tab-home"><p>{tr("Home in Ryoku Settings shows the plate now, not this card.")}</p>
+    {card && !home && <div className="tab-home"><p>{tr("Home in Ryoku Settings shows your name and PC facts now, not this card.")}</p>
       <Button size="sm" variant="outline" onClick={() => void edits.set("homeView", "card", tr("Home view"))}><HouseIcon /><span>{tr("Show card on Home")}</span></Button></div>}
     {/* R39 and R40: the worn design's clip, offered to its owner only, and started by a press */}
     {clip.video ? <VideoButton clip={clip.video} /> : clip.music ? <MusicButton url={clip.music} paused={paused} replay={run} /> : null}

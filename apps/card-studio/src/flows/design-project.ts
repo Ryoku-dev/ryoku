@@ -38,12 +38,12 @@ export function freshName(wanted: string, taken: readonly string[]): string {
   return name;
 }
 
-export async function makeDesign(options: { template?: api.Template; fromWorn?: boolean; picture?: string; playing?: boolean } = {}) {
+export async function makeDesign(options: { template?: api.Template; fromWorn?: boolean; picture?: string; media?: string; playing?: boolean } = {}) {
   if (store.readOnly) throw new Error(store.readOnly);
   await flush();
-  const { template, fromWorn, picture, playing } = options;
-  const file = picture?.split("/").pop()?.replace(/\.[^.]+$/, "") ?? "";
-  // named after the picture's file; a pasted one has no name of its own
+  const { template, fromWorn, picture, media, playing } = options;
+  const file = (picture ?? media)?.split("/").pop()?.replace(/\.[^.]+$/, "") ?? "";
+  // named after the file it starts from; a pasted one has no name of its own
   const wanted = template ? tr(template.name) : /^[0-9a-f-]{36}$/.test(file) ? tr("My artwork") : file.trim() || tr("My card");
   const name = freshName(wanted, (await core.projects()).map(design => design.name));
   const { id } = await core.create({ name, template: template?.id, fromWorn });

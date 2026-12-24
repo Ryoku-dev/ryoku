@@ -1,6 +1,6 @@
-// CardEditor.qml's Layout tab (804-870) at cs/base 538ac4736: what Home opens on, how much of the
-// plate it shows, which side the figure stands on, and the parts that are switched by hand. The
-// preview turns to the plate here, drawn in plate.tsx rather than loading Home's own page.
+// CardEditor.qml's Layout tab (804-870) at cs/base 538ac4736, named after the place it
+// changes: what Home opens on, how much of the plate it shows, which side the figure stands on, and
+// the parts switched by hand. The preview turns to the plate here, drawn in plate.tsx.
 import { useCurrent } from "../context.ts";
 import { tr } from "../../../shared/i18n.ts";
 import type { Value } from "../undo.ts";
@@ -29,10 +29,10 @@ function LayoutTab() {
   };
 
   return <div className="tab-form">
-    <Field title={tr("Home shows")} detail={tr("The plate with your figure, or your system card")}
+    <Field title={tr("Home shows")} detail={tr("Your picture, name and PC facts, or your card")}
       control={<Choice name={tr("Home shows")} value={home}
         onChange={value => { void edits.set("homeView", value, tr("Home view")); onView(value === "card" ? "card" : "home"); }}
-        options={[{ value: "plate", label: tr("The plate") }, { value: "card", label: tr("The card") }]} />} />
+        options={[{ value: "plate", label: tr("Name and facts") }, { value: "card", label: tr("The card") }]} />} />
     <Field title={tr("Show")} detail={tr("Everything, or just the name, figure and a few facts")}
       control={<Choice name={tr("Show")} value={matches(blocks, "minimal") ? "minimal" : "full"} onChange={setLayout}
         options={[{ value: "full", label: tr("Everything") }, { value: "minimal", label: tr("A little") }]} />} />
@@ -46,4 +46,4 @@ function LayoutTab() {
   </div>;
 }
 
-export default { id: "layout", get title() { return tr("Layout"); }, order: 5, Component: LayoutTab };
+export default { id: "layout", get title() { return tr("Home"); }, order: 5, Component: LayoutTab };

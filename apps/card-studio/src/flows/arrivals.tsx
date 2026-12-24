@@ -54,7 +54,7 @@ async function one(item: api.Arrival, at?: Spec): Promise<void> {
         if (item.kind === "video") return addCard(item);
         throw new Error(notACard(item.name));
       }
-      if (!inDesign() || !store.id) await makeDesign();
+      if (!inDesign() || !store.id) await makeDesign({ media: item.name });
       return item.kind === "song" ? openMusic(store, item.file) : openVideo(store, item.file);
     }
     default: throw new Error(tr("Card Studio does not open %1.", item.name));

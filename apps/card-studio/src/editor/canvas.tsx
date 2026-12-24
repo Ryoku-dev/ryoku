@@ -14,6 +14,7 @@ import { tr } from "../shared/i18n.ts";
 import type { Layer, Palette, PlaneName, Project } from "../shared/project.ts";
 import type { Pose } from "../shared/studio/pose.ts";
 import { useLook } from "../shell/look.ts";
+import { useAnswering } from "../assistant/index.tsx";
 import { store, useStore } from "../store/index.ts";
 import * as act from "./actions.ts";
 import { useFaceRender } from "../shared/face.ts";
@@ -73,6 +74,9 @@ function wordsStyle(layer: Layer, { x, y, width, height }: { x: number; y: numbe
     fontSize: Math.max(13, Math.min(height / rows.length * .72, width / longest * 1.45)), lineHeight: 1.15, fontWeight: layer.weight || 700, textAlign: (layer.align || "center") as CSSProperties["textAlign"],
   };
 }
+
+const EmptyHint = () => useAnswering(store) ? tr("Ryoni is drawing your card. This can take a minute.")
+  : tr("Drop a picture here, choose a shape or write something");
 
 export function EditorCanvas({ onDrop, onMenu }: { onDrop(files: File[], at: edits.Spec): void; onMenu(at: Point): void }) {
   const saved = useStore(s => s.project);
@@ -604,7 +608,7 @@ export function EditorCanvas({ onDrop, onMenu }: { onDrop(files: File[], at: edi
       else if (event.dataTransfer.files.length) onDrop([...event.dataTransfer.files], spotFor(pointOf(event)));
     }}>
     {card}
-    {editing && !readOnly && !video && tool === "select" && edits.bare(shown) && <p className="stage-empty" style={{ color: shown!.card.palette.ink }}>{tr("Drop a picture here, choose a shape or write something")}</p>}
+    {editing && !readOnly && !video && tool === "select" && edits.bare(shown) && <p className="stage-empty" style={{ color: shown!.card.palette.ink }}><EmptyHint /></p>}
     {stage && editing && <svg className="stage-marks" width={size.width} height={size.height} aria-hidden="true">
       {guides.map((l, i) => l.vertical
         ? <line key={i} className="stage-guide" x1={l.at} x2={l.at} y1={l.from} y2={l.to} />

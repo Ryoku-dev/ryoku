@@ -107,9 +107,9 @@ function MusicDialog({ store, id, job, leave, dropped, bind }: {
     <Button variant="ghost-muted" disabled={saving} onClick={leave}>{song ? tr("Cancel") : tr("Done")}</Button>
     {song && <Button disabled={!!busy || !!store.readOnly} onClick={() => void run("set")}>{tr("Save clip")}</Button>}
   </>}>
-    <div className="flow-setting"><div><h3>{song || (total ? tr("Saved clip") : tr("Choose a local track"))}</h3>
+    <div className="flow-setting"><div><h3>{song || (total ? tr("Saved clip") : tr("Choose a song"))}</h3>
       <p>{song ? tr("Track length %1", clock(total)) : total ? tr("Choose the original song again to change the cut.")
-        : tr("MP3, M4A, AAC, OGG, Opus, WAV or FLAC. 5 seconds to 10 minutes, up to 128 MiB.")}</p></div>
+        : tr("MP3, M4A, AAC, OGG, Opus, WAV or FLAC. 5 seconds to 10 minutes, up to 128 MB.")}</p></div>
       <Button variant={total ? "outline" : "default"} size="compact" disabled={!!busy || !!store.readOnly} onClick={() => void run("inspect")}>
         {total ? tr("Change song") : tr("Choose song")}</Button></div>
     {message && <p role="status">{message}</p>}

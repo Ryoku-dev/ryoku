@@ -10,7 +10,7 @@ import type { ProjectStore } from "../shared/store.ts";
 import { Studio, Tools } from "../shared/studio/index.ts";
 import { plays } from "../editor/edits.ts";
 import { update } from "../editor/session.ts";
-import { editing } from "./editing.ts";
+import { editing, wordsInside } from "./editing.ts";
 
 export interface Library { items: LibraryItem[]; byId: Record<string, LibraryItem> }
 export interface Exit { turn: number; code: number | null; timedOut: boolean }
@@ -23,9 +23,12 @@ export interface Engine {
   schema(): Promise<unknown>;
   library(): Promise<Library | null>;
   listen(line: (turn: number, line: string) => void, exit: (exit: Exit) => void): () => void;
+  /** Each design's own conversation, kept on this computer. */
+  recall?(id: string): Message[];
+  remember?(id: string, history: readonly Message[]): void;
 }
 export interface Step { name: string; ok: boolean }
-export type Outcome = "applied" | "discarded" | "failed";
+export type Outcome = "waiting" | "applied" | "discarded" | "failed";
 export interface Message { role: "user" | "assistant"; text: string; steps?: Step[]; outcome?: Outcome }
 export interface Proposal {
   data: Project; edits: unknown[]; select: string;
@@ -82,7 +85,7 @@ export class Session {
   loading = false;
   loaded = false;
   error = "";
-  history: Message[] = [];
+  history: Message[];
   stream = "";
   steps: Step[] = [];
   state: "" | "reply" | "validate" = "";
@@ -99,6 +102,7 @@ export class Session {
   private again = 0; // the turn sent without Ryoni's tools once the engine that refused them exits
   private offered: readonly unknown[] = []; // the tools Ryoni's oni-helper takes (R38)
   private projectId: string | null;
+  private kept: Message[]; // the history as it was last remembered
   private listeners = new Set<() => void>();
   private shown = 0; // panels on screen
   private parked = false; // a preview put away while no panel was on screen
@@ -109,6 +113,7 @@ export class Session {
     this.store = store;
     this.engine = engine;
     this.projectId = store.id;
+    this.history = this.kept = this.recall();
     store.subscribe(() => this.storeChanged());
     engine.listen((turn, line) => { if (turn === this.turn) this.receive(line); }, exit => this.exited(exit));
   }
@@ -117,7 +122,12 @@ export class Session {
     this.listeners.add(fn);
     return () => { this.listeners.delete(fn); };
   };
+  // an answer that still waited when the design or the window closed was never used
+  private recall(): Message[] {
+    return (this.projectId && this.engine.recall?.(this.projectId) || []).map(m => m.outcome === "waiting" ? { ...m, outcome: "discarded" } : m);
+  }
   private emit() {
+    if (this.history !== this.kept && this.projectId) this.engine.remember?.(this.projectId, this.kept = this.history);
     this.version++;
     for (const fn of [...this.listeners]) fn();
   }
@@ -202,7 +212,7 @@ export class Session {
     if (this.store.id !== this.projectId) {
       this.projectId = this.store.id;
       this.draft = "";
-      return this.reset();
+      return this.reset(this.recall());
     }
     const p = this.proposal;
     // dropped by any change, a drag, an outside edit, another selection or open()
@@ -221,9 +231,11 @@ export class Session {
     if (p && this.store.preview === p.data) this.store.setPreview(null);
   }
 
-  reset(): void {
+  /** Starts a new conversation, or takes up the one `told` holds. */
+  reset(told?: Message[]): void {
     this.stop();
-    this.history = [];
+    this.history = told ?? [];
+    if (told) this.kept = told;
     this.retry = "";
     this.error = "";
     this.dropProposal();
@@ -395,8 +407,13 @@ export class Session {
     const selected = sent.scope === "selection" ? sent.selected : this.store.selection;
     this.proposal = { ...built, on: built.edits.map(() => true), skipped: edits.length - built.edits.length,
       id: sent.id, revision: sent.revision, selected, turn, stale: false };
+    this.mark("waiting");
     if (this.shown) this.store.setPreview(built.data);
     if (this.shown && plays(built.data)) update({ playing: true, back: false, focus: "" }); // motion is seen moving
+    // the first picture on an empty design has nothing to be compared with, and people closed the
+    // window on it believing it was theirs: it stays, and Undo takes it away
+    const { layers, card } = this.store.project!;
+    if (!layers.length && !card.scene?.preset) return this.apply();
     this.emit();
   }
 
@@ -418,7 +435,7 @@ export class Session {
     const attempt = async (list: readonly unknown[]): Promise<Built | null> => {
       let made: ReturnType<typeof Tools.propose>;
       try { made = Tools.propose(editing(this.store.project!), this.library, this.schema!, list, Studio, sent.scope, sent.selected); } catch { return null; }
-      const data = await this.engine.validate(sent.id, made.data).catch(error => {
+      const data = await this.engine.validate(sent.id, wordsInside(this.store.project!, made.data)).catch(error => {
         broken = ["timeout", "missing"].includes((error as { kind?: string })?.kind ?? "");
         return null;
       }) as Project | null;
@@ -487,7 +504,8 @@ export class Session {
     this.retry = "";
     if (this.store.preview !== p.data) this.store.setPreview(p.data);
     if (!this.store.applyPreview()) return this.fail(tr("The design changed. Send your request again to keep your latest edits."));
-    this.store.select(p.select ? [p.select] : p.selected);
+    // one layer changed is one to go on with; after more, the card shows without handles over it
+    this.store.select(p.select && p.edits.length === 1 ? [p.select] : p.selected);
     update({ back: false, focus: "" }); // the stage shows the front, whole, as AssistantSession.qml did
     this.applied = this.store.project;
     this.mark("applied");

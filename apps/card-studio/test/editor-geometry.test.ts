@@ -93,3 +93,14 @@ test("a moved layer snaps its centre to the plane's within six stage pixels, and
   const far = geo.snapLead(s, layer, pose, new Set([layer.id]), near + 40 / geo.planeScale(s, "art0"), 0);
   assert.equal(far.dx, 0);
 });
+
+test("free canvas shows a whole frame and only the middle of an art plane", () => {
+  const free = edits.setCard(blank, { sticker: { enabled: true } });
+  assert.deepEqual(geo.shownPart(free, "frame"), { x: 0, y: 0, width: 1, height: 1 });
+  const art = geo.shownPart(free, "art0");
+  assert.ok(art.width > 0.45 && art.width < 0.5 && art.height > 0.95 && art.height < 1, JSON.stringify(art));
+  assert.ok(Math.abs(art.x + art.width / 2 - 0.5) < 1e-9);
+  // the numbers the chat rules give for any depth (AssistantTools.js skill)
+  const deep = geo.shownPart({ ...free, planes: { ...free.planes, art3: { depth: 1, blend: "normal" } } } as Project, "art3");
+  assert.ok(deep.x <= 0.29 && deep.y <= 0.08, JSON.stringify(deep));
+});

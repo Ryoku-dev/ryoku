@@ -12,8 +12,9 @@ function settings(fields: Fields): string {
     said(fields.name) && tr("Name: %1", said(fields.name)),
     said(fields["card.scene.preset"]) ? tr("Scene: %1", said(fields["card.scene.preset"])) : has("card.scene.") && tr("Scene settings"),
     has("card.palette.") && tr("Colours"),
-    has("card.sticker.") && tr("System code"),
-    (has("card.words.") || has("card.badge.")) && tr("Words and badge"),
+    has("card.sticker.") && tr("Code sticker"),
+    has("card.words.") && tr("Words"),
+    has("card.badge.") && tr("Team badge"),
     has("planes.") && tr("Depth"),
     has("loop") && tr("Loop length"),
   ].filter(Boolean);

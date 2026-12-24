@@ -144,7 +144,7 @@ export async function takeFiles(given: readonly File[], at: edits.Spec) {
     }
     // main refuses what is larger too, but only after this much has been read into memory
     if (!edits.fitsPicture(file)) {
-      fail(tr("That picture is larger than Card Studio takes (32 MiB)."));
+      fail(tr("That picture is larger than Card Studio takes (32 MB)."));
       continue;
     }
     try {

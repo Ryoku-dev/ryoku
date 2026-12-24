@@ -102,6 +102,7 @@ test("the AI chat sidebar opens by link and shortcut, proposes, applies once, un
     return JSON.parse(stdout);
   };
   const id = (await hub("create", "--name", "Harbour lights")).id;
+  await hub("add", id, "text", "text=Harbour"); // on an empty design the first answer stays by itself
   const before = (await hub("load", id)).layers.length;
 
   const fakes = join(box.root, "fakes");
@@ -219,7 +220,7 @@ test("the AI chat sidebar opens by link and shortcut, proposes, applies once, un
 
   // a proposal streams in pieces, shows its tool step, and nothing reaches the disk yet
   await sendWhenReady("Add a warm sun above the mark");
-  await until(async () => (await panel()).includes("Apply these edits to the open card as one undoable change."), "the proposal");
+  await until(async () => (await panel()).includes("This is a preview. Apply it to keep it."), "the proposal");
   const text = await panel();
   assert.match(text, /Checked the layout/);
   assert.match(text, /A warm sun rises above the mark/);
@@ -248,7 +249,7 @@ test("the AI chat sidebar opens by link and shortcut, proposes, applies once, un
   await writeFile(join(looks, "shell.json"), JSON.stringify({ theme: { design: "material" } }));
   await until(() => view.evaluate("document.documentElement.dataset.ryokuLook === 'material' && !document.documentElement.classList.contains('dark')"), "Material light");
   await sendWhenReady("Add a warm sun above the mark");
-  await until(async () => (await panel()).includes("Apply these edits"), "the second proposal");
+  await until(async () => (await panel()).includes("This is a preview."), "the second proposal");
   await engine();
   await view.evaluate("document.activeElement.blur()");
   await shot("material-light-proposal");
@@ -278,7 +279,7 @@ test("the AI chat sidebar opens by link and shortcut, proposes, applies once, un
   // the next start keeps it open at the width it had
   const again = await launch();
   await until(() => again.view.evaluate("document.querySelector('.assistant-sidebar')?.getBoundingClientRect().width === 384"), "the remembered sidebar");
-  // with no design open the first message starts one, and its reply is a proposal on it in Design
+  // with no design open the first message starts one, and what it draws stays on it
   await until(() => again.view.evaluate("document.querySelector('.assistant-sidebar').innerText.includes('Your message starts a new design.')"), "the no-design caption");
   const place = () => again.view.evaluate("document.querySelector('.activity-rail [aria-current=page]')?.innerText.trim()");
   // the first place follows the look, so it may come a moment after the caption
@@ -297,10 +298,10 @@ test("the AI chat sidebar opens by link and shortcut, proposes, applies once, un
     return true;
   })()`), "Send");
   await until(async () => (await place()) === "Design", "the new design in Design");
-  await until(() => again.view.evaluate("document.querySelector('.assistant-sidebar').innerText.includes('Apply these edits')"), "the proposal on it");
+  await until(() => again.view.evaluate("document.querySelector('.assistant-sidebar').innerText.includes('On your design')"), "the first picture kept");
   await engine();
   const started = (await hub("list")).find(design => design.id !== id);
-  assert.equal((await hub("load", started.id)).layers.length, 0, "the new design waits for Apply");
+  await until(async () => (await hub("load", started.id)).layers.length === 1, "the first picture on disk without a press");
   // below 1050 px it steps aside for the side pane's AI tab, and stays open there
   await again.view.send("Emulation.setDeviceMetricsOverride", { width: 1000, height: 800, deviceScaleFactor: 1, mobile: false });
   await until(() => again.view.evaluate("!document.querySelector('.assistant-sidebar')"), "the sidebar to step aside");
@@ -317,5 +318,6 @@ test("the AI chat sidebar opens by link and shortcut, proposes, applies once, un
   await until(async () => (await pressed()) === "false" && await narrow.view.evaluate(`![...document.querySelectorAll(".ed-pane [role=tab]")].some(b => b.textContent.trim() === "AI")`), "the chat closed with the tab");
   await narrow.view.evaluate("document.querySelector('[data-assistant-toggle]').click()");
   await until(() => narrow.view.evaluate(`!!document.querySelector(".ed-pane .assistant")`), "the AI tab again");
+  await until(() => narrow.view.evaluate(`document.querySelector(".ed-pane .assistant-log")?.innerText.includes("Add a warm sun above the mark")`), "the design's own conversation after two restarts");
   await narrow.quit();
 });

@@ -16,7 +16,7 @@ export function VideoPane() {
   if (!video) return null;
   return <div className="ed-pane-body ed-video">
     <h2><FilmStripIcon aria-hidden="true" /> {tr("Video card")}</h2>
-    <p>{tr("%1 s · %2 MiB · %3", (video.durationMs / 1000).toFixed(1), (video.bytes / 1048576).toFixed(2), video.audio ? tr("With sound") : tr("Silent video"))}</p>
+    <p>{tr("%1 s · %2 MB · %3", (video.durationMs / 1000).toFixed(1), (video.bytes / 1048576).toFixed(2), video.audio ? tr("With sound") : tr("Silent video"))}</p>
     <Button variant="outline" size="compact" disabled={!slots.video} onClick={() => slots.video?.()}>{tr("Preview or edit video")}</Button>
     <p className="ed-note">{tr("Your thumbnail appears in chat. Send the original PNG so friends can play the clip in Binder.")}</p>
     {free ? <CardControls video /> : <>

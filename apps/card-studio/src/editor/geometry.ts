@@ -31,6 +31,14 @@ export function planeRect(s: Stage, name: PlaneName): Rect {
   const size = Studio.planeSize(name)!;
   return Card.planeRect(cardOf(s), name, size.width / size.height, s.project.planes?.[name]?.depth || 0);
 }
+/** A design's front as it rests, in card units. */
+export const still = (project: Project): Stage =>
+  ({ project, seconds: 0, focus: "", back: false, previewPin: false, profile: null, left: 0, top: 0, scale: 1 });
+/** The part of a frame or art plane the card shows, in shares of the plane: a plane covers its box. */
+export function shownPart(project: Project, name: PlaneName): Rect {
+  const s = still(project), r = planeRect(s, name), box = planeBox(s, name);
+  return { x: (box.x - r.x) / r.width, y: (box.y - r.y) / r.height, width: box.width / r.width, height: box.height / r.height };
+}
 const sticker = (p: Project) => !!p.card.sticker?.enabled;
 
 /** Where the card (or the focused plane, in its own units) sits in a stage `width` x `height`. */

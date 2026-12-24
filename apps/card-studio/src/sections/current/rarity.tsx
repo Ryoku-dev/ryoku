@@ -7,7 +7,7 @@ import { partName, rarityOf, tierName } from "../../shared/rarity.ts";
 export function RarityOfThisPC({ facts }: { facts: CardFacts }) {
   const rarity = rarityOf(facts), name = tierName(rarity.tier);
   return <section className="sb-rarity" aria-label={tr("Rarity")}>
-    <h3>{["uncommon", "ultra-rare", "epic"].includes(rarity.tier.id) ? tr("Your machine draws an %1 card", name) : tr("Your machine draws a %1 card", name)}</h3>
+    <h3>{["uncommon", "ultra-rare", "epic"].includes(rarity.tier.id) ? tr("Your PC makes an %1 card", name) : tr("Your PC makes a %1 card", name)}</h3>
     <p className="sb-note">{rarity.next ? tr("%1 points. %2 more for %3.", rarity.points, rarity.toNext, tierName(rarity.next)) : tr("%1 points, the rarest card there is.", rarity.points)}</p>
     <details className="flow-fold"><summary>{tr("How it is counted")}</summary>
       <dl className="sb-parts">

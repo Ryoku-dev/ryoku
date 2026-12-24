@@ -570,3 +570,66 @@ test("the canvas previews a proposal only while a panel offers Apply for it", as
   later.apply();
   assert.equal(other.project, later.applied);
 });
+
+test("the first picture on an empty design stays without a press, and one Undo takes it away", async () => {
+  const empty = { ...design(), layers: [] };
+  const store = createFakeStore(empty, ID);
+  const fake = fakeEngine(store);
+  const session = new Session(store, fake.engine);
+  session.show();
+  await session.refresh();
+  const sent = await ask(session, fake, "A sun");
+  reply(fake, sent.turn, block(SUN));
+  await settle();
+  assert.equal(session.proposal, null, "there is nothing to compare it with, so nothing waits");
+  assert.equal(store.project!.layers.length, 1);
+  assert.equal(session.history.at(-1)!.outcome, "applied");
+  assert.equal(session.canUndo, true);
+  session.undo();
+  assert.equal(store.project!.layers.length, 0);
+
+  const second = await propose();
+  assert.ok(second.session.proposal, "a change to what is there still asks");
+});
+
+test("each design keeps its own conversation, and an answer nobody kept reads as not used", async () => {
+  const kept = new Map<string, string>();
+  const memory = {
+    recall: (id: string) => JSON.parse(kept.get(id) ?? "[]"),
+    remember: (id: string, history: readonly unknown[]) => { if (history.length) kept.set(id, JSON.stringify(history)); else kept.delete(id); },
+  };
+  const store = createFakeStore(design(), ID);
+  const fake = fakeEngine(store);
+  const session = new Session(store, { ...fake.engine, ...memory });
+  session.show();
+  await session.refresh();
+  const sent = await ask(session, fake, "Add a sun");
+  reply(fake, sent.turn, block(SUN));
+  await settle();
+  assert.ok(session.proposal);
+
+  // the window closed with the answer still waiting
+  const again = new Session(createFakeStore(design(), ID), { ...fakeEngine(store).engine, ...memory });
+  assert.deepEqual(again.history.map(m => [m.role, m.outcome]), [["user", undefined], ["assistant", "discarded"]]);
+
+  // another design has none of it, and coming back does
+  store.outside(null);
+  await store.resolve("copy");
+  assert.deepEqual(session.history, []);
+  assert.equal(kept.size, 1, "opening another design wipes nothing");
+  again.reset();
+  assert.equal(kept.size, 0, "New conversation forgets it");
+});
+
+test("words the model puts past the card's edge come back inside, and a hand-placed one stays", async () => {
+  const { session, store } = await propose([
+    { op: "add", kind: "text", as: "title", fields: { text: "Frau Weiss", plane: "art1", x: 0.5, y: 0.95, w: 0.9, h: 0.2 } },
+    { op: "edit", id: "a1", fields: { x: 0.9 } },
+  ]);
+  const layers = store.preview!.layers;
+  const title = layers.at(-1)!;
+  assert.ok(title.y + title.h / 2 <= 1, `the title ends at ${title.y + title.h / 2}`);
+  assert.deepEqual(layers.find(l => l.id === "words"), design().layers.find(l => l.id === "words"), "words nobody asked about do not move");
+  assert.equal(layers.find(l => l.id === "a1")!.x, 0.9, "only words are held in");
+  assert.ok(session.proposal);
+});

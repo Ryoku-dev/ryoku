@@ -3,6 +3,7 @@
 // file, so they are ported here line for line instead of imported through @hub/.
 import type { Editing } from "@hub/studio/panels/AssistantTools.js";
 import { tr } from "../shared/i18n.ts";
+import { shownPart } from "../editor/geometry.ts";
 import type { Layer, Project } from "../shared/project.ts";
 import { Studio } from "../shared/studio/index.ts";
 
@@ -87,4 +88,19 @@ export function editing(data: Project): Editing {
       return Studio.clampLayer(next) as unknown as Layer;
     },
   };
+}
+
+/** Words a reply adds or moves stay whole on the card: a model reads a plane's edge as the card's,
+ *  and an art plane is larger than what the card shows of it. */
+export function wordsInside(before: Project, after: Project): Project {
+  const layers = after.layers.map(layer => {
+    const old = before.layers.find(l => l.id === layer.id);
+    const placed = old && (["plane", "x", "y", "w", "h"] as const).every(key => old[key] === layer[key]);
+    if (layer.kind !== "text" || placed || !/^(frame|art\d)$/.test(layer.plane) || Math.abs(layer.rotation % 180) > 20) return layer;
+    const part = shownPart(after, layer.plane), room = { w: part.width * 0.94, h: part.height * 0.96 };
+    const w = Math.min(layer.w, room.w), h = Math.min(layer.h, room.h);
+    const hold = (at: number, middle: number, slack: number) => Math.min(middle + slack, Math.max(middle - slack, at));
+    return { ...layer, w, h, x: hold(layer.x, part.x + part.width / 2, (room.w - w) / 2), y: hold(layer.y, part.y + part.height / 2, (room.h - h) / 2) };
+  });
+  return { ...after, layers };
 }

@@ -11,7 +11,7 @@ import { LIMITS, listRefusal, refusal, splitWords, unchanged } from "../words.ts
 const STOCK = "For the sake of power and beauty.";
 
 function WordsTab() {
-  const { card, hero, edits } = useCurrent();
+  const { card, edits } = useCurrent();
   const text = card?.profile.text ?? {};
   // what the person typed, with the stored text it was typed over
   const [fields, setFields] = useState<Record<string, { text: string; base: string } | undefined>>({});
@@ -52,7 +52,6 @@ function WordsTab() {
           commit(line, value2);
         }} />;
     })}
-    {hero.kind === "default" && <p>{tr("The stock figure keeps its own name.")}</p>}
   </div>;
 }
 

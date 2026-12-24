@@ -215,8 +215,8 @@ test("Your card: pick, tune and undo, refuse a word, switch layout, wear and tak
   await type("Mira");
   await until(async () => (await profile()).text?.name === "Mira", "the name");
 
-  // layout: the plate and the card, and the figure side
-  await tab("Layout");
+  // Home: name and facts or the card, and the figure side
+  await tab("Home");
   await until(() => click('.card-form [role="radio"]', "The card"), "the card choice");
   await until(async () => (await profile()).homeView === "card", "homeView");
   await click('.card-form [role="radio"]', "Left");
@@ -256,8 +256,10 @@ test("Your card: pick, tune and undo, refuse a word, switch layout, wear and tak
   await until(async () => (await layers()) === before, "one undo takes the layer away");
   assert.equal(await click(".activity-rail .rail-action", "Your card"), true);
   await until(async () => (await selected()) === "Card", "Your card again");
-  await tab("Adjust");
-  await shot("adjust-worn");
+  assert.equal(await view.evaluate("[...document.querySelectorAll('[role=tab]')].some(tab => tab.innerText.trim() === 'Adjust')"), false, "a gallery figure has nothing to adjust");
+  await tab("Words");
+  await until(() => view.evaluate("document.querySelector('.covered')?.innerText.includes('words of its own')"), "the banner over Words");
+  await shot("words-worn");
   await tab("Card");
   await until(() => click("button", "Take off"), "Take off");
   await until(() => view.evaluate("document.querySelector('.card-name')?.innerText !== 'Harbour lights'"), "the take off");

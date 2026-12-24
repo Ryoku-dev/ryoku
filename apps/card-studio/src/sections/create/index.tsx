@@ -106,7 +106,7 @@ function Create() {
               <IconButton label={playing ? tr("Pause") : tr("Play")} icon={playing ? PauseIcon : PlayIcon} disabled={busy || turn} onClick={() => setPlaying(!playing)} />
               <IconButton label={tr("Replay")} icon={ArrowCounterClockwiseIcon} disabled={busy} onClick={() => { setReplay(replay + 1); setPlaying(true); setTurn(false); }} />
             </>}
-            {project.card.sticker?.enabled && <Button variant="ghost-muted" size="compact" disabled={busy} onClick={() => setTurn(!turn)}>{turn ? tr("Front") : tr("Back")}</Button>}
+            {project.card.sticker?.enabled && <Button variant="ghost-muted" size="compact" disabled={busy} onClick={() => setTurn(!turn)}>{turn ? tr("Show front") : tr("Show back")}</Button>}
           </div>}</div>
         <p>{id ? hint(id, category) : tr("You can also start with a picture or a blank canvas.")}</p>
         <Button disabled={off || !project} onClick={() => void act(() => makeDesign({ template: selected, playing: category !== "classic" && !reduced }))}>{tr("Start from this design")}</Button>
@@ -130,7 +130,7 @@ function Create() {
       </form>
       {own.length > 0 && <section className="create-own" aria-label={tr("Your designs")}>
         <header><h2>{tr("Your designs")}</h2>
-          <Button variant="ghost-muted" size="compact" disabled={busy} onClick={openDesigns}>{tr("Show all %1", own.length)}</Button></header>
+          <Button variant="ghost-muted" size="compact" disabled={busy} onClick={openDesigns}>{tr("Show all")}</Button></header>
         <div className="create-shelf">{own.slice(0, 8).map(entry => <button key={entry.id} type="button" className="flow-tile" aria-label={tr("Open %1", entry.name)}
           disabled={busy} onClick={() => void act(() => openDesign(entry.id))}><Thumb entry={entry} current={entry.id === open} /><span>{entry.name}</span></button>)}</div>
       </section>}

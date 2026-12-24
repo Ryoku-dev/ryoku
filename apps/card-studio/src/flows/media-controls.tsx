@@ -14,4 +14,4 @@ export function TimeControl({ label, min = 0, max, value, disabled, lower, highe
 }
 
 export const videoFacts = (clip: { width: number; height: number; bytes: number; audio: boolean }) =>
-  tr("%1 × %2 · %3 MiB · %4", clip.width, clip.height, (clip.bytes / 1048576).toFixed(2), clip.audio ? tr("With sound") : tr("Silent video"));
+  tr("%1 × %2 · %3 MB · %4", clip.width, clip.height, (clip.bytes / 1048576).toFixed(2), clip.audio ? tr("With sound") : tr("Silent video"));

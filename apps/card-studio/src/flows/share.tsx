@@ -19,6 +19,7 @@ import { useLook } from "../shell/look.ts";
 import { store, useStore } from "../store/index.ts";
 import { Button } from "../ui/button.tsx";
 import { Checks } from "./checks.tsx";
+import { PLACES, quietCorner, type Corner } from "./corner.ts";
 import { flush, savedDesign } from "./design-project.ts";
 import { FlowDialog, show } from "./host.tsx";
 import { drawKey } from "./key-picture.ts";
@@ -64,8 +65,6 @@ function useAhead<T>(key: string | null, make: () => Promise<T>) {
 }
 
 type Way = "show" | "trade";
-type Corner = "br" | "bl" | "tl" | "none";
-const PLACES: Record<Corner, string> = { br: "", bl: "0.035,0.975", tl: "0.035,0.025", none: "none" };
 
 function Pick({ icon: Glyph, title, detail, on, choose }: { icon: typeof FileIcon; title: string; detail: string; on: boolean; choose(): void }) {
   return <button type="button" role="radio" aria-checked={on} className="share-way" onClick={choose}>
@@ -84,14 +83,14 @@ function Share({ id, close }: { id: string | null; close(): void }) {
   const [checked, setChecked] = useState(!id); // the clip's own proof is read before anything is drawn
   const [way, setWay] = useState<Way>("show");
   const [format, setFormat] = useState<"gif" | "png">(() => store.project && id && plays(store.project) ? "gif" : "png");
+  const look = useLook(), reduced = !!look?.reduceMotion;
   const cornerKey = `card-studio.code.${id}`;
-  const [corner, setCorner] = useState<Corner>(() => { const kept = localStorage.getItem(cornerKey) ?? ""; return kept in PLACES ? kept as Corner : "br"; });
+  const [corner, setCorner] = useState<Corner>(() => { const kept = localStorage.getItem(cornerKey) ?? ""; return kept in PLACES ? kept as Corner : project ? quietCorner(project, look?.design ?? "lithic") : "br"; });
   const [music, setMusic] = useState(false);
   const [busy, setBusy] = useState("");
   const [said, setSaid] = useState<{ text: string; bad?: boolean } | null>(null);
   const [pictures, setPictures] = useState("~/Pictures");
   const stage = useRef<HTMLDivElement>(null);
-  const reduced = !!useLook()?.reduceMotion;
   const face = useFaceRender(id ?? "", !!project?.face, md5);
 
   useEffect(() => {

@@ -28,8 +28,8 @@ export function Covered({ card, editing, onUnwear }: { card: CardProfile | null;
   const worn = !!card?.worn.live;
   const source = layerSource(card);
   return <div className="covered">
-    <p>{!editing ? tr("Your current design covers some classic card settings.")
-      : worn ? tr("Classic preview. Add the picture as a layer to see it on your current design.")
+    <p>{!editing ? tr("The design you wear has words of its own. These show on Home, and your name goes with every card you share.")
+      : worn ? tr("This is the classic card. The design you wear has pictures of its own.")
         : tr("Classic preview. Your current design covers this picture. Manage that design in Badge.")}</p>
     <div className="covered-actions">
       {worn && editing && <Button size="sm" variant="default" onClick={() => void openWorn(card, source)}>

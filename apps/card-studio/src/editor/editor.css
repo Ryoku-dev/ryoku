@@ -25,7 +25,8 @@
   display: flex; flex-direction: column; gap: 12px; min-height: 0; padding: 12px; overflow: hidden;
   border: 1px solid var(--line); border-radius: var(--native-panel-radius); background: var(--surface);
 }
-.ed-pane-body { display: flex; flex-direction: column; gap: 10px; flex: 1; min-height: 0; overflow: auto; }
+/* the outset keeps focus rings whole at the scroll edge */
+.ed-pane-body { display: flex; flex-direction: column; gap: 10px; flex: 1; min-height: 0; margin: -3px; padding: 3px; overflow: auto; }
 .ed-centre { display: flex; flex-direction: column; gap: 12px; min-width: 0; min-height: 0; }
 .ed-stage-wrap { position: relative; flex: 1; min-height: 0; overflow: hidden; border-radius: var(--native-panel-radius); background: var(--rail); }
 

@@ -47,7 +47,7 @@
 .choice button { padding: 4px 10px; border: 0; border-radius: calc(var(--control-radius) - 2px); background: none;
   color: var(--muted); font: inherit; font-size: 13px; white-space: nowrap; }
 .choice button:hover { color: var(--ink); background: var(--hover); }
-.choice button[aria-checked="true"] { background: var(--action); color: var(--on-action); }
+.choice button[aria-checked="true"] { background: var(--surface); color: var(--ink); }
 
 .slide { width: 200px; accent-color: var(--action); }
 /* the knob travels by a fixed offset, so the switch keeps its own left to right inside a right to left row */

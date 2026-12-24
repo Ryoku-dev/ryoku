@@ -109,8 +109,8 @@ function VideoDialog({ store, id, job, leave, dropped, bind }: {
     {clip && <Button disabled={!!busy || playing || !changed || !(fallback ? posterReady : ready) || !!store.readOnly} onClick={() => void run("set")}>
       {draft ? tr("Save video") : tr("Save thumbnail")}</Button>}
   </>}>
-    <div className="flow-setting"><div><h3>{busy === "inspect" ? tr("Compressing on this device…") : draft || (clip ? tr("Saved video") : tr("Choose a local video"))}</h3>
-      <p>{clip && busy !== "inspect" ? videoFacts(clip) : tr("MP4, MOV or WebM · up to 60 seconds and 256 MiB")}</p></div>
+    <div className="flow-setting"><div><h3>{busy === "inspect" ? tr("Compressing on this device…") : draft || (clip ? tr("Saved video") : tr("Choose a video"))}</h3>
+      <p>{clip && busy !== "inspect" ? videoFacts(clip) : tr("MP4, MOV or WebM · up to 60 seconds and 256 MB")}</p></div>
       <Button variant={clip ? "outline" : "default"} size="compact" disabled={!!busy || !!store.readOnly} onClick={() => void run("inspect")}>
         {clip ? tr("Replace") : tr("Choose video")}</Button></div>
     {message && <p role="status">{message}</p>}

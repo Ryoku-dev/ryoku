@@ -12,11 +12,8 @@ const valueOf = (hero: Record<string, unknown>, key: string, fallback: number) =
 
 function AdjustTab() {
   const { card, hero, edits, narrow } = useCurrent();
-  const custom = hero.kind === "custom";
   const look = lookOf(hero);
   const stored = (card?.profile.hero ?? {}) as Record<string, unknown>;
-
-  if (!custom) return <div className="tab-form"><p>{tr("Choose your own picture in Picture, then frame and tune it here.")}</p></div>;
 
   return <div className="tab-form">
     <Field title={tr("Look")} detail={tr("How your picture is drawn")} control={<Choice name={tr("Look")} value={look}

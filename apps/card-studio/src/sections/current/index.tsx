@@ -1,4 +1,4 @@
-// Your card (design.md R33): one place, six tabs, and the card itself beside them. The classic QML
+// Your card (design.md R33): one place, its tabs, and the card itself beside them. The classic QML
 // window's sections come here, so the whole system card is edited in this one window.
 // The tabs are files in tabs/, each one a column of the form; badge.tsx is WP10b's.
 // Deep links: `picture`, `adjust`, `words`, `layout` and `badge` open that tab, and `current` — the
@@ -24,7 +24,7 @@ import type { Section } from "../registry.ts";
 const files = import.meta.glob<{ default: Tab }>("./tabs/*.tsx", { eager: true });
 export const tabs: Tab[] = Object.values(files).map(file => file.default).sort((a, b) => a.order - b.order);
 // the tabs of the classic card: the banner says a design covers them (CardEditor.qml:27)
-const COVERED = ["picture", "adjust", "words", "layout"];
+const COVERED = ["picture", "adjust", "words"];
 const ids = tabs.map(tab => tab.id);
 
 function YourCard() {
@@ -53,12 +53,14 @@ function YourCard() {
     return () => seen.disconnect();
   }, []);
 
-  const active = tabs.find(entry => entry.id === tab) ?? tabs[0];
+  const hero = heroOf(card?.profile.hero);
+  // only your own picture can be framed and tuned; without one, Adjust's links open Picture
+  const usable = hero.kind === "custom" ? tabs : tabs.filter(entry => entry.id !== "adjust");
+  const active = usable.find(entry => entry.id === tab) ?? usable.find(entry => tab === "adjust" && entry.id === "picture") ?? tabs[0];
   // a design the Badge tab previews covers the card while that tab is open (Badge.preview)
   const shown = useMemo(() => active.id === "badge" ? previewFace({ previewing: badge.previewing, candidate: badge.candidate }) : null,
     [active.id, badge.previewing, badge.candidate]);
   const face = shown ?? own;
-  const hero = heroOf(card?.profile.hero);
   const editing = active.id === "picture" || active.id === "adjust";
   const worn = !!card?.worn.live || !!card?.badge?.design?.spec?.card || !!card?.badge?.worn;
   const classic = editing && worn;
@@ -76,7 +78,7 @@ function YourCard() {
     <div className="current">
       <nav className="card-tabs" aria-label={tr("Your card")}>
         <div role="tablist" aria-label={tr("Your card")}>
-          {tabs.map(entry => <button type="button" role="tab" key={entry.id} id={`tab-${entry.id}`}
+          {usable.map(entry => <button type="button" role="tab" key={entry.id} id={`tab-${entry.id}`}
             aria-selected={entry.id === active.id} data-on={entry.id === active.id || undefined}
             onClick={() => choose(entry.id)}>{entry.title}</button>)}
         </div>

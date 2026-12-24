@@ -168,7 +168,7 @@ test("A QML face draws as the Hub renders it on Design and on Your card, and sti
   await sleep(800);
   const before = decode(await design.shot());
   const press = (view, label) => view.evaluate(`(() => { const b = [...document.querySelectorAll("button")].find(b => b.textContent.trim() === ${JSON.stringify(label)} || b.getAttribute("aria-label") === ${JSON.stringify(label)}); b?.click(); return !!b; })()`);
-  await until(() => press(design, "Words and badge"), "the badge section");
+  await until(() => press(design, "Team badge"), "the badge section");
   await until(() => press(design, "Preview pin"), "Preview pin");
   await sleep(1200);
   const pinned = decode(await design.shot());

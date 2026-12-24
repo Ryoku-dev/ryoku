@@ -408,7 +408,9 @@ picture, a song or a video, and so does a drop anywhere in the window or a doubl
 the words to the AI chat, which starts a design. Customise opens **Your card**
 on the card shown at Home. **Design** holds the canvas and its layers. Compact
 windows share a panel for Add, Layers and Edit. **Assistant** previews a Ryoni
-proposal against this project before one undoable Apply. **Binder** holds every card from
+proposal against this project before one undoable Apply; the first one on an empty
+design is kept at once. Each design keeps its own conversation on this PC, across
+restarts, until the design is deleted. **Binder** holds every card from
 a friend: pictures, video cards and card files. The Quickshell window keeps its **Import**
 page and sends received cards to the binder on Settings Home.
 
@@ -429,8 +431,9 @@ The remaining tabs of **Your card** control the classic artwork and Home.
   and the wheel zooms it. A new picture starts as a photo filling its frame.
 - **Words**: the name, the line under it and the big words; with the Stand
   card style (its owner only), the Stand's name too.
-- **Layout**: whether Home shows the plate or the card (`homeView`), the
-  plate's parts and the figure's side. There is no choice of card style here.
+- **Home** (Layout in the Quickshell window): whether Home shows the plate, called
+  "Name and facts" there, or the card (`homeView`), the plate's parts and the
+  figure's side. There is no choice of card style here.
 - **Badge**: the badge and certificate, request code, activation, and your own
   card design (check, preview, wear on this machine).
 - **Share** (Quickshell only): the card's rarity, the tier ladder (resting on a tier shows

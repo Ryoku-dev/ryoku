@@ -17,6 +17,7 @@ import { navigate, useRoute } from "../shell/router.ts";
 import { toast } from "../shell/toasts.tsx";
 import { Button } from "../ui/button";
 import "./assistant.css";
+import { recall, remember } from "./chats.ts";
 import { editText, plain } from "./edits.ts";
 import { Session, stepText, type Exit, type Library, type Message, type Outcome, type Step } from "./session.ts";
 
@@ -45,6 +46,7 @@ const engine = {
     ];
     return () => { for (const stop of stops) stop(); };
   },
+  recall, remember,
 };
 
 // One conversation per store, so it survives moving between the sidebar and the side pane
@@ -53,6 +55,12 @@ function sessionFor(store: ProjectStore): Session {
   let session = sessions.get(store);
   if (!session) sessions.set(store, session = new Session(store, engine));
   return session;
+}
+
+/** The AI is on a reply, for the empty card that waits for it. */
+export function useAnswering(store: ProjectStore): boolean {
+  const session = sessionFor(store);
+  return useSyncExternalStore(session.subscribe, () => session.busy);
 }
 
 /** Create's field: the words a person described their card in, sent once the chat is ready. */
@@ -204,13 +212,13 @@ function Steps({ steps }: { steps: readonly Step[] }) {
   </p>);
 }
 
-const outcomes: Record<Outcome, () => string> = { applied: () => tr("On your design"), discarded: () => tr("Not used"), failed: () => tr("Not on the card") };
+const outcomes: Record<Outcome, () => string> = { waiting: () => "", applied: () => tr("On your design"), discarded: () => tr("Not used"), failed: () => tr("Not on the card") };
 function Said({ message, undo }: { message: Message; undo?: () => void }) {
   return <div className="assistant-message" data-role={message.role}>
     <b>{message.role === "user" ? tr("You") : tr("Ryoni")}</b>
     {message.steps && <Steps steps={message.steps} />}
     <p>{message.role === "user" ? message.text : plain(message.text)}</p>
-    {message.outcome && <div className="assistant-outcome" data-outcome={message.outcome}>
+    {message.outcome && message.outcome !== "waiting" && <div className="assistant-outcome" data-outcome={message.outcome}>
       <span>{message.outcome === "applied" && <CheckIcon />}{outcomes[message.outcome]()}</span>
       {undo && <Button variant="outline" size="sm" onClick={undo}><ArrowCounterClockwiseIcon />{tr("Undo changes")}</Button>}
     </div>}
@@ -260,7 +268,7 @@ export function AssistantPanel({ store }: { store: ProjectStore }) {
   const hidesCode = !!proposal && (!!proposal.data.face || proposal.data.layers.some(l => l.kind === "qml"));
   const caption = proposal?.stale ? tr("The design changed. Discard these edits and ask again.")
     : hidesCode ? tr("Custom QML is hidden in this preview. It stays in your project.")
-    : proposal ? tr("Apply these edits to the open card as one undoable change.")
+    : proposal ? tr("This is a preview. Apply it to keep it. One Undo takes it back.")
     : !store.id ? fresh ? tr("Your message starts a new design.") : tr("Open a design to start a conversation.")
     : session.blocked ? session.blocked
     : session.scope === "selection" && !store.selection.length ? tr("Select layers in Design to edit them here.")
@@ -298,9 +306,10 @@ export function AssistantPanel({ store }: { store: ProjectStore }) {
     }}>
       {!history.length && <div className="assistant-intro">
         <h3>{session.scope === "ask" ? tr("Ask about your design")
-          : session.scope === "selection" ? tr("Refine selected layers") : tr("What would you like to change?")}</h3>
+          : session.scope === "selection" ? tr("Refine selected layers") : store.id ? tr("What would you like to change?") : tr("Describe a new card")}</h3>
         <p>{session.scope === "ask" ? tr("Get ideas and instructions without editing your card.")
-          : tr("Say it in your own words. The change shows on the card before you keep it.")}</p>
+          : store.id ? tr("Say it in your own words. The change shows on the card before you keep it.")
+          : tr("Say it in your own words. Ryoni draws it, and you can change everything after.")}</p>
         <div className="assistant-examples">
           {prompts(session.scope).map(([label, prompt, picture]) => <button key={label} type="button" className="assistant-example"
             onClick={() => write(prompt)}>

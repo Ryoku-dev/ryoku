@@ -181,7 +181,7 @@ function LayerControls() {
   const motion = first.motion ?? [];
   const differs = same(layers, l => l.motion) === undefined;
   const others = project.layers.filter(l => l.plane === first.plane && !ids.includes(l.id));
-  const swatches: Swatch[] = [{ label: tr("Ink"), color: palette.ink }, { label: tr("Accent"), color: palette.accent }, { label: tr("Plate"), color: palette.plate }, { label: tr("Rim"), color: palette.rim }];
+  const swatches: Swatch[] = [{ label: tr("Words"), color: palette.ink }, { label: tr("Accent"), color: palette.accent }, { label: tr("Plate"), color: palette.plate }, { label: tr("Border"), color: palette.rim }];
   const lastLook = motionEdit && motionEdit.project === project && motionEdit.selection === ids.join(",") ? motionEdit.look : null;
   const resize = (side: "w" | "h", v: number, key: string) => setEach(ids, l => {
     const other = side === "w" ? "h" : "w", tidy = (n: number) => Math.round(Studio.clamp(n, Studio.LIMITS.sizeMin, Studio.LIMITS.sizeMax) * 1e4) / 1e4;
@@ -420,9 +420,9 @@ export function CardControls({ video }: { video: boolean }) {
   return <div className="ed-inspector">
     <header className="ed-inspector-head"><h2>{tr("The card")}</h2></header>
     {project.by && <p className="ed-credit">{tr("Design by %1", project.by)}</p>}
-    <p className="ed-note">{tr("Press something on the card to change it. These are the card's own colours and finishes.")}</p>
+    {!video && <p className="ed-note">{tr("Press something on the card to change it. These are the card's own colours and finishes.")}</p>}
     {!video && <Fold id="scene" title={tr("Interactive scene")}>
-      <p className="ed-note">{tr("Scenes use Free canvas. Start with an empty stage or layer your artwork over a world.")}</p>
+      <p className="ed-note">{tr("Pick a world to put behind your card. 2D art keeps only your own layers and lets them tilt and shine.")}</p>
       {choices("preset", SCENES)}
       {active && scene.preset !== "print" && <>
         <p className="ed-note">{hint}</p>
@@ -465,11 +465,11 @@ export function CardControls({ video }: { video: boolean }) {
       {!video && <>
         <Choice label={tr("Card layout")} value={s.enabled ? "free" : "classic"} options={[["classic", tr("Classic")], ["free", tr("Free canvas")]]}
           onChange={v => setCard({ sticker: v === "classic" ? { enabled: false } : s.finish ? { enabled: true } : { enabled: true, finish: "orbit", back: true, x: .5, y: .5 } })} />
-        <p className="ed-note">{s.enabled ? tr("The code carries your profile and hardware on either side. Drag to place it or use the sliders.")
+        <p className="ed-note">{s.enabled ? tr("The sticker is the code with your profile and hardware. Drag it on the card or use the sliders.")
           : tr("Free canvas replaces the fixed stats and code rows with a movable system sticker.")}</p>
       </>}
       {s.enabled && <>
-        <Choice label={tr("System code")} value={s.back ? "back" : "front"} options={[["back", tr("Back")], ["front", tr("Front")]]} onChange={v => setCard({ sticker: { back: v === "back" } })} />
+        <Choice label={tr("Sticker side")} value={s.back ? "back" : "front"} options={[["back", tr("Back")], ["front", tr("Front")]]} onChange={v => setCard({ sticker: { back: v === "back" } })} />
         <Button size="compact" variant="outline" onClick={() => update({ back: !back })}>{back ? tr("Show front") : tr("Show back")}</Button>
         <Choice label={tr("Sticker finish")} value={s.finish || "foil"} options={[["foil", tr("Foil")], ["prism", tr("Prism")], ["orbit", tr("Orbit")], ["plain", tr("Plain")]]}
           onChange={finish => setCard({ sticker: { finish } })} />
@@ -511,22 +511,10 @@ export function CardControls({ video }: { video: boolean }) {
         </div>;
       })}
     </Fold>}
-    <Fold title={tr("Words and badge")}>
+    {!s.enabled && <Fold title={tr("Words")}>
       <Field label={tr("Line under the name")} value={card.words.tagline} max={36} onChange={tagline => setCard({ words: { tagline } }, "tagline")} />
       <Field label={tr("Big word behind the figure")} value={card.words.epithet} max={12} onChange={epithet => setCard({ words: { epithet } }, "epithet")} />
-      {s.enabled && <>
-        <p className="ed-note">{tr("Preview a pin while you edit. Only team members with an issued badge can wear it.")}</p>
-        <Button size="compact" variant="outline" aria-pressed={previewPin} onClick={() => update({ previewPin: !previewPin })}>{previewPin ? tr("Hide pin preview") : tr("Preview pin")}</Button>
-        <p className="ed-note">{tr("Drag your pin on the front. Edit its centre on the Emblem plane.")}</p>
-        <Choice label={tr("Pin style")} value={s.pinStyle || "seal"} options={[["seal", tr("Seal")], ["halo", tr("Halo")], ["crest", tr("Crest")]]} onChange={pinStyle => setCard({ sticker: { pinStyle } })} />
-        <Slider label={tr("Pin size")} value={s.pinSize || 1} min={0.6} max={1.4} onChange={pinSize => setCard({ sticker: { pinSize } }, "pinSize")} />
-        <Slider label={tr("Horizontal position")} value={s.pinX ?? 0.5} min={0} max={1} onChange={pinX => setCard({ sticker: { pinX, pinMoved: true } }, "pinX")} />
-        <Slider label={tr("Vertical position")} value={s.pinY ?? 0.5} min={0} max={1} onChange={pinY => setCard({ sticker: { pinY, pinMoved: true } }, "pinY")} />
-      </>}
-      <Field label={tr("Badge title")} value={card.badge.title} max={12} onChange={title => setCard({ badge: { title } }, "badgeTitle")} />
-      <Field label={tr("Badge kanji, up to four")} value={card.badge.kanji} max={4} onChange={kanji => setCard({ badge: { kanji } }, "kanji")} />
-      <Colour label={tr("Badge colour")} value={card.badge.accent || palette.accent} swatches={swatches} onChange={accent => setCard({ badge: { accent } }, "badgeColour")} />
-    </Fold>
+    </Fold>}
     {!video && <Fold title={tr("Depth")}>
       {!project.layers.some(l => l.plane.startsWith("art")) ? <p className="ed-note">{tr("Put something in the card's window first. Each art plane then has its own depth.")}</p> : <>
         <p className="ed-note">{tr("Deeper planes slide more as the card tilts")}</p>
@@ -538,6 +526,20 @@ export function CardControls({ video }: { video: boolean }) {
         </div>)}
       </>}
     </Fold>}
+    <Fold title={tr("Team badge")}>
+      <p className="ed-note">{tr("Only team members with an issued badge can wear it.")}</p>
+      {s.enabled && <>
+        <Button size="compact" variant="outline" aria-pressed={previewPin} onClick={() => update({ previewPin: !previewPin })}>{previewPin ? tr("Hide pin preview") : tr("Preview pin")}</Button>
+        <p className="ed-note">{tr("Drag your pin on the front. Edit its centre on the Emblem plane.")}</p>
+        <Choice label={tr("Pin style")} value={s.pinStyle || "seal"} options={[["seal", tr("Seal")], ["halo", tr("Halo")], ["crest", tr("Crest")]]} onChange={pinStyle => setCard({ sticker: { pinStyle } })} />
+        <Slider label={tr("Pin size")} value={s.pinSize || 1} min={0.6} max={1.4} onChange={pinSize => setCard({ sticker: { pinSize } }, "pinSize")} />
+        <Slider label={tr("Horizontal position")} value={s.pinX ?? 0.5} min={0} max={1} onChange={pinX => setCard({ sticker: { pinX, pinMoved: true } }, "pinX")} />
+        <Slider label={tr("Vertical position")} value={s.pinY ?? 0.5} min={0} max={1} onChange={pinY => setCard({ sticker: { pinY, pinMoved: true } }, "pinY")} />
+      </>}
+      <Field label={tr("Badge title")} value={card.badge.title} max={12} onChange={title => setCard({ badge: { title } }, "badgeTitle")} />
+      <Field label={tr("Badge kanji, up to four")} value={card.badge.kanji} max={4} onChange={kanji => setCard({ badge: { kanji } }, "kanji")} />
+      <Colour label={tr("Badge colour")} value={card.badge.accent || palette.accent} swatches={swatches} onChange={accent => setCard({ badge: { accent } }, "badgeColour")} />
+    </Fold>
     {Object.keys(project.qml ?? {}).length > 0 && <Fold title={tr("Your own QML")}>
       <p className="ed-note">{tr("Draw anything QML can: shaders, particles, live readings. It runs with your own rights on this machine, so add only files you wrote or have read. Friends get pictures of it, never the file.")}</p>
       <Choice label={tr("Who draws the card")} value={project.face ?? ""} options={[["", tr("Ryoku")], ...Object.keys(project.qml ?? {}).sort().map(f => [f, f] as const)]}

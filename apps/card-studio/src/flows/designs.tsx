@@ -2,6 +2,7 @@
 // first switches to another saved design, so an autosave cannot bring it back.
 import { CopyIcon, PencilSimpleIcon, StackIcon, TrashIcon } from "@phosphor-icons/react";
 import { useEffect, useRef, useState, type FormEvent } from "react";
+import { remember } from "../assistant/chats.ts";
 import { IconButton } from "../editor/controls.tsx";
 import { setName as renameProject } from "../editor/edits.ts";
 import { CardCanvas } from "../render/core/canvas.tsx";
@@ -111,6 +112,7 @@ function Designs({ close }: { close(): void }) {
         else await makeDesign();
       }
       await core.remove(entry.id);
+      remember(entry.id, []); // its conversation goes with it
       await refresh();
     });
   }
