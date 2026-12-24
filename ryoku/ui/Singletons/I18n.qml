@@ -202,11 +202,21 @@ Singleton {
         if (s === undefined || s === null || s === "")
             return s;
         var k = "" + s;
+        var v = i18n._find(k);
+        if (v !== "")
+            return v;
+        // sync.py strips its keys: look up the words and keep the padding
+        var words = k.trim();
+        v = words === k || words === "" ? "" : i18n._find(words);
+        return v === "" ? s : k.replace(words, function () { return v; });
+    }
+
+    function _find(k) {
         if (generated.contains(k)) {
             var g = generated.value(k);
             if (g !== "")
                 return g;
         }
-        return shipped.contains(k) ? shipped.value(k) : s;
+        return shipped.contains(k) ? shipped.value(k) : "";
     }
 }

@@ -55,8 +55,14 @@ func RTL() bool {
 func T(s string) string {
 	mu.RLock()
 	defer mu.RUnlock()
-	if v, ok := table[s]; ok && v != "" {
+	if v := table[s]; v != "" {
 		return v
+	}
+	// sync.py strips its keys: look up the words and keep the padding
+	if words := strings.TrimSpace(s); words != s {
+		if v := table[words]; v != "" {
+			return strings.Replace(s, words, v, 1)
+		}
 	}
 	return s
 }

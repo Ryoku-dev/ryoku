@@ -24,6 +24,26 @@ func TestUseTranslatesAndFallsBack(t *testing.T) {
 	}
 }
 
+// sync.py strips its keys, so a padded string has to find its words.
+func TestPaddedStringsAreTranslated(t *testing.T) {
+	dir := t.TempDir()
+	write(t, filepath.Join(dir, "pl.json"), `{"on the bar":"na pasku","[y/N]":"[y/N]","1. edit":"1. edytuj"}`)
+	t.Setenv("RYOKU_I18N_DIR", dir)
+	t.Setenv("XDG_CONFIG_HOME", t.TempDir())
+
+	Use("pl")
+	for in, want := range map[string]string{
+		" on the bar": " na pasku",
+		"  1. edit\n": "  1. edytuj\n",
+		" not there ": " not there ",
+		"  ":          "  ",
+	} {
+		if got := T(in); got != want {
+			t.Errorf("T(%q) = %q, want %q", in, got, want)
+		}
+	}
+}
+
 // The user overlay beats the shipped catalog, so a hand fix survives an update.
 func TestOverlayWins(t *testing.T) {
 	shipped, cfg := t.TempDir(), t.TempDir()
