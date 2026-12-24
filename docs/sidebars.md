@@ -556,7 +556,8 @@ is new, its rows for all of Kit).
 
 Shared state is owned by `shell/services/SidebarState.qml`, `ShellState`, and the
 Ask and chat services. Native sampling and rendering live in
-`ryoku/shell/plugin/systemmonitor.{hpp,cpp}` and
+`ryoku/shell/plugin/systemmonitor.{hpp,cpp}` (Intel GPU load in
+`drmusage.{hpp,cpp}` beside it) and
 `ryoku/shell/plugin/systemgraph.{hpp,cpp}`; the Ask orb and the field beam are
 `ryoku/shell/plugin/thinkingorb.{hpp,cpp}` and
 `ryoku/shell/plugin/borderbeam.{hpp,cpp}`. Contributor plugins use the public
