@@ -15,9 +15,13 @@ export type Spec = Partial<Layer> & Record<string, unknown>;
 export type Restack = "front" | "back" | "forward" | "backward";
 export interface Picture { asset: string; width: number; height: number; frames: number; durations?: number[] }
 
+/** Words name their own layer, until the person gives it a name. */
+const wordsName = (text: string) => text.replace(/\s+/g, " ").trim().slice(0, Studio.LIMITS.name) || tr("Text");
+const unnumbered = (name: string) => name.replace(/ \d+$/, "");
+
 function defaultName(kind: LayerKind, spec: Spec): string {
   if (spec.name) return String(spec.name);
-  if (kind === "text") return String(spec.text || "RYOKU");
+  if (kind === "text") return wordsName(String(spec.text || "RYOKU"));
   if (kind === "image") return tr("Picture");
   if (kind === "path") return tr("Drawing");
   if (kind === "qml") return String(spec.src || "").replace(/\.qml$/, "");
@@ -31,7 +35,8 @@ function defaultSize(kind: LayerKind, src: unknown, plane: PlaneName, data: Proj
   const info = kind === "image" ? data.assets?.[String(src)] : { width: 1, height: 1 };
   if (!info || !(info.width > 0) || !(info.height > 0)) return { w: 0.4, h: 0.4 };
   const size = Studio.planeSize(plane)!;
-  let h = 0.6;
+  // a shape on the whole card starts small enough to leave the art in sight
+  let h = kind !== "image" && size.height > size.width ? 0.24 : 0.6;
   let w = h * (info.width / info.height) * (size.height / size.width);
   if (w > 0.8) {
     h *= 0.8 / w;
@@ -79,6 +84,9 @@ export function addLayer(p: Project, spec: Spec): { project: Project; id: string
 // a part patched field by field keeps its others; null takes it off
 export function patched(p: Project, layer: Layer, patch: Spec): Layer {
   const next: Record<string, unknown> = { ...layer, ...patch };
+  if (layer.kind === "text" && typeof patch.text === "string" && patch.name === undefined && unnumbered(layer.name) === unnumbered(wordsName(layer.text))) {
+    next.name = wordsName(patch.text);
+  }
   if (plain(patch.outline)) next.outline = { ...layer.outline, ...patch.outline };
   for (const part of ["fill", "shadow", "adjust"] as const) {
     if (plain(patch[part])) next[part] = { ...Studio.PARTS[part], ...(layer[part] ?? {}), ...patch[part] };

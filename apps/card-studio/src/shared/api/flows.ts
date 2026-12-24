@@ -16,7 +16,7 @@ export interface Template { id: string; name: string; moves: boolean }
 /** A friend's card. A sealed one came as a .ryocard: it has two pictures from the locked box, and
  *  `design` when its design came along; `program` when it holds code of its maker's own. */
 export interface Received extends BinderEntry {
-  videoRev?: string; sealed?: boolean; poster?: boolean; loop?: boolean; program?: boolean; design?: boolean; by?: string;
+  videoRev?: string; sealed?: boolean; poster?: boolean; loop?: boolean; program?: boolean; usable?: boolean; by?: string; from?: string;
 }
 export interface Binder extends BinderView { cards: Received[] }
 /** The design inside a friend's card file, read beside the card; its files answer to the card's id. */
@@ -46,7 +46,7 @@ export const video = (action: "get" | "inspect" | "set" | "remove" | "cancel", i
 export const cardMedia = (kind: "music" | "video", id: string, rev: string) => call<string>("studio:flows:card-media", { kind, id, rev });
 
 export const importProject = (file: string) => call<{ id: string }>("studio:flows:import-project", { file });
-export const exportProject = (id: string, name: string) => call<{ shown: string }>("studio:flows:export-project", { id, name });
+export const exportProject = (id: string, name: string) => call<{ shown: string } | null>("studio:flows:export-project", { id, name });
 export const addCard = (file: string) => call<Received>("studio:flows:card-add", { file });
 export const removeCard = (id: string) => call<void>("studio:flows:card-remove", { id });
 export const cardDesign = (id: string) => call<CardDesign>("studio:flows:card-design", { id });

@@ -1,7 +1,7 @@
 // StudioCurrent.qml at cs/base 538ac4736 (parity.md G17): what Home's card is, the words for what
 // the pointer does to it, and the ways out. It does not draw the card: index.tsx keeps one preview
 // for every tab, so the card never starts over when a tab changes.
-import { ArrowCounterClockwiseIcon, IdentificationCardIcon, PencilSimpleIcon, PlusIcon, ShareNetworkIcon, SignOutIcon } from "@phosphor-icons/react";
+import { ArrowCounterClockwiseIcon, HouseIcon, IdentificationCardIcon, PencilSimpleIcon, PlusIcon, ShareNetworkIcon, SignOutIcon } from "@phosphor-icons/react";
 import { shareWorn } from "../../../flows/share.tsx";
 import { restore, stock } from "../../../shared/api/share.ts";
 import { ask } from "../../../shell/dialogs.tsx";
@@ -31,14 +31,15 @@ async function reset() {
 }
 
 function CardTab() {
-  const { card, face, onTab, paused, run } = useCurrent();
+  const { card, face, edits, onTab, paused, run } = useCurrent();
   const worn = card?.worn.live ?? null;
+  const home = card?.profile.homeView === "card"; // else Home shows the plate, and the card is a press away there
   const clip = useClip(worn?.id ?? "", true);
   const open = store.id, name = store.project?.name ?? "";
   const putOn = () => open && wearDesign(open, why => why ? toast(why, { error: true }) : void wore());
 
   return <div className="tab-card">
-    <span className="group">{tr("On your Home")}</span>
+    <span className="group">{home ? tr("On your Home") : tr("Your card")}</span>
     <h2 className="card-name">{face.name || tr("Classic card")}</h2>
     {face.source.kind === "design" && face.source.project.by && <p><strong>{tr("Design by %1", face.source.project.by)}</strong></p>}
     <p>{hint(!!worn)}</p>
@@ -49,6 +50,8 @@ function CardTab() {
       </Button>
       {worn && <Button size="sm" variant="ghost-muted" onClick={() => takeOff(card)}><SignOutIcon /><span>{tr("Take off")}</span></Button>}
     </div>
+    {card && !home && <div className="tab-home"><p>{tr("Home in Ryoku Settings shows the plate now, not this card.")}</p>
+      <Button size="sm" variant="outline" onClick={() => void edits.set("homeView", "card", tr("Home view"))}><HouseIcon /><span>{tr("Show card on Home")}</span></Button></div>}
     {/* R39 and R40: the worn design's clip, offered to its owner only, and started by a press */}
     {clip.video ? <VideoButton clip={clip.video} /> : clip.music ? <MusicButton url={clip.music} paused={paused} replay={run} /> : null}
     {!worn && <div className="tab-actions">

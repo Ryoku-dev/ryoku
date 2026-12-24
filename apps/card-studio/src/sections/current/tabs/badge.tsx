@@ -118,4 +118,4 @@ function BadgeTab() {
   </div>;
 }
 
-export default { id: "badge", get title() { return tr("Badge"); }, order: 5, Component: BadgeTab };
+export default { id: "badge", get title() { return tr("Badge"); }, order: 7, Component: BadgeTab };

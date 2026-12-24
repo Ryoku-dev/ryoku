@@ -143,6 +143,9 @@
 .add-warning { display: flex; align-items: center; gap: 12px; padding: 12px 14px; color: var(--warning); font-size: 1.1em;
   border: 1px solid var(--warning); border-radius: var(--lithic-corner-field, var(--control-radius)); background: color-mix(in srgb, var(--warning) 12%, transparent); }
 .add-warning svg { flex: none; width: 28px; height: 28px; }
+.add-what { display: flex; align-items: center; gap: 14px; }
+.add-what img { flex: none; height: 148px; max-width: 55%; object-fit: contain; object-position: left; border: 1px solid var(--line); border-radius: var(--control-radius); }
+.add-who { min-width: 0; }
 .add-who h2 { font-size: 1.25rem; font-weight: 650; overflow-wrap: anywhere; }
 .add-older { display: flex; align-items: flex-start; gap: 8px; flex: 1 1 100%; color: var(--ink); }
 .add-older input { flex: none; width: 18px; height: 18px; margin: 1px 0 0; accent-color: var(--action); }

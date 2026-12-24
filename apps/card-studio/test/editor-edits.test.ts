@@ -29,6 +29,8 @@ test("new layers get default names, fit pictures to the plane and stop at 64", (
   assert.equal(edits.layerOf(edits.addLayer(p, {})!.project, edits.addLayer(p, {})!.id), null, "ids are fresh each time");
   const fullDesign = design(Array.from({ length: 64 }, (_, i) => ({ id: `f${i}` })));
   assert.equal(edits.addLayer(fullDesign, { kind: "shape" }), null);
+  const star = edits.addLayer(p, { kind: "shape", src: "shape/star-5", plane: "frame" })!;
+  assert.ok(edits.layerOf(star.project, star.id)!.h < 0.3, "a shape on the whole card leaves the art in sight");
 });
 
 test("a new layer goes to the frame with a sticker, else the front normal art plane in use", () => {
@@ -151,4 +153,15 @@ test("SVG morph adds one morph motion and a target other than the drawing itself
   const off = edits.morphPatch({ ...layer, motion: on.motion!, pathTo: edits.OPEN[1].path }, false, edits.OPEN);
   assert.deepEqual([off.motion!.map(m => m.preset), off.pathTo], [["pulse"], edits.OPEN[1].path]);
   assert.equal(edits.morphPatch({ ...layer, path: edits.OPEN[0].path }, true, edits.OPEN).pathTo, edits.OPEN[1].path, "never itself");
+});
+
+test("words name their own layer until the person names it", () => {
+  const made = edits.addLayer(design(), { kind: "text", text: "Your words" })!;
+  const name = (p: Project) => p.layers.at(-1)!.name;
+  let p = edits.updateMany(made.project, [made.id], { text: "" });
+  assert.equal(name(p), "Text");
+  p = edits.updateMany(p, [made.id], { text: "petals\nafter rain" });
+  assert.equal(name(p), "petals after rain");
+  p = edits.updateMany(p, [made.id], { name: "Title" });
+  assert.equal(name(edits.updateMany(p, [made.id], { text: "moon" })), "Title");
 });

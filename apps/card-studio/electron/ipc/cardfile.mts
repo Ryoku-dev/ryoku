@@ -6,7 +6,7 @@
 import { execFile } from "node:child_process";
 import { createHash } from "node:crypto";
 import { createReadStream } from "node:fs";
-import { mkdir, mkdtemp, readdir, readFile, rm, stat, writeFile } from "node:fs/promises";
+import { mkdir, mkdtemp, readdir, readFile, rename, rm, stat, writeFile } from "node:fs/promises";
 import { basename, dirname, extname, join } from "node:path";
 import { pathToFileURL } from "node:url";
 import { HubError, run, studio } from "../hub.mts";
@@ -18,9 +18,10 @@ import { freePath, picturesDir, shown } from "../pictures.mts";
 import type { Context } from "./context.mts";
 
 export interface Check { id: string; title: string; state: "pass" | "warn" | "fail"; detail: string }
-export interface Made { ok: boolean; error: string; name: string; by: string; program: boolean; design: boolean; checks: Check[]; qr: string; folder: string }
+export interface Made { ok: boolean; error: string; name: string; by: string; from: string; program: boolean; design: boolean; checks: Check[]; qr: string; folder: string }
 export interface Report {
-  ok: boolean; name: string; by: string; program: boolean; design: boolean; older: boolean; checks: Check[];
+  ok: boolean; name: string; by: string; from: string; program: boolean; design: boolean; older: boolean; checks: Check[];
+  picture: string; // the key's own picture, which shows the card; "" when the key came as text
 }
 export interface Opened { locked: boolean; file: string; report?: Report }
 
@@ -39,7 +40,15 @@ const hashOf = (file: string) => new Promise<string>((resolve, reject) => {
 export const keyHash = (text: string) => Buffer.from(KEY.exec(text.trim())?.[1] ?? "", "base64url").toString("hex");
 const readKey = (picture: string) => run(["cardfile", "qr-read", picture], { timeout: 30_000 })
   .then(answer => String((answer as { text?: string }).text ?? "").trim(), () => "");
-const facts = (answer: { program?: boolean; design?: boolean; by?: string }) => ({ program: answer.program !== false, design: answer.design === true, by: answer.by ?? "" });
+const facts = (answer: Facts) => ({ program: answer.program !== false, design: answer.design === true, by: answer.by ?? "", from: answer.from ?? "" });
+interface Facts { program?: boolean; design?: boolean; by?: string; from?: string }
+interface Key { text: string; picture: string }
+/** The picture a key was read from, for the window to show. What it shows proves nothing. */
+async function pictured(path: string): Promise<string> {
+  const type = { ".png": "png", ".jpg": "jpeg", ".jpeg": "jpeg", ".webp": "webp" }[extname(path).toLowerCase()];
+  if (!type || ((await stat(path).catch(() => null))?.size ?? Infinity) > 8 << 20) return "";
+  return readFile(path).then(raw => `data:image/${type};base64,${raw.toString("base64")}`, () => "");
+}
 
 function copy(type: string, data: string, sensitive: boolean) {
   return new Promise<void>((resolve, reject) => {
@@ -91,18 +100,25 @@ export function register(ctx: Context): void {
     if (typeof id !== "string" || !/^[0-9a-f]{12}$/.test(id)) throw refuse("That is not a design id.");
     await discard();
     const dir = await tradeDir();
-    const path = await freePath(dir, String(name ?? ""), "ryocard");
-    let answer: { qr?: string; checks?: Check[]; program?: boolean; design?: boolean; by?: string };
+    let path = await freePath(dir, String(name ?? ""), "ryocard");
+    let answer: Facts & { qr?: string; checks?: Check[] };
     try {
       answer = await studio("card-file", [id, path], { timeout: 8 * 60_000 }) as typeof answer;
     } catch (error) {
       await rm(dir, { recursive: true, force: true });
       // a card that failed its checks is an answer: the person sees which one and why
       const checks = error instanceof HubError && (error.data as { checks?: Check[] } | undefined)?.checks;
-      if (checks) return { ok: false, error: tr("The card did not pass its checks, so no file was written."), name: "", by: "", program: false, design: false, checks, qr: "", folder: "" };
+      if (checks) return { ok: false, error: tr("The card did not pass its checks, so no file was written."), name: "", by: "", from: "", program: false, design: false, checks, qr: "", folder: "" };
       throw error;
     }
     if (!answer.qr) throw new HubError("ryoku-hub gave an answer Card Studio cannot read.", "output");
+    // a chat full of cards tells them apart by who sent them
+    const who = answer.from || answer.by;
+    if (who) {
+      const signed = await freePath(dir, tr("%1 from %2", String(name ?? ""), who), "ryocard");
+      await rename(path, signed);
+      path = signed;
+    }
     const key = path.replace(/\.ryocard$/, "-key.png"), picture = await drawn(answer.qr);
     await writeFile(key, picture, { mode: 0o600 });
     last = { path, key, qr: answer.qr };
@@ -144,28 +160,28 @@ export function register(ctx: Context): void {
 
   // The key can come with the file, lie beside it, or be on the clipboard; only one that names this
   // very file counts.
-  async function findKey(file: string, hash: string, beside: string[]): Promise<string> {
+  async function findKey(file: string, hash: string, beside: string[]): Promise<Key | null> {
     const fits = (text: string) => keyHash(text) === hash ? text.trim() : "";
-    const copied = fits(await copiedText());
-    if (copied) return copied;
     const stem = basename(file, extname(file)).toLowerCase();
     const near = await readdir(dirname(file)).catch(() => [] as string[]);
     const pictures = [...beside, ...near.filter(name => PICTURE.test(name) && name.toLowerCase().startsWith(stem)).slice(0, 6).map(name => join(dirname(file), name)),
       ...await copiedFiles().catch(() => [])];
     for (const picture of new Set(pictures.filter(path => PICTURE.test(path)))) {
-      const key = fits(await readKey(picture));
-      if (key) return key;
+      const text = fits(await readKey(picture));
+      if (text) return { text, picture };
     }
-    const pasted = await copiedPicture().catch(() => null);
-    return pasted ? fits(await readKey(pasted)) : "";
+    const copied = fits(await copiedText());
+    if (copied) return { text: copied, picture: "" };
+    const pasted = await copiedPicture().catch(() => null), text = pasted ? fits(await readKey(pasted)) : "";
+    return text ? { text, picture: pasted! } : null;
   }
 
-  async function check(file: string, hash: string, qr: string): Promise<Opened> {
+  async function check(file: string, hash: string, { text: qr, picture }: Key): Promise<Opened> {
     const answer = await run(["cardfile", "check", file], { stdin: qr, timeout: 120_000 })
-      .catch(error => { if (error instanceof HubError && error.data) return error.data; throw error; }) as {
-        ok?: boolean; sha256?: string; manifest?: { name?: string } | null; checks?: Check[]; program?: boolean; design?: boolean; by?: string };
+      .catch(error => { if (error instanceof HubError && error.data) return error.data; throw error; }) as Facts & {
+        ok?: boolean; sha256?: string; manifest?: { name?: string } | null; checks?: Check[] };
     const checks = answer.checks ?? [];
-    const report: Report = { ok: answer.ok === true && !!answer.sha256, name: answer.manifest?.name ?? "", ...facts(answer), older: checks.some(row => row.id === "seq-older"), checks };
+    const report: Report = { ok: answer.ok === true && !!answer.sha256, name: answer.manifest?.name ?? "", ...facts(answer), older: checks.some(row => row.id === "seq-older"), checks, picture: picture && await pictured(picture) };
     opened = { file, hash, qr, report, sha: answer.sha256 ?? "", at: Date.now() };
     return { locked: false, file: basename(file), report };
   }
@@ -177,8 +193,8 @@ export function register(ctx: Context): void {
     opened = null;
     const hash = await hashOf(path);
     locked = { file: path, hash };
-    const qr = await findKey(path, hash, Array.isArray(beside) ? beside.filter(isGranted) : []);
-    return qr ? check(path, hash, qr) : { locked: true, file: basename(path) };
+    const key = await findKey(path, hash, Array.isArray(beside) ? beside.filter(isGranted) : []);
+    return key ? check(path, hash, key) : { locked: true, file: basename(path) };
   });
   // `file` is a picture of the key; without one the clipboard holds it, as text or as a picture
   on("unlock", async ({ file }): Promise<Opened> => {
@@ -188,7 +204,7 @@ export function register(ctx: Context): void {
     const key = picture ? await readKey(picture) : text;
     if (!keyHash(key)) throw refuse(file === undefined ? tr("The clipboard holds no card key. Copy the key picture or its text, then try again.") : tr("There is no card key in that picture."));
     if (keyHash(key) !== locked.hash) throw refuse(tr("That key opens another card. Ask your friend for the key that goes with this file."));
-    return check(locked.file, locked.hash, key);
+    return check(locked.file, locked.hash, { text: key, picture: picture ?? "" });
   });
   // The hash is of the file the person saw the checks of, so a swapped file is refused.
   on("accept", async ({ older }) => {

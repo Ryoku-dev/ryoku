@@ -192,12 +192,15 @@ test("Design makes, moves, undoes, reopens, takes a GIF, meets outside edits and
     const want = token => Math.min(px(root.getPropertyValue(token)), 14);
     return corner(false) === want("--lithic-corner-chip") && corner(true) === want("--lithic-corner-chip-on");
   })()`;
+  await view.evaluate(`document.querySelector(".ed-pane-body").insertAdjacentHTML("beforeend",
+    '<p id="chips"><button class="ed-chip" aria-checked="false">a</button><button class="ed-chip" aria-checked="true">b</button></p>')`);
   for (const design of ["material", "adwaita", "fluent", "lithic"]) {
     await wear(design, "dark");
     await until(() => view.evaluate(`document.documentElement.dataset.ryokuLook === ${JSON.stringify(design)}`), design);
     await knob(false, `the knob off in ${design}`);
     await until(() => view.evaluate(CHIP), `the chip corners in ${design}`);
   }
+  await view.evaluate(`document.getElementById("chips").remove()`);
   await view.click(`document.querySelector('[role=switch][aria-label="Run into a second colour"]')`);
   await knob(true, "the knob on");
   await view.click(`document.querySelector('[role=switch][aria-label="Run into a second colour"]')`);

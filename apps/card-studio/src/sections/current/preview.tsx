@@ -4,6 +4,7 @@
 // it (G18), which is what the QML's `wearsLive: false` and `design: null` do.
 import { useEffect, useMemo, useRef, useState } from "react";
 import { ArrowClockwiseIcon, FlipHorizontalIcon, PauseIcon, PlayIcon } from "@phosphor-icons/react";
+import { plays } from "../../editor/edits.ts";
 import { CardCanvas } from "../../render/core/canvas.tsx";
 import { tr } from "../../shared/i18n.ts";
 import type { CardSource } from "../../render/core/types.ts";
@@ -31,6 +32,7 @@ export function Preview({ face, card, hero, view, onView, onHero, classic, reduc
   // while a design covers the card, Picture and Adjust draw the classic figure alone (G18)
   const source = useMemo<CardSource>(() => classic ? { kind: "classic" } : face.source, [classic, face.source]);
   const { world, dragon } = worldOf(face.source, classic);
+  const moves = !reduced && (source.kind !== "design" || plays(source.project)); // a still design has nothing to play
   // your own picture is framed by hand: the drag moves it and the wheel zooms it, and a playing
   // world takes the pointer first (CardEditor.qml:386-437)
   const framable = hero.kind === "custom" && !classic && !world;
@@ -76,13 +78,13 @@ export function Preview({ face, card, hero, view, onView, onHero, classic, reduc
             playing={playing && !reduced} turn={back ? 1 : 0} interactive={!reduced} bleed />
         : <HomePlate card={card} hero={hero} />}
     </div>
-    {view === "card" && <><p className="card-hint">{hintFor({ world, dragon, custom: hero.kind === "custom" })}</p>
+    {view === "card" && <>{(world || source.kind === "classic") && <p className="card-hint">{hintFor({ world, dragon, custom: hero.kind === "custom" })}</p>}
     <div className="card-controls">
-      {!reduced && <Button variant="ghost-muted" size="sm" onClick={() => onPlaying(!playing)}
+      {moves && <Button variant="ghost-muted" size="sm" onClick={() => onPlaying(!playing)}
         aria-label={playing ? tr("Pause") : tr("Play")}>
         {playing ? <PauseIcon /> : <PlayIcon />}<span>{playing ? tr("Pause") : tr("Play")}</span>
       </Button>}
-      {!reduced && <Button variant="ghost-muted" size="sm" onClick={() => { onReplay(); setBack(false); }}
+      {moves && <Button variant="ghost-muted" size="sm" onClick={() => { onReplay(); setBack(false); }}
         aria-label={tr("Replay")}><ArrowClockwiseIcon weight="bold" /><span>{tr("Replay")}</span></Button>}
       {face.source.kind !== "classic" && <Button variant="ghost-muted" size="sm" onClick={() => setBack(!back)}
         aria-label={back ? tr("Front") : tr("Back")}><FlipHorizontalIcon /><span>{back ? tr("Front") : tr("Back")}</span></Button>}

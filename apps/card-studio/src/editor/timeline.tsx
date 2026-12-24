@@ -16,7 +16,7 @@ function Playhead({ loop }: { loop: number }) {
 export function Timeline() {
   const project = useStore(s => s.project);
   const selection = useStore(s => s.selection);
-  if (!project) return null;
+  if (!project?.layers.some(l => l.motion.length)) return null; // a still card has no time to show
   const loop = Math.max(1, project.loop);
   const rows = (selection.length ? project.layers.filter(l => selection.includes(l.id)) : project.layers.filter(l => l.motion.length)).slice().reverse();
   const scrub = (event: PointerEvent<HTMLDivElement>) => {
@@ -26,8 +26,7 @@ export function Timeline() {
     update({ playing: false, seconds: Math.max(0, Math.min(1, along / box.width)) * loop });
   };
   return <section className="ed-timeline" aria-label={tr("Timeline")}>
-    {!rows.length ? <p className="ed-note">{tr("Choose a layer, then open Motion on the right. Every motion starts over after %1 s.", loop.toFixed(1))}</p>
-      : rows.map(layer => <div key={layer.id} className="ed-timeline-row">
+    {rows.map(layer => <div key={layer.id} className="ed-timeline-row">
         <button type="button" className="ed-timeline-name" onClick={() => store.select([layer.id])}>{layer.name}</button>
         <div className="ed-timeline-track" onPointerDown={scrub} onPointerMove={scrub}>
           {layer.motion.length ? layer.motion.map(m => <span key={m.preset} className="ed-timeline-chip">

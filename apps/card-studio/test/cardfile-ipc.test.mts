@@ -29,10 +29,10 @@ before(async () => {
   // a picture whose text is QR:<key> stands for one with that QR in it
   await writeFile(join(dir, "ryoku-hub"), script("ryoku-hub", `case "$1 $2" in
   "studio card-file") if [ -e "${dir}/bad" ]; then echo '{"ok":false,"path":"","qr":"","checks":[{"id":"files","title":"Contents","state":"fail","detail":"Too many files."}]}'
-    else printf SEALED > "$4"; echo "{\\"ok\\":true,\\"path\\":\\"$4\\",\\"qr\\":\\"${QR}\\",\\"program\\":false,\\"design\\":true,\\"by\\":\\"Mira\\",\\"checks\\":[{\\"id\\":\\"words\\",\\"title\\":\\"Risky words\\",\\"state\\":\\"warn\\",\\"detail\\":\\"x\\"}]}"; fi ;;
+    else printf SEALED > "$4"; FROM=$(cat "${dir}/from" 2>/dev/null); echo "{\\"ok\\":true,\\"path\\":\\"$4\\",\\"qr\\":\\"${QR}\\",\\"program\\":false,\\"design\\":true,\\"by\\":\\"Mira\\",\\"from\\":\\"$FROM\\",\\"checks\\":[{\\"id\\":\\"words\\",\\"title\\":\\"Risky words\\",\\"state\\":\\"warn\\",\\"detail\\":\\"x\\"}]}"; fi ;;
   "cardfile qr") printf 'QR:%s' "$(cat)" > "$3"; echo '{"ok":true}' ;;
   "cardfile qr-read") text=$(sed -n 's/^QR://p' "$3" 2>/dev/null); [ -n "$text" ] && echo "{\\"text\\":\\"$text\\"}" || { echo '{"error":"no QR"}'; exit 1; } ;;
-  "cardfile check") cat > "${dir}/checked"; echo '{"ok":true,"sha256":"beef","manifest":{"name":"Moonfang"},"program":true,"design":false,"by":"Kenji","checks":[]}' ;;
+  "cardfile check") cat > "${dir}/checked"; echo '{"ok":true,"sha256":"beef","manifest":{"name":"Moonfang"},"program":true,"design":false,"by":"Kenji","from":"Sam","checks":[]}' ;;
   "cardfile accept") cat > "${dir}/accepted"; echo '{"cardId":"0123456789abcdef","design":true}' ;;
   "cardfile play") echo '{"ok":true}' ;;
 esac`));
@@ -52,16 +52,16 @@ test("nothing to copy or save before a card file is made", async () => {
 
 test("a card and its key are named after the design, copied together, and saved to Pictures", async () => {
   const made = await call("make", { id: ID, name: "Night Fox!" }) as cardfile.Made;
-  assert.deepEqual([made.ok, made.name, made.program, made.design, made.by, made.folder], [true, "Night Fox.ryocard", false, true, "Mira", "~/Pictures"]);
+  assert.deepEqual([made.ok, made.name, made.program, made.design, made.by, made.folder], [true, "Night Fox from Mira.ryocard", false, true, "Mira", "~/Pictures"]);
   assert.equal(made.qr, `data:image/png;base64,${Buffer.from(`QR:${QR}`).toString("base64")}`);
   assert.deepEqual(await readdir(pictures), [], "nothing is kept before the person asks");
   await call("copy");
   const files = (await readFile(join(dir, "copied"), "utf8")).trim().split("\r\n").map(line => decodeURIComponent(new URL(line).pathname));
-  assert.deepEqual(files.map(file => file.split("/").pop()), ["Night Fox.ryocard", "Night Fox-key.png"]);
+  assert.deepEqual(files.map(file => file.split("/").pop()), ["Night Fox from Mira.ryocard", "Night Fox from Mira-key.png"]);
   assert.equal(await readFile(files[0], "utf8"), "SEALED");
-  assert.deepEqual(await call("save"), { shown: "~/Pictures/Night Fox.ryocard" });
-  assert.deepEqual(await call("save"), { shown: "~/Pictures/Night Fox 2.ryocard" });
-  assert.deepEqual((await readdir(pictures)).sort(), ["Night Fox 2-key.png", "Night Fox 2.ryocard", "Night Fox-key.png", "Night Fox.ryocard"]);
+  assert.deepEqual(await call("save"), { shown: "~/Pictures/Night Fox from Mira.ryocard" });
+  assert.deepEqual(await call("save"), { shown: "~/Pictures/Night Fox from Mira 2.ryocard" });
+  assert.deepEqual((await readdir(pictures)).sort(), ["Night Fox from Mira 2-key.png", "Night Fox from Mira 2.ryocard", "Night Fox from Mira-key.png", "Night Fox from Mira.ryocard"]);
   await call("copy-key");
   assert.equal(await readFile(join(dir, "copied"), "utf8"), QR);
   assert.match(await asked(), /wl-copy --sensitive --type text\/plain/);
@@ -121,11 +121,20 @@ test("a friend's card stays locked until its own key arrives", async () => {
   await call("close");
 });
 
+test("a design passed on is named after who sends it, not after its maker", async () => {
+  await writeFile(join(dir, "from"), "Sam");
+  const made = await call("make", { id: ID, name: "Night Fox" }) as cardfile.Made;
+  await rm(join(dir, "from"));
+  assert.deepEqual([made.name, made.by, made.from], ["Night Fox from Sam.ryocard", "Mira", "Sam"]);
+});
+
 test("the key is found beside the file or among what was dropped with it", async () => {
   const file = grant(join(dir, "Tide.ryocard"));
   await writeFile(file, "SEALED TIDE");
   await writeFile(join(dir, "Tide-key.png"), `QR:${keyOf("SEALED TIDE")}`);
-  assert.equal((await call("open", { file }) as cardfile.Opened).locked, false);
+  const { report } = await call("open", { file }) as cardfile.Opened;
+  assert.equal(report?.picture, `data:image/png;base64,${Buffer.from(`QR:${keyOf("SEALED TIDE")}`).toString("base64")}`, "the window shows the key picture");
+  assert.deepEqual([report?.by, report?.from], ["Kenji", "Sam"]);
   await rm(join(dir, "Tide-key.png"));
   assert.equal((await call("open", { file }) as cardfile.Opened).locked, true);
   const dropped = join(dir, "IMG_2041.png");

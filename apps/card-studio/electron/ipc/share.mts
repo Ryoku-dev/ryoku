@@ -68,7 +68,7 @@ export function register(ctx: Context): void {
     if (!Object.hasOwn(EXTENSIONS, String(kind))) throw refuse(`Expected one of ${Object.keys(EXTENSIONS).join(", ")}.`);
     if (id !== undefined && (typeof id !== "string" || !/^[0-9a-f]{12}$/.test(id))) throw refuse("That is not a design id.");
     if (base !== undefined && (typeof base !== "string" || !/^[0-9a-f]{32}$/.test(base))) throw refuse("That is not an md5.");
-    if (code !== undefined && (typeof code !== "string" || !/^[01](\.\d{1,3})?,[01](\.\d{1,3})?$/.test(code))) throw refuse("That is not a place on the card.");
+    if (code !== undefined && (typeof code !== "string" || !/^(none|[01](\.\d{1,3})?,[01](\.\d{1,3})?)$/.test(code))) throw refuse("That is not a place on the card.");
     const video = id === undefined ? "" : await videoOf(id);
     if (video === null) throw refuse(tr("Could not verify the saved video. Reopen Video before sharing."));
     if (video && kind !== "png") throw refuse(tr("Share a video as the original PNG."));

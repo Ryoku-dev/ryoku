@@ -8,7 +8,7 @@ import { cardFacts } from "../card-facts.mts";
 import { listedCards } from "../card-protocol.mts";
 import { HubError, run, studio } from "../hub.mts";
 import { grant, granted } from "../picks.mts";
-import { freePath, picturesDir, shown } from "../pictures.mts";
+import { fileName, picturesDir, shown } from "../pictures.mts";
 import { profileRun } from "../profile-edit.mts";
 import { cardsDir, projectsDir, readContained, xdg } from "../paths.mts";
 import { check, Refused, type Context } from "./context.mts";
@@ -181,9 +181,13 @@ export function register(ctx: Context): void {
   // ---- Import: editable archives, and the Binder's original files ----
 
   on("import-project", p => studio("import-project", [pickedFile(p.file)], ARCHIVE));
-  // beside everything else Card Studio saves, named after the design
+  // a backup belongs on whatever drive the person keeps theirs on, so they choose the place
   on("export-project", async p => {
-    const to = await freePath(picturesDir(), check.text(p.name, 120), "ryokuproject");
+    const win = ctx.window();
+    const options = { defaultPath: join(picturesDir(), `${fileName(check.text(p.name, 120))}.ryokuproject`), filters: [{ name: "Card Studio", extensions: ["ryokuproject"] }] };
+    const { canceled, filePath } = await whileAsking(win ? dialog.showSaveDialog(win, options) : dialog.showSaveDialog(options));
+    if (canceled || !filePath) return null;
+    const to = /\.ryokuproject$/i.test(filePath) ? filePath : `${filePath}.ryokuproject`;
     await studio("export-project", [check.id(p.id), to], ARCHIVE);
     return { shown: shown(to) };
   });

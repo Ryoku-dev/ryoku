@@ -134,7 +134,7 @@ if (process.release.name === "node" && !process.versions.electron) {
         await wait(() => js(`document.documentElement.dataset.ryokuLook === ${JSON.stringify(design)} && document.documentElement.classList.contains('dark') === ${mode === "dark"}`), step);
         await sleep(300);
         assert.deepEqual(await js(`[...document.querySelectorAll('.flow-dialog button, .flow-dialog input, .section button, .section input')]
-          .filter(el => el.offsetWidth && !el.closest('.ed-chips') && (r => r.right > innerWidth + 1 || r.left < -1)(el.getBoundingClientRect())) // the chips are one row that scrolls
+          .filter(el => el.offsetWidth && (r => r.right > innerWidth + 1 || r.left < -1)(el.getBoundingClientRect()))
           .map(el => el.getAttribute('aria-label') || el.textContent.trim())`), [], step);
         const dialog = await js(`(() => { const r = document.querySelector('.flow-dialog')?.getBoundingClientRect();
           return !r || (r.left >= 0 && r.right <= innerWidth && r.top >= 0 && r.bottom <= innerHeight); })()`);
@@ -193,8 +193,9 @@ if (process.release.name === "node" && !process.versions.electron) {
       await win.webContents.debugger.sendCommand("Emulation.setFocusEmulationEnabled", { enabled: true });
       await click("Add a card");
       await text("Add this card?", 55_000);
-      await text("Signs as Fixture maker");
-      assert.equal(await js("!!document.querySelector('.flow-dialog canvas, .flow-dialog img')"), false, "nothing of the card is drawn before it is added");
+      await text("Design by Fixture maker");
+      assert.equal(await js("!!document.querySelector('.flow-dialog canvas')"), false, "nothing in the file is drawn before it is added");
+      assert.deepEqual(await js("[...document.querySelectorAll('.flow-dialog img')].map(i => [i.src.slice(0, 22), i.hidden])"), [["data:image/png;base64,", false]], "the key's own picture shows the card");
       const hold = await wait(() => js(`(() => { const b = document.querySelector('.add-hold'); if (b?.getAttribute('aria-disabled')) return null;
         const r = b.getBoundingClientRect(); return { x: Math.round(r.x + r.width / 2), y: Math.round(r.y + r.height / 2) }; })()`), "the five seconds");
       win.webContents.sendInputEvent({ type: "mouseDown", button: "left", clickCount: 1, ...hold });
@@ -254,9 +255,10 @@ if (process.release.name === "node" && !process.versions.electron) {
     await click("Create"); await click("Open a file");
     await wait(async () => (await projects()).filter(p => p.name === "Archive source").length === 2 && (await nameValue()) === "Archive source", "archive imported");
     await click("Create"); await click("Picture or GIF");
-    await wait(async () => (await nameValue()) === "My artwork", "picture project opened");
-    const artwork = (await projects()).find(p => p.name === "My artwork");
+    await wait(async () => (await nameValue()) === "still", "picture project opened");
+    const artwork = (await projects()).find(p => p.name === "still");
     await wait(async () => (await invoke("studio:flows:thumb-project", { id: artwork.id })).layers.some(layer => layer.kind === "image" && layer.plane === "background"), "background picture saved");
+    assert.deepEqual((await invoke("studio:flows:thumb-project", { id: artwork.id })).layers.filter(layer => layer.kind === "text").map(layer => layer.text), ["Fixture maker"], "signed with the maker's name");
     await click("Create"); await click("Blank canvas");
     await wait(async () => (await nameValue()) === "My card", "blank canvas opened");
     const base = (await projects()).find(p => p.name === "My card");
@@ -284,21 +286,21 @@ if (process.release.name === "node" && !process.versions.electron) {
     await text("with its key beside it");
     const trade = [...await pictures(/\.ryocard$/), ...await pictures(/-key\.png$/)];
     assert.equal(trade.length, 2);
-    await js(`document.querySelector('.share details:last-of-type summary').click()`);
-    await click("Save"); // the editable copy, under Other files
-    await wait(async () => (await pictures(/\.ryokuproject$/)).length === 1, "the editable copy");
     const share = async () => {
       const had = await pictures(/\.png$/);
-      const save = `document.querySelectorAll('.share-side > .flow-actions button')[1]`; // Other files has a Save too
+      const save = `document.querySelectorAll('.share-side > .flow-actions button')[1]`;
       await wait(() => js(`${save}?.disabled === false`), "Share ready");
       await js(`${save}.click()`);
-      await text("Saved to", 75_000);
-      return (await pictures(/\.png$/)).find(file => !had.includes(file));
+      return wait(async () => (await pictures(/\.png$/)).find(file => !had.includes(file)), "the picture in Pictures", 75_000);
     };
     await click("Show it");
     const stillFile = await share();
     assert.ok(stillFile);
     await click("Close"); await closed();
+    dialog.showSaveDialog = async (_, options) => ({ canceled: false, filePath: options.defaultPath });
+    await click("More");
+    await click("Save a backup…");
+    await wait(async () => (await pictures(/\.ryokuproject$/)).length === 1, "the backup");
     await click("Music");
     await click("Choose song");
     await click("Loop selection");

@@ -4,8 +4,8 @@
 import * as Studio from "@hub/studio/editor/Studio.js";
 import * as PlaneNames from "@hub/studio/panels/PlaneNames.js";
 import {
-  CopyIcon, CubeFocusIcon, EyeIcon, EyeSlashIcon, LockIcon, LockOpenIcon, PathIcon, SelectionPlusIcon, SelectionSlashIcon, SparkleIcon, StackIcon,
-  TextTIcon, TrashIcon,
+  CopyIcon, CubeFocusIcon, EyeIcon, EyeSlashIcon, LockIcon, LockOpenIcon, PathIcon, SelectionPlusIcon, SelectionSlashIcon, StackIcon,
+  TextTIcon, TrashIcon, WindIcon,
 } from "@phosphor-icons/react";
 import { useState, type DragEvent, type KeyboardEvent, type MouseEvent } from "react";
 import { tr } from "../shared/i18n.ts";
@@ -134,7 +134,7 @@ export function LayersPane() {
                   event.stopPropagation();
                 }} />
               : <span className="ed-layer-name">{layer.name}</span>}
-            {layer.motion.length > 0 && <SparkleIcon className="ed-layer-motion" aria-label={tr("Moves")} />}
+            {layer.motion.length > 0 && <WindIcon className="ed-layer-motion" aria-label={tr("Moves")} />}
             <IconButton icon={layer.visible ? EyeIcon : EyeSlashIcon} label={tr(layer.visible ? "Hide %1" : "Show %1", layer.name)}
               onClick={() => act.update([layer.id], { visible: !layer.visible }, act.keyFor("visible"))} />
             <IconButton icon={layer.locked ? LockIcon : LockOpenIcon} label={tr(layer.locked ? "Unlock %1" : "Lock %1", layer.name)} on={layer.locked}

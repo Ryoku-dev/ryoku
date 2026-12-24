@@ -64,8 +64,8 @@ function useAhead<T>(key: string | null, make: () => Promise<T>) {
 }
 
 type Way = "show" | "trade";
-type Corner = "br" | "bl" | "tl";
-const PLACES: Record<Corner, string> = { br: "", bl: "0.035,0.975", tl: "0.035,0.025" };
+type Corner = "br" | "bl" | "tl" | "none";
+const PLACES: Record<Corner, string> = { br: "", bl: "0.035,0.975", tl: "0.035,0.025", none: "none" };
 
 function Pick({ icon: Glyph, title, detail, on, choose }: { icon: typeof FileIcon; title: string; detail: string; on: boolean; choose(): void }) {
   return <button type="button" role="radio" aria-checked={on} className="share-way" onClick={choose}>
@@ -104,10 +104,11 @@ function Share({ id, close }: { id: string | null; close(): void }) {
     return store.subscribe(() => { if (store.id !== id) close(); });
   }, []);
 
-  const name = project?.name || profile?.facts.user || tr("Card");
-  const signed = !!video || !!project?.card.sticker?.enabled;
+  const name = project?.name || profile?.profile.text?.name || profile?.facts.user || tr("Card");
+  const canSign = !!video || !!project?.card.sticker?.enabled;
+  const signed = !!video || canSign && corner !== "none"; // without its code it is a picture and no card
   const kind = video ? "png" : format;
-  const code = signed && !video ? PLACES[corner] : "";
+  const code = canSign && !video ? PLACES[corner] : "";
   const settled = checked && !videoFailed && (!id || !!md5 && !dirty);
   const draw = async (as: api.ShareKind, at = "") =>
     api.draw({ ...id ? { id, base: await savedDesign(store, id) } : {}, kind: as, name, ...at ? { code: at } : {} });
@@ -150,6 +151,7 @@ function Share({ id, close }: { id: string | null; close(): void }) {
     const { token } = await picture.get();
     if (as === "save") return tr("Saved to %1", (await api.save(token)).shown);
     await api.copy(token);
+    if (code === "none") return tr("Picture copied. Paste it anywhere.");
     if (signed) return kind === "gif" ? tr("GIF file copied. Send it as an attachment to keep the card playable.") : tr("PNG file copied. Send it as an attachment to keep the card playable.");
     return kind === "gif" ? tr("GIF copied. It moves in chat and opens as a still in Binder.") : tr("Picture copied. Send the original without resizing it.");
   });
@@ -178,27 +180,29 @@ function Share({ id, close }: { id: string | null; close(): void }) {
       </figure>
       <div className="share-side">
         {tradable && <div className="share-ways" role="radiogroup" aria-label={tr("How to share")}>
-          <Pick icon={ImageSquareIcon} title={tr("Show it")} detail={tr("One picture that a chat displays")} on={!both} choose={() => setWay("show")} />
-          <Pick icon={HandshakeIcon} title={tr("Trade the design")} detail={tr("The card itself, to wear and to change")} on={both} choose={() => setWay("trade")} />
+          <Pick icon={ImageSquareIcon} title={tr("Show it")} detail={tr("A picture to look at. The design stays yours.")} on={!both} choose={() => setWay("show")} />
+          <Pick icon={HandshakeIcon} title={tr("Trade the design")} detail={tr("Friends can wear it and change their own copy.")} on={both} choose={() => setWay("trade")} />
         </div>}
 
         {!both ? <>
-          {!video && <Segmented<"gif" | "png"> label={tr("Format")} value={format} options={[["gif", tr("Moving GIF")], ["png", tr("Still PNG")]]} onChange={setFormat} />}
+          {!video && (!project || plays(project)) && <Segmented<"gif" | "png"> label={tr("Format")} value={format} options={[["gif", tr("Moving GIF")], ["png", tr("Still PNG")]]} onChange={setFormat} />}
           <p>{video ? tr("Friends see the thumbnail in the chat. In their Binder the video plays, with its sound.")
             : signed ? tr("Friends see it in the chat. In their Binder they can play with it and compare PCs.")
-              : tr("Friends see it in the chat and can keep it in their Binder as a picture.")} {inside}</p>
-          <p className="share-note">{tr("It carries your name and your PC's specs.")}</p>
-          {signed && !video && <div className="flow-setting"><div><h3>{tr("Code")}</h3><p>{tr("Friends' Binders read the card from it.")}</p></div>
-            <Segmented<Corner> label={tr("Code")} value={corner} options={[["tl", tr("Top left")], ["bl", tr("Bottom left")], ["br", tr("Bottom right")]]}
+              : canSign ? tr("Only the picture, to post anywhere. Without its code a friend's Binder can't take it.")
+                : tr("Friends see it in the chat and can keep it in their Binder as a picture.")} {signed || !canSign ? inside : ""}</p>
+          {(signed || !canSign) && <p className="share-note">{tr("It carries your name and your PC's specs.")}</p>}
+          {canSign && !video && <div className="flow-setting"><div><h3>{tr("Code")}</h3><p>{tr("Friends' Binders read the card from it.")}</p></div>
+            <Segmented<Corner> label={tr("Code")} value={corner} options={[["tl", tr("Top left")], ["bl", tr("Bottom left")], ["br", tr("Bottom right")], ["none", tr("None")]]}
               onChange={next => { setCorner(next); localStorage.setItem(cornerKey, next); }} /></div>}
         </> : <>
-          <p>{project && hasCode(project) ? tr("This card has QML of its own, so friends get it to play and not as a design to change.")
-            : tr("Friends get the design itself. They can put it on their own card and change their copy.")} {inside}</p>
+          {project && hasCode(project) ? <p>{tr("This card has QML of its own, so friends get it to play and not as a design to change.")}</p>
+            : inside && <p>{inside}</p>}
           <ul className="share-files">
             <li><FileIcon weight="fill" aria-hidden="true" /><span dir="ltr">{made?.name || `${name}.ryocard`}</span><small>{tr("the card, sealed")}</small></li>
             <li><KeyIcon weight="fill" aria-hidden="true" /><span dir="ltr">{(made?.name || `${name}.ryocard`).replace(/\.ryocard$/, "-key.png")}</span><small>{tr("the key that opens it")}</small></li>
           </ul>
-          <p className="share-note">{made?.by ? tr("Anyone who has both files can open the card. It says “Design by %1”.", made.by) : tr("Anyone who has both files can open the card.")}</p>
+          <p className="share-note">{made?.from ? tr("Anyone who has both files can open the card. It says “Design by %1”, and that it came from %2.", made.by, made.from)
+            : made?.by ? tr("Anyone who has both files can open the card. It says “Design by %1”.", made.by) : tr("Anyone who has both files can open the card.")}</p>
         </>}
 
         <div className="flow-actions">
@@ -212,15 +216,12 @@ function Share({ id, close }: { id: string | null; close(): void }) {
           : failed ? <p role="alert">{failed}</p>
             : said && <p role={said.bad ? "alert" : "status"} className={said.bad ? undefined : "share-said"}>{said.text}</p>}
         {!!drawn?.problems.length && <ul>{drawn.problems.map(({ layer, problem }, n) => <li key={n}>{layer ? tr("%1: %2", layer, tr(problem)) : tr(problem)}</li>)}</ul>}
-        {!!made?.checks.length && (made.ok ? <details className="flow-fold"><summary>{tr("What your friend will see")}</summary><Checks checks={made.checks} /></details> : <Checks checks={made.checks} />)}
+        {!!made?.checks.length && (made.ok ? <details className="flow-fold"><summary>{tr("What was checked")}</summary><Checks checks={made.checks} /></details> : <Checks checks={made.checks} />)}
 
-        {id && <details className="flow-fold"><summary>{tr("Other files")}</summary>
-          <Row title={tr("Editable copy")} detail={tr("Every layer and picture of this design, without its song or video. For a backup or another PC of yours.")}>
-            <Button size="compact" variant="outline" disabled={!!busy} onClick={() => void act("project", async () => { await savedDesign(store, id); return tr("Saved to %1", (await flows.exportProject(id, name)).shown); })}>{tr("Save")}</Button>
-          </Row>
-          {both && made?.ok && <Row title={tr("Key as text")} detail={tr("For a chat that shrinks pictures. It opens the card just like the key picture.")}>
+        {(both ? made?.ok : signed && !video) && <details className="flow-fold"><summary>{tr("Other files")}</summary>
+          {both && <Row title={tr("Key as text")} detail={tr("For a chat that shrinks pictures. It opens the card just like the key picture.")}>
             <Button size="compact" variant="outline" disabled={!!busy} onClick={() => void act("key", async () => { await cardfile.copyKey(); return tr("Key text copied"); })}>{tr("Copy")}</Button></Row>}
-          {signed && !video && <>
+          {!both && <>
             <Row title=".ryokucard" detail={tr("The playable card as a file, for chats that re-draw pictures.")}>
               <Button size="compact" variant="outline" disabled={!settled || !!busy} onClick={other("card", "copy")}>{tr("Copy")}</Button>
               <Button size="compact" variant="outline" disabled={!settled || !!busy} onClick={other("card", "save")}>{tr("Save")}</Button></Row>

@@ -33,7 +33,7 @@ function Add() {
 
 /** What a tile says of its card under the name. */
 function about(entry: api.Received): string {
-  if (entry.sealed) return entry.design ? tr("A design you can use") : tr("Plays in its own window");
+  if (entry.sealed) return entry.usable ? entry.from || entry.by ? tr("Design from %1", entry.from || entry.by) : tr("A design you can use") : tr("Plays in its own window");
   const rank = rarity(entry), prints = entry.editions?.length ?? 0;
   return `${tr("%1 · %2 pts", tierName(rank.tier), rank.points)}${prints > 1 ? ` · ${tr("%1 prints", prints)}` : ""}`;
 }
@@ -50,7 +50,7 @@ function Tile({ entry, open }: { entry: api.Received; open(): void }) {
           : <CardsIcon aria-hidden="true" />}
     </span>
     <strong>{entry.name}</strong>
-    <span className="binder-tile-about">{entry.design ? <HandshakeIcon weight="fill" aria-hidden="true" /> : moves ? <PlayIcon weight="fill" aria-hidden="true" /> : null}{about(entry)}</span>
+    <span className="binder-tile-about">{entry.usable ? <HandshakeIcon weight="fill" aria-hidden="true" /> : moves ? <PlayIcon weight="fill" aria-hidden="true" /> : null}{about(entry)}</span>
   </button>;
 }
 

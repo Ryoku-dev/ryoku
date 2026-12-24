@@ -6,10 +6,11 @@ import * as PlaneNames from "@hub/studio/panels/PlaneNames.js";
 import { Menu } from "@base-ui/react/menu";
 import { Popover } from "@base-ui/react/popover";
 import {
-  ArrowClockwiseIcon, ArrowCounterClockwiseIcon, CheckCircleIcon, CircleDashedIcon, DotsThreeIcon, EyeIcon, FilmStripIcon, FolderOpenIcon, ImageSquareIcon,
+  ArrowClockwiseIcon, ArrowCounterClockwiseIcon, CheckCircleIcon, CircleDashedIcon, DotsThreeIcon, EyeIcon, FilmStripIcon, FloppyDiskIcon, FolderOpenIcon, ImageSquareIcon,
   MusicNoteIcon, PauseIcon, PlayIcon, RepeatIcon, ShareNetworkIcon, UserSquareIcon, WarningCircleIcon,
 } from "@phosphor-icons/react";
 import { useEffect, useState } from "react";
+import { exportProject } from "../shared/api/flows.ts";
 import { tr } from "../shared/i18n.ts";
 import { navigate } from "../shell/router.ts";
 import { toast } from "../shell/toasts.tsx";
@@ -53,6 +54,14 @@ export async function exactPreview() {
   } catch (error) {
     fail(error as Error);
   }
+}
+
+/** Every layer and picture as one file, for another drive or another PC. */
+async function backUp() {
+  await store.flush();
+  const { id, project } = store;
+  const saved = id && project && await exportProject(id, project.name);
+  if (saved) toast(tr("Saved to %1. It holds every layer and picture, but not a song or video.", saved.shown));
 }
 
 function Budget() {
@@ -131,7 +140,7 @@ function Wear({ short }: { short: boolean }) {
 function Saved({ short }: { short: boolean }) {
   const state = useStore(s => s.conflict || s.error || s.readOnly ? "off" : s.dirty || s.saving ? "saving" : "saved");
   const words = state === "off" ? tr("Not saved") : state === "saving" ? tr("Saving…") : tr("Saved");
-  return <span className="ed-saved" data-state={state} title={tr("Card Studio saves every change by itself")} role="status">
+  return <span className="ed-saved" data-state={state} title={tr("Every change is saved by itself. Find it again under Designs.")} role="status">
     {state === "saved" ? <CheckCircleIcon weight="fill" aria-hidden="true" /> : state === "off" ? <WarningCircleIcon weight="fill" aria-hidden="true" /> : <CircleDashedIcon aria-hidden="true" />}
     <span className={short ? "ed-sr" : undefined}>{words}</span>
   </span>;
@@ -144,6 +153,7 @@ export function TopBar({ width, compact }: { width: number; compact: boolean }) 
   const canUndo = useStore(s => s.canUndo);
   const canRedo = useStore(s => s.canRedo);
   const video = useStore(s => !!s.video);
+  const moves = useStore(s => !!s.project && edits.plays(s.project)); // a still card has nothing to play
   const previewing = useSession(s => s.previewing);
   const [typed, setTyped] = useState<string | null>(null);
   const leave = (then?: () => void) => () => { setPreviewing(false); then?.(); };
@@ -168,7 +178,7 @@ export function TopBar({ width, compact }: { width: number; compact: boolean }) 
       {!compact && <LabelButton icon={FolderOpenIcon} label={tr("Designs")} short={width < 820} onClick={designs} />}
       <IconButton icon={ArrowCounterClockwiseIcon} label={tr("Undo")} shortcut="Ctrl Z" disabled={previewing || !canUndo} onClick={() => store.undo()} />
       <IconButton icon={ArrowClockwiseIcon} label={tr("Redo")} shortcut="Ctrl Shift Z" disabled={previewing || !canRedo} onClick={() => store.redo()} />
-      {!video && <Clock />}
+      {!video && moves && <Clock />}
     </div>
     <div className="ed-topbar-end">
       <LabelButton icon={FilmStripIcon} label={tr("Video")} short={width < 940} on={video} disabled={!ready || !slots.video} onClick={leave(slots.video)} />
@@ -183,6 +193,7 @@ export function TopBar({ width, compact }: { width: number; compact: boolean }) 
             <Menu.Popup className="ed-menu">
               {compact && <Menu.Item className="ed-menu-item" onClick={designs}><FolderOpenIcon />{tr("Designs")}</Menu.Item>}
               <Menu.Item className="ed-menu-item" disabled={!ready} onClick={() => void exactPreview()}><ImageSquareIcon />{tr("Exact preview")}</Menu.Item>
+              <Menu.Item className="ed-menu-item" disabled={!ready} onClick={() => void backUp().catch(fail)}><FloppyDiskIcon />{tr("Save a backup…")}</Menu.Item>
             </Menu.Popup>
           </Menu.Positioner>
         </Menu.Portal>

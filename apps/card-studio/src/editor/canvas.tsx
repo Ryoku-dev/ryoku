@@ -38,6 +38,7 @@ type Handle = { sx: number; sy: number; start: Point; layers: Layer[]; pose: Pos
 // a library piece dragged from Add: {kind, src, name, motion}
 export const PIECE = "application/x-ryoku-piece";
 const MAKING: Tool[] = ["shape", "line", "draw", "pen", "text"];
+const PLATES = 48;
 const clamp = (v: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, v));
 const editable = (target: EventTarget | null) => target instanceof HTMLElement && (target.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(target.tagName));
 
@@ -131,7 +132,8 @@ export function EditorCanvas({ onDrop, onMenu }: { onDrop(files: File[], at: edi
     if (!editing && gesture.current) { gesture.current = null; store.commit(); }
   }, [editing]);
   useEffect(() => () => { gesture.current = null; store.commit(); }, []);
-  const at = geo.place(size.width, size.height, editing ? zoom : 1, editing ? pan : { x: 0, y: 0 }, editing ? focus : "");
+  const room = size.height - (editing ? PLATES : 0); // the tools stand under the card, not on it
+  const at = geo.place(size.width, room, editing ? zoom : 1, editing ? pan : { x: 0, y: 0 }, editing ? focus : "");
   const stage: geo.Stage | null = shown ? { project: shown, get seconds() { return session().seconds; }, focus: editing ? focus : "", back, previewPin, profile, left: at.left, top: at.top, scale: at.scale } : null;
   last = stage;
   const playingScene = !!shown && !focus && playing && !back && worldShown(shown);
@@ -453,7 +455,7 @@ export function EditorCanvas({ onDrop, onMenu }: { onDrop(files: File[], at: edi
   }
   function zoomAt(factor: number, point: Point) {
     const now = session(), next = clamp(now.zoom * factor, 0.25, 12), k = next / now.zoom;
-    const cx = size.width / 2 + now.pan.x, cy = size.height / 2 + now.pan.y;
+    const cx = size.width / 2 + now.pan.x, cy = room / 2 + now.pan.y;
     update({ zoom: next, pan: { x: now.pan.x + (cx - point.x) * (k - 1), y: now.pan.y + (cy - point.y) * (k - 1) } });
   }
   function keyDown(event: KeyboardEvent) {
@@ -484,8 +486,8 @@ export function EditorCanvas({ onDrop, onMenu }: { onDrop(files: File[], at: edi
     else if (key === "]" || key === "}") act.order(ctrl || event.shiftKey ? "front" : "forward");
     else if (key === "[" || key === "{") act.order(ctrl || event.shiftKey ? "back" : "backward");
     else if (ctrl && key === "0") update({ zoom: 1, pan: { x: 0, y: 0 } });
-    else if (ctrl && (key === "=" || key === "+")) zoomAt(1.25, { x: size.width / 2, y: size.height / 2 });
-    else if (ctrl && key === "-") zoomAt(0.8, { x: size.width / 2, y: size.height / 2 });
+    else if (ctrl && (key === "=" || key === "+")) zoomAt(1.25, { x: size.width / 2, y: room / 2 });
+    else if (ctrl && key === "-") zoomAt(0.8, { x: size.width / 2, y: room / 2 });
     else if (!ctrl && !event.altKey && STAGE_KEYS[key.toLowerCase()]) {
       const t = STAGE_KEYS[key.toLowerCase()];
       if (t === "picture") void act.choosePicture();

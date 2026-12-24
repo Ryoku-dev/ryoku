@@ -147,6 +147,7 @@ button:not(:disabled) { cursor: pointer; }
 .design-row time { color: var(--subtle); font-size: 12px; }
 
 .toasts { position: fixed; inset: auto 16px 16px auto; z-index: 150; display: flex; flex-direction: column; gap: 8px; max-width: min(420px, calc(100vw - 32px)); }
+body:has(.dialog-actions) .toasts { inset: 16px 16px auto auto; } /* a dialog's buttons sit bottom right */
 .toast {
   display: flex; align-items: center; gap: 10px; padding: 10px 10px 10px 14px; border: 1px solid var(--line);
   border-radius: var(--control-radius); background: var(--raised); color: var(--ink); box-shadow: 0 4px 16px var(--scrim);

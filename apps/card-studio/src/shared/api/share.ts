@@ -9,7 +9,7 @@ export interface Drawing { token: string; url: string; bytes: number; problems: 
 
 export const state = () => call<Worn>("studio:share:state");
 /** No id draws the classic card. `base` refuses a design that changed since the window saved it, and
- *  `code` puts the code at x,y (0 to 1) on this picture alone. */
+ *  `code` puts the code at x,y (0 to 1) on this picture alone; "none" leaves it off, so it is no card. */
 export const draw = (options: { id?: string; base?: string; kind: ShareKind; name: string; code?: string }) => call<Drawing>("studio:share:draw", options);
 export const copy = (token: string) => call<void>("studio:share:copy", { token });
 export const save = (token: string) => call<{ shown: string }>("studio:share:save", { token });

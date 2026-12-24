@@ -1,6 +1,7 @@
 // A card file from someone else, on its way into the binder: find its key, check it, warn, and add it
 // only after a five second wait and a hold (CardSheet.js, the Hub's own gate, which main enforces
-// too). Nothing of the card is drawn before that: a name and the checks are all there is to see.
+// too). Nothing in the file is drawn before that. The picture shown is the one its key came in, which
+// the person already saw in the chat.
 import * as Sheet from "@hub/components/about/CardSheet.js";
 import { ClipboardTextIcon, ImageSquareIcon, KeyIcon, LockKeyIcon, ShieldWarningIcon, SpinnerGapIcon } from "@phosphor-icons/react";
 import { useEffect, useRef, useState, type KeyboardEvent, type RefObject } from "react";
@@ -79,8 +80,15 @@ function AddCard({ file, beside, close, added }: { file: string; beside: string[
     {cancelButton}
     {report.ok && <HoldToAdd key={round} program={report.program} older={report.older} busy={busy === "add"} accept={accept} />}</>}>
     <div className="add-warning"><ShieldWarningIcon weight="fill" aria-hidden="true" /><strong>{tr("Only add cards from people you trust")}</strong></div>
-    <div className="add-who"><h2>{report.name || opened?.file}</h2>
-      {report.by && <p>{tr("Signs as %1", report.by)}</p>}</div>
+    <div className="add-what">
+      {report.picture && <img src={report.picture} alt={tr("The key picture they sent")} onLoad={event => {
+        const { naturalWidth: w, naturalHeight: h } = event.currentTarget;
+        event.currentTarget.hidden = w < h * 1.1; // a plain code shows nothing of the card
+      }} />}
+      <div className="add-who"><h2>{report.name || opened?.file}</h2>
+        {report.by && <p>{tr("Design by %1", report.by)}</p>}
+        {report.from && <p>{tr("From %1", report.from)}</p>}</div>
+    </div>
     <p>{report.program ? tr("This card contains code. Ryoku runs it in a locked box, which lowers the risk but can't remove it. The Ryoku team isn't responsible for damage from a malicious card.")
       : report.design ? tr("This card is a design of layers, pictures and motion, with no code of its maker's own. You can put it on your card and change your copy.")
         : tr("This card holds no code of its maker's own. You can keep it and play it.")}</p>
@@ -109,7 +117,8 @@ function HoldToAdd({ program, older, busy, accept }: { program: boolean; older: 
   const phase = Sheet.phase(gate.current, now()), held = Sheet.progress(gate.current, now());
   const left = Math.ceil(Sheet.waitLeft(gate.current, now()) / 1000);
   const down = (by: string, repeat = false) => { Sheet.press(gate.current, now(), by, repeat); };
-  const up = (by: string) => Sheet.release(gate.current, by, false);
+  const [tapped, setTapped] = useState(false); // let go too early: say what it wants
+  const up = (by: string) => { setTapped(phase === "hold" && held > 0 && held < 1); Sheet.release(gate.current, by, false); };
   const key = (event: KeyboardEvent, act: (by: string) => void) => {
     if (event.key !== " " && event.key !== "Enter") return;
     event.preventDefault();
@@ -128,7 +137,7 @@ function HoldToAdd({ program, older, busy, accept }: { program: boolean; older: 
       onKeyDown={event => key(event, by => down(by, event.repeat))} onKeyUp={event => key(event, up)}
       onBlur={() => { for (const by of ["pointer", "key:Space", "key:Enter", "key:NumpadEnter"]) up(by); }}>
       {busy ? <SpinnerGapIcon className="flow-spin" /> : <KeyIcon weight="fill" />}<span>{busy ? tr("Adding, a few seconds") : phase === "wait" ? tr("Add in %1", left) : phase === "older" ? tr("Tick the box to continue")
-        : held > 0 ? reduced ? tr("Keep holding: %1 s", (1.5 * (1 - held)).toFixed(1)) : tr("Keep holding") : tr("Hold to add")}</span>
+        : held > 0 ? reduced ? tr("Keep holding: %1 s", (1.5 * (1 - held)).toFixed(1)) : tr("Keep holding") : tapped ? tr("Press and keep holding") : tr("Hold to add")}</span>
     </Button>
   </>;
 }

@@ -102,13 +102,6 @@ export function register(ctx: Context): void {
     const { canceled, filePaths } = await whileAsking(win ? dialog.showOpenDialog(win, options) : dialog.showOpenDialog(options));
     return canceled ? null : grant(filePaths[0] ?? null);
   });
-  on("save-file", async (p, win) => {
-    const filter = fileFilter(check.oneOf(p.kind, FILE_KINDS));
-    const name = check.text(p.name ?? "card", 120).replace(/[/\\]/g, "-");
-    const options = { defaultPath: join(app.getPath("pictures"), `${name}.${filter.extensions[0]}`), filters: [filter] };
-    const { canceled, filePath } = await whileAsking(win ? dialog.showSaveDialog(win, options) : dialog.showSaveDialog(options));
-    return canceled || !filePath ? null : filePath;
-  });
   on("open-external", async p => {
     const url = URL.parse(check.text(p.url, 2048));
     if (!url || url.protocol !== "https:" || !LINKS.has(url.hostname) || url.username || url.password || url.port) {

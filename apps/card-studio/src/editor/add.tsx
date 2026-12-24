@@ -11,7 +11,7 @@ import { useStore } from "../store/index.ts";
 import { Button } from "../ui/button";
 import * as act from "./actions.ts";
 import { PIECE } from "./canvas.tsx";
-import { Segmented } from "./controls.tsx";
+import { Choice, Segmented } from "./controls.tsx";
 import { credit, search, useLibrary } from "./library.ts";
 
 type Entry = { kind: "shape" | "icon" | "image"; src: string; name: string; motion: Motion[]; art: string };
@@ -69,10 +69,7 @@ export function AddPane() {
       <Button variant="outline" size="compact" aria-label={tr("Add text")} disabled={!ready}
         onClick={() => act.add({ kind: "text", text: tr("Your words"), font: "display" })}><TextTIcon />{tr("Text")}</Button>
     </div>
-    {tab === "library" && !q && <div className="ed-chips" role="radiogroup" aria-label={tr("Category")}>
-      {library.categories.map(c => <button key={c.id} type="button" role="radio" aria-checked={c.id === category} className="ed-chip"
-        onClick={() => setChip(c.id)}>{c.name}</button>)}
-    </div>}
+    {tab === "library" && !q && <Choice label={tr("Category")} value={category} options={library.categories.map(c => [c.id, c.name] as const)} onChange={setChip} />}
     {library.error && <p className="ed-note" role="alert">{library.error}</p>}
     {entries.length > 0
       ? <div className="ed-grid" role="list" aria-label={tr("Library")} title={tr("Press to add, or drag onto the card")} onKeyDown={gridKeys}>

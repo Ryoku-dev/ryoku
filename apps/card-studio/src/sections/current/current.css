@@ -14,17 +14,19 @@
 .card-tab-tools { display: flex; gap: 2px; margin-inline-start: auto; }
 
 .card-body { display: flex; align-items: flex-start; gap: 28px; flex: 1; min-height: 0; }
-.card-preview { display: flex; flex-direction: column; gap: 10px; align-items: center; flex: 0 0 min(46%, 420px); }
-.card-stage { position: relative; width: 100%; height: min(56vh, 620px); display: grid; place-items: center;
+.card-preview { display: flex; flex-direction: column; gap: 10px; align-items: center; flex: 0 0 min(46%, 600px); }
+.card-stage { position: relative; width: 100%; height: min(100vh - 230px, 820px); container-type: size; display: grid; place-items: center;
   touch-action: none; cursor: grab; }
 .card-stage:active { cursor: grabbing; }
-.card-view { width: auto; height: 100%; aspect-ratio: 630 / 880; }
+.card-view { width: auto; height: min(100cqh, 100cqw * 880 / 630); aspect-ratio: 630 / 880; }
 .card-hint { margin: 0; color: var(--subtle); font-size: 12px; text-align: center; }
 .card-controls { display: flex; gap: 8px; flex-wrap: wrap; justify-content: center; }
 
 .card-form { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 14px;
   max-width: 560px; overflow: auto; padding-inline-end: 4px; }
 .tab-form, .tab-card { display: flex; flex-direction: column; gap: 12px; }
+.tab-home { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 10px 12px;
+  border: 1px solid var(--line); border-radius: var(--control-radius); }
 .tab-card .group { color: var(--gold, var(--action)); font-size: 11px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; }
 .tab-card .card-name { margin: 0; font-size: 22px; font-weight: 700; line-height: 1.2; overflow-wrap: anywhere; }
 .tab-card p, .tab-form p { margin: 0; color: var(--muted); line-height: 1.45; }

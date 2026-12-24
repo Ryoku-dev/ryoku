@@ -127,10 +127,10 @@ function VideoDialog({ store, id, job, leave, dropped, bind }: {
           disabled={!ready || !!busy} onClick={toggle} /><output dir="ltr">{tr("%1 / %2", clock(playhead), clock(duration))}</output></div>
         <TimeControl label={tr("Thumbnail time")} lower={tr("Back 0.1 seconds")} higher={tr("Forward 0.1 seconds")}
           max={last} value={playhead} disabled={!ready || !!busy} adjust={select} />
-        <p>{fallback ? tr("Your saved PNG will use the frame shown.") : tr("Pause or drag to choose the thumbnail for your signed PNG.")}</p>
+        <p>{fallback ? tr("Your saved PNG will use the frame shown.") : tr("Pause or drag to choose the picture the chat shows.")}</p>
         {!draft && <Button size="compact" variant="outline" disabled={!!busy || !!store.readOnly} onClick={() => void run("remove")}>{tr("Remove video")}</Button>}
       </div>
     </div>}
-    <p>{tr("Anyone with the original PNG can play the full clip in Binder. Removing the video restores your artwork and music.")}</p>
+    <p>{tr("Friends who add the picture to their Binder can play the whole clip. Remove the video and your layers and music are back.")}</p>
   </FlowDialog>;
 }
