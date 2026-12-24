@@ -1,6 +1,9 @@
 # Changelog: ryoku/
 
 ## Unreleased
+- **Appearance speaks Italian.** The nine pages in Settings, from Style to Lock
+  screen, were mostly in English for Italian users, and so were the menu and the
+  messages every page shares. 825 strings are now reviewed by an Italian speaker.
 - Ask your agent to use `ryoku-cleanup` after an update to find personal
   workarounds that now duplicate or conflict with built-in behavior.
 - **Ryoku Account speaks Italian.** The page in Settings was mostly in English
