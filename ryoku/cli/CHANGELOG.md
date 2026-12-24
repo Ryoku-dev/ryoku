@@ -1,6 +1,11 @@
 # Ryoku CLI Changelog
 
 ## Unreleased
+- **Doctor no longer reports the visualizer as one of your apps.** The memory
+  check listed the shell's own `pw-record`, which feeds the waveform and the
+  voice typing mic check, as a user app still inside the shell service. A
+  recording you make to a file still counts.
+
 - **The boot guard no longer holds the screen black for ten minutes (#1225).** A
   package refresh that started as the network came up could hang until systemd
   stopped the guard, with the update channel left on the old release. The refresh

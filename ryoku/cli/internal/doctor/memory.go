@@ -5,6 +5,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"slices"
 	"sort"
 	"strconv"
 	"strings"
@@ -385,6 +386,10 @@ func isShellMemoryHelper(cmdline string) bool {
 				return true
 			}
 		}
+	// the visualizer and the mic check read raw PCM from stdout; a recording
+	// the user writes to a file still counts
+	case "pw-record":
+		return slices.Contains(argv[1:], "--raw") && argv[len(argv)-1] == "-"
 	case "pactl":
 		return len(argv) >= 2 && argv[1] == "subscribe"
 	case "udevadm":
