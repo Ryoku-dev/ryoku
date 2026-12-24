@@ -50,8 +50,9 @@ Four things stand in front of it:
   is, byte for byte, one of the faces Card Studio writes counts as no program.
 - **The warning.** Card Studio (`src/flows/add-card.tsx`) and the Settings binder
   (`CardFileSheet.qml`) show every check. Add stays off for five seconds with the window
-  in front, then needs a 1.5 second hold; both run the one gate in `CardSheet.js`. Nothing of
-  the card is drawn before that. Card Studio's main process keeps the key text and refuses an
+  in front, then needs a 1.5 second hold; both run the one gate in `CardSheet.js`. Nothing in
+  the file is drawn before that. Card Studio shows the picture the key came in, which is the
+  sender's word and proves nothing about the file. Card Studio's main process keeps the key text and refuses an
   add its own clock has not let through. `cardfile accept` takes the hash that `check`
   printed, so the file cannot be swapped after the reader looked at it.
 - **The locked box** (`cardbox*.go`), the only place a received card runs. Two
@@ -88,6 +89,8 @@ copies it into the reader's designs when they ask for it.
 `by` in `project.json` is the first maker's name as they wrote it on their own card. It
 stays on every copy and on every card made from one. It is a name, not a proof: the
 author key is what the checks vouch for, and whoever edits the file can change the name.
+`from` is the name of whoever passed on a design that is not theirs, so a friend sees both
+who made it and who sent it. Only the copy inside a card file has it.
 
 ## What runs where
 

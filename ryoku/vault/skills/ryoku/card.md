@@ -46,7 +46,7 @@ operations as one locked save and one undo step, with dryRun to check them first
   both files, the `.ryocard` and its key. It holds every picture of the design, hidden and
   cropped art too, so check for private ones first. Their copies keep the maker's name.
   A design with QML of its own only plays, in a locked box.
-- A `.ryokuproject` (**Share → Other files → Editable copy**) is a backup or a copy for
+- A `.ryokuproject` (**Design → More → Save a backup…**) is a backup or a copy for
   another PC. Projects containing QML stay local.
 - Run `studio check <id>` and `studio pack <id>` before sharing a design pack.
 

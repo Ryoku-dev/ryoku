@@ -61,8 +61,9 @@ type binderCard struct {
 	AuthorKey   string   `json:"authorKey,omitempty"`
 	RenderError string   `json:"renderError,omitempty"`
 	By          string   `json:"by,omitempty"`      // the maker's name, as they wrote it
+	From        string   `json:"from,omitempty"`    // who passed it on, when that is not the maker
 	Program     bool     `json:"program,omitempty"` // holds code of the maker's own
-	Design      bool     `json:"design,omitempty"`  // the design came with it, ready to draw and to use
+	Design      bool     `json:"usable,omitempty"`  // its design came with it, to draw and to use; old saved cards hold another "design"
 	Editions    []string `json:"editions,omitempty"`
 	// Full artwork from the shared picture, always separate from signed data.
 	Scene         *studioScene `json:"scene,omitempty"`

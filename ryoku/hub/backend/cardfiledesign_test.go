@@ -92,8 +92,15 @@ func TestCardFileTradesTheDesign(t *testing.T) {
 
 	cdWriteName(t, "Sam")
 	passed, _ := cdTrade(t, got["id"])
-	if passed.By != "Mia" {
-		t.Fatalf("the first maker's name is gone: %q", passed.By)
+	if passed.By != "Mia" || passed.From != "Sam" || card.From != "" {
+		t.Fatalf("a card passed on must name its first maker and who sent it: %q, %q", passed.By, passed.From)
+	}
+	again, err := studioImportCard(passed.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if mine, _, err = studioLoad(again["id"]); err != nil || mine.From != "" || mine.By != "Mia" {
+		t.Fatalf("a copy of one's own keeps the maker and not the sender: %v %+v", err, mine)
 	}
 	if err := removeSealedCard(passed.ID); err != nil {
 		t.Fatal(err)

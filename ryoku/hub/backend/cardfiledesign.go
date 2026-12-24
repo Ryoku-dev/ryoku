@@ -32,8 +32,11 @@ func studioCardDesign(p studioProject, dir, stage string, clip []byte, posterMS 
 	if _, err := studioArchiveSources(p); err != nil {
 		return nil
 	}
-	if p.By == "" {
-		p.By = studioMaker()
+	p.From = ""
+	if who := studioMaker(); p.By == "" {
+		p.By = who
+	} else if p.By != who {
+		p.From = who
 	}
 	raw, err := studioArchive(p, dir)
 	if err != nil {
@@ -234,7 +237,7 @@ func cardfileDesignRows(r *cardfileReport, zipb []byte) {
 		r.add("design", "Design", "warn", "The design inside cannot be read, so the card can be looked at but not used.")
 	case d != nil:
 		r.Design = true
-		r.By = cardfileCap(d.project.By, 24)
+		r.By, r.From = cardfileCap(d.project.By, 24), cardfileCap(d.project.From, 24)
 		r.add("design", "Design", "pass", "The design comes with the card. You can use it on your own card and change your copy.")
 	}
 }
@@ -261,6 +264,7 @@ func studioImportCard(id string) (map[string]string, error) {
 	if err != nil {
 		return nil, err
 	}
+	p.From = ""
 	made, dir, err := studioInstall(func(tmp string) error {
 		if err := studioCopyFiles(src, tmp, nil); err != nil {
 			return err

@@ -438,11 +438,12 @@ func TestCardfileCaps(t *testing.T) {
 
 func TestCardfileWarnings(t *testing.T) {
 	a := cfEnv(t)
-	t.Run("clean card has no warning", func(t *testing.T) {
+	t.Run("clean card only says it holds a program", func(t *testing.T) {
 		sealed, qr := cfSeal(t, a, cfGood(t, a))
 		r := cardfileInspect(sealed, qr)
+		cfWantState(t, r, "program", "warn")
 		for _, c := range r.Checks {
-			if c.State == "warn" {
+			if c.State == "warn" && c.ID != "program" {
 				t.Fatal("unexpected warning", c)
 			}
 		}

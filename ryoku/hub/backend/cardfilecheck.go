@@ -20,9 +20,10 @@ type cardfileReport struct {
 	Manifest *cardManifest `json:"manifest"`
 	Checks   []cardCheck   `json:"checks"`
 	SHA256   string        `json:"sha256,omitempty"`
-	Program  bool          `json:"program"`      // code of the maker's own
-	Design   bool          `json:"design"`       // the design travels with the card
-	By       string        `json:"by,omitempty"` // the maker's name, as they wrote it
+	Program  bool          `json:"program"`        // code of the maker's own
+	Design   bool          `json:"design"`         // the design travels with the card
+	By       string        `json:"by,omitempty"`   // the maker's name, as they wrote it
+	From     string        `json:"from,omitempty"` // who passed it on, when that is someone else
 	Older    bool          `json:"-"`
 	zip      []byte
 	author   []byte

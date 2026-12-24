@@ -115,6 +115,10 @@ func matrixStyle(scene studioScene) studioSticker {
 
 const cardCodeEnv = "RYOKU_CARD_CODE"
 
+// cardPlain is `studio render --code none`: the picture alone, with no code and nothing signed, so
+// it is no card to a binder.
+func cardPlain() bool { return os.Getenv(cardCodeEnv) == "none" }
+
 // cardCodePlace reads "X,Y", each from 0 to 1.
 func cardCodePlace(s string) (x, y float64, ok bool) {
 	a, b, _ := strings.Cut(s, ",")

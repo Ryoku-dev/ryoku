@@ -235,7 +235,7 @@ No scene script or custom shader travels in a design pack.
 To hand a design to a friend choose **Share → Trade the design**: they can put it on
 their card, change a copy and see your name on it. `studio guide share` explains it.
 
-For yourself choose **Share → Other files → Editable copy**. A .ryokuproject contains the
+For yourself choose **Design → More → Save a backup…**. A .ryokuproject contains the
 design and its referenced source pictures, including hidden layers and
 areas cropped out of the rendered card. Check those first. The receiver
 chooses **Create → Open a file**. Opening one never changes the worn design.

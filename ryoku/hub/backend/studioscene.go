@@ -231,6 +231,9 @@ func writeSceneImage(rendered, dst, settings, code, layer string, signed bool, m
 	if !mount {
 		scene.PinAccent = ""
 	}
+	if signed && cardPlain() {
+		return writeCardPixels(img, dst)
+	}
 	if signed {
 		if edition != "" {
 			return errScenePrint

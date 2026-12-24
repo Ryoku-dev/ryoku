@@ -639,6 +639,8 @@ Item {
                         width: parent.width
                         spacing: LithicTokens.space.s2
                         Plaque { kind: "gold"; glyph: "play_arrow"; text: I18n.tr("Play"); enabled: !player.running; busy: player.running; onClicked: root.play(root.selected) }
+                        // wearing or changing a traded design is Card Studio's work; its binder holds the same cards
+                        Plaque { visible: root.selected.usable === true; kind: "quiet"; glyph: "brush"; text: I18n.tr("Use the design"); onClicked: Quickshell.execDetached(["ryoku-shell", "studio", "open", "binder"]) }
                         Plaque { kind: "quiet"; glyph: "delete"; text: I18n.tr("Remove"); enabled: root.job === ""; busy: root.job === "remove"; onClicked: root.remove() }
                     }
                 }

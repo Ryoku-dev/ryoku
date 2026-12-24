@@ -3,6 +3,7 @@ package main
 import (
 	"bytes"
 	"crypto/ed25519"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"image"
@@ -395,5 +396,53 @@ func TestPlayablePhotoKeepsFoilOnlyOnOriginal(t *testing.T) {
 	}
 	if bytes.Equal(packets[0], packets[1]) {
 		t.Fatal("different artwork with the same controls collapsed into one edition")
+	}
+}
+
+// `studio render --code none`: a picture to post anywhere. It shows and carries nothing of the card.
+func TestPlainShareIsNoCard(t *testing.T) {
+	if _, err := exec.LookPath("ffmpeg"); err != nil {
+		t.Skip("ffmpeg not installed")
+	}
+	studioTestHome(t)
+	d := codedDesign{kind: 2, cardID: setCardMachine(t), name: "art"}
+	settings, _ := json.Marshal(testScene())
+	levels, err := encodeLevels(d)
+	if err != nil {
+		t.Fatal(err)
+	}
+	code, _ := json.Marshal(levels)
+	rendered, still := filepath.Join(t.TempDir(), "rendered.png"), filepath.Join(t.TempDir(), "still.png")
+	want, err := pngBytes(testSceneImage())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err = os.WriteFile(rendered, want, 0600); err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv(cardCodeEnv, "none")
+	if err = writeSceneImage(rendered, still, string(settings), string(code), "-", true, cardMedia{}); err != nil {
+		t.Fatal(err)
+	}
+	frames, moving := t.TempDir(), filepath.Join(t.TempDir(), "moving.gif")
+	for i := range 2 {
+		if err = os.WriteFile(filepath.Join(frames, fmt.Sprintf("frame-%03d.png", i)), want, 0600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err = writeMovingImage(frames, 100, "plain", moving, still); err != nil {
+		t.Fatal(err)
+	}
+	for _, path := range []string{still, moving} {
+		raw, err := os.ReadFile(path)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if hasPNGProof(raw) || hasGIFPrint(raw) {
+			t.Fatal(filepath.Base(path), "still carries the card")
+		}
+		if peek, err := peekCard(path); err != nil || peek.Card {
+			t.Fatal(filepath.Base(path), "reads as a card", err)
+		}
 	}
 }

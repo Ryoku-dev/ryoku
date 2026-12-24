@@ -12,7 +12,8 @@ get, so what you see there is what Copy and Save hand over.
   Free canvas design plays in your friend's Binder from that same picture.
 - **Trade the design** makes the card itself: a sealed `.ryocard` file and the key
   that opens it. Your friend can put the design on their own card and change their
-  copy. Their copies keep saying "Design by" and your name.
+  copy. Their copies keep saying "Design by" and your name, and a copy passed on says
+  who it came from too.
 
 Neither needs an account or an upload. Both carry your name. A picture carries your
 PC's specs too.
@@ -33,7 +34,7 @@ my card** and **Open a copy in Design**.
 A card with QML of its own travels as a program, not as a design. It plays in a locked
 box in its own window and never goes on another person's card.
 
-    ryoku-hub studio card-file <id> card.ryocard   # answers {"path","qr","checks","program","design","by"}
+    ryoku-hub studio card-file <id> card.ryocard   # answers {"path","qr","checks","program","design","by","from"}
 
 The answer lists the same checks the other person will see. A failed check writes
 no file. A warning, such as a risky word in the code, does not stop you. The
@@ -53,7 +54,9 @@ and GIFs carry music. Classic, legacy and editable copies omit it.
     ryoku-hub studio render <id> card.png --code 0.035,0.975
 
 The code can sit in another corner of the picture you send: choose it under **Code**, or
-pass its middle as `--code X,Y` from 0 to 1. The design keeps its own place for it.
+pass its middle as `--code X,Y` from 0 to 1. The design keeps its own place for it. **None**
+(`--code none`) leaves it off for a picture you post anywhere: it shows and carries nothing of
+the card, so a Binder cannot take it.
 
 Send the original attachment. Your friend drops the file on Card Studio, or uses **Add a
 card** or **Paste** in Binder. Screenshots, cropped stickers, extracted GIF frames and
@@ -84,7 +87,7 @@ video to get back to the layers.
 
 ## A backup or another PC
 
-**Share → Other files → Editable copy** saves a `.ryokuproject` with every layer and
+**Design → More → Save a backup…** saves a `.ryokuproject` with every layer and
 picture, hidden layers and cropped areas too, without the song or the video. Open it
 with a double click or **Create → Open a file** and it becomes a separate design. The
 size limit is 32 MiB and projects with QML are excluded.
