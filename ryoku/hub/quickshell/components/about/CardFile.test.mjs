@@ -55,16 +55,16 @@ test("liveDesign cannot be set from an entry", () => {
     }
 });
 
-test("a received card has no Edit, Open in Studio or Wear", () => {
+test("a received card has no Edit or Wear, and only points a traded design at the Studio's binder", () => {
     for (const file of received.concat(["CardFileMake.qml"])) {
-        const text = read(file);
+        const text = read(file).replaceAll('["ryoku-shell", "studio", "open", "binder"]', "[]");
         for (const argv of ['"studio", "open"', '"studio", "wear"', '"design", "wear"', "Open in Studio", "Wear this"])
             assert.ok(!text.includes(argv), file + " offers " + argv);
     }
-    // the card file page has Play and Remove only
     const detail = read("Binder.qml").match(/id: sealedDetail[^]*?\n    Component \{\n        id: detail/)[0];
     const buttons = [...detail.matchAll(/Plaque \{[^}]*text: I18n\.tr\("([^"]+)"\)/g)].map(m => m[1]).filter(t => t !== "Back");
-    assert.deepEqual(buttons, ["Play", "Remove"]);
+    assert.deepEqual(buttons, ["Play", "Use the design", "Remove"]);
+    assert.match(detail, /Plaque \{ visible: root\.selected\.usable === true; [^}]*text: I18n\.tr\("Use the design"\)/);
 });
 
 test("the QR text never goes into argv", () => {
